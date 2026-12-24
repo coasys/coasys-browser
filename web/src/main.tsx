@@ -12,6 +12,8 @@ import mark from './mark.svg?raw';
 import { engine, engineCosts, hold, missingFunctions, mountView, refused } from './engine';
 import { TemplateGraph, TreeCanvas, treeCost } from './graph';
 import { handWorld } from './hand';
+import { connectDialog } from './ad4m/dialog';
+import { traffic, trial } from './ad4m/reader';
 import { calibrate, motions, screenInterval, stats } from './meter';
 import { Plane, type World } from './plane';
 import { provide } from './renderer';
@@ -104,7 +106,35 @@ plane.listeners.motion.add((m) => {
   lastMotion = `zoom: median ${s.median.toFixed(1)}, p95 ${s.p95.toFixed(1)}, worst ${s.worst.toFixed(1)} ms, ${s.dropped} of ${s.n + s.dropped} dropped`;
   tell();
 });
-world.onChange = () => plane.sync();
+// What an executor answers can come while the camera moves: it is drawn when it stops.
+let late = false;
+world.onChange = () => {
+  if (plane.moving) late = true;
+  else {
+    plane.sync();
+    tell();
+  }
+};
+plane.listeners.moving.add((on) => {
+  if (on) return;
+  setTimeout(() => {
+    if (!late || plane.moving) return;
+    late = false;
+    plane.sync();
+    tell();
+  });
+});
+plane.listeners.path.add((path) => world.arrived(path));
+if (shown === world)
+  document.body.append(
+    connectDialog(async (spaces) => {
+      const before = world.links(world.root).length;
+      world.connect(spaces);
+      // The level one is in goes with the space it is of. At the start all circles are to be seen.
+      if (!world.has(plane.current)) await plane.go([world.root]);
+      else if (plane.current === world.root && before !== world.links(world.root).length) plane.refresh();
+    }),
+  );
 refused.add((what) => {
   // Only what somebody asked for: some views call their host while they are being set up.
   if (!navigator.userActivation.isActive) return;
@@ -124,4 +154,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-Object.assign(window, { browser: { plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });
+Object.assign(window, { browser: { traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });

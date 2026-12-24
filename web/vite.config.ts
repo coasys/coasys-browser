@@ -30,7 +30,7 @@ export default defineConfig({
       '@shared': path.join(we, 'app-shell/src/shared'),
     },
   },
-  server: { host: '127.0.0.1', port: 4177, strictPort: true, fs: { allow: ['..'] } },
-  preview: { host: '127.0.0.1', port: 4177, strictPort: true },
+  server: { host: '127.0.0.1', port: Number(process.env.PORT ?? 4177), strictPort: true, fs: { allow: ['..'] } },
+  preview: { host: '127.0.0.1', port: Number(process.env.PORT ?? 4177), strictPort: true },
   build: { target: 'esnext', chunkSizeWarningLimit: 5000 },
 });

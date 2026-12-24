@@ -45,3 +45,16 @@ body { background: var(--we-role-page); color: var(--we-role-text); font-family:
 ::selection { background: var(--we-role-text-selection); color: var(--we-role-text-selection-text); }
 ::-webkit-scrollbar { width: var(--we-scrollbar-width); height: var(--we-scrollbar-width); }
 ::-webkit-scrollbar-thumb { border-radius: 9px; background-color: var(--we-scrollbar-thumb-background); border: 3px solid transparent; background-clip: content-box; }
+
+.ad4m { position: fixed; right: 16px; bottom: 14px; z-index: 12; font-size: 14px; }
+.ad4m button { font: inherit; padding: 7px 14px; border-radius: 10px; border: 1px solid var(--we-role-border); background: var(--we-role-surface); color: var(--we-role-text); cursor: pointer; }
+.ad4m button:hover { border-color: var(--we-role-accent); }
+.ad4m dialog { width: min(440px, 92vw); padding: 24px; border: 1px solid var(--we-role-border); border-radius: 18px; background: var(--we-role-surface); color: var(--we-role-text); }
+.ad4m dialog::backdrop { background: rgb(4 6 18 / 0.6); }
+.ad4m form, .ad4m details[open], .ad4m .code:not([hidden]) { display: grid; gap: 14px; }
+.ad4m h2, .ad4m p { margin: 0; }
+.ad4m p, .ad4m output, .ad4m summary { color: var(--we-role-text-muted); line-height: 1.45; }
+.ad4m label { display: grid; gap: 5px; }
+.ad4m input { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--we-role-border); background: var(--we-role-page); color: inherit; }
+.ad4m .end { display: flex; justify-content: flex-end; gap: 8px; }
+.ad4m[data-busy] form button { pointer-events: none; opacity: 0.6; }

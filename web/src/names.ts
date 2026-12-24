@@ -1,12 +1,27 @@
 /** What a node of a data tree is called and which colour it has. By its fields and kind, not by where it came from. */
-import { textOf, type Tree } from './engine';
+import { part, textOf, type Tree } from './engine';
 
-const TITLES = ['NAME', 'title', 'name', 'commonName', 'question', 'statement', 'text', 'answer', 'status', 'altText'];
+const TITLES = ['NAME', 'title', 'name', 'commonName', 'question', 'statement', 'text', 'answer', 'status', 'altText', 'label', 'body', 'content'];
+
+/** Values can be whole pictures. */
+export const clip = (s: string, most: number): string => (s.length > most ? `${s.slice(0, most)}…` : s);
+
+/** A field as text: its value, or the values of a list. */
+export function shown(field: Tree): string {
+  if (field[1] !== null) return String(field[1]);
+  return field[3].filter((v) => v[0] === 'VALUE' && v[1] !== null).map((v) => String(v[1])).join(', ');
+}
+/** Why there is nothing, or not yet. */
+export function waiting(t: Tree): string | undefined {
+  const no = part(t, 'REFUSAL') ?? (t[0] === 'REFUSAL' ? t : undefined);
+  if (no) return textOf(no, 'WHAT') ?? 'not available';
+  return part(t, 'PENDING') ? 'loading' : undefined;
+}
 
 export function titleOf(t: Tree): string {
   for (const f of TITLES) {
     const s = textOf(t, f);
-    if (s) return s;
+    if (s) return clip(s, 120);
   }
   return String(t[1] ?? t[0]);
 }

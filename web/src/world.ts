@@ -5,8 +5,9 @@
  */
 import { applyThemeVars } from '@we/schema-shared';
 
+import type { Ad4mSpaces } from './ad4m/spaces';
 import { engine, mountView, open, part, pokeAll, start, textOf, type Tree, watch } from './engine';
-import { hueOf, titleOf, words } from './names';
+import { clip, hueOf, shown, titleOf, waiting, words } from './names';
 import type { Content, Link, World } from './plane';
 import { hex, ring } from './pack';
 
@@ -32,6 +33,16 @@ const START: { id: string; name: string; theme?: string; view?: string; note: st
 const PRESENCE = { 'modules.live.setWhere': () => null, 'modules.feed.watchFeed': () => null };
 const SOURCES = ['coasys', 'tool-library', 'field-guide', 'circle'];
 const PAGE = 18;
+/** Ported templates that read nothing but the records of the space they are in. */
+const FOR_SPACES = ['ported/tool-library', 'ported/field-guide'];
+
+/** An address inside a level's id: the signs that ids are cut at are written as codes. */
+const CODES: Record<string, string> = { '%': '%25', '|': '%7C', '@': '%40', '~': '%7E', '#': '%23', '/': '%2F' };
+const coded = (address: string): string => address.replace(/[%|@~#/]/g, (c) => CODES[c]);
+const plain = (text: string): string => text.replace(/%(25|7C|40|7E|23|2F)/g, (_, c: string) => String.fromCharCode(parseInt(c, 16)));
+
+/** An address with its middle left out: enough to tell two apart. */
+const middle = (s: string, most = 44): string => (s.length > most ? `${s.slice(0, most - 9)}…${s.slice(-8)}` : s);
 
 export class Levels implements World {
   root = 'home';
@@ -40,6 +51,9 @@ export class Levels implements World {
   private trees = new Map<string, Tree | null>();
   private themes = new Map<string, unknown>();
   private fits = new Map<string, string>();
+  /** The spaces of an AD4M executor, once connected, and those somebody has been in. */
+  private ad4m?: Ad4mSpaces;
+  private entered = new Set<string>();
   /** The data of a source changed: labels and children may be others. */
   onChange?: () => void;
   readonly loaded: { ms: number; nodes: number };
@@ -54,12 +68,35 @@ export class Levels implements World {
     }
     for (const t of ['glow', 'moss', 'workshop']) this.themes.set(t, JSON.parse(engine.read(file(`themes/${t}`))));
     this.loaded = { ms: performance.now() - t0, nodes };
-    for (const s of SOURCES)
-      watch(s, () => {
-        this.cache.clear();
-        this.trees.clear();
-        this.onChange?.();
-      });
+    for (const s of SOURCES) watch(s, this.changed);
+  }
+  private changed = (): void => {
+    this.cache.clear();
+    this.trees.clear();
+    this.onChange?.();
+  };
+
+  /** Put the spaces of an executor beside the test data; without one they go. Also when one came, went or was renamed. */
+  connect(ad4m?: Ad4mSpaces): void {
+    if (ad4m !== this.ad4m) this.entered.clear();
+    this.ad4m = ad4m;
+    for (const uuid of this.entered) if (!ad4m?.space(uuid)) this.entered.delete(uuid);
+    this.changed();
+  }
+  /** Whether what a level shows is still there to be asked. */
+  has(id: string): boolean {
+    const { source } = this.split(id);
+    return id === this.root || SOURCES.includes(source) || Boolean(this.ad4m?.space(source));
+  }
+  /** Somebody is here. A space asks its executor for nothing before that: level 0 may hold a hundred. */
+  arrived(path: string[]): void {
+    for (const id of path) {
+      const { source } = this.split(id);
+      if (!this.ad4m?.space(source) || this.entered.has(source)) continue;
+      this.entered.add(source);
+      this.ad4m.follow(source, this.changed);
+      this.changed();
+    }
   }
 
   theme(id: string): unknown {
@@ -75,7 +112,7 @@ export class Levels implements World {
     const [source, rest = ''] = id.replace(/~\d+$/, '').split('|');
     const [whole, field] = rest.split('/.');
     const [address, from] = whole.replace(/#.*$/, '').split('@');
-    return { source, address, from: Number(from ?? 0), field };
+    return { source, address: plain(address), from: Number(from ?? 0), field: field && plain(field) };
   }
   private tree(id: string): Tree | null {
     let t = this.trees.get(id);
@@ -92,7 +129,12 @@ export class Levels implements World {
   private viewOf(id: string): string | undefined {
     const put = this.start(id)?.view;
     if (put || id === this.root) return put;
-    const { field } = this.split(id);
+    const { source, address, field } = this.split(id);
+    const space = this.ad4m?.space(source);
+    if (space && !address) {
+      const names = space.shapeNames();
+      return FOR_SPACES.find((v) => engine.asks(v).every((s) => names.has(s)));
+    }
     const t = this.tree(id);
     if (!t || field) return undefined;
     // A shape's view is for the whole group of it; one record gets the view for records.
@@ -118,15 +160,22 @@ export class Levels implements World {
     const put = this.start(id);
     if (put) return { name: put.name, kind: put.note, hue: hueOf(put.id) };
     const { source, address, from, field } = this.split(id);
+    const space = this.ad4m?.space(source);
+    if (space && !address) return { name: space.handle.name, kind: `${space.handle.sharedUrl ? 'Neighbourhood' : 'Perspective'} · ${middle(space.address.replace(/^.*\//, ''), 18)}`, hue: hueOf(source) };
+    if (space && from) {
+      // The name of a page is known without its records.
+      const total = Number(part(open(source, '')?.[3].find((g) => g[0] === 'GROUP' && textOf(g, 'NAME') === address) ?? ['', null, false, []], 'COUNT')?.[1] ?? from + PAGE);
+      return { name: `${from + 1} to ${Math.min(total, from + PAGE)}`, kind: words(address), hue: hueOf(address) };
+    }
     const t = this.tree(id);
-    if (field && t) return { name: textOf(t, field) ?? '', kind: field, hue: hueOf(field) };
-    if (!t) return { name: address || source, kind: 'gone', hue: 0 };
+    if (field && t) return { name: clip(shown(t[3].find((f) => f[0] === field) ?? t), 160), kind: field, hue: hueOf(field) };
+    if (!t) return { name: space ? middle(address) : address || source, kind: space ? 'not a record here' : 'gone', hue: 0 };
     if (t[0] === 'GROUP') {
       const total = Number(part(t, 'COUNT')?.[1] ?? 0);
-      return { name: from ? `${from + 1} to ${Math.min(total, from + PAGE)}` : words(address), kind: from ? words(address) : String(total), hue: hueOf(textOf(t, 'OF') ?? address) };
+      return { name: from ? `${from + 1} to ${Math.min(total, from + PAGE)}` : words(address), kind: waiting(t) ?? (from ? words(address) : String(total)), hue: hueOf(textOf(t, 'OF') ?? address) };
     }
     const shape = textOf(t, 'OF') ?? t[0];
-    return { name: titleOf(t), kind: words(shape), hue: hueOf(shape) };
+    return { name: space && titleOf(t) === address ? middle(address) : titleOf(t), kind: waiting(t) ?? words(shape), hue: hueOf(shape) };
   }
 
   links(id: string): Link[] {
@@ -138,25 +187,28 @@ export class Levels implements World {
   private place(id: string): Link[] {
     if (id === this.root) {
       const ids = START.map((s) => s.id);
+      for (const s of this.ad4m?.list() ?? []) ids.push(`${s.handle.uuid}|`);
       // Measurement only: the same frames again, as frames of their own.
       for (let i = 0; i < this.copies; i++) ids.push(`${START[i % START.length].id}~${i + 1}`);
-      return ring(ids);
+      return ids.length > 18 ? hex(ids) : ring(ids);
     }
     if (this.modeOf(id) !== 'data') return [];
     const { source, address, from, field } = this.split(id);
+    if (this.ad4m?.space(source) && !this.entered.has(source)) return [];
     const t = this.tree(id);
     if (!t || field) return [];
     const ids: string[] = [];
+    const to = (address: string) => `${source}|${coded(address)}`;
     if (t[0] === 'GROUP') {
-      for (const r of t[3]) if (r[0] === 'RECORD') ids.push(`${source}|${String(r[1])}`);
-      if (from + PAGE < Number(part(t, 'COUNT')?.[1] ?? 0)) ids.push(`${source}|${address}@${from + PAGE}`);
+      for (const r of t[3]) if (r[0] === 'RECORD') ids.push(to(String(r[1])));
+      if (from + PAGE < Number(part(t, 'COUNT')?.[1] ?? 0)) ids.push(`${to(address)}@${from + PAGE}`);
     } else if (t[0] === 'RECORD') {
       for (const f of t[3]) {
-        if (f[0] === 'GROUP') for (const r of f[3]) r[0] === 'REF' && ids.length < 30 && ids.push(`${source}|${String(r[1])}`);
-        else if (f[2] && f[0] !== 'CAN') ids.push(`${source}|${String(f[1])}`);
-        else if (f[1] !== null && !['OF', 'CAN'].includes(f[0])) ids.push(`${source}|${address}/.${f[0]}`);
+        if (f[0] === 'GROUP') for (const r of f[3]) r[0] === 'REF' && ids.length < 30 && ids.push(to(String(r[1])));
+        else if (f[2] && f[0] !== 'CAN') ids.push(to(String(f[1])));
+        else if (shown(f) && !['OF', 'CAN', 'REFUSAL', 'PENDING'].includes(f[0])) ids.push(`${to(address)}/.${coded(f[0])}`);
       }
-    } else for (const g of t[3]) if (g[0] === 'GROUP') ids.push(`${source}|${textOf(g, 'NAME')}`);
+    } else for (const g of t[3]) if (g[0] === 'GROUP') ids.push(to(textOf(g, 'NAME') ?? ''));
     return hex([...new Set(ids)]);
   }
 
@@ -165,25 +217,33 @@ export class Levels implements World {
   }
 
   mount(id: string, el: HTMLElement): Content {
-    const { source, address } = this.split(id);
+    const { source, address, from } = this.split(id);
     const mode = this.modeOf(id);
-    const theme = START.find((s) => s.id.startsWith(`${source}|`) && s.theme)?.theme ?? 'glow';
+    const space = this.ad4m?.space(source);
+    const theme = START.find((s) => s.theme && (space ? mode === 'view' && !address && s.view === this.viewOf(id) : s.id.startsWith(`${source}|`)))?.theme ?? 'glow';
     applyThemeVars(el, this.themes.get(theme) as never, { crossFade: false });
     if (mode === 'raw') {
       const m = mountView(el, 'raw', source, '', '');
-      const show = () => m.session.provide('raw', engine.open(source, address) ?? '');
+      // A group is printed as the page of it that this level is.
+      const page = this.tree(id)?.[0] === 'GROUP';
+      const show = () => m.session.provide('raw', clip(engine.open(source, address, page ? from : undefined, page ? PAGE : undefined) ?? '', 200_000));
       show();
       m.session.flush();
       const stop = watch(source, show);
       return { setLive: m.setLive, dispose: () => (stop(), m.dispose()) };
     }
     const view = this.viewOf(id)!;
-    const m = mountView(el, view, source, files[`../../trees/host/${source}.tree`] ?? '', '', PRESENCE);
+    // A view over an executor's space asks for whole shapes while it is there.
+    if (space && view !== 'record') space.views++;
+    const mounted = mountView(el, view, source, this.ad4m && space ? this.ad4m.host(source, files[`../../trees/host/${view.replace('ported/', '')}.tree`]) : (files[`../../trees/host/${source}.tree`] ?? ''), '', PRESENCE);
+    const m = space && view !== 'record' ? { ...mounted, dispose: () => (space.views--, mounted.dispose()) } : mounted;
     if (view === 'record') {
       const show = () => {
         const t = open(source, address);
-        const fields = (t?.[3] ?? []).filter((f) => f[1] !== null && !['OF', 'CAN'].includes(f[0])).map((f) => ({ name: f[0], value: f[2] ? titleOf(open(source, String(f[1])) ?? f) : String(f[1]) }));
-        m.session.provide('record', { kind: words((t && textOf(t, 'OF')) ?? ''), title: t ? titleOf(t) : '', fields });
+        const name = (r: Tree) => titleOf(open(source, String(r[1])) ?? r);
+        const many = (t?.[3] ?? []).filter((g) => g[0] === 'GROUP' && part(g, 'REF')).map((g) => ({ name: textOf(g, 'NAME') ?? '', value: g[3].filter((r) => r[0] === 'REF').slice(0, 30).map(name).join(', ') }));
+        const fields = (t?.[3] ?? []).filter((f) => shown(f) && !['OF', 'CAN'].includes(f[0])).map((f) => ({ name: f[0], value: f[2] ? name(f) : clip(shown(f), 2000) }));
+        m.session.provide('record', { kind: words((t && textOf(t, 'OF')) ?? ''), title: t ? titleOf(t) : '', fields: [...fields, ...many] });
       };
       show();
       m.session.flush();

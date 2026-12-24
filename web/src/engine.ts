@@ -154,8 +154,35 @@ export function watch(source: string, look: () => void): () => void {
 
 /** One node of a data tree: symbol, value, whether the value is a reference, children. */
 export type Tree = [string, string | number | boolean | null, boolean, Tree[]];
-export const open = (source: string, address: string, from?: number, many?: number): Tree | null =>
-  JSON.parse(engine.openJson(source, address, from, many) ?? 'null') as Tree | null;
+
+/** The port (`source.rs`) on this side: a source written for the page. It answers at once, and calls `pokeAll` when it has more. */
+export interface PageSource {
+  open(address: string, from?: number, many?: number): Tree | null;
+  act(action: Tree): Tree;
+  /** What changed since a number: `[next, [address, tree] or [address, null, shape]]`. */
+  changes(since: number): [number, ([string, Tree] | [string, null, string])[]];
+}
+const ports = new Map<string, PageSource>();
+export function addPort(name: string, source: PageSource): void {
+  ports.set(name, source);
+  engine.addPort(name, {
+    open: (address: string, from?: number, many?: number) => {
+      const tree = source.open(address, from, many);
+      return tree ? JSON.stringify(tree) : undefined;
+    },
+    act: (action: string) => JSON.stringify(source.act(JSON.parse(action) as Tree)),
+    changes: (since: number) => JSON.stringify(source.changes(since)),
+  } as never);
+}
+export function dropPort(name: string): void {
+  ports.delete(name);
+  engine.dropSource(name);
+}
+
+export const open = (source: string, address: string, from?: number, many?: number): Tree | null => {
+  const port = ports.get(source);
+  return port ? port.open(address, from, many) : (JSON.parse(engine.openJson(source, address, from, many) ?? 'null') as Tree | null);
+};
 export const part = (tree: Tree, symbol: string): Tree | undefined => tree[3].find((c) => c[0] === symbol);
 export const textOf = (tree: Tree, symbol: string): string | undefined => {
   const v = part(tree, symbol)?.[1];

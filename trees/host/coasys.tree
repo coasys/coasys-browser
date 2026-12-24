@@ -1,0 +1,701 @@
+# What the host lends the Coasys space template. Written by scripts/testdata.mts.
+HOST
+  PROFILE currentDataset
+    VALUE lantern
+  PROFILE me
+    ENTRY ( NAME did, VALUE did:preview:me )
+    ENTRY ( NAME name, VALUE You )
+  PROFILE identity
+    ENTRY ( NAME ownDids, LIST ( VALUE did:preview:me ) )
+    ENTRY
+      NAME memberDids
+      LIST
+        VALUE did:preview:me
+        VALUE did:lc:mira
+        VALUE did:lc:tomas
+        VALUE did:lc:ada
+        VALUE did:lc:yuki
+        VALUE did:lc:lev
+        VALUE did:lc:ines
+    ENTRY
+      NAME profiles
+      LIST
+        OBJECT
+          ENTRY ( NAME did, VALUE did:preview:me )
+          ENTRY ( NAME name, VALUE You )
+          ENTRY ( NAME firstName, VALUE You )
+          ENTRY ( NAME lastName, VALUE "" )
+          ENTRY ( NAME handle, VALUE you )
+        OBJECT
+          ENTRY ( NAME did, VALUE did:lc:mira )
+          ENTRY ( NAME name, VALUE "Mira Sand" )
+          ENTRY ( NAME firstName, VALUE Mira )
+          ENTRY ( NAME lastName, VALUE Sand )
+          ENTRY ( NAME handle, VALUE mira )
+          ENTRY ( NAME bio, VALUE "Keeps the greenhouse alive and the minutes short." )
+          ENTRY ( NAME location, VALUE Leipzig )
+        OBJECT
+          ENTRY ( NAME did, VALUE did:lc:tomas )
+          ENTRY ( NAME name, VALUE "Tomás Rey" )
+          ENTRY ( NAME firstName, VALUE "Tomás" )
+          ENTRY ( NAME lastName, VALUE Rey )
+          ENTRY ( NAME handle, VALUE tomas )
+          ENTRY ( NAME bio, VALUE "Carpenter. Asks what it is for." )
+          ENTRY ( NAME location, VALUE Porto )
+        OBJECT
+          ENTRY ( NAME did, VALUE did:lc:ada )
+          ENTRY ( NAME name, VALUE "Ada Okoye" )
+          ENTRY ( NAME firstName, VALUE Ada )
+          ENTRY ( NAME lastName, VALUE Okoye )
+          ENTRY ( NAME handle, VALUE ada )
+          ENTRY ( NAME bio, VALUE "Money, maps and municipal forms." )
+          ENTRY ( NAME location, VALUE Bristol )
+        OBJECT
+          ENTRY ( NAME did, VALUE did:lc:yuki )
+          ENTRY ( NAME name, VALUE "Yuki Hara" )
+          ENTRY ( NAME firstName, VALUE Yuki )
+          ENTRY ( NAME lastName, VALUE Hara )
+          ENTRY ( NAME handle, VALUE yuki )
+          ENTRY ( NAME bio, VALUE "Sound, film, and the archive." )
+          ENTRY ( NAME location, VALUE Kyoto )
+        OBJECT
+          ENTRY ( NAME did, VALUE did:lc:lev )
+          ENTRY ( NAME name, VALUE "Lev Brandt" )
+          ENTRY ( NAME firstName, VALUE Lev )
+          ENTRY ( NAME lastName, VALUE Brandt )
+          ENTRY ( NAME handle, VALUE lev )
+          ENTRY ( NAME bio, VALUE "Runs the kitchen on Thursdays." )
+          ENTRY ( NAME location, VALUE Berlin )
+        OBJECT
+          ENTRY ( NAME did, VALUE did:lc:ines )
+          ENTRY ( NAME name, VALUE "Inês Duarte" )
+          ENTRY ( NAME firstName, VALUE "Inês" )
+          ENTRY ( NAME lastName, VALUE Duarte )
+          ENTRY ( NAME handle, VALUE ines )
+          ENTRY ( NAME bio, VALUE "Orchids, fungi, and long walks." )
+          ENTRY ( NAME location, VALUE Lisbon )
+    ENTRY ( NAME mutedDids, LIST )
+  PROFILE spaceSettings
+    ENTRY
+      NAME currentSpace
+      OBJECT
+        ENTRY ( NAME id, VALUE lantern )
+        ENTRY ( NAME uuid, VALUE lantern )
+        ENTRY ( NAME name, VALUE "Lantern Commons" )
+        ENTRY ( NAME description, VALUE "A hall, a garden and the people who look after them." )
+        ENTRY ( NAME root, VALUE root )
+        ENTRY ( NAME threadMode, VALUE flat )
+        ENTRY ( NAME placedViews, LIST )
+        ENTRY ( NAME defaultTemplateId, VALUE coasys--space )
+        ENTRY ( NAME defaultThemeId, VALUE glow )
+    ENTRY ( NAME canAdministerCurrentSpace, VALUE true )
+    ENTRY
+      NAME policy
+      OBJECT
+        ENTRY
+          NAME sentences
+          LIST ( VALUE "Members read and write here.", VALUE "Two people agree before a rule changes." )
+    ENTRY
+      NAME viewSlots
+      LIST
+        OBJECT
+          ENTRY ( NAME id, VALUE channel )
+          ENTRY ( NAME label, VALUE Channel )
+          ENTRY ( NAME options, LIST )
+          ENTRY ( NAME recordOptions, LIST )
+        OBJECT
+          ENTRY ( NAME id, VALUE flows )
+          ENTRY ( NAME label, VALUE Flows )
+          ENTRY ( NAME options, LIST )
+          ENTRY ( NAME recordOptions, LIST )
+        OBJECT
+          ENTRY ( NAME id, VALUE canvas )
+          ENTRY ( NAME label, VALUE Canvas )
+          ENTRY ( NAME options, LIST )
+          ENTRY ( NAME recordOptions, LIST )
+        OBJECT
+          ENTRY ( NAME id, VALUE channels )
+          ENTRY ( NAME label, VALUE Channels )
+          ENTRY ( NAME options, LIST )
+          ENTRY ( NAME recordOptions, LIST )
+        OBJECT
+          ENTRY ( NAME id, VALUE calls )
+          ENTRY ( NAME label, VALUE Calls )
+          ENTRY ( NAME options, LIST )
+          ENTRY ( NAME recordOptions, LIST )
+        OBJECT
+          ENTRY ( NAME id, VALUE people )
+          ENTRY ( NAME label, VALUE People )
+          ENTRY ( NAME options, LIST )
+          ENTRY ( NAME recordOptions, LIST )
+        OBJECT
+          ENTRY ( NAME id, VALUE plan )
+          ENTRY ( NAME label, VALUE Plan )
+          ENTRY
+            NAME options
+            LIST
+              OBJECT
+                ENTRY ( NAME id, VALUE tasks )
+                ENTRY ( NAME name, VALUE Tasks )
+                ENTRY ( NAME icon, VALUE kanban )
+          ENTRY ( NAME recordOptions, LIST )
+        OBJECT
+          ENTRY ( NAME id, VALUE dna )
+          ENTRY ( NAME label, VALUE "Social DNA" )
+          ENTRY ( NAME options, LIST )
+          ENTRY ( NAME recordOptions, LIST )
+        OBJECT
+          ENTRY ( NAME id, VALUE person )
+          ENTRY ( NAME label, VALUE Person )
+          ENTRY ( NAME options, LIST )
+          ENTRY ( NAME recordOptions, LIST )
+  PROFILE recordTypes
+    ENTRY
+      NAME displays
+      OBJECT
+        ENTRY
+          NAME DiscussionTopic
+          OBJECT
+            ENTRY ( NAME label, VALUE Topic )
+            ENTRY ( NAME icon, VALUE chats-circle )
+            ENTRY ( NAME title, VALUE title )
+        ENTRY
+          NAME Position
+          OBJECT
+            ENTRY ( NAME label, VALUE Position )
+            ENTRY ( NAME icon, VALUE hand )
+            ENTRY ( NAME title, VALUE statement )
+        ENTRY
+          NAME Question
+          OBJECT
+            ENTRY ( NAME label, VALUE Question )
+            ENTRY ( NAME icon, VALUE question )
+            ENTRY ( NAME title, VALUE text )
+        ENTRY
+          NAME ActionItem
+          OBJECT
+            ENTRY ( NAME label, VALUE "Action item" )
+            ENTRY ( NAME icon, VALUE list-checks )
+            ENTRY ( NAME title, VALUE title )
+        ENTRY
+          NAME TaskBlock
+          OBJECT
+            ENTRY ( NAME label, VALUE Task )
+            ENTRY ( NAME icon, VALUE check-square )
+            ENTRY ( NAME title, VALUE title )
+        ENTRY
+          NAME EventBlock
+          OBJECT
+            ENTRY ( NAME label, VALUE Event )
+            ENTRY ( NAME icon, VALUE calendar )
+            ENTRY ( NAME title, VALUE title )
+        ENTRY
+          NAME AgendaItem
+          OBJECT
+            ENTRY ( NAME label, VALUE "Agenda item" )
+            ENTRY ( NAME icon, VALUE list-numbers )
+            ENTRY ( NAME title, VALUE title )
+        ENTRY
+          NAME CollectionBlock
+          OBJECT
+            ENTRY ( NAME label, VALUE Collection )
+            ENTRY ( NAME icon, VALUE folder )
+            ENTRY ( NAME title, VALUE title )
+    ENTRY
+      NAME kinds
+      LIST
+        OBJECT
+          ENTRY ( NAME value, VALUE DiscussionTopic )
+          ENTRY ( NAME label, VALUE Topic )
+          ENTRY ( NAME icon, VALUE chats-circle )
+          ENTRY ( NAME hue, VALUE "oklch(80% 0.1 220)" )
+          ENTRY ( NAME group, VALUE "This space" )
+        OBJECT
+          ENTRY ( NAME value, VALUE Position )
+          ENTRY ( NAME label, VALUE Position )
+          ENTRY ( NAME icon, VALUE hand )
+          ENTRY ( NAME hue, VALUE "oklch(80% 0.1 311)" )
+          ENTRY ( NAME group, VALUE "This space" )
+        OBJECT
+          ENTRY ( NAME value, VALUE Question )
+          ENTRY ( NAME label, VALUE Question )
+          ENTRY ( NAME icon, VALUE question )
+          ENTRY ( NAME hue, VALUE "oklch(80% 0.1 50)" )
+          ENTRY ( NAME group, VALUE "This space" )
+        OBJECT
+          ENTRY ( NAME value, VALUE ActionItem )
+          ENTRY ( NAME label, VALUE "Action item" )
+          ENTRY ( NAME icon, VALUE list-checks )
+          ENTRY ( NAME hue, VALUE "oklch(80% 0.1 156)" )
+          ENTRY ( NAME group, VALUE "This space" )
+        OBJECT
+          ENTRY ( NAME value, VALUE TaskBlock )
+          ENTRY ( NAME label, VALUE Task )
+          ENTRY ( NAME icon, VALUE check-square )
+          ENTRY ( NAME hue, VALUE "oklch(80% 0.1 156)" )
+          ENTRY ( NAME group, VALUE "This space" )
+        OBJECT
+          ENTRY ( NAME value, VALUE EventBlock )
+          ENTRY ( NAME label, VALUE Event )
+          ENTRY ( NAME icon, VALUE calendar )
+          ENTRY ( NAME hue, VALUE "oklch(80% 0.1 20)" )
+          ENTRY ( NAME group, VALUE "This space" )
+        OBJECT
+          ENTRY ( NAME value, VALUE AgendaItem )
+          ENTRY ( NAME label, VALUE "Agenda item" )
+          ENTRY ( NAME icon, VALUE list-numbers )
+          ENTRY ( NAME hue, VALUE "oklch(80% 0.1 260)" )
+          ENTRY ( NAME group, VALUE "This space" )
+        OBJECT
+          ENTRY ( NAME value, VALUE CollectionBlock )
+          ENTRY ( NAME label, VALUE Collection )
+          ENTRY ( NAME icon, VALUE folder )
+          ENTRY ( NAME hue, VALUE "oklch(80% 0.1 277)" )
+          ENTRY ( NAME group, VALUE "This space" )
+    ENTRY
+      NAME creatable
+      LIST
+        OBJECT
+          ENTRY ( NAME value, VALUE DiscussionTopic )
+          ENTRY ( NAME label, VALUE Topic )
+          ENTRY ( NAME icon, VALUE chats-circle )
+          ENTRY ( NAME group, VALUE "This space" )
+          ENTRY ( NAME description, VALUE "" )
+        OBJECT
+          ENTRY ( NAME value, VALUE Position )
+          ENTRY ( NAME label, VALUE Position )
+          ENTRY ( NAME icon, VALUE hand )
+          ENTRY ( NAME group, VALUE "This space" )
+          ENTRY ( NAME description, VALUE "" )
+        OBJECT
+          ENTRY ( NAME value, VALUE Question )
+          ENTRY ( NAME label, VALUE Question )
+          ENTRY ( NAME icon, VALUE question )
+          ENTRY ( NAME group, VALUE "This space" )
+          ENTRY ( NAME description, VALUE "" )
+        OBJECT
+          ENTRY ( NAME value, VALUE ActionItem )
+          ENTRY ( NAME label, VALUE "Action item" )
+          ENTRY ( NAME icon, VALUE list-checks )
+          ENTRY ( NAME group, VALUE "This space" )
+          ENTRY ( NAME description, VALUE "" )
+        OBJECT
+          ENTRY ( NAME value, VALUE TaskBlock )
+          ENTRY ( NAME label, VALUE Task )
+          ENTRY ( NAME icon, VALUE check-square )
+          ENTRY ( NAME group, VALUE "This space" )
+          ENTRY ( NAME description, VALUE "" )
+        OBJECT
+          ENTRY ( NAME value, VALUE EventBlock )
+          ENTRY ( NAME label, VALUE Event )
+          ENTRY ( NAME icon, VALUE calendar )
+          ENTRY ( NAME group, VALUE "This space" )
+          ENTRY ( NAME description, VALUE "" )
+    ENTRY
+      NAME interpretable
+      LIST ( VALUE DiscussionTopic, VALUE Position, VALUE Question, VALUE ActionItem, VALUE Relationship )
+    ENTRY ( NAME declared, LIST )
+    ENTRY ( NAME declaredStatus, OBJECT ( ENTRY ( NAME state, VALUE ready ) ) )
+    ENTRY ( NAME spaceDefined, LIST )
+    ENTRY ( NAME hintable, LIST )
+  PROFILE appearance
+    ENTRY
+      NAME brand
+      OBJECT
+        ENTRY ( NAME name, VALUE Coasys )
+        ENTRY
+          NAME words
+          OBJECT
+            ENTRY ( NAME record, VALUE expression )
+            ENTRY ( NAME records, VALUE expressions )
+            ENTRY ( NAME recordType, VALUE Shape )
+            ENTRY ( NAME recordTypes, VALUE Shapes )
+    ENTRY ( NAME currentSwitcherId, VALUE coasys--space )
+    ENTRY ( NAME currentThemeId, VALUE glow )
+    ENTRY ( NAME spaceThemePinned, VALUE false )
+    ENTRY
+      NAME builtInThemes
+      LIST
+        OBJECT
+          ENTRY ( NAME id, VALUE glow )
+          ENTRY ( NAME name, VALUE "Coasys Glow" )
+          ENTRY ( NAME icon, VALUE sparkle )
+          ENTRY ( NAME origin, VALUE built-in )
+    ENTRY ( NAME installedThemes, LIST )
+    ENTRY ( NAME spaceThemes, LIST )
+    ENTRY
+      NAME switcherGroups
+      LIST
+        OBJECT
+          ENTRY ( NAME label, VALUE Built-in )
+          ENTRY
+            NAME items
+            LIST
+              OBJECT
+                ENTRY ( NAME id, VALUE coasys--space )
+                ENTRY ( NAME name, VALUE Coasys )
+                ENTRY ( NAME icon, VALUE tree-structure )
+  PROFILE vocabulary
+    ENTRY ( NAME involvementKinds, LIST )
+    ENTRY ( NAME offeredInvolvementKinds, LIST )
+    ENTRY ( NAME taskFlow, VALUE "" )
+    ENTRY ( NAME taskStates, LIST )
+  PROFILE workflows
+    ENTRY ( NAME list, LIST )
+    ENTRY ( NAME listStatus, OBJECT ( ENTRY ( NAME state, VALUE ready ) ) )
+    ENTRY ( NAME workflowsAvailable, VALUE true )
+    ENTRY ( NAME capabilities, OBJECT )
+    ENTRY ( NAME details, OBJECT )
+    ENTRY ( NAME byRecord, OBJECT )
+    ENTRY ( NAME moves, OBJECT )
+  PROFILE weApp
+    ENTRY
+      NAME spaces
+      OBJECT ( ENTRY ( NAME firstScreenOpen, VALUE true ), ENTRY ( NAME currentDatasetEntities, LIST ) )
+    ENTRY
+      NAME bundles
+      OBJECT
+        ENTRY
+          NAME installed
+          LIST
+            OBJECT
+              ENTRY ( NAME id, VALUE coasys )
+              ENTRY ( NAME name, VALUE Coasys )
+              ENTRY ( NAME version, VALUE "1.0.0" )
+              ENTRY ( NAME shapes, LIST ( VALUE DiscussionTopic, VALUE Position, VALUE Question, VALUE ActionItem ) )
+              ENTRY ( NAME flows, LIST )
+              ENTRY ( NAME views, LIST ( VALUE tasks ) )
+    ENTRY ( NAME recordTypes, OBJECT ( ENTRY ( NAME spaceDefined, LIST ) ) )
+  PROFILE modules
+    ENTRY
+      NAME call
+      OBJECT
+        ENTRY ( NAME liveCalls, LIST )
+        ENTRY ( NAME canCall, VALUE true )
+        ENTRY ( NAME callRecordId, VALUE "" )
+    ENTRY
+      NAME feed
+      OBJECT
+        ENTRY
+          NAME feedRows
+          LIST
+            OBJECT
+              ENTRY ( NAME kind, VALUE line )
+              ENTRY ( NAME id, VALUE line-11 )
+              ENTRY ( NAME at, VALUE "2026-12-24T09:17:00.000Z" )
+              ENTRY ( NAME createdAt, VALUE "2026-12-24T09:17:00.000Z" )
+              ENTRY ( NAME author, VALUE did:lc:mira )
+              ENTRY ( NAME text, VALUE "Yes please." )
+              ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME source, VALUE typed )
+              ENTRY ( NAME call, VALUE "" )
+              ENTRY ( NAME callTitle, VALUE "" )
+              ENTRY ( NAME replyTo, VALUE null )
+              ENTRY
+                NAME content
+                LIST
+                  OBJECT
+                    ENTRY ( NAME _type, VALUE block )
+                    ENTRY ( NAME text, VALUE "Yes please." )
+                    ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME sending, VALUE false )
+            OBJECT
+              ENTRY ( NAME kind, VALUE line )
+              ENTRY ( NAME id, VALUE line-10 )
+              ENTRY ( NAME at, VALUE "2026-12-24T09:10:00.000Z" )
+              ENTRY ( NAME createdAt, VALUE "2026-12-24T09:10:00.000Z" )
+              ENTRY ( NAME author, VALUE did:lc:yuki )
+              ENTRY
+                NAME text
+                VALUE "Me, a little. And I found a tape from 1998 with the first dinner in this hall on it. We could watch it after."
+              ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME source, VALUE typed )
+              ENTRY ( NAME call, VALUE "" )
+              ENTRY ( NAME callTitle, VALUE "" )
+              ENTRY ( NAME replyTo, VALUE null )
+              ENTRY
+                NAME content
+                LIST
+                  OBJECT
+                    ENTRY ( NAME _type, VALUE block )
+                    ENTRY
+                      NAME text
+                      VALUE "Me, a little. And I found a tape from 1998 with the first dinner in this hall on it. We could watch it after."
+                    ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME sending, VALUE false )
+            OBJECT
+              ENTRY ( NAME kind, VALUE line )
+              ENTRY ( NAME id, VALUE line-9 )
+              ENTRY ( NAME at, VALUE "2026-12-24T09:03:00.000Z" )
+              ENTRY ( NAME createdAt, VALUE "2026-12-24T09:03:00.000Z" )
+              ENTRY ( NAME author, VALUE did:lc:lev )
+              ENTRY ( NAME text, VALUE "Dinner on Thursday is for fourteen so far. Anyone allergic to nuts?" )
+              ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME source, VALUE typed )
+              ENTRY ( NAME call, VALUE "" )
+              ENTRY ( NAME callTitle, VALUE "" )
+              ENTRY ( NAME replyTo, VALUE null )
+              ENTRY
+                NAME content
+                LIST
+                  OBJECT
+                    ENTRY ( NAME _type, VALUE block )
+                    ENTRY ( NAME text, VALUE "Dinner on Thursday is for fourteen so far. Anyone allergic to nuts?" )
+                    ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME sending, VALUE false )
+            OBJECT
+              ENTRY ( NAME kind, VALUE line )
+              ENTRY ( NAME id, VALUE line-8 )
+              ENTRY ( NAME at, VALUE "2026-12-24T08:56:00.000Z" )
+              ENTRY ( NAME createdAt, VALUE "2026-12-24T08:56:00.000Z" )
+              ENTRY ( NAME author, VALUE did:lc:tomas )
+              ENTRY ( NAME text, VALUE "That is the hinge. I have one from the old shed, ten minutes of work." )
+              ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME source, VALUE typed )
+              ENTRY ( NAME call, VALUE "" )
+              ENTRY ( NAME callTitle, VALUE "" )
+              ENTRY ( NAME replyTo, VALUE null )
+              ENTRY
+                NAME content
+                LIST
+                  OBJECT
+                    ENTRY ( NAME _type, VALUE block )
+                    ENTRY ( NAME text, VALUE "That is the hinge. I have one from the old shed, ten minutes of work." )
+                    ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME sending, VALUE false )
+            OBJECT
+              ENTRY ( NAME kind, VALUE line )
+              ENTRY ( NAME id, VALUE line-7 )
+              ENTRY ( NAME at, VALUE "2026-12-24T08:49:00.000Z" )
+              ENTRY ( NAME createdAt, VALUE "2026-12-24T08:49:00.000Z" )
+              ENTRY ( NAME author, VALUE did:lc:ines )
+              ENTRY
+                NAME text
+                VALUE "Small thing: the garden gate does not close again. I tied it with string, please do not cut the string."
+              ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME source, VALUE typed )
+              ENTRY ( NAME call, VALUE "" )
+              ENTRY ( NAME callTitle, VALUE "" )
+              ENTRY ( NAME replyTo, VALUE null )
+              ENTRY
+                NAME content
+                LIST
+                  OBJECT
+                    ENTRY ( NAME _type, VALUE block )
+                    ENTRY
+                      NAME text
+                      VALUE "Small thing: the garden gate does not close again. I tied it with string, please do not cut the string."
+                    ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME sending, VALUE false )
+            OBJECT
+              ENTRY ( NAME kind, VALUE activity )
+              ENTRY ( NAME id, VALUE found-1 )
+              ENTRY ( NAME at, VALUE "2026-12-24T08:42:00.000Z" )
+              ENTRY ( NAME author, VALUE "" )
+              ENTRY ( NAME origin, VALUE call-1 )
+              ENTRY ( NAME originTitle, VALUE "Roof decision" )
+              ENTRY ( NAME summary, VALUE "2 action items and 1 question" )
+              ENTRY ( NAME suggested, VALUE 1 )
+              ENTRY
+                NAME items
+                LIST
+                  OBJECT
+                    ENTRY ( NAME id, VALUE action-0-0-0 )
+                    ENTRY ( NAME entity, VALUE ActionItem )
+                    ENTRY ( NAME title, VALUE "Call the roofer" )
+                    ENTRY ( NAME pending, VALUE false )
+                  OBJECT
+                    ENTRY ( NAME id, VALUE action-0-0-1 )
+                    ENTRY ( NAME entity, VALUE ActionItem )
+                    ENTRY ( NAME title, VALUE "Collect three offers" )
+                    ENTRY ( NAME pending, VALUE false )
+                  OBJECT
+                    ENTRY ( NAME id, VALUE question-0-0 )
+                    ENTRY ( NAME entity, VALUE Question )
+                    ENTRY ( NAME title, VALUE "Who has the key?" )
+                    ENTRY ( NAME pending, VALUE true )
+            OBJECT
+              ENTRY ( NAME kind, VALUE line )
+              ENTRY ( NAME id, VALUE line-6 )
+              ENTRY ( NAME at, VALUE "2026-12-24T08:42:00.000Z" )
+              ENTRY ( NAME createdAt, VALUE "2026-12-24T08:42:00.000Z" )
+              ENTRY ( NAME author, VALUE did:lc:ada )
+              ENTRY
+                NAME text
+                VALUE "Then I note it like that, and it goes on the list for Thursday so nobody is surprised."
+              ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME source, VALUE typed )
+              ENTRY ( NAME call, VALUE "" )
+              ENTRY ( NAME callTitle, VALUE "" )
+              ENTRY ( NAME replyTo, VALUE null )
+              ENTRY
+                NAME content
+                LIST
+                  OBJECT
+                    ENTRY ( NAME _type, VALUE block )
+                    ENTRY
+                      NAME text
+                      VALUE "Then I note it like that, and it goes on the list for Thursday so nobody is surprised."
+                    ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME sending, VALUE false )
+            OBJECT
+              ENTRY ( NAME kind, VALUE line )
+              ENTRY ( NAME id, VALUE line-5 )
+              ENTRY ( NAME at, VALUE "2026-12-24T08:35:00.000Z" )
+              ENTRY ( NAME createdAt, VALUE "2026-12-24T08:35:00.000Z" )
+              ENTRY ( NAME author, VALUE did:lc:lev )
+              ENTRY ( NAME text, VALUE "Agreed. Projector can wait, rain does not." )
+              ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME source, VALUE typed )
+              ENTRY ( NAME call, VALUE "" )
+              ENTRY ( NAME callTitle, VALUE "" )
+              ENTRY ( NAME replyTo, VALUE null )
+              ENTRY
+                NAME content
+                LIST
+                  OBJECT
+                    ENTRY ( NAME _type, VALUE block )
+                    ENTRY ( NAME text, VALUE "Agreed. Projector can wait, rain does not." )
+                    ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME sending, VALUE false )
+            OBJECT
+              ENTRY ( NAME kind, VALUE line )
+              ENTRY ( NAME id, VALUE line-4 )
+              ENTRY ( NAME at, VALUE "2026-12-24T08:28:00.000Z" )
+              ENTRY ( NAME createdAt, VALUE "2026-12-24T08:28:00.000Z" )
+              ENTRY ( NAME author, VALUE did:lc:yuki )
+              ENTRY ( NAME text, VALUE "I would rather have a dry archive than a new projector." )
+              ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME source, VALUE typed )
+              ENTRY ( NAME call, VALUE "" )
+              ENTRY ( NAME callTitle, VALUE "" )
+              ENTRY ( NAME replyTo, VALUE null )
+              ENTRY
+                NAME content
+                LIST
+                  OBJECT
+                    ENTRY ( NAME _type, VALUE block )
+                    ENTRY ( NAME text, VALUE "I would rather have a dry archive than a new projector." )
+                    ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME sending, VALUE false )
+            OBJECT
+              ENTRY ( NAME kind, VALUE line )
+              ENTRY ( NAME id, VALUE line-3 )
+              ENTRY ( NAME at, VALUE "2026-12-24T08:21:00.000Z" )
+              ENTRY ( NAME createdAt, VALUE "2026-12-24T08:21:00.000Z" )
+              ENTRY ( NAME author, VALUE did:lc:ada )
+              ENTRY
+                NAME text
+                VALUE "Before we say yes: the offer is **1,840 €**, and we set aside 1,500. Do we take the rest from the spring money?"
+              ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME source, VALUE typed )
+              ENTRY ( NAME call, VALUE "" )
+              ENTRY ( NAME callTitle, VALUE "" )
+              ENTRY ( NAME replyTo, VALUE null )
+              ENTRY
+                NAME content
+                LIST
+                  OBJECT
+                    ENTRY ( NAME _type, VALUE block )
+                    ENTRY
+                      NAME text
+                      VALUE "Before we say yes: the offer is 1,840 €, and we set aside 1,500. Do we take the rest from the spring money?"
+                    ENTRY
+                      NAME marks
+                      LIST
+                        OBJECT
+                          ENTRY ( NAME start, VALUE 32 )
+                          ENTRY ( NAME end, VALUE 39 )
+                          ENTRY ( NAME type, VALUE strong )
+              ENTRY ( NAME sending, VALUE false )
+            OBJECT
+              ENTRY ( NAME kind, VALUE line )
+              ENTRY ( NAME id, VALUE line-2 )
+              ENTRY ( NAME at, VALUE "2026-12-24T08:14:00.000Z" )
+              ENTRY ( NAME createdAt, VALUE "2026-12-24T08:14:00.000Z" )
+              ENTRY ( NAME author, VALUE did:lc:mira )
+              ENTRY ( NAME text, VALUE "You are a gift. I will tell him." )
+              ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME source, VALUE typed )
+              ENTRY ( NAME call, VALUE "" )
+              ENTRY ( NAME callTitle, VALUE "" )
+              ENTRY ( NAME replyTo, VALUE null )
+              ENTRY
+                NAME content
+                LIST
+                  OBJECT
+                    ENTRY ( NAME _type, VALUE block )
+                    ENTRY ( NAME text, VALUE "You are a gift. I will tell him." )
+                    ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME sending, VALUE false )
+            OBJECT
+              ENTRY ( NAME kind, VALUE line )
+              ENTRY ( NAME id, VALUE line-1 )
+              ENTRY ( NAME at, VALUE "2026-12-24T08:07:00.000Z" )
+              ENTRY ( NAME createdAt, VALUE "2026-12-24T08:07:00.000Z" )
+              ENTRY ( NAME author, VALUE did:lc:tomas )
+              ENTRY ( NAME text, VALUE "I can open up. I will be at the workshop anyway." )
+              ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME source, VALUE typed )
+              ENTRY ( NAME call, VALUE "" )
+              ENTRY ( NAME callTitle, VALUE "" )
+              ENTRY ( NAME replyTo, VALUE null )
+              ENTRY
+                NAME content
+                LIST
+                  OBJECT
+                    ENTRY ( NAME _type, VALUE block )
+                    ENTRY ( NAME text, VALUE "I can open up. I will be at the workshop anyway." )
+                    ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME sending, VALUE false )
+            OBJECT
+              ENTRY ( NAME kind, VALUE line )
+              ENTRY ( NAME id, VALUE line-0 )
+              ENTRY ( NAME at, VALUE "2026-12-24T08:00:00.000Z" )
+              ENTRY ( NAME createdAt, VALUE "2026-12-24T08:00:00.000Z" )
+              ENTRY ( NAME author, VALUE did:lc:mira )
+              ENTRY
+                NAME text
+                VALUE "Morning. The roofer can come on Monday, but only if somebody is there at seven."
+              ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME source, VALUE typed )
+              ENTRY ( NAME call, VALUE "" )
+              ENTRY ( NAME callTitle, VALUE "" )
+              ENTRY ( NAME replyTo, VALUE null )
+              ENTRY
+                NAME content
+                LIST
+                  OBJECT
+                    ENTRY ( NAME _type, VALUE block )
+                    ENTRY
+                      NAME text
+                      VALUE "Morning. The roofer can come on Monday, but only if somebody is there at seven."
+                    ENTRY ( NAME marks, LIST )
+              ENTRY ( NAME sending, VALUE false )
+        ENTRY ( NAME feedLoaded, VALUE true )
+        ENTRY ( NAME feedHasMore, VALUE false )
+        ENTRY ( NAME feedFromStart, VALUE false )
+        ENTRY ( NAME showCallTranscripts, VALUE false )
+        ENTRY ( NAME timelineOrientation, VALUE newestBottom )
+        ENTRY ( NAME botAuthors, LIST )
+        ENTRY ( NAME replyingTo, VALUE null )
+        ENTRY ( NAME replyStarts, VALUE 0 )
+    ENTRY
+      NAME transcribe
+      OBJECT
+        ENTRY ( NAME changedIds, LIST )
+        ENTRY ( NAME pendingProposals, LIST )
+        ENTRY ( NAME unconfirmedIds, LIST )
+        ENTRY ( NAME replyingTo, VALUE null )
+    ENTRY ( NAME live, OBJECT ( ENTRY ( NAME peopleAt, OBJECT ), ENTRY ( NAME peopleOnRecords, OBJECT ) ) )
+  PROFILE shell
+    ENTRY ( NAME spaceSettingsOpen, VALUE false )
+  PROFILE viewState
+    ENTRY ( NAME reactionOrders, OBJECT )
+  PROFILE history
+    ENTRY ( NAME of, OBJECT )
+  PROFILE surface
+    ENTRY ( NAME width, VALUE 1200 )
+    ENTRY ( NAME tier, VALUE lg )
+  PROFILE layout
+    ENTRY ( NAME layoutDirty, VALUE false )

@@ -1,0 +1,73 @@
+# What the host lends the Field Guide. Written by scripts/testdata.mts.
+HOST
+  PROFILE currentDataset
+    VALUE field-guide
+  PROFILE me
+    ENTRY ( NAME did, VALUE did:preview:me )
+    ENTRY ( NAME name, VALUE You )
+  PROFILE identity
+    ENTRY ( NAME ownDids, LIST ( VALUE did:preview:me ) )
+    ENTRY
+      NAME memberDids
+      LIST ( VALUE did:preview:me, VALUE did:fg:wren, VALUE did:fg:tom, VALUE did:fg:ines, VALUE did:fg:sam )
+    ENTRY
+      NAME profiles
+      LIST
+        OBJECT
+          ENTRY ( NAME did, VALUE did:preview:me )
+          ENTRY ( NAME name, VALUE You )
+          ENTRY ( NAME firstName, VALUE You )
+          ENTRY ( NAME lastName, VALUE "" )
+          ENTRY ( NAME handle, VALUE you )
+        OBJECT
+          ENTRY ( NAME did, VALUE did:fg:wren )
+          ENTRY ( NAME name, VALUE "Wren Ashby" )
+          ENTRY ( NAME firstName, VALUE Wren )
+          ENTRY ( NAME lastName, VALUE Ashby )
+          ENTRY ( NAME handle, VALUE wren )
+          ENTRY ( NAME bio, VALUE "Reed-bed counts, Tuesdays." )
+        OBJECT
+          ENTRY ( NAME did, VALUE did:fg:tom )
+          ENTRY ( NAME name, VALUE "Tom Okafor" )
+          ENTRY ( NAME firstName, VALUE Tom )
+          ENTRY ( NAME lastName, VALUE Okafor )
+          ENTRY ( NAME handle, VALUE tomo )
+          ENTRY ( NAME bio, VALUE "Moths, mostly." )
+        OBJECT
+          ENTRY ( NAME did, VALUE did:fg:ines )
+          ENTRY ( NAME name, VALUE "Inês Duarte" )
+          ENTRY ( NAME firstName, VALUE "Inês" )
+          ENTRY ( NAME lastName, VALUE Duarte )
+          ENTRY ( NAME handle, VALUE ines )
+          ENTRY ( NAME bio, VALUE "Orchids and fungi." )
+        OBJECT
+          ENTRY ( NAME did, VALUE did:fg:sam )
+          ENTRY ( NAME name, VALUE "Sam Hale" )
+          ENTRY ( NAME firstName, VALUE Sam )
+          ENTRY ( NAME lastName, VALUE Hale )
+          ENTRY ( NAME handle, VALUE samh )
+          ENTRY ( NAME bio, VALUE "Otter survey lead." )
+    ENTRY ( NAME mutedDids, LIST )
+  PROFILE spaceSettings
+    ENTRY
+      NAME currentSpace
+      OBJECT
+        ENTRY ( NAME id, VALUE field-guide )
+        ENTRY ( NAME name, VALUE "Levels Naturalists" )
+        ENTRY ( NAME description, VALUE "Species and sightings across the Somerset Levels" )
+  VIEW_NAV
+    VIEW
+      ENTRY ( NAME segment, VALUE species )
+      ENTRY ( NAME label, VALUE Species )
+      ENTRY ( NAME icon, VALUE leaf )
+      ENTRY ( NAME path, VALUE "/space/field-guide/species" )
+    VIEW
+      ENTRY ( NAME segment, VALUE sightings )
+      ENTRY ( NAME label, VALUE Sightings )
+      ENTRY ( NAME icon, VALUE binoculars )
+      ENTRY ( NAME path, VALUE "/space/field-guide/sightings" )
+    VIEW
+      ENTRY ( NAME segment, VALUE map )
+      ENTRY ( NAME label, VALUE Map )
+      ENTRY ( NAME icon, VALUE map-trifold )
+      ENTRY ( NAME path, VALUE "/space/field-guide/map" )

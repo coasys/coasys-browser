@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@we/block-solid':
+        specifier: link:../.we/packages/block-system/frameworks/solid
+        version: link:../.we/packages/block-system/frameworks/solid
       '@we/components':
         specifier: link:../.we/packages/design-system/4-components
         version: link:../.we/packages/design-system/4-components

@@ -1,0 +1,31 @@
+# Any record, when no view is for its shape: its fields, one per line.
+VIEW
+  FORMAT 1
+  NAME "Record"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  FOR RECORD
+  BODY
+    we:Column
+      PROP ( NAME width, VALUE "100%" )
+      PROP ( NAME minHeight, VALUE "100%" )
+      PROP ( NAME ax, VALUE "center" )
+      PROP ( NAME ay, VALUE "center" )
+      PROP ( NAME bg, VALUE "page" )
+      PROP ( NAME p, VALUE "700" )
+      we:Card
+        PROP ( NAME bg, VALUE "surface" )
+        PROP ( NAME r, VALUE "surface" )
+        PROP ( NAME p, VALUE "600" )
+        PROP ( NAME gap, VALUE "400" )
+        PROP ( NAME width, VALUE "min(640px, 100%)" )
+        we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <record/kind> )
+        we:text ( PROP ( NAME variant, VALUE "heading-lg" ), TEXT <record/title> )
+        EACH
+          ITEMS <record/fields>
+          AS field
+          KEY <field/name>
+          we:Row
+            PROP ( NAME gap, VALUE "400" )
+            PROP ( NAME ay, VALUE "baseline" )
+            we:text ( PROP ( NAME width, VALUE "120px" ), PROP ( NAME flexShrink, VALUE "0" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME variant, VALUE "footnote" ), TEXT <field/name> )
+            we:text ( TEXT <field/value> )

@@ -679,8 +679,8 @@ impl Session {
                 }
                 Step::Call { profile, name, args, after } => {
                     let args = self.args(args, scope);
-                    if self.own(profile, name, &args) {
-                        self.finish(after, scope, true, Value::Undefined, out);
+                    if let Some(result) = self.own(profile, name, &args) {
+                        self.finish(after, scope, true, result, out);
                         continue;
                     }
                     let call = self.id(0, &format!("call:{}", self.next.get()));
@@ -726,11 +726,17 @@ impl Session {
     }
 
     /// The profile calls the engine answers itself: moving inside the view.
-    fn own(&self, profile: &str, name: &str, args: &[Value]) -> bool {
+    fn own(&self, profile: &str, name: &str, args: &[Value]) -> Option<Value> {
         let arg = |i: usize| args.get(i).cloned().unwrap_or(Value::Undefined);
         let word = |i: usize| arg(i).to_text().to_string();
         match (profile, name) {
-            ("navigation", "navigate") => self.nav.borrow_mut().go(&word(0)),
+            ("navigation", "navigate") => {
+                let mut nav = self.nav.borrow_mut();
+                nav.go(&word(0));
+                if let Value::Obj(query) = get(&arg(1), "query") {
+                    query.iter().for_each(|(k, v)| nav.set_param(k, v));
+                }
+            }
             ("navigation", "setParam") => self.nav.borrow_mut().set_param(&word(0), &arg(1)),
             ("layout", "setLaneCollapsed") => {
                 let lane = word(0);
@@ -740,12 +746,19 @@ impl Session {
                     lanes.push(lane);
                 }
             }
-            ("viewState", "openTemplatePanel" | "revealPanel") => drop(self.panels.borrow_mut().insert(word(0), (true, arg(1)))),
-            ("viewState", "closeTemplatePanel") => drop(self.panels.borrow_mut().insert(word(0), (false, Value::Undefined))),
-            _ => return false,
+            ("viewState", "openTemplatePanel" | "revealPanel" | "closeTemplatePanel") => {
+                let open = name != "closeTemplatePanel";
+                let mut panels = self.panels.borrow_mut();
+                // A panel the view has not got answers '': the view then shows the thing another way.
+                let Some(panel) = panels.get_mut(&word(0)) else { return Some("".into()) };
+                *panel = (open, if open { arg(1) } else { Value::Undefined });
+                self.dirty.set(true);
+                return Some(word(0).as_str().into());
+            }
+            _ => return None,
         }
         self.dirty.set(true);
-        true
+        Some(Value::Undefined)
     }
 }
 

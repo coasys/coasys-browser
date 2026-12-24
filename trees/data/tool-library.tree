@@ -1,0 +1,179 @@
+# Sample content of We's Tool Library. Written by scripts/testdata.mts.
+NEIGHBOURHOOD tool-library
+  NAME "Elm Road Tools"
+  HINT "Borrow it, use it, bring it back"
+  GROUP
+    NAME ImageBlock
+    OF ImageBlock
+    RECORD tool-photo-drill
+      src "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22800%22%20height%3D%22800%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%237e6b2b%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23bba956%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22800%22%20height%3D%22800%22%20fill%3D%22url(%23g)%22%2F%3E%3C%2Fsvg%3E"
+      altText "Cordless drill"
+    RECORD tool-photo-ladder
+      src "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22800%22%20height%3D%22800%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%234c2b7e%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237856bb%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22800%22%20height%3D%22800%22%20fill%3D%22url(%23g)%22%2F%3E%3C%2Fsvg%3E"
+      altText "Extending ladder"
+    RECORD tool-photo-mower
+      src "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22800%22%20height%3D%22800%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%237e3f2b%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23bb7056%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22800%22%20height%3D%22800%22%20fill%3D%22url(%23g)%22%2F%3E%3C%2Fsvg%3E"
+      altText "Push mower"
+    RECORD tool-photo-tent
+      src "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22800%22%20height%3D%22800%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%232b4c7e%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23567ebb%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22800%22%20height%3D%22800%22%20fill%3D%22url(%23g)%22%2F%3E%3C%2Fsvg%3E"
+      altText "Four-person tent"
+    RECORD tool-photo-jigsaw
+      src "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22800%22%20height%3D%22800%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%237e2b4c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23bb5678%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22800%22%20height%3D%22800%22%20fill%3D%22url(%23g)%22%2F%3E%3C%2Fsvg%3E"
+      altText Jigsaw
+    RECORD tool-photo-dehydrator
+      src "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22800%22%20height%3D%22800%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%232b7e5c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2356bb8e%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22800%22%20height%3D%22800%22%20fill%3D%22url(%23g)%22%2F%3E%3C%2Fsvg%3E"
+      altText "Food dehydrator"
+    RECORD tool-photo-hedge
+      src "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22800%22%20height%3D%22800%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%237e6b2b%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23bba956%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22800%22%20height%3D%22800%22%20fill%3D%22url(%23g)%22%2F%3E%3C%2Fsvg%3E"
+      altText "Hedge trimmer"
+    RECORD tool-photo-stove
+      src "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22800%22%20height%3D%22800%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%234c2b7e%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237856bb%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22800%22%20height%3D%22800%22%20fill%3D%22url(%23g)%22%2F%3E%3C%2Fsvg%3E"
+      altText "Camping stove"
+    RECORD tool-photo-saw
+      src "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22800%22%20height%3D%22800%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%237e3f2b%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23bb7056%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22800%22%20height%3D%22800%22%20fill%3D%22url(%23g)%22%2F%3E%3C%2Fsvg%3E"
+      altText "Hand saw"
+    RECORD tool-photo-jam
+      src "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22800%22%20height%3D%22800%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%232b4c7e%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23567ebb%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22800%22%20height%3D%22800%22%20fill%3D%22url(%23g)%22%2F%3E%3C%2Fsvg%3E"
+      altText "Jam pan"
+  GROUP
+    NAME Item
+    OF Item
+    RECORD item-drill
+      name "Cordless drill"
+      category power
+      condition good
+      owner did:tl:joe
+      description "18V, two batteries, a box of bits."
+      photo <tool-photo-drill>
+      BY did:tl:joe
+      AT "2026-03-01T10:00"
+    RECORD item-ladder
+      name "Extending ladder"
+      category hand
+      condition worn
+      owner did:tl:maya
+      description "Reaches a first-floor gutter. Heavy."
+      photo <tool-photo-ladder>
+      BY did:tl:maya
+      AT "2026-03-01T10:00"
+    RECORD item-mower
+      name "Push mower"
+      category garden
+      condition good
+      owner did:tl:kofi
+      description "No engine, no noise. Sharpened in May."
+      photo <tool-photo-mower>
+      BY did:tl:kofi
+      AT "2026-03-01T10:00"
+    RECORD item-tent
+      name "Four-person tent"
+      category camping
+      condition good
+      owner did:tl:priya
+      description "Pitches in ten minutes with two people."
+      photo <tool-photo-tent>
+      BY did:tl:priya
+      AT "2026-03-01T10:00"
+    RECORD item-jigsaw
+      name Jigsaw
+      category power
+      condition needs-repair
+      owner did:tl:joe
+      description "Blade clamp is sticky — Joe is on it."
+      photo <tool-photo-jigsaw>
+      BY did:tl:joe
+      AT "2026-03-01T10:00"
+    RECORD item-dehydrator
+      name "Food dehydrator"
+      category kitchen
+      condition good
+      owner did:tl:priya
+      description "Five trays. Apples take a day."
+      photo <tool-photo-dehydrator>
+      BY did:tl:priya
+      AT "2026-03-01T10:00"
+    RECORD item-hedge
+      name "Hedge trimmer"
+      category garden
+      condition worn
+      owner did:tl:maya
+      description "Electric, 10m cable."
+      photo <tool-photo-hedge>
+      BY did:tl:maya
+      AT "2026-03-01T10:00"
+    RECORD item-stove
+      name "Camping stove"
+      category camping
+      condition good
+      owner did:tl:kofi
+      description "Gas canister not included."
+      photo <tool-photo-stove>
+      BY did:tl:kofi
+      AT "2026-03-01T10:00"
+    RECORD item-saw
+      name "Hand saw"
+      category hand
+      condition good
+      owner did:tl:joe
+      description "Fine-toothed, for joinery."
+      photo <tool-photo-saw>
+      BY did:tl:joe
+      AT "2026-03-01T10:00"
+    RECORD item-jam
+      name "Jam pan"
+      category kitchen
+      condition good
+      owner did:tl:maya
+      description "Nine litres, copper bottom."
+      photo <tool-photo-jam>
+      BY did:tl:maya
+      AT "2026-03-01T10:00"
+  GROUP
+    NAME Loan
+    OF Loan
+    RECORD loan-l1
+      status out
+      borrower did:tl:priya
+      dueDate "2026-10-09T18:00"
+      note "Shelves in the back room."
+      item <item-drill>
+      BY did:tl:priya
+      AT "2026-09-25T10:00"
+    RECORD loan-l2
+      status out
+      borrower did:preview:me
+      dueDate "2026-10-12T12:00"
+      note "Half-term in the Brecons."
+      item <item-tent>
+      BY did:preview:me
+      AT "2026-09-25T10:00"
+    RECORD loan-l3
+      status overdue
+      borrower did:tl:kofi
+      dueDate "2026-10-01T18:00"
+      note "Said he would bring it Saturday."
+      item <item-ladder>
+      BY did:tl:kofi
+      AT "2026-09-25T10:00"
+    RECORD loan-l4
+      status requested
+      borrower did:tl:priya
+      dueDate "2026-10-15T18:00"
+      item <item-mower>
+      BY did:tl:priya
+      AT "2026-09-25T10:00"
+    RECORD loan-l5
+      status requested
+      borrower did:preview:me
+      dueDate "2026-10-20T18:00"
+      note "Apple glut."
+      item <item-dehydrator>
+      BY did:preview:me
+      AT "2026-09-25T10:00"
+    RECORD loan-l6
+      status returned
+      borrower did:tl:joe
+      dueDate "2026-09-28T18:00"
+      item <item-hedge>
+      BY did:tl:joe
+      AT "2026-09-25T10:00"

@@ -1,0 +1,294 @@
+# Sample content of We's Field Guide. Written by scripts/testdata.mts.
+NEIGHBOURHOOD field-guide
+  NAME "Levels Naturalists"
+  HINT "Species and sightings across the Somerset Levels"
+  GROUP
+    NAME LocationBlock
+    OF LocationBlock
+    RECORD place-shapwick
+      name "Shapwick Heath"
+      latitude 51.163
+      longitude -2.818
+      city "Somerset Levels"
+      country "United Kingdom"
+      countryCode GB
+    RECORD place-hamwall
+      name "Ham Wall"
+      latitude 51.153
+      longitude -2.787
+      city "Somerset Levels"
+      country "United Kingdom"
+      countryCode GB
+    RECORD place-westhay
+      name "Westhay Moor"
+      latitude 51.183
+      longitude -2.783
+      city "Somerset Levels"
+      country "United Kingdom"
+      countryCode GB
+    RECORD place-cheddar
+      name "Cheddar Gorge"
+      latitude 51.284
+      longitude -2.763
+      city "Somerset Levels"
+      country "United Kingdom"
+      countryCode GB
+    RECORD place-steart
+      name "Steart Marshes"
+      latitude 51.205
+      longitude -3.041
+      city "Somerset Levels"
+      country "United Kingdom"
+      countryCode GB
+    RECORD place-tor
+      name "Glastonbury Tor"
+      latitude 51.144
+      longitude -2.698
+      city "Somerset Levels"
+      country "United Kingdom"
+      countryCode GB
+  GROUP
+    NAME ImageBlock
+    OF ImageBlock
+    RECORD photo-kingfisher
+      src "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22800%22%20height%3D%22800%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%232b4c7e%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23567ebb%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22800%22%20height%3D%22800%22%20fill%3D%22url(%23g)%22%2F%3E%3C%2Fsvg%3E"
+      altText Kingfisher
+    RECORD photo-bittern
+      src "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22800%22%20height%3D%22800%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%237e2b4c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23bb5678%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22800%22%20height%3D%22800%22%20fill%3D%22url(%23g)%22%2F%3E%3C%2Fsvg%3E"
+      altText Bittern
+    RECORD photo-egret
+      src "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22800%22%20height%3D%22800%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%232b7e5c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2356bb8e%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22800%22%20height%3D%22800%22%20fill%3D%22url(%23g)%22%2F%3E%3C%2Fsvg%3E"
+      altText "Great White Egret"
+    RECORD photo-otter
+      src "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22800%22%20height%3D%22800%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%237e6b2b%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23bba956%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22800%22%20height%3D%22800%22%20fill%3D%22url(%23g)%22%2F%3E%3C%2Fsvg%3E"
+      altText Otter
+    RECORD photo-commonblue
+      src "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22800%22%20height%3D%22800%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%234c2b7e%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237856bb%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22800%22%20height%3D%22800%22%20fill%3D%22url(%23g)%22%2F%3E%3C%2Fsvg%3E"
+      altText "Common Blue"
+    RECORD photo-orchid
+      src "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22800%22%20height%3D%22800%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%237e3f2b%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23bb7056%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22800%22%20height%3D%22800%22%20fill%3D%22url(%23g)%22%2F%3E%3C%2Fsvg%3E"
+      altText "Southern Marsh Orchid"
+    RECORD photo-flyagaric
+      src "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22800%22%20height%3D%22800%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%232b4c7e%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23567ebb%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22800%22%20height%3D%22800%22%20fill%3D%22url(%23g)%22%2F%3E%3C%2Fsvg%3E"
+      altText "Fly Agaric"
+    RECORD photo-grasssnake
+      src "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22800%22%20height%3D%22800%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%237e2b4c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23bb5678%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22800%22%20height%3D%22800%22%20fill%3D%22url(%23g)%22%2F%3E%3C%2Fsvg%3E"
+      altText "Grass Snake"
+  GROUP
+    NAME Species
+    OF Species
+    RECORD species-kingfisher
+      commonName Kingfisher
+      scientificName "Alcedo atthis"
+      group bird
+      status uncommon
+      description "A flash of blue low over still water; listen for the thin whistle first."
+      photo <photo-kingfisher>
+      BY did:fg:ines
+      AT "2026-04-01T09:00"
+    RECORD species-bittern
+      commonName Bittern
+      scientificName "Botaurus stellaris"
+      group bird
+      status rare
+      description "Booms in spring from deep reed; almost never seen in the open."
+      photo <photo-bittern>
+      BY did:fg:ines
+      AT "2026-04-01T09:00"
+    RECORD species-egret
+      commonName "Great White Egret"
+      scientificName "Ardea alba"
+      group bird
+      status uncommon
+      description "Tall, white, black-legged; now breeding on the Levels."
+      photo <photo-egret>
+      BY did:fg:ines
+      AT "2026-04-01T09:00"
+    RECORD species-otter
+      commonName Otter
+      scientificName "Lutra lutra"
+      group mammal
+      status protected
+      description "Spraint on rocks and bridges is the usual sign; dawn is best."
+      photo <photo-otter>
+      BY did:fg:ines
+      AT "2026-04-01T09:00"
+    RECORD species-commonblue
+      commonName "Common Blue"
+      scientificName "Polyommatus icarus"
+      group insect
+      status common
+      description "Small and bright on bird’s-foot trefoil through late summer."
+      photo <photo-commonblue>
+      BY did:fg:ines
+      AT "2026-04-01T09:00"
+    RECORD species-orchid
+      commonName "Southern Marsh Orchid"
+      scientificName "Dactylorhiza praetermissa"
+      group plant
+      status uncommon
+      description "Magenta spikes in damp meadows, June into July."
+      photo <photo-orchid>
+      BY did:fg:ines
+      AT "2026-04-01T09:00"
+    RECORD species-flyagaric
+      commonName "Fly Agaric"
+      scientificName "Amanita muscaria"
+      group fungus
+      status common
+      description "Under birch in autumn. Look, photograph, leave it be."
+      photo <photo-flyagaric>
+      BY did:fg:ines
+      AT "2026-04-01T09:00"
+    RECORD species-grasssnake
+      commonName "Grass Snake"
+      scientificName "Natrix helvetica"
+      group reptile
+      status protected
+      description "Yellow collar; swims well and basks on rhyne banks."
+      photo <photo-grasssnake>
+      BY did:fg:ines
+      AT "2026-04-01T09:00"
+  GROUP
+    NAME Sighting
+    OF Sighting
+    RECORD sighting-s1
+      title "Kingfisher at Shapwick Heath"
+      seenAt "2026-10-04T07:40"
+      count 1
+      certainty certain
+      notes "Perched on the sluice post, then off upstream."
+      species <species-kingfisher>
+      place <place-shapwick>
+      BY did:fg:wren
+      AT "2026-10-04T07:40"
+    RECORD sighting-s2
+      title "Bittern at Ham Wall"
+      seenAt "2026-10-03T08:15"
+      count 1
+      certainty likely
+      notes "Flew across the main drove, low into reed."
+      species <species-bittern>
+      place <place-hamwall>
+      BY did:fg:wren
+      AT "2026-10-03T08:15"
+    RECORD sighting-s3
+      title "Great White Egret at Ham Wall"
+      seenAt "2026-10-03T09:00"
+      count 4
+      certainty certain
+      notes "Four together on the Avalon hide pool."
+      species <species-egret>
+      place <place-hamwall>
+      BY did:fg:sam
+      AT "2026-10-03T09:00"
+    RECORD sighting-s4
+      title "Otter at Westhay Moor"
+      seenAt "2026-10-02T06:20"
+      count 2
+      certainty certain
+      notes "Mother and cub under the footbridge at first light."
+      species <species-otter>
+      place <place-westhay>
+      BY did:fg:sam
+      AT "2026-10-02T06:20"
+    RECORD sighting-s5
+      title "Fly Agaric at Cheddar Gorge"
+      seenAt "2026-10-01T14:30"
+      count 7
+      certainty certain
+      notes "A ring of seven under the birches above the gorge."
+      species <species-flyagaric>
+      place <place-cheddar>
+      BY did:fg:ines
+      AT "2026-10-01T14:30"
+    RECORD sighting-s6
+      title "Grass Snake at Shapwick Heath"
+      seenAt "2026-09-28T13:10"
+      count 1
+      certainty certain
+      notes "Basking on the rhyne bank by the eastern hide."
+      species <species-grasssnake>
+      place <place-shapwick>
+      BY did:fg:tom
+      AT "2026-09-28T13:10"
+    RECORD sighting-s7
+      title "Kingfisher at Steart Marshes"
+      seenAt "2026-09-27T10:05"
+      count 2
+      certainty certain
+      notes "A pair chasing along the creek edge."
+      species <species-kingfisher>
+      place <place-steart>
+      BY did:fg:tom
+      AT "2026-09-27T10:05"
+    RECORD sighting-s8
+      title "Common Blue at Glastonbury Tor"
+      seenAt "2026-09-20T15:45"
+      count 12
+      certainty certain
+      notes "Late brood still flying on the south slope."
+      species <species-commonblue>
+      place <place-tor>
+      BY did:fg:tom
+      AT "2026-09-20T15:45"
+    RECORD sighting-s9
+      title "Great White Egret at Steart Marshes"
+      seenAt "2026-09-18T17:30"
+      count 9
+      certainty certain
+      notes "Roosting in the willows at dusk."
+      species <species-egret>
+      place <place-steart>
+      BY did:fg:wren
+      AT "2026-09-18T17:30"
+    RECORD sighting-s10
+      title "Otter at Shapwick Heath"
+      seenAt "2026-09-15T05:55"
+      count 1
+      certainty unsure
+      notes "Ripple and a tail — could have been mink."
+      species <species-otter>
+      place <place-shapwick>
+      BY did:fg:sam
+      AT "2026-09-15T05:55"
+    RECORD sighting-s11
+      title "Southern Marsh Orchid at Westhay Moor"
+      seenAt "2026-07-02T11:00"
+      count 40
+      certainty certain
+      notes "The damp meadow by the car park, best year yet."
+      species <species-orchid>
+      place <place-westhay>
+      BY did:fg:ines
+      AT "2026-07-02T11:00"
+    RECORD sighting-s12
+      title "Bittern at Shapwick Heath"
+      seenAt "2026-04-11T05:30"
+      count 2
+      certainty certain
+      notes "Two booming males, one either side of the track."
+      species <species-bittern>
+      place <place-shapwick>
+      BY did:fg:wren
+      AT "2026-04-11T05:30"
+    RECORD sighting-s13
+      title "Grass Snake at Westhay Moor"
+      seenAt "2026-06-21T12:40"
+      count 1
+      certainty likely
+      notes "Swimming across the rhyne, head up."
+      species <species-grasssnake>
+      place <place-westhay>
+      BY did:fg:tom
+      AT "2026-06-21T12:40"
+    RECORD sighting-s14
+      title "Fly Agaric at Westhay Moor"
+      seenAt "2026-09-30T10:20"
+      count 3
+      certainty certain
+      notes "First of the season on the birch edge."
+      species <species-flyagaric>
+      place <place-westhay>
+      BY did:fg:ines
+      AT "2026-09-30T10:20"

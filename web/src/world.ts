@@ -1,0 +1,216 @@
+/**
+ * The levels of the prototype: which frame is at which address, how each may be shown, and where its
+ * children are. A frame is an address in a source. Which view it gets is decided by what the node
+ * says it is (its kind, or the shape a group or record is of) and the `FOR` of the views.
+ */
+import { applyThemeVars } from '@we/schema-shared';
+
+import { engine, mountView, open, part, pokeAll, start, textOf, type Tree, watch } from './engine';
+import { hueOf, titleOf, words } from './names';
+import type { Content, Link, World } from './plane';
+import { hex, ring } from './pack';
+
+const files = import.meta.glob<string>('../../trees/**/*.tree', { query: '?raw', import: 'default', eager: true });
+const file = (name: string): string => {
+  const text = files[`../../trees/${name}.tree`];
+  if (text === undefined) throw new Error(`no tree ${name}`);
+  return text;
+};
+
+export type Mode = 'view' | 'data' | 'raw';
+
+/** Level 0: what is beside each other at the start. Its links say where, and how big. */
+const START: { id: string; name: string; theme?: string; view?: string; note: string }[] = [
+  { id: 'coasys|', name: 'Lantern Commons', theme: 'glow', view: 'ported/coasys', note: 'The Coasys app’s space' },
+  { id: 'coasys|#canvas', name: 'Tree canvas', theme: 'glow', view: 'canvas', note: 'What Lantern Commons knows' },
+  { id: 'tool-library|', name: 'Elm Road Tools', theme: 'workshop', view: 'ported/tool-library', note: 'Tool Library' },
+  { id: 'field-guide|', name: 'Field Guide', theme: 'moss', view: 'ported/field-guide', note: 'Field Guide' },
+  { id: 'circle|Poll', name: 'Polls', view: 'polls', note: 'New, written as a tree' },
+  { id: 'circle|Habit', name: 'Habits', view: 'habits', note: 'New, written as a tree' },
+];
+/** Views say where their reader is. Nobody else is here to be told. */
+const PRESENCE = { 'modules.live.setWhere': () => null, 'modules.feed.watchFeed': () => null };
+const SOURCES = ['coasys', 'tool-library', 'field-guide', 'circle'];
+const PAGE = 18;
+
+export class Levels implements World {
+  root = 'home';
+  private mode = new Map<string, Mode>();
+  private cache = new Map<string, Link[]>();
+  private trees = new Map<string, Tree | null>();
+  private themes = new Map<string, unknown>();
+  private fits = new Map<string, string>();
+  /** The data of a source changed: labels and children may be others. */
+  onChange?: () => void;
+  readonly loaded: { ms: number; nodes: number };
+
+  constructor(private copies: number) {
+    const t0 = performance.now();
+    let nodes = 0;
+    for (const s of SOURCES) nodes += engine.addSource(s, file(`data/${s}`));
+    for (const v of ['ported/coasys', 'ported/tool-library', 'ported/field-guide', 'polls', 'habits', 'canvas', 'raw', 'record', 'bar']) {
+      nodes += engine.addView(v, file(v));
+      for (const f of engine.fits(v)) if (!['*', 'NEIGHBOURHOOD', 'BAR'].includes(f)) this.fits.set(f, v);
+    }
+    for (const t of ['glow', 'moss', 'workshop']) this.themes.set(t, JSON.parse(engine.read(file(`themes/${t}`))));
+    this.loaded = { ms: performance.now() - t0, nodes };
+    for (const s of SOURCES)
+      watch(s, () => {
+        this.cache.clear();
+        this.trees.clear();
+        this.onChange?.();
+      });
+  }
+
+  theme(id: string): unknown {
+    return this.themes.get(id);
+  }
+
+  // ---- addresses: `source|address`, a page of a group as `source|address@from`, a field as `source|address/.name` ----
+
+  private start(id: string) {
+    return START.find((s) => s.id === id.replace(/~\d+$/, ''));
+  }
+  private split(id: string): { source: string; address: string; from: number; field?: string } {
+    const [source, rest = ''] = id.replace(/~\d+$/, '').split('|');
+    const [whole, field] = rest.split('/.');
+    const [address, from] = whole.replace(/#.*$/, '').split('@');
+    return { source, address, from: Number(from ?? 0), field };
+  }
+  private tree(id: string): Tree | null {
+    let t = this.trees.get(id);
+    if (t === undefined) {
+      const { source, address, from } = this.split(id);
+      const isGroup = open(source, '')?.[3].some((g) => g[0] === 'GROUP' && textOf(g, 'NAME') === address);
+      t = isGroup ? open(source, address, from, PAGE) : open(source, address);
+      this.trees.set(id, t);
+    }
+    return t;
+  }
+
+  /** The view for a level: the one it was put here with, or the one that is FOR its shape or kind. */
+  private viewOf(id: string): string | undefined {
+    const put = this.start(id)?.view;
+    if (put || id === this.root) return put;
+    const { field } = this.split(id);
+    const t = this.tree(id);
+    if (!t || field) return undefined;
+    // A shape's view is for the whole group of it; one record gets the view for records.
+    return t[0] === 'GROUP' ? this.fits.get(textOf(t, 'OF') ?? '') : this.fits.get(t[0]);
+  }
+
+  modes(id: string): Mode[] {
+    if (id === this.root || this.split(id).field) return [];
+    return this.viewOf(id) ? ['view', 'data', 'raw'] : ['data', 'raw'];
+  }
+  modeOf(id: string): Mode {
+    const set = this.mode.get(id);
+    if (set) return set;
+    return this.start(id) ? 'view' : 'data';
+  }
+  setMode(id: string, mode: Mode): void {
+    this.mode.set(id, mode);
+    this.cache.delete(id);
+  }
+
+  label(id: string) {
+    if (id === this.root) return { name: 'Universe', hue: 277 };
+    const put = this.start(id);
+    if (put) return { name: put.name, kind: put.note, hue: hueOf(put.id) };
+    const { source, address, from, field } = this.split(id);
+    const t = this.tree(id);
+    if (field && t) return { name: textOf(t, field) ?? '', kind: field, hue: hueOf(field) };
+    if (!t) return { name: address || source, kind: 'gone', hue: 0 };
+    if (t[0] === 'GROUP') {
+      const total = Number(part(t, 'COUNT')?.[1] ?? 0);
+      return { name: from ? `${from + 1} to ${Math.min(total, from + PAGE)}` : words(address), kind: from ? words(address) : String(total), hue: hueOf(textOf(t, 'OF') ?? address) };
+    }
+    const shape = textOf(t, 'OF') ?? t[0];
+    return { name: titleOf(t), kind: words(shape), hue: hueOf(shape) };
+  }
+
+  links(id: string): Link[] {
+    let list = this.cache.get(id);
+    if (!list) this.cache.set(id, (list = this.place(id)));
+    return list;
+  }
+
+  private place(id: string): Link[] {
+    if (id === this.root) {
+      const ids = START.map((s) => s.id);
+      // Measurement only: the same frames again, as frames of their own.
+      for (let i = 0; i < this.copies; i++) ids.push(`${START[i % START.length].id}~${i + 1}`);
+      return ring(ids);
+    }
+    if (this.modeOf(id) !== 'data') return [];
+    const { source, address, from, field } = this.split(id);
+    const t = this.tree(id);
+    if (!t || field) return [];
+    const ids: string[] = [];
+    if (t[0] === 'GROUP') {
+      for (const r of t[3]) if (r[0] === 'RECORD') ids.push(`${source}|${String(r[1])}`);
+      if (from + PAGE < Number(part(t, 'COUNT')?.[1] ?? 0)) ids.push(`${source}|${address}@${from + PAGE}`);
+    } else if (t[0] === 'RECORD') {
+      for (const f of t[3]) {
+        if (f[0] === 'GROUP') for (const r of f[3]) r[0] === 'REF' && ids.length < 30 && ids.push(`${source}|${String(r[1])}`);
+        else if (f[2] && f[0] !== 'CAN') ids.push(`${source}|${String(f[1])}`);
+        else if (f[1] !== null && !['OF', 'CAN'].includes(f[0])) ids.push(`${source}|${address}/.${f[0]}`);
+      }
+    } else for (const g of t[3]) if (g[0] === 'GROUP') ids.push(`${source}|${textOf(g, 'NAME')}`);
+    return hex([...new Set(ids)]);
+  }
+
+  hasContent(id: string): boolean {
+    return id !== this.root && !this.split(id).field && (this.modeOf(id) === 'raw' || (this.modeOf(id) === 'view' && Boolean(this.viewOf(id))));
+  }
+
+  mount(id: string, el: HTMLElement): Content {
+    const { source, address } = this.split(id);
+    const mode = this.modeOf(id);
+    const theme = START.find((s) => s.id.startsWith(`${source}|`) && s.theme)?.theme ?? 'glow';
+    applyThemeVars(el, this.themes.get(theme) as never, { crossFade: false });
+    if (mode === 'raw') {
+      const m = mountView(el, 'raw', source, '', '');
+      const show = () => m.session.provide('raw', engine.open(source, address) ?? '');
+      show();
+      m.session.flush();
+      const stop = watch(source, show);
+      return { setLive: m.setLive, dispose: () => (stop(), m.dispose()) };
+    }
+    const view = this.viewOf(id)!;
+    const m = mountView(el, view, source, files[`../../trees/host/${source}.tree`] ?? '', '', PRESENCE);
+    if (view === 'record') {
+      const show = () => {
+        const t = open(source, address);
+        const fields = (t?.[3] ?? []).filter((f) => f[1] !== null && !['OF', 'CAN'].includes(f[0])).map((f) => ({ name: f[0], value: f[2] ? titleOf(open(source, String(f[1])) ?? f) : String(f[1]) }));
+        m.session.provide('record', { kind: words((t && textOf(t, 'OF')) ?? ''), title: t ? titleOf(t) : '', fields });
+      };
+      show();
+      m.session.flush();
+      const stop = watch(source, show);
+      return { setLive: m.setLive, dispose: () => (stop(), m.dispose()) };
+    }
+    return m;
+  }
+
+  /** One record of every source changes, as if somebody else had written it. Every live view looks. */
+  disturb = (): void => {
+    this.turn++;
+    const say = (source: string, address: string, field: string, text: string) => {
+      engine.act(source, `EMIT ( UPDATE ${address} ( ${field} ${JSON.stringify(text)} ) )`);
+      pokeAll(source);
+    };
+    say('coasys', 'call-0', 'title', `Weekly, 22 December (${this.turn})`);
+    say('coasys', 'action-0-0-0', 'title', `Call the roofer (${this.turn})`);
+    say('tool-library', 'item-drill', 'description', `18V, two batteries, ${this.turn} bits.`);
+    say('field-guide', 'species-otter', 'description', `Seen ${this.turn} times.`);
+    say('circle', 'p1', 'question', `Shall we meet outside next week? (${this.turn})`);
+    say('circle', 'h1', 'name', `Walk before noon (${this.turn})`);
+  };
+  private turn = 0;
+}
+
+export async function levels(copies: number): Promise<Levels> {
+  await start();
+  return new Levels(copies);
+}

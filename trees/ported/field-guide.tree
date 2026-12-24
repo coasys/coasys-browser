@@ -1,0 +1,468 @@
+# Ported from coasys/we 0e712f95e by scripts/port.mts. See LEFT-OUT.md.
+VIEW
+  FORMAT 1
+  NAME "Field Guide"
+  HINT "A naturalist group’s species and sightings"
+  ICON binoculars
+  USES ( PREFIX we, ADDRESS builtin:we )
+  USES ( PREFIX html, ADDRESS builtin:html )
+  FOR NEIGHBOURHOOD
+  BODY
+    we:Column
+      PROP ( NAME bg, VALUE "page" )
+      PROP ( NAME minHeight, VALUE "100%" )
+      ROUTE_OUTLET
+  ROUTES
+    ROUTE
+      PATH ""
+      BODY
+        IF
+          TEST <currentDataset>
+          THEN
+            we:Column
+              PROP ( NAME width, VALUE "100%" )
+              PROP ( NAME height, VALUE "100cqh" )
+              we:Row
+                PROP ( NAME px, VALUE "600" )
+                PROP ( NAME pt, VALUE "500" )
+                PROP ( NAME pb, VALUE "300" )
+                PROP ( NAME gap, VALUE "400" )
+                PROP ( NAME ay, VALUE "center" )
+                we:Row
+                  PROP ( NAME width, VALUE "48px" )
+                  PROP ( NAME height, VALUE "48px" )
+                  PROP ( NAME r, VALUE "full" )
+                  PROP ( NAME bg, VALUE "accent" )
+                  PROP ( NAME ax, VALUE "center" )
+                  PROP ( NAME ay, VALUE "center" )
+                  we:icon
+                    PROP ( NAME name, VALUE "leaf" )
+                    PROP ( NAME weight, VALUE "fill" )
+                    PROP ( NAME color, VALUE "on-accent" )
+                    PROP ( NAME size, VALUE "lg" )
+                we:Column
+                  PROP ( NAME gap, VALUE "100" )
+                  we:text
+                    PROP ( NAME variant, VALUE "heading-lg" )
+                    PROP ( NAME tag, VALUE "h1" )
+                    TEXT <spaceSettings/currentSpace/name>
+                  we:text
+                    PROP ( NAME color, VALUE "text-muted" )
+                    TEXT <spaceSettings/currentSpace/description>
+              we:Row
+                PROP ( NAME px, VALUE "600" )
+                PROP ( NAME gap, VALUE "200" )
+                PROP ( NAME pb, VALUE "300" )
+                PROP ( NAME borderBottom, VALUE "1px solid border" )
+                EACH
+                  ITEMS <navigation/viewNav>
+                  AS view
+                  we:button
+                    PROP ( NAME variant, EXPR "contains(navigation.currentPath, view.segment) ? 'soft' : 'ghost'" )
+                    PROP ( NAME size, VALUE "sm" )
+                    ON
+                      EVENT "click"
+                      DO
+                        CALL
+                          PROFILE navigation
+                          NAME navigate
+                          ARGS ( ARG <view/path> )
+                    we:icon
+                      PROP ( NAME name, VALUE <view/icon> )
+                    we:text
+                      TEXT <view/label>
+              we:Column
+                PROP ( NAME flex, VALUE "1" )
+                PROP ( NAME minHeight, VALUE "0" )
+                PROP ( NAME overflowY, VALUE "auto" )
+                PROP ( NAME width, VALUE "100%" )
+                ROUTE_OUTLET
+          ELSE
+            we:text
+              PROP ( NAME color, VALUE "text-muted" )
+              PROP ( NAME p, VALUE "600" )
+              TEXT ( EXPR "'Opening the field guide…'" )
+      ROUTES
+        ROUTE
+          PATH "species"
+          BODY
+            we:Column
+              LOCAL
+                FIELD ( NAME group, TYPE string, INITIAL ( VALUE "" ), SYNC_PARAM group )
+                FIELD ( NAME adding, TYPE string, INITIAL ( VALUE "" ) )
+              ASK
+                NAME species
+                OF ( VALUE "Species" )
+                WITH ( OBJECT ( ENTRY ( NAME photo, VALUE true ) ) )
+                ORDER ( OBJECT ( ENTRY ( NAME commonName, VALUE "asc" ) ) )
+                LIMIT
+                  VALUE 200
+              ASK
+                NAME sightings
+                OF ( VALUE "Sighting" )
+                LIMIT
+                  VALUE 1000
+              PROP ( NAME width, VALUE "100%" )
+              PROP ( NAME ax, VALUE "center" )
+              we:Column
+                PROP ( NAME width, VALUE "100%" )
+                PROP ( NAME maxWidth, VALUE "var(--we-layout-lg)" )
+                PROP ( NAME px, VALUE "600" )
+                PROP ( NAME py, VALUE "500" )
+                PROP ( NAME gap, VALUE "500" )
+                we:Row
+                  PROP ( NAME gap, VALUE "300" )
+                  PROP ( NAME ay, VALUE "center" )
+                  PROP ( NAME ax, VALUE "between" )
+                  PROP ( NAME wrap, VALUE true )
+                  we:Row
+                    PROP ( NAME gap, VALUE "200" )
+                    PROP ( NAME wrap, VALUE true )
+                    PROP ( NAME flex, VALUE "1" )
+                    PROP ( NAME minWidth, VALUE "0" )
+                    we:button
+                      PROP ( NAME variant, EXPR "local.group == '' ? 'soft' : 'ghost'" )
+                      PROP ( NAME size, VALUE "sm" )
+                      ON
+                        EVENT "click"
+                        DO
+                          SET_LOCAL ( NAME group, VALUE "" )
+                      TEXT "All"
+                    EACH
+                      ITEMS
+                        LIST
+                          VALUE "bird"
+                          VALUE "mammal"
+                          VALUE "insect"
+                          VALUE "plant"
+                          VALUE "fungus"
+                          VALUE "reptile"
+                      AS g
+                      we:button
+                        PROP ( NAME variant, EXPR "local.group == g ? 'soft' : 'ghost'" )
+                        PROP ( NAME size, VALUE "sm" )
+                        ON
+                          EVENT "click"
+                          DO
+                            SET_LOCAL ( NAME group, VALUE <g> )
+                        we:icon
+                          PROP
+                            NAME name
+                            EXPR "{ bird: 'bird', mammal: 'paw-print', insect: 'bug', plant: 'flower', fungus: 'tree', reptile: 'feather' }[g]"
+                        we:text
+                          PROP ( NAME textTransform, VALUE "capitalize" )
+                          TEXT <g>
+                  we:button
+                    PROP ( NAME variant, VALUE "solid" )
+                    PROP ( NAME size, VALUE "sm" )
+                    PROP ( NAME flexShrink, VALUE "0" )
+                    ON
+                      EVENT "click"
+                      DO
+                        SET_LOCAL ( NAME adding, VALUE "Species" )
+                    we:icon
+                      PROP ( NAME name, VALUE "plus" )
+                    we:text
+                      TEXT "Add a species"
+                IF
+                  TEST
+                    EXPR "answered(local.speciesStatus) && !count(local.species.filter(s, local.group == '' || s.group == local.group))"
+                  THEN
+                    ANIMATE
+                      THEN
+                        we:Column
+                          PROP ( NAME ax, VALUE "center" )
+                          PROP ( NAME ay, VALUE "center" )
+                          PROP ( NAME gap, VALUE "200" )
+                          PROP ( NAME p, VALUE "600" )
+                          PROP ( NAME width, VALUE "100%" )
+                          we:icon
+                            PROP ( NAME name, VALUE "leaf" )
+                            PROP ( NAME size, VALUE "lg" )
+                            PROP ( NAME color, VALUE "text-faint" )
+                          we:text
+                            PROP ( NAME color, VALUE "text-faint" )
+                            PROP ( NAME textAlign, VALUE "center" )
+                            TEXT
+                              EXPR "local.group ? `No ${local.group} species yet — add the first one.` : 'No species yet — add the first one.'"
+                we:Grid
+                  PROP ( NAME minChildWidth, VALUE "220px" )
+                  PROP ( NAME gap, VALUE "400" )
+                  PROP ( NAME width, VALUE "100%" )
+                  EACH
+                    ITEMS ( EXPR "local.species.filter(s, local.group == '' || s.group == local.group)" )
+                    AS sp
+                    we:Column
+                      PROP ( NAME bg, VALUE "surface" )
+                      PROP ( NAME r, VALUE "surface" )
+                      PROP ( NAME border, VALUE "1px solid border" )
+                      PROP ( NAME overflow, VALUE "hidden" )
+                      we:image
+                        PROP ( NAME src, VALUE <sp/photo/src> )
+                        PROP ( NAME alt, VALUE <sp/commonName> )
+                        PROP ( NAME fit, VALUE "cover" )
+                        PROP ( NAME height, VALUE "140px" )
+                        PROP ( NAME width, VALUE "100%" )
+                      we:Column
+                        PROP ( NAME p, VALUE "400" )
+                        PROP ( NAME gap, VALUE "200" )
+                        we:text
+                          PROP ( NAME variant, VALUE "heading-sm" )
+                          PROP ( NAME tag, VALUE "h3" )
+                          TEXT <sp/commonName>
+                        we:text
+                          PROP ( NAME italic, VALUE true )
+                          PROP ( NAME color, VALUE "text-muted" )
+                          TEXT <sp/scientificName>
+                        we:Row
+                          PROP ( NAME gap, VALUE "200" )
+                          PROP ( NAME ay, VALUE "center" )
+                          PROP ( NAME wrap, VALUE true )
+                          we:badge
+                            PROP ( NAME size, VALUE "sm" )
+                            TEXT <sp/group>
+                          we:badge
+                            PROP ( NAME size, VALUE "sm" )
+                            PROP
+                              NAME tone
+                              EXPR "sp.status == 'rare' || sp.status == 'protected' ? 'warning' : ''"
+                            TEXT <sp/status>
+                        we:text
+                          PROP ( NAME variant, VALUE "footnote" )
+                          PROP ( NAME color, VALUE "text-muted" )
+                          TEXT
+                            EXPR "`${count(local.sightings.filter(x, x.species == sp.id))} ${plural(count(local.sightings.filter(x, x.species == sp.id)), 'sighting', 'sightings')}`"
+              IF
+                TEST <local/adding>
+                THEN
+                  we:RecordForm
+                    PROP ( NAME entity, VALUE <local/adding> )
+                    PROP ( NAME modal, VALUE true )
+                    ON
+                      EVENT "saved"
+                      DO
+                        SET_LOCAL ( NAME adding, VALUE "" )
+                    ON
+                      EVENT "cancel"
+                      DO
+                        SET_LOCAL ( NAME adding, VALUE "" )
+        ROUTE
+          PATH "sightings"
+          BODY
+            we:Column
+              LOCAL
+                FIELD ( NAME adding, TYPE string, INITIAL ( VALUE "" ) )
+              ASK
+                NAME sightings
+                OF ( VALUE "Sighting" )
+                WITH ( OBJECT ( ENTRY ( NAME species, VALUE true ), ENTRY ( NAME place, VALUE true ) ) )
+                ORDER ( OBJECT ( ENTRY ( NAME seenAt, VALUE "desc" ) ) )
+                LIMIT
+                  VALUE 200
+              PROP ( NAME width, VALUE "100%" )
+              PROP ( NAME ax, VALUE "center" )
+              we:Column
+                PROP ( NAME width, VALUE "100%" )
+                PROP ( NAME maxWidth, VALUE "var(--we-layout-md)" )
+                PROP ( NAME px, VALUE "600" )
+                PROP ( NAME py, VALUE "500" )
+                PROP ( NAME gap, VALUE "300" )
+                we:Row
+                  PROP ( NAME ax, VALUE "end" )
+                  we:button
+                    PROP ( NAME variant, VALUE "solid" )
+                    PROP ( NAME size, VALUE "sm" )
+                    PROP ( NAME flexShrink, VALUE "0" )
+                    ON
+                      EVENT "click"
+                      DO
+                        SET_LOCAL ( NAME adding, VALUE "Sighting" )
+                    we:icon
+                      PROP ( NAME name, VALUE "binoculars" )
+                    we:text
+                      TEXT "Log a sighting"
+                IF
+                  TEST ( EXPR "answered(local.sightingsStatus) && !count(local.sightings)" )
+                  THEN
+                    ANIMATE
+                      THEN
+                        we:Column
+                          PROP ( NAME ax, VALUE "center" )
+                          PROP ( NAME ay, VALUE "center" )
+                          PROP ( NAME gap, VALUE "200" )
+                          PROP ( NAME p, VALUE "600" )
+                          PROP ( NAME width, VALUE "100%" )
+                          we:icon
+                            PROP ( NAME name, VALUE "binoculars" )
+                            PROP ( NAME size, VALUE "lg" )
+                            PROP ( NAME color, VALUE "text-faint" )
+                          we:text
+                            PROP ( NAME color, VALUE "text-faint" )
+                            PROP ( NAME textAlign, VALUE "center" )
+                            TEXT "No sightings yet — log the first one."
+                EACH
+                  ITEMS <local/sightings>
+                  AS s
+                  we:Row
+                    PROP ( NAME bg, VALUE "surface" )
+                    PROP ( NAME r, VALUE "surface" )
+                    PROP ( NAME border, VALUE "1px solid border" )
+                    PROP ( NAME p, VALUE "400" )
+                    PROP ( NAME gap, VALUE "400" )
+                    PROP ( NAME ay, VALUE "start" )
+                    we:Column
+                      PROP ( NAME width, VALUE "56px" )
+                      PROP ( NAME minWidth, VALUE "56px" )
+                      PROP ( NAME ax, VALUE "center" )
+                      PROP ( NAME gap, VALUE "100" )
+                      we:text
+                        PROP ( NAME variant, VALUE "heading-md" )
+                        TEXT <s/count>
+                      we:text
+                        PROP ( NAME variant, VALUE "footnote" )
+                        PROP ( NAME color, VALUE "text-muted" )
+                        TEXT "seen"
+                    we:Column
+                      PROP ( NAME flex, VALUE "1" )
+                      PROP ( NAME minWidth, VALUE "0" )
+                      PROP ( NAME gap, VALUE "200" )
+                      we:Row
+                        PROP ( NAME gap, VALUE "300" )
+                        PROP ( NAME ay, VALUE "center" )
+                        PROP ( NAME wrap, VALUE true )
+                        we:text
+                          PROP ( NAME fontWeight, VALUE "semibold" )
+                          TEXT <s/species/commonName>
+                        we:badge
+                          PROP ( NAME size, VALUE "sm" )
+                          PROP
+                            NAME tone
+                            EXPR "s.certainty == 'certain' ? 'success' : s.certainty == 'likely' ? '' : 'warning'"
+                          TEXT <s/certainty>
+                      we:Row
+                        PROP ( NAME gap, VALUE "200" )
+                        PROP ( NAME ay, VALUE "center" )
+                        we:icon
+                          PROP ( NAME name, VALUE "map-pin" )
+                          PROP ( NAME color, VALUE "text-muted" )
+                        we:text
+                          PROP ( NAME color, VALUE "text-muted" )
+                          TEXT <s/place/name>
+                      we:text
+                        TEXT <s/notes>
+                      ONE
+                        AGENT <s/author>
+                        AS by
+                        we:Row
+                          PROP ( NAME gap, VALUE "200" )
+                          PROP ( NAME ay, VALUE "center" )
+                          we:avatar
+                            PROP ( NAME size, VALUE "xs" )
+                            PROP ( NAME image, VALUE <by/avatar> )
+                            PROP ( NAME hash, VALUE <by/did> )
+                          we:text
+                            PROP ( NAME variant, VALUE "footnote" )
+                            TEXT <by/name>
+                          we:timestamp
+                            PROP ( NAME value, VALUE <s/seenAt> )
+                            PROP ( NAME relative, VALUE true )
+                            PROP ( NAME color, VALUE "text-muted" )
+              IF
+                TEST <local/adding>
+                THEN
+                  we:RecordForm
+                    PROP ( NAME entity, VALUE <local/adding> )
+                    PROP ( NAME modal, VALUE true )
+                    ON
+                      EVENT "saved"
+                      DO
+                        SET_LOCAL ( NAME adding, VALUE "" )
+                    ON
+                      EVENT "cancel"
+                      DO
+                        SET_LOCAL ( NAME adding, VALUE "" )
+        ROUTE
+          PATH "map"
+          BODY
+            we:Column
+              LOCAL
+                FIELD ( NAME adding, TYPE string, INITIAL ( VALUE "" ) )
+              ASK
+                NAME sightings
+                OF ( VALUE "Sighting" )
+                WITH ( OBJECT ( ENTRY ( NAME species, VALUE true ), ENTRY ( NAME place, VALUE true ) ) )
+                LIMIT
+                  VALUE 500
+              PROP ( NAME width, VALUE "100%" )
+              PROP ( NAME height, VALUE "100%" )
+              we:Row
+                PROP ( NAME gap, VALUE "300" )
+                PROP ( NAME ay, VALUE "center" )
+                PROP ( NAME ax, VALUE "between" )
+                PROP ( NAME px, VALUE "400" )
+                PROP ( NAME py, VALUE "300" )
+                PROP ( NAME wrap, VALUE true )
+                we:text
+                  PROP ( NAME color, VALUE "text-muted" )
+                  PROP ( NAME flex, VALUE "1" )
+                  PROP ( NAME minWidth, VALUE "0" )
+                  TEXT
+                    EXPR "!answered(local.sightingsStatus) ? '' : count(local.sightings) ? `${count(local.sightings)} ${plural(count(local.sightings), 'sighting', 'sightings')}` : 'No sightings yet — log the first one to see it here.'"
+                we:button
+                  PROP ( NAME variant, VALUE "solid" )
+                  PROP ( NAME size, VALUE "sm" )
+                  PROP ( NAME flexShrink, VALUE "0" )
+                  ON
+                    EVENT "click"
+                    DO
+                      SET_LOCAL ( NAME adding, VALUE "Sighting" )
+                  we:icon
+                    PROP ( NAME name, VALUE "binoculars" )
+                  we:text
+                    TEXT "Log a sighting"
+              we:Column
+                PROP ( NAME flex, VALUE "1" )
+                PROP ( NAME minHeight, VALUE "0" )
+                we:CesiumGlobe
+                  PROP
+                    NAME backgroundLayers
+                    LIST
+                      OBJECT
+                        ENTRY ( NAME factory, VALUE "proceduralStarsLayer" )
+                        ENTRY ( NAME options, OBJECT ( ENTRY ( NAME count, VALUE 1500 ) ) )
+                  PROP
+                    NAME planetLayers
+                    LIST
+                      OBJECT
+                        ENTRY ( NAME factory, VALUE "pointLocationsLayer" )
+                        ENTRY ( NAME id, VALUE "sightings" )
+                        ENTRY
+                          NAME options
+                          OBJECT
+                            ENTRY
+                              NAME locations
+                              EXPR "local.sightings.map(s, { id: s.id, name: s.title, latitude: s.place.latitude, longitude: s.place.longitude })"
+                            ENTRY ( NAME markerSize, VALUE 18 )
+                            ENTRY ( NAME defaultColor, VALUE "#2f9e6b" )
+                      OBJECT
+                        ENTRY ( NAME factory, VALUE "countryOutlinesLayer" )
+                        ENTRY
+                          NAME options
+                          OBJECT
+                            ENTRY ( NAME color, VALUE "#ffffff" )
+                            ENTRY ( NAME opacity, VALUE 0.4 )
+                            ENTRY ( NAME width, VALUE 1 )
+              IF
+                TEST <local/adding>
+                THEN
+                  we:RecordForm
+                    PROP ( NAME entity, VALUE <local/adding> )
+                    PROP ( NAME modal, VALUE true )
+                    ON
+                      EVENT "saved"
+                      DO
+                        SET_LOCAL ( NAME adding, VALUE "" )
+                    ON
+                      EVENT "cancel"
+                      DO
+                        SET_LOCAL ( NAME adding, VALUE "" )

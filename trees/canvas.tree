@@ -1,0 +1,12 @@
+# The tree canvas: what a space knows, as trees of cards.
+VIEW
+  FORMAT 1
+  NAME "Tree canvas"
+  HINT "Topics, what people think about them, and the work that follows."
+  ICON graph
+  USES ( PREFIX browser, ADDRESS builtin:browser )
+  FOR DiscussionTopic
+  BODY
+    browser:TreeCanvas
+      PROP ( NAME shapes, LIST ( VALUE DiscussionTopic, VALUE Position, VALUE Question, VALUE ActionItem ) )
+      PROP ( NAME link, VALUE Relationship )

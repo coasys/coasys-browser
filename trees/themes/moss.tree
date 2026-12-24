@@ -1,0 +1,9 @@
+THEME moss
+  NAME "Moss"
+  ENTRY ( NAME polarity, VALUE light )
+  ENTRY ( NAME lightnessFloor, VALUE "10%" )
+  ENTRY ( NAME lightnessCeiling, VALUE "100%" )
+  ENTRY ( NAME accentHue, VALUE 150 )
+  ENTRY ( NAME saturation, VALUE 55 )
+  ENTRY ( NAME neutralSaturation, VALUE 18 )
+  ENTRY ( NAME surfaceRadius, VALUE "10px" )

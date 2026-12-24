@@ -23,8 +23,12 @@ export default defineConfig({
   resolve: {
     // One solid-js: the linked We packages would otherwise bring their own copy and lose reactivity.
     dedupe: ['solid-js', '@we/primitives', '@we/components', '@we/design-utils'],
-    // A source file of We's app-shell, imported in place: the package only exports the whole app.
-    alias: { '@we-src/dsInterop': path.join(we, 'app-shell/src/frameworks/solid/dsInterop.ts') },
+    // Two source files of We's app-shell, imported in place: the package only exports the whole app.
+    alias: {
+      '@we-src/dsInterop': path.join(we, 'app-shell/src/frameworks/solid/dsInterop.ts'),
+      '@we-src/functions': path.join(we, 'app-shell/src/shared/sources/index.ts'),
+      '@shared': path.join(we, 'app-shell/src/shared'),
+    },
   },
   server: { host: '127.0.0.1', port: 4177, strictPort: true, fs: { allow: ['..'] } },
   preview: { host: '127.0.0.1', port: 4177, strictPort: true },

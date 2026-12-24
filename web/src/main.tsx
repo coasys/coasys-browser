@@ -1,75 +1,118 @@
 import '@we/tokens/css';
 import '@we/themes';
 import '@we/components/styles';
+import '@we/block-solid/styles';
 import '@we/primitives';
 import './plane.css';
 
 import { injectDSInteropStyles } from '@we-src/dsInterop';
 import { applyThemeVars } from '@we/schema-shared';
-import { createSignal, For, Show } from 'solid-js';
-import { render } from 'solid-js/web';
 
+import mark from './mark.svg?raw';
+import { engine, engineCosts, missingFunctions, mountView, refused } from './engine';
+import { TemplateGraph, TreeCanvas, treeCost } from './graph';
 import { handWorld } from './hand';
-import { smallWorld } from './small';
 import { calibrate, motions, screenInterval, stats } from './meter';
 import { Plane, type World } from './plane';
+import { provide } from './renderer';
+import { levels, type Levels, type Mode } from './world';
 
 const q = new URLSearchParams(location.search);
 const num = (name: string, fallback: number) => (q.has(name) ? Number(q.get(name)) : fallback);
 
 injectDSInteropStyles();
-applyThemeVars(document.documentElement, { polarity: 'dark', accentHue: 160, neutralHue: 278 } as never, { crossFade: false });
+provide('TreeCanvas', TreeCanvas);
+provide('GraphView', TemplateGraph);
 
-const world: World = q.get('scene') === 'small' ? await smallWorld() : handWorld(num('copies', 7), num('nodes', 300));
+const world: Levels = await levels(num('copies', 0));
+applyThemeVars(document.documentElement, world.theme('glow') as never, { crossFade: false });
+// The scene of stage (a) stays: the same plane with frames mounted by hand.
+const shown: World = q.get('scene') === 'hand' ? handWorld(num('copies', 7), num('nodes', 300)) : world;
 
-function App() {
-  let stage!: HTMLDivElement;
-  const [path, setPath] = createSignal<string[]>([world.root]);
-  const [line, setLine] = createSignal('');
-  const [plane, setPlane] = createSignal<Plane>();
-  queueMicrotask(() => {
-    const p = new Plane(stage, world, {
-      liveCap: num('cap', 5),
-      previewCap: num('previews', 10),
-      forceLive: q.has('live') ? num('live', 1) : undefined,
-      layers: (q.get('layers') as 'always') ?? 'always',
-      navHeight: 48,
-    });
-    setPlane(p);
-    let lastMotion = 'zoom to measure';
-    const say = () => {
-      const c = p.counts();
-      setLine(`${lastMotion}\n${c.live} live · ${c.preview} preview · ${c.label} label · screen ${(1000 / screenInterval()).toFixed(0)} Hz`);
-    };
-    p.listeners.path.add(setPath);
-    p.listeners.states.add(say);
-    p.listeners.motion.add((m) => {
-      motions.push(m);
-      const s = stats(m.frames);
-      lastMotion = `last zoom: median ${s.median.toFixed(1)} · p95 ${s.p95.toFixed(1)} · worst ${s.worst.toFixed(1)} ms · ${s.dropped} dropped of ${s.n + s.dropped} · on arrival ${Math.max(...m.after).toFixed(0)} ms`;
-      say();
-    });
-    void calibrate().then(say);
-    Object.assign(window, { browser: { plane: p, motions, stats, screenInterval, world } });
+const stage = document.createElement('div');
+stage.className = 'stage';
+const top = document.createElement('div');
+top.className = 'bar';
+const meter = document.createElement('div');
+meter.className = 'meter';
+document.getElementById('app')!.append(stage, top, meter);
+
+const plane = new Plane(stage, shown, {
+  liveCap: num('cap', 5),
+  previewCap: num('previews', 10),
+  forceLive: q.has('live') ? num('live', 1) : undefined,
+  layers: (q.get('layers') as 'always') ?? 'always',
+  navHeight: 60,
+});
+
+// ---- the bar: a tree like any other view, with the way through the levels as its host value ----
+
+const MODES: Record<Mode, { label: string; icon: string }> = { view: { label: 'Template', icon: 'layout' }, data: { label: 'Data', icon: 'circles-three' }, raw: { label: 'Raw', icon: 'tree-structure' } };
+/** Every place somebody was, as a browser's back and forward. */
+let went: string[][] = [plane.currentPath];
+let at = 0;
+let moving = false;
+const visit = async (i: number) => {
+  if (i < 0 || i >= went.length || plane.moving) return;
+  moving = true;
+  at = i;
+  await plane.go(went[i]);
+  moving = false;
+  tell();
+};
+const bar = mountView(top, 'bar', 'circle', '', '', {
+  'zoom.go': (i: number) => void plane.go(plane.currentPath.slice(0, i + 1)),
+  'zoom.back': () => void visit(at - 1),
+  'zoom.forward': () => void visit(at + 1),
+  'zoom.show': (mode: Mode) => {
+    if (world.modeOf(plane.current) === mode) return;
+    world.setMode(plane.current, mode);
+    plane.refresh();
+    tell();
+  },
+});
+bar.session.provide('brand', { mark: `data:image/svg+xml,${encodeURIComponent(mark)}` });
+bar.setLive(true);
+
+let said = 'Double click a circle to go in. Esc, or a double click beside it, goes out.';
+let lastMotion = '';
+function tell(): void {
+  const id = plane.current;
+  const c = plane.counts();
+  bar.session.provide('zoom', {
+    path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name })),
+    back: at > 0,
+    forward: at < went.length - 1,
+    mode: shown === world ? world.modeOf(id) : '',
+    modes: shown === world ? world.modes(id).map((m) => ({ id: m, ...MODES[m] })) : [],
   });
-  return (
-    <>
-      <div class="stage" ref={stage} />
-      <div class="nav">
-        <button disabled={path().length < 2} onClick={() => void plane()?.out()}>← Back</button>
-        <For each={path()}>
-          {(id, i) => (
-            <>
-              <Show when={i()}><span>›</span></Show>
-              <button class="crumb" onClick={() => void plane()?.go(path().slice(0, i() + 1))}>{world.label(id).name}</button>
-            </>
-          )}
-        </For>
-        <span class="grow" />
-        <div class="meter">{line()}</div>
-      </div>
-    </>
-  );
+  meter.textContent = `${lastMotion || said} · ${c.live} live, ${c.preview} preview, ${c.label} label · ${(1000 / screenInterval()).toFixed(0)} Hz`;
 }
+plane.listeners.path.add((path) => {
+  if (!moving) {
+    went = [...went.slice(0, at + 1), path];
+    at = went.length - 1;
+  }
+  tell();
+});
+plane.listeners.states.add(tell);
+plane.listeners.motion.add((m) => {
+  motions.push(m);
+  const s = stats(m.frames);
+  lastMotion = `zoom: median ${s.median.toFixed(1)}, p95 ${s.p95.toFixed(1)}, worst ${s.worst.toFixed(1)} ms, ${s.dropped} of ${s.n + s.dropped} dropped`;
+  tell();
+});
+world.onChange = () => plane.sync();
+refused.add((what) => {
+  // Only what somebody asked for: some views call their host while they are being set up.
+  if (!navigator.userActivation.isActive) return;
+  lastMotion = '';
+  said = what;
+  tell();
+});
+// Load for the measurement: one record of every source changes this often (`?tick=250`).
+if (q.has('tick')) setInterval(world.disturb, num('tick', 250));
+void calibrate().then(tell);
+tell();
 
-render(() => <App />, document.getElementById('app')!);
+Object.assign(window, { browser: { plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });

@@ -6,6 +6,7 @@
 import {
   AvatarStack, Card, CountMark, Column, Combobox, DropdownMenu, EditableImage, Grid, ImageLightbox, Row, Search, Select, SignalControl,
 } from '@we/components/solid';
+import { BlockComposer, BlockRenderer } from '@we/block-solid';
 import { batch, createContext, createEffect, createMemo, createSignal, For, type JSX, mergeProps, onCleanup, useContext, type Accessor, type Setter } from 'solid-js';
 import { Dynamic, insert } from 'solid-js/web';
 
@@ -83,7 +84,7 @@ export class Drawn {
 const CATALOGS: Record<string, 'we' | 'html' | 'browser'> = { 'builtin:we': 'we', 'builtin:html': 'html', 'builtin:browser': 'browser' };
 
 const COMPONENTS: Record<string, (props: any) => JSX.Element> = {
-  AvatarStack, Card, Column, Combobox, CountMark, DropdownMenu, EditableImage, Grid, ImageLightbox, Row, Search, Select, SignalControl,
+  AvatarStack, BlockComposer, BlockRenderer, Card, Column, Combobox, CountMark, DropdownMenu, EditableImage, Grid, ImageLightbox, Row, Search, Select, SignalControl,
 };
 /** What the page adds: the tree canvas, orbs, the stand-in for a part of a We module. */
 export function provide(name: string, component: (props: any) => JSX.Element): void {
@@ -93,7 +94,7 @@ export function provide(name: string, component: (props: any) => JSX.Element): v
 /** Native elements a view may use: none that runs or loads a document. */
 const NATIVE = new Set(['div', 'span', 'p', 'a', 'ul', 'ol', 'li', 'section', 'header', 'footer', 'main', 'h1', 'h2', 'h3', 'h4', 'img', 'form', 'label', 'pre', 'code', 'strong', 'em']);
 
-interface Ctx { drawn: Drawn; fire: Fire }
+interface Ctx { drawn: Drawn; fire: Fire; source: string }
 const Context = createContext<Ctx>();
 
 /** What of an event the engine gets: plain data. */
@@ -224,9 +225,12 @@ function set(el: HTMLElement & Props, custom: boolean, key: string, value: unkno
   else el.setAttribute(key, String(value));
 }
 
-export function View(props: { drawn: Drawn; fire: Fire }): JSX.Element {
+/** The source the view around a component reads: for a component that reads trees itself. */
+export const useSource = (): string => useContext(Context)!.source;
+
+export function View(props: { drawn: Drawn; fire: Fire; source: string }): JSX.Element {
   return (
-    <Context.Provider value={{ drawn: props.drawn, fire: props.fire }}>
+    <Context.Provider value={{ drawn: props.drawn, fire: props.fire, source: props.source }}>
       <NodeView id={0} />
     </Context.Provider>
   );

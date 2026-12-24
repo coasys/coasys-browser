@@ -1,0 +1,52 @@
+# A small view written as a tree by hand: habits by day of the week, a press marks a day.
+VIEW
+  FORMAT 1
+  NAME "Habits"
+  HINT "A week of small things, marked with a press."
+  ICON check-circle
+  USES ( PREFIX we, ADDRESS builtin:we )
+  FOR Habit
+  BODY
+    we:Column
+      PROP ( NAME width, VALUE "100%" )
+      PROP ( NAME minHeight, VALUE "100%" )
+      PROP ( NAME ax, VALUE "center" )
+      PROP ( NAME ay, VALUE "center" )
+      PROP ( NAME bg, VALUE "page" )
+      PROP ( NAME gap, VALUE "500" )
+      ASK ( NAME habits, OF ( VALUE Habit ) )
+      we:text
+        PROP ( NAME variant, VALUE "heading-lg" )
+        TEXT "This week"
+      we:Column
+        PROP ( NAME gap, VALUE "300" )
+        EACH
+          ITEMS <local/habits>
+          AS habit
+          we:Row
+            PROP ( NAME gap, VALUE "300" )
+            PROP ( NAME ay, VALUE "center" )
+            we:text
+              PROP ( NAME width, VALUE "220px" )
+              PROP ( NAME fontWeight, VALUE "semibold" )
+              TEXT <habit/name>
+            EACH
+              ITEMS
+                LIST ( VALUE mo, VALUE tu, VALUE we, VALUE th, VALUE fr, VALUE sa, VALUE su )
+              AS day
+              we:button
+                PROP ( NAME square, VALUE true )
+                PROP ( NAME label, EXPR "`${habit.name}, ${day}`" )
+                PROP ( NAME variant, EXPR "day in habit.done ? 'solid' : 'outline'" )
+                ON ( EVENT click )
+                  DO
+                    SEND
+                      OP record.update
+                      ARGS
+                        ARG Habit
+                        ARG <habit/id>
+                        ARG ( OBJECT ( ENTRY ( NAME done, EXPR "day in habit.done ? without(habit.done, day) : concat(habit.done, day)" ) ) )
+                TEXT <day>
+            we:text
+              PROP ( NAME color, VALUE "text-muted" )
+              TEXT ( EXPR "`${count(habit.done)} of 7`" )

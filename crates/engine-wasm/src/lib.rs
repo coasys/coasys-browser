@@ -125,6 +125,21 @@ impl Engine {
         Ok(self.next)
     }
 
+    /// Give a session a value under a name: what the host lends it, changed.
+    pub fn provide(&self, session: u32, name: &str, value: &str) -> Result<(), JsError> {
+        let value: Json = serde_json::from_str(value).map_err(fail)?;
+        if let Some(s) = self.sessions.get(&session) {
+            s.provide(name, from_json(&value));
+        }
+        Ok(())
+    }
+
+    /// The entries of a tree as JSON: a theme, for the function that applies it.
+    pub fn read(&self, tree: &str) -> Result<String, JsError> {
+        let tree = ui_tree::parse(tree).map_err(fail)?;
+        Ok(to_json(&entries(&tree)).unwrap_or(Json::Null).to_string())
+    }
+
     pub fn unmount(&mut self, session: u32) {
         self.sessions.remove(&session);
     }

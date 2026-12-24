@@ -172,3 +172,41 @@ fn a_handler_reads_its_event() {
     page.apply(&s.flush());
     assert_eq!(page.text(0), "[[abc]]");
 }
+
+#[test]
+fn navigation_and_panels_belong_to_the_engine() {
+    let view = "VIEW
+  FORMAT 1
+  BODY
+    we:Row
+      ON ( EVENT go )
+        DO ( CALL ( PROFILE navigation, NAME navigate, ARGS ( ARG \"/space/tools/desk\", ARG ( OBJECT ( ENTRY ( NAME query, OBJECT ( ENTRY ( NAME of, VALUE x ) ) ) ) ) ) ) )
+      ON ( EVENT show )
+        DO
+          CALL
+            PROFILE viewState
+            NAME revealPanel
+            ARGS ( ARG none )
+            THEN
+              IF
+                TEST ( EXPR \"result == ''\" )
+                THEN
+                  CALL ( PROFILE viewState, NAME revealPanel, ARGS ( ARG side ) )
+      ROUTE_OUTLET
+      PANEL_OUTLET ( LANE right )
+  ROUTES
+    ROUTE ( PATH \"\", BODY ( TEXT \"start\" ) )
+    ROUTE ( PATH desk, BODY ( TEXT ( EXPR \"'desk ' + navigation.params.of\" ) ) )
+  PANEL ( ID side, LANE right, CLOSED, BODY ( TEXT \"panel\" ) )";
+    let source = Rc::new(MemorySource::new(parse(DATA).unwrap()));
+    let s = Session::new(Rc::new(read_view(&parse(view).unwrap()).unwrap()), source, Rc::new(NoHost), "tools");
+    let mut page = Page::default();
+    page.apply(&s.flush());
+    assert_eq!(page.text(0), "[[start]]");
+    s.fire(page.handler("go", 0), &json!({}));
+    page.apply(&s.flush());
+    assert_eq!(page.text(0), "[[desk x]]");
+    s.fire(page.handler("show", 0), &json!({}));
+    page.apply(&s.flush());
+    assert_eq!(page.text(0), "[[desk x [panel]]]");
+}

@@ -1,0 +1,16 @@
+# The raw view: the tree of this level, printed as it is.
+VIEW
+  FORMAT 1
+  NAME "Raw"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  USES ( PREFIX html, ADDRESS builtin:html )
+  FOR *
+  BODY
+    we:Column
+      PROP ( NAME width, VALUE "100%" )
+      PROP ( NAME p, VALUE "600" )
+      PROP ( NAME bg, VALUE "page" )
+      PROP ( NAME minHeight, VALUE "100%" )
+      html:pre
+        PROP ( NAME style, OBJECT ( ENTRY ( NAME margin, VALUE "0" ), ENTRY ( NAME font, VALUE "13px/1.6 ui-monospace, monospace" ) ) )
+        TEXT <raw>

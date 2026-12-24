@@ -1,0 +1,71 @@
+# What the host lends the Tool Library. Written by scripts/testdata.mts.
+HOST
+  PROFILE currentDataset
+    VALUE tool-library
+  PROFILE me
+    ENTRY ( NAME did, VALUE did:preview:me )
+    ENTRY ( NAME name, VALUE You )
+  PROFILE identity
+    ENTRY ( NAME ownDids, LIST ( VALUE did:preview:me ) )
+    ENTRY
+      NAME memberDids
+      LIST ( VALUE did:preview:me, VALUE did:tl:maya, VALUE did:tl:joe, VALUE did:tl:priya, VALUE did:tl:kofi )
+    ENTRY
+      NAME profiles
+      LIST
+        OBJECT
+          ENTRY ( NAME did, VALUE did:preview:me )
+          ENTRY ( NAME name, VALUE You )
+          ENTRY ( NAME firstName, VALUE You )
+          ENTRY ( NAME lastName, VALUE "" )
+          ENTRY ( NAME handle, VALUE you )
+        OBJECT
+          ENTRY ( NAME did, VALUE did:tl:maya )
+          ENTRY ( NAME name, VALUE "Maya Brennan" )
+          ENTRY ( NAME firstName, VALUE Maya )
+          ENTRY ( NAME lastName, VALUE Brennan )
+          ENTRY ( NAME handle, VALUE maya )
+          ENTRY ( NAME bio, VALUE "Runs the Saturday desk." )
+        OBJECT
+          ENTRY ( NAME did, VALUE did:tl:joe )
+          ENTRY ( NAME name, VALUE "Joe Lindqvist" )
+          ENTRY ( NAME firstName, VALUE Joe )
+          ENTRY ( NAME lastName, VALUE Lindqvist )
+          ENTRY ( NAME handle, VALUE joe )
+          ENTRY ( NAME bio, VALUE "Fixes what comes back broken." )
+        OBJECT
+          ENTRY ( NAME did, VALUE did:tl:priya )
+          ENTRY ( NAME name, VALUE "Priya Nair" )
+          ENTRY ( NAME firstName, VALUE Priya )
+          ENTRY ( NAME lastName, VALUE Nair )
+          ENTRY ( NAME handle, VALUE priya )
+        OBJECT
+          ENTRY ( NAME did, VALUE did:tl:kofi )
+          ENTRY ( NAME name, VALUE "Kofi Mensah" )
+          ENTRY ( NAME firstName, VALUE Kofi )
+          ENTRY ( NAME lastName, VALUE Mensah )
+          ENTRY ( NAME handle, VALUE kofi )
+    ENTRY ( NAME mutedDids, LIST )
+  PROFILE spaceSettings
+    ENTRY
+      NAME currentSpace
+      OBJECT
+        ENTRY ( NAME id, VALUE tool-library )
+        ENTRY ( NAME name, VALUE "Elm Road Tools" )
+        ENTRY ( NAME description, VALUE "Borrow it, use it, bring it back" )
+  VIEW_NAV
+    VIEW
+      ENTRY ( NAME segment, VALUE catalogue )
+      ENTRY ( NAME label, VALUE Catalogue )
+      ENTRY ( NAME icon, VALUE squares-four )
+      ENTRY ( NAME path, VALUE "/space/tool-library/catalogue" )
+    VIEW
+      ENTRY ( NAME segment, VALUE desk )
+      ENTRY ( NAME label, VALUE "Lending desk" )
+      ENTRY ( NAME icon, VALUE clipboard-text )
+      ENTRY ( NAME path, VALUE "/space/tool-library/desk" )
+    VIEW
+      ENTRY ( NAME segment, VALUE mine )
+      ENTRY ( NAME label, VALUE "My loans" )
+      ENTRY ( NAME icon, VALUE user )
+      ENTRY ( NAME path, VALUE "/space/tool-library/mine" )

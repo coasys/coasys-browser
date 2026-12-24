@@ -29,7 +29,7 @@ export interface Content {
 
 export interface World {
   root: string;
-  label(id: string): { name: string; kind?: string; hue: number; note?: string };
+  label(id: string): { name: string; kind?: string; hue: number };
   /** The children to draw now. Empty for a frame that shows its template. */
   links(id: string): Link[];
   /** Frames that draw content (a template) rather than children. */
@@ -181,8 +181,18 @@ export class Plane {
   /** The camera that shows a frame at rest. */
   private fit(path: string[]): { x: number; y: number; k: number } {
     const at = this.place(path);
-    const content = this.world.hasContent(path[path.length - 1]);
-    const k = content ? 1 / at.s : ((this.vh - this.opts.navHeight) * 0.97) / (this.d * at.s);
+    const id = path[path.length - 1];
+    const room = this.vh - this.opts.navHeight;
+    if (path.length === 1) {
+      // The start has no circle of its own: its children fill the screen.
+      const links = this.world.links(id);
+      const side = (f: (l: Link) => number) => (links.length ? Math.max(...links.map(f)) : 0.5);
+      const [l, r] = [side((k) => k.d / 2 - k.x), side((k) => k.d / 2 + k.x)];
+      const [t, b] = [side((k) => k.d / 2 - k.y), side((k) => k.d / 2 + k.y)];
+      const size = this.d * at.s;
+      return { x: at.x + ((r - l) / 2) * size, y: at.y + ((b - t) / 2) * size, k: Math.min((this.vw * 0.94) / ((l + r) * size), (room * 0.94) / ((t + b) * size)) };
+    }
+    const k = this.world.hasContent(id) ? 1 / at.s : (room * 0.97) / (this.d * at.s);
     return { x: at.x, y: at.y, k };
   }
 
@@ -249,6 +259,8 @@ export class Plane {
       }
       f.el.classList.toggle('current', path.length === this.path.length && key === this.path.join('/'));
       f.el.classList.toggle('behind', path.length < this.path.length);
+      // Children's children: drawn as names, in one layer together until somebody goes nearer.
+      f.el.classList.toggle('far', path.length > this.path.length + 1);
     }
     for (const [key, f] of this.frames)
       if (!keep.has(key)) {
@@ -269,21 +281,27 @@ export class Plane {
     disc.className = 'disc';
     const cap = document.createElement('div');
     cap.className = 'cap';
+    el.append(disc, cap);
+    this.el.append(el);
+    const f: Frame = { id, path, el, state: 'label', x: NaN, y: 0, s: 1, usedAt: 0 };
+    this.caption(f);
+    this.shape(f);
+    return f;
+  }
+
+  private caption(f: Frame): void {
+    const label = this.world.label(f.id);
+    const text = `${label.name}\n${label.kind ?? ''}`;
+    const cap = f.el.children[1] as HTMLElement;
+    if (cap.dataset.text === text) return;
+    cap.dataset.text = text;
     const name = document.createElement('b');
     name.textContent = label.name;
     const kind = document.createElement('span');
     kind.textContent = label.kind ?? '';
-    cap.append(name, kind);
-    if (label.note) {
-      const note = document.createElement('p');
-      note.textContent = label.note;
-      cap.append(note);
-    }
-    el.append(disc, cap);
-    this.el.append(el);
-    const f: Frame = { id, path, el, state: 'label', x: NaN, y: 0, s: 1, usedAt: 0 };
-    this.shape(f);
-    return f;
+    // A long name gets smaller letters rather than fewer.
+    cap.style.setProperty('--fit', String(Math.min(1, 26 / Math.max(1, label.name.length)) ** 0.6));
+    cap.replaceChildren(name, kind);
   }
 
   /** Content, children or neither decide where the caption goes. */
@@ -382,9 +400,18 @@ export class Plane {
     f.content = f.rect = undefined;
   }
 
+  /** The data changed: other children or other names, and the camera stays. */
+  sync(): void {
+    if (this.moving) return;
+    for (const f of this.frames.values()) this.caption(f);
+    this.layout();
+    this.plan();
+  }
+
   /** The world changed: a frame switched between its template and its data. */
   refresh(): void {
-    for (const f of this.frames.values()) if (f.content && !this.world.hasContent(f.id)) this.unmount(f);
+    const now = this.frames.get(this.path.join('/'));
+    if (now?.content) this.unmount(now);
     this.layout();
     this.plan();
     this.fly(this.fit(this.path), this.current, this.current);
@@ -587,7 +614,8 @@ export class Plane {
     }
     e.preventDefault();
     e.stopPropagation();
-    if (f && f.path.join('/').startsWith(`${key}/`)) void this.go(f.path);
+    // One level at a time, also when the press lands on a circle inside the circle.
+    if (f && f.path.join('/').startsWith(`${key}/`)) void this.go(f.path.slice(0, this.path.length + 1));
     else void this.out();
   };
 

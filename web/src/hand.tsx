@@ -3,7 +3,8 @@ import { Column, Grid, Row } from '@we/components/solid';
 import { createSignal, For, onCleanup } from 'solid-js';
 import { render } from 'solid-js/web';
 
-import { TreeCanvas, treeData } from './graph';
+import { Forest, type GraphLink, type GraphRecord } from './graph';
+import { ring } from './pack';
 import type { Content, World } from './plane';
 
 /** A page of real We components: 48 cards, each with an avatar, badges, buttons and text. */
@@ -45,6 +46,25 @@ function Board(props: { live: () => boolean; title: string }) {
   );
 }
 
+/** The same records every time: `count` of them in trees, and some lines across. */
+export function treeData(count: number): { records: GraphRecord[]; links: GraphLink[] } {
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const kinds = ['DiscussionTopic', 'Position', 'ActionItem', 'Question'];
+  const records: GraphRecord[] = [];
+  const links: GraphLink[] = [];
+  const depth: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const parent = i < 6 ? -1 : i < 40 ? Math.floor(rnd() * 6) : 6 + Math.floor(rnd() * (Math.min(i, 130) - 6));
+    depth[i] = parent < 0 ? 0 : depth[parent] + 1;
+    const createdAt = `2026-11-${String(1 + (i % 28)).padStart(2, '0')}`;
+    records.push({ id: `r${i}`, title: `Record number ${i}`, kind: kinds[Math.min(3, depth[i])], owner: `did:${i % 6}`, createdAt });
+    if (parent >= 0) links.push({ id: `l${i}`, source: `r${parent}`, target: `r${i}`, createdAt });
+    if (i > 60 && i % 17 === 0) links.push({ id: `x${i}`, source: `r${10 + (i % 30)}`, target: `r${i}`, createdAt: '2026-12-01' });
+  }
+  return { records, links };
+}
+
 export function handWorld(copies: number, nodes: number): World {
   const boards = Array.from({ length: copies }, (_, i) => `board${i}`);
   const ids = nodes ? ['canvas', ...boards] : boards;
@@ -57,24 +77,10 @@ export function handWorld(copies: number, nodes: number): World {
       const [live, setLive] = createSignal(false);
       const data = treeData(nodes);
       const dispose = render(
-        () => (id === 'canvas' ? <TreeCanvas {...data} whole={location.search.includes('whole')} /> : <Board live={live} title={`Board ${id.slice(5)}`} />),
+        () => (id === 'canvas' ? <Forest {...data} whole={location.search.includes('whole')} /> : <Board live={live} title={`Board ${id.slice(5)}`} />),
         el,
       );
       return { setLive, dispose };
     },
   };
-}
-
-/** Circles side by side: two rows that fit a wide screen, or a hexagon packing for many. */
-export function ring(ids: string[]): { child: string; x: number; y: number; d: number }[] {
-  const n = ids.length;
-  if (n === 1) return [{ child: ids[0], x: 0, y: 0.04, d: 0.6 }];
-  const rows = n <= 3 ? 1 : n <= 8 ? 2 : 3;
-  const per = Math.ceil(n / rows);
-  const d = Math.min(0.82 / per, 0.74 / rows, 0.38);
-  return ids.map((child, i) => {
-    const row = Math.floor(i / per);
-    const inRow = Math.min(per, n - row * per);
-    return { child, x: ((i % per) - (inRow - 1) / 2) * d * 1.06, y: (row - (rows - 1) / 2) * d * 1.06 + 0.04, d };
-  });
 }

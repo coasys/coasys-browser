@@ -45,11 +45,7 @@ pub fn call(name: &str, args: &[Value]) -> Option<Value> {
             list(args, 0).iter().position(|v| identity(v).strict_eq(&want)).map_or(-1.0, |i| i as f64).into()
         }
         "without" => {
-            let gone: Vec<Value> = match args.get(1) {
-                Some(Value::List(l)) => l.iter().map(identity).collect(),
-                Some(v) => vec![identity(v)],
-                None => vec![],
-            };
+            let gone: Vec<Value> = args.iter().skip(1).map(identity).collect();
             list(args, 0).iter().filter(|v| !gone.iter().any(|g| g.strict_eq(&identity(v)))).cloned().collect::<Vec<_>>().into()
         }
         "slice" => {

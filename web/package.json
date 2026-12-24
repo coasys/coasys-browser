@@ -7,6 +7,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@we/block-solid": "link:../.we/packages/block-system/frameworks/solid",
     "@we/components": "link:../.we/packages/design-system/4-components",
     "@we/design-utils": "link:../.we/packages/design-system/utils",
     "@we/expressions": "link:../.we/packages/schema-system/expressions",

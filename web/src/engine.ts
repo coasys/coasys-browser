@@ -1,5 +1,6 @@
 /** The engine on the page: loads the wasm, holds the trees, and runs one session per mounted view. */
 import { getFunction } from '@we/expressions';
+import { catalogFunctions } from '@we-src/functions';
 
 import { createComponent, render } from 'solid-js/web';
 
@@ -18,13 +19,20 @@ const unknown = new Set<string>();
 export async function start(): Promise<void> {
   await init();
   engine = new Engine((name: string, args: string): string | null => {
-    const fn = getFunction(name);
+    // We's own library and host functions, imported and not copied.
+    const catalog = catalogFunctions[name] as ((o: unknown) => unknown) | undefined;
+    const fn = catalog ? { impl: ([o]: unknown[]) => catalog(o ?? {}) } : getFunction(name);
     if (!fn) {
       if (!unknown.has(name)) console.info(`function ${name}: not in this host`);
       unknown.add(name);
       return null;
     }
-    return JSON.stringify(fn.impl(JSON.parse(args), { context: {} } as never) ?? null);
+    try {
+      return JSON.stringify(fn.impl(JSON.parse(args), { context: {} } as never) ?? null);
+    } catch (e) {
+      console.warn(`function ${name}`, e);
+      return null;
+    }
   });
 }
 
@@ -41,8 +49,13 @@ export class Session {
   private first = true;
   private queued = false;
 
-  constructor(view: string, private source: string, host: string, path: string, private calls: Record<string, (...args: any[]) => unknown> = {}) {
+  constructor(readonly view: string, readonly source: string, host: string, path: string, private calls: Record<string, (...args: any[]) => unknown> = {}) {
     this.id = engine.mount(view, source, host, path);
+  }
+
+  provide(name: string, value: unknown): void {
+    engine.provide(this.id, name, JSON.stringify(value ?? null));
+    this.poke();
   }
 
   /** A paused session keeps its place and takes no time. */
@@ -105,10 +118,32 @@ export class Session {
 }
 
 const sessions = new Map<string, Set<Session>>();
-/** Every live session over a source looks for changes. */
+const watchers = new Map<string, Set<() => void>>();
+/** Every live session over a source looks for changes, and so does whoever reads its trees itself. */
 export function pokeAll(source: string): void {
   for (const s of sessions.get(source) ?? []) s.poke();
+  for (const f of watchers.get(source) ?? []) f();
 }
+export function watch(source: string, look: () => void): () => void {
+  let of = watchers.get(source);
+  if (!of) watchers.set(source, (of = new Set()));
+  of.add(look);
+  return () => void of.delete(look);
+}
+
+/** One node of a data tree: symbol, value, whether the value is a reference, children. */
+export type Tree = [string, string | number | boolean | null, boolean, Tree[]];
+export const open = (source: string, address: string, from?: number, many?: number): Tree | null =>
+  JSON.parse(engine.openJson(source, address, from, many) ?? 'null') as Tree | null;
+export const part = (tree: Tree, symbol: string): Tree | undefined => tree[3].find((c) => c[0] === symbol);
+export const textOf = (tree: Tree, symbol: string): string | undefined => {
+  const v = part(tree, symbol)?.[1];
+  return v === undefined || v === null ? undefined : String(v);
+};
+
+/** What each mounted view has cost since it was drawn first: for the measurement. */
+export const engineCosts = (): Record<string, EngineStats> =>
+  Object.fromEntries([...sessions.values()].flatMap((of) => [...of]).map((s, i) => [`${s.view}#${i}`, { ...s.stats }]));
 
 export function mountView(el: HTMLElement, view: string, source: string, host: string, path: string, calls?: Record<string, (...args: any[]) => unknown>) {
   const session = new Session(view, source, host, path, calls);
@@ -117,7 +152,7 @@ export function mountView(el: HTMLElement, view: string, source: string, host: s
   of.add(session);
   // Drawn once even for a preview: a preview is a session that has stopped looking.
   session.flush();
-  const dispose = render(() => createComponent(View, { drawn: session.drawn, fire: session.fire }), el);
+  const dispose = render(() => createComponent(View, { drawn: session.drawn, fire: session.fire, source }), el);
   return {
     session,
     setLive: (live: boolean) => session.setLive(live),

@@ -1,0 +1,9 @@
+THEME workshop
+  NAME "Workshop"
+  ENTRY ( NAME polarity, VALUE dark )
+  ENTRY ( NAME lightnessFloor, VALUE "9%" )
+  ENTRY ( NAME lightnessCeiling, VALUE "96%" )
+  ENTRY ( NAME accentHue, VALUE 65 )
+  ENTRY ( NAME saturation, VALUE 75 )
+  ENTRY ( NAME neutralSaturation, VALUE 10 )
+  ENTRY ( NAME surfaceRadius, VALUE "4px" )

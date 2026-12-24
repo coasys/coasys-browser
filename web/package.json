@@ -1,0 +1,23 @@
+{
+  "name": "coasys-browser-web",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "vite build", "typecheck": "tsc --noEmit" },
+  "dependencies": {
+    "@we/components": "link:../.we/packages/design-system/4-components",
+    "@we/design-utils": "link:../.we/packages/design-system/utils",
+    "@we/graph-protocol": "link:../.we/packages/graph-system/protocol",
+    "@we/graph-solid": "link:../.we/packages/graph-system/frameworks/solid",
+    "@we/primitives": "link:../.we/packages/design-system/3-primitives",
+    "@we/schema-shared": "link:../.we/packages/schema-system/shared",
+    "@we/themes": "link:../.we/packages/design-system/2-themes",
+    "@we/tokens": "link:../.we/packages/design-system/1-tokens",
+    "solid-js": "^1.9.18"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.5",
+    "vite-plugin-solid": "^2.11.15"
+  }
+}

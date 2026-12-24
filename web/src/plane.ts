@@ -1,0 +1,626 @@
+/**
+ * The zoom plane: circles inside circles, one CSS transform on the plane element.
+ *
+ * - No UI framework here. The camera is a plain object and the transform is written once per
+ *   animation frame.
+ * - Every frame has the same local size. A child's place and size belong to the link from its parent
+ *   (`Link`), never to the child, so one frame can sit in two parents at two sizes.
+ * - Frames are a flat list of elements. Their place in the world is worked out from the frame that is
+ *   the root at the moment. Entering a frame makes it the root: all numbers are written again, the
+ *   camera is changed by the same amount, and no pixel moves. So numbers never grow with depth.
+ * - A frame is a label, a preview (content drawn, session paused) or live. Mounting happens only while
+ *   the camera is still.
+ */
+export interface Link {
+  child: string;
+  /** Centre of the child, from the parent's centre, in parent diameters (-0.5 .. 0.5). */
+  x: number;
+  y: number;
+  /** Diameter of the child in parent diameters. */
+  d: number;
+}
+
+export type FrameState = 'label' | 'preview' | 'live';
+
+export interface Content {
+  setLive(live: boolean): void;
+  dispose(): void;
+}
+
+export interface World {
+  root: string;
+  label(id: string): { name: string; kind?: string; hue: number; note?: string };
+  /** The children to draw now. Empty for a frame that shows its template. */
+  links(id: string): Link[];
+  /** Frames that draw content (a template) rather than children. */
+  hasContent(id: string): boolean;
+  mount(id: string, host: HTMLElement): Content;
+}
+
+export interface Motion {
+  from: string;
+  to: string;
+  frames: number[];
+  /** The frames of the 400 ms after the camera stopped: states change and content mounts there. */
+  after: number[];
+}
+
+export interface PlaneOptions {
+  liveCap: number;
+  previewCap: number;
+  /** Measurement only: keep this many content frames live, whatever their size on screen. */
+  forceLive?: number;
+  /** When frames own a compositor layer. */
+  layers: 'always' | 'motion' | 'none';
+  navHeight: number;
+}
+
+interface Frame {
+  id: string;
+  /** The parent it is drawn in, and the path from the root. */
+  path: string[];
+  el: HTMLElement;
+  rect?: HTMLElement;
+  content?: Content;
+  state: FrameState;
+  x: number;
+  y: number;
+  s: number;
+  usedAt: number;
+}
+
+const LABEL_BELOW = 120;
+const LIVE_ABOVE = 600;
+const ENTER_MS = 620;
+
+export class Plane {
+  readonly el: HTMLElement;
+  private frames = new Map<string, Frame>();
+  private cam = { x: 0, y: 0, k: 1 };
+  private path: string[];
+  private vw = 0;
+  private vh = 0;
+  private w = 0;
+  private h = 0;
+  private d = 0;
+  private raf = 0;
+  private anim?: { t0: number; from: { x: number; y: number; k: number }; to: { x: number; y: number; k: number }; done: () => void };
+  private wheel = { dk: 1, dx: 0, dy: 0, x: 0, y: 0, idle: 0 as unknown as ReturnType<typeof setTimeout>, on: false };
+  private mountQueue: string[] = [];
+  private mountTimer = 0;
+  private motion?: { from: string; to: string; frames: number[]; last: number };
+  readonly listeners = { path: new Set<(path: string[]) => void>(), motion: new Set<(m: Motion) => void>(), states: new Set<() => void>() };
+  private resize: ResizeObserver;
+  /**
+   * The camera's transform, held by a paused Web Animation instead of `style.transform`. A change of the
+   * `style` attribute makes Chrome match the whole subtree again when any stylesheet has a rule like
+   * `[style*='…'] > *`, and We's Canvas has one: about 90 ms per frame with 8,000 elements. An
+   * animation's value does not touch the attribute.
+   */
+  private camera: Animation;
+
+  constructor(
+    private host: HTMLElement,
+    private world: World,
+    private opts: PlaneOptions,
+  ) {
+    this.path = [world.root];
+    this.el = document.createElement('div');
+    this.el.className = 'plane';
+    this.el.dataset.layers = opts.layers;
+    host.append(this.el);
+    this.camera = this.el.animate([{ transform: 'none' }, { transform: 'none' }], { duration: 1, fill: 'both' });
+    this.camera.pause();
+    this.resize = new ResizeObserver(() => this.measure());
+    this.resize.observe(host);
+    this.measure();
+    host.addEventListener('wheel', this.onWheel, { passive: false, capture: true });
+    host.addEventListener('dblclick', this.onDouble, true);
+    host.addEventListener('pointerdown', this.onPan);
+    window.addEventListener('keydown', this.onKey);
+  }
+
+  destroy(): void {
+    cancelAnimationFrame(this.raf);
+    clearTimeout(this.mountTimer);
+    clearTimeout(this.wheel.idle);
+    this.resize.disconnect();
+    this.camera.cancel();
+    this.host.removeEventListener('wheel', this.onWheel, true);
+    this.host.removeEventListener('dblclick', this.onDouble, true);
+    this.host.removeEventListener('pointerdown', this.onPan);
+    window.removeEventListener('keydown', this.onKey);
+    for (const f of this.frames.values()) this.drop(f);
+    this.el.remove();
+  }
+
+  // ---- reading ----
+
+  get current(): string {
+    return this.path[this.path.length - 1];
+  }
+  get currentPath(): string[] {
+    return [...this.path];
+  }
+  get moving(): boolean {
+    return Boolean(this.anim) || this.wheel.on;
+  }
+  counts(): Record<FrameState, number> {
+    const n = { label: 0, preview: 0, live: 0 };
+    for (const f of this.frames.values()) n[f.state]++;
+    return n;
+  }
+  states(): Record<string, FrameState> {
+    return Object.fromEntries([...this.frames.values()].map((f) => [f.path.join('/'), f.state]));
+  }
+  settled(): boolean {
+    return !this.moving && this.mountQueue.length === 0;
+  }
+
+  // ---- geometry ----
+
+  private measure(): void {
+    const box = this.host.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    this.vw = box.width;
+    this.vh = box.height;
+    // Even sizes, so a template at rest sits on whole pixels.
+    this.w = Math.floor((this.vw - 48) / 2) * 2;
+    this.h = Math.floor((this.vh - this.opts.navHeight - 28) / 2) * 2;
+    this.d = Math.hypot(this.w, this.h) * 1.04;
+    this.el.style.setProperty('--w', `${this.w}px`);
+    this.el.style.setProperty('--h', `${this.h}px`);
+    this.el.style.setProperty('--d', `${this.d}px`);
+    this.anim = undefined;
+    this.layout();
+    this.cam = this.fit(this.path);
+    this.write();
+    this.plan();
+  }
+
+  /** The camera that shows a frame at rest. */
+  private fit(path: string[]): { x: number; y: number; k: number } {
+    const at = this.place(path);
+    const content = this.world.hasContent(path[path.length - 1]);
+    const k = content ? 1 / at.s : ((this.vh - this.opts.navHeight) * 0.97) / (this.d * at.s);
+    return { x: at.x, y: at.y, k };
+  }
+
+  /** Where a frame is, with the current frame as the root at the origin and scale 1. */
+  private place(path: string[]): { x: number; y: number; s: number } {
+    let i = 0;
+    while (i < path.length && i < this.path.length && path[i] === this.path[i]) i++;
+    // Up from the root to the last shared frame: undo each link.
+    let at = { x: 0, y: 0, s: 1 };
+    for (let j = this.path.length - 1; j >= i; j--) {
+      const link = this.link(this.path[j - 1], this.path[j]);
+      const s = at.s / link.d;
+      at = { x: at.x - link.x * this.d * s, y: at.y - link.y * this.d * s, s };
+    }
+    for (let j = i; j < path.length; j++) {
+      const link = this.link(path[j - 1], path[j]);
+      at = { x: at.x + link.x * this.d * at.s, y: at.y + link.y * this.d * at.s, s: at.s * link.d };
+    }
+    return at;
+  }
+
+  private link(parent: string, child: string): Link {
+    // The last known link is kept, so a way out exists while the parent shows another view.
+    const key = `${parent}>${child}`;
+    const now = this.world.links(parent).find((l) => l.child === child);
+    if (now) this.known.set(key, now);
+    return now ?? this.known.get(key) ?? { child, x: 0, y: 0, d: 0.3 };
+  }
+  private known = new Map<string, Link>();
+
+  // ---- drawing ----
+
+  /** The frames to have: the path, the children along it, and the children's children. */
+  private wanted(): string[][] {
+    const out: string[][] = [];
+    const from = Math.max(0, this.path.length - 2);
+    for (let i = from; i < this.path.length; i++) {
+      const path = this.path.slice(0, i + 1);
+      out.push(path);
+      for (const link of this.world.links(path[i])) {
+        const child = [...path, link.child];
+        if (child.join('/') !== this.path.slice(0, i + 2).join('/')) out.push(child);
+        if (i === this.path.length - 1)
+          for (const l of this.world.links(link.child)) out.push([...child, l.child]);
+      }
+    }
+    return out;
+  }
+
+  private layout(): void {
+    const keep = new Set<string>();
+    for (const path of this.wanted()) {
+      const key = path.join('/');
+      keep.add(key);
+      let f = this.frames.get(key);
+      if (!f) {
+        f = this.make(path);
+        this.frames.set(key, f);
+      }
+      const at = this.place(path);
+      if (f.x !== at.x || f.y !== at.y || f.s !== at.s || !f.el.style.transform) {
+        Object.assign(f, at);
+        f.el.style.transform = `translate(${at.x}px, ${at.y}px) scale(${at.s})`;
+      }
+      f.el.classList.toggle('current', path.length === this.path.length && key === this.path.join('/'));
+      f.el.classList.toggle('behind', path.length < this.path.length);
+    }
+    for (const [key, f] of this.frames)
+      if (!keep.has(key)) {
+        this.drop(f);
+        this.frames.delete(key);
+      }
+  }
+
+  private make(path: string[]): Frame {
+    const id = path[path.length - 1];
+    const label = this.world.label(id);
+    const el = document.createElement('div');
+    el.className = 'frame';
+    el.style.zIndex = String(path.length);
+    el.style.setProperty('--hue', String(label.hue));
+    el.dataset.path = path.join('/');
+    const disc = document.createElement('div');
+    disc.className = 'disc';
+    const cap = document.createElement('div');
+    cap.className = 'cap';
+    const name = document.createElement('b');
+    name.textContent = label.name;
+    const kind = document.createElement('span');
+    kind.textContent = label.kind ?? '';
+    cap.append(name, kind);
+    if (label.note) {
+      const note = document.createElement('p');
+      note.textContent = label.note;
+      cap.append(note);
+    }
+    el.append(disc, cap);
+    this.el.append(el);
+    const f: Frame = { id, path, el, state: 'label', x: NaN, y: 0, s: 1, usedAt: 0 };
+    this.shape(f);
+    return f;
+  }
+
+  /** Content, children or neither decide where the caption goes. */
+  private shape(f: Frame): void {
+    f.el.dataset.shape = this.world.hasContent(f.id) ? 'content' : this.world.links(f.id).length ? 'plane' : 'leaf';
+  }
+
+  private drop(f: Frame): void {
+    f.content?.dispose();
+    f.el.remove();
+  }
+
+  private write(): void {
+    const { x, y, k } = this.cam;
+    let tx = this.vw / 2 - x * k;
+    let ty = this.opts.navHeight + (this.vh - this.opts.navHeight) / 2 - y * k;
+    if (!this.moving) [tx, ty] = [Math.round(tx), Math.round(ty)];
+    const transform = `translate(${tx}px, ${ty}px) scale(${k})`;
+    (this.camera.effect as KeyframeEffect).setKeyframes([{ transform }, { transform }]);
+  }
+
+  // ---- states ----
+
+  /** Decide label, preview or live for every frame, then mount what is missing, one per idle slot. */
+  private plan(): void {
+    const now = performance.now();
+    const content: { f: Frame; px: number }[] = [];
+    for (const f of this.frames.values()) {
+      this.shape(f);
+      if (this.world.hasContent(f.id)) content.push({ f, px: this.w * f.s * this.cam.k });
+      else if (f.content) this.unmount(f);
+    }
+    const currentKey = this.path.join('/');
+    const rank = (e: { f: Frame; px: number }) =>
+      (e.f.path.join('/') === currentKey ? 1e9 : 0) + (this.visible(e.f) ? 1e6 : 0) + Math.min(e.px, 1e5);
+    content.sort((a, b) => rank(b) - rank(a));
+    let live = 0;
+    let shown = 0;
+    this.mountQueue = [];
+    for (const { f, px } of content) {
+      const visible = this.visible(f);
+      const wantsLive = this.opts.forceLive !== undefined ? live < this.opts.forceLive : visible && px >= LIVE_ABOVE;
+      let next: FrameState = 'label';
+      if (wantsLive && live < this.opts.liveCap) {
+        next = 'live';
+        live++;
+        shown++;
+      } else if ((px >= LABEL_BELOW || f.content) && shown < this.opts.previewCap + this.opts.liveCap) {
+        next = 'preview';
+        shown++;
+      }
+      if (next !== 'label') f.usedAt = now;
+      if (next === 'label' && f.content) this.unmount(f);
+      if (next !== 'label' && !f.content) this.mountQueue.push(f.path.join('/'));
+      this.setState(f, next);
+    }
+    this.pump();
+    for (const fn of this.listeners.states) fn();
+  }
+
+  private visible(f: Frame): boolean {
+    const r = (this.d / 2) * f.s * this.cam.k;
+    const sx = (f.x - this.cam.x) * this.cam.k;
+    const sy = (f.y - this.cam.y) * this.cam.k;
+    return Math.abs(sx) < this.vw / 2 + r && Math.abs(sy) < this.vh / 2 + r;
+  }
+
+  private setState(f: Frame, state: FrameState): void {
+    f.state = state;
+    f.el.dataset.state = state;
+    if (f.rect) f.rect.inert = f.path.join('/') !== this.path.join('/');
+    f.content?.setLive(state === 'live');
+  }
+
+  private pump(): void {
+    clearTimeout(this.mountTimer);
+    if (!this.mountQueue.length || this.moving) return;
+    this.mountTimer = window.setTimeout(() => {
+      if (this.moving) return;
+      const f = this.frames.get(this.mountQueue.shift()!);
+      if (f && !f.content) {
+        f.rect = document.createElement('div');
+        f.rect.className = 'rect';
+        f.el.append(f.rect);
+        f.content = this.world.mount(f.id, f.rect);
+        this.setState(f, f.state);
+      }
+      this.pump();
+      for (const fn of this.listeners.states) fn();
+    }, 30);
+  }
+
+  private unmount(f: Frame): void {
+    f.content?.dispose();
+    f.rect?.remove();
+    f.content = f.rect = undefined;
+  }
+
+  /** The world changed: a frame switched between its template and its data. */
+  refresh(): void {
+    for (const f of this.frames.values()) if (f.content && !this.world.hasContent(f.id)) this.unmount(f);
+    this.layout();
+    this.plan();
+    this.fly(this.fit(this.path), this.current, this.current);
+  }
+
+  // ---- moving ----
+
+  enter(id: string): Promise<void> {
+    if (!this.world.links(this.current).some((l) => l.child === id)) return Promise.resolve();
+    return this.go([...this.path, id]);
+  }
+  out(): Promise<void> {
+    return this.path.length > 1 ? this.go(this.path.slice(0, -1)) : this.go(this.path);
+  }
+
+  /** Fly to a frame, then make it the root of the world. */
+  go(path: string[]): Promise<void> {
+    const from = this.current;
+    const to = path[path.length - 1];
+    return new Promise((resolve) => {
+      this.fly(this.fit(path), from, to, () => {
+        this.reroot(path);
+        resolve();
+      });
+    });
+  }
+
+  private reroot(path: string[]): void {
+    if (path.join('/') !== this.path.join('/')) {
+      const at = this.place(path);
+      this.path = path;
+      this.cam = { x: (this.cam.x - at.x) / at.s, y: (this.cam.y - at.y) / at.s, k: this.cam.k * at.s };
+      this.layout();
+      this.write();
+      for (const fn of this.listeners.path) fn(this.currentPath);
+    }
+    this.plan();
+  }
+
+  private fly(to: { x: number; y: number; k: number }, fromId: string, toId: string, done?: () => void): void {
+    clearTimeout(this.mountTimer);
+    this.motion ??= { from: fromId, to: toId, frames: [], last: 0 };
+    this.motion.to = toId;
+    performance.mark('zoom-start');
+    this.el.classList.add('moving');
+    this.anim = { t0: 0, from: { ...this.cam }, to, done: done ?? (() => this.plan()) };
+    this.kick();
+  }
+
+  private kick(): void {
+    if (!this.raf) this.raf = requestAnimationFrame(this.tick);
+  }
+
+  private tick = (t: number): void => {
+    this.raf = 0;
+    if (this.motion) {
+      if (this.motion.last) this.motion.frames.push(t - this.motion.last);
+      this.motion.last = t;
+    }
+    if (this.wheel.on) {
+      this.applyWheel();
+      this.write();
+    } else if (this.anim) {
+      const a = this.anim;
+      a.t0 ||= t;
+      const p = Math.min(1, (t - a.t0) / ENTER_MS);
+      const e = p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2;
+      const k = a.from.k * (a.to.k / a.from.k) ** e;
+      // The centre moves so that the world point both cameras share stays still on the screen.
+      const same = Math.abs(a.to.k / a.from.k - 1) < 1e-4;
+      const q = same ? e : (1 - a.from.k / k) / (1 - a.from.k / a.to.k);
+      this.cam = { x: a.from.x + (a.to.x - a.from.x) * q, y: a.from.y + (a.to.y - a.from.y) * q, k };
+      if (p === 1) this.cam = { ...a.to };
+      this.write();
+      if (p === 1) {
+        this.anim = undefined;
+        this.endMotion();
+        a.done();
+      }
+    }
+    if (this.moving) this.kick();
+  };
+
+  private endMotion(): void {
+    this.el.classList.remove('moving');
+    performance.mark('zoom-end');
+    const m = this.motion;
+    this.motion = undefined;
+    if (!m || m.frames.length <= 5) return;
+    const after: number[] = [];
+    const stop = m.last + 400;
+    let last = m.last;
+    const tail = (t: number) => {
+      after.push(t - last);
+      last = t;
+      if (t < stop && !this.moving) requestAnimationFrame(tail);
+      else for (const fn of this.listeners.motion) fn({ from: m.from, to: m.to, frames: m.frames, after });
+    };
+    requestAnimationFrame(tail);
+  }
+
+  // ---- input ----
+
+  private onWheel = (e: WheelEvent): void => {
+    const pinch = e.ctrlKey || e.metaKey;
+    // A plain wheel belongs to the entered frame where something under the pointer can use it.
+    if (!pinch && !this.wheel.on && this.usesWheel(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const unit = e.deltaMode === 1 ? 16 : 1;
+    const box = this.host.getBoundingClientRect();
+    this.wheel.x = e.clientX - box.left;
+    this.wheel.y = e.clientY - box.top;
+    this.wheel.dk *= Math.exp(-Math.max(-150, Math.min(150, e.deltaY * unit)) * (pinch && Math.abs(e.deltaY) < 40 ? 0.01 : 0.0022));
+    if (!this.wheel.on) {
+      this.wheel.on = true;
+      this.anim = undefined;
+      clearTimeout(this.mountTimer);
+      this.el.classList.add('moving');
+      this.motion = { from: this.current, to: 'wheel', frames: [], last: 0 };
+    }
+    clearTimeout(this.wheel.idle);
+    this.wheel.idle = setTimeout(this.wheelEnd, 170);
+    this.kick();
+  };
+
+  private usesWheel(e: WheelEvent): boolean {
+    const f = this.frames.get(this.path.join('/'));
+    if (!f?.rect || f.state !== 'live') return false;
+    for (const n of e.composedPath()) {
+      if (n === f.rect) return false;
+      if (!(n instanceof HTMLElement)) continue;
+      if (n.classList.contains('we-graph')) return true;
+      if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return true;
+    }
+    return false;
+  }
+
+  private applyWheel(): void {
+    const { dk, x, y } = this.wheel;
+    this.wheel.dk = 1;
+    const px = x - this.vw / 2;
+    const py = y - this.opts.navHeight - (this.vh - this.opts.navHeight) / 2;
+    const k0 = this.cam.k;
+    const rest = this.fit(this.path).k;
+    const k = Math.max(this.path.length > 1 ? rest * 0.04 : rest * 0.5, Math.min(rest * 60, k0 * dk));
+    this.cam = { x: this.cam.x + px / k0 - px / k, y: this.cam.y + py / k0 - py / k, k };
+  }
+
+  /** The wheel stopped: enter what fills the screen, leave what has become small, or stay. */
+  private wheelEnd = (): void => {
+    this.wheel.on = false;
+    const rest = this.fit(this.path).k;
+    if (this.cam.k < rest * 0.72 && this.path.length > 1) {
+      // Out as many levels as the camera has passed.
+      let path = this.path.slice(0, -1);
+      while (path.length > 1 && this.cam.k < this.fit(path).k * 0.72) path = path.slice(0, -1);
+      void this.go(path);
+      return;
+    }
+    let path = this.path;
+    for (;;) {
+      const next = this.world.links(path[path.length - 1]).find((l) => {
+        const at = this.place([...path, l.child]);
+        const r = (this.d / 2) * at.s * this.cam.k;
+        const far = Math.hypot(at.x - this.cam.x, at.y - this.cam.y) * this.cam.k;
+        return r > Math.min(this.vw, this.vh) * 0.4 && far < r;
+      });
+      if (!next) break;
+      path = [...path, next.child];
+    }
+    if (path !== this.path) {
+      void this.go(path);
+      return;
+    }
+    if (this.world.hasContent(this.current)) {
+      // A template is only used at scale 1.
+      void this.go(this.path);
+      return;
+    }
+    this.endMotion();
+    this.plan();
+  };
+
+  private frameAt(e: Event): Frame | undefined {
+    for (const n of e.composedPath()) if (n instanceof HTMLElement && n.classList.contains('frame')) return this.frames.get(n.dataset.path!);
+    return undefined;
+  }
+
+  private onDouble = (e: MouseEvent): void => {
+    if (this.moving) return;
+    const f = this.frameAt(e);
+    const key = this.path.join('/');
+    if (f && f.path.join('/') === key) {
+      // Inside the entered template a double click belongs to the template; beside it, it leaves.
+      if (f.rect && e.composedPath().includes(f.rect)) return;
+      e.preventDefault();
+      void this.out();
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    if (f && f.path.join('/').startsWith(`${key}/`)) void this.go(f.path);
+    else void this.out();
+  };
+
+  private onKey = (e: KeyboardEvent): void => {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    // An open popover or dialog takes Esc first.
+    if (document.querySelector('dialog[open], :popover-open')) return;
+    void this.out();
+  };
+
+  /** Drag the background to pan. */
+  private onPan = (e: PointerEvent): void => {
+    if (e.button !== 0 || this.moving) return;
+    const cur = this.frames.get(this.path.join('/'));
+    if (cur?.rect && e.composedPath().includes(cur.rect)) return;
+    if (this.world.hasContent(this.current)) return;
+    const start = { x: e.clientX, y: e.clientY, cx: this.cam.x, cy: this.cam.y };
+    let moved = false;
+    const move = (m: PointerEvent) => {
+      const dx = m.clientX - start.x;
+      const dy = m.clientY - start.y;
+      if (!moved && Math.hypot(dx, dy) < 4) return;
+      moved = true;
+      this.cam.x = start.cx - dx / this.cam.k;
+      this.cam.y = start.cy - dy / this.cam.k;
+      this.write();
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      if (moved) this.plan();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+}

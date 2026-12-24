@@ -1,10 +1,11 @@
 //! The engine's calls for JavaScript. Trees cross as text, resolved nodes and patches as JSON text.
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
 use engine::values::{entries, from_json, to_json};
-use engine::{read_view, Effect, Host, MemorySource, Session, Source, View};
+use engine::{read_view, Change, Effect, Host, MemorySource, Session, Source, View};
 use serde_json::{json, Value as Json};
+use ui_tree::{Node, Val};
 use wasm_bindgen::prelude::*;
 use we_expr::Value;
 
@@ -18,10 +19,95 @@ impl Host for Page {
     }
 }
 
+/// A tree as JSON: `[symbol, value, reference?, children]`.
+fn node_json(n: &Node) -> Json {
+    let value = n.value.as_ref().and_then(|v| to_json(&engine::values::from_val(v))).unwrap_or(Json::Null);
+    json!([n.symbol, value, matches!(n.value, Some(Val::Hole(_))), n.children.iter().map(node_json).collect::<Vec<_>>()])
+}
+
+/// Text that reads back as a bare word.
+fn bare(s: &str) -> bool {
+    s.starts_with(|c: char| c.is_alphabetic()) && !s.contains(|c: char| c.is_whitespace() || "(),\"<>".contains(c)) && !["true", "false", "null"].contains(&s)
+}
+
+/// The same back. JSON has one kind of text: names and addresses, under the words of the form, are words.
+fn node_from(json: &Json) -> Option<Node> {
+    let [symbol, value, reference, children] = json.as_array()?.as_slice() else { return None };
+    let symbol = symbol.as_str()?;
+    let named = !symbol.contains(|c: char| c.is_lowercase());
+    let value = match value {
+        Json::String(s) if reference == &Json::Bool(true) => Some(Val::Hole(s.clone())),
+        Json::String(s) if named && bare(s) => Some(Val::Word(s.clone())),
+        Json::String(s) => Some(Val::Str(s.clone())),
+        Json::Number(n) => n.as_f64().map(Val::Num),
+        Json::Bool(b) => Some(Val::Bool(*b)),
+        _ => None,
+    };
+    Some(Node { symbol: symbol.into(), value, children: children.as_array()?.iter().map(node_from).collect::<Option<_>>()? })
+}
+
+/// A source on the page's side of the port: the same three calls, with trees as JSON text.
+#[wasm_bindgen]
+extern "C" {
+    pub type PageSource;
+    #[wasm_bindgen(method, catch)]
+    fn open(this: &PageSource, address: &str, from: Option<u32>, many: Option<u32>) -> Result<Option<String>, JsValue>;
+    #[wasm_bindgen(method, catch)]
+    fn act(this: &PageSource, action: &str) -> Result<String, JsValue>;
+    /// `[next, [[address, tree] or [address, null, shape], …]]`
+    #[wasm_bindgen(method, catch)]
+    fn changes(this: &PageSource, since: f64) -> Result<String, JsValue>;
+}
+
+struct Port(PageSource);
+
+impl Port {
+    fn read(text: &str) -> Option<Node> {
+        node_from(&serde_json::from_str(text).ok()?)
+    }
+}
+
+impl Source for Port {
+    fn open(&self, address: &str, page: Option<(usize, usize)>) -> Option<Rc<Node>> {
+        let text = self.0.open(address, page.map(|p| p.0 as u32), page.map(|p| p.1 as u32)).ok()??;
+        Self::read(&text).map(Rc::new)
+    }
+    fn act(&self, action: &Node) -> Node {
+        self.0.act(&node_json(action).to_string()).ok().and_then(|t| Self::read(&t)).unwrap_or_else(|| {
+            use ui_tree::vocab::data::{KIND, REFUSAL, WHAT};
+            Node::new(REFUSAL).child(Node::with(KIND, Val::Word("unavailable".into()))).child(Node::with(WHAT, Val::Str("the source did not answer".into())))
+        })
+    }
+    fn changes(&self, since: usize) -> (Vec<Change>, usize) {
+        let answer = || -> Option<(Vec<Change>, usize)> {
+            let json: Json = serde_json::from_str(&self.0.changes(since as f64).ok()?).ok()?;
+            let list = json.get(1)?.as_array()?.iter().filter_map(|c| {
+                let address = c.get(0)?.as_str()?.to_string();
+                Some(match c.get(2).and_then(Json::as_str) {
+                    Some(shape) => Change::Gone { address, shape: shape.into() },
+                    None => Change::Put { address, tree: Rc::new(node_from(c.get(1)?)?) },
+                })
+            });
+            Some((list.collect(), json.get(0)?.as_u64()? as usize))
+        };
+        answer().unwrap_or((vec![], since))
+    }
+}
+
+/// Every shape an `ASK` names outright, in a view's tree.
+fn asked(node: &Node, into: &mut BTreeSet<String>) {
+    use ui_tree::vocab::{ASK, OF, VALUE};
+    if node.symbol == ASK {
+        into.extend(node.get(OF).into_iter().flat_map(|of| of.all(VALUE)).filter_map(|v| v.value.as_ref()?.text().map(String::from)));
+    }
+    node.children.iter().for_each(|c| asked(c, into));
+}
+
 #[wasm_bindgen]
 pub struct Engine {
     host: Rc<dyn Host>,
-    sources: HashMap<String, Rc<MemorySource>>,
+    sources: HashMap<String, Rc<dyn Source>>,
+    asks: HashMap<String, Vec<String>>,
     views: HashMap<String, Rc<View>>,
     sessions: HashMap<u32, Session>,
     next: u32,
@@ -40,7 +126,7 @@ impl Engine {
     /// `host(name, argsJson)` answers a function the engine has not got, as JSON text or null.
     #[wasm_bindgen(constructor)]
     pub fn new(host: js_sys::Function) -> Self {
-        Self { host: Rc::new(Page(host)), sources: HashMap::new(), views: HashMap::new(), sessions: HashMap::new(), next: 0 }
+        Self { host: Rc::new(Page(host)), sources: HashMap::new(), asks: HashMap::new(), views: HashMap::new(), sessions: HashMap::new(), next: 0 }
     }
 
     /// Keep a `SPACE` tree in memory as the source of that name. Answers how many nodes it has.
@@ -52,11 +138,24 @@ impl Engine {
         Ok(count)
     }
 
+    /// Take a source of the page's own under that name, or let it go.
+    #[wasm_bindgen(js_name = addPort)]
+    pub fn add_port(&mut self, name: &str, source: PageSource) {
+        self.sources.insert(name.into(), Rc::new(Port(source)));
+    }
+    #[wasm_bindgen(js_name = dropSource)]
+    pub fn drop_source(&mut self, name: &str) {
+        self.sources.remove(name);
+    }
+
     #[wasm_bindgen(js_name = addView)]
     pub fn add_view(&mut self, name: &str, tree: &str) -> Result<usize, JsError> {
         let tree = ui_tree::parse(tree).map_err(|e| fail(format!("{name}: {e}")))?;
         let view = read_view(&tree).map_err(|e| fail(format!("{name}: {e}")))?;
         self.views.insert(name.into(), Rc::new(view));
+        let mut shapes = BTreeSet::new();
+        asked(&tree, &mut shapes);
+        self.asks.insert(name.into(), shapes.into_iter().collect());
         Ok(tree.count())
     }
 
@@ -65,19 +164,20 @@ impl Engine {
         self.views.get(view).map_or(vec![], |v| v.fits.clone())
     }
 
-    /// The tree at an address, as text: what the raw view prints.
-    pub fn open(&self, source: &str, address: &str) -> Option<String> {
-        self.sources.get(source)?.open(address, None).map(|t| ui_tree::print(&t))
+    /// The shapes a view asks for by name.
+    pub fn asks(&self, view: &str) -> Vec<String> {
+        self.asks.get(view).cloned().unwrap_or_default()
+    }
+
+    /// The tree at an address, or one page of a group, as text: what the raw view prints.
+    pub fn open(&self, source: &str, address: &str, from: Option<usize>, many: Option<usize>) -> Option<String> {
+        self.sources.get(source)?.open(address, many.map(|m| (from.unwrap_or(0), m))).map(|t| ui_tree::print(&t))
     }
 
     /// The same tree, or one page of a group, as JSON `[symbol, value, reference?, children]`.
     #[wasm_bindgen(js_name = openJson)]
     pub fn open_json(&self, source: &str, address: &str, from: Option<usize>, many: Option<usize>) -> Option<String> {
-        fn json(n: &ui_tree::Node) -> Json {
-            let value = n.value.as_ref().and_then(|v| to_json(&engine::values::from_val(v))).unwrap_or(Json::Null);
-            json!([n.symbol, value, matches!(n.value, Some(ui_tree::Val::Hole(_))), n.children.iter().map(json).collect::<Vec<_>>()])
-        }
-        self.sources.get(source)?.open(address, many.map(|m| (from.unwrap_or(0), m))).map(|t| json(&t).to_string())
+        self.sources.get(source)?.open(address, many.map(|m| (from.unwrap_or(0), m))).map(|t| node_json(&t).to_string())
     }
 
     /// Send an action, as a tree. Answers the RECEIPT or the REFUSAL.

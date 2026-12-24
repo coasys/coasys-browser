@@ -129,6 +129,9 @@ pub mod data {
     pub const BY: &str = "BY";
     pub const AT: &str = "AT";
     pub const CAN: &str = "CAN";
+    /// In a node whose content is on its way: a source that has to ask somebody else first. The source
+    /// reports a change when it is there.
+    pub const PENDING: &str = "PENDING";
     // Actions and answers
     pub const ACTION: &str = "ACTION";
     pub const EMIT: &str = "EMIT";

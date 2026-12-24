@@ -103,6 +103,8 @@ pub struct Session {
     /// Rows by question.
     asked: RefCell<HashMap<String, Asked>>,
     reading: RefCell<HashSet<String>>,
+    /// The ask being worked out met something that is still on its way.
+    pending: Cell<bool>,
     /// The last answer of an expression at a node, with the values it was worked out from.
     memo: RefCell<HashMap<(usize, u32), Memo>>,
     turn: Cell<u32>,
@@ -176,6 +178,7 @@ impl Session {
             shapes: RefCell::default(),
             asked: RefCell::default(),
             reading: RefCell::default(),
+            pending: Cell::new(false),
             memo: RefCell::default(),
             turn: Cell::new(0),
             node: Cell::new(0),
@@ -371,9 +374,12 @@ impl Session {
         if let Some(rows) = self.shapes.borrow().get(shape) {
             return rows.clone();
         }
-        let rows: IndexMap<String, Value> = self
-            .source
-            .open(shape, None)
+        let tree = self.source.open(shape, None);
+        if tree.as_ref().is_some_and(|t| t.get(PENDING).is_some()) {
+            self.pending.set(true);
+            return Rc::default();
+        }
+        let rows: IndexMap<String, Value> = tree
             .filter(|t| t.symbol == GROUP)
             .map(|t| t.all(RECORD).map(|r| (r.value.as_ref().and_then(Val::text).unwrap_or_default().to_string(), from_record(r))).collect())
             .unwrap_or_default();
@@ -391,6 +397,10 @@ impl Session {
             }
         }
         let Some(tree) = self.source.open(id, None).filter(|t| t.symbol == RECORD) else { return Value::Undefined };
+        if tree.get(PENDING).is_some() {
+            self.pending.set(true);
+            return Value::Undefined;
+        }
         self.shape(tree.text_of(OF).unwrap_or_default()).get(id).cloned().unwrap_or(Value::Undefined)
     }
 
@@ -438,6 +448,7 @@ impl Session {
             }
         }
         self.reading.borrow_mut().clear();
+        self.pending.set(false);
         let shapes: Vec<Value> = match &of {
             Value::List(l) => l.to_vec(),
             v => vec![v.clone()],
@@ -473,6 +484,9 @@ impl Session {
                     _ => row,
                 });
             }
+        }
+        if self.pending.get() {
+            return None;
         }
         if let Some(Value::Obj(order)) = &order {
             let keys: Vec<(String, bool)> = order.iter().map(|(k, d)| (k.to_string(), text(d) == Some("desc"))).collect();
@@ -510,6 +524,8 @@ impl Session {
         let mut shapes = self.shapes.borrow_mut();
         for c in changes {
             match c {
+                // A group can be reported too: it has come, or its count is another.
+                Change::Put { tree, .. } if tree.symbol != RECORD => {}
                 Change::Put { address, tree } => {
                     if let Some(rows) = shapes.get_mut(tree.text_of(OF).unwrap_or_default()) {
                         Rc::make_mut(rows).insert(address, from_record(&tree));

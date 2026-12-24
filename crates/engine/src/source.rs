@@ -22,6 +22,9 @@ pub enum Change {
 pub trait Source {
     /// `""` is the space itself, with its groups counted and not listed. A group's name opens the group,
     /// whole or as the page `(from, how many)`. Anything else is one record.
+    ///
+    /// A source that has to ask elsewhere answers at once with what it has: a node with `PENDING` in it
+    /// is not complete, and a change is reported when it is. A `REFUSAL` says why there is nothing.
     fn open(&self, address: &str, page: Option<(usize, usize)>) -> Option<Rc<Node>>;
     fn act(&self, action: &Node) -> Node;
     /// Changes after `since`, and the number to ask from next time.

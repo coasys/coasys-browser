@@ -1,8 +1,8 @@
 use std::rc::Rc;
 
-use engine::{read_view, Host, MemorySource, Session, Source};
+use engine::{read_view, Change, Host, MemorySource, Session, Source};
 use serde_json::{json, Value as Json};
-use ui_tree::parse;
+use ui_tree::{parse, Node};
 use we_expr::Value;
 
 struct NoHost;
@@ -237,4 +237,36 @@ fn what_is_remembered_is_what_would_be_worked_out() {
         fresh.apply(&new.flush());
         assert_eq!(page.text(0), fresh.text(0), "after step {i}");
     }
+}
+
+/// A source that has to ask somebody else: `PENDING` until it is told what is there.
+struct Slow(MemorySource, std::cell::Cell<bool>);
+impl Source for Slow {
+    fn open(&self, address: &str, page: Option<(usize, usize)>) -> Option<Rc<Node>> {
+        match self.1.get() {
+            true => self.0.open(address, page),
+            false => Some(Rc::new(parse(&format!("GROUP ( NAME {address}, PENDING )")).unwrap())),
+        }
+    }
+    fn act(&self, action: &Node) -> Node {
+        self.0.act(action)
+    }
+    fn changes(&self, since: usize) -> (Vec<Change>, usize) {
+        let now = self.1.get() as usize;
+        let here = |shape: &str| Change::Put { address: shape.into(), tree: self.0.open(shape, Some((0, 0))).unwrap() };
+        (if since < now { vec![here("Item"), here("Loan")] } else { vec![] }, now)
+    }
+}
+
+#[test]
+fn an_ask_waits_for_a_source_that_is_not_there_yet() {
+    let source = Rc::new(Slow(MemorySource::new(parse(DATA).unwrap()), false.into()));
+    let view = VIEW.replace("${count(local.items)} things", "${local.itemsStatus.state} ${count(local.items)}");
+    let s = Session::new(Rc::new(read_view(&parse(&view).unwrap()).unwrap()), source.clone(), Rc::new(NoHost), "tools");
+    let mut page = Page::default();
+    page.apply(&s.flush());
+    assert_eq!(page.text(0), "[[[loading 0] [Hand]]]");
+    source.1.set(true);
+    page.apply(&s.flush());
+    assert_eq!(page.text(0), "[[[ready 2] [Hand] [Drill lent] [Saw]]]");
 }

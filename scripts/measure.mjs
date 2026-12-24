@@ -3,16 +3,19 @@
  *
  *   node scripts/measure.mjs [--url=http://127.0.0.1:4177/] [--case=name=query ...] [--rounds=2] [--soft] [--headed]
  *
+ * With AD4M_WORLD (see `ad4m-world.mjs`) the page is connected to that executor. A case is then
+ * `--case=name=river|Observation;query`: the level to be at, by the name of the space; `level 0` is `;`.
+ *
  * Two sources: the page's requestAnimationFrame deltas (main thread), and Chrome's own trace of what
  * the compositor showed or dropped (PipelineReporter). The browser's renderer is printed with them.
  */
 import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 const { chromium } = createRequire(new URL('../web/package.json', import.meta.url))('playwright');
 
 const args = process.argv.slice(2);
 const opt = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d;
-const url = opt('url', 'http://127.0.0.1:4177/');
+const url = opt('url', `http://127.0.0.1:${process.env.PORT ?? 4177}/`);
 const rounds = Number(opt('rounds', 2));
 const soft = args.includes('--soft');
 const size = opt('size', '1600x900').split('x').map(Number);
@@ -44,15 +47,27 @@ const sum = (frames, hz) => {
   return { n: s.length, median: q(s, 0.5), p95: q(s, 0.95), worst: s.at(-1) ?? 0, dropped: s.reduce((a, ms) => a + Math.max(0, Math.round(ms / hz) - 1), 0) };
 };
 const rows = [];
-for (const [name, query] of cases) {
+const world = process.env.AD4M_WORLD ? JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8')) : null;
+for (const [name, asked] of cases) {
+  const [place, query] = world ? asked.split(';') : ['', asked];
   const page = await browser.newPage({ viewport: { width: size[0], height: size[1] } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
-  await page.goto(`${url}?${query}`);
+  await page.goto(`${url}?${query}${world ? `#ad4m=${world.url}&token=${world.token}` : ''}`);
   const settle = () => page.waitForFunction(() => window.browser?.plane.settled(), null, { timeout: 60000 });
   await settle();
   await page.waitForTimeout(1500);
-  const targets = await page.evaluate(() => window.browser.world.links(window.browser.plane.current).map((l) => l.child));
+  if (world) {
+    const [space, group] = place.split('|');
+    const uuid = world.spaces[space]?.uuid;
+    if (uuid) await page.evaluate(([u, g]) => window.browser.plane.go(['home', `${u}|`, ...(g ? [`${u}|${g}`] : [])]), [uuid, group]);
+    // The space of a template is shown through it, and entered from the start.
+    if (args.includes('--template')) await page.evaluate((u) => window.browser.plane.go(['home', `${u}|`]).then(() => window.browser.world.setMode(`${u}|`, 'view')).then(() => window.browser.plane.go(['home'])), world.spaces.tools.uuid);
+    await settle();
+    await page.waitForTimeout(1500);
+  }
+  let targets = await page.evaluate(() => window.browser.world.links(window.browser.plane.current).map((l) => l.child));
+  if (world && !place) targets = targets.filter((t) => Object.values(world.spaces).some((s) => t.startsWith(s.uuid)));
   const cdp = await page.context().newCDPSession(page);
   const events = [];
   cdp.on('Tracing.dataCollected', (e) => events.push(...e.value));

@@ -15,7 +15,7 @@ const middle = (id) => page.evaluate((i) => { const f = [...document.querySelect
 const into = async (id) => { const [x, y] = await middle(id); await page.mouse.dblclick(x, y); await settle(); };
 const bar = (label) => page.locator('.bar').getByText(label, { exact: true }).first();
 
-await page.goto('http://127.0.0.1:4177/');
+await page.goto(`http://127.0.0.1:${process.env.PORT ?? 4177}/`);
 await settle(800);
 ok('starts at level 0 with six circles', (await page.evaluate(() => window.browser.world.links('home').length)) === 6);
 

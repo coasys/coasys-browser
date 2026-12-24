@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(new URL('../web/package.json', import.meta.url))('playwright');
 const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
-await page.goto('http://127.0.0.1:4177/?at=coasys|%23canvas');
+await page.goto(`http://127.0.0.1:${process.env.PORT ?? 4177}/?at=coasys|%23canvas`);
 await page.waitForFunction(() => window.browser?.plane.settled());
 await page.waitForTimeout(1500);
 const med = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];

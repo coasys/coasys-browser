@@ -6,7 +6,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', arg
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
 page.on('console', (m) => /error|warn|info/.test(m.type()) && console.log(m.type(), m.text().slice(0, 300)));
 page.on('pageerror', (e) => console.log('PAGEERROR', String(e).slice(0, 600)));
-await page.goto(`http://127.0.0.1:4177/?${query}`);
+await page.goto(`http://127.0.0.1:${process.env.PORT ?? 4177}/?${query}`);
 await page.waitForFunction(() => window.browser?.plane.settled(), null, { timeout: 60000 });
 await page.waitForTimeout(800);
 if (js) {

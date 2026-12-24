@@ -1,0 +1,36 @@
+/** A recording of zooming in and out: node scripts/record.mjs <out.webm> */
+import { createRequire } from 'node:module';
+import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
+const { chromium } = createRequire(new URL('../web/package.json', import.meta.url))('playwright');
+const dir = mkdtempSync('/tmp/cb-video-');
+const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist'] });
+const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, recordVideo: { dir, size: { width: 1600, height: 900 } } });
+const page = await context.newPage();
+await page.goto('http://127.0.0.1:4177/');
+const settle = async (ms = 700) => { await page.waitForFunction(() => window.browser?.plane.settled(), null, { timeout: 60000 }); await page.waitForTimeout(ms); };
+const into = async (id, ms) => {
+  const [x, y] = await page.evaluate((i) => { const f = [...document.querySelectorAll('.frame')].find((e) => e.dataset.path.endsWith(`/${i}`)); const b = f.querySelector('.disc').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }, id);
+  await page.mouse.move(x, y, { steps: 8 });
+  await page.mouse.dblclick(x, y);
+  await settle(ms);
+};
+const out = async (ms) => { await page.keyboard.press('Escape'); await settle(ms); };
+const bar = async (label) => { await page.locator('.bar').getByText(label, { exact: true }).first().click(); await settle(900); };
+await settle(1500);
+await into('coasys|', 1300);
+await page.locator('.frame.current .rect').getByText('Space canvas', { exact: true }).first().click();
+await settle(1200);
+await bar('Data');
+await into('coasys|DiscussionTopic', 900);
+await into('coasys|topic-3', 1100);
+await out(500); await out(500); await out(900);
+await into('tool-library|', 1100); await out(600);
+await into('circle|Poll', 800);
+await page.getByText('yes · 2').click(); await settle(700);
+await out(600);
+await into('coasys|#canvas', 1200); await out(1200);
+const video = page.video();
+await context.close();
+copyFileSync(await video.path(), process.argv[2]);
+rmSync(dir, { recursive: true });
+await browser.close();

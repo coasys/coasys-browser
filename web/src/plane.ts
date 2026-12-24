@@ -71,6 +71,9 @@ interface Frame {
 
 const LABEL_BELOW = 120;
 const LIVE_ABOVE = 600;
+const FAR_AT_ONCE = 24;
+/** How many levels above the parent keep their mounted neighbours. */
+const KEEP_ABOVE = 3;
 const ENTER_MS = 620;
 
 export class Plane {
@@ -89,7 +92,7 @@ export class Plane {
   private mountQueue: string[] = [];
   private mountTimer = 0;
   private motion?: { from: string; to: string; frames: number[]; last: number };
-  readonly listeners = { path: new Set<(path: string[]) => void>(), motion: new Set<(m: Motion) => void>(), states: new Set<() => void>() };
+  readonly listeners = { path: new Set<(path: string[]) => void>(), motion: new Set<(m: Motion) => void>(), states: new Set<() => void>(), moving: new Set<(on: boolean) => void>() };
   private resize: ResizeObserver;
   /**
    * The camera's transform, held by a paused Web Animation instead of `style.transform`. A change of the
@@ -122,6 +125,7 @@ export class Plane {
 
   destroy(): void {
     cancelAnimationFrame(this.raf);
+    cancelAnimationFrame(this.moreTimer);
     clearTimeout(this.mountTimer);
     clearTimeout(this.wheel.idle);
     this.resize.disconnect();
@@ -154,14 +158,15 @@ export class Plane {
     return Object.fromEntries([...this.frames.values()].map((f) => [f.path.join('/'), f.state]));
   }
   settled(): boolean {
-    return !this.moving && this.mountQueue.length === 0;
+    return !this.moving && !this.more && this.mountQueue.length === 0;
   }
 
   // ---- geometry ----
 
   private measure(): void {
     const box = this.host.getBoundingClientRect();
-    if (!box.width || !box.height) return;
+    // The observer calls once at the start too: nothing changed then, and a flight must not end by it.
+    if (!box.width || !box.height || (box.width === this.vw && box.height === this.vh)) return;
     this.vw = box.width;
     this.vh = box.height;
     // Even sizes, so a template at rest sits on whole pixels.
@@ -228,12 +233,14 @@ export class Plane {
   /** The frames to have: the path, the children along it, and the children's children. */
   private wanted(): string[][] {
     const out: string[][] = [];
-    const from = Math.max(0, this.path.length - 2);
-    for (let i = from; i < this.path.length; i++) {
+    const near = this.path.length - 2;
+    for (let i = Math.max(0, near - KEEP_ABOVE); i < this.path.length; i++) {
       const path = this.path.slice(0, i + 1);
       out.push(path);
       for (const link of this.world.links(path[i])) {
         const child = [...path, link.child];
+        // Further up only what already has its content stays: building it again would stop the way back.
+        if (i < near && !this.frames.get(child.join('/'))?.content) continue;
         if (child.join('/') !== this.path.slice(0, i + 2).join('/')) out.push(child);
         if (i === this.path.length - 1)
           for (const l of this.world.links(link.child)) out.push([...child, l.child]);
@@ -244,10 +251,17 @@ export class Plane {
 
   private layout(): void {
     const keep = new Set<string>();
+    let made = 0;
+    this.more = false;
     for (const path of this.wanted()) {
       const key = path.join('/');
       keep.add(key);
       let f = this.frames.get(key);
+      if (!f && path.length > this.path.length + 1 && made++ >= FAR_AT_ONCE) {
+        // Many small circles: a few per frame, so that arriving does not wait for them.
+        this.more = true;
+        continue;
+      }
       if (!f) {
         f = this.make(path);
         this.frames.set(key, f);
@@ -267,7 +281,20 @@ export class Plane {
         this.drop(f);
         this.frames.delete(key);
       }
+    this.fill();
   }
+  /** Go on making the small circles that are still missing. Waits while the camera moves. */
+  private fill(): void {
+    if (!this.more || this.moreTimer || this.moving) return;
+    this.moreTimer = requestAnimationFrame(() => {
+      this.moreTimer = 0;
+      if (this.moving) return;
+      this.layout();
+      if (!this.more) this.plan();
+    });
+  }
+  private more = false;
+  private moreTimer = 0;
 
   private make(path: string[]): Frame {
     const id = path[path.length - 1];
@@ -359,6 +386,7 @@ export class Plane {
       this.setState(f, next);
     }
     this.pump();
+    this.fill();
     for (const fn of this.listeners.states) fn();
   }
 
@@ -456,7 +484,7 @@ export class Plane {
     this.motion ??= { from: fromId, to: toId, frames: [], last: 0 };
     this.motion.to = toId;
     performance.mark('zoom-start');
-    this.el.classList.add('moving');
+    this.setMoving(true);
     this.anim = { t0: 0, from: { ...this.cam }, to, done: done ?? (() => this.plan()) };
     this.kick();
   }
@@ -495,8 +523,14 @@ export class Plane {
     if (this.moving) this.kick();
   };
 
+  private setMoving(on: boolean): void {
+    if (this.el.classList.contains('moving') === on) return;
+    this.el.classList.toggle('moving', on);
+    for (const fn of this.listeners.moving) fn(on);
+  }
+
   private endMotion(): void {
-    this.el.classList.remove('moving');
+    this.setMoving(false);
     performance.mark('zoom-end');
     const m = this.motion;
     this.motion = undefined;
@@ -530,7 +564,7 @@ export class Plane {
       this.wheel.on = true;
       this.anim = undefined;
       clearTimeout(this.mountTimer);
-      this.el.classList.add('moving');
+      this.setMoving(true);
       this.motion = { from: this.current, to: 'wheel', frames: [], last: 0 };
     }
     clearTimeout(this.wheel.idle);

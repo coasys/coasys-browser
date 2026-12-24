@@ -3,7 +3,7 @@ import type { Motion } from './plane';
 
 export interface Stats { n: number; median: number; p95: number; worst: number; dropped: number }
 
-/** The screen's own interval, from the fastest steady frames seen while nothing moves. */
+/** The screen's own interval: a fast frame out of many, so that a busy moment does not count as the screen. */
 let interval = 1000 / 60;
 
 export function calibrate(): Promise<number> {
@@ -13,10 +13,10 @@ export function calibrate(): Promise<number> {
     const step = (t: number) => {
       if (last) d.push(t - last);
       last = t;
-      if (d.length < 40) requestAnimationFrame(step);
+      if (d.length < 90) requestAnimationFrame(step);
       else {
         d.sort((a, b) => a - b);
-        interval = d[Math.floor(d.length / 2)];
+        interval = d[Math.floor(d.length * 0.25)];
         resolve(interval);
       }
     };

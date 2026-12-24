@@ -10,10 +10,51 @@ use crate::values::from_val;
 #[derive(Debug, Clone)]
 pub enum V {
     Lit(Value),
-    Ex(Rc<Expr>),
+    Ex(Rc<Ex>),
     Obj(Vec<(String, V)>),
     List(Vec<V>),
     Do(Rc<Vec<Step>>),
+}
+
+/// An expression, and the names whose values decide its answer.
+#[derive(Debug)]
+pub struct Ex {
+    pub expr: Expr,
+    /// `(name, member)`, the member only of `local`. `None` when the answer may change by itself, or
+    /// when remembering it costs more than working it out.
+    pub reads: Option<Vec<(Rc<str>, Option<Rc<str>>)>>,
+}
+
+/// Every word that could be a name. Words inside texts are among them, which does no harm: a name
+/// that is bound to nothing is always the same nothing.
+fn reads(text: &str) -> Option<Vec<(Rc<str>, Option<Rc<str>>)>> {
+    const OWN_MIND: [&str; 8] = ["today", "time", "calendar", "touched", "error", "valid", "formValid", "hash"];
+    if !text.contains('(') || OWN_MIND.iter().any(|w| text.contains(&format!("{w}("))) {
+        return None;
+    }
+    let mut out: Vec<(Rc<str>, Option<Rc<str>>)> = vec![];
+    let is = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
+    let mut words = text.split_inclusive(|c| !is(c)).scan(' ', |before, part| {
+        let word = part.trim_end_matches(|c| !is(c));
+        let after = part[word.len()..].chars().next().unwrap_or(' ');
+        let was = std::mem::replace(before, after);
+        Some((was, word, after))
+    });
+    while let Some((before, word, after)) = words.next() {
+        if word.is_empty() || before == '.' {
+            continue;
+        }
+        let member = match word {
+            "local" if after == '.' => Some(words.next()?.1.into()),
+            "local" => return None,
+            _ => None,
+        };
+        let read = (word.into(), member);
+        if !out.contains(&read) {
+            out.push(read);
+        }
+    }
+    Some(out)
 }
 
 #[derive(Debug)]
@@ -179,7 +220,7 @@ fn routes(tree: &Node) -> Res<Rc<Vec<Route>>> {
 }
 
 fn expression(text: &str) -> Res<V> {
-    parse(text).map(|e| V::Ex(Rc::new(e))).map_err(|e| format!("{e} in: {text}"))
+    parse(text).map(|expr| V::Ex(Rc::new(Ex { expr, reads: reads(text) }))).map_err(|e| format!("{e} in: {text}"))
 }
 
 fn val(v: &Val) -> Res<V> {
@@ -333,4 +374,20 @@ fn node(n: &Node) -> Res<Tpl> {
         other => return Err(format!("unknown word {other}")),
     };
     Ok(Tpl { scope: decl(n)?, key: n.get(KEY).map(held).transpose()?, kind })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_expression_names_what_it_reads() {
+        let r = reads("count(local.items.filter(i, i.kind == local.kind && 'local.x' != kind))").unwrap();
+        let has = |a: &str, b: Option<&str>| r.iter().any(|(n, m)| &**n == a && m.as_deref() == b);
+        assert!(has("local", Some("items")) && has("local", Some("kind")) && has("kind", None));
+        assert!(!has("filter", None));
+        assert!(reads("local.a").is_none());
+        assert!(reads("count(keys(local))").is_none());
+        assert!(reads("today({ x: 1 })").is_none());
+    }
 }

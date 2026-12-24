@@ -65,6 +65,21 @@ struct Local {
     touched: bool,
 }
 
+struct Asked {
+    rows: Value,
+    /// The shapes they were read from.
+    from: HashSet<String>,
+    /// One of those changed: ask again, and keep every row that comes back the same.
+    stale: bool,
+    turn: u32,
+}
+
+struct Memo {
+    from: Vec<Value>,
+    answer: Value,
+    turn: u32,
+}
+
 type Handler = (Rc<Vec<Step>>, Rc<Scope>);
 
 pub struct Session {
@@ -73,6 +88,8 @@ pub struct Session {
     host: Rc<dyn Host>,
     roots: RefCell<HashMap<String, Value>>,
     pub nav: RefCell<Navigation>,
+    /// What the host said about `layout`; the engine adds the lanes it folded.
+    lent: RefCell<Value>,
     collapsed: RefCell<Vec<String>>,
     panels: RefCell<HashMap<String, (bool, Value)>>,
     ids: RefCell<HashMap<(u32, Rc<str>), u32>>,
@@ -83,7 +100,14 @@ pub struct Session {
     drawn: RefCell<HashMap<u32, Flat>>,
     /// Collections as values, kept until the source reports a change in them.
     shapes: RefCell<HashMap<String, Rc<IndexMap<String, Value>>>>,
-    asked: RefCell<HashMap<String, Value>>,
+    /// Rows by question.
+    asked: RefCell<HashMap<String, Asked>>,
+    reading: RefCell<HashSet<String>>,
+    /// The last answer of an expression at a node, with the values it was worked out from.
+    memo: RefCell<HashMap<(usize, u32), Memo>>,
+    turn: Cell<u32>,
+    /// The node being resolved. 0 outside a resolve: a handler remembers nothing.
+    node: Cell<u32>,
     seen: Cell<usize>,
     dirty: Cell<bool>,
     evals: Cell<usize>,
@@ -140,6 +164,7 @@ impl Session {
             host,
             roots: RefCell::default(),
             nav: RefCell::new(Navigation::new(space)),
+            lent: RefCell::new(Value::Undefined),
             collapsed: RefCell::default(),
             panels: RefCell::default(),
             ids: RefCell::default(),
@@ -150,6 +175,10 @@ impl Session {
             drawn: RefCell::default(),
             shapes: RefCell::default(),
             asked: RefCell::default(),
+            reading: RefCell::default(),
+            memo: RefCell::default(),
+            turn: Cell::new(0),
+            node: Cell::new(0),
             seen: Cell::new(seen),
             dirty: Cell::new(true),
             evals: Cell::new(0),
@@ -163,6 +192,9 @@ impl Session {
 
     /// A profile or a plain name the host provides, such as `identity` or `me`.
     pub fn provide(&self, name: &str, value: Value) {
+        if name == "layout" {
+            *self.lent.borrow_mut() = value.clone();
+        }
         self.roots.borrow_mut().insert(name.into(), value);
         self.dirty.set(true);
     }
@@ -175,14 +207,41 @@ impl Session {
     fn eval(&self, v: &V, scope: &Rc<Scope>) -> Value {
         match v {
             V::Lit(v) => v.clone(),
-            V::Ex(e) => {
-                self.evals.set(self.evals.get() + 1);
-                eval(e, &Names2 { s: self, scope })
-            }
+            V::Ex(e) => self.answer(e, scope),
             V::List(l) => l.iter().map(|v| self.eval(v, scope)).collect::<Vec<_>>().into(),
             V::Obj(o) => o.iter().map(|(k, v)| (k.as_str().into(), self.eval(v, scope))).collect::<Obj>().into(),
             V::Do(_) => Value::Undefined,
         }
+    }
+
+    /// The same names with the same values give the same answer: work it out once. A list or an object
+    /// counts as the same when it is the same one, and rows stay the same ones until their shape changes.
+    fn answer(&self, e: &Rc<Ex>, scope: &Rc<Scope>) -> Value {
+        let names = Names2 { s: self, scope };
+        let work = || {
+            self.evals.set(self.evals.get() + 1);
+            eval(&e.expr, &names)
+        };
+        let (Some(reads), node @ 1..) = (&e.reads, self.node.get()) else { return work() };
+        let local = names.root("local");
+        let from: Vec<Value> = reads
+            .iter()
+            .map(|(name, member)| match (member, &local) {
+                (Some(m), Some(Value::Namespace(ns))) => ns.get(m),
+                (Some(_), _) => Value::Undefined,
+                (None, _) => names.root(name).unwrap_or(Value::Undefined),
+            })
+            .collect();
+        let key = (Rc::as_ptr(e) as usize, node);
+        if let Some(m) = self.memo.borrow_mut().get_mut(&key) {
+            if m.from.iter().zip(&from).all(|(a, b)| a.strict_eq(b)) {
+                m.turn = self.turn.get();
+                return m.answer.clone();
+            }
+        }
+        let answer = work();
+        self.memo.borrow_mut().insert(key, Memo { from, answer: answer.clone(), turn: self.turn.get() });
+        answer
     }
 
     /// A prop for the renderer. A handler inside a value becomes `{ "$do": n }`.
@@ -308,6 +367,7 @@ impl Session {
     // ---- data ----
 
     fn shape(&self, shape: &str) -> Rc<IndexMap<String, Value>> {
+        self.reading.borrow_mut().insert(shape.into());
         if let Some(rows) = self.shapes.borrow().get(shape) {
             return rows.clone();
         }
@@ -324,8 +384,9 @@ impl Session {
 
     /// A record anywhere, by its address.
     fn record(&self, id: &str) -> Value {
-        for rows in self.shapes.borrow().values() {
+        for (shape, rows) in self.shapes.borrow().iter() {
             if let Some(v) = rows.get(id) {
+                self.reading.borrow_mut().insert(shape.clone());
                 return v.clone();
             }
         }
@@ -370,9 +431,13 @@ impl Session {
         let (order, limit) = (part(&ask.order), part(&ask.limit));
         let words = [Some(of.clone()), filter.clone(), with.clone(), within.clone(), order.clone(), limit.clone()];
         let key = words.iter().map(|w| w.as_ref().and_then(to_json).map(|j| j.to_string()).unwrap_or_default()).collect::<Vec<_>>().join("\n");
-        if let Some(rows) = self.asked.borrow().get(&key) {
-            return Some(rows.clone());
+        if let Some(a) = self.asked.borrow_mut().get_mut(&key) {
+            a.turn = self.turn.get();
+            if !a.stale {
+                return Some(a.rows.clone());
+            }
         }
+        self.reading.borrow_mut().clear();
         let shapes: Vec<Value> = match &of {
             Value::List(l) => l.to_vec(),
             v => vec![v.clone()],
@@ -418,8 +483,12 @@ impl Session {
         if let Some(Value::Num(n)) = limit {
             rows.truncate(n.max(0.0) as usize);
         }
-        let rows: Value = rows.into();
-        self.asked.borrow_mut().insert(key, rows.clone());
+        let mut asked = self.asked.borrow_mut();
+        let rows = match asked.get(&key).map(|a| &a.rows) {
+            Some(Value::List(old)) => keep_same(old, rows),
+            _ => rows.into(),
+        };
+        asked.insert(key, Asked { rows: rows.clone(), from: self.reading.take(), stale: false, turn: self.turn.get() });
         Some(rows)
     }
 
@@ -429,8 +498,15 @@ impl Session {
             return;
         }
         self.seen.set(now);
-        self.asked.borrow_mut().clear();
         self.dirty.set(true);
+        let touched: HashSet<String> = changes
+            .iter()
+            .map(|c| match c {
+                Change::Put { tree, .. } => tree.text_of(OF).unwrap_or_default().to_string(),
+                Change::Gone { shape, .. } => shape.clone(),
+            })
+            .collect();
+        self.asked.borrow_mut().values_mut().for_each(|a| a.stale |= !a.from.is_disjoint(&touched));
         let mut shapes = self.shapes.borrow_mut();
         for c in changes {
             match c {
@@ -452,9 +528,11 @@ impl Session {
 
     fn draw(&self, list: &[Tpl], scope: &Rc<Scope>, parent: u32, base: &str, pass: &mut Pass, out: &mut Vec<u32>) {
         for (i, tpl) in list.iter().enumerate() {
+            self.node.set(0);
             let key = tpl.key.as_ref().map(|k| self.eval(k, scope)).filter(|k| k.truthy());
             let key = key.map_or_else(|| format!("{base}{i}"), |k| format!("{base}k{}", k.to_text()));
             let id = self.id(parent, &key);
+            self.node.set(id);
             let own;
             let scope = match &tpl.scope {
                 Some(d) => {
@@ -588,16 +666,24 @@ impl Session {
             return vec![];
         }
         self.evals.set(0);
+        self.turn.set(self.turn.get().wrapping_add(1));
         {
             let mut roots = self.roots.borrow_mut();
-            roots.insert("navigation".into(), self.nav.borrow().value());
+            // The same address stays the same value, for what remembers it.
+            let mut put = |name: &str, now: Value| {
+                if !roots.get(name).is_some_and(|had| same(had, &now)) {
+                    roots.insert(name.into(), now);
+                }
+            };
+            put("navigation", self.nav.borrow().value());
             let lanes: Vec<Value> = self.collapsed.borrow().iter().map(|l| l.as_str().into()).collect();
-            let mut layout: Obj = match roots.get("layout") {
-                Some(Value::Obj(o)) => (**o).clone(),
+            let had = self.lent.borrow().clone();
+            let mut layout: Obj = match &had {
+                Value::Obj(o) => (**o).clone(),
                 _ => Obj::new(),
             };
             layout.insert("collapsedLanes".into(), lanes.into());
-            roots.insert("layout".into(), layout.into());
+            put("layout", layout.into());
         }
         let top = Rc::new(Scope { parent: None, names: vec![], owner: None });
         let mut pass = Pass { out: HashMap::new(), handlers: HashMap::new(), owners: HashSet::new(), outlets: vec![(self.view.routes.clone(), 0)] };
@@ -605,6 +691,9 @@ impl Session {
         let mut kids = vec![];
         self.draw(&view.body, &top, 0, "", &mut pass, &mut kids);
         pass.out.insert(0, Flat { ty: "root".into(), props: Map::new(), on: vec![], slot: None, text: None, kids });
+        self.node.set(0);
+        self.memo.borrow_mut().retain(|_, m| m.turn == self.turn.get());
+        self.asked.borrow_mut().retain(|_, a| a.turn == self.turn.get());
         // Local state goes with the node that declared it.
         self.locals.borrow_mut().retain(|(id, _), _| pass.owners.contains(id));
         *self.handlers.borrow_mut() = pass.handlers;
@@ -771,8 +860,34 @@ fn holds_do(v: &V) -> bool {
     }
 }
 
+/// The new rows, with every old row in place of a new one that says the same; the old list itself when
+/// nothing differs.
+fn keep_same(old: &Arc<Vec<Value>>, mut rows: Vec<Value>) -> Value {
+    let by_id: HashMap<Arc<str>, &Value> = old.iter().map(|r| (get(r, "id").to_text(), r)).collect();
+    for row in &mut rows {
+        if let Some(had) = by_id.get(&get(row, "id").to_text()).filter(|had| alike(had, row)) {
+            *row = (*had).clone();
+        }
+    }
+    if rows.len() == old.len() && rows.iter().zip(old.iter()).all(|(a, b)| a.strict_eq(b)) {
+        return Value::List(old.clone());
+    }
+    rows.into()
+}
+
+/// Equal in content. The same object is equal at once, so this is quick where little has changed.
+fn alike(a: &Value, b: &Value) -> bool {
+    a.strict_eq(b)
+        || match (a, b) {
+            (Value::List(x), Value::List(y)) => x.len() == y.len() && x.iter().zip(y.iter()).all(|(a, b)| alike(a, b)),
+            (Value::Obj(x), Value::Obj(y)) => x.len() == y.len() && x.iter().all(|(k, a)| y.get(k).is_some_and(|b| alike(a, b))),
+            (Value::Undefined, Value::Undefined) | (Value::Null, Value::Null) => true,
+            _ => false,
+        }
+}
+
 fn same(a: &Value, b: &Value) -> bool {
-    a.strict_eq(b) || (matches!(a, Value::List(_) | Value::Obj(_)) && to_json(a) == to_json(b))
+    alike(a, b)
 }
 
 fn read_param(text: &str, ty: &str) -> Value {

@@ -39,6 +39,25 @@ export async function start(): Promise<void> {
 /** Functions a view asked for that no one answered. */
 export const missingFunctions = (): string[] => [...unknown];
 
+/** Views that have something to look at. */
+let due: Session[] = [];
+let held = false;
+function work(): void {
+  const now = due;
+  due = [];
+  for (const s of now) s.look();
+}
+/** While the camera moves no view changes. After that they catch up, one per frame. */
+export function hold(on: boolean): void {
+  held = on;
+  const next = () => {
+    if (held) return;
+    due.shift()?.look();
+    if (due.length) requestAnimationFrame(next);
+  };
+  if (!on && due.length) requestAnimationFrame(next);
+}
+
 interface EffectJson { call: number; profile: string; name: string; args: unknown[] }
 
 export class Session {
@@ -64,15 +83,17 @@ export class Session {
     if (live) this.flush();
   }
 
-  /** Something may have changed: look once, before the next frame. */
+  /** Something may have changed: look once, soon. */
   poke = (): void => {
     if (!this.live || this.queued) return;
     this.queued = true;
-    queueMicrotask(() => {
-      this.queued = false;
-      if (this.live) this.flush();
-    });
+    due.push(this);
+    if (!held && due.length === 1) queueMicrotask(work);
   };
+  look(): void {
+    this.queued = false;
+    if (this.live) this.flush();
+  }
 
   flush(): void {
     const t0 = performance.now();

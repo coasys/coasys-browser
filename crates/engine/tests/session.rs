@@ -210,3 +210,31 @@ fn navigation_and_panels_belong_to_the_engine() {
     page.apply(&s.flush());
     assert_eq!(page.text(0), "[[desk x [panel]]]");
 }
+
+/// Remembering must never show something old: the same view, one session that lived through every
+/// change and one that is new each time, always draw the same.
+#[test]
+fn what_is_remembered_is_what_would_be_worked_out() {
+    let (s, source) = mounted();
+    let mut page = Page::default();
+    page.apply(&s.flush());
+    let steps: [&dyn Fn(&Page); 7] = [
+        &|_| drop(source.act(&parse("EMIT ( UPDATE drill ( name \"Big drill\" ) )").unwrap())),
+        &|_| drop(source.act(&parse("EMIT ( CREATE Item ( name \"Axe\", kind hand ) )").unwrap())),
+        &|_| drop(source.act(&parse("EMIT ( UPDATE l1 ( item <saw> ) )").unwrap())),
+        &|p| drop(s.fire(p.handler("click", 0), &json!({}))),
+        &|_| drop(source.act(&parse("EMIT ( DELETE saw )").unwrap())),
+        &|_| s.nav.borrow_mut().go("/space/tools"),
+        &|_| drop(source.act(&parse("EMIT ( DELETE l1 )").unwrap())),
+    ];
+    for (i, step) in steps.iter().enumerate() {
+        step(&page);
+        s.provide("nothing", Value::Null);
+        page.apply(&s.flush());
+        let new = Session::new(Rc::new(read_view(&parse(VIEW).unwrap()).unwrap()), source.clone(), Rc::new(NoHost), "tools");
+        new.nav.borrow_mut().params = s.nav.borrow().params.clone();
+        let mut fresh = Page::default();
+        fresh.apply(&new.flush());
+        assert_eq!(page.text(0), fresh.text(0), "after step {i}");
+    }
+}

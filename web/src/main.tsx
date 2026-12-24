@@ -9,7 +9,7 @@ import { injectDSInteropStyles } from '@we-src/dsInterop';
 import { applyThemeVars } from '@we/schema-shared';
 
 import mark from './mark.svg?raw';
-import { engine, engineCosts, missingFunctions, mountView, refused } from './engine';
+import { engine, engineCosts, hold, missingFunctions, mountView, refused } from './engine';
 import { TemplateGraph, TreeCanvas, treeCost } from './graph';
 import { handWorld } from './hand';
 import { calibrate, motions, screenInterval, stats } from './meter';
@@ -96,6 +96,8 @@ plane.listeners.path.add((path) => {
   tell();
 });
 plane.listeners.states.add(tell);
+// `?hold=0`: views change while the camera moves, to measure what that costs.
+if (q.get('hold') !== '0') plane.listeners.moving.add(hold);
 plane.listeners.motion.add((m) => {
   motions.push(m);
   const s = stats(m.frames);
@@ -112,7 +114,14 @@ refused.add((what) => {
 });
 // Load for the measurement: one record of every source changes this often (`?tick=250`).
 if (q.has('tick')) setInterval(world.disturb, num('tick', 250));
-void calibrate().then(tell);
+setTimeout(() => void calibrate().then(tell), 1200);
 tell();
+
+// Start somewhere else, for the measurement: `?at=coasys|&mode=data`.
+if (q.has('at')) {
+  if (q.has('mode')) world.setMode(q.get('at')!, q.get('mode') as Mode);
+  await plane.go(['home', q.get('at')!]);
+  motions.length = 0;
+}
 
 Object.assign(window, { browser: { plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });

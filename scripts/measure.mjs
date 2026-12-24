@@ -52,7 +52,7 @@ for (const [name, query] of cases) {
   const settle = () => page.waitForFunction(() => window.browser?.plane.settled(), null, { timeout: 60000 });
   await settle();
   await page.waitForTimeout(1500);
-  const targets = await page.evaluate(() => window.browser.world.links(window.browser.world.root).map((l) => l.child));
+  const targets = await page.evaluate(() => window.browser.world.links(window.browser.plane.current).map((l) => l.child));
   const cdp = await page.context().newCDPSession(page);
   const events = [];
   cdp.on('Tracing.dataCollected', (e) => events.push(...e.value));
@@ -69,7 +69,8 @@ for (const [name, query] of cases) {
       await settle();
       await page.waitForTimeout(650);
     }
-  const hz = await page.evaluate(() => window.browser.screenInterval());
+  // Always against 60 Hz, which is what this browser draws at: the page's own guess can be wrong under load.
+  const hz = 1000 / 60;
   const motions = await page.evaluate(() => window.browser.motions);
   const done = new Promise((r) => cdp.once('Tracing.tracingComplete', r));
   await cdp.send('Tracing.end');
@@ -98,6 +99,9 @@ for (const [name, query] of cases) {
   for (const t of targets.length <= 9 && args.includes('--each') ? targets : targets.filter((t) => /canvas/.test(t))) group(t, motions.filter((m) => m.to === t || m.from === t));
   console.log(`${' '.repeat(22)} compositor: ${JSON.stringify(shown)}  live ${Math.min(...counts)}-${Math.max(...counts)}  interval ${hz.toFixed(2)} ms  DOM ${await page.evaluate(() => document.querySelectorAll('*').length)}${errors.length ? `  ERRORS ${errors.length}: ${errors[0]}` : ''}`);
   rows.at(-1).compositor = shown;
+  const costs = await page.evaluate(() => window.browser.engineCosts?.() ?? {});
+  for (const [view, c] of Object.entries(costs)) if (c.flushes > 3) console.log(`${' '.repeat(22)} engine ${view.padEnd(24)} ${c.flushes} changes, each ${(c.ms / c.flushes).toFixed(2)} ms (worst ${c.worst.toFixed(1)}) + ${(c.applyMs / c.flushes).toFixed(2)} ms page, ${c.nodes} nodes, ${c.evals} expressions`);
+  rows.at(-1).engine = costs;
   await page.close();
 }
 writeFileSync(`${out}${opt('name', 'measure')}.json`, JSON.stringify({ ...head, at: new Date().toISOString(), rows }, null, 1));

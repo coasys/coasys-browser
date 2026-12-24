@@ -1,0 +1,142 @@
+//! Every word of the view form, in one file, under one format number.
+//!
+//! The words are those of `sdna-bundle.md` section 5. Marked with `+` are the ones this prototype
+//! added because the draft has no word for the thing.
+//!
+//! A symbol `prefix:name` is a component: `we:button`, `we:Column`. The head of the view says once what
+//! each prefix stands for: `USES ( PREFIX we, ADDRESS builtin:we )`. The engine passes the address and
+//! the name through; only the renderer knows what is behind them.
+
+/// The view format. A reader refuses a number it does not know.
+pub const FORMAT: f64 = 1.0;
+
+// Definition
+pub const VIEW: &str = "VIEW";
+pub const FORMAT_WORD: &str = "FORMAT";
+/// Binds a component prefix to the address of a catalog.
+pub const USES: &str = "USES";
+pub const PREFIX: &str = "PREFIX";
+pub const ADDRESS: &str = "ADDRESS";
+/// + what a view is for: a shape, or a kind of node. The browser picks a view by it.
+pub const FOR: &str = "FOR";
+pub const BODY: &str = "BODY";
+pub const PANEL: &str = "PANEL";
+pub const LANE: &str = "LANE";
+pub const ID: &str = "ID";
+/// + a panel that is there but shut until something opens it.
+pub const CLOSED: &str = "CLOSED";
+
+// Nodes
+pub const PROP: &str = "PROP";
+pub const NAME: &str = "NAME";
+pub const TEXT: &str = "TEXT";
+pub const KEY: &str = "KEY";
+/// The named slot of the parent component this node goes into.
+pub const SLOT: &str = "SLOT";
+pub const THEME: &str = "THEME";
+
+// Values. `VALUE` holds a literal or a hole `<a/b>`; `EXPR` holds one expression as text.
+pub const VALUE: &str = "VALUE";
+pub const EXPR: &str = "EXPR";
+/// + `OBJECT ( ENTRY ( NAME k, <value> ) )` and `LIST ( <value>, … )`.
+pub const OBJECT: &str = "OBJECT";
+pub const ENTRY: &str = "ENTRY";
+pub const LIST: &str = "LIST";
+
+// Blocks
+pub const IF: &str = "IF";
+pub const TEST: &str = "TEST";
+pub const THEN: &str = "THEN";
+pub const ELSE: &str = "ELSE";
+pub const EACH: &str = "EACH";
+/// + the second source of an EACH: a value the host or the view already has.
+pub const ITEMS: &str = "ITEMS";
+pub const AS: &str = "AS";
+pub const ONE: &str = "ONE";
+/// + `ONE ( AGENT <did>, AS who )`, for `PATTERN /PROFILE(AGENT=…)`.
+pub const AGENT: &str = "AGENT";
+/// + a group of nodes with no component of its own.
+pub const FRAGMENT: &str = "FRAGMENT";
+pub const ANIMATE: &str = "ANIMATE";
+pub const SURFACE: &str = "SURFACE";
+pub const PART: &str = "PART";
+pub const SUBJECT: &str = "SUBJECT";
+pub const SLOT_OUTLET: &str = "SLOT_OUTLET";
+/// + where the panels of one lane are drawn.
+pub const PANEL_OUTLET: &str = "PANEL_OUTLET";
+/// + what a slot draws when no view was put in it.
+pub const DEFAULT: &str = "DEFAULT";
+pub const ROUTES: &str = "ROUTES";
+pub const ROUTE: &str = "ROUTE";
+pub const PATH: &str = "PATH";
+pub const ROUTE_OUTLET: &str = "ROUTE_OUTLET";
+
+// Local state
+pub const LOCAL: &str = "LOCAL";
+pub const FIELD: &str = "FIELD";
+pub const TYPE: &str = "TYPE";
+pub const INITIAL: &str = "INITIAL";
+pub const SYNC_PARAM: &str = "SYNC_PARAM";
+pub const PERSIST: &str = "PERSIST";
+
+// Data. `ASK ( NAME n, OF <shape>, … )`: + OF, WITH, WHERE, WITHIN and WHEN stand in for a pattern
+// until the engine matches Semtrex.
+pub const ASK: &str = "ASK";
+pub const OF: &str = "OF";
+pub const WHERE: &str = "WHERE";
+pub const WITH: &str = "WITH";
+pub const WITHIN: &str = "WITHIN";
+pub const ORDER: &str = "ORDER";
+pub const LIMIT: &str = "LIMIT";
+pub const WHEN: &str = "WHEN";
+
+// Actions
+pub const ON: &str = "ON";
+pub const EVENT: &str = "EVENT";
+pub const DO: &str = "DO";
+pub const CALL: &str = "CALL";
+pub const PROFILE: &str = "PROFILE";
+pub const ARGS: &str = "ARGS";
+pub const ARG: &str = "ARG";
+/// Sends an operation to the source. + named by `OP` until `/CAN` gives the operation itself.
+pub const SEND: &str = "SEND";
+pub const OP: &str = "OP";
+pub const FINALLY: &str = "FINALLY";
+pub const SET_LOCAL: &str = "SET_LOCAL";
+pub const RESET_LOCAL: &str = "RESET_LOCAL";
+pub const TOGGLE_LOCAL: &str = "TOGGLE_LOCAL";
+pub const TOGGLE_IN: &str = "TOGGLE_IN";
+pub const CALL_LOCAL: &str = "CALL_LOCAL";
+pub const TOUCH: &str = "TOUCH";
+
+/// Data trees and the port between engine and source.
+///
+/// A node says what it is by its symbol (its kind) and where it is by its value (its address). Its
+/// fields come first, then its children in named groups: `GROUP ( NAME Item, OF Item, COUNT 10, … )`.
+/// A record names its shape with `OF`. A group opened as a page also says `FROM`.
+pub mod data {
+    // Kinds
+    pub const PERSPECTIVE: &str = "PERSPECTIVE";
+    pub const NEIGHBOURHOOD: &str = "NEIGHBOURHOOD";
+    pub const RECORD: &str = "RECORD";
+    // Inside a node
+    pub const OF: &str = "OF";
+    pub const GROUP: &str = "GROUP";
+    pub const COUNT: &str = "COUNT";
+    pub const FROM: &str = "FROM";
+    /// A child that is only named: `REF <address>`.
+    pub const REF: &str = "REF";
+    pub const BY: &str = "BY";
+    pub const AT: &str = "AT";
+    pub const CAN: &str = "CAN";
+    // Actions and answers
+    pub const ACTION: &str = "ACTION";
+    pub const EMIT: &str = "EMIT";
+    pub const CREATE: &str = "CREATE";
+    pub const UPDATE: &str = "UPDATE";
+    pub const DELETE: &str = "DELETE";
+    pub const RECEIPT: &str = "RECEIPT";
+    pub const REFUSAL: &str = "REFUSAL";
+    pub const KIND: &str = "KIND";
+    pub const WHAT: &str = "WHAT";
+}

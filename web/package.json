@@ -2,10 +2,14 @@
   "name": "coasys-browser-web",
   "private": true,
   "type": "module",
-  "scripts": { "build": "vite build", "typecheck": "tsc --noEmit" },
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit"
+  },
   "dependencies": {
     "@we/components": "link:../.we/packages/design-system/4-components",
     "@we/design-utils": "link:../.we/packages/design-system/utils",
+    "@we/expressions": "link:../.we/packages/schema-system/expressions",
     "@we/graph-protocol": "link:../.we/packages/graph-system/protocol",
     "@we/graph-solid": "link:../.we/packages/graph-system/frameworks/solid",
     "@we/primitives": "link:../.we/packages/design-system/3-primitives",

@@ -1,0 +1,98 @@
+# A small view written as a tree by hand: questions, votes, one press each.
+VIEW
+  FORMAT 1
+  NAME "Polls"
+  HINT "Open questions of the group, one press to vote."
+  ICON hand-pointing
+  USES ( PREFIX we, ADDRESS builtin:we )
+  FOR Poll
+  BODY
+    we:Column
+      PROP ( NAME width, VALUE "100%" )
+      PROP ( NAME minHeight, VALUE "100%" )
+      PROP ( NAME ax, VALUE "center" )
+      PROP ( NAME bg, VALUE "page" )
+      PROP ( NAME p, VALUE "700" )
+      LOCAL
+        FIELD ( NAME showClosed, TYPE boolean, INITIAL ( VALUE false ) )
+        FIELD ( NAME draft, TYPE string, INITIAL ( VALUE "" ) )
+      ASK ( NAME polls, OF ( VALUE Poll ), ORDER ( OBJECT ( ENTRY ( NAME createdAt, VALUE desc ) ) ) )
+      ASK ( NAME votes, OF ( VALUE Vote ) )
+      we:Column
+        PROP ( NAME width, VALUE "100%" )
+        PROP ( NAME maxWidth, VALUE "720px" )
+        PROP ( NAME gap, VALUE "500" )
+        we:Row
+          PROP ( NAME ay, VALUE "center" )
+          PROP ( NAME ax, VALUE "between" )
+          we:text
+            PROP ( NAME variant, VALUE "heading-lg" )
+            TEXT "What do we think?"
+          we:switch
+            PROP ( NAME checked, VALUE <local/showClosed> )
+            PROP ( NAME label, VALUE "Closed too" )
+            ON ( EVENT change )
+              DO ( TOGGLE_LOCAL ( NAME showClosed ) )
+        we:Row
+          PROP ( NAME gap, VALUE "300" )
+          PROP ( NAME ay, VALUE "center" )
+          we:input
+            PROP ( NAME flex, VALUE "1" )
+            PROP ( NAME placeholder, VALUE "Ask something" )
+            PROP ( NAME value, VALUE <local/draft> )
+            ON ( EVENT input )
+              DO ( SET_LOCAL ( NAME draft, VALUE <event/detail> ) )
+          we:button
+            PROP ( NAME variant, VALUE "solid" )
+            PROP ( NAME disabled, EXPR "!trim(local.draft)" )
+            ON ( EVENT click )
+              DO
+                SEND
+                  OP record.create
+                  ARGS
+                    ARG Poll
+                    ARG ( OBJECT ( ENTRY ( NAME question, EXPR "trim(local.draft)" ), ENTRY ( NAME status, VALUE open ), ENTRY ( NAME createdAt, VALUE 2026-12-24 ) ) )
+                  THEN ( RESET_LOCAL ( NAME draft ) )
+            TEXT "Ask"
+        EACH
+          ITEMS ( EXPR "local.polls.filter(p, p.status == 'open' || local.showClosed)" )
+          AS poll
+          we:Card
+            PROP ( NAME bg, VALUE "surface" )
+            PROP ( NAME r, VALUE "surface" )
+            PROP ( NAME p, VALUE "500" )
+            PROP ( NAME gap, VALUE "300" )
+            we:Row
+              PROP ( NAME gap, VALUE "300" )
+              PROP ( NAME ay, VALUE "center" )
+              we:text
+                PROP ( NAME variant, VALUE "heading-sm" )
+                PROP ( NAME flex, VALUE "1" )
+                TEXT <poll/question>
+              we:badge
+                PROP ( NAME tone, EXPR "poll.status == 'open' ? 'success' : 'neutral'" )
+                TEXT <poll/status>
+            we:Row
+              PROP ( NAME gap, VALUE "200" )
+              EACH
+                ITEMS
+                  LIST ( VALUE yes, VALUE no, VALUE "not sure" )
+                AS answer
+                we:button
+                  PROP ( NAME variant, EXPR "local.votes.exists(v, v.poll == poll.id && v.by == me.did && v.answer == answer) ? 'solid' : 'soft'" )
+                  PROP ( NAME disabled, EXPR "poll.status != 'open'" )
+                  ON ( EVENT click )
+                    DO
+                      IF
+                        TEST ( EXPR "local.votes.exists(v, v.poll == poll.id && v.by == me.did)" )
+                        THEN
+                          SEND ( OP record.update, ARGS ( ARG Vote, ARG ( EXPR "find(local.votes, { poll: poll.id, by: me.did }).id" ), ARG ( OBJECT ( ENTRY ( NAME answer, VALUE <answer> ) ) ) ) )
+                        ELSE
+                          SEND ( OP record.create, ARGS ( ARG Vote, ARG ( OBJECT ( ENTRY ( NAME poll, VALUE <poll/id> ), ENTRY ( NAME by, VALUE <me/did> ), ENTRY ( NAME answer, VALUE <answer> ) ) ) ) )
+                  TEXT ( EXPR "`${answer} · ${count(local.votes.filter(v, v.poll == poll.id && v.answer == answer))}`" )
+        IF
+          TEST ( EXPR "answered(local.pollsStatus) && !local.polls.exists(p, p.status == 'open')" )
+          THEN
+            we:text
+              PROP ( NAME color, VALUE "text-muted" )
+              TEXT "Nothing is open. Ask something."

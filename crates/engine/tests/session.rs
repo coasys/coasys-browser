@@ -1,0 +1,174 @@
+use std::rc::Rc;
+
+use engine::{read_view, Host, MemorySource, Session, Source};
+use serde_json::{json, Value as Json};
+use ui_tree::parse;
+use we_expr::Value;
+
+struct NoHost;
+impl Host for NoHost {
+    fn function(&self, _: &str, _: &[Value]) -> Option<Value> {
+        None
+    }
+}
+
+const DATA: &str = "NEIGHBOURHOOD tools
+  NAME \"Tools\"
+  GROUP
+    NAME Item
+    OF Item
+    RECORD drill
+      name \"Drill\"
+      kind power
+    RECORD saw
+      name \"Saw\"
+      kind hand
+  GROUP
+    NAME Loan
+    OF Loan
+    RECORD l1
+      item <drill>
+      status out";
+
+const VIEW: &str = "VIEW
+  FORMAT 1
+  NAME \"Test\"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  BODY
+    we:Column
+      LOCAL ( FIELD ( NAME kind, TYPE string, INITIAL ( VALUE \"\" ), SYNC_PARAM kind ) )
+      ASK ( NAME items, OF ( VALUE Item ), ORDER ( OBJECT ( ENTRY ( NAME name, VALUE asc ) ) ) )
+      ASK ( NAME loans, OF ( VALUE Loan ), WITH ( OBJECT ( ENTRY ( NAME item, VALUE true ) ) ) )
+      we:text ( TEXT ( EXPR \"`${count(local.items)} things`\" ) )
+      we:button
+        ON ( EVENT click )
+          DO ( SET_LOCAL ( NAME kind, VALUE hand ) )
+        TEXT \"Hand\"
+      EACH
+        ITEMS ( EXPR \"local.items.filter(i, local.kind == '' || i.kind == local.kind)\" )
+        AS it
+        we:Row
+          LOCAL ( FIELD ( NAME open, TYPE boolean, INITIAL ( VALUE false ) ) )
+          ON ( EVENT press )
+            DO ( TOGGLE_LOCAL ( NAME open ) )
+          ON ( EVENT remove )
+            DO ( SEND ( OP record.delete, ARGS ( ARG Item, ARG <it/id> ) ) )
+          TEXT <it/name>
+          IF
+            TEST <local/open>
+            THEN
+              TEXT \"open\"
+          IF
+            TEST ( EXPR \"local.loans.exists(l, l.item.id == it.id)\" )
+            THEN
+              TEXT \"lent\"";
+
+fn mounted() -> (Session, Rc<MemorySource>) {
+    let source = Rc::new(MemorySource::new(parse(DATA).unwrap()));
+    let view = Rc::new(read_view(&parse(VIEW).unwrap()).unwrap());
+    (Session::new(view, source.clone(), Rc::new(NoHost), "tools"), source)
+}
+
+/// The drawn tree as an outline, from the patches alone, as a renderer would build it.
+#[derive(Default)]
+struct Page(std::collections::HashMap<u64, Json>);
+impl Page {
+    fn apply(&mut self, patches: &[Json]) {
+        for p in patches {
+            let id = p[1].as_u64().unwrap_or(0);
+            match p[0].as_str().unwrap() {
+                "new" => drop(self.0.insert(id, p[2].clone())),
+                "text" => self.0.get_mut(&id).unwrap()["text"] = p[2].clone(),
+                "kids" => self.0.get_mut(&id).unwrap()["kids"] = p[2].clone(),
+                "on" => self.0.get_mut(&id).unwrap()["on"] = p[2].clone(),
+                "gone" => p[1].as_array().unwrap().iter().for_each(|i| drop(self.0.remove(&i.as_u64().unwrap()))),
+                "props" => {}
+                other => panic!("{other}"),
+            }
+        }
+    }
+    fn text(&self, id: u64) -> String {
+        let n = &self.0[&id];
+        match n["text"].as_str() {
+            Some(t) => t.into(),
+            None => {
+                let kids: Vec<String> = n["kids"].as_array().unwrap().iter().map(|k| self.text(k.as_u64().unwrap())).collect();
+                format!("[{}]", kids.join(" "))
+            }
+        }
+    }
+    fn handler(&self, event: &str, nth: usize) -> u32 {
+        let mut found: Vec<(&u64, u64)> = self.0.iter().filter_map(|(id, n)| Some((id, n["on"][event].as_u64()?))).collect();
+        found.sort();
+        found[nth].1 as u32
+    }
+}
+
+#[test]
+fn draws_then_reports_only_what_changed() {
+    let (s, _) = mounted();
+    let mut page = Page::default();
+    page.apply(&s.flush());
+    assert!(page.0.values().any(|n| n["type"] == "builtin:we#button"));
+    assert_eq!(page.text(0), "[[[2 things] [Hand] [Drill lent] [Saw]]]");
+    assert!(s.flush().is_empty());
+
+    s.fire(page.handler("press", 1), &json!({}));
+    let patches = s.flush();
+    assert_eq!(patches.iter().map(|p| p[0].as_str().unwrap()).collect::<Vec<_>>(), ["new", "kids"]);
+    page.apply(&patches);
+    assert_eq!(page.text(0), "[[[2 things] [Hand] [Drill lent] [Saw open]]]");
+
+    // Filtering takes the first row away; the second keeps its own state and its node.
+    s.fire(page.handler("click", 0), &json!({}));
+    page.apply(&s.flush());
+    assert_eq!(page.text(0), "[[[2 things] [Hand] [Saw open]]]");
+    assert_eq!(s.nav.borrow().params.get("kind").map(String::as_str), Some("hand"));
+
+    // The address is followed the other way too.
+    s.nav.borrow_mut().go("/space/tools");
+    s.provide("me", Value::Null);
+    page.apply(&s.flush());
+    assert_eq!(page.text(0), "[[[2 things] [Hand] [Drill lent] [Saw open]]]");
+}
+
+#[test]
+fn an_action_goes_to_the_source_as_a_tree_and_comes_back_as_a_change() {
+    let (s, source) = mounted();
+    let mut page = Page::default();
+    page.apply(&s.flush());
+    assert!(s.fire(page.handler("remove", 0), &json!({})).is_empty());
+    page.apply(&s.flush());
+    assert_eq!(page.text(0), "[[[1 things] [Hand] [Saw]]]");
+    assert!(source.open("drill", None).is_none());
+
+    let answer = source.act(&parse("EMIT ( CREATE Item ( name \"Axe\", kind hand ) )").unwrap());
+    assert_eq!(ui_tree::print_line(&answer), "RECEIPT new-1");
+    page.apply(&s.flush());
+    assert_eq!(page.text(0), "[[[2 things] [Hand] [Axe] [Saw]]]");
+    let page = source.open("Item", Some((1, 1))).unwrap();
+    assert_eq!(ui_tree::print_line(&page), "GROUP ( NAME Item, OF Item, COUNT 2, FROM 1, RECORD new-1 ( OF Item, name \"Axe\", kind hand ) )");
+    let answer = source.act(&parse("EMIT ( OP ops.core.respond )").unwrap());
+    assert_eq!(answer.symbol, "REFUSAL");
+}
+
+#[test]
+fn a_mistake_in_a_view_is_refused_with_its_place() {
+    let bad = |t: &str| read_view(&parse(t).unwrap()).unwrap_err();
+    assert!(bad("VIEW ( FORMAT 2, BODY )").contains("format 1"));
+    let e = bad("VIEW\n  FORMAT 1\n  BODY\n    we:Row\n      PROP ( NAME gap, EXPR \"a +\" )");
+    assert!(e.starts_with("BODY / we:Row / PROP"), "{e}");
+    assert!(bad("VIEW\n  FORMAT 1\n  BODY\n    WHILE").contains("unknown word WHILE"));
+}
+
+#[test]
+fn a_handler_reads_its_event() {
+    let source = Rc::new(MemorySource::new(parse(DATA).unwrap()));
+    let view = "VIEW\n  FORMAT 1\n  BODY\n    we:Row\n      LOCAL ( FIELD ( NAME draft, TYPE string, INITIAL ( VALUE \"\" ) ) )\n      ON ( EVENT input )\n        DO ( SET_LOCAL ( NAME draft, VALUE <event/detail> ) )\n      TEXT <local/draft>";
+    let s = Session::new(Rc::new(read_view(&parse(view).unwrap()).unwrap()), source, Rc::new(NoHost), "tools");
+    let mut page = Page::default();
+    page.apply(&s.flush());
+    s.fire(page.handler("input", 0), &json!({ "type": "input", "detail": "abc" }));
+    page.apply(&s.flush());
+    assert_eq!(page.text(0), "[[abc]]");
+}

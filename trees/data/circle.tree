@@ -1,0 +1,39 @@
+# Test data of a small group: one space, held as a tree.
+NEIGHBOURHOOD circle
+  NAME "Tuesday Circle"
+  HINT "Six people who meet every Tuesday."
+  GROUP
+    NAME Poll
+    OF Poll
+    RECORD p1
+      question "Shall we meet outside next week?"
+      status open
+      BY did:tl:maya
+      AT 2026-12-20T18:00
+    RECORD p2
+      question "Is seven o'clock too early?"
+      status open
+      BY did:tl:joe
+      AT 2026-12-18T09:30
+    RECORD p3
+      question "Do we keep the shared kitty?"
+      status closed
+      BY did:tl:priya
+      AT 2026-12-02T12:00
+  GROUP
+    NAME Vote
+    OF Vote
+    RECORD v1 ( poll <p1>, by did:tl:joe, answer yes )
+    RECORD v2 ( poll <p1>, by did:tl:priya, answer yes )
+    RECORD v3 ( poll <p1>, by did:tl:kofi, answer "not sure" )
+    RECORD v4 ( poll <p2>, by did:tl:maya, answer yes )
+    RECORD v5 ( poll <p2>, by did:tl:kofi, answer no )
+    RECORD v6 ( poll <p3>, by did:tl:maya, answer yes )
+    RECORD v7 ( poll <p3>, by did:tl:joe, answer yes )
+  GROUP
+    NAME Habit
+    OF Habit
+    RECORD h1 ( name "Walk before noon", colour 150, done ( VALUE mo, VALUE tu, VALUE we, VALUE fr ) )
+    RECORD h2 ( name "Write one page", colour 260, done ( VALUE mo, VALUE we, VALUE th ) )
+    RECORD h3 ( name "Call somebody", colour 40, done ( VALUE tu, VALUE sa ) )
+    RECORD h4 ( name "No screens after ten", colour 330, done ( VALUE mo, VALUE tu, VALUE we, VALUE th, VALUE fr ) )

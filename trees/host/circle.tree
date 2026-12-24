@@ -1,0 +1,3 @@
+# What the host lends a view of the circle: who is looking.
+HOST
+  PROFILE me ( ENTRY ( NAME did, VALUE did:preview:me ), ENTRY ( NAME name, VALUE "You" ) )

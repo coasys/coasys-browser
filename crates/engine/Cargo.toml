@@ -1,0 +1,12 @@
+[package]
+name = "engine"
+version = "0.1.0"
+edition = "2021"
+description = "Reads a view tree and data trees, answers a resolved tree and its changes"
+publish = false
+
+[dependencies]
+indexmap.workspace = true
+serde_json.workspace = true
+ui-tree.workspace = true
+we-expr.workspace = true

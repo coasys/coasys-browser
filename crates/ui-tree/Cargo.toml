@@ -1,0 +1,6 @@
+[package]
+name = "ui-tree"
+version = "0.1.0"
+edition = "2021"
+description = "The tree every view and every piece of data is: type, text form, vocabulary"
+publish = false

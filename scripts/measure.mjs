@@ -49,28 +49,28 @@ for (const [name, query] of cases) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
   await page.goto(`${url}?${query}`);
-  const settle = () => page.waitForFunction(() => window.app?.plane.settled(), null, { timeout: 60000 });
+  const settle = () => page.waitForFunction(() => window.browser?.plane.settled(), null, { timeout: 60000 });
   await settle();
   await page.waitForTimeout(1500);
-  const targets = await page.evaluate(() => window.app.world.links(window.app.world.root).map((l) => l.child));
+  const targets = await page.evaluate(() => window.browser.world.links(window.browser.world.root).map((l) => l.child));
   const cdp = await page.context().newCDPSession(page);
   const events = [];
   cdp.on('Tracing.dataCollected', (e) => events.push(...e.value));
   await cdp.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['cc', 'benchmark', 'blink.user_timing', 'disabled-by-default-devtools.timeline.frame'] } });
-  await page.evaluate(() => (window.app.motions.length = 0));
+  await page.evaluate(() => (window.browser.motions.length = 0));
   const counts = [];
   for (let r = 0; r < rounds; r++)
     for (const id of targets) {
-      await page.evaluate((t) => window.app.plane.enter(t), id);
+      await page.evaluate((t) => window.browser.plane.enter(t), id);
       await settle();
-      counts.push(await page.evaluate(() => window.app.plane.counts().live));
+      counts.push(await page.evaluate(() => window.browser.plane.counts().live));
       await page.waitForTimeout(650);
-      await page.evaluate(() => window.app.plane.out());
+      await page.evaluate(() => window.browser.plane.out());
       await settle();
       await page.waitForTimeout(650);
     }
-  const hz = await page.evaluate(() => window.app.screenInterval());
-  const motions = await page.evaluate(() => window.app.motions);
+  const hz = await page.evaluate(() => window.browser.screenInterval());
+  const motions = await page.evaluate(() => window.browser.motions);
   const done = new Promise((r) => cdp.once('Tracing.tracingComplete', r));
   await cdp.send('Tracing.end');
   await done;

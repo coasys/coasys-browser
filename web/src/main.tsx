@@ -10,6 +10,7 @@ import { createSignal, For, Show } from 'solid-js';
 import { render } from 'solid-js/web';
 
 import { handWorld } from './hand';
+import { smallWorld } from './small';
 import { calibrate, motions, screenInterval, stats } from './meter';
 import { Plane, type World } from './plane';
 
@@ -19,7 +20,7 @@ const num = (name: string, fallback: number) => (q.has(name) ? Number(q.get(name
 injectDSInteropStyles();
 applyThemeVars(document.documentElement, { polarity: 'dark', accentHue: 160, neutralHue: 278 } as never, { crossFade: false });
 
-const world: World = handWorld(num('copies', 7), num('nodes', 300));
+const world: World = q.get('scene') === 'small' ? await smallWorld() : handWorld(num('copies', 7), num('nodes', 300));
 
 function App() {
   let stage!: HTMLDivElement;
@@ -49,7 +50,7 @@ function App() {
       say();
     });
     void calibrate().then(say);
-    Object.assign(window, { app: { plane: p, motions, stats, screenInterval, world } });
+    Object.assign(window, { browser: { plane: p, motions, stats, screenInterval, world } });
   });
   return (
     <>

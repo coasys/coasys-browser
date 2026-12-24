@@ -1,0 +1,17 @@
+[package]
+name = "engine-wasm"
+version = "0.1.0"
+edition = "2021"
+description = "The engine for a web page"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+engine.workspace = true
+serde_json.workspace = true
+ui-tree.workspace = true
+we-expr.workspace = true
+js-sys = "0.3"
+wasm-bindgen = "=0.2.127"

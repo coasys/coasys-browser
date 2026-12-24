@@ -1,0 +1,18 @@
+[workspace]
+resolver = "2"
+members = ["crates/we-expr", "crates/ui-tree", "crates/engine", "crates/engine-wasm"]
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+indexmap = { version = "2", features = ["serde"] }
+thiserror = "2"
+we-expr = { path = "crates/we-expr" }
+ui-tree = { path = "crates/ui-tree" }
+engine = { path = "crates/engine" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

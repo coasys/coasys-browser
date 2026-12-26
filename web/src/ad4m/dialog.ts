@@ -5,11 +5,16 @@
  * tab only.
  */
 import { askForAccess, readAddress } from './reader';
+import { addPort, dropPort, pokeAll } from '../engine';
+import { NodeSource } from '../node/source';
 import { Ad4mSpaces } from './spaces';
+
+/** The executor itself, as a source beside its spaces. `?node=all` and `?closed=1` in the address choose what it shows. */
+const NODE = 'node';
 
 const KEEP = 'ad4m';
 
-export function connectDialog(use: (spaces?: Ad4mSpaces) => void | Promise<void>): HTMLElement {
+export function connectDialog(use: (spaces?: Ad4mSpaces, beside?: string[]) => void | Promise<void>): HTMLElement {
   const box = document.createElement('div');
   box.className = 'ad4m';
   box.innerHTML = `
@@ -32,10 +37,12 @@ export function connectDialog(use: (spaces?: Ad4mSpaces) => void | Promise<void>
   const button = (name: string) => $<HTMLButtonElement>(`button[name=${name}]`);
   const say = (text: string) => ($('output').textContent = text);
   let spaces: Ad4mSpaces | undefined;
+  let node: NodeSource | undefined;
   let pairing: Awaited<ReturnType<typeof askForAccess>> | undefined;
 
   const show = () => {
-    $('.open').textContent = spaces ? `AD4M · ${spaces.list().length} spaces · read only` : 'Connect AD4M';
+    $('.open').textContent = spaces ? `AD4M · ${spaces.list().length} spaces${node ? ` · asking as ${node.caller.role}` : ''}` : 'Connect AD4M';
+    Object.assign(window, { node });
     button('leave').hidden = !spaces;
   };
   /** One thing at a time, and what went wrong in words. */
@@ -55,6 +62,9 @@ export function connectDialog(use: (spaces?: Ad4mSpaces) => void | Promise<void>
     spaces = undefined;
     await use(undefined);
     old?.close();
+    node?.close();
+    if (node) dropPort(NODE);
+    node = undefined;
   };
   const join = async (url: string, token: string) => {
     if (spaces) await leave();
@@ -62,11 +72,14 @@ export function connectDialog(use: (spaces?: Ad4mSpaces) => void | Promise<void>
     const now = await Ad4mSpaces.open(url, token, () => {
       if (!ready || spaces !== now) return;
       show();
-      void use(now);
+      void use(now, node ? [NODE] : []);
     });
+    const q = new URLSearchParams(location.search);
+    node = await NodeSource.open(url, token, () => pokeAll(NODE), { all: q.get('node') === 'all', closed: q.has('closed') }).catch((e) => (console.warn('node', e), undefined));
+    if (node) addPort(NODE, node);
     ready = true;
     spaces = now;
-    await use(now);
+    await use(now, node ? [NODE] : []);
     sessionStorage.setItem(KEEP, JSON.stringify({ url, token }));
     field('token').value = field('code').value = '';
     $('.code').hidden = true;

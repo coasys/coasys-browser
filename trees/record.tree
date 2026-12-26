@@ -1,4 +1,6 @@
-# Any record, when no view is for its shape: its fields, one per line.
+# Any record, group or node, when no view is for its shape: its fields, one per line, then what its CAN
+# offers. Each ACTION is a button; one with PARAMS is a form made from them. A CLOSED is shown with its
+# reason. The view names no operation: it sends back the action the tree gave it.
 VIEW
   FORMAT 1
   NAME "Record"
@@ -17,15 +19,91 @@ VIEW
         PROP ( NAME r, VALUE "surface" )
         PROP ( NAME p, VALUE "600" )
         PROP ( NAME gap, VALUE "400" )
-        PROP ( NAME width, VALUE "min(640px, 100%)" )
+        PROP ( NAME width, VALUE "min(680px, 100%)" )
         we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <record/kind> )
         we:text ( PROP ( NAME variant, VALUE "heading-lg" ), TEXT <record/title> )
         EACH
           ITEMS <record/fields>
           AS field
-          KEY <field/name>
+          KEY ( EXPR "`${field.name}:${index}`" )
           we:Row
             PROP ( NAME gap, VALUE "400" )
             PROP ( NAME ay, VALUE "baseline" )
-            we:text ( PROP ( NAME width, VALUE "120px" ), PROP ( NAME flexShrink, VALUE "0" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME variant, VALUE "footnote" ), TEXT <field/name> )
-            we:text ( TEXT <field/value> )
+            we:text ( PROP ( NAME width, VALUE "150px" ), PROP ( NAME flexShrink, VALUE "0" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME variant, VALUE "footnote" ), TEXT <field/name> )
+            we:text ( PROP ( NAME styles, OBJECT ( ENTRY ( NAME overflowWrap, VALUE "anywhere" ) ) ), TEXT <field/value> )
+        IF
+          TEST ( EXPR "record.last" )
+          THEN
+            we:Row
+              PROP ( NAME gap, VALUE "300" )
+              PROP ( NAME ay, VALUE "center" )
+              PROP ( NAME data-last, VALUE <record/last/state> )
+              we:badge
+                PROP ( NAME tone, EXPR "record.last.state == 'done' ? 'success' : record.last.state == 'refused' ? 'danger' : 'neutral'" )
+                TEXT <record/last/label>
+              we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME styles, OBJECT ( ENTRY ( NAME overflowWrap, VALUE "anywhere" ) ) ), TEXT <record/last/text> )
+        EACH
+          ITEMS <record/actions>
+          AS action
+          KEY <action/name>
+          we:Column
+            PROP ( NAME gap, VALUE "300" )
+            PROP ( NAME p, VALUE "400" )
+            PROP ( NAME r, VALUE "surface" )
+            PROP ( NAME bg, VALUE "page" )
+            PROP ( NAME data-action, VALUE <action/name> )
+            EACH
+              ITEMS <action/params>
+              AS param
+              KEY <param/name>
+              we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "param.required ? param.label : `${param.label} (optional)`" ) )
+              IF
+                TEST ( EXPR "param.type == 'choice'" )
+                THEN
+                  we:select
+                    PROP ( NAME label, VALUE <param/label> )
+                    PROP ( NAME options, VALUE <param/options> )
+                    PROP ( NAME value, VALUE <param/value> )
+                    ON ( EVENT change )
+                      DO ( CALL ( PROFILE form, NAME set, ARGS ( ARG <action/name>, ARG <param/name>, ARG <event/detail> ) ) )
+                ELSE
+                  we:input
+                    PROP ( NAME label, VALUE <param/label> )
+                    PROP ( NAME hint, VALUE <param/hint> )
+                    PROP ( NAME type, EXPR "param.secret ? 'password' : param.type == 'number' ? 'number' : 'text'" )
+                    PROP ( NAME placeholder, EXPR "param.type == 'boolean' ? 'true or false' : param.type == 'json' ? 'JSON' : ''" )
+                    PROP ( NAME autocomplete, VALUE "off" )
+                    PROP ( NAME name, VALUE <param/name> )
+                    PROP ( NAME value, VALUE <param/value> )
+                    ON ( EVENT input )
+                      DO ( CALL ( PROFILE form, NAME set, ARGS ( ARG <action/name>, ARG <param/name>, ARG <event/detail> ) ) )
+            we:Row
+              PROP ( NAME gap, VALUE "300" )
+              PROP ( NAME ay, VALUE "center" )
+              we:button
+                PROP ( NAME variant, EXPR "action.kind == 'delete' ? 'soft' : 'solid'" )
+                PROP ( NAME tone, EXPR "action.kind == 'delete' || action.confirm ? 'danger' : 'accent'" )
+                ON ( EVENT click )
+                  DO
+                    SEND
+                      OP act
+                      ARGS
+                        ARG <record/at>
+                        ARG <action/name>
+                        ARG <action/values>
+                      THEN ( CALL ( PROFILE form, NAME sent, ARGS ( ARG <action/name> ) ) )
+                TEXT <action/label>
+              IF
+                TEST ( EXPR "action.long" )
+                THEN
+                  we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "can take minutes" )
+        EACH
+          ITEMS <record/closed>
+          AS no
+          KEY <no/name>
+          we:Row
+            PROP ( NAME gap, VALUE "300" )
+            PROP ( NAME ay, VALUE "center" )
+            PROP ( NAME data-closed, VALUE <no/name> )
+            we:button ( PROP ( NAME variant, VALUE "soft" ), PROP ( NAME disabled, VALUE true ), TEXT <no/label> )
+            we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <no/why> )

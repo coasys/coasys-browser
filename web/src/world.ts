@@ -6,6 +6,7 @@
 import { applyThemeVars } from '@we/schema-shared';
 
 import type { Ad4mSpaces } from './ad4m/spaces';
+import { offered, shut, went } from './can';
 import { engine, mountView, open, part, pokeAll, start, textOf, type Tree, watch } from './engine';
 import { clip, hueOf, shown, titleOf, waiting, words } from './names';
 import type { Content, Link, World } from './plane';
@@ -54,6 +55,9 @@ export class Levels implements World {
   /** The spaces of an AD4M executor, once connected, and those somebody has been in. */
   private ad4m?: Ad4mSpaces;
   private entered = new Set<string>();
+  /** Other sources beside the spaces, each one circle at level 0: an executor itself, as a node. */
+  private beside: string[] = [];
+  private unwatch: (() => void)[] = [];
   /** The data of a source changed: labels and children may be others. */
   onChange?: () => void;
   readonly loaded: { ms: number; nodes: number };
@@ -77,16 +81,19 @@ export class Levels implements World {
   };
 
   /** Put the spaces of an executor beside the test data; without one they go. Also when one came, went or was renamed. */
-  connect(ad4m?: Ad4mSpaces): void {
+  connect(ad4m?: Ad4mSpaces, beside: string[] = []): void {
     if (ad4m !== this.ad4m) this.entered.clear();
     this.ad4m = ad4m;
+    for (const f of this.unwatch) f();
+    this.beside = beside;
+    this.unwatch = beside.map((source) => watch(source, this.changed));
     for (const uuid of this.entered) if (!ad4m?.space(uuid)) this.entered.delete(uuid);
     this.changed();
   }
   /** Whether what a level shows is still there to be asked. */
   has(id: string): boolean {
     const { source } = this.split(id);
-    return id === this.root || SOURCES.includes(source) || Boolean(this.ad4m?.space(source));
+    return id === this.root || SOURCES.includes(source) || this.beside.includes(source) || Boolean(this.ad4m?.space(source));
   }
   /** Somebody is here. A space asks its executor for nothing before that: level 0 may hold a hundred. */
   arrived(path: string[]): void {
@@ -138,7 +145,9 @@ export class Levels implements World {
     const t = this.tree(id);
     if (!t || field) return undefined;
     // A shape's view is for the whole group of it; one record gets the view for records.
-    return t[0] === 'GROUP' ? this.fits.get(textOf(t, 'OF') ?? '') : this.fits.get(t[0]);
+    const fit = t[0] === 'GROUP' ? this.fits.get(textOf(t, 'OF') ?? '') : this.fits.get(t[0]);
+    // Whatever offers actions, or is a node, can be shown by the view for any record: fields, then what can be done.
+    return fit ?? (t[0] === 'NODE' || part(t, 'CAN')?.[3].length ? 'record' : undefined);
   }
 
   modes(id: string): Mode[] {
@@ -172,9 +181,9 @@ export class Levels implements World {
     if (!t) return { name: space ? middle(address) : address || source, kind: space ? 'not a record here' : 'gone', hue: 0 };
     if (t[0] === 'GROUP') {
       const total = Number(part(t, 'COUNT')?.[1] ?? 0);
-      return { name: from ? `${from + 1} to ${Math.min(total, from + PAGE)}` : words(address), kind: waiting(t) ?? (from ? words(address) : String(total)), hue: hueOf(textOf(t, 'OF') ?? address) };
+      return { name: from ? `${from + 1} to ${Math.min(total, from + PAGE)}` : (textOf(t, 'LABEL') ?? words(address)), kind: waiting(t) ?? (from ? words(address) : String(total)), hue: hueOf(textOf(t, 'OF') ?? address) };
     }
-    const shape = textOf(t, 'OF') ?? t[0];
+    const shape = textOf(t, 'OF') ?? (t[0] === 'NODE' ? 'Node' : t[0]);
     return { name: space && titleOf(t) === address ? middle(address) : titleOf(t), kind: waiting(t) ?? words(shape), hue: hueOf(shape) };
   }
 
@@ -187,6 +196,7 @@ export class Levels implements World {
   private place(id: string): Link[] {
     if (id === this.root) {
       const ids = START.map((s) => s.id);
+      for (const s of this.beside) ids.push(`${s}|`);
       for (const s of this.ad4m?.list() ?? []) ids.push(`${s.handle.uuid}|`);
       // Measurement only: the same frames again, as frames of their own.
       for (let i = 0; i < this.copies; i++) ids.push(`${START[i % START.length].id}~${i + 1}`);
@@ -206,7 +216,7 @@ export class Levels implements World {
       for (const f of t[3]) {
         if (f[0] === 'GROUP') for (const r of f[3]) r[0] === 'REF' && ids.length < 30 && ids.push(to(String(r[1])));
         else if (f[2] && f[0] !== 'CAN') ids.push(to(String(f[1])));
-        else if (shown(f) && !['OF', 'CAN', 'REFUSAL', 'PENDING'].includes(f[0])) ids.push(`${to(address)}/.${coded(f[0])}`);
+        else if (shown(f) && !['OF', 'CAN', 'LAST', 'REFUSAL', 'PENDING'].includes(f[0])) ids.push(`${to(address)}/.${coded(f[0])}`);
       }
     } else for (const g of t[3]) if (g[0] === 'GROUP') ids.push(to(textOf(g, 'NAME') ?? ''));
     return hex([...new Set(ids)]);
@@ -235,15 +245,32 @@ export class Levels implements World {
     const view = this.viewOf(id)!;
     // A view over an executor's space asks for whole shapes while it is there.
     if (space && view !== 'record') space.views++;
-    const mounted = mountView(el, view, source, this.ad4m && space ? this.ad4m.host(source, files[`../../trees/host/${view.replace('ported/', '')}.tree`]) : (files[`../../trees/host/${source}.tree`] ?? ''), '', PRESENCE);
+    // What somebody typed into the form of an action, by action and field. Kept here, never in a source.
+    const typed = new Map<string, Record<string, unknown>>();
+    let show = (): void => {};
+    const forms = {
+      'form.set': (action: string, field: string, value: unknown) => {
+        typed.set(action, { ...typed.get(action), [field]: value });
+        show();
+      },
+      'form.sent': (action: string) => {
+        typed.delete(action);
+        show();
+      },
+    };
+    const mounted = mountView(el, view, source, this.ad4m && space ? this.ad4m.host(source, files[`../../trees/host/${view.replace('ported/', '')}.tree`]) : (files[`../../trees/host/${source}.tree`] ?? ''), '', { ...PRESENCE, ...forms });
     const m = space && view !== 'record' ? { ...mounted, dispose: () => (space.views--, mounted.dispose()) } : mounted;
     if (view === 'record') {
-      const show = () => {
+      show = () => {
         const t = open(source, address);
         const name = (r: Tree) => titleOf(open(source, String(r[1])) ?? r);
         const many = (t?.[3] ?? []).filter((g) => g[0] === 'GROUP' && part(g, 'REF')).map((g) => ({ name: textOf(g, 'NAME') ?? '', value: g[3].filter((r) => r[0] === 'REF').slice(0, 30).map(name).join(', ') }));
-        const fields = (t?.[3] ?? []).filter((f) => shown(f) && !['OF', 'CAN'].includes(f[0])).map((f) => ({ name: f[0], value: f[2] ? name(f) : clip(shown(f), 2000) }));
-        m.session.provide('record', { kind: words((t && textOf(t, 'OF')) ?? ''), title: t ? titleOf(t) : '', fields: [...fields, ...many] });
+        // The groups of a node, by their count or by why there is none.
+        const groups = (t?.[3] ?? []).filter((g) => g[0] === 'GROUP' && !part(g, 'REF') && t?.[0] !== 'GROUP').map((g) => ({ name: textOf(g, 'LABEL') ?? textOf(g, 'NAME') ?? '', value: waiting(g) ?? String(part(g, 'COUNT')?.[1] ?? '') }));
+        const fields = (t?.[3] ?? []).filter((f) => shown(f) && !['OF', 'CAN', 'NAME', 'LABEL', 'COUNT', 'FROM', 'RECORD', 'LAST'].includes(f[0])).map((f) => ({ name: f[0], value: f[2] ? name(f) : clip(shown(f), 2000) }));
+        const rows = (t?.[0] === 'GROUP' ? t[3] : []).filter((r) => r[0] === 'RECORD').slice(0, 40).map((r, i) => ({ name: String(i + 1), value: titleOf(r) }));
+        const actions = t ? offered(t).map((a) => ({ ...a, values: typed.get(a.name) ?? {}, params: a.params.map((p) => ({ ...p, value: String(typed.get(a.name)?.[p.name] ?? '') })) })) : [];
+        m.session.provide('record', { at: address, kind: words((t && (textOf(t, 'OF') ?? (t[0] === 'NODE' ? 'Node' : ''))) ?? ''), title: t ? (textOf(t, 'LABEL') ?? titleOf(t)) : '', fields: [...fields, ...groups, ...many, ...rows], actions, closed: t ? shut(t) : [], last: (t && went(t)) ?? null });
       };
       show();
       m.session.flush();

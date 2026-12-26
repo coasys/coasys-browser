@@ -4,6 +4,7 @@ import { catalogFunctions } from '@we-src/functions';
 
 import { createComponent, render } from 'solid-js/web';
 
+import { confirmFor } from './can';
 import { Drawn, type Patch, View } from './renderer';
 import init, { Engine } from './wasm/engine_wasm.js';
 
@@ -170,7 +171,13 @@ export function addPort(name: string, source: PageSource): void {
       const tree = source.open(address, from, many);
       return tree ? JSON.stringify(tree) : undefined;
     },
-    act: (action: string) => JSON.stringify(source.act(JSON.parse(action) as Tree)),
+    act: (action: string) => {
+      const tree = JSON.parse(action) as Tree;
+      // An action that says CONFIRM is asked about by the host, not by the view that sent it.
+      const ask = confirmFor(tree, (address) => source.open(address));
+      if (ask && !window.confirm(ask)) return JSON.stringify(['REFUSAL', null, false, [['KIND', 'cancelled', false, []], ['WHAT', 'Not sent', false, []]]]);
+      return JSON.stringify(source.act(tree));
+    },
     changes: (since: number) => JSON.stringify(source.changes(since)),
   } as never);
 }

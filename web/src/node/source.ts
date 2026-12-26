@@ -1,0 +1,311 @@
+/**
+ * An AD4M executor behind the engine's port, as one more source: "this node". Its tree is made from the
+ * handler map (`map.json`, generated) and the overlay (`overlay.ts`, by hand), for the caller who asks.
+ *
+ *   ""              NODE ( NAME, ADDRESS, GROUP … )            what this caller may list
+ *   "Perspective"   GROUP ( COUNT, CAN ( ACTION … ), RECORD … )
+ *   "Perspective/<uuid>"   RECORD ( OF, fields, CAN ( ACTION …, CLOSED … ), LAST )
+ *
+ * `act` takes `EMIT ( OP act ( ARG <address>, ARG <action name>, ARG ( OBJECT … ) ) )`. It sends only an
+ * action that the CAN of that address holds, open, at that moment. The executor answers later, so the
+ * receipt says "sent", and the answer is the `LAST` of the address, with a change.
+ */
+import type { PageSource, Tree } from '../engine';
+import { may, whoIs, type Caller, type Method, type Verdict } from './caller';
+import generated from './map.json';
+import { NODE_NAME, NOUNS, type ActionMeta, type NounMeta } from './overlay';
+import { Rpc, type RpcError } from './rpc';
+
+interface Field { name: string; type: string; optional?: boolean; doc?: string }
+interface TypeInfo { fields?: Field[]; oneOf?: string[]; is?: string; doc?: string }
+const MAP = generated as unknown as { commit: string; methods: Record<string, Method>; types: Record<string, TypeInfo>; events: Record<string, unknown> };
+
+export interface NodeOptions {
+  /** Also every other call the map has for a thing, with a form made from its params alone. */
+  all: boolean;
+  /** Also what this caller may not do, with the reason. Without it, that is absent. */
+  closed: boolean;
+}
+
+type Row = Record<string, unknown>;
+interface Noun { name: string; meta: NounMeta; rows?: Row[]; refusal?: Tree; busy: boolean; again: boolean }
+interface Offer { name: string; meta: ActionMeta; method?: Method; idParam?: string; verdict: Verdict; fields: Field[] }
+
+const n = (symbol: string, value: Tree[1] = null, ...children: Tree[]): Tree => [symbol, value, false, children];
+const refusal = (kind: string, what: string): Tree => n('REFUSAL', null, n('KIND', kind), n('WHAT', what));
+const clip = (s: string, most = 400): string => (s.length > most ? `${s.slice(0, most)}…` : s);
+const at = (row: unknown, path?: string): unknown => path?.split('.').reduce<unknown>((v, k) => (v as Row | null)?.[k], row);
+const words = (s: string): string => s.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/^./, (c) => c.toUpperCase());
+const KINDS: Record<number, string> = { 400: 'invalid', 401: 'not-allowed', 403: 'not-allowed', 404: 'not-found', 408: 'timeout', 409: 'already-exists', 422: 'invalid', 501: 'not-supported', 504: 'timeout' };
+const refused = (e: RpcError): Tree => refusal(KINDS[e.code] ?? 'unavailable', clip(e.message, 240));
+const SECRET = /pass(phrase|word)|secret|credential|token|private.?key|mnemonic/i;
+
+export class NodeSource implements PageSource {
+  private nouns = new Map<string, Noun>();
+  private last = new Map<string, Tree>();
+  private log: { address: string; gone?: string }[] = [];
+  private timer: ReturnType<typeof setTimeout> | 0 = 0;
+  /** Reads the forecast called open and the executor refused: for the check. */
+  readonly misses: string[] = [];
+
+  private constructor(readonly rpc: Rpc, readonly caller: Caller, private changed: () => void, private opt: NodeOptions) {
+    for (const [name, meta] of Object.entries(NOUNS)) this.nouns.set(name, { name, meta, busy: false, again: false });
+    const live = [...new Set(Object.values(NOUNS).flatMap((m) => m.live ?? []))].filter((e) => e in MAP.events);
+    rpc.on((type) => {
+      for (const noun of this.nouns.values()) if (noun.meta.live?.includes(type) && noun.rows) this.load(noun);
+    });
+    if (caller.role !== 'anonymous') void rpc.call('events.watch', Object.fromEntries(live.map((e) => [e, null]))).catch(() => {});
+  }
+
+  static async open(url: string, token: string | undefined, changed: () => void, opt: NodeOptions): Promise<NodeSource> {
+    const rpc = new Rpc(url, token);
+    try {
+      return new NodeSource(rpc, await whoIs(rpc, NOUNS.Session.read, MAP.methods), changed, opt);
+    } catch (e) {
+      rpc.close();
+      throw new Error((e as RpcError).message ?? String(e));
+    }
+  }
+  close(): void {
+    clearTimeout(this.timer);
+    this.rpc.close();
+  }
+  /** The commit of the executor the map was read from. */
+  static readonly madeFrom = MAP.commit;
+
+  // ---- the port ----
+
+  open(address: string, from?: number, many?: number): Tree | null {
+    if (address === '') return this.node();
+    const [name, id] = address.split(/\/(.*)/s);
+    const noun = this.nouns.get(name);
+    if (!noun || (!this.readable(noun) && !this.opt.closed)) return null;
+    if (id === undefined) return this.group(noun, from, many);
+    const row = this.rows(noun)?.find((r) => this.idOf(noun, r) === id);
+    if (row) return this.record(noun, row);
+    return noun.rows || noun.refusal ? null : n('RECORD', address, n('PENDING'));
+  }
+
+  act(action: Tree): Tree {
+    const op = action[3][0];
+    if (action[0] !== 'EMIT' || op?.[0] !== 'OP' || op[1] !== 'act') return refusal('not-supported', 'this node takes EMIT ( OP act ( ARG address, ARG action, ARG values ) )');
+    const [address, name] = [String(op[3][0]?.[1] ?? ''), String(op[3][1]?.[1] ?? '')];
+    const values: Row = {};
+    for (const entry of op[3][2]?.[3][0]?.[3] ?? []) values[String(entry[3][0][1])] = entry[3][1]?.[1];
+    const [nounName, id] = address.split(/\/(.*)/s);
+    const noun = this.nouns.get(nounName);
+    const row = id === undefined ? undefined : noun && this.rows(noun)?.find((r) => this.idOf(noun, r) === id);
+    const offer = noun && (id === undefined || row) ? this.offers(noun, row).find((o) => o.name === name) : undefined;
+    // A host may hide actions; it may not add one. Neither may a view.
+    if (!offer) return refusal('not-found', `${name}: not an action of ${address || 'this node'}`);
+    if (!offer.verdict.open) return refusal(offer.verdict.kind, `${offer.meta.label}: ${offer.verdict.what}`);
+    const params: Row = offer.idParam && row ? { [offer.idParam]: this.idOf(noun!, row) } : {};
+    for (const f of offer.fields) {
+      const v = values[f.name];
+      if (v === undefined || v === null || v === '') {
+        if (!f.optional) return refusal('invalid', `${offer.meta.labels?.[f.name] ?? words(f.name)} is needed`);
+        continue;
+      }
+      const type = this.typeOf(f);
+      try {
+        params[f.name] = type === 'number' ? Number(v) : type === 'boolean' ? v === true || v === 'true' : type === 'json' ? JSON.parse(String(v)) : v;
+      } catch {
+        return refusal('invalid', `${words(f.name)} is not JSON`);
+      }
+      if (type === 'number' && Number.isNaN(params[f.name])) return refusal('invalid', `${words(f.name)} is not a number`);
+    }
+    this.last.set(address, n('LAST', null, n('ACTION', offer.meta.label), n('PENDING')));
+    this.log.push({ address });
+    void this.rpc.call(offer.meta.method, params).then(
+      (result) => this.done(address, offer, n('OK'), result),
+      (e: RpcError) => this.done(address, offer, refused(e)),
+    );
+    return n('RECEIPT', address);
+  }
+
+  changes(since: number): [number, ([string, Tree] | [string, null, string])[]] {
+    const last = new Map(this.log.slice(since).map((c) => [c.address, c]));
+    const list = [...last.values()].map((c): [string, Tree] | [string, null, string] => {
+      const tree = c.gone === undefined ? this.open(c.address) : null;
+      return tree ? [c.address, tree] : [c.address, null, c.gone ?? ''];
+    });
+    return [this.log.length, list];
+  }
+
+  // ---- trees ----
+
+  private node(): Tree {
+    const tree = n('NODE', this.rpc.url, n('NAME', NODE_NAME), n('ADDRESS', this.rpc.url), n('asking', this.caller.role));
+    if (this.caller.did) tree[3].push(n('agent', this.caller.did));
+    let pending = false;
+    for (const noun of this.nouns.values()) {
+      if (!this.readable(noun) && !this.opt.closed) continue;
+      if (!this.rows(noun) && !noun.refusal) pending = true;
+      else tree[3].push(this.head(noun));
+    }
+    if (pending) tree[3].push(n('PENDING'));
+    return tree;
+  }
+
+  private head(noun: Noun): Tree {
+    const tree = n('GROUP', null, n('NAME', noun.name), n('OF', noun.name), n('LABEL', noun.meta.label));
+    if (noun.rows) tree[3].push(n('COUNT', noun.rows.length));
+    if (noun.refusal) tree[3].push(noun.refusal);
+    return tree;
+  }
+
+  private group(noun: Noun, from?: number, many?: number): Tree {
+    const rows = this.rows(noun);
+    const tree = this.head(noun);
+    if (many !== undefined) tree[3].push(n('FROM', from ?? 0));
+    if (!rows && !noun.refusal) tree[3].push(n('PENDING'));
+    const can = this.can(noun.name, this.offers(noun));
+    if (can) tree[3].push(can);
+    const done = this.last.get(noun.name);
+    if (done) tree[3].push(done);
+    for (const row of rows?.slice(from ?? 0, many === undefined ? undefined : (from ?? 0) + many) ?? []) tree[3].push(this.record(noun, row));
+    return tree;
+  }
+
+  private record(noun: Noun, row: Row): Tree {
+    const address = `${noun.name}/${this.idOf(noun, row)}`;
+    const tree = n('RECORD', address, n('OF', noun.name));
+    const title = at(row, noun.meta.title);
+    tree[3].push(n('NAME', title === undefined || title === null ? noun.meta.label : String(title)));
+    for (const [key, value] of Object.entries(row)) {
+      if (value === null || value === undefined || value === '') continue;
+      if (Array.isArray(value) && value.every((v) => typeof v !== 'object')) tree[3].push(n(key, null, ...value.map((v) => n('VALUE', v as Tree[1]))));
+      else if (typeof value === 'object') tree[3].push(n(key, clip(JSON.stringify(value))));
+      else tree[3].push(n(key, value as Tree[1]));
+    }
+    const can = this.can(address, this.offers(noun, row), String(title ?? ''));
+    if (can) tree[3].push(can);
+    const done = this.last.get(address);
+    if (done) tree[3].push(done);
+    return tree;
+  }
+
+  // ---- what can be done ----
+
+  /** The actions of a collection, or of one row: those of the overlay, then (with `all`) every other write of the map on that kind of thing. */
+  private offers(noun: Noun, row?: Row): Offer[] {
+    const listed = Object.entries((row ? noun.meta.item : noun.meta.make) ?? {});
+    if (this.opt.all && row && noun.meta.owner) {
+      const have = new Set(listed.map(([, a]) => a.method));
+      for (const [method, m] of Object.entries(MAP.methods))
+        if (!m.read && !have.has(method) && m.guard.kind === 'Owns' && m.guard.owner === noun.meta.owner) listed.push([method, { method, label: words(method.split('.')[1]), kind: 'start' }]);
+    }
+    return listed.map(([name, meta]) => {
+      const method = MAP.methods[meta.method];
+      // The node may be older or newer than the overlay.
+      if (!method) return { name, meta, verdict: { open: false, kind: 'not-supported', what: 'this node has no such call' }, fields: [] };
+      const all = MAP.types[method.params]?.fields ?? [];
+      const named = method.guard.kind === 'Owns' ? method.guard.id! : noun.meta.id;
+      const idParam = row && !noun.meta.one ? all.find((f) => named?.split(' or ').includes(f.name))?.name : undefined;
+      const fields = all.filter((f) => f.name !== idParam);
+      let verdict = may(meta.method, method, this.caller, row && !noun.meta.one ? this.idOf(noun, row) : undefined);
+      if (verdict.open && row && !noun.meta.one && !idParam) verdict = { open: false, kind: 'not-supported', what: `where its address goes is not a plain field (${named})` };
+      return { name, meta, method, idParam, verdict, fields };
+    });
+  }
+
+  private typeOf(f: Field): string {
+    const type = f.type.replace(/ \| null$/, '');
+    if (['string', 'boolean', 'number'].includes(type)) return type;
+    if (type === 'bigint') return 'number';
+    return MAP.types[type]?.oneOf ? 'choice' : 'json';
+  }
+
+  private can(address: string, offers: Offer[], title = ''): Tree | undefined {
+    const tree: Tree = ['CAN', address, true, []];
+    for (const o of offers) {
+      const head = [n('NAME', o.name), n('KIND', o.meta.kind), n('LABEL', o.meta.label)];
+      if (!o.verdict.open) {
+        if (this.opt.closed) tree[3].push(n('CLOSED', null, ...head, n('REASON', null, n('KIND', o.verdict.kind), n('WHAT', o.verdict.what))));
+        continue;
+      }
+      const params = o.fields.map((f) => {
+        const type = this.typeOf(f);
+        const p = n('PARAM', null, n('NAME', f.name), n('TYPE', type), n('LABEL', o.meta.labels?.[f.name] ?? words(f.name)));
+        if (!f.optional) p[3].push(n('REQUIRED'));
+        if (o.meta.secret?.includes(f.name) || SECRET.test(f.name)) p[3].push(n('SECRET'));
+        if (f.doc) p[3].push(n('HINT', clip(f.doc, 200)));
+        if (type === 'choice') p[3].push(n('ONE_OF', null, ...MAP.types[f.type.replace(/ \| null$/, '')].oneOf!.map((v) => n('VALUE', v))));
+        if (type === 'json') p[3].push(n('HINT', clip(`JSON: ${f.type}`, 120)));
+        return p;
+      });
+      const action = n('ACTION', null, ...head, n('PARAMS', null, ...params));
+      if (o.meta.confirm) action[3].push(n('CONFIRM', o.meta.confirm.replace('{title}', title)));
+      if (o.method?.long) action[3].push(n('LONG'));
+      tree[3].push(action);
+    }
+    return tree[3].length ? tree : undefined;
+  }
+
+  // ---- asking ----
+
+  private readable(noun: Noun): boolean {
+    const method = MAP.methods[noun.meta.read];
+    return Boolean(method) && may(noun.meta.read, method, this.caller).open;
+  }
+  private idOf(noun: Noun, row: Row): string {
+    return noun.meta.one ? '-' : String(at(row, noun.meta.id));
+  }
+
+  /** What is known, and a question for what is not. */
+  private rows(noun: Noun): Row[] | undefined {
+    if (!noun.rows && !noun.refusal) this.load(noun);
+    return noun.rows;
+  }
+
+  private load(noun: Noun): void {
+    if (noun.busy) return void (noun.again = true);
+    const method = MAP.methods[noun.meta.read];
+    const verdict: Verdict = method ? may(noun.meta.read, method, this.caller) : { open: false, kind: 'not-supported', what: 'this node has no such call' };
+    if (!verdict.open) {
+      noun.refusal = refusal(verdict.kind, verdict.what);
+      return;
+    }
+    noun.busy = true;
+    void this.rpc
+      .call(noun.meta.read)
+      .then(
+        (result) => {
+          const before = new Set(noun.rows?.map((r) => this.idOf(noun, r)));
+          noun.rows = noun.meta.one ? [result as Row] : (result as Row[]);
+          noun.refusal = undefined;
+          for (const r of noun.rows) before.delete(this.idOf(noun, r)), this.log.push({ address: `${noun.name}/${this.idOf(noun, r)}` });
+          for (const id of before) this.log.push({ address: `${noun.name}/${id}`, gone: noun.name });
+        },
+        (e: RpcError) => {
+          // The forecast said yes and the executor said no.
+          if (e.code === 403) this.misses.push(noun.meta.read);
+          noun.rows = undefined;
+          noun.refusal = refused(e);
+        },
+      )
+      .then(() => {
+        noun.busy = false;
+        this.log.push({ address: noun.name });
+        if (noun.again) (noun.again = false), this.load(noun);
+        this.tell();
+      });
+  }
+
+  private done(address: string, offer: Offer, outcome: Tree, result?: unknown): void {
+    const tree = n('LAST', null, n('ACTION', offer.meta.label), outcome);
+    if (result !== undefined && typeof result !== 'boolean') tree[3].push(n('RESULT', clip(typeof result === 'string' ? result : JSON.stringify(result), 300)));
+    this.last.set(address, tree);
+    this.log.push({ address });
+    // Whatever it did, the lists may be others now.
+    for (const noun of this.nouns.values()) if (noun.rows || noun.refusal) (noun.refusal = undefined), this.load(noun);
+    this.tell();
+  }
+
+  private tell(): void {
+    this.timer ||= setTimeout(() => {
+      this.timer = 0;
+      this.changed();
+    }, 8);
+  }
+}

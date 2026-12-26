@@ -127,9 +127,9 @@ plane.listeners.moving.add((on) => {
 plane.listeners.path.add((path) => world.arrived(path));
 if (shown === world)
   document.body.append(
-    connectDialog(async (spaces) => {
+    connectDialog(async (spaces, beside) => {
       const before = world.links(world.root).length;
-      world.connect(spaces);
+      world.connect(spaces, beside);
       // The level one is in goes with the space it is of. At the start all circles are to be seen.
       if (!world.has(plane.current)) await plane.go([world.root]);
       else if (plane.current === world.root && before !== world.links(world.root).length) plane.refresh();

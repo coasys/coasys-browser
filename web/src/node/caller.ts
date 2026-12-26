@@ -1,0 +1,92 @@
+/**
+ * Who is asking, and what the guard of a method answers them: the executor's rules (`guards.rs`), read
+ * from the generated table and run here. This is a forecast. The executor decides when the call is made.
+ *
+ * Two things the executor does not tell a caller today, so this file works around them:
+ * - which capabilities its grant holds. Read here from the text of a refusal.
+ * - whether its grant is on the main agent or on a managed one. Taken as the main agent.
+ */
+import type { Rpc, RpcError } from './rpc';
+
+export interface Cap { domain: string; action: string; pointer?: string }
+export interface Guard { kind: string; cap?: Cap; owner?: string; id?: string; localOnly?: boolean; orNull?: boolean }
+export interface Method { params: string; result: string; read?: boolean; long?: boolean; opens?: boolean; guard: Guard }
+interface Held { domain: string; pointers: string[]; can: string[] }
+
+export interface Caller {
+  role: string;
+  did: string | null;
+  operatorSource: string | null;
+  /** Undefined for the operator, who needs none, and when they could not be found out. */
+  holds?: Held[];
+  /** The address is this machine's. */
+  local: boolean;
+}
+export type Verdict = { open: true } | { open: false; kind: string; what: string };
+
+const no = (kind: string, what: string): Verdict => ({ open: false, kind, what });
+const said = (cap: Cap): string => `${cap.domain}:${cap.action}`;
+
+function holds(caller: Caller, cap: Cap, pointer?: string): boolean {
+  // Not known: do not hide what may well be allowed. The executor refuses if it is not.
+  if (!caller.holds) return true;
+  return caller.holds.some(
+    (h) => (h.domain === cap.domain || h.domain === '*') && (h.can.includes(cap.action) || h.can.includes('*')) && (pointer === undefined || h.pointers.includes('*') || h.pointers.includes(pointer)),
+  );
+}
+
+/** What the guard of `method` answers `caller`, for the resource `id` when the guard names one. */
+export function may(name: string, method: Method, caller: Caller, id?: string): Verdict {
+  const g = method.guard;
+  const operator = caller.role === 'operator';
+  if (g.localOnly && !(operator && caller.local && ['credential', 'loopback'].includes(caller.operatorSource ?? ''))) return no('local-only', 'only the operator, on the machine the node runs on');
+  if (g.kind === 'Open' || g.kind === 'Inline' || operator) return { open: true };
+  if (g.kind === 'Operator') return no('not-allowed', 'only the operator of this node');
+  if (caller.role === 'anonymous' && g.kind !== 'Cap') return no('not-allowed', 'sign in first');
+  const cap = g.cap!;
+  const lacks = no('not-allowed', `needs ${said(cap)}`);
+  switch (g.kind) {
+    case 'Cap':
+      return holds(caller, cap, cap.pointer ?? '*') ? { open: true } : lacks;
+    case 'CapAnyPointer':
+      return holds(caller, cap) ? { open: true } : lacks;
+    case 'Executor':
+      if (caller.role !== 'app') return no('not-allowed', 'only the operator, or an app the operator approved');
+      return holds(caller, cap, '*') ? { open: true } : lacks;
+    case 'UserOrOperator':
+    case 'UserLoginOrOperator':
+      if (caller.role !== 'tenant') return no('not-allowed', `only a user of this node, for their own agent (${name})`);
+      return holds(caller, cap, '*') ? { open: true } : lacks;
+    case 'Owns':
+      return holds(caller, cap, g.owner === 'Perspective' ? id : '*') ? { open: true } : lacks;
+    default:
+      return no('not-supported', `a guard this interface does not know: ${g.kind}`);
+  }
+}
+
+/** `Capability { with: Resource { domain: "agent", pointers: ["*"] }, can: ["READ"] }`, as the executor prints it. */
+function heldIn(refusal: string): Held[] | undefined {
+  const have = /you have capabilities: \[(.*)\], expected:/s.exec(refusal)?.[1];
+  if (have === undefined) return undefined;
+  const words = (list: string) => [...list.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+  return [...have.matchAll(/domain: "([^"]*)", pointers: \[([^\]]*)\] \}, can: \[([^\]]*)\]/g)].map((m) => ({ domain: m[1], pointers: words(m[2]), can: words(m[3]) }));
+}
+
+/**
+ * `session` is the call that answers the caller's own session. A caller that is not the operator learns
+ * what it holds from the first refusal of a read that takes no params and needs one capability.
+ */
+export async function whoIs(rpc: Rpc, session: string, methods: Record<string, Method>): Promise<Caller> {
+  const s = (await rpc.call(session)) as { role: string; did: string | null; operatorSource: string | null };
+  const caller: Caller = { role: s.role, did: s.did, operatorSource: s.operatorSource, local: ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(rpc.url).hostname) };
+  if (s.role === 'operator') return caller;
+  for (const [name, m] of Object.entries(methods)) {
+    if (!m.read || m.params !== 'Record<string, never>' || m.guard.kind !== 'Cap') continue;
+    const refused = await rpc.call(name).then(() => undefined, (e: RpcError) => (e.code === 403 ? heldIn(e.message) : undefined));
+    if (refused) {
+      caller.holds = refused;
+      break;
+    }
+  }
+  return caller;
+}

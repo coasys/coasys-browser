@@ -57,7 +57,7 @@ await settle(600);
 
 // ---- level 0 ----
 ok('the token is not left in the address bar', !(await page.evaluate(() => location.href)).includes('token'));
-ok('level 0 holds the spaces beside the test data', (await links('home')).length === 10, await links('home'));
+ok('level 0 holds the node and its spaces beside the test data', (await links('home')).length === 11, await links('home'));
 const kind = await label(`${R}|`);
 ok('a neighbourhood says its kind and address', kind.name === 'River Watch' && /^Neighbourhood · bafk\w+…\w+$/.test(kind.kind), kind);
 ok('so does a private perspective', /^Perspective · [\w-]+…\w+$/.test((await label(`${T}|`)).kind), await label(`${T}|`));
@@ -124,11 +124,11 @@ ok('a shape that is registered while one looks', await until(([i, s]) => window.
 await river.mutate([{ op: 'delete', class: late, id: 'river://late-1' }]);
 await go();
 const extra = await other.perspective.add('Just made');
-ok('a new space appears', await until(() => window.browser.world.links('home').length === 11));
+ok('a new space appears', await until(() => window.browser.world.links('home').length === 12));
 await other.perspective.update(extra.uuid, 'Renamed');
 ok('with its new name', await until((i) => window.browser.world.label(i).name === 'Renamed', `${extra.uuid}|`));
 await other.perspective.remove(extra.uuid);
-ok('and goes', await until(() => window.browser.world.links('home').length === 10));
+ok('and goes', await until(() => window.browser.world.links('home').length === 11));
 
 await go(`${R}|`);
 await other.perspective.update(T, 'Elm Road (renamed)');
@@ -171,7 +171,9 @@ ok('a view that is FOR a shape shows it: polls with 240 votes', /yes · 60/.test
 // ---- nothing is written ----
 const answers = await page.evaluate((u) => ['CREATE Poll ( question "x" )', 'UPDATE circle://poll-0 ( status closed )', 'DELETE circle://poll-0', 'JOIN x', 'PUBLISH x'].map((a) => window.browser.engine.act(u, `EMIT ( ${a} )`)), C);
 ok('every action is refused, with a reason', answers.every((a) => /^REFUSAL \( KIND read-only, WHAT ".*reading only" \)$/.test(a)), answers);
-const READS = ['ping', 'request.cancel', 'events.watch', 'runtime.info', 'agent.get', 'perspective.all', 'perspective.shapes', 'perspective.modelQuery', 'perspective.subjectClassesOf'];
+// What the executor's own table calls a read, and the housekeeping of a socket.
+const table = JSON.parse(readFileSync(new URL('../web/src/node/map.json', import.meta.url), 'utf8')).methods;
+const READS = ['ping', 'request.cancel', 'events.watch', ...Object.keys(table).filter((m) => table[m].read)];
 ok('only reads went over the line, seen from outside the page', Object.keys(wire).length > 4 && Object.keys(wire).every((t) => READS.includes(t)), wire);
 ok('no write reached the client at all', (await page.evaluate(() => window.browser.traffic.stopped.length)) === 0, await page.evaluate(() => window.browser.traffic.stopped));
 const tried = await page.evaluate(async () => { try { await window.browser.tryWrite(); return 'sent'; } catch (e) { return String(e.message ?? e); } });
@@ -204,9 +206,9 @@ const request = await asked;
 ok('it asks for reading only', JSON.stringify(request.auth.capabilities.map((c) => c.can)) === '[["READ"],["READ","SUBSCRIBE"]]', request.auth?.capabilities);
 await page.locator('.ad4m input[name=code]').fill(await other.agent.permitCapability(JSON.stringify(request)));
 await page.locator('.ad4m button[name=finish]').click();
-ok('and is connected with the code', await until(() => window.browser.world.links('home').length === 10));
+ok('and is connected with the code', await until(() => window.browser.world.links('home').length === 11));
 await page.reload();
-ok('a reload keeps the connection, in this tab', await until(() => window.browser?.world.links('home').length === 10));
+ok('a reload keeps the connection, in this tab', await until(() => window.browser?.world.links('home').length === 11));
 await page.locator('.ad4m .open').click();
 await page.locator('.ad4m summary').click();
 await page.locator('.ad4m input[name=token]').fill('wrong');

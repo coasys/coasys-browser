@@ -174,6 +174,7 @@ const shown = await open(world.token, 'closed=1');
 await shown.go('node|');
 const withClosed = await shown.tree('');
 ok('asked for, the closed groups come with their reason', /NAME Settings[\s\S]*?WHAT "only the operator of this node"/.test(withClosed) && /NAME Language[\s\S]*?WHAT "needs language:READ"/.test(withClosed), withClosed.slice(0, 900));
+await shown.settle(1500);
 await shown.shot('13-node-data-grant-closed');
 await shown.go('node|', 'node|Perspective');
 await shown.mode('view');

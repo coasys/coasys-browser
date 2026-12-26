@@ -36,6 +36,19 @@ The token is kept for the tab. Every perspective and neighbourhood is then a cir
 Nothing is written, for three reasons that do not depend on each other: `act` refuses every action, the socket under the client
 sends only the read calls listed in `reader.ts`, and the token that is asked for may only read.
 
+## The executor itself, as "This node"
+
+Once connected, the executor is one more circle at level 0. Its tree is made from the executor's own handler map
+(`web/src/node/map.json`, written by `scripts/node-map.mjs <ad4m checkout> <commit>`) and a short overlay written by hand
+(`web/src/node/overlay.ts`), for the caller who asks: what they may list, and a `CAN` with what they may do. `trees/record.tree`
+draws any `CAN` as buttons and forms and sends back the action the tree gave. No file outside `web/src/node` and `web/src/ad4m`
+names a method of the executor. The token decides what is offered: with the read token nothing can be written here either.
+`?closed=1` also shows what the caller may not do, with the reason. `?node=all` offers every write the map has for a perspective.
+
+    AD4M_WORLD=… PORT=4179 node scripts/check-node.mjs      # two callers, create, rename, remove, lock, unlock
+    AD4M_WORLD=… node scripts/check-can.mjs                 # the forecast of every guard against the executor
+    node scripts/node-sort.mjs                              # every method, sorted by what it is to an interface
+
 ## Use
 
 Double click a circle to go in. `Esc`, or a double click beside it, goes out. The wheel moves the camera; inside a view

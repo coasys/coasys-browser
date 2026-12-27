@@ -22,7 +22,7 @@ export class Tray {
     this.look();
   }
   /** How much of the bottom it takes. */
-  height = (offer: Offer | undefined): number => (offer ? 92 : 0);
+  readonly height = 92;
 
   look(): void {
     const offer = this.offer();

@@ -188,7 +188,7 @@ body { background: var(--we-role-page); color: var(--we-role-text); font-family:
 .kids:hover, .kids:focus-visible { border-color: var(--we-role-accent); outline: none; }
 
 /* A card with a view for its kind. */
-.face { position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 22px; color: var(--we-role-text); font-family: var(--we-type-body-family, var(--we-font-family)); pointer-events: none; transition: opacity 0.2s; }
+.face { position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 22px; color: var(--we-role-text); font-family: var(--we-type-body-family, var(--we-font-family)); pointer-events: none; contain: strict; }
 .frame.current > .face { pointer-events: auto; }
 .frame[data-card] > .cap { visibility: hidden; }
 .frame.turned > .face { opacity: 0; }

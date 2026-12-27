@@ -36,7 +36,8 @@ injectDSInteropStyles();
 provide('TreeCanvas', TreeCanvas);
 provide('GraphView', TemplateGraph);
 
-const world = await Shown.load(num('copies', 0));
+// `?cards=0`: things without the views for their kind, to measure what these cost.
+const world = await Shown.load(num('copies', 0), q.get('cards') !== '0');
 // The machine below the node. A web page can not see it; the checks have one that is not real.
 addPort(MACHINES[0], new MachineSource(CHECKS && q.has('machine') ? fakeMachine() : undefined, () => pokeAll(MACHINES[0])));
 applyThemeVars(document.documentElement, world.theme('glow') as never, { crossFade: false });
@@ -62,7 +63,7 @@ const plane = new Plane(stage, shown, {
   layers: (q.get('layers') as 'always') ?? 'always',
   navHeight: 60,
   side: (id) => (panel?.open && innerWidth >= 900 && shown === world && world.panel(id) ? 384 : side.width(id)),
-  foot: (id) => (shown === world && tray ? tray.height(world.tray(id)) : 0),
+  foot: (id) => (shown === world && tray && world.hasTray(id) ? tray.height : 0),
 });
 document.body.append(side.el);
 

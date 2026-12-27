@@ -300,6 +300,11 @@ export class Levels {
     const may = offered(tree).some((a) => a.kind !== 'place');
     return { make, say: make.length ? '' : may ? 'Nothing new can be made here' : 'You can only read here' };
   }
+  /** Whether there is a tray at a level, also before anything of it was asked: the camera has to know it on the way there. */
+  hasTray(id: string): boolean {
+    const { source, field, make, word } = split(id);
+    return this.quiet.has(source) ? !field && !make && word === undefined && this.modeOf(id) === 'data' : Boolean(this.tray(id));
+  }
   /** One line for somebody who comes in for the first time, and by what name that is remembered. */
   intro(id: string): { key: string; text: string } | undefined {
     const at = this.at(id);

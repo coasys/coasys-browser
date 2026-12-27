@@ -25,7 +25,7 @@ export class Shown extends Levels implements World {
     const fits = views;
     super({ open, send, answerTo, watch }, { start: START, sources: SOURCES, node: EXAMPLE, beneath: MACHINES, copies, forSpaces: ['ported/tool-library', 'ported/field-guide'], fits: (what) => fits.get(what), card: (kind, size) => cards.get(`${kind} ${size}`), asks: (view) => engine.asks(view), store: localStorage });
   }
-  static async load(copies: number): Promise<Shown> {
+  static async load(copies: number, withCards = true): Promise<Shown> {
     await start();
     const t0 = performance.now();
     let nodes = 0;
@@ -44,7 +44,7 @@ export class Shown extends Levels implements World {
     }
     sheets.view = (kind) => own.get(kind);
     const cards = new Map<string, string>();
-    for (const f of FRAGMENTS) {
+    for (const f of withCards ? FRAGMENTS : []) {
       nodes += addView(f, file(f), true);
       const t = JSON.parse(engine.tree(file(f))) as Tree;
       for (const k of t[3]) if (k[0] === 'FOR') cards.set(`${String(k[1])} ${textOf(t, 'SIZE') ?? 'small'}`, f);

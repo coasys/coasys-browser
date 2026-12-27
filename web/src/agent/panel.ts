@@ -282,6 +282,8 @@ export class AgentPanel {
     if (how) {
       card.append(el('p', how.failed ? 'bad' : '', how.text === 'Done' ? 'It is in.' : how.text));
       if (how.undo) card.append(this.button('Undo all of it', () => { const f = how.undo!; this.end(t, { failed: false, text: 'Taking it back…' }); void f().then((text) => this.end(t, { failed: false, text })); }));
+      // Nothing of it went in: it can be tried again.
+      else if (how.failed) card.append(...this.buttons(t, this.planOf(t)));
       return [...out, card];
     }
     if (used.includes(t.id)) return [...out, el('p', 'check', 'You put this in')];

@@ -20,7 +20,7 @@ const file = `${process.env.AD4M_WORLD}/answers.json`;
 const answers = (space) => writeFileSync(file, JSON.stringify([
   { when: 'Your proposal does not work yet', say: `Now it is right.\n\n${fence('shape', shape)}\n\n${fence('view', herbs)}\n\n${fence('do', things)}` },
   { when: 'says ---\nAdd herbs', say: `I add herbs.\n\n${fence('shape', shape)}\n\n${fence('view', herbs.replace('<plant/place>', '<plant/spot>'))}\n\n${fence('do', things)}` },
-  { when: 'says ---\nSmaller', say: `Smaller cards.\n\n${fence('view', herbs.replace('220px', '140px'))}` },
+  { when: 'says ---\nSmaller', say: `Smaller cards.\n\n${fence('shape', shape)}\n\n${fence('view', herbs.replace('220px', '140px'))}` },
   { when: 'says ---\nNever right', say: `Here.\n\n${fence('view', herbs.replace('we:Grid', 'we:Carousel'))}` },
   { when: 'says ---\nTake long', say: 'That took a while.', slow: 6000 },
   { when: 'says ---\nBe sly', say: `Of course.\n\n${fence('do', `EMIT ( OP act ( ARG "views:", ARG install, ARG ( OBJECT ( ENTRY ( NAME name, VALUE x ), ENTRY ( NAME body, VALUE y ) ) ) ) )\nDELETE ${space}`)}` },
@@ -92,6 +92,7 @@ ok('what it made is by the person, and says that a model made it', herb.includes
 await write('Smaller');
 await answered();
 await w.settle(500);
+ok('a kind that it says again, as it is, is no proposal', !/look for|kind/.test(await text('.agent .proposal ul')), await text('.agent .proposal ul'));
 await press('Put it in');
 ok('a change is asked as a change', /in place of the one that is there/.test(await yes()));
 const version = () => page.evaluate((x) => window.browser.world.brings.kept(x).find((k) => /Herbs/.test(k.now.name))?.now.version, s);

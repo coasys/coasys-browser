@@ -10,7 +10,7 @@ import { answerTo, open, portOf, send, sureAll, treeAct, valuesAct } from '../en
 import { titleOf } from '../names';
 import { checkText, treeOf } from '../preview';
 import type { PropertyShape, Shape } from '../shapes';
-import { node as n, textOf, type Tree } from '../tree';
+import { node as n, part, textOf, type Tree } from '../tree';
 import type { Checked } from '../views';
 import { type Fields, lint } from './lint';
 import type { Proposal } from './words';
@@ -24,13 +24,16 @@ const shapeFrom = (d: Description): Shape => ({
   name: d.name, cls: d.name, label: d.label, hint: d.whatFor, colour: d.colour, parents: [], abstract: false,
   properties: d.fields.map((f): PropertyShape => ({ path: f.name, name: f.name, ...(f.type === 'ref' ? { relation_kind: f.many ? 'hasMany' : 'hasOne', target_class_name: f.of } : { datatype: { number: '#decimal', boolean: '#boolean', time: '#dateTime' }[f.type] ?? '#string' }) })),
 });
+/** A kind that is there just so. */
+const SAME = /is like that already/;
 const why = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const valueOf = (e: Tree): unknown => (e[0] === 'LIST' ? e[3].map((v) => v[1]) : e[1]);
 
 /** Read and check all of an answer. Nothing is sent. */
 export function plan(source: string, list: Proposal[]): Plan {
   const out: Plan = { shapes: [], views: [], acts: [], errors: [], says: [] };
-  const known = new Map(kindsAt(source).map((d) => [d.name, shapeFrom(d)]));
+  const icon = (kind: string) => { const each = part(open(source, kind, n('DESCRIBE')) ?? n(''), 'EACH'); return each && textOf(each, 'ICON'); };
+  const known = new Map<string, Shape>(kindsAt(source).map((d) => [d.name, { ...shapeFrom(d), icon: icon(d.name) }]));
   /** Kinds that were asked for and can not be read yet: that they are not here is no mistake of its own. */
   let unread = false;
   const fields: Fields = new Map([...known].map(([k, s]) => [k, new Set(s.properties.map((p) => p.name!))]));
@@ -38,7 +41,7 @@ export function plan(source: string, list: Proposal[]): Plan {
     try {
       const t = treeOf(p.text);
       const c = t[0] === 'SHAPE' ? shapeChange(t, known) : 'A shape begins with SHAPE';
-      if (typeof c === 'string') { if (!/is like that already/.test(c)) (unread = true), out.errors.push(`shape: ${c}`); continue; }
+      if (typeof c === 'string') { if (!SAME.test(c)) (unread = true), out.errors.push(`shape: ${c}`); continue; }
       const now = new Set([...(fields.get(c.name) ?? []), ...c.add.map((f) => f.name)]);
       fields.set(c.name, now);
       known.set(c.name, { ...(c.had ?? { name: c.name, cls: c.name, parents: [], abstract: false }), properties: [...now].map((name) => ({ path: name, name })) });
@@ -130,7 +133,8 @@ export async function use(source: string, it: Plan, model: string): Promise<Done
   if (!(await sureAll(source, first, by))) return { failed: true, text: 'Nothing was changed' };
   for (const t of it.shapes) {
     const no = await patient(() => change(source, '', 'shape', t, true));
-    if (no) return end(no);
+    // Somebody made it the same meanwhile: that is what was wanted.
+    if (no && !SAME.test(no)) return end(no);
     const name = textOf(t, 'NAME')!;
     const wanted = t[3].filter((c) => c[0] === 'PROPERTY' || c[0] === 'RELATION').map((c) => textOf(c, 'NAME')!);
     if (!(await until(() => { const d = kindsAt(source).find((k) => k.name === name); return Boolean(d && wanted.every((w) => d.fields.some((f) => f.name === w))); }))) return end(`The kind ${name} was sent and is not here yet. Try the rest once more in a moment`);

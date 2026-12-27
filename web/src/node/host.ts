@@ -37,7 +37,8 @@ interface Config { values: { public_origins?: string[]; multi_user_config?: { tl
 const configOf = ({ rpc }: Own) => rpc.call('runtime.config') as Promise<Config>;
 const isLocal = (origin: string): boolean => { try { return LOCAL.test(new URL(origin).hostname); } catch { return false; } };
 const port = (o: Own): string => new URL(o.rpc.url).port;
-const others = (c: Config): string | undefined => c.values.public_origins?.find((x) => !isLocal(x));
+/** The one others use is sealed; the plain ones beside it are this computer's own (`setAddress`). */
+const others = (c: Config): string | undefined => c.values.public_origins?.find((x) => x.startsWith('https:'));
 
 // ---- where it can be reached ----
 
@@ -180,7 +181,7 @@ async function host(o: Own): Promise<Row> {
   say(config.restartPending, 'A change waits: it counts when the node starts again.', 'Runtime');
   say(on && !address && policy.signup !== 'no_one', 'People may join, and only programs on this computer can reach this node. Give it an address.', 'Reach');
   say(tls && !config.values.public_origins?.length, 'The node seals its line itself and has no address set. Nobody can sign in this way, you neither.', 'Reach');
-  say(Boolean(config.values.public_origins?.length) && !config.values.public_origins!.some((x) => { try { return isLocal(x) && new URL(x).port === port(o); } catch { return false; } }), 'The address does not cover this computer any more: a page in your own browser can not sign in. Save the address again.', 'Reach');
+  say(Boolean(config.values.public_origins?.length) && !config.values.public_origins!.some((x) => { try { return x.startsWith('http:') && isLocal(x) && new URL(x).port === port(o); } catch { return false; } }), 'The address does not cover this computer any more: a page in your own browser can not sign in. Save the address again.', 'Reach');
   say(good === false, `The last check of the address failed. ${last?.words ?? ''}`, 'Reach');
   say(policy.maxTenants !== null && policy.maxTenants !== undefined && active.length >= policy.maxTenants, 'It is full: nobody new gets in.', 'Policy');
   say(on && free === false && !rates.length, 'Guests are to pay, and there are no prices.', 'Hosting');

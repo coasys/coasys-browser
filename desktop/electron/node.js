@@ -16,6 +16,7 @@ import { startCustody, superviseCustody } from './we/custodySidecar.js';
 import { executorSpawnEnv } from './we/ipcSender.js';
 import { opened, room } from './care.js';
 import { meter } from './load.js';
+import { pageOpener } from './pageOpener.js';
 
 const free = (port) => new Promise((ok) => {
   const s = net.createServer();
@@ -52,10 +53,11 @@ export class Node {
   #over = false;
   /** The keeper of the person's master key, beside the node while it runs (We's `custodySidecar.js`). */
   #custody;
+  #pages;
 
   /** `secret()` answers the passphrase, `tell` is called with every new state. */
-  constructor({ folder, bin, empty, keeper, version, universe, secret, tell, holochain = true, extra = {} }) {
-    Object.assign(this, { folder, bin, empty, keeper, executor: version, universe, secret, tell, holochain, extra });
+  constructor({ folder, bin, empty, keeper, version, universe, secret, tell, holochain = true, extra = {}, browse = () => {} }) {
+    Object.assign(this, { folder, bin, empty, keeper, executor: version, universe, secret, tell, holochain, extra, browse });
   }
   #set(phase, words = '', lines = []) {
     this.state = { ...this.state, phase, words, lines };
@@ -104,6 +106,8 @@ export class Node {
     const had = this.#custody;
     this.#custody = undefined;
     this.onKeeper?.(false);
+    this.#pages?.close();
+    this.#pages = undefined;
     await had?.stop();
   }
   /**
@@ -113,7 +117,10 @@ export class Node {
   #keep(port, credential) {
     if (!existsSync(this.keeper)) return;
     const log = this.#log;
-    const baseEnv = { ...cleanEnv(), DBUS_SESSION_BUS_ADDRESS: 'disabled:' };
+    const clean = cleanEnv();
+    this.#pages?.close();
+    this.#pages = pageOpener({ dir: path.join(this.folder.root, 'pages'), universe: this.universe, open: this.browse, env: clean, log: (l) => log?.host('warn', l) });
+    const baseEnv = { ...clean, ...this.#pages.env, DBUS_SESSION_BUS_ADDRESS: 'disabled:' };
     this.#custody = superviseCustody({
       log: (l) => log?.host('warn', l),
       start: ({ onExit }) => startCustody({ binary: this.keeper, executorPort: port, universe: this.universe, credential, baseEnv, dir: this.folder.custody, log: (l) => log?.host('info', l), onExit }),

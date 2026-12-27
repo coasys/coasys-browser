@@ -8,6 +8,6 @@
 - `crates/we-expr`: see `NOTICE.md` there.
 - The identity window (`desktop/identity`) is built from We's `packages/identity-portal`, `@we/themes` and `@we/tokens` (MIT, as above), at the commit in
   `scripts/setup.sh`. `web/src/ad4m/coasys.json` is made from We's own classes.
-- The package brings along `ad4m-custody` of coasys/ad4m (CAL-1.0), built from the commit in `desktop/executor.json`, unchanged.
+- The package brings along `ad4m-custody` of coasys/ad4m (CAL-1.0), built from the commit in `desktop/executor.json` (`keeper`), unchanged.
 - The package brings along the executor of coasys/ad4m (CAL-1.0), as AD4M's CI built it, at the commit in
   `desktop/executor.json`, unchanged.

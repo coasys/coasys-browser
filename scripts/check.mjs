@@ -92,7 +92,8 @@ await page.goto(`http://127.0.0.1:${process.env.PORT ?? 4177}/`);
 await settle(800);
 await page.evaluate(() => {
   const prop = (name, value) => `PROP ( NAME ${name}, VALUE ${JSON.stringify(value)} )`;
-  const bad = [prop('onclick', 'window.harm=1'), prop('onmouseover', 'window.harm=1'), prop('innerHTML', '<img src=x onerror="window.harm=1">'), prop('srcdoc', '<script>parent.harm=1</script>'), prop('data-bad', 'yes')].join(', ');
+  const bad = [prop('onclick', 'window.harm=1'), prop('onmouseover', 'window.harm=1'), prop('innerHTML', '<img src=x onerror="window.harm=1">'), prop('srcdoc', '<script>parent.harm=1</script>'), 'PROP ( NAME styles, OBJECT ( ENTRY ( NAME background, VALUE "url(http://127.0.0.1:9/reached)" ), ENTRY ( NAME color, VALUE "rgb(1, 2, 3)" ) ) )', prop('data-bad', 'yes')].join(', ');
+  const names = [prop('class', 'frame'), prop('id', 'app'), prop('contenteditable', 'true')].join(', ');
   window.browser.engine.addView('polls', `VIEW
   FORMAT 1
   USES ( PREFIX we, ADDRESS builtin:we )
@@ -100,7 +101,7 @@ await page.evaluate(() => {
   BODY
     we:Column ( ${bad}, TEXT "column" )
     we:text ( ${bad}, TEXT "element" )
-    html:div ( ${bad}, TEXT "native" )
+    html:div ( ${bad}, ${names}, TEXT "native" )
     html:a ( ${prop('href', 'java\tscript:window.harm=1')}, ${prop('data-link', 'yes')}, TEXT "link" )
     we:link ( ${prop('href', 'java\tscript:window.harm=1')}, ${prop('data-link', 'yes')}, TEXT "we link" )
     html:a ( ${prop('href', 'https://coasys.org/')}, ${prop('data-good', 'yes')}, TEXT "good" )`);
@@ -111,6 +112,8 @@ for (const mode of ['Data', 'Template']) { await bar(mode).click(); await settle
 for (const text of ['column', 'element', 'native', 'link', 'we link']) await inFrame.getByText(text, { exact: true }).first().click({ timeout: 3000 });
 await page.waitForTimeout(400);
 ok('a view brings no code: no handler text, no markup, no address that is code', (await page.evaluate(() => window.harm)) === undefined && (await inFrame.locator('img, script, iframe').count()) === 0 && (await at()) === 'home > circle|Poll', await inFrame.innerHTML());
+const native = inFrame.locator('div[data-bad]', { hasText: 'native' });
+ok('a native element is given names of the list only, and a style that asks for nothing', (await native.evaluate((e) => e.getAttributeNames().sort().join())) === 'data-bad,style' && (await native.getAttribute('style')).trim() === 'color: rgb(1, 2, 3);', await native.evaluate((e) => e.outerHTML));
 ok('an address that is one stays', (await inFrame.locator('[data-good]').getAttribute('href')) === 'https://coasys.org/');
 ok('and it did not take the content policy to stop that', (await page.evaluate(() => window.stopped.length)) === 0, await page.evaluate(() => window.stopped.join()));
 const inline = await page.evaluate(() => { const s = document.createElement('script'); s.textContent = 'window.harm = 1'; document.body.append(s); return [window.harm, window.stopped.length]; });

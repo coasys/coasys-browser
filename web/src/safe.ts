@@ -6,7 +6,13 @@
 /** Names that would make text into markup or code, on any element. */
 const NEVER = new Set(['innerhtml', 'outerhtml', 'srcdoc', 'constructor', 'prototype', '__proto__', 'ref']);
 /** Names whose value is an address, or a list of them. */
-const ADDRESS = new Set(['src', 'srcs', 'srcset', 'href', 'xlink:href', 'action', 'formaction', 'poster', 'image', 'thumbnail', 'background', 'data', 'ping', 'cite', 'url']);
+const ADDRESS = new Set(['src', 'srcs', 'srcset', 'href', 'xlink:href', 'action', 'formaction', 'poster', 'image', 'thumbnail', 'data', 'ping', 'cite', 'url']);
+/** What a native element may be given, beside `data-` and `aria-` names. No `class` and no `id`: the page finds its own by them. */
+const NATIVE = new Set(['href', 'target', 'rel', 'download', 'src', 'srcset', 'sizes', 'alt', 'width', 'height', 'loading', 'title', 'role', 'tabindex', 'dir', 'lang', 'hidden', 'for', 'start', 'reversed', 'value', 'style', 'styles']);
+export const nativeName = (name: string): boolean => NATIVE.has(name.toLowerCase()) || /^(data|aria)-[\w.-]+$/i.test(name);
+/** Names whose value We's components write into a style, and those that hold styles by name. */
+const STYLED = /^(bg|background|border|mask|cursor|filter|backdrop|list-?style|clip-?path|fill|stroke)/i;
+const STYLES = /^(styles?|\w+(Styles?|Props))$/;
 const SCHEMES = new Set(['http:', 'https:', 'blob:', 'mailto:']);
 
 /** Read as the browser reads it, which leaves out tabs and line ends before it looks for the scheme. */
@@ -36,31 +42,51 @@ export function addressesIn(style: string): string[] | undefined {
   return [...found, ...texts].map((m) => m[1] ?? m[2] ?? m[3] ?? '');
 }
 
+/** A picture in a style is asked for with nobody pressing anything: from the web, not from this machine or the one beside it. */
+function safeStyle(style: string, base = location.href): boolean {
+  return addressesIn(style)?.every((a) => safeAddress(a, base) && (new URL(a, base).protocol !== 'http:' || new URL(a, base).origin === new URL(base).origin)) ?? false;
+}
+/** The addresses of a `srcset`, cut as the HTML standard says: one ends at a space, or with a comma at its end. */
+function picturesIn(set: string): string[] {
+  const found: string[] = [];
+  for (let rest = set; (rest = rest.replace(/^[\s,]+/, '')); ) {
+    const [url] = /^\S+/.exec(rest)!;
+    found.push(url.replace(/,+$/, ''));
+    rest = rest.slice(url.length);
+    // What says its size goes to the next comma outside of brackets.
+    if (!url.endsWith(',')) rest = rest.replace(/^(\([^)]*\)?|[^,(])*/, '');
+  }
+  return found;
+}
+
 /** A name no element is given, whatever its value is: not to set it and not to take it away. */
 export const barred = (name: string, value: unknown): boolean => NEVER.has(name.toLowerCase()) || (/^on/i.test(name) && value !== undefined && typeof value !== 'function');
 
 /** The value of a name as it may be set, or undefined when it may not. Handlers are functions by now, made by the host. */
-export function safe(name: string, value: unknown, base?: string): unknown {
+export function safe(name: string, value: unknown, base?: string, styled = false): unknown {
   const key = name.toLowerCase();
   if (barred(name, value)) return undefined;
+  styled ||= STYLES.test(name);
   if (typeof value === 'string') {
+    if (styled || STYLED.test(key)) return safeStyle(value, base) ? value : undefined;
     if (!ADDRESS.has(key)) return value;
-    // A list of pictures by size: each has its address first.
-    const all = key === 'srcset' ? value.split(/,\s+/).map((s) => s.trim().split(/\s+/)[0]) : [value];
+    const all = key === 'srcset' ? picturesIn(value) : [value];
     return all.every((a) => safeAddress(a, base)) ? value : undefined;
   }
   if (Array.isArray(value)) {
-    const now = value.map((v) => (typeof v === 'string' ? safe(name, v, base) : inside(v, base)));
+    const now = value.map((v) => (typeof v === 'string' ? safe(name, v, base, styled) : inside(v, base, styled)));
     return now.every((v, i) => v === value[i]) ? value : now.filter((v) => v !== undefined);
   }
-  return inside(value, base);
+  return inside(value, base, styled);
 }
 
 /** The same for what an object holds: the entries of a menu have addresses too. What is all right stays the same object. */
-function inside(value: unknown, base?: string): unknown {
-  if (value === null || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return Array.isArray(value) ? safe('', value, base) : value;
+function inside(value: unknown, base?: string, styled = false): unknown {
+  if (value === null || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return Array.isArray(value) ? safe('', value, base, styled) : value;
   const entries = Object.entries(value);
-  // In data a name like `action` or `data` is a word of its own: only what is always an address is looked at.
-  const now = entries.map(([k, v]): [string, unknown] => [k, ['action', 'data', 'background', 'ref'].includes(k) && typeof v === 'string' ? v : safe(k, v, base)]);
+  // In data a name like `action` or `data` is a word of its own, `topic:edit`: there only what would run or load is no word.
+  const now = entries.map(([k, v]): [string, unknown] => [k, WORDS.has(k) && typeof v === 'string' ? (k === 'ref' || !LOADS.test(v.replace(/[\0-\x20]/g, '')) || safeAddress(v, base) ? v : undefined) : safe(k, v, base, styled)]);
   return now.every(([, v], i) => v === entries[i][1]) ? value : Object.fromEntries(now.filter(([, v]) => v !== undefined));
 }
+const WORDS = new Set(['action', 'data', 'ref']);
+const LOADS = /^(javascript|vbscript|data|file|blob|filesystem):/i;

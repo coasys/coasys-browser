@@ -11,7 +11,7 @@ import { batch, createContext, createEffect, createMemo, createSignal, For, type
 import { Dynamic, insert } from 'solid-js/web';
 
 import { cleanBlocks } from './blocks';
-import { barred, safe } from './safe';
+import { barred, nativeName, safe } from './safe';
 
 type Props = Record<string, unknown>;
 interface NodeJson { type?: string; props?: Props; kids?: number[]; on?: Record<string, number>; slot?: string; text?: string }
@@ -213,7 +213,7 @@ function element(cell: Cell, type: string, ctx: Ctx): JSX.Element {
 }
 
 function set(el: HTMLElement & Props, custom: boolean, key: string, asked: unknown): void {
-  if (barred(key, asked)) return;
+  if (barred(key, asked) || (!custom && !nativeName(key))) return;
   // An address it may not have: then it has none.
   const value = safe(key, asked);
   if (key === 'styles' || key === 'style') {

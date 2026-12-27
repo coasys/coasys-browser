@@ -6,6 +6,7 @@
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { counter, launch, poll } from './lib.mjs';
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
 const web = new URL('../web/', import.meta.url).pathname;
@@ -28,6 +29,18 @@ const link = async () => { await page.goto('about:blank'); await page.goto(`${ba
 const says = () => page.locator('.ad4m .open').textContent();
 const kept = () => page.evaluate(() => JSON.stringify([{ ...sessionStorage }, { ...localStorage }]));
 
+const sent = (await fetch(base)).headers.get('content-security-policy') ?? '';
+const written = /Content-Security-Policy" content="([^"]*)"/.exec(readFileSync(`${web}index.html`, 'utf8'))[1];
+ok('the content policy comes with the page as a header too, with nobody around it', sent === `${written}; frame-ancestors 'none'`, sent);
+// Another page that holds this one in a frame, to have "Connect to it" pressed through something else.
+const other = createServer((_, r) => r.writeHead(200, { 'content-type': 'text/html' }).end(`<iframe src="${base}/#ad4m=${world.url}&token=x" width="900" height="600"></iframe>`)).listen(0, '127.0.0.1');
+await poll(() => other.listening);
+await page.goto(`http://127.0.0.1:${other.address().port}/`);
+await page.waitForTimeout(1500);
+const held = page.frames()[1];
+ok('no other page can hold it in a frame', !held || (await held.evaluate(() => document.querySelectorAll('.ad4m').length).catch(() => 0)) === 0, held?.url());
+other.close();
+errors.length = 0;
 await link();
 await page.waitForSelector('.ad4m .link:visible', { timeout: 4000 }).catch(() => {});
 ok('a link that names a node is asked about, by the machine it names', (await page.locator('.ad4m .link').isVisible()) && (await page.locator('.ad4m .link b').textContent()) === new URL(world.url).host);

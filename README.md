@@ -85,6 +85,7 @@ reads go over a socket that lets nothing else through (`reader.ts`), and writes 
 keeps the page's own code honest, and binds nobody else.
 
 A view can not bring code: `web/src/safe.ts` says what it may put on an element, and the page has a content policy (`web/index.html`).
+The preview server sends it as a header too, with `frame-ancestors 'none'`: whoever serves the page elsewhere has to do the same (`web/vite.config.ts`).
 Pictures may come from any address, so a record with a picture tells its server that somebody looks.
 
 The build for the checks (`scripts/serve.sh`, `VITE_CHECKS=1`, in `web/dist-checks`) is another one: it does not ask, keeps the token

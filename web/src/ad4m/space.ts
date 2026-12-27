@@ -28,6 +28,8 @@ export const WHOLE = 1000;
 const TOGETHER = 200;
 /** What nobody looked at for so long is let go, and after that the whole space rests: it is not watched any more. */
 export const REST = { after: 3 * 60_000 };
+/** A question that failed is asked again when somebody still looks: after the first rest, and each time after twice as long. */
+export const RETRY = { first: 2000, most: 60_000 };
 /** Questions and tied groups that are kept, the last ones that were asked. */
 const KEEP = 40;
 /** The group of the people in a space, and before the address of a node: who is there now. */
@@ -96,9 +98,13 @@ export class Ad4mSpace implements PageSource {
   private dropped = new Set<string>();
   private wanted = new Set<string>();
   private unsorted = new Set<string>();
+  /** Those a question went out for and no answer came. */
+  private asking = new Set<string>();
   /** Questions under way, and whether each was asked again meanwhile. */
   private busy = new Map<string, boolean>();
   private problems = new Map<string, string>();
+  /** How often each of these failed one after the other, and when it may be asked again. */
+  private waits = new Map<string, { times: number; timer: ReturnType<typeof setTimeout> }>();
   /** Creates nobody knows the end of, from before they are sent: the same one again has the same id, so there can not be two of it. */
   private unsure = new Map<string, { id: string; lost: boolean; going?: Promise<unknown> }>();
   private log = new Log();
@@ -129,6 +135,7 @@ export class Ad4mSpace implements PageSource {
     clearTimeout(this.seen.timer);
     clearTimeout(this.telling);
     clearInterval(this.membersTimer);
+    this.relieve();
     this.presence?.stop();
   }
 
@@ -508,26 +515,50 @@ export class Ad4mSpace implements PageSource {
   // ---- asking ----
 
   /** One call at a time per question. What it changed is told afterwards, never while the port is being asked. */
-  private ask(key: string, work: () => Promise<void>): void {
+  private ask(key: string, work: () => Promise<void>, retry?: () => void): void {
     if (this.busy.has(key)) return void this.busy.set(key, true);
     this.busy.set(key, false);
     void Promise.resolve()
       .then(work)
       .then(
-        () => void this.problems.delete(key),
+        () => {
+          this.problems.delete(key);
+          clearTimeout(this.waits.get(key)?.timer);
+          this.waits.delete(key);
+        },
         (e: unknown) => {
           const why = e instanceof Error ? e.message : String(e);
           console.warn(`AD4M, ${this.handle.name}, ${key}: ${why}`);
           this.problems.set(key, why.slice(0, 200));
+          this.wait(key, retry);
         },
       )
       .then(() => {
         const again = this.busy.get(key);
         this.busy.delete(key);
         // What came back may be older than the change that made somebody ask again.
-        if (again) this.ask(key, work);
+        if (again) this.ask(key, work, retry);
         this.tell();
       });
+  }
+
+  /** Until then the problem stands, and nobody who looks asks. Then whoever looks does. */
+  private wait(key: string, retry?: () => void): void {
+    const times = this.waits.get(key)?.times ?? 0;
+    clearTimeout(this.waits.get(key)?.timer);
+    const timer = setTimeout(() => {
+      if (!this.problems.delete(key)) return;
+      retry?.();
+      this.log.push({ address: '' });
+      this.tell();
+    }, Math.min(RETRY.most, RETRY.first * 2 ** times));
+    this.waits.set(key, { times: times + 1, timer });
+  }
+  /** The line is another, or nobody is here: no rest of before counts. */
+  private relieve(): void {
+    for (const { timer } of this.waits.values()) clearTimeout(timer);
+    this.waits.clear();
+    this.problems.clear();
   }
 
   /** Answers that come together are told together: each telling lays the page out again. */
@@ -565,17 +596,27 @@ export class Ad4mSpace implements PageSource {
       this.offers = new Offers(new Map([...this.groups].map(([name, g]) => [name, g.shape])));
       this.shapesRead = read;
       this.tied.clear();
-      if (this.handle.sharedUrl && this.canWrite) this.ask('carries', async () => void (this.offers!.carries = await this.writer!.carries(this.handle.uuid)));
+      if (this.handle.sharedUrl && this.canWrite) this.askCarries();
       // A record that had no shape may have one now, and views may have asked for a shape that was not here.
       for (const r of this.records.values()) if (!r.tree) r.stale = true;
       for (const name of this.groups.keys()) this.log.push({ address: name });
     });
   }
 
+  private askCarries(): void {
+    this.ask('carries', async () => void (this.offers!.carries = await this.writer!.carries(this.handle.uuid)), () => this.askCarries());
+  }
+
   private count(g: Group): void {
+    if (this.problems.has(`${g.name} count`)) return;
     g.staleCount = false;
     this.ask(`${g.name} count`, async () => {
-      g.count = (await this.reader.query(this.handle.uuid, g.shape.cls, { limit: 0, count: true })).total ?? 0;
+      try {
+        g.count = (await this.reader.query(this.handle.uuid, g.shape.cls, { limit: 0, count: true })).total ?? 0;
+      } catch (e) {
+        g.staleCount = true;
+        throw e;
+      }
     });
   }
 
@@ -679,6 +720,7 @@ export class Ad4mSpace implements PageSource {
       const ids = [...this.wanted];
       this.wanted.clear();
       if (!ids.length) return;
+      for (const id of ids) this.asking.add(id);
       // Which shape one has is known, unless that may be what changed.
       const of = (id: string) => { const r = this.records.get(id); return r?.tree && !this.unsorted.has(id) ? String(r.tree[3][0][1]) : undefined; };
       const ask = ids.filter((id) => !of(id));
@@ -697,6 +739,10 @@ export class Ad4mSpace implements PageSource {
           for (const id of of) this.keep(id, got.has(id) ? this.toTree(g, got.get(id)!) : null);
         }),
       );
+      for (const id of ids) this.asking.delete(id);
+    }, () => {
+      for (const id of this.asking) if (this.records.has(id)) this.records.get(id)!.stale = true;
+      this.asking.clear();
     });
   }
 
@@ -727,8 +773,9 @@ export class Ad4mSpace implements PageSource {
   private lookAgain = (): void => {
     const { links, all } = this.seen;
     this.seen = { links: [], all: false, timer: 0 };
-    const failed = this.problems.size > 0;
-    this.problems.clear();
+    const failed = all && this.problems.size > 0;
+    // Otherwise each problem has its own time: a busy space would ask for it again with every change.
+    if (all) this.relieve();
     // Of what came meanwhile nobody knows: whoever looks again gets all of it again.
     if (all) this.unknown();
     if (all || links.some(ofShape)) this.shapesNow++;
@@ -830,6 +877,7 @@ export class Ad4mSpace implements PageSource {
   }
   /** Nobody is here. The next one who asks finds it as at the start. */
   private rest(): void {
+    this.relieve();
     this.unwatch?.();
     this.unwatch = undefined;
     this.groups = this.offers = undefined;

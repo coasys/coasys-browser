@@ -21,6 +21,8 @@ export class Executor {
   rows = new Map<string, Row & { cls: string }>();
   asked: { cls: string; query: Query }[] = [];
   classes = 0;
+  /** No question is answered. */
+  silent = false;
   /** Rows that went over the line. */
   sent = 0;
   writes: Record<string, unknown>[] = [];
@@ -56,13 +58,14 @@ export class Executor {
       shapes: async () => (await this.shapesWait, this.shapes),
       query: async (_, cls, query) => {
         this.asked.push({ cls, query: query as Query });
+        if (this.silent) throw new Error('timeout');
         const q = JSON.parse(JSON.stringify(query)) as Query;
         let rows = [...this.rows.values()].filter((r) => r.cls === cls && this.fits(r, q.where ?? {}));
         if (q.parent) { const { id, predicate } = q.parent; rows = rows.filter((r) => (this.rows.get(id)?.[predicate.slice(NS.length)] as string[] | undefined)?.includes(r.id)); }
         for (const [key, dir] of [...(q.order ?? [])].reverse()) rows.sort((a, b) => { const [x, y] = [a, b].map((r) => String(r[key === 'timestamp' ? 'createdAt' : key] ?? '')); return (x < y ? -1 : x > y ? 1 : 0) * (dir === 'DESC' ? -1 : 1); });
         return { rows: rows.slice(q.offset ?? 0, (q.offset ?? 0) + (q.limit ?? Infinity)).map((r) => (this.sent++, q.properties ? { id: r.id } : { ...r })), total: rows.length };
       },
-      classesOf: async (_, ids) => (this.classes++, Object.fromEntries(ids.map((i) => [i, this.rows.has(i) ? [this.rows.get(i)!.cls] : []]))),
+      classesOf: async (_, ids) => { if (this.silent) throw new Error('timeout'); return (this.classes++, Object.fromEntries(ids.map((i) => [i, this.rows.has(i) ? [this.rows.get(i)!.cls] : []]))); },
       watch: (_, seen) => (this.seen.add(seen), () => this.seen.delete(seen)),
       onGap: (missed) => (this.gaps.add(missed), () => this.gaps.delete(missed)),
       renew: () => {},

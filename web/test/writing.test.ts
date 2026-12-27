@@ -132,7 +132,7 @@ test('while the shapes may be others nothing is sent, until the new ones are the
   fail(new Error('timeout'));
   await settle();
   refusedNow('they could not be read');
-  x.tell('sh', 'x', 'y');
+  x.gap();
   await settle(LOOK);
   refusedNow('the failure was forgotten, the shapes are as old as before');
   x.shapesWait = undefined;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { queryOf } from '../src/ad4m/ask';
-import { WHOLE } from '../src/ad4m/space';
+import { RETRY, WHOLE } from '../src/ad4m/space';
 import { node as n, page, part, textOf, type Tree } from '../src/tree';
 import { Executor, has, ids, settle, SHAPES } from './executor';
 
@@ -82,4 +82,48 @@ test('records tied to one: by its list, or by a field of theirs', async () => {
   assert.deepEqual(ids(await answer(x, 'in:Comment.topic=roof', page(0, 5))), ['c']);
   const none = await answer(x, 'Person', tie('LIST', 'nothing'));
   assert.equal(part(none, 'LEFT')![3][0][1], 'tie');
+});
+
+test('a question that failed is asked again by itself, after a rest that grows', async () => {
+  const x = new Executor();
+  x.put('Topic', 'a', { title: 'A' }, true);
+  const was = { ...RETRY };
+  Object.assign(RETRY, { first: 40, most: 100 });
+  try {
+    x.silent = true;
+    // Somebody looks, and again whenever they are told that something changed, as the page does.
+    let told = 0;
+    let since = 0;
+    const look = () => {
+      if (x.told !== told) {
+        told = x.told;
+        const [next, list] = x.space.changes(since);
+        since = next;
+        if (!list.length) return;
+      }
+      for (const address of ['', 'Topic', 'a']) x.space.open(address);
+    };
+    look();
+    const eye = setInterval(look, 2);
+    await settle(30);
+    assert.ok(has(x.space.open('Topic'), 'REFUSAL'));
+    const early = x.asked.length;
+    await settle(600);
+    const asked = x.asked.length;
+    // Four questions, a count of each shape and the answer: after 40, 120, 220, 320, … and not at every look.
+    assert.ok(asked > early && asked <= 4 * 9, `asked ${asked} times`);
+    x.silent = false;
+    await settle(250);
+    clearInterval(eye);
+    assert.deepEqual(ids(x.space.open('Topic')), ['a']);
+    assert.equal(textOf(x.space.open('')![3].find((g) => textOf(g, 'NAME') === 'Topic')!, 'COUNT'), '1');
+    assert.equal(textOf(x.space.open('a')!, 'title'), 'A');
+    // Nobody looks: nothing is asked for.
+    const quiet = x.asked.length;
+    await settle(250);
+    assert.equal(x.asked.length, quiet);
+  } finally {
+    Object.assign(RETRY, was);
+    x.space.dispose();
+  }
 });

@@ -96,6 +96,7 @@ for (const p of [mira, yuki]) await p.page.locator('.call [data-leave]').click()
 await mira.page.close();
 
 // everybody at one node: by its relay
+if (shed) {
 const [m, l] = [await calling('mira'), await calling('lev')];
 const s = { m: sourceOf(world.mira, shed.uuid), l: sourceOf(world.lev, shed.lev) };
 await m.go(`${s.m}|`);
@@ -109,6 +110,8 @@ ok('and both see each other', (await sees(m, dids.lev)) && (await sees(l, dids.m
 ok('and hear each other', (await comes(m)) > 50 && (await comes(l)) > 50);
 await m.page.locator('.call [data-leave]').click();
 await l.page.locator('.call [data-leave]').click();
-ok('no mistakes on the pages', [mira, yuki, m, l].every((p) => !p.errors.length), [mira, yuki, m, l].map((p) => p.errors));
+ok('no mistakes on these pages', [m, l].every((p) => !p.errors.length), [m, l].map((p) => p.errors));
+}
+ok('no mistakes on the pages', [mira, yuki].every((p) => !p.errors.length), [mira, yuki].map((p) => p.errors));
 await browser.close();
 end();

@@ -218,7 +218,7 @@ ok('for who can not see it: a grid with a name, rows with their depth, heads tha
 // ---- a kind that says it is a list ----
 await page.evaluate((x) => window.browser.world.hold('ledger', x), crowd('ledger', 9).replace('ARRANGE ( MODE grow,', 'ARRANGE ( SHOW list, MODE grow,').replace('NAME hours, TYPE number', 'NAME hours, TYPE number, COLUMN 1'));
 await p.go('ledger|', 'ledger|Job');
-ok('the kind can say that it is shown as a list at first, and which column is the first', (await page.locator('.frame.current .listing').count()) === 1);
+ok('the kind can say that it is shown as a list at first, and which column is the first', (await page.locator('.frame.current .listing').count()) === 1 && /^name\s+hours\s+state/i.test((await page.locator('.frame.current .list-cols').innerText()).trim()), await page.locator('.frame.current .list-cols').innerText());
 await t.mode('data');
 await p.go('ledger|');
 await p.go('ledger|', 'ledger|Job');

@@ -83,7 +83,7 @@ if (hall) {
   const states = await page.locator('.sift select[name=state] option').allInnerTexts();
   await page.locator('.sift select[name=state]').selectOption('under way');
   await page.waitForTimeout(700);
-  ok('filtered by it over what came', /^1 of \d+$/.test(await count()) && (await rows()).map((r) => r.name).join() === 'Soup for Saturday', [states, await count()]);
+  ok('filtered by it over what came', /^\d of \d+$/.test(await count()) && (await rows()).every((r) => /under way/.test(r.text)) && (await rows()).some((r) => r.name === 'Soup for Saturday'), [states, await count()]);
   await p.shot('state');
 }
 ok('no errors in the page', !p.errors.length, p.errors);

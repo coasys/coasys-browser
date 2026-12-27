@@ -109,6 +109,20 @@ Pictures may come from any address, so a record with a picture tells its server 
 The build for the checks (`scripts/serve.sh`, `VITE_CHECKS=1`, in `web/dist-checks`) is another one: it does not ask, keeps the token
 for the tab, and can be looked into from outside (`window.browser`). `start.sh` serves the build for people.
 
+## Connections
+
+A kind may say that its records connect two others: `CONNECTS ( FROM source, TO target, WORDS label )`, with the names of its fields
+(`vocab.rs`). On AD4M that is read from the anchors of We's `Relationship`. Such a record stands nowhere: `ties.ts` draws it as a line with
+its words and an arrow. The relations a shape declares are drawn too, quietly. Press a line to read it, write its words or take it away.
+Pull the dot at the lower edge of a card to another card, or choose one and press Connect: the relations their shapes have come first, then
+one's own words. Where a space has no kind for that, About says so. `connect.ts` asks the CAN for all of it.
+
+## Moving
+
+Who moves one thing moves that thing and what hangs on it. Nobody else goes anywhere: not in between, not when it is let go, not with the
+next record and not when one comes back. It lands where the hand lets go, or at the nearest place where it covers nobody. How a level stood
+is kept on this device for each size of the window and each way to arrange it. Only Tidy up, or another way to arrange it, lays it out again.
+
 ## Writing, with no form
 
 What can be done comes from the `CAN` of the node, made from the space's shapes and what the caller may do (`web/src/ad4m/can.ts`).
@@ -194,8 +208,32 @@ gives the default, the level changes it for all, and I change it for me.
 - **New** is what was made since I was here last. What is older and comes late says nothing. Five and more at once are one line.
 - What belongs to something that is not here yet waits, and is counted.
 
-The first level is mine: me in the middle, and my places where I put them, in three sizes. The app gives each a place once. After that a new one
-waits at the edge until I place it. What is only there to be looked at is in "Examples".
+## Home
+
+The first level is a landscape (`land.ts` says where everything stands, `home.ts` draws it). One line crosses it. Below it is my own
+ground with the places only I am in, beyond it are the shared ones. How far away a place is is how big it is, and that is set by hand and
+kept on this device; there is no other size. A place that is moved moves alone: dropped onto another one it is the one that was dropped that
+goes to the next free spot. With more places than the window holds the land goes on, and one scrolls.
+
+- **Over the line** nothing happens without a question. Mine pulled beyond it: "Share it" is three calls of the node (a link language from a
+  template, the language published, the space published with it), and the question says so. Shared pulled to my side: it can not become only mine;
+  "Keep it close" or put it back. The line has a lip, so nothing crosses by a slip of the hand.
+- **The card** of a place that is lit has what is known of it, "Nearer" and "Further" for who can not drag, the link, and what the node offers.
+- **From outside** a space is asked three small questions, and none for its content: its own record (We's `Space`: a sentence, a hue, a picture, a cover),
+  who is in it, and whether somebody is in a call. What it does not say is not there.
+- A node on another machine is named on the chip, by a dashed line under the shore and on the cards.
+- What is only there to be looked at is in "Examples", far away.
+
+## Canvas or list
+
+Every level with things in it can be a list too (`things.ts` for what is in it, `listing.ts` draws it). Which one is kept for me and by level; a kind may say
+`ARRANGE ( SHOW list )`. Rows and columns are made from the description of the kind: its state, then up to three fields (`COLUMN 1` on a field puts it first), then who
+and when. What hangs on a thing (`FOLLOW`, or a field that names one of the same kind) opens under it. Only rows that can be seen are drawn, and 60 at
+a time are asked for.
+
+The filter (`sift.ts`, or `/`) is one for both. On the canvas what does not fit fades and nothing moves, in the list it is left out; "12 of 340" is
+always said, and nobody finds it still on when they come back. It goes to the source as a question. What a source does not answer (`LEFT`), and the state of a flow,
+is worked out here over 1,000 records at most, and then it says "in the 1,000 newest".
 
 ## What a button does
 
@@ -216,7 +254,7 @@ it scrolls what is under it, and Ctrl+wheel or a pinch still moves the camera.
 ## Check and measure
 
     cargo test; node scripts/units.mjs
-    scripts/serve.sh; node scripts/check.mjs; node scripts/check-places.mjs; node scripts/check-look.mjs; scripts/serve.sh stop      # serves the build for the checks
+    scripts/serve.sh; for c in '' -places -look -home -list; do node scripts/check$c.mjs; done; scripts/serve.sh stop      # serves the build for the checks
     node scripts/check-harm.mjs                                   # content of others that means harm, with the content policy and without
     node scripts/measure.mjs --rounds=2 "--case=5 live=live=5&tick=250"
     node scripts/treecost.mjs
@@ -226,9 +264,11 @@ With a real executor, a throwaway one with its own data (`AD4M_WORLD` is an empt
     export AD4M_WORLD=/tmp/ad4m-world
     AD4M_EXECUTOR=/path/to/ad4m-executor node scripts/ad4m-world.mjs start    # 688 records in three spaces, AD4M_BIG=n for more
     node scripts/check-ad4m.mjs
+    node scripts/check-share.mjs                                  # sharing a space from the home, joining, leaving
     node scripts/world-write.mjs                                  # once: spaces for writing and talking
     node scripts/world-places.mjs                                 # once: the three test spaces, as far as AD4M can hold them
     node scripts/check-ad4m-places.mjs                            # these, and places moved by two people
+    node scripts/check-ad4m-list.mjs                              # the list and the filter over 400 records
     node scripts/check-write.mjs                                  # records, chat, calls, two windows
     node scripts/check-build.mjs                                  # the build for people: closed, and a link is asked about
     node scripts/measure-live.mjs                                 # a busy space of 1,000 records

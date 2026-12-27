@@ -194,7 +194,7 @@ export class Plane {
   private mountQueue: string[] = [];
   private mountTimer = 0;
   private motion?: { from: string; to: string; frames: number[]; last: number };
-  readonly listeners = { /** The camera moved: once per frame. */ camera: new Set<() => void>(), path: new Set<(path: string[]) => void>(), motion: new Set<(m: Motion) => void>(), states: new Set<() => void>(), moving: new Set<(on: boolean) => void>(), /** The way the camera starts to. */ bound: new Set<(path: string[]) => void>() };
+  readonly listeners = { /** The camera moved: once per frame. */ camera: new Set<() => void>(), path: new Set<(path: string[]) => void>(), motion: new Set<(m: Motion) => void>(), states: new Set<() => void>(), moving: new Set<(on: boolean) => void>(), /** The way the camera starts to. */ bound: new Set<(path: string[]) => void>(), /** Things were laid out, or moved in the hand. */ drawn: new Set<() => void>() };
   private resize: ResizeObserver;
   /**
    * The camera's transform, held by a paused Web Animation instead of `style.transform`. A change of the
@@ -273,6 +273,24 @@ export class Plane {
   element(path: string[]): HTMLElement | undefined {
     return this.frames.get(path.join('/'))?.el;
   }
+  /** What stands on the level one is in, with what is in the hand where it is now. */
+  placed(): Link[] {
+    const held = this.shift;
+    return this.world.links(this.current).map((l) => (held?.own.has(l.child) ? { ...l, x: l.x + held.x, y: l.y + held.y } : l));
+  }
+  /** The level's diameter in pixels at rest, its free part in these, and the layer right under its things. */
+  get span(): number {
+    return this.d;
+  }
+  free: Field = { w: 1, h: 1, px: 1 };
+  get under(): number {
+    return 2 * this.path.length + 1;
+  }
+  /** Which thing of the level a piece of the page is on. */
+  idAt(n: Element): string | undefined {
+    const f = this.frames.get(n.closest<HTMLElement>('.frame')?.dataset.path ?? '');
+    return f && f.path.length === this.path.length + 1 ? f.id : undefined;
+  }
   /** Where a child of the level one is in stands in it. */
   where(id: string): Link | undefined {
     return this.world.links(this.current).find((l) => l.child === id);
@@ -342,6 +360,7 @@ export class Plane {
     const field = fieldOf(Math.max(200, this.vw - side - e.left - e.right), Math.max(200, this.vh - this.nav - e.top - e.bottom));
     // The circle around that part is the level: so a level at rest is as big as it is drawn, and a pixel is a pixel.
     this.d = field.px;
+    this.free = field;
     this.world.setField?.(field);
     this.el.style.setProperty('--free', (field.h / 2).toFixed(4));
     this.el.style.setProperty('--w', `${this.w}px`);
@@ -477,6 +496,7 @@ export class Plane {
     this.string.style.zIndex = String(2 * this.path.length + 1);
     this.sift();
     this.strings();
+    for (const fn of this.listeners.drawn) fn();
     this.ground();
     this.fill();
   }
@@ -535,6 +555,12 @@ export class Plane {
       b.innerHTML = ICON.turn;
       b.onclick = () => this.turn(f.path);
       f.el.append(b);
+    }
+    if (label.form === 'card' && !f.el.querySelector(':scope > .tie-dot')) {
+      const dot = document.createElement('i');
+      dot.className = 'tie-dot';
+      dot.title = 'Pull it to another card to connect them';
+      f.el.append(dot);
     }
     if (f.back) this.behind(f);
     this.bud(f, label);
@@ -1206,7 +1232,7 @@ export class Plane {
   };
 
   /** What the host drew into a circle to be used: an editor, the actions on the rim. */
-  private inHands = (e: Event): boolean => e.target instanceof Element && Boolean(e.target.closest('.edit, .over, .turn, .kids, .landed button'));
+  private inHands = (e: Event): boolean => e.target instanceof Element && Boolean(e.target.closest('.edit, .over, .turn, .kids, .landed button, .tie-dot, [data-tie]'));
 
   private onPress = (e: MouseEvent): void => {
     if (this.moving || this.panned || this.inHands(e)) return;
@@ -1282,6 +1308,7 @@ export class Plane {
       }
       this.shift = { own, x: dx / this.cam.k / this.d, y: dy / this.cam.k / this.d };
       this.strings();
+      for (const fn of this.listeners.drawn) fn();
     };
     const up = () => {
       window.removeEventListener('pointermove', move);

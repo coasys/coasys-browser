@@ -201,6 +201,33 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .frame.held > .disc { cursor: grabbing; }
 .frame.under { visibility: hidden; }
 
+/* ---- connections ---- */
+.ties { position: absolute; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); overflow: visible; pointer-events: none; }
+.ties .hit { stroke: transparent; stroke-width: calc(var(--px) * 16); pointer-events: stroke; cursor: pointer; }
+.ties .line, .ties .tip { stroke: var(--we-role-text-faint); stroke-width: calc(var(--px) * 1.4); }
+.ties .said .line { stroke-dasharray: calc(var(--px) * 2) calc(var(--px) * 5); opacity: 0.8; }
+.ties .said .tip { opacity: 0.7; }
+.ties .drawn :is(.line, .tip) { stroke: var(--we-role-accent-text); }
+.ties g:is(:hover, .picked) :is(.line, .tip) { stroke-width: calc(var(--px) * 2.6); opacity: 1; }
+.ties .pulled { stroke: var(--we-role-accent); stroke-width: calc(var(--px) * 2.2); stroke-dasharray: calc(var(--px) * 6) calc(var(--px) * 5); }
+.tie-words { position: absolute; left: 0; top: 0; }
+.tie-words button { position: absolute; translate: -50% -50%; max-width: 190px; padding: 2px 9px; border-radius: 11px; border: 1px solid var(--line); background: var(--we-role-surface); font-size: 12px; font-weight: 600; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.tie-words .drawn { border-color: color-mix(in oklab, var(--we-role-accent-text) 55%, var(--line)); }
+.tie-words .said { color: var(--dim); font-weight: 500; opacity: 0.0001; }
+.tie-words .said:is(:hover, :focus-visible, .picked) { opacity: 1; }
+.tie-words button:is(:hover, .picked) { border-color: var(--we-role-accent-text); z-index: 1; }
+:is(.moving, .easing, .pulling) > :is(.ties, .tie-words) { opacity: 0; }
+.moving > .ties *, .moving > .tie-words * { pointer-events: none; }
+.arriving > :is(.ties, .tie-words) { animation: come 0.3s; }
+.tie-dot { position: absolute; left: -11px; top: calc(var(--d) * var(--r, 0.5) / 2 - 11px); width: 22px; height: 22px; border-radius: 50%; opacity: 0; cursor: crosshair; touch-action: none; z-index: 5; background: radial-gradient(circle, var(--we-role-accent) 0 4.5px, var(--we-role-ground) 5px 6.5px, transparent 7px); }
+[data-connects] > .frame.near:is(:hover, .picked):not(.turned, .held) > .tie-dot { opacity: 1; }
+.frame:not(.near) > .tie-dot, .plane:not([data-connects]) .tie-dot { display: none; }
+.frame.tie-to > .disc, .connecting > .frame.near:not(.tie-from):hover > .disc { outline: 2px solid var(--we-role-accent); outline-offset: 2px; }
+.frame.tie-from > .disc { outline: 2px dashed var(--we-role-accent); outline-offset: 2px; }
+.connecting > .frame.near { cursor: crosshair; }
+.over > .tie-ask { translate: -50% 0; margin: 0; }
+.tie-ask .sentence { margin: 0; line-height: 1.4; overflow-wrap: anywhere; }
+
 /* ---- a view that fills a level ---- */
 .rect { position: absolute; width: var(--w); height: var(--high); left: calc(var(--w) / -2); top: calc(var(--high) / -2); overflow: auto; contain: strict; scale: var(--size, 1); container-type: size; isolation: isolate; color: var(--we-role-text); font-family: var(--we-type-body-family, var(--we-font-family)); user-select: text; }
 .frame:not(.current) > .rect { pointer-events: none; overflow: hidden; clip-path: circle(calc(var(--d) / var(--size, 1) / 2)); opacity: 0; }

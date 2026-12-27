@@ -1,5 +1,6 @@
 /** What the plane shows: the levels, over the engine's sources, with the test scenario at the start and views mounted in them. */
 import { addPort, addView, answerTo, engine, pokeAll, open, send, start, watch } from './engine';
+import { Connections } from './connect';
 import { Levels } from './levels';
 import { MACHINES, mount, mountCard, sheets } from './mount';
 import type { Content, World } from './plane';
@@ -20,6 +21,7 @@ const THEMES = ['glow-dark', 'glow-light', 'glow', 'moss', 'workshop'];
 
 export class Shown extends Levels implements World {
   readonly disturb = disturb;
+  readonly connections = new Connections(this, { open, send, answerTo, watch });
 
   private constructor(copies: number, private views: Map<string, string>, private cards: Map<string, string>, private themes: Map<string, unknown>, readonly loaded: { ms: number; nodes: number }) {
     const fits = views;

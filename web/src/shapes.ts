@@ -39,9 +39,11 @@ export interface PropertyShape {
   restart?: boolean;
   secret?: boolean;
   section?: string;
+  /** In a list of these things it is a column, the first one with 1. */
+  column?: number;
 }
 /** `uri` is the shape's own address, `parents` those of the shapes it says it is one of. */
-export interface Shape { name: string; cls: string; uri?: string; hint?: string; label?: string; colour?: number; icon?: string; /** How they stand on a level, as a tree. */ arrange?: Tree; /** There is one of it, and not a list. */ one?: boolean; section?: string; parents: string[]; abstract: boolean; properties: PropertyShape[] }
+export interface Shape { name: string; cls: string; uri?: string; hint?: string; label?: string; colour?: number; icon?: string; /** It is for connecting two things: `CONNECTS ( FROM, TO, WORDS )`, by the names of its fields. */ connects?: Tree; /** How they stand on a level, as a tree. */ arrange?: Tree; /** There is one of it, and not a list. */ one?: boolean; section?: string; parents: string[]; abstract: boolean; properties: PropertyShape[] }
 /** How a record of some shapes goes from state to state. `needs`: so many people have to say so. */
 export interface Flow { name: string; of: string[]; hint?: string; states: { name: string; hint?: string }[]; steps: Step[] }
 export interface Step { name: string; from: string; to: string; needs: number; hint?: string }
@@ -78,7 +80,8 @@ export class Offers {
     for (const [on, target] of [[undefined, undefined], ...shapes] as [string | undefined, Shape | undefined][]) {
       const ties: Tie[] = [];
       for (const [of, shape] of shapes)
-        for (const field of shape.properties) {
+        // What connects two things is drawn between them, and not added to one.
+        if (!shape.connects) for (const field of shape.properties) {
           if (!isReference(field) || !isWritable(field) || isMany(field)) continue;
           // A relation that names no shape takes any address, the space's own too.
           const to = this.target(field);
@@ -196,6 +199,7 @@ export function kindOf(name: string, shapes: Map<string, Shape>, flows: Flow[]):
     if (p.restart) field[3].push(n('RESTART'));
     if (p.secret) field[3].push(n('SECRET'));
     if (p.section) field[3].push(n('SECTION', p.section));
+    if (p.column) field[3].push(n('COLUMN', p.column));
     if (p.in?.length) field[3].push(n('ONE_OF', null, ...p.in.map((o) => n('VALUE', o.value, ...(o.label ? [n('LABEL', o.label)] : [])))));
     return field;
   });
@@ -209,7 +213,7 @@ export const groupOf = (address: string, name: string, shapes: Map<string, Shape
   n('DESCRIPTION', address, n('KIND', 'GROUP'), n('NAME', name), ...(shapes.get(name)!.label ? [n('LABEL', shapes.get(name)!.label!)] : []), ...(shapes.get(name)!.hint ? [n('WHAT_FOR', shapes.get(name)!.hint!)] : []), n('EACH', null, ...kindOf(name, shapes, flows)));
 /** What can be inside a space: a group for each of its shapes. Shapes for bookkeeping are left out by `but`. */
 export const insideOf = (shapes: Map<string, Shape>, but: string[] = []): Tree[] =>
-  [...shapes].filter(([name]) => !but.includes(name)).map(([name, s]) => n('INSIDE', null, n('NAME', name), n('KIND', 'GROUP'), n('LABEL', s.label ?? words(name)), ...(s.hint ? [n('WHAT_FOR', s.hint)] : []), ...(s.colour === undefined ? [] : [n('COLOUR', s.colour)]), ...(s.icon ? [n('ICON', s.icon)] : []), ...(s.one ? [n('ONE')] : []), ...(s.section ? [n('SECTION', s.section)] : [])));
+  [...shapes].filter(([name]) => !but.includes(name)).map(([name, s]) => n('INSIDE', null, n('NAME', name), n('KIND', 'GROUP'), n('LABEL', s.label ?? words(name)), ...(s.hint ? [n('WHAT_FOR', s.hint)] : []), ...(s.colour === undefined ? [] : [n('COLOUR', s.colour)]), ...(s.icon ? [n('ICON', s.icon)] : []), ...(s.connects ? [s.connects] : []), ...(s.one ? [n('ONE')] : []), ...(s.section ? [n('SECTION', s.section)] : [])));
 
 /** The address of the records tied to one node: by `<kind>.<field>`. */
 export const tiedTo = (name: string, id: string): string => `${INTO}${name}=${id}`;

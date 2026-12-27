@@ -31,6 +31,7 @@ import { allowed, arranging, el, Panel } from './panel';
 import { tintOf } from './look';
 import { hueOf, plainly } from './names';
 import { Look } from './theme';
+import { Ties } from './ties';
 import { textOf } from './tree';
 import { Plane, type World } from './plane';
 import { lists, MACHINES, sheets } from './mount';
@@ -118,16 +119,20 @@ const alone: MediaSession = { others: () => [], changed: () => {}, send: async (
 const media: Media = (source, room, carries, own) => (carries.includes('self') ? Promise.resolve(alone) : (carrier?.media(source, room, carries, own) ?? Promise.reject(new Error('nothing here carries a call'))));
 const calls = new Calls(media, () => tell(), (why) => (say(why), tell()));
 document.body.append(calls.el);
+const ties = new Ties(plane, world.connections, (id) => world.label(id).name, (did) => world.nameFor(plane.current, did), (text) => say(text));
+world.connections.refused = (text) => say(text);
 const hands = new Hands(plane, world, (id) => {
   if (shown !== world) return undefined;
-  if (!phone() || !plane.hasInside(id)) return undefined;
+  const tie = ties.can && plane.where(id) && world.label(id).form === 'card' ? el('button', '', 'Connect') : undefined;
+  if (tie) (tie.type = 'button'), (tie.dataset.connect = 'yes'), (tie.onclick = () => ties.begin(id));
+  if (!phone() || !plane.hasInside(id)) return tie;
   // A finger has no double click one could know of: a chosen thing says that it can be opened.
   const go = el('button', '', 'Open');
   go.type = 'button';
   go.dataset.open = 'yes';
   go.onclick = () => void plane.enter(id);
   const both = el('span', 'opens');
-  both.append(go);
+  both.append(go, ...(tie ? [tie] : []));
   return both;
 });
 tray = new Tray(() => (world.modeOf(plane.current) === 'list' ? 'Make' : 'Drag onto the canvas'), () => (shown === world ? world.tray(plane.current) : undefined), (ask, box, over) => hands.askIn(ask, box, over), (x, y) => plane.spot(x, y), (id, at) => at && world.modeOf(plane.current) === 'data' && plane.ease(() => world.move(plane.current, world.idOf(plane.current, id), at)));
@@ -167,7 +172,7 @@ const raw = () => {
   b.onclick = () => mode('raw');
   return world.modes(plane.current).includes('raw') ? [b] : [];
 };
-panel = new Panel(() => (shown === world ? world.panel(plane.current) : undefined), inRow, () => word(world.wordOf(plane.current)), () => (shown === world ? [...arranging(world, plane, () => rail.think()), ...allowed(trust, world.at(plane.current)?.source, () => panel?.look()), ...raw()] : []));
+panel = new Panel(() => (shown === world ? world.panel(plane.current) : undefined), inRow, () => word(world.wordOf(plane.current)), () => (shown === world ? [...arranging(world, plane, () => rail.think()), ...(world.connections.why(plane.current) && world.arrangement(plane.current) ? [el('p', 'for', world.connections.why(plane.current))] : []), ...allowed(trust, world.at(plane.current)?.source, () => panel?.look()), ...raw()] : []));
 dock.append(panel.el);
 const home = new Home(document.getElementById('app')!, stage, plane, world, {
   ask: (ask, box, over) => hands.askIn(ask, box, over),

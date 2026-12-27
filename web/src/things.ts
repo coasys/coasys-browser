@@ -44,7 +44,9 @@ export function columnsOf(d: Description, most = 3): Column[] {
   // What a row stands under says where it is already.
   const up = treeRel(d)?.field;
   const list = fields.filter((f) => f.name !== up || f.column).map((f, n) => ({ f, n })).sort((a, b) => worth(a.f) - worth(b.f) || a.n - b.n).slice(0, d.flows.length ? most - 1 : most);
-  return [...(d.flows.length ? [{ key: 'state', label: 'state', type: 'state' }] : []), ...list.sort((a, b) => (a.f.column ?? 50) - (b.f.column ?? 50) || a.n - b.n).map(({ f }) => ({ key: f.name, label: f.label, type: f.type, field: f }))];
+  const said = list.sort((a, b) => (a.f.column ?? 50) - (b.f.column ?? 50) || a.n - b.n).map(({ f }): Column => ({ key: f.name, label: f.label, type: f.type, field: f }));
+  const first = said.filter((c) => c.field!.column);
+  return [...first, ...(d.flows.length ? [{ key: 'state', label: 'state', type: 'state' }] : []), ...said.filter((c) => !first.includes(c))];
 }
 /** What hangs on a thing of this kind and is of the same kind, or of another: it opens under it. */
 export interface Rel { kind: string; field: string }

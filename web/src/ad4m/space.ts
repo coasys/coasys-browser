@@ -20,7 +20,7 @@ import { copies, type Flow, groupOf, insideOf, intoOf, isReference, kindOf, Offe
 import { sameName } from './people';
 import { EVERY, Glimpse, Presence } from './presence';
 import { clip, titleOf } from '../names';
-import { BOOKS, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
+import { BOOKS, connectsOf, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
 import type { RpcError } from '../node/rpc';
 import type { Handle, LinkSeen, Reader, Row } from './reader';
 
@@ -483,7 +483,7 @@ export class Ad4mSpace implements PageSource {
     for (const g of this.groups?.values() ?? []) {
       if (g.staleCount) this.count(g);
       // A shape nobody has used yet is not something to go into.
-      if (this.books().includes(g.name)) continue;
+      if (this.books().includes(g.name) || g.shape.connects) continue;
       if (g.count === 0 && !(this.canWrite && this.offers!.creates(g.name))) continue;
       const head = this.head(g);
       const why = this.problems.get(`${g.name} count`);
@@ -763,7 +763,7 @@ export class Ad4mSpace implements PageSource {
     this.ask('shapes', async () => {
       const read = this.shapesNow;
       const [every, flows] = await Promise.all([this.reader.shapes(this.handle.uuid), this.reader.flows(this.handle.uuid)]);
-      const shapes = every.filter((s) => !s.abstract);
+      const shapes = every.filter((s) => !s.abstract).map((s) => ({ ...s, connects: connectsOf(s) }));
       const names = new Map<string, number>();
       for (const s of shapes) names.set(s.name, (names.get(s.name) ?? 0) + 1);
       const old = this.groups;

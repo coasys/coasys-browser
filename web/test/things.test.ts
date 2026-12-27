@@ -17,7 +17,7 @@ test('columns come from the description of the kind: state first, then what a gl
   assert.deepEqual(group(s, 'Task').columns.map((c) => c.key), ['state', 'due', 'hours']);
   assert.deepEqual(group(s, 'Person').columns.map((c) => c.key), ['can']);
   const d = described((a, ask) => s.open(a, ask), 'Task')!.each!;
-  assert.deepEqual(columnsOf({ ...d, fields: d.fields.map((f) => (f.name === 'who' ? { ...f, column: 1 } : f)) }).map((c) => c.key), ['state', 'who', 'due'], 'what the kind puts in front is in front');
+  assert.deepEqual(columnsOf({ ...d, fields: d.fields.map((f) => (f.name === 'who' ? { ...f, column: 1 } : f)) }).map((c) => c.key), ['who', 'state', 'due'], 'what the kind puts in front is in front');
   assert.deepEqual(relsOf(d), [{ kind: 'Task', field: 'part_of' }]);
 });
 

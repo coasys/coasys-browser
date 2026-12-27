@@ -128,6 +128,9 @@ pub const TOUCH: &str = "TOUCH";
 ///   TIE ( NODE <a>, FIELD topic )         those whose own field `topic` names <a>
 ///   TIE ( NODE <a>, LIST people )         those the list `people` of <a> names
 ///   FROM 36
+///   FACE                                  at the space, with LIMIT 0: somebody sees it from outside. What it shows there is asked
+///                                         for: WHAT_FOR, COLOUR, PICTURE, COVER, who is in it (MEMBER), who is in a call now
+///                                         (CALL ( MEMBER … )), and how it stands with the others (SYNC in-order, coming, joining, broken)
 ///   LIMIT 18                              0: the head of the group alone; at the space: what is known, and nobody is asked
 /// ```
 ///
@@ -148,15 +151,19 @@ pub const TOUCH: &str = "TOUCH";
 ///   NAME Task, LABEL "tasks"
 ///   WHAT_FOR "What we said we would do."  one sentence
 ///   COLOUR 150                            of its kind, as a hue
+///   CONNECTS ( FROM source, TO target, WORDS label )     of a kind whose records connect two others: the names of its fields.
+///                                         Such records are lines between things and stand nowhere themselves
 ///   ICON hammer                           of its kind: the name of an icon (Phosphor's names, as We has them)
 ///   FIELD ( NAME port, TYPE number, WHAT_FOR "…", REQUIRED, MANY, SECRET, RESTART, FIXED, ONE_OF ( VALUE a ), OF Person, SECTION "Calls" )
-///                                         its own: TYPE is string, number, boolean, time, ref, lines or json
+///                                         its own: TYPE is string, number, boolean, time, ref, lines or json.
+///                                         With COLUMN 1 it is the first column where these things stand in a list
 ///   INSIDE ( NAME Task, KIND GROUP, LABEL "tasks", WHAT_FOR "…" )      what can be in it
 ///   EACH ( KIND RECORD, NAME Task, FIELD …, FLOW … )                   of a group: what each thing in it is
 ///   ACTION ( NAME restart, LABEL "Restart", WHAT_FOR "…", CONFIRM "…" )
 ///   FLOW ( NAME Delivery, WHAT_FOR "…", STATE ( NAME open ), STEP ( NAME start, FROM open, TO doing, NEEDS 1 ) )
 ///   ARRANGE ( MODE grow, FOLLOW ( REL Task.part_of, DEPTH 2 ), SIZE ( BY count ), ROOM 40 )
-///                                         of a kind: how its things stand on a level, when nobody says otherwise
+///                                         of a kind: how its things stand on a level, when nobody says otherwise.
+///                                         With SHOW list they are rows at first, and not cards
 ///   KEPT_BY group ( WHAT "…" )            who keeps the rules: server, admins, group or me
 ///   MISSING "who keeps the rules"         what the place can not say about itself
 /// ```
@@ -222,6 +229,7 @@ pub mod data {
     /// Of a space: the picture that is behind everything in it.
     pub const COVER: &str = "COVER";
     /// Of a kind, beside its `LABEL` and `COLOUR`: the name of its icon.
+    pub const CONNECTS: &str = "CONNECTS";
     pub const ICON: &str = "ICON";
     pub const DID: &str = "DID";
     /// In a person: somebody else here has the same name, so the DID has to stand beside it.

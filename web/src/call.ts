@@ -407,7 +407,9 @@ export class Calls {
     const call = open(source, at.id);
     const { who, sure } = call ? this.present(source, call, at.words) : { who: [], sure: false };
     // Whose sound can come is in it, whatever is known otherwise. Who is not there and has no line is gone.
-    const others = (at.session?.others() ?? []).filter((o) => o.up || !sure || who.includes(o.who));
+    const all = at.session?.others() ?? [];
+    // Somebody who loaded the page again is there once: what is left of the page before has no line any more.
+    const others = all.filter((o) => o.up || ((!sure || who.includes(o.who)) && o.who !== me && !all.some((x) => x.up && x.who === o.who)));
     const present = [...new Set([me!, ...who, ...others.map((o) => o.who)])];
     const person = (did: string) => ({ did, name: whoIs(did, (d) => open(source, d), me), picture: textOf(open(source, did) ?? node(''), 'PICTURE') });
     const { state } = at.own;

@@ -45,7 +45,7 @@ ok('that somebody’s node reads', await poll(async () => { const [a, b] = [awai
 console.log(`     ${JSON.stringify([await says(mira), await says(yuki)])}`);
 await mira.shot('71-reading');
 t0 = Date.now();
-const some = await poll(async () => (await cards(mira)).filter((c) => c.suggested && !/^Change:/.test(c.body ?? '')).length >= 2, 400000);
+const some = await poll(async () => { const all = (await cards(mira)).filter((c) => c.suggested); return all.length >= 2 && all.some((c) => !/^Change:/.test(c.body ?? '')); }, 400000);
 console.log(`     after ${Math.round((Date.now() - t0) / 1000)} s: ${JSON.stringify(await cards(mira))}`);
 ok('suggestions come onto the canvas', some, [await cards(mira), await says(mira), await says(yuki)]);
 await mira.page.waitForTimeout(1500);
@@ -58,17 +58,21 @@ await yuki.shot('72-suggestions');
 ok('dashed, each with Keep and Skip', await mira.page.evaluate(() => { const all = [...document.querySelectorAll('.frame[data-suggested]')].filter((f) => f.querySelector('[data-judge=keep]')); return all.length >= 2 && all.every((f) => getComputedStyle(f.querySelector('.disc')).borderStyle === 'dashed'); }));
 ok('how much was said about it stands on it', (await cards(mira)).some((c) => /said in \d+ line/.test(c.talk ?? '')), await cards(mira));
 const isNew = (c) => c.suggested && !/^Change:/.test(c.body ?? '');
-const [first, second] = (await cards(mira)).filter(isNew);
+// What the model finds is another each time: the second may be a change to what was there.
+const first = (await cards(mira)).find(isNew);
+const second = (await cards(mira)).filter((c) => c.suggested && c.id !== first.id).sort((a, b) => isNew(b) - isNew(a))[0];
+const fresh = isNew(second);
+console.log(`     kept: ${first.name}; skipped: ${second.name}, ${fresh ? 'new' : second.body}`);
 const press = (p, id, what) => p.page.evaluate(([i, w]) => [...document.querySelectorAll('.frame')].find((f) => f.dataset.path.endsWith(`/${i}`)).querySelector(`[data-judge=${w}]`).click(), [id, what]);
 await press(mira, first.id, 'keep');
 ok('kept: a card like any other, at both nodes', await poll(async () => { for (const p of [mira, yuki]) { const c = (await cards(p)).find((x) => x.name === first.name); if (!c || c.suggested) return false; } return true; }, 15000), [await cards(mira), await cards(yuki)]);
 await press(yuki, second.id.replace(at.mira, at.yuki), 'skip');
-ok('skipped by the other one: gone at both', await poll(async () => { for (const p of [mira, yuki]) if ((await cards(p)).some((x) => x.id.split('|')[1] === second.id.split('|')[1])) return false; return true; }, 15000), [await cards(mira), await cards(yuki)]);
+ok(fresh ? 'skipped by the other one: gone at both' : 'a change skipped by the other one: no suggestion any more at both, and it is called as before', await poll(async () => { for (const p of [mira, yuki]) if ((await cards(p)).some((x) => x.id.split('|')[1] === second.id.split('|')[1] && (fresh || x.suggested || x.name !== second.name))) return false; return true; }, 15000), [await cards(mira), await cards(yuki)]);
 const dec = (id) => decodeURIComponent(id.split('|')[1].replace(/%25/g, '%2525').replace(/%(25|7C|40|7E|23|2F)/g, (m) => m));
 const raw = (id) => id.split('|')[1].replace(/%(25|7C|40|7E|23|2F)/g, (_, c) => String.fromCharCode(parseInt(c, 16)));
 void dec;
 const left = async (id) => (await outside.perspective.queryLinks(team.uuid, { source: raw(id) })).filter((l) => !/^ad4m:\/\/(interp|shape)/.test(l.data.predicate ?? '')).length;
-ok('in the space the kept one is a record, and of the skipped one nothing is left', (await left(first.id)) > 0 && (await left(second.id)) === 0, [await left(first.id), await left(second.id)]);
+ok('in the space the kept one is a record, and of a skipped new one nothing is left', (await left(first.id)) > 0 && ((await left(second.id)) === 0) === fresh, [await left(first.id), await left(second.id)]);
 await mira.shot('73-kept-and-skipped');
 const titles = async () => (await outside.perspective.modelQuery(team.uuid, 'we://TaskBlock', '{}')).instances.filter((r) => /^work:/.test(r.id)).map((r) => r.title).sort().join();
 if ((await cards(mira)).some(isNew)) {

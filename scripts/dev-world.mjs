@@ -2,6 +2,8 @@
  * Two throwaway nodes in the universe `development`, over its own network and Holochain: Mira shares a space with the
  * shapes of the Coasys app, Yuki joins it by its link. What `check-calls.mjs` needs, without the users and the relay.
  *
+ * `BY` names the link language: that of the link server is the first, `perspectiveDiffSync` is the one over Holochain.
+ *
  *   AD4M_WORLD=<empty folder> AD4M_TOOLS=… AD4M_PORT=… node scripts/dev-world.mjs start | stop
  */
 import { execFileSync, spawn } from 'node:child_process';
@@ -51,7 +53,7 @@ after('names');
 const { shapes } = JSON.parse(readFileSync(new URL('../web/src/ad4m/coasys.json', import.meta.url), 'utf8'));
 const p = await one.client.perspective.add('Dev test, throwaway');
 await p.registerShapes(shapes.map((s) => SHACLShape.fromJSON(s)));
-const [template] = await one.client.runtime.knownLinkLanguageTemplates();
+const template = (await one.client.runtime.knownLinkLanguageTemplates()).find((t) => !process.env.BY || t.name === process.env.BY);
 for (const t of await one.client.runtime.knownLinkLanguageTemplates()) console.log('      template', JSON.stringify({ ...t, author: undefined }).slice(0, 420));
 const lang = await one.client.languages.applyTemplateAndPublish(template.address, JSON.stringify(Object.fromEntries([...(template.possibleTemplateParams ?? ['uid']).filter((k) => /^uid$/i.test(k)).map((k) => [k, randomBytes(16).toString('hex')]), ['name', 'dev-test']])));
 after('a link language of its own');

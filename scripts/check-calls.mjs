@@ -85,6 +85,21 @@ await Promise.all([mira, yuki].map((p) => p.page.locator('.bar [data-call]').cli
 ok('two who press “Call” at the same moment meet in one', (await sees(mira, dids.yuki)) && (await sees(yuki, dids.mira)));
 await Promise.all([mira, yuki].map((p) => p.page.locator('.call [data-leave]').click()));
 ok('and a call that everybody left is not offered any more, at once', (await offered(mira, 'Call', 1500)) && (await offered(yuki, 'Call', 1500)), [await mira.call(), await yuki.call()]);
+// A page loaded again in the middle of a call.
+await offered(mira, 'Call');
+await mira.page.locator('.bar [data-call]').click();
+await offered(yuki, 'Join');
+await yuki.page.locator('.bar [data-call]').click();
+await sees(mira, dids.yuki);
+await yuki.page.reload();
+await yuki.until(() => window.browser?.world.node.endsWith('/node|'), null, 20000);
+await yuki.settle(700);
+await yuki.go(`${at.yuki}|`);
+ok('who loads the page again is offered the same call', await offered(yuki, 'Join'), await yuki.call());
+await yuki.page.locator('.bar [data-call]').click();
+ok('and is back in it, once', (await sees(yuki, dids.mira)) && (await sees(mira, dids.yuki)) && (await mira.until(() => document.querySelectorAll('.call figure').length === 2, null, 40000)) && (await comes(mira)) > 50 && (await comes(yuki)) > 50, await mira.page.evaluate(() => [...document.querySelectorAll('.call figure')].map((f) => f.innerText)));
+await Promise.all([mira, yuki].map((p) => p.page.locator('.call [data-leave]').click()));
+await Promise.all([mira, yuki].map((p) => offered(p, 'Call')));
 const count = (await calls()).length;
 await mira.page.evaluate(() => localStorage.setItem('call-check', 'no'));
 await mira.page.locator('.bar [data-call]').click();

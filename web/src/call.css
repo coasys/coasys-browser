@@ -40,4 +40,4 @@
 .call figure:is(:hover, :focus-within, [data-screen]) .big { opacity: 1; }
 .call figure:fullscreen { border-radius: 0; background: #000; }
 .call figure:fullscreen video { object-fit: contain; }
-.call[data-size='small'] :is([data-do='mic'], [data-do='camera'], [data-do='screen']) we-text { display: none; }
+.call[data-size='small'] :is([data-do='mic'], [data-do='camera'], [data-do='screen']) we-text { display: none !important; }

@@ -66,7 +66,11 @@ export class Rpc {
   /** What is not words goes by a request of its own. */
   async post(path: string, body: ArrayBuffer, headers: Record<string, string>): Promise<void> {
     const r = await fetch(`${this.url}${path}`, { method: 'POST', body, headers: { 'Content-Type': 'application/octet-stream', ...headers, ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}) } });
-    if (!r.ok) throw { code: r.status, message: (await r.text().catch(() => '')).slice(0, 200) || `the node answered ${r.status}` } satisfies RpcError;
+    if (r.ok) return;
+    const text = await r.text().catch(() => '');
+    let said = text;
+    try { said = String((JSON.parse(text) as { error?: unknown }).error ?? text); } catch { /* not in that form */ }
+    throw { code: r.status, message: said.replace(/^All streams failed: [\w-]+: /, '').slice(0, 200) || `the node answered ${r.status}` } satisfies RpcError;
   }
   on(heard: (type: string, payload: Record<string, unknown>) => void): void {
     this.heard.add(heard);

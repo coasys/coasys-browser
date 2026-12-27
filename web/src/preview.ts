@@ -16,11 +16,22 @@ export const treeOf = (text: string): Tree => reads.tree(text);
 const SAMPLE = 'preview';
 const DAY = 86_400_000;
 const picture = (hue: number) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"><rect width="4" height="3" fill="hsl(${hue} 30% 45%)"/><circle cx="2" cy="1.6" r=".8" fill="hsl(${hue} 45% 65%)"/></svg>`)}`;
+/** The fields a view takes a picture from. In a space a picture is kept as a text, its address: only the view says what it is. */
+export function picturesIn(view: Tree): Set<string> {
+  const out = new Set<string>();
+  const walk = (t: Tree): void => {
+    if (t[0] === 'PROP' && ['src', 'image'].includes(textOf(t, 'NAME') ?? '')) for (const v of t[3]) if (v[2]) out.add(String(v[1]).split('/').pop()!);
+    t[3].forEach(walk);
+  };
+  walk(view);
+  return out;
+}
 /** A place in the page with one kind and four things of it, no two alike. */
-export function sample(shape: Tree): MemorySpace {
+export function sample(shape: Tree, pictures = new Set<string>()): MemorySpace {
   const fields = shape[3].filter((p) => p[0] === 'PROPERTY');
   const value = (f: Tree, i: number): Tree => {
-    const [name, type] = [textOf(f, 'NAME')!, textOf(f, 'TYPE') ?? 'string'];
+    const name = textOf(f, 'NAME')!;
+    const type = pictures.has(name) ? 'picture' : (textOf(f, 'TYPE') ?? 'string');
     const options = part(f, 'ONE_OF')?.[3];
     return n(name, options?.length ? options[i % options.length][1] : type === 'number' ? (i + 1) * 3 : type === 'boolean' ? i % 2 === 0 : type === 'time' ? new Date(Date.now() + (i - 1.5) * 2 * DAY).toISOString() : type === 'picture' ? picture(90 + i * 40) : `${name.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase())} ${i + 1}`);
   };
@@ -67,7 +78,7 @@ export class Preview {
     const wanted = shape && textOf(shape, 'NAME') === kind ? merged(source, kind, shape) : shapeTree(source, kind);
     if (!there && !wanted) return { errors: [`There is no kind ${kind} here. Write its SHAPE too`], nodes: 0, made: false };
     const made = !some || Boolean(shape && wanted);
-    if (made) addPort(SAMPLE, sample(wanted!));
+    if (made) addPort(SAMPLE, sample(wanted!, picturesIn(it.tree!)));
     const over = made ? SAMPLE : source;
     const errors: string[] = [];
     const name = `preview ${++this.round}`;

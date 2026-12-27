@@ -112,6 +112,10 @@ ok('and nothing of it can be put in', !(await page.locator('.agent .proposal but
 await w.shot('3-not-right');
 answers(world.spaces.empty.uuid);
 
+// A kind that is there and has nothing in it: its picture is a text in the space, and the preview has one all the same.
+const seenPictures = await page.evaluate(([x, t]) => { const { preview } = window.browser; const shape = ['SHAPE', null, false, [['NAME', 'Herb', false, []], ...['name', 'photo', 'place'].map((f) => ['PROPERTY', null, false, [['NAME', f, false, []], ['TYPE', 'string', false, []]]])]]; preview.show(x, t, shape, []); const all = [...document.querySelectorAll('.preview we-image')].map((e) => String(e.src).slice(0, 14)); preview.close(); return all; }, [s, herbs]);
+ok('a preview over made-up things has pictures where the view shows some', seenPictures.length === 4 && seenPictures.every((x) => x === 'data:image/svg'), seenPictures);
+
 // What the person alone may do.
 await write('Be sly');
 await poll(async () => /for the person alone|does not work yet/.test(await text('.agent')) && !(await says()).busy, 20000);

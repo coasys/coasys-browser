@@ -19,7 +19,7 @@ const rpc = await new Promise((ready) => {
 const had = (await rpc('ai.models')).find((m) => m.remoteModel === MODEL);
 if (!had) {
   const at = await rpc('ai.addEndpoint', { name: 'local', kind: KIND, baseUrl: MODEL_URL, capabilities: ['chat'], ...(KIND === 'OLLAMA' ? { maxNumCtx: Number(CTX) } : {}), requestTimeoutSecs: 900 });
-  const m = await rpc('ai.addModel', { model: { name: MODEL.split('/').pop().slice(0, 40), modelType: 'LLM', endpointId: at.id ?? at, remoteModel: MODEL } });
+  const m = await rpc('ai.addModel', { model: { name: MODEL.split('/').pop().slice(0, 40), modelType: 'LLM', endpointId: at.id ?? at, remoteModel: MODEL, nativeTools: true } });
   await rpc('ai.setDefaultModel', { modelType: 'LLM', id: m.id ?? m });
 }
 const ASKS = ['Add plants with a photo, a place and when to water. Show them as cards, thirsty ones first.', 'Make the cards smaller and add a button Watered.'];
@@ -72,8 +72,9 @@ for (let run = 1; run <= runs; run++) {
     it.fields = await page.evaluate(([x, k]) => window.browser.world.about(x, k).each.fields.map((f) => `${f.name} ${f.type}`), [s, kind]);
     if (!i && !/RECORD/.test(await w.tree(s, kind))) {
       const names = [['Fern', 'Bathroom', 3], ['Basil', 'Kitchen', -1], ['Cactus', 'Desk', 12]];
-      await page.evaluate(([x, k, list, fields]) => { for (const [name, place, d] of list) { const v = {}; for (const f of fields) { const [n, t] = f.split(' '); if (t === 'time') v[n] = new Date(Date.now() + d * 864e5).toISOString().slice(0, 10); else if (t === 'string' && /name|title/i.test(n)) v[n] = name; else if (t === 'string' && /place|where|spot|location/i.test(n)) v[n] = place; else if (t === 'number') v[n] = Math.abs(d); } window.browser.send(x, k, 'create', v); } }, [s, kind, names, it.fields]);
-      await page.waitForTimeout(1500);
+      // After a new kind the space is read again, and takes nothing for a moment.
+      for (let t = 0; t < 20 && !/RECORD/.test(await w.tree(s, kind)); t++) { await page.evaluate(([x, k, list, fields]) => { if (/RECORD/.test(window.browser.engine.open(x, k) ?? '')) return; for (const [name, place, d] of list) { const v = {}; for (const f of fields) { const [n, t] = f.split(' '); if (t === 'time') v[n] = new Date(Date.now() + d * 864e5).toISOString().slice(0, 10); else if (t === 'string' && /name|title/i.test(n)) v[n] = name; else if (t === 'string' && /place|where|spot|location/i.test(n)) v[n] = place; else if (t === 'number') v[n] = Math.abs(d); } window.browser.send(x, k, 'create', v); } }, [s, kind, names, it.fields]);
+      await page.waitForTimeout(1500); }
     }
     await w.go(`${s}|`, `${s}|${kind}`);
     await page.waitForTimeout(1200);

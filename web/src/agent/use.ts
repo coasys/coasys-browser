@@ -31,24 +31,27 @@ const valueOf = (e: Tree): unknown => (e[0] === 'LIST' ? e[3].map((v) => v[1]) :
 export function plan(source: string, list: Proposal[]): Plan {
   const out: Plan = { shapes: [], views: [], acts: [], errors: [], says: [] };
   const known = new Map(kindsAt(source).map((d) => [d.name, shapeFrom(d)]));
+  /** Kinds that were asked for and can not be read yet: that they are not here is no mistake of its own. */
+  let unread = false;
   const fields: Fields = new Map([...known].map(([k, s]) => [k, new Set(s.properties.map((p) => p.name!))]));
   for (const p of list.filter((x) => x.kind === 'shape')) {
     try {
       const t = treeOf(p.text);
       const c = t[0] === 'SHAPE' ? shapeChange(t, known) : 'A shape begins with SHAPE';
-      if (typeof c === 'string') { if (!/is like that already/.test(c)) out.errors.push(`shape: ${c}`); continue; }
+      if (typeof c === 'string') { if (!/is like that already/.test(c)) (unread = true), out.errors.push(`shape: ${c}`); continue; }
       const now = new Set([...(fields.get(c.name) ?? []), ...c.add.map((f) => f.name)]);
       fields.set(c.name, now);
       known.set(c.name, { ...(c.had ?? { name: c.name, cls: c.name, parents: [], abstract: false }), properties: [...now].map((name) => ({ path: name, name })) });
       out.shapes.push(t);
       out.says.push(c.had ? (c.add.length ? `${c.add.map((f) => f.name).join(', ')} for ${c.had.label ?? c.name}` : `another look for ${c.had.label ?? c.name}`) : `A new kind: ${c.label || c.name}, with ${c.add.map((f) => f.name).join(', ')}`);
     } catch (e) {
-      out.errors.push(`shape: ${why(e)}`);
+      unread = true;
+      out.errors.push(`shape: ${why(e)}. It is one tree: SHAPE on the first line, and all the rest indented by two spaces below it`);
     }
   }
   for (const p of list.filter((x) => x.kind === 'view')) {
     const it = checkText(p.text);
-    const errors = it.errors.length ? it.errors : lint(it.tree!, fields);
+    const errors = it.errors.length ? it.errors : lint(it.tree!, fields).filter((e) => !(unread && e.startsWith('There is no kind')));
     if (errors.length) out.errors.push(...errors.map((e) => `view${it.name ? ` “${it.name}”` : ''}: ${e}`));
     else out.views.push({ text: p.text, it }), out.says.push(`A view: ${it.name || 'without a name'}`);
   }

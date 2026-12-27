@@ -23,6 +23,11 @@ test('a reply is words and proposals, whatever the model calls its fences', () =
   assert.equal(proposals('No fences here').list.length, 0);
 });
 
+test('a shape without its first word is a shape: its fence said so', () => {
+  for (const pad of ['', '  ', '    ']) assert.equal(proposals(`\`\`\`shape\n${pad}NAME Plant\n${pad}PROPERTY\n${pad}  NAME title\n\`\`\``).list[0].text, 'SHAPE\n  NAME Plant\n  PROPERTY\n    NAME title');
+  assert.equal(proposals('```shape\nSHAPE\n  NAME A\n```').list[0].text, 'SHAPE\n  NAME A');
+});
+
 test('the person sees what they wrote, and not what the page put before it', () => {
   const here = { place: 'P', at: 'Plants', kinds: [], views: [] };
   const first = message('Add plants', here, []);

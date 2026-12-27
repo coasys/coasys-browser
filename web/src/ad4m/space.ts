@@ -99,8 +99,8 @@ export class Ad4mSpace implements PageSource {
   /** Questions under way, and whether each was asked again meanwhile. */
   private busy = new Map<string, boolean>();
   private problems = new Map<string, string>();
-  /** Creates nobody knows the end of: the same one sent again has the same id, so there can not be two of it. */
-  private unsure = new Map<string, string>();
+  /** Creates nobody knows the end of, from before they are sent: the same one again has the same id, so there can not be two of it. */
+  private unsure = new Map<string, { id: string; lost: boolean; going?: Promise<unknown> }>();
   private log = new Log();
   private unwatch?: () => void;
   private seen = { links: [] as LinkSeen[], all: false, timer: 0 as unknown as ReturnType<typeof setTimeout> | 0 };
@@ -185,7 +185,7 @@ export class Ad4mSpace implements PageSource {
     if (typeof values === 'string') return refusal('invalid', values);
     const same = JSON.stringify([address, name, values]);
     const again = this.unsure.get(same);
-    const id = ['edit', 'delete', 'put', 'take'].includes(String(offer[3][1][1])) ? address : again ?? `ad4m://obj/${Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => 'abcdefghijklmnopqrstuvwxyz'[b % 26]).join('')}`;
+    const id = ['edit', 'delete', 'put', 'take'].includes(String(offer[3][1][1])) ? address : again?.id ?? `ad4m://obj/${Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => 'abcdefghijklmnopqrstuvwxyz'[b % 26]).join('')}`;
     const label = String(offer[3].find((c) => c[0] === 'LABEL')![1]);
     const of = (g?: string) => this.groups!.get(g ?? '')!.shape.cls;
     const kind = String(this.records.get(address)?.tree?.[3][0][1] ?? '');
@@ -220,14 +220,19 @@ export class Ad4mSpace implements PageSource {
         return write(left - 1);
       }
     };
-    void (been === undefined ? write() : this.there[name as 'put' | 'take'](been)).then(
-      () => (this.unsure.delete(same), say(n('OK'))),
+    // Pressed twice before an answer came: it is sent once, and both are told how that went.
+    const going = again?.going ?? (been === undefined ? write() : this.there[name as 'put' | 'take'](been));
+    const lost = Boolean(again?.lost);
+    if (id !== address) this.unsure.set(same, { id, lost, going });
+    const over = () => void (this.unsure.get(same)?.going === going && this.unsure.delete(same));
+    void going.then(
+      () => (over(), say(n('OK'))),
       (e: RpcError) => {
-        if (e.lost && id !== address) this.unsure.set(same, id);
         // Without a line it was not sent: the first try is as open as before.
-        else if (e.code) this.unsure.delete(same);
+        if (e.lost || (!e.code && lost)) this.unsure.get(same)?.going === going && this.unsure.set(same, { id, lost: true });
+        else over();
         // Sent again, and it is there: the first one was saved.
-        say(e.code === 409 && again ? n('OK') : refused({ ...e, message: e.message.replace(/^op \d+: /, '') }));
+        say(e.code === 409 && lost ? n('OK') : refused({ ...e, message: e.message.replace(/^op \d+: /, '') }));
       },
     ).then(() => this.tell());
     return n('RECEIPT', id, n('TICKET', ticket));

@@ -142,3 +142,30 @@ test('while the shapes may be others nothing is sent, until the new ones are the
   assert.equal(textOf(create(), 'KIND'), 'not-found', 'the new shapes have no such action');
   assert.equal(x.writes.length, 1);
 });
+
+test('pressed twice before an answer came: one record, sent once, and both presses are answered', async () => {
+  const x = await ready();
+  const [since] = x.space.changes(0);
+  const twice = () => ['', ''].map(() => x.space.act(act('Topic', 'create', { title: 'A' })));
+  const states = () => answers(x, since).map((t) => outcome(t).state).filter((s) => s !== 'sending');
+  const [a, b] = twice();
+  assert.equal(a[1], b[1]);
+  assert.notEqual(textOf(a, 'TICKET'), textOf(b, 'TICKET'));
+  await settle();
+  assert.deepEqual([x.rows.size, x.writes.length, states()], [1, 1, ['done', 'done']]);
+  // Refused: both are told, and the next try is a new one.
+  x.fails = { code: 422, message: 'op 0: no' };
+  const [c] = twice();
+  await settle();
+  assert.deepEqual([x.rows.size, x.writes.length, states().slice(2)], [1, 2, ['refused', 'refused']]);
+  // Lost: both do not know, and a third press after it is the same record.
+  x.fails = { code: 0, message: 'gone', lost: true, after: true };
+  const [d] = twice();
+  assert.notEqual(c[1], d[1]);
+  await settle();
+  const [e] = twice();
+  assert.equal(d[1], e[1]);
+  await settle();
+  assert.deepEqual([x.rows.size, states().slice(4)], [2, ['unknown', 'unknown', 'done', 'done']]);
+  assert.notEqual(x.space.act(act('Topic', 'create', { title: 'B' }))[1], x.space.act(act('Topic', 'create', { title: 'C' }))[1]);
+});

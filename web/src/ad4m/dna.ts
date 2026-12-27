@@ -9,6 +9,7 @@ import { MAKE } from '../node/description';
 import type { Rpc } from '../node/rpc';
 import { part, textOf, type Tree } from '../tree';
 import coasys from './coasys.json';
+import { SCHEME, SPACE } from './reader';
 
 const XSD = 'http://www.w3.org/2001/XMLSchema#';
 const TYPES: Record<string, string> = { number: 'decimal', time: 'dateTime', boolean: 'boolean' };
@@ -89,12 +90,21 @@ export async function makeSpace(rpc: Rpc, { shapes, links }: Dna, name: string, 
   await rpc.call(MAKE.shapes, { uuid, shapes });
   if (links.length) await rpc.call(MAKE.links, { uuid, links });
   if (!share) return;
+  let url: string;
   try {
     const [template] = (await rpc.call(MAKE.templates)) as { address: string; possibleTemplateParams?: string[] | null }[];
     if (!template) throw new Error('this node knows no way to share a space');
     const { address } = (await rpc.call(MAKE.language, { sourceLanguageHash: template.address, templateData: JSON.stringify(fills(name, template.possibleTemplateParams)) })) as { address: string };
-    await rpc.call(MAKE.share, { perspectiveUuid: uuid, linkLanguage: address, meta: { links: [] } });
+    url = (await rpc.call(MAKE.share, { perspectiveUuid: uuid, linkLanguage: address, meta: { links: [] } })) as string;
   } catch (e) {
     throw new Error(`“${name}” is there, and it is only yours: it could not be shared (${(e as Error).message})`);
+  }
+  // The name on this node is mine. Who joins finds it in the space itself: its record there, in the form We gives it.
+  const id = `ad4m://obj/${crypto.randomUUID()}`;
+  const said = (predicate: string, word: string) => ({ source: id, predicate, target: Literal.from(word).toUrl() });
+  try {
+    await rpc.call(MAKE.links, { uuid, links: [{ source: id, predicate: SPACE.type, target: SPACE.is }, said(SPACE.name, name), said(SPACE.uuid, uuid), said(SPACE.url, url.replace(SCHEME, ''))] });
+  } catch (e) {
+    throw new Error(`“${name}” is shared, and others do not see its name (${(e as Error).message})`);
   }
 }

@@ -35,6 +35,8 @@ export class Executor {
   private clock = 0;
   readonly space: Ad4mSpace;
   told = 0;
+  /** How often the list of spaces was told that one has another name. */
+  renamed = 0;
   watched = () => this.seen.size;
 
   profiles = new Map<string, Profile>();
@@ -46,7 +48,10 @@ export class Executor {
   memberAsks = 0;
 
   /** `shared`: a neighbourhood with these members beside me. `blind`: this session may not ask who is in it, and may not write. */
-  constructor(how: { shared?: boolean; members?: string[]; blind?: boolean | 'not-known' | 'not-allowed' } = {}) {
+  /** What a joined space says it is called, in its own data. */
+  named?: string;
+  nameAsks = 0;
+  constructor(how: { name?: string; shared?: boolean; members?: string[]; blind?: boolean | 'not-known' | 'not-allowed' } = {}) {
     const known = new Map<string, Profile | null>();
     const reader: Reader = {
       me: 'did:me',
@@ -67,6 +72,7 @@ export class Executor {
         for (const [key, dir] of [...(q.order ?? [])].reverse()) rows.sort((a, b) => { const [x, y] = [a, b].map((r) => String(r[key === 'timestamp' ? 'createdAt' : key] ?? '')); return (x < y ? -1 : x > y ? 1 : 0) * (dir === 'DESC' ? -1 : 1); });
         return { rows: rows.slice(q.offset ?? 0, (q.offset ?? 0) + (q.limit ?? Infinity)).map((r) => (this.sent++, q.properties ? { id: r.id } : { ...r })), total: rows.length };
       },
+      spaceName: async () => (this.nameAsks++, this.named),
       flows: async () => this.flows,
       flowStates: async () => ({}),
       proof: async (_, id) => (this.rows.has(id) ? 'valid' : 'unknown'),
@@ -101,7 +107,7 @@ export class Executor {
         if (no) throw no;
       },
     };
-    this.space = new Ad4mSpace(reader, { uuid: 'u', name: 'Test', sharedUrl: how.shared ? 'neighbourhood://test' : undefined }, () => this.told++, writer);
+    this.space = new Ad4mSpace(reader, { uuid: 'u', name: how.name ?? 'Test', sharedUrl: how.shared ? 'neighbourhood://test' : undefined }, () => this.told++, writer, () => this.renamed++);
   }
 
   private fits(r: Row, where: Record<string, unknown>): boolean {
@@ -128,6 +134,7 @@ export class Executor {
   }
   tell(source: string, field: string, target: string): void { for (const f of this.seen) f({ source, predicate: NS + field, target }); }
   /** Somebody changed a shape. */
+  link(l: LinkSeen): void { for (const f of this.seen) f(l); }
   shape(): void { for (const f of this.seen) f({ source: 't://TopicShape', predicate: 'sh://property', target: 't://p' }); }
   gap(): void { for (const f of this.gaps) f(); }
 }

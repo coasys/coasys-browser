@@ -1,0 +1,38 @@
+# Test data: a place for one person. It is only a tree: no code knows it.
+PERSPECTIVE notes
+  NAME "My notes"
+  WHAT_FOR "What I want to remember, and what I am still thinking about"
+  COLOUR 75
+  ME did:tl:me
+  KEPT_BY me ( WHAT "Nobody else can come in" )
+  DNA
+    MAY ( VALUE create, VALUE edit, VALUE delete, VALUE place )
+    SHAPE
+      NAME Note
+      LABEL "note"
+      WHAT_FOR "A thought, before it is lost"
+      COLOUR 85
+      PROPERTY ( NAME text, TYPE string, REQUIRED, WHAT_FOR "the thought itself" )
+      RELATION ( NAME about, SHAPE Subject, WHAT_FOR "what it belongs to" )
+      RELATION ( NAME follows, SHAPE Note, WHAT_FOR "the thought it came from" )
+    SHAPE
+      NAME Subject
+      LABEL "subject"
+      WHAT_FOR "Something several notes are about"
+      COLOUR 40
+      PROPERTY ( NAME name, TYPE string, REQUIRED, WHAT_FOR "what you call it" )
+      PROPERTY ( NAME done, TYPE boolean, WHAT_FOR "whether you are finished with it" )
+  PLACES
+    PLACE ( NODE n-boat, X -0.22, Y -0.02 )
+    PLACE ( NODE n-paint, X -0.02, Y 0.16 )
+    PLACE ( NODE n-letter, X 0.24, Y -0.08 )
+  GROUP
+    OF Note
+    RECORD n-boat ( text "The boat needs a new rope before spring.", about <s-boat>, BY did:tl:me, AT 2026-12-26T19:10 )
+    RECORD n-paint ( text "Ask Lev which paint he used on his.", about <s-boat>, follows <n-boat>, BY did:tl:me, AT 2026-12-26T19:14 )
+    RECORD n-letter ( text "Write back to Aunt Noor. She asked about the harbour.", BY did:tl:me, AT 2026-12-22T08:00 )
+    RECORD n-green ( text "Dark green, like the old door.", about <s-boat>, follows <n-paint>, BY did:tl:me, AT 2026-12-27T07:30 )
+  GROUP
+    OF Subject
+    RECORD s-boat ( name "The boat", done false, BY did:tl:me, AT 2026-11-02T10:00 )
+    RECORD s-garden ( name "Garden, next year", BY did:tl:me, AT 2026-10-02T10:00 )

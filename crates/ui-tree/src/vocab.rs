@@ -135,11 +135,51 @@ pub const TOUCH: &str = "TOUCH";
 /// the source can not answer is named in `LEFT ( VALUE where )`: then FROM and LIMIT are left too, and
 /// whoever asked does those parts over what came. `PARTIAL 2400` says that not all came that were asked
 /// for, out of so many: nobody may take what is there for everything.
+///
+/// The other question is `DESCRIBE`: what is this place? Every address answers it, or refuses with
+/// `not-supported`, and then a browser reads what it can from what is there. The answer has no values (they
+/// are asked for as before) and does not say what may be done now (that is the `CAN`):
+///
+/// ```text
+/// DESCRIPTION Task
+///   KIND GROUP                            one of the core kinds below, and nothing else
+///   NAME Task, LABEL "tasks"
+///   WHAT_FOR "What we said we would do."  one sentence
+///   COLOUR 150                            of its kind, as a hue
+///   FIELD ( NAME port, TYPE number, WHAT_FOR "…", REQUIRED, MANY, SECRET, RESTART, FIXED, ONE_OF ( VALUE a ), OF Person, SECTION "Calls" )
+///                                         its own: TYPE is string, number, boolean, time, ref, lines or json
+///   INSIDE ( NAME Task, KIND GROUP, LABEL "tasks", WHAT_FOR "…" )      what can be in it
+///   EACH ( KIND RECORD, NAME Task, FIELD …, FLOW … )                   of a group: what each thing in it is
+///   ACTION ( NAME restart, LABEL "Restart", WHAT_FOR "…", CONFIRM "…" )
+///   FLOW ( NAME Delivery, WHAT_FOR "…", STATE ( NAME open ), STEP ( NAME start, FROM open, TO doing, NEEDS 1 ) )
+///   KEPT_BY group ( WHAT "…" )            who keeps the rules: server, admins, group or me
+///   MISSING "who keeps the rules"         what the place can not say about itself
+/// ```
 pub mod data {
-    // Kinds
+    // Kinds: these seven, and no others. What a thing is beyond that stands in its description.
     pub const PERSPECTIVE: &str = "PERSPECTIVE";
     pub const NEIGHBOURHOOD: &str = "NEIGHBOURHOOD";
     pub const RECORD: &str = "RECORD";
+    pub const EXPRESSION: &str = "EXPRESSION";
+    pub const LANGUAGE: &str = "LANGUAGE";
+    // Descriptions
+    pub const DESCRIBE: &str = "DESCRIBE";
+    pub const DESCRIPTION: &str = "DESCRIPTION";
+    pub const WHAT_FOR: &str = "WHAT_FOR";
+    pub const INSIDE: &str = "INSIDE";
+    pub const FLOW: &str = "FLOW";
+    pub const STATE: &str = "STATE";
+    pub const STEP: &str = "STEP";
+    pub const KEPT_BY: &str = "KEPT_BY";
+    pub const MISSING: &str = "MISSING";
+    /// Of a record: where it stands in a flow, `RUN ( FLOW Delivery, STATE doing, VOTE ( TO done, BY <did> ) )`.
+    pub const RUN: &str = "RUN";
+    pub const VOTE: &str = "VOTE";
+    /// Of a record: whether its signature was checked by the source, `valid`, `invalid` or `unknown`. Without
+    /// it the source says nothing about it. Asked for with `ASK ( PROOF )` where it costs a question.
+    pub const PROOF: &str = "PROOF";
+    /// Of a neighbourhood: who is in it, as far as the source knows, `MEMBER <did> ( NAME "Mira" )`.
+    pub const MEMBER: &str = "MEMBER";
     // Of a space: who is looking, as this source knows them, and the names of all its shapes.
     pub const ME: &str = "ME";
     pub const SHAPES: &str = "SHAPES";
@@ -150,6 +190,7 @@ pub mod data {
     pub const FROM: &str = "FROM";
     /// In a question: the records tied to one node, by a `FIELD` of their own or by a `LIST` of the node's.
     pub const TIE: &str = "TIE";
+    /// As the root of a tree it is a kind: the program that carries the spaces.
     pub const NODE: &str = "NODE";
     /// In an answer: the parts of the question that are left to whoever asked.
     pub const LEFT: &str = "LEFT";

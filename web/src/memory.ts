@@ -1,0 +1,247 @@
+/**
+ * A space held in this page, with a social DNA of its own: shapes, flows, who keeps the rules, and what may be
+ * done. All of that stands in the tree it is made from (`trees/data/notes.tree` is one), in the words of the
+ * spec, and it goes the same way as the shapes of any other backend: `shapes.ts` makes the `CAN` and the
+ * description. So nothing here, and nothing in the browser, knows what kind of space it is.
+ *
+ *   NEIGHBOURHOOD <address>
+ *     NAME, WHAT_FOR, COLOUR, KEPT_BY, MEMBER …
+ *     DNA
+ *       MAY ( VALUE create, VALUE edit, VALUE delete, VALUE place )    without one of them it is not offered
+ *       CARRIES self                                                   a call goes nowhere but here
+ *       SHAPE ( NAME Task, LABEL "tasks", WHAT_FOR "…", PROPERTY ( NAME title, TYPE string, REQUIRED ), RELATION ( NAME who, SHAPE Person, MANY ) )
+ *       FLOW ( NAME Delivery, FOR Task, STATE ( NAME open ), TRANSITION ( NAME start, FROM open, TO doing, NEEDS 2 ) )
+ *     GROUP ( OF Task, RECORD … )
+ */
+import { Log } from './log';
+import { titleOf } from './names';
+import { type Flow, groupOf, insideOf, kindOf, Offers, type PropertyShape, readInto, type Run, runTree, SELF, type Shape, valuesFor } from './shapes';
+import { type Change, node as n, type PageSource, part, textOf, type Tree } from './tree';
+
+interface Held { of: string; tree: Tree; runs: Run[] }
+const all = (t: Tree | undefined, w: string): Tree[] => t?.[3].filter((c) => c[0] === w) ?? [];
+const refusal = (kind: string, what: string): Tree => n('REFUSAL', null, n('KIND', kind), n('WHAT', what));
+const XSD: Record<string, string> = { number: '#decimal', boolean: '#boolean', time: '#dateTime' };
+export const ARRANGEMENTS = ['free', 'circles', 'tree'];
+
+/** A shape as the spec writes it, in the form `shapes.ts` reads. */
+function shapeOf(t: Tree): Shape {
+  const name = textOf(t, 'NAME')!;
+  const properties = t[3].filter((p) => p[0] === 'PROPERTY' || p[0] === 'RELATION').map((p): PropertyShape => {
+    const [field, many] = [textOf(p, 'NAME')!, Boolean(part(p, 'MANY'))];
+    const base = { path: textOf(p, 'ANCHOR') ?? `#${name}.${field}`, name: field, interpretation_hint: textOf(p, 'WHAT_FOR'), min_count: part(p, 'REQUIRED') ? 1 : undefined };
+    if (p[0] === 'RELATION') return { ...base, node_kind: 'IRI', relation_kind: many ? 'hasMany' : 'hasOne', target_class_name: textOf(p, 'SHAPE'), adder: [{}] };
+    return { ...base, datatype: XSD[textOf(p, 'TYPE') ?? ''] ?? '#string', collection: many, writable: !part(p, 'FIXED'), in: part(p, 'ONE_OF')?.[3].map((v) => ({ value: String(v[1]), label: textOf(v, 'LABEL') })) };
+  });
+  return { name, cls: `#${name}`, label: textOf(t, 'LABEL'), hint: textOf(t, 'WHAT_FOR'), colour: part(t, 'COLOUR')?.[1] as number | undefined, parents: all(t, 'IS').map((i) => String(i[1])), abstract: false, properties };
+}
+const flowOf = (t: Tree): Flow => ({
+  name: textOf(t, 'NAME')!, of: all(t, 'FOR').map((f) => String(f[1])), hint: textOf(t, 'WHAT_FOR'),
+  states: all(t, 'STATE').map((s) => ({ name: textOf(s, 'NAME')!, hint: textOf(s, 'WHAT_FOR') })),
+  steps: all(t, 'TRANSITION').map((s) => ({ name: textOf(s, 'NAME')!, from: textOf(s, 'FROM')!, to: textOf(s, 'TO')!, needs: Number(part(s, 'NEEDS')?.[1] ?? 1), hint: textOf(s, 'WHAT_FOR') })),
+});
+
+export class MemorySpace implements PageSource {
+  private shapes: Map<string, Shape>;
+  private flows: Flow[];
+  private offers: Offers;
+  private records = new Map<string, Held>();
+  /** By level: how its items stand, and where those are that somebody moved. */
+  private places = new Map<string, { arrangement?: string; at: Map<string, [number, number]> }>();
+  private log = new Log();
+  private next = 0;
+  private me: string;
+  private may: Set<string>;
+
+  constructor(private tree: Tree, private changed: () => void = () => {}) {
+    const dna = part(tree, 'DNA');
+    this.me = textOf(tree, 'ME') ?? 'did:me';
+    this.shapes = new Map(all(dna, 'SHAPE').map(shapeOf).map((s) => [s.name, s]));
+    this.flows = all(dna, 'FLOW').map(flowOf);
+    this.may = new Set((dna && part(dna, 'MAY'))?.[3].map((v) => String(v[1])) ?? []);
+    this.offers = new Offers(this.shapes, this.flows, { create: this.may.has('create'), edit: this.may.has('edit'), delete: this.may.has('delete') });
+    this.offers.carries = all(dna, 'CARRIES').map((c) => String(c[1]));
+    for (const g of all(tree, 'GROUP')) for (const r of all(g, 'RECORD')) this.records.set(String(r[1]), {
+      of: textOf(g, 'OF')!, tree: ['RECORD', r[1], false, [n('OF', textOf(g, 'OF')!), ...r[3].filter((c) => c[0] !== 'RUN')]],
+      runs: all(r, 'RUN').map((x) => ({ flow: textOf(x, 'FLOW')!, state: textOf(x, 'STATE'), votes: all(x, 'VOTE').map((v) => ({ to: textOf(v, 'TO')!, by: textOf(v, 'BY')! })) })),
+    });
+    for (const p of all(tree, 'PLACES')) this.places.set(textOf(p, 'AT') ?? '', { arrangement: textOf(p, 'ARRANGEMENT'), at: new Map(all(p, 'PLACE').map((x) => [textOf(x, 'NODE')!, [Number(part(x, 'X')![1]), Number(part(x, 'Y')![1])]])) });
+  }
+
+  open(address: string, ask?: Tree): Tree | null {
+    if (ask?.[0] === 'DESCRIBE') return this.describe(address);
+    const group = this.groupAt(address);
+    if (group) return this.group(address, group.of, group.ids, ask);
+    if (address === '') return this.space();
+    const held = this.records.get(address);
+    return held ? this.placed(address, [...this.plain(held)[3], ...held.runs.map(runTree), this.withPlaces(address, this.offers.record(held.of, address, titleOf(held.tree), held.runs, this.me))], 'RECORD') : null;
+  }
+
+  private space(): Tree {
+    const about = this.tree[3].filter((c) => !['DNA', 'GROUP', 'PLACES', 'KEPT_BY'].includes(c[0]));
+    const counts = [...this.shapes.keys()].filter((name) => this.count(name) || this.offers.creates(name));
+    const kids = [...about, ...(part(this.tree, 'ME') ? [] : [n('ME', this.me)]), n('ADDRESS', `memory:${this.tree[1]}`), n('SHAPES', null, ...[...this.shapes.keys()].map((s) => n('VALUE', s))),
+      ...counts.map((name) => n('GROUP', null, n('NAME', name), n('OF', name), n('LABEL', this.shapes.get(name)!.label ?? name), n('COUNT', this.count(name)))), this.withPlaces('', this.own(this.offers.space()))];
+    return this.placed('', kids, this.tree[0], this.tree[1]);
+  }
+  private count = (name: string): number => [...this.records.values()].filter((r) => r.of === name).length;
+  /** The space's own fields can be written by whoever may write here. */
+  private own(can: Tree): Tree {
+    if (this.may.has('edit')) can[3].unshift(n('ACTION', null, n('NAME', 'edit'), n('KIND', 'edit'), n('LABEL', 'Edit'), n('PARAMS', null, ...this.fields().map((f) => ['PARAM', null, false, f[3]] as Tree))));
+    return can;
+  }
+  private fields = (): Tree[] => [
+    n('FIELD', null, n('NAME', 'NAME'), n('LABEL', 'name'), n('TYPE', 'string'), n('REQUIRED'), n('WHAT_FOR', 'What this place is called.')),
+    n('FIELD', null, n('NAME', 'WHAT_FOR'), n('LABEL', 'purpose'), n('TYPE', 'string'), n('WHAT_FOR', 'One sentence: what this place is for.')),
+    n('FIELD', null, n('NAME', 'COLOUR'), n('LABEL', 'colour'), n('TYPE', 'number'), n('WHAT_FOR', 'Its colour, as a number from 0 to 360 on the wheel of colours.')),
+  ];
+
+  private describe(address: string): Tree {
+    const group = this.groupAt(address);
+    if (group) return groupOf(address, group.of, this.shapes, this.flows);
+    const held = this.records.get(address);
+    if (held) return n('DESCRIPTION', address, ...kindOf(held.of, this.shapes, this.flows));
+    if (address) return refusal('not-found', address);
+    const keep = ['NAME', 'WHAT_FOR', 'COLOUR', 'KEPT_BY'].flatMap((w) => all(this.tree, w));
+    return n('DESCRIPTION', '', n('KIND', this.tree[0]), ...keep, ...this.fields(), ...insideOf(this.shapes));
+  }
+
+  /** All of a shape, or those tied to one node. */
+  private groupAt(address: string): { of: string; ids: string[] } | undefined {
+    const [of, tie, to] = this.shapes.has(address) ? [address] : (() => {
+      const [name, id] = readInto(address) ?? [];
+      const t = name === undefined ? undefined : this.offers.tie(name);
+      return t ? [t.of, t, id!] as const : [];
+    })();
+    if (!of) return undefined;
+    const ids = [...this.records].filter(([, r]) => r.of === of).map(([id]) => id).filter((id) => !tie || (tie.held ? this.named(to!, tie.field.name!).includes(id) : this.named(id, tie.field.name!).includes(to!)));
+    return { of, ids: ids.sort((a, b) => this.time(b).localeCompare(this.time(a))) };
+  }
+  private time = (id: string): string => textOf(this.records.get(id)!.tree, 'AT') ?? '';
+  /** The records a field names, one or many. */
+  private named(id: string, field: string): string[] {
+    const t = this.records.get(id)?.tree;
+    const g = t && all(t, 'GROUP').find((x) => textOf(x, 'NAME') === field);
+    return g ? all(g, 'REF').map((r) => String(r[1])) : t && textOf(t, field) ? [textOf(t, field)!] : [];
+  }
+
+  private group(address: string, of: string, ids: string[], ask?: Tree): Tree {
+    const held = (w: string) => ask && part(ask, w);
+    const left = ['WHERE', 'ORDER', 'TEXT'].filter(held).map((w) => w.toLowerCase());
+    const tie = held('TIE');
+    if (tie) {
+      const [to, list, field] = [textOf(tie, 'NODE')!, textOf(tie, 'LIST'), textOf(tie, 'FIELD')];
+      ids = ids.filter((id) => (list ? this.named(to, list).includes(id) : this.named(id, field!).includes(to)));
+    }
+    const number = (w: string, none: number) => (left.length ? none : Number(held(w)?.[1] ?? none));
+    const from = number('FROM', 0);
+    const own = address === of;
+    const tied = readInto(address);
+    const can = own ? this.offers.group(of) : this.offers.into(this.offers.tie(tied![0])!, tied![1]);
+    const kids = [n('NAME', address), n('OF', of), n('LABEL', this.shapes.get(of)!.label ?? of), n('COUNT', ids.length), ...(held('FROM') && !left.length ? [n('FROM', from)] : []), ...(left.length ? [n('LEFT', null, ...left.map((w) => n('VALUE', w)))] : []), this.withPlaces(address, can)];
+    return this.placed(address, [...kids, ...ids.slice(from, from + number('LIMIT', Infinity)).map((id) => { const r = this.records.get(id)!; const t = this.plain(r); return ['RECORD', id, false, [...t[3], ...r.runs.map(runTree), ['CAN', id, true, []] as Tree]] as Tree; })], 'GROUP');
+  }
+  private plain = (r: Held): Tree => r.tree;
+
+  // ---- where the items of a level stand ----
+
+  private withPlaces(address: string, can: Tree): Tree {
+    if (!this.may.has('place')) return can;
+    const p = (name: string, type: string, ...more: Tree[]) => n('PARAM', null, n('NAME', name), n('TYPE', type), n('LABEL', name), ...more);
+    return ['CAN', address, true, [...can[3], n('ACTION', null, n('NAME', 'place'), n('KIND', 'place'), n('LABEL', 'Move'), n('PARAMS', null, p('node', 'string', n('REQUIRED')), p('x', 'number'), p('y', 'number'))),
+      n('ACTION', null, n('NAME', 'arrange'), n('KIND', 'place'), n('LABEL', 'Arrange'), n('PARAMS', null, p('arrangement', 'string', n('REQUIRED'), n('ONE_OF', null, ...ARRANGEMENTS.map((a) => n('VALUE', a))))))]];
+  }
+  private placed(address: string, kids: Tree[], symbol: string, value: Tree[1] = address || null): Tree {
+    const p = this.places.get(address);
+    return [symbol, symbol === 'GROUP' ? null : value, false, p ? [...kids, n('PLACES', null, ...(p.arrangement ? [n('ARRANGEMENT', p.arrangement)] : []), ...[...p.at].map(([id, [x, y]]) => n('PLACE', null, n('NODE', id), n('X', x), n('Y', y))))] : kids];
+  }
+
+  // ---- writing: what the CAN of the address holds now, and nothing else ----
+
+  act(action: Tree): Tree {
+    const op = action[3][0];
+    if (action[0] !== 'EMIT' || op?.[0] !== 'OP' || op[1] !== 'act') return refusal('malformed', 'an action is EMIT with one operation');
+    const [address, name] = [String(op[3][0]?.[1] ?? ''), String(op[3][1]?.[1] ?? '')];
+    const given = new Map<string, unknown>();
+    for (const e of op[3][2]?.[3][0]?.[3] ?? []) given.set(String(e[3][0][1]), e[3][1]?.[0] === 'LIST' ? e[3][1][3].map((v) => v[1]) : e[3][1]?.[1]);
+    const at = this.open(address);
+    const offer = (at && part(at, 'CAN'))?.[3].find((a) => a[0] === 'ACTION' && textOf(a, 'NAME') === name);
+    if (!offer) return refusal('not-found', `${name || 'This'}: not an action of ${address || 'this space'}`);
+    const kind = textOf(offer, 'KIND');
+    const values = valuesFor(offer, given, kind === 'edit');
+    if (typeof values === 'string') return refusal('invalid', values);
+    const id = this.do(address, name, kind!, values, offer);
+    this.changed();
+    return n('RECEIPT', id);
+  }
+  private do(address: string, name: string, kind: string, values: Record<string, unknown>, offer: Tree): string {
+    const held = this.records.get(address);
+    if (kind === 'place') {
+      const p = this.places.get(address) ?? { at: new Map<string, [number, number]>() };
+      this.places.set(address, p);
+      if (name === 'arrange') p.arrangement = String(values.arrangement);
+      else if (values.x === undefined) p.at.delete(String(values.node));
+      else p.at.set(String(values.node), [Number(values.x), Number(values.y)]);
+      return this.tell(address);
+    }
+    if (kind === 'edit' && !held) {
+      for (const [k, v] of Object.entries(values)) this.tree = [this.tree[0], this.tree[1], false, [...this.tree[3].filter((c) => c[0] !== k), ...(v === null ? [] : [n(k, v as Tree[1])])]];
+      return this.tell('');
+    }
+    if (kind === 'edit') return this.set(address, values);
+    if (kind === 'put' || kind === 'take') {
+      const [[field, value]] = Object.entries(values);
+      const had = this.named(address, field).filter((v) => v !== value);
+      return this.set(address, { [field]: kind === 'put' ? [...had, value] : had });
+    }
+    if (kind === 'delete') {
+      this.records.delete(address);
+      this.log.push({ address, gone: held!.of });
+      return address;
+    }
+    if (kind === 'step') return this.step(address, held!, offer);
+    // Something new: of a group, or tied to a node.
+    const tied = readInto(address) ?? (kind === 'add' ? [name, address || SELF] : undefined);
+    const tie = tied && this.offers.tie(tied[0]);
+    const of = tie?.of ?? address;
+    const id = `${this.tree[1]}-new-${++this.next}`;
+    this.records.set(id, { of, tree: ['RECORD', id, false, [n('OF', of), n('BY', this.me), n('AT', new Date().toISOString())]], runs: this.flows.filter((f) => f.of.includes(of)).map((f) => ({ flow: f.name, state: f.states[0].name })) });
+    this.set(id, { ...values, ...(tie && !tie.held ? { [tie.field.name!]: tied![1] } : {}) });
+    if (tie?.held) this.set(tied![1], { [tie.field.name!]: [...this.named(tied![1], tie.field.name!), id] });
+    return id;
+  }
+  private set(id: string, values: Record<string, unknown>): string {
+    const held = this.records.get(id)!;
+    const shape = this.shapes.get(held.of)!;
+    for (const [field, v] of Object.entries(values)) {
+      const relation = Boolean(shape.properties.find((p) => p.name === field)?.relation_kind);
+      const now: Tree[] = v === null || (Array.isArray(v) && !v.length) ? [] : relation && Array.isArray(v) ? [n('GROUP', null, n('NAME', field), n('COUNT', v.length), ...v.map((x): Tree => ['REF', String(x), true, []]))] : Array.isArray(v) ? [n(field, null, ...v.map((x) => n('VALUE', x as Tree[1])))] : [[field, v as Tree[1], relation, []]];
+      const is = (c: Tree) => c[0] === field || (c[0] === 'GROUP' && textOf(c, 'NAME') === field);
+      const at = held.tree[3].findIndex(is);
+      const rest = held.tree[3].filter((c) => !is(c));
+      rest.splice(at < 0 ? rest.findIndex((c) => c[0] === 'BY') >>> 0 : at, 0, ...now);
+      held.tree = ['RECORD', id, false, rest];
+    }
+    return this.tell(id);
+  }
+  /** A step is taken when as many people have said so as it needs. */
+  private step(id: string, held: Held, offer: Tree): string {
+    const [name, to] = [textOf(offer, 'FLOW')!, textOf(offer, 'TO')!];
+    let run = held.runs.find((r) => r.flow === name);
+    if (!run) held.runs.push((run = { flow: name }));
+    const needs = Number(part(part(offer, 'COUNTS') ?? offer, 'NEEDS')?.[1] ?? 1);
+    const votes = [...(run.votes ?? []).filter((v) => !(v.to === to && v.by === this.me)), { to, by: this.me }];
+    if (votes.filter((v) => v.to === to).length >= needs) Object.assign(run, { state: to, votes: [] });
+    else run.votes = votes;
+    return this.tell(id);
+  }
+  private tell(address: string): string {
+    this.log.push({ address });
+    const of = this.records.get(address)?.of;
+    if (of) this.log.push({ address: of });
+    return address;
+  }
+  changes(since: number): [number, Change[]] {
+    return this.log.since(since, (address) => this.open(address));
+  }
+}

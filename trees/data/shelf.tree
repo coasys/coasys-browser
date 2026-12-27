@@ -1,0 +1,45 @@
+# Test data: something others keep and everybody may read. It is only a tree: no code knows it.
+NEIGHBOURHOOD shelf
+  NAME "The long shelf"
+  WHAT_FOR "Old books of the harbour town, copied out so that they are not lost"
+  COLOUR 245
+  ME did:tl:me
+  KEPT_BY server ( WHAT "The town archive decides what stands here" )
+  DNA
+    SHAPE
+      NAME Book
+      LABEL "book"
+      WHAT_FOR "A book from the archive"
+      COLOUR 245
+      PROPERTY ( NAME title, TYPE string, REQUIRED, FIXED, WHAT_FOR "as it stands on the first page" )
+      PROPERTY ( NAME year, TYPE number, FIXED, WHAT_FOR "when it was printed" )
+      PROPERTY ( NAME summary, TYPE string, FIXED, WHAT_FOR "what one finds in it" )
+      RELATION ( NAME by, SHAPE Writer, WHAT_FOR "who wrote it" )
+    SHAPE
+      NAME Page
+      LABEL "page"
+      WHAT_FOR "One page, copied out by hand"
+      COLOUR 210
+      PROPERTY ( NAME text, TYPE string, REQUIRED, FIXED, WHAT_FOR "the words on it" )
+      PROPERTY ( NAME number, TYPE number, FIXED, WHAT_FOR "which page it is" )
+      RELATION ( NAME book, SHAPE Book, WHAT_FOR "the book it is from" )
+    SHAPE
+      NAME Writer
+      LABEL "writer"
+      WHAT_FOR "Somebody who wrote one of the books"
+      COLOUR 300
+      PROPERTY ( NAME name, TYPE string, REQUIRED, FIXED, WHAT_FOR "the name on the book" )
+  PLACES ( ARRANGEMENT circles )
+  GROUP
+    OF Book
+    RECORD b-tides ( title "On the tides of our coast", year 1871, summary "Forty years of high water, by the keeper of the light.", by <r-hale>, BY did:tl:archive, AT 2026-03-01T09:00, PROOF valid )
+    RECORD b-knots ( title "Knots for boys", year 1902, summary "Thirty knots, and what each is good for.", by <r-voss>, BY did:tl:archive, AT 2026-03-02T09:00, PROOF valid )
+    RECORD b-bread ( title "Bread at sea", year 1888, by <r-voss>, BY did:tl:archive, AT 2026-03-03T09:00, PROOF valid )
+  GROUP
+    OF Page
+    RECORD g-1 ( text "The highest water I have seen came in the night of the second of February.", number 14, book <b-tides>, BY did:tl:archive, AT 2026-03-05T09:00, PROOF valid )
+    RECORD g-2 ( text "A bowline does not slip, and it can be untied with cold hands.", number 3, book <b-knots>, BY did:tl:archive, AT 2026-03-05T09:10, PROOF valid )
+  GROUP
+    OF Writer
+    RECORD r-hale ( name "Ezra Hale", BY did:tl:archive, AT 2026-03-01T08:00, PROOF valid )
+    RECORD r-voss ( name "Ida Voss", BY did:tl:archive, AT 2026-03-01T08:10, PROOF valid )

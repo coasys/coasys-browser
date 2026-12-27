@@ -2,7 +2,9 @@
  * The file that knows the AD4M client (with `media.ts`, for calls). It gives out reads and nothing else, and under the client
  * sits a socket that lets no other message through.
  */
-import { Ad4mClient } from '@coasys/ad4m';
+import { Ad4mClient, LinkQuery } from '@coasys/ad4m';
+
+import type { Flow, PropertyShape, Shape } from '../shapes';
 
 /** What the executor calls may be sent for reading. Anything else is stopped before it leaves the page. */
 const READS = new Set([
@@ -10,6 +12,8 @@ const READS = new Set([
   'ping', 'request.cancel', 'events.watch', 'runtime.info',
   // The reads of this source.
   'agent.get', 'perspective.all', 'perspective.shapes', 'perspective.modelQuery', 'perspective.subjectClassesOf',
+  // What it says about itself: its flows (they are links) and where records are in them, whether a link is signed as it says, who is in it.
+  'perspective.queryLinks', 'perspective.flowStates', 'neighbourhood.otherAgents',
 ]);
 /** How often each message went out, and every one that was stopped: for the check and the costs. */
 export const traffic = { sent: {} as Record<string, number>, stopped: [] as string[] };
@@ -45,25 +49,6 @@ const noFetch = ((what: unknown) => {
   return Promise.reject(new Error('Read only: no HTTP calls'));
 }) as typeof fetch;
 
-export interface PropertyShape {
-  path: string;
-  name?: string;
-  datatype?: string;
-  node_kind?: string;
-  has_value?: string;
-  relation_kind?: string;
-  class?: string;
-  target_class_name?: string;
-  writable?: boolean;
-  collection?: boolean;
-  min_count?: number;
-  max_count?: number;
-  setter?: object[];
-  adder?: object[];
-  in?: { value: string; label?: string }[];
-}
-/** `uri` is the shape's own address, `parents` those of the shapes it says it is one of. */
-export interface Shape { name: string; cls: string; uri?: string; parents: string[]; abstract: boolean; properties: PropertyShape[] }
 export interface Handle { uuid: string; name: string; sharedUrl?: string; state?: string }
 export type Row = Record<string, unknown> & { id: string };
 export interface Rows { rows: Row[]; total?: number }
@@ -77,6 +62,14 @@ export interface Reader {
   shapes(uuid: string): Promise<Shape[]>;
   query(uuid: string, cls: string, query: object): Promise<Rows>;
   classesOf(uuid: string, ids: string[]): Promise<Record<string, string[]>>;
+  /** How records move here. `uri` is the flow's own address. */
+  flows(uuid: string): Promise<(Flow & { uri: string })[]>;
+  /** The state each run is in, as this executor worked it out. */
+  flowStates(uuid: string): Promise<Record<string, string>>;
+  /** Whether the statements a record is made of are signed by who they say, as this executor judged it. */
+  proof(uuid: string, id: string): Promise<'valid' | 'invalid' | 'unknown'>;
+  /** Who else is in it. */
+  members(uuid: string): Promise<string[]>;
   /** Links of a perspective that came or went. */
   watch(uuid: string, seen: (link: LinkSeen) => void): () => void;
   /** Changes may have been missed: the connection was lost and is back. */
@@ -135,8 +128,8 @@ export async function connect(url: string, token: string): Promise<Reader> {
     },
     async shapes(uuid) {
       return (await (await proxy(uuid)).shapes()).map(({ name, shape }) => {
-        const json = shape.toJSON() as { node_shape_uri?: string; target_class: string; parent_shapes?: string[]; abstract?: boolean; properties: PropertyShape[] };
-        return { name, cls: json.target_class, uri: json.node_shape_uri, parents: json.parent_shapes ?? [], abstract: Boolean(json.abstract), properties: json.properties };
+        const json = shape.toJSON() as { node_shape_uri?: string; target_class: string; interpretation_hint?: string; parent_shapes?: string[]; abstract?: boolean; properties: PropertyShape[] };
+        return { name, cls: json.target_class, uri: json.node_shape_uri, parents: json.parent_shapes ?? [], abstract: Boolean(json.abstract), properties: json.properties, hint: json.interpretation_hint };
       });
     },
     async query(uuid, cls, query) {
@@ -144,6 +137,25 @@ export async function connect(url: string, token: string): Promise<Reader> {
       return { rows: instances, total: totalCount };
     },
     classesOf: (uuid, ids) => ad4m.perspective.subjectClassesOf(uuid, ids),
+    async flows(uuid) {
+      const p = await proxy(uuid);
+      const flows = await Promise.all((await p.sdnaFlows()).map((name) => p.getFlow(name)));
+      return flows.filter((f) => f !== null).map((f) => ({
+        uri: f.flowUri, name: f.name, of: f.inputTypes, hint: f.interpretationHint,
+        states: f.states.map((s) => ({ name: s.name, hint: s.interpretationHint })),
+        steps: f.transitions.map((t) => ({ name: t.actionName, from: t.fromState, to: t.toState, needs: (f.states.find((s) => s.name === t.toState)?.consensusRule ?? f.consensusRule)?.n ?? 1 })),
+      }));
+    },
+    async flowStates(uuid) {
+      const list = await ad4m.perspective.flowStates(uuid);
+      return Object.fromEntries(list.filter((s) => s.currentState).map((s) => [s.instance, s.currentState!]));
+    },
+    async proof(uuid, id) {
+      const links = (await ad4m.perspective.queryLinks(uuid, new LinkQuery({ source: id, includeUnverified: true }))) as unknown as { verdict?: { kind: string } }[];
+      const kinds = new Set(links.map((l) => l.verdict?.kind));
+      return !links.length || kinds.has(undefined) || kinds.has('cantCheck') ? 'unknown' : kinds.has('invalid') || kinds.has('flagged') ? 'invalid' : 'valid';
+    },
+    members: (uuid) => ad4m.neighbourhood.otherAgents(uuid),
     watch(uuid, seen) {
       const one = (link: { data: { source: string; predicate?: string | null; target: string } }) => seen({ source: link.data.source, predicate: link.data.predicate ?? '', target: link.data.target });
       const stop = [

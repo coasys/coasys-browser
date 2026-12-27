@@ -1,6 +1,7 @@
 /** An executor for the tests: rows in memory, behind the two things a space is given. It counts what it is asked. */
 import { Ad4mSpace } from '../src/ad4m/space';
-import type { LinkSeen, Reader, Row, Shape } from '../src/ad4m/reader';
+import type { LinkSeen, Reader, Row } from '../src/ad4m/reader';
+import type { Shape } from '../src/shapes';
 import type { RpcError } from '../src/node/rpc';
 import type { Writer } from '../src/node/source';
 import { node, part, type Tree } from '../src/tree';
@@ -23,6 +24,7 @@ export class Executor {
   /** Rows that went over the line. */
   sent = 0;
   writes: Record<string, unknown>[] = [];
+  flows: Awaited<ReturnType<Reader['flows']>> = [];
   /** What the next write is answered with, instead of being done; `after` does it all the same. */
   fails?: RpcError & { after?: boolean };
   private seen = new Set<(l: LinkSeen) => void>();
@@ -45,6 +47,10 @@ export class Executor {
         for (const [key, dir] of [...(q.order ?? [])].reverse()) rows.sort((a, b) => { const [x, y] = [a, b].map((r) => String(r[key === 'timestamp' ? 'createdAt' : key] ?? '')); return (x < y ? -1 : x > y ? 1 : 0) * (dir === 'DESC' ? -1 : 1); });
         return { rows: rows.slice(q.offset ?? 0, (q.offset ?? 0) + (q.limit ?? Infinity)).map((r) => (this.sent++, q.properties ? { id: r.id } : { ...r })), total: rows.length };
       },
+      flows: async () => this.flows,
+      flowStates: async () => ({}),
+      proof: async (_, id) => (this.rows.has(id) ? 'valid' : 'unknown'),
+      members: async () => ['did:other'],
       classesOf: async (_, ids) => (this.classes++, Object.fromEntries(ids.map((i) => [i, this.rows.has(i) ? [this.rows.get(i)!.cls] : []]))),
       watch: (_, seen) => (this.seen.add(seen), () => this.seen.delete(seen)),
       onGap: (missed) => (this.gaps.add(missed), () => this.gaps.delete(missed)),
@@ -53,6 +59,10 @@ export class Executor {
     };
     const writer: Writer = {
       may: () => ({ open: true }),
+      renames: () => false,
+      rename: async () => null,
+      begin: async () => 'run',
+      step: async () => null,
       carries: async () => [],
       write: async (_, ops) => {
         this.writes.push(...(ops as Record<string, unknown>[]));

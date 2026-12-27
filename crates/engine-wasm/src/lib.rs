@@ -236,6 +236,11 @@ impl Engine {
         Ok(())
     }
 
+    /// A tree in its text form as JSON `[symbol, value, reference?, children]`: for a source that is written for the page.
+    pub fn tree(&self, text: &str) -> Result<String, JsError> {
+        Ok(node_json(&ui_tree::parse(text).map_err(fail)?).to_string())
+    }
+
     /// The entries of a tree as JSON: a theme, for the function that applies it.
     pub fn read(&self, tree: &str) -> Result<String, JsError> {
         let tree = ui_tree::parse(tree).map_err(fail)?;

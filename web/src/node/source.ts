@@ -14,7 +14,7 @@ import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
 import { may, UNKNOWN, unknown, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
-import { CALLS, CARRIES, NODE_NAME, NOUNS, WRITE, type ActionMeta, type NounMeta } from './overlay';
+import { CALLS, CARRIES, NODE_NAME, NOUNS, RENAME, STEP, WRITE, type ActionMeta, type NounMeta } from './overlay';
 import { Rpc, type RpcError } from './rpc';
 
 interface Field { name: string; type: string; optional?: boolean; doc?: string }
@@ -34,6 +34,12 @@ interface Noun { name: string; meta: NounMeta; rows?: Row[]; refusal?: Tree; bus
 export interface Writer {
   may(uuid: string): Verdict;
   write(uuid: string, ops: object[]): Promise<unknown>;
+  /** What a space is called is the node's to write. */
+  renames(uuid: string): boolean;
+  rename(uuid: string, name: string): Promise<unknown>;
+  /** A run of a flow on one record: begun, then moved. A step others have to agree to is a vote. */
+  begin(uuid: string, flow: string, about: string): Promise<string>;
+  step(uuid: string, run: string, to: string): Promise<unknown>;
   /** What a call can go by in this space, for this caller. */
   carries(uuid: string): Promise<string[]>;
 }
@@ -90,6 +96,14 @@ export class NodeSource implements PageSource {
       const have = await Promise.all(Object.entries(CARRIES).map(async ([by, read]) => (can(read) && (await this.rpc.call(read, { uuid }).catch(() => false)) === true ? by : '')));
       return have.filter(Boolean);
     },
+    renames: (uuid) => Boolean(MAP.methods[RENAME]) && may(RENAME, MAP.methods[RENAME], this.caller, uuid).open,
+    rename: (uuid, name) => this.rpc.call(RENAME, { uuid, name }),
+    begin: async (uuid, flowUri, subject) => {
+      const id = `ad4m://flow/instance/${crypto.randomUUID()}`;
+      await this.rpc.call(WRITE, { uuid, ops: [{ op: 'create', class: 'FlowInstance', id, values: { flowUri, subject } }] });
+      return id;
+    },
+    step: (uuid, instanceUri, toState) => this.rpc.call(STEP, { uuid, instanceUri, toState }),
     write: (uuid, ops) => this.rpc.call(WRITE, { uuid, ops }),
   };
   close(): void {

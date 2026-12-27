@@ -4,8 +4,8 @@
  * does it over what comes.
  */
 import { part, type Tree } from '../tree';
-import { isMany, isReference, typeOf } from './can';
-import type { PropertyShape, Shape } from './reader';
+import { isMany, isReference, typeOf } from '../shapes';
+import type { PropertyShape, Shape } from '../shapes';
 
 type Json = null | string | number | boolean | Json[] | { [k: string]: Json };
 type Where = Record<string, unknown>;

@@ -1,0 +1,61 @@
+/**
+ * What a perspective says beside its shapes: how records move (AD4M's `SHACLFlow`), where each one is, and where
+ * things stand on a canvas (We's `Placement`). Read here, and written as operations of the caller's own line.
+ */
+import type { Flow, Run, Shape } from '../shapes';
+import type { Handle, Reader } from './reader';
+
+/** The classes the executor keeps a run in. They are bookkeeping: their state is shown at the record they are about. */
+export const RUNS = 'ad4m://FlowInstance';
+const VOTES = 'ad4m://FlowTransitionProposal';
+export const BOOKS = [RUNS, VOTES];
+export interface Runs { of: Map<string, (Run & { instance: string })[]> }
+
+/** The runs of a space, by the record each is about. A state nobody derived yet is the first one of its flow. */
+export async function runsOf(reader: Reader, { uuid }: Handle, flows: (Flow & { uri: string })[], shapes: Shape[]): Promise<Runs> {
+  const of: Runs['of'] = new Map();
+  if (!flows.length || !shapes.some((s) => s.cls === RUNS)) return { of };
+  const { rows } = await reader.query(uuid, RUNS, { limit: 1000 });
+  const states = await reader.flowStates(uuid);
+  const votes = shapes.some((s) => s.cls === VOTES) ? (await reader.query(uuid, VOTES, { limit: 1000 })).rows : [];
+  for (const row of rows) {
+    const flow = flows.find((f) => f.uri === row.flowUri);
+    const about = String(row.subject ?? '');
+    if (!flow || of.get(about)?.some((r) => r.flow === flow.name)) continue;
+    const state = states[row.id] ?? flow.states[0]?.name;
+    const open = votes.filter((v) => v.flowInstance === row.id && v.fromState === state);
+    of.set(about, [...(of.get(about) ?? []), {
+      instance: row.id, flow: flow.name, state,
+      votes: open.flatMap((v) => [...new Set([v.proposer, ...[v.acceptedBy ?? []].flat()].filter(Boolean).map(String))].map((by) => ({ to: String(v.toState), by }))),
+    }]);
+  }
+  return { of };
+}
+
+/** The anchors of We's `Placement`. A shape with these three can say where a thing stands on a canvas. */
+const PLACED = { node: 'we://placed_node', x: 'we://x', y: 'we://y', type: 'we://node_type' };
+/** Its unit is a pixel on We's canvas, where a card is 200 wide. A level is five of them across. */
+const ACROSS = 1000;
+export interface PlaceShape { shape: Shape; node: string; x: string; y: string; type?: string }
+
+export function placeShape(shapes: Shape[]): PlaceShape | undefined {
+  for (const shape of shapes) {
+    const at = (path: string) => shape.properties.find((p) => p.path === path)?.name;
+    const [node, x, y] = [at(PLACED.node), at(PLACED.x), at(PLACED.y)];
+    if (node && x && y) return { shape, node, x, y, type: at(PLACED.type) };
+  }
+  return undefined;
+}
+/** The predicate a canvas has its placements by. */
+export const CANVAS_OF = 'ad4m://has_child';
+export interface Placed { id: string; node: string; x: number; y: number }
+export async function placesOf(reader: Reader, uuid: string, p: PlaceShape, level: string): Promise<Placed[]> {
+  const { rows } = await reader.query(uuid, p.shape.cls, { parent: { id: level, predicate: CANVAS_OF }, limit: 1000 });
+  return rows.map((r) => ({ id: r.id, node: String(r[p.node] ?? ''), x: Number(r[p.x] ?? 0) / ACROSS, y: Number(r[p.y] ?? 0) / ACROSS }));
+}
+/** The operations that put a thing somewhere on a level. */
+export function placeOps(p: PlaceShape, level: string, had: Placed | undefined, node: string, type: string, x: number, y: number, id: string): object[] {
+  const at = { [p.x]: Math.round(x * ACROSS), [p.y]: Math.round(y * ACROSS) };
+  if (had) return [{ op: 'update', class: p.shape.cls, id: had.id, set: at }];
+  return [{ op: 'create', class: p.shape.cls, id, values: { ...at, [p.node]: node, ...(p.type ? { [p.type]: type } : {}) }, parent: { id: level, predicate: CANVAS_OF } }];
+}

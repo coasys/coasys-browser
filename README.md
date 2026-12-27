@@ -51,6 +51,18 @@ A question is one optional tree, and each part of it is optional. The source ans
 A view's `ASK` is handed down as such a question. What came short is in `<name>Status` (`partial`, `total`), and the host writes
 it under the view. An AD4M space gives 1,000 records at most for one question. `ad4m/ask.ts` says which questions it can answer.
 
+### What a place is
+
+Every address also answers `DESCRIBE`: a space, a group, a record, a language and the node, all in one form (`vocab.rs`). One sentence
+that says what it is for, its own fields with type, choices and sentence, what can be in it, its actions, its flows as steps, and who
+keeps the rules. `describe.ts` reads it and makes pages of sentences from it, in which every word can be opened, down to text and
+number. The browser tells seven kinds apart (private space, neighbourhood, group, record, expression, node, language) and no others.
+What a place does not say is named as missing. One that says nothing is read from what is in it, and the page says that too.
+
+`shapes.ts` makes the `CAN` and the description of a space from its shapes and flows. `memory.ts` is a space in the page with a DNA of
+its own: `trees/data/notes.tree`, `hall.tree` and `shelf.tree` differ in nothing but their trees. For AD4M the sentences are the hints
+of the shapes, fields and flows; it has none for a space itself, and nobody who keeps its rules.
+
 ### When others write
 
 A source tells what changed by number, and keeps the latest only: who asks from before that is told that everything may be different.

@@ -29,6 +29,8 @@ pub trait Source {
     ///
     /// A source that has to ask elsewhere answers at once with what it has: a node with `PENDING` in it
     /// is not complete, and a change is reported when it is. A `REFUSAL` says why there is nothing.
+    ///
+    /// With `DESCRIBE` as the question the answer is what the place is, not what is in it: a `DESCRIPTION`.
     fn open(&self, address: &str, ask: Option<&Node>) -> Option<Rc<Node>>;
     fn act(&self, action: &Node) -> Node;
     /// Changes after `since`, and the number to ask from next time. A source keeps the latest only: who asks
@@ -194,6 +196,9 @@ fn group(shape: &str, count: usize) -> Node {
 
 impl Source for MemorySource {
     fn open(&self, address: &str, ask: Option<&Node>) -> Option<Rc<Node>> {
+        if ask.is_some_and(|a| a.symbol == DESCRIBE) {
+            return Some(Rc::new(refusal("not-supported", "this space says nothing about itself")));
+        }
         let order = self.order.borrow();
         let records = self.records.borrow();
         if address.is_empty() {

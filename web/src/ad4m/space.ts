@@ -15,10 +15,11 @@ import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
 import { before, both, type Query, queryOf } from './ask';
 import { refused, type Writer } from '../node/source';
-import { intoOf, isReference, Offers, readInto, SELF, type Tie, valuesFor } from './can';
+import { type Flow, groupOf, insideOf, intoOf, isReference, kindOf, Offers, readInto, runTree, SELF, type Tie, valuesFor, type Shape } from '../shapes';
 import { clip, titleOf } from '../names';
+import { BOOKS, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
 import type { RpcError } from '../node/rpc';
-import type { Handle, LinkSeen, Reader, Row, Shape } from './reader';
+import type { Handle, LinkSeen, Reader, Row } from './reader';
 
 /** The most records one question is answered with. */
 export const WHOLE = 1000;
@@ -74,6 +75,14 @@ export class Ad4mSpace implements PageSource {
   private offers?: Offers;
   /** The records tied to a node, by the address its CAN gives for them. */
   private tied = new Map<string, Group>();
+  private flows: (Flow & { uri: string })[] = [];
+  private runs: Runs = { of: new Map() };
+  private members?: string[];
+  /** Whether a record is signed as it says, for those somebody turned around. */
+  private proofs = new Map<string, string>();
+  /** The shape that says where things stand on a canvas, when the space has one, and what it says of the levels somebody saw. */
+  private canvas?: PlaceShape;
+  private places = new Map<string, { list: Placed[]; stale: boolean }>();
   private last = new Map<string, Tree[]>();
   private ticket = 0;
   private staleShapes = false;
@@ -113,6 +122,13 @@ export class Ad4mSpace implements PageSource {
   // ---- the port ----
 
   open(address: string, ask?: Tree): Tree | null {
+    if (ask?.[0] === 'DESCRIBE') return this.describe(address);
+    // The head of a group as it is known: what may be made in it, and nobody is asked for its records.
+    if (address && this.groups?.has(address) && ask?.[3].length === 1 && part(ask, 'LIMIT')?.[1] === 0) {
+      const head = this.head(this.groups.get(address)!);
+      const can = this.canOf(address);
+      return can && this.canWrite ? n('GROUP', null, ...head[3], can) : head;
+    }
     if (address === '' && ask && part(ask, 'LIMIT')?.[1] === 0) return this.itself();
     this.looked = Date.now();
     if (!this.groups || this.staleShapes) this.loadShapes();
@@ -127,8 +143,68 @@ export class Ad4mSpace implements PageSource {
     }
     const record = this.record(address);
     const of = record?.[3].find((c) => c[0] === 'OF')?.[1];
-    if (!record || !this.canWrite || !of) return record;
-    return ['RECORD', address, false, [...record[3].filter((c) => c[0] !== 'CAN'), this.offers!.record(String(of), address, clip(titleOf(record), 80)), ...(this.last.get(address) ?? [])]];
+    if (record && of && ask && part(ask, 'PROOF')) return ['RECORD', address, false, [...record[3], this.proof(address)]];
+    if (!record || !of) return record;
+    const runs = this.runs.of.get(address) ?? [];
+    const about = [...record[3].filter((c) => c[0] !== 'CAN'), ...runs.map(runTree), ...this.placed(address)];
+    if (!this.canWrite || this.books().includes(String(of))) return ['RECORD', address, false, [...about, ref('CAN', address)]];
+    return ['RECORD', address, false, [...about, this.withPlaces(this.offers!.record(String(of), address, clip(titleOf(record), 80), runs, this.reader.me)), ...(this.last.get(address) ?? [])]];
+  }
+
+  // ---- what it says about itself ----
+
+  /** AD4M keeps a hint for a shape, a field and a flow. It keeps none for a space, and nobody who keeps its rules. */
+  private describe(address: string): Tree {
+    if (!this.groups || this.staleShapes) this.loadShapes();
+    if (!this.groups) return n('DESCRIPTION', address, this.problems.get('shapes') ? n('MISSING', this.problems.get('shapes')!) : pending);
+    const shapes = new Map([...this.groups].map(([name, g]) => [name, g.shape]));
+    const tie = readInto(address);
+    const of = this.groups.has(address) ? address : tie && this.offers!.tie(tie[0])?.of;
+    if (of) return groupOf(address, of, shapes, this.flows);
+    if (address) {
+      const record = this.record(address);
+      const kind = record && part(record, 'OF')?.[1];
+      return kind ? n('DESCRIPTION', address, ...kindOf(String(kind), shapes, this.flows)) : record && part(record, 'PENDING') ? n('DESCRIPTION', address, pending) : refusal('not-found', address);
+    }
+    const shared = Boolean(this.handle.sharedUrl);
+    return n('DESCRIPTION', '', n('KIND', shared ? 'NEIGHBOURHOOD' : 'PERSPECTIVE'), n('NAME', this.handle.name),
+      n('FIELD', null, n('NAME', 'NAME'), n('LABEL', 'name'), n('TYPE', 'string'), n('REQUIRED'), n('WHAT_FOR', 'What this space is called on your node. Others may call it something else.'), ...(this.writer?.renames(this.handle.uuid) ? [] : [n('FIXED')])),
+      n('FIELD', null, n('NAME', 'ADDRESS'), n('LABEL', 'address'), n('TYPE', 'string'), n('FIXED'), n('WHAT_FOR', shared ? 'Whoever has it can join.' : 'Only your own node knows it.')),
+      ...insideOf(shapes, this.books()),
+      shared ? n('KEPT_BY', 'group', n('WHAT', 'Every member can change the kinds of things here: no other rule is checked by the node today')) : n('KEPT_BY', 'me'),
+      n('MISSING', 'what this space is for'));
+  }
+  /** Shapes whose records are about other records, and are shown at those. */
+  private books = (): string[] => [...(this.groups ?? [])].filter(([, g]) => BOOKS.includes(g.shape.cls) || g.shape === this.canvas?.shape).map(([name]) => name);
+
+  private proof(id: string): Tree {
+    const known = this.proofs.get(id);
+    if (known) return n('PROOF', known);
+    this.ask(`proof ${id}`, async () => void this.proofs.set(id, await this.reader.proof(this.handle.uuid, id)));
+    return this.problems.has(`proof ${id}`) ? n('PROOF', 'unknown') : n('PROOF', null, pending);
+  }
+
+  // ---- where the items of a level stand ----
+
+  /** A level that has an address in the space: the space, and a record. A group has none, so nothing can be said about it. */
+  private levelOf = (address: string): string | undefined => (address === '' ? SELF : this.records.get(address)?.tree ? address : undefined);
+  private placed(address: string): Tree[] {
+    const level = this.canvas && this.levelOf(address);
+    if (!level) return [];
+    const had = this.places.get(level);
+    if (!had || had.stale) {
+      this.places.set(level, { list: had?.list ?? [], stale: false });
+      this.ask(`places ${level}`, async () => {
+        this.places.set(level, { list: await placesOf(this.reader, this.handle.uuid, this.canvas!, level), stale: false });
+        this.log.push({ address });
+      });
+    }
+    return had?.list.length ? [n('PLACES', null, ...had.list.map((p) => n('PLACE', null, n('NODE', p.node), n('X', p.x), n('Y', p.y))))] : [];
+  }
+  private withPlaces(can: Tree): Tree {
+    if (!this.canvas) return can;
+    const p = (name: string, type: string, ...more: Tree[]) => n('PARAM', null, n('NAME', name), n('TYPE', type), n('LABEL', name), ...more);
+    return ['CAN', can[1], true, [...can[3], n('ACTION', null, n('NAME', 'place'), n('KIND', 'place'), n('LABEL', 'Move'), n('PARAMS', null, p('node', 'string', n('REQUIRED')), p('x', 'number', n('REQUIRED')), p('y', 'number', n('REQUIRED'))))]];
   }
 
   private get canWrite(): boolean {
@@ -150,14 +226,20 @@ export class Ad4mSpace implements PageSource {
     if (typeof values === 'string') return refusal('invalid', values);
     const same = JSON.stringify([address, name, values]);
     const again = this.unsure.get(same);
-    const id = ['edit', 'delete', 'put', 'take'].includes(String(offer[3][1][1])) ? address : again ?? `ad4m://obj/${Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => 'abcdefghijklmnopqrstuvwxyz'[b % 26]).join('')}`;
+    const id = ['edit', 'delete', 'put', 'take', 'step', 'place'].includes(String(offer[3][1][1])) ? address : again ?? newId();
     const label = String(offer[3].find((c) => c[0] === 'LABEL')![1]);
     const of = (g?: string) => this.groups!.get(g ?? '')!.shape.cls;
     const kind = String(this.records.get(address)?.tree?.[3][0][1] ?? '');
+    const does = String(offer[3][1][1]);
     const [through, to] = readInto(address) ?? [name!, address || SELF];
     const tie = this.offers!.tie(through);
+    const node = String(values.node ?? '');
+    const at = this.levelOf(address);
+    const ops = does === 'place' ? placeOps(this.canvas!, at!, this.places.get(at!)?.list.find((p) => p.node === node), node, String(this.records.get(node)?.tree?.[3][0][1] ?? ''), Number(values.x), Number(values.y), again ?? newId()) : [];
+    if (does === 'place') this.move(at!, node, Number(values.x), Number(values.y));
     const op =
-      through === name && /\.(put|take)$/.test(name!) && !tie ? { op: 'update', class: of(kind), id: address, [name!.endsWith('put') ? 'add' : 'remove']: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, [v]])) }
+      does === 'step' || does === 'place' || !address && name === 'edit' ? undefined
+      : through === name && /\.(put|take)$/.test(name!) && !tie ? { op: 'update', class: of(kind), id: address, [name!.endsWith('put') ? 'add' : 'remove']: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, [v]])) }
       : name === 'delete' ? { op: 'delete', class: of(kind), id }
       : name === 'edit' ? { op: 'update', class: of(kind), id, set: values }
       : !tie ? { op: 'create', class: of(address), id, values }
@@ -172,7 +254,9 @@ export class Ad4mSpace implements PageSource {
 
     };
     say(pending);
-    void this.writer!.write(this.handle.uuid, [op]).then(
+    const uuid = this.handle.uuid;
+    const sent = op || ops.length ? this.writer!.write(uuid, op ? [op] : ops) : does === 'step' ? this.step(address, offer) : this.writer!.rename(uuid, String(values.NAME));
+    void sent.then(
       () => (this.unsure.delete(same), say(n('OK'))),
       (e: RpcError) => {
         if (e.lost && id !== address) this.unsure.set(same, id);
@@ -185,15 +269,42 @@ export class Ad4mSpace implements PageSource {
     return n('RECEIPT', id, n('TICKET', ticket));
   }
 
+  /** On the screen at once; the executor's answer is read after. */
+  private move(level: string, node: string, x: number, y: number): void {
+    const list = this.places.get(level)?.list ?? [];
+    const had = list.find((p) => p.node === node);
+    this.places.set(level, { list: had ? list.map((p) => (p === had ? { ...p, x, y } : p)) : list, stale: false });
+  }
+  /** A run is begun with its first step. Whether a step is taken or waits for others the executor works out. */
+  private async step(id: string, offer: Tree): Promise<unknown> {
+    const flow = this.flows.find((f) => f.name === part(offer, 'FLOW')![1])!;
+    let instance = this.runs.of.get(id)?.find((r) => r.flow === flow.name)?.instance;
+    if (!instance) instance = await this.writer!.begin(this.handle.uuid, flow.uri, id);
+    const out = await this.writer!.step(this.handle.uuid, instance, String(part(offer, 'TO')![1]));
+    this.readRuns();
+    return out;
+  }
+  private readRuns(): void {
+    this.ask('runs', async () => {
+      this.runs = await runsOf(this.reader, this.handle, this.flows, [...this.groups!.values()].map((g) => g.shape));
+      for (const id of this.runs.of.keys()) this.log.push({ address: id });
+    });
+  }
+
   /** What may be done at an address now. Nothing for a record that is not known to be there. */
   private canOf(address: string): Tree | undefined {
-    if (address === '') return this.offers?.space();
-    if (this.groups?.has(address)) return this.offers?.group(address);
+    if (address === '') return this.offers && this.withPlaces(this.named(this.offers.space()));
+    if (this.groups?.has(address)) return this.books().includes(address) ? undefined : this.offers?.group(address);
     const [through, to] = readInto(address) ?? [];
     const tie = through === undefined ? undefined : this.offers?.tie(through);
     if (tie) return this.offers!.into(tie, to!);
     const of = this.records.get(address)?.tree?.[3][0][1];
-    return of ? this.offers?.record(String(of), address, '') : undefined;
+    return of && !this.books().includes(String(of)) ? this.withPlaces(this.offers!.record(String(of), address, '', this.runs.of.get(address) ?? [], this.reader.me)) : undefined;
+  }
+  /** Its name is the node's to write, by whoever may. */
+  private named(can: Tree): Tree {
+    if (this.writer?.renames(this.handle.uuid)) can[3].push(n('ACTION', null, n('NAME', 'edit'), n('KIND', 'edit'), n('LABEL', 'Rename'), n('PARAMS', null, n('PARAM', null, n('NAME', 'NAME'), n('TYPE', 'string'), n('LABEL', 'name'), n('REQUIRED')))));
+    return can;
   }
 
   /** The records tied to one node, as a group of their own. */
@@ -225,6 +336,7 @@ export class Ad4mSpace implements PageSource {
     const { name, uuid, sharedUrl, state } = this.handle;
     const tree = n(sharedUrl ? 'NEIGHBOURHOOD' : 'PERSPECTIVE', uuid, n('NAME', name), n('ADDRESS', this.address), n('ME', this.reader.me));
     if (state) tree[3].push(n('STATE', state));
+    if (sharedUrl && this.members) tree[3].push(n('MEMBER', this.reader.me), ...this.members.map((d) => n('MEMBER', d)));
     return tree;
   }
   private space(): Tree {
@@ -238,6 +350,7 @@ export class Ad4mSpace implements PageSource {
     for (const g of this.groups?.values() ?? []) {
       if (g.staleCount) this.count(g);
       // A shape nobody has used yet is not something to go into.
+      if (this.books().includes(g.name)) continue;
       if (g.count === 0 && !(this.canWrite && this.offers!.creates(g.name))) continue;
       const head = this.head(g);
       const why = this.problems.get(`${g.name} count`);
@@ -247,7 +360,8 @@ export class Ad4mSpace implements PageSource {
     }
     // Not a group yet: it would be asked for its records before it is known to have any.
     if (counting) tree[3].push(pending);
-    if (this.canWrite) tree[3].push(this.offers!.space());
+    tree[3].push(...this.placed(''));
+    if (this.canWrite) tree[3].push(this.canOf('')!);
     tree[3].push(...(this.last.get('') ?? []));
     return tree;
   }
@@ -367,7 +481,8 @@ export class Ad4mSpace implements PageSource {
     this.staleShapes = false;
     this.unwatch ??= this.reader.watch(this.handle.uuid, this.link);
     this.ask('shapes', async () => {
-      const shapes = (await this.reader.shapes(this.handle.uuid)).filter((s) => !s.abstract);
+      const [every, flows] = await Promise.all([this.reader.shapes(this.handle.uuid), this.reader.flows(this.handle.uuid)]);
+      const shapes = every.filter((s) => !s.abstract);
       const names = new Map<string, number>();
       for (const s of shapes) names.set(s.name, (names.get(s.name) ?? 0) + 1);
       const old = this.groups;
@@ -384,7 +499,15 @@ export class Ad4mSpace implements PageSource {
           return [name, had ? Object.assign(had, { shape }) : { name, shape, staleCount: true, answers: new Map() }];
         }),
       );
-      this.offers = new Offers(new Map([...this.groups].map(([name, g]) => [name, g.shape])));
+      const named = [...this.groups].map(([name, g]) => [name, g.shape] as const);
+      // A flow names the classes it is for; here a kind has its name in this space.
+      this.flows = flows.map((f) => ({ ...f, of: f.of.map((c) => named.find(([, s]) => s.cls === c || s.name === c)?.[0] ?? c) }));
+      this.canvas = placeShape(shapes);
+      const books = this.books();
+      this.offers = new Offers(new Map(named.filter(([name]) => !books.includes(name))), this.flows);
+      this.places.clear();
+      if (this.flows.length) this.readRuns();
+      if (this.handle.sharedUrl) this.ask('members', async () => void (this.members = await this.reader.members(this.handle.uuid).catch(() => undefined)));
       this.tied.clear();
       if (this.handle.sharedUrl && this.canWrite) this.ask('carries', async () => void (this.offers!.carries = await this.writer!.carries(this.handle.uuid)));
       // A record that had no shape may have one now, and views may have asked for a shape that was not here.
@@ -553,8 +676,14 @@ export class Ad4mSpace implements PageSource {
     // Of what came meanwhile nobody knows: whoever looks again gets all of it again.
     if (all) this.unknown();
     // A shape is links too: `sh://` ones, on the shape's own address.
-    if (all || links.some(({ predicate: p }) => p.startsWith('sh://') || p.startsWith('http://www.w3.org/ns/shacl#') || p === 'ad4m://shape' || p === 'ad4m://has_shape')) this.staleShapes = true;
-    let tell = all || this.staleShapes || failed;
+    if (all || links.some(({ predicate: p }) => p.startsWith('sh://') || p.startsWith('http://www.w3.org/ns/shacl#') || p === 'ad4m://shape' || p === 'ad4m://has_shape' || p === 'ad4m://has_flow')) this.staleShapes = true;
+    if (this.groups && this.flows.length && links.some((l) => l.predicate.startsWith('ad4m://flow/') || l.predicate === 'ad4m://acceptedBy')) this.readRuns();
+    if (this.canvas) {
+      const mine = new Set(this.canvas.shape.properties.map((p) => p.path));
+      if (all || links.some((l) => mine.has(l.predicate) && l.predicate.startsWith('we://'))) for (const [level, p] of this.places) (p.stale = true), this.log.push({ address: level === SELF ? '' : level });
+    }
+    for (const l of links) this.proofs.delete(l.source);
+    let tell = all || this.staleShapes || failed || [...this.places.values()].some((p) => p.stale);
     /** Records that are read with an answer they are in. */
     const asked = new Set<string>();
     for (const g of all ? [] : [...(this.groups?.values() ?? []), ...this.tied.values()]) {
@@ -667,6 +796,7 @@ export class Ad4mSpace implements PageSource {
   }
 }
 
+const newId = (): string => `ad4m://obj/${Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => 'abcdefghijklmnopqrstuvwxyz'[b % 26]).join('')}`;
 /** The same tree. */
 function equal(a: Tree | null, b: Tree | null): boolean {
   if (a === b) return true;

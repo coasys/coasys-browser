@@ -1107,7 +1107,8 @@ export class Levels {
     const { pins, by } = this.pinsAt(source, address, t);
     // Just put there: the space has not answered yet.
     for (const [i, p] of this.putting.get(id) ?? []) {
-      if (Date.now() > p.until || samePlace(p.pin, pins.get(i))) this.putting.get(id)!.delete(i);
+      // It says something else than before, and not what I said: somebody put it elsewhere since.
+      if (Date.now() > p.until || samePlace(p.pin, pins.get(i)) || !samePlace(p.had, pins.get(i))) this.putting.get(id)!.delete(i);
       else pins.set(i, JSON.parse(p.pin) as Pin), by.delete(i);
     }
     const lines: [string, string][] = [];
@@ -1484,7 +1485,7 @@ export class Levels {
     return this.modeOf(level) === 'data' && !field && !make && word === undefined && !from && !id.includes('/!');
   }
   /** By level: what I put somewhere for all, until the space says so too. */
-  private putting = new Map<string, Map<string, { pin: string; until: number }>>();
+  private putting = new Map<string, Map<string, { pin: string; had?: string; until: number }>>();
   /** What hangs on an item, and on that: it goes where the item goes. */
   hangs(level: string, id: string): Set<string> {
     const lines = this.lines(level);
@@ -1519,7 +1520,10 @@ export class Levels {
     // Exactly as it is kept, or it would be a little elsewhere the next time.
     spots.set(id, spotOf(beside ? pin : whole, f, by ? { x: by.x, y: by.y, w: wide(by) } : undefined) ?? at);
     for (const [i, p] of spots) { const small = stood?.at.get(i)?.[2]; stood?.at.set(i, [p[0] / f.w, p[1] / f.h, ...(small ? [small] : [])] as Spot); }
-    if (place) this.putting.set(level, (this.putting.get(level) ?? new Map()).set(id, { pin: JSON.stringify(beside ? full : whole), until: Date.now() + ANSWER }));
+    if (place) {
+      const had = this.pinsAt(source, address, this.tree(level) ?? HEAD).pins.get(id);
+      this.putting.set(level, (this.putting.get(level) ?? new Map()).set(id, { pin: JSON.stringify(beside ? full : whole), ...(had ? { had: JSON.stringify(had) } : {}), until: Date.now() + ANSWER }));
+    }
     if (place) this.port.send(source, address, 'place', beside && 'by' in pin ? { node: item, beside: pin.by, angle: pin.angle, far: pin.far } : { node: item, ...whole });
     else this.keep(home ? '' : source, home ? level : address, (m) => {
       // Of a level of places every one that was not put somewhere yet stays where it is from now on.

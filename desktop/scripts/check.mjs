@@ -10,7 +10,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { answers, ceremony, FOLDER, HOME, into, launch, left, listens, make, rpc } from './lib.mjs';
+import { answers, ceremony, command, FOLDER, HOME, into, launch, left, listens, make, rpc } from './lib.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -131,7 +131,7 @@ await shot('03-home-with-places');
 
 // ---- what it is made of ----
 const [pid] = executors();
-const cmd = readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0');
+const cmd = command(pid);
 const first = await page.evaluate(() => window.coasysHost.state());
 ok('one node, on its own folder and port, away from 12000 to 13000', executors().length === 1 && cmd.includes(path.join(FOLDER, 'node')) && !/:(12\d\d\d|13000)$/.test(first.access.url), cmd);
 ok('the key to it is not in the command line', !cmd.join(' ').includes(first.access.token));
@@ -314,7 +314,8 @@ ok('the note is still there', (await notes()).some((n) => /new rope/.test(n.text
 ok('and the setting', (await rpc(page, 'runtime.config')).values.mcp_port === 28777);
 await page.waitForTimeout(600);
 await into(page, 'My notes');
-await into(page, 'Note');
+// A few things lie there as they are; more of a kind are in a place of their own.
+if (!/new rope/.test(await page.locator('.stage').innerText())) await into(page, 'Note');
 await page.waitForTimeout(600);
 ok('and it is on the screen', /new rope/.test(await page.locator('.stage').innerText()));
 await shot('10-the-next-start');
@@ -340,7 +341,7 @@ await page.locator('.gate button', { hasText: 'Try again' }).click();
 ok('and starts when that is put right', await running());
 // The program itself dies: its node goes with it.
 const main = await app.evaluate(() => process.pid);
-ok('its pages run in the sandbox of the system', !readFileSync(`/proc/${main}/cmdline`, 'utf8').includes('--no-sandbox') && left().some((l) => /--type=renderer/.test(l)) && !left().some((l) => /--no-sandbox/.test(l)), left());
+ok('its pages run in the sandbox of the system', !command(main).join(' ').includes('--no-sandbox') && left().some((l) => /--type=renderer/.test(l)) && !left().some((l) => /--no-sandbox/.test(l)), left());
 process.kill(main, 'SIGKILL');
 for (const l of left()) if (!/ad4m-executor/.test(l)) try { process.kill(Number(l.split(' ')[0]), 'SIGKILL'); } catch { /* gone */ }
 ok('when the program dies its node ends too', await until(() => executors().length === 0, 15_000), left());
@@ -428,7 +429,8 @@ let out = '';
 for (const s of [p.stdout, p.stderr]) s.on('data', (d) => (out += d));
 await new Promise((r) => setTimeout(r, 6000));
 const names = execFileSync('ls', ['-A', path.join(other, '.coasys-browser-dev')], { encoding: 'utf8' }).trim();
-ok('a folder it did not make is not touched, and no node starts', names === 'agent.json' && /was made by something else/.test(out), [names, out.slice(-400)]);
+// On a Mac it says so in a box, which stays until it is read, and not on the command line.
+ok('a folder it did not make is not touched, and no node starts', names === 'agent.json' && (/was made by something else/.test(out) || (process.platform === 'darwin' && !left().some((l) => /ad4m-executor run/.test(l)))), [names, out.slice(-400)]);
 try { process.kill(-p.pid, 'SIGKILL'); } catch { /* it ended */ }
 console.log(`${good} good, ${bad} bad`);
 process.exit(bad ? 1 : 0);

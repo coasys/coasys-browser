@@ -9,7 +9,8 @@ export default {
   directories: { output: 'out-mac' },
   // The same place as on Linux, with the node of this system in it. `executor.json` in the app says which that is.
   files: ['electron/**/*', 'package.json', '!node_modules', { from: 'mac', to: '.', filter: ['executor.json'] }],
-  extraResources: base.extraResources.map(beside),
+  // Not the empty database: it is made by the node it is for, and the one here is of the Linux node.
+  extraResources: base.extraResources.filter((what) => !what.from.endsWith('empty.sqlite')).map(beside),
   mac: {
     target: [{ target: 'dir', arch: 'arm64' }], identity: null, category: 'public.app-category.social-networking', darkModeSupport: true,
     extendInfo: {

@@ -92,7 +92,7 @@ function identityWindow({ onClosed }) {
     quietSession.setPermissionCheckHandler((_c, what) => may(what));
   }
   const box = new BrowserWindow({
-    title: 'Coasys Browser: your identity', icon: packed('icon.png', 'build/icon.png'), width: 520, height: 720, center: true, parent: win, backgroundColor: '#f5f1e4',
+    title: 'Coasys Browser: your identity', icon: packed('icon.png', 'build/icon.png'), width: 520, height: 720, center: true, parent: win, backgroundColor: '#131533',
     webPreferences: { preload: path.join(HERE, 'we', 'identityPreload.cjs'), session: quietSession, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, spellcheck: false, devTools: !app.isPackaged },
   });
   box.removeMenu();
@@ -162,7 +162,7 @@ function open() {
   }, { useSystemPicker: true });
 
   win = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 380, minHeight: 500, show: false, title: 'Coasys Browser', backgroundColor: '#1b1a17', autoHideMenuBar: true,
+    width: 1440, height: 900, minWidth: 380, minHeight: 500, show: false, title: 'Coasys Browser', backgroundColor: '#10132f', autoHideMenuBar: true,
     icon: packed('icon.png', 'build/icon.png'),
     webPreferences: { preload: path.join(HERE, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, webviewTag: false, spellcheck: false },
   });

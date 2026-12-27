@@ -1,4 +1,4 @@
-/** The identity window, built by itself into `.identity`, in the browser's Day and Dusk. Its screens and its content policy are We's. */
+/** The identity window, built by itself into `.identity`, in the look the browser begins with. Its screens and its content policy are We's. */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -11,6 +11,6 @@ const engine = new wasm.Engine();
 const theme = (name) => { const { browser: _, ...t } = JSON.parse(engine.read(readFileSync(at(`../trees/themes/${name}.tree`), 'utf8'))); return t; };
 export default identityWindowConfig({
   root: at('identity'), outDir: at('.identity'),
-  theme: { overrides: { ...theme('day'), dark: theme('dusk') } },
+  theme: { overrides: theme('glow-dark') },
   brand: { name: 'Coasys Browser', mark: readFileSync(at('../web/src/mark.svg'), 'utf8') },
 });

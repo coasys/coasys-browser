@@ -34,3 +34,26 @@ export function left() {
   return out;
 }
 export const listens = () => spawnSync('ss', ['-lntup'], { encoding: 'utf8' }).stdout.split('\n').filter((l) => l.includes('ad4m-executor'));
+/** Go into the place with this name, as a person does. */
+export async function into(page, name) {
+  const box = await page.evaluate((n) => { const f = [...document.querySelectorAll('.frame')].filter((x) => x.querySelector(':scope > .cap, :scope > .face')?.textContent.includes(n)).at(-1); const r = (f?.querySelector('.disc') ?? f?.querySelector('.face'))?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height * 0.2]; }, name);
+  if (!box) throw new Error(`no place ${name}`);
+  await page.mouse.dblclick(...box);
+  await page.waitForTimeout(1500);
+}
+export async function make(page, kind, name) {
+  await page.click(`.tray [data-kind="${kind}"]`);
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type(name);
+  await page.keyboard.press('Enter');
+}
+/** Ask the node itself, past the page. */
+export const rpc = (page, type, params = {}) => page.evaluate(async ([type, params]) => {
+  const { access } = await window.coasysHost.state();
+  return new Promise((ok, no) => {
+    const ws = new WebSocket(`${access.url.replace(/^http/, 'ws')}/api/v1/ws?token=${access.token}`);
+    ws.onopen = () => ws.send(JSON.stringify({ id: 'check', type, params }));
+    ws.onerror = () => no(new Error('no line'));
+    ws.onmessage = (m) => { const f = JSON.parse(m.data); if (f.id === 'check') ws.close(), f.error ? no(new Error(f.error.message)) : ok(f.result); };
+  });
+}, [type, params]);

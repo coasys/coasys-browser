@@ -14,6 +14,7 @@ import { Ad4mConnect } from '@coasys/connect';
 import { addPort, dropPort, pokeAll } from '../engine';
 import { SPACES } from '../node/description';
 import { UNKNOWN, unknown } from '../node/caller';
+import type { Rpc } from '../node/rpc';
 import { NodeSource } from '../node/source';
 import { CHECKS } from '../build';
 import type { Host } from '../machine/host';
@@ -38,7 +39,7 @@ const ASK = {
 type Kind = keyof typeof ASK;
 
 /** With a `host` the node is the one it carries: nobody signs in, and its start is what connects. */
-export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: string) => void | Promise<void>, host?: Host): HTMLElement {
+export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: string, line?: Rpc) => void | Promise<void>, host?: Host): HTMLElement {
   const box = document.createElement('div');
   box.className = 'ad4m';
   box.innerHTML = `
@@ -120,7 +121,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     const q = new URLSearchParams(location.search);
     const itself = sourceOf(url, NODE);
     const beside = await NodeSource.open(url, token, () => pokeAll(itself), { all: q.get('node') === 'all', closed: q.has('closed') }).catch((e) => (console.warn('node', e), undefined));
-    const here = () => use(spaces, node ? [itself] : [], node && `${itself}|${SPACES}`);
+    const here = () => use(spaces, node ? [itself] : [], node && `${itself}|${SPACES}`, node && !unknown(node.caller) ? node.rpc : undefined);
     const now = await Ad4mSpaces.open(url, token, () => {
       listed();
       if (!ready || spaces !== now) return;

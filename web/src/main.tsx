@@ -27,7 +27,7 @@ import { tintOf } from './look';
 import { hueOf, plainly } from './names';
 import { Look } from './theme';
 import { Ties } from './ties';
-import { textOf } from './tree';
+import { part, textOf, type Tree } from './tree';
 import { Plane, type World } from './plane';
 import { MACHINES, sheets } from './mount';
 import { provide } from './renderer';
@@ -35,6 +35,10 @@ import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
 import { gate } from './machine/gate';
 import { Host } from './machine/host';
+import { BEGINNINGS } from './scenario';
+import { makeSpace } from './ad4m/dna';
+import type { Rpc } from './node/rpc';
+import { file } from './trees';
 import { Side } from './side';
 import { Tray } from './tray';
 import { type Mode, Shown } from './world';
@@ -352,9 +356,16 @@ plane.listeners.path.add((path) => {
   beside();
   greet();
 });
+/** What a new space can begin with, once there is a node that lets one make it. */
+const begin = (line: Rpc) => BEGINNINGS.map(({ from, label, share }) => {
+  const tree = JSON.parse(engine.tree(file(`data/${from}`))) as Tree;
+  const kinds = (part(tree, 'DNA')?.[3] ?? []).filter((s) => s[0] === 'SHAPE').map((s) => textOf(s, 'LABEL') ?? textOf(s, 'NAME'));
+  return { key: from, label, hue: Number(part(tree, 'COLOUR')?.[1] ?? 90), name: label, whatFor: `It begins with ${kinds.slice(0, -1).join(', ')} and ${kinds.at(-1)}. ${share ? 'It is shared: you can invite others.' : 'It is only yours.'}`, make: (name: string) => makeSpace(line, tree, name, Boolean(share)) };
+});
 if (shown === world)
   document.body.append(
-    door(async (spaces, beside, origin) => {
+    door(async (spaces, beside, origin, line) => {
+      world.beginnings = line ? begin(line) : [];
       const before = world.links(world.root).length;
       carrier = spaces;
       world.connect(spaces?.sources(), beside, origin);

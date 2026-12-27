@@ -51,6 +51,8 @@ export interface Setting {
   /** Where what is only for me is kept. Without it, it is for as long as the page is there. */
   store?: Pick<Storage, 'getItem' | 'setItem'>;
 }
+/** Something a new space can begin with. `make` ends when it is there. */
+export interface Beginning { key: string; label: string; whatFor: string; hue: number; name: string; make(name: string): Promise<void> }
 /** So many things at once, when nothing is said. */
 export const PAGE = 18;
 const KEEP = 'arrange:';
@@ -152,6 +154,8 @@ export class Levels {
   onRefused?: (id: string, values: Record<string, unknown>, params: Param[]) => void;
   /** A level is not there any more, by the hand of who is in it. */
   onGone?: (id: string) => void;
+  /** What a new space can begin with, beside an empty one: set by who can make such a thing. */
+  beginnings: Beginning[] = [];
   press?: (path: string[]) => boolean;
   /** The data of a source changed: labels and children may be others. */
   onChange?: () => void;
@@ -333,6 +337,8 @@ export class Levels {
         // It is mine: it gets a place at once, and does not wait at the edge.
         return { ...it, send: (values) => { const no = it.send(values); if (!no) this.expected = Date.now(); return no; } };
       } }));
+      if (make.length && this.beginnings.length) make[0].label = 'Empty place';
+      if (make.length) make.splice(1, 0, ...this.beginnings.map((b, n) => this.beginning(id, b, n)));
       return make.length ? { make, say: '', note: [...this.sent].filter(([k, s]) => k.startsWith(`${id}/!make `) && s.refused).map(([, s]) => s.refused).join(' · ') } : undefined;
     }
     const at = this.at(id);
@@ -355,6 +361,20 @@ export class Levels {
     const may = offered(tree).some((a) => a.kind !== 'place');
     const note = [...this.sent].filter(([k, s]) => k.startsWith(`${id}/!make `) && s.refused).map(([, s]) => s.refused).join(' · ');
     return { note, make, say: make.length ? '' : may ? 'Nothing new can be made here' : 'You can only read here' };
+  }
+  private beginning(id: string, b: Beginning, n: number): Kind {
+    const at = `${id}/!make new ${b.key}`;
+    const params: Param[] = [{ name: 'name', label: 'Name', type: 'string', required: true, many: false, secret: false, hint: b.whatFor, of: '', anchor: '', options: [] }];
+    return { key: `new ${b.key}`, label: b.label, whatFor: b.whatFor, hue: b.hue, shape: (n + 1) % 5, ask: () => ({
+      id: at, title: b.label, params, now: { name: b.name }, makes: true, picks: () => undefined,
+      send: (values) => {
+        this.expected = Date.now();
+        const sent: { refused?: string } = {};
+        this.sent.set(at, sent);
+        void b.make(String(values.name)).then(() => this.sent.delete(at), (e: { message?: string }) => { sent.refused = e.message ?? String(e); }).then(this.changed);
+        return undefined;
+      },
+    }) };
   }
   /** Whether there is a tray at a level, also before anything of it was asked: the camera has to know it on the way there. */
   hasTray(id: string): boolean {

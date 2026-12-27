@@ -78,6 +78,9 @@ export const WRITE = 'perspective.mutate';
 export const RENAME = 'perspective.update';
 export const STEP = 'perspective.proposeFlowTransition';
 
+/** What makes a space with shapes in it, and what shares it. */
+export const MAKE = { space: 'perspective.create', shapes: 'perspective.registerShapes', links: 'perspective.addLinks', templates: 'runtime.linkLanguageTemplates', language: 'language.applyTemplate', share: 'neighbourhood.publish' };
+
 /** What a space can carry a call with, and the read that says so. A call is offered to who may make one. */
 export const CARRIES: Record<string, string> = { signals: 'neighbourhood.hasTelepresence', relay: 'sfu.servesAllMembers' };
 export const CALLS = 'sfu.callJoin';

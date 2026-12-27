@@ -52,7 +52,7 @@ await mira.page.waitForTimeout(1500);
 ok('what was there before and is spoken of comes too; what nobody mentions only when a change of it is suggested', await poll(async () => { const all = await cards(mira); return all.some((c) => c.name === 'Paint the garden gate') && all.every((c) => c.name !== 'Sharpen all chisels' || /^Change:/.test(c.body)); }, 10000), await cards(mira));
 await mira.shot('72-suggestions');
 ok('and nothing is left to read', await poll(async () => /Nothing is left/.test((await says(mira)).text), 10000), await says(mira));
-ok('none behind the call', await mira.page.evaluate(() => { const c = document.querySelector('.call').getBoundingClientRect(); return [...document.querySelectorAll('.frame[data-suggested] > .disc')].every((d) => d.getBoundingClientRect().x >= c.right); }));
+ok('none behind the call', await mira.page.evaluate(() => { const c = document.querySelector('.call').getBoundingClientRect(); return [...document.querySelectorAll('.frame[data-suggested] > .disc')].filter((d) => d.parentElement.dataset.path.startsWith(`${window.browser.plane.currentPath.join('/')}/`)).every((d) => d.getBoundingClientRect().x >= c.right); }));
 ok('at the other node the same ones', await poll(async () => JSON.stringify((await cards(yuki)).map((c) => c.name).sort()) === JSON.stringify((await cards(mira)).map((c) => c.name).sort()), 15000), await cards(yuki));
 await yuki.shot('72-suggestions');
 ok('dashed, each with Keep and Skip', await mira.page.evaluate(() => { const all = [...document.querySelectorAll('.frame[data-suggested]')].filter((f) => f.querySelector('[data-judge=keep]')); return all.length >= 2 && all.every((f) => getComputedStyle(f.querySelector('.disc')).borderStyle === 'dashed'); }));

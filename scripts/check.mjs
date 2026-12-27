@@ -87,6 +87,28 @@ await page.waitForTimeout(300);
 ok('a ported template writes: the borrowed thing is under My loans', (await text()).includes('Camping stove'), await text());
 ok('the content policy stops nothing the page needs', (await page.evaluate(() => window.stopped.length)) === 0, await page.evaluate(() => window.stopped.join()));
 
+// ---- a source whose answer to "what changed" can not be read ----
+const warned = [];
+page.on('console', (m) => /can not be read/.test(m.text()) && warned.push(m.text()));
+const redrawn = await page.evaluate(() => {
+  const { engine } = window.browser;
+  let [title, changes, asked] = ['Before', '[1,[]]', 0];
+  const node = (s, v, ...c) => [s, v, false, c];
+  engine.addPort('broken', { open: () => (asked++, JSON.stringify(node('GROUP', null, node('NAME', 'Thing'), node('OF', 'Thing'), node('COUNT', 1), node('RECORD', 'a', node('OF', 'Thing'), node('title', title))))), act: () => 'null', changes: () => changes });
+  engine.addView('broken', 'VIEW\n  FORMAT 1\n  USES ( PREFIX html, ADDRESS builtin:html )\n  BODY\n    html:div\n      ASK ( NAME things, OF ( VALUE Thing ) )\n      EACH\n        ITEMS <local/things>\n        AS thing\n        html:div ( TEXT <thing/title> )');
+  const id = engine.mount('broken', 'broken', '', '/');
+  const first = engine.flush(id) ?? '';
+  const before = asked;
+  title = 'After';
+  changes = 'oh no';
+  const second = engine.flush(id) ?? '';
+  engine.flush(id);
+  engine.unmount(id);
+  engine.dropSource('broken');
+  return [first.includes('Before'), second.includes('After'), asked > before];
+}).catch((e) => String(e));
+ok('changes that can not be read: all is read again, and it is said once', JSON.stringify(redrawn) === '[true,true,true]' && warned.length === 1, JSON.stringify([redrawn, warned]));
+
 // ---- a view that means harm ----
 await page.goto(`http://127.0.0.1:${process.env.PORT ?? 4177}/`);
 await settle(800);

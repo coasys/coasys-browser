@@ -95,6 +95,9 @@ export class Session {
   private queued = false;
   /** The questions that were not answered whole: shape, how many came, of how many. */
   onShort?: (list: [string, number, number][]) => void;
+  /** Something of the view took too much to work out, and was left out. */
+  onLimit?: (is: boolean) => void;
+  private limited = false;
   private short = '[]';
   /** Its element is gone, and it stays for what it sent: the steps after an answer are still run. */
   private left?: () => void;
@@ -153,6 +156,7 @@ export class Session {
     const t1 = performance.now();
     const short = engine.partial(this.id);
     if (short !== this.short) this.onShort?.(JSON.parse((this.short = short)) as [string, number, number][]);
+    if (engine.limited(this.id) !== this.limited) this.onLimit?.((this.limited = !this.limited));
     if (!patches) return;
     this.drawn.apply(JSON.parse(patches) as Patch[]);
     const s = this.stats;
@@ -296,10 +300,16 @@ export function mountView(el: HTMLElement, view: string, source: string, host: s
   // A view may not know that there is more than it was given: then the host says it.
   const note = document.createElement('div');
   note.className = 'short';
-  session.onShort = (list) => {
-    note.textContent = `Not everything is looked at here: ${list.map(([shape, shown, total]) => `${shown.toLocaleString('en-GB')} of ${total.toLocaleString('en-GB')} ${words(shape)}`).join(', ')}`;
-    if (list.length) el.append(note);
+  const said = ['', ''];
+  const tell = (which: 0 | 1, text: string) => {
+    said[which] = text;
+    note.textContent = said.filter(Boolean).join('. ');
+    if (note.textContent) el.append(note);
     else note.remove();
+  };
+  session.onLimit = (is) => tell(1, is ? 'Something here takes too much to work out, and was left out' : '');
+  session.onShort = (list) => {
+    tell(0, list.length ? `Not everything is looked at here: ${list.map(([shape, shown, total]) => `${shown.toLocaleString('en-GB')} of ${total.toLocaleString('en-GB')} ${words(shape)}`).join(', ')}` : '');
   };
   // Drawn once even for a preview: a preview is a session that has stopped looking.
   session.flush();

@@ -5,7 +5,7 @@
 import { node, part, textOf, type Tree } from './tree';
 
 export interface Param { name: string; label: string; type: string; required: boolean; many: boolean; secret: boolean; hint: string; of: string; /** What the field means outside this shape. */ anchor: string; options: { value: string; label: string }[] }
-export interface Offered { name: string; label: string; kind: string; params: Param[]; confirm: string; /** It is shown and asked about, and not sent: why. */ held: string; long: boolean; into: string; field: string; is: string[]; /** The kind of thing it makes. */ of: string; /** So many people have to say so, and so many have. */ needs: number; have: number }
+export interface Offered { name: string; label: string; kind: string; params: Param[]; confirm: string; /** It is shown and asked about, and not sent: why. */ held: string; long: boolean; into: string; field: string; is: string[]; /** What the host copies instead of sending something. */ copy: string; hint: string; /** The kind of thing it makes. */ of: string; /** So many people have to say so, and so many have. */ needs: number; have: number }
 export interface Shut { name: string; label: string; why: string }
 /** `unknown`: the line broke before the answer came. */
 export interface Went { label: string; state: 'sending' | 'done' | 'refused' | 'unknown'; text: string }
@@ -20,6 +20,8 @@ export function offered(node: Tree): Offered[] {
       confirm: textOf(a, 'CONFIRM') ?? '',
       held: textOf(a, 'HELD') ?? '',
       long: Boolean(part(a, 'LONG')),
+      copy: textOf(a, 'COPY') ?? '',
+      hint: textOf(a, 'HINT') ?? '',
       into: textOf(a, 'INTO') ?? '',
       field: textOf(a, 'FIELD') ?? '',
       of: textOf(a, 'OF') ?? '',

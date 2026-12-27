@@ -3,7 +3,7 @@ import { applyThemeVars } from '@we/schema-shared';
 
 import { engine, mountView, open, page, textOf, watch } from './engine';
 import { coded, type Levels, PAGE, split } from './levels';
-import { clip } from './names';
+import { clip, whoIs } from './names';
 import type { Content } from './plane';
 import { recordOf, thingOf } from './record';
 import { HELD, PRESENCE, SOURCES, START } from './scenario';
@@ -113,7 +113,7 @@ export function mount(levels: Levels, themes: Map<string, unknown>, id: string, 
     show = () => {
       const t = open(source, address, page(0, 40));
       const typing = (action: string) => ({ values: typed.get(action) ?? {}, busy: busy.has(action) });
-      m.session.provide('record', recordOf(t, address, typing, (id) => open(source, id)));
+      m.session.provide('record', recordOf(t, address, typing, (id) => open(source, id), (did) => whoIs(did, (d) => open(source, d), levels.me(source))));
     };
     show();
     m.session.flush();

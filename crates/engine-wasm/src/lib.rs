@@ -1,5 +1,5 @@
 //! The engine's calls for JavaScript. Trees cross as text, resolved nodes and patches as JSON text.
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
@@ -50,6 +50,8 @@ fn node_from(json: &Json) -> Option<Node> {
 /// A source on the page's side of the port: the same three calls, with trees as JSON text.
 #[wasm_bindgen]
 extern "C" {
+    #[wasm_bindgen(js_namespace = console)]
+    fn warn(text: &str);
     pub type PageSource;
     #[wasm_bindgen(method, catch)]
     fn open(this: &PageSource, address: &str, ask: Option<String>) -> Result<Option<String>, JsValue>;
@@ -60,7 +62,8 @@ extern "C" {
     fn changes(this: &PageSource, since: f64) -> Result<String, JsValue>;
 }
 
-struct Port(PageSource);
+/// With whether it was said already that its changes can not be read.
+struct Port(PageSource, Cell<bool>);
 
 impl Port {
     fn read(text: &str) -> Option<Node> {
@@ -80,18 +83,14 @@ impl Source for Port {
         })
     }
     fn changes(&self, since: usize) -> (Vec<Change>, usize) {
-        let answer = || -> Option<(Vec<Change>, usize)> {
-            let json: Json = serde_json::from_str(&self.0.changes(since as f64).ok()?).ok()?;
-            let list = json.get(1)?.as_array()?.iter().filter_map(|c| {
-                let address = c.get(0)?.as_str()?.to_string();
-                Some(match c.get(2).and_then(Json::as_str) {
-                    Some(shape) => Change::Gone { address, shape: shape.into() },
-                    None => Change::Put { address, tree: Rc::new(node_from(c.get(1)?)?) },
-                })
-            });
-            Some((list.collect(), json.get(0)?.as_u64()? as usize))
-        };
-        answer().unwrap_or((vec![], since))
+        let text = self.0.changes(since as f64).unwrap_or_default();
+        let (list, next, whole) = read_changes(&text, since);
+        if whole {
+            self.1.set(false);
+        } else if !self.1.replace(true) {
+            warn(&format!("a source told of changes that can not be read, so everything is read again: {}", text.chars().take(200).collect::<String>()));
+        }
+        (list, next)
     }
 }
 
@@ -118,6 +117,27 @@ impl Source for Asked {
         list.extend(self.told.take().into_iter().map(|t| Change::Put { address: "asked".into(), tree: Rc::new(t) }));
         (list, next)
     }
+}
+
+/// Changes as the page's side tells them, and whether all could be read. What can not be read may be anything: then
+/// there is also what a source says when everything may be different.
+fn read_changes(text: &str, since: usize) -> (Vec<Change>, usize, bool) {
+    let one = |c: &Json| -> Option<Change> {
+        let address = c.get(0)?.as_str()?.to_string();
+        Some(match c.get(2).and_then(Json::as_str) {
+            Some(shape) => Change::Gone { address, shape: shape.into() },
+            None => Change::Put { address, tree: Rc::new(node_from(c.get(1)?)?) },
+        })
+    };
+    let json: Json = serde_json::from_str(text).unwrap_or(Json::Null);
+    let next = json.get(0).and_then(Json::as_u64);
+    let told = json.get(1).and_then(Json::as_array);
+    let mut list: Vec<Change> = told.into_iter().flatten().filter_map(one).collect();
+    let whole = next.is_some() && told.is_some_and(|t| t.len() == list.len());
+    if !whole {
+        list.push(Change::Put { address: String::new(), tree: Rc::new(Node::new("SPACE")) });
+    }
+    (list, next.map_or(since, |n| n as usize), whole)
 }
 
 /// Every shape an `ASK` names outright, in a view's tree.
@@ -169,7 +189,7 @@ impl Engine {
     /// Take a source of the page's own under that name, or let it go.
     #[wasm_bindgen(js_name = addPort)]
     pub fn add_port(&mut self, name: &str, source: PageSource) {
-        self.sources.insert(name.into(), Rc::new(Port(source)));
+        self.sources.insert(name.into(), Rc::new(Port(source, Cell::new(false))));
     }
     #[wasm_bindgen(js_name = dropSource)]
     pub fn drop_source(&mut self, name: &str) {
@@ -321,6 +341,11 @@ impl Engine {
         Json::Array(list.into_iter().map(|p| json!([p.shape, p.shown, p.total])).collect()).to_string()
     }
 
+    /// Whether something in a session took more steps than it may, and was left out.
+    pub fn limited(&self, session: u32) -> bool {
+        self.sessions.get(&session).is_some_and(Session::limited)
+    }
+
     /// The patches since the last call, as JSON text, or nothing.
     pub fn flush(&self, session: u32) -> Option<String> {
         let patches = self.sessions.get(&session)?.flush();
@@ -347,5 +372,31 @@ impl Engine {
 
     pub fn path(&self, session: u32) -> Option<String> {
         self.sessions.get(&session).map(|s| s.nav.borrow().path())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn told(text: &str) -> (Vec<String>, usize, bool) {
+        let (list, next, whole) = read_changes(text, 7);
+        let name = |c: &Change| match c {
+            Change::Put { address, .. } => format!("+{address}"),
+            Change::Gone { address, .. } => format!("-{address}"),
+        };
+        (list.iter().map(name).collect(), next, whole)
+    }
+
+    #[test]
+    fn changes_that_can_not_be_read_mean_that_all_may_be_different() {
+        assert_eq!(told(r#"[9,[["a",["RECORD","a",false,[]]],["b",null,"Thing"]]]"#), (vec!["+a".into(), "-b".into()], 9, true));
+        assert_eq!(told("[9,[]]"), (vec![], 9, true));
+        for none in ["", "null", "not json", "[]", "[null,[]]"] {
+            assert_eq!(told(none), (vec!["+".into()], 7, false), "{none}");
+        }
+        assert_eq!(told("[9]"), (vec!["+".into()], 9, false));
+        // One of them: the others are told all the same.
+        assert_eq!(told(r#"[9,[["a",["RECORD","a",false,[]]],["b",["RECORD"]],["c",null]]]"#), (vec!["+a".into(), "+".into()], 9, false));
     }
 }

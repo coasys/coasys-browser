@@ -79,6 +79,8 @@ export const STEP = 'perspective.proposeFlowTransition';
 /** What a space can carry a call with, and the read that says so. A call is offered to who may make one. */
 export const CARRIES: Record<string, string> = { signals: 'neighbourhood.hasTelepresence', relay: 'sfu.servesAllMembers' };
 export const CALLS = 'sfu.callJoin';
+/** Who is in a shared space, and the online status of its agents, where it is written who is at which place. */
+export const PEOPLE = { members: 'neighbourhood.otherAgents', online: 'neighbourhood.onlineAgents', own: 'neighbourhood.ownOnlineStatus', set: 'neighbourhood.setOnlineStatus' };
 
 /** The thing of the node that is a space: a new one is made in its group. */
 export const SPACES = 'Perspective';

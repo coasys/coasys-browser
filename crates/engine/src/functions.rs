@@ -1,5 +1,6 @@
 //! Functions today's templates call that the copied `we-expr` does not have yet. Written after We's
 //! TypeScript (`schema-system/expressions/src/functions.ts`, `shared/src/spanningForest.ts`).
+use std::cell::Cell;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -28,8 +29,8 @@ fn absent(v: &Value) -> bool {
     matches!(v, Value::Undefined | Value::Null)
 }
 
-/// `None` when no function of that name is here.
-pub fn call(name: &str, args: &[Value]) -> Option<Value> {
+/// `None` when no function of that name is here. `cut` is set when the answer is not all of it.
+pub fn call(name: &str, args: &[Value], cut: &Cell<bool>) -> Option<Value> {
     Some(match name {
         "flat" => {
             let mut out = vec![];
@@ -90,7 +91,7 @@ pub fn call(name: &str, args: &[Value]) -> Option<Value> {
             None => false,
         }
         .into(),
-        "spanningForest" => spanning_forest(list(args, 0), list(args, 1)),
+        "spanningForest" => spanning_forest(list(args, 0), list(args, 1), cut),
         _ => return None,
     })
 }
@@ -121,7 +122,10 @@ pub fn compare(a: &Value, b: &Value, down: bool) -> Ordering {
     }
 }
 
-fn spanning_forest(nodes: &[Value], links: &[Value]) -> Value {
+/// So many names in all the lists of who is below whom: each is in the list of everybody above it.
+pub const BELOW: usize = 200_000;
+
+fn spanning_forest(nodes: &[Value], links: &[Value], cut: &Cell<bool>) -> Value {
     let id_of = |v: &Value| match v {
         Value::Str(s) => Some(s.clone()),
         v => match get(v, "id") {
@@ -176,19 +180,25 @@ fn spanning_forest(nodes: &[Value], links: &[Value]) -> Value {
         }
     }
     let roots: Vec<Value> = tops.iter().filter(|id| !parent_of.contains_key(*id)).map(|id| Value::Str(id.clone())).collect();
-    fn below(id: &Arc<str>, children: &IndexMapList, out: &mut Vec<Value>) {
-        for c in children.get(id).into_iter().flatten() {
+    // Each before those below it, and those side by side in their order. The links are other people's: how deep they go is not known.
+    let mut left = BELOW;
+    let mut below = |id: &Arc<str>| {
+        let mut out: Vec<Value> = vec![];
+        let mut next: Vec<&Arc<str>> = children.get(id).into_iter().flatten().rev().collect();
+        while let Some(c) = next.pop() {
+            if left == 0 {
+                cut.set(true);
+                break;
+            }
+            left -= 1;
             out.push(Value::Str(c.clone()));
-            below(c, children, out);
+            next.extend(children.get(c).into_iter().flatten().rev());
         }
-    }
+        out
+    };
     let descendants: Obj = children
         .keys()
-        .map(|id| {
-            let mut out = vec![];
-            below(id, &children, &mut out);
-            (id.clone(), out.into())
-        })
+        .map(|id| (id.clone(), below(id).into()))
         .collect();
     let table = |t: IndexMapList| -> Value {
         t.into_iter().map(|(k, v)| (k, v.into_iter().map(Value::Str).collect::<Vec<_>>().into())).collect::<Obj>().into()

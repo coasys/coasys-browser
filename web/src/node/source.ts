@@ -12,9 +12,9 @@
  */
 import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
-import { may, UNKNOWN, unknown, whoIs, type Caller, type Method, type Verdict } from './caller';
+import { may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
-import { type ActionMeta, CALLS, CARRIES, type FieldMeta, NODE, NOUNS, type NounMeta, RENAME, STEP, WRITE } from './description';
+import { type ActionMeta, CALLS, CARRIES, type FieldMeta, NODE, NOUNS, type NounMeta, PEOPLE, RENAME, STEP, WRITE } from './description';
 import { Rpc, type RpcError } from './rpc';
 
 interface Field { name: string; type: string; optional?: boolean; doc?: string; oneOf?: string[] }
@@ -42,7 +42,16 @@ export interface Writer {
   step(uuid: string, run: string, to: string): Promise<unknown>;
   /** What a call can go by in this space, for this caller. */
   carries(uuid: string): Promise<string[]>;
+  /** Whether this caller may know who is in it. */
+  knows(uuid: string): boolean;
+  /** The DIDs of the others in it, as far as this executor knows them. */
+  members(uuid: string): Promise<string[]>;
+  /** The online status of its agents, as links. */
+  online(uuid: string): Promise<{ did: string; links: Status[] }[]>;
+  ownStatus(uuid: string): Promise<Status[]>;
+  setStatus(uuid: string, links: Status[]): Promise<unknown>;
 }
+export interface Status { source: string; predicate?: string | null; target: string }
 interface Offer { name: string; meta: ActionMeta; method?: Method; idParam?: string; verdict: Verdict; fields: Field[] }
 
 const n = (symbol: string, value: Tree[1] = null, ...children: Tree[]): Tree => [symbol, value, false, children];
@@ -54,6 +63,7 @@ const KINDS: Record<number, string> = { 400: 'invalid', 401: 'not-allowed', 403:
 export const LOST = 'The connection broke: it is not known if this was saved';
 /** An error as the outcome of an action. */
 export const refused = (e: RpcError): Tree => (e.lost ? n('UNKNOWN', null, n('WHAT', LOST)) : refusal(KINDS[e.code] ?? 'unavailable', clip(e.message, 240)));
+const linksOf = (status?: Row | null): Status[] => ((at(status, 'data.links') ?? []) as { data: Status }[]).map((l) => l.data);
 const SECRET = /pass(phrase|word)|secret|credential|token|private.?key|mnemonic/i;
 
 export class NodeSource implements PageSource {
@@ -64,6 +74,9 @@ export class NodeSource implements PageSource {
   private timer: ReturnType<typeof setTimeout> | 0 = 0;
   /** Reads the forecast called open and the executor refused: for the check. */
   readonly misses: string[] = [];
+  /** What the caller may do is another now. */
+  onRights?: () => void;
+  private asks = 0;
 
   private constructor(readonly rpc: Rpc, readonly caller: Caller, private changed: () => void, private opt: NodeOptions) {
     for (const [name, meta] of Object.entries(NOUNS)) this.nouns.set(name, { name, meta, busy: false, again: false, at: 0 });
@@ -76,7 +89,23 @@ export class NodeSource implements PageSource {
     rpc.onBack(() => {
       watch();
       for (const noun of this.nouns.values()) if (noun.rows) this.load(noun);
+      void this.askRights();
     });
+  }
+  /** The next line opens with this token. What it may do is asked now, and again on that line. */
+  renew(token: string): void {
+    this.rpc.renew(token);
+    void this.askRights();
+  }
+  private async askRights(): Promise<void> {
+    const turn = ++this.asks;
+    const now = await whoIs(this.rpc, NOUNS.Session.read, MAP.methods).catch(() => undefined);
+    if (!now || turn !== this.asks || JSON.stringify(now) === JSON.stringify({ ...this.caller })) return;
+    Object.assign(this.caller, { holds: undefined }, now);
+    for (const noun of this.nouns.values()) if (noun.rows || noun.refusal) (noun.refusal = undefined), this.load(noun);
+    this.log.push({ address: '' });
+    this.tell();
+    this.onRights?.();
   }
 
   static async open(url: string, token: string | undefined, changed: () => void, opt: NodeOptions): Promise<NodeSource> {
@@ -105,6 +134,15 @@ export class NodeSource implements PageSource {
     },
     step: (uuid, instanceUri, toState) => this.rpc.call(STEP, { uuid, instanceUri, toState }),
     write: (uuid, ops) => this.rpc.call(WRITE, { uuid, ops }),
+    knows: (uuid) => [PEOPLE.members, PEOPLE.online].every((name) => Boolean(MAP.methods[name]) && may(name, MAP.methods[name], this.caller, uuid).open),
+    members: async (uuid) => {
+      // Who is online belongs to it too: the list of members holds one agent of each other executor only.
+      const [list, online] = await Promise.all([this.rpc.call(PEOPLE.members, { uuid }) as Promise<string[]>, this.records.online(uuid).catch(() => [])]);
+      return [...new Set([...list, ...online.map((o) => o.did)])];
+    },
+    online: async (uuid) => ((await this.rpc.call(PEOPLE.online, { uuid })) as { did: string; status?: Row }[]).map((a) => ({ did: a.did, links: linksOf(a.status) })),
+    ownStatus: async (uuid) => linksOf((await this.rpc.call(PEOPLE.own, { uuid })) as Row | null),
+    setStatus: (uuid, links) => this.rpc.call(PEOPLE.set, { uuid, status: { links }, signed: false }),
   };
   close(): void {
     clearTimeout(this.timer);
@@ -394,7 +432,7 @@ export class NodeSource implements PageSource {
           if (e.code === 403) this.misses.push(noun.meta.read);
           noun.at = Date.now();
           noun.rows = undefined;
-          noun.refusal = refused(e);
+          noun.refusal = e.code === 403 && unknown(this.caller) ? refusal('not-known', UNREAD) : refused(e);
         },
       )
       .then(() => {

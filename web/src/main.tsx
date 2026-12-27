@@ -12,8 +12,9 @@ import mark from './mark.svg?raw';
 import { addPort, engine, engineCosts, pokeAll, trust, hold, missingFunctions, mountView, refused } from './engine';
 import { TemplateGraph, TreeCanvas, treeCost } from './graph';
 import { handWorld } from './hand';
+import { coded } from './levels';
 import { CHECKS } from './build';
-import { Calls, type Media } from './call';
+import { Calls, type Media, type MediaSession } from './call';
 import { Hands } from './hands';
 import { door } from './ad4m/door';
 import type { Ad4mSpaces } from './ad4m/spaces';
@@ -55,7 +56,12 @@ document.getElementById('app')!.append(stage, top, meter);
 // Beside and below the plane. The plane asks how much room they take before they are there.
 let panel: Panel | undefined;
 let tray: Tray | undefined;
-const side = new Side((id) => (shown === world ? world.at(id) : undefined), world.theme('glow'), () => plane.moving || plane.settle(), q.has('why'));
+const side = new Side((id) => (shown === world ? world.at(id) : undefined), world.theme('glow'), () => plane.moving || plane.settle(), q.has('why'), (did) => {
+  // A person's page is in the space it is of, wherever one is in it.
+  const [source] = plane.current.split('|');
+  const at = plane.currentPath.findIndex((id) => id === `${source}|`);
+  if (at >= 0) void plane.go([...plane.currentPath.slice(0, at + 1), `${source}|${coded(did)}`]);
+});
 const plane = new Plane(stage, shown, {
   liveCap: num('cap', 5),
   previewCap: num('previews', 10),
@@ -69,7 +75,7 @@ document.body.append(side.el);
 
 /** What carries the sound and pictures of a call: the connection that is there. */
 let carrier: Pick<Ad4mSpaces, 'media'> | undefined;
-const alone = { others: () => [], changed: () => {}, leave: () => Promise.resolve() };
+const alone: MediaSession = { others: () => [], changed: () => {}, send: async () => {}, say: () => {}, over: () => '', leave: () => Promise.resolve() };
 const media: Media = (source, room, carries, own) => (carries.includes('self') ? Promise.resolve(alone) : (carrier?.media(source, room, carries, own) ?? Promise.reject(new Error('nothing here carries a call'))));
 const calls = new Calls(world.theme('glow'), media, () => tell(), (why) => {
   lastMotion = '';
@@ -231,6 +237,8 @@ if (shown === world)
     }),
   );
 setInterval(() => plane.moving || world.leave(plane.currentPath), 30_000);
+// Who is in a call is asked for only while somebody looks at it: the bar does.
+setInterval(() => plane.moving || tell(), 20_000);
 refused.add((what) => {
   // Only what somebody asked for: some views call their host while they are being set up.
   if (!navigator.userActivation.isActive) return;

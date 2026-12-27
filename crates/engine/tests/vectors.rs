@@ -11,7 +11,7 @@ impl Env for Fns {
         self.0.root(name)
     }
     fn call(&self, name: &str, args: &[Value]) -> Value {
-        engine::functions::call(name, args).unwrap_or(Value::Undefined)
+        engine::functions::call(name, args, &Default::default()).unwrap_or(Value::Undefined)
     }
 }
 

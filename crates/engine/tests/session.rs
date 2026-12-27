@@ -424,3 +424,60 @@ fn the_name_of_a_source_is_one_step_of_an_address() {
     assert_eq!((nav.segments.clone(), nav.path()), (vec!["desk".to_string()], format!("{base}/desk")));
     assert_eq!(base.split('/').count(), 3);
 }
+
+/// A view with one text, over a list of so many numbers.
+fn worked(expr: &str, many: usize) -> (Session, String) {
+    let view = format!("VIEW\n  FORMAT 1\n  USES ( PREFIX we, ADDRESS builtin:we )\n  BODY\n    we:text ( TEXT ( EXPR {expr:?} ) )\n    we:text ( TEXT ( EXPR \"1 + 1\" ) )");
+    let s = Session::new(Rc::new(read_view(&parse(&view).unwrap()).unwrap()), Rc::new(MemorySource::new(parse(DATA).unwrap())), Rc::new(NoHost), "tools");
+    s.provide("many", (0..many).map(|n| Value::from(n as f64)).collect::<Vec<_>>().into());
+    let text = Json::Array(s.flush()).to_string();
+    (s, text)
+}
+
+#[test]
+fn what_takes_too_much_is_left_out_and_said() {
+    let (s, text) = worked("count(many.filter(a, a > 1))", 1000);
+    assert!(!s.limited() && text.contains("998"), "{text}");
+    let deep = "count(many.filter(a, many.exists(b, many.exists(c, many.exists(d, a + b + c + d < 0)))))";
+    let grown = format!("['abcdefghijklmnop']{}", (0..60).map(|i| format!(".map(v{i}, `${{v{i}}}${{v{i}}}`)")).collect::<String>());
+    for expr in [deep, &grown, "many.map(a, sortBy(many, 'x')).map(b, sortBy(many, 'x')).map(c, sortBy(many, 'x'))"] {
+        let from = std::time::Instant::now();
+        let (s, text) = worked(expr, 1000);
+        assert!(s.limited(), "{expr}");
+        // The rest of the view is there.
+        assert!(text.contains("\"text\":\"2\""), "{text}");
+        assert!(from.elapsed().as_secs() < 60, "{:?}", from.elapsed());
+        // It is known now, and not tried again until something in it is another. And then it can be all right.
+        let again = std::time::Instant::now();
+        s.provide("other", 1.0.into());
+        s.flush();
+        assert!(s.limited() && again.elapsed().as_millis() < 200, "{:?}", again.elapsed());
+        s.provide("many", vec![Value::from(1.0)].into());
+        s.flush();
+        assert!(expr == grown || !s.limited());
+    }
+}
+
+#[test]
+fn links_as_deep_as_there_are_records_do_not_end_the_stack() {
+    let card = |i: usize| format!("n{i}").into();
+    let chain = |n: usize| -> Vec<Value> {
+        let link = |i: usize| [("id", format!("l{i}")), ("source", format!("n{i}")), ("target", format!("n{}", i + 1))].into_iter().map(|(k, v)| (k.into(), v.into())).collect::<indexmap::IndexMap<_, _>>().into();
+        vec![(0..=n).map(card).collect::<Vec<Value>>().into(), (0..n).map(link).collect::<Vec<Value>>().into()]
+    };
+    let below = |n: usize| {
+        let cut = std::cell::Cell::new(false);
+        let forest = engine::functions::call("spanningForest", &chain(n), &cut).unwrap().to_json();
+        (forest["descendants"]["n0"].as_array().unwrap().len(), cut.get())
+    };
+    assert_eq!(below(100), (100, false));
+    // On a small stack, as a page has.
+    let deep = std::thread::Builder::new().stack_size(256 * 1024).spawn(|| {
+        let link = |i: usize| [("source", format!("n{i}")), ("target", format!("n{}", i + 1))].into_iter().map(|(k, v)| (k.into(), v.into())).collect::<indexmap::IndexMap<_, _>>().into();
+        let args: Vec<Value> = vec![(0..=8000).map(|i| format!("n{i}").into()).collect::<Vec<Value>>().into(), (0..8000).map(link).collect::<Vec<Value>>().into()];
+        let cut = std::cell::Cell::new(false);
+        engine::functions::call("spanningForest", &args, &cut).unwrap();
+        cut.get()
+    });
+    assert!(deep.unwrap().join().unwrap(), "more than is kept, and it says so");
+}

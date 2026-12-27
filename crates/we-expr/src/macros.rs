@@ -32,6 +32,10 @@ impl Env for ScopedEnv<'_> {
     fn read_observer(&self) -> Option<&crate::ReadObserver<'_>> {
         self.parent.read_observer()
     }
+
+    fn step(&self, cost: usize) -> bool {
+        self.parent.step(cost)
+    }
 }
 
 /// `receiver` is the already-evaluated, already-settled value.

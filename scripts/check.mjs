@@ -6,6 +6,8 @@ const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 /** What the content policy stopped. */
+/** What the page said was too much to work out. */
+await page.addInitScript(() => { window.limits = []; new MutationObserver(() => { for (const e of document.querySelectorAll('.short')) if (/too much/.test(e.textContent)) window.limits.push(e.parentElement?.closest('.frame')?.dataset.path); }).observe(document, { childList: true, subtree: true }); });
 await page.addInitScript(() => { window.stopped = []; document.addEventListener('securitypolicyviolation', (e) => window.stopped.push(`${e.violatedDirective} ${e.blockedURI}`)); });
 let bad = 0;
 const ok = (what, yes, seen = '') => { console.log(`${yes ? 'ok  ' : 'FAIL'} ${what}${yes ? '' : `  saw: ${String(seen).slice(0, 300)}`}`); if (!yes) bad++; };
@@ -87,12 +89,37 @@ await page.waitForTimeout(300);
 ok('a ported template writes: the borrowed thing is under My loans', (await text()).includes('Camping stove'), await text());
 ok('the content policy stops nothing the page needs', (await page.evaluate(() => window.stopped.length)) === 0, await page.evaluate(() => window.stopped.join()));
 
+// ---- a source whose answer to "what changed" can not be read ----
+const warned = [];
+page.on('console', (m) => /can not be read/.test(m.text()) && warned.push(m.text()));
+const redrawn = await page.evaluate(() => {
+  const { engine } = window.browser;
+  let [title, changes, asked] = ['Before', '[1,[]]', 0];
+  const node = (s, v, ...c) => [s, v, false, c];
+  engine.addPort('broken', { open: () => (asked++, JSON.stringify(node('GROUP', null, node('NAME', 'Thing'), node('OF', 'Thing'), node('COUNT', 1), node('RECORD', 'a', node('OF', 'Thing'), node('title', title))))), act: () => 'null', changes: () => changes });
+  engine.addView('broken', 'VIEW\n  FORMAT 1\n  USES ( PREFIX html, ADDRESS builtin:html )\n  BODY\n    html:div\n      ASK ( NAME things, OF ( VALUE Thing ) )\n      EACH\n        ITEMS <local/things>\n        AS thing\n        html:div ( TEXT <thing/title> )');
+  const id = engine.mount('broken', 'broken', '', '/');
+  const first = engine.flush(id) ?? '';
+  const before = asked;
+  title = 'After';
+  changes = 'oh no';
+  const second = engine.flush(id) ?? '';
+  engine.flush(id);
+  engine.unmount(id);
+  engine.dropSource('broken');
+  return [first.includes('Before'), second.includes('After'), asked > before];
+}).catch((e) => String(e));
+ok('changes that can not be read: all is read again, and it is said once', JSON.stringify(redrawn) === '[true,true,true]' && warned.length === 1, JSON.stringify([redrawn, warned]));
+
+ok('no view here comes to a limit of the engine', !(await page.evaluate(() => window.limits.length)), await page.evaluate(() => window.limits.join()));
+
 // ---- a view that means harm ----
 await page.goto(`http://127.0.0.1:${process.env.PORT ?? 4177}/`);
 await settle(800);
 await page.evaluate(() => {
   const prop = (name, value) => `PROP ( NAME ${name}, VALUE ${JSON.stringify(value)} )`;
-  const bad = [prop('onclick', 'window.harm=1'), prop('onmouseover', 'window.harm=1'), prop('innerHTML', '<img src=x onerror="window.harm=1">'), prop('srcdoc', '<script>parent.harm=1</script>'), prop('data-bad', 'yes')].join(', ');
+  const bad = [prop('onclick', 'window.harm=1'), prop('onmouseover', 'window.harm=1'), prop('innerHTML', '<img src=x onerror="window.harm=1">'), prop('srcdoc', '<script>parent.harm=1</script>'), 'PROP ( NAME styles, OBJECT ( ENTRY ( NAME background, VALUE "url(http://127.0.0.1:9/reached)" ), ENTRY ( NAME color, VALUE "rgb(1, 2, 3)" ) ) )', prop('data-bad', 'yes')].join(', ');
+  const names = [prop('class', 'frame'), prop('id', 'app'), prop('contenteditable', 'true')].join(', ');
   window.browser.engine.addView('polls', `VIEW
   FORMAT 1
   USES ( PREFIX we, ADDRESS builtin:we )
@@ -100,7 +127,7 @@ await page.evaluate(() => {
   BODY
     we:Column ( ${bad}, TEXT "column" )
     we:text ( ${bad}, TEXT "element" )
-    html:div ( ${bad}, TEXT "native" )
+    html:div ( ${bad}, ${names}, TEXT "native" )
     html:a ( ${prop('href', 'java\tscript:window.harm=1')}, ${prop('data-link', 'yes')}, TEXT "link" )
     we:link ( ${prop('href', 'java\tscript:window.harm=1')}, ${prop('data-link', 'yes')}, TEXT "we link" )
     html:a ( ${prop('href', 'https://coasys.org/')}, ${prop('data-good', 'yes')}, TEXT "good" )`);
@@ -111,8 +138,15 @@ for (const mode of ['Data', 'Template']) { await bar(mode).click(); await settle
 for (const text of ['column', 'element', 'native', 'link', 'we link']) await inFrame.getByText(text, { exact: true }).first().click({ timeout: 3000 });
 await page.waitForTimeout(400);
 ok('a view brings no code: no handler text, no markup, no address that is code', (await page.evaluate(() => window.harm)) === undefined && (await inFrame.locator('img, script, iframe').count()) === 0 && (await at()) === 'home > circle|Poll', await inFrame.innerHTML());
+const native = inFrame.locator('div[data-bad]', { hasText: 'native' });
+ok('a native element is given names of the list only, and a style that asks for nothing', (await native.evaluate((e) => e.getAttributeNames().sort().join())) === 'data-bad,style' && (await native.getAttribute('style')).trim() === 'color: rgb(1, 2, 3);', await native.evaluate((e) => e.outerHTML));
 ok('an address that is one stays', (await inFrame.locator('[data-good]').getAttribute('href')) === 'https://coasys.org/');
 ok('and it did not take the content policy to stop that', (await page.evaluate(() => window.stopped.length)) === 0, await page.evaluate(() => window.stopped.join()));
+// A view that would stand still for years.
+await page.evaluate(() => window.browser.engine.addView('polls', `VIEW\n  FORMAT 1\n  USES ( PREFIX we, ADDRESS builtin:we )\n  BODY\n    we:Column\n      LOCAL ( FIELD ( NAME n, TYPE array, INITIAL ( LIST ( ${Array.from({ length: 200 }, (_, i) => `VALUE ${i}`).join(', ')} ) ) ) )\n      we:text ( TEXT ( EXPR "count(${'local.n.filter(x, '.repeat(6)}false${')'.repeat(6)})" ) )\n      we:text ( TEXT ( EXPR "${'count(local.n.filter(x, '.repeat(6)}1 > 2${') )'.repeat(6)}" ) )\n      we:text ( TEXT "the rest" )`));
+const began = Date.now();
+for (const mode of ['Data', 'Template']) { await bar(mode).click(); await settle(400); }
+ok('what takes too much is left out, the rest is there and the page says so', (await text()).includes('the rest') && (await page.locator('.frame.current .short').innerText().catch(() => '')).includes('takes too much to work out') && Date.now() - began < 15000, [Date.now() - began, await text()]);
 const inline = await page.evaluate(() => { const s = document.createElement('script'); s.textContent = 'window.harm = 1'; document.body.append(s); return [window.harm, window.stopped.length]; });
 await page.waitForTimeout(100);
 ok('which stops a script in the page itself', inline[0] === undefined && (await page.evaluate(() => window.stopped.some((s) => /^script-src/.test(s)))), inline);

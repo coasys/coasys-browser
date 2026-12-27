@@ -32,7 +32,7 @@ mod where_match;
 
 pub use ast::{CALL_TIME_ROOTS, WELL_KNOWN_ROOTS};
 pub use env::{callback_value, Env, MapEnv, ReadObserver};
-pub use eval::eval;
+pub use eval::{eval, size};
 pub use functions::js_round;
 pub use mount::{
     BundleSlot, HandleKind, HandleRef, HandleTable, MountCx, MountId, Provenance, SpaceHandle, Tier,

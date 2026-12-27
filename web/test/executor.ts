@@ -1,5 +1,6 @@
 /** An executor for the tests: rows in memory, behind the two things a space is given. It counts what it is asked. */
 import { Ad4mSpace } from '../src/ad4m/space';
+import type { Profile } from '../src/ad4m/people';
 import type { LinkSeen, Reader, Row } from '../src/ad4m/reader';
 import type { Shape } from '../src/shapes';
 import type { RpcError } from '../src/node/rpc';
@@ -21,6 +22,8 @@ export class Executor {
   rows = new Map<string, Row & { cls: string }>();
   asked: { cls: string; query: Query }[] = [];
   classes = 0;
+  /** No question is answered. */
+  silent: boolean | { code: number; message: string } = false;
   /** Rows that went over the line. */
   sent = 0;
   writes: Record<string, unknown>[] = [];
@@ -34,13 +37,30 @@ export class Executor {
   told = 0;
   watched = () => this.seen.size;
 
-  constructor() {
+  profiles = new Map<string, Profile>();
+  private asks = new Map<string, number>();
+  /** The shapes are read when this is done, and what they are then. */
+  shapesWait?: Promise<void>;
+  shapes = SHAPES;
+  asksOf = (did: string): number => this.asks.get(did) ?? 0;
+  memberAsks = 0;
+
+  /** `shared`: a neighbourhood with these members beside me. `blind`: this session may not ask who is in it, and may not write. */
+  constructor(how: { shared?: boolean; members?: string[]; blind?: boolean | 'not-known' | 'not-allowed' } = {}) {
+    const known = new Map<string, Profile | null>();
     const reader: Reader = {
       me: 'did:me',
+      profile: (did, changed) => {
+        if (known.has(did)) return known.get(did);
+        if (!this.asks.has(did)) setTimeout(() => (known.set(did, this.profiles.get(did) ?? null), changed(did)), 5);
+        this.asks.set(did, this.asksOf(did) + (this.asks.has(did) ? 0 : 1));
+        return undefined;
+      },
       spaces: () => {},
-      shapes: async () => SHAPES,
+      shapes: async () => (await this.shapesWait, this.shapes),
       query: async (_, cls, query) => {
         this.asked.push({ cls, query: query as Query });
+        if (this.silent) throw this.silent === true ? new Error('timeout') : Object.assign(new Error(this.silent.message), this.silent);
         const q = JSON.parse(JSON.stringify(query)) as Query;
         let rows = [...this.rows.values()].filter((r) => r.cls === cls && this.fits(r, q.where ?? {}));
         if (q.parent) { const { id, predicate } = q.parent; rows = rows.filter((r) => (this.rows.get(id)?.[predicate.slice(NS.length)] as string[] | undefined)?.includes(r.id)); }
@@ -50,19 +70,23 @@ export class Executor {
       flows: async () => this.flows,
       flowStates: async () => ({}),
       proof: async (_, id) => (this.rows.has(id) ? 'valid' : 'unknown'),
-      members: async () => ['did:other'],
-      classesOf: async (_, ids) => (this.classes++, Object.fromEntries(ids.map((i) => [i, this.rows.has(i) ? [this.rows.get(i)!.cls] : []]))),
+      classesOf: async (_, ids) => { if (this.silent) throw this.silent === true ? new Error('timeout') : Object.assign(new Error(this.silent.message), this.silent); return (this.classes++, Object.fromEntries(ids.map((i) => [i, this.rows.has(i) ? [this.rows.get(i)!.cls] : []]))); },
       watch: (_, seen) => (this.seen.add(seen), () => this.seen.delete(seen)),
       onGap: (missed) => (this.gaps.add(missed), () => this.gaps.delete(missed)),
       renew: () => {},
       close: () => {},
     };
     const writer: Writer = {
-      may: () => ({ open: true }),
       renames: () => false,
       rename: async () => null,
       begin: async () => 'run',
       step: async () => null,
+      may: () => (how.blind ? { open: false, kind: how.blind === true ? 'not-allowed' : how.blind, what: 'no' } : { open: true }),
+      knows: () => !how.blind,
+      members: async () => (this.memberAsks++, how.members ?? []),
+      online: async () => [],
+      ownStatus: async () => [],
+      setStatus: async () => {},
       carries: async () => [],
       write: async (_, ops) => {
         this.writes.push(...(ops as Record<string, unknown>[]));
@@ -77,7 +101,7 @@ export class Executor {
         if (no) throw no;
       },
     };
-    this.space = new Ad4mSpace(reader, { uuid: 'u', name: 'Test' }, () => this.told++, writer);
+    this.space = new Ad4mSpace(reader, { uuid: 'u', name: 'Test', sharedUrl: how.shared ? 'neighbourhood://test' : undefined }, () => this.told++, writer);
   }
 
   private fits(r: Row, where: Record<string, unknown>): boolean {
@@ -103,6 +127,8 @@ export class Executor {
     for (const f of this.seen) for (const k of ['type']) f({ source: id, predicate: NS + k, target: had.cls });
   }
   tell(source: string, field: string, target: string): void { for (const f of this.seen) f({ source, predicate: NS + field, target }); }
+  /** Somebody changed a shape. */
+  shape(): void { for (const f of this.seen) f({ source: 't://TopicShape', predicate: 'sh://property', target: 't://p' }); }
   gap(): void { for (const f of this.gaps) f(); }
 }
 

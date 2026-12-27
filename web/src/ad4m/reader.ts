@@ -6,14 +6,16 @@ import { Ad4mClient, LinkQuery } from '@coasys/ad4m';
 
 import type { Flow, PropertyShape, Shape } from '../shapes';
 
+import { pictureFrom, type Profile, profileFrom } from './people';
+
 /** What the executor calls may be sent for reading. Anything else is stopped before it leaves the page. */
 const READS = new Set([
   // Housekeeping of the client itself.
   'ping', 'request.cancel', 'events.watch', 'runtime.info',
   // The reads of this source.
-  'agent.get', 'perspective.all', 'perspective.shapes', 'perspective.modelQuery', 'perspective.subjectClassesOf',
-  // What it says about itself: its flows (they are links) and where records are in them, whether a link is signed as it says, who is in it.
-  'perspective.queryLinks', 'perspective.flowStates', 'neighbourhood.otherAgents',
+  'agent.get', 'agent.byDid', 'agent.byDIDs', 'expression.get', 'perspective.all', 'perspective.shapes', 'perspective.modelQuery', 'perspective.subjectClassesOf',
+  // What it says about itself: its flows (they are links) and where records are in them, whether a link is signed as it says.
+  'perspective.queryLinks', 'perspective.flowStates',
 ]);
 /** How often each message went out, and every one that was stopped: for the check and the costs. */
 export const traffic = { sent: {} as Record<string, number>, stopped: [] as string[] };
@@ -68,8 +70,11 @@ export interface Reader {
   flowStates(uuid: string): Promise<Record<string, string>>;
   /** Whether the statements a record is made of are signed by who they say, as this executor judged it. */
   proof(uuid: string, id: string): Promise<'valid' | 'invalid' | 'unknown'>;
-  /** Who else is in it. */
-  members(uuid: string): Promise<string[]>;
+  /**
+   * Who somebody says they are: undefined while it is asked for, null when there is nothing. It is asked for once, and
+   * `changed` is called when it is there, and when it is another.
+   */
+  profile(did: string, changed: (did: string) => void): Profile | null | undefined;
   /** Links of a perspective that came or went. */
   watch(uuid: string, seen: (link: LinkSeen) => void): () => void;
   /** Changes may have been missed: the connection was lost and is back. */
@@ -78,6 +83,9 @@ export interface Reader {
   renew(token: string): void;
   close(): void;
 }
+
+/** So long a profile is taken as it was read. The client keeps it as long. */
+const AGAIN = 5 * 60_000 + 1000;
 
 export function client(url: string, token: string | undefined, allowed: Set<string>, opened: () => void = () => {}): Ad4mClient {
   return new Ad4mClient(url, token, { webSocketImpl: guarded(allowed, opened) as never, fetchImpl: noFetch });
@@ -118,8 +126,37 @@ export async function connect(url: string, token: string): Promise<Reader> {
     return p;
   };
   ad4m.on('query-subscription-update', (e) => { if ((e as { lagged?: boolean }).lagged) gap(); });
+  const people = new Map<string, { profile?: Profile | null; tell: Set<(did: string) => void>; at: number }>();
+  const pictures = new Map<string, Promise<string | undefined>>();
+  /** Only a language the executor has loaded already is asked: a picture installs nothing. */
+  const picture = (at: string) => pictures.get(at) ?? pictures.set(at, ad4m.expression.get(at).then((e) => pictureFrom(e?.data), (e) => (console.warn('a picture', e), undefined))).get(at)!;
   return {
     me,
+    profile(did, changed) {
+      const had = people.get(did);
+      had?.tell.add(changed);
+      // The executor tells of a new profile only the agent it is of. So a name that is looked at is read again now and then.
+      if (had && Date.now() - had.at < AGAIN) return had.profile;
+      const one = had ?? { tell: new Set([changed]), at: 0 };
+      one.at = Date.now();
+      people.set(did, one);
+      const now = (profile: Profile | null) => {
+        if (JSON.stringify(profile) === JSON.stringify(one.profile)) return;
+        one.profile = profile;
+        for (const f of one.tell) f(did);
+      };
+      const read = (agent?: { perspective?: { links: { data: never }[] } | null } | null) => {
+        const said = profileFrom(did, (agent?.perspective?.links ?? []).map((l) => l.data));
+        if (!said.name && !said.about && !said.picture && !said.bot) return now(null);
+        const { picture: at } = said;
+        // The name does not wait for the picture.
+        if (!at || at.startsWith('data:')) return now(said);
+        now({ ...said, picture: one.profile?.picture });
+        void picture(at).then((uri) => now({ ...said, picture: uri }));
+      };
+      ad4m.agent.byDID(did).then((a) => read(a as never), (e) => (console.warn('a profile', e), now(one.profile ?? null)));
+      return one.profile;
+    },
     spaces(changed) {
       const tell = (list?: { uuid: string; name: string; sharedUrl?: string | null; state?: string | null }[]) => list && changed(list.map(({ uuid, name, sharedUrl, state }) => ({ uuid, name, sharedUrl: sharedUrl ?? undefined, state: state ?? undefined })));
       const all = ad4m.perspective.all();
@@ -155,7 +192,6 @@ export async function connect(url: string, token: string): Promise<Reader> {
       const kinds = new Set(links.map((l) => l.verdict?.kind));
       return !links.length || kinds.has(undefined) || kinds.has('cantCheck') ? 'unknown' : kinds.has('invalid') || kinds.has('flagged') ? 'invalid' : 'valid';
     },
-    members: (uuid) => ad4m.neighbourhood.otherAgents(uuid),
     watch(uuid, seen) {
       const one = (link: { data: { source: string; predicate?: string | null; target: string } }) => seen({ source: link.data.source, predicate: link.data.predicate ?? '', target: link.data.target });
       const stop = [

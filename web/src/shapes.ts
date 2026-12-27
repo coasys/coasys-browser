@@ -132,6 +132,8 @@ export class Offers {
     );
   }
 
+  /** Being at a node, for as long as somebody is there: nothing of it is a record. */
+  here = (address: string): Tree => ['CAN', address, true, [this.action('put', 'be', 'Be here'), this.action('take', 'leave', 'Leave')]];
   /** `at` is the node's address: the space's is empty. The interfaces the space's shapes have come with it. */
   private can(at: string, actions: Tree[]): Tree {
     return ['CAN', at, true, [...actions, ...this.known.map((i) => n('KNOWS', i)), ...this.carries.map((c) => n('CARRIES', c))]];
@@ -207,6 +209,9 @@ export const insideOf = (shapes: Map<string, Shape>, but: string[] = []): Tree[]
 
 /** The address of the records tied to one node: by `<kind>.<field>`. */
 export const tiedTo = (name: string, id: string): string => `${INTO}${name}=${id}`;
+/** What the host only copies, and sends nowhere: a link, a DID. */
+export const copies = (name: string, label: string, what: string, hint: string): Tree => n('ACTION', null, n('NAME', name), n('KIND', 'copy'), n('LABEL', label), n('COPY', what), n('HINT', hint));
+
 const INTO = 'in:';
 export const intoOf = (tie: Tie, id: string): string => tiedTo(tie.name, id);
 /** The tie and the node of an `INTO` address. */

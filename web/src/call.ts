@@ -4,33 +4,50 @@
  * nothing) and the space says how it can carry one: by signals between people, or by this executor when
  * everybody is at it.
  *
- * The call, when it began and ended and who is in it are records, written through the CAN like any other.
- * The media is not: `media` gives a session of the backend, and this draws its streams.
+ * The call, when it began and ended and who came to it are records, written through the CAN like any other.
+ * Who is in it now is something else. Where the space carries signals the source tells who is at the call
+ * (`HERE`), and somebody whose machine goes off is not there any more. Where it does not, the list of the
+ * record is all there is.
+ *
+ * The media is not in a tree: `media` gives a session of the backend, `devices.ts` what is sent into it,
+ * and `tiles.ts` draws who is there.
  */
 import { applyThemeVars } from '@we/schema-shared';
 
 import { offered, type Offered } from './can';
+import { Devices, type Send } from './devices';
 import { answerTo, engine, mountView, open, page, part, send, textOf, type Tree, watch } from './engine';
-import { plainly } from './names';
+import { whoIs } from './names';
+import { presentIn } from './present';
 import { provide } from './renderer';
 import type { Place } from './side';
+import { Tiles } from './tiles';
 import { node } from './tree';
 
+/** What somebody says of their own sound and picture. */
+export interface Says { muted: boolean; camera: boolean; screen: boolean }
 export interface MediaSession {
-  others(): { id: string; who: string; stream: MediaStream }[];
+  /** `up`: there is a line to them now, as far as that is known. */
+  others(): { id: string; who: string; stream: MediaStream; says?: Says; up: boolean }[];
   changed(look: () => void): void;
+  send: Send;
+  say(now: Says): void;
+  /** Why it ended by itself, or nothing. */
+  over(): string;
   leave(): Promise<void>;
 }
 export type Media = (source: string, room: string, carries: string[], own: MediaStream) => Promise<MediaSession>;
-/** One that nobody ended is over by then: somebody's machine went off. */
-const LONGEST = 12 * 3600_000;
+/** After leaving: so long it is looked whether anybody is left, and so long it has to be nobody. */
+const LOOK = 60_000;
+const EMPTY = 6000;
 
 interface Here { place: Place; action: Offered; carries: string[]; words: { started: string; ended: string; present: string }; live?: Tree }
+type In = Here & { id: string; own: Devices; session?: MediaSession; note: string; view: ReturnType<typeof mountView>; stop: () => void };
 
 export class Calls {
   readonly el = document.createElement('div');
-  private tiles = document.createElement('div');
-  private in?: Here & { id: string; own: MediaStream; session?: MediaSession; note: string; view: ReturnType<typeof mountView>; stop: () => void };
+  private tiles = new Tiles();
+  private in?: In;
   private starting = false;
   /** A start nobody knows the end of, by its place: tried again it is the same call, and not a second one. */
   private unsure = new Map<string, string>();
@@ -41,11 +58,17 @@ export class Calls {
     this.el.className = 'call';
     this.el.hidden = true;
     applyThemeVars(this.el, theme as never, { crossFade: false });
-    this.tiles.className = 'tiles';
-    provide('CallMedia', () => this.tiles);
-    // Best effort: a page that is closed says so, but may not be heard.
-    addEventListener('pagehide', () => this.in && this.say(this.in, 'take'));
+    provide('CallMedia', () => this.tiles.el);
+    navigator.mediaDevices?.addEventListener('devicechange', () => void this.in?.own.list().then(() => this.fill()));
+    // Best effort: a page that is closed says so, but may not be heard. Where there are signals it is missed soon.
+    addEventListener('pagehide', () => {
+      if (!this.in) return;
+      this.be(this.in, 'take');
+      this.say(this.in, 'take');
+    });
   }
+
+  private present = (source: string, call: Tree, words: Here['words']) => presentIn(call, words.present, words.started, (address) => open(source, address));
 
   /** What a place offers, or nothing. `why` says what is missing. */
   at(place: Place | undefined): Here | undefined {
@@ -66,12 +89,15 @@ export class Calls {
     // Those nobody has ended, the last to start first.
     const open_ = node('WHERE', null, node('OBJECT', null, node('ENTRY', null, node('NAME', ended), node('OBJECT', null, node('ENTRY', null, node('NAME', 'exists'), node('VALUE', false))))));
     const late = node('ORDER', null, node('OBJECT', null, node('ENTRY', null, node('NAME', started), node('VALUE', 'desc'))));
-    const live = open(place.source, action.into, page(0, 20, open_, late))?.[3].find((r) => r[0] === 'RECORD' && textOf(r, started) && !textOf(r, ended) && Date.now() - Date.parse(textOf(r, started)!) < LONGEST);
+    const all = (open(place.source, action.into, page(0, 20, open_, late))?.[3] ?? []).filter((r) => r[0] === 'RECORD' && textOf(r, started) && !textOf(r, ended));
+    const seen = all.map((r) => {
+      // With what is said of the record itself: who is there now.
+      const call = open(place.source, String(r[1])) ?? r;
+      return { call, ...this.present(place.source, call, words) };
+    });
     this.why = `by ${carries.join(' or ')}`;
-    return { place, action, carries, words, live };
+    return { place, action, carries, words, live: seen.find((s) => s.who.length)?.call };
   }
-  private who = (call: Tree | null | undefined, words: Here['words']): string[] =>
-    (call?.[3].find((g) => g[0] === 'GROUP' && textOf(g, 'NAME') === words.present)?.[3] ?? []).filter((r) => r[0] === 'REF').map((r) => String(r[1]));
 
   /** For the bar: nothing, a call to start, or one to join. */
   button(place: Place | undefined): { label: string; live: boolean } | null {
@@ -79,7 +105,7 @@ export class Calls {
     if (this.starting) return { label: 'Calling…', live: true };
     const here = this.at(place);
     if (!here) return null;
-    return here.live ? { label: `Join · ${this.who(here.live, here.words).length}`, live: true } : { label: 'Call', live: false };
+    return here.live ? { label: `Join · ${this.present(here.place.source, here.live, here.words).who.length}`, live: true } : { label: 'Call', live: false };
   }
 
   async press(place: Place | undefined): Promise<void> {
@@ -93,44 +119,63 @@ export class Calls {
   }
 
   private async begin(here: Here): Promise<void> {
-    const own = await navigator.mediaDevices.getUserMedia({ audio: true, video: true }).catch(() => navigator.mediaDevices.getUserMedia({ audio: true })).catch(() => new MediaStream());
-    const note = own.getTracks().length ? '' : 'No microphone and no camera: you can hear and see the others.';
+    const own = new Devices(navigator.mediaDevices, () => this.told());
+    await own.start();
+    const { source, address, me, name } = here.place;
     const { started, present } = here.words;
-    const place = `${here.place.source}|${here.action.into}`;
-    const at = this.unsure.get(place) ?? new Date().toISOString();
+    const key = `${source}|${here.action.into}`;
+    const at = this.unsure.get(key) ?? new Date().toISOString();
     const answer = here.live
       ? this.say({ ...here, id: String(here.live[1]) }, 'put')
-      : send(here.place.source, here.place.address, here.action.name, { [started]: at, [present]: [here.place.me] });
+      : send(source, address, here.action.name, { [started]: at, [present]: [me] });
     // Media only for a call that is there and has me in it: the others are offered the record, not the sound.
-    const how = await answerTo(here.place.source, answer);
-    this.unsure.delete(place);
-    if (how?.state === 'unknown' && !here.live) this.unsure.set(place, at);
+    const how = await answerTo(source, answer);
+    this.unsure.delete(key);
+    if (how?.state === 'unknown' && !here.live) this.unsure.set(key, at);
     if (how?.state !== 'done') {
-      for (const t of own.getTracks()) t.stop();
+      own.stop();
       return this.refused(`Call: ${how?.text ?? 'the connection is gone'}`);
     }
     const id = here.live ? String(here.live[1]) : String(answer[1]);
-    const view = mountView(this.el, 'call', here.place.source, '', '', { 'call.leave': () => void this.leave() });
-    const now: NonNullable<Calls['in']> = { ...here, id, own, note, view, stop: watch(here.place.source, () => this.fill()) };
+    const view = mountView(this.el, 'call', source, '', '', {
+      'call.leave': () => void this.leave(),
+      'call.mic': () => void own.mic(!['on', 'muting'].includes(own.state.mic)),
+      'call.camera': () => void own.camera(own.state.camera !== 'on'),
+      'call.screen': () => void own.screen(!own.state.screen),
+      'call.useMic': (id: unknown) => typeof id === 'string' && id && id !== own.state.micId && void own.choose('audio', id),
+      'call.useCamera': (id: unknown) => typeof id === 'string' && id && id !== own.state.cameraId && void own.choose('video', id),
+    });
+    const now: In = { ...here, place: { ...here.place, name }, id, own, note: '', view, stop: watch(source, () => this.fill()) };
     this.in = now;
     view.setLive(true);
     this.el.hidden = false;
     this.fill();
     this.changed();
     try {
-      const session = await this.media(here.place.source, id, here.carries, own);
+      const session = await this.media(source, id, here.carries, own.outgoing());
       if (this.in !== now) return void session.leave();
       now.session = session;
       session.changed(() => this.fill());
+      await own.sendTo(session.send);
     } catch (e) {
       now.note = `No sound or picture: ${e instanceof Error ? e.message : String(e)}`;
     }
-    this.fill();
+    // After the session, which writes into the same status when it begins.
+    if (this.in === now) this.be(now, 'put');
+    this.told();
   }
 
-  /** I am in it, or not any more: one entry of the list, my own. */
+  /** I came, or I went: one entry of the list, my own. */
   private say(at: Here & { id: string }, how: 'put' | 'take'): Tree {
     return send(at.place.source, at.id, `${at.words.present}.${how}`, { [at.words.present]: at.place.me });
+  }
+  /** I am there now, or not any more, where the space can tell the others. */
+  private be(at: Here & { id: string }, how: 'put' | 'take'): Tree | undefined {
+    const here = part(open(at.place.source, at.id) ?? node(''), 'HERE')?.[1];
+    return here ? send(at.place.source, String(here), how, {}) : undefined;
+  }
+  private end(at: Here & { id: string }): void {
+    send(at.place.source, at.id, 'edit', { [at.words.ended]: new Date().toISOString() });
   }
 
   async leave(): Promise<void> {
@@ -139,37 +184,82 @@ export class Calls {
     this.in = undefined;
     at.stop();
     at.view.dispose();
-    this.tiles.replaceChildren();
+    this.tiles.clear();
     this.el.hidden = true;
-    for (const t of at.own.getTracks()) t.stop();
-    const others = this.who(open(at.place.source, at.id), at.words).filter((d) => d !== at.place.me);
-    // The last one out ends it.
-    if (!others.length && (at.session?.others().length ?? 0) === 0) send(at.place.source, at.id, 'edit', { [at.words.ended]: new Date().toISOString() });
-    else if (!at.session?.others().some((o) => o.who === at.place.me)) this.say(at, 'take');
+    at.own.stop();
+    // The same person in another window or on another device stays in it.
+    const others = at.session?.others() ?? [];
+    const alsoMe = others.some((o) => o.who === at.place.me);
+    const source = at.place.source;
+    const call = open(source, at.id);
+    // Somebody I had a line to and the signals do not know of: then they do not see everybody, and only the list is asked.
+    const there = call ? this.present(source, call, at.words).who : [];
+    const blind = others.some((o) => o.up && !there.includes(o.who));
+    const gone = this.be(at, 'take');
     this.changed();
+    // One after the other: both take something out of the same status. A line that is broken does not keep the media.
+    if (gone) await Promise.race([answerTo(source, gone), new Promise((r) => setTimeout(r, 2000))]);
     await at.session?.leave();
+    if (alsoMe) return;
+    await answerTo(source, this.say(at, 'take'));
+    this.changed();
+    await this.last(at, blind);
+  }
+
+  /**
+   * The last one out ends it. When two leave at once each still sees the other, so whoever left looks on for a
+   * while: both may write that it ended, and that is the same thing twice.
+   */
+  private async last(at: In, blind: boolean): Promise<void> {
+    const { source } = at.place;
+    const since = Date.now();
+    let empty = 0;
+    while (Date.now() - since < LOOK) {
+      const call = open(source, at.id);
+      if (!call || textOf(call, at.words.ended) || this.in?.id === at.id) return;
+      const { who, sure } = part(call, 'PENDING') ? { who: ['?'], sure: false } : (blind ? presentIn(call, at.words.present, at.words.started, () => null) : this.present(source, call, at.words));
+      // Just begun and nobody there any more: then the list is asked, and I took myself out of it.
+      empty = who.filter((d) => d !== at.place.me).length ? 0 : empty || Date.now();
+      // The list is exact. Who is there takes a moment to be heard: somebody may be on the way in.
+      if (empty && (!sure || Date.now() - empty >= EMPTY)) return this.end(at);
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+
+  /** What I send is another: the others are told. */
+  private told(): void {
+    const at = this.in;
+    if (!at) return;
+    const { mic, camera, screen } = at.own.state;
+    at.session?.say({ muted: ['muted', 'none'].includes(mic), camera: camera === 'on', screen });
+    this.fill();
   }
 
   private fill(): void {
     const at = this.in;
     if (!at) return;
-    const call = open(at.place.source, at.id);
-    const me = at.place.me;
-    const present = new Set([...this.who(call, at.words), ...(at.session?.others().map((o) => o.who) ?? [])]);
-    at.view.session.provide('call', { place: at.place.name, present: [...present].map((d) => (d === me ? 'You' : plainly(d))), note: at.note });
+    const { source, me } = at.place;
+    const call = open(source, at.id);
+    const { who, sure } = call ? this.present(source, call, at.words) : { who: [], sure: false };
+    // Whose sound can come is in it, whatever is known otherwise. Who is not there and has no line is gone.
+    const others = (at.session?.others() ?? []).filter((o) => o.up || !sure || who.includes(o.who));
+    const present = [...new Set([me!, ...who, ...others.map((o) => o.who)])];
+    const person = (did: string) => ({ did, name: whoIs(did, (d) => open(source, d), me), picture: textOf(open(source, did) ?? node(''), 'PICTURE') });
+    const { state } = at.own;
+    const signals = at.carries.includes('signals');
+    this.tiles.show([
+      { id: 'own', ...person(me!), stream: at.own.stream, says: { muted: ['muted', 'none'].includes(state.mic), camera: state.camera === 'on', screen: state.screen }, own: true },
+      ...others.map((o) => ({ id: o.id, ...person(o.who), stream: o.stream, says: o.says })),
+      ...present.filter((d) => d !== me && !others.some((o) => o.who === d)).map((d) => ({ id: d, ...person(d), waiting: at.session ? 'no connection yet' : 'connecting' })),
+    ]);
+    at.view.session.provide('call', {
+      ...state,
+      place: at.place.name, present: present.map((d) => person(d).name),
+      note: at.session?.over() || at.note || state.note || (textOf(call ?? node(''), at.words.ended) ? 'Somebody ended this call. You are still connected.' : ''),
+      // By the list alone somebody can be in it who is not.
+      list: signals ? (sure ? '' : 'Who is here now is not known at the moment: this is the list of who came.') : 'This space carries no signals: somebody whose machine went off stays in this list.',
+      mics: state.mics.map((d) => ({ value: d.id, label: d.label })), cameras: state.cameras.map((d) => ({ value: d.id, label: d.label })),
+    });
     at.view.session.flush();
-    const want = [{ id: 'own', stream: at.own }, ...(at.session?.others() ?? [])];
-    for (const v of [...this.tiles.children]) if (!want.some((w) => w.id === (v as HTMLElement).dataset.id)) v.remove();
-    for (const { id, stream } of want) {
-      let v = [...this.tiles.children].find((c) => (c as HTMLElement).dataset.id === id) as HTMLVideoElement | undefined;
-      if (!v) {
-        v = document.createElement('video');
-        v.dataset.id = id;
-        v.autoplay = v.playsInline = true;
-        v.muted = id === 'own';
-        this.tiles.append(v);
-      }
-      if (v.srcObject !== stream) v.srcObject = stream;
-    }
   }
 }

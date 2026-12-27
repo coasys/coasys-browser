@@ -16,6 +16,9 @@ body { background: var(--we-role-page); color: var(--we-role-text); font-family:
 .disc::after { content: ''; position: absolute; inset: calc(var(--d) / 90); border-radius: 50%;
   background: radial-gradient(circle at 35% 20%, oklch(33% 0.075 var(--hue)), oklch(20% 0.05 277) 68%); }
 .frame[data-shape='leaf'] > .disc { background: oklch(60% 0.09 var(--hue)); }
+.frame[data-picture] > .disc::after { background: linear-gradient(oklch(20% 0.05 277 / 0.12) 40%, oklch(16% 0.05 277 / 0.88) 74%), var(--picture) center / cover; }
+.frame[data-picture][data-shape='leaf'] > .cap, .frame[data-picture].far > .cap { top: calc(var(--d) * 0.24); }
+.frame[data-picture].current > .disc::after { background: linear-gradient(oklch(16% 0.05 277 / 0.86), oklch(16% 0.05 277 / 0.86)), var(--picture) center / cover; }
 .frame.current > .disc { cursor: default; }
 .frame[data-path='home'] > .disc { background: none; }
 .frame[data-path='home'] > .disc::after { background: none; }
@@ -84,6 +87,8 @@ body { background: var(--we-role-page); color: var(--we-role-text); font-family:
 .edit .note { font-size: 0.62em; opacity: 0.85; color: oklch(85% 0.09 60); max-width: 100%; overflow-wrap: anywhere; }
 .edit .note:empty { display: none; }
 .edit input, .edit textarea { font: inherit; width: 100%; text-align: center; color: inherit; background: oklch(12% 0.03 277 / 0.55); border: 0; border-bottom: 0.08em solid var(--we-role-accent); border-radius: 0.35em 0.35em 0 0; padding: 0.3em 0.4em; outline: none; resize: none; field-sizing: content; max-height: 7em; }
+.edit input[readonly] { font: 0.62em/1.4 ui-monospace, monospace; text-align: left; field-sizing: fixed; min-width: 0; text-overflow: ellipsis; }
+.over > .edit.copying { border-color: var(--we-role-border); grid-template-columns: minmax(0, 1fr); width: calc(var(--d) * 0.6); left: calc(var(--d) * -0.3); }
 .edit .picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35em; }
 .edit button, .rim button { font: inherit; font-size: 0.8em; color: inherit; cursor: pointer; padding: 0.3em 0.9em; border-radius: 99em; border: 0.07em solid oklch(70% 0.05 277 / 0.6); background: oklch(26% 0.05 277 / 0.92); }
 .edit button:hover, .edit button:focus-visible, .rim button:hover { border-color: var(--we-role-accent); outline: none; }
@@ -103,11 +108,18 @@ body { background: var(--we-role-page); color: var(--we-role-text); font-family:
 .side .tab { position: absolute; right: 0; top: 0; font: inherit; padding: 8px 18px; border-radius: 99px; border: 1px solid var(--we-role-border); background: var(--we-role-surface); color: var(--we-role-text); cursor: pointer; }
 .side .tab:hover { border-color: var(--we-role-accent); }
 .side .why { position: absolute; right: 0; bottom: -46px; width: 372px; right: 230px; text-align: right; font-size: 12px; line-height: 1.35; color: var(--we-role-text-muted); pointer-events: none; }
-.call { position: fixed; left: 12px; bottom: 34px; z-index: 9; width: 340px; border-radius: 20px; border: 1px solid var(--we-role-border); background: var(--we-role-surface); color: var(--we-role-text); overflow: hidden; box-shadow: 0 12px 40px rgb(4 6 18 / 0.45); }
+.call { position: fixed; left: 12px; bottom: 34px; z-index: 9; width: 380px; max-height: calc(100vh - 120px); overflow-y: auto; border-radius: 20px; border: 1px solid var(--we-role-border); background: var(--we-role-surface); color: var(--we-role-text); box-shadow: 0 12px 40px rgb(4 6 18 / 0.45); }
 .call[hidden] { display: none; }
 .call .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
-.call video { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: var(--we-role-page); }
-.call video[data-id='own'] { transform: scaleX(-1); }
+.call figure { position: relative; margin: 0; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: var(--we-role-page); box-shadow: 0 0 0 1px var(--we-role-border); }
+.call figure[data-speaks] { box-shadow: 0 0 0 3px var(--we-role-accent); }
+.call video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.call figure:not([data-seen]) video { opacity: 0; }
+.call figure[data-screen] video { object-fit: contain; }
+.call figure[data-own]:not([data-screen]) video { transform: scaleX(-1); }
+.call .face { position: absolute; left: 50%; top: 42%; translate: -50% -50%; width: 38%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-size: 26px; font-weight: 650; background: var(--we-role-surface) center / cover; }
+.call figure[data-seen] .face { display: none; }
+.call figcaption { position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px); padding: 2px 8px; border-radius: 99px; font-size: 12px; line-height: 1.5; background: rgb(8 10 24 / 0.72); color: #eef; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* What a thing is, by its core kind only: a place of one's own is closed, a shared one is a ring with its people on it, a
    group is soft at its edge, a record is a card. */
@@ -120,7 +132,7 @@ body { background: var(--we-role-page); color: var(--we-role-text); font-family:
 .frame[data-look='page'] > .disc { background: oklch(40% 0.03 277); }
 .frame[data-glow] > .disc { box-shadow: 0 0 calc(var(--d) / 9) calc(var(--d) / 40) oklch(82% 0.16 var(--hue) / 0.75); }
 .faces span { position: absolute; left: calc(var(--d) * var(--x) - var(--d) * 0.05); top: calc(var(--d) * var(--y) - var(--d) * 0.05); width: calc(var(--d) * 0.1); height: calc(var(--d) * 0.1); border-radius: 50%; display: grid; place-items: center;
-  font-size: calc(var(--d) * 0.045); font-weight: 650; color: oklch(98% 0.01 277); background: oklch(48% 0.1 var(--of)); border: calc(var(--d) / 140) solid var(--we-role-page); }
+  font-size: calc(var(--d) * 0.045); font-weight: 650; color: oklch(98% 0.01 277); background: oklch(48% 0.1 var(--of)); border: calc(var(--d) / 140) solid var(--we-role-page); background-size: cover; background-position: center; }
 .frame.far > .faces, .frame.behind > .faces, .frame.current[data-shape='content'] > .faces, .frame.current[data-shape='content'] > .turn { display: none; }
 
 /* A card in the hand can be turned: what somebody wrote, and on the back who it was. */
@@ -188,7 +200,7 @@ body { background: var(--we-role-page); color: var(--we-role-text); font-family:
 .kids:hover, .kids:focus-visible { border-color: var(--we-role-accent); outline: none; }
 
 /* A card with a view for its kind. */
-.face { position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 22px; color: var(--we-role-text); font-family: var(--we-type-body-family, var(--we-font-family)); pointer-events: none; contain: strict; }
+.frame > .face { position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 22px; color: var(--we-role-text); font-family: var(--we-type-body-family, var(--we-font-family)); pointer-events: none; contain: strict; }
 .frame.current > .face { pointer-events: auto; }
 .frame[data-card] > .cap { visibility: hidden; }
 .frame.turned > .face { opacity: 0; }

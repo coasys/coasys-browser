@@ -53,6 +53,10 @@ export class Ad4mSpaces {
     this.token = token;
     this.reader.renew(token);
   }
+  /** What this session may do is another now. */
+  rights(): void {
+    for (const space of this.spaces.values()) space.rights();
+  }
   /** The names of the sources they are. */
   sources(): string[] {
     return [...this.spaces.keys()].map((uuid) => sourceOf(this.url, uuid));

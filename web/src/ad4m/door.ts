@@ -29,9 +29,10 @@ const ASKED = 'ad4m-asked';
 const DOOR = (import.meta.env.VITE_CONNECT as string | undefined) ?? 'coasys.id';
 
 const may = (domain: string, can: string[]) => ({ with: { domain, pointers: ['*'] }, can });
+/** `expression` is for the pictures of people, which are files of a language. */
 const ASK = {
-  read: [may('agent', ['READ']), may('perspective', ['READ', 'SUBSCRIBE'])],
-  write: [may('agent', ['READ']), may('perspective', ['READ', 'SUBSCRIBE', 'CREATE', 'UPDATE', 'DELETE']), may('neighbourhood', ['READ', 'CREATE', 'UPDATE'])],
+  read: [may('agent', ['READ']), may('expression', ['READ']), may('perspective', ['READ', 'SUBSCRIBE'])],
+  write: [may('agent', ['READ']), may('expression', ['READ']), may('perspective', ['READ', 'SUBSCRIBE', 'CREATE', 'UPDATE', 'DELETE']), may('neighbourhood', ['READ', 'CREATE', 'UPDATE'])],
 };
 type Kind = keyof typeof ASK;
 
@@ -116,7 +117,10 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       throw e;
     });
     node = beside;
-    if (node) addPort(itself, node);
+    if (node) {
+      addPort(itself, node);
+      node.onRights = () => (show(), now.rights());
+    }
     ready = true;
     spaces = now;
     await here();
@@ -154,7 +158,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   };
   renewed.add((token) => {
     spaces?.renew(token);
-    node?.rpc.renew(token);
+    node?.renew(token);
     button('renew').hidden = true;
   });
 

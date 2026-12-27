@@ -28,9 +28,11 @@ export interface Label {
   kind?: string;
   hue: number;
   tone?: string;
+  /** Drawn in the circle, behind its name. */
+  picture?: string;
   look?: string;
   /** Who is in it, as far as that is known. A name may be missing. */
-  faces?: { name: string; hue: number }[];
+  faces?: { name: string; hue: number; picture?: string }[];
   /** Something goes on in it now. */
   glow?: boolean;
   /** So many things belong to it, and whether they stand beside it on this level. */
@@ -98,6 +100,7 @@ export interface PlaneOptions {
 
 interface Frame {
   id: string;
+  picture?: string;
   /** The parent it is drawn in, and the path from the root. */
   path: string[];
   el: HTMLElement;
@@ -447,6 +450,11 @@ export class Plane {
       kids.title = beside ? 'Put them inside' : 'Show them beside it';
       kids.setAttribute('aria-expanded', String(beside));
     }
+    if (f.picture !== label.picture) {
+      f.picture = label.picture;
+      f.el.toggleAttribute('data-picture', Boolean(label.picture));
+      f.el.style.setProperty('--picture', label.picture ? `url(${JSON.stringify(label.picture)})` : '');
+    }
     const text = `${label.name}\n${label.kind ?? ''}`;
     const cap = f.el.children[1] as HTMLElement;
     if (cap.dataset.text === text) return;
@@ -462,7 +470,7 @@ export class Plane {
   }
 
   /** The people of a place, on its ring. As many as there is room for. */
-  private faces(f: Frame, all: { name: string; hue: number }[]): void {
+  private faces(f: Frame, all: { name: string; hue: number; picture?: string }[]): void {
     const now = JSON.stringify(all);
     if ((f.faces ?? '[]') === now) return;
     f.faces = now;
@@ -471,13 +479,14 @@ export class Plane {
     const box = document.createElement('div');
     box.className = 'faces';
     const some = all.slice(0, all.length > 9 ? 8 : 9);
-    const spots = [...some.map((p) => ({ text: [...p.name][0]?.toUpperCase() ?? '', title: p.name || 'a member', hue: p.hue })), ...(all.length > some.length ? [{ text: `+${all.length - some.length}`, title: `${all.length - some.length} more`, hue: 277 }] : [])];
+    const spots = [...some.map((p) => ({ text: [...p.name][0]?.toUpperCase() ?? '', title: p.name || 'a member', hue: p.hue, picture: p.picture })), ...(all.length > some.length ? [{ text: `+${all.length - some.length}`, title: `${all.length - some.length} more`, hue: 277, picture: undefined }] : [])];
     spots.forEach((p, i) => {
       const e = document.createElement('span');
       e.textContent = p.text;
       e.title = p.title;
       const a = Math.PI / 2 + (i - (spots.length - 1) / 2) * 0.24;
       e.style.cssText = `--x:${(Math.cos(a) / 2).toFixed(4)};--y:${(Math.sin(a) / 2).toFixed(4)};--of:${p.hue}`;
+      if (p.picture) (e.style.backgroundImage = `url(${JSON.stringify(p.picture)})`), (e.textContent = '');
       box.append(e);
     });
     f.el.append(box);

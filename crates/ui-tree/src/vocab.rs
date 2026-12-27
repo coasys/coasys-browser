@@ -214,6 +214,16 @@ pub mod data {
     /// In a node whose content is on its way: a source that has to ask somebody else first. The source
     /// reports a change when it is there.
     pub const PENDING: &str = "PENDING";
+    // People and who is there. A person is `RECORD <did> ( OF person, NAME, PICTURE, DID )`: what they say of themselves.
+    pub const PICTURE: &str = "PICTURE";
+    pub const DID: &str = "DID";
+    /// In a person: somebody else here has the same name, so the DID has to stand beside it.
+    pub const ALIKE: &str = "ALIKE";
+    /// In a record of a space that carries signals: the address of the group of those who are at it now. Its
+    /// `CAN` has `put`, to be there until `take`. Nothing of it is a record.
+    pub const HERE: &str = "HERE";
+    /// In an action of kind `copy`: the text the host copies. Nothing is sent.
+    pub const COPY: &str = "COPY";
     // Actions and answers
     pub const ACTION: &str = "ACTION";
     pub const EMIT: &str = "EMIT";

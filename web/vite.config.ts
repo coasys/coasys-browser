@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'vite';
 import solid from 'vite-plugin-solid';
@@ -25,6 +26,9 @@ const connectClient = {
   },
 };
 
+/** The policy of `index.html` again as a header, which alone can say that no other page may hold this one in a frame. Whoever serves the page elsewhere has to send it too. */
+const policy = /Content-Security-Policy" content="([^"]*)"/.exec(readFileSync(path.resolve(import.meta.dirname, 'index.html'), 'utf8'))![1];
+
 const we = path.resolve(import.meta.dirname, '../.we/packages');
 
 export default defineConfig({
@@ -41,6 +45,6 @@ export default defineConfig({
     },
   },
   server: { host: '127.0.0.1', port: Number(process.env.PORT ?? 4177), strictPort: true, fs: { allow: ['..'] } },
-  preview: { host: '127.0.0.1', port: Number(process.env.PORT ?? 4177), strictPort: true },
+  preview: { host: '127.0.0.1', port: Number(process.env.PORT ?? 4177), strictPort: true, headers: { 'Content-Security-Policy': `${policy}; frame-ancestors 'none'` } },
   build: { target: 'esnext', chunkSizeWarningLimit: 5000 },
 });

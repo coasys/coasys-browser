@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { asAct, confirmFor, outcome } from '../src/can';
 import { node as n, textOf, type Tree } from '../src/tree';
-import { act, Executor, LOOK, settle } from './executor';
+import { act, Executor, LOOK, settle, SHAPES } from './executor';
 
 const answers = (x: Executor, since: number): Tree[] => x.space.changes(since)[1].map((c) => c[1]).filter((t): t is Tree => t?.[0] === 'LAST');
 
@@ -83,4 +83,89 @@ test('a view that writes CREATE, UPDATE or DELETE sends an action like any other
   await settle();
   assert.equal(x.rows.size, 0);
   assert.deepEqual(emit(n('OP', 'other.thing')), n('EMIT', null, n('OP', 'other.thing')));
+});
+
+test('two write into one list at the same moment: one entry is sent again, a whole field is not', async () => {
+  const x = await ready();
+  x.put('Topic', 'a', { title: 'A' });
+  x.space.open('a');
+  await settle();
+  x.space.open('a');
+  const [since] = x.space.changes(0);
+  x.fails = { code: 409, message: 'op 0: Another write changed the links this call replaced while it ran' };
+  x.space.act(act('a', 'people.take', { people: 'mira' }));
+  await settle(250);
+  assert.equal(x.writes.length, 2);
+  assert.equal(outcome(answers(x, since).at(-1)!).state, 'done');
+  x.fails = { code: 409, message: 'op 0: Another write changed the links this call replaced while it ran' };
+  x.space.act(act('a', 'edit', { title: 'B' }));
+  await settle(250);
+  assert.equal(x.writes.length, 3, 'who wrote it decides');
+  assert.equal(outcome(answers(x, since).at(-1)!).state, 'refused');
+});
+
+test('while the shapes may be others nothing is sent, until the new ones are there', async () => {
+  const x = await ready();
+  const create = () => x.space.act(act('Topic', 'create', { title: 'A' }));
+  const refusedNow = (when: string) => { const t = create(); assert.deepEqual([t[0], textOf(t, 'KIND')], ['REFUSAL', 'unavailable'], when); };
+  let come = () => {};
+  let fail = (_: Error) => {};
+  const wait = () => (x.shapesWait = new Promise((ok, no) => ([come, fail] = [ok, no])));
+  wait();
+  x.tell('sh', 'x', 'y');
+  assert.equal(create()[0], 'RECEIPT', 'a link that is no shape');
+  await settle(LOOK);
+  x.shape();
+  refusedNow('the link came, and nobody has looked at it');
+  await settle(LOOK);
+  refusedNow('looked at');
+  x.space.open('');
+  await settle();
+  refusedNow('on the way');
+  x.shape();
+  await settle(LOOK);
+  x.space.open('');
+  come();
+  wait();
+  await settle();
+  refusedNow('another change came while they were read');
+  fail(new Error('timeout'));
+  await settle();
+  refusedNow('they could not be read');
+  x.gap();
+  await settle(LOOK);
+  refusedNow('the failure was forgotten, the shapes are as old as before');
+  x.shapesWait = undefined;
+  x.shapes = SHAPES.filter((s) => s.name !== 'Topic');
+  x.space.open('');
+  await settle();
+  assert.equal(textOf(create(), 'KIND'), 'not-found', 'the new shapes have no such action');
+  assert.equal(x.writes.length, 1);
+});
+
+test('pressed twice before an answer came: one record, sent once, and both presses are answered', async () => {
+  const x = await ready();
+  const [since] = x.space.changes(0);
+  const twice = () => ['', ''].map(() => x.space.act(act('Topic', 'create', { title: 'A' })));
+  const states = () => answers(x, since).map((t) => outcome(t).state).filter((s) => s !== 'sending');
+  const [a, b] = twice();
+  assert.equal(a[1], b[1]);
+  assert.notEqual(textOf(a, 'TICKET'), textOf(b, 'TICKET'));
+  await settle();
+  assert.deepEqual([x.rows.size, x.writes.length, states()], [1, 1, ['done', 'done']]);
+  // Refused: both are told, and the next try is a new one.
+  x.fails = { code: 422, message: 'op 0: no' };
+  const [c] = twice();
+  await settle();
+  assert.deepEqual([x.rows.size, x.writes.length, states().slice(2)], [1, 2, ['refused', 'refused']]);
+  // Lost: both do not know, and a third press after it is the same record.
+  x.fails = { code: 0, message: 'gone', lost: true, after: true };
+  const [d] = twice();
+  assert.notEqual(c[1], d[1]);
+  await settle();
+  const [e] = twice();
+  assert.equal(d[1], e[1]);
+  await settle();
+  assert.deepEqual([x.rows.size, states().slice(4)], [2, ['unknown', 'unknown', 'done', 'done']]);
+  assert.notEqual(x.space.act(act('Topic', 'create', { title: 'B' }))[1], x.space.act(act('Topic', 'create', { title: 'C' }))[1]);
 });

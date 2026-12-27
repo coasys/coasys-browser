@@ -11,7 +11,8 @@ import { BlockComposer, BlockRenderer } from '@we/block-solid';
 import { batch, createContext, createEffect, createMemo, createSignal, For, type JSX, mergeProps, onCleanup, useContext, type Accessor, type Setter } from 'solid-js';
 import { Dynamic, insert } from 'solid-js/web';
 
-import { barred, safe } from './safe';
+import { cleanBlocks } from './blocks';
+import { barred, nativeName, safe } from './safe';
 
 type Props = Record<string, unknown>;
 interface NodeJson { type?: string; props?: Props; kids?: number[]; on?: Record<string, number>; slot?: string; text?: string }
@@ -171,11 +172,12 @@ function solid(cell: Cell, comp: (props: any) => JSX.Element, ctx: Ctx): JSX.Ele
     return out;
   });
   // A value that did not change stays the same object, so what reads it does not run again.
+  const one = (k: string, v: unknown) => (k === 'editorState' ? cleanBlocks(v, comp === BlockRenderer) : safe(k, withHandlers(v, ctx.fire)));
   let raw: Props = {};
   let made: Props = {};
   const values = createMemo(() => {
     const now = cell.props();
-    made = Object.fromEntries(Object.entries(now).map(([k, v]) => [k, k in raw && raw[k] === v ? made[k] : safe(k, withHandlers(v, ctx.fire))]));
+    made = Object.fromEntries(Object.entries(now).map(([k, v]) => [k, k in raw && raw[k] === v ? made[k] : one(k, v)]));
     raw = now;
     return made;
   });
@@ -215,7 +217,7 @@ function element(cell: Cell, type: string, ctx: Ctx): JSX.Element {
 }
 
 function set(el: HTMLElement & Props, custom: boolean, key: string, asked: unknown): void {
-  if (barred(key, asked)) return;
+  if (barred(key, asked) || (!custom && !nativeName(key))) return;
   // An address it may not have: then it has none.
   const value = safe(key, asked);
   if (key === 'styles' || key === 'style') {

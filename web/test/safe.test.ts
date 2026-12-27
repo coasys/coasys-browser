@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { safe, safeAddress } from '../src/safe';
+import { nativeName, safe, safeAddress } from '../src/safe';
 
 const HERE = 'http://127.0.0.1:4177/';
 
@@ -23,4 +23,28 @@ test('addresses inside lists and objects, and the same value where nothing is wr
   assert.equal(safe('items', good, HERE), good);
   assert.deepEqual(safe('items', [{ label: 'A', href: 'javascript:x' }, { innerHTML: '<b>', deep: [{ onclick: 'x', n: 1 }] }], HERE), [{ label: 'A' }, { deep: [{ n: 1 }] }]);
   assert.deepEqual(safe('srcs', ['a.png', 'javascript:x'], HERE), ['a.png']);
+});
+
+test('a native element is given names of a list, and no other', () => {
+  for (const good of ['href', 'src', 'alt', 'tabindex', 'title', 'data-we-id', 'aria-label', 'style']) assert.ok(nativeName(good), good);
+  for (const bad of ['is', 'slot', 'id', 'class', 'action', 'formaction', 'ping', 'background', 'part', 'popover', 'contenteditable', 'nonce', 'anything']) assert.ok(!nativeName(bad), bad);
+});
+
+test('a list of pictures is cut where the browser cuts it', () => {
+  for (const bad of ['a.png 1x,javascript:x 2x', ',javascript:x', 'a.png, javascript:x', 'a.png (1x, 2x),javascript:x', ' ,\t,javascript:x 1x']) assert.equal(safe('srcset', bad, HERE), undefined, bad);
+  for (const good of ['a.png', 'a.png 1x, b.png 2x', 'data:image/png;base64,AA 1x,b.png 2x', 'a.png,b.png']) assert.equal(safe('srcset', good, HERE), good);
+});
+
+test('a style asks for no address that is not one for a picture', () => {
+  const style = (background: string) => safe('styles', { background, color: 'red' }, HERE);
+  for (const bad of ['url(http://127.0.0.1:12000/x)', 'url("javascript:x")', "red URL( 'data:text/html,x' )", 'u\\72l(https://a.org/x)', 'url(https://a.org/x', 'image-set("http://a.org/x" 1x)', '@import "https://a.org"', 'url(https://a.org/x), url(file:///x)']) {
+    assert.deepEqual(style(bad), { color: 'red' }, bad);
+    assert.equal(safe('bg', bad, HERE), undefined, bad);
+  }
+  for (const good of ['url(https://a.org/x.png)', 'url("data:image/svg+xml,%3Csvg/%3E")', 'image-set("https://a.org/x" 1x)', 'conic-gradient(from 210deg, var(--a), red)', 'url(#g)']) assert.deepEqual(style(good), { background: good, color: 'red' }, good);
+  assert.equal(safe('label', 'how to write url(x', HERE), 'how to write url(x');
+});
+
+test('a word of data that is an address after all', () => {
+  assert.deepEqual(safe('items', [{ action: 'java\tscript:x', data: 'data:text/html,x', label: 'A' }, { action: 'topic:edit', data: 'any: thing', ref: 'topic-1' }], HERE), [{ label: 'A' }, { action: 'topic:edit', data: 'any: thing', ref: 'topic-1' }]);
 });

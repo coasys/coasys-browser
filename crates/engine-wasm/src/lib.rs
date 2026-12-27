@@ -328,7 +328,7 @@ mod tests {
 
     #[test]
     fn changes_that_can_not_be_read_mean_that_all_may_be_different() {
-        assert_eq!(told(r#"[9,[["a",["RECORD","a",false,[]]],["b",null,"Topic"]]]"#), (vec!["+a".into(), "-b".into()], 9, true));
+        assert_eq!(told(r#"[9,[["a",["RECORD","a",false,[]]],["b",null,"Thing"]]]"#), (vec!["+a".into(), "-b".into()], 9, true));
         assert_eq!(told("[9,[]]"), (vec![], 9, true));
         for none in ["", "null", "not json", "[]", "[null,[]]"] {
             assert_eq!(told(none), (vec!["+".into()], 7, false), "{none}");

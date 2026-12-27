@@ -17,12 +17,13 @@ export class Strip {
   private clear = el('button', 'clear', 'Clear');
   private toggle = el('button', 'show');
   private offer = el('div', 'offer');
+  private other = el('button', 'other');
   private wide = false;
   private id = '';
   private drawn = '';
   private timer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(private world: Levels, private plane: Plane, private list: () => void) {
+  constructor(private world: Levels, private plane: Plane, private show: (as: 'data' | 'list') => void) {
     this.el.setAttribute('role', 'search');
     this.toggle.type = this.clear.type = 'button';
     this.toggle.append(icon('funnel'), el('span', '', 'Filter'));
@@ -44,7 +45,12 @@ export class Strip {
     };
     const box = el('div', 'box');
     box.append(icon('funnel'), this.field, this.facets, this.count, this.clear);
-    this.el.append(this.toggle, box, this.offer);
+    // On a phone the bar has no room for the switch: it stands here.
+    this.other.type = 'button';
+    this.other.onclick = () => this.show(this.asList ? 'data' : 'list');
+    const row = el('div', 'line');
+    row.append(this.toggle, box, this.other);
+    this.el.append(row, this.offer);
     plane.listeners.states.add(() => this.fade());
     addEventListener('keydown', (e) => {
       if (e.key !== '/' || e.defaultPrevented || e.ctrlKey || e.metaKey || this.el.hidden || e.composedPath().some((n) => n instanceof HTMLElement && (/^(input|textarea|select)$/i.test(n.tagName) || n.isContentEditable))) return;
@@ -94,6 +100,8 @@ export class Strip {
     const open = this.wide || this.asList || isOn(this.sift);
     this.el.toggleAttribute('data-open', open);
     this.el.toggleAttribute('data-on', isOn(this.sift));
+    const other = this.asList ? 'Canvas' : 'List';
+    if (this.other.title !== other) (this.other.title = other), this.other.setAttribute('aria-label', `Show as ${other.toLowerCase()}`), this.other.replaceChildren(icon(this.asList ? 'circles-three' : 'list-bullets'));
     const more = world.offersList(id);
     const offer = more && `${more.shown.toLocaleString('en-GB')} of ${more.of.toLocaleString('en-GB')} stand here.`;
     if (this.offer.dataset.now !== (offer ?? '')) {
@@ -101,7 +109,7 @@ export class Strip {
       const [yes, no] = [el('button', '', 'Show as list'), el('button', 'x', '×')];
       yes.type = no.type = 'button';
       no.setAttribute('aria-label', 'Do not say this again here');
-      yes.onclick = () => { world.offered(id); this.list(); };
+      yes.onclick = () => { world.offered(id); this.show('list'); };
       no.onclick = () => { world.offered(id); this.draw(); };
       this.offer.replaceChildren(...(offer ? [el('span', '', offer), yes, no] : []));
     }

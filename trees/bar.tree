@@ -166,17 +166,6 @@ VIEW
                     DO ( CALL ( PROFILE zoom, NAME show, ARGS ( ARG <mode/id> ) ) )
                   we:icon ( PROP ( NAME name, VALUE <mode/icon> ) )
                   we:text ( TEXT <mode/label> )
-        IF
-          TEST ( EXPR "zoom.phone && zoom.other" )
-          THEN
-            we:button
-              PROP ( NAME variant, VALUE "ghost" )
-              PROP ( NAME square, VALUE true )
-              PROP ( NAME label, EXPR "zoom.other ? `Show as ${zoom.other.label}` : ''" )
-              PROP ( NAME data-other, VALUE true )
-              ON ( EVENT click )
-                DO ( CALL ( PROFILE zoom, NAME show, ARGS ( ARG <zoom/other/id> ) ) )
-              we:icon ( PROP ( NAME name, EXPR "zoom.other ? zoom.other.icon : 'list-bullets'" ) )
         we:button
           PROP ( NAME variant, EXPR "zoom.node ? 'soft' : 'ghost'" )
           PROP ( NAME square, VALUE true )

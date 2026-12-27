@@ -59,9 +59,9 @@
 .listing[data-narrow] { padding: 58px 10px 0; }
 .listing[data-narrow] .list-cols { display: none; }
 .listing[data-narrow] .list-row { grid-template-columns: minmax(0, 1fr) 38px; column-gap: 4px; height: 54px; }
-.listing[data-narrow] .list-row .w { display: grid; grid-template-columns: minmax(0, auto) auto; justify-content: start; }
-.listing[data-narrow] .list-row b { overflow: hidden; text-overflow: ellipsis; }
-.listing[data-narrow] .list-row em { grid-column: 1 / -1; font-style: normal; font-size: 12.5px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
+.listing[data-narrow] .list-row .w { display: flex; flex-wrap: wrap; align-items: baseline; }
+.listing[data-narrow] .list-row b { max-width: calc(100% - 30px); overflow: hidden; text-overflow: ellipsis; }
+.listing[data-narrow] .list-row em { flex: 0 0 100%; font-style: normal; font-size: 12.5px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
 .listing[data-narrow] .list-row .go { opacity: 1; width: 38px; height: 38px; }
 .listing[data-narrow] .list-head { flex-wrap: nowrap; }
 .listing[data-narrow] .list-head .makes .pill span { display: none; }
@@ -86,6 +86,8 @@
 .sift { position: fixed; right: 14px; top: calc(var(--bar) + 10px); z-index: 24; display: grid; justify-items: end; gap: 8px; font-size: 13px; }
 [data-dock] .sift { right: 374px; }
 .sift .show, .sift .box { height: 34px; border-radius: 17px; border: 1px solid var(--line); background: var(--surface); }
+.sift .line { display: flex; justify-content: flex-end; gap: 8px; min-width: 0; }
+.sift .other { display: none; }
 .sift .show { display: flex; align-items: center; gap: 6px; padding: 0 13px 0 10px; font-weight: 600; cursor: pointer; }
 .sift .show:hover { border-color: var(--we-role-border-strong); }
 .sift[data-open] .show, .sift:not([data-open]) .box { display: none; }
@@ -119,8 +121,8 @@
 
 @media (max-width: 699px) {
   .sift { left: 10px; right: 10px; justify-items: stretch; }
-  .sift .show { justify-self: end; }
-  .sift .box { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .sift .other { display: grid; place-items: center; width: 40px; height: 34px; flex: none; padding: 0; border-radius: 17px; border: 1px solid var(--line); background: var(--surface); font-size: 18px; }
+  .sift .box { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .sift input { flex: 1; font-size: 16px; }
   [data-list] :is(.hello, .saybar) { left: 50%; translate: -50% 0; max-width: calc(100vw - 24px); }
   .list-acts { bottom: 74px; overflow-x: auto; }

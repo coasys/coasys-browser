@@ -260,7 +260,7 @@ for (const [size, name] of [[BIG, 'd'], [{ width: 390, height: 844 }, 'm']]) for
   const bad = [];
   for (const path of [[], ['hall|'], ['hall|', 'hall|Task'], ['crowd|', 'crowd|Job']]) {
     await q.go(...path);
-    if (name === 'm') await q.page.locator('.bar [data-other]').tap(), await q.settle(600);
+    if (name === 'm') await q.page.locator('.sift .other').tap(), await q.settle(600);
     else await u.mode('list');
     if (path.length === 2) await u.row(path[0] === 'hall|' ? 't-roof' : 'j0').click(), await q.page.waitForTimeout(350);
     if (path[0] === 'crowd|') await q.page.evaluate(() => window.browser.strip.open('rope')), await q.page.waitForTimeout(400);

@@ -632,6 +632,8 @@ export class Levels {
     const name = address.startsWith('did:') ? whoIs(address, () => t, this.me(source)) : plainly(titleOf(t));
     return { name: name === address ? middle(address) : name, icon: this.iconOf(source, of), hue: about?.colour ?? hueOf(of), ...(by ? { by: { name: this.person(source, by), hue: hueOf(by), picture: this.picture(source, by) } } : {}), when: part(t, 'AT') ? this.day(textOf(t, 'AT')!) : '', pending: Boolean(part(t, 'PENDING')) };
   }
+  /** What a thing is called by its kind. */
+  kindName = (source: string, t: Tree): string => this.kindAt(source, t)?.label ?? words(textOf(t, 'OF') ?? '');
   /** Who can be picked in a filter: who is in it, or else who made what is here. */
   authors(id: string): { value: string; label: string }[] {
     if (id === this.root || id === EXAMPLES) return [];

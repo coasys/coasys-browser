@@ -288,7 +288,7 @@ export class Listing implements Content {
     const place = this.id === world.root || this.id === EXAMPLES;
     const f = place ? undefined : world.face(source, tree);
     const named = (a: string): string => (a.startsWith('did:') ? world.at(this.id)?.person(a) : undefined) ?? this.title(source, a);
-    const cells = cols.map((c) => said(tree, c, named));
+    const cells = cols.map((c) => (c.type === 'kind' ? world.kindName(source, tree) : said(tree, c, named)));
     const picked = this.chosen.has(id);
     const cursor = this.cursor?.key === s.key && this.cursor.address === line.address;
     const p = place && this.id === world.root ? world.seen(line.address) : undefined;

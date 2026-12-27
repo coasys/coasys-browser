@@ -176,7 +176,7 @@ const home = new Home(document.getElementById('app')!, stage, plane, world, {
   call: (id) => void plane.enter(id).then(() => calls.press(world.at(id))),
   say, nav,
 });
-const strip = new Strip(world, plane, () => mode('list'));
+const strip = new Strip(world, plane, mode);
 document.body.append(strip.el);
 lists.mount = (id, el) => new Listing(id, el, {
   world, current: () => plane.current, out: () => void plane.out(), watch, say,
@@ -321,8 +321,6 @@ function tell(): void {
     back: at > 0,
     forward: at < went.length - 1,
     mode: shown === world ? world.modeOf(id) : '',
-    // On a phone there is room for one button: the other way to look at it.
-    other: shown === world && world.modes(id).includes('list') ? (world.modeOf(id) === 'list' ? { id: 'data', ...MODES.data } : { id: 'list', ...MODES.list }) : null,
     modes: shown === world && id !== world.node ? world.modes(id).filter((m) => m !== 'raw' || world.modeOf(id) === 'raw').map((m) => ({ id: m, ...MODES[m] })) : [],
   });
   if (!meter.hidden) meter.textContent = `${lastMotion} · ${c.live} live, ${c.preview} preview, ${c.label} label · ${(1000 / screenInterval()).toFixed(0)} Hz`;

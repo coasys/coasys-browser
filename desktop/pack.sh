@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# The AppImage, into desktop/out. Needs what `start.sh` needs, and the executor of `executor.json`, which it fetches.
+set -e
+cd "$(dirname "$0")/.."
+[ -e .we/package.json ] && [ -e .ad4m/connect-lib ] || scripts/setup.sh
+[ -f web/src/wasm/engine_wasm_bg.wasm ] && [ -z "$ENGINE" ] || scripts/engine.sh
+(cd web && pnpm install --silent && node node_modules/vite/bin/vite.js build --logLevel error)
+cd desktop
+pnpm install --silent --ignore-workspace
+[ -e node_modules/electron/dist/electron ] || node node_modules/electron/install.js
+node scripts/executor.mjs
+rm -rf out
+node node_modules/electron-builder/cli.js --config electron-builder.config.js --linux AppImage
+ls -l out/*.AppImage

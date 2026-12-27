@@ -16,6 +16,7 @@ import { SPACES } from '../node/description';
 import { UNKNOWN, unknown } from '../node/caller';
 import { NodeSource } from '../node/source';
 import { CHECKS } from '../build';
+import type { Host } from '../machine/host';
 import { renewed } from './connectClient';
 import { readAddress } from './reader';
 import { Ad4mSpaces, sourceOf } from './spaces';
@@ -36,7 +37,8 @@ const ASK = {
 };
 type Kind = keyof typeof ASK;
 
-export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: string) => void | Promise<void>): HTMLElement {
+/** With a `host` the node is the one it carries: nobody signs in, and its start is what connects. */
+export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: string) => void | Promise<void>, host?: Host): HTMLElement {
   const box = document.createElement('div');
   box.className = 'ad4m';
   box.innerHTML = `
@@ -67,14 +69,14 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   let session: Ad4mConnect | undefined;
 
   const show = () => {
-    $('.open').textContent = spaces ? `AD4M · ${spaces.sources().length} spaces${node ? ` · asking as ${node.caller.role}` : ''}` : 'Connect AD4M';
+    $('.open').textContent = host ? 'Your own node' : spaces ? `AD4M · ${spaces.sources().length} spaces${node ? ` · asking as ${node.caller.role}` : ''}` : 'Connect AD4M';
     // Said where it is seen: otherwise a page without a way to write looks like a mistake.
     const blind = Boolean(node && unknown(node.caller));
     $('.why').hidden = !blind;
     $('.why').textContent = blind ? `For reading only: ${UNKNOWN}.` : '';
     if (CHECKS) Object.assign(window, { node, door: session });
-    button('leave').hidden = !spaces;
-    $('.ways').hidden = Boolean(spaces);
+    button('leave').hidden = !spaces || Boolean(host);
+    $('.ways').hidden = Boolean(spaces || host);
   };
   /** One thing at a time, and what went wrong in words. */
   const run = async (doing: string, work: () => Promise<string>) => {
@@ -100,8 +102,19 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     // Ends it at the executor too.
     await by?.disconnect();
   };
+  /** The same node with another key, after it started again: nobody has to leave the level they are in. */
+  const again = () => {
+    spaces?.close();
+    node?.close();
+    if (node) dropPort(sourceOf(node.rpc.url, NODE));
+    spaces = node = undefined;
+  };
   const join = async (url: string, token: string) => {
-    if (spaces) await leave();
+    const back = Boolean(host) && spaces?.url === url;
+    if (back) again();
+    else if (spaces) await leave();
+    let listed = () => {};
+    const list = new Promise<void>((ok) => (listed = ok));
     let ready = false;
     // The node first: records are written over its line.
     const q = new URLSearchParams(location.search);
@@ -109,6 +122,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     const beside = await NodeSource.open(url, token, () => pokeAll(itself), { all: q.get('node') === 'all', closed: q.has('closed') }).catch((e) => (console.warn('node', e), undefined));
     const here = () => use(spaces, node ? [itself] : [], node && `${itself}|${SPACES}`);
     const now = await Ad4mSpaces.open(url, token, () => {
+      listed();
       if (!ready || spaces !== now) return;
       show();
       void here();
@@ -123,6 +137,8 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     }
     ready = true;
     spaces = now;
+    // Which spaces there are, before it is asked whether the one somebody is in is one of them.
+    if (back) await Promise.race([list, new Promise((ok) => setTimeout(ok, 5000))]);
     await here();
     dialog.close();
     return `Connected to ${url}`;
@@ -173,8 +189,21 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       return 'Disconnected';
     });
 
-  const inBar = new URLSearchParams(location.hash.slice(1));
   show();
+  if (host) {
+    $('dialog p').textContent = 'This browser is connected to the node it carries. How that is doing stands behind the gear, under This machine.';
+    let had = '';
+    const follow = () => {
+      const { phase, access } = host.now;
+      if (phase !== 'running' || !access || access.token === had) return;
+      had = access.token;
+      void run('Connecting…', () => join(access.url, access.token)).then(() => spaces || dialog.showModal());
+    };
+    host.changed(follow);
+    follow();
+    return box;
+  }
+  const inBar = new URLSearchParams(location.hash.slice(1));
   // Back from the sign-in, when the browser did not let a window open.
   if (inBar.has('coasys-connect')) connect(sessionStorage.getItem(ASKED) === 'write' ? 'write' : 'read');
   else {

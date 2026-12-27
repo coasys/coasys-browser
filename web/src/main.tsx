@@ -33,6 +33,8 @@ import { MACHINES, sheets } from './mount';
 import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
+import { gate } from './machine/gate';
+import { Host } from './machine/host';
 import { Side } from './side';
 import { Tray } from './tray';
 import { type Mode, Shown } from './world';
@@ -45,9 +47,11 @@ provide('TreeCanvas', TreeCanvas);
 provide('GraphView', TemplateGraph);
 
 // `?cards=0`: things without the views for their kind, to measure what these cost.
-const world = await Shown.load(num('copies', 0), q.get('cards') !== '0');
+/** The program around this page, with a node of its own: then no example of one is shown. */
+const host = await Host.find();
+const world = await Shown.load(num('copies', 0), q.get('cards') !== '0', host && MACHINES[0]);
 // The machine below the node. A web page can not see it; the checks have one that is not real.
-addPort(MACHINES[0], new MachineSource(CHECKS && q.has('machine') ? fakeMachine() : undefined, () => pokeAll(MACHINES[0])));
+addPort(MACHINES[0], new MachineSource(host ?? (CHECKS && q.has('machine') ? fakeMachine() : undefined), () => pokeAll(MACHINES[0])));
 const look = new Look((id) => world.theme(id));
 const shown: World = q.get('scene') === 'hand' ? handWorld(num('copies', 7), num('nodes', 300)) : world;
 const ground = new Ground(world);
@@ -57,6 +61,7 @@ const stage = el('div', 'stage');
 const meter = el('div', 'meter');
 meter.hidden = !q.has('meter');
 document.getElementById('app')!.append(ground.el, stage, top, meter);
+if (host) document.body.append(gate(host));
 /** What did not work, in words: a line for some seconds. */
 const saying = el('div', 'saying');
 saying.setAttribute('role', 'status');
@@ -357,7 +362,7 @@ if (shown === world)
       if (!world.has(plane.current)) await plane.go([world.root]);
       else if (plane.current === world.root && before !== world.links(world.root).length) plane.refresh();
       tell();
-    }),
+    }, host),
   );
 setInterval(() => plane.moving || world.leave(plane.currentPath), 30_000);
 // Who is in a call is asked for only while somebody looks at it: the bar does.

@@ -1,0 +1,204 @@
+/**
+ * The node of this app: its own executor, on its own folder and port, from start to stop. Only a process that was started
+ * here is ever stopped. We's `executorProcess.js` says how an executor ends and how it is asked to.
+ */
+import { spawn, spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+
+import { keep } from './folder.js';
+import { ask } from './line.js';
+import { openExecutorLog } from './we/executorLog.js';
+import { afterExecutorExit, crashBackoff, EXIT, outputClosed, outputTail, stopChild, waitForExecutorReady } from './we/executorProcess.js';
+import { executorSpawnEnv } from './we/ipcSender.js';
+
+const free = (port) => new Promise((ok) => {
+  const s = net.createServer();
+  s.once('error', () => ok(false));
+  s.listen(port, '127.0.0.1', () => s.close(() => ok(true)));
+});
+/** Away from 12000 to 13000, where other nodes are, and from the ports the system gives out by itself. */
+const some = () => 20_000 + Math.floor(Math.random() * 10_000);
+
+/** The environment of this app, without what is meant for another executor and without what the AppImage put there for itself. */
+export function cleanEnv(env = process.env) {
+  const mount = env.APPDIR;
+  const out = {};
+  for (const [k, v] of Object.entries(env)) {
+    if (/^(AD4M_|COASYS_BROWSER_|ELECTRON_|APPDIR$|APPIMAGE$|ARGV0$|OWD$|RUST_LOG$)/.test(k)) continue;
+    if (!mount || !v.includes(mount)) out[k] = v;
+    else {
+      const rest = v.split(':').filter((p) => p && !p.startsWith(mount)).join(':');
+      if (rest) out[k] = rest;
+    }
+  }
+  return out;
+}
+
+export class Node {
+  /** `off` | `starting` | `running` | `stopping` | `failed`. `lines` are its last words when it ended by itself. */
+  state = { phase: 'off', words: '', lines: [], first: false };
+  #proc;
+  #log;
+  #tail = outputTail(40);
+  #backoff = crashBackoff({ limit: 3 });
+  #timer;
+  #busy = Promise.resolve();
+  #over = false;
+
+  /** `secret()` answers the passphrase, `tell` is called with every new state. */
+  constructor({ folder, bin, universe, secret, tell, holochain = true }) {
+    Object.assign(this, { folder, bin, universe, secret, tell, holochain });
+  }
+  #set(phase, words = '', lines = []) {
+    this.state = { ...this.state, phase, words, lines };
+    this.#log?.host('info', `${phase}${words ? `: ${words}` : ''}`);
+    this.tell(this.state);
+  }
+  /** Start and stop come one after the other, however fast somebody presses. */
+  #turn(work) {
+    const now = this.#busy.then(work);
+    this.#busy = now.catch(() => {});
+    return now;
+  }
+  start = () => this.#turn(() => (this.#proc || this.#over ? undefined : this.#start()));
+  stop = () => this.#turn(async () => {
+    clearTimeout(this.#timer);
+    const proc = this.#proc;
+    this.#proc = undefined;
+    if (proc) {
+      this.#set('stopping');
+      await stopChild(proc);
+    }
+    this.#set('off');
+    this.#log?.close();
+    this.#log = undefined;
+  });
+  restart = () => this.stop().then(this.start);
+  /** The program ends. A start that is under way is not waited for. */
+  async end() {
+    this.#over = true;
+    clearTimeout(this.#timer);
+    if (this.#proc) await stopChild(this.#proc);
+    await this.stop();
+  }
+
+  async #start() {
+    clearTimeout(this.#timer);
+    const { data, config, logs, port: portFile, ai } = this.folder;
+    this.#log?.close();
+    mkdirSync(logs, { recursive: true, mode: 0o700 });
+    this.#log = openExecutorLog(logs);
+    this.#tail = outputTail(40);
+    this.state.first = !existsSync(path.join(data, 'mainnet_seed.seed'));
+    this.#set('starting', this.state.first ? 'Making a place for your node' : 'Starting your node');
+    try {
+      const { passphrase } = this.secret();
+      const env = cleanEnv();
+      if (this.state.first) {
+        const init = spawnSync(this.bin, ['init', '--data-path', data, '--universe', this.universe], { env, encoding: 'utf8', maxBuffer: 1 << 24 });
+        for (const out of [init.stdout, init.stderr]) if (out) this.#log?.write(out), this.#tail.push(out);
+        if (init.status !== 0) throw new Error(`Its folder could not be made: ${init.error?.message ?? `it ended with ${init.status ?? init.signal}`}`);
+      }
+      // Once. From then on it is the node's, and written by its settings page. Nobody gets in without being asked for.
+      if (!existsSync(config)) keep(config, { auto_permit_cap_requests: false, mcp_enabled: false, local_ai_dir: ai });
+      // The same port as the last time, when it is free: what the browser keeps of a place goes by it.
+      let port = existsSync(portFile) ? Number(readFileSync(portFile, 'utf8')) : some();
+      for (let i = 0; ; i++) {
+        if (this.#over) throw new Error('This program ends');
+        if (i > 20) throw new Error('There is no free port');
+        if (!(await free(port))) { port = some(); continue; }
+        const code = await this.#run(port, env);
+        if (code === undefined) break;
+        if (code !== EXIT.PORT_TAKEN) throw new Error(ended(code, this.folder));
+        port = some();
+      }
+      writeFileSync(portFile, String(port), { mode: 0o600 });
+      const status = await ask(this.access, 'agent.status');
+      if (!status.isInitialized) {
+        this.#set('starting', 'Making your agent');
+        await ask(this.access, 'agent.generate', { passphrase }, 120_000);
+      } else if (!status.isUnlocked) {
+        this.#set('starting', 'Unlocking your agent');
+        await ask(this.access, 'agent.unlock', { passphrase, holochain: this.holochain }, 120_000);
+      }
+      if (!(await ask(this.access, 'agent.status')).isUnlocked) throw new Error('Your agent could not be unlocked');
+      this.version = await ask(this.access, 'runtime.info').catch(() => undefined);
+      this.#set('running');
+    } catch (e) {
+      const proc = this.#proc;
+      this.#proc = undefined;
+      if (proc) await stopChild(proc);
+      this.#set('failed', e.message, this.#tail.lines());
+      throw e;
+    }
+  }
+
+  /** Nothing when it answers, or the code it ended with before. */
+  async #run(port, env) {
+    // Another one for every start. It is in the environment, which only this user can read, and not in the command line.
+    this.access = { url: `http://127.0.0.1:${port}`, token: randomBytes(32).toString('hex') };
+    this.tell(this.state);
+    const { data, config, logs } = this.folder;
+    const args = ['run', '--port', String(port), '--localhost', 'true', '--app-data-path', data, '--universe', this.universe, '--config', config, '--log-dir', path.join(logs, 'node'), '--watch-stdin', 'true', '--run-dapp-server', 'false', ...(this.holochain ? ['--connect-holochain', 'true'] : ['--run-holochain', 'false'])];
+    const proc = (this.#proc = spawn(this.bin, args, { detached: true, stdio: ['pipe', 'pipe', 'pipe'], env: executorSpawnEnv(env, this.access.token), cwd: this.folder.root }));
+    const at = Date.now();
+    const [log, tail, done] = [this.#log, this.#tail, outputClosed(proc)];
+    proc.stdin.on('error', () => {});
+    for (const out of [proc.stdout, proc.stderr]) out.on('data', (d) => (log?.write(d), tail.push(d)));
+    let failed;
+    proc.on('error', (e) => (failed = e));
+    let up = false;
+    proc.on('exit', (code, signal) => {
+      const next = afterExecutorExit({ current: this.#proc === proc, quitting: false, appUp: up, startedAt: at, code, signal }, this.#backoff);
+      if (['stopped', 'leave'].includes(next.action)) return;
+      this.#proc = undefined;
+      void done().then(() => {
+        const again = next.action === 'restart';
+        const words = code === EXIT.RESTART ? 'It starts again, as it was asked to' : next.action === 'done' ? 'Something stopped the node' : `${ended(code, this.folder, signal)}${again ? ' It is started again.' : ''}`;
+        this.#set(again ? 'starting' : 'failed', words, code === EXIT.RESTART ? [] : this.#words());
+        if (again && !this.#over) this.#timer = setTimeout(() => void this.start().catch(() => {}), next.delayMs ?? 0);
+      });
+    });
+    const gone = () => failed || proc.exitCode !== null || proc.signalCode !== null;
+    try {
+      await waitForExecutorReady(port, { gone, interval: 100 });
+      up = true;
+      return undefined;
+    } catch (e) {
+      if (failed) throw failed;
+      if (!gone()) throw e;
+      await done();
+      this.#proc = undefined;
+      return proc.exitCode ?? -1;
+    }
+  }
+  /** The last it said: of its own log, and after it what came out of it when it ended. */
+  #words = () => [...this.lines(30), ...this.#tail.lines().slice(-15)].slice(-40);
+
+  /** The last lines of the log of this run, or of the last one. */
+  lines(many) {
+    const read = (f) => {
+      try {
+        const text = readFileSync(f, 'utf8');
+        return text.slice(-400_000).split('\n').filter((l) => l.trim());
+      } catch {
+        return [];
+      }
+    };
+    const own = read(path.join(this.folder.logs, 'node', 'executor-0.log'));
+    // Both begin their lines with the time, so what this app did stands between what the node said.
+    const host = read(path.join(this.folder.logs, 'ad4m.log')).filter((l) => /^\[[^\]]+ HOST/.test(l)).map((l) => l.replace(/^\[(\S+) HOST( \w+)?\]/, '$1$2 this app:'));
+    return [...own, ...host].map((l, i) => [stamp(l), i, l]).sort((a, b) => (a[0] && b[0] ? (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]) : a[1] - b[1])).slice(-many).map((x) => x[2]);
+  }
+}
+const stamp = (l) => /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?/.exec(l)?.[0] ?? '';
+
+/** Why it ended, in words. */
+function ended(code, folder, signal) {
+  if (code === EXIT.CONFIG_REFUSED) return `The node does not take one of its settings. They are in ${folder.config}.`;
+  if (code === EXIT.DATA_FOLDER_BUSY) return `Another program is using the data of this node, in ${folder.data}.`;
+  return `The node ended by itself (${signal ?? `code ${code}`}).`;
+}

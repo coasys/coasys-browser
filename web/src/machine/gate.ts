@@ -1,0 +1,48 @@
+/**
+ * What the browser says while its own node is not there: all of the window at the start and when it could not start, with
+ * its last lines; one line at the bottom while it starts again or is off, for what is on the screen can still be read.
+ */
+import './gate.css';
+
+import { el } from '../panel';
+import type { Host } from './host';
+
+export function gate(host: Host): HTMLElement {
+  const box = el('div', 'gate');
+  box.setAttribute('role', 'status');
+  let been = false;
+  let shown = '';
+  const press = (text: string, run: () => void) => {
+    const b = el('button', '', text);
+    b.type = 'button';
+    b.dataset.gate = text;
+    b.onclick = run;
+    return b;
+  };
+  const quietly = (f: () => Promise<void>) => () => void f().catch(() => {});
+  const look = (): void => {
+    const { phase, words, lines, first, facts } = host.now;
+    const now = JSON.stringify([phase, words, lines, facts.key, been]);
+    if (now === shown) return;
+    shown = now;
+    box.hidden = phase === 'running';
+    if (phase === 'running') been = true;
+    const whole = phase === 'failed' || (!been && phase !== 'running');
+    box.dataset.whole = String(whole);
+    if (phase === 'failed') {
+      const log = el('pre', '', lines.join('\n'));
+      box.replaceChildren(el('h1', '', been ? 'Your node stopped' : 'Your node did not start'), el('p', '', words), ...(lines.length ? [el('p', 'for', 'The last it said:'), log] : []), press('Try again', quietly(host.start)), press('Open its folder', host.openFolder));
+      log.scrollTop = log.scrollHeight;
+    } else if (whole) {
+      box.replaceChildren(el('i'), el('h1', '', phase === 'off' ? 'Your node is off' : first ? 'One moment, the first time' : 'One moment'), el('p', '', `${words || 'Starting'}…`),
+        el('p', 'for', first ? 'This app has a node of its own, with an agent of its own. Both are being made now, and nothing is asked.' : ''),
+        ...(facts.key === 'file' ? [el('p', 'note', 'This system has no keyring that answers. The passphrase of your agent is in a file that only you can read.')] : []), ...(phase === 'off' ? [press('Start', quietly(host.start))] : []));
+    } else {
+      const text = phase === 'off' ? 'Your node is off: nothing new comes, and nothing can be written.' : phase === 'stopping' ? 'Your node stops…' : `${words || 'Your node starts'}…`;
+      box.replaceChildren(el('span', '', text), ...(lines.length ? [el('code', '', lines.at(-1))] : []), ...(phase === 'off' ? [press('Start', quietly(host.start))] : []));
+    }
+  };
+  host.changed(look);
+  look();
+  return box;
+}

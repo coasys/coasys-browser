@@ -19,12 +19,14 @@ export interface Ask {
   confirm?: string;
   secret?: boolean;
   /** What can be picked for a reference: `undefined` while it is on its way. */
-  picks(param: Param): { value: string; label: string }[] | undefined;
+  picks(param: Param, words: string): Picks | undefined;
   /** Sends it. The answer is a refusal that is known at once, or nothing. */
   send(values: Record<string, unknown>): string | undefined;
   /** It makes something new: when that is sent the camera goes back to where the new one will be. */
   makes?: boolean;
 }
+/** What can be picked, as far as it was asked for, and how many there are. */
+export interface Picks { list: { value: string; label: string }[]; total: number }
 export interface Rim { id: string; note: string; acts: (Ask & { danger: boolean })[] }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => {
@@ -124,8 +126,9 @@ export class Hands {
       done.type = 'button';
       done.onclick = () => next([...chosen]);
       at.fill = () => {
-        const list = at.ask.picks(p);
         const text = find.value.trim().toLowerCase();
+        const got = at.ask.picks(p, text);
+        const list = got?.list;
         const shown = (list ?? []).filter((o) => o.label.toLowerCase().includes(text)).slice(0, 12);
         row.replaceChildren(...[...shown, ...(p.many ? [] : none)].map((o) => {
           const b = el('button', '', o.label);
@@ -139,7 +142,8 @@ export class Hands {
           };
           return b;
         }));
-        note.textContent = !list ? 'loading' : list.length ? '' : 'there is none yet';
+        const more = (got?.total ?? 0) - shown.length;
+        note.textContent = !list ? 'loading' : more > 0 ? `${more} more: write to find them` : list.length ? '' : text ? 'none has these words' : 'there is none yet';
       };
       find.oninput = at.fill;
       at.fill();

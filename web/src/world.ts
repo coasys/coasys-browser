@@ -7,12 +7,13 @@ import { applyThemeVars } from '@we/schema-shared';
 
 import type { Ad4mSpaces } from './ad4m/spaces';
 import { type Offered, offered, type Param, shut, went } from './can';
-import { answerTo, engine, mountView, open, part, pokeAll, send, start, textOf, type Tree, watch } from './engine';
-import { type Ask, refusalText, type Rim } from './hands';
+import { answerTo, engine, mountView, open, page, part, pokeAll, send, start, textOf, type Tree, watch } from './engine';
+import { type Ask, type Picks, refusalText, type Rim } from './hands';
 import type { Place } from './side';
 import { clip, hueOf, shown, titleOf, plainly, TITLES, waiting, words } from './names';
 import type { Content, Link, World } from './plane';
 import { hex, ring } from './pack';
+import { node } from './tree';
 
 const files = import.meta.glob<string>('../../trees/**/*.tree', { query: '?raw', import: 'default', eager: true });
 const file = (name: string): string => {
@@ -139,7 +140,7 @@ export class Levels implements World {
     if (t === undefined) {
       const { source, address, from } = this.split(id);
       // A group is asked for as a page. Whatever is not one takes no notice.
-      t = address ? open(source, address, from, PAGE) : open(source, '');
+      t = address ? open(source, address, page(from, PAGE)) : open(source, '');
       this.trees.set(id, t);
     }
     return t;
@@ -178,10 +179,10 @@ export class Levels implements World {
     const first = texts.find((p) => TITLES.includes(p.name)) ?? texts[0];
     return first ? [first] : [];
   }
-  private picks = (source: string) => (p: Param): { value: string; label: string }[] | undefined => {
-    const t = open(source, p.of, 0, 50);
+  private picks = (source: string) => (p: Param, words: string): Picks | undefined => {
+    const t = open(source, p.of, page(0, 50, ...(words ? [node('TEXT', words)] : [])));
     if (!t || part(t, 'PENDING')) return undefined;
-    return t[3].filter((r) => r[0] === 'RECORD').map((r) => ({ value: String(r[1]), label: titleOf(r) }));
+    return { list: t[3].filter((r) => r[0] === 'RECORD').map((r) => ({ value: String(r[1]), label: titleOf(r) })), total: Number(part(t, 'COUNT')?.[1] ?? 0) };
   };
   private asking(id: string, source: string, address: string, action: Offered, params: Param[], now: Record<string, unknown> = {}): Ask {
     return {
@@ -369,16 +370,14 @@ export class Levels implements World {
     if (mode === 'raw') {
       const m = mountView(el, 'raw', source, '', '');
       // A group is printed as the page of it that this level is.
-      const page = this.tree(id)?.[0] === 'GROUP';
-      const show = () => m.session.provide('raw', clip(engine.open(source, address, page ? from : undefined, page ? PAGE : undefined) ?? '', 200_000));
+      const ask = this.tree(id)?.[0] === 'GROUP' ? `ASK ( FROM ${from}, LIMIT ${PAGE} )` : undefined;
+      const show = () => m.session.provide('raw', clip(engine.open(source, address, ask) ?? '', 200_000));
       show();
       m.session.flush();
       const stop = watch(source, show);
       return { setLive: m.setLive, dispose: () => (stop(), m.dispose()) };
     }
     const view = this.viewOf(id)!;
-    // A view over an executor's space asks for whole shapes while it is there.
-    if (space && view !== 'record') space.views++;
     // What somebody typed into the form of an action, by action and field. Kept here, never in a source.
     const typed = new Map<string, Record<string, unknown>>();
     const busy = new Set<string>();
@@ -393,11 +392,10 @@ export class Levels implements World {
       'form.sent': (action: string) => (busy.delete(action), typed.delete(action), show()),
       'form.refused': (action: string) => (busy.delete(action), show()),
     };
-    const mounted = mountView(el, view, source, this.ad4m && space ? this.ad4m.host(source, files[`../../trees/host/${view.replace('ported/', '')}.tree`]) : (files[`../../trees/host/${source}.tree`] ?? ''), '', { ...PRESENCE, ...forms });
-    const m = space && view !== 'record' ? { ...mounted, dispose: () => (space.views--, mounted.dispose()) } : mounted;
+    const m = mountView(el, view, source, this.ad4m && space ? this.ad4m.host(source, files[`../../trees/host/${view.replace('ported/', '')}.tree`]) : (files[`../../trees/host/${source}.tree`] ?? ''), '', { ...PRESENCE, ...forms });
     if (view === 'record') {
       show = () => {
-        const t = open(source, address);
+        const t = open(source, address, page(0, 40));
         const name = (r: Tree) => titleOf(open(source, String(r[1])) ?? r);
         const many = (t?.[3] ?? []).filter((g) => g[0] === 'GROUP' && part(g, 'REF')).map((g) => ({ name: textOf(g, 'NAME') ?? '', value: g[3].filter((r) => r[0] === 'REF').slice(0, 30).map(name).join(', ') }));
         // The groups of a node, by their count or by why there is none.

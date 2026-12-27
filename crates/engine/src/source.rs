@@ -9,8 +9,12 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use ui_tree::vocab::data::*;
-use ui_tree::vocab::{ARG, NAME};
+use ui_tree::vocab::{ARG, FIELD, LIMIT, LIST, NAME, ORDER, TEXT, VALUE, WHERE};
 use ui_tree::{Node, Val};
+use we_expr::{matches_where, Value};
+
+use crate::functions;
+use crate::values::{from_record, from_tree, get, text};
 
 #[derive(Clone, Debug)]
 pub enum Change {
@@ -21,14 +25,66 @@ pub enum Change {
 
 pub trait Source {
     /// `""` is the space itself, with its groups counted and not listed. A group's name opens the group,
-    /// whole or as the page `(from, how many)`. Anything else is one record.
+    /// whole or as far as the question `ask` goes (its form is in `vocab::data`). Anything else is one record.
     ///
     /// A source that has to ask elsewhere answers at once with what it has: a node with `PENDING` in it
     /// is not complete, and a change is reported when it is. A `REFUSAL` says why there is nothing.
-    fn open(&self, address: &str, page: Option<(usize, usize)>) -> Option<Rc<Node>>;
+    fn open(&self, address: &str, ask: Option<&Node>) -> Option<Rc<Node>>;
     fn act(&self, action: &Node) -> Node;
     /// Changes after `since`, and the number to ask from next time.
     fn changes(&self, since: usize) -> (Vec<Change>, usize);
+}
+
+/// A question as the parts it has, ready to be worked out over rows.
+#[derive(Default, Clone)]
+pub struct Question {
+    pub filter: Option<Value>,
+    pub order: Vec<(String, bool)>,
+    pub text: String,
+    pub from: usize,
+    pub limit: Option<usize>,
+}
+
+impl Question {
+    pub fn read(ask: &Node) -> Self {
+        let held = |w: &str| ask.get(w).map(|n| n.children.first().map_or_else(|| from_tree(n), from_tree));
+        let number = |w: &str| held(w).filter(|v| matches!(v, Value::Num(_))).map(|v| v.to_number().max(0.0) as usize);
+        Self {
+            filter: held(WHERE).filter(|w| matches!(w, Value::Obj(_))),
+            order: held(ORDER).map_or(vec![], |o| Self::keys(&o)),
+            text: held(TEXT).map_or(String::new(), |t| t.to_text().to_string()),
+            from: number(FROM).unwrap_or(0),
+            limit: number(LIMIT),
+        }
+    }
+    /// `{ title: 'asc' }` as keys, and whether each goes down.
+    pub fn keys(order: &Value) -> Vec<(String, bool)> {
+        match order {
+            Value::Obj(o) => o.iter().map(|(k, d)| (k.to_string(), text(d).is_some_and(|d| d.eq_ignore_ascii_case("desc")))).collect(),
+            _ => vec![],
+        }
+    }
+    pub fn fits(&self, row: &Value) -> bool {
+        self.filter.as_ref().is_none_or(|w| matches_where(row, w)) && has_text(row, &self.text)
+    }
+    pub fn sort<T>(&self, rows: &mut [T], value: impl Fn(&T) -> &Value) {
+        if !self.order.is_empty() {
+            rows.sort_by(|a, b| {
+                let by = |(k, down): &(String, bool)| functions::compare(&get(value(a), k), &get(value(b), k), *down);
+                self.order.iter().map(by).find(|o| o.is_ne()).unwrap_or(std::cmp::Ordering::Equal)
+            });
+        }
+    }
+    pub fn cut<T>(&self, rows: Vec<T>) -> Vec<T> {
+        rows.into_iter().skip(self.from).take(self.limit.unwrap_or(usize::MAX)).collect()
+    }
+}
+
+/// Whether one of the texts of a record has these words in it. Addresses and who wrote it are not texts.
+pub fn has_text(row: &Value, words: &str) -> bool {
+    let words = words.trim().to_lowercase();
+    let Value::Obj(o) = row else { return words.is_empty() };
+    words.is_empty() || o.iter().any(|(k, v)| !["id", "author", "createdAt", "entity"].contains(&&**k) && text(v).is_some_and(|t| t.to_lowercase().contains(&words)))
 }
 
 /// Holds one space as a tree: fields, then groups of records.
@@ -69,10 +125,43 @@ impl MemorySource {
         Self { space: Rc::new(space), order: RefCell::new(order), records: RefCell::new(records), log: RefCell::default(), next: RefCell::new(1) }
     }
 
+    fn tied(&self, records: &HashMap<String, Rc<Node>>, tie: &Node) -> Tie {
+        let node = tie.text_of(NODE).unwrap_or_default().to_string();
+        match tie.text_of(LIST) {
+            Some(list) => Tie::List(records.get(&node).map_or(vec![], |r| named(r, list))),
+            None => Tie::Field(tie.text_of(FIELD).unwrap_or_default().into(), node),
+        }
+    }
+
     fn put(&self, id: &str, tree: Node) {
         let tree = Rc::new(tree);
         self.records.borrow_mut().insert(id.into(), tree.clone());
         self.log.borrow_mut().push(Change::Put { address: id.into(), tree });
+    }
+}
+
+/// Which records are tied to one: by a field of theirs, or by a list of its.
+enum Tie {
+    Field(String, String),
+    List(Vec<String>),
+}
+impl Tie {
+    fn holds(&self, id: &str, record: &Node) -> bool {
+        match self {
+            Tie::List(ids) => ids.iter().any(|i| i == id),
+            Tie::Field(field, node) => named(record, field).iter().any(|i| i == node),
+        }
+    }
+}
+/// The addresses a field of a record names, one or many.
+fn named(record: &Node, field: &str) -> Vec<String> {
+    let of = |n: &Node| n.value.as_ref().and_then(Val::text).map(String::from);
+    let group = record.all(GROUP).find(|g| g.text_of(NAME) == Some(field));
+    match (group, record.get(field)) {
+        (Some(g), _) => g.all(REF).filter_map(of).collect(),
+        (None, Some(f)) if f.value.is_some() => of(f).into_iter().collect(),
+        (None, Some(f)) => f.all(VALUE).filter_map(of).collect(),
+        _ => vec![],
     }
 }
 
@@ -89,7 +178,7 @@ fn group(shape: &str, count: usize) -> Node {
 }
 
 impl Source for MemorySource {
-    fn open(&self, address: &str, page: Option<(usize, usize)>) -> Option<Rc<Node>> {
+    fn open(&self, address: &str, ask: Option<&Node>) -> Option<Rc<Node>> {
         let order = self.order.borrow();
         let records = self.records.borrow();
         if address.is_empty() {
@@ -98,12 +187,23 @@ impl Source for MemorySource {
             return Some(Rc::new(space));
         }
         if let Some((shape, ids)) = order.iter().find(|(shape, _)| shape == address) {
-            let mut all = group(shape, ids.len());
-            let (from, many) = page.unwrap_or((0, ids.len()));
-            if page.is_some() {
-                all.children.push(Node::with(FROM, Val::Num(from as f64)));
+            let question = ask.map(Question::read).unwrap_or_default();
+            let tie = ask.and_then(|a| a.get(TIE)).map(|t| self.tied(&records, t));
+            let asked = question.filter.is_some() || !question.text.is_empty() || !question.order.is_empty();
+            let mut fit: Vec<(&Rc<Node>, Value)> = ids
+                .iter()
+                .filter_map(|id| records.get(id).map(|r| (id, r)))
+                .filter(|(id, r)| tie.as_ref().is_none_or(|t| t.holds(id, r)))
+                // A page of all of them needs no values.
+                .map(|(_, r)| (r, if asked { from_record(r) } else { Value::Undefined }))
+                .filter(|(_, v)| !asked || question.fits(v))
+                .collect();
+            let mut all = group(shape, fit.len());
+            if ask.is_some_and(|a| a.get(FROM).is_some()) {
+                all.children.push(Node::with(FROM, Val::Num(question.from as f64)));
             }
-            all.children.extend(ids.iter().skip(from).take(many).filter_map(|id| records.get(id)).map(|r| (**r).clone()));
+            question.sort(&mut fit, |r| &r.1);
+            all.children.extend(question.cut(fit).into_iter().map(|(r, _)| (**r).clone()));
             return Some(Rc::new(all));
         }
         let mut record = (**records.get(address)?).clone();

@@ -51,7 +51,7 @@ fn node_from(json: &Json) -> Option<Node> {
 extern "C" {
     pub type PageSource;
     #[wasm_bindgen(method, catch)]
-    fn open(this: &PageSource, address: &str, from: Option<u32>, many: Option<u32>) -> Result<Option<String>, JsValue>;
+    fn open(this: &PageSource, address: &str, ask: Option<String>) -> Result<Option<String>, JsValue>;
     #[wasm_bindgen(method, catch)]
     fn act(this: &PageSource, action: &str) -> Result<String, JsValue>;
     /// `[next, [[address, tree] or [address, null, shape], …]]`
@@ -68,8 +68,8 @@ impl Port {
 }
 
 impl Source for Port {
-    fn open(&self, address: &str, page: Option<(usize, usize)>) -> Option<Rc<Node>> {
-        let text = self.0.open(address, page.map(|p| p.0 as u32), page.map(|p| p.1 as u32)).ok()??;
+    fn open(&self, address: &str, ask: Option<&Node>) -> Option<Rc<Node>> {
+        let text = self.0.open(address, ask.map(|a| node_json(a).to_string())).ok()??;
         Self::read(&text).map(Rc::new)
     }
     fn act(&self, action: &Node) -> Node {
@@ -169,15 +169,17 @@ impl Engine {
         self.asks.get(view).cloned().unwrap_or_default()
     }
 
-    /// The tree at an address, or one page of a group, as text: what the raw view prints.
-    pub fn open(&self, source: &str, address: &str, from: Option<usize>, many: Option<usize>) -> Option<String> {
-        self.sources.get(source)?.open(address, many.map(|m| (from.unwrap_or(0), m))).map(|t| ui_tree::print(&t))
+    /// The tree at an address as text: what the raw view prints. `ask` is a question about a group, as text too.
+    pub fn open(&self, source: &str, address: &str, ask: Option<String>) -> Option<String> {
+        let ask = ask.and_then(|a| ui_tree::parse(&a).ok());
+        self.sources.get(source)?.open(address, ask.as_ref()).map(|t| ui_tree::print(&t))
     }
 
-    /// The same tree, or one page of a group, as JSON `[symbol, value, reference?, children]`.
+    /// The same tree, and the question, as JSON `[symbol, value, reference?, children]`.
     #[wasm_bindgen(js_name = openJson)]
-    pub fn open_json(&self, source: &str, address: &str, from: Option<usize>, many: Option<usize>) -> Option<String> {
-        self.sources.get(source)?.open(address, many.map(|m| (from.unwrap_or(0), m))).map(|t| node_json(&t).to_string())
+    pub fn open_json(&self, source: &str, address: &str, ask: Option<String>) -> Option<String> {
+        let ask = ask.and_then(|a| node_from(&serde_json::from_str(&a).ok()?));
+        self.sources.get(source)?.open(address, ask.as_ref()).map(|t| node_json(&t).to_string())
     }
 
     /// Send an action, as a tree. Answers the RECEIPT or the REFUSAL.
@@ -253,6 +255,12 @@ impl Engine {
     /// How many actions of a session have no answer yet.
     pub fn waiting(&self, session: u32) -> usize {
         self.sessions.get(&session).map_or(0, Session::waiting)
+    }
+
+    /// The questions of a session that were answered in part, as `[[shape, shown, total], …]`.
+    pub fn partial(&self, session: u32) -> String {
+        let list = self.sessions.get(&session).map_or(vec![], Session::partial);
+        Json::Array(list.into_iter().map(|p| json!([p.shape, p.shown, p.total])).collect()).to_string()
     }
 
     /// The patches since the last call, as JSON text, or nothing.

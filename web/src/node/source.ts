@@ -10,7 +10,7 @@
  * action that the CAN of that address holds, open, at that moment. The executor answers later, so the
  * receipt says "sent", and the answer is the `LAST` of the address, with a change.
  */
-import type { PageSource, Tree } from '../tree';
+import { type PageSource, part, type Tree } from '../tree';
 import { may, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
 import { CALLS, CARRIES, NODE_NAME, NOUNS, WRITE, type ActionMeta, type NounMeta } from './overlay';
@@ -100,12 +100,12 @@ export class NodeSource implements PageSource {
 
   // ---- the port ----
 
-  open(address: string, from?: number, many?: number): Tree | null {
+  open(address: string, ask?: Tree): Tree | null {
     if (address === '') return this.node();
     const [name, id] = address.split(/\/(.*)/s);
     const noun = this.nouns.get(name);
     if (!noun || (!this.readable(noun) && !this.opt.closed)) return null;
-    if (id === undefined) return this.group(noun, from, many);
+    if (id === undefined) return this.group(noun, ask);
     const row = this.rows(noun)?.find((r) => this.idOf(noun, r) === id);
     if (row) return this.record(noun, row);
     return noun.rows || noun.refusal ? null : n('RECORD', address, n('PENDING'));
@@ -193,16 +193,21 @@ export class NodeSource implements PageSource {
     return tree;
   }
 
-  private group(noun: Noun, from?: number, many?: number): Tree {
+  private group(noun: Noun, ask?: Tree): Tree {
     const rows = this.rows(noun);
     const tree = this.head(noun);
-    if (many !== undefined) tree[3].push(n('FROM', from ?? 0));
+    // All of it is here: whatever is more than a page is left to whoever asks.
+    const left = ['WHERE', 'ORDER', 'TEXT', 'TIE'].filter((w) => ask && part(ask, w)).map((w) => w.toLowerCase());
+    const number = (w: string) => (ask && !left.length ? (part(ask, w)?.[1] as number | undefined) : undefined);
+    const from = number('FROM');
+    if (from !== undefined) tree[3].push(n('FROM', from));
+    if (left.length) tree[3].push(n('LEFT', null, ...left.map((w) => n('VALUE', w))));
     if (!rows && !noun.refusal) tree[3].push(n('PENDING'));
     const can = this.can(noun.name, this.offers(noun));
     if (can) tree[3].push(can);
     const done = this.last.get(noun.name);
     if (done) tree[3].push(done);
-    for (const row of rows?.slice(from ?? 0, many === undefined ? undefined : (from ?? 0) + many) ?? []) tree[3].push(this.record(noun, row));
+    for (const row of rows?.slice(from ?? 0, (from ?? 0) + (number('LIMIT') ?? Infinity)) ?? []) tree[3].push(this.record(noun, row));
     return tree;
   }
 

@@ -3,22 +3,24 @@
  * does not: `open` gives what is known, marked `PENDING` while something is missing, asks for the rest,
  * and reports a change when it is there.
  *
- * What it asks for is what somebody looks at: a count per shape for the space, 18 records for a page,
- * the named records for a reference. Only a view that asks for a whole shape gets one, up to `WHOLE`.
+ * What it asks for is what somebody looks at: a count per shape for the space, the records that answer a
+ * question (`ask.ts`), the named records for a reference. Whoever asks for more than `WHOLE` records gets
+ * so many and `PARTIAL`, with how many there are.
  *
  * `act` takes the same `EMIT ( OP act ( ARG address, ARG action, ARG values ) )` as the node, and the
  * `CREATE`, `UPDATE` and `DELETE` a view sends, which are three of those actions. It sends only what the
  * CAN of that address holds at that moment, over the line it was given for writing. The executor answers
  * later: that is a `LAST` at the address, with the `TICKET` of the receipt.
  */
-import type { PageSource, Tree } from '../tree';
+import { type PageSource, part, type Tree } from '../tree';
+import { type Query, queryOf } from './ask';
 import { refused, type Writer } from '../node/source';
 import { intoOf, isReference, Offers, readInto, SELF, type Tie, valuesFor } from './can';
 import { clip, titleOf } from '../names';
 import type { RpcError } from '../node/rpc';
 import type { Handle, Reader, Row, Shape } from './reader';
 
-/** The most records of one shape a view gets, newest first. */
+/** The most records one question is answered with. */
 export const WHOLE = 1000;
 /** Changes of this long are looked at together. */
 const TOGETHER = 200;
@@ -34,12 +36,13 @@ interface Group {
   shape: Shape;
   count?: number;
   staleCount: boolean;
-  /** By where it starts and how long it is. Without `ids` it is on its way. */
-  pages: Map<string, { ids?: string[]; stale: boolean }>;
-  whole?: string[];
+  /** By question. */
+  answers: Map<string, Answer>;
   /** Only the records tied to one node: the part of a question that says so, and the predicate it hangs on. */
-  tied?: { ask: object; path: string };
+  tied?: { tie: Tree; path: string };
 }
+/** Which records answer a question. Without `ids` it is on its way. */
+interface Answer { query: Query; ids?: string[]; total?: number; left: string[]; stale: boolean }
 
 export class Ad4mSpace implements PageSource {
   private groups?: Map<string, Group>;
@@ -60,8 +63,6 @@ export class Ad4mSpace implements PageSource {
   private log: { address: string; gone?: string; last?: Tree }[] = [];
   private unwatch?: () => void;
   private seen = { predicates: new Set<string>(), sources: new Set<string>(), all: false, timer: 0 as unknown as ReturnType<typeof setTimeout> | 0 };
-  /** Views that read whole shapes are open on it. */
-  views = 0;
 
   constructor(private reader: Reader, public handle: Handle, private changed: () => void, private writer?: Writer) {
     // Another person's client may have written while this one was away.
@@ -86,12 +87,13 @@ export class Ad4mSpace implements PageSource {
 
   // ---- the port ----
 
-  open(address: string, from?: number, many?: number): Tree | null {
+  open(address: string, ask?: Tree): Tree | null {
+    if (address === '' && ask && part(ask, 'LIMIT')?.[1] === 0) return this.itself();
     if (!this.groups || this.staleShapes) this.loadShapes();
     if (address === '') return this.space();
     const group = this.groups?.get(address) ?? this.into(address);
     if (group) {
-      const tree = many === undefined ? this.whole(group) : this.page(group, from ?? 0, many);
+      const tree = this.answer(group, ask);
       const can = this.canOf(address);
       if (can && this.canWrite) tree[3].splice(2, 0, can);
       tree[3].push(...(this.last.get(address) ?? []));
@@ -178,8 +180,7 @@ export class Ad4mSpace implements PageSource {
     const [name, id] = readInto(address) ?? [];
     const tie: Tie | undefined = name === undefined ? undefined : this.offers?.tie(name);
     if (!tie) return undefined;
-    const ask = tie.held ? { parent: { id, predicate: tie.field.path } } : { where: { [tie.field.name!]: id } };
-    const group: Group = { name: intoOf(tie, id!), shape: tie.shape, staleCount: true, pages: new Map(), tied: { ask, path: tie.field.path } };
+    const group: Group = { name: intoOf(tie, id!), shape: tie.shape, staleCount: true, answers: new Map(), tied: { tie: n('TIE', null, ref('NODE', id!), n(tie.held ? 'LIST' : 'FIELD', tie.field.name!)), path: tie.field.path } };
     this.tied.set(address, group);
     return group;
   }
@@ -198,10 +199,15 @@ export class Ad4mSpace implements PageSource {
 
   // ---- what is known, as trees ----
 
-  private space(): Tree {
+  /** What it is, without its content. */
+  private itself(): Tree {
     const { name, uuid, sharedUrl, state } = this.handle;
     const tree = n(sharedUrl ? 'NEIGHBOURHOOD' : 'PERSPECTIVE', uuid, n('NAME', name), n('ADDRESS', this.address));
     if (state) tree[3].push(n('STATE', state));
+    return tree;
+  }
+  private space(): Tree {
+    const tree = this.itself();
     const problem = this.problems.get('shapes');
     if (problem) tree[3].push(refusal('unavailable', problem));
     else if (!this.groups) tree[3].push(pending);
@@ -223,9 +229,11 @@ export class Ad4mSpace implements PageSource {
     return tree;
   }
 
-  private head(g: Group): Tree {
+  /** Its count is of the records that answer the question. */
+  private head(g: Group, a?: Answer): Tree {
     const tree = n('GROUP', null, n('NAME', g.name), n('OF', g.tied ? this.nameOf(g.shape) : g.name));
-    if (g.count !== undefined) tree[3].push(n('COUNT', g.count));
+    const count = a ? (a.total ?? (a.query.where || a.query.list ? undefined : g.count)) : g.count;
+    if (count !== undefined) tree[3].push(n('COUNT', count));
     return tree;
   }
 
@@ -233,26 +241,25 @@ export class Ad4mSpace implements PageSource {
     return this.groups?.has(shape.name) ? shape.name : shape.cls;
   }
 
-  private page(g: Group, from: number, many: number): Tree {
-    const key = `${from}+${many}`;
-    const page = g.pages.get(key);
-    const tree = this.head(g);
-    tree[3].push(n('FROM', from));
-    const problem = this.problems.get(`${g.name} ${key}`);
-    if (!page || page.stale) this.loadPage(g, from, many, key);
-    if (problem) tree[3].push(refusal('unavailable', problem));
-    else if (!page?.ids) tree[3].push(pending);
-    for (const id of page?.ids ?? []) this.push(tree, id);
-    return tree;
-  }
-
-  private whole(g: Group): Tree {
-    const tree = this.head(g);
-    if (!g.whole) {
-      if (!this.busy.has(`${g.name} whole`)) this.loadWhole(g);
-      tree[3].push(this.problems.has(`${g.name} whole`) ? refusal('unavailable', this.problems.get(`${g.name} whole`)!) : pending);
+  private answer(g: Group, ask?: Tree): Tree {
+    const key = JSON.stringify(ask ?? null);
+    let a = g.answers.get(key);
+    if (!a) {
+      const query = queryOf(g.tied ? n('ASK', null, ...(ask?.[3] ?? []), g.tied.tie) : ask, g.shape);
+      g.answers.set(key, (a = { query, left: query.left, stale: true }));
     }
-    for (const id of g.whole ?? []) this.push(tree, id);
+    if (a.stale) this.load(g, key, a);
+    const tree = this.head(g, a);
+    const problem = this.problems.get(`${g.name} ${key}`);
+    if (problem) tree[3].push(refusal('unavailable', problem));
+    else if (!a.ids) tree[3].push(pending);
+    if (a.left.length) tree[3].push(n('LEFT', null, ...a.left.map((w) => n('VALUE', w))));
+    const { from, limit } = a.query;
+    if (ask && part(ask, 'FROM') && !a.left.length) tree[3].push(n('FROM', from));
+    // As many as were asked for, or as there are: any fewer is said.
+    const due = a.left.length ? (a.total ?? 0) : Math.min(limit ?? Infinity, Math.max(0, (a.total ?? 0) - from));
+    if (a.ids && a.ids.length < due) tree[3].push(n('PARTIAL', a.total!));
+    for (const id of a.ids ?? []) this.push(tree, id);
     return tree;
   }
 
@@ -338,7 +345,7 @@ export class Ad4mSpace implements PageSource {
         shapes.map((shape) => {
           const name = names.get(shape.name) === 1 ? shape.name : shape.cls;
           const had = old?.get(name);
-          return [name, had ? Object.assign(had, { shape }) : { name, shape, staleCount: true, pages: new Map() }];
+          return [name, had ? Object.assign(had, { shape }) : { name, shape, staleCount: true, answers: new Map() }];
         }),
       );
       this.offers = new Offers(new Map([...this.groups].map(([name, g]) => [name, g.shape])));
@@ -353,35 +360,41 @@ export class Ad4mSpace implements PageSource {
   private count(g: Group): void {
     g.staleCount = false;
     this.ask(`${g.name} count`, async () => {
-      g.count = (await this.reader.query(this.handle.uuid, g.shape.cls, { ...g.tied?.ask, limit: 0, count: true })).total ?? 0;
+      g.count = (await this.reader.query(this.handle.uuid, g.shape.cls, { limit: 0, count: true })).total ?? 0;
     });
   }
 
-  private loadPage(g: Group, from: number, many: number, key: string): void {
+  private load(g: Group, key: string, a: Answer): void {
     if (this.problems.has(`${g.name} ${key}`)) return;
-    g.pages.set(key, { ids: g.pages.get(key)?.ids, stale: false });
+    a.stale = false;
     this.ask(`${g.name} ${key}`, async () => {
-      const { rows, total } = await this.reader.query(this.handle.uuid, g.shape.cls, { ...g.tied?.ask, limit: many, offset: from, order: [['timestamp', 'DESC']], count: true });
+      const { query } = a;
+      const left = [...query.left];
+      let parent: object | undefined;
+      if (query.list) {
+        const predicate = await this.listOf(query.list.id, query.list.name);
+        if (predicate) parent = { id: query.list.id, predicate };
+        else left.push('tie');
+      }
+      const page = left.length ? { limit: WHOLE } : { limit: Math.min(query.limit ?? WHOLE, WHOLE), offset: query.from };
+      const { rows, total } = await this.reader.query(this.handle.uuid, g.shape.cls, { where: query.where, parent, order: query.order, ...page, count: true });
       for (const row of rows) this.keep(row.id, this.toTree(g, row));
-      g.count = total ?? g.count;
-      // It may have become stale again on the way.
-      g.pages.set(key, { ids: rows.map((r) => r.id), stale: g.pages.get(key)?.stale ?? false });
+      Object.assign(a, { ids: rows.map((r) => r.id), total, left });
+      if (!query.where && !query.list) g.count = total ?? g.count;
+      // Also when it is empty, or the same: whoever asked is waiting for the answer.
+      this.log.push({ address: this.nameOf(g.shape) });
     });
   }
 
-  private loadWhole(g: Group): void {
-    if (this.problems.has(`${g.name} whole`)) return;
-    this.ask(`${g.name} whole`, async () => {
-      const { rows, total } = await this.reader.query(this.handle.uuid, g.shape.cls, { limit: WHOLE, order: [['timestamp', 'DESC']], count: true });
-      if ((total ?? 0) > WHOLE) console.info(`${g.name}: a view gets the newest ${WHOLE} of ${total}`);
-      for (const row of rows) this.keep(row.id, this.toTree(g, row));
-      const ids = new Set(rows.map((r) => r.id));
-      for (const id of g.whole ?? []) if (!ids.has(id)) this.log.push({ address: id, gone: g.name });
-      g.whole = [...ids];
-      g.count = total ?? g.count;
-      // Also when it is empty: whoever asked is waiting for the answer.
-      this.log.push({ address: g.name });
-    });
+  /** The predicate of a list a node has, by the name its own shape gives it. */
+  private async listOf(id: string, name: string): Promise<string | undefined> {
+    const known = this.records.get(id)?.tree?.[3][0][1];
+    const names = known ? [String(known)] : ((await this.reader.classesOf(this.handle.uuid, [id]))[id] ?? []);
+    for (const g of this.groups!.values()) if (names.includes(g.name) || names.includes(g.shape.cls) || names.includes(g.shape.name)) {
+      const list = g.shape.properties.find((p) => p.name === name);
+      if (list) return list.path;
+    }
+    return undefined;
   }
 
   /** Records named by references: all that are asked for in one turn go in one question per shape. */
@@ -448,13 +461,12 @@ export class Ad4mSpace implements PageSource {
     for (const g of [...(this.groups?.values() ?? []), ...this.tied.values()]) {
       if (!all && !g.shape.properties.some((p) => predicates.has(p.path)) && !predicates.has(g.tied?.path ?? '')) continue;
       g.staleCount = true;
-      for (const [key, page] of g.pages) {
-        if (page.stale) g.pages.delete(key); // Nobody looked since the last time.
-        else page.stale = true;
+      for (const [key, a] of g.answers) {
+        if (a.stale) g.answers.delete(key); // Nobody looked since the last time.
+        else a.stale = true;
       }
-      if (g.tied && !g.pages.size) this.tied.delete(g.name);
-      if (g.whole && this.views) this.loadWhole(g);
-      else g.whole = undefined;
+      if (g.tied && !g.answers.size) this.tied.delete(g.name);
+      this.log.push({ address: this.nameOf(g.shape) });
     }
     this.changed();
   };

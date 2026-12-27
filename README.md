@@ -17,7 +17,27 @@ into `.ad4m` (CAL-1.0, not copied into this repo). `WE_REPO=… AD4M_REPO=… sc
 
 - `crates/ui-tree`: the tree, its text form, and every word of it (`vocab.rs`, `FORMAT 1`).
 - `crates/engine`: reads a `VIEW`, resolves loops, conditions, state, routes and expressions, and answers what changed.
-  `source.rs` is the port to where data comes from: `open(address)`, `act(action)`, `changes(since)`, all in trees.
+  `source.rs` is the port to where data comes from: `open(address, question)`, `act(action)`, `changes(since)`, all in trees.
+
+A question is one optional tree, and each part of it is optional. The source answers what it can, and says what it can not:
+
+    ASK
+      WHERE ( OBJECT ( ENTRY ( NAME state, VALUE open ) ) )     We's where-object
+      ORDER ( OBJECT ( ENTRY ( NAME title, VALUE asc ) ) )
+      TEXT "ladder"                                             in any text of the record
+      TIE ( NODE <topic-1>, FIELD topic )                       its field names that one; LIST: that one's list names it
+      FROM 36
+      LIMIT 18
+
+    GROUP
+      COUNT 212                 how many fit in all
+      LEFT ( VALUE where )      not answered: whoever asked does it over what came, and FROM and LIMIT with it
+      PARTIAL 2400              not all came, there are so many
+      RECORD …
+
+A view's `ASK` is handed down as such a question. What came short is in `<name>Status` (`partial`, `total`), and the host writes
+it under the view. An AD4M space gives 1,000 records at most for one question. `ad4m/ask.ts` says which questions it can answer.
+
 - `crates/we-expr`: We's expression language, copied (MIT, see its `NOTICE.md`).
 - `crates/engine-wasm`: the engine for a page.
 - `web/src/plane.ts`: the zoom plane. One transform on one element, written per frame, outside any UI framework.
@@ -26,7 +46,7 @@ into `.ad4m` (CAL-1.0, not copied into this repo). `WE_REPO=… AD4M_REPO=… sc
   `bar.tree`, `polls.tree`, `habits.tree`, `canvas.tree`, `record.tree` and `raw.tree` are written by hand.
 
 - `web/src/ad4m/`: the source for a real AD4M executor. `space.ts` answers the engine's port from what it knows and asks for what
-  is missing; `reader.ts` and `media.ts` are the only files that use the client (`@coasys/ad4m`, CAL-1.0).
+  is missing; `ask.ts` turns a question into AD4M's; `reader.ts` and `media.ts` are the only files that use the client (`@coasys/ad4m`, CAL-1.0).
 
 ## Your own AD4M spaces
 
@@ -40,7 +60,9 @@ Reads go over a socket that lets nothing else through (`reader.ts`). Writes go o
 ## Writing, with no form
 
 What can be done comes from the `CAN` of the node, made from the space's shapes and what the caller may do (`web/src/ad4m/can.ts`).
-`act` sends only what that CAN holds at that moment. The executor answers later: a `LAST` with the `TICKET` of the receipt.
+`act` sends only what that CAN holds at that moment. The executor answers later: a change with a `LAST` that has the `TICKET` of the
+receipt. Until then nothing counts as done: a view's `SEND` runs its `THEN` with that answer, and a call takes no sound before it.
+When the line breaks in between, the answer is `UNKNOWN`. The same thing made once more then has the same id, so there are never two.
 
 - An action that makes something is an empty circle in its group. It asks for what is needed, one after the other.
 - A field is written where it stands: press it. Enter keeps it, Esc leaves it. An empty field is an empty circle.
@@ -78,7 +100,7 @@ it scrolls what is under it, and Ctrl+wheel or a pinch still moves the camera.
 
 ## Check and measure
 
-    cargo test
+    cargo test; node scripts/units.mjs
     scripts/serve.sh; node scripts/check.mjs; scripts/serve.sh stop
     node scripts/measure.mjs --rounds=2 "--case=5 live=live=5&tick=250"
     node scripts/treecost.mjs

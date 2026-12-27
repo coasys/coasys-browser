@@ -5,7 +5,7 @@
  */
 import { applyThemeVars } from '@we/schema-shared';
 
-import { engine, mountView, open, part, type Tree, watch } from './engine';
+import { engine, mountView, open, page, part, type Tree, watch } from './engine';
 import { plainly, titleOf } from './names';
 import { type Line, nameOf, type Talk, talkAt } from './talk';
 
@@ -124,7 +124,8 @@ export class Side {
     if (!this.view || !this.at || !this.talk.lines.length) return;
     const { source, address, me } = this.at;
     const line = this.line();
-    const group = open(source, line.action.into, 0, LINES);
+    const group = open(source, line.action.into, page(0, LINES));
+    const total = Number((group && part(group, 'COUNT')?.[1]) ?? 0);
     const text = (r: Tree) => String(part(r, line.text.name)?.[1] ?? titleOf(r));
     const lines = (group?.[3] ?? []).filter((r) => r[0] === 'RECORD').map((r) => {
       const by = String(part(r, 'BY')?.[1] ?? '');
@@ -134,6 +135,7 @@ export class Side {
     this.view.session.provide('chat', {
       at: address, action: line.action.name, kind: nameOf(line), place: this.at.name, lines, draft, values: { [line.text.name]: draft },
       kinds: this.talk.lines.map((l) => ({ name: l.action.name, label: nameOf(l) })),
+      more: total > LINES ? `The last ${LINES} of ${total}` : '',
       hint: `Write a ${nameOf(line).toLowerCase()}`,
       empty: group && part(group, 'PENDING') ? 'loading' : 'Nothing has been said here yet.',
       last: this.refused.get(this.key()) ?? '',

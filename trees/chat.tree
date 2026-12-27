@@ -68,6 +68,10 @@ VIEW
               we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-faint" ), TEXT <line/at> )
             we:text ( PROP ( NAME styles, OBJECT ( ENTRY ( NAME overflow-wrap, VALUE "anywhere" ), ENTRY ( NAME white-space, VALUE "pre-wrap" ) ) ), TEXT <line/text> )
         IF
+          TEST ( EXPR "chat.more" )
+          THEN
+            we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-more, VALUE true ), TEXT <chat/more> )
+        IF
           TEST ( EXPR "count(chat.lines) == 0" )
           THEN
             we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT <chat/empty> )

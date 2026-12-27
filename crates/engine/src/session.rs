@@ -4,16 +4,15 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use indexmap::IndexMap;
 use serde_json::{json, Map, Value as Json};
 use ui_tree::vocab::data::*;
-use ui_tree::vocab::{ARG, VALUE};
+use ui_tree::vocab::{ARG, ASK, LIMIT, LIST, ORDER, TEXT, VALUE, WHERE};
 use ui_tree::{Node, Val};
 use we_expr::{callback_value, eval, matches_where, Env, MapNamespace, Value};
 
 use crate::functions;
 use crate::navigation::Navigation;
-use crate::source::{Change, Source};
+use crate::source::{has_text, Change, Question, Source};
 use crate::values::{from_json, from_record, get, text, to_field, to_json, Obj};
 use crate::view::*;
 
@@ -67,11 +66,23 @@ struct Local {
 
 struct Asked {
     rows: Value,
-    /// The shapes they were read from.
+    /// `{ state, total, partial, … }`, what the view reads as `<name>Status`.
+    status: Value,
+    /// Not everything that was asked for: which shape, how many came, of how many.
+    partial: Option<Partial>,
+    /// The shapes they were read from, and the records read by their address.
     from: HashSet<String>,
     /// One of those changed: ask again, and keep every row that comes back the same.
     stale: bool,
     turn: u32,
+}
+
+/// A question a source answered in part.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Partial {
+    pub shape: String,
+    pub shown: usize,
+    pub total: usize,
 }
 
 struct Memo {
@@ -79,6 +90,9 @@ struct Memo {
     answer: Value,
     turn: u32,
 }
+
+/// More records than these are not kept beside the rows of the questions.
+const RECORDS: usize = 2000;
 
 type Handler = (Rc<Vec<Step>>, Rc<Scope>);
 
@@ -111,10 +125,12 @@ pub struct Session {
     /// Those that were answered, with the answer, until their steps are run.
     answers: RefCell<Vec<(Sent, Node)>>,
     drawn: RefCell<HashMap<u32, Flat>>,
-    /// Collections as values, kept until the source reports a change in them.
-    shapes: RefCell<HashMap<String, Rc<IndexMap<String, Value>>>>,
+    /// Records read by their address, kept until the source reports a change in them, and the turn they were last of use.
+    records: RefCell<HashMap<String, (Value, u32)>>,
     /// Rows by question.
     asked: RefCell<HashMap<String, Asked>>,
+    /// The rows an ask had last. They stay while its question, being another now, is on its way.
+    had: RefCell<HashMap<(u32, Rc<str>), Value>>,
     reading: RefCell<HashSet<String>>,
     /// The ask being worked out met something that is still on its way.
     pending: Cell<bool>,
@@ -190,7 +206,8 @@ impl Session {
             sent: RefCell::default(),
             answers: RefCell::default(),
             drawn: RefCell::default(),
-            shapes: RefCell::default(),
+            records: RefCell::default(),
+            had: RefCell::default(),
             asked: RefCell::default(),
             reading: RefCell::default(),
             pending: Cell::new(false),
@@ -321,12 +338,18 @@ impl Session {
         }
         let mut scope = Rc::new(Scope { parent: Some(outer.clone()), names: vec![("local".into(), bag(names.clone()))], owner: Some((id, decl.clone())) });
         for ask in &decl.asks {
-            let (rows, state) = match self.ask(ask, &scope) {
-                Some(rows) => (rows, "ready"),
-                None => (Vec::<Value>::new().into(), "loading"),
+            let state = |s: &str| Value::from([("state".into(), s.into())].into_iter().collect::<Obj>());
+            let key = (id, ask.name.clone());
+            let (rows, status) = match self.ask(ask, &scope) {
+                Some((rows, status)) => {
+                    self.had.borrow_mut().insert(key, rows.clone());
+                    (rows, status)
+                }
+                None if self.pending.get() => (self.had.borrow().get(&key).cloned().unwrap_or_else(|| Vec::<Value>::new().into()), state("loading")),
+                None => (Vec::<Value>::new().into(), state("loading")),
             };
             names.push((ask.name.to_string().into(), rows));
-            names.push((format!("{}Status", ask.name).into(), [("state".into(), state.into())].into_iter().collect::<Obj>().into()));
+            names.push((format!("{}Status", ask.name).into(), status));
             scope = Rc::new(Scope { parent: Some(outer.clone()), names: vec![("local".into(), bag(names.clone()))], owner: Some((id, decl.clone())) });
         }
         scope
@@ -384,39 +407,21 @@ impl Session {
 
     // ---- data ----
 
-    fn shape(&self, shape: &str) -> Rc<IndexMap<String, Value>> {
-        self.reading.borrow_mut().insert(shape.into());
-        if let Some(rows) = self.shapes.borrow().get(shape) {
-            return rows.clone();
-        }
-        let tree = self.source.open(shape, None);
-        if tree.as_ref().is_some_and(|t| t.get(PENDING).is_some()) {
-            self.pending.set(true);
-            return Rc::default();
-        }
-        let rows: IndexMap<String, Value> = tree
-            .filter(|t| t.symbol == GROUP)
-            .map(|t| t.all(RECORD).map(|r| (r.value.as_ref().and_then(Val::text).unwrap_or_default().to_string(), from_record(r))).collect())
-            .unwrap_or_default();
-        let rows = Rc::new(rows);
-        self.shapes.borrow_mut().insert(shape.into(), rows.clone());
-        rows
-    }
-
     /// A record anywhere, by its address.
     fn record(&self, id: &str) -> Value {
-        for (shape, rows) in self.shapes.borrow().iter() {
-            if let Some(v) = rows.get(id) {
-                self.reading.borrow_mut().insert(shape.clone());
-                return v.clone();
-            }
+        self.reading.borrow_mut().insert(id.into());
+        if let Some((v, turn)) = self.records.borrow_mut().get_mut(id) {
+            *turn = self.turn.get();
+            return v.clone();
         }
         let Some(tree) = self.source.open(id, None).filter(|t| t.symbol == RECORD) else { return Value::Undefined };
         if tree.get(PENDING).is_some() {
             self.pending.set(true);
             return Value::Undefined;
         }
-        self.shape(tree.text_of(OF).unwrap_or_default()).get(id).cloned().unwrap_or(Value::Undefined)
+        let row = from_record(&tree);
+        self.records.borrow_mut().insert(id.into(), (row.clone(), self.turn.get()));
+        row
     }
 
     fn include(&self, row: &Value, with: &Value) -> Value {
@@ -445,80 +450,169 @@ impl Session {
         out.into()
     }
 
-    /// `None` while something the ask needs is not known yet.
-    fn ask(&self, ask: &Ask, scope: &Rc<Scope>) -> Option<Value> {
+    /// The rows and their status, `None` while something the ask needs is not known yet.
+    ///
+    /// The source is asked the question itself. What it leaves is worked out here, over what came.
+    fn ask(&self, ask: &Ask, scope: &Rc<Scope>) -> Option<(Value, Value)> {
         let part = |v: &Option<V>| v.as_ref().map(|v| self.eval(v, scope));
+        self.pending.set(false);
         if part(&ask.when).is_some_and(|w| !w.truthy()) {
             return None;
         }
         let of = self.eval(&ask.of, scope);
         let (filter, with, within) = (part(&ask.filter), part(&ask.with), part(&ask.within));
-        let (order, limit) = (part(&ask.order), part(&ask.limit));
-        let words = [Some(of.clone()), filter.clone(), with.clone(), within.clone(), order.clone(), limit.clone()];
-        let key = words.iter().map(|w| w.as_ref().and_then(to_json).map(|j| j.to_string()).unwrap_or_default()).collect::<Vec<_>>().join("\n");
+        let (order, limit, from, words) = (part(&ask.order), part(&ask.limit), part(&ask.from), part(&ask.text));
+        let parts = [Some(of.clone()), filter.clone(), with.clone(), within.clone(), order.clone(), limit.clone(), from.clone(), words.clone()];
+        let key = parts.iter().map(|w| w.as_ref().and_then(to_json).map(|j| j.to_string()).unwrap_or_default()).collect::<Vec<_>>().join("\n");
         if let Some(a) = self.asked.borrow_mut().get_mut(&key) {
             a.turn = self.turn.get();
             if !a.stale {
-                return Some(a.rows.clone());
+                return Some((a.rows.clone(), a.status.clone()));
             }
         }
         self.reading.borrow_mut().clear();
-        self.pending.set(false);
         let shapes: Vec<Value> = match &of {
             Value::List(l) => l.to_vec(),
             v => vec![v.clone()],
         };
         let several = matches!(of, Value::List(_));
-        // Inside one record: the ids its relation holds, or no limit when nothing is named.
-        let inside: Option<Vec<Value>> = within.as_ref().and_then(|w| {
+        let count = |v: Option<Value>| v.filter(|v| matches!(v, Value::Num(_))).map(|v| v.to_number().max(0.0) as usize);
+        let question = Question {
+            // A field that is asked to be nothing can not be asked for: it is looked at here.
+            filter: filter.filter(|w| matches!(w, Value::Obj(_))),
+            order: order.as_ref().map_or(vec![], Question::keys),
+            text: words.map_or(String::new(), |t| if t.truthy() { t.to_text().to_string() } else { String::new() }),
+            from: count(from).unwrap_or(0),
+            limit: count(limit),
+        };
+        // Inside one record: what a list of it holds, or no limit when nothing is named.
+        let inside = within.as_ref().and_then(|w| {
             let anchor = get(w, "anchorId");
-            let id = text(&anchor).filter(|t| !t.is_empty())?;
-            let held = get(&self.record(id), text(&get(w, "via")).unwrap_or("children"));
-            Some(match held {
-                Value::List(l) => l.to_vec(),
-                _ => vec![],
-            })
+            let id = text(&anchor).filter(|t| !t.is_empty())?.to_string();
+            Some((id, text(&get(w, "via")).unwrap_or("children").to_string()))
         });
-        let mut rows: Vec<Value> = vec![];
+        let ask_tree = self.question(&question, inside.as_ref(), shapes.len() > 1);
+        let (mut rows, mut left_any, mut total, mut partial, mut refused) = (vec![], shapes.len() > 1, 0, None, None);
         for shape in shapes.iter().filter_map(text) {
-            for row in self.shape(shape).values() {
-                let id = get(row, "id");
-                if inside.as_ref().is_some_and(|ids| !ids.iter().any(|i| i.strict_eq(&id))) {
+            self.reading.borrow_mut().insert(shape.into());
+            let Some(tree) = self.source.open(shape, Some(&ask_tree)).filter(|t| t.symbol == GROUP) else { continue };
+            if tree.get(PENDING).is_some() {
+                self.pending.set(true);
+                continue;
+            }
+            refused = refused.or_else(|| tree.get(REFUSAL).and_then(|r| r.text_of(WHAT)).map(String::from));
+            let left: Vec<&str> = tree.get(LEFT).map_or(vec![], |l| l.all(VALUE).filter_map(|v| v.value.as_ref()?.text()).collect());
+            left_any |= !left.is_empty();
+            let held = match &inside {
+                Some((id, via)) if left.contains(&"tie") => match get(&self.record(id), via) {
+                    Value::List(l) => Some(l.to_vec()),
+                    v => Some(vec![v]),
+                },
+                _ => None,
+            };
+            let number = |w: &str| tree.get(w).and_then(|c| c.value.as_ref()).and_then(|v| if let Val::Num(n) = v { Some(*n as usize) } else { None });
+            let before = rows.len();
+            for record in tree.all(RECORD) {
+                let row = from_record(record);
+                if held.as_ref().is_some_and(|ids| !ids.iter().any(|i| i.strict_eq(&get(&row, "id")))) {
                     continue;
                 }
-                if filter.as_ref().is_some_and(|w| matches!(w, Value::Obj(_)) && !matches_where(row, w)) {
+                if question.filter.as_ref().is_some_and(|w| !matches_where(&row, w)) || (left.contains(&"text") && !has_text(&row, &question.text)) {
                     continue;
                 }
-                let row = with.as_ref().map_or_else(|| row.clone(), |w| self.include(row, w));
-                rows.push(match (several, &row) {
+                rows.push(match (several, row) {
                     (true, Value::Obj(o)) => {
-                        let mut o = (**o).clone();
+                        let mut o = (*o).clone();
                         o.insert("$entity".into(), shape.into());
                         o.into()
                     }
-                    _ => row,
+                    (_, row) => row,
                 });
             }
+            // Of what is left to be worked out here nobody knows how many there are.
+            total += if left.is_empty() { number(COUNT).unwrap_or(rows.len() - before) } else { rows.len() - before };
+            if let Some(all) = number(PARTIAL) {
+                partial = Some(Partial { shape: shape.into(), shown: tree.all(RECORD).count(), total: all });
+            }
+        }
+        question.sort(&mut rows, |r| r);
+        if left_any {
+            rows = question.cut(rows);
+        }
+        if let Some(with) = &with {
+            rows = rows.iter().map(|r| self.include(r, with)).collect();
         }
         if self.pending.get() {
             return None;
         }
-        if let Some(Value::Obj(order)) = &order {
-            let keys: Vec<(String, bool)> = order.iter().map(|(k, d)| (k.to_string(), text(d) == Some("desc"))).collect();
-            rows.sort_by(|a, b| {
-                keys.iter().map(|(k, down)| functions::compare(&get(a, k), &get(b, k), *down)).find(|o| o.is_ne()).unwrap_or(std::cmp::Ordering::Equal)
-            });
-        }
-        if let Some(Value::Num(n)) = limit {
-            rows.truncate(n.max(0.0) as usize);
-        }
         let mut asked = self.asked.borrow_mut();
-        let rows = match asked.get(&key).map(|a| &a.rows) {
+        let old = asked.get(&key);
+        let rows = match old.map(|a| &a.rows) {
             Some(Value::List(old)) => keep_same(old, rows),
             _ => rows.into(),
         };
-        asked.insert(key, Asked { rows: rows.clone(), from: self.reading.take(), stale: false, turn: self.turn.get() });
-        Some(rows)
+        let mut status: Obj = [("state".into(), if refused.is_some() { "error" } else { "ready" }.into()), ("total".into(), total.into()), ("partial".into(), partial.is_some().into())].into_iter().collect();
+        if let Some(p) = &partial {
+            status.insert("of".into(), p.total.into());
+        }
+        if let Some(why) = refused {
+            status.insert("message".into(), why.as_str().into());
+        }
+        // The same status stays the same value, for what remembers it.
+        let status = old.map(|a| a.status.clone()).filter(|s| same(s, &status.clone().into())).unwrap_or_else(|| status.into());
+        asked.insert(key, Asked { rows: rows.clone(), status: status.clone(), partial, from: self.reading.take(), stale: false, turn: self.turn.get() });
+        Some((rows, status))
+    }
+
+    /// The question as the tree a source gets. Of several shapes each is asked for as many as may be shown in all.
+    fn question(&self, q: &Question, inside: Option<&(String, String)>, several: bool) -> Node {
+        fn known(v: &Value) -> Value {
+            match v {
+                Value::Obj(o) => o.iter().filter(|(_, v)| !v.is_undefined()).map(|(k, v)| (k.clone(), known(v))).collect::<Obj>().into(),
+                Value::List(l) => l.iter().map(known).collect::<Vec<_>>().into(),
+                v => v.clone(),
+            }
+        }
+        let mut ask = Node::new(ASK);
+        let mut add = |n: Node| ask.children.push(n);
+        let whole = matches!(&q.filter, Some(Value::Obj(o)) if o.values().any(Value::is_undefined));
+        if let Some(w) = q.filter.as_ref().map(known).filter(|w| matches!(w, Value::Obj(o) if !o.is_empty())) {
+            add(to_field(WHERE, &w));
+        }
+        if !q.order.is_empty() {
+            let keys: Obj = q.order.iter().map(|(k, down)| (k.as_str().into(), if *down { "desc" } else { "asc" }.into())).collect();
+            add(to_field(ORDER, &keys.into()));
+        }
+        if !q.text.is_empty() {
+            add(Node::with(TEXT, Val::Str(q.text.clone())));
+        }
+        if let Some((id, via)) = inside {
+            add(Node::new(TIE).child(Node::with(NODE, Val::Hole(id.clone()))).child(Node::with(LIST, Val::Word(via.clone()))));
+        }
+        let number = |w: &str, n: usize| Node::with(w, Val::Num(n as f64));
+        match (q.limit, several) {
+            _ if whole => {}
+            (limit, false) => {
+                if q.from > 0 {
+                    add(number(FROM, q.from));
+                }
+                limit.into_iter().for_each(|l| add(number(LIMIT, l)));
+            }
+            (limit, true) => limit.into_iter().for_each(|l| add(number(LIMIT, l + q.from))),
+        }
+        ask
+    }
+
+    /// The questions of this view that were answered in part, for the host to say so.
+    pub fn partial(&self) -> Vec<Partial> {
+        let mut out: Vec<Partial> = vec![];
+        for p in self.asked.borrow().values().filter_map(|a| a.partial.clone()) {
+            if !out.contains(&p) {
+                out.push(p);
+            }
+        }
+        out.sort_by(|a, b| a.shape.cmp(&b.shape));
+        out
     }
 
     fn take_changes(&self) {
@@ -528,15 +622,9 @@ impl Session {
         }
         self.seen.set(now);
         self.dirty.set(true);
-        let touched: HashSet<String> = changes
-            .iter()
-            .map(|c| match c {
-                Change::Put { tree, .. } => tree.text_of(OF).unwrap_or_default().to_string(),
-                Change::Gone { shape, .. } => shape.clone(),
-            })
-            .collect();
-        self.asked.borrow_mut().values_mut().for_each(|a| a.stale |= !a.from.is_disjoint(&touched));
-        let mut shapes = self.shapes.borrow_mut();
+        // Whatever was read from a shape or from a record that is another now is asked for again.
+        let mut touched: HashSet<String> = HashSet::new();
+        let mut records = self.records.borrow_mut();
         for c in changes {
             match c {
                 Change::Put { tree, .. } if tree.symbol == LAST => {
@@ -547,20 +635,24 @@ impl Session {
                         self.answers.borrow_mut().push((sent.remove(i), outcome.clone()));
                     }
                 }
-                // A group can be reported too: it has come, or its count is another.
-                Change::Put { tree, .. } if tree.symbol != RECORD => {}
                 Change::Put { address, tree } => {
-                    if let Some(rows) = shapes.get_mut(tree.text_of(OF).unwrap_or_default()) {
-                        Rc::make_mut(rows).insert(address, from_record(&tree));
+                    touched.insert(tree.text_of(OF).unwrap_or_default().to_string());
+                    match records.get_mut(&address) {
+                        // A group can be reported too, and a record that is on its way again.
+                        Some(had) if tree.symbol == RECORD && tree.get(PENDING).is_none() => had.0 = from_record(&tree),
+                        Some(_) => drop(records.remove(&address)),
+                        None => {}
                     }
+                    touched.insert(address);
                 }
                 Change::Gone { address, shape } => {
-                    if let Some(rows) = shapes.get_mut(&shape) {
-                        Rc::make_mut(rows).shift_remove(&address);
-                    }
+                    records.remove(&address);
+                    touched.extend([address, shape]);
                 }
             }
         }
+        touched.remove("");
+        self.asked.borrow_mut().values_mut().for_each(|a| a.stale |= !a.from.is_disjoint(&touched));
     }
 
     // ---- resolving ----
@@ -735,6 +827,12 @@ impl Session {
         self.asked.borrow_mut().retain(|_, a| a.turn == self.turn.get());
         // Local state goes with the node that declared it.
         self.locals.borrow_mut().retain(|(id, _), _| pass.owners.contains(id));
+        self.had.borrow_mut().retain(|(id, _), _| pass.owners.contains(id));
+        // One that is dropped too early is only read again.
+        let mut records = self.records.borrow_mut();
+        if records.len() > RECORDS {
+            records.retain(|_, (_, turn)| *turn == self.turn.get());
+        }
         *self.handlers.borrow_mut() = pass.handlers;
         let old = self.drawn.replace(pass.out);
         let now = self.drawn.borrow();

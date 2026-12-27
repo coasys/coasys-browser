@@ -168,6 +168,25 @@ ok('its other pages', (await text()).includes('Elm Road') && (await text()).incl
 await go(`${C}|`, `${C}|Poll`);
 ok('a view that is FOR a shape shows it: polls with 240 votes', /yes · 60/.test(await text()) || /yes · \d+/.test(await text()), await text());
 
+// ---- questions ----
+const question = async (uuid, address, ask) => {
+  await page.waitForFunction(([u, a, q]) => !/PENDING/.test(window.browser.engine.open(u, a, q)), [uuid, address, ask], { timeout: 5000 });
+  const t = await page.evaluate(([u, a, q]) => window.browser.engine.open(u, a, q), [uuid, address, ask]);
+  return { ids: [...t.matchAll(/^  RECORD (\S+)/gm)].map((m) => m[1].replace(/"/g, '').replace('river://observation-', '')).join(), count: Number(/COUNT (\d+)/.exec(t)?.[1]), left: /LEFT\n    VALUE (\w+)/.exec(t)?.[1], partial: /PARTIAL (\d+)/.exec(t)?.[1] };
+};
+const says = async (what, uuid, address, ask, want) => { const got = await question(uuid, address, ask); ok(what, Object.entries(want).every(([k, v]) => got[k] === v), got); };
+const obj = (...e) => `( OBJECT ( ${e.map(([k, v]) => `ENTRY ( NAME ${k}, ${v} )`).join(', ')} ) )`;
+// The same, worked out from how `ad4m-world.mjs` makes them.
+const wanted = Array.from({ length: 400 }, (_, i) => ({ i, title: `${['Heron', 'Otter', 'Foam', 'Low water', 'Kingfisher'][i % 5]} ${i + 1}`, level: Math.round(80 + 40 * Math.sin(i / 9)) / 100 })).filter((o) => o.i % 4 && o.level > 1.1).sort((a, b) => (a.title < b.title ? -1 : 1));
+await says('a question: where, order, from and limit are the executor\'s', R, 'Observation', `ASK ( WHERE ${obj(['clear', 'VALUE true'], ['level', 'OBJECT ( ENTRY ( NAME gt, VALUE 1.1 ) )'])}, ORDER ${obj(['title', 'VALUE asc'])}, FROM 1, LIMIT 3 )`, { count: wanted.length, ids: wanted.slice(1, 4).map((o) => o.i).join(), left: undefined, partial: undefined });
+await says('words in any text', R, 'Observation', 'ASK ( TEXT "heron 39", LIMIT 5 )', { count: 2, ids: '395,390' });
+await says('the records a list of one names', R, 'Person', 'ASK ( TIE ( NODE <river://observation-3>, LIST seenBy ) )', { count: 2, left: undefined });
+await says('the records whose field names one', R, 'Observation', 'ASK ( TIE ( NODE <river://place-2>, FIELD place ), LIMIT 2 )', { count: 50 });
+await says('what it can not be asked is left, and all is there to do it', R, 'Observation', `ASK ( WHERE ${obj(['title', 'OBJECT ( ENTRY ( NAME startsWith, VALUE Otter ) )'])}, LIMIT 5 )`, { left: 'where', count: 400, partial: undefined });
+const circle = await other.perspective.byUUID(C);
+for (let i = 0; i < 9; i++) await circle.mutate(Array.from({ length: 100 }, (_, j) => ({ op: 'create', class: 'Vote', id: `circle://more-${i}-${j}`, values: { poll: 'circle://poll-0', by: `did:test:more${i}${j}`, answer: 'yes' } })), { returns: { kind: 'none' } });
+ok('a view over more than it can be given says so', await until(() => /1,000 of 1,140 Vote/.test(document.querySelector('.frame.current .short')?.textContent)), await page.evaluate(() => document.querySelector('.frame.current')?.innerText.slice(-200)));
+
 // ---- nothing is written ----
 const answers = await page.evaluate((u) => ['CREATE Poll ( question "x" )', 'UPDATE circle://poll-0 ( status closed )', 'DELETE circle://poll-0', 'JOIN x', 'PUBLISH x'].map((a) => window.browser.engine.act(u, `EMIT ( ${a} )`)), C);
 ok('every action is refused, with a reason', answers.every((a) => /^REFUSAL \( KIND read-only, WHAT ".*reading only" \)$/.test(a)), answers);

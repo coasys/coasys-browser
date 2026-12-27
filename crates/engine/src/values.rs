@@ -50,6 +50,8 @@ pub fn from_record(node: &Node) -> Value {
             data::BY => "author",
             data::AT => "createdAt",
             data::OF => "entity",
+            // What may be done with it and how that went is not of the record.
+            data::CAN | data::LAST => continue,
             data::GROUP => {
                 let refs: Vec<Value> = f.all(data::REF).filter_map(|r| r.value.as_ref()).map(from_val).collect();
                 out.insert(f.text_of(NAME).unwrap_or_default().into(), refs.into());

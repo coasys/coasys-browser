@@ -10,10 +10,11 @@
 import { applyThemeVars } from '@we/schema-shared';
 
 import { offered, type Offered } from './can';
-import { answerTo, engine, mountView, open, part, send, textOf, type Tree, watch } from './engine';
+import { answerTo, engine, mountView, open, page, part, send, textOf, type Tree, watch } from './engine';
 import { plainly } from './names';
 import { provide } from './renderer';
 import type { Place } from './side';
+import { node } from './tree';
 
 export interface MediaSession {
   others(): { id: string; who: string; stream: MediaStream }[];
@@ -62,7 +63,10 @@ export class Calls {
     const [started, ended, present] = ['started', 'ended', 'present'].map(word);
     if (!started || !ended || !present) return no('its call has no start, end or list of who is in it');
     const words = { started, ended, present };
-    const live = open(place.source, action.into, 0, 5)?.[3].find((r) => r[0] === 'RECORD' && textOf(r, started) && !textOf(r, ended) && Date.now() - Date.parse(textOf(r, started)!) < LONGEST);
+    // Those nobody has ended, the last to start first.
+    const open_ = node('WHERE', null, node('OBJECT', null, node('ENTRY', null, node('NAME', ended), node('OBJECT', null, node('ENTRY', null, node('NAME', 'exists'), node('VALUE', false))))));
+    const late = node('ORDER', null, node('OBJECT', null, node('ENTRY', null, node('NAME', started), node('VALUE', 'desc'))));
+    const live = open(place.source, action.into, page(0, 20, open_, late))?.[3].find((r) => r[0] === 'RECORD' && textOf(r, started) && !textOf(r, ended) && Date.now() - Date.parse(textOf(r, started)!) < LONGEST);
     this.why = `by ${carries.join(' or ')}`;
     return { place, action, carries, words, live };
   }

@@ -15,7 +15,7 @@
  * The executor checks a write against the shape and the caller's capability. It knows no rule about
  * whose record it is, and neither does this.
  */
-import type { Tree } from '../engine';
+import type { Tree } from '../tree';
 import type { PropertyShape, Shape } from './reader';
 
 /** The address of a perspective in its own links: what a record that belongs to the space points at. */
@@ -25,13 +25,13 @@ const n = (symbol: string, value: Tree[1] = null, ...children: Tree[]): Tree => 
 export const words = (s: string): string => s.replace(/^.*[/#]/, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
 
 export const isReference = (p: PropertyShape): boolean => !p.datatype && Boolean(p.relation_kind || p.class || p.target_class_name || p.node_kind === 'IRI');
-const isMany = (p: PropertyShape): boolean => Boolean(p.collection || p.relation_kind === 'hasMany');
+export const isMany = (p: PropertyShape): boolean => Boolean(p.collection || p.relation_kind === 'hasMany');
 const isWritable = (p: PropertyShape): boolean => Boolean(p.name) && p.has_value === undefined && !p.relation_kind?.startsWith('belongsTo') && Boolean(p.writable || p.setter?.length || p.adder?.length);
 
 /** One way a new record can be tied to a node: by a field of its own, or by a list the node has. */
 export interface Tie { name: string; of: string; shape: Shape; field: PropertyShape; held: boolean }
 
-function typeOf(p: PropertyShape): string {
+export function typeOf(p: PropertyShape): string {
   if (isReference(p)) return 'ref';
   const type = p.datatype?.replace(/^.*#/, '') ?? 'string';
   if (['decimal', 'integer', 'int', 'long', 'float', 'double', 'nonNegativeInteger'].includes(type)) return 'number';

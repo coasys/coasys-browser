@@ -101,6 +101,8 @@ pub struct Ask {
     pub within: Option<V>,
     pub order: Option<V>,
     pub limit: Option<V>,
+    pub from: Option<V>,
+    pub text: Option<V>,
     pub when: Option<V>,
 }
 
@@ -302,6 +304,8 @@ fn decl(n: &Node) -> Res<Option<Rc<Decl>>> {
                 within: part(WITHIN)?,
                 order: part(ORDER)?,
                 limit: part(LIMIT)?,
+                from: part(data::FROM)?,
+                text: part(TEXT)?,
                 when: part(WHEN)?,
             })
         })())?));

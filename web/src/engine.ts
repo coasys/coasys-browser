@@ -6,10 +6,11 @@ import { createComponent, render } from 'solid-js/web';
 
 import { confirmFor, outcome, type Went } from './can';
 import { Drawn, type Patch, View } from './renderer';
+import { words } from './names';
 import { type PageSource, part, textOf, type Tree } from './tree';
 import init, { Engine } from './wasm/engine_wasm.js';
 
-export { part, textOf } from './tree';
+export { page, part, textOf } from './tree';
 export type { PageSource, Tree } from './tree';
 
 export let engine: Engine;
@@ -72,6 +73,9 @@ export class Session {
   private live = false;
   private first = true;
   private queued = false;
+  /** The questions that were not answered whole: shape, how many came, of how many. */
+  onShort?: (list: [string, number, number][]) => void;
+  private short = '[]';
   /** Its element is gone, and it stays for what it sent: the steps after an answer are still run. */
   private left?: () => void;
 
@@ -109,6 +113,8 @@ export class Session {
     const t0 = performance.now();
     const patches = engine.flush(this.id);
     const t1 = performance.now();
+    const short = engine.partial(this.id);
+    if (short !== this.short) this.onShort?.(JSON.parse((this.short = short)) as [string, number, number][]);
     if (!patches) return;
     this.drawn.apply(JSON.parse(patches) as Patch[]);
     const s = this.stats;
@@ -172,8 +178,8 @@ const ports = new Map<string, PageSource>();
 export function addPort(name: string, source: PageSource): void {
   ports.set(name, source);
   engine.addPort(name, {
-    open: (address: string, from?: number, many?: number) => {
-      const tree = source.open(address, from, many);
+    open: (address: string, ask?: string) => {
+      const tree = source.open(address, ask === undefined ? undefined : (JSON.parse(ask) as Tree));
       return tree ? JSON.stringify(tree) : undefined;
     },
     act: (action: string) => {
@@ -230,9 +236,9 @@ export function dropPort(name: string): void {
   for (const f of watchers.get(name) ?? []) f();
 }
 
-export const open = (source: string, address: string, from?: number, many?: number): Tree | null => {
+export const open = (source: string, address: string, ask?: Tree): Tree | null => {
   const port = ports.get(source);
-  return port ? port.open(address, from, many) : (JSON.parse(engine.openJson(source, address, from, many) ?? 'null') as Tree | null);
+  return port ? port.open(address, ask) : (JSON.parse(engine.openJson(source, address, ask && JSON.stringify(ask)) ?? 'null') as Tree | null);
 };
 /** What each mounted view has cost since it was drawn first: for the measurement. */
 export const engineCosts = (): Record<string, EngineStats> =>
@@ -243,6 +249,14 @@ export function mountView(el: HTMLElement, view: string, source: string, host: s
   let of = sessions.get(source);
   if (!of) sessions.set(source, (of = new Set()));
   of.add(session);
+  // A view may not know that there is more than it was given: then the host says it.
+  const note = document.createElement('div');
+  note.className = 'short';
+  session.onShort = (list) => {
+    note.textContent = `Not everything is looked at here: ${list.map(([shape, shown, total]) => `${shown.toLocaleString('en-GB')} of ${total.toLocaleString('en-GB')} ${words(shape)}`).join(', ')}`;
+    if (list.length) el.append(note);
+    else note.remove();
+  };
   // Drawn once even for a preview: a preview is a session that has stopped looking.
   session.flush();
   const dispose = render(() => createComponent(View, { drawn: session.drawn, fire: session.fire, source }), el);
@@ -251,6 +265,7 @@ export function mountView(el: HTMLElement, view: string, source: string, host: s
     setLive: (live: boolean) => session.setLive(live),
     dispose() {
       dispose();
+      note.remove();
       session.dispose(() => of.delete(session));
     },
   };

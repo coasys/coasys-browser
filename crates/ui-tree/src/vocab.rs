@@ -89,6 +89,7 @@ pub const WITHIN: &str = "WITHIN";
 pub const ORDER: &str = "ORDER";
 pub const LIMIT: &str = "LIMIT";
 pub const WHEN: &str = "WHEN";
+// `TEXT` in an ASK: only what has these words in one of its texts. `FROM` (below): how many to leave out first.
 
 // Actions
 pub const ON: &str = "ON";
@@ -114,6 +115,26 @@ pub const TOUCH: &str = "TOUCH";
 /// A node says what it is by its symbol (its kind) and where it is by its value (its address). Its
 /// fields come first, then its children in named groups: `GROUP ( NAME Item, OF Item, COUNT 10, … )`.
 /// A record names its shape with `OF`. A group opened as a page also says `FROM`.
+///
+/// `open` takes one more tree, a question about the group, every part of it optional:
+///
+/// ```text
+/// ASK
+///   WHERE ( OBJECT ( ENTRY ( NAME state, VALUE open ), ENTRY ( NAME weight, OBJECT ( ENTRY ( NAME gt, VALUE 3 ) ) ) ) )
+///   ORDER ( OBJECT ( ENTRY ( NAME title, VALUE asc ), ENTRY ( NAME createdAt, VALUE desc ) ) )
+///   TEXT "ladder"                         in any of its texts
+///   TIE ( NODE <a>, FIELD topic )         those whose own field `topic` names <a>
+///   TIE ( NODE <a>, LIST people )         those the list `people` of <a> names
+///   FROM 36
+///   LIMIT 18                              0: the head of the group alone; at the space: what is known, and nobody is asked
+/// ```
+///
+/// The conditions of WHERE are those of We's where-object. Without ORDER the order is the source's own.
+///
+/// The answer is the group with the records that fit. Its `COUNT` is how many fit in all. A part that
+/// the source can not answer is named in `LEFT ( VALUE where )`: then FROM and LIMIT are left too, and
+/// whoever asked does those parts over what came. `PARTIAL 2400` says that not all came that were asked
+/// for, out of so many: nobody may take what is there for everything.
 pub mod data {
     // Kinds
     pub const PERSPECTIVE: &str = "PERSPECTIVE";
@@ -124,6 +145,13 @@ pub mod data {
     pub const GROUP: &str = "GROUP";
     pub const COUNT: &str = "COUNT";
     pub const FROM: &str = "FROM";
+    /// In a question: the records tied to one node, by a `FIELD` of their own or by a `LIST` of the node's.
+    pub const TIE: &str = "TIE";
+    pub const NODE: &str = "NODE";
+    /// In an answer: the parts of the question that are left to whoever asked.
+    pub const LEFT: &str = "LEFT";
+    /// In an answer: there are more than came. The value is how many.
+    pub const PARTIAL: &str = "PARTIAL";
     /// A child that is only named: `REF <address>`.
     pub const REF: &str = "REF";
     pub const BY: &str = "BY";

@@ -91,9 +91,14 @@ await a.tap(`${shed}/.owner`);
 await a.page.locator('.edit button', { hasText: 'Tomas' }).click();
 ok('a reference is picked by its name', await poll(async () => String(await field('owner')).includes('tomas')), await field('owner'));
 await a.settle();
+await outside.perspective.byUUID(W).then((s) => s.mutate(Array.from({ length: 60 }, (_, i) => ({ op: 'create', class: 'Person', id: `work://p${i}`, values: { name: `Person ${i}` } }))));
 await a.tap(`${shed}/.people`);
-await a.page.locator('.edit button', { hasText: 'Mira' }).click();
-await a.page.locator('.edit button', { hasText: 'Tomas' }).click();
+ok('what is not among the newest fifty can be found by its name', await a.until(() => /more: write to find them/.test(document.querySelector('.edit .note').textContent)) && (await a.page.locator('.edit input').fill('mir'), await a.until(() => [...document.querySelectorAll('.edit .picks button')].map((b) => b.textContent).join() === 'Mira')), await a.page.locator('.edit').innerText());
+await a.page.locator('.edit input').fill('');
+for (const name of ['Mira', 'Tomas']) {
+  await a.page.locator('.edit input').fill(name);
+  await a.page.locator('.edit .picks button', { hasText: name }).click();
+}
 await a.shot('08-picking-many');
 await a.page.locator('.edit button', { hasText: 'Keep' }).click();
 ok('and many', await poll(async () => (await field('people'))?.length === 2), await field('people'));

@@ -146,7 +146,7 @@ fn an_action_goes_to_the_source_as_a_tree_and_comes_back_as_a_change() {
     assert_eq!(ui_tree::print_line(&answer), "RECEIPT new-1");
     page.apply(&s.flush());
     assert_eq!(page.text(0), "[[[2 things] [Hand] [Axe] [Saw]]]");
-    let page = source.open("Item", Some((1, 1))).unwrap();
+    let page = source.open("Item", Some(&parse("ASK ( FROM 1, LIMIT 1 )").unwrap())).unwrap();
     assert_eq!(ui_tree::print_line(&page), "GROUP ( NAME Item, OF Item, COUNT 2, FROM 1, RECORD new-1 ( OF Item, name \"Axe\", kind hand ) )");
     let answer = source.act(&parse("EMIT ( OP ops.core.respond )").unwrap());
     assert_eq!(answer.symbol, "REFUSAL");
@@ -242,9 +242,9 @@ fn what_is_remembered_is_what_would_be_worked_out() {
 /// A source that has to ask somebody else: `PENDING` until it is told what is there.
 struct Slow(MemorySource, std::cell::Cell<bool>);
 impl Source for Slow {
-    fn open(&self, address: &str, page: Option<(usize, usize)>) -> Option<Rc<Node>> {
+    fn open(&self, address: &str, ask: Option<&Node>) -> Option<Rc<Node>> {
         match self.1.get() {
-            true => self.0.open(address, page),
+            true => self.0.open(address, ask),
             false => Some(Rc::new(parse(&format!("GROUP ( NAME {address}, PENDING )")).unwrap())),
         }
     }
@@ -253,7 +253,7 @@ impl Source for Slow {
     }
     fn changes(&self, since: usize) -> (Vec<Change>, usize) {
         let now = self.1.get() as usize;
-        let here = |shape: &str| Change::Put { address: shape.into(), tree: self.0.open(shape, Some((0, 0))).unwrap() };
+        let here = |shape: &str| Change::Put { address: shape.into(), tree: self.0.open(shape, Some(&parse("ASK ( LIMIT 0 )").unwrap())).unwrap() };
         (if since < now { vec![here("Item"), here("Loan")] } else { vec![] }, now)
     }
 }
@@ -279,8 +279,8 @@ impl Later {
     }
 }
 impl Source for Later {
-    fn open(&self, address: &str, page: Option<(usize, usize)>) -> Option<Rc<Node>> {
-        self.0.open(address, page)
+    fn open(&self, address: &str, ask: Option<&Node>) -> Option<Rc<Node>> {
+        self.0.open(address, ask)
     }
     fn act(&self, _: &Node) -> Node {
         self.2.set(self.2.get() + 1);
@@ -334,4 +334,70 @@ fn a_send_waits_for_the_answer_to_its_ticket() {
         page.apply(&s.flush());
         assert_eq!(page.text(0), format!("[[{says}]]"));
     }
+}
+
+#[test]
+fn a_source_in_memory_answers_a_question() {
+    let source = MemorySource::new(parse(DATA).unwrap());
+    let ids = |ask: &str| {
+        let group = source.open("Item", Some(&parse(ask).unwrap())).unwrap();
+        let ids: Vec<&str> = group.all("RECORD").filter_map(|r| r.value.as_ref()?.text()).collect();
+        format!("{} of {}", ids.join(","), ui_tree::print_line(group.get("COUNT").unwrap()))
+    };
+    assert_eq!(ids("ASK"), "drill,saw of COUNT 2");
+    assert_eq!(ids("ASK ( WHERE ( OBJECT ( ENTRY ( NAME kind, VALUE hand ) ) ) )"), "saw of COUNT 1");
+    assert_eq!(ids("ASK ( ORDER ( OBJECT ( ENTRY ( NAME name, VALUE desc ) ) ), LIMIT 1 )"), "saw of COUNT 2");
+    assert_eq!(ids("ASK ( TEXT \"DRI\" )"), "drill of COUNT 1");
+    assert_eq!(ids("ASK ( TIE ( NODE <l1>, LIST item ) )"), "drill of COUNT 1");
+    assert_eq!(ids("ASK ( FROM 1, LIMIT 5 )"), "saw of COUNT 2");
+    let loans = source.open("Loan", Some(&parse("ASK ( TIE ( NODE <saw>, FIELD item ) )").unwrap())).unwrap();
+    assert_eq!(loans.all("RECORD").count(), 0);
+}
+
+/// Hands on what it is asked, answers with the first rows it has and says what it left.
+struct Short(MemorySource, &'static str, std::cell::RefCell<Vec<String>>);
+impl Source for Short {
+    fn open(&self, address: &str, ask: Option<&Node>) -> Option<Rc<Node>> {
+        ask.into_iter().for_each(|a| self.2.borrow_mut().push(ui_tree::print_line(a)));
+        let mut tree = (*self.0.open(address, None)?).clone();
+        tree.children.extend(parse(&format!("X ( {} )", self.1)).unwrap().children);
+        Some(Rc::new(tree))
+    }
+    fn act(&self, action: &Node) -> Node {
+        self.0.act(action)
+    }
+    fn changes(&self, since: usize) -> (Vec<Change>, usize) {
+        self.0.changes(since)
+    }
+}
+
+#[test]
+fn the_source_gets_the_question_and_the_view_sees_what_it_left_out() {
+    let view = "VIEW
+  FORMAT 1
+  BODY
+    we:Row
+      LOCAL ( FIELD ( NAME min, TYPE string, INITIAL ( VALUE hand ) ) )
+      ASK
+        NAME items
+        OF ( VALUE Item )
+        WHERE ( OBJECT ( ENTRY ( NAME kind, VALUE <local/min> ) ) )
+        ORDER ( OBJECT ( ENTRY ( NAME name, VALUE asc ) ) )
+        TEXT \"s\"
+        LIMIT 20
+      EACH ( ITEMS <local/items>, AS i, TEXT <i/name> )
+      TEXT ( EXPR \"`${local.itemsStatus.partial} ${local.itemsStatus.total}`\" )";
+    let look = |says| {
+        let source = Rc::new(Short(MemorySource::new(parse(DATA).unwrap()), says, Default::default()));
+        let s = Session::new(Rc::new(read_view(&parse(view).unwrap()).unwrap()), source.clone(), Rc::new(NoHost), "tools");
+        let mut page = Page::default();
+        page.apply(&s.flush());
+        let asked = source.2.borrow().join("; ");
+        (page.text(0), asked, s.partial())
+    };
+    let (shown, asked, partial) = look("LEFT ( VALUE where, VALUE text ), PARTIAL 2400");
+    assert_eq!(asked, "ASK ( WHERE ( OBJECT ( ENTRY ( NAME \"kind\", VALUE \"hand\" ) ) ), ORDER ( OBJECT ( ENTRY ( NAME \"name\", VALUE \"asc\" ) ) ), TEXT \"s\", LIMIT 20 )");
+    assert_eq!(shown, "[[Saw true 1]]", "what is left is worked out here, and the view can see that there is more");
+    assert_eq!(partial, [engine::Partial { shape: "Item".into(), shown: 2, total: 2400 }]);
+    assert_eq!(look("LEFT ( VALUE where, VALUE text )").2, []);
 }

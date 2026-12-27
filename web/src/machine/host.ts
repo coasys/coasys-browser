@@ -23,11 +23,14 @@ interface Person {
   devices: { keyId: string; name: string; kind: unknown; holdsMaster: boolean | string }[];
   requests: { id: string; kind: string; device?: string; code?: string; keyId?: string }[];
 }
+/** What the node takes of this machine: bytes, percent of one core, and when it started. What can not be measured is not there. */
+export interface Load { memory?: number; processor?: number; free?: number; data?: number; since?: number }
 interface Said<T> { ok?: T; no?: string }
 interface Bridge {
   state(): Promise<HostState>;
   onState(f: (s: HostState) => void): void;
   lines(many: number): Promise<string[]>;
+  load?(): Promise<Load>;
   start(): Promise<void>;
   stop(): Promise<void>;
   restart(): Promise<void>;
@@ -70,6 +73,7 @@ export class Host implements Machine {
     ];
     return { running: phase === 'running', busy: phase === 'starting' || phase === 'stopping', version: f.executor || 'known when it runs', folder: f.folder, facts };
   }
+  load = async (): Promise<Load> => (await this.bridge.load?.()) ?? {};
   start = () => this.done(this.bridge.start());
   stop = () => this.done(this.bridge.stop());
   restart = () => this.done(this.bridge.restart());

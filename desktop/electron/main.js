@@ -190,6 +190,7 @@ const answer = (channel, f) => handleFromWindow(ipcMain, () => win, ours, channe
 const quietly = (f) => () => f().then(() => {}, () => {});
 answer('state', state);
 answer('lines', (many) => node.lines(Math.min(2000, Number(many) || 200)));
+answer('load', () => node.load());
 answer('start', quietly(node.start));
 answer('stop', quietly(node.stop));
 answer('restart', quietly(node.restart));

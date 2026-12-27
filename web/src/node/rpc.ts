@@ -70,6 +70,12 @@ export class Rpc {
       this.ws.send(JSON.stringify({ id, type, params }));
     });
   }
+  /** A page of the node that is text and no message. */
+  async text(path: string): Promise<string> {
+    const r = await fetch(this.url + path, { headers: this.token ? { Authorization: `Bearer ${this.token}` } : {} });
+    if (!r.ok) throw { code: r.status, message: await r.text() } satisfies RpcError;
+    return r.text();
+  }
   on(heard: (type: string, payload: Record<string, unknown>) => void): void {
     this.heard.add(heard);
   }

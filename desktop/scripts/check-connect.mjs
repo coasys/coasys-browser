@@ -5,19 +5,19 @@
  *
  *   TEST_HOME=/tmp/an/empty/folder AD4M_TOOLS=… SITE_REPO=/path/to/identity-services node desktop/scripts/check-connect.mjs [pictures]
  *
- *   AD4M_TOOLS   folder of the built `identity-store` and `examples/holder`
+ *   AD4M_TOOLS   folder of the built `identity-store`
  *   SITE_REPO    a checkout of identity-services with its packages installed. Its ports 4400 and 4412 have to be free.
  *   APP          the packed program, otherwise the one in this folder is started
  *
  * What it does not show: the question of Chrome whether an https page may reach this computer. Everything here is http.
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import readline from 'node:readline';
 
-import { FOLDER, HOME, launch, left, rpc } from './lib.mjs';
+import { ceremony, FOLDER, HOME, launch, left, rpc } from './lib.mjs';
 
 const { AD4M_TOOLS: tools, SITE_REPO: repo } = process.env;
 if (!tools || !repo) throw new Error('AD4M_TOOLS and SITE_REPO are needed, see the head of this file');
@@ -29,6 +29,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 const { chromium } = createRequire(path.join(root, 'web/package.json'))('playwright');
 const decodeQR = (await import(createRequire(path.join(site, 'package.json')).resolve('qr/decode.js'))).default;
 const { listen, PORTS, SITE, siteWithVouch, startCaptcha } = await import(path.join(site, 'e2e/servers.ts'));
+const pages = await import(path.join(site, 'e2e/pages.ts'));
 const PAGE = Number(process.env.PORT ?? 4391);
 const base = `http://127.0.0.1:${PAGE}`;
 
@@ -56,30 +57,27 @@ ends.push(() => served.kill());
 for (const s of [await startCaptcha(), await listen(PORTS.site, siteWithVouch(dist))]) ends.push(() => (s.closeAllConnections(), s.close()));
 await until(() => fetch(base).then((r) => r.ok));
 
-// ---- the program: once to make its folder, then with the store of this check ----
+// ---- the program, with the store of this check, and the owner's ID made in its own window ----
 const flags = ['--ozone-platform=headless', '--password-store=basic'];
-const running = (page) => until(() => page.evaluate(() => window.coasysHost.state().then((s) => s.phase === 'running' && s)), 90_000);
-let desk = await launch({}, flags);
-await running(desk.page);
-await desk.app.close();
-const file = path.join(FOLDER, 'node-settings.json');
-writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), identity: { storeUrl, storeKeys: [storeKey] } }));
-desk = await launch({}, flags);
+const desk = await launch({ COASYS_BROWSER_STORE: `${storeUrl} ${storeKey}` }, flags);
 ends.push(() => desk.app.close());
-const now = await running(desk.page);
+const now = await until(() => desk.page.evaluate(() => window.coasysHost.state().then((s) => s.phase === 'running' && s)), 90_000);
 const node = now?.access?.url;
 ok(`the program runs its node at ${node}`, Boolean(node), now);
+await desk.page.locator('[data-act="Make a new identity"]').first().waitFor({ timeout: 20_000 });
+// Without a keyring it says so, on top of the buttons.
+await desk.page.setViewportSize({ width: 1440, height: 900 });
+await desk.page.locator('.gate button', { hasText: 'Got it' }).click({ timeout: 3000 }).catch(() => {});
+// Without a screen a second window has no size of its own.
+desk.app.on('window', (w) => void w.setViewportSize({ width: 520, height: 900 }).catch(() => {}));
+const { words, seen } = await ceremony(desk.app, desk.page, 'Make a new identity', { shot: (box, i) => shots && box.screenshot({ path: `${shots}/00-id-${i}.png` }).catch(() => {}) });
+const person = await until(() => desk.page.evaluate(() => window.coasysHost.state().then((s) => s.person?.did && s.person)));
+ok('the owner has an ID, and the node is one of its devices', words?.length === 12 && Boolean(person?.did), [person, seen]);
+if (!person?.did) { console.log((await desk.page.evaluate(() => window.coasysHost.lines(400))).filter((l) => /this app|identity|custody/i.test(l)).slice(-15).join('\n')); await close(); process.exit(1); }
 await rpc(desk.page, 'perspective.create', { name: 'Only at home' });
-
-// ---- the owner has an ID, and the node is one of their devices ----
-// The window of the program does this with the phone. Here AD4M's test holder does it: the same calls to the node.
-const holder = spawn(`${tools}/examples/holder`, [], { stdio: ['pipe', 'pipe', 'inherit'] });
-ends.push(() => holder.kill());
-const answers = readline.createInterface({ input: holder.stdout })[Symbol.asyncIterator]();
-const ask = async (m) => { holder.stdin.write(`${JSON.stringify(m)}\n`); const a = JSON.parse((await answers.next()).value); if (a?.error) throw new Error(a.error); return a; };
-await ask({ cmd: 'connect', url: node, token: now.access.token });
-const { did, words } = await ask({ cmd: 'create', name: 'My computer' });
-ok('the node is a device of the ID', Boolean(did && words));
+await desk.page.evaluate(() => localStorage.setItem('guide', 'over'));
+await desk.page.reload();
+await desk.page.locator('.bar we-button[data-node]').waitFor();
 
 // ---- a phone with that ID, and a browser on the computer that is linked from it ----
 const browser = await chromium.launch({ executablePath: '/usr/bin/chromium' });
@@ -95,7 +93,7 @@ const press = (page, name, exact = true) => page.getByRole('button', { name, exa
 {
   const p = await phone.newPage();
   await p.goto(`${SITE}/restore`);
-  await p.getByLabel('12 words').fill(Array.isArray(words) ? words.join(' ') : words);
+  await p.getByLabel('12 words').fill(words.join(' '));
   await press(p, 'Restore my ID');
   await p.getByRole('button', { name: /still have it/ }).click({ timeout: 20_000 }).catch(async (e) => { console.log(await p.locator('main').innerText()); throw e; });
   await p.waitForTimeout(3000);
@@ -110,7 +108,7 @@ async function pixels(page) {
   return decodeQR({ width: size, height: size, data: Uint8ClampedArray.from(data) });
 }
 /** The phone's side of the window of Connect in a browser without a key. */
-async function link(popup) {
+async function linked(popup) {
   await popup.locator('img.qr').waitFor({ timeout: 30_000 });
   const p = await phone.newPage();
   await p.goto(await pixels(popup));
@@ -141,7 +139,7 @@ const known = async (popup) => { await popup.getByRole('checkbox').check(); awai
   await popup.getByText('Coasys does not know this app').waitFor({ timeout: 20_000 });
   await see(popup, '03-not-a-listed-app');
   await known(popup);
-  await link(popup);
+  await linked(popup);
   ok('a browser with no key gets one from the phone in the same window', true);
   await popup.locator(`input[value="${node}"]`).waitFor({ timeout: 30_000 }).catch(() => {});
   await see(popup, '04-choose-the-node');
@@ -170,6 +168,135 @@ const known = async (popup) => { await popup.getByRole('checkbox').check(); awai
   await see(page, '07-a-space-from-the-web');
   await page.close();
 }
+// ---- the page of the host ----
+const d = desk.page;
+const shot = async (name) => see(d, name);
+const go = async (name) => {
+  if (!(await d.locator('.frame.current .sheet').count())) await d.locator('.bar we-button[data-node]').click(), await d.waitForSelector('.frame.current .sheet nav');
+  const at = d.locator(`.frame.current .sheet nav button[data-go$="|${name}"]`);
+  if (!(await at.count())) await d.locator('.frame.current .sheet nav button[data-go$="|Host"]').click();
+  await at.first().click();
+  await d.waitForTimeout(900);
+};
+/** Presses what can be done, fills what it asks for, one after the other, and says yes. */
+const act = async (label, ...values) => {
+  await d.locator(`.frame.current .sheet main [data-act="${label}"]`).first().click();
+  const edit = d.locator('.frame.current .sheet .edit');
+  for (const v of values) {
+    const pick = edit.locator('.picks button', { hasText: v });
+    if (await pick.count()) await pick.first().click();
+    else await d.keyboard.press('Control+A'), v ? await d.keyboard.type(v) : await d.keyboard.press('Delete'), await d.keyboard.press('Enter');
+    await d.waitForTimeout(150);
+  }
+  if (await edit.locator('.ask').count()) await edit.locator('button', { hasText: label }).first().click();
+  await d.waitForTimeout(900);
+};
+const main = () => d.locator('.frame.current .sheet main').innerText();
+const number = async (key) => { await go('Host'); return d.locator(`.frame.current .sheet [data-number="${key}"]`).innerText(); };
+await d.locator('.bar we-button[data-node]').click();
+await d.waitForSelector('.frame.current .sheet nav');
+await d.waitForTimeout(800);
+await shot('10-this-node');
+await go('Host');
+await until(async () => /Closed for others/.test(await main()));
+ok('the page of the host says that it is closed, and what is left to do', /Closed for others/.test(await main()) && (await until(async () => (await d.locator('[data-step="open"]').count()) === 5)), await main());
+await shot('11-closed');
+await act('Open it for others');
+ok('opened from its page', (await until(() => rpc(d, 'user.multiUserEnabled'))) === true && (await until(async () => /Open for others/.test(await main()))), await main());
+await go('Policy');
+ok('the choices of who may join are there', /who may join/i.test(await main()), await main());
+await rpc(d, 'host.setPolicy', { signup: 'by_invite', displayName: 'The boat house', maxTenants: 5 });
+await until(async () => /The boat house/.test(await main()));
+await shot('12-who-may-join');
+await go('Reach');
+await shot('13-address');
+await d.locator('.frame.current .sheet main .row', { hasText: 'address for others' }).locator('button').first().click();
+await d.keyboard.type('http://example.org');
+await d.keyboard.press('Enter');
+await d.waitForTimeout(800);
+ok('an address without https is refused, and why', /https/.test(await main()), await main());
+await go('Invite');
+await act('New invitation', 'Mira', '3');
+const link = await until(() => d.locator('[data-copy]').getAttribute('data-copy'));
+ok('an invitation is a link to the page of Coasys ID, with the secret where no server sees it', link?.startsWith(`${SITE}/invite#host=`) && link.includes(encodeURIComponent(node)), [link, await main()]);
+await shot('14-invitation');
+
+// ---- somebody else, with an ID of her own: this computer's browser holds it, as the switch of dev.coasys.id allows ----
+const mira = await context(wide);
+{
+  const p = await mira.newPage();
+  await p.goto(`${SITE}/create?coasys-any-device=1`);
+  await pages.createIdentity(p);
+  await p.close();
+}
+const hers = () => mira.newPage();
+{
+  // Without the link she does not get in.
+  const { page, popup } = await door(mira);
+  await known(popup);
+  await popup.getByLabel('Host address').fill(node);
+  await press(popup, 'Sign in');
+  await known(popup).catch(() => {});
+  const said = await until(async () => { const t = await popup.locator('main').innerText(); return /Could not|invit/i.test(t) && t; }, 30_000);
+  ok('without an invitation she does not get in, and reads why', /invit/i.test(said ?? ''), said || (popup.isClosed() ? 'closed' : await popup.locator('main').innerText()));
+  await see(popup, '15-no-invitation');
+  await page.close();
+  await popup.close().catch(() => {});
+}
+if (existsSync(`${dist}/invite/index.html`)) {
+  const p = await hers();
+  await p.goto(link);
+  await p.getByRole('checkbox').check({ timeout: 20_000 }).catch(async () => console.log(await p.locator('main').innerText()));
+  await see(p, '16-the-invitation');
+  await press(p, 'Add this host');
+  ok('with the link she joins', await p.getByText('Host added').waitFor({ timeout: 60_000 }).then(() => true, () => false), await p.locator('main').innerText());
+  await see(p, '17-joined');
+  await p.close();
+} else {
+  console.log('     this site has no page for invitations: the node lets everybody join now');
+  await rpc(d, 'host.setPolicy', { signup: 'anyone' });
+}
+{
+  const { page, popup } = await door(mira);
+  await known(popup);
+  const field = popup.getByLabel('Host address');
+  await field.or(popup.getByRole('radio').first()).first().waitFor({ timeout: 20_000 });
+  if (await field.count()) await field.fill(node);
+  await press(popup, 'Sign in');
+  if (!popup.isClosed()) await popup.getByRole('checkbox').waitFor({ timeout: 2500 }).then(async () => { await popup.getByRole('checkbox').check(); await popup.getByRole('button', { name: /Add this host|Continue/ }).click(); }, () => {});
+  ok('she signs in at the page', await until(async () => /spaces/.test(await page.locator('.ad4m .open').textContent()), 60_000), popup.isClosed() ? await page.locator('.ad4m output').textContent() : await popup.locator('main').innerText());
+  await page.waitForTimeout(1500);
+  ok('and sees nothing of the owner', !/Only at home|From the web/.test(await page.locator('.stage').innerText()), await page.locator('.stage').innerText());
+  await page.locator('.tray [data-kind="new notes"]').click();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('Only Mira');
+  await page.keyboard.press('Enter');
+  ok('she makes a space of her own', await until(async () => /Only Mira/.test(await page.locator('.stage').innerText())), await page.locator('.stage').innerText());
+  await page.waitForTimeout(1500);
+  await see(page, '18-mira-inside');
+  await page.locator('.bar we-button[data-node]').click();
+  await page.waitForTimeout(1200);
+  const nav = await page.locator('.frame.current .sheet nav').innerText();
+  ok('of the node she sees no page of the host, no settings and no log', !/Your host|Settings|Log/.test(nav), nav);
+  await see(page, '19-the-node-for-mira');
+}
+const own = await rpc(d, 'perspective.all');
+console.log(`     what the node tells its operator: ${own.map((p) => p.name).join(', ')}`);
+await d.locator('.bar we-button[title="Home"]').click();
+await d.waitForTimeout(1200);
+ok('and the owner does not see hers among his: not on the first level', !/Only Mira/.test(await d.locator('.stage').innerText()));
+ok('one person is counted', await until(async () => /^PEOPLE\s+1\b/i.test(await number('people')), 15_000), await number('people'));
+await d.waitForTimeout(6500);
+const [memory, load, disk] = [await number('memory'), await number('load'), await number('disk')];
+ok('memory, processor and disk of the node are measured', /\d+ MB|GB/.test(memory) && /\d+ %/.test(load) && /free/.test(disk), [memory, load, disk]);
+await shot('20-dashboard');
+await go('');
+ok('and not in the list of the node', !/Only Mira/.test(await main()), await main());
+for (const [i, name] of ['Tenant', 'Account', 'Hosting', 'Wallet', 'Used'].entries()) await go(name), await shot(`2${i + 1}-${name}`);
+await go('Host');
+await act('Close it for others');
+ok('closed again', (await rpc(d, 'user.multiUserEnabled')) === false);
+ok('the page of the program had no error of its own', !desk.errors.some((e) => !/WebSocket|ERR_|net::|favicon/.test(e)), desk.errors);
 console.log(`     what the pages said: ${JSON.stringify([...new Set(said)].slice(0, 8))}`);
 await close();
 await until(() => left().length === 0, 8000);

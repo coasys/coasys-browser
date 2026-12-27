@@ -27,6 +27,8 @@ export interface NodeOptions {
   all: boolean;
   /** Also what this caller may not do, with the reason. Without it, that is absent. */
   closed: boolean;
+  /** What the program around this page measures of the node's process. */
+  load?: Own['load'];
 }
 
 type Row = Record<string, unknown>;
@@ -82,7 +84,7 @@ export class NodeSource implements PageSource {
 
   private constructor(readonly rpc: Rpc, readonly caller: Caller, private changed: () => void, private opt: NodeOptions) {
     for (const [name, meta] of Object.entries(NOUNS)) this.nouns.set(name, { name, meta, busy: false, again: false, at: 0 });
-    this.own = { rpc, kept: new Map(), again: (name) => { const noun = this.nouns.get(name); if (noun?.rows) this.load(noun); } };
+    this.own = { rpc, kept: new Map(), load: opt.load, again: (name) => { const noun = this.nouns.get(name); if (noun?.rows) this.load(noun); } };
     const live = [...new Set([...Object.values(NOUNS).flatMap((m) => m.live ?? []), ...EVENTS])].filter((e) => e in MAP.events);
     rpc.on((type, payload) => {
       const about = heard(this.own, type, payload);
@@ -241,8 +243,10 @@ export class NodeSource implements PageSource {
   private describe(address: string): Tree {
     if (address === '') {
       const seen = [...this.nouns.values()].filter((x) => this.readable(x));
+      // Who may not read what stands in front of a page finds the rest among the others.
+      const front = (page: string) => [...this.nouns.values()].find((x) => x.meta.page === page);
       return n('DESCRIPTION', '', n('KIND', 'NODE'), n('NAME', NODE.name), n('WHAT_FOR', NODE.whatFor), n('KEPT_BY', NODE.keptBy, n('WHAT', NODE.keptWhat)),
-        ...seen.map(({ name, meta }) => n('INSIDE', null, n('NAME', name), n('KIND', 'GROUP'), n('LABEL', meta.label), n('WHAT_FOR', meta.whatFor), n('SECTION', meta.section), ...(meta.urgent ? [n('URGENT', meta.urgent)] : []), ...(meta.one ? [n('ONE')] : []))));
+        ...seen.map(({ name, meta }) => n('INSIDE', null, n('NAME', name), n('KIND', 'GROUP'), n('LABEL', meta.label), n('WHAT_FOR', meta.whatFor), n('SECTION', meta.section), ...(meta.page && seen.some((x) => x === front(meta.page!)) ? [n('PAGE', meta.page)] : []), ...(meta.urgent ? [n('URGENT', meta.urgent)] : []), ...(meta.one ? [n('ONE')] : []))));
     }
     const [name, id] = address.split(/\/(.*)/s);
     const noun = this.nouns.get(name);
@@ -250,12 +254,12 @@ export class NodeSource implements PageSource {
     const row = noun.meta.one ? noun.rows?.[0] : id === undefined ? undefined : noun.rows?.find((r) => this.idOf(noun, r) === id);
     const known = new Set((at(row, noun.meta.values?.keys) as { key: string }[] | undefined)?.map((k) => k.key));
     const pinned = new Set((at(row, noun.meta.values?.keys) as { key: string; pinned?: string }[] | undefined)?.filter((k) => k.pinned).map((k) => k.key));
-    const fields = Object.entries(noun.meta.fields ?? {}).filter(([k]) => !known.size || known.has(k.split('.')[0]));
+    const fields = Object.entries(noun.meta.fields ?? {}).filter(([k]) => (!known.size || known.has(k.split('.')[0])) && !noun.meta.fields![k].hide);
     // The executor may know a setting that this description does not: it is there too, with what is known of it.
     for (const k of known) if (!noun.meta.fields?.[k] && !fields.some(([f]) => f.startsWith(`${k}.`))) fields.push([k, { type: 'json', restart: true }]);
     const kids = [n('KIND', noun.meta.core ?? 'RECORD'), n('NAME', name), n('LABEL', noun.meta.one_label ?? noun.meta.label), n('WHAT_FOR', noun.meta.whatFor),
       ...fields.map(([k, f]) => n('FIELD', null, n('NAME', k), n('LABEL', f.label ?? words(k).toLowerCase()), n('TYPE', f.type ?? 'json'), ...(f.whatFor ? [n('WHAT_FOR', f.whatFor)] : []), ...(f.section ? [n('SECTION', f.section)] : []),
-        ...(f.oneOf ? [n('ONE_OF', null, ...f.oneOf.map((v) => n('VALUE', v)))] : []), ...(f.restart ? [n('RESTART')] : []), ...(f.secret ? [n('SECRET')] : []), ...(pinned.has(k.split('.')[0]) ? [n('FIXED')] : []))),
+        ...(f.oneOf ? [n('ONE_OF', null, ...f.oneOf.map((v) => n('VALUE', v, ...(f.words?.[v] ? [n('LABEL', f.words[v])] : []))))] : []), ...(f.restart ? [n('RESTART')] : []), ...(f.secret ? [n('SECRET')] : []), ...(pinned.has(k.split('.')[0]) ? [n('FIXED')] : []))),
       ...Object.entries({ ...noun.meta.make, ...noun.meta.item }).map(([k, a]) => n('ACTION', null, n('NAME', k), n('LABEL', a.label), ...(a.confirm ? [n('CONFIRM', a.confirm)] : []), ...(a.held ? [n('HELD', a.held)] : []))),
       ...(noun.meta.missing ?? []).map((m) => n('MISSING', m))];
     return id === undefined ? n('DESCRIPTION', address, n('KIND', 'GROUP'), n('NAME', name), n('LABEL', noun.meta.label), n('WHAT_FOR', noun.meta.whatFor), n('EACH', null, ...kids)) : n('DESCRIPTION', address, ...kids);
@@ -298,7 +302,7 @@ export class NodeSource implements PageSource {
     if (from !== undefined) tree[3].push(n('FROM', from));
     if (left.length) tree[3].push(n('LEFT', null, ...left.map((w) => n('VALUE', w))));
     if (!rows && !noun.refusal) tree[3].push(n('PENDING'));
-    const can = this.can(noun.name, this.offers(noun));
+    const can = this.can(noun, noun.name, this.offers(noun));
     if (can) tree[3].push(can);
     const done = this.last.get(noun.name);
     if (done) tree[3].push(done);
@@ -313,14 +317,14 @@ export class NodeSource implements PageSource {
     tree[3].push(n('NAME', title === undefined || title === null ? noun.meta.label : String(title)));
     const fields = noun.meta.values;
     for (const [key, value] of Object.entries(fields ? { ...(at(row, fields.values) as Row), ...Object.fromEntries(Object.entries(row).filter(([k]) => k !== fields.values && k !== fields.keys)), ...Object.fromEntries(Object.keys(noun.meta.fields ?? {}).filter((k) => k.includes('.')).map((k) => [k, at(at(row, fields.values), k)])) } : row)) {
-      if (key.startsWith('_')) continue;
+      if (key.startsWith('_') || noun.meta.fields?.[key]?.hide) continue;
       if (value === null || value === undefined || value === '') continue;
       if (noun.meta.fields?.[key]?.secret) { tree[3].push(n(key, 'hidden')); continue; }
       if (Array.isArray(value) && value.every((v) => typeof v !== 'object')) tree[3].push(n(key, null, ...value.map((v) => n('VALUE', v as Tree[1]))));
       else if (typeof value === 'object') tree[3].push(n(key, clip(JSON.stringify(value), 4000)));
       else tree[3].push(n(key, value as Tree[1]));
     }
-    const can = this.can(address, this.offers(noun, row), String(title ?? ''), row);
+    const can = this.can(noun, address, this.offers(noun, row), String(title ?? ''), row);
     if (can) tree[3].push(can);
     const done = this.last.get(address);
     if (done) tree[3].push(done);
@@ -389,7 +393,7 @@ export class NodeSource implements PageSource {
     return MAP.types[type]?.oneOf ? 'choice' : 'json';
   }
 
-  private can(address: string, offers: Offer[], title = '', row?: Row): Tree | undefined {
+  private can(noun: Noun, address: string, offers: Offer[], title = '', row?: Row): Tree | undefined {
     const tree: Tree = ['CAN', address, true, []];
     for (const o of offers) {
       const head = [n('NAME', o.name), n('KIND', o.meta.kind), n('LABEL', o.meta.label)];
@@ -407,7 +411,7 @@ export class NodeSource implements PageSource {
         if (o.meta.same?.includes(f.name) && row && typeof row[f.name] !== 'object' && row[f.name] !== undefined) p[3].push(n('NOW', row[f.name] as Tree[1]));
         if (f.doc) p[3].push(n('HINT', clip(f.doc, 200)));
         if (f.options) p[3].push(n('ONE_OF', null, ...f.options.map((v) => n('VALUE', v.value, n('LABEL', v.label)))));
-        else if (type === 'choice') p[3].push(n('ONE_OF', null, ...(f.oneOf ?? MAP.types[f.type.replace(/ \| null$/, '')].oneOf!).map((v) => n('VALUE', v))));
+        else if (type === 'choice') p[3].push(n('ONE_OF', null, ...(f.oneOf ?? MAP.types[f.type.replace(/ \| null$/, '')].oneOf!).map((v) => { const word = noun.meta.fields?.[f.name]?.words?.[v]; return n('VALUE', v, ...(word ? [n('LABEL', word)] : [])); })));
         if (type === 'json') p[3].push(n('HINT', clip(`JSON: ${f.type}`, 120)));
         return p;
       });
@@ -467,7 +471,7 @@ export class NodeSource implements PageSource {
         (result) => {
           const before = new Set(noun.rows?.map((r) => this.idOf(noun, r)));
           noun.at = Date.now();
-          noun.rows = noun.meta.one ? [result as Row] : (result as Row[]);
+          noun.rows = noun.meta.one ? [result as Row] : (result as Row[]).filter((r) => { const of = noun.meta.owners && (r[noun.meta.owners] as string[] | null); return !of || !of.length || of.includes(this.caller.did ?? ''); });
           noun.refusal = undefined;
           for (const r of noun.rows) before.delete(this.idOf(noun, r)), this.log.push({ address: `${noun.name}/${this.idOf(noun, r)}` });
           for (const id of before) this.log.push({ address: `${noun.name}/${id}`, gone: noun.name });

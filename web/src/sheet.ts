@@ -18,7 +18,7 @@ export interface SheetHost {
   ask(ask: Ask | undefined, box: HTMLElement, over: () => void): void;
   /** The view for a kind of thing, and a way to draw it over one thing. */
   view(kind: string): string | undefined;
-  mount(view: string, source: string, address: string, el: HTMLElement): { look(): void; dispose(): void };
+  mount(view: string, source: string, address: string, el: HTMLElement, go: (name: string) => void): { look(): void; dispose(): void };
 }
 /** Asked again this often while it is looked at, for what grows. */
 const AGAIN = 1500;
@@ -58,7 +58,7 @@ export class Sheet {
     clearInterval(this.timer);
     if (!on) return;
     this.look();
-    this.timer = window.setInterval(() => this.lines.size && this.look(), AGAIN);
+    this.timer = window.setInterval(() => (this.lines.size || this.view) && this.look(), AGAIN);
   }
   dispose(): void {
     Sheet.left.set(this.sources.join(), { at: this.at, when: Date.now() });
@@ -103,12 +103,19 @@ export class Sheet {
   };
   private last = '';
 
+  /** What stands together on a page of its own, when somebody is on it. */
+  private page(): { name: string; inside: Inside[] } | undefined {
+    const all = this.world.about(this.at.source, '')?.inside ?? [];
+    const name = all.find((i) => i.name === this.at.name)?.page;
+    return name ? { name, inside: all.filter((i) => i.page === name) } : undefined;
+  }
   private list(): void {
     const parts: Node[] = [];
     // What belongs together stands together, whichever of them has it.
     const by = new Map<string, Node[]>();
     const homes: Node[][] = [];
-    for (const source of this.sources) {
+    const page = this.page();
+    for (const source of page ? [this.at.source] : this.sources) {
       const d = this.world.about(source, '');
       if (!d) continue;
       const item = (name: string, label: string, note = '') => {
@@ -122,13 +129,15 @@ export class Sheet {
       };
       const home = this.host.open(source, '');
       const count = (i: Inside) => { const g = i.one ? undefined : home?.[3].find((x) => x[0] === 'GROUP' && textOf(x, 'NAME') === i.name); return g && part(g, 'COUNT') ? String(part(g, 'COUNT')![1]) : ''; };
-      const own: Node[] = [item('', d.name)];
+      const own: Node[] = [item('', page ? `‹ ${d.name}` : d.name)];
       homes.push(own);
-      for (const i of d.inside) {
+      for (const i of page?.inside ?? d.inside.filter((i) => !i.page)) {
         const b = item(i.name, i.label, count(i));
         if (i.section) by.set(i.section, [...(by.get(i.section) ?? []), b]);
         else own.push(b);
       }
+      // A page of its own is one row here, and leads to the first of it.
+      if (!page) for (const i of d.inside) if (i.page && d.inside.find((x) => x.page === i.page) === i) own.push(item(i.name, `${i.page} ›`));
     }
     parts.push(...(homes.shift() ?? []));
     for (const [section, list] of by) parts.push(el('span', 'what', section), ...list);
@@ -167,7 +176,7 @@ export class Sheet {
       const box = el('div', 'own');
       out.push(box, this.deeds(`${source}|${coded(String(records[0][1]))}`), ...this.said(records[0]));
       this.show(out);
-      this.view = { key: name, el: box, it: this.host.mount(view, source, String(records[0][1]), box) };
+      this.view = { key: name, el: box, it: this.host.mount(view, source, String(records[0][1]), box, (to) => this.go(source, to)) };
       this.last = '';
       return;
     }
@@ -201,16 +210,18 @@ export class Sheet {
     const d = this.world.about(source, '')!;
     const own = this.world.about(this.sources[0], '') ?? d;
     const kept = own.kept;
-    const now = JSON.stringify([own.name, own.whatFor, kept]);
+    const page = this.page();
+    const [name, whatFor] = page ? [page.name, page.inside[0].whatFor] : [own.name, own.whatFor];
+    const now = JSON.stringify([name, whatFor, kept]);
     if (now === this.headed) return;
     this.headed = now;
     const row = el('div', 'head');
     const mach = el('span', 'mach');
     mach.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 10h.01M7 14h.01M11 10h6M11 14h6"/></svg>';
     const words = el('div');
-    words.append(el('h1', '', own.name), el('span', 'for', `${own.whatFor}.`.replace(/\.\.$/, '.')));
+    words.append(el('h1', '', name), el('span', 'for', `${whatFor}.`.replace(/\.\.$/, '.')));
     row.append(mach, words);
-    this.head.replaceChildren(row, el('p', 'lead', `Everything on this page comes from what the node says about itself. A new setting in the node appears here by itself.${kept ? ` The rules are kept by ${this.world.panel(`${this.sources[0]}|`)?.kept?.who ?? kept.by}. ${kept.what}` : ''}`));
+    this.head.replaceChildren(row, page ? el('span') : el('p', 'lead', `Everything on this page comes from what the node says about itself. A new setting in the node appears here by itself.${kept ? ` The rules are kept by ${this.world.panel(`${this.sources[0]}|`)?.kept?.who ?? kept.by}. ${kept.what}` : ''}`));
   }
   private headed = '';
   /** All it has, a card each: the first few of it, as far as that is here already. Nothing is asked for that costs the node something. */
@@ -218,10 +229,10 @@ export class Sheet {
     const home = this.host.open(source, '');
     const grid = el('div', 'grid');
     if (this.world.foreign(source)) grid.append(el('p', 'note', 'This is not your node: it can only be read here.'));
-    for (const i of inside) {
+    for (const i of inside.filter((i) => !i.page || inside.find((x) => x.page === i.page) === i)) {
       const card = el('section', 'sec');
       card.dataset.card = i.name;
-      card.append(el('h2', '', i.label), el('p', 'lead', `${i.whatFor}.`.replace(/\.\.$/, '.')));
+      card.append(el('h2', '', i.page || i.label), el('p', 'lead', `${i.whatFor}.`.replace(/\.\.$/, '.')));
       const head = home?.[3].find((g) => g[0] === 'GROUP' && textOf(g, 'NAME') === i.name);
       const known = head && part(head, 'COUNT') ? this.host.open(source, i.name) : null;
       const records = known?.[3].filter((r) => r[0] === 'RECORD') ?? [];
@@ -295,7 +306,14 @@ export class Sheet {
     if (!result) return [];
     const p = el('p', 'result', result);
     p.setAttribute('role', 'status');
-    return [p];
+    // A link in it is there to be given away.
+    const link = /\bhttps?:\/\/\S+/.exec(result)?.[0];
+    if (!link) return [p];
+    const copy = el('button', 'link', 'Copy the link');
+    copy.type = 'button';
+    copy.dataset.copy = link;
+    copy.onclick = () => void navigator.clipboard?.writeText(link).then(() => (copy.textContent = 'Copied'));
+    return [p, copy];
   }
   /** Every action as a button. What it needs is asked for under it, and what it says it wants to be asked. */
   private deeds(id: string): HTMLElement {

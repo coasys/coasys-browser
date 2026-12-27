@@ -6,10 +6,11 @@
 import { Literal } from '@coasys/ad4m';
 
 import { pictureFrom, profileFrom } from '../ad4m/people';
+import { HOST_DEEDS, HOST_READS, type Load } from './host';
 import type { Rpc, RpcError } from './rpc';
 
 type Row = Record<string, unknown>;
-export interface Own { rpc: Rpc; /** Kept between reads, for as long as the line is there. */ kept: Map<string, unknown>; /** Reads the things of this name again. */ again(noun: string): void }
+export interface Own { rpc: Rpc; /** Kept between reads, for as long as the line is there. */ kept: Map<string, unknown>; /** Reads the things of this name again. */ again(noun: string): void; /** What the program around this page measures of the node's process. */ load?(): Promise<Load> }
 
 const once = async <T>(o: Own, key: string, ms: number, read: () => Promise<T>): Promise<T> => {
   const had = o.kept.get(key) as { at: number; value: Promise<T> } | undefined;
@@ -224,5 +225,5 @@ export function heard(o: Own, type: string, payload: Row): string | undefined {
 }
 export const EVENTS = ['ai-local-progress', 'exception-occurred'];
 
-export const READS: Record<string, (o: Own) => Promise<unknown>> = { profile, ai, served, asking };
-export const DEEDS: Record<string, (o: Own, values: Row, row?: Row) => Promise<unknown>> = { saveProfile, install, stopInstall, tryModel, permit, refuse, tls };
+export const READS: Record<string, (o: Own) => Promise<unknown>> = { profile, ai, served, asking, ...HOST_READS };
+export const DEEDS: Record<string, (o: Own, values: Row, row?: Row) => Promise<unknown>> = { saveProfile, install, stopInstall, tryModel, permit, refuse, tls, ...HOST_DEEDS };

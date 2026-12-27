@@ -38,8 +38,8 @@ export const sheets: SheetHost = {
   open: (source, address) => open(source, address, page(0, 200)),
   ask: (_ask, _box, over) => over(),
   view: () => undefined,
-  mount: (view, source, address, el) => {
-    const m = mountView(el, view, source, '', '');
+  mount: (view, source, address, el, go) => {
+    const m = mountView(el, view, source, '', '', { 'page.go': (name: string) => name && go(name) });
     const look = () => { m.session.provide('thing', thingOf(open(source, address), address, (a) => open(source, a))); m.session.flush(); };
     look();
     m.setLive(true);

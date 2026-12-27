@@ -399,7 +399,7 @@ export class Levels {
     const value = (f: { name: string }) => { const t = seen(f); return !t ? '' : t[0] === 'GROUP' ? t[3].filter((r) => r[0] === 'REF').map((r) => this.nameOf(at.source, String(r[1]))).join(', ') : t[2] ? this.nameOf(at.source, String(t[1])) : plainly(shown(t)); };
     return {
       name: at.name, kind: CORE[d.kind]?.name ?? d.kind, whatFor: d.whatFor, missing: d.missing, guessed: d.guessed,
-      fields: own.map((f) => { const it = `${id}/.${coded(f.name)}`; return { id: it, name: f.name, type: f.type, section: f.section, label: f.label, value: f.type === 'boolean' && value(f) ? (value(f) === 'true' ? 'yes' : 'no') : f.type === 'lines' ? '' : f.type === 'json' ? flat(value(f)) : value(f), whatFor: f.whatFor, restart: f.restart, secret: f.secret, write: Boolean(this.edits(id, f.name)), note: this.noted(it)?.kind ?? '' }; }),
+      fields: own.map((f) => { const it = `${id}/.${coded(f.name)}`; return { id: it, name: f.name, type: f.type, section: f.section, label: f.label, value: f.type === 'boolean' && value(f) ? (value(f) === 'true' ? 'yes' : 'no') : f.type === 'lines' ? ''  : f.type === 'json' ? flat(value(f)) : f.options.find((o) => o.value === value(f))?.label ?? value(f), whatFor: f.whatFor, restart: f.restart, secret: f.secret, write: Boolean(this.edits(id, f.name)), note: this.noted(it)?.kind ?? '' }; }),
       kept: d.kept && { who: CORE[d.kept.by]?.name ?? d.kept.by, what: d.kept.what },
     };
   }

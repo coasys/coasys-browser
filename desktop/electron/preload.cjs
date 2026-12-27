@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('coasysHost', {
   state: () => ipcRenderer.invoke('state'),
   onState: (f) => void ipcRenderer.on('state', (_e, s) => f(s)),
   lines: (many) => ipcRenderer.invoke('lines', many),
+  /** What the node takes of this machine now. */
+  load: () => ipcRenderer.invoke('load'),
   start: () => ipcRenderer.invoke('start'),
   stop: () => ipcRenderer.invoke('stop'),
   restart: () => ipcRenderer.invoke('restart'),

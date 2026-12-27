@@ -100,7 +100,7 @@ export class Guide {
       if (this.view?.step !== id) {
         this.view?.it.dispose();
         const own = el('div', 'own');
-        this.view = { step: id, el: own, it: this.host.mount(view, source, address, own) };
+        this.view = { step: id, el: own, it: this.host.mount(view, source, address, own, () => {}) };
       }
       box.append(this.view.el);
     } else {

@@ -247,7 +247,8 @@ export function page(open: Open, address: string, path: string, now: (address: s
     say('It is a ', core(d.kind), '.'),
     ...(things.length ? [say('In it there can be ', ...list(things), '.')] : [say('Nothing is said about what can be in it.')]),
     ...(d.fields.length ? [say('Of its own it has ', ...list(d.fields.map((f) => word(f.label, `>${f.name}`))), '.')] : []),
-    ...(can ? [can.make.length ? say('You may add ', ...list(can.make.map((m) => word(an(lower(m.label)), m.name)), 'or'), '.') : say(can.any ? 'You may add nothing here.' : 'You can only read here.')] : []),
+    // Of a place that says nothing nobody knows what may be done there.
+    ...(can && !d.guessed ? [can.make.length ? say('You may add ', ...list(can.make.map((m) => word(an(lower(m.label)), m.name)), 'or'), '.') : say(can.any ? 'You may add nothing here.' : 'You can only read here.')] : []),
     ...(d.deeds.length ? [say(`It can be asked to: ${d.deeds.map((x) => lower(x.label)).join(', ')}.`)] : []),
     ...who(d), ...gaps(d),
     ...(unsaid.length && !d.guessed ? [note(`Not said here: what ${unsaid.join(', ')} ${unsaid.length > 1 ? 'are' : 'is'} for.`)] : []),

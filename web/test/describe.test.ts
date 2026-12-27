@@ -62,6 +62,7 @@ test('a place that says nothing is read from what is in it, and that is said', (
   assert.deepEqual([d.guessed, d.kind, d.inside.map((i) => i.name), d.kept], [true, 'NEIGHBOURHOOD', ['Poll', 'Vote', 'Habit'], undefined]);
   assert.deepEqual(describe(open, 'Habit')!.each!.fields.map((f) => [f.type, f.many]), [['string', false], ['number', false], ['string', true]]);
   assert.match(text(page(open, '', '')), /says nothing about itself/);
+  assert.doesNotMatch(text(page(open, '', '', () => ({ make: [], write: false, remove: false, any: false }))), /You can only read/, 'nor is it said that one can only read');
 });
 
 test('what may be done follows from the tree alone', () => {

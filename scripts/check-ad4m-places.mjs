@@ -82,10 +82,13 @@ const put = (p, id, x, y) => p.page.evaluate(([l, i, x, y]) => { const { plane, 
 /** A place is a part of the width and height: on We's canvas that is 900 by 450. */
 const at = (p, id) => p.page.evaluate((i) => { const l = window.browser.plane.where(i); const { w, h } = window.browser.world.field; return l && [Math.round((l.x / w) * 100), Math.round((l.y / h) * 100)].join(); }, id);
 await put(a, `${C}|Task`, 0.3, 0.1);
-ok('a place is a record of We\'s Placement', await poll(async () => JSON.parse(JSON.stringify(await outside.perspective.modelQuery(uuidOf(C), 'we://Placement', '{}'))).instances.some((r) => Number(r.x) === 270 && Number(r.y) === 45), 10000), JSON.stringify(await outside.perspective.modelQuery(uuidOf(C), 'we://Placement', '{}')));
-ok('and the other window has it there', await poll(async () => (await at(b, `${C}|Task`)) === '30,10', 10000), await at(b, `${C}|Task`));
+/** Where it was let go, or right beside who stood there: nobody makes room. */
+const near = (got, x, y) => { const [u, v] = String(got).split(',').map(Number); return Math.hypot(u - x, v - y) < 30; };
+const mine = (await at(a, `${C}|Task`)).split(',').map(Number);
+ok('a place is a record of We\'s Placement', await poll(async () => JSON.parse(JSON.stringify(await outside.perspective.modelQuery(uuidOf(C), 'we://Placement', '{}'))).instances.some((r) => Math.abs(Number(r.x) / 9 - mine[0]) < 0.6 && Math.abs(Number(r.y) / 4.5 - mine[1]) < 0.6), 10000), JSON.stringify(await outside.perspective.modelQuery(uuidOf(C), 'we://Placement', '{}')));
+ok('and the other window has it there', await poll(async () => (await at(b, `${C}|Task`)) === mine.join(), 10000) && near(mine.join(), 30, 10), await at(b, `${C}|Task`));
 await put(b, `${C}|Task`, -0.2, 0.2);
-ok('moved by the other, it moves here: one record, not two', (await poll(async () => (await at(a, `${C}|Task`)) === '-20,20', 10000)) && (await outside.perspective.modelQuery(uuidOf(C), 'we://Placement', '{}')).instances.length === 1, [await at(a, `${C}|Task`), (await outside.perspective.modelQuery(uuidOf(C), 'we://Placement', '{}')).instances]);
+ok('moved by the other, it moves here: one record, not two', (await poll(async () => (await at(a, `${C}|Task`)) === (await at(b, `${C}|Task`)), 10000)) && near(await at(a, `${C}|Task`), -20, 20) && (await outside.perspective.modelQuery(uuidOf(C), 'we://Placement', '{}')).instances.length === 1, [await at(a, `${C}|Task`), (await outside.perspective.modelQuery(uuidOf(C), 'we://Placement', '{}')).instances]);
 await a.settle(300);
 await a.shot('08-placed');
 await b.shot('08-placed');
@@ -112,7 +115,7 @@ const left = await a.page.evaluate((l) => window.browser.world.left(l).folded, `
 const same = Object.keys(before).filter((k) => k.includes('@') || after[k]);
 const far = same.filter((k) => after[k]).map((k) => Math.hypot(after[k][0] - before[k][0], after[k][1] - before[k][1]));
 const clash = Object.values(after).flatMap((p, i, l) => l.slice(i + 1).filter((q) => Math.abs(p[0] - q[0]) < (p[2] + q[2]) / 2 - 1e-6 && Math.abs(p[1] - q[1]) < (p[3] + q[3]) / 2 - 1e-6));
-ok('one of them moved, 20 more from another client: the moved one stands, nobody else moved or went, nothing overlaps, and who has no room is counted', Math.abs(after[m][0] - 0.3) < 0.001 && Math.abs(after[m][1] - 0.18) < 0.001 && same.length === Object.keys(before).length && Math.max(...far) < 1e-9 && clash.length === 0 && Object.keys(after).length + left >= Object.keys(before).length + 20 - 1, [after[m], Math.max(...far), clash.length, Object.keys(before).length, Object.keys(after).length, left]);
+ok('one of them moved, 20 more from another client: the moved one stands, nobody else moved or went, nothing overlaps, and who has no room is counted', near(after[m].slice(0, 2).map((v) => v * 100).join(), 30, 18) && Math.hypot(after[m][0] - before[m][0], after[m][1] - before[m][1]) < 1e-9 && same.length === Object.keys(before).length && Math.max(...far) < 1e-9 && clash.length === 0 && Object.keys(after).length + left >= Object.keys(before).length + 20 - 1, [after[m], Math.max(...far), clash.length, Object.keys(before).length, Object.keys(after).length, left]);
 console.log(`     the furthest of the others moved ${(Math.max(...far) / after[m][2]).toFixed(2)} of a card`);
 await a.shot('09-many');
 ok('no errors in the pages', a.errors.length + b.errors.length === 0, [...a.errors, ...b.errors]);

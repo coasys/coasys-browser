@@ -109,6 +109,20 @@ Pictures may come from any address, so a record with a picture tells its server 
 The build for the checks (`scripts/serve.sh`, `VITE_CHECKS=1`, in `web/dist-checks`) is another one: it does not ask, keeps the token
 for the tab, and can be looked into from outside (`window.browser`). `start.sh` serves the build for people.
 
+## Connections
+
+A kind may say that its records connect two others: `CONNECTS ( FROM source, TO target, WORDS label )`, with the names of its fields
+(`vocab.rs`). On AD4M that is read from the anchors of We's `Relationship`. Such a record stands nowhere: `ties.ts` draws it as a line with
+its words and an arrow. The relations a shape declares are drawn too, quietly. Press a line to read it, write its words or take it away.
+Pull the dot at the lower edge of a card to another card, or choose one and press Connect: the relations their shapes have come first, then
+one's own words. Where a space has no kind for that, About says so. `connect.ts` asks the CAN for all of it.
+
+## Moving
+
+Who moves one thing moves that thing and what hangs on it. Nobody else goes anywhere: not in between, not when it is let go, not with the
+next record and not when one comes back. It lands where the hand lets go, or at the nearest place where it covers nobody. How a level stood
+is kept on this device for each size of the window and each way to arrange it. Only Tidy up, or another way to arrange it, lays it out again.
+
 ## Writing, with no form
 
 What can be done comes from the `CAN` of the node, made from the space's shapes and what the caller may do (`web/src/ad4m/can.ts`).

@@ -41,8 +41,10 @@ const b = await person(two, { ...world, token: world.write, query: 'why=1', shot
 
 await a.shot('01-level-0');
 await a.go(`${W}|`);
-ok('a space shows its shapes, the unused ones too, where one can write', (await a.circles(`${W}|`)).map((c) => c.name).join() === 'Call,Comment,Message,Person,Step,Topic,People', await a.circles(`${W}|`));
-ok('and they are drawn', await a.until(() => document.querySelectorAll('.frame.current ~ .frame:not(.far):not(.behind)').length >= 6));
+// Few things are shown as they are, and every kind that can be made is in the tray, used or not.
+await a.until(() => document.querySelectorAll('.tray .kinds button').length === 6);
+ok('a space shows what is in it, and its shapes in the tray, the unused ones too, where one can write', (await a.page.locator('.tray .kinds button').allInnerTexts()).map((s) => s.trim().toLowerCase()).sort().join() === 'call,comment,message,person,step,topic' && (await a.circles(`${W}|`)).some((c) => c.name === 'People') && (await a.circles(`${W}|`)).some((c) => c.form === 'card'), await a.circles(`${W}|`));
+ok('and they are drawn', await a.until(() => document.querySelectorAll('.frame.current ~ .frame.near').length === window.browser.world.links(window.browser.plane.current).length));
 await a.settle();
 await a.shot('02-space-with-chat');
 await a.go(`${W}|`, `${W}|Topic`);

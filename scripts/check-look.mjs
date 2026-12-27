@@ -118,6 +118,22 @@ await p.go('notes|');
 ok('only me', /Only me/.test(await page.locator('.horizon').innerText()));
 await p.go('shelf|');
 ok('read only', /Read only/.test(await page.locator('.horizon').innerText()));
+// ---- one sees at once in which space one is ----
+const ground = () => page.evaluate(() => [...document.querySelectorAll('.of-space')].filter((e) => e.style.opacity !== '0').map((e) => ({ of: e.dataset.space, cover: e.hasAttribute('data-cover'), light: Number(e.style.opacity) })));
+await p.go();
+ok('the first level has the page of the theme behind it, and no space', (await ground()).length === 0, await ground());
+const behind = [];
+for (const way of [['hall|'], ['hall|', 'hall|Task'], ['hall|', 'hall|Task', 'hall|t-tiles'], ['notes|']]) { await p.go(...way); behind.push(...(await ground())); }
+ok('a space brings its own ground, its picture when it has one, which stays with it all the way down and gets dimmer', behind.length === 4 && behind.slice(0, 3).every((g) => g.of === 'hall|' && g.cover) && behind[0].light > behind[1].light && behind[1].light > behind[2].light && behind[3].of === 'notes|' && !behind[3].cover, behind);
+ok('and the bar has its orb and its name on every level', await (async () => { await p.go('hall|', 'hall|Task', 'hall|t-tiles'); return (await page.locator('.bar [data-orb]').count()) === 1 && /Hall roof group/.test(await page.locator('.bar').innerText()); })());
+// It comes in with the camera, not after it.
+await p.go('examples|');
+const early = await page.evaluate(async () => { const { plane } = window.browser; const way = plane.go([...plane.currentPath, 'hall|']); await new Promise((r) => setTimeout(r, 150)); const there = Boolean(document.querySelector('.of-space[data-space="hall|"]')) && plane.moving; await way; return there; });
+ok('it comes in together with the zoom', early);
+// Components tell of keys with events that have no key.
+await page.evaluate(() => { for (const at of [window, document.body]) at.dispatchEvent(new Event('keydown', { bubbles: true, composed: true })); });
+await p.go('shelf|');
+
 ok('the panel is shut at first', await page.locator('.dock').isHidden());
 await p.go('hall|');
 await page.locator('.bar [data-talk]').click();

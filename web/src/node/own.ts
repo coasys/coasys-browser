@@ -121,6 +121,15 @@ async function ai(o: Own): Promise<Row> {
     _idle: !on && plan.models.length > 0 && plan.fits && (!status.installed || plan.models.some((m) => !has.has(m.service))), _ours: on && kept.has('install'), _stopped: status.installed && !on && !running && !starting, _running: running && !on, _installed: status.installed && !on,
   };
 }
+/** Why a download ended, for who wants to go on with it. */
+export function broke(message: string): string {
+  const host = /https?:\/\/([^/\s:]+)/.exec(message)?.[1];
+  const why = /no space left|os error 28/i.test(message) ? 'The disk is full'
+    : /sending request|connect|timed? ?out|dns|reset|decoding response|body/i.test(message) ? `The download broke off${host ? `: ${host} could not be reached` : ''}`
+    : clipped(message.replace(/\.$/, ''));
+  return `${why}. What is here already is kept: press “Download and set up” to go on.`;
+}
+const clipped = (s: string): string => (s.length > 240 ? `${s.slice(0, 240)}…` : s);
 /** The download has an end nobody waits for in a form: how it goes stands in the thing itself. */
 async function install(o: Own, values: Row): Promise<unknown> {
   const wanted = [values.services ?? []].flat().map(String).filter(Boolean);
@@ -132,7 +141,7 @@ async function install(o: Own, values: Row): Promise<unknown> {
   const { id, answer } = o.rpc.begin('ai.localInstall', services.length ? { services } : {});
   o.kept.set('install', id);
   const over = answer.then(() => undefined, (e: RpcError) => {
-    if (e.code !== 499) o.kept.set('problem', e.lost ? 'The node went away while it was downloading. What is here is kept: go on when you like.' : `${e.message.replace(/\.$/, '')}. What was downloaded is kept: press “Download and set up” again to go on.`);
+    if (e.code !== 499) o.kept.set('problem', e.lost ? 'The node went away while it was downloading. What is here is kept: go on when you like.' : broke(e.message));
     return e;
   }).then((e) => (o.kept.delete('install'), o.again('LocalAi'), o.again('Model'), o.again('Standard'), o.again('Endpoint'), e));
   // What is refused at once is said where it was asked.
@@ -202,7 +211,7 @@ export function heard(o: Own, type: string, payload: Row): string | undefined {
   if (type === 'ai-local-progress') {
     const p = payload as unknown as Progress;
     o.kept.set('progress', p);
-    if (p.phase === 'failed' && p.detail) o.kept.set('problem', p.detail);
+    if (p.phase === 'failed' && p.detail) o.kept.set('problem', broke(p.detail));
     if (p.phase === 'done') o.kept.delete('problem');
     return 'LocalAi';
   }

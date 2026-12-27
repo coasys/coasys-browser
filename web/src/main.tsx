@@ -266,8 +266,8 @@ addEventListener('mouseup', (e) => { if (e.button === 3 || e.button === 4) e.pre
 const me = (): { name: string; did: string; hue: number; picture?: string } => {
   const did = (carrier && shown === world && world.me(split(world.node).source)) || '';
   // What the node says of its own agent, then what a space knows.
-  const own = carrier && shown === world ? sheets.open(split(world.node).source, 'Profile/-') : null;
-  if (own && textOf(own, 'name')) return { name: textOf(own, 'name')!, did, hue: hueOf(did || 'me'), picture: textOf(own, 'picture') };
+  const own = carrier && shown === world ? sheets.open(split(world.node).source, '') : null;
+  if (own && textOf(own, 'CALLED')) return { name: textOf(own, 'CALLED')!, did, hue: hueOf(did || 'me'), picture: textOf(own, 'PICTURE') };
   const known = did ? world.known(did) : undefined;
   return { name: known?.name || 'Me', did, hue: hueOf(did || 'me'), picture: known?.picture };
 };

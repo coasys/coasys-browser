@@ -111,6 +111,8 @@ export const PEOPLE = { members: 'neighbourhood.otherAgents', online: 'neighbour
 
 /** The thing of the node that is a space: a new one is made in its group. */
 export const SPACES = 'Perspective';
+/** The thing of the node that says who one is. */
+export const SELF = 'Profile';
 
 export const NODE = said as unknown as { name: string; whatFor: string; keptBy: string; keptWhat: string; inside: Record<string, NounMeta> };
 export const NOUNS = NODE.inside;

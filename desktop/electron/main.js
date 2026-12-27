@@ -8,13 +8,14 @@ import { readFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, protocol, safeStorage, session, shell } from 'electron';
+import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, powerMonitor, protocol, safeStorage, session, shell } from 'electron';
 
 import { freeAt, LITTLE, size } from './care.js';
 import { bring, logs as saveLogs, save } from './copy.js';
 import { ownFolder } from './folder.js';
 import { ask } from './line.js';
 import { keyringOnBus, passphrase } from './key.js';
+import { devices, MAC, macMenu } from './mac.js';
 import { Node } from './node.js';
 import { createIdentity, IDENTITY_PAGE, IDENTITY_SCHEME, identityFile, isIdentityPage } from './we/identityWindow.js';
 import { handleFromWindow } from './we/ipcSender.js';
@@ -95,7 +96,7 @@ function identityWindow({ onClosed }) {
     title: 'Coasys Browser: your identity', icon: packed('icon.png', 'build/icon.png'), width: 520, height: 720, center: true, parent: win, backgroundColor: '#131533',
     webPreferences: { preload: path.join(HERE, 'we', 'identityPreload.cjs'), session: quietSession, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, spellcheck: false, devTools: !app.isPackaged },
   });
-  box.removeMenu();
+  if (!MAC) box.removeMenu();
   box.on('page-title-updated', (e) => e.preventDefault());
   const stay = (e) => isIdentityPage(e.url) || e.preventDefault();
   box.webContents.on('will-navigate', stay);
@@ -144,12 +145,13 @@ const outside = (url) => {
   } catch { /* not an address */ }
 };
 
-function open() {
+/** Once: what the page is served from, and what it may ask the system for. */
+function prepare() {
   const own = session.defaultSession;
   own.protocol.handle('coasys-browser', serve);
   // Camera, microphone and screen for calls, and the clipboard to give an address away: for this page, and no frame in it.
   const may = (what, url) => ['media', 'display-capture', 'clipboard-sanitized-write', 'fullscreen'].includes(what) && ours(String(url ?? ''));
-  own.setPermissionRequestHandler((_c, what, answer, d) => answer(d.isMainFrame !== false && may(what, d.securityOrigin || d.requestingUrl)));
+  own.setPermissionRequestHandler(async (_c, what, answer, d) => answer(d.isMainFrame !== false && may(what, d.securityOrigin || d.requestingUrl) && (what !== 'media' || (await devices(d.mediaTypes, win).catch(() => false)))));
   own.setPermissionCheckHandler((_c, what, from) => may(what, from));
   own.setDisplayMediaRequestHandler(async (request, answer) => {
     if (!request.frame || !ours(request.frame.url)) return answer({});
@@ -160,7 +162,9 @@ function open() {
     const { response } = await dialog.showMessageBox(win, { message: 'What do you want to show?', buttons: [...list.map((s) => s.name.slice(0, 60)), 'Nothing'], cancelId: list.length });
     answer(list[response] ? { video: list[response] } : {});
   }, { useSystemPicker: true });
+}
 
+function open() {
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 380, minHeight: 500, show: false, title: 'Coasys Browser', backgroundColor: '#10132f', autoHideMenuBar: true,
     icon: packed('icon.png', 'build/icon.png'),
@@ -177,9 +181,11 @@ function open() {
   page.on('will-redirect', stay);
   page.on('will-attach-webview', (e) => e.preventDefault());
   win.once('ready-to-show', () => win.show());
-  // Closed by hand is the same as quitting, with the same question.
-  win.on('close', (e) => { if (ending || leaving) return; e.preventDefault(); app.quit(); });
-  win.on('closed', () => { win = undefined; });
+  // Closed by hand is the same as quitting, with the same question. On a Mac the app stays, with its node, until it is quit.
+  win.on('close', (e) => { if (ending || leaving) return; e.preventDefault(); if (MAC) void closeOnly(); else app.quit(); });
+  win.on('closed', () => { win = undefined; held = ''; });
+  // What another device did meanwhile is read when somebody comes back.
+  win.on('focus', () => node.custody() && !identity.window() && void look());
   void win.loadURL(`${ORIGIN}/`);
 }
 
@@ -222,37 +228,51 @@ for (const [channel, f] of [['start', () => identity.start()], ['step', (input) 
 
 // ---- from the first to the last ----
 
-app.on('second-instance', () => win && (win.isMinimized() && win.restore(), win.focus()));
+const come = () => (win ? (win.isMinimized() && win.restore(), win.focus()) : ready && !ending && open());
+let ready = false;
+app.on('second-instance', come);
+app.on('activate', come);
+// The system shuts down or the person logs out: asking or waiting would stop that. The node ends when its pipe closes.
+let shutdown = false;
 app.whenReady().then(() => {
-  Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'editMenu' }, { label: 'View', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'togglefullscreen' }, { type: 'separator' }, { role: 'quit' }] }]));
+  Menu.setApplicationMenu(Menu.buildFromTemplate(MAC ? macMenu(() => win) : [{ role: 'editMenu' }, { label: 'View', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'togglefullscreen' }, { type: 'separator' }, { role: 'quit' }] }]));
+  if (MAC) powerMonitor.on('shutdown', () => { shutdown = true; });
+  prepare();
   open();
+  ready = true;
   watchRoom();
   setInterval(watchRoom, 30_000);
-  // What another device did meanwhile is read when somebody comes back.
-  win.on('focus', () => node.custody() && !identity.window() && void look());
   node.start().catch((e) => console.error(e.message));
 });
-app.on('window-all-closed', () => app.quit());
+app.on('window-all-closed', () => MAC || app.quit());
 let ending = false;
 /** Said yes to, or not to be asked. And what the page says is going on in it. */
 let leaving = false;
 let held = '';
-/** What would be cut off now, in a sentence each. */
+/** What would be cut off with the window, in a sentence each. */
+const inWindow = () => [held, identity.window() && 'The window of your identity is open. The step in it is given up.'].filter(Boolean);
+/** And with the program. */
 async function goingOn() {
-  const out = held ? [held] : [];
-  if (identity.window()) out.push('The window of your identity is open. The step in it is given up.');
+  const out = inWindow();
   if (node.state.phase === 'starting' && node.state.first) out.push('Your agent is being made.');
   if (node.state.phase === 'running' && (await ask(node.access, 'ai.localStatus', {}, 1500).catch(() => null))?.installing) out.push('A model is being downloaded. What is here already is kept, and the download goes on when you ask for it again.');
   return out;
 }
+const sure = async (message, what, yes) => {
+  const box = { type: 'question', message, detail: what.join('\n'), buttons: [yes, 'Stay'], defaultId: 1, cancelId: 1 };
+  return (await (win && !win.isDestroyed() ? dialog.showMessageBox(win, box) : dialog.showMessageBox(box))).response === 0;
+};
+async function closeOnly() {
+  const what = inWindow();
+  if (what.length && !(await sure('Close the window?', what, 'Close'))) return;
+  identity.window()?.destroy();
+  win?.destroy();
+}
 app.on('before-quit', (e) => {
-  if (ending) return;
+  if (ending || shutdown) return;
   e.preventDefault();
   if (!leaving) return void goingOn().then(async (what) => {
-    if (what.length && win && !win.isDestroyed()) {
-      const { response } = await dialog.showMessageBox(win, { type: 'question', message: 'Quit Coasys Browser?', detail: what.join('\n'), buttons: ['Quit', 'Stay'], defaultId: 1, cancelId: 1 });
-      if (response !== 0) return;
-    }
+    if (what.length && (MAC || (win && !win.isDestroyed())) && !(await sure('Quit Coasys Browser?', what, 'Quit'))) return;
     leaving = true;
     app.quit();
   });

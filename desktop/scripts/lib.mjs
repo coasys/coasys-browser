@@ -5,9 +5,9 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 
 const here = path.resolve(import.meta.dirname, '..');
-const { _electron } = createRequire(path.join(here, '../web/package.json'))('playwright');
+const { _electron } = createRequire(path.join(here, '../web/package.json'))(process.env.PLAYWRIGHT ?? 'playwright');
 export const HOME = process.env.TEST_HOME;
-if (!HOME || !/^\/(var\/)?tmp\/./.test(HOME)) throw new Error('TEST_HOME names a throwaway folder below /tmp or /var/tmp');
+if (!HOME || !/^\/(private\/)?(var\/)?tmp\/./.test(HOME)) throw new Error('TEST_HOME names a throwaway folder below /tmp or /var/tmp');
 mkdirSync(HOME, { recursive: true });
 export const FOLDER = path.join(HOME, '.coasys-browser-dev');
 
@@ -23,19 +23,27 @@ export async function launch(more = {}, args = []) {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   return { app, page, errors, at };
 }
+const MAC = process.platform === 'darwin';
+const OURS = /ad4m-executor|ad4m-custody|electron|coasys.browser/i;
 /** Every process that has the throwaway home in its environment or its command line, but for this one. */
 export function left() {
+  // `ps eww` puts the environment behind the command, for processes of the same user.
+  if (MAC) return spawnSync('ps', ['-Aewwo', 'pid=,command='], { encoding: 'utf8', maxBuffer: 1 << 26 }).stdout.split('\n').map((l) => l.trim()).filter((l) => !l.startsWith(`${process.pid} `) && !/ELECTRON_RUN_AS_NODE=/.test(l) && OURS.test(l) && l.includes(HOME)).map((l) => l.slice(0, 260));
   const out = [];
   for (const pid of readdirSync('/proc').filter((p) => /^\d+$/.test(p) && Number(p) !== process.pid)) {
     try {
       const cmd = readFileSync(`/proc/${pid}/cmdline`, 'utf8').replaceAll('\0', ' ');
-      if (/ad4m-executor|ad4m-custody|electron|coasys-browser/i.test(cmd) && !/^\/bin\/bash/.test(cmd) && (cmd.includes(HOME) || readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').some((v) => v.startsWith(`HOME=${HOME}`)))) out.push(`${pid} ${cmd.slice(0, 140)}`);
+      if (OURS.test(cmd) && !/^\/bin\/bash/.test(cmd) && (cmd.includes(HOME) || readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').some((v) => v.startsWith(`HOME=${HOME}`)))) out.push(`${pid} ${cmd.slice(0, 140)}`);
     } catch { /* gone, or somebody else's */ }
   }
   return out;
 }
-/** Where programs of this user listen that do not let others see who they are: the node is one of these. */
-export const listens = () => spawnSync('ss', ['-lntpeH'], { encoding: 'utf8' }).stdout.split('\n').filter((l) => l.includes(`uid:${process.getuid()} `) && !l.includes('users:')).map((l) => l.split(/\s+/)[3]);
+/** The command line of a process, by its parts where the system keeps them apart. */
+export const command = (pid) => (MAC ? spawnSync('ps', ['-wwo', 'command=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim().split(' ') : readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0'));
+/** Where programs of this user listen: on Linux those that do not let others see who they are, and the node is one of these. */
+export const listens = () => (MAC
+  ? spawnSync('/usr/sbin/lsof', ['-nP', '-a', '-u', String(process.getuid()), '-iTCP', '-sTCP:LISTEN', '-Fn'], { encoding: 'utf8' }).stdout.split('\n').filter((l) => l.startsWith('n')).map((l) => l.slice(1))
+  : spawnSync('ss', ['-lntpeH'], { encoding: 'utf8' }).stdout.split('\n').filter((l) => l.includes(`uid:${process.getuid()} `) && !l.includes('users:')).map((l) => l.split(/\s+/)[3]));
 /** Go into the place with this name, as a person does. */
 export async function into(page, name) {
   const box = await page.evaluate((n) => { const f = [...document.querySelectorAll('.frame')].filter((x) => x.querySelector(':scope > .cap, :scope > .face')?.textContent.includes(n)).at(-1); const r = (f?.querySelector('.disc') ?? f?.querySelector('.face'))?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height * 0.2]; }, name);

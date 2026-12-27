@@ -7,6 +7,7 @@
  */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { choose } from './lib.mjs';
 const require = createRequire(new URL('../web/package.json', import.meta.url));
 const { chromium } = require('playwright');
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
@@ -66,7 +67,7 @@ async function open(token, query = '') {
 const host = async (p, noun, title, act, { value, yes = true } = {}) => {
   await p.go(`${N}|`);
   await p.mode('view');
-  await p.page.locator(`.frame.current .sheet nav button[data-go$="|${noun}"]`).click();
+  await choose(p.page, noun);
   await p.page.waitForTimeout(300);
   if (title) await p.page.locator('.frame.current .sheet .thing summary', { hasText: title }).first().click();
   await p.page.locator(`.frame.current .sheet .deeds button[data-act="${act}"]`).first().click();
@@ -178,7 +179,7 @@ await op.page.close();
 const few = await open(world.token);
 await few.go(`${N}|`);
 const some = groups(await few.tree(''));
-ok('the grant sees only what it may read: no languages, no settings', String(some) === 'Perspective,App,Agent,Runtime,Session', some);
+ok('the grant sees only what it may read: no languages, no settings', String(some) === 'Profile,Asking,Perspective,App,Agent,Runtime,Data,Person,Session,Used', some);
 ok('a group it may not read is absent, not an empty one', (await few.tree('Settings')) === '' && (await few.tree('Language')) === '');
 await few.shot('12-node-data-grant');
 ok('the grant gets no action: no CAN on the collection or on a record', actions(await few.tree('Perspective')).length === 0 && !/CAN/.test(await few.tree('Perspective')));

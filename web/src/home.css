@@ -112,6 +112,14 @@
 .land-tag { position: fixed; z-index: 60; translate: -50% -100%; padding: 5px 11px; border-radius: 99px; background: var(--we-role-text); color: var(--we-role-ground); font-weight: 700; font-size: 12.5px; white-space: nowrap; pointer-events: none; }
 .edit.land-ask { position: fixed; z-index: 45; top: auto; translate: none; }
 
+/* What a new place can begin with. */
+.kits { display: grid; gap: 4px; margin: 0 -8px -6px; }
+.edit .kits .kit { display: grid; grid-template-columns: 24px 1fr; gap: 1px 8px; align-items: center; height: auto; padding: 8px 10px; border: 0; border-radius: 10px; background: none; text-align: left; white-space: normal; }
+.edit .kits .kit:hover { background: var(--we-role-surface-raised); }
+.kit we-icon { font-size: 20px; color: var(--we-role-accent-text); }
+.kit b { font-size: 14px; }
+.kit span { grid-column: 2; font-size: 12px; font-weight: 400; color: var(--dim); }
+
 /* ---- the question ---- */
 .land-question { margin: auto; }
 .land-question h3 { margin: 4px 0 8px; font-size: 21px; line-height: 1.2; overflow-wrap: anywhere; }

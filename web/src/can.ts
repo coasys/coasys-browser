@@ -4,7 +4,7 @@
  */
 import { node, part, textOf, type Tree } from './tree';
 
-export interface Param { name: string; label: string; type: string; required: boolean; many: boolean; secret: boolean; hint: string; of: string; /** What the field means outside this shape. */ anchor: string; options: { value: string; label: string }[] }
+export interface Param { name: string; label: string; type: string; required: boolean; many: boolean; secret: boolean; hint: string; of: string; /** What the field means outside this shape. */ anchor: string; options: { value: string; label: string }[]; /** What it begins with. */ now?: string | number | boolean; /** Of a file: `open`, or what one that is written is called. */ file?: string }
 export interface Offered { name: string; label: string; kind: string; params: Param[]; confirm: string; /** It is shown and asked about, and not sent: why. */ held: string; long: boolean; into: string; field: string; is: string[]; /** What the host copies instead of sending something. */ copy: string; hint: string; /** The kind of thing it makes. */ of: string; /** No view may ask for it: why, in a word. */ guard: string; /** The action of the new thing that takes it away again. */ undo: string; /** So many people have to say so, and so many have. */ needs: number; have: number }
 export interface Shut { name: string; label: string; why: string }
 /** `unknown`: the line broke before the answer came. */
@@ -40,6 +40,8 @@ export function offered(node: Tree): Offered[] {
         anchor: textOf(p, 'ANCHOR') ?? '',
         secret: Boolean(part(p, 'SECRET')),
         hint: textOf(p, 'HINT') ?? '',
+        ...(part(p, 'NOW') ? { now: part(p, 'NOW')![1] as string } : {}),
+        ...(part(p, 'FILE') ? { file: textOf(p, 'FILE') } : {}),
         options: (part(p, 'ONE_OF')?.[3] ?? []).map((v) => ({ value: String(v[1]), label: textOf(v, 'LABEL') ?? String(v[1]) })),
       })),
     }));

@@ -348,6 +348,7 @@ ok('what a flag of its start holds is not offered', !held.some((n) => /^(Port|Ap
 await o.go();
 ok('at the start the ways to have a place stand on the land', (await o.page.locator('.land-words [data-make]').allInnerTexts()).join() === 'Join with a link,New shared place,New place, only me', await o.page.locator('.land-words [data-make]').allInnerTexts());
 await o.page.locator('.land-words [data-make=create]').click();
+await o.page.locator('.land-ask [data-kit=""]').click();
 await o.type('Made at level 0');
 ok('a new space is made at the start, and has a place at once', await o.until(() => window.browser.world.links('home').some((l) => window.browser.world.label(l.child).name === 'Made at level 0')));
 await o.settle();
@@ -361,7 +362,7 @@ await o.page.locator('.rim button', { hasText: 'Remove' }).click();
 await o.page.locator('.over .edit button.danger').click();
 ok('and removed after a question', await poll(async () => !(await outside.perspective.all()).some((p) => p.uuid === uuidOf(made))));
 
-ok('no errors in the pages', [...a.errors, ...b.errors, ...c.errors, ...u.errors, ...o.errors].length === 0, [...a.errors, ...b.errors, ...c.errors, ...o.errors]);
+ok('no errors in the pages', [...a.errors, ...b.errors, ...c.errors, ...u.errors, ...o.errors].length === 0, [...a.errors, ...b.errors, ...c.errors, ...u.errors, ...o.errors]);
 const named = {};
 for (const w of a.wire) named[w.type] = (named[w.type] ?? 0) + 1;
 console.log(`     over the line, first window: ${Object.entries(named).map(([k, v]) => `${v} ${k}`).join(', ')}`);

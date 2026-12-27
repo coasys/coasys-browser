@@ -54,6 +54,8 @@ export interface Setting {
   /** Where what is only for me is kept. Without it, it is for as long as the page is there. */
   store?: Pick<Storage, 'getItem' | 'setItem'>;
 }
+/** Something a new space can begin with. `make` ends when it is there. */
+export interface Beginning { key: string; label: string; whatFor: string; hue: number; icon: string; /** Others can be invited from the start. */ share?: boolean; name: string; make(name: string): Promise<void> }
 /** So many things at once, when nothing is said. */
 export const PAGE = 18;
 const KEEP = 'arrange:';
@@ -155,6 +157,8 @@ export class Levels {
   onRefused?: (id: string, values: Record<string, unknown>, params: Param[]) => void;
   /** A level is not there any more, by the hand of who is in it. */
   onGone?: (id: string) => void;
+  /** What a new space can begin with, beside an empty one: set by who can make such a thing. */
+  beginnings: Beginning[] = [];
   press?: (path: string[]) => boolean;
   /** The data of a source changed: labels and children may be others. */
   onChange?: () => void;
@@ -351,6 +355,20 @@ export class Levels {
     const note = [...this.sent].filter(([k, s]) => k.startsWith(`${id}/!make `) && s.refused).map(([, s]) => s.refused).join(' · ');
     return { note, make, say: make.length ? '' : may ? 'Nothing new can be made here' : 'You can only read here' };
   }
+  private beginning(b: Beginning, spot?: LandSpot): Ask {
+    const at = `${this.root}/!make new ${b.key}`;
+    const params: Param[] = [{ name: 'name', label: 'Name', type: 'string', required: true, many: false, secret: false, hint: b.whatFor, of: '', anchor: '', options: [] }];
+    return {
+      id: at, title: b.label, params, now: { name: b.name }, makes: true, picks: () => undefined,
+      send: (values) => {
+        this.wanted = { side: b.share ? 'out' : 'mine', spot, until: Date.now() + 180_000 };
+        const sent: { refused?: string } = {};
+        this.sent.set(at, sent);
+        void b.make(String(values.name)).then(() => this.sent.delete(at), (e: { message?: string }) => { sent.refused = e.message ?? String(e); }).then(this.changed);
+        return undefined;
+      },
+    };
+  }
   /** Whether there is a tray at a level, also before anything of it was asked: the camera has to know it on the way there. */
   hasTray(id: string): boolean {
     const { source, field, make, word } = split(id);
@@ -374,7 +392,7 @@ export class Levels {
     const value = (f: { name: string }) => { const t = seen(f); return !t ? '' : t[0] === 'GROUP' ? t[3].filter((r) => r[0] === 'REF').map((r) => this.nameOf(at.source, String(r[1]))).join(', ') : t[2] ? this.nameOf(at.source, String(t[1])) : plainly(shown(t)); };
     return {
       name: at.name, kind: CORE[d.kind]?.name ?? d.kind, whatFor: d.whatFor, missing: d.missing, guessed: d.guessed,
-      fields: own.map((f) => { const it = `${id}/.${coded(f.name)}`; return { id: it, name: f.name, type: f.type, section: f.section, label: f.label, value: f.type === 'boolean' && value(f) ? (value(f) === 'true' ? 'yes' : 'no') : f.type === 'lines' ? '' : f.type === 'json' ? flat(value(f)) : value(f), whatFor: f.whatFor, restart: f.restart, secret: f.secret, write: Boolean(this.edits(id, f.name)), note: this.noted(it)?.kind ?? '' }; }),
+      fields: own.map((f) => { const it = `${id}/.${coded(f.name)}`; return { id: it, name: f.name, type: f.type, section: f.section, label: f.label, value: f.type === 'boolean' && value(f) ? (value(f) === 'true' ? 'yes' : 'no') : f.type === 'lines' ? ''  : f.type === 'json' ? flat(value(f)) : f.options.find((o) => o.value === value(f))?.label ?? value(f), whatFor: f.whatFor, restart: f.restart, secret: f.secret, write: Boolean(this.edits(id, f.name)), note: this.noted(it)?.kind ?? '' }; }),
       kept: d.kept && { who: CORE[d.kept.by]?.name ?? d.kept.by, what: d.kept.what },
     };
   }
@@ -444,7 +462,7 @@ export class Levels {
   };
   private asking(id: string, source: string, address: string, action: Offered, params: Param[], now: Record<string, unknown> = {}, done?: (id: string) => void): Ask {
     return {
-      id, title: action.label, params, now, confirm: action.confirm, secret: params.some((p) => p.secret), picks: this.picks(source), makes: action.kind === 'create', copy: action.copy, hint: action.hint,
+      id, title: action.label, params, now, confirm: action.confirm, secret: params.some((p) => p.secret), picks: this.picks(source), makes: action.kind === 'create', does: !['edit', 'create'].includes(action.kind), copy: action.copy, hint: action.hint,
       send: (values) => {
         const answer = this.port.send(source, address, action.name, values);
         if (answer[0] !== 'RECEIPT') return refusalText(answer);
@@ -487,7 +505,7 @@ export class Levels {
   /** Everything that can be done with a thing or in a list, but writing its fields: for a page of it. */
   deeds(id: string): (Ask & { danger: boolean })[] {
     const { source, address } = split(id);
-    return this.actionsOf(id).filter((a) => !['edit', 'place', 'put', 'take'].includes(a.kind)).map((a) => ({ ...this.asking(`${id}/!${a.name}`, source, address, a, a.params), danger: a.kind === 'delete' || Boolean(a.confirm) }));
+    return this.actionsOf(id).filter((a) => !['edit', 'place', 'put', 'take'].includes(a.kind)).map((a) => ({ ...this.asking(`${id}/!${a.name}`, source, address, a, a.params, Object.fromEntries(a.params.filter((p) => p.now !== undefined).map((p) => [p.name, p.now]))), danger: a.kind === 'delete' || Boolean(a.confirm) }));
   }
   noteOf = (id: string): string => this.rimNote(id);
   /** What else is offered at the level one is in: on its rim, not as circles. */
@@ -498,6 +516,14 @@ export class Levels {
     const acts = this.actionsOf(id).filter((a) => !PLACED.includes(a.kind));
     const said = (a: Offered) => (a.needs > 1 ? `${a.label} · ${a.have} of ${a.needs}` : a.label);
     return acts.length ? { id, note: this.rimNote(id), acts: acts.map((a) => ({ ...this.asking(`${id}/!${a.name}`, source, address, a, a.params), title: said(a), danger: a.kind === 'delete' || Boolean(a.confirm) })) } : undefined;
+  }
+  /** Where somebody waits for an answer, in the node or beneath it: what to say, and which page has it. */
+  waits(): { say: string; source: string; name: string }[] {
+    return [...(this.beside.length ? [this.beside[0]] : []), ...(this.setting.beneath ?? [])].flatMap((source) => (this.about(source, '')?.inside ?? []).filter((i) => i.urgent).filter((i) => Number(part(this.port.open(source, i.name) ?? HEAD, 'COUNT')?.[1] ?? 0) > 0).map((i) => ({ say: i.urgent!, source, name: i.name })));
+  }
+  /** What was sent and is not answered yet, or was refused: a page that shows it draws again when that is another. */
+  get pending(): string {
+    return JSON.stringify([...this.sent]);
   }
   /** How it went with what was sent from a circle. */
   private noted(id: string): { kind: string; tone: string } | undefined {
@@ -1015,12 +1041,12 @@ export class Levels {
     return a && this.asking(`${id}/!${kind}`, group.source, address, a, a.params, {}, done);
   }
   /** The ways to have one more place, as the node offers them, and on which side of the line each stands. */
-  makes(): { name: string; label: string; side: LandSide; link: boolean; ask(spot?: LandSpot): Ask }[] {
+  makes(): { name: string; label: string; side: LandSide; link: boolean; /** What it can begin with, beside nothing. */ kits: { key: string; label: string; icon: string; whatFor: string; ask(spot?: LandSpot): Ask }[]; ask(spot?: LandSpot): Ask }[] {
     if (!this.origin) return [];
     const { source, address } = split(this.origin);
     return this.actionsOf(this.origin).filter((a) => a.kind === 'create').map((a) => {
       const side: LandSide = a.of === 'NEIGHBOURHOOD' ? 'out' : 'mine';
-      return { name: a.name, label: a.label, side, link: a.params.some((p) => p.name === 'url'), ask: (spot) => {
+      return { name: a.name, label: a.label, side, link: a.params.some((p) => p.name === 'url'), kits: a.params.some((p) => p.name === 'url') ? [] : this.beginnings.filter((b) => Boolean(b.share) === (side === 'out')).map((b) => ({ key: b.key, label: b.label, icon: b.icon, whatFor: b.whatFor, ask: (at?: LandSpot) => this.beginning(b, at) })), ask: (spot) => {
         const it = this.asking(`${this.root}/!make ${a.name}`, source, address, a, this.needed(a.params));
         return { ...it, send: (values) => { const no = it.send(values); if (!no) this.wanted = { side, spot, until: Date.now() + 120_000 }; return no; } };
       } };

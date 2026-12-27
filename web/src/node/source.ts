@@ -14,10 +14,11 @@ import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
 import { may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
-import { type ActionMeta, CALLS, CARRIES, type FieldMeta, NODE, NOUNS, type NounMeta, PEOPLE, RENAME, SHARE, STEP, WRITE } from './description';
+import { type ActionMeta, CALLS, CARRIES, type FieldMeta, NODE, NOUNS, type NounMeta, PEOPLE, RENAME, SELF, SHARE, STEP, WRITE } from './description';
+import { DEEDS, EVENTS, heard, type Own, READS } from './own';
 import { Rpc, type RpcError } from './rpc';
 
-interface Field { name: string; type: string; optional?: boolean; doc?: string; oneOf?: string[] }
+interface Field { name: string; type: string; optional?: boolean; doc?: string; oneOf?: string[]; label?: string; options?: { value: string; label: string }[]; many?: boolean; secret?: boolean; now?: string; file?: string }
 interface TypeInfo { fields?: Field[]; oneOf?: string[]; is?: string; doc?: string }
 const MAP = generated as unknown as { commit: string; methods: Record<string, Method>; types: Record<string, TypeInfo>; events: Record<string, unknown> };
 
@@ -26,6 +27,8 @@ export interface NodeOptions {
   all: boolean;
   /** Also what this caller may not do, with the reason. Without it, that is absent. */
   closed: boolean;
+  /** What the program around this page measures of the node's process. */
+  load?: Own['load'];
 }
 
 type Row = Record<string, unknown>;
@@ -63,6 +66,7 @@ const KINDS: Record<number, string> = { 400: 'invalid', 401: 'not-allowed', 403:
 export const LOST = 'The connection broke: it is not known if this was saved';
 /** An error as the outcome of an action. */
 export const refused = (e: RpcError): Tree => (e.lost ? n('UNKNOWN', null, n('WHAT', LOST)) : refusal(KINDS[e.code] ?? 'unavailable', clip(e.message, 240)));
+const plainId = (id: string): string => (id.length > 48 ? `${id.slice(0, 24)}…${id.slice(-8)}` : id);
 const linksOf = (status?: Row | null): Status[] => ((at(status, 'data.links') ?? []) as { data: Status }[]).map((l) => l.data);
 const SECRET = /pass(phrase|word)|secret|credential|token|private.?key|mnemonic/i;
 
@@ -77,12 +81,16 @@ export class NodeSource implements PageSource {
   /** What the caller may do is another now. */
   onRights?: () => void;
   private asks = 0;
+  private own: Own;
 
   private constructor(readonly rpc: Rpc, readonly caller: Caller, private changed: () => void, private opt: NodeOptions) {
     for (const [name, meta] of Object.entries(NOUNS)) this.nouns.set(name, { name, meta, busy: false, again: false, at: 0 });
-    const live = [...new Set(Object.values(NOUNS).flatMap((m) => m.live ?? []))].filter((e) => e in MAP.events);
-    rpc.on((type) => {
-      for (const noun of this.nouns.values()) if (noun.meta.live?.includes(type) && noun.rows) this.load(noun);
+    this.own = { rpc, kept: new Map(), load: opt.load, again: (name) => { const noun = this.nouns.get(name); if (noun?.rows) this.load(noun); } };
+    const live = [...new Set([...Object.values(NOUNS).flatMap((m) => m.live ?? []), ...EVENTS])].filter((e) => e in MAP.events);
+    rpc.on((type, payload) => {
+      const about = heard(this.own, type, payload);
+      if (about) this.own.again(about);
+      for (const noun of this.nouns.values()) if (noun.meta.live?.includes(type) && noun.name !== about && noun.rows) this.load(noun);
     });
     const watch = () => caller.role !== 'anonymous' && void rpc.call('events.watch', Object.fromEntries(live.map((e) => [e, null]))).catch(() => {});
     watch();
@@ -170,7 +178,7 @@ export class NodeSource implements PageSource {
     if (action[0] !== 'EMIT' || op?.[0] !== 'OP' || op[1] !== 'act') return refusal('not-supported', 'this node takes EMIT ( OP act ( ARG address, ARG action, ARG values ) )');
     const [address, name] = [String(op[3][0]?.[1] ?? ''), String(op[3][1]?.[1] ?? '')];
     const values: Row = {};
-    for (const entry of op[3][2]?.[3][0]?.[3] ?? []) values[String(entry[3][0][1])] = entry[3][1]?.[1];
+    for (const entry of op[3][2]?.[3][0]?.[3] ?? []) values[String(entry[3][0][1])] = entry[3][1]?.[0] === 'LIST' ? entry[3][1][3].map((v) => v[1]) : entry[3][1]?.[1];
     const [nounName, id] = address.split(/\/(.*)/s);
     const noun = this.nouns.get(nounName);
     const row = id === undefined ? undefined : noun && this.rows(noun)?.find((r) => this.idOf(noun, r) === id);
@@ -181,15 +189,19 @@ export class NodeSource implements PageSource {
     // Money and the wallet: shown and asked about, and never sent from here.
     if (offer.meta.held) return refusal('not-supported', `${offer.meta.label}: ${offer.meta.held}`);
     const map = offer.meta.map;
-    const params: Row = offer.idParam && row ? { [offer.idParam]: this.idOf(noun!, row) } : {};
+    const params: Row = { ...offer.meta.fixed, ...(offer.idParam && row ? { [offer.idParam]: this.idOf(noun!, row) } : {}) };
     for (const f of offer.fields) {
-      const v = values[f.name];
+      const had = offer.meta.whole && row && row[f.name] !== null ? row[f.name] : undefined;
+      // Emptied on purpose: who takes several calls is told so.
+      if (offer.meta.by && f.optional && f.name in values && (values[f.name] === '' || values[f.name] === null)) { params[f.name] = f.many ? [] : ''; continue; }
+      const v = f.name in values ? values[f.name] : typeof had === 'object' ? JSON.stringify(had) : had;
       if (map && (v === null || v === '')) (params[map.unset] ??= []) && (params[map.unset] as string[]).push(f.name);
       if (v === undefined || v === null || v === '') {
         if (!f.optional) return refusal('invalid', `${offer.meta.labels?.[f.name] ?? words(f.name)} is needed`);
         continue;
       }
       const type = this.typeOf(f);
+      if (f.many) { params[f.name] = [v].flat(); continue; }
       try {
         params[f.name] = type === 'number' ? Number(v) : type === 'boolean' ? v === true || v === 'true' : type === 'json' ? JSON.parse(String(v)) : v;
       } catch {
@@ -197,9 +209,11 @@ export class NodeSource implements PageSource {
       }
       if (type === 'number' && Number.isNaN(params[f.name])) return refusal('invalid', `${words(f.name)} is not a number`);
     }
+    for (const name of offer.meta.wrap ?? []) if (name in params) params[name] = [params[name]];
     if (map) {
       const set = Object.fromEntries(offer.fields.filter((f) => f.name in params).map((f) => [f.name, params[f.name]]));
       for (const name of Object.keys(set)) delete params[name];
+      this.whole(noun!, row!, set, (params[map.unset] ??= []) as string[]);
       params[map.set] = set;
     }
     if (offer.meta.nest) {
@@ -210,7 +224,7 @@ export class NodeSource implements PageSource {
     const ticket = ++this.ticket;
     this.last.set(address, n('LAST', null, n('ACTION', offer.meta.label), n('TICKET', ticket), n('PENDING')));
     this.log.push({ address });
-    const going = offer.meta.then === 'share' ? this.share(offer.meta.method === SHARE.publish ? { uuid: this.idOf(noun!, row!), name: String(at(row, noun!.meta.title) ?? '') } : { made: this.rpc.call(offer.meta.method, params), name: String(params.name ?? '') }) : this.rpc.call(offer.meta.method, params);
+    const going = offer.meta.then === 'share' ? this.share(offer.meta.method === SHARE.publish ? { uuid: this.idOf(noun!, row!), name: String(at(row, noun!.meta.title) ?? '') } : { made: this.rpc.call(offer.meta.method, params), name: String(params.name ?? '') }) : offer.meta.by ? DEEDS[offer.meta.by](this.own, params, row) : this.rpc.call(offer.meta.method, params);
     void going.then(
       (result) => {
         const no = (offer.meta.refusals && (at(result, offer.meta.refusals) as Row[] | undefined)?.[0]) || undefined;
@@ -249,8 +263,10 @@ export class NodeSource implements PageSource {
   private describe(address: string): Tree {
     if (address === '') {
       const seen = [...this.nouns.values()].filter((x) => this.readable(x));
+      // Who may not read what stands in front of a page finds the rest among the others.
+      const front = (page: string) => [...this.nouns.values()].find((x) => x.meta.page === page);
       return n('DESCRIPTION', '', n('KIND', 'NODE'), n('NAME', NODE.name), n('WHAT_FOR', NODE.whatFor), n('KEPT_BY', NODE.keptBy, n('WHAT', NODE.keptWhat)),
-        ...seen.map(({ name, meta }) => n('INSIDE', null, n('NAME', name), n('KIND', 'GROUP'), n('LABEL', meta.label), n('WHAT_FOR', meta.whatFor), n('SECTION', meta.section), ...(meta.one ? [n('ONE')] : []))));
+        ...seen.map(({ name, meta }) => n('INSIDE', null, n('NAME', name), n('KIND', 'GROUP'), n('LABEL', meta.label), n('WHAT_FOR', meta.whatFor), n('SECTION', meta.section), ...(meta.page && seen.some((x) => x === front(meta.page!)) ? [n('PAGE', meta.page)] : []), ...(meta.urgent ? [n('URGENT', meta.urgent)] : []), ...(meta.one ? [n('ONE')] : []))));
     }
     const [name, id] = address.split(/\/(.*)/s);
     const noun = this.nouns.get(name);
@@ -258,12 +274,12 @@ export class NodeSource implements PageSource {
     const row = noun.meta.one ? noun.rows?.[0] : id === undefined ? undefined : noun.rows?.find((r) => this.idOf(noun, r) === id);
     const known = new Set((at(row, noun.meta.values?.keys) as { key: string }[] | undefined)?.map((k) => k.key));
     const pinned = new Set((at(row, noun.meta.values?.keys) as { key: string; pinned?: string }[] | undefined)?.filter((k) => k.pinned).map((k) => k.key));
-    const fields = Object.entries(noun.meta.fields ?? {}).filter(([k]) => !known.size || known.has(k));
+    const fields = Object.entries(noun.meta.fields ?? {}).filter(([k]) => (!known.size || known.has(k.split('.')[0])) && !noun.meta.fields![k].hide);
     // The executor may know a setting that this description does not: it is there too, with what is known of it.
-    for (const k of known) if (!noun.meta.fields?.[k]) fields.push([k, { type: 'json', restart: true }]);
+    for (const k of known) if (!noun.meta.fields?.[k] && !fields.some(([f]) => f.startsWith(`${k}.`))) fields.push([k, { type: 'json', restart: true }]);
     const kids = [n('KIND', noun.meta.core ?? 'RECORD'), n('NAME', name), n('LABEL', noun.meta.one_label ?? noun.meta.label), n('WHAT_FOR', noun.meta.whatFor),
       ...fields.map(([k, f]) => n('FIELD', null, n('NAME', k), n('LABEL', f.label ?? words(k).toLowerCase()), n('TYPE', f.type ?? 'json'), ...(f.whatFor ? [n('WHAT_FOR', f.whatFor)] : []), ...(f.section ? [n('SECTION', f.section)] : []),
-        ...(f.oneOf ? [n('ONE_OF', null, ...f.oneOf.map((v) => n('VALUE', v)))] : []), ...(f.restart ? [n('RESTART')] : []), ...(f.secret ? [n('SECRET')] : []), ...(pinned.has(k) ? [n('FIXED')] : []))),
+        ...(f.oneOf ? [n('ONE_OF', null, ...f.oneOf.map((v) => n('VALUE', v, ...(f.words?.[v] ? [n('LABEL', f.words[v])] : []))))] : []), ...(f.restart ? [n('RESTART')] : []), ...(f.secret ? [n('SECRET')] : []), ...(pinned.has(k.split('.')[0]) ? [n('FIXED')] : []))),
       ...Object.entries({ ...noun.meta.make, ...noun.meta.item }).map(([k, a]) => n('ACTION', null, n('NAME', k), n('LABEL', a.label), ...(a.confirm ? [n('CONFIRM', a.confirm)] : []), ...(a.held ? [n('HELD', a.held)] : []))),
       ...(noun.meta.missing ?? []).map((m) => n('MISSING', m))];
     return id === undefined ? n('DESCRIPTION', address, n('KIND', 'GROUP'), n('NAME', name), n('LABEL', noun.meta.label), n('WHAT_FOR', noun.meta.whatFor), n('EACH', null, ...kids)) : n('DESCRIPTION', address, ...kids);
@@ -274,6 +290,8 @@ export class NodeSource implements PageSource {
   private node(): Tree {
     const tree = n('NODE', this.rpc.url, n('NAME', NODE.name), n('ADDRESS', this.rpc.url), n('asking', this.caller.role));
     if (this.caller.did) tree[3].push(n('agent', this.caller.did), n('ME', this.caller.did));
+    const me = this.nouns.get(SELF)?.rows?.[0];
+    if (me?.name) tree[3].push(n('CALLED', String(me.name)), ...(me.picture ? [n('PICTURE', String(me.picture))] : []));
     if (unknown(this.caller)) tree[3].push(n('writing', UNKNOWN));
     let pending = false;
     for (const noun of this.nouns.values()) {
@@ -304,7 +322,7 @@ export class NodeSource implements PageSource {
     if (from !== undefined) tree[3].push(n('FROM', from));
     if (left.length) tree[3].push(n('LEFT', null, ...left.map((w) => n('VALUE', w))));
     if (!rows && !noun.refusal) tree[3].push(n('PENDING'));
-    const can = this.can(noun.name, this.offers(noun));
+    const can = this.can(noun, noun.name, this.offers(noun));
     if (can) tree[3].push(can);
     const done = this.last.get(noun.name);
     if (done) tree[3].push(done);
@@ -316,16 +334,17 @@ export class NodeSource implements PageSource {
     const address = `${noun.name}/${this.idOf(noun, row)}`;
     const tree = n('RECORD', address, n('OF', noun.name));
     const title = at(row, noun.meta.title);
-    tree[3].push(n('NAME', title === undefined || title === null ? noun.meta.label : String(title)));
+    tree[3].push(n('NAME', title === undefined || title === null || title === '' ? (noun.meta.one ? noun.meta.label : plainId(this.idOf(noun, row))) : String(title)));
     const fields = noun.meta.values;
-    for (const [key, value] of Object.entries(fields ? { ...(at(row, fields.values) as Row), ...Object.fromEntries(Object.entries(row).filter(([k]) => k !== fields.values && k !== fields.keys)) } : row)) {
+    for (const [key, value] of Object.entries(fields ? { ...(at(row, fields.values) as Row), ...Object.fromEntries(Object.entries(row).filter(([k]) => k !== fields.values && k !== fields.keys)), ...Object.fromEntries(Object.keys(noun.meta.fields ?? {}).filter((k) => k.includes('.')).map((k) => [k, at(at(row, fields.values), k)])) } : row)) {
+      if (key.startsWith('_') || noun.meta.fields?.[key]?.hide) continue;
       if (value === null || value === undefined || value === '') continue;
       if (noun.meta.fields?.[key]?.secret) { tree[3].push(n(key, 'hidden')); continue; }
       if (Array.isArray(value) && value.every((v) => typeof v !== 'object')) tree[3].push(n(key, null, ...value.map((v) => n('VALUE', v as Tree[1]))));
       else if (typeof value === 'object') tree[3].push(n(key, clip(JSON.stringify(value), 4000)));
       else tree[3].push(n(key, value as Tree[1]));
     }
-    const can = this.can(address, this.offers(noun, row), String(title ?? ''));
+    const can = this.can(noun, address, this.offers(noun, row), String(title ?? ''), row);
     if (can) tree[3].push(can);
     const done = this.last.get(address);
     if (done) tree[3].push(done);
@@ -347,10 +366,11 @@ export class NodeSource implements PageSource {
       // The node may be older or newer than the description.
       if (!method) return { name, meta, verdict: { open: false, kind: 'not-supported', what: 'this node has no such call' }, fields: [] };
       const outer = MAP.types[method.params]?.fields ?? [];
-      const all = meta.nest ? [...outer.filter((f) => f.name !== meta.nest), ...(MAP.types[outer.find((f) => f.name === meta.nest)?.type ?? '']?.fields ?? [])] : outer;
+      const all = meta.params ? meta.params.map((p): Field => ({ name: p.name, type: p.type, optional: p.optional, doc: p.whatFor, label: p.label, options: p.oneOf, many: p.many, secret: p.secret, now: p.now, file: p.file })) : meta.nest ? [...outer.filter((f) => f.name !== meta.nest), ...(MAP.types[outer.find((f) => f.name === meta.nest)?.type ?? '']?.fields ?? [])] : outer;
       const named = method.guard.kind === 'Owns' ? method.guard.id! : noun.meta.id;
-      const idParam = row && !noun.meta.one ? all.find((f) => named?.split(' or ').includes(f.name))?.name : undefined;
-      const fields = meta.map ? this.keys(noun, row!, meta.map) : all.filter((f) => f.name !== idParam);
+      const idParam = row && !noun.meta.one ? (meta.idParam ?? (meta.by ? undefined : all.find((f) => named?.split(' or ').includes(f.name))?.name)) : undefined;
+      const own = meta.map ? this.keys(noun, row!, meta.map) : all.filter((f) => f.name !== idParam && !(f.name in (meta.fixed ?? {})));
+      const fields = meta.wrap ? own.map((f) => (meta.wrap!.includes(f.name) ? { ...f, type: 'string' } : f)) : own;
       let verdict = may(meta.method, method, this.caller, row && !noun.meta.one ? this.idOf(noun, row) : undefined);
       if (verdict.open && meta.needs && !row?.[meta.needs.field]) verdict = { open: false, kind: 'wrong-state', what: meta.needs.why };
       if (verdict.open && meta.unless && row?.[meta.unless.field]) verdict = { open: false, kind: 'wrong-state', what: meta.unless.why };
@@ -359,7 +379,7 @@ export class NodeSource implements PageSource {
         for (const m of Object.values(SHARE)) if (verdict.open) verdict = MAP.methods[m] ? may(m, MAP.methods[m], this.caller, row && m === SHARE.publish ? this.idOf(noun, row) : undefined) : { open: false, kind: 'not-supported', what: 'this node has no such call' };
         return { name, meta, method, idParam: undefined, verdict, fields: row ? [] : fields };
       }
-      if (verdict.open && row && !noun.meta.one && !idParam) verdict = { open: false, kind: 'not-supported', what: `where its address goes is not a plain field (${named})` };
+      if (verdict.open && row && !noun.meta.one && !idParam && !meta.same && !meta.by) verdict = { open: false, kind: 'not-supported', what: `where its address goes is not a plain field (${named})` };
       return { name, meta, method, idParam, verdict, fields };
     });
   }
@@ -367,11 +387,31 @@ export class NodeSource implements PageSource {
   /** The fields the executor says there are, but those that a flag of its start holds or only its own machine may write. */
   private keys(noun: Noun, row: Row, map: NonNullable<ActionMeta['map']>): Field[] {
     const here = this.caller.local && ['credential', 'loopback'].includes(this.caller.operatorSource ?? '');
+    const parts = Object.keys(noun.meta.fields ?? {}).filter((k) => k.includes('.'));
     return ((at(row, noun.meta.values?.keys) ?? []) as { key: string; class: string; pinned?: string }[])
       .filter((k) => !k.pinned && (k.class !== 'machine' || here))
+      .flatMap((k) => { const own = parts.filter((p) => p.startsWith(`${k.key}.`)); return own.length ? own.map((key) => ({ ...k, key })) : [k]; })
       .map((k) => { const f: FieldMeta = noun.meta.fields?.[k.key] ?? {}; return { name: k.key, type: f.type ?? 'json', optional: true, doc: map.hint, oneOf: f.oneOf }; });
   }
+  /** A part of a setting is written with all that is around it: the executor takes the setting whole. */
+  private whole(noun: Noun, row: Row, set: Row, unset: string[]): void {
+    const parts = [...Object.keys(set), ...unset].filter((k) => k.includes('.'));
+    for (const name of parts) {
+      const [root, ...way] = name.split('.');
+      const had = set[root] ?? at(at(row, noun.meta.values?.values), root);
+      const all = structuredClone({ ...noun.meta.fields?.[name]?.base, ...((had as Row | undefined) ?? {}) });
+      let to: Row = all;
+      for (const step of way.slice(0, -1)) to = (to[step] ??= {}) as Row;
+      if (name in set) to[way.at(-1)!] = set[name];
+      else delete to[way.at(-1)!];
+      delete set[name];
+      set[root] = all;
+    }
+    for (const name of parts) if (unset.includes(name)) unset.splice(unset.indexOf(name), 1);
+  }
   private typeOf(f: Field): string {
+    if (f.options) return 'choice';
+    if (['file', 'picture'].includes(f.type)) return f.type;
     if (f.oneOf) return 'choice';
     const type = f.type.replace(/ \| null$/, '');
     if (['string', 'boolean', 'number'].includes(type)) return type;
@@ -379,7 +419,7 @@ export class NodeSource implements PageSource {
     return MAP.types[type]?.oneOf ? 'choice' : 'json';
   }
 
-  private can(address: string, offers: Offer[], title = ''): Tree | undefined {
+  private can(noun: Noun, address: string, offers: Offer[], title = '', row?: Row): Tree | undefined {
     const tree: Tree = ['CAN', address, true, []];
     for (const o of offers) {
       const head = [n('NAME', o.name), n('KIND', o.meta.kind), n('LABEL', o.meta.label)];
@@ -390,11 +430,14 @@ export class NodeSource implements PageSource {
       const params = o.fields.map((f) => {
         const type = this.typeOf(f);
         const list = o.meta.lists?.[f.name];
-        const p = n('PARAM', null, n('NAME', f.name), n('TYPE', list ? 'ref' : type), n('LABEL', o.meta.labels?.[f.name] ?? words(f.name)), ...(list ? [n('OF', list)] : []));
+        const p = n('PARAM', null, n('NAME', f.name), n('TYPE', list ? 'ref' : type), n('LABEL', o.meta.labels?.[f.name] ?? f.label ?? words(f.name)), ...(f.file ? [n('FILE', f.file)] : []), ...(f.many ? [n('MANY')] : []), ...(list ? [n('OF', list)] : []));
         if (!f.optional) p[3].push(n('REQUIRED'));
-        if (o.meta.secret?.includes(f.name) || SECRET.test(f.name)) p[3].push(n('SECRET'));
+        if (f.secret || o.meta.secret?.includes(f.name) || SECRET.test(f.name)) p[3].push(n('SECRET'));
+        if (f.now !== undefined) p[3].push(n('NOW', f.now));
+        if (o.meta.same?.includes(f.name) && row && typeof row[f.name] !== 'object' && row[f.name] !== undefined) p[3].push(n('NOW', row[f.name] as Tree[1]));
         if (f.doc) p[3].push(n('HINT', clip(f.doc, 200)));
-        if (type === 'choice') p[3].push(n('ONE_OF', null, ...(f.oneOf ?? MAP.types[f.type.replace(/ \| null$/, '')].oneOf!).map((v) => n('VALUE', v))));
+        if (f.options) p[3].push(n('ONE_OF', null, ...f.options.map((v) => n('VALUE', v.value, n('LABEL', v.label)))));
+        else if (type === 'choice') p[3].push(n('ONE_OF', null, ...(f.oneOf ?? MAP.types[f.type.replace(/ \| null$/, '')].oneOf!).map((v) => { const word = noun.meta.fields?.[f.name]?.words?.[v]; return n('VALUE', v, ...(word ? [n('LABEL', word)] : [])); })));
         if (type === 'json') p[3].push(n('HINT', clip(`JSON: ${f.type}`, 120)));
         return p;
       });
@@ -427,11 +470,19 @@ export class NodeSource implements PageSource {
 
   /** The answer of the call for a thing, and of those whose answers belong to it. One of these that fails says so in its field. */
   private async read(noun: Noun): Promise<unknown> {
-    const { read, params, also } = noun.meta;
-    const main = this.rpc.call(read, params);
+    const { read, params, also, by } = noun.meta;
+    if (by) return READS[by](this.own);
+    const main = this.rpc.call(read, params).then((v) => {
+      const { plain, pick } = noun.meta;
+      if (pick) return { [pick.as]: at(v, pick.at) };
+      if (plain && Array.isArray(v)) return v.map((x) => ({ [plain]: x as unknown }));
+      return plain ? { [plain]: v } : v;
+    });
     if (!also) return main;
-    const rest = Object.entries(also).filter(([, m]) => MAP.methods[m] && may(m, MAP.methods[m], this.caller).open);
-    const got = await Promise.all(rest.map(async ([k, m]) => [k, await this.rpc.call(m).then((v) => v, (e: RpcError) => `not known: ${clip(e.message, 160)}`)]));
+    // It may be refused while the others are still asked: that is heard below.
+    main.catch(() => {});
+    const rest = Object.entries(also).map(([k, m]) => [k, typeof m === 'string' ? { method: m, params: undefined, at: undefined } : m] as const).filter(([, m]) => MAP.methods[m.method] && may(m.method, MAP.methods[m.method], this.caller).open);
+    const got = await Promise.all(rest.map(async ([k, m]) => [k, await this.rpc.call(m.method, m.params).then((v) => (m.at ? at(v, m.at) : v), (e: RpcError) => `not known: ${clip(e.message, 160)}`)]));
     return { ...((await main) as Row), ...Object.fromEntries(got) };
   }
 
@@ -449,7 +500,7 @@ export class NodeSource implements PageSource {
         (result) => {
           const before = new Set(noun.rows?.map((r) => this.idOf(noun, r)));
           noun.at = Date.now();
-          noun.rows = noun.meta.one ? [result as Row] : (result as Row[]);
+          noun.rows = noun.meta.one ? [result as Row] : (result as Row[]).filter((r) => { const of = noun.meta.owners && (r[noun.meta.owners] as string[] | null); return !of || !of.length || of.includes(this.caller.did ?? ''); });
           noun.refusal = undefined;
           for (const r of noun.rows) before.delete(this.idOf(noun, r)), this.log.push({ address: `${noun.name}/${this.idOf(noun, r)}` });
           for (const id of before) this.log.push({ address: `${noun.name}/${id}`, gone: noun.name });
@@ -472,7 +523,7 @@ export class NodeSource implements PageSource {
 
   private done(address: string, offer: Offer, ticket: number, outcome: Tree, result?: unknown): void {
     const tree = n('LAST', null, n('ACTION', offer.meta.label), n('TICKET', ticket), outcome);
-    if (result !== undefined && typeof result !== 'boolean') tree[3].push(n('RESULT', clip(typeof result === 'string' ? result : JSON.stringify(result), 300)));
+    if (result !== undefined && typeof result !== 'boolean') tree[3].push(n('RESULT', clip(typeof result === 'string' ? result : JSON.stringify(result), 2000)));
     this.last.set(address, tree);
     this.log.push({ address, last: tree }, { address });
     // Whatever it did, the lists may be others now.

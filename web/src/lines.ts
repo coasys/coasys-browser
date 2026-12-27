@@ -5,6 +5,7 @@ export class Lines {
   readonly el = el('div', 'lines');
   private find = el('input');
   private follow = el('input');
+  private level = el('select');
   private box = el('pre');
   private count = el('span', 'what');
   private all: string[] = [];
@@ -16,6 +17,9 @@ export class Lines {
     this.follow.type = 'checkbox';
     this.follow.checked = true;
     this.follow.onchange = () => this.draw();
+    this.level.setAttribute('aria-label', 'How bad');
+    for (const [value, text] of [['', 'All lines'], ['warn', 'Warnings and errors'], ['error', 'Errors only']]) { const o = el('option', '', text); o.value = value; this.level.append(o); }
+    this.level.onchange = () => this.draw();
     const label = el('label', '', 'Follow');
     label.prepend(this.follow);
     const copy = el('button', '', 'Copy');
@@ -24,7 +28,7 @@ export class Lines {
     // Who reads further up does not want to be taken away from there.
     this.box.onscroll = () => (this.follow.checked = this.box.scrollTop + this.box.clientHeight >= this.box.scrollHeight - 4);
     const head = el('div', 'head');
-    head.append(this.find, label, copy, this.count);
+    head.append(this.find, this.level, label, copy, this.count);
     this.el.append(head, this.box);
   }
   set(lines: string[]): void {
@@ -34,7 +38,8 @@ export class Lines {
   }
   private shown(): string[] {
     const w = this.find.value.toLowerCase();
-    return w ? this.all.filter((l) => l.toLowerCase().includes(w)) : this.all;
+    const bad = { warn: /\b(WARN|ERROR)/, error: /\bERROR/ }[this.level.value];
+    return w || bad ? this.all.filter((l) => l.toLowerCase().includes(w) && (!bad || bad.test(l))) : this.all;
   }
   private draw(): void {
     const shown = this.shown();

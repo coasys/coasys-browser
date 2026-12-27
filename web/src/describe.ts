@@ -25,6 +25,8 @@ export interface Field {
   /** What belongs together is shown together. */
   section: string;
   options: { value: string; label: string }[];
+  /** The kind puts it into a row of its own accord: 1 is the first. */
+  column?: number;
 }
 export interface Inside { name: string; label: string; kind: string; whatFor: string; colour?: number; icon?: string; section: string; /** There is one, and not a list. */ one: boolean }
 export interface Deed { name: string; label: string; whatFor: string; confirm: string; held: string }
@@ -67,6 +69,7 @@ export function fieldOf(f: Tree): Field {
     name, label: textOf(f, 'LABEL') ?? words(name).toLowerCase(), type: textOf(f, 'TYPE') ?? 'string', whatFor: textOf(f, 'WHAT_FOR') ?? text(f, 'HINT'), of: text(f, 'OF'),
     required: has('REQUIRED'), many: has('MANY'), secret: has('SECRET'), restart: has('RESTART'), fixed: has('FIXED'), section: text(f, 'SECTION'),
     options: (part(f, 'ONE_OF')?.[3] ?? []).map((v) => ({ value: String(v[1]), label: textOf(v, 'LABEL') ?? String(v[1]) })),
+    ...(number(f, 'COLUMN') ? { column: number(f, 'COLUMN') } : {}),
   };
 }
 

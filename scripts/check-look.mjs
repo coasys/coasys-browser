@@ -10,7 +10,11 @@ import { written } from './written.mjs';
 const { ok, end } = counter();
 const shots = process.argv[2];
 const browser = await launch();
-const open = async (size, colorScheme, name, more = {}) => person(await browser.newContext({ viewport: size, colorScheme, ...more }), { shots, name, shut: true });
+const open = async (size, colorScheme, name, { look, ...more } = {}) => {
+  const context = await browser.newContext({ viewport: size, colorScheme, ...more });
+  if (look) await context.addInitScript((l) => localStorage.getItem('look') === null ? localStorage.setItem('look', l) : 0, look);
+  return person(context, { shots, name, shut: true });
+};
 const BIG = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 
@@ -20,9 +24,9 @@ const SCREENS = {
   notes: ['notes|'], notesIn: ['notes|', 'notes|Note'], library: ['shelf|', 'shelf|Book'], words: ['hall|', 'hall|/?'], node: ['node|'],
 };
 let count = 0;
-for (const [scheme, size, name] of [['dark', BIG, 'dusk'], ['light', BIG, 'day'], ['dark', PHONE, 'phone-dusk'], ['light', PHONE, 'phone-day']]) {
-  const p = await open(size, scheme, `${name}-`);
-  if (name === 'dusk' || name === 'day') ok(`${name}: the look follows the system`, (await p.page.evaluate(() => document.documentElement.dataset.look)) === name);
+for (const [scheme, size, name] of [['dark', BIG, 'dark'], ['light', BIG, 'light'], ['dark', PHONE, 'phone-dark'], ['light', PHONE, 'phone-light']]) {
+  const p = await open(size, scheme, `${name}-`, { look: 'system' });
+  if (size === BIG) ok(`${name}: the look can follow the system`, (await p.page.evaluate(() => document.documentElement.dataset.look)) === `glow-${name}`);
   const small = [];
   const pale = [];
   for (const [screen, path] of Object.entries(SCREENS)) {
@@ -42,7 +46,8 @@ for (const [scheme, size, name] of [['dark', BIG, 'dusk'], ['light', BIG, 'day']
 }
 console.log(`     ${count} texts measured`);
 
-const p = await open(BIG, 'dark', 'use-');
+const p = await open(BIG, 'light', 'use-');
+ok('without a choice it is Glow, dark, whatever the system says', (await p.page.evaluate(() => document.documentElement.dataset.look)) === 'glow-dark');
 const { page } = p;
 const shown = () => page.evaluate(() => [...document.querySelectorAll('.frame')].filter((f) => { const d = f.querySelector('.disc'); const s = getComputedStyle(d); return getComputedStyle(f).visibility !== 'hidden' && Number(s.opacity) > 0.05; }).map((f) => f.dataset.path.split('/').at(-1)));
 
@@ -71,12 +76,12 @@ await p.settle(400);
 
 // ---- a choice of the look ----
 await page.locator('.bar [data-me]').click();
-await page.locator('.mine [data-look=day]').click();
-ok('Day can be chosen, whatever the system says', (await page.evaluate(() => document.documentElement.dataset.look)) === 'day');
+await page.locator('.mine [data-look=glow-light]').click();
+ok('the light side can be chosen', (await page.evaluate(() => document.documentElement.dataset.look)) === 'glow-light');
 await page.locator('.mine .shut').click();
 await page.reload();
 await p.settle(800);
-ok('and it is so the next time', (await page.evaluate(() => document.documentElement.dataset.look)) === 'day');
+ok('and it is so the next time', (await page.evaluate(() => document.documentElement.dataset.look)) === 'glow-light');
 await page.locator('.bar [data-me]').click();
 await page.locator('.mine [data-look=system]').click();
 await page.locator('.mine .shut').click();

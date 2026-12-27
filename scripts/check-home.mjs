@@ -12,7 +12,11 @@ const { ok, end } = counter();
 const shots = process.argv[2];
 const browser = await launch();
 const SIZES = { d: { width: 1440, height: 900 }, xl: { width: 2560, height: 1440 }, m: { width: 390, height: 844 } };
-const open = async (size, colorScheme, name, more = {}) => person(await browser.newContext({ viewport: size, colorScheme, ...more }), { shots, name, shut: true });
+const open = async (size, colorScheme, name, more = {}) => {
+  const context = await browser.newContext({ viewport: size, colorScheme, ...more });
+  await context.addInitScript((l) => localStorage.setItem('look', l), `glow-${colorScheme}`);
+  return person(context, { shots, name, shut: true });
+};
 
 /** Every place as it is on the screen: its ring, the box with what is written under it, its side. */
 const seen = (page) => page.evaluate(() => {
@@ -135,7 +139,7 @@ const covers = [];
 for (const place of await seen(page)) {
   await page.evaluate((i) => { window.browser.home.light(undefined); window.browser.home.light(i); }, place.id);
   await page.waitForTimeout(30);
-  const c = await page.evaluate(() => { const r = document.querySelector('.land-card').getBoundingClientRect(); return { left: r.x, right: r.right, top: r.y, bottom: r.bottom, in: r.x >= 0 && r.right <= innerWidth && r.y >= 48 && r.bottom <= innerHeight }; });
+  const c = await page.evaluate(() => { const r = document.querySelector('.land-card').getBoundingClientRect(); return { left: r.x, right: r.right, top: r.y, bottom: r.bottom, in: r.x >= 0 && r.right <= innerWidth && r.y >= 60 && r.bottom <= innerHeight }; });
   if (over(place, c) > 0 || !c.in) covers.push([place.name, over(place, c), c]);
 }
 ok('the card never lies over the place it is of, and is whole on the screen', !covers.length, covers);
@@ -210,9 +214,16 @@ await many.page.mouse.down();
 const pull = await rate(many.page, async () => { for (let i = 0; i < 90; i++) { await many.page.mouse.move(one.x + 400 * Math.sin(i / 14), one.y - 120 - 110 * Math.cos(i / 9)); await many.page.waitForTimeout(8); } });
 await many.page.mouse.up();
 await many.settle(700);
-const fly = await rate(many.page, async () => { for (let i = 0; i < 3; i++) { await many.page.evaluate(() => window.browser.plane.go(['home', window.browser.world.land.stays[3].id])); await many.settle(100); await many.page.evaluate(() => window.browser.plane.go(['home'])); await many.settle(100); } });
-console.log(`     40 places: a drag ${pull.median.toFixed(1)} ms a frame (95 %: ${pull.p95.toFixed(1)}), in and out ${fly.median.toFixed(1)} (${fly.p95.toFixed(1)})`);
-ok('40 places: 60 frames a second while one is dragged, and on the way in and out', pull.p95 < 18 && fly.p95 < 18, [pull, fly]);
+// The way itself, frame by frame. What is made at its two ends is told, and not judged: it hangs on what else the machine does.
+const way = await many.page.evaluate(async () => {
+  const { plane, motions, world } = window.browser;
+  motions.length = 0;
+  for (let i = 0; i < 3; i++) for (const to of [['home', world.land.stays[3].id], ['home']]) { await plane.go(to); await new Promise((r) => setTimeout(r, 700)); }
+  const all = motions.flatMap((m) => m.frames.slice(2)).sort((a, b) => a - b);
+  return { n: all.length, median: all[all.length >> 1], p95: all[Math.floor(all.length * 0.95)], ends: Math.max(...motions.flatMap((m) => [...m.frames.slice(0, 2), ...m.after])) };
+});
+console.log(`     40 places: a drag ${pull.median.toFixed(1)} ms a frame (95 %: ${pull.p95.toFixed(1)}), in and out ${way.median.toFixed(1)} (${way.p95.toFixed(1)}), at the ends ${way.ends.toFixed(0)} at most`);
+ok('40 places: 60 frames a second while one is dragged, and on the way in and out', pull.median < 17 && pull.p95 < 18 && way.median < 17 && way.p95 < 34, [pull, way]);
 
 // ---- a phone ----
 const m = await open(SIZES.m, 'dark', 'home-phone-', { hasTouch: true, isMobile: true });

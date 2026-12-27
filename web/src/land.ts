@@ -38,16 +38,21 @@ const nextRow = (d0: number, phone: boolean, f: number): number => (phone ? 158 
 
 /** `mine` and `out`: how many there are. With more of them the land goes on, and one scrolls: nothing gets smaller. */
 export function shoreOf(v: Window, mine: number, out: number): Shore {
+  // Before the land goes on beyond the window everything is a little smaller, if that is enough.
+  if (v.w >= PHONE) for (const less of [1, 0.95, 0.9, 0.86]) { const s = shape(v, mine, out, less); if (s.h - s.view < 1) return s; }
+  return shape(v, mine, out, 1);
+}
+function shape(v: Window, mine: number, out: number, less: number): Shore {
   const phone = v.w < PHONE;
   const k = phone ? 1 : Math.min(v.w / 1440, v.h / 840) ** 0.8;
-  const d0 = phone ? 84 : Math.max(76, 118 * k);
+  const d0 = phone ? 84 : Math.max(76, 118 * k * less);
   const f = phone ? 1 : Math.min(1.3, Math.max(1, Math.sqrt(k)));
   const rows = Math.max(phone ? 2 : 1, Math.ceil(mine / rowOf(v.w, phone, mine, d0, f)));
-  const need = firstRow(d0, phone) + (rows - 1) * nextRow(d0, phone, f) + d0 * 0.54 + (phone ? 55 : 86 * f) + 44 * f;
+  const need = firstRow(d0, phone) + (rows - 1) * nextRow(d0, phone, f) + d0 * 0.54 + (phone ? 55 : 86 * f) + 44 * f + (phone ? 7 : v.h * 0.024);
   const ground = Math.max(v.h * (phone ? 0.44 : 0.34), need);
   const at = (beyond: number): Shore => ({ w: v.w, h: ground + beyond, view: v.h, phone, f, d0, horizon: phone ? 44 : Math.max(44, v.h * 0.057), line: beyond, bow: phone ? 7 : v.h * 0.024, ground });
   let beyond = Math.max(160, v.h - ground);
-  for (let i = 0; i < 80 && rowsOf(at(beyond), out).length < out; i++) beyond += v.h * 0.25;
+  for (let i = 0; i < 80 && rowsOf(at(beyond), out + 3).length < out + (phone ? 3 : 0); i++) beyond += v.h * 0.25;
   return at(beyond);
 }
 
@@ -73,7 +78,7 @@ export function boxOf(s: Shore, spot: Spot, state = false): Box {
   const d = sizeAt(s, spot.t);
   const tier = tierOf(s, d);
   const w = tier === 'near' ? Math.max(s.phone ? 112 : 140 * s.f, d * (spot.t < 0 ? 1.18 : 1.45)) : tier === 'mid' ? Math.max(s.phone ? 90 : 108 * s.f, d * 1.6) : s.phone ? 88 : 122 * s.f;
-  const under = (tier === 'near' ? (s.phone ? 44 : 72) : tier === 'mid' ? 38 : state ? 33 : 19) * s.f + (tier === 'far' ? 4 : 7);
+  const under = (tier === 'near' ? (s.phone ? 44 : 72) : tier === 'mid' ? 40 : state ? 36 : 20) * s.f + (tier === 'far' ? 4 : 7);
   return { x, y, d, tier, w, left: x - Math.max(w, d) / 2, right: x + Math.max(w, d) / 2, top: y - d / 2 - 4, bottom: y + d / 2 + under };
 }
 const hit = (a: Rect, b: Rect): boolean => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
@@ -81,7 +86,7 @@ const hit = (a: Rect, b: Rect): boolean => a.left < b.right && b.left < a.right 
 export const overlap = (a: Rect, b: Rect): number => (hit(a, b) ? Math.min(a.right - b.left, b.right - a.left, a.bottom - b.top, b.bottom - a.top) : 0);
 
 /** What stands in the land and is no place: the two words at the left end of the line, the buttons at its right end, the node. */
-export function fixed(s: Shore): Record<'out' | 'mine' | 'make' | 'join' | 'node', Rect> {
+export function fixed(s: Shore): Record<'out' | 'mine' | 'make' | 'join' | 'node' | 'door', Rect> {
   const [l, r] = [lineAt(s, 24), lineAt(s, s.w - 24)];
   const right = s.w - (s.phone ? 10 : 20);
   return {
@@ -90,6 +95,8 @@ export function fixed(s: Shore): Record<'out' | 'mine' | 'make' | 'join' | 'node
     join: { left: right - (s.phone ? 190 : 340 * s.f), right, top: r - 14 - 38 * s.f, bottom: r - 4 },
     make: { left: right - (s.phone ? 118 : 200 * s.f), right, top: r + 8, bottom: r + 16 + 38 * s.f },
     node: { left: 8, right: s.phone ? 250 : 20 + 330 * s.f, top: s.h - 14 - 34 * s.f, bottom: s.h },
+    // The way to connect, at the lower right end. On a phone the node has it.
+    door: s.phone ? { left: 0, right: 0, top: 0, bottom: 0 } : { left: s.w - 290, right: s.w, top: s.h - 62, bottom: s.h },
   };
 }
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { boxOf, fixed, free, held, lineAt, overlap, type Shore, shoreOf, sideOf, type Spot, spotAt, type Stay, step, settle, xy } from '../src/land';
 
-const WINDOWS = { phone: { w: 390, h: 800 }, wide: { w: 1440, h: 852 }, big: { w: 2560, h: 1392 }, laptop: { w: 1280, h: 660 } };
+const WINDOWS = { phone: { w: 390, h: 792 }, wide: { w: 1440, h: 840 }, big: { w: 2560, h: 1392 }, laptop: { w: 1280, h: 660 } };
 /** `n` places, a fifth of them mine, some with a word about their state. */
 const some = (n: number): Stay[] => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, side: i < Math.round(n / 5) ? 'mine' : 'out', state: i % 7 === 5 }));
 const land = (w: { w: number; h: number }, stays: Stay[]): Shore => shoreOf(w, stays.filter((s) => s.side === 'mine').length, stays.filter((s) => s.side === 'out').length);

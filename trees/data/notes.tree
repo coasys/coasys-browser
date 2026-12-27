@@ -11,6 +11,7 @@ PERSPECTIVE notes
       NAME Note
       LABEL "note"
       WHAT_FOR "A thought, before it is lost"
+      ICON note-pencil
       COLOUR 85
       ARRANGE ( MODE grow, FOLLOW ( REL Note.follows, DEPTH 2 ) )
       PROPERTY ( NAME text, TYPE string, REQUIRED, WHAT_FOR "the thought itself" )
@@ -20,6 +21,7 @@ PERSPECTIVE notes
       NAME Subject
       LABEL "subject"
       WHAT_FOR "Something several notes are about"
+      ICON tag
       COLOUR 40
       PROPERTY ( NAME name, TYPE string, REQUIRED, WHAT_FOR "what you call it" )
       PROPERTY ( NAME done, TYPE boolean, WHAT_FOR "whether you are finished with it" )

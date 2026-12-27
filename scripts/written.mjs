@@ -31,7 +31,8 @@ export const written = (page) => page.evaluate(() => {
         const c = rgba(s.backgroundColor);
         if (c[3] > 0) { behind.push(c); if (c[3] > 0.98) break; }
         // A card is drawn beside its words, not around them.
-        const disc = x.classList?.contains('cap') || x.classList?.contains('face') ? x.parentElement.querySelector(':scope > .disc') : null;
+        // The name of an orb stands under it, on the ground.
+        const disc = (x.classList?.contains('cap') && !/^(ring|closed)$/.test(x.parentElement.dataset.look ?? '')) || x.classList?.contains('face') ? x.parentElement.querySelector(':scope > .disc') : null;
         if (disc) { const d = getComputedStyle(disc); const g = [...d.backgroundImage.matchAll(/(?:rgba?|oklch|oklab|color)\([^()]*\)/g)].map((m) => rgba(m[0])); const c = g.at(-1) ?? rgba(d.backgroundColor); if (c[3] > 0.5) { behind.push(c); break; } }
       }
       if (!see) continue;

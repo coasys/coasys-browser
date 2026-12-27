@@ -5,7 +5,8 @@
 import type { Ask } from './hands';
 import { ICONS } from './chrome';
 import type { Kind, Tray as Offer } from './levels';
-import { SHAPES, tintOf } from './look';
+import { icon } from './icon';
+import { tintOf } from './look';
 
 export class Tray {
   readonly el = document.createElement('div');
@@ -29,7 +30,7 @@ export class Tray {
   look(): void {
     const offer = this.offer();
     this.el.hidden = !offer;
-    const now = JSON.stringify(offer?.make.map((m) => [m.key, m.label, m.hue]) ?? null) + (offer?.say ?? '') + (offer?.note ?? '');
+    const now = JSON.stringify(offer?.make.map((m) => [m.key, m.label, m.hue, m.icon]) ?? null) + (offer?.say ?? '') + (offer?.note ?? '');
     if (now === this.shown) return;
     this.shown = now;
     this.shut();
@@ -61,10 +62,7 @@ export class Tray {
     b.dataset.kind = kind.key;
     b.dataset.tint = tintOf(kind.hue);
     b.title = kind.whatFor;
-    const shape = document.createElement('i');
-    shape.className = 'shape';
-    shape.dataset.shape = SHAPES[kind.shape];
-    b.append(shape, kind.label.replace(/^\p{Ll}/u, (c) => c.toUpperCase()));
+    b.append(icon(kind.icon), kind.label.replace(/^\p{Ll}/u, (c) => c.toUpperCase()));
     b.onpointerdown = (e) => {
       if (e.button) return;
       let ghost: HTMLElement | undefined;

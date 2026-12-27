@@ -1,5 +1,5 @@
 /** Test data of the prototype, written as trees: `trees/data` (what is in a space), `trees/host` (what the host lends a view). */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 import { lineContent } from '../.we/packages/module-system/messages/src/thread.ts';
 import { fieldGuide } from '../.we/packages/templates/cartridges/src/field-guide/index.ts';
@@ -8,6 +8,9 @@ import { host, print, space } from './tree.mjs';
 
 type J = any;
 const root = new URL('..', import.meta.url).pathname;
+/** The icons We's kinds have, as its bundles say. */
+const icons = new Map<string, string>(['coasys', 'tool-library', 'field-guide'].flatMap((id) => (JSON.parse(readFileSync(`${root}.we/bundles/${id}.bundle.json`, 'utf8')).recordTypes ?? []).map((r: J) => [r.name, r.icon])));
+const withIcons = (t: J): J => ({ ...t, children: t.children.map((g: J) => { const of = g.children.find((c: J) => c.symbol === 'OF')?.value; const icon = g.symbol === 'GROUP' && icons.get(typeof of === 'string' ? of : of?.word); return icon ? { ...g, children: [...g.children.slice(0, 2), { symbol: 'ICON', value: { word: icon }, children: [] }, ...g.children.slice(2)] } : g; }) });
 const write = (dir: string, id: string, tree: J, about: string) => {
   mkdirSync(`${root}trees/${dir}`, { recursive: true });
   writeFileSync(`${root}trees/${dir}/${id}.tree`, `# ${about} Written by scripts/testdata.mts.\n${print(tree)}`);
@@ -24,7 +27,7 @@ const identity = (agents: J[]) => {
 
 for (const cartridge of [toolLibrary, fieldGuide] as J[]) {
   const { sample, id } = cartridge;
-  write('data', id, space('NEIGHBOURHOOD', id, sample.space.name, sample.space.description, sample.records), `Sample content of We's ${cartridge.name}.`);
+  write('data', id, withIcons(space('NEIGHBOURHOOD', id, sample.space.name, sample.space.description, sample.records)), `Sample content of We's ${cartridge.name}.`);
   write(
     'host',
     id,
@@ -107,7 +110,7 @@ for (let i = 0; i < 18; i++) add('TaskBlock', `task-${i}`, { title: `${does[i % 
 add('SignalType', 'signal-like', { name: 'Like', slug: 'like', icon: 'heart', mode: 'toggle', aggregate: 'count', semantic: 'approval', rangeMin: 0, rangeMax: 1 }, day(0));
 add('RelationshipType', 'rel-supports', { name: 'supports' }, day(0));
 const id = 'lantern';
-write('data', 'coasys', space('NEIGHBOURHOOD', id, 'Lantern Commons', 'A hall, a garden and the people who look after them.', records), 'Invented content of a space that uses the Coasys app.');
+write('data', 'coasys', withIcons(space('NEIGHBOURHOOD', id, 'Lantern Commons', 'A hall, a garden and the people who look after them.', records)), 'Invented content of a space that uses the Coasys app.');
 
 const TYPES: [string, string, string, string, number][] = [
   ['DiscussionTopic', 'Topic', 'chats-circle', 'title', 220],

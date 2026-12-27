@@ -23,9 +23,10 @@ into `.ad4m` (CAL-1.0, not copied into this repo). `WE_REPO=… AD4M_REPO=… sc
 - `crates/engine-wasm`: the engine for a page.
 - `web/src/plane.ts`: the zoom plane. One transform on one element, written per frame, outside any UI framework.
 - `web/src/chrome.ts`: what the browser says around a level, the same everywhere: whose place it is, how things stand, what came.
-- `web/src/theme.ts`, `trees/themes/dusk.tree` and `day.tree`: the look, as themes over We's roles. It follows the system, or a choice
-  under the round sign at the right end of the bar. No size or colour of a component is set by hand. DM Sans comes from We's
-  package, which has one weight of it: what is bold is made bold by Chrome.
+- `web/src/theme.ts`, `trees/themes/glow-dark.tree` and `glow-light.tree`: the look, Coasys Glow and its light side, as themes over We's
+  roles, written from coasys/we#880 by `scripts/port-themes.mts`. Dark unless somebody chose under the round sign at the right end of
+  the bar. No size or colour of a component is set by hand.
+- `web/src/ground.ts`: what is behind a level. It is the space's: its `COVER`, or light in its colour, a little dimmer with each level.
 - `web/src/renderer.tsx`: resolved nodes to components.
 - `web/src/levels.ts`: which level is where, what can be done there and which view it gets. Trees in, no DOM. `scenario.ts`: the test
   data and what is at the start. `mount.ts`: a view in a circle, and what the host lends it. `world.ts` puts the three together.

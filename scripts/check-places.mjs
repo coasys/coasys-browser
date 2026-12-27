@@ -117,11 +117,13 @@ ok('and beside again', (await lines()) === 4);
 await page.locator('.bar [data-about]').click();
 await p.settle(400);
 const press = async (t) => { await page.locator('.about .choice button', { hasText: t }).first().click(); await p.settle(600); };
+// With the panel open there is less room: how it stands now is what Undo gives back.
+const narrow = await where('hall|t-hooks');
 await press('Grow');
 ok('the level is arranged another way, for all', /MODE grow/.test(await p.tree('hall', 'Task')) && JSON.stringify((await where('hall|t-soup')).x) === JSON.stringify(now.x));
 await p.shot('08e-grow');
 await press('Undo');
-ok('and that can be taken back', (await where('hall|t-hooks')).x === other.x, [await where('hall|t-hooks'), other]);
+ok('and that can be taken back', (await where('hall|t-hooks')).x === narrow.x && !/MODE grow/.test(await p.tree('hall', 'Task')), [await where('hall|t-hooks'), narrow]);
 await p.go('shelf|', 'shelf|Book');
 ok('where the place can not keep it, that is said', /kept on this device/.test(await page.locator('.about').innerText()));
 await page.locator('.dock .x').click();

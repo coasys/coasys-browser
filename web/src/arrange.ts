@@ -2,7 +2,8 @@
  * Where the items of a level stand. A level is a circle of diameter 1 around (0, 0). What is said about it is a small tree:
  *
  *   ARRANGE
- *     MODE grow                            grow (what belongs together is near), tree, free (rows, until somebody moves them)
+ *     MODE grow                            grow (around what they belong to), tree (from the top down, in rows), free (where people put
+ *                                          them, and who has no place yet waits in a row at the lower edge)
  *     FOLLOW ( REL Task.part_of, DEPTH 2 )  these stand beside what they belong to, with lines, so deep; deeper is inside
  *     SIZE ( BY count )                    or `BY <field>`: in few steps
  *     ROOM 40                              never more than so many at once. How many there are is what this screen can show
@@ -200,7 +201,16 @@ export interface Placed {
   step: number;
 }
 /** What the places are made from. `step` holds the size while one looks; `floor` is the smallest there may be. */
-export interface Told { mode?: ModeOf; pins?: Map<string, Pin>; was?: Map<string, Spot>; field?: Field; step?: number; floor?: number }
+export interface Told {
+  mode?: ModeOf;
+  pins?: Map<string, Pin>;
+  was?: Map<string, Spot>;
+  /** `was` is of a window of this size: who stood stands exactly there, and whoever comes or was moved goes around them. */
+  same?: boolean;
+  field?: Field;
+  step?: number;
+  floor?: number;
+}
 
 const inOrder = (a: Item, b: Item): number => ((a.key ?? '') < (b.key ?? '') ? -1 : (a.key ?? '') > (b.key ?? '') ? 1 : 0);
 /** A pin from where a thing was put, and the place a pin says. */
@@ -253,9 +263,14 @@ function at(items: Item[], step: number, opt: Told): Placed {
     const here = ground.into({ x: spot[0], y: spot[1], ...z });
     put(i, ground.free(here, 0) ? here : (ground.near([here.x, here.y], z.w, z.h, 1.15, gap / 2) ?? here));
   };
-  const wide = (id: string) => { const p = stands.get(id); const i = known.get(id); return p && i && { x: p.x, y: p.y, w: sizeAt(i, step, f).w }; };
+  // By its usual width: a thing that grows by a step does not push away what stands beside it.
+  const wide = (id: string) => { const p = stands.get(id); const i = known.get(id); return p && i && { x: p.x, y: p.y, w: sizeAt({ ...i, size: 1 }, step, f).w }; };
+  if (opt.same) for (const i of items) {
+    const p = was.get(i.id);
+    if (p) put(i, { x: p[0] * f.w, y: p[1] * f.h, ...size(i) });
+  }
   const own = items.filter((i) => pins.has(i.id));
-  for (const i of own) if (!('by' in pins.get(i.id)!)) pin(i);
+  for (const i of own) if (!stands.has(i.id) && !('by' in pins.get(i.id)!)) pin(i);
   // Beside a thing that stands: a chain of them, from the first one down.
   const late = (): void => { for (let more = true; more; ) { more = false; for (const i of own) if (!stands.has(i.id)) { const p = pins.get(i.id)!; if ('by' in p && stands.has(p.by)) pin(i), (more = true); } } };
   // What stood here stays, unless somebody put a thing onto it.
@@ -292,27 +307,34 @@ function at(items: Item[], step: number, opt: Told): Placed {
     // In the order they were made, whatever they are: so one more at the end is the last one here too. What belongs to
     // something that is not there yet comes right after it.
     const later = new Map<string, Item[]>();
+    /** How many stand around one already. */
+    const of = new Map<string, number>();
+    /** The next one of those around a thing: each a third of a turn and a bit further, so that one more moves none. */
+    const around = (p: Put, z: { w: number; h: number }, n: number): Spot => {
+      const a = Math.PI * 0.86 + n * 2.39996;
+      return [p.x + Math.cos(a) * ((p.w + z.w) / 2 + 1.4 * gap), p.y + Math.sin(a) * ((p.h + z.h) / 2 + 1.9 * gap)];
+    };
     const one = (i: Item): void => {
       const up = by(i);
-      const p = up !== undefined ? stands.get(up) : undefined;
-      if (p) place(i, [p.x, p.y]);
+      const p = up !== undefined && mode !== 'free' ? stands.get(up) : undefined;
+      if (p) place(i, around(p, size(i), of.get(up!) ?? 0)), of.set(up!, (of.get(up!) ?? 0) + 1);
+      else if (mode === 'free') rows(i);
       else if (up !== undefined && !folded.includes(up) && !done.has(up)) return void later.set(up, [...(later.get(up) ?? []), i]);
       // No room for what it belongs to: it is in there too.
       else if (up !== undefined) folded.push(i.id);
-      else if (mode === 'free') rows(i);
       else place(i, [0, 0], 1.7);
       done.add(i.id);
       for (const k of later.get(i.id) ?? []) one(k);
     };
     const done = new Set<string>();
     let row = 0;
-    /** Side by side, from the upper left. */
+    /** Nobody has put it anywhere: it waits at the lower edge, side by side with the others. */
     const rows = (i: Item): void => {
       if (stands.has(i.id)) return;
       const z = size(i);
       const cols = Math.max(1, Math.floor((f.w + gap) / (z.w + gap)));
       for (const most = cols * Math.ceil(f.h / (z.h + gap)); row < most; row++) {
-        const p = { x: ((row % cols) - (cols - 1) / 2) * (z.w + gap), y: Math.floor(row / cols) * (z.h + gap) - f.h / 2 + z.h / 2, ...z };
+        const p = { x: ((row % cols) - (cols - 1) / 2) * (z.w + gap), y: f.h / 2 - z.h / 2 - Math.floor(row / cols) * (z.h + gap), ...z };
         if (ground.inside(p) && ground.free(p)) return put(i, p);
       }
       place(i, [0, 0], 1.7);
@@ -325,6 +347,53 @@ function at(items: Item[], step: number, opt: Told): Placed {
   };
 }
 const beside = (p: Put, wish: Spot): Spot => [(p.x + wish[0]) / 2, p.y + Math.max(p.h, 0)];
+
+/** The usual width of a thing at a step: what a pin beside it is measured by. */
+export const widthOf = (i: Item, step: number, f: Field): number => sizeAt({ ...i, size: 1 }, step, f).w;
+/**
+ * Where a thing goes that somebody lets go: there, or at the nearest place where it covers nobody. What hangs on it (`own`)
+ * comes along as it stood. Only these get a place: nobody else ever moves for them.
+ */
+export function letDown(all: Link[], id: string, own: Set<string>, to: Spot, f: Field): Map<string, Spot> {
+  const gap = 8 / f.px;
+  const high = (l: Link) => l.d * (l.r ?? 1);
+  const it = all.find((l) => l.child === id)!;
+  const rest = all.filter((l) => l.child !== id && !own.has(l.child));
+  const kids = all.filter((l) => own.has(l.child));
+  const free = (l: Link, x: number, y: number, among: Link[], g = gap) =>
+    Math.abs(x) + l.d / 2 <= f.w / 2 + 1e-9 && Math.abs(y) + high(l) / 2 <= f.h / 2 + 1e-9 &&
+    among.every((o) => Math.abs(o.x - x) >= (o.d + l.d) / 2 + g || Math.abs(o.y - y) >= (high(o) + high(l)) / 2 + g);
+  const hold = (v: number, most: number) => Math.max(-Math.max(0, most), Math.min(Math.max(0, most), v));
+  const near = (l: Link, x: number, y: number, fits: (x: number, y: number) => boolean, most = f.px): Spot | undefined => {
+    [x, y] = [hold(x, (f.w - l.d) / 2), hold(y, (f.h - high(l)) / 2)];
+    if (fits(x, y)) return [x, y];
+    for (let ring = 1; ring * 10 < most; ring++) {
+      const n = Math.min(48, 8 * ring);
+      for (let a = 0; a < n; a++) {
+        const p: Spot = [x + (Math.cos((a / n) * 2 * Math.PI) * ring * 10) / f.px, y + (Math.sin((a / n) * 2 * Math.PI) * ring * 10) / f.px];
+        if (fits(...p)) return p;
+      }
+    }
+    return undefined;
+  };
+  const whole = near(it, ...to, (x, y) => free(it, x, y, rest) && kids.every((k) => free(k, k.x + x - it.x, k.y + y - it.y, rest)), 40);
+  const out = new Map<string, Spot>();
+  if (whole) {
+    for (const k of [it, ...kids]) out.set(k.child, [k.x + whole[0] - it.x, k.y + whole[1] - it.y]);
+    return out;
+  }
+  // There is no room for all of it just there. It goes where the hand is all the same, and each of its own finds the nearest place.
+  const done = [...rest];
+  const at = near(it, ...to, (x, y) => free(it, x, y, rest)) ?? to;
+  out.set(id, at);
+  done.push({ ...it, x: at[0], y: at[1] });
+  for (const k of kids) {
+    const p = near(k, k.x + at[0] - it.x, k.y + at[1] - it.y, (x, y) => free(k, x, y, done)) ?? [hold(k.x + at[0] - it.x, (f.w - k.d) / 2), hold(k.y + at[1] - it.y, (f.h - high(k)) / 2)];
+    out.set(k.child, p);
+    done.push({ ...k, x: p[0], y: p[1] });
+  }
+  return out;
+}
 
 /**
  * Better places for those that need one, and for as few as can be: who has no room now, or stands farther from its own

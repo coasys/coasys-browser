@@ -516,7 +516,7 @@ export class Home {
     if (p.call.length) {
       const join = press('Join call', () => this.host.call(id));
       const names = p.call.map((m) => m.name).filter(Boolean);
-      const r = row(SIGNS.call, 'call', strong('A call is open'), names.length ? ` · ${names.join(', ')}` : '');
+      const r = row(SIGNS.call, 'calling', strong('A call is open'), names.length ? ` · ${names.join(', ')}` : '');
       r.append(join);
       rows.push(r);
     }

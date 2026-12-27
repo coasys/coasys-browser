@@ -47,7 +47,7 @@
 .frame[data-path='home'] > * { display: none; }
 
 /* ---- a place: a ring of light around its picture. The kind is told by the rim and by a word ---- */
-.frame.onland > .disc { opacity: 0 !important; }
+.frame.onland.onland > .disc { opacity: 0 !important; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); padding: 0; box-shadow: none; animation: none; }
 .frame.onland > .cap, .frame.onland::before { display: none !important; }
 .onland > .orb { position: absolute; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); padding: max(3px, calc(var(--d) * 0.07)); border-radius: 50%; pointer-events: none; background: conic-gradient(from 210deg, var(--mint), var(--mint-deep), var(--we-role-surface-sunken), var(--mint)); }
 .onland > .orb:focus-visible { outline-offset: 6px; }
@@ -69,7 +69,7 @@
 .onland[data-pending] > .orb { outline: 2px dashed var(--we-role-text); outline-offset: 5px; }
 .onland.held > .orb { filter: drop-shadow(0 10px 14px rgb(0 0 0 / 0.35)); }
 .onland[data-tier='far'] > .faces { display: none; }
-.onland > .faces .dot { width: 22px; height: 22px; left: calc(var(--d) * var(--x) - 11px); top: calc(var(--d) * var(--y) - 11px); }
+.frame.onland.onland > .faces .dot { width: 22px; height: 22px; left: calc(var(--d) * var(--x) - 11px); top: calc(var(--d) * var(--y) - 11px); }
 .under-it { position: absolute; top: calc(var(--d) / 2 + 7px); left: calc(var(--wide) / -2); width: var(--wide); display: grid; justify-items: center; gap: 1px; text-align: center; pointer-events: none; }
 .under-it b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: calc(13px * var(--land)); line-height: 1.25; }
 .under-it > span { max-width: 100%; font-size: calc(12px * var(--land)); line-height: 1.3; color: var(--dim); }
@@ -104,8 +104,8 @@
 .land-card .people .t { display: flex; align-items: center; gap: 12px; }
 .land-card .fs { display: flex; flex: none; }
 .land-card .dot { width: 24px; height: 24px; margin-right: -6px; }
-.land-card .call strong { color: var(--we-role-warning-text, var(--we-role-sun)); }
-.land-card .call .pill { margin: -4px 0; }
+.land-card .calling strong { color: var(--we-role-warning-text, var(--we-role-sun)); }
+.land-card .calling .pill { margin: -4px 0; }
 .land-card .pill { height: calc(30px * var(--land)); font-size: calc(12.5px * var(--land)); background: none; }
 .land-card .pill.fill { background: var(--we-role-accent); }
 .land-card .bt { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -124,7 +124,7 @@
 
 [data-home] .hints { left: 50%; translate: -50% 0; max-width: none; }
 
-@media (min-width: 2000px) { :root { --bar: 58px; } .bar > * { zoom: 1.2; } }
+@media (min-width: 2000px) { :root { --bar: 72px; } .bar > * { zoom: 1.2; } }
 @media (max-width: 699px) {
   .land-card { left: 8px; right: 8px; bottom: 8px; width: auto; }
   .onland > .faces { display: block; }

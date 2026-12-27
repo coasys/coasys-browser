@@ -5,6 +5,7 @@ NEIGHBOURHOOD circle
   GROUP
     NAME Poll
     OF Poll
+    ICON chart-bar
     RECORD p1
       question "Shall we meet outside next week?"
       status open
@@ -33,6 +34,7 @@ NEIGHBOURHOOD circle
   GROUP
     NAME Habit
     OF Habit
+    ICON repeat
     RECORD h1 ( name "Walk before noon", colour 150, done ( VALUE mo, VALUE tu, VALUE we, VALUE fr ) )
     RECORD h2 ( name "Write one page", colour 260, done ( VALUE mo, VALUE we, VALUE th ) )
     RECORD h3 ( name "Call somebody", colour 40, done ( VALUE tu, VALUE sa ) )

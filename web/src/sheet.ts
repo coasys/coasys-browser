@@ -105,6 +105,9 @@ export class Sheet {
 
   private list(): void {
     const parts: Node[] = [];
+    // What belongs together stands together, whichever of them has it.
+    const by = new Map<string, Node[]>();
+    const homes: Node[][] = [];
     for (const source of this.sources) {
       const d = this.world.about(source, '');
       if (!d) continue;
@@ -117,16 +120,19 @@ export class Sheet {
         b.onclick = () => this.go(source, name);
         return b;
       };
-      parts.push(item('', d.name));
-      const by = new Map<string, Inside[]>();
-      for (const i of d.inside) by.set(i.section, [...(by.get(i.section) ?? []), i]);
       const home = this.host.open(source, '');
       const count = (i: Inside) => { const g = i.one ? undefined : home?.[3].find((x) => x[0] === 'GROUP' && textOf(x, 'NAME') === i.name); return g && part(g, 'COUNT') ? String(part(g, 'COUNT')![1]) : ''; };
-      for (const [section, list] of by) {
-        if (section) parts.push(el('span', 'what', section));
-        for (const i of list) parts.push(item(i.name, i.label, count(i)));
+      const own: Node[] = [item('', d.name)];
+      homes.push(own);
+      for (const i of d.inside) {
+        const b = item(i.name, i.label, count(i));
+        if (i.section) by.set(i.section, [...(by.get(i.section) ?? []), b]);
+        else own.push(b);
       }
     }
+    parts.push(...(homes.shift() ?? []));
+    for (const [section, list] of by) parts.push(el('span', 'what', section), ...list);
+    parts.push(...homes.flat());
     const now = parts.map((p) => (p as HTMLElement).outerHTML).join('');
     if (now === this.listed) return;
     this.listed = now;

@@ -96,7 +96,7 @@ if (process.env.AD4M_WORLD) {
   const n = tools(o);
   await o.page.locator('.bar [data-node]').click();
   await o.settle(900);
-  ok('the operator sees all it says of itself, by section', (await n.nav()).join() === 'This node,Perspective,Language,App,Trusted,Model,Standard,Endpoint,Found,LocalAi,Prompt,Agent,Settings,Log,Runtime,Network,Session,Used,Hosting,Wallet,Policy,Tenant,Account,Invite,This machine', await n.nav());
+  ok('the operator sees all it says of itself, by section', (await n.nav()).join() === 'This node,Profile,Person,Asking,Perspective,Language,App,Trusted,Model,Standard,Endpoint,Offered,Found,LocalAi,Prompt,Agent,Settings,Log,Runtime,Data,Network,Session,Used,Hosting,Wallet,Policy,Tenant,Account,Invite,This machine,Sound', await n.nav());
   await o.shot('01-start');
   await n.go('Settings');
   await o.page.waitForTimeout(400);

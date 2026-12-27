@@ -169,7 +169,8 @@ kind `copy`, which the host copies and sends nowhere.
 
 The gear opens the page of the node one is connected to, or of an example. It is no circle: it is what carries them. The page
 (`sheet.ts`) is made from the node's description and its `CAN` and from nothing else, so a setting that is new there is here, with the
-control for its type. `scripts/check-sheet.mjs` adds three settings to a description and looks for them.
+control for its type. What takes several calls (the profile, the AI on this computer, trying a model, an app that asks) is in `web/src/node/own.ts`, named under `by` in the
+description; for who reads the trees it is like the rest. `scripts/check-sheet.mjs` adds three settings to a description and looks for them.
 
 What a node says about itself stands in one file, `web/src/node/description.json`, in a form the executor could answer by itself.
 `scripts/node-description.mjs <ad4m checkout> <commit>` reads names, types, choices and sentences from the executor's code; what is written
@@ -228,6 +229,14 @@ field that is a `SECRET`, or by its kind. They stand on the pages the browser dr
 AppImage. The executor is the one AD4M's CI built for the commit in `desktop/executor.json`, taken only with the sum that stands there.
 
 - **One folder**, `~/.coasys-browser-dev`, with a mark in it. A folder without that mark, or for another universe, is refused (`folder.js`).
+- **The first time** a person is led through a few steps (`guide.ts`): who they are, their name and picture, an AI of their own. The steps are a tree of the
+  machine (`GUIDE` at `machine|Setup`), and what is on a step is a place like any other. Each can be skipped, and is in the settings later.
+- **The identity** is made, brought back or linked in a window of its own (`desktop/identity`, We's `identity-portal`), with its own session, scheme and preload.
+  The keeper of the master key is AD4M's `ad4m-custody`, a process beside the node (`scripts/keeper.mjs` builds it). It has a folder of its own here and is not
+  let near the keyring: We's development app has its keys there under the same names. The page hears how a step ended, and what is public.
+- **Copies** (`copy.js`): everything in one file, sealed with a password. **Care** (`care.js`): too little room, and data of a newer version, are said before the
+  node is started on it.
+- **The database** a new node begins with comes along empty, made by the packed executor (`scripts/empty.mjs`): that was most of a first start.
 - **The agent** is made without a question. Its passphrase is random, sealed by the keyring of the system; without one it is in a file for
   this user only, and the app says so (`key.js`). It is never made anew when the keyring does not answer.
 - **The node** (`node.js`) has a port of its own away from 12000 to 13000, and another key for every start, in its environment. It ends when the

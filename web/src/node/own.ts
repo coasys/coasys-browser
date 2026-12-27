@@ -146,7 +146,8 @@ async function install(o: Own, values: Row): Promise<unknown> {
   }).then((e) => (o.kept.delete('install'), o.again('LocalAi'), o.again('Model'), o.again('Standard'), o.again('Endpoint'), e));
   // What is refused at once is said where it was asked.
   const early = await Promise.race([over, new Promise<undefined>((ok) => setTimeout(ok, 600))]);
-  if (early && !early.lost && early.code !== 499) throw early;
+  // One that broke off stands in the thing itself, with how to go on.
+  if (early && !early.lost && early.code !== 499 && !/https?:|os error/.test(early.message)) throw (o.kept.delete('problem'), early);
   return true;
 }
 const stopInstall = async ({ rpc, kept, again }: Own): Promise<unknown> => {

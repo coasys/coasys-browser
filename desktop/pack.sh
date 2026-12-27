@@ -12,6 +12,9 @@ node scripts/executor.mjs
 node scripts/keeper.mjs
 node scripts/empty.mjs
 ../web/node_modules/.bin/vite build -c vite.identity.config.mjs --logLevel error
+# The one who packs may keep files to himself; whoever starts it has to read them.
+chmod -R go+rX .identity .executor/ad4m-executor .executor/ad4m-custody .executor/empty.sqlite ../web/dist build electron
+chmod 755 .executor/ad4m-custody
 rm -rf out
 node node_modules/electron-builder/cli.js --config electron-builder.config.js --linux AppImage
 ls -l out/*.AppImage

@@ -13,11 +13,14 @@ import { ABOUT, clip, hueOf, plainly, shown, TITLES, titleOf, waiting, whoIs, wo
 import { arrange, type Arrange, type Field, type Item, letDown, MODES, over, type Pin, pinOf, type Placed, readArrange, roomOf, SMALLEST, type Spot, spotOf, stepOf, tidied, WIDE, widthOf } from './arrange';
 import { iconName, NEUTRAL } from './icon';
 import { tiedTo } from './shapes';
+import { boxOf, free as freeSpot, type Side as LandSide, settle, type Shore, shoreOf, sideOf as landSide, type Spot as LandSpot, spotAt, type Stay, step as stepSpot } from './land';
 import type { Back, Label, Link } from './plane';
 import type { Place } from './side';
+import { Board, ByTime, type Column, Fixed, Group, type Lens, type Section } from './things';
 import { HEAD, node, page, part, textOf, type Tree } from './tree';
 
-export type Mode = 'view' | 'data' | 'raw';
+/** `data` is the canvas, `list` the same things as rows. */
+export type Mode = 'view' | 'data' | 'list' | 'raw';
 
 /** What the levels need of the sources, by name. */
 export interface Port {
@@ -56,13 +59,13 @@ export const PAGE = 18;
 const KEEP = 'arrange:';
 /** The place with what is only there to be looked at. */
 export const EXAMPLES = 'examples|';
-/** What I said about a level, for me alone. `seen`: when I was there last. Of the first level: how big each place is, and which nodes' places I had before. */
-interface Mine { /** How it stood when I was here, by the way it is arranged and the size of the window: nothing has another place when I come back. */ stood?: Record<string, Kept>; arrange?: Arrange; pins?: Record<string, Pin>; beside?: Record<string, boolean>; only?: boolean; seen?: string; /** Of a space: it shows its things, and not a group for each kind. */ few?: boolean; sizes?: Record<string, Size>; met?: Record<string, true> }
+/** What I said about a level, for me alone. `seen`: when I was there last. */
+interface Mine { /** How it stood when I was here, by the way it is arranged and the size of the window: nothing has another place when I come back. */ stood?: Record<string, Kept>; arrange?: Arrange; pins?: Record<string, Pin>; beside?: Record<string, boolean>; /** As a list or as a canvas, when I chose it. */ show?: 'list' | 'canvas'; /** The list was offered here once. */ offered?: boolean; only?: boolean; seen?: string; /** Of a space: it shows its things, and not a group for each kind. */ few?: boolean; /** Of the first level: where each place stands. */ spots?: Record<string, LandSpot> }
 interface Kept { step: number; at: Record<string, Spot>; pins: Record<string, string> }
 /** For so many sizes of the window. */
 const SIZES_KEPT = 4;
-export type Size = 'small' | 'middle' | 'large';
-const SIZES: Record<Size, number> = { small: 0.5, middle: 0.66, large: 0.92 };
+/** A place as it is known from outside. */
+export interface Seen { id: string; name: string; hue: number; side: LandSide; kind: 'private' | 'shared' | 'read' | 'examples' | 'unknown'; whatFor: string; people: number; faces: { name: string; hue: number; picture?: string }[]; /** Who is in a call there now. */ call: { name: string; hue: number; picture?: string }[]; picture?: string; /** How it stands with the others, when that is not well. */ state: string; order: boolean; address: string; note: string }
 /** A space with so few things shows them without groups, and goes on doing so up to the second number. */
 const FEW = { first: 8, stay: 24 };
 /** So many new things at once are told in one line. */
@@ -246,6 +249,8 @@ export class Levels {
     // Who comes in finds each level as everybody does. What came while one looked had taken the next free place.
     for (const id of [...this.stood.keys()]) if (!path.includes(id)) this.stood.delete(id), this.before.delete(id), this.away.delete(id), this.cache.delete(id), this.see(id);
     this.path = path;
+    // What was filtered is all there again when one comes back.
+    for (const [id, b] of this.boards) if (!path.includes(id)) this.boards.delete(id); else if (id !== path[path.length - 1]) b.set({ text: '', kind: '', by: '', state: '', fields: {} });
     this.cache.delete(path[path.length - 1]);
     for (const id of path) {
       const { source } = split(id);
@@ -325,25 +330,15 @@ export class Levels {
 
   /** What can be made here now, by the CAN. Nothing for a place that says nothing of itself: nobody knows then. */
   tray(id: string): Tray | undefined {
-    // On the first level: a new place, as the node offers it.
-    if (id === this.root && this.setting.examples && this.origin) {
-      const { source, address } = split(this.origin);
-      const make = this.actionsOf(this.origin).filter((a) => a.kind === 'create').map((a, n): Kind => ({ key: a.name, label: a.label, whatFor: a.hint, hue: n ? 155 : 88, icon: n ? 'users-three' : 'user-circle', ask: (done) => {
-        const it = this.asking(`${id}/!make ${a.name}`, source, address, a, this.asked(a.params), {}, done);
-        // It is mine: it gets a place at once, and does not wait at the edge.
-        return { ...it, send: (values) => { const no = it.send(values); if (!no) this.expected = Date.now(); return no; } };
-      } }));
-      return make.length ? { make, say: '', note: [...this.sent].filter(([k, s]) => k.startsWith(`${id}/!make `) && s.refused).map(([, s]) => s.refused).join(' · ') } : undefined;
-    }
     const at = this.at(id);
-    if (!at?.tree || this.modeOf(id) !== 'data' || !this.speaks(at.source, at.address)) return undefined;
+    if (!at?.tree || !['data', 'list'].includes(this.modeOf(id)) || !this.speaks(at.source, at.address)) return undefined;
     const { source, address, tree } = at;
     const d = this.about(source, address)!;
     const make: Kind[] = [];
     const kind = (name: string) => { const g = this.about(source, name); return g?.each ?? g; };
     const push = (of: string, where: string, action: Offered) => {
       const k = kind(of);
-      if (!make.some((m) => m.key === of)) make.push({ key: of, label: k?.label ?? words(of), whatFor: k?.whatFor ?? '', hue: k?.colour ?? hueOf(of), icon: this.iconOf(source, of), ask: (done) => this.asking(`${id}/!make ${of}`, source, where, action, this.asked(action.params), {}, done) });
+      if (!make.some((m) => m.key === of)) make.push({ key: of, label: k?.label ?? words(of), whatFor: k?.whatFor ?? '', hue: k?.colour ?? hueOf(of), icon: this.iconOf(source, of), ask: (done) => this.asking(`${id}/!make ${of}`, source, where, action, this.needed(action.params), {}, done) });
     };
     if (tree[0] === 'GROUP') for (const a of offered(tree)) if (a.kind === 'create') push(textOf(tree, 'OF') ?? address, address, a);
     if (d.inside.length) for (const i of d.inside) {
@@ -359,7 +354,7 @@ export class Levels {
   /** Whether there is a tray at a level, also before anything of it was asked: the camera has to know it on the way there. */
   hasTray(id: string): boolean {
     const { source, field, make, word } = split(id);
-    return this.quiet.has(source) ? !field && !make && word === undefined && this.modeOf(id) === 'data' : Boolean(this.tray(id));
+    return this.quiet.has(source) ? !field && !make && word === undefined && ['data', 'list'].includes(this.modeOf(id)) : Boolean(this.tray(id));
   }
   /** One line for somebody who comes in for the first time, and by what name that is remembered. */
   intro(id: string): { key: string; text: string } | undefined {
@@ -435,7 +430,7 @@ export class Levels {
     return undefined;
   }
   /** What a new thing is asked for at first: what it needs, or else its name. The rest are empty circles inside it. */
-  private asked(params: Param[]): Param[] {
+  private needed(params: Param[]): Param[] {
     const needed = params.filter((p) => p.required);
     if (needed.length) return needed;
     const texts = params.filter((p) => p.type === 'string' && !p.options.length && !p.many);
@@ -479,7 +474,7 @@ export class Levels {
     const { source, address, field, make } = split(id);
     if (make) {
       const action = this.actionsOf(id).find((a) => a.name === make);
-      return action && this.asking(id, source, address, action, this.asked(action.params));
+      return action && this.asking(id, source, address, action, this.needed(action.params));
     }
     const edit = field && this.edits(id, field);
     if (!edit) return undefined;
@@ -544,14 +539,17 @@ export class Levels {
   }
 
   modes(id: string): Mode[] {
-    if (id === this.root || id === EXAMPLES || split(id).field || split(id).make || split(id).word !== undefined) return [];
+    if ((id === this.root && this.setting.examples) || id === EXAMPLES) return ['data', 'list'];
+    if (id === this.root || split(id).field || split(id).make || split(id).word !== undefined) return [];
+    const list: Mode[] = this.listed(id) ? ['list'] : [];
     const view = this.viewOf(id);
     // The view for any record says less of a space than the space itself does.
-    return view && !(view === 'record' && ['PERSPECTIVE', 'NEIGHBOURHOOD'].includes(this.tree(id)?.[0] ?? '')) ? ['view', 'data', 'raw'] : ['data', 'raw'];
+    return view && !(view === 'record' && ['PERSPECTIVE', 'NEIGHBOURHOOD'].includes(this.tree(id)?.[0] ?? '')) ? ['view', 'data', ...list, 'raw'] : ['data', ...list, 'raw'];
   }
   modeOf(id: string): Mode {
     const set = this.mode.get(id);
     if (set) return set;
+    if (this.shows(id) === 'list') return 'list';
     return this.start(id)?.view || this.hasLarge(id) || (id === this.node && this.tree(id)?.[0] === 'NODE') ? 'view' : 'data';
   }
   /** What is shown whole when one is in it: a kind with a fragment for that. */
@@ -564,6 +562,103 @@ export class Levels {
   setMode(id: string, mode: Mode): void {
     this.mode.set(id, mode);
     this.cache.delete(id);
+    if (mode !== 'data' && mode !== 'list') return;
+    // Kept for me, by level. The canvas is what there is without a word about it.
+    const { source, address } = split(id);
+    const home = id === this.root || id === EXAMPLES;
+    this.keep(home ? '' : source, home ? (id === this.root ? '' : id) : address, (m) => { if (mode === 'list') m.show = 'list'; else if (this.shows(id, true) === 'list') m.show = 'canvas'; else delete m.show; });
+  }
+
+  /** As a list or a canvas: as I chose, or else as the kind says. `said`: only what the kind says. */
+  private shows(id: string, said = false): 'list' | 'canvas' | undefined {
+    const { source, address, field, make, word } = split(id);
+    if (id === this.root || id === EXAMPLES) return said ? undefined : this.mine('', id === this.root ? '' : id).show;
+    if (field || make || word !== undefined || this.asleep(source) || !source) return undefined;
+    return (said ? undefined : this.mine(source, address).show) ?? (address && this.speaks(source, address) ? this.arrangeOf(source, address).show : undefined);
+  }
+
+  // ---- the things of a level as rows ----
+
+  private lens: Lens = { open: (source, address, ask) => this.port.open(source, address, ask), person: (source, did) => this.person(source, did), idOf: (source, address) => `${source}|${coded(address)}` };
+  /** Whether there are things on a level that can stand in a list. */
+  private listed(id: string): boolean {
+    const { source } = split(id);
+    if (this.asleep(source) || id === this.node) return false;
+    const t = this.tree(id);
+    return Boolean(t) && (t![0] === 'RECORD' ? this.tiedOf(id).length > 0 : t![0] !== 'NODE' && t![0] !== 'REFUSAL');
+  }
+  /** What hangs on a record, as groups that have something in them. */
+  private tiedOf(id: string): string[] {
+    const { source, address } = split(id);
+    const t = this.tree(id);
+    if (t?.[0] !== 'RECORD' || address.startsWith('did:')) return [];
+    const into = [...(this.kindAt(source, t)?.arrange.follow ?? []).map((f) => tiedTo(f.rel, address)), ...this.actionsOf(id).filter((a) => a.kind === 'add' && a.into).map((a) => a.into)];
+    return [...new Set(into)].filter((a) => Number(part(this.port.open(source, a, page(0, 1)) ?? HEAD, 'COUNT')?.[1] ?? 0) > 0);
+  }
+  private boards = new Map<string, Board>();
+  /** The things of a level, with what somebody filters by. It is there as long as one is on the way through that level. */
+  board(id: string): Board {
+    let b = this.boards.get(id);
+    if (!b) this.boards.set(id, (b = new Board(() => this.sections(id), (groups) => new ByTime(this.lens, split(id).source, groups))));
+    return b;
+  }
+  private sections(id: string): Section[] {
+    if (id === this.root) return this.homeRows();
+    if (id === EXAMPLES) return [new Fixed('examples', 'Examples', 295, [{ key: 'about', label: 'what it is', type: 'string' }], () => this.setting.start.map((s) => { const l = this.label(s.id); return node('RECORD', s.id, node('OF', 'place'), node('NAME', l.name), ...(l.line || l.kind ? [node('about', l.line || l.kind!)] : [])); }))];
+    const { source, address } = split(id);
+    const t = this.tree(id);
+    if (!t) return [];
+    const make = (at: string, group?: Tree | null, own?: string): Group => {
+      const of = (group && textOf(group, 'OF')) ?? at;
+      const d = this.about(source, of);
+      const kind = d?.each ?? d;
+      return new Group(this.lens, source, at, (group && textOf(group, 'LABEL')) ?? kind?.label ?? words(of), kind?.colour ?? hueOf(of), this.iconOf(source, of), kind?.kind === 'RECORD' ? { ...kind, name: of } : undefined, own);
+    };
+    if (t[0] === 'GROUP') return [make(address, t)];
+    if (t[0] === 'RECORD') return this.tiedOf(id).map((a) => make(a, this.port.open(source, a, page(0, 1)), `${source}|${coded(a)}`));
+    return t[3].filter((g) => g[0] === 'GROUP').map((g) => { const a = textOf(g, 'NAME') ?? ''; return make(a, g, `${source}|${coded(a)}`); });
+  }
+  private homeRows(): Section[] {
+    const columns: Column[] = [{ key: 'about', label: 'what it is for', type: 'string' }, { key: 'people', label: 'people', type: 'number' }, { key: 'how', label: 'how it is', type: 'string' }];
+    const rows = (side: LandSide) => (): Tree[] => (this.links(this.root), this.land?.stays ?? []).filter((s) => s.side === side).map((s) => {
+      const p = this.seen(s.id);
+      const how = p.call.length ? `Call · ${p.call.length}` : { sharing: 'Being shared', joining: 'Joining', coming: 'Syncing', broken: 'Not connected' }[p.state] ?? (p.order ? 'In order' : '');
+      return node('RECORD', s.id, node('OF', 'place'), node('NAME', p.name), ...(p.whatFor ? [node('about', p.whatFor)] : []), ...(p.people ? [node('people', p.people)] : []), ...(how ? [node('how', how)] : []));
+    });
+    return [new Fixed('mine', 'Only you', 155, columns.filter((c) => c.key === 'about'), rows('mine')), new Fixed('out', 'Shared with others', 155, columns, rows('out'))];
+  }
+  /** What a row shows beside its columns: the same words as a card has. */
+  face(source: string, t: Tree): { name: string; icon: string; hue: number; by?: { name: string; hue: number; picture?: string }; when: string; pending: boolean } {
+    const address = String(t[1]);
+    const of = textOf(t, 'OF') ?? '';
+    const by = textOf(t, 'BY');
+    const about = this.kindAt(source, t);
+    const name = address.startsWith('did:') ? whoIs(address, () => t, this.me(source)) : plainly(titleOf(t));
+    return { name: name === address ? middle(address) : name, icon: this.iconOf(source, of), hue: about?.colour ?? hueOf(of), ...(by ? { by: { name: this.person(source, by), hue: hueOf(by), picture: this.picture(source, by) } } : {}), when: part(t, 'AT') ? this.day(textOf(t, 'AT')!) : '', pending: Boolean(part(t, 'PENDING')) };
+  }
+  /** What a thing is called by its kind. */
+  kindName = (source: string, t: Tree): string => this.kindAt(source, t)?.label ?? words(textOf(t, 'OF') ?? '');
+  /** Who can be picked in a filter: who is in it, or else who made what is here. */
+  authors(id: string): { value: string; label: string }[] {
+    if (id === this.root || id === EXAMPLES) return [];
+    const { source } = split(id);
+    const members = (this.tree(`${source}|`)?.[3] ?? []).filter((m) => m[0] === 'MEMBER').map((m) => String(m[1]));
+    const seen = members.length ? members : [...new Set(this.board(id).kinds.flatMap((s) => Array.from({ length: Math.min(60, s.all() ?? 0) }, (_, i) => { const t = s.line(i)?.tree; return (t && textOf(t, 'BY')) ?? ''; })))].filter(Boolean);
+    return seen.map((value) => ({ value, label: this.person(source, value) })).sort((a, b) => a.label.localeCompare(b.label));
+  }
+  /** The things of this level are more than can stand here: the list is offered, once. */
+  offersList(id: string): { shown: number; of: number } | undefined {
+    if (id === this.root || id === EXAMPLES || this.modeOf(id) !== 'data' || !this.modes(id).includes('list')) return undefined;
+    const { source, address } = split(id);
+    const t = this.tree(id);
+    if (t?.[0] !== 'GROUP' || this.mine(source, address).offered) return undefined;
+    const of = Number(part(t, 'COUNT')?.[1] ?? 0);
+    const shown = this.links(id).filter((l) => !split(l.child).from).length;
+    return of > shown + 5 ? { shown, of } : undefined;
+  }
+  offered(id: string): void {
+    const { source, address } = split(id);
+    this.keep(source, address, (m) => { m.offered = true; });
   }
 
   label(id: string): Label {
@@ -582,14 +677,14 @@ export class Levels {
     if (why && plain.kind && !note) plain.kind += ` · ${why}`;
     // The colour a place or a kind of thing says it has.
     const about = this.asleep(source) || !address ? undefined : this.kindAt(source, t);
-    const colour = this.asleep(source) ? undefined : address ? about?.colour : (part(t, 'COLOUR')?.[1] as number | undefined);
+    const colour = address ? about?.colour : (part(t, 'COLOUR')?.[1] as number | undefined);
     const members = t[3].filter((m) => m[0] === 'MEMBER');
     const moved = this.moved.get(id);
     return {
       ...plain, look, form: look === 'card' ? 'card' : 'disc', ...(kids ? { kids } : {}), ...(typeof colour === 'number' ? { hue: colour } : {}),
       ...(members.length ? { faces: members.map((m) => ({ name: textOf(m, 'NAME') ?? '', hue: hueOf(String(m[1])), picture: textOf(m, 'PICTURE') })) } : {}),
       ...(look === 'ring' && !this.asleep(source) && this.live?.(id) ? { glow: true } : {}),
-      ...(this.fresh.has(id) ? { fresh: true } : {}), ...(this.waiting.has(id) && level === this.root ? { waits: true } : {}),
+      ...(this.fresh.has(id) ? { fresh: true } : {}),
       ...(moved && moved.until > Date.now() ? { said: `${moved.who} moved this` } : {}),
       ...(level !== this.root && drawn?.pins.has(id) ? { pinned: true } : {}),
       ...(address ? this.word(source, t, about) : { line: this.sayPlace(source, t, members.length) }),
@@ -626,7 +721,7 @@ export class Levels {
     const { source, address, field, make, word } = split(id);
     return id !== this.root && id !== EXAMPLES && !address && !field && !make && word === undefined && `${source}|` !== this.node;
   }
-  private day = (at: string): string => { const d = new Date(at); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }); };
+  private day = (at: string): string => { const d = new Date(at); return Number.isNaN(d.getTime()) ? '' : (d.getFullYear() === new Date().getFullYear() ? DAY : DAY_OF).format(d); };
   private picture(source: string, did: string): string | undefined {
     const known = did.startsWith('did:') ? this.port.open(source, did) : null;
     return (known && textOf(known, 'PICTURE')) ?? undefined;
@@ -699,7 +794,7 @@ export class Levels {
   }
 
   private place(id: string): Link[] {
-    if (id === this.root || id === EXAMPLES) return this.home(id);
+    if (id === this.root || id === EXAMPLES) { const all = this.home(id); return this.modeOf(id) === 'list' ? [] : all; }
     if (this.modeOf(id) !== 'data') return [];
     const { source, address, from, field } = split(id);
     if (this.asleep(source)) return [];
@@ -803,79 +898,151 @@ export class Levels {
     return id !== this.root && id !== EXAMPLES && !this.mine(source, address).only && this.actionsOf(id).some((a) => a.name === 'place');
   }
 
-  // ---- the first level: my places, where I put them ----
+  // ---- the first level: the landscape with my places, and the examples ----
 
-  /** Places nobody has put somewhere yet. */
-  private waiting = new Set<string>();
-  /** When I last made a place here: the next one that comes is that. */
-  private expected = 0;
-  /** Me, in the middle of the first level. */
-  centre(id: string): { d: number } | undefined {
-    return id === this.root && this.setting.examples ? { d: (this.narrow ? 52 : 68) / this.field.px } : undefined;
-  }
-  /**
-   * The first time all of it is given a place: what is only mine near me, then what I share, then what I only read. That
-   * is kept, and from then on nothing moves by itself. What comes later waits at the edge until I place it.
-   */
+  /** How the window is, and how much of it is beside the free part a level is worked out in. Set by who knows the window. */
+  window: () => { w: number; h: number; left: number; right: number; top: number; bottom: number } = () => ({ w: 1440, h: 852, left: 0, right: 0, top: 0, bottom: 0 });
+  /** The land as it was worked out last, and the places on it. */
+  land?: { shore: Shore; stays: Stay[]; at: Map<string, LandSpot> };
+  /** One that was pulled over the line, as long as nobody answered: it is shown there, and is still what it was. */
+  asked?: { id: string; spot: LandSpot };
+  /** Where a new place was wanted, and until when the next one that comes is that. */
+  private wanted?: { side: LandSide; spot?: LandSpot; until: number };
   private home(id: string): Link[] {
     const { start, copies, examples } = this.setting;
-    const ids = id === EXAMPLES || !examples ? start.map((s) => s.id) : [EXAMPLES];
-    if (id === this.root) {
+    const first = id === this.root;
+    if (first && examples) return this.shore();
+    const ids = start.map((s) => s.id);
+    if (first) {
       ids.push(...this.sorted());
-      if (this.origin && !examples) ids.push(...this.empties(this.origin));
+      if (this.origin) ids.push(...this.empties(this.origin));
     }
     // Measurement only: the same frames again, as frames of their own.
-    if (id === EXAMPLES || !examples) for (let i = 0; i < copies; i++) ids.push(`${start[i % start.length].id}~${i + 1}`);
-    const mine = this.mine('', id === this.root ? '' : id);
-    const middle = this.centre(id);
-    const near = (i: string): number => { const t = i === EXAMPLES ? undefined : this.tree(i); return i === EXAMPLES ? 3 : t?.[0] === 'PERSPECTIVE' ? 0 : 1; };
-    const items: Item[] = ids.map((i, n) => ({ id: i, form: 'disc', size: SIZES[mine.sizes?.[i] ?? 'middle'], key: `${middle ? near(i) : 0} ${String(n).padStart(4, '0')}` }));
-    const pins = new Map(Object.entries(mine.pins ?? {}).filter(([i]) => ids.includes(i)));
-    const node = (i: string) => (i === EXAMPLES ? i : split(i).source.split('/')[0]);
-    this.waiting = id === this.root ? new Set(middle ? ids.filter((i) => !pins.has(i) && mine.met?.[node(i)]) : []) : this.waiting;
-    if (this.waiting.size && Date.now() - this.expected < 30_000) {
-      this.expected = 0;
-      const [first] = this.waiting;
-      this.pinFree(first);
-      return this.home(id);
+    for (let i = 0; i < copies; i++) ids.push(`${start[i % start.length].id}~${i + 1}`);
+    const items: Item[] = ids.map((i, n) => ({ id: i, form: 'disc', size: 0.66, key: String(n).padStart(4, '0') }));
+    const pins = new Map(Object.entries(this.mine('', first ? '' : id).pins ?? {}).filter(([i]) => ids.includes(i)));
+    return arrange(items, { field: this.field, pins, floor: 9 }).links;
+  }
+  /** Mine on my ground, the others beyond the line. A place gets a spot once, and that is kept on this device; then only I move it. */
+  private shore(): Link[] {
+    const ids = [EXAMPLES, ...this.sorted()];
+    const trees = new Map(ids.map((i) => [i, i === EXAMPLES ? undefined : this.tree(i)]));
+    const stays = ids.map((i): Stay => ({ id: i, side: this.sideOf(i), state: Boolean(this.stateOf(i)), ...(i === EXAMPLES ? { far: true } : {}) }));
+    const v = this.window();
+    const shore = shoreOf(v, stays.filter((s) => s.side === 'mine').length, stays.filter((s) => s.side === 'out').length);
+    const kept = this.mine('', '').spots ?? {};
+    // One that is on the other side now, because it was shared, stands at the front there.
+    const had = new Map(stays.filter((s) => kept[s.id] && landSide(kept[s.id].t) === s.side).map((s) => [s.id, kept[s.id]]));
+    const { wanted } = this;
+    const come = wanted && Date.now() < wanted.until ? stays.find((s) => !had.has(s.id) && s.id !== EXAMPLES && s.side === wanted.side && (kept[s.id] || Object.keys(kept).length > 1)) : undefined;
+    if (come && wanted?.spot) {
+      const others = stays.filter((s) => had.has(s.id)).map((s) => boxOf(shore, had.get(s.id)!, s.state));
+      had.set(come.id, freeSpot(shore, wanted.spot, come.side, others, come.state));
     }
-    const me: Item[] = middle ? [{ id: '', form: 'disc', size: middle.d * this.field.px / 226, key: '' }] : [];
-    if (middle) pins.set('', { x: 0, y: -0.02 });
-    const now = items.filter((i) => !this.waiting.has(i.id));
-    const { links } = arrange([...me, ...now], { field: this.field, pins, floor: 9 });
-    const out = links.filter((l) => l.child !== '');
-    // Kept as it was given, once: with it, and with nothing that is still on its way.
-    if (middle && ids.length && now.some((i) => !pins.has(i.id)) && !ids.some((i) => i !== EXAMPLES && !this.tree(i))) {
-      this.keep('', '', (m) => {
-        for (const l of out) if (!pins.has(l.child)) (m.pins ??= {})[l.child] = pinOf([l.x, l.y], this.field);
-        for (const i of ids) (m.met ??= {})[node(i)] = true;
-      });
-    }
-    // The new ones, one above the other at the right edge.
-    const d = 124 / this.field.px;
-    [...this.waiting].forEach((child, n) => out.push({ child, x: this.field.w / 2 - d / 2, y: this.field.h / 2 - d / 2 - n * d * 1.12, d }));
-    return out;
-  }
-  sizeOfPlace = (id: string): Size => this.mine('', '').sizes?.[id] ?? 'middle';
-  setSize(id: string, size: Size): void {
-    this.keep('', '', (m) => { (m.sizes ??= {})[id] = size; });
-    this.cache.clear();
-    this.told();
-  }
-  /** A new place takes the free place that is next to the middle. */
-  placeIt(id: string): void {
-    this.pinFree(id);
-    this.cache.clear();
-    this.told();
-  }
-  private pinFree(id: string): void {
-    this.keep('', '', (m) => {
-      const pins = new Map(Object.entries(m.pins ?? {}));
-      pins.set('', { x: 0, y: -0.02 });
-      const items: Item[] = [...pins.keys()].filter((i) => i !== id).map((i) => ({ id: i, form: 'disc', size: i ? SIZES[m.sizes?.[i] ?? 'middle'] : 0.3, key: `0 ${i}` }));
-      const at = arrange([...items, { id, form: 'disc', size: SIZES.middle, key: '1' }], { field: this.field, pins }).links.find((l) => l.child === id);
-      (m.pins ??= {})[id] = pinOf(at ? [at.x, at.y] : [0, 0], this.field);
+    if (come) this.wanted = undefined;
+    const at = settle(shore, stays, had);
+    // Only when all of them are known: a name that is still on its way may be mine or not.
+    if (stays.some((s) => at.get(s.id) !== kept[s.id]) && ids.every((i) => i === EXAMPLES || trees.get(i))) this.keep('', '', (m) => { for (const s of stays) (m.spots ??= {})[s.id] = at.get(s.id)!; });
+    this.land = { shore, stays, at };
+    const { px } = this.field;
+    const [cx, cy] = [(v.w + v.left - v.right) / 2, (v.h + v.top - v.bottom) / 2 + shore.h - shore.view];
+    return ids.map((child) => {
+      const b = boxOf(shore, this.asked?.id === child ? this.asked.spot : at.get(child)!);
+      return { child, x: (b.x - cx) / px, y: (b.y - cy) / px, d: b.d / px };
     });
+  }
+  private sideOf = (id: string): LandSide => (id !== EXAMPLES && this.tree(id)?.[0] === 'PERSPECTIVE' ? 'mine' : 'out');
+  private stateOf = (id: string): string => { const t = id === EXAMPLES ? undefined : this.tree(id); return !t ? '' : this.sent.get(`${id}/!share`)?.refused === undefined && this.sent.has(`${id}/!share`) ? 'sharing' : ((textOf(t, 'SYNC') ?? '') === 'in-order' ? '' : (textOf(t, 'SYNC') ?? '')); };
+  /** Somebody put a place there. Nobody else moves: where it lies on another one it is this one that goes aside. */
+  putPlace(id: string, spot: LandSpot): void {
+    if (!this.land) return;
+    const { shore, stays, at } = this.land;
+    const me = stays.find((s) => s.id === id)!;
+    const others = stays.filter((s) => s.id !== id).map((s) => boxOf(shore, at.get(s.id)!, s.state));
+    this.keep('', '', (m) => { (m.spots ??= {})[id] = freeSpot(shore, spot, me.side, others, me.state); });
+    this.cache.delete(this.root);
+  }
+  /** One step nearer or farther. Without `go` it only says whether there is one. */
+  stepPlace(id: string, way: -1 | 1, go = false): boolean {
+    if (!this.land) return false;
+    const { shore, stays, at } = this.land;
+    const me = stays.find((s) => s.id === id);
+    const to = me && stepSpot(shore, at.get(id)!, me.side, way, stays.filter((s) => s !== me).map((s) => boxOf(shore, at.get(s.id)!, s.state)), me.state);
+    if (to && go) this.keep('', '', (m) => { (m.spots ??= {})[id] = to; }), this.cache.delete(this.root);
+    return Boolean(to);
+  }
+  /** A place over the line, while the question stands. */
+  askAt(id: string | undefined, spot?: LandSpot): void {
+    this.asked = id && spot ? { id, spot } : undefined;
+    this.cache.delete(this.root);
+  }
+  /** The place that comes next on that side is to stand there. */
+  wantAt(side: LandSide, spot: LandSpot): void {
+    this.wanted = { side, spot, until: Date.now() + 180_000 };
+  }
+  /** Look at the places from outside: each source decides by itself whether it is time to ask. */
+  glance(): void {
+    const face = node('ASK', null, node('FACE'), node('LIMIT', 0));
+    for (const [source, stop] of this.peeked) if (!this.quiet.has(source)) stop(), this.peeked.delete(source);
+    [...this.quiet].forEach((source, n) => {
+      if (!this.peeked.has(source)) this.peeked.set(source, this.port.watch(source, () => { this.peek ||= setTimeout(() => ((this.peek = 0), this.changed()), 60); }));
+      setTimeout(() => this.quiet.has(source) && this.port.open(source, '', face), n * 25);
+    });
+  }
+  private peeked = new Map<string, () => void>();
+  private peek: ReturnType<typeof setTimeout> | 0 = 0;
+  /** What is known of a place from outside, for its card and for the list. What the source does not say is not there. */
+  seen(id: string): Seen {
+    const t = id === EXAMPLES ? undefined : (this.tree(id) ?? undefined);
+    const label = this.label(id);
+    const entered = t && !this.asleep(split(id).source);
+    const members = t?.[3].filter((m) => m[0] === 'MEMBER') ?? [];
+    const name = (m: Tree) => ({ name: textOf(m, 'NAME') ?? '', hue: hueOf(String(m[1])), picture: textOf(m, 'PICTURE') });
+    const call = t && part(t, 'CALL')?.[3].map(name);
+    return {
+      id, name: label.name, hue: label.hue, side: this.sideOf(id), kind: id === EXAMPLES ? 'examples' : !t ? 'unknown' : t[0] === 'PERSPECTIVE' ? 'private' : entered && this.readOnly(id) ? 'read' : 'shared',
+      whatFor: id === EXAMPLES ? 'Places to look at. Nothing here is real.' : ((t && textOf(t, 'WHAT_FOR')) ?? ''), people: members.length, faces: members.map(name), call: call ?? [], picture: t && textOf(t, 'PICTURE'), state: this.stateOf(id),
+      order: Boolean(t && textOf(t, 'SYNC') === 'in-order'), address: t?.[0] === 'NEIGHBOURHOOD' ? (textOf(t, 'ADDRESS') ?? '') : '', note: this.sent.get(`${id}/!share`)?.refused ?? '',
+    };
+  }
+  /** What the node offers for a place it carries, by the kind of the action: sharing it, or letting it go. */
+  carried(id: string, kind: string, done?: () => void): Ask | undefined {
+    const { source } = split(id);
+    const group = this.origin && split(this.origin);
+    if (!group || source.split('/')[0] !== group.source.split('/')[0]) return undefined;
+    const address = `${group.address}/${source.slice(source.indexOf('/') + 1)}`;
+    const a = this.actionsOf(`${group.source}|${coded(address)}`).find((x) => x.kind === kind);
+    return a && this.asking(`${id}/!${kind}`, group.source, address, a, a.params, {}, done);
+  }
+  /** The ways to have one more place, as the node offers them, and on which side of the line each stands. */
+  makes(): { name: string; label: string; side: LandSide; link: boolean; ask(spot?: LandSpot): Ask }[] {
+    if (!this.origin) return [];
+    const { source, address } = split(this.origin);
+    return this.actionsOf(this.origin).filter((a) => a.kind === 'create').map((a) => {
+      const side: LandSide = a.of === 'NEIGHBOURHOOD' ? 'out' : 'mine';
+      return { name: a.name, label: a.label, side, link: a.params.some((p) => p.name === 'url'), ask: (spot) => {
+        const it = this.asking(`${this.root}/!make ${a.name}`, source, address, a, this.needed(a.params));
+        return { ...it, send: (values) => { const no = it.send(values); if (!no) this.wanted = { side, spot, until: Date.now() + 120_000 }; return no; } };
+      } };
+    });
+  }
+  /** How it went with what was made here last, when that is not well, and whether something is on its way. */
+  making(): { note: string; busy: boolean } {
+    const all = [...this.sent].filter(([k]) => k.startsWith(`${this.root}/!make `));
+    return { note: all.map(([, s]) => s.refused).filter(Boolean).join(' · '), busy: all.some(([, s]) => !s.refused) };
+  }
+  forget(id: string): void {
+    for (const k of [...this.sent.keys()]) if (k.startsWith(`${id}/!`) && this.sent.get(k)!.refused) this.sent.delete(k);
+    this.cache.clear();
+    this.told();
+  }
+  /** The node that carries my places: what it is called, and where it is kept when that is not this machine. */
+  carrier(): { host: string; here: boolean } | undefined {
+    if (!this.beside[0]) return undefined;
+    const t = this.port.open(this.beside[0], '');
+    const at = (t && textOf(t, 'ADDRESS')) ?? '';
+    const host = /^\w+:\/\/(\[[^\]]+\]|[^:/]+)/.exec(at)?.[1] ?? '';
+    return { host, here: ['localhost', '127.0.0.1', '[::1]'].includes(host) };
   }
 
   // ---- the items of a level ----
@@ -1303,7 +1470,8 @@ export class Levels {
   /** Somebody put an item somewhere: for all, where the level can say so, or for me. It takes what hangs on it along, and nobody else moves. */
   move(level: string, id: string, to: Spot): void {
     const { source, address } = split(level);
-    const home = level === this.root || level === EXAMPLES;
+    if (level === this.root) return this.land && this.putPlace(id, landAt(this.land.shore, to, this.window(), this.field));
+    const home = level === EXAMPLES;
     const item = home ? id : split(id).address;
     const f = this.field;
     const links = this.links(level);
@@ -1325,10 +1493,9 @@ export class Levels {
     // Exactly as it is kept, or it would be a little elsewhere the next time.
     spots.set(id, spotOf(beside ? pin : whole, f, by ? { x: by.x, y: by.y, w: wide(by) } : undefined) ?? at);
     for (const [i, p] of spots) { const small = stood?.at.get(i)?.[2]; stood?.at.set(i, [p[0] / f.w, p[1] / f.h, ...(small ? [small] : [])] as Spot); }
-    this.waiting.delete(id);
     if (place) this.putting.set(level, (this.putting.get(level) ?? new Map()).set(id, { pin: JSON.stringify(beside ? full : whole), until: Date.now() + ANSWER }));
     if (place) this.port.send(source, address, 'place', beside && 'by' in pin ? { node: item, beside: pin.by, angle: pin.angle, far: pin.far } : { node: item, ...whole });
-    else this.keep(home ? '' : source, home ? (level === this.root ? '' : level) : address, (m) => {
+    else this.keep(home ? '' : source, home ? level : address, (m) => {
       // Of a level of places every one that was not put somewhere yet stays where it is from now on.
       if (level === EXAMPLES) for (const l of links) (m.pins ??= {})[l.child] ??= pinOf([l.x, l.y], f);
       (m.pins ??= {})[item] = pin;
@@ -1425,12 +1592,6 @@ export class Levels {
     }
     return undefined;
   }
-  /** Who I am: set by who knows. */
-  who: () => { name: string; hue: number; picture?: string } = () => ({ name: 'Me', hue: 155 });
-  hearth(id: string): { name: string; hue: number; picture?: string; d: number } | undefined {
-    const c = this.centre(id);
-    return c && { ...this.who(), ...c };
-  }
   /** Whether where things stand here is only for me: by choice, or because the place has no way to keep it. */
   arrangement(id: string): { mode: string; depth?: number; most?: number; size: string; follows: boolean; /** Some of its things belong to others. */ ties: boolean; only: boolean; can: boolean; undo: boolean; folded: number; pins: number; things: number } | undefined {
     const at = this.at(id);
@@ -1459,9 +1620,14 @@ export class Levels {
   }
 
   hasContent(id: string): boolean {
-    return split(id).word !== undefined || (id !== this.root && !split(id).field && !split(id).make && (this.modeOf(id) === 'raw' || (this.modeOf(id) === 'view' && !this.hasLarge(id) && Boolean(this.viewOf(id)))));
+    return split(id).word !== undefined || this.modeOf(id) === 'list' || (id !== this.root && !split(id).field && !split(id).make && (this.modeOf(id) === 'raw' || (this.modeOf(id) === 'view' && !this.hasLarge(id) && Boolean(this.viewOf(id)))));
   }
 }
+/** A point of the first level, as a spot of the land. */
+const landAt = (s: Shore, at: Spot, v: ReturnType<Levels['window']>, f: Field): LandSpot => spotAt(s, at[0] * f.px + (v.w + v.left - v.right) / 2, at[1] * f.px + (v.h + v.top - v.bottom) / 2 + s.h - s.view);
+/** Made once: a list asks for hundreds of days. */
+const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
+const DAY_OF = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 /** One step bigger is so much. */
 const STEP = 0.08;
 const later = (a: string | undefined, b: string): boolean => Boolean(a) && new Date(a!).getTime() > new Date(b).getTime();

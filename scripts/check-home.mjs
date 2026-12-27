@@ -1,0 +1,265 @@
+/**
+ * The home as a landscape, over places that are only trees: where they stand with 3, 12 and 40 of them on three windows, what
+ * a drag moves, the question at the line, the card, keys, the way in and out, both looks. The page has to be served:
+ * `scripts/serve.sh`. Sharing itself needs an executor: `check-share.mjs`.
+ *
+ *   PORT=… node scripts/check-home.mjs [folder for pictures]
+ */
+import { put } from './home-places.mjs';
+import { counter, launch, person } from './lib.mjs';
+import { written } from './written.mjs';
+const { ok, end } = counter();
+const shots = process.argv[2];
+const browser = await launch();
+const SIZES = { d: { width: 1440, height: 900 }, xl: { width: 2560, height: 1440 }, m: { width: 390, height: 844 } };
+const open = async (size, colorScheme, name, more = {}) => {
+  const context = await browser.newContext({ viewport: size, colorScheme, ...more });
+  await context.addInitScript((l) => localStorage.setItem('look', l), `glow-${colorScheme}`);
+  return person(context, { shots, name, shut: true });
+};
+
+/** Every place as it is on the screen: its ring, the box with what is written under it, its side. */
+const seen = (page) => page.evaluate(() => {
+  const { world, plane } = window.browser;
+  return world.land.stays.map((p) => {
+    const f = plane.element(['home', p.id]);
+    const o = f.querySelector('.orb').getBoundingClientRect();
+    const t = [...f.querySelector('.under-it').children].map((e) => e.getBoundingClientRect());
+    return { id: p.id, side: p.side, name: f.querySelector('.under-it b').textContent, x: o.x + o.width / 2, y: o.y + o.height / 2, d: o.width, left: Math.min(o.x, ...t.map((r) => r.x)), right: Math.max(o.right, ...t.map((r) => r.right)), top: o.y, bottom: Math.max(o.bottom, ...t.map((r) => r.bottom)), pending: f.hasAttribute('data-pending') };
+  });
+});
+const over = (a, b) => Math.min(a.right - b.left, b.right - a.left, a.bottom - b.top, b.bottom - a.top);
+const lineOf = (page, x) => page.evaluate((x) => { const s = window.browser.world.land.shore; const top = document.querySelector('.landed > svg').getBoundingClientRect().y; return top + s.line - s.bow * (1 - ((x - s.w / 2) / (s.w / 2)) ** 2); }, x);
+/** Where all stand, but one. */
+const spots = async (page, but) => JSON.stringify((await seen(page)).filter((p) => p.id !== but).map((p) => [p.id, p.x.toFixed(1), p.y.toFixed(1), p.d.toFixed(1)]));
+const drag = async (page, id, to, steps = 12, hold) => {
+  const p = (await seen(page)).find((x) => x.id === id);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await page.mouse.move(p.x + (to[0] - p.x) / 2, p.y + (to[1] - p.y) / 2, { steps });
+  await page.mouse.move(...to, { steps });
+  await page.waitForTimeout(60);
+  if (hold) await hold();
+  await page.mouse.up();
+  await page.waitForTimeout(650);
+  return p;
+};
+
+// ---- the first look: 3, 12 and 40 places, three windows, both looks ----
+let texts = 0;
+for (const [size, view] of Object.entries(SIZES)) for (const scheme of ['dark', 'light']) for (const n of [0, 3, 12, 40]) {
+  const p = await open(view, scheme, `home-${size}-${n}-${scheme}-`);
+  if (n) await put(p.page, n);
+  await p.settle(700);
+  const all = await seen(p.page);
+  const hits = all.flatMap((a, i) => all.slice(i + 1).filter((b) => over(a, b) > 1.5).map((b) => `${a.name} / ${b.name}`));
+  const wrong = [];
+  for (const a of all) { const [l, r] = [await lineOf(p.page, a.left), await lineOf(p.page, a.right)]; if (a.side === 'mine' ? a.top < Math.max(l, r) : a.bottom > Math.min(l, r)) wrong.push(a.name); }
+  const buttons = await p.page.evaluate(() => [...document.querySelectorAll('.land-words button, .land-words .side')].map((e) => { const r = e.getBoundingClientRect(); return { name: e.textContent, left: r.x, right: r.right, top: r.y, bottom: r.bottom }; }));
+  const covered = all.flatMap((a) => buttons.filter((b) => over(a, b) > 1).map((b) => `${a.name} / ${b.name}`));
+  const w = await written(p.page);
+  texts += w.length;
+  const small = w.filter((t) => t.size < 10.9);
+  const pale = w.filter((t) => !t.off && t.contrast < (t.size >= 24 ? 3 : 4.5));
+  ok(`${size}, ${scheme}, ${n} places: each on its side, none over another or over a button, all to be read`, all.length === n + 1 && !hits.length && !wrong.length && !covered.length && !small.length && !pale.length, { hits, wrong, covered, small: small.slice(0, 3), pale: pale.slice(0, 3) });
+  await p.shot('0');
+  if (!n) ok(`${size}, ${scheme}: with nothing here it says what each side is for`, /This is your ground/.test(await p.page.locator('.land-words').innerText()) && (await p.page.locator('.land-words .fill').innerText()) === 'Connect your node');
+  ok(`${size}, ${scheme}, ${n}: no errors`, !p.errors.length, p.errors);
+  await p.page.context().close();
+}
+console.log(`     ${texts} texts measured`);
+
+const p = await open(SIZES.d, 'dark', 'home-use-');
+const { page } = p;
+await put(page, 12);
+await p.settle(700);
+const id = async (name) => (await seen(page)).find((x) => x.name === name).id;
+
+// ---- moving ----
+const book = await id('Book circle');
+let others = await spots(page, book);
+const was = (await seen(page)).find((x) => x.id === book);
+let during = '';
+await drag(page, book, [was.x - 90, 170], 14, async () => { during = await spots(page, book); await p.shot('drag'); });
+let now = (await seen(page)).find((x) => x.id === book);
+ok('pushed back it is smaller, and nobody else moved, not on the way and not after', now.d < was.d * 0.7 && now.y < was.y - 100 && during === others && (await spots(page, book)) === others, [was, now]);
+await page.reload();
+await p.settle(500);
+await put(page, 12);
+await p.settle(700);
+const again = (await seen(page)).find((x) => x.id === book);
+ok('it stands there the next time, and so do the others', Math.hypot(again.x - now.x, again.y - now.y) < 1.5 && (await spots(page, book)) === others, [again, now]);
+const roof = (await seen(page)).find((x) => x.name === 'Choir');
+others = await spots(page, book);
+await drag(page, book, [roof.x + 6, roof.y - 4]);
+now = await seen(page);
+const me = now.find((x) => x.id === book);
+ok('dropped onto another it goes aside, and the other stays', (await spots(page, book)) === others && now.every((b) => b.id === book || over(me, b) <= 1.5) && Math.hypot(me.x - roof.x, me.y - roof.y) < 260, me);
+await p.shot('aside');
+
+// ---- the line ----
+const dialog = page.locator('dialog.land-question');
+const drafts = await id('Drafts');
+others = await spots(page, '');
+const line = await lineOf(page, 300);
+let at = await drag(page, drafts, [300, line + 4]);
+ok('the line has a lip: at it a place stops, and nothing is asked', (await dialog.count()) === 0 && (await seen(page)).find((x) => x.id === drafts).top > line - 1);
+at = (await seen(page)).find((x) => x.id === drafts);
+others = await spots(page, '');
+let tag = '';
+await drag(page, drafts, [330, line - 190], 12, async () => { tag = await page.locator('.land-tag').innerText(); await p.shot('over'); });
+ok('over the line it says before one lets go that the browser asks', tag === 'Let go: the browser asks before anything is shared', tag);
+ok('let go, the browser asks', (await dialog.count()) === 1 && /“Drafts” can not be shared from here/.test(await dialog.innerText()), await dialog.innerText().catch(() => ''));
+ok('until then it is still only mine, and is drawn as asked about', (await seen(page)).find((x) => x.id === drafts).pending && (await page.evaluate((i) => window.browser.world.seen(i).kind, drafts)) === 'private');
+await p.shot('asks');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(700);
+ok('"No" puts it back exactly where it was', (await spots(page, '')) === others && (await dialog.count()) === 0, [others.slice(0, 200), (await spots(page, '')).slice(0, 200)]);
+const coasys = await id('Coasys');
+others = await spots(page, '');
+await drag(page, coasys, [700, line + 180]);
+ok('a shared place can not become only mine, and it says why', /can not become only yours/.test(await dialog.innerText()) && /people have it on their nodes/.test(await dialog.innerText()), await dialog.innerText());
+await p.shot('back');
+await page.locator('[data-back]').click();
+await page.waitForTimeout(700);
+ok('put back, exactly', (await spots(page, '')) === others);
+await drag(page, coasys, [700, line + 180]);
+await page.locator('dialog.land-question .fill').click();
+await page.waitForTimeout(700);
+ok('or kept close: in front of the line', await (async () => { const c = (await seen(page)).find((x) => x.id === coasys); return c.bottom < (await lineOf(page, c.x)) && c.bottom > (await lineOf(page, c.x)) - 60; })(), (await seen(page)).find((x) => x.id === coasys));
+
+// ---- the card ----
+const garden = (await seen(page)).find((x) => x.name === 'Garden group');
+await page.mouse.click(garden.x, garden.y);
+await page.waitForTimeout(250);
+const card = page.locator('.land-card');
+ok('pressed once a place is lit, and its card says what is known', /shared · 2 people/i.test(await card.innerText()) && /A call is open · Mira, Tomas, Jo/.test(await card.innerText()) && /In order/.test(await card.innerText()), await card.innerText());
+await p.shot('lit');
+const covers = [];
+for (const place of await seen(page)) {
+  await page.evaluate((i) => { window.browser.home.light(undefined); window.browser.home.light(i); }, place.id);
+  await page.waitForTimeout(30);
+  const c = await page.evaluate(() => { const r = document.querySelector('.land-card').getBoundingClientRect(); return { left: r.x, right: r.right, top: r.y, bottom: r.bottom, in: r.x >= 0 && r.right <= innerWidth && r.y >= 60 && r.bottom <= innerHeight }; });
+  if (over(place, c) > 0 || !c.in) covers.push([place.name, over(place, c), c]);
+}
+ok('the card never lies over the place it is of, and is whole on the screen', !covers.length, covers);
+await page.evaluate((i) => window.browser.home.light(i), garden.id);
+others = await spots(page, garden.id);
+const before = (await seen(page)).find((x) => x.id === garden.id);
+await card.locator('button', { hasText: 'Further' }).click();
+await page.waitForTimeout(650);
+const after = (await seen(page)).find((x) => x.id === garden.id);
+ok('without a drag: "Further" on the card', after.d < before.d && (await spots(page, garden.id)) === others, [before.d, after.d]);
+
+// ---- keys ----
+await page.evaluate(() => window.browser.home.light(undefined));
+await page.keyboard.press('Tab');
+await page.evaluate((i) => window.browser.plane.element(['home', i]).querySelector('.orb').focus(), garden.id);
+const focus = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent);
+ok('a place has a name for who can not see it', /^Garden group, shared · 2 people, a call is open$/.test(await focus()), await focus());
+await page.keyboard.press('ArrowRight');
+const next = await focus();
+ok('arrows go from place to place', next && !/^Garden group/.test(next), next);
+await page.keyboard.press('Enter');
+await page.waitForTimeout(200);
+ok('Enter lights it, and the first button has the focus', (await card.isVisible()) && (await focus()) === 'Open', await focus());
+await page.keyboard.press('Escape');
+ok('Esc shuts the card and goes back to the place', !(await card.isVisible()) && (await focus()) === next);
+
+// ---- in and out ----
+const elm = (await seen(page)).find((x) => x.name === 'Elm Road tools');
+await page.mouse.click(elm.x, elm.y);
+await page.waitForTimeout(200);
+const frames = [];
+await page.exposeFunction('note', (f) => frames.push(f));
+await page.evaluate(() => { const t0 = performance.now(); const f = () => { const l = document.querySelector('.landed'); window.note([l.style.visibility === 'hidden' ? 0 : Number(l.style.opacity || 1), new DOMMatrix(l.style.transform).a]); if (performance.now() - t0 < 700) requestAnimationFrame(f); }; f(); });
+await page.mouse.click(elm.x, elm.y);
+await p.settle(500);
+ok('pressed again it opens', (await p.at()) === `${elm.id}|` || (await p.at()) === elm.id, await p.at());
+ok('on the way the land comes nearer and gives way, in steps', frames.some(([o]) => o > 0.2 && o < 0.9) && frames.at(-1)[0] === 0, frames.map((f) => f[0].toFixed(2)).join());
+await p.shot('inside');
+others = null;
+await page.keyboard.press('Escape');
+await p.settle(500);
+ok('and is there again outside, with all where they were', (await p.at()) === 'home' && (await page.evaluate(() => { const l = document.querySelector('.landed'); return getComputedStyle(l).opacity === '1' && getComputedStyle(l).visibility === 'visible' && new DOMMatrix(l.style.transform).a === 1; })) && Math.hypot((await seen(page)).find((x) => x.id === elm.id).x - elm.x, 0) < 1);
+
+await page.locator('.bar [data-me]').click();
+ok('what is in the bar is for the bar', await page.locator('dialog.mine').isVisible());
+await page.locator('.mine .shut').click();
+
+// ---- the node, and what it offers ----
+ok('a new place is what the node offers, on its side of the line', (await page.locator('.land-words [data-make]').allInnerTexts()).join() === 'New place' && (await page.locator('.land-words .chip').innerText()) === 'Your node · this computer', await page.locator('.land-words').innerText());
+await page.locator('.land-words [data-make]').click();
+await page.locator('.land-ask textarea').fill('Made here');
+await p.shot('making');
+await page.keyboard.press('Escape');
+ok('Esc makes none', (await page.locator('.land-ask').count()) === 0);
+ok('no errors in the page', !p.errors.length, p.errors);
+
+const host = await open(SIZES.d, 'light', 'home-host-');
+await put(host.page, 12, 'https://host.example');
+await host.settle(600);
+await host.page.evaluate(() => window.browser.home.light(window.browser.world.land.stays.find((s) => s.side === 'mine').id));
+ok('a node at a host: the chip, the line and the card say where it is kept', /kept at host\.example/.test(await host.page.locator('.chip').innerText()) && (await host.page.locator('.landed .host').count()) >= 1 && /On your node, which is kept at host\.example\. Not shared with anybody\./.test(await host.page.locator('.land-card').innerText()), await host.page.locator('.land-card').innerText());
+await host.shot('lit');
+
+// ---- how smooth ----
+const many = await open(SIZES.d, 'dark', 'home-many-');
+await put(many.page, 40);
+await many.settle(900);
+const rate = async (page, run) => { await page.evaluate(() => { window.ticks = []; let last = 0; window.run = true; const f = (t) => { if (last) window.ticks.push(t - last); last = t; if (window.run) requestAnimationFrame(f); }; requestAnimationFrame(f); }); await run(); return page.evaluate(() => { window.run = false; const t = [...window.ticks].sort((a, b) => a - b); return { n: t.length, median: t[t.length >> 1], p95: t[Math.floor(t.length * 0.95)] }; }); };
+const one = (await seen(many.page)).find((x) => x.side === 'out');
+await many.page.mouse.move(one.x, one.y);
+await many.page.mouse.down();
+const pull = await rate(many.page, async () => { for (let i = 0; i < 90; i++) { await many.page.mouse.move(one.x + 400 * Math.sin(i / 14), one.y - 120 - 110 * Math.cos(i / 9)); await many.page.waitForTimeout(8); } });
+await many.page.mouse.up();
+await many.settle(700);
+// The way itself, frame by frame. What is made at its two ends is told, and not judged: it hangs on what else the machine does.
+const way = await many.page.evaluate(async () => {
+  const { plane, motions, world } = window.browser;
+  motions.length = 0;
+  for (let i = 0; i < 3; i++) for (const to of [['home', world.land.stays[3].id], ['home']]) { await plane.go(to); await new Promise((r) => setTimeout(r, 700)); }
+  const all = motions.flatMap((m) => m.frames.slice(2)).sort((a, b) => a - b);
+  return { n: all.length, median: all[all.length >> 1], p95: all[Math.floor(all.length * 0.95)], ends: Math.max(...motions.flatMap((m) => [...m.frames.slice(0, 2), ...m.after])) };
+});
+console.log(`     40 places: a drag ${pull.median.toFixed(1)} ms a frame (95 %: ${pull.p95.toFixed(1)}), in and out ${way.median.toFixed(1)} (${way.p95.toFixed(1)}), at the ends ${way.ends.toFixed(0)} at most`);
+ok('40 places: 60 frames a second while one is dragged, and on the way in and out', pull.median < 17 && pull.p95 < 18 && way.median < 17 && way.p95 < 34, [pull, way]);
+
+// ---- a phone ----
+const m = await open(SIZES.m, 'dark', 'home-phone-', { hasTouch: true, isMobile: true });
+await put(m.page, 40);
+await m.settle(700);
+const cdp = await m.page.context().newCDPSession(m.page);
+const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+const first = await seen(m.page);
+await touch('touchStart', 200, 300);
+for (let i = 1; i <= 12; i++) await touch('touchMove', 200, 300 + i * 30);
+await touch('touchEnd');
+await m.page.waitForTimeout(400);
+const far = await seen(m.page);
+ok('phone: a finger moves the land, also where it began on a place, and no place is moved', far[1].y - first[1].y > 250 && JSON.stringify(far.map((x, i) => Math.round(x.y - first[i].y))) === JSON.stringify(far.map(() => Math.round(far[1].y - first[1].y))), [first[1].y, far[1].y]);
+await m.shot('far');
+await touch('touchStart', 200, 700);
+for (let i = 1; i <= 12; i++) await touch('touchMove', 200, 700 - i * 45);
+await touch('touchEnd');
+await m.page.waitForTimeout(300);
+const home = (await seen(m.page)).find((x) => x.side === 'mine' && x.y < 700);
+await touch('touchStart', home.x, home.y);
+await m.page.waitForTimeout(330);
+for (let i = 1; i <= 10; i++) await touch('touchMove', home.x + i * 9, home.y + i * 6);
+await m.page.waitForTimeout(60);
+const inHand = (await seen(m.page)).find((x) => x.id === home.id);
+await touch('touchEnd');
+await m.page.waitForTimeout(700);
+const put2 = (await seen(m.page)).find((x) => x.id === home.id);
+ok('phone: a finger that rests on a place takes it', Math.hypot(inHand.x - home.x, inHand.y - home.y) > 80, [home, inHand]);
+await m.page.touchscreen.tap(put2.x, put2.y);
+await m.page.waitForTimeout(300);
+ok('phone: a tap lights it, the card is at the bottom, and Open opens it', await m.page.locator('.land-card').isVisible());
+await m.shot('lit');
+await m.page.locator('.land-card [data-go]').tap();
+await m.settle(500);
+ok('phone: one is in it', (await m.at()) === put2.id, await m.at());
+ok('phone and the others: no errors', ![...m.errors, ...many.errors, ...host.errors].length, [...m.errors, ...many.errors, ...host.errors]);
+await browser.close();
+end();

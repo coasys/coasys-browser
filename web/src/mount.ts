@@ -57,9 +57,13 @@ export function mountCard(source: string, address: string, view: string, el: HTM
   return { setLive: m.setLive, dispose: () => (stop(), m.dispose()) };
 }
 
+/** How a list of a level is drawn: set by who has the hands for it. */
+export const lists: { mount(id: string, el: HTMLElement): Content } = { mount: () => ({ setLive: () => {}, dispose: () => {} }) };
+
 export function mount(levels: Levels, themes: Map<string, unknown>, id: string, el: HTMLElement): Content {
   const { source, address, from, word } = split(id);
   const mode = levels.modeOf(id);
+  if (mode === 'list') return lists.mount(id, el);
   const space = !SOURCES.includes(source);
   if (mode === 'view' && levels.viewOf(id) === 'sheet') {
     const s = new Sheet(levels, sheets, [source, ...(address ? [] : MACHINES)], el);

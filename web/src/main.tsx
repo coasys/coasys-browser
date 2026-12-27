@@ -9,7 +9,7 @@ import './plane.css';
 import { injectDSInteropStyles } from '@we-src/dsInterop';
 
 import mark from './mark.svg?raw';
-import { addPort, engine, engineCosts, pokeAll, trust, hold, missingFunctions, mountView, refused } from './engine';
+import { addPort, engine, engineCosts, pokeAll, trust, hold, missingFunctions, mountView, refused, watch } from './engine';
 import { TemplateGraph, TreeCanvas, treeCost } from './graph';
 import { handWorld } from './hand';
 import { coded, EXAMPLES, split } from './levels';
@@ -20,8 +20,13 @@ import { door } from './ad4m/door';
 import type { Ad4mSpaces } from './ad4m/spaces';
 import { traffic, trial } from './ad4m/reader';
 import { calibrate, motions, screenInterval, stats } from './meter';
-import { Hints, Horizon, Mine, Rail, sizes } from './chrome';
+import { Hints, Horizon, Mine, Rail } from './chrome';
 import { Ground } from './ground';
+import { Home } from './home';
+import './home.css';
+import { Listing, turn } from './listing';
+import { Strip } from './sift';
+import './list.css';
 import { allowed, arranging, el, Panel } from './panel';
 import { tintOf } from './look';
 import { hueOf, plainly } from './names';
@@ -29,7 +34,7 @@ import { Look } from './theme';
 import { Ties } from './ties';
 import { textOf } from './tree';
 import { Plane, type World } from './plane';
-import { MACHINES, sheets } from './mount';
+import { lists, MACHINES, sheets } from './mount';
 import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
@@ -95,15 +100,19 @@ const docked = (id: string): '' | 'talk' | 'about' => {
   return world.panel(id) ? 'about' : '';
 };
 const wide = (): number => (innerWidth >= 2000 ? 440 : 360);
+/** How high the bar is: with a big screen it is bigger, as everything the browser says is. */
+const nav = (): number => (phone() ? 52 : innerWidth >= 2000 ? 72 : 60);
+/** What is kept free around the things of a level, the same on every one: so that nothing changes its size on the way. */
+const edges = () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : innerWidth < 1100 ? { left: 24, right: 24, top: 46, bottom: 86 } : { left: 136, right: 136, top: 46, bottom: 86 });
+world.window = () => ({ w: innerWidth, h: innerHeight - nav(), ...edges() });
 const plane = new Plane(stage, shown, {
   liveCap: num('cap', 5),
   previewCap: num('previews', 10),
   forceLive: q.has('live') ? num('live', 1) : undefined,
   layers: (q.get('layers') as 'always') ?? 'always',
-  nav: () => (phone() ? 52 : 60),
+  nav,
   side: (id) => (!phone() && docked(id) ? wide() : 0),
-  // The same on every level: so that nothing changes its size on the way.
-  edges: () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : innerWidth < 1100 ? { left: 24, right: 24, top: 46, bottom: 86 } : { left: 136, right: 136, top: 46, bottom: 86 }),
+  edges,
 });
 const dock = el('aside', 'dock');
 const tabs = el('div', 'tabs');
@@ -147,7 +156,6 @@ world.onFull = (id, n, room) => say(room ? `No room here to show ${n} more so th
   ...(room ? [{ label: 'Make room', run: () => plane.ease(room) }] : []), { label: 'Go in', run: () => void plane.enter(id) });
 const hands = new Hands(plane, world, (id) => {
   if (shown !== world) return undefined;
-  const row = plane.current === world.root && world.movable(world.root, id) ? sizes(world, id) : undefined;
   const tie = ties.can && plane.where(id) && world.label(id).form === 'card' ? el('button', '', 'Connect') : undefined;
   if (tie) (tie.type = 'button'), (tie.dataset.connect = 'yes'), (tie.onclick = () => ties.begin(id));
   const some = shown === world && plane.current !== world.root ? opening(id) : undefined;
@@ -156,17 +164,17 @@ const hands = new Hands(plane, world, (id) => {
     all.append(some, ...(tie ? [tie] : []));
     if (!phone() || !plane.hasInside(id)) return all;
   }
-  if (!phone() || !plane.hasInside(id)) return row ?? tie;
+  if (!phone() || !plane.hasInside(id)) return tie;
   // A finger has no double click one could know of: a chosen thing says that it can be opened.
   const go = el('button', '', 'Open');
   go.type = 'button';
   go.dataset.open = 'yes';
   go.onclick = () => void plane.enter(id);
   const both = el('span', 'opens');
-  both.append(go, ...(some ? [some] : []), ...(tie ? [tie] : []), ...(row ? [row] : []));
+  both.append(go, ...(some ? [some] : []), ...(tie ? [tie] : []));
   return both;
 });
-tray = new Tray(() => (plane.current === world.root ? 'Make' : 'Drag onto the canvas'), () => (shown === world ? world.tray(plane.current) : undefined), (ask, box, over) => hands.askIn(ask, box, over), (x, y) => plane.spot(x, y), (id, at) => at && plane.ease(() => world.move(plane.current, world.idOf(plane.current, id), at)));
+tray = new Tray(() => (world.modeOf(plane.current) === 'list' ? 'Make' : 'Drag onto the canvas'), () => (shown === world ? world.tray(plane.current) : undefined), (ask, box, over) => hands.askIn(ask, box, over), (x, y) => plane.spot(x, y), (id, at) => at && world.modeOf(plane.current) === 'data' && plane.ease(() => world.move(plane.current, world.idOf(plane.current, id), at)));
 const word = (id?: string) => void (id && plane.go([...plane.currentPath, id]));
 /** A field of a place is written in its row beside the plane. */
 const inRow = (id: string, row: HTMLElement) => {
@@ -175,10 +183,23 @@ const inRow = (id: string, row: HTMLElement) => {
   row.classList.add('writing');
   hands.askIn(world.ask([id]), box, () => (box.remove(), row.classList.remove('writing'), panel?.look()));
 };
+/** Where each thing of the level is on the screen now, on the canvas or in the list. */
+const standing = (): Map<string, DOMRect> => {
+  if (world.modeOf(plane.current) === 'list') return Listing.rects(plane.element(plane.currentPath)?.querySelector<HTMLElement>('.list-box') ?? undefined);
+  return new Map(world.links(plane.current).flatMap((l) => { const d = plane.element([...plane.currentPath, l.child])?.querySelector('.disc'); return d ? [[l.child, d.getBoundingClientRect()] as const] : []; }));
+};
 const mode = (m: Mode) => {
-  if (world.modeOf(plane.current) === m) return;
+  const was = world.modeOf(plane.current);
+  if (was === m) return;
+  const both = [was, m].every((x) => x === 'data' || x === 'list');
+  const from = both ? standing() : undefined;
   world.setMode(plane.current, m);
-  plane.refresh();
+  if (from) {
+    plane.swap();
+    home.look();
+    const to = standing();
+    void turn(from, to, (id) => world.label(id), Math.max(from.size, to.size));
+  } else plane.refresh();
   beside();
   tell();
 };
@@ -192,6 +213,24 @@ const raw = () => {
 };
 panel = new Panel(() => (shown === world ? world.panel(plane.current) : undefined), inRow, () => word(world.wordOf(plane.current)), () => (shown === world ? [...arranging(world, plane, () => rail.think()), ...(world.connections.why(plane.current) && world.arrangement(plane.current) ? [el('p', 'for', world.connections.why(plane.current))] : []), ...allowed(trust, world.at(plane.current)?.source, () => panel?.look()), ...raw()] : []));
 dock.append(panel.el);
+const home = new Home(document.getElementById('app')!, stage, plane, world, {
+  ask: (ask, box, over) => hands.askIn(ask, box, over),
+  door: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(),
+  node: () => void plane.go([world.root, world.node]),
+  call: (id) => void plane.enter(id).then(() => calls.press(world.at(id))),
+  say, nav,
+});
+const strip = new Strip(world, plane, mode);
+document.body.append(strip.el);
+lists.mount = (id, el) => new Listing(id, el, {
+  world, current: () => plane.current, out: () => void plane.out(), watch, say,
+  enter: (to, box) => { plane.comesFrom(to, box); void plane.go([...plane.currentPath, to]); },
+  ask: (ask, box, over) => hands.askIn(ask, box, over),
+  type: (letter) => strip.open(letter),
+  over: (id) => home.over(id, world.seen(id).side === 'mine' ? { u: 0.45, t: 0.3 } : { u: 0.45, t: -0.4 }),
+  make: (name, by) => home.make(name, by),
+  counted: () => strip.counted(),
+});
 const rail = new Rail(world, plane);
 const horizon = new Horizon(world, plane);
 const hints = new Hints();
@@ -229,6 +268,8 @@ const beside = (): void => {
   shut.onclick = () => open('');
   tabs.replaceChildren(...(now && side.offers(id) ? [tab('talk', 'Talk')] : []), ...(now && world.panel(id) ? [tab('about', 'About')] : []), shut);
   tray!.look();
+  home.look();
+  strip.look(shown === world);
   ground.look(plane.currentPath, shown === world);
   horizon.look(shown === world);
   rail.look(level);
@@ -270,13 +311,12 @@ const me = (): { name: string; did: string; hue: number; picture?: string } => {
   const known = did ? world.known(did) : undefined;
   return { name: known?.name || 'Me', did, hue: hueOf(did || 'me'), picture: known?.picture };
 };
-world.who = me;
 const mine = new Mine(look, () => { const { name, did } = me(); return { name: name === 'Me' ? 'You' : name, did, node: did ? split(world.node).source.split('/')[0] : '' }; }, () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click());
 document.body.append(mine.el);
 
 // ---- the bar: a tree like any other view, with the way through the levels as its host value ----
 
-const MODES: Record<Mode, { label: string; icon: string }> = { view: { label: 'View', icon: 'layout' }, data: { label: 'Canvas', icon: 'circles-three' }, raw: { label: 'As a tree', icon: 'tree-structure' } };
+const MODES: Record<Mode, { label: string; icon: string }> = { view: { label: 'View', icon: 'layout' }, data: { label: 'Canvas', icon: 'circles-three' }, list: { label: 'List', icon: 'list-bullets' }, raw: { label: 'As a tree', icon: 'tree-structure' } };
 /** Every place somebody was, as a browser's back and forward. */
 let went: string[][] = [plane.currentPath];
 let at = 0;
@@ -394,7 +434,7 @@ if (shown === world)
       world.connect(spaces?.sources(), beside, origin);
       // The level one is in goes with the space it is of. At the start all circles are to be seen.
       if (!world.has(plane.current)) await plane.go([world.root]);
-      else if (plane.current === world.root && before !== world.links(world.root).length) plane.refresh();
+      else if (plane.current === world.root && before !== world.links(world.root).length) plane.ease(() => {});
       tell();
     }),
   );
@@ -419,4 +459,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, open, rail, calls, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });
+if (CHECKS) Object.assign(window, { browser: { look, home, strip, mode, open, rail, calls, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });

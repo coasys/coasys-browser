@@ -75,6 +75,8 @@ export interface Reader {
    * `changed` is called when it is there, and when it is another.
    */
   profile(did: string, changed: (did: string) => void): Profile | null | undefined;
+  /** A picture by its address, as a language this executor has gives it. */
+  picture(at: string): Promise<string | undefined>;
   /** Links of a perspective that came or went. */
   watch(uuid: string, seen: (link: LinkSeen) => void): () => void;
   /** Changes may have been missed: the connection was lost and is back. */
@@ -144,6 +146,7 @@ export async function connect(url: string, token: string): Promise<Reader> {
   const picture = (at: string) => pictures.get(at) ?? pictures.set(at, ad4m.expression.get(at).then((e) => pictureFrom(e?.data), (e) => (console.warn('a picture', e), undefined))).get(at)!;
   return {
     me,
+    picture: (at) => (at.startsWith('data:') ? Promise.resolve(at) : picture(at)),
     profile(did, changed) {
       const had = people.get(did);
       had?.tell.add(changed);

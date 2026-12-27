@@ -56,6 +56,7 @@ export class Executor {
         this.asks.set(did, this.asksOf(did) + (this.asks.has(did) ? 0 : 1));
         return undefined;
       },
+      picture: async () => undefined,
       spaces: () => {},
       shapes: async () => (await this.shapesWait, this.shapes),
       query: async (_, cls, query) => {

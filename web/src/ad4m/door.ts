@@ -32,7 +32,9 @@ const may = (domain: string, can: string[]) => ({ with: { domain, pointers: ['*'
 /** `expression` is for the pictures of people, which are files of a language. */
 const ASK = {
   read: [may('agent', ['READ']), may('expression', ['READ']), may('perspective', ['READ', 'SUBSCRIBE'])],
-  write: [may('agent', ['READ']), may('expression', ['READ']), may('perspective', ['READ', 'SUBSCRIBE', 'CREATE', 'UPDATE', 'DELETE']), may('neighbourhood', ['READ', 'CREATE', 'UPDATE'])],
+  write: [may('agent', ['READ']), may('expression', ['READ']), may('perspective', ['READ', 'SUBSCRIBE', 'CREATE', 'UPDATE', 'DELETE']), may('neighbourhood', ['READ', 'CREATE', 'UPDATE']),
+    // To share a space the node makes a link language for it, from a template it knows.
+    may('language', ['READ', 'CREATE']), may('runtime.known_link_languages', ['READ'])],
 };
 type Kind = keyof typeof ASK;
 

@@ -30,7 +30,7 @@ export class Tray {
   look(): void {
     const offer = this.offer();
     this.el.hidden = !offer;
-    const now = JSON.stringify(offer?.make.map((m) => [m.key, m.label, m.hue, m.icon]) ?? null) + (offer?.say ?? '') + (offer?.note ?? '');
+    const now = JSON.stringify(offer?.make.map((m) => [m.key, m.label, m.hue, m.icon]) ?? null) + (offer?.say ?? '') + (offer?.note ?? '') + this.word();
     if (now === this.shown) return;
     this.shown = now;
     this.shut();

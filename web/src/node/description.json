@@ -23,11 +23,12 @@
    "make": {
     "create": {
      "method": "perspective.create",
-     "label": "Notebook",
+     "label": "New place, only me",
      "kind": "create",
      "labels": {
       "name": "Name"
-     }
+     },
+     "of": "PERSPECTIVE"
     },
     "join": {
      "method": "neighbourhood.join",
@@ -35,6 +36,17 @@
      "kind": "create",
      "labels": {
       "url": "Address of the neighbourhood"
+     },
+     "of": "NEIGHBOURHOOD"
+    },
+    "shared": {
+     "method": "perspective.create",
+     "label": "New shared place",
+     "kind": "create",
+     "of": "NEIGHBOURHOOD",
+     "then": "share",
+     "labels": {
+      "name": "Name"
      }
     }
    },
@@ -46,6 +58,18 @@
      "labels": {
       "name": "Name"
      }
+    },
+    "share": {
+     "method": "neighbourhood.publish",
+     "label": "Share",
+     "kind": "share",
+     "then": "share",
+     "guard": "space",
+     "unless": {
+      "field": "sharedUrl",
+      "why": "it is shared already"
+     },
+     "confirm": "Share “{title}” with other people? All that is in it goes to everybody who joins, and that can not be taken back."
     },
     "remove": {
      "method": "perspective.remove",

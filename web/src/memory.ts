@@ -29,7 +29,7 @@ function shapeOf(t: Tree): Shape {
   const name = textOf(t, 'NAME')!;
   const properties = t[3].filter((p) => p[0] === 'PROPERTY' || p[0] === 'RELATION').map((p): PropertyShape => {
     const [field, many] = [textOf(p, 'NAME')!, Boolean(part(p, 'MANY'))];
-    const base = { path: textOf(p, 'ANCHOR') ?? `#${name}.${field}`, name: field, interpretation_hint: textOf(p, 'WHAT_FOR'), min_count: part(p, 'REQUIRED') ? 1 : undefined };
+    const base = { path: textOf(p, 'ANCHOR') ?? `#${name}.${field}`, name: field, interpretation_hint: textOf(p, 'WHAT_FOR'), column: part(p, 'COLUMN')?.[1] as number | undefined, min_count: part(p, 'REQUIRED') ? 1 : undefined };
     if (p[0] === 'RELATION') return { ...base, node_kind: 'IRI', relation_kind: many ? 'hasMany' : 'hasOne', target_class_name: textOf(p, 'SHAPE'), adder: [{}] };
     return { ...base, datatype: XSD[textOf(p, 'TYPE') ?? ''] ?? '#string', collection: many, writable: !part(p, 'FIXED'), restart: Boolean(part(p, 'RESTART')), secret: Boolean(part(p, 'SECRET')), section: textOf(p, 'SECTION'), in: part(p, 'ONE_OF')?.[3].map((v) => ({ value: String(v[1]), label: textOf(v, 'LABEL') })) };
   });

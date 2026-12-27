@@ -7,9 +7,8 @@
  * question (`ask.ts`), the named records for a reference. Whoever asks for more than `WHOLE` records gets
  * so many and `PARTIAL`, with how many there are.
  *
- * `act` takes the same `EMIT ( OP act ( ARG address, ARG action, ARG values ) )` as the node, and the
- * `CREATE`, `UPDATE` and `DELETE` a view sends, which are three of those actions. It sends only what the
- * CAN of that address holds at that moment, over the line it was given for writing. The executor answers
+ * `act` takes the same `EMIT ( OP act ( ARG address, ARG action, ARG values ) )` as the node, and nothing
+ * else: what a view writes otherwise was made one of these before (`asAct`). It sends only what the CAN of that address holds at that moment, over the line it was given for writing. The executor answers
  * later: that is a `LAST` at the address, with the `TICKET` of the receipt.
  */
 import { Log } from '../log';
@@ -141,15 +140,12 @@ export class Ad4mSpace implements PageSource {
     const may = this.writer?.may(this.handle.uuid);
     if (!may?.open) return refusal('read-only', `${what ? `${what[0]} ${String(what[1] ?? '')}` : 'This'}: ${may ? `${may.what}, ` : ''}“${this.handle.name}” is open for reading only`);
     if (action[0] !== 'EMIT' || !what) return refusal('malformed', 'an action is EMIT with one operation');
-    let [address, name] = [String(what[1] ?? ''), { CREATE: 'create', UPDATE: 'edit', DELETE: 'delete' }[what[0]]];
+    const acts = what[0] === 'OP' && what[1] === 'act';
+    const [address, name] = acts ? [String(what[3][0]?.[1] ?? ''), String(what[3][1]?.[1] ?? '')] : ['', ''];
     const given = new Map<string, unknown>();
-    if (name) for (const f of what[3]) given.set(f[0], f[1] ?? f[3].map((v) => v[1]));
-    else if (what[0] === 'OP' && what[1] === 'act') {
-      [address, name] = [String(what[3][0]?.[1] ?? ''), String(what[3][1]?.[1] ?? '')];
-      for (const e of what[3][2]?.[3][0]?.[3] ?? []) given.set(String(e[3][0][1]), e[3][1]?.[0] === 'LIST' ? e[3][1][3].map((v) => v[1]) : e[3][1]?.[1]);
-    }
+    if (acts) for (const e of what[3][2]?.[3][0]?.[3] ?? []) given.set(String(e[3][0][1]), e[3][1]?.[0] === 'LIST' ? e[3][1][3].map((v) => v[1]) : e[3][1]?.[1]);
     const offer = name && this.canOf(address)?.[3].find((a) => a[0] === 'ACTION' && a[3][0][1] === name);
-    if (!offer) return refusal('not-found', `${name ?? `${what[0]} ${String(what[1] ?? '')}`}: not an action of ${address || 'this space'}`);
+    if (!offer) return refusal('not-found', `${name || `${what[0]} ${String(what[1] ?? '')}`}: not an action of ${address || 'this space'}`);
     const values = valuesFor(offer, given, name === 'edit');
     if (typeof values === 'string') return refusal('invalid', values);
     const same = JSON.stringify([address, name, values]);

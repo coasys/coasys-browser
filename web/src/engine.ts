@@ -4,7 +4,7 @@ import { catalogFunctions } from '@we-src/functions';
 
 import { createComponent, render } from 'solid-js/web';
 
-import { confirmFor, outcome, type Went } from './can';
+import { asAct, confirmFor, outcome, type Went } from './can';
 import { Drawn, type Patch, View } from './renderer';
 import { words } from './names';
 import { type PageSource, part, textOf, type Tree } from './tree';
@@ -183,7 +183,7 @@ export function addPort(name: string, source: PageSource): void {
       return tree ? JSON.stringify(tree) : undefined;
     },
     act: (action: string) => {
-      const tree = JSON.parse(action) as Tree;
+      const tree = asAct(JSON.parse(action) as Tree);
       // An action that says CONFIRM is asked about by the host, not by the view that sent it.
       const ask = confirmFor(tree, (address) => source.open(address));
       if (ask && !window.confirm(ask)) return JSON.stringify(['REFUSAL', null, false, [['KIND', 'cancelled', false, []], ['WHAT', 'Not sent', false, []]]]);

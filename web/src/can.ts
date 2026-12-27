@@ -2,7 +2,7 @@
  * What a node offers, read from its `CAN`: each `ACTION` with the fields its form needs, each `CLOSED`
  * with its reason, and how the last one sent went. Knows the words of the tree and nothing of any source.
  */
-import { part, textOf, type Tree } from './tree';
+import { node, part, textOf, type Tree } from './tree';
 
 export interface Param { name: string; label: string; type: string; required: boolean; many: boolean; secret: boolean; hint: string; of: string; /** What the field means outside this shape. */ anchor: string; options: { value: string; label: string }[] }
 export interface Offered { name: string; label: string; kind: string; params: Param[]; confirm: string; long: boolean; into: string; field: string; is: string[] }
@@ -59,6 +59,20 @@ export function outcome(last: Tree): Went {
 
 /** What a refusal says, as text. */
 export const refusalText = (t: Tree): string => textOf(t, 'WHAT') ?? 'refused';
+
+const RECORD_ACTIONS: Record<string, string> = { CREATE: 'create', UPDATE: 'edit', DELETE: 'delete' };
+/**
+ * `CREATE Topic ( … )`, `UPDATE <id> ( … )` and `DELETE <id>`, as a view may write them, are three of the actions a
+ * `CAN` can hold. A source gets the one form, so that what is checked and asked about there is so for all of them.
+ */
+export function asAct(action: Tree): Tree {
+  const [op] = action[3];
+  const name = action[0] === 'EMIT' && op ? RECORD_ACTIONS[op[0]] : undefined;
+  if (!name) return action;
+  const held = (f: Tree): Tree => (f[1] === null && f[3].length ? (f[3][0][0] === 'OBJECT' ? f[3][0] : node('LIST', null, ...f[3])) : ['VALUE', f[1], f[2], []]);
+  const fields = op[3].map((f) => node('ENTRY', null, node('NAME', f[0]), held(f)));
+  return node('EMIT', null, node('OP', 'act', node('ARG', op[1]), node('ARG', name), node('ARG', null, node('OBJECT', null, ...fields))));
+}
 
 /** The confirmation a host owes before it sends `EMIT ( OP act ( ARG address, ARG action, … ) )`: the action's `CONFIRM`, if it has one. */
 export function confirmFor(action: Tree, open: (address: string) => Tree | null): string {

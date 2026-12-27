@@ -144,6 +144,21 @@ await a.type('Three tiles are loose.');
 ok('and can be sent again', await poll(async () => (await rows(W, 'Topic', { id: 'work://roof' }))[0].notes === 'Three tiles are loose.'));
 await a.settle();
 
+// ---- a view that deletes ----
+await outside.perspective.byUUID(W).then((s) => s.mutate([{ op: 'create', class: 'Topic', id: 'work://old', values: { title: 'An old one' } }]));
+await a.until((g) => window.browser.world.links(g).length, `${W}|work:%2F%2Fold`);
+await a.until((s) => !/PENDING/.test(window.browser.engine.open(s, 'work://old')), W);
+const questions = [];
+let yes = false;
+const asks = (d) => { questions.push(d.message()); void (yes ? d.accept() : d.dismiss()); };
+a.page.on('dialog', asks);
+const kept = await a.act(W, 'EMIT ( DELETE work://old )');
+ok('DELETE from a view is asked about by the host, and "no" sends nothing', /KIND cancelled/.test(kept) && /^Delete “An old one”/.test(questions[0]) && (await rows(W, 'Topic', { id: 'work://old' })).length === 1, [kept, questions]);
+yes = true;
+await a.act(W, 'EMIT ( DELETE work://old )');
+ok('and "yes" does it', await poll(async () => (await rows(W, 'Topic', { id: 'work://old' })).length === 0), questions);
+a.page.off('dialog', asks);
+
 // ---- the line breaks before the answer ----
 await a.go(`${W}|`, `${W}|Topic`);
 const breaks = () => a.page.evaluate(() => { const { rpc } = window.node; const call = rpc.call.bind(rpc); rpc.call = (t, p) => { rpc.call = call; const r = call(t, p); setTimeout(() => rpc.cut()); return r; }; });

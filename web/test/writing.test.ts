@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { outcome } from '../src/can';
-import { textOf, type Tree } from '../src/tree';
-import { act, Executor, settle } from './executor';
+import { asAct, confirmFor, outcome } from '../src/can';
+import { node as n, textOf, type Tree } from '../src/tree';
+import { act, Executor, LOOK, settle } from './executor';
 
 const answers = (x: Executor, since: number): Tree[] => x.space.changes(since)[1].map((c) => c[1]).filter((t): t is Tree => t?.[0] === 'LAST');
 
@@ -60,4 +60,27 @@ test('a lost line: not known, and the same create again has the same id and make
   assert.notEqual(x.space.act(act('Topic', 'create', { title: 'A' }))[1], first[1]);
   await settle();
   assert.equal(x.rows.size, 2);
+});
+
+test('a view that writes CREATE, UPDATE or DELETE sends an action like any other, and is asked about like any other', async () => {
+  const x = await ready();
+  const emit = (t: Tree) => asAct(n('EMIT', null, t));
+  x.space.act(emit(n('CREATE', 'Topic', n('title', 'A'), n('people', null, n('VALUE', 'mira'), n('VALUE', 'lev')))));
+  await settle();
+  const made = x.writes[0] as { op: string; id: string; values: object };
+  assert.deepEqual([made.op, made.values], ['create', { title: 'A', people: ['mira', 'lev'] }]);
+  x.space.open(made.id);
+  await settle();
+  x.space.open(made.id);
+  x.space.act(emit(n('UPDATE', made.id, n('title', 'B'))));
+  await settle(LOOK);
+  assert.deepEqual((x.writes[1] as unknown as { set: object }).set, { title: 'B' });
+  const gone = emit(n('DELETE', made.id));
+  assert.match(confirmFor(gone, (a) => x.space.open(a)), /^Delete “B”\?/);
+  assert.equal(confirmFor(emit(n('UPDATE', made.id, n('title', 'C'))), (a) => x.space.open(a)), '');
+  assert.equal(x.space.act(n('EMIT', null, n('DELETE', made.id)))[0], 'REFUSAL', 'the source takes the one form only');
+  x.space.act(gone);
+  await settle();
+  assert.equal(x.rows.size, 0);
+  assert.deepEqual(emit(n('OP', 'other.thing')), n('EMIT', null, n('OP', 'other.thing')));
 });

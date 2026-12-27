@@ -35,6 +35,9 @@ export class Executor {
 
   profiles = new Map<string, Profile>();
   private asks = new Map<string, number>();
+  /** The shapes are read when this is done, and what they are then. */
+  shapesWait?: Promise<void>;
+  shapes = SHAPES;
   asksOf = (did: string): number => this.asks.get(did) ?? 0;
   memberAsks = 0;
 
@@ -50,7 +53,7 @@ export class Executor {
         return undefined;
       },
       spaces: () => {},
-      shapes: async () => SHAPES,
+      shapes: async () => (await this.shapesWait, this.shapes),
       query: async (_, cls, query) => {
         this.asked.push({ cls, query: query as Query });
         const q = JSON.parse(JSON.stringify(query)) as Query;
@@ -112,6 +115,8 @@ export class Executor {
     for (const f of this.seen) for (const k of ['type']) f({ source: id, predicate: NS + k, target: had.cls });
   }
   tell(source: string, field: string, target: string): void { for (const f of this.seen) f({ source, predicate: NS + field, target }); }
+  /** Somebody changed a shape. */
+  shape(): void { for (const f of this.seen) f({ source: 't://TopicShape', predicate: 'sh://property', target: 't://p' }); }
   gap(): void { for (const f of this.gaps) f(); }
 }
 

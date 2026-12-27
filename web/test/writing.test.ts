@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { asAct, confirmFor, outcome } from '../src/can';
 import { node as n, textOf, type Tree } from '../src/tree';
-import { act, Executor, LOOK, settle } from './executor';
+import { act, Executor, LOOK, settle, SHAPES } from './executor';
 
 const answers = (x: Executor, since: number): Tree[] => x.space.changes(since)[1].map((c) => c[1]).filter((t): t is Tree => t?.[0] === 'LAST');
 
@@ -102,4 +102,43 @@ test('two write into one list at the same moment: one entry is sent again, a who
   await settle(250);
   assert.equal(x.writes.length, 3, 'who wrote it decides');
   assert.equal(outcome(answers(x, since).at(-1)!).state, 'refused');
+});
+
+test('while the shapes may be others nothing is sent, until the new ones are there', async () => {
+  const x = await ready();
+  const create = () => x.space.act(act('Topic', 'create', { title: 'A' }));
+  const refusedNow = (when: string) => { const t = create(); assert.deepEqual([t[0], textOf(t, 'KIND')], ['REFUSAL', 'unavailable'], when); };
+  let come = () => {};
+  let fail = (_: Error) => {};
+  const wait = () => (x.shapesWait = new Promise((ok, no) => ([come, fail] = [ok, no])));
+  wait();
+  x.tell('sh', 'x', 'y');
+  assert.equal(create()[0], 'RECEIPT', 'a link that is no shape');
+  await settle(LOOK);
+  x.shape();
+  refusedNow('the link came, and nobody has looked at it');
+  await settle(LOOK);
+  refusedNow('looked at');
+  x.space.open('');
+  await settle();
+  refusedNow('on the way');
+  x.shape();
+  await settle(LOOK);
+  x.space.open('');
+  come();
+  wait();
+  await settle();
+  refusedNow('another change came while they were read');
+  fail(new Error('timeout'));
+  await settle();
+  refusedNow('they could not be read');
+  x.tell('sh', 'x', 'y');
+  await settle(LOOK);
+  refusedNow('the failure was forgotten, the shapes are as old as before');
+  x.shapesWait = undefined;
+  x.shapes = SHAPES.filter((s) => s.name !== 'Topic');
+  x.space.open('');
+  await settle();
+  assert.equal(textOf(create(), 'KIND'), 'not-found', 'the new shapes have no such action');
+  assert.equal(x.writes.length, 1);
 });

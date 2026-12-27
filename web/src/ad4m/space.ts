@@ -86,7 +86,10 @@ export class Ad4mSpace implements PageSource {
   private tied = new Map<string, Group>();
   private last = new Map<string, Tree[]>();
   private ticket = 0;
-  private staleShapes = false;
+  /** How often the shapes changed, which of these was asked for last, and which one the offers are made from. */
+  private shapesNow = 1;
+  private shapesAsked = 0;
+  private shapesRead = 0;
   /** A record's tree, null when the space has none of a known shape there, undefined while it is on its way. */
   private records = new Map<string, Held>();
   /** Records that were let go: when one changes, whoever may still show it is told to look. */
@@ -134,7 +137,7 @@ export class Ad4mSpace implements PageSource {
   open(address: string, ask?: Tree): Tree | null {
     if (address === '' && ask && part(ask, 'LIMIT')?.[1] === 0) return this.itself();
     this.looked = Date.now();
-    if (!this.groups || this.staleShapes) this.loadShapes();
+    if (this.staleShapes) this.loadShapes();
     if (address === '') return this.space();
     if (isDid(address)) return this.person(address);
     if (address === PEOPLE && this.social) return this.everybody(ask);
@@ -153,6 +156,11 @@ export class Ad4mSpace implements PageSource {
     return ['RECORD', address, false, [...record[3].filter((c) => c[0] !== 'CAN'), ...(this.signals ? [ref('HERE', HERE + address)] : []), this.offers!.record(String(of), address, clip(titleOf(record), 80)), ...(this.last.get(address) ?? [])]];
   }
 
+  /** The offers are of shapes as they were: until others are read, nothing may be sent by them. */
+  private get staleShapes(): boolean {
+    return this.shapesRead !== this.shapesNow;
+  }
+
   private get canWrite(): boolean {
     return Boolean(this.offers && this.writer?.may(this.handle.uuid).open);
   }
@@ -162,6 +170,10 @@ export class Ad4mSpace implements PageSource {
     const may = this.writer?.may(this.handle.uuid);
     if (!may?.open) return refusal('read-only', `${what ? `${what[0]} ${String(what[1] ?? '')}` : 'This'}: ${may ? `${may.what}, ` : ''}“${this.handle.name}” is open for reading only`);
     if (action[0] !== 'EMIT' || !what) return refusal('malformed', 'an action is EMIT with one operation');
+    if (this.staleShapes || this.seen.all || this.seen.links.some(ofShape)) {
+      this.loadShapes();
+      return refusal('unavailable', 'what can be done here is being read again: nothing was sent, try once more in a moment');
+    }
     const acts = what[0] === 'OP' && what[1] === 'act';
     const [address, name] = acts ? [String(what[3][0]?.[1] ?? ''), String(what[3][1]?.[1] ?? '')] : ['', ''];
     const given = new Map<string, unknown>();
@@ -523,10 +535,11 @@ export class Ad4mSpace implements PageSource {
   private telling: ReturnType<typeof setTimeout> | 0 = 0;
 
   private loadShapes(): void {
-    if (this.problems.has('shapes') || (this.busy.has('shapes') && !this.staleShapes)) return;
-    this.staleShapes = false;
+    if (this.problems.has('shapes') || (this.busy.has('shapes') && this.shapesAsked === this.shapesNow)) return;
+    this.shapesAsked = this.shapesNow;
     this.unwatch ??= this.reader.watch(this.handle.uuid, this.link);
     this.ask('shapes', async () => {
+      const read = this.shapesNow;
       const shapes = (await this.reader.shapes(this.handle.uuid)).filter((s) => !s.abstract);
       const names = new Map<string, number>();
       for (const s of shapes) names.set(s.name, (names.get(s.name) ?? 0) + 1);
@@ -545,6 +558,7 @@ export class Ad4mSpace implements PageSource {
         }),
       );
       this.offers = new Offers(new Map([...this.groups].map(([name, g]) => [name, g.shape])));
+      this.shapesRead = read;
       this.tied.clear();
       if (this.handle.sharedUrl && this.canWrite) this.ask('carries', async () => void (this.offers!.carries = await this.writer!.carries(this.handle.uuid)));
       // A record that had no shape may have one now, and views may have asked for a shape that was not here.
@@ -712,8 +726,7 @@ export class Ad4mSpace implements PageSource {
     this.problems.clear();
     // Of what came meanwhile nobody knows: whoever looks again gets all of it again.
     if (all) this.unknown();
-    // A shape is links too: `sh://` ones, on the shape's own address.
-    if (all || links.some(({ predicate: p }) => p.startsWith('sh://') || p.startsWith('http://www.w3.org/ns/shacl#') || p === 'ad4m://shape' || p === 'ad4m://has_shape')) this.staleShapes = true;
+    if (all || links.some(ofShape)) this.shapesNow++;
     let tell = all || this.staleShapes || failed;
     /** Records that are read with an answer they are in. */
     const asked = new Set<string>();
@@ -815,6 +828,7 @@ export class Ad4mSpace implements PageSource {
     this.unwatch?.();
     this.unwatch = undefined;
     this.groups = this.offers = undefined;
+    this.shapesRead = 0;
     this.tied.clear();
     this.records.clear();
     this.dropped.clear();
@@ -826,6 +840,9 @@ export class Ad4mSpace implements PageSource {
     return { records: this.records.size, answers: [...(this.groups?.values() ?? [])].reduce((s, g) => s + g.answers.size, 0), log: this.log.length, watched: Boolean(this.unwatch) };
   }
 }
+
+/** A shape is links too: `sh://` ones, on the shape's own address. */
+const ofShape = ({ predicate: p }: LinkSeen): boolean => p.startsWith('sh://') || p.startsWith('http://www.w3.org/ns/shacl#') || p === 'ad4m://shape' || p === 'ad4m://has_shape';
 
 /** The same tree. */
 function equal(a: Tree | null, b: Tree | null): boolean {

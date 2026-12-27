@@ -138,6 +138,8 @@ export class Offers {
 
   /** Being at a node, for as long as somebody is there: nothing of it is a record. */
   here = (address: string): Tree => ['CAN', address, true, [this.action('put', 'be', 'Be here'), this.action('take', 'leave', 'Leave')]];
+  /** Being somewhere in the space, for as long as somebody is there, and pointing at things. */
+  around = (address: string): Tree => ['CAN', address, true, [this.action('be', 'be', 'Be seen here'), this.action('point', 'be', 'Point'), this.action('leave', 'leave', 'Not be seen')]];
   /** `at` is the node's address: the space's is empty. The interfaces the space's shapes have come with it. */
   private can(at: string, actions: Tree[]): Tree {
     return ['CAN', at, true, [...actions, ...this.known.map((i) => n('KNOWS', i)), ...this.carries.map((c) => n('CARRIES', c))]];

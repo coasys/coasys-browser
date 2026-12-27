@@ -83,6 +83,8 @@ export const CARRIES: Record<string, string> = { signals: 'neighbourhood.hasTele
 export const CALLS = 'sfu.callJoin';
 /** Who is in a shared space, and the online status of its agents, where it is written who is at which place. */
 export const PEOPLE = { members: 'neighbourhood.otherAgents', online: 'neighbourhood.onlineAgents', own: 'neighbourhood.ownOnlineStatus', set: 'neighbourhood.setOnlineStatus' };
+/** Something for everybody who is in a space now, and the event it comes with. */
+export const AIR = { tell: 'neighbourhood.sendBroadcast', heard: 'signal' };
 
 /** The thing of the node that is a space: a new one is made in its group. */
 export const SPACES = 'Perspective';

@@ -14,7 +14,7 @@ import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
 import { may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
-import { type ActionMeta, CALLS, CARRIES, type FieldMeta, NODE, NOUNS, type NounMeta, PEOPLE, RENAME, STEP, WRITE } from './description';
+import { type ActionMeta, AIR, CALLS, CARRIES, type FieldMeta, NODE, NOUNS, type NounMeta, PEOPLE, RENAME, STEP, WRITE } from './description';
 import { Rpc, type RpcError } from './rpc';
 
 interface Field { name: string; type: string; optional?: boolean; doc?: string; oneOf?: string[] }
@@ -50,6 +50,10 @@ export interface Writer {
   online(uuid: string): Promise<{ did: string; links: Status[] }[]>;
   ownStatus(uuid: string): Promise<Status[]>;
   setStatus(uuid: string, links: Status[]): Promise<unknown>;
+  /** Said to everybody who is in it now, and kept by nobody. */
+  broadcast(uuid: string, links: Status[]): Promise<unknown>;
+  /** What others say that way. `back`: the line was broken and is there again. */
+  hear(uuid: string, heard: (author: string, links: Status[]) => void, back: () => void): () => void;
 }
 export interface Status { source: string; predicate?: string | null; target: string }
 interface Offer { name: string; meta: ActionMeta; method?: Method; idParam?: string; verdict: Verdict; fields: Field[] }
@@ -74,6 +78,7 @@ export class NodeSource implements PageSource {
   private timer: ReturnType<typeof setTimeout> | 0 = 0;
   /** Reads the forecast called open and the executor refused: for the check. */
   readonly misses: string[] = [];
+  private air = new Map<string, Set<{ heard: (author: string, links: Status[]) => void; back: () => void }>>();
   /** What the caller may do is another now. */
   onRights?: () => void;
   private asks = 0;
@@ -81,13 +86,20 @@ export class NodeSource implements PageSource {
   private constructor(readonly rpc: Rpc, readonly caller: Caller, private changed: () => void, private opt: NodeOptions) {
     for (const [name, meta] of Object.entries(NOUNS)) this.nouns.set(name, { name, meta, busy: false, again: false, at: 0 });
     const live = [...new Set(Object.values(NOUNS).flatMap((m) => m.live ?? []))].filter((e) => e in MAP.events);
-    rpc.on((type) => {
+    rpc.on((type, frame) => {
+      if (type === AIR.heard) {
+        const { author, data } = (frame.signal ?? {}) as { author?: string; data?: { links?: { data: Status }[] } };
+        // Whose it is the executor says, and not the message.
+        if (author) for (const f of this.air.get(String(frame.perspectiveUuid)) ?? []) f.heard(author, (data?.links ?? []).map((l) => l.data));
+        return;
+      }
       for (const noun of this.nouns.values()) if (noun.meta.live?.includes(type) && noun.rows) this.load(noun);
     });
-    const watch = () => caller.role !== 'anonymous' && void rpc.call('events.watch', Object.fromEntries(live.map((e) => [e, null]))).catch(() => {});
+    const watch = () => caller.role !== 'anonymous' && void rpc.call('events.watch', Object.fromEntries([...live, AIR.heard].map((e) => [e, null]))).catch(() => {});
     watch();
     rpc.onBack(() => {
       watch();
+      for (const of of this.air.values()) for (const f of of) f.back();
       for (const noun of this.nouns.values()) if (noun.rows) this.load(noun);
       void this.askRights();
     });
@@ -143,6 +155,13 @@ export class NodeSource implements PageSource {
     online: async (uuid) => ((await this.rpc.call(PEOPLE.online, { uuid })) as { did: string; status?: Row }[]).map((a) => ({ did: a.did, links: linksOf(a.status) })),
     ownStatus: async (uuid) => linksOf((await this.rpc.call(PEOPLE.own, { uuid })) as Row | null),
     setStatus: (uuid, links) => this.rpc.call(PEOPLE.set, { uuid, status: { links }, signed: false }),
+    broadcast: (uuid, links) => this.rpc.call(AIR.tell, { uuid, payload: { links }, signed: false, loopback: true }),
+    hear: (uuid, heard, back) => {
+      const one = { heard, back };
+      const of = this.air.get(uuid) ?? this.air.set(uuid, new Set()).get(uuid)!;
+      of.add(one);
+      return () => void of.delete(one);
+    },
   };
   close(): void {
     clearTimeout(this.timer);

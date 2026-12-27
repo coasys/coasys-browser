@@ -31,6 +31,7 @@ import { MACHINES, sheets } from './mount';
 import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
+import { Others } from './around';
 import { Side } from './side';
 import { Tray } from './tray';
 import { type Mode, Shown } from './world';
@@ -103,11 +104,14 @@ dock.append(tabs, side.el);
 document.body.append(saying, dock);
 
 /** What carries the sound and pictures of a call: the connection that is there. */
-let carrier: Pick<Ad4mSpaces, 'media'> | undefined;
+let carrier: Pick<Ad4mSpaces, 'media' | 'sources'> | undefined;
 const alone: MediaSession = { others: () => [], changed: () => {}, send: async () => {}, say: () => {}, over: () => '', leave: () => Promise.resolve() };
 const media: Media = (source, room, carries, own) => (carries.includes('self') ? Promise.resolve(alone) : (carrier?.media(source, room, carries, own) ?? Promise.reject(new Error('nothing here carries a call'))));
-const calls = new Calls(media, () => tell(), (why) => (say(why), tell()));
+let others: Others | undefined;
+const calls = new Calls(media, () => (others?.inCall(calls.where), tell()), (why) => (say(why), tell()));
 document.body.append(calls.el);
+others = new Others(plane, world, () => (carrier && shown === world ? carrier.sources() : []), () => shown === world, (t) => say(t));
+document.body.append(others.el, others.row);
 const hands = new Hands(plane, world, (id) => {
   if (shown !== world) return undefined;
   const row = plane.current === world.root && world.movable(world.root, id) ? sizes(world, id) : undefined;
@@ -241,7 +245,7 @@ const bar = mountView(top, 'bar', 'circle', '', '', {
   'zoom.go': (i: number) => void plane.go(plane.currentPath.slice(0, i + 1)),
   'zoom.back': () => void visit(at - 1),
   'zoom.forward': () => void visit(at + 1),
-  'zoom.call': () => void calls.press(world.at(plane.current)),
+  'zoom.call': () => void calls.press(world.at(plane.current), plane.currentPath.map(split).filter((s) => s.source === split(plane.current).source && s.address && !s.field && !s.make && s.word === undefined).map((s) => s.address)),
   'zoom.dna': () => word(world.wordOf(plane.current)),
   'zoom.node': () => void (plane.current === world.node ? plane.out() : plane.go([world.root, world.node])),
   'zoom.about': () => open(docked(plane.current) === 'about' ? '' : 'about'),
@@ -328,6 +332,7 @@ plane.listeners.moving.add((on) => {
 });
 plane.listeners.path.add((path) => {
   world.arrived(path);
+  others.arrived();
   side.look(plane.current);
   hello.hidden = true;
   beside();
@@ -339,6 +344,7 @@ if (shown === world)
       const before = world.links(world.root).length;
       carrier = spaces;
       world.connect(spaces?.sources(), beside, origin);
+      others.arrived();
       // The level one is in goes with the space it is of. At the start all circles are to be seen.
       if (!world.has(plane.current)) await plane.go([world.root]);
       else if (plane.current === world.root && before !== world.links(world.root).length) plane.refresh();
@@ -366,4 +372,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, open, rail, calls, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });
+if (CHECKS) Object.assign(window, { browser: { look, open, rail, others, calls, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });

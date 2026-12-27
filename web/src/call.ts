@@ -40,12 +40,16 @@ const LOOK = 60_000;
 const EMPTY = 6000;
 
 interface Here { place: Place; action: Offered; carries: string[]; words: { started: string; ended: string; present: string }; live?: Tree }
-type In = Here & { id: string; own: Devices; session?: MediaSession; note: string; view: ReturnType<typeof mountView>; stop: () => void };
+type In = Here & { id: string; way: string[]; own: Devices; session?: MediaSession; note: string; view: ReturnType<typeof mountView>; stop: () => void };
 
 export class Calls {
   readonly el = document.createElement('div');
   private tiles = new Tiles();
   private in?: In;
+  /** The one I am in, and the way to where it is, for those who look from elsewhere. */
+  get where(): { source: string; id: string; path: string[] } | undefined {
+    return this.in && { source: this.in.place.source, id: this.in.id, path: this.in.way };
+  }
   private starting = false;
   /** A start nobody knows the end of, by its place: tried again it is the same call, and not a second one. */
   private unsure = new Map<string, string>();
@@ -105,17 +109,18 @@ export class Calls {
     return here.live ? { label: `Join · ${this.present(here.place.source, here.live, here.words).who.length}`, live: true } : { label: 'Call', live: false };
   }
 
-  async press(place: Place | undefined): Promise<void> {
+  /** `way`: the addresses from the space to the place. */
+  async press(place: Place | undefined, way: string[] = place?.address ? [place.address] : []): Promise<void> {
     if (this.in || this.starting) return;
     const here = this.at(place);
     if (!here?.place.me) return;
     this.starting = true;
     this.changed();
-    await this.begin(here).finally(() => (this.starting = false));
+    await this.begin(here, way).finally(() => (this.starting = false));
     this.changed();
   }
 
-  private async begin(here: Here): Promise<void> {
+  private async begin(here: Here, way: string[]): Promise<void> {
     const own = new Devices(navigator.mediaDevices, () => this.told());
     await own.start();
     const { source, address, me, name } = here.place;
@@ -142,7 +147,7 @@ export class Calls {
       'call.useMic': (id: unknown) => typeof id === 'string' && id && id !== own.state.micId && void own.choose('audio', id),
       'call.useCamera': (id: unknown) => typeof id === 'string' && id && id !== own.state.cameraId && void own.choose('video', id),
     });
-    const now: In = { ...here, place: { ...here.place, name }, id, own, note: '', view, stop: watch(source, () => this.fill()) };
+    const now: In = { ...here, way, place: { ...here.place, name }, id, own, note: '', view, stop: watch(source, () => this.fill()) };
     this.in = now;
     view.setLive(true);
     this.el.hidden = false;

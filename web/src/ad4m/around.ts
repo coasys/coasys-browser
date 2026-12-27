@@ -1,0 +1,137 @@
+/**
+ * Who is where in a space now, by signals of its link language to everybody who is in it. Each device says where it
+ * is when that changes and every few seconds, and where it points while somebody looks at the same level. Whoever
+ * comes asks, and the others answer at once. Nothing of it is a record or stays with a node: who stops saying it is
+ * gone after `TIMES.gone`, by the clock of the one who looks.
+ */
+export interface Heard { author: string; links: { source: string; predicate?: string | null; target: string }[] }
+export interface Air {
+  me: string;
+  device: string;
+  /** To everybody in the space, my own other devices too. */
+  tell(links: { source: string; predicate: string; target: string }[]): Promise<unknown>;
+  changed(): void;
+  now?(): number;
+}
+/** `path`: the addresses from the space inwards. `call`: the one they are in, and where it is. */
+export interface Where { path: string[]; call?: { id: string; at: string }; }
+export interface Point { on: string; x: number; y: number }
+export interface Seen extends Where { did: string; device: string; point?: Point }
+
+const WHERE = 'https://coasys.org/sdna/presence#where';
+const POINT = 'https://coasys.org/sdna/presence#point';
+export const TIMES = { beat: 8000, gone: 25_000, point: 4000 };
+const DEEP = 12;
+/** So many people and devices of a space are kept: what others send has an end. */
+const MOST = 200;
+
+const pack = (value: unknown): string => `now:${encodeURIComponent(JSON.stringify(value))}`;
+const unpack = (target: string): Record<string, unknown> | undefined => {
+  if (!target.startsWith('now:') || target.length > 6000) return undefined;
+  try {
+    const v = JSON.parse(decodeURIComponent(target.slice(4))) as unknown;
+    return v && typeof v === 'object' ? (v as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+const text = (v: unknown): v is string => typeof v === 'string' && v.length < 600;
+
+export class Around {
+  private seen = new Map<string, Seen & { at: number; n: number; pointAt: number; pointN: number }>();
+  private mine?: Where;
+  private count = Date.now();
+  private beating?: ReturnType<typeof setInterval>;
+  private sweeping?: ReturnType<typeof setInterval>;
+  private asked = false;
+  constructor(private air: Air) {}
+  private now = (): number => (this.air.now ?? Date.now)();
+
+  /** I am there now. Without a place I only look: nobody is told of me. */
+  be(where?: Where): Promise<unknown> {
+    const was = this.mine;
+    this.mine = where;
+    clearInterval(this.beating);
+    this.beating = where && setInterval(() => void this.say(), TIMES.beat);
+    return where || was ? this.say(!was) : this.ask();
+  }
+  private say(ask = false): Promise<unknown> {
+    const { mine } = this;
+    if (ask) this.asked = true;
+    return this.send(WHERE, mine ? { p: mine.path.slice(0, DEEP), ...(mine.call ? { c: [mine.call.id, mine.call.at] } : {}), ...(ask ? { ask: true } : {}) } : { bye: true });
+  }
+  /** Who is here is to say so. */
+  ask(): Promise<unknown> {
+    if (this.asked) return Promise.resolve();
+    this.asked = true;
+    return this.send(WHERE, { ask: true });
+  }
+  point(at?: Point): Promise<unknown> {
+    return this.send(POINT, at ? { on: at.on, x: Math.round(at.x * 1000) / 1000, y: Math.round(at.y * 1000) / 1000 } : {});
+  }
+  private send = (predicate: string, value: object): Promise<unknown> => this.air.tell([{ source: this.air.device, predicate, target: pack({ n: ++this.count, ...value }) }]).catch(() => {});
+
+  hear({ author, links }: Heard): void {
+    for (const { source, predicate, target } of links) {
+      if ((predicate !== WHERE && predicate !== POINT) || source === this.air.device || !text(source)) continue;
+      const said = unpack(target);
+      if (!said || typeof said.n !== 'number') continue;
+      const key = `${author} ${source}`;
+      const had = this.seen.get(key);
+      const now = this.now();
+      if (predicate === POINT) {
+        if (!had || said.n <= had.pointN) continue;
+        had.pointN = said.n;
+        had.pointAt = now;
+        had.point = text(said.on) && Number.isFinite(said.x) && Number.isFinite(said.y) ? { on: said.on, x: said.x as number, y: said.y as number } : undefined;
+        this.air.changed();
+        continue;
+      }
+      if (had && said.n <= had.n) continue;
+      if (said.ask && this.mine) void this.say();
+      if (said.bye) {
+        if (this.seen.delete(key)) this.air.changed();
+        continue;
+      }
+      if (!Array.isArray(said.p) || !said.p.every(text)) continue;
+      if (!had && this.seen.size >= MOST) continue;
+      const [id, at] = Array.isArray(said.c) ? said.c : [];
+      const next = { did: author, device: source, path: said.p.slice(0, DEEP) as string[], ...(text(id) && text(at) ? { call: { id, at } } : {}), at: now, n: said.n, point: had?.point, pointAt: had?.pointAt ?? 0, pointN: had?.pointN ?? 0 };
+      const same = had && JSON.stringify([had.path, had.call]) === JSON.stringify([next.path, next.call]);
+      // Who went elsewhere points at nothing here.
+      if (!same) next.point = undefined;
+      this.seen.set(key, next);
+      this.sweeping ??= setInterval(this.sweep, 1000);
+      if (!same) this.air.changed();
+    }
+  }
+  private sweep = (): void => {
+    const now = this.now();
+    let gone = false;
+    for (const [key, s] of this.seen) {
+      if (now - s.at >= TIMES.gone) gone = this.seen.delete(key);
+      else if (s.point && now - s.pointAt >= TIMES.point) (s.point = undefined), (gone = true);
+    }
+    if (!this.seen.size) clearInterval(this.sweeping), (this.sweeping = undefined);
+    if (gone) this.air.changed();
+  };
+  /** For the test: time went by. */
+  look = (): void => this.sweep();
+
+  /** Everybody else, and my other devices. */
+  list = (): Seen[] => [...this.seen.values()].map(({ did, device, path, call, point }) => ({ did, device, path, ...(call ? { call } : {}), ...(point ? { point } : {}) }));
+  get where(): Where | undefined {
+    return this.mine;
+  }
+  /** The line was broken: what the others said meanwhile was missed. */
+  again(): void {
+    this.asked = false;
+    void (this.mine ? this.say(true) : this.ask());
+  }
+  stop(): void {
+    if (this.mine) void this.be(undefined);
+    clearInterval(this.sweeping);
+    this.sweeping = undefined;
+    this.seen.clear();
+  }
+}

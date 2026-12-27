@@ -37,6 +37,9 @@ export class Executor {
   told = 0;
   watched = () => this.seen.size;
 
+  notes = new Map<string, string>();
+  files = new Map<string, string>();
+  takesFiles = true;
   profiles = new Map<string, Profile>();
   private asks = new Map<string, number>();
   /** The shapes are read when this is done, and what they are then. */
@@ -69,6 +72,8 @@ export class Executor {
       },
       flows: async () => this.flows,
       flowStates: async () => ({}),
+      notes: async () => this.notes,
+      file: async (at) => { const f = this.files.get(at); if (f === undefined) throw new Error('no such file'); return f; },
       proof: async (_, id) => (this.rows.has(id) ? 'valid' : 'unknown'),
       classesOf: async (_, ids) => { if (this.silent) throw this.silent === true ? new Error('timeout') : Object.assign(new Error(this.silent.message), this.silent); return (this.classes++, Object.fromEntries(ids.map((i) => [i, this.rows.has(i) ? [this.rows.get(i)!.cls] : []]))); },
       watch: (_, seen) => (this.seen.add(seen), () => this.seen.delete(seen)),
@@ -88,6 +93,11 @@ export class Executor {
       ownStatus: async () => [],
       setStatus: async () => {},
       carries: async () => [],
+      shapes: () => !how.blind,
+      shapesNow: async () => new Map(this.shapes.map((s) => [s.cls, { target_class: s.cls, node_shape_uri: `${s.cls}Shape`, properties: s.properties }])),
+      register: async (_, list) => { for (const j of list as { target_class: string; interpretation_hint?: string; properties: Shape['properties'] }[]) { const name = j.target_class.replace(/^.*[/:]/, ''); this.shapes = [...this.shapes.filter((s) => s.cls !== j.target_class), { name, cls: j.target_class, uri: `${j.target_class}Shape`, hint: j.interpretation_hint, parents: [], abstract: false, properties: j.properties }]; } this.shape(); },
+      note: async (_, at, __, change) => { this.notes.set(at, change(this.notes.get(at))); this.shape(); },
+      file: async (data) => { if (!this.takesFiles) return undefined; const at = `file://${this.files.size}`; this.files.set(at, atob((data as { data_base64: string }).data_base64)); return at; },
       write: async (_, ops) => {
         this.writes.push(...(ops as Record<string, unknown>[]));
         const no = this.fails;
@@ -96,7 +106,7 @@ export class Executor {
         for (const op of ops as { op: string; class: string; id: string; values?: object; set?: object }[]) {
           if (op.op === 'create' && this.rows.has(op.id)) throw { code: 409, message: `op 0: A ${op.class} instance already exists at '${op.id}'` };
           if (op.op === 'delete') this.drop(op.id);
-          else this.put(op.class.slice(NS.length), op.id, { ...op.values, ...op.set });
+          else this.put(op.class.replace(NS, ''), op.id, { ...op.values, ...op.set });
         }
         if (no) throw no;
       },
@@ -118,8 +128,9 @@ export class Executor {
   /** Somebody writes a record: its links are told, unless `quiet`. */
   put(cls: string, id: string, values: object, quiet = false): void {
     const had = this.rows.get(id);
-    this.rows.set(id, { createdAt: new Date(1e12 + ++this.clock * 1000).toISOString(), author: 'did:other', ...had, ...values, id, cls: NS + cls });
-    if (!quiet) for (const f of this.seen) for (const [k, v] of Object.entries(had ? values : { type: cls, ...values })) f({ source: id, predicate: NS + k, target: NS + String(v) });
+    this.rows.set(id, { createdAt: new Date(1e12 + ++this.clock * 1000).toISOString(), author: 'did:other', ...had, ...values, id, cls: cls.includes('://') ? cls : NS + cls });
+    const own = (k: string) => this.shapes.find((s) => s.cls === cls)?.properties.find((p) => p.name === k)?.path;
+    if (!quiet) for (const f of this.seen) for (const [k, v] of Object.entries(had ? values : { type: cls, ...values })) f({ source: id, predicate: own(k) ?? NS + k, target: NS + String(v) });
   }
   drop(id: string): void {
     const had = this.rows.get(id)!;

@@ -14,7 +14,7 @@ import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
 import { may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
-import { type ActionMeta, CALLS, CARRIES, type FieldMeta, NODE, NOUNS, type NounMeta, PEOPLE, RENAME, STEP, WRITE } from './description';
+import { type ActionMeta, CALLS, CARRIES, DNA, type FieldMeta, NODE, NOUNS, type NounMeta, PEOPLE, RENAME, STEP, WRITE } from './description';
 import { Rpc, type RpcError } from './rpc';
 
 interface Field { name: string; type: string; optional?: boolean; doc?: string; oneOf?: string[] }
@@ -50,6 +50,15 @@ export interface Writer {
   online(uuid: string): Promise<{ did: string; links: Status[] }[]>;
   ownStatus(uuid: string): Promise<Status[]>;
   setStatus(uuid: string, links: Status[]): Promise<unknown>;
+  /** Whether this caller may change what the space can hold. */
+  shapes(uuid: string): boolean;
+  /** The shapes as the node has them, whole, by their class. */
+  shapesNow(uuid: string): Promise<Map<string, unknown>>;
+  register(uuid: string, shapes: object[]): Promise<unknown>;
+  /** The note at a shape: `change` gets what stands there. */
+  note(uuid: string, at: string, predicate: string, change: (had: string | undefined) => string): Promise<unknown>;
+  /** A file on this node, and its address. Undefined when it has no language for files, or this caller may not. */
+  file(data: object): Promise<string | undefined>;
 }
 export interface Status { source: string; predicate?: string | null; target: string }
 interface Offer { name: string; meta: ActionMeta; method?: Method; idParam?: string; verdict: Verdict; fields: Field[] }
@@ -134,6 +143,20 @@ export class NodeSource implements PageSource {
     },
     step: (uuid, instanceUri, toState) => this.rpc.call(STEP, { uuid, instanceUri, toState }),
     write: (uuid, ops) => this.rpc.call(WRITE, { uuid, ops }),
+    shapes: (uuid) => [DNA.register, DNA.add].every((m) => this.allows(m, uuid)),
+    shapesNow: async (uuid) => new Map(((await this.rpc.call(DNA.shapes, { uuid })) as { shape: { target_class: string } }[]).map((s) => [s.shape.target_class, s.shape])),
+    register: (uuid, shapes) => this.rpc.call(DNA.register, { uuid, shapes }),
+    note: async (uuid, at, predicate, change) => {
+      const had = ((await this.rpc.call(DNA.links, { uuid, source: at, predicate })) as { timestamp?: string; data: Status }[]).sort((a, b) => String(a.timestamp ?? '').localeCompare(String(b.timestamp ?? '')));
+      const target = change(had.at(-1)?.data.target);
+      await this.rpc.call(DNA.add, { uuid, links: [{ source: at, predicate, target }] });
+      if (had.length && this.allows(DNA.remove, uuid)) await this.rpc.call(DNA.remove, { uuid, links: had });
+    },
+    file: async (data) => {
+      if (!this.allows(DNA.languages) || !this.allows(DNA.file)) return undefined;
+      const files = ((await this.rpc.call(DNA.languages, {})) as { name: string; address: string }[]).find((l) => /file-?_?stor/i.test(l.name));
+      return files && String(await this.rpc.call(DNA.file, { content: JSON.stringify(data), languageAddress: files.address }));
+    },
     knows: (uuid) => [PEOPLE.members, PEOPLE.online].every((name) => Boolean(MAP.methods[name]) && may(name, MAP.methods[name], this.caller, uuid).open),
     members: async (uuid) => {
       // Who is online belongs to it too: the list of members holds one agent of each other executor only.
@@ -144,6 +167,7 @@ export class NodeSource implements PageSource {
     ownStatus: async (uuid) => linksOf((await this.rpc.call(PEOPLE.own, { uuid })) as Row | null),
     setStatus: (uuid, links) => this.rpc.call(PEOPLE.set, { uuid, status: { links }, signed: false }),
   };
+  private allows = (method: string, uuid?: string): boolean => Boolean(MAP.methods[method]) && may(method, MAP.methods[method], this.caller, uuid).open;
   close(): void {
     clearTimeout(this.timer);
     this.rpc.close();

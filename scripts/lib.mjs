@@ -27,7 +27,7 @@ export async function person(context, { url, token, query = '', shots, name = ''
   if (!shut) await page.addInitScript(() => localStorage.getItem('dock') === null && localStorage.setItem('dock', 'talk'));
   const errors = [];
   const wire = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('pageerror', (e) => errors.push(process.env.STACKS ? String(e.stack) : String(e)));
   page.on('console', (m) => /Content Security Policy/.test(m.text()) && errors.push(m.text()));
   page.on('websocket', (ws) => ws.on('framesent', (f) => { try { const { type, params } = JSON.parse(f.payload); wire.push({ type, params }); } catch {} }));
   if (shots) mkdirSync(shots, { recursive: true });

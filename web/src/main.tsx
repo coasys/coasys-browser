@@ -5,11 +5,12 @@ import '@we/components/styles';
 import '@we/block-solid/styles';
 import '@we/primitives';
 import './plane.css';
+import './agent.css';
 
 import { injectDSInteropStyles } from '@we-src/dsInterop';
 
 import mark from './mark.svg?raw';
-import { addPort, engine, engineCosts, pokeAll, trust, hold, missingFunctions, mountView, refused } from './engine';
+import { addPort, engine, engineCosts, pokeAll, send, trust, hold, missingFunctions, mountView, refused } from './engine';
 import { TemplateGraph, TreeCanvas, treeCost } from './graph';
 import { handWorld } from './hand';
 import { coded, EXAMPLES, split } from './levels';
@@ -31,6 +32,8 @@ import { MACHINES, sheets } from './mount';
 import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
+import { change, DnaPages, install } from './dna-page';
+import { Preview } from './preview';
 import { Side } from './side';
 import { Tray } from './tray';
 import { type Mode, Shown } from './world';
@@ -152,6 +155,14 @@ const horizon = new Horizon(world, plane);
 const hints = new Hints();
 document.body.append(tray.el, rail.el, rail.line, horizon.el, hints.el);
 world.onWord = word;
+const preview = new Preview();
+const dna = new DnaPages(world.brings, (source, did) => world.at(`${source}|`)?.person(did) ?? plainly(did), preview, say);
+world.pages = dna;
+world.onDeed = (source, what) => void dna.press(source, what);
+/** Why a level is not drawn by the view somebody made for it. */
+const wrong = el('div', 'wrong');
+wrong.setAttribute('role', 'status');
+document.body.append(preview.el, wrong);
 sheets.ask = (ask, box, over) => hands.askIn(ask, box, over);
 world.live = (id) => { const at = world.at(id); return Boolean(at && calls.at(at)?.live); };
 const open = (which: '' | 'talk' | 'about'): void => {
@@ -183,6 +194,8 @@ const beside = (): void => {
   shut.setAttribute('aria-label', 'Close');
   shut.onclick = () => open('');
   tabs.replaceChildren(...(now && side.offers(id) ? [tab('talk', 'Talk')] : []), ...(now && world.panel(id) ? [tab('about', 'About')] : []), shut);
+  wrong.textContent = shown === world ? world.wrong(id) : '';
+  wrong.hidden = !wrong.textContent;
   tray!.look();
   ground.look(id === world.root);
   horizon.look(shown === world);
@@ -366,4 +379,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, open, rail, calls, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });
+if (CHECKS) Object.assign(window, { browser: { look, open, preview, dna, install, change, send, pokeAll, rail, calls, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });

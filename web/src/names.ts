@@ -42,7 +42,7 @@ export function titleOf(t: Tree): string {
   return text ? clip(String(text[1]), 120) : String(t[1] ?? t[0]);
 }
 /** What a tree says about a record and is not a field of it. */
-export const ABOUT = ['OF', 'BY', 'AT', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'GROUP', 'RUN', 'PLACES', 'PROOF', 'HERE', 'PICTURE', 'ALIKE'];
+export const ABOUT = ['OF', 'BY', 'AT', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'GROUP', 'RUN', 'PLACES', 'PROOF', 'HERE', 'PICTURE', 'ALIKE', 'MADE_WITH'];
 
 /** A time and an agent as somebody reads them. */
 export function plainly(s: string): string {

@@ -11,7 +11,7 @@ import { type PageSource, part, textOf, type Tree } from './tree';
 import init, { Engine } from './wasm/engine_wasm.js';
 
 export { page, part, textOf } from './tree';
-import { askPerson, lastOf, type Question, say as sayIt, tellRun, Trust } from './trust';
+import { askPerson, type Choice, lastOf, type Question, say as sayIt, tellRun, Trust } from './trust';
 
 export type { PageSource, Tree } from './tree';
 
@@ -86,7 +86,7 @@ export function hold(on: boolean): void {
 
 /** One question at a time, and no view changes while it is open. */
 let line: Promise<unknown> = Promise.resolve();
-const asking = (q: Question) => {
+export const asking = (q: Question): Promise<Choice> => {
   const answer = line.then(async () => { hold(true); try { return await askPerson(q); } finally { hold(false); } });
   line = answer.catch(() => {});
   return answer;
@@ -113,12 +113,15 @@ export class Session {
   constructor(readonly view: string, readonly source: string, host: string, path: string, private calls: Record<string, (...args: any[]) => unknown> = {}) {
     this.id = engine.mount(view, source, host, path, (action: string) => this.ask(JSON.parse(action) as Tree));
   }
+  /** It is only looked at: nothing it asks for goes anywhere. */
+  only = false;
   private asked = 0;
   /**
    * An action of a view. One that came with the browser sends it, unless the place wants it to be asked. Any other gets
    * a ticket now, and the answer when the person has said yes and it is done.
    */
   private ask(raw: Tree): string {
+    if (this.only) return JSON.stringify(['REFUSAL', null, false, [['KIND', 'preview', false, []], ['WHAT', 'This is a preview: nothing was sent', false, []]]]);
     if (trust.own(this.view) && !confirmFor(asAct(raw), (address) => open(this.source, address))) return JSON.stringify(act(this.source, raw));
     const ticket = `asked-${++this.asked}`;
     const label = performance.now() - pressed.at < 1500 ? pressed.text : '';
@@ -269,6 +272,22 @@ export function send(source: string, address: string, action: string, values: Re
   pokeAll(source);
   return answer ?? ['REFUSAL', null, false, [leaf('KIND', 'not-supported'), leaf('WHAT', 'nothing here takes actions')]];
 }
+/** An action that takes a tree of its own and no values: a new kind. The browser's own hands only, after a yes. */
+export function sendTree(source: string, address: string, action: string, tree: Tree): Tree {
+  const answer = ports.get(source)?.act(treeAct(address, action, tree));
+  pokeAll(source);
+  return answer ?? ['REFUSAL', null, false, [['WHAT', 'nothing here takes actions', false, []]]];
+}
+export const treeAct = (address: string, action: string, tree: Tree): Tree => ['EMIT', null, false, [['OP', 'act', false, [['ARG', address, false, []], ['ARG', action, false, []], ['ARG', null, false, [tree]]]]]];
+/** The same with values, as the question about it needs it. */
+export const valuesAct = (address: string, action: string, values: Record<string, unknown>): Tree => treeAct(address, action, ['OBJECT', null, false, Object.entries(values).map(([k, v]): Tree => ['ENTRY', null, false, [['NAME', k, false, []], ['VALUE', v as Tree[1], false, []]]])]);
+/** The question of the browser about something the person asked for on a page of the browser's own. */
+export async function sure(source: string, raw: Tree): Promise<boolean> {
+  return (await asking({ ...sayIt(raw, (a) => open(source, a)), view: '', label: '', raw, own: true, plain: true })) === 'do';
+}
+/** What a source can do beside its actions, for an undo and for the mark of a model. */
+export const portOf = (source: string): PageSource | undefined => ports.get(source);
+
 /**
  * How an action went that `send` got this answer for. A receipt with a ticket only says that it was sent:
  * this waits for the answer to that ticket. Undefined when the source goes before it answers.
@@ -309,7 +328,7 @@ export const open = (source: string, address: string, ask?: Tree): Tree | null =
 export const engineCosts = (): Record<string, EngineStats> =>
   Object.fromEntries([...sessions.values()].flatMap((of) => [...of]).map((s, i) => [`${s.view}#${i}`, { ...s.stats }]));
 
-export function mountView(el: HTMLElement, view: string, source: string, host: string, path: string, calls?: Record<string, (...args: any[]) => unknown>) {
+export function mountView(el: HTMLElement, view: string, source: string, host: string, path: string, calls?: Record<string, (...args: any[]) => unknown>, broke: (why: string) => void = () => {}) {
   const session = new Session(view, source, host, path, calls);
   let of = sessions.get(source);
   if (!of) sessions.set(source, (of = new Set()));
@@ -330,7 +349,9 @@ export function mountView(el: HTMLElement, view: string, source: string, host: s
   };
   // Drawn once even for a preview: a preview is a session that has stopped looking.
   session.flush();
-  const dispose = render(() => createComponent(View, { drawn: session.drawn, fire: session.fire, source, tells: (h) => session.would(h) }), el);
+  const dispose = render(() => createComponent(View, { drawn: session.drawn, fire: session.fire, source, tells: (h) => session.would(h), broke }), el);
+  // Nothing at all came of it: nobody can tell that from a place with nothing in it.
+  if (session.drawn.cells.size <= 1) broke('it draws nothing');
   return {
     session,
     setLive: (live: boolean) => session.setLive(live),

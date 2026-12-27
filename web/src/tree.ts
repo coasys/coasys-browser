@@ -10,6 +10,8 @@ export interface PageSource {
   act(action: Tree): Tree;
   /** What changed since a number: `[next, [address, tree] or [address, null, shape]]`. A `LAST` as the tree is the answer to a ticket. */
   changes(since: number): [number, Change[]];
+  /** A model made these for the person: they say so from now on. */
+  mark?(ids: string[], by: string): Promise<void> | void;
 }
 export type Change = [string, Tree] | [string, null, string];
 

@@ -6,6 +6,7 @@ import { Ad4mClient, LinkQuery } from '@coasys/ad4m';
 
 import type { Flow, PropertyShape, Shape } from '../shapes';
 
+import { NOTE, textOfFile } from './dna';
 import { pictureFrom, type Profile, profileFrom } from './people';
 
 /** What the executor calls may be sent for reading. Anything else is stopped before it leaves the page. */
@@ -68,6 +69,10 @@ export interface Reader {
   flows(uuid: string): Promise<(Flow & { uri: string })[]>;
   /** The state each run is in, as this executor worked it out. */
   flowStates(uuid: string): Promise<Record<string, string>>;
+  /** What stands beside the shapes of a space, by the address of the shape: We's notes. */
+  notes(uuid: string): Promise<Map<string, string>>;
+  /** The text of a file of the node's file language. */
+  file(address: string): Promise<string>;
   /** Whether the statements a record is made of are signed by who they say, as this executor judged it. */
   proof(uuid: string, id: string): Promise<'valid' | 'invalid' | 'unknown'>;
   /**
@@ -186,6 +191,16 @@ export async function connect(url: string, token: string): Promise<Reader> {
     async flowStates(uuid) {
       const list = await ad4m.perspective.flowStates(uuid);
       return Object.fromEntries(list.filter((s) => s.currentState).map((s) => [s.instance, s.currentState!]));
+    },
+    async notes(uuid) {
+      const links = (await ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate: NOTE }))) as unknown as { timestamp?: string; data: { source: string; target: string } }[];
+      // The latest of several counts.
+      return new Map([...links].sort((a, b) => String(a.timestamp ?? '').localeCompare(String(b.timestamp ?? ''))).map((l) => [l.data.source, l.data.target]));
+    },
+    async file(address) {
+      const e = await ad4m.expression.get(address);
+      if (!e) throw new Error('The file of this view is not here');
+      return textOfFile(e.data);
     },
     async proof(uuid, id) {
       const links = (await ad4m.perspective.queryLinks(uuid, new LinkQuery({ source: id, includeUnverified: true }))) as unknown as { verdict?: { kind: string } }[];

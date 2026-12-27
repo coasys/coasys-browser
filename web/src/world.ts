@@ -1,13 +1,15 @@
 /** What the plane shows: the levels, over the engine's sources, with the test scenario at the start and views mounted in them. */
-import { addPort, addView, answerTo, engine, pokeAll, open, send, start, watch } from './engine';
+import { addPort, addView, answerTo, engine, pokeAll, open, send, start, trust, watch } from './engine';
 import { Levels } from './levels';
 import { MACHINES, mount, mountCard, sheets } from './mount';
+import type { Page } from './describe';
 import type { Content, World } from './plane';
 import { MemorySpace } from './memory';
 import { disturb, EXAMPLE, HELD, SOURCES, START } from './scenario';
 import { textOf, type Tree } from './tree';
 import { file, names } from './trees';
 import { split } from './levels';
+import { Views } from './views';
 
 export type { Mode } from './levels';
 
@@ -20,10 +22,12 @@ const THEMES = ['dusk', 'day', 'glow', 'moss', 'workshop'];
 
 export class Shown extends Levels implements World {
   readonly disturb = disturb;
+  readonly brings: Views;
 
   private constructor(copies: number, private views: Map<string, string>, private cards: Map<string, string>, private themes: Map<string, unknown>, readonly loaded: { ms: number; nodes: number }) {
-    const fits = views;
-    super({ open, send, answerTo, watch }, { examples: true, start: START, sources: SOURCES, node: EXAMPLE, beneath: MACHINES, copies, forSpaces: ['ported/tool-library', 'ported/field-guide'], fits: (what) => fits.get(what), card: (kind, size) => cards.get(`${kind} ${size}`), asks: (view) => engine.asks(view), store: localStorage });
+    const brings = new Views({ tree: (t) => JSON.parse(engine.tree(t)) as Tree, add: (name, t) => void addView(name, t, false), fits: (v) => engine.fits(v) }, open, trust.spaceOf, { view: (w) => views.get(w), card: (w) => cards.get(w) }, typeof localStorage === 'undefined' ? undefined : localStorage);
+    super({ open, send, answerTo, watch }, { examples: true, start: START, sources: SOURCES, node: EXAMPLE, beneath: MACHINES, copies, forSpaces: ['ported/tool-library', 'ported/field-guide'], fits: brings.view, card: brings.card, brought: brings.brought, forget: brings.forget, asks: (view) => engine.asks(view), store: localStorage });
+    this.brings = brings;
   }
   static async load(copies: number, withCards = true): Promise<Shown> {
     await start();
@@ -68,11 +72,34 @@ export class Shown extends Levels implements World {
     addPort(name, new MemorySpace(JSON.parse(engine.tree(text)) as Tree, () => pokeAll(name)));
     this.include(name);
   }
+  /** Another view for a level is another content. */
+  contentOf = (id: string): string => (this.hasContent(id) ? `${this.modeOf(id)} ${this.modeOf(id) === 'view' ? (this.viewOf(id) ?? '') : ''}` : '');
+  /** Why a level has not the look somebody made for it. */
+  wrong(id: string): string {
+    const { source, address, field, word } = split(id);
+    if (!address || field || word !== undefined || !this.has(id)) return '';
+    const t = this.tree(id);
+    return t && ['GROUP', 'RECORD'].includes(t[0]) ? this.brings.problem(textOf(t, 'OF') ?? '', source) : '';
+  }
+  /** A view did not work when it was drawn: the level goes without it. */
+  broke(id: string, view: string, why: string): void {
+    if (!this.brings.which(split(id).source, view)) return;
+    this.brings.broke(view, why);
+    setTimeout(() => this.again());
+  }
+  /** What stands on a page about views and kinds, beside what the place says itself. */
+  pages?: { page(source: string, address: string, word: string, was: Page | undefined): Page | undefined };
+  override page(id: string): Page | undefined {
+    const { source, address, word } = split(id);
+    const was = word?.startsWith('~') ? undefined : super.page(id);
+    return word === undefined || !this.pages ? was : this.pages.page(source, address, word, was);
+  }
   mountCard(id: string, view: string, el: HTMLElement): Content {
     const { source, address } = split(id);
-    return mountCard(source, address, view, el);
+    return mountCard(source, address, view, el, (why) => this.broke(id, view, why));
   }
   mount(id: string, el: HTMLElement): Content {
-    return mount(this, this.themes, id, el);
+    const view = this.modeOf(id) === 'view' ? this.viewOf(id) : undefined;
+    return mount(this, this.themes, id, el, (why) => view && this.broke(id, view, why));
   }
 }

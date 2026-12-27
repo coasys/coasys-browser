@@ -7,13 +7,14 @@
  *   NEIGHBOURHOOD <address>
  *     NAME, WHAT_FOR, COLOUR, KEPT_BY, MEMBER …
  *     DNA
- *       MAY ( VALUE create, VALUE edit, VALUE delete, VALUE place )    without one of them it is not offered
+ *       MAY ( VALUE create, VALUE edit, VALUE delete, VALUE place, VALUE dna )    without one of them it is not offered
  *       CARRIES self                                                   a call goes nowhere but here
  *       SHAPE ( NAME Task, LABEL "tasks", WHAT_FOR "…", PROPERTY ( NAME title, TYPE string, REQUIRED ), RELATION ( NAME who, SHAPE Person, MANY ) )
  *       FLOW ( NAME Delivery, FOR Task, STATE ( NAME open ), TRANSITION ( NAME start, FROM open, TO doing, NEEDS 2 ) )
  *     GROUP ( OF Task, RECORD … )
  */
 import { arranged } from './arrange';
+import { grown, keptIn, nextVersion, shapeCan, shapeChange, shapeIn, type Version, versionTree, VIEWS, viewsCan } from './dna';
 import { Log } from './log';
 import { titleOf } from './names';
 import { type Flow, groupOf, insideOf, kindOf, Offers, type PropertyShape, readInto, type Run, runTree, SELF, type Shape, valuesFor } from './shapes';
@@ -33,7 +34,7 @@ function shapeOf(t: Tree): Shape {
     if (p[0] === 'RELATION') return { ...base, node_kind: 'IRI', relation_kind: many ? 'hasMany' : 'hasOne', target_class_name: textOf(p, 'SHAPE'), adder: [{}] };
     return { ...base, datatype: XSD[textOf(p, 'TYPE') ?? ''] ?? '#string', collection: many, writable: !part(p, 'FIXED'), restart: Boolean(part(p, 'RESTART')), secret: Boolean(part(p, 'SECRET')), section: textOf(p, 'SECTION'), in: part(p, 'ONE_OF')?.[3].map((v) => ({ value: String(v[1]), label: textOf(v, 'LABEL') })) };
   });
-  return { name, cls: `#${name}`, label: textOf(t, 'LABEL'), hint: textOf(t, 'WHAT_FOR'), colour: part(t, 'COLOUR')?.[1] as number | undefined, arrange: part(t, 'ARRANGE'), one: Boolean(part(t, 'ONE')), section: textOf(t, 'SECTION'), parents: all(t, 'IS').map((i) => String(i[1])), abstract: false, properties };
+  return { name, cls: `#${name}`, label: textOf(t, 'LABEL'), icon: textOf(t, 'ICON'), hint: textOf(t, 'WHAT_FOR'), colour: part(t, 'COLOUR')?.[1] as number | undefined, arrange: part(t, 'ARRANGE'), one: Boolean(part(t, 'ONE')), section: textOf(t, 'SECTION'), parents: all(t, 'IS').map((i) => String(i[1])), abstract: false, properties };
 }
 const flowOf = (t: Tree): Flow => ({
   name: textOf(t, 'NAME')!, of: all(t, 'FOR').map((f) => String(f[1])), hint: textOf(t, 'WHAT_FOR'),
@@ -49,6 +50,9 @@ export class MemorySpace implements PageSource {
   /** By level: how its items stand, and where those are that somebody moved. */
   private places = new Map<string, { arrange?: Tree; at: Map<string, Tree[]> }>();
   private log = new Log();
+  /** The views of this place, all versions, and which records a model made. */
+  private views: Version[] = [];
+  private made = new Map<string, string>();
   private next = 0;
   private me: string;
   private may: Set<string>;
@@ -59,8 +63,7 @@ export class MemorySpace implements PageSource {
     this.shapes = new Map(all(dna, 'SHAPE').map(shapeOf).map((s) => [s.name, s]));
     this.flows = all(dna, 'FLOW').map(flowOf);
     this.may = new Set((dna && part(dna, 'MAY'))?.[3].map((v) => String(v[1])) ?? []);
-    this.offers = new Offers(this.shapes, this.flows, { create: this.may.has('create'), edit: this.may.has('edit'), delete: this.may.has('delete') });
-    this.offers.carries = all(dna, 'CARRIES').map((c) => String(c[1]));
+    this.offers = this.offering();
     for (const g of all(tree, 'GROUP')) for (const r of all(g, 'RECORD')) this.records.set(String(r[1]), {
       of: textOf(g, 'OF')!, tree: ['RECORD', r[1], false, [n('OF', textOf(g, 'OF')!), ...r[3].filter((c) => c[0] !== 'RUN')]],
       runs: all(r, 'RUN').map((x) => ({ flow: textOf(x, 'FLOW')!, state: textOf(x, 'STATE'), votes: all(x, 'VOTE').map((v) => ({ to: textOf(v, 'TO')!, by: textOf(v, 'BY')! })) })),
@@ -68,7 +71,14 @@ export class MemorySpace implements PageSource {
     for (const p of all(tree, 'PLACES')) this.places.set(textOf(p, 'AT') ?? '', { arrange: part(p, 'ARRANGE'), at: new Map(all(p, 'PLACE').map((x) => [textOf(x, 'NODE')!, x[3].filter((c) => c[0] !== 'NODE')])) });
   }
 
+  private offering(): Offers {
+    const offers = new Offers(this.shapes, this.flows, { create: this.may.has('create'), edit: this.may.has('edit'), delete: this.may.has('delete') });
+    offers.carries = all(part(this.tree, 'DNA'), 'CARRIES').map((c) => String(c[1]));
+    return offers;
+  }
+
   open(address: string, ask?: Tree): Tree | null {
+    if (address === VIEWS) return n('GROUP', null, n('NAME', VIEWS), n('OF', 'view'), n('COUNT', this.views.length), ...(this.may.has('dna') ? [viewsCan()] : []), ...this.views.map(versionTree));
     if (ask?.[0] === 'DESCRIBE') return this.describe(address);
     const group = this.groupAt(address);
     if (group) return this.group(address, group.of, group.ids, ask);
@@ -87,6 +97,7 @@ export class MemorySpace implements PageSource {
   private count = (name: string): number => [...this.records.values()].filter((r) => r.of === name).length;
   /** The space's own fields can be written by whoever may write here. */
   private own(can: Tree): Tree {
+    if (this.may.has('dna')) can[3].push(shapeCan());
     if (this.may.has('edit') && this.tree[0] !== 'NODE') can[3].unshift(n('ACTION', null, n('NAME', 'edit'), n('KIND', 'edit'), n('LABEL', 'Edit'), n('PARAMS', null, ...this.fields().map((f) => ['PARAM', null, false, f[3]] as Tree))));
     return can;
   }
@@ -141,7 +152,7 @@ export class MemorySpace implements PageSource {
     const kids = [n('NAME', address), n('OF', of), n('LABEL', this.shapes.get(of)!.label ?? of), n('COUNT', ids.length), ...(held('FROM') && !left.length ? [n('FROM', from)] : []), ...(left.length ? [n('LEFT', null, ...left.map((w) => n('VALUE', w)))] : []), this.withPlaces(address, can)];
     return this.placed(address, [...kids, ...ids.slice(from, from + number('LIMIT', Infinity)).map((id) => { const r = this.records.get(id)!; const t = this.plain(r); return ['RECORD', id, false, [...t[3], ...r.runs.map(runTree), ['CAN', id, true, []] as Tree]] as Tree; })], 'GROUP');
   }
-  private plain = (r: Held): Tree => r.tree;
+  private plain = (r: Held): Tree => { const by = this.made.get(String(r.tree[1])); return by ? ['RECORD', r.tree[1], false, [...r.tree[3], n('MADE_WITH', by)]] : r.tree; };
 
   // ---- where the items of a level stand ----
 
@@ -163,16 +174,51 @@ export class MemorySpace implements PageSource {
     if (action[0] !== 'EMIT' || op?.[0] !== 'OP' || op[1] !== 'act') return refusal('malformed', 'an action is EMIT with one operation');
     const [address, name] = [String(op[3][0]?.[1] ?? ''), String(op[3][1]?.[1] ?? '')];
     const given = new Map<string, unknown>();
-    for (const e of op[3][2]?.[3][0]?.[3] ?? []) given.set(String(e[3][0][1]), e[3][1]?.[0] === 'LIST' ? e[3][1][3].map((v) => v[1]) : e[3][1]?.[1]);
+    for (const e of shapeIn(action) ? [] : (op[3][2]?.[3][0]?.[3] ?? [])) given.set(String(e[3][0][1]), e[3][1]?.[0] === 'LIST' ? e[3][1][3].map((v) => v[1]) : e[3][1]?.[1]);
     const at = this.open(address);
     const offer = (at && part(at, 'CAN'))?.[3].find((a) => a[0] === 'ACTION' && textOf(a, 'NAME') === name);
     if (!offer) return refusal('not-found', `${name || 'This'}: not an action of ${address || 'this space'}`);
     const kind = textOf(offer, 'KIND');
+    if (kind === 'rules') return this.shape(shapeIn(action));
     const values = valuesFor(offer, given, kind === 'edit');
     if (typeof values === 'string') return refusal('invalid', values);
+    if (address === VIEWS) {
+      const id = `${this.tree[1]}-view-${++this.next}`;
+      const v = nextVersion(keptIn(this.open(VIEWS)), name, values, { id, key: id, by: this.me, at: new Date().toISOString() });
+      if (typeof v === 'string') return refusal('invalid', v);
+      this.views.push(v);
+      this.tell(VIEWS);
+      this.changed();
+      return n('RECEIPT', id);
+    }
     const id = this.do(address, name, kind!, values, offer);
     this.changed();
     return n('RECEIPT', id);
+  }
+  /** A kind that is new here, or one with more fields than before. */
+  private shape(t?: Tree): Tree {
+    const change = t ? shapeChange(t, this.shapes) : 'A kind is a SHAPE';
+    if (typeof change === 'string') return refusal('invalid', change);
+    this.shapes.set(change.name, grown(change, `#${change.name}`, (f) => `#${change.name}.${f}`));
+    this.offers = this.offering();
+    this.log.push({ address: '' }, { address: change.name });
+    this.changed();
+    return n('RECEIPT', change.name);
+  }
+  /** A kind goes again while there is nothing of it: what an undo of a new kind is. */
+  drop(name: string): string {
+    if (!this.may.has('dna') || !this.shapes.has(name)) return 'There is no such kind here';
+    if (this.count(name)) return `There are still ${this.count(name)} of them`;
+    this.shapes.delete(name);
+    this.offers = this.offering();
+    this.log.push({ address: '' });
+    this.changed();
+    return '';
+  }
+  /** A model made it, for the person: it says so from now on. */
+  mark(ids: string[], by: string): void {
+    for (const id of ids) if (this.records.has(id)) this.made.set(id, by), this.tell(id);
+    this.changed();
   }
   private do(address: string, name: string, kind: string, values: Record<string, unknown>, offer: Tree): string {
     const held = this.records.get(address);

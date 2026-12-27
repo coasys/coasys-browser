@@ -48,8 +48,8 @@ export const sheets: SheetHost = {
 };
 
 /** A fragment on its card: given the thing as it is now, and again when it changes. */
-export function mountCard(source: string, address: string, view: string, el: HTMLElement): Content {
-  const m = mountView(el, view, source, '', '');
+export function mountCard(source: string, address: string, view: string, el: HTMLElement, broke: (why: string) => void = () => {}): Content {
+  const m = mountView(el, view, source, '', '', {}, broke);
   const show = () => m.session.provide('it', thingOf(open(source, address), address, (a) => open(source, a)));
   show();
   m.session.flush();
@@ -57,7 +57,7 @@ export function mountCard(source: string, address: string, view: string, el: HTM
   return { setLive: m.setLive, dispose: () => (stop(), m.dispose()) };
 }
 
-export function mount(levels: Levels, themes: Map<string, unknown>, id: string, el: HTMLElement): Content {
+export function mount(levels: Levels, themes: Map<string, unknown>, id: string, el: HTMLElement, broke: (why: string) => void = () => {}): Content {
   const { source, address, from, word } = split(id);
   const mode = levels.modeOf(id);
   const space = !SOURCES.includes(source);
@@ -70,7 +70,7 @@ export function mount(levels: Levels, themes: Map<string, unknown>, id: string, 
   // A template that is only here to be looked at has its own look. Everything else is in the browser's.
   if (theme && mode === 'view') applyThemeVars(el, themes.get(theme) as never, { crossFade: false });
   if (word !== undefined) {
-    const m = mountView(el, 'describe', source, '', '', { 'place.word': (to: string) => levels.onWord?.(levels.wordOf(`${source}|${coded(address)}`, to)!) });
+    const m = mountView(el, 'describe', source, '', '', { 'place.word': (to: string) => (to.startsWith('!') ? levels.onDeed?.(source, to.slice(1)) : levels.onWord?.(levels.wordOf(`${source}|${coded(address)}`, to)!)) });
     const show = () => {
       const p = levels.page(id);
       m.session.provide('page', p ? { ...p, sentences: p.sentences.map((s) => ({ ...s, pieces: s.pieces.map((x) => ({ ...x, link: x.to !== undefined })) })) } : { title: '', kind: 'loading', sentences: [] });
@@ -105,7 +105,7 @@ export function mount(levels: Levels, themes: Map<string, unknown>, id: string, 
     'form.sent': (action: string) => (busy.delete(action), typed.delete(action), show()),
     'form.refused': (action: string) => (busy.delete(action), show()),
   };
-  const m = mountView(el, view, source, hostOf(view, source), '', { ...PRESENCE, ...forms });
+  const m = mountView(el, view, source, hostOf(view, source), '', { ...PRESENCE, ...forms }, broke);
   if (view === 'record') {
     show = () => {
       const t = open(source, address, page(0, 40));

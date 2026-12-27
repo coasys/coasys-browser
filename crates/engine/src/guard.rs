@@ -94,6 +94,7 @@ mod tests {
   NAME \"S\"
   CAN ( ACTION ( NAME leave, KIND delete, LABEL \"Delete it\" ), ACTION ( NAME edit, KIND edit ) )
   RECORD a ( CAN ( ACTION ( NAME edit, KIND edit ), ACTION ( NAME delete, KIND delete ), ACTION ( NAME send, KIND start, GUARD pay, LABEL \"Send\" ), ACTION ( NAME unlock, KIND start, PARAMS ( PARAM ( NAME pass, SECRET ) ) ), ACTION ( NAME sign, KIND sign ), ACTION ( NAME hello, KIND start ) ) )
+  RECORD views: ( CAN ( ACTION ( NAME install, KIND install, GUARD install, LABEL \"Put a view in\" ) ) )
   RECORD b ( CAN ( ACTION ( NAME remove, KIND delete, GUARD space, LABEL \"Remove\" ) ) )").unwrap())
     }
     fn go(text: &str) -> Option<String> {
@@ -107,6 +108,7 @@ mod tests {
             ("EMIT ( OP act ( ARG a, ARG unlock ) )", "secret"),
             ("EMIT ( OP act ( ARG a, ARG sign ) )", "signs"),
             ("EMIT ( OP act ( ARG \"\", ARG leave ) )", "whole space"),
+            ("EMIT ( OP act ( ARG views:, ARG install, ARG ( OBJECT ) ) )", "brings in something"),
             ("EMIT ( DELETE \"\" )", "whole space"),
             ("EMIT ( DELETE b )", "whole space"),
             ("EMIT ( OP act ( ARG b, ARG remove ) )", "whole space"),

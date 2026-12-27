@@ -109,6 +109,7 @@ if (BLOCK) {
   console.log(`     the page asks: ${JSON.stringify(await mira.page.evaluate(() => window.pcs.map((p) => p.getConfiguration().iceServers)))}`);
   const said = () => Promise.all([mira, yuki].map((p) => p.page.locator('.call').innerText()));
   ok('no direct way: each is told so in a sentence', await until(async () => (await said()).every((t) => /No way to (Mira|Yuki) was found/.test(t)), 90_000), await said());
+  ok('and their face is there, no black picture', await mira.page.evaluate(() => { const f = document.querySelector('.call figure:not([data-own])'); return !('seen' in f.dataset) && f.querySelector('.face').getBoundingClientRect().width > 20; }));
   await mira.shot('5-no-way');
   console.log(`     ${JSON.stringify((await said())[0])}`);
 } else {

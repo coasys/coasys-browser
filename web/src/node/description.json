@@ -354,7 +354,7 @@
   "Standard": {
    "label": "Models used by default",
    "one_label": "default models",
-   "whatFor": "The model an app gets when it asks for none by name",
+   "whatFor": "The model an app gets when it asks for none by name. It is chosen on the page of a model",
    "section": "AI",
    "read": "ai.getDefaultModel",
    "params": {
@@ -425,10 +425,7 @@
       "type"
      ]
     }
-   },
-   "missing": [
-    "Chosen on the page of a model"
-   ]
+   }
   },
   "Endpoint": {
    "label": "AI endpoints",
@@ -770,6 +767,12 @@
       "hint": "Takes effect when the node starts again"
      },
      "guard": "rights"
+    },
+    "again": {
+     "method": "runtime.restart",
+     "label": "Start the node again",
+     "kind": "start",
+     "confirm": "Start the node again, so that the changes count? It is away for some seconds."
     }
    },
    "fields": {

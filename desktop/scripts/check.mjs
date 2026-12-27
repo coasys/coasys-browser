@@ -46,6 +46,10 @@ await page.waitForSelector('.tray [data-kind="new notes"]', { timeout: 90_000 })
 ok('it starts, makes an agent and asks nothing', await running());
 await page.waitForTimeout(400);
 await shot('02-home');
+if (process.env.TEST_KEY === 'file') {
+  ok('without a keyring it says so, until it was read', /no keyring/.test(await page.locator('.gate').innerText()));
+  await page.locator('.gate button').click();
+}
 ok('the first level is mine: no example but the one place for them', !(await page.locator('.frame', { hasText: 'Lantern Commons' }).count()));
 await make(page, 'new notes', 'My notes');
 await until(async () => (await rpc(page, 'perspective.all')).length === 1);
@@ -61,6 +65,27 @@ const took = Date.now() - at;
 ok(`from the first start to a written note: ${(took / 1000).toFixed(1)} s, less than a minute`, written && took < 60_000, await notes().catch((e) => e.message));
 await page.waitForTimeout(600);
 await shot('03-a-note');
+
+// ---- the other beginnings ----
+await page.locator('.bar we-button[title="Home"]').click();
+await page.waitForSelector('.tray [data-kind="new hall"]');
+await page.waitForTimeout(900);
+for (const [kind, name, one] of [['new hall', 'The roof', 'Task'], ['new shelf', 'Books', 'Book'], ['new coasys', 'Lantern', 'Topic']]) {
+  await make(page, kind, name);
+  const it = await until(async () => (await rpc(page, 'perspective.all')).find((p) => p.name === name && (kind === 'new shelf' || p.sharedUrl)));
+  const shapes = it && (await until(async () => { const l = await rpc(page, 'perspective.shapes', { uuid: it.uuid }); return l.length && l.map((s) => s.name); }));
+  ok(`${name}: ${shapes?.length} kinds of things${it?.sharedUrl ? ', and shared' : ''}`, shapes?.includes(one), [it, shapes]);
+  await page.waitForTimeout(900);
+  await into(page, name);
+  await page.waitForSelector(`.tray [data-kind="${one}"]`, { timeout: 8000 }).catch(() => {});
+  await make(page, one, `The first ${one}`).catch((e) => console.log(e.message));
+  ok(`a ${one} is made in it`, await until(async () => /The first/.test(await rpc(page, 'perspective.modelQuery', { uuid: it.uuid, class_name: await cls(it.uuid, one), query_json: '{}' })), 8000), await page.locator('.tray').innerText());
+  await page.waitForTimeout(700);
+  await shot(`03-${kind.slice(4)}`);
+  await page.locator('.bar we-button[title="Home"]').click();
+  await page.waitForTimeout(1200);
+}
+await shot('03-home-with-places');
 
 // ---- what it is made of ----
 const [pid] = executors();

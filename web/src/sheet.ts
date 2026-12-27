@@ -31,6 +31,8 @@ export class Sheet {
   private at: { source: string; name: string };
   private plain = new Set<string>();
   private lines = new Map<string, Lines>();
+  /** What somebody has open in a list: it stays so when the list is drawn again. */
+  private opened = new Set<string>();
   private drawn = '';
   private view?: { key: string; el: HTMLElement; it: { look(): void; dispose(): void } };
   private timer = 0;
@@ -64,6 +66,7 @@ export class Sheet {
     this.at = { source, name };
     this.drawn = this.words = '';
     this.lines.clear();
+    this.opened.clear();
     this.look();
     this.box.scrollTop = 0;
   }
@@ -76,10 +79,10 @@ export class Sheet {
     const d = this.world.about(source, name);
     const tree = this.host.open(source, name);
     if (!d || !tree) return;
-    const now = JSON.stringify([name, tree, [...this.plain], this.words]);
+    const now = JSON.stringify([name, tree, [...this.plain], this.words, this.world.pending]);
     // Only the lines are others: nothing else is drawn again.
     if (now !== this.drawn) {
-      const growing = JSON.stringify([name, strip(tree), [...this.plain], this.words]);
+      const growing = JSON.stringify([name, strip(tree), [...this.plain], this.words, this.world.pending]);
       if (growing !== this.last) this.draw(source, name, tree);
       this.last = growing;
       this.drawn = now;
@@ -164,7 +167,8 @@ export class Sheet {
         const box = el('details', 'thing');
         box.append(el('summary', '', clip(titleOf(r), 120)));
         // Drawn when somebody opens it: a list may be long.
-        box.addEventListener('toggle', () => box.open && box.childElementCount === 1 && box.append(...this.thing(`${source}|${coded(String(r[1]))}`)));
+        box.open = this.opened.has(String(r[1]));
+        box.addEventListener('toggle', () => (box.open ? this.opened.add(String(r[1])) : box.isConnected && this.opened.delete(String(r[1])), box.open && box.childElementCount === 1) && box.append(...this.thing(`${source}|${coded(String(r[1]))}`)));
         out.push(box);
       }
       if (!records.length && !why) out.push(el('p', 'for', 'There is none.'));

@@ -1,13 +1,14 @@
 /**
  * A new space that is not empty: the shapes and flows a tree says (`trees/data`, or any other in that form), written into a
  * perspective as AD4M holds them. Its records are left where they are: they are test data. What AD4M has no place for
- * (the purpose of a space, colours, how things stand) is not carried, as `scripts/world-places.mjs` lists.
+ * (the purpose of a space, colours, how things stand, a field that is written once and not changed) is not carried, as `scripts/world-places.mjs` lists.
  */
 import { Literal, SHACLFlow, SHACLShape } from '@coasys/ad4m';
 
 import { MAKE } from '../node/description';
 import type { Rpc } from '../node/rpc';
 import { part, textOf, type Tree } from '../tree';
+import coasys from './coasys.json';
 
 const XSD = 'http://www.w3.org/2001/XMLSchema#';
 const TYPES: Record<string, string> = { number: 'decimal', time: 'dateTime', boolean: 'boolean' };
@@ -30,7 +31,11 @@ const placement = (): Json => {
   } as unknown as Json;
 };
 
-export function dnaOf(tree: Tree): { shapes: object[]; links: object[] } {
+export interface Dna { shapes: object[]; links: object[] }
+/** Shapes that are not one of our trees: those of the Coasys app, as We makes them (`scripts/coasys-shapes.mjs`). */
+export const READY: Record<string, Dna> = { coasys: { shapes: coasys.shapes, links: [] } };
+
+export function dnaOf(tree: Tree): Dna {
   const ns = `${tree[1]}://`;
   const dna = part(tree, 'DNA');
   const shapes = all(dna, 'SHAPE').map((s) => {
@@ -44,7 +49,7 @@ export function dnaOf(tree: Tree): { shapes: object[]; links: object[] } {
         const base = { path, name, interpretation_hint: textOf(p, 'WHAT_FOR'), ...(part(p, 'REQUIRED') ? { min_count: 1 } : {}), ...(many ? {} : { max_count: 1 }) };
         const shape = textOf(p, 'SHAPE');
         if (p[0] === 'RELATION') return { ...base, node_kind: 'IRI', relation_kind: many ? 'hasMany' : 'hasOne', ...(shape ? { target_class_name: shape } : {}), adder: link('addLink', path), remover: link('removeLink', path) };
-        return { ...base, datatype: `${XSD}${TYPES[textOf(p, 'TYPE') ?? ''] ?? 'string'}`, writable: !part(p, 'FIXED'), setter: link('setSingleTarget', path) };
+        return { ...base, datatype: `${XSD}${TYPES[textOf(p, 'TYPE') ?? ''] ?? 'string'}`, writable: true, setter: link('setSingleTarget', path) };
       })],
       constructor_actions: [{ action: 'addLink', ...flag }], destructor_actions: [{ action: 'removeLink', ...flag }],
     } as unknown as Json;
@@ -69,8 +74,7 @@ export function dnaOf(tree: Tree): { shapes: object[]; links: object[] } {
 }
 
 /** `share`: others can be invited, so it is published as a neighbourhood. When that fails the space is there and is mine alone. */
-export async function makeSpace(rpc: Rpc, tree: Tree, name: string, share: boolean): Promise<void> {
-  const { shapes, links } = dnaOf(tree);
+export async function makeSpace(rpc: Rpc, { shapes, links }: Dna, name: string, share: boolean): Promise<void> {
   const { uuid } = (await rpc.call(MAKE.space, { name })) as { uuid: string };
   await rpc.call(MAKE.shapes, { uuid, shapes });
   if (links.length) await rpc.call(MAKE.links, { uuid, links });

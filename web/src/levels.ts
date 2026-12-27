@@ -524,6 +524,10 @@ export class Levels {
     const said = (a: Offered) => (a.needs > 1 ? `${a.label} · ${a.have} of ${a.needs}` : a.label);
     return acts.length ? { id, note: this.rimNote(id), acts: acts.map((a) => ({ ...this.asking(`${id}/!${a.name}`, source, address, a, a.params), title: said(a), danger: a.kind === 'delete' || Boolean(a.confirm) })) } : undefined;
   }
+  /** What was sent and is not answered yet, or was refused: a page that shows it draws again when that is another. */
+  get pending(): string {
+    return JSON.stringify([...this.sent]);
+  }
   /** How it went with what was sent from a circle. */
   private noted(id: string): { kind: string; tone: string } | undefined {
     const s = this.sent.get(id);

@@ -1,0 +1,41 @@
+# Test data: a node that is not there. It shows that the page of a node knows none of its settings: they stand here.
+NODE example
+  NAME "Example node"
+  WHAT_FOR "A node that is only an example, until you connect your own"
+  KEPT_BY me ( WHAT "Nothing is changed by it" )
+  ME did:tl:me
+  DNA
+    MAY ( VALUE edit )
+    SHAPE
+      NAME Setup
+      LABEL "Settings"
+      ONE
+      SECTION "This node"
+      WHAT_FOR "How the example starts"
+      PROPERTY ( NAME port, TYPE number, SECTION "Network", RESTART, WHAT_FOR "Where it listens" )
+      PROPERTY ( NAME level, TYPE string, SECTION "Files", ONE_OF ( VALUE quiet, VALUE normal, VALUE chatty ), WHAT_FOR "How much it writes down" )
+      PROPERTY ( NAME open, TYPE boolean, SECTION "Network", RESTART, WHAT_FOR "Whether others can reach it" )
+      PROPERTY ( NAME key, TYPE string, SECTION "Access", SECRET, WHAT_FOR "What it signs in with at a provider" )
+    SHAPE
+      NAME Diary
+      LABEL "Log"
+      ONE
+      SECTION "This node"
+      WHAT_FOR "What the example wrote down"
+      PROPERTY ( NAME lines, TYPE lines, FIXED, WHAT_FOR "The last lines" )
+    SHAPE
+      NAME Tongue
+      LABEL "Languages"
+      SECTION "What is here"
+      WHAT_FOR "What the example can speak"
+      PROPERTY ( NAME name, TYPE string, FIXED, WHAT_FOR "What it is called" )
+  GROUP
+    OF Setup
+    RECORD setup ( port 12000, level normal, open false )
+  GROUP
+    OF Diary
+    RECORD diary ( lines ( VALUE "12:00:01 INFO started", VALUE "12:00:02 INFO two languages", VALUE "12:00:05 WARN nobody is here" ) )
+  GROUP
+    OF Tongue
+    RECORD notes ( name "Notes" )
+    RECORD files ( name "Files" )

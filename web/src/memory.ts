@@ -22,7 +22,7 @@ import { type Change, node as n, type PageSource, part, textOf, type Tree } from
 interface Held { of: string; tree: Tree; runs: Run[] }
 const all = (t: Tree | undefined, w: string): Tree[] => t?.[3].filter((c) => c[0] === w) ?? [];
 const refusal = (kind: string, what: string): Tree => n('REFUSAL', null, n('KIND', kind), n('WHAT', what));
-const XSD: Record<string, string> = { number: '#decimal', boolean: '#boolean', time: '#dateTime' };
+const XSD: Record<string, string> = { number: '#decimal', boolean: '#boolean', time: '#dateTime', lines: '#lines' };
 
 /** A shape as the spec writes it, in the form `shapes.ts` reads. */
 function shapeOf(t: Tree): Shape {
@@ -31,9 +31,9 @@ function shapeOf(t: Tree): Shape {
     const [field, many] = [textOf(p, 'NAME')!, Boolean(part(p, 'MANY'))];
     const base = { path: textOf(p, 'ANCHOR') ?? `#${name}.${field}`, name: field, interpretation_hint: textOf(p, 'WHAT_FOR'), min_count: part(p, 'REQUIRED') ? 1 : undefined };
     if (p[0] === 'RELATION') return { ...base, node_kind: 'IRI', relation_kind: many ? 'hasMany' : 'hasOne', target_class_name: textOf(p, 'SHAPE'), adder: [{}] };
-    return { ...base, datatype: XSD[textOf(p, 'TYPE') ?? ''] ?? '#string', collection: many, writable: !part(p, 'FIXED'), in: part(p, 'ONE_OF')?.[3].map((v) => ({ value: String(v[1]), label: textOf(v, 'LABEL') })) };
+    return { ...base, datatype: XSD[textOf(p, 'TYPE') ?? ''] ?? '#string', collection: many, writable: !part(p, 'FIXED'), restart: Boolean(part(p, 'RESTART')), secret: Boolean(part(p, 'SECRET')), section: textOf(p, 'SECTION'), in: part(p, 'ONE_OF')?.[3].map((v) => ({ value: String(v[1]), label: textOf(v, 'LABEL') })) };
   });
-  return { name, cls: `#${name}`, label: textOf(t, 'LABEL'), hint: textOf(t, 'WHAT_FOR'), colour: part(t, 'COLOUR')?.[1] as number | undefined, arrange: part(t, 'ARRANGE'), parents: all(t, 'IS').map((i) => String(i[1])), abstract: false, properties };
+  return { name, cls: `#${name}`, label: textOf(t, 'LABEL'), hint: textOf(t, 'WHAT_FOR'), colour: part(t, 'COLOUR')?.[1] as number | undefined, arrange: part(t, 'ARRANGE'), one: Boolean(part(t, 'ONE')), section: textOf(t, 'SECTION'), parents: all(t, 'IS').map((i) => String(i[1])), abstract: false, properties };
 }
 const flowOf = (t: Tree): Flow => ({
   name: textOf(t, 'NAME')!, of: all(t, 'FOR').map((f) => String(f[1])), hint: textOf(t, 'WHAT_FOR'),
@@ -87,7 +87,7 @@ export class MemorySpace implements PageSource {
   private count = (name: string): number => [...this.records.values()].filter((r) => r.of === name).length;
   /** The space's own fields can be written by whoever may write here. */
   private own(can: Tree): Tree {
-    if (this.may.has('edit')) can[3].unshift(n('ACTION', null, n('NAME', 'edit'), n('KIND', 'edit'), n('LABEL', 'Edit'), n('PARAMS', null, ...this.fields().map((f) => ['PARAM', null, false, f[3]] as Tree))));
+    if (this.may.has('edit') && this.tree[0] !== 'NODE') can[3].unshift(n('ACTION', null, n('NAME', 'edit'), n('KIND', 'edit'), n('LABEL', 'Edit'), n('PARAMS', null, ...this.fields().map((f) => ['PARAM', null, false, f[3]] as Tree))));
     return can;
   }
   private fields = (): Tree[] => [
@@ -103,7 +103,7 @@ export class MemorySpace implements PageSource {
     if (held) return n('DESCRIPTION', address, ...kindOf(held.of, this.shapes, this.flows));
     if (address) return refusal('not-found', address);
     const keep = ['NAME', 'WHAT_FOR', 'COLOUR', 'KEPT_BY'].flatMap((w) => all(this.tree, w));
-    return n('DESCRIPTION', '', n('KIND', this.tree[0]), ...keep, ...this.fields(), ...insideOf(this.shapes));
+    return n('DESCRIPTION', '', n('KIND', this.tree[0]), ...keep, ...(this.tree[0] === 'NODE' ? [] : this.fields()), ...insideOf(this.shapes));
   }
 
   /** All of a shape, or those tied to one node. */
@@ -213,7 +213,9 @@ export class MemorySpace implements PageSource {
   private set(id: string, values: Record<string, unknown>): string {
     const held = this.records.get(id)!;
     const shape = this.shapes.get(held.of)!;
-    for (const [field, v] of Object.entries(values)) {
+    for (const [field, given] of Object.entries(values)) {
+      // A secret is not shown again, not even to who wrote it.
+      const v = given !== null && shape.properties.find((p) => p.name === field)?.secret ? 'hidden' : given;
       const relation = Boolean(shape.properties.find((p) => p.name === field)?.relation_kind);
       const now: Tree[] = v === null || (Array.isArray(v) && !v.length) ? [] : relation && Array.isArray(v) ? [n('GROUP', null, n('NAME', field), n('COUNT', v.length), ...v.map((x): Tree => ['REF', String(x), true, []]))] : Array.isArray(v) ? [n(field, null, ...v.map((x) => n('VALUE', x as Tree[1])))] : [[field, v as Tree[1], relation, []]];
       const is = (c: Tree) => c[0] === field || (c[0] === 'GROUP' && textOf(c, 'NAME') === field);

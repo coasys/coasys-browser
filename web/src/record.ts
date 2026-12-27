@@ -19,8 +19,18 @@ export function thingOf(t: Tree | null, address: string, open: (address: string)
   const title = t ? titleOf(t) : '';
   return {
     at: address, title, fields, counts, state: (run && textOf(run, 'STATE')) ?? '', list: Object.entries(fields).filter(([, v]) => v && v !== title).map(([k, value]) => ({ name: k, label: words(k).replace(/_/g, ' ').toLowerCase(), value })),
+    values: Object.fromEntries((t?.[3] ?? []).filter((f) => typeof f[1] === 'string' && /^[[{]/.test(f[1])).map((f) => [f[0], parsed(String(f[1]))])),
     steps: t ? offered(t).filter((a) => a.kind === 'step').map((a) => ({ name: a.name, label: a.needs > 1 ? `${a.label} · ${a.have} of ${a.needs}` : a.label })) : [],
   };
+}
+
+/** Values inside values come as text from a node: a view reads them as what they are. */
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
 }
 
 /** `typed` is what somebody wrote into the form of an action and did not send, `open` reads a node that is named. */

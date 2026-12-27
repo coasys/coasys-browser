@@ -1,10 +1,10 @@
 /** What the plane shows: the levels, over the engine's sources, with the test scenario at the start and views mounted in them. */
 import { addPort, addView, answerTo, engine, pokeAll, open, send, start, watch } from './engine';
 import { Levels } from './levels';
-import { CARD, mount, mountCard } from './mount';
+import { CARD, MACHINES, mount, mountCard, sheets } from './mount';
 import type { Content, World } from './plane';
 import { MemorySpace } from './memory';
-import { disturb, HELD, SOURCES, START } from './scenario';
+import { disturb, EXAMPLE, HELD, SOURCES, START } from './scenario';
 import { textOf, type Tree } from './tree';
 import { file, names } from './trees';
 import { split } from './levels';
@@ -14,6 +14,8 @@ export type { Mode } from './levels';
 const VIEWS = ['ported/coasys', 'ported/tool-library', 'ported/field-guide', 'polls', 'habits', 'canvas', 'raw', 'record', 'bar', 'chat', 'call', 'describe'];
 /** Views for one kind of thing, as a card. Which kind and which size stands in each. */
 const FRAGMENTS = names('fragments/');
+/** Views a node could bring for things of its own. */
+const NODES = names('node/');
 const THEMES = ['glow', 'moss', 'workshop'];
 
 export class Shown extends Levels implements World {
@@ -21,7 +23,7 @@ export class Shown extends Levels implements World {
 
   private constructor(copies: number, private views: Map<string, string>, private cards: Map<string, string>, private themes: Map<string, unknown>, readonly loaded: { ms: number; nodes: number }) {
     const fits = views;
-    super({ open, send, answerTo, watch }, { start: START, sources: SOURCES, copies, forSpaces: ['ported/tool-library', 'ported/field-guide'], fits: (what) => fits.get(what), card: (kind, size) => cards.get(`${kind} ${size}`), asks: (view) => engine.asks(view), store: localStorage });
+    super({ open, send, answerTo, watch }, { start: START, sources: SOURCES, node: EXAMPLE, beneath: MACHINES, copies, forSpaces: ['ported/tool-library', 'ported/field-guide'], fits: (what) => fits.get(what), card: (kind, size) => cards.get(`${kind} ${size}`), asks: (view) => engine.asks(view), store: localStorage });
   }
   static async load(copies: number): Promise<Shown> {
     await start();
@@ -34,6 +36,13 @@ export class Shown extends Levels implements World {
       nodes += addView(v, file(v), true);
       for (const f of engine.fits(v)) if (!['*', 'NEIGHBOURHOOD', 'BAR', 'DESCRIPTION'].includes(f)) fits.set(f, v);
     }
+    addPort(EXAMPLE, new MemorySpace(JSON.parse(engine.tree(file(`data/${EXAMPLE}`))) as Tree, () => pokeAll(EXAMPLE)));
+    const own = new Map<string, string>();
+    for (const v of NODES) {
+      nodes += addView(v, file(v), true);
+      for (const f of engine.fits(v)) own.set(f, v);
+    }
+    sheets.view = (kind) => own.get(kind);
     const cards = new Map<string, string>();
     for (const f of FRAGMENTS) {
       nodes += addView(f, file(f), true);

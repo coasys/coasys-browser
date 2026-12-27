@@ -43,7 +43,7 @@ await p.page.locator('.ad4m button[name=read]').click();
 ok('who says no there is told here', await p.until(() => document.querySelector('.ad4m output').textContent === 'You said no'), await p.page.locator('.ad4m output').textContent());
 agrees = true;
 await p.page.locator('.ad4m button[name=read]').click();
-const inside = () => p.until(() => window.node?.caller && window.browser.world.links('home').some((l) => l.child.endsWith('/node|')), null, 15000);
+const inside = () => p.until(() => window.node?.caller && window.browser.world.node.endsWith('/node|'), null, 15000);
 ok('to look only: connected', await inside(), await p.page.locator('.ad4m output').textContent());
 ok('it asked for reading and nothing else', cans(asked.at(-1)) === 'agent:READ perspective:READ+SUBSCRIBE', asked.at(-1));
 const circle = `${sourceOf(world, world.spaces.circle.uuid)}|`;

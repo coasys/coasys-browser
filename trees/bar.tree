@@ -143,4 +143,13 @@ VIEW
                 DO ( CALL ( PROFILE zoom, NAME about ) )
               we:icon ( PROP ( NAME name, VALUE "sliders-horizontal" ) )
               we:text ( TEXT "About" )
+        we:button
+          PROP ( NAME variant, EXPR "zoom.node ? 'soft' : 'ghost'" )
+          PROP ( NAME square, VALUE true )
+          PROP ( NAME pressed, VALUE <zoom/node> )
+          PROP ( NAME label, VALUE "The node" )
+          PROP ( NAME data-node, VALUE true )
+          ON ( EVENT click )
+            DO ( CALL ( PROFILE zoom, NAME node ) )
+          we:icon ( PROP ( NAME name, VALUE "gear" ) )
         we:avatar ( PROP ( NAME hash, VALUE "did:preview:me" ), PROP ( NAME size, VALUE "sm" ) )

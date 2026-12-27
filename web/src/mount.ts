@@ -7,6 +7,7 @@ import { clip } from './names';
 import type { Content } from './plane';
 import { recordOf, thingOf } from './record';
 import { HELD, PRESENCE, SOURCES, START } from './scenario';
+import { Sheet, type SheetHost } from './sheet';
 import { file } from './trees';
 
 /**
@@ -31,6 +32,21 @@ function hostOf(view: string, source: string): string {
 ${at < 0 ? '' : like.slice(at).replace(/"\/space\/[\w-]+\//g, `"/space/${here}/`)}`;
 }
 
+/** What a page of a node is lent: the hands that ask, set by who has them, and the views a node brings for its own things. */
+export const MACHINES = ['machine'];
+export const sheets: SheetHost = {
+  open: (source, address) => open(source, address, page(0, 200)),
+  ask: (_ask, _box, over) => over(),
+  view: () => undefined,
+  mount: (view, source, address, el) => {
+    const m = mountView(el, view, source, '', '');
+    const look = () => { m.session.provide('thing', thingOf(open(source, address), address, (a) => open(source, a))); m.session.flush(); };
+    look();
+    m.setLive(true);
+    return { look, dispose: m.dispose };
+  },
+};
+
 /** The side of a card in its own units: it is drawn once at that size, and scaled. */
 export const CARD = { small: 300, large: 640 };
 /** A fragment on its card: given the thing as it is now, and again when it changes. */
@@ -48,6 +64,12 @@ export function mount(levels: Levels, themes: Map<string, unknown>, id: string, 
   const { source, address, from, word } = split(id);
   const mode = levels.modeOf(id);
   const space = !SOURCES.includes(source);
+  if (mode === 'view' && levels.viewOf(id) === 'sheet') {
+    applyThemeVars(el, themes.get('glow') as never, { crossFade: false });
+    const s = new Sheet(levels, sheets, [source, ...(address ? [] : MACHINES)], el);
+    const stops = [source, ...MACHINES].map((x) => watch(x, () => s.look()));
+    return { setLive: (on) => s.setLive(on), dispose: () => (stops.forEach((f) => f()), s.dispose()) };
+  }
   const theme = START.find((s) => s.theme && (space ? mode === 'view' && !address && s.view === levels.viewOf(id) : s.id.startsWith(`${source}|`)))?.theme ?? 'glow';
   applyThemeVars(el, themes.get(theme) as never, { crossFade: false });
   if (word !== undefined) {

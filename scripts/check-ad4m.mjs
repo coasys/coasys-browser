@@ -60,7 +60,7 @@ await settle(600);
 
 // ---- level 0 ----
 ok('the token is not left in the address bar', !(await page.evaluate(() => location.href)).includes('token'));
-ok('level 0 holds the node and its spaces beside the test data', (await links('home')).length === 14, await links('home'));
+ok('level 0 holds its spaces beside the test data', (await links('home')).length === 13, await links('home'));
 const kind = await label(`${R}|`);
 ok('a neighbourhood says its kind and address', kind.name === 'River Watch' && /^Neighbourhood · bafk\w+…\w+$/.test(kind.kind), kind);
 ok('so does a private perspective', /^Perspective · [\w-]+…\w+$/.test((await label(`${T}|`)).kind), await label(`${T}|`));
@@ -127,11 +127,11 @@ ok('a shape that is registered while one looks', await until(([i, s]) => window.
 await river.mutate([{ op: 'delete', class: late, id: 'river://late-1' }]);
 await go();
 const extra = await other.perspective.add('Just made');
-ok('a new space appears', await until(() => window.browser.world.links('home').length === 15));
+ok('a new space appears', await until(() => window.browser.world.links('home').length === 14));
 await other.perspective.update(extra.uuid, 'Renamed');
 ok('with its new name', await until((i) => window.browser.world.label(i).name === 'Renamed', `${named(extra.uuid)}|`));
 await other.perspective.remove(extra.uuid);
-ok('and goes', await until(() => window.browser.world.links('home').length === 14));
+ok('and goes', await until(() => window.browser.world.links('home').length === 13));
 
 await go(`${R}|`);
 await other.perspective.update(world.spaces.tools.uuid, 'Elm Road (renamed)');
@@ -223,9 +223,9 @@ const told = () => page.locator('.ad4m output').textContent();
 await fragment('http://192.168.1.5:12000', world.token);
 ok('no token over an open line', await until(() => /https/.test(document.querySelector('.ad4m output')?.textContent)), await told());
 await fragment(world.url, world.token);
-ok('and is connected with a token', await until(() => window.browser?.world.links('home').length === 14));
+ok('and is connected with a token', await until(() => window.browser?.world.links('home').length === 13));
 await page.reload();
-ok('a reload keeps the connection, in this tab', await until(() => window.browser?.world.links('home').length === 14));
+ok('a reload keeps the connection, in this tab', await until(() => window.browser?.world.links('home').length === 13));
 await page.evaluate(() => sessionStorage.clear());
 await fragment(world.url, 'wrong');
 ok('a wrong token is told', await until(() => /auth|token|capab|connect/i.test(document.querySelector('.ad4m output')?.textContent) && !document.querySelector('.ad4m').hasAttribute('data-busy')), await told());

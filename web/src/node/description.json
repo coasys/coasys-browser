@@ -1,0 +1,1161 @@
+{
+ "name": "This node",
+ "whatFor": "The program that carries your spaces and speaks for you",
+ "commit": "67a4d5792f",
+ "keptBy": "admins",
+ "keptWhat": "Whoever runs this machine decides",
+ "inside": {
+  "Perspective": {
+   "label": "Perspectives",
+   "one_label": "perspective",
+   "whatFor": "The spaces this node carries for you, private and shared",
+   "section": "What is here",
+   "read": "perspective.all",
+   "id": "uuid",
+   "title": "name",
+   "owner": "Perspective",
+   "live": [
+    "perspective-added",
+    "perspective-updated",
+    "perspective-removed",
+    "sync-state-change"
+   ],
+   "make": {
+    "create": {
+     "method": "perspective.create",
+     "label": "New perspective",
+     "kind": "create",
+     "labels": {
+      "name": "Name"
+     }
+    },
+    "join": {
+     "method": "neighbourhood.join",
+     "label": "Join a neighbourhood",
+     "kind": "create",
+     "labels": {
+      "url": "Address of the neighbourhood"
+     }
+    }
+   },
+   "item": {
+    "rename": {
+     "method": "perspective.update",
+     "label": "Rename",
+     "kind": "edit",
+     "labels": {
+      "name": "Name"
+     }
+    },
+    "remove": {
+     "method": "perspective.remove",
+     "label": "Remove",
+     "kind": "delete",
+     "confirm": "Remove “{title}” from this node? Its data here is deleted."
+    }
+   },
+   "fields": {
+    "uuid": {
+     "type": "string",
+     "whatFor": "What this node calls it",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "name": {
+     "type": "string",
+     "whatFor": "What you call it",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "neighbourhood": {
+     "type": "json"
+    },
+    "sharedUrl": {
+     "type": "string",
+     "whatFor": "The address others join it by",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "state": {
+     "type": "string",
+     "oneOf": [
+      "PRIVATE",
+      "NEIGHBOURHOOD_CREATION_INITIATED",
+      "NEIGHBOURHOOD_JOIN_INITIATED",
+      "LINK_LANGUAGE_FAILED_TO_INSTALL",
+      "LINK_LANGUAGE_INSTALLED_BUT_NOT_SYNCED",
+      "SYNCED"
+     ],
+     "whatFor": "Whether all of it has come from the others",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "owners": {
+     "type": "json"
+    }
+   }
+  },
+  "Language": {
+   "label": "Languages",
+   "one_label": "language",
+   "whatFor": "What this node can speak: each one knows how to say and read one kind of thing",
+   "section": "What is here",
+   "read": "language.all",
+   "id": "address",
+   "title": "name",
+   "core": "LANGUAGE",
+   "missing": [
+    "which trees it accepts and what it answers",
+    "what its settings mean",
+    "who wrote it"
+   ],
+   "item": {
+    "remove": {
+     "method": "language.remove",
+     "label": "Remove",
+     "kind": "delete",
+     "confirm": "Remove the language “{title}” from this node?"
+    }
+   },
+   "fields": {
+    "address": {
+     "type": "string",
+     "whatFor": "Its hash: the same text gives the same address",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "constructorIcon": {
+     "type": "json"
+    },
+    "icon": {
+     "type": "json"
+    },
+    "name": {
+     "type": "string",
+     "whatFor": "What its author called it",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "settings": {
+     "type": "string"
+    },
+    "settingsIcon": {
+     "type": "json"
+    }
+   }
+  },
+  "App": {
+   "label": "Apps with access",
+   "one_label": "app",
+   "whatFor": "Programs that may read or write here in your name",
+   "section": "What is here",
+   "read": "agent.getApps",
+   "id": "requestId",
+   "title": "auth.appName",
+   "owner": "Grant",
+   "live": [
+    "apps-changed"
+   ],
+   "item": {
+    "revoke": {
+     "method": "agent.removeApp",
+     "label": "Take its access away",
+     "kind": "delete",
+     "confirm": "Take the access of “{title}” away? It is signed out at once."
+    }
+   },
+   "fields": {
+    "auth": {
+     "type": "json",
+     "whatFor": "What it calls itself, and what it may do",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "requestId": {
+     "type": "string"
+    },
+    "revoked": {
+     "type": "boolean",
+     "whatFor": "Whether its access was taken away",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "token": {
+     "type": "string",
+     "whatFor": "Always empty: the executor does not keep app tokens, and an app receives its token once, from agent.generateJwt."
+    }
+   }
+  },
+  "Model": {
+   "label": "AI models",
+   "one_label": "model",
+   "whatFor": "Models this node can ask, each at one of its endpoints",
+   "section": "AI",
+   "read": "ai.models",
+   "id": "id",
+   "title": "name",
+   "live": [
+    "model-status",
+    "ai-endpoint-status"
+   ],
+   "make": {
+    "add": {
+     "method": "ai.addModel",
+     "label": "New model",
+     "kind": "create",
+     "nest": "model",
+     "lists": {
+      "endpointId": "Endpoint"
+     },
+     "labels": {
+      "modelType": "Kind",
+      "endpointId": "Endpoint",
+      "remoteModel": "Name at the endpoint",
+      "nativeTools": "Tools as definitions"
+     }
+    }
+   },
+   "item": {
+    "remove": {
+     "method": "ai.removeModel",
+     "label": "Remove",
+     "kind": "delete",
+     "confirm": "Remove the model “{title}” from this node?"
+    }
+   },
+   "fields": {
+    "id": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string",
+     "whatFor": "What it is called here",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "modelType": {
+     "type": "string",
+     "oneOf": [
+      "LLM",
+      "EMBEDDING",
+      "TRANSCRIPTION",
+      "SPEECH"
+     ],
+     "whatFor": "What it is good for",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "endpointId": {
+     "type": "string"
+    },
+    "remoteModel": {
+     "type": "string",
+     "whatFor": "The id the endpoint knows the model by."
+    },
+    "nativeTools": {
+     "type": "boolean",
+     "whatFor": "Whether prompts with tools send them as tool definitions."
+    },
+    "status": {
+     "type": "json",
+     "whatFor": "Where the model stands by its endpoint's last health check."
+    }
+   }
+  },
+  "Endpoint": {
+   "label": "AI endpoints",
+   "one_label": "endpoint",
+   "whatFor": "Where models run: on this machine or at a provider",
+   "section": "AI",
+   "read": "ai.endpoints",
+   "id": "id",
+   "title": "name",
+   "live": [
+    "ai-endpoint-status"
+   ],
+   "make": {
+    "add": {
+     "method": "ai.addEndpoint",
+     "label": "New endpoint",
+     "kind": "create",
+     "secret": [
+      "apiKey"
+     ],
+     "labels": {
+      "baseUrl": "Address",
+      "apiKey": "Key"
+     }
+    }
+   },
+   "item": {
+    "remove": {
+     "method": "ai.removeEndpoint",
+     "label": "Remove",
+     "kind": "delete",
+     "confirm": "Remove the endpoint “{title}”?"
+    }
+   },
+   "fields": {
+    "id": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "kind": {
+     "type": "string",
+     "oneOf": [
+      "OLLAMA",
+      "LLAMA_SERVER",
+      "VLLM",
+      "OPEN_AI",
+      "ANTHROPIC",
+      "OPEN_AI_AUDIO",
+      "OPEN_AI_COMPATIBLE"
+     ],
+     "whatFor": "Which program answers there",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "baseUrl": {
+     "type": "string",
+     "whatFor": "Its address",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "hasApiKey": {
+     "type": "boolean"
+    },
+    "capabilities": {
+     "type": "json"
+    },
+    "maxNumCtx": {
+     "type": "number"
+    },
+    "requestTimeoutSecs": {
+     "type": "number",
+     "whatFor": "How long a request to this endpoint may take, queueing included."
+    },
+    "maxConcurrent": {
+     "type": "number",
+     "whatFor": "At most this many requests to this endpoint at once; the rest queue."
+    },
+    "managed": {
+     "type": "boolean",
+     "whatFor": "The executor's own local AI runs this server (ai.localInstall): its URL, key and models follow the supervisor, ai.updateEndpoint and ai.removeEndpoint refuse it, and its health is the supervisor's liveness check."
+    },
+    "health": {
+     "type": "json"
+    }
+   }
+  },
+  "LocalAi": {
+   "label": "AI on this machine",
+   "one_label": "local AI",
+   "whatFor": "Models that run here, without a provider",
+   "section": "AI",
+   "read": "ai.localStatus",
+   "one": true,
+   "lazy": true,
+   "live": [
+    "ai-local-progress"
+   ],
+   "item": {
+    "start": {
+     "method": "ai.localStart",
+     "label": "Start",
+     "kind": "start"
+    },
+    "stop": {
+     "method": "ai.localStop",
+     "label": "Stop",
+     "kind": "start",
+     "confirm": "Stop the AI on this machine? What it answers now is cut off."
+    }
+   },
+   "fields": {
+    "installed": {
+     "type": "boolean",
+     "whatFor": "An install finished for this executor."
+    },
+    "installing": {
+     "type": "boolean"
+    },
+    "storageDir": {
+     "type": "string"
+    },
+    "autostart": {
+     "type": "boolean",
+     "whatFor": "The installed runtimes start with the executor (local_ai_autostart, on unless set off)."
+    },
+    "runtimes": {
+     "type": "json"
+    },
+    "models": {
+     "type": "json"
+    }
+   }
+  },
+  "Agent": {
+   "label": "Agent",
+   "one_label": "agent",
+   "whatFor": "You, as this node speaks for you",
+   "section": "This node",
+   "read": "agent.status",
+   "one": true,
+   "title": "did",
+   "live": [
+    "agent-status-changed"
+   ],
+   "item": {
+    "lock": {
+     "method": "agent.lock",
+     "label": "Lock",
+     "kind": "start",
+     "secret": [
+      "passphrase"
+     ],
+     "confirm": "Lock this node? Nothing can be read or written until it is unlocked."
+    },
+    "unlock": {
+     "method": "agent.unlock",
+     "label": "Unlock",
+     "kind": "start",
+     "secret": [
+      "passphrase"
+     ]
+    }
+   },
+   "fields": {
+    "did": {
+     "type": "string",
+     "whatFor": "Your address: who you are to others",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "didDocument": {
+     "type": "json"
+    },
+    "error": {
+     "type": "string"
+    },
+    "isInitialized": {
+     "type": "boolean"
+    },
+    "isUnlocked": {
+     "type": "boolean",
+     "whatFor": "Whether your keys are open",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "identity": {
+     "type": "string",
+     "whatFor": "The did:scid the agent's device key speaks for, or null."
+    }
+   }
+  },
+  "Settings": {
+   "label": "Settings",
+   "one_label": "setting",
+   "whatFor": "How this node starts. A change counts when it starts again",
+   "section": "This node",
+   "read": "runtime.config",
+   "one": true,
+   "live": [
+    "config-changed"
+   ],
+   "values": {
+    "values": "values",
+    "keys": "keys"
+   },
+   "item": {
+    "set": {
+     "method": "runtime.setConfig",
+     "label": "Change a setting",
+     "kind": "edit",
+     "refusals": "refused",
+     "needs": {
+      "field": "file",
+      "why": "this node was started without a config file, so there is nothing to write to"
+     },
+     "map": {
+      "set": "set",
+      "unset": "unset",
+      "hint": "Takes effect when the node starts again"
+     }
+    }
+   },
+   "fields": {
+    "ai_defaults": {
+     "type": "json",
+     "whatFor": "The default model per type (llm, embedding, transcription), by name.",
+     "restart": true,
+     "section": "AI",
+     "hand": [
+      "section"
+     ]
+    },
+    "ai_models": {
+     "type": "json",
+     "whatFor": "AI models registered at startup, by name, on an endpoint named in ai_endpoints (or registered before).",
+     "restart": true,
+     "section": "AI",
+     "hand": [
+      "section"
+     ]
+    },
+    "auto_permit_cap_requests": {
+     "type": "boolean",
+     "whatFor": "Let every app in without asking you. Only for people who build AD4M.",
+     "restart": true,
+     "section": "Access",
+     "hand": [
+      "whatFor",
+      "section"
+     ]
+    },
+    "local_ai_autostart": {
+     "type": "boolean",
+     "whatFor": "Start the installed local AI runtimes with the executor.",
+     "restart": true,
+     "section": "AI",
+     "hand": [
+      "section"
+     ]
+    },
+    "log_config": {
+     "type": "json",
+     "whatFor": "Log level per crate, over the defaults.",
+     "restart": true,
+     "section": "Files",
+     "hand": [
+      "section"
+     ]
+    },
+    "mcp_enabled": {
+     "type": "boolean",
+     "whatFor": "Enable MCP (Model Context Protocol) server for AI agent integration",
+     "restart": true,
+     "section": "AI",
+     "hand": [
+      "section"
+     ]
+    },
+    "mcp_port": {
+     "type": "number",
+     "whatFor": "Port for MCP HTTP server (default: 3001)",
+     "restart": true,
+     "section": "AI",
+     "hand": [
+      "section"
+     ]
+    },
+    "ai_endpoints": {
+     "type": "json",
+     "whatFor": "AI endpoints registered at startup, by name.",
+     "restart": true,
+     "machine": true,
+     "section": "AI",
+     "hand": [
+      "section"
+     ]
+    },
+    "app_data_path": {
+     "type": "string",
+     "whatFor": "The folder where this node keeps everything.",
+     "restart": true,
+     "machine": true,
+     "section": "Files",
+     "hand": [
+      "whatFor",
+      "section"
+     ]
+    },
+    "hc_admin_port": {
+     "type": "number",
+     "whatFor": "Where Holochain listens for its own tools.",
+     "restart": true,
+     "machine": true,
+     "section": "Holochain",
+     "hand": [
+      "whatFor",
+      "section"
+     ]
+    },
+    "hc_app_port": {
+     "type": "number",
+     "whatFor": "Where Holochain listens for this node.",
+     "restart": true,
+     "machine": true,
+     "section": "Holochain",
+     "hand": [
+      "whatFor",
+      "section"
+     ]
+    },
+    "host": {
+     "type": "json",
+     "whatFor": "What this executor offers as a host (AR-05 4.3): the sign-up setting, a tenant cap, the name and whether Coasys runs it.",
+     "restart": true,
+     "machine": true,
+     "section": "Access",
+     "hand": [
+      "section"
+     ]
+    },
+    "identity": {
+     "type": "json",
+     "whatFor": "identity.storeUrl and identity.storeKeys: the identity store the agent language reaches and the keys its heads must be signed by.",
+     "restart": true,
+     "machine": true,
+     "section": "Access",
+     "hand": [
+      "section"
+     ]
+    },
+    "local_ai_device": {
+     "type": "string",
+     "oneOf": [
+      "cpu",
+      "cuda",
+      "metal",
+      "vulkan",
+      "rocm"
+     ],
+     "whatFor": "The device local AI runs its models on: cpu, cuda, metal, vulkan or rocm.",
+     "restart": true,
+     "machine": true,
+     "section": "AI",
+     "hand": [
+      "type",
+      "oneOf",
+      "section"
+     ]
+    },
+    "local_ai_dir": {
+     "type": "string",
+     "whatFor": "The per-user store of local AI runtimes and models (ai.localInstall).",
+     "restart": true,
+     "machine": true,
+     "section": "AI",
+     "hand": [
+      "section"
+     ]
+    },
+    "localhost": {
+     "type": "boolean",
+     "whatFor": "Bind the plain RPC port to 127.0.0.1 (default true).",
+     "restart": true,
+     "machine": true,
+     "section": "Network",
+     "hand": [
+      "section"
+     ]
+    },
+    "log_dir": {
+     "type": "string",
+     "whatFor": "The folder of the executor's own rotated log files.",
+     "restart": true,
+     "machine": true,
+     "section": "Files",
+     "hand": [
+      "section"
+     ]
+    },
+    "multi_user_config": {
+     "type": "json",
+     "whatFor": "Let other people have their agent on this node, and how it is reached safely.",
+     "restart": true,
+     "machine": true,
+     "section": "Access",
+     "hand": [
+      "whatFor",
+      "section"
+     ]
+    },
+    "port": {
+     "type": "number",
+     "whatFor": "The HTTP/WS RPC port (default 12000).",
+     "restart": true,
+     "machine": true,
+     "section": "Network",
+     "hand": [
+      "section"
+     ]
+    },
+    "public_origins": {
+     "type": "json",
+     "whatFor": "The origins clients reach this executor at (scheme://host[:port], for example https://ad4m.example.org).",
+     "restart": true,
+     "machine": true,
+     "section": "Network",
+     "hand": [
+      "section"
+     ]
+    },
+    "run_dapp_server": {
+     "type": "boolean",
+     "whatFor": "Serve a page of this node to browsers on this machine.",
+     "restart": true,
+     "machine": true,
+     "section": "Network",
+     "hand": [
+      "whatFor",
+      "section"
+     ]
+    },
+    "sfu_bind_addr": {
+     "type": "string",
+     "whatFor": "IP the SFU's UDP socket binds to, for example the machine's LAN address.",
+     "restart": true,
+     "machine": true,
+     "section": "Calls",
+     "hand": [
+      "section"
+     ]
+    },
+    "sfu_ice_servers": {
+     "type": "json",
+     "whatFor": "ICE servers (STUN and TURN) callers get from sfu.getConfig, for mesh and SFU calls.",
+     "restart": true,
+     "machine": true,
+     "secret": true,
+     "section": "Calls",
+     "hand": [
+      "section",
+      "secret"
+     ]
+    },
+    "sfu_public_addr": {
+     "type": "string",
+     "whatFor": "Public IP the SFU offers callers next to its bind address, when it sits behind NAT.",
+     "restart": true,
+     "machine": true,
+     "section": "Calls",
+     "hand": [
+      "section"
+     ]
+    },
+    "sfu_stun_server": {
+     "type": "string",
+     "whatFor": "STUN server (host:port) the SFU asks once at startup for its public address.",
+     "restart": true,
+     "machine": true,
+     "section": "Calls",
+     "hand": [
+      "section"
+     ]
+    },
+    "sfu_udp_port": {
+     "type": "number",
+     "whatFor": "UDP port the SFU binds.",
+     "restart": true,
+     "machine": true,
+     "section": "Calls",
+     "hand": [
+      "section"
+     ]
+    }
+   }
+  },
+  "Log": {
+   "label": "Log",
+   "one_label": "log",
+   "whatFor": "What this node wrote down about its work, the newest at the end",
+   "section": "This node",
+   "read": "runtime.logTail",
+   "params": {
+    "lines": 400
+   },
+   "also": {
+    "filter": "runtime.logFilter"
+   },
+   "one": true,
+   "lazy": true,
+   "fresh": 1500,
+   "item": {
+    "filter": {
+     "method": "runtime.setLogFilter",
+     "label": "Write down more of something",
+     "kind": "start",
+     "labels": {
+      "filter": "Which part, and how much",
+      "ttlSeconds": "For so many seconds"
+     }
+    }
+   },
+   "fields": {
+    "lines": {
+     "type": "lines",
+     "whatFor": "The last lines, as they come",
+     "hand": [
+      "type",
+      "whatFor"
+     ]
+    },
+    "filter": {
+     "type": "json",
+     "whatFor": "Which parts write down more than usual now, and until when",
+     "hand": [
+      "type",
+      "whatFor"
+     ]
+    }
+   }
+  },
+  "Runtime": {
+   "label": "Runtime",
+   "one_label": "runtime",
+   "whatFor": "Which program this is",
+   "section": "This node",
+   "read": "runtime.info",
+   "one": true,
+   "title": "ad4mExecutorVersion",
+   "item": {
+    "restart": {
+     "method": "runtime.restart",
+     "label": "Restart",
+     "kind": "start",
+     "confirm": "Start this node again? Everybody who uses it is cut off for a moment."
+    }
+   },
+   "fields": {
+    "ad4mExecutorVersion": {
+     "type": "string",
+     "whatFor": "The version of AD4M",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "ad4mExecutorCommit": {
+     "type": "string",
+     "whatFor": "The commit the executor was built from, or nothing when the build could not tell (no git checkout)."
+    },
+    "isInitialized": {
+     "type": "boolean"
+    },
+    "isUnlocked": {
+     "type": "boolean",
+     "whatFor": "Whether your keys are open",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "universe": {
+     "type": "json",
+     "whatFor": "The public universe this executor runs on, with the URLs in use: name, seedHash, holochainBootstrap, holochainRelay, hostingIndex, identityStore, linkServer, bootstrapStoreGateway, unytTrustedSigners and, when the seed s"
+    }
+   }
+  },
+  "Session": {
+   "label": "Who is asking",
+   "one_label": "session",
+   "whatFor": "What this browser may do here",
+   "section": "This node",
+   "read": "user.currentSession",
+   "one": true,
+   "title": "role",
+   "fields": {
+    "role": {
+     "type": "string",
+     "oneOf": [
+      "operator",
+      "tenant",
+      "app",
+      "custody",
+      "anonymous"
+     ],
+     "whatFor": "The operator may do everything; an app only what it was given",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "did": {
+     "type": "string",
+     "whatFor": "The DID of the agent the session acts as."
+    },
+    "scid": {
+     "type": "string",
+     "whatFor": "The identity of a key login."
+    },
+    "keyId": {
+     "type": "string",
+     "whatFor": "The key id of a key login's device key in its log."
+    },
+    "grantId": {
+     "type": "string"
+    },
+    "expiresAt": {
+     "type": "number"
+    },
+    "operatorSource": {
+     "type": "string",
+     "whatFor": "credential, loopback, key or custody, for the operator."
+    }
+   }
+  },
+  "Hosting": {
+   "label": "Hosting",
+   "one_label": "hosting",
+   "whatFor": "Who else may have their agent on this node, and what that costs them",
+   "section": "Money",
+   "read": "hosting.info",
+   "also": {
+    "prices": "runtime.hostRates",
+    "free": "runtime.freeHostingEnabled",
+    "policy": "host.policy",
+    "tenants": "host.tenants"
+   },
+   "one": true,
+   "lazy": true,
+   "live": [
+    "hosting-user-info-changed",
+    "tenant-joined",
+    "tenant-left",
+    "host-policy-changed"
+   ],
+   "item": {
+    "requestPayment": {
+     "method": "hosting.requestPayment",
+     "label": "Ask for a payment",
+     "kind": "start",
+     "confirm": "Ask for a payment of this amount? A person will get the request.",
+     "held": "This browser shows it and does not send it",
+     "labels": {
+      "amountHOT": "Amount in HOT"
+     }
+    },
+    "prices": {
+     "method": "runtime.setHostRates",
+     "label": "Change the prices",
+     "kind": "start",
+     "confirm": "Change what your guests pay from now on?",
+     "held": "This browser shows it and does not send it"
+    },
+    "free": {
+     "method": "runtime.setFreeHostingEnabled",
+     "label": "Free for everybody",
+     "kind": "start",
+     "confirm": "Change whether guests pay?",
+     "held": "This browser shows it and does not send it"
+    }
+   },
+   "fields": {
+    "userInfo": {
+     "type": "json",
+     "whatFor": "Your own account, when you are a guest yourself",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "rates": {
+     "type": "json",
+     "whatFor": "[token, rate] pairs; null when the rates cannot be read."
+    },
+    "version": {
+     "type": "json"
+    },
+    "prices": {
+     "type": "json",
+     "whatFor": "What one measured thing costs a guest, in HOT",
+     "hand": [
+      "type",
+      "whatFor"
+     ]
+    },
+    "free": {
+     "type": "boolean",
+     "whatFor": "Whether guests pay nothing",
+     "hand": [
+      "type",
+      "whatFor"
+     ]
+    },
+    "policy": {
+     "type": "json",
+     "whatFor": "Who may join, and how many",
+     "hand": [
+      "type",
+      "whatFor"
+     ]
+    },
+    "tenants": {
+     "type": "json",
+     "whatFor": "Who has their agent here",
+     "hand": [
+      "type",
+      "whatFor"
+     ]
+    }
+   }
+  },
+  "Wallet": {
+   "label": "Wallet",
+   "one_label": "wallet",
+   "whatFor": "What this node earned and spent, kept in the Unyt network",
+   "section": "Money",
+   "read": "runtime.unytStatus",
+   "also": {
+    "balance": "runtime.unytWalletBalance",
+    "history": "runtime.unytWalletHistory",
+    "proposals": "runtime.unytIncomingProposals",
+    "versions": "runtime.unytVersionInfo"
+   },
+   "one": true,
+   "lazy": true,
+   "item": {
+    "send": {
+     "method": "runtime.unytSendHot",
+     "label": "Send HOT",
+     "kind": "start",
+     "confirm": "Send this amount? It can not be taken back.",
+     "held": "This browser shows it and does not send it",
+     "labels": {
+      "recipient": "To whom",
+      "amount": "Amount in HOT"
+     }
+    },
+    "accept": {
+     "method": "runtime.unytCommit",
+     "label": "Accept a payment",
+     "kind": "start",
+     "confirm": "Accept this payment into your ledger?",
+     "held": "This browser shows it and does not send it"
+    },
+    "join": {
+     "method": "runtime.unytJoin",
+     "label": "Join the network",
+     "kind": "start",
+     "confirm": "Join the payment network with this proof?",
+     "held": "This browser shows it and does not send it"
+    },
+    "reset": {
+     "method": "runtime.unytReset",
+     "label": "Begin again",
+     "kind": "delete",
+     "confirm": "Throw the wallet of this node away and begin again? What is in it is lost.",
+     "held": "This browser shows it and does not send it"
+    },
+    "reinstall": {
+     "method": "runtime.unytReinstallDna",
+     "label": "Install again",
+     "kind": "start",
+     "confirm": "Install the payment program again?",
+     "held": "This browser shows it and does not send it"
+    }
+   },
+   "fields": {
+    "installed": {
+     "type": "string",
+     "whatFor": "The version of the payment program that runs",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "bundled": {
+     "type": "string",
+     "whatFor": "The version this node brings",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "installError": {
+     "type": "string"
+    },
+    "agentKey": {
+     "type": "string",
+     "whatFor": "The address others pay to",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "networkSeed": {
+     "type": "string",
+     "whatFor": "Which payment network",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "dnaHash": {
+     "type": "string",
+     "whatFor": "DNA hash of the installed alliance cell."
+    },
+    "expectedDnaHash": {
+     "type": "string",
+     "whatFor": "DNA hash the stored provision's proof is for; equals dna_hash once installed."
+    },
+    "joined": {
+     "type": "boolean",
+     "whatFor": "A provision from the hosting index is stored."
+    },
+    "bootstrapUrl": {
+     "type": "string"
+    },
+    "peers": {
+     "type": "number",
+     "whatFor": "Other agents of the alliance DNA this node knows of."
+    },
+    "ledger": {
+     "type": "json",
+     "whatFor": "The state of your account, as the network has it",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "ledgerError": {
+     "type": "string",
+     "whatFor": "Why the account can not be read",
+     "hand": [
+      "whatFor"
+     ]
+    },
+    "balance": {
+     "type": "json",
+     "whatFor": "What is in it now",
+     "hand": [
+      "type",
+      "whatFor"
+     ]
+    },
+    "history": {
+     "type": "json",
+     "whatFor": "What came and went",
+     "hand": [
+      "type",
+      "whatFor"
+     ]
+    },
+    "proposals": {
+     "type": "json",
+     "whatFor": "Payments that wait for your yes",
+     "hand": [
+      "type",
+      "whatFor"
+     ]
+    },
+    "versions": {
+     "type": "json",
+     "whatFor": "The payment program: installed, and the one this node brings",
+     "hand": [
+      "type",
+      "whatFor"
+     ]
+    }
+   }
+  }
+ }
+}

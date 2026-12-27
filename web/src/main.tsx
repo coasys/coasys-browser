@@ -9,7 +9,7 @@ import { injectDSInteropStyles } from '@we-src/dsInterop';
 import { applyThemeVars } from '@we/schema-shared';
 
 import mark from './mark.svg?raw';
-import { engine, engineCosts, trust, hold, missingFunctions, mountView, refused } from './engine';
+import { addPort, engine, engineCosts, pokeAll, trust, hold, missingFunctions, mountView, refused } from './engine';
 import { TemplateGraph, TreeCanvas, treeCost } from './graph';
 import { handWorld } from './hand';
 import { CHECKS } from './build';
@@ -21,7 +21,10 @@ import { traffic, trial } from './ad4m/reader';
 import { calibrate, motions, screenInterval, stats } from './meter';
 import { allowed, arranging, Panel } from './panel';
 import { Plane, type World } from './plane';
+import { MACHINES, sheets } from './mount';
 import { provide } from './renderer';
+import { MachineSource } from './machine';
+import { fakeMachine } from './machine/fake';
 import { Side } from './side';
 import { Tray } from './tray';
 import { type Mode, Shown } from './world';
@@ -34,6 +37,8 @@ provide('TreeCanvas', TreeCanvas);
 provide('GraphView', TemplateGraph);
 
 const world = await Shown.load(num('copies', 0));
+// The machine below the node. A web page can not see it; the checks have one that is not real.
+addPort(MACHINES[0], new MachineSource(CHECKS && q.has('machine') ? fakeMachine() : undefined, () => pokeAll(MACHINES[0])));
 applyThemeVars(document.documentElement, world.theme('glow') as never, { crossFade: false });
 // The scene of stage (a) stays: the same plane with frames mounted by hand.
 const shown: World = q.get('scene') === 'hand' ? handWorld(num('copies', 7), num('nodes', 300)) : world;
@@ -85,6 +90,7 @@ const inRow = (id: string, row: HTMLElement) => {
 panel = new Panel(() => (shown === world ? world.panel(plane.current) : undefined), inRow, () => word(world.wordOf(plane.current)), () => (shown === world ? [...arranging(world, plane), ...allowed(trust, world.at(plane.current)?.source, () => panel?.look())] : []));
 document.body.append(tray.el, panel.el);
 world.onWord = word;
+sheets.ask = (ask, box, over) => hands.askIn(ask, box, over);
 world.live = (id) => { const at = world.at(id); return Boolean(at && calls.at(at)?.live); };
 /** What is beside the plane now, and whether the plane has another room. */
 const beside = (): void => {
@@ -133,6 +139,7 @@ const bar = mountView(top, 'bar', 'circle', '', '', {
   'zoom.forward': () => void visit(at + 1),
   'zoom.call': () => void calls.press(world.at(plane.current)),
   'zoom.dna': () => word(world.wordOf(plane.current)),
+  'zoom.node': () => void (plane.current === world.node ? plane.out() : plane.go([world.root, world.node])),
   'zoom.about': () => (panel!.toggle(), beside(), tell()),
   'zoom.show': (mode: Mode) => {
     if (world.modeOf(plane.current) === mode) return;
@@ -155,6 +162,7 @@ function tell(): void {
     callWhy: calls.why,
     dna: shown === world && world.wordOf(id) !== undefined && !world.page(id),
     about: panel!.open,
+    node: id === world.node,
     place: shown === world && Boolean(world.at(id)),
     back: at > 0,
     forward: at < went.length - 1,

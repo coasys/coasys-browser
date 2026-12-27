@@ -35,9 +35,13 @@ export interface PropertyShape {
   setter?: object[];
   adder?: object[];
   in?: { value: string; label?: string }[];
+  /** What a space in the page may say beyond SHACL: a change counts after a restart, it is a secret, where it belongs. */
+  restart?: boolean;
+  secret?: boolean;
+  section?: string;
 }
 /** `uri` is the shape's own address, `parents` those of the shapes it says it is one of. */
-export interface Shape { name: string; cls: string; uri?: string; hint?: string; label?: string; colour?: number; /** How they stand on a level, as a tree. */ arrange?: Tree; parents: string[]; abstract: boolean; properties: PropertyShape[] }
+export interface Shape { name: string; cls: string; uri?: string; hint?: string; label?: string; colour?: number; /** How they stand on a level, as a tree. */ arrange?: Tree; /** There is one of it, and not a list. */ one?: boolean; section?: string; parents: string[]; abstract: boolean; properties: PropertyShape[] }
 /** How a record of some shapes goes from state to state. `needs`: so many people have to say so. */
 export interface Flow { name: string; of: string[]; hint?: string; states: { name: string; hint?: string }[]; steps: Step[] }
 export interface Step { name: string; from: string; to: string; needs: number; hint?: string }
@@ -55,7 +59,7 @@ export const words = (s: string): string => s.replace(/^.*[/#]/, '').replace(/([
 
 export const isReference = (p: PropertyShape): boolean => !p.datatype && Boolean(p.relation_kind || p.class || p.target_class_name || p.node_kind === 'IRI');
 export const isMany = (p: PropertyShape): boolean => Boolean(p.collection || p.relation_kind === 'hasMany');
-const isWritable = (p: PropertyShape): boolean => Boolean(p.name) && p.has_value === undefined && !p.relation_kind?.startsWith('belongsTo') && Boolean(p.writable || p.setter?.length || p.adder?.length);
+const isWritable = (p: PropertyShape): boolean => Boolean(p.name) && p.has_value === undefined && !p.relation_kind?.startsWith('belongsTo') && p.writable !== false && Boolean(p.writable || p.setter?.length || p.adder?.length);
 
 /** One way a new record can be tied to a node: by a field of its own, or by a list the node has. */
 export interface Tie { name: string; of: string; shape: Shape; field: PropertyShape; held: boolean }
@@ -65,7 +69,7 @@ export function typeOf(p: PropertyShape): string {
   const type = p.datatype?.replace(/^.*#/, '') ?? 'string';
   if (['decimal', 'integer', 'int', 'long', 'float', 'double', 'nonNegativeInteger'].includes(type)) return 'number';
   if (['dateTime', 'date'].includes(type)) return 'time';
-  return type === 'boolean' ? type : 'string';
+  return ['boolean', 'lines'].includes(type) ? type : 'string';
 }
 
 export class Offers {
@@ -110,6 +114,7 @@ export class Offers {
     return shape.properties.filter((p) => isWritable(p) && p !== but).map((p) => {
       const tree = n('PARAM', null, n('NAME', p.name!), n('TYPE', typeOf(p)), n('LABEL', words(p.name!)), n('ANCHOR', p.path));
       if (p.min_count) tree[3].push(n('REQUIRED'));
+      if (p.secret) tree[3].push(n('SECRET'));
       if (isMany(p)) tree[3].push(n('MANY'));
       if (p.interpretation_hint) tree[3].push(n('HINT', p.interpretation_hint));
       const to = isReference(p) ? this.target(p) : undefined;
@@ -182,6 +187,9 @@ export function kindOf(name: string, shapes: Map<string, Shape>, flows: Flow[]):
     if (p.min_count) field[3].push(n('REQUIRED'));
     if (isMany(p)) field[3].push(n('MANY'));
     if (!isWritable(p)) field[3].push(n('FIXED'));
+    if (p.restart) field[3].push(n('RESTART'));
+    if (p.secret) field[3].push(n('SECRET'));
+    if (p.section) field[3].push(n('SECTION', p.section));
     if (p.in?.length) field[3].push(n('ONE_OF', null, ...p.in.map((o) => n('VALUE', o.value, ...(o.label ? [n('LABEL', o.label)] : [])))));
     return field;
   });
@@ -192,10 +200,10 @@ export function kindOf(name: string, shapes: Map<string, Shape>, flows: Flow[]):
 }
 /** A group of records of one shape: what each of them is stands under `EACH`. */
 export const groupOf = (address: string, name: string, shapes: Map<string, Shape>, flows: Flow[]): Tree =>
-  n('DESCRIPTION', address, n('KIND', 'GROUP'), n('NAME', name), n('EACH', null, ...kindOf(name, shapes, flows)));
+  n('DESCRIPTION', address, n('KIND', 'GROUP'), n('NAME', name), ...(shapes.get(name)!.label ? [n('LABEL', shapes.get(name)!.label!)] : []), ...(shapes.get(name)!.hint ? [n('WHAT_FOR', shapes.get(name)!.hint!)] : []), n('EACH', null, ...kindOf(name, shapes, flows)));
 /** What can be inside a space: a group for each of its shapes. Shapes for bookkeeping are left out by `but`. */
 export const insideOf = (shapes: Map<string, Shape>, but: string[] = []): Tree[] =>
-  [...shapes].filter(([name]) => !but.includes(name)).map(([name, s]) => n('INSIDE', null, n('NAME', name), n('KIND', 'GROUP'), n('LABEL', s.label ?? words(name)), ...(s.hint ? [n('WHAT_FOR', s.hint)] : []), ...(s.colour === undefined ? [] : [n('COLOUR', s.colour)])));
+  [...shapes].filter(([name]) => !but.includes(name)).map(([name, s]) => n('INSIDE', null, n('NAME', name), n('KIND', 'GROUP'), n('LABEL', s.label ?? words(name)), ...(s.hint ? [n('WHAT_FOR', s.hint)] : []), ...(s.colour === undefined ? [] : [n('COLOUR', s.colour)]), ...(s.one ? [n('ONE')] : []), ...(s.section ? [n('SECTION', s.section)] : [])));
 
 /** The address of the records tied to one node: by `<kind>.<field>`. */
 export const tiedTo = (name: string, id: string): string => `${INTO}${name}=${id}`;

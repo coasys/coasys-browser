@@ -1,0 +1,32 @@
+# Hosting, as a view the node could bring along: who may come, who is here, what it costs.
+VIEW
+  FORMAT 1
+  NAME "Hosting"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  FOR Hosting
+  BODY
+    we:Column
+      PROP ( NAME gap, VALUE "500" )
+      we:Card
+        PROP ( NAME bg, VALUE "surface" )
+        PROP ( NAME p, VALUE "600" )
+        PROP ( NAME r, VALUE "surface" )
+        we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "Who may join" )
+        we:text
+          PROP ( NAME variant, VALUE "heading-lg" )
+          PROP ( NAME data-who, VALUE true )
+          TEXT ( EXPR "thing.values.policy.signup == 'anyone' ? 'Everybody' : thing.values.policy.signup == 'by_invite' ? 'Who has an invitation' : 'Nobody'" )
+        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`${count(thing.values.tenants)} here now${thing.values.policy.maxTenants ? `, at most ${thing.values.policy.maxTenants}` : ''}`" ) )
+      we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "What it costs them" )
+      IF
+        TEST ( EXPR "thing.fields.free == 'true'" )
+        THEN
+          we:text ( TEXT "Nothing" )
+        ELSE
+          EACH
+            ITEMS <thing/values/prices>
+            AS price
+            we:Row
+              PROP ( NAME gap, VALUE "400" )
+              we:text ( PROP ( NAME width, VALUE "260px" ), TEXT <price/description> )
+              we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`${price.priceInHOT} HOT`" ) )

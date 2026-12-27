@@ -41,13 +41,15 @@ execFileSync(bin, ['init', '--data-path', data, '--universe', 'local'], { env, s
 // A config file, so that the node's settings can be written. Without the flag they can only be read.
 writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ local_ai_autostart: false, mcp_port: 14999 }), { mode: 0o600 });
 const log = openSync(path.join(dir, 'executor.log'), 'w', 0o600);
-const child = spawn(bin, ['run', '--config', path.join(dir, 'config.json'), '--app-data-path', data, '--port', String(port), '--language-language-only', 'false', '--run-dapp-server', 'false', '--run-holochain', 'false', '--enable-mcp', 'false', '--sfu-bind-addr', '127.0.0.1'], { env, stdio: ['ignore', log, log], detached: true });
+const child = spawn(bin, ['run', '--config', path.join(dir, 'config.json'), '--app-data-path', data, '--port', String(port), '--language-language-only', 'false', '--run-dapp-server', 'false', '--run-holochain', 'false', '--enable-mcp', 'false', '--sfu-bind-addr', '127.0.0.1', '--log-dir', path.join(dir, 'log')], { env, stdio: ['ignore', log, log], detached: true });
 child.unref();
 const url = `http://127.0.0.1:${port}`;
 writeFileSync(file, JSON.stringify({ url, pid: child.pid }), { mode: 0o600 });
 for (let i = 0; ; i++) {
   if (child.exitCode !== null || i > 3000) throw new Error(`the executor did not start, see ${dir}/executor.log`);
-  if (readFileSync(path.join(dir, 'executor.log'), 'utf8').includes('API server starting on')) break;
+  // Its own log file, so that the page can show it.
+  const own = path.join(dir, 'log', 'executor-0.log');
+  if ([path.join(dir, 'executor.log'), own].some((f) => existsSync(f) && readFileSync(f, 'utf8').includes('API server starting on'))) break;
   await wait(100);
 }
 const client = new Ad4mClient(url, env.AD4M_ADMIN_CREDENTIAL);

@@ -12,7 +12,7 @@
 import { Ad4mConnect } from '@coasys/connect';
 
 import { addPort, dropPort, pokeAll } from '../engine';
-import { SPACES } from '../node/overlay';
+import { SPACES } from '../node/description';
 import { UNKNOWN, unknown } from '../node/caller';
 import { NodeSource } from '../node/source';
 import { CHECKS } from '../build';

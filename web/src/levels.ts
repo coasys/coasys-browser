@@ -33,6 +33,10 @@ export interface Setting {
   start: Start[];
   /** The sources that are always here. */
   sources: string[];
+  /** The node that is shown while none is connected. */
+  node?: string;
+  /** Sources a page of the node shows too. */
+  beneath?: string[];
   /** Measurement only: so many circles of the start once more. */
   copies: number;
   /** Views that read nothing but the records of the space they are in, so that any space with their shapes can have them. */
@@ -56,7 +60,7 @@ export interface Kind { key: string; label: string; whatFor: string; hue: number
 /** A view for one kind of thing, drawn as a card: `size` is `small` on a level and `large` when one is in it. */
 export interface Tray { make: Kind[]; say: string }
 /** A place as the panel beside it shows it. */
-export interface About { name: string; kind: string; whatFor: string; fields: { id: string; label: string; value: string; whatFor: string; restart: boolean; write: boolean; note: string }[]; kept?: { who: string; what: string }; missing: string[]; guessed: boolean }
+export interface About { name: string; kind: string; whatFor: string; fields: { id: string; name: string; type: string; label: string; value: string; whatFor: string; section: string; restart: boolean; write: boolean; note: string }[]; kept?: { who: string; what: string }; missing: string[]; guessed: boolean }
 
 /** How a core kind looks. There are no other kinds, and nothing else decides it. */
 const LOOKS: Record<string, string> = { PERSPECTIVE: 'closed', NEIGHBOURHOOD: 'ring', GROUP: 'soft', RECORD: 'card', EXPRESSION: 'card', LANGUAGE: 'card' };
@@ -81,6 +85,16 @@ export function split(id: string): { source: string; address: string; from: numb
 
 /** An address with its middle left out: enough to tell two apart. */
 const middle = (s: string, most = 44): string => (s.length > most ? `${s.slice(0, most - 9)}…${s.slice(-8)}` : s);
+
+/** Values inside values as somebody reads them, as far as that goes in a line or two. */
+function flat(text: string): string {
+  const say = (v: unknown): string => (v === null || v === undefined || v === '' ? '' : Array.isArray(v) ? (v.length > 6 ? `${v.length} of them` : v.map(say).filter(Boolean).join('; ')) : typeof v === 'object' ? Object.entries(v).map(([k, x]) => [words(k).replace(/_/g, ' ').toLowerCase(), say(x)]).filter(([, x]) => x).map(([k, x]) => `${k}: ${x}`).join(', ') : String(v));
+  try {
+    return clip(/^[[{]/.test(text) ? say(JSON.parse(text)) || 'nothing' : text, 600);
+  } catch {
+    return text;
+  }
+}
 
 export class Levels {
   root = 'home';
@@ -115,15 +129,21 @@ export class Levels {
   press?: (path: string[]) => boolean;
   /** The data of a source changed: labels and children may be others. */
   onChange?: () => void;
+  /** Pages that are open, who want to know the same. */
+  readonly heard = new Set<() => void>();
+  private told = (): void => {
+    this.onChange?.();
+    for (const f of this.heard) f();
+  };
 
   constructor(private port: Port, private setting: Setting) {
-    for (const s of setting.sources) port.watch(s, this.changed);
+    for (const s of [...setting.sources, ...(setting.node ? [setting.node] : []), ...(setting.beneath ?? [])]) port.watch(s, this.changed);
   }
   private changed = (): void => {
     this.cache.clear();
     this.trees.clear();
     this.said.clear();
-    this.onChange?.();
+    this.told();
   };
 
   /**
@@ -153,10 +173,14 @@ export class Levels {
   private follow(source: string): void {
     if (!this.watched.has(source)) this.watched.set(source, this.port.watch(source, this.changed));
   }
+  /** The node one is connected to, or the example. It is not a circle: it is what carries them, and has a page. */
+  get node(): string {
+    return `${this.beside[0] ?? this.setting.node ?? ''}|`;
+  }
   /** Whether what a level shows is still there to be asked. */
   has(id: string): boolean {
     const { source } = split(id);
-    return id === this.root || this.setting.sources.includes(source) || this.beside.includes(source) || this.quiet.has(source);
+    return id === this.root || source === this.setting.node || this.setting.sources.includes(source) || this.beside.includes(source) || this.quiet.has(source);
   }
   /** Where somebody was last, by source, and when it was left. */
   private was = new Map<string, number>();
@@ -294,7 +318,7 @@ export class Levels {
     const value = (f: { name: string }) => { const t = seen(f); return !t ? '' : t[0] === 'GROUP' ? t[3].filter((r) => r[0] === 'REF').map((r) => this.nameOf(at.source, String(r[1]))).join(', ') : t[2] ? this.nameOf(at.source, String(t[1])) : plainly(shown(t)); };
     return {
       name: at.name, kind: CORE[d.kind]?.name ?? d.kind, whatFor: d.whatFor, missing: d.missing, guessed: d.guessed,
-      fields: own.map((f) => { const it = `${id}/.${coded(f.name)}`; return { id: it, label: f.label, value: value(f), whatFor: f.whatFor, restart: f.restart, write: Boolean(this.edits(id, f.name)), note: this.noted(it)?.kind ?? '' }; }),
+      fields: own.map((f) => { const it = `${id}/.${coded(f.name)}`; return { id: it, name: f.name, type: f.type, section: f.section, label: f.label, value: f.type === 'boolean' && value(f) ? (value(f) === 'true' ? 'yes' : 'no') : f.type === 'lines' ? '' : f.type === 'json' ? flat(value(f)) : value(f), whatFor: f.whatFor, restart: f.restart, write: Boolean(this.edits(id, f.name)), note: this.noted(it)?.kind ?? '' }; }),
       kept: d.kept && { who: CORE[d.kept.by]?.name ?? d.kept.by, what: d.kept.what },
     };
   }
@@ -368,9 +392,9 @@ export class Levels {
             if (how) done?.(String(answer[1] ?? ''));
             if (how && action.kind === 'delete') this.onGone?.(id.slice(0, id.indexOf('/!')));
           }
-          this.onChange?.();
+          this.told();
         });
-        this.onChange?.();
+        this.told();
         return undefined;
       },
     };
@@ -391,6 +415,12 @@ export class Levels {
     return this.asking(id, source, address, { ...edit.action, label: edit.param.label }, [edit.param], { [field]: now });
   }
   written = (path: string[]): boolean => Boolean(this.ask(path));
+  /** Everything that can be done with a thing or in a list, but writing its fields: for a page of it. */
+  deeds(id: string): (Ask & { danger: boolean })[] {
+    const { source, address } = split(id);
+    return this.actionsOf(id).filter((a) => !['edit', 'place', 'put', 'take'].includes(a.kind)).map((a) => ({ ...this.asking(`${id}/!${a.name}`, source, address, a, a.params), danger: a.kind === 'delete' || Boolean(a.confirm) }));
+  }
+  noteOf = (id: string): string => this.rimNote(id);
   /** What else is offered at the level one is in: on its rim, not as circles. */
   rim(id: string): Rim | undefined {
     const { source, address, field, make } = split(id);
@@ -425,7 +455,7 @@ export class Levels {
     // A shape's view is for the whole group of it; one record gets the view for records.
     const fit = t[0] === 'GROUP' ? this.setting.fits(textOf(t, 'OF') ?? '') : this.setting.fits(t[0]);
     // Whatever offers actions, or is a node, can be shown by the view for any record: fields, then what can be done.
-    return fit ?? (t[0] === 'NODE' || part(t, 'CAN')?.[3].length ? 'record' : undefined);
+    return t[0] === 'NODE' ? 'sheet' : fit ?? (part(t, 'CAN')?.[3].length ? 'record' : undefined);
   }
 
   /** The fragment a thing is drawn with, if there is one for its kind: by its size on the screen, and whether one is in it. */
@@ -445,7 +475,7 @@ export class Levels {
   modeOf(id: string): Mode {
     const set = this.mode.get(id);
     if (set) return set;
-    return this.start(id)?.view || this.hasLarge(id) ? 'view' : 'data';
+    return this.start(id)?.view || this.hasLarge(id) || (id === this.node && this.tree(id)?.[0] === 'NODE') ? 'view' : 'data';
   }
   /** What is shown whole when one is in it: a kind with a fragment for that. */
   private hasLarge(id: string): boolean {
@@ -533,7 +563,6 @@ export class Levels {
     if (id === this.root) {
       const { start, copies } = this.setting;
       const ids = start.map((s) => s.id);
-      for (const s of this.beside) ids.push(`${s}|`);
       ids.push(...this.sorted());
       if (this.origin) ids.push(...this.empties(this.origin));
       // Measurement only: the same frames again, as frames of their own.
@@ -753,7 +782,7 @@ export class Levels {
     this.stood.delete(id);
     this.cache.clear();
     this.trees.clear();
-    this.onChange?.();
+    this.told();
   }
   untidy(id: string): void {
     const was = this.before.get(id);
@@ -761,7 +790,7 @@ export class Levels {
     this.stood.set(id, was);
     this.before.delete(id);
     this.cache.delete(id);
-    this.onChange?.();
+    this.told();
   }
   /** Whether where things stand here is only for me: by choice, or because the place has no way to keep it. */
   arrangement(id: string): { mode: string; depth?: number; room: number; size: string; follows: boolean; only: boolean; can: boolean; undo: boolean; folded: number; pins: number } | undefined {

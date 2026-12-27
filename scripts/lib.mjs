@@ -54,7 +54,7 @@ export async function person(context, { url, token, query = '', shots, name = ''
     say: async (text) => { await page.locator('.side we-input input').fill(text); await page.keyboard.press('Enter'); },
     shot: async (n) => shots && page.screenshot({ path: `${shots}/${name}${n}.png` }),
   };
-  if (token) await self.until(() => window.browser?.world.links('home').some((l) => l.child.endsWith('/node|')), null, 20000);
+  if (token) await self.until(() => window.browser?.world.node.endsWith('/node|'), null, 20000);
   await self.settle(700);
   return self;
 }

@@ -41,7 +41,7 @@ async function open(token, query = '') {
   page.on('websocket', (ws) => ws.on('framesent', (f) => { try { const t = JSON.parse(f.payload).type; wire[t] = (wire[t] ?? 0) + 1; } catch {} }));
   page.on('dialog', (d) => { asked.push(d.message()); void (page.answer === false ? d.dismiss() : d.accept()); });
   await page.goto(`${base}/?${query}#ad4m=${world.url}&token=${token}`);
-  await page.waitForFunction(() => window.browser?.world.links('home').some((l) => l.child.endsWith('/node|')), null, { timeout: 20000 });
+  await page.waitForFunction(() => window.browser?.world.node.endsWith('/node|'), null, { timeout: 20000 });
   const settle = async (ms = 500) => { await page.waitForFunction(() => window.browser?.plane.settled(), null, { timeout: 60000 }); await page.waitForTimeout(ms); };
   await settle(800);
   return {
@@ -69,7 +69,11 @@ const actions = (tree, word = 'ACTION') => [...tree.matchAll(new RegExp(`^ {4}${
 // ---- the operator ----
 
 const op = await open(world.admin);
-ok('level 0 holds "This node" beside the spaces', (await op.links('home')).includes(`${N}|`));
+ok('the node is no circle beside the spaces, it is behind the gear', !(await op.links('home')).includes(`${N}|`) && (await op.page.evaluate(() => window.browser.world.node)) === `${N}|`);
+await op.page.locator('.bar [data-node]').click();
+await op.settle();
+ok('and the gear opens it', (await op.page.evaluate(() => window.browser.plane.current)) === `${N}|` && /What is here/i.test(await op.text()), await op.text());
+await op.go();
 await op.shot('01-level-0');
 await op.go(`${N}|`);
 const all = groups(await op.tree(''));

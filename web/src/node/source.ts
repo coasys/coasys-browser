@@ -1,6 +1,6 @@
 /**
  * An AD4M executor behind the engine's port, as one more source: "this node". Its tree is made from the
- * handler map (`map.json`, generated) and the overlay (`overlay.ts`, by hand), for the caller who asks.
+ * handler map (`map.json`, generated) and from what it says about itself (`description.json`), for the caller who asks.
  *
  *   ""              NODE ( NAME, ADDRESS, GROUP … )            what this caller may list
  *   "Perspective"   GROUP ( COUNT, CAN ( ACTION … ), RECORD … )
@@ -14,10 +14,10 @@ import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
 import { may, UNKNOWN, unknown, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
-import { CALLS, CARRIES, NODE_NAME, NOUNS, RENAME, STEP, WRITE, type ActionMeta, type NounMeta } from './overlay';
+import { type ActionMeta, CALLS, CARRIES, type FieldMeta, NODE, NOUNS, type NounMeta, RENAME, STEP, WRITE } from './description';
 import { Rpc, type RpcError } from './rpc';
 
-interface Field { name: string; type: string; optional?: boolean; doc?: string }
+interface Field { name: string; type: string; optional?: boolean; doc?: string; oneOf?: string[] }
 interface TypeInfo { fields?: Field[]; oneOf?: string[]; is?: string; doc?: string }
 const MAP = generated as unknown as { commit: string; methods: Record<string, Method>; types: Record<string, TypeInfo>; events: Record<string, unknown> };
 
@@ -29,7 +29,7 @@ export interface NodeOptions {
 }
 
 type Row = Record<string, unknown>;
-interface Noun { name: string; meta: NounMeta; rows?: Row[]; refusal?: Tree; busy: boolean; again: boolean }
+interface Noun { name: string; meta: NounMeta; rows?: Row[]; refusal?: Tree; busy: boolean; again: boolean; at: number }
 /** Writing records of a space, over the same line and with the same forecast as the node's own actions. */
 export interface Writer {
   may(uuid: string): Verdict;
@@ -66,7 +66,7 @@ export class NodeSource implements PageSource {
   readonly misses: string[] = [];
 
   private constructor(readonly rpc: Rpc, readonly caller: Caller, private changed: () => void, private opt: NodeOptions) {
-    for (const [name, meta] of Object.entries(NOUNS)) this.nouns.set(name, { name, meta, busy: false, again: false });
+    for (const [name, meta] of Object.entries(NOUNS)) this.nouns.set(name, { name, meta, busy: false, again: false, at: 0 });
     const live = [...new Set(Object.values(NOUNS).flatMap((m) => m.live ?? []))].filter((e) => e in MAP.events);
     rpc.on((type) => {
       for (const noun of this.nouns.values()) if (noun.meta.live?.includes(type) && noun.rows) this.load(noun);
@@ -116,6 +116,7 @@ export class NodeSource implements PageSource {
   // ---- the port ----
 
   open(address: string, ask?: Tree): Tree | null {
+    if (ask?.[0] === 'DESCRIBE') return this.describe(address);
     if (address === '') return this.node();
     const [name, id] = address.split(/\/(.*)/s);
     const noun = this.nouns.get(name);
@@ -139,6 +140,8 @@ export class NodeSource implements PageSource {
     // A host may hide actions; it may not add one. Neither may a view.
     if (!offer) return refusal('not-found', `${name}: not an action of ${address || 'this node'}`);
     if (!offer.verdict.open) return refusal(offer.verdict.kind, `${offer.meta.label}: ${offer.verdict.what}`);
+    // Money and the wallet: shown and asked about, and never sent from here.
+    if (offer.meta.held) return refusal('not-supported', `${offer.meta.label}: ${offer.meta.held}`);
     const map = offer.meta.map;
     const params: Row = offer.idParam && row ? { [offer.idParam]: this.idOf(noun!, row) } : {};
     for (const f of offer.fields) {
@@ -161,6 +164,11 @@ export class NodeSource implements PageSource {
       for (const name of Object.keys(set)) delete params[name];
       params[map.set] = set;
     }
+    if (offer.meta.nest) {
+      const inner = Object.fromEntries(offer.fields.filter((f) => f.name in params).map((f) => [f.name, params[f.name]]));
+      for (const name of Object.keys(inner)) delete params[name];
+      params[offer.meta.nest] = inner;
+    }
     const ticket = ++this.ticket;
     this.last.set(address, n('LAST', null, n('ACTION', offer.meta.label), n('TICKET', ticket), n('PENDING')));
     this.log.push({ address });
@@ -178,16 +186,44 @@ export class NodeSource implements PageSource {
     return this.log.since(since, (address) => this.open(address));
   }
 
+  // ---- what it says about itself ----
+
+  /** The node, one of its lists, or one thing of a list: all of it from `description.json`, for this caller. */
+  private describe(address: string): Tree {
+    if (address === '') {
+      const seen = [...this.nouns.values()].filter((x) => this.readable(x));
+      return n('DESCRIPTION', '', n('KIND', 'NODE'), n('NAME', NODE.name), n('WHAT_FOR', NODE.whatFor), n('KEPT_BY', NODE.keptBy, n('WHAT', NODE.keptWhat)),
+        ...seen.map(({ name, meta }) => n('INSIDE', null, n('NAME', name), n('KIND', 'GROUP'), n('LABEL', meta.label), n('WHAT_FOR', meta.whatFor), n('SECTION', meta.section), ...(meta.one ? [n('ONE')] : []))));
+    }
+    const [name, id] = address.split(/\/(.*)/s);
+    const noun = this.nouns.get(name);
+    if (!noun || !this.readable(noun)) return refusal('not-found', address);
+    const row = noun.meta.one ? noun.rows?.[0] : id === undefined ? undefined : noun.rows?.find((r) => this.idOf(noun, r) === id);
+    const known = new Set((at(row, noun.meta.values?.keys) as { key: string }[] | undefined)?.map((k) => k.key));
+    const pinned = new Set((at(row, noun.meta.values?.keys) as { key: string; pinned?: string }[] | undefined)?.filter((k) => k.pinned).map((k) => k.key));
+    const fields = Object.entries(noun.meta.fields ?? {}).filter(([k]) => !known.size || known.has(k));
+    // The executor may know a setting that this description does not: it is there too, with what is known of it.
+    for (const k of known) if (!noun.meta.fields?.[k]) fields.push([k, { type: 'json', restart: true }]);
+    const kids = [n('KIND', noun.meta.core ?? 'RECORD'), n('NAME', name), n('LABEL', noun.meta.one_label ?? noun.meta.label), n('WHAT_FOR', noun.meta.whatFor),
+      ...fields.map(([k, f]) => n('FIELD', null, n('NAME', k), n('LABEL', f.label ?? words(k).toLowerCase()), n('TYPE', f.type ?? 'json'), ...(f.whatFor ? [n('WHAT_FOR', f.whatFor)] : []), ...(f.section ? [n('SECTION', f.section)] : []),
+        ...(f.oneOf ? [n('ONE_OF', null, ...f.oneOf.map((v) => n('VALUE', v)))] : []), ...(f.restart ? [n('RESTART')] : []), ...(f.secret ? [n('SECRET')] : []), ...(pinned.has(k) ? [n('FIXED')] : []))),
+      ...Object.entries({ ...noun.meta.make, ...noun.meta.item }).map(([k, a]) => n('ACTION', null, n('NAME', k), n('LABEL', a.label), ...(a.confirm ? [n('CONFIRM', a.confirm)] : []), ...(a.held ? [n('HELD', a.held)] : []))),
+      ...(noun.meta.missing ?? []).map((m) => n('MISSING', m))];
+    return id === undefined ? n('DESCRIPTION', address, n('KIND', 'GROUP'), n('NAME', name), n('LABEL', noun.meta.label), n('WHAT_FOR', noun.meta.whatFor), n('EACH', null, ...kids)) : n('DESCRIPTION', address, ...kids);
+  }
+
   // ---- trees ----
 
   private node(): Tree {
-    const tree = n('NODE', this.rpc.url, n('NAME', NODE_NAME), n('ADDRESS', this.rpc.url), n('asking', this.caller.role));
+    const tree = n('NODE', this.rpc.url, n('NAME', NODE.name), n('ADDRESS', this.rpc.url), n('asking', this.caller.role));
     if (this.caller.did) tree[3].push(n('agent', this.caller.did), n('ME', this.caller.did));
     if (unknown(this.caller)) tree[3].push(n('writing', UNKNOWN));
     let pending = false;
     for (const noun of this.nouns.values()) {
       if (!this.readable(noun) && !this.opt.closed) continue;
-      if (!this.rows(noun) && !noun.refusal) pending = true;
+      // What costs the node something is asked for when somebody looks at it.
+      if (noun.meta.lazy && !noun.rows) tree[3].push(this.head(noun));
+      else if (!this.rows(noun) && !noun.refusal) pending = true;
       else tree[3].push(this.head(noun));
     }
     if (pending) tree[3].push(n('PENDING'));
@@ -224,11 +260,12 @@ export class NodeSource implements PageSource {
     const tree = n('RECORD', address, n('OF', noun.name));
     const title = at(row, noun.meta.title);
     tree[3].push(n('NAME', title === undefined || title === null ? noun.meta.label : String(title)));
-    const fields = noun.meta.fields;
+    const fields = noun.meta.values;
     for (const [key, value] of Object.entries(fields ? { ...(at(row, fields.values) as Row), ...Object.fromEntries(Object.entries(row).filter(([k]) => k !== fields.values && k !== fields.keys)) } : row)) {
       if (value === null || value === undefined || value === '') continue;
+      if (noun.meta.fields?.[key]?.secret) { tree[3].push(n(key, 'hidden')); continue; }
       if (Array.isArray(value) && value.every((v) => typeof v !== 'object')) tree[3].push(n(key, null, ...value.map((v) => n('VALUE', v as Tree[1]))));
-      else if (typeof value === 'object') tree[3].push(n(key, clip(JSON.stringify(value))));
+      else if (typeof value === 'object') tree[3].push(n(key, clip(JSON.stringify(value), 4000)));
       else tree[3].push(n(key, value as Tree[1]));
     }
     const can = this.can(address, this.offers(noun, row), String(title ?? ''));
@@ -240,7 +277,7 @@ export class NodeSource implements PageSource {
 
   // ---- what can be done ----
 
-  /** The actions of a collection, or of one row: those of the overlay, then (with `all`) every other write of the map on that kind of thing. */
+  /** The actions of a collection, or of one row: those of the description, then (with `all`) every other write of the map on that kind of thing. */
   private offers(noun: Noun, row?: Row): Offer[] {
     const listed = Object.entries((row ? noun.meta.item : noun.meta.make) ?? {});
     if (this.opt.all && row && noun.meta.owner) {
@@ -250,9 +287,10 @@ export class NodeSource implements PageSource {
     }
     return listed.map(([name, meta]) => {
       const method = MAP.methods[meta.method];
-      // The node may be older or newer than the overlay.
+      // The node may be older or newer than the description.
       if (!method) return { name, meta, verdict: { open: false, kind: 'not-supported', what: 'this node has no such call' }, fields: [] };
-      const all = MAP.types[method.params]?.fields ?? [];
+      const outer = MAP.types[method.params]?.fields ?? [];
+      const all = meta.nest ? [...outer.filter((f) => f.name !== meta.nest), ...(MAP.types[outer.find((f) => f.name === meta.nest)?.type ?? '']?.fields ?? [])] : outer;
       const named = method.guard.kind === 'Owns' ? method.guard.id! : noun.meta.id;
       const idParam = row && !noun.meta.one ? all.find((f) => named?.split(' or ').includes(f.name))?.name : undefined;
       const fields = meta.map ? this.keys(noun, row!, meta.map) : all.filter((f) => f.name !== idParam);
@@ -266,11 +304,12 @@ export class NodeSource implements PageSource {
   /** The fields the executor says there are, but those that a flag of its start holds or only its own machine may write. */
   private keys(noun: Noun, row: Row, map: NonNullable<ActionMeta['map']>): Field[] {
     const here = this.caller.local && ['credential', 'loopback'].includes(this.caller.operatorSource ?? '');
-    return ((at(row, noun.meta.fields?.keys) ?? []) as { key: string; class: string; pinned?: string }[])
-      .filter((k) => k.key in map.types && !k.pinned && (k.class !== 'machine' || here))
-      .map((k) => ({ name: k.key, type: map.types[k.key], optional: true, doc: map.hint }));
+    return ((at(row, noun.meta.values?.keys) ?? []) as { key: string; class: string; pinned?: string }[])
+      .filter((k) => !k.pinned && (k.class !== 'machine' || here))
+      .map((k) => { const f: FieldMeta = noun.meta.fields?.[k.key] ?? {}; return { name: k.key, type: f.type ?? 'json', optional: true, doc: map.hint, oneOf: f.oneOf }; });
   }
   private typeOf(f: Field): string {
+    if (f.oneOf) return 'choice';
     const type = f.type.replace(/ \| null$/, '');
     if (['string', 'boolean', 'number'].includes(type)) return type;
     if (type === 'bigint') return 'number';
@@ -287,17 +326,19 @@ export class NodeSource implements PageSource {
       }
       const params = o.fields.map((f) => {
         const type = this.typeOf(f);
-        const p = n('PARAM', null, n('NAME', f.name), n('TYPE', type), n('LABEL', o.meta.labels?.[f.name] ?? words(f.name)));
+        const list = o.meta.lists?.[f.name];
+        const p = n('PARAM', null, n('NAME', f.name), n('TYPE', list ? 'ref' : type), n('LABEL', o.meta.labels?.[f.name] ?? words(f.name)), ...(list ? [n('OF', list)] : []));
         if (!f.optional) p[3].push(n('REQUIRED'));
         if (o.meta.secret?.includes(f.name) || SECRET.test(f.name)) p[3].push(n('SECRET'));
         if (f.doc) p[3].push(n('HINT', clip(f.doc, 200)));
-        if (type === 'choice') p[3].push(n('ONE_OF', null, ...MAP.types[f.type.replace(/ \| null$/, '')].oneOf!.map((v) => n('VALUE', v))));
+        if (type === 'choice') p[3].push(n('ONE_OF', null, ...(f.oneOf ?? MAP.types[f.type.replace(/ \| null$/, '')].oneOf!).map((v) => n('VALUE', v))));
         if (type === 'json') p[3].push(n('HINT', clip(`JSON: ${f.type}`, 120)));
         return p;
       });
       const action = n('ACTION', null, ...head, n('PARAMS', null, ...params));
       if (o.meta.confirm) action[3].push(n('CONFIRM', o.meta.confirm.replace('{title}', title)));
       if (o.method?.long) action[3].push(n('LONG'));
+      if (o.meta.held) action[3].push(n('HELD', o.meta.held));
       tree[3].push(action);
     }
     return tree[3].length ? tree : undefined;
@@ -315,8 +356,18 @@ export class NodeSource implements PageSource {
 
   /** What is known, and a question for what is not. */
   private rows(noun: Noun): Row[] | undefined {
-    if (!noun.rows && !noun.refusal) this.load(noun);
+    if ((!noun.rows && !noun.refusal) || (noun.meta.fresh && Date.now() - noun.at > noun.meta.fresh)) this.load(noun);
     return noun.rows;
+  }
+
+  /** The answer of the call for a thing, and of those whose answers belong to it. One of these that fails says so in its field. */
+  private async read(noun: Noun): Promise<unknown> {
+    const { read, params, also } = noun.meta;
+    const main = this.rpc.call(read, params);
+    if (!also) return main;
+    const rest = Object.entries(also).filter(([, m]) => MAP.methods[m] && may(m, MAP.methods[m], this.caller).open);
+    const got = await Promise.all(rest.map(async ([k, m]) => [k, await this.rpc.call(m).then((v) => v, (e: RpcError) => `not known: ${clip(e.message, 160)}`)]));
+    return { ...((await main) as Row), ...Object.fromEntries(got) };
   }
 
   private load(noun: Noun): void {
@@ -328,11 +379,11 @@ export class NodeSource implements PageSource {
       return;
     }
     noun.busy = true;
-    void this.rpc
-      .call(noun.meta.read)
+    void this.read(noun)
       .then(
         (result) => {
           const before = new Set(noun.rows?.map((r) => this.idOf(noun, r)));
+          noun.at = Date.now();
           noun.rows = noun.meta.one ? [result as Row] : (result as Row[]);
           noun.refusal = undefined;
           for (const r of noun.rows) before.delete(this.idOf(noun, r)), this.log.push({ address: `${noun.name}/${this.idOf(noun, r)}` });
@@ -341,6 +392,7 @@ export class NodeSource implements PageSource {
         (e: RpcError) => {
           // The forecast said yes and the executor said no.
           if (e.code === 403) this.misses.push(noun.meta.read);
+          noun.at = Date.now();
           noun.rows = undefined;
           noun.refusal = refused(e);
         },

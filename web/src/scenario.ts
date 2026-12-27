@@ -16,6 +16,8 @@ export const START: Start[] = [
 export const PRESENCE = { 'modules.live.setWhere': () => null, 'modules.feed.watchFeed': () => null };
 /** Spaces with a DNA of their own. All there is of them is a tree. */
 export const HELD = ['notes', 'hall', 'shelf'];
+/** A node to look at while none is connected. */
+export const EXAMPLE = 'node';
 export const SOURCES = ['coasys', 'tool-library', 'field-guide', 'circle', ...HELD];
 
 /** One record of every source changes, as if somebody else had written it. Every live view looks. */

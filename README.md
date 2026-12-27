@@ -123,19 +123,50 @@ there is a chat here, or why not.
 A call (`call.ts`, `trees/call.tree`) needs a shape with the interface `call.tree` is `FOR`, and a space that can carry it: by
 signals, or by the executor when everybody is at it. The call is a record. The media is the client's own session (`media.ts`).
 
-## The executor itself, as "This node"
+## The node, behind the gear
 
-Once connected, the executor is one more circle at level 0. Its tree is made from the executor's own handler map
-(`web/src/node/map.json`, written by `scripts/node-map.mjs <ad4m checkout> <commit>`) and a short overlay written by hand
-(`web/src/node/overlay.ts`), for the caller who asks: what they may list, and a `CAN` with what they may do. `trees/record.tree`
-draws any `CAN` as buttons and forms and sends back the action the tree gave. No file outside `web/src/node` and `web/src/ad4m`
-names a method of the executor (`scripts/check-names.mjs`). The session decides what is offered: with one that may only read nothing
-can be written here either. The settings of the node are written in place too, for its operator: a session of Connect is never that.
+The gear opens the page of the node one is connected to, or of an example. It is no circle: it is what carries them. The page
+(`sheet.ts`) is made from the node's description and its `CAN` and from nothing else, so a setting that is new there is here, with the
+control for its type. `scripts/check-sheet.mjs` adds three settings to a description and looks for them.
+
+What a node says about itself stands in one file, `web/src/node/description.json`, in a form the executor could answer by itself.
+`scripts/node-description.mjs <ad4m checkout> <commit>` reads names, types, choices and sentences from the executor's code; what is written
+by hand stays, and is named under `hand`. Without arguments it prints which is which. The calls themselves, their params and guards come from the
+handler map (`map.json`, by `scripts/node-map.mjs`). No file outside `web/src/node`, `web/src/ad4m` and `web/src/machine` names one
+(`scripts/check-names.mjs`).
+
+A list that grows at its end (a field of `TYPE lines`) has one component, `lines.ts`. Hosting and wallet are drawn by views that are
+trees (`trees/node/`), as if the node had brought them; "As a plain list" shows the same without. What moves money, and what joins or
+resets the wallet, is offered with the node's own question and is not sent from here (`held` in the description).
+
+`web/src/machine` is what no executor can answer when it is off: is it running, start, stop, the last lines of its log file, its data
+folder, its version. The same three calls. A web page has none and says so; `?machine=1` in the build for the checks has one that is not real.
+
 `?closed=1` also shows what the caller may not do, with the reason. `?node=all` offers every write the map has for a perspective.
 
     AD4M_WORLD=… PORT=4179 node scripts/check-node.mjs      # two callers, create, rename, remove, lock, unlock
+    AD4M_WORLD=… PORT=4179 node scripts/check-sheet.mjs     # the page, with and without a node
     AD4M_WORLD=… node scripts/check-can.mjs                 # the forecast of every guard against the executor
     node scripts/node-sort.mjs                              # every method, sorted by what it is to an interface
+
+## Where things stand
+
+A level is a canvas. `arrange.ts` puts its items, over We's layouts, by a small tree: `MODE` (grow, tree, circles, free), `FOLLOW` a relation so
+deep (what belongs to a thing stands beside it with a line; deeper is inside), `SIZE` by a count or a field in a few steps, `ROOM` for so many
+at once. The kind may say it, the level for all, and I for me; the later wins, part by part. A place somebody chose wins over all of it, mine over
+the shared one. Whatever stands somewhere stays while one looks; who is new goes next to what it belongs to. Nothing is rearranged by itself:
+"Tidy up" does it, and can be taken back.
+
+A chosen place is for everybody where the level's `CAN` has `place`. In AD4M that takes a shape with the anchors of We's `Placement`; elsewhere it
+is kept on this device, and the panel says so.
+
+`trees/fragments/` has views for one kind of thing: `FRAGMENT ( FOR Task, SIZE small )` on a level, `SIZE large` when one is in it.
+
+## What a button does
+
+A view that did not come with this browser sends nothing by itself (`trust.ts`). The browser says in one sentence, made from the action, what would
+happen and where; the person says yes, always or no. "Always" is for that text of the view, that action and that space, on this device, and
+stands in the panel to be taken back. What deletes, takes a secret, asks for a confirmation or is at the node is asked each time.
 
 ## Use
 
@@ -145,7 +176,7 @@ it scrolls what is under it, and Ctrl+wheel or a pinch still moves the camera.
 ## Check and measure
 
     cargo test; node scripts/units.mjs
-    scripts/serve.sh; node scripts/check.mjs; scripts/serve.sh stop      # serves the build for the checks
+    scripts/serve.sh; node scripts/check.mjs; node scripts/check-places.mjs; scripts/serve.sh stop      # serves the build for the checks
     node scripts/measure.mjs --rounds=2 "--case=5 live=live=5&tick=250"
     node scripts/treecost.mjs
 
@@ -155,6 +186,8 @@ With a real executor, a throwaway one with its own data (`AD4M_WORLD` is an empt
     AD4M_EXECUTOR=/path/to/ad4m-executor node scripts/ad4m-world.mjs start    # 688 records in three spaces, AD4M_BIG=n for more
     node scripts/check-ad4m.mjs
     node scripts/world-write.mjs                                  # once: spaces for writing and talking
+    node scripts/world-places.mjs                                 # once: the three test spaces, as far as AD4M can hold them
+    node scripts/check-ad4m-places.mjs                            # these, and places moved by two people
     node scripts/check-write.mjs                                  # records, chat, calls, two windows
     node scripts/check-build.mjs                                  # the build for people: closed, and a link is asked about
     node scripts/measure-live.mjs                                 # a busy space of 1,000 records

@@ -26,7 +26,7 @@ export interface Field {
   section: string;
   options: { value: string; label: string }[];
 }
-export interface Inside { name: string; label: string; kind: string; whatFor: string; colour?: number; section: string }
+export interface Inside { name: string; label: string; kind: string; whatFor: string; colour?: number; section: string; /** There is one, and not a list. */ one: boolean }
 export interface Deed { name: string; label: string; whatFor: string; confirm: string; held: string }
 export interface Flow { name: string; whatFor: string; states: { name: string; whatFor: string }[]; steps: { name: string; from: string; to: string; needs: number; whatFor: string }[] }
 export interface Kept { by: string; what: string }
@@ -75,7 +75,7 @@ export function readDescription(t: Tree): Description {
   const it: Description = {
     address: String(t[1] ?? ''), kind: text(t, 'KIND'), name, label: textOf(t, 'LABEL') ?? words(name), whatFor: text(t, 'WHAT_FOR'), colour: number(t, 'COLOUR'),
     fields: all(t, 'FIELD').map(fieldOf),
-    inside: all(t, 'INSIDE').map((i) => ({ name: text(i, 'NAME'), label: textOf(i, 'LABEL') ?? words(text(i, 'NAME')), kind: textOf(i, 'KIND') ?? 'GROUP', whatFor: text(i, 'WHAT_FOR'), colour: number(i, 'COLOUR'), section: text(i, 'SECTION') })),
+    inside: all(t, 'INSIDE').map((i) => ({ name: text(i, 'NAME'), label: textOf(i, 'LABEL') ?? words(text(i, 'NAME')), kind: textOf(i, 'KIND') ?? 'GROUP', whatFor: text(i, 'WHAT_FOR'), colour: number(i, 'COLOUR'), section: text(i, 'SECTION'), one: Boolean(part(i, 'ONE')) })),
     deeds: all(t, 'ACTION').map((a) => ({ name: text(a, 'NAME'), label: textOf(a, 'LABEL') ?? text(a, 'NAME'), whatFor: text(a, 'WHAT_FOR'), confirm: text(a, 'CONFIRM'), held: text(a, 'HELD') })),
     flows: all(t, 'FLOW').map((f) => ({
       name: text(f, 'NAME'), whatFor: text(f, 'WHAT_FOR'),
@@ -113,7 +113,7 @@ export function guess(address: string, t: Tree): Description {
     return { ...base, kind: 'GROUP', name, label: words(name), each: { ...base, kind: 'RECORD', name, label: words(name), fields: seen(t[3].filter((r) => r[0] === 'RECORD')) } };
   }
   if (t[0] === 'RECORD') return { ...base, kind: 'RECORD', name: text(t, 'OF'), label: words(text(t, 'OF')), fields: seen([t]) };
-  const inside = t[3].filter((g) => g[0] === 'GROUP').map((g) => ({ name: text(g, 'NAME'), label: textOf(g, 'LABEL') ?? words(text(g, 'NAME')), kind: 'GROUP', whatFor: '', section: '' }));
+  const inside = t[3].filter((g) => g[0] === 'GROUP').map((g) => ({ name: text(g, 'NAME'), label: textOf(g, 'LABEL') ?? words(text(g, 'NAME')), kind: 'GROUP', whatFor: '', section: '', one: false }));
   return { ...base, kind: t[0], name: text(t, 'NAME'), label: text(t, 'NAME'), whatFor: text(t, 'HINT'), inside };
 }
 

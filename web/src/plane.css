@@ -215,3 +215,32 @@ body { background: var(--we-role-page); color: var(--we-role-text); font-family:
 .allowed { display: grid; gap: 8px; margin: 0 0 18px; }
 .grant { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; }
 .grant button { font-size: 13px; padding: 3px 10px; flex-shrink: 0; }
+
+/* A place as a page: the node behind the gear. */
+.sheet { height: 100%; display: grid; grid-template-columns: 240px 1fr; }
+.sheet nav { overflow: auto; padding: 20px 12px; display: grid; align-content: start; gap: 2px; border-right: 1px solid var(--we-role-border); }
+.sheet nav .what { margin: 14px 10px 2px; font-size: 12px; color: var(--we-role-text-muted); }
+.sheet nav button { font: inherit; font-size: 15px; display: flex; justify-content: space-between; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: inherit; text-align: left; cursor: pointer; }
+.sheet nav button:hover { background: var(--we-role-surface); }
+.sheet nav button[aria-current] { background: var(--we-role-surface); box-shadow: inset 3px 0 var(--we-role-accent); }
+.sheet nav button span { color: var(--we-role-text-muted); }
+.sheet main { overflow: auto; padding: 28px 40px 60px; }
+.sheet main > * { max-width: 760px; }
+.sheet h1 { margin: 0 0 6px; font-size: 28px; }
+.sheet h2 { margin: 26px 0 8px; font-size: 17px; }
+.sheet p { line-height: 1.45; margin: 0 0 16px; }
+.sheet .for, .sheet .what { font-size: 13px; color: var(--we-role-text-muted); }
+.sheet .note { color: oklch(82% 0.12 25); font-size: 14px; }
+.sheet .link { font: inherit; font-size: 14px; padding: 0; margin: 0 0 16px; border: 0; background: none; color: var(--we-role-accent-text, var(--we-role-accent)); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.sheet .find, .lines input[aria-label] { font: inherit; font-size: 15px; padding: 7px 12px; width: 260px; border-radius: 10px; border: 1px solid var(--we-role-border); background: var(--we-role-page); color: inherit; }
+.sheet .deeds { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0; }
+.sheet .deeds button, .lines button { font: inherit; font-size: 14px; padding: 7px 14px; border-radius: 10px; border: 1px solid var(--we-role-border); background: var(--we-role-surface); color: inherit; cursor: pointer; }
+.sheet .deeds button:hover { border-color: var(--we-role-accent); }
+.sheet .deeds button.danger { color: oklch(82% 0.12 25); }
+.sheet main > .edit { position: static; translate: none; width: 380px; font-size: 17px; padding: 16px; border-radius: 14px; background: var(--we-role-surface); }
+.sheet .thing { border-bottom: 1px solid var(--we-role-border); padding: 10px 0; }
+.sheet .thing summary { cursor: pointer; overflow-wrap: anywhere; }
+.sheet .thing[open] summary { margin-bottom: 12px; }
+.lines { display: grid; gap: 8px; margin: 8px 0 18px; }
+.lines .head { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.lines pre { margin: 0; height: 46vh; overflow: auto; padding: 12px; border-radius: 10px; font: 12px/1.55 ui-monospace, monospace; background: var(--we-role-page); border: 1px solid var(--we-role-border); white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -448,6 +448,8 @@ export class NodeSource implements PageSource {
       return plain ? { [plain]: v } : v;
     });
     if (!also) return main;
+    // It may be refused while the others are still asked: that is heard below.
+    main.catch(() => {});
     const rest = Object.entries(also).map(([k, m]) => [k, typeof m === 'string' ? { method: m, params: undefined, at: undefined } : m] as const).filter(([, m]) => MAP.methods[m.method] && may(m.method, MAP.methods[m.method], this.caller).open);
     const got = await Promise.all(rest.map(async ([k, m]) => [k, await this.rpc.call(m.method, m.params).then((v) => (m.at ? at(v, m.at) : v), (e: RpcError) => `not known: ${clip(e.message, 160)}`)]));
     return { ...((await main) as Row), ...Object.fromEntries(got) };

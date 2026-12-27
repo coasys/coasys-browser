@@ -19,3 +19,4 @@ done
 ../web/node_modules/.bin/vite build -c vite.identity.config.mjs --logLevel error
 rm -rf out-mac
 node node_modules/electron-builder/cli.js --config mac/builder.config.js --mac --arm64
+chmod -R a+rX out-mac

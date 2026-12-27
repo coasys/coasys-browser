@@ -6,7 +6,7 @@
  */
 import { spawn } from 'node:child_process';
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, mkdirSync, mkdtempSync, openSync, readSync, closeSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, createWriteStream, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readSync, closeSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Transform } from 'node:stream';
@@ -14,7 +14,9 @@ import { pipeline } from 'node:stream/promises';
 
 const HEAD = Buffer.from('coasys-copy-1\n');
 const keyOf = (password, salt) => scryptSync(password, salt, 32, { N: 1 << 16, r: 8, p: 1, maxmem: 1 << 27 });
-const WITHOUT = ['logs', 'local-ai', 'window/*Cache*', 'window/Singleton*', 'node/executor.lock', 'before-*'];
+const WITHOUT = ['window/*Cache*', 'window/Singleton*', 'node/executor.lock'];
+/** Of what lies in the folder itself. The key is written anew: see `save`. */
+const taken = (name) => !['logs', 'local-ai', 'key.json'].includes(name) && !name.startsWith('before-');
 const ended = (proc, what) => new Promise((ok, no) => { let err = ''; proc.stderr.on('data', (d) => (err += d)); proc.on('error', no); proc.on('close', (code) => (code === 0 ? ok() : no(new Error(`${what} (${err.trim().split('\n').pop() || code})`)))); });
 
 /** `secret` is the passphrase of the agent: what is on the disk is sealed for the keyring of this computer only. */
@@ -24,7 +26,8 @@ export async function save(root, file, password, secret) {
   // In memory where there is such a place, and gone when the copy is made.
   const aside = mkdtempSync(path.join(process.env.XDG_RUNTIME_DIR ?? tmpdir(), 'coasys-copy-'));
   writeFileSync(path.join(aside, 'key.json'), JSON.stringify({ how: 'file', value: secret }), { mode: 0o600 });
-  const tar = spawn('tar', ['-cz', '-C', root, ...[...WITHOUT, 'key.json'].map((w) => `--exclude=./${w}`), '.', '-C', aside, ...(process.platform === 'darwin' ? [] : ['--no-wildcards']), 'key.json'], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, COPYFILE_DISABLE: '1' } });
+  // The names are given one by one: the tar of macOS would take an exclusion of `key.json` for the new one too.
+  const tar = spawn('tar', ['-cz', ...WITHOUT.map((w) => `--exclude=./${w}`), '-C', root, ...readdirSync(root).filter(taken).map((n) => `./${n}`), '-C', aside, './key.json'], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, COPYFILE_DISABLE: '1' } });
   const whole = ended(tar, 'The copy could not be made');
   whole.catch(() => {});
   const part = `${file}.part`;

@@ -162,8 +162,8 @@ fn at<T>(node: &Node, r: Res<T>) -> Res<T> {
 }
 
 pub fn read_view(tree: &Node) -> Res<View> {
-    if tree.symbol != VIEW {
-        return Err(format!("expected {VIEW}, found {}", tree.symbol));
+    if tree.symbol != VIEW && tree.symbol != FRAGMENT {
+        return Err(format!("expected {VIEW} or {FRAGMENT}, found {}", tree.symbol));
     }
     match tree.get(FORMAT_WORD).and_then(|f| f.value.clone()) {
         Some(Val::Num(n)) if n == FORMAT => {}

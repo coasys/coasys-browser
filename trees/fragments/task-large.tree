@@ -1,0 +1,40 @@
+# The same task when one is in it: what is to do, and its next steps as buttons, from the CAN.
+FRAGMENT
+  FORMAT 1
+  NAME "Task, large"
+  SIZE large
+  USES ( PREFIX we, ADDRESS builtin:we )
+  FOR Task
+  BODY
+    we:Column
+      PROP ( NAME width, VALUE "100%" )
+      PROP ( NAME height, VALUE "100%" )
+      PROP ( NAME p, VALUE "700" )
+      PROP ( NAME gap, VALUE "500" )
+      we:Row ( we:badge ( PROP ( NAME tone, EXPR "it.state == 'finished' ? 'success' : it.state == 'under way' ? 'accent' : 'neutral'" ), TEXT <it/state> ) )
+      we:text ( PROP ( NAME variant, VALUE "heading-lg" ), TEXT <it/title> )
+      EACH
+        ITEMS <it/list>
+        AS field
+        KEY <field/name>
+        we:Row
+          PROP ( NAME gap, VALUE "400" )
+          we:text ( PROP ( NAME width, VALUE "110px" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <field/label> )
+          we:text ( TEXT <field/value> )
+      we:Row ( PROP ( NAME flex, VALUE "1" ) )
+      we:Row
+        PROP ( NAME gap, VALUE "300" )
+        PROP ( NAME wrap, VALUE true )
+        EACH
+          ITEMS <it/steps>
+          AS step
+          KEY <step/name>
+          we:button
+            PROP ( NAME variant, VALUE "soft" )
+            PROP ( NAME data-step, VALUE <step/name> )
+            ON ( EVENT click )
+              DO
+                SEND
+                  OP act
+                  ARGS ( ARG <it/at>, ARG <step/name> )
+            TEXT <step/label>

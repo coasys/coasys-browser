@@ -13,6 +13,7 @@
  *       FLOW ( NAME Delivery, FOR Task, STATE ( NAME open ), TRANSITION ( NAME start, FROM open, TO doing, NEEDS 2 ) )
  *     GROUP ( OF Task, RECORD … )
  */
+import { arranged } from './arrange';
 import { Log } from './log';
 import { titleOf } from './names';
 import { type Flow, groupOf, insideOf, kindOf, Offers, type PropertyShape, readInto, type Run, runTree, SELF, type Shape, valuesFor } from './shapes';
@@ -22,7 +23,6 @@ interface Held { of: string; tree: Tree; runs: Run[] }
 const all = (t: Tree | undefined, w: string): Tree[] => t?.[3].filter((c) => c[0] === w) ?? [];
 const refusal = (kind: string, what: string): Tree => n('REFUSAL', null, n('KIND', kind), n('WHAT', what));
 const XSD: Record<string, string> = { number: '#decimal', boolean: '#boolean', time: '#dateTime' };
-export const ARRANGEMENTS = ['free', 'circles', 'tree'];
 
 /** A shape as the spec writes it, in the form `shapes.ts` reads. */
 function shapeOf(t: Tree): Shape {
@@ -33,7 +33,7 @@ function shapeOf(t: Tree): Shape {
     if (p[0] === 'RELATION') return { ...base, node_kind: 'IRI', relation_kind: many ? 'hasMany' : 'hasOne', target_class_name: textOf(p, 'SHAPE'), adder: [{}] };
     return { ...base, datatype: XSD[textOf(p, 'TYPE') ?? ''] ?? '#string', collection: many, writable: !part(p, 'FIXED'), in: part(p, 'ONE_OF')?.[3].map((v) => ({ value: String(v[1]), label: textOf(v, 'LABEL') })) };
   });
-  return { name, cls: `#${name}`, label: textOf(t, 'LABEL'), hint: textOf(t, 'WHAT_FOR'), colour: part(t, 'COLOUR')?.[1] as number | undefined, parents: all(t, 'IS').map((i) => String(i[1])), abstract: false, properties };
+  return { name, cls: `#${name}`, label: textOf(t, 'LABEL'), hint: textOf(t, 'WHAT_FOR'), colour: part(t, 'COLOUR')?.[1] as number | undefined, arrange: part(t, 'ARRANGE'), parents: all(t, 'IS').map((i) => String(i[1])), abstract: false, properties };
 }
 const flowOf = (t: Tree): Flow => ({
   name: textOf(t, 'NAME')!, of: all(t, 'FOR').map((f) => String(f[1])), hint: textOf(t, 'WHAT_FOR'),
@@ -47,7 +47,7 @@ export class MemorySpace implements PageSource {
   private offers: Offers;
   private records = new Map<string, Held>();
   /** By level: how its items stand, and where those are that somebody moved. */
-  private places = new Map<string, { arrangement?: string; at: Map<string, [number, number]> }>();
+  private places = new Map<string, { arrange?: Tree; at: Map<string, [number, number]> }>();
   private log = new Log();
   private next = 0;
   private me: string;
@@ -65,7 +65,7 @@ export class MemorySpace implements PageSource {
       of: textOf(g, 'OF')!, tree: ['RECORD', r[1], false, [n('OF', textOf(g, 'OF')!), ...r[3].filter((c) => c[0] !== 'RUN')]],
       runs: all(r, 'RUN').map((x) => ({ flow: textOf(x, 'FLOW')!, state: textOf(x, 'STATE'), votes: all(x, 'VOTE').map((v) => ({ to: textOf(v, 'TO')!, by: textOf(v, 'BY')! })) })),
     });
-    for (const p of all(tree, 'PLACES')) this.places.set(textOf(p, 'AT') ?? '', { arrangement: textOf(p, 'ARRANGEMENT'), at: new Map(all(p, 'PLACE').map((x) => [textOf(x, 'NODE')!, [Number(part(x, 'X')![1]), Number(part(x, 'Y')![1])]])) });
+    for (const p of all(tree, 'PLACES')) this.places.set(textOf(p, 'AT') ?? '', { arrange: part(p, 'ARRANGE'), at: new Map(all(p, 'PLACE').map((x) => [textOf(x, 'NODE')!, [Number(part(x, 'X')![1]), Number(part(x, 'Y')![1])]])) });
   }
 
   open(address: string, ask?: Tree): Tree | null {
@@ -149,11 +149,11 @@ export class MemorySpace implements PageSource {
     if (!this.may.has('place')) return can;
     const p = (name: string, type: string, ...more: Tree[]) => n('PARAM', null, n('NAME', name), n('TYPE', type), n('LABEL', name), ...more);
     return ['CAN', address, true, [...can[3], n('ACTION', null, n('NAME', 'place'), n('KIND', 'place'), n('LABEL', 'Move'), n('PARAMS', null, p('node', 'string', n('REQUIRED')), p('x', 'number'), p('y', 'number'))),
-      n('ACTION', null, n('NAME', 'arrange'), n('KIND', 'place'), n('LABEL', 'Arrange'), n('PARAMS', null, p('arrangement', 'string', n('REQUIRED'), n('ONE_OF', null, ...ARRANGEMENTS.map((a) => n('VALUE', a))))))]];
+      n('ACTION', null, n('NAME', 'arrange'), n('KIND', 'place'), n('LABEL', 'Arrange'), n('PARAMS', null, p('MODE', 'string'), p('DEPTH', 'number'), p('BY', 'string'), p('ROOM', 'number')))]];
   }
   private placed(address: string, kids: Tree[], symbol: string, value: Tree[1] = address || null): Tree {
     const p = this.places.get(address);
-    return [symbol, symbol === 'GROUP' ? null : value, false, p ? [...kids, n('PLACES', null, ...(p.arrangement ? [n('ARRANGEMENT', p.arrangement)] : []), ...[...p.at].map(([id, [x, y]]) => n('PLACE', null, n('NODE', id), n('X', x), n('Y', y))))] : kids];
+    return [symbol, symbol === 'GROUP' ? null : value, false, p ? [...kids, n('PLACES', null, ...(p.arrange ? [p.arrange] : []), ...[...p.at].map(([id, [x, y]]) => n('PLACE', null, n('NODE', id), n('X', x), n('Y', y))))] : kids];
   }
 
   // ---- writing: what the CAN of the address holds now, and nothing else ----
@@ -179,7 +179,7 @@ export class MemorySpace implements PageSource {
     if (kind === 'place') {
       const p = this.places.get(address) ?? { at: new Map<string, [number, number]>() };
       this.places.set(address, p);
-      if (name === 'arrange') p.arrangement = String(values.arrangement);
+      if (name === 'arrange') p.arrange = arranged(p.arrange, values);
       else if (values.x === undefined) p.at.delete(String(values.node));
       else p.at.set(String(values.node), [Number(values.x), Number(values.y)]);
       return this.tell(address);

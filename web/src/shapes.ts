@@ -37,7 +37,7 @@ export interface PropertyShape {
   in?: { value: string; label?: string }[];
 }
 /** `uri` is the shape's own address, `parents` those of the shapes it says it is one of. */
-export interface Shape { name: string; cls: string; uri?: string; hint?: string; label?: string; colour?: number; parents: string[]; abstract: boolean; properties: PropertyShape[] }
+export interface Shape { name: string; cls: string; uri?: string; hint?: string; label?: string; colour?: number; /** How they stand on a level, as a tree. */ arrange?: Tree; parents: string[]; abstract: boolean; properties: PropertyShape[] }
 /** How a record of some shapes goes from state to state. `needs`: so many people have to say so. */
 export interface Flow { name: string; of: string[]; hint?: string; states: { name: string; hint?: string }[]; steps: Step[] }
 export interface Step { name: string; from: string; to: string; needs: number; hint?: string }
@@ -188,7 +188,7 @@ export function kindOf(name: string, shapes: Map<string, Shape>, flows: Flow[]):
   const mine = flows.filter((f) => f.of.includes(name)).map((f) => n('FLOW', null, n('NAME', f.name), ...(f.hint ? [n('WHAT_FOR', f.hint)] : []),
     ...f.states.map((s) => n('STATE', null, n('NAME', s.name), ...(s.hint ? [n('WHAT_FOR', s.hint)] : []))),
     ...f.steps.map((s) => n('STEP', null, n('NAME', s.name), n('FROM', s.from), n('TO', s.to), n('NEEDS', s.needs), ...(s.hint ? [n('WHAT_FOR', s.hint)] : [])))));
-  return [n('KIND', 'RECORD'), n('NAME', name), n('LABEL', shape.label ?? words(name)), ...(shape.hint ? [n('WHAT_FOR', shape.hint)] : []), ...(shape.colour === undefined ? [] : [n('COLOUR', shape.colour)]), ...fields, ...mine];
+  return [n('KIND', 'RECORD'), n('NAME', name), n('LABEL', shape.label ?? words(name)), ...(shape.hint ? [n('WHAT_FOR', shape.hint)] : []), ...(shape.colour === undefined ? [] : [n('COLOUR', shape.colour)]), ...(shape.arrange ? [shape.arrange] : []), ...fields, ...mine];
 }
 /** A group of records of one shape: what each of them is stands under `EACH`. */
 export const groupOf = (address: string, name: string, shapes: Map<string, Shape>, flows: Flow[]): Tree =>
@@ -197,8 +197,10 @@ export const groupOf = (address: string, name: string, shapes: Map<string, Shape
 export const insideOf = (shapes: Map<string, Shape>, but: string[] = []): Tree[] =>
   [...shapes].filter(([name]) => !but.includes(name)).map(([name, s]) => n('INSIDE', null, n('NAME', name), n('KIND', 'GROUP'), n('LABEL', s.label ?? words(name)), ...(s.hint ? [n('WHAT_FOR', s.hint)] : []), ...(s.colour === undefined ? [] : [n('COLOUR', s.colour)])));
 
+/** The address of the records tied to one node: by `<kind>.<field>`. */
+export const tiedTo = (name: string, id: string): string => `${INTO}${name}=${id}`;
 const INTO = 'in:';
-export const intoOf = (tie: Tie, id: string): string => `${INTO}${tie.name}=${id}`;
+export const intoOf = (tie: Tie, id: string): string => tiedTo(tie.name, id);
 /** The tie and the node of an `INTO` address. */
 export function readInto(address: string): [string, string] | undefined {
   const cut = address.indexOf('=');

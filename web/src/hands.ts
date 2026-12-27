@@ -36,7 +36,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''):
 };
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? '') === JSON.stringify(b ?? '');
 /** Smaller circles are gone into first: there is no room to write in them. */
-const ROOM = 190;
+const ROOM = 165;
 
 export class Hands {
   private open?: { ask: Ask; box: HTMLElement; step: number; values: Record<string, unknown>; fill: () => void; over?: () => void };

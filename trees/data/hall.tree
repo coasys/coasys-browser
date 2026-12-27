@@ -18,6 +18,7 @@ NEIGHBOURHOOD hall
       LABEL "task"
       WHAT_FOR "Something one of us does for all of us"
       COLOUR 160
+      ARRANGE ( MODE tree, FOLLOW ( REL Task.part_of, DEPTH 3 ), SIZE ( BY count ) )
       PROPERTY ( NAME title, TYPE string, REQUIRED, WHAT_FOR "what has to be done, in a few words" )
       PROPERTY ( NAME due, TYPE time, WHAT_FOR "when it has to be ready" )
       PROPERTY ( NAME hours, TYPE number, WHAT_FOR "how long it takes one person" )

@@ -127,13 +127,13 @@ body { background: var(--we-role-page); color: var(--we-role-text); font-family:
 .turn { position: absolute; left: calc(var(--d) * 0.33); top: calc(var(--d) * 0.33); width: calc(var(--d) * 0.12); height: calc(var(--d) * 0.12); padding: 0; border: 0; cursor: pointer; z-index: 2; opacity: 0.45;
   background: linear-gradient(135deg, transparent 50%, oklch(75% 0.07 var(--hue)) 50%); border-radius: 0 0 calc(var(--d) * 0.06) 0; }
 .turn:hover, .turn:focus-visible { opacity: 1; }
-.frame.current > .turn, .frame.behind > .turn, .frame.far > .turn { display: none; }
+.frame:not(.near) > .turn, .frame:not(.near) > .kids { display: none; }
 .frame[data-look='card'] > .disc, .frame[data-look='card'] > .cap, .back { transition: transform 0.38s; backface-visibility: hidden; }
 .frame.turned > .disc { transform: perspective(calc(var(--d) * 3)) rotateY(180deg); }
 .frame.turned > .cap { transform: perspective(calc(var(--d) * 3)) rotateY(180deg); }
-.back { position: absolute; width: calc(var(--d) * 0.9); height: calc(var(--d) * 0.9); left: calc(var(--d) * -0.45); top: calc(var(--d) * -0.45); padding: calc(var(--d) * 0.06); border-radius: calc(var(--d) * 0.07); overflow: hidden; pointer-events: none;
+.back { position: absolute; width: calc(var(--d) * 0.9); height: calc(var(--d) * 0.9); left: calc(var(--d) * -0.45); top: calc(var(--d) * -0.45); padding: calc(var(--d) * 0.06); border-radius: calc(var(--d) * 0.07); overflow: hidden; pointer-events: none; user-select: none;
   background: oklch(90% 0.02 var(--hue)); color: oklch(24% 0.04 277); font-size: calc(var(--d) * 0.042); line-height: 1.25; transform: perspective(calc(var(--d) * 3)) rotateY(-180deg); }
-.frame.turned > .back { transform: perspective(calc(var(--d) * 3)) rotateY(0); }
+.frame.turned > .back { pointer-events: auto; transform: perspective(calc(var(--d) * 3)) rotateY(0); }
 .back p { margin: 0 0 0.45em; display: grid; }
 .back span { font-size: 0.8em; opacity: 0.7; }
 .back span:empty { display: none; }
@@ -174,3 +174,28 @@ body { background: var(--we-role-page); color: var(--we-role-text); font-family:
 .rows .edit .picks { justify-content: flex-start; }
 .hello { position: fixed; left: 50%; top: 76px; translate: -50% 0; z-index: 10; max-width: min(640px, 90vw); padding: 12px 22px; border-radius: 99px; pointer-events: none; font-size: 17px; text-align: center; background: oklch(24% 0.06 277 / 0.94); border: 1px solid var(--we-role-border); color: var(--we-role-text); }
 .frame.under { visibility: hidden; }
+
+/* Lines go from what something belongs to, under the cards. */
+.strings { position: absolute; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); overflow: visible; pointer-events: none; }
+.strings path { fill: none; stroke: oklch(75% 0.05 277 / 0.55); stroke-width: 0.0022; }
+.moving > .strings { visibility: hidden; }
+.easing > .frame { transition: transform 0.38s cubic-bezier(0.3, 0.7, 0.3, 1); }
+.easing > .strings { animation: come 0.42s; }
+@keyframes come { from { opacity: 0; } 60% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .easing > .frame { transition: none; } }
+.frame.held { z-index: 800 !important; cursor: grabbing; }
+.kids { position: absolute; left: calc(var(--d) * 0.27); top: calc(var(--d) * -0.56); font: inherit; font-size: calc(var(--d) * 0.075); padding: 0.1em 0.6em; border-radius: 99em; cursor: pointer; z-index: 2; color: inherit; border: calc(var(--d) / 160) solid oklch(65% 0.08 var(--hue)); background: oklch(25% 0.05 277); }
+.kids:hover, .kids:focus-visible { border-color: var(--we-role-accent); outline: none; }
+
+/* A card with a view for its kind. */
+.face { position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 22px; color: var(--we-role-text); font-family: var(--we-type-body-family, var(--we-font-family)); pointer-events: none; transition: opacity 0.2s; }
+.frame.current > .face { pointer-events: auto; }
+.frame[data-card] > .cap { visibility: hidden; }
+.frame.turned > .face { opacity: 0; }
+.arranging { display: grid; gap: 10px; margin: 0 0 18px; }
+.choice { display: flex; flex-wrap: wrap; gap: 6px; }
+.choice .what { flex-basis: 100%; }
+.choice .what:empty { display: none; }
+.choice button { font: inherit; font-size: 14px; padding: 4px 12px; border-radius: 99px; border: 1px solid var(--we-role-border); background: none; color: inherit; cursor: pointer; }
+.choice button:hover { border-color: var(--we-role-accent); }
+.choice button[aria-pressed='true'] { background: var(--we-role-accent); color: var(--we-role-page); border-color: transparent; }

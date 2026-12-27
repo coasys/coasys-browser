@@ -5,7 +5,7 @@ import { engine, mountView, open, page, textOf, watch } from './engine';
 import { coded, type Levels, PAGE, split } from './levels';
 import { clip } from './names';
 import type { Content } from './plane';
-import { recordOf } from './record';
+import { recordOf, thingOf } from './record';
 import { HELD, PRESENCE, SOURCES, START } from './scenario';
 import { file } from './trees';
 
@@ -29,6 +29,19 @@ function hostOf(view: string, source: string): string {
   PROFILE identity ( ENTRY ( NAME ownDids, LIST ( VALUE ${did} ) ), ENTRY ( NAME memberDids, LIST ( VALUE ${did} ) ), ENTRY ( NAME profiles, LIST ( OBJECT ( ${me} ) ) ) )
   PROFILE spaceSettings ( ENTRY ( NAME currentSpace, OBJECT ( ENTRY ( NAME name, VALUE ${q((space && textOf(space, 'NAME')) ?? '')} ) ) ) )
 ${at < 0 ? '' : like.slice(at).replace(/"\/space\/[\w-]+\//g, `"/space/${here}/`)}`;
+}
+
+/** The side of a card in its own units: it is drawn once at that size, and scaled. */
+export const CARD = { small: 300, large: 640 };
+/** A fragment on its card: given the thing as it is now, and again when it changes. */
+export function mountCard(source: string, address: string, view: string, themes: Map<string, unknown>, el: HTMLElement): Content {
+  applyThemeVars(el, themes.get('glow') as never, { crossFade: false });
+  const m = mountView(el, view, source, '', '');
+  const show = () => m.session.provide('it', thingOf(open(source, address), address, (a) => open(source, a)));
+  show();
+  m.session.flush();
+  const stop = watch(source, show);
+  return { setLive: m.setLive, dispose: () => (stop(), m.dispose()) };
 }
 
 export function mount(levels: Levels, themes: Map<string, unknown>, id: string, el: HTMLElement): Content {

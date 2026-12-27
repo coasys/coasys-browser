@@ -53,7 +53,7 @@ test('a space is asked for its name alone until somebody is in it, and again whe
   levels.arrived(['home', 'one|']);
   assert.deepEqual(children(levels, 'one|'), ['one|Topic']);
   assert.equal(levels.at('one|')?.me, 'did:me');
-  assert.equal(asked.at(-1), 'one|');
+  assert.ok(asked.includes('one|'), 'now it is asked for what is in it');
   assert.equal(looks.get('one')!.size, 1);
   levels.leave(['home'], 0);
   levels.leave(['home'], 0);

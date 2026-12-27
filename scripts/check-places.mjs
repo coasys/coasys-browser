@@ -12,7 +12,7 @@ const context = await browser.newContext({ viewport: { width: 1600, height: 900 
 const p = await person(context, { shots: process.argv[2] });
 const { page } = p;
 const kinds = () => page.locator('.tray:not([hidden]) .kinds button').allInnerTexts();
-const look = (id) => page.evaluate((i) => { const f = [...document.querySelectorAll('.frame')].find((e) => e.dataset.path.endsWith(`/${i}`)); return { look: f?.dataset.look, faces: f?.querySelectorAll('.faces span').length ?? 0, glow: f?.hasAttribute('data-glow') }; }, id);
+const look = (id) => page.evaluate((i) => { const f = document.querySelector(`.frame[data-path="${[...window.browser.plane.currentPath, i].join('/')}"]`); return { look: f?.dataset.look, faces: f?.querySelectorAll('.faces span').length ?? 0, glow: f?.hasAttribute('data-glow') }; }, id);
 const sentences = async () => (await page.locator('.frame.current [data-sentence]').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim());
 const bar = (l) => page.locator('.bar').getByText(l, { exact: true }).first();
 const data = (name) => readFileSync(new URL(`../trees/data/${name}.tree`, import.meta.url), 'utf8');
@@ -41,9 +41,9 @@ ok('a space that says nothing of itself promises nothing: no tray', (await page.
 
 // ---- a card, and its other side ----
 await p.go('hall|', 'hall|Task');
-ok('a group is soft, a record is a card', (await look('hall|Task')).look === 'soft' && (await look('hall|t-hooks')).look === 'card');
-const turn = async (id) => { await page.evaluate((i) => [...document.querySelectorAll('.frame')].find((e) => e.dataset.path.endsWith(`/${i}`)).querySelector('.turn').click(), id); await page.waitForTimeout(500); };
-const back = (id) => page.evaluate((i) => [...document.querySelectorAll('.frame')].find((e) => e.dataset.path.endsWith(`/${i}`)).querySelector('.back')?.innerText.replace(/\s+/g, ' ') ?? '', id);
+ok('a group is soft, a record is a card', (await page.locator('.frame.current').getAttribute('data-look')) === 'soft' && (await look('hall|t-hooks')).look === 'card');
+const turn = async (id) => { await page.evaluate((i) => document.querySelector(`.frame[data-path="${[...window.browser.plane.currentPath, i].join('/')}"]`).querySelector('.turn').click(), id); await page.waitForTimeout(500); };
+const back = (id) => page.evaluate((i) => document.querySelector(`.frame[data-path="${[...window.browser.plane.currentPath, i].join('/')}"]`).querySelector('.back')?.innerText.replace(/\s+/g, ' ') ?? '', id);
 await turn('hall|t-hooks');
 await turn('hall|t-roof');
 await turn('hall|t-soup');
@@ -55,7 +55,7 @@ ok('turned again it is the front', (await back('hall|t-roof')) === '');
 ok('what one is in has no button to turn it', await page.evaluate(() => { const b = document.querySelector('.frame.current > .turn'); return !b || getComputedStyle(b).display === 'none'; }));
 
 // ---- the next step of a thing, at the thing ----
-const tap = async (id) => { const [x, y] = await page.evaluate((i) => { const r = [...document.querySelectorAll('.frame')].find((e) => e.dataset.path.endsWith(`/${i}`)).querySelector('.disc').getBoundingClientRect(); return [r.x + r.width / 2, r.y + 12]; }, id); await page.mouse.click(x, y); await page.waitForTimeout(200); };
+const tap = async (id) => { const [x, y] = await page.evaluate((i) => { const r = document.querySelector(`.frame[data-path="${[...window.browser.plane.currentPath, i].join('/')}"]`).querySelector('.disc').getBoundingClientRect(); return [r.x + r.width / 2, r.y + 12]; }, id); await page.mouse.click(x, y); await page.waitForTimeout(200); };
 await tap('hall|t-ladder');
 const next = () => page.locator('.over .rim.next button').allInnerTexts();
 ok('a press on a task shows its next step', (await next()).join() === 'begin', await next());
@@ -84,6 +84,84 @@ await p.shot('08-let-go');
 await page.keyboard.press('Enter');
 await p.settle(400);
 ok('or drag it to where it should stand', (await p.circles('hall|Task')).some((c) => c.name === 'Sweep the attic'));
+
+// ---- where things stand ----
+await page.setViewportSize({ width: 1600, height: 900 });
+const where = (id) => page.evaluate((i) => { const { plane } = window.browser; const l = plane.where(i); const r = [...document.querySelectorAll('.frame')].find((e) => e.dataset.path === [...plane.currentPath, i].join('/'))?.querySelector('.disc').getBoundingClientRect(); return l && r && { x: +l.x.toFixed(3), y: +l.y.toFixed(3), sx: r.x + r.width / 2, sy: r.y + r.height / 2 }; }, id);
+const lines = () => page.evaluate(() => (document.querySelector('.strings path')?.getAttribute('d')?.match(/M/g) ?? []).length);
+await p.go('hall|', 'hall|Task');
+await p.settle(500);
+ok('what is a part of a task stands beside it, with lines, as its kind says', (await lines()) === 4 && (await p.circles('hall|Task')).length === 8, [await lines(), await p.circles('hall|Task')]);
+await p.shot('08b-tree');
+const [was, other] = [await where('hall|t-soup'), await where('hall|t-hooks')];
+await page.mouse.move(was.sx, was.sy + 5);
+await page.mouse.down();
+await page.mouse.move(was.sx - 60, was.sy + 180, { steps: 6 });
+await page.mouse.move(was.sx - 330, was.sy + 260, { steps: 6 });
+await page.mouse.up();
+await p.settle(600);
+const now = await where('hall|t-soup');
+ok('a card can be taken and put elsewhere, and nobody else moves', Math.hypot(now.sx - was.sx, now.sy - was.sy) > 200 && JSON.stringify(await where('hall|t-hooks')) === JSON.stringify(other) && (await p.at()) === 'hall|Task' && now.x !== was.x, [was, now, await p.at()]);
+ok('for everybody: the space keeps it', /PLACE\n +NODE t-soup/.test(await p.tree('hall', 'Task')), await p.tree('hall', 'Task'));
+const handle = (id) => page.evaluate((i) => { const f = document.querySelector(`.frame[data-path="${[...window.browser.plane.currentPath, i].join('/')}"]`); const b = f?.querySelector('.kids'); const t = b?.textContent; if (b) b.click(); return t; }, id);
+ok('a handle on a card says how many belong to it', (await handle('hall|t-roof')) === '− 3' );
+await p.settle(600);
+ok('and puts them inside', (await lines()) === 0 && (await p.circles('hall|Task')).length === 4 && JSON.stringify(await where('hall|t-soup')) === JSON.stringify(now), [await lines(), await p.circles('hall|Task')]);
+await p.shot('08c-inside');
+await handle('hall|t-roof');
+await page.waitForTimeout(120);
+await p.shot('08d-on-the-way');
+await p.settle(600);
+ok('and beside again', (await lines()) === 4);
+await page.locator('.bar [data-about]').click();
+await p.settle(400);
+const press = async (t) => { await page.locator('.about .choice button', { hasText: t }).first().click(); await p.settle(600); };
+await press('grow');
+ok('the level is arranged another way, for all', /MODE grow/.test(await p.tree('hall', 'Task')) && JSON.stringify((await where('hall|t-soup')).x) === JSON.stringify(now.x));
+await p.shot('08e-grow');
+await press('Undo');
+ok('and that can be taken back', (await where('hall|t-hooks')).x === other.x, [await where('hall|t-hooks'), other]);
+await p.go('shelf|', 'shelf|Book');
+ok('where the place can not keep it, that is said', /kept on this device/.test(await page.locator('.about').innerText()));
+await page.locator('.about .x').click();
+await p.settle(300);
+
+// ---- a view for a kind ----
+const face = (id) => page.evaluate((i) => document.querySelector(window.browser.plane.current === i ? '.frame.current' : `.frame[data-path="${[...window.browser.plane.currentPath, i].join('/')}"]`)?.querySelector('.face')?.innerText.replace(/\s+/g, ' ') ?? '', id);
+await p.go('hall|', 'hall|Task');
+await p.settle(500);
+ok('a task is drawn by the fragment for its kind', /^under way Fetch forty tiles Tomas · 3 h/.test(await face('hall|t-tiles')), await face('hall|t-tiles'));
+await p.go('hall|', 'hall|Task', 'hall|t-tiles');
+await p.settle(500);
+ok('and by the large one when one is in it, with its next steps', /part of The roof before winter/.test(await face('hall|t-tiles')) && (await page.locator('.frame.current [data-step]').count()) === 2, await face('hall|t-tiles'));
+await p.shot('08f-large');
+await page.locator('.frame.current [data-step]', { hasText: 'say it is done' }).click();
+ok('a step pressed on the card is taken: Tomas had said so before', await p.until(() => /finished/.test(document.querySelector('.frame.current .face')?.innerText ?? '')), await face('hall|t-tiles'));
+await p.go('hall|', 'hall|Poll');
+await p.settle(400);
+ok('a poll by another', /Do we work on Saturday.*yes 2 no 1/.test(await face('hall|p-sat')), await face('hall|p-sat'));
+await p.go('hall|', 'hall|Person');
+await p.settle(300);
+ok('a kind without one keeps the look every kind has', (await page.locator('.frame.near .face').count()) === 0 && (await page.locator('.frame.near[data-look="card"]').count()) >= 4);
+
+// ---- many ----
+await page.evaluate((t) => window.browser.world.hold('crowd', t), `NEIGHBOURHOOD crowd
+  NAME "Crowd"
+  DNA
+    MAY ( VALUE create, VALUE place )
+    SHAPE
+      NAME Job
+      ARRANGE ( MODE tree, FOLLOW ( REL Job.of, DEPTH 2 ), ROOM 40 )
+      PROPERTY ( NAME title, TYPE string, REQUIRED )
+      RELATION ( NAME of, SHAPE Job )
+  GROUP
+    OF Job
+${Array.from({ length: 600 }, (_, i) => `    RECORD j${i} ( title "Job ${i}"${i % 4 ? `, of <j${i - 1}>` : ''}, AT 2026-01-01T${9999 - i} )`).join('\n')}
+`);
+await p.go('crowd|', 'crowd|Job');
+await p.settle(500);
+ok('600 things: 40 at once, two deep, and one circle for the others', (await p.circles('crowd|Job')).filter((c) => /^Job \d/.test(c.name)).length === 30 && (await p.circles('crowd|Job')).some((c) => c.name === '41 to 80'), (await p.circles('crowd|Job')).length);
+await p.shot('08g-crowd');
 
 // ---- its own fields, beside it ----
 await p.go('hall|');

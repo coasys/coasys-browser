@@ -55,8 +55,10 @@ pub const AS: &str = "AS";
 pub const ONE: &str = "ONE";
 /// + `ONE ( AGENT <did>, AS who )`, for `PATTERN /PROFILE(AGENT=…)`.
 pub const AGENT: &str = "AGENT";
-/// + a group of nodes with no component of its own.
+/// + a group of nodes with no component of its own. As the root of a tree: a view for one kind of thing, drawn
+/// as a card on a level (`SIZE small`) or whole when one is in it (`SIZE large`). It has what a `VIEW` has.
 pub const FRAGMENT: &str = "FRAGMENT";
+pub const SIZE: &str = "SIZE";
 pub const ANIMATE: &str = "ANIMATE";
 pub const SURFACE: &str = "SURFACE";
 pub const PART: &str = "PART";
@@ -152,6 +154,8 @@ pub const TOUCH: &str = "TOUCH";
 ///   EACH ( KIND RECORD, NAME Task, FIELD …, FLOW … )                   of a group: what each thing in it is
 ///   ACTION ( NAME restart, LABEL "Restart", WHAT_FOR "…", CONFIRM "…" )
 ///   FLOW ( NAME Delivery, WHAT_FOR "…", STATE ( NAME open ), STEP ( NAME start, FROM open, TO doing, NEEDS 1 ) )
+///   ARRANGE ( MODE grow, FOLLOW ( REL Task.part_of, DEPTH 2 ), SIZE ( BY count ), ROOM 40 )
+///                                         of a kind: how its things stand on a level, when nobody says otherwise
 ///   KEPT_BY group ( WHAT "…" )            who keeps the rules: server, admins, group or me
 ///   MISSING "who keeps the rules"         what the place can not say about itself
 /// ```
@@ -174,6 +178,12 @@ pub mod data {
     pub const MISSING: &str = "MISSING";
     /// Of a record: where it stands in a flow, `RUN ( FLOW Delivery, STATE doing, VOTE ( TO done, BY <did> ) )`.
     pub const RUN: &str = "RUN";
+    /// Of a level: how it is arranged and where things stand on it that somebody moved, for all:
+    /// `PLACES ( ARRANGE ( MODE tree ), PLACE ( NODE <a>, X 0.2, Y -0.1 ) )`. X and Y go from the middle, and the
+    /// level is 1 across. Changed by the actions `place` and `arrange` of its CAN; without them it can only be mine.
+    pub const PLACES: &str = "PLACES";
+    pub const PLACE: &str = "PLACE";
+    pub const ARRANGE: &str = "ARRANGE";
     pub const VOTE: &str = "VOTE";
     /// Of a record: whether its signature was checked by the source, `valid`, `invalid` or `unknown`. Without
     /// it the source says nothing about it. Asked for with `ASK ( PROOF )` where it costs a question.

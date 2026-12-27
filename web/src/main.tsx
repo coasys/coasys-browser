@@ -19,7 +19,7 @@ import { door } from './ad4m/door';
 import type { Ad4mSpaces } from './ad4m/spaces';
 import { traffic, trial } from './ad4m/reader';
 import { calibrate, motions, screenInterval, stats } from './meter';
-import { Panel } from './panel';
+import { arranging, Panel } from './panel';
 import { Plane, type World } from './plane';
 import { provide } from './renderer';
 import { Side } from './side';
@@ -72,7 +72,7 @@ const calls = new Calls(world.theme('glow'), media, () => tell(), (why) => {
 });
 document.body.append(calls.el);
 const hands = new Hands(plane, world);
-tray = new Tray(() => (shown === world ? world.tray(plane.current) : undefined), (ask, box, over) => hands.askIn(ask, box, over), (x, y) => plane.spot(x, y), () => {});
+tray = new Tray(() => (shown === world ? world.tray(plane.current) : undefined), (ask, box, over) => hands.askIn(ask, box, over), (x, y) => plane.spot(x, y), (id, at) => at && plane.ease(() => world.move(plane.current, world.idOf(plane.current, id), at)));
 const word = (id?: string) => void (id && plane.go([...plane.currentPath, id]));
 /** A field of a place is written in its row beside the plane. */
 const inRow = (id: string, row: HTMLElement) => {
@@ -82,7 +82,7 @@ const inRow = (id: string, row: HTMLElement) => {
   row.classList.add('writing');
   hands.askIn(world.ask([id]), box, () => (box.remove(), row.classList.remove('writing'), panel?.look()));
 };
-panel = new Panel(() => (shown === world ? world.panel(plane.current) : undefined), inRow, () => word(world.wordOf(plane.current)));
+panel = new Panel(() => (shown === world ? world.panel(plane.current) : undefined), inRow, () => word(world.wordOf(plane.current)), () => (shown === world ? arranging(world, plane) : []));
 document.body.append(tray.el, panel.el);
 world.onWord = word;
 world.live = (id) => { const at = world.at(id); return Boolean(at && calls.at(at)?.live); };

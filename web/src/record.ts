@@ -1,7 +1,27 @@
 /** A node as the view for any record is given it: its fields as text, what its groups hold, and the forms of its `CAN`. */
 import { offered, shut, went } from './can';
-import { clip, shown, titleOf, waiting, words } from './names';
+import { ABOUT, clip, plainly, shown, titleOf, waiting, words } from './names';
 import { part, textOf, type Tree } from './tree';
+
+/** A thing as the fragment for its kind is given it: its fields by name as text, its state, its next steps. */
+export function thingOf(t: Tree | null, address: string, open: (address: string) => Tree | null): object {
+  const name = (r: Tree) => { const at = open(String(r[1])); return at && !part(at, 'PENDING') ? titleOf(at) : ''; };
+  const fields: Record<string, string> = {};
+  const counts: Record<string, number> = {};
+  for (const f of t?.[3] ?? []) {
+    if (f[0] === 'GROUP') {
+      const refs = f[3].filter((r) => r[0] === 'REF');
+      const key = textOf(f, 'NAME') ?? '';
+      [counts[key], fields[key]] = [refs.length, refs.slice(0, 5).map(name).filter(Boolean).join(', ')];
+    } else if (!ABOUT.includes(f[0]) && shown(f)) fields[f[0]] = f[2] ? name(f) : clip(plainly(shown(f)), 400);
+  }
+  const run = t && part(t, 'RUN');
+  const title = t ? titleOf(t) : '';
+  return {
+    at: address, title, fields, counts, state: (run && textOf(run, 'STATE')) ?? '', list: Object.entries(fields).filter(([, v]) => v && v !== title).map(([k, value]) => ({ name: k, label: words(k).replace(/_/g, ' ').toLowerCase(), value })),
+    steps: t ? offered(t).filter((a) => a.kind === 'step').map((a) => ({ name: a.name, label: a.needs > 1 ? `${a.label} · ${a.have} of ${a.needs}` : a.label })) : [],
+  };
+}
 
 /** `typed` is what somebody wrote into the form of an action and did not send, `open` reads a node that is named. */
 export function recordOf(t: Tree | null, address: string, typed: (action: string) => { values: Record<string, unknown>; busy: boolean }, open: (address: string) => Tree | null): object {

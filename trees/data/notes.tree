@@ -12,6 +12,7 @@ PERSPECTIVE notes
       LABEL "note"
       WHAT_FOR "A thought, before it is lost"
       COLOUR 85
+      ARRANGE ( MODE grow, FOLLOW ( REL Note.follows, DEPTH 2 ) )
       PROPERTY ( NAME text, TYPE string, REQUIRED, WHAT_FOR "the thought itself" )
       RELATION ( NAME about, SHAPE Subject, WHAT_FOR "what it belongs to" )
       RELATION ( NAME follows, SHAPE Note, WHAT_FOR "the thought it came from" )

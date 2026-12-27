@@ -23,6 +23,9 @@ importers:
       '@we/expressions':
         specifier: link:../.we/packages/schema-system/expressions
         version: link:../.we/packages/schema-system/expressions
+      '@we/graph-layouts':
+        specifier: link:../.we/packages/graph-system/layouts
+        version: link:../.we/packages/graph-system/layouts
       '@we/graph-protocol':
         specifier: link:../.we/packages/graph-system/protocol
         version: link:../.we/packages/graph-system/protocol

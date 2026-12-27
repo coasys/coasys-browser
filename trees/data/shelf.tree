@@ -11,6 +11,7 @@ NEIGHBOURHOOD shelf
       LABEL "book"
       WHAT_FOR "A book from the archive"
       COLOUR 245
+      ARRANGE ( MODE grow, FOLLOW ( REL Leaf.book, DEPTH 1 ) )
       PROPERTY ( NAME title, TYPE string, REQUIRED, FIXED, WHAT_FOR "as it stands on the first page" )
       PROPERTY ( NAME year, TYPE number, FIXED, WHAT_FOR "when it was printed" )
       PROPERTY ( NAME summary, TYPE string, FIXED, WHAT_FOR "what one finds in it" )
@@ -29,7 +30,6 @@ NEIGHBOURHOOD shelf
       WHAT_FOR "Somebody who wrote one of the books"
       COLOUR 300
       PROPERTY ( NAME name, TYPE string, REQUIRED, FIXED, WHAT_FOR "the name on the book" )
-  PLACES ( ARRANGEMENT circles )
   GROUP
     OF Book
     RECORD b-tides ( title "On the tides of our coast", year 1871, summary "Forty years of high water, by the keeper of the light.", by <r-hale>, BY did:tl:archive, AT 2026-03-01T09:00, PROOF valid )

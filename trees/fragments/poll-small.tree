@@ -1,0 +1,19 @@
+# A poll as a card: the question, and how it stands.
+FRAGMENT
+  FORMAT 1
+  NAME "Poll, small"
+  SIZE small
+  USES ( PREFIX we, ADDRESS builtin:we )
+  FOR Poll
+  BODY
+    we:Column
+      PROP ( NAME width, VALUE "100%" )
+      PROP ( NAME height, VALUE "100%" )
+      PROP ( NAME p, VALUE "500" )
+      PROP ( NAME gap, VALUE "300" )
+      we:text ( PROP ( NAME variant, VALUE "heading-md" ), TEXT <it/title> )
+      we:Row ( PROP ( NAME flex, VALUE "1" ) )
+      we:Row
+        PROP ( NAME gap, VALUE "300" )
+        we:badge ( PROP ( NAME tone, VALUE "success" ), TEXT ( EXPR "`yes ${it.counts.yes ? it.counts.yes : 0}`" ) )
+        we:badge ( PROP ( NAME tone, VALUE "danger" ), TEXT ( EXPR "`no ${it.counts.no ? it.counts.no : 0}`" ) )

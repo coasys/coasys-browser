@@ -4,6 +4,7 @@
  * them it reads. What is not said is missing, and said to be missing. Values are not in it (they come from
  * `open`), and what may be done now is not either (that is the `CAN`).
  */
+import { type Arrange, readArrange } from './arrange';
 import { ABOUT, shown, words } from './names';
 import { node, part, textOf, type Tree } from './tree';
 
@@ -44,6 +45,8 @@ export interface Description {
   /** Of a group: what each thing in it is. */
   each?: Description;
   kept?: Kept;
+  /** How things of this kind stand on a level, when nobody says otherwise. */
+  arrange: Arrange;
   /** What the place does not say about itself, in words. */
   missing: string[];
   /** It was not said by the place: read from what is there. */
@@ -80,6 +83,7 @@ export function readDescription(t: Tree): Description {
       steps: all(f, 'STEP').map((s) => ({ name: text(s, 'NAME'), from: text(s, 'FROM'), to: text(s, 'TO'), needs: number(s, 'NEEDS') ?? 1, whatFor: text(s, 'WHAT_FOR') })),
     })),
     each: each && readDescription(each),
+    arrange: readArrange(part(t, 'ARRANGE')),
     kept: kept && { by: String(kept[1] ?? ''), what: text(kept, 'WHAT') },
     missing: all(t, 'MISSING').map((m) => String(m[1] ?? '')),
     guessed: Boolean(part(t, 'GUESSED')),
@@ -103,7 +107,7 @@ export function guess(address: string, t: Tree): Description {
     }
     return [...by.values()];
   };
-  const base = { address, label: '', whatFor: '', fields: [] as Field[], inside: [] as Inside[], deeds: [], flows: [], missing: ['what anything here is for', 'who keeps the rules'], guessed: true };
+  const base = { address, label: '', whatFor: '', fields: [] as Field[], inside: [] as Inside[], deeds: [], flows: [], arrange: {}, missing: ['what anything here is for', 'who keeps the rules'], guessed: true };
   if (t[0] === 'GROUP') {
     const name = textOf(t, 'OF') ?? text(t, 'NAME');
     return { ...base, kind: 'GROUP', name, label: words(name), each: { ...base, kind: 'RECORD', name, label: words(name), fields: seen(t[3].filter((r) => r[0] === 'RECORD')) } };

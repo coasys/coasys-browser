@@ -28,7 +28,8 @@ into `.ad4m` (CAL-1.0, not copied into this repo). `WE_REPO=… AD4M_REPO=… sc
   `bar.tree`, `polls.tree`, `habits.tree`, `canvas.tree`, `record.tree` and `raw.tree` are written by hand.
 
 - `web/src/ad4m/`: the source for a real AD4M executor. `space.ts` answers the engine's port from what it knows and asks for what
-  is missing; `ask.ts` turns a question into AD4M's; `reader.ts` and `media.ts` are the only files that use the client (`@coasys/ad4m`, CAL-1.0).
+  is missing; `ask.ts` turns a question into AD4M's; `reader.ts` and `media.ts` are the only files that use the client (`@coasys/ad4m`, CAL-1.0),
+  and `people.ts` its way to read a literal.
 
 ### A question, and what is not answered
 
@@ -111,6 +112,25 @@ there is a chat here, or why not.
 A call (`call.ts`, `trees/call.tree`) needs a shape with the interface `call.tree` is `FOR`, and a space that can carry it: by
 signals, or by the executor when everybody is at it. The call is a record. The media is the client's own session (`media.ts`).
 
+- **What is sent** (`devices.ts`): "Muted" is said when the call was told to send nothing and has done it. If that is not sure, it says
+  so. A camera that is off is let go. The screen takes the place of the camera: a call has one picture of each person.
+- **Who is in it:** where the space carries signals, who is there now (`presence.ts`). Each page writes into the online status of its
+  agent where it is, with a number that goes up every 10 seconds; one that stands still for 35 seconds is gone. Elsewhere it is the list
+  of the record, and the call says that this list can be wrong.
+- **The end:** the last one out writes it. Whoever leaves looks on for up to a minute, so two that leave at once end it too. When
+  every page died nobody writes an end: the record stays open, and the call is not offered any more.
+
+## People
+
+A person is a node at their DID: `RECORD <did> ( OF person, NAME, PICTURE, about, DID )`. The source reads it from the public
+perspective of that agent, in the words of WE, Flux or the launcher (`ad4m/people.ts`), once, and again after five minutes when somebody
+looks. A name is what somebody says about themselves. So the DID is in the title of every name and on the person's page, and it stands
+beside the name (`ALIKE`) where two people of a space have the same one, and where somebody is called "You". Letters of other alphabets
+that look alike are not noticed. A picture comes from a language the executor has already, never from an address on the web.
+
+A shared space has a group `People`, for a session that may ask who is in it (`neighbourhood:READ`), and "Invite" on its rim: an action of
+kind `copy`, which the host copies and sends nowhere.
+
 ## The executor itself, as "This node"
 
 Once connected, the executor is one more circle at level 0. Its tree is made from the executor's own handler map
@@ -148,6 +168,12 @@ With a real executor, a throwaway one with its own data (`AD4M_WORLD` is an empt
     node scripts/measure-live.mjs                                 # a busy space of 1,000 records
     node scripts/measure.mjs --write "--case=a group=river|Observation;"
     node scripts/ad4m-world.mjs stop
+
+Separate people, two executors and a link server that carries signals between them (what is needed stands in the head of the script):
+
+    AD4M_WORLD=… AD4M_TOOLS=… AD4M_LINKS=… LINK_BUNDLE=… node scripts/people-world.mjs start
+    AD4M_WORLD=… node scripts/check-people.mjs                    # names, invitations, calls between four people
+    AD4M_WORLD=… node scripts/people-world.mjs stop
 
 The door, with AD4M's own test identity store and key holder, on this machine only (see the head of `identity-world.mjs`):
 

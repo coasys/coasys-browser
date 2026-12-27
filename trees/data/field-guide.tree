@@ -77,6 +77,7 @@ NEIGHBOURHOOD field-guide
   GROUP
     NAME Species
     OF Species
+    ICON leaf
     RECORD species-kingfisher
       commonName Kingfisher
       scientificName "Alcedo atthis"
@@ -152,6 +153,7 @@ NEIGHBOURHOOD field-guide
   GROUP
     NAME Sighting
     OF Sighting
+    ICON binoculars
     RECORD sighting-s1
       title "Kingfisher at Shapwick Heath"
       seenAt "2026-10-04T07:40"

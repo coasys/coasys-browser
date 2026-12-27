@@ -1,5 +1,6 @@
-# The bar at the top of every place: home, back, the trail, the ways to look at the place, how it works, the call; then
-# who is here, the panel with Talk and About, the node, and me. It never changes its places, and no view draws it.
+# The bar at the top of every place, as Coasys Core has it (coasys/we#880, coasys-core/app.ts): the mark, the way here with the
+# orb of the space, what can be opened of it as outlined pills, and at the right who is here, the panel, the node and me. Ours
+# is one crumb for each level. It never changes its places, and no view draws it.
 VIEW
   FORMAT 1
   NAME "Bar"
@@ -11,29 +12,22 @@ VIEW
       PROP ( NAME height, VALUE "100%" )
       PROP ( NAME width, VALUE "100%" )
       PROP ( NAME ay, VALUE "center" )
-      PROP ( NAME gap, EXPR "zoom.phone ? '50' : '100'" )
-      PROP ( NAME px, EXPR "zoom.phone ? '100' : '200'" )
+      PROP ( NAME gap, EXPR "zoom.phone ? '100' : '300'" )
+      PROP ( NAME px, EXPR "zoom.phone ? '200' : '400'" )
       we:button
-        PROP ( NAME variant, VALUE "ghost" )
-        PROP ( NAME square, VALUE true )
-        PROP ( NAME size, VALUE "sm" )
+        PROP ( NAME variant, VALUE "bare" )
         PROP ( NAME label, VALUE "Home" )
         PROP ( NAME title, VALUE "Home" )
+        PROP ( NAME data-home, VALUE true )
         ON ( EVENT click )
           DO ( CALL ( PROFILE zoom, NAME go, ARGS ( ARG 0 ) ) )
-        we:icon ( PROP ( NAME name, VALUE "house-simple" ) )
-      we:button
-        PROP ( NAME variant, VALUE "ghost" )
-        PROP ( NAME square, VALUE true )
-        PROP ( NAME size, VALUE "sm" )
-        PROP ( NAME label, VALUE "Back" )
-        PROP ( NAME title, VALUE "Back" )
-        PROP ( NAME disabled, EXPR "!zoom.back" )
-        ON ( EVENT click )
-          DO ( CALL ( PROFILE zoom, NAME back ) )
-        we:icon ( PROP ( NAME name, VALUE "caret-left" ) )
+        html:img
+          PROP ( NAME src, VALUE <brand/mark> )
+          PROP ( NAME alt, VALUE "" )
+          PROP ( NAME width, VALUE 30 )
+          PROP ( NAME height, VALUE 30 )
       we:Row
-        PROP ( NAME gap, VALUE "50" )
+        PROP ( NAME gap, VALUE "100" )
         PROP ( NAME ay, VALUE "center" )
         PROP ( NAME minWidth, VALUE "0" )
         PROP ( NAME flexShrink, VALUE 1 )
@@ -43,67 +37,87 @@ VIEW
           ITEMS <zoom/path>
           AS level
           KEY <level/key>
-          IF
-            TEST ( EXPR "index < count(zoom.path) - 1" )
-            THEN
-              IF
-                TEST ( EXPR "!zoom.phone" )
-                THEN
-                  html:button
-                    PROP ( NAME type, VALUE "button" )
-                    PROP ( NAME style, OBJECT ( ENTRY ( NAME font, VALUE "inherit" ), ENTRY ( NAME padding, VALUE "4px 5px" ), ENTRY ( NAME border, VALUE "0" ), ENTRY ( NAME background, VALUE "none" ), ENTRY ( NAME cursor, VALUE "pointer" ), ENTRY ( NAME color, VALUE "var(--we-role-text-muted)" ), ENTRY ( NAME fontWeight, VALUE "500" ), ENTRY ( NAME whiteSpace, VALUE "nowrap" ), ENTRY ( NAME overflow, VALUE "hidden" ), ENTRY ( NAME textOverflow, VALUE "ellipsis" ), ENTRY ( NAME maxWidth, VALUE "180px" ), ENTRY ( NAME flexShrink, VALUE "1" ) ) )
-                    ON ( EVENT click )
-                      DO ( CALL ( PROFILE zoom, NAME go, ARGS ( ARG <index> ) ) )
-                    TEXT <level/name>
-                  we:text ( PROP ( NAME color, VALUE "text-faint" ), TEXT "›" )
-            ELSE
-              html:span
-                PROP ( NAME data-here, VALUE true )
-                PROP ( NAME style, OBJECT ( ENTRY ( NAME fontWeight, VALUE "700" ), ENTRY ( NAME fontSize, VALUE "16px" ), ENTRY ( NAME letterSpacing, VALUE "-0.01em" ), ENTRY ( NAME padding, VALUE "0 8px 0 4px" ), ENTRY ( NAME whiteSpace, VALUE "nowrap" ), ENTRY ( NAME overflow, VALUE "hidden" ), ENTRY ( NAME textOverflow, VALUE "ellipsis" ), ENTRY ( NAME maxWidth, VALUE "340px" ) ) )
-                TEXT <level/name>
+          we:Row
+            PROP ( NAME gap, VALUE "100" )
+            PROP ( NAME ay, VALUE "center" )
+            PROP ( NAME minWidth, VALUE "0" )
+            PROP ( NAME flexShrink, EXPR "index == count(zoom.path) - 1 ? 0.2 : 1" )
+            IF
+              TEST ( EXPR "level.orb && (!zoom.phone || index == count(zoom.path) - 1)" )
+              THEN
+                html:span
+                  PROP ( NAME data-orb, VALUE true )
+                  PROP ( NAME style, OBJECT ( ENTRY ( NAME display, VALUE "inline-grid" ), ENTRY ( NAME placeItems, VALUE "center" ), ENTRY ( NAME width, VALUE "26px" ), ENTRY ( NAME height, VALUE "26px" ), ENTRY ( NAME flexShrink, VALUE "0" ), ENTRY ( NAME borderRadius, VALUE "50%" ), ENTRY ( NAME background, VALUE "conic-gradient(from 210deg, var(--we-role-accent), var(--we-role-accent-text), var(--we-role-surface-sunken), var(--we-role-accent))" ) ) )
+                  we:avatar
+                    PROP ( NAME src, VALUE <level/picture> )
+                    PROP ( NAME hash, VALUE <level/hash> )
+                    PROP ( NAME shape, VALUE "circle" )
+                    PROP ( NAME size, VALUE "22px" )
+                    PROP ( NAME style, OBJECT ( ENTRY ( NAME --we-avatar-size, VALUE "22px" ) ) )
+            IF
+              TEST ( EXPR "index < count(zoom.path) - 1" )
+              THEN
+                IF
+                  TEST ( EXPR "!zoom.phone" )
+                  THEN
+                    html:button
+                      PROP ( NAME type, VALUE "button" )
+                      PROP ( NAME style, OBJECT ( ENTRY ( NAME font, VALUE "inherit" ), ENTRY ( NAME fontSize, VALUE "15px" ), ENTRY ( NAME fontWeight, VALUE "600" ), ENTRY ( NAME padding, VALUE "6px 6px" ), ENTRY ( NAME border, VALUE "0" ), ENTRY ( NAME background, VALUE "none" ), ENTRY ( NAME cursor, VALUE "pointer" ), ENTRY ( NAME color, VALUE "var(--we-role-text)" ), ENTRY ( NAME whiteSpace, VALUE "nowrap" ), ENTRY ( NAME overflow, VALUE "hidden" ), ENTRY ( NAME textOverflow, VALUE "ellipsis" ), ENTRY ( NAME maxWidth, VALUE "190px" ), ENTRY ( NAME minWidth, VALUE "0" ), ENTRY ( NAME flexShrink, VALUE "1" ) ) )
+                      ON ( EVENT click )
+                        DO ( CALL ( PROFILE zoom, NAME go, ARGS ( ARG <index> ) ) )
+                      TEXT <level/name>
+                    we:text ( PROP ( NAME color, VALUE "text-faint" ), TEXT "›" )
+              ELSE
+                html:span
+                  PROP ( NAME data-here, VALUE true )
+                  PROP ( NAME style, OBJECT ( ENTRY ( NAME fontWeight, VALUE "600" ), ENTRY ( NAME fontSize, VALUE "15px" ), ENTRY ( NAME padding, VALUE "0 6px" ), ENTRY ( NAME whiteSpace, VALUE "nowrap" ), ENTRY ( NAME overflow, VALUE "hidden" ), ENTRY ( NAME textOverflow, VALUE "ellipsis" ), ENTRY ( NAME maxWidth, VALUE "340px" ) ) )
+                  TEXT <level/name>
       IF
-        TEST ( EXPR "!zoom.phone" )
+        TEST ( EXPR "zoom.dna" )
         THEN
-          IF
-            TEST ( EXPR "count(zoom.modes) > 1" )
-            THEN
-              EACH
-                ITEMS <zoom/modes>
-                AS mode
-                KEY <mode/id>
-                we:button
-                  PROP ( NAME variant, EXPR "mode.id == zoom.mode ? 'solid' : 'outline'" )
-                  PROP ( NAME tone, VALUE "neutral" )
-                  PROP ( NAME size, VALUE "sm" )
-                  PROP ( NAME pressed, EXPR "mode.id == zoom.mode" )
-                  PROP ( NAME data-mode, VALUE <mode/id> )
-                  ON ( EVENT click )
-                    DO ( CALL ( PROFILE zoom, NAME show, ARGS ( ARG <mode/id> ) ) )
-                  TEXT <mode/label>
-          IF
-            TEST ( EXPR "zoom.dna" )
-            THEN
+          we:button
+            PROP ( NAME variant, VALUE "outline" )
+            PROP ( NAME data-dna, VALUE true )
+            PROP ( NAME label, VALUE "DNA" )
+            PROP ( NAME title, VALUE "What can be here, and what it means" )
+            ON ( EVENT click )
+              DO ( CALL ( PROFILE zoom, NAME dna ) )
+            we:icon ( PROP ( NAME name, VALUE "dna" ) )
+            IF
+              TEST ( EXPR "!zoom.phone" )
+              THEN
+                we:text ( TEXT "DNA" )
+      IF
+        TEST ( EXPR "!zoom.phone && count(zoom.modes) > 1" )
+        THEN
+          we:Row
+            PROP ( NAME data-modes, VALUE true )
+            PROP ( NAME gap, VALUE "50" )
+            PROP ( NAME ay, VALUE "center" )
+            EACH
+              ITEMS <zoom/modes>
+              AS mode
+              KEY <mode/id>
               we:button
-                PROP ( NAME variant, VALUE "outline" )
-                PROP ( NAME size, VALUE "sm" )
-                PROP ( NAME data-dna, VALUE true )
-                PROP ( NAME title, VALUE "What can be here, and what it means" )
+                PROP ( NAME variant, EXPR "mode.id == zoom.mode ? 'soft' : 'outline'" )
+                PROP ( NAME tone, VALUE "neutral" )
+                PROP ( NAME pressed, EXPR "mode.id == zoom.mode" )
+                PROP ( NAME data-mode, VALUE <mode/id> )
                 ON ( EVENT click )
-                  DO ( CALL ( PROFILE zoom, NAME dna ) )
-                we:icon ( PROP ( NAME name, VALUE "dna" ) )
-                we:text ( TEXT "How it works" )
+                  DO ( CALL ( PROFILE zoom, NAME show, ARGS ( ARG <mode/id> ) ) )
+                we:icon ( PROP ( NAME name, VALUE <mode/icon> ) )
+                we:text ( TEXT <mode/label> )
       IF
         TEST ( EXPR "zoom.call" )
         THEN
           we:button
             PROP ( NAME variant, VALUE "outline" )
-            PROP ( NAME size, VALUE "sm" )
             PROP ( NAME data-call, VALUE true )
             PROP ( NAME title, VALUE <zoom/callWhy> )
-            PROP ( NAME styles, EXPR "zoom.call && zoom.call.live ? { borderRadius: '99px', boxShadow: '0 0 0 2px var(--we-role-sun), 0 0 0 5px color-mix(in oklab, var(--we-role-sun) 28%, transparent)' } : {}" )
+            PROP ( NAME styles, EXPR "zoom.call && zoom.call.live ? { borderRadius: '99px', boxShadow: '0 0 0 2px var(--we-role-accent), 0 0 18px color-mix(in oklab, var(--we-role-accent) 55%, transparent)' } : {}" )
             ON ( EVENT click )
               DO ( CALL ( PROFILE zoom, NAME call ) )
-            we:icon ( PROP ( NAME name, VALUE "headphones" ) )
+            we:icon ( PROP ( NAME name, VALUE "phone" ) )
             we:text ( TEXT ( EXPR "zoom.call ? zoom.call.label : 'Call'" ) )
       we:Row ( PROP ( NAME flex, VALUE "1" ) )
       IF
@@ -111,62 +125,67 @@ VIEW
         THEN
           we:Row
             PROP ( NAME data-faces, VALUE true )
+            PROP ( NAME ay, VALUE "center" )
             EACH
               ITEMS <zoom/faces>
               AS who
               html:span
                 PROP ( NAME title, VALUE <who/name> )
-                PROP ( NAME style, OBJECT ( ENTRY ( NAME width, VALUE "26px" ), ENTRY ( NAME height, VALUE "26px" ), ENTRY ( NAME marginLeft, VALUE "-6px" ), ENTRY ( NAME borderRadius, VALUE "50%" ), ENTRY ( NAME border, EXPR "`2px solid var(--we-role-place-${who.tint})`" ), ENTRY ( NAME background, EXPR "who.picture ? `center / cover url(${who.picture})` : 'var(--we-role-surface-raised)'" ), ENTRY ( NAME display, VALUE "inline-grid" ), ENTRY ( NAME placeItems, VALUE "center" ), ENTRY ( NAME fontSize, VALUE "11px" ), ENTRY ( NAME fontWeight, VALUE "700" ), ENTRY ( NAME boxSizing, VALUE "border-box" ) ) )
+                PROP ( NAME style, OBJECT ( ENTRY ( NAME width, VALUE "28px" ), ENTRY ( NAME height, VALUE "28px" ), ENTRY ( NAME marginLeft, VALUE "-6px" ), ENTRY ( NAME borderRadius, VALUE "50%" ), ENTRY ( NAME border, EXPR "`2px solid var(--we-role-place-${who.tint})`" ), ENTRY ( NAME background, EXPR "who.picture ? `center / cover url(${who.picture})` : 'var(--we-role-surface-raised)'" ), ENTRY ( NAME display, VALUE "inline-grid" ), ENTRY ( NAME placeItems, VALUE "center" ), ENTRY ( NAME fontSize, VALUE "11px" ), ENTRY ( NAME fontWeight, VALUE "700" ), ENTRY ( NAME boxSizing, VALUE "border-box" ) ) )
                 TEXT <who/initial>
             IF
               TEST ( EXPR "zoom.more > 0" )
               THEN
                 we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME styles, OBJECT ( ENTRY ( NAME marginLeft, VALUE "6px" ), ENTRY ( NAME alignSelf, VALUE "center" ) ) ), TEXT ( EXPR "`+${zoom.more}`" ) )
-      IF
-        TEST ( EXPR "zoom.talk" )
-        THEN
-          we:button
-            PROP ( NAME variant, EXPR "zoom.talking ? 'soft' : 'ghost'" )
-            PROP ( NAME square, VALUE true )
-            PROP ( NAME size, VALUE "sm" )
-            PROP ( NAME label, VALUE "Talk" )
-            PROP ( NAME title, VALUE "Talk" )
-            PROP ( NAME data-talk, VALUE true )
-            PROP ( NAME pressed, EXPR "zoom.talking" )
-            ON ( EVENT click )
-              DO ( CALL ( PROFILE zoom, NAME talk ) )
-            we:icon ( PROP ( NAME name, VALUE "chat-circle" ) )
-      IF
-        TEST ( EXPR "zoom.place" )
-        THEN
-          we:button
-            PROP ( NAME variant, EXPR "zoom.about ? 'soft' : 'ghost'" )
-            PROP ( NAME square, VALUE true )
-            PROP ( NAME size, VALUE "sm" )
-            PROP ( NAME label, VALUE "About this place" )
-            PROP ( NAME title, VALUE "About this place" )
-            PROP ( NAME data-about, VALUE true )
-            PROP ( NAME pressed, EXPR "zoom.about" )
-            ON ( EVENT click )
-              DO ( CALL ( PROFILE zoom, NAME about ) )
-            we:icon ( PROP ( NAME name, VALUE "sidebar-simple" ) )
-      we:button
-        PROP ( NAME variant, EXPR "zoom.node ? 'soft' : 'ghost'" )
-        PROP ( NAME square, VALUE true )
-        PROP ( NAME size, VALUE "sm" )
-        PROP ( NAME label, VALUE "The node" )
-        PROP ( NAME title, VALUE "The node" )
-        PROP ( NAME data-node, VALUE true )
-        PROP ( NAME pressed, EXPR "zoom.node" )
-        ON ( EVENT click )
-          DO ( CALL ( PROFILE zoom, NAME node ) )
-        we:icon ( PROP ( NAME name, VALUE "hard-drives" ) )
-      html:button
-        PROP ( NAME type, VALUE "button" )
-        PROP ( NAME data-me, VALUE true )
-        PROP ( NAME title, VALUE "Me, and how the browser looks" )
-        PROP ( NAME aria-label, VALUE "Me, and how the browser looks" )
-        PROP ( NAME style, OBJECT ( ENTRY ( NAME width, VALUE "30px" ), ENTRY ( NAME height, VALUE "30px" ), ENTRY ( NAME flexShrink, VALUE "0" ), ENTRY ( NAME padding, VALUE "0" ), ENTRY ( NAME borderRadius, VALUE "50%" ), ENTRY ( NAME border, VALUE "2px solid var(--we-role-text)" ), ENTRY ( NAME background, EXPR "zoom.me.picture ? `center / cover url(${zoom.me.picture})` : 'var(--we-role-surface-raised)'" ), ENTRY ( NAME color, VALUE "var(--we-role-text)" ), ENTRY ( NAME font, VALUE "700 12px var(--we-font-family)" ), ENTRY ( NAME cursor, VALUE "pointer" ) ) )
-        ON ( EVENT click )
-          DO ( CALL ( PROFILE zoom, NAME me ) )
-        TEXT <zoom/me/initial>
+      we:Row
+        PROP ( NAME gap, VALUE "50" )
+        PROP ( NAME ay, VALUE "center" )
+        IF
+          TEST ( EXPR "zoom.talk" )
+          THEN
+            we:button
+              PROP ( NAME variant, EXPR "zoom.talking ? 'soft' : 'ghost'" )
+              PROP ( NAME square, VALUE true )
+              PROP ( NAME label, VALUE "Talk" )
+              PROP ( NAME title, VALUE "Talk" )
+              PROP ( NAME data-talk, VALUE true )
+              PROP ( NAME pressed, EXPR "zoom.talking" )
+              ON ( EVENT click )
+                DO ( CALL ( PROFILE zoom, NAME talk ) )
+              we:icon ( PROP ( NAME name, VALUE "chat-circle" ) )
+        IF
+          TEST ( EXPR "zoom.place" )
+          THEN
+            we:button
+              PROP ( NAME variant, EXPR "zoom.about ? 'soft' : 'ghost'" )
+              PROP ( NAME square, VALUE true )
+              PROP ( NAME label, VALUE "About this place" )
+              PROP ( NAME title, VALUE "About this place" )
+              PROP ( NAME data-about, VALUE true )
+              PROP ( NAME pressed, EXPR "zoom.about" )
+              ON ( EVENT click )
+                DO ( CALL ( PROFILE zoom, NAME about ) )
+              we:icon ( PROP ( NAME name, VALUE "sidebar-simple" ) )
+        we:button
+          PROP ( NAME variant, EXPR "zoom.node ? 'soft' : 'ghost'" )
+          PROP ( NAME square, VALUE true )
+          PROP ( NAME label, VALUE "Settings: the node that carries your places" )
+          PROP ( NAME title, VALUE "Settings: the node that carries your places" )
+          PROP ( NAME data-node, VALUE true )
+          PROP ( NAME pressed, EXPR "zoom.node" )
+          ON ( EVENT click )
+            DO ( CALL ( PROFILE zoom, NAME node ) )
+          we:icon ( PROP ( NAME name, VALUE "gear" ) )
+        html:button
+          PROP ( NAME type, VALUE "button" )
+          PROP ( NAME data-me, VALUE true )
+          PROP ( NAME title, VALUE "Me, and how the browser looks" )
+          PROP ( NAME aria-label, VALUE "Me, and how the browser looks" )
+          PROP ( NAME style, OBJECT ( ENTRY ( NAME width, VALUE "34px" ), ENTRY ( NAME height, VALUE "34px" ), ENTRY ( NAME marginLeft, VALUE "4px" ), ENTRY ( NAME flexShrink, VALUE "0" ), ENTRY ( NAME padding, VALUE "0" ), ENTRY ( NAME borderRadius, VALUE "50%" ), ENTRY ( NAME border, VALUE "1.5px solid var(--we-role-text-muted)" ), ENTRY ( NAME background, VALUE "var(--we-role-surface-raised)" ), ENTRY ( NAME display, VALUE "grid" ), ENTRY ( NAME placeItems, VALUE "center" ), ENTRY ( NAME color, VALUE "var(--we-role-text)" ), ENTRY ( NAME font, VALUE "700 13px var(--we-type-body-family, var(--we-font-family))" ), ENTRY ( NAME cursor, VALUE "pointer" ) ) )
+          ON ( EVENT click )
+            DO ( CALL ( PROFILE zoom, NAME me ) )
+          we:avatar
+            PROP ( NAME src, VALUE <zoom/me/picture> )
+            PROP ( NAME hash, EXPR "zoom.me.did ? zoom.me.did : 'me'" )
+            PROP ( NAME shape, VALUE "circle" )
+            PROP ( NAME size, VALUE "31px" )

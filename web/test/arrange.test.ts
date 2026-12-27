@@ -41,8 +41,9 @@ test('one more at the end stands where the next one who comes in finds it', () =
   const mixed = (n: number): Item[] => things(n).map((i, k) => (k % 5 === 2 ? { ...i, by: undefined } : i));
   const [one, all] = [arrange(mixed(22)), arrange(mixed(23))];
   assert.equal(one.step, all.step);
-  const live = arrange(mixed(23), { was: parts(one.links), step: one.step });
-  assert.deepEqual(places(live.links), places(all.links));
+  const live = arrange(mixed(23), { was: parts(one.links), same: true, step: one.step });
+  const round = (l: Link[]) => l.map((x) => [x.child, x.x.toFixed(9), x.y.toFixed(9)]);
+  assert.deepEqual(round(live.links), round(all.links));
   assert.deepEqual(tidied(live.links, all, () => false), [], 'so there is nothing to tidy up');
 });
 

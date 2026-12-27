@@ -16,7 +16,7 @@ const VIEWS = ['ported/coasys', 'ported/tool-library', 'ported/field-guide', 'po
 const FRAGMENTS = names('fragments/');
 /** Views a node could bring for things of its own. */
 const NODES = names('node/');
-const THEMES = ['dusk', 'day', 'glow', 'moss', 'workshop'];
+const THEMES = ['glow-dark', 'glow-light', 'glow', 'moss', 'workshop'];
 
 export class Shown extends Levels implements World {
   readonly disturb = disturb;

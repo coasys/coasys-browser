@@ -20,7 +20,8 @@ import { door } from './ad4m/door';
 import type { Ad4mSpaces } from './ad4m/spaces';
 import { traffic, trial } from './ad4m/reader';
 import { calibrate, motions, screenInterval, stats } from './meter';
-import { Ground, Hints, Horizon, Mine, Rail, sizes } from './chrome';
+import { Hints, Horizon, Mine, Rail, sizes } from './chrome';
+import { Ground } from './ground';
 import { allowed, arranging, el, Panel } from './panel';
 import { tintOf } from './look';
 import { hueOf, plainly } from './names';
@@ -48,7 +49,7 @@ const world = await Shown.load(num('copies', 0), q.get('cards') !== '0');
 addPort(MACHINES[0], new MachineSource(CHECKS && q.has('machine') ? fakeMachine() : undefined, () => pokeAll(MACHINES[0])));
 const look = new Look((id) => world.theme(id));
 const shown: World = q.get('scene') === 'hand' ? handWorld(num('copies', 7), num('nodes', 300)) : world;
-const ground = new Ground();
+const ground = new Ground(world);
 const top = el('div', 'bar');
 const stage = el('div', 'stage');
 /** What a flight cost, for the measurement. */
@@ -92,10 +93,10 @@ const plane = new Plane(stage, shown, {
   previewCap: num('previews', 10),
   forceLive: q.has('live') ? num('live', 1) : undefined,
   layers: (q.get('layers') as 'always') ?? 'always',
-  nav: () => (phone() ? 44 : 48),
+  nav: () => (phone() ? 52 : 60),
   side: (id) => (!phone() && docked(id) ? wide() : 0),
   // The same on every level: so that nothing changes its size on the way.
-  edges: () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : innerWidth < 1100 ? { left: 24, right: 24, top: 52, bottom: 92 } : { left: 136, right: 136, top: 52, bottom: 92 }),
+  edges: () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : innerWidth < 1100 ? { left: 24, right: 24, top: 46, bottom: 86 } : { left: 136, right: 136, top: 46, bottom: 86 }),
 });
 const dock = el('aside', 'dock');
 const tabs = el('div', 'tabs');
@@ -184,7 +185,7 @@ const beside = (): void => {
   shut.onclick = () => open('');
   tabs.replaceChildren(...(now && side.offers(id) ? [tab('talk', 'Talk')] : []), ...(now && world.panel(id) ? [tab('about', 'About')] : []), shut);
   tray!.look();
-  ground.look(id === world.root);
+  ground.look(plane.currentPath, shown === world);
   horizon.look(shown === world);
   rail.look(level);
   hints.look(id === world.root, shown === world && (level || id === world.root) && !phone() && !now);
@@ -211,6 +212,13 @@ world.press = (path) => { plane.chosen = path[path.length - 1]; world.touch(plan
 world.onGone = (id) => void (plane.current === id && plane.out());
 world.onRefused = (id, values, params) => hands.keep(id, values, params);
 addEventListener('pagehide', () => world.close());
+// Back and forward as in any browser. Where somebody writes the keys are for the text.
+addEventListener('keydown', (e) => {
+  if (!e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.composedPath().some((n) => n instanceof HTMLElement && (/^(input|textarea)$/i.test(n.tagName) || n.isContentEditable))) return;
+  e.preventDefault();
+  void visit(at + (e.key === 'ArrowLeft' ? -1 : 1));
+});
+addEventListener('mouseup', (e) => { if (e.button === 3 || e.button === 4) e.preventDefault(), void visit(at + (e.button === 3 ? -1 : 1)); });
 
 /** Who I am: as a space that knows me says it, or as the node does. */
 const me = (): { name: string; did: string; hue: number; picture?: string } => {
@@ -257,7 +265,7 @@ function tell(): void {
   const id = plane.current;
   const c = plane.counts();
   bar.session.provide('zoom', {
-    path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()) })),
+    path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()), orb: shown === world && world.isSpace(level), picture: shown === world ? (world.label(level).picture ?? '') : '', hash: level })),
     call: shown === world ? calls.button(world.at(id)) : null,
     callWhy: calls.why,
     dna: shown === world && id !== world.node && world.wordOf(id) !== undefined && !world.page(id),
@@ -286,6 +294,7 @@ plane.listeners.path.add((path) => {
   tell();
 });
 plane.listeners.states.add(tell);
+plane.listeners.bound.add((path) => ground.look(path, shown === world));
 // `?hold=0`: views change while the camera moves, to measure what that costs.
 if (q.get('hold') !== '0') plane.listeners.moving.add(hold);
 plane.listeners.motion.add((m) => {

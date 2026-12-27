@@ -15,7 +15,8 @@
  *   the camera is still.
  */
 import { type Field, fieldOf } from './arrange';
-import { SHAPES, tintOf } from './look';
+import { icon } from './icon';
+import { tintOf } from './look';
 
 export interface Link {
   child: string;
@@ -45,9 +46,9 @@ export interface Label {
   kids?: { n?: number; beside: boolean; more: number };
   /** What it is drawn as. */
   form?: 'card' | 'disc' | 'field';
-  /** Its kind as a word and as a shape, how far it is, who made it and when, and its next text. */
+  /** Its kind as a word and as an icon, how far it is, who made it and when, and its next text. */
   word?: string;
-  shape?: number;
+  icon?: string;
   state?: string;
   by?: { name: string; hue: number; picture?: string };
   when?: string;
@@ -76,6 +77,8 @@ export interface World {
   label(id: string): Label;
   /** Lines between the children of a level, by their ids. */
   lines?(id: string): [string, string][];
+  /** They go down and across. */
+  elbows?(id: string): boolean;
   /** What belongs to a child goes beside it, or into it. */
   toggle?(level: string, id: string): void;
   /** What hangs on a child, and goes where it goes. */
@@ -193,7 +196,7 @@ export class Plane {
   private mountQueue: string[] = [];
   private mountTimer = 0;
   private motion?: { from: string; to: string; frames: number[]; last: number };
-  readonly listeners = { path: new Set<(path: string[]) => void>(), motion: new Set<(m: Motion) => void>(), states: new Set<() => void>(), moving: new Set<(on: boolean) => void>() };
+  readonly listeners = { path: new Set<(path: string[]) => void>(), motion: new Set<(m: Motion) => void>(), states: new Set<() => void>(), moving: new Set<(on: boolean) => void>(), /** The way the camera starts to. */ bound: new Set<(path: string[]) => void>() };
   private resize: ResizeObserver;
   /**
    * The camera's transform, held by a paused Web Animation instead of `style.transform`. A change of the
@@ -516,23 +519,26 @@ export class Plane {
     }
     if (f.back) this.behind(f);
     this.bud(f, label);
-    if (f.picture !== label.picture) {
-      f.picture = label.picture;
-      f.el.toggleAttribute('data-picture', Boolean(label.picture));
-      f.el.style.setProperty('--picture', label.picture ? `url(${JSON.stringify(label.picture)})` : '');
+    const orb = label.look === 'ring' || label.look === 'closed' ? (label.picture ?? '') : undefined;
+    if (f.picture !== orb) {
+      f.picture = orb;
+      const face = document.createElement('we-avatar');
+      face.setAttribute('shape', 'circle');
+      face.setAttribute('hash', f.id.replace(/~\d+$/, ''));
+      if (orb) face.setAttribute('src', orb);
+      f.el.children[0].replaceChildren(...(orb === undefined ? [] : [face]));
     }
     const cap = f.el.children[1] as HTMLElement;
-    const text = JSON.stringify([label.name, label.kind, label.line, label.word, label.shape, label.state, label.when, label.by, label.body, label.said, label.glow, label.kids?.n, f.form]);
+    const text = JSON.stringify([label.name, label.kind, label.line, label.word, label.icon, label.state, label.when, label.by, label.body, label.said, label.glow, label.kids?.n, f.form]);
     if (cap.dataset.text === text) return;
     cap.dataset.text = text;
     const make = (tag: string, cls: string, words = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = words; return e; };
-    const shape = () => { const e = make('i', 'shape'); if (label.shape !== undefined) e.dataset.shape = SHAPES[label.shape]; return e; };
     const name = make('b', 't', label.name);
     name.title = label.name;
     const said = label.said ? [make('span', 'told', label.said)] : [];
     if (f.form === 'card') {
       const k = make('span', 'k');
-      k.append(shape(), make('em', '', label.word ?? label.kind ?? ''));
+      k.append(icon(label.icon), make('em', '', label.word ?? label.kind ?? ''));
       const m = make('span', 'm');
       if (label.tone === 'refused' || label.tone === 'sending') m.append(make('span', 'why', label.kind));
       else {
@@ -545,7 +551,7 @@ export class Plane {
     } else if (f.form === 'field') cap.replaceChildren(make('span', 'k', label.tone === 'empty' ? '' : (label.kind ?? '')), name);
     else {
       const line = make('span', 'line');
-      if (label.shape !== undefined) line.append(shape());
+      if (label.icon !== undefined) line.append(icon(label.icon));
       line.append(make('em', '', label.line ?? label.kind ?? ''));
       const waits: HTMLElement[] = [];
       if (label.waits) {
@@ -659,10 +665,10 @@ export class Plane {
       spots.push(e);
     }
     spots.forEach((e, i) => {
-      // Along the rim, from the upper right down.
-      const a = -1.12 + i * 0.29;
-      e.style.setProperty('--x', (Math.cos(a) / 2).toFixed(4));
-      e.style.setProperty('--y', (Math.sin(a) / 2).toFixed(4));
+      // Along the rim of the orb, from the upper right down.
+      const a = -1.12 + i * 0.4;
+      e.style.setProperty('--x', (Math.cos(a) * 0.34).toFixed(4));
+      e.style.setProperty('--y', (Math.sin(a) * 0.34 - 0.16).toFixed(4));
       box.append(e);
     });
     f.el.append(box);
@@ -688,6 +694,7 @@ export class Plane {
     const held = this.shift;
     const at = new Map(this.world.links(this.current).map((l) => [l.child, held?.own.has(l.child) ? { ...l, x: l.x + held.x, y: l.y + held.y } : l]));
     const p = (n: number) => n.toFixed(4);
+    const elbows = this.world.elbows?.(this.current);
     for (const [a, b] of lines) {
       const [from, to] = [at.get(a), at.get(b)];
       if (!from || !to) continue;
@@ -697,6 +704,14 @@ export class Plane {
       const across = Math.abs(dy) < hf + ht + 14 / this.d;
       const [x0, y0, x1, y1] = across ? [from.x + (Math.sign(dx) * from.d) / 2, from.y, to.x - (Math.sign(dx) * to.d) / 2, to.y] : [from.x, from.y + Math.sign(dy) * hf, to.x, to.y - Math.sign(dy) * ht];
       const [mx, my] = [(x0 + x1) / 2, (y0 + y1) / 2];
+      if (elbows && !across) {
+        // Down from the parent, along the same rail for all of its row, and down to each.
+        const rail = from.y + Math.sign(dy) * (hf + 22 / this.d);
+        const turn = Math.min(8 / this.d, Math.abs(x1 - x0) / 2, Math.abs(y1 - rail)) || 0;
+        const [sx, sy] = [Math.sign(x1 - x0), Math.sign(dy)];
+        by.set(a, `${by.get(a) ?? ''}M${p(x0)} ${p(y0)}V${p(rail)}${turn ? `H${p(x1 - sx * turn)}Q${p(x1)} ${p(rail)} ${p(x1)} ${p(rail + sy * turn)}` : ''}V${p(y1)}`);
+        continue;
+      }
       by.set(a, `${by.get(a) ?? ''}M${p(x0)} ${p(y0)}C${across ? `${p(mx)} ${p(y0)} ${p(mx)} ${p(y1)}` : `${p(x0)} ${p(my)} ${p(x1)} ${p(my)}`} ${p(x1)} ${p(y1)}`);
     }
     const paths = [...by].map(([a, d]) => `<path data-tint="${tintOf(this.world.label(a).hue)}" d="${d}"/>`);
@@ -718,18 +733,18 @@ export class Plane {
     this.sheet.style.zIndex = this.middle.style.zIndex = String(2 * this.path.length + 1);
     if (sheet) {
       const label = this.world.label(this.current);
-      const now = JSON.stringify([sheet, label.name, label.word, label.state, label.shape, this.d]);
+      const now = JSON.stringify([sheet, label.name, label.word, label.state, label.icon, this.d]);
       if (now !== this.sheet.dataset.now) {
         this.sheet.dataset.now = now;
         this.sheet.dataset.tint = tintOf(label.hue);
         this.sheet.style.cssText += `;left:${sheet.x * this.d}px;top:${sheet.y * this.d}px;width:${sheet.w * this.d}px;height:${sheet.h * this.d}px`;
-        this.sheet.innerHTML = '<span class="k"><i class="shape"></i><em></em><span class="st"></span></span><b></b>';
+        this.sheet.innerHTML = '<span class="k"><em></em><span class="st"></span></span><b></b>';
         this.sheet.querySelector('em')!.textContent = label.word ?? label.kind ?? '';
         this.sheet.querySelector('b')!.textContent = label.name;
-        const [state, shape] = [this.sheet.querySelector<HTMLElement>('.st')!, this.sheet.querySelector<HTMLElement>('.shape')!];
+        this.sheet.querySelector('.k')!.prepend(icon(label.icon));
+        const state = this.sheet.querySelector<HTMLElement>('.st')!;
         state.textContent = label.state ?? '';
         state.hidden = !label.state;
-        shape.dataset.shape = SHAPES[label.shape ?? 0];
       }
     }
     const me = this.world.hearth?.(this.current);
@@ -983,6 +998,7 @@ export class Plane {
     const to = path[path.length - 1];
     // Where it is now. The data may put it elsewhere while the camera is on its way to here.
     const at = this.place(path);
+    for (const fn of this.listeners.bound) fn(path);
     // The view one flies to is seen on the way.
     this.frames.get(path.join('/'))?.el.classList.add('bound');
     this.frames.get(this.path.join('/'))?.el.classList.add('bound');

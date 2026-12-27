@@ -26,6 +26,8 @@ export interface Ask {
   send(values: Record<string, unknown>): string | undefined;
   /** It makes something new: when that is sent the camera goes back to where the new one will be. */
   makes?: boolean;
+  /** It does something, and does not write a field: it is sent also with what was there from the start. */
+  does?: boolean;
 }
 /** What can be picked, as far as it was asked for, and how many there are. */
 export interface Picks { list: { value: string; label: string }[]; total: number }
@@ -157,7 +159,7 @@ export class Hands {
     if (p.options.length && p.many) {
       const chosen = new Set([had].flat().filter((v) => v !== '').map(String));
       const row = el('div', 'picks');
-      const go = el('button', 'go', at.step + 1 < at.ask.params.length ? 'Next' : 'Keep');
+      const go = el('button', 'go', at.step + 1 < at.ask.params.length ? 'Next' : at.ask.does ? at.ask.title : 'Keep');
       go.type = 'button';
       go.onclick = () => next([...chosen]);
       for (const o of p.options) {
@@ -245,7 +247,7 @@ export class Hands {
         next(value());
       };
       note.textContent = p.hint || (p.many ? 'one per line, Shift+Enter for the next' : '');
-      const go = el('button', 'go', at.step + 1 < at.ask.params.length ? 'Next' : 'Keep');
+      const go = el('button', 'go', at.step + 1 < at.ask.params.length ? 'Next' : at.ask.does ? at.ask.title : 'Keep');
       go.type = 'button';
       go.onclick = () => next(value());
       box.replaceChildren(head, field, note, go);
@@ -293,7 +295,7 @@ export class Hands {
   private finish(values: Record<string, unknown>): void {
     const { ask, box } = this.open!;
     // Nothing changed: nothing is sent.
-    if (ask.params.length && !ask.makes && !ask.confirm && !ask.secret && ask.params.every((p) => same(values[p.name], ask.now[p.name]))) return this.leave();
+    if (ask.params.length && !ask.makes && !ask.does && !ask.confirm && !ask.secret && ask.params.every((p) => same(values[p.name], ask.now[p.name]))) return this.leave();
     const no = ask.send(values);
     if (no) {
       // Known at once: the values stay, and it is said where it was asked.

@@ -179,7 +179,10 @@ export class Node {
     this.access = { url: `http://127.0.0.1:${port}`, token: randomBytes(32).toString('hex') };
     this.tell(this.state);
     const { data, config, logs } = this.folder;
-    const args = ['run', '--port', String(port), '--localhost', 'true', '--app-data-path', data, '--universe', this.universe, '--config', config, '--log-dir', path.join(logs, 'node'), '--watch-stdin', 'true', '--custody-channel', 'true', '--run-dapp-server', 'false', ...(this.holochain ? ['--connect-holochain', 'true'] : ['--run-holochain', 'false'])];
+    // Holochain's own doors: the usual ones belong to whatever other node runs here.
+    const doors = [];
+    for (let i = 0; doors.length < 2 && i < 40; i++) { const p = some(); if (p !== port && !doors.includes(p) && (await free(p))) doors.push(p); }
+    const args = ['run', '--port', String(port), '--hc-admin-port', String(doors[0]), '--hc-app-port', String(doors[1]), '--localhost', 'true', '--app-data-path', data, '--universe', this.universe, '--config', config, '--log-dir', path.join(logs, 'node'), '--watch-stdin', 'true', '--custody-channel', 'true', '--run-dapp-server', 'false', ...(this.holochain ? ['--connect-holochain', 'true'] : ['--run-holochain', 'false'])];
     const proc = (this.#proc = spawn(this.bin, args, { detached: true, stdio: ['pipe', 'pipe', 'pipe'], env: executorSpawnEnv(env, this.access.token), cwd: this.folder.root }));
     const at = Date.now();
     const [log, tail, done] = [this.#log, this.#tail, outputClosed(proc)];
@@ -190,6 +193,9 @@ export class Node {
     proc.on('error', (e) => (failed = e));
     let up = false;
     proc.on('exit', (code, signal) => {
+      // It can fall over in its last moment, after all was closed and it wrote how it ends: then that counts.
+      const meant = signal && /Graceful shutdown complete, exiting with (\d+)/.exec(this.lines(4).join('\n'));
+      if (meant) log?.host('warn', `the node's process ended with ${signal} after it had closed everything`), ([code, signal] = [Number(meant[1]), null]);
       const next = afterExecutorExit({ current: this.#proc === proc, quitting: false, appUp: up, startedAt: at, code, signal }, this.#backoff);
       if (signal) log?.host('warn', `the node's process ended with ${signal}`);
       if (['stopped', 'leave'].includes(next.action)) return;

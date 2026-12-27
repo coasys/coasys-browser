@@ -175,7 +175,7 @@ export class NodeSource implements PageSource {
     if (action[0] !== 'EMIT' || op?.[0] !== 'OP' || op[1] !== 'act') return refusal('not-supported', 'this node takes EMIT ( OP act ( ARG address, ARG action, ARG values ) )');
     const [address, name] = [String(op[3][0]?.[1] ?? ''), String(op[3][1]?.[1] ?? '')];
     const values: Row = {};
-    for (const entry of op[3][2]?.[3][0]?.[3] ?? []) values[String(entry[3][0][1])] = entry[3][1]?.[1];
+    for (const entry of op[3][2]?.[3][0]?.[3] ?? []) values[String(entry[3][0][1])] = entry[3][1]?.[0] === 'LIST' ? entry[3][1][3].map((v) => v[1]) : entry[3][1]?.[1];
     const [nounName, id] = address.split(/\/(.*)/s);
     const noun = this.nouns.get(nounName);
     const row = id === undefined ? undefined : noun && this.rows(noun)?.find((r) => this.idOf(noun, r) === id);

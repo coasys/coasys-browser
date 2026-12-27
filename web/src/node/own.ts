@@ -123,7 +123,10 @@ async function ai(o: Own): Promise<Row> {
 }
 /** The download has an end nobody waits for in a form: how it goes stands in the thing itself. */
 async function install(o: Own, values: Row): Promise<unknown> {
-  const services = [values.services ?? []].flat().map(String).filter(Boolean);
+  const wanted = [values.services ?? []].flat().map(String).filter(Boolean);
+  // The executor sets up what it is told and nothing else: what is here already is told again, or it would go.
+  const here = ((await o.rpc.call('ai.localStatus')) as Status).models.map((m) => m.service);
+  const services = wanted.length ? [...new Set([...here, ...wanted])] : [];
   o.kept.delete('problem');
   o.kept.delete('progress');
   const { id, answer } = o.rpc.begin('ai.localInstall', services.length ? { services } : {});
@@ -203,8 +206,9 @@ export function heard(o: Own, type: string, payload: Row): string | undefined {
     if (p.phase === 'done') o.kept.delete('problem');
     return 'LocalAi';
   }
-  if (type !== 'exception-occurred' || typeof payload.addon !== 'string' || !/capabilit/i.test(String(payload.type))) return undefined;
-  const a = JSON.parse(payload.addon) as Asked;
+  const e = (payload.exception ?? {}) as Row;
+  if (type !== 'exception-occurred' || typeof e.addon !== 'string' || e.type !== 'CAPABILITY_REQUESTED') return undefined;
+  const a = JSON.parse(e.addon) as Asked;
   if (a?.requestId && a.auth?.appName) o.kept.set('asked', [...((o.kept.get('asked') as Asked[]) ?? []).filter((x) => x.requestId !== a.requestId), a].slice(-20));
   return 'Asking';
 }

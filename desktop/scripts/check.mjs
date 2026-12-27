@@ -6,11 +6,11 @@
  *
  * It needs a display and a session bus. TEST_KEY=keyring|file says what is expected of the keyring there.
  */
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { FOLDER, HOME, into, launch, left, listens, make, rpc } from './lib.mjs';
+import { answers, ceremony, FOLDER, HOME, into, launch, left, listens, make, rpc } from './lib.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -21,6 +21,7 @@ const executors = () => left().filter((l) => /ad4m-executor run/.test(l)).map((l
 const settings = () => JSON.parse(readFileSync(path.join(FOLDER, 'node-settings.json'), 'utf8'));
 
 if (existsSync(FOLDER)) throw new Error('TEST_HOME has to be empty');
+let t = 0;
 const others = new Set(listens());
 // ---- the first start ----
 let { app, page, errors, at } = await launch();
@@ -41,9 +42,50 @@ const act = async (label, ...values) => {
     await page.waitForTimeout(80);
   }
 };
+const IDENTITY = Boolean(process.env.COASYS_BROWSER_STORE);
+const guide = (what, ms = 15_000) => page.waitForFunction((w) => { const g = document.querySelector('.guide'); return g && !g.hidden && (w === undefined || g.querySelector('.step')?.dataset.step === w); }, what, { timeout: ms });
+const next = () => page.click('.guide [data-guide="next"]');
+await page.waitForTimeout(600);
 await shot('01-first-start');
+await guide('who', 600_000);
+const up = Date.now() - at;
+ok(`the first start is over after ${(up / 1000).toFixed(1)} s, and asks who one is`, await running());
+let words;
+if (IDENTITY) {
+  await shot('01-who');
+  const made = await ceremony(app, page, 'Make a new identity', { shot: (box, n) => shots && box.screenshot({ path: `${shots}/01-identity-${n}.png` }) });
+  words = made.words;
+  const me = await until(async () => { const s = await rpc(page, 'identity.status'); return s.did && s; });
+  ok('an identity is made in a window of its own: 12 words, two of them asked for, a passphrase', words?.length === 12 && /^did:scid:/.test(me?.did ?? ''), made.seen);
+  ok('the page never had one of the words, nor the log', !words.join(' ').split(' ').some((w) => new RegExp(`\\b${w}\\b.*\\b${words[(words.indexOf(w) + 1) % 12]}\\b`).test(readFileSync(path.join(FOLDER, 'logs/ad4m.log'), 'utf8'))) && !(await page.evaluate((w) => document.body.innerText.includes(w), words.slice(0, 3).join(' '))));
+  const found = spawnSync('grep', ['-rl', `${words[0]} ${words[1]} ${words[2]}`, FOLDER], { encoding: 'utf8' }).stdout.trim();
+  ok('its master key is in a file of this app, and the words are in none', readdirSync(path.join(FOLDER, 'custody')).some((f) => f.endsWith('.bin')) && !found, [readdirSync(path.join(FOLDER, 'custody')), found]);
+  await page.waitForFunction(() => document.querySelector('.guide [data-guide="next"]')?.textContent === 'Go on');
+  await shot('01-who-made');
+} else ok('without a place for identities it says so, and one can go on', /no identity store/.test(await page.locator('.guide').innerText()));
+if (words) writeFileSync(path.join(HOME, 'did.json'), JSON.stringify((await rpc(page, 'identity.status')).did));
+await next();
+await guide('name');
+await page.locator('.guide .row', { hasText: 'Name' }).first().locator('button').click();
+await page.keyboard.type('Ada');
+await page.keyboard.press('Enter');
+ok('a name is kept where others read it', await until(async () => JSON.stringify((await rpc(page, 'agent.get')).perspective ?? '').includes('Ada')));
+const picture = path.join(HOME, 'me.png');
+writeFileSync(picture, Buffer.from(await page.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 1200; const x = c.getContext('2d'); x.fillStyle = '#27804f'; x.fillRect(0, 0, 1200, 1200); x.fillStyle = '#f3c552'; x.beginPath(); x.arc(600, 600, 340, 0, 7); x.fill(); return c.toDataURL('image/png').split(',')[1]; }), 'base64'));
+await until(async () => !(await page.locator('.guide .edit').count()));
+await page.locator('.guide .row', { hasText: 'Picture' }).locator('button').click();
+await page.locator('.guide input[type=file]').setInputFiles(picture);
+ok('and a picture', await until(() => page.locator('.guide .row img.pic').count()));
+await shot('01-name');
+await next();
+await guide('ai');
+await until(async () => /What fits here/i.test(await page.locator('.guide').innerText()));
+ok('the AI step says what this computer is, what fits and how large it is, and nothing is downloaded', /GB of memory/.test(await page.locator('.guide').innerText()) && /to download/.test(await page.locator('.guide').innerText()) && !(await rpc(page, 'ai.localStatus')).installing);
+await shot('01-ai');
+await next();
 await page.waitForSelector('.tray [data-kind="new notes"]', { timeout: 90_000 });
-ok('it starts, makes an agent and asks nothing', await running());
+ok('the guide is over, and the place is mine', await page.locator('.guide').isHidden());
+ok('my picture is on the first level', await until(() => page.evaluate(() => /url\("?data:image/.test(document.querySelector('.hearth .dot')?.outerHTML.replaceAll('&quot;', '"') ?? ''))), await page.evaluate(() => document.querySelector('.hearth')?.outerHTML.slice(0, 300)));
 await page.waitForTimeout(400);
 await shot('02-home');
 if (process.env.TEST_KEY === 'file') {
@@ -62,7 +104,7 @@ const cls = async (uuid, name) => (await rpc(page, 'perspective.shapes', { uuid 
 const notes = async (uuid = space.uuid) => JSON.parse(await rpc(page, 'perspective.modelQuery', { uuid, class_name: await cls(uuid, 'Note'), query_json: '{}' })).instances;
 const written = await until(async () => (await notes()).some((n) => n.text === 'The boat needs a new rope before spring'));
 const took = Date.now() - at;
-ok(`from the first start to a written note: ${(took / 1000).toFixed(1)} s, less than a minute`, written && took < 60_000, await notes().catch((e) => e.message));
+ok(`from the first start to a written note: ${(took / 1000).toFixed(1)} s, with everything in between`, written, await notes().catch((e) => e.message));
 await page.waitForTimeout(600);
 await shot('03-a-note');
 
@@ -98,7 +140,7 @@ ok(`it listens on this machine only: ${open.join(' ')}`, open.some((a) => a.ends
 const key = JSON.parse(readFileSync(path.join(FOLDER, 'key.json'), 'utf8'));
 ok(`the passphrase is kept: ${key.how}, for nobody else to read`, (!process.env.TEST_KEY || key.how === process.env.TEST_KEY) && (statSync(path.join(FOLDER, 'key.json')).mode & 0o77) === 0 && (statSync(FOLDER).mode & 0o77) === 0, key.how);
 const page_ = await page.evaluate(() => ({ node: typeof window.require, process: typeof window.process, host: Object.keys(window.coasysHost), url: location.href }));
-ok('the page has no Node, only what it was given', page_.node === 'undefined' && page_.process === 'undefined' && page_.host.length === 7 && page_.url.startsWith('coasys-browser://app/'), page_);
+ok('the page has no Node, only what it was given', page_.node === 'undefined' && page_.process === 'undefined' && page_.host.length === 14 && page_.url.startsWith('coasys-browser://app/'), page_);
 ok('no code from elsewhere', await page.evaluate(() => new Promise((done) => setTimeout(() => { try { new Function('return 1')(); done(false); } catch { done(true); } }))));
 await app.evaluate(({ shell }) => { globalThis.opened = []; shell.openExternal = async (u) => void globalThis.opened.push(u); });
 await page.evaluate(() => { for (const u of ['https://example.org/a', 'file:///etc/passwd', 'javascript:1', 'mailto:a@example.org']) window.open(u); });
@@ -114,7 +156,7 @@ await row('port of these tools').locator('button').first().click();
 await page.keyboard.type('28777');
 await page.keyboard.press('Enter');
 ok('a setting that is changed is in the file of the node', await until(() => settings().mcp_port === 28777), settings());
-const conf = await rpc(page, 'runtime.config');
+const conf = await until(async () => { const c = await rpc(page, 'runtime.config'); return c.restartPending && c; }) ?? (await rpc(page, 'runtime.config'));
 ok('and the node says the same, and that it waits for a start', conf.values.mcp_port === 28777 && conf.restartPending, conf.values);
 await page.waitForTimeout(500);
 await shot('05-settings');
@@ -124,6 +166,7 @@ await node('|Runtime');
 await act('Restart', 'Restart').catch((e) => console.log(e.message));
 await page.waitForTimeout(300);
 ok('the node starts again when its page asks for it', await until(() => executors().length === 1 && executors()[0] !== pid, 20_000), executors());
+await until(async () => (await page.evaluate(() => window.coasysHost.state())).access.token !== first.access.token);
 await running();
 ok('and nobody has to come back in: the page has the new key', await until(async () => (await page.locator('.gate').isHidden()) && (await page.locator('.frame.current .sheet').count()) === 1) && (await page.evaluate(() => window.coasysHost.state())).access.token !== first.access.token);
 const later = await rpc(page, 'runtime.config');
@@ -163,6 +206,80 @@ for (const [i, name] of ['Trusted', 'Standard', 'Found', 'Prompt', 'Network', 'U
   await shot(`07-${String(i).padStart(2, '0')}-${name}`);
 }
 
+// ---- the AI on this computer: a small model, from the plan to an answer ----
+if (process.env.TEST_AI !== 'no') {
+  await node('|Settings');
+  await row('what local AI runs on').locator('button').first().click();
+  await page.locator('.frame.current .sheet .edit .picks button', { hasText: 'cpu' }).click();
+  await until(() => settings().local_ai_device === 'cpu');
+  await until(async () => !(await page.locator('.frame.current .sheet .edit').count()));
+  await act('Start the node again', 'Start the node again');
+  await until(async () => !(await rpc(page, 'runtime.config')).restartPending, 60_000);
+  await running();
+  await until(() => page.locator('.frame.current .sheet main h2', { hasText: 'Settings' }).count());
+  ok('the node starts again from its settings, and one is where one was', await page.locator('.frame.current .sheet main h2', { hasText: 'Settings' }).count() === 1);
+  await page.waitForTimeout(800);
+  await node('|LocalAi');
+  const view = () => page.locator('.frame.current .sheet main').innerText();
+  await until(async () => /0\.8b/.test(await view()));
+  const begin = async () => { await page.locator('.frame.current .sheet main [data-act="Download and set up"]').click(); await page.locator('.frame.current .sheet .edit .picks button', { hasText: 'writing and answering' }).click(); await page.locator('.frame.current .sheet .edit .go').click(); };
+  t = Date.now();
+  await begin();
+  ok('a download begins when it is asked for', await until(async () => /% downloaded/.test(await view()), 15_000), await view());
+  await shot('12-ai-downloading');
+  await answers(app, { button: 1 });
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+  const asked = await until(() => app.evaluate(() => globalThis.asked?.join(' ')));
+  ok('quitting now is asked about, and one can stay', /model is being downloaded/.test(asked ?? '') && (await page.title()).length > 0, asked);
+  await act('Stop the download');
+  ok('it can be stopped', await until(async () => !(await rpc(page, 'ai.localStatus')).installing) && (await until(async () => /Nothing is set up yet/.test(await view()))), await view());
+  await begin();
+  const runs = await until(async () => /It runs/.test(await view()), 600_000);
+  ok(`and goes on: the model runs, ${((Date.now() - t) / 1000).toFixed(0)} s after the first press`, runs, await view());
+  await shot('12-ai-runs');
+  await node('|Model');
+  await page.locator('.frame.current .sheet details.thing summary').first().click();
+  await act('Try it');
+  await page.keyboard.press('Enter');
+  const said = await until(() => page.locator('.frame.current .sheet .result').innerText(), 120_000);
+  ok(`it answers: ${String(said).slice(0, 160)}`, said?.length > 5);
+  await shot('12-ai-answers');
+  await node('|Standard');
+  ok('and is the one apps get', await until(async () => /0\.8b/.test(await view())), await view());
+}
+// ---- an app that asks to be let in ----
+await page.evaluate(async () => { const { access } = await window.coasysHost.state(); const ws = new WebSocket(`${access.url.replace(/^http/, 'ws')}/api/v1/ws`); await new Promise((ok) => (ws.onopen = ok)); ws.send(JSON.stringify({ id: 'x', type: 'agent.requestCapability', params: { authInfo: { appName: 'A small calendar', appDesc: 'Shows what is due', appDomain: 'calendar.example', capabilities: [{ with: { domain: 'perspective', pointers: ['*'] }, can: ['READ'] }] } } })); setTimeout(() => ws.close(), 3000); });
+ok('an app that asks is announced wherever one is', await until(() => page.locator('.urgent').isVisible(), 8000));
+await shot('13-an-app-asks');
+await page.locator('.urgent button').click();
+await page.waitForTimeout(600);
+await page.locator('.frame.current .sheet details.thing summary').first().click();
+await act('Let it in', 'Let it in');
+const code = await until(() => page.locator('.frame.current .sheet .result').innerText(), 8000);
+ok('it is let in after a question, and there is a code to give it', /Give this code to A small calendar: \d+/.test(code ?? ''), code);
+await shot('13-let-in');
+
+// ---- data, copies, logs ----
+await node('|Data');
+await answers(app, { save: path.join(HOME, 'data.json'), button: 0 });
+await act('Write it into a file', 'Choose where');
+ok('the data goes into a file one chooses', await until(() => existsSync(path.join(HOME, 'data.json'))));
+await node('machine|Copy');
+await answers(app, { save: path.join(HOME, 'logs.tar.gz'), button: 0 });
+await act('Save the logs', 'Choose where');
+ok('and the logs', await until(() => existsSync(path.join(HOME, 'logs.tar.gz')) && statSync(path.join(HOME, 'logs.tar.gz')).size > 500));
+const PASS = 'a password for the copy';
+await answers(app, { save: path.join(HOME, 'all.copy'), button: 0 });
+await act('Save a copy of everything', 'Choose where');
+await page.locator('.frame.current .sheet .edit input[type=password]').fill(PASS);
+await page.keyboard.press('Enter');
+ok('a copy of everything is saved, and the node runs again', await until(() => existsSync(path.join(HOME, 'all.copy')), 60_000) && (await until(() => executors().length === 1)) && (await running()));
+ok('it is sealed', !readFileSync(path.join(HOME, 'all.copy')).includes('coasys-browser.json'));
+await page.waitForTimeout(1500);
+await shot('14-copies');
+await node('machine|Sound');
+await shot('14-sound');
+
 // ---- the machine, and a node that is off ----
 await node('machine|');
 await page.waitForTimeout(1500);
@@ -184,7 +301,8 @@ await until(() => page.locator('.frame.current').count());
 
 // ---- the end, and the next start ----
 await rpc(page, 'perspective.all');
-let t = Date.now();
+t = Date.now();
+await answers(app, { button: 0 });
 await app.close();
 ok(`it ends in ${((Date.now() - t) / 1000).toFixed(1)} s and leaves no process`, await until(() => left().length === 0, 8000), left());
 const before = errors;
@@ -227,11 +345,83 @@ process.kill(main, 'SIGKILL');
 for (const l of left()) if (!/ad4m-executor/.test(l)) try { process.kill(Number(l.split(' ')[0]), 'SIGKILL'); } catch { /* gone */ }
 ok('when the program dies its node ends too', await until(() => executors().length === 0, 15_000), left());
 
+// ---- other versions, a second start, a download that breaks ----
+await until(() => left().length === 0, 8000);
+const mark = path.join(FOLDER, 'coasys-browser.json');
+const asMade = readFileSync(mark, 'utf8');
+writeFileSync(mark, JSON.stringify({ ...JSON.parse(asMade), opened: '99.1.0' }));
+({ app, page } = await launch());
+await until(async () => /did not start/.test(await page.locator('.gate').innerText()), 30_000);
+ok('data of a newer version is not opened, and it says so', /newer version/.test(await page.locator('.gate').innerText()) && executors().length === 0, await page.locator('.gate').innerText());
+await shot('15-newer-data');
+await app.close();
+writeFileSync(mark, JSON.stringify({ ...JSON.parse(asMade), opened: '0.12.0' }));
+({ app, page } = await launch({ HTTPS_PROXY: 'http://127.0.0.1:9', HTTP_PROXY: '', ALL_PROXY: '' }));
+ok('data of an older version is opened, with what can not be made again kept aside', (await until(() => page.evaluate(() => window.coasysHost.state().then((s) => s.phase === 'running')), 120_000)) && readdirSync(FOLDER).some((f) => f.startsWith('before-')) && JSON.parse(readFileSync(mark, 'utf8')).opened !== '0.12.0');
+await page.waitForSelector('.tray [data-kind="new notes"]', { timeout: 60_000 });
+ok('and the guide does not come again', await page.locator('.guide').isHidden());
+const second = spawn(process.env.APP ?? path.join(path.resolve(import.meta.dirname, '..'), 'node_modules/electron/dist/electron'), process.env.APP ? [] : [path.resolve(import.meta.dirname, '..')], { env: { ...process.env, HOME, COASYS_BROWSER_UNIVERSE: 'local', XDG_CONFIG_HOME: '', XDG_DATA_HOME: '' }, stdio: 'ignore' });
+ok('a second start ends by itself, and the first one stays the only one', await Promise.race([new Promise((r) => second.on('exit', () => r(true))), new Promise((r) => setTimeout(() => r(false), 20_000))]) && executors().length === 1);
+await node('|LocalAi');
+await page.waitForTimeout(2500);
+await page.locator('.frame.current .sheet main [data-act="Download and set up"]').click();
+await page.locator('.frame.current .sheet .edit .picks button', { hasText: 'searching by meaning' }).click();
+await page.locator('.frame.current .sheet .edit .go').click();
+const broke = await until(async () => { const x = await page.locator('.frame.current .sheet main').innerText(); return /to go on/.test(x) && x; }, 90_000);
+ok('a download that breaks says so, and how to go on', Boolean(broke), await page.locator('.frame.current .sheet main').innerText());
+await shot('15-broken-download');
+await answers(app, { button: 0 });
+await app.close();
+await until(() => left().length === 0, 8000);
+
+// ---- on another computer: the identity by its words, and everything by the copy ----
+if (words) {
+  const there = path.join(HOME, 'there');
+  mkdirSync(there, { recursive: true });
+  ({ app, page, at } = await launch({ HOME: there }));
+  await guide('who', 600_000);
+  const back = await ceremony(app, page, 'Bring one back', { words, shot: (box, n) => shots && box.screenshot({ path: `${shots}/16-back-${n}.png` }) });
+  const it = await until(async () => { const s = await rpc(page, 'identity.status'); return s.did && s; });
+  ok('an identity is brought back with its words on an empty computer', it?.did === JSON.parse(readFileSync(path.join(HOME, 'did.json'), 'utf8')), [back.seen, it?.did]);
+  await page.waitForFunction(() => document.querySelector('.guide [data-guide="next"]')?.textContent === 'Go on');
+  await shot('16-back');
+  await next();
+  await guide('name');
+  await page.waitForTimeout(1500);
+  await shot('16-name-is-known');
+  while (await page.locator('.guide [data-guide="next"]').count()) await next(), await page.waitForTimeout(500);
+  await node('machine|Copy');
+  await answers(app, { open: path.join(HOME, 'all.copy'), button: 0 });
+  await app.evaluate(({ app }) => { app.relaunch = () => { globalThis.again = true; }; });
+  await act('Bring a copy back', 'Choose the file');
+  await page.locator('.frame.current .sheet .edit input[type=password]').fill('not the password at all');
+  await page.keyboard.press('Enter');
+  await page.locator('.frame.current .sheet .edit button.danger').click();
+  ok('a copy with a wrong password changes nothing', await until(async () => /password is another one/.test(await page.locator('.frame.current .sheet main').innerText()), 60_000), await page.locator('.frame.current .sheet main').innerText());
+  await until(async () => page.evaluate(() => window.coasysHost.state().then((s) => s.phase === 'running')), 60_000);
+  await page.waitForTimeout(1500);
+  await act('Bring a copy back', 'Choose the file');
+  await page.locator('.frame.current .sheet .edit input[type=password]').fill(PASS);
+  await page.keyboard.press('Enter');
+  const gone = new Promise((r) => app.on('close', r));
+  await page.locator('.frame.current .sheet .edit button.danger').click();
+  await Promise.race([gone, new Promise((r) => setTimeout(r, 60_000))]);
+  await until(() => left().length === 0, 15_000);
+  ({ app, page } = await launch({ HOME: there }));
+  await page.waitForSelector('.tray [data-kind="new notes"]', { timeout: 120_000 });
+  ok('with the right one everything is there: the note and the setting too', (await rpc(page, 'perspective.all')).length === 4 && (await notes()).some((n) => /new rope/.test(n.text)) && (await rpc(page, 'runtime.config')).values.mcp_port === 28777);
+  ok('and what was there before is kept beside', readdirSync(there).some((f) => f.includes('.before-')));
+  await page.waitForTimeout(800);
+  await shot('17-from-the-copy');
+  await answers(app, { button: 0 });
+  await app.close();
+  await until(() => left().length === 0, 8000);
+}
+
 // ---- a folder it did not make ----
 const other = path.join(HOME, 'other');
 mkdirSync(path.join(other, '.coasys-browser-dev'), { recursive: true });
 writeFileSync(path.join(other, '.coasys-browser-dev', 'agent.json'), '{}');
-const { spawn } = await import('node:child_process');
 const here = path.resolve(import.meta.dirname, '..');
 const p = spawn(process.env.APP ?? path.join(here, 'node_modules/electron/dist/electron'), process.env.APP ? [] : [here], { env: { ...process.env, HOME: other, COASYS_BROWSER_UNIVERSE: 'local' }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 let out = '';

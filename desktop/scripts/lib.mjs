@@ -29,7 +29,7 @@ export function left() {
   for (const pid of readdirSync('/proc').filter((p) => /^\d+$/.test(p) && Number(p) !== process.pid)) {
     try {
       const cmd = readFileSync(`/proc/${pid}/cmdline`, 'utf8').replaceAll('\0', ' ');
-      if (/ad4m-executor|electron|coasys-browser/i.test(cmd) && (cmd.includes(HOME) || readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').includes(`HOME=${HOME}`))) out.push(`${pid} ${cmd.slice(0, 140)}`);
+      if (/ad4m-executor|ad4m-custody|electron|coasys-browser/i.test(cmd) && !/^\/bin\/bash/.test(cmd) && (cmd.includes(HOME) || readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').some((v) => v.startsWith(`HOME=${HOME}`)))) out.push(`${pid} ${cmd.slice(0, 140)}`);
     } catch { /* gone, or somebody else's */ }
   }
   return out;

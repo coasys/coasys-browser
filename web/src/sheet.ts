@@ -38,9 +38,13 @@ export class Sheet {
   private timer = 0;
   private words = '';
 
+  /** The page somebody was on, for a moment after it went: the node may only have started again. */
+  private static left = new Map<string, { at: { source: string; name: string }; when: number }>();
+
   /** `sources` are drawn below each other in the list: the place itself, and what belongs to it but is another source. */
   constructor(private world: Levels, private host: SheetHost, private sources: string[], el_: HTMLElement) {
-    this.at = { source: sources[0], name: '' };
+    const was = Sheet.left.get(sources.join());
+    this.at = was && Date.now() - was.when < 10_000 ? was.at : { source: sources[0], name: '' };
     const box = el('div', 'sheet');
     const cols = el('div', 'cols');
     cols.append(this.nav, this.main);
@@ -57,6 +61,7 @@ export class Sheet {
     this.timer = window.setInterval(() => this.lines.size && this.look(), AGAIN);
   }
   dispose(): void {
+    Sheet.left.set(this.sources.join(), { at: this.at, when: Date.now() });
     clearInterval(this.timer);
     this.world.heard.delete(this.look);
     this.view?.it.dispose();

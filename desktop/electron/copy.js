@@ -24,7 +24,7 @@ export async function save(root, file, password, secret) {
   // In memory where there is such a place, and gone when the copy is made.
   const aside = mkdtempSync(path.join(process.env.XDG_RUNTIME_DIR ?? tmpdir(), 'coasys-copy-'));
   writeFileSync(path.join(aside, 'key.json'), JSON.stringify({ how: 'file', value: secret }), { mode: 0o600 });
-  const tar = spawn('tar', ['-cz', '-C', root, ...[...WITHOUT, 'key.json'].map((w) => `--exclude=./${w}`), '.', '-C', aside, '--no-wildcards', 'key.json'], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const tar = spawn('tar', ['-cz', '-C', root, ...[...WITHOUT, 'key.json'].map((w) => `--exclude=./${w}`), '.', '-C', aside, ...(process.platform === 'darwin' ? [] : ['--no-wildcards']), 'key.json'], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, COPYFILE_DISABLE: '1' } });
   const whole = ended(tar, 'The copy could not be made');
   whole.catch(() => {});
   const part = `${file}.part`;

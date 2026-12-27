@@ -14,7 +14,7 @@
 .landed > svg .line { stroke: var(--mint); stroke-width: 2; transition: stroke-width 0.15s; }
 .landed > svg .glow { stroke: var(--mint); stroke-width: 5; opacity: 0.5; }
 .landed > svg .host { stroke: var(--dim); stroke-width: 1.5; stroke-dasharray: 3 7; }
-.landed.over > svg .line { stroke-width: 5; }
+.landed.crossing > svg .line { stroke-width: 5; }
 [data-home] .ground { opacity: 0; }
 .ground { transition: opacity 0.3s; }
 
@@ -44,7 +44,7 @@
 .land-words .none .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
 
 /* The land is the level itself: it has no circle of its own, also not on the way. */
-.frame[data-path='home'] > * { display: none; }
+.frame[data-path='home'] > :not(.rect) { display: none; }
 
 /* ---- a place: a ring of light around its picture. The kind is told by the rim and by a word ---- */
 .frame.onland.onland > .disc { opacity: 0 !important; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); padding: 0; box-shadow: none; animation: none; }

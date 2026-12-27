@@ -44,9 +44,10 @@ export function titleOf(t: Tree): string {
 /** What a tree says about a record and is not a field of it. */
 export const ABOUT = ['OF', 'BY', 'AT', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'GROUP', 'RUN', 'PLACES', 'PROOF', 'HERE', 'PICTURE', 'ALIKE', 'ICON', 'COVER'];
 
+const TIME = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 /** A time and an agent as somebody reads them. */
 export function plainly(s: string): string {
-  if (/^\d{4}-\d\d-\d\dT[\d:.]+Z?$/.test(s)) return new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  if (/^\d{4}-\d\d-\d\dT[\d:.]+Z?$/.test(s)) return TIME.format(new Date(s));
   return /^did:\S{30,}$/.test(s) ? `${s.slice(0, 12)}…${s.slice(-6)}` : s;
 }
 

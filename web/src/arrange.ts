@@ -6,6 +6,7 @@
  *                                          them, and who has no place yet waits in a row at the lower edge)
  *     FOLLOW ( REL Task.part_of, DEPTH 2 )  these stand beside what they belong to, with lines, so deep; deeper is inside
  *     SIZE ( BY count )                    or `BY <field>`: in few steps
+ *     SHOW list                            it is shown as a list at first, and not as a canvas
  *     ROOM 40                              never more than so many at once. How many there are is what this screen can show
  *
  * It may be said by the kind (its default), by the level (for all) and by me; the later one wins, part by part. A place
@@ -28,13 +29,15 @@ export const MODES = ['grow', 'tree', 'circles', 'free'] as const;
 export const SHOWN = ['grow', 'tree', 'free'] as const;
 export type ModeOf = (typeof MODES)[number];
 /** `depth` alone is for every relation the kind says is followed. */
-export interface Arrange { mode?: ModeOf; follow?: { rel: string; depth: number }[]; depth?: number; size?: string; room?: number }
+export interface Arrange { mode?: ModeOf; follow?: { rel: string; depth: number }[]; depth?: number; size?: string; room?: number; show?: 'list' | 'canvas' }
 
 export function readArrange(t: Tree | undefined): Arrange {
   if (!t) return {};
   const out: Arrange = {};
   const mode = textOf(t, 'MODE');
   if (MODES.includes(mode as ModeOf)) out.mode = mode as ModeOf;
+  const show = textOf(t, 'SHOW');
+  if (show === 'list' || show === 'canvas') out.show = show;
   const follow = t[3].filter((f) => f[0] === 'FOLLOW').map((f) => ({ rel: textOf(f, 'REL') ?? '', depth: Number(part(f, 'DEPTH')?.[1] ?? 1) }));
   if (follow.length) out.follow = follow;
   const depth = part(t, 'DEPTH')?.[1];

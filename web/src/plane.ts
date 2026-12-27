@@ -931,18 +931,19 @@ export class Plane {
     this.mountTimer = window.setTimeout(() => {
       if (this.moving) return;
       const f = this.frames.get(this.mountQueue.shift()!);
-      if (f && !f.content) {
-        f.rect = document.createElement('div');
-        f.rect.className = 'rect';
-        f.el.append(f.rect);
-        f.content = this.world.mount(f.id, f.rect);
-        this.setState(f, f.state);
-      }
+      if (f && !f.content) this.build(f);
       this.pump();
       for (const fn of this.listeners.states) fn();
     }, 30);
   }
 
+  private build(f: Frame): void {
+    f.rect = document.createElement('div');
+    f.rect.className = 'rect';
+    f.el.append(f.rect);
+    f.content = this.world.mount(f.id, f.rect);
+    this.setState(f, f.state);
+  }
   private unmount(f: Frame): void {
     f.content?.dispose();
     f.rect?.remove();
@@ -981,6 +982,27 @@ export class Plane {
     this.layout();
     this.plan();
     this.fly(this.fit(this.path), this.current, this.current);
+  }
+
+  /** The same level drawn another way, at once and without a flight. */
+  swap(): void {
+    const key = this.path.join('/');
+    const was = this.frames.get(key);
+    if (was?.content) this.unmount(was);
+    this.cam = this.fit(this.path);
+    this.layout();
+    this.write();
+    this.plan();
+    const now = this.frames.get(key);
+    if (now && !now.content && this.world.hasContent(now.id)) (this.mountQueue = this.mountQueue.filter((k) => k !== key)), this.build(now);
+    for (const f of this.frames.values()) this.caption(f);
+  }
+  /** Where a thing of the level is on the screen that has no frame of its own there, as a row in a list: one goes in from there. */
+  comesFrom(id: string, box: DOMRect): void {
+    const host = this.host.getBoundingClientRect();
+    const x = ((box.x + box.width / 2 - host.left - this.vw / 2) / this.cam.k + this.cam.x) / this.d;
+    const y = ((box.y + box.height / 2 - host.top - this.nav - (this.vh - this.nav) / 2) / this.cam.k + this.cam.y) / this.d;
+    this.known.set(`${this.current}>${id}`, { child: id, x, y, d: 0.11 });
   }
 
   // ---- moving ----

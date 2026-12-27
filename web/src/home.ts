@@ -131,9 +131,10 @@ export class Home {
   look(): void {
     const s = this.shore;
     if (!s) return;
+    if (!this.on) this.light(undefined);
     this.up = Math.max(0, Math.min(s.h - s.view, this.up));
     // Each place is looked at from outside when it comes, and now and then as long as somebody is here.
-    const who = this.here ? this.world.land!.stays.map((p) => p.id).join() : '';
+    const who = this.plane.current === this.world.root ? this.world.land!.stays.map((p) => p.id).join() : '';
     if (who && who !== this.looked) this.world.glance();
     this.looked = who;
     if (who && !this.timer) this.timer = window.setInterval(() => document.hidden || this.world.glance(), 13_000);
@@ -406,7 +407,7 @@ export class Home {
       f.style.setProperty('--d', `${d}px`);
       f.style.transform = `translate(${x - cx}px, ${y - (cy - this.host.nav()) - (s.h - s.view)}px)`;
       this.paint(f, id, boxOf(s, now.spot, p.state), now.spot);
-      this.el.classList.toggle('over', now.over);
+      this.el.classList.toggle('crossing', now.over);
       this.tag.hidden = !now.over;
     };
     const move = (m: PointerEvent): void => {
@@ -428,7 +429,7 @@ export class Home {
       removeEventListener('pointermove', move);
       removeEventListener('pointerup', end);
       removeEventListener('pointercancel', end);
-      this.el.classList.remove('over');
+      this.el.classList.remove('crossing');
       this.tag.hidden = true;
       f.classList.remove('held');
       if (!now) return;
@@ -571,7 +572,7 @@ export class Home {
   // ---- one more place ----
 
   /** What it needs is asked for beside the button. */
-  private make(name: string, by: HTMLElement): void {
+  make(name: string, by: HTMLElement): void {
     this.light(undefined);
     this.asking?.remove();
     const it = this.world.makes().find((m) => m.name === name);

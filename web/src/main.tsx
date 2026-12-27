@@ -9,7 +9,7 @@ import './plane.css';
 import { injectDSInteropStyles } from '@we-src/dsInterop';
 
 import mark from './mark.svg?raw';
-import { addPort, engine, engineCosts, pokeAll, trust, hold, missingFunctions, mountView, refused } from './engine';
+import { addPort, engine, engineCosts, pokeAll, trust, hold, missingFunctions, mountView, refused, watch } from './engine';
 import { TemplateGraph, TreeCanvas, treeCost } from './graph';
 import { handWorld } from './hand';
 import { coded, EXAMPLES, split } from './levels';
@@ -24,13 +24,16 @@ import { Hints, Horizon, Mine, Rail } from './chrome';
 import { Ground } from './ground';
 import { Home } from './home';
 import './home.css';
+import { Listing, turn } from './listing';
+import { Strip } from './sift';
+import './list.css';
 import { allowed, arranging, el, Panel } from './panel';
 import { tintOf } from './look';
 import { hueOf, plainly } from './names';
 import { Look } from './theme';
 import { textOf } from './tree';
 import { Plane, type World } from './plane';
-import { MACHINES, sheets } from './mount';
+import { lists, MACHINES, sheets } from './mount';
 import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
@@ -127,7 +130,7 @@ const hands = new Hands(plane, world, (id) => {
   both.append(go);
   return both;
 });
-tray = new Tray(() => 'Drag onto the canvas', () => (shown === world ? world.tray(plane.current) : undefined), (ask, box, over) => hands.askIn(ask, box, over), (x, y) => plane.spot(x, y), (id, at) => at && plane.ease(() => world.move(plane.current, world.idOf(plane.current, id), at)));
+tray = new Tray(() => (world.modeOf(plane.current) === 'list' ? 'Make' : 'Drag onto the canvas'), () => (shown === world ? world.tray(plane.current) : undefined), (ask, box, over) => hands.askIn(ask, box, over), (x, y) => plane.spot(x, y), (id, at) => at && world.modeOf(plane.current) === 'data' && plane.ease(() => world.move(plane.current, world.idOf(plane.current, id), at)));
 const word = (id?: string) => void (id && plane.go([...plane.currentPath, id]));
 /** A field of a place is written in its row beside the plane. */
 const inRow = (id: string, row: HTMLElement) => {
@@ -136,10 +139,23 @@ const inRow = (id: string, row: HTMLElement) => {
   row.classList.add('writing');
   hands.askIn(world.ask([id]), box, () => (box.remove(), row.classList.remove('writing'), panel?.look()));
 };
+/** Where each thing of the level is on the screen now, on the canvas or in the list. */
+const standing = (): Map<string, DOMRect> => {
+  if (world.modeOf(plane.current) === 'list') return Listing.rects(plane.element(plane.currentPath)?.querySelector<HTMLElement>('.list-box') ?? undefined);
+  return new Map(world.links(plane.current).flatMap((l) => { const d = plane.element([...plane.currentPath, l.child])?.querySelector('.disc'); return d ? [[l.child, d.getBoundingClientRect()] as const] : []; }));
+};
 const mode = (m: Mode) => {
-  if (world.modeOf(plane.current) === m) return;
+  const was = world.modeOf(plane.current);
+  if (was === m) return;
+  const both = [was, m].every((x) => x === 'data' || x === 'list');
+  const from = both ? standing() : undefined;
   world.setMode(plane.current, m);
-  plane.refresh();
+  if (from) {
+    plane.swap();
+    home.look();
+    const to = standing();
+    void turn(from, to, (id) => world.label(id), Math.max(from.size, to.size));
+  } else plane.refresh();
   beside();
   tell();
 };
@@ -159,6 +175,17 @@ const home = new Home(document.getElementById('app')!, stage, plane, world, {
   node: () => void plane.go([world.root, world.node]),
   call: (id) => void plane.enter(id).then(() => calls.press(world.at(id))),
   say, nav,
+});
+const strip = new Strip(world, plane, () => mode('list'));
+document.body.append(strip.el);
+lists.mount = (id, el) => new Listing(id, el, {
+  world, current: () => plane.current, out: () => void plane.out(), watch, say,
+  enter: (to, box) => { plane.comesFrom(to, box); void plane.go([...plane.currentPath, to]); },
+  ask: (ask, box, over) => hands.askIn(ask, box, over),
+  type: (letter) => strip.open(letter),
+  over: (id) => home.over(id, world.seen(id).side === 'mine' ? { u: 0.45, t: 0.3 } : { u: 0.45, t: -0.4 }),
+  make: (name, by) => home.make(name, by),
+  counted: () => strip.counted(),
 });
 const rail = new Rail(world, plane);
 const horizon = new Horizon(world, plane);
@@ -198,6 +225,7 @@ const beside = (): void => {
   tabs.replaceChildren(...(now && side.offers(id) ? [tab('talk', 'Talk')] : []), ...(now && world.panel(id) ? [tab('about', 'About')] : []), shut);
   tray!.look();
   home.look();
+  strip.look(shown === world);
   ground.look(plane.currentPath, shown === world);
   horizon.look(shown === world);
   rail.look(level);
@@ -244,7 +272,7 @@ document.body.append(mine.el);
 
 // ---- the bar: a tree like any other view, with the way through the levels as its host value ----
 
-const MODES: Record<Mode, { label: string; icon: string }> = { view: { label: 'View', icon: 'layout' }, data: { label: 'Canvas', icon: 'circles-three' }, raw: { label: 'As a tree', icon: 'tree-structure' } };
+const MODES: Record<Mode, { label: string; icon: string }> = { view: { label: 'View', icon: 'layout' }, data: { label: 'Canvas', icon: 'circles-three' }, list: { label: 'List', icon: 'list-bullets' }, raw: { label: 'As a tree', icon: 'tree-structure' } };
 /** Every place somebody was, as a browser's back and forward. */
 let went: string[][] = [plane.currentPath];
 let at = 0;
@@ -293,6 +321,8 @@ function tell(): void {
     back: at > 0,
     forward: at < went.length - 1,
     mode: shown === world ? world.modeOf(id) : '',
+    // On a phone there is room for one button: the other way to look at it.
+    other: shown === world && world.modes(id).includes('list') ? (world.modeOf(id) === 'list' ? { id: 'data', ...MODES.data } : { id: 'list', ...MODES.list }) : null,
     modes: shown === world && id !== world.node ? world.modes(id).filter((m) => m !== 'raw' || world.modeOf(id) === 'raw').map((m) => ({ id: m, ...MODES[m] })) : [],
   });
   if (!meter.hidden) meter.textContent = `${lastMotion} · ${c.live} live, ${c.preview} preview, ${c.label} label · ${(1000 / screenInterval()).toFixed(0)} Hz`;
@@ -387,4 +417,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, home, open, rail, calls, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });
+if (CHECKS) Object.assign(window, { browser: { look, home, strip, mode, open, rail, calls, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });

@@ -8,7 +8,6 @@
  */
 import type { Description, Field } from './describe';
 import { plainly, shown, TITLES, titleOf, words } from './names';
-import { tiedTo } from './shapes';
 import { HEAD, node, part, textOf, type Tree } from './tree';
 
 /** What is needed of the levels, for one source. */
@@ -182,7 +181,7 @@ export class Group implements Section {
     this.pages.clear();
     this.kids.clear();
     this.asked.clear();
-    this.n = this.whole = this.limited = undefined;
+    this.n = this.whole = this.limited = this.every = undefined;
   }
   /** The kind that is picked is this one, or none is. */
   private get out(): boolean {
@@ -227,10 +226,12 @@ export class Group implements Section {
     return this.n;
   }
   all(): number | undefined {
+    if (this.every !== undefined) return this.every;
     const g = this.lens.open(this.source, this.address, HEAD);
     const n = g && part(g, 'COUNT')?.[1];
-    return n === undefined || n === null ? undefined : Number(n);
+    return (this.every = n === undefined || n === null ? undefined : Number(n));
   }
+  private every?: number;
   within = (): number | undefined => (this.count(), this.limited);
   private at(i: number): Tree | undefined {
     return this.page(Math.floor(i / PAGE))?.[i % PAGE];
@@ -371,6 +372,50 @@ export class Fixed implements Section {
   within = (): undefined => undefined;
 }
 
+/** All that is on one level, with what somebody filters by. The list and the canvas of a level look at the same one. */
+export class Board {
+  sift: Sift = NONE;
+  /** One list by time instead of a section for each kind. */
+  time = false;
+  readonly heard = new Set<() => void>();
+  private parts: Section[] = [];
+  private one?: ByTime;
+  constructor(private make: () => Section[], private byTime: (groups: Group[]) => ByTime) {
+    this.again();
+  }
+  /** What is there may be another now. A section that was there stays, with what is open in it and how it is sorted. */
+  again(): void {
+    const had = new Map(this.parts.map((p) => [p.key, p]));
+    this.parts = this.make().map((p) => had.get(p.key) ?? p);
+    for (const p of this.parts) p.again(), p.sift(this.sift);
+    const groups = this.parts.filter((p): p is Group => p instanceof Group);
+    this.one = groups.length > 1 ? this.byTime(groups) : undefined;
+    this.one?.sift(this.sift);
+  }
+  /** What there is, whatever is shown of it. */
+  get kinds(): Section[] {
+    return this.parts;
+  }
+  get mixed(): boolean {
+    return Boolean(this.one);
+  }
+  get sections(): Section[] {
+    return this.time && this.one ? [this.one] : this.parts;
+  }
+  set(s: Sift): void {
+    this.sift = s;
+    for (const p of [...this.parts, ...(this.one ? [this.one] : [])]) p.sift(s);
+    for (const f of this.heard) f();
+  }
+  tell(): void {
+    for (const f of this.heard) f();
+  }
+  private sum = (of: (s: Section) => number | undefined): number | undefined => this.sections.reduce<number | undefined>((n, s) => { const a = of(s); return n === undefined || a === undefined ? undefined : n + a; }, 0);
+  count = (): number | undefined => this.sum((s) => s.count());
+  all = (): number | undefined => this.sum((s) => s.all());
+  within = (): number | undefined => this.sections.map((s) => s.within()).find((n) => n !== undefined);
+}
+
 // ---- what one can filter by ----
 
 export interface Facet { key: string; label: string; options: { value: string; label: string }[] }
@@ -403,4 +448,3 @@ export function said(t: Tree, c: Column, named: (address: string) => string): st
   if (typeof f[1] === 'number') return f[1].toLocaleString('en-GB');
   return plainly(shown(f));
 }
-export { tiedTo };

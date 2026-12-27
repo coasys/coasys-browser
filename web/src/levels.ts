@@ -16,9 +16,11 @@ import { tiedTo } from './shapes';
 import { boxOf, free as freeSpot, type Side as LandSide, settle, type Shore, shoreOf, sideOf as landSide, type Spot as LandSpot, spotAt, type Stay, step as stepSpot } from './land';
 import type { Back, Label, Link } from './plane';
 import type { Place } from './side';
+import { Board, ByTime, type Column, Fixed, Group, type Lens, type Section } from './things';
 import { HEAD, node, page, part, textOf, type Tree } from './tree';
 
-export type Mode = 'view' | 'data' | 'raw';
+/** `data` is the canvas, `list` the same things as rows. */
+export type Mode = 'view' | 'data' | 'list' | 'raw';
 
 /** What the levels need of the sources, by name. */
 export interface Port {
@@ -58,7 +60,7 @@ const KEEP = 'arrange:';
 /** The place with what is only there to be looked at. */
 export const EXAMPLES = 'examples|';
 /** What I said about a level, for me alone. `seen`: when I was there last. */
-interface Mine { /** How it stood when I was here, by the way it is arranged and the size of the window: nothing has another place when I come back. */ stood?: Record<string, Kept>; arrange?: Arrange; pins?: Record<string, Pin>; beside?: Record<string, boolean>; only?: boolean; seen?: string; /** Of a space: it shows its things, and not a group for each kind. */ few?: boolean; /** Of the first level: where each place stands. */ spots?: Record<string, LandSpot> }
+interface Mine { /** How it stood when I was here, by the way it is arranged and the size of the window: nothing has another place when I come back. */ stood?: Record<string, Kept>; arrange?: Arrange; pins?: Record<string, Pin>; beside?: Record<string, boolean>; /** As a list or as a canvas, when I chose it. */ show?: 'list' | 'canvas'; /** The list was offered here once. */ offered?: boolean; only?: boolean; seen?: string; /** Of a space: it shows its things, and not a group for each kind. */ few?: boolean; /** Of the first level: where each place stands. */ spots?: Record<string, LandSpot> }
 interface Kept { step: number; at: Record<string, Spot>; pins: Record<string, string> }
 /** For so many sizes of the window. */
 const SIZES_KEPT = 4;
@@ -245,6 +247,8 @@ export class Levels {
     // Who comes in finds each level as everybody does. What came while one looked had taken the next free place.
     for (const id of [...this.stood.keys()]) if (!path.includes(id)) this.stood.delete(id), this.before.delete(id), this.away.delete(id), this.cache.delete(id), this.see(id);
     this.path = path;
+    // What was filtered is all there again when one comes back.
+    for (const [id, b] of this.boards) if (!path.includes(id)) this.boards.delete(id); else if (id !== path[path.length - 1]) b.set({ text: '', kind: '', by: '', state: '', fields: {} });
     this.cache.delete(path[path.length - 1]);
     for (const id of path) {
       const { source } = split(id);
@@ -325,7 +329,7 @@ export class Levels {
   /** What can be made here now, by the CAN. Nothing for a place that says nothing of itself: nobody knows then. */
   tray(id: string): Tray | undefined {
     const at = this.at(id);
-    if (!at?.tree || this.modeOf(id) !== 'data' || !this.speaks(at.source, at.address)) return undefined;
+    if (!at?.tree || !['data', 'list'].includes(this.modeOf(id)) || !this.speaks(at.source, at.address)) return undefined;
     const { source, address, tree } = at;
     const d = this.about(source, address)!;
     const make: Kind[] = [];
@@ -347,7 +351,7 @@ export class Levels {
   /** Whether there is a tray at a level, also before anything of it was asked: the camera has to know it on the way there. */
   hasTray(id: string): boolean {
     const { source, field, make, word } = split(id);
-    return this.quiet.has(source) ? !field && !make && word === undefined && this.modeOf(id) === 'data' : Boolean(this.tray(id));
+    return this.quiet.has(source) ? !field && !make && word === undefined && ['data', 'list'].includes(this.modeOf(id)) : Boolean(this.tray(id));
   }
   /** One line for somebody who comes in for the first time, and by what name that is remembered. */
   intro(id: string): { key: string; text: string } | undefined {
@@ -531,14 +535,17 @@ export class Levels {
   }
 
   modes(id: string): Mode[] {
-    if (id === this.root || id === EXAMPLES || split(id).field || split(id).make || split(id).word !== undefined) return [];
+    if ((id === this.root && this.setting.examples) || id === EXAMPLES) return ['data', 'list'];
+    if (id === this.root || split(id).field || split(id).make || split(id).word !== undefined) return [];
+    const list: Mode[] = this.listed(id) ? ['list'] : [];
     const view = this.viewOf(id);
     // The view for any record says less of a space than the space itself does.
-    return view && !(view === 'record' && ['PERSPECTIVE', 'NEIGHBOURHOOD'].includes(this.tree(id)?.[0] ?? '')) ? ['view', 'data', 'raw'] : ['data', 'raw'];
+    return view && !(view === 'record' && ['PERSPECTIVE', 'NEIGHBOURHOOD'].includes(this.tree(id)?.[0] ?? '')) ? ['view', 'data', ...list, 'raw'] : ['data', ...list, 'raw'];
   }
   modeOf(id: string): Mode {
     const set = this.mode.get(id);
     if (set) return set;
+    if (this.shows(id) === 'list') return 'list';
     return this.start(id)?.view || this.hasLarge(id) || (id === this.node && this.tree(id)?.[0] === 'NODE') ? 'view' : 'data';
   }
   /** What is shown whole when one is in it: a kind with a fragment for that. */
@@ -551,6 +558,101 @@ export class Levels {
   setMode(id: string, mode: Mode): void {
     this.mode.set(id, mode);
     this.cache.delete(id);
+    if (mode !== 'data' && mode !== 'list') return;
+    // Kept for me, by level. The canvas is what there is without a word about it.
+    const { source, address } = split(id);
+    const home = id === this.root || id === EXAMPLES;
+    this.keep(home ? '' : source, home ? (id === this.root ? '' : id) : address, (m) => { if (mode === 'list') m.show = 'list'; else if (this.shows(id, true) === 'list') m.show = 'canvas'; else delete m.show; });
+  }
+
+  /** As a list or a canvas: as I chose, or else as the kind says. `said`: only what the kind says. */
+  private shows(id: string, said = false): 'list' | 'canvas' | undefined {
+    const { source, address, field, make, word } = split(id);
+    if (id === this.root || id === EXAMPLES) return said ? undefined : this.mine('', id === this.root ? '' : id).show;
+    if (field || make || word !== undefined || this.asleep(source) || !source) return undefined;
+    return (said ? undefined : this.mine(source, address).show) ?? (address && this.speaks(source, address) ? this.arrangeOf(source, address).show : undefined);
+  }
+
+  // ---- the things of a level as rows ----
+
+  private lens: Lens = { open: (source, address, ask) => this.port.open(source, address, ask), person: (source, did) => this.person(source, did), idOf: (source, address) => `${source}|${coded(address)}` };
+  /** Whether there are things on a level that can stand in a list. */
+  private listed(id: string): boolean {
+    const { source } = split(id);
+    if (this.asleep(source) || id === this.node) return false;
+    const t = this.tree(id);
+    return Boolean(t) && (t![0] === 'RECORD' ? this.tiedOf(id).length > 0 : t![0] !== 'NODE' && t![0] !== 'REFUSAL');
+  }
+  /** What hangs on a record, as groups that have something in them. */
+  private tiedOf(id: string): string[] {
+    const { source, address } = split(id);
+    const t = this.tree(id);
+    if (t?.[0] !== 'RECORD' || address.startsWith('did:')) return [];
+    const into = [...(this.kindAt(source, t)?.arrange.follow ?? []).map((f) => tiedTo(f.rel, address)), ...this.actionsOf(id).filter((a) => a.kind === 'add' && a.into).map((a) => a.into)];
+    return [...new Set(into)].filter((a) => Number(part(this.port.open(source, a, page(0, 1)) ?? HEAD, 'COUNT')?.[1] ?? 0) > 0);
+  }
+  private boards = new Map<string, Board>();
+  /** The things of a level, with what somebody filters by. It is there as long as one is on the way through that level. */
+  board(id: string): Board {
+    let b = this.boards.get(id);
+    if (!b) this.boards.set(id, (b = new Board(() => this.sections(id), (groups) => new ByTime(this.lens, split(id).source, groups))));
+    return b;
+  }
+  private sections(id: string): Section[] {
+    if (id === this.root) return this.homeRows();
+    if (id === EXAMPLES) return [new Fixed('examples', 'Examples', 295, [{ key: 'about', label: 'what it is', type: 'string' }], () => this.setting.start.map((s) => { const l = this.label(s.id); return node('RECORD', s.id, node('OF', 'place'), node('NAME', l.name), ...(l.line || l.kind ? [node('about', l.line || l.kind!)] : [])); }))];
+    const { source, address } = split(id);
+    const t = this.tree(id);
+    if (!t) return [];
+    const make = (at: string, group?: Tree | null, own?: string): Group => {
+      const of = (group && textOf(group, 'OF')) ?? at;
+      const d = this.about(source, of);
+      const kind = d?.each ?? d;
+      return new Group(this.lens, source, at, (group && textOf(group, 'LABEL')) ?? kind?.label ?? words(of), kind?.colour ?? hueOf(of), this.iconOf(source, of), kind?.kind === 'RECORD' ? { ...kind, name: of } : undefined, own);
+    };
+    if (t[0] === 'GROUP') return [make(address, t)];
+    if (t[0] === 'RECORD') return this.tiedOf(id).map((a) => make(a, this.port.open(source, a, page(0, 1)), `${source}|${coded(a)}`));
+    return t[3].filter((g) => g[0] === 'GROUP').map((g) => { const a = textOf(g, 'NAME') ?? ''; return make(a, g, `${source}|${coded(a)}`); });
+  }
+  private homeRows(): Section[] {
+    const columns: Column[] = [{ key: 'about', label: 'what it is for', type: 'string' }, { key: 'people', label: 'people', type: 'number' }, { key: 'how', label: 'how it is', type: 'string' }];
+    const rows = (side: LandSide) => (): Tree[] => (this.links(this.root), this.land?.stays ?? []).filter((s) => s.side === side).map((s) => {
+      const p = this.seen(s.id);
+      const how = p.call.length ? `Call · ${p.call.length}` : { sharing: 'Being shared', joining: 'Joining', coming: 'Syncing', broken: 'Not connected' }[p.state] ?? (p.order ? 'In order' : '');
+      return node('RECORD', s.id, node('OF', 'place'), node('NAME', p.name), ...(p.whatFor ? [node('about', p.whatFor)] : []), ...(p.people ? [node('people', p.people)] : []), ...(how ? [node('how', how)] : []));
+    });
+    return [new Fixed('mine', 'Only you', 155, columns.filter((c) => c.key === 'about'), rows('mine')), new Fixed('out', 'Shared with others', 155, columns, rows('out'))];
+  }
+  /** What a row shows beside its columns: the same words as a card has. */
+  face(source: string, t: Tree): { name: string; icon: string; hue: number; by?: { name: string; hue: number; picture?: string }; when: string; pending: boolean } {
+    const address = String(t[1]);
+    const of = textOf(t, 'OF') ?? '';
+    const by = textOf(t, 'BY');
+    const about = this.kindAt(source, t);
+    const name = address.startsWith('did:') ? whoIs(address, () => t, this.me(source)) : plainly(titleOf(t));
+    return { name: name === address ? middle(address) : name, icon: this.iconOf(source, of), hue: about?.colour ?? hueOf(of), ...(by ? { by: { name: this.person(source, by), hue: hueOf(by), picture: this.picture(source, by) } } : {}), when: part(t, 'AT') ? this.day(textOf(t, 'AT')!) : '', pending: Boolean(part(t, 'PENDING')) };
+  }
+  /** Who can be picked in a filter: who is in it, or else who made what is here. */
+  authors(id: string): { value: string; label: string }[] {
+    if (id === this.root || id === EXAMPLES) return [];
+    const { source } = split(id);
+    const members = (this.tree(`${source}|`)?.[3] ?? []).filter((m) => m[0] === 'MEMBER').map((m) => String(m[1]));
+    const seen = members.length ? members : [...new Set(this.board(id).kinds.flatMap((s) => Array.from({ length: Math.min(60, s.all() ?? 0) }, (_, i) => { const t = s.line(i)?.tree; return (t && textOf(t, 'BY')) ?? ''; })))].filter(Boolean);
+    return seen.map((value) => ({ value, label: this.person(source, value) })).sort((a, b) => a.label.localeCompare(b.label));
+  }
+  /** The things of this level are more than can stand here: the list is offered, once. */
+  offersList(id: string): { shown: number; of: number } | undefined {
+    if (id === this.root || id === EXAMPLES || this.modeOf(id) !== 'data' || !this.modes(id).includes('list')) return undefined;
+    const { source, address } = split(id);
+    const t = this.tree(id);
+    if (t?.[0] !== 'GROUP' || this.mine(source, address).offered) return undefined;
+    const of = Number(part(t, 'COUNT')?.[1] ?? 0);
+    const shown = this.links(id).filter((l) => !split(l.child).from).length;
+    return of > shown + 5 ? { shown, of } : undefined;
+  }
+  offered(id: string): void {
+    const { source, address } = split(id);
+    this.keep(source, address, (m) => { m.offered = true; });
   }
 
   label(id: string): Label {
@@ -613,7 +715,7 @@ export class Levels {
     const { source, address, field, make, word } = split(id);
     return id !== this.root && id !== EXAMPLES && !address && !field && !make && word === undefined && `${source}|` !== this.node;
   }
-  private day = (at: string): string => { const d = new Date(at); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }); };
+  private day = (at: string): string => { const d = new Date(at); return Number.isNaN(d.getTime()) ? '' : (d.getFullYear() === new Date().getFullYear() ? DAY : DAY_OF).format(d); };
   private picture(source: string, did: string): string | undefined {
     const known = did.startsWith('did:') ? this.port.open(source, did) : null;
     return (known && textOf(known, 'PICTURE')) ?? undefined;
@@ -686,7 +788,7 @@ export class Levels {
   }
 
   private place(id: string): Link[] {
-    if (id === this.root || id === EXAMPLES) return this.home(id);
+    if (id === this.root || id === EXAMPLES) { const all = this.home(id); return this.modeOf(id) === 'list' ? [] : all; }
     if (this.modeOf(id) !== 'data') return [];
     const { source, address, from, field } = split(id);
     if (this.asleep(source)) return [];
@@ -1421,11 +1523,14 @@ export class Levels {
   }
 
   hasContent(id: string): boolean {
-    return split(id).word !== undefined || (id !== this.root && !split(id).field && !split(id).make && (this.modeOf(id) === 'raw' || (this.modeOf(id) === 'view' && !this.hasLarge(id) && Boolean(this.viewOf(id)))));
+    return split(id).word !== undefined || this.modeOf(id) === 'list' || (id !== this.root && !split(id).field && !split(id).make && (this.modeOf(id) === 'raw' || (this.modeOf(id) === 'view' && !this.hasLarge(id) && Boolean(this.viewOf(id)))));
   }
 }
 /** A point of the first level, as a spot of the land. */
 const landAt = (s: Shore, at: Spot, v: ReturnType<Levels['window']>, f: Field): LandSpot => spotAt(s, at[0] * f.px + (v.w + v.left - v.right) / 2, at[1] * f.px + (v.h + v.top - v.bottom) / 2 + s.h - s.view);
+/** Made once: a list asks for hundreds of days. */
+const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
+const DAY_OF = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 /** One step bigger is so much. */
 const STEP = 0.08;
 const later = (a: string | undefined, b: string): boolean => Boolean(a) && new Date(a!).getTime() > new Date(b).getTime();

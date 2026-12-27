@@ -21,8 +21,10 @@ export function counter() {
 export const poll = async (f, ms = 6000) => { for (const t = Date.now(); Date.now() - t < ms; ) { if (await f()) return true; await new Promise((r) => setTimeout(r, 60)); } return false; };
 
 /** A page over `url`, as somebody sees it: `tap` presses a circle where it is on the screen. */
-export async function person(context, { url, token, query = '', shots, name = '' }) {
+export async function person(context, { url, token, query = '', shots, name = '', shut = false }) {
   const page = await context.newPage();
+  // The talk is shut at first, as for everybody (`check-look.mjs`). Most checks are about somebody who has it open.
+  if (!shut) await page.addInitScript(() => localStorage.getItem('dock') === null && localStorage.setItem('dock', 'talk'));
   const errors = [];
   const wire = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -35,7 +37,7 @@ export async function person(context, { url, token, query = '', shots, name = ''
     writes: () => wire.filter((w) => w.type === 'perspective.mutate').length,
     until: (f, arg, timeout = 6000) => page.waitForFunction(f, arg, { timeout }).then(() => true, () => false),
     settle: async (ms = 450) => { await page.waitForFunction(() => window.browser?.plane.settled(), null, { timeout: 60000 }); await page.waitForTimeout(ms); },
-    go: async (...ids) => { await page.evaluate((p) => window.browser.plane.go(['home', ...p]), ids); await self.settle(); },
+    go: async (...ids) => { await page.evaluate((p) => { const { plane, world } = window.browser; return plane.go(p.length ? world.wayTo(...p) : ['home']); }, ids); await self.settle(); },
     at: () => page.evaluate(() => window.browser.plane.current),
     tree: (source, address) => page.evaluate(([s, a]) => window.browser.engine.open(s, a) ?? '', [source, address]),
     act: (source, action) => page.evaluate(([s, a]) => window.browser.engine.act(s, a), [source, action]),
@@ -43,6 +45,9 @@ export async function person(context, { url, token, query = '', shots, name = ''
     says: () => page.evaluate(() => window.browser.side.says),
     call: () => page.evaluate(() => { const { calls, world, plane } = window.browser; return { button: calls.button(world.at(plane.current)), why: calls.why }; }),
     tap: async (id) => {
+      // Something new comes from the tray, where there is one.
+      const kind = id.match(/\/\+/) && (await page.evaluate((i) => ![...document.querySelectorAll('.frame')].some((e) => e.dataset.path.endsWith(`/${i}`)), id));
+      if (kind) { await page.locator('.tray .kinds button').first().click(); await page.waitForSelector('.tray .edit', { timeout: 4000 }); return self.settle(120); }
       const [x, y] = await page.evaluate((i) => { const f = [...document.querySelectorAll('.frame')].find((e) => e.dataset.path.endsWith(`/${i}`)); const r = f.querySelector('.disc').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, id);
       await page.mouse.move(x, y, { steps: 4 });
       await page.mouse.click(x, y);

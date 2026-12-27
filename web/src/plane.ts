@@ -1,5 +1,6 @@
 /**
- * The zoom plane: circles inside circles, one CSS transform on the plane element.
+ * The zoom plane: places inside places, one CSS transform on the plane element. The level one is in fills the window; seen
+ * from outside it is a circle or a card.
  *
  * - No UI framework here. The camera is a plain object and the transform is written once per
  *   animation frame.
@@ -13,6 +14,9 @@
  * - A frame is a label, a preview (content drawn, session paused) or live. Mounting happens only while
  *   the camera is still.
  */
+import { type Field, fieldOf } from './arrange';
+import { SHAPES, tintOf } from './look';
+
 export interface Link {
   child: string;
   /** Centre of the child, from the parent's centre, in parent diameters (-0.5 .. 0.5). */
@@ -79,6 +83,20 @@ export interface World {
   move?(level: string, id: string, at: [number, number]): void;
   /** The other side of what can be turned around. */
   back?(id: string): Back | undefined;
+  /** What fits, and how big, goes by the free part of the window. True when that made a difference. */
+  setField?(f: Field): boolean;
+  /** Whether what is in it can be seen from outside, as small shapes. */
+  inside?(id: string): boolean;
+  /** Whose first level it is, and how big they stand in the middle of it. */
+  hearth?(id: string): { name: string; hue: number; picture?: string; d: number } | undefined;
+  /** The sheet the fields of a record stand on. */
+  paper?(id: string): { x: number; y: number; w: number; h: number } | undefined;
+  /** Where things would go, while somebody thinks about it. */
+  ghosts?(id: string): { child: string; from?: Link; to: Link }[];
+  /** A new place gets one. */
+  placeIt?(id: string): void;
+  /** Somebody looked at a thing: it is not new any more. */
+  touch?(id: string): void;
   /** A press on a circle, or on one inside it: true when it was for the circle itself and not for going in. */
   press?(path: string[]): boolean;
   /** Whether a press on it is for writing: a double click then does not go in. */
@@ -90,7 +108,6 @@ export interface World {
   mount(id: string, host: HTMLElement): Content;
   /** The view a thing is drawn with on its card, at so many pixels, or none: then it is its name and what is in it. */
   card?(id: string, px: number, entered: boolean): string | undefined;
-  cardSide?(view: string): number;
   mountCard?(id: string, view: string, el: HTMLElement): Content;
 }
 
@@ -102,6 +119,8 @@ export interface Motion {
   after: number[];
 }
 
+/** What the host has at the sides of the window, in pixels: a level keeps clear of it. */
+export interface Edges { left: number; right: number; top: number; bottom: number }
 export interface PlaneOptions {
   liveCap: number;
   previewCap: number;
@@ -109,11 +128,12 @@ export interface PlaneOptions {
   forceLive?: number;
   /** When frames own a compositor layer. */
   layers: 'always' | 'motion' | 'none';
-  navHeight: number;
-  /** What the host has beside the plane on the right, in pixels: circles stay clear of it, templates do not. */
+  /** The bar at the top. */
+  nav: () => number;
+  /** What the host has beside the plane on the right at a level. */
   side?: (id: string) => number;
-  /** The same at the bottom. */
-  foot?: (id: string) => number;
+  /** What is kept free around the things of a level, the same on every one: the tray, the rail, what is said at the top. */
+  edges: () => Edges;
 }
 
 interface Frame {
@@ -134,16 +154,22 @@ interface Frame {
   back?: HTMLElement;
   faces?: string;
   card?: { view: string; el: HTMLElement; content: Content };
+  form?: string;
 }
 
-const LABEL_BELOW = 120;
+const LABEL_BELOW = 100;
 const LIVE_ABOVE = 600;
 const FAR_AT_ONCE = 24;
 /** How many levels above the parent keep their mounted neighbours. */
 const KEEP_ABOVE = 3;
-const ENTER_MS = 620;
+const ENTER_MS = 460;
 /** To make room for what came beside the plane: short, the circles wait for it. */
 const ASIDE_MS = 240;
+/** So wide the card of a thing is when one is in it. */
+const LARGE = 620;
+/** A change of places is one movement of 460 ms. */
+const SETTLED = 500;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class Plane {
   readonly el: HTMLElement;
@@ -185,7 +211,9 @@ export class Plane {
     host.append(this.el);
     this.string.setAttribute('viewBox', '-0.5 -0.5 1 1');
     this.string.classList.add('strings');
-    this.el.append(this.string);
+    this.sheet.className = 'paper';
+    this.middle.className = 'hearth';
+    this.el.append(this.string, this.sheet, this.middle);
     this.over.className = 'over';
     this.el.append(this.over);
     this.camera = this.el.animate([{ transform: 'none' }, { transform: 'none' }], { duration: 1, fill: 'both' });
@@ -247,8 +275,8 @@ export class Plane {
   spot(x: number, y: number): [number, number] | undefined {
     const box = this.host.getBoundingClientRect();
     const at = (v: number, half: number, c: number) => ((v - half) / this.cam.k + c) / this.d;
-    const spot: [number, number] = [at(x - box.left, this.vw / 2, this.cam.x), at(y - box.top, this.opts.navHeight + (this.vh - this.opts.navHeight) / 2, this.cam.y)];
-    return Math.hypot(...spot) <= 0.5 || this.path.length === 1 ? spot : undefined;
+    const spot: [number, number] = [at(x - box.left, this.vw / 2, this.cam.x), at(y - box.top, this.nav + (this.vh - this.nav) / 2, this.cam.y)];
+    return Math.hypot(...spot) <= 0.6 ? spot : undefined;
   }
   /** Its diameter on the screen. */
   sizeOf(path: string[]): number {
@@ -263,18 +291,32 @@ export class Plane {
 
   // ---- geometry ----
 
+  private get nav(): number {
+    return this.opts.nav();
+  }
+  private side(id = this.current): number {
+    return this.opts.side?.(id) ?? 0;
+  }
+  /** The window, or what stands beside the plane, is another. A level is worked out again in the room it has now. */
   private measure(): void {
     const box = this.host.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    const side = this.side();
     // The observer calls once at the start too: nothing changed then, and a flight must not end by it.
-    if (!box.width || !box.height || (box.width === this.vw && box.height === this.vh)) return;
+    if (box.width === this.vw && box.height === this.vh && side === this.aside) return;
     this.vw = box.width;
     this.vh = box.height;
+    this.aside = side;
     // Even sizes, so a template at rest sits on whole pixels.
-    this.w = Math.floor((this.vw - 48) / 2) * 2;
-    this.h = Math.floor((this.vh - this.opts.navHeight - 28) / 2) * 2;
-    this.d = Math.hypot(this.w, this.h) * 1.04;
+    this.w = Math.floor((this.vw - side) / 2) * 2;
+    this.h = Math.floor((this.vh - this.nav) / 2) * 2;
+    const e = this.opts.edges();
+    const field = fieldOf(Math.max(200, this.vw - side - e.left - e.right), Math.max(200, this.vh - this.nav - e.top - e.bottom));
+    // The circle around that part is the level: so a level at rest is as big as it is drawn, and a pixel is a pixel.
+    this.d = field.px;
+    this.world.setField?.(field);
     this.el.style.setProperty('--w', `${this.w}px`);
-    this.el.style.setProperty('--h', `${this.h}px`);
+    this.el.style.setProperty('--high', `${this.h}px`);
     this.el.style.setProperty('--d', `${this.d}px`);
     this.anim = undefined;
     this.layout();
@@ -282,26 +324,16 @@ export class Plane {
     this.write();
     this.plan();
   }
+  private aside = 0;
 
   /** The camera that shows a frame at rest. */
   private fit(path: string[]): { x: number; y: number; k: number } {
     const at = this.place(path);
     const id = path[path.length - 1];
-    const foot = this.world.hasContent(id) ? 0 : (this.opts.foot?.(id) ?? 0);
-    const room = this.vh - this.opts.navHeight - foot;
-    const side = this.world.hasContent(id) ? 0 : (this.opts.side?.(id) ?? 0);
-    if (path.length === 1) {
-      // The start has no circle of its own: its children fill the screen.
-      const links = this.world.links(id);
-      const edge = (f: (l: Link) => number) => (links.length ? Math.max(...links.map(f)) : 0.5);
-      const [l, r] = [edge((k) => k.d / 2 - k.x), edge((k) => k.d / 2 + k.x)];
-      const [t, b] = [edge((k) => k.d / 2 - k.y), edge((k) => k.d / 2 + k.y)];
-      const size = this.d * at.s;
-      const k = Math.min(((this.vw - side) * 0.94) / ((l + r) * size), (room * 0.94) / ((t + b) * size));
-      return { x: at.x + ((r - l) / 2) * size + side / 2 / k, y: at.y + ((b - t) / 2) * size + foot / 2 / k, k };
-    }
-    const k = this.world.hasContent(id) ? 1 / at.s : (Math.min(room, this.vw - side) * 0.97) / (this.d * at.s);
-    return { x: at.x + side / 2 / k, y: at.y + foot / 2 / k, k };
+    const e = this.opts.edges();
+    const content = this.world.hasContent(id);
+    const k = 1 / at.s;
+    return { x: at.x + (this.side(id) + (content ? 0 : e.right - e.left)) / 2 / k, y: at.y + (content ? 0 : e.bottom - e.top) / 2 / k, k };
   }
 
   /** Where a frame is, with the current frame as the root at the origin and scale 1. */
@@ -345,8 +377,8 @@ export class Plane {
         // Further up only what already has its content stays: building it again would stop the way back.
         if (i < near && !this.frames.get(child.join('/'))?.content) continue;
         if (child.join('/') !== this.path.slice(0, i + 2).join('/')) out.push(child);
-        // A card shows what it is by itself, not by what is in it.
-        if (i === this.path.length - 1 && !this.world.card?.(link.child, 0, false))
+        // Only a group shows from outside what is in it, as shapes: a card and a place say what they are.
+        if (i === this.path.length - 1 && this.world.inside?.(link.child))
           for (const l of this.world.links(link.child)) out.push([...child, l.child]);
       }
     }
@@ -371,6 +403,7 @@ export class Plane {
         f = this.make(path);
         this.frames.set(key, f);
         // Out of what it belongs to, or out of nothing.
+        if (this.easing && path.length === this.path.length + 1) f.el.classList.add('sprout');
         const by = this.easing && path.length === this.path.length + 1 ? this.world.lines?.(this.current).find(([, b]) => b === path[path.length - 1])?.[0] : undefined;
         const from = by && this.easing!.get(by);
         if (from) {
@@ -379,16 +412,27 @@ export class Plane {
         }
       }
       const at = this.place(path);
-      const near = path.length >= this.path.length && path.length <= this.path.length + 1;
-      const size = near ? Math.round(this.d * at.s * rest) / this.d : 1;
+      if (path.length === this.path.length + 1) [at.x, at.y] = [Math.round(at.x), Math.round(at.y)];
+      const depth = path.length - this.path.length;
+      const size = depth === 1 ? Math.round(this.d * at.s * rest) / this.d : 1;
       if (f.x !== at.x || f.y !== at.y || f.s !== at.s || f.size !== size || !f.el.style.transform) {
         Object.assign(f, at, { size });
         f.el.style.transform = `translate(${at.x}px, ${at.y}px) scale(${at.s / size})`;
         f.el.style.setProperty('--d', size === 1 ? null : `${this.d * size}px`);
         f.el.style.setProperty('--size', size === 1 ? null : String(size));
+        const r = depth > 0 ? this.link(path[path.length - 2], path[path.length - 1]).r : undefined;
+        f.el.style.setProperty('--r', r === undefined ? null : r.toFixed(4));
+        // What there is room for: a kind, a name and more, or the name alone.
+        const high = this.d * size * (r ?? 1);
+        const room = depth !== 1 || f.form !== 'card' || high >= 96 ? '' : high >= 66 ? 'low' : 'bare';
+        if (room) f.el.dataset.size = room;
+        else delete f.el.dataset.size;
         this.face(f);
       }
-      f.el.classList.toggle('current', path.length === this.path.length && key === this.path.join('/'));
+      const mine = key === this.path.join('/');
+      f.el.classList.toggle('current', mine);
+      // A level fills the window: what stands around it is seen on the way in and out only.
+      f.el.classList.toggle('aside', !mine && !key.startsWith(`${this.path.join('/')}/`));
       f.el.classList.toggle('near', path.length === this.path.length + 1);
       f.el.classList.toggle('behind', path.length < this.path.length);
       // Children's children: drawn as names, in one layer together until somebody goes nearer.
@@ -402,6 +446,7 @@ export class Plane {
       }
     this.string.style.zIndex = String(2 * this.path.length + 1);
     this.strings();
+    this.ground();
     this.fill();
   }
   /** Go on making the small circles that are still missing. Waits while the camera moves. */
@@ -437,54 +482,151 @@ export class Plane {
 
   private caption(f: Frame): void {
     const label = this.world.label(f.id);
-    f.el.style.setProperty('--hue', String(label.hue));
-    if (label.tone) f.el.dataset.tone = label.tone;
-    else delete f.el.dataset.tone;
-    if (label.look) f.el.dataset.look = label.look;
+    const data = f.el.dataset;
+    const set = (name: string, value: string | undefined) => { if (value) { if (data[name] !== value) data[name] = value; } else if (name in data) delete data[name]; };
+    set('tint', tintOf(label.hue));
+    set('tone', label.tone);
+    set('look', label.look);
+    set('form', (f.form = label.form ?? 'disc'));
+    set('fresh', label.fresh ? 'yes' : undefined);
+    set('waits', label.waits ? 'yes' : undefined);
+    set('pinned', label.pinned ? 'yes' : undefined);
+    set('only', label.line === 'Read only' ? 'read' : undefined);
     f.el.toggleAttribute('data-glow', Boolean(label.glow));
+    f.el.toggleAttribute('data-inside', Boolean(this.world.inside?.(f.id) && this.world.links(f.id).length));
     this.faces(f, label.faces ?? []);
     if (label.look === 'card' && this.world.back && !f.el.querySelector(':scope > .turn')) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'turn';
-      b.title = 'Turn it around';
+      b.title = 'Turn it around: who said this (T)';
       b.setAttribute('aria-label', `Turn ${label.name} around`);
+      b.innerHTML = ICON.turn;
       b.onclick = () => this.turn(f.path);
       f.el.append(b);
     }
     if (f.back) this.behind(f);
-    let kids = f.el.querySelector<HTMLButtonElement>(':scope > .kids');
-    if (!label.kids) kids?.remove();
-    else {
-      if (!kids) {
-        kids = document.createElement('button');
-        kids.type = 'button';
-        kids.className = 'kids';
-        kids.onclick = () => this.ease(() => this.world.toggle?.(this.current, f.id));
-        f.el.append(kids);
-      }
-      const { n, beside } = label.kids;
-      kids.textContent = `${beside ? '−' : '+'} ${n}`;
-      kids.title = beside ? 'Put them inside' : 'Show them beside it';
-      kids.setAttribute('aria-expanded', String(beside));
-    }
+    this.bud(f, label);
     if (f.picture !== label.picture) {
       f.picture = label.picture;
       f.el.toggleAttribute('data-picture', Boolean(label.picture));
       f.el.style.setProperty('--picture', label.picture ? `url(${JSON.stringify(label.picture)})` : '');
     }
-    const text = `${label.name}\n${label.kind ?? ''}`;
     const cap = f.el.children[1] as HTMLElement;
+    const text = JSON.stringify([label.name, label.kind, label.line, label.word, label.shape, label.state, label.when, label.by, label.body, label.said, label.glow, label.kids?.n, f.form]);
     if (cap.dataset.text === text) return;
     cap.dataset.text = text;
-    const name = document.createElement('b');
-    name.textContent = label.name;
-    const kind = document.createElement('span');
-    kind.textContent = label.kind ?? '';
-    // A long name gets smaller letters rather than fewer.
-    const longest = Math.max(...label.name.split(/\s/).map((w) => w.length));
-    cap.style.setProperty('--fit', String(Math.min(1, (26 / Math.max(1, label.name.length)) ** 0.6, Math.max(0.72, 11.5 / longest))));
-    cap.replaceChildren(name, kind);
+    const make = (tag: string, cls: string, words = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = words; return e; };
+    const shape = () => { const e = make('i', 'shape'); if (label.shape !== undefined) e.dataset.shape = SHAPES[label.shape]; return e; };
+    const name = make('b', 't', label.name);
+    name.title = label.name;
+    const said = label.said ? [make('span', 'told', label.said)] : [];
+    if (f.form === 'card') {
+      const k = make('span', 'k');
+      k.append(shape(), make('em', '', label.word ?? label.kind ?? ''));
+      const m = make('span', 'm');
+      if (label.tone === 'refused' || label.tone === 'sending') m.append(make('span', 'why', label.kind));
+      else {
+        if (label.state) m.append(make('span', 'st', label.state));
+        if (label.kids?.n) m.append(make('span', 'in', `${label.kids.n} ${label.kids.beside ? 'beside' : 'inside'}`));
+        if (label.when) m.append(make('span', 'when', label.when));
+        if (label.by) m.append(this.dot(label.by));
+      }
+      cap.replaceChildren(k, name, ...(label.body ? [make('span', 'body', label.body)] : []), m, ...said);
+    } else if (f.form === 'field') cap.replaceChildren(make('span', 'k', label.tone === 'empty' ? '' : (label.kind ?? '')), name);
+    else {
+      const line = make('span', 'line');
+      if (label.shape !== undefined) line.append(shape());
+      line.append(make('em', '', label.line ?? label.kind ?? ''));
+      const waits: HTMLElement[] = [];
+      if (label.waits) {
+        const b = make('button', 'place', 'Place it') as HTMLButtonElement;
+        b.type = 'button';
+        b.onclick = () => this.ease(() => this.world.placeIt?.(f.id));
+        waits.push(b);
+      }
+      cap.replaceChildren(name, line, ...(label.glow ? [make('span', 'callw', 'Call')] : []), ...waits, ...said);
+    }
+  }
+  private dot(p: { name: string; hue: number; picture?: string }): HTMLElement {
+    const e = document.createElement('span');
+    e.className = 'dot';
+    e.title = p.name || 'a member';
+    e.dataset.tint = tintOf(p.hue);
+    if (p.picture) e.style.backgroundImage = `url(${JSON.stringify(p.picture)})`;
+    else e.textContent = [...p.name.replace(/^did:\w+:/, '')][0]?.toUpperCase() ?? '?';
+    return e;
+  }
+
+  /** The handle on the rim of what holds things: it brings them out beside it, or puts them back. Pressed, dragged, or with Space. */
+  private bud(f: Frame, label: Label): void {
+    let bud = f.el.querySelector<HTMLButtonElement>(':scope > .kids');
+    let fold = f.el.querySelector<HTMLElement>(':scope > .fold');
+    if (!label.kids) return bud?.remove(), fold?.remove();
+    const { n, beside, more } = label.kids;
+    if (!bud) {
+      bud = document.createElement('button');
+      bud.type = 'button';
+      bud.className = 'kids';
+      bud.innerHTML = ICON.bud;
+      bud.onpointerdown = (e) => this.pull(e, f);
+      bud.onclick = (e) => { if (e.detail === 0 || !this.pulled) this.swing(f.id); this.pulled = false; };
+      f.el.append(bud);
+    }
+    bud.classList.toggle('out', beside);
+    bud.title = `${n ?? 'Some'} ${beside ? 'beside it: put them inside' : 'inside: show them beside it'} (Space)`;
+    bud.setAttribute('aria-label', bud.title);
+    bud.setAttribute('aria-expanded', String(beside));
+    if (!more) return void fold?.remove();
+    if (!fold) {
+      fold = document.createElement('span');
+      fold.className = 'fold';
+      f.el.append(fold);
+    }
+    fold.textContent = `+${more}`;
+    fold.title = `${more} more have no room here. Go in to see them.`;
+  }
+  swing(id: string): void {
+    this.ease(() => this.world.toggle?.(this.current, id));
+  }
+  private pulled = false;
+  /** Drag the handle outward and they come along; let go, and it settles to the nearer end. */
+  private pull(e: PointerEvent, f: Frame): void {
+    if (e.button || this.moving) return;
+    e.stopPropagation();
+    const beside = this.world.label(f.id).kids!.beside;
+    let far = 0;
+    const move = (m: PointerEvent) => {
+      const [dx, dy] = [m.clientX - e.clientX, m.clientY - e.clientY];
+      far = Math.hypot(dx, dy);
+      if (far < 6) return;
+      this.pulled = true;
+      const bud = f.el.querySelector<HTMLElement>(':scope > .kids')!;
+      const k = Math.min(1, 70 / far);
+      bud.style.translate = `${dx * k}px ${dy * k}px`;
+      // Those that stand beside it follow the hand on their way in.
+      const by = new Map(this.world.links(this.current).map((l) => [l.child, l]));
+      const home = by.get(f.id);
+      if (beside && home) for (const [a, b] of this.world.lines?.(this.current) ?? []) {
+        const g = a === f.id ? this.frames.get([...this.path, b].join('/')) : undefined;
+        const to = by.get(b);
+        if (g && to) g.el.style.transform = `translate(${(to.x + (home.x - to.x) * Math.min(0.75, far / 220)) * this.d}px, ${(to.y + (home.y - to.y) * Math.min(0.75, far / 220)) * this.d}px) scale(${g.s / g.size})`;
+      }
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      f.el.querySelector<HTMLElement>(':scope > .kids')?.style.removeProperty('translate');
+      if (!this.pulled) return;
+      for (const g of this.frames.values()) if (g.path.length === this.path.length + 1) g.x = NaN;
+      if (far > 45) this.swing(f.id);
+      else this.ease(() => {});
+      setTimeout(() => (this.pulled = false));
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   }
 
   /** The people of a place, on its ring. As many as there is room for. */
@@ -496,15 +638,20 @@ export class Plane {
     if (!all.length) return;
     const box = document.createElement('div');
     box.className = 'faces';
-    const some = all.slice(0, all.length > 9 ? 8 : 9);
-    const spots = [...some.map((p) => ({ text: [...p.name][0]?.toUpperCase() ?? '', title: p.name || 'a member', hue: p.hue, picture: p.picture })), ...(all.length > some.length ? [{ text: `+${all.length - some.length}`, title: `${all.length - some.length} more`, hue: 277, picture: undefined }] : [])];
-    spots.forEach((p, i) => {
+    const some = all.slice(0, all.length > 4 ? 3 : 4);
+    const spots = some.map((p) => this.dot(p));
+    if (all.length > some.length) {
       const e = document.createElement('span');
-      e.textContent = p.text;
-      e.title = p.title;
-      const a = Math.PI / 2 + (i - (spots.length - 1) / 2) * 0.24;
-      e.style.cssText = `--x:${(Math.cos(a) / 2).toFixed(4)};--y:${(Math.sin(a) / 2).toFixed(4)};--of:${p.hue}`;
-      if (p.picture) (e.style.backgroundImage = `url(${JSON.stringify(p.picture)})`), (e.textContent = '');
+      e.className = 'dot more';
+      e.textContent = `+${all.length - some.length}`;
+      e.title = `${all.length - some.length} more`;
+      spots.push(e);
+    }
+    spots.forEach((e, i) => {
+      // Along the rim, from the upper right down.
+      const a = -1.12 + i * 0.29;
+      e.style.setProperty('--x', (Math.cos(a) / 2).toFixed(4));
+      e.style.setProperty('--y', (Math.sin(a) / 2).toFixed(4));
       box.append(e);
     });
     f.el.append(box);
@@ -519,20 +666,74 @@ export class Plane {
     change();
     this.sync();
     this.easing = undefined;
-    this.easeEnd = window.setTimeout(() => this.el.classList.remove('easing'), 420);
+    this.easeEnd = window.setTimeout(() => this.el.classList.remove('easing'), SETTLED);
   }
   private easing?: Map<string, Link>;
   private easeEnd = 0;
-  /** Lines from what something belongs to. They are drawn once per change, under the circles. */
+  /** Lines from what something belongs to, in its colour. They are drawn once per change, under the cards. */
   private strings(): void {
     const lines = this.world.lines?.(this.current) ?? [];
     const at = new Map(this.world.links(this.current).map((l) => [l.child, l]));
-    const d = lines.map(([a, b]) => [at.get(a), at.get(b)]).filter((p): p is [Link, Link] => Boolean(p[0] && p[1])).map(([a, b]) => `M${a.x.toFixed(4)} ${a.y.toFixed(4)}L${b.x.toFixed(4)} ${b.y.toFixed(4)}`).join('');
-    const now = this.path.join('/') + d;
+    const by = new Map<string, string>();
+    const p = (n: number) => n.toFixed(4);
+    for (const [a, b] of lines) {
+      const [from, to] = [at.get(a), at.get(b)];
+      if (!from || !to) continue;
+      // Out of the side that looks at it, and into the side that looks back.
+      const [dx, dy] = [to.x - from.x, to.y - from.y];
+      const [hf, ht] = [(from.d * (from.r ?? 1)) / 2, (to.d * (to.r ?? 1)) / 2];
+      const across = Math.abs(dy) < hf + ht + 14 / this.d;
+      const [x0, y0, x1, y1] = across ? [from.x + (Math.sign(dx) * from.d) / 2, from.y, to.x - (Math.sign(dx) * to.d) / 2, to.y] : [from.x, from.y + Math.sign(dy) * hf, to.x, to.y - Math.sign(dy) * ht];
+      const [mx, my] = [(x0 + x1) / 2, (y0 + y1) / 2];
+      by.set(a, `${by.get(a) ?? ''}M${p(x0)} ${p(y0)}C${across ? `${p(mx)} ${p(y0)} ${p(mx)} ${p(y1)}` : `${p(x0)} ${p(my)} ${p(x1)} ${p(my)}`} ${p(x1)} ${p(y1)}`);
+    }
+    const paths = [...by].map(([a, d]) => `<path data-tint="${tintOf(this.world.label(a).hue)}" d="${d}"/>`);
+    for (const { from, to } of this.world.ghosts?.(this.current) ?? []) {
+      const h = to.d * (to.r ?? 1);
+      if (from) paths.push(`<path class="plan" d="M${p(from.x)} ${p(from.y)}L${p(to.x)} ${p(to.y)}"/>`);
+      paths.push(`<rect class="plan" x="${p(to.x - to.d / 2)}" y="${p(to.y - h / 2)}" width="${p(to.d)}" height="${p(h)}" rx="${p(12 / this.d)}"/>`);
+    }
+    const now = this.path.join('/') + this.d + paths.join('');
     if (now === this.string.dataset.now) return;
     this.string.dataset.now = now;
-    this.string.innerHTML = d ? `<path d="${d}"/>` : '';
+    this.string.style.setProperty('--px', String(1 / this.d));
+    this.string.innerHTML = paths.join('');
   }
+  /** What a level has under its things: the sheet a record's fields stand on, and on the first one me, in the middle. */
+  private ground(): void {
+    const sheet = this.world.paper?.(this.current);
+    this.sheet.hidden = !sheet;
+    this.sheet.style.zIndex = this.middle.style.zIndex = String(2 * this.path.length + 1);
+    if (sheet) {
+      const label = this.world.label(this.current);
+      const now = JSON.stringify([sheet, label.name, label.word, label.state, label.shape, this.d]);
+      if (now !== this.sheet.dataset.now) {
+        this.sheet.dataset.now = now;
+        this.sheet.dataset.tint = tintOf(label.hue);
+        this.sheet.style.cssText += `;left:${sheet.x * this.d}px;top:${sheet.y * this.d}px;width:${sheet.w * this.d}px;height:${sheet.h * this.d}px`;
+        this.sheet.innerHTML = '<span class="k"><i class="shape"></i><em></em><span class="st"></span></span><b></b>';
+        this.sheet.querySelector('em')!.textContent = label.word ?? label.kind ?? '';
+        this.sheet.querySelector('b')!.textContent = label.name;
+        const [state, shape] = [this.sheet.querySelector<HTMLElement>('.st')!, this.sheet.querySelector<HTMLElement>('.shape')!];
+        state.textContent = label.state ?? '';
+        state.hidden = !label.state;
+        shape.dataset.shape = SHAPES[label.shape ?? 0];
+      }
+    }
+    const me = this.world.hearth?.(this.current);
+    this.middle.hidden = !me;
+    if (!me) return;
+    const now = JSON.stringify([me, this.d]);
+    if (now === this.middle.dataset.now) return;
+    this.middle.dataset.now = now;
+    const dot = this.dot(me);
+    dot.style.setProperty('--px', `${me.d * this.d}px`);
+    const name = document.createElement('b');
+    name.textContent = 'Me';
+    this.middle.replaceChildren(dot, name);
+  }
+  private sheet = document.createElement('div');
+  private middle = document.createElement('div');
   private string = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
 
   // ---- the other side ----
@@ -560,16 +761,22 @@ export class Plane {
   private behind(f: Frame): void {
     const b = this.world.back?.(f.id);
     if (!b || !f.back) return;
-    const row = (what: string, text: string, tone = '') => {
+    const row = (what: string, text: string, tone = '', title = text) => {
       const e = document.createElement('p');
       const [k, v] = [document.createElement('span'), document.createElement('b')];
       k.textContent = what;
       v.textContent = text;
+      v.title = title;
       if (tone) v.dataset.signed = tone;
+      else if (/address|agent/.test(what)) v.className = 'mono';
       e.append(k, v);
       return e;
     };
-    f.back.replaceChildren(row('who', b.who), ...(b.did ? [row('', b.did)] : []), row('when', b.when), row('signature', b.signed, b.tone || 'none'), row('what', b.kind), row('address', b.address));
+    const cut = (s: string) => (s.length > 22 ? `${s.slice(0, 11)}…${s.slice(-7)}` : s);
+    const head = document.createElement('span');
+    head.className = 'k';
+    head.textContent = `${b.kind} · who said this`;
+    f.back.replaceChildren(head, row('by', b.who), ...(b.did ? [row('agent', cut(b.did), '', b.did)] : []), row('when', b.when), row('address', cut(b.address), '', b.address), row('signature', b.signed, b.tone || 'none'));
   }
 
   /** Content, children or neither decide where the caption goes. */
@@ -586,7 +793,7 @@ export class Plane {
   private write(): void {
     const { x, y, k } = this.cam;
     let tx = this.vw / 2 - x * k;
-    let ty = this.opts.navHeight + (this.vh - this.opts.navHeight) / 2 - y * k;
+    let ty = this.nav + (this.vh - this.nav) / 2 - y * k;
     if (!this.moving) [tx, ty] = [Math.round(tx), Math.round(ty)];
     const transform = `translate(${tx}px, ${ty}px) scale(${k})`;
     (this.camera.effect as KeyframeEffect).setKeyframes([{ transform }, { transform }]);
@@ -641,7 +848,7 @@ export class Plane {
     for (const f of this.frames.values()) {
       if (f.path.length !== this.path.length && f.path.length !== this.path.length + 1) continue;
       const entered = f.path.join('/') === this.path.join('/');
-      const view = this.world.card(f.id, this.d * f.s * this.cam.k * 0.9, entered);
+      const view = this.world.card(f.id, this.d * f.s * this.cam.k, entered);
       if (view === f.card?.view) continue;
       f.card?.content.dispose();
       f.card?.el.remove();
@@ -650,8 +857,6 @@ export class Plane {
       if (!view) continue;
       const el = document.createElement('div');
       el.className = 'face';
-      const side = this.world.cardSide!(view);
-      el.style.cssText = `width:${side}px;height:${side}px;--side:${side}`;
       f.el.append(el);
       f.card = { view, el, content: this.world.mountCard!(f.id, view, el) };
       f.card.content.setLive(true);
@@ -664,7 +869,7 @@ export class Plane {
   }
   /** As big as its card is laid out. */
   private face(f: Frame): void {
-    if (f.card) f.card.el.style.transform = `translate(-50%, -50%) scale(${(this.d * f.size * 0.9) / Number(f.card.el.style.getPropertyValue('--side'))})`;
+    if (f.card) f.card.el.style.width = f.path.join('/') === this.path.join('/') ? `${Math.min(LARGE, this.w - 32)}px` : '';
   }
 
   private visible(f: Frame): boolean {
@@ -715,6 +920,17 @@ export class Plane {
 
   /** What is beside the plane is wider or narrower now. */
   settle(): void {
+    if (this.side() !== this.aside) {
+      // Things keep their part of the level, and move to where that is now.
+      this.el.classList.add('easing');
+      clearTimeout(this.easeEnd);
+      this.easeEnd = window.setTimeout(() => this.el.classList.remove('easing'), SETTLED);
+      const was = { ...this.cam };
+      this.measure();
+      const now = { ...this.cam };
+      this.cam = was;
+      return this.fly(now, this.current, this.current, undefined, ASIDE_MS);
+    }
     const to = this.fit(this.path);
     if (Math.abs(to.x - this.cam.x) * to.k > 1 || Math.abs(to.y - this.cam.y) * to.k > 1 || Math.abs(to.k / this.cam.k - 1) > 0.002) this.fly(to, this.current, this.current, undefined, ASIDE_MS);
   }
@@ -744,8 +960,12 @@ export class Plane {
     const to = path[path.length - 1];
     // Where it is now. The data may put it elsewhere while the camera is on its way to here.
     const at = this.place(path);
+    // The view one flies to is seen on the way.
+    this.frames.get(path.join('/'))?.el.classList.add('bound');
+    this.frames.get(this.path.join('/'))?.el.classList.add('bound');
     return new Promise((resolve) => {
       this.fly(this.fit(path), from, to, () => {
+        for (const f of this.frames.values()) f.el.classList.remove('bound');
         this.reroot(path, at);
         resolve();
       });
@@ -757,8 +977,14 @@ export class Plane {
       this.path = path;
       this.cam = { x: (this.cam.x - at.x) / at.s, y: (this.cam.y - at.y) / at.s, k: this.cam.k * at.s };
       this.layout();
+      // At rest it is exactly at its own size: what is left of the arithmetic would blur the letters.
+      const rest = this.fit(this.path);
+      if (Math.abs(rest.k - this.cam.k) < 1e-3 && Math.hypot(rest.x - this.cam.x, rest.y - this.cam.y) < 0.5) this.cam = rest;
       this.write();
+      this.el.classList.add('arriving');
+      setTimeout(() => this.el.classList.remove('arriving'), 300);
       for (const fn of this.listeners.path) fn(this.currentPath);
+      if (this.side() !== this.aside) this.measure();
       // What is said on a thing depends on the level it is seen from.
       for (const f of this.frames.values()) if (f.path.length === this.path.length + 1) this.caption(f);
       this.layout();
@@ -772,7 +998,7 @@ export class Plane {
     this.motion.to = toId;
     performance.mark('zoom-start');
     this.setMoving(true);
-    this.anim = { t0: 0, from: { ...this.cam }, to, ms, done: done ?? (() => this.plan()) };
+    this.anim = { t0: 0, from: { ...this.cam }, to, ms: calm.matches ? 1 : ms, done: done ?? (() => this.plan()) };
     this.kick();
   }
 
@@ -875,7 +1101,7 @@ export class Plane {
     const { dk, x, y } = this.wheel;
     this.wheel.dk = 1;
     const px = x - this.vw / 2;
-    const py = y - this.opts.navHeight - (this.vh - this.opts.navHeight) / 2;
+    const py = y - this.nav - (this.vh - this.nav) / 2;
     const k0 = this.cam.k;
     const rest = this.fit(this.path).k;
     const k = Math.max(this.path.length > 1 ? rest * 0.04 : rest * 0.5, Math.min(rest * 60, k0 * dk));
@@ -918,7 +1144,7 @@ export class Plane {
   };
 
   /** What the host drew into a circle to be used: an editor, the actions on the rim. */
-  private inHands = (e: Event): boolean => e.target instanceof Element && Boolean(e.target.closest('.edit, .over, .turn, .kids'));
+  private inHands = (e: Event): boolean => e.target instanceof Element && Boolean(e.target.closest('.edit, .over, .turn, .kids, .place'));
 
   private onPress = (e: MouseEvent): void => {
     if (this.moving || this.panned || this.inHands(e)) return;
@@ -954,12 +1180,23 @@ export class Plane {
   };
 
   private onKey = (e: KeyboardEvent): void => {
-    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key !== 'Escape') {
+      const typing = e.composedPath().some((n) => n instanceof HTMLElement && (/^(input|textarea|select|button|summary|a)$/i.test(n.tagName) || n.isContentEditable));
+      if (typing || this.moving || !this.chosen || !this.where(this.chosen)) return;
+      const label = this.world.label(this.chosen);
+      if (e.key === ' ' && label.kids) e.preventDefault(), this.swing(this.chosen);
+      else if (e.key.toLowerCase() === 't' && label.look === 'card') this.turn([...this.path, this.chosen]);
+      else if (e.key === 'Enter') void this.enter(this.chosen);
+      return;
+    }
     // An open popover or dialog takes Esc first.
     if (document.querySelector('dialog[open], :popover-open')) return;
     void this.out();
   };
 
+  /** The one that was pressed last: keys are for it. */
+  chosen?: string;
   /** The press that ends a drag is not one on a circle. */
   private panned = false;
   /** Take a thing and put it elsewhere: what is in it comes along. */
@@ -983,9 +1220,7 @@ export class Plane {
       if (!moved) return;
       f.el.classList.remove('held');
       const at: [number, number] = [f.x / this.d, f.y / this.d];
-      const far = Math.hypot(...at);
-      // Not out of the circle it is in.
-      if (this.path.length > 1 && far > 0.44) at[0] *= 0.44 / far, at[1] *= 0.44 / far;
+      f.x = NaN;
       this.ease(() => this.world.move?.(this.current, f.id, at));
     };
     window.addEventListener('pointermove', move);
@@ -1020,3 +1255,10 @@ export class Plane {
     window.addEventListener('pointerup', up);
   };
 }
+
+/** Drawn here, in the browser's own line. */
+const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  turn: svg('<path d="M20 11a8 8 0 0 0-14-4.5L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4.5l2-2.5M20 20v-5h-5"/>'),
+  bud: svg('<path d="M5 5v14M9 12h11M15 7l5 5-5 5"/>'),
+};

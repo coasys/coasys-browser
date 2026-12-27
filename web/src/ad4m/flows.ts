@@ -55,7 +55,8 @@ export const CANVAS_OF = 'ad4m://has_child';
 export interface Placed { id: string; node: string; x: number; y: number; by: string; at: string }
 export async function placesOf(reader: Reader, uuid: string, p: PlaceShape, level: string): Promise<Placed[]> {
   const { rows } = await reader.query(uuid, p.shape.cls, { parent: { id: level, predicate: CANVAS_OF }, limit: 1000 });
-  return rows.map((r) => ({ id: r.id, node: String(r[p.node] ?? ''), x: Number(r[p.x] ?? 0) / CANVAS.x, y: Number(r[p.y] ?? 0) / CANVAS.y, by: String(r.author ?? ''), at: String(r.updatedAt ?? r.createdAt ?? '') }));
+  return rows.map((r) => ({ id: r.id, node: String(r[p.node] ?? ''), x: Number(r[p.x] ?? 0) / CANVAS.x, y: Number(r[p.y] ?? 0) / CANVAS.y, // Who made the record is known. Who changed it last the executor does not say.
+    by: !r.updatedAt || r.updatedAt === r.createdAt ? String(r.author ?? '') : '', at: String(r.updatedAt ?? r.createdAt ?? '') }));
 }
 /** The operations that put a thing somewhere on a level. */
 export function placeOps(p: PlaceShape, level: string, had: Placed | undefined, node: string, type: string, x: number, y: number, id: string): object[] {

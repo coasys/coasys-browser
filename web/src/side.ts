@@ -3,24 +3,20 @@
  * what they are for. The host places and mounts them; what they look like is a view like any other
  * (`trees/chat.tree`).
  */
-import { applyThemeVars } from '@we/schema-shared';
-
 import { engine, mountView, open, page, part, textOf, type Tree, watch } from './engine';
 import { plainly, titleOf, whoIs } from './names';
 import { type Line, nameOf, type Talk, talkAt } from './talk';
 
 const LINES = 50;
-const KEEP = 'side-shut';
 
 /** `person` is what an agent is called there. */
 export interface Place { id: string; source: string; address: string; tree: Tree | null; name: string; me?: string; person(did: string): string }
 
 export class Side {
   readonly el = document.createElement('div');
-  private tab = document.createElement('button');
   private body = document.createElement('div');
   private why = document.createElement('div');
-  private shut = localStorage.getItem(KEEP) === '1';
+  private shut = true;
   private at?: Place;
   private talk: Talk = { lines: [], why: '' };
   private view?: ReturnType<typeof mountView> & { source: string };
@@ -32,36 +28,28 @@ export class Side {
   /** What was sent and has no answer yet, by the same. */
   private sending = new Map<string, string[]>();
 
-  /** `changed`: the panel took or gave room. */
-  constructor(private place: (id: string) => Place | undefined, theme: unknown, private changed: () => void, tellWhy: boolean, private visit: (address: string) => void = () => {}) {
+  constructor(private place: (id: string) => Place | undefined, tellWhy: boolean, private visit: (address: string) => void = () => {}) {
     this.el.className = 'side';
-    this.tab.type = 'button';
-    this.tab.className = 'tab';
-    this.tab.onclick = this.toggle;
     this.body.className = 'panel';
-    applyThemeVars(this.body, theme as never, { crossFade: false });
     this.why.className = 'why';
-    this.el.append(this.body, this.tab, ...(tellWhy ? [this.why] : []));
+    this.el.append(this.body, ...(tellWhy ? [this.why] : []));
   }
 
   private talkOf = (p: Place | undefined): Talk => talkAt(p?.tree ?? null, engine.fits('chat'));
-  /** How much of the right side it takes at a level, before one is there. */
-  width = (id: string): number => (!this.shut && innerWidth >= 900 && this.talkOf(this.place(id)).lines.length ? 384 : 0);
-
-  toggle = (): void => {
-    this.shut = !this.shut;
-    localStorage.setItem(KEEP, this.shut ? '1' : '0');
+  /** Whether one can talk at a level, before one is there. */
+  offers = (id: string): boolean => this.talkOf(this.place(id)).lines.length > 0;
+  /** Somebody opened or shut it: the talk is drawn only while it can be seen. */
+  open(on: boolean): void {
+    if (this.shut === !on) return;
+    this.shut = !on;
     this.show();
-    this.changed();
-  };
+  }
 
   /** One is at a level now, or what is known of it changed. */
   look(id: string): void {
-    const was = this.at && this.view ? 1 : 0;
     this.at = this.place(id);
     this.talk = this.talkOf(this.at);
     this.show();
-    if (was !== (this.view ? 1 : 0)) this.changed();
   }
   /** For the check: what is offered here, and why. */
   get says(): { shown: boolean; kinds: string[]; why: string } {
@@ -71,8 +59,6 @@ export class Side {
   private show(): void {
     const here = this.at;
     const some = Boolean(here && this.talk.lines.length);
-    this.tab.hidden = !some || !this.shut;
-    this.tab.textContent = 'Chat';
     this.why.textContent = `${some ? 'chat' : 'no chat'}: ${this.talk.why}`;
     if (this.view && (!some || this.shut || this.view.source !== here!.source)) {
       this.view.dispose();
@@ -96,7 +82,6 @@ export class Side {
         this.fill();
       };
       const calls = {
-        'side.toggle': () => this.toggle(),
         'chat.choose': (name: string) => (this.chosen.set(this.at!.id, name), this.fill()),
         'chat.person': (did: string) => this.visit(did),
         'chat.type': (text: unknown) => (this.drafts.set(this.key(), String(text ?? '')), this.fill()),

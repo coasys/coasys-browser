@@ -10,23 +10,8 @@ VIEW
     we:Column
       PROP ( NAME height, VALUE "100%" )
       PROP ( NAME gap, VALUE "300" )
-      PROP ( NAME p, VALUE "400" )
-      we:Row
-        PROP ( NAME gap, VALUE "300" )
-        PROP ( NAME ay, VALUE "center" )
-        we:Column
-          PROP ( NAME flex, VALUE "1" )
-          PROP ( NAME minWidth, VALUE "0" )
-          we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <chat/kind> )
-          we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT <chat/place> )
-        we:button
-          PROP ( NAME variant, VALUE "ghost" )
-          PROP ( NAME square, VALUE true )
-          PROP ( NAME size, VALUE "sm" )
-          PROP ( NAME label, VALUE "Close the chat" )
-          ON ( EVENT click )
-            DO ( CALL ( PROFILE side, NAME toggle ) )
-          we:icon ( PROP ( NAME name, VALUE "x" ) )
+      PROP ( NAME px, VALUE "300" )
+      PROP ( NAME pb, VALUE "300" )
       IF
         TEST ( EXPR "count(chat.kinds) > 1" )
         THEN
@@ -60,7 +45,7 @@ VIEW
             PROP ( NAME px, VALUE "300" )
             PROP ( NAME py, VALUE "200" )
             PROP ( NAME r, VALUE "surface" )
-            PROP ( NAME bg, EXPR "line.mine ? 'surface-raised' : 'page'" )
+            PROP ( NAME bg, EXPR "line.mine ? 'accent-soft' : 'surface-raised'" )
             PROP ( NAME flexShrink, VALUE "0" )
             we:Row
               PROP ( NAME gap, VALUE "200" )

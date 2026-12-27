@@ -1,4 +1,5 @@
-# A task as a card on a level: how far it is, what it is, who does it.
+# A task on a level: how far it is, who does it and how long it takes.
+# The browser draws the kind and the name above it.
 FRAGMENT
   FORMAT 1
   NAME "Task, small"
@@ -6,12 +7,14 @@ FRAGMENT
   USES ( PREFIX we, ADDRESS builtin:we )
   FOR Task
   BODY
-    we:Column
+    we:Row
+      PROP ( NAME gap, VALUE "200" )
+      PROP ( NAME ay, VALUE "center" )
       PROP ( NAME width, VALUE "100%" )
       PROP ( NAME height, VALUE "100%" )
-      PROP ( NAME p, VALUE "500" )
-      PROP ( NAME gap, VALUE "300" )
-      we:Row ( we:badge ( PROP ( NAME tone, EXPR "it.state == 'finished' ? 'success' : it.state == 'under way' ? 'accent' : 'neutral'" ), TEXT <it/state> ) )
-      we:text ( PROP ( NAME variant, VALUE "heading-lg" ), TEXT <it/title> )
-      we:Row ( PROP ( NAME flex, VALUE "1" ) )
-      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "join(filter([it.fields.who, it.fields.hours ? `${it.fields.hours} h` : ''], '$'), ' · ')" ) )
+      PROP ( NAME whiteSpace, VALUE "nowrap" )
+      IF
+        TEST ( EXPR "it.state" )
+        THEN
+          we:badge ( PROP ( NAME size, VALUE "xs" ), PROP ( NAME tone, EXPR "it.state == 'finished' ? 'success' : it.state == 'under way' ? 'accent' : 'neutral'" ), TEXT <it/state> )
+      we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "it.fields.who && it.fields.hours ? `${it.fields.who} · ${it.fields.hours} h` : it.fields.who ? it.fields.who : it.fields.hours ? `${it.fields.hours} h` : ''" ) )

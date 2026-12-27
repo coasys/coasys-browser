@@ -16,3 +16,4 @@ declare module '@we/graph-solid/styles';
 declare module '@we-src/dsInterop' { export function injectDSInteropStyles(): void }
 declare module '@we-src/functions' { export const catalogFunctions: Readonly<Record<string, unknown>> }
 declare module '@we/block-solid/styles';
+declare module '@we/tokens/css/fonts';

@@ -39,7 +39,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''):
 };
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? '') === JSON.stringify(b ?? '');
 /** Smaller circles are gone into first: there is no room to write in them. */
-const ROOM = 165;
+const ROOM = 130;
 
 export class Hands {
   private open?: { ask: Ask; box: HTMLElement; step: number; values: Record<string, unknown>; fill: () => void; over?: () => void };
@@ -48,7 +48,7 @@ export class Hands {
   /** What was typed and not sent, by circle and field. A secret is never kept. */
   private drafts = new Map<string, unknown>();
 
-  constructor(private plane: Plane, private world: { ask(path: string[]): Ask | undefined; rim(id: string): Rim | undefined }) {
+  constructor(private plane: Plane, private world: { ask(path: string[]): Ask | undefined; rim(id: string): Rim | undefined; paper?(id: string): { x: number; y: number; w: number; h: number } | undefined }, private extra: (id: string) => HTMLElement | undefined = () => undefined) {
     plane.listeners.path.add(() => {
       this.shut();
       this.pick();
@@ -78,6 +78,7 @@ export class Hands {
     const frame = (i: string) => this.plane.element([...this.plane.currentPath, i]);
     if (this.picked) frame(this.picked)?.classList.remove('picked');
     this.picked = id;
+    this.plane.chosen = id;
     if (id) frame(id)?.classList.add('picked');
   }
   /** Ask for something in a box that is not a circle: in the tray, or in a row beside the plane. */
@@ -292,14 +293,21 @@ export class Hands {
     const rim = here ? chosen : this.world.rim(id);
     const over = this.plane.over;
     const now = JSON.stringify([id, here, rim?.note, rim?.acts.map((a) => [a.title, a.confirm, a.copy])]);
-    if (now === this.shown && (!rim || over.firstChild)) return;
+    const more = here ? this.extra(this.picked!) : undefined;
+    if (now === this.shown && !more && (!rim || over.firstChild)) return;
     // A question that is open there stays.
     if (this.open && over.contains(this.open.box)) return;
     this.shown = now;
     over.replaceChildren();
-    if (!rim) return;
+    if (!rim && !more) return;
     const row = el('div', here ? 'rim next' : 'rim');
-    if (here) row.style.cssText = `left:calc(var(--d) * ${here.x - 0.3});top:calc(var(--d) * ${here.y + here.d * 0.46})`;
+    // Under the thing it is about; of the level itself, under the sheet or at the bottom.
+    const under = (x: number, y: number) => `left:calc(var(--d) * ${x});top:calc(var(--d) * ${y})`;
+    const sheet = here ? undefined : this.world.paper?.(id);
+    if (here) row.style.cssText = under(here.x, here.y + (here.d * (here.r ?? 1)) / 2);
+    else if (sheet) row.style.cssText = under(sheet.x, sheet.y + sheet.h / 2), row.classList.add('of-sheet');
+    if (more) row.append(more);
+    if (!rim) return void over.append(row);
     for (const act of rim.acts) {
       const b = el('button', act.danger ? 'danger' : '', act.title);
       b.type = 'button';
@@ -307,7 +315,7 @@ export class Hands {
       b.onclick = () => {
         this.shut();
         const box = el('div', 'edit rim-ask');
-        if (here) box.style.cssText = `left:calc(var(--d) * ${here.x - 0.25});top:calc(var(--d) * ${here.y})`;
+        box.style.cssText = row.style.cssText;
         row.replaceWith(box);
         this.shown = '';
         this.begin(act, box);

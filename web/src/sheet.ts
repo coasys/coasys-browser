@@ -24,6 +24,8 @@ export interface SheetHost {
 const AGAIN = 1500;
 
 export class Sheet {
+  private head = el('header');
+  private box: HTMLElement;
   private nav = el('nav');
   private main = el('main');
   private at: { source: string; name: string };
@@ -38,7 +40,10 @@ export class Sheet {
   constructor(private world: Levels, private host: SheetHost, private sources: string[], el_: HTMLElement) {
     this.at = { source: sources[0], name: '' };
     const box = el('div', 'sheet');
-    box.append(this.nav, this.main);
+    const cols = el('div', 'cols');
+    cols.append(this.nav, this.main);
+    box.append(this.head, cols);
+    this.box = box;
     el_.append(box);
     this.look();
     world.heard.add(this.look);
@@ -60,7 +65,7 @@ export class Sheet {
     this.drawn = this.words = '';
     this.lines.clear();
     this.look();
-    this.main.scrollTop = 0;
+    this.box.scrollTop = 0;
   }
 
   look = (): void => {
@@ -122,12 +127,13 @@ export class Sheet {
 
   private draw(source: string, name: string, tree: Tree): void {
     const d = this.world.about(source, name)!;
-    const top = this.main.scrollTop;
     this.lines.clear();
     this.view?.it.dispose();
     this.view = undefined;
-    const out: Node[] = [el('h1', '', d.kind === 'GROUP' ? d.label : d.name)];
-    if (d.whatFor) out.push(el('p', '', `${d.whatFor}.`.replace(/\.\.$/, '.')));
+    this.top(source);
+    if (!name && source === this.sources[0]) return this.overview(source, d.inside);
+    const out: Node[] = [el('h2', '', d.kind === 'GROUP' ? d.label : d.name)];
+    if (d.whatFor) out.push(el('p', 'lead', `${d.whatFor}.`.replace(/\.\.$/, '.')));
     // The views for things of a node are those that came with this browser, and only for one's own node.
     const foreign = this.world.foreign(source);
     if (foreign) out.push(el('p', 'note', 'This is not your node: it can only be read here.'));
@@ -145,7 +151,7 @@ export class Sheet {
     if (view && records.length && !this.plain.has(name)) {
       const box = el('div', 'own');
       out.push(box, this.deeds(`${source}|${coded(String(records[0][1]))}`));
-      this.main.replaceChildren(...out);
+      this.show(out);
       this.view = { key: name, el: box, it: this.host.mount(view, source, String(records[0][1]), box) };
       return;
     }
@@ -166,8 +172,73 @@ export class Sheet {
     if (d.kept) out.push(el('p', 'for', `The rules are kept by ${this.world.panel(`${source}|`)?.kept?.who ?? d.kept.by}. ${d.kept.what}`));
     const missing = (d.each ?? d).missing;
     if (missing.length) out.push(el('p', 'for', `Not said here: ${missing.join('; ')}.`));
-    this.main.replaceChildren(...out);
-    this.main.scrollTop = top;
+    this.show(out);
+  }
+  private show(out: Node[]): void {
+    const box = el('section', 'sec');
+    box.append(...out);
+    this.main.replaceChildren(box);
+  }
+  /** What it is, above everything: its name, what it is for, and who keeps the rules. */
+  private top(source: string): void {
+    const d = this.world.about(source, '')!;
+    const own = this.world.about(this.sources[0], '') ?? d;
+    const kept = own.kept;
+    const now = JSON.stringify([own.name, own.whatFor, kept]);
+    if (now === this.headed) return;
+    this.headed = now;
+    const row = el('div', 'head');
+    const mach = el('span', 'mach');
+    mach.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 10h.01M7 14h.01M11 10h6M11 14h6"/></svg>';
+    const words = el('div');
+    words.append(el('h1', '', own.name), el('span', 'for', `${own.whatFor}.`.replace(/\.\.$/, '.')));
+    row.append(mach, words);
+    this.head.replaceChildren(row, el('p', 'lead', `Everything on this page comes from what the node says about itself. A new setting in the node appears here by itself.${kept ? ` The rules are kept by ${this.world.panel(`${this.sources[0]}|`)?.kept?.who ?? kept.by}. ${kept.what}` : ''}`));
+  }
+  private headed = '';
+  /** All it has, a card each: the first few of it, as far as that is here already. Nothing is asked for that costs the node something. */
+  private overview(source: string, inside: Inside[]): void {
+    const home = this.host.open(source, '');
+    const grid = el('div', 'grid');
+    if (this.world.foreign(source)) grid.append(el('p', 'note', 'This is not your node: it can only be read here.'));
+    for (const i of inside) {
+      const card = el('section', 'sec');
+      card.dataset.card = i.name;
+      card.append(el('h2', '', i.label), el('p', 'lead', `${i.whatFor}.`.replace(/\.\.$/, '.')));
+      const head = home?.[3].find((g) => g[0] === 'GROUP' && textOf(g, 'NAME') === i.name);
+      const known = head && part(head, 'COUNT') ? this.host.open(source, i.name) : null;
+      const records = known?.[3].filter((r) => r[0] === 'RECORD') ?? [];
+      const why = head && waiting(head);
+      if (i.one && records.length) {
+        const p = this.world.panel(`${source}|${coded(String(records[0][1]))}`);
+        const some = (p?.fields ?? []).filter((f) => !['lines', 'json'].includes(f.type) && (f.value || f.write));
+        // What one can change comes first.
+        const list = [...some.filter((f) => f.write), ...some.filter((f) => !f.write)].slice(0, 4);
+        // Of what grows, the last lines.
+        for (const f of (p?.fields ?? []).filter((f) => f.type === 'lines').slice(0, 1)) {
+          const l = part(records[0], f.name)?.[3].map((x) => String(x[1])) ?? [];
+          if (l.length) card.append(el('pre', 'tail', l.slice(-5).join('\n')));
+        }
+        if (list.length) card.append(rows(list.map((f) => ({ ...f, whatFor: clip(f.whatFor, 90) })), (field, row) => this.write(field, row)));
+        const deeds = this.world.deeds(`${source}|${coded(String(records[0][1]))}`);
+        if (deeds.length) card.append(el('p', 'offer', `Offered: ${deeds.map((x) => x.title).join(', ')}. The browser asks each time, in its own words.`));
+      } else if (records.length) {
+        const list = el('div', 'rows');
+        for (const r of records.slice(0, 3)) { const row = el('div', 'row'); row.append(el('span', 'what', clip(titleOf(r), 60))); list.append(row); }
+        card.append(list);
+        if (records.length > 3) card.append(el('p', 'for', `and ${records.length - 3} more`));
+      } else card.append(el('p', 'for', why ? `${why}.` : known ? 'There is none.' : 'Open it to see it: the node is asked then.'));
+      // The whole card leads to it, and what is on it can be used where it stands.
+      card.onclick = (e) => !(e.target as Element).closest('button, .edit') && this.go(source, i.name);
+      grid.append(card);
+    }
+    this.main.replaceChildren(grid);
+  }
+  private write(field: string, row: HTMLElement): void {
+    const box = el('div', 'edit');
+    row.append(box);
+    row.classList.add('writing');
+    this.host.ask(this.world.ask([field]), box, () => (box.remove(), row.classList.remove('writing'), (this.last = this.drawn = ''), this.look()));
   }
 
   /** One thing: its fields by section, then what can be done with it. */
@@ -189,14 +260,9 @@ export class Sheet {
     }
     for (const f of p.fields) if (!w || `${f.label} ${f.whatFor} ${f.section}`.toLowerCase().includes(w)) by.set(f.section, [...(by.get(f.section) ?? []), f]);
     for (const [section, fields] of [...by].sort(([a], [b]) => a.localeCompare(b))) {
-      if (section) out.push(el('h2', '', section));
+      if (section) out.push(el('h3', '', section));
       const lines = fields.filter((f) => f.type === 'lines');
-      out.push(rows(fields.filter((f) => f.type !== 'lines'), (field, row) => {
-        const box = el('div', 'edit');
-        row.append(box);
-        row.classList.add('writing');
-        this.host.ask(this.world.ask([field]), box, () => (box.remove(), row.classList.remove('writing'), (this.last = this.drawn = ''), this.look()));
-      }));
+      out.push(rows(fields.filter((f) => f.type !== 'lines'), (field, row) => this.write(field, row)));
       for (const f of lines) {
         const l = new Lines();
         this.lines.set(`${address}|${f.name}`, l);

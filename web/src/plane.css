@@ -1,258 +1,456 @@
+/* The browser's own look: over We's roles (`trees/themes/dusk.tree`, `day.tree`), and nothing here says a colour.
+   Places are circles, things are cards with one square corner, what can be pressed is a pill. Nothing is written smaller
+   than 11 px: what has no room for words is a shape and a number. */
+:root { --bar: 48px; --ease: cubic-bezier(0.2, 0.7, 0.2, 1); --ground-tint: var(--we-role-sun); --line: var(--we-role-border); --dim: var(--we-role-text-muted); --surface: var(--we-role-surface); --shadow: var(--we-role-shadow); --mono: var(--we-font-mono, ui-monospace, monospace); }
+[data-tint='moss'], [data-ground='moss'] { --h: var(--we-role-place-moss); }
+[data-tint='gold'], [data-ground='gold'] { --h: var(--we-role-place-gold); }
+[data-tint='clay'], [data-ground='clay'] { --h: var(--we-role-place-clay); }
+[data-tint='water'], [data-ground='water'] { --h: var(--we-role-place-water); }
+[data-tint='lilac'], [data-ground='lilac'] { --h: var(--we-role-place-lilac); }
+[data-tint='rose'], [data-ground='rose'] { --h: var(--we-role-place-rose); }
+[data-ground='sun'] { --h: var(--we-role-sun); }
+
 html, body, #app { height: 100%; margin: 0; overflow: hidden; }
 * { box-sizing: border-box; }
-body { background: var(--we-role-page); color: var(--we-role-text); font-family: var(--we-type-body-family, var(--we-font-family)); }
+body { background: var(--we-role-ground); color: var(--we-role-text); font: 14px/1.4 var(--we-type-body-family, var(--we-font-family)); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--we-role-focus); outline-offset: 3px; }
+[hidden] { display: none !important; }
+svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
-.stage { position: fixed; inset: 0; overflow: hidden; background:
-  radial-gradient(45vmax 40vmax at 32% -12%, rgb(117 255 190 / 0.13), transparent 70%),
-  radial-gradient(50vmax 45vmax at 104% 112%, rgb(109 38 183 / 0.24), transparent 70%), var(--we-role-page); }
+/* The ground: light from the upper left in the colour of the place, and contour lines. */
+#app { background:
+  radial-gradient(1200px 800px at 18% -10%, color-mix(in oklab, var(--h, var(--we-role-sun)) 16%, var(--we-role-ground)) 0%, transparent 70%),
+  radial-gradient(900px 700px at 100% 110%, var(--we-role-ground-far) 0%, transparent 70%), var(--we-role-ground); }
+.ground { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ground path { stroke: var(--we-role-contour); stroke-width: 1.2; }
+
+.stage { position: fixed; inset: 0; overflow: clip; touch-action: none; }
 .plane { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
 .plane.moving { pointer-events: none; }
-.frame { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
-.plane[data-layers='always'] .frame:not(.far), .plane[data-layers='motion'].moving .frame { will-change: transform; }
+.frame { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; user-select: none; }
+.plane[data-layers='always'] .frame:not(.far, .aside), .plane[data-layers='motion'].moving .frame { will-change: transform; }
 
-/* The orb: a ring that fades, as We's Coasys Core draws a space, around a dark disc. */
-.disc { position: absolute; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); border-radius: 50%; cursor: zoom-in;
-  background: conic-gradient(from 210deg, var(--we-role-accent), oklch(72% 0.13 var(--hue)), var(--we-role-surface-sunken), var(--we-role-accent)); }
-.disc::after { content: ''; position: absolute; inset: calc(var(--d) / 90); border-radius: 50%;
-  background: radial-gradient(circle at 35% 20%, oklch(33% 0.075 var(--hue)), oklch(20% 0.05 277) 68%); }
-.frame[data-shape='leaf'] > .disc { background: oklch(60% 0.09 var(--hue)); }
-.frame[data-picture] > .disc::after { background: linear-gradient(oklch(20% 0.05 277 / 0.12) 40%, oklch(16% 0.05 277 / 0.88) 74%), var(--picture) center / cover; }
-.frame[data-picture][data-shape='leaf'] > .cap, .frame[data-picture].far > .cap { top: calc(var(--d) * 0.24); }
-.frame[data-picture].current > .disc::after { background: linear-gradient(oklch(16% 0.05 277 / 0.86), oklch(16% 0.05 277 / 0.86)), var(--picture) center / cover; }
-.frame.current > .disc { cursor: default; }
-.frame[data-path='home'] > .disc { background: none; }
-.frame[data-path='home'] > .disc::after { background: none; }
-.frame[data-path='home'] > .cap { visibility: hidden; }
+/* The level one is in fills the window: its own rim and what is beside it show on the way in and out, and not at rest. */
+.frame.current > .disc, .frame.current > .cap, .frame.current > .faces, .frame.current > .kids, .frame.current > .fold, .frame.current > .turn, .frame.aside > * { transition: opacity 0.2s; }
+.plane:not(.moving) > .frame.current > :is(.disc, .cap, .faces, .kids, .fold, .turn), .plane:not(.moving) > .frame.aside > * { opacity: 0; pointer-events: none; }
+.plane:not(.moving) > .frame.aside { visibility: hidden; transition: visibility 0s 0.2s; }
 
-.rect { position: absolute; width: var(--w); height: var(--h); left: calc(var(--w) / -2); top: calc(var(--h) / -2);
-  overflow: auto; border-radius: 16px; contain: strict; scale: var(--size, 1); container-type: size; isolation: isolate;
-  background: var(--we-role-page); color: var(--we-role-text); font-family: var(--we-type-body-family, var(--we-font-family)); }
-.frame:not(.current) > .rect { pointer-events: none; overflow: hidden; }
+/* ---- a place, and a group: a circle ---- */
+.disc { position: absolute; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); border-radius: 50%; cursor: pointer;
+  background: radial-gradient(circle at 30% 24%, color-mix(in oklab, var(--h) 34%, var(--surface)) 0%, color-mix(in oklab, var(--h) 12%, var(--surface)) 62%);
+  border: 3px solid var(--h); box-shadow: var(--shadow); }
+.frame[data-look='soft'] > .disc { border: 0; background: radial-gradient(circle at 32% 26%, color-mix(in oklab, var(--h) 28%, var(--surface)), color-mix(in oklab, var(--h) 9%, var(--surface)) 70%); }
+/* Only me: two rings, closed. And a warm light on the ground around it. */
+.frame[data-look='closed'] > .disc { box-shadow: inset 0 0 0 5px color-mix(in oklab, var(--h) 12%, var(--surface)), inset 0 0 0 7px var(--h), var(--shadow); }
+.frame[data-look='closed'].near:not(.far)::before { content: ''; position: absolute; width: calc(var(--d) * 2.1); height: calc(var(--d) * 2.1); left: calc(var(--d) * -1.05); top: calc(var(--d) * -1.05); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, color-mix(in oklab, var(--we-role-sun) 13%, transparent) 0%, transparent 68%); }
+/* I only read: a thin ring with an arc inside. */
+.frame[data-only='read'] > .disc { border-width: 1.5px; }
+.frame[data-only='read'] > .disc::after { content: ''; position: absolute; inset: 7px; border-radius: 50%; border: 1.5px solid transparent; border-top-color: color-mix(in oklab, var(--h) 70%, transparent); }
+/* New, and without a place yet. */
+.frame[data-waits] > .disc { border-style: dashed; background: color-mix(in oklab, var(--h) 7%, var(--we-role-ground)); box-shadow: none; }
+.frame[data-glow] > .disc { box-shadow: 0 0 0 6px color-mix(in oklab, var(--we-role-sun) 30%, transparent), 0 0 46px 10px color-mix(in oklab, var(--we-role-sun) 34%, transparent), var(--shadow); animation: breathe 4.5s ease-in-out infinite; }
+@keyframes breathe { 50% { box-shadow: 0 0 0 9px color-mix(in oklab, var(--we-role-sun) 22%, transparent), 0 0 64px 16px color-mix(in oklab, var(--we-role-sun) 26%, transparent), var(--shadow); } }
+.frame[data-picture] > .disc { background: linear-gradient(color-mix(in oklab, var(--surface) 12%, transparent) 40%, color-mix(in oklab, var(--surface) 90%, transparent) 78%), var(--picture) center / cover; }
+.frame.near:not(.picked) > .disc:hover { filter: brightness(1.08); }
 
-.cap { position: absolute; left: calc(var(--d) * -0.34); width: calc(var(--d) * 0.68); top: calc(var(--d) * -0.435); text-align: center; pointer-events: none;
-  font-size: calc(var(--d) / 21 * var(--fit, 1)); line-height: 1.12; color: oklch(96% 0.02 var(--hue)); }
-.cap b { display: block; font-weight: 650; text-wrap: balance; overflow-wrap: anywhere; }
-.cap span { font-size: 0.55em; opacity: 0.72; }
-.frame[data-shape='leaf'] > .cap { top: 0; translate: 0 -50%; left: calc(var(--d) * -0.42); width: calc(var(--d) * 0.84); font-size: calc(var(--d) / 8.5 * var(--fit, 1)); }
-.frame[data-shape='content'][data-state='label'] > .cap { top: 0; translate: 0 -50%; font-size: calc(var(--d) / 9 * var(--fit, 1)); }
-/* A child that is far away is its name; its own children show when it is near. */
-.frame[data-shape='plane'].far > .cap { top: 0; translate: 0 -50%; left: calc(var(--d) * -0.42); width: calc(var(--d) * 0.84); font-size: calc(var(--d) / 8.5 * var(--fit, 1)); }
-.frame.current[data-shape='content'] > .cap, .frame.behind > .cap { visibility: hidden; }
-.frame.behind > .disc { cursor: zoom-out; }
+.cap { position: absolute; pointer-events: none; color: var(--we-role-text); }
+.frame[data-form='disc'] > .cap { left: calc(var(--d) * -0.43); width: calc(var(--d) * 0.86); top: 0; translate: 0 -50%; display: grid; justify-items: center; gap: 3px; text-align: center; font-size: 12px; }
+.frame[data-form='disc'] > .cap .t { font-size: clamp(13px, calc(var(--d) * 0.092), 25px); font-weight: 700; line-height: 1.12; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 100%; }
+.cap .line { display: flex; align-items: center; justify-content: center; gap: 5px; max-width: 96%; color: var(--dim); font-weight: 500; font-size: clamp(11px, calc(var(--d) * 0.062), 15px); }
+.frame[data-look='soft'] > .cap .t::first-letter { text-transform: uppercase; }
+.cap em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cap .callw { color: var(--we-role-sun); font-weight: 700; font-size: 13px; }
+.cap .place { pointer-events: auto; margin-top: 2px; padding: 4px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); font-weight: 700; font-size: 12px; cursor: pointer; }
+/* What is in a group shows below its name, as small shapes. */
+.frame.near[data-inside] > .cap { top: calc(var(--d) * -0.35); }
+.frame[data-picture][data-form='disc'] > .cap { top: calc(var(--d) * 0.27); }
+.shape { width: 10px; height: 10px; flex: none; display: inline-block; background: var(--h); }
+.shape[data-shape='square'] { border-radius: 2px; }
+.shape[data-shape='dot'] { border-radius: 50%; }
+.shape[data-shape='triangle'] { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.shape[data-shape='diamond'] { transform: rotate(45deg) scale(0.8); }
+.shape[data-shape='hexagon'] { clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+.shape:not([data-shape]) { display: none; }
 
-.bar { position: fixed; left: 0; right: 0; top: 0; z-index: 10; }
-.meter { position: fixed; left: 50%; bottom: 0; translate: -50% 0; z-index: 11; pointer-events: none; font: 11px/1.4 ui-monospace, monospace; white-space: pre;
-  padding: 3px 10px; border-radius: 8px 8px 0 0; background: rgb(8 10 24 / 0.72); color: #cfd3ea; }
-.short { position: sticky; bottom: 0; padding: 6px 14px; background: var(--we-role-surface, #222); color: var(--we-role-text-muted, #aaa); font-size: 13px; text-align: center; }
-.missing { padding: 12px; border: 1px dashed var(--we-role-danger-text, #d66); border-radius: 8px; color: var(--we-role-text-muted); font-size: 13px; }
+/* Far away a thing is a shape in the colour of its kind, and nothing is written. */
+.frame.far { pointer-events: none; }
+.frame.far > .disc { border: 1px solid color-mix(in oklab, var(--h) 60%, transparent) !important; border-radius: 3px 3px 3px 1px !important; background: color-mix(in oklab, var(--h) 30%, var(--surface)) !important; box-shadow: none; }
+.frame.far[data-form='disc'] > .disc { border-radius: 50% !important; }
+.frame.far > :not(.disc) { display: none; }
+
+/* People, on the rim of what they are in. */
+.dot { width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; flex: none; font-size: 11px; font-weight: 700; background: var(--we-role-surface-raised) center / cover; border: 2px solid var(--h, var(--dim)); color: var(--we-role-text); }
+.dot.more { --h: var(--dim); }
+.faces .dot { position: absolute; left: calc(var(--d) * var(--x) - 13px); top: calc(var(--d) * var(--y) - 13px); box-shadow: 0 0 0 2px var(--we-role-ground); }
+
+/* ---- a thing: a card ---- */
+.frame[data-form='card'] > .disc, .back { width: var(--d); height: calc(var(--d) * var(--r, 0.5)); left: calc(var(--d) / -2); top: calc(var(--d) * var(--r, 0.5) / -2); border-radius: 14px 14px 14px 5px; }
+.frame[data-form='card'] > .disc { background: color-mix(in oklab, var(--h) 13%, var(--surface)); border: 1.5px solid color-mix(in oklab, var(--h) 70%, var(--line)); }
+.frame[data-form='card'] > .cap, .frame > .face { left: calc(var(--d) / -2); top: calc(var(--d) * var(--r, 0.5) / -2); width: var(--d); height: calc(var(--d) * var(--r, 0.5)); padding: 9px 12px; display: flex; flex-direction: column; text-align: left; overflow: hidden; }
+.k { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px; line-height: 1.25; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--dim); }
+.k em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frame[data-form='card'] > .cap .t { font-weight: 600; font-size: 14px; line-height: 1.25; margin-top: 2px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none; }
+.cap .body { margin-top: 3px; font-size: 12px; line-height: 1.35; color: var(--dim); overflow: hidden; min-height: 0; flex: 0 1 auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.cap .m { display: flex; align-items: center; gap: 7px; margin-top: auto; padding-top: 3px; font-size: 11.5px; color: var(--dim); min-width: 0; white-space: nowrap; flex: none; }
+.cap .m .dot { width: 20px; height: 20px; margin-left: auto; border-width: 1.5px; }
+.st { padding: 1px 8px; border-radius: 9px; border: 1px solid var(--line); color: var(--we-role-text); font-weight: 600; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
+.cap .why { color: var(--we-role-danger); font-weight: 600; white-space: normal; }
+/* Small cards have the kind and the name; the smallest one the name alone, in two lines. */
+.frame[data-size='low'] > .cap { padding: 7px 11px; }
+.frame[data-size='low'] > .cap .body, .frame[data-size='low'] > .cap .m > :not(.why, .st, .in) { display: none; }
+.frame[data-size='bare'] > .cap { padding: 5px 10px 5px 26px; justify-content: center; }
+.frame[data-size='bare'] > .cap .k { position: absolute; left: 10px; top: 50%; translate: 0 -50%; }
+.frame[data-size='bare'] > .cap .k em, .frame[data-size='bare'] > .cap :is(.body, .m) { display: none; }
+.frame[data-size='bare'] > .cap .t { font-size: 12px; margin: 0; }
+.frame[data-size='bare'][data-tone] > .cap .m { display: flex; }
+.frame.picked > .disc { outline: 3px solid var(--we-role-focus); outline-offset: 3px; }
+.frame[data-tone='refused'] > .disc { border: 2px solid var(--we-role-danger); }
+/* Came since I was here. */
+.frame[data-fresh] > .disc { border-color: var(--we-role-sun); border-width: 2px; }
+.frame[data-fresh] > .cap::after { content: ''; position: absolute; right: 9px; top: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--we-role-sun); }
+/* Somebody put it where it is. */
+.frame.near[data-pinned] > .disc::before { content: ''; position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%; background: var(--we-role-text); border: 3px solid var(--we-role-ground); }
+.told { position: absolute; left: 50%; bottom: -30px; translate: -50% 0; padding: 3px 10px; border-radius: 99px; background: var(--we-role-text); color: var(--we-role-ground); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.frame:has(> .cap > .told) > .cap { overflow: visible; }
+
+/* The handle: brings what it holds out beside it, or back in. */
+.kids { position: absolute; width: 40px; height: 40px; left: calc(var(--d) / 2 - 22px); top: calc(var(--d) * var(--r, 0.5) / -2 - 18px); padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: grab; touch-action: none; z-index: 4; }
+.kids svg { width: 26px; height: 26px; padding: 4px; border-radius: 50%; background: var(--surface); border: 2px solid var(--h); box-shadow: var(--shadow); overflow: visible; transition: transform 0.3s var(--ease); }
+.kids.out svg { transform: rotate(180deg); }
+.kids:hover svg { background: var(--we-role-surface-raised); }
+.fold { position: absolute; left: calc(var(--d) / 2 - 20px); top: calc(var(--d) * var(--r, 0.5) / 2 - 12px); min-width: 28px; height: 24px; padding: 0 7px; border-radius: 13px; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--surface); border: 1.5px dashed var(--h); }
+
+/* Turned over: who said it. Drawn by the browser, the same for every kind. */
+.turn { position: absolute; left: calc(var(--d) / 2 - 34px); top: calc(var(--d) * var(--r, 0.5) / -2 + 4px); width: 30px; height: 30px; padding: 6px; border: 0; border-radius: 50%; background: none; color: var(--dim); cursor: pointer; z-index: 3; opacity: 0; }
+.turn svg { width: 18px; height: 18px; display: block; }
+.frame:hover > .turn, .frame.picked > .turn, .frame.turned > .turn, .turn:focus-visible { opacity: 1; }
+.turn:hover { background: var(--we-role-surface-raised); color: var(--we-role-text); }
+.frame:has(> .kids) > .turn { left: calc(var(--d) / 2 - 56px); }
+.frame:not(.near) > .turn, .frame:not(.near) > .kids, .frame:not(.near) > .fold { display: none; }
+.frame[data-form='card'] > .disc, .frame[data-form='card'] > .cap, .frame > .face, .back { transition: transform 0.42s var(--ease); backface-visibility: hidden; }
+.frame.turned > :is(.disc, .cap, .face) { transform: perspective(900px) rotateY(180deg); }
+.back { position: absolute; width: max(var(--d), 236px); height: 158px; left: calc(max(var(--d), 236px) / -2); top: -79px; padding: 11px 14px; overflow: hidden; pointer-events: none; background: var(--surface); border: 1.5px solid var(--we-role-text); box-shadow: var(--shadow); transform: perspective(900px) rotateY(-180deg); }
+.frame.turned { z-index: 700 !important; }
+.frame.turned > .back { pointer-events: auto; transform: none; }
+.frame.turned > .kids, .frame.turned > .fold { display: none; }
+.back p { margin: 3px 0 0; display: grid; grid-template-columns: 66px 1fr; font-size: 12px; line-height: 1.45; }
+.back p span { color: var(--dim); }
+.back p b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
+.back .mono { font: 11px/1.6 var(--mono); }
+.back [data-signed] { font-weight: 700; }
+.back [data-signed]::before { content: '? '; }
+.back [data-signed='valid'] { color: var(--we-role-success); }
+.back [data-signed='valid']::before { content: '✓ '; }
+.back [data-signed='invalid'] { color: var(--we-role-danger); }
+.back [data-signed='invalid']::before { content: '✕ '; }
+
+/* A view for a kind, on its card. In a level it fills what is under the name; entered it is the whole card. */
+.frame > .face { position: absolute; padding: 0; border-radius: 14px 14px 14px 5px; color: var(--we-role-text); pointer-events: none; contain: layout paint style; isolation: isolate; }
+.frame.near > .face { top: auto; bottom: calc(var(--d) * var(--r, 0.5) / -2); height: 32px; padding: 0 12px 6px; }
+.frame[data-card].near > .cap > :is(.body, .m) { visibility: hidden; }
+.frame[data-size='bare'] > .face { display: none; }
+.frame.current > .face { left: 50%; top: 0; translate: -50% -50%; height: auto; min-height: 240px; max-height: calc(var(--high) - 150px); overflow: auto; pointer-events: auto; background: color-mix(in oklab, var(--h) 13%, var(--surface)); border: 1.5px solid color-mix(in oklab, var(--h) 70%, var(--line)); border-radius: 18px 18px 18px 6px; box-shadow: var(--shadow); user-select: text; }
+.plane:not(.moving) > .frame.current > .face { animation: arrive 0.26s var(--ease); }
+
+/* ---- a field: a line on the sheet of a record ---- */
+.paper { position: absolute; translate: -50% -50%; padding: 18px 22px; border-radius: 18px 18px 18px 6px; background: color-mix(in oklab, var(--h) 13%, var(--surface)); border: 1.5px solid color-mix(in oklab, var(--h) 70%, var(--line)); box-shadow: var(--shadow); }
+.paper b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 4px; font-size: 20px; line-height: 1.2; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.paper .st { text-transform: none; letter-spacing: 0; margin-left: 6px; }
+.moving > .paper, .moving > .hearth, .moving > .strings { opacity: 0; }
+.frame[data-form='field'] > .disc { height: calc(var(--d) * var(--r, 0.14)); top: calc(var(--d) * var(--r, 0.14) / -2); border-radius: 10px; border: 1px solid transparent; border-bottom-color: var(--line); border-radius: 0; background: none; box-shadow: none; cursor: default; }
+.frame[data-form='field'] > .cap { left: calc(var(--d) / -2); width: var(--d); top: 0; translate: 0 -50%; padding: 0 8px; display: grid; grid-template-columns: 108px 1fr; gap: 10px; align-items: baseline; font-size: 14px; }
+.frame[data-form='field'] > .cap .k { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; display: block; white-space: nowrap; }
+.frame[data-form='field'] > .cap .t { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.frame[data-form='field'][data-tone='written'] > .disc { cursor: text; }
+.frame[data-form='field'][data-tone='empty'] > .cap .k { display: none; }
+.frame[data-form='field'][data-tone='empty'] > .cap { grid-template-columns: 1fr; color: var(--dim); }
+.frame[data-form='field'][data-tone='empty'] > .cap .t { font-weight: 500; }
+.frame[data-form='field'][data-tone='empty'] > .cap .t::before { content: '+ '; }
+.frame[data-form='field']:is([data-tone='empty'], [data-tone='written']) > .disc { cursor: pointer; }
+.frame[data-form='field']:is([data-tone='empty'], [data-tone='written']) > .disc:hover { background: var(--we-role-surface-raised); border-radius: 8px; }
+.frame[data-form='field'][data-tone='refused'] > .cap .k { color: var(--we-role-danger); white-space: normal; }
+.frame[data-tone='sending'] > .cap { opacity: 0.6; }
+.frame.editing > .cap { visibility: hidden; }
+
+/* ---- me, lines, movement ---- */
+.hearth { position: absolute; display: grid; justify-items: center; gap: 5px; translate: -50% -50%; left: 0; top: 0; pointer-events: none; }
+.hearth .dot { width: var(--px); height: var(--px); font-size: 24px; border: 0; background-color: var(--we-role-text); color: var(--we-role-ground); box-shadow: 0 0 0 5px color-mix(in oklab, var(--we-role-text) 18%, transparent); }
+.hearth b { color: var(--dim); font-weight: 600; font-size: 14px; }
+.strings { position: absolute; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); overflow: visible; pointer-events: none; }
+.strings path { stroke: var(--h); stroke-width: calc(var(--px) * 1.6); opacity: 0.7; }
+.strings .plan { stroke: var(--we-role-focus); stroke-width: calc(var(--px) * 1.5); stroke-dasharray: calc(var(--px) * 4) calc(var(--px) * 5); opacity: 0.95; }
+.strings rect.plan { fill: color-mix(in oklab, var(--we-role-focus) 10%, transparent); }
+.easing > .frame { transition: transform 0.46s var(--ease); }
+.easing > .strings { animation: come 0.5s; }
+.sprout > .cap, .sprout > .disc { animation: sprout 0.5s var(--ease); }
+.arriving > .frame.near > .cap { animation: come 0.3s; }
+.arriving > .hearth, .arriving > .paper { animation: arrive 0.26s var(--ease); }
+@keyframes come { from { opacity: 0; } 60% { opacity: 0; } }
+@keyframes sprout { from { opacity: 0; } }
+@keyframes arrive { from { opacity: 0; scale: 0.96; } }
+.frame.held { z-index: 800 !important; }
+.frame.held > .disc { cursor: grabbing; }
+.frame.under { visibility: hidden; }
+
+/* ---- a view that fills a level ---- */
+.rect { position: absolute; width: var(--w); height: var(--high); left: calc(var(--w) / -2); top: calc(var(--high) / -2); overflow: auto; contain: strict; scale: var(--size, 1); container-type: size; isolation: isolate; color: var(--we-role-text); font-family: var(--we-type-body-family, var(--we-font-family)); user-select: text; }
+.frame:not(.current) > .rect { pointer-events: none; overflow: hidden; clip-path: circle(calc(var(--d) / var(--size, 1) / 2)); opacity: 0; }
+.moving > .frame.bound > .rect { opacity: 1; background: var(--we-role-ground); transition: opacity 0.25s; }
+.moving > .frame.bound[data-shape='content'] > .cap { opacity: 0; transition: opacity 0.2s; }
+.short { position: sticky; bottom: 0; padding: 6px 14px; background: var(--surface, #222); color: var(--dim, #aaa); font-size: 13px; text-align: center; }
+.missing { padding: 12px; border: 1px dashed var(--we-role-danger-text, #d66); border-radius: 8px; color: var(--dim); font-size: 13px; }
+
+/* ---- the chrome: always at the same places, over every view ---- */
+.bar { position: fixed; left: 0; right: 0; top: 0; height: var(--bar); z-index: 30; background: color-mix(in oklab, var(--surface) 92%, transparent); border-bottom: 1px solid var(--line); contain: layout style; }
+.horizon { position: fixed; left: 0; right: 0; top: var(--bar); z-index: 29; pointer-events: none; }
+.horizon i { display: block; height: 3px; background: var(--h); }
+.horizon[data-kind='private'] i { height: 7px; background: linear-gradient(var(--h) 0 2px, transparent 2px 5px, var(--h) 5px 7px); }
+.horizon[data-kind='read'] i { height: 2px; opacity: 0.8; }
+.horizon b { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; align-items: center; padding: 4px 11px; border-radius: 13px; background: var(--surface); border: 1px solid var(--h); font-size: 12px; font-weight: 600; }
+.horizon[data-view] b { display: none; }
+.horizon svg { width: 15px; height: 15px; }
+.meter { position: fixed; left: 50%; bottom: 0; translate: -50% 0; z-index: 11; pointer-events: none; font: 11px/1.4 var(--mono); white-space: pre; padding: 3px 10px; border-radius: 8px 8px 0 0; background: var(--surface); color: var(--dim); }
+.saying { position: fixed; left: 50%; top: calc(var(--bar) + 14px); translate: -50% 0; z-index: 40; max-width: min(640px, calc(100vw - 24px)); padding: 8px 16px; border-radius: 16px; background: var(--we-role-text); color: var(--we-role-ground); font-weight: 600; font-size: 13px; }
+
+.rail { position: fixed; left: 12px; top: calc(var(--bar) + 58px); z-index: 22; width: 116px; display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 18px 18px 18px 6px; background: color-mix(in oklab, var(--surface) 94%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.rail h4 { margin: 2px 8px 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.rail button { height: 32px; border: 0; border-radius: 10px; padding: 0 8px; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; color: var(--dim); background: none; text-align: left; cursor: pointer; white-space: nowrap; }
+.rail button:hover { background: var(--we-role-surface-raised); color: var(--we-role-text); }
+.rail button.on { background: var(--we-role-text); color: var(--we-role-ground); }
+.rail svg { width: 16px; height: 16px; flex: none; }
+.rail hr { border: 0; border-top: 1px solid var(--line); margin: 5px 2px; width: auto; }
+.rail .v { font-size: 11.5px; line-height: 1.35; color: var(--dim); padding: 0 8px 3px; }
+.rail .v b { display: block; color: var(--we-role-text); }
+.saybar { position: fixed; left: 50%; top: calc(var(--bar) + 12px); translate: -50% 0; z-index: 23; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; max-width: calc(100vw - 300px); padding: 6px 8px 6px 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); font-weight: 600; font-size: 13px; }
+.saybar.plan { border: 2px solid var(--we-role-focus); }
+.saybar:has(.quiet) { padding: 4px 14px; border: 0; box-shadow: none; background: none; color: var(--dim); font-size: 12px; font-weight: 500; }
+[data-dock] :is(.saybar, .hello) { left: calc((100vw - 360px) / 2); }
+
+/* What can be pressed is a pill. */
+.saybar button, .hello button, .sizes button, .rim button, .edit button, .trust button, .grant button, .choice button, .deeds button, .lines button, .mine button, .ran button { min-height: 30px; padding: 0 13px; border-radius: 15px; border: 1px solid var(--line); background: var(--surface); color: var(--we-role-text); font-weight: 600; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+:is(.saybar, .hello, .sizes, .rim, .edit, .trust, .grant, .choice, .deeds, .lines, .mine) button:hover { border-color: var(--we-role-border-strong); background: var(--we-role-surface-raised); }
+.saybar .pri, .edit .go, .trust [name='do'], .edit button[aria-pressed='true'] { background: var(--we-role-accent); border-color: var(--we-role-accent); color: var(--we-role-on-accent); }
+:is(.saybar .pri, .edit .go, .trust [name='do'], .edit button[aria-pressed='true']):hover { background: var(--we-role-accent); filter: brightness(1.06); }
+.choice button[aria-pressed='true'], .sizes button[aria-pressed='true'], .seg button[aria-pressed='true'] { background: var(--we-role-text); border-color: var(--we-role-text); color: var(--we-role-ground); }
+.danger { color: var(--we-role-danger) !important; }
+
+.hints { position: fixed; left: 14px; bottom: 16px; z-index: 20; display: flex; gap: 12px; flex-wrap: wrap; max-width: 330px; font-size: 12px; color: var(--dim); }
+kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--we-role-text); }
+
+.hello { position: fixed; left: 50%; top: calc(var(--bar) + 10px); translate: -50% 0; z-index: 24; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(760px, calc(100vw - 24px)); padding: 9px 10px 9px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--h); box-shadow: var(--shadow); }
+.hello b { font-size: 15px; white-space: nowrap; }
+
+/* Below a place: what can be made here. */
+.tray { position: fixed; left: 0; right: 0; bottom: 14px; z-index: 25; display: flex; justify-content: center; pointer-events: none; }
+[data-dock] .tray { right: 360px; }
+.tray .kinds { pointer-events: auto; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 24px); overflow-x: auto; scrollbar-width: none; padding: 8px 10px; border-radius: 28px; background: color-mix(in oklab, var(--surface) 94%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.tray .lab { padding: 0 4px 0 6px; font-size: 12px; font-weight: 600; color: var(--dim); white-space: nowrap; }
+.tray .note { max-width: 420px; padding: 0 6px; font-size: 12.5px; font-weight: 600; line-height: 1.3; color: var(--we-role-danger); }
+.tray .kinds button, .tray .ghost { height: 40px; padding: 0 15px 0 12px; border-radius: 20px; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; white-space: nowrap; background: color-mix(in oklab, var(--h) 14%, var(--surface)); border: 1.5px solid color-mix(in oklab, var(--h) 70%, var(--line)); cursor: grab; touch-action: none; }
+.tray .kinds button:hover { background: color-mix(in oklab, var(--h) 24%, var(--surface)); }
+.tray .ghost { position: fixed; translate: -50% -50%; pointer-events: none; box-shadow: var(--shadow); }
+.tray .say { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-weight: 600; }
+.tray .say svg { width: 18px; height: 18px; }
+
+/* ---- writing ---- */
+.edit { position: absolute; z-index: 5; display: grid; gap: 8px; width: 300px; left: -150px; top: 0; translate: 0 -50%; padding: 12px 14px; border-radius: 14px 14px 14px 5px; background: var(--surface); border: 1.5px solid var(--we-role-accent); box-shadow: var(--shadow); font-size: 14px; line-height: 1.35; text-align: left; color: var(--we-role-text); }
+.frame.editing { z-index: 850 !important; }
+.edit .what { font-size: 12px; font-weight: 600; color: var(--dim); }
+.edit .note { font-size: 12px; color: var(--we-role-warning-text, var(--we-role-sun)); overflow-wrap: anywhere; }
+.edit .note:empty { display: none; }
+.edit input, .edit textarea { font: inherit; font-weight: 600; width: 100%; min-width: 0; color: inherit; background: color-mix(in oklab, var(--we-role-accent) 12%, transparent); border: 0; border-bottom: 2px solid var(--we-role-accent); border-radius: 6px 6px 0 0; padding: 7px 8px; outline: none; resize: none; field-sizing: content; max-height: 9em; }
+.edit input[readonly] { font: 12px/1.4 var(--mono); field-sizing: fixed; text-overflow: ellipsis; }
+.edit .picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.edit > .go { justify-self: start; }
+.rim { position: absolute; translate: -50% 0; margin-top: -9px; display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; width: max-content; max-width: 420px; z-index: 2; }
+.rim:not(.next, .of-sheet) { left: 0; top: calc(var(--d) * 0.2); }
+.rim.of-sheet { margin-top: 10px; }
+.rim .note { color: var(--we-role-danger); align-self: center; font-size: 12.5px; }
+.rim button { box-shadow: var(--shadow); }
+.over { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 900; }
+.over > .edit { translate: -50% 0; left: 0; top: calc(var(--d) * 0.12); width: 340px; margin-top: 6px; }
+.over > .edit.copying { width: 420px; }
+.moving > .over { visibility: hidden; }
+.sizes { display: flex; align-items: center; gap: 6px; margin-top: 16px; padding: 5px 8px 5px 12px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 12px; color: var(--dim); }
+.tray .asking { pointer-events: auto; position: fixed; left: 50%; top: auto; bottom: 84px; translate: -50% 0; width: 320px; border-color: var(--h); }
+
+/* ---- the panel beside a level: Talk and About ---- */
+.dock { position: fixed; right: 0; top: var(--bar); bottom: 0; width: 360px; z-index: 26; display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--line); contain: layout style; }
+.dock .tabs { display: flex; gap: 4px; padding: 10px 12px 4px; }
+.dock .tab { height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: none; font-weight: 600; color: var(--dim); cursor: pointer; }
+.dock .tab:hover { color: var(--we-role-text); }
+.dock .tab[aria-pressed='true'] { background: var(--we-role-surface-raised); color: var(--we-role-text); }
+.dock .x { margin-left: auto; width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; font-size: 20px; line-height: 1; color: var(--dim); cursor: pointer; }
+.dock .x:hover { background: var(--we-role-surface-raised); color: var(--we-role-text); }
+.side { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.side:not(:has(.panel:not([hidden]))) { flex: 0; }
+.side .panel { flex: 1; min-height: 0; }
+.side .why { padding: 4px 16px; font-size: 12px; line-height: 1.35; color: var(--dim); }
+.about { flex: 1; min-height: 0; overflow: auto; padding: 6px 18px 24px; }
+.about h2 { margin: 2px 0 6px; font-size: 20px; line-height: 1.2; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.about h3, .about .head, .arranging > .choice > .what, .allowed > .what { display: block; margin: 18px 0 6px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.about p { margin: 0 0 12px; line-height: 1.45; }
+.about .what, .rows .what { display: block; font-size: 12.5px; color: var(--dim); }
+.about .for, .rows .for { display: block; font-size: 12.5px; line-height: 1.4; color: var(--dim); }
+.about .dna, .about [data-raw] { display: block; background: none; border: 0; padding: 6px 0; font-weight: 600; cursor: pointer; text-decoration: underline; text-decoration-style: dotted; text-decoration-color: var(--we-role-accent); text-underline-offset: 0.25em; }
+.rows { display: grid; margin: 6px 0 14px; }
+.rows .row { padding: 9px 0; border-bottom: 1px solid var(--line); }
+.rows .value { font: inherit; font-weight: 600; display: block; max-width: 100%; overflow-wrap: anywhere; text-align: left; color: inherit; background: none; border: 0; padding: 2px 0; }
+.rows button.value { cursor: text; border-bottom: 1px dashed var(--we-role-border-strong); }
+.rows button.value:hover, .rows button.value:focus-visible { border-color: var(--we-role-accent); outline: none; }
+.rows .none { color: var(--dim); font-weight: 500; }
+.rows .note { display: block; font-size: 12.5px; color: var(--we-role-danger); }
+.rows .writing > :not(.edit) { display: none; }
+.rows .edit, .about .edit { position: static; width: auto; translate: none; box-shadow: none; }
+.arranging { display: grid; margin: 0 0 10px; }
+.choice { display: flex; flex-wrap: wrap; gap: 6px; }
+.choice .what { flex-basis: 100%; }
+.choice .what:empty { display: none !important; }
+.choice button { font-size: 12.5px; }
+.choice button::first-letter, .rows .what::first-letter { text-transform: uppercase; }
+.allowed { display: grid; gap: 8px; margin: 0 0 14px; }
+.grant { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13.5px; }
+
+/* ---- a call ---- */
+.call { position: fixed; left: 12px; bottom: 14px; z-index: 27; width: 380px; max-width: calc(100vw - 24px); max-height: calc(100vh - 120px); overflow-y: auto; border-radius: 20px 20px 20px 6px; border: 1px solid var(--line); background: var(--surface); color: var(--we-role-text); box-shadow: var(--shadow); }
+.call .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.call figure { position: relative; margin: 0; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: var(--we-role-ground); box-shadow: 0 0 0 1px var(--line); }
+.call figure[data-speaks] { box-shadow: 0 0 0 3px var(--we-role-sun); }
+.call video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.call figure:not([data-seen]) video { opacity: 0; }
+.call figure[data-screen] video { object-fit: contain; }
+.call figure[data-own]:not([data-screen]) video { transform: scaleX(-1); }
+.call .face { position: absolute; left: 50%; top: 42%; translate: -50% -50%; width: 38%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-size: 26px; font-weight: 650; background: var(--we-role-surface-raised) center / cover; }
+.call figure[data-seen] .face { display: none; }
+.call figcaption { position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px); padding: 2px 8px; border-radius: 99px; font-size: 12px; line-height: 1.5; background: color-mix(in oklab, var(--surface) 82%, transparent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- the browser asks: in the top layer, with a rim no view has ---- */
+dialog { color: var(--we-role-text); }
+.trust, .mine, .ad4m dialog { width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 40px); overflow: auto; padding: 16px 20px 18px; border: 2px solid var(--we-role-text); border-radius: 20px; background: var(--surface); box-shadow: 0 20px 60px rgb(0 0 0 / 0.5); }
+.trust { margin-bottom: 92px; }
+.trust::backdrop, .mine::backdrop, .ad4m dialog::backdrop { background: color-mix(in oklab, var(--we-role-ground) 55%, transparent); }
+.trust p { margin: 0 0 10px; line-height: 1.45; }
+.trust .who { font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.trust .sentence { font-size: 17px; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
+.trust q { quotes: '“' '”'; padding: 0 5px; border-radius: 5px; background: color-mix(in oklab, var(--we-role-sun) 17%, transparent); overflow-wrap: anywhere; white-space: pre-wrap; }
+.trust code { font: 500 11.5px var(--mono); color: var(--dim); overflow-wrap: anywhere; }
+.trust .args { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0 0 10px; padding: 9px 12px; max-height: 200px; overflow: auto; border-radius: 10px; background: var(--we-role-surface-raised); font-size: 13px; }
+.trust dt { color: var(--dim); }
+.trust dd { margin: 0; min-width: 0; }
+.trust .says { font-size: 12.5px; color: var(--dim); }
+.trust summary { font-size: 12.5px; text-decoration: underline; cursor: pointer; width: max-content; }
+.trust pre { max-height: 200px; overflow: auto; margin: 8px 0 0; padding: 9px 12px; border-radius: 10px; background: var(--we-role-surface-raised); font: 11.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.trust .end { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 10px; }
+.trust .end button { min-height: 38px; padding: 0 17px; border-radius: 19px; font-size: 14px; }
+.ran { position: fixed; left: 50%; bottom: 92px; translate: -50% 0; z-index: 41; padding: 5px 6px 5px 16px; border-radius: 20px; background: var(--surface); border: 2px solid var(--we-role-text); box-shadow: var(--shadow); font-weight: 600; }
+.tells { position: fixed; z-index: 60; max-width: 340px; padding: 8px 12px; border-radius: 10px; font-size: 13px; line-height: 1.4; pointer-events: none; background: var(--surface); border: 1.5px solid var(--we-role-text); }
+.mine { width: min(420px, calc(100vw - 24px)); border-width: 1px; border-color: var(--line); }
+.mine h2 { margin: 0; font-size: 20px; }
+.mine h3 { margin: 18px 0 8px; line-height: 1.2; font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.mine p { margin: 4px 0; }
+.mine .mono { font: 11.5px/1.5 var(--mono); color: var(--dim); overflow-wrap: anywhere; }
+.mine .for { font-size: 13px; color: var(--dim); }
+.mine .shut { display: block; margin-top: 20px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 17px; overflow: hidden; }
+.seg button { border: 0 !important; border-radius: 0 !important; min-height: 34px !important; }
+
+/* ---- the door ---- */
+.ad4m { position: fixed; right: 16px; bottom: 14px; z-index: 24; font-size: 14px; }
+html:not([data-home]) .ad4m > .open { display: none; }
+.ad4m > .why { max-width: 320px; margin: 0 0 8px; font-size: 12.5px; text-align: right; color: var(--dim); }
+[data-dock] .ad4m > .why { display: none; }
+.ad4m button { padding: 9px 16px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; cursor: pointer; }
+.ad4m button:hover { border-color: var(--we-role-border-strong); }
+.ad4m dialog { width: min(440px, calc(100vw - 24px)); padding: 24px; border-width: 1px; border-color: var(--line); }
+.ad4m form { display: grid; gap: 14px; }
+.ad4m h2, .ad4m p { margin: 0; }
+.ad4m p, .ad4m output { color: var(--dim); line-height: 1.45; overflow-wrap: anywhere; }
+.ad4m .ways { display: grid; gap: 10px; }
+.ad4m .ways button { display: grid; gap: 3px; text-align: left; padding: 12px 18px; border-radius: 16px 16px 16px 5px; }
+.ad4m .ways button[name='write'] { background: var(--we-role-accent); color: var(--we-role-on-accent); border-color: transparent; }
+.ad4m .ways span { font-size: 13px; font-weight: 500; }
+.ad4m .end { display: flex; justify-content: flex-end; gap: 8px; }
+.ad4m[data-busy] form button { pointer-events: none; opacity: 0.6; }
+
+/* ---- the node: a page, and not a circle ---- */
+.sheet { height: 100%; overflow: auto; padding: 22px clamp(14px, 4vw, 56px) 60px; }
+.sheet .head { display: flex; gap: 14px; align-items: center; margin: 0 0 6px; }
+.sheet .mach { width: 52px; height: 52px; flex: none; border-radius: 14px; border: 2px solid var(--we-role-text); display: grid; place-items: center; }
+.sheet .mach svg { width: 26px; height: 26px; }
+.sheet h1 { margin: 0; font-size: 26px; line-height: 1.15; letter-spacing: -0.01em; }
+.sheet .lead { margin: 0 0 18px; color: var(--dim); }
+.sheet .cols { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 22px; max-width: 1500px; }
+.sheet nav { position: sticky; top: 0; align-self: start; display: grid; gap: 2px; }
+.sheet nav .what { margin: 12px 12px 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); }
+.sheet nav button { display: flex; justify-content: space-between; padding: 8px 12px; border: 0; border-radius: 12px; background: none; font-weight: 600; font-size: 14px; color: var(--dim); text-align: left; cursor: pointer; }
+.sheet nav button:hover { color: var(--we-role-text); }
+.sheet nav button[aria-current] { background: var(--we-role-surface-raised); color: var(--we-role-text); }
+.sheet nav button span { font-weight: 500; }
+.sheet .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; align-items: start; }
+.sec { min-width: 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px 18px 18px 18px; }
+.grid > .sec { cursor: pointer; }
+.grid > .sec:hover { border-color: var(--we-role-border-strong); }
+.sec h2 { margin: 0 0 2px; font-size: 17px; line-height: 1.25; }
+.sec h3 { margin: 20px 0 2px; font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.sheet p { line-height: 1.45; margin: 0 0 10px; }
+.sheet .for, .sheet .sec .lead { font-size: 12.5px; color: var(--dim); margin-bottom: 8px; }
+.sheet .note { color: var(--we-role-warning-text, var(--we-role-sun)); font-size: 13px; }
+.sheet .rows { margin: 0 0 6px; }
+.sheet .rows .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, max-content); gap: 2px 16px; align-items: center; border: 0; border-top: 1px solid var(--line); }
+.sheet .rows .tags { grid-column: 1; }
+.sheet .rows .tag { margin: 0 6px 0 0; }
+.about .tags { float: right; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 9px; border: 1px solid var(--we-role-sun); color: var(--we-role-sun); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.sheet .rows .what { font-size: 14px; font-weight: 600; color: var(--we-role-text); }
+.sheet .rows .for, .sheet .rows .note { grid-column: 1; }
+.sheet .rows .value { grid-column: 2; grid-row: 1 / 4; max-width: 420px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--we-role-ground); font-weight: 500; font-size: 13px; justify-self: end; }
+.sheet .rows span.value { border-color: transparent; background: none; padding-right: 0; text-align: right; font-weight: 600; }
+.sheet .rows .writing { grid-template-columns: 1fr; }
+.sheet .link { padding: 0; margin: 0 0 14px; border: 0; background: none; font-weight: 600; font-size: 13px; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.sheet .find, .lines input[aria-label] { font: inherit; font-size: 14px; padding: 7px 12px; width: 260px; margin: 4px 0 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--we-role-ground); color: inherit; }
+.deeds { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+.deeds:empty { display: none; }
+.sheet .offer { margin: 10px 0 0; padding: 9px 11px; border: 1.5px dashed var(--line); border-radius: 12px; font-size: 12.5px; color: var(--dim); }
+.sheet .edit { position: static; translate: none; width: min(420px, 100%); margin: 8px 0; box-shadow: none; }
+.sheet .thing { border-top: 1px solid var(--line); padding: 10px 0; }
+.sheet .thing summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
+.sheet .thing[open] summary { margin-bottom: 10px; }
+.lines { display: grid; gap: 8px; margin: 8px 0 14px; }
+.lines .head { display: flex; align-items: center; gap: 12px; font-size: 13px; margin: 0; }
+.lines pre { margin: 0; height: 46vh; overflow: auto; padding: 10px 12px; border-radius: 10px; font: 11.5px/1.6 var(--mono); background: var(--we-role-ground); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.tail { margin: 6px 0 0; padding: 8px 10px; max-height: 150px; overflow: hidden; border-radius: 10px; font: 11.5px/1.6 var(--mono); background: var(--we-role-ground); border: 1px solid var(--line); color: var(--dim); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 ::selection { background: var(--we-role-text-selection); color: var(--we-role-text-selection-text); }
 ::-webkit-scrollbar { width: var(--we-scrollbar-width); height: var(--we-scrollbar-width); }
 ::-webkit-scrollbar-thumb { border-radius: 9px; background-color: var(--we-scrollbar-thumb-background); border: 3px solid transparent; background-clip: content-box; }
 
-.ad4m { position: fixed; right: 16px; bottom: 14px; z-index: 12; font-size: 14px; }
-.ad4m > .why { max-width: 320px; margin-bottom: 8px; font-size: 13px; text-align: right; }
-.ad4m button { font: inherit; padding: 7px 14px; border-radius: 10px; border: 1px solid var(--we-role-border); background: var(--we-role-surface); color: var(--we-role-text); cursor: pointer; }
-.ad4m button:hover { border-color: var(--we-role-accent); }
-.ad4m dialog { width: min(440px, 92vw); padding: 24px; border: 1px solid var(--we-role-border); border-radius: 18px; background: var(--we-role-surface); color: var(--we-role-text); }
-.ad4m dialog::backdrop { background: rgb(4 6 18 / 0.6); }
-.ad4m form { display: grid; gap: 14px; }
-.ad4m h2, .ad4m p { margin: 0; }
-.ad4m p, .ad4m output { color: var(--we-role-text-muted); line-height: 1.45; }
-.ad4m .ways { display: grid; gap: 10px; }
-.ad4m .ways[hidden] { display: none; }
-.ad4m .ways button { display: grid; gap: 3px; text-align: left; padding: 12px 18px; }
-.ad4m .ways button[name='write'] { background: var(--we-role-accent); color: var(--we-role-page); border-color: transparent; }
-.ad4m .ways span { font-size: 13px; opacity: 0.8; }
-.ad4m .end { display: flex; justify-content: flex-end; gap: 8px; }
-.ad4m[data-busy] form button { pointer-events: none; opacity: 0.6; }
+@media (min-width: 2000px) { .dock { width: 440px; } [data-dock] .tray { right: 440px; } [data-dock] :is(.saybar, .hello) { left: calc((100vw - 440px) / 2); } }
 
-/* An empty circle is something that can be made or filled in. One that can be written shows it when one is near. */
-.frame[data-tone='empty'] > .disc, .frame[data-tone='sending'] > .disc { background: none; border: calc(var(--d) / 110) dashed oklch(72% 0.09 var(--hue) / 0.75); cursor: pointer; }
-.frame[data-tone='empty'] > .disc::after, .frame[data-tone='sending'] > .disc::after { inset: 0; background: oklch(24% 0.04 277 / 0.35); }
-.frame[data-tone='empty'] > .cap b::before { content: '+ '; font-weight: 400; }
-.frame[data-tone='empty'] > .cap { opacity: 0.82; }
-.frame[data-tone='empty'] > .disc:hover, .frame[data-tone='written'] > .disc:hover { filter: brightness(1.25); }
-.frame[data-tone='written'] > .disc { cursor: text; }
-.frame[data-tone='sending'] > .cap { opacity: 0.6; }
-.frame[data-tone='refused'] > .disc { background: oklch(63% 0.2 25); }
-.frame[data-tone='refused'] > .cap span { color: oklch(82% 0.12 25); opacity: 1; }
-.frame.editing > .cap { visibility: hidden; }
-
-/* What the host draws into a circle to be written in: sized in the circle's own units, so it grows with it. */
-.edit { position: absolute; left: calc(var(--d) * -0.4); width: calc(var(--d) * 0.8); top: 0; translate: 0 -50%; z-index: 3; display: grid; justify-items: center; gap: 0.5em;
-  font-size: calc(var(--d) / 11); line-height: 1.2; color: oklch(97% 0.01 277); text-align: center; }
-.frame.current > .edit { font-size: calc(var(--d) / 26); left: calc(var(--d) * -0.33); width: calc(var(--d) * 0.66); }
-.edit .what { font-size: 0.72em; opacity: 0.75; }
-.edit .note { font-size: 0.62em; opacity: 0.85; color: oklch(85% 0.09 60); max-width: 100%; overflow-wrap: anywhere; }
-.edit .note:empty { display: none; }
-.edit input, .edit textarea { font: inherit; width: 100%; text-align: center; color: inherit; background: oklch(12% 0.03 277 / 0.55); border: 0; border-bottom: 0.08em solid var(--we-role-accent); border-radius: 0.35em 0.35em 0 0; padding: 0.3em 0.4em; outline: none; resize: none; field-sizing: content; max-height: 7em; }
-.edit input[readonly] { font: 0.62em/1.4 ui-monospace, monospace; text-align: left; field-sizing: fixed; min-width: 0; text-overflow: ellipsis; }
-.over > .edit.copying { border-color: var(--we-role-border); grid-template-columns: minmax(0, 1fr); width: calc(var(--d) * 0.6); left: calc(var(--d) * -0.3); }
-.edit .picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35em; }
-.edit button, .rim button { font: inherit; font-size: 0.8em; color: inherit; cursor: pointer; padding: 0.3em 0.9em; border-radius: 99em; border: 0.07em solid oklch(70% 0.05 277 / 0.6); background: oklch(26% 0.05 277 / 0.92); }
-.edit button:hover, .edit button:focus-visible, .rim button:hover { border-color: var(--we-role-accent); outline: none; }
-.edit button[aria-pressed='true'], .edit button.go { background: var(--we-role-accent); color: var(--we-role-page); border-color: transparent; }
-.edit button.danger, .rim button.danger { border-color: oklch(63% 0.2 25); color: oklch(85% 0.1 25); }
-.rim { position: absolute; top: calc(var(--d) * 0.435); left: calc(var(--d) * -0.3); width: calc(var(--d) * 0.6); display: flex; justify-content: center; gap: 0.5em; font-size: calc(var(--d) / 44); z-index: 2; }
-.over > .edit { top: calc(var(--d) * 0.38); font-size: calc(var(--d) / 40); padding: 0.8em; width: calc(var(--d) * 0.5); left: calc(var(--d) * -0.25); border-radius: 1em; background: oklch(18% 0.05 277 / 0.97); border: 0.07em solid oklch(63% 0.2 25 / 0.7); }
-.rim .note { color: oklch(82% 0.12 25); align-self: center; }
-.over { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 900; }
-.moving > .over { visibility: hidden; }
-
-/* Beside the plane: what belongs to the level one is in and is not a circle of it. */
-.side { position: fixed; right: 12px; top: 72px; bottom: 58px; z-index: 9; width: 372px; max-width: calc(100vw - 24px); pointer-events: none; }
-.side > * { pointer-events: auto; }
-.side [hidden] { display: none; }
-.side .panel { height: 100%; border-radius: 20px; border: 1px solid var(--we-role-border); background: var(--we-role-surface); color: var(--we-role-text); overflow: hidden; box-shadow: 0 12px 40px rgb(4 6 18 / 0.45); }
-.side .tab { position: absolute; right: 0; top: 0; font: inherit; padding: 8px 18px; border-radius: 99px; border: 1px solid var(--we-role-border); background: var(--we-role-surface); color: var(--we-role-text); cursor: pointer; }
-.side .tab:hover { border-color: var(--we-role-accent); }
-.side .why { position: absolute; right: 0; bottom: -46px; width: 372px; right: 230px; text-align: right; font-size: 12px; line-height: 1.35; color: var(--we-role-text-muted); pointer-events: none; }
-.call { position: fixed; left: 12px; bottom: 34px; z-index: 9; width: 380px; max-height: calc(100vh - 120px); overflow-y: auto; border-radius: 20px; border: 1px solid var(--we-role-border); background: var(--we-role-surface); color: var(--we-role-text); box-shadow: 0 12px 40px rgb(4 6 18 / 0.45); }
-.call[hidden] { display: none; }
-.call .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
-.call figure { position: relative; margin: 0; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: var(--we-role-page); box-shadow: 0 0 0 1px var(--we-role-border); }
-.call figure[data-speaks] { box-shadow: 0 0 0 3px var(--we-role-accent); }
-.call video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.call figure:not([data-seen]) video { opacity: 0; }
-.call figure[data-screen] video { object-fit: contain; }
-.call figure[data-own]:not([data-screen]) video { transform: scaleX(-1); }
-.call .face { position: absolute; left: 50%; top: 42%; translate: -50% -50%; width: 38%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-size: 26px; font-weight: 650; background: var(--we-role-surface) center / cover; }
-.call figure[data-seen] .face { display: none; }
-.call figcaption { position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px); padding: 2px 8px; border-radius: 99px; font-size: 12px; line-height: 1.5; background: rgb(8 10 24 / 0.72); color: #eef; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* What a thing is, by its core kind only: a place of one's own is closed, a shared one is a ring with its people on it, a
-   group is soft at its edge, a record is a card. */
-.frame[data-look='closed'] > .disc { background: oklch(62% 0.06 var(--hue)); }
-.frame[data-look='closed'] > .disc::after { inset: calc(var(--d) / 40); outline: calc(var(--d) / 160) solid oklch(62% 0.06 var(--hue)); outline-offset: calc(var(--d) / 90); }
-.frame[data-look='soft'] > .disc { background: radial-gradient(circle, oklch(27% 0.06 var(--hue) / 0.95) 45%, oklch(27% 0.06 var(--hue) / 0) 71%); }
-.frame[data-look='soft'] > .disc::after { background: none; }
-.frame[data-look='card'] > .disc { width: calc(var(--d) * 0.9); height: calc(var(--d) * 0.9); left: calc(var(--d) * -0.45); top: calc(var(--d) * -0.45); border-radius: calc(var(--d) * 0.07); background: oklch(58% 0.09 var(--hue)); }
-.frame[data-look='card'] > .disc::after { border-radius: calc(var(--d) * 0.06); background: linear-gradient(170deg, oklch(31% 0.06 var(--hue)), oklch(21% 0.045 277)); }
-.frame[data-look='page'] > .disc { background: oklch(40% 0.03 277); }
-.frame[data-glow] > .disc { box-shadow: 0 0 calc(var(--d) / 9) calc(var(--d) / 40) oklch(82% 0.16 var(--hue) / 0.75); }
-.faces span { position: absolute; left: calc(var(--d) * var(--x) - var(--d) * 0.05); top: calc(var(--d) * var(--y) - var(--d) * 0.05); width: calc(var(--d) * 0.1); height: calc(var(--d) * 0.1); border-radius: 50%; display: grid; place-items: center;
-  font-size: calc(var(--d) * 0.045); font-weight: 650; color: oklch(98% 0.01 277); background: oklch(48% 0.1 var(--of)); border: calc(var(--d) / 140) solid var(--we-role-page); background-size: cover; background-position: center; }
-.frame.far > .faces, .frame.behind > .faces, .frame.current[data-shape='content'] > .faces, .frame.current[data-shape='content'] > .turn { display: none; }
-
-/* A card in the hand can be turned: what somebody wrote, and on the back who it was. */
-.turn { position: absolute; left: calc(var(--d) * 0.33); top: calc(var(--d) * 0.33); width: calc(var(--d) * 0.12); height: calc(var(--d) * 0.12); padding: 0; border: 0; cursor: pointer; z-index: 2; opacity: 0.45;
-  background: linear-gradient(135deg, transparent 50%, oklch(75% 0.07 var(--hue)) 50%); border-radius: 0 0 calc(var(--d) * 0.06) 0; }
-.turn:hover, .turn:focus-visible { opacity: 1; }
-.frame:not(.near) > .turn, .frame:not(.near) > .kids { display: none; }
-.frame[data-look='card'] > .disc, .frame[data-look='card'] > .cap, .back { transition: transform 0.38s; backface-visibility: hidden; }
-.frame.turned > .disc { transform: perspective(calc(var(--d) * 3)) rotateY(180deg); }
-.frame.turned > .cap { transform: perspective(calc(var(--d) * 3)) rotateY(180deg); }
-.back { position: absolute; width: calc(var(--d) * 0.9); height: calc(var(--d) * 0.9); left: calc(var(--d) * -0.45); top: calc(var(--d) * -0.45); padding: calc(var(--d) * 0.06); border-radius: calc(var(--d) * 0.07); overflow: hidden; pointer-events: none; user-select: none;
-  background: oklch(90% 0.02 var(--hue)); color: oklch(24% 0.04 277); font-size: calc(var(--d) * 0.042); line-height: 1.25; transform: perspective(calc(var(--d) * 3)) rotateY(-180deg); }
-.frame.turned > .back { pointer-events: auto; transform: perspective(calc(var(--d) * 3)) rotateY(0); }
-.back p { margin: 0 0 0.45em; display: grid; }
-.back span { font-size: 0.8em; opacity: 0.7; }
-.back span:empty { display: none; }
-.back b { font-weight: 600; overflow-wrap: anywhere; }
-.back [data-signed='valid'] { color: oklch(42% 0.13 150); }
-.back [data-signed='invalid'] { color: oklch(48% 0.2 25); }
-@media (prefers-reduced-motion: reduce) { .frame > .disc, .frame > .cap, .back { transition: none !important; } }
-.frame.picked > .disc { outline: calc(var(--d) / 70) solid var(--we-role-accent); outline-offset: calc(var(--d) / 90); }
-.rim.next { z-index: 3; flex-wrap: wrap; }
-
-/* Below a place: what can be made here. */
-.tray { position: fixed; left: 0; right: 0; bottom: 26px; z-index: 9; display: flex; justify-content: center; pointer-events: none; }
-.tray[hidden], .about[hidden], .hello[hidden], .side[hidden] { display: none; }
-.tray .kinds { pointer-events: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: min(900px, 94vw); padding: 8px 12px; border-radius: 99px; background: rgb(8 10 24 / 0.6); }
-.tray .kinds button { font: inherit; font-size: 15px; padding: 8px 18px; border-radius: 99px; border: 1px solid oklch(65% 0.1 var(--of)); background: oklch(34% 0.08 var(--of)); color: oklch(97% 0.02 var(--of)); cursor: grab; touch-action: none; }
-.tray .kinds button::before { content: '+ '; opacity: 0.7; }
-.tray .kinds button:hover, .tray .kinds button:focus-visible { background: oklch(44% 0.1 var(--of)); outline: none; }
-.tray .ghost { position: fixed; translate: -50% -50%; pointer-events: none; opacity: 0.85; padding: 8px 18px; border-radius: 99px; background: oklch(44% 0.1 var(--of)); color: #fff; font-size: 15px; border: 0; }
-.tray .say { padding: 6px 12px; color: var(--we-role-text-muted); font-size: 15px; }
-.tray .asking { pointer-events: auto; position: fixed; left: 50%; top: auto; bottom: 96px; translate: -50% 0; width: 320px; padding: 16px; font-size: 17px; border-radius: 18px; background: oklch(20% 0.05 277 / 0.98); border: 1px solid oklch(65% 0.1 var(--of)); }
-
-.about { position: fixed; right: 12px; top: 72px; bottom: 58px; z-index: 9; width: 372px; max-width: calc(100vw - 24px); overflow: auto; padding: 18px 20px; border-radius: 20px; border: 1px solid var(--we-role-border); background: var(--we-role-surface); color: var(--we-role-text); box-shadow: 0 12px 40px rgb(4 6 18 / 0.45); }
-.about h2 { margin: 2px 0 6px; font-size: 22px; }
-.about p { margin: 0 0 14px; line-height: 1.45; }
-.about .what, .rows .what { display: block; font-size: 13px; color: var(--we-role-text-muted); }
-.about .for, .rows .for { display: block; font-size: 13px; line-height: 1.35; color: var(--we-role-text-muted); }
-.about .x { float: right; font: inherit; font-size: 22px; line-height: 1; border: 0; background: none; color: inherit; cursor: pointer; }
-.about .dna { font: inherit; color: var(--we-role-accent-text, var(--we-role-accent)); background: none; border: 0; padding: 6px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
-.rows { display: grid; gap: 14px; margin: 6px 0 18px; }
-.rows .value { font: inherit; display: block; max-width: 100%; overflow-wrap: anywhere; text-align: left; color: inherit; background: none; border: 0; padding: 2px 0; }
-.rows button.value { cursor: text; border-bottom: 1px dashed var(--we-role-border); }
-.rows button.value:hover, .rows button.value:focus-visible { border-color: var(--we-role-accent); outline: none; }
-.rows .none { opacity: 0.55; }
-.rows .note { display: block; font-size: 13px; color: oklch(82% 0.12 25); }
-.rows .writing > :not(.edit) { display: none; }
-.rows .edit, .about .edit { position: static; width: auto; translate: none; font-size: 17px; justify-items: start; text-align: left; }
-.rows .edit input, .rows .edit textarea { text-align: left; }
-.rows .edit .picks { justify-content: flex-start; }
-.hello { position: fixed; left: 50%; top: 76px; translate: -50% 0; z-index: 10; max-width: min(640px, 90vw); padding: 12px 22px; border-radius: 99px; pointer-events: none; font-size: 17px; text-align: center; background: oklch(24% 0.06 277 / 0.94); border: 1px solid var(--we-role-border); color: var(--we-role-text); }
-.frame.under { visibility: hidden; }
-
-/* Lines go from what something belongs to, under the cards. */
-.strings { position: absolute; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); overflow: visible; pointer-events: none; }
-.strings path { fill: none; stroke: oklch(75% 0.05 277 / 0.55); stroke-width: 0.0022; }
-.moving > .strings { visibility: hidden; }
-.easing > .frame { transition: transform 0.38s cubic-bezier(0.3, 0.7, 0.3, 1); }
-.easing > .strings { animation: come 0.42s; }
-@keyframes come { from { opacity: 0; } 60% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .easing > .frame { transition: none; } }
-.frame.held { z-index: 800 !important; cursor: grabbing; }
-.kids { position: absolute; left: calc(var(--d) * 0.27); top: calc(var(--d) * -0.56); font: inherit; font-size: calc(var(--d) * 0.075); padding: 0.1em 0.6em; border-radius: 99em; cursor: pointer; z-index: 2; color: inherit; border: calc(var(--d) / 160) solid oklch(65% 0.08 var(--hue)); background: oklch(25% 0.05 277); }
-.kids:hover, .kids:focus-visible { border-color: var(--we-role-accent); outline: none; }
-
-/* A card with a view for its kind. */
-.frame > .face { position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 22px; color: var(--we-role-text); font-family: var(--we-type-body-family, var(--we-font-family)); pointer-events: none; contain: strict; }
-.frame.current > .face { pointer-events: auto; }
-.frame[data-card] > .cap { visibility: hidden; }
-.frame.turned > .face { opacity: 0; }
-.arranging { display: grid; gap: 10px; margin: 0 0 18px; }
-.choice { display: flex; flex-wrap: wrap; gap: 6px; }
-.choice .what { flex-basis: 100%; }
-.choice .what:empty { display: none; }
-.choice button { font: inherit; font-size: 14px; padding: 4px 12px; border-radius: 99px; border: 1px solid var(--we-role-border); background: none; color: inherit; cursor: pointer; }
-.choice button:hover { border-color: var(--we-role-accent); }
-.choice button[aria-pressed='true'] { background: var(--we-role-accent); color: var(--we-role-page); border-color: transparent; }
-
-/* What the browser says about a button, not the view. */
-.trust { width: min(520px, 92vw); padding: 24px; border: 1px solid var(--we-role-border); border-radius: 18px; background: var(--we-role-surface); color: var(--we-role-text); }
-.trust::backdrop { background: rgb(4 6 18 / 0.6); }
-.trust p { margin: 0 0 12px; line-height: 1.45; }
-.trust .sentence { font-size: 20px; overflow-wrap: anywhere; }
-.trust .says, .trust summary { font-size: 14px; color: var(--we-role-text-muted); }
-.trust pre { max-height: 220px; overflow: auto; font: 12px/1.5 ui-monospace, monospace; }
-.trust .end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-.trust button, .grant button { font: inherit; padding: 7px 14px; border-radius: 10px; border: 1px solid var(--we-role-border); background: none; color: inherit; cursor: pointer; }
-.trust button:hover, .trust button:focus-visible, .grant button:hover { border-color: var(--we-role-accent); outline: none; }
-.trust button[name='do'] { background: var(--we-role-accent); color: var(--we-role-page); border-color: transparent; }
-.tells { position: fixed; z-index: 60; max-width: 340px; padding: 8px 12px; border-radius: 10px; font-size: 13px; line-height: 1.4; pointer-events: none; background: oklch(18% 0.05 277 / 0.97); border: 1px solid var(--we-role-border); color: var(--we-role-text); }
-.allowed { display: grid; gap: 8px; margin: 0 0 18px; }
-.grant { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; }
-.grant button { font-size: 13px; padding: 3px 10px; flex-shrink: 0; }
-
-/* A place as a page: the node behind the gear. */
-.sheet { height: 100%; display: grid; grid-template-columns: 240px 1fr; }
-.sheet nav { overflow: auto; padding: 20px 12px; display: grid; align-content: start; gap: 2px; border-right: 1px solid var(--we-role-border); }
-.sheet nav .what { margin: 14px 10px 2px; font-size: 12px; color: var(--we-role-text-muted); }
-.sheet nav button { font: inherit; font-size: 15px; display: flex; justify-content: space-between; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: inherit; text-align: left; cursor: pointer; }
-.sheet nav button:hover { background: var(--we-role-surface); }
-.sheet nav button[aria-current] { background: var(--we-role-surface); box-shadow: inset 3px 0 var(--we-role-accent); }
-.sheet nav button span { color: var(--we-role-text-muted); }
-.sheet main { overflow: auto; padding: 28px 40px 60px; }
-.sheet main > * { max-width: 760px; }
-.sheet h1 { margin: 0 0 6px; font-size: 28px; }
-.sheet h2 { margin: 26px 0 8px; font-size: 17px; }
-.sheet p { line-height: 1.45; margin: 0 0 16px; }
-.sheet .for, .sheet .what { font-size: 13px; color: var(--we-role-text-muted); }
-.sheet .note { color: oklch(82% 0.12 25); font-size: 14px; }
-.sheet .link { font: inherit; font-size: 14px; padding: 0; margin: 0 0 16px; border: 0; background: none; color: var(--we-role-accent-text, var(--we-role-accent)); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
-.sheet .find, .lines input[aria-label] { font: inherit; font-size: 15px; padding: 7px 12px; width: 260px; border-radius: 10px; border: 1px solid var(--we-role-border); background: var(--we-role-page); color: inherit; }
-.sheet .deeds { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0; }
-.sheet .deeds button, .lines button { font: inherit; font-size: 14px; padding: 7px 14px; border-radius: 10px; border: 1px solid var(--we-role-border); background: var(--we-role-surface); color: inherit; cursor: pointer; }
-.sheet .deeds button:hover { border-color: var(--we-role-accent); }
-.sheet .deeds button.danger { color: oklch(82% 0.12 25); }
-.sheet main > .edit { position: static; translate: none; width: 380px; font-size: 17px; padding: 16px; border-radius: 14px; background: var(--we-role-surface); }
-.sheet .thing { border-bottom: 1px solid var(--we-role-border); padding: 10px 0; }
-.sheet .thing summary { cursor: pointer; overflow-wrap: anywhere; }
-.sheet .thing[open] summary { margin-bottom: 12px; }
-.lines { display: grid; gap: 8px; margin: 8px 0 18px; }
-.lines .head { display: flex; align-items: center; gap: 12px; font-size: 14px; }
-.lines pre { margin: 0; height: 46vh; overflow: auto; padding: 12px; border-radius: 10px; font: 12px/1.55 ui-monospace, monospace; background: var(--we-role-page); border: 1px solid var(--we-role-border); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* ---- a phone: the tray along the bottom, the panel as a sheet over the lower half ---- */
+@media (max-width: 699px) {
+  :root { --bar: 44px; }
+  .tray { bottom: 0; }
+  .tray .kinds { width: 100%; max-width: none; border-radius: 18px 18px 0 0; border-width: 1px 0 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
+  .tray .lab { display: none; }
+  .tray .kinds:has(.say) { justify-content: center; }
+  .tray .asking { bottom: 76px; }
+  .dock { left: 0; width: auto; top: auto; height: 58vh; border-left: 0; border-top: 1px solid var(--line); border-radius: 20px 20px 0 0; box-shadow: 0 -12px 40px rgb(0 0 0 / 0.4); }
+  [data-dock] .tray { display: none; }
+  [data-dock] :is(.saybar, .hello) { left: 50%; }
+  .rail, .faces { display: none; }
+  .saybar { max-width: calc(100vw - 16px); top: calc(var(--bar) + 44px); width: max-content; }
+  .hello { top: auto; bottom: 76px; width: calc(100vw - 24px); flex-wrap: wrap; }
+  .hello .say { flex: 1 1 200px; }
+  .call { left: 8px; right: 8px; bottom: 72px; width: auto; }
+  .ad4m { right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .turn, .kids { opacity: 1; }
+  .sheet .cols { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .sheet nav { position: static; display: flex; overflow-x: auto; }
+  .sheet nav button { white-space: nowrap; gap: 6px; }
+  .sheet nav .what { display: none; }
+  .sheet .grid { grid-template-columns: minmax(0, 1fr); }
+  .trust { margin-bottom: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition-duration: 0.01ms !important; } }

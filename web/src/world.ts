@@ -1,7 +1,7 @@
 /** What the plane shows: the levels, over the engine's sources, with the test scenario at the start and views mounted in them. */
 import { addPort, addView, answerTo, engine, pokeAll, open, send, start, watch } from './engine';
 import { Levels } from './levels';
-import { CARD, MACHINES, mount, mountCard, sheets } from './mount';
+import { MACHINES, mount, mountCard, sheets } from './mount';
 import type { Content, World } from './plane';
 import { MemorySpace } from './memory';
 import { disturb, EXAMPLE, HELD, SOURCES, START } from './scenario';
@@ -16,14 +16,14 @@ const VIEWS = ['ported/coasys', 'ported/tool-library', 'ported/field-guide', 'po
 const FRAGMENTS = names('fragments/');
 /** Views a node could bring for things of its own. */
 const NODES = names('node/');
-const THEMES = ['glow', 'moss', 'workshop'];
+const THEMES = ['dusk', 'day', 'glow', 'moss', 'workshop'];
 
 export class Shown extends Levels implements World {
   readonly disturb = disturb;
 
   private constructor(copies: number, private views: Map<string, string>, private cards: Map<string, string>, private themes: Map<string, unknown>, readonly loaded: { ms: number; nodes: number }) {
     const fits = views;
-    super({ open, send, answerTo, watch }, { start: START, sources: SOURCES, node: EXAMPLE, beneath: MACHINES, copies, forSpaces: ['ported/tool-library', 'ported/field-guide'], fits: (what) => fits.get(what), card: (kind, size) => cards.get(`${kind} ${size}`), asks: (view) => engine.asks(view), store: localStorage });
+    super({ open, send, answerTo, watch }, { examples: true, start: START, sources: SOURCES, node: EXAMPLE, beneath: MACHINES, copies, forSpaces: ['ported/tool-library', 'ported/field-guide'], fits: (what) => fits.get(what), card: (kind, size) => cards.get(`${kind} ${size}`), asks: (view) => engine.asks(view), store: localStorage });
   }
   static async load(copies: number, withCards = true): Promise<Shown> {
     await start();
@@ -68,11 +68,9 @@ export class Shown extends Levels implements World {
     addPort(name, new MemorySpace(JSON.parse(engine.tree(text)) as Tree, () => pokeAll(name)));
     this.include(name);
   }
-  /** The side a fragment is drawn at. */
-  cardSide = (view: string): number => ([...this.cards].find(([, v]) => v === view)?.[0].endsWith(' large') ? CARD.large : CARD.small);
   mountCard(id: string, view: string, el: HTMLElement): Content {
     const { source, address } = split(id);
-    return mountCard(source, address, view, this.themes, el);
+    return mountCard(source, address, view, el);
   }
   mount(id: string, el: HTMLElement): Content {
     return mount(this, this.themes, id, el);

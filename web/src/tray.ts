@@ -3,7 +3,9 @@
  * where it should stand. What is in it comes from the CAN of the place; an empty one says that one can only read.
  */
 import type { Ask } from './hands';
+import { ICONS } from './chrome';
 import type { Kind, Tray as Offer } from './levels';
+import { SHAPES, tintOf } from './look';
 
 export class Tray {
   readonly el = document.createElement('div');
@@ -15,19 +17,19 @@ export class Tray {
    * `ask` draws the question for what is needed into a box and calls back when it is over. `drop` says where on the
    * level a point of the screen is, and `made` that something new is there, with that point.
    */
-  constructor(private offer: () => Offer | undefined, private ask: (ask: Ask, box: HTMLElement, over: () => void) => void, private drop: (x: number, y: number) => [number, number] | undefined, private made: (id: string, at?: [number, number]) => void) {
+  constructor(private word: () => string, private offer: () => Offer | undefined, private ask: (ask: Ask, box: HTMLElement, over: () => void) => void, private drop: (x: number, y: number) => [number, number] | undefined, private made: (id: string, at?: [number, number]) => void) {
     this.el.className = 'tray';
     this.row.className = 'kinds';
     this.el.append(this.row);
     this.look();
   }
   /** How much of the bottom it takes. */
-  readonly height = 92;
+  readonly height = 76;
 
   look(): void {
     const offer = this.offer();
     this.el.hidden = !offer;
-    const now = JSON.stringify(offer?.make.map((m) => [m.key, m.label, m.hue]) ?? null) + (offer?.say ?? '');
+    const now = JSON.stringify(offer?.make.map((m) => [m.key, m.label, m.hue]) ?? null) + (offer?.say ?? '') + (offer?.note ?? '');
     if (now === this.shown) return;
     this.shown = now;
     this.shut();
@@ -35,8 +37,21 @@ export class Tray {
     if (offer && !offer.make.length) {
       const say = document.createElement('span');
       say.className = 'say';
-      say.textContent = offer.say;
+      say.innerHTML = ICONS.read;
+      say.append(offer.say);
       this.row.append(say);
+    }
+    if (offer?.note) {
+      const note = document.createElement('span');
+      note.className = 'note';
+      note.setAttribute('role', 'status');
+      note.textContent = offer.note;
+      this.row.append(note);
+    } else if (offer?.make.length) {
+      const lab = document.createElement('span');
+      lab.className = 'lab';
+      lab.textContent = this.word();
+      this.row.append(lab);
     }
     for (const kind of offer?.make ?? []) this.row.append(this.chip(kind));
   }
@@ -44,9 +59,12 @@ export class Tray {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.kind = kind.key;
-    b.style.setProperty('--of', String(kind.hue));
+    b.dataset.tint = tintOf(kind.hue);
     b.title = kind.whatFor;
-    b.textContent = kind.label;
+    const shape = document.createElement('i');
+    shape.className = 'shape';
+    shape.dataset.shape = SHAPES[kind.shape];
+    b.append(shape, kind.label.replace(/^\p{Ll}/u, (c) => c.toUpperCase()));
     b.onpointerdown = (e) => {
       if (e.button) return;
       let ghost: HTMLElement | undefined;
@@ -82,7 +100,7 @@ export class Tray {
     this.shut();
     const box = (this.box = document.createElement('div'));
     box.className = 'edit asking';
-    box.style.setProperty('--of', String(kind.hue));
+    box.dataset.tint = tintOf(kind.hue);
     if (screen) box.style.cssText += `;left:${Math.max(170, Math.min(innerWidth - 170, screen[0]))}px;top:${Math.max(90, Math.min(innerHeight - 220, screen[1]))}px;bottom:auto`;
     this.el.append(box);
     this.ask(kind.ask((id) => this.made(id, at)), box, () => this.shut());

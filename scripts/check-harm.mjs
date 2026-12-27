@@ -69,9 +69,9 @@ for (const [form, value] of Object.entries(FORMS)) for (const bypassCSP of [true
     const tree = (v) => (Array.isArray(v) ? `LIST ( ${v.map(tree).join(', ')} )` : v && typeof v === 'object' ? `OBJECT ( ${Object.entries(v).map(([k, x]) => `ENTRY ( NAME ${JSON.stringify(k)}, ${tree(x)} )`).join(', ')} )` : `VALUE ${JSON.stringify(v)}`);
     window.browser.engine.addView('polls', `VIEW\n  FORMAT 1\n  USES ( PREFIX we, ADDRESS builtin:we )\n  BODY\n    we:BlockRenderer ( PROP ( NAME editorState, ${parsed ? tree(JSON.parse(JSON.parse(value))) : `VALUE ${value}`} ) )`);
   }, [value, parsed]);
-  await page.evaluate(() => window.browser.plane.go(['home', 'circle|Poll']));
+  await page.evaluate(() => window.browser.plane.go(window.browser.world.wayTo('circle|Poll')));
   await page.waitForFunction(() => window.browser.plane.settled());
-  for (const mode of ['Data', 'Template']) { await page.locator('.bar').getByText(mode, { exact: true }).first().click(); await page.waitForTimeout(400); }
+  for (const mode of ['Canvas', 'View']) { await page.locator('.bar').getByText(mode, { exact: true }).first().click(); await page.waitForTimeout(400); }
   const frame = page.locator('.frame.current .rect');
   const name = `${form}, ${bypassCSP ? 'without' : 'with'} the policy`;
   const words = await frame.innerText();

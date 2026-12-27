@@ -17,17 +17,20 @@ const inFrame = page.locator('.frame.current .rect');
 const text = async () => (await inFrame.innerText()).replace(/\s+/g, ' ');
 const middle = (id) => page.evaluate((i) => { const f = [...document.querySelectorAll('.frame')].find((e) => e.dataset.path.endsWith(`/${i}`)); const b = f.querySelector('.disc').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2, b.width]; }, id);
 const into = async (id) => { const [x, y] = await middle(id); await page.mouse.dblclick(x, y); await settle(); };
+/** The tree of a level as it is stands in the panel beside it. */
+const raw = async () => { await page.evaluate(() => window.browser.open('about')); await page.locator('.about [data-raw]').click(); await page.evaluate(() => window.browser.open('')); };
 const bar = (label) => page.locator('.bar').getByText(label, { exact: true }).first();
 
 await page.goto(`http://127.0.0.1:${process.env.PORT ?? 4177}/`);
 await settle(800);
-ok('starts at level 0 with nine circles', (await page.evaluate(() => window.browser.world.links('home').length)) === 9);
+ok('starts at level 0, where only what is mine is, and a place with nine examples', (await page.evaluate(() => [window.browser.world.links('home').map((l) => l.child).join(), window.browser.world.links('examples|').length].join())) === 'examples|,9');
+await into('examples|');
 
 await into('coasys|');
-ok('a double click goes in', (await at()) === 'home > coasys|', await at());
+ok('a double click goes in', (await at()) === 'home > examples| > coasys|', await at());
 ok('the template draws the feed', (await text()).includes('The roofer can come on Monday') || (await text()).includes('Yes please.'), await text());
 const box = await inFrame.boundingBox();
-ok('at rest it is at scale 1, on whole pixels', Number.isInteger(box.x) && Number.isInteger(box.y) && box.width === 1552, JSON.stringify(box));
+ok('at rest it is at scale 1, on whole pixels', Number.isInteger(box.x) && Number.isInteger(box.y) && box.width === 1600, JSON.stringify(box));
 await inFrame.getByText('Space canvas', { exact: true }).first().click();
 await page.waitForTimeout(500);
 ok('the sidebar changes the page', (await text()).includes('Call the roofer'), await text());
@@ -35,18 +38,18 @@ await inFrame.getByText('All', { exact: true }).last().click();
 await page.waitForTimeout(300);
 ok('a graph without data says so', (await text()).includes('not in the prototype'), await text());
 
-await bar('Data').click();
+await bar('Canvas').click();
 await settle();
 ok('data view: groups as circles', (await page.evaluate(() => window.browser.world.links('coasys|').length)) > 8);
 await into('coasys|ActionItem');
 await into('coasys|action-0-0-1');
 await into('coasys|topic-0');
-ok('five levels deep, through a reference', (await at()) === 'home > coasys| > coasys|ActionItem > coasys|action-0-0-1 > coasys|topic-0', await at());
+ok('five levels deep, through a reference', (await at()) === 'home > examples| > coasys| > coasys|ActionItem > coasys|action-0-0-1 > coasys|topic-0', await at());
 ok('one crumb per level', (await page.locator('.bar').innerText()).replace(/\s+/g, ' ').includes('Lantern Commons › Action Item ›'), await page.locator('.bar').innerText());
-await bar('Raw').click();
+await raw();
 await settle();
 ok('raw prints the tree', /^RECORD topic-0 OF DiscussionTopic title "Roof of the hall"/.test(await text()), await text());
-await bar('Template').click();
+await bar('View').click();
 await settle();
 ok('a record gets the view for records', (await text()).includes('Roof of the hall') && !(await text()).startsWith('RECORD'), await text());
 await page.keyboard.press('Escape');
@@ -54,19 +57,20 @@ await settle();
 ok('Esc goes out one level', (await at()).endsWith('coasys|action-0-0-1'), await at());
 await bar('Lantern Commons').click();
 await settle();
-ok('a crumb goes to its level', (await at()) === 'home > coasys|', await at());
+ok('a crumb goes to its level', (await at()) === 'home > examples| > coasys|', await at());
 await page.locator('.bar we-button').nth(1).click();
 await settle();
 ok('back goes where one was', (await at()).endsWith('coasys|action-0-0-1'), await at());
 await page.locator('.bar we-button').first().click();
 await settle();
 ok('the logo goes to the start', (await at()) === 'home', await at());
+await into('examples|');
 
 const [px, py] = await middle('circle|Poll');
 await page.mouse.move(px, py);
 for (let i = 0; i < 14; i++) { await page.mouse.wheel(0, -120); await page.waitForTimeout(16); }
 await settle(300);
-ok('the wheel goes in where the pointer is', (await at()) === 'home > circle|Poll', await at());
+ok('the wheel goes in where the pointer is', (await at()) === 'home > examples| > circle|Poll', await at());
 await page.getByText('yes · 2').click();
 ok('a vote counts', (await text()).includes('yes · 3'), await text());
 await page.getByText('no · 0').click();
@@ -74,12 +78,12 @@ ok('a second press moves it', /yes · 2 no · 1/.test(await text()), await text(
 await inFrame.locator('we-input input').first().fill('One more?');
 await inFrame.getByText('Ask', { exact: true }).click();
 ok('a new question is there', (await text()).includes('One more?'), await text());
-await bar('Data').click();
+await bar('Canvas').click();
 await settle();
 ok('and in the data view of the same level', (await page.evaluate(() => window.browser.world.links('circle|Poll').length)) === 4);
 await page.mouse.dblclick(60, 480);
 await settle();
-ok('a double click beside the circle goes out', (await at()) === 'home', await at());
+ok('a double click beside the circle goes out', (await at()) === 'home > examples|', await at());
 
 await into('tool-library|');
 await inFrame.getByText('Borrow', { exact: true }).first().click();
@@ -132,12 +136,13 @@ await page.evaluate(() => {
     we:link ( ${prop('href', 'java\tscript:window.harm=1')}, ${prop('data-link', 'yes')}, TEXT "we link" )
     html:a ( ${prop('href', 'https://coasys.org/')}, ${prop('data-good', 'yes')}, TEXT "good" )`);
 });
+await into('examples|');
 await into('circle|Poll');
 // Mounted once more, as the view it is now.
-for (const mode of ['Data', 'Template']) { await bar(mode).click(); await settle(400); }
+for (const mode of ['Canvas', 'View']) { await bar(mode).click(); await settle(400); }
 for (const text of ['column', 'element', 'native', 'link', 'we link']) await inFrame.getByText(text, { exact: true }).first().click({ timeout: 3000 });
 await page.waitForTimeout(400);
-ok('a view brings no code: no handler text, no markup, no address that is code', (await page.evaluate(() => window.harm)) === undefined && (await inFrame.locator('img, script, iframe').count()) === 0 && (await at()) === 'home > circle|Poll', await inFrame.innerHTML());
+ok('a view brings no code: no handler text, no markup, no address that is code', (await page.evaluate(() => window.harm)) === undefined && (await inFrame.locator('img, script, iframe').count()) === 0 && (await at()) === 'home > examples| > circle|Poll', await inFrame.innerHTML());
 const native = inFrame.locator('div[data-bad]', { hasText: 'native' });
 ok('a native element is given names of the list only, and a style that asks for nothing', (await native.evaluate((e) => e.getAttributeNames().sort().join())) === 'data-bad,style' && (await native.getAttribute('style')).trim() === 'color: rgb(1, 2, 3);', await native.evaluate((e) => e.outerHTML));
 ok('an address that is one stays', (await inFrame.locator('[data-good]').getAttribute('href')) === 'https://coasys.org/');
@@ -145,7 +150,7 @@ ok('and it did not take the content policy to stop that', (await page.evaluate((
 // A view that would stand still for years.
 await page.evaluate(() => window.browser.engine.addView('polls', `VIEW\n  FORMAT 1\n  USES ( PREFIX we, ADDRESS builtin:we )\n  BODY\n    we:Column\n      LOCAL ( FIELD ( NAME n, TYPE array, INITIAL ( LIST ( ${Array.from({ length: 200 }, (_, i) => `VALUE ${i}`).join(', ')} ) ) ) )\n      we:text ( TEXT ( EXPR "count(${'local.n.filter(x, '.repeat(6)}false${')'.repeat(6)})" ) )\n      we:text ( TEXT ( EXPR "${'count(local.n.filter(x, '.repeat(6)}1 > 2${') )'.repeat(6)}" ) )\n      we:text ( TEXT "the rest" )`));
 const began = Date.now();
-for (const mode of ['Data', 'Template']) { await bar(mode).click(); await settle(400); }
+for (const mode of ['Canvas', 'View']) { await bar(mode).click(); await settle(400); }
 ok('what takes too much is left out, the rest is there and the page says so', (await text()).includes('the rest') && (await page.locator('.frame.current .short').innerText().catch(() => '')).includes('takes too much to work out') && Date.now() - began < 15000, [Date.now() - began, await text()]);
 const inline = await page.evaluate(() => { const s = document.createElement('script'); s.textContent = 'window.harm = 1'; document.body.append(s); return [window.harm, window.stopped.length]; });
 await page.waitForTimeout(100);

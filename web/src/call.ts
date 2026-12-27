@@ -12,8 +12,6 @@
  * The media is not in a tree: `media` gives a session of the backend, `devices.ts` what is sent into it,
  * and `tiles.ts` draws who is there.
  */
-import { applyThemeVars } from '@we/schema-shared';
-
 import { offered, type Offered } from './can';
 import { Devices, type Send } from './devices';
 import { answerTo, engine, mountView, open, page, part, send, textOf, type Tree, watch } from './engine';
@@ -54,10 +52,9 @@ export class Calls {
   why = '';
 
   /** `refused`: a call that was not to be, with the reason. */
-  constructor(theme: unknown, private media: Media, private changed: () => void, private refused: (why: string) => void) {
+  constructor(private media: Media, private changed: () => void, private refused: (why: string) => void) {
     this.el.className = 'call';
     this.el.hidden = true;
-    applyThemeVars(this.el, theme as never, { crossFade: false });
     provide('CallMedia', () => this.tiles.el);
     navigator.mediaDevices?.addEventListener('devicechange', () => void this.in?.own.list().then(() => this.fill()));
     // Best effort: a page that is closed says so, but may not be heard. Where there are signals it is missed soon.

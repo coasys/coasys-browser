@@ -27,9 +27,11 @@ export function rows(fields: About['fields'], press: (id: string, box: HTMLEleme
       value.title = 'Change it';
       value.onclick = () => press(f.id, row);
     }
-    row.append(el('span', 'what', f.label), value);
+    const tags = el('span', 'tags');
+    if (f.restart) tags.append(el('span', 'tag', 'needs restart'));
+    if (f.secret) tags.append(el('span', 'tag', 'asks each time'));
+    row.append(el('span', 'what', f.label), ...(tags.childElementCount ? [tags] : []), value);
     if (f.whatFor) row.append(el('span', 'for', f.whatFor));
-    if (f.restart) row.append(el('span', 'for', 'A change counts when it starts again.'));
     if (f.note) row.append(el('span', 'note', f.note));
     list.append(row);
   }
@@ -58,14 +60,10 @@ export class Panel {
     this.shown = now;
     this.el.replaceChildren();
     if (!about) return;
-    const shut = el('button', 'x', '×');
-    shut.type = 'button';
-    shut.setAttribute('aria-label', 'Close');
-    shut.onclick = () => this.toggle(false);
     const dna = el('button', 'dna', 'What can be here, and what it means');
     dna.type = 'button';
     dna.onclick = this.dna;
-    this.el.append(shut, el('span', 'what', about.kind), el('h2', '', about.name));
+    this.el.append(el('span', 'what', about.kind), el('h2', '', about.name));
     if (about.whatFor) this.el.append(el('p', '', about.whatFor));
     this.el.append(rows(about.fields, this.press), ...extra);
     if (about.kept) this.el.append(el('span', 'what', 'Who keeps the rules'), el('p', 'kept', `${about.kept.who.replace(/^./, (c) => c.toUpperCase())}.${about.kept.what ? ` ${about.kept.what}.` : ''}`));
@@ -76,7 +74,7 @@ export class Panel {
 }
 
 /** How the level is arranged: a choice of a few, for everybody or for me, and a way to tidy up that can be taken back. */
-export function arranging(world: Levels, plane: Plane): HTMLElement[] {
+export function arranging(world: Levels, plane: Plane, tidy: () => void): HTMLElement[] {
   const id = plane.current;
   const it = world.arrangement(id);
   if (!it) return [];
@@ -97,7 +95,7 @@ export function arranging(world: Levels, plane: Plane): HTMLElement[] {
   if (it.follows) row('What belongs to a thing', [0, 1, 2, 3].map((d) => ({ label: d ? `${d} deep` : 'inside', on: it.depth === d, pick: () => world.setArrange(id, { DEPTH: d }) })));
   row('For', it.can ? [{ label: 'everybody', on: !it.only, pick: () => world.setOnly(id, false) }, { label: 'only me', on: it.only, pick: () => world.setOnly(id, true) }] : [{ label: 'only me', on: true, pick: () => {} }]);
   if (!it.can) box.append(el('span', 'for', 'This place has no way to keep where things stand. It is kept on this device.'));
-  row('', [{ label: 'Tidy up', on: false, pick: () => world.tidy(id) }, ...(it.undo ? [{ label: 'Undo', on: false, pick: () => world.untidy(id) }] : [])]);
+  row('', [{ label: 'Tidy up', on: false, pick: tidy }, ...(it.undo ? [{ label: 'Undo', on: false, pick: () => world.untidy(id) }] : [])]);
   return [box];
 }
 

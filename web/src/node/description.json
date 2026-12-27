@@ -23,7 +23,7 @@
    "make": {
     "create": {
      "method": "perspective.create",
-     "label": "New perspective",
+     "label": "Notebook",
      "kind": "create",
      "labels": {
       "name": "Name"
@@ -31,7 +31,7 @@
     },
     "join": {
      "method": "neighbourhood.join",
-     "label": "Join a neighbourhood",
+     "label": "Join with a link",
      "kind": "create",
      "labels": {
       "url": "Address of the neighbourhood"

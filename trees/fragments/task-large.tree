@@ -8,10 +8,13 @@ FRAGMENT
   BODY
     we:Column
       PROP ( NAME width, VALUE "100%" )
-      PROP ( NAME height, VALUE "100%" )
       PROP ( NAME p, VALUE "700" )
       PROP ( NAME gap, VALUE "500" )
-      we:Row ( we:badge ( PROP ( NAME tone, EXPR "it.state == 'finished' ? 'success' : it.state == 'under way' ? 'accent' : 'neutral'" ), TEXT <it/state> ) )
+      we:Row
+        PROP ( NAME gap, VALUE "300" )
+        PROP ( NAME ay, VALUE "center" )
+        we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <it/kind> )
+        we:badge ( PROP ( NAME tone, EXPR "it.state == 'finished' ? 'success' : it.state == 'under way' ? 'accent' : 'neutral'" ), TEXT <it/state> )
       we:text ( PROP ( NAME variant, VALUE "heading-lg" ), TEXT <it/title> )
       EACH
         ITEMS <it/list>

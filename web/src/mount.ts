@@ -47,11 +47,8 @@ export const sheets: SheetHost = {
   },
 };
 
-/** The side of a card in its own units: it is drawn once at that size, and scaled. */
-export const CARD = { small: 300, large: 640 };
 /** A fragment on its card: given the thing as it is now, and again when it changes. */
-export function mountCard(source: string, address: string, view: string, themes: Map<string, unknown>, el: HTMLElement): Content {
-  applyThemeVars(el, themes.get('glow') as never, { crossFade: false });
+export function mountCard(source: string, address: string, view: string, el: HTMLElement): Content {
   const m = mountView(el, view, source, '', '');
   const show = () => m.session.provide('it', thingOf(open(source, address), address, (a) => open(source, a)));
   show();
@@ -65,13 +62,13 @@ export function mount(levels: Levels, themes: Map<string, unknown>, id: string, 
   const mode = levels.modeOf(id);
   const space = !SOURCES.includes(source);
   if (mode === 'view' && levels.viewOf(id) === 'sheet') {
-    applyThemeVars(el, themes.get('glow') as never, { crossFade: false });
     const s = new Sheet(levels, sheets, [source, ...(address ? [] : MACHINES)], el);
     const stops = [source, ...MACHINES].map((x) => watch(x, () => s.look()));
     return { setLive: (on) => s.setLive(on), dispose: () => (stops.forEach((f) => f()), s.dispose()) };
   }
-  const theme = START.find((s) => s.theme && (space ? mode === 'view' && !address && s.view === levels.viewOf(id) : s.id.startsWith(`${source}|`)))?.theme ?? 'glow';
-  applyThemeVars(el, themes.get(theme) as never, { crossFade: false });
+  const theme = START.find((s) => s.theme && (space ? mode === 'view' && !address && s.view === levels.viewOf(id) : s.id.startsWith(`${source}|`)))?.theme;
+  // A template that is only here to be looked at has its own look. Everything else is in the browser's.
+  if (theme && mode === 'view') applyThemeVars(el, themes.get(theme) as never, { crossFade: false });
   if (word !== undefined) {
     const m = mountView(el, 'describe', source, '', '', { 'place.word': (to: string) => levels.onWord?.(levels.wordOf(`${source}|${coded(address)}`, to)!) });
     const show = () => {

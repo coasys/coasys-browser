@@ -32,6 +32,8 @@ const links = (id) => page.evaluate((i) => window.browser.world.links(i).map((l)
 const label = (id) => page.evaluate((i) => window.browser.world.label(i), id);
 const text = async () => (await page.locator('.frame.current .rect').innerText()).replace(/\s+/g, ' ');
 const bar = (l) => page.locator('.bar').getByText(l, { exact: true }).first();
+/** The tree of a level as it is stands in the panel beside it. */
+const raw = async () => { await page.evaluate(() => window.browser.open('about')); await page.locator('.about [data-raw]').click(); await page.evaluate(() => window.browser.open('')); };
 const until = async (f, arg) => page.waitForFunction(f, arg, { timeout: 5000 }).then(() => true, () => false);
 const costs = [];
 /** Go one level in, and note what that asked of the executor and how long until all was there. */
@@ -50,21 +52,21 @@ const into = async (id, what) => {
   const calls = Object.entries(after).map(([k, v]) => [k, v - (before[k] ?? 0)]).filter(([k, v]) => v && k.startsWith('perspective.'));
   if (what) costs.push(`${what}: ${calls.map(([k, v]) => `${v} ${k.slice(12)}`).join(', ') || 'no calls'}, complete ${ms.toFixed(0)} ms after arrival`);
 };
-const go = async (...ids) => { await page.evaluate((p) => window.browser.plane.go(['home', ...p]), ids); await settle(); };
+const go = async (...ids) => { await page.evaluate((p) => { const { plane, world } = window.browser; return plane.go(p.length ? world.wayTo(...p) : ['home']); }, ids); await settle(); };
 
 const sources = async () => new Set([...(await river.get({})), ...(await tools.get({}))].map((l) => `${l.data.source} ${l.data.predicate} ${l.data.target}`));
 const links0 = await sources();
 await page.goto(`http://127.0.0.1:${process.env.PORT ?? 4177}/#ad4m=${world.url}&token=${world.token}`);
-await until(() => window.browser?.world.links('home').length > 9);
+await until(() => window.browser?.world.links('home').length > 1);
 await settle(600);
 
 // ---- level 0 ----
 ok('the token is not left in the address bar', !(await page.evaluate(() => location.href)).includes('token'));
-ok('level 0 holds its spaces beside the test data', (await links('home')).length === 13, await links('home'));
+ok('level 0 holds its spaces beside the test data', (await links('home')).length === 5, await links('home'));
 const kind = await label(`${R}|`);
 ok('a neighbourhood says its kind and address', kind.name === 'River Watch' && /^Neighbourhood · bafk\w+…\w+$/.test(kind.kind), kind);
 ok('so does a private perspective', /^Perspective · [\w-]+…\w+$/.test((await label(`${T}|`)).kind), await label(`${T}|`));
-costs.push(`level 0 (${(await links('home')).length - 9} spaces): ${Object.entries(await page.evaluate(() => window.browser.traffic.sent)).filter(([k]) => !['ping', 'events.watch', 'runtime.info'].includes(k)).map(([k, v]) => `${v} ${k}`).join(', ')}`);
+costs.push(`level 0 (${(await links('home')).length - 1} spaces): ${Object.entries(await page.evaluate(() => window.browser.traffic.sent)).filter(([k]) => !['ping', 'events.watch', 'runtime.info'].includes(k)).map(([k, v]) => `${v} ${k}`).join(', ')}`);
 
 // ---- data ----
 await into(`${R}|`, 'a space (9 shapes)');
@@ -87,15 +89,15 @@ ok('a reference that leads nowhere says so', (await label(odd)).kind === 'not a 
 
 // ---- raw ----
 await go(`${R}|`, `${R}|Observation`);
-await bar('Raw').click();
+await raw();
 await settle();
-const raw = await text();
-ok('raw prints a page, not the whole group', raw.startsWith('GROUP NAME Observation OF Observation COUNT 400 FROM 0') && raw.split('RECORD ').length === 19, raw);
+const printed = await text();
+ok('raw prints a page, not the whole group', printed.startsWith('GROUP NAME Observation OF Observation COUNT 400 FROM 0') && printed.split('RECORD ').length === 19, printed);
 await go(`${R}|`, `${R}|Observation`, `${R}|river:%2F%2Fobservation-12`);
-await bar('Raw').click();
+await raw();
 await settle();
 ok('raw of a record', /^RECORD river:\/\/observation-12 OF Observation /.test(await text()), await text());
-await bar('Template').click();
+await bar('View').click();
 await settle();
 ok('and the view for records', (await text()).includes('Foam 13') && (await text()).includes('Boat house') && /seenBy \w+, \w+/.test(await text()), await text());
 
@@ -127,11 +129,11 @@ ok('a shape that is registered while one looks', await until(([i, s]) => window.
 await river.mutate([{ op: 'delete', class: late, id: 'river://late-1' }]);
 await go();
 const extra = await other.perspective.add('Just made');
-ok('a new space appears', await until(() => window.browser.world.links('home').length === 14));
+ok('a new space appears', await until(() => window.browser.world.links('home').length === 6));
 await other.perspective.update(extra.uuid, 'Renamed');
 ok('with its new name', await until((i) => window.browser.world.label(i).name === 'Renamed', `${named(extra.uuid)}|`));
 await other.perspective.remove(extra.uuid);
-ok('and goes', await until(() => window.browser.world.links('home').length === 13));
+ok('and goes', await until(() => window.browser.world.links('home').length === 5));
 
 await go(`${R}|`);
 await other.perspective.update(world.spaces.tools.uuid, 'Elm Road (renamed)');
@@ -148,22 +150,22 @@ await settle();
 await into(`${T}|`, 'the space with the shapes of Tool Library');
 ok('a space with the shapes of a template can show it', (await page.evaluate((i) => window.browser.world.modes(i), `${T}|`)).includes('view'));
 ok('one without them can not', !(await page.evaluate((i) => window.browser.world.modes(i), `${R}|`)).includes('view'));
-await bar('Template').click();
+await bar('View').click();
 await settle(600);
 ok('Tool Library draws the space’s own records', (await text()).includes('Cordless drill'), await text());
 await tools.mutate([{ op: 'create', class: 'Item', id: 'tool://item-kite', values: { name: 'Stunt kite', category: 'outdoor', condition: 'good', owner: world.me, description: 'Two lines.' } }]);
 ok('and follows a change', await until(() => document.querySelector('.frame.current .rect').innerText.includes('Stunt kite')));
 await page.locator('.frame.current .rect').getByText('Borrow', { exact: true }).first().click();
-ok('its button is refused, with the reason', /read-only.*is open for reading only/.test(await page.locator('.meter').innerText()), await page.locator('.meter').innerText());
+ok('its button is refused, with the reason', /read-only.*is open for reading only/.test(await page.locator('.saying').innerText()), await page.locator('.saying').innerText());
 await tools.mutate([{ op: 'delete', class: 'Item', id: 'tool://item-kite' }]);
 await go(`${C}|`);
 await into(`${C}|Poll`);
-await bar('Template').click();
+await bar('View').click();
 await settle(600);
 await go(`${T}|`);
-await bar('Data').click();
+await bar('Canvas').click();
 await settle();
-await bar('Template').click();
+await bar('View').click();
 await settle();
 await page.locator('.frame.current .rect').getByText('Lending desk', { exact: true }).click();
 await page.waitForTimeout(300);
@@ -213,9 +215,10 @@ await river.mutate([{ op: 'create', class: 'Observation', id: 'river://observati
 ok('what came while the line was cut is there after it', await until((i) => window.browser.world.links(i).some((l) => window.browser.world.label(l.child).name === 'While you were away'), `${R}|Observation`), [await at(), await Promise.all((await links(await at())).map(label))]);
 await river.mutate([{ op: 'delete', class: 'Observation', id: 'river://observation-gap' }]);
 
+await go();
 await page.locator('.ad4m .open').click();
 await page.getByText('Disconnect', { exact: true }).click();
-ok('disconnecting leaves the test data', await until(() => window.browser.world.links('home').length === 9 && window.browser.plane.current === 'home'));
+ok('disconnecting leaves the test data', await until(() => window.browser.world.links('home').length === 1 && window.browser.plane.current === 'home'));
 
 // ---- an address and a token in the address bar (the way in with Connect has its own check, check-door.mjs) ----
 const fragment = async (url, token) => { await page.goto('about:blank'); await page.goto(`http://127.0.0.1:${process.env.PORT ?? 4177}/#ad4m=${url}&token=${token}`); };
@@ -223,9 +226,9 @@ const told = () => page.locator('.ad4m output').textContent();
 await fragment('http://192.168.1.5:12000', world.token);
 ok('no token over an open line', await until(() => /https/.test(document.querySelector('.ad4m output')?.textContent)), await told());
 await fragment(world.url, world.token);
-ok('and is connected with a token', await until(() => window.browser?.world.links('home').length === 13));
+ok('and is connected with a token', await until(() => window.browser?.world.links('home').length === 5));
 await page.reload();
-ok('a reload keeps the connection, in this tab', await until(() => window.browser?.world.links('home').length === 13));
+ok('a reload keeps the connection, in this tab', await until(() => window.browser?.world.links('home').length === 5));
 await page.evaluate(() => sessionStorage.clear());
 await fragment(world.url, 'wrong');
 ok('a wrong token is told', await until(() => /auth|token|capab|connect/i.test(document.querySelector('.ad4m output')?.textContent) && !document.querySelector('.ad4m').hasAttribute('data-busy')), await told());

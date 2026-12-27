@@ -46,7 +46,7 @@ async function open(token, query = '') {
   await settle(800);
   return {
     page, errors, wire, asked, settle,
-    go: async (...ids) => { await page.evaluate((p) => window.browser.plane.go(['home', ...p]), ids); await settle(); },
+    go: async (...ids) => { await page.evaluate((p) => { const { plane, world } = window.browser; return plane.go(p.length ? world.wayTo(...p) : ['home']); }, ids); await settle(); },
     mode: async (m) => { await page.evaluate((m) => { const { world, plane } = window.browser; world.setMode(plane.current, m); plane.refresh(); }, m); await settle(700); },
     tree: (address) => page.evaluate(([n, a]) => window.browser.engine.open(n, a) ?? '', [N, address]),
     links: (id) => page.evaluate((i) => window.browser.world.links(i).map((l) => l.child), id),
@@ -62,6 +62,25 @@ async function open(token, query = '') {
     },
   };
 }
+/** What no view may do stands on the browser's own page of the node: a list on the left, the thing, its button, what it needs, and yes. */
+const host = async (p, noun, title, act, { value, yes = true } = {}) => {
+  await p.go(`${N}|`);
+  await p.mode('view');
+  await p.page.locator(`.frame.current .sheet nav button[data-go$="|${noun}"]`).click();
+  await p.page.waitForTimeout(300);
+  if (title) await p.page.locator('.frame.current .sheet .thing summary', { hasText: title }).first().click();
+  await p.page.locator(`.frame.current .sheet .deeds button[data-act="${act}"]`).first().click();
+  if (value !== undefined) { await p.page.locator('.frame.current .sheet .edit input').fill(value); await p.page.keyboard.press('Enter'); }
+  // What else it could be told is left as it is.
+  const none = p.page.locator('.frame.current .sheet .edit .picks button', { hasText: '–' });
+  if (await none.count()) await none.first().click();
+  const ask = p.page.locator('.frame.current .sheet .edit .ask');
+  const question = await ask.textContent({ timeout: 800 }).catch(() => '');
+  if (question) await p.page.locator('.frame.current .sheet .edit button', { hasText: yes ? act : 'No' }).first().click();
+  await p.page.waitForTimeout(300);
+  return question;
+};
+const [LOCK, UNLOCK] = ['Lock', 'Unlock'];
 const groups = (tree) => [...tree.matchAll(/^  GROUP\n    NAME (\S+)/gm)].map((m) => m[1]);
 /** The actions of the node the tree is of, not of the records listed in it. */
 const actions = (tree, word = 'ACTION') => [...tree.matchAll(new RegExp(`^ {4}${word}\\n +NAME (\\S+)`, 'gm'))].map((m) => m[1]);
@@ -89,7 +108,7 @@ ok('runtime info is a record with the executor\'s fields', /ad4mExecutorVersion/
 await op.shot('05-runtime-info');
 await op.go(`${N}|`, `${N}|Agent`, `${N}|Agent%2F-`);
 await op.mode('view');
-ok('the agent offers lock and unlock, each with a secret field', (await op.page.locator('.frame.current we-input[type="password"]').count()) === 2);
+ok('the agent offers lock and unlock, each with a secret, and so no view has a field for it', (await op.tree('Agent/-')).match(/GUARD secret/g)?.length === 2 && (await op.page.locator('.frame.current we-input').count()) === 0 && /Only on the browser’s own page of it/.test(await op.text()), await op.tree('Agent/-'));
 await op.shot('06-agent-status');
 
 // ---- one write, from the CAN tree ----
@@ -117,12 +136,10 @@ ok('rename: the executor has the new name', await (async () => { for (let i = 0;
 ok('rename: the page shows it and says done', (await op.until((n) => document.querySelector('.frame.current .rect')?.innerText.includes(n), `${NAME}, renamed`)) && (await op.until(() => document.querySelector('.frame.current [data-last="done"]'))));
 await op.settle();
 await op.shot('10-renamed');
-op.page.answer = false;
-await op.send('remove');
-await op.page.waitForTimeout(500);
-ok('remove asks first, and "no" sends nothing', op.asked.length === 1 && /Remove/.test(op.asked[0]) && (await names()).includes(`${NAME}, renamed`) && !op.wire['perspective.remove'], op.asked);
-op.page.answer = true;
-await op.send('remove');
+ok('a view has no button to take a whole space away, and says where it is', (await op.page.locator('.frame.current [data-action="remove"]').count()) === 0 && /Only on the browser’s own page of it/.test(await op.text()), await op.text());
+const question = await host(op, 'Perspective', `${NAME}, renamed`, 'Remove', { yes: false });
+ok('remove asks first, and "no" sends nothing', /Remove/.test(question) && (await names()).includes(`${NAME}, renamed`) && !op.wire['perspective.remove'], question);
+await host(op, 'Perspective', `${NAME}, renamed`, 'Remove');
 ok('remove: the executor no longer has it', await (async () => { for (let i = 0; i < 40; i++) { if (!(await names()).includes(`${NAME}, renamed`)) return true; await new Promise((r) => setTimeout(r, 100)); } return false; })());
 ok('remove: it is gone from the node\'s list', await op.until(([s, u]) => !window.browser.engine.open(s, 'Perspective').includes(`RECORD Perspective/${u}`), [N, uuid]), (await op.tree('Perspective')).split('\n').filter((l) => l.includes(uuid)));
 ok('remove: its circle is gone from level 0', await op.until((u) => !window.browser.world.links('home').some((l) => l.child.includes(u)), uuid), await op.links('home'));
@@ -137,16 +154,16 @@ await op.shot('11-refused');
 
 await op.go(`${N}|`, `${N}|Agent`, `${N}|Agent%2F-`);
 await op.mode('view');
-op.page.answer = true;
-await op.send('lock', { passphrase: 'throwaway' });
+ok('a passphrase is never typed into a view', (await op.page.locator('.frame.current [data-action="lock"], .frame.current [data-action="unlock"]').count()) === 0);
+await host(op, 'Agent', '', LOCK, { value: 'throwaway' });
 ok('lock: the executor says it is locked', await (async () => { for (let i = 0; i < 40; i++) { if ((await outside.call('agent.isLocked')) === true) return true; await new Promise((r) => setTimeout(r, 100)); } return false; })());
 ok('lock: the agent\'s record follows, by the event', await op.until((s) => /isUnlocked false/.test(window.browser.engine.open(s, 'Agent/-')), N));
-ok('lock: the passphrase is not kept in the form', (await op.page.locator('.frame.current [data-action="lock"] we-input').evaluate((e) => e.value)) === '');
+ok('lock: the passphrase is not kept in the form', (await (async () => { await op.page.locator(`.frame.current .sheet .deeds button[data-act="${LOCK}"]`).click(); const v = await op.page.locator('.frame.current .sheet .edit input').inputValue(); await op.page.keyboard.press('Escape'); return v; })()) === '');
 const whileLocked = await op.page.evaluate(() => window.node.rpc.call('perspective.all').then((l) => `${l.length} perspectives`, (e) => `refused ${e.code}`));
 console.log(`     while locked, the page's open socket still reads: ${whileLocked}`);
 await op.settle();
 await op.shot('17-locked');
-await op.send('unlock', { passphrase: 'throwaway' });
+await host(op, 'Agent', '', UNLOCK, { value: 'throwaway' });
 ok('unlock: the executor says it is unlocked', await (async () => { for (let i = 0; i < 100; i++) { if ((await outside.call('agent.isLocked')) === false) return true; await new Promise((r) => setTimeout(r, 100)); } return false; })());
 ok('unlock: the agent\'s record follows', await op.until((s) => /isUnlocked true/.test(window.browser.engine.open(s, 'Agent/-')), N));
 await op.settle();

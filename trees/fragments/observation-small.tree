@@ -1,4 +1,5 @@
-# Something seen at a river, as a card. Its kind lives in an AD4M space (`scripts/ad4m-world.mjs`, River Watch).
+# Something seen at a river, on a level: how high the water was. Its kind lives in an AD4M space (`scripts/ad4m-world.mjs`, River Watch).
+# The browser draws the kind and the name above it.
 FRAGMENT
   FORMAT 1
   NAME "Observation, small"
@@ -6,12 +7,11 @@ FRAGMENT
   USES ( PREFIX we, ADDRESS builtin:we )
   FOR Observation
   BODY
-    we:Column
+    we:Row
+      PROP ( NAME gap, VALUE "200" )
+      PROP ( NAME ay, VALUE "center" )
       PROP ( NAME width, VALUE "100%" )
       PROP ( NAME height, VALUE "100%" )
-      PROP ( NAME p, VALUE "500" )
-      PROP ( NAME gap, VALUE "300" )
-      we:text ( PROP ( NAME variant, VALUE "heading-lg" ), TEXT <it/title> )
-      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT <it/fields/tags> )
-      we:Row ( PROP ( NAME flex, VALUE "1" ) )
-      we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT ( EXPR "`${it.fields.level} m · ${it.fields.clear == 'true' ? 'clear' : 'not clear'}`" ) )
+      PROP ( NAME whiteSpace, VALUE "nowrap" )
+      we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME fontWeight, VALUE "semibold" ), TEXT ( EXPR "`${it.fields.level} m · ${it.fields.clear == 'true' ? 'clear' : 'not clear'}`" ) )
+      we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <it/fields/tags> )

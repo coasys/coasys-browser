@@ -76,7 +76,7 @@ export function fieldOf(width: number, height: number): Field {
 export const WIDE = fieldOf(1380, 700);
 
 /** Sizes on the screen, in pixels, from few things to many. The last is the smallest one that can be read and touched. */
-const FORMS = { card: [[228, 118], [204, 104], [178, 88], [152, 56]], disc: [[270, 270], [226, 226], [184, 184], [132, 132]], field: [[380, 58], [340, 54], [300, 50], [260, 46]] };
+const FORMS = { card: [[228, 118], [204, 104], [182, 96], [152, 56]], disc: [[270, 270], [226, 226], [184, 184], [132, 132]], field: [[380, 58], [340, 54], [300, 50], [260, 46]] };
 export const SMALLEST = FORMS.card.length - 1;
 /** Between two things: much when there are few of them. */
 const GAPS = [44, 30, 20, 14];
@@ -92,7 +92,9 @@ interface Put { x: number; y: number; w: number; h: number }
 function sizeAt(i: Item, step: number, f: Field, most = false): { w: number; h: number } {
   const list = FORMS[i.form ?? 'card'];
   const [w, h] = list[Math.min(step, SMALLEST)];
-  const k = ((most ? Math.max(i.most ?? 1, i.size ?? 1) : (i.size ?? 1)) * 0.82 ** Math.max(0, step - SMALLEST)) / f.px;
+  // On a phone a circle is smaller: a card has its words to show, a circle its name.
+  const small = i.form === 'disc' && f.w * f.px < 640 ? 0.72 : 1;
+  const k = (small * (most ? Math.max(i.most ?? 0, i.size ?? 1) : (i.size ?? 1)) * 0.82 ** Math.max(0, step - SMALLEST)) / f.px;
   return { w: w * k, h: h * k };
 }
 

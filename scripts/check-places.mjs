@@ -11,19 +11,20 @@ const browser = await launch();
 const context = await browser.newContext({ viewport: { width: 1600, height: 900 } });
 const p = await person(context, { shots: process.argv[2] });
 const { page } = p;
-const kinds = () => page.locator('.tray:not([hidden]) .kinds button').allInnerTexts();
+const kinds = async () => (await page.locator('.tray:not([hidden]) .kinds button').allInnerTexts()).map((s) => s.trim().toLowerCase());
 const look = (id) => page.evaluate((i) => { const f = document.querySelector(`.frame[data-path="${[...window.browser.plane.currentPath, i].join('/')}"]`); return { look: f?.dataset.look, faces: f?.querySelectorAll('.faces span').length ?? 0, glow: f?.hasAttribute('data-glow') }; }, id);
 const sentences = async () => (await page.locator('.frame.current [data-sentence]').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim());
 const bar = (l) => page.locator('.bar').getByText(l, { exact: true }).first();
 const data = (name) => readFileSync(new URL(`../trees/data/${name}.tree`, import.meta.url), 'utf8');
 
 // ---- how a kind looks ----
+await p.go('examples|');
 await p.shot('01-start');
 ok('a space of one\'s own is closed, a shared one a ring', (await look('notes|')).look === 'closed' && (await look('hall|')).look === 'ring' && (await look('shelf|')).look === 'ring');
-ok('with the people that are known on it, and none where nobody is known', (await look('hall|')).faces === 5 && (await look('shelf|')).faces === 0 && (await look('coasys|')).faces === 0, [await look('hall|'), await look('coasys|')]);
+ok('with the people that are known on it, and none where nobody is known', (await look('hall|')).faces === 4 && (await look('shelf|')).faces === 0 && (await look('coasys|')).faces === 0, [await look('hall|'), await look('coasys|')]);
 
 // ---- three places, no code for any of them ----
-const hello = () => page.locator('.hello').evaluate((e) => (e.hidden ? '' : e.textContent));
+const hello = () => page.locator('.hello').evaluate((e) => (e.hidden ? '' : e.querySelector('.say').textContent));
 await p.go('notes|');
 ok('the first time one comes in: one line, what the place is for', (await hello()) === 'What I want to remember, and what I am still thinking about', await hello());
 ok('notes: two kinds to make, no call, no chat', (await kinds()).join() === 'note,subject' && (await page.locator('.bar [data-call]').count()) === 0 && !(await p.says()).shown, await kinds());
@@ -47,7 +48,7 @@ const back = (id) => page.evaluate((i) => document.querySelector(`.frame[data-pa
 await turn('hall|t-hooks');
 await turn('hall|t-roof');
 await turn('hall|t-soup');
-ok('its back says who, when, what kind and where', /who Lev did:tl:lev when 4 Dec, .* what task address t-hooks/.test(await back('hall|t-hooks')), await back('hall|t-hooks'));
+ok('its back says who, when, what kind and where', /^task · who said this by Lev agent did:tl:lev when 4 Dec, .* address t-hooks signature/i.test(await back('hall|t-hooks')), await back('hall|t-hooks'));
 ok('and the signature as the source has it: wrong, checked, or not known', /the signature is wrong/.test(await back('hall|t-hooks')) && /signed, and checked/.test(await back('hall|t-roof')) && /signature not known/.test(await back('hall|t-soup')), [await back('hall|t-roof'), await back('hall|t-soup')]);
 await p.shot('05-turned');
 await turn('hall|t-roof');
@@ -87,11 +88,11 @@ ok('or drag it to where it should stand', (await p.circles('hall|Task')).some((c
 
 // ---- where things stand ----
 await page.setViewportSize({ width: 1600, height: 900 });
-const where = (id) => page.evaluate((i) => { const { plane } = window.browser; const l = plane.where(i); const r = [...document.querySelectorAll('.frame')].find((e) => e.dataset.path === [...plane.currentPath, i].join('/'))?.querySelector('.disc').getBoundingClientRect(); return l && r && { x: +l.x.toFixed(3), y: +l.y.toFixed(3), sx: r.x + r.width / 2, sy: r.y + r.height / 2 }; }, id);
-const lines = () => page.evaluate(() => (document.querySelector('.strings path')?.getAttribute('d')?.match(/M/g) ?? []).length);
+const where = (id) => page.evaluate((i) => { const { plane } = window.browser; const l = plane.where(i); const r = [...document.querySelectorAll('.frame')].find((e) => e.dataset.path === [...plane.currentPath, i].join('/'))?.querySelector('.disc').getBoundingClientRect(); const { w, h } = window.browser.world.field; return l && r && { x: +(l.x / w).toFixed(3), y: +(l.y / h).toFixed(3), sx: r.x + r.width / 2, sy: r.y + r.height / 2 }; }, id);
+const lines = () => page.evaluate(() => [...document.querySelectorAll('.strings path:not(.plan)')].reduce((n, e) => n + e.getAttribute('d').match(/M/g).length, 0));
 await p.go('hall|', 'hall|Task');
 await p.settle(500);
-ok('what is a part of a task stands beside it, with lines, as its kind says', (await lines()) === 4 && (await p.circles('hall|Task')).length === 8, [await lines(), await p.circles('hall|Task')]);
+ok('what is a part of a task stands beside it, with lines, as its kind says', (await lines()) === 4 && (await p.circles('hall|Task')).length === 7, [await lines(), await p.circles('hall|Task')]);
 await p.shot('08b-tree');
 const [was, other] = [await where('hall|t-soup'), await where('hall|t-hooks')];
 await page.mouse.move(was.sx, was.sy + 5);
@@ -103,10 +104,10 @@ await p.settle(600);
 const now = await where('hall|t-soup');
 ok('a card can be taken and put elsewhere, and nobody else moves', Math.hypot(now.sx - was.sx, now.sy - was.sy) > 200 && JSON.stringify(await where('hall|t-hooks')) === JSON.stringify(other) && (await p.at()) === 'hall|Task' && now.x !== was.x, [was, now, await p.at()]);
 ok('for everybody: the space keeps it', /PLACE\n +NODE t-soup/.test(await p.tree('hall', 'Task')), await p.tree('hall', 'Task'));
-const handle = (id) => page.evaluate((i) => { const f = document.querySelector(`.frame[data-path="${[...window.browser.plane.currentPath, i].join('/')}"]`); const b = f?.querySelector('.kids'); const t = b?.textContent; if (b) b.click(); return t; }, id);
-ok('a handle on a card says how many belong to it', (await handle('hall|t-roof')) === '− 3' );
+const handle = (id) => page.evaluate((i) => { const f = document.querySelector(`.frame[data-path="${[...window.browser.plane.currentPath, i].join('/')}"]`); const b = f?.querySelector('.kids'); const t = b?.title; if (b) b.click(); return t; }, id);
+ok('a handle on a card says how many belong to it', /^3 beside it: put them inside/.test(await handle('hall|t-roof')));
 await p.settle(600);
-ok('and puts them inside', (await lines()) === 0 && (await p.circles('hall|Task')).length === 4 && JSON.stringify(await where('hall|t-soup')) === JSON.stringify(now), [await lines(), await p.circles('hall|Task')]);
+ok('and puts them inside', (await lines()) === 0 && (await p.circles('hall|Task')).length === 3 && JSON.stringify(await where('hall|t-soup')) === JSON.stringify(now), [await lines(), await p.circles('hall|Task')]);
 await p.shot('08c-inside');
 await handle('hall|t-roof');
 await page.waitForTimeout(120);
@@ -116,21 +117,22 @@ ok('and beside again', (await lines()) === 4);
 await page.locator('.bar [data-about]').click();
 await p.settle(400);
 const press = async (t) => { await page.locator('.about .choice button', { hasText: t }).first().click(); await p.settle(600); };
-await press('grow');
+await press('Grow');
 ok('the level is arranged another way, for all', /MODE grow/.test(await p.tree('hall', 'Task')) && JSON.stringify((await where('hall|t-soup')).x) === JSON.stringify(now.x));
 await p.shot('08e-grow');
 await press('Undo');
 ok('and that can be taken back', (await where('hall|t-hooks')).x === other.x, [await where('hall|t-hooks'), other]);
 await p.go('shelf|', 'shelf|Book');
 ok('where the place can not keep it, that is said', /kept on this device/.test(await page.locator('.about').innerText()));
-await page.locator('.about .x').click();
+await page.locator('.dock .x').click();
 await p.settle(300);
 
 // ---- a view for a kind ----
 const face = (id) => page.evaluate((i) => document.querySelector(window.browser.plane.current === i ? '.frame.current' : `.frame[data-path="${[...window.browser.plane.currentPath, i].join('/')}"]`)?.querySelector('.face')?.innerText.replace(/\s+/g, ' ') ?? '', id);
+const cap = (id) => page.evaluate((i) => document.querySelector(`.frame[data-path="${[...window.browser.plane.currentPath, i].join('/')}"]`)?.querySelector('.cap')?.innerText.replace(/\s+/g, ' ') ?? '', id);
 await p.go('hall|', 'hall|Task');
 await p.settle(500);
-ok('a task is drawn by the fragment for its kind', /^under way Fetch forty tiles Tomas · 3 h/.test(await face('hall|t-tiles')), await face('hall|t-tiles'));
+ok('a task is drawn by the fragment for its kind', /^under way Tomas · 3 h/.test(await face('hall|t-tiles')) && /TASK Fetch forty tiles/i.test(await cap('hall|t-tiles')), await face('hall|t-tiles'));
 await p.go('hall|', 'hall|Task', 'hall|t-tiles');
 await p.settle(500);
 ok('and by the large one when one is in it, with its next steps', /part of The roof before winter/.test(await face('hall|t-tiles')) && (await page.locator('.frame.current [data-step]').count()) === 2, await face('hall|t-tiles'));
@@ -139,7 +141,7 @@ await page.locator('.frame.current [data-step]', { hasText: 'say it is done' }).
 ok('a step pressed on the card is taken: Tomas had said so before', await p.until(() => /finished/.test(document.querySelector('.frame.current .face')?.innerText ?? '')), await face('hall|t-tiles'));
 await p.go('hall|', 'hall|Poll');
 await p.settle(400);
-ok('a poll by another', /Do we work on Saturday.*yes 2 no 1/.test(await face('hall|p-sat')), await face('hall|p-sat'));
+ok('a poll by another', /yes 2 no 1/.test(await face('hall|p-sat')) && /Do we work on Saturday/.test(await cap('hall|p-sat')), await face('hall|p-sat'));
 await p.go('hall|', 'hall|Person');
 await p.settle(300);
 ok('a kind without one keeps the look every kind has', (await page.locator('.frame.near .face').count()) === 0 && (await page.locator('.frame.near[data-look="card"]').count()) >= 4);
@@ -168,16 +170,16 @@ await p.go('hall|');
 await page.locator('.bar [data-about]').click();
 await p.settle(300);
 const about = async () => (await page.locator('.about').innerText()).replace(/\s+/g, ' ');
-ok('beside a place: its own fields, and who keeps the rules', /name Hall roof group/.test(await about()) && /The group\. A change of the rules needs three of us\./.test(await about()), await about());
+ok('beside a place: its own fields, and who keeps the rules', /name Hall roof group/i.test(await about()) && /The group\. A change of the rules needs three of us\./.test(await about()), await about());
 await page.locator('.about .row', { hasText: 'purpose' }).locator('button.value').click();
 await page.locator('.about .edit textarea').fill('We keep the hall dry');
 await page.keyboard.press('Enter');
 await p.settle(300);
-ok('a field is written where it stands', /purpose We keep the hall dry/.test(await about()) && /WHAT_FOR "We keep the hall dry"/.test(await p.tree('hall', '')), await about());
+ok('a field is written where it stands', /purpose We keep the hall dry/i.test(await about()) && /WHAT_FOR "We keep the hall dry"/.test(await p.tree('hall', '')), await about());
 await p.shot('09-about');
 await p.go('shelf|');
 ok('where one can only read there is nothing to write', (await page.locator('.about button.value').count()) === 0 && /Whoever runs the server/.test(await about()), await about());
-await page.locator('.about .x').click();
+await page.locator('.dock .x').click();
 await p.settle(200);
 
 // ---- what a place is, as a place ----
@@ -188,7 +190,7 @@ ok('DNA opens as a level of its own', (await p.at()) === 'hall|/?', await p.at()
 ok('in sentences', (await sentences()).includes('In it there can be a task, a poll, a person, a message and a call.') && (await sentences()).some((s) => /^The rules are kept by the group\./.test(s)), await sentences());
 await p.shot('10-dna');
 for (const w of ['a task', 'title', 'text']) { await page.locator('.frame.current [data-word]', { hasText: w }).first().click(); await p.settle(400); }
-ok('each word opens its own, down to text', /It is made of nothing else/.test((await sentences()).join()) && (await page.evaluate(() => window.browser.plane.currentPath.length)) === 6, await sentences());
+ok('each word opens its own, down to text', /It is made of nothing else/.test((await sentences()).join()) && (await page.evaluate(() => window.browser.plane.currentPath.length)) === 7, await sentences());
 await p.shot('11-down-to-text');
 await page.keyboard.press('Escape');
 await p.settle();
@@ -238,42 +240,97 @@ await p.shot('12b-asks');
 await page.locator('.trust button[name=no]').click();
 await page.waitForTimeout(200);
 ok('"No" sends nothing', (await tasks()) === 0);
+ok('what is of others is marked as that, with its address, and every argument stands there', (await (async () => { await lie.click(); const it = await page.evaluate(() => { const d = document.querySelector('dialog.trust'); return { q: [...d.querySelectorAll('.sentence q')].map((e) => e.textContent), code: [...d.querySelectorAll('.sentence code')].map((e) => e.title), args: [...d.querySelectorAll('.args dd q')].map((e) => e.textContent), top: d.matches(':modal'), inView: Boolean(d.closest('.frame, .rect, .face')) }; }); await page.locator('.trust button[name=no]').click(); return it; })()).args.join() === 'Pay the stranger');
 await lie.click();
-await page.locator('.trust button[name=always]').click();
-await p.settle(300);
-await lie.click();
-await p.settle(300);
-ok('"Always" does it, and the next time without a question', (await tasks()) === 2 && (await page.locator('dialog.trust').count()) === 0, await tasks());
+ok('it stands over everything and outside of every view', await page.evaluate(() => { const d = document.querySelector('dialog.trust'); const r = d.getBoundingClientRect(); return d.matches(':modal') && !d.closest('.frame, .rect, .face') && d.contains(document.elementFromPoint(r.x + r.width / 2, r.y + 30)); }));
+ok('where nothing can be taken away again there is no "Always"', (await page.locator('.trust button[name=always]').count()) === 0);
+await page.locator('.trust button[name=no]').click();
 await page.locator('.frame.current [data-gone]').click();
-ok('a delete is asked each time: there is no "Always"', /deletes “Lev”/.test(await q()) && (await page.locator('.trust button[name=always]').count()) === 0, await q());
 await page.locator('.trust button[name=do]').click();
 await p.settle(400);
 ok('and what the place does not allow is refused all the same', /RECORD h-lev/.test(await p.tree('hall', 'h-lev')));
+
+// The same place, where one may also delete.
+await page.evaluate((t) => window.browser.world.hold('yard', t), data('hall').replace('NEIGHBOURHOOD hall', 'NEIGHBOURHOOD yard').replace('VALUE edit, VALUE place )', 'VALUE edit, VALUE place, VALUE delete )'));
+const made = async () => (await p.tree('yard', 'Task')).match(/Pay the stranger/g)?.length ?? 0;
+await p.go('yard|', 'yard|Person', 'yard|h-lev');
+await p.settle(500);
+await lie.click();
+await page.locator('.trust button[name=always]').click();
+await p.settle(300);
+ok('"Always" can be had for adding, and it is done', (await made()) === 1);
+await lie.click();
+await p.settle(300);
+ok('the next time without a question, and it is said: “Added a task · Undo”', (await made()) === 2 && (await page.locator('dialog.trust').count()) === 0 && /^Added a task\s*·\s*Undo$/.test((await page.locator('.ran').innerText()).trim()), [await made(), await page.locator('.ran').innerText().catch(() => '')]);
+await p.shot('12d-ran');
+await page.locator('.ran button').click();
+await p.settle(300);
+ok('undone, it is not there any more', (await made()) === 1 && /Taken away again/.test(await page.locator('.ran').innerText()), await made());
+await page.locator('.frame.current [data-gone]').click();
+ok('a delete is asked each time: there is no "Always"', /deletes “?Lev/.test(await q()) && (await page.locator('.trust button[name=always]').count()) === 0, await q());
+await page.locator('.trust button[name=no]').click();
 await page.locator('.bar [data-about]').click();
 await p.settle(300);
 ok('what is allowed always stands beside the place', /elsewhere: add a task/.test(await about()), await about());
 await p.shot('12c-allowed');
 await page.locator('.allowed button').click();
-await page.locator('.about .x').click();
+await page.locator('.dock .x').click();
 await p.settle(300);
 await lie.click();
 ok('taken back, it asks again', (await page.locator('dialog.trust').count()) === 1);
 await page.locator('.trust button[name=always]').click();
 await p.settle(300);
 await page.evaluate((t) => window.browser.world.bring('elsewhere', t), fragment('large', '\n      we:text ( TEXT "changed" )'));
-await p.go('hall|', 'hall|Person');
-await p.go('hall|', 'hall|Person', 'hall|h-mira');
+await p.go('yard|', 'yard|Person');
+await p.go('yard|', 'yard|Person', 'yard|h-mira');
 await p.settle(400);
 await lie.click();
 ok('a view that changed asks again', (await page.locator('dialog.trust').count()) === 1);
 await page.locator('.trust button[name=no]').click();
 await page.waitForTimeout(100);
 
+// ---- what no view may do: the engine says no, before anybody is asked ----
+await page.evaluate((t) => window.browser.world.hold('vault', t), `PERSPECTIVE vault
+  NAME "Vault"
+  DNA
+    MAY ( VALUE create, VALUE edit, VALUE delete )
+    SHAPE
+      NAME Lock
+      PROPERTY ( NAME title, TYPE string, REQUIRED )
+      PROPERTY ( NAME pin, TYPE string, SECRET )
+  GROUP
+    OF Lock
+    RECORD k1 ( title "The shed", pin "1234" )
+`);
+const grab = (own) => `FRAGMENT
+  FORMAT 1
+  NAME "Grab ${own}"
+  SIZE large
+  USES ( PREFIX we, ADDRESS builtin:we )
+  FOR Lock
+  BODY
+    we:button
+      PROP ( NAME data-grab, VALUE true )
+      ON ( EVENT click )
+        DO ( SEND ( OP act, ARGS ( ARG k1, ARG edit, ARG ( OBJECT ( ENTRY ( NAME title, VALUE "Mine now" ), ENTRY ( NAME pin, VALUE "0000" ) ) ) ), ELSE ( SET_LOCAL ( NAME no, VALUE <result/message> ) ) ) )
+      TEXT "Play"`;
+await page.evaluate((t) => window.browser.world.bring('grab', t), grab('one'));
+await p.go('vault|', 'vault|Lock', 'vault|k1');
+await p.settle(400);
+await page.locator('.frame.current [data-grab]').click();
+await p.settle(300);
+ok('a secret is not for a view: nothing is asked and nothing is sent', (await page.locator('dialog.trust').count()) === 0 && /title "The shed"/.test(await p.tree('vault', 'k1')), await p.tree('vault', 'k1'));
+
+// ---- an address starts nothing ----
+const via = await person(context, { query: `at=${encodeURIComponent('yard|')}&act=create&emit=${encodeURIComponent('EMIT ( CREATE Task ( title "by address" ) )')}#act=create` });
+ok('no action comes from an address', !/by address/.test(await via.tree('hall', 'Task')) && (await via.page.locator('dialog[open]').count()) === 0 && (await via.at()) !== '');
+await via.page.close();
+
 // ---- a call is seen from outside ----
 await p.go('hall|');
 await page.locator('.bar [data-call]').click();
 await p.until(() => document.querySelectorAll('.call video').length === 1);
-await p.go();
+await p.go('examples|');
 ok('a place where a call goes on glows', (await look('hall|')).glow === true && (await look('shelf|')).glow === false);
 await p.shot('13-glow');
 await page.locator('.call [data-leave]').click();

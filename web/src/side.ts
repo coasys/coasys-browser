@@ -5,7 +5,6 @@
  */
 import { applyThemeVars } from '@we/schema-shared';
 
-import { went } from './can';
 import { engine, mountView, open, part, type Tree, watch } from './engine';
 import { plainly, titleOf } from './names';
 import { type Line, nameOf, type Talk, talkAt } from './talk';
@@ -29,7 +28,8 @@ export class Side {
   private chosen = new Map<string, string>();
   private drafts = new Map<string, string>();
   private refused = new Map<string, string>();
-  private waiting?: { key: string; text: string };
+  /** What was sent and has no answer yet, by the same. */
+  private sending = new Map<string, string[]>();
 
   /** `changed`: the panel took or gave room. */
   constructor(private place: (id: string) => Place | undefined, theme: unknown, private changed: () => void, tellWhy: boolean) {
@@ -82,17 +82,30 @@ export class Side {
     if (this.body.hidden) return;
     if (!this.view) {
       const { source } = here!;
+      // The answer can come when somebody has gone on to another place: it belongs to where it was sent.
+      const answered = (key: string, text: string, why?: string) => {
+        const list = this.sending.get(key) ?? [];
+        this.sending.set(key, list.filter((_, i) => i !== list.indexOf(text)));
+        if (why === undefined) this.refused.delete(key);
+        else {
+          // The text comes back, unless another is being written.
+          this.refused.set(key, why);
+          if (!this.drafts.get(key)) this.drafts.set(key, text);
+        }
+        this.fill();
+      };
       const calls = {
         'side.toggle': () => this.toggle(),
         'chat.choose': (name: string) => (this.chosen.set(this.at!.id, name), this.fill()),
         'chat.type': (text: unknown) => (this.drafts.set(this.key(), String(text ?? '')), this.fill()),
-        'chat.sent': () => {
-          this.waiting = { key: this.key(), text: this.drafts.get(this.key()) ?? '' };
+        'chat.sending': () => {
+          this.sending.set(this.key(), [...(this.sending.get(this.key()) ?? []), this.drafts.get(this.key()) ?? '']);
           this.drafts.delete(this.key());
           this.refused.delete(this.key());
           this.fill();
         },
-        'chat.refused': (why: string) => (this.refused.set(this.key(), why), this.fill()),
+        'chat.sent': (key: string, text: string) => answered(key, text),
+        'chat.refused': (key: string, text: string, why: string) => answered(key, text, why),
       };
       this.view = { ...mountView(this.body, 'chat', source, '', '', calls), source };
       this.view.setLive(true);
@@ -111,16 +124,6 @@ export class Side {
     if (!this.view || !this.at || !this.talk.lines.length) return;
     const { source, address, me } = this.at;
     const line = this.line();
-    const node = open(source, address);
-    const last = node && went(node);
-    if (this.waiting?.key === this.key() && last && last.state !== 'sending') {
-      // Refused by the executor: the text comes back, unless another is being written.
-      if (last.state === 'refused') {
-        this.refused.set(this.key(), last.text);
-        if (!this.drafts.get(this.key())) this.drafts.set(this.key(), this.waiting.text);
-      }
-      this.waiting = undefined;
-    }
     const group = open(source, line.action.into, 0, LINES);
     const text = (r: Tree) => String(part(r, line.text.name)?.[1] ?? titleOf(r));
     const lines = (group?.[3] ?? []).filter((r) => r[0] === 'RECORD').map((r) => {
@@ -134,6 +137,7 @@ export class Side {
       hint: `Write a ${nameOf(line).toLowerCase()}`,
       empty: group && part(group, 'PENDING') ? 'loading' : 'Nothing has been said here yet.',
       last: this.refused.get(this.key()) ?? '',
+      key: this.key(), sending: this.sending.get(this.key()) ?? [],
     });
     this.view.session.flush();
   }

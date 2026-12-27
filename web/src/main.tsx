@@ -53,7 +53,11 @@ const plane = new Plane(stage, shown, {
 });
 document.body.append(side.el);
 
-const calls = new Calls(world.theme('glow'), world.media, () => tell());
+const calls = new Calls(world.theme('glow'), world.media, () => tell(), (why) => {
+  lastMotion = '';
+  said = why;
+  tell();
+});
 document.body.append(calls.el);
 const hands = new Hands(plane, world);
 world.press = hands.press;

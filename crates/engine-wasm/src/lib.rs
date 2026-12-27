@@ -244,6 +244,17 @@ impl Engine {
         self.sessions.remove(&session);
     }
 
+    /// What the source answered to actions a session sent, as the effects of the steps for that, or nothing.
+    pub fn settled(&self, session: u32) -> Option<String> {
+        let list = self.sessions.get(&session)?.settled();
+        (!list.is_empty()).then(|| effects(list))
+    }
+
+    /// How many actions of a session have no answer yet.
+    pub fn waiting(&self, session: u32) -> usize {
+        self.sessions.get(&session).map_or(0, Session::waiting)
+    }
+
     /// The patches since the last call, as JSON text, or nothing.
     pub fn flush(&self, session: u32) -> Option<String> {
         let patches = self.sessions.get(&session)?.flush();

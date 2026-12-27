@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { outcome } from '../src/can';
+import { textOf, type Tree } from '../src/tree';
+import { act, Executor, settle } from './executor';
+
+const answers = (x: Executor, since: number): Tree[] => x.space.changes(since)[1].map((c) => c[1]).filter((t): t is Tree => t?.[0] === 'LAST');
+
+async function ready(): Promise<Executor> {
+  const x = new Executor();
+  x.space.open('');
+  await settle();
+  return x;
+}
+
+test('the answer to a write is told with its ticket, once per ticket', async () => {
+  const x = await ready();
+  const [since] = x.space.changes(0);
+  const receipts = ['A', 'B'].map((title) => x.space.act(act('Topic', 'create', { title })));
+  x.fails = { code: 409, message: 'op 0: no' };
+  receipts.push(x.space.act(act('Topic', 'create', { title: 'C' })));
+  await settle();
+  const last = answers(x, since).map((t) => [textOf(t, 'TICKET'), outcome(t).state]).filter(([, s]) => s !== 'sending');
+  assert.deepEqual(last.map((l) => l[0]).sort(), receipts.map((r) => textOf(r, 'TICKET')).sort());
+  assert.equal(last.filter(([, s]) => s === 'done').length, 2);
+  assert.equal(last.filter(([, s]) => s === 'refused').length, 1);
+});
+
+test('a deleted record still answers', async () => {
+  const x = await ready();
+  x.put('Topic', 'a', { title: 'A' });
+  x.space.open('a');
+  await settle();
+  const [since] = x.space.changes(0);
+  x.space.act(act('a', 'delete', {}));
+  await settle();
+  assert.equal(outcome(answers(x, since).at(-1)!).state, 'done');
+});
+
+test('a lost line: not known, and the same create again has the same id and makes one record', async () => {
+  const x = await ready();
+  const [since] = x.space.changes(0);
+  x.fails = { code: 0, message: 'gone', lost: true, after: true };
+  const first = x.space.act(act('Topic', 'create', { title: 'A' }));
+  await settle();
+  const how = outcome(answers(x, since).at(-1)!);
+  assert.equal(how.state, 'unknown');
+  assert.match(how.text, /not known if this was saved/);
+  // The line is not back yet: not sent, and nothing is forgotten.
+  x.fails = { code: 0, message: 'closed at the moment' };
+  x.space.act(act('Topic', 'create', { title: 'A' }));
+  await settle();
+  assert.equal(outcome(answers(x, since).at(-1)!).state, 'refused');
+  const again = x.space.act(act('Topic', 'create', { title: 'A' }));
+  await settle();
+  assert.equal(again[1], first[1]);
+  assert.equal(outcome(answers(x, since).at(-1)!).state, 'done');
+  assert.equal(x.rows.size, 1);
+  // The same words later are a new thing.
+  assert.notEqual(x.space.act(act('Topic', 'create', { title: 'A' }))[1], first[1]);
+  await settle();
+  assert.equal(x.rows.size, 2);
+});

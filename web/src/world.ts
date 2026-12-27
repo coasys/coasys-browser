@@ -6,8 +6,8 @@
 import { applyThemeVars } from '@we/schema-shared';
 
 import type { Ad4mSpaces } from './ad4m/spaces';
-import { type Offered, offered, type Param, shut, went, wentBy } from './can';
-import { engine, mountView, open, part, pokeAll, send, start, textOf, type Tree, watch } from './engine';
+import { type Offered, offered, type Param, shut, went } from './can';
+import { answerTo, engine, mountView, open, part, pokeAll, send, start, textOf, type Tree, watch } from './engine';
 import { type Ask, refusalText, type Rim } from './hands';
 import type { Place } from './side';
 import { clip, hueOf, shown, titleOf, plainly, TITLES, waiting, words } from './names';
@@ -62,7 +62,7 @@ export class Levels implements World {
   /** The group whose empty circles stand at level 0 too: where a new space is made. */
   private origin = '';
   /** What was sent from a circle, until the answer has been seen. */
-  private sent = new Map<string, { source: string; address: string; ticket: string; values: Record<string, unknown>; params: Param[]; ends: boolean; refused?: string }>();
+  private sent = new Map<string, { refused?: string }>();
   private unwatch: (() => void)[] = [];
   /** Something was refused: what was typed goes back to the circle it was typed in. */
   onRefused?: (id: string, values: Record<string, unknown>, params: Param[]) => void;
@@ -88,20 +88,6 @@ export class Levels implements World {
   private changed = (): void => {
     this.cache.clear();
     this.trees.clear();
-    for (const [id, s] of this.sent) {
-      const at = s.refused ? undefined : open(s.source, s.address);
-      const how = at && wentBy(at, s.ticket);
-      // Its node may be gone before the answer is read there: that is the answer.
-      if ((!how || how.state === 'sending') && !(s.ends && !at && !s.refused)) continue;
-      if (!how || how.state === 'done') {
-        this.sent.delete(id);
-        if (s.ends) this.onGone?.(id.slice(0, id.indexOf('/!')));
-      }
-      else {
-        s.refused = how.text;
-        this.onRefused?.(id, s.values, s.params);
-      }
-    }
     this.onChange?.();
   };
 
@@ -203,7 +189,20 @@ export class Levels implements World {
       send: (values) => {
         const answer = send(source, address, action.name, values);
         if (answer[0] !== 'RECEIPT') return refusalText(answer);
-        this.sent.set(id, { source, address, ticket: textOf(answer, 'TICKET') ?? '', values, params, ends: action.kind === 'delete' });
+        const sent: { refused?: string } = {};
+        this.sent.set(id, sent);
+        void answerTo(source, answer).then((how) => {
+          // Something else was sent from there since.
+          if (this.sent.get(id) !== sent) return;
+          if (how && how.state !== 'done') {
+            sent.refused = how.text;
+            this.onRefused?.(id, values, params);
+          } else {
+            this.sent.delete(id);
+            if (how && action.kind === 'delete') this.onGone?.(id.slice(0, id.indexOf('/!')));
+          }
+          this.onChange?.();
+        });
         this.onChange?.();
         return undefined;
       },
@@ -382,16 +381,17 @@ export class Levels implements World {
     if (space && view !== 'record') space.views++;
     // What somebody typed into the form of an action, by action and field. Kept here, never in a source.
     const typed = new Map<string, Record<string, unknown>>();
+    const busy = new Set<string>();
     let show = (): void => {};
     const forms = {
       'form.set': (action: string, field: string, value: unknown) => {
         typed.set(action, { ...typed.get(action), [field]: value });
         show();
       },
-      'form.sent': (action: string) => {
-        typed.delete(action);
-        show();
-      },
+      'form.sending': (action: string) => (busy.add(action), show()),
+      // What was typed is let go when it is saved, and not before.
+      'form.sent': (action: string) => (busy.delete(action), typed.delete(action), show()),
+      'form.refused': (action: string) => (busy.delete(action), show()),
     };
     const mounted = mountView(el, view, source, this.ad4m && space ? this.ad4m.host(source, files[`../../trees/host/${view.replace('ported/', '')}.tree`]) : (files[`../../trees/host/${source}.tree`] ?? ''), '', { ...PRESENCE, ...forms });
     const m = space && view !== 'record' ? { ...mounted, dispose: () => (space.views--, mounted.dispose()) } : mounted;
@@ -404,7 +404,7 @@ export class Levels implements World {
         const groups = (t?.[3] ?? []).filter((g) => g[0] === 'GROUP' && !part(g, 'REF') && t?.[0] !== 'GROUP').map((g) => ({ name: textOf(g, 'LABEL') ?? textOf(g, 'NAME') ?? '', value: waiting(g) ?? String(part(g, 'COUNT')?.[1] ?? '') }));
         const fields = (t?.[3] ?? []).filter((f) => shown(f) && !['OF', 'CAN', 'NAME', 'LABEL', 'COUNT', 'FROM', 'RECORD', 'LAST'].includes(f[0])).map((f) => ({ name: f[0], value: f[2] ? name(f) : clip(shown(f), 2000) }));
         const rows = (t?.[0] === 'GROUP' ? t[3] : []).filter((r) => r[0] === 'RECORD').slice(0, 40).map((r, i) => ({ name: String(i + 1), value: titleOf(r) }));
-        const actions = t ? offered(t).map((a) => ({ ...a, values: typed.get(a.name) ?? {}, params: a.params.map((p) => ({ ...p, value: String(typed.get(a.name)?.[p.name] ?? '') })) })) : [];
+        const actions = t ? offered(t).map((a) => ({ ...a, busy: busy.has(a.name), values: typed.get(a.name) ?? {}, params: a.params.map((p) => ({ ...p, value: String(typed.get(a.name)?.[p.name] ?? '') })) })) : [];
         m.session.provide('record', { at: address, kind: words((t && (textOf(t, 'OF') ?? (t[0] === 'NODE' ? 'Node' : ''))) ?? ''), title: t ? (textOf(t, 'LABEL') ?? titleOf(t)) : '', fields: [...fields, ...groups, ...many, ...rows], actions, closed: t ? shut(t) : [], last: (t && went(t)) ?? null });
       };
       show();

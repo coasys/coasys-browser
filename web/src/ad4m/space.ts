@@ -11,10 +11,11 @@
  * CAN of that address holds at that moment, over the line it was given for writing. The executor answers
  * later: that is a `LAST` at the address, with the `TICKET` of the receipt.
  */
-import type { PageSource, Tree } from '../engine';
+import type { PageSource, Tree } from '../tree';
 import { refused, type Writer } from '../node/source';
 import { intoOf, isReference, Offers, readInto, SELF, type Tie, valuesFor } from './can';
 import { clip, titleOf } from '../names';
+import type { RpcError } from '../node/rpc';
 import type { Handle, Reader, Row, Shape } from './reader';
 
 /** The most records of one shape a view gets, newest first. */
@@ -54,7 +55,9 @@ export class Ad4mSpace implements PageSource {
   /** Questions under way, and whether each was asked again meanwhile. */
   private busy = new Map<string, boolean>();
   private problems = new Map<string, string>();
-  private log: { address: string; gone?: string }[] = [];
+  /** Creates nobody knows the end of: the same one sent again has the same id, so there can not be two of it. */
+  private unsure = new Map<string, string>();
+  private log: { address: string; gone?: string; last?: Tree }[] = [];
   private unwatch?: () => void;
   private seen = { predicates: new Set<string>(), sources: new Set<string>(), all: false, timer: 0 as unknown as ReturnType<typeof setTimeout> | 0 };
   /** Views that read whole shapes are open on it. */
@@ -120,7 +123,9 @@ export class Ad4mSpace implements PageSource {
     if (!offer) return refusal('not-found', `${name ?? `${what[0]} ${String(what[1] ?? '')}`}: not an action of ${address || 'this space'}`);
     const values = valuesFor(offer, given, name === 'edit');
     if (typeof values === 'string') return refusal('invalid', values);
-    const id = ['edit', 'delete', 'put', 'take'].includes(String(offer[3][1][1])) ? address : `ad4m://obj/${Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => 'abcdefghijklmnopqrstuvwxyz'[b % 26]).join('')}`;
+    const same = JSON.stringify([address, name, values]);
+    const again = this.unsure.get(same);
+    const id = ['edit', 'delete', 'put', 'take'].includes(String(offer[3][1][1])) ? address : again ?? `ad4m://obj/${Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => 'abcdefghijklmnopqrstuvwxyz'[b % 26]).join('')}`;
     const label = String(offer[3].find((c) => c[0] === 'LABEL')![1]);
     const of = (g?: string) => this.groups!.get(g ?? '')!.shape.cls;
     const kind = String(this.records.get(address)?.tree?.[3][0][1] ?? '');
@@ -136,13 +141,21 @@ export class Ad4mSpace implements PageSource {
     const ticket = ++this.ticket;
     const say = (outcome: Tree) => {
       const had = (this.last.get(address) ?? []).filter((l) => l[3][2][1] !== ticket && (l[3][3][0] === 'PENDING' || (l[3][3][0] !== 'OK' && l[3][1][1] !== name))).slice(0, 4);
-      this.last.set(address, [n('LAST', null, n('ACTION', label), n('NAME', name!), n('TICKET', ticket), outcome), ...had]);
-      this.log.push({ address });
+      const last = n('LAST', null, n('ACTION', label), n('NAME', name!), n('TICKET', ticket), outcome);
+      this.last.set(address, [last, ...had]);
+      this.log.push({ address, last }, { address });
+
     };
     say(pending);
     void this.writer!.write(this.handle.uuid, [op]).then(
-      () => say(n('OK')),
-      (e: { code: number; message: string }) => say(refused({ code: e.code, message: e.message.replace(/^op \d+: /, '') })),
+      () => (this.unsure.delete(same), say(n('OK'))),
+      (e: RpcError) => {
+        if (e.lost && id !== address) this.unsure.set(same, id);
+        // Without a line it was not sent: the first try is as open as before.
+        else if (e.code) this.unsure.delete(same);
+        // Sent again, and it is there: the first one was saved.
+        say(e.code === 409 && again ? n('OK') : refused({ ...e, message: e.message.replace(/^op \d+: /, '') }));
+      },
     ).then(() => this.tell());
     return n('RECEIPT', id, n('TICKET', ticket));
   }
@@ -172,8 +185,11 @@ export class Ad4mSpace implements PageSource {
   }
 
   changes(since: number): [number, ([string, Tree] | [string, null, string])[]] {
-    const last = new Map(this.log.slice(since).map((c) => [c.address, c]));
-    const list = [...last.values()].map((c): [string, Tree] | [string, null, string] => {
+    const log = this.log.slice(since);
+    // Each answer to a ticket is told; of an address only what it is now.
+    const last = new Map(log.filter((c) => !c.last).map((c) => [c.address, c]));
+    const list = [...log.filter((c) => c.last), ...last.values()].map((c): [string, Tree] | [string, null, string] => {
+      if (c.last) return [c.address, c.last];
       const tree = this.records.get(c.address)?.tree;
       return c.gone !== undefined ? [c.address, null, c.gone] : [c.address, tree ?? n('GROUP', null, n('NAME', c.address), n('OF', c.address))];
     });

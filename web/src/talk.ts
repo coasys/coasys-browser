@@ -7,7 +7,7 @@
  * Nothing here knows a level, a kind of node or a shape.
  */
 import { type Offered, offered, type Param } from './can';
-import { part, type Tree } from './engine';
+import { part, type Tree } from './tree';
 
 export interface Line { action: Offered; text: Param }
 export interface Talk { lines: Line[]; /** Why there is a talk here, or why not, in words. */ why: string }

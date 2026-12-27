@@ -39,7 +39,7 @@ VIEW
               PROP ( NAME ay, VALUE "center" )
               PROP ( NAME data-last, VALUE <record/last/state> )
               we:badge
-                PROP ( NAME tone, EXPR "record.last.state == 'done' ? 'success' : record.last.state == 'refused' ? 'danger' : 'neutral'" )
+                PROP ( NAME tone, EXPR "record.last.state == 'done' ? 'success' : record.last.state == 'refused' || record.last.state == 'unknown' ? 'danger' : 'neutral'" )
                 TEXT <record/last/label>
               we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME styles, OBJECT ( ENTRY ( NAME overflowWrap, VALUE "anywhere" ) ) ), TEXT <record/last/text> )
         EACH
@@ -82,9 +82,11 @@ VIEW
               PROP ( NAME ay, VALUE "center" )
               we:button
                 PROP ( NAME variant, EXPR "action.kind == 'delete' ? 'soft' : 'solid'" )
+                PROP ( NAME disabled, VALUE <action/busy> )
                 PROP ( NAME tone, EXPR "action.kind == 'delete' || action.confirm ? 'danger' : 'accent'" )
                 ON ( EVENT click )
                   DO
+                    CALL ( PROFILE form, NAME sending, ARGS ( ARG <action/name> ) )
                     SEND
                       OP act
                       ARGS
@@ -92,6 +94,7 @@ VIEW
                         ARG <action/name>
                         ARG <action/values>
                       THEN ( CALL ( PROFILE form, NAME sent, ARGS ( ARG <action/name> ) ) )
+                      ELSE ( CALL ( PROFILE form, NAME refused, ARGS ( ARG <action/name> ) ) )
                 TEXT <action/label>
               IF
                 TEST ( EXPR "action.long" )

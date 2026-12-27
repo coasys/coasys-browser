@@ -82,6 +82,16 @@ struct Memo {
 
 type Handler = (Rc<Vec<Step>>, Rc<Scope>);
 
+/// An action that was sent and has no answer yet.
+struct Sent {
+    ticket: String,
+    /// What was sent, to know the same one again.
+    action: String,
+    id: String,
+    after: Rc<After>,
+    scope: Rc<Scope>,
+}
+
 pub struct Session {
     view: Rc<View>,
     source: Rc<dyn Source>,
@@ -97,6 +107,9 @@ pub struct Session {
     locals: RefCell<HashMap<(u32, Rc<str>), Local>>,
     handlers: RefCell<HashMap<u32, Handler>>,
     waiting: RefCell<HashMap<u32, (Rc<After>, Rc<Scope>)>>,
+    sent: RefCell<Vec<Sent>>,
+    /// Those that were answered, with the answer, until their steps are run.
+    answers: RefCell<Vec<(Sent, Node)>>,
     drawn: RefCell<HashMap<u32, Flat>>,
     /// Collections as values, kept until the source reports a change in them.
     shapes: RefCell<HashMap<String, Rc<IndexMap<String, Value>>>>,
@@ -174,6 +187,8 @@ impl Session {
             locals: RefCell::default(),
             handlers: RefCell::default(),
             waiting: RefCell::default(),
+            sent: RefCell::default(),
+            answers: RefCell::default(),
             drawn: RefCell::default(),
             shapes: RefCell::default(),
             asked: RefCell::default(),
@@ -524,6 +539,14 @@ impl Session {
         let mut shapes = self.shapes.borrow_mut();
         for c in changes {
             match c {
+                Change::Put { tree, .. } if tree.symbol == LAST => {
+                    let ticket = ticket_of(&tree);
+                    let mut sent = self.sent.borrow_mut();
+                    let outcome = tree.children.iter().find(|c| [OK, REFUSAL, UNKNOWN].contains(&c.symbol.as_str()));
+                    if let (Some(outcome), Some(i)) = (outcome, sent.iter().position(|s| Some(&s.ticket) == ticket.as_ref())) {
+                        self.answers.borrow_mut().push((sent.remove(i), outcome.clone()));
+                    }
+                }
                 // A group can be reported too: it has come, or its count is another.
                 Change::Put { tree, .. } if tree.symbol != RECORD => {}
                 Change::Put { address, tree } => {
@@ -744,6 +767,35 @@ impl Session {
         out
     }
 
+    /// The source answered what a handler sent: run what the handler wrote for that. To be called before
+    /// `flush` whenever the source may have changed.
+    pub fn settled(&self) -> Vec<Effect> {
+        self.take_changes();
+        let mut out = vec![];
+        for (sent, outcome) in self.answers.take() {
+            self.told(&sent.after, &sent.scope, &sent.id, &outcome, &mut out);
+        }
+        out
+    }
+
+    /// How many actions it sent that have no answer yet.
+    pub fn waiting(&self) -> usize {
+        self.sent.borrow().len()
+    }
+
+    /// How an action went, for the steps after it. Anything but a success is shown by the host too.
+    fn told(&self, after: &After, scope: &Rc<Scope>, id: &str, outcome: &Node, out: &mut Vec<Effect>) {
+        let ok = [OK, RECEIPT].contains(&outcome.symbol.as_str());
+        let result: Obj = match ok {
+            true => [("id".into(), id.into())].into_iter().collect(),
+            false => [("message".into(), outcome.text_of(WHAT).unwrap_or_default().into()), ("unknown".into(), (outcome.symbol == UNKNOWN).into())].into_iter().collect(),
+        };
+        if !ok {
+            out.push(Effect { call: 0, profile: "source".into(), name: "refused".into(), args: vec![Json::String(ui_tree::print_line(outcome))] });
+        }
+        self.finish(after, scope, ok, result.into(), out);
+    }
+
     fn finish(&self, after: &After, scope: &Rc<Scope>, ok: bool, result: Value, out: &mut Vec<Effect>) {
         let scope = child(scope, vec![("result".into(), callback_value(&result))]);
         self.run(if ok { &after.then } else { &after.other }, &scope, out);
@@ -793,16 +845,18 @@ impl Session {
                     out.push(Effect { call, profile: profile.clone(), name: name.clone(), args: args.iter().map(|a| to_json(a).unwrap_or(Json::Null)).collect() });
                 }
                 Step::Send { op, args, after } => {
-                    let answer = self.source.act(&action(op, &self.args(args, scope)));
-                    let ok = answer.symbol == RECEIPT;
-                    let result: Value = match ok {
-                        true => [("id".into(), answer.value.as_ref().and_then(Val::text).unwrap_or_default().into())].into_iter().collect::<Obj>().into(),
-                        false => [("message".into(), answer.text_of(WHAT).unwrap_or_default().into())].into_iter().collect::<Obj>().into(),
-                    };
-                    if !ok {
-                        out.push(Effect { call: 0, profile: "source".into(), name: "refused".into(), args: vec![Json::String(ui_tree::print_line(&answer))] });
+                    let what = action(op, &self.args(args, scope));
+                    let text = ui_tree::print_line(&what);
+                    // A second press before the first was answered is the same press.
+                    if self.sent.borrow().iter().any(|s| s.action == text) {
+                        continue;
                     }
-                    self.finish(after, scope, ok, result, out);
+                    let answer = self.source.act(&what);
+                    let id = answer.value.as_ref().and_then(Val::text).unwrap_or_default().to_string();
+                    match ticket_of(&answer).filter(|_| answer.symbol == RECEIPT) {
+                        Some(ticket) => self.sent.borrow_mut().push(Sent { ticket, action: text, id, after: after.clone(), scope: scope.clone() }),
+                        None => self.told(after, scope, &id, &answer, out),
+                    }
                 }
             }
         }
@@ -865,6 +919,10 @@ impl Session {
         self.dirty.set(true);
         Some(Value::Undefined)
     }
+}
+
+fn ticket_of(node: &Node) -> Option<String> {
+    node.get(TICKET)?.value.as_ref().map(|v| crate::values::from_val(v).to_text().to_string())
 }
 
 fn holds_do(v: &V) -> bool {

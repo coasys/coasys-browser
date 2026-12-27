@@ -4,9 +4,13 @@ import { catalogFunctions } from '@we-src/functions';
 
 import { createComponent, render } from 'solid-js/web';
 
-import { confirmFor } from './can';
+import { confirmFor, outcome, type Went } from './can';
 import { Drawn, type Patch, View } from './renderer';
+import { type PageSource, part, textOf, type Tree } from './tree';
 import init, { Engine } from './wasm/engine_wasm.js';
+
+export { part, textOf } from './tree';
+export type { PageSource, Tree } from './tree';
 
 export let engine: Engine;
 
@@ -68,6 +72,8 @@ export class Session {
   private live = false;
   private first = true;
   private queued = false;
+  /** Its element is gone, and it stays for what it sent: the steps after an answer are still run. */
+  private left?: () => void;
 
   constructor(readonly view: string, readonly source: string, host: string, path: string, private calls: Record<string, (...args: any[]) => unknown> = {}) {
     this.id = engine.mount(view, source, host, path);
@@ -97,6 +103,9 @@ export class Session {
   }
 
   flush(): void {
+    const steps = engine.settled(this.id);
+    if (steps) this.effects(steps);
+    if (this.left) return void (engine.waiting(this.id) || this.left());
     const t0 = performance.now();
     const patches = engine.flush(this.id);
     const t1 = performance.now();
@@ -134,8 +143,14 @@ export class Session {
     }
   }
 
-  dispose(): void {
-    engine.unmount(this.id);
+  /** `gone`: nobody needs to tell it of changes any more. */
+  dispose(gone: () => void): void {
+    this.left = () => {
+      this.live = false;
+      gone();
+      engine.unmount(this.id);
+    };
+    this.setLive(true);
   }
 }
 
@@ -153,16 +168,6 @@ export function watch(source: string, look: () => void): () => void {
   return () => void of.delete(look);
 }
 
-/** One node of a data tree: symbol, value, whether the value is a reference, children. */
-export type Tree = [string, string | number | boolean | null, boolean, Tree[]];
-
-/** The port (`source.rs`) on this side: a source written for the page. It answers at once, and calls `pokeAll` when it has more. */
-export interface PageSource {
-  open(address: string, from?: number, many?: number): Tree | null;
-  act(action: Tree): Tree;
-  /** What changed since a number: `[next, [address, tree] or [address, null, shape]]`. */
-  changes(since: number): [number, ([string, Tree] | [string, null, string])[]];
-}
 const ports = new Map<string, PageSource>();
 export function addPort(name: string, source: PageSource): void {
   ports.set(name, source);
@@ -193,21 +198,42 @@ export function send(source: string, address: string, action: string, values: Re
   pokeAll(source);
   return answer ?? ['REFUSAL', null, false, [leaf('KIND', 'not-supported'), leaf('WHAT', 'nothing here takes actions')]];
 }
+/**
+ * How an action went that `send` got this answer for. A receipt with a ticket only says that it was sent:
+ * this waits for the answer to that ticket. Undefined when the source goes before it answers.
+ */
+export function answerTo(source: string, receipt: Tree): Promise<Went | undefined> {
+  if (receipt[0] !== 'RECEIPT') return Promise.resolve(outcome(['LAST', null, false, [receipt]]));
+  const ticket = textOf(receipt, 'TICKET');
+  if (ticket === undefined) return Promise.resolve({ label: '', state: 'done', text: 'done' });
+  return new Promise((done) => {
+    // The answer comes later than the receipt, so the log of now is where to begin.
+    let [since] = ports.get(source)?.changes(Infinity) ?? [0];
+    const end = (how?: Went) => (stop(), done(how));
+    const look = () => {
+      const port = ports.get(source);
+      if (!port) return end();
+      const [next, list] = port.changes(since);
+      since = next;
+      for (const [, tree] of list) {
+        if (tree?.[0] !== 'LAST' || textOf(tree, 'TICKET') !== ticket) continue;
+        const how = outcome(tree);
+        if (how.state !== 'sending') return end(how);
+      }
+    };
+    const stop = watch(source, look);
+  });
+}
 export function dropPort(name: string): void {
   ports.delete(name);
   engine.dropSource(name);
+  for (const f of watchers.get(name) ?? []) f();
 }
 
 export const open = (source: string, address: string, from?: number, many?: number): Tree | null => {
   const port = ports.get(source);
   return port ? port.open(address, from, many) : (JSON.parse(engine.openJson(source, address, from, many) ?? 'null') as Tree | null);
 };
-export const part = (tree: Tree, symbol: string): Tree | undefined => tree[3].find((c) => c[0] === symbol);
-export const textOf = (tree: Tree, symbol: string): string | undefined => {
-  const v = part(tree, symbol)?.[1];
-  return v === undefined || v === null ? undefined : String(v);
-};
-
 /** What each mounted view has cost since it was drawn first: for the measurement. */
 export const engineCosts = (): Record<string, EngineStats> =>
   Object.fromEntries([...sessions.values()].flatMap((of) => [...of]).map((s, i) => [`${s.view}#${i}`, { ...s.stats }]));
@@ -224,9 +250,8 @@ export function mountView(el: HTMLElement, view: string, source: string, host: s
     session,
     setLive: (live: boolean) => session.setLive(live),
     dispose() {
-      of.delete(session);
       dispose();
-      session.dispose();
+      session.dispose(() => of.delete(session));
     },
   };
 }

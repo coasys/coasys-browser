@@ -2,12 +2,13 @@
  * What a node offers, read from its `CAN`: each `ACTION` with the fields its form needs, each `CLOSED`
  * with its reason, and how the last one sent went. Knows the words of the tree and nothing of any source.
  */
-import { part, textOf, type Tree } from './engine';
+import { part, textOf, type Tree } from './tree';
 
 export interface Param { name: string; label: string; type: string; required: boolean; many: boolean; secret: boolean; hint: string; of: string; /** What the field means outside this shape. */ anchor: string; options: { value: string; label: string }[] }
 export interface Offered { name: string; label: string; kind: string; params: Param[]; confirm: string; long: boolean; into: string; field: string; is: string[] }
 export interface Shut { name: string; label: string; why: string }
-export interface Went { label: string; state: 'sending' | 'done' | 'refused'; text: string }
+/** `unknown`: the line broke before the answer came. */
+export interface Went { label: string; state: 'sending' | 'done' | 'refused' | 'unknown'; text: string }
 
 export function offered(node: Tree): Offered[] {
   return (part(node, 'CAN')?.[3] ?? [])
@@ -46,15 +47,13 @@ export function went(node: Tree): Went | undefined {
   const last = part(node, 'LAST');
   return last && outcome(last);
 }
-/** How the action with this ticket went, or nothing when the node no longer says. */
-export function wentBy(node: Tree, ticket: string): Went | undefined {
-  const last = node[3].find((l) => l[0] === 'LAST' && textOf(l, 'TICKET') === ticket);
-  return last && outcome(last);
-}
-function outcome(last: Tree): Went {
+/** What a `LAST` says. */
+export function outcome(last: Tree): Went {
   const label = textOf(last, 'ACTION') ?? '';
   const no = part(last, 'REFUSAL');
   if (no) return { label, state: 'refused', text: `${textOf(no, 'KIND') ?? ''}: ${textOf(no, 'WHAT') ?? ''}` };
+  const lost = part(last, 'UNKNOWN');
+  if (lost) return { label, state: 'unknown', text: textOf(lost, 'WHAT') ?? 'not known if it was saved' };
   return part(last, 'PENDING') ? { label, state: 'sending', text: 'sent, waiting for the answer' } : { label, state: 'done', text: textOf(last, 'RESULT') ?? 'done' };
 }
 

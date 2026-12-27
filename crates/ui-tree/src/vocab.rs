@@ -138,7 +138,14 @@ pub mod data {
     pub const CREATE: &str = "CREATE";
     pub const UPDATE: &str = "UPDATE";
     pub const DELETE: &str = "DELETE";
+    /// The action was taken. With a `TICKET` it was only sent: the answer comes as a change whose tree is
+    /// `LAST ( TICKET n, OK )`, or a `REFUSAL` or `UNKNOWN` in place of `OK`. Without one it is done.
     pub const RECEIPT: &str = "RECEIPT";
+    pub const TICKET: &str = "TICKET";
+    pub const LAST: &str = "LAST";
+    pub const OK: &str = "OK";
+    /// Nobody knows whether it was done: the line broke before the answer. It has a `WHAT`, as a refusal has.
+    pub const UNKNOWN: &str = "UNKNOWN";
     pub const REFUSAL: &str = "REFUSAL";
     pub const KIND: &str = "KIND";
     pub const WHAT: &str = "WHAT";

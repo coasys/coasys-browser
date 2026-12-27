@@ -139,6 +139,35 @@ await a.type('Three tiles are loose.');
 ok('and can be sent again', await poll(async () => (await rows(W, 'Topic', { id: 'work://roof' }))[0].notes === 'Three tiles are loose.'));
 await a.settle();
 
+// ---- the line breaks before the answer ----
+await a.go(`${W}|`, `${W}|Topic`);
+const breaks = () => a.page.evaluate(() => { const { rpc } = window.node; const call = rpc.call.bind(rpc); rpc.call = (t, p) => { rpc.call = call; const r = call(t, p); setTimeout(() => rpc.cut()); return r; }; });
+const titled = async (title) => (await rows(W, 'Topic', { title })).length;
+await breaks();
+await a.tap(empty.id);
+await a.type('Lost and found');
+ok('a line that breaks before the answer: not known if it was saved', await a.until((i) => /not known if this was saved/.test(window.browser.world.label(i).kind ?? ''), empty.id), await a.circles(`${W}|Topic`));
+await a.settle(1200);
+await a.shot('10b-not-known');
+ok('it was, this time', await poll(async () => (await titled('Lost and found')) === 1), await titled('Lost and found'));
+await a.tap(empty.id);
+await a.page.keyboard.press('Enter');
+ok('the same sent again is the same one: no second record, and the note goes', (await a.until((i) => !window.browser.world.label(i).kind, empty.id)) && (await titled('Lost and found')) === 1, [await titled('Lost and found'), await a.circles(`${W}|Topic`)]);
+await a.settle();
+// The view for records, over the same line.
+await a.page.evaluate(() => { const { world, plane } = window.browser; world.setMode(plane.current, 'view'); plane.refresh(); });
+await a.settle(700);
+const form = a.page.locator('.frame.current [data-action="create"]');
+const typedIn = () => form.locator('we-input[name="title"]').evaluate((e) => e.value);
+await breaks();
+await form.locator('we-input[name="title"] input').fill('From the form');
+await form.locator('we-button').click();
+ok('a form keeps what was typed until it is known to be saved', (await a.until(() => document.querySelector('.frame.current [data-last="unknown"]'))) && (await typedIn()) === 'From the form', await typedIn());
+await a.page.waitForTimeout(1500);
+await form.locator('we-button').click();
+ok('sent again it is saved once, and the form is empty', (await a.until(() => document.querySelector('.frame.current [data-last="done"]'))) && (await titled('From the form')) === 1 && (await typedIn()) === '', [await titled('From the form'), await typedIn()]);
+await a.page.evaluate(() => { const { world, plane } = window.browser; world.setMode(plane.current, 'data'); plane.refresh(); });
+
 // ---- nothing that was not offered ----
 const sent = a.writes();
 const forced = await Promise.all([
@@ -219,6 +248,9 @@ await a.go(`${Q}|`);
 ok('nor in a space of one\'s own', (await a.call()).button === null);
 await a.go(`${D}|`);
 ok('a call where the shape is one and the space can carry it', await a.until(() => { const { calls, world, plane } = window.browser; return calls.button(world.at(plane.current))?.label === 'Call'; }), await a.call());
+await a.page.evaluate(() => { const { rpc } = window.node; const call = rpc.call.bind(rpc); window.asked = []; rpc.call = (t, p) => { window.asked.push(t); rpc.call = call; return new Promise((_, no) => setTimeout(() => no({ code: 403, message: 'no calls today' }), 300)); }; });
+await a.page.locator('.bar [data-call]').click();
+ok('a call that is refused is no call: nobody sits in it alone, and it says why', (await a.until(() => /no calls today/.test(document.querySelector('.meter').textContent))) && (await a.page.locator('.call video').count()) === 0 && (await a.call()).button.label === 'Call' && (await rows(D, 'Call')).length === 0, [await a.page.locator('.meter').innerText(), await a.call()]);
 await a.page.locator('.bar [data-call]').click();
 ok('starting one makes its record, with me in it', await poll(async () => (await rows(D, 'Call')).some((c) => c.started && !c.ended && c.present?.length === 1)), await rows(D, 'Call'));
 await b.go(`${D}|`);

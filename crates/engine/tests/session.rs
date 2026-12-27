@@ -270,3 +270,68 @@ fn an_ask_waits_for_a_source_that_is_not_there_yet() {
     page.apply(&s.flush());
     assert_eq!(page.text(0), "[[[ready 2] [Hand] [Drill lent] [Saw]]]");
 }
+
+/// A source that takes an action and answers later, as an executor does.
+struct Later(MemorySource, std::cell::RefCell<Vec<Change>>, std::cell::Cell<u32>);
+impl Later {
+    fn answers(&self, ticket: u32, how: &str) {
+        self.1.borrow_mut().push(Change::Put { address: "drill".into(), tree: Rc::new(parse(&format!("LAST ( TICKET {ticket}, {how} )")).unwrap()) });
+    }
+}
+impl Source for Later {
+    fn open(&self, address: &str, page: Option<(usize, usize)>) -> Option<Rc<Node>> {
+        self.0.open(address, page)
+    }
+    fn act(&self, _: &Node) -> Node {
+        self.2.set(self.2.get() + 1);
+        parse(&format!("RECEIPT drill ( TICKET {} )", self.2.get())).unwrap()
+    }
+    fn changes(&self, since: usize) -> (Vec<Change>, usize) {
+        let log = self.1.borrow();
+        (log.get(since..).unwrap_or_default().to_vec(), log.len())
+    }
+}
+
+#[test]
+fn a_send_waits_for_the_answer_to_its_ticket() {
+    let view = "VIEW
+  FORMAT 1
+  BODY
+    we:Row
+      LOCAL ( FIELD ( NAME how, TYPE string, INITIAL ( VALUE open ) ) )
+      ON ( EVENT press )
+        DO
+          SEND
+            OP record.update
+            ARGS ( ARG Item, ARG drill, ARG ( OBJECT ( ENTRY ( NAME name, VALUE x ) ) ) )
+            THEN ( SET_LOCAL ( NAME how, VALUE saved ), CALL ( PROFILE form, NAME sent ) )
+            ELSE ( SET_LOCAL ( NAME how, VALUE <result/message> ) )
+      TEXT <local/how>";
+    let source = Rc::new(Later(MemorySource::new(parse(DATA).unwrap()), Default::default(), 0.into()));
+    let s = Session::new(Rc::new(read_view(&parse(view).unwrap()).unwrap()), source.clone(), Rc::new(NoHost), "tools");
+    let mut page = Page::default();
+    page.apply(&s.flush());
+    let press = page.handler("press", 0);
+
+    assert!(s.fire(press, &json!({})).is_empty());
+    page.apply(&s.flush());
+    assert_eq!(page.text(0), "[[open]]", "a receipt is not success");
+    s.fire(press, &json!({}));
+    assert_eq!(source.2.get(), 1, "the same thing is not sent again while the first is on its way");
+
+    source.answers(7, "OK");
+    source.answers(1, "PENDING");
+    assert!(s.settled().is_empty(), "somebody else's answer, and one that is none yet");
+    source.answers(1, "OK");
+    assert_eq!(s.settled().iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["sent"]);
+    page.apply(&s.flush());
+    assert_eq!(page.text(0), "[[saved]]");
+
+    for (ticket, how, says) in [(2, "REFUSAL ( KIND invalid, WHAT \"no\" )", "no"), (3, "UNKNOWN ( WHAT \"nobody knows\" )", "nobody knows")] {
+        s.fire(press, &json!({}));
+        source.answers(ticket, how);
+        assert_eq!(s.settled().iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["refused"]);
+        page.apply(&s.flush());
+        assert_eq!(page.text(0), format!("[[{says}]]"));
+    }
+}

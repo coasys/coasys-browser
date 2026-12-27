@@ -3,7 +3,8 @@
  * `{ id, result }` or `{ id, error }` back, and frames without an id are events. A line that breaks is
  * opened again. What was asked on the old one is answered as lost, never sent twice.
  */
-export interface RpcError { code: number; message: string }
+/** `lost`: it was sent, and the line broke before an answer came. Nobody knows whether it was done. */
+export interface RpcError { code: number; message: string; lost?: boolean }
 
 export class Rpc {
   /** How often each message went out: for the check. */
@@ -44,7 +45,7 @@ export class Rpc {
       } else if (frame.type) for (const f of this.heard) f(frame.type, frame as Record<string, unknown>);
     };
     ws.onclose = () => {
-      for (const call of this.waiting.values()) call.no({ code: 0, message: 'The connection closed before an answer came' });
+      for (const call of this.waiting.values()) call.no({ code: 0, message: 'The connection closed before an answer came', lost: true });
       this.waiting.clear();
       // One that never opened is refused, not lost: only a line that worked is worth another try.
       if (this.over || (!up && !this.tries)) return;

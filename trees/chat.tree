@@ -72,39 +72,49 @@ VIEW
           THEN
             we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT <chat/empty> )
       IF
+        TEST ( EXPR "count(chat.sending) > 0" )
+        THEN
+          we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-sending, VALUE true ), TEXT ( EXPR "`sending: ${join(chat.sending, ' · ')}`" ) )
+      IF
         TEST ( EXPR "chat.last" )
         THEN
           we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "danger-text" ), PROP ( NAME data-refused, VALUE true ), TEXT <chat/last> )
-      we:Row
-        PROP ( NAME gap, VALUE "200" )
-        PROP ( NAME ay, VALUE "center" )
-        we:input
-          PROP ( NAME styles, OBJECT ( ENTRY ( NAME flex, VALUE "1" ) ) )
-          PROP ( NAME placeholder, VALUE <chat/hint> )
-          PROP ( NAME name, VALUE "line" )
-          PROP ( NAME autocomplete, VALUE "off" )
-          PROP ( NAME value, VALUE <chat/draft> )
-          ON ( EVENT input )
-            DO ( CALL ( PROFILE chat, NAME type, ARGS ( ARG <event/detail> ) ) )
-          ON ( EVENT keydown )
-            DO
-              IF
-                TEST ( EXPR "event.detail.key == 'Enter' && !event.detail.isComposing && trim(chat.draft) != ''" )
-                THEN
-                  SEND
-                    OP act
-                    ARGS ( ARG <chat/at>, ARG <chat/action>, ARG <chat/values> )
-                    THEN ( CALL ( PROFILE chat, NAME sent, ARGS ( ARG <result/id> ) ) )
-                    ELSE ( CALL ( PROFILE chat, NAME refused, ARGS ( ARG <result/message> ) ) )
-        we:button
-          PROP ( NAME label, VALUE "Send" )
-          PROP ( NAME square, VALUE true )
-          PROP ( NAME disabled, EXPR "trim(chat.draft) == ''" )
-          ON ( EVENT click )
-            DO
-              SEND
-                OP act
-                ARGS ( ARG <chat/at>, ARG <chat/action>, ARG <chat/values> )
-                THEN ( CALL ( PROFILE chat, NAME sent, ARGS ( ARG <result/id> ) ) )
-                ELSE ( CALL ( PROFILE chat, NAME refused, ARGS ( ARG <result/message> ) ) )
-          we:icon ( PROP ( NAME name, VALUE "arrow-up" ) )
+      # The answer can come when somebody is at another place: these are the place and the text it was sent from.
+      ONE
+        ITEMS <chat>
+        AS here
+        we:Row
+          PROP ( NAME gap, VALUE "200" )
+          PROP ( NAME ay, VALUE "center" )
+          we:input
+            PROP ( NAME styles, OBJECT ( ENTRY ( NAME flex, VALUE "1" ) ) )
+            PROP ( NAME placeholder, VALUE <chat/hint> )
+            PROP ( NAME name, VALUE "line" )
+            PROP ( NAME autocomplete, VALUE "off" )
+            PROP ( NAME value, VALUE <chat/draft> )
+            ON ( EVENT input )
+              DO ( CALL ( PROFILE chat, NAME type, ARGS ( ARG <event/detail> ) ) )
+            ON ( EVENT keydown )
+              DO
+                IF
+                  TEST ( EXPR "event.detail.key == 'Enter' && !event.detail.isComposing && trim(chat.draft) != ''" )
+                  THEN
+                    CALL ( PROFILE chat, NAME sending )
+                    SEND
+                      OP act
+                      ARGS ( ARG <chat/at>, ARG <chat/action>, ARG <chat/values> )
+                      THEN ( CALL ( PROFILE chat, NAME sent, ARGS ( ARG <here/key>, ARG <here/draft> ) ) )
+                      ELSE ( CALL ( PROFILE chat, NAME refused, ARGS ( ARG <here/key>, ARG <here/draft>, ARG <result/message> ) ) )
+          we:button
+            PROP ( NAME label, VALUE "Send" )
+            PROP ( NAME square, VALUE true )
+            PROP ( NAME disabled, EXPR "trim(chat.draft) == ''" )
+            ON ( EVENT click )
+              DO
+                CALL ( PROFILE chat, NAME sending )
+                SEND
+                  OP act
+                  ARGS ( ARG <chat/at>, ARG <chat/action>, ARG <chat/values> )
+                  THEN ( CALL ( PROFILE chat, NAME sent, ARGS ( ARG <here/key>, ARG <here/draft> ) ) )
+                  ELSE ( CALL ( PROFILE chat, NAME refused, ARGS ( ARG <here/key>, ARG <here/draft>, ARG <result/message> ) ) )
+            we:icon ( PROP ( NAME name, VALUE "arrow-up" ) )

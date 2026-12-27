@@ -10,7 +10,7 @@
  * action that the CAN of that address holds, open, at that moment. The executor answers later, so the
  * receipt says "sent", and the answer is the `LAST` of the address, with a change.
  */
-import type { PageSource, Tree } from '../engine';
+import type { PageSource, Tree } from '../tree';
 import { may, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
 import { CALLS, CARRIES, NODE_NAME, NOUNS, WRITE, type ActionMeta, type NounMeta } from './overlay';
@@ -44,14 +44,16 @@ const clip = (s: string, most = 400): string => (s.length > most ? `${s.slice(0,
 const at = (row: unknown, path?: string): unknown => path?.split('.').reduce<unknown>((v, k) => (v as Row | null)?.[k], row);
 const words = (s: string): string => s.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/^./, (c) => c.toUpperCase());
 const KINDS: Record<number, string> = { 400: 'invalid', 401: 'not-allowed', 403: 'not-allowed', 404: 'not-found', 408: 'timeout', 409: 'already-exists', 422: 'invalid', 501: 'not-supported', 504: 'timeout' };
-export const refused = (e: RpcError): Tree => refusal(KINDS[e.code] ?? 'unavailable', clip(e.message, 240));
+export const LOST = 'The connection broke: it is not known if this was saved';
+/** An error as the outcome of an action. */
+export const refused = (e: RpcError): Tree => (e.lost ? n('UNKNOWN', null, n('WHAT', LOST)) : refusal(KINDS[e.code] ?? 'unavailable', clip(e.message, 240)));
 const SECRET = /pass(phrase|word)|secret|credential|token|private.?key|mnemonic/i;
 
 export class NodeSource implements PageSource {
   private nouns = new Map<string, Noun>();
   private last = new Map<string, Tree>();
   private ticket = 0;
-  private log: { address: string; gone?: string }[] = [];
+  private log: { address: string; gone?: string; last?: Tree }[] = [];
   private timer: ReturnType<typeof setTimeout> | 0 = 0;
   /** Reads the forecast called open and the executor refused: for the check. */
   readonly misses: string[] = [];
@@ -158,8 +160,11 @@ export class NodeSource implements PageSource {
   }
 
   changes(since: number): [number, ([string, Tree] | [string, null, string])[]] {
-    const last = new Map(this.log.slice(since).map((c) => [c.address, c]));
-    const list = [...last.values()].map((c): [string, Tree] | [string, null, string] => {
+    const log = this.log.slice(since);
+    // Each answer to a ticket is told; of an address only what it is now.
+    const last = new Map(log.filter((c) => !c.last).map((c) => [c.address, c]));
+    const list = [...log.filter((c) => c.last), ...last.values()].map((c): [string, Tree] | [string, null, string] => {
+      if (c.last) return [c.address, c.last];
       const tree = c.gone === undefined ? this.open(c.address) : null;
       return tree ? [c.address, tree] : [c.address, null, c.gone ?? ''];
     });
@@ -339,7 +344,7 @@ export class NodeSource implements PageSource {
     const tree = n('LAST', null, n('ACTION', offer.meta.label), n('TICKET', ticket), outcome);
     if (result !== undefined && typeof result !== 'boolean') tree[3].push(n('RESULT', clip(typeof result === 'string' ? result : JSON.stringify(result), 300)));
     this.last.set(address, tree);
-    this.log.push({ address });
+    this.log.push({ address, last: tree }, { address });
     // Whatever it did, the lists may be others now.
     for (const noun of this.nouns.values()) if (noun.rows || noun.refusal) (noun.refusal = undefined), this.load(noun);
     this.tell();

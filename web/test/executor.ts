@@ -1,0 +1,100 @@
+/** An executor for the tests: rows in memory, behind the two things a space is given. It counts what it is asked. */
+import { Ad4mSpace } from '../src/ad4m/space';
+import type { LinkSeen, Reader, Row, Shape } from '../src/ad4m/reader';
+import type { RpcError } from '../src/node/rpc';
+import type { Writer } from '../src/node/source';
+import { node, part, type Tree } from '../src/tree';
+
+export const NS = 't://';
+const string = (name: string) => ({ path: NS + name, name, datatype: 'xsd#string', writable: true, max_count: 1 });
+export const SHAPES: Shape[] = [
+  { name: 'Topic', cls: `${NS}Topic`, parents: [], abstract: false, properties: [string('title'), string('state'), { path: `${NS}weight`, name: 'weight', datatype: 'xsd#decimal', writable: true, max_count: 1 }, { path: `${NS}people`, name: 'people', relation_kind: 'hasMany', target_class_name: 'Person', adder: [{}] }] },
+  { name: 'Comment', cls: `${NS}Comment`, parents: [], abstract: false, properties: [string('text'), { path: `${NS}topic`, name: 'topic', relation_kind: 'hasOne', target_class_name: 'Topic', max_count: 1, adder: [{}] }] },
+  { name: 'Person', cls: `${NS}Person`, parents: [], abstract: false, properties: [string('name')] },
+];
+
+type Query = { where?: Record<string, unknown>; order?: [string, string][]; limit?: number; offset?: number; parent?: { id: string; predicate: string } };
+
+export class Executor {
+  rows = new Map<string, Row & { cls: string }>();
+  asked: { cls: string; query: Query }[] = [];
+  classes = 0;
+  writes: Record<string, unknown>[] = [];
+  /** What the next write is answered with, instead of being done; `after` does it all the same. */
+  fails?: RpcError & { after?: boolean };
+  private seen = new Set<(l: LinkSeen) => void>();
+  private gaps = new Set<() => void>();
+  private clock = 0;
+  readonly space: Ad4mSpace;
+  told = 0;
+
+  constructor() {
+    const reader: Reader = {
+      me: 'did:me',
+      spaces: () => {},
+      shapes: async () => SHAPES,
+      query: async (_, cls, query) => {
+        this.asked.push({ cls, query: query as Query });
+        const q = JSON.parse(JSON.stringify(query)) as Query;
+        let rows = [...this.rows.values()].filter((r) => r.cls === cls && this.fits(r, q.where ?? {}));
+        if (q.parent) { const { id, predicate } = q.parent; rows = rows.filter((r) => (this.rows.get(id)?.[predicate.slice(NS.length)] as string[] | undefined)?.includes(r.id)); }
+        for (const [key, dir] of [...(q.order ?? [])].reverse()) rows.sort((a, b) => { const [x, y] = [a, b].map((r) => String(r[key === 'timestamp' ? 'createdAt' : key] ?? '')); return (x < y ? -1 : x > y ? 1 : 0) * (dir === 'DESC' ? -1 : 1); });
+        return { rows: rows.slice(q.offset ?? 0, (q.offset ?? 0) + (q.limit ?? Infinity)).map((r) => ({ ...r })), total: rows.length };
+      },
+      classesOf: async (_, ids) => (this.classes++, Object.fromEntries(ids.map((i) => [i, this.rows.has(i) ? [this.rows.get(i)!.cls] : []]))),
+      watch: (_, seen) => (this.seen.add(seen), () => this.seen.delete(seen)),
+      onGap: (missed) => (this.gaps.add(missed), () => this.gaps.delete(missed)),
+      renew: () => {},
+      close: () => {},
+    };
+    const writer: Writer = {
+      may: () => ({ open: true }),
+      carries: async () => [],
+      write: async (_, ops) => {
+        this.writes.push(...(ops as Record<string, unknown>[]));
+        const no = this.fails;
+        this.fails = undefined;
+        if (no && !no.after) throw no;
+        for (const op of ops as { op: string; class: string; id: string; values?: object; set?: object }[]) {
+          if (op.op === 'create' && this.rows.has(op.id)) throw { code: 409, message: `op 0: A ${op.class} instance already exists at '${op.id}'` };
+          if (op.op === 'delete') this.drop(op.id);
+          else this.put(op.class.slice(NS.length), op.id, { ...op.values, ...op.set });
+        }
+        if (no) throw no;
+      },
+    };
+    this.space = new Ad4mSpace(reader, { uuid: 'u', name: 'Test' }, () => this.told++, writer);
+  }
+
+  private fits(r: Row, where: Record<string, unknown>): boolean {
+    return Object.entries(where).every(([k, c]) => {
+      if (k === 'OR') return (c as object[]).some((w) => this.fits(r, w as never));
+      if (k === 'AND') return (c as object[]).every((w) => this.fits(r, w as never));
+      if (k === 'NOT') return !this.fits(r, c as never);
+      const v = r[k];
+      if (Array.isArray(c)) return c.includes(v);
+      if (c && typeof c === 'object') return 'contains' in c ? typeof v === 'string' && v.toLowerCase().includes(String(c.contains).toLowerCase()) : 'gt' in c ? Number(v) > Number(c.gt) : false;
+      return v === c;
+    });
+  }
+  /** Somebody writes a record: its links are told, unless `quiet`. */
+  put(cls: string, id: string, values: object, quiet = false): void {
+    const had = this.rows.get(id);
+    this.rows.set(id, { createdAt: new Date(1e12 + ++this.clock * 1000).toISOString(), author: 'did:other', ...had, ...values, id, cls: NS + cls });
+    if (!quiet) for (const f of this.seen) for (const k of Object.keys(values)) f({ source: id, predicate: NS + k });
+  }
+  drop(id: string): void {
+    const had = this.rows.get(id)!;
+    this.rows.delete(id);
+    for (const f of this.seen) for (const k of Object.keys(had)) f({ source: id, predicate: NS + k });
+  }
+  gap(): void { for (const f of this.gaps) f(); }
+}
+
+export const settle = (ms = 30): Promise<void> => new Promise((r) => setTimeout(r, ms));
+/** Longer than changes are collected for. */
+export const LOOK = 260;
+export const ids = (t: Tree | null): string[] => (t?.[3] ?? []).filter((c) => c[0] === 'RECORD').map((c) => String(c[1]));
+export const act = (address: string, action: string, values: Record<string, unknown>): Tree =>
+  node('EMIT', null, node('OP', 'act', node('ARG', address), node('ARG', action), node('ARG', null, node('OBJECT', null, ...Object.entries(values).map(([k, v]) => node('ENTRY', null, node('NAME', k), node('VALUE', v as string)))))));
+export const has = (t: Tree | null, word: string): boolean => Boolean(t && part(t, word));

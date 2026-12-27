@@ -10,7 +10,7 @@
 import { applyThemeVars } from '@we/schema-shared';
 
 import { offered, type Offered } from './can';
-import { engine, mountView, open, part, send, textOf, type Tree, watch } from './engine';
+import { answerTo, engine, mountView, open, part, send, textOf, type Tree, watch } from './engine';
 import { plainly } from './names';
 import { provide } from './renderer';
 import type { Place } from './side';
@@ -30,9 +30,13 @@ export class Calls {
   readonly el = document.createElement('div');
   private tiles = document.createElement('div');
   private in?: Here & { id: string; own: MediaStream; session?: MediaSession; note: string; view: ReturnType<typeof mountView>; stop: () => void };
+  private starting = false;
+  /** A start nobody knows the end of, by its place: tried again it is the same call, and not a second one. */
+  private unsure = new Map<string, string>();
   why = '';
 
-  constructor(theme: unknown, private media: Media, private changed: () => void) {
+  /** `refused`: a call that was not to be, with the reason. */
+  constructor(theme: unknown, private media: Media, private changed: () => void, private refused: (why: string) => void) {
     this.el.className = 'call';
     this.el.hidden = true;
     applyThemeVars(this.el, theme as never, { crossFade: false });
@@ -68,30 +72,45 @@ export class Calls {
   /** For the bar: nothing, a call to start, or one to join. */
   button(place: Place | undefined): { label: string; live: boolean } | null {
     if (this.in) return { label: 'In a call', live: true };
+    if (this.starting) return { label: 'Calling…', live: true };
     const here = this.at(place);
     if (!here) return null;
     return here.live ? { label: `Join · ${this.who(here.live, here.words).length}`, live: true } : { label: 'Call', live: false };
   }
 
   async press(place: Place | undefined): Promise<void> {
-    if (this.in) return;
+    if (this.in || this.starting) return;
     const here = this.at(place);
     if (!here?.place.me) return;
+    this.starting = true;
+    this.changed();
+    await this.begin(here).finally(() => (this.starting = false));
+    this.changed();
+  }
+
+  private async begin(here: Here): Promise<void> {
     const own = await navigator.mediaDevices.getUserMedia({ audio: true, video: true }).catch(() => navigator.mediaDevices.getUserMedia({ audio: true })).catch(() => new MediaStream());
-    let id = here.live && String(here.live[1]);
-    let note = own.getTracks().length ? '' : 'No microphone and no camera: you can hear and see the others.';
-    if (!id) {
-      const answer = send(here.place.source, here.place.address, here.action.name, { [here.words.started]: new Date().toISOString(), [here.words.present]: [here.place.me] });
-      if (answer[0] !== 'RECEIPT') note = textOf(answer, 'WHAT') ?? 'refused';
-      else id = String(answer[1]);
+    const note = own.getTracks().length ? '' : 'No microphone and no camera: you can hear and see the others.';
+    const { started, present } = here.words;
+    const place = `${here.place.source}|${here.action.into}`;
+    const at = this.unsure.get(place) ?? new Date().toISOString();
+    const answer = here.live
+      ? this.say({ ...here, id: String(here.live[1]) }, 'put')
+      : send(here.place.source, here.place.address, here.action.name, { [started]: at, [present]: [here.place.me] });
+    // Media only for a call that is there and has me in it: the others are offered the record, not the sound.
+    const how = await answerTo(here.place.source, answer);
+    this.unsure.delete(place);
+    if (how?.state === 'unknown' && !here.live) this.unsure.set(place, at);
+    if (how?.state !== 'done') {
+      for (const t of own.getTracks()) t.stop();
+      return this.refused(`Call: ${how?.text ?? 'the connection is gone'}`);
     }
-    if (!id) return void console.warn('call', note);
+    const id = here.live ? String(here.live[1]) : String(answer[1]);
     const view = mountView(this.el, 'call', here.place.source, '', '', { 'call.leave': () => void this.leave() });
     const now: NonNullable<Calls['in']> = { ...here, id, own, note, view, stop: watch(here.place.source, () => this.fill()) };
     this.in = now;
     view.setLive(true);
     this.el.hidden = false;
-    if (here.live) this.say(now, 'put');
     this.fill();
     this.changed();
     try {
@@ -106,8 +125,8 @@ export class Calls {
   }
 
   /** I am in it, or not any more: one entry of the list, my own. */
-  private say(at: NonNullable<Calls['in']>, how: 'put' | 'take'): void {
-    send(at.place.source, at.id, `${at.words.present}.${how}`, { [at.words.present]: at.place.me });
+  private say(at: Here & { id: string }, how: 'put' | 'take'): Tree {
+    return send(at.place.source, at.id, `${at.words.present}.${how}`, { [at.words.present]: at.place.me });
   }
 
   async leave(): Promise<void> {

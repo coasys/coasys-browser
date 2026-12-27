@@ -8,6 +8,10 @@ export const base = `http://127.0.0.1:${process.env.PORT ?? 4177}`;
 export const ARGS = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
 export const launch = () => chromium.launch({ executablePath: '/usr/bin/chromium', args: ARGS });
 
+/** What the page calls a space of an executor, or with `node` the executor itself, and the uuid out of such a name. */
+export const sourceOf = (world, uuid) => `${new URL(world.url).host}/${uuid}`;
+export const uuidOf = (source) => source.split('/').pop();
+
 export function counter() {
   let bad = 0;
   let good = 0;
@@ -50,7 +54,7 @@ export async function person(context, { url, token, query = '', shots, name = ''
     say: async (text) => { await page.locator('.side we-input input').fill(text); await page.keyboard.press('Enter'); },
     shot: async (n) => shots && page.screenshot({ path: `${shots}/${name}${n}.png` }),
   };
-  if (token) await self.until(() => window.browser?.world.links('home').some((l) => l.child === 'node|'), null, 20000);
+  if (token) await self.until(() => window.browser?.world.links('home').some((l) => l.child.endsWith('/node|')), null, 20000);
   await self.settle(700);
   return self;
 }

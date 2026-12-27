@@ -6,13 +6,14 @@
  *   AD4M_WORLD=… PORT=4179 node scripts/check-write.mjs [folder for pictures]
  */
 import { readFileSync } from 'node:fs';
-import { Ad4mClient, counter, launch, person, poll } from './lib.mjs';
+import { Ad4mClient, counter, launch, person, poll, sourceOf, uuidOf } from './lib.mjs';
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
 const shots = process.argv[2];
 const { ok, end } = counter();
 const outside = new Ad4mClient(world.url, world.admin);
-const [W, D, Q, R] = ['workshop', 'declared', 'quiet', 'river'].map((n) => world.spaces[n].uuid);
-const rows = async (uuid, cls, where) => JSON.parse(JSON.stringify(await outside.perspective.modelQuery(uuid, `work://${cls}`, JSON.stringify(where ? { where } : {})))).instances;
+const [W, D, Q, R] = ['workshop', 'declared', 'quiet', 'river'].map((n) => sourceOf(world, world.spaces[n].uuid));
+const N = `${sourceOf(world, 'node')}|`;
+const rows = async (source, cls, where) => JSON.parse(JSON.stringify(await outside.perspective.modelQuery(uuidOf(source), `work://${cls}`, JSON.stringify(where ? { where } : {})))).instances;
 const ROOF = 'work:%2F%2Froof';
 const enc = (id) => id.replace(/[%|@~#/]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 
@@ -91,7 +92,7 @@ await a.tap(`${shed}/.owner`);
 await a.page.locator('.edit button', { hasText: 'Tomas' }).click();
 ok('a reference is picked by its name', await poll(async () => String(await field('owner')).includes('tomas')), await field('owner'));
 await a.settle();
-await outside.perspective.byUUID(W).then((s) => s.mutate(Array.from({ length: 60 }, (_, i) => ({ op: 'create', class: 'Person', id: `work://p${i}`, values: { name: `Person ${i}` } }))));
+await outside.perspective.byUUID(uuidOf(W)).then((s) => s.mutate(Array.from({ length: 60 }, (_, i) => ({ op: 'create', class: 'Person', id: `work://p${i}`, values: { name: `Person ${i}` } }))));
 await a.tap(`${shed}/.people`);
 ok('what is not among the newest fifty can be found by its name', await a.until(() => /more: write to find them/.test(document.querySelector('.edit .note').textContent)) && (await a.page.locator('.edit input').fill('mir'), await a.until(() => [...document.querySelectorAll('.edit .picks button')].map((b) => b.textContent).join() === 'Mira')), await a.page.locator('.edit').innerText());
 await a.page.locator('.edit input').fill('');
@@ -145,7 +146,7 @@ ok('and can be sent again', await poll(async () => (await rows(W, 'Topic', { id:
 await a.settle();
 
 // ---- a view that deletes ----
-await outside.perspective.byUUID(W).then((s) => s.mutate([{ op: 'create', class: 'Topic', id: 'work://old', values: { title: 'An old one' } }]));
+await outside.perspective.byUUID(uuidOf(W)).then((s) => s.mutate([{ op: 'create', class: 'Topic', id: 'work://old', values: { title: 'An old one' } }]));
 await a.until((g) => window.browser.world.links(g).length, `${W}|work:%2F%2Fold`);
 await a.until((s) => !/PENDING/.test(window.browser.engine.open(s, 'work://old')), W);
 const questions = [];
@@ -212,7 +213,7 @@ const off = await a.page.evaluate(() => { const r = document.querySelector('.fra
 ok('the camera is on the circle one is in', off < 4, off);
 const seen = {};
 for (const [name, path] of Object.entries({
-  'level 0': [], 'the node': ['node|'], 'the list of perspectives': ['node|', 'node|Perspective'], 'one perspective of the list': ['node|', 'node|Perspective', `node|Perspective%2F${W}`],
+  'level 0': [], 'the node': [N], 'the list of perspectives': [N, `${N}Perspective`], 'one perspective of the list': [N, `${N}Perspective`, `${N}Perspective%2F${uuidOf(W)}`],
   'workshop': [`${W}|`], 'workshop, the topics': [`${W}|`, `${W}|Topic`], 'workshop, a topic': [`${W}|`, `${W}|Topic`, `${W}|${ROOF}`], 'workshop, a message': [`${W}|`, `${W}|Message`, `${W}|work:%2F%2Fhello`],
   'declared': [`${D}|`], 'declared, a topic': [`${D}|`, `${D}|Topic`, `${D}|${ROOF}`],
   'quiet': [`${Q}|`], 'quiet, a topic': [`${Q}|`, `${Q}|Topic`, `${Q}|${ROOF}`], 'river': [`${R}|`],
@@ -293,11 +294,11 @@ await a.go(`${D}|`);
 ok('and a new one is offered', await a.until(() => { const { calls, world, plane } = window.browser; return calls.button(world.at(plane.current))?.label === 'Call'; }), await a.call());
 
 // ---- a view of a template writes through the same CAN ----
-const T = world.spaces.tools.uuid;
+const T = sourceOf(world, world.spaces.tools.uuid);
 await a.go(`${T}|`);
 await a.page.evaluate((i) => { window.browser.world.setMode(i, 'view'); window.browser.plane.refresh(); }, `${T}|`);
 await a.settle(900);
-const loans = async () => (await outside.perspective.modelQuery(T, 'tool://Loan', '{}')).instances.length;
+const loans = async () => (await outside.perspective.modelQuery(uuidOf(T), 'tool://Loan', '{}')).instances.length;
 const had = await loans();
 await a.page.locator('.frame.current .rect').getByText('Borrow', { exact: true }).first().click();
 ok('a ported template writes: a tool is borrowed', await poll(async () => (await loans()) === had + 1), [had, await loans(), await a.page.locator('.meter').innerText()]);
@@ -321,9 +322,9 @@ await u.shot('18-not-known');
 
 // ---- the settings of the node, for its operator ----
 const o = await person(one, { ...world, token: world.admin, shots });
-const S = 'node|Settings%2F-';
+const S = `${N}Settings%2F-`;
 const config = () => JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/config.json`, 'utf8'));
-await o.go('node|', 'node|Settings', S);
+await o.go(N, `${N}Settings`, S);
 await o.shot('16-node-settings');
 await o.tap(`${S}/.mcp_port`);
 await o.type('15001');
@@ -343,14 +344,14 @@ await o.type('Made at level 0');
 ok('a new space is made in an empty circle at the start', await o.until(() => window.browser.world.links('home').some((l) => window.browser.world.label(l.child).name === 'Made at level 0')));
 await o.settle();
 const made = (await o.circles('home')).find((x) => x.name === 'Made at level 0').id.split('|')[0];
-await o.go('node|', 'node|Perspective', `node|Perspective%2F${made}`);
-await o.tap(`node|Perspective%2F${made}/.name`);
+await o.go(N, `${N}Perspective`, `${N}Perspective%2F${uuidOf(made)}`);
+await o.tap(`${N}Perspective%2F${uuidOf(made)}/.name`);
 await o.type('Renamed in place');
 ok('and renamed where its name stands', await poll(async () => (await outside.perspective.all()).some((p) => p.name === 'Renamed in place')));
 await o.settle();
 await o.page.locator('.rim button', { hasText: 'Remove' }).click();
 await o.page.locator('.over .edit button.danger').click();
-ok('and removed after a question', await poll(async () => !(await outside.perspective.all()).some((p) => p.uuid === made)));
+ok('and removed after a question', await poll(async () => !(await outside.perspective.all()).some((p) => p.uuid === uuidOf(made))));
 
 ok('no errors in the pages', [...a.errors, ...b.errors, ...c.errors, ...u.errors, ...o.errors].length === 0, [...a.errors, ...b.errors, ...c.errors, ...o.errors]);
 const named = {};

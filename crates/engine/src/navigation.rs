@@ -16,7 +16,8 @@ pub struct Navigation {
 
 impl Navigation {
     pub fn new(space: &str) -> Self {
-        Self { base: format!("/space/{space}"), segments: vec![], params: IndexMap::new(), views: Vec::<Value>::new().into() }
+        // The name of a source may have parts of its own: here it is one step.
+        Self { base: format!("/space/{}", space.replace('/', "%2F")), segments: vec![], params: IndexMap::new(), views: Vec::<Value>::new().into() }
     }
 
     pub fn path(&self) -> String {

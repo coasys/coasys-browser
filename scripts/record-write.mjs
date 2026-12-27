@@ -1,8 +1,8 @@
 /** A recording of writing, talking and calling, over the world of `world-write.mjs`: node scripts/record-write.mjs <out.webm> */
 import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { launch, person } from './lib.mjs';
+import { launch, person, sourceOf } from './lib.mjs';
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
-const D = world.spaces.declared.uuid;
+const D = sourceOf(world, world.spaces.declared.uuid);
 const dir = mkdtempSync('/tmp/cb-video-');
 const browser = await launch();
 const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, recordVideo: { dir, size: { width: 1600, height: 900 } } });

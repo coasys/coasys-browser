@@ -415,3 +415,12 @@ fn who_was_away_for_long_looks_at_everything_again() {
     page.apply(&s.flush());
     assert_eq!(page.text(0), "[[[1 things] [Hand] [Drill 4999 lent]]]");
 }
+
+#[test]
+fn the_name_of_a_source_is_one_step_of_an_address() {
+    let mut nav = engine::Navigation::new("127.0.0.1:12000/uuid");
+    let base = nav.path();
+    nav.go(&format!("{base}/desk?of=x"));
+    assert_eq!((nav.segments.clone(), nav.path()), (vec!["desk".to_string()], format!("{base}/desk")));
+    assert_eq!(base.split('/').count(), 3);
+}

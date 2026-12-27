@@ -17,16 +17,18 @@ function hostOf(view: string, source: string): string {
   if (SOURCES.includes(source)) return file(`host/${source}`, '');
   const space = open(source, '');
   const q = JSON.stringify;
+  // As the engine writes it in an address: one step.
+  const here = source.replaceAll('/', '%2F');
   const did = q((space && textOf(space, 'ME')) ?? '');
   const me = `ENTRY ( NAME did, VALUE ${did} ), ENTRY ( NAME name, VALUE "You" )`;
   const like = file(`host/${view.replace('ported/', '')}`, '');
   const at = like.indexOf('  VIEW_NAV\n');
   return `HOST
-  PROFILE currentDataset ( VALUE ${q(source)} )
+  PROFILE currentDataset ( VALUE ${q(here)} )
   PROFILE me ( ${me} )
   PROFILE identity ( ENTRY ( NAME ownDids, LIST ( VALUE ${did} ) ), ENTRY ( NAME memberDids, LIST ( VALUE ${did} ) ), ENTRY ( NAME profiles, LIST ( OBJECT ( ${me} ) ) ) )
   PROFILE spaceSettings ( ENTRY ( NAME currentSpace, OBJECT ( ENTRY ( NAME name, VALUE ${q((space && textOf(space, 'NAME')) ?? '')} ) ) ) )
-${at < 0 ? '' : like.slice(at).replace(/"\/space\/[\w-]+\//g, `"/space/${source}/`)}`;
+${at < 0 ? '' : like.slice(at).replace(/"\/space\/[\w-]+\//g, `"/space/${here}/`)}`;
 }
 
 export function mount(levels: Levels, themes: Map<string, unknown>, id: string, el: HTMLElement): Content {

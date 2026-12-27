@@ -76,6 +76,9 @@ local executor, idle priority, 27 Dec 2026):
 again. For a node without an identity: `#ad4m=http://127.0.0.1:12000&token=…` after the address. It is taken out of the address
 bar at once, and the page asks before it connects: whoever made the link chose the node.
 
+A source is called `<executor>/<uuid>`, and the executor itself `<executor>/node`, where the executor is its address: `127.0.0.1:12000`.
+These are names for this page. What is kept or sent to others has to go by the `ADDRESS` of the space.
+
 What a session may do is decided by its token, at the executor: one that looks only was given no right to write. In the page the
 reads go over a socket that lets nothing else through (`reader.ts`), and writes over the node's own line, only from `act`. That
 keeps the page's own code honest, and binds nobody else.
@@ -130,7 +133,7 @@ it scrolls what is under it, and Ctrl+wheel or a pinch still moves the camera.
 ## Check and measure
 
     cargo test; node scripts/units.mjs
-    scripts/serve.sh; node scripts/check.mjs; scripts/serve.sh stop
+    scripts/serve.sh; node scripts/check.mjs; scripts/serve.sh stop      # serves the build for the checks
     node scripts/measure.mjs --rounds=2 "--case=5 live=live=5&tick=250"
     node scripts/treecost.mjs
 

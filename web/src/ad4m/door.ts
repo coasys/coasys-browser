@@ -18,9 +18,9 @@ import { NodeSource } from '../node/source';
 import { CHECKS } from '../build';
 import { renewed } from './connectClient';
 import { readAddress } from './reader';
-import { Ad4mSpaces } from './spaces';
+import { Ad4mSpaces, sourceOf } from './spaces';
 
-/** The executor itself, as a source beside its spaces. `?node=all` and `?closed=1` in the address choose what it shows. */
+/** The executor itself, as a source beside its spaces: `<executor>/node`. `?node=all` and `?closed=1` in the address choose what it shows. */
 const NODE = 'node';
 const KEEP = 'ad4m';
 /** Which of the two was asked for, for a sign-in that left the page and comes back to it. */
@@ -94,7 +94,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     await use(undefined);
     old?.close();
     node?.close();
-    if (node) dropPort(NODE);
+    if (node) dropPort(sourceOf(node.rpc.url, NODE));
     node = undefined;
     // Ends it at the executor too.
     await by?.disconnect();
@@ -104,8 +104,9 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     let ready = false;
     // The node first: records are written over its line.
     const q = new URLSearchParams(location.search);
-    const beside = await NodeSource.open(url, token, () => pokeAll(NODE), { all: q.get('node') === 'all', closed: q.has('closed') }).catch((e) => (console.warn('node', e), undefined));
-    const here = () => use(spaces, node ? [NODE] : [], node && `${NODE}|${SPACES}`);
+    const itself = sourceOf(url, NODE);
+    const beside = await NodeSource.open(url, token, () => pokeAll(itself), { all: q.get('node') === 'all', closed: q.has('closed') }).catch((e) => (console.warn('node', e), undefined));
+    const here = () => use(spaces, node ? [itself] : [], node && `${itself}|${SPACES}`);
     const now = await Ad4mSpaces.open(url, token, () => {
       if (!ready || spaces !== now) return;
       show();
@@ -115,7 +116,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       throw e;
     });
     node = beside;
-    if (node) addPort(NODE, node);
+    if (node) addPort(itself, node);
     ready = true;
     spaces = now;
     await here();

@@ -1,10 +1,18 @@
-/** Every perspective of one executor, each a source of its own under its uuid. */
+/**
+ * Every perspective of one executor, each a source of its own. A uuid is a name on one executor only, so a source is
+ * called `<executor>/<uuid>`. That is a name for this page: another machine has the same neighbourhood under another
+ * one. What is to be kept or sent goes by the shared address, the `ADDRESS` of the space.
+ */
 import { addPort, dropPort, pokeAll } from '../engine';
 import type { Writer } from '../node/source';
 import type { MediaSession } from '../call';
 import { joinMedia } from './media';
 import { connect, type Reader } from './reader';
 import { Ad4mSpace } from './space';
+
+/** What an executor is called in the names of its sources: where it is. */
+export const executorOf = (url: string): string => new URL(url).host;
+export const sourceOf = (url: string, name: string): string => `${executorOf(url)}/${name}`;
 
 export class Ad4mSpaces {
   private spaces = new Map<string, Ad4mSpace>();
@@ -19,16 +27,16 @@ export class Ad4mSpaces {
       for (const [uuid, space] of all.spaces)
         if (!now.has(uuid)) {
           space.dispose();
-          dropPort(uuid);
+          dropPort(sourceOf(all.url, uuid));
           all.spaces.delete(uuid);
         }
       for (const handle of list) {
         const had = all.spaces.get(handle.uuid);
         if (had) had.handle = handle;
         else {
-          const space = new Ad4mSpace(all.reader, handle, () => pokeAll(handle.uuid), writer);
+          const space = new Ad4mSpace(all.reader, handle, () => pokeAll(sourceOf(url, handle.uuid)), writer);
           all.spaces.set(handle.uuid, space);
-          addPort(handle.uuid, space);
+          addPort(sourceOf(url, handle.uuid), space);
         }
       }
       changed();
@@ -37,7 +45,8 @@ export class Ad4mSpaces {
   }
 
   /** The sound and pictures of a call in one of them. */
-  media(uuid: string, room: string, carries: string[], own: MediaStream): Promise<MediaSession> {
+  media(source: string, room: string, carries: string[], own: MediaStream): Promise<MediaSession> {
+    const uuid = source.slice(executorOf(this.url).length + 1);
     return joinMedia({ url: this.url, token: this.token }, uuid, this.spaces.get(uuid)?.handle.sharedUrl ?? '', room, carries.includes('relay'), own);
   }
   renew(token: string): void {
@@ -46,13 +55,13 @@ export class Ad4mSpaces {
   }
   /** The names of the sources they are. */
   sources(): string[] {
-    return [...this.spaces.keys()];
+    return [...this.spaces.keys()].map((uuid) => sourceOf(this.url, uuid));
   }
 
   close(): void {
     for (const [uuid, space] of this.spaces) {
       space.dispose();
-      dropPort(uuid);
+      dropPort(sourceOf(this.url, uuid));
     }
     this.spaces.clear();
     this.reader.close();

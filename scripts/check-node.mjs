@@ -12,6 +12,8 @@ const { chromium } = require('playwright');
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
+/** What the page calls this node. */
+const N = `${new URL(world.url).host}/node`;
 const base = `http://127.0.0.1:${process.env.PORT ?? 4177}`;
 
 /** The executor seen from outside the page. */
@@ -39,14 +41,14 @@ async function open(token, query = '') {
   page.on('websocket', (ws) => ws.on('framesent', (f) => { try { const t = JSON.parse(f.payload).type; wire[t] = (wire[t] ?? 0) + 1; } catch {} }));
   page.on('dialog', (d) => { asked.push(d.message()); void (page.answer === false ? d.dismiss() : d.accept()); });
   await page.goto(`${base}/?${query}#ad4m=${world.url}&token=${token}`);
-  await page.waitForFunction(() => window.browser?.world.links('home').some((l) => l.child === 'node|'), null, { timeout: 20000 });
+  await page.waitForFunction(() => window.browser?.world.links('home').some((l) => l.child.endsWith('/node|')), null, { timeout: 20000 });
   const settle = async (ms = 500) => { await page.waitForFunction(() => window.browser?.plane.settled(), null, { timeout: 60000 }); await page.waitForTimeout(ms); };
   await settle(800);
   return {
     page, errors, wire, asked, settle,
     go: async (...ids) => { await page.evaluate((p) => window.browser.plane.go(['home', ...p]), ids); await settle(); },
     mode: async (m) => { await page.evaluate((m) => { const { world, plane } = window.browser; world.setMode(plane.current, m); plane.refresh(); }, m); await settle(700); },
-    tree: (address) => page.evaluate((a) => window.browser.engine.open('node', a) ?? '', address),
+    tree: (address) => page.evaluate(([n, a]) => window.browser.engine.open(n, a) ?? '', [N, address]),
     links: (id) => page.evaluate((i) => window.browser.world.links(i).map((l) => l.child), id),
     text: async () => (await page.locator('.frame.current .rect').innerText()).replace(/\s+/g, ' '),
     shot: async (name) => shots && page.screenshot({ path: `${shots}/${name}.png` }),
@@ -67,21 +69,21 @@ const actions = (tree, word = 'ACTION') => [...tree.matchAll(new RegExp(`^ {4}${
 // ---- the operator ----
 
 const op = await open(world.admin);
-ok('level 0 holds "This node" beside the spaces', (await op.links('home')).includes('node|'));
+ok('level 0 holds "This node" beside the spaces', (await op.links('home')).includes(`${N}|`));
 await op.shot('01-level-0');
-await op.go('node|');
+await op.go(`${N}|`);
 const all = groups(await op.tree(''));
 ok('the operator sees every group of the node', ['Perspective', 'Language', 'App', 'Agent', 'Runtime', 'Settings', 'Session'].every((g) => all.includes(g)), all);
 await op.shot('02-node-data-operator');
 await op.mode('view');
 await op.shot('03-node-view-operator');
-await op.go('node|', 'node|Language');
+await op.go(`${N}|`, `${N}|Language`);
 await op.shot('04-languages');
-await op.go('node|', 'node|Runtime', 'node|Runtime%2F-');
+await op.go(`${N}|`, `${N}|Runtime`, `${N}|Runtime%2F-`);
 await op.mode('view');
 ok('runtime info is a record with the executor\'s fields', /ad4mExecutorVersion/.test(await op.text()), await op.text());
 await op.shot('05-runtime-info');
-await op.go('node|', 'node|Agent', 'node|Agent%2F-');
+await op.go(`${N}|`, `${N}|Agent`, `${N}|Agent%2F-`);
 await op.mode('view');
 ok('the agent offers lock and unlock, each with a secret field', (await op.page.locator('.frame.current we-input[type="password"]').count()) === 2);
 await op.shot('06-agent-status');
@@ -89,7 +91,7 @@ await op.shot('06-agent-status');
 // ---- one write, from the CAN tree ----
 
 const NAME = `Made in the browser ${Date.now() % 100000}`;
-await op.go('node|', 'node|Perspective');
+await op.go(`${N}|`, `${N}|Perspective`);
 await op.mode('view');
 ok('the collection offers create and join', String(actions(await op.tree('Perspective'))) === 'create,join', actions(await op.tree('Perspective')));
 await op.shot('07-perspectives-form');
@@ -97,12 +99,12 @@ await op.send('create', {});
 ok('an empty form is refused before anything is sent', !(await names()).includes('') && !op.wire['perspective.create']);
 await op.send('create', { name: NAME });
 ok('create: the executor has the new perspective', await op.until(() => true) && (await (async () => { for (let i = 0; i < 40; i++) { if ((await names()).includes(NAME)) return true; await new Promise((r) => setTimeout(r, 100)); } return false; })()));
-ok('create: the page lists it without being asked', await op.until((n) => window.browser.engine.open('node', 'Perspective').includes(n), NAME));
+ok('create: the page lists it without being asked', await op.until(([s, n]) => window.browser.engine.open(s, 'Perspective').includes(n), [N, NAME]));
 ok('create: it is a circle at level 0 too', await op.until((n) => window.browser.world.links('home').some((l) => window.browser.world.label(l.child).name === n), NAME));
 await op.settle();
 await op.shot('08-created');
 const uuid = (await outside.call('perspective.all')).find((p) => p.name === NAME).uuid;
-await op.go('node|', 'node|Perspective', `node|Perspective%2F${uuid}`);
+await op.go(`${N}|`, `${N}|Perspective`, `${N}|Perspective%2F${uuid}`);
 await op.mode('view');
 ok('the record offers rename and remove', String(actions(await op.tree(`Perspective/${uuid}`))) === 'rename,remove');
 await op.shot('09-record-form');
@@ -118,9 +120,9 @@ ok('remove asks first, and "no" sends nothing', op.asked.length === 1 && /Remove
 op.page.answer = true;
 await op.send('remove');
 ok('remove: the executor no longer has it', await (async () => { for (let i = 0; i < 40; i++) { if (!(await names()).includes(`${NAME}, renamed`)) return true; await new Promise((r) => setTimeout(r, 100)); } return false; })());
-ok('remove: it is gone from the node\'s list', await op.until((u) => !window.browser.engine.open('node', 'Perspective').includes(`RECORD Perspective/${u}`), uuid), (await op.tree('Perspective')).split('\n').filter((l) => l.includes(uuid)));
-ok('remove: its circle is gone from level 0', await op.until((u) => !window.browser.world.links('home').some((l) => l.child.startsWith(u)), uuid), await op.links('home'));
-await op.go('node|', 'node|Perspective');
+ok('remove: it is gone from the node\'s list', await op.until(([s, u]) => !window.browser.engine.open(s, 'Perspective').includes(`RECORD Perspective/${u}`), [N, uuid]), (await op.tree('Perspective')).split('\n').filter((l) => l.includes(uuid)));
+ok('remove: its circle is gone from level 0', await op.until((u) => !window.browser.world.links('home').some((l) => l.child.includes(u)), uuid), await op.links('home'));
+await op.go(`${N}|`, `${N}|Perspective`);
 await op.mode('view');
 await op.send('join', { url: 'neighbourhood://not-a-real-one' });
 ok('a refusal by the executor is shown where the action was', await op.until(() => document.querySelector('.frame.current [data-last="refused"]')), await op.text());
@@ -129,12 +131,12 @@ await op.shot('11-refused');
 
 // ---- lock and unlock, through the same forms. The passphrase is the one `ad4m-world.mjs` made the agent with. ----
 
-await op.go('node|', 'node|Agent', 'node|Agent%2F-');
+await op.go(`${N}|`, `${N}|Agent`, `${N}|Agent%2F-`);
 await op.mode('view');
 op.page.answer = true;
 await op.send('lock', { passphrase: 'throwaway' });
 ok('lock: the executor says it is locked', await (async () => { for (let i = 0; i < 40; i++) { if ((await outside.call('agent.isLocked')) === true) return true; await new Promise((r) => setTimeout(r, 100)); } return false; })());
-ok('lock: the agent\'s record follows, by the event', await op.until(() => /isUnlocked false/.test(window.browser.engine.open('node', 'Agent/-'))));
+ok('lock: the agent\'s record follows, by the event', await op.until((s) => /isUnlocked false/.test(window.browser.engine.open(s, 'Agent/-')), N));
 ok('lock: the passphrase is not kept in the form', (await op.page.locator('.frame.current [data-action="lock"] we-input').evaluate((e) => e.value)) === '');
 const whileLocked = await op.page.evaluate(() => window.node.rpc.call('perspective.all').then((l) => `${l.length} perspectives`, (e) => `refused ${e.code}`));
 console.log(`     while locked, the page's open socket still reads: ${whileLocked}`);
@@ -142,7 +144,7 @@ await op.settle();
 await op.shot('17-locked');
 await op.send('unlock', { passphrase: 'throwaway' });
 ok('unlock: the executor says it is unlocked', await (async () => { for (let i = 0; i < 100; i++) { if ((await outside.call('agent.isLocked')) === false) return true; await new Promise((r) => setTimeout(r, 100)); } return false; })());
-ok('unlock: the agent\'s record follows', await op.until(() => /isUnlocked true/.test(window.browser.engine.open('node', 'Agent/-'))));
+ok('unlock: the agent\'s record follows', await op.until((s) => /isUnlocked true/.test(window.browser.engine.open(s, 'Agent/-')), N));
 await op.settle();
 await op.shot('18-unlocked');
 ok('no errors in the page (operator)', op.errors.length === 0, op.errors);
@@ -153,16 +155,16 @@ await op.page.close();
 // ---- a grant with two capabilities: agent READ, perspective READ and SUBSCRIBE ----
 
 const few = await open(world.token);
-await few.go('node|');
+await few.go(`${N}|`);
 const some = groups(await few.tree(''));
 ok('the grant sees only what it may read: no languages, no settings', String(some) === 'Perspective,App,Agent,Runtime,Session', some);
 ok('a group it may not read is absent, not an empty one', (await few.tree('Settings')) === '' && (await few.tree('Language')) === '');
 await few.shot('12-node-data-grant');
 ok('the grant gets no action: no CAN on the collection or on a record', actions(await few.tree('Perspective')).length === 0 && !/CAN/.test(await few.tree('Perspective')));
-await few.go('node|', 'node|Runtime', 'node|Runtime%2F-');
+await few.go(`${N}|`, `${N}|Runtime`, `${N}|Runtime%2F-`);
 await few.mode('view');
 ok('runtime info is public: the grant reads it', /ad4mExecutorVersion/.test(await few.text()));
-const forced = await few.page.evaluate(() => window.browser.engine.act('node', 'EMIT ( OP act ( ARG Perspective, ARG create, ARG ( OBJECT ( ENTRY ( NAME name, VALUE "forced" ) ) ) ) )'));
+const forced = await few.page.evaluate((s) => window.browser.engine.act(s, 'EMIT ( OP act ( ARG Perspective, ARG create, ARG ( OBJECT ( ENTRY ( NAME name, VALUE "forced" ) ) ) ) )'), N);
 ok('an action the tree did not offer is refused before the socket', /REFUSAL/.test(forced) && !few.wire['perspective.create'] && !(await names()).includes('forced'), forced);
 ok('the grant\'s forecast matched the executor on every read', (await few.page.evaluate(() => window.node.misses)).length === 0);
 ok('no errors in the page (grant)', few.errors.length === 0, few.errors);
@@ -172,12 +174,12 @@ await few.page.close();
 // ---- the same grant, asking also for what is closed ----
 
 const shown = await open(world.token, 'closed=1');
-await shown.go('node|');
+await shown.go(`${N}|`);
 const withClosed = await shown.tree('');
 ok('asked for, the closed groups come with their reason', /NAME Settings[\s\S]*?WHAT "only the operator of this node"/.test(withClosed) && /NAME Language[\s\S]*?WHAT "needs language:READ"/.test(withClosed), withClosed.slice(0, 900));
 await shown.settle(1500);
 await shown.shot('13-node-data-grant-closed');
-await shown.go('node|', 'node|Perspective');
+await shown.go(`${N}|`, `${N}|Perspective`);
 await shown.mode('view');
 ok('closed actions are shown, shut, with the reason', String(actions(await shown.tree('Perspective'), 'CLOSED')) === 'create,join' && /needs perspective:CREATE/.test(await shown.text()), await shown.text());
 await shown.shot('14-closed-actions');
@@ -187,10 +189,10 @@ await shown.page.close();
 
 const raw = await open(world.admin, 'node=all');
 const one = (await outside.call('perspective.all'))[0].uuid;
-await raw.go('node|', 'node|Perspective', `node|Perspective%2F${one}`);
+await raw.go(`${N}|`, `${N}|Perspective`, `${N}|Perspective%2F${one}`);
 await raw.mode('view');
 const every = actions(await raw.tree(`Perspective/${one}`));
-const shutToo = await raw.page.evaluate((a) => window.browser.engine.open('node', a), `Perspective/${one}`);
+const shutToo = await raw.page.evaluate(([s, a]) => window.browser.engine.open(s, a), [N, `Perspective/${one}`]);
 console.log(`     without an overlay a perspective offers ${every.length} actions with ${(shutToo.match(/^ +PARAM$/gm) ?? []).length} fields, ${(shutToo.match(/TYPE json/g) ?? []).length} of them raw JSON`);
 ok('with no overlay every write of the map on a perspective is a form', every.length > 20, every.length);
 await raw.shot('15-all-generated');

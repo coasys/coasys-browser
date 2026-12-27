@@ -5,7 +5,7 @@
  *
  *   AD4M_TOOLS=… AD4M_SITE=… AD4M_WORLD=/empty/folder PORT=4179 node scripts/check-door.mjs [folder for pictures]
  */
-import { base, counter, launch, person, poll } from './lib.mjs';
+import { base, counter, launch, person, poll, sourceOf } from './lib.mjs';
 import { identityWorld } from './identity-world.mjs';
 const { ok, end } = counter();
 const id = await identityWorld();
@@ -43,13 +43,13 @@ await p.page.locator('.ad4m button[name=read]').click();
 ok('who says no there is told here', await p.until(() => document.querySelector('.ad4m output').textContent === 'You said no'), await p.page.locator('.ad4m output').textContent());
 agrees = true;
 await p.page.locator('.ad4m button[name=read]').click();
-const inside = () => p.until(() => window.node?.caller && window.browser.world.links('home').some((l) => l.child === 'node|'), null, 15000);
+const inside = () => p.until(() => window.node?.caller && window.browser.world.links('home').some((l) => l.child.endsWith('/node|')), null, 15000);
 ok('to look only: connected', await inside(), await p.page.locator('.ad4m output').textContent());
 ok('it asked for reading and nothing else', cans(asked.at(-1)) === 'agent:READ perspective:READ+SUBSCRIBE', asked.at(-1));
-const circle = `${world.spaces.circle.uuid}|`;
+const circle = `${sourceOf(world, world.spaces.circle.uuid)}|`;
 await p.settle();
 await p.go(circle, `${circle}Poll`);
-ok('nothing can be written with it', !(await p.circles(`${circle}Poll`)).some((c) => c.tone) && /read-only/.test(await p.act(world.spaces.circle.uuid, 'EMIT ( CREATE Poll ( question "x" ) )')));
+ok('nothing can be written with it', !(await p.circles(`${circle}Poll`)).some((c) => c.tone) && /read-only/.test(await p.act(sourceOf(world, world.spaces.circle.uuid), 'EMIT ( CREATE Poll ( question "x" ) )')));
 const token = () => p.page.evaluate(() => window.node?.rpc.token);
 const readToken = await token();
 await p.page.locator('.ad4m .open').click();

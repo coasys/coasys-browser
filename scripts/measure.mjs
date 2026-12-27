@@ -13,6 +13,7 @@
  */
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { sourceOf } from './lib.mjs';
 const { chromium } = createRequire(new URL('../web/package.json', import.meta.url))('playwright');
 
 const args = process.argv.slice(2);
@@ -61,15 +62,15 @@ for (const [name, asked] of cases) {
   await page.waitForTimeout(1500);
   if (world) {
     const [space, group] = place.split('|');
-    const uuid = world.spaces[space]?.uuid;
+    const uuid = world.spaces[space] && sourceOf(world, world.spaces[space].uuid);
     if (uuid) await page.evaluate(([u, g]) => window.browser.plane.go(['home', `${u}|`, ...(g ? [`${u}|${g}`] : [])]), [uuid, group]);
     // The space of a template is shown through it, and entered from the start.
-    if (args.includes('--template')) await page.evaluate((u) => window.browser.plane.go(['home', `${u}|`]).then(() => window.browser.world.setMode(`${u}|`, 'view')).then(() => window.browser.plane.go(['home'])), world.spaces.tools.uuid);
+    if (args.includes('--template')) await page.evaluate((u) => window.browser.plane.go(['home', `${u}|`]).then(() => window.browser.world.setMode(`${u}|`, 'view')).then(() => window.browser.plane.go(['home'])), sourceOf(world, world.spaces.tools.uuid));
     await settle();
     await page.waitForTimeout(1500);
   }
   let targets = await page.evaluate(() => window.browser.world.links(window.browser.plane.current).map((l) => l.child));
-  if (world && !place) targets = targets.filter((t) => Object.values(world.spaces).some((s) => t.startsWith(s.uuid)));
+  if (world && !place) targets = targets.filter((t) => Object.values(world.spaces).some((s) => t.startsWith(sourceOf(world, s.uuid))));
   const cdp = await page.context().newCDPSession(page);
   const events = [];
   cdp.on('Tracing.dataCollected', (e) => events.push(...e.value));

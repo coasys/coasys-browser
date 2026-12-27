@@ -12,7 +12,9 @@ const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'u
 const other = new Ad4mClient(world.url, world.admin);
 const river = await other.perspective.byUUID(world.spaces.river.uuid);
 const tools = await other.perspective.byUUID(world.spaces.tools.uuid);
-const [R, T, C] = [world.spaces.river.uuid, world.spaces.tools.uuid, world.spaces.circle.uuid];
+/** What the page calls them: where the executor is, and the uuid there. */
+const named = (uuid) => `${new URL(world.url).host}/${uuid}`;
+const [R, T, C] = ['river', 'tools', 'circle'].map((n) => named(world.spaces[n].uuid));
 
 const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
@@ -127,17 +129,17 @@ await go();
 const extra = await other.perspective.add('Just made');
 ok('a new space appears', await until(() => window.browser.world.links('home').length === 12));
 await other.perspective.update(extra.uuid, 'Renamed');
-ok('with its new name', await until((i) => window.browser.world.label(i).name === 'Renamed', `${extra.uuid}|`));
+ok('with its new name', await until((i) => window.browser.world.label(i).name === 'Renamed', `${named(extra.uuid)}|`));
 await other.perspective.remove(extra.uuid);
 ok('and goes', await until(() => window.browser.world.links('home').length === 11));
 
 await go(`${R}|`);
-await other.perspective.update(T, 'Elm Road (renamed)');
+await other.perspective.update(world.spaces.tools.uuid, 'Elm Road (renamed)');
 await page.waitForTimeout(400);
 ok('a change in the list of spaces leaves the level one is in', (await links(`${R}|`)).length === 3 && (await at()) === `${R}|`, await links(`${R}|`));
 const short = await other.perspective.add('Short-lived');
-await until((i) => window.browser.world.has(i), `${short.uuid}|`);
-await go(`${short.uuid}|`);
+await until((i) => window.browser.world.has(i), `${named(short.uuid)}|`);
+await go(`${named(short.uuid)}|`);
 await other.perspective.remove(short.uuid);
 ok('one whose space goes ends at the start', await until(() => window.browser.plane.current === 'home'));
 await settle();
@@ -184,7 +186,7 @@ await says('words in any text', R, 'Observation', 'ASK ( TEXT "heron 39", LIMIT 
 await says('the records a list of one names', R, 'Person', 'ASK ( TIE ( NODE <river://observation-3>, LIST seenBy ) )', { count: 2, left: undefined });
 await says('the records whose field names one', R, 'Observation', 'ASK ( TIE ( NODE <river://place-2>, FIELD place ), LIMIT 2 )', { count: 50 });
 await says('what it can not be asked is left, and all is there to do it', R, 'Observation', `ASK ( WHERE ${obj(['title', 'OBJECT ( ENTRY ( NAME startsWith, VALUE Otter ) )'])}, LIMIT 5 )`, { left: 'where', count: 400, partial: undefined });
-const circle = await other.perspective.byUUID(C);
+const circle = await other.perspective.byUUID(world.spaces.circle.uuid);
 for (let i = 0; i < 9; i++) await circle.mutate(Array.from({ length: 100 }, (_, j) => ({ op: 'create', class: 'Vote', id: `circle://more-${i}-${j}`, values: { poll: 'circle://poll-0', by: `did:test:more${i}${j}`, answer: 'yes' } })), { returns: { kind: 'none' } });
 ok('a view over more than it can be given says so', await until(() => /1,000 of 1,140 Vote/.test(document.querySelector('.frame.current .short')?.textContent)), await page.evaluate(() => document.querySelector('.frame.current')?.innerText.slice(-200)));
 

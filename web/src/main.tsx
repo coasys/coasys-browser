@@ -388,10 +388,10 @@ plane.listeners.path.add((path) => {
   greet();
 });
 /** What a new space can begin with, once there is a node that lets one make it. */
-const begin = (line: Rpc) => BEGINNINGS.map(({ from, label, share, kinds: known }) => {
+const begin = (line: Rpc) => BEGINNINGS.map(({ from, label, icon, share, kinds: known }) => {
   const tree = JSON.parse(engine.tree(file(`data/${from}`))) as Tree;
   const kinds = known ?? (part(tree, 'DNA')?.[3] ?? []).filter((s) => s[0] === 'SHAPE').map((s) => textOf(s, 'LABEL') ?? textOf(s, 'NAME'));
-  return { key: from, label, hue: Number(part(tree, 'COLOUR')?.[1] ?? 90), name: label, whatFor: `It begins with ${kinds.slice(0, -1).join(', ')} and ${kinds.at(-1)}. ${share ? 'It is shared: you can invite others.' : 'It is only yours.'}`, make: (name: string) => makeSpace(line, known ? READY[from] : dnaOf(tree), name, Boolean(share)) };
+  return { key: from, label, icon, hue: Number(part(tree, 'COLOUR')?.[1] ?? 90), name: label, whatFor: `It begins with ${kinds.slice(0, -1).join(', ')} and ${kinds.at(-1)}. ${share ? 'It is shared: you can invite others.' : 'It is only yours.'}`, make: (name: string) => makeSpace(line, known ? READY[from] : dnaOf(tree), name, Boolean(share)) };
 });
 if (shown === world)
   document.body.append(

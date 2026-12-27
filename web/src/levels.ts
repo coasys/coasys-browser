@@ -52,7 +52,7 @@ export interface Setting {
   store?: Pick<Storage, 'getItem' | 'setItem'>;
 }
 /** Something a new space can begin with. `make` ends when it is there. */
-export interface Beginning { key: string; label: string; whatFor: string; hue: number; name: string; make(name: string): Promise<void> }
+export interface Beginning { key: string; label: string; whatFor: string; hue: number; icon: string; name: string; make(name: string): Promise<void> }
 /** So many things at once, when nothing is said. */
 export const PAGE = 18;
 const KEEP = 'arrange:';
@@ -338,7 +338,7 @@ export class Levels {
         return { ...it, send: (values) => { const no = it.send(values); if (!no) this.expected = Date.now(); return no; } };
       } }));
       if (make.length && this.beginnings.length) make[0].label = 'Empty place';
-      if (make.length) make.splice(1, 0, ...this.beginnings.map((b, n) => this.beginning(id, b, n)));
+      if (make.length) make.splice(1, 0, ...this.beginnings.map((b) => this.beginning(id, b)));
       return make.length ? { make, say: '', note: [...this.sent].filter(([k, s]) => k.startsWith(`${id}/!make `) && s.refused).map(([, s]) => s.refused).join(' · ') } : undefined;
     }
     const at = this.at(id);
@@ -362,10 +362,10 @@ export class Levels {
     const note = [...this.sent].filter(([k, s]) => k.startsWith(`${id}/!make `) && s.refused).map(([, s]) => s.refused).join(' · ');
     return { note, make, say: make.length ? '' : may ? 'Nothing new can be made here' : 'You can only read here' };
   }
-  private beginning(id: string, b: Beginning, n: number): Kind {
+  private beginning(id: string, b: Beginning): Kind {
     const at = `${id}/!make new ${b.key}`;
     const params: Param[] = [{ name: 'name', label: 'Name', type: 'string', required: true, many: false, secret: false, hint: b.whatFor, of: '', anchor: '', options: [] }];
-    return { key: `new ${b.key}`, label: b.label, whatFor: b.whatFor, hue: b.hue, shape: (n + 1) % 5, ask: () => ({
+    return { key: `new ${b.key}`, label: b.label, whatFor: b.whatFor, hue: b.hue, icon: b.icon, ask: () => ({
       id: at, title: b.label, params, now: { name: b.name }, makes: true, picks: () => undefined,
       send: (values) => {
         this.expected = Date.now();

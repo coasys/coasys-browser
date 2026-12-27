@@ -15,13 +15,15 @@
 import './call.css';
 import { offered, type Offered } from './can';
 import { Devices, type Send } from './devices';
-import { answerTo, engine, mountView, open, page, part, send, textOf, type Tree, watch } from './engine';
+import { answerTo, engine, near, mountView, open, page, part, send, textOf, type Tree, watch } from './engine';
 import { whoIs } from './names';
 import { presentIn } from './present';
 import { provide } from './renderer';
 import type { Place } from './side';
 import { Lobby, looksFirst } from './lobby';
+import { talkAt } from './talk';
 import { Tiles } from './tiles';
+import { type Ears, Transcript } from './transcript';
 import { node } from './tree';
 
 /** What somebody says of their own sound and picture. */
@@ -40,9 +42,12 @@ export type Media = (source: string, room: string, carries: string[], own: Media
 /** After leaving: so long it is looked whether anybody is left, and so long it has to be nobody. */
 const LOOK = 60_000;
 const EMPTY = 6000;
+const AROUND = 'around:';
+/** So many of the last lines stand under a call. All of them are at its record. */
+const LINES = 6;
 
 interface Here { place: Place; action: Offered; carries: string[]; words: { started: string; ended: string; present: string }; live?: Tree }
-type In = Here & { id: string; way: string[]; own: Devices; session?: MediaSession; note: string; view: ReturnType<typeof mountView>; stop: () => void };
+type In = Here & { id: string; way: string[]; own: Devices; session?: MediaSession; note: string; said: Transcript; view: ReturnType<typeof mountView>; stop: () => void };
 
 export class Calls {
   readonly el = document.createElement('div');
@@ -60,8 +65,8 @@ export class Calls {
   }
   private in?: In;
   /** The one I am in, and the way to where it is, for those who look from elsewhere. */
-  get where(): { source: string; id: string; path: string[] } | undefined {
-    return this.in && { source: this.in.place.source, id: this.in.id, path: this.in.way };
+  get where(): { source: string; id: string; path: string[]; note?: string } | undefined {
+    return this.in && { source: this.in.place.source, id: this.in.id, path: this.in.way, note: this.in.said.note };
   }
   private starting = false;
   /** A start nobody knows the end of, by its place: tried again it is the same call, and not a second one. */
@@ -69,7 +74,7 @@ export class Calls {
   why = '';
 
   /** `refused`: a call that was not to be, with the reason. */
-  constructor(private media: Media, private changed: () => void, private refused: (why: string) => void) {
+  constructor(private media: Media, private ears: Ears, private changed: () => void, private refused: (why: string) => void, private go: { setup(): void; to(source: string, address: string): void }) {
     this.el.className = 'call';
     this.el.hidden = true;
     provide('CallMedia', () => this.tiles.el);
@@ -161,6 +166,11 @@ export class Calls {
     const view = mountView(this.el, 'call', source, '', '', {
       'call.leave': () => void this.leave(),
       'call.again': () => void this.again(),
+      'call.write': () => (now.said.flip(!now.said.shared?.on, me!), this.changed()),
+      'call.me': () => now.said.leaveOut(now.said.own !== 'out'),
+      'call.tryModel': () => now.said.again(),
+      'call.setup': () => this.go.setup(),
+      'call.lines': () => this.go.to(source, id),
       'call.size': (size: unknown) => this.grow(size === 'small' || size === 'large' ? size : 'middle'),
       'call.mic': () => void own.mic(!['on', 'muting'].includes(own.state.mic)),
       'call.camera': () => void own.camera(own.state.camera !== 'on'),
@@ -168,12 +178,15 @@ export class Calls {
       'call.useMic': (id: unknown) => typeof id === 'string' && id && id !== own.state.micId && void own.choose('audio', id),
       'call.useCamera': (id: unknown) => typeof id === 'string' && id && id !== own.state.cameraId && void own.choose('video', id),
     });
-    const now: In = { ...here, way, place: { ...here.place, name }, id, own, note: '', view, stop: watch(source, () => this.fill()) };
+    const said = new Transcript(this.ears, (text) => this.line_(source, id, text), () => (this.fill(), this.changed()));
+    const hears = near(source, () => this.others(now));
+    const now: In = { ...here, way, said, place: { ...here.place, name }, id, own, note: '', view, stop: ((off) => () => (off(), hears()))(watch(source, () => this.fill())) };
     this.in = now;
     this.had.clear();
     this.grow('middle');
     view.setLive(true);
     this.el.hidden = false;
+    this.others(now);
     this.fill();
     this.changed();
     await this.line(now);
@@ -182,6 +195,34 @@ export class Calls {
     this.told();
   }
 
+  /** What the others in it say of the transcript. */
+  private others(now?: In): void {
+    if (!now || this.in !== now) return;
+    for (const w of open(now.place.source, AROUND)?.[3] ?? []) {
+      const call = part(w, 'CALL');
+      if (call?.[1] === now.id) now.said.hear(textOf(call, 'NOTE'));
+    }
+  }
+  /** Where the lines of a call are written: an action of its record that adds a message. */
+  private talk(source: string, id: string) {
+    const call = open(source, id);
+    return call ? talkAt(call, engine.fits('chat')).lines[0] : undefined;
+  }
+  /** One line of mine, kept as a record of the call. */
+  private async line_(source: string, id: string, text: string): Promise<boolean> {
+    const line = this.talk(source, id);
+    if (!line) return false;
+    // That somebody said it and did not type it, where a line can tell.
+    const how = line.action.params.find((p) => p.anchor.endsWith('.source') && p.options.some((o) => o.value === 'spoken'));
+    const answer = send(source, id, line.action.name, { [line.text.name]: text, ...(how ? { [how.name]: 'spoken' } : {}) });
+    return (await answerTo(source, answer))?.state === 'done';
+  }
+  private lines(at: In): { id: string; who: string; text: string }[] {
+    const { source, me } = at.place;
+    const line = this.talk(source, at.id);
+    const group = line && open(source, line.action.into, page(0, LINES));
+    return (group?.[3] ?? []).filter((r) => r[0] === 'RECORD').map((r) => ({ id: String(r[1]), who: whoIs(textOf(r, 'BY') ?? '', (d) => open(source, d), me), text: textOf(r, line!.text.name) ?? '' })).reverse();
+  }
   /** The line of a call for sound and pictures. */
   private async line(now: In): Promise<void> {
     try {
@@ -230,6 +271,7 @@ export class Calls {
     if (!at) return;
     this.in = undefined;
     at.stop();
+    at.said.end();
     at.view.dispose();
     this.tiles.clear();
     this.el.hidden = true;
@@ -282,6 +324,19 @@ export class Calls {
     this.fill();
   }
 
+  /** The transcript, in words. */
+  private written(at: In, person: (did: string) => { name: string }): Record<string, unknown> {
+    const { said, place } = at;
+    const on = Boolean(said.shared?.on);
+    const can = Boolean(this.talk(place.source, at.id));
+    const me = { off: '', starting: 'Getting ready…', listening: said.busy ? 'Writing down what you said…' : at.own.voice ? 'You are heard' : 'You are muted: nothing of you is written', speaking: '', writing: '', muted: '', out: 'You are left out: nothing of you is written', 'no-model': '', failed: '' }[said.own];
+    return {
+      writes: can, writing: on, mine: said.own === 'out', me, trouble: said.why, model: said.own === 'no-model', failed: said.own === 'failed',
+      switched: said.shared ? `${said.shared.by === place.me ? 'You' : person(said.shared.by).name} switched it ${on ? 'on' : 'off'}` : '',
+      lines: can ? this.lines(at) : [], now: said.heard,
+    };
+  }
+
   private fill(): void {
     const at = this.in;
     if (!at) return;
@@ -294,6 +349,7 @@ export class Calls {
     const person = (did: string) => ({ did, name: whoIs(did, (d) => open(source, d), me), picture: textOf(open(source, did) ?? node(''), 'PICTURE') });
     const { state } = at.own;
     const signals = at.carries.includes('signals');
+    at.said.sound(at.own.voice);
     this.tiles.show([
       { id: 'own', ...person(me!), stream: at.own.stream, says: { muted: ['muted', 'none'].includes(state.mic), camera: state.camera === 'on', screen: state.screen }, own: true },
       ...others.map((o) => { if (o.up) this.had.add(o.id); return { id: o.id, ...person(o.who), stream: o.stream, says: o.says, ...(o.up ? {} : { waiting: this.had.has(o.id) ? 'the line is being repaired' : 'connecting' }) }; }),
@@ -301,6 +357,7 @@ export class Calls {
     ]);
     at.view.session.provide('call', {
       ...state,
+      ...this.written(at, person),
       place: at.place.name, size: this.size, broken: Boolean(at.session?.over() || (at.note && !this.joining)), by: at.carries.includes('relay') ? 'By this node, which everybody is at' : 'From person to person', present: present.map((d) => person(d).name),
       note: at.session?.over() || at.note || state.note || (textOf(call ?? node(''), at.words.ended) ? 'Somebody ended this call. You are still connected.' : ''),
       // By the list alone somebody can be in it who is not.

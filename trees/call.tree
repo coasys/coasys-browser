@@ -97,6 +97,91 @@ VIEW
             PROP ( NAME value, VALUE <call/cameraId> )
             ON ( EVENT change )
               DO ( CALL ( PROFILE call, NAME useCamera, ARGS ( ARG <event/detail> ) ) )
+      # What is said, written down. One switch for all who are in the call.
+      IF
+        TEST ( EXPR "call.writes" )
+        THEN
+          we:Column
+            PROP ( NAME gap, VALUE "200" )
+            PROP ( NAME data-written, VALUE true )
+            we:Row
+              PROP ( NAME gap, VALUE "200" )
+              PROP ( NAME ay, VALUE "center" )
+              PROP ( NAME wrap, VALUE true )
+              we:button
+                PROP ( NAME size, VALUE "sm" )
+                PROP ( NAME variant, EXPR "call.writing ? 'solid' : 'soft'" )
+                PROP ( NAME pressed, EXPR "call.writing" )
+                PROP ( NAME data-do, VALUE "write" )
+                PROP ( NAME title, VALUE "For everybody in this call. Each one's own node writes down what they say, and it is kept with the call." )
+                ON ( EVENT click )
+                  DO ( CALL ( PROFILE call, NAME write ) )
+                we:icon ( PROP ( NAME name, VALUE "closed-captioning" ) )
+                we:text ( TEXT ( EXPR "call.writing ? 'Transcript on' : 'Transcript'" ) )
+              IF
+                TEST ( EXPR "call.writing" )
+                THEN
+                  we:button
+                    PROP ( NAME size, VALUE "sm" )
+                    PROP ( NAME variant, VALUE "bare" )
+                    PROP ( NAME data-do, VALUE "me" )
+                    ON ( EVENT click )
+                      DO ( CALL ( PROFILE call, NAME me ) )
+                    TEXT ( EXPR "call.mine ? 'Write me down too' : 'Not me'" )
+              IF
+                TEST ( EXPR "count(call.lines) > 0" )
+                THEN
+                  we:button
+                    PROP ( NAME size, VALUE "sm" )
+                    PROP ( NAME variant, VALUE "bare" )
+                    PROP ( NAME data-do, VALUE "lines" )
+                    ON ( EVENT click )
+                      DO ( CALL ( PROFILE call, NAME lines ) )
+                    TEXT "Open it"
+            IF
+              TEST ( EXPR "call.switched" )
+              THEN
+                we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-switched, VALUE true ), TEXT ( EXPR "join([call.switched, call.me], '. ')" ) )
+            IF
+              TEST ( EXPR "call.trouble" )
+              THEN
+                we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "danger-text" ), PROP ( NAME data-trouble, VALUE true ), TEXT ( EXPR "call.model ? `${call.trouble} What you say is not written down. What the others say is.` : call.trouble" ) )
+            IF
+              TEST ( EXPR "call.model || call.failed" )
+              THEN
+                we:Row
+                  PROP ( NAME gap, VALUE "200" )
+                  IF
+                    TEST ( EXPR "call.model" )
+                    THEN
+                      we:button
+                        PROP ( NAME size, VALUE "sm" )
+                        PROP ( NAME data-do, VALUE "setup" )
+                        ON ( EVENT click )
+                          DO ( CALL ( PROFILE call, NAME setup ) )
+                        TEXT "Set up a speech model"
+                  we:button
+                    PROP ( NAME size, VALUE "sm" )
+                    PROP ( NAME variant, VALUE "bare" )
+                    PROP ( NAME data-do, VALUE "tryModel" )
+                    ON ( EVENT click )
+                      DO ( CALL ( PROFILE call, NAME tryModel ) )
+                    TEXT "Try again"
+            we:Column
+              PROP ( NAME gap, VALUE "100" )
+              PROP ( NAME data-lines, VALUE true )
+              EACH
+                ITEMS <call/lines>
+                AS line
+                KEY <line/id>
+                we:text
+                  PROP ( NAME styles, OBJECT ( ENTRY ( NAME overflow-wrap, VALUE "anywhere" ) ) )
+                  PROP ( NAME data-line, VALUE <line/id> )
+                  TEXT ( EXPR "`${line.who}: ${line.text}`" )
+              IF
+                TEST ( EXPR "call.now" )
+                THEN
+                  we:text ( PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-now, VALUE true ), TEXT ( EXPR "`You: ${call.now} …`" ) )
       we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-who, VALUE true ), TEXT ( EXPR "`In the call: ${join(call.present, ', ')}`" ) )
       IF
         TEST ( EXPR "call.list" )

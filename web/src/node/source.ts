@@ -14,7 +14,7 @@ import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
 import { may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
-import { type ActionMeta, AIR, CALLS, CARRIES, type FieldMeta, NODE, NOUNS, type NounMeta, PEOPLE, RENAME, STEP, WRITE } from './description';
+import { type ActionMeta, AIR, CALLS, SPEECH, CARRIES, type FieldMeta, NODE, NOUNS, type NounMeta, PEOPLE, RENAME, STEP, WRITE } from './description';
 import { Rpc, type RpcError } from './rpc';
 
 interface Field { name: string; type: string; optional?: boolean; doc?: string; oneOf?: string[] }
@@ -52,6 +52,10 @@ export interface Writer {
   setStatus(uuid: string, links: Status[]): Promise<unknown>;
   /** Said to everybody who is in it now, and kept by nobody. */
   broadcast(uuid: string, links: Status[]): Promise<unknown>;
+  /** Whether this node can write down what somebody says, and if not, why. */
+  hears(): Promise<{ model?: string; name?: string; why?: string }>;
+  /** One stream of speech: a piece of sound in, its text out. */
+  transcribe(model: string, text: (t: string) => void): Promise<{ feed(sound: Float32Array): Promise<void>; close(): Promise<unknown> }>;
   /** What others say that way. `back`: the line was broken and is there again. */
   hear(uuid: string, heard: (author: string, links: Status[]) => void, back: () => void): () => void;
 }
@@ -78,6 +82,7 @@ export class NodeSource implements PageSource {
   private timer: ReturnType<typeof setTimeout> | 0 = 0;
   /** Reads the forecast called open and the executor refused: for the check. */
   readonly misses: string[] = [];
+  private streams = new Map<string, (text: string) => void>();
   private air = new Map<string, Set<{ heard: (author: string, links: Status[]) => void; back: () => void }>>();
   /** What the caller may do is another now. */
   onRights?: () => void;
@@ -87,6 +92,7 @@ export class NodeSource implements PageSource {
     for (const [name, meta] of Object.entries(NOUNS)) this.nouns.set(name, { name, meta, busy: false, again: false, at: 0 });
     const live = [...new Set(Object.values(NOUNS).flatMap((m) => m.live ?? []))].filter((e) => e in MAP.events);
     rpc.on((type, frame) => {
+      if (type === SPEECH.text) return void (frame.text && this.streams.get(String(frame.streamId))?.(String(frame.text)));
       if (type === AIR.heard) {
         const { author, data } = (frame.signal ?? {}) as { author?: string; data?: { links?: { data: Status }[] } };
         // Whose it is the executor says, and not the message.
@@ -95,7 +101,7 @@ export class NodeSource implements PageSource {
       }
       for (const noun of this.nouns.values()) if (noun.meta.live?.includes(type) && noun.rows) this.load(noun);
     });
-    const watch = () => caller.role !== 'anonymous' && void rpc.call('events.watch', Object.fromEntries([...live, AIR.heard].map((e) => [e, null]))).catch(() => {});
+    const watch = () => caller.role !== 'anonymous' && void rpc.call('events.watch', Object.fromEntries([...live, AIR.heard, SPEECH.text].map((e) => [e, null]))).catch(() => {});
     watch();
     rpc.onBack(() => {
       watch();
@@ -156,6 +162,25 @@ export class NodeSource implements PageSource {
     ownStatus: async (uuid) => linksOf((await this.rpc.call(PEOPLE.own, { uuid })) as Row | null),
     setStatus: (uuid, links) => this.rpc.call(PEOPLE.set, { uuid, status: { links }, signed: false }),
     broadcast: (uuid, links) => this.rpc.call(AIR.tell, { uuid, payload: { links }, signed: false, loopback: true }),
+    hears: async () => {
+      const can = (name: string) => Boolean(MAP.methods[name]) && may(name, MAP.methods[name], this.caller, '').open;
+      if (!can(SPEECH.models) || !can(SPEECH.open)) return { why: 'This connection may not use the speech model of this node. Connect again to allow it.' };
+      const list = ((await this.rpc.call(SPEECH.models)) as Row[]).filter((m) => m.modelType === SPEECH.kind);
+      if (!list.length) return { why: 'This node has no speech model yet.' };
+      const wish = (await this.rpc.call(SPEECH.preferred, { modelType: SPEECH.kind }).catch(() => null)) as Row | null;
+      const one = list.find((m) => m.id === wish?.id) ?? list[0];
+      const state = at(one, 'status.state');
+      const said: Record<string, string> = { PULLING: 'The speech model is still being fetched.', MISSING: 'The speech server does not have the model it was set up with.', ENDPOINT_DOWN: 'The speech server of this node does not answer.' };
+      return { model: String(one.id), name: String(one.name ?? ''), ...(said[String(state)] ? { why: said[String(state)] } : {}) };
+    },
+    transcribe: async (model, text) => {
+      const id = String(await this.rpc.call(SPEECH.open, { modelId: model }));
+      this.streams.set(id, text);
+      return {
+        feed: (sound) => this.rpc.post(SPEECH.sound, sound.slice().buffer as ArrayBuffer, { 'X-Stream-Ids': id }),
+        close: () => (this.streams.delete(id), this.rpc.call(SPEECH.close, { streamId: id }).catch(() => {})),
+      };
+    },
     hear: (uuid, heard, back) => {
       const one = { heard, back };
       const of = this.air.get(uuid) ?? this.air.set(uuid, new Set()).get(uuid)!;

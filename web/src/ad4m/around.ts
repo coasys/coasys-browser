@@ -14,7 +14,7 @@ export interface Air {
   now?(): number;
 }
 /** `path`: the addresses from the space inwards. `call`: the one they are in, and where it is. */
-export interface Where { path: string[]; call?: { id: string; at: string }; }
+export interface Where { path: string[]; call?: { id: string; at: string; note?: string }; }
 export interface Point { on: string; x: number; y: number }
 export interface Seen extends Where { did: string; device: string; point?: Point }
 
@@ -49,6 +49,7 @@ export class Around {
 
   /** I am there now. Without a place I only look: nobody is told of me. */
   be(where?: Where): Promise<unknown> {
+    if (where && JSON.stringify(where) === JSON.stringify(this.mine)) return Promise.resolve();
     const was = this.mine;
     this.mine = where;
     clearInterval(this.beating);
@@ -58,7 +59,7 @@ export class Around {
   private say(ask = false): Promise<unknown> {
     const { mine } = this;
     if (ask) this.asked = true;
-    return this.send(WHERE, mine ? { p: mine.path.slice(0, DEEP), ...(mine.call ? { c: [mine.call.id, mine.call.at] } : {}), ...(ask ? { ask: true } : {}) } : { bye: true });
+    return this.send(WHERE, mine ? { p: mine.path.slice(0, DEEP), ...(mine.call ? { c: [mine.call.id, mine.call.at, ...(mine.call.note ? [mine.call.note] : [])] } : {}), ...(ask ? { ask: true } : {}) } : { bye: true });
   }
   /** Who is here is to say so. */
   ask(): Promise<unknown> {
@@ -95,8 +96,8 @@ export class Around {
       }
       if (!Array.isArray(said.p) || !said.p.every(text)) continue;
       if (!had && this.seen.size >= MOST) continue;
-      const [id, at] = Array.isArray(said.c) ? said.c : [];
-      const next = { did: author, device: source, path: said.p.slice(0, DEEP) as string[], ...(text(id) && text(at) ? { call: { id, at } } : {}), at: now, n: said.n, point: had?.point, pointAt: had?.pointAt ?? 0, pointN: had?.pointN ?? 0 };
+      const [id, at, note] = Array.isArray(said.c) ? said.c : [];
+      const next = { did: author, device: source, path: said.p.slice(0, DEEP) as string[], ...(text(id) && text(at) ? { call: { id, at, ...(text(note) ? { note } : {}) } } : {}), at: now, n: said.n, point: had?.point, pointAt: had?.pointAt ?? 0, pointN: had?.pointN ?? 0 };
       const same = had && JSON.stringify([had.path, had.call]) === JSON.stringify([next.path, next.call]);
       // Who went elsewhere points at nothing here.
       if (!same) next.point = undefined;

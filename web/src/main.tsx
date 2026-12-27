@@ -104,11 +104,15 @@ dock.append(tabs, side.el);
 document.body.append(saying, dock);
 
 /** What carries the sound and pictures of a call: the connection that is there. */
-let carrier: Pick<Ad4mSpaces, 'media' | 'sources'> | undefined;
+let carrier: Pick<Ad4mSpaces, 'media' | 'sources' | 'hears' | 'transcribe'> | undefined;
 const alone: MediaSession = { others: () => [], changed: () => {}, send: async () => {}, say: () => {}, over: () => '', leave: () => Promise.resolve() };
 const media: Media = (source, room, carries, own) => (carries.includes('self') ? Promise.resolve(alone) : (carrier?.media(source, room, carries, own) ?? Promise.reject(new Error('nothing here carries a call'))));
 let others: Others | undefined;
-const calls = new Calls(media, () => (others?.inCall(calls.where), tell()), (why) => (say(why), tell()));
+const ears = { hears: () => carrier?.hears() ?? Promise.resolve({ why: 'No node is connected.' }), transcribe: (...a: Parameters<Ad4mSpaces['transcribe']>) => carrier!.transcribe(...a) };
+const calls = new Calls(media, ears, () => (others?.inCall(calls.where), tell()), (why) => (say(why), tell()), {
+  setup: () => void plane.go([world.root, world.node]),
+  to: (source, address) => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(address)}`)),
+});
 document.body.append(calls.el);
 others = new Others(plane, world, () => (carrier && shown === world ? carrier.sources() : []), () => shown === world, (t) => say(t));
 document.body.append(others.el, others.row);

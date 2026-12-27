@@ -29,10 +29,10 @@ const ASKED = 'ad4m-asked';
 const DOOR = (import.meta.env.VITE_CONNECT as string | undefined) ?? 'coasys.id';
 
 const may = (domain: string, can: string[]) => ({ with: { domain, pointers: ['*'] }, can });
-/** `expression` is for the pictures of people, which are files of a language. */
+/** `expression` is for the pictures of people, which are files of a language; `artificial intelligence` to write down what is said in a call. */
 const ASK = {
   read: [may('agent', ['READ']), may('expression', ['READ']), may('perspective', ['READ', 'SUBSCRIBE'])],
-  write: [may('agent', ['READ']), may('expression', ['READ']), may('perspective', ['READ', 'SUBSCRIBE', 'CREATE', 'UPDATE', 'DELETE']), may('neighbourhood', ['READ', 'CREATE', 'UPDATE'])],
+  write: [may('agent', ['READ']), may('expression', ['READ']), may('perspective', ['READ', 'SUBSCRIBE', 'CREATE', 'UPDATE', 'DELETE']), may('neighbourhood', ['READ', 'CREATE', 'UPDATE']), may('artificial intelligence', ['READ', 'TRANSCRIBE'])],
 };
 type Kind = keyof typeof ASK;
 

@@ -83,6 +83,8 @@ export const CARRIES: Record<string, string> = { signals: 'neighbourhood.hasTele
 export const CALLS = 'sfu.callJoin';
 /** Who is in a shared space, and the online status of its agents, where it is written who is at which place. */
 export const PEOPLE = { members: 'neighbourhood.otherAgents', online: 'neighbourhood.onlineAgents', own: 'neighbourhood.ownOnlineStatus', set: 'neighbourhood.setOnlineStatus' };
+/** Writing down what somebody says: a model of this node, a stream to it, and the text that comes back. The sound goes by a request of its own. */
+export const SPEECH = { models: 'ai.models', preferred: 'ai.getDefaultModel', kind: 'TRANSCRIPTION', open: 'ai.transcriptionOpen', close: 'ai.transcriptionClose', text: 'transcription-text', sound: '/api/v1/ai/transcription/feed' };
 /** Something for everybody who is in a space now, and the event it comes with. */
 export const AIR = { tell: 'neighbourhood.sendBroadcast', heard: 'signal' };
 

@@ -116,6 +116,10 @@ export class Devices {
     return new MediaStream([this.microphone, this.picture].filter((t): t is MediaStreamTrack => Boolean(t) && !(t === this.microphone && this.muted)));
   }
   /** The call is there. What was switched while it was made is so in it too. */
+  /** My sound, as far as the others get it. */
+  get voice(): MediaStreamTrack | undefined {
+    return this.muted || this.state.mic !== 'on' ? undefined : this.microphone;
+  }
   sendTo(send: Send): Promise<void> {
     return this.turn(async () => {
       this.send = send;

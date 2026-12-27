@@ -62,8 +62,14 @@ const saying = el('div', 'saying');
 saying.setAttribute('role', 'status');
 saying.hidden = true;
 let quiet = 0;
-const say = (text: string): void => {
+const say = (text: string, ...acts: { label: string; run: () => void }[]): void => {
   saying.textContent = text;
+  for (const act of acts) {
+    const b = el('button', '', act.label);
+    b.type = 'button';
+    b.onclick = () => (say(''), act.run());
+    saying.append(b);
+  }
   saying.hidden = !text;
   clearTimeout(quiet);
   quiet = window.setTimeout(() => (saying.hidden = true), 9000);
@@ -112,11 +118,44 @@ const calls = new Calls(media, () => tell(), (why) => (say(why), tell()));
 document.body.append(calls.el);
 const ties = new Ties(plane, world.connections, (id) => world.label(id).name, (did) => world.nameFor(plane.current, did), (text) => say(text));
 world.connections.refused = (text) => say(text);
+/** Under a chosen thing that holds others: how many levels of it are open here. */
+function opening(id: string): HTMLElement | undefined {
+  const level = plane.current;
+  const kids = world.kids(level, id);
+  const deep = kids ? world.branch(level, id) : [];
+  if (!deep.length) return undefined;
+  const box = el('span', 'opening', 'Open');
+  const press = (text: string, title: string, run: () => void, key: string) => {
+    const b = el('button', '', text);
+    b.type = 'button';
+    b.title = title;
+    b.dataset.levels = key;
+    b.onclick = run;
+    box.append(b);
+  };
+  deep.forEach((n, i) => press(deep.length > 1 ? `${i + 1}` : `${n}`, `${i + 1} level${i ? 's' : ''}: ${n} thing${n === 1 ? '' : 's'}`, () => {
+    const go = () => plane.ease(() => world.openTo(level, id, i + 1));
+    // More than one can read at once is asked about first.
+    if (n > world.readable) say(`This opens ${n} things, and about ${world.readable} can be read here at once.`, { label: 'Open them', run: go });
+    else go();
+  }, String(i + 1)));
+  if (kids!.beside) press('Close all', 'Everything back into it', () => plane.ease(() => world.openTo(level, id, 0)), '0');
+  return box;
+}
+world.onFull = (id, n, room) => say(room ? `No room here to show ${n} more so that one can read them.` : 'Also with room made they can not be read here.',
+  // Asked for, the others make way. What somebody placed does not.
+  ...(room ? [{ label: 'Make room', run: () => plane.ease(room) }] : []), { label: 'Go in', run: () => void plane.enter(id) });
 const hands = new Hands(plane, world, (id) => {
   if (shown !== world) return undefined;
   const row = plane.current === world.root && world.movable(world.root, id) ? sizes(world, id) : undefined;
   const tie = ties.can && plane.where(id) && world.label(id).form === 'card' ? el('button', '', 'Connect') : undefined;
   if (tie) (tie.type = 'button'), (tie.dataset.connect = 'yes'), (tie.onclick = () => ties.begin(id));
+  const some = shown === world && plane.current !== world.root ? opening(id) : undefined;
+  if (some) {
+    const all = el('span', 'opens');
+    all.append(some, ...(tie ? [tie] : []));
+    if (!phone() || !plane.hasInside(id)) return all;
+  }
   if (!phone() || !plane.hasInside(id)) return row ?? tie;
   // A finger has no double click one could know of: a chosen thing says that it can be opened.
   const go = el('button', '', 'Open');
@@ -124,7 +163,7 @@ const hands = new Hands(plane, world, (id) => {
   go.dataset.open = 'yes';
   go.onclick = () => void plane.enter(id);
   const both = el('span', 'opens');
-  both.append(go, ...(tie ? [tie] : []), ...(row ? [row] : []));
+  both.append(go, ...(some ? [some] : []), ...(tie ? [tie] : []), ...(row ? [row] : []));
   return both;
 });
 tray = new Tray(() => (plane.current === world.root ? 'Make' : 'Drag onto the canvas'), () => (shown === world ? world.tray(plane.current) : undefined), (ask, box, over) => hands.askIn(ask, box, over), (x, y) => plane.spot(x, y), (id, at) => at && plane.ease(() => world.move(plane.current, world.idOf(plane.current, id), at)));

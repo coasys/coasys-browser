@@ -48,7 +48,13 @@ export function readArrange(t: Tree | undefined): Arrange {
 /** The later wins, part by part. */
 export const over = (...all: Arrange[]): Arrange => Object.assign({}, ...all.map((a) => Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined))));
 
-export type Spot = [number, number];
+/** The third is how much smaller it was made to have room. */
+export type Spot = [number, number, number?];
+/** A level deeper is so much smaller: three of them can be read at once (measured with a call, 27 Dec 2026). */
+export const DEEPER = 0.85;
+/** A card narrower than this, in pixels, has no words any more. */
+export const WORDS_FROM = 96;
+const inDepth = (i: Item): number => DEEPER ** (i.deep ?? 0);
 export interface Item {
   id: string;
   /** What it stands beside. */
@@ -59,6 +65,10 @@ export interface Item {
   most?: number;
   /** What it is drawn as. */
   form?: 'card' | 'disc' | 'field';
+  /** How deep it is under the one that begins its branch: each level is a bit smaller, words and all. */
+  deep?: number;
+  /** Somebody opened what it belongs to: it stands under that, with the others, as one block. */
+  under?: boolean;
   /** Where it is in the order: when it was made, then its address. */
   key?: string;
 }
@@ -95,7 +105,7 @@ function sizeAt(i: Item, step: number, f: Field, most = false): { w: number; h: 
   const [w, h] = list[Math.min(step, SMALLEST)];
   // On a phone a circle is smaller: a card has its words to show, a circle its name.
   const small = i.form === 'disc' && f.w * f.px < 640 ? 0.72 : 1;
-  const k = (small * (most ? Math.max(i.most ?? 0, i.size ?? 1) : (i.size ?? 1)) * 0.82 ** Math.max(0, step - SMALLEST)) / f.px;
+  const k = (small * inDepth(i) * (most ? Math.max(i.most ?? 0, i.size ?? 1) : (i.size ?? 1)) * 0.82 ** Math.max(0, step - SMALLEST)) / f.px;
   return { w: w * k, h: h * k };
 }
 
@@ -199,6 +209,8 @@ export interface Placed {
   /** Those there was no room for. */
   folded: string[];
   step: number;
+  /** Those that were made smaller to have room, and by how much. */
+  shrunk?: Map<string, number>;
 }
 /** What the places are made from. `step` holds the size while one looks; `floor` is the smallest there may be. */
 export interface Told {
@@ -210,6 +222,8 @@ export interface Told {
   field?: Field;
   step?: number;
   floor?: number;
+  /** Room is made for all that is open: each with what stands under it is one block, and the blocks stand in rows. */
+  blocks?: boolean;
 }
 
 const inOrder = (a: Item, b: Item): number => ((a.key ?? '') < (b.key ?? '') ? -1 : (a.key ?? '') > (b.key ?? '') ? 1 : 0);
@@ -237,7 +251,7 @@ export function arrange(given: Item[], opt: Told = {}): Placed {
   for (let step = 0; step <= floor; step++) {
     const gap = GAPS[Math.min(step, SMALLEST)] / f.px;
     const covered = items.reduce((s, i) => { const z = sizeAt(i, step, f, true); return s + (z.w + gap) * (z.h + gap); }, 0);
-    if (covered > FULL[mode] * f.w * f.h && step < floor) continue;
+    if (covered > (opt.blocks ? 0.9 : FULL[mode]) * f.w * f.h && step < floor) continue;
     out = at(items, step, opt);
     if (!out.folded.length) return out;
   }
@@ -251,7 +265,8 @@ function at(items: Item[], step: number, opt: Told): Placed {
   const ground = new Ground(f, big + gap, gap);
   const stands = new Map<string, Put>();
   const put = (i: Item, p: Put) => { stands.set(i.id, p); ground.add(p); };
-  const size = (i: Item) => sizeAt(i, step, f, true);
+  const shrunk = new Map<string, number>();
+  const size = (i: Item) => { const z = sizeAt(i, step, f, true); const k = shrunk.get(i.id) ?? 1; return { w: z.w * k, h: z.h * k }; };
   const known = new Map(items.map((i) => [i.id, i]));
   const by = (i: Item) => (i.by !== undefined && known.has(i.by) ? i.by : undefined);
   /** What somebody put there stands there, and does not cover another one. */
@@ -267,7 +282,9 @@ function at(items: Item[], step: number, opt: Told): Placed {
   const wide = (id: string) => { const p = stands.get(id); const i = known.get(id); return p && i && { x: p.x, y: p.y, w: sizeAt({ ...i, size: 1 }, step, f).w }; };
   if (opt.same) for (const i of items) {
     const p = was.get(i.id);
-    if (p) put(i, { x: p[0] * f.w, y: p[1] * f.h, ...size(i) });
+    if (!p) continue;
+    if (p[2] && p[2] < 1) shrunk.set(i.id, p[2]);
+    put(i, { x: p[0] * f.w, y: p[1] * f.h, ...size(i) });
   }
   const own = items.filter((i) => pins.has(i.id));
   for (const i of own) if (!stands.has(i.id) && !('by' in pins.get(i.id)!)) pin(i);
@@ -293,10 +310,94 @@ function at(items: Item[], step: number, opt: Told): Placed {
     if (p) put(i, p), late();
     else folded.push(i.id);
   };
+  /**
+   * What somebody opened: all that belongs to it under it, in rows, where the whole of it has room. Nobody else moves for it.
+   * Without room it is made smaller, as long as one can read it. With no room even then none of it is here.
+   */
+  const branch = (up: Item, p: Put): void => {
+    const kids = items.filter((i) => i.under && by(i) === up.id && !stands.has(i.id) && !folded.includes(i.id));
+    if (!kids.length) return;
+    const s = inDepth(kids[0]);
+    const [g, down, in_] = [(12 * s) / f.px, (24 * s) / f.px, (18 * s) / f.px];
+    const raw = kids.map((i) => sizeAt(i, step, f, true));
+    const [w0, h0] = [Math.max(...raw.map((z) => z.w)), Math.max(...raw.map((z) => z.h))];
+    const ways = [...new Set(((kids[0].deep ?? 1) > 1 ? [2, 3, 1, 4] : [3, 2, 4, 1]).map((c) => Math.min(c, kids.length)))];
+    const near: Spot[] = [];
+    for (let x = -12; x <= 12; x++) for (let y = 0; y <= 10; y++) near.push([(x * 26) / f.px, (y * 26) / f.px]);
+    near.sort((a, b) => Math.hypot(...(a as [number, number])) - Math.hypot(...(b as [number, number])));
+    for (const k of [1, 0.92, 0.84, 0.77, 0.7]) {
+      const [w, h] = [w0 * k, h0 * k];
+      if (k < 1 && w * f.px < WORDS_FROM) break;
+      let best: { at: Put; cols: number; far: number } | undefined;
+      for (const cols of ways) {
+        const rows = Math.ceil(kids.length / cols);
+        const [W, H] = [cols * w + (cols - 1) * g, rows * h + (rows - 1) * g];
+        for (const [dx, dy] of near) {
+          const at = { x: p.x - p.w / 2 + in_ + W / 2 + dx, y: p.y + p.h / 2 + down + H / 2 + dy, w: W, h: H };
+          if (!ground.inside(at) || !ground.free(at, Math.min(gap, down) * 0.45)) continue;
+          const far = Math.hypot(dx, dy) + ways.indexOf(cols) * 0.02;
+          if (!best || far < best.far) best = { at, cols, far };
+          break;
+        }
+      }
+      if (!best) continue;
+      const { at, cols } = best;
+      kids.forEach((i, n) => {
+        if (k < 1) shrunk.set(i.id, k);
+        put(i, { x: at.x - at.w / 2 + w / 2 + (n % cols) * (w + g), y: at.y - at.h / 2 + h / 2 + Math.floor(n / cols) * (h + g), ...size(i) });
+      });
+      return late();
+    }
+    folded.push(...kids.map((i) => i.id));
+  };
+  /** A thing with all that stands under it: how much room that takes, and where each goes from its upper left corner. */
+  interface Block { w: number; h: number; put(x: number, y: number): void; ids: string[] }
+  const block = (i: Item): Block => {
+    const [z, s] = [size(i), inDepth(i)];
+    const kids = items.filter((k) => by(k) === i.id && !stands.has(k.id)).map(block);
+    const [g, down, in_] = [(12 * s) / f.px, (24 * s) / f.px, kids.length ? (18 * s) / f.px : 0];
+    const cols = (i.deep ?? 0) ? 2 : 3;
+    const rows = Array.from({ length: Math.ceil(kids.length / cols) }, (_, r) => kids.slice(r * cols, (r + 1) * cols));
+    const wide = Math.max(z.w, ...rows.map((r) => in_ + r.reduce((a, k) => a + k.w + g, -g)));
+    const high = z.h + (rows.length ? down : 0) + rows.reduce((a, r) => a + Math.max(...r.map((k) => k.h)) + g, rows.length ? -g : 0);
+    return { w: wide, h: high, ids: [i.id, ...kids.flatMap((k) => k.ids)], put: (x, y) => {
+      put(i, { x: x + z.w / 2, y: y + z.h / 2, ...z });
+      let top = y + z.h + down;
+      for (const r of rows) {
+        let left = x + in_;
+        for (const k of r) k.put(left, top), (left += k.w + g);
+        top += Math.max(...r.map((k) => k.h)) + g;
+      }
+    } };
+  };
+  if (opt.blocks) {
+    const [side, line] = [22 / f.px, 26 / f.px];
+    let [x, y, high] = [-f.w / 2, -f.h / 2, 0];
+    for (const i of items) {
+      if (stands.has(i.id) || (by(i) !== undefined && !stands.has(by(i)!)) || folded.includes(i.id)) continue;
+      const b = block(i);
+      for (let found = false; !found; ) {
+        if (x + b.w > f.w / 2 + 1e-9) {
+          if (x === -f.w / 2 || !high) high = Math.max(high, 20 / f.px);
+          [x, y, high] = [-f.w / 2, y + high + line, 0];
+        }
+        if (y + b.h > f.h / 2 + 1e-9 || b.w > f.w) {
+          folded.push(...b.ids.filter((k) => !folded.includes(k)));
+          break;
+        }
+        const here = { x: x + b.w / 2, y: y + b.h / 2, w: b.w, h: b.h };
+        if (ground.free(here, gap * 0.45)) {
+          b.put(x, y);
+          [x, high, found] = [x + b.w + side, Math.max(high, b.h), true];
+        } else x += 24 / f.px;
+      }
+    }
+  }
   const below = new Set(items.map(by).filter((x) => x !== undefined));
-  if (mode === 'tree') {
+  if (opt.blocks) void 0;
+  else if (mode === 'tree') {
     const wish = treeOf(items, step, f, gap);
-    for (const i of items) if (!stands.has(i.id)) place(i, was.size && by(i) ? beside(stands.get(by(i)!)!, wish.get(i.id)!) : wish.get(i.id)!);
+    for (const i of items) if (!stands.has(i.id) && !i.under) place(i, was.size && by(i) ? beside(stands.get(by(i)!)!, wish.get(i.id)!) : wish.get(i.id)!);
   } else {
     const roots = items.filter((i) => by(i) === undefined);
     const first = roots.filter((i) => below.has(i.id));
@@ -316,6 +417,7 @@ function at(items: Item[], step: number, opt: Told): Placed {
     };
     const one = (i: Item): void => {
       const up = by(i);
+      if (i.under && up !== undefined) return;
       const p = up !== undefined && mode !== 'free' ? stands.get(up) : undefined;
       if (p) place(i, around(p, size(i), of.get(up!) ?? 0)), of.set(up!, (of.get(up!) ?? 0) + 1);
       else if (mode === 'free') rows(i);
@@ -341,9 +443,19 @@ function at(items: Item[], step: number, opt: Told): Placed {
     };
     items.forEach(one);
   }
+  // From the top down: what is opened inside something opened stands under that.
+  for (let more = true; more; ) {
+    more = false;
+    if (!opt.blocks) for (const i of items) if (i.under && !stands.has(i.id) && !folded.includes(i.id)) {
+      const up = known.get(by(i) ?? '');
+      const p = up && stands.get(up.id);
+      if (p) branch(up, p), (more = true);
+      else if (!up || folded.includes(up.id)) folded.push(i.id), (more = true);
+    }
+  }
   return {
-    links: items.filter((i) => stands.has(i.id)).map((i) => { const [p, z] = [stands.get(i.id)!, sizeAt(i, step, f)]; return { child: i.id, x: p.x, y: p.y, d: z.w, ...(z.h === z.w ? {} : { r: z.h / z.w }) }; }),
-    folded, step,
+    links: items.filter((i) => stands.has(i.id)).map((i) => { const [p, z, k] = [stands.get(i.id)!, sizeAt(i, step, f), shrunk.get(i.id) ?? 1]; const scale = inDepth(i) * k; return { child: i.id, x: p.x, y: p.y, d: z.w * k, ...(z.h === z.w ? {} : { r: z.h / z.w }), ...(scale === 1 ? {} : { scale }) }; }),
+    folded, step, ...(shrunk.size ? { shrunk } : {}),
   };
 }
 const beside = (p: Put, wish: Spot): Spot => [(p.x + wish[0]) / 2, p.y + Math.max(p.h, 0)];
@@ -371,12 +483,12 @@ export function letDown(all: Link[], id: string, own: Set<string>, to: Spot, f: 
       const n = Math.min(48, 8 * ring);
       for (let a = 0; a < n; a++) {
         const p: Spot = [x + (Math.cos((a / n) * 2 * Math.PI) * ring * 10) / f.px, y + (Math.sin((a / n) * 2 * Math.PI) * ring * 10) / f.px];
-        if (fits(...p)) return p;
+        if (fits(p[0], p[1])) return p;
       }
     }
     return undefined;
   };
-  const whole = near(it, ...to, (x, y) => free(it, x, y, rest) && kids.every((k) => free(k, k.x + x - it.x, k.y + y - it.y, rest)), 40);
+  const whole = near(it, to[0], to[1], (x, y) => free(it, x, y, rest) && kids.every((k) => free(k, k.x + x - it.x, k.y + y - it.y, rest)), 40);
   const out = new Map<string, Spot>();
   if (whole) {
     for (const k of [it, ...kids]) out.set(k.child, [k.x + whole[0] - it.x, k.y + whole[1] - it.y]);
@@ -384,7 +496,7 @@ export function letDown(all: Link[], id: string, own: Set<string>, to: Spot, f: 
   }
   // There is no room for all of it just there. It goes where the hand is all the same, and each of its own finds the nearest place.
   const done = [...rest];
-  const at = near(it, ...to, (x, y) => free(it, x, y, rest)) ?? to;
+  const at = near(it, to[0], to[1], (x, y) => free(it, x, y, rest)) ?? to;
   out.set(id, at);
   done.push({ ...it, x: at[0], y: at[1] });
   for (const k of kids) {

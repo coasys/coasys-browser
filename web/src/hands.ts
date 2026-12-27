@@ -48,7 +48,7 @@ export class Hands {
   /** What was typed and not sent, by circle and field. A secret is never kept. */
   private drafts = new Map<string, unknown>();
 
-  constructor(private plane: Plane, private world: { ask(path: string[]): Ask | undefined; rim(id: string): Rim | undefined; paper?(id: string): { x: number; y: number; w: number; h: number } | undefined }, private extra: (id: string) => HTMLElement | undefined = () => undefined) {
+  constructor(private plane: Plane, private world: { ask(path: string[]): Ask | undefined; rim(id: string): Rim | undefined; under?(level: string): Set<string>; kids?(level: string, id: string): { beside: boolean } | undefined; paper?(id: string): { x: number; y: number; w: number; h: number } | undefined }, private extra: (id: string) => HTMLElement | undefined = () => undefined) {
     plane.listeners.path.add(() => {
       this.shut();
       this.pick();
@@ -304,7 +304,9 @@ export class Hands {
     // Under the thing it is about; of the level itself, under the sheet or at the bottom.
     const under = (x: number, y: number) => `left:calc(var(--d) * ${x});top:calc(var(--d) * ${y})`;
     const sheet = here ? undefined : this.world.paper?.(id);
-    if (here) row.style.cssText = under(here.x, here.y + (here.d * (here.r ?? 1)) / 2);
+    // Over it, where something stands right under it.
+    if (here && this.world.under?.(id).size && this.world.kids?.(id, this.picked!)?.beside) row.style.cssText = under(here.x, here.y - (here.d * (here.r ?? 1)) / 2), row.classList.add('above');
+    else if (here) row.style.cssText = under(here.x, here.y + (here.d * (here.r ?? 1)) / 2);
     else if (sheet) row.style.cssText = under(sheet.x, sheet.y + sheet.h / 2), row.classList.add('of-sheet');
     if (more) row.append(more);
     if (!rim) return void over.append(row);

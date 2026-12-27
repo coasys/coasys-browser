@@ -1,0 +1,217 @@
+/**
+ * The program from outside, as a person uses it, with a node of its own in the universe `local`:
+ *
+ *   TEST_HOME=/tmp/an/empty/folder node desktop/scripts/check.mjs [pictures]
+ *   APP=/path/to/Coasys-Browser.AppImage TEST_HOME=… node desktop/scripts/check.mjs        the packed one
+ *
+ * It needs a display and a session bus. TEST_KEY=keyring|file says what is expected of the keyring there.
+ */
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { FOLDER, HOME, into, launch, left, listens, make, rpc } from './lib.mjs';
+
+const shots = process.argv[2];
+if (shots) mkdirSync(shots, { recursive: true });
+let [good, bad] = [0, 0];
+const ok = (what, is, more) => { is ? good++ : bad++; console.log(`${is ? 'ok  ' : 'FAIL'} ${what}${is || more === undefined ? '' : `\n     ${JSON.stringify(more).slice(0, 600)}`}`); };
+const until = async (f, ms = 20_000) => { for (const end = Date.now() + ms; ; await new Promise((r) => setTimeout(r, 100))) { const v = await Promise.resolve().then(f).catch(() => undefined); if (v || Date.now() > end) return v; } };
+const executors = () => left().filter((l) => /ad4m-executor run/.test(l)).map((l) => Number(l.split(' ')[0]));
+const settings = () => JSON.parse(readFileSync(path.join(FOLDER, 'node-settings.json'), 'utf8'));
+
+if (existsSync(FOLDER)) throw new Error('TEST_HOME has to be empty');
+const others = new Set(listens());
+// ---- the first start ----
+let { app, page, errors, at } = await launch();
+const shot = async (name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
+const running = () => until(() => page.evaluate(() => window.coasysHost.state().then((s) => s.phase === 'running')), 60_000);
+const node = async (name) => {
+  if (!(await page.locator('.frame.current .sheet').count())) await page.locator('.bar we-button[data-node]').click(), await page.waitForSelector('.frame.current .sheet nav');
+  await page.locator(`.frame.current .sheet nav button[data-go$="${name}"]`).first().click();
+  await page.waitForTimeout(700);
+};
+const row = (label) => page.locator('.frame.current .sheet main .row', { hasText: label }).first();
+const act = async (label, ...values) => {
+  await page.locator(`.frame.current .sheet main [data-act="${label}"]`).first().click();
+  for (const v of values) {
+    const pick = page.locator('.frame.current .sheet .edit .picks button', { hasText: v });
+    if (await pick.count()) await pick.first().click();
+    else await page.keyboard.press('ControlOrMeta+A'), await page.keyboard.type(v), await page.keyboard.press('Enter');
+    await page.waitForTimeout(80);
+  }
+};
+await shot('01-first-start');
+await page.waitForSelector('.tray [data-kind="new notes"]', { timeout: 90_000 });
+ok('it starts, makes an agent and asks nothing', await running());
+await page.waitForTimeout(400);
+await shot('02-home');
+ok('the first level is mine: no example but the one place for them', !(await page.locator('.frame', { hasText: 'Lantern Commons' }).count()));
+await make(page, 'new notes', 'My notes');
+await until(async () => (await rpc(page, 'perspective.all')).length === 1);
+await page.waitForTimeout(700);
+await into(page, 'My notes');
+await page.waitForSelector('.tray [data-kind="Note"]');
+await make(page, 'Note', 'The boat needs a new rope before spring');
+const [space] = await rpc(page, 'perspective.all');
+const cls = async (uuid, name) => (await rpc(page, 'perspective.shapes', { uuid })).find((s) => s.name === name)?.shape.target_class;
+const notes = async (uuid = space.uuid) => JSON.parse(await rpc(page, 'perspective.modelQuery', { uuid, class_name: await cls(uuid, 'Note'), query_json: '{}' })).instances;
+const written = await until(async () => (await notes()).some((n) => n.text === 'The boat needs a new rope before spring'));
+const took = Date.now() - at;
+ok(`from the first start to a written note: ${(took / 1000).toFixed(1)} s, less than a minute`, written && took < 60_000, await notes().catch((e) => e.message));
+await page.waitForTimeout(600);
+await shot('03-a-note');
+
+// ---- what it is made of ----
+const [pid] = executors();
+const cmd = readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0');
+const first = await page.evaluate(() => window.coasysHost.state());
+ok('one node, on its own folder and port, away from 12000 to 13000', executors().length === 1 && cmd.includes(path.join(FOLDER, 'node')) && !/:(12\d\d\d|13000)$/.test(first.access.url), cmd);
+ok('the key to it is not in the command line', !cmd.join(' ').includes(first.access.token));
+const open = listens().filter((a) => !others.has(a));
+ok(`it listens on this machine only: ${open.join(' ')}`, open.some((a) => a.endsWith(first.access.url.split(':').pop())) && open.every((a) => /^(127\.0\.0\.1|\[::1\]|\[::ffff:127\.0\.0\.1\]):/.test(a)), open);
+const key = JSON.parse(readFileSync(path.join(FOLDER, 'key.json'), 'utf8'));
+ok(`the passphrase is kept: ${key.how}, for nobody else to read`, (!process.env.TEST_KEY || key.how === process.env.TEST_KEY) && (statSync(path.join(FOLDER, 'key.json')).mode & 0o77) === 0 && (statSync(FOLDER).mode & 0o77) === 0, key.how);
+const page_ = await page.evaluate(() => ({ node: typeof window.require, process: typeof window.process, host: Object.keys(window.coasysHost), url: location.href }));
+ok('the page has no Node, only what it was given', page_.node === 'undefined' && page_.process === 'undefined' && page_.host.length === 7 && page_.url.startsWith('coasys-browser://app/'), page_);
+ok('no code from elsewhere', await page.evaluate(() => new Promise((done) => setTimeout(() => { try { new Function('return 1')(); done(false); } catch { done(true); } }))));
+await app.evaluate(({ shell }) => { globalThis.opened = []; shell.openExternal = async (u) => void globalThis.opened.push(u); });
+await page.evaluate(() => { for (const u of ['https://example.org/a', 'file:///etc/passwd', 'javascript:1', 'mailto:a@example.org']) window.open(u); });
+await page.waitForTimeout(300);
+const opened = await app.evaluate(() => globalThis.opened);
+ok('links go to the browser of the system, only web and mail', opened.join() === 'https://example.org/a,mailto:a@example.org' && page.url().startsWith('coasys-browser://app/'), [opened, page.url()]);
+
+// ---- settings ----
+await node('|');
+await shot('04-the-node');
+await node('|Settings');
+await row('port of these tools').locator('button').first().click();
+await page.keyboard.type('28777');
+await page.keyboard.press('Enter');
+ok('a setting that is changed is in the file of the node', await until(() => settings().mcp_port === 28777), settings());
+const conf = await rpc(page, 'runtime.config');
+ok('and the node says the same, and that it waits for a start', conf.values.mcp_port === 28777 && conf.restartPending, conf.values);
+await page.waitForTimeout(500);
+await shot('05-settings');
+// The node tells nobody of a new endpoint: the page reads it with the new start.
+await rpc(page, 'ai.addEndpoint', { name: 'Test endpoint', kind: 'OLLAMA', baseUrl: 'http://127.0.0.1:9', capabilities: [] });
+await node('|Runtime');
+await act('Restart', 'Restart').catch((e) => console.log(e.message));
+await page.waitForTimeout(300);
+ok('the node starts again when its page asks for it', await until(() => executors().length === 1 && executors()[0] !== pid, 20_000), executors());
+await running();
+ok('and nobody has to come back in: the page has the new key', await until(async () => (await page.locator('.gate').isHidden()) && (await page.locator('.frame.current .sheet').count()) === 1) && (await page.evaluate(() => window.coasysHost.state())).access.token !== first.access.token);
+const later = await rpc(page, 'runtime.config');
+ok('the setting is in force now', !later.restartPending && later.values.mcp_port === 28777, later);
+
+// ---- lists and forms of the node ----
+const did = 'did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK';
+await node('|Trusted');
+await act('Trust somebody', did);
+ok('somebody trusted is in the list of the node', await until(async () => (await rpc(page, 'agent.getTrustedAgents')).includes(did)));
+await page.waitForTimeout(500);
+await page.locator('.frame.current .sheet details.thing', { hasText: did.slice(0, 12) }).first().locator('summary').click();
+await act('Trust no longer', 'Trust no longer');
+ok('and gone again when it is taken back', await until(async () => !(await rpc(page, 'agent.getTrustedAgents')).includes(did)));
+await node('|Endpoint');
+await until(() => page.locator('.frame.current .sheet details.thing', { hasText: 'Test endpoint' }).count());
+await page.locator('.frame.current .sheet details.thing', { hasText: 'Test endpoint' }).locator('summary').click();
+await row('Name').locator('button').first().click();
+await page.keyboard.press('ControlOrMeta+A');
+await page.keyboard.type('Another name');
+await page.keyboard.press('Enter');
+const renamed = await until(async () => (await rpc(page, 'ai.endpoints')).find((e) => e.name === 'Another name'));
+ok('one field of an endpoint is changed, and the others stay', renamed?.baseUrl === 'http://127.0.0.1:9/' && renamed.kind === 'OLLAMA', await rpc(page, 'ai.endpoints'));
+await node('|Policy');
+await page.waitForTimeout(600);
+await row('at most').locator('button').first().click();
+await page.keyboard.type('3');
+await page.keyboard.press('Enter');
+ok('a rule for guests is changed', await until(async () => (await rpc(page, 'host.policy')).maxTenants === 3), await rpc(page, 'host.policy').catch((e) => e.message));
+await page.waitForTimeout(500);
+await shot('06-who-may-join');
+for (const [i, name] of ['Trusted', 'Standard', 'Found', 'Prompt', 'Network', 'Used', 'Tenant', 'Account', 'Invite', 'Hosting', 'Wallet'].entries()) {
+  await node(`|${name}`);
+  await page.waitForTimeout(name === 'Found' ? 2500 : 900);
+  const text = await page.locator('.frame.current .sheet main').innerText();
+  ok(`the page ${name} has an answer of the node`, text.length > 40 && !/\b(loading|unavailable|not-supported|no such call|Unknown method)\b/i.test(text), text);
+  await shot(`07-${String(i).padStart(2, '0')}-${name}`);
+}
+
+// ---- the machine, and a node that is off ----
+await node('machine|');
+await page.waitForTimeout(1500);
+const lines = await page.locator('.frame.current .sheet main .lines').innerText();
+ok('the log lines are those of the node', /rust_executor|holochain/i.test(lines) && lines.split('\n').some((l) => l.length > 40 && readFileSync(path.join(FOLDER, 'logs/node/executor-0.log'), 'utf8').includes(l.trim().slice(30, 80))), lines);
+await shot('08-this-machine');
+await act('Stop the node', 'Stop the node');
+ok('stopped from its page: no process', await until(() => executors().length === 0));
+await page.waitForTimeout(1200);
+ok('it says that it is off, and what was read is still there', /is off/.test(await page.locator('.gate').innerText()) && /off|no/.test(await row('running').innerText()));
+await shot('09-off');
+await act('Start the node');
+ok('and started from there', await until(() => executors().length === 1) && (await running()));
+await page.waitForTimeout(800);
+process.kill(executors()[0], 'SIGKILL');
+ok('one that is killed comes back by itself', await until(async () => /ended by itself/.test(await page.locator('.gate').innerText()), 5000) && (await until(() => executors().length === 1)) && (await running()));
+await until(() => page.locator('.gate').isHidden());
+await until(() => page.locator('.frame.current').count());
+
+// ---- the end, and the next start ----
+await rpc(page, 'perspective.all');
+let t = Date.now();
+await app.close();
+ok(`it ends in ${((Date.now() - t) / 1000).toFixed(1)} s and leaves no process`, await until(() => left().length === 0, 8000), left());
+const before = errors;
+({ app, page, errors, at } = await launch());
+await page.waitForSelector('.tray [data-kind="new notes"]', { timeout: 90_000 });
+await running();
+ok(`the second start takes ${((Date.now() - at) / 1000).toFixed(1)} s`, true);
+ok('the note is still there', (await notes()).some((n) => /new rope/.test(n.text)));
+ok('and the setting', (await rpc(page, 'runtime.config')).values.mcp_port === 28777);
+await page.waitForTimeout(600);
+await into(page, 'My notes');
+await into(page, 'Note');
+await page.waitForTimeout(600);
+ok('and it is on the screen', /new rope/.test(await page.locator('.stage').innerText()));
+await shot('10-the-next-start');
+for (const e of [...before, ...errors]) console.log(`     the page said: ${e.slice(0, 200)}`);
+ok('the page had no error of its own', ![...before, ...errors].some((e) => !/WebSocket|Not allowed to load local resource|ERR_CONNECTION|Refused to|Content Security|sandbox|net::/.test(e)), [...before, ...errors]);
+
+// ---- when it can not start ----
+await app.evaluate(({ shell }) => { shell.openExternal = async () => {}; });
+await page.evaluate(() => setTimeout(() => { location.href = 'https://example.org/b'; }));
+await new Promise((r) => setTimeout(r, 1500));
+ok('the page can not be led away', (await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getURL())).startsWith('coasys-browser://app/'));
+await app.close();
+await until(() => left().length === 0, 8000);
+const conf0 = readFileSync(path.join(FOLDER, 'node-settings.json'), 'utf8');
+writeFileSync(path.join(FOLDER, 'node-settings.json'), JSON.stringify({ ...JSON.parse(conf0), not_a_setting: 1 }));
+({ app, page } = await launch());
+await until(async () => /did not start/.test(await page.locator('.gate').innerText()), 30_000);
+const said = await page.locator('.gate').innerText();
+ok('a node that can not start says why, with its last lines', /does not take one of its settings/.test(said) && /not_a_setting/.test(said), said);
+await shot('11-can-not-start');
+writeFileSync(path.join(FOLDER, 'node-settings.json'), conf0);
+await page.locator('.gate button', { hasText: 'Try again' }).click();
+ok('and starts when that is put right', await running());
+// The program itself dies: its node goes with it.
+process.kill(app.process().pid, 'SIGKILL');
+for (const l of left()) if (!/ad4m-executor/.test(l)) try { process.kill(Number(l.split(' ')[0]), 'SIGKILL'); } catch { /* gone */ }
+ok('when the program dies its node ends too', await until(() => executors().length === 0, 15_000), left());
+
+// ---- a folder it did not make ----
+const other = path.join(HOME, 'other');
+mkdirSync(path.join(other, '.coasys-browser-dev'), { recursive: true });
+writeFileSync(path.join(other, '.coasys-browser-dev', 'agent.json'), '{}');
+const { spawn } = await import('node:child_process');
+const here = path.resolve(import.meta.dirname, '..');
+const p = spawn(process.env.APP ?? path.join(here, 'node_modules/electron/dist/electron'), process.env.APP ? [] : [here], { env: { ...process.env, HOME: other, COASYS_BROWSER_UNIVERSE: 'local' }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+let out = '';
+for (const s of [p.stdout, p.stderr]) s.on('data', (d) => (out += d));
+await new Promise((r) => setTimeout(r, 6000));
+const names = execFileSync('ls', ['-A', path.join(other, '.coasys-browser-dev')], { encoding: 'utf8' }).trim();
+ok('a folder it did not make is not touched, and no node starts', names === 'agent.json' && /was made by something else/.test(out), [names, out.slice(-400)]);
+try { process.kill(-p.pid, 'SIGKILL'); } catch { /* it ended */ }
+console.log(`${good} good, ${bad} bad`);
+process.exit(bad ? 1 : 0);

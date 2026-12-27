@@ -24,6 +24,14 @@ export interface ActionMeta {
   map?: { set: string; unset: string; hint: string };
   /** Its fields are those of the type of this one param. */
   nest?: string;
+  /** It wants the thing whole: what is not changed is sent as it is. */
+  whole?: boolean;
+  /** Fields that begin with what the thing has there. */
+  same?: string[];
+  /** Params the call takes as a list, and here one at a time. */
+  wrap?: string[];
+  /** The param that takes the address of the thing, where it is not called as the field is. */
+  idParam?: string;
   /** Fields that name one of another list of the node. */
   lists?: Record<string, string>;
   /** Only the browser's own pages may ask for it, never a view: why, in one word (`vocab.rs`, GUARD). */
@@ -50,7 +58,11 @@ export interface NounMeta {
   fields?: Record<string, FieldMeta>;
   /** With the call that lists them: what it is asked for, and other calls whose answers are fields of the same thing. */
   params?: Record<string, unknown>;
-  also?: Record<string, string>;
+  also?: Record<string, string | { method: string; params: Record<string, unknown>; at?: string }>;
+  /** The answer is a word, or a list of words: they stand in this field. */
+  plain?: string;
+  /** The answer is a thing of another kind, or nothing: this of it stands in that field. */
+  pick?: { as: string; at: string };
   /** It is asked for when somebody looks, and not before. */
   lazy?: boolean;
   /** It is asked for again when somebody looks and it is older than this, in ms. */

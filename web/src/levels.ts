@@ -512,7 +512,7 @@ export class Levels {
   /** Everything that can be done with a thing or in a list, but writing its fields: for a page of it. */
   deeds(id: string): (Ask & { danger: boolean })[] {
     const { source, address } = split(id);
-    return this.actionsOf(id).filter((a) => !['edit', 'place', 'put', 'take'].includes(a.kind)).map((a) => ({ ...this.asking(`${id}/!${a.name}`, source, address, a, a.params), danger: a.kind === 'delete' || Boolean(a.confirm) }));
+    return this.actionsOf(id).filter((a) => !['edit', 'place', 'put', 'take'].includes(a.kind)).map((a) => ({ ...this.asking(`${id}/!${a.name}`, source, address, a, a.params, Object.fromEntries(a.params.filter((p) => p.now !== undefined).map((p) => [p.name, p.now]))), danger: a.kind === 'delete' || Boolean(a.confirm) }));
   }
   noteOf = (id: string): string => this.rimNote(id);
   /** What else is offered at the level one is in: on its rim, not as circles. */

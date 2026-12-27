@@ -183,7 +183,8 @@ export class NodeSource implements PageSource {
     const map = offer.meta.map;
     const params: Row = offer.idParam && row ? { [offer.idParam]: this.idOf(noun!, row) } : {};
     for (const f of offer.fields) {
-      const v = values[f.name];
+      const had = offer.meta.whole && row && row[f.name] !== null ? row[f.name] : undefined;
+      const v = f.name in values ? values[f.name] : typeof had === 'object' ? JSON.stringify(had) : had;
       if (map && (v === null || v === '')) (params[map.unset] ??= []) && (params[map.unset] as string[]).push(f.name);
       if (v === undefined || v === null || v === '') {
         if (!f.optional) return refusal('invalid', `${offer.meta.labels?.[f.name] ?? words(f.name)} is needed`);
@@ -197,6 +198,7 @@ export class NodeSource implements PageSource {
       }
       if (type === 'number' && Number.isNaN(params[f.name])) return refusal('invalid', `${words(f.name)} is not a number`);
     }
+    for (const name of offer.meta.wrap ?? []) if (name in params) params[name] = [params[name]];
     if (map) {
       const set = Object.fromEntries(offer.fields.filter((f) => f.name in params).map((f) => [f.name, params[f.name]]));
       for (const name of Object.keys(set)) delete params[name];
@@ -306,7 +308,7 @@ export class NodeSource implements PageSource {
       else if (typeof value === 'object') tree[3].push(n(key, clip(JSON.stringify(value), 4000)));
       else tree[3].push(n(key, value as Tree[1]));
     }
-    const can = this.can(address, this.offers(noun, row), String(title ?? ''));
+    const can = this.can(address, this.offers(noun, row), String(title ?? ''), row);
     if (can) tree[3].push(can);
     const done = this.last.get(address);
     if (done) tree[3].push(done);
@@ -330,11 +332,12 @@ export class NodeSource implements PageSource {
       const outer = MAP.types[method.params]?.fields ?? [];
       const all = meta.nest ? [...outer.filter((f) => f.name !== meta.nest), ...(MAP.types[outer.find((f) => f.name === meta.nest)?.type ?? '']?.fields ?? [])] : outer;
       const named = method.guard.kind === 'Owns' ? method.guard.id! : noun.meta.id;
-      const idParam = row && !noun.meta.one ? all.find((f) => named?.split(' or ').includes(f.name))?.name : undefined;
-      const fields = meta.map ? this.keys(noun, row!, meta.map) : all.filter((f) => f.name !== idParam);
+      const idParam = row && !noun.meta.one ? (meta.idParam ?? all.find((f) => named?.split(' or ').includes(f.name))?.name) : undefined;
+      const own = meta.map ? this.keys(noun, row!, meta.map) : all.filter((f) => f.name !== idParam);
+      const fields = meta.wrap ? own.map((f) => (meta.wrap!.includes(f.name) ? { ...f, type: 'string' } : f)) : own;
       let verdict = may(meta.method, method, this.caller, row && !noun.meta.one ? this.idOf(noun, row) : undefined);
       if (verdict.open && meta.needs && !row?.[meta.needs.field]) verdict = { open: false, kind: 'wrong-state', what: meta.needs.why };
-      if (verdict.open && row && !noun.meta.one && !idParam) verdict = { open: false, kind: 'not-supported', what: `where its address goes is not a plain field (${named})` };
+      if (verdict.open && row && !noun.meta.one && !idParam && !meta.same) verdict = { open: false, kind: 'not-supported', what: `where its address goes is not a plain field (${named})` };
       return { name, meta, method, idParam, verdict, fields };
     });
   }
@@ -354,7 +357,7 @@ export class NodeSource implements PageSource {
     return MAP.types[type]?.oneOf ? 'choice' : 'json';
   }
 
-  private can(address: string, offers: Offer[], title = ''): Tree | undefined {
+  private can(address: string, offers: Offer[], title = '', row?: Row): Tree | undefined {
     const tree: Tree = ['CAN', address, true, []];
     for (const o of offers) {
       const head = [n('NAME', o.name), n('KIND', o.meta.kind), n('LABEL', o.meta.label)];
@@ -368,6 +371,7 @@ export class NodeSource implements PageSource {
         const p = n('PARAM', null, n('NAME', f.name), n('TYPE', list ? 'ref' : type), n('LABEL', o.meta.labels?.[f.name] ?? words(f.name)), ...(list ? [n('OF', list)] : []));
         if (!f.optional) p[3].push(n('REQUIRED'));
         if (o.meta.secret?.includes(f.name) || SECRET.test(f.name)) p[3].push(n('SECRET'));
+        if (o.meta.same?.includes(f.name) && row && typeof row[f.name] !== 'object' && row[f.name] !== undefined) p[3].push(n('NOW', row[f.name] as Tree[1]));
         if (f.doc) p[3].push(n('HINT', clip(f.doc, 200)));
         if (type === 'choice') p[3].push(n('ONE_OF', null, ...(f.oneOf ?? MAP.types[f.type.replace(/ \| null$/, '')].oneOf!).map((v) => n('VALUE', v))));
         if (type === 'json') p[3].push(n('HINT', clip(`JSON: ${f.type}`, 120)));
@@ -402,10 +406,15 @@ export class NodeSource implements PageSource {
   /** The answer of the call for a thing, and of those whose answers belong to it. One of these that fails says so in its field. */
   private async read(noun: Noun): Promise<unknown> {
     const { read, params, also } = noun.meta;
-    const main = this.rpc.call(read, params);
+    const main = this.rpc.call(read, params).then((v) => {
+      const { plain, pick } = noun.meta;
+      if (pick) return { [pick.as]: at(v, pick.at) };
+      if (plain && Array.isArray(v)) return v.map((x) => ({ [plain]: x as unknown }));
+      return plain ? { [plain]: v } : v;
+    });
     if (!also) return main;
-    const rest = Object.entries(also).filter(([, m]) => MAP.methods[m] && may(m, MAP.methods[m], this.caller).open);
-    const got = await Promise.all(rest.map(async ([k, m]) => [k, await this.rpc.call(m).then((v) => v, (e: RpcError) => `not known: ${clip(e.message, 160)}`)]));
+    const rest = Object.entries(also).map(([k, m]) => [k, typeof m === 'string' ? { method: m, params: undefined, at: undefined } : m] as const).filter(([, m]) => MAP.methods[m.method] && may(m.method, MAP.methods[m.method], this.caller).open);
+    const got = await Promise.all(rest.map(async ([k, m]) => [k, await this.rpc.call(m.method, m.params).then((v) => (m.at ? at(v, m.at) : v), (e: RpcError) => `not known: ${clip(e.message, 160)}`)]));
     return { ...((await main) as Row), ...Object.fromEntries(got) };
   }
 

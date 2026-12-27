@@ -61,7 +61,7 @@ if (repo) {
   for (const [name, noun] of Object.entries(out.inside)) {
     if (name === 'Settings') continue;
     const type = map.methods[noun.read]?.result.replace(/^Array<(.*)>$/, '$1').replace(/ \| null$/, '');
-    const read = Object.fromEntries((map.types[type]?.fields ?? []).map((f) => [f.name, { ...typeOf(f.type), whatFor: sentence(f.doc) }]));
+    const read = Object.fromEntries((noun.plain || noun.pick ? [] : map.types[type]?.fields ?? []).map((f) => [f.name, { ...typeOf(f.type), whatFor: sentence(f.doc) }]));
     const own = Object.fromEntries(Object.entries(noun.fields ?? {}).filter(([k, f]) => !(k in read) && f.hand));
     noun.fields = { ...Object.fromEntries(Object.entries(read).map(([k, f]) => [k, fill(noun.fields?.[k], f)])), ...Object.fromEntries(Object.entries(own)) };
   }

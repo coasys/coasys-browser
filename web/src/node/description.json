@@ -1,8 +1,8 @@
 {
  "name": "This node",
  "whatFor": "The program that carries your spaces and speaks for you",
- "commit": "67a4d5792f",
- "keptBy": "admins",
+ "commit": "67a4d5792f13c526b071e97a7b58781e99fb3525",
+ "keptBy": "me",
  "keptWhat": "Whoever runs this machine decides",
  "inside": {
   "Perspective": {
@@ -197,6 +197,55 @@
     }
    }
   },
+  "Trusted": {
+   "label": "Trusted agents",
+   "one_label": "trusted agent",
+   "whatFor": "People whose word this node takes when it judges a link or a language",
+   "section": "What is here",
+   "read": "agent.getTrustedAgents",
+   "plain": "did",
+   "id": "did",
+   "title": "did",
+   "make": {
+    "add": {
+     "method": "agent.addTrustedAgents",
+     "label": "Trust somebody",
+     "kind": "create",
+     "wrap": [
+      "agents"
+     ],
+     "labels": {
+      "agents": "Their DID"
+     },
+     "guard": "rights"
+    }
+   },
+   "item": {
+    "remove": {
+     "method": "agent.deleteTrustedAgents",
+     "label": "Trust no longer",
+     "kind": "delete",
+     "wrap": [
+      "agents"
+     ],
+     "idParam": "agents",
+     "confirm": "Trust “{title}” no longer?",
+     "guard": "rights"
+    }
+   },
+   "fields": {
+    "did": {
+     "type": "string",
+     "whatFor": "Who it is",
+     "label": "did",
+     "hand": [
+      "label",
+      "whatFor",
+      "type"
+     ]
+    }
+   }
+  },
   "Model": {
    "label": "AI models",
    "one_label": "model",
@@ -227,6 +276,33 @@
     }
    },
    "item": {
+    "edit": {
+     "method": "ai.updateModel",
+     "label": "Change the model",
+     "kind": "edit",
+     "nest": "model",
+     "whole": true,
+     "lists": {
+      "endpointId": "Endpoint"
+     },
+     "labels": {
+      "modelType": "Kind",
+      "endpointId": "Endpoint",
+      "remoteModel": "Name at the endpoint",
+      "nativeTools": "Tools as definitions"
+     }
+    },
+    "standard": {
+     "method": "ai.setDefaultModel",
+     "label": "Use it when nothing else is said",
+     "kind": "start",
+     "labels": {
+      "modelType": "For which kind"
+     },
+     "same": [
+      "modelType"
+     ]
+    },
     "remove": {
      "method": "ai.removeModel",
      "label": "Remove",
@@ -275,6 +351,85 @@
     }
    }
   },
+  "Standard": {
+   "label": "Models used by default",
+   "one_label": "default models",
+   "whatFor": "The model an app gets when it asks for none by name",
+   "section": "AI",
+   "read": "ai.getDefaultModel",
+   "params": {
+    "modelType": "LLM"
+   },
+   "one": true,
+   "pick": {
+    "as": "llm",
+    "at": "name"
+   },
+   "also": {
+    "embedding": {
+     "method": "ai.getDefaultModel",
+     "params": {
+      "modelType": "EMBEDDING"
+     },
+     "at": "name"
+    },
+    "transcription": {
+     "method": "ai.getDefaultModel",
+     "params": {
+      "modelType": "TRANSCRIPTION"
+     },
+     "at": "name"
+    },
+    "speech": {
+     "method": "ai.getDefaultModel",
+     "params": {
+      "modelType": "SPEECH"
+     },
+     "at": "name"
+    }
+   },
+   "live": [
+    "model-status",
+    "ai-endpoint-status"
+   ],
+   "fields": {
+    "llm": {
+     "type": "string",
+     "label": "for writing",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "embedding": {
+     "type": "string",
+     "label": "for search",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "transcription": {
+     "type": "string",
+     "label": "for writing down speech",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "speech": {
+     "type": "string",
+     "label": "for speaking",
+     "hand": [
+      "label",
+      "type"
+     ]
+    }
+   },
+   "missing": [
+    "Chosen on the page of a model"
+   ]
+  },
   "Endpoint": {
    "label": "AI endpoints",
    "one_label": "endpoint",
@@ -302,6 +457,21 @@
     }
    },
    "item": {
+    "edit": {
+     "method": "ai.updateEndpoint",
+     "label": "Change the endpoint",
+     "kind": "edit",
+     "nest": "endpoint",
+     "whole": true,
+     "secret": [
+      "apiKey"
+     ],
+     "labels": {
+      "baseUrl": "Address",
+      "apiKey": "Key"
+     },
+     "guard": "secret"
+    },
     "remove": {
      "method": "ai.removeEndpoint",
      "label": "Remove",
@@ -365,6 +535,58 @@
     }
    }
   },
+  "Found": {
+   "label": "Servers found here",
+   "one_label": "server",
+   "whatFor": "AI servers that run on this machine already. Nothing is added by looking",
+   "section": "AI",
+   "read": "ai.detectEndpoints",
+   "id": "baseUrl",
+   "title": "baseUrl",
+   "lazy": true,
+   "item": {
+    "add": {
+     "method": "ai.addEndpoint",
+     "label": "Add it to the endpoints",
+     "kind": "start",
+     "same": [
+      "kind",
+      "baseUrl"
+     ],
+     "secret": [
+      "apiKey"
+     ],
+     "labels": {
+      "baseUrl": "Address",
+      "apiKey": "Key"
+     },
+     "guard": "secret"
+    }
+   },
+   "fields": {
+    "kind": {
+     "type": "string",
+     "oneOf": [
+      "OLLAMA",
+      "LLAMA_SERVER",
+      "VLLM",
+      "OPEN_AI",
+      "ANTHROPIC",
+      "OPEN_AI_AUDIO",
+      "OPEN_AI_COMPATIBLE"
+     ]
+    },
+    "baseUrl": {
+     "type": "string"
+    },
+    "capabilities": {
+     "type": "json"
+    },
+    "servedModels": {
+     "type": "json"
+    }
+   }
+  },
   "LocalAi": {
    "label": "AI on this machine",
    "one_label": "local AI",
@@ -409,6 +631,50 @@
     },
     "models": {
      "type": "json"
+    }
+   }
+  },
+  "Prompt": {
+   "label": "Prompts of apps",
+   "one_label": "prompt",
+   "whatFor": "What apps told a model to do for them, kept here for the next time",
+   "section": "AI",
+   "read": "ai.tasks",
+   "id": "taskId",
+   "title": "name",
+   "lazy": true,
+   "item": {
+    "remove": {
+     "method": "ai.removeTask",
+     "label": "Remove",
+     "kind": "delete",
+     "confirm": "Remove the prompt “{title}”? The app that made it may ask for it again."
+    }
+   },
+   "fields": {
+    "name": {
+     "type": "string"
+    },
+    "taskId": {
+     "type": "string"
+    },
+    "modelId": {
+     "type": "string"
+    },
+    "systemPrompt": {
+     "type": "string"
+    },
+    "promptExamples": {
+     "type": "json"
+    },
+    "metaData": {
+     "type": "string"
+    },
+    "createdAt": {
+     "type": "string"
+    },
+    "updatedAt": {
+     "type": "string"
     }
    }
   },
@@ -511,64 +777,78 @@
      "type": "json",
      "whatFor": "The default model per type (llm, embedding, transcription), by name.",
      "restart": true,
+     "label": "default models at the start",
      "section": "AI",
      "hand": [
-      "section"
+      "section",
+      "label"
      ]
     },
     "ai_models": {
      "type": "json",
      "whatFor": "AI models registered at startup, by name, on an endpoint named in ai_endpoints (or registered before).",
      "restart": true,
+     "label": "models at the start",
      "section": "AI",
      "hand": [
-      "section"
+      "section",
+      "label"
      ]
     },
     "auto_permit_cap_requests": {
      "type": "boolean",
      "whatFor": "Let every app in without asking you. Only for people who build AD4M.",
      "restart": true,
+     "label": "let apps in without asking",
      "section": "Access",
      "hand": [
       "whatFor",
-      "section"
+      "section",
+      "label"
      ]
     },
     "local_ai_autostart": {
      "type": "boolean",
      "whatFor": "Start the installed local AI runtimes with the executor.",
      "restart": true,
+     "label": "start local AI with the node",
      "section": "AI",
      "hand": [
-      "section"
+      "section",
+      "label"
      ]
     },
     "log_config": {
      "type": "json",
      "whatFor": "Log level per crate, over the defaults.",
      "restart": true,
+     "label": "how much is written down",
      "section": "Files",
      "hand": [
-      "section"
+      "section",
+      "label"
      ]
     },
     "mcp_enabled": {
      "type": "boolean",
      "whatFor": "Enable MCP (Model Context Protocol) server for AI agent integration",
      "restart": true,
+     "label": "tools for AI agents (MCP)",
      "section": "AI",
      "hand": [
-      "section"
+      "section",
+      "label"
      ]
     },
     "mcp_port": {
      "type": "number",
      "whatFor": "Port for MCP HTTP server (default: 3001)",
      "restart": true,
+     "label": "port of these tools",
      "section": "AI",
      "hand": [
-      "section"
+      "section",
+      "label"
      ]
     },
     "ai_endpoints": {
@@ -576,9 +856,11 @@
      "whatFor": "AI endpoints registered at startup, by name.",
      "restart": true,
      "machine": true,
+     "label": "endpoints at the start",
      "section": "AI",
      "hand": [
-      "section"
+      "section",
+      "label"
      ]
     },
     "app_data_path": {
@@ -586,10 +868,12 @@
      "whatFor": "The folder where this node keeps everything.",
      "restart": true,
      "machine": true,
+     "label": "data folder",
      "section": "Files",
      "hand": [
       "whatFor",
-      "section"
+      "section",
+      "label"
      ]
     },
     "hc_admin_port": {
@@ -597,10 +881,12 @@
      "whatFor": "Where Holochain listens for its own tools.",
      "restart": true,
      "machine": true,
+     "label": "Holochain, port for tools",
      "section": "Holochain",
      "hand": [
       "whatFor",
-      "section"
+      "section",
+      "label"
      ]
     },
     "hc_app_port": {
@@ -608,10 +894,12 @@
      "whatFor": "Where Holochain listens for this node.",
      "restart": true,
      "machine": true,
+     "label": "Holochain, port for the node",
      "section": "Holochain",
      "hand": [
       "whatFor",
-      "section"
+      "section",
+      "label"
      ]
     },
     "host": {
@@ -619,9 +907,11 @@
      "whatFor": "What this executor offers as a host (AR-05 4.3): the sign-up setting, a tenant cap, the name and whether Coasys runs it.",
      "restart": true,
      "machine": true,
+     "label": "as a host",
      "section": "Access",
      "hand": [
-      "section"
+      "section",
+      "label"
      ]
     },
     "identity": {
@@ -629,9 +919,11 @@
      "whatFor": "identity.storeUrl and identity.storeKeys: the identity store the agent language reaches and the keys its heads must be signed by.",
      "restart": true,
      "machine": true,
+     "label": "identity store",
      "section": "Access",
      "hand": [
-      "section"
+      "section",
+      "label"
      ]
     },
     "local_ai_device": {
@@ -646,11 +938,13 @@
      "whatFor": "The device local AI runs its models on: cpu, cuda, metal, vulkan or rocm.",
      "restart": true,
      "machine": true,
+     "label": "what local AI runs on",
      "section": "AI",
      "hand": [
       "type",
       "oneOf",
-      "section"
+      "section",
+      "label"
      ]
     },
     "local_ai_dir": {
@@ -658,9 +952,11 @@
      "whatFor": "The per-user store of local AI runtimes and models (ai.localInstall).",
      "restart": true,
      "machine": true,
+     "label": "where local AI is kept",
      "section": "AI",
      "hand": [
-      "section"
+      "section",
+      "label"
      ]
     },
     "localhost": {
@@ -668,9 +964,11 @@
      "whatFor": "Bind the plain RPC port to 127.0.0.1 (default true).",
      "restart": true,
      "machine": true,
+     "label": "only from this machine",
      "section": "Network",
      "hand": [
-      "section"
+      "section",
+      "label"
      ]
     },
     "log_dir": {
@@ -678,9 +976,11 @@
      "whatFor": "The folder of the executor's own rotated log files.",
      "restart": true,
      "machine": true,
+     "label": "log folder",
      "section": "Files",
      "hand": [
-      "section"
+      "section",
+      "label"
      ]
     },
     "multi_user_config": {
@@ -688,10 +988,12 @@
      "whatFor": "Let other people have their agent on this node, and how it is reached safely.",
      "restart": true,
      "machine": true,
+     "label": "accounts, mail and TLS",
      "section": "Access",
      "hand": [
       "whatFor",
-      "section"
+      "section",
+      "label"
      ]
     },
     "port": {
@@ -699,9 +1001,11 @@
      "whatFor": "The HTTP/WS RPC port (default 12000).",
      "restart": true,
      "machine": true,
+     "label": "port",
      "section": "Network",
      "hand": [
-      "section"
+      "section",
+      "label"
      ]
     },
     "public_origins": {
@@ -709,9 +1013,11 @@
      "whatFor": "The origins clients reach this executor at (scheme://host[:port], for example https://ad4m.example.org).",
      "restart": true,
      "machine": true,
+     "label": "addresses it is reached at",
      "section": "Network",
      "hand": [
-      "section"
+      "section",
+      "label"
      ]
     },
     "run_dapp_server": {
@@ -719,10 +1025,12 @@
      "whatFor": "Serve a page of this node to browsers on this machine.",
      "restart": true,
      "machine": true,
+     "label": "serve a page",
      "section": "Network",
      "hand": [
       "whatFor",
-      "section"
+      "section",
+      "label"
      ]
     },
     "sfu_bind_addr": {
@@ -730,9 +1038,11 @@
      "whatFor": "IP the SFU's UDP socket binds to, for example the machine's LAN address.",
      "restart": true,
      "machine": true,
+     "label": "calls, address",
      "section": "Calls",
      "hand": [
-      "section"
+      "section",
+      "label"
      ]
     },
     "sfu_ice_servers": {
@@ -740,11 +1050,13 @@
      "whatFor": "ICE servers (STUN and TURN) callers get from sfu.getConfig, for mesh and SFU calls.",
      "restart": true,
      "machine": true,
+     "label": "calls, servers in between",
      "secret": true,
      "section": "Calls",
      "hand": [
       "section",
-      "secret"
+      "secret",
+      "label"
      ]
     },
     "sfu_public_addr": {
@@ -752,9 +1064,11 @@
      "whatFor": "Public IP the SFU offers callers next to its bind address, when it sits behind NAT.",
      "restart": true,
      "machine": true,
+     "label": "calls, public address",
      "section": "Calls",
      "hand": [
-      "section"
+      "section",
+      "label"
      ]
     },
     "sfu_stun_server": {
@@ -762,9 +1076,11 @@
      "whatFor": "STUN server (host:port) the SFU asks once at startup for its public address.",
      "restart": true,
      "machine": true,
+     "label": "calls, STUN server",
      "section": "Calls",
      "hand": [
-      "section"
+      "section",
+      "label"
      ]
     },
     "sfu_udp_port": {
@@ -772,9 +1088,11 @@
      "whatFor": "UDP port the SFU binds.",
      "restart": true,
      "machine": true,
+     "label": "calls, port",
      "section": "Calls",
      "hand": [
-      "section"
+      "section",
+      "label"
      ]
     }
    }
@@ -868,6 +1186,62 @@
     }
    }
   },
+  "Network": {
+   "label": "Network",
+   "one_label": "network",
+   "whatFor": "How this node finds the others, for when something does not arrive",
+   "section": "This node",
+   "read": "runtime.networkMetrics",
+   "plain": "metrics",
+   "one": true,
+   "lazy": true,
+   "also": {
+    "peers": "runtime.hcAgentInfos"
+   },
+   "item": {
+    "meet": {
+     "method": "runtime.addHcAgentInfos",
+     "label": "Add the records of somebody",
+     "kind": "start",
+     "wrap": [
+      "agentInfos"
+     ],
+     "labels": {
+      "agentInfos": "Their record, as they sent it"
+     },
+     "guard": "own"
+    },
+    "again": {
+     "method": "runtime.restartHolochain",
+     "label": "Start Holochain again",
+     "kind": "start",
+     "confirm": "Start Holochain again? Shared spaces are cut off for some seconds.",
+     "guard": "own"
+    }
+   },
+   "fields": {
+    "metrics": {
+     "type": "string",
+     "whatFor": "Written by Holochain, for who looks for a fault",
+     "label": "what it measures",
+     "hand": [
+      "label",
+      "whatFor",
+      "type"
+     ]
+    },
+    "peers": {
+     "type": "json",
+     "whatFor": "To give to somebody whose node does not find this one",
+     "label": "records it knows",
+     "hand": [
+      "label",
+      "whatFor",
+      "type"
+     ]
+    }
+   }
+  },
   "Session": {
    "label": "Who is asking",
    "one_label": "session",
@@ -912,6 +1286,47 @@
     "operatorSource": {
      "type": "string",
      "whatFor": "credential, loopback, key or custody, for the operator."
+    }
+   }
+  },
+  "Used": {
+   "label": "What was used",
+   "one_label": "use",
+   "whatFor": "What apps and guests had this node do, and what it counted for that",
+   "section": "This node",
+   "read": "runtime.computeLog",
+   "params": {
+    "limit": 200
+   },
+   "id": "id",
+   "title": "operation",
+   "lazy": true,
+   "fields": {
+    "id": {
+     "type": "number"
+    },
+    "agentDid": {
+     "type": "string",
+     "whatFor": "The agent the entry bills: the DID of a managed agent."
+    },
+    "email": {
+     "type": "string",
+     "whatFor": "The email of the account that owns the agent, when it has one."
+    },
+    "timestamp": {
+     "type": "string"
+    },
+    "operation": {
+     "type": "string"
+    },
+    "summary": {
+     "type": "string"
+    },
+    "cost": {
+     "type": "number"
+    },
+    "creditsAfter": {
+     "type": "number"
     }
    }
   },
@@ -1010,6 +1425,224 @@
       "type",
       "whatFor"
      ]
+    }
+   }
+  },
+  "Policy": {
+   "label": "Who may join",
+   "one_label": "rule",
+   "whatFor": "Whether other people can have their agent on this node",
+   "section": "Guests",
+   "read": "host.policy",
+   "one": true,
+   "lazy": true,
+   "also": {
+    "enabled": "user.multiUserEnabled",
+    "displayName": {
+     "method": "host.policy",
+     "params": {},
+     "at": "display.name"
+    }
+   },
+   "live": [
+    "host-policy-changed"
+   ],
+   "item": {
+    "set": {
+     "method": "host.setPolicy",
+     "label": "Change who may join",
+     "kind": "edit",
+     "guard": "rights"
+    },
+    "enable": {
+     "method": "user.setMultiUserEnabled",
+     "label": "Let people have accounts here",
+     "kind": "edit",
+     "guard": "rights"
+    }
+   },
+   "fields": {
+    "signup": {
+     "type": "string",
+     "oneOf": [
+      "anyone",
+      "by_invite",
+      "no_one"
+     ],
+     "label": "who may join",
+     "hand": [
+      "label"
+     ]
+    },
+    "maxTenants": {
+     "type": "number",
+     "whatFor": "So many people. 0 is without a limit",
+     "label": "at most",
+     "hand": [
+      "label",
+      "whatFor",
+      "type"
+     ]
+    },
+    "display": {
+     "type": "json"
+    },
+    "pinned": {
+     "type": "json"
+    },
+    "choiceNeeded": {
+     "type": "boolean",
+     "whatFor": "True while no policy was ever saved: the operator has not chosen (the notice \"No one - choose who may join this device\")."
+    },
+    "enabled": {
+     "type": "boolean",
+     "whatFor": "Whether this node takes in anybody at all",
+     "label": "accounts of others",
+     "hand": [
+      "label",
+      "whatFor",
+      "type"
+     ]
+    },
+    "displayName": {
+     "type": "string",
+     "whatFor": "What a guest reads before joining",
+     "label": "name of this node",
+     "hand": [
+      "label",
+      "whatFor",
+      "type"
+     ]
+    }
+   }
+  },
+  "Tenant": {
+   "label": "Guests",
+   "one_label": "guest",
+   "whatFor": "Who has their agent here",
+   "section": "Guests",
+   "read": "host.tenants",
+   "id": "tenantId",
+   "title": "didScid",
+   "lazy": true,
+   "live": [
+    "tenant-joined",
+    "tenant-left"
+   ],
+   "item": {
+    "remove": {
+     "method": "host.removeTenant",
+     "label": "Send away",
+     "kind": "delete",
+     "confirm": "Send “{title}” away? Their data on this node is let go.",
+     "guard": "rights"
+    }
+   },
+   "fields": {
+    "tenantId": {
+     "type": "string"
+    },
+    "didScid": {
+     "type": "string"
+    },
+    "state": {
+     "type": "string",
+     "whatFor": "pending, active, held, detached or deleted."
+    },
+    "createdAt": {
+     "type": "number"
+    },
+    "activatedAt": {
+     "type": "number"
+    },
+    "detachedAt": {
+     "type": "number"
+    }
+   }
+  },
+  "Account": {
+   "label": "Accounts",
+   "one_label": "account",
+   "whatFor": "The accounts on this node, with what each has left",
+   "section": "Guests",
+   "read": "user.list",
+   "id": "did",
+   "title": "email",
+   "lazy": true,
+   "fields": {
+    "email": {
+     "type": "string",
+     "whatFor": "None for an account that has no email."
+    },
+    "did": {
+     "type": "string"
+    },
+    "lastSeen": {
+     "type": "json"
+    },
+    "perspectiveCount": {
+     "type": "number"
+    },
+    "remainingCredits": {
+     "type": "string"
+    },
+    "freeAccess": {
+     "type": "boolean"
+    },
+    "hotWalletAddress": {
+     "type": "string"
+    }
+   }
+  },
+  "Invite": {
+   "label": "Invitations",
+   "one_label": "invitation",
+   "whatFor": "Links with which somebody can join this node",
+   "section": "Guests",
+   "read": "host.listInvites",
+   "id": "id",
+   "title": "note",
+   "lazy": true,
+   "make": {
+    "add": {
+     "method": "host.createInvite",
+     "label": "New invitation",
+     "kind": "start",
+     "labels": {
+      "expiresInDays": "Good for so many days",
+      "note": "For whom"
+     },
+     "guard": "rights"
+    }
+   },
+   "item": {
+    "revoke": {
+     "method": "host.revokeInvite",
+     "label": "Take it back",
+     "kind": "delete",
+     "confirm": "Take this invitation back? Its link is worth nothing then.",
+     "guard": "rights"
+    }
+   },
+   "fields": {
+    "id": {
+     "type": "string"
+    },
+    "createdAt": {
+     "type": "number"
+    },
+    "expiresAt": {
+     "type": "number"
+    },
+    "usedBy": {
+     "type": "string",
+     "whatFor": "The tenant record the invite admitted."
+    },
+    "revoked": {
+     "type": "boolean"
+    },
+    "note": {
+     "type": "string"
     }
    }
   },

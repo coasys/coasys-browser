@@ -33,7 +33,8 @@ export function left() {
   }
   return out;
 }
-export const listens = () => spawnSync('ss', ['-lntup'], { encoding: 'utf8' }).stdout.split('\n').filter((l) => l.includes('ad4m-executor'));
+/** Where programs on this machine listen now. The node does not let others see which are its. */
+export const listens = () => spawnSync('ss', ['-lntH'], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean).map((l) => l.split(/\s+/)[3]);
 /** Go into the place with this name, as a person does. */
 export async function into(page, name) {
   const box = await page.evaluate((n) => { const f = [...document.querySelectorAll('.frame')].filter((x) => x.querySelector(':scope > .cap, :scope > .face')?.textContent.includes(n)).at(-1); const r = (f?.querySelector('.disc') ?? f?.querySelector('.face'))?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height * 0.2]; }, name);

@@ -171,7 +171,7 @@ export class Calls {
       'call.write': () => (now.said.flip(!now.said.shared?.on, me!), this.changed()),
       'call.me': () => now.said.leaveOut(now.said.own !== 'out'),
       'call.tryModel': () => now.said.again(),
-      'call.setup': () => this.go.setup(),
+      'call.setup': () => (this.grow('small'), this.go.setup()),
       'call.lines': () => this.go.to(source, id),
       'call.size': (size: unknown) => this.grow(size === 'small' || size === 'large' ? size : 'middle'),
       'call.mic': () => void own.mic(!['on', 'muting'].includes(own.state.mic)),
@@ -362,6 +362,8 @@ export class Calls {
     this.fill();
     this.changed();
   }
+  /** Whether I am in this call and it is read. */
+  interprets = (id: string): boolean => this.in?.id === id && (textOf(this.found(this.in.place.source, id) ?? node(''), 'STATE') ?? 'off') !== 'off';
   private found(source: string, id: string): Tree | undefined {
     const call = open(source, id);
     const at = call && part(call, 'FOUND')?.[1];

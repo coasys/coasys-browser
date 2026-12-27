@@ -3,7 +3,9 @@
  *
  * - No UI framework here. The camera is a plain object and the transform is written once per
  *   animation frame.
- * - Every frame has the same local size. A child's place and size belong to the link from its parent
+ * - Every frame has the same size in the world. The one that is entered and those in it are laid out at the
+ *   size they have on the screen at rest: a layer is drawn at its own size, and scaled letters are rough.
+ *   A child's place and size belong to the link from its parent
  *   (`Link`), never to the child, so one frame can sit in two parents at two sizes.
  * - Frames are a flat list of elements. Their place in the world is worked out from the frame that is
  *   the root at the moment. Entering a frame makes it the root: all numbers are written again, the
@@ -73,8 +75,8 @@ interface Frame {
   x: number;
   y: number;
   s: number;
-  /** The size on the screen its layer was last drawn at. */
-  drawn: number;
+  /** What part of the full size it is laid out at. */
+  size: number;
   usedAt: number;
 }
 
@@ -84,6 +86,8 @@ const FAR_AT_ONCE = 24;
 /** How many levels above the parent keep their mounted neighbours. */
 const KEEP_ABOVE = 3;
 const ENTER_MS = 620;
+/** To make room for what came beside the plane: short, the circles wait for it. */
+const ASIDE_MS = 240;
 
 export class Plane {
   readonly el: HTMLElement;
@@ -96,7 +100,7 @@ export class Plane {
   private h = 0;
   private d = 0;
   private raf = 0;
-  private anim?: { t0: number; from: { x: number; y: number; k: number }; to: { x: number; y: number; k: number }; done: () => void };
+  private anim?: { t0: number; from: { x: number; y: number; k: number }; to: { x: number; y: number; k: number }; ms: number; done: () => void };
   private wheel = { dk: 1, dx: 0, dy: 0, x: 0, y: 0, idle: 0 as unknown as ReturnType<typeof setTimeout>, on: false };
   private mountQueue: string[] = [];
   private mountTimer = 0;
@@ -141,7 +145,6 @@ export class Plane {
     cancelAnimationFrame(this.raf);
     cancelAnimationFrame(this.moreTimer);
     clearTimeout(this.mountTimer);
-    clearTimeout(this.sharpTimer);
     clearTimeout(this.wheel.idle);
     this.resize.disconnect();
     this.camera.cancel();
@@ -281,6 +284,7 @@ export class Plane {
     const keep = new Set<string>();
     let made = 0;
     this.more = false;
+    const rest = this.fit(this.path).k;
     for (const path of this.wanted()) {
       const key = path.join('/');
       keep.add(key);
@@ -295,15 +299,18 @@ export class Plane {
         this.frames.set(key, f);
       }
       const at = this.place(path);
-      if (f.x !== at.x || f.y !== at.y || f.s !== at.s || !f.el.style.transform) {
-        Object.assign(f, at);
-        f.el.style.transform = `translate(${at.x}px, ${at.y}px) scale(${at.s})`;
+      const near = path.length >= this.path.length && path.length <= this.path.length + 1;
+      const size = near ? Math.round(this.d * at.s * rest) / this.d : 1;
+      if (f.x !== at.x || f.y !== at.y || f.s !== at.s || f.size !== size || !f.el.style.transform) {
+        Object.assign(f, at, { size });
+        f.el.style.transform = `translate(${at.x}px, ${at.y}px) scale(${at.s / size})`;
+        f.el.style.setProperty('--d', size === 1 ? null : `${this.d * size}px`);
+        f.el.style.setProperty('--size', size === 1 ? null : String(size));
       }
       f.el.classList.toggle('current', path.length === this.path.length && key === this.path.join('/'));
       f.el.classList.toggle('behind', path.length < this.path.length);
       // Children's children: drawn as names, in one layer together until somebody goes nearer.
       f.el.classList.toggle('far', path.length > this.path.length + 1);
-      if (path.length > this.path.length + 1) f.drawn ||= 1e-9;
     }
     for (const [key, f] of this.frames)
       if (!keep.has(key)) {
@@ -337,7 +344,7 @@ export class Plane {
     cap.className = 'cap';
     el.append(disc, cap);
     this.el.append(el);
-    const f: Frame = { id, path, el, state: 'label', x: NaN, y: 0, s: 1, drawn: 0, usedAt: 0 };
+    const f: Frame = { id, path, el, state: 'label', x: NaN, y: 0, s: 1, size: 1, usedAt: 0 };
     this.caption(f);
     this.shape(f);
     return f;
@@ -357,7 +364,8 @@ export class Plane {
     const kind = document.createElement('span');
     kind.textContent = label.kind ?? '';
     // A long name gets smaller letters rather than fewer.
-    cap.style.setProperty('--fit', String(Math.min(1, 26 / Math.max(1, label.name.length)) ** 0.6));
+    const longest = Math.max(...label.name.split(/\s/).map((w) => w.length));
+    cap.style.setProperty('--fit', String(Math.min(1, (26 / Math.max(1, label.name.length)) ** 0.6, Math.max(0.72, 11.5 / longest))));
     cap.replaceChildren(name, kind);
   }
 
@@ -415,32 +423,10 @@ export class Plane {
       if (next !== 'label' && !f.content) this.mountQueue.push(f.path.join('/'));
       this.setState(f, next);
     }
-    clearTimeout(this.sharpTimer);
-    this.sharpTimer = window.setTimeout(this.sharpen, 160);
     this.pump();
     this.fill();
     for (const fn of this.listeners.states) fn();
   }
-
-  /**
-   * A layer keeps the pixels it was first drawn with, however near one comes: letters stay blurred. At
-   * rest, a frame that is seen much larger than it was drawn gives its layer up for a moment.
-   */
-  private sharpTimer = 0;
-  private sharpen = (): void => {
-    if (this.moving || this.opts.layers !== 'always') return;
-    const again: Frame[] = [];
-    for (const f of this.frames.values()) {
-      const size = f.s * this.cam.k;
-      if (size < f.drawn * 1.2 && size > f.drawn * 0.3) continue;
-      if (f.el.classList.contains('far') || !this.visible(f)) continue;
-      again.push(f);
-      f.drawn = size;
-    }
-    if (!again.length) return;
-    for (const f of again) f.el.classList.add('redraw');
-    setTimeout(() => again.forEach((f) => f.el.classList.remove('redraw')), 120);
-  };
 
   private visible(f: Frame): boolean {
     const r = (this.d / 2) * f.s * this.cam.k;
@@ -489,9 +475,9 @@ export class Plane {
   }
 
   /** What is beside the plane is wider or narrower now. */
-  async settle(): Promise<void> {
+  settle(): void {
     const to = this.fit(this.path);
-    if (Math.abs(to.x - this.cam.x) * to.k > 1 || Math.abs(to.k / this.cam.k - 1) > 0.002) await this.go(this.path);
+    if (Math.abs(to.x - this.cam.x) * to.k > 1 || Math.abs(to.k / this.cam.k - 1) > 0.002) this.fly(to, this.current, this.current, undefined, ASIDE_MS);
   }
 
   /** The world changed: a frame switched between its template and its data. */
@@ -517,17 +503,18 @@ export class Plane {
   go(path: string[]): Promise<void> {
     const from = this.current;
     const to = path[path.length - 1];
+    // Where it is now. The data may put it elsewhere while the camera is on its way to here.
+    const at = this.place(path);
     return new Promise((resolve) => {
       this.fly(this.fit(path), from, to, () => {
-        this.reroot(path);
+        this.reroot(path, at);
         resolve();
       });
     });
   }
 
-  private reroot(path: string[]): void {
+  private reroot(path: string[], at: { x: number; y: number; s: number }): void {
     if (path.join('/') !== this.path.join('/')) {
-      const at = this.place(path);
       this.path = path;
       this.cam = { x: (this.cam.x - at.x) / at.s, y: (this.cam.y - at.y) / at.s, k: this.cam.k * at.s };
       this.layout();
@@ -537,13 +524,13 @@ export class Plane {
     this.plan();
   }
 
-  private fly(to: { x: number; y: number; k: number }, fromId: string, toId: string, done?: () => void): void {
+  private fly(to: { x: number; y: number; k: number }, fromId: string, toId: string, done?: () => void, ms = ENTER_MS): void {
     clearTimeout(this.mountTimer);
     this.motion ??= { from: fromId, to: toId, frames: [], last: 0 };
     this.motion.to = toId;
     performance.mark('zoom-start');
     this.setMoving(true);
-    this.anim = { t0: 0, from: { ...this.cam }, to, done: done ?? (() => this.plan()) };
+    this.anim = { t0: 0, from: { ...this.cam }, to, ms, done: done ?? (() => this.plan()) };
     this.kick();
   }
 
@@ -563,7 +550,7 @@ export class Plane {
     } else if (this.anim) {
       const a = this.anim;
       a.t0 ||= t;
-      const p = Math.min(1, (t - a.t0) / ENTER_MS);
+      const p = Math.min(1, (t - a.t0) / a.ms);
       const e = p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2;
       const k = a.from.k * (a.to.k / a.from.k) ** e;
       // The centre moves so that the world point both cameras share stays still on the screen.

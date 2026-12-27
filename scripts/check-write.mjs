@@ -40,6 +40,8 @@ const b = await person(two, { ...world, token: world.write, query: 'why=1', shot
 await a.shot('01-level-0');
 await a.go(`${W}|`);
 ok('a space shows its shapes, the unused ones too, where one can write', (await a.circles(`${W}|`)).map((c) => c.name).join() === 'Call,Comment,Message,Person,Step,Topic', await a.circles(`${W}|`));
+ok('and they are drawn', await a.until(() => document.querySelectorAll('.frame.current ~ .frame:not(.far):not(.behind)').length >= 6));
+await a.settle();
 await a.shot('02-space-with-chat');
 await a.go(`${W}|`, `${W}|Topic`);
 const empty = (await a.circles(`${W}|Topic`))[0];
@@ -154,6 +156,11 @@ await a.page.waitForTimeout(200);
 ok('and none of it reached the socket', a.writes() === sent, a.wire.slice(-3));
 
 // ---- 3: talking ----
+// Straight to a record of a space nobody was in: what comes while the camera moves may move the circles.
+await a.go(`${Q}|`, `${Q}|Topic`, `${Q}|${ROOF}`);
+await a.settle(900);
+const off = await a.page.evaluate(() => { const r = document.querySelector('.frame.current .disc').getBoundingClientRect(); return Math.round(Math.abs(r.x + r.width / 2 - innerWidth / 2)); });
+ok('the camera is on the circle one is in', off < 4, off);
 const seen = {};
 for (const [name, path] of Object.entries({
   'level 0': [], 'the node': ['node|'], 'the list of perspectives': ['node|', 'node|Perspective'], 'one perspective of the list': ['node|', 'node|Perspective', `node|Perspective%2F${W}`],

@@ -8,7 +8,7 @@ body { background: var(--we-role-page); color: var(--we-role-text); font-family:
 .plane { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
 .plane.moving { pointer-events: none; }
 .frame { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
-.plane[data-layers='always'] .frame:not(.far):not(.redraw), .plane[data-layers='motion'].moving .frame { will-change: transform; }
+.plane[data-layers='always'] .frame:not(.far), .plane[data-layers='motion'].moving .frame { will-change: transform; }
 
 /* The orb: a ring that fades, as We's Coasys Core draws a space, around a dark disc. */
 .disc { position: absolute; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); border-radius: 50%; cursor: zoom-in;
@@ -22,7 +22,7 @@ body { background: var(--we-role-page); color: var(--we-role-text); font-family:
 .frame[data-path='home'] > .cap { visibility: hidden; }
 
 .rect { position: absolute; width: var(--w); height: var(--h); left: calc(var(--w) / -2); top: calc(var(--h) / -2);
-  overflow: auto; border-radius: 16px; contain: strict; container-type: size; isolation: isolate;
+  overflow: auto; border-radius: 16px; contain: strict; scale: var(--size, 1); container-type: size; isolation: isolate;
   background: var(--we-role-page); color: var(--we-role-text); font-family: var(--we-type-body-family, var(--we-font-family)); }
 .frame:not(.current) > .rect { pointer-events: none; overflow: hidden; }
 

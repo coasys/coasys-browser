@@ -42,7 +42,7 @@ const meter = document.createElement('div');
 meter.className = 'meter';
 document.getElementById('app')!.append(stage, top, meter);
 
-const side = new Side((id) => (shown === world ? world.at(id) : undefined), world.theme('glow'), () => plane.moving || void plane.settle(), q.has('why'));
+const side = new Side((id) => (shown === world ? world.at(id) : undefined), world.theme('glow'), () => plane.moving || plane.settle(), q.has('why'));
 const plane = new Plane(stage, shown, {
   liveCap: num('cap', 5),
   previewCap: num('previews', 10),

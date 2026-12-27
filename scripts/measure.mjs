@@ -6,6 +6,8 @@
  * With AD4M_WORLD (see `ad4m-world.mjs`) the page is connected to that executor. A case is then
  * `--case=name=river|Observation;query`: the level to be at, by the name of the space; `level 0` is `;`.
  *
+ * `--write` connects as somebody who may write: empty circles, the rim and the chat are there.
+ *
  * Two sources: the page's requestAnimationFrame deltas (main thread), and Chrome's own trace of what
  * the compositor showed or dropped (PipelineReporter). The browser's renderer is printed with them.
  */
@@ -53,7 +55,7 @@ for (const [name, asked] of cases) {
   const page = await browser.newPage({ viewport: { width: size[0], height: size[1] } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
-  await page.goto(`${url}?${query}${world ? `#ad4m=${world.url}&token=${world.token}` : ''}`);
+  await page.goto(`${url}?${query}${world ? `#ad4m=${world.url}&token=${args.includes('--write') ? world.write : world.token}` : ''}`);
   const settle = () => page.waitForFunction(() => window.browser?.plane.settled(), null, { timeout: 60000 });
   await settle();
   await page.waitForTimeout(1500);

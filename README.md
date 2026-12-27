@@ -6,7 +6,8 @@ be shown through a view, as its data, or as the raw tree.
     ./start.sh            # http://127.0.0.1:4177
 
 Needs Rust with the `wasm32-unknown-unknown` target, `wasm-bindgen` 0.2.127, Node, pnpm, and a checkout of
-[coasys/we](https://github.com/coasys/we) in `.we` (`scripts/setup.sh`).
+[coasys/we](https://github.com/coasys/we) in `.we`. `@coasys/connect` is not on npm: its source comes from a clone of coasys/ad4m
+into `.ad4m` (CAL-1.0, not copied into this repo). `WE_REPO=… AD4M_REPO=… scripts/setup.sh` does both.
 
 ## How it works
 
@@ -24,17 +25,37 @@ Needs Rust with the `wasm32-unknown-unknown` target, `wasm-bindgen` 0.2.127, Nod
 - `trees/`: the views. `ported/` is made from We's templates by `scripts/port.sh` (`LEFT-OUT.md` says what is missing),
   `bar.tree`, `polls.tree`, `habits.tree`, `canvas.tree`, `record.tree` and `raw.tree` are written by hand.
 
-- `web/src/ad4m/`: the source for a real AD4M executor, read only. `space.ts` answers the engine's port from what it knows
-  and asks for what is missing; `reader.ts` is the only file that knows the client (`@coasys/ad4m`, CAL-1.0).
+- `web/src/ad4m/`: the source for a real AD4M executor. `space.ts` answers the engine's port from what it knows and asks for what
+  is missing; `reader.ts` and `media.ts` are the only files that use the client (`@coasys/ad4m`, CAL-1.0).
 
-## Your own AD4M spaces, read only
+## Your own AD4M spaces
 
-"Connect AD4M", bottom right: the executor's address, then "Ask for read access" and the code your AD4M app shows, or a token
-under "I have a token". Or `#ad4m=http://127.0.0.1:12000&token=…` after the address; it is taken out of the address bar at once.
-The token is kept for the tab. Every perspective and neighbourhood is then a circle at level 0.
+"Connect AD4M", bottom right. Coasys Connect does the rest: a window opens, the person chooses a device and sees what is asked.
+"Connect" may read and write, "Connect to look only" may read. The session is kept in memory only: after a reload one connects
+again. For a check, or a node without an identity: `#ad4m=http://127.0.0.1:12000&token=…` after the address; it is taken out of
+the address bar at once and kept for the tab.
 
-Nothing is written, for three reasons that do not depend on each other: `act` refuses every action, the socket under the client
-sends only the read calls listed in `reader.ts`, and the token that is asked for may only read.
+Reads go over a socket that lets nothing else through (`reader.ts`). Writes go over the node's own line, and only from `act`.
+
+## Writing, with no form
+
+What can be done comes from the `CAN` of the node, made from the space's shapes and what the caller may do (`web/src/ad4m/can.ts`).
+`act` sends only what that CAN holds at that moment. The executor answers later: a `LAST` with the `TICKET` of the receipt.
+
+- An action that makes something is an empty circle in its group. It asks for what is needed, one after the other.
+- A field is written where it stands: press it. Enter keeps it, Esc leaves it. An empty field is an empty circle.
+- Other actions stand on the rim of the circle one is in. Those with a `CONFIRM` ask there. A refusal stands where it was asked.
+- `web/src/hands.ts` draws this, not a view. A secret goes from there to the source and through no view.
+- `trees/record.tree` ("Template" on a record) is the fallback: forms made from the same CAN.
+
+## Talking and calling
+
+The panel beside the plane (`side.ts`, `talk.ts`, `trees/chat.tree`) is there when the CAN has an action that adds one text tied to
+this node. When a shape of the space says it is one of the interfaces `chat.tree` is `FOR`, only those count. `?why=1` says why
+there is a chat here, or why not.
+
+A call (`call.ts`, `trees/call.tree`) needs a shape with the interface `call.tree` is `FOR`, and a space that can carry it: by
+signals, or by the executor when everybody is at it. The call is a record. The media is the client's own session (`media.ts`).
 
 ## The executor itself, as "This node"
 
@@ -42,7 +63,8 @@ Once connected, the executor is one more circle at level 0. Its tree is made fro
 (`web/src/node/map.json`, written by `scripts/node-map.mjs <ad4m checkout> <commit>`) and a short overlay written by hand
 (`web/src/node/overlay.ts`), for the caller who asks: what they may list, and a `CAN` with what they may do. `trees/record.tree`
 draws any `CAN` as buttons and forms and sends back the action the tree gave. No file outside `web/src/node` and `web/src/ad4m`
-names a method of the executor. The token decides what is offered: with the read token nothing can be written here either.
+names a method of the executor (`scripts/check-names.mjs`). The session decides what is offered: with one that may only read nothing
+can be written here either. The settings of the node are written in place too, for its operator: a session of Connect is never that.
 `?closed=1` also shows what the caller may not do, with the reason. `?node=all` offers every write the map has for a perspective.
 
     AD4M_WORLD=… PORT=4179 node scripts/check-node.mjs      # two callers, create, rename, remove, lock, unlock
@@ -66,8 +88,14 @@ With a real executor, a throwaway one with its own data (`AD4M_WORLD` is an empt
     export AD4M_WORLD=/tmp/ad4m-world
     AD4M_EXECUTOR=/path/to/ad4m-executor node scripts/ad4m-world.mjs start    # 688 records in three spaces, AD4M_BIG=n for more
     node scripts/check-ad4m.mjs
-    node scripts/measure.mjs "--case=a group=river|Observation;"
+    node scripts/world-write.mjs                                  # once: spaces for writing and talking
+    node scripts/check-write.mjs                                  # records, chat, calls, two windows
+    node scripts/measure.mjs --write "--case=a group=river|Observation;"
     node scripts/ad4m-world.mjs stop
+
+The door, with AD4M's own test identity store and key holder, on this machine only (see the head of `identity-world.mjs`):
+
+    AD4M_TOOLS=… AD4M_SITE=… AD4M_WORLD=/empty/folder node scripts/check-door.mjs
 
 `PORT` serves and checks the page elsewhere than on 4177.
 

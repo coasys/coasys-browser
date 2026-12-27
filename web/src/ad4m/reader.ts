@@ -57,8 +57,16 @@ export interface PropertyShape {
   relation_kind?: string;
   class?: string;
   target_class_name?: string;
+  writable?: boolean;
+  collection?: boolean;
+  min_count?: number;
+  max_count?: number;
+  setter?: object[];
+  adder?: object[];
+  in?: { value: string; label?: string }[];
 }
-export interface Shape { name: string; cls: string; abstract: boolean; properties: PropertyShape[] }
+/** `uri` is the shape's own address, `parents` those of the shapes it says it is one of. */
+export interface Shape { name: string; cls: string; uri?: string; parents: string[]; abstract: boolean; properties: PropertyShape[] }
 export interface Handle { uuid: string; name: string; sharedUrl?: string; state?: string }
 export type Row = Record<string, unknown> & { id: string };
 export interface Rows { rows: Row[]; total?: number }
@@ -128,8 +136,8 @@ export async function connect(url: string, token: string): Promise<Reader> {
     },
     async shapes(uuid) {
       return (await (await proxy(uuid)).shapes()).map(({ name, shape }) => {
-        const json = shape.toJSON() as { target_class: string; abstract?: boolean; properties: PropertyShape[] };
-        return { name, cls: json.target_class, abstract: Boolean(json.abstract), properties: json.properties };
+        const json = shape.toJSON() as { node_shape_uri?: string; target_class: string; parent_shapes?: string[]; abstract?: boolean; properties: PropertyShape[] };
+        return { name, cls: json.target_class, uri: json.node_shape_uri, parents: json.parent_shapes ?? [], abstract: Boolean(json.abstract), properties: json.properties };
       });
     },
     async query(uuid, cls, query) {

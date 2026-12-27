@@ -1,5 +1,6 @@
 /** Every perspective of one executor, each a source of its own under its uuid. */
 import { addPort, dropPort, pokeAll, watch } from '../engine';
+import type { Writer } from '../node/source';
 import { connect, type Reader } from './reader';
 import { Ad4mSpace } from './space';
 
@@ -9,8 +10,8 @@ export class Ad4mSpaces {
 
   private constructor(private reader: Reader, readonly url: string) {}
 
-  /** `changed`: a perspective came, went or has another name. */
-  static async open(url: string, token: string, changed: () => void): Promise<Ad4mSpaces> {
+  /** `changed`: a perspective came, went or has another name. Without a `writer` the spaces are for reading. */
+  static async open(url: string, token: string, changed: () => void, writer?: Writer): Promise<Ad4mSpaces> {
     const all = new Ad4mSpaces(await connect(url, token), url);
     all.reader.spaces((list) => {
       const now = new Set(list.map((h) => h.uuid));
@@ -24,7 +25,7 @@ export class Ad4mSpaces {
         const had = all.spaces.get(handle.uuid);
         if (had) had.handle = handle;
         else {
-          const space = new Ad4mSpace(all.reader, handle, () => pokeAll(handle.uuid));
+          const space = new Ad4mSpace(all.reader, handle, () => pokeAll(handle.uuid), writer);
           all.spaces.set(handle.uuid, space);
           addPort(handle.uuid, space);
         }

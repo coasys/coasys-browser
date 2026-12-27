@@ -69,13 +69,14 @@ export function connectDialog(use: (spaces?: Ad4mSpaces, beside?: string[]) => v
   const join = async (url: string, token: string) => {
     if (spaces) await leave();
     let ready = false;
+    // The node first: records are written over its line.
+    const q = new URLSearchParams(location.search);
+    node = await NodeSource.open(url, token, () => pokeAll(NODE), { all: q.get('node') === 'all', closed: q.has('closed') }).catch((e) => (console.warn('node', e), undefined));
     const now = await Ad4mSpaces.open(url, token, () => {
       if (!ready || spaces !== now) return;
       show();
       void use(now, node ? [NODE] : []);
-    });
-    const q = new URLSearchParams(location.search);
-    node = await NodeSource.open(url, token, () => pokeAll(NODE), { all: q.get('node') === 'all', closed: q.has('closed') }).catch((e) => (console.warn('node', e), undefined));
+    }, node?.records);
     if (node) addPort(NODE, node);
     ready = true;
     spaces = now;

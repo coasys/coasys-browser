@@ -5,9 +5,17 @@
  *
  * What it asks for is what somebody looks at: a count per shape for the space, 18 records for a page,
  * the named records for a reference. Only a view that asks for a whole shape gets one, up to `WHOLE`.
+ *
+ * `act` takes the same `EMIT ( OP act ( ARG address, ARG action, ARG values ) )` as the node, and the
+ * `CREATE`, `UPDATE` and `DELETE` a view sends, which are three of those actions. It sends only what the
+ * CAN of that address holds at that moment, over the line it was given for writing. The executor answers
+ * later: that is a `LAST` at the address, with the `TICKET` of the receipt.
  */
 import type { PageSource, Tree } from '../engine';
-import type { Handle, PropertyShape, Reader, Row, Shape } from './reader';
+import { refused, type Writer } from '../node/source';
+import { intoOf, isReference, Offers, readInto, SELF, type Tie, valuesFor } from './can';
+import { clip, titleOf } from '../names';
+import type { Handle, Reader, Row, Shape } from './reader';
 
 /** The most records of one shape a view gets, newest first. */
 export const WHOLE = 1000;
@@ -28,12 +36,17 @@ interface Group {
   /** By where it starts and how long it is. Without `ids` it is on its way. */
   pages: Map<string, { ids?: string[]; stale: boolean }>;
   whole?: string[];
+  /** Only the records tied to one node: the part of a question that says so, and the predicate it hangs on. */
+  tied?: { ask: object; path: string };
 }
-
-const isReference = (p: PropertyShape): boolean => !p.datatype && Boolean(p.relation_kind || p.class || p.target_class_name || p.node_kind === 'IRI');
 
 export class Ad4mSpace implements PageSource {
   private groups?: Map<string, Group>;
+  private offers?: Offers;
+  /** The records tied to a node, by the address its CAN gives for them. */
+  private tied = new Map<string, Group>();
+  private last = new Map<string, Tree[]>();
+  private ticket = 0;
   private staleShapes = false;
   /** A record's tree, null when the space has none of a known shape there, undefined while it is on its way. */
   private records = new Map<string, { tree?: Tree | null; text: string; stale: boolean }>();
@@ -47,7 +60,7 @@ export class Ad4mSpace implements PageSource {
   /** Views that read whole shapes are open on it. */
   views = 0;
 
-  constructor(private reader: Reader, public handle: Handle, private changed: () => void) {
+  constructor(private reader: Reader, public handle: Handle, private changed: () => void, private writer?: Writer) {
     // Another person's client may have written while this one was away.
     reader.onGap(() => this.unwatch && this.missed());
   }
@@ -70,14 +83,88 @@ export class Ad4mSpace implements PageSource {
   open(address: string, from?: number, many?: number): Tree | null {
     if (!this.groups || this.staleShapes) this.loadShapes();
     if (address === '') return this.space();
-    const group = this.groups?.get(address);
-    if (group) return many === undefined ? this.whole(group) : this.page(group, from ?? 0, many);
-    return this.record(address);
+    const group = this.groups?.get(address) ?? this.into(address);
+    if (group) {
+      const tree = many === undefined ? this.whole(group) : this.page(group, from ?? 0, many);
+      const can = this.canOf(address);
+      if (can && this.canWrite) tree[3].splice(2, 0, can);
+      tree[3].push(...(this.last.get(address) ?? []));
+      return tree;
+    }
+    const record = this.record(address);
+    const of = record?.[3].find((c) => c[0] === 'OF')?.[1];
+    if (!record || !this.canWrite || !of) return record;
+    return ['RECORD', address, false, [...record[3].filter((c) => c[0] !== 'CAN'), this.offers!.record(String(of), address, clip(titleOf(record), 80)), ...(this.last.get(address) ?? [])]];
+  }
+
+  private get canWrite(): boolean {
+    return Boolean(this.offers && this.writer?.may(this.handle.uuid).open);
   }
 
   act(action: Tree): Tree {
     const what = action[3][0];
-    return refusal('read-only', `${what ? `${what[0]} ${String(what[1] ?? '')}` : 'This'}: “${this.handle.name}” is open for reading only`);
+    const may = this.writer?.may(this.handle.uuid);
+    if (!may?.open) return refusal('read-only', `${what ? `${what[0]} ${String(what[1] ?? '')}` : 'This'}: ${may ? `${may.what}, ` : ''}“${this.handle.name}” is open for reading only`);
+    if (action[0] !== 'EMIT' || !what) return refusal('malformed', 'an action is EMIT with one operation');
+    let [address, name] = [String(what[1] ?? ''), { CREATE: 'create', UPDATE: 'edit', DELETE: 'delete' }[what[0]]];
+    const given = new Map<string, unknown>();
+    if (name) for (const f of what[3]) given.set(f[0], f[1] ?? f[3].map((v) => v[1]));
+    else if (what[0] === 'OP' && what[1] === 'act') {
+      [address, name] = [String(what[3][0]?.[1] ?? ''), String(what[3][1]?.[1] ?? '')];
+      for (const e of what[3][2]?.[3][0]?.[3] ?? []) given.set(String(e[3][0][1]), e[3][1]?.[0] === 'LIST' ? e[3][1][3].map((v) => v[1]) : e[3][1]?.[1]);
+    }
+    const offer = name && this.canOf(address)?.[3].find((a) => a[0] === 'ACTION' && a[3][0][1] === name);
+    if (!offer) return refusal('not-found', `${name ?? `${what[0]} ${String(what[1] ?? '')}`}: not an action of ${address || 'this space'}`);
+    const values = valuesFor(offer, given, name === 'edit');
+    if (typeof values === 'string') return refusal('invalid', values);
+    const id = name === 'edit' || name === 'delete' ? address : `ad4m://obj/${Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => 'abcdefghijklmnopqrstuvwxyz'[b % 26]).join('')}`;
+    const label = String(offer[3].find((c) => c[0] === 'LABEL')![1]);
+    const of = (g?: string) => this.groups!.get(g ?? '')!.shape.cls;
+    const kind = String(this.records.get(address)?.tree?.[3][0][1] ?? '');
+    const [through, to] = readInto(address) ?? [name!, address || SELF];
+    const tie = this.offers!.tie(through);
+    const op =
+      name === 'delete' ? { op: 'delete', class: of(kind), id }
+      : name === 'edit' ? { op: 'update', class: of(kind), id, set: values }
+      : !tie ? { op: 'create', class: of(address), id, values }
+      : tie.held ? { op: 'create', class: of(tie.of), id, values, parent: { id: to, relation: tie.field.name, model: of(tie.name.slice(0, tie.name.lastIndexOf('.'))) } }
+      : { op: 'create', class: of(tie.of), id, values: { ...values, [tie.field.name!]: to } };
+    const ticket = ++this.ticket;
+    const say = (outcome: Tree) => {
+      const had = (this.last.get(address) ?? []).filter((l) => l[3][2][1] !== ticket && (l[3][3][0] === 'PENDING' || (l[3][3][0] !== 'OK' && l[3][1][1] !== name))).slice(0, 4);
+      this.last.set(address, [n('LAST', null, n('ACTION', label), n('NAME', name!), n('TICKET', ticket), outcome), ...had]);
+      this.log.push({ address });
+    };
+    say(pending);
+    void this.writer!.write(this.handle.uuid, [op]).then(
+      () => say(n('OK')),
+      (e: { code: number; message: string }) => say(refused({ code: e.code, message: e.message.replace(/^op \d+: /, '') })),
+    ).then(() => this.tell());
+    return n('RECEIPT', id, n('TICKET', ticket));
+  }
+
+  /** What may be done at an address now. Nothing for a record that is not known to be there. */
+  private canOf(address: string): Tree | undefined {
+    if (address === '') return this.offers?.space();
+    if (this.groups?.has(address)) return this.offers?.group(address);
+    const [through, to] = readInto(address) ?? [];
+    const tie = through === undefined ? undefined : this.offers?.tie(through);
+    if (tie) return this.offers!.into(tie, to!);
+    const of = this.records.get(address)?.tree?.[3][0][1];
+    return of ? this.offers?.record(String(of), address, '') : undefined;
+  }
+
+  /** The records tied to one node, as a group of their own. */
+  private into(address: string): Group | undefined {
+    const had = this.tied.get(address);
+    if (had) return had;
+    const [name, id] = readInto(address) ?? [];
+    const tie: Tie | undefined = name === undefined ? undefined : this.offers?.tie(name);
+    if (!tie) return undefined;
+    const ask = tie.held ? { parent: { id, predicate: tie.field.path } } : { where: { [tie.field.name!]: id } };
+    const group: Group = { name: intoOf(tie, id!), shape: tie.shape, staleCount: true, pages: new Map(), tied: { ask, path: tie.field.path } };
+    this.tied.set(address, group);
+    return group;
   }
 
   changes(since: number): [number, ([string, Tree] | [string, null, string])[]] {
@@ -102,7 +189,7 @@ export class Ad4mSpace implements PageSource {
     for (const g of this.groups?.values() ?? []) {
       if (g.staleCount) this.count(g);
       // A shape nobody has used yet is not something to go into.
-      if (g.count === 0) continue;
+      if (g.count === 0 && !(this.canWrite && this.offers!.creates(g.name))) continue;
       const head = this.head(g);
       const why = this.problems.get(`${g.name} count`);
       if (g.count === undefined && why) head[3].push(refusal('unavailable', why));
@@ -111,13 +198,19 @@ export class Ad4mSpace implements PageSource {
     }
     // Not a group yet: it would be asked for its records before it is known to have any.
     if (counting) tree[3].push(pending);
+    if (this.canWrite) tree[3].push(this.offers!.space());
+    tree[3].push(...(this.last.get('') ?? []));
     return tree;
   }
 
   private head(g: Group): Tree {
-    const tree = n('GROUP', null, n('NAME', g.name), n('OF', g.name));
+    const tree = n('GROUP', null, n('NAME', g.name), n('OF', g.tied ? this.nameOf(g.shape) : g.name));
     if (g.count !== undefined) tree[3].push(n('COUNT', g.count));
     return tree;
+  }
+
+  private nameOf(shape: Shape): string {
+    return this.groups?.has(shape.name) ? shape.name : shape.cls;
   }
 
   private page(g: Group, from: number, many: number): Tree {
@@ -158,7 +251,7 @@ export class Ad4mSpace implements PageSource {
 
   /** A row as the client hydrated it, as a record. */
   private toTree(g: Group, row: Row): Tree {
-    const tree = n('RECORD', row.id, n('OF', g.name));
+    const tree = n('RECORD', row.id, n('OF', this.nameOf(g.shape)));
     const text = (v: unknown): Tree[1] => (typeof v === 'object' ? JSON.stringify(v) : (v as Tree[1]));
     for (const p of g.shape.properties) {
       const field = p.name;
@@ -173,7 +266,7 @@ export class Ad4mSpace implements PageSource {
     }
     if (row.author) tree[3].push(n('BY', String(row.author)));
     if (row.createdAt) tree[3].push(n('AT', String(row.createdAt)));
-    // Nothing may be done here.
+    // What may be done comes with the record itself, not with every one of a list.
     tree[3].push(ref('CAN', row.id));
     return tree;
   }
@@ -228,6 +321,8 @@ export class Ad4mSpace implements PageSource {
           return [name, had ? Object.assign(had, { shape }) : { name, shape, staleCount: true, pages: new Map() }];
         }),
       );
+      this.offers = new Offers(new Map([...this.groups].map(([name, g]) => [name, g.shape])));
+      this.tied.clear();
       // A record that had no shape may have one now, and views may have asked for a shape that was not here.
       for (const r of this.records.values()) r.stale = true;
       for (const name of this.groups.keys()) this.log.push({ address: name });
@@ -237,7 +332,7 @@ export class Ad4mSpace implements PageSource {
   private count(g: Group): void {
     g.staleCount = false;
     this.ask(`${g.name} count`, async () => {
-      g.count = (await this.reader.query(this.handle.uuid, g.shape.cls, { limit: 0, count: true })).total ?? 0;
+      g.count = (await this.reader.query(this.handle.uuid, g.shape.cls, { ...g.tied?.ask, limit: 0, count: true })).total ?? 0;
     });
   }
 
@@ -245,7 +340,7 @@ export class Ad4mSpace implements PageSource {
     if (this.problems.has(`${g.name} ${key}`)) return;
     g.pages.set(key, { ids: g.pages.get(key)?.ids, stale: false });
     this.ask(`${g.name} ${key}`, async () => {
-      const { rows, total } = await this.reader.query(this.handle.uuid, g.shape.cls, { limit: many, offset: from, order: [['timestamp', 'DESC']], count: true });
+      const { rows, total } = await this.reader.query(this.handle.uuid, g.shape.cls, { ...g.tied?.ask, limit: many, offset: from, order: [['timestamp', 'DESC']], count: true });
       for (const row of rows) this.keep(row.id, this.toTree(g, row));
       g.count = total ?? g.count;
       // It may have become stale again on the way.
@@ -329,13 +424,14 @@ export class Ad4mSpace implements PageSource {
       const r = this.records.get(id);
       if (r) r.stale = true;
     }
-    for (const g of this.groups?.values() ?? []) {
-      if (!all && !g.shape.properties.some((p) => predicates.has(p.path))) continue;
+    for (const g of [...(this.groups?.values() ?? []), ...this.tied.values()]) {
+      if (!all && !g.shape.properties.some((p) => predicates.has(p.path)) && !predicates.has(g.tied?.path ?? '')) continue;
       g.staleCount = true;
       for (const [key, page] of g.pages) {
         if (page.stale) g.pages.delete(key); // Nobody looked since the last time.
         else page.stale = true;
       }
+      if (g.tied && !g.pages.size) this.tied.delete(g.name);
       if (g.whole && this.views) this.loadWhole(g);
       else g.whole = undefined;
     }

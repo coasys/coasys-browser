@@ -13,7 +13,7 @@
 import type { PageSource, Tree } from '../engine';
 import { may, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
-import { NODE_NAME, NOUNS, type ActionMeta, type NounMeta } from './overlay';
+import { NODE_NAME, NOUNS, WRITE, type ActionMeta, type NounMeta } from './overlay';
 import { Rpc, type RpcError } from './rpc';
 
 interface Field { name: string; type: string; optional?: boolean; doc?: string }
@@ -29,6 +29,11 @@ export interface NodeOptions {
 
 type Row = Record<string, unknown>;
 interface Noun { name: string; meta: NounMeta; rows?: Row[]; refusal?: Tree; busy: boolean; again: boolean }
+/** Writing records of a space, over the same line and with the same forecast as the node's own actions. */
+export interface Writer {
+  may(uuid: string): Verdict;
+  write(uuid: string, ops: object[]): Promise<unknown>;
+}
 interface Offer { name: string; meta: ActionMeta; method?: Method; idParam?: string; verdict: Verdict; fields: Field[] }
 
 const n = (symbol: string, value: Tree[1] = null, ...children: Tree[]): Tree => [symbol, value, false, children];
@@ -37,12 +42,13 @@ const clip = (s: string, most = 400): string => (s.length > most ? `${s.slice(0,
 const at = (row: unknown, path?: string): unknown => path?.split('.').reduce<unknown>((v, k) => (v as Row | null)?.[k], row);
 const words = (s: string): string => s.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/^./, (c) => c.toUpperCase());
 const KINDS: Record<number, string> = { 400: 'invalid', 401: 'not-allowed', 403: 'not-allowed', 404: 'not-found', 408: 'timeout', 409: 'already-exists', 422: 'invalid', 501: 'not-supported', 504: 'timeout' };
-const refused = (e: RpcError): Tree => refusal(KINDS[e.code] ?? 'unavailable', clip(e.message, 240));
+export const refused = (e: RpcError): Tree => refusal(KINDS[e.code] ?? 'unavailable', clip(e.message, 240));
 const SECRET = /pass(phrase|word)|secret|credential|token|private.?key|mnemonic/i;
 
 export class NodeSource implements PageSource {
   private nouns = new Map<string, Noun>();
   private last = new Map<string, Tree>();
+  private ticket = 0;
   private log: { address: string; gone?: string }[] = [];
   private timer: ReturnType<typeof setTimeout> | 0 = 0;
   /** Reads the forecast called open and the executor refused: for the check. */
@@ -66,6 +72,10 @@ export class NodeSource implements PageSource {
       throw new Error((e as RpcError).message ?? String(e));
     }
   }
+  readonly records: Writer = {
+    may: (uuid) => (MAP.methods[WRITE] ? may(WRITE, MAP.methods[WRITE], this.caller, uuid) : { open: false, kind: 'not-supported', what: 'this node has no such call' }),
+    write: (uuid, ops) => this.rpc.call(WRITE, { uuid, ops }),
+  };
   close(): void {
     clearTimeout(this.timer);
     this.rpc.close();
@@ -114,13 +124,14 @@ export class NodeSource implements PageSource {
       }
       if (type === 'number' && Number.isNaN(params[f.name])) return refusal('invalid', `${words(f.name)} is not a number`);
     }
-    this.last.set(address, n('LAST', null, n('ACTION', offer.meta.label), n('PENDING')));
+    const ticket = ++this.ticket;
+    this.last.set(address, n('LAST', null, n('ACTION', offer.meta.label), n('TICKET', ticket), n('PENDING')));
     this.log.push({ address });
     void this.rpc.call(offer.meta.method, params).then(
-      (result) => this.done(address, offer, n('OK'), result),
-      (e: RpcError) => this.done(address, offer, refused(e)),
+      (result) => this.done(address, offer, ticket, n('OK'), result),
+      (e: RpcError) => this.done(address, offer, ticket, refused(e)),
     );
-    return n('RECEIPT', address);
+    return n('RECEIPT', address, n('TICKET', ticket));
   }
 
   changes(since: number): [number, ([string, Tree] | [string, null, string])[]] {
@@ -292,8 +303,8 @@ export class NodeSource implements PageSource {
       });
   }
 
-  private done(address: string, offer: Offer, outcome: Tree, result?: unknown): void {
-    const tree = n('LAST', null, n('ACTION', offer.meta.label), outcome);
+  private done(address: string, offer: Offer, ticket: number, outcome: Tree, result?: unknown): void {
+    const tree = n('LAST', null, n('ACTION', offer.meta.label), n('TICKET', ticket), outcome);
     if (result !== undefined && typeof result !== 'boolean') tree[3].push(n('RESULT', clip(typeof result === 'string' ? result : JSON.stringify(result), 300)));
     this.last.set(address, tree);
     this.log.push({ address });

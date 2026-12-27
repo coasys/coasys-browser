@@ -34,6 +34,9 @@ export interface NounMeta {
   item?: Record<string, ActionMeta>;
 }
 
+/** The one call that writes records of a space: a list of creates, updates and deletes, all or none. */
+export const WRITE = 'perspective.mutate';
+
 export const NODE_NAME = 'This node';
 
 export const NOUNS: Record<string, NounMeta> = {

@@ -181,6 +181,18 @@ export function addPort(name: string, source: PageSource): void {
     changes: (since: number) => JSON.stringify(source.changes(since)),
   } as never);
 }
+/**
+ * An action the host itself was asked for, by a press on what it drew: it has asked for the confirmation
+ * already. A view can not come this way; its actions go through the port above.
+ */
+export function send(source: string, address: string, action: string, values: Record<string, unknown>): Tree {
+  const leaf = (symbol: string, value: Tree[1]): Tree => [symbol, value, false, []];
+  const held = (v: unknown): Tree => (Array.isArray(v) ? ['LIST', null, false, v.map((x) => leaf('VALUE', x as Tree[1]))] : leaf('VALUE', v as Tree[1]));
+  const entries = Object.entries(values).map(([k, v]): Tree => ['ENTRY', null, false, [leaf('NAME', k), held(v)]]);
+  const answer = ports.get(source)?.act(['EMIT', null, false, [['OP', 'act', false, [leaf('ARG', address), leaf('ARG', action), ['ARG', null, false, [['OBJECT', null, false, entries]]]]]]]);
+  pokeAll(source);
+  return answer ?? ['REFUSAL', null, false, [leaf('KIND', 'not-supported'), leaf('WHAT', 'nothing here takes actions')]];
+}
 export function dropPort(name: string): void {
   ports.delete(name);
   engine.dropSource(name);

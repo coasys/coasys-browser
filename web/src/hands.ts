@@ -1,0 +1,263 @@
+/**
+ * What a person can do to a circle, drawn by the host and in the circle itself: write a field where it
+ * stands, fill an empty circle, press an action on the rim. No form and no view is in between. What is
+ * offered comes from the world, which has it from the `CAN` of the node; this file knows only the kinds
+ * of value there are.
+ */
+import type { Param } from './can';
+import type { Tree } from './engine';
+import type { Plane } from './plane';
+
+/** Values asked for in one circle, one after the other, and where they go. */
+export interface Ask {
+  /** The circle it is asked in. */
+  id: string;
+  title: string;
+  params: Param[];
+  /** What is there now, by field. */
+  now: Record<string, unknown>;
+  confirm?: string;
+  secret?: boolean;
+  /** What can be picked for a reference: `undefined` while it is on its way. */
+  picks(param: Param): { value: string; label: string }[] | undefined;
+  /** Sends it. The answer is a refusal that is known at once, or nothing. */
+  send(values: Record<string, unknown>): string | undefined;
+  /** It makes something new: when that is sent the camera goes back to where the new one will be. */
+  makes?: boolean;
+}
+export interface Rim { id: string; acts: (Ask & { danger: boolean })[] }
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+};
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? '') === JSON.stringify(b ?? '');
+/** Smaller circles are gone into first: there is no room to write in them. */
+const ROOM = 190;
+
+export class Hands {
+  private open?: { ask: Ask; box: HTMLElement; step: number; values: Record<string, unknown>; fill: () => void };
+  /** What was typed and not sent, by circle and field. A secret is never kept. */
+  private drafts = new Map<string, unknown>();
+
+  constructor(private plane: Plane, private world: { ask(path: string[]): Ask | undefined; rim(id: string): Rim | undefined }) {
+    plane.listeners.path.add(() => this.shut());
+    plane.listeners.states.add(() => this.rim());
+  }
+
+  /** A press on a circle: true when it was for writing. */
+  press = (path: string[]): boolean => {
+    const ask = this.world.ask(path);
+    if (!ask) return false;
+    if (this.open?.ask.id === ask.id) return true;
+    const here = path.length === this.plane.currentPath.length;
+    if (!here && this.plane.sizeOf(path) < ROOM) void this.plane.go(path).then(() => this.edit(ask, path));
+    else this.edit(ask, path);
+    return true;
+  };
+
+  private edit(ask: Ask, path: string[]): void {
+    this.shut();
+    const frame = this.plane.element(path);
+    if (!frame) return;
+    const box = el('div', 'edit');
+    frame.append(box);
+    frame.classList.add('editing');
+    this.begin(ask, box);
+  }
+  private begin(ask: Ask, box: HTMLElement): void {
+    const at = (this.open = { ask, box, step: 0, values: {}, fill: () => {} });
+    box.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.leave();
+    });
+    if (ask.params.length) this.step();
+    else if (ask.confirm) this.sure();
+    else this.finish(at.values);
+  }
+
+  /** The next value, or all are there. */
+  private step(): void {
+    const at = this.open!;
+    const p = at.ask.params[at.step];
+    const key = `${at.ask.id}>${p.name}`;
+    const had = this.drafts.get(key) ?? at.ask.now[p.name] ?? (p.many ? [] : '');
+    const box = at.box;
+    const count = at.ask.params.length > 1 ? ` · ${at.step + 1} of ${at.ask.params.length}` : '';
+    const head = el('span', 'what', `${at.ask.makes ? `${at.ask.title}: ` : ''}${p.label}${count}`);
+    const note = el('span', 'note', p.hint);
+    const next = (value: unknown) => {
+      if (p.required && (value === '' || (Array.isArray(value) && !value.length))) return void (note.textContent = `${p.label} is needed`);
+      this.drafts.delete(key);
+      at.values[p.name] = value;
+      if (++at.step < at.ask.params.length) this.step();
+      else if (at.ask.confirm) this.sure();
+      else this.finish(at.values);
+    };
+    const keep = (value: unknown) => void (!p.secret && this.drafts.set(key, value));
+    const choose = (list: { value: unknown; label: string }[]) => {
+      const row = el('div', 'picks');
+      for (const o of list) {
+        const b = el('button', '', o.label);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(same(o.value, had)));
+        b.onclick = () => next(o.value);
+        row.append(b);
+      }
+      return row;
+    };
+    const none = p.required ? [] : [{ value: '', label: '–' }];
+    at.fill = () => {};
+    if (p.options.length) box.replaceChildren(head, choose([...p.options, ...none]), note);
+    else if (p.type === 'boolean') box.replaceChildren(head, choose([{ value: true, label: 'yes' }, { value: false, label: 'no' }, ...none]), note);
+    else if (p.type === 'ref' && p.of) {
+      // A reference is picked by name. A list is picked whole, then kept.
+      let chosen = new Set<string>([had].flat().filter(Boolean).map(String));
+      const find = el('input');
+      find.placeholder = 'find';
+      const row = el('div', 'picks');
+      const done = el('button', 'go', 'Keep');
+      done.type = 'button';
+      done.onclick = () => next([...chosen]);
+      at.fill = () => {
+        const list = at.ask.picks(p);
+        const text = find.value.trim().toLowerCase();
+        const shown = (list ?? []).filter((o) => o.label.toLowerCase().includes(text)).slice(0, 12);
+        row.replaceChildren(...[...shown, ...(p.many ? [] : none)].map((o) => {
+          const b = el('button', '', o.label);
+          b.type = 'button';
+          b.setAttribute('aria-pressed', String(o.value !== '' && chosen.has(String(o.value))));
+          b.onclick = () => {
+            if (!p.many) return next(o.value);
+            const v = String(o.value);
+            if (!chosen.delete(v)) chosen.add(v);
+            at.fill();
+          };
+          return b;
+        }));
+        note.textContent = !list ? 'loading' : list.length ? '' : 'there is none yet';
+      };
+      find.oninput = at.fill;
+      at.fill();
+      box.replaceChildren(head, find, row, ...(p.many ? [done] : []), note);
+      find.focus({ preventScroll: true });
+      return;
+    } else {
+      const long = p.type === 'string' && !p.secret;
+      const field = long ? el('textarea') : el('input');
+      if (field instanceof HTMLInputElement) field.type = p.secret ? 'password' : p.type === 'time' ? 'datetime-local' : 'text';
+      else field.rows = 1;
+      if (p.type === 'number') field.inputMode = 'decimal';
+      field.name = p.name;
+      field.autocomplete = 'off';
+      field.setAttribute('aria-label', p.label);
+      const local = (v: unknown) => (p.type === 'time' && v ? new Date(new Date(String(v)).getTime() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : String(v));
+      field.value = Array.isArray(had) ? had.join('\n') : local(had);
+      const value = () => (p.many ? field.value.split('\n').map((s) => s.trim()).filter(Boolean) : p.type === 'time' && field.value ? new Date(field.value).toISOString() : p.secret ? field.value : field.value.trim());
+      field.oninput = () => keep(value());
+      field.onkeydown = (e) => {
+        if (e.key !== 'Enter' || e.isComposing || ('shiftKey' in e && e.shiftKey)) return;
+        e.preventDefault();
+        next(value());
+      };
+      note.textContent = p.hint || (p.many ? 'one per line, Shift+Enter for the next' : '');
+      const go = el('button', 'go', at.step + 1 < at.ask.params.length ? 'Next' : 'Keep');
+      go.type = 'button';
+      go.onclick = () => next(value());
+      box.replaceChildren(head, field, note, go);
+      field.focus({ preventScroll: true });
+      if (!long || field.value.length < 60) field.select();
+      return;
+    }
+    box.querySelector('button')?.focus({ preventScroll: true });
+  }
+
+  /** Asked by the host, in the place where the action was. */
+  private sure(): void {
+    const { ask, box } = this.open!;
+    const row = el('div', 'picks');
+    const yes = el('button', 'danger', ask.title);
+    const no = el('button', '', 'No');
+    yes.type = no.type = 'button';
+    yes.onclick = () => this.finish(this.open!.values);
+    no.onclick = () => this.leave();
+    row.append(yes, no);
+    box.replaceChildren(el('span', 'ask', ask.confirm), row);
+    no.focus({ preventScroll: true });
+  }
+
+  private finish(values: Record<string, unknown>): void {
+    const { ask, box } = this.open!;
+    // Nothing changed: nothing is sent.
+    if (!ask.makes && !ask.confirm && !ask.secret && ask.params.every((p) => same(values[p.name], ask.now[p.name]))) return this.leave();
+    const no = ask.send(values);
+    if (no) {
+      // Known at once: the values stay, and it is said where it was asked.
+      for (const p of ask.params) if (!p.secret) this.drafts.set(`${ask.id}>${p.name}`, values[p.name]);
+      if (!ask.params.length) return void box.replaceChildren(el('span', 'note', no));
+      this.open!.step = 0;
+      this.step();
+      box.querySelector('.note')!.textContent = no;
+      return;
+    }
+    this.leave(true);
+  }
+  /** What was sent and refused comes back to where it was typed. */
+  keep(id: string, values: Record<string, unknown>, params: Param[]): void {
+    for (const p of params) if (!p.secret) this.drafts.set(`${id}>${p.name}`, values[p.name]);
+  }
+
+  private leave(sent = false): void {
+    const ask = this.open?.ask;
+    this.shut();
+    this.rim();
+    // A circle one went into only to write in it is left again.
+    if (ask && this.plane.current === ask.id && (sent || ask.makes || !this.plane.hasInside(ask.id))) void this.plane.out();
+  }
+  private shut(): void {
+    this.open?.box.closest('.frame')?.classList.remove('editing');
+    this.open?.box.remove();
+    this.open = undefined;
+  }
+  /** The data is another: what can be picked may be there now, and the rim may offer something else. */
+  look(): void {
+    this.open?.fill();
+    this.rim();
+  }
+
+  private shown = '';
+  /** The actions of the circle one is in, on its lower rim. */
+  private rim(): void {
+    const id = this.plane.current;
+    const rim = this.world.rim(id);
+    const frame = this.plane.element(this.plane.currentPath);
+    const now = JSON.stringify([id, rim?.acts.map((a) => [a.title, a.confirm])]);
+    if (now === this.shown && (!rim || frame?.querySelector(':scope > .rim'))) return;
+    // A question that is open there stays.
+    if (this.open?.box.classList.contains('rim-ask') && frame?.contains(this.open.box)) return;
+    this.shown = now;
+    document.querySelectorAll('.frame > .rim').forEach((e) => e.remove());
+    if (!rim || !frame) return;
+    const row = el('div', 'rim');
+    for (const act of rim.acts) {
+      const b = el('button', act.danger ? 'danger' : '', act.title);
+      b.type = 'button';
+      b.dataset.act = act.title;
+      b.onclick = () => {
+        this.shut();
+        const box = el('div', 'edit rim-ask');
+        row.replaceWith(box);
+        this.shown = '';
+        this.begin(act, box);
+      };
+      row.append(b);
+    }
+    frame.append(row);
+  }
+}
+/** What a refusal says, as text. */
+export const refusalText = (t: Tree): string => String(t[3].find((c) => c[0] === 'WHAT')?.[1] ?? 'refused');

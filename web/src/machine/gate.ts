@@ -1,6 +1,6 @@
 /**
  * What the browser says while its own node is not there: all of the window at the start and when it could not start, with
- * its last lines; one line at the bottom while it starts again or is off, for what is on the screen can still be read.
+ * its last lines; once, that there is no keyring, as a page to be read; one line at the top while it starts again or is off, for what is on the screen can still be read.
  */
 import './gate.css';
 
@@ -40,10 +40,10 @@ export function gate(host: Host): HTMLElement {
     const note = phase === 'running' && !host.now.note && facts.key === 'file' && !localStorage.getItem(READ);
     box.hidden = phase === 'running' && !note && !host.now.note;
     if (phase === 'running') been = true;
-    const whole = phase === 'failed' || (!been && phase !== 'running');
+    const whole = note || phase === 'failed' || (!been && phase !== 'running');
     box.dataset.whole = String(whole);
     if (phase === 'running' && host.now.note) box.replaceChildren(el('span', '', host.now.note), press('Open its folder', host.openFolder));
-    else if (note) box.replaceChildren(el('span', '', NOTE), press('Got it', () => (localStorage.setItem(READ, 'yes'), (shown = ''), look())));
+    else if (note) box.replaceChildren(el('h1', '', 'Where your key is'), el('p', '', NOTE), el('p', 'for', 'Whoever can read your files can use your agent. With a keyring, such as the one of GNOME or KDE, this app seals it by itself at its next start.'), press('Got it', () => (localStorage.setItem(READ, 'yes'), (shown = ''), look())));
     else if (phase === 'failed') {
       const log = el('pre', '', lines.join('\n'));
       box.replaceChildren(el('h1', '', been ? 'Your node stopped' : 'Your node did not start'), el('p', '', words), ...(lines.length ? [el('p', 'for', 'The last it said:'), log] : []), press('Try again', quietly(host.start)), press('Open its folder', host.openFolder));

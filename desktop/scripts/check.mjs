@@ -4,7 +4,7 @@
  *   TEST_HOME=/tmp/an/empty/folder node desktop/scripts/check.mjs [pictures]
  *   APP=/path/to/Coasys-Browser.AppImage TEST_HOME=… node desktop/scripts/check.mjs        the packed one
  *
- * It needs a display and a session bus. TEST_KEY=keyring|file says what is expected of the keyring there.
+ * It needs a display and a session bus. TEST_KEY=keyring|file says what is expected of the keyring there; without it both are right.
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -52,6 +52,24 @@ await shot('01-first-start');
 await guide('who', 600_000);
 const up = Date.now() - at;
 ok(`the first start is over after ${(up / 1000).toFixed(1)} s, and asks who one is`, await running());
+/** Whether there is a keyring is seen, and not told: the page about it is read, once in each home. */
+const sealed = async () => (await page.evaluate(() => window.coasysHost.state())).facts.key === 'keyring';
+const keyPage = page_ => page_.locator('.gate [data-gate="Got it"]');
+const readKeyPage = async () => { const there = await until(() => keyPage(page).isVisible(), 3000); if (there) await keyPage(page).click(); return Boolean(there); };
+/** What the browser says stands beside a page and not on it, and what one has to press can be pressed. */
+const clear = () => page.evaluate(() => {
+  const box = (e) => e.getBoundingClientRect();
+  const said = [...document.querySelectorAll('.sayings > *')].filter((e) => box(e).height).map(box);
+  const sheet = document.querySelector('.frame.current .sheet');
+  const apart = said.every((a, i) => said.every((b, j) => i >= j || a.bottom <= b.top) && (!sheet || a.bottom <= box(sheet).top + 1));
+  const hit = [...document.querySelectorAll('.sayings button')].filter((b) => box(b).height).every((b) => { const r = box(b); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b; });
+  return said.length && apart && hit;
+});
+if (await sealed()) ok('with a keyring nothing is said about it', !(await keyPage(page).isVisible()));
+else {
+  await shot('01-no-keyring');
+  ok('without a keyring that is a page of its own, before anything else', (await readKeyPage()) && !(await page.locator('.gate').isVisible()));
+}
 let words;
 if (IDENTITY) {
   await shot('01-who');
@@ -90,10 +108,6 @@ ok('the guide is over, and the place is mine', await page.locator('.guide').isHi
 ok('my picture is on the first level', await until(() => page.evaluate(() => /url\("?data:image/.test(document.querySelector('.hearth .dot')?.outerHTML.replaceAll('&quot;', '"') ?? ''))), await page.evaluate(() => document.querySelector('.hearth')?.outerHTML.slice(0, 300)));
 await page.waitForTimeout(400);
 await shot('02-home');
-if (process.env.TEST_KEY === 'file') {
-  ok('without a keyring it says so, until it was read', /no keyring/.test(await page.locator('.gate').innerText()));
-  await page.locator('.gate button').click();
-}
 ok('the first level is mine: no example but the one place for them', !(await page.locator('.frame', { hasText: 'Lantern Commons' }).count()));
 await make(page, 'new notes', 'My notes');
 await until(async () => (await rpc(page, 'perspective.all')).length === 1);
@@ -170,6 +184,7 @@ await page.waitForTimeout(300);
 ok('the node starts again when its page asks for it', await until(() => executors().length === 1 && executors()[0] !== pid, 20_000), executors());
 await until(async () => (await page.evaluate(() => window.coasysHost.state())).access.token !== first.access.token);
 await running();
+ok('what was read about the keyring does not come back', !(await keyPage(page).isVisible()));
 ok('and nobody has to come back in: the page has the new key', await until(async () => (await page.locator('.gate').isHidden()) && (await page.locator('.frame.current .sheet').count()) === 1) && (await page.evaluate(() => window.coasysHost.state())).access.token !== first.access.token);
 const later = await rpc(page, 'runtime.config');
 ok('the setting is in force now', !later.restartPending && later.values.mcp_port === 28777, later);
@@ -253,6 +268,7 @@ if (process.env.TEST_AI !== 'no') {
 await page.evaluate(async () => { const { access } = await window.coasysHost.state(); const ws = new WebSocket(`${access.url.replace(/^http/, 'ws')}/api/v1/ws`); await new Promise((ok) => (ws.onopen = ok)); ws.send(JSON.stringify({ id: 'x', type: 'agent.requestCapability', params: { authInfo: { appName: 'A small calendar', appDesc: 'Shows what is due', appDomain: 'calendar.example', capabilities: [{ with: { domain: 'perspective', pointers: ['*'] }, can: ['READ'] }] } } })); setTimeout(() => ws.close(), 3000); });
 ok('an app that asks is announced wherever one is', await until(() => page.locator('.urgent').isVisible(), 8000));
 await shot('13-an-app-asks');
+ok('with nothing under or over it', await until(clear, 3000));
 await page.locator('.urgent button').click();
 await page.waitForTimeout(600);
 await page.locator('.frame.current .sheet details.thing summary').first().click();
@@ -292,6 +308,7 @@ await act('Stop the node', 'Stop the node');
 ok('stopped from its page: no process', await until(() => executors().length === 0));
 await page.waitForTimeout(1200);
 ok('it says that it is off, and what was read is still there', /is off/.test(await page.locator('.gate').innerText()) && /off|no/.test(await row('running').innerText()));
+ok('beside the page, and not on it', await until(clear, 3000));
 await shot('09-off');
 await act('Start the node');
 ok('and started from there', await until(() => executors().length === 1) && (await running()));
@@ -312,6 +329,8 @@ const before = errors;
 await page.waitForSelector('.tray [data-kind="new notes"]', { timeout: 90_000 });
 await running();
 ok(`the second start takes ${((Date.now() - at) / 1000).toFixed(1)} s`, true);
+await page.waitForTimeout(1500);
+ok('nor at the next start of the app', !(await keyPage(page).isVisible()));
 ok('the note is still there', (await notes()).some((n) => /new rope/.test(n.text)));
 ok('and the setting', (await rpc(page, 'runtime.config')).values.mcp_port === 28777);
 await page.waitForTimeout(600);
@@ -383,6 +402,7 @@ if (words) {
   mkdirSync(there, { recursive: true });
   ({ app, page, at } = await launch({ HOME: there }));
   await guide('who', 600_000);
+  if (!(await sealed())) await readKeyPage();
   const back = await ceremony(app, page, 'Bring one back', { words, shot: (box, n) => shots && box.screenshot({ path: `${shots}/16-back-${n}.png` }) });
   const it = await until(async () => { const s = await rpc(page, 'identity.status'); return s.did && s; });
   ok('an identity is brought back with its words on an empty computer', it?.did === JSON.parse(readFileSync(path.join(HOME, 'did.json'), 'utf8')), [back.seen, it?.did]);

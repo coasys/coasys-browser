@@ -50,6 +50,13 @@ pub trait Env {
     fn read_observer(&self) -> Option<&ReadObserver<'_>> {
         None
     }
+    /// Asked before each step of an evaluation, with what the step costs: a
+    /// node is 1, a value that is gone through or built is its size. `false`
+    /// ends the evaluation there, and its answer is `Undefined`. The default
+    /// has no limit.
+    fn step(&self, _cost: usize) -> bool {
+        true
+    }
 }
 
 /// The callback [`Env::read_observer`] may install — `observe(path, value)`

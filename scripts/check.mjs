@@ -6,6 +6,8 @@ const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 /** What the content policy stopped. */
+/** What the page said was too much to work out. */
+await page.addInitScript(() => { window.limits = []; new MutationObserver(() => { for (const e of document.querySelectorAll('.short')) if (/too much/.test(e.textContent)) window.limits.push(e.parentElement?.closest('.frame')?.dataset.path); }).observe(document, { childList: true, subtree: true }); });
 await page.addInitScript(() => { window.stopped = []; document.addEventListener('securitypolicyviolation', (e) => window.stopped.push(`${e.violatedDirective} ${e.blockedURI}`)); });
 let bad = 0;
 const ok = (what, yes, seen = '') => { console.log(`${yes ? 'ok  ' : 'FAIL'} ${what}${yes ? '' : `  saw: ${String(seen).slice(0, 300)}`}`); if (!yes) bad++; };
@@ -109,6 +111,8 @@ const redrawn = await page.evaluate(() => {
 }).catch((e) => String(e));
 ok('changes that can not be read: all is read again, and it is said once', JSON.stringify(redrawn) === '[true,true,true]' && warned.length === 1, JSON.stringify([redrawn, warned]));
 
+ok('no view here comes to a limit of the engine', !(await page.evaluate(() => window.limits.length)), await page.evaluate(() => window.limits.join()));
+
 // ---- a view that means harm ----
 await page.goto(`http://127.0.0.1:${process.env.PORT ?? 4177}/`);
 await settle(800);
@@ -138,6 +142,11 @@ const native = inFrame.locator('div[data-bad]', { hasText: 'native' });
 ok('a native element is given names of the list only, and a style that asks for nothing', (await native.evaluate((e) => e.getAttributeNames().sort().join())) === 'data-bad,style' && (await native.getAttribute('style')).trim() === 'color: rgb(1, 2, 3);', await native.evaluate((e) => e.outerHTML));
 ok('an address that is one stays', (await inFrame.locator('[data-good]').getAttribute('href')) === 'https://coasys.org/');
 ok('and it did not take the content policy to stop that', (await page.evaluate(() => window.stopped.length)) === 0, await page.evaluate(() => window.stopped.join()));
+// A view that would stand still for years.
+await page.evaluate(() => window.browser.engine.addView('polls', `VIEW\n  FORMAT 1\n  USES ( PREFIX we, ADDRESS builtin:we )\n  BODY\n    we:Column\n      LOCAL ( FIELD ( NAME n, TYPE array, INITIAL ( LIST ( ${Array.from({ length: 200 }, (_, i) => `VALUE ${i}`).join(', ')} ) ) ) )\n      we:text ( TEXT ( EXPR "count(${'local.n.filter(x, '.repeat(6)}false${')'.repeat(6)})" ) )\n      we:text ( TEXT ( EXPR "${'count(local.n.filter(x, '.repeat(6)}1 > 2${') )'.repeat(6)}" ) )\n      we:text ( TEXT "the rest" )`));
+const began = Date.now();
+for (const mode of ['Data', 'Template']) { await bar(mode).click(); await settle(400); }
+ok('what takes too much is left out, the rest is there and the page says so', (await text()).includes('the rest') && (await page.locator('.frame.current .short').innerText().catch(() => '')).includes('takes too much to work out') && Date.now() - began < 15000, [Date.now() - began, await text()]);
 const inline = await page.evaluate(() => { const s = document.createElement('script'); s.textContent = 'window.harm = 1'; document.body.append(s); return [window.harm, window.stopped.length]; });
 await page.waitForTimeout(100);
 ok('which stops a script in the page itself', inline[0] === undefined && (await page.evaluate(() => window.stopped.some((s) => /^script-src/.test(s)))), inline);

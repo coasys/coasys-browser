@@ -8,7 +8,7 @@ use serde_json::{json, Map, Value as Json};
 use ui_tree::vocab::data::*;
 use ui_tree::vocab::{ARG, ASK, LIMIT, LIST, ORDER, TEXT, VALUE, WHERE};
 use ui_tree::{Node, Val};
-use we_expr::{callback_value, eval, matches_where, Env, MapNamespace, Value};
+use we_expr::{callback_value, eval, matches_where, size, Env, MapNamespace, Value};
 
 use crate::functions;
 use crate::navigation::Navigation;
@@ -88,11 +88,18 @@ pub struct Partial {
 struct Memo {
     from: Vec<Value>,
     answer: Value,
+    /// It took more than it may.
+    cut: bool,
     turn: u32,
 }
 
 /// More records than these are not kept beside the rows of the questions.
 const RECORDS: usize = 2000;
+
+/// The steps one expression may take, and all of them in one go. A view and the data in it are other people's, and the
+/// page stands still meanwhile: a step is about 26 ns. The feed of Coasys takes 0.6 million for one expression with 60 cards,
+/// and four times that with twice as many.
+const STEPS: (usize, usize) = (20_000_000, 60_000_000);
 
 type Handler = (Rc<Vec<Step>>, Rc<Scope>);
 
@@ -142,6 +149,10 @@ pub struct Session {
     seen: Cell<usize>,
     dirty: Cell<bool>,
     evals: Cell<usize>,
+    /// The steps that are left, for the expression and in all.
+    left: Cell<(usize, usize)>,
+    /// Something was not worked out to its end.
+    cut: Cell<bool>,
     stats: Cell<Stats>,
 }
 
@@ -174,7 +185,24 @@ impl Env for Names2<'_> {
         self.s.roots.borrow().get(name).cloned()
     }
     fn call(&self, name: &str, args: &[Value]) -> Value {
-        functions::call(name, args).or_else(|| self.s.host.function(name, args)).unwrap_or(Value::Undefined)
+        // To put in order is to look at each many times.
+        let times = if name == "sortBy" { 16 } else { 1 };
+        if !self.step(times * args.iter().map(size).sum::<usize>()) {
+            return Value::Undefined;
+        }
+        let answer = functions::call(name, args, &self.s.cut).or_else(|| self.s.host.function(name, args)).unwrap_or(Value::Undefined);
+        self.step(size(&answer));
+        answer
+    }
+    fn step(&self, cost: usize) -> bool {
+        let (one, all) = self.s.left.get();
+        let left = (one.saturating_sub(cost), all.saturating_sub(cost));
+        self.s.left.set(left);
+        let goes = left.0 > 0 && left.1 > 0;
+        if !goes {
+            self.s.cut.set(true);
+        }
+        goes
     }
 }
 
@@ -217,6 +245,8 @@ impl Session {
             seen: Cell::new(seen),
             dirty: Cell::new(true),
             evals: Cell::new(0),
+            left: Cell::new(STEPS),
+            cut: Cell::new(false),
             stats: Cell::default(),
         };
         for p in &s.view.panels {
@@ -237,6 +267,11 @@ impl Session {
         self.stats.get()
     }
 
+    /// Whether something of what is drawn was not worked out to its end, because it took too much.
+    pub fn limited(&self) -> bool {
+        self.cut.get()
+    }
+
     // ---- expressions ----
 
     fn eval(&self, v: &V, scope: &Rc<Scope>) -> Value {
@@ -255,6 +290,7 @@ impl Session {
         let names = Names2 { s: self, scope };
         let work = || {
             self.evals.set(self.evals.get() + 1);
+            self.left.set((STEPS.0, self.left.get().1));
             eval(&e.expr, &names)
         };
         let (Some(reads), node @ 1..) = (&e.reads, self.node.get()) else { return work() };
@@ -271,11 +307,15 @@ impl Session {
         if let Some(m) = self.memo.borrow_mut().get_mut(&key) {
             if m.from.iter().zip(&from).all(|(a, b)| a.strict_eq(b)) {
                 m.turn = self.turn.get();
+                self.cut.set(self.cut.get() || m.cut);
                 return m.answer.clone();
             }
         }
+        let before = self.cut.replace(false);
         let answer = work();
-        self.memo.borrow_mut().insert(key, Memo { from, answer: answer.clone(), turn: self.turn.get() });
+        let cut = self.cut.get();
+        self.cut.set(before || cut);
+        self.memo.borrow_mut().insert(key, Memo { from, answer: answer.clone(), cut, turn: self.turn.get() });
         answer
     }
 
@@ -803,6 +843,8 @@ impl Session {
             return vec![];
         }
         self.evals.set(0);
+        self.left.set(STEPS);
+        self.cut.set(false);
         self.turn.set(self.turn.get().wrapping_add(1));
         {
             let mut roots = self.roots.borrow_mut();
@@ -855,6 +897,7 @@ impl Session {
     // ---- handlers ----
 
     pub fn fire(&self, handler: u32, event: &Json) -> Vec<Effect> {
+        self.left.set(STEPS);
         let Some((steps, scope)) = self.handlers.borrow().get(&handler).cloned() else { return vec![] };
         let event = callback_value(&from_json(event));
         let scope = child(&scope, vec![("event".into(), event.clone()), ("arg".into(), event)]);
@@ -865,6 +908,7 @@ impl Session {
 
     /// The host finished an effect: run what the handler wrote for that.
     pub fn answered(&self, call: u32, ok: bool, result: &Json) -> Vec<Effect> {
+        self.left.set(STEPS);
         let Some((after, scope)) = self.waiting.borrow_mut().remove(&call) else { return vec![] };
         let mut out = vec![];
         self.finish(&after, &scope, ok, from_json(result), &mut out);
@@ -874,6 +918,7 @@ impl Session {
     /// The source answered what a handler sent: run what the handler wrote for that. To be called before
     /// `flush` whenever the source may have changed.
     pub fn settled(&self) -> Vec<Effect> {
+        self.left.set(STEPS);
         self.take_changes();
         let mut out = vec![];
         for (sent, outcome) in self.answers.take() {

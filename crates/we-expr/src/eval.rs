@@ -124,6 +124,15 @@ pub(crate) fn eval_node(node: &Node, env: &dyn Env) -> Value {
         values.pop().unwrap_or((Value::Undefined, None))
     };
     while let Some(task) = tasks.pop() {
+        // A text that is put together or a list that is searched costs what it is long.
+        let cost = match &task {
+            Task::Binary(BinaryOp::Add | BinaryOp::In) => 1 + values.iter().rev().take(2).map(|(v, _)| size(v)).sum::<usize>(),
+            Task::FinishTemplate(count) => 1 + values.iter().rev().take(*count).map(|(v, _)| size(v)).sum::<usize>(),
+            _ => 1,
+        };
+        if !env.step(cost) {
+            return Value::Undefined;
+        }
         match task {
             Task::Push(v) => values.push((v, None)),
             Task::Eval(node) => match node {
@@ -381,6 +390,15 @@ pub(crate) fn eval_node(node: &Node, env: &dyn Env) -> Value {
         }
     }
     pop(&mut values).0
+}
+
+/// What it costs to go through a value once, in steps.
+pub fn size(value: &Value) -> usize {
+    match value {
+        Value::List(l) => l.len(),
+        Value::Str(s) => s.len() / 16,
+        _ => 0,
+    }
 }
 
 /// A bare root name: bound, `readValue`'d, and reported under its own name.

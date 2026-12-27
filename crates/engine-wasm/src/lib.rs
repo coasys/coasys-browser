@@ -284,6 +284,11 @@ impl Engine {
         Json::Array(list.into_iter().map(|p| json!([p.shape, p.shown, p.total])).collect()).to_string()
     }
 
+    /// Whether something in a session took more steps than it may, and was left out.
+    pub fn limited(&self, session: u32) -> bool {
+        self.sessions.get(&session).is_some_and(Session::limited)
+    }
+
     /// The patches since the last call, as JSON text, or nothing.
     pub fn flush(&self, session: u32) -> Option<String> {
         let patches = self.sessions.get(&session)?.flush();

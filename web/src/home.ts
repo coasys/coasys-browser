@@ -92,6 +92,7 @@ export class Home {
   /** How far one has scrolled up, away from me. */
   private up = 0;
   private timer = 0;
+  private looked = '';
 
   constructor(app: HTMLElement, stage: HTMLElement, private plane: Plane, private world: Levels, private host: HomeHost) {
     this.el.append(this.svg, this.words);
@@ -104,9 +105,11 @@ export class Home {
     plane.listeners.camera.add(() => this.follow());
     plane.listeners.states.add(() => this.dress());
     plane.listeners.moving.add((on) => on && this.light(undefined));
-    app.addEventListener('pointerdown', this.down, true);
-    app.addEventListener('click', this.click, true);
-    app.addEventListener('wheel', this.wheel, { capture: true, passive: false });
+    // Before the plane hears of it, and only what is on the plane: the bar is beside it.
+    const on = <E extends Event>(f: (e: E) => void) => (e: Event): void => { if (e.target instanceof Node && stage.contains(e.target)) f(e as E); };
+    app.addEventListener('pointerdown', on(this.down), true);
+    app.addEventListener('click', on(this.click), true);
+    app.addEventListener('wheel', on(this.wheel), { capture: true, passive: false });
     this.card.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); const id = this.lit; this.light(undefined); if (id) this.orb(id)?.focus({ preventScroll: true }); } });
     document.addEventListener('visibilitychange', () => this.here && !document.hidden && world.glance());
   }
@@ -129,10 +132,12 @@ export class Home {
     const s = this.shore;
     if (!s) return;
     this.up = Math.max(0, Math.min(s.h - s.view, this.up));
-    if (this.here && !this.timer) {
-      this.world.glance();
-      this.timer = window.setInterval(() => document.hidden || this.world.glance(), 13_000);
-    } else if (!this.here) clearInterval(this.timer), (this.timer = 0);
+    // Each place is looked at from outside when it comes, and now and then as long as somebody is here.
+    const who = this.here ? this.world.land!.stays.map((p) => p.id).join() : '';
+    if (who && who !== this.looked) this.world.glance();
+    this.looked = who;
+    if (who && !this.timer) this.timer = window.setInterval(() => document.hidden || this.world.glance(), 13_000);
+    else if (!who) clearInterval(this.timer), (this.timer = 0);
     const { asked } = this.world;
     if (asked && this.world.seen(asked.id).note) {
       this.host.say(this.world.seen(asked.id).note);

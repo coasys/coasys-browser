@@ -43,6 +43,9 @@
 .land-words .none p { margin: 0; max-width: 46ch; color: var(--dim); font-size: calc(14px * var(--land)); }
 .land-words .none .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
 
+/* The land is the level itself: it has no circle of its own, also not on the way. */
+.frame[data-path='home'] > * { display: none; }
+
 /* ---- a place: a ring of light around its picture. The kind is told by the rim and by a word ---- */
 .frame.onland > .disc { opacity: 0 !important; }
 .frame.onland > .cap, .frame.onland::before { display: none !important; }

@@ -179,6 +179,10 @@ await page.keyboard.press('Escape');
 await p.settle(500);
 ok('and is there again outside, with all where they were', (await p.at()) === 'home' && (await page.evaluate(() => { const l = document.querySelector('.landed'); return getComputedStyle(l).opacity === '1' && getComputedStyle(l).visibility === 'visible' && new DOMMatrix(l.style.transform).a === 1; })) && Math.hypot((await seen(page)).find((x) => x.id === elm.id).x - elm.x, 0) < 1);
 
+await page.locator('.bar [data-me]').click();
+ok('what is in the bar is for the bar', await page.locator('dialog.mine').isVisible());
+await page.locator('.mine .shut').click();
+
 // ---- the node, and what it offers ----
 ok('a new place is what the node offers, on its side of the line', (await page.locator('.land-words [data-make]').allInnerTexts()).join() === 'New place' && (await page.locator('.land-words .chip').innerText()) === 'Your node · this computer', await page.locator('.land-words').innerText());
 await page.locator('.land-words [data-make]').click();

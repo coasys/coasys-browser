@@ -353,7 +353,7 @@ if (shown === world)
       world.connect(spaces?.sources(), beside, origin);
       // The level one is in goes with the space it is of. At the start all circles are to be seen.
       if (!world.has(plane.current)) await plane.go([world.root]);
-      else if (plane.current === world.root && before !== world.links(world.root).length) plane.refresh();
+      else if (plane.current === world.root && before !== world.links(world.root).length) plane.ease(() => {});
       tell();
     }),
   );

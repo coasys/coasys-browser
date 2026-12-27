@@ -72,7 +72,14 @@ const stage = el('div', 'stage');
 const meter = el('div', 'meter');
 meter.hidden = !q.has('meter');
 document.getElementById('app')!.append(ground.el, stage, top, meter);
-if (host) document.body.append(gate(host));
+/** What there is to say, one below the other, and how much room it takes from the page under it. */
+const sayings = el('div', 'sayings');
+document.body.append(sayings);
+if (host) sayings.append(gate(host));
+new ResizeObserver(() => {
+  const h = sayings.offsetHeight;
+  document.documentElement.style.setProperty('--said', h ? `${h + 20}px` : '0px');
+}).observe(sayings);
 /** What did not work, in words: a line for some seconds. */
 const saying = el('div', 'saying');
 saying.setAttribute('role', 'status');
@@ -221,7 +228,7 @@ world.trouble = (why) => say(why);
 const urgent = el('div', 'urgent');
 urgent.setAttribute('role', 'status');
 urgent.hidden = true;
-document.body.append(urgent);
+sayings.append(urgent);
 const attend = (): void => {
   const [w] = shown === world && !guide?.open ? world.waits() : [];
   urgent.hidden = !w || Boolean(document.querySelector(`.frame.current .sheet nav button[data-go$="|${w.name}"][aria-current]`));

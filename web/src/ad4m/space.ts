@@ -549,6 +549,8 @@ export class Ad4mSpace implements PageSource {
     this.ask(PEOPLE, async () => {
       const list = [...new Set([this.reader.me, ...(await this.writer!.members(this.handle.uuid))])];
       if (this.members && JSON.stringify(this.members.list) === JSON.stringify(list)) return;
+      // Whether this node can carry a call for all goes by who is in it: the first who comes from elsewhere ends that.
+      if (this.members && this.canWrite) this.askCarries();
       this.members = { list, at: Date.now() };
       for (const did of list.slice(0, NAMES)) this.said(did);
       this.log.push({ address: PEOPLE });

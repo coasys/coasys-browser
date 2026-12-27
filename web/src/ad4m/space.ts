@@ -22,7 +22,7 @@ import { Presence } from './presence';
 import { clip, titleOf } from '../names';
 import { BOOKS, connectsOf, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
 import type { RpcError } from '../node/rpc';
-import type { Handle, LinkSeen, Reader, Row } from './reader';
+import { type Handle, type LinkSeen, type Reader, type Row, SCHEME, SPACE } from './reader';
 
 /** The most records one question is answered with. */
 export const WHOLE = 1000;
@@ -136,7 +136,28 @@ export class Ad4mSpace implements PageSource {
 
   constructor(private reader: Reader, public handle: Handle, private changed: () => void, private writer?: Writer) {
     // Another person's client may have written while this one was away.
-    this.offGap = reader.onGap(() => this.unwatch && this.missed());
+    this.offGap = reader.onGap(() => { if (this.unwatch) this.missed(); if (this.unwatchName) this.askName(); });
+  }
+
+  /** The node of who joins calls a space by its address. Nobody reads that: it has the name its own record gives it, once that came. */
+  private get name(): string {
+    if (!this.handle.name.startsWith(SCHEME)) return this.handle.name;
+    if (!this.unwatchName) {
+      this.unwatchName = this.reader.watch(this.handle.uuid, (l) => { if (l.predicate === SPACE.name || l.predicate === SPACE.url) this.nameTimer ||= setTimeout(() => ((this.nameTimer = 0), this.askName()), TOGETHER); });
+      this.askName();
+    }
+    return this.called ?? 'A space from a link';
+  }
+  private called?: string;
+  private unwatchName?: () => void;
+  private nameTimer: ReturnType<typeof setTimeout> | 0 = 0;
+  private askName(): void {
+    this.ask('name', async () => {
+      const now = await this.reader.spaceName(this.handle.uuid, this.handle.sharedUrl ?? this.handle.name);
+      if (!now || now === this.called) return;
+      this.called = now;
+      this.log.push({ address: '' });
+    }, () => this.askName());
   }
 
   private get address(): string {
@@ -144,6 +165,8 @@ export class Ad4mSpace implements PageSource {
   }
   dispose(): void {
     this.unwatch?.();
+    this.unwatchName?.();
+    clearTimeout(this.nameTimer);
     this.offGap();
     clearTimeout(this.seen.timer);
     clearTimeout(this.telling);
@@ -204,7 +227,7 @@ export class Ad4mSpace implements PageSource {
       return kind ? n('DESCRIPTION', address, ...kindOf(String(kind), shapes, this.flows)) : record && part(record, 'PENDING') ? n('DESCRIPTION', address, pending) : refusal('not-found', address);
     }
     const shared = Boolean(this.handle.sharedUrl);
-    return n('DESCRIPTION', '', n('KIND', shared ? 'NEIGHBOURHOOD' : 'PERSPECTIVE'), n('NAME', this.handle.name),
+    return n('DESCRIPTION', '', n('KIND', shared ? 'NEIGHBOURHOOD' : 'PERSPECTIVE'), n('NAME', this.name),
       n('FIELD', null, n('NAME', 'NAME'), n('LABEL', 'name'), n('TYPE', 'string'), n('REQUIRED'), n('WHAT_FOR', 'What this space is called on your node. Others may call it something else.'), ...(this.writer?.renames(this.handle.uuid) ? [] : [n('FIXED')])),
       n('FIELD', null, n('NAME', 'ADDRESS'), n('LABEL', 'address'), n('TYPE', 'string'), n('FIXED'), n('WHAT_FOR', shared ? 'Whoever has it can join.' : 'Only your own node knows it.')),
       ...insideOf(shapes, this.books()),
@@ -303,7 +326,7 @@ export class Ad4mSpace implements PageSource {
   act(action: Tree, as?: { id: string; ticket: number }): Tree {
     const what = action[3][0];
     const may = this.writer?.may(this.handle.uuid);
-    if (!may?.open) return refusal('read-only', `${what ? `${what[0]} ${String(what[1] ?? '')}` : 'This'}: ${may ? `${may.what}, ` : ''}“${this.handle.name}” is open for reading only`);
+    if (!may?.open) return refusal('read-only', `${what ? `${what[0]} ${String(what[1] ?? '')}` : 'This'}: ${may ? `${may.what}, ` : ''}“${this.name}” is open for reading only`);
     if (action[0] !== 'EMIT' || !what) return refusal('malformed', 'an action is EMIT with one operation');
     if (this.unsettled) return this.later(action);
     const acts = what[0] === 'OP' && what[1] === 'act';
@@ -449,8 +472,8 @@ export class Ad4mSpace implements PageSource {
 
   /** What it is, without its content. */
   private itself(): Tree {
-    const { name, uuid, sharedUrl, state } = this.handle;
-    const tree = n(sharedUrl ? 'NEIGHBOURHOOD' : 'PERSPECTIVE', uuid, n('NAME', name), n('ADDRESS', this.address), n('ME', this.reader.me));
+    const { uuid, sharedUrl, state } = this.handle;
+    const tree = n(sharedUrl ? 'NEIGHBOURHOOD' : 'PERSPECTIVE', uuid, n('NAME', this.name), n('ADDRESS', this.address), n('ME', this.reader.me));
     if (state) tree[3].push(n('STATE', state));
     if (this.members) tree[3].push(...this.members.list.map((d) => this.member(d)));
     return tree;

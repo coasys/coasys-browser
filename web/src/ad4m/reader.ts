@@ -6,7 +6,7 @@ import { Ad4mClient, LinkQuery, Literal } from '@coasys/ad4m';
 
 import type { Flow, PropertyShape, Shape } from '../shapes';
 
-import { pictureFrom, type Profile, profileFrom } from './people';
+import { pictureFrom, type Profile, profileFrom, line, text } from './people';
 
 /** What the executor calls may be sent for reading. Anything else is stopped before it leaves the page. */
 const READS = new Set([
@@ -75,6 +75,8 @@ export interface Reader {
    * `changed` is called when it is there, and when it is another.
    */
   profile(did: string, changed: (did: string) => void): Profile | null | undefined;
+  /** What a shared space is called in its own data: nothing while that has not come, or when nobody wrote it. */
+  spaceName(uuid: string, url: string): Promise<string | undefined>;
   /** Links of a perspective that came or went. */
   watch(uuid: string, seen: (link: LinkSeen) => void): () => void;
   /** Changes may have been missed: the connection was lost and is back. */
@@ -97,6 +99,20 @@ export function readAddress(text: string): string {
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) throw new Error('Use http:// on this machine only, https:// elsewhere');
   return url.origin;
+}
+
+/** A space's own record is in its data, as We writes it: the `Space` whose `url` is the address it is shared under, without its scheme. */
+export const SPACE = { type: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', is: 'we://Space', url: 'we://url', name: 'we://name', uuid: 'we://uuid' };
+export const SCHEME = 'neighbourhood://';
+type Said = { data: { source: string; predicate?: string | null; target: string }; timestamp: string };
+/** What a space is called by that record. Records of other spaces can lie beside it; of two for this one the first counts. */
+export function nameIn(links: Said[], url: string): string | undefined {
+  const id = url.replace(SCHEME, '');
+  const by = (a: Said, b: Said) => (a.timestamp < b.timestamp ? -1 : a.timestamp > b.timestamp ? 1 : 0);
+  const own = links.filter((l) => l.data.predicate === SPACE.url && text(l.data.target).replace(SCHEME, '') === id).sort(by)[0]?.data.source;
+  const names = links.filter((l) => l.data.predicate === SPACE.name && l.data.source === own).sort(by);
+  const name = own && names.length ? line(text(names.at(-1)!.data.target), 80) : '';
+  return name.startsWith(SCHEME) ? undefined : name || undefined;
 }
 
 /** Where We keeps what a shape has no word for, as JSON: `shapeCodec.ts` in its AD4M backend. */
@@ -200,6 +216,10 @@ export async function connect(url: string, token: string): Promise<Reader> {
         states: f.states.map((s) => ({ name: s.name, hint: s.interpretationHint })),
         steps: f.transitions.map((t) => ({ name: t.actionName, from: t.fromState, to: t.toState, needs: (f.states.find((s) => s.name === t.toState)?.consensusRule ?? f.consensusRule)?.n ?? 1 })),
       }));
+    },
+    async spaceName(uuid, url) {
+      const [urls, names] = await Promise.all([SPACE.url, SPACE.name].map((predicate) => ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate })) as unknown as Promise<Said[]>));
+      return nameIn([...urls, ...names], url);
     },
     async flowStates(uuid) {
       const list = await ad4m.perspective.flowStates(uuid);

@@ -1,5 +1,5 @@
 /**
- * The only file that knows the AD4M client. It gives out reads and nothing else, and under the client
+ * The file that knows the AD4M client (with `media.ts`, for calls). It gives out reads and nothing else, and under the client
  * sits a socket that lets no other message through.
  */
 import { Ad4mClient } from '@coasys/ad4m';
@@ -87,7 +87,7 @@ export interface Reader {
   close(): void;
 }
 
-function client(url: string, token: string | undefined, allowed: Set<string>, opened: () => void = () => {}): Ad4mClient {
+export function client(url: string, token: string | undefined, allowed: Set<string>, opened: () => void = () => {}): Ad4mClient {
   return new Ad4mClient(url, token, { webSocketImpl: guarded(allowed, opened) as never, fetchImpl: noFetch });
 }
 

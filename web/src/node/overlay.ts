@@ -48,6 +48,10 @@ export interface NounMeta {
 /** The one call that writes records of a space: a list of creates, updates and deletes, all or none. */
 export const WRITE = 'perspective.mutate';
 
+/** What a space can carry a call with, and the read that says so. A call is offered to who may make one. */
+export const CARRIES: Record<string, string> = { signals: 'neighbourhood.hasTelepresence', relay: 'sfu.servesAllMembers' };
+export const CALLS = 'sfu.callJoin';
+
 /** The thing of the node that is a space: a new one is made in its group. */
 export const SPACES = 'Perspective';
 

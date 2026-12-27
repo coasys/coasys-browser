@@ -13,7 +13,7 @@
 import type { PageSource, Tree } from '../engine';
 import { may, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
-import { NODE_NAME, NOUNS, WRITE, type ActionMeta, type NounMeta } from './overlay';
+import { CALLS, CARRIES, NODE_NAME, NOUNS, WRITE, type ActionMeta, type NounMeta } from './overlay';
 import { Rpc, type RpcError } from './rpc';
 
 interface Field { name: string; type: string; optional?: boolean; doc?: string }
@@ -33,6 +33,8 @@ interface Noun { name: string; meta: NounMeta; rows?: Row[]; refusal?: Tree; bus
 export interface Writer {
   may(uuid: string): Verdict;
   write(uuid: string, ops: object[]): Promise<unknown>;
+  /** What a call can go by in this space, for this caller. */
+  carries(uuid: string): Promise<string[]>;
 }
 interface Offer { name: string; meta: ActionMeta; method?: Method; idParam?: string; verdict: Verdict; fields: Field[] }
 
@@ -74,6 +76,12 @@ export class NodeSource implements PageSource {
   }
   readonly records: Writer = {
     may: (uuid) => (MAP.methods[WRITE] ? may(WRITE, MAP.methods[WRITE], this.caller, uuid) : { open: false, kind: 'not-supported', what: 'this node has no such call' }),
+    carries: async (uuid) => {
+      const can = (name: string) => Boolean(MAP.methods[name]) && may(name, MAP.methods[name], this.caller, uuid).open;
+      if (!can(CALLS)) return [];
+      const have = await Promise.all(Object.entries(CARRIES).map(async ([by, read]) => (can(read) && (await this.rpc.call(read, { uuid }).catch(() => false)) === true ? by : '')));
+      return have.filter(Boolean);
+    },
     write: (uuid, ops) => this.rpc.call(WRITE, { uuid, ops }),
   };
   close(): void {

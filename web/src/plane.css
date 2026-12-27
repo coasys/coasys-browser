@@ -98,3 +98,8 @@ body { background: var(--we-role-page); color: var(--we-role-text); font-family:
 .side .tab { position: absolute; right: 0; top: 0; font: inherit; padding: 8px 18px; border-radius: 99px; border: 1px solid var(--we-role-border); background: var(--we-role-surface); color: var(--we-role-text); cursor: pointer; }
 .side .tab:hover { border-color: var(--we-role-accent); }
 .side .why { position: absolute; right: 0; bottom: -46px; width: 372px; right: 230px; text-align: right; font-size: 12px; line-height: 1.35; color: var(--we-role-text-muted); pointer-events: none; }
+.call { position: fixed; left: 12px; bottom: 34px; z-index: 9; width: 340px; border-radius: 20px; border: 1px solid var(--we-role-border); background: var(--we-role-surface); color: var(--we-role-text); overflow: hidden; box-shadow: 0 12px 40px rgb(4 6 18 / 0.45); }
+.call[hidden] { display: none; }
+.call .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.call video { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: var(--we-role-page); }
+.call video[data-id='own'] { transform: scaleX(-1); }

@@ -12,6 +12,7 @@ import mark from './mark.svg?raw';
 import { engine, engineCosts, hold, missingFunctions, mountView, refused } from './engine';
 import { TemplateGraph, TreeCanvas, treeCost } from './graph';
 import { handWorld } from './hand';
+import { Calls } from './call';
 import { Hands } from './hands';
 import { connectDialog } from './ad4m/dialog';
 import { traffic, trial } from './ad4m/reader';
@@ -52,6 +53,8 @@ const plane = new Plane(stage, shown, {
 });
 document.body.append(side.el);
 
+const calls = new Calls(world.theme('glow'), world.media, () => tell());
+document.body.append(calls.el);
 const hands = new Hands(plane, world);
 world.press = hands.press;
 world.onGone = (id) => void (plane.current === id && plane.out());
@@ -76,6 +79,7 @@ const bar = mountView(top, 'bar', 'circle', '', '', {
   'zoom.go': (i: number) => void plane.go(plane.currentPath.slice(0, i + 1)),
   'zoom.back': () => void visit(at - 1),
   'zoom.forward': () => void visit(at + 1),
+  'zoom.call': () => void calls.press(world.at(plane.current)),
   'zoom.show': (mode: Mode) => {
     if (world.modeOf(plane.current) === mode) return;
     world.setMode(plane.current, mode);
@@ -93,6 +97,8 @@ function tell(): void {
   const c = plane.counts();
   bar.session.provide('zoom', {
     path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name })),
+    call: shown === world ? calls.button(world.at(id)) : null,
+    callWhy: calls.why,
     back: at > 0,
     forward: at < went.length - 1,
     mode: shown === world ? world.modeOf(id) : '',
@@ -171,4 +177,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-Object.assign(window, { browser: { side, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });
+Object.assign(window, { browser: { calls, side, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });

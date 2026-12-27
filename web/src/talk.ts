@@ -25,7 +25,8 @@ export function talkAt(node: Tree | null, interfaces: string[]): Talk {
     // Its own relation to this place. What a list of this node takes stands by itself: a person is no line.
     if (!known.length) return !action.field && texts.length === 1 && action.params.length === 1 ? { action, text: texts[0] } : undefined;
     if (!action.is.some((i) => known.includes(i))) return undefined;
-    const text = texts.find((p) => p.required) ?? (texts.length === 1 ? texts[0] : undefined);
+    const base = action.is.find((i) => known.includes(i))!.replace(/Shape$/, '');
+    const text = texts.find((p) => p.anchor === `${base}.text`) ?? texts.find((p) => p.required) ?? (texts.length === 1 ? texts[0] : undefined);
     return text && { action, text };
   };
   const lines = adds.map(line).filter((l) => l !== undefined);

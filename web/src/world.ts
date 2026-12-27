@@ -77,7 +77,7 @@ export class Levels implements World {
     const t0 = performance.now();
     let nodes = 0;
     for (const s of SOURCES) nodes += engine.addSource(s, file(`data/${s}`));
-    for (const v of ['ported/coasys', 'ported/tool-library', 'ported/field-guide', 'polls', 'habits', 'canvas', 'raw', 'record', 'bar', 'chat']) {
+    for (const v of ['ported/coasys', 'ported/tool-library', 'ported/field-guide', 'polls', 'habits', 'canvas', 'raw', 'record', 'bar', 'chat', 'call']) {
       nodes += engine.addView(v, file(v));
       for (const f of engine.fits(v)) if (!['*', 'NEIGHBOURHOOD', 'BAR'].includes(f)) this.fits.set(f, v);
     }
@@ -166,6 +166,8 @@ export class Levels implements World {
     return { id, source, address, tree: this.tree(id), name: this.label(id).name, me: this.ad4m?.me };
   }
 
+  media = (source: string, room: string, carries: string[], own: MediaStream) => (this.ad4m ? this.ad4m.media(source, room, carries, own) : Promise.reject(new Error('nothing here carries a call')));
+
   // ---- what can be done, in the circle it is about ----
 
   private actionsOf(id: string): Offered[] {
@@ -227,7 +229,7 @@ export class Levels implements World {
   rim(id: string): Rim | undefined {
     const { source, address, field, make } = this.split(id);
     if (id === this.root || field || make || this.modeOf(id) !== 'data') return undefined;
-    const acts = this.actionsOf(id).filter((a) => !['create', 'edit', 'add'].includes(a.kind));
+    const acts = this.actionsOf(id).filter((a) => !['create', 'edit', 'add', 'put', 'take'].includes(a.kind));
     return acts.length ? { id, note: this.rimNote(id), acts: acts.map((a) => ({ ...this.asking(`${id}/!${a.name}`, source, address, a, a.params), danger: a.kind === 'delete' || Boolean(a.confirm) })) } : undefined;
   }
   /** How it went with what was sent from a circle. */
@@ -304,7 +306,7 @@ export class Levels implements World {
       return { name: from ? `${from + 1} to ${Math.min(total, from + PAGE)}` : (textOf(t, 'LABEL') ?? words(of)), kind: waiting(t) ?? (from ? words(address) : String(total)), hue: hueOf(textOf(t, 'OF') ?? address) };
     }
     const shape = textOf(t, 'OF') ?? (t[0] === 'NODE' ? 'Node' : t[0]);
-    return { name: space && titleOf(t) === address ? middle(address) : titleOf(t), kind: waiting(t) ?? words(shape), hue: hueOf(shape) };
+    return { name: space && titleOf(t) === address ? middle(address) : plainly(titleOf(t)), kind: waiting(t) ?? words(shape), hue: hueOf(shape) };
   }
 
   links(id: string): Link[] {
@@ -338,7 +340,7 @@ export class Levels implements World {
       for (const f of t[3]) {
         if (f[0] === 'GROUP') for (const r of f[3]) r[0] === 'REF' && ids.length < 30 && ids.push(to(String(r[1])));
         else if (f[2] && f[0] !== 'CAN') ids.push(to(String(f[1])));
-        else if (shown(f) && !['OF', 'CAN', 'LAST', 'REFUSAL', 'PENDING'].includes(f[0])) ids.push(`${to(address)}/.${coded(f[0])}`);
+        else if (shown(f) && !['OF', 'NAME', 'CAN', 'LAST', 'REFUSAL', 'PENDING'].includes(f[0])) ids.push(`${to(address)}/.${coded(f[0])}`);
       }
       const acts = this.actionsOf(id);
       const params = acts.filter((a) => a.kind === 'edit').flatMap((a) => a.params);

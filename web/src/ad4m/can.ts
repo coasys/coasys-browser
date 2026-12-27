@@ -6,6 +6,8 @@
  *   create   a new record of a group
  *   edit     the fields of a record that can be written
  *   delete   a record
+ *   put      one entry into a list of references of it, `take` one out: two people can do that at once,
+ *            where an edit writes the whole list
  *   add      a new record tied to this one, or to the space itself: `INTO` is the address of the group
  *            of records tied here, `FIELD` the list of this record it goes into when it is one, and
  *            `IS` an interface its shape says it has
@@ -59,6 +61,8 @@ export class Offers {
     }
     this.known = [...new Set([...shapes.values()].flatMap((s) => s.parents))];
   }
+  /** How a call can go through this space: `signals` between people, `relay` by the executor. */
+  carries: string[] = [];
   private ties = new Map<string | undefined, Tie[]>();
   private known: string[];
 
@@ -74,7 +78,7 @@ export class Offers {
 
   private params(shape: Shape, but?: PropertyShape): Tree[] {
     return shape.properties.filter((p) => isWritable(p) && p !== but).map((p) => {
-      const tree = n('PARAM', null, n('NAME', p.name!), n('TYPE', typeOf(p)), n('LABEL', words(p.name!)));
+      const tree = n('PARAM', null, n('NAME', p.name!), n('TYPE', typeOf(p)), n('LABEL', words(p.name!)), n('ANCHOR', p.path));
       if (p.min_count) tree[3].push(n('REQUIRED'));
       if (isMany(p)) tree[3].push(n('MANY'));
       const to = isReference(p) ? this.target(p) : undefined;
@@ -94,7 +98,7 @@ export class Offers {
 
   /** `at` is the node's address: the space's is empty. The interfaces the space's shapes have come with it. */
   private can(at: string, actions: Tree[]): Tree {
-    return ['CAN', at, true, [...actions, ...this.known.map((i) => n('KNOWS', i))]];
+    return ['CAN', at, true, [...actions, ...this.known.map((i) => n('KNOWS', i)), ...this.carries.map((c) => n('CARRIES', c))]];
   }
   space = (): Tree => this.can('', this.adds(undefined, SELF));
   group = (name: string): Tree => this.can(name, this.creates(name) ? [this.action('create', 'create', `New ${words(name)}`, n('PARAMS', null, ...this.params(this.shapes.get(name)!)))] : []);
@@ -106,6 +110,8 @@ export class Offers {
     const params = this.params(shape);
     return this.can(id, [
       ...(params.length ? [this.action('edit', 'edit', 'Edit', n('PARAMS', null, ...params))] : []),
+      ...shape.properties.filter((p) => isWritable(p) && isReference(p) && isMany(p)).flatMap((p) =>
+        ['put', 'take'].map((k) => this.action(`${p.name}.${k}`, k, `${k === 'put' ? 'Add to' : 'Take from'} ${words(p.name!)}`, n('FIELD', p.name!), n('PARAMS', null, n('PARAM', null, n('NAME', p.name!), n('TYPE', 'ref'), n('LABEL', words(p.name!)), n('REQUIRED')))))),
       this.action('delete', 'delete', 'Delete', n('CONFIRM', `Delete “${title}”? Everybody in this space loses it.`)),
       ...this.adds(name, id),
     ]);

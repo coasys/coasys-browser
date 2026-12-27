@@ -1,0 +1,33 @@
+# A call at one place: who is in it, and the way out. The pictures and the sound are a part of the host:
+# they are streams and nothing a tree holds. The call itself is a record tied to the place.
+VIEW
+  FORMAT 1
+  NAME "Call"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  USES ( PREFIX browser, ADDRESS builtin:browser )
+  FOR "https://coasys.org/sdna/talk#CallShape"
+  BODY
+    we:Column
+      PROP ( NAME gap, VALUE "300" )
+      PROP ( NAME p, VALUE "400" )
+      we:Row
+        PROP ( NAME gap, VALUE "300" )
+        PROP ( NAME ay, VALUE "center" )
+        we:Column
+          PROP ( NAME flex, VALUE "1" )
+          PROP ( NAME minWidth, VALUE "0" )
+          we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "Call" )
+          we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT <call/place> )
+        we:button
+          PROP ( NAME size, VALUE "sm" )
+          PROP ( NAME tone, VALUE "danger" )
+          PROP ( NAME data-leave, VALUE true )
+          ON ( EVENT click )
+            DO ( CALL ( PROFILE call, NAME leave ) )
+          TEXT "Leave"
+      browser:CallMedia
+      we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-who, VALUE true ), TEXT ( EXPR "`In the call: ${join(call.present, ', ')}`" ) )
+      IF
+        TEST ( EXPR "call.note" )
+        THEN
+          we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "danger-text" ), TEXT <call/note> )

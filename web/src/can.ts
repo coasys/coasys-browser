@@ -4,7 +4,7 @@
  */
 import { part, textOf, type Tree } from './engine';
 
-export interface Param { name: string; label: string; type: string; required: boolean; many: boolean; secret: boolean; hint: string; of: string; options: { value: string; label: string }[] }
+export interface Param { name: string; label: string; type: string; required: boolean; many: boolean; secret: boolean; hint: string; of: string; /** What the field means outside this shape. */ anchor: string; options: { value: string; label: string }[] }
 export interface Offered { name: string; label: string; kind: string; params: Param[]; confirm: string; long: boolean; into: string; field: string; is: string[] }
 export interface Shut { name: string; label: string; why: string }
 export interface Went { label: string; state: 'sending' | 'done' | 'refused'; text: string }
@@ -28,6 +28,7 @@ export function offered(node: Tree): Offered[] {
         required: Boolean(part(p, 'REQUIRED')),
         many: Boolean(part(p, 'MANY')),
         of: textOf(p, 'OF') ?? '',
+        anchor: textOf(p, 'ANCHOR') ?? '',
         secret: Boolean(part(p, 'SECRET')),
         hint: textOf(p, 'HINT') ?? '',
         options: (part(p, 'ONE_OF')?.[3] ?? []).map((v) => ({ value: String(v[1]), label: textOf(v, 'LABEL') ?? String(v[1]) })),

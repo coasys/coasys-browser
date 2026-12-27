@@ -1,6 +1,8 @@
 /** Every perspective of one executor, each a source of its own under its uuid. */
 import { addPort, dropPort, pokeAll, watch } from '../engine';
 import type { Writer } from '../node/source';
+import type { MediaSession } from '../call';
+import { joinMedia } from './media';
 import { connect, type Reader } from './reader';
 import { Ad4mSpace } from './space';
 
@@ -8,11 +10,11 @@ export class Ad4mSpaces {
   private spaces = new Map<string, Ad4mSpace>();
   private stops: (() => void)[] = [];
 
-  private constructor(private reader: Reader, readonly url: string) {}
+  private constructor(private reader: Reader, readonly url: string, private token: string) {}
 
   /** `changed`: a perspective came, went or has another name. Without a `writer` the spaces are for reading. */
   static async open(url: string, token: string, changed: () => void, writer?: Writer): Promise<Ad4mSpaces> {
-    const all = new Ad4mSpaces(await connect(url, token), url);
+    const all = new Ad4mSpaces(await connect(url, token), url, token);
     all.reader.spaces((list) => {
       const now = new Set(list.map((h) => h.uuid));
       for (const [uuid, space] of all.spaces)
@@ -35,6 +37,10 @@ export class Ad4mSpaces {
     return all;
   }
 
+  /** The sound and pictures of a call in one of them. */
+  media(uuid: string, room: string, carries: string[], own: MediaStream): Promise<MediaSession> {
+    return joinMedia({ url: this.url, token: this.token }, uuid, this.spaces.get(uuid)?.handle.sharedUrl ?? '', room, carries.includes('relay'), own);
+  }
   get me(): string {
     return this.reader.me;
   }

@@ -117,14 +117,15 @@ export class Ad4mSpace implements PageSource {
     if (!offer) return refusal('not-found', `${name ?? `${what[0]} ${String(what[1] ?? '')}`}: not an action of ${address || 'this space'}`);
     const values = valuesFor(offer, given, name === 'edit');
     if (typeof values === 'string') return refusal('invalid', values);
-    const id = name === 'edit' || name === 'delete' ? address : `ad4m://obj/${Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => 'abcdefghijklmnopqrstuvwxyz'[b % 26]).join('')}`;
+    const id = ['edit', 'delete', 'put', 'take'].includes(String(offer[3][1][1])) ? address : `ad4m://obj/${Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => 'abcdefghijklmnopqrstuvwxyz'[b % 26]).join('')}`;
     const label = String(offer[3].find((c) => c[0] === 'LABEL')![1]);
     const of = (g?: string) => this.groups!.get(g ?? '')!.shape.cls;
     const kind = String(this.records.get(address)?.tree?.[3][0][1] ?? '');
     const [through, to] = readInto(address) ?? [name!, address || SELF];
     const tie = this.offers!.tie(through);
     const op =
-      name === 'delete' ? { op: 'delete', class: of(kind), id }
+      through === name && /\.(put|take)$/.test(name!) && !tie ? { op: 'update', class: of(kind), id: address, [name!.endsWith('put') ? 'add' : 'remove']: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, [v]])) }
+      : name === 'delete' ? { op: 'delete', class: of(kind), id }
       : name === 'edit' ? { op: 'update', class: of(kind), id, set: values }
       : !tie ? { op: 'create', class: of(address), id, values }
       : tie.held ? { op: 'create', class: of(tie.of), id, values, parent: { id: to, relation: tie.field.name, model: of(tie.name.slice(0, tie.name.lastIndexOf('.'))) } }
@@ -323,6 +324,7 @@ export class Ad4mSpace implements PageSource {
       );
       this.offers = new Offers(new Map([...this.groups].map(([name, g]) => [name, g.shape])));
       this.tied.clear();
+      if (this.handle.sharedUrl && this.canWrite) this.ask('carries', async () => void (this.offers!.carries = await this.writer!.carries(this.handle.uuid)));
       // A record that had no shape may have one now, and views may have asked for a shape that was not here.
       for (const r of this.records.values()) r.stale = true;
       for (const name of this.groups.keys()) this.log.push({ address: name });

@@ -105,8 +105,10 @@ ok('no other question was asked for it', asked.flat().length === 0, asked);
 const sees = (p) => until(() => p.page.evaluate(() => { const f = [...document.querySelectorAll('.call figure:not([data-own])')][0]; return Boolean(f && 'seen' in f.dataset && f.querySelector('video').videoWidth); }), 30_000);
 const comes = (p) => p.page.evaluate(async () => { const now = async () => { let [a, v] = [0, 0]; const way = []; for (const pc of window.pcs) if (pc.connectionState !== 'closed') { const s = [...(await pc.getStats()).values()]; for (const r of s) { if (r.type === 'inbound-rtp') r.kind === 'audio' ? (a += r.packetsReceived) : (v += r.framesReceived); if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') way.push(s.find((x) => x.id === r.localCandidateId)?.candidateType); } } return { a, v, way }; }; const x = await now(); await new Promise((r) => setTimeout(r, 3000)); const y = await now(); return { sound: y.a - x.a, picture: y.v - x.v, way: y.way }; });
 if (BLOCK) {
+  console.log(`     ICE servers of the node: ${JSON.stringify(await rpc(mira.page, 'sfu.getConfig', { neighbourhoodUrl: made.sharedUrl }).then((c) => c.iceServers ?? null, (e) => e.message))}`);
+  console.log(`     the page asks: ${JSON.stringify(await mira.page.evaluate(() => window.pcs.map((p) => p.getConfiguration().iceServers)))}`);
   const said = () => Promise.all([mira, yuki].map((p) => p.page.locator('.call').innerText()));
-  ok('no direct way: each is told so in a sentence', await until(async () => (await said()).every((t) => /no (direct )?way|could not be reached/i.test(t)), 90_000), await said());
+  ok('no direct way: each is told so in a sentence', await until(async () => (await said()).every((t) => /No way to (Mira|Yuki) was found/.test(t)), 90_000), await said());
   await mira.shot('5-no-way');
   console.log(`     ${JSON.stringify((await said())[0])}`);
 } else {

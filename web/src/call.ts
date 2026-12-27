@@ -45,9 +45,11 @@ const EMPTY = 6000;
 const AROUND = 'around:';
 /** So many of the last lines stand under a call. All of them are at its record. */
 const LINES = 6;
+/** So long somebody may be without a line: the client tries again four times in it. */
+const NO_WAY = 25_000;
 
 interface Here { place: Place; action: Offered; carries: string[]; words: { started: string; ended: string; present: string }; live?: Tree }
-type In = Here & { id: string; since: number; way: string[]; own: Devices; session?: MediaSession; note: string; how: 'relay' | 'mesh'; /** Since when somebody in the call is not on the line. */ missed?: number; asked?: string; no?: string; said: Transcript; view: ReturnType<typeof mountView>; stop: () => void };
+type In = Here & { id: string; since: number; way: string[]; own: Devices; session?: MediaSession; note: string; how: 'relay' | 'mesh'; /** Since when somebody in the call is not on the line. */ missed?: number; /** By person: since when they are in the call and there is no line to them. */ waits: Map<string, number>; asked?: string; no?: string; said: Transcript; view: ReturnType<typeof mountView>; stop: () => void };
 
 export class Calls {
   readonly el = document.createElement('div');
@@ -186,9 +188,9 @@ export class Calls {
     });
     const said = new Transcript(this.ears, (text) => this.line_(source, id, text), () => (this.fill(), this.changed()));
     const heard = near(source, () => (this.others(now), this.agree(now)));
-    const looks = setInterval(() => this.agree(now), 2000);
+    const looks = setInterval(() => (this.agree(now), now.waits.size && this.fill()), 2000);
     const hears = () => (heard(), clearInterval(looks));
-    const now: In = { ...here, since: Date.now(), how: here.carries.includes('relay') ? 'relay' : 'mesh', way, said, place: { ...here.place, name }, id, own, note: '', view, stop: ((off) => () => (off(), hears()))(watch(source, () => this.fill())) };
+    const now: In = { ...here, since: Date.now(), waits: new Map(), how: here.carries.includes('relay') ? 'relay' : 'mesh', way, said, place: { ...here.place, name }, id, own, note: '', view, stop: ((off) => () => (off(), hears()))(watch(source, () => this.fill())) };
     this.in = now;
     this.had.clear();
     this.grow('middle');
@@ -284,6 +286,7 @@ export class Calls {
     const old = now.session;
     now.session = undefined;
     now.note = 'Joining again…';
+    now.waits.clear();
     this.fill();
     await Promise.race([old?.leave(), new Promise((r) => setTimeout(r, 3000))]);
     await this.line(now).finally(() => (this.joining = false));
@@ -408,6 +411,18 @@ export class Calls {
       findNo: [at.no, state !== 'off' && textOf(f, 'LACKS') ? `${textOf(f, 'LACKS')} Another one in this space can do it.` : ''].filter(Boolean).join(' ') };
   }
 
+  /** Who is in the call and could not be reached: said in a sentence, for a black picture says nothing. */
+  private unreached(at: In, present: string[], up: Set<string>, person: (did: string) => { name: string }): string {
+    const now = Date.now();
+    for (const did of [...at.waits.keys()]) if (up.has(did) || !present.includes(did)) at.waits.delete(did);
+    for (const did of present) if (did !== at.place.me && !up.has(did) && !at.waits.has(did)) at.waits.set(did, now);
+    if (!at.session || this.joining) return '';
+    const lost = [...at.waits].filter(([, since]) => now - since > NO_WAY).map(([did]) => person(did).name);
+    if (!lost.length) return '';
+    const who = lost.length > 2 ? `${lost.slice(0, 2).join(', ')} and ${lost.length - 2} more` : lost.join(' and ');
+    return `No way to ${who} was found: the two networks let nothing through directly, and ${at.how === 'relay' ? 'the relay of this node does not answer' : 'no relay is set up'}. You do not hear or see each other. Another network, a phone's for example, can help.`;
+  }
+
   /** The transcript, in words. */
   private written(at: In, person: (did: string) => { name: string }): Record<string, unknown> {
     const { said, place } = at;
@@ -446,8 +461,8 @@ export class Calls {
     at.view.session.provide('call', {
       ...state,
       ...this.written(at, person), ...this.findings(at, person),
-      place: at.place.name, size: this.size, broken: Boolean(at.session?.over() || (at.note && !this.joining)), by: at.how === 'relay' ? 'By this node, which everybody is at' : 'From person to person', present: present.map((d) => person(d).name),
-      note: at.session?.over() || at.note || state.note || (textOf(call ?? node(''), at.words.ended) ? 'Somebody ended this call. You are still connected.' : ''),
+      place: at.place.name, size: this.size, broken: Boolean(at.session?.over() || [...at.waits.values()].some((since) => Date.now() - since > NO_WAY) || (at.note && !this.joining)), by: at.how === 'relay' ? 'By this node, which everybody is at' : 'From person to person', present: present.map((d) => person(d).name),
+      note: at.session?.over() || this.unreached(at, present, new Set(others.filter((o) => o.up).map((o) => o.who)), person) || at.note || state.note || (textOf(call ?? node(''), at.words.ended) ? 'Somebody ended this call. You are still connected.' : ''),
       // By the list alone somebody can be in it who is not.
       list: signals ? (sure ? '' : 'Who is here now is not known at the moment: this is the list of who came.') : 'This space carries no signals: somebody whose machine went off stays in this list.',
       mics: state.mics.map((d) => ({ value: d.id, label: d.label })), cameras: state.cameras.map((d) => ({ value: d.id, label: d.label })),

@@ -1,0 +1,44 @@
+# What something is, in sentences made from its description. Every marked word can be opened: it is a level of
+# its own, down to text and number. The view knows no place: it draws the sentences it is given.
+VIEW
+  FORMAT 1
+  NAME "What it is"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  USES ( PREFIX html, ADDRESS builtin:html )
+  FOR DESCRIPTION
+  BODY
+    we:Column
+      PROP ( NAME width, VALUE "100%" )
+      PROP ( NAME minHeight, VALUE "100%" )
+      PROP ( NAME ax, VALUE "center" )
+      PROP ( NAME ay, VALUE "center" )
+      PROP ( NAME bg, VALUE "page" )
+      PROP ( NAME p, VALUE "700" )
+      we:Column
+        PROP ( NAME gap, VALUE "500" )
+        PROP ( NAME width, VALUE "min(760px, 100%)" )
+        we:Column
+          PROP ( NAME gap, VALUE "100" )
+          we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <page/kind> )
+          we:text ( PROP ( NAME variant, VALUE "heading-lg" ), TEXT <page/title> )
+        EACH
+          ITEMS <page/sentences>
+          AS sentence
+          html:p
+            PROP ( NAME data-sentence, VALUE <sentence/style> )
+            PROP ( NAME style, OBJECT ( ENTRY ( NAME margin, VALUE "0" ), ENTRY ( NAME lineHeight, VALUE "1.55" ), ENTRY ( NAME fontSize, EXPR "sentence.style == 'big' ? '24px' : sentence.style == 'note' ? '14px' : '18px'" ), ENTRY ( NAME opacity, EXPR "sentence.style == 'note' ? 0.7 : 1" ) ) )
+            EACH
+              ITEMS <sentence/pieces>
+              AS piece
+              IF
+                TEST ( EXPR "piece.link" )
+                THEN
+                  html:button
+                    PROP ( NAME type, VALUE "button" )
+                    PROP ( NAME data-word, VALUE <piece/to> )
+                    PROP ( NAME style, OBJECT ( ENTRY ( NAME font, VALUE "inherit" ), ENTRY ( NAME padding, VALUE "0" ), ENTRY ( NAME border, VALUE "0" ), ENTRY ( NAME background, VALUE "none" ), ENTRY ( NAME cursor, VALUE "pointer" ), ENTRY ( NAME color, VALUE "var(--we-role-accent-text, var(--we-role-accent))" ), ENTRY ( NAME textDecoration, VALUE "underline" ), ENTRY ( NAME textUnderlineOffset, VALUE "0.2em" ) ) )
+                    ON ( EVENT click )
+                      DO ( CALL ( PROFILE place, NAME word, ARGS ( ARG <piece/to> ) ) )
+                    TEXT <piece/text>
+                ELSE
+                  html:span ( TEXT <piece/text> )

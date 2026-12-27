@@ -43,9 +43,9 @@ test('every word of a page opens, down to text and number', () => {
 test('the page of a kind is sentences made of the description', () => {
   const open = opens(space('hall'));
   assert.equal(text(page(open, '', 'Task', () => ({ make: [], write: true, remove: false, any: true }))), [
-    'Something one of us does for all of us.', 'A task always has title.', 'It can have due, hours, who and part of.', 'It goes through Work: from open to doing to done.', 'You may change it. You may not delete it.'].join('\n'));
+    'Something one of us does for all of us.', 'A task always has title.', 'It can have due, hours, who and part of.', 'It goes through Work: from waiting to under way to finished.', 'You may change it. You may not delete it.'].join('\n'));
   assert.match(text(page(open, '', 'Task>who')), /^Who does it\.\nIt is a link to a person\./);
-  assert.match(text(page(open, '', 'Task>Work')), /“Say it is done” takes it from “doing” to “done”\. 2 people have to say so\./);
+  assert.match(text(page(open, '', 'Task>Work')), /“Say it is done” takes it from “under way” to “finished”\. 2 people have to say so\./);
 });
 
 test('a field that is new in the tree is there, with its type and its sentence', () => {
@@ -78,11 +78,11 @@ test('a step is taken, one that needs two is a vote', () => {
   const hall = space('hall');
   const run = (id: string) => part(hall.open(id)!, 'RUN')!;
   hall.act(act('t-ladder', 'Work.begin'));
-  assert.equal(textOf(run('t-ladder'), 'STATE'), 'doing');
+  assert.equal(textOf(run('t-ladder'), 'STATE'), 'under way');
   hall.act(act('t-ladder', 'Work.say it is done'));
-  assert.deepEqual([textOf(run('t-ladder'), 'STATE'), run('t-ladder')[3].filter((v) => v[0] === 'VOTE').length], ['doing', 1]);
+  assert.deepEqual([textOf(run('t-ladder'), 'STATE'), run('t-ladder')[3].filter((v) => v[0] === 'VOTE').length], ['under way', 1]);
   hall.act(act('t-tiles', 'Work.say it is done'));
-  assert.equal(textOf(run('t-tiles'), 'STATE'), 'done', 'Tomas had said so before');
+  assert.equal(textOf(run('t-tiles'), 'STATE'), 'finished', 'Tomas had said so before');
 });
 
 test('something new, tied to a place, and where things stand', () => {

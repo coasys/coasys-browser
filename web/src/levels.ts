@@ -7,10 +7,11 @@
  * No DOM and no engine here: a source is asked through `Port`, and the views are known by what they are for.
  */
 import { type Offered, offered, type Param, refusalText, type Went } from './can';
+import { CORE, describe, type Description, type Now, type Page, page as pageOf } from './describe';
 import type { Ask, Picks, Rim } from './hands';
 import { clip, hueOf, plainly, shown, TITLES, titleOf, waiting, words } from './names';
 import { hex, ring } from './pack';
-import type { Link } from './plane';
+import type { Back, Label, Link } from './plane';
 import type { Place } from './side';
 import { HEAD, node, page, part, textOf, type Tree } from './tree';
 
@@ -25,7 +26,7 @@ export interface Port {
   watch(source: string, look: () => void): () => void;
 }
 /** A circle at level 0, put there by hand. */
-export interface Start { id: string; name: string; theme?: string; view?: string; note: string }
+export interface Start { id: string; name?: string; theme?: string; view?: string; note?: string }
 export interface Setting {
   start: Start[];
   /** The sources that are always here. */
@@ -40,19 +41,31 @@ export interface Setting {
 }
 export const PAGE = 18;
 
-// ---- the id of a level: `source|address`, a page of a group as `source|address@from`, a field as `source|address/.name`, an empty circle as `source|address/+action` ----
+/** One kind of thing that can be made at a level now, and how it is asked for. `at` is where it was let go. */
+export interface Kind { key: string; label: string; whatFor: string; hue: number; ask(done?: (id: string) => void): Ask }
+export interface Tray { make: Kind[]; say: string }
+/** A place as the panel beside it shows it. */
+export interface About { name: string; kind: string; whatFor: string; fields: { id: string; label: string; value: string; whatFor: string; restart: boolean; write: boolean; note: string }[]; kept?: { who: string; what: string }; missing: string[]; guessed: boolean }
+
+/** How a core kind looks. There are no other kinds, and nothing else decides it. */
+const LOOKS: Record<string, string> = { PERSPECTIVE: 'closed', NEIGHBOURHOOD: 'ring', GROUP: 'soft', RECORD: 'card', EXPRESSION: 'card', LANGUAGE: 'card' };
+/** Kinds of action that have a place of their own, and are not on the rim. */
+const PLACED = ['create', 'edit', 'add', 'put', 'take', 'place'];
+
+// ---- the id of a level: `source|address`, a page of a group as `source|address@from`, a field as `source|address/.name`, an empty circle as `source|address/+action`, a word of what a place is as `source|address/?word` ----
 
 /** An address inside an id: the signs that ids are cut at are written as codes. */
 const CODES: Record<string, string> = { '%': '%25', '|': '%7C', '@': '%40', '~': '%7E', '#': '%23', '/': '%2F' };
 export const coded = (address: string): string => address.replace(/[%|@~#/]/g, (c) => CODES[c]);
 const plain = (text: string): string => text.replace(/%(25|7C|40|7E|23|2F)/g, (_, c: string) => String.fromCharCode(parseInt(c, 16)));
 
-export function split(id: string): { source: string; address: string; from: number; field?: string; make?: string } {
+export function split(id: string): { source: string; address: string; from: number; field?: string; make?: string; word?: string } {
   const [source, rest = ''] = id.replace(/~\d+$/, '').split('|');
-  const [before, make] = rest.split('/+');
+  const [all, word] = rest.split('/?');
+  const [before, make] = all.split('/+');
   const [whole, field] = before.split('/.');
   const [address, from] = whole.replace(/#.*$/, '').split('@');
-  return { source, address: plain(address), from: Number(from ?? 0), field: field && plain(field), make: make && plain(make) };
+  return { source, address: plain(address), from: Number(from ?? 0), field: field && plain(field), make: make && plain(make), ...(word === undefined ? {} : { word: plain(word) }) };
 }
 
 /** An address with its middle left out: enough to tell two apart. */
@@ -63,6 +76,11 @@ export class Levels {
   private mode = new Map<string, Mode>();
   private cache = new Map<string, Link[]>();
   private trees = new Map<string, Tree | null>();
+  private said = new Map<string, Description | null>();
+  /** Whether there is a call at a level now, for its look. */
+  live?: (id: string) => boolean;
+  /** Somebody pressed a word of a page: the level that explains it. */
+  onWord?: (id: string) => void;
   /** Sources that ask somebody else: nothing is asked of one before somebody is in it. And those somebody has been in. */
   private quiet = new Set<string>();
   private entered = new Set<string>();
@@ -87,6 +105,7 @@ export class Levels {
   private changed = (): void => {
     this.cache.clear();
     this.trees.clear();
+    this.said.clear();
     this.onChange?.();
   };
 
@@ -157,15 +176,116 @@ export class Levels {
 
   /** A level as a node somebody is at: what panels beside it are about. A field and an empty circle are none. */
   at(id: string): Place | undefined {
-    const { source, address, field, make } = split(id);
-    if (id === this.root || field || make || this.asleep(source)) return undefined;
-    return { id, source, address, tree: this.tree(id), name: this.label(id).name, me: this.me(source) };
+    const { source, address, field, make, word } = split(id);
+    if (id === this.root || field || make || word !== undefined || this.asleep(source)) return undefined;
+    return { id, source, address, tree: this.tree(id), name: this.plainLabel(id).name, me: this.me(source), person: (did) => this.person(source, did) };
   }
 
   /** Who is looking, as the source knows them. */
   private me(source: string): string | undefined {
     const t = this.tree(`${source}|`);
     return t ? textOf(t, 'ME') : undefined;
+  }
+
+  // ---- what a place is ----
+
+  /** What a place says it is, or what can be read from it. */
+  about(source: string, address: string): Description | undefined {
+    const key = `${source}|${address}`;
+    let d = this.said.get(key);
+    if (d === undefined && !this.asleep(source)) {
+      d = describe((a, ask) => this.port.open(source, a, ask), address) ?? null;
+      this.said.set(key, d);
+    }
+    return d ?? undefined;
+  }
+  /** What may be done now, for the page of a place or of a kind of thing in it. */
+  private now = (source: string) => (address: string, kind?: string): Now | undefined => {
+    const can = (t: Tree | null | undefined) => (t ? offered(t) : []);
+    const tree = this.port.open(source, address, kind ? page(0, 1) : undefined);
+    if (!tree) return undefined;
+    if (!kind) return tree[0] === 'GROUP' || tree[0] === 'RECORD' ? undefined : { make: (this.tray(`${source}|${coded(address)}`)?.make ?? []).map((m) => ({ name: m.key, label: m.label })), write: false, remove: false, any: Boolean(can(tree).length) };
+    const one = tree[3].find((r) => r[0] === 'RECORD');
+    if (!one) return undefined;
+    const acts = can(this.port.open(source, String(one[1])));
+    return { make: [], write: acts.some((a) => a.kind === 'edit'), remove: acts.some((a) => a.kind === 'delete'), any: acts.some((a) => a.kind !== 'place') };
+  };
+  /** The page behind a word: what it is, in sentences, each word of them with the level it opens. */
+  page(id: string): Page | undefined {
+    const { source, address, word } = split(id);
+    return word === undefined ? undefined : pageOf((a, ask) => this.port.open(source, a, ask), address, word, this.now(source));
+  }
+  /** The level that says what this one is. */
+  wordOf(id: string, word = ''): string | undefined {
+    const { source, address, field, make } = split(id);
+    return id === this.root || field || make || this.asleep(source) ? undefined : `${source}|${coded(address)}/?${coded(word)}`;
+  }
+  /** Whether a place says itself what it is. */
+  private speaks = (source: string, address: string): boolean => { const d = this.about(source, address); return Boolean(d && !d.guessed); };
+
+  /** What can be made here now, by the CAN. Nothing for a place that says nothing of itself: nobody knows then. */
+  tray(id: string): Tray | undefined {
+    const at = this.at(id);
+    if (!at?.tree || this.modeOf(id) !== 'data' || !this.speaks(at.source, at.address)) return undefined;
+    const { source, address, tree } = at;
+    const d = this.about(source, address)!;
+    const make: Kind[] = [];
+    const kind = (name: string) => { const g = this.about(source, name); return g?.each ?? g; };
+    const push = (of: string, where: string, action: Offered) => {
+      const k = kind(of);
+      if (!make.some((m) => m.key === of)) make.push({ key: of, label: k?.label ?? words(of), whatFor: k?.whatFor ?? '', hue: k?.colour ?? hueOf(of), ask: (done) => this.asking(`${id}/!make`, source, where, action, this.asked(action.params), {}, done) });
+    };
+    if (tree[0] === 'GROUP') for (const a of offered(tree)) if (a.kind === 'create') push(textOf(tree, 'OF') ?? address, address, a);
+    if (d.inside.length) for (const i of d.inside) {
+      const g = this.port.open(source, i.name, HEAD);
+      for (const a of g ? offered(g) : []) if (a.kind === 'create') push(i.name, i.name, a);
+    }
+    if (tree[0] === 'RECORD') for (const a of offered(tree)) if (a.kind === 'add') push(a.of || a.name, address, a);
+    const may = offered(tree).some((a) => a.kind !== 'place');
+    return { make, say: make.length ? '' : may ? 'Nothing new can be made here' : 'You can only read here' };
+  }
+  /** One line for somebody who comes in for the first time, and by what name that is remembered. */
+  intro(id: string): { key: string; text: string } | undefined {
+    const at = this.at(id);
+    if (!at?.tree || !['PERSPECTIVE', 'NEIGHBOURHOOD'].includes(at.tree[0])) return undefined;
+    const text = this.about(at.source, at.address)?.whatFor;
+    return text ? { key: textOf(at.tree, 'ADDRESS') ?? at.source, text } : undefined;
+  }
+  /** What the panel beside a place shows: its own fields, and who keeps the rules. */
+  panel(id: string): About | undefined {
+    const at = this.at(id);
+    if (!at?.tree) return undefined;
+    const d = this.about(at.source, at.address);
+    if (!d) return undefined;
+    const own = d.kind === 'GROUP' ? [] : d.fields;
+    const seen = (f: { name: string }) => at.tree![3].find((c) => c[0] === f.name || (c[0] === 'GROUP' && textOf(c, 'NAME') === f.name));
+    const value = (f: { name: string }) => { const t = seen(f); return !t ? '' : t[0] === 'GROUP' ? t[3].filter((r) => r[0] === 'REF').map((r) => this.nameOf(at.source, String(r[1]))).join(', ') : t[2] ? this.nameOf(at.source, String(t[1])) : plainly(shown(t)); };
+    return {
+      name: at.name, kind: CORE[d.kind]?.name ?? d.kind, whatFor: d.whatFor, missing: d.missing, guessed: d.guessed,
+      fields: own.map((f) => { const it = `${id}/.${coded(f.name)}`; return { id: it, label: f.label, value: value(f), whatFor: f.whatFor, restart: f.restart, write: Boolean(this.edits(id, f.name)), note: this.noted(it)?.kind ?? '' }; }),
+      kept: d.kept && { who: CORE[d.kept.by]?.name ?? d.kept.by, what: d.kept.what },
+    };
+  }
+  private nameOf = (source: string, address: string): string => { const t = this.port.open(source, address); return t && !part(t, 'PENDING') ? plainly(titleOf(t)) : middle(address); };
+
+  /** A name for an agent, when the place knows one. */
+  private person(source: string, did: string): string {
+    const member = this.tree(`${source}|`)?.[3].find((m) => m[0] === 'MEMBER' && String(m[1]) === did);
+    return (member && textOf(member, 'NAME')) ?? plainly(did);
+  }
+  /** The back of something one holds: who said it, when, where it is, and whether its signature was checked. */
+  back(id: string): Back | undefined {
+    const { source, address } = split(id);
+    const t = this.port.open(source, address, node('ASK', null, node('PROOF')));
+    if (!t) return undefined;
+    const by = textOf(t, 'BY');
+    const proof = part(t, 'PROOF');
+    return {
+      who: by === undefined ? 'not known' : by === this.me(source) ? 'you' : this.person(source, by), did: by ?? '',
+      when: part(t, 'AT') ? plainly(textOf(t, 'AT')!) : 'not known', address,
+      signed: proof && part(proof, 'PENDING') ? 'looking' : ({ valid: 'signed, and checked', invalid: 'the signature is wrong' }[String(proof?.[1])] ?? 'not known'), tone: String(proof?.[1] ?? ''),
+      kind: this.about(source, address)?.label ?? words(textOf(t, 'OF') ?? t[0]),
+    };
   }
 
   // ---- what can be done, in the circle it is about ----
@@ -197,7 +317,7 @@ export class Levels {
     if (!t || part(t, 'PENDING')) return undefined;
     return { list: t[3].filter((r) => r[0] === 'RECORD').map((r) => ({ value: String(r[1]), label: titleOf(r) })), total: Number(part(t, 'COUNT')?.[1] ?? 0) };
   };
-  private asking(id: string, source: string, address: string, action: Offered, params: Param[], now: Record<string, unknown> = {}): Ask {
+  private asking(id: string, source: string, address: string, action: Offered, params: Param[], now: Record<string, unknown> = {}, done?: (id: string) => void): Ask {
     return {
       id, title: action.label, params, now, confirm: action.confirm, secret: params.some((p) => p.secret), picks: this.picks(source), makes: action.kind === 'create',
       send: (values) => {
@@ -213,6 +333,7 @@ export class Levels {
             this.onRefused?.(id, values, params);
           } else {
             this.sent.delete(id);
+            if (how) done?.(String(answer[1] ?? ''));
             if (how && action.kind === 'delete') this.onGone?.(id.slice(0, id.indexOf('/!')));
           }
           this.onChange?.();
@@ -242,8 +363,9 @@ export class Levels {
   rim(id: string): Rim | undefined {
     const { source, address, field, make } = split(id);
     if (id === this.root || field || make || this.modeOf(id) !== 'data') return undefined;
-    const acts = this.actionsOf(id).filter((a) => !['create', 'edit', 'add', 'put', 'take'].includes(a.kind));
-    return acts.length ? { id, note: this.rimNote(id), acts: acts.map((a) => ({ ...this.asking(`${id}/!${a.name}`, source, address, a, a.params), danger: a.kind === 'delete' || Boolean(a.confirm) })) } : undefined;
+    const acts = this.actionsOf(id).filter((a) => !PLACED.includes(a.kind));
+    const said = (a: Offered) => (a.needs > 1 ? `${a.label} · ${a.have} of ${a.needs}` : a.label);
+    return acts.length ? { id, note: this.rimNote(id), acts: acts.map((a) => ({ ...this.asking(`${id}/!${a.name}`, source, address, a, a.params), title: said(a), danger: a.kind === 'delete' || Boolean(a.confirm) })) } : undefined;
   }
   /** How it went with what was sent from a circle. */
   private noted(id: string): { kind: string; tone: string } | undefined {
@@ -261,7 +383,7 @@ export class Levels {
     if (put || id === this.root) return put;
     const { source, address, field } = split(id);
     const t = this.tree(id);
-    if (!t || field || split(id).make) return undefined;
+    if (!t || field || split(id).make || split(id).word !== undefined) return undefined;
     if (this.quiet.has(source) && !address) {
       // A view that was written for another space fits where the shapes it asks for are.
       const names = part(t, 'SHAPES')?.[3].map((s) => String(s[1])) ?? [];
@@ -274,27 +396,47 @@ export class Levels {
   }
 
   modes(id: string): Mode[] {
-    if (id === this.root || split(id).field || split(id).make) return [];
+    if (id === this.root || split(id).field || split(id).make || split(id).word !== undefined) return [];
     return this.viewOf(id) ? ['view', 'data', 'raw'] : ['data', 'raw'];
   }
   modeOf(id: string): Mode {
     const set = this.mode.get(id);
     if (set) return set;
-    return this.start(id) ? 'view' : 'data';
+    return this.start(id)?.view ? 'view' : 'data';
   }
   setMode(id: string, mode: Mode): void {
     this.mode.set(id, mode);
     this.cache.delete(id);
   }
 
-  label(id: string): { name: string; kind?: string; hue: number; tone?: string } {
+  label(id: string): Label {
+    const { source, address, field, make, word } = split(id);
+    if (word !== undefined) return { name: word ? (this.page(id)?.title ?? word) : 'What it is', kind: 'in words', hue: 277, look: 'page' };
     const note = this.noted(id);
-    return note ? { ...this.plainLabel(id), ...note } : this.plainLabel(id);
+    const plain = note ? { ...this.plainLabel(id), ...note } : this.plainLabel(id);
+    const t = id === this.root || field || make ? undefined : this.tree(id);
+    if (!t) return plain;
+    const look = LOOKS[t[0]];
+    // The colour a place or a kind of thing says it has.
+    const colour = this.asleep(source) ? undefined : address ? this.kindAt(source, t)?.colour : (part(t, 'COLOUR')?.[1] as number | undefined);
+    const members = t[3].filter((m) => m[0] === 'MEMBER');
+    return {
+      ...plain, look, ...(typeof colour === 'number' ? { hue: colour } : {}),
+      ...(members.length ? { faces: members.map((m) => ({ name: textOf(m, 'NAME') ?? '', hue: hueOf(String(m[1])) })) } : {}),
+      ...(look === 'ring' && !this.asleep(source) && this.live?.(id) ? { glow: true } : {}),
+    };
   }
-  private plainLabel(id: string): { name: string; kind?: string; hue: number; tone?: string } {
+  /** What is said about the kind of a group or of a record, without asking for more than is known. */
+  private kindAt(source: string, t: Tree): Description | undefined {
+    const of = textOf(t, 'OF');
+    if (!of) return undefined;
+    const d = this.about(source, of);
+    return d?.each ?? d;
+  }
+  private plainLabel(id: string): Label {
     if (id === this.root) return { name: 'Universe', hue: 277 };
     const put = this.start(id);
-    if (put) return { name: put.name, kind: put.note, hue: hueOf(put.id) };
+    if (put?.name) return { name: put.name, kind: put.note, hue: hueOf(put.id) };
     const { source, address, from, field, make } = split(id);
     if (make) return { name: this.actionsOf(id).find((a) => a.name === make)?.label ?? make, hue: hueOf(address), tone: 'empty' };
     const space = this.quiet.has(source);
@@ -312,14 +454,16 @@ export class Levels {
       if (!f || f[2]) return { name: param.label, kind: f ? 'change' : param.many && part(t, 'GROUP') ? 'choose' : undefined, hue: hueOf(field), tone: 'empty' };
       return { name: clip(plainly(shown(f)), 160), kind: field, hue: hueOf(field), tone: 'written' };
     }
-    if (field && t) return { name: clip(plainly(shown(t[3].find((f) => f[0] === field) ?? t)), 160), kind: { BY: 'by', AT: 'at' }[field] ?? field, hue: hueOf(field) };
+    if (field && t) return { name: field === 'BY' ? this.person(source, shown(t[3].find((f) => f[0] === field) ?? t)) : clip(plainly(shown(t[3].find((f) => f[0] === field) ?? t)), 160), kind: { BY: 'by', AT: 'at' }[field] ?? field, hue: hueOf(field) };
     if (!t) return { name: space ? middle(address) : address || source, kind: space ? 'not a record here' : 'gone', hue: 0 };
     if (t[0] === 'GROUP') {
       const total = Number(part(t, 'COUNT')?.[1] ?? 0);
       const of = textOf(t, 'OF') ?? address;
       return { name: from ? `${from + 1} to ${Math.min(total, from + PAGE)}` : (textOf(t, 'LABEL') ?? words(of)), kind: waiting(t) ?? (from ? words(address) : String(total)), hue: hueOf(textOf(t, 'OF') ?? address) };
     }
-    const shape = textOf(t, 'OF') ?? (t[0] === 'NODE' ? 'Node' : t[0]);
+    const shape = textOf(t, 'OF') ?? (t[0] === 'NODE' ? 'Node' : (CORE[t[0]]?.name ?? t[0]));
+    const state = part(t, 'RUN') && textOf(part(t, 'RUN')!, 'STATE');
+    if (state) return { name: plainly(titleOf(t)), kind: `${this.kindAt(source, t)?.label ?? words(shape)} · ${state}`, hue: hueOf(shape) };
     return { name: space && titleOf(t) === address ? middle(address) : plainly(titleOf(t)), kind: waiting(t) ?? words(shape), hue: hueOf(shape) };
   }
 
@@ -344,7 +488,7 @@ export class Levels {
     const { source, address, from, field } = split(id);
     if (this.asleep(source)) return [];
     const t = this.tree(id);
-    if (!t || field || split(id).make) return [];
+    if (!t || field || split(id).make || split(id).word !== undefined) return [];
     const ids: string[] = [];
     const to = (address: string) => `${source}|${coded(address)}`;
     if (t[0] === 'GROUP') {
@@ -355,7 +499,7 @@ export class Levels {
       for (const f of t[3]) {
         if (f[0] === 'GROUP') for (const r of f[3]) r[0] === 'REF' && ids.length < 30 && ids.push(to(String(r[1])));
         else if (f[2] && f[0] !== 'CAN') ids.push(to(String(f[1])));
-        else if (shown(f) && !['OF', 'NAME', 'CAN', 'LAST', 'REFUSAL', 'PENDING'].includes(f[0])) ids.push(`${to(address)}/.${coded(f[0])}`);
+        else if (shown(f) && !['OF', 'NAME', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'RUN', 'PLACES', 'PROOF'].includes(f[0])) ids.push(`${to(address)}/.${coded(f[0])}`);
       }
       const acts = this.actionsOf(id);
       const params = acts.filter((a) => a.kind === 'edit').flatMap((a) => a.params);
@@ -378,6 +522,6 @@ export class Levels {
   }
 
   hasContent(id: string): boolean {
-    return id !== this.root && !split(id).field && !split(id).make && (this.modeOf(id) === 'raw' || (this.modeOf(id) === 'view' && Boolean(this.viewOf(id))));
+    return split(id).word !== undefined || (id !== this.root && !split(id).field && !split(id).make && (this.modeOf(id) === 'raw' || (this.modeOf(id) === 'view' && Boolean(this.viewOf(id)))));
   }
 }

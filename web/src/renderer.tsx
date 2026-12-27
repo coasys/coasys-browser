@@ -94,7 +94,7 @@ export function provide(name: string, component: (props: any) => JSX.Element): v
 }
 
 /** Native elements a view may use: none that runs or loads a document. */
-const NATIVE = new Set(['div', 'span', 'p', 'a', 'ul', 'ol', 'li', 'section', 'header', 'footer', 'main', 'h1', 'h2', 'h3', 'h4', 'img', 'form', 'label', 'pre', 'code', 'strong', 'em']);
+const NATIVE = new Set(['button', 'div', 'span', 'p', 'a', 'ul', 'ol', 'li', 'section', 'header', 'footer', 'main', 'h1', 'h2', 'h3', 'h4', 'img', 'form', 'label', 'pre', 'code', 'strong', 'em']);
 
 interface Ctx { drawn: Drawn; fire: Fire; source: string }
 const Context = createContext<Ctx>();

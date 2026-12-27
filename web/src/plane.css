@@ -108,3 +108,69 @@ body { background: var(--we-role-page); color: var(--we-role-text); font-family:
 .call .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
 .call video { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: var(--we-role-page); }
 .call video[data-id='own'] { transform: scaleX(-1); }
+
+/* What a thing is, by its core kind only: a place of one's own is closed, a shared one is a ring with its people on it, a
+   group is soft at its edge, a record is a card. */
+.frame[data-look='closed'] > .disc { background: oklch(62% 0.06 var(--hue)); }
+.frame[data-look='closed'] > .disc::after { inset: calc(var(--d) / 40); outline: calc(var(--d) / 160) solid oklch(62% 0.06 var(--hue)); outline-offset: calc(var(--d) / 90); }
+.frame[data-look='soft'] > .disc { background: radial-gradient(circle, oklch(27% 0.06 var(--hue) / 0.95) 45%, oklch(27% 0.06 var(--hue) / 0) 71%); }
+.frame[data-look='soft'] > .disc::after { background: none; }
+.frame[data-look='card'] > .disc { width: calc(var(--d) * 0.9); height: calc(var(--d) * 0.9); left: calc(var(--d) * -0.45); top: calc(var(--d) * -0.45); border-radius: calc(var(--d) * 0.07); background: oklch(58% 0.09 var(--hue)); }
+.frame[data-look='card'] > .disc::after { border-radius: calc(var(--d) * 0.06); background: linear-gradient(170deg, oklch(31% 0.06 var(--hue)), oklch(21% 0.045 277)); }
+.frame[data-look='page'] > .disc { background: oklch(40% 0.03 277); }
+.frame[data-glow] > .disc { box-shadow: 0 0 calc(var(--d) / 9) calc(var(--d) / 40) oklch(82% 0.16 var(--hue) / 0.75); }
+.faces span { position: absolute; left: calc(var(--d) * var(--x) - var(--d) * 0.05); top: calc(var(--d) * var(--y) - var(--d) * 0.05); width: calc(var(--d) * 0.1); height: calc(var(--d) * 0.1); border-radius: 50%; display: grid; place-items: center;
+  font-size: calc(var(--d) * 0.045); font-weight: 650; color: oklch(98% 0.01 277); background: oklch(48% 0.1 var(--of)); border: calc(var(--d) / 140) solid var(--we-role-page); }
+.frame.far > .faces, .frame.behind > .faces, .frame.current[data-shape='content'] > .faces, .frame.current[data-shape='content'] > .turn { display: none; }
+
+/* A card in the hand can be turned: what somebody wrote, and on the back who it was. */
+.turn { position: absolute; left: calc(var(--d) * 0.33); top: calc(var(--d) * 0.33); width: calc(var(--d) * 0.12); height: calc(var(--d) * 0.12); padding: 0; border: 0; cursor: pointer; z-index: 2; opacity: 0.45;
+  background: linear-gradient(135deg, transparent 50%, oklch(75% 0.07 var(--hue)) 50%); border-radius: 0 0 calc(var(--d) * 0.06) 0; }
+.turn:hover, .turn:focus-visible { opacity: 1; }
+.frame.current > .turn, .frame.behind > .turn, .frame.far > .turn { display: none; }
+.frame[data-look='card'] > .disc, .frame[data-look='card'] > .cap, .back { transition: transform 0.38s; backface-visibility: hidden; }
+.frame.turned > .disc { transform: perspective(calc(var(--d) * 3)) rotateY(180deg); }
+.frame.turned > .cap { transform: perspective(calc(var(--d) * 3)) rotateY(180deg); }
+.back { position: absolute; width: calc(var(--d) * 0.9); height: calc(var(--d) * 0.9); left: calc(var(--d) * -0.45); top: calc(var(--d) * -0.45); padding: calc(var(--d) * 0.06); border-radius: calc(var(--d) * 0.07); overflow: hidden; pointer-events: none;
+  background: oklch(90% 0.02 var(--hue)); color: oklch(24% 0.04 277); font-size: calc(var(--d) * 0.042); line-height: 1.25; transform: perspective(calc(var(--d) * 3)) rotateY(-180deg); }
+.frame.turned > .back { transform: perspective(calc(var(--d) * 3)) rotateY(0); }
+.back p { margin: 0 0 0.45em; display: grid; }
+.back span { font-size: 0.8em; opacity: 0.7; }
+.back span:empty { display: none; }
+.back b { font-weight: 600; overflow-wrap: anywhere; }
+.back [data-signed='valid'] { color: oklch(42% 0.13 150); }
+.back [data-signed='invalid'] { color: oklch(48% 0.2 25); }
+@media (prefers-reduced-motion: reduce) { .frame > .disc, .frame > .cap, .back { transition: none !important; } }
+.frame.picked > .disc { outline: calc(var(--d) / 70) solid var(--we-role-accent); outline-offset: calc(var(--d) / 90); }
+.rim.next { z-index: 3; flex-wrap: wrap; }
+
+/* Below a place: what can be made here. */
+.tray { position: fixed; left: 0; right: 0; bottom: 26px; z-index: 9; display: flex; justify-content: center; pointer-events: none; }
+.tray[hidden], .about[hidden], .hello[hidden], .side[hidden] { display: none; }
+.tray .kinds { pointer-events: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: min(900px, 94vw); padding: 8px 12px; border-radius: 99px; background: rgb(8 10 24 / 0.6); }
+.tray .kinds button { font: inherit; font-size: 15px; padding: 8px 18px; border-radius: 99px; border: 1px solid oklch(65% 0.1 var(--of)); background: oklch(34% 0.08 var(--of)); color: oklch(97% 0.02 var(--of)); cursor: grab; touch-action: none; }
+.tray .kinds button::before { content: '+ '; opacity: 0.7; }
+.tray .kinds button:hover, .tray .kinds button:focus-visible { background: oklch(44% 0.1 var(--of)); outline: none; }
+.tray .ghost { position: fixed; translate: -50% -50%; pointer-events: none; opacity: 0.85; padding: 8px 18px; border-radius: 99px; background: oklch(44% 0.1 var(--of)); color: #fff; font-size: 15px; border: 0; }
+.tray .say { padding: 6px 12px; color: var(--we-role-text-muted); font-size: 15px; }
+.tray .asking { pointer-events: auto; position: fixed; left: 50%; top: auto; bottom: 96px; translate: -50% 0; width: 320px; padding: 16px; font-size: 17px; border-radius: 18px; background: oklch(20% 0.05 277 / 0.98); border: 1px solid oklch(65% 0.1 var(--of)); }
+
+.about { position: fixed; right: 12px; top: 72px; bottom: 58px; z-index: 9; width: 372px; max-width: calc(100vw - 24px); overflow: auto; padding: 18px 20px; border-radius: 20px; border: 1px solid var(--we-role-border); background: var(--we-role-surface); color: var(--we-role-text); box-shadow: 0 12px 40px rgb(4 6 18 / 0.45); }
+.about h2 { margin: 2px 0 6px; font-size: 22px; }
+.about p { margin: 0 0 14px; line-height: 1.45; }
+.about .what, .rows .what { display: block; font-size: 13px; color: var(--we-role-text-muted); }
+.about .for, .rows .for { display: block; font-size: 13px; line-height: 1.35; color: var(--we-role-text-muted); }
+.about .x { float: right; font: inherit; font-size: 22px; line-height: 1; border: 0; background: none; color: inherit; cursor: pointer; }
+.about .dna { font: inherit; color: var(--we-role-accent-text, var(--we-role-accent)); background: none; border: 0; padding: 6px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
+.rows { display: grid; gap: 14px; margin: 6px 0 18px; }
+.rows .value { font: inherit; display: block; max-width: 100%; overflow-wrap: anywhere; text-align: left; color: inherit; background: none; border: 0; padding: 2px 0; }
+.rows button.value { cursor: text; border-bottom: 1px dashed var(--we-role-border); }
+.rows button.value:hover, .rows button.value:focus-visible { border-color: var(--we-role-accent); outline: none; }
+.rows .none { opacity: 0.55; }
+.rows .note { display: block; font-size: 13px; color: oklch(82% 0.12 25); }
+.rows .writing > :not(.edit) { display: none; }
+.rows .edit, .about .edit { position: static; width: auto; translate: none; font-size: 17px; justify-items: start; text-align: left; }
+.rows .edit input, .rows .edit textarea { text-align: left; }
+.rows .edit .picks { justify-content: flex-start; }
+.hello { position: fixed; left: 50%; top: 76px; translate: -50% 0; z-index: 10; max-width: min(640px, 90vw); padding: 12px 22px; border-radius: 99px; pointer-events: none; font-size: 17px; text-align: center; background: oklch(24% 0.06 277 / 0.94); border: 1px solid var(--we-role-border); color: var(--we-role-text); }
+.frame.under { visibility: hidden; }

@@ -19,7 +19,7 @@ const bar = (label) => page.locator('.bar').getByText(label, { exact: true }).fi
 
 await page.goto(`http://127.0.0.1:${process.env.PORT ?? 4177}/`);
 await settle(800);
-ok('starts at level 0 with six circles', (await page.evaluate(() => window.browser.world.links('home').length)) === 6);
+ok('starts at level 0 with nine circles', (await page.evaluate(() => window.browser.world.links('home').length)) === 9);
 
 await into('coasys|');
 ok('a double click goes in', (await at()) === 'home > coasys|', await at());

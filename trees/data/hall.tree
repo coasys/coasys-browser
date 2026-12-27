@@ -48,7 +48,7 @@ NEIGHBOURHOOD hall
       PROPERTY ( NAME text, TYPE string, REQUIRED, ANCHOR "https://coasys.org/sdna/talk#Message.text", WHAT_FOR "what was said" )
       RELATION ( NAME on, WHAT_FOR "what it is about" )
     SHAPE
-      NAME Call
+      NAME Gathering
       LABEL "call"
       WHAT_FOR "When we talked, and who was there"
       COLOUR 330
@@ -61,24 +61,24 @@ NEIGHBOURHOOD hall
       NAME Work
       FOR Task
       WHAT_FOR "How a task gets done"
-      STATE ( NAME open, WHAT_FOR "nobody has begun" )
-      STATE ( NAME doing, WHAT_FOR "somebody is at it" )
-      STATE ( NAME done, WHAT_FOR "two of us have looked at it" )
-      TRANSITION ( NAME "begin", FROM open, TO doing )
-      TRANSITION ( NAME "put back", FROM doing, TO open )
-      TRANSITION ( NAME "say it is done", FROM doing, TO done, NEEDS 2 )
+      STATE ( NAME waiting, WHAT_FOR "nobody has begun" )
+      STATE ( NAME "under way", WHAT_FOR "somebody is at it" )
+      STATE ( NAME finished, WHAT_FOR "two of us have looked at it" )
+      TRANSITION ( NAME "begin", FROM waiting, TO "under way" )
+      TRANSITION ( NAME "put back", FROM "under way", TO waiting )
+      TRANSITION ( NAME "say it is done", FROM "under way", TO finished, NEEDS 2 )
   PLACES
     PLACE ( NODE t-roof, X -0.05, Y -0.12 )
     PLACE ( NODE t-tiles, X 0.2, Y -0.05 )
     PLACE ( NODE p-sat, X 0.02, Y 0.14 )
   GROUP
     OF Task
-    RECORD t-roof ( title "The roof before winter", due 2027-01-20T12:00:00Z, hours 40, who <h-mira>, BY did:tl:mira, AT 2026-12-01T09:00, PROOF valid, RUN ( FLOW Work, STATE doing ) )
-    RECORD t-tiles ( title "Fetch forty tiles", hours 3, who <h-tomas>, part_of <t-roof>, BY did:tl:tomas, AT 2026-12-20T18:00, PROOF valid, RUN ( FLOW Work, STATE doing, VOTE ( TO done, BY did:tl:tomas ) ) )
-    RECORD t-ladder ( title "Borrow the long ladder", hours 1, part_of <t-roof>, BY did:tl:asha, AT 2026-12-21T10:00, PROOF valid, RUN ( FLOW Work, STATE open ) )
-    RECORD t-sail ( title "Tie the old sail over the hole", hours 2, who <h-lev>, part_of <t-roof>, BY did:tl:lev, AT 2026-12-05T07:40, PROOF valid, RUN ( FLOW Work, STATE done ) )
-    RECORD t-hooks ( title "Hooks for the sail", hours 1, part_of <t-sail>, BY did:tl:lev, AT 2026-12-04T07:40, PROOF invalid, RUN ( FLOW Work, STATE done ) )
-    RECORD t-soup ( title "Soup for Saturday", BY did:tl:asha, AT 2026-12-22T16:00, RUN ( FLOW Work, STATE open ) )
+    RECORD t-roof ( title "The roof before winter", due 2027-01-20T12:00:00Z, hours 40, who <h-mira>, BY did:tl:mira, AT 2026-12-01T09:00, PROOF valid, RUN ( FLOW Work, STATE "under way" ) )
+    RECORD t-tiles ( title "Fetch forty tiles", hours 3, who <h-tomas>, part_of <t-roof>, BY did:tl:tomas, AT 2026-12-20T18:00, PROOF valid, RUN ( FLOW Work, STATE "under way", VOTE ( TO finished, BY did:tl:tomas ) ) )
+    RECORD t-ladder ( title "Borrow the long ladder", hours 1, part_of <t-roof>, BY did:tl:asha, AT 2026-12-21T10:00, PROOF valid, RUN ( FLOW Work, STATE waiting ) )
+    RECORD t-sail ( title "Tie the old sail over the hole", hours 2, who <h-lev>, part_of <t-roof>, BY did:tl:lev, AT 2026-12-05T07:40, PROOF valid, RUN ( FLOW Work, STATE finished ) )
+    RECORD t-hooks ( title "Hooks for the sail", hours 1, part_of <t-sail>, BY did:tl:lev, AT 2026-12-04T07:40, PROOF invalid, RUN ( FLOW Work, STATE finished ) )
+    RECORD t-soup ( title "Soup for Saturday", BY did:tl:asha, AT 2026-12-22T16:00, RUN ( FLOW Work, STATE waiting ) )
   GROUP
     OF Poll
     RECORD p-sat
@@ -100,5 +100,5 @@ NEIGHBOURHOOD hall
     RECORD w-1 ( text "The man from the yard can come on Monday.", on <ad4m://self>, BY did:tl:mira, AT 2026-12-23T19:58 )
     RECORD w-2 ( text "I can bring a ladder, but not a long one.", on <t-ladder>, BY did:tl:tomas, AT 2026-12-23T20:15 )
   GROUP
-    OF Call
+    OF Gathering
     RECORD c-1 ( started 2026-12-16T18:00:00Z, ended 2026-12-16T18:42:00Z, place <ad4m://self>, BY did:tl:mira, AT 2026-12-16T18:00 )

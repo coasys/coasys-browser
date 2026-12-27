@@ -12,7 +12,8 @@ import { type Line, nameOf, type Talk, talkAt } from './talk';
 const LINES = 50;
 const KEEP = 'side-shut';
 
-export interface Place { id: string; source: string; address: string; tree: Tree | null; name: string; me?: string }
+/** `person` is what an agent is called there. */
+export interface Place { id: string; source: string; address: string; tree: Tree | null; name: string; me?: string; person(did: string): string }
 
 export class Side {
   readonly el = document.createElement('div');
@@ -122,14 +123,14 @@ export class Side {
 
   private fill(): void {
     if (!this.view || !this.at || !this.talk.lines.length) return;
-    const { source, address, me } = this.at;
+    const { source, address, me, person } = this.at;
     const line = this.line();
     const group = open(source, line.action.into, page(0, LINES));
     const total = Number((group && part(group, 'COUNT')?.[1]) ?? 0);
     const text = (r: Tree) => String(part(r, line.text.name)?.[1] ?? titleOf(r));
     const lines = (group?.[3] ?? []).filter((r) => r[0] === 'RECORD').map((r) => {
       const by = String(part(r, 'BY')?.[1] ?? '');
-      return { id: r[1], text: text(r), by: by && by === me ? 'You' : plainly(by), mine: by === me, at: plainly(String(part(r, 'AT')?.[1] ?? '')) };
+      return { id: r[1], text: text(r), by: by && by === me ? 'You' : person(by), mine: by === me, at: plainly(String(part(r, 'AT')?.[1] ?? '')) };
     });
     const draft = this.drafts.get(this.key()) ?? '';
     this.view.session.provide('chat', {

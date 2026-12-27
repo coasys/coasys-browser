@@ -39,25 +39,50 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? '') === JS
 const ROOM = 190;
 
 export class Hands {
-  private open?: { ask: Ask; box: HTMLElement; step: number; values: Record<string, unknown>; fill: () => void };
+  private open?: { ask: Ask; box: HTMLElement; step: number; values: Record<string, unknown>; fill: () => void; over?: () => void };
+  /** The one circle of the level that was pressed: what can be done with it stands under it. */
+  private picked?: string;
   /** What was typed and not sent, by circle and field. A secret is never kept. */
   private drafts = new Map<string, unknown>();
 
   constructor(private plane: Plane, private world: { ask(path: string[]): Ask | undefined; rim(id: string): Rim | undefined }) {
-    plane.listeners.path.add(() => this.shut());
+    plane.listeners.path.add(() => {
+      this.shut();
+      this.pick();
+    });
     plane.listeners.states.add(() => this.rim());
   }
 
   /** A press on a circle: true when it was for writing. */
   press = (path: string[]): boolean => {
     const ask = this.world.ask(path);
-    if (!ask) return false;
+    if (!ask) return this.choose(path);
     if (this.open?.ask.id === ask.id) return true;
     const here = path.length === this.plane.currentPath.length;
     if (!here && this.plane.sizeOf(path) < ROOM) void this.plane.go(path).then(() => this.edit(ask, path));
     else this.edit(ask, path);
     return true;
   };
+
+  /** A press on a thing that is not written itself: it is the chosen one, until another is. */
+  private choose(path: string[]): boolean {
+    const id = path[path.length - 1];
+    this.pick(path.length > this.plane.currentPath.length && id !== this.picked ? id : undefined);
+    this.rim();
+    return false;
+  }
+  private pick(id?: string): void {
+    const frame = (i: string) => this.plane.element([...this.plane.currentPath, i]);
+    if (this.picked) frame(this.picked)?.classList.remove('picked');
+    this.picked = id;
+    if (id) frame(id)?.classList.add('picked');
+  }
+  /** Ask for something in a box that is not a circle: in the tray, or in a row beside the plane. */
+  askIn(ask: Ask | undefined, box: HTMLElement, over: () => void): void {
+    this.shut();
+    if (!ask) return over();
+    this.begin(ask, box, over);
+  }
 
   private edit(ask: Ask, path: string[]): void {
     this.shut();
@@ -68,8 +93,8 @@ export class Hands {
     frame.classList.add('editing');
     this.begin(ask, box);
   }
-  private begin(ask: Ask, box: HTMLElement): void {
-    const at = (this.open = { ask, box, step: 0, values: {}, fill: () => {} });
+  private begin(ask: Ask, box: HTMLElement, over?: () => void): void {
+    const at = (this.open = { ask, box, step: 0, values: {}, fill: () => {}, over });
     box.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       e.preventDefault();
@@ -196,7 +221,7 @@ export class Hands {
   private finish(values: Record<string, unknown>): void {
     const { ask, box } = this.open!;
     // Nothing changed: nothing is sent.
-    if (!ask.makes && !ask.confirm && !ask.secret && ask.params.every((p) => same(values[p.name], ask.now[p.name]))) return this.leave();
+    if (ask.params.length && !ask.makes && !ask.confirm && !ask.secret && ask.params.every((p) => same(values[p.name], ask.now[p.name]))) return this.leave();
     const no = ask.send(values);
     if (no) {
       // Known at once: the values stay, and it is said where it was asked.
@@ -215,9 +240,10 @@ export class Hands {
   }
 
   private leave(sent = false): void {
-    const ask = this.open?.ask;
+    const { ask, over } = this.open ?? {};
     this.shut();
     this.rim();
+    if (over) return over();
     // A circle one went into only to write in it is left again.
     if (ask && this.plane.current === ask.id && (sent || ask.makes || !this.plane.hasInside(ask.id))) void this.plane.out();
   }
@@ -236,16 +262,20 @@ export class Hands {
   /** The actions of the circle one is in, on its lower rim. */
   private rim(): void {
     const id = this.plane.current;
-    const rim = this.world.rim(id);
+    const here = this.picked && this.plane.where(this.picked);
+    if (this.picked && !here) this.picked = undefined;
+    const chosen = here ? this.world.rim(this.picked!) : undefined;
+    const rim = here ? chosen : this.world.rim(id);
     const over = this.plane.over;
-    const now = JSON.stringify([id, rim?.note, rim?.acts.map((a) => [a.title, a.confirm])]);
+    const now = JSON.stringify([id, here, rim?.note, rim?.acts.map((a) => [a.title, a.confirm])]);
     if (now === this.shown && (!rim || over.firstChild)) return;
     // A question that is open there stays.
     if (this.open && over.contains(this.open.box)) return;
     this.shown = now;
     over.replaceChildren();
     if (!rim) return;
-    const row = el('div', 'rim');
+    const row = el('div', here ? 'rim next' : 'rim');
+    if (here) row.style.cssText = `left:calc(var(--d) * ${here.x - 0.3});top:calc(var(--d) * ${here.y + here.d * 0.46})`;
     for (const act of rim.acts) {
       const b = el('button', act.danger ? 'danger' : '', act.title);
       b.type = 'button';
@@ -253,6 +283,7 @@ export class Hands {
       b.onclick = () => {
         this.shut();
         const box = el('div', 'edit rim-ask');
+        if (here) box.style.cssText = `left:calc(var(--d) * ${here.x - 0.25});top:calc(var(--d) * ${here.y})`;
         row.replaceWith(box);
         this.shown = '';
         this.begin(act, box);

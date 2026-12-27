@@ -5,7 +5,7 @@
 import { node, part, textOf, type Tree } from './tree';
 
 export interface Param { name: string; label: string; type: string; required: boolean; many: boolean; secret: boolean; hint: string; of: string; /** What the field means outside this shape. */ anchor: string; options: { value: string; label: string }[] }
-export interface Offered { name: string; label: string; kind: string; params: Param[]; confirm: string; long: boolean; into: string; field: string; is: string[] }
+export interface Offered { name: string; label: string; kind: string; params: Param[]; confirm: string; long: boolean; into: string; field: string; is: string[]; /** The kind of thing it makes. */ of: string; /** So many people have to say so, and so many have. */ needs: number; have: number }
 export interface Shut { name: string; label: string; why: string }
 /** `unknown`: the line broke before the answer came. */
 export interface Went { label: string; state: 'sending' | 'done' | 'refused' | 'unknown'; text: string }
@@ -21,6 +21,9 @@ export function offered(node: Tree): Offered[] {
       long: Boolean(part(a, 'LONG')),
       into: textOf(a, 'INTO') ?? '',
       field: textOf(a, 'FIELD') ?? '',
+      of: textOf(a, 'OF') ?? '',
+      needs: Number(part(part(a, 'COUNTS') ?? a, 'NEEDS')?.[1] ?? 1),
+      have: Number(part(part(a, 'COUNTS') ?? a, 'HAVE')?.[1] ?? 0),
       is: a[3].filter((c) => c[0] === 'IS').map((c) => String(c[1])),
       params: (part(a, 'PARAMS')?.[3] ?? []).map((p) => ({
         name: textOf(p, 'NAME') ?? '',

@@ -16,7 +16,7 @@ NEIGHBOURHOOD shelf
       PROPERTY ( NAME summary, TYPE string, FIXED, WHAT_FOR "what one finds in it" )
       RELATION ( NAME by, SHAPE Writer, WHAT_FOR "who wrote it" )
     SHAPE
-      NAME Page
+      NAME Leaf
       LABEL "page"
       WHAT_FOR "One page, copied out by hand"
       COLOUR 210
@@ -36,7 +36,7 @@ NEIGHBOURHOOD shelf
     RECORD b-knots ( title "Knots for boys", year 1902, summary "Thirty knots, and what each is good for.", by <r-voss>, BY did:tl:archive, AT 2026-03-02T09:00, PROOF valid )
     RECORD b-bread ( title "Bread at sea", year 1888, by <r-voss>, BY did:tl:archive, AT 2026-03-03T09:00, PROOF valid )
   GROUP
-    OF Page
+    OF Leaf
     RECORD g-1 ( text "The highest water I have seen came in the night of the second of February.", number 14, book <b-tides>, BY did:tl:archive, AT 2026-03-05T09:00, PROOF valid )
     RECORD g-2 ( text "A bowline does not slip, and it can be untied with cold hands.", number 3, book <b-knots>, BY did:tl:archive, AT 2026-03-05T09:10, PROOF valid )
   GROUP

@@ -78,13 +78,18 @@ VIEW
                     OBJECT ( ENTRY ( NAME background, VALUE "conic-gradient(from 210deg, var(--we-role-accent), var(--we-role-accent-text), var(--we-role-surface-sunken), var(--we-role-accent))" ) )
                   we:avatar ( PROP ( NAME hash, VALUE <level/id> ), PROP ( NAME size, VALUE "xs" ), PROP ( NAME shape, VALUE "circle" ) )
                 we:text ( PROP ( NAME fontWeight, VALUE "semibold" ), PROP ( NAME whiteSpace, VALUE "nowrap" ), TEXT <level/name> )
-      we:tooltip
-        PROP ( NAME content, VALUE "Not in the prototype" )
-        we:button
-          PROP ( NAME variant, VALUE "outline" )
-          PROP ( NAME disabled, VALUE true )
-          we:icon ( PROP ( NAME name, VALUE "dna" ) )
-          we:text ( TEXT "DNA" )
+      IF
+        TEST ( EXPR "zoom.dna" )
+        THEN
+          we:tooltip
+            PROP ( NAME content, VALUE "What can be here, and what it means" )
+            we:button
+              PROP ( NAME variant, VALUE "outline" )
+              PROP ( NAME data-dna, VALUE true )
+              ON ( EVENT click )
+                DO ( CALL ( PROFILE zoom, NAME dna ) )
+              we:icon ( PROP ( NAME name, VALUE "dna" ) )
+              we:text ( TEXT "DNA" )
       we:Row
         PROP ( NAME gap, VALUE "tight" )
         PROP ( NAME ay, VALUE "center" )
@@ -99,23 +104,25 @@ VIEW
               DO ( CALL ( PROFILE zoom, NAME show, ARGS ( ARG <mode/id> ) ) )
             we:icon ( PROP ( NAME name, VALUE <mode/icon> ) )
             we:text ( TEXT <mode/label> )
-      we:tooltip
-        PROP ( NAME content, VALUE <zoom/callWhy> )
-        we:button
-          PROP ( NAME variant, EXPR "zoom.call && zoom.call.live ? 'solid' : 'outline'" )
-          PROP ( NAME disabled, EXPR "!zoom.call" )
-          PROP ( NAME data-call, VALUE true )
-          ON ( EVENT click )
-            DO ( CALL ( PROFILE zoom, NAME call ) )
-          we:icon ( PROP ( NAME name, VALUE "phone" ) )
-          we:text ( TEXT ( EXPR "zoom.call ? zoom.call.label : 'Call'" ) )
+      IF
+        TEST ( EXPR "zoom.call" )
+        THEN
+          we:tooltip
+            PROP ( NAME content, VALUE <zoom/callWhy> )
+            we:button
+              PROP ( NAME variant, EXPR "zoom.call && zoom.call.live ? 'solid' : 'outline'" )
+              PROP ( NAME data-call, VALUE true )
+              ON ( EVENT click )
+                DO ( CALL ( PROFILE zoom, NAME call ) )
+              we:icon ( PROP ( NAME name, VALUE "phone" ) )
+              we:text ( TEXT ( EXPR "zoom.call ? zoom.call.label : 'Call'" ) )
       we:Row ( PROP ( NAME flex, VALUE "1" ) )
       we:Row
         PROP ( NAME gap, VALUE "tight" )
         PROP ( NAME ay, VALUE "center" )
         EACH
           ITEMS
-            LIST ( OBJECT ( ENTRY ( NAME id, VALUE magnifying-glass ), ENTRY ( NAME label, VALUE Search ) ), OBJECT ( ENTRY ( NAME id, VALUE gear ), ENTRY ( NAME label, VALUE Settings ) ) )
+            LIST ( OBJECT ( ENTRY ( NAME id, VALUE magnifying-glass ), ENTRY ( NAME label, VALUE Search ) ) )
           AS tool
           we:tooltip
             PROP ( NAME content, EXPR "`${tool.label}: not in the prototype`" )
@@ -125,4 +132,15 @@ VIEW
               PROP ( NAME disabled, VALUE true )
               PROP ( NAME label, VALUE <tool/label> )
               we:icon ( PROP ( NAME name, VALUE <tool/id> ) )
+        IF
+          TEST ( EXPR "zoom.place" )
+          THEN
+            we:button
+              PROP ( NAME variant, EXPR "zoom.about ? 'soft' : 'ghost'" )
+              PROP ( NAME pressed, VALUE <zoom/about> )
+              PROP ( NAME data-about, VALUE true )
+              ON ( EVENT click )
+                DO ( CALL ( PROFILE zoom, NAME about ) )
+              we:icon ( PROP ( NAME name, VALUE "sliders-horizontal" ) )
+              we:text ( TEXT "About" )
         we:avatar ( PROP ( NAME hash, VALUE "did:preview:me" ), PROP ( NAME size, VALUE "sm" ) )

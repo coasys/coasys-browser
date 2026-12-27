@@ -2,11 +2,11 @@
 import { applyThemeVars } from '@we/schema-shared';
 
 import { engine, mountView, open, page, textOf, watch } from './engine';
-import { type Levels, PAGE, split } from './levels';
+import { coded, type Levels, PAGE, split } from './levels';
 import { clip } from './names';
 import type { Content } from './plane';
 import { recordOf } from './record';
-import { PRESENCE, SOURCES, START } from './scenario';
+import { HELD, PRESENCE, SOURCES, START } from './scenario';
 import { file } from './trees';
 
 /**
@@ -14,7 +14,7 @@ import { file } from './trees';
  * where, from the tree of the space, and the template's own pages. Other people's names are not asked for.
  */
 function hostOf(view: string, source: string): string {
-  if (SOURCES.includes(source)) return file(`host/${source}`, '');
+  if (SOURCES.includes(source) && !HELD.includes(source)) return file(`host/${source}`, '');
   const space = open(source, '');
   const q = JSON.stringify;
   // As the engine writes it in an address: one step.
@@ -32,11 +32,22 @@ ${at < 0 ? '' : like.slice(at).replace(/"\/space\/[\w-]+\//g, `"/space/${here}/`
 }
 
 export function mount(levels: Levels, themes: Map<string, unknown>, id: string, el: HTMLElement): Content {
-  const { source, address, from } = split(id);
+  const { source, address, from, word } = split(id);
   const mode = levels.modeOf(id);
   const space = !SOURCES.includes(source);
   const theme = START.find((s) => s.theme && (space ? mode === 'view' && !address && s.view === levels.viewOf(id) : s.id.startsWith(`${source}|`)))?.theme ?? 'glow';
   applyThemeVars(el, themes.get(theme) as never, { crossFade: false });
+  if (word !== undefined) {
+    const m = mountView(el, 'describe', source, '', '', { 'place.word': (to: string) => levels.onWord?.(levels.wordOf(`${source}|${coded(address)}`, to)!) });
+    const show = () => {
+      const p = levels.page(id);
+      m.session.provide('page', p ? { ...p, sentences: p.sentences.map((s) => ({ ...s, pieces: s.pieces.map((x) => ({ ...x, link: x.to !== undefined })) })) } : { title: '', kind: 'loading', sentences: [] });
+    };
+    show();
+    m.session.flush();
+    const stop = watch(source, show);
+    return { setLive: m.setLive, dispose: () => (stop(), m.dispose()) };
+  }
   if (mode === 'raw') {
     const m = mountView(el, 'raw', source, '', '');
     // A group is printed as the page of it that this level is.

@@ -194,8 +194,8 @@ function gaps(d: Description): Sentence[] {
 }
 
 /**
- * The page for one word of a place. `path` is `''` for the place itself, `Task` for a kind of thing in it,
- * `Task>title` for a field or a flow of that kind, `>port` for a field of the place's own, `=string` for a word
+ * The page for one word of a place. `path` is `''` for the place itself, `Kind` for a kind of thing in it,
+ * `Kind>title` for a field or a flow of that kind, `>port` for a field of the place's own, `=string` for a word
  * every place uses. `now` is asked for a kind, or for the place.
  */
 export function page(open: Open, address: string, path: string, now: (address: string, kind?: string) => Now | undefined = () => undefined): Page | undefined {
@@ -236,14 +236,14 @@ export function page(open: Open, address: string, path: string, now: (address: s
     ...(d.whatFor || d.guessed ? [] : [note(`Not said here: what ${an(lower(d.label))} is for.`)]),
   ] };
   if (d.kind === 'GROUP' && d.each) return { title: d.label, kind: 'a group', sentences: [say('Here are all things of one kind: ', word(lower(d.each.label), d.name), '.'), ...ofKind(d.each, d.name, can)] };
-  const things = d.inside.map((i) => word(lower(i.label), i.name));
+  const things = d.inside.map((i) => word(an(lower(i.label)), i.name));
   const unsaid = d.inside.filter((i) => !i.whatFor).map((i) => lower(i.label));
   return { title: d.name, kind: 'what this place is', sentences: [
     ...(d.whatFor ? [{ style: 'big' as const, pieces: [{ text: whole(d.whatFor) }] }] : []),
     say('It is a ', core(d.kind), '.'),
     ...(things.length ? [say('In it there can be ', ...list(things), '.')] : [say('Nothing is said about what can be in it.')]),
     ...(d.fields.length ? [say('Of its own it has ', ...list(d.fields.map((f) => word(f.label, `>${f.name}`))), '.')] : []),
-    ...(can ? [can.make.length ? say('You may add ', ...list(can.make.map((m) => word(lower(m.label), m.name)), 'or'), '.') : say(can.any ? 'You may add nothing here.' : 'You can only read here.')] : []),
+    ...(can ? [can.make.length ? say('You may add ', ...list(can.make.map((m) => word(an(lower(m.label)), m.name)), 'or'), '.') : say(can.any ? 'You may add nothing here.' : 'You can only read here.')] : []),
     ...(d.deeds.length ? [say(`It can be asked to: ${d.deeds.map((x) => lower(x.label)).join(', ')}.`)] : []),
     ...who(d), ...gaps(d),
     ...(unsaid.length && !d.guessed ? [note(`Not said here: what ${unsaid.join(', ')} ${unsaid.length > 1 ? 'are' : 'is'} for.`)] : []),

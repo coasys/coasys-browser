@@ -19,9 +19,11 @@ import { door } from './ad4m/door';
 import type { Ad4mSpaces } from './ad4m/spaces';
 import { traffic, trial } from './ad4m/reader';
 import { calibrate, motions, screenInterval, stats } from './meter';
+import { Panel } from './panel';
 import { Plane, type World } from './plane';
 import { provide } from './renderer';
 import { Side } from './side';
+import { Tray } from './tray';
 import { type Mode, Shown } from './world';
 
 const q = new URLSearchParams(location.search);
@@ -44,6 +46,9 @@ const meter = document.createElement('div');
 meter.className = 'meter';
 document.getElementById('app')!.append(stage, top, meter);
 
+// Beside and below the plane. The plane asks how much room they take before they are there.
+let panel: Panel | undefined;
+let tray: Tray | undefined;
 const side = new Side((id) => (shown === world ? world.at(id) : undefined), world.theme('glow'), () => plane.moving || plane.settle(), q.has('why'));
 const plane = new Plane(stage, shown, {
   liveCap: num('cap', 5),
@@ -51,13 +56,15 @@ const plane = new Plane(stage, shown, {
   forceLive: q.has('live') ? num('live', 1) : undefined,
   layers: (q.get('layers') as 'always') ?? 'always',
   navHeight: 60,
-  side: side.width,
+  side: (id) => (panel?.open && innerWidth >= 900 && shown === world && world.panel(id) ? 384 : side.width(id)),
+  foot: (id) => (shown === world && tray ? tray.height(world.tray(id)) : 0),
 });
 document.body.append(side.el);
 
 /** What carries the sound and pictures of a call: the connection that is there. */
 let carrier: Pick<Ad4mSpaces, 'media'> | undefined;
-const media: Media = (...call) => carrier?.media(...call) ?? Promise.reject(new Error('nothing here carries a call'));
+const alone = { others: () => [], changed: () => {}, leave: () => Promise.resolve() };
+const media: Media = (source, room, carries, own) => (carries.includes('self') ? Promise.resolve(alone) : (carrier?.media(source, room, carries, own) ?? Promise.reject(new Error('nothing here carries a call'))));
 const calls = new Calls(world.theme('glow'), media, () => tell(), (why) => {
   lastMotion = '';
   said = why;
@@ -65,6 +72,42 @@ const calls = new Calls(world.theme('glow'), media, () => tell(), (why) => {
 });
 document.body.append(calls.el);
 const hands = new Hands(plane, world);
+tray = new Tray(() => (shown === world ? world.tray(plane.current) : undefined), (ask, box, over) => hands.askIn(ask, box, over), (x, y) => plane.spot(x, y), () => {});
+const word = (id?: string) => void (id && plane.go([...plane.currentPath, id]));
+/** A field of a place is written in its row beside the plane. */
+const inRow = (id: string, row: HTMLElement) => {
+  const box = document.createElement('div');
+  box.className = 'edit';
+  row.append(box);
+  row.classList.add('writing');
+  hands.askIn(world.ask([id]), box, () => (box.remove(), row.classList.remove('writing'), panel?.look()));
+};
+panel = new Panel(() => (shown === world ? world.panel(plane.current) : undefined), inRow, () => word(world.wordOf(plane.current)));
+document.body.append(tray.el, panel.el);
+world.onWord = word;
+world.live = (id) => { const at = world.at(id); return Boolean(at && calls.at(at)?.live); };
+/** What is beside the plane now, and whether the plane has another room. */
+const beside = (): void => {
+  tray!.look();
+  panel!.look();
+  side.el.hidden = !panel!.el.hidden;
+  if (!plane.moving) plane.settle();
+};
+/** The first time somebody comes into a place: one line that says what it is for. */
+const hello = document.createElement('div');
+hello.className = 'hello';
+hello.hidden = true;
+document.body.append(hello);
+const KNOWN = 'been-in';
+const greet = (): void => {
+  const it = shown === world ? world.intro(plane.current) : undefined;
+  const been = JSON.parse(localStorage.getItem(KNOWN) ?? '[]') as string[];
+  if (!it || been.includes(it.key)) return;
+  localStorage.setItem(KNOWN, JSON.stringify([...been.slice(-200), it.key]));
+  hello.textContent = it.text;
+  hello.hidden = false;
+  setTimeout(() => (hello.hidden = true), 9000);
+};
 world.press = hands.press;
 world.onGone = (id) => void (plane.current === id && plane.out());
 world.onRefused = (id, values, params) => hands.keep(id, values, params);
@@ -89,6 +132,8 @@ const bar = mountView(top, 'bar', 'circle', '', '', {
   'zoom.back': () => void visit(at - 1),
   'zoom.forward': () => void visit(at + 1),
   'zoom.call': () => void calls.press(world.at(plane.current)),
+  'zoom.dna': () => word(world.wordOf(plane.current)),
+  'zoom.about': () => (panel!.toggle(), beside(), tell()),
   'zoom.show': (mode: Mode) => {
     if (world.modeOf(plane.current) === mode) return;
     world.setMode(plane.current, mode);
@@ -108,6 +153,9 @@ function tell(): void {
     path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name })),
     call: shown === world ? calls.button(world.at(id)) : null,
     callWhy: calls.why,
+    dna: shown === world && world.wordOf(id) !== undefined && !world.page(id),
+    about: panel!.open,
+    place: shown === world && Boolean(world.at(id)),
     back: at > 0,
     forward: at < went.length - 1,
     mode: shown === world ? world.modeOf(id) : '',
@@ -139,6 +187,7 @@ world.onChange = () => {
     plane.sync();
     hands.look();
     side.look(plane.current);
+    beside();
     tell();
   }
 };
@@ -150,12 +199,16 @@ plane.listeners.moving.add((on) => {
     plane.sync();
     hands.look();
     side.look(plane.current);
+    beside();
     tell();
   });
 });
 plane.listeners.path.add((path) => {
   world.arrived(path);
   side.look(plane.current);
+  hello.hidden = true;
+  greet();
+  beside();
 });
 if (shown === world)
   document.body.append(
@@ -188,4 +241,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { calls, side, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });
+if (CHECKS) Object.assign(window, { browser: { calls, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });

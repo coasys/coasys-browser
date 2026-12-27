@@ -10,10 +10,13 @@ export const START: Start[] = [
   { id: 'field-guide|', name: 'Field Guide', theme: 'moss', view: 'ported/field-guide', note: 'Field Guide' },
   { id: 'circle|Poll', name: 'Polls', view: 'polls', note: 'New, written as a tree' },
   { id: 'circle|Habit', name: 'Habits', view: 'habits', note: 'New, written as a tree' },
+  { id: 'notes|' }, { id: 'hall|' }, { id: 'shelf|' },
 ];
 /** Views say where their reader is. Nobody else is here to be told. */
 export const PRESENCE = { 'modules.live.setWhere': () => null, 'modules.feed.watchFeed': () => null };
-export const SOURCES = ['coasys', 'tool-library', 'field-guide', 'circle'];
+/** Spaces with a DNA of their own. All there is of them is a tree. */
+export const HELD = ['notes', 'hall', 'shelf'];
+export const SOURCES = ['coasys', 'tool-library', 'field-guide', 'circle', ...HELD];
 
 /** One record of every source changes, as if somebody else had written it. Every live view looks. */
 let turn = 0;

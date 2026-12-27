@@ -22,6 +22,21 @@ export interface Link {
   d: number;
 }
 
+/** What is written on a circle, and how it looks. `tone` is what can be done with it, `look` what it is. */
+export interface Label {
+  name: string;
+  kind?: string;
+  hue: number;
+  tone?: string;
+  look?: string;
+  /** Who is in it, as far as that is known. A name may be missing. */
+  faces?: { name: string; hue: number }[];
+  /** Something goes on in it now. */
+  glow?: boolean;
+}
+/** The other side of a card. */
+export interface Back { who: string; did: string; when: string; address: string; signed: string; tone: string; kind: string }
+
 export type FrameState = 'label' | 'preview' | 'live';
 
 export interface Content {
@@ -32,7 +47,9 @@ export interface Content {
 export interface World {
   root: string;
   /** `tone` is a word for the style sheet: an empty circle, one that can be written, one that was refused. */
-  label(id: string): { name: string; kind?: string; hue: number; tone?: string };
+  label(id: string): Label;
+  /** The other side of what can be turned around. */
+  back?(id: string): Back | undefined;
   /** A press on a circle, or on one inside it: true when it was for the circle itself and not for going in. */
   press?(path: string[]): boolean;
   /** Whether a press on it is for writing: a double click then does not go in. */
@@ -62,6 +79,8 @@ export interface PlaneOptions {
   navHeight: number;
   /** What the host has beside the plane on the right, in pixels: circles stay clear of it, templates do not. */
   side?: (id: string) => number;
+  /** The same at the bottom. */
+  foot?: (id: string) => number;
 }
 
 interface Frame {
@@ -78,6 +97,8 @@ interface Frame {
   /** What part of the full size it is laid out at. */
   size: number;
   usedAt: number;
+  back?: HTMLElement;
+  faces?: string;
 }
 
 const LABEL_BELOW = 120;
@@ -179,6 +200,17 @@ export class Plane {
   element(path: string[]): HTMLElement | undefined {
     return this.frames.get(path.join('/'))?.el;
   }
+  /** Where a child of the level one is in stands in it. */
+  where(id: string): Link | undefined {
+    return this.world.links(this.current).find((l) => l.child === id);
+  }
+  /** A point of the screen, on the level one is in: from its centre, in its diameters. Undefined beside it. */
+  spot(x: number, y: number): [number, number] | undefined {
+    const box = this.host.getBoundingClientRect();
+    const at = (v: number, half: number, c: number) => ((v - half) / this.cam.k + c) / this.d;
+    const spot: [number, number] = [at(x - box.left, this.vw / 2, this.cam.x), at(y - box.top, this.opts.navHeight + (this.vh - this.opts.navHeight) / 2, this.cam.y)];
+    return Math.hypot(...spot) <= 0.5 || this.path.length === 1 ? spot : undefined;
+  }
   /** Its diameter on the screen. */
   sizeOf(path: string[]): number {
     return this.d * this.place(path).s * this.cam.k;
@@ -216,7 +248,8 @@ export class Plane {
   private fit(path: string[]): { x: number; y: number; k: number } {
     const at = this.place(path);
     const id = path[path.length - 1];
-    const room = this.vh - this.opts.navHeight;
+    const foot = this.world.hasContent(id) ? 0 : (this.opts.foot?.(id) ?? 0);
+    const room = this.vh - this.opts.navHeight - foot;
     const side = this.world.hasContent(id) ? 0 : (this.opts.side?.(id) ?? 0);
     if (path.length === 1) {
       // The start has no circle of its own: its children fill the screen.
@@ -226,10 +259,10 @@ export class Plane {
       const [t, b] = [edge((k) => k.d / 2 - k.y), edge((k) => k.d / 2 + k.y)];
       const size = this.d * at.s;
       const k = Math.min(((this.vw - side) * 0.94) / ((l + r) * size), (room * 0.94) / ((t + b) * size));
-      return { x: at.x + ((r - l) / 2) * size + side / 2 / k, y: at.y + ((b - t) / 2) * size, k };
+      return { x: at.x + ((r - l) / 2) * size + side / 2 / k, y: at.y + ((b - t) / 2) * size + foot / 2 / k, k };
     }
     const k = this.world.hasContent(id) ? 1 / at.s : (Math.min(room, this.vw - side) * 0.97) / (this.d * at.s);
-    return { x: at.x + side / 2 / k, y: at.y, k };
+    return { x: at.x + side / 2 / k, y: at.y + foot / 2 / k, k };
   }
 
   /** Where a frame is, with the current frame as the root at the origin and scale 1. */
@@ -311,6 +344,7 @@ export class Plane {
       f.el.classList.toggle('behind', path.length < this.path.length);
       // Children's children: drawn as names, in one layer together until somebody goes nearer.
       f.el.classList.toggle('far', path.length > this.path.length + 1);
+      f.el.classList.toggle('under', path.length > this.path.length + 1 && Boolean(this.frames.get(path.slice(0, -1).join('/'))?.back));
     }
     for (const [key, f] of this.frames)
       if (!keep.has(key)) {
@@ -355,6 +389,19 @@ export class Plane {
     f.el.style.setProperty('--hue', String(label.hue));
     if (label.tone) f.el.dataset.tone = label.tone;
     else delete f.el.dataset.tone;
+    if (label.look) f.el.dataset.look = label.look;
+    f.el.toggleAttribute('data-glow', Boolean(label.glow));
+    this.faces(f, label.faces ?? []);
+    if (label.look === 'card' && this.world.back && !f.el.querySelector(':scope > .turn')) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'turn';
+      b.title = 'Turn it around';
+      b.setAttribute('aria-label', `Turn ${label.name} around`);
+      b.onclick = () => this.turn(f.path);
+      f.el.append(b);
+    }
+    if (f.back) this.behind(f);
     const text = `${label.name}\n${label.kind ?? ''}`;
     const cap = f.el.children[1] as HTMLElement;
     if (cap.dataset.text === text) return;
@@ -367,6 +414,65 @@ export class Plane {
     const longest = Math.max(...label.name.split(/\s/).map((w) => w.length));
     cap.style.setProperty('--fit', String(Math.min(1, (26 / Math.max(1, label.name.length)) ** 0.6, Math.max(0.72, 11.5 / longest))));
     cap.replaceChildren(name, kind);
+  }
+
+  /** The people of a place, on its ring. As many as there is room for. */
+  private faces(f: Frame, all: { name: string; hue: number }[]): void {
+    const now = JSON.stringify(all);
+    if ((f.faces ?? '[]') === now) return;
+    f.faces = now;
+    f.el.querySelector(':scope > .faces')?.remove();
+    if (!all.length) return;
+    const box = document.createElement('div');
+    box.className = 'faces';
+    const some = all.slice(0, all.length > 9 ? 8 : 9);
+    const spots = [...some.map((p) => ({ text: [...p.name][0]?.toUpperCase() ?? '', title: p.name || 'a member', hue: p.hue })), ...(all.length > some.length ? [{ text: `+${all.length - some.length}`, title: `${all.length - some.length} more`, hue: 277 }] : [])];
+    spots.forEach((p, i) => {
+      const e = document.createElement('span');
+      e.textContent = p.text;
+      e.title = p.title;
+      const a = Math.PI / 2 + (i - (spots.length - 1) / 2) * 0.24;
+      e.style.cssText = `--x:${(Math.cos(a) / 2).toFixed(4)};--y:${(Math.sin(a) / 2).toFixed(4)};--of:${p.hue}`;
+      box.append(e);
+    });
+    f.el.append(box);
+  }
+
+  // ---- the other side ----
+
+  /** Turn something one holds. What one is in is not turned. */
+  turn(path: string[]): void {
+    const f = this.frames.get(path.join('/'));
+    if (!f || path.length <= this.path.length) return;
+    // What is in it is on the front.
+    for (const [key, g] of this.frames) if (key.startsWith(`${path.join('/')}/`)) g.el.classList.toggle('under', !f.back);
+    if (f.back) {
+      const gone = f.back;
+      f.back = undefined;
+      f.el.classList.remove('turned');
+      setTimeout(() => gone.remove(), 400);
+      return;
+    }
+    f.back = document.createElement('div');
+    f.back.className = 'back';
+    f.el.append(f.back);
+    this.behind(f);
+    void f.back.offsetWidth;
+    f.el.classList.add('turned');
+  }
+  private behind(f: Frame): void {
+    const b = this.world.back?.(f.id);
+    if (!b || !f.back) return;
+    const row = (what: string, text: string, tone = '') => {
+      const e = document.createElement('p');
+      const [k, v] = [document.createElement('span'), document.createElement('b')];
+      k.textContent = what;
+      v.textContent = text;
+      if (tone) v.dataset.signed = tone;
+      e.append(k, v);
+      return e;
+    };
+    f.back.replaceChildren(row('who', b.who), ...(b.did ? [row('', b.did)] : []), row('when', b.when), row('signature', b.signed, b.tone || 'none'), row('what', b.kind), row('address', b.address));
   }
 
   /** Content, children or neither decide where the caption goes. */
@@ -477,7 +583,7 @@ export class Plane {
   /** What is beside the plane is wider or narrower now. */
   settle(): void {
     const to = this.fit(this.path);
-    if (Math.abs(to.x - this.cam.x) * to.k > 1 || Math.abs(to.k / this.cam.k - 1) > 0.002) this.fly(to, this.current, this.current, undefined, ASIDE_MS);
+    if (Math.abs(to.x - this.cam.x) * to.k > 1 || Math.abs(to.y - this.cam.y) * to.k > 1 || Math.abs(to.k / this.cam.k - 1) > 0.002) this.fly(to, this.current, this.current, undefined, ASIDE_MS);
   }
 
   /** The world changed: a frame switched between its template and its data. */
@@ -676,7 +782,7 @@ export class Plane {
   };
 
   /** What the host drew into a circle to be used: an editor, the actions on the rim. */
-  private inHands = (e: Event): boolean => e.target instanceof Element && Boolean(e.target.closest('.edit, .over'));
+  private inHands = (e: Event): boolean => e.target instanceof Element && Boolean(e.target.closest('.edit, .over, .turn'));
 
   private onPress = (e: MouseEvent): void => {
     if (this.moving || this.panned || this.inHands(e)) return;

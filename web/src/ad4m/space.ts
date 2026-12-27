@@ -101,15 +101,8 @@ export class Ad4mSpace implements PageSource {
     this.offGap = reader.onGap(() => this.unwatch && this.missed());
   }
 
-  get address(): string {
+  private get address(): string {
     return this.handle.sharedUrl ?? `ad4m://perspective/${this.handle.uuid}`;
-  }
-  get kind(): string {
-    return this.handle.sharedUrl ? 'Neighbourhood' : 'Perspective';
-  }
-  /** The names of its shapes, as far as they are known. */
-  shapeNames(): Set<string> {
-    return new Set(this.groups?.keys());
   }
   dispose(): void {
     this.unwatch?.();
@@ -234,7 +227,7 @@ export class Ad4mSpace implements PageSource {
   /** What it is, without its content. */
   private itself(): Tree {
     const { name, uuid, sharedUrl, state } = this.handle;
-    const tree = n(sharedUrl ? 'NEIGHBOURHOOD' : 'PERSPECTIVE', uuid, n('NAME', name), n('ADDRESS', this.address));
+    const tree = n(sharedUrl ? 'NEIGHBOURHOOD' : 'PERSPECTIVE', uuid, n('NAME', name), n('ADDRESS', this.address), n('ME', this.reader.me));
     if (state) tree[3].push(n('STATE', state));
     return tree;
   }
@@ -243,6 +236,8 @@ export class Ad4mSpace implements PageSource {
     const problem = this.problems.get('shapes');
     if (problem) tree[3].push(refusal('unavailable', problem));
     else if (!this.groups) tree[3].push(pending);
+    // All of them, those without a record too: what a view asks for can be compared with it.
+    if (this.groups) tree[3].push(n('SHAPES', null, ...[...this.groups.keys()].map((name) => n('VALUE', name))));
     let counting = false;
     for (const g of this.groups?.values() ?? []) {
       if (g.staleCount) this.count(g);

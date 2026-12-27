@@ -168,7 +168,7 @@ export class NodeSource implements PageSource {
 
   private node(): Tree {
     const tree = n('NODE', this.rpc.url, n('NAME', NODE_NAME), n('ADDRESS', this.rpc.url), n('asking', this.caller.role));
-    if (this.caller.did) tree[3].push(n('agent', this.caller.did));
+    if (this.caller.did) tree[3].push(n('agent', this.caller.did), n('ME', this.caller.did));
     let pending = false;
     for (const noun of this.nouns.values()) {
       if (!this.readable(noun) && !this.opt.closed) continue;

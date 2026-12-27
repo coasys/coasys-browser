@@ -5,7 +5,6 @@
  * of value there are.
  */
 import type { Param } from './can';
-import type { Tree } from './engine';
 import type { Plane } from './plane';
 
 /** Values asked for in one circle, one after the other, and where they go. */
@@ -264,5 +263,3 @@ export class Hands {
     over.append(row);
   }
 }
-/** What a refusal says, as text. */
-export const refusalText = (t: Tree): string => String(t[3].find((c) => c[0] === 'WHAT')?.[1] ?? 'refused');

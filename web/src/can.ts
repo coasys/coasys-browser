@@ -57,6 +57,9 @@ export function outcome(last: Tree): Went {
   return part(last, 'PENDING') ? { label, state: 'sending', text: 'sent, waiting for the answer' } : { label, state: 'done', text: textOf(last, 'RESULT') ?? 'done' };
 }
 
+/** What a refusal says, as text. */
+export const refusalText = (t: Tree): string => textOf(t, 'WHAT') ?? 'refused';
+
 /** The confirmation a host owes before it sends `EMIT ( OP act ( ARG address, ARG action, … ) )`: the action's `CONFIRM`, if it has one. */
 export function confirmFor(action: Tree, open: (address: string) => Tree | null): string {
   const op = action[3][0];

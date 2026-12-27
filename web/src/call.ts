@@ -21,7 +21,7 @@ export interface MediaSession {
   changed(look: () => void): void;
   leave(): Promise<void>;
 }
-type Media = (source: string, room: string, carries: string[], own: MediaStream) => Promise<MediaSession>;
+export type Media = (source: string, room: string, carries: string[], own: MediaStream) => Promise<MediaSession>;
 /** One that nobody ended is over by then: somebody's machine went off. */
 const LONGEST = 12 * 3600_000;
 

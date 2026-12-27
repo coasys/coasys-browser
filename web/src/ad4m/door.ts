@@ -57,7 +57,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   let session: Ad4mConnect | undefined;
 
   const show = () => {
-    $('.open').textContent = spaces ? `AD4M · ${spaces.list().length} spaces${node ? ` · asking as ${node.caller.role}` : ''}` : 'Connect AD4M';
+    $('.open').textContent = spaces ? `AD4M · ${spaces.sources().length} spaces${node ? ` · asking as ${node.caller.role}` : ''}` : 'Connect AD4M';
     Object.assign(window, { node, door: session });
     button('leave').hidden = !spaces;
     $('.ways').hidden = Boolean(spaces);

@@ -140,6 +140,9 @@ pub mod data {
     pub const PERSPECTIVE: &str = "PERSPECTIVE";
     pub const NEIGHBOURHOOD: &str = "NEIGHBOURHOOD";
     pub const RECORD: &str = "RECORD";
+    // Of a space: who is looking, as this source knows them, and the names of all its shapes.
+    pub const ME: &str = "ME";
+    pub const SHAPES: &str = "SHAPES";
     // Inside a node
     pub const OF: &str = "OF";
     pub const GROUP: &str = "GROUP";

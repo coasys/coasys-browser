@@ -17,4 +17,6 @@ ok(`no call of the executor in ${own.length + views.length} files`, found([...ow
 ok('no shape', found([...own.filter((f) => !/tests|examples/.test(f)), ...views], shapes).length === 0, found([...own.filter((f) => !/tests|examples/.test(f)), ...views], shapes));
 const iris = own.filter((f) => /sdna\/|https?:\/\/[^\s'"`]*#/.test(readFileSync(`${root}${f}`, 'utf8')));
 ok('no interface: which ones a view is FOR stands in the view', iris.length === 0, iris);
+const through = own.filter((f) => !/main\.tsx$/.test(f) && /from '[^']*\/(ad4m|node)\//.test(readFileSync(`${root}${f}`, 'utf8')));
+ok('and none of it goes to an adapter past the port: only the page itself sets them up', through.length === 0, through);
 end();

@@ -12,15 +12,16 @@ import mark from './mark.svg?raw';
 import { engine, engineCosts, hold, missingFunctions, mountView, refused } from './engine';
 import { TemplateGraph, TreeCanvas, treeCost } from './graph';
 import { handWorld } from './hand';
-import { Calls } from './call';
+import { Calls, type Media } from './call';
 import { Hands } from './hands';
 import { door } from './ad4m/door';
+import type { Ad4mSpaces } from './ad4m/spaces';
 import { traffic, trial } from './ad4m/reader';
 import { calibrate, motions, screenInterval, stats } from './meter';
 import { Plane, type World } from './plane';
 import { provide } from './renderer';
 import { Side } from './side';
-import { levels, type Levels, type Mode } from './world';
+import { type Mode, Shown } from './world';
 
 const q = new URLSearchParams(location.search);
 const num = (name: string, fallback: number) => (q.has(name) ? Number(q.get(name)) : fallback);
@@ -29,7 +30,7 @@ injectDSInteropStyles();
 provide('TreeCanvas', TreeCanvas);
 provide('GraphView', TemplateGraph);
 
-const world: Levels = await levels(num('copies', 0));
+const world = await Shown.load(num('copies', 0));
 applyThemeVars(document.documentElement, world.theme('glow') as never, { crossFade: false });
 // The scene of stage (a) stays: the same plane with frames mounted by hand.
 const shown: World = q.get('scene') === 'hand' ? handWorld(num('copies', 7), num('nodes', 300)) : world;
@@ -53,7 +54,10 @@ const plane = new Plane(stage, shown, {
 });
 document.body.append(side.el);
 
-const calls = new Calls(world.theme('glow'), world.media, () => tell(), (why) => {
+/** What carries the sound and pictures of a call: the connection that is there. */
+let carrier: Pick<Ad4mSpaces, 'media'> | undefined;
+const media: Media = (...call) => carrier?.media(...call) ?? Promise.reject(new Error('nothing here carries a call'));
+const calls = new Calls(world.theme('glow'), media, () => tell(), (why) => {
   lastMotion = '';
   said = why;
   tell();
@@ -156,7 +160,8 @@ if (shown === world)
   document.body.append(
     door(async (spaces, beside, origin) => {
       const before = world.links(world.root).length;
-      world.connect(spaces, beside, origin);
+      carrier = spaces;
+      world.connect(spaces?.sources(), beside, origin);
       // The level one is in goes with the space it is of. At the start all circles are to be seen.
       if (!world.has(plane.current)) await plane.go([world.root]);
       else if (plane.current === world.root && before !== world.links(world.root).length) plane.refresh();

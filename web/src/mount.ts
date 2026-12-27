@@ -1,0 +1,76 @@
+/** What is drawn in a circle that shows a view: the view over its source, with what the host lends it. */
+import { applyThemeVars } from '@we/schema-shared';
+
+import { engine, mountView, open, page, textOf, watch } from './engine';
+import { type Levels, PAGE, split } from './levels';
+import { clip } from './names';
+import type { Content } from './plane';
+import { recordOf } from './record';
+import { PRESENCE, SOURCES, START } from './scenario';
+import { file } from './trees';
+
+/**
+ * What a ported template is lent. For the test data that is a tree of its own. In a space it is who is looking and
+ * where, from the tree of the space, and the template's own pages. Other people's names are not asked for.
+ */
+function hostOf(view: string, source: string): string {
+  if (SOURCES.includes(source)) return file(`host/${source}`, '');
+  const space = open(source, '');
+  const q = JSON.stringify;
+  const did = q((space && textOf(space, 'ME')) ?? '');
+  const me = `ENTRY ( NAME did, VALUE ${did} ), ENTRY ( NAME name, VALUE "You" )`;
+  const like = file(`host/${view.replace('ported/', '')}`, '');
+  const at = like.indexOf('  VIEW_NAV\n');
+  return `HOST
+  PROFILE currentDataset ( VALUE ${q(source)} )
+  PROFILE me ( ${me} )
+  PROFILE identity ( ENTRY ( NAME ownDids, LIST ( VALUE ${did} ) ), ENTRY ( NAME memberDids, LIST ( VALUE ${did} ) ), ENTRY ( NAME profiles, LIST ( OBJECT ( ${me} ) ) ) )
+  PROFILE spaceSettings ( ENTRY ( NAME currentSpace, OBJECT ( ENTRY ( NAME name, VALUE ${q((space && textOf(space, 'NAME')) ?? '')} ) ) ) )
+${at < 0 ? '' : like.slice(at).replace(/"\/space\/[\w-]+\//g, `"/space/${source}/`)}`;
+}
+
+export function mount(levels: Levels, themes: Map<string, unknown>, id: string, el: HTMLElement): Content {
+  const { source, address, from } = split(id);
+  const mode = levels.modeOf(id);
+  const space = !SOURCES.includes(source);
+  const theme = START.find((s) => s.theme && (space ? mode === 'view' && !address && s.view === levels.viewOf(id) : s.id.startsWith(`${source}|`)))?.theme ?? 'glow';
+  applyThemeVars(el, themes.get(theme) as never, { crossFade: false });
+  if (mode === 'raw') {
+    const m = mountView(el, 'raw', source, '', '');
+    // A group is printed as the page of it that this level is.
+    const ask = levels.tree(id)?.[0] === 'GROUP' ? `ASK ( FROM ${from}, LIMIT ${PAGE} )` : undefined;
+    const show = () => m.session.provide('raw', clip(engine.open(source, address, ask) ?? '', 200_000));
+    show();
+    m.session.flush();
+    const stop = watch(source, show);
+    return { setLive: m.setLive, dispose: () => (stop(), m.dispose()) };
+  }
+  const view = levels.viewOf(id)!;
+  // What somebody typed into the form of an action, by action and field. Kept here, never in a source.
+  const typed = new Map<string, Record<string, unknown>>();
+  const busy = new Set<string>();
+  let show = (): void => {};
+  const forms = {
+    'form.set': (action: string, field: string, value: unknown) => {
+      typed.set(action, { ...typed.get(action), [field]: value });
+      show();
+    },
+    'form.sending': (action: string) => (busy.add(action), show()),
+    // What was typed is let go when it is saved, and not before.
+    'form.sent': (action: string) => (busy.delete(action), typed.delete(action), show()),
+    'form.refused': (action: string) => (busy.delete(action), show()),
+  };
+  const m = mountView(el, view, source, hostOf(view, source), '', { ...PRESENCE, ...forms });
+  if (view === 'record') {
+    show = () => {
+      const t = open(source, address, page(0, 40));
+      const typing = (action: string) => ({ values: typed.get(action) ?? {}, busy: busy.has(action) });
+      m.session.provide('record', recordOf(t, address, typing, (id) => open(source, id)));
+    };
+    show();
+    m.session.flush();
+    const stop = watch(source, show);
+    return { setLive: m.setLive, dispose: () => (stop(), m.dispose()) };
+  }
+  return m;
+}

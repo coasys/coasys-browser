@@ -21,7 +21,9 @@ into `.ad4m` (CAL-1.0, not copied into this repo). `WE_REPO=… AD4M_REPO=… sc
 - `crates/we-expr`: We's expression language, copied (MIT, see its `NOTICE.md`).
 - `crates/engine-wasm`: the engine for a page.
 - `web/src/plane.ts`: the zoom plane. One transform on one element, written per frame, outside any UI framework.
-- `web/src/renderer.tsx`: resolved nodes to components. `web/src/world.ts`: which level is where, and which view it gets.
+- `web/src/renderer.tsx`: resolved nodes to components.
+- `web/src/levels.ts`: which level is where, what can be done there and which view it gets. Trees in, no DOM. `scenario.ts`: the test
+  data and what is at the start. `mount.ts`: a view in a circle, and what the host lends it. `world.ts` puts the three together.
 - `trees/`: the views. `ported/` is made from We's templates by `scripts/port.sh` (`LEFT-OUT.md` says what is missing),
   `bar.tree`, `polls.tree`, `habits.tree`, `canvas.tree`, `record.tree` and `raw.tree` are written by hand.
 

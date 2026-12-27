@@ -4,7 +4,7 @@
  * of it knows a certain place, and no view can draw over it.
  */
 import { SHOWN } from './arrange';
-import { EXAMPLES, type Levels, type Size, split } from './levels';
+import { EXAMPLES, type Levels, split } from './levels';
 import { tintOf } from './look';
 import { el } from './panel';
 import type { Plane } from './plane';
@@ -171,7 +171,7 @@ export class Hints {
     localStorage.setItem('hints-used', JSON.stringify([...this.used]));
   }
   look(home: boolean, on: boolean): void {
-    const all: [string, string, string][] = home ? [['in', 'Double click', 'go in'], ['out', 'Esc', 'go out'], ['move', 'Drag', 'move']] : [['kids', 'Space', 'beside / inside'], ['turn', 'T', 'turn'], ['out', 'Esc', 'go out']];
+    const all: [string, string, string][] = home ? [['in', 'Press', 'light a place, again to open it'], ['move', 'Drag', 'nearer or further']] : [['kids', 'Space', 'beside / inside'], ['turn', 'T', 'turn'], ['out', 'Esc', 'go out']];
     const list = on ? all.filter(([k]) => !this.used.has(k)) : [];
     this.el.hidden = !list.length;
     this.el.replaceChildren(...list.map(([, key, what]) => { const s = el('span'); s.append(el('kbd', '', key), ` ${what}`); return s; }));
@@ -204,16 +204,4 @@ export class Mine {
   }
 }
 
-/** Under a place that was chosen on the first level: how much it matters to me. */
-export function sizes(world: Levels, id: string): HTMLElement {
-  const row = el('div', 'sizes');
-  row.append(el('span', '', 'Size'));
-  for (const s of ['small', 'middle', 'large'] as Size[]) {
-    const b = press(s, () => world.setSize(id, s));
-    b.dataset.size = s;
-    b.setAttribute('aria-pressed', String(world.sizeOfPlace(id) === s));
-    row.append(b);
-  }
-  return row;
-}
 export const nameOf = (t: Parameters<typeof textOf>[0] | null | undefined): string | undefined => (t ? textOf(t, 'NAME') : undefined);

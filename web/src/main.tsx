@@ -20,7 +20,9 @@ import { door } from './ad4m/door';
 import type { Ad4mSpaces } from './ad4m/spaces';
 import { traffic, trial } from './ad4m/reader';
 import { calibrate, motions, screenInterval, stats } from './meter';
-import { Ground, Hints, Horizon, Mine, Rail, sizes } from './chrome';
+import { Ground, Hints, Horizon, Mine, Rail } from './chrome';
+import { Home } from './home';
+import './home.css';
 import { allowed, arranging, el, Panel } from './panel';
 import { tintOf } from './look';
 import { hueOf, plainly } from './names';
@@ -87,15 +89,19 @@ const docked = (id: string): '' | 'talk' | 'about' => {
   return world.panel(id) ? 'about' : '';
 };
 const wide = (): number => (innerWidth >= 2000 ? 440 : 360);
+/** How high the bar is: with a big screen it is bigger, as everything the browser says is. */
+const nav = (): number => (phone() ? 44 : innerWidth >= 2000 ? 58 : 48);
+/** What is kept free around the things of a level, the same on every one: so that nothing changes its size on the way. */
+const edges = () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : innerWidth < 1100 ? { left: 24, right: 24, top: 52, bottom: 92 } : { left: 136, right: 136, top: 52, bottom: 92 });
+world.window = () => ({ w: innerWidth, h: innerHeight - nav(), ...edges() });
 const plane = new Plane(stage, shown, {
   liveCap: num('cap', 5),
   previewCap: num('previews', 10),
   forceLive: q.has('live') ? num('live', 1) : undefined,
   layers: (q.get('layers') as 'always') ?? 'always',
-  nav: () => (phone() ? 44 : 48),
+  nav,
   side: (id) => (!phone() && docked(id) ? wide() : 0),
-  // The same on every level: so that nothing changes its size on the way.
-  edges: () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : innerWidth < 1100 ? { left: 24, right: 24, top: 52, bottom: 92 } : { left: 136, right: 136, top: 52, bottom: 92 }),
+  edges,
 });
 const dock = el('aside', 'dock');
 const tabs = el('div', 'tabs');
@@ -110,18 +116,17 @@ const calls = new Calls(media, () => tell(), (why) => (say(why), tell()));
 document.body.append(calls.el);
 const hands = new Hands(plane, world, (id) => {
   if (shown !== world) return undefined;
-  const row = plane.current === world.root && world.movable(world.root, id) ? sizes(world, id) : undefined;
-  if (!phone() || !plane.hasInside(id)) return row;
+  if (!phone() || !plane.hasInside(id)) return undefined;
   // A finger has no double click one could know of: a chosen thing says that it can be opened.
   const go = el('button', '', 'Open');
   go.type = 'button';
   go.dataset.open = 'yes';
   go.onclick = () => void plane.enter(id);
   const both = el('span', 'opens');
-  both.append(go, ...(row ? [row] : []));
+  both.append(go);
   return both;
 });
-tray = new Tray(() => (plane.current === world.root ? 'Make' : 'Drag onto the canvas'), () => (shown === world ? world.tray(plane.current) : undefined), (ask, box, over) => hands.askIn(ask, box, over), (x, y) => plane.spot(x, y), (id, at) => at && plane.ease(() => world.move(plane.current, world.idOf(plane.current, id), at)));
+tray = new Tray(() => 'Drag onto the canvas', () => (shown === world ? world.tray(plane.current) : undefined), (ask, box, over) => hands.askIn(ask, box, over), (x, y) => plane.spot(x, y), (id, at) => at && plane.ease(() => world.move(plane.current, world.idOf(plane.current, id), at)));
 const word = (id?: string) => void (id && plane.go([...plane.currentPath, id]));
 /** A field of a place is written in its row beside the plane. */
 const inRow = (id: string, row: HTMLElement) => {
@@ -147,6 +152,13 @@ const raw = () => {
 };
 panel = new Panel(() => (shown === world ? world.panel(plane.current) : undefined), inRow, () => word(world.wordOf(plane.current)), () => (shown === world ? [...arranging(world, plane, () => rail.think()), ...allowed(trust, world.at(plane.current)?.source, () => panel?.look()), ...raw()] : []));
 dock.append(panel.el);
+const home = new Home(document.getElementById('app')!, stage, plane, world, {
+  ask: (ask, box, over) => hands.askIn(ask, box, over),
+  door: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(),
+  node: () => void plane.go([world.root, world.node]),
+  call: (id) => void plane.enter(id).then(() => calls.press(world.at(id))),
+  say, nav,
+});
 const rail = new Rail(world, plane);
 const horizon = new Horizon(world, plane);
 const hints = new Hints();
@@ -184,6 +196,7 @@ const beside = (): void => {
   shut.onclick = () => open('');
   tabs.replaceChildren(...(now && side.offers(id) ? [tab('talk', 'Talk')] : []), ...(now && world.panel(id) ? [tab('about', 'About')] : []), shut);
   tray!.look();
+  home.look();
   ground.look(id === world.root);
   horizon.look(shown === world);
   rail.look(level);
@@ -218,7 +231,6 @@ const me = (): { name: string; did: string; hue: number; picture?: string } => {
   const known = did ? world.known(did) : undefined;
   return { name: known?.name || 'Me', did, hue: hueOf(did || 'me'), picture: known?.picture };
 };
-world.who = me;
 const mine = new Mine(look, () => { const { name, did } = me(); return { name: name === 'Me' ? 'You' : name, did, node: did ? split(world.node).source.split('/')[0] : '' }; }, () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click());
 document.body.append(mine.el);
 
@@ -366,4 +378,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, open, rail, calls, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });
+if (CHECKS) Object.assign(window, { browser: { look, home, open, rail, calls, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });

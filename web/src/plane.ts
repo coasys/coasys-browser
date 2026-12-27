@@ -87,14 +87,12 @@ export interface World {
   setField?(f: Field): boolean;
   /** Whether what is in it can be seen from outside, as small shapes. */
   inside?(id: string): boolean;
-  /** Whose first level it is, and how big they stand in the middle of it. */
-  hearth?(id: string): { name: string; hue: number; picture?: string; d: number } | undefined;
+  /** So far, in px, a level that is higher than the window is scrolled down from its lower end. */
+  scrolled?(id: string): number;
   /** The sheet the fields of a record stand on. */
   paper?(id: string): { x: number; y: number; w: number; h: number } | undefined;
   /** Where things would go, while somebody thinks about it. */
   ghosts?(id: string): { child: string; from?: Link; to: Link }[];
-  /** A new place gets one. */
-  placeIt?(id: string): void;
   /** Somebody looked at a thing: it is not new any more. */
   touch?(id: string): void;
   /** A press on a circle, or on one inside it: true when it was for the circle itself and not for going in. */
@@ -191,7 +189,7 @@ export class Plane {
   private mountQueue: string[] = [];
   private mountTimer = 0;
   private motion?: { from: string; to: string; frames: number[]; last: number };
-  readonly listeners = { path: new Set<(path: string[]) => void>(), motion: new Set<(m: Motion) => void>(), states: new Set<() => void>(), moving: new Set<(on: boolean) => void>() };
+  readonly listeners = { /** The camera moved: once per frame. */ camera: new Set<() => void>(), path: new Set<(path: string[]) => void>(), motion: new Set<(m: Motion) => void>(), states: new Set<() => void>(), moving: new Set<(on: boolean) => void>() };
   private resize: ResizeObserver;
   /**
    * The camera's transform, held by a paused Web Animation instead of `style.transform`. A change of the
@@ -216,8 +214,7 @@ export class Plane {
     this.string.setAttribute('viewBox', '-0.5 -0.5 1 1');
     this.string.classList.add('strings');
     this.sheet.className = 'paper';
-    this.middle.className = 'hearth';
-    this.el.append(this.string, this.sheet, this.middle);
+    this.el.append(this.string, this.sheet);
     this.over.className = 'over';
     this.el.append(this.over);
     this.camera = this.el.animate([{ transform: 'none' }, { transform: 'none' }], { duration: 1, fill: 'both' });
@@ -282,6 +279,28 @@ export class Plane {
     const spot: [number, number] = [at(x - box.left, this.vw / 2, this.cam.x), at(y - box.top, this.nav + (this.vh - this.nav) / 2, this.cam.y)];
     return Math.hypot(...spot) <= 0.6 ? spot : undefined;
   }
+  /** Where the middle of a frame is on the screen now, and how big it is by its size at rest: for what the host draws behind it. */
+  seen(path: string[]): { x: number; y: number; k: number } {
+    const at = this.place(path);
+    return { x: this.vw / 2 + (at.x - this.cam.x) * this.cam.k, y: this.nav + (this.vh - this.nav) / 2 + (at.y - this.cam.y) * this.cam.k, k: at.s * this.cam.k };
+  }
+  /** Where that is when one is there. */
+  resting(id: string): { x: number; y: number } {
+    const e = this.opts.edges();
+    const [side, content] = [this.side(id), this.world.hasContent(id)];
+    return { x: this.vw / 2 - (side + (content ? 0 : e.right - e.left)) / 2, y: this.nav + (this.vh - this.nav) / 2 - (content ? 0 : e.bottom - e.top) / 2 };
+  }
+  /** The host drew a frame elsewhere: it is put where it belongs with the next change. */
+  loose(path: string[]): void {
+    const f = this.frames.get(path.join('/'));
+    if (f) f.x = NaN;
+  }
+  /** Go at once to where the level one is in is at rest: it was scrolled. */
+  still(): void {
+    if (this.moving) return;
+    this.cam = this.fit(this.path);
+    this.write();
+  }
   /** Its diameter on the screen. */
   sizeOf(path: string[]): number {
     return this.d * this.place(path).s * this.cam.k;
@@ -338,7 +357,7 @@ export class Plane {
     const e = this.opts.edges();
     const content = this.world.hasContent(id);
     const k = 1 / at.s;
-    return { x: at.x + (this.side(id) + (content ? 0 : e.right - e.left)) / 2 / k, y: at.y + (content ? 0 : e.bottom - e.top) / 2 / k, k };
+    return { x: at.x + (this.side(id) + (content ? 0 : e.right - e.left)) / 2 / k, y: at.y + ((content ? 0 : e.bottom - e.top) / 2 - (this.world.scrolled?.(id) ?? 0)) / k, k };
   }
 
   /** Where a frame is, with the current frame as the root at the origin and scale 1. */
@@ -545,14 +564,7 @@ export class Plane {
       const line = make('span', 'line');
       if (label.shape !== undefined) line.append(shape());
       line.append(make('em', '', label.line ?? label.kind ?? ''));
-      const waits: HTMLElement[] = [];
-      if (label.waits) {
-        const b = make('button', 'place', 'Place it') as HTMLButtonElement;
-        b.type = 'button';
-        b.onclick = () => this.ease(() => this.world.placeIt?.(f.id));
-        waits.push(b);
-      }
-      cap.replaceChildren(name, line, ...(label.glow ? [make('span', 'callw', 'Call')] : []), ...waits, ...said);
+      cap.replaceChildren(name, line, ...(label.glow ? [make('span', 'callw', 'Call')] : []), ...said);
     }
   }
   private dot(p: { name: string; hue: number; picture?: string }): HTMLElement {
@@ -708,11 +720,11 @@ export class Plane {
     this.string.style.setProperty('--px', String(1 / this.d));
     this.string.innerHTML = paths.join('');
   }
-  /** What a level has under its things: the sheet a record's fields stand on, and on the first one me, in the middle. */
+  /** What a level has under its things: the sheet a record's fields stand on. */
   private ground(): void {
     const sheet = this.world.paper?.(this.current);
     this.sheet.hidden = !sheet;
-    this.sheet.style.zIndex = this.middle.style.zIndex = String(2 * this.path.length + 1);
+    this.sheet.style.zIndex = String(2 * this.path.length + 1);
     if (sheet) {
       const label = this.world.label(this.current);
       const now = JSON.stringify([sheet, label.name, label.word, label.state, label.shape, this.d]);
@@ -729,20 +741,8 @@ export class Plane {
         shape.dataset.shape = SHAPES[label.shape ?? 0];
       }
     }
-    const me = this.world.hearth?.(this.current);
-    this.middle.hidden = !me;
-    if (!me) return;
-    const now = JSON.stringify([me, this.d]);
-    if (now === this.middle.dataset.now) return;
-    this.middle.dataset.now = now;
-    const dot = this.dot(me);
-    dot.style.setProperty('--px', `${me.d * this.d}px`);
-    const name = document.createElement('b');
-    name.textContent = 'Me';
-    this.middle.replaceChildren(dot, name);
   }
   private sheet = document.createElement('div');
-  private middle = document.createElement('div');
   private string = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
 
   // ---- the other side ----
@@ -817,6 +817,7 @@ export class Plane {
     if (!this.moving) [tx, ty] = [Math.round(tx), Math.round(ty)];
     const transform = `translate(${tx}px, ${ty}px) scale(${k})`;
     (this.camera.effect as KeyframeEffect).setKeyframes([{ transform }, { transform }]);
+    for (const f of this.listeners.camera) f();
   }
 
   // ---- states ----
@@ -1164,7 +1165,7 @@ export class Plane {
   };
 
   /** What the host drew into a circle to be used: an editor, the actions on the rim. */
-  private inHands = (e: Event): boolean => e.target instanceof Element && Boolean(e.target.closest('.edit, .over, .turn, .kids, .place'));
+  private inHands = (e: Event): boolean => e.target instanceof Element && Boolean(e.target.closest('.edit, .over, .turn, .kids, .landed button'));
 
   private onPress = (e: MouseEvent): void => {
     if (this.moving || this.panned || this.inHands(e)) return;

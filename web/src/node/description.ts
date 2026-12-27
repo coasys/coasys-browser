@@ -34,6 +34,12 @@ export interface ActionMeta {
   needs?: { field: string; why: string };
   /** Where a result that is not an error says what was refused. */
   refusals?: string;
+  /** The field of the thing with which it can not be done any more, and what to say then. */
+  unless?: { field: string; why: string };
+  /** What it makes, as a core kind. */
+  of?: string;
+  /** It is more than one call: `SHARE` says which ones. */
+  then?: 'share';
 }
 /** A field as the node describes it. `hand` names the parts nobody could read from the executor. */
 export interface FieldMeta { type?: string; oneOf?: string[]; whatFor?: string; label?: string; restart?: boolean; machine?: boolean; secret?: boolean; section?: string; hand?: string[] }
@@ -84,6 +90,11 @@ export const CALLS = 'sfu.callJoin';
 /** Who is in a shared space, and the online status of its agents, where it is written who is at which place. */
 export const PEOPLE = { members: 'neighbourhood.otherAgents', online: 'neighbourhood.onlineAgents', own: 'neighbourhood.ownOnlineStatus', set: 'neighbourhood.setOnlineStatus' };
 
+/**
+ * To share a space the node needs a link language of its own for it: made from a template it knows, then published, then
+ * the space with it. So it is three calls, and may take a minute.
+ */
+export const SHARE = { templates: 'runtime.linkLanguageTemplates', language: 'language.applyTemplate', publish: 'neighbourhood.publish' };
 /** The thing of the node that is a space: a new one is made in its group. */
 export const SPACES = 'Perspective';
 

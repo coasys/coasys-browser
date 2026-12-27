@@ -14,7 +14,7 @@ import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
 import { may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
-import { type ActionMeta, CALLS, CARRIES, type FieldMeta, NODE, NOUNS, type NounMeta, PEOPLE, RENAME, STEP, WRITE } from './description';
+import { type ActionMeta, CALLS, CARRIES, type FieldMeta, NODE, NOUNS, type NounMeta, PEOPLE, RENAME, SHARE, STEP, WRITE } from './description';
 import { Rpc, type RpcError } from './rpc';
 
 interface Field { name: string; type: string; optional?: boolean; doc?: string; oneOf?: string[] }
@@ -210,7 +210,8 @@ export class NodeSource implements PageSource {
     const ticket = ++this.ticket;
     this.last.set(address, n('LAST', null, n('ACTION', offer.meta.label), n('TICKET', ticket), n('PENDING')));
     this.log.push({ address });
-    void this.rpc.call(offer.meta.method, params).then(
+    const going = offer.meta.then === 'share' ? this.share(offer.meta.method === SHARE.publish ? { uuid: this.idOf(noun!, row!), name: String(at(row, noun!.meta.title) ?? '') } : { made: this.rpc.call(offer.meta.method, params), name: String(params.name ?? '') }) : this.rpc.call(offer.meta.method, params);
+    void going.then(
       (result) => {
         const no = (offer.meta.refusals && (at(result, offer.meta.refusals) as Row[] | undefined)?.[0]) || undefined;
         this.done(address, offer, ticket, no ? refusal(String(no.reason), String(no.detail ?? no.key)) : n('OK'), no ? undefined : result);
@@ -222,6 +223,24 @@ export class NodeSource implements PageSource {
 
   changes(since: number): [number, Change[]] {
     return this.log.since(since, (address) => this.open(address));
+  }
+  /**
+   * A space gets a link language of its own and is published with it. The template is the first one this node knows of which it
+   * can give every value. A new space whose sharing fails is there all the same, only mine, and the answer says why.
+   */
+  private async share(of: { uuid: string; name: string } | { made: Promise<unknown>; name: string }): Promise<unknown> {
+    const uuid = 'uuid' in of ? of.uuid : String(((await of.made) as Row).uuid);
+    try {
+      const known = (await this.rpc.call(SHARE.templates)) as { address: string; possibleTemplateParams?: string[] | null }[];
+      const values: Record<string, string> = { uid: crypto.randomUUID(), UID: crypto.randomUUID(), name: `${of.name} links` };
+      const template = known.find((t) => (t.possibleTemplateParams ?? []).every((p) => p in values));
+      if (!template) throw { code: 501, message: 'this node knows no language to share a space with' };
+      const { address } = (await this.rpc.call(SHARE.language, { sourceLanguageHash: template.address, templateData: JSON.stringify(values) })) as { address: string };
+      return await this.rpc.call(SHARE.publish, { perspectiveUuid: uuid, linkLanguage: address, meta: { links: [] } });
+    } catch (e) {
+      if ('uuid' in of || (e as RpcError).lost) throw e;
+      throw { ...(e as RpcError), message: `“${of.name}” is made, and it is only yours: it could not be shared. ${(e as RpcError).message}` };
+    }
   }
 
   // ---- what it says about itself ----
@@ -334,6 +353,12 @@ export class NodeSource implements PageSource {
       const fields = meta.map ? this.keys(noun, row!, meta.map) : all.filter((f) => f.name !== idParam);
       let verdict = may(meta.method, method, this.caller, row && !noun.meta.one ? this.idOf(noun, row) : undefined);
       if (verdict.open && meta.needs && !row?.[meta.needs.field]) verdict = { open: false, kind: 'wrong-state', what: meta.needs.why };
+      if (verdict.open && meta.unless && row?.[meta.unless.field]) verdict = { open: false, kind: 'wrong-state', what: meta.unless.why };
+      if (meta.then) {
+        // Every call it needs has to be allowed. The space it is about is its own, and there is nothing to fill in for it.
+        for (const m of Object.values(SHARE)) if (verdict.open) verdict = MAP.methods[m] ? may(m, MAP.methods[m], this.caller, row && m === SHARE.publish ? this.idOf(noun, row) : undefined) : { open: false, kind: 'not-supported', what: 'this node has no such call' };
+        return { name, meta, method, idParam: undefined, verdict, fields: row ? [] : fields };
+      }
       if (verdict.open && row && !noun.meta.one && !idParam) verdict = { open: false, kind: 'not-supported', what: `where its address goes is not a plain field (${named})` };
       return { name, meta, method, idParam, verdict, fields };
     });
@@ -376,6 +401,7 @@ export class NodeSource implements PageSource {
       const action = n('ACTION', null, ...head, n('PARAMS', null, ...params));
       if (o.meta.confirm) action[3].push(n('CONFIRM', o.meta.confirm.replace('{title}', title)));
       if (o.method?.long) action[3].push(n('LONG'));
+      if (o.meta.of) action[3].push(n('OF', o.meta.of));
       if (o.meta.guard) action[3].push(n('GUARD', o.meta.guard));
       if (o.meta.held) action[3].push(n('HELD', o.meta.held));
       tree[3].push(action);

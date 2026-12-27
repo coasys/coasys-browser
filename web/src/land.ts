@@ -73,7 +73,7 @@ export function boxOf(s: Shore, spot: Spot, state = false): Box {
   const d = sizeAt(s, spot.t);
   const tier = tierOf(s, d);
   const w = tier === 'near' ? Math.max(s.phone ? 112 : 140 * s.f, d * (spot.t < 0 ? 1.18 : 1.45)) : tier === 'mid' ? Math.max(s.phone ? 90 : 108 * s.f, d * 1.6) : s.phone ? 88 : 122 * s.f;
-  const under = (tier === 'near' ? (s.phone ? 44 : 78) : tier === 'mid' ? 38 : state ? 33 : 19) * s.f + (tier === 'far' ? 4 : 7);
+  const under = (tier === 'near' ? (s.phone ? 44 : 72) : tier === 'mid' ? 38 : state ? 33 : 19) * s.f + (tier === 'far' ? 4 : 7);
   return { x, y, d, tier, w, left: x - Math.max(w, d) / 2, right: x + Math.max(w, d) / 2, top: y - d / 2 - 4, bottom: y + d / 2 + under };
 }
 const hit = (a: Rect, b: Rect): boolean => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
@@ -114,7 +114,7 @@ function rowsOf(s: Shore, n: number): Spot[] {
     // The lowest it can stand with its lower edge at the floor.
     for (let i = 0, lo = 0.001, hi = 1; i < 24; i++) { t = (lo + hi) / 2; if (boxOf(s, { u: 0.5, t }, true).bottom > floor) lo = t; else hi = t; }
     const b = boxOf(s, { u: 0.5, t }, true);
-    if (t > 0.96 || b.top < 4) break;
+    if (t > 0.995 || b.top < 4) break;
     // The front row keeps clear of the buttons.
     const [l, r] = first && !s.phone ? [0.17 * s.w, s.w - 380 * s.f] : [14, s.w - 14];
     const wide = s.w * (1 - 0.07 * t);
@@ -122,7 +122,7 @@ function rowsOf(s: Shore, n: number): Spot[] {
     const half = (b.right - b.left) / 2;
     const u = (x: number) => 0.5 + (x - s.w / 2) / wide;
     row(t, many, many === 1 ? u((l + r) / 2) : u(l + half), many === 1 ? u((l + r) / 2) : u(r - half));
-    floor = b.top - 8 - s.bow * 0.3;
+    floor = b.top - 4 - s.bow * 0.2;
   }
   return out;
 }

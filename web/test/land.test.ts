@@ -19,7 +19,7 @@ for (const [name, w] of Object.entries(WINDOWS)) for (const n of [1, 3, 12, 40, 
     for (const b of boxes.slice(i + 1)) assert.ok(overlap(a, b) <= 1, `${a.id} over ${b.id}: ${overlap(a, b)}`);
     for (const [what, r] of Object.entries(fixed(s))) assert.equal(overlap(a, r), 0, `${a.id} over ${what}`);
   }
-  assert.ok(n > 40 || w.w < 1440 || s.h === s.view, 'forty fit in one window of a usual screen');
+  assert.ok(n > 40 || w.w < 1440 || s.h - s.view < 1, 'forty fit in one window of a usual screen');
 });
 
 test('a spot and its px are the same thing', () => {

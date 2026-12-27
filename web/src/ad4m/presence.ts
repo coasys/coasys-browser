@@ -25,6 +25,24 @@ const HERE = 'https://coasys.org/sdna/presence#here';
 const BEAT = 'https://coasys.org/sdna/presence#beat';
 export const EVERY = { beat: 10_000, look: 3000, /** Three beats and a bit. */ gone: 35_000, /** So long after somebody asked last it goes on looking. */ rest: 60_000 };
 
+/** Who is at any place of a space now, for who is not in it: two looks are needed, some time apart, to know that somebody's number goes up. */
+export class Glimpse {
+  private beats = new Map<string, string>();
+  read(all: { did: string; links: Status[] }[]): string[] {
+    const now = new Map<string, string>();
+    const there = new Set<string>();
+    for (const { did, links } of all) for (const l of links) {
+      if (l.predicate !== HERE) continue;
+      const beat = links.find((b) => b.predicate === BEAT && b.source === l.source)?.target ?? '';
+      const key = `${did} ${l.source}`;
+      now.set(key, beat);
+      if (this.beats.has(key) && this.beats.get(key) !== beat) there.add(did);
+    }
+    this.beats = now;
+    return [...there];
+  }
+}
+
 export class Presence {
   private mine = new Set<string>();
   private count = 0;

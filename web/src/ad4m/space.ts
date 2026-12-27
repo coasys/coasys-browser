@@ -18,7 +18,7 @@ import { UNREAD } from '../node/caller';
 import { refused, type Writer } from '../node/source';
 import { copies, type Flow, groupOf, insideOf, intoOf, isReference, kindOf, Offers, readInto, runTree, SELF, type Shape, type Tie, valuesFor } from '../shapes';
 import { sameName } from './people';
-import { Presence } from './presence';
+import { EVERY, Glimpse, Presence } from './presence';
 import { clip, titleOf } from '../names';
 import { BOOKS, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
 import type { RpcError } from '../node/rpc';
@@ -37,6 +37,12 @@ const KEEP = 40;
 /** The group of the people in a space, and before the address of a node: who is there now. */
 const PEOPLE = 'people:';
 const HERE = 'here:';
+/** The record a space made with We has about itself, by its class. */
+const SPACE = 'we://Space';
+/** From outside it is looked at again after so long. */
+const OUTSIDE = 45_000;
+/** The states of a shared space at this executor that are not simply in order. */
+const HOW: Record<string, string> = { NEIGHBOURHOOD_CREATION_INITIATED: 'sharing', NEIGHBOURHOOD_JOIN_INITIATED: 'joining', LINK_LANGUAGE_FAILED_TO_INSTALL: 'broken', LINK_LANGUAGE_INSTALLED_BUT_NOT_SYNCED: 'coming', SYNCED: 'in-order' };
 const isDid = (address: string): boolean => address.startsWith('did:');
 /** Nobody tells when somebody joins: while the group is looked at it is asked for again. */
 const MEMBERS = 10_000;
@@ -162,7 +168,7 @@ export class Ad4mSpace implements PageSource {
       const can = this.canOf(address);
       return can && this.canWrite ? n('GROUP', null, ...head[3], can) : head;
     }
-    if (address === '' && ask && part(ask, 'LIMIT')?.[1] === 0) return this.itself();
+    if (address === '' && ask && part(ask, 'LIMIT')?.[1] === 0) return part(ask, 'FACE') && this.lookFrom(), this.itself();
     this.looked = Date.now();
     if (this.staleShapes) this.loadShapes();
     if (address === '') return this.space();
@@ -416,8 +422,50 @@ export class Ad4mSpace implements PageSource {
     const { name, uuid, sharedUrl, state } = this.handle;
     const tree = n(sharedUrl ? 'NEIGHBOURHOOD' : 'PERSPECTIVE', uuid, n('NAME', name), n('ADDRESS', this.address), n('ME', this.reader.me));
     if (state) tree[3].push(n('STATE', state));
+    // How it stands with the others, in one word for whoever draws it. Nothing when all is well, or not known.
+    const how = sharedUrl || state !== 'PRIVATE' ? HOW[state ?? ''] : undefined;
+    if (how) tree[3].push(n('SYNC', how));
+    const { about, there } = this.face;
+    if (about?.whatFor) tree[3].push(n('WHAT_FOR', about.whatFor));
+    if (about?.hue !== undefined) tree[3].push(n('COLOUR', about.hue));
+    if (about?.picture) tree[3].push(n('PICTURE', about.picture));
+    if (about?.cover) tree[3].push(n('COVER', about.cover));
+    if (there.length) tree[3].push(n('CALL', null, ...there.map((did) => n('MEMBER', did, ...(this.said(did)?.name ? [n('NAME', this.said(did)!.name!)] : [])))));
     if (this.members) tree[3].push(...this.members.list.map((d) => this.member(d)));
     return tree;
+  }
+  // ---- what it looks like from outside ----
+
+  private face: { at: number; busy: boolean; about?: { whatFor?: string; hue?: number; picture?: string; cover?: string }; there: string[]; seen: Glimpse; seenTwice?: boolean } = { at: 0, busy: false, there: [], seen: new Glimpse() };
+  /**
+   * Somebody sees it from outside: its own record (`SPACE`: a sentence, a colour, a picture), who is in it, and whether some of
+   * them are in a call now. Three small questions, again when somebody still looks after a while. None of its content.
+   */
+  private lookFrom(): void {
+    const { face } = this;
+    // The second look comes soon: only then it is known whether who said to be there still is.
+    if (face.busy || Date.now() - face.at < (face.seenTwice ? OUTSIDE : EVERY.beat + 2000)) return;
+    const again = face.at > 0;
+    face.busy = true;
+    const { uuid, sharedUrl } = this.handle;
+    const before = JSON.stringify([face.about, face.there]);
+    const own = async () => {
+      const [row] = (await this.reader.query(uuid, SPACE, { limit: 1, order: [['timestamp', 'ASC']] })).rows;
+      if (!row) return void (face.about = undefined);
+      const text = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+      const hue = Number(row.hue);
+      const [picture, cover] = await Promise.all([row.avatar, row.coverImage].map((at) => (text(at) ? this.reader.picture(text(at)!) : undefined)));
+      face.about = { whatFor: text(row.description) && clip(text(row.description)!, 300), hue: row.hue === undefined || row.hue === null || row.hue === '' || Number.isNaN(hue) ? undefined : hue, picture, cover };
+    };
+    const calls = async () => void (face.there = this.writer!.knows(uuid) ? face.seen.read(await this.writer!.online(uuid)) : []);
+    if (this.social) this.askMembers(again);
+    // A space without such a record says no: then it is known by its name alone.
+    void Promise.allSettled([own(), ...(sharedUrl && this.writer ? [calls()] : [])]).then(() => {
+      Object.assign(face, { at: Date.now(), busy: false, seenTwice: again });
+      if (before === JSON.stringify([face.about, face.there])) return;
+      this.log.push({ address: '' });
+      this.tell();
+    });
   }
   /** Somebody who is in it, with the name and the picture they gave themselves. */
   private member(did: string): Tree {

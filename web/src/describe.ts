@@ -122,7 +122,7 @@ export function guess(address: string, t: Tree): Description {
     return { ...base, kind: 'GROUP', name, label: words(name), icon: textOf(t, 'ICON'), each: { ...base, kind: 'RECORD', name, label: words(name), fields: seen(t[3].filter((r) => r[0] === 'RECORD')) } };
   }
   if (t[0] === 'RECORD') return { ...base, kind: 'RECORD', name: text(t, 'OF'), label: words(text(t, 'OF')), fields: seen([t]) };
-  const inside = t[3].filter((g) => g[0] === 'GROUP').map((g) => ({ name: text(g, 'NAME'), label: textOf(g, 'LABEL') ?? words(text(g, 'NAME')), kind: 'GROUP', whatFor: '', icon: textOf(g, 'ICON'), section: '', one: false }));
+  const inside = t[3].filter((g) => g[0] === 'GROUP').map((g) => ({ name: text(g, 'NAME'), label: textOf(g, 'LABEL') ?? words(text(g, 'NAME')), kind: 'GROUP', whatFor: '', icon: textOf(g, 'ICON'), section: '', one: false, urgent: '' }));
   return { ...base, kind: t[0], name: text(t, 'NAME'), label: text(t, 'NAME'), whatFor: text(t, 'HINT'), inside };
 }
 

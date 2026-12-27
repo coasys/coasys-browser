@@ -57,9 +57,10 @@ if (repo) {
   const rust = (t = '') => (/^Option<String>/.test(t) ? 'string' : /^Option<bool>/.test(t) ? 'boolean' : /^Option<u\d+>/.test(t) ? 'number' : 'json');
   const settings = out.inside.Settings;
   const was = settings.fields;
-  settings.fields = Object.fromEntries(keys.map(([, key, cls]) => [key, fill(was[key], { type: rust(file[key]?.type), whatFor: sentence(file[key]?.doc || config[key]?.doc || config[key.replace(/^mcp_enabled$/, 'enable_mcp')]?.doc), restart: true, machine: cls === 'Machine' || undefined })]));
+  const parts = Object.entries(was).filter(([k]) => k.includes('.'));
+  settings.fields = Object.fromEntries([...keys.filter(([, key]) => !parts.some(([k]) => k.startsWith(`${key}.`))).map(([, key, cls]) => [key, fill(was[key], { type: rust(file[key]?.type), whatFor: sentence(file[key]?.doc || config[key]?.doc || config[key.replace(/^mcp_enabled$/, 'enable_mcp')]?.doc), restart: true, machine: cls === 'Machine' || undefined })]), ...parts]);
   for (const [name, noun] of Object.entries(out.inside)) {
-    if (name === 'Settings') continue;
+    if (name === 'Settings' || noun.by) continue;
     const type = map.methods[noun.read]?.result.replace(/^Array<(.*)>$/, '$1').replace(/ \| null$/, '');
     const read = Object.fromEntries((noun.plain || noun.pick ? [] : map.types[type]?.fields ?? []).map((f) => [f.name, { ...typeOf(f.type), whatFor: sentence(f.doc) }]));
     const own = Object.fromEntries(Object.entries(noun.fields ?? {}).filter(([k, f]) => !(k in read) && f.hand));

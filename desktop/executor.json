@@ -1,5 +1,6 @@
 {
   "commit": "67a4d5792f13c526b071e97a7b58781e99fb3525",
   "sha256": "16c567a7958e8c5d539290275cb124b5624453d62ea67db79e2c91ae3d3b93b7",
-  "why": "The commit the browser's description of a node is read from (web/src/node/map.json), and the one its checks run against"
+  "why": "The commit the browser's description of a node is read from (web/src/node/map.json), and the one its checks run against",
+  "version": "0.13.1-staging.31"
 }

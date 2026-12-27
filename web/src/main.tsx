@@ -15,7 +15,7 @@ import { handWorld } from './hand';
 import { coded, EXAMPLES, split } from './levels';
 import { CHECKS } from './build';
 import { Calls, type Media, type MediaSession } from './call';
-import { Hands } from './hands';
+import { files, Hands } from './hands';
 import { door } from './ad4m/door';
 import type { Ad4mSpaces } from './ad4m/spaces';
 import { traffic, trial } from './ad4m/reader';
@@ -35,6 +35,8 @@ import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
 import { gate } from './machine/gate';
 import { Host } from './machine/host';
+import { Sound } from './machine/sound';
+import { Guide } from './guide';
 import { BEGINNINGS } from './scenario';
 import { dnaOf, makeSpace, READY } from './ad4m/dna';
 import type { Rpc } from './node/rpc';
@@ -55,7 +57,10 @@ provide('GraphView', TemplateGraph);
 const host = await Host.find();
 const world = await Shown.load(num('copies', 0), q.get('cards') !== '0', host && MACHINES[0]);
 // The machine below the node. A web page can not see it; the checks have one that is not real.
-addPort(MACHINES[0], new MachineSource(host ?? (CHECKS && q.has('machine') ? fakeMachine() : undefined), () => pokeAll(MACHINES[0])));
+const machine: MachineSource = new MachineSource(host ?? (CHECKS && q.has('machine') ? fakeMachine() : undefined), () => pokeAll(MACHINES[0]), () => [sound.thing()]);
+const sound = new Sound(() => machine.tell());
+addPort(MACHINES[0], machine);
+if (host) files.pick = host.file;
 const look = new Look((id) => world.theme(id));
 const shown: World = q.get('scene') === 'hand' ? handWorld(num('copies', 7), num('nodes', 300)) : world;
 const ground = new Ground(world);
@@ -176,7 +181,30 @@ const open = (which: '' | 'talk' | 'about'): void => {
   tell();
 };
 /** What is around the level now, and whether the plane has another room. */
+/** Somebody waits for an answer: said wherever one is, with the way there. */
+const urgent = el('div', 'urgent');
+urgent.setAttribute('role', 'status');
+urgent.hidden = true;
+document.body.append(urgent);
+const attend = (): void => {
+  const [w] = shown === world && !guide?.open ? world.waits() : [];
+  urgent.hidden = !w || Boolean(document.querySelector(`.frame.current .sheet nav button[data-go$="|${w.name}"][aria-current]`));
+  if (!w || urgent.dataset.for === w.name) return;
+  urgent.dataset.for = w.name;
+  const go = el('button', '', 'Look');
+  go.type = 'button';
+  go.onclick = async () => {
+    urgent.dataset.for = '';
+    if (plane.current !== world.node) await plane.go([world.root, world.node]);
+    document.querySelector<HTMLButtonElement>(`.frame.current .sheet nav button[data-go$="|${w.name}"]`)?.click();
+    attend();
+  };
+  urgent.replaceChildren(el('span', '', w.say), go);
+};
+let guide: Guide | undefined;
 const beside = (): void => {
+  attend();
+  host?.holding(calls.on ? 'You are in a call. The others stay in it.' : '');
   const id = plane.current;
   const now = docked(id);
   const level = shown === world && world.modeOf(id) === 'data';
@@ -237,6 +265,9 @@ addEventListener('mouseup', (e) => { if (e.button === 3 || e.button === 4) e.pre
 /** Who I am: as a space that knows me says it, or as the node does. */
 const me = (): { name: string; did: string; hue: number; picture?: string } => {
   const did = (carrier && shown === world && world.me(split(world.node).source)) || '';
+  // What the node says of its own agent, then what a space knows.
+  const own = carrier && shown === world ? sheets.open(split(world.node).source, 'Profile/-') : null;
+  if (own && textOf(own, 'name')) return { name: textOf(own, 'name')!, did, hue: hueOf(did || 'me'), picture: textOf(own, 'picture') };
   const known = did ? world.known(did) : undefined;
   return { name: known?.name || 'Me', did, hue: hueOf(did || 'me'), picture: known?.picture };
 };
@@ -386,6 +417,11 @@ refused.add((what) => {
 // Load for the measurement: one record of every source changes this often (`?tick=250`).
 if (q.has('tick')) setInterval(world.disturb, num('tick', 250));
 setTimeout(() => void calibrate().then(tell), 1200);
+if (host) {
+  guide = new Guide(world, sheets, [MACHINES[0], 'Setup'], () => (split(world.node).source === MACHINES[0] ? undefined : split(world.node).source), () => (beside(), tell()));
+  document.body.append(guide.el);
+  guide.look();
+}
 beside();
 tell();
 

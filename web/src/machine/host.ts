@@ -2,7 +2,7 @@
  * The program this page runs in, when it is the desktop app (`desktop/`): it carries a node of its own. What it gives is
  * in `window.coasysHost` (`desktop/electron/preload.cjs`) and nowhere else. In a web page there is none.
  */
-import type { Fact, Machine } from './index';
+import type { Deed, Fact, Machine, One, Param, Step, Thing } from './index';
 
 export interface HostState {
   phase: 'off' | 'starting' | 'running' | 'stopping' | 'failed';
@@ -12,8 +12,18 @@ export interface HostState {
   /** There was no agent before. */
   first: boolean;
   access?: { url: string; token: string };
+  /** What is public of the person, from the keeper of their master key. Null while it is not known. */
+  person?: Person | null;
+  /** Little room on the disk: a sentence. */
+  note?: string;
   facts: { browser: string; executor: string; commit: string; universe: string; folder: string; key: '' | 'keyring' | 'file' };
 }
+interface Person {
+  did: string | null; holdsMaster: { index: number | null } | null; blocked: string | null; pending: string | null; masterWaiting: boolean; unsent: boolean; encMismatch: boolean; anotherCopy: boolean;
+  devices: { keyId: string; name: string; kind: unknown; holdsMaster: boolean | string }[];
+  requests: { id: string; kind: string; device?: string; code?: string; keyId?: string }[];
+}
+interface Said<T> { ok?: T; no?: string }
 interface Bridge {
   state(): Promise<HostState>;
   onState(f: (s: HostState) => void): void;
@@ -22,7 +32,15 @@ interface Bridge {
   stop(): Promise<void>;
   restart(): Promise<void>;
   openFolder(): Promise<string>;
+  person(): Promise<void>;
+  step(step: object): Promise<Said<'done' | 'cancelled' | 'failed'>>;
+  file(how: 'open' | 'save', name: string): Promise<string>;
+  saveLogs(file: string): Promise<Said<void>>;
+  saveCopy(file: string, password: string): Promise<Said<void>>;
+  bringCopy(file: string, password: string): Promise<Said<void>>;
+  holding(what: string): Promise<void>;
 }
+const sure = <T>({ ok, no }: Said<T>): T => { if (no !== undefined) throw new Error(no); return ok as T; };
 
 /** The log is read again when somebody looks and it is older than this. */
 const AGAIN = 1000;
@@ -62,6 +80,69 @@ export class Host implements Machine {
     if (this.now.phase === 'failed') throw new Error(this.now.words);
   }
   openFolder = () => void this.bridge.openFolder();
+  /** The person chooses a file in the window of the system. */
+  file = (how: 'open' | 'save', name: string) => this.bridge.file(how, name);
+  private held = '';
+  /** What quitting would cut off, in a sentence, or nothing. */
+  holding(what: string): void {
+    if (what !== this.held) void this.bridge.holding((this.held = what));
+  }
+
+  /** One step of the identity window. What is typed there is not known here: only how it ended. */
+  private step = (name: string, label: string, whatFor = '', more: object = {}, kind = 'start'): Deed => ({ name, label, whatFor, kind, run: async () => {
+    const how = sure(await this.bridge.step({ kind: name, ...more }));
+    if (how === 'failed') throw new Error('It did not work. The window said why, and you can try again');
+    return how === 'cancelled' ? 'Stopped: nothing was changed' : undefined;
+  } });
+  private identity(): Thing {
+    const { person: p, phase } = this.now;
+    const master = p?.holdsMaster;
+    const deeds = !p || p.blocked ? [] : !p.did ? [
+      this.step('create', p.pending ? 'Finish making your identity' : 'Make a new identity', 'Twelve words are shown once, to write on paper. No email address and no account'),
+      this.step('show-code', 'Link this computer', 'You have an identity on another device: it scans a code from here'),
+      this.step('restore', 'Bring one back', 'With the twelve words you wrote down'),
+    ] : [
+      ...(p.masterWaiting ? [this.step('take-master', 'Take the master key that was sent here')] : []),
+      ...(p.unsent ? [this.step('retry-send', 'Send the master key again')] : []),
+      ...(master ? [this.step('scan-device', 'Link another device'), this.step('add-device', 'Link a server, with an address'), this.step('add-bot', 'Link a bot'), this.step('rotate-master', 'Replace the master key'), this.step('remove-master', 'Remove the master key from here', '', {}, 'delete')] : [this.step('ask-master', 'Ask another device for the master key')]),
+    ];
+    return {
+      name: 'Identity', label: 'Your identity', oneLabel: 'identity', section: 'You', one: true, whatFor: 'Who you are on all your devices. Its words and keys are shown and typed in a window of its own, and never on this page',
+      fields: [{ name: 'state', label: 'state' }, { name: 'did', label: 'address', whatFor: 'The same on all your devices' }, { name: 'master', label: 'master key', whatFor: 'It links and removes your devices' }, { name: 'warning', label: 'to know' }],
+      why: phase !== 'running' ? 'It is known when the node runs' : undefined,
+      all: phase === 'running' && p ? [{ id: '-', title: 'Your identity', deeds, values: {
+        state: p.did ? 'made' : p.blocked ? 'not possible now' : p.pending ? 'begun and not finished' : 'none yet: this computer speaks only for itself', did: p.did ?? undefined,
+        master: p.did ? (master ? 'kept here, sealed with your passphrase' : 'on another device') : undefined,
+        warning: p.blocked ?? (p.encMismatch ? 'This computer lost the key that opens what your other devices send it. Lock it out from another device, and link it again' : undefined),
+      } }] : undefined,
+    };
+  }
+  private devices(): Thing {
+    const p = this.now.person;
+    return { name: 'Device', label: 'Your devices', oneLabel: 'device', section: 'You', whatFor: 'Everything that acts as you. Each has a key of its own', fields: [{ name: 'key', label: 'number' }, { name: 'kind', label: 'kind' }, { name: 'master', label: 'master key' }],
+      all: (p?.devices ?? []).map((d): One => ({ id: d.keyId, title: d.name || d.keyId, values: { key: d.keyId, kind: typeof d.kind === 'string' ? d.kind : undefined, master: d.holdsMaster === true ? 'has it' : d.holdsMaster === 'offered' ? 'was sent to it' : 'has it not' }, deeds: p?.holdsMaster ? [
+        this.step('rename', 'Give it another name', '', { keyId: d.keyId }), this.step('unlink', 'Remove it', 'It signs nothing new. What it did stays yours', { keyId: d.keyId }, 'delete'), this.step('revoke', 'It is lost or stolen', 'What it does from a time you choose is not trusted', { keyId: d.keyId }, 'delete')] : [] })) };
+  }
+  private requests(): Thing {
+    return { name: 'Request', label: 'Your devices ask', oneLabel: 'question', section: 'You', urgent: 'Another device of yours asks for something', whatFor: 'What another device of yours wants from this one', fields: [{ name: 'kind', label: 'what' }, { name: 'code', label: 'code', whatFor: 'The other device shows the same' }],
+      all: (this.now.person?.requests ?? []).map((r) => ({ id: r.id, title: r.device || r.keyId || 'a device', values: { kind: r.kind, code: r.code }, deeds: [this.step('answer-request', 'Answer it', '', { id: r.id })] })) };
+  }
+  private copies(): Thing {
+    const secret: Param = { name: 'password', label: 'Password for this copy', type: 'string', secret: true, whatFor: 'At least 12 characters. Without it nobody can open the copy, and nobody can tell you what it was' };
+    const day = new Date().toISOString().slice(0, 10);
+    return { name: 'Copy', label: 'Copies', oneLabel: 'copy', whatFor: 'A copy of everything of this app: your agent with its keys, your spaces, your settings. Without the models, which can be downloaded again', one: true, fields: [{ name: 'about', label: 'what it is' }],
+      all: [{ id: '-', title: 'Copies', values: { about: 'One file, sealed with a password. It is the only way to have this agent on another computer, or again after the disk broke' }, deeds: [
+        { name: 'save', label: 'Save a copy of everything', params: [{ name: 'file', label: 'Where', type: 'file', file: `coasys-browser-${day}.copy` }, secret], run: async (v) => (sure(await this.bridge.saveCopy(String(v.file), String(v.password))), `Saved: ${String(v.file)}`) },
+        { name: 'bring', label: 'Bring a copy back', params: [{ name: 'file', label: 'Which file', type: 'file', file: 'open' }, { ...secret, whatFor: 'The one it was saved with' }], confirm: 'Put this copy in the place of what is here now? This app starts again with it. What is here now is kept in a folder beside.', run: async (v) => void sure(await this.bridge.bringCopy(String(v.file), String(v.password))) },
+        { name: 'logs', label: 'Save the logs', whatFor: 'To give to somebody who looks for a fault', params: [{ name: 'file', label: 'Where', type: 'file', file: `coasys-browser-logs-${day}.tar.gz` }], run: async (v) => (sure(await this.bridge.saveLogs(String(v.file))), `Saved: ${String(v.file)}. Names of spaces and addresses can stand in them`) },
+      ] }] };
+  }
+  things = (): Thing[] => [this.identity(), ...(this.now.person?.did ? [this.devices()] : []), ...(this.now.person?.requests?.length ? [this.requests()] : []), this.copies()];
+  steps = (): Step[] => [
+    { name: 'who', label: 'Who are you?', whatFor: 'An identity is yours on all your devices, and lets others find you again. You can also begin without one, and make it later.', at: 'machine|Identity/-', deeds: ['create', 'show-code', 'restore', 'take-master'], done: 'did', skip: 'Begin without one' },
+    { name: 'name', label: 'What shall others call you?', whatFor: 'Your name and picture are shown beside what you write in shared spaces. Both can be changed at any time.', at: '|Profile/-', done: 'name', skip: 'Later' },
+    { name: 'ai', label: 'An AI of your own?', whatFor: 'A model can run on this computer: what you write to it stays here. Nothing is downloaded before you press the button.', at: '|LocalAi/-', deeds: ['install', 'cancel', 'start'], done: 'state', when: ['running', 'stopped', 'downloading', 'starting'], skip: 'Not now' },
+  ];
   lines(many: number): string[] {
     if (Date.now() - this.read > AGAIN) {
       this.read = Date.now();

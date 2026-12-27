@@ -11,8 +11,10 @@ import path from 'node:path';
 import { keep } from './folder.js';
 import { ask } from './line.js';
 import { openExecutorLog } from './we/executorLog.js';
-import { afterExecutorExit, crashBackoff, EXIT, outputClosed, outputTail, stopChild, waitForExecutorReady } from './we/executorProcess.js';
+import { afterExecutorExit, crashBackoff, custodyCredentialLine, EXIT, outputClosed, outputTail, stopChild, waitForExecutorReady } from './we/executorProcess.js';
+import { startCustody, superviseCustody } from './we/custodySidecar.js';
 import { executorSpawnEnv } from './we/ipcSender.js';
+import { opened, room } from './care.js';
 
 const free = (port) => new Promise((ok) => {
   const s = net.createServer();
@@ -47,10 +49,12 @@ export class Node {
   #timer;
   #busy = Promise.resolve();
   #over = false;
+  /** The keeper of the person's master key, beside the node while it runs (We's `custodySidecar.js`). */
+  #custody;
 
   /** `secret()` answers the passphrase, `tell` is called with every new state. */
-  constructor({ folder, bin, universe, secret, tell, holochain = true }) {
-    Object.assign(this, { folder, bin, universe, secret, tell, holochain });
+  constructor({ folder, bin, keeper, version, universe, secret, tell, holochain = true, extra = {} }) {
+    Object.assign(this, { folder, bin, keeper, executor: version, universe, secret, tell, holochain, extra });
   }
   #set(phase, words = '', lines = []) {
     this.state = { ...this.state, phase, words, lines };
@@ -68,6 +72,7 @@ export class Node {
     clearTimeout(this.#timer);
     const proc = this.#proc;
     this.#proc = undefined;
+    await this.#letGo();
     if (proc) {
       this.#set('stopping');
       await stopChild(proc);
@@ -81,8 +86,34 @@ export class Node {
   async end() {
     this.#over = true;
     clearTimeout(this.#timer);
-    if (this.#proc) await stopChild(this.#proc);
+    const proc = this.#proc;
+    this.#proc = undefined;
+    await this.#letGo();
+    if (proc) await stopChild(proc);
     await this.stop();
+  }
+
+  /** The keeper, while it answers. */
+  custody = () => this.#custody?.current() ?? null;
+  async #letGo() {
+    const had = this.#custody;
+    this.#custody = undefined;
+    this.onKeeper?.(false);
+    await had?.stop();
+  }
+  /**
+   * It gets a folder of its own, and no way to the keyring: We's development app keeps its keys there under the same
+   * names. So a master key is always in a file here, sealed with the passphrase the person chose for it.
+   */
+  #keep(port, credential) {
+    if (!existsSync(this.keeper)) return;
+    const log = this.#log;
+    const baseEnv = { ...cleanEnv(), DBUS_SESSION_BUS_ADDRESS: 'disabled:' };
+    this.#custody = superviseCustody({
+      log: (l) => log?.host('warn', l),
+      start: ({ onExit }) => startCustody({ binary: this.keeper, executorPort: port, universe: this.universe, credential, baseEnv, dir: this.folder.custody, log: (l) => log?.host('info', l), onExit }),
+    });
+    this.onKeeper?.(true);
   }
 
   async #start() {
@@ -93,10 +124,13 @@ export class Node {
     this.#log = openExecutorLog(logs);
     this.#tail = outputTail(40);
     this.state.first = !existsSync(path.join(data, 'mainnet_seed.seed'));
-    this.#set('starting', this.state.first ? 'Making a place for your node' : 'Starting your node');
+    this.#set('starting', this.state.first ? 'Making a place for your node. The first time this can take a minute' : 'Starting your node');
     try {
+      room(this.folder.root);
+      const over = opened(this.folder, this.executor);
       const { passphrase } = this.secret();
-      const env = cleanEnv();
+      const env = { ...cleanEnv(), ...this.extra };
+      if (over) this.#log?.host('info', over);
       if (this.state.first) {
         const init = spawnSync(this.bin, ['init', '--data-path', data, '--universe', this.universe], { env, encoding: 'utf8', maxBuffer: 1 << 24 });
         for (const out of [init.stdout, init.stderr]) if (out) this.#log?.write(out), this.#tail.push(out);
@@ -126,10 +160,12 @@ export class Node {
       }
       if (!(await ask(this.access, 'agent.status')).isUnlocked) throw new Error('Your agent could not be unlocked');
       this.version = await ask(this.access, 'runtime.info').catch(() => undefined);
+      this.#keep(new URL(this.access.url).port, this.keeperKey);
       this.#set('running');
     } catch (e) {
       const proc = this.#proc;
       this.#proc = undefined;
+      await this.#letGo();
       if (proc) await stopChild(proc);
       this.#set('failed', e.message, this.#tail.lines());
       throw e;
@@ -139,22 +175,26 @@ export class Node {
   /** Nothing when it answers, or the code it ended with before. */
   async #run(port, env) {
     // Another one for every start. It is in the environment, which only this user can read, and not in the command line.
+    this.keeperKey = randomBytes(32).toString('hex');
     this.access = { url: `http://127.0.0.1:${port}`, token: randomBytes(32).toString('hex') };
     this.tell(this.state);
     const { data, config, logs } = this.folder;
-    const args = ['run', '--port', String(port), '--localhost', 'true', '--app-data-path', data, '--universe', this.universe, '--config', config, '--log-dir', path.join(logs, 'node'), '--watch-stdin', 'true', '--run-dapp-server', 'false', ...(this.holochain ? ['--connect-holochain', 'true'] : ['--run-holochain', 'false'])];
+    const args = ['run', '--port', String(port), '--localhost', 'true', '--app-data-path', data, '--universe', this.universe, '--config', config, '--log-dir', path.join(logs, 'node'), '--watch-stdin', 'true', '--custody-channel', 'true', '--run-dapp-server', 'false', ...(this.holochain ? ['--connect-holochain', 'true'] : ['--run-holochain', 'false'])];
     const proc = (this.#proc = spawn(this.bin, args, { detached: true, stdio: ['pipe', 'pipe', 'pipe'], env: executorSpawnEnv(env, this.access.token), cwd: this.folder.root }));
     const at = Date.now();
     const [log, tail, done] = [this.#log, this.#tail, outputClosed(proc)];
     proc.stdin.on('error', () => {});
+    proc.stdin.write(custodyCredentialLine(this.keeperKey, this.access.token));
     for (const out of [proc.stdout, proc.stderr]) out.on('data', (d) => (log?.write(d), tail.push(d)));
     let failed;
     proc.on('error', (e) => (failed = e));
     let up = false;
     proc.on('exit', (code, signal) => {
       const next = afterExecutorExit({ current: this.#proc === proc, quitting: false, appUp: up, startedAt: at, code, signal }, this.#backoff);
+      if (signal) log?.host('warn', `the node's process ended with ${signal}`);
       if (['stopped', 'leave'].includes(next.action)) return;
       this.#proc = undefined;
+      void this.#letGo();
       void done().then(() => {
         const again = next.action === 'restart';
         const words = code === EXIT.RESTART ? 'It starts again, as it was asked to' : next.action === 'done' ? 'Something stopped the node' : `${ended(code, this.folder, signal)}${again ? ' It is started again.' : ''}`;
@@ -164,7 +204,7 @@ export class Node {
     });
     const gone = () => failed || proc.exitCode !== null || proc.signalCode !== null;
     try {
-      await waitForExecutorReady(port, { gone, interval: 100 });
+      await waitForExecutorReady(port, { gone, interval: 100, timeoutMs: this.state.first ? 600_000 : 120_000 });
       up = true;
       return undefined;
     } catch (e) {

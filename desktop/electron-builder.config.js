@@ -6,7 +6,7 @@ export default {
   publish: null,
   npmRebuild: false,
   files: ['electron/**/*', 'executor.json', 'package.json', '!node_modules'],
-  extraResources: [{ from: '../web/dist', to: 'page' }, { from: '.executor/ad4m-executor', to: 'ad4m-executor' }, { from: 'build/icon.png', to: 'icon.png' }, { from: '../NOTICE.md', to: 'NOTICE.md' }],
+  extraResources: [{ from: '../web/dist', to: 'page' }, { from: '.identity', to: 'identity' }, { from: '.executor/ad4m-executor', to: 'ad4m-executor' }, { from: '.executor/ad4m-custody', to: 'ad4m-custody' }, { from: 'build/icon.png', to: 'icon.png' }, { from: '../NOTICE.md', to: 'NOTICE.md' }],
   electronLanguages: ['en-US', 'de'],
   icon: 'build/icon.png',
   artifactName: 'Coasys-Browser-${version}-x86_64.${ext}',

@@ -10,4 +10,14 @@ contextBridge.exposeInMainWorld('coasysHost', {
   stop: () => ipcRenderer.invoke('stop'),
   restart: () => ipcRenderer.invoke('restart'),
   openFolder: () => ipcRenderer.invoke('folder'),
+  /** The person: reads again what is public of them, and opens the identity window on a step. How it ended comes back, and nothing of what was in it. */
+  person: () => ipcRenderer.invoke('person'),
+  step: (step) => ipcRenderer.invoke('step', step),
+  /** The person chooses a file in the window of the system: `open` or `save`. */
+  file: (how, name) => ipcRenderer.invoke('file', how, name),
+  saveLogs: (file) => ipcRenderer.invoke('save-logs', file),
+  saveCopy: (file, password) => ipcRenderer.invoke('save-copy', file, password),
+  bringCopy: (file, password) => ipcRenderer.invoke('bring-copy', file, password),
+  /** What is going on in the page that quitting would cut off. */
+  holding: (what) => ipcRenderer.invoke('holding', what),
 });

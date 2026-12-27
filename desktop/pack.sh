@@ -9,6 +9,8 @@ cd desktop
 pnpm install --silent --ignore-workspace
 [ -e node_modules/electron/dist/electron ] || node node_modules/electron/install.js
 node scripts/executor.mjs
+node scripts/keeper.mjs
+../web/node_modules/.bin/vite build -c vite.identity.config.mjs --logLevel error
 rm -rf out
 node node_modules/electron-builder/cli.js --config electron-builder.config.js --linux AppImage
 ls -l out/*.AppImage

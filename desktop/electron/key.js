@@ -20,7 +20,12 @@ const sealed = (safe) => safe.isEncryptionAvailable() && !(process.platform === 
 export function passphrase(file, safe) {
   if (existsSync(file)) {
     const had = JSON.parse(readFileSync(file, 'utf8'));
-    if (had.how === 'file') return { passphrase: had.value, how: 'file' };
+    if (had.how === 'file') {
+      // From a copy, or from before there was a keyring: sealed as soon as there is one.
+      if (!sealed(safe)) return { passphrase: had.value, how: 'file' };
+      keep(file, { how: 'keyring', value: safe.encryptString(had.value).toString('base64') });
+      return { passphrase: had.value, how: 'keyring' };
+    }
     if (!sealed(safe)) throw new Error('The passphrase of your agent is sealed with the keyring of this system, and the keyring does not answer. Unlock it and try again.');
     try {
       return { passphrase: safe.decryptString(Buffer.from(had.value, 'base64')), how: 'keyring' };

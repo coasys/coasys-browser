@@ -82,7 +82,8 @@ export class Sheet {
     const now = JSON.stringify([name, tree, [...this.plain], this.words, this.world.pending]);
     // Only the lines are others: nothing else is drawn again.
     if (now !== this.drawn) {
-      const growing = JSON.stringify([name, strip(tree), [...this.plain], this.words, this.world.pending]);
+      // A view of its own follows by itself: only what can be done under it, and how that went, is drawn again.
+      const growing = JSON.stringify([name, this.view?.key === name ? tree[3].map((r) => (r[0] === 'RECORD' ? [part(r, 'CAN'), part(r, 'LAST')] : 0)) : strip(tree), [...this.plain], this.words, this.world.pending]);
       if (growing !== this.last) this.draw(source, name, tree);
       this.last = growing;
       this.drawn = now;
@@ -153,16 +154,17 @@ export class Sheet {
     if (why) out.push(el('p', why === 'loading' ? 'for' : 'note', why === 'loading' ? 'loading' : `${why}.`));
     if (view && records.length && !this.plain.has(name)) {
       const box = el('div', 'own');
-      out.push(box, this.deeds(`${source}|${coded(String(records[0][1]))}`));
+      out.push(box, this.deeds(`${source}|${coded(String(records[0][1]))}`), ...this.said(records[0]));
       this.show(out);
       this.view = { key: name, el: box, it: this.host.mount(view, source, String(records[0][1]), box) };
+      this.last = '';
       return;
     }
     const one = this.world.about(source, '')?.inside.find((i) => i.name === name)?.one;
     if (d.kind !== 'GROUP') out.push(...this.thing(`${source}|${coded(name)}`));
     else if (one) for (const r of records) out.push(...this.thing(`${source}|${coded(String(r[1]))}`));
     else {
-      out.push(this.deeds(`${source}|${coded(name)}`));
+      out.push(this.deeds(`${source}|${coded(name)}`), ...this.said(tree));
       for (const r of records) {
         const box = el('details', 'thing');
         box.append(el('summary', '', clip(titleOf(r), 120)));
@@ -273,7 +275,16 @@ export class Sheet {
         out.push(el('span', 'what', f.label), l.el);
       }
     }
-    return [...out, this.deeds(id)];
+    const it = this.world.at(id)?.tree;
+    return [...out, this.deeds(id), ...(it ? this.said(it) : [])];
+  }
+  /** What came of the last thing that was done here, when it has words. */
+  private said(t: Tree): Node[] {
+    const result = part(t, 'LAST') && textOf(part(t, 'LAST')!, 'RESULT');
+    if (!result) return [];
+    const p = el('p', 'result', result);
+    p.setAttribute('role', 'status');
+    return [p];
   }
   /** Every action as a button. What it needs is asked for under it, and what it says it wants to be asked. */
   private deeds(id: string): HTMLElement {

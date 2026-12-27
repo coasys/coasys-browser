@@ -25,16 +25,17 @@ export function gate(host: Host): HTMLElement {
   const quietly = (f: () => Promise<void>) => () => void f().catch(() => {});
   const look = (): void => {
     const { phase, words, lines, first, facts } = host.now;
-    const now = JSON.stringify([phase, words, lines, facts.key, been]);
+    const now = JSON.stringify([phase, words, lines, facts.key, been, host.now.note]);
     if (now === shown) return;
     shown = now;
     // Said until it was read once: at the start it is there for a second only.
-    const note = phase === 'running' && facts.key === 'file' && !localStorage.getItem(READ);
-    box.hidden = phase === 'running' && !note;
+    const note = phase === 'running' && !host.now.note && facts.key === 'file' && !localStorage.getItem(READ);
+    box.hidden = phase === 'running' && !note && !host.now.note;
     if (phase === 'running') been = true;
     const whole = phase === 'failed' || (!been && phase !== 'running');
     box.dataset.whole = String(whole);
-    if (note) box.replaceChildren(el('span', '', NOTE), press('Got it', () => (localStorage.setItem(READ, 'yes'), (shown = ''), look())));
+    if (phase === 'running' && host.now.note) box.replaceChildren(el('span', '', host.now.note), press('Open its folder', host.openFolder));
+    else if (note) box.replaceChildren(el('span', '', NOTE), press('Got it', () => (localStorage.setItem(READ, 'yes'), (shown = ''), look())));
     else if (phase === 'failed') {
       const log = el('pre', '', lines.join('\n'));
       box.replaceChildren(el('h1', '', been ? 'Your node stopped' : 'Your node did not start'), el('p', '', words), ...(lines.length ? [el('p', 'for', 'The last it said:'), log] : []), press('Try again', quietly(host.start)), press('Open its folder', host.openFolder));

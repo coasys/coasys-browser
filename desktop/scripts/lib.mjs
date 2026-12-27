@@ -59,3 +59,38 @@ export const rpc = (page, type, params = {}) => page.evaluate(async ([type, para
     ws.onmessage = (m) => { const f = JSON.parse(m.data); if (f.id === 'check') ws.close(), f.error ? no(new Error(f.error.message)) : ok(f.result); };
   });
 }, [type, params]);
+/** The window of the identity, walked through as a person does. `words` are given for bringing one back; answers the words and how it ended. */
+export async function ceremony(app, page, act, { words, phrase = 'a long passphrase of mine', shot = async () => {} } = {}) {
+  const [box] = await Promise.all([app.waitForEvent('window', { timeout: 15_000 }), page.locator(`[data-act="${act}"]`).first().click()]);
+  const seen = [];
+  let last = '';
+  for (const end = Date.now() + 90_000; Date.now() < end && !box.isClosed(); await new Promise((r) => setTimeout(r, 150))) {
+    try {
+      const busy = await box.locator('button:disabled').count() && !(await box.locator('input[type=checkbox]:not(:checked)').count());
+      const text = await box.locator('body').innerText();
+      if (busy || !text.trim() || text === last) continue;
+      last = text;
+      seen.push(text.split('\n').filter((l) => l.trim() && l !== 'Coasys Browser')[0]);
+      await shot(box, seen.length);
+      const [plain, secret] = [box.locator('input[type=text]'), box.locator('input[type=password]')];
+      const go = (name) => box.locator('button', { hasText: name }).first().click();
+      const shown = await box.locator('div.word').allInnerTexts();
+      if (shown.length === 12) { words = shown.map((w) => w.replace(/^\s*\d+\s*/, '').trim()); await box.locator('input[type=checkbox]').check(); await go('Continue'); }
+      else if ((await plain.count()) === 12) { for (let i = 0; i < 12; i++) await plain.nth(i).fill(words[i]); await box.locator('button.primary').first().click(); }
+      else if ((await plain.count()) === 2 && /Word \d+/.test(text)) { const l = (await box.locator('label').allInnerTexts()).map((t) => Number(/\d+/.exec(t)[0])); for (const i of [0, 1]) await plain.nth(i).fill(words[l[i] - 1]); await go('Confirm'); }
+      else if (await secret.count()) { for (let i = 0; i < (await secret.count()); i++) await secret.nth(i).fill(phrase); await box.locator('button.primary').first().click(); }
+      else await box.locator('button.primary').first().click({ timeout: 2000 });
+    } catch (e) {
+      if (box.isClosed()) break;
+      if (!/Timeout|closed|detached/.test(e.message)) throw e;
+    }
+  }
+  return { words, seen };
+}
+/** What the window of the system would answer, when a file is chosen or a question is asked. */
+export const answers = (app, given) => app.evaluate(({ dialog }, given) => {
+  globalThis.asked = [];
+  dialog.showSaveDialog = async () => ({ filePath: given.save });
+  dialog.showOpenDialog = async () => ({ filePaths: given.open ? [given.open] : [] });
+  dialog.showMessageBox = async (...a) => (globalThis.asked.push(a.at(-1).detail ?? ''), { response: given.button ?? 0 });
+}, given);

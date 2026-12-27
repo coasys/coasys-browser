@@ -53,9 +53,16 @@ export class Rpc {
     };
   }
 
-  async call(type: string, params: Record<string, unknown> = {}): Promise<unknown> {
-    await this.ready;
+  call(type: string, params: Record<string, unknown> = {}): Promise<unknown> {
+    return this.begin(type, params).answer;
+  }
+  /** The same with the id it goes under, for who may want to stop it. */
+  begin(type: string, params: Record<string, unknown> = {}): { id: string; answer: Promise<unknown> } {
     const id = `n${++this.next}`;
+    return { id, answer: this.ask(id, type, params) };
+  }
+  private async ask(id: string, type: string, params: Record<string, unknown>): Promise<unknown> {
+    await this.ready;
     this.sent[type] = (this.sent[type] ?? 0) + 1;
     return new Promise((ok, no) => {
       if (this.ws.readyState !== WebSocket.OPEN) return no({ code: 0, message: 'The connection is closed at the moment' });

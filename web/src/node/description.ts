@@ -8,7 +8,13 @@
 import said from './description.json';
 
 export interface ActionMeta {
+  /** Whose guard says who may do it: the call itself, or the one that counts of several (`by`). */
   method: string;
+  /** It takes several calls: its name in `own.ts`. What it asks for then stands in `params`. */
+  by?: string;
+  params?: { name: string; type: string; label: string; whatFor?: string; optional?: boolean; many?: boolean; secret?: boolean; oneOf?: { value: string; label: string }[]; now?: string; /** Of a file: whether it is read or written, and what it is called then. */ file?: string }[];
+  /** Params that are always the same. */
+  fixed?: Record<string, unknown>;
   label: string;
   /** create | edit | delete | start, as in `/CAN`. */
   kind: string;
@@ -44,7 +50,8 @@ export interface ActionMeta {
   refusals?: string;
 }
 /** A field as the node describes it. `hand` names the parts nobody could read from the executor. */
-export interface FieldMeta { type?: string; oneOf?: string[]; whatFor?: string; label?: string; restart?: boolean; machine?: boolean; secret?: boolean; section?: string; hand?: string[] }
+/** A setting that is a part of one the executor has whole is called by its way in it, `log_config.rust_executor`; `base` is what is around it when there is nothing. */
+export interface FieldMeta { base?: Record<string, unknown>;  type?: string; oneOf?: string[]; whatFor?: string; label?: string; restart?: boolean; machine?: boolean; secret?: boolean; section?: string; hand?: string[] }
 export interface NounMeta {
   label: string;
   /** One of them. */
@@ -67,8 +74,11 @@ export interface NounMeta {
   lazy?: boolean;
   /** It is asked for again when somebody looks and it is older than this, in ms. */
   fresh?: number;
-  /** The call that lists them, or answers the one there is. */
+  /** The call that lists them, or answers the one there is. With `by` it is the one whose guard counts, and `own.ts` reads. */
   read: string;
+  by?: string;
+  /** Somebody waits for an answer: the browser says so wherever one is. */
+  urgent?: string;
   /** There is one, not a list. */
   one?: boolean;
   /** Where in the answer the fields are, and where it lists all there can be, each with who may write it. */

@@ -524,6 +524,10 @@ export class Levels {
     const said = (a: Offered) => (a.needs > 1 ? `${a.label} · ${a.have} of ${a.needs}` : a.label);
     return acts.length ? { id, note: this.rimNote(id), acts: acts.map((a) => ({ ...this.asking(`${id}/!${a.name}`, source, address, a, a.params), title: said(a), danger: a.kind === 'delete' || Boolean(a.confirm) })) } : undefined;
   }
+  /** Where somebody waits for an answer, in the node or beneath it: what to say, and which page has it. */
+  waits(): { say: string; source: string; name: string }[] {
+    return [...(this.beside.length ? [this.beside[0]] : []), ...(this.setting.beneath ?? [])].flatMap((source) => (this.about(source, '')?.inside ?? []).filter((i) => i.urgent).filter((i) => Number(part(this.port.open(source, i.name) ?? HEAD, 'COUNT')?.[1] ?? 0) > 0).map((i) => ({ say: i.urgent, source, name: i.name })));
+  }
   /** What was sent and is not answered yet, or was refused: a page that shows it draws again when that is another. */
   get pending(): string {
     return JSON.stringify([...this.sent]);

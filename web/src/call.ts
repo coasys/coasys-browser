@@ -46,6 +46,10 @@ export class Calls {
   readonly el = document.createElement('div');
   private tiles = new Tiles();
   private in?: In;
+  /** Whether somebody is in a call now. */
+  get on(): boolean {
+    return Boolean(this.in);
+  }
   private starting = false;
   /** A start nobody knows the end of, by its place: tried again it is the same call, and not a second one. */
   private unsure = new Map<string, string>();

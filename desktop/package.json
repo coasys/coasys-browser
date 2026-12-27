@@ -1,6 +1,6 @@
 {
   "name": "coasys-browser",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A zoomable browser for Coasys spaces, with an AD4M node of its own",
   "author": "Coasys <hello@coasys.org>",
   "private": true,

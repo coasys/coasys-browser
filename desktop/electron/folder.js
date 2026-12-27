@@ -38,7 +38,7 @@ export function ownFolder(universe, home = homedir()) {
   if (said.app !== 'coasys-browser') throw no('was made by something else');
   if (said.universe !== universe) throw no(`is for the universe "${said.universe}", and this start is for "${universe}"`);
   const at = (...p) => path.join(root, ...p);
-  return { root, data: at('node'), config: at('node-settings.json'), logs: at('logs'), key: at('key.json'), port: at('port'), window: at('window'), ai: at('local-ai') };
+  return { made: said, root, data: at('node'), config: at('node-settings.json'), logs: at('logs'), key: at('key.json'), port: at('port'), window: at('window'), ai: at('local-ai'), custody: at('custody'), mark };
 }
 
 /** Written whole or not at all, for nobody else to read. */

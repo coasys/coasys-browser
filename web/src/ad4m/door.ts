@@ -195,9 +195,11 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     $('dialog p').textContent = 'This browser is connected to the node it carries. How that is doing stands behind the gear, under This machine.';
     let had = '';
     const follow = () => {
-      const { phase, access } = host.now;
-      if (phase !== 'running' || !access || access.token === had) return;
-      had = access.token;
+      const { phase, access, person } = host.now;
+      // Who somebody is can become another while the node runs: everything is asked again then.
+      const key = `${access?.token} ${person?.did ?? ''}`;
+      if (phase !== 'running' || !access || key === had) return;
+      had = key;
       void run('Connecting…', () => join(access.url, access.token)).then(() => spaces || dialog.showModal());
     };
     host.changed(follow);

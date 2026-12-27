@@ -10,18 +10,24 @@ import path from 'node:path';
 
 import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, protocol, safeStorage, session, shell } from 'electron';
 
+import { freeAt, LITTLE, size } from './care.js';
+import { bring, logs as saveLogs, save } from './copy.js';
 import { ownFolder } from './folder.js';
+import { ask } from './line.js';
 import { keyringOnBus, passphrase } from './key.js';
 import { Node } from './node.js';
+import { createIdentity, IDENTITY_PAGE, IDENTITY_SCHEME, identityFile, isIdentityPage } from './we/identityWindow.js';
 import { handleFromWindow } from './we/ipcSender.js';
 
 const HERE = import.meta.dirname;
 const packed = (name, else_) => (app.isPackaged ? path.join(process.resourcesPath, name) : path.join(HERE, '..', else_));
 const PAGE = packed('page', '../web/dist');
 const EXECUTOR = packed('ad4m-executor', '.executor/ad4m-executor');
-const { commit } = JSON.parse(readFileSync(path.join(HERE, '..', 'executor.json'), 'utf8'));
+const { commit, version } = JSON.parse(readFileSync(path.join(HERE, '..', 'executor.json'), 'utf8'));
 /** Where neighbourhoods are looked for. `local` is for tests: nothing leaves the machine. */
 const UNIVERSE = process.env.COASYS_BROWSER_UNIVERSE === 'local' ? 'local' : 'development';
+/** For checks: an identity store on this machine. Only in the universe `local`. */
+const extra = UNIVERSE === 'local' && process.env.COASYS_BROWSER_STORE ? { AD4M_IDENTITY_STORE_URL: process.env.COASYS_BROWSER_STORE.split(' ')[0], AD4M_IDENTITY_STORE_KEYS: process.env.COASYS_BROWSER_STORE.split(' ')[1] } : {};
 const ORIGIN = 'coasys-browser://app';
 const ours = (url) => url === ORIGIN || url.startsWith(`${ORIGIN}/`);
 
@@ -37,20 +43,77 @@ app.setName('Coasys Browser');
 app.setPath('userData', folder.window);
 app.setPath('sessionData', folder.window);
 if (process.platform === 'linux' && !app.commandLine.hasSwitch('password-store') && keyringOnBus()) app.commandLine.appendSwitch('password-store', 'gnome-libsecret');
-protocol.registerSchemesAsPrivileged([{ scheme: 'coasys-browser', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: 'coasys-browser', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }, { scheme: IDENTITY_SCHEME, privileges: { standard: true, secure: true } }]);
 if (!app.requestSingleInstanceLock()) app.exit(0);
 
 let win;
 let how = '';
 const node = new Node({
-  folder, bin: EXECUTOR, universe: UNIVERSE,
+  folder, bin: EXECUTOR, keeper: packed('ad4m-custody', '.executor/ad4m-custody'), version, universe: UNIVERSE, extra,
   secret: () => { const p = passphrase(folder.key, safeStorage); how = p.how; return p; },
-  tell: () => win && !win.isDestroyed() && win.webContents.send('state', state()),
+  tell: () => tell(),
 });
+const tell = () => win && !win.isDestroyed() && win.webContents.send('state', state());
 const state = () => ({
-  ...node.state, access: node.access,
+  ...node.state, access: node.access, person, note: low,
   facts: { browser: app.getVersion(), executor: node.version?.ad4mExecutorVersion ?? '', commit, universe: UNIVERSE, folder: folder.root, key: how },
 });
+
+// ---- the person: what the keeper of the master key says in public, and its window ----
+
+/** `null` while it is not known. No word, passphrase or key is ever in it. */
+let person = null;
+const identity = createIdentity({ custody: node.custody, openWindow: identityWindow });
+async function look() {
+  try {
+    person = await identity.publicState();
+    // The key of an identity this computer left: deleted once the log says that it left.
+    if (person.masterLeft) await identity.forgetUnlinked().catch(() => {}), (person = await identity.publicState());
+  } catch {
+    person = null;
+  }
+  tell();
+}
+node.onKeeper = (on) => { if (on) return void look(); identity.window()?.destroy(); person = null; };
+
+let quietSession;
+/** Its own session in memory, its own scheme and preload. Nothing of the browser is in it, and nothing in it goes to the browser. */
+function identityWindow({ onClosed }) {
+  if (!quietSession) {
+    quietSession = session.fromPartition('identity');
+    const dir = packed('identity', '.identity');
+    quietSession.protocol.handle(IDENTITY_SCHEME, async (request) => {
+      const file = identityFile(request.url, dir);
+      const body = file && (await readFile(file).catch(() => null));
+      return body ? new Response(body, { headers: { 'Content-Type': TYPES[path.extname(file).slice(1)] ?? 'application/octet-stream', 'X-Content-Type-Options': 'nosniff' } }) : new Response('Not found', { status: 404 });
+    });
+    const may = (what) => what === 'clipboard-sanitized-write';
+    quietSession.setPermissionRequestHandler((_c, what, answer) => answer(may(what)));
+    quietSession.setPermissionCheckHandler((_c, what) => may(what));
+  }
+  const box = new BrowserWindow({
+    title: 'Coasys Browser: your identity', icon: packed('icon.png', 'build/icon.png'), width: 520, height: 720, center: true, parent: win, backgroundColor: '#f5f1e4',
+    webPreferences: { preload: path.join(HERE, 'we', 'identityPreload.cjs'), session: quietSession, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, spellcheck: false, devTools: !app.isPackaged },
+  });
+  box.removeMenu();
+  box.on('page-title-updated', (e) => e.preventDefault());
+  const stay = (e) => isIdentityPage(e.url) || e.preventDefault();
+  box.webContents.on('will-navigate', stay);
+  box.webContents.on('will-redirect', stay);
+  box.webContents.on('will-attach-webview', (e) => e.preventDefault());
+  box.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  box.on('closed', onClosed);
+  void box.loadURL(IDENTITY_PAGE);
+  return box;
+}
+
+/** Said while there is little room on the disk. */
+let low = '';
+const watchRoom = () => {
+  const free = freeAt(folder.root);
+  const now = free < LITTLE ? `The disk is nearly full: ${size(free)} are free. A model can not be downloaded, and the node stops writing when nothing is left.` : '';
+  if (now !== low) (low = now), tell();
+};
 
 // ---- the page ----
 
@@ -114,6 +177,8 @@ function open() {
   page.on('will-redirect', stay);
   page.on('will-attach-webview', (e) => e.preventDefault());
   win.once('ready-to-show', () => win.show());
+  // Closed by hand is the same as quitting, with the same question.
+  win.on('close', (e) => { if (ending || leaving) return; e.preventDefault(); app.quit(); });
   win.on('closed', () => { win = undefined; });
   void win.loadURL(`${ORIGIN}/`);
 }
@@ -129,6 +194,30 @@ answer('start', quietly(node.start));
 answer('stop', quietly(node.stop));
 answer('restart', quietly(node.restart));
 answer('folder', () => shell.openPath(folder.root));
+/** What goes wrong here is said where it was asked for. */
+const told = (f) => async (...args) => { try { return { ok: await f(...args) }; } catch (e) { return { no: String(e.message ?? e) }; } };
+answer('person', () => look());
+answer('step', told(async (step) => { const how = await identity.open(step); await look(); return how; }));
+/** Where something is written to or read from is chosen by the person, in the window of the system. */
+answer('file', async (how, name) => {
+  if (how === 'open') return (await dialog.showOpenDialog(win, { properties: ['openFile'] })).filePaths[0] ?? '';
+  return (await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), path.basename(String(name))) })).filePath ?? '';
+});
+const ownPath = (file) => { const at = path.resolve(String(file ?? '')); if (!path.isAbsolute(String(file ?? '')) || at === folder.root || at.startsWith(folder.root + path.sep)) throw new Error('Choose a place outside the folder of this app'); return at; };
+/** Off while `work` runs, and on again: a folder that is written to can not be copied. */
+const still = async (work) => { const on = node.state.phase === 'running'; await node.stop(); try { return await work(); } finally { if (on) await node.start().catch(() => {}); } };
+answer('save-logs', told((file) => saveLogs(folder.root, ownPath(file))));
+answer('save-copy', told((file, password) => { if (String(password).length < 12) throw new Error('Take a password of at least 12 characters: who has the file and the password is you'); const at = ownPath(file); return still(() => save(folder.root, at, String(password), passphrase(folder.key, safeStorage).passphrase)); }));
+answer('bring-copy', told(async (file, password) => {
+  const at = ownPath(file);
+  await still(() => bring(folder.root, at, String(password)));
+  // The passphrase in it is sealed for another keyring, or stands there as it is: see `key.js`.
+  again();
+}));
+answer('holding', (what) => void (held = String(what ?? '')));
+const again = () => { app.relaunch(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE, args: process.argv.slice(1) } : {}); leaving = true; app.quit(); };
+/** The four calls of the identity window, for that window only. */
+for (const [channel, f] of [['start', () => identity.start()], ['step', (input) => identity.step(input)], ['cancel', () => identity.cancel()], ['finish', () => identity.finish()]]) handleFromWindow(ipcMain, () => identity.window(), isIdentityPage, `identity-flow-${channel}`, (_e, ...args) => f(...args));
 
 // ---- from the first to the last ----
 
@@ -136,15 +225,39 @@ app.on('second-instance', () => win && (win.isMinimized() && win.restore(), win.
 app.whenReady().then(() => {
   Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'editMenu' }, { label: 'View', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'togglefullscreen' }, { type: 'separator' }, { role: 'quit' }] }]));
   open();
+  watchRoom();
+  setInterval(watchRoom, 30_000);
+  // What another device did meanwhile is read when somebody comes back.
+  win.on('focus', () => node.custody() && !identity.window() && void look());
   node.start().catch((e) => console.error(e.message));
 });
 app.on('window-all-closed', () => app.quit());
 let ending = false;
+/** Said yes to, or not to be asked. And what the page says is going on in it. */
+let leaving = false;
+let held = '';
+/** What would be cut off now, in a sentence each. */
+async function goingOn() {
+  const out = held ? [held] : [];
+  if (identity.window()) out.push('The window of your identity is open. The step in it is given up.');
+  if (node.state.phase === 'starting' && node.state.first) out.push('Your agent is being made.');
+  if (node.state.phase === 'running' && (await ask(node.access, 'ai.localStatus', {}, 1500).catch(() => null))?.installing) out.push('A model is being downloaded. What is here already is kept, and the download goes on when you ask for it again.');
+  return out;
+}
 app.on('before-quit', (e) => {
   if (ending) return;
   e.preventDefault();
+  if (!leaving) return void goingOn().then(async (what) => {
+    if (what.length && win && !win.isDestroyed()) {
+      const { response } = await dialog.showMessageBox(win, { type: 'question', message: 'Quit Coasys Browser?', detail: what.join('\n'), buttons: ['Quit', 'Stay'], defaultId: 1, cancelId: 1 });
+      if (response !== 0) return;
+    }
+    leaving = true;
+    app.quit();
+  });
   ending = true;
   win?.hide();
+  identity.window()?.destroy();
   void node.end().catch(() => {}).then(() => app.exit(0));
 });
-for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => app.quit());
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { leaving = true; app.quit(); });

@@ -5,6 +5,197 @@
  "keptBy": "me",
  "keptWhat": "Whoever runs this machine decides",
  "inside": {
+  "Profile": {
+   "label": "Your name and picture",
+   "one_label": "profile",
+   "whatFor": "What others read about you. Whoever knows your address can see it",
+   "section": "You",
+   "read": "agent.get",
+   "by": "profile",
+   "one": true,
+   "live": [
+    "agent-status-changed",
+    "agent-updated"
+   ],
+   "item": {
+    "edit": {
+     "method": "agent.updateProfile",
+     "by": "saveProfile",
+     "label": "Change your profile",
+     "kind": "edit",
+     "params": [
+      {
+       "name": "name",
+       "type": "string",
+       "label": "Name",
+       "optional": true
+      },
+      {
+       "name": "last",
+       "type": "string",
+       "label": "Last name",
+       "optional": true
+      },
+      {
+       "name": "handle",
+       "type": "string",
+       "label": "Short name",
+       "optional": true
+      },
+      {
+       "name": "about",
+       "type": "string",
+       "label": "About you",
+       "optional": true
+      },
+      {
+       "name": "picture",
+       "type": "picture",
+       "label": "Picture",
+       "optional": true
+      }
+     ]
+    }
+   },
+   "fields": {
+    "name": {
+     "type": "string",
+     "whatFor": "What you are called",
+     "label": "name",
+     "hand": [
+      "label",
+      "whatFor",
+      "type"
+     ]
+    },
+    "last": {
+     "type": "string",
+     "label": "last name",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "handle": {
+     "type": "string",
+     "whatFor": "One word others can find you by",
+     "label": "short name",
+     "hand": [
+      "label",
+      "whatFor",
+      "type"
+     ]
+    },
+    "about": {
+     "type": "string",
+     "label": "about you",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "picture": {
+     "type": "picture",
+     "label": "picture",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "did": {
+     "type": "string",
+     "whatFor": "Who you are to others: it does not change with the name",
+     "label": "address",
+     "hand": [
+      "label",
+      "whatFor",
+      "type"
+     ]
+    }
+   }
+  },
+  "Asking": {
+   "label": "Apps that ask",
+   "one_label": "question",
+   "whatFor": "Programs that wait to be let in. Nobody gets in without your yes",
+   "section": "What is here",
+   "read": "agent.getApps",
+   "by": "asking",
+   "id": "requestId",
+   "title": "name",
+   "urgent": "An app asks to be let in",
+   "item": {
+    "permit": {
+     "method": "agent.permitCapability",
+     "by": "permit",
+     "label": "Let it in",
+     "kind": "start",
+     "params": [],
+     "confirm": "Let “{title}” in, with what it wants? It can do this in your name until you take it back.",
+     "guard": "rights"
+    },
+    "refuse": {
+     "method": "agent.permitCapability",
+     "by": "refuse",
+     "label": "No",
+     "kind": "delete",
+     "params": [],
+     "guard": "rights"
+    }
+   },
+   "fields": {
+    "requestId": {
+     "type": "string",
+     "label": "number of the question",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "name": {
+     "type": "string",
+     "whatFor": "Anybody can call themselves anything",
+     "label": "what it calls itself",
+     "hand": [
+      "label",
+      "whatFor",
+      "type"
+     ]
+    },
+    "about": {
+     "type": "string",
+     "label": "what it says it is",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "from": {
+     "type": "string",
+     "label": "from",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "wants": {
+     "type": "string",
+     "label": "what it wants",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "auth": {
+     "type": "json",
+     "label": "as it was asked",
+     "hand": [
+      "label",
+      "type"
+     ]
+    }
+   }
+  },
   "Perspective": {
    "label": "Perspectives",
    "one_label": "perspective",
@@ -256,7 +447,8 @@
    "title": "name",
    "live": [
     "model-status",
-    "ai-endpoint-status"
+    "ai-endpoint-status",
+    "ai-local-progress"
    ],
    "make": {
     "add": {
@@ -276,6 +468,20 @@
     }
    },
    "item": {
+    "try": {
+     "method": "ai.prompt",
+     "by": "tryModel",
+     "label": "Try it",
+     "kind": "start",
+     "params": [
+      {
+       "name": "sentence",
+       "type": "string",
+       "label": "A sentence",
+       "now": "Say hello, and what you are, in one sentence."
+      }
+     ]
+    },
     "edit": {
      "method": "ai.updateModel",
      "label": "Change the model",
@@ -454,6 +660,17 @@
     }
    },
    "item": {
+    "pull": {
+     "method": "ai.pullModel",
+     "label": "Have it download a model",
+     "kind": "start",
+     "labels": {
+      "remoteModel": "Name of the model"
+     },
+     "guard": "own",
+     "confirm": "Have “{title}” download this model? It can be some GB large.",
+     "idParam": "endpointId"
+    },
     "edit": {
      "method": "ai.updateEndpoint",
      "label": "Change the endpoint",
@@ -532,6 +749,84 @@
     }
    }
   },
+  "Offered": {
+   "label": "Models your servers have",
+   "one_label": "model of a server",
+   "whatFor": "What the servers above say they have, and what is not used here yet",
+   "section": "AI",
+   "read": "ai.endpoints",
+   "by": "served",
+   "id": "key",
+   "title": "name",
+   "lazy": true,
+   "live": [
+    "ai-endpoint-status"
+   ],
+   "item": {
+    "add": {
+     "method": "ai.addModel",
+     "label": "Use it here",
+     "kind": "start",
+     "nest": "model",
+     "same": [
+      "name",
+      "endpointId",
+      "remoteModel"
+     ],
+     "lists": {
+      "endpointId": "Endpoint"
+     },
+     "labels": {
+      "modelType": "Kind",
+      "endpointId": "Endpoint",
+      "remoteModel": "Name at the endpoint",
+      "nativeTools": "Tools as definitions"
+     }
+    }
+   },
+   "fields": {
+    "key": {
+     "type": "string",
+     "label": "number",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "name": {
+     "type": "string",
+     "label": "name",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "remoteModel": {
+     "type": "string",
+     "label": "name at the server",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "server": {
+     "type": "string",
+     "label": "server",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "endpointId": {
+     "type": "string",
+     "label": "number of the server",
+     "hand": [
+      "label",
+      "type"
+     ]
+    }
+   }
+  },
   "Found": {
    "label": "Servers found here",
    "one_label": "server",
@@ -585,51 +880,199 @@
    }
   },
   "LocalAi": {
-   "label": "AI on this machine",
+   "label": "AI on this computer",
    "one_label": "local AI",
-   "whatFor": "Models that run here, without a provider",
+   "whatFor": "Models that run here: what you write to them does not leave this computer",
    "section": "AI",
    "read": "ai.localStatus",
    "one": true,
    "lazy": true,
    "live": [
-    "ai-local-progress"
+    "ai-local-progress",
+    "model-status"
    ],
    "item": {
+    "install": {
+     "method": "ai.localInstall",
+     "by": "install",
+     "label": "Download and set up",
+     "kind": "start",
+     "needs": {
+      "field": "_idle",
+      "why": "it is set up, or it runs now"
+     },
+     "params": [
+      {
+       "name": "services",
+       "type": "choice",
+       "label": "What for",
+       "many": true,
+       "optional": true,
+       "oneOf": [
+        {
+         "value": "llm",
+         "label": "writing and answering"
+        },
+        {
+         "value": "embeddings",
+         "label": "searching by meaning"
+        },
+        {
+         "value": "stt",
+         "label": "writing down speech"
+        }
+       ],
+       "whatFor": "Each brings a model of its own. Without a choice all of them come"
+      }
+     ]
+    },
+    "cancel": {
+     "method": "ai.localInstall",
+     "by": "stopInstall",
+     "label": "Stop the download",
+     "kind": "start",
+     "params": [],
+     "needs": {
+      "field": "_ours",
+      "why": "nothing is downloaded from here"
+     }
+    },
     "start": {
      "method": "ai.localStart",
      "label": "Start",
-     "kind": "start"
+     "kind": "start",
+     "needs": {
+      "field": "_stopped",
+      "why": "it runs"
+     }
     },
     "stop": {
      "method": "ai.localStop",
      "label": "Stop",
      "kind": "start",
-     "confirm": "Stop the AI on this machine? What it answers now is cut off."
+     "needs": {
+      "field": "_running",
+      "why": "it does not run"
+     },
+     "confirm": "Stop the AI on this computer? What it answers now is cut off."
+    },
+    "remove": {
+     "method": "ai.localRemove",
+     "label": "Remove",
+     "kind": "delete",
+     "needs": {
+      "field": "_installed",
+      "why": "it is not set up"
+     },
+     "fixed": {
+      "deleteFiles": true
+     },
+     "confirm": "Remove the AI from this computer, with its files? You can download it again."
     }
    },
    "fields": {
-    "installed": {
+    "state": {
+     "type": "string",
+     "label": "state",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "computer": {
+     "type": "string",
+     "whatFor": "What was found here",
+     "label": "this computer",
+     "hand": [
+      "label",
+      "whatFor",
+      "type"
+     ]
+    },
+    "models": {
+     "type": "json",
+     "label": "what fits here",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "download": {
+     "type": "string",
+     "label": "to download",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "memory": {
+     "type": "string",
+     "label": "memory while it runs",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "fits": {
      "type": "boolean",
-     "whatFor": "An install finished for this executor."
+     "label": "fits",
+     "hand": [
+      "label",
+      "type"
+     ]
     },
-    "installing": {
-     "type": "boolean"
+    "why": {
+     "type": "string",
+     "label": "good to know",
+     "hand": [
+      "label",
+      "type"
+     ]
     },
-    "storageDir": {
-     "type": "string"
+    "percent": {
+     "type": "number",
+     "label": "done, in percent",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "step": {
+     "type": "string",
+     "label": "now",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "problem": {
+     "type": "string",
+     "label": "what went wrong",
+     "hand": [
+      "label",
+      "type"
+     ]
     },
     "autostart": {
      "type": "boolean",
-     "whatFor": "The installed runtimes start with the executor (local_ai_autostart, on unless set off)."
+     "whatFor": "Changed in the settings",
+     "label": "starts with the node",
+     "hand": [
+      "label",
+      "whatFor",
+      "type"
+     ]
     },
-    "runtimes": {
-     "type": "json"
-    },
-    "models": {
-     "type": "json"
+    "folder": {
+     "type": "string",
+     "label": "folder",
+     "hand": [
+      "label",
+      "type"
+     ]
     }
-   }
+   },
+   "by": "ai"
   },
   "Prompt": {
    "label": "Prompts of apps",
@@ -816,17 +1259,6 @@
      "restart": true,
      "label": "start local AI with the node",
      "section": "AI",
-     "hand": [
-      "section",
-      "label"
-     ]
-    },
-    "log_config": {
-     "type": "json",
-     "whatFor": "Log level per crate, over the defaults.",
-     "restart": true,
-     "label": "how much is written down",
-     "section": "Files",
      "hand": [
       "section",
       "label"
@@ -1097,6 +1529,72 @@
       "section",
       "label"
      ]
+    },
+    "log_config.rust_executor": {
+     "type": "string",
+     "whatFor": "How much of its own work it writes down",
+     "label": "the node writes",
+     "oneOf": [
+      "error",
+      "warn",
+      "info",
+      "debug",
+      "trace"
+     ],
+     "section": "Files",
+     "restart": true,
+     "hand": [
+      "label",
+      "whatFor",
+      "type",
+      "oneOf",
+      "section",
+      "restart"
+     ]
+    },
+    "log_config.holochain": {
+     "type": "string",
+     "whatFor": "How much Holochain writes down",
+     "label": "Holochain writes",
+     "oneOf": [
+      "error",
+      "warn",
+      "info",
+      "debug",
+      "trace"
+     ],
+     "section": "Files",
+     "restart": true,
+     "hand": [
+      "label",
+      "whatFor",
+      "type",
+      "oneOf",
+      "section",
+      "restart"
+     ]
+    },
+    "log_config.kitsune2": {
+     "type": "string",
+     "whatFor": "How much is written about finding others: debug for a fault in the network",
+     "label": "the network writes",
+     "oneOf": [
+      "error",
+      "warn",
+      "info",
+      "debug",
+      "trace"
+     ],
+     "section": "Files",
+     "restart": true,
+     "hand": [
+      "label",
+      "whatFor",
+      "type",
+      "oneOf",
+      "section",
+      "restart"
+     ]
     }
    }
   },
@@ -1186,6 +1684,147 @@
     "universe": {
      "type": "json",
      "whatFor": "The public universe this executor runs on, with the URLs in use: name, seedHash, holochainBootstrap, holochainRelay, hostingIndex, identityStore, linkServer, bootstrapStoreGateway, unytTrustedSigners and, when the seed s"
+    }
+   }
+  },
+  "Data": {
+   "label": "Your data as a file",
+   "one_label": "data",
+   "whatFor": "Everything this node wrote down, as text another node can read. Without your keys: for those there is the copy under “This machine”",
+   "section": "This node",
+   "read": "runtime.info",
+   "one": true,
+   "lazy": true,
+   "item": {
+    "export": {
+     "method": "runtime.exportData",
+     "label": "Write it into a file",
+     "kind": "start",
+     "guard": "own",
+     "fixed": {
+      "type": "db"
+     },
+     "params": [
+      {
+       "name": "filePath",
+       "type": "file",
+       "file": "coasys-data.json",
+       "label": "Where"
+      }
+     ]
+    },
+    "import": {
+     "method": "runtime.importData",
+     "label": "Read it from a file",
+     "kind": "start",
+     "guard": "own",
+     "fixed": {
+      "type": "db"
+     },
+     "params": [
+      {
+       "name": "filePath",
+       "type": "file",
+       "file": "open",
+       "label": "Which file"
+      }
+     ],
+     "confirm": "Read this file into your node? What is in it comes beside what is here. Only take a file you wrote yourself."
+    }
+   },
+   "fields": {
+    "ad4mExecutorVersion": {
+     "type": "string",
+     "label": "version",
+     "hand": [
+      "label"
+     ]
+    },
+    "ad4mExecutorCommit": {
+     "type": "string",
+     "whatFor": "The commit the executor was built from, or nothing when the build could not tell (no git checkout)."
+    },
+    "isInitialized": {
+     "type": "boolean"
+    },
+    "isUnlocked": {
+     "type": "boolean"
+    },
+    "universe": {
+     "type": "json",
+     "whatFor": "The public universe this executor runs on, with the URLs in use: name, seedHash, holochainBootstrap, holochainRelay, hostingIndex, identityStore, linkServer, bootstrapStoreGateway, unytTrustedSigners and, when the seed s"
+    }
+   }
+  },
+  "Person": {
+   "label": "Identity in the network",
+   "one_label": "identity",
+   "whatFor": "What the key log of your identity says about this computer",
+   "section": "You",
+   "read": "identity.status",
+   "one": true,
+   "lazy": true,
+   "live": [
+    "agent-status-changed",
+    "identity-fork"
+   ],
+   "item": {
+    "leave": {
+     "method": "identity.unlinkSelf",
+     "label": "Remove this computer from your identity",
+     "kind": "delete",
+     "guard": "rights",
+     "needs": {
+      "field": "did",
+      "why": "this computer has no identity"
+     },
+     "confirm": "Remove this computer from your identity? It can not write in your name any more. What you wrote stays yours."
+    }
+   },
+   "fields": {
+    "did": {
+     "type": "string",
+     "whatFor": "The did:scid this agent speaks for, or null (a device-only identity)."
+    },
+    "deviceKey": {
+     "type": "string",
+     "whatFor": "The agent's device key, a multikey (z6Mk…): its did:key without the prefix."
+    },
+    "deviceEnc": {
+     "type": "string",
+     "whatFor": "The X25519 key did_key derives from the device key (z6LS…), the enc an incept or add lists for it."
+    },
+    "keyId": {
+     "type": "string",
+     "whatFor": "The device key's id in the log (d1), once the log lists it."
+    },
+    "revoked": {
+     "type": "number",
+     "whatFor": "The seq of the event that revoked the device key, if one did."
+    },
+    "unlinked": {
+     "type": "number",
+     "whatFor": "The seq of the unlink that ended the device key, if one did (the device's own identity.unlinkSelf or the person's master key): a dead key, like a revoked one."
+    },
+    "head": {
+     "type": "json",
+     "whatFor": "The last head of the log the cache accepted."
+    },
+    "fork": {
+     "type": "json",
+     "whatFor": "The first fork the cache recorded for the log."
+    },
+    "storeBehind": {
+     "type": "json",
+     "whatFor": "Set while the configured store answers the log behind the cache (a store restored from a backup, or not caught up): the cached log answers meanwhile."
+    },
+    "newerFormat": {
+     "type": "json",
+     "whatFor": "Set while the store's log holds an event of a later format than this build reads: the cached log (the events before it) answers meanwhile, and this build signs nothing on the identity."
+    },
+    "store": {
+     "type": "json",
+     "whatFor": "The identity store this executor uses (the config's, else its universe seed's), and whether it trusts a key for it; null when it has none (a universe without a store)."
     }
    }
   },
@@ -1462,6 +2101,41 @@
      "label": "Let people have accounts here",
      "kind": "edit",
      "guard": "rights"
+    },
+    "tls": {
+     "method": "runtime.setConfig",
+     "by": "tls",
+     "label": "Reach it from outside, with TLS",
+     "kind": "start",
+     "guard": "rights",
+     "params": [
+      {
+       "name": "enabled",
+       "type": "boolean",
+       "label": "Other machines may come in"
+      },
+      {
+       "name": "cert",
+       "type": "file",
+       "file": "open",
+       "label": "Certificate",
+       "whatFor": "The file your provider or Let’s Encrypt gave you, fullchain.pem"
+      },
+      {
+       "name": "key",
+       "type": "file",
+       "file": "open",
+       "label": "Its key",
+       "whatFor": "privkey.pem. It stays where it is"
+      },
+      {
+       "name": "port",
+       "type": "number",
+       "label": "Port",
+       "optional": true,
+       "whatFor": "443 needs rights this program does not have. Without one it is the port of the node and one"
+      }
+     ]
     }
    },
    "fields": {

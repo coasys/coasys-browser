@@ -36,7 +36,7 @@ const row = (label) => page.locator('.frame.current .sheet main .row', { hasText
 const act = async (label, ...values) => {
   await page.locator(`.frame.current .sheet main [data-act="${label}"]`).first().click();
   for (const v of values) {
-    const pick = page.locator('.frame.current .sheet .edit .picks button', { hasText: v });
+    const pick = page.locator('.frame.current .sheet .edit button', { hasText: v });
     if (await pick.count()) await pick.first().click();
     else await page.keyboard.press('ControlOrMeta+A'), await page.keyboard.type(v), await page.keyboard.press('Enter');
     await page.waitForTimeout(80);

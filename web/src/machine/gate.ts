@@ -23,11 +23,19 @@ export function gate(host: Host): HTMLElement {
     return b;
   };
   const quietly = (f: () => Promise<void>) => () => void f().catch(() => {});
+  /** How long it takes already: somebody who waits wants to see that it goes on. */
+  let since = Date.now();
+  const clock = el('p', 'for');
+  const tick = () => { const s = Math.round((Date.now() - since) / 1000); clock.textContent = s < 4 ? '' : `${s} seconds so far. ${host.now.first ? (s < 60 ? 'On a slow disk the first time can take a minute; from then on it is a few seconds.' : 'This disk is slow. It goes on, and it is only the first time.') : 'It mostly takes a few seconds.'}`; };
+  setInterval(tick, 1000);
+  let phased = '';
   const look = (): void => {
     const { phase, words, lines, first, facts } = host.now;
     const now = JSON.stringify([phase, words, lines, facts.key, been, host.now.note]);
     if (now === shown) return;
     shown = now;
+    if (phase !== phased) (phased = phase), (since = Date.now());
+    tick();
     // Said until it was read once: at the start it is there for a second only.
     const note = phase === 'running' && !host.now.note && facts.key === 'file' && !localStorage.getItem(READ);
     box.hidden = phase === 'running' && !note && !host.now.note;
@@ -42,7 +50,7 @@ export function gate(host: Host): HTMLElement {
       log.scrollTop = log.scrollHeight;
     } else if (whole) {
       box.replaceChildren(el('i'), el('h1', '', phase === 'off' ? 'Your node is off' : first ? 'One moment, the first time' : 'One moment'), el('p', '', `${words || 'Starting'}…`),
-        el('p', 'for', first ? 'This app has a node of its own, with an agent of its own. Both are being made now, and nothing is asked.' : ''),
+        el('p', 'for', first ? 'This app has a node of its own, with an agent of its own. Both are being made now. After that you say who you are.' : ''), clock,
         ...(facts.key === 'file' ? [el('p', 'note', NOTE)] : []), ...(phase === 'off' ? [press('Start', quietly(host.start))] : []));
     } else {
       const text = phase === 'off' ? 'Your node is off: nothing new comes, and nothing can be written.' : phase === 'stopping' ? 'Your node stops…' : `${words || 'Your node starts'}…`;

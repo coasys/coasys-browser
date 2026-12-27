@@ -4,7 +4,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 
@@ -53,8 +53,8 @@ export class Node {
   #custody;
 
   /** `secret()` answers the passphrase, `tell` is called with every new state. */
-  constructor({ folder, bin, keeper, version, universe, secret, tell, holochain = true, extra = {} }) {
-    Object.assign(this, { folder, bin, keeper, executor: version, universe, secret, tell, holochain, extra });
+  constructor({ folder, bin, empty, keeper, version, universe, secret, tell, holochain = true, extra = {} }) {
+    Object.assign(this, { folder, bin, empty, keeper, executor: version, universe, secret, tell, holochain, extra });
   }
   #set(phase, words = '', lines = []) {
     this.state = { ...this.state, phase, words, lines };
@@ -124,7 +124,7 @@ export class Node {
     this.#log = openExecutorLog(logs);
     this.#tail = outputTail(40);
     this.state.first = !existsSync(path.join(data, 'mainnet_seed.seed'));
-    this.#set('starting', this.state.first ? 'Making a place for your node. The first time this can take a minute' : 'Starting your node');
+    this.#set('starting', this.state.first ? 'Making a place for your node' : 'Starting your node');
     try {
       room(this.folder.root);
       const over = opened(this.folder, this.executor);
@@ -135,7 +135,11 @@ export class Node {
         const init = spawnSync(this.bin, ['init', '--data-path', data, '--universe', this.universe], { env, encoding: 'utf8', maxBuffer: 1 << 24 });
         for (const out of [init.stdout, init.stderr]) if (out) this.#log?.write(out), this.#tail.push(out);
         if (init.status !== 0) throw new Error(`Its folder could not be made: ${init.error?.message ?? `it ended with ${init.status ?? init.signal}`}`);
+        // Its tables, with nothing in them, as this same executor makes them (`scripts/empty.mjs`): that is most of a first start.
+        const base = path.join(data, 'ad4m_db.sqlite');
+        if (existsSync(this.empty) && !existsSync(base)) copyFileSync(this.empty, base);
       }
+      if (this.state.first) this.#set('starting', 'Your node opens its database and the languages it speaks');
       // Once. From then on it is the node's, and written by its settings page. Nobody gets in without being asked for.
       if (!existsSync(config)) keep(config, { auto_permit_cap_requests: false, mcp_enabled: false, local_ai_dir: ai });
       // The same port as the last time, when it is free: what the browser keeps of a place goes by it.

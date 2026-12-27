@@ -183,7 +183,12 @@ export class Hands {
         go.onclick = () => input.click();
         box.replaceChildren(head, note, input, go);
       } else {
-        go.onclick = () => void files.pick!(p.file === 'open' ? 'open' : 'save', p.file ?? '').then((path) => path && next(path));
+        // One window at a time: a second press would answer the next question with this one's file.
+        go.onclick = () => {
+          if (go.disabled) return;
+          go.disabled = true;
+          void files.pick!(p.file === 'open' ? 'open' : 'save', p.file ?? '').then((path) => (path ? next(path) : (go.disabled = false)), () => (go.disabled = false));
+        };
         box.replaceChildren(head, note, go);
       }
       if (!p.required) {

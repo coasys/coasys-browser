@@ -29,6 +29,8 @@ const said = (cap: Cap): string => `${cap.domain}:${cap.action}`;
 
 /** Why nothing that writes is offered to a caller whose rights could not be found out. */
 export const UNKNOWN = 'it could not be found out what this session may do, so nothing is offered that writes';
+/** The same for a read that was tried all the same, and refused. */
+export const UNREAD = 'it could not be found out what this session may do, and the node does not let it read this';
 export const unknown = (caller: Caller): boolean => caller.role !== 'operator' && !caller.holds;
 
 function holds(caller: Caller, cap: Cap, pointer?: string): boolean {
@@ -87,7 +89,11 @@ export async function whoIs(rpc: Rpc, session: string, methods: Record<string, M
   if (s.role === 'operator') return caller;
   for (const [name, m] of Object.entries(methods)) {
     if (!m.read || m.params !== 'Record<string, never>' || m.guard.kind !== 'Cap') continue;
-    const refused = await rpc.call(name).then(() => undefined, (e: RpcError) => (e.code === 403 ? heldIn(e.message) : undefined));
+    const refused = await rpc.call(name).then(() => undefined, (e: RpcError) => {
+      // A line that broke says nothing about rights.
+      if (!e.code) throw e;
+      return e.code === 403 ? heldIn(e.message) : undefined;
+    });
     if (refused) {
       caller.holds = refused;
       break;

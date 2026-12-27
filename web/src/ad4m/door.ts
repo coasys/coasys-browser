@@ -117,7 +117,10 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       throw e;
     });
     node = beside;
-    if (node) addPort(itself, node);
+    if (node) {
+      addPort(itself, node);
+      node.onRights = () => (show(), now.rights());
+    }
     ready = true;
     spaces = now;
     await here();
@@ -155,7 +158,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   };
   renewed.add((token) => {
     spaces?.renew(token);
-    node?.rpc.renew(token);
+    node?.renew(token);
     button('renew').hidden = true;
   });
 

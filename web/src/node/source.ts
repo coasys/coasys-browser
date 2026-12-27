@@ -12,7 +12,7 @@
  */
 import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
-import { may, UNKNOWN, unknown, whoIs, type Caller, type Method, type Verdict } from './caller';
+import { may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
 import { CALLS, CARRIES, NODE_NAME, NOUNS, PEOPLE, WRITE, type ActionMeta, type NounMeta } from './overlay';
 import { Rpc, type RpcError } from './rpc';
@@ -68,6 +68,9 @@ export class NodeSource implements PageSource {
   private timer: ReturnType<typeof setTimeout> | 0 = 0;
   /** Reads the forecast called open and the executor refused: for the check. */
   readonly misses: string[] = [];
+  /** What the caller may do is another now. */
+  onRights?: () => void;
+  private asks = 0;
 
   private constructor(readonly rpc: Rpc, readonly caller: Caller, private changed: () => void, private opt: NodeOptions) {
     for (const [name, meta] of Object.entries(NOUNS)) this.nouns.set(name, { name, meta, busy: false, again: false });
@@ -80,7 +83,23 @@ export class NodeSource implements PageSource {
     rpc.onBack(() => {
       watch();
       for (const noun of this.nouns.values()) if (noun.rows) this.load(noun);
+      void this.askRights();
     });
+  }
+  /** The next line opens with this token. What it may do is asked now, and again on that line. */
+  renew(token: string): void {
+    this.rpc.renew(token);
+    void this.askRights();
+  }
+  private async askRights(): Promise<void> {
+    const turn = ++this.asks;
+    const now = await whoIs(this.rpc, NOUNS.Session.read, MAP.methods).catch(() => undefined);
+    if (!now || turn !== this.asks || JSON.stringify(now) === JSON.stringify({ ...this.caller })) return;
+    Object.assign(this.caller, { holds: undefined }, now);
+    for (const noun of this.nouns.values()) if (noun.rows || noun.refusal) (noun.refusal = undefined), this.load(noun);
+    this.log.push({ address: '' });
+    this.tell();
+    this.onRights?.();
   }
 
   static async open(url: string, token: string | undefined, changed: () => void, opt: NodeOptions): Promise<NodeSource> {
@@ -347,7 +366,7 @@ export class NodeSource implements PageSource {
           // The forecast said yes and the executor said no.
           if (e.code === 403) this.misses.push(noun.meta.read);
           noun.rows = undefined;
-          noun.refusal = refused(e);
+          noun.refusal = e.code === 403 && unknown(this.caller) ? refusal('not-known', UNREAD) : refused(e);
         },
       )
       .then(() => {

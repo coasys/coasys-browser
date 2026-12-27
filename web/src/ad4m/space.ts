@@ -14,6 +14,7 @@
 import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
 import { before, both, type Query, queryOf } from './ask';
+import { UNREAD } from '../node/caller';
 import { refused, type Writer } from '../node/source';
 import { copies, intoOf, isReference, Offers, readInto, SELF, type Tie, valuesFor } from './can';
 import { sameName } from './people';
@@ -102,7 +103,7 @@ export class Ad4mSpace implements PageSource {
   private asking = new Set<string>();
   /** Questions under way, and whether each was asked again meanwhile. */
   private busy = new Map<string, boolean>();
-  private problems = new Map<string, string>();
+  private problems = new Map<string, Tree>();
   /** How often each of these failed one after the other, and when it may be asked again. */
   private waits = new Map<string, { times: number; timer: ReturnType<typeof setTimeout> }>();
   /** Creates nobody knows the end of, from before they are sent: the same one again has the same id, so there can not be two of it. */
@@ -245,6 +246,14 @@ export class Ad4mSpace implements PageSource {
     return n('RECEIPT', id, n('TICKET', ticket));
   }
 
+  /** What this session may do is another now: what was refused may be tried again. */
+  rights(): void {
+    this.relieve();
+    if (this.offers && this.handle.sharedUrl && this.canWrite) this.askCarries();
+    this.log.push({ address: '' });
+    this.tell();
+  }
+
   /** What may be done at an address now. Nothing for a record that is not known to be there. */
   private canOf(address: string): Tree | undefined {
     if (address === '') return this.canHere();
@@ -294,7 +303,7 @@ export class Ad4mSpace implements PageSource {
   private space(): Tree {
     const tree = this.itself();
     const problem = this.problems.get('shapes');
-    if (problem) tree[3].push(refusal('unavailable', problem));
+    if (problem) tree[3].push(problem);
     else if (!this.groups) tree[3].push(pending);
     // All of them, those without a record too: what a view asks for can be compared with it.
     if (this.groups) tree[3].push(n('SHAPES', null, ...[...this.groups.keys()].map((name) => n('VALUE', name))));
@@ -305,7 +314,7 @@ export class Ad4mSpace implements PageSource {
       if (g.count === 0 && !(this.canWrite && this.offers!.creates(g.name))) continue;
       const head = this.head(g);
       const why = this.problems.get(`${g.name} count`);
-      if (g.count === undefined && why) head[3].push(refusal('unavailable', why));
+      if (g.count === undefined && why) head[3].push(why);
       if (g.count === undefined && !why) counting = true;
       else tree[3].push(head);
     }
@@ -355,7 +364,7 @@ export class Ad4mSpace implements PageSource {
     const tree = this.peopleHead();
     tree[3].push(this.canPeople());
     const problem = this.problems.get(PEOPLE);
-    if (!this.members) return tree[3].push(problem ? refusal('unavailable', problem) : pending), tree;
+    if (!this.members) return tree[3].push(problem ? problem : pending), tree;
     const left = ['WHERE', 'ORDER', 'TEXT', 'TIE'].filter((w) => ask && part(ask, w)).map((w) => n('VALUE', w.toLowerCase()));
     if (left.length) tree[3].push(n('LEFT', null, ...left));
     const number = (w: string) => (ask && !left.length ? (part(ask, w)?.[1] as number | undefined) : undefined);
@@ -460,7 +469,7 @@ export class Ad4mSpace implements PageSource {
     if (a.stale) this.load(g, key, a);
     const tree = this.head(g, a);
     const problem = this.problems.get(`${g.name} ${key}`);
-    if (problem) tree[3].push(refusal('unavailable', problem));
+    if (problem) tree[3].push(problem);
     else if (!a.ids) tree[3].push(pending);
     if (a.left.length) tree[3].push(n('LEFT', null, ...a.left.map((w) => n('VALUE', w))));
     const { from, limit } = a.query;
@@ -487,7 +496,7 @@ export class Ad4mSpace implements PageSource {
     if (!held || held.stale) this.want(id);
     if (held?.tree !== undefined) return held.tree;
     const problem = this.problems.get('records');
-    return n('RECORD', id, problem ? refusal('unavailable', problem) : pending);
+    return n('RECORD', id, problem ? problem : pending);
   }
 
   /** A row as the client hydrated it, as a record. */
@@ -529,7 +538,9 @@ export class Ad4mSpace implements PageSource {
         (e: unknown) => {
           const why = e instanceof Error ? e.message : String(e);
           console.warn(`AD4M, ${this.handle.name}, ${key}: ${why}`);
-          this.problems.set(key, why.slice(0, 200));
+          const may = this.writer?.may(this.handle.uuid);
+          const blind = may && !may.open && may.kind === 'not-known';
+          this.problems.set(key, (e as Partial<RpcError>).code !== 403 ? refusal('unavailable', why.slice(0, 200)) : blind ? refusal('not-known', UNREAD) : refusal('not-allowed', why.slice(0, 200)));
           this.wait(key, retry);
         },
       )
@@ -559,6 +570,7 @@ export class Ad4mSpace implements PageSource {
     for (const { timer } of this.waits.values()) clearTimeout(timer);
     this.waits.clear();
     this.problems.clear();
+    this.unanswered();
   }
 
   /** Answers that come together are told together: each telling lays the page out again. */
@@ -740,10 +752,12 @@ export class Ad4mSpace implements PageSource {
         }),
       );
       for (const id of ids) this.asking.delete(id);
-    }, () => {
-      for (const id of this.asking) if (this.records.has(id)) this.records.get(id)!.stale = true;
-      this.asking.clear();
-    });
+    }, () => this.unanswered());
+  }
+
+  private unanswered(): void {
+    for (const id of this.asking) if (this.records.has(id)) this.records.get(id)!.stale = true;
+    this.asking.clear();
   }
 
   private keep(id: string, tree: Tree | null): void {

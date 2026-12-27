@@ -9,6 +9,8 @@ import { base, counter, launch, person, poll, sourceOf } from './lib.mjs';
 import { identityWorld } from './identity-world.mjs';
 const { ok, end } = counter();
 const id = await identityWorld();
+/** The question who is asking. */
+const SESSION = 'user.currentSession';
 const { world } = id;
 const browser = await launch();
 const context = await browser.newContext({ viewport: { width: 1600, height: 900 } });
@@ -72,10 +74,15 @@ ok('no token is kept in the page\'s storage', (await p.page.evaluate(() => JSON.
 const old = await token();
 const role = await p.page.evaluate(() => window.node.caller.role);
 console.log(`     asking as: ${role}`);
+const rights = () => p.page.evaluate((s) => window.node.rpc.sent[s], SESSION);
+let times = await rights();
 await p.page.evaluate(() => window.door.renewNow());
 ok('the session is renewed, and the open lines have the new token', (await poll(async () => (await token()) !== old)) && asked.at(-1).type === 'renew');
+ok('and what it may do is asked again', await poll(async () => (await rights()) > times));
+times = await rights();
 await p.page.evaluate(() => window.node.rpc.cut());
 await p.page.waitForTimeout(1500);
+ok('also when the line is back', (await rights()) > times && (await p.page.evaluate(() => window.node.records.may('x').open)));
 await p.tap(`${circle}Poll/+create`);
 await p.type('And after a break?');
 ok('a line that broke comes back with it', await p.until((g) => window.browser.world.links(g).some((l) => window.browser.world.label(l.child).name === 'And after a break?'), `${circle}Poll`));

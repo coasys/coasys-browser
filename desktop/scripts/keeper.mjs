@@ -1,5 +1,6 @@
 /**
- * The keeper of the master key (`ad4m-custody`), built from AD4M's source at the commit of `executor.json`, into
+ * The keeper of the master key (`ad4m-custody`), built from AD4M's source at the commit of `executor.json`
+ * (`keeper`, when it is not the one of the node), into
  * `.executor/ad4m-custody`. AD4M publishes no built one. Needs Rust and a local clone (`AD4M_REPO`).
  */
 import { spawnSync } from 'node:child_process';
@@ -7,7 +8,8 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import path from 'node:path';
 
 const here = path.resolve(import.meta.dirname, '..');
-const { commit } = JSON.parse(readFileSync(path.join(here, 'executor.json'), 'utf8'));
+const { commit: node, keeper } = JSON.parse(readFileSync(path.join(here, 'executor.json'), 'utf8'));
+const commit = keeper?.commit ?? node;
 const [out, which] = [path.join(here, '.executor/ad4m-custody'), path.join(here, '.executor/custody-commit')];
 if (existsSync(out) && existsSync(which) && readFileSync(which, 'utf8') === commit) process.exit(0);
 const run = (cmd, args, more = {}) => { const r = spawnSync(cmd, args, { stdio: 'inherit', ...more }); if (r.status !== 0) throw new Error(`${cmd} ended with ${r.status}`); };

@@ -5,8 +5,8 @@
  */
 import { applyThemeVars } from '@we/schema-shared';
 
-import { engine, mountView, open, page, part, type Tree, watch } from './engine';
-import { plainly, titleOf } from './names';
+import { engine, mountView, open, page, part, textOf, type Tree, watch } from './engine';
+import { plainly, titleOf, whoIs } from './names';
 import { type Line, nameOf, type Talk, talkAt } from './talk';
 
 const LINES = 50;
@@ -32,7 +32,7 @@ export class Side {
   private sending = new Map<string, string[]>();
 
   /** `changed`: the panel took or gave room. */
-  constructor(private place: (id: string) => Place | undefined, theme: unknown, private changed: () => void, tellWhy: boolean) {
+  constructor(private place: (id: string) => Place | undefined, theme: unknown, private changed: () => void, tellWhy: boolean, private visit: (address: string) => void = () => {}) {
     this.el.className = 'side';
     this.tab.type = 'button';
     this.tab.className = 'tab';
@@ -97,6 +97,7 @@ export class Side {
       const calls = {
         'side.toggle': () => this.toggle(),
         'chat.choose': (name: string) => (this.chosen.set(this.at!.id, name), this.fill()),
+        'chat.person': (did: string) => this.visit(did),
         'chat.type': (text: unknown) => (this.drafts.set(this.key(), String(text ?? '')), this.fill()),
         'chat.sending': () => {
           this.sending.set(this.key(), [...(this.sending.get(this.key()) ?? []), this.drafts.get(this.key()) ?? '']);
@@ -129,7 +130,8 @@ export class Side {
     const text = (r: Tree) => String(part(r, line.text.name)?.[1] ?? titleOf(r));
     const lines = (group?.[3] ?? []).filter((r) => r[0] === 'RECORD').map((r) => {
       const by = String(part(r, 'BY')?.[1] ?? '');
-      return { id: r[1], text: text(r), by: by && by === me ? 'You' : plainly(by), mine: by === me, at: plainly(String(part(r, 'AT')?.[1] ?? '')) };
+      const who = by.startsWith('did:') ? open(source, by) : null;
+      return { id: r[1], text: text(r), by: whoIs(by, () => who, me), did: by, picture: (who && textOf(who, 'PICTURE')) ?? '', mine: by === me, at: plainly(String(part(r, 'AT')?.[1] ?? '')) };
     });
     const draft = this.drafts.get(this.key()) ?? '';
     this.view.session.provide('chat', {

@@ -32,7 +32,7 @@ export interface Content {
 export interface World {
   root: string;
   /** `tone` is a word for the style sheet: an empty circle, one that can be written, one that was refused. */
-  label(id: string): { name: string; kind?: string; hue: number; tone?: string };
+  label(id: string): { name: string; kind?: string; hue: number; tone?: string; /** Drawn in the circle, behind its name. */ picture?: string };
   /** A press on a circle, or on one inside it: true when it was for the circle itself and not for going in. */
   press?(path: string[]): boolean;
   /** Whether a press on it is for writing: a double click then does not go in. */
@@ -66,6 +66,7 @@ export interface PlaneOptions {
 
 interface Frame {
   id: string;
+  picture?: string;
   /** The parent it is drawn in, and the path from the root. */
   path: string[];
   el: HTMLElement;
@@ -355,6 +356,11 @@ export class Plane {
     f.el.style.setProperty('--hue', String(label.hue));
     if (label.tone) f.el.dataset.tone = label.tone;
     else delete f.el.dataset.tone;
+    if (f.picture !== label.picture) {
+      f.picture = label.picture;
+      f.el.toggleAttribute('data-picture', Boolean(label.picture));
+      f.el.style.setProperty('--picture', label.picture ? `url(${JSON.stringify(label.picture)})` : '');
+    }
     const text = `${label.name}\n${label.kind ?? ''}`;
     const cap = f.el.children[1] as HTMLElement;
     if (cap.dataset.text === text) return;

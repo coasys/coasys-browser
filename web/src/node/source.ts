@@ -14,7 +14,7 @@ import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
 import { may, UNKNOWN, unknown, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
-import { CALLS, CARRIES, NODE_NAME, NOUNS, WRITE, type ActionMeta, type NounMeta } from './overlay';
+import { CALLS, CARRIES, NODE_NAME, NOUNS, PEOPLE, WRITE, type ActionMeta, type NounMeta } from './overlay';
 import { Rpc, type RpcError } from './rpc';
 
 interface Field { name: string; type: string; optional?: boolean; doc?: string }
@@ -36,7 +36,16 @@ export interface Writer {
   write(uuid: string, ops: object[]): Promise<unknown>;
   /** What a call can go by in this space, for this caller. */
   carries(uuid: string): Promise<string[]>;
+  /** Whether this caller may know who is in it. */
+  knows(uuid: string): boolean;
+  /** The DIDs of the others in it, as far as this executor knows them. */
+  members(uuid: string): Promise<string[]>;
+  /** The online status of its agents, as links. */
+  online(uuid: string): Promise<{ did: string; links: Status[] }[]>;
+  ownStatus(uuid: string): Promise<Status[]>;
+  setStatus(uuid: string, links: Status[]): Promise<unknown>;
 }
+export interface Status { source: string; predicate?: string | null; target: string }
 interface Offer { name: string; meta: ActionMeta; method?: Method; idParam?: string; verdict: Verdict; fields: Field[] }
 
 const n = (symbol: string, value: Tree[1] = null, ...children: Tree[]): Tree => [symbol, value, false, children];
@@ -48,6 +57,7 @@ const KINDS: Record<number, string> = { 400: 'invalid', 401: 'not-allowed', 403:
 export const LOST = 'The connection broke: it is not known if this was saved';
 /** An error as the outcome of an action. */
 export const refused = (e: RpcError): Tree => (e.lost ? n('UNKNOWN', null, n('WHAT', LOST)) : refusal(KINDS[e.code] ?? 'unavailable', clip(e.message, 240)));
+const linksOf = (status?: Row | null): Status[] => ((at(status, 'data.links') ?? []) as { data: Status }[]).map((l) => l.data);
 const SECRET = /pass(phrase|word)|secret|credential|token|private.?key|mnemonic/i;
 
 export class NodeSource implements PageSource {
@@ -91,6 +101,15 @@ export class NodeSource implements PageSource {
       return have.filter(Boolean);
     },
     write: (uuid, ops) => this.rpc.call(WRITE, { uuid, ops }),
+    knows: (uuid) => [PEOPLE.members, PEOPLE.online].every((name) => Boolean(MAP.methods[name]) && may(name, MAP.methods[name], this.caller, uuid).open),
+    members: async (uuid) => {
+      // Who is online belongs to it too: the list of members holds one agent of each other executor only.
+      const [list, online] = await Promise.all([this.rpc.call(PEOPLE.members, { uuid }) as Promise<string[]>, this.records.online(uuid).catch(() => [])]);
+      return [...new Set([...list, ...online.map((o) => o.did)])];
+    },
+    online: async (uuid) => ((await this.rpc.call(PEOPLE.online, { uuid })) as { did: string; status?: Row }[]).map((a) => ({ did: a.did, links: linksOf(a.status) })),
+    ownStatus: async (uuid) => linksOf((await this.rpc.call(PEOPLE.own, { uuid })) as Row | null),
+    setStatus: (uuid, links) => this.rpc.call(PEOPLE.set, { uuid, status: { links }, signed: false }),
   };
   close(): void {
     clearTimeout(this.timer);

@@ -15,7 +15,9 @@ import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
 import { before, both, type Query, queryOf } from './ask';
 import { refused, type Writer } from '../node/source';
-import { intoOf, isReference, Offers, readInto, SELF, type Tie, valuesFor } from './can';
+import { copies, intoOf, isReference, Offers, readInto, SELF, type Tie, valuesFor } from './can';
+import { sameName } from './people';
+import { Presence } from './presence';
 import { clip, titleOf } from '../names';
 import type { RpcError } from '../node/rpc';
 import type { Handle, LinkSeen, Reader, Row, Shape } from './reader';
@@ -28,6 +30,14 @@ const TOGETHER = 200;
 export const REST = { after: 3 * 60_000 };
 /** Questions and tied groups that are kept, the last ones that were asked. */
 const KEEP = 40;
+/** The group of the people in a space, and before the address of a node: who is there now. */
+const PEOPLE = 'people:';
+const HERE = 'here:';
+const isDid = (address: string): boolean => address.startsWith('did:');
+/** Nobody tells when somebody joins: while the group is looked at it is asked for again. */
+const MEMBERS = 10_000;
+/** So many people are asked for their names to find those with the same one. */
+const NAMES = 200;
 
 const n = (symbol: string, value: Tree[1] = null, ...children: Tree[]): Tree => [symbol, value, false, children];
 const ref = (symbol: string, id: string): Tree => [symbol, id, true, []];
@@ -94,6 +104,13 @@ export class Ad4mSpace implements PageSource {
   private looked = Date.now();
   private swept = Date.now();
   private offGap: () => void;
+  /** Who is in it, as far as the executor knows. */
+  private members?: { list: string[]; at: number };
+  private membersTimer?: ReturnType<typeof setInterval>;
+  private peopleAt = 0;
+  /** Everybody whose name was asked for here, and what they said. */
+  private people = new Set<string>();
+  private presence?: Presence;
 
   constructor(private reader: Reader, public handle: Handle, private changed: () => void, private writer?: Writer) {
     // Another person's client may have written while this one was away.
@@ -108,6 +125,8 @@ export class Ad4mSpace implements PageSource {
     this.offGap();
     clearTimeout(this.seen.timer);
     clearTimeout(this.telling);
+    clearInterval(this.membersTimer);
+    this.presence?.stop();
   }
 
   // ---- the port ----
@@ -117,6 +136,9 @@ export class Ad4mSpace implements PageSource {
     this.looked = Date.now();
     if (!this.groups || this.staleShapes) this.loadShapes();
     if (address === '') return this.space();
+    if (isDid(address)) return this.person(address);
+    if (address === PEOPLE && this.social) return this.everybody(ask);
+    if (address.startsWith(HERE) && this.signals) return this.here(address.slice(HERE.length));
     const group = this.groups?.get(address) ?? this.into(address);
     if (group) {
       const tree = this.answer(group, ask);
@@ -128,7 +150,7 @@ export class Ad4mSpace implements PageSource {
     const record = this.record(address);
     const of = record?.[3].find((c) => c[0] === 'OF')?.[1];
     if (!record || !this.canWrite || !of) return record;
-    return ['RECORD', address, false, [...record[3].filter((c) => c[0] !== 'CAN'), this.offers!.record(String(of), address, clip(titleOf(record), 80)), ...(this.last.get(address) ?? [])]];
+    return ['RECORD', address, false, [...record[3].filter((c) => c[0] !== 'CAN'), ...(this.signals ? [ref('HERE', HERE + address)] : []), this.offers!.record(String(of), address, clip(titleOf(record), 80)), ...(this.last.get(address) ?? [])]];
   }
 
   private get canWrite(): boolean {
@@ -146,6 +168,7 @@ export class Ad4mSpace implements PageSource {
     if (acts) for (const e of what[3][2]?.[3][0]?.[3] ?? []) given.set(String(e[3][0][1]), e[3][1]?.[0] === 'LIST' ? e[3][1][3].map((v) => v[1]) : e[3][1]?.[1]);
     const offer = name && this.canOf(address)?.[3].find((a) => a[0] === 'ACTION' && a[3][0][1] === name);
     if (!offer) return refusal('not-found', `${name || `${what[0]} ${String(what[1] ?? '')}`}: not an action of ${address || 'this space'}`);
+    if (offer[3][1][1] === 'copy') return refusal('not-supported', 'this is for copying, nothing is sent');
     const values = valuesFor(offer, given, name === 'edit');
     if (typeof values === 'string') return refusal('invalid', values);
     const same = JSON.stringify([address, name, values]);
@@ -156,7 +179,9 @@ export class Ad4mSpace implements PageSource {
     const kind = String(this.records.get(address)?.tree?.[3][0][1] ?? '');
     const [through, to] = readInto(address) ?? [name!, address || SELF];
     const tie = this.offers!.tie(through);
+    const been = address.startsWith(HERE) ? address.slice(HERE.length) : undefined;
     const op =
+      been !== undefined ? {} :
       through === name && /\.(put|take)$/.test(name!) && !tie ? { op: 'update', class: of(kind), id: address, [name!.endsWith('put') ? 'add' : 'remove']: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, [v]])) }
       : name === 'delete' ? { op: 'delete', class: of(kind), id }
       : name === 'edit' ? { op: 'update', class: of(kind), id, set: values }
@@ -172,7 +197,7 @@ export class Ad4mSpace implements PageSource {
 
     };
     say(pending);
-    void this.writer!.write(this.handle.uuid, [op]).then(
+    void (been === undefined ? this.writer!.write(this.handle.uuid, [op]) : this.there[name as 'put' | 'take'](been)).then(
       () => (this.unsure.delete(same), say(n('OK'))),
       (e: RpcError) => {
         if (e.lost && id !== address) this.unsure.set(same, id);
@@ -187,7 +212,10 @@ export class Ad4mSpace implements PageSource {
 
   /** What may be done at an address now. Nothing for a record that is not known to be there. */
   private canOf(address: string): Tree | undefined {
-    if (address === '') return this.offers?.space();
+    if (address === '') return this.canHere();
+    if (address === PEOPLE) return this.social ? this.canPeople() : undefined;
+    if (isDid(address)) return this.canPerson(address);
+    if (address.startsWith(HERE)) return this.signals ? this.offers!.here(address) : undefined;
     if (this.groups?.has(address)) return this.offers?.group(address);
     const [through, to] = readInto(address) ?? [];
     const tie = through === undefined ? undefined : this.offers?.tie(through);
@@ -211,10 +239,11 @@ export class Ad4mSpace implements PageSource {
   changes(since: number): [number, Change[]] {
     this.looked = Date.now();
     return this.log.since(since, (address) => {
+      if (isDid(address)) return this.person(address);
       const held = this.records.get(address);
       // One that has to be read again is on its way: whoever shows it asks for it.
       if (held?.tree && !held.stale) return held.tree;
-      return !held?.tree && this.groups?.has(address) || readInto(address) ? n('GROUP', null, n('NAME', address), n('OF', address)) : n('RECORD', address, pending);
+      return !held?.tree && this.groups?.has(address) || readInto(address) || address === PEOPLE || address.startsWith(HERE) ? n('GROUP', null, n('NAME', address), n('OF', address)) : n('RECORD', address, pending);
     });
   }
 
@@ -247,10 +276,130 @@ export class Ad4mSpace implements PageSource {
     }
     // Not a group yet: it would be asked for its records before it is known to have any.
     if (counting) tree[3].push(pending);
-    if (this.canWrite) tree[3].push(this.offers!.space());
+    if (this.social) tree[3].push(this.peopleHead());
+    const can = this.canHere();
+    if (can) tree[3].push(can);
     tree[3].push(...(this.last.get('') ?? []));
     return tree;
   }
+
+  // ---- people ----
+
+  /** Whether it is known who is in it: it is shared, and this session may ask. */
+  private get social(): boolean {
+    return Boolean(this.handle.sharedUrl && this.writer?.knows(this.handle.uuid));
+  }
+  private get signals(): boolean {
+    return this.canWrite && this.offers!.carries.includes('signals');
+  }
+  private invite(): Tree[] {
+    const url = this.handle.sharedUrl;
+    return url ? [copies('invite', 'Invite', url, 'Whoever has this link can join, or ask to join.')] : [];
+  }
+  /** Of the space: what can be added, when one may write, and the link when it is shared. */
+  private canHere(): Tree | undefined {
+    const [invite, can] = [this.invite(), this.canWrite ? this.offers!.space() : undefined];
+    return can ? [can[0], can[1], can[2], [...invite, ...can[3]]] : invite.length ? ['CAN', '', true, invite] : undefined;
+  }
+  private canPeople = (): Tree => ['CAN', PEOPLE, true, this.invite()];
+  private canPerson = (did: string): Tree => ['CAN', did, true, [copies('did', 'Copy the DID', did, 'What this person is known by. A name anybody can give themselves.')]];
+
+  private peopleHead(): Tree {
+    const tree = n('GROUP', null, n('NAME', PEOPLE), n('OF', 'person'), n('LABEL', 'People'));
+    this.askMembers();
+    if (this.members) tree[3].push(n('COUNT', this.members.list.length));
+    return tree;
+  }
+  private everybody(ask?: Tree): Tree {
+    this.peopleAt = Date.now();
+    this.membersTimer ??= setInterval(() => {
+      if (Date.now() - this.peopleAt < REST.after) return void this.askMembers(true);
+      clearInterval(this.membersTimer);
+      this.membersTimer = undefined;
+    }, MEMBERS);
+    const tree = this.peopleHead();
+    tree[3].push(this.canPeople());
+    const problem = this.problems.get(PEOPLE);
+    if (!this.members) return tree[3].push(problem ? refusal('unavailable', problem) : pending), tree;
+    const left = ['WHERE', 'ORDER', 'TEXT', 'TIE'].filter((w) => ask && part(ask, w)).map((w) => n('VALUE', w.toLowerCase()));
+    if (left.length) tree[3].push(n('LEFT', null, ...left));
+    const number = (w: string) => (ask && !left.length ? (part(ask, w)?.[1] as number | undefined) : undefined);
+    const from = number('FROM') ?? 0;
+    // Me first, then by name; those without one last.
+    const name = (did: string) => (did === this.reader.me ? ' ' : sameName(this.said(did)?.name || '\uffff'));
+    const list = this.members.list.map((did) => [name(did), did]).sort(([a, x], [b, y]) => (a < b ? -1 : a > b ? 1 : x < y ? -1 : 1)).map(([, did]) => did);
+    if (from) tree[3].push(n('FROM', from));
+    for (const did of list.slice(from, from + (number('LIMIT') ?? Infinity))) tree[3].push(this.person(did));
+    return tree;
+  }
+  private askMembers(again = false): void {
+    if (!this.social || (this.members && !again) || this.problems.has(PEOPLE)) return;
+    if (this.busy.has(PEOPLE)) return;
+    this.ask(PEOPLE, async () => {
+      const list = [...new Set([this.reader.me, ...(await this.writer!.members(this.handle.uuid))])];
+      if (this.members && JSON.stringify(this.members.list) === JSON.stringify(list)) return;
+      this.members = { list, at: Date.now() };
+      for (const did of list.slice(0, NAMES)) this.said(did);
+      this.log.push({ address: PEOPLE });
+    });
+  }
+
+  private said(did: string) {
+    this.people.add(did);
+    return this.reader.profile(did, this.named);
+  }
+  /** Somebody's name came, or is another. It can be the name of somebody else too. */
+  private named = (did: string): void => {
+    const name = sameName(this.reader.profile(did, this.named)?.name ?? '');
+    for (const other of this.people) if (other === did || (name && sameName(this.reader.profile(other, this.named)?.name ?? '') === name)) this.log.push({ address: other });
+    this.tell();
+  };
+  private person(did: string): Tree {
+    // Somebody else may have the same name, and nobody has looked at them.
+    this.askMembers();
+    const said = this.said(did);
+    const tree = n('RECORD', did, n('OF', 'person'));
+    if (said?.name) {
+      tree[3].push(n('NAME', said.name));
+      const same = sameName(said.name);
+      if (['you', ''].includes(same) || isDid(same) || [...this.people].some((other) => other !== did && sameName(this.reader.profile(other, this.named)?.name ?? '') === same)) tree[3].push(n('ALIKE'));
+    }
+    if (said?.picture) tree[3].push(n('PICTURE', said.picture));
+    if (said?.about) tree[3].push(n('about', said.about));
+    if (said?.bot) tree[3].push(n('kind', 'a program'));
+    tree[3].push(n('DID', did));
+    if (said === undefined) tree[3].push(pending);
+    tree[3].push(this.canPerson(did));
+    return tree;
+  }
+
+  private get there(): Presence {
+    const { uuid } = this.handle;
+    return (this.presence ??= new Presence({
+      me: this.reader.me,
+      device: `${this.reader.me}#${crypto.randomUUID().slice(0, 13)}`,
+      everybody: () => this.writer!.online(uuid),
+      own: () => this.writer!.ownStatus(uuid),
+      set: (links) => this.writer!.setStatus(uuid, links),
+      changed: () => {
+        for (const at of this.placesAsked) this.log.push({ address: HERE + at });
+        this.tell();
+      },
+    }));
+  }
+  /** Who is at a node now. */
+  private here(node: string): Tree {
+    this.placesAsked.delete(node);
+    this.placesAsked.add(node);
+    for (const old of [...this.placesAsked].slice(0, -KEEP)) this.placesAsked.delete(old);
+    const list = this.there.at(node);
+    const tree = n('GROUP', null, n('NAME', HERE + node), n('OF', 'person'));
+    if (list) tree[3].push(n('COUNT', list.length), ...list.map((did) => ref('REF', did)));
+    else tree[3].push(pending);
+    tree[3].push(this.offers!.here(HERE + node), ...(this.last.get(HERE + node) ?? []));
+    return tree;
+  }
+  private placesAsked = new Set<string>();
 
   /** Its count is of the records that answer the question. */
   private head(g: Group, a?: Answer): Tree {

@@ -16,6 +16,9 @@ export interface Ask {
   /** What is there now, by field. */
   now: Record<string, unknown>;
   confirm?: string;
+  /** Nothing is sent: this is there to be copied, and `hint` says what it is for. */
+  copy?: string;
+  hint?: string;
   secret?: boolean;
   /** What can be picked for a reference: `undefined` while it is on its way. */
   picks(param: Param, words: string): Picks | undefined;
@@ -76,7 +79,8 @@ export class Hands {
       e.stopPropagation();
       this.leave();
     });
-    if (ask.params.length) this.step();
+    if (ask.copy) this.copy();
+    else if (ask.params.length) this.step();
     else if (ask.confirm) this.sure();
     else this.finish(at.values);
   }
@@ -179,6 +183,26 @@ export class Hands {
     box.querySelector('button')?.focus({ preventScroll: true });
   }
 
+  /** Something to give to somebody else: it is shown whole, so that one sees what one gives. */
+  private copy(): void {
+    const { ask, box } = this.open!;
+    box.classList.add('copying');
+    const field = el('input');
+    field.readOnly = true;
+    field.value = ask.copy!;
+    field.name = 'copy';
+    field.setAttribute('aria-label', ask.title);
+    const note = el('span', 'note', ask.hint);
+    const row = el('div', 'picks');
+    const [go, shut] = [el('button', 'go', 'Copy'), el('button', '', 'Close')];
+    go.type = shut.type = 'button';
+    go.onclick = () => void navigator.clipboard.writeText(ask.copy!).then(() => (note.textContent = 'Copied'), () => (field.select(), (note.textContent = 'This page may not copy: it is selected, press Ctrl+C')));
+    shut.onclick = () => this.leave();
+    row.append(go, shut);
+    box.replaceChildren(el('span', 'what', ask.title), field, note, row);
+    go.focus({ preventScroll: true });
+  }
+
   /** Asked by the host, in the place where the action was. */
   private sure(): void {
     const { ask, box } = this.open!;
@@ -238,7 +262,7 @@ export class Hands {
     const id = this.plane.current;
     const rim = this.world.rim(id);
     const over = this.plane.over;
-    const now = JSON.stringify([id, rim?.note, rim?.acts.map((a) => [a.title, a.confirm])]);
+    const now = JSON.stringify([id, rim?.note, rim?.acts.map((a) => [a.title, a.confirm, a.copy])]);
     if (now === this.shown && (!rim || over.firstChild)) return;
     // A question that is open there stays.
     if (this.open && over.contains(this.open.box)) return;

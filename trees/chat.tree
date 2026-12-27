@@ -64,7 +64,16 @@ VIEW
             PROP ( NAME flexShrink, VALUE "0" )
             we:Row
               PROP ( NAME gap, VALUE "200" )
-              we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "accent-text" ), TEXT <line/by> )
+              PROP ( NAME ay, VALUE "center" )
+              # The name is what somebody says about themselves. Who it is, is one press away, and in the title.
+              we:button
+                PROP ( NAME variant, VALUE "bare" )
+                PROP ( NAME title, VALUE <line/did> )
+                PROP ( NAME data-by, VALUE <line/did> )
+                ON ( EVENT click )
+                  DO ( CALL ( PROFILE chat, NAME person, ARGS ( ARG <line/did> ) ) )
+                we:avatar ( PROP ( NAME hash, VALUE <line/did> ), PROP ( NAME image, VALUE <line/picture> ), PROP ( NAME size, VALUE "xs" ), PROP ( NAME shape, VALUE "circle" ) )
+                we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "accent-text" ), TEXT <line/by> )
               we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-faint" ), TEXT <line/at> )
             we:text ( PROP ( NAME styles, OBJECT ( ENTRY ( NAME overflow-wrap, VALUE "anywhere" ), ENTRY ( NAME white-space, VALUE "pre-wrap" ) ) ), TEXT <line/text> )
         IF

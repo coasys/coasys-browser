@@ -16,6 +16,9 @@ body { background: var(--we-role-page); color: var(--we-role-text); font-family:
 .disc::after { content: ''; position: absolute; inset: calc(var(--d) / 90); border-radius: 50%;
   background: radial-gradient(circle at 35% 20%, oklch(33% 0.075 var(--hue)), oklch(20% 0.05 277) 68%); }
 .frame[data-shape='leaf'] > .disc { background: oklch(60% 0.09 var(--hue)); }
+.frame[data-picture] > .disc::after { background: linear-gradient(oklch(20% 0.05 277 / 0.12) 40%, oklch(16% 0.05 277 / 0.88) 74%), var(--picture) center / cover; }
+.frame[data-picture][data-shape='leaf'] > .cap, .frame[data-picture].far > .cap { top: calc(var(--d) * 0.24); }
+.frame[data-picture].current > .disc::after { background: linear-gradient(oklch(16% 0.05 277 / 0.86), oklch(16% 0.05 277 / 0.86)), var(--picture) center / cover; }
 .frame.current > .disc { cursor: default; }
 .frame[data-path='home'] > .disc { background: none; }
 .frame[data-path='home'] > .disc::after { background: none; }
@@ -84,6 +87,8 @@ body { background: var(--we-role-page); color: var(--we-role-text); font-family:
 .edit .note { font-size: 0.62em; opacity: 0.85; color: oklch(85% 0.09 60); max-width: 100%; overflow-wrap: anywhere; }
 .edit .note:empty { display: none; }
 .edit input, .edit textarea { font: inherit; width: 100%; text-align: center; color: inherit; background: oklch(12% 0.03 277 / 0.55); border: 0; border-bottom: 0.08em solid var(--we-role-accent); border-radius: 0.35em 0.35em 0 0; padding: 0.3em 0.4em; outline: none; resize: none; field-sizing: content; max-height: 7em; }
+.edit input[readonly] { font: 0.62em/1.4 ui-monospace, monospace; text-align: left; field-sizing: fixed; min-width: 0; text-overflow: ellipsis; }
+.over > .edit.copying { border-color: var(--we-role-border); grid-template-columns: minmax(0, 1fr); width: calc(var(--d) * 0.6); left: calc(var(--d) * -0.3); }
 .edit .picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35em; }
 .edit button, .rim button { font: inherit; font-size: 0.8em; color: inherit; cursor: pointer; padding: 0.3em 0.9em; border-radius: 99em; border: 0.07em solid oklch(70% 0.05 277 / 0.6); background: oklch(26% 0.05 277 / 0.92); }
 .edit button:hover, .edit button:focus-visible, .rim button:hover { border-color: var(--we-role-accent); outline: none; }

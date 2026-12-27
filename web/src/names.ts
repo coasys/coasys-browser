@@ -18,7 +18,21 @@ export function waiting(t: Tree): string | undefined {
   return part(t, 'PENDING') ? 'loading' : undefined;
 }
 
+const isDid = (s: string): boolean => /^did:\S+$/.test(s);
+/**
+ * What a person is called. A name is what somebody says about themselves, so where another one here says the same
+ * the DID stands beside it, as it does where there is no name. `open` reads what is known of a DID.
+ */
+export function whoIs(did: string, open: (did: string) => Tree | null, me?: string): string {
+  if (did === me) return 'You';
+  return isDid(did) ? titleOf(open(did) ?? ['RECORD', did, false, []]) : plainly(did);
+}
+
 export function titleOf(t: Tree): string {
+  if (t[0] === 'RECORD' && isDid(String(t[1]))) {
+    const [name, did] = [textOf(t, 'NAME'), plainly(String(t[1]))];
+    return !name ? did : part(t, 'ALIKE') ? `${name} · ${did}` : name;
+  }
   for (const f of TITLES) {
     const s = textOf(t, f);
     if (s) return clip(s, 120);
@@ -28,7 +42,7 @@ export function titleOf(t: Tree): string {
   return text ? clip(String(text[1]), 120) : String(t[1] ?? t[0]);
 }
 /** What a tree says about a record and is not a field of it. */
-export const ABOUT = ['OF', 'BY', 'AT', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'GROUP'];
+export const ABOUT = ['OF', 'BY', 'AT', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'GROUP', 'HERE', 'PICTURE', 'ALIKE'];
 
 /** A time and an agent as somebody reads them. */
 export function plainly(s: string): string {

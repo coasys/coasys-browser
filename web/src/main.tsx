@@ -12,6 +12,7 @@ import mark from './mark.svg?raw';
 import { engine, engineCosts, hold, missingFunctions, mountView, refused } from './engine';
 import { TemplateGraph, TreeCanvas, treeCost } from './graph';
 import { handWorld } from './hand';
+import { coded } from './levels';
 import { CHECKS } from './build';
 import { Calls, type Media } from './call';
 import { Hands } from './hands';
@@ -44,7 +45,12 @@ const meter = document.createElement('div');
 meter.className = 'meter';
 document.getElementById('app')!.append(stage, top, meter);
 
-const side = new Side((id) => (shown === world ? world.at(id) : undefined), world.theme('glow'), () => plane.moving || plane.settle(), q.has('why'));
+const side = new Side((id) => (shown === world ? world.at(id) : undefined), world.theme('glow'), () => plane.moving || plane.settle(), q.has('why'), (did) => {
+  // A person's page is in the space it is of, wherever one is in it.
+  const [source] = plane.current.split('|');
+  const at = plane.currentPath.findIndex((id) => id === `${source}|`);
+  if (at >= 0) void plane.go([...plane.currentPath.slice(0, at + 1), `${source}|${coded(did)}`]);
+});
 const plane = new Plane(stage, shown, {
   liveCap: num('cap', 5),
   previewCap: num('previews', 10),

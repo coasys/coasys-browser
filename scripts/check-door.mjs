@@ -45,7 +45,7 @@ agrees = true;
 await p.page.locator('.ad4m button[name=read]').click();
 const inside = () => p.until(() => window.node?.caller && window.browser.world.links('home').some((l) => l.child.endsWith('/node|')), null, 15000);
 ok('to look only: connected', await inside(), await p.page.locator('.ad4m output').textContent());
-ok('it asked for reading and nothing else', cans(asked.at(-1)) === 'agent:READ perspective:READ+SUBSCRIBE', asked.at(-1));
+ok('it asked for reading and nothing else', cans(asked.at(-1)) === 'agent:READ expression:READ perspective:READ+SUBSCRIBE', asked.at(-1));
 const circle = `${sourceOf(world, world.spaces.circle.uuid)}|`;
 await p.settle();
 await p.go(circle, `${circle}Poll`);

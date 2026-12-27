@@ -11,7 +11,7 @@ const input = readdirSync(`${web}test`).filter((f) => f.endsWith('.test.ts')).ma
 let status = 1;
 try {
   await build({ configFile: false, root: web, logLevel: 'warn', build: { ssr: true, outDir: out, target: 'esnext', minify: false, rolldownOptions: { input } } });
-  ({ status } = spawnSync(process.execPath, ['--test', ...readdirSync(out).filter((f) => /\.test\.m?js$/.test(f)).map((f) => path.join(out, f))], { stdio: 'inherit' }));
+  ({ status } = spawnSync(process.execPath, ['--test', '--test-force-exit', ...readdirSync(out).filter((f) => /\.test\.m?js$/.test(f)).map((f) => path.join(out, f))], { stdio: 'inherit' }));
 } finally {
   rmSync(out, { recursive: true });
 }

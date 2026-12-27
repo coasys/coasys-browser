@@ -8,7 +8,7 @@
  */
 import { type Offered, offered, type Param, refusalText, type Went } from './can';
 import type { Ask, Picks, Rim } from './hands';
-import { clip, hueOf, plainly, shown, TITLES, titleOf, waiting, words } from './names';
+import { clip, hueOf, plainly, shown, TITLES, titleOf, waiting, whoIs, words } from './names';
 import { hex, ring } from './pack';
 import type { Link } from './plane';
 import type { Place } from './side';
@@ -39,6 +39,7 @@ export interface Setting {
   asks(view: string): string[];
 }
 export const PAGE = 18;
+export interface Label { name: string; kind?: string; hue: number; tone?: string; picture?: string }
 
 // ---- the id of a level: `source|address`, a page of a group as `source|address@from`, a field as `source|address/.name`, an empty circle as `source|address/+action` ----
 
@@ -163,9 +164,14 @@ export class Levels {
   }
 
   /** Who is looking, as the source knows them. */
-  private me(source: string): string | undefined {
+  me(source: string): string | undefined {
     const t = this.tree(`${source}|`);
     return t ? textOf(t, 'ME') : undefined;
+  }
+
+  /** A value as somebody reads it: a DID as the one it is. */
+  private said(source: string, text: string): string {
+    return /^did:\S+$/.test(text) ? whoIs(text, (did) => this.port.open(source, did), this.me(source)) : plainly(text);
   }
 
   // ---- what can be done, in the circle it is about ----
@@ -199,7 +205,7 @@ export class Levels {
   };
   private asking(id: string, source: string, address: string, action: Offered, params: Param[], now: Record<string, unknown> = {}): Ask {
     return {
-      id, title: action.label, params, now, confirm: action.confirm, secret: params.some((p) => p.secret), picks: this.picks(source), makes: action.kind === 'create',
+      id, title: action.label, params, now, confirm: action.confirm, secret: params.some((p) => p.secret), picks: this.picks(source), makes: action.kind === 'create', copy: action.copy, hint: action.hint,
       send: (values) => {
         const answer = this.port.send(source, address, action.name, values);
         if (answer[0] !== 'RECEIPT') return refusalText(answer);
@@ -242,7 +248,7 @@ export class Levels {
   rim(id: string): Rim | undefined {
     const { source, address, field, make } = split(id);
     if (id === this.root || field || make || this.modeOf(id) !== 'data') return undefined;
-    const acts = this.actionsOf(id).filter((a) => !['create', 'edit', 'add', 'put', 'take'].includes(a.kind));
+    const acts = this.actionsOf(id).filter((a) => !['create', 'edit', 'add', 'put', 'take', 'be', 'leave'].includes(a.kind));
     return acts.length ? { id, note: this.rimNote(id), acts: acts.map((a) => ({ ...this.asking(`${id}/!${a.name}`, source, address, a, a.params), danger: a.kind === 'delete' || Boolean(a.confirm) })) } : undefined;
   }
   /** How it went with what was sent from a circle. */
@@ -287,11 +293,11 @@ export class Levels {
     this.cache.delete(id);
   }
 
-  label(id: string): { name: string; kind?: string; hue: number; tone?: string } {
+  label(id: string): Label {
     const note = this.noted(id);
     return note ? { ...this.plainLabel(id), ...note } : this.plainLabel(id);
   }
-  private plainLabel(id: string): { name: string; kind?: string; hue: number; tone?: string } {
+  private plainLabel(id: string): Label {
     if (id === this.root) return { name: 'Universe', hue: 277 };
     const put = this.start(id);
     if (put) return { name: put.name, kind: put.note, hue: hueOf(put.id) };
@@ -302,23 +308,27 @@ export class Levels {
     if (home) return { name: textOf(home, 'NAME') ?? source, kind: `${home[0][0]}${home[0].slice(1).toLowerCase()} · ${middle((textOf(home, 'ADDRESS') ?? '').replace(/^.*\//, ''), 18)}`, hue: hueOf(source) };
     if (space && from) {
       // The name of a page is known without its records.
-      const total = Number(part(this.tree(`${source}|`)?.[3].find((g) => g[0] === 'GROUP' && textOf(g, 'NAME') === address) ?? ['', null, false, []], 'COUNT')?.[1] ?? from + PAGE);
-      return { name: `${from + 1} to ${Math.min(total, from + PAGE)}`, kind: words(address), hue: hueOf(address) };
+      const group = this.tree(`${source}|`)?.[3].find((g) => g[0] === 'GROUP' && textOf(g, 'NAME') === address) ?? ['', null, false, []];
+      const total = Number(part(group, 'COUNT')?.[1] ?? from + PAGE);
+      return { name: `${from + 1} to ${Math.min(total, from + PAGE)}`, kind: textOf(group, 'LABEL') ?? words(address), hue: hueOf(address) };
     }
     const t = this.tree(id);
     if (field && t && this.edits(id, field)) {
       const { param } = this.edits(id, field)!;
       const f = t[3].find((c) => c[0] === field);
       if (!f || f[2]) return { name: param.label, kind: f ? 'change' : param.many && part(t, 'GROUP') ? 'choose' : undefined, hue: hueOf(field), tone: 'empty' };
-      return { name: clip(plainly(shown(f)), 160), kind: field, hue: hueOf(field), tone: 'written' };
+      return { name: clip(this.said(source, shown(f)), 160), kind: field, hue: hueOf(field), tone: 'written' };
     }
-    if (field && t) return { name: clip(plainly(shown(t[3].find((f) => f[0] === field) ?? t)), 160), kind: { BY: 'by', AT: 'at' }[field] ?? field, hue: hueOf(field) };
+    // Where the DID itself is what is shown it is shown whole.
+    if (field && t) return { name: clip(field === 'DID' ? shown(t[3].find((f) => f[0] === field) ?? t) : this.said(source, shown(t[3].find((f) => f[0] === field) ?? t)), 160), kind: { BY: 'by', AT: 'at' }[field] ?? field, hue: hueOf(field) };
     if (!t) return { name: space ? middle(address) : address || source, kind: space ? 'not a record here' : 'gone', hue: 0 };
     if (t[0] === 'GROUP') {
       const total = Number(part(t, 'COUNT')?.[1] ?? 0);
       const of = textOf(t, 'OF') ?? address;
       return { name: from ? `${from + 1} to ${Math.min(total, from + PAGE)}` : (textOf(t, 'LABEL') ?? words(of)), kind: waiting(t) ?? (from ? words(address) : String(total)), hue: hueOf(textOf(t, 'OF') ?? address) };
     }
+    const picture = textOf(t, 'PICTURE');
+    if (address.startsWith('did:')) return { name: whoIs(address, () => t, this.me(source)), kind: textOf(t, 'kind') ?? words(textOf(t, 'OF') ?? ''), hue: hueOf(address), picture };
     const shape = textOf(t, 'OF') ?? (t[0] === 'NODE' ? 'Node' : t[0]);
     return { name: space && titleOf(t) === address ? middle(address) : plainly(titleOf(t)), kind: waiting(t) ?? words(shape), hue: hueOf(shape) };
   }
@@ -354,8 +364,10 @@ export class Levels {
     } else if (t[0] === 'RECORD') {
       for (const f of t[3]) {
         if (f[0] === 'GROUP') for (const r of f[3]) r[0] === 'REF' && ids.length < 30 && ids.push(to(String(r[1])));
-        else if (f[2] && f[0] !== 'CAN') ids.push(to(String(f[1])));
-        else if (shown(f) && !['OF', 'NAME', 'CAN', 'LAST', 'REFUSAL', 'PENDING'].includes(f[0])) ids.push(`${to(address)}/.${coded(f[0])}`);
+        else if (f[2] && !['CAN', 'HERE'].includes(f[0])) ids.push(to(String(f[1])));
+        // Who wrote it is a circle one can go into, where the source knows people.
+        else if (f[0] === 'BY' && this.port.open(source, String(f[1]))?.[0] === 'RECORD') ids.push(to(String(f[1])));
+        else if (shown(f) && !['OF', 'NAME', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'PICTURE', 'ALIKE'].includes(f[0])) ids.push(`${to(address)}/.${coded(f[0])}`);
       }
       const acts = this.actionsOf(id);
       const params = acts.filter((a) => a.kind === 'edit').flatMap((a) => a.params);

@@ -1,5 +1,6 @@
 /** An executor for the tests: rows in memory, behind the two things a space is given. It counts what it is asked. */
 import { Ad4mSpace } from '../src/ad4m/space';
+import type { Profile } from '../src/ad4m/people';
 import type { LinkSeen, Reader, Row, Shape } from '../src/ad4m/reader';
 import type { RpcError } from '../src/node/rpc';
 import type { Writer } from '../src/node/source';
@@ -32,9 +33,22 @@ export class Executor {
   told = 0;
   watched = () => this.seen.size;
 
-  constructor() {
+  profiles = new Map<string, Profile>();
+  private asks = new Map<string, number>();
+  asksOf = (did: string): number => this.asks.get(did) ?? 0;
+  memberAsks = 0;
+
+  /** `shared`: a neighbourhood with these members beside me. `blind`: this session may not ask who is in it, and may not write. */
+  constructor(how: { shared?: boolean; members?: string[]; blind?: boolean } = {}) {
+    const known = new Map<string, Profile | null>();
     const reader: Reader = {
       me: 'did:me',
+      profile: (did, changed) => {
+        if (known.has(did)) return known.get(did);
+        if (!this.asks.has(did)) setTimeout(() => (known.set(did, this.profiles.get(did) ?? null), changed(did)), 5);
+        this.asks.set(did, this.asksOf(did) + (this.asks.has(did) ? 0 : 1));
+        return undefined;
+      },
       spaces: () => {},
       shapes: async () => SHAPES,
       query: async (_, cls, query) => {
@@ -52,7 +66,12 @@ export class Executor {
       close: () => {},
     };
     const writer: Writer = {
-      may: () => ({ open: true }),
+      may: () => (how.blind ? { open: false, kind: 'not-allowed', what: 'no' } : { open: true }),
+      knows: () => !how.blind,
+      members: async () => (this.memberAsks++, how.members ?? []),
+      online: async () => [],
+      ownStatus: async () => [],
+      setStatus: async () => {},
       carries: async () => [],
       write: async (_, ops) => {
         this.writes.push(...(ops as Record<string, unknown>[]));
@@ -67,7 +86,7 @@ export class Executor {
         if (no) throw no;
       },
     };
-    this.space = new Ad4mSpace(reader, { uuid: 'u', name: 'Test' }, () => this.told++, writer);
+    this.space = new Ad4mSpace(reader, { uuid: 'u', name: 'Test', sharedUrl: how.shared ? 'neighbourhood://test' : undefined }, () => this.told++, writer);
   }
 
   private fits(r: Row, where: Record<string, unknown>): boolean {

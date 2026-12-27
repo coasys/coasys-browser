@@ -126,7 +126,7 @@ await press('Undo');
 ok('and that can be taken back', (await where('hall|t-hooks')).x === narrow.x && !/MODE grow/.test(await p.tree('hall', 'Task')), [await where('hall|t-hooks'), narrow]);
 await p.go('shelf|', 'shelf|Book');
 ok('where the place can not keep it, that is said', /kept on this device/.test(await page.locator('.about').innerText()));
-await page.locator('.dock .x').click();
+await page.locator('.dock > .x').click();
 await p.settle(300);
 
 // ---- a view for a kind ----
@@ -181,7 +181,7 @@ ok('a field is written where it stands', /purpose We keep the hall dry/i.test(aw
 await p.shot('09-about');
 await p.go('shelf|');
 ok('where one can only read there is nothing to write', (await page.locator('.about button.value').count()) === 0 && /Whoever runs the server/.test(await about()), await about());
-await page.locator('.dock .x').click();
+await page.locator('.dock > .x').click();
 await p.settle(200);
 
 // ---- what a place is, as a place ----
@@ -276,7 +276,7 @@ await p.settle(300);
 ok('what is allowed always stands beside the place', /elsewhere: add a task/.test(await about()), await about());
 await p.shot('12c-allowed');
 await page.locator('.allowed button').click();
-await page.locator('.dock .x').click();
+await page.locator('.dock > .x').click();
 await p.settle(300);
 await lie.click();
 ok('taken back, it asks again', (await page.locator('dialog.trust').count()) === 1);

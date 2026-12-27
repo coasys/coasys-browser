@@ -213,7 +213,7 @@ ok('and none of it reached the socket', a.writes() === sent, a.wire.slice(-3));
 // Straight to a record of a space nobody was in: what comes while the camera moves may move the circles.
 await a.go(`${Q}|`, `${Q}|Topic`, `${Q}|${ROOF}`);
 await a.settle(900);
-const off = await a.page.evaluate(() => { const r = document.querySelector('.frame.current .disc').getBoundingClientRect(); const dock = document.querySelector('.dock:not([hidden])')?.offsetWidth ?? 0; return Math.round(Math.abs(r.x + r.width / 2 - (innerWidth - dock) / 2)); });
+const off = await a.page.evaluate(() => { const r = document.querySelector('.frame.current .disc').getBoundingClientRect(); const [west, dock] = ['.west', '.dock'].map((s) => document.querySelector(`${s}:not([hidden])`)?.offsetWidth ?? 0); return Math.round(Math.abs(r.x + r.width / 2 - (innerWidth + west - dock) / 2)); });
 ok('the camera is on the circle one is in', off < 4, off);
 const seen = {};
 for (const [name, path] of Object.entries({

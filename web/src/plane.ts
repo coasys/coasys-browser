@@ -41,7 +41,7 @@ export interface Label {
   picture?: string;
   look?: string;
   /** Who is in it, as far as that is known. A name may be missing. */
-  faces?: { name: string; hue: number; picture?: string }[];
+  faces?: { did?: string; name: string; hue: number; picture?: string }[];
   /** Something goes on in it now. */
   glow?: boolean;
   /** So many things belong to it (when that is known), whether they stand beside it on this level, and how many of them had no room there. */
@@ -139,6 +139,8 @@ export interface PlaneOptions {
   nav: () => number;
   /** What the host has beside the plane on the right at a level. */
   side?: (id: string) => number;
+  /** And on the left. */
+  left?: (id: string) => number;
   /** What is kept free around the things of a level, the same on every one: the tray, the rail, what is said at the top. */
   edges: () => Edges;
 }
@@ -349,16 +351,21 @@ export class Plane {
   private side(id = this.current): number {
     return this.opts.side?.(id) ?? 0;
   }
+  private left(id = this.current): number {
+    return this.opts.left?.(id) ?? 0;
+  }
+  /** Both sides, as one thing that can change. */
+  private sides = (): string => `${this.left()} ${this.side()}`;
   /** The window, or what stands beside the plane, is another. A level is worked out again in the room it has now. */
   private measure(): void {
     const box = this.host.getBoundingClientRect();
     if (!box.width || !box.height) return;
-    const side = this.side();
+    const side = this.side() + this.left();
     // The observer calls once at the start too: nothing changed then, and a flight must not end by it.
-    if (box.width === this.vw && box.height === this.vh && side === this.aside) return;
+    if (box.width === this.vw && box.height === this.vh && this.sides() === this.aside) return;
     this.vw = box.width;
     this.vh = box.height;
-    this.aside = side;
+    this.aside = this.sides();
     // Even sizes, so a template at rest sits on whole pixels.
     this.w = Math.floor((this.vw - side) / 2) * 2;
     this.h = Math.floor((this.vh - this.nav) / 2) * 2;
@@ -373,12 +380,13 @@ export class Plane {
     this.el.style.setProperty('--high', `${this.h}px`);
     this.el.style.setProperty('--d', `${this.d}px`);
     this.anim = undefined;
+    this.away = undefined;
     this.layout();
     this.cam = this.fit(this.path);
     this.write();
     this.plan();
   }
-  private aside = 0;
+  private aside = '0 0';
 
   /** The camera that shows a frame at rest. */
   private fit(path: string[]): { x: number; y: number; k: number } {
@@ -387,7 +395,7 @@ export class Plane {
     const e = this.opts.edges();
     const content = this.world.hasContent(id);
     const k = 1 / at.s;
-    return { x: at.x + (this.side(id) + (content ? 0 : e.right - e.left)) / 2 / k, y: at.y + ((content ? 0 : e.bottom - e.top) / 2 - (this.world.scrolled?.(id) ?? 0)) / k, k };
+    return { x: at.x + (this.side(id) - this.left(id) + (content ? 0 : e.right - e.left)) / 2 / k, y: at.y + ((content ? 0 : e.bottom - e.top) / 2 - (this.world.scrolled?.(id) ?? 0)) / k, k };
   }
 
   /** Where a frame is, with the current frame as the root at the origin and scale 1. */
@@ -606,7 +614,8 @@ export class Plane {
         if (label.state) m.append(make('span', 'st', label.state));
         if (label.kids?.n) m.append(make('span', 'in', `${label.kids.n} ${label.kids.beside ? 'beside' : 'inside'}`));
         if (label.when) m.append(make('span', 'when', label.when));
-        if (label.by) m.append(this.dot(label.by));
+        // Who wrote it, in words: a face stands for somebody who is there.
+        if (label.by) m.append(make('span', 'by', label.by.name));
       }
       cap.replaceChildren(k, name, ...(label.body ? [make('span', 'body', label.body)] : []), m, ...said);
     } else if (f.form === 'field') cap.replaceChildren(make('span', 'k', label.tone === 'empty' ? '' : (label.kind ?? '')), name);
@@ -1016,9 +1025,28 @@ export class Plane {
     this.plan();
   }
 
+  /** The camera is not at rest: somebody moved it, or it shows a thing that would be under something. */
+  private away?: 'moved' | 'shown';
+  /** Nothing has to be shown any more: it goes back, unless somebody moved it themselves. */
+  unveil(): void {
+    if (this.away !== 'shown') return;
+    this.away = undefined;
+    if (!this.moving) this.settle();
+  }
+  /** Brings a thing of the level where one can see it, clear of what lies over the edges. Only the camera moves. */
+  reveal(id: string, over: { left?: number; right?: number } = {}): void {
+    const l = this.where(id);
+    if (!l || this.moving) return;
+    const [w, h] = [l.d * this.d * this.cam.k, l.d * (l.r ?? 1) * this.d * this.cam.k];
+    const [x, y] = [this.vw / 2 + (l.x * this.d - this.cam.x) * this.cam.k, this.nav + (this.vh - this.nav) / 2 + (l.y * this.d - this.cam.y) * this.cam.k];
+    const [west, east, north, south] = [(over.left ?? this.left()) + 24, this.vw - (over.right ?? this.side()) - 24, this.nav + 24, this.vh - 24];
+    const by = (at: number, size: number, from: number, to: number) => (at - size / 2 < from ? at - size / 2 - from : at + size / 2 > to ? Math.min(at + size / 2 - to, at - size / 2 - from) : 0);
+    const [dx, dy] = [by(x, w, west, east), by(y, h, north, south)];
+    if (Math.abs(dx) + Math.abs(dy) > 1) (this.away = this.away ?? 'shown'), this.fly({ x: this.cam.x + dx / this.cam.k, y: this.cam.y + dy / this.cam.k, k: this.cam.k }, this.current, this.current, undefined, ASIDE_MS);
+  }
   /** What is beside the plane is wider or narrower now. */
   settle(): void {
-    if (this.side() !== this.aside) {
+    if (this.sides() !== this.aside) {
       // Things keep their part of the level, and move to where that is now.
       this.el.classList.add('easing');
       clearTimeout(this.easeEnd);
@@ -1029,6 +1057,8 @@ export class Plane {
       this.cam = was;
       return this.fly(now, this.current, this.current, undefined, ASIDE_MS);
     }
+    // Where somebody looks is theirs, whatever comes meanwhile.
+    if (this.away) return;
     const to = this.fit(this.path);
     if (Math.abs(to.x - this.cam.x) * to.k > 1 || Math.abs(to.y - this.cam.y) * to.k > 1 || Math.abs(to.k / this.cam.k - 1) > 0.002) this.fly(to, this.current, this.current, undefined, ASIDE_MS);
   }
@@ -1080,6 +1110,7 @@ export class Plane {
     // Where it is now. The data may put it elsewhere while the camera is on its way to here.
     const at = this.place(path);
     for (const fn of this.listeners.bound) fn(path);
+    this.away = undefined;
     // The view one flies to is seen on the way.
     this.frames.get(path.join('/'))?.el.classList.add('bound');
     this.frames.get(this.path.join('/'))?.el.classList.add('bound');
@@ -1104,7 +1135,7 @@ export class Plane {
       this.el.classList.add('arriving');
       setTimeout(() => this.el.classList.remove('arriving'), 300);
       for (const fn of this.listeners.path) fn(this.currentPath);
-      if (this.side() !== this.aside) this.measure();
+      if (this.sides() !== this.aside) this.measure();
       // What is said on a thing depends on the level it is seen from.
       for (const f of this.frames.values()) if (f.path.length === this.path.length + 1) this.caption(f);
       this.layout();
@@ -1259,6 +1290,7 @@ export class Plane {
       void this.go(this.path);
       return;
     }
+    this.away = 'moved';
     this.endMotion();
     this.plan();
   };
@@ -1382,7 +1414,7 @@ export class Plane {
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
-      if (moved) this.plan();
+      if (moved) (this.away = 'moved'), this.plan();
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);

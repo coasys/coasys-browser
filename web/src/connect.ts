@@ -141,6 +141,14 @@ export class Connections {
     return [...this.things(level).keys()].some((a) => { const t = this.port.open(source, a); return t && offered(t).some((x) => (x.kind === 'edit' && x.params.some((p) => p.type === 'ref' && p.of)) || x.kind === 'put'); });
   }
 
+  /** What people here call their connections, the most usual first: others may mean the same. */
+  usual(level: string): string[] {
+    const { source } = split(level);
+    const kind = this.kindOf(source);
+    const n = new Map<string, number>();
+    for (const r of (kind && this.port.open(source, kind.name, page(0, MOST))?.[3]) || []) { const w = r[0] === 'RECORD' ? textOf(r, kind!.how.words) : undefined; if (w) n.set(w, (n.get(w) ?? 0) + 1); }
+    return [...n].sort(([a, x], [b, y]) => y - x || a.localeCompare(b)).map(([w]) => w).slice(0, 6);
+  }
   /** What may be done with one: write its words, and take it away. */
   may(level: string, tie: Tie): { write: boolean; remove: boolean } {
     const { source } = split(level);

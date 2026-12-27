@@ -602,6 +602,17 @@ export class Levels {
     if (!b) this.boards.set(id, (b = new Board(() => this.sections(id), (groups) => new ByTime(this.lens, split(id).source, groups))));
     return b;
   }
+  /** Another one of the same level, with its own filter and its own folds: for the outline. */
+  private outlines = new Map<string, Board>();
+  boardOf(id: string): Board {
+    let b = this.outlines.get(id);
+    if (!b) this.outlines.set(id, (b = new Board(() => this.sections(id), (groups) => new ByTime(this.lens, split(id).source, groups))));
+    return b;
+  }
+  /** What hangs on a thing of a level, by its name on it: shown there or not. */
+  inBranch = (level: string, id: string): string[] => this.branchOf(level, id, 1).map((x) => this.idOf(level, x.address));
+  /** Something new that is tied to a thing. */
+  adding = (id: string, action: Offered): Ask => { const { source, address } = split(id); return this.asking(`${id}/!make ${action.name}`, source, address, action, this.needed(action.params)); };
   private sections(id: string): Section[] {
     if (id === this.root) return this.homeRows();
     if (id === EXAMPLES) return [new Fixed('examples', 'Examples', 295, [{ key: 'about', label: 'what it is', type: 'string' }], () => this.setting.start.map((s) => { const l = this.label(s.id); return node('RECORD', s.id, node('OF', 'place'), node('NAME', l.name), ...(l.line || l.kind ? [node('about', l.line || l.kind!)] : [])); }))];
@@ -682,7 +693,7 @@ export class Levels {
     const moved = this.moved.get(id);
     return {
       ...plain, look, form: look === 'card' ? 'card' : 'disc', ...(kids ? { kids } : {}), ...(typeof colour === 'number' ? { hue: colour } : {}),
-      ...(members.length ? { faces: members.map((m) => ({ name: textOf(m, 'NAME') ?? '', hue: hueOf(String(m[1])), picture: textOf(m, 'PICTURE') })) } : {}),
+      ...(members.length ? { faces: members.map((m) => ({ did: String(m[1]), name: textOf(m, 'NAME') ?? '', hue: hueOf(String(m[1])), picture: textOf(m, 'PICTURE') })) } : {}),
       ...(look === 'ring' && !this.asleep(source) && this.live?.(id) ? { glow: true } : {}),
       ...(this.fresh.has(id) ? { fresh: true } : {}),
       ...(moved && moved.until > Date.now() ? { said: `${moved.who} moved this` } : {}),
@@ -1433,6 +1444,21 @@ export class Levels {
   branch(level: string, id: string): number[] {
     const all = this.branchOf(level, id, 3);
     return [1, 2, 3].map((n) => all.filter((x) => x.depth <= n).length).filter((n, i, l) => i === 0 ? n : n > l[i - 1]);
+  }
+  /** What a thing of a level hangs on, there. */
+  above(level: string, id: string): string | undefined {
+    const { source, address } = split(level);
+    const t = this.tree(level);
+    if (!t || (t[0] !== 'GROUP' && !this.mine(source, '').few)) return undefined;
+    const { up } = this.belongs(source, t, t[3].filter((r) => r[0] === 'RECORD').map((r) => String(r[1])), this.arrangeOf(source, address));
+    const a = up.get(split(id).address);
+    return a && this.idOf(level, a);
+  }
+  /** The level where all things of its kind are. */
+  groupOf(id: string): string | undefined {
+    const t = this.tree(id);
+    const of = t?.[0] === 'RECORD' ? textOf(t, 'OF') : undefined;
+    return of && this.idOf(id, of);
   }
   /** So many can be read at once on this screen. */
   get readable(): number {

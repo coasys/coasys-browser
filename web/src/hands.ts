@@ -74,12 +74,24 @@ export class Hands {
     this.rim();
     return false;
   }
+  /** Choose a thing without a press on it, or nothing. */
+  choosing(id?: string): void {
+    this.pick(id);
+    this.rim();
+  }
+  get chosen(): string | undefined {
+    return this.picked;
+  }
+  /** Another thing is chosen now, or none. */
+  onPick?: (id?: string) => void;
   private pick(id?: string): void {
     const frame = (i: string) => this.plane.element([...this.plane.currentPath, i]);
-    if (this.picked) frame(this.picked)?.classList.remove('picked');
+    const was = this.picked;
+    if (was) frame(was)?.classList.remove('picked');
     this.picked = id;
     this.plane.chosen = id;
     if (id) frame(id)?.classList.add('picked');
+    if (id !== was) this.onPick?.(id);
   }
   /** Ask for something in a box that is not a circle: in the tray, or in a row beside the plane. */
   askIn(ask: Ask | undefined, box: HTMLElement, over: () => void): void {

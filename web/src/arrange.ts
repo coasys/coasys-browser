@@ -400,7 +400,7 @@ function at(items: Item[], step: number, opt: Told): Placed {
   if (opt.blocks) void 0;
   else if (mode === 'tree') {
     const wish = treeOf(items, step, f, gap);
-    for (const i of items) if (!stands.has(i.id) && !i.under) place(i, was.size && by(i) ? beside(stands.get(by(i)!)!, wish.get(i.id)!) : wish.get(i.id)!);
+    for (const i of items) if (!stands.has(i.id) && !i.under) { const up = was.size && by(i) !== undefined ? stands.get(by(i)!) : undefined; place(i, up ? beside(up, wish.get(i.id)!) : wish.get(i.id)!); };
   } else {
     const roots = items.filter((i) => by(i) === undefined);
     const first = roots.filter((i) => below.has(i.id));

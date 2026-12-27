@@ -47,6 +47,7 @@ ok('a program can read it too', /connection "Soup for Saturday → The roof befo
 
 await page.locator('.tie-words .drawn', { hasText: 'keeps us warm' }).click();
 ok('pressed, it says what it is and who drew it', /Drawn by You/i.test(await page.locator('.tie-ask').innerText()) && /Soup for Saturday/.test(await page.locator('.tie-ask').innerText()), await page.locator('.tie-ask').innerText());
+ok('and the other words people here use for that, to press', (await page.locator('.tie-ask .usual button').allInnerTexts()).join() === 'is needed first for', await page.locator('.tie-ask .usual').allInnerTexts());
 await page.locator('.tie-ask input').fill('waits for');
 await p.shot('04-pressed');
 await page.keyboard.press('Enter');

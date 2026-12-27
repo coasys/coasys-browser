@@ -16,6 +16,7 @@ import { coded, EXAMPLES, split } from './levels';
 import { CHECKS } from './build';
 import { Calls, type Media, type MediaSession } from './call';
 import { Hands } from './hands';
+import { icon } from './icon';
 import { door } from './ad4m/door';
 import type { Ad4mSpaces } from './ad4m/spaces';
 import { traffic, trial } from './ad4m/reader';
@@ -30,6 +31,8 @@ import './list.css';
 import { allowed, arranging, el, Panel } from './panel';
 import { tintOf } from './look';
 import { hueOf, plainly } from './names';
+import { Inspector } from './inspector';
+import { Outline } from './outline';
 import { Look } from './theme';
 import { Ties } from './ties';
 import { textOf } from './tree';
@@ -83,8 +86,10 @@ const say = (text: string, ...acts: { label: string; run: () => void }[]): void 
 // ---- beside a level: one panel, with Talk and About ----
 
 const phone = (): boolean => innerWidth < 700;
-/** Which of the two somebody wants. It is shut at first, and what one chose is there the next time. */
-let want = (localStorage.getItem('dock') ?? '') as '' | 'talk' | 'about';
+/** What somebody wants beside a level: at the right the place itself (`about`), at the left the talk or the outline. Shut at first, and kept. */
+const wants = new Set((localStorage.getItem('dock') ?? '').split(',').filter(Boolean));
+/** The outline dropped down over the canvas, until one has found something. With a pin it is a column (`outline` in `wants`). */
+let dropped = false;
 let panel: Panel | undefined;
 let tray: Tray | undefined;
 const side = new Side((id) => (shown === world ? world.at(id) : undefined), q.has('why'), (did) => {
@@ -93,13 +98,17 @@ const side = new Side((id) => (shown === world ? world.at(id) : undefined), q.ha
   const at = plane.currentPath.findIndex((id) => id === `${source}|`);
   if (at >= 0) void plane.go([...plane.currentPath.slice(0, at + 1), `${source}|${coded(did)}`]);
 });
-/** Which one is there at a level: Talk only where one can talk. */
-const docked = (id: string): '' | 'talk' | 'about' => {
-  if (!want || shown !== world || id === world.root || id === world.node || world.modeOf(id) === 'raw') return '';
-  if (want === 'talk') return side.offers(id) ? 'talk' : '';
-  return world.panel(id) ? 'about' : '';
+/** Whether the place itself is shown at the right of a level. */
+const docked = (id: string): boolean => wants.has('about') && shown === world && id !== world.root && id !== world.node && world.modeOf(id) !== 'raw' && Boolean(world.panel(id));
+/** What stands at the left of a level: the talk where one can talk, or the outline. */
+const west = (id: string): '' | 'talk' | 'outline' => {
+  if (shown !== world || id === world.node || world.modeOf(id) === 'raw') return '';
+  if (dropped) return 'outline';
+  if (wants.has('talk') && id !== world.root && side.offers(id)) return 'talk';
+  return wants.has('outline') ? 'outline' : '';
 };
 const wide = (): number => (innerWidth >= 2000 ? 440 : 360);
+const column = (): number => (innerWidth >= 2000 ? 400 : 320);
 /** How high the bar is: with a big screen it is bigger, as everything the browser says is. */
 const nav = (): number => (phone() ? 52 : innerWidth >= 2000 ? 72 : 60);
 /** What is kept free around the things of a level, the same on every one: so that nothing changes its size on the way. */
@@ -112,12 +121,15 @@ const plane = new Plane(stage, shown, {
   layers: (q.get('layers') as 'always') ?? 'always',
   nav,
   side: (id) => (!phone() && docked(id) ? wide() : 0),
+  // What only drops down for a moment takes no room.
+  left: (id) => (!phone() && west(id) && !dropped ? column() : 0),
   edges,
 });
 const dock = el('aside', 'dock');
+const left = el('aside', 'west');
 const tabs = el('div', 'tabs');
-dock.append(tabs, side.el);
-document.body.append(saying, dock);
+left.append(tabs);
+document.body.append(saying, dock, left);
 
 /** What carries the sound and pictures of a call: the connection that is there. */
 let carrier: Pick<Ad4mSpaces, 'media'> | undefined;
@@ -212,7 +224,59 @@ const raw = () => {
   return world.modes(plane.current).includes('raw') ? [b] : [];
 };
 panel = new Panel(() => (shown === world ? world.panel(plane.current) : undefined), inRow, () => word(world.wordOf(plane.current)), () => (shown === world ? [...arranging(world, plane, () => rail.think()), ...(world.connections.why(plane.current) && world.arrangement(plane.current) ? [el('p', 'for', world.connections.why(plane.current))] : []), ...allowed(trust, world.at(plane.current)?.source, () => panel?.look()), ...raw()] : []));
-dock.append(panel.el);
+/** A thing is shown where it stands: on this level, or on the one of its kind. */
+const showThing = async (id: string): Promise<void> => {
+  // One sheet at a time.
+  if (phone()) (dropped = false), beside();
+  const { source } = split(id);
+  if (!plane.where(id) && world.has(id) && plane.current !== world.root) {
+    // It may be in something that is closed: then that one is shown, and nothing is opened for it.
+    for (let up = world.above(plane.current, id), n = 0; up && n < 20; up = world.above(plane.current, up), n++) if (plane.where(up)) { hands.choosing(up); plane.reveal(up, over()); return say(`It is in “${world.label(up).name}”.`); }
+    const base = plane.currentPath.slice(0, plane.currentPath.indexOf(`${source}|`) + 1);
+    const of = world.groupOf(id);
+    if (!base.length || !of) return;
+    await plane.go(plane.current !== base[base.length - 1] && world.links(base[base.length - 1]).some((l) => l.child === id) ? base : [...base, of]);
+    if (!plane.where(id)) for (let up = world.above(plane.current, id), n = 0; up && n < 20; up = world.above(plane.current, up), n++) if (plane.where(up)) { hands.choosing(up); return say(`It is in “${world.label(up).name}”.`); }
+  }
+  if (!plane.where(id)) return say('It is not among those that have room here.');
+  hands.choosing(id);
+  plane.reveal(id, over());
+};
+/** What lies over the edges of the canvas now. */
+const over = () => ({ left: !phone() && west(plane.current) ? column() : 0, right: phone() ? 0 : wide() });
+const outline = new Outline(world, plane, (id) => void showThing(id), (path) => { dropped = false; void plane.go(path).then(beside); });
+left.append(outline.el, side.el);
+const inspector = new Inspector({
+  world, level: () => plane.current, pick: (id) => void showThing(id), enter: (id) => void plane.go([...plane.currentPath, id]),
+  ask: (ask, box, done) => hands.askIn(ask, box, done), shut: () => hands.choosing(),
+});
+const aboutX = el('button', 'x', '×');
+aboutX.type = 'button';
+aboutX.setAttribute('aria-label', 'Close');
+aboutX.onclick = () => shut('about');
+dock.append(aboutX, panel.el, inspector.el);
+hands.onPick = (id) => {
+  beside();
+  tell();
+  if (!id) return plane.unveil();
+  // It may lie under the panel now. Not at once: a second press goes in, and must find it where it was.
+  setTimeout(() => { if (hands.chosen === id && inspector.id === id && !phone()) plane.reveal(id, over()); }, 330);
+};
+// One thing after the other: what lies over the canvas, then what is chosen, then the level.
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || document.querySelector('dialog[open], :popover-open') || (e.target instanceof Element && e.target.closest('.edit'))) return;
+  if (dropped) drop(false);
+  else if (hands.chosen && inspector.id) hands.choosing();
+  else return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+}, true);
+addEventListener('keydown', (e) => {
+  if (e.key?.toLowerCase() !== 'o' || e.ctrlKey || e.metaKey || e.altKey || e.composedPath().some((n) => n instanceof HTMLElement && (/^(input|textarea|select)$/i.test(n.tagName) || n.isContentEditable))) return;
+  e.preventDefault();
+  drop(west(plane.current) !== 'outline');
+});
+addEventListener('pointerdown', (e) => { if (dropped && e.target instanceof Element && !e.target.closest('.west, .bar [data-here]')) drop(false); });
 const home = new Home(document.getElementById('app')!, stage, plane, world, {
   ask: (ask, box, over) => hands.askIn(ask, box, over),
   door: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(),
@@ -238,42 +302,67 @@ document.body.append(tray.el, rail.el, rail.line, horizon.el, hints.el);
 world.onWord = word;
 sheets.ask = (ask, box, over) => hands.askIn(ask, box, over);
 world.live = (id) => { const at = world.at(id); return Boolean(at && calls.at(at)?.live); };
+const keepWants = (): void => (localStorage.setItem('dock', [...wants].join()), beside(), tell());
+/** One of them is opened; nothing shuts all of them. On a phone there is room for one. */
 const open = (which: '' | 'talk' | 'about'): void => {
-  want = which;
-  localStorage.setItem('dock', want);
+  if (!which || phone()) wants.clear();
+  if (which) wants.add(which), which === 'talk' && wants.delete('outline');
+  dropped = false;
+  keepWants();
+};
+const shut = (which: 'talk' | 'about' | 'outline'): void => { wants.delete(which); if (which === 'outline') dropped = false; keepWants(); };
+/** The outline, over the canvas. */
+function drop(on: boolean): void {
+  if (!on && wants.has('outline')) return shut('outline');
+  dropped = on;
   beside();
   tell();
-};
+  if (on) outline.focus();
+}
 /** What is around the level now, and whether the plane has another room. */
 const beside = (): void => {
   const id = plane.current;
-  const now = docked(id);
+  const [about, at] = [docked(id), west(id)];
+  const list = shown === world && ['data', 'list'].includes(world.modeOf(id));
   const level = shown === world && world.modeOf(id) === 'data';
-  side.open(now === 'talk');
-  panel!.toggle(now === 'about');
-  dock.hidden = !now;
-  document.documentElement.toggleAttribute('data-dock', Boolean(now));
-  document.documentElement.toggleAttribute('data-home', id === world.root);
-  const tab = (which: 'talk' | 'about', text: string) => {
-    const b = el('button', 'tab', text);
+  inspector.look(list && level ? hands.chosen : undefined);
+  const picked = Boolean(inspector.id);
+  side.open(at === 'talk');
+  panel!.toggle(about && !picked);
+  outline.el.hidden = at !== 'outline';
+  outline.look(at === 'outline');
+  side.el.hidden = at !== 'talk';
+  aboutX.hidden = picked;
+  dock.hidden = !about && !picked;
+  left.hidden = !at;
+  const root = document.documentElement;
+  // How much of the window is under them: the call and what is said stand between.
+  root.style.setProperty('--west', at && !dropped && !phone() ? `${column()}px` : '0px');
+  root.style.setProperty('--east', (about || picked) && !phone() ? `${wide()}px` : '0px');
+  root.toggleAttribute('data-dock', about);
+  root.toggleAttribute('data-picked', picked);
+  root.toggleAttribute('data-west', Boolean(at) && !dropped);
+  root.toggleAttribute('data-dropped', dropped);
+  root.toggleAttribute('data-home', id === world.root);
+  const button = (cls: string, text: string, label: string, run: () => void, on?: boolean) => {
+    const b = el('button', cls, text);
     b.type = 'button';
-    b.dataset.tab = which;
-    b.setAttribute('aria-pressed', String(now === which));
-    b.onclick = () => open(which);
+    b.setAttribute('aria-label', label);
+    if (on !== undefined) b.setAttribute('aria-pressed', String(on));
+    b.onclick = run;
     return b;
   };
-  const shut = el('button', 'x', '×');
-  shut.type = 'button';
-  shut.setAttribute('aria-label', 'Close');
-  shut.onclick = () => open('');
-  tabs.replaceChildren(...(now && side.offers(id) ? [tab('talk', 'Talk')] : []), ...(now && world.panel(id) ? [tab('about', 'About')] : []), shut);
+  const tab = (which: 'talk' | 'outline', text: string) => { const b = button('tab', text, text, () => { dropped = false; wants.delete(which === 'talk' ? 'outline' : 'talk'); wants.add(which); keepWants(); }, at === which); b.dataset.tab = which; return b; };
+  const pin = button('pin', '', wants.has('outline') ? 'Do not keep it beside the canvas' : 'Keep it beside the canvas', () => { if (wants.has('outline')) wants.delete('outline'), (dropped = true); else wants.delete('talk'), wants.add('outline'), (dropped = false); keepWants(); }, wants.has('outline'));
+  pin.append(icon('push-pin'));
+  tabs.replaceChildren(...(at ? [tab('outline', 'Outline')] : []), ...(side.offers(id) && id !== world.root ? [tab('talk', 'Talk')] : []), ...(at === 'outline' && !phone() ? [pin] : []), button('x', '×', 'Close', () => shut(at === 'talk' ? 'talk' : 'outline')));
   tray!.look();
   home.look();
   strip.look(shown === world);
   ground.look(plane.currentPath, shown === world);
   horizon.look(shown === world);
   rail.look(level);
-  hints.look(id === world.root, shown === world && (level || id === world.root) && !phone() && !now);
+  hints.look(id === world.root, shown === world && (level || id === world.root) && !phone() && !at && !picked);
   if (!plane.moving) plane.settle();
 };
 /** The first time somebody comes into a place: one line that says what it is for. */
@@ -336,14 +425,23 @@ const bar = mountView(top, 'bar', 'circle', '', '', {
   'zoom.call': () => void calls.press(world.at(plane.current)),
   'zoom.dna': () => word(world.wordOf(plane.current)),
   'zoom.node': () => void (plane.current === world.node ? plane.out() : plane.go([world.root, world.node])),
-  'zoom.about': () => open(docked(plane.current) === 'about' ? '' : 'about'),
-  'zoom.talk': () => open(docked(plane.current) === 'talk' ? '' : 'talk'),
+  'zoom.about': () => (docked(plane.current) ? shut('about') : open('about')),
+  'zoom.talk': () => (west(plane.current) === 'talk' ? shut('talk') : open('talk')),
+  'zoom.outline': () => drop(west(plane.current) !== 'outline'),
+  'zoom.person': (did: string) => void showPerson(did),
   'zoom.me': () => mine.open(),
   'zoom.show': mode,
 });
 bar.session.provide('brand', { mark: `data:image/svg+xml,${encodeURIComponent(mark)}` });
 bar.setLive(true);
 
+/** A person of this space: their page, as far as the space knows one. */
+const showPerson = async (did: string): Promise<void> => {
+  const { source } = split(plane.current);
+  const at = plane.currentPath.indexOf(`${source}|`);
+  if (!did || at < 0 || world.tree(`${source}|${coded(did)}`)?.[0] !== 'RECORD') return say('Nothing more is known about them here.');
+  await plane.go([...plane.currentPath.slice(0, at + 1), `${source}|${coded(did)}`]);
+};
 let lastMotion = '';
 function tell(): void {
   const id = plane.current;
@@ -353,10 +451,12 @@ function tell(): void {
     call: shown === world ? calls.button(world.at(id)) : null,
     callWhy: calls.why,
     dna: shown === world && id !== world.node && world.wordOf(id) !== undefined && !world.page(id),
-    about: docked(id) === 'about',
+    about: docked(id),
+    outline: west(id) === 'outline',
+    hasOutline: shown === world && world.modeOf(id) !== 'raw' && outline.here,
     talk: shown === world && side.offers(id),
-    talking: docked(id) === 'talk',
-    faces: shown === world ? (world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []) : []).slice(0, 4).map((f) => ({ name: plainly(f.name), initial: f.picture ? '' : ([...f.name][0] ?? '?').toUpperCase(), tint: tintOf(f.hue), picture: f.picture ?? '' })) : [],
+    talking: west(id) === 'talk',
+    faces: shown === world ? (world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []) : []).slice(0, 4).map((f) => ({ name: plainly(f.name), did: f.did ?? '', initial: f.picture ? '' : ([...f.name][0] ?? '?').toUpperCase(), tint: tintOf(f.hue), picture: f.picture ?? '' })) : [],
     more: Math.max(0, (shown === world && world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []).length : 0) - 4),
     me: { ...me(), initial: me().picture ? '' : ([...me().name][0] ?? '').toUpperCase() },
     phone: phone(),
@@ -459,4 +559,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, home, strip, mode, open, rail, calls, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });
+if (CHECKS) Object.assign(window, { browser: { look, outline, inspector, home, strip, mode, open, rail, calls, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });

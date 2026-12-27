@@ -271,3 +271,17 @@ test('a node that is not mine can be looked at, and nothing of it is offered', (
   assert.equal(some(make()), 0);
   assert.ok(make().foreign('n') && !make('n').foreign('n'));
 });
+
+test('what the things of a page belong to comes along from the page it is on', () => {
+  // Three old ones that hold the others, and more new ones than there is room for.
+  const list = [0, 1, 2].map((i) => job(i, '', 'did:mira', '2026-11-01')).concat(Array.from({ length: 30 }, (_, i) => job(i + 3, `, of <g${i % 3}>`)));
+  const { all } = levels(garden(list));
+  all.arrived(['home', 's|', 's|Job']);
+  const ids = all.links('s|Job').map((l) => l.child);
+  for (const g of ['s|g0', 's|g1', 's|g2']) {
+    assert.ok(ids.includes(g), g);
+    assert.equal(all.kids('s|Job', g)!.n, 10, 'and it says how many it has in all');
+    const beside = all.lines('s|Job').filter(([a]) => a === g).length;
+    assert.equal(all.kids('s|Job', g)!.more, 10 - beside, 'and how many of them are not here');
+  }
+});

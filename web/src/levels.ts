@@ -590,7 +590,7 @@ export class Levels {
     const of = textOf(t, 'OF') ?? '';
     const shape = this.shapeOf(source, of);
     const total = t[0] === 'GROUP' ? Number(part(t, 'COUNT')?.[1] ?? NaN) : NaN;
-    if (t[0] === 'GROUP') return { shape, line: waiting(t) ?? (Number.isNaN(total) ? '' : total ? `${total} ${total === 1 ? 'thing' : 'things'}` : 'Empty') };
+    if (t[0] === 'GROUP') return { shape, ...(this.pageOf(t) ? { line: `of ${total}` } : {}), ...(this.pageOf(t) ? {} : { line: waiting(t) ?? (Number.isNaN(total) ? '' : total ? `${total} ${total === 1 ? 'thing' : 'things'}` : 'Empty') }) };
     if (t[0] !== 'RECORD') return {};
     const by = textOf(t, 'BY');
     const title = titleOf(t);
@@ -602,6 +602,7 @@ export class Levels {
       ...(by ? { by: { name: this.person(source, by), hue: hueOf(by), picture: this.picture(source, by) } } : {}), when: part(t, 'AT') ? this.day(textOf(t, 'AT')!) : undefined,
     };
   }
+  private pageOf = (t: Tree): boolean => Number(part(t, 'FROM')?.[1] ?? 0) > 0;
   /** Kinds have a shape beside their word, by their number in the place: so two of one place differ, whatever their colour. */
   private shapeOf(source: string, of: string): number {
     const at = this.asleep(source) ? -1 : (this.about(source, '')?.inside ?? []).findIndex((i) => i.name === of);
@@ -701,7 +702,8 @@ export class Levels {
       }
       const room = this.room(source, address) + this.grown(id);
       if (from + room < Number(part(t, 'COUNT')?.[1] ?? 0)) ids.push(`${to(address)}@${from + room}`);
-      return this.stand(id, source, address, t, ids, t[3].filter((r) => r[0] === 'RECORD').map((r) => String(r[1])));
+      const records = t[3].filter((r) => r[0] === 'RECORD').map((r) => String(r[1]));
+      return this.stand(id, source, address, t, ids, from ? records : [...records, ...this.over(source, address, t, records)]);
     } else if (t[0] === 'RECORD') {
       for (const f of t[3]) {
         if (f[0] === 'GROUP') for (const r of f[3]) r[0] === 'REF' && ids.length < 30 && ids.push(to(String(r[1])));
@@ -833,6 +835,27 @@ export class Levels {
 
   // ---- the items of a level ----
 
+  /**
+   * What the things of a page belong to, when that is on another page: it comes along, or the page would be a heap of
+   * things without what holds them together. Older things are on later pages, and those are often what others hang on.
+   */
+  private over(source: string, address: string, t: Tree, records: string[]): string[] {
+    const own = textOf(t, 'OF');
+    const said = this.arrangeOf(source, address);
+    const here = new Set(records);
+    const more = new Set<string>();
+    for (const f of said.follow ?? []) {
+      if (!f.depth || (said.depth ?? f.depth) < 1 || f.rel.slice(0, f.rel.lastIndexOf('.')) !== own) continue;
+      const field = f.rel.slice(f.rel.lastIndexOf('.') + 1);
+      for (const r of t[3]) {
+        const to = r[0] === 'RECORD' ? textOf(r, field) : undefined;
+        if (!to || here.has(to) || more.size >= 12) continue;
+        const it = this.port.open(source, to);
+        if (it?.[0] === 'RECORD' && !part(it, 'PENDING') && textOf(it, 'OF') === own) more.add(to);
+      }
+    }
+    return [...more];
+  }
   /** Who moved a thing, when, and where to, as the level says. */
   private pinsAt(source: string, address: string, t: Tree): { pins: Map<string, Pin>; by: Map<string, string> } {
     const to = (a: string) => `${source}|${coded(a)}`;
@@ -1044,6 +1067,8 @@ export class Levels {
       const [kind, field] = [f.rel.slice(0, f.rel.lastIndexOf('.')), f.rel.slice(f.rel.lastIndexOf('.') + 1)];
       const group = kind === own ? t : this.port.open(source, kind, page(0, 200));
       const rows = (group?.[3] ?? []).filter((r) => r[0] === 'RECORD');
+      // Those that came along from another page can belong to something too.
+      if (kind === own) for (const a of records) if (!rows.some((r) => String(r[1]) === a)) { const r = this.port.open(source, a); if (r?.[0] === 'RECORD') rows.push(r); }
       if (group && part(group, 'PENDING')) pending = true;
       if (!group || part(group, 'PENDING') || part(group, 'PARTIAL') || Number(part(group, 'FROM')?.[1] ?? 0) > 0 || rows.length < Number(part(group, 'COUNT')?.[1] ?? 0)) partial.push(f.rel);
       const depth = said.depth ?? f.depth;

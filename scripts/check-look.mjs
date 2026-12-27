@@ -174,6 +174,16 @@ ok('T turns the chosen card', (await page.locator('.frame.turned').count()) === 
 await page.keyboard.press('t');
 await page.waitForTimeout(500);
 
+// ---- from far down to the start: what is above is never drawn hundreds of times as big, which made the graphics card stand still ----
+for (let i = 0; i < 3; i++) {
+  await page.evaluate(() => window.browser.world.setMode('coasys|', 'data'));
+  await p.go('coasys|', 'coasys|ActionItem', 'coasys|action-0-0-1', 'coasys|topic-0', 'coasys|action-0-0-1', 'coasys|topic-0', 'coasys|action-0-0-1');
+  await page.locator('.bar').getByText('Lantern Commons', { exact: true }).first().click();
+  await p.settle(300);
+  await p.go();
+}
+ok('from seven levels down to the start, and the page still draws', (await p.at()) === 'home' && await page.evaluate(() => new Promise((r) => { let n = 0; const t = setTimeout(() => r(false), 3000); const f = () => (++n > 20 ? (clearTimeout(t), r(true)) : requestAnimationFrame(f)); f(); })));
+
 // ---- Tidy up ----
 // The same group, where one may also delete: what goes leaves a hole.
 await page.evaluate((t) => window.browser.world.hold('yard', t), readFileSync(new URL('../trees/data/hall.tree', import.meta.url), 'utf8').replace('NEIGHBOURHOOD hall', 'NEIGHBOURHOOD yard').replace('VALUE edit, VALUE place )', 'VALUE edit, VALUE place, VALUE delete )').replace('MODE tree', 'MODE grow'));

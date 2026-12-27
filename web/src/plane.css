@@ -35,7 +35,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .frame.current > .disc, .frame.current > .cap, .frame.current > .faces, .frame.current > .kids, .frame.current > .fold, .frame.current > .turn, .frame.aside > * { transition: opacity 0.2s; }
 /* Not quite nothing: what is not drawn at all is let go by the graphics card, and has to be painted again on the way out, seven
    times as big. That cost up to 100 ms (`scripts/measure.mjs`, group of 400: 30 of 504 frames, and none this way). */
-.plane:not(.moving) > .frame.current > :is(.disc, .cap, .faces, .kids, .fold, .turn), .plane:not(.moving) > .frame.aside > * { opacity: 0.002; pointer-events: none; }
+.plane:not(.moving) > .frame.current > :is(.disc, .cap, .faces, .kids, .fold, .turn), .plane:not(.moving) > .frame.aside > * { opacity: 0.0005; pointer-events: none; }
+
+.frame.huge { visibility: hidden; }
 
 /* ---- a place, and a group: a circle ---- */
 .disc { position: absolute; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); border-radius: 50%; cursor: pointer;
@@ -65,7 +67,10 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .cap .callw { color: var(--we-role-sun); font-weight: 700; font-size: 13px; }
 .cap .place { pointer-events: auto; margin-top: 2px; padding: 4px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); font-weight: 700; font-size: 12px; cursor: pointer; }
 /* What is in a group shows below its name, as small shapes. */
-.frame.near[data-inside] > .cap { top: calc(var(--d) * -0.35); }
+/* Right above where they begin. */
+.frame.near[data-inside] > .cap { top: calc(var(--d) * -1 * var(--free, 0.26)); translate: 0 -100%; gap: 1px; }
+.frame.near[data-inside] > .cap .t { font-size: clamp(12.5px, calc(var(--d) * 0.075), 20px); -webkit-line-clamp: 1; }
+.frame.near[data-inside] > .cap .line { font-size: clamp(11px, calc(var(--d) * 0.05), 13px); }
 .frame[data-picture][data-form='disc'] > .cap { top: calc(var(--d) * 0.27); }
 .shape { width: 10px; height: 10px; flex: none; display: inline-block; background: var(--h); }
 .shape[data-shape='square'] { border-radius: 2px; }
@@ -266,7 +271,8 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 .edit .picks { display: flex; flex-wrap: wrap; gap: 6px; }
 .edit > .go { justify-self: start; }
 .rim { position: absolute; translate: -50% 0; margin-top: -9px; display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; width: max-content; max-width: 420px; z-index: 2; }
-.rim:not(.next, .of-sheet) { left: 0; top: calc(var(--d) * 0.2); }
+/* What can be done with the level itself stands in its upper right corner, clear of its things. */
+.rim:not(.next, .of-sheet) { left: calc(var(--w) / 2 - 14px); top: calc(var(--high) / -2 + 42px); translate: -100% 0; }
 .rim.of-sheet { margin-top: 10px; }
 .rim .note { color: var(--we-role-danger); align-self: center; font-size: 12.5px; }
 .rim button { box-shadow: var(--shadow); }
@@ -447,7 +453,8 @@ html:not([data-home]) .ad4m > .open { display: none; }
   .hello { top: auto; bottom: 76px; width: calc(100vw - 24px); flex-wrap: wrap; }
   .hello .say { flex: 1 1 200px; }
   .call { left: 8px; right: 8px; bottom: 72px; width: auto; }
-  .ad4m { right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .ad4m { right: 12px; top: calc(var(--bar) + 10px); bottom: auto; }
+  .ad4m > .open { padding: 6px 12px; font-size: 12.5px; }
   .turn, .kids { opacity: 1; }
   .sheet .cols { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .sheet nav { position: static; display: flex; overflow-x: auto; }

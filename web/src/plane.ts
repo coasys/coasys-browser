@@ -155,6 +155,9 @@ interface Frame {
   faces?: string;
   card?: { view: string; el: HTMLElement; content: Content };
   form?: string;
+  /** Two levels up and more, and whether it is hidden for that. */
+  high?: boolean;
+  huge?: boolean;
 }
 
 const LABEL_BELOW = 100;
@@ -163,6 +166,7 @@ const FAR_AT_ONCE = 24;
 /** How many levels above the parent keep their mounted neighbours. */
 const KEEP_ABOVE = 3;
 const ENTER_MS = 460;
+const HUGE = 8;
 /** To make room for what came beside the plane: short, the circles wait for it. */
 const ASIDE_MS = 240;
 /** So wide the card of a thing is when one is in it. */
@@ -315,6 +319,7 @@ export class Plane {
     // The circle around that part is the level: so a level at rest is as big as it is drawn, and a pixel is a pixel.
     this.d = field.px;
     this.world.setField?.(field);
+    this.el.style.setProperty('--free', (field.h / 2).toFixed(4));
     this.el.style.setProperty('--w', `${this.w}px`);
     this.el.style.setProperty('--high', `${this.h}px`);
     this.el.style.setProperty('--d', `${this.d}px`);
@@ -433,6 +438,7 @@ export class Plane {
       f.el.classList.toggle('current', mine);
       // A level fills the window: what stands around it is seen on the way in and out only.
       f.el.classList.toggle('aside', !mine && !key.startsWith(`${this.path.join('/')}/`));
+      f.high = path.length < this.path.length - 1 || (path.length < this.path.length && key !== this.path.slice(0, -1).join('/'));
       f.el.classList.toggle('near', path.length === this.path.length + 1);
       f.el.classList.toggle('behind', path.length < this.path.length);
       // Children's children: drawn as names, in one layer together until somebody goes nearer.
@@ -445,6 +451,7 @@ export class Plane {
         this.frames.delete(key);
       }
     this.string.style.zIndex = String(2 * this.path.length + 1);
+    this.sift();
     this.strings();
     this.ground();
     this.fill();
@@ -792,7 +799,18 @@ export class Plane {
     f.el.remove();
   }
 
+  /**
+   * What is two levels up and more is hundreds of times as big as the window. Drawn like that the graphics card stands still,
+   * for seconds or for good. It is seen on the way out, when the camera has come so far that it is a few times too big.
+   */
+  private sift(): void {
+    for (const f of this.frames.values()) {
+      const huge = Boolean(f.high) && (f.s / f.size) * this.cam.k > HUGE;
+      if (huge !== Boolean(f.huge)) f.el.classList.toggle('huge', (f.huge = huge));
+    }
+  }
   private write(): void {
+    this.sift();
     const { x, y, k } = this.cam;
     let tx = this.vw / 2 - x * k;
     let ty = this.nav + (this.vh - this.nav) / 2 - y * k;
@@ -1106,7 +1124,7 @@ export class Plane {
     const py = y - this.nav - (this.vh - this.nav) / 2;
     const k0 = this.cam.k;
     const rest = this.fit(this.path).k;
-    const k = Math.max(this.path.length > 1 ? rest * 0.04 : rest * 0.5, Math.min(rest * 60, k0 * dk));
+    const k = Math.max(this.path.length > 1 ? rest * 0.04 : rest * 0.5, Math.min(rest * 14, k0 * dk));
     this.cam = { x: this.cam.x + px / k0 - px / k, y: this.cam.y + py / k0 - py / k, k };
   }
 
@@ -1182,7 +1200,8 @@ export class Plane {
   };
 
   private onKey = (e: KeyboardEvent): void => {
-    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    // Components tell of keys with events of their own, that have none.
+    if (!e.key || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key !== 'Escape') {
       // A button that has the focus is pressed by Enter and Space. Where one writes every key is a letter.
       const typing = e.composedPath().some((n) => n instanceof HTMLElement && ((e.key.length > 1 || e.key === ' ' ? /^(input|textarea|select|button|summary|a)$/i : /^(input|textarea|select)$/i).test(n.tagName) || n.isContentEditable));

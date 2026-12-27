@@ -57,12 +57,14 @@ const KEEP = 'arrange:';
 /** The place with what is only there to be looked at. */
 export const EXAMPLES = 'examples|';
 /** What I said about a level, for me alone. `seen`: when I was there last. Of the first level: how big each place is, and which nodes' places I had before. */
-interface Mine { /** How it stood when I was here, by the way it is arranged and the size of the window: nothing has another place when I come back. */ stood?: Record<string, Kept>; arrange?: Arrange; pins?: Record<string, Pin>; beside?: Record<string, boolean>; only?: boolean; seen?: string; sizes?: Record<string, Size>; met?: Record<string, true> }
+interface Mine { /** How it stood when I was here, by the way it is arranged and the size of the window: nothing has another place when I come back. */ stood?: Record<string, Kept>; arrange?: Arrange; pins?: Record<string, Pin>; beside?: Record<string, boolean>; only?: boolean; seen?: string; /** Of a space: it shows its things, and not a group for each kind. */ few?: boolean; sizes?: Record<string, Size>; met?: Record<string, true> }
 interface Kept { step: number; at: Record<string, Spot>; pins: Record<string, string> }
 /** For so many sizes of the window. */
 const SIZES_KEPT = 4;
 export type Size = 'small' | 'middle' | 'large';
 const SIZES: Record<Size, number> = { small: 0.5, middle: 0.66, large: 0.92 };
+/** A space with so few things shows them without groups, and goes on doing so up to the second number. */
+const FEW = { first: 8, stay: 24 };
 /** So many new things at once are told in one line. */
 const MANY = 5;
 /** So long it is said who moved something. */
@@ -735,8 +737,33 @@ export class Levels {
         const into = tiedTo(f.rel, address);
         if (Number(part(this.port.open(source, into, page(0, 1)) ?? HEAD, 'COUNT')?.[1] ?? 0)) ids.push(to(into));
       }
-    } else for (const g of t[3]) if (g[0] === 'GROUP') ids.push(to(textOf(g, 'NAME') ?? ''));
+    } else {
+      const few = this.few(id, source, t);
+      if (few === null) return [];
+      for (const g of t[3]) if (g[0] === 'GROUP' && !few?.kinds.includes(textOf(g, 'NAME') ?? '')) ids.push(to(textOf(g, 'NAME') ?? ''));
+      if (few) return this.stand(id, source, address, t, ids, few.records);
+    }
     return this.stand(id, source, address, t, [...new Set(ids)], []);
+  }
+
+  /**
+   * A space with few things shows them, and no groups. Once somebody saw it like that it stays so until there are many more, for
+   * nothing may jump because one more came. `null`: they are on their way.
+   */
+  private few(id: string, source: string, t: Tree): { records: string[]; kinds: string[] } | null | undefined {
+    if (!this.path.includes(id) || !['PERSPECTIVE', 'NEIGHBOURHOOD'].includes(t[0]) || !this.speaks(source, '')) return undefined;
+    // Who is in it is not what is in it.
+    const groups = t[3].filter((g) => g[0] === 'GROUP' && !(textOf(g, 'NAME') ?? '').endsWith(':'));
+    const counts = groups.map((g) => part(g, 'COUNT')?.[1]);
+    if (!groups.length || part(t, 'PENDING') || counts.some((c) => typeof c !== 'number')) return undefined;
+    const all = counts.reduce<number>((a, c) => a + Number(c), 0);
+    const mine = this.mine(source, '');
+    if (!all || all > (mine.few ? FEW.stay : FEW.first)) return undefined;
+    const kinds = groups.map((g) => textOf(g, 'NAME')!);
+    const open = kinds.map((k) => this.port.open(source, k, page(0, FEW.stay)));
+    if (open.some((g) => !g || part(g, 'PENDING'))) return null;
+    if (!mine.few) this.keep(source, '', (m) => { m.few = true; });
+    return { records: open.flatMap((g) => g![3].filter((r) => r[0] === 'RECORD').map((r) => String(r[1]))), kinds };
   }
 
   // ---- where things stand on a level ----
@@ -744,8 +771,10 @@ export class Levels {
   /** What is said about a level: by the kind of what is in it, by the level itself, by me. */
   arrangeOf(source: string, address: string): Arrange {
     const g = address ? this.about(source, address) : undefined;
+    // A space that shows its things: what belongs to what, by all of their kinds.
+    const kinds = !address && this.mine(source, '').few ? (this.about(source, '')?.inside ?? []).map((i) => this.about(source, i.name)?.each?.arrange ?? {}).filter((a) => a.follow) : [];
     const level = this.port.open(source, address, HEAD);
-    return over(g?.each?.arrange ?? {}, readArrange(level ? part(part(level, 'PLACES') ?? HEAD, 'ARRANGE') : undefined), this.mine(source, address).arrange ?? {});
+    return over(g?.each?.arrange ?? {}, kinds.length ? { mode: kinds[0].mode, follow: kinds.flatMap((k) => k.follow!) } : {}, readArrange(level ? part(part(level, 'PLACES') ?? HEAD, 'ARRANGE') : undefined), this.mine(source, address).arrange ?? {});
   }
   /** So many at once: what this screen can show, and never more than is said. */
   private room = (source: string, address: string): number => Math.min(roomOf(this.field), (address && !this.asleep(source) ? this.arrangeOf(source, address).room : undefined) ?? PAGE);

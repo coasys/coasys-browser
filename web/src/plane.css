@@ -224,7 +224,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .rail h4 { margin: 2px 8px 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
 .rail button { height: 32px; border: 0; border-radius: 10px; padding: 0 8px; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; color: var(--dim); background: none; text-align: left; cursor: pointer; white-space: nowrap; }
 .rail button:hover { background: var(--we-role-surface-raised); color: var(--we-role-text); }
-.rail button.on { background: var(--we-role-surface-raised); color: var(--we-role-text); }
+.rail button.on { background: var(--we-role-accent-soft); color: var(--we-role-text); }
 .rail svg { width: 16px; height: 16px; flex: none; }
 .rail hr { border: 0; border-top: 1px solid var(--line); margin: 5px 2px; width: auto; }
 .rail .v { font-size: 11.5px; line-height: 1.35; color: var(--dim); padding: 0 8px 3px; }

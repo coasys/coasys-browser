@@ -20,14 +20,15 @@ export function withEmailPage(host: IdentityTransport): IdentityTransport {
       const theirs = document.getElementById('screen');
       const box = make('main');
       box.setAttribute('aria-live', 'polite');
-      if (theirs) theirs.hidden = true;
-      document.body.append(box);
+      // Taken away and not only hidden: two of the 12 words stand in it.
+      if (theirs) theirs.replaceWith(box);
+      else document.body.append(box);
       let over = false;
       const end = (f: () => void) => {
         if (over) return;
         over = true;
-        box.remove();
-        if (theirs) theirs.hidden = false;
+        if (theirs) box.replaceWith(theirs);
+        else box.remove();
         f();
       };
       const next = (s: unknown) => (mine(s) ? draw(s, true) : end(() => done(s as Screen)));

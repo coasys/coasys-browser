@@ -165,6 +165,16 @@ that look alike are not noticed. A picture comes from a language the executor ha
 A shared space has a group `People`, for a session that may ask who is in it (`neighbourhood:READ`), and "Invite" on its rim: an action of
 kind `copy`, which the host copies and sends nowhere.
 
+## A new identity, from the program
+
+After the 12 words the keeper of the master key (`ad4m-custody`, AD4M #2339) wants an email address checked, where the universe has
+identity services. That happens on their page, `/email`, in the person's browser: there is the captcha, and nothing here goes around
+it. The page sends one token back to `127.0.0.1`, to the keeper, and the window goes on by itself. The address and the code never
+come to this program. `desktop/electron/pageOpener.js` opens the page in the keeper's place; `desktop/identity/email.ts` draws the
+two screens that We's window does not have yet.
+
+    TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-newid.mjs [pictures]
+
 ## The node, behind the gear
 
 The gear opens the page of the node one is connected to, or of an example. It is no circle: it is what carries them. The page

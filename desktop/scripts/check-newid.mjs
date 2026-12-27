@@ -85,7 +85,7 @@ const see = (p, name) => shots && p.screenshot({ path: `${shots}/${name}.png` })
 
 /** From the press to the words written and confirmed: the window of the identity then waits for the browser. */
 async function begin() {
-  const [box] = await Promise.all([app.waitForEvent('window', { timeout: 15_000 }), page.locator('[data-act*="identity"]').first().click()]);
+  const [box] = await Promise.all([app.waitForEvent('window', { timeout: 15_000 }), page.locator('[data-act="Make a new identity"]').first().click()]);
   await box.setViewportSize({ width: 520, height: 900 });
   let words;
   await until(async () => {
@@ -99,9 +99,18 @@ async function begin() {
 }
 const status = () => rpc(page, 'identity.status');
 
+// ---- before there is one: what somebody makes without ----
+const first = page.locator('.guide [data-step="who"]');
+const asked = await first.innerText();
+ok('the first question says what goes without an identity, and where one is made later', /Without an identity you can begin at once/.test(asked) && /behind the gear/.test(asked) && /checks your email/.test(asked), asked);
+await see(page, '0-the-first-question');
+const agent = (await rpc(page, 'agent.get')).did;
+const space = await rpc(page, 'perspective.create', { name: 'Before' });
+
 // ---- she stops on the page ----
 let { box } = await begin();
 ok('after the words the window says to go on in the browser', await box.getByText('Go on in your browser').isVisible(), await box.locator('body').innerText());
+ok('and the words are gone from the window', (await box.locator('input, .word').count()) === 0 && (await box.locator('h1').count()) === 1, await box.locator('body').innerText());
 await see(box, '1-go-on-in-your-browser');
 let [url] = (await until(async () => { const l = await opened(); return l.length && l; })) ?? [];
 ok('and the page of Coasys ID was opened by the program, once', url?.startsWith(`${SITE}/email?did=`) && (await opened()).length === 1, await opened());
@@ -114,6 +123,16 @@ ok('“Stop” there ends it here, and says so', await until(() => box.getByText
 await box.close().catch(() => {});
 ok('no identity was made', !(await status()).did);
 await tab.close();
+
+// ---- she begins without one, and makes it later from where the first question said ----
+await page.locator('.guide [data-guide="next"]').click();
+await page.evaluate(() => localStorage.setItem('guide', 'over'));
+await page.reload();
+await page.locator('.bar we-button[data-node]').click();
+await page.locator('.frame.current .sheet nav button', { hasText: 'Your identity' }).click();
+await page.waitForTimeout(800);
+ok('behind the gear, under “Your identity”, one can be made', (await page.locator('.frame.current .sheet main [data-act="Make a new identity"]').count()) === 1, await page.locator('.frame.current .sheet main').innerText());
+await see(page, '1-later');
 
 // ---- the whole way ----
 await app.evaluate(() => { globalThis.opened = []; });
@@ -158,7 +177,7 @@ const log = await (await fetch(`${storeUrl}/v1/logs/${me?.did.split(':').pop()}`
 ok('the store has it, which takes none without the email check', log.events?.length >= 1, log);
 await page.waitForTimeout(1200);
 await see(page, '7-the-guide-after');
-await rpc(page, 'perspective.create', { name: 'After' });
+ok('who made the things from before is the same one still', (await rpc(page, 'agent.get')).did === agent && (await rpc(page, 'perspective.all')).some((p) => p.uuid === (space.uuid ?? space)), [agent, (await rpc(page, 'agent.get')).did]);
 
 // ---- the same address once more is told so on the page, not in the program ----
 await close();

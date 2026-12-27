@@ -63,7 +63,7 @@ const first = (await cards(mira)).find(isNew);
 const second = (await cards(mira)).filter((c) => c.suggested && c.id !== first.id).sort((a, b) => isNew(b) - isNew(a))[0];
 const fresh = isNew(second);
 console.log(`     kept: ${first.name}; skipped: ${second.name}, ${fresh ? 'new' : second.body}`);
-const press = (p, id, what) => p.page.evaluate(([i, w]) => [...document.querySelectorAll('.frame')].find((f) => f.dataset.path.endsWith(`/${i}`)).querySelector(`[data-judge=${w}]`).click(), [id, what]);
+const press = (p, id, what) => p.page.evaluate(([i, w]) => [...document.querySelectorAll('.frame')].find((f) => f.dataset.path === `${window.browser.plane.currentPath.join('/')}/${i}`).querySelector(`[data-judge=${w}]`).click(), [id, what]);
 await press(mira, first.id, 'keep');
 ok('kept: a card like any other, at both nodes', await poll(async () => { for (const p of [mira, yuki]) { const c = (await cards(p)).find((x) => x.name === first.name); if (!c || c.suggested) return false; } return true; }, 15000), [await cards(mira), await cards(yuki)]);
 await press(yuki, second.id.replace(at.mira, at.yuki), 'skip');

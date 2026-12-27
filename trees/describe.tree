@@ -19,7 +19,14 @@ VIEW
         we:Column
           PROP ( NAME gap, VALUE "100" )
           we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <page/kind> )
-          we:text ( PROP ( NAME variant, VALUE "heading-lg" ), TEXT <page/title> )
+          we:Row
+            PROP ( NAME gap, VALUE "300" )
+            PROP ( NAME ay, VALUE "center" )
+            IF
+              TEST <page/icon>
+              THEN
+                we:icon ( PROP ( NAME name, VALUE <page/icon> ), PROP ( NAME size, VALUE "lg" ) )
+            we:text ( PROP ( NAME variant, VALUE "heading-lg" ), TEXT <page/title> )
         EACH
           ITEMS <page/sentences>
           AS sentence

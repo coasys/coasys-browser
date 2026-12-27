@@ -32,7 +32,7 @@ ok('somebody in a space of another executor: their face is on its circle, seen f
 await mira.settle();
 await mira.shot('40-face-from-outside');
 await mira.go(`${at.mira}|`);
-ok('one level in, on the group they went into', await faceOn(mira, dids.yuki, `${at.mira}|Topic`), await row(mira));
+ok('one level in, on the group they went into, or on the thing where it stands there itself', (await faceOn(mira, dids.yuki, `${at.mira}|Topic`, 2500)) || (await faceOn(mira, dids.yuki, `${at.mira}|${enc('work://hedge')}`)), await row(mira));
 await mira.shot('41-face-on-a-group');
 await mira.go(...topic('mira'));
 ok('and on the thing itself', await faceOn(mira, dids.yuki, `${at.mira}|${enc('work://hedge')}`));
@@ -42,12 +42,12 @@ ok('and she sees me too', await yuki.until((d) => [...document.querySelectorAll(
 // pointers
 await yuki.go(...topic('yuki'));
 ok('on the same level the row says so', await mira.until(() => document.querySelector('.whohere [data-who].here')), await row(mira));
-const spot = await yuki.page.evaluate((i) => { const f = [...document.querySelectorAll('.frame')].find((e) => e.dataset.path.endsWith(`/${i}`)).querySelector('.disc').getBoundingClientRect(); return [f.x + f.width * 0.3, f.y + f.height * 0.6]; }, `${at.yuki}|${enc('work://hedge')}`);
+const spot = await yuki.page.evaluate((i) => { const f = [...document.querySelectorAll('.frame')].find((e) => e.dataset.path === `${window.browser.plane.currentPath.join('/')}/${i}`).querySelector('.disc').getBoundingClientRect(); return [f.x + f.width * 0.3, f.y + f.height * 0.6]; }, `${at.yuki}|${enc('work://hedge')}`);
 await yuki.page.mouse.move(spot[0] - 40, spot[1] - 40);
 await yuki.page.waitForTimeout(150);
 t0 = Date.now();
 await yuki.page.mouse.move(...spot);
-const pointer = await mira.until(([d, i]) => { const e = [...document.querySelectorAll('.others .points')].find((x) => x.dataset.did === d); const f = [...document.querySelectorAll('.frame')].find((x) => x.dataset.path.endsWith(`/${i}`))?.querySelector('.disc').getBoundingClientRect(); if (!e || !f) return false; const p = e.getBoundingClientRect(); return Math.abs((p.x - f.x) / f.width - 0.3) < 0.03 && Math.abs((p.y - f.y) / f.height - 0.6) < 0.03; }, [dids.yuki, `${at.mira}|${enc('work://hedge')}`]);
+const pointer = await mira.until(([d, i]) => { const e = [...document.querySelectorAll('.others .points')].find((x) => x.dataset.did === d); const f = [...document.querySelectorAll('.frame')].find((x) => x.dataset.path === `${window.browser.plane.currentPath.join('/')}/${i}`)?.querySelector('.disc').getBoundingClientRect(); if (!e || !f) return false; const p = e.getBoundingClientRect(); return Math.abs((p.x - f.x) / f.width - 0.3) < 0.03 && Math.abs((p.y - f.y) / f.height - 0.6) < 0.03; }, [dids.yuki, `${at.mira}|${enc('work://hedge')}`]);
 ok('their pointer is at the same spot of the same thing, with their name', pointer && /Yuki/.test(await mira.page.locator('.others .points').innerText()));
 console.log(`     after ${Date.now() - t0} ms`);
 await mira.shot('42-pointer');

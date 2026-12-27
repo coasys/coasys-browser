@@ -5,6 +5,7 @@ NEIGHBOURHOOD lantern
   GROUP
     NAME DiscussionTopic
     OF DiscussionTopic
+    ICON chats-circle
     RECORD topic-0
       title "Roof of the hall"
       summary "A dry hall before the first frost. Came up in 2 calls."
@@ -80,6 +81,7 @@ NEIGHBOURHOOD lantern
   GROUP
     NAME Position
     OF Position
+    ICON hand
     RECORD position-0-0
       statement "Start small and see."
       holder did:lc:mira
@@ -419,6 +421,7 @@ NEIGHBOURHOOD lantern
   GROUP
     NAME ActionItem
     OF ActionItem
+    ICON list-checks
     RECORD action-0-0-0
       title "Call the roofer"
       owner did:lc:ada
@@ -1826,6 +1829,7 @@ NEIGHBOURHOOD lantern
   GROUP
     NAME Question
     OF Question
+    ICON question
     RECORD question-0-0
       text "Who has the key?"
       askedBy did:lc:ada

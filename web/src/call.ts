@@ -68,6 +68,10 @@ export class Calls {
   get where(): { source: string; id: string; path: string[]; note?: string } | undefined {
     return this.in && { source: this.in.place.source, id: this.in.id, path: this.in.way, note: this.in.said.note };
   }
+  /** Whether somebody is in a call now. */
+  get on(): boolean {
+    return Boolean(this.in);
+  }
   private starting = false;
   /** A start nobody knows the end of, by its place: tried again it is the same call, and not a second one. */
   private unsure = new Map<string, string>();

@@ -26,6 +26,8 @@ export interface Ask {
   send(values: Record<string, unknown>): string | undefined;
   /** It makes something new: when that is sent the camera goes back to where the new one will be. */
   makes?: boolean;
+  /** It does something, and does not write a field: it is sent also with what was there from the start. */
+  does?: boolean;
 }
 /** What can be picked, as far as it was asked for, and how many there are. */
 export interface Picks { list: { value: string; label: string }[]; total: number }
@@ -37,6 +39,17 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''):
   if (text) e.textContent = text;
   return e;
 };
+/** How a file is chosen, set by who can: a program on this machine. The path is all that comes back. */
+export const files: { pick?(how: 'open' | 'save', name: string): Promise<string> } = {};
+/** A picture as it is kept: not larger than it is ever shown, so that everybody who meets the person can have it. */
+async function small(file: File, most = 512): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const by = Math.min(1, most / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = [Math.max(1, Math.round(bitmap.width * by)), Math.max(1, Math.round(bitmap.height * by))];
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.88);
+}
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? '') === JSON.stringify(b ?? '');
 /** Smaller circles are gone into first: there is no room to write in them. */
 const ROOM = 130;
@@ -143,7 +156,48 @@ export class Hands {
     };
     const none = p.required ? [] : [{ value: '', label: '–' }];
     at.fill = () => {};
-    if (p.options.length) box.replaceChildren(head, choose([...p.options, ...none]), note);
+    if (p.options.length && p.many) {
+      const chosen = new Set([had].flat().filter((v) => v !== '').map(String));
+      const row = el('div', 'picks');
+      const go = el('button', 'go', at.step + 1 < at.ask.params.length ? 'Next' : at.ask.does ? at.ask.title : 'Keep');
+      go.type = 'button';
+      go.onclick = () => next([...chosen]);
+      for (const o of p.options) {
+        const b = el('button', '', o.label);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(chosen.has(o.value)));
+        b.onclick = () => (chosen.delete(o.value) || chosen.add(o.value), b.setAttribute('aria-pressed', String(chosen.has(o.value))));
+        row.append(b);
+      }
+      box.replaceChildren(head, row, note, go);
+    } else if (p.type === 'picture' || (p.type === 'file' && files.pick)) {
+      const go = el('button', 'go', p.type === 'picture' ? 'Choose a picture' : p.file === 'open' ? 'Choose the file' : 'Choose where');
+      go.type = 'button';
+      if (p.type === 'picture') {
+        const input = el('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.name = p.name;
+        input.hidden = true;
+        input.onchange = () => input.files?.[0] && void small(input.files[0]).then(next, () => (note.textContent = 'This file could not be read as a picture'));
+        go.onclick = () => input.click();
+        box.replaceChildren(head, note, input, go);
+      } else {
+        // One window at a time: a second press would answer the next question with this one's file.
+        go.onclick = () => {
+          if (go.disabled) return;
+          go.disabled = true;
+          void files.pick!(p.file === 'open' ? 'open' : 'save', p.file ?? '').then((path) => (path ? next(path) : (go.disabled = false)), () => (go.disabled = false));
+        };
+        box.replaceChildren(head, note, go);
+      }
+      if (!p.required) {
+        const none = el('button', '', had ? 'Take it away' : 'None');
+        none.type = 'button';
+        none.onclick = () => next('');
+        box.append(none);
+      }
+    } else if (p.options.length) box.replaceChildren(head, choose([...p.options, ...none]), note);
     else if (p.type === 'boolean') box.replaceChildren(head, choose([{ value: true, label: 'yes' }, { value: false, label: 'no' }, ...none]), note);
     else if (p.type === 'ref' && p.of) {
       // A reference is picked by name. A list is picked whole, then kept.
@@ -198,7 +252,7 @@ export class Hands {
         next(value());
       };
       note.textContent = p.hint || (p.many ? 'one per line, Shift+Enter for the next' : '');
-      const go = el('button', 'go', at.step + 1 < at.ask.params.length ? 'Next' : 'Keep');
+      const go = el('button', 'go', at.step + 1 < at.ask.params.length ? 'Next' : at.ask.does ? at.ask.title : 'Keep');
       go.type = 'button';
       go.onclick = () => next(value());
       box.replaceChildren(head, field, note, go);
@@ -246,7 +300,7 @@ export class Hands {
   private finish(values: Record<string, unknown>): void {
     const { ask, box } = this.open!;
     // Nothing changed: nothing is sent.
-    if (ask.params.length && !ask.makes && !ask.confirm && !ask.secret && ask.params.every((p) => same(values[p.name], ask.now[p.name]))) return this.leave();
+    if (ask.params.length && !ask.makes && !ask.does && !ask.confirm && !ask.secret && ask.params.every((p) => same(values[p.name], ask.now[p.name]))) return this.leave();
     const no = ask.send(values);
     if (no) {
       // Known at once: the values stay, and it is said where it was asked.

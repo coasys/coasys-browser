@@ -10,6 +10,7 @@ NEIGHBOURHOOD shelf
       NAME Book
       LABEL "book"
       WHAT_FOR "A book from the archive"
+      ICON book-open
       COLOUR 245
       ARRANGE ( MODE grow, FOLLOW ( REL Leaf.book, DEPTH 1 ) )
       PROPERTY ( NAME title, TYPE string, REQUIRED, FIXED, WHAT_FOR "as it stands on the first page" )
@@ -20,6 +21,7 @@ NEIGHBOURHOOD shelf
       NAME Leaf
       LABEL "page"
       WHAT_FOR "One page, copied out by hand"
+      ICON file-text
       COLOUR 210
       PROPERTY ( NAME text, TYPE string, REQUIRED, FIXED, WHAT_FOR "the words on it" )
       PROPERTY ( NAME number, TYPE number, FIXED, WHAT_FOR "which page it is" )
@@ -28,6 +30,7 @@ NEIGHBOURHOOD shelf
       NAME Writer
       LABEL "writer"
       WHAT_FOR "Somebody who wrote one of the books"
+      ICON pen-nib
       COLOUR 300
       PROPERTY ( NAME name, TYPE string, REQUIRED, FIXED, WHAT_FOR "the name on the book" )
   GROUP

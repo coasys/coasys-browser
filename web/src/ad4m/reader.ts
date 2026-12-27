@@ -105,6 +105,18 @@ export function readAddress(text: string): string {
   return url.origin;
 }
 
+/** Where We keeps what a shape has no word for, as JSON: `shapeCodec.ts` in its AD4M backend. */
+const NOTES = 'https://we.example/ns/records#annotations';
+export function iconIn(target: string): string | undefined {
+  try {
+    const v = Literal.fromUrl(target).get() as { icon?: unknown; data?: { icon?: unknown } } | undefined;
+    const icon = v?.icon ?? v?.data?.icon;
+    return typeof icon === 'string' ? icon : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function connect(url: string, token: string): Promise<Reader> {
   const gaps = new Set<() => void>();
   const gap = () => gaps.forEach((f) => f());
@@ -164,15 +176,22 @@ export async function connect(url: string, token: string): Promise<Reader> {
       return one.profile;
     },
     spaces(changed) {
-      const tell = (list?: { uuid: string; name: string; sharedUrl?: string | null; state?: string | null }[]) => list && changed(list.map(({ uuid, name, sharedUrl, state }) => ({ uuid, name: called(name), sharedUrl: sharedUrl ?? undefined, state: state ?? undefined })));
+      // The operator of a node is told of the spaces of its guests too. They are not his.
+      const tell = (list?: { uuid: string; name: string; sharedUrl?: string | null; state?: string | null; owners?: string[] | null }[]) => list && changed(list.filter((p) => !p.owners?.length || p.owners.includes(me)).map(({ uuid, name, sharedUrl, state }) => ({ uuid, name: called(name), sharedUrl: sharedUrl ?? undefined, state: state ?? undefined })));
       const all = ad4m.perspective.all();
       all.subscribe((s) => tell(s.value));
       void all.then(tell, (e) => console.warn('perspectives', e));
     },
     async shapes(uuid) {
-      return (await (await proxy(uuid)).shapes()).map(({ name, shape }) => {
+      const [shapes, said] = await Promise.all([
+        proxy(uuid).then((p) => p.shapes()),
+        // What a shape can not say itself We keeps beside it, on the same node. Without that a kind has the neutral icon.
+        ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate: NOTES })).then((l) => l as unknown as { data: { source: string; target: string } }[], () => []),
+      ]);
+      const icons = new Map(said.map(({ data }) => [data.source, iconIn(data.target)]));
+      return shapes.map(({ name, shape }) => {
         const json = shape.toJSON() as { node_shape_uri?: string; target_class: string; interpretation_hint?: string; parent_shapes?: string[]; abstract?: boolean; properties: PropertyShape[] };
-        return known({ name, cls: json.target_class, uri: json.node_shape_uri, parents: json.parent_shapes ?? [], abstract: Boolean(json.abstract), properties: json.properties, hint: json.interpretation_hint });
+        return known({ name, cls: json.target_class, uri: json.node_shape_uri, parents: json.parent_shapes ?? [], abstract: Boolean(json.abstract), properties: json.properties, hint: json.interpretation_hint, icon: icons.get(json.node_shape_uri ?? '') });
       });
     },
     async query(uuid, cls, query) {

@@ -53,9 +53,16 @@ export class Rpc {
     };
   }
 
-  async call(type: string, params: Record<string, unknown> = {}): Promise<unknown> {
-    await this.ready;
+  call(type: string, params: Record<string, unknown> = {}): Promise<unknown> {
+    return this.begin(type, params).answer;
+  }
+  /** The same with the id it goes under, for who may want to stop it. */
+  begin(type: string, params: Record<string, unknown> = {}): { id: string; answer: Promise<unknown> } {
     const id = `n${++this.next}`;
+    return { id, answer: this.ask(id, type, params) };
+  }
+  private async ask(id: string, type: string, params: Record<string, unknown>): Promise<unknown> {
+    await this.ready;
     this.sent[type] = (this.sent[type] ?? 0) + 1;
     return new Promise((ok, no) => {
       if (this.ws.readyState !== WebSocket.OPEN) return no({ code: 0, message: 'The connection is closed at the moment' });
@@ -71,6 +78,12 @@ export class Rpc {
     let said = text;
     try { said = String((JSON.parse(text) as { error?: unknown }).error ?? text); } catch { /* not in that form */ }
     throw { code: r.status, message: said.replace(/^All streams failed: [\w-]+: /, '').slice(0, 200) || `the node answered ${r.status}` } satisfies RpcError;
+  }
+  /** A page of the node that is text and no message. */
+  async text(path: string): Promise<string> {
+    const r = await fetch(this.url + path, { headers: this.token ? { Authorization: `Bearer ${this.token}` } : {} });
+    if (!r.ok) throw { code: r.status, message: await r.text() } satisfies RpcError;
+    return r.text();
   }
   on(heard: (type: string, payload: Record<string, unknown>) => void): void {
     this.heard.add(heard);

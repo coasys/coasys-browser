@@ -1,6 +1,6 @@
 /**
  * What the browser itself says around a level, the same in every place: the horizon (whose place this is), the rail (how
- * things stand), the line at the top (what came, what Tidy up would do), the hints, the ground, and what is mine. None
+ * things stand), the line at the top (what came, what Tidy up would do), the hints, and what is mine. None
  * of it knows a certain place, and no view can draw over it.
  */
 import { SHOWN } from './arrange';
@@ -40,7 +40,6 @@ export class Horizon {
     this.el.hidden = !kind;
     // A view that fills the place has its own words at the top.
     this.el.toggleAttribute('data-view', this.world.hasContent(this.plane.current));
-    document.documentElement.dataset.ground = label ? tintOf(label.hue) : this.plane.current === EXAMPLES ? 'lilac' : 'sun';
     const now = `${kind} ${text} ${label?.hue}`;
     if (now === this.shown) return;
     this.shown = now;
@@ -49,33 +48,6 @@ export class Horizon {
     const b = this.el.querySelector('b')!;
     b.innerHTML = kind ? ICONS[kind as 'private'] : '';
     b.append(text);
-  }
-}
-
-/** The ground: contour lines, drawn here, around the middle of the first level and out of a corner elsewhere. */
-export class Ground {
-  readonly el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  private shown = '';
-  constructor() {
-    this.el.classList.add('ground');
-    this.el.setAttribute('aria-hidden', 'true');
-  }
-  look(home: boolean): void {
-    const [w, h] = [innerWidth, innerHeight];
-    const now = `${w} ${h} ${home}`;
-    if (now === this.shown) return;
-    this.shown = now;
-    const [cx, cy] = home ? [w / 2, h / 2 + 10] : [w * 0.16, -h * 0.05];
-    this.el.setAttribute('viewBox', `0 0 ${w} ${h}`);
-    this.el.innerHTML = Array.from({ length: 11 }, (_, n) => {
-      const i = n + 1;
-      const at = (a: number) => {
-        const t = (a / 64) * Math.PI * 2;
-        const r = i * Math.max(w, h) * 0.085 * (1 + 0.06 * Math.sin(3 * t + i * 0.7) + 0.035 * Math.sin(5 * t - i * 1.3) + 0.02 * Math.sin(9 * t + i));
-        return `${(cx + r * Math.cos(t) * 1.25).toFixed(1)} ${(cy + r * Math.sin(t)).toFixed(1)}`;
-      };
-      return `<path d="M${Array.from({ length: 64 }, (_, a) => at(a)).join('L')}Z"/>`;
-    }).join('');
   }
 }
 
@@ -116,7 +88,8 @@ export class Rail {
     const it = on ? this.world.arrangement(id) : undefined;
     if (this.plan && this.plan.id !== id) this.plan = undefined;
     if (this.done && this.done.id !== id) this.done = undefined;
-    this.el.hidden = !it || it.things < 2;
+    // Only where some things belong to others there are ways to lay them out.
+    this.el.hidden = !it || it.things < 2 || !it.ties;
     const now = JSON.stringify(it && [id, it.mode, it.only, it.size]);
     if (now !== this.shown) {
       this.shown = now;
@@ -141,9 +114,9 @@ export class Rail {
   private say(on: boolean): void {
     const id = this.plane.current;
     const news = on ? this.world.news(id) : 0;
-    const { folded, waits } = on ? this.world.left(id) : { folded: 0, waits: 0 };
+    const { folded, waits, loose } = on ? this.world.left(id) : { folded: 0, waits: 0, loose: 0 };
     const plan = this.plan && this.world.plan(id, this.plan.all);
-    const now = JSON.stringify([id, plan && [plan.moves.length, plan.of, plan.pinned, this.plan!.all], this.done?.moved, news, folded, waits]);
+    const now = JSON.stringify([id, plan && [plan.moves.length, plan.of, plan.pinned, this.plan!.all], this.done?.moved, news, folded, waits, loose]);
     if (now === this.told) return;
     this.told = now;
     this.line.className = `saybar${plan ? ' plan' : ''}`;
@@ -156,7 +129,7 @@ export class Rail {
         ...(plan.pinned && !this.plan!.all && this.world.arrangement(id)?.only ? [press('Also what was placed by hand', () => this.think(true))] : []), press(n ? 'No' : 'Good', over));
     } else if (this.done) this.line.replaceChildren(el('span', '', `Tidied: ${this.done.moved} moved.`), press('Undo', () => { clearTimeout(this.done?.timer); this.done = undefined; this.plane.ease(() => this.world.untidy(id)); this.look(true); }));
     else if (news) this.line.replaceChildren(el('span', '', `${news} came in while you were away`), press('Show them', () => this.world.showNews(id, true), 'pri'), press('Fine', () => this.world.showNews(id, false)));
-    else this.line.replaceChildren(...(folded || waits ? [el('span', 'quiet', [folded ? `${folded} more have no room here` : '', waits ? `${waits} wait${waits === 1 ? 's' : ''} for what ${waits === 1 ? 'it belongs' : 'they belong'} to` : ''].filter(Boolean).join(' · '))] : []));
+    else this.line.replaceChildren(...(folded || waits || loose ? [el('span', 'quiet', [loose ? `${loose} not placed yet, at the lower edge: drag them where they belong` : '', folded ? `${folded} more have no room here` : '', waits ? `${waits} wait${waits === 1 ? 's' : ''} for what ${waits === 1 ? 'it belongs' : 'they belong'} to` : ''].filter(Boolean).join(' · '))] : []));
     this.line.hidden = !this.line.childElementCount;
   }
 }

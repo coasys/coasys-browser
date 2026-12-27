@@ -15,17 +15,19 @@ import { handWorld } from './hand';
 import { coded, EXAMPLES, split } from './levels';
 import { CHECKS } from './build';
 import { Calls, type Media, type MediaSession } from './call';
-import { Hands } from './hands';
+import { files, Hands } from './hands';
 import { door } from './ad4m/door';
 import type { Ad4mSpaces } from './ad4m/spaces';
 import { traffic, trial } from './ad4m/reader';
 import { calibrate, motions, screenInterval, stats } from './meter';
-import { Ground, Hints, Horizon, Mine, Rail, sizes } from './chrome';
+import { Hints, Horizon, Mine, Rail, sizes } from './chrome';
+import { Ground } from './ground';
 import { allowed, arranging, el, Panel } from './panel';
 import { tintOf } from './look';
 import { hueOf, plainly } from './names';
 import { Look } from './theme';
-import { part, textOf } from './tree';
+import { Ties } from './ties';
+import { part, textOf, type Tree } from './tree';
 import { Plane, type World } from './plane';
 import { MACHINES, sheets } from './mount';
 import { provide } from './renderer';
@@ -33,6 +35,14 @@ import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
 import { Others } from './around';
 import { Fly } from './fly';
+import { gate } from './machine/gate';
+import { Host } from './machine/host';
+import { Sound } from './machine/sound';
+import { Guide } from './guide';
+import { BEGINNINGS } from './scenario';
+import { dnaOf, makeSpace, READY } from './ad4m/dna';
+import type { Rpc } from './node/rpc';
+import { file } from './trees';
 import { Side } from './side';
 import { Tray } from './tray';
 import { type Mode, Shown } from './world';
@@ -45,18 +55,24 @@ provide('TreeCanvas', TreeCanvas);
 provide('GraphView', TemplateGraph);
 
 // `?cards=0`: things without the views for their kind, to measure what these cost.
-const world = await Shown.load(num('copies', 0), q.get('cards') !== '0');
+/** The program around this page, with a node of its own: then no example of one is shown. */
+const host = await Host.find();
+const world = await Shown.load(num('copies', 0), q.get('cards') !== '0', host && MACHINES[0]);
 // The machine below the node. A web page can not see it; the checks have one that is not real.
-addPort(MACHINES[0], new MachineSource(CHECKS && q.has('machine') ? fakeMachine() : undefined, () => pokeAll(MACHINES[0])));
+const machine: MachineSource = new MachineSource(host ?? (CHECKS && q.has('machine') ? fakeMachine() : undefined), () => pokeAll(MACHINES[0]), () => [sound.thing()]);
+const sound = new Sound(() => machine.tell());
+addPort(MACHINES[0], machine);
+if (host) files.pick = host.file;
 const look = new Look((id) => world.theme(id));
 const shown: World = q.get('scene') === 'hand' ? handWorld(num('copies', 7), num('nodes', 300)) : world;
-const ground = new Ground();
+const ground = new Ground(world);
 const top = el('div', 'bar');
 const stage = el('div', 'stage');
 /** What a flight cost, for the measurement. */
 const meter = el('div', 'meter');
 meter.hidden = !q.has('meter');
 document.getElementById('app')!.append(ground.el, stage, top, meter);
+if (host) document.body.append(gate(host));
 /** What did not work, in words: a line for some seconds. */
 const saying = el('div', 'saying');
 saying.setAttribute('role', 'status');
@@ -98,10 +114,10 @@ const plane = new Plane(stage, shown, {
   previewCap: num('previews', 10),
   forceLive: q.has('live') ? num('live', 1) : undefined,
   layers: (q.get('layers') as 'always') ?? 'always',
-  nav: () => (phone() ? 44 : 48),
+  nav: () => (phone() ? 52 : 60),
   side: (id) => (!phone() && docked(id) ? wide() : 0),
   // The same on every level: so that nothing changes its size on the way.
-  edges: () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : innerWidth < 1100 ? { left: 24, right: 24, top: 52, bottom: 92 } : { left: besideCall(), right: 136, top: 52, bottom: 92 }),
+  edges: () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : innerWidth < 1100 ? { left: 24, right: 24, top: 46, bottom: 86 } : { left: besideCall(), right: 136, top: 46, bottom: 86 }),
 });
 const dock = el('aside', 'dock');
 const tabs = el('div', 'tabs');
@@ -128,17 +144,21 @@ calls = called;
 document.body.append(called.el);
 others = new Others(plane, world, () => (carrier && shown === world ? carrier.sources() : []), () => shown === world, (t) => say(t));
 document.body.append(others.el, others.row);
+const ties = new Ties(plane, world.connections, (id) => world.label(id).name, (did) => world.nameFor(plane.current, did), (text) => say(text));
+world.connections.refused = (text) => say(text);
 const hands = new Hands(plane, world, (id) => {
   if (shown !== world) return undefined;
   const row = plane.current === world.root && world.movable(world.root, id) ? sizes(world, id) : undefined;
-  if (!phone() || !plane.hasInside(id)) return row;
+  const tie = ties.can && plane.where(id) && world.label(id).form === 'card' ? el('button', '', 'Connect') : undefined;
+  if (tie) (tie.type = 'button'), (tie.dataset.connect = 'yes'), (tie.onclick = () => ties.begin(id));
+  if (!phone() || !plane.hasInside(id)) return row ?? tie;
   // A finger has no double click one could know of: a chosen thing says that it can be opened.
   const go = el('button', '', 'Open');
   go.type = 'button';
   go.dataset.open = 'yes';
   go.onclick = () => void plane.enter(id);
   const both = el('span', 'opens');
-  both.append(go, ...(row ? [row] : []));
+  both.append(go, ...(tie ? [tie] : []), ...(row ? [row] : []));
   return both;
 });
 tray = new Tray(() => (plane.current === world.root ? 'Make' : 'Drag onto the canvas'), () => (shown === world ? world.tray(plane.current) : undefined), (ask, box, over) => hands.askIn(ask, box, over), (x, y) => plane.spot(x, y), (id, at) => at && plane.ease(() => world.move(plane.current, world.idOf(plane.current, id), at)));
@@ -165,7 +185,7 @@ const raw = () => {
   b.onclick = () => mode('raw');
   return world.modes(plane.current).includes('raw') ? [b] : [];
 };
-panel = new Panel(() => (shown === world ? world.panel(plane.current) : undefined), inRow, () => word(world.wordOf(plane.current)), () => (shown === world ? [...arranging(world, plane, () => rail.think()), ...allowed(trust, world.at(plane.current)?.source, () => panel?.look()), ...raw()] : []));
+panel = new Panel(() => (shown === world ? world.panel(plane.current) : undefined), inRow, () => word(world.wordOf(plane.current)), () => (shown === world ? [...arranging(world, plane, () => rail.think()), ...(world.connections.why(plane.current) && world.arrangement(plane.current) ? [el('p', 'for', world.connections.why(plane.current))] : []), ...allowed(trust, world.at(plane.current)?.source, () => panel?.look()), ...raw()] : []));
 dock.append(panel.el);
 const rail = new Rail(world, plane);
 const horizon = new Horizon(world, plane);
@@ -197,7 +217,33 @@ const canvas = (): void => {
 };
 world.trouble = (why) => say(why);
 /** What is around the level now, and whether the plane has another room. */
+/** Somebody waits for an answer: said wherever one is, with the way there. */
+const urgent = el('div', 'urgent');
+urgent.setAttribute('role', 'status');
+urgent.hidden = true;
+document.body.append(urgent);
+const attend = (): void => {
+  const [w] = shown === world && !guide?.open ? world.waits() : [];
+  urgent.hidden = !w || Boolean(document.querySelector(`.frame.current .sheet nav button[data-go$="|${w.name}"][aria-current]`));
+  if (!w || urgent.dataset.for === w.name) return;
+  urgent.dataset.for = w.name;
+  const go = el('button', '', 'Look');
+  go.type = 'button';
+  go.onclick = async () => {
+    urgent.dataset.for = '';
+    if (plane.current !== world.node) await plane.go([world.root, world.node]);
+    const row = () => document.querySelector<HTMLButtonElement>(`.frame.current .sheet nav button[data-go$="|${w.name}"]`);
+    // On a page of its own in the list the others are one step back.
+    if (!row()) document.querySelector<HTMLButtonElement>('.frame.current .sheet nav button')?.click();
+    row()?.click();
+    attend();
+  };
+  urgent.replaceChildren(el('span', '', w.say), go);
+};
+let guide: Guide | undefined;
 const beside = (): void => {
+  attend();
+  host?.holding(called.on ? 'You are in a call. The others stay in it.' : '');
   const id = plane.current;
   const now = docked(id);
   const level = shown === world && world.modeOf(id) === 'data';
@@ -220,7 +266,7 @@ const beside = (): void => {
   shut.onclick = () => open('');
   tabs.replaceChildren(...(now && side.offers(id) ? [tab('talk', 'Talk')] : []), ...(now && world.panel(id) ? [tab('about', 'About')] : []), shut);
   tray!.look();
-  ground.look(id === world.root);
+  ground.look(plane.currentPath, shown === world);
   horizon.look(shown === world);
   rail.look(level);
   hints.look(id === world.root, shown === world && (level || id === world.root) && !phone() && !now);
@@ -247,10 +293,20 @@ world.press = (path) => { plane.chosen = path[path.length - 1]; world.touch(plan
 world.onGone = (id) => void (plane.current === id && plane.out());
 world.onRefused = (id, values, params) => hands.keep(id, values, params);
 addEventListener('pagehide', () => world.close());
+// Back and forward as in any browser. Where somebody writes the keys are for the text.
+addEventListener('keydown', (e) => {
+  if (!e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.composedPath().some((n) => n instanceof HTMLElement && (/^(input|textarea)$/i.test(n.tagName) || n.isContentEditable))) return;
+  e.preventDefault();
+  void visit(at + (e.key === 'ArrowLeft' ? -1 : 1));
+});
+addEventListener('mouseup', (e) => { if (e.button === 3 || e.button === 4) e.preventDefault(), void visit(at + (e.button === 3 ? -1 : 1)); });
 
 /** Who I am: as a space that knows me says it, or as the node does. */
 const me = (): { name: string; did: string; hue: number; picture?: string } => {
   const did = (carrier && shown === world && world.me(split(world.node).source)) || '';
+  // What the node says of its own agent, then what a space knows.
+  const own = carrier && shown === world ? sheets.open(split(world.node).source, '') : null;
+  if (own && textOf(own, 'CALLED')) return { name: textOf(own, 'CALLED')!, did, hue: hueOf(did || 'me'), picture: textOf(own, 'PICTURE') };
   const known = did ? world.known(did) : undefined;
   return { name: known?.name || 'Me', did, hue: hueOf(did || 'me'), picture: known?.picture };
 };
@@ -300,7 +356,7 @@ function tell(): void {
   const id = plane.current;
   const c = plane.counts();
   bar.session.provide('zoom', {
-    path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()) })),
+    path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()), orb: shown === world && world.isSpace(level), picture: shown === world ? (world.label(level).picture ?? '') : '', hash: level })),
     call: shown === world ? called.button(callPlace()) : null,
     callWhy: called.why,
     dna: shown === world && id !== world.node && world.wordOf(id) !== undefined && !world.page(id),
@@ -329,6 +385,7 @@ plane.listeners.path.add((path) => {
   tell();
 });
 plane.listeners.states.add(tell);
+plane.listeners.bound.add((path) => ground.look(path, shown === world));
 // `?hold=0`: views change while the camera moves, to measure what that costs.
 if (q.get('hold') !== '0') plane.listeners.moving.add(hold);
 plane.listeners.motion.add((m) => {
@@ -380,9 +437,16 @@ plane.listeners.path.add((path) => {
   canvas();
   greet();
 });
+/** What a new space can begin with, once there is a node that lets one make it. */
+const begin = (line: Rpc) => BEGINNINGS.map(({ from, label, icon, share, kinds: known }) => {
+  const tree = JSON.parse(engine.tree(file(`data/${from}`))) as Tree;
+  const kinds = known ?? (part(tree, 'DNA')?.[3] ?? []).filter((s) => s[0] === 'SHAPE').map((s) => textOf(s, 'LABEL') ?? textOf(s, 'NAME'));
+  return { key: from, label, icon, hue: Number(part(tree, 'COLOUR')?.[1] ?? 90), name: label, whatFor: `It begins with ${kinds.slice(0, -1).join(', ')} and ${kinds.at(-1)}. ${share ? 'It is shared: you can invite others.' : 'It is only yours.'}`, make: (name: string) => makeSpace(line, known ? READY[from] : dnaOf(tree), name, Boolean(share)) };
+});
 if (shown === world)
   document.body.append(
-    door(async (spaces, beside, origin) => {
+    door(async (spaces, beside, origin, line) => {
+      world.beginnings = line ? begin(line) : [];
       const before = world.links(world.root).length;
       carrier = spaces;
       world.connect(spaces?.sources(), beside, origin);
@@ -391,7 +455,7 @@ if (shown === world)
       if (!world.has(plane.current)) await plane.go([world.root]);
       else if (plane.current === world.root && before !== world.links(world.root).length) plane.refresh();
       tell();
-    }),
+    }, host),
   );
 setInterval(() => plane.moving || world.leave(plane.currentPath), 30_000);
 // Who is in a call is asked for only while somebody looks at it: the bar does.
@@ -404,6 +468,11 @@ refused.add((what) => {
 // Load for the measurement: one record of every source changes this often (`?tick=250`).
 if (q.has('tick')) setInterval(world.disturb, num('tick', 250));
 setTimeout(() => void calibrate().then(tell), 1200);
+if (host) {
+  guide = new Guide(world, sheets, [MACHINES[0], 'Setup'], () => (split(world.node).source === MACHINES[0] ? undefined : split(world.node).source), () => (beside(), tell()));
+  document.body.append(guide.el);
+  guide.look();
+}
 beside();
 tell();
 

@@ -19,7 +19,8 @@ const SPACES = 40;
 
 interface Who { source: string; did: string; path: string[]; call?: { id: string; at: string[] }; point?: { on: string; x: number; y: number } }
 const el = (tag: string, cls = '', text = ''): HTMLElement => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
-const starts = (long: string[], short: string[]): boolean => short.every((a, i) => long[i] === a);
+/** The level somebody is at. The way there may be another one: what a small group holds can stand on the level above it. */
+const end = (path: string[]): string => path.at(-1) ?? '';
 
 export class Others {
   readonly el = el('div', 'others');
@@ -138,10 +139,12 @@ export class Others {
         .filter(([id]) => split(id).word === undefined && !split(id).field && !split(id).make).map(([id, f]) => { const s = split(id); return [`${s.source}|${s.address}`, (f.querySelector(':scope > .disc') ?? f).getBoundingClientRect()] as const; }));
       return frames.get(`${source}|${address}`);
     };
-    /** The circle of this level that somebody's way goes through. Undefined when they are here, or not inside of it. */
+    /** What stands on this level that somebody's way goes through. Undefined when they are here, or not inside of it. */
     const through = (source: string, path: string[]): string | undefined => {
       if (here?.source !== source) return here ? undefined : '';
-      return path.length > here.path.length && starts(path, here.path) ? path[here.path.length] : undefined;
+      const from = path.lastIndexOf(end(here.path));
+      if (end(path) === end(here.path) || (here.path.length && from < 0)) return undefined;
+      return path.slice(from + 1).find((a) => boxOf(source, a));
     };
     const keep = new Set<string>();
     const place = (key: string, x: number, y: number, make: () => HTMLElement, fill?: (e: HTMLElement) => void) => {
@@ -160,7 +163,7 @@ export class Others {
         const sits = w.call && through(source, w.call.at);
         const box = sits === undefined ? undefined : boxOf(source, sits);
         if (box) { const key = `${source}|${sits}`; const c = calls.get(key) ?? calls.set(key, { box, names: [] }).get(key)!; c.names.push(this.person(w).name); }
-        if (w.point && here?.source === source && w.path.join() === here.path.join()) {
+        if (w.point && here?.source === source && end(w.path) === end(here.path)) {
           const on = boxOf(source, w.point.on);
           if (on) place(`point ${w.did}`, on.x + on.width * w.point.x, on.y + on.height * w.point.y, () => this.arrow(w));
         }
@@ -210,7 +213,7 @@ export class Others {
     const { who, missing } = here ? this.everybody(here.source) : { who: [], missing: '' };
     const shared = Boolean(here && missing !== 'Only you are in this space.');
     const places = who.map((w) => (w.path.length ? w.path.slice(-2).map((a) => this.nameOf(w.source, a)).join(' › ') : 'the space itself'));
-    const now = JSON.stringify([shared, here?.source, missing, this.seen, this.following?.did, who.map((w, i) => [w.did, this.person(w), places[i], Boolean(w.call), here && w.path.join() === here.path.join()])]);
+    const now = JSON.stringify([shared, here?.source, missing, this.seen, this.following?.did, who.map((w, i) => [w.did, this.person(w), places[i], Boolean(w.call), here && end(w.path) === end(here.path)])]);
     if (now === this.drawnRow) return;
     this.drawnRow = now;
     this.row.hidden = !shared;
@@ -219,7 +222,7 @@ export class Others {
     if (missing) kids.push(el('span', 'none', missing));
     who.slice(0, 8).forEach((w, i) => {
       const p = this.person(w);
-      const b = el('button', w.path.join() === here!.path.join() ? 'here' : '') as HTMLButtonElement;
+      const b = el('button', end(w.path) === end(here!.path) ? 'here' : '') as HTMLButtonElement;
       const name = this.following?.did === w.did ? `Following ${p.name}` : p.name;
       b.type = 'button';
       b.dataset.who = w.did;
@@ -250,10 +253,10 @@ export class Others {
     if (e.pointerType === 'touch' || performance.now() - this.pointed < POINT) return;
     const here = this.wayOf(this.plane.currentPath);
     if (!here || !this.seen || this.plane.moving) return;
-    if (!this.everybody(here.source).who.some((w) => w.path.join() === here.path.join())) return;
+    if (!this.everybody(here.source).who.some((w) => end(w.path) === end(here.path))) return;
     this.pointed = performance.now();
     // Over a panel I point at nothing the others see.
-    if (!(e.target as Element).closest?.('.plane, .frame, #stage, .stage') && !(e.target === document.body || e.target === document.documentElement)) return this.unpoint();
+    if ((e.target as Element).closest?.('.bar, .dock, .call, .tray, .rail, .saybar, .whohere, .hello, .edit, dialog')) return this.unpoint();
     const base = `${this.plane.currentPath.join('/')}/`;
     let best: { on: string; box: DOMRect; d: number } | undefined;
     for (const f of document.querySelectorAll<HTMLElement>('.frame')) {

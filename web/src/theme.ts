@@ -1,11 +1,11 @@
 /**
- * The look of the browser: Dusk or Day, a pair of theme trees over We's roles (`trees/themes`). It follows the system
- * unless somebody chose one, and that choice is kept on this device. What We has no role for (the colours of places, the
- * sun, the ground) is under `browser` in the same tree, and becomes a role like the others.
+ * The look of the browser: Coasys Glow, dark or light, theme trees over We's roles (`trees/themes/glow-dark.tree`, `glow-light.tree`).
+ * Dark is what one gets; the light side, or whatever the system says, is a choice, kept on this device. What We has no
+ * role for (the colours of places, the sun, the ground) is under `browser` in the same tree, and becomes a role like the others.
  */
 import { applyThemeVars } from '@we/schema-shared';
 
-export const LOOKS = [{ id: 'system', label: 'As the system' }, { id: 'dusk', label: 'Dusk' }, { id: 'day', label: 'Day' }] as const;
+export const LOOKS = [{ id: 'glow-dark', label: 'Dark' }, { id: 'glow-light', label: 'Light' }, { id: 'system', label: 'As the system' }] as const;
 export type LookId = (typeof LOOKS)[number]['id'];
 const KEEP = 'look';
 
@@ -19,11 +19,11 @@ export class Look {
   }
   get chosen(): LookId {
     const kept = localStorage.getItem(KEEP);
-    return LOOKS.some((l) => l.id === kept) ? (kept as LookId) : 'system';
+    return LOOKS.some((l) => l.id === kept) ? (kept as LookId) : 'glow-dark';
   }
   /** Which of the two it is now. */
-  get now(): 'dusk' | 'day' {
-    return this.chosen === 'system' ? (this.dark.matches ? 'dusk' : 'day') : (this.chosen as 'dusk' | 'day');
+  get now(): 'glow-dark' | 'glow-light' {
+    return this.chosen === 'system' ? (this.dark.matches ? 'glow-dark' : 'glow-light') : (this.chosen as 'glow-dark' | 'glow-light');
   }
   choose(id: LookId): void {
     localStorage.setItem(KEEP, id);
@@ -35,7 +35,7 @@ export class Look {
     applyThemeVars(root, theme as never, { crossFade: false });
     for (const [k, v] of Object.entries(browser ?? {})) root.style.setProperty(`--we-role-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, v);
     root.dataset.look = this.now;
-    root.style.colorScheme = this.now === 'day' ? 'light' : 'dark';
+    root.style.colorScheme = this.now === 'glow-light' ? 'light' : 'dark';
     for (const f of this.heard) f();
   }
 }

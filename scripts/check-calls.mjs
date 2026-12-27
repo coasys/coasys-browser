@@ -32,6 +32,7 @@ await mira.page.locator('.bar [data-call]').click();
 await mira.page.waitForSelector('.lobby[open]');
 ok('before it one sees oneself, and picks the devices', await mira.until(() => document.querySelector('.lobby video').videoWidth > 0 && document.querySelectorAll('.lobby select')[1]?.options.length === 2));
 ok('and that one is heard', await mira.until(() => parseFloat(document.querySelector('.lobby .level i').style.scale) > 0.05));
+await mira.page.waitForTimeout(1200);
 await mira.shot('50-before-a-call');
 await mira.page.locator('.lobby [data-lobby=no]').click();
 ok('“Not now” calls nobody', !(await mira.page.evaluate(() => window.browser.calls.where)) && (await calls()).length === before);

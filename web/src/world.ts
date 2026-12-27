@@ -1,5 +1,6 @@
 /** What the plane shows: the levels, over the engine's sources, with the test scenario at the start and views mounted in them. */
 import { addPort, addView, answerTo, engine, pokeAll, open, send, start, watch } from './engine';
+import { Connections } from './connect';
 import { Levels } from './levels';
 import { MACHINES, mount, mountCard, sheets } from './mount';
 import type { Content, World } from './plane';
@@ -16,16 +17,18 @@ const VIEWS = ['ported/coasys', 'ported/tool-library', 'ported/field-guide', 'po
 const FRAGMENTS = names('fragments/');
 /** Views a node could bring for things of its own. */
 const NODES = names('node/');
-const THEMES = ['dusk', 'day', 'glow', 'moss', 'workshop'];
+const THEMES = ['glow-dark', 'glow-light', 'glow', 'moss', 'workshop'];
 
 export class Shown extends Levels implements World {
   readonly disturb = disturb;
+  readonly connections = new Connections(this, { open, send, answerTo, watch });
 
-  private constructor(copies: number, private views: Map<string, string>, private cards: Map<string, string>, private themes: Map<string, unknown>, readonly loaded: { ms: number; nodes: number }) {
+  private constructor(copies: number, private views: Map<string, string>, private cards: Map<string, string>, private themes: Map<string, unknown>, readonly loaded: { ms: number; nodes: number }, node: string) {
     const fits = views;
-    super({ open, send, answerTo, watch }, { examples: true, start: START, sources: SOURCES, node: EXAMPLE, beneath: MACHINES, copies, forSpaces: ['ported/tool-library', 'ported/field-guide'], fits: (what) => fits.get(what), card: (kind, size) => cards.get(`${kind} ${size}`), asks: (view) => engine.asks(view), store: localStorage });
+    super({ open, send, answerTo, watch }, { examples: true, start: START, sources: SOURCES, node, beneath: MACHINES, copies, forSpaces: ['ported/tool-library', 'ported/field-guide'], fits: (what) => fits.get(what), card: (kind, size) => cards.get(`${kind} ${size}`), asks: (view) => engine.asks(view), store: localStorage });
   }
-  static async load(copies: number, withCards = true): Promise<Shown> {
+  /** `node`: what is behind the gear while no node is connected. */
+  static async load(copies: number, withCards = true, node = EXAMPLE): Promise<Shown> {
     await start();
     const t0 = performance.now();
     let nodes = 0;
@@ -50,7 +53,7 @@ export class Shown extends Levels implements World {
       for (const k of t[3]) if (k[0] === 'FOR') cards.set(`${String(k[1])} ${textOf(t, 'SIZE') ?? 'small'}`, f);
     }
     const themes = new Map(THEMES.map((t) => [t, JSON.parse(engine.read(file(`themes/${t}`)))]));
-    return new Shown(copies, fits, cards, themes, { ms: performance.now() - t0, nodes });
+    return new Shown(copies, fits, cards, themes, { ms: performance.now() - t0, nodes }, node);
   }
 
   theme(id: string): unknown {

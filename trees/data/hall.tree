@@ -3,6 +3,7 @@ NEIGHBOURHOOD hall
   NAME "Hall roof group"
   WHAT_FOR "We get the roof of the hall dry before the first frost"
   COLOUR 160
+  COVER "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1600 900%22 preserveAspectRatio=%22xMidYMid slice%22%3E%3Cdefs%3E%3ClinearGradient id=%22s%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%231c3a5e%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23d98a5b%22/%3E%3Cstop offset=%221%22 stop-color=%22%23f2c88a%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%221600%22 height=%22900%22 fill=%22url%28%23s%29%22/%3E%3Ccircle cx=%221180%22 cy=%22470%22 r=%2270%22 fill=%22%23ffe3ad%22/%3E%3Cpath d=%22M0 610 260 470 520 590 820 430 1120 580 1380 480 1600 590V900H0z%22 fill=%22%233d4a63%22/%3E%3Cpath d=%22M0 720 380 600 760 700 1160 610 1600 720V900H0z%22 fill=%22%23283650%22/%3E%3Cpath d=%22M430 700V560L640 440 850 560V700z%22 fill=%22%231a2338%22/%3E%3Cpath d=%22M400 575 640 432 880 575 860 592 640 462 420 592z%22 fill=%22%23a5523a%22/%3E%3Cpath d=%22M600 700V620h80v80z%22 fill=%22%23e9b566%22/%3E%3Cpath d=%22M480 610h60v44h-60zM740 610h60v44h-60z%22 fill=%22%23e9b566%22/%3E%3Cpath d=%22M0 790 500 690 1100 770 1600 700V900H0z%22 fill=%22%23141c30%22/%3E%3C/svg%3E"
   ME did:tl:me
   KEPT_BY group ( WHAT "A change of the rules needs three of us" )
   MEMBER did:tl:me ( NAME "You" )
@@ -17,6 +18,7 @@ NEIGHBOURHOOD hall
       NAME Task
       LABEL "task"
       WHAT_FOR "Something one of us does for all of us"
+      ICON check-square
       COLOUR 160
       ARRANGE ( MODE tree, FOLLOW ( REL Task.part_of, DEPTH 3 ), SIZE ( BY count ) )
       PROPERTY ( NAME title, TYPE string, REQUIRED, WHAT_FOR "what has to be done, in a few words" )
@@ -28,6 +30,7 @@ NEIGHBOURHOOD hall
       NAME Poll
       LABEL "poll"
       WHAT_FOR "A question we all answer"
+      ICON chart-bar
       COLOUR 285
       PROPERTY ( NAME question, TYPE string, REQUIRED, WHAT_FOR "what we want to know" )
       PROPERTY ( NAME until, TYPE time, WHAT_FOR "when we count" )
@@ -37,6 +40,7 @@ NEIGHBOURHOOD hall
       NAME Person
       LABEL "person"
       WHAT_FOR "Somebody who helps, and what they can do"
+      ICON user
       COLOUR 25
       PROPERTY ( NAME name, TYPE string, REQUIRED, WHAT_FOR "what we call them" )
       PROPERTY ( NAME can, TYPE string, WHAT_FOR "what they are good at" )
@@ -44,6 +48,7 @@ NEIGHBOURHOOD hall
       NAME Word
       LABEL "message"
       WHAT_FOR "Something said to all of us, or about one thing"
+      ICON chat-circle
       COLOUR 215
       IS "https://coasys.org/sdna/talk#MessageShape"
       PROPERTY ( NAME text, TYPE string, REQUIRED, ANCHOR "https://coasys.org/sdna/talk#Message.text", WHAT_FOR "what was said" )
@@ -52,12 +57,24 @@ NEIGHBOURHOOD hall
       NAME Gathering
       LABEL "call"
       WHAT_FOR "When we talked, and who was there"
+      ICON phone
       COLOUR 330
       IS "https://coasys.org/sdna/talk#CallShape"
       PROPERTY ( NAME started, TYPE time, ANCHOR "https://coasys.org/sdna/talk#Call.started", WHAT_FOR "when it began" )
       PROPERTY ( NAME ended, TYPE time, ANCHOR "https://coasys.org/sdna/talk#Call.ended", WHAT_FOR "when it was over" )
       RELATION ( NAME present, MANY, ANCHOR "https://coasys.org/sdna/talk#Call.present", WHAT_FOR "who was in it" )
       RELATION ( NAME place, WHAT_FOR "where it was" )
+    SHAPE
+      NAME Thread
+      LABEL "connection"
+      WHAT_FOR "What connects two things, in the words of who saw it"
+      COLOUR 200
+      ICON arrows-left-right
+      CONNECTS ( FROM source, TO target, WORDS label, KEY connection )
+      RELATION ( NAME source, REQUIRED, ANCHOR "we://relationship_source", WHAT_FOR "where it begins" )
+      RELATION ( NAME target, REQUIRED, ANCHOR "we://relationship_target", WHAT_FOR "where it leads" )
+      PROPERTY ( NAME label, TYPE string, ANCHOR "we://title", WHAT_FOR "what connects them" )
+      PROPERTY ( NAME connection, TYPE string, ANCHOR "we://connection", WHAT_FOR "the same as a line a program can read" )
     FLOW
       NAME Work
       FOR Task
@@ -103,3 +120,6 @@ NEIGHBOURHOOD hall
   GROUP
     OF Gathering
     RECORD c-1 ( started 2026-12-16T18:00:00Z, ended 2026-12-16T18:42:00Z, place <ad4m://self>, BY did:tl:mira, AT 2026-12-16T18:00 )
+  GROUP
+    OF Thread
+    RECORD x-1 ( source <t-ladder>, target <t-tiles>, label "is needed first for", connection "Borrow the long ladder → Fetch forty tiles: is needed first for", BY did:tl:tomas, AT 2026-12-21T11:00, PROOF valid )

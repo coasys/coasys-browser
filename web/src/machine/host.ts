@@ -14,6 +14,10 @@ export interface HostState {
   access?: { url: string; token: string };
   /** What is public of the person, from the keeper of their master key. Null while it is not known. */
   person?: Person | null;
+  /** The public profile of the identity this computer joined, as it was before. */
+  was?: Was | null;
+  /** A model somebody chose, on its way: how far it is, or why it ended. */
+  model?: Fetching;
   /** Little room on the disk: a sentence. */
   note?: string;
   facts: { browser: string; executor: string; commit: string; universe: string; folder: string; key: '' | 'keyring' | 'file' };
@@ -25,6 +29,9 @@ interface Person {
 }
 /** What the node takes of this machine: bytes, percent of one core, and when it started. What can not be measured is not there. */
 export interface Load { memory?: number; processor?: number; free?: number; data?: number; since?: number }
+export interface Was { did: string; links: { source: string; predicate: string; target: string }[] }
+export interface Fetching { phase: string; id: string; done: number; total: number; problem: string }
+export interface Choice { id: string; size: number; memory: number; licence: string; params: string; here: boolean; on: boolean }
 interface Said<T> { ok?: T; no?: string }
 interface Bridge {
   state(): Promise<HostState>;
@@ -41,6 +48,9 @@ interface Bridge {
   saveLogs(file: string): Promise<Said<void>>;
   saveCopy(file: string, password: string): Promise<Said<void>>;
   bringCopy(file: string, password: string): Promise<Said<void>>;
+  choices?(): Promise<Choice[]>;
+  useModel?(id: string, others: string[]): Promise<Said<void>>;
+  stopModel?(): Promise<void>;
   holding(what: string): Promise<void>;
 }
 const sure = <T>({ ok, no }: Said<T>): T => { if (no !== undefined) throw new Error(no); return ok as T; };
@@ -74,6 +84,11 @@ export class Host implements Machine {
     return { running: phase === 'running', busy: phase === 'starting' || phase === 'stopping', version: f.executor || 'known when it runs', folder: f.folder, facts };
   }
   load = async (): Promise<Load> => (await this.bridge.load?.()) ?? {};
+  /** Choosing a model: only where the program around this page can fetch one. */
+  get chooser() {
+    const b = this.bridge;
+    return b.choices && { choices: () => b.choices!(), use: async (id: string, others: string[]) => void sure(await b.useModel!(id, others)), stop: () => void b.stopModel!(), now: () => this.now.model, was: () => this.now.was ?? undefined, changed: (f: () => void) => this.changed(f) };
+  }
   start = () => this.done(this.bridge.start());
   stop = () => this.done(this.bridge.stop());
   restart = () => this.done(this.bridge.restart());
@@ -143,9 +158,9 @@ export class Host implements Machine {
   }
   things = (): Thing[] => [this.identity(), ...(this.now.person?.did ? [this.devices()] : []), ...(this.now.person?.requests?.length ? [this.requests()] : []), this.copies()];
   steps = (): Step[] => [
-    { name: 'who', label: 'Who are you?', whatFor: 'An identity is yours on all your devices, and lets others find you again. You can also begin without one, and make it later.', at: 'machine|Identity/-', deeds: ['create', 'show-code', 'restore', 'take-master'], done: 'did', skip: 'Begin without one' },
+    { name: 'who', label: 'Who are you?', then: '|Profile/-', thenDone: 'name', whatFor: 'An identity is yours on all your devices, and lets others find you again. You can also begin without one, and make it later.', at: 'machine|Identity/-', deeds: ['create', 'show-code', 'restore', 'take-master'], done: 'did', skip: 'Begin without one' },
     { name: 'name', label: 'What shall others call you?', whatFor: 'Your name and picture are shown beside what you write in shared spaces. Both can be changed at any time.', at: '|Profile/-', done: 'name', skip: 'Later' },
-    { name: 'ai', label: 'An AI of your own?', whatFor: 'A model can run on this computer: what you write to it stays here. Nothing is downloaded before you press the button.', at: '|LocalAi/-', deeds: ['install', 'cancel', 'start'], done: 'state', when: ['running', 'stopped', 'downloading', 'starting'], skip: 'Not now' },
+    { name: 'ai', label: 'An AI of your own?', whatFor: 'A model can run on this computer: what you write to it stays here. Nothing is downloaded before you press the button.', at: '|LocalAi/-', deeds: ['choose', 'install', 'cancel', 'start'], done: 'state', when: ['running', 'stopped', 'downloading', 'starting'], skip: 'Not now' },
   ];
   lines(many: number): string[] {
     if (Date.now() - this.read > AGAIN) {

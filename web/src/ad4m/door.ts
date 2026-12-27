@@ -142,7 +142,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     // The node first: records are written over its line.
     const q = new URLSearchParams(location.search);
     const itself = sourceOf(url, NODE);
-    const beside = await NodeSource.open(url, token, () => pokeAll(itself), { all: q.get('node') === 'all', closed: q.has('closed'), load: host?.load }).catch((e) => (console.warn('node', e), undefined));
+    const beside = await NodeSource.open(url, token, () => pokeAll(itself), { all: q.get('node') === 'all', closed: q.has('closed'), load: host?.load, chooser: host?.chooser }).catch((e) => (console.warn('node', e), undefined));
     const here = () => use(spaces, node ? [itself] : [], node && `${itself}|${SPACES}`, node && !unknown(node.caller) ? node.rpc : undefined);
     const now = await Ad4mSpaces.open(url, token, () => {
       listed();

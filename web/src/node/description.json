@@ -893,6 +893,35 @@
     "model-status"
    ],
    "item": {
+    "choose": {
+     "method": "ai.localInstall",
+     "by": "useModel",
+     "label": "Choose a model",
+     "kind": "start",
+     "needs": {
+      "field": "_can",
+      "why": "something is being downloaded"
+     },
+     "params": [
+      {
+       "name": "model",
+       "type": "choice",
+       "label": "For writing and answering",
+       "from": "_choices",
+       "whatFor": "The first is quick to begin with. You can take a larger one at any time: it takes the place of the other"
+      },
+      {
+       "name": "more",
+       "type": "choice",
+       "label": "Also",
+       "many": true,
+       "optional": true,
+       "from": "_extras",
+       "whatFor": "Search by meaning always comes along with the first model"
+      }
+     ],
+     "confirm": "Download this now? For writing: {model}. Also: {more}. The program that runs them is some 200 MB more, the first time."
+    },
     "install": {
      "method": "ai.localInstall",
      "by": "install",
@@ -925,7 +954,8 @@
        ],
        "whatFor": "Each brings a model of its own. Without a choice all of them come"
       }
-     ]
+     ],
+     "confirm": "Download now, up to {download}, and set it up? It needs {memory} of memory while it runs."
     },
     "cancel": {
      "method": "ai.localInstall",
@@ -1070,6 +1100,16 @@
      "hand": [
       "label",
       "type"
+     ]
+    },
+    "choices": {
+     "type": "json",
+     "label": "to choose from",
+     "whatFor": "Models for writing and answering, the smallest first",
+     "hand": [
+      "type",
+      "label",
+      "whatFor"
      ]
     }
    },

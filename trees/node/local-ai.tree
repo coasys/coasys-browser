@@ -24,16 +24,31 @@ VIEW
         TEST ( EXPR "thing.fields.problem" )
         THEN
           we:text ( PROP ( NAME color, VALUE "danger-text" ), PROP ( NAME data-problem, VALUE true ), TEXT <thing/fields/problem> )
+      IF
+        TEST ( EXPR "thing.values.choices" )
+        THEN
+          we:Column
+            PROP ( NAME gap, VALUE "300" )
+            we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "For writing and answering, choose one" )
+            EACH
+              ITEMS <thing/values/choices>
+              AS choice
+              we:Column
+                we:text ( PROP ( NAME data-choice, VALUE true ), PROP ( NAME fontWeight, EXPR "choice.on ? 'semibold' : 'regular'" ), PROP ( NAME color, EXPR "choice.fits ? 'text' : 'text-faint'" ), TEXT ( EXPR "`${choice.name}, ${choice.size}${choice.on ? ' · in use' : ''}`" ) )
+                we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`${choice.why}. It needs ${choice.memory} of memory, licence ${choice.licence}`" ) )
       we:Column
         PROP ( NAME gap, VALUE "300" )
-        we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "What fits here" )
+        we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "thing.values.choices ? 'And beside it' : 'What fits here'" ) )
         EACH
           ITEMS <thing/values/models>
           AS model
           we:Column
             we:text ( PROP ( NAME data-model, VALUE true ), TEXT ( EXPR "`For ${model.what}: ${model.name}`" ) )
-            we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`${model.size} to download, ${model.memory} of memory, licence ${model.licence}. It is ${model.why}.${model.here ? ' It is here already.' : ''}`" ) )
-      we:text ( PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-download, VALUE true ), TEXT ( EXPR "`To download now: ${thing.fields.download}. While it runs it takes ${thing.fields.memory} of memory.`" ) )
+            we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`${model.here ? 'here already' : `${model.size} to download`}, ${model.memory} of memory, licence ${model.licence}. It is ${model.why}.`" ) )
+      IF
+        TEST ( EXPR "thing.fields.download" )
+        THEN
+          we:text ( PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-download, VALUE true ), TEXT ( EXPR "`To download now: ${thing.fields.download}. While it runs it takes ${thing.fields.memory} of memory.`" ) )
       IF
         TEST ( EXPR "thing.fields.why" )
         THEN

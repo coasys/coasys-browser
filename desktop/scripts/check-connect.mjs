@@ -164,7 +164,7 @@ const number = async (key) => { await go('Host'); return d.locator(`.frame.curre
   await go('Host');
   await act('Use it from a web browser');
   const way = await until(() => desk.page.locator('[data-copy]').getAttribute('data-copy'));
-  ok('the program gives a link to the page, with the address of the node and no key', way === `${base}/#node=${node}` && !way.includes(now.access.token), way);
+  ok('the program gives a link to the page, with the address of the node and no key', way === `${base}/#node=${node}` && !/as a guest/.test(await desk.page.locator('.frame.current .sheet .result').innerText()) && !way.includes(now.access.token), way);
   await see(desk.page, '02-link-from-the-program');
   const { page, popup } = await door(computer, way.slice(base.length + 1));
   ok('the page says which node it is about', (await page.locator('.ad4m .near').innerText()).includes(node));

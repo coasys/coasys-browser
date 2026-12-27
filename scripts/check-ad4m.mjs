@@ -18,6 +18,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', arg
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
+page.on('console', (m) => /Content Security Policy/.test(m.text()) && errors.push(m.text()));
 /** What really goes over the line, seen from outside the page's own code. */
 const wire = {};
 page.on('websocket', (ws) => ws.on('framesent', (f) => { try { const t = JSON.parse(f.payload).type; wire[t] = (wire[t] ?? 0) + 1; } catch { wire['?'] = 1; } }));

@@ -10,6 +10,8 @@ import { BlockComposer, BlockRenderer } from '@we/block-solid';
 import { batch, createContext, createEffect, createMemo, createSignal, For, type JSX, mergeProps, onCleanup, useContext, type Accessor, type Setter } from 'solid-js';
 import { Dynamic, insert } from 'solid-js/web';
 
+import { barred, safe } from './safe';
+
 type Props = Record<string, unknown>;
 interface NodeJson { type?: string; props?: Props; kids?: number[]; on?: Record<string, number>; slot?: string; text?: string }
 export type Patch =
@@ -171,7 +173,7 @@ function solid(cell: Cell, comp: (props: any) => JSX.Element, ctx: Ctx): JSX.Ele
   let made: Props = {};
   const values = createMemo(() => {
     const now = cell.props();
-    made = Object.fromEntries(Object.entries(now).map(([k, v]) => [k, k in raw && raw[k] === v ? made[k] : withHandlers(v, ctx.fire)]));
+    made = Object.fromEntries(Object.entries(now).map(([k, v]) => [k, k in raw && raw[k] === v ? made[k] : safe(k, withHandlers(v, ctx.fire))]));
     raw = now;
     return made;
   });
@@ -208,7 +210,10 @@ function element(cell: Cell, type: string, ctx: Ctx): JSX.Element {
   return el;
 }
 
-function set(el: HTMLElement & Props, custom: boolean, key: string, value: unknown): void {
+function set(el: HTMLElement & Props, custom: boolean, key: string, asked: unknown): void {
+  if (barred(key, asked)) return;
+  // An address it may not have: then it has none.
+  const value = safe(key, asked);
   if (key === 'styles' || key === 'style') {
     if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) el.style.setProperty(k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`), String(v));
     return;
@@ -216,10 +221,6 @@ function set(el: HTMLElement & Props, custom: boolean, key: string, value: unkno
   if (custom && !/^(data|aria)-/.test(key)) {
     el[key] = value;
     return;
-  }
-  if (key === 'src' || key === 'href') {
-    // A view cannot name a script or a document of its own.
-    if (typeof value === 'string' && /^\s*(javascript|data:text)/i.test(value)) return;
   }
   if (value === undefined || value === null || value === false) el.removeAttribute(key);
   else el.setAttribute(key, String(value));

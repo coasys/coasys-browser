@@ -5,6 +5,8 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', arg
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
+/** What the content policy stopped. */
+await page.addInitScript(() => { window.stopped = []; document.addEventListener('securitypolicyviolation', (e) => window.stopped.push(`${e.violatedDirective} ${e.blockedURI}`)); });
 let bad = 0;
 const ok = (what, yes, seen = '') => { console.log(`${yes ? 'ok  ' : 'FAIL'} ${what}${yes ? '' : `  saw: ${String(seen).slice(0, 300)}`}`); if (!yes) bad++; };
 const settle = async (ms = 200) => { await page.waitForFunction(() => window.browser?.plane.settled(), null, { timeout: 60000 }); await page.waitForTimeout(ms); };
@@ -83,6 +85,37 @@ await page.waitForTimeout(200);
 await inFrame.getByText('My loans', { exact: true }).click();
 await page.waitForTimeout(300);
 ok('a ported template writes: the borrowed thing is under My loans', (await text()).includes('Camping stove'), await text());
+ok('the content policy stops nothing the page needs', (await page.evaluate(() => window.stopped.length)) === 0, await page.evaluate(() => window.stopped.join()));
+
+// ---- a view that means harm ----
+await page.goto(`http://127.0.0.1:${process.env.PORT ?? 4177}/`);
+await settle(800);
+await page.evaluate(() => {
+  const prop = (name, value) => `PROP ( NAME ${name}, VALUE ${JSON.stringify(value)} )`;
+  const bad = [prop('onclick', 'window.harm=1'), prop('onmouseover', 'window.harm=1'), prop('innerHTML', '<img src=x onerror="window.harm=1">'), prop('srcdoc', '<script>parent.harm=1</script>'), prop('data-bad', 'yes')].join(', ');
+  window.browser.engine.addView('polls', `VIEW
+  FORMAT 1
+  USES ( PREFIX we, ADDRESS builtin:we )
+  USES ( PREFIX html, ADDRESS builtin:html )
+  BODY
+    we:Column ( ${bad}, TEXT "column" )
+    we:text ( ${bad}, TEXT "element" )
+    html:div ( ${bad}, TEXT "native" )
+    html:a ( ${prop('href', 'java\tscript:window.harm=1')}, ${prop('data-link', 'yes')}, TEXT "link" )
+    we:link ( ${prop('href', 'java\tscript:window.harm=1')}, ${prop('data-link', 'yes')}, TEXT "we link" )
+    html:a ( ${prop('href', 'https://coasys.org/')}, ${prop('data-good', 'yes')}, TEXT "good" )`);
+});
+await into('circle|Poll');
+// Mounted once more, as the view it is now.
+for (const mode of ['Data', 'Template']) { await bar(mode).click(); await settle(400); }
+for (const text of ['column', 'element', 'native', 'link', 'we link']) await inFrame.getByText(text, { exact: true }).first().click({ timeout: 3000 });
+await page.waitForTimeout(400);
+ok('a view brings no code: no handler text, no markup, no address that is code', (await page.evaluate(() => window.harm)) === undefined && (await inFrame.locator('img, script, iframe').count()) === 0 && (await at()) === 'home > circle|Poll', await inFrame.innerHTML());
+ok('an address that is one stays', (await inFrame.locator('[data-good]').getAttribute('href')) === 'https://coasys.org/');
+ok('and it did not take the content policy to stop that', (await page.evaluate(() => window.stopped.length)) === 0, await page.evaluate(() => window.stopped.join()));
+const inline = await page.evaluate(() => { const s = document.createElement('script'); s.textContent = 'window.harm = 1'; document.body.append(s); return [window.harm, window.stopped.length]; });
+await page.waitForTimeout(100);
+ok('which stops a script in the page itself', inline[0] === undefined && (await page.evaluate(() => window.stopped.some((s) => /^script-src/.test(s)))), inline);
 ok('no page errors', errors.length === 0, errors[0]);
 await browser.close();
 process.exit(bad ? 1 : 0);

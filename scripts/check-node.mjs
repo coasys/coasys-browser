@@ -35,6 +35,7 @@ async function open(token, query = '') {
   const wire = {};
   const asked = [];
   page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => /Content Security Policy/.test(m.text()) && errors.push(m.text()));
   page.on('websocket', (ws) => ws.on('framesent', (f) => { try { const t = JSON.parse(f.payload).type; wire[t] = (wire[t] ?? 0) + 1; } catch {} }));
   page.on('dialog', (d) => { asked.push(d.message()); void (page.answer === false ? d.dismiss() : d.accept()); });
   await page.goto(`${base}/?${query}#ad4m=${world.url}&token=${token}`);

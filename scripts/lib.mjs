@@ -22,6 +22,7 @@ export async function person(context, { url, token, query = '', shots, name = ''
   const errors = [];
   const wire = [];
   page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => /Content Security Policy/.test(m.text()) && errors.push(m.text()));
   page.on('websocket', (ws) => ws.on('framesent', (f) => { try { const { type, params } = JSON.parse(f.payload); wire.push({ type, params }); } catch {} }));
   if (shots) mkdirSync(shots, { recursive: true });
   await page.goto(`${base}/?${query}${token ? `#ad4m=${url}&token=${token}` : ''}`);

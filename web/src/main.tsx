@@ -33,6 +33,7 @@ import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
 import { change, DnaPages, install } from './dna-page';
+import { AgentPanel, type Spot } from './agent/panel';
 import { Preview } from './preview';
 import { Side } from './side';
 import { Tray } from './tray';
@@ -70,11 +71,15 @@ const say = (text: string): void => {
   quiet = window.setTimeout(() => (saying.hidden = true), 9000);
 };
 
-// ---- beside a level: one panel, with Talk and About ----
+// ---- beside a level: one panel, with Talk, About and Agent ----
+
+/** The connection that is there: what carries the sound and pictures of a call, and the agent. */
+let carrier: Pick<Ad4mSpaces, 'media' | 'agents' | 'spaceOf'> | undefined;
 
 const phone = (): boolean => innerWidth < 700;
 /** Which of the two somebody wants. It is shut at first, and what one chose is there the next time. */
-let want = (localStorage.getItem('dock') ?? '') as '' | 'talk' | 'about';
+type Tab = '' | 'talk' | 'about' | 'agent';
+let want = (localStorage.getItem('dock') ?? '') as Tab;
 let panel: Panel | undefined;
 let tray: Tray | undefined;
 const side = new Side((id) => (shown === world ? world.at(id) : undefined), q.has('why'), (did) => {
@@ -84,10 +89,20 @@ const side = new Side((id) => (shown === world ? world.at(id) : undefined), q.ha
   if (at >= 0) void plane.go([...plane.currentPath.slice(0, at + 1), `${source}|${coded(did)}`]);
 });
 /** Which one is there at a level: Talk only where one can talk. */
-const docked = (id: string): '' | 'talk' | 'about' => {
+const docked = (id: string): Tab => {
   if (!want || shown !== world || id === world.root || id === world.node || world.modeOf(id) === 'raw') return '';
   if (want === 'talk') return side.offers(id) ? 'talk' : '';
+  if (want === 'agent') return agent.offers(spotOf(id)) ? 'agent' : '';
   return world.panel(id) ? 'about' : '';
+};
+const preview = new Preview();
+/** The agent of the node, for the space a level is in. */
+const agent = new AgentPanel((source) => (carrier?.spaceOf(source) ? carrier.agents : undefined), world.brings, preview);
+const spotOf = (id: string): Spot | undefined => {
+  if (shown !== world || id === world.root || id === world.node || !world.has(id)) return undefined;
+  const { source } = split(id);
+  const space = carrier?.spaceOf(source);
+  return space ? { source, space, place: world.label(`${source}|`).name, at: world.label(id).name } : undefined;
 };
 const wide = (): number => (innerWidth >= 2000 ? 440 : 360);
 const plane = new Plane(stage, shown, {
@@ -102,11 +117,10 @@ const plane = new Plane(stage, shown, {
 });
 const dock = el('aside', 'dock');
 const tabs = el('div', 'tabs');
-dock.append(tabs, side.el);
+dock.append(tabs, side.el, agent.el);
 document.body.append(saying, dock);
 
-/** What carries the sound and pictures of a call: the connection that is there. */
-let carrier: Pick<Ad4mSpaces, 'media'> | undefined;
+
 const alone: MediaSession = { others: () => [], changed: () => {}, send: async () => {}, say: () => {}, over: () => '', leave: () => Promise.resolve() };
 const media: Media = (source, room, carries, own) => (carries.includes('self') ? Promise.resolve(alone) : (carrier?.media(source, room, carries, own) ?? Promise.reject(new Error('nothing here carries a call'))));
 const calls = new Calls(media, () => tell(), (why) => (say(why), tell()));
@@ -155,7 +169,7 @@ const horizon = new Horizon(world, plane);
 const hints = new Hints();
 document.body.append(tray.el, rail.el, rail.line, horizon.el, hints.el);
 world.onWord = word;
-const preview = new Preview();
+agent.changed = () => pokeAll(split(plane.current).source);
 const dna = new DnaPages(world.brings, (source, did) => world.at(`${source}|`)?.person(did) ?? plainly(did), preview, say);
 world.pages = dna;
 world.onDeed = (source, what) => void dna.press(source, what);
@@ -165,7 +179,7 @@ wrong.setAttribute('role', 'status');
 document.body.append(preview.el, wrong);
 sheets.ask = (ask, box, over) => hands.askIn(ask, box, over);
 world.live = (id) => { const at = world.at(id); return Boolean(at && calls.at(at)?.live); };
-const open = (which: '' | 'talk' | 'about'): void => {
+const open = (which: Tab): void => {
   want = which;
   localStorage.setItem('dock', want);
   beside();
@@ -181,7 +195,8 @@ const beside = (): void => {
   dock.hidden = !now;
   document.documentElement.toggleAttribute('data-dock', Boolean(now));
   document.documentElement.toggleAttribute('data-home', id === world.root);
-  const tab = (which: 'talk' | 'about', text: string) => {
+  agent.look(spotOf(id), now === 'agent');
+  const tab = (which: 'talk' | 'about' | 'agent', text: string) => {
     const b = el('button', 'tab', text);
     b.type = 'button';
     b.dataset.tab = which;
@@ -193,7 +208,7 @@ const beside = (): void => {
   shut.type = 'button';
   shut.setAttribute('aria-label', 'Close');
   shut.onclick = () => open('');
-  tabs.replaceChildren(...(now && side.offers(id) ? [tab('talk', 'Talk')] : []), ...(now && world.panel(id) ? [tab('about', 'About')] : []), shut);
+  tabs.replaceChildren(...(now && side.offers(id) ? [tab('talk', 'Talk')] : []), ...(now && world.panel(id) ? [tab('about', 'About')] : []), ...(now && agent.offers(spotOf(id)) ? [tab('agent', 'Agent')] : []), shut);
   wrong.textContent = shown === world ? world.wrong(id) : '';
   wrong.hidden = !wrong.textContent;
   tray!.look();
@@ -379,4 +394,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, open, preview, dna, install, change, send, pokeAll, rail, calls, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });
+if (CHECKS) Object.assign(window, { browser: { look, open, agent, preview, dna, install, change, send, pokeAll, rail, calls, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });

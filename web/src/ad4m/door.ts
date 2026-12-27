@@ -29,10 +29,13 @@ const ASKED = 'ad4m-asked';
 const DOOR = (import.meta.env.VITE_CONNECT as string | undefined) ?? 'coasys.id';
 
 const may = (domain: string, can: string[]) => ({ with: { domain, pointers: ['*'] }, can });
-/** `expression` is for the pictures of people, which are files of a language. */
+/**
+ * `expression` is for the pictures of people, which are files of a language, and to keep the text of a view as one; `language` to
+ * find which. `artificial intelligence` is for the agent of the node: to begin a conversation and read it.
+ */
 const ASK = {
   read: [may('agent', ['READ']), may('expression', ['READ']), may('perspective', ['READ', 'SUBSCRIBE'])],
-  write: [may('agent', ['READ']), may('expression', ['READ']), may('perspective', ['READ', 'SUBSCRIBE', 'CREATE', 'UPDATE', 'DELETE']), may('neighbourhood', ['READ', 'CREATE', 'UPDATE'])],
+  write: [may('agent', ['READ']), may('expression', ['READ', 'CREATE']), may('perspective', ['READ', 'SUBSCRIBE', 'CREATE', 'UPDATE', 'DELETE']), may('neighbourhood', ['READ', 'CREATE', 'UPDATE']), may('language', ['READ']), may('artificial intelligence', ['READ', 'CREATE', 'PROMPT'])],
 };
 type Kind = keyof typeof ASK;
 
@@ -117,6 +120,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       throw e;
     });
     node = beside;
+    now.agents = beside?.agents;
     if (node) {
       addPort(itself, node);
       node.onRights = () => (show(), now.rights());

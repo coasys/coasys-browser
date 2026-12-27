@@ -15,7 +15,9 @@ import { type Change, type PageSource, part, type Tree } from '../tree';
 import { may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
 import { type ActionMeta, CALLS, CARRIES, DNA, type FieldMeta, NODE, NOUNS, type NounMeta, PEOPLE, RENAME, STEP, WRITE } from './description';
+import type { Agents } from '../agent/port';
 import { Rpc, type RpcError } from './rpc';
+import { sessions } from './sessions';
 
 interface Field { name: string; type: string; optional?: boolean; doc?: string; oneOf?: string[] }
 interface TypeInfo { fields?: Field[]; oneOf?: string[]; is?: string; doc?: string }
@@ -126,6 +128,11 @@ export class NodeSource implements PageSource {
       throw new Error((e as RpcError).message ?? String(e));
     }
   }
+  /** Conversations with the agent of this node. */
+  get agents(): Agents {
+    return (this.talks ??= sessions(this.rpc, this.caller, MAP.methods));
+  }
+  private talks?: Agents;
   readonly records: Writer = {
     may: (uuid) => (MAP.methods[WRITE] ? may(WRITE, MAP.methods[WRITE], this.caller, uuid) : { open: false, kind: 'not-supported', what: 'this node has no such call' }),
     carries: async (uuid) => {

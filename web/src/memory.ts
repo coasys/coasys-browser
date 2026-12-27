@@ -205,16 +205,6 @@ export class MemorySpace implements PageSource {
     this.changed();
     return n('RECEIPT', change.name);
   }
-  /** A kind goes again while there is nothing of it: what an undo of a new kind is. */
-  drop(name: string): string {
-    if (!this.may.has('dna') || !this.shapes.has(name)) return 'There is no such kind here';
-    if (this.count(name)) return `There are still ${this.count(name)} of them`;
-    this.shapes.delete(name);
-    this.offers = this.offering();
-    this.log.push({ address: '' });
-    this.changed();
-    return '';
-  }
   /** A model made it, for the person: it says so from now on. */
   mark(ids: string[], by: string): void {
     for (const id of ids) if (this.records.has(id)) this.made.set(id, by), this.tell(id);

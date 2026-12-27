@@ -1,0 +1,47 @@
+VIEW
+  FORMAT 1
+  NAME "Books on a shelf"
+  WHAT_FOR "All books as cards, the one read last at the end"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  FOR Book
+  BODY
+    we:Column
+      PROP ( NAME width, VALUE "100%" )
+      PROP ( NAME p, VALUE "600" )
+      PROP ( NAME gap, VALUE "400" )
+      ASK ( NAME books, OF ( VALUE Book ), ORDER ( OBJECT ( ENTRY ( NAME lastRead, VALUE asc ) ) ) )
+      we:text ( PROP ( NAME variant, VALUE "heading-md" ), TEXT ( EXPR "`${count(local.books)} books`" ) )
+      we:Grid
+        PROP ( NAME minChildWidth, VALUE "240px" )
+        PROP ( NAME gap, VALUE "400" )
+        EACH
+          ITEMS <local/books>
+          AS book
+          we:Card
+            KEY <book/id>
+            PROP ( NAME bg, VALUE "surface" )
+            PROP ( NAME p, VALUE "400" )
+            PROP ( NAME gap, VALUE "200" )
+            IF
+              TEST <book/cover>
+              THEN
+                we:image ( PROP ( NAME src, VALUE <book/cover> ), PROP ( NAME alt, VALUE <book/title> ), PROP ( NAME width, VALUE "100%" ), PROP ( NAME ratio, VALUE "4/3" ) )
+            we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT <book/title> )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT <book/shelf> )
+            IF
+              TEST <book/lastRead>
+              THEN
+                we:timestamp ( PROP ( NAME value, VALUE <book/lastRead> ), PROP ( NAME relative, VALUE true ) )
+              ELSE
+                we:badge ( PROP ( NAME tone, VALUE "accent" ), TEXT "Not read yet" )
+            we:button
+              PROP ( NAME variant, VALUE "soft" )
+              PROP ( NAME size, VALUE "sm" )
+              ON ( EVENT click )
+                DO
+                  SEND ( OP record.update, ARGS ( ARG Book, ARG <book/id>, ARG ( OBJECT ( ENTRY ( NAME lastRead, EXPR "today({ days: 0 })" ) ) ) ) )
+              TEXT "Read today"
+      IF
+        TEST ( EXPR "answered(local.booksStatus) && count(local.books) == 0" )
+        THEN
+          we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "No books yet." )

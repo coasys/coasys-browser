@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { counter, launch, person, poll, sourceOf } from './lib.mjs';
 const shots = process.argv[2];
 const { ok, end } = counter();
-const PLANTS = readFileSync(new URL('../trees/examples/plants.tree', import.meta.url), 'utf8');
+const PLANTS = readFileSync(new URL('./plants.tree', import.meta.url), 'utf8');
 const browser = await launch();
 const wide = { viewport: { width: 1440, height: 900 } };
 const text = (page, q) => page.evaluate((s) => [...document.querySelectorAll(s)].map((e) => e.innerText).join('\n'), q);

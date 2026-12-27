@@ -21,3 +21,21 @@ dialog.kind .one { display: grid; grid-template-columns: 1fr 150px 1.4fr; gap: 1
 dialog.kind .end { position: sticky; bottom: -24px; display: flex; justify-content: flex-end; gap: 10px; margin: 0 -24px -24px; padding: 14px 24px; background: var(--surface); border-top: 1px solid var(--line); }
 dialog.kind input[type=range] { padding: 0; accent-color: var(--we-role-accent); }
 @media (max-width: 699px) { .preview { inset: 52px 8px 8px; width: auto; } dialog.kind .one { grid-template-columns: 1fr; } }
+.agent { display: flex; flex-direction: column; min-height: 0; height: 100%; padding: 14px 16px 16px; gap: 12px; font-size: 14px; line-height: 1.5; color: var(--we-role-text); }
+.agent[hidden] { display: none; }
+.agent p, .agent ul { margin: 0; }
+.agent .for, .agent .check, .agent .steps { font-size: 12.5px; color: var(--dim); }
+.agent .turns { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.agent .mine-said { align-self: flex-end; max-width: 86%; padding: 8px 12px; border-radius: 14px 14px 4px 14px; background: color-mix(in oklab, var(--we-role-accent) 18%, transparent); white-space: pre-wrap; overflow-wrap: anywhere; }
+.agent .said { white-space: pre-wrap; overflow-wrap: anywhere; }
+.agent .works { color: var(--dim); }
+.agent .bad { overflow-wrap: anywhere; padding-left: 10px; border-left: 3px solid var(--we-role-sun); }
+.agent .steps .step { padding: 2px 0 2px 14px; overflow-wrap: anywhere; }
+.agent .proposal { width: 100%; box-sizing: border-box; display: grid; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--we-role-surface-raised); border: 1px solid var(--line); }
+.agent .proposal ul { padding-left: 18px; }
+.agent .proposal button, .agent .turns > button { justify-self: start; }
+.agent .row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.agent .proposal .row { justify-content: flex-start; }
+.agent form { display: grid; gap: 8px; }
+.agent textarea { font: inherit; resize: vertical; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); color: inherit; background: var(--we-role-ground); }
+.agent button:disabled { opacity: 0.5; cursor: default; }

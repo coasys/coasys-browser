@@ -1,0 +1,36 @@
+VIEW
+  FORMAT 1
+  NAME "Who has what"
+  WHAT_FOR "Open loans in rows, with a way to add one"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  FOR Loan
+  BODY
+    we:Column
+      PROP ( NAME width, VALUE "100%" )
+      PROP ( NAME p, VALUE "600" )
+      PROP ( NAME gap, VALUE "300" )
+      LOCAL ( FIELD ( NAME draft, TYPE string, INITIAL ( VALUE "" ) ), FIELD ( NAME all, TYPE boolean, INITIAL ( VALUE false ) ) )
+      ASK ( NAME loans, OF ( VALUE Loan ) )
+      we:switch ( PROP ( NAME label, VALUE "Returned ones too" ), PROP ( NAME checked, VALUE <local/all> ), ON ( EVENT change, DO ( TOGGLE_LOCAL ( NAME all ) ) ) )
+      we:Row
+        PROP ( NAME gap, VALUE "200" )
+        we:input ( PROP ( NAME placeholder, VALUE "What is lent?" ), PROP ( NAME value, VALUE <local/draft> ), ON ( EVENT input, DO ( SET_LOCAL ( NAME draft, VALUE <event/detail> ) ) ) )
+        we:button
+          PROP ( NAME disabled, EXPR "!trim(local.draft)" )
+          ON ( EVENT click )
+            DO
+              SEND
+                OP record.create
+                ARGS ( ARG Loan, ARG ( OBJECT ( ENTRY ( NAME what, EXPR "trim(local.draft)" ), ENTRY ( NAME back, VALUE false ) ) ) )
+                THEN ( RESET_LOCAL ( NAME draft ) )
+          TEXT "Lend"
+      EACH
+        ITEMS ( EXPR "local.loans.filter(l, local.all || !l.back)" )
+        AS loan
+        we:Row
+          KEY <loan/id>
+          PROP ( NAME ax, VALUE "between" )
+          PROP ( NAME ay, VALUE "center" )
+          PROP ( NAME gap, VALUE "300" )
+          we:text ( TEXT <loan/what> )
+          we:badge ( PROP ( NAME tone, EXPR "loan.back ? 'success' : 'warning'" ), TEXT ( EXPR "loan.back ? 'back' : 'out'" ) )

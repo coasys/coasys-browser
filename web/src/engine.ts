@@ -206,7 +206,7 @@ export class Session {
       if (run) {
         result = run(...e.args) ?? null;
         ok = true;
-      } else say(e.profile === 'source' ? String(e.args[0]) : `${name}: not in the prototype`);
+      } else say(this.only ? 'This is a preview: nothing was sent' : e.profile === 'source' ? String(e.args[0]) : `${name}: not in the prototype`);
       if (e.call) this.effects(engine.answered(this.id, e.call, ok, JSON.stringify(result)));
     }
   }
@@ -284,6 +284,15 @@ export const valuesAct = (address: string, action: string, values: Record<string
 /** The question of the browser about something the person asked for on a page of the browser's own. */
 export async function sure(source: string, raw: Tree): Promise<boolean> {
   return (await asking({ ...sayIt(raw, (a) => open(source, a)), view: '', label: '', raw, own: true, plain: true })) === 'do';
+}
+/** One question for several actions that somebody else wants at once. `by` says whose wish it is. All of them are shown. */
+export async function sureAll(source: string, raws: Tree[], by: string): Promise<boolean> {
+  const all = raws.map((r) => sayIt(r, (a) => open(source, a)));
+  if (!all.length) return true;
+  return (await asking({
+    ...all[0], sentence: all.map((a) => a.sentence).join(' '), parts: all.flatMap((a, i) => [...(i ? [{ text: ' ' }] : []), ...a.parts]), args: all.flatMap((a) => a.args),
+    view: '', label: '', raw: raws.length === 1 ? raws[0] : ['EMIT', null, false, raws.flatMap((r) => r[3])], own: false, by,
+  })) === 'do';
 }
 /** What a source can do beside its actions, for an undo and for the mark of a model. */
 export const portOf = (source: string): PageSource | undefined => ports.get(source);

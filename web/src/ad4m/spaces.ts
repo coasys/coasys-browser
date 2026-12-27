@@ -4,6 +4,7 @@
  * one. What is to be kept or sent goes by the shared address, the `ADDRESS` of the space.
  */
 import { addPort, dropPort, pokeAll } from '../engine';
+import type { Agents } from '../agent/port';
 import type { Writer } from '../node/source';
 import type { MediaSession } from '../call';
 import { joinMedia } from './media';
@@ -16,6 +17,11 @@ export const sourceOf = (url: string, name: string): string => `${executorOf(url
 
 export class Ad4mSpaces {
   private spaces = new Map<string, Ad4mSpace>();
+
+  /** The agent of the node these are on, when it can be asked. */
+  agents?: Agents;
+  /** What the node calls the space of a source. */
+  spaceOf = (source: string): string | undefined => { const uuid = source.slice(executorOf(this.url).length + 1); return source === sourceOf(this.url, uuid) && this.spaces.has(uuid) ? uuid : undefined; };
 
   private constructor(private reader: Reader, readonly url: string, private token: string) {}
 

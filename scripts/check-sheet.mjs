@@ -5,7 +5,7 @@
  *   PORT=… [AD4M_WORLD=…] node scripts/check-sheet.mjs [folder for pictures]
  */
 import { readFileSync } from 'node:fs';
-import { counter, launch, person, poll } from './lib.mjs';
+import { choose, counter, launch, person, poll } from './lib.mjs';
 const { ok, end } = counter();
 const shots = process.argv[2];
 const browser = await launch();
@@ -15,7 +15,7 @@ const tools = (p) => {
   return {
     main, text: async () => (await main.innerText()).replace(/\s+/g, ' '),
     nav: () => p.page.locator('.frame.current .sheet nav button').evaluateAll((l) => l.map((b) => b.dataset.go.split('|').pop() || b.childNodes[0].textContent)),
-    go: async (name) => { await p.page.locator(`.frame.current .sheet nav button[data-go$="|${name}"]`).first().click(); await p.page.waitForTimeout(400); },
+    go: async (name) => { await choose(p.page, name); await p.page.waitForTimeout(400); },
     row: (label) => main.locator('.row').filter({ has: p.page.locator('.what', { hasText: new RegExp(`^${label}$`) }) }),
   };
 };
@@ -96,7 +96,10 @@ if (process.env.AD4M_WORLD) {
   const n = tools(o);
   await o.page.locator('.bar [data-node]').click();
   await o.settle(900);
-  ok('the operator sees all it says of itself, by section', (await n.nav()).join() === 'This node,Profile,Person,Asking,Perspective,Language,App,Trusted,Model,Standard,Endpoint,Offered,Found,LocalAi,Prompt,Agent,Settings,Log,Runtime,Data,Network,Session,Used,Hosting,Wallet,Policy,Tenant,Account,Invite,This machine,Sound', await n.nav());
+  ok('the operator sees all it says of itself, by section', (await n.nav()).join() === 'This node,Host,Profile,Person,Asking,Perspective,Language,App,Trusted,Model,Standard,Endpoint,Offered,Found,LocalAi,Prompt,Agent,Settings,Log,Runtime,Data,Network,Session,This machine,Sound', await n.nav());
+  await n.go('Host');
+  ok('what is about a host stands on a page of its own', (await n.nav()).join() === '‹ This node,Host,Policy,Invite,Tenant,Account,Reach,Hosting,Wallet,Used' && (await o.until(() => document.querySelectorAll('.sheet main [data-number]').length === 9, null, 9000)), await n.nav());
+  await o.shot('01-host');
   await o.shot('01-start');
   await n.go('Settings');
   await o.page.waitForTimeout(400);

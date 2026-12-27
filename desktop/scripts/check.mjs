@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import path from 'node:path';
 
 import { answers, ceremony, FOLDER, HOME, into, launch, left, listens, make, rpc } from './lib.mjs';
+import { choose } from '../../scripts/lib.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -29,7 +30,8 @@ const shot = async (name) => shots && page.screenshot({ path: `${shots}/${name}.
 const running = () => until(() => page.evaluate(() => window.coasysHost.state().then((s) => s.phase === 'running')), 60_000);
 const node = async (name) => {
   if (!(await page.locator('.frame.current .sheet').count())) await page.locator('.bar we-button[data-node]').click(), await page.waitForSelector('.frame.current .sheet nav');
-  await page.locator(`.frame.current .sheet nav button[data-go$="${name}"]`).first().click();
+  if (name.startsWith('|')) await choose(page, name.slice(1));
+  else await page.locator(`.frame.current .sheet nav button[data-go$="${name}"]`).first().click();
   await page.waitForTimeout(700);
 };
 const row = (label) => page.locator('.frame.current .sheet main .row', { hasText: label }).first();
@@ -140,7 +142,7 @@ ok(`it listens on this machine only: ${open.join(' ')}`, open.some((a) => a.ends
 const key = JSON.parse(readFileSync(path.join(FOLDER, 'key.json'), 'utf8'));
 ok(`the passphrase is kept: ${key.how}, for nobody else to read`, (!process.env.TEST_KEY || key.how === process.env.TEST_KEY) && (statSync(path.join(FOLDER, 'key.json')).mode & 0o77) === 0 && (statSync(FOLDER).mode & 0o77) === 0, key.how);
 const page_ = await page.evaluate(() => ({ node: typeof window.require, process: typeof window.process, host: Object.keys(window.coasysHost), url: location.href }));
-ok('the page has no Node, only what it was given', page_.node === 'undefined' && page_.process === 'undefined' && page_.host.length === 14 && page_.url.startsWith('coasys-browser://app/'), page_);
+ok('the page has no Node, only what it was given', page_.node === 'undefined' && page_.process === 'undefined' && page_.host.length === 15 && page_.url.startsWith('coasys-browser://app/'), page_);
 ok('no code from elsewhere', await page.evaluate(() => new Promise((done) => setTimeout(() => { try { new Function('return 1')(); done(false); } catch { done(true); } }))));
 await app.evaluate(({ shell }) => { globalThis.opened = []; shell.openExternal = async (u) => void globalThis.opened.push(u); });
 await page.evaluate(() => { for (const u of ['https://example.org/a', 'file:///etc/passwd', 'javascript:1', 'mailto:a@example.org']) window.open(u); });

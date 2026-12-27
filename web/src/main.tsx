@@ -196,7 +196,10 @@ const attend = (): void => {
   go.onclick = async () => {
     urgent.dataset.for = '';
     if (plane.current !== world.node) await plane.go([world.root, world.node]);
-    document.querySelector<HTMLButtonElement>(`.frame.current .sheet nav button[data-go$="|${w.name}"]`)?.click();
+    const row = () => document.querySelector<HTMLButtonElement>(`.frame.current .sheet nav button[data-go$="|${w.name}"]`);
+    // On a page of its own in the list the others are one step back.
+    if (!row()) document.querySelector<HTMLButtonElement>('.frame.current .sheet nav button')?.click();
+    row()?.click();
     attend();
   };
   urgent.replaceChildren(el('span', '', w.say), go);

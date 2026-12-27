@@ -7,6 +7,7 @@
  */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { choose } from './lib.mjs';
 const require = createRequire(new URL('../web/package.json', import.meta.url));
 const { chromium } = require('playwright');
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
@@ -66,7 +67,7 @@ async function open(token, query = '') {
 const host = async (p, noun, title, act, { value, yes = true } = {}) => {
   await p.go(`${N}|`);
   await p.mode('view');
-  await p.page.locator(`.frame.current .sheet nav button[data-go$="|${noun}"]`).click();
+  await choose(p.page, noun);
   await p.page.waitForTimeout(300);
   if (title) await p.page.locator('.frame.current .sheet .thing summary', { hasText: title }).first().click();
   await p.page.locator(`.frame.current .sheet .deeds button[data-act="${act}"]`).first().click();

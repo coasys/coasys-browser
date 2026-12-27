@@ -48,6 +48,7 @@ body { background: var(--we-role-page); color: var(--we-role-text); font-family:
 ::-webkit-scrollbar-thumb { border-radius: 9px; background-color: var(--we-scrollbar-thumb-background); border: 3px solid transparent; background-clip: content-box; }
 
 .ad4m { position: fixed; right: 16px; bottom: 14px; z-index: 12; font-size: 14px; }
+.ad4m > .why { max-width: 320px; margin-bottom: 8px; font-size: 13px; text-align: right; }
 .ad4m button { font: inherit; padding: 7px 14px; border-radius: 10px; border: 1px solid var(--we-role-border); background: var(--we-role-surface); color: var(--we-role-text); cursor: pointer; }
 .ad4m button:hover { border-color: var(--we-role-accent); }
 .ad4m dialog { width: min(440px, 92vw); padding: 24px; border: 1px solid var(--we-role-border); border-radius: 18px; background: var(--we-role-surface); color: var(--we-role-text); }

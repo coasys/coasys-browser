@@ -13,6 +13,7 @@ import { Ad4mConnect } from '@coasys/connect';
 
 import { addPort, dropPort, pokeAll } from '../engine';
 import { SPACES } from '../node/overlay';
+import { UNKNOWN, unknown } from '../node/caller';
 import { NodeSource } from '../node/source';
 import { CHECKS } from '../build';
 import { renewed } from './connectClient';
@@ -38,6 +39,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   const box = document.createElement('div');
   box.className = 'ad4m';
   box.innerHTML = `
+    <p class="why" hidden></p>
     <button type="button" class="open"></button>
     <dialog>
       <form method="dialog">
@@ -65,6 +67,10 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
 
   const show = () => {
     $('.open').textContent = spaces ? `AD4M · ${spaces.sources().length} spaces${node ? ` · asking as ${node.caller.role}` : ''}` : 'Connect AD4M';
+    // Said where it is seen: otherwise a page without a way to write looks like a mistake.
+    const blind = Boolean(node && unknown(node.caller));
+    $('.why').hidden = !blind;
+    $('.why').textContent = blind ? `For reading only: ${UNKNOWN}.` : '';
     if (CHECKS) Object.assign(window, { node, door: session });
     button('leave').hidden = !spaces;
     $('.ways').hidden = Boolean(spaces);

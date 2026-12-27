@@ -12,7 +12,7 @@
  */
 import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
-import { may, whoIs, type Caller, type Method, type Verdict } from './caller';
+import { may, UNKNOWN, unknown, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
 import { CALLS, CARRIES, NODE_NAME, NOUNS, WRITE, type ActionMeta, type NounMeta } from './overlay';
 import { Rpc, type RpcError } from './rpc';
@@ -169,6 +169,7 @@ export class NodeSource implements PageSource {
   private node(): Tree {
     const tree = n('NODE', this.rpc.url, n('NAME', NODE_NAME), n('ADDRESS', this.rpc.url), n('asking', this.caller.role));
     if (this.caller.did) tree[3].push(n('agent', this.caller.did), n('ME', this.caller.did));
+    if (unknown(this.caller)) tree[3].push(n('writing', UNKNOWN));
     let pending = false;
     for (const noun of this.nouns.values()) {
       if (!this.readable(noun) && !this.opt.closed) continue;

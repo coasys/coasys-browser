@@ -17,7 +17,7 @@ export interface Caller {
   role: string;
   did: string | null;
   operatorSource: string | null;
-  /** Undefined for the operator, who needs none, and when they could not be found out. */
+  /** Undefined for the operator, who needs none, and when they could not be found out: see `unknown`. */
   holds?: Held[];
   /** The address is this machine's. */
   local: boolean;
@@ -27,8 +27,12 @@ export type Verdict = { open: true } | { open: false; kind: string; what: string
 const no = (kind: string, what: string): Verdict => ({ open: false, kind, what });
 const said = (cap: Cap): string => `${cap.domain}:${cap.action}`;
 
+/** Why nothing that writes is offered to a caller whose rights could not be found out. */
+export const UNKNOWN = 'it could not be found out what this session may do, so nothing is offered that writes';
+export const unknown = (caller: Caller): boolean => caller.role !== 'operator' && !caller.holds;
+
 function holds(caller: Caller, cap: Cap, pointer?: string): boolean {
-  // Not known: do not hide what may well be allowed. The executor refuses if it is not.
+  // Not known: a read may be tried. The executor refuses if it is not allowed.
   if (!caller.holds) return true;
   return caller.holds.some(
     (h) => (h.domain === cap.domain || h.domain === '*') && (h.can.includes(cap.action) || h.can.includes('*')) && (pointer === undefined || h.pointers.includes('*') || h.pointers.includes(pointer)),
@@ -43,6 +47,7 @@ export function may(name: string, method: Method, caller: Caller, id?: string): 
   if (g.kind === 'Open' || g.kind === 'Inline' || operator) return { open: true };
   if (g.kind === 'Operator') return no('not-allowed', 'only the operator of this node');
   if (caller.role === 'anonymous' && g.kind !== 'Cap') return no('not-allowed', 'sign in first');
+  if (unknown(caller) && !method.read) return no('not-known', UNKNOWN);
   const cap = g.cap!;
   const lacks = no('not-allowed', `needs ${said(cap)}`);
   switch (g.kind) {

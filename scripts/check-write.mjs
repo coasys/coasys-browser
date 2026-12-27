@@ -309,6 +309,16 @@ ok('a reader is offered nothing: no empty circle, no rim, no chat, no call', !(a
 const no = await c.act(D, 'EMIT ( OP act ( ARG "work://roof", ARG delete, ARG ( OBJECT ) ) )');
 ok('and a write forced past the tree is refused before the socket', /read-only.*needs perspective:UPDATE/.test(no) && c.writes() === 0, no);
 
+// ---- somebody whose rights the page can not find out: the executor words its refusals another way ----
+const blind = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+await blind.routeWebSocket(/api\/v1\/ws/, (ws) => { const real = ws.connectToServer(); real.onMessage((m) => ws.send(String(m).replaceAll('you have capabilities', 'this grant has'))); });
+const u = await person(blind, { ...world, token: world.write });
+await u.go(`${D}|`, `${D}|Topic`, `${D}|${ROOF}`);
+ok('what a session may do is not known: nothing is offered that writes, and it says why', !(await u.circles(`${D}|${ROOF}`)).some((x) => x.tone) && (await u.page.locator('.rim').count()) === 0 && /could not be found out/.test(await u.page.locator('.ad4m > .why').innerText()), [await u.circles(`${D}|${ROOF}`), await u.page.locator('.ad4m > .why').innerText()]);
+const never = await u.act(D, 'EMIT ( OP act ( ARG "work://roof", ARG delete, ARG ( OBJECT ) ) )');
+ok('nor sent', /could not be found out/.test(never) && u.writes() === 0, never);
+await u.shot('18-not-known');
+
 // ---- the settings of the node, for its operator ----
 const o = await person(one, { ...world, token: world.admin, shots });
 const S = 'node|Settings%2F-';
@@ -342,7 +352,7 @@ await o.page.locator('.rim button', { hasText: 'Remove' }).click();
 await o.page.locator('.over .edit button.danger').click();
 ok('and removed after a question', await poll(async () => !(await outside.perspective.all()).some((p) => p.uuid === made)));
 
-ok('no errors in the pages', [...a.errors, ...b.errors, ...c.errors, ...o.errors].length === 0, [...a.errors, ...b.errors, ...c.errors, ...o.errors]);
+ok('no errors in the pages', [...a.errors, ...b.errors, ...c.errors, ...u.errors, ...o.errors].length === 0, [...a.errors, ...b.errors, ...c.errors, ...o.errors]);
 const named = {};
 for (const w of a.wire) named[w.type] = (named[w.type] ?? 0) + 1;
 console.log(`     over the line, first window: ${Object.entries(named).map(([k, v]) => `${v} ${k}`).join(', ')}`);

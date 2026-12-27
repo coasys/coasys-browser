@@ -175,6 +175,8 @@ if (shown === world)
     }),
   );
 setInterval(() => plane.moving || world.leave(plane.currentPath), 30_000);
+// Who is in a call is asked for only while somebody looks at it: the bar does.
+setInterval(() => plane.moving || tell(), 20_000);
 refused.add((what) => {
   // Only what somebody asked for: some views call their host while they are being set up.
   if (!navigator.userActivation.isActive) return;

@@ -4,21 +4,23 @@
  *
  *   Mira    the main agent of the first executor
  *   Tomas   a user of the first executor, with a key of his own
+ *   Lev     another one
  *   Yuki    the main agent of the second executor
  *
  * Two spaces: `garden` over the link server, which carries signals and reaches the second executor, and `shed`
- * over the local link language, which carries none. Everybody is in `garden`, Mira and Tomas are in `shed`.
+ * over the local link language, which carries none. Everybody is in `garden`, Mira, Tomas and Lev are in `shed`.
  *
  *   AD4M_WORLD   an empty folder, outside the repo
  *   AD4M_TOOLS   folder of the built `ad4m-executor`, `identity-store` and `examples/holder`
  *   AD4M_LINKS   the built link server, `…/link-server/dist/index.js`
  *   LINK_BUNDLE  the built server link language, `…/server-link-language/build/bundle.js`
- *   AD4M_PORT    the first of six ports, 14580 when it is not given
+ *   AD4M_PORT    the first of eight ports, 14580 when it is not given
  *
  *   node scripts/people-world.mjs start | stop
  *
  * A user of an executor is made as a host has them: a person with an executor of their own joins by a key. That
- * person's executor is the second one here, so Yuki and Tomas are the same key holder and two agents.
+ * person's executor is the second one here, so Yuki and Tomas are the same key holder and two agents. Lev's is stopped
+ * once he is in.
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
@@ -86,7 +88,7 @@ async function executor(name, port, more, args = []) {
   const url = `http://127.0.0.1:${port}`;
   const client = new Ad4mClient(url, admin);
   await client.agent.generate('throwaway');
-  return { url, admin, client };
+  return { url, admin, client, child };
 }
 /** One call of an executor by its name: the client of the page has not all of them. */
 async function call(url, token, type, params = {}) {
@@ -114,26 +116,32 @@ const two = await executor('two', first + 2, ids);
 // ---- a user of the first executor ----
 
 await call(one.url, one.admin, 'host.setPolicy', { signup: 'anyone' });
-const holder = spawn(`${tools}/examples/holder`, [], { stdio: ['pipe', 'pipe', 'inherit'] });
-const answers = readline.createInterface({ input: holder.stdout })[Symbol.asyncIterator]();
-const ask = async (m) => { holder.stdin.write(`${JSON.stringify(m)}\n`); const a = JSON.parse((await answers.next()).value); if (a?.error) throw new Error(a.error); return a; };
-await ask({ cmd: 'connect', url: two.url, token: two.admin });
-const { did } = await ask({ cmd: 'create' });
-const offer = await ask({ cmd: 'open', did, store: storeUrl });
-const { joinHandle } = await call(one.url, '', 'host.join', { didScid: did, offer: offer.offerString });
-await ask({ cmd: 'waitClaim' });
-await ask({ cmd: 'confirm', name: 'tomas', kind: 'server', keepMaster: false });
-if (!(await poll(async () => (await call(one.url, one.admin, 'host.joinStatus', { joinHandle })).state === 'active', 60_000))) throw new Error('the user could not join the executor');
-holder.kill();
+/** The person of the executor `of` becomes a user of the first one. */
+async function joins(of, name) {
+  const holder = spawn(`${tools}/examples/holder`, [], { stdio: ['pipe', 'pipe', 'inherit'] });
+  const answers = readline.createInterface({ input: holder.stdout })[Symbol.asyncIterator]();
+  const ask = async (m) => { holder.stdin.write(`${JSON.stringify(m)}\n`); const a = JSON.parse((await answers.next()).value); if (a?.error) throw new Error(a.error); return a; };
+  await ask({ cmd: 'connect', url: of.url, token: of.admin });
+  const { did } = await ask({ cmd: 'create' });
+  const offer = await ask({ cmd: 'open', did, store: storeUrl });
+  const { joinHandle } = await call(one.url, '', 'host.join', { didScid: did, offer: offer.offerString });
+  await ask({ cmd: 'waitClaim' });
+  await ask({ cmd: 'confirm', name, kind: 'server', keepMaster: false });
+  if (!(await poll(async () => (await call(one.url, one.admin, 'host.joinStatus', { joinHandle })).state === 'active', 60_000))) throw new Error(`${name} could not join the executor`);
+  holder.kill();
+}
+await joins(two, 'tomas');
+const three = await executor('three', first + 6, ids);
+await joins(three, 'lev');
 
 const may = (domain, can) => ({ with: { domain, pointers: ['*'] }, can });
 /** What the page asks for at the door (`web/src/ad4m/door.ts`). */
 const WRITE = [may('agent', ['READ']), may('expression', ['READ']), may('perspective', ['READ', 'SUBSCRIBE', 'CREATE', 'UPDATE', 'DELETE']), may('neighbourhood', ['READ', 'CREATE', 'UPDATE'])];
 const READ = [may('agent', ['READ']), may('expression', ['READ']), may('perspective', ['READ', 'SUBSCRIBE'])];
 const app = (capabilities) => ({ appName: 'Coasys Browser', appDesc: 'Test', appDomain: 'browser.coasys.org', capabilities });
-async function login(capabilities) {
+async function login(capabilities, of = two) {
   const c = await one.client.agent.sessionChallenge();
-  const proof = await two.client.agent.signSessionStatement({ v: 1, purpose: 'login', executor: c.executor, audience: one.url, challenge: c.challenge, client: { kind: 'native' }, issuedAt: Math.floor(Date.now() / 1000) });
+  const proof = await of.client.agent.signSessionStatement({ v: 1, purpose: 'login', executor: c.executor, audience: one.url, challenge: c.challenge, client: { kind: 'native' }, issuedAt: Math.floor(Date.now() / 1000) });
   return (await one.client.agent.loginWithKey(proof, app(capabilities))).token;
 }
 async function grant(client, capabilities) {
@@ -142,6 +150,10 @@ async function grant(client, capabilities) {
   return client.agent.generateJwt(requestId, await client.agent.permitCapability(JSON.stringify({ requestId, auth })));
 }
 const tomas = new Ad4mClient(one.url, await login([may('*', ['*'])]));
+const levs = { admin: await login([may('*', ['*'])], three), token: await login(WRITE, three) };
+const lev = new Ad4mClient(one.url, levs.admin);
+three.client.close();
+three.child.kill();
 
 // ---- who they say they are ----
 
@@ -150,7 +162,7 @@ const { Literal } = await import(new URL('../web/node_modules/@coasys/ad4m/lib/i
 const face = (letter, colour) => `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${colour}"/><circle cx="32" cy="25" r="12" fill="#fff8"/><path d="M8 64a24 24 0 0 1 48 0" fill="#fff8"/><text x="32" y="31" font-family="sans-serif" font-size="16" font-weight="700" text-anchor="middle" fill="${colour}">${letter}</text></svg>`).toString('base64')}`;
 export const says = (values) => Object.entries(values).map(([k, v]) => ({ source: 'we://profile', predicate: `we://${k}`, target: k === 'profile_image' ? v : Literal.from(v).toUrl() }));
 const stored = async (client, name, uri) => client.expression.create(JSON.stringify({ data_base64: uri, name, file_type: 'image/svg+xml' }), 'file-storage').catch((e) => (console.log(`     no picture for ${name}: ${e.message}`), undefined));
-for (const [client, first_name, last_name, colour, bio] of [[one.client, 'Mira', 'Okafor', '#3f7d58', 'Grows beans and mends fences.'], [tomas, 'Tomas', '', '#9a4f2c', 'Has the long ladder.'], [two.client, 'Yuki', 'Tanaka', '#3b5ba5', '']]) {
+for (const [client, first_name, last_name, colour, bio] of [[one.client, 'Mira', 'Okafor', '#3f7d58', 'Grows beans and mends fences.'], [tomas, 'Tomas', '', '#9a4f2c', 'Has the long ladder.'], [lev, 'Lev', '', '#7a4a8c', ''], [two.client, 'Yuki', 'Tanaka', '#3b5ba5', '']]) {
   const picture = await stored(client, first_name, face(first_name[0], colour));
   await client.agent.mutatePublicPerspective({ additions: says({ first_name, ...(last_name && { last_name }), ...(bio && { bio }), ...(picture && { profile_image: picture }) }), removals: [] });
 }
@@ -175,15 +187,18 @@ const garden = await space('Riverside garden', server.address, { SERVER_URL: lin
 const shed = await space('Tool shed', local.address, { uid: uid() });
 await call(two.url, two.admin, 'agent.addTrustedAgents', { agents: [(await one.client.agent.me()).did] });
 garden.tomas = (await tomas.neighbourhood.joinFromUrl(garden.url)).uuid;
+garden.lev = (await lev.neighbourhood.joinFromUrl(garden.url)).uuid;
+shed.lev = (await lev.neighbourhood.joinFromUrl(shed.url)).uuid;
 shed.tomas = (await tomas.neighbourhood.joinFromUrl(shed.url)).uuid;
 garden.yuki = (await two.client.neighbourhood.joinFromUrl(garden.url)).uuid;
 const there = await poll(async () => (await two.client.perspective.all()).some((p) => p.uuid === garden.yuki) && (await two.client.perspective.modelQuery(garden.yuki, 'work://Topic', '{}').then((r) => r.instances.length === 1, () => false)), 60_000);
 
-const dids = Object.fromEntries(await Promise.all([['mira', one.client], ['tomas', tomas], ['yuki', two.client]].map(async ([n, c]) => [n, (await c.agent.me()).did])));
+const dids = Object.fromEntries(await Promise.all([['mira', one.client], ['tomas', tomas], ['lev', lev], ['yuki', two.client]].map(async ([n, c]) => [n, (await c.agent.me()).did])));
 Object.assign(world, {
   linkUrl, dids, garden, shed,
   mira: { url: one.url, admin: one.admin, token: await grant(one.client, WRITE), read: await grant(one.client, READ) },
   tomas: { url: one.url, admin: await login([may('*', ['*'])]), token: await login(WRITE) },
+  lev: { url: one.url, ...levs },
   yuki: { url: two.url, admin: two.admin, token: await grant(two.client, WRITE) },
 });
 save();

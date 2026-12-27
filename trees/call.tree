@@ -1,5 +1,5 @@
-# A call at one place: who is in it, and the way out. The pictures and the sound are a part of the host:
-# they are streams and nothing a tree holds. The call itself is a record tied to the place.
+# A call at one place: who is in it, what I send into it, and the way out. The pictures and the sound are a part of
+# the host: they are streams and nothing a tree holds. The call itself is a record tied to the place.
 VIEW
   FORMAT 1
   NAME "Call"
@@ -26,8 +26,66 @@ VIEW
             DO ( CALL ( PROFILE call, NAME leave ) )
           TEXT "Leave"
       browser:CallMedia
+      we:Row
+        PROP ( NAME gap, VALUE "200" )
+        PROP ( NAME wrap, VALUE true )
+        PROP ( NAME data-mic, VALUE <call/mic> )
+        PROP ( NAME data-camera, VALUE <call/camera> )
+        we:button
+          PROP ( NAME size, VALUE "sm" )
+          PROP ( NAME variant, EXPR "call.mic == 'muted' ? 'solid' : 'soft'" )
+          PROP ( NAME pressed, EXPR "call.mic == 'muted'" )
+          PROP ( NAME data-do, VALUE "mic" )
+          ON ( EVENT click )
+            DO ( CALL ( PROFILE call, NAME mic ) )
+          we:icon ( PROP ( NAME name, EXPR "call.mic == 'on' ? 'microphone' : 'microphone-slash'" ) )
+          we:text ( TEXT ( EXPR "call.mic == 'on' ? 'Mute' : call.mic == 'muting' ? 'Muting…' : call.mic == 'muted' ? 'Muted' : call.mic == 'unsure' ? 'Not sure' : 'No microphone'" ) )
+        we:button
+          PROP ( NAME size, VALUE "sm" )
+          PROP ( NAME variant, EXPR "call.camera == 'on' ? 'solid' : 'soft'" )
+          PROP ( NAME pressed, EXPR "call.camera == 'on'" )
+          PROP ( NAME data-do, VALUE "camera" )
+          ON ( EVENT click )
+            DO ( CALL ( PROFILE call, NAME camera ) )
+          we:icon ( PROP ( NAME name, EXPR "call.camera == 'on' ? 'video-camera' : 'video-camera-slash'" ) )
+          we:text ( TEXT ( EXPR "call.camera == 'on' ? 'Camera on' : call.camera == 'off' ? 'Camera off' : 'No camera'" ) )
+        we:button
+          PROP ( NAME size, VALUE "sm" )
+          PROP ( NAME variant, EXPR "call.screen ? 'solid' : 'soft'" )
+          PROP ( NAME pressed, EXPR "call.screen" )
+          PROP ( NAME data-do, VALUE "screen" )
+          ON ( EVENT click )
+            DO ( CALL ( PROFILE call, NAME screen ) )
+          we:icon ( PROP ( NAME name, EXPR "call.screen ? 'x' : 'monitor-arrow-up'" ) )
+          we:text ( TEXT ( EXPR "call.screen ? 'Stop sharing' : 'Share screen'" ) )
+      IF
+        TEST ( EXPR "count(call.mics) > 1" )
+        THEN
+          we:select
+            PROP ( NAME label, VALUE "Microphone" )
+            PROP ( NAME size, VALUE "sm" )
+            PROP ( NAME data-choose, VALUE "useMic" )
+            PROP ( NAME options, VALUE <call/mics> )
+            PROP ( NAME value, VALUE <call/micId> )
+            ON ( EVENT change )
+              DO ( CALL ( PROFILE call, NAME useMic, ARGS ( ARG <event/detail> ) ) )
+      IF
+        TEST ( EXPR "count(call.cameras) > 1" )
+        THEN
+          we:select
+            PROP ( NAME label, VALUE "Camera" )
+            PROP ( NAME size, VALUE "sm" )
+            PROP ( NAME data-choose, VALUE "useCamera" )
+            PROP ( NAME options, VALUE <call/cameras> )
+            PROP ( NAME value, VALUE <call/cameraId> )
+            ON ( EVENT change )
+              DO ( CALL ( PROFILE call, NAME useCamera, ARGS ( ARG <event/detail> ) ) )
       we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-who, VALUE true ), TEXT ( EXPR "`In the call: ${join(call.present, ', ')}`" ) )
+      IF
+        TEST ( EXPR "call.list" )
+        THEN
+          we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-faint" ), PROP ( NAME data-list, VALUE true ), TEXT <call/list> )
       IF
         TEST ( EXPR "call.note" )
         THEN
-          we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "danger-text" ), TEXT <call/note> )
+          we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "danger-text" ), PROP ( NAME data-note, VALUE true ), TEXT <call/note> )

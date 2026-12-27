@@ -3,7 +3,7 @@
  * uses the client, over a line of its own that is open during a call and sends only what a call needs.
  * Nothing of it is content of a space.
  */
-import type { MediaSession } from '../call';
+import type { MediaSession, Says } from '../call';
 import { client } from './reader';
 
 const CALLS = new Set([
@@ -11,8 +11,10 @@ const CALLS = new Set([
   'neighbourhood.hasTelepresence', 'neighbourhood.otherAgents', 'neighbourhood.onlineAgents', 'neighbourhood.ownOnlineStatus',
   'neighbourhood.setOnlineStatus', 'neighbourhood.sendSignal', 'neighbourhood.sendBroadcast',
   'sfu.status', 'sfu.getConfig', 'sfu.servesAllMembers', 'sfu.callJoin', 'sfu.callLeave', 'sfu.callAnswerServerOffer',
-  'sfu.callRestartIce', 'sfu.callResume', 'sfu.callSetQualityPreference', 'sfu.addIceCandidate',
+  'sfu.callRestartIce', 'sfu.callResume', 'sfu.callSetQualityPreference', 'sfu.addIceCandidate', 'sfu.sendData',
 ]);
+/** The label of what each one says about their own sound and picture. */
+const SAYS = 'coasys-browser/media';
 
 /** `relay`: everybody is at this executor, so it can pass the media on. Otherwise from person to person, by signals. */
 export async function joinMedia(at: { url: string; token: string }, uuid: string, address: string, room: string, relay: boolean, own: MediaStream): Promise<MediaSession> {
@@ -24,11 +26,46 @@ export async function joinMedia(at: { url: string; token: string }, uuid: string
     const sfuConfig = await near.sfuConfig(address).catch(() => undefined);
     const session = await near.createSession(room, { neighbourhoodUrl: address, topology: relay ? 'sfu' : 'mesh', ...(sfuConfig ? { sfuConfig } : {}) });
     const seen = new Set<() => void>();
-    for (const e of ['participant-joined', 'participant-left', 'participant-updated', 'stream-added', 'stream-removed', 'ended'] as const) session.on(e, () => seen.forEach((f) => f()));
-    session.onTrack(() => seen.forEach((f) => f()));
+    for (const e of ['participant-joined', 'participant-left', 'participant-updated', 'stream-added', 'stream-removed', 'peer-state', 'ended'] as const) session.on(e, () => seen.forEach((f) => f()));
+    const tell = () => seen.forEach((f) => f());
+    session.onTrack(tell);
+    // What somebody says they send: a track that is there and silent looks like one that is muted.
+    const says = new Map<string, Says>();
+    let mine: Says | undefined;
+    const say = () => { if (mine) void session.sendData(SAYS, JSON.stringify(mine)).catch(() => {}); };
+    session.onData((m) => {
+      if (m.channelLabel !== SAYS || m.data.length > 200) return;
+      try {
+        const { muted, camera, screen } = JSON.parse(m.data) as Says;
+        says.set(m.senderParticipantId, { muted: muted === true, camera: camera === true, screen: screen === true });
+        tell();
+      } catch { /* not from this browser */ }
+    });
+    // Who comes later has heard nothing. The first one gets lost while the line to them is made.
+    session.on('participant-joined', () => (say(), setTimeout(say, 2000)));
+    // This call goes on in another window, or it could not be kept up.
+    let over = '';
+    session.on('ended', (e: { reason?: string }) => {
+      over = e?.reason === 'replaced' ? 'This call goes on in another window of this device.' : 'The connection of this call is gone. Leave it and join again.';
+      tell();
+    });
+    /** What went wrong at one of them is told as an event, and the call to all of them does not fail. */
+    let failed: unknown;
+    session.on('error', (e: unknown) => (failed = e ?? true));
     await session.join(own);
     return {
-      others: () => session.participants.map((p) => ({ id: p.participantId, who: p.agentDid, stream: p.stream })),
+      others: () => {
+        // The relay itself lets go of who is gone. From person to person only the line says it.
+        const lines = session.peerStates();
+        return session.participants.map((p) => ({ id: p.participantId, who: p.agentDid, stream: p.stream, says: says.get(p.participantId), up: relay || lines.get(p.participantId) === 'connected' }));
+      },
+      send: async (kind, track) => {
+        failed = undefined;
+        await session.replaceTrack(kind, track);
+        if (failed) throw failed;
+      },
+      say: (now) => ((mine = now), say()),
+      over: () => over,
       changed: (f) => void seen.add(f),
       leave: async () => {
         await session.destroy().catch(() => {});

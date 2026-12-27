@@ -1,0 +1,99 @@
+/** Who is in a call, one tile each: the picture they send, or their face, their name, and whether one hears them speak. */
+import { plainly } from './names';
+import type { Says } from './call';
+
+export interface Tile { id: string; did: string; name: string; picture?: string; stream?: MediaStream; says?: Says; own?: boolean; /** Why there is no sound and no picture yet. */ waiting?: string }
+/** Louder than this is speaking, of 1, and it lasts over the gaps between words. */
+const LOUD = 0.02;
+const GAP = 700;
+
+interface Shown { el: HTMLElement; video: HTMLVideoElement; name: HTMLElement; face: HTMLElement; ears?: { track: MediaStreamTrack; node: AnalyserNode; from: MediaStreamAudioSourceNode }; heard: number }
+
+export class Tiles {
+  readonly el = document.createElement('div');
+  private shown = new Map<string, Shown>();
+  private sound?: AudioContext;
+  private timer?: ReturnType<typeof setInterval>;
+  private data = new Float32Array(1024);
+
+  constructor() {
+    this.el.className = 'tiles';
+  }
+
+  show(list: Tile[]): void {
+    for (const [id, s] of this.shown) if (!list.some((t) => t.id === id)) this.drop(id, s);
+    for (const t of list) this.one(t);
+    this.timer ??= setInterval(this.listen, 120);
+  }
+  clear(): void {
+    for (const [id, s] of this.shown) this.drop(id, s);
+    clearInterval(this.timer);
+    this.timer = undefined;
+    void this.sound?.close();
+    this.sound = undefined;
+  }
+  private drop(id: string, s: Shown): void {
+    s.ears?.from.disconnect();
+    s.video.srcObject = null;
+    s.el.remove();
+    this.shown.delete(id);
+  }
+
+  private one(t: Tile): void {
+    let s = this.shown.get(t.id);
+    if (!s) {
+      const [el, video, face, name] = [document.createElement('figure'), document.createElement('video'), document.createElement('div'), document.createElement('figcaption')];
+      video.dataset.id = el.dataset.tile = t.id;
+      video.autoplay = video.playsInline = true;
+      video.muted = Boolean(t.own);
+      face.className = 'face';
+      el.append(video, face, name);
+      this.el.append(el);
+      this.shown.set(t.id, (s = { el, video, face, name, heard: 0 }));
+    }
+    // Only a video element plays the sound, so it is there without a picture too.
+    if (s.video.srcObject !== (t.stream ?? null)) s.video.srcObject = t.stream ?? null;
+    const track = t.stream?.getVideoTracks().find((v) => v.readyState === 'live');
+    // Somebody whose program says nothing about it is taken by what comes.
+    const seen = Boolean(track) && (t.says ? t.says.camera || t.says.screen : !track!.muted);
+    const { el, face, name } = s;
+    el.dataset.did = t.did;
+    el.title = t.did;
+    el.toggleAttribute('data-seen', seen);
+    el.toggleAttribute('data-screen', Boolean(t.says?.screen));
+    el.toggleAttribute('data-own', Boolean(t.own));
+    el.toggleAttribute('data-muted', Boolean(t.says?.muted));
+    face.textContent = t.picture ? '' : [...t.name.replace(/^did:key:/, '')][0]?.toUpperCase() ?? '';
+    face.style.backgroundImage = t.picture ? `url(${JSON.stringify(t.picture)})` : '';
+    const text = [t.name || plainly(t.did), t.says?.muted ? 'muted' : '', t.says?.screen ? 'screen' : '', t.waiting ?? ''].filter(Boolean).join(' · ');
+    if (name.textContent !== text) name.textContent = text;
+    this.hear(s, t.stream?.getAudioTracks().find((a) => a.readyState === 'live'));
+  }
+
+  private hear(s: Shown, track?: MediaStreamTrack): void {
+    if (s.ears?.track === track) return;
+    s.ears?.from.disconnect();
+    s.ears = undefined;
+    if (!track) return;
+    this.sound ??= new AudioContext();
+    void this.sound.resume();
+    const from = this.sound.createMediaStreamSource(new MediaStream([track]));
+    const node = this.sound.createAnalyser();
+    node.fftSize = this.data.length;
+    from.connect(node);
+    s.ears = { track, node, from };
+  }
+  /** By what is heard here, and not by what anybody says. */
+  private listen = (): void => {
+    const now = Date.now();
+    for (const s of this.shown.values()) {
+      if (s.ears) {
+        s.ears.node.getFloatTimeDomainData(this.data);
+        let sum = 0;
+        for (const v of this.data) sum += v * v;
+        if (Math.sqrt(sum / this.data.length) > LOUD) s.heard = now;
+      }
+      s.el.toggleAttribute('data-speaks', now - s.heard < GAP);
+    }
+  };
+}

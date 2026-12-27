@@ -3,6 +3,9 @@
  * status of its agent where it is, and a number that goes up as long as it is there. Whoever looks counts the
  * time since that number changed, by their own clock: a machine that went off says nothing any more.
  *
+ * The client's own session writes there too who is in a call. That is not counted: it stays when a page dies, and only
+ * those in the call can hear whether it is still true.
+ *
  * Nothing of it is a record. The status is one for the whole agent, so what others wrote there is left as it is.
  */
 import type { Status } from '../node/source';
@@ -20,8 +23,6 @@ export interface Lines {
 }
 const HERE = 'https://coasys.org/sdna/presence#here';
 const BEAT = 'https://coasys.org/sdna/presence#beat';
-/** What the client's own session writes when it is in a call without a relay: another program may say only that. */
-const IN_CALL = 'ad4m://session/in-call';
 export const EVERY = { beat: 10_000, look: 3000, /** Three beats and a bit. */ gone: 35_000, /** So long after somebody asked last it goes on looking. */ rest: 60_000 };
 
 export class Presence {
@@ -105,9 +106,7 @@ export class Presence {
       const seen = new Set<string>();
       const add = (place: string, did: string) => { const list = known.get(place) ?? known.set(place, []).get(place)!; if (!list.includes(did)) list.push(did); };
       for (const { did, links } of [...all.filter((a) => a.did !== this.lines.me), { did: this.lines.me, links: own }]) {
-        const speaks = links.some((l) => l.predicate === BEAT);
         for (const l of links) {
-          if (l.predicate === IN_CALL && !speaks) add(l.target, did);
           if (l.predicate !== HERE) continue;
           const key = `${did} ${l.source}`;
           const beat = links.find((b) => b.predicate === BEAT && b.source === l.source)?.target ?? '';

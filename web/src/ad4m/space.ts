@@ -197,7 +197,18 @@ export class Ad4mSpace implements PageSource {
 
     };
     say(pending);
-    void (been === undefined ? this.writer!.write(this.handle.uuid, [op]) : this.there[name as 'put' | 'take'](been)).then(
+    // One entry of a list: the same twice is the same once, so it does not matter that somebody else wrote just then.
+    const twice = ['put', 'take'].includes(String(offer[3][1][1]));
+    const write = async (left = 5): Promise<unknown> => {
+      try {
+        return await this.writer!.write(this.handle.uuid, [op]);
+      } catch (e) {
+        if (!twice || !left || (e as RpcError).code !== 409) throw e;
+        await new Promise((r) => setTimeout(r, 40 + Math.random() * 120));
+        return write(left - 1);
+      }
+    };
+    void (been === undefined ? write() : this.there[name as 'put' | 'take'](been)).then(
       () => (this.unsure.delete(same), say(n('OK'))),
       (e: RpcError) => {
         if (e.lost && id !== address) this.unsure.set(same, id);

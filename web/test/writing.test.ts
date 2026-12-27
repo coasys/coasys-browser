@@ -84,3 +84,22 @@ test('a view that writes CREATE, UPDATE or DELETE sends an action like any other
   assert.equal(x.rows.size, 0);
   assert.deepEqual(emit(n('OP', 'other.thing')), n('EMIT', null, n('OP', 'other.thing')));
 });
+
+test('two write into one list at the same moment: one entry is sent again, a whole field is not', async () => {
+  const x = await ready();
+  x.put('Topic', 'a', { title: 'A' });
+  x.space.open('a');
+  await settle();
+  x.space.open('a');
+  const [since] = x.space.changes(0);
+  x.fails = { code: 409, message: 'op 0: Another write changed the links this call replaced while it ran' };
+  x.space.act(act('a', 'people.take', { people: 'mira' }));
+  await settle(250);
+  assert.equal(x.writes.length, 2);
+  assert.equal(outcome(answers(x, since).at(-1)!).state, 'done');
+  x.fails = { code: 409, message: 'op 0: Another write changed the links this call replaced while it ran' };
+  x.space.act(act('a', 'edit', { title: 'B' }));
+  await settle(250);
+  assert.equal(x.writes.length, 3, 'who wrote it decides');
+  assert.equal(outcome(answers(x, since).at(-1)!).state, 'refused');
+});

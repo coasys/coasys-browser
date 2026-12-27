@@ -81,12 +81,12 @@ test('what others wrote into the same status stays: the call’s own session, an
   a.p.stop();
 });
 
-test('somebody in it with another program counts, by what the call’s session says', async () => {
+test('what the session of a page that died left in the status is nobody', async () => {
   const t = town();
-  t.statuses.set('did:w', [{ source: 'did:w#1', predicate: 'ad4m://session/in-call', target: ROOM }]);
+  t.statuses.set('did:w', [{ source: 'did:w#1', predicate: 'ad4m://session/in-call', target: ROOM }, { source: 'did:w#1', predicate: 'ad4m://session/in-call-beat', target: ROOM }]);
   const b = t.one('did:b', 'y');
   await b.p.look();
-  assert.deepEqual(b.p.at(ROOM), ['did:w']);
+  assert.deepEqual(b.p.at(ROOM), []);
   b.p.stop();
 });
 

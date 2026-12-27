@@ -5,7 +5,7 @@ const require = createRequire(new URL('../web/package.json', import.meta.url));
 export const { chromium } = require('playwright');
 export const { Ad4mClient } = require('@coasys/ad4m');
 export const base = `http://127.0.0.1:${process.env.PORT ?? 4177}`;
-export const ARGS = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
+export const ARGS = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream=device-count=2', '--use-fake-ui-for-media-stream'];
 export const launch = () => chromium.launch({ executablePath: '/usr/bin/chromium', args: ARGS });
 
 /** What the page calls a space of an executor, or with `node` the executor itself, and the uuid out of such a name. */

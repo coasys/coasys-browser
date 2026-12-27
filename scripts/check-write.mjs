@@ -15,6 +15,7 @@ const [W, D, Q, R] = ['workshop', 'declared', 'quiet', 'river'].map((n) => sourc
 const N = `${sourceOf(world, 'node')}|`;
 const rows = async (source, cls, where) => JSON.parse(JSON.stringify(await outside.perspective.modelQuery(uuidOf(source), `work://${cls}`, JSON.stringify(where ? { where } : {})))).instances;
 const ROOF = 'work:%2F%2Froof';
+// The answers that are played here are those to a write: the page asks other things over the same line.
 const enc = (id) => id.replace(/[%|@~#/]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 
 const browser = await launch();
@@ -40,7 +41,7 @@ const b = await person(two, { ...world, token: world.write, query: 'why=1', shot
 
 await a.shot('01-level-0');
 await a.go(`${W}|`);
-ok('a space shows its shapes, the unused ones too, where one can write', (await a.circles(`${W}|`)).map((c) => c.name).join() === 'Call,Comment,Message,Person,Step,Topic', await a.circles(`${W}|`));
+ok('a space shows its shapes, the unused ones too, where one can write', (await a.circles(`${W}|`)).map((c) => c.name).join() === 'Call,Comment,Message,Person,Step,Topic,People', await a.circles(`${W}|`));
 ok('and they are drawn', await a.until(() => document.querySelectorAll('.frame.current ~ .frame:not(.far):not(.behind)').length >= 6));
 await a.settle();
 await a.shot('02-space-with-chat');
@@ -132,7 +133,7 @@ await a.settle();
 // ---- refused by the executor ----
 await a.go(`${W}|`, `${W}|Topic`, `${W}|${ROOF}`);
 // The answer of the executor is played here: a real one needs two writes in the same instant.
-await a.page.evaluate(() => { const { rpc } = window.node; const call = rpc.call.bind(rpc); rpc.call = (t, p) => { rpc.call = call; return Promise.reject({ code: 409, message: 'op 0: somebody else changed it at the same time' }); }; });
+await a.page.evaluate(() => { const { rpc } = window.node; const call = rpc.call.bind(rpc); rpc.call = (t, p) => { if (t !== 'perspective.mutate') return call(t, p); rpc.call = call; return Promise.reject({ code: 409, message: 'op 0: somebody else changed it at the same time' }); }; });
 await a.tap(`${W}|${ROOF}/.notes`);
 await a.type('Three tiles are loose.');
 await a.settle(300);
@@ -162,7 +163,7 @@ a.page.off('dialog', asks);
 
 // ---- the line breaks before the answer ----
 await a.go(`${W}|`, `${W}|Topic`);
-const breaks = () => a.page.evaluate(() => { const { rpc } = window.node; const call = rpc.call.bind(rpc); rpc.call = (t, p) => { rpc.call = call; const r = call(t, p); setTimeout(() => rpc.cut()); return r; }; });
+const breaks = () => a.page.evaluate(() => { const { rpc } = window.node; const call = rpc.call.bind(rpc); rpc.call = (t, p) => { if (t !== 'perspective.mutate') return call(t, p); rpc.call = call; const r = call(t, p); setTimeout(() => rpc.cut()); return r; }; });
 const titled = async (title) => (await rows(W, 'Topic', { title })).length;
 await breaks();
 await a.tap(empty.id);
@@ -246,7 +247,7 @@ ok('the field is empty again', (await a.page.locator('.side we-input input').inp
 await a.settle();
 await a.shot('12-two-windows');
 await b.shot('12-two-windows');
-await a.page.evaluate(() => { const { rpc } = window.node; const call = rpc.call.bind(rpc); rpc.call = () => { rpc.call = call; return Promise.reject({ code: 403, message: 'not a member any more' }); }; });
+await a.page.evaluate(() => { const { rpc } = window.node; const call = rpc.call.bind(rpc); rpc.call = (t, p) => { if (t !== 'perspective.mutate') return call(t, p); rpc.call = call; return Promise.reject({ code: 403, message: 'not a member any more' }); }; });
 await a.say('Lost words');
 ok('a refused line says so and comes back into the field', (await a.until(() => /not a member any more/.test(document.querySelector('.side [data-refused]')?.textContent ?? ''))) && (await a.page.locator('.side we-input input').inputValue()) === 'Lost words');
 await a.shot('13-chat-refused');
@@ -269,7 +270,7 @@ await a.go(`${Q}|`);
 ok('nor in a space of one\'s own', (await a.call()).button === null);
 await a.go(`${D}|`);
 ok('a call where the shape is one and the space can carry it', await a.until(() => { const { calls, world, plane } = window.browser; return calls.button(world.at(plane.current))?.label === 'Call'; }), await a.call());
-await a.page.evaluate(() => { const { rpc } = window.node; const call = rpc.call.bind(rpc); window.asked = []; rpc.call = (t, p) => { window.asked.push(t); rpc.call = call; return new Promise((_, no) => setTimeout(() => no({ code: 403, message: 'no calls today' }), 300)); }; });
+await a.page.evaluate(() => { const { rpc } = window.node; const call = rpc.call.bind(rpc); window.asked = []; rpc.call = (t, p) => { if (t !== 'perspective.mutate') return call(t, p); window.asked.push(t); rpc.call = call; return new Promise((_, no) => setTimeout(() => no({ code: 403, message: 'no calls today' }), 300)); }; });
 await a.page.locator('.bar [data-call]').click();
 ok('a call that is refused is no call: nobody sits in it alone, and it says why', (await a.until(() => /no calls today/.test(document.querySelector('.meter').textContent))) && (await a.page.locator('.call video').count()) === 0 && (await a.call()).button.label === 'Call' && (await rows(D, 'Call')).length === 0, [await a.page.locator('.meter').innerText(), await a.call()]);
 await a.page.locator('.bar [data-call]').click();

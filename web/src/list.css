@@ -56,7 +56,7 @@
 .list-row.writing { overflow: visible; z-index: 5; contain: none; }
 .edit.in-row { top: -4px; translate: none; }
 .list-none { margin: 60px 0; text-align: center; color: var(--dim); }
-.listing[data-narrow] { padding: 58px 10px 0; }
+.listing[data-narrow] { padding: 86px 10px 0; }
 .listing[data-narrow] .list-cols { display: none; }
 .listing[data-narrow] .list-row { grid-template-columns: minmax(0, 1fr) 38px; column-gap: 4px; height: 54px; }
 .listing[data-narrow] .list-row .w { display: flex; flex-wrap: wrap; align-items: baseline; }
@@ -83,7 +83,10 @@
 [data-list] .hints { display: none; }
 
 /* ---- the field ---- */
-.sift { position: fixed; right: 14px; top: calc(var(--bar) + 10px); z-index: 24; display: grid; justify-items: end; gap: 8px; font-size: 13px; }
+/* What can be done with the level itself stands under it. */
+.rim.rim:not(.next, .of-sheet) { top: calc(var(--high) / -2 + 64px); }
+.sift { position: fixed; right: 14px; top: calc(var(--bar) + 10px); z-index: 24; display: flex; flex-direction: row-reverse; align-items: center; gap: 8px; font-size: 13px; }
+.sift[data-open] .offer { display: none; }
 [data-dock] .sift { right: 374px; }
 .sift .show, .sift .box { height: 34px; border-radius: 17px; border: 1px solid var(--line); background: var(--surface); }
 .sift .line { display: flex; justify-content: flex-end; gap: 8px; min-width: 0; }
@@ -120,9 +123,13 @@
 @keyframes turn-fade { from { opacity: 0; } }
 
 @media (max-width: 699px) {
-  .sift { left: 10px; right: 10px; justify-items: stretch; }
+  .sift { left: 10px; right: 10px; flex-wrap: wrap; }
+  .sift .line { flex: 1 1 100%; }
   .sift .other { display: grid; place-items: center; width: 40px; height: 34px; flex: none; padding: 0; border-radius: 17px; border: 1px solid var(--line); background: var(--surface); font-size: 18px; }
-  .sift .box { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  /* How many of how many, and the way to clear it, are always seen: what one can choose has a line of its own. */
+  .sift .box { flex: 1; min-width: 0; height: auto; min-height: 34px; flex-wrap: wrap; row-gap: 0; padding: 1px 8px 1px 11px; }
+  .sift .facets { order: 5; flex: 1 0 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; padding-bottom: 5px; }
+  .sift .facets:empty { display: none; }
   .sift input { flex: 1; font-size: 16px; }
   [data-list] :is(.hello, .saybar) { left: 50%; translate: -50% 0; max-width: calc(100vw - 24px); }
   .list-acts { bottom: 74px; overflow-x: auto; }

@@ -167,7 +167,7 @@ export class Listing implements Content {
     this.width = clientWidth;
     let count = 0;
     // Where a section begins is known without asking: its head and the heads of its columns are always as high.
-    let above = this.narrow ? 58 : 60;
+    let above = this.narrow ? 86 : 60;
     let before: Element | undefined;
     for (const s of sections) {
       let p = this.parts.get(s.key);

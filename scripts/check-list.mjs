@@ -264,6 +264,7 @@ for (const [size, name] of [[BIG, 'd'], [{ width: 390, height: 844 }, 'm']]) for
     else await u.mode('list');
     if (path.length === 2) await u.row(path[0] === 'hall|' ? 't-roof' : 'j0').click(), await q.page.waitForTimeout(350);
     if (path[0] === 'crowd|') await q.page.evaluate(() => window.browser.strip.open('rope')), await q.page.waitForTimeout(400);
+    if (path[0] === 'crowd|') { const seen = await q.page.evaluate(() => ['.sift output', '.sift .clear'].every((s) => { const r = document.querySelector(s).getBoundingClientRect(); return r.width > 0 && r.right <= document.querySelector('.sift .box').getBoundingClientRect().right && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(s); })); if (!seen) bad.push('how many of how many is not seen'); }
     const w = await written(q.page);
     bad.push(...w.filter((x) => x.size < 10.9 || (!x.off && x.contrast < (x.size >= 24 ? 3 : 4.5))).map((x) => ({ path: path.at(-1), ...x })));
     if (!(await q.page.evaluate(() => { const l = document.querySelector('.frame.current .listing'); return l.scrollWidth <= l.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth; }))) bad.push([path, 'too wide']);

@@ -84,7 +84,7 @@ What a session may do is decided by its token, at the executor: one that looks o
 reads go over a socket that lets nothing else through (`reader.ts`), and writes over the node's own line, only from `act`. That
 keeps the page's own code honest, and binds nobody else.
 
-A view can not bring code: `web/src/safe.ts` says what it may put on an element, and the page has a content policy (`web/index.html`).
+What somebody wrote with We's editor is read before We's components get it (`web/src/blocks.ts`). A view can not bring code: `web/src/safe.ts` says what it may put on an element, and the page has a content policy (`web/index.html`).
 The preview server sends it as a header too, with `frame-ancestors 'none'`: whoever serves the page elsewhere has to do the same (`web/vite.config.ts`).
 Pictures may come from any address, so a record with a picture tells its server that somebody looks.
 
@@ -155,6 +155,7 @@ it scrolls what is under it, and Ctrl+wheel or a pinch still moves the camera.
 
     cargo test; node scripts/units.mjs
     scripts/serve.sh; node scripts/check.mjs; scripts/serve.sh stop      # serves the build for the checks
+    node scripts/check-harm.mjs                                   # content of others that means harm, with the content policy and without
     node scripts/measure.mjs --rounds=2 "--case=5 live=live=5&tick=250"
     node scripts/treecost.mjs
 

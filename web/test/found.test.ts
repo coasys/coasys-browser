@@ -14,7 +14,7 @@ const CALL = 'ad4m://obj/abc';
 function world() {
   const at = { now: 1_000_000, links: [] as Triple[], marks: [] as Mark[], lines: [line('l1', 'did:a', 'order the plants'), line('l2', 'did:b', 'yes')], judged: [] as unknown[], recognised: [] as string[] };
   const node = `ad4m://autoprocessor/${watchOf(CALL)}`;
-  const f = new Found({ me: 'did:a', now: () => at.now, changed: () => {}, lines: async () => at.lines, recognise: async (_, b) => void at.recognised.push(b),
+  const f = new Found({ me: 'did:a', now: () => at.now, changed: () => {}, lines: async () => at.lines, others: async () => [{ id: 'old', title: 'Plants to order' }, { id: 'not', title: 'Plants' }], recognise: async (_, b) => void at.recognised.push(b),
     links: async (q) => at.links.filter((l) => (!q.source || l.source === q.source) && (!q.predicate || l.predicate === q.predicate) && (!q.target || l.target === q.target)),
     finder: { overlays: async () => at.marks, judge: async (b, k) => void at.judged.push([b, k]), lacks: async () => '', stop: async () => void (at.links = at.links.filter((l) => l.source !== node)),
       start: async (c) => void at.links.push(...(c as { interpretationClasses: string[] }).interpretationClasses.map((target) => ({ source: node, predicate: 'ad4m://interpretation_class', target }))) } });
@@ -26,6 +26,7 @@ test('it says what goes on, how far behind it is, and when nothing answers', asy
   assert.equal(f.at(CALL).state, 'off');
   await f.flip(CALL, true, CALL, ['we://TaskBlock']); f.at(CALL); await settle();
   assert.deepEqual([f.at(CALL).state, f.at(CALL).behind], ['waiting', 2]);
+  assert.deepEqual(f.at(CALL).items, ['old'], 'what was there and is spoken of comes too');
   const step = (s: string, bases: string[] = []) => f.step({ processor: watchOf(CALL), step: s, by: 'did:a', bases, detail: '' });
   step('runningInterpretation');
   assert.equal(f.at(CALL).state, 'working');
@@ -49,6 +50,6 @@ test('a record that was there before and was meant comes to the call, and what i
   f.heard([], true); f.at(CALL); await settle();
   assert.deepEqual(f.at(CALL).open, ['n']);
   await f.judge('n', false);
-  assert.deepEqual([at.judged, f.at(CALL).items], [[['n', false]], []]);
+  assert.deepEqual([at.judged, f.at(CALL).items], [[['n', false]], ['old']]);
   f.stop();
 });

@@ -150,6 +150,7 @@ export class Ad4mSpace implements PageSource {
     return this.handle.sharedUrl ?? `ad4m://perspective/${this.handle.uuid}`;
   }
   dispose(): void {
+    clearTimeout(this.later);
     this.around?.stop();
     this.found?.stop();
     this.deaf?.();
@@ -599,6 +600,7 @@ export class Ad4mSpace implements PageSource {
   }
   // ---- who is where: by signals to everybody in the space, for as long as they are there ----
 
+  private later?: ReturnType<typeof setTimeout>;
   private around?: Around;
   private deaf?: () => void;
   /** Whether this space can tell others where one is. Not known until it was asked. */
@@ -676,6 +678,7 @@ export class Ad4mSpace implements PageSource {
     this.found = new Found({
       me: this.reader.me, finder: this.writer!.finder(uuid, (step) => this.found!.step(step)), links: (q) => this.reader.links(uuid, q),
       lines: async (call) => (await this.reader.query(uuid, LINE, { parent: { id: call, predicate: CHILD }, order: [['timestamp', 'ASC']], limit: WHOLE })).rows.filter((r) => HEARD.includes(String(r.source))).map((r) => ({ id: r.id, by: String(r.author ?? ''), text: String(r.text ?? ''), at: String(r.createdAt ?? '') })),
+      others: async (call) => (await Promise.all(this.sought(call).map((cls) => this.reader.query(uuid, cls, { order: [['timestamp', 'DESC']], limit: 200 })))).flatMap(({ rows }) => rows.map((r) => ({ id: r.id, title: String(r.title ?? r.name ?? '') }))),
       recognise: (call, base) => this.writer!.write(uuid, [{ op: 'update', class: COLLECTION, id: call, add: { recognised: [base] } }]),
       changed: (call) => {
         if (call !== undefined) this.log.push({ address: FOUND + call }, { address: call });
@@ -708,12 +711,12 @@ export class Ad4mSpace implements PageSource {
   };
   private canFind(call: string): Tree {
     const { on, open } = this.found!.at(call);
-    return ['CAN', FOUND + call, true, [on ? action('off', 'find', 'Stop interpreting') : action('on', 'find', 'Interpret'), ...(open.length ? [action('all', 'find', 'Keep all')] : [])]];
+    return ['CAN', FOUND + call, true, [on ? action('off', 'find', 'Stop interpreting') : action('on', 'find', 'Interpret'), ...(open.length ? [action('all', 'find', 'Keep all new ones')] : [])]];
   }
   private finding(call: string): Tree {
     const f = this.found!.at(call);
     const kinds = this.sought(call).map((c) => [...this.groups!].find(([, g]) => g.shape.cls === c)![0]);
-    return n('GROUP', null, n('NAME', FOUND + call), n('STATE', f.state), ...(f.known ? [] : [pending]), n('BEHIND', f.behind), n('LINES', f.lines), n('OPEN', f.open.length), ...(f.by ? [n('BY', f.by)] : []),
+    return n('GROUP', null, n('NAME', FOUND + call), n('STATE', f.state), ...(f.known ? [] : [pending]), n('BEHIND', f.behind), n('LINES', f.lines), n('OPEN', f.open.length), n('CHANGES', f.changes), ...(f.by ? [n('BY', f.by)] : []),
       ...(f.detail ? [n('WHAT', clip(f.detail, 200))] : []), ...(f.lacks ? [n('LACKS', f.lacks)] : []), ...kinds.map((k) => n('SEEKS', this.groups!.get(k)!.shape.label ?? k)),
       ...f.items.map((i) => ref('REF', i)), this.canFind(call), ...(this.last.get(FOUND + call) ?? []));
   }
@@ -1106,7 +1109,12 @@ export class Ad4mSpace implements PageSource {
     // Of what came meanwhile nobody knows: whoever looks again gets all of it again.
     if (all) this.unknown();
     if (all || links.some(ofShape)) this.shapesNow++;
-    if (this.groups && this.flows.length && links.some((l) => l.predicate.startsWith('ad4m://flow/') || l.predicate === 'ad4m://acceptedBy')) this.readRuns();
+    if (this.groups && this.flows.length && links.some((l) => l.predicate.startsWith('ad4m://flow/') || l.predicate === 'ad4m://acceptedBy')) {
+      this.readRuns();
+      // Of a step somebody took elsewhere this node works out the state a moment after it heard of it.
+      clearTimeout(this.later);
+      this.later = setTimeout(() => this.readRuns(), 3500);
+    }
     if (this.canvas) {
       const mine = new Set(this.canvas.shape.properties.map((p) => p.path));
       if (all || links.some((l) => mine.has(l.predicate) && l.predicate.startsWith('we://'))) for (const [level, p] of this.places) (p.stale = true), this.log.push({ address: level === SELF ? '' : level });

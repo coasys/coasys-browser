@@ -89,6 +89,10 @@ const docked = (id: string): '' | 'talk' | 'about' => {
   return world.panel(id) ? 'about' : '';
 };
 const wide = (): number => (innerWidth >= 2000 ? 440 : 360);
+/** The window of a call stands at the left: the things of a level stand beside it, and not behind. */
+const besideCall = (): number => (!calls?.where || calls.size === 'large' ? 136 : calls.size === 'small' ? 324 : 404);
+let calls: Calls | undefined;
+let besideNow = 136;
 const plane = new Plane(stage, shown, {
   liveCap: num('cap', 5),
   previewCap: num('previews', 10),
@@ -97,7 +101,7 @@ const plane = new Plane(stage, shown, {
   nav: () => (phone() ? 44 : 48),
   side: (id) => (!phone() && docked(id) ? wide() : 0),
   // The same on every level: so that nothing changes its size on the way.
-  edges: () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : innerWidth < 1100 ? { left: 24, right: 24, top: 52, bottom: 92 } : { left: 136, right: 136, top: 52, bottom: 92 }),
+  edges: () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : innerWidth < 1100 ? { left: 24, right: 24, top: 52, bottom: 92 } : { left: besideCall(), right: 136, top: 52, bottom: 92 }),
 });
 const dock = el('aside', 'dock');
 const tabs = el('div', 'tabs');
@@ -110,11 +114,18 @@ const alone: MediaSession = { others: () => [], changed: () => {}, send: async (
 const media: Media = (source, room, carries, own) => (carries.includes('self') ? Promise.resolve(alone) : (carrier?.media(source, room, carries, own) ?? Promise.reject(new Error('nothing here carries a call'))));
 let others: Others | undefined;
 const ears = { hears: () => carrier?.hears() ?? Promise.resolve({ why: 'No node is connected.' }), transcribe: (...a: Parameters<Ad4mSpaces['transcribe']>) => carrier!.transcribe(...a) };
-const calls = new Calls(media, ears, () => (others?.inCall(calls.where), tell()), (why) => (say(why), tell()), {
+const called = new Calls(media, ears, () => {
+  others?.inCall(called.where);
+  tell();
+  if (besideNow === besideCall()) return;
+  besideNow = besideCall();
+  if (!plane.moving) plane.settle();
+}, (why) => (say(why), tell()), {
   setup: () => void plane.go([world.root, world.node]),
   to: (source, address) => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(address)}`)),
 });
-document.body.append(calls.el);
+calls = called;
+document.body.append(called.el);
 others = new Others(plane, world, () => (carrier && shown === world ? carrier.sources() : []), () => shown === world, (t) => say(t));
 document.body.append(others.el, others.row);
 const hands = new Hands(plane, world, (id) => {
@@ -162,7 +173,7 @@ const hints = new Hints();
 document.body.append(tray.el, rail.el, rail.line, horizon.el, hints.el);
 world.onWord = word;
 sheets.ask = (ask, box, over) => hands.askIn(ask, box, over);
-world.live = (id) => { const at = world.at(id); return Boolean(at && calls.at(at)?.live); };
+world.live = (id) => { const at = world.at(id); return Boolean(at && called.at(at)?.live); };
 const open = (which: '' | 'talk' | 'about'): void => {
   want = which;
   localStorage.setItem('dock', want);
@@ -182,7 +193,7 @@ const canvas = (): void => {
   if (!empty.hidden) empty.replaceChildren(el('b', '', 'Nothing here yet'), 'What is found in what you say comes here, as suggestions to keep or skip. For that switch on “Interpret” in the call.');
   const items = world.links(id).map((l) => split(l.child).address);
   const frame = (a: string) => [...document.querySelectorAll<HTMLElement>('.frame')].find((f) => f.dataset.path === `${plane.currentPath.join('/')}/${at!.source}|${coded(a)}`);
-  requestAnimationFrame(() => fly.look(id, calls.where?.id === at!.address ? at!.address : '', items, (a) => openAt(at!.source, a), frame));
+  requestAnimationFrame(() => fly.look(id, called.where?.id === at!.address ? at!.address : '', items, (a) => openAt(at!.source, a), frame));
 };
 world.trouble = (why) => say(why);
 /** What is around the level now, and whether the plane has another room. */
@@ -255,7 +266,7 @@ const wayIn = (): string[] => plane.currentPath.map(split).filter((s) => s.sourc
 /** Where a call would be: here, or in the space one is in. */
 const callPlace = () => {
   const here = world.at(plane.current);
-  return !here || !here.address || calls.at(here) ? here : (world.at(`${here.source}|`) ?? here);
+  return !here || !here.address || called.at(here) ? here : (world.at(`${here.source}|`) ?? here);
 };
 /** Every place somebody was, as a browser's back and forward. */
 let went: string[][] = [plane.currentPath];
@@ -273,7 +284,7 @@ const bar = mountView(top, 'bar', 'circle', '', '', {
   'zoom.go': (i: number) => void plane.go(plane.currentPath.slice(0, i + 1)),
   'zoom.back': () => void visit(at - 1),
   'zoom.forward': () => void visit(at + 1),
-  'zoom.call': () => void calls.press(callPlace(), callPlace()?.address ? wayIn() : []),
+  'zoom.call': () => void called.press(callPlace(), callPlace()?.address ? wayIn() : []),
   'zoom.dna': () => word(world.wordOf(plane.current)),
   'zoom.node': () => void (plane.current === world.node ? plane.out() : plane.go([world.root, world.node])),
   'zoom.about': () => open(docked(plane.current) === 'about' ? '' : 'about'),
@@ -290,8 +301,8 @@ function tell(): void {
   const c = plane.counts();
   bar.session.provide('zoom', {
     path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()) })),
-    call: shown === world ? calls.button(callPlace()) : null,
-    callWhy: calls.why,
+    call: shown === world ? called.button(callPlace()) : null,
+    callWhy: called.why,
     dna: shown === world && id !== world.node && world.wordOf(id) !== undefined && !world.page(id),
     about: docked(id) === 'about',
     talk: shown === world && side.offers(id),
@@ -403,4 +414,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, open, rail, others, calls, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });
+if (CHECKS) Object.assign(window, { browser: { look, open, rail, others, calls: called, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });

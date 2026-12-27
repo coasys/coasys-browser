@@ -132,7 +132,7 @@ VIEW
                     PROP ( NAME data-do, VALUE "keepAll" )
                     ON ( EVENT click )
                       DO ( CALL ( PROFILE call, NAME keepAll ) )
-                    TEXT ( EXPR "`Keep all ${call.open}`" )
+                    TEXT ( EXPR "`Keep all ${call.open} new`" )
             IF
               TEST ( EXPR "call.findSays" )
               THEN

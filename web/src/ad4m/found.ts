@@ -70,10 +70,15 @@ export function saidOf(title: string, lines: Said[]): Said[] {
   return lines.filter((l) => { const has = wordsOf(l.text); return [...name].filter((w) => has.has(w)).length >= needs; });
 }
 
+/** A thing somebody spoke of by its name. A name of one word is said too easily. */
+export const named = (title: string, lines: Said[]): boolean => wordsOf(title).size > 1 && saidOf(title, lines).length > 0;
+
 export interface Air {
   finder: Finder;
   links(q: { source?: string; predicate?: string; target?: string }): Promise<Triple[]>;
   lines(call: string): Promise<Said[]>;
+  /** What is in the space already of the kinds a call is read for. */
+  others(call: string): Promise<{ id: string; title: string }[]>;
   /** An existing record was meant: it belongs to this call too. */
   recognise(call: string, base: string): Promise<unknown>;
   me: string;
@@ -106,7 +111,7 @@ export class Found {
     }, (e) => console.warn('suggestions', e)).finally(() => { this.busy = undefined; if (this.stale) this.read(); });
   }
 
-  at(call: string): { state: State; on: boolean; known: boolean; behind: number; lines: number; items: string[]; open: string[]; by: string; detail: string; lacks: string } {
+  at(call: string): { state: State; on: boolean; known: boolean; behind: number; lines: number; items: string[]; /** What is new, and how many changes to what was there are suggested: those are never kept all at once. */ open: string[]; changes: number; by: string; detail: string; lacks: string } {
     let one = this.calls.get(call);
     if (!one) this.calls.set(call, (one = { on: false, lines: [], behind: 0, items: [], runs: new Map(), lacks: '', stale: true, known: false }));
     if (one.stale && !one.busy) this.look(call, one);
@@ -117,7 +122,7 @@ export class Found {
     // Updates of records that were there before belong to this call by the run that made them.
     const updates = [...this.marks.values()].filter((m) => m.run && one!.runs.has(m.run)).map((m) => m.base);
     const items = [...new Set([...one.items, ...updates])];
-    return { state: how, on: one.on, known: one.known, behind: one.behind, lines: one.lines.length, items, open: items.filter((i) => this.marks.has(i)), by: step?.by ?? '', detail: step?.detail ?? '', lacks: one.on ? one.lacks : '' };
+    return { state: how, on: one.on, known: one.known, behind: one.behind, lines: one.lines.length, items, open: items.filter((i) => this.marks.get(i)?.kind === 'create'), changes: items.filter((i) => this.marks.get(i)?.kind === 'update').length, by: step?.by ?? '', detail: step?.detail ?? '', lacks: one.on ? one.lacks : '' };
   }
   /** How much was said about a thing in the calls that are known here, and by whom first. */
   said(id: string, title: string): { n: number; by: string } | undefined {
@@ -141,8 +146,11 @@ export class Found {
       ]);
       const read = new Map<string, Set<string>>();
       await Promise.all(runs.map(async ({ source }) => read.set(source, one.runs.get(source)?.size ? one.runs.get(source)! : new Set((await this.air.links({ source, predicate: SOURCES })).map((l) => l.target)))));
+      // The model tells what it made or changed. What was only spoken of is there already, and comes to the call too.
+      const spoken = classes.length && lines.length ? (await this.air.others(call)).filter((o) => named(o.title, lines)).map((o) => o.id) : [];
+      // A run names a line by a sum of who said what and when, and not by its record: so they are counted.
       const done = new Set([...read.values()].flatMap((s) => [...s]));
-      Object.assign(one, { on: classes.length > 0, runs: read, lines, behind: lines.filter((l) => !done.has(l.id)).length, items: [...new Set([...found, ...seen].map((l) => l.target))], lacks, known: true });
+      Object.assign(one, { on: classes.length > 0, runs: read, lines, behind: Math.max(0, lines.length - done.size), items: [...new Set([...[...found, ...seen].map((l) => l.target), ...spoken])], lacks, known: true });
       if (one.on) this.timer ??= setInterval(this.tick, 10_000);
     })().catch((e) => { console.warn('what was found', e); setTimeout(() => (one.stale = true, this.air.changed(call)), 5000); }).finally(() => { one.busy = undefined; this.air.changed(call); });
   }

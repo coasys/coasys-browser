@@ -87,6 +87,9 @@ export interface Reader {
   close(): void;
 }
 
+/** A space one joined has its link for a name until somebody gives it another. */
+const called = (name: string): string => (/^neighbourhood:\/\/\w{12,}$/.test(name) ? `Shared space ${name.slice(-4)}` : name);
+
 /** So long a profile is taken as it was read. The client keeps it as long. */
 const AGAIN = 5 * 60_000 + 1000;
 
@@ -161,7 +164,7 @@ export async function connect(url: string, token: string): Promise<Reader> {
       return one.profile;
     },
     spaces(changed) {
-      const tell = (list?: { uuid: string; name: string; sharedUrl?: string | null; state?: string | null }[]) => list && changed(list.map(({ uuid, name, sharedUrl, state }) => ({ uuid, name, sharedUrl: sharedUrl ?? undefined, state: state ?? undefined })));
+      const tell = (list?: { uuid: string; name: string; sharedUrl?: string | null; state?: string | null }[]) => list && changed(list.map(({ uuid, name, sharedUrl, state }) => ({ uuid, name: called(name), sharedUrl: sharedUrl ?? undefined, state: state ?? undefined })));
       const all = ad4m.perspective.all();
       all.subscribe((s) => tell(s.value));
       void all.then(tell, (e) => console.warn('perspectives', e));

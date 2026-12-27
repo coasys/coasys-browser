@@ -379,7 +379,8 @@ export class Calls {
       working: `${who} is reading. ${lines(behind)} to go.`, slow: `No answer for more than three minutes. ${lines(behind)} not read.`,
       found: `Read. ${behind ? `${lines(behind)} to go.` : 'Nothing is left to read.'}`, nothing: `${who} read it and found nothing. ${behind ? `${lines(behind)} to go.` : ''}`, failed: `It went wrong: ${textOf(f, 'WHAT') || 'the node does not say why'}. ${lines(behind)} not read.`,
     };
-    return { finds: true, finding: state !== 'off', findState: state, findSays: at.asked || say[state], open: Number(textOf(f, 'OPEN') ?? 0),
+    const changes = Number(textOf(f, 'CHANGES') ?? 0);
+    return { finds: true, finding: state !== 'off', findState: state, findSays: at.asked || [say[state], changes ? `${changes} suggested change${changes === 1 ? '' : 's'} to what was there: look at each.` : ''].filter(Boolean).join(' '), open: Number(textOf(f, 'OPEN') ?? 0),
       findNo: [at.no, state !== 'off' && textOf(f, 'LACKS') ? `${textOf(f, 'LACKS')} Another one in this space can do it.` : ''].filter(Boolean).join(' ') };
   }
 

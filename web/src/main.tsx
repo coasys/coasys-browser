@@ -229,6 +229,13 @@ document.body.append(mine.el);
 // ---- the bar: a tree like any other view, with the way through the levels as its host value ----
 
 const MODES: Record<Mode, { label: string; icon: string }> = { view: { label: 'View', icon: 'layout' }, data: { label: 'Canvas', icon: 'circles-three' }, raw: { label: 'As a tree', icon: 'tree-structure' } };
+/** The addresses from the space to the level one is in. */
+const wayIn = (): string[] => plane.currentPath.map(split).filter((s) => s.source === split(plane.current).source && s.address && !s.field && !s.make && s.word === undefined).map((s) => s.address);
+/** Where a call would be: here, or in the space one is in. */
+const callPlace = () => {
+  const here = world.at(plane.current);
+  return !here || !here.address || calls.at(here) ? here : (world.at(`${here.source}|`) ?? here);
+};
 /** Every place somebody was, as a browser's back and forward. */
 let went: string[][] = [plane.currentPath];
 let at = 0;
@@ -245,7 +252,7 @@ const bar = mountView(top, 'bar', 'circle', '', '', {
   'zoom.go': (i: number) => void plane.go(plane.currentPath.slice(0, i + 1)),
   'zoom.back': () => void visit(at - 1),
   'zoom.forward': () => void visit(at + 1),
-  'zoom.call': () => void calls.press(world.at(plane.current), plane.currentPath.map(split).filter((s) => s.source === split(plane.current).source && s.address && !s.field && !s.make && s.word === undefined).map((s) => s.address)),
+  'zoom.call': () => void calls.press(callPlace(), callPlace()?.address ? wayIn() : []),
   'zoom.dna': () => word(world.wordOf(plane.current)),
   'zoom.node': () => void (plane.current === world.node ? plane.out() : plane.go([world.root, world.node])),
   'zoom.about': () => open(docked(plane.current) === 'about' ? '' : 'about'),
@@ -262,7 +269,7 @@ function tell(): void {
   const c = plane.counts();
   bar.session.provide('zoom', {
     path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()) })),
-    call: shown === world ? calls.button(world.at(id)) : null,
+    call: shown === world ? calls.button(callPlace()) : null,
     callWhy: calls.why,
     dna: shown === world && id !== world.node && world.wordOf(id) !== undefined && !world.page(id),
     about: docked(id) === 'about',

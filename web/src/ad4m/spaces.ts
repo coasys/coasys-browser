@@ -7,6 +7,7 @@ import { addPort, dropPort, pokeAll } from '../engine';
 import type { Writer } from '../node/source';
 import type { MediaSession } from '../call';
 import { joinMedia } from './media';
+import { roomOf } from './we';
 import { connect, type Reader } from './reader';
 import { Ad4mSpace } from './space';
 
@@ -45,9 +46,9 @@ export class Ad4mSpaces {
   }
 
   /** The sound and pictures of a call in one of them. */
-  media(source: string, room: string, carries: string[], own: MediaStream): Promise<MediaSession> {
+  async media(source: string, room: string, carries: string[], own: MediaStream): Promise<MediaSession> {
     const uuid = source.slice(executorOf(this.url).length + 1);
-    return joinMedia({ url: this.url, token: this.token }, uuid, this.spaces.get(uuid)?.handle.sharedUrl ?? '', room, carries.includes('relay'), own);
+    return joinMedia({ url: this.url, token: this.token }, uuid, this.spaces.get(uuid)?.handle.sharedUrl ?? '', roomOf(await this.spaces.get(uuid)?.kindOf(room), room), carries.includes('relay'), own);
   }
   renew(token: string): void {
     this.token = token;

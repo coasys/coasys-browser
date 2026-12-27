@@ -20,6 +20,8 @@ import type { Tree } from './tree';
 /** A field of a shape, as SHACL says it. `interpretation_hint` is the sentence that says what it is for. */
 export interface PropertyShape {
   path: string;
+  /** What it means beyond this shape, when that is not its own predicate. */
+  anchor?: string;
   name?: string;
   interpretation_hint?: string;
   datatype?: string;
@@ -112,7 +114,7 @@ export class Offers {
 
   private params(shape: Shape, but?: PropertyShape): Tree[] {
     return shape.properties.filter((p) => isWritable(p) && p !== but).map((p) => {
-      const tree = n('PARAM', null, n('NAME', p.name!), n('TYPE', typeOf(p)), n('LABEL', words(p.name!)), n('ANCHOR', p.path));
+      const tree = n('PARAM', null, n('NAME', p.name!), n('TYPE', typeOf(p)), n('LABEL', words(p.name!)), n('ANCHOR', p.anchor ?? p.path));
       if (p.min_count) tree[3].push(n('REQUIRED'));
       if (p.secret) tree[3].push(n('SECRET'));
       if (isMany(p)) tree[3].push(n('MANY'));

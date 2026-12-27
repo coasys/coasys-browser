@@ -21,10 +21,12 @@ export function counter() {
 export const poll = async (f, ms = 6000) => { for (const t = Date.now(); Date.now() - t < ms; ) { if (await f()) return true; await new Promise((r) => setTimeout(r, 60)); } return false; };
 
 /** A page over `url`, as somebody sees it: `tap` presses a circle where it is on the screen. */
-export async function person(context, { url, token, query = '', shots, name = '', shut = false }) {
+export async function person(context, { url, token, query = '', shots, name = '', shut = false, lobby = false }) {
   const page = await context.newPage();
   // The talk is shut at first, as for everybody (`check-look.mjs`). Most checks are about somebody who has it open.
   if (!shut) await page.addInitScript(() => localStorage.getItem('dock') === null && localStorage.setItem('dock', 'talk'));
+  // Before a call one looks at oneself first (`check-around.mjs`). Most checks go in at once.
+  if (!lobby) await page.addInitScript(() => localStorage.setItem('call-check', 'no'));
   const errors = [];
   const wire = [];
   page.on('pageerror', (e) => errors.push(String(e)));

@@ -19,6 +19,7 @@ import { refused, type Writer } from '../node/source';
 import { copies, type Flow, groupOf, insideOf, intoOf, isReference, kindOf, Offers, readInto, runTree, SELF, type Shape, type Tie, valuesFor } from '../shapes';
 import { sameName } from './people';
 import { Around } from './around';
+import { callOf, callValues, COLLECTION, LINE } from './we';
 import { Presence } from './presence';
 import { clip, titleOf } from '../names';
 import { BOOKS, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
@@ -155,6 +156,12 @@ export class Ad4mSpace implements PageSource {
     clearInterval(this.membersTimer);
     this.relieve();
     this.presence?.stop();
+  }
+
+  /** The class of a record, asked of the node: one that was just made is not known here yet, and everybody has to say the same. */
+  async kindOf(id: string): Promise<string | undefined> {
+    const names = (await this.reader.classesOf(this.handle.uuid, [id]))[id] ?? [];
+    return [...(this.groups?.values() ?? [])].find((g) => names.includes(g.shape.cls) || names.includes(g.shape.name))?.shape.cls;
   }
 
   // ---- the port ----
@@ -302,9 +309,12 @@ export class Ad4mSpace implements PageSource {
       : through === name && /\.(put|take)$/.test(name!) && !tie ? { op: 'update', class: of(kind), id: address, [name!.endsWith('put') ? 'add' : 'remove']: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, [v]])) }
       : name === 'delete' ? { op: 'delete', class: of(kind), id }
       : name === 'edit' ? { op: 'update', class: of(kind), id, set: values }
+      : address === '' && name === 'call' ? { op: 'create', class: COLLECTION, id, values: callValues(values) }
       : !tie ? { op: 'create', class: of(address), id, values }
       : tie.held ? { op: 'create', class: of(tie.of), id, values, parent: { id: to, relation: tie.field.name, model: of(tie.name.slice(0, tie.name.lastIndexOf('.'))) } }
       : { op: 'create', class: of(tie.of), id, values: { ...values, [tie.field.name!]: to } };
+    // Who writes a line here typed it, unless it says otherwise: We tells the two apart, and so do its readers.
+    if (op && 'values' in op && op.values && op.class === LINE && !op.values.source) op.values = { ...op.values, source: 'typed' };
     const ticket = ++this.ticket;
     const say = (outcome: Tree) => {
       const had = (this.last.get(address) ?? []).filter((l) => l[3][2][1] !== ticket && (l[3][3][0] === 'PENDING' || (l[3][3][0] !== 'OK' && l[3][1][1] !== name))).slice(0, 4);
@@ -319,6 +329,10 @@ export class Ad4mSpace implements PageSource {
     const twice = ['put', 'take'].includes(String(offer[3][1][1]));
     const write = async (left = 5): Promise<unknown> => {
       try {
+        if (op?.class === COLLECTION && name === 'call') {
+          const root = await this.root().catch(() => undefined);
+          if (root) Object.assign(op, { parent: { id: root, relation: 'children', model: COLLECTION } });
+        }
         return await (op || ops.length ? this.writer!.write(uuid, op ? [op] : ops) : does === 'step' ? this.step(address, offer) : this.writer!.rename(uuid, String(values.NAME)));
       } catch (e) {
         if (!twice || !left || (e as RpcError).code !== 409) throw e;
@@ -476,7 +490,18 @@ export class Ad4mSpace implements PageSource {
   /** Of the space: what can be added, when one may write, and the link when it is shared. */
   private canHere(): Tree | undefined {
     const [invite, can] = [this.invite(), this.canWrite ? this.withPlaces(this.renames(this.offers!.space())) : undefined];
-    return can ? [can[0], can[1], can[2], [...invite, ...can[3]]] : invite.length ? ['CAN', '', true, invite] : undefined;
+    return can ? [can[0], can[1], can[2], [...invite, ...this.weCall(), ...can[3]]] : invite.length ? ['CAN', '', true, invite] : undefined;
+  }
+  /** In a space with We's shapes a call is one of its collections. */
+  private weCall(): Tree[] {
+    const group = [...this.groups!.values()].find((g) => g.shape.cls === COLLECTION);
+    return group && this.signals ? [callOf(group.name)] : [];
+  }
+  /** Where We looks for what is in a space: its own collection, when it has one. */
+  private async root(): Promise<string | undefined> {
+    const spaces = [...this.groups!.values()].find((g) => g.shape.cls === 'we://Space');
+    const rows = spaces ? (await this.reader.query(this.handle.uuid, spaces.shape.cls, { limit: 5 })).rows : [];
+    return rows.map((r) => r.root).find((r): r is string => typeof r === 'string' && Boolean(r));
   }
   private canPeople = (): Tree => ['CAN', PEOPLE, true, this.invite()];
   private canPerson = (did: string): Tree => ['CAN', did, true, [copies('did', 'Copy the DID', did, 'What this person is known by. A name anybody can give themselves.')]];

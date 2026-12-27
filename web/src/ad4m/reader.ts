@@ -6,6 +6,7 @@ import { Ad4mClient, LinkQuery } from '@coasys/ad4m';
 
 import type { Flow, PropertyShape, Shape } from '../shapes';
 
+import { known } from './we';
 import { pictureFrom, type Profile, profileFrom } from './people';
 
 /** What the executor calls may be sent for reading. Anything else is stopped before it leaves the page. */
@@ -166,7 +167,7 @@ export async function connect(url: string, token: string): Promise<Reader> {
     async shapes(uuid) {
       return (await (await proxy(uuid)).shapes()).map(({ name, shape }) => {
         const json = shape.toJSON() as { node_shape_uri?: string; target_class: string; interpretation_hint?: string; parent_shapes?: string[]; abstract?: boolean; properties: PropertyShape[] };
-        return { name, cls: json.target_class, uri: json.node_shape_uri, parents: json.parent_shapes ?? [], abstract: Boolean(json.abstract), properties: json.properties, hint: json.interpretation_hint };
+        return known({ name, cls: json.target_class, uri: json.node_shape_uri, parents: json.parent_shapes ?? [], abstract: Boolean(json.abstract), properties: json.properties, hint: json.interpretation_hint });
       });
     },
     async query(uuid, cls, query) {

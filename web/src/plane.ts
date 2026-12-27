@@ -78,6 +78,8 @@ export interface World {
   lines?(id: string): [string, string][];
   /** What belongs to a child goes beside it, or into it. */
   toggle?(level: string, id: string): void;
+  /** What hangs on a child, and goes where it goes. */
+  hangs?(level: string, id: string): Set<string>;
   /** Somebody may take a child and put it elsewhere on the level. */
   movable?(level: string, id: string): boolean;
   move?(level: string, id: string, at: [number, number]): void;
@@ -682,8 +684,9 @@ export class Plane {
   /** Lines from what something belongs to, in its colour. They are drawn once per change, under the cards. */
   private strings(): void {
     const lines = this.world.lines?.(this.current) ?? [];
-    const at = new Map(this.world.links(this.current).map((l) => [l.child, l]));
     const by = new Map<string, string>();
+    const held = this.shift;
+    const at = new Map(this.world.links(this.current).map((l) => [l.child, held?.own.has(l.child) ? { ...l, x: l.x + held.x, y: l.y + held.y } : l]));
     const p = (n: number) => n.toFixed(4);
     for (const [a, b] of lines) {
       const [from, to] = [at.get(a), at.get(b)];
@@ -1224,7 +1227,10 @@ export class Plane {
   /** Take a thing and put it elsewhere: what is in it comes along. */
   private drag(e: PointerEvent, f: Frame): void {
     const start = { x: e.clientX, y: e.clientY };
-    const all = [...this.frames.values()].filter((g) => g === f || g.path.join('/').startsWith(`${f.path.join('/')}/`)).map((g) => ({ g, x: g.x, y: g.y }));
+    const level = this.path.length;
+    const own = new Set([f.id, ...(this.world.hangs?.(this.current, f.id) ?? [])]);
+    const here = this.path.join('/');
+    const all = [...this.frames.values()].filter((g) => g.path.length > level && own.has(g.path[level]) && g.path.slice(0, level).join('/') === here).map((g) => ({ g, x: g.x, y: g.y }));
     let moved = false;
     const move = (m: PointerEvent) => {
       const [dx, dy] = [m.clientX - start.x, m.clientY - start.y];
@@ -1235,19 +1241,26 @@ export class Plane {
         [g.x, g.y] = [x + dx / this.cam.k, y + dy / this.cam.k];
         g.el.style.transform = `translate(${g.x}px, ${g.y}px) scale(${g.s / g.size})`;
       }
+      this.shift = { own, x: dx / this.cam.k / this.d, y: dy / this.cam.k / this.d };
+      this.strings();
     };
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      this.shift = undefined;
       if (!moved) return;
       f.el.classList.remove('held');
       const at: [number, number] = [f.x / this.d, f.y / this.d];
-      f.x = NaN;
+      for (const { g } of all) g.x = NaN;
       this.ease(() => this.world.move?.(this.current, f.id, at));
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   }
+  /** What is in the hand now, and how far: its lines go with it. */
+  private shift?: { own: Set<string>; x: number; y: number };
   /** Drag the background to pan. */
   private onPan = (e: PointerEvent): void => {
     this.panned = false;

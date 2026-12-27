@@ -73,6 +73,16 @@ export function dnaOf(tree: Tree): Dna {
   return { shapes: [...shapes, ...shared].map((s) => SHACLShape.fromJSON(s).toJSON()), links };
 }
 
+/**
+ * What a way to share is filled with, by the names it declares: one calls its room `UID`, another `uid`. The server of
+ * one that has a server is its own default. One that declares nothing gets what such ones always got.
+ */
+function fills(name: string, declared?: string[] | null): Record<string, string> {
+  const room = crypto.randomUUID().replaceAll('-', '');
+  const all: Record<string, string> = { uid: room, UID: room, name };
+  return declared?.length ? Object.fromEntries(declared.filter((p) => p in all).map((p) => [p, all[p]])) : { uid: room, name };
+}
+
 /** `share`: others can be invited, so it is published as a neighbourhood. When that fails the space is there and is mine alone. */
 export async function makeSpace(rpc: Rpc, { shapes, links }: Dna, name: string, share: boolean): Promise<void> {
   const { uuid } = (await rpc.call(MAKE.space, { name })) as { uuid: string };
@@ -80,9 +90,9 @@ export async function makeSpace(rpc: Rpc, { shapes, links }: Dna, name: string, 
   if (links.length) await rpc.call(MAKE.links, { uuid, links });
   if (!share) return;
   try {
-    const [template] = (await rpc.call(MAKE.templates)) as { address: string }[];
+    const [template] = (await rpc.call(MAKE.templates)) as { address: string; possibleTemplateParams?: string[] | null }[];
     if (!template) throw new Error('this node knows no way to share a space');
-    const { address } = (await rpc.call(MAKE.language, { sourceLanguageHash: template.address, templateData: JSON.stringify({ uid: crypto.randomUUID().replaceAll('-', ''), name }) })) as { address: string };
+    const { address } = (await rpc.call(MAKE.language, { sourceLanguageHash: template.address, templateData: JSON.stringify(fills(name, template.possibleTemplateParams)) })) as { address: string };
     await rpc.call(MAKE.share, { perspectiveUuid: uuid, linkLanguage: address, meta: { links: [] } });
   } catch (e) {
     throw new Error(`“${name}” is there, and it is only yours: it could not be shared (${(e as Error).message})`);

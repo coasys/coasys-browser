@@ -22,19 +22,20 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 #app { background:
   radial-gradient(1200px 800px at 18% -10%, color-mix(in oklab, var(--h, var(--we-role-sun)) 16%, var(--we-role-ground)) 0%, transparent 70%),
   radial-gradient(900px 700px at 100% 110%, var(--we-role-ground-far) 0%, transparent 70%), var(--we-role-ground); }
-.ground { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ground { will-change: transform; position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .ground path { stroke: var(--we-role-contour); stroke-width: 1.2; }
 
 .stage { position: fixed; inset: 0; overflow: clip; touch-action: none; }
 .plane { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
 .plane.moving { pointer-events: none; }
 .frame { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; user-select: none; }
-.plane[data-layers='always'] .frame:not(.far, .aside), .plane[data-layers='motion'].moving .frame { will-change: transform; }
+.plane[data-layers='always'] .frame:not(.far), .plane[data-layers='motion'].moving .frame { will-change: transform; }
 
 /* The level one is in fills the window: its own rim and what is beside it show on the way in and out, and not at rest. */
 .frame.current > .disc, .frame.current > .cap, .frame.current > .faces, .frame.current > .kids, .frame.current > .fold, .frame.current > .turn, .frame.aside > * { transition: opacity 0.2s; }
-.plane:not(.moving) > .frame.current > :is(.disc, .cap, .faces, .kids, .fold, .turn), .plane:not(.moving) > .frame.aside > * { opacity: 0; pointer-events: none; }
-.plane:not(.moving) > .frame.aside { visibility: hidden; transition: visibility 0s 0.2s; }
+/* Not quite nothing: what is not drawn at all is let go by the graphics card, and has to be painted again on the way out, seven
+   times as big. That cost up to 100 ms (`scripts/measure.mjs`, group of 400: 30 of 504 frames, and none this way). */
+.plane:not(.moving) > .frame.current > :is(.disc, .cap, .faces, .kids, .fold, .turn), .plane:not(.moving) > .frame.aside > * { opacity: 0.002; pointer-events: none; }
 
 /* ---- a place, and a group: a circle ---- */
 .disc { position: absolute; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); border-radius: 50%; cursor: pointer;

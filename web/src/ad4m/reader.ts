@@ -104,6 +104,8 @@ export function readAddress(text: string): string {
 /** A space's own record is in its data, as We writes it: the `Space` whose `url` is the address it is shared under, without its scheme. */
 export const SPACE = { type: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', is: 'we://Space', url: 'we://url', name: 'we://name', uuid: 'we://uuid' };
 export const SCHEME = 'neighbourhood://';
+/** What a joined space is called until its record is here, and one that has none. */
+export const NAMELESS = 'A space from a link';
 type Said = { data: { source: string; predicate?: string | null; target: string }; timestamp: string };
 /** What a space is called by that record. Records of other spaces can lie beside it; of two for this one the first counts. */
 export function nameIn(links: Said[], url: string): string | undefined {

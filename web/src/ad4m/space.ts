@@ -22,7 +22,7 @@ import { Presence } from './presence';
 import { clip, titleOf } from '../names';
 import { BOOKS, connectsOf, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
 import type { RpcError } from '../node/rpc';
-import { type Handle, type LinkSeen, type Reader, type Row, SCHEME, SPACE } from './reader';
+import { type Handle, type LinkSeen, NAMELESS, type Reader, type Row, SCHEME, SPACE } from './reader';
 
 /** The most records one question is answered with. */
 export const WHOLE = 1000;
@@ -146,7 +146,7 @@ export class Ad4mSpace implements PageSource {
       this.unwatchName = this.reader.watch(this.handle.uuid, (l) => { if (l.predicate === SPACE.name || l.predicate === SPACE.url) this.nameTimer ||= setTimeout(() => ((this.nameTimer = 0), this.askName()), TOGETHER); });
       this.askName();
     }
-    return this.called ?? 'A space from a link';
+    return this.called ?? NAMELESS;
   }
   private called?: string;
   private unwatchName?: () => void;

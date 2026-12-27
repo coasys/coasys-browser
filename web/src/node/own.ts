@@ -7,6 +7,7 @@ import { Literal } from '@coasys/ad4m';
 
 import { pictureFrom, profileFrom } from '../ad4m/people';
 import type { Rpc, RpcError } from './rpc';
+import { NAMELESS, nameIn, SCHEME, SPACE } from '../ad4m/reader';
 
 type Row = Record<string, unknown>;
 export interface Own { rpc: Rpc; /** Kept between reads, for as long as the line is there. */ kept: Map<string, unknown>; /** Reads the things of this name again. */ again(noun: string): void }
@@ -224,5 +225,16 @@ export function heard(o: Own, type: string, payload: Row): string | undefined {
 }
 export const EVENTS = ['ai-local-progress', 'exception-occurred'];
 
-export const READS: Record<string, (o: Own) => Promise<unknown>> = { profile, ai, served, asking };
+/** The spaces. The node calls a joined one by its address: here it has the name of its own record, as on the first level. */
+async function spaces({ rpc }: Own): Promise<Row[]> {
+  const rows = (await rpc.call('perspective.all')) as Row[];
+  return Promise.all(rows.map(async (row) => {
+    const url = String(row.sharedUrl ?? row.name ?? '');
+    if (!String(row.name ?? '').startsWith(SCHEME)) return row;
+    const links = await Promise.all([SPACE.url, SPACE.name].map((predicate) => rpc.call('perspective.queryLinks', { uuid: row.uuid, query: { predicate } }))).catch(() => []);
+    return { ...row, name: nameIn(links.flat() as Parameters<typeof nameIn>[0], url) ?? NAMELESS };
+  }));
+}
+
+export const READS: Record<string, (o: Own) => Promise<unknown>> = { profile, ai, served, asking, spaces };
 export const DEEDS: Record<string, (o: Own, values: Row, row?: Row) => Promise<unknown>> = { saveProfile, install, stopInstall, tryModel, permit, refuse, tls };

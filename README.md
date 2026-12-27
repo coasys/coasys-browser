@@ -172,6 +172,11 @@ The gear opens the page of the node one is connected to, or of an example. It is
 control for its type. What takes several calls (the profile, the AI on this computer, trying a model, an app that asks) is in `web/src/node/own.ts`, named under `by` in the
 description; for who reads the trees it is like the rest. `scripts/check-sheet.mjs` adds three settings to a description and looks for them.
 
+The executor sets up the model for writing it picks itself and has no call to name another. So the program (`desktop/electron/models.js`) lets the person choose from
+`desktop/models.json` (the list of AD4M at the pinned commit: `node scripts/desktop-models.mjs ../ad4m` writes it anew), fetches that file, checks its sum, and enters it in the
+executor's selection. All else is done by the executor. Joining an identity publishes this computer's empty profile over the one that was there: the program reads that one before, and
+the page writes it again once.
+
 What a node says about itself stands in one file, `web/src/node/description.json`, in a form the executor could answer by itself.
 `scripts/node-description.mjs <ad4m checkout> <commit>` reads names, types, choices and sentences from the executor's code; what is written
 by hand stays, and is named under `hand`. Without arguments it prints which is which. The calls themselves, their params and guards come from the

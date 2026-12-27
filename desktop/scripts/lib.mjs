@@ -71,6 +71,7 @@ export const rpc = (page, type, params = {}) => page.evaluate(async ([type, para
 export async function ceremony(app, page, act, { words, phrase = 'a long passphrase of mine', shot = async () => {} } = {}) {
   const [box] = await Promise.all([app.waitForEvent('window', { timeout: 15_000 }), page.locator(`[data-act="${act}"]`).first().click()]);
   const seen = [];
+  const ticks = [];
   let last = '';
   for (const end = Date.now() + 90_000; Date.now() < end && !box.isClosed(); await new Promise((r) => setTimeout(r, 150))) {
     try {
@@ -79,6 +80,7 @@ export async function ceremony(app, page, act, { words, phrase = 'a long passphr
       if (busy || !text.trim() || text === last) continue;
       last = text;
       seen.push(text.split('\n').filter((l) => l.trim() && l !== 'Coasys Browser')[0]);
+      if (/Your other devices/.test(text)) ticks.push({ text, of: await box.locator('input[type=checkbox]').count(), ticked: await box.locator('input[type=checkbox]:checked').count() });
       await shot(box, seen.length);
       const [plain, secret] = [box.locator('input[type=text]'), box.locator('input[type=password]')];
       const go = (name) => box.locator('button', { hasText: name }).first().click();
@@ -93,7 +95,7 @@ export async function ceremony(app, page, act, { words, phrase = 'a long passphr
       if (!/Timeout|closed|detached/.test(e.message)) throw e;
     }
   }
-  return { words, seen };
+  return { words, seen, ticks };
 }
 /** What the window of the system would answer, when a file is chosen or a question is asked. */
 export const answers = (app, given) => app.evaluate(({ dialog }, given) => {

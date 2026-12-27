@@ -78,6 +78,8 @@ export interface World {
   lines?(id: string): [string, string][];
   /** What belongs to a child goes beside it, or into it. */
   toggle?(level: string, id: string): void;
+  /** What hangs on a child, and goes where it goes. */
+  hangs?(level: string, id: string): Set<string>;
   /** Somebody may take a child and put it elsewhere on the level. */
   movable?(level: string, id: string): boolean;
   move?(level: string, id: string, at: [number, number]): void;
@@ -159,6 +161,9 @@ interface Frame {
   faces?: string;
   card?: { view: string; el: HTMLElement; content: Content };
   form?: string;
+  /** Two levels up and more, and whether it is hidden for that. */
+  high?: boolean;
+  huge?: boolean;
 }
 
 const LABEL_BELOW = 100;
@@ -167,6 +172,7 @@ const FAR_AT_ONCE = 24;
 /** How many levels above the parent keep their mounted neighbours. */
 const KEEP_ABOVE = 3;
 const ENTER_MS = 460;
+const HUGE = 8;
 /** To make room for what came beside the plane: short, the circles wait for it. */
 const ASIDE_MS = 240;
 /** So wide the card of a thing is when one is in it. */
@@ -319,6 +325,7 @@ export class Plane {
     // The circle around that part is the level: so a level at rest is as big as it is drawn, and a pixel is a pixel.
     this.d = field.px;
     this.world.setField?.(field);
+    this.el.style.setProperty('--free', (field.h / 2).toFixed(4));
     this.el.style.setProperty('--w', `${this.w}px`);
     this.el.style.setProperty('--high', `${this.h}px`);
     this.el.style.setProperty('--d', `${this.d}px`);
@@ -437,6 +444,7 @@ export class Plane {
       f.el.classList.toggle('current', mine);
       // A level fills the window: what stands around it is seen on the way in and out only.
       f.el.classList.toggle('aside', !mine && !key.startsWith(`${this.path.join('/')}/`));
+      f.high = path.length < this.path.length - 1 || (path.length < this.path.length && key !== this.path.slice(0, -1).join('/'));
       f.el.classList.toggle('near', path.length === this.path.length + 1);
       f.el.classList.toggle('behind', path.length < this.path.length);
       // Children's children: drawn as names, in one layer together until somebody goes nearer.
@@ -449,6 +457,7 @@ export class Plane {
         this.frames.delete(key);
       }
     this.string.style.zIndex = String(2 * this.path.length + 1);
+    this.sift();
     this.strings();
     this.ground();
     this.fill();
@@ -679,8 +688,9 @@ export class Plane {
   /** Lines from what something belongs to, in its colour. They are drawn once per change, under the cards. */
   private strings(): void {
     const lines = this.world.lines?.(this.current) ?? [];
-    const at = new Map(this.world.links(this.current).map((l) => [l.child, l]));
     const by = new Map<string, string>();
+    const held = this.shift;
+    const at = new Map(this.world.links(this.current).map((l) => [l.child, held?.own.has(l.child) ? { ...l, x: l.x + held.x, y: l.y + held.y } : l]));
     const p = (n: number) => n.toFixed(4);
     for (const [a, b] of lines) {
       const [from, to] = [at.get(a), at.get(b)];
@@ -796,7 +806,18 @@ export class Plane {
     f.el.remove();
   }
 
+  /**
+   * What is two levels up and more is hundreds of times as big as the window. Drawn like that the graphics card stands still,
+   * for seconds or for good. It is seen on the way out, when the camera has come so far that it is a few times too big.
+   */
+  private sift(): void {
+    for (const f of this.frames.values()) {
+      const huge = Boolean(f.high) && (f.s / f.size) * this.cam.k > HUGE;
+      if (huge !== Boolean(f.huge)) f.el.classList.toggle('huge', (f.huge = huge));
+    }
+  }
   private write(): void {
+    this.sift();
     const { x, y, k } = this.cam;
     let tx = this.vw / 2 - x * k;
     let ty = this.nav + (this.vh - this.nav) / 2 - y * k;
@@ -1112,7 +1133,7 @@ export class Plane {
     const py = y - this.nav - (this.vh - this.nav) / 2;
     const k0 = this.cam.k;
     const rest = this.fit(this.path).k;
-    const k = Math.max(this.path.length > 1 ? rest * 0.04 : rest * 0.5, Math.min(rest * 60, k0 * dk));
+    const k = Math.max(this.path.length > 1 ? rest * 0.04 : rest * 0.5, Math.min(rest * 14, k0 * dk));
     this.cam = { x: this.cam.x + px / k0 - px / k, y: this.cam.y + py / k0 - py / k, k };
   }
 
@@ -1188,7 +1209,8 @@ export class Plane {
   };
 
   private onKey = (e: KeyboardEvent): void => {
-    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    // Components tell of keys with events of their own, that have none.
+    if (!e.key || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key !== 'Escape') {
       // A button that has the focus is pressed by Enter and Space. Where one writes every key is a letter.
       const typing = e.composedPath().some((n) => n instanceof HTMLElement && ((e.key.length > 1 || e.key === ' ' ? /^(input|textarea|select|button|summary|a)$/i : /^(input|textarea|select)$/i).test(n.tagName) || n.isContentEditable));
@@ -1211,7 +1233,10 @@ export class Plane {
   /** Take a thing and put it elsewhere: what is in it comes along. */
   private drag(e: PointerEvent, f: Frame): void {
     const start = { x: e.clientX, y: e.clientY };
-    const all = [...this.frames.values()].filter((g) => g === f || g.path.join('/').startsWith(`${f.path.join('/')}/`)).map((g) => ({ g, x: g.x, y: g.y }));
+    const level = this.path.length;
+    const own = new Set([f.id, ...(this.world.hangs?.(this.current, f.id) ?? [])]);
+    const here = this.path.join('/');
+    const all = [...this.frames.values()].filter((g) => g.path.length > level && own.has(g.path[level]) && g.path.slice(0, level).join('/') === here).map((g) => ({ g, x: g.x, y: g.y }));
     let moved = false;
     const move = (m: PointerEvent) => {
       const [dx, dy] = [m.clientX - start.x, m.clientY - start.y];
@@ -1222,19 +1247,26 @@ export class Plane {
         [g.x, g.y] = [x + dx / this.cam.k, y + dy / this.cam.k];
         g.el.style.transform = `translate(${g.x}px, ${g.y}px) scale(${g.s / g.size})`;
       }
+      this.shift = { own, x: dx / this.cam.k / this.d, y: dy / this.cam.k / this.d };
+      this.strings();
     };
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      this.shift = undefined;
       if (!moved) return;
       f.el.classList.remove('held');
       const at: [number, number] = [f.x / this.d, f.y / this.d];
-      f.x = NaN;
+      for (const { g } of all) g.x = NaN;
       this.ease(() => this.world.move?.(this.current, f.id, at));
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   }
+  /** What is in the hand now, and how far: its lines go with it. */
+  private shift?: { own: Set<string>; x: number; y: number };
   /** Drag the background to pan. */
   private onPan = (e: PointerEvent): void => {
     this.panned = false;

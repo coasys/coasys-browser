@@ -73,9 +73,12 @@ test('a place somebody chose is for all; mine is over it; and it can be given ba
   act('Job', 'place', { node: 'j0', x: -0.2, y: 0.1 });
   assert.deepEqual(at(all, 's|Job', 's|j0'), [-0.2, 0.1], 'somebody else moved it');
   all.setOnly('s|Job', true);
-  put(all, 's|Job', 's|j0', 0.1, 0.3);
+  put(all, 's|Job', 's|j0', 0.1, 0.1);
+  // Beside who stood there: nobody makes room.
+  const mine = at(all, 's|Job', 's|j0')!;
+  assert.ok(Math.hypot(mine[0] - 0.1, mine[1] - 0.1) < 0.1);
   act('Job', 'place', { node: 'j0', x: 0.3, y: -0.1 });
-  assert.deepEqual(at(all, 's|Job', 's|j0'), [0.1, 0.3], 'mine counts for me');
+  assert.deepEqual(at(all, 's|Job', 's|j0'), mine, 'mine counts for me');
   all.setOnly('s|Job', false);
   assert.deepEqual(at(all, 's|Job', 's|j0'), [0.3, -0.1]);
 });
@@ -157,7 +160,15 @@ test('two sessions, the same things in another order: the same picture for who c
   picture(all);
   all.arrived(['home', 's|']);
   all.arrived(['home', 's|', 's|Job']);
-  assert.deepEqual(picture(all), picture(a), 'after coming in again it is the same');
+  const [mine, theirs] = [picture(all), picture(a)];
+  // Nico, 27 Dec: what somebody saw stays where it was, also after they left and came back. Whoever comes in for the first
+  // time has the same picture as all the others who do, and Tidy up gives it to who was here before.
+  const { all: seen } = levels(garden(list.slice(6)));
+  seen.arrived(['home', 's|', 's|Job']);
+  const at0 = picture(seen);
+  for (const id of Object.keys(at0)) assert.equal(mine[id], at0[id], `${id} is where it was seen first`);
+  all.tidy('s|Job');
+  assert.deepEqual(picture(all), theirs, 'and after Tidy up it is the same for all');
 });
 
 test('a shared place is the same part of the level on a phone, and beside the same thing', () => {
@@ -173,9 +184,9 @@ test('a shared place is the same part of the level on a phone, and beside the sa
   phone.setField(f);
   const like = wide.space.open.bind(wide.space);
   (phone as unknown as { port: { open: unknown } }).port.open = (_: string, a: string, ask?: Tree) => like(a, ask);
-  phone.arrived(['home', 's|', 's|Job']);
-  // Inside at first on a phone: it comes out by hand.
+  // Inside at first on a phone: it was brought out by hand. (Brought out while one looks it takes a free place, for nobody moves.)
   phone.toggle('s|Job', 's|g0');
+  phone.arrived(['home', 's|', 's|Job']);
   const by = (l: Levels, id: string) => l.links('s|Job').find((x) => x.child === id)!;
   assert.ok(by(phone, 's|g5').x > 0 && by(phone, 's|g5').y < -f.h * 0.25, 'upper right');
   const [p, k] = [by(phone, 's|g0'), by(phone, 's|g1')];
@@ -219,7 +230,7 @@ test('somebody moves a thing: the latest word counts, the other one sees who it 
   assert.equal(all.label('s|g0').said, undefined, 'my own I know');
   await new Promise((r) => setTimeout(r, 5));
   const mira = new MemorySpace(tree(garden([0, 1, 2].map((i) => job(i))).replace('ME did:me', 'ME did:mira')));
-  mira.act(n('EMIT', null, n('OP', 'act', n('ARG', 'Job'), n('ARG', 'place'), n('ARG', null, n('OBJECT', null, ...Object.entries({ node: 'g0', x: -0.3, y: 0.1 }).map(([k, v]) => n('ENTRY', null, n('NAME', k), n('VALUE', v))))))));
+  mira.act(n('EMIT', null, n('OP', 'act', n('ARG', 'Job'), n('ARG', 'place'), n('ARG', null, n('OBJECT', null, ...Object.entries({ node: 'g0', x: -0.3, y: -0.3 }).map(([k, v]) => n('ENTRY', null, n('NAME', k), n('VALUE', v))))))));
   // Both words are there: hers was said later.
   const [mine, hers] = [space.open('Job')!, mira.open('Job')!].map((t) => t[3].find((c) => c[0] === 'PLACES')![3][0]);
   const both = { ...space.open('Job')! } as unknown as Tree;
@@ -228,7 +239,7 @@ test('somebody moves a thing: the latest word counts, the other one sees who it 
   assert.ok(both);
   all.gliding = false;
   all.connect();
-  assert.deepEqual(at(all, 's|Job', 's|g0'), [-0.3, 0.1], 'whichever stands first in the list');
+  assert.deepEqual(at(all, 's|Job', 's|g0'), [-0.3, -0.3], 'whichever stands first in the list');
   assert.equal(all.label('s|g0').said, 'Mira moved this');
   assert.ok(all.gliding, 'and it is one movement');
 });
@@ -270,4 +281,60 @@ test('a node that is not mine can be looked at, and nothing of it is offered', (
   assert.ok(some(make('n')) > 0, 'mine has settings to write');
   assert.equal(some(make()), 0);
   assert.ok(make().foreign('n') && !make('n').foreign('n'));
+});
+
+test('what the things of a page belong to comes along from the page it is on', () => {
+  // Three old ones that hold the others, and more new ones than there is room for.
+  const list = [0, 1, 2].map((i) => job(i, '', 'did:mira', '2026-11-01')).concat(Array.from({ length: 30 }, (_, i) => job(i + 3, `, of <g${i % 3}>`)));
+  const { all } = levels(garden(list));
+  all.arrived(['home', 's|', 's|Job']);
+  const ids = all.links('s|Job').map((l) => l.child);
+  for (const g of ['s|g0', 's|g1', 's|g2']) {
+    assert.ok(ids.includes(g), g);
+    assert.equal(all.kids('s|Job', g)!.n, 10, 'and it says how many it has in all');
+    const beside = all.lines('s|Job').filter(([a]) => a === g).length;
+    assert.equal(all.kids('s|Job', g)!.more, 10 - beside, 'and how many of them are not here');
+  }
+});
+
+test('who moves one thing moves that thing and what hangs on it, and nothing else, now or later', () => {
+  for (const [name, source, group] of [['hall', 'Task', 't-'], ['notes', 'Note', 'n-'], ['hall', '', ''], ['notes', '', '']] as const) {
+    const count = levels(data(name)).all;
+    count.arrived(['home', 's|', ...(source ? [`s|${source}`] : [])]);
+    const level = `s|${source}`;
+    for (const one of count.links(level).map((l) => l.child)) for (const [dx, dy] of [[0.24, 0.05], [-0.2, 0.1], [0.02, -0.15]]) {
+      const store = new Map<string, string>();
+      const { all, act } = levels(data(name), store);
+      const way = ['home', 's|', ...(source ? [level] : [])];
+      all.arrived(way);
+      const stands = () => new Map(all.links(level).map((l) => [l.child, [l.x, l.y, l.d].map((v) => v.toFixed(4)).join()]));
+      const before = stands();
+      const own = all.hangs(level, one);
+      const it = all.links(level).find((l) => l.child === one)!;
+      const same = (when: string) => { const now = stands(); for (const [id, p] of before) if (id !== one && !own.has(id)) assert.equal(now.get(id), p, `${id} when ${one} is moved: ${when}`); };
+      all.move(level, one, [it.x + dx, it.y + dy]);
+      same('let go');
+      const put = stands().get(one);
+      if (source) act(source, 'create', source === 'Task' ? { title: 'One more' } : { text: 'One more' }), same('one more came');
+      all.arrived(['home']);
+      all.arrived(way);
+      same('came back');
+      assert.equal(stands().get(one), put, 'and it is where it was put');
+      // Nobody lies on anybody.
+      const list = all.links(level);
+      for (const a of list) for (const b of list) if (a.child < b.child) assert.ok(Math.abs(a.x - b.x) >= (a.d + b.d) / 2 - 1e-3 || Math.abs(a.y - b.y) >= (a.d * (a.r ?? 1) + b.d * (b.r ?? 1)) / 2 - 1e-3, `${a.child} lies on ${b.child} (${one})`);
+    }
+    assert.ok(!group || count.links(level).some((l) => l.child.includes(group)));
+  }
+});
+
+test('another window has its own places, and the first one finds its own again', () => {
+  const { all } = levels(data('hall'));
+  all.arrived(['home', 's|', 's|Task']);
+  const stands = () => JSON.stringify(all.links('s|Task'));
+  const before = stands();
+  all.setField(fieldOf(1020, 700));
+  assert.notEqual(stands(), before);
+  all.setField(WIDE);
+  assert.equal(stands(), before);
 });

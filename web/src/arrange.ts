@@ -200,7 +200,16 @@ export interface Placed {
   step: number;
 }
 /** What the places are made from. `step` holds the size while one looks; `floor` is the smallest there may be. */
-export interface Told { mode?: ModeOf; pins?: Map<string, Pin>; was?: Map<string, Spot>; field?: Field; step?: number; floor?: number }
+export interface Told {
+  mode?: ModeOf;
+  pins?: Map<string, Pin>;
+  was?: Map<string, Spot>;
+  /** `was` is of a window of this size: who stood stands exactly there, and whoever comes or was moved goes around them. */
+  same?: boolean;
+  field?: Field;
+  step?: number;
+  floor?: number;
+}
 
 const inOrder = (a: Item, b: Item): number => ((a.key ?? '') < (b.key ?? '') ? -1 : (a.key ?? '') > (b.key ?? '') ? 1 : 0);
 /** A pin from where a thing was put, and the place a pin says. */
@@ -253,9 +262,14 @@ function at(items: Item[], step: number, opt: Told): Placed {
     const here = ground.into({ x: spot[0], y: spot[1], ...z });
     put(i, ground.free(here, 0) ? here : (ground.near([here.x, here.y], z.w, z.h, 1.15, gap / 2) ?? here));
   };
-  const wide = (id: string) => { const p = stands.get(id); const i = known.get(id); return p && i && { x: p.x, y: p.y, w: sizeAt(i, step, f).w }; };
+  // By its usual width: a thing that grows by a step does not push away what stands beside it.
+  const wide = (id: string) => { const p = stands.get(id); const i = known.get(id); return p && i && { x: p.x, y: p.y, w: sizeAt({ ...i, size: 1 }, step, f).w }; };
+  if (opt.same) for (const i of items) {
+    const p = was.get(i.id);
+    if (p) put(i, { x: p[0] * f.w, y: p[1] * f.h, ...size(i) });
+  }
   const own = items.filter((i) => pins.has(i.id));
-  for (const i of own) if (!('by' in pins.get(i.id)!)) pin(i);
+  for (const i of own) if (!stands.has(i.id) && !('by' in pins.get(i.id)!)) pin(i);
   // Beside a thing that stands: a chain of them, from the first one down.
   const late = (): void => { for (let more = true; more; ) { more = false; for (const i of own) if (!stands.has(i.id)) { const p = pins.get(i.id)!; if ('by' in p && stands.has(p.by)) pin(i), (more = true); } } };
   // What stood here stays, unless somebody put a thing onto it.
@@ -325,6 +339,53 @@ function at(items: Item[], step: number, opt: Told): Placed {
   };
 }
 const beside = (p: Put, wish: Spot): Spot => [(p.x + wish[0]) / 2, p.y + Math.max(p.h, 0)];
+
+/** The usual width of a thing at a step: what a pin beside it is measured by. */
+export const widthOf = (i: Item, step: number, f: Field): number => sizeAt({ ...i, size: 1 }, step, f).w;
+/**
+ * Where a thing goes that somebody lets go: there, or at the nearest place where it covers nobody. What hangs on it (`own`)
+ * comes along as it stood. Only these get a place: nobody else ever moves for them.
+ */
+export function letDown(all: Link[], id: string, own: Set<string>, to: Spot, f: Field): Map<string, Spot> {
+  const gap = 8 / f.px;
+  const high = (l: Link) => l.d * (l.r ?? 1);
+  const it = all.find((l) => l.child === id)!;
+  const rest = all.filter((l) => l.child !== id && !own.has(l.child));
+  const kids = all.filter((l) => own.has(l.child));
+  const free = (l: Link, x: number, y: number, among: Link[], g = gap) =>
+    Math.abs(x) + l.d / 2 <= f.w / 2 + 1e-9 && Math.abs(y) + high(l) / 2 <= f.h / 2 + 1e-9 &&
+    among.every((o) => Math.abs(o.x - x) >= (o.d + l.d) / 2 + g || Math.abs(o.y - y) >= (high(o) + high(l)) / 2 + g);
+  const hold = (v: number, most: number) => Math.max(-Math.max(0, most), Math.min(Math.max(0, most), v));
+  const near = (l: Link, x: number, y: number, fits: (x: number, y: number) => boolean, most = f.px): Spot | undefined => {
+    [x, y] = [hold(x, (f.w - l.d) / 2), hold(y, (f.h - high(l)) / 2)];
+    if (fits(x, y)) return [x, y];
+    for (let ring = 1; ring * 10 < most; ring++) {
+      const n = Math.min(48, 8 * ring);
+      for (let a = 0; a < n; a++) {
+        const p: Spot = [x + (Math.cos((a / n) * 2 * Math.PI) * ring * 10) / f.px, y + (Math.sin((a / n) * 2 * Math.PI) * ring * 10) / f.px];
+        if (fits(...p)) return p;
+      }
+    }
+    return undefined;
+  };
+  const whole = near(it, ...to, (x, y) => free(it, x, y, rest) && kids.every((k) => free(k, k.x + x - it.x, k.y + y - it.y, rest)), 40);
+  const out = new Map<string, Spot>();
+  if (whole) {
+    for (const k of [it, ...kids]) out.set(k.child, [k.x + whole[0] - it.x, k.y + whole[1] - it.y]);
+    return out;
+  }
+  // There is no room for all of it just there. It goes where the hand is all the same, and each of its own finds the nearest place.
+  const done = [...rest];
+  const at = near(it, ...to, (x, y) => free(it, x, y, rest)) ?? to;
+  out.set(id, at);
+  done.push({ ...it, x: at[0], y: at[1] });
+  for (const k of kids) {
+    const p = near(k, k.x + at[0] - it.x, k.y + at[1] - it.y, (x, y) => free(k, x, y, done)) ?? [hold(k.x + at[0] - it.x, (f.w - k.d) / 2), hold(k.y + at[1] - it.y, (f.h - high(k)) / 2)];
+    out.set(k.child, p);
+    done.push({ ...k, x: p[0], y: p[1] });
+  }
+  return out;
+}
 
 /**
  * Better places for those that need one, and for as few as can be: who has no room now, or stands farther from its own

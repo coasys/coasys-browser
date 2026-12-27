@@ -108,7 +108,19 @@ const alone: MediaSession = { others: () => [], changed: () => {}, send: async (
 const media: Media = (source, room, carries, own) => (carries.includes('self') ? Promise.resolve(alone) : (carrier?.media(source, room, carries, own) ?? Promise.reject(new Error('nothing here carries a call'))));
 const calls = new Calls(media, () => tell(), (why) => (say(why), tell()));
 document.body.append(calls.el);
-const hands = new Hands(plane, world, (id) => (plane.current === world.root && world.movable(world.root, id) ? sizes(world, id) : undefined));
+const hands = new Hands(plane, world, (id) => {
+  if (shown !== world) return undefined;
+  const row = plane.current === world.root && world.movable(world.root, id) ? sizes(world, id) : undefined;
+  if (!phone() || !plane.hasInside(id)) return row;
+  // A finger has no double click one could know of: a chosen thing says that it can be opened.
+  const go = el('button', '', 'Open');
+  go.type = 'button';
+  go.dataset.open = 'yes';
+  go.onclick = () => void plane.enter(id);
+  const both = el('span', 'opens');
+  both.append(go, ...(row ? [row] : []));
+  return both;
+});
 tray = new Tray(() => (plane.current === world.root ? 'Make' : 'Drag onto the canvas'), () => (shown === world ? world.tray(plane.current) : undefined), (ask, box, over) => hands.askIn(ask, box, over), (x, y) => plane.spot(x, y), (id, at) => at && plane.ease(() => world.move(plane.current, world.idOf(plane.current, id), at)));
 const word = (id?: string) => void (id && plane.go([...plane.currentPath, id]));
 /** A field of a place is written in its row beside the plane. */

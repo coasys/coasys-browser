@@ -601,6 +601,7 @@ export class Plane {
       far = Math.hypot(dx, dy);
       if (far < 6) return;
       this.pulled = true;
+      this.el.classList.add('pulling');
       const bud = f.el.querySelector<HTMLElement>(':scope > .kids')!;
       const k = Math.min(1, 70 / far);
       bud.style.translate = `${dx * k}px ${dy * k}px`;
@@ -618,6 +619,7 @@ export class Plane {
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
       f.el.querySelector<HTMLElement>(':scope > .kids')?.style.removeProperty('translate');
+      this.el.classList.remove('pulling');
       if (!this.pulled) return;
       for (const g of this.frames.values()) if (g.path.length === this.path.length + 1) g.x = NaN;
       if (far > 45) this.swing(f.id);
@@ -1182,7 +1184,8 @@ export class Plane {
   private onKey = (e: KeyboardEvent): void => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key !== 'Escape') {
-      const typing = e.composedPath().some((n) => n instanceof HTMLElement && (/^(input|textarea|select|button|summary|a)$/i.test(n.tagName) || n.isContentEditable));
+      // A button that has the focus is pressed by Enter and Space. Where one writes every key is a letter.
+      const typing = e.composedPath().some((n) => n instanceof HTMLElement && ((e.key.length > 1 || e.key === ' ' ? /^(input|textarea|select|button|summary|a)$/i : /^(input|textarea|select)$/i).test(n.tagName) || n.isContentEditable));
       if (typing || this.moving || !this.chosen || !this.where(this.chosen)) return;
       const label = this.world.label(this.chosen);
       if (e.key === ' ' && label.kids) e.preventDefault(), this.swing(this.chosen);

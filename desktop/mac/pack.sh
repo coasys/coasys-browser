@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # The app for Macs with Apple silicon, into desktop/out-mac. Its node is not on executor.ad4m.dev: it comes from the
-# artifact "executor-macos" of AD4M's CI, laid into NODE_MAC (ad4m-executor, ad4m-custody). ELECTRON_MAC is a folder with
+# artifact "executor-macos" of AD4M's CI, laid into NODE_MAC (ad4m-executor). KEEPER_MAC has the
+# keeper of the master key (ad4m-custody), which is newer than that artifact. ELECTRON_MAC is a folder with
 # electron-v…-darwin-arm64.zip. The last step needs a Mac: `mac/finish.sh`.
 set -e
 cd "$(dirname "$0")/../.."
-: "${NODE_MAC:=$HOME/.cache/coasys-browser/mac/a1b677994}" "${ELECTRON_MAC:=$HOME/.cache/coasys-browser/mac}"
+: "${NODE_MAC:=$HOME/.cache/coasys-browser/mac/a1b677994}" "${KEEPER_MAC:=$HOME/.cache/coasys-browser/mac/keeper-5a56ee489}" "${ELECTRON_MAC:=$HOME/.cache/coasys-browser/mac}"
 export ELECTRON_MAC
 [ -e .we/package.json ] && [ -e .ad4m/connect-lib ] || scripts/setup.sh
 scripts/engine.sh
@@ -15,9 +16,9 @@ want() { [ "$(sha256sum "$1" | cut -d' ' -f1)" = "$2" ] || { echo "$1 is another
 V=$(node -p "require('./node_modules/electron/package.json').version")
 want "$ELECTRON_MAC/electron-v$V-darwin-arm64.zip" "$(node -p "require('./node_modules/electron/checksums.json')['electron-v$V-darwin-arm64.zip']")"
 mkdir -p .executor/mac
-for f in ad4m-executor ad4m-custody; do
-  want "$NODE_MAC/$f" "$(node -p "require('./mac/executor.json').sha256['$f']")"
-  install -m 755 "$NODE_MAC/$f" .executor/mac/
+for f in "$NODE_MAC/ad4m-executor" "$KEEPER_MAC/ad4m-custody"; do
+  want "$f" "$(node -p "require('./mac/executor.json').sha256['$(basename "$f")']")"
+  install -m 755 "$f" .executor/mac/
 done
 ../web/node_modules/.bin/vite build -c vite.identity.config.mjs --logLevel error
 rm -rf out-mac

@@ -1981,6 +1981,13 @@
       "why": "it is closed"
      },
      "confirm": "Close this node for others? Nobody new can join. What the guests have here stays."
+    },
+    "web": {
+     "method": "identity.status",
+     "by": "fromWeb",
+     "label": "Use it from a web browser",
+     "kind": "start",
+     "params": []
     }
    },
    "fields": {
@@ -2377,6 +2384,13 @@
       "field": "_address",
       "why": "there is no address yet"
      }
+    },
+    "web": {
+     "method": "identity.status",
+     "by": "fromWeb",
+     "label": "Use it from a web browser",
+     "kind": "start",
+     "params": []
     },
     "tls": {
      "method": "runtime.setConfig",

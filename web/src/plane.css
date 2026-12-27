@@ -445,6 +445,7 @@ html:not([data-home]) .ad4m > .open { display: none; }
 .sheet .rows span.value { border-color: transparent; background: none; padding-right: 0; text-align: right; font-weight: 600; }
 .sheet .rows .writing { grid-template-columns: 1fr; }
 .sheet .link { padding: 0; margin: 0 0 14px; border: 0; background: none; font-weight: 600; font-size: 13px; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.sheet .link + .link { margin-left: 14px; }
 .sheet .find, .lines input[aria-label] { font: inherit; font-size: 14px; padding: 7px 12px; width: 260px; margin: 4px 0 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--we-role-ground); color: inherit; }
 .deeds { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
 .deeds:empty { display: none; }

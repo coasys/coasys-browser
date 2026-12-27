@@ -66,6 +66,7 @@ const KINDS: Record<number, string> = { 400: 'invalid', 401: 'not-allowed', 403:
 export const LOST = 'The connection broke: it is not known if this was saved';
 /** An error as the outcome of an action. */
 export const refused = (e: RpcError): Tree => (e.lost ? n('UNKNOWN', null, n('WHAT', LOST)) : refusal(KINDS[e.code] ?? 'unavailable', clip(e.message, 240)));
+const plainId = (id: string): string => (id.length > 48 ? `${id.slice(0, 24)}…${id.slice(-8)}` : id);
 const linksOf = (status?: Row | null): Status[] => ((at(status, 'data.links') ?? []) as { data: Status }[]).map((l) => l.data);
 const SECRET = /pass(phrase|word)|secret|credential|token|private.?key|mnemonic/i;
 
@@ -314,7 +315,7 @@ export class NodeSource implements PageSource {
     const address = `${noun.name}/${this.idOf(noun, row)}`;
     const tree = n('RECORD', address, n('OF', noun.name));
     const title = at(row, noun.meta.title);
-    tree[3].push(n('NAME', title === undefined || title === null ? noun.meta.label : String(title)));
+    tree[3].push(n('NAME', title === undefined || title === null || title === '' ? (noun.meta.one ? noun.meta.label : plainId(this.idOf(noun, row))) : String(title)));
     const fields = noun.meta.values;
     for (const [key, value] of Object.entries(fields ? { ...(at(row, fields.values) as Row), ...Object.fromEntries(Object.entries(row).filter(([k]) => k !== fields.values && k !== fields.keys)), ...Object.fromEntries(Object.keys(noun.meta.fields ?? {}).filter((k) => k.includes('.')).map((k) => [k, at(at(row, fields.values), k)])) } : row)) {
       if (key.startsWith('_') || noun.meta.fields?.[key]?.hide) continue;

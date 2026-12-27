@@ -9,6 +9,8 @@ type Row = Record<string, unknown>;
 /** The page where an invitation is opened: the one people sign in on. */
 const DOOR = (import.meta.env.VITE_CONNECT as string | undefined) ?? 'coasys.id';
 const doorAt = /^https?:/.test(DOOR) ? DOOR : `https://${DOOR}`;
+/** Where this browser runs as a page. The program tells it which node to go to. */
+const PAGE = (import.meta.env.VITE_PAGE as string | undefined) ?? 'http://127.0.0.1:4177';
 const no = (message: string): RpcError => ({ code: 400, message });
 const quiet = <T>(p: Promise<unknown>, none: T): Promise<T> => p.then((v) => v as T, () => none);
 const LOCAL = /^(localhost|127(\.\d+){3}|\[::1\])$/;
@@ -108,6 +110,13 @@ async function invite(o: Own, v: Row): Promise<unknown> {
   const address = others(await configOf(o));
   const { secret } = (await o.rpc.call('host.createInvite', { note: v.note || null, expiresInDays: days })) as { secret: string };
   return `${inviteLink(address ?? o.rpc.url, secret)} This link is shown once, and is good for one person and ${days} ${days === 1 ? 'day' : 'days'}. ${address ? 'Give it to nobody else.' : 'It works only on this computer, because this node has no address for others yet.'}`;
+}
+
+/** The page in a web browser gets the address and no key: its owner signs in there as anywhere, with an ID this node belongs to. */
+async function fromWeb(o: Own): Promise<unknown> {
+  const { did } = (await o.rpc.call('identity.status')) as { did?: string | null };
+  if (!did) throw no('This node belongs to no ID yet, so nobody can sign in to it from a page. Make an ID or link this computer first, under “Your identity”');
+  return `${PAGE}/#node=${o.rpc.url} Open this in a web browser on this computer and press Connect. In the window choose the address ${o.rpc.url}. The browser may ask whether the page may reach programs on this computer: allow it.`;
 }
 
 // ---- how it stands ----
@@ -211,4 +220,4 @@ async function host(o: Own): Promise<Row> {
 const short = (did: string): string => (did.length > 28 ? `${did.slice(0, 18)}…${did.slice(-6)}` : did);
 
 export const HOST_READS = { host, reach };
-export const HOST_DEEDS = { setAddress, checkAddress, invite };
+export const HOST_DEEDS = { setAddress, checkAddress, invite, fromWeb };

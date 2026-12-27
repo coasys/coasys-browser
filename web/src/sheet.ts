@@ -313,7 +313,11 @@ export class Sheet {
     copy.type = 'button';
     copy.dataset.copy = link;
     copy.onclick = () => void navigator.clipboard?.writeText(link).then(() => (copy.textContent = 'Copied'));
-    return [p, copy];
+    const open = el('button', 'link', 'Open it');
+    open.type = 'button';
+    open.dataset.open = link;
+    open.onclick = () => void window.open(link, '_blank', 'noopener');
+    return [p, copy, open];
   }
   /** Every action as a button. What it needs is asked for under it, and what it says it wants to be asked. */
   private deeds(id: string): HTMLElement {

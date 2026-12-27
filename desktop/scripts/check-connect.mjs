@@ -12,7 +12,7 @@
  * What it does not show: the question of Chrome whether an https page may reach this computer. Everything here is http.
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import readline from 'node:readline';
@@ -58,7 +58,8 @@ for (const s of [await startCaptcha(), await listen(PORTS.site, siteWithVouch(di
 await until(() => fetch(base).then((r) => r.ok));
 
 // ---- the program, with the store of this check, and the owner's ID made in its own window ----
-const flags = ['--ozone-platform=headless', '--password-store=basic'];
+// The certificate of this check is signed by nobody.
+const flags = ['--ozone-platform=headless', '--password-store=basic', '--ignore-certificate-errors'];
 const desk = await launch({ COASYS_BROWSER_STORE: `${storeUrl} ${storeKey}` }, flags);
 ends.push(() => desk.app.close());
 const now = await until(() => desk.page.evaluate(() => window.coasysHost.state().then((s) => s.phase === 'running' && s)), 90_000);
@@ -131,9 +132,41 @@ async function door(c, address = '') {
 }
 const known = async (popup) => { await popup.getByRole('checkbox').check(); await press(popup, 'Continue'); };
 
+// ---- the pages of the node in the program ----
+const d = desk.page;
+const shot = async (name) => see(d, name);
+const go = async (name) => {
+  if (!(await d.locator('.frame.current .sheet').count())) await d.locator('.bar we-button[data-node]').click(), await d.waitForSelector('.frame.current .sheet nav');
+  const at = d.locator(`.frame.current .sheet nav button[data-go$="|${name}"]`);
+  if (!(await at.count())) await d.locator('.frame.current .sheet nav button[data-go$="|Host"]').click();
+  await at.first().click();
+  await d.waitForTimeout(900);
+};
+/** Presses what can be done, fills what it asks for, one after the other, and says yes. */
+const act = async (label, ...values) => {
+  await d.locator(`.frame.current .sheet main [data-act="${label}"]`).first().click();
+  const edit = d.locator('.frame.current .sheet .edit');
+  for (const v of values) {
+    const pick = edit.locator('.picks button', { hasText: v });
+    if (await pick.count()) await pick.first().click();
+    else await d.keyboard.press('Control+A'), v ? await d.keyboard.type(v) : await d.keyboard.press('Delete'), await d.keyboard.press('Enter');
+    await d.waitForTimeout(150);
+  }
+  if (await edit.locator('.ask').count()) await edit.locator('button', { hasText: label }).first().click();
+  await d.waitForTimeout(900);
+};
+const main = () => d.locator('.frame.current .sheet main').innerText();
+const number = async (key) => { await go('Host'); return d.locator(`.frame.current .sheet [data-number="${key}"]`).innerText(); };
+
 {
   // ---- the page, sent by the program with its address ----
-  const { page, popup } = await door(computer, `#node=${node}`);
+  // The program hands the page the address of its node.
+  await go('Host');
+  await act('Use it from a web browser');
+  const way = await until(() => desk.page.locator('[data-copy]').getAttribute('data-copy'));
+  ok('the program gives a link to the page, with the address of the node and no key', way === `${base}/#node=${node}` && !way.includes(now.access.token), way);
+  await see(desk.page, '02-link-from-the-program');
+  const { page, popup } = await door(computer, way.slice(base.length + 1));
   ok('the page says which node it is about', (await page.locator('.ad4m .near').innerText()).includes(node));
   await see(page, '02-page-knows-the-node');
   await popup.getByText('Coasys does not know this app').waitFor({ timeout: 20_000 });
@@ -169,33 +202,7 @@ const known = async (popup) => { await popup.getByRole('checkbox').check(); awai
   await page.close();
 }
 // ---- the page of the host ----
-const d = desk.page;
-const shot = async (name) => see(d, name);
-const go = async (name) => {
-  if (!(await d.locator('.frame.current .sheet').count())) await d.locator('.bar we-button[data-node]').click(), await d.waitForSelector('.frame.current .sheet nav');
-  const at = d.locator(`.frame.current .sheet nav button[data-go$="|${name}"]`);
-  if (!(await at.count())) await d.locator('.frame.current .sheet nav button[data-go$="|Host"]').click();
-  await at.first().click();
-  await d.waitForTimeout(900);
-};
-/** Presses what can be done, fills what it asks for, one after the other, and says yes. */
-const act = async (label, ...values) => {
-  await d.locator(`.frame.current .sheet main [data-act="${label}"]`).first().click();
-  const edit = d.locator('.frame.current .sheet .edit');
-  for (const v of values) {
-    const pick = edit.locator('.picks button', { hasText: v });
-    if (await pick.count()) await pick.first().click();
-    else await d.keyboard.press('Control+A'), v ? await d.keyboard.type(v) : await d.keyboard.press('Delete'), await d.keyboard.press('Enter');
-    await d.waitForTimeout(150);
-  }
-  if (await edit.locator('.ask').count()) await edit.locator('button', { hasText: label }).first().click();
-  await d.waitForTimeout(900);
-};
-const main = () => d.locator('.frame.current .sheet main').innerText();
-const number = async (key) => { await go('Host'); return d.locator(`.frame.current .sheet [data-number="${key}"]`).innerText(); };
-await d.locator('.bar we-button[data-node]').click();
-await d.waitForSelector('.frame.current .sheet nav');
-await d.waitForTimeout(800);
+await go('');
 await shot('10-this-node');
 await go('Host');
 await until(async () => /Closed for others/.test(await main()));
@@ -293,6 +300,44 @@ await shot('20-dashboard');
 await go('');
 ok('and not in the list of the node', !/Only Mira/.test(await main()), await main());
 for (const [i, name] of ['Tenant', 'Account', 'Hosting', 'Wallet', 'Used'].entries()) await go(name), await shot(`2${i + 1}-${name}`);
+await go('Host');
+
+// ---- an address with TLS, checked for real: a certificate made here, for `localhost` only ----
+{
+  const [cert, key] = [`${HOME}/cert.pem`, `${HOME}/key.pem`];
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes', '-days', '2', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost', '-keyout', key, '-out', cert], { stdio: 'ignore' });
+  statSync(cert);
+  const sealed = PAGE + 5;
+  const conf = (await rpc(d, 'runtime.config')).values;
+  await rpc(d, 'runtime.setConfig', { set: { multi_user_config: { ...(conf.multi_user_config ?? { enabled: false }), tls_config: { enabled: true, cert_file_path: cert, key_file_path: key, tls_port: sealed } } } });
+  await go('Host');
+  ok('sealed and with no address: it says that nobody could sign in', await until(async () => /Nobody can sign in this way/.test(await main()), 15_000), await main());
+  await go('Reach');
+  await d.locator('.frame.current .sheet main .row', { hasText: 'address for others' }).locator('button').first().click();
+  await d.keyboard.type(`https://localhost:${sealed}`);
+  await d.keyboard.press('Enter');
+  const kept = await until(async () => { const o = (await rpc(d, 'runtime.config')).values.public_origins; return o?.length && o; });
+  ok('the address is kept, and this computer with it', kept?.includes(`https://localhost:${sealed}`) && kept.includes(node), kept);
+  await d.waitForTimeout(700);
+  await act('Check it now');
+  ok('before the new start nothing answers there, and it says so', await until(async () => /Nothing answers|No answer/.test(await main()), 15_000), await main());
+  await shot('30-check-failed');
+  await act('Start the node again');
+  await until(() => d.evaluate(() => window.coasysHost.state().then((s) => s.phase !== 'running')), 8000);
+  await until(() => d.evaluate(() => window.coasysHost.state().then((s) => s.phase === 'running')), 60_000);
+  await d.waitForTimeout(1500);
+  await go('Reach');
+  await act('Check it now');
+  ok('after it the check goes the way a guest goes, and is answered', await until(async () => /It answers in this network/.test(await main()), 15_000), await main());
+  await shot('31-check-good');
+  const { page, popup } = await door(computer, `#node=${node}`);
+  await known(popup);
+  await popup.locator(`input[value="${node}"]`).check({ timeout: 20_000 });
+  await press(popup, 'Sign in');
+  await known(popup);
+  ok('and the owner still gets in from a page on this computer', await until(async () => /spaces/.test(await page.locator('.ad4m .open').textContent()), 30_000), popup.isClosed() ? await page.locator('.ad4m output').textContent() : await popup.locator('main').innerText());
+  await page.close();
+}
 await go('Host');
 await act('Close it for others');
 ok('closed again', (await rpc(d, 'user.multiUserEnabled')) === false);

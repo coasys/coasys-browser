@@ -18,8 +18,12 @@
 .call[data-size='small'] .tiles { display: flex; gap: 6px; overflow-x: auto; }
 .call[data-size='small'] figure { width: 84px; flex: none; }
 .call[data-size='small'] figcaption { font-size: 11px; padding: 0 6px; left: 3px; bottom: 3px; }
-.call[data-size='small'] :is([data-who], [data-choose], [data-list]) { display: none; }
+.call[data-size='small'] :is([data-who], [data-choose], [data-list], [data-lines], [data-switched]) { display: none !important; }
 .call[data-size='large'] { left: 12px; right: 12px; top: calc(var(--bar) + 12px); bottom: 14px; width: auto; max-height: none; }
 [data-dock] .call[data-size='large'] { right: 372px; }
 .call[data-size='large'] .tiles { grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); max-height: calc(100vh - 270px); overflow: auto; }
 .call[data-size='large'] figure { aspect-ratio: 16 / 9; }
+/* The things to make stand beside the call, not behind it. */
+:root:has(.call:not([hidden])) .tray { left: 404px; }
+:root:has(.call[data-size='small']:not([hidden])) .tray { left: 324px; }
+@media (max-width: 1100px) { :root:has(.call:not([hidden])) .tray { left: 0; bottom: auto; top: calc(var(--bar) + 54px); } }

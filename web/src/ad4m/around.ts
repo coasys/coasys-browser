@@ -21,6 +21,7 @@ export interface Seen extends Where { did: string; device: string; point?: Point
 const WHERE = 'https://coasys.org/sdna/presence#where';
 const POINT = 'https://coasys.org/sdna/presence#point';
 export const TIMES = { beat: 8000, gone: 25_000, point: 4000 };
+const ANSWER = 700;
 const DEEP = 12;
 /** So many people and devices of a space are kept: what others send has an end. */
 const MOST = 200;
@@ -39,11 +40,15 @@ const text = (v: unknown): v is string => typeof v === 'string' && v.length < 60
 
 export class Around {
   private seen = new Map<string, Seen & { at: number; n: number; pointAt: number; pointN: number }>();
+  /** Who went out of which call, and when: slower signs may still say that they are in it. */
+  private out = new Map<string, number>();
   private mine?: Where;
   private count = Date.now();
   private beating?: ReturnType<typeof setInterval>;
   private sweeping?: ReturnType<typeof setInterval>;
   private asked = false;
+  /** Those who are here answer at once. Before that nothing is known of them. */
+  knows = false;
   constructor(private air: Air) {}
   private now = (): number => (this.air.now ?? Date.now)();
 
@@ -65,7 +70,7 @@ export class Around {
   ask(): Promise<unknown> {
     if (this.asked) return Promise.resolve();
     this.asked = true;
-    return this.send(WHERE, { ask: true });
+    return this.send(WHERE, { ask: true }).then(() => { setTimeout(() => { this.knows = true; this.air.changed(); }, ANSWER); });
   }
   point(at?: Point): Promise<unknown> {
     return this.send(POINT, at ? { on: at.on, x: Math.round(at.x * 1000) / 1000, y: Math.round(at.y * 1000) / 1000 } : {});
@@ -91,6 +96,7 @@ export class Around {
       if (had && said.n <= had.n) continue;
       if (said.ask && this.mine) void this.say();
       if (said.bye) {
+        if (had?.call) this.out.set(`${author} ${had.call.id}`, now);
         if (this.seen.delete(key)) this.air.changed();
         continue;
       }
@@ -101,6 +107,9 @@ export class Around {
       const same = had && JSON.stringify([had.path, had.call]) === JSON.stringify([next.path, next.call]);
       // Who went elsewhere points at nothing here.
       if (!same) next.point = undefined;
+      if (had?.call && had.call.id !== next.call?.id) this.out.set(`${author} ${had.call.id}`, now);
+      if (next.call) this.out.delete(`${author} ${next.call.id}`);
+      if (this.out.size > MOST) this.out.delete(this.out.keys().next().value!);
       this.seen.set(key, next);
       this.sweeping ??= setInterval(this.sweep, 1000);
       if (!same) this.air.changed();
@@ -110,7 +119,7 @@ export class Around {
     const now = this.now();
     let gone = false;
     for (const [key, s] of this.seen) {
-      if (now - s.at >= TIMES.gone) gone = this.seen.delete(key);
+      if (now - s.at >= TIMES.gone) { if (s.call) this.out.set(`${s.did} ${s.call.id}`, now); gone = this.seen.delete(key); }
       else if (s.point && now - s.pointAt >= TIMES.point) (s.point = undefined), (gone = true);
     }
     if (!this.seen.size) clearInterval(this.sweeping), (this.sweeping = undefined);
@@ -118,6 +127,9 @@ export class Around {
   };
   /** For the test: time went by. */
   look = (): void => this.sweep();
+
+  /** Whether somebody was in a call and went out of it. Without a person: anybody. */
+  left = (id: string, did?: string): boolean => (did ? this.out.has(`${did} ${id}`) : [...this.out.keys()].some((k) => k.endsWith(` ${id}`)));
 
   /** Everybody else, and my other devices. */
   list = (): Seen[] => [...this.seen.values()].map(({ did, device, path, call, point }) => ({ did, device, path, ...(call ? { call } : {}), ...(point ? { point } : {}) }));

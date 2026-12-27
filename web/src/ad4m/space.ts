@@ -618,7 +618,7 @@ export class Ad4mSpace implements PageSource {
         for (const s of this.around!.list()) this.said(s.did);
         for (const f of this.lookers) f();
         // Who is in a call is a part of the page. Where somebody is or points is not.
-        const now = this.around!.list().map((s) => `${s.did} ${s.call?.id ?? ''}`).sort().join();
+        const now = `${this.around!.knows} ` + this.around!.list().map((s) => `${s.did} ${s.call?.id ?? ''}`).sort().join();
         if (now === calls) return;
         calls = now;
         for (const at of this.placesAsked) this.log.push({ address: HERE + at });
@@ -660,10 +660,13 @@ export class Ad4mSpace implements PageSource {
     this.placesAsked.delete(node);
     this.placesAsked.add(node);
     for (const old of [...this.placesAsked].slice(0, -KEEP)) this.placesAsked.delete(old);
-    const signs = this.there.at(node);
-    // Those of this executor's own main agent are not among the signs an executor gives its users: they are heard.
-    const list = signs && [...new Set([...signs, ...(this.around?.list() ?? []).filter((s) => s.call?.id === node).map((s) => s.did)])].sort();
+    this.listen();
+    // Who is heard to be in it. The online status is written for others too, and says for half a minute that somebody is there who has gone.
+    const list = this.around?.knows ? [...new Set([...(this.there.mineAt(node) ? [this.reader.me] : []), ...this.around.list().filter((s) => s.call?.id === node).map((s) => s.did)])].sort()
+      : this.airs === false ? this.there.at(node) : undefined;
     const tree = n('GROUP', null, n('NAME', HERE + node), n('OF', 'person'));
+    // Somebody was here and went: then the list of who came says nothing any more.
+    if (this.around?.left(node)) tree[3].push(n('BEEN'));
     if (list) tree[3].push(n('COUNT', list.length), ...list.map((did) => ref('REF', did)));
     else tree[3].push(pending);
     tree[3].push(this.offers!.here(HERE + node), ...(this.last.get(HERE + node) ?? []));

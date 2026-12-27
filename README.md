@@ -1,7 +1,8 @@
 # Coasys Browser
 
-A prototype of a zoomable browser for Coasys spaces. Circles hold circles, and any circle can be entered. Each level can
-be shown through a view, as its data, or as the raw tree.
+A prototype of a zoomable browser for Coasys spaces. Places hold things and other places, and all of them can be
+entered. Seen from outside a place is a circle and a thing is a card; the one somebody is in fills the window. Each level can be shown
+as a canvas, through a view, or as the tree it is (About, "Show it as a tree").
 
     ./start.sh            # http://127.0.0.1:4177
 
@@ -21,6 +22,10 @@ into `.ad4m` (CAL-1.0, not copied into this repo). `WE_REPO=… AD4M_REPO=… sc
 - `crates/we-expr`: We's expression language, copied (MIT, see its `NOTICE.md`).
 - `crates/engine-wasm`: the engine for a page.
 - `web/src/plane.ts`: the zoom plane. One transform on one element, written per frame, outside any UI framework.
+- `web/src/chrome.ts`: what the browser says around a level, the same everywhere: whose place it is, how things stand, what came.
+- `web/src/theme.ts`, `trees/themes/dusk.tree` and `day.tree`: the look, as themes over We's roles. It follows the system, or a choice
+  under the round sign at the right end of the bar. No size or colour of a component is set by hand. DM Sans comes from We's
+  package, which has one weight of it: what is bold is made bold by Chrome.
 - `web/src/renderer.tsx`: resolved nodes to components.
 - `web/src/levels.ts`: which level is where, what can be done there and which view it gets. Trees in, no DOM. `scenario.ts`: the test
   data and what is at the start. `mount.ts`: a view in a circle, and what the host lends it. `world.ts` puts the three together.
@@ -110,11 +115,12 @@ What can be done comes from the `CAN` of the node, made from the space's shapes 
 receipt. Until then nothing counts as done: a view's `SEND` runs its `THEN` with that answer, and a call takes no sound before it.
 When the line breaks in between, the answer is `UNKNOWN`. The same record of a space made once more then has the same id, so there are never two.
 
-- An action that makes something is an empty circle in its group. It asks for what is needed, one after the other.
-- A field is written where it stands: press it. Enter keeps it, Esc leaves it. An empty field is an empty circle.
-- Other actions stand on the rim of the circle one is in. Those with a `CONFIRM` ask there. A refusal stands where it was asked.
+- What makes something new stands in the tray at the bottom: press it, or drag it to where the new thing should be. It asks for what is
+  needed, one after the other. What goes wrong later is said there too, and what was typed is kept.
+- A field is written where it stands on the sheet of its record: press it. Enter keeps it, Esc leaves it. An empty one has a plus.
+- Other actions stand under the thing they are about. Those with a `CONFIRM` ask there. A refusal stands where it was asked.
 - `web/src/hands.ts` draws this, not a view. A secret goes from there to the source and through no view.
-- `trees/record.tree` ("Template" on a record) is the fallback: forms made from the same CAN.
+- `trees/record.tree` ("View" on a record) is the fallback: forms made from the same CAN.
 
 ## Talking and calling
 
@@ -172,32 +178,44 @@ folder, its version. The same three calls. A web page has none and says so; `?ma
 
 ## Where things stand
 
-A level is a canvas. `arrange.ts` puts its items, over We's layouts, by a small tree: `MODE` (grow, tree, circles, free), `FOLLOW` a relation so
-deep (what belongs to a thing stands beside it with a line; deeper is inside), `SIZE` by a count or a field in a few steps, `ROOM` for so many
-at once. The kind may say it, the level for all, and I for me; the later wins, part by part. A place somebody chose wins over all of it, mine over
-the shared one. Whatever stands somewhere stays while one looks; who is new goes next to what it belongs to. Nothing is rearranged by itself:
-"Tidy up" does it, and can be taken back.
+`arrange.ts` gives the things of a level their places, by a small tree: `MODE` (grow, tree, free), `FOLLOW` a relation so deep (those
+stand beside what they belong to, with lines; deeper is inside), `SIZE` by a count or a field in few steps, `ROOM` as an upper limit. The kind
+gives the default, the level changes it for all, and I change it for me.
 
-A chosen place is for everybody where the level's `CAN` has `place`. In AD4M that takes a shape with the anchors of We's `Placement`; elsewhere it
-is kept on this device, and the panel says so.
+- **The same content gives the same picture**, on every machine with a window of that size: things are taken in the order they were made, then
+  by address, and each takes the free place nearest to what it belongs to. So one more thing at the end moves none of the others.
+- **While somebody looks nothing moves by itself.** Who comes takes the next free place. Who has no room is counted (`+3`) at what it belongs
+  to. "Tidy up" shows first who would move and where to, and can be taken back.
+- **How many** stand there is what this screen can show at 11 px and up, and never more than `ROOM`.
+- **A place somebody chose** is a part of the level's width and height, or an angle and a distance beside the thing it belongs to: never
+  pixels. It is for all where the level can keep it (`place` in its CAN), and the latest word counts; the others see who it was. What is only
+  mine, and whether things stand beside or inside, stays on this device.
+- **New** is what was made since I was here last. What is older and comes late says nothing. Five and more at once are one line.
+- What belongs to something that is not here yet waits, and is counted.
 
-`trees/fragments/` has views for one kind of thing: `FRAGMENT ( FOR Task, SIZE small )` on a level, `SIZE large` when one is in it.
+The first level is mine: me in the middle, and my places where I put them, in three sizes. The app gives each a place once. After that a new one
+waits at the edge until I place it. What is only there to be looked at is in "Examples".
 
 ## What a button does
 
-A view that did not come with this browser sends nothing by itself (`trust.ts`). The browser says in one sentence, made from the action, what would
-happen and where; the person says yes, always or no. "Always" is for that text of the view, that action and that space, on this device, and
-stands in the panel to be taken back. What deletes, takes a secret, asks for a confirmation or is at the node is asked each time.
+A view may come from anybody. One that did not come with this browser sends nothing by itself: the browser says in one sentence, made
+from the action, what it will do (`trust.ts`). Every text of others in it is marked and has its address, and every argument is shown whole. The
+question is a dialog in the top layer, outside of every view, and no view changes while it is open. "Always" can be had only for adding something
+that can be taken away again, for that text of the view and that space; each time it says "Added a task · Undo".
+
+Some things no view may ask for at all, not even one of this repo: money, the wallet, taking data out, signing, secrets, rights, deleting a
+space, installing something, and answering for the person. The engine refuses them (`crates/engine/src/guard.rs`), by `GUARD` on an action, by a
+field that is a `SECRET`, or by its kind. They stand on the pages the browser draws itself.
 
 ## Use
 
-Double click a circle to go in. `Esc`, or a double click beside it, goes out. The wheel moves the camera; inside a view
+Double click a thing to go in, or press it and Enter. `Space` brings what a thing holds out beside it or puts it back, `T` turns a card. `Esc`, or a double click beside it, goes out. The wheel moves the camera; inside a view
 it scrolls what is under it, and Ctrl+wheel or a pinch still moves the camera.
 
 ## Check and measure
 
     cargo test; node scripts/units.mjs
-    scripts/serve.sh; node scripts/check.mjs; node scripts/check-places.mjs; scripts/serve.sh stop      # serves the build for the checks
+    scripts/serve.sh; node scripts/check.mjs; node scripts/check-places.mjs; node scripts/check-look.mjs; scripts/serve.sh stop      # serves the build for the checks
     node scripts/check-harm.mjs                                   # content of others that means harm, with the content policy and without
     node scripts/measure.mjs --rounds=2 "--case=5 live=live=5&tick=250"
     node scripts/treecost.mjs
@@ -228,6 +246,6 @@ The door, with AD4M's own test identity store and key holder, on this machine on
 
 `PORT` serves and checks the page elsewhere than on 4177.
 
-The page shows the frame times of the last zoom at the bottom. Address options: `live=N` (keep N frames live),
+With `?meter=1` the page shows the frame times of the last zoom at the bottom. Other address options: `live=N` (keep N frames live),
 `cap=N`, `copies=N`, `tick=ms` (data changes that often), `hold=0` (views change while the camera moves),
 `scene=hand` (frames mounted by hand, without the engine).

@@ -204,7 +204,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .rect { position: absolute; width: var(--w); height: var(--high); left: calc(var(--w) / -2); top: calc(var(--high) / -2); overflow: auto; contain: strict; scale: var(--size, 1); container-type: size; isolation: isolate; color: var(--we-role-text); font-family: var(--we-type-body-family, var(--we-font-family)); user-select: text; }
 .frame:not(.current) > .rect { pointer-events: none; overflow: hidden; clip-path: circle(calc(var(--d) / var(--size, 1) / 2)); opacity: 0; }
 .moving > .frame.bound > .rect { opacity: 1; background: var(--we-role-ground); transition: opacity 0.25s; }
-.moving > .frame.bound[data-shape='content'] > .cap { opacity: 0; transition: opacity 0.2s; }
+/* Its name is in the bar then: over what is in it, it would only be in the way. */
+.moving > .frame.bound > :is(.cap, .faces, .kids, .fold) { opacity: 0; transition: opacity 0.2s; }
 .short { position: sticky; bottom: 0; padding: 6px 14px; background: var(--surface, #222); color: var(--dim, #aaa); font-size: 13px; text-align: center; }
 .missing { padding: 12px; border: 1px dashed var(--we-role-danger-text, #d66); border-radius: 8px; color: var(--dim); font-size: 13px; }
 

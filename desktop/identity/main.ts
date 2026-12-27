@@ -5,12 +5,14 @@
  */
 import { type IdentityTransport, runIdentityWindow } from '../../.we/packages/identity-portal/src/index.ts';
 
+import { withEmailPage } from './email';
+
 const calls = (window as unknown as { identity: IdentityTransport }).identity;
 type Screen = Awaited<ReturnType<IdentityTransport['step']>>;
 /** What the person ticked themselves stays, when the screen comes again. */
 let ticked: string[] = [];
 const kept = <T extends Screen | null>(s: T): T => (s?.screen === 'restore-devices' ? { ...s, devices: s.devices.map((d) => ({ ...d, lockOut: ticked.includes(d.keyId) })) } : s);
-runIdentityWindow({
+runIdentityWindow(withEmailPage({
   start: async () => kept(await calls.start()),
   step: async (input) => {
     if (input.kind === 'lock-out') ticked = input.keyIds;
@@ -18,4 +20,4 @@ runIdentityWindow({
   },
   cancel: async (drawn) => kept(await calls.cancel(drawn)),
   finish: (drawn) => calls.finish(drawn),
-});
+}));

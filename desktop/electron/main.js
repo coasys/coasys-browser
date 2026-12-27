@@ -54,6 +54,7 @@ const node = new Node({
   folder, bin: EXECUTOR, empty: packed('empty.sqlite', '.executor/empty.sqlite'), keeper: packed('ad4m-custody', '.executor/ad4m-custody'), version, universe: UNIVERSE, extra,
   secret: () => { const p = passphrase(folder.key, safeStorage); how = p.how; return p; },
   tell: () => tell(),
+  browse: (url) => outside(url),
 });
 const models = new Models({ list: JSON.parse(readFileSync(path.join(HERE, '..', 'models.json'), 'utf8')).models, node, get: (url, how) => net.fetch(url, how), tell: () => tell() });
 const tell = () => win && !win.isDestroyed() && win.webContents.send('state', state());
@@ -236,7 +237,7 @@ answer('stop-model', () => models.stop());
 answer('holding', (what) => void (held = String(what ?? '')));
 const again = () => { app.relaunch(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE, args: process.argv.slice(1) } : {}); leaving = true; app.quit(); };
 /** The four calls of the identity window, for that window only. */
-for (const [channel, f] of [['start', () => identity.start()], ['step', async (input) => { const screen = await identity.step(input); await remember(screen); return screen; }], ['cancel', () => identity.cancel()], ['finish', () => identity.finish()]]) handleFromWindow(ipcMain, () => identity.window(), isIdentityPage, `identity-flow-${channel}`, (_e, ...args) => f(...args));
+for (const [channel, f] of [['start', () => identity.start()], ['step', async (input) => { const s = await identity.step(input); await remember(s); if (input?.kind === 'wait-email-check') identity.window()?.focus(); return s; }], ['cancel', () => identity.cancel()], ['finish', () => identity.finish()]]) handleFromWindow(ipcMain, () => identity.window(), isIdentityPage, `identity-flow-${channel}`, (_e, ...args) => f(...args));
 
 // ---- from the first to the last ----
 

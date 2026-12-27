@@ -117,7 +117,7 @@ export class Host implements Machine {
     const { person: p, phase } = this.now;
     const master = p?.holdsMaster;
     const deeds = !p || p.blocked ? [] : !p.did ? [
-      this.step('create', p.pending ? 'Finish making your identity' : 'Make a new identity', 'Twelve words are shown once, to write on paper. No email address and no account'),
+      this.step('create', p.pending ? 'Finish making your identity' : 'Make a new identity', 'Twelve words are shown once, to write on paper. Then a page of Coasys ID opens in your browser and checks your email address'),
       this.step('show-code', 'Link this computer', 'You have an identity on another device: it scans a code from here'),
       this.step('restore', 'Bring one back', 'With the twelve words you wrote down'),
     ] : [
@@ -158,7 +158,7 @@ export class Host implements Machine {
   }
   things = (): Thing[] => [this.identity(), ...(this.now.person?.did ? [this.devices()] : []), ...(this.now.person?.requests?.length ? [this.requests()] : []), this.copies()];
   steps = (): Step[] => [
-    { name: 'who', label: 'Who are you?', then: '|Profile/-', thenDone: 'name', whatFor: 'An identity is yours on all your devices, and lets others find you again. You can also begin without one, and make it later.', at: 'machine|Identity/-', deeds: ['create', 'show-code', 'restore', 'take-master'], done: 'did', skip: 'Begin without one' },
+    { name: 'who', label: 'Who are you?', then: '|Profile/-', thenDone: 'name', whatFor: 'Without an identity you can begin at once: make spaces, share them with a link, join others, write and call. With one your devices are one person, and you can sign in to this node from a web page. You can make it later, behind the gear under “Your identity”: what you made before stays yours.', at: 'machine|Identity/-', deeds: ['create', 'show-code', 'restore', 'take-master'], done: 'did', skip: 'Begin without one' },
     { name: 'name', label: 'What shall others call you?', whatFor: 'Your name and picture are shown beside what you write in shared spaces. Both can be changed at any time.', at: '|Profile/-', done: 'name', skip: 'Later' },
     { name: 'ai', label: 'An AI of your own?', whatFor: 'A model can run on this computer: what you write to it stays here. Nothing is downloaded before you press the button.', at: '|LocalAi/-', deeds: ['choose', 'install', 'cancel', 'start'], done: 'state', when: ['running', 'stopped', 'downloading', 'starting'], skip: 'Not now' },
   ];

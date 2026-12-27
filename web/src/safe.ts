@@ -20,6 +20,22 @@ export function safeAddress(text: string, base = location.href): boolean {
   return SCHEMES.has(url.protocol) || (url.protocol === 'data:' && /^image\//i.test(url.pathname));
 }
 
+/**
+ * The addresses a style value asks for, or undefined when that can not be said for sure: written with escapes, not closed,
+ * or a rule of its own.
+ */
+export function addressesIn(style: string): string[] | undefined {
+  const plain = style.replace(/\\(?:([0-9a-f]{1,6})\s?|([^]))/gi, (_, hex: string, c: string) => (hex ? String.fromCodePoint(Math.min(parseInt(hex, 16), 0x10ffff)) : c));
+  if (/@import/i.test(plain)) return undefined;
+  if (!/(url|src|image|image-set)\(/i.test(plain)) return [];
+  if (plain !== style) return undefined;
+  const found = [...style.matchAll(/(?:url|src)\(\s*(?:"([^"]*)"|'([^']*)'|([^"'()\s]*))\s*\)/gi)];
+  if (found.length !== [...style.matchAll(/(?:url|src)\(/gi)].length) return undefined;
+  // These take an address as a text alone too.
+  const texts = /image(-set)?\(/i.test(style) ? [...style.matchAll(/"([^"]*)"|'([^']*)'/g)] : [];
+  return [...found, ...texts].map((m) => m[1] ?? m[2] ?? m[3] ?? '');
+}
+
 /** A name no element is given, whatever its value is: not to set it and not to take it away. */
 export const barred = (name: string, value: unknown): boolean => NEVER.has(name.toLowerCase()) || (/^on/i.test(name) && value !== undefined && typeof value !== 'function');
 

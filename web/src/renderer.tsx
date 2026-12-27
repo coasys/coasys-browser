@@ -10,6 +10,7 @@ import { BlockComposer, BlockRenderer } from '@we/block-solid';
 import { batch, createContext, createEffect, createMemo, createSignal, For, type JSX, mergeProps, onCleanup, useContext, type Accessor, type Setter } from 'solid-js';
 import { Dynamic, insert } from 'solid-js/web';
 
+import { cleanBlocks } from './blocks';
 import { barred, safe } from './safe';
 
 type Props = Record<string, unknown>;
@@ -169,11 +170,12 @@ function solid(cell: Cell, comp: (props: any) => JSX.Element, ctx: Ctx): JSX.Ele
     return out;
   });
   // A value that did not change stays the same object, so what reads it does not run again.
+  const one = (k: string, v: unknown) => (k === 'editorState' ? cleanBlocks(v, comp === BlockRenderer) : safe(k, withHandlers(v, ctx.fire)));
   let raw: Props = {};
   let made: Props = {};
   const values = createMemo(() => {
     const now = cell.props();
-    made = Object.fromEntries(Object.entries(now).map(([k, v]) => [k, k in raw && raw[k] === v ? made[k] : safe(k, withHandlers(v, ctx.fire))]));
+    made = Object.fromEntries(Object.entries(now).map(([k, v]) => [k, k in raw && raw[k] === v ? made[k] : one(k, v)]));
     raw = now;
     return made;
   });

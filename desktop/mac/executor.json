@@ -2,8 +2,12 @@
   "commit": "a1b677994918c05354e844b088a677e1275115d5",
   "sha256": {
     "ad4m-executor": "c18212fd0cc919b23ea1cd8e29c3b9ae48beeff5707ba5ccbd6d529254c1a0ad",
-    "ad4m-custody": "fc59ffe4d4dabc10161b73d8584b7b34e1825a39eb51b1dcac3927b60bdd9440"
+    "ad4m-custody": "765884d670833dec97884c63815a939cd8d249e6427a324e7eb65097f3b77e16"
   },
   "why": "AD4M publishes no node for Macs from its branch dev. This one is the artifact executor-macos of its CI run 52168435993, which was kept for one day",
-  "version": "0.13.1-staging.31"
+  "version": "0.13.1-staging.31",
+  "keeper": {
+    "commit": "5a56ee48998630ca5ccc12526fcad0f9fdc6d1ab",
+    "why": "coasys/ad4m #2339, as in ../executor.json: a new identity's email check. Built by hand on a Mac from that commit, with the crates of its Cargo.lock; the one of the CI run above is older. When the node's commit has it, this goes"
+  }
 }

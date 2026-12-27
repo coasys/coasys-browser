@@ -46,7 +46,7 @@ test('a space is asked for its name alone until somebody is in it, and again whe
   const { levels, asked, looks } = world();
   levels.connect(['one', 'two'], [], '');
   assert.deepEqual(children(levels, 'home').sort(), ['here|', 'one|', 'two|']);
-  assert.deepEqual(levels.label('two|'), { name: 'Together', kind: 'Neighbourhood · abcdefghi…stuvwxyz', hue: levels.label('two|').hue, look: 'ring' });
+  assert.deepEqual(levels.label('two|'), { name: 'Together', kind: 'Neighbourhood · abcdefghi…stuvwxyz', hue: levels.label('two|').hue, look: 'ring', form: 'disc', line: 'Shared' });
   assert.deepEqual(children(levels, 'one|'), []);
   assert.equal(levels.at('one|'), undefined);
   assert.ok(asked.every((a) => / -\+0$/.test(a)), asked.join());

@@ -12,7 +12,7 @@ import { batch, createContext, createEffect, createMemo, createSignal, For, type
 import { Dynamic, insert } from 'solid-js/web';
 
 import { cleanBlocks } from './blocks';
-import { barred, nativeName, safe } from './safe';
+import { barred, nativeName, placed, safe } from './safe';
 
 type Props = Record<string, unknown>;
 interface NodeJson { type?: string; props?: Props; kids?: number[]; on?: Record<string, number>; slot?: string; text?: string }
@@ -221,7 +221,7 @@ function set(el: HTMLElement & Props, custom: boolean, key: string, asked: unkno
   // An address it may not have: then it has none.
   const value = safe(key, asked);
   if (key === 'styles' || key === 'style') {
-    if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) el.style.setProperty(k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`), String(v));
+    if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) if (placed(k, v)) el.style.setProperty(k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`), String(v));
     return;
   }
   if (custom && !/^(data|aria)-/.test(key)) {

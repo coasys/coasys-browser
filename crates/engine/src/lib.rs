@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod functions;
+pub mod guard;
 mod navigation;
 mod session;
 pub mod source;

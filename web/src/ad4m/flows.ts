@@ -34,8 +34,11 @@ export async function runsOf(reader: Reader, { uuid }: Handle, flows: (Flow & { 
 
 /** The anchors of We's `Placement`. A shape with these three can say where a thing stands on a canvas. */
 const PLACED = { node: 'we://placed_node', x: 'we://x', y: 'we://y', type: 'we://node_type' };
-/** Its unit is a pixel on We's canvas, where a card is 200 wide. A level is five of them across. */
-const ACROSS = 1000;
+/**
+ * Its unit is a pixel on We's canvas, where a card is 200 wide. Here a place is a part of the level's width and height, so
+ * that it holds on every screen: on We's canvas that is this wide and high, about as a wide screen shows it.
+ */
+const CANVAS = { x: 900, y: 450 };
 export interface PlaceShape { shape: Shape; node: string; x: string; y: string; type?: string }
 
 export function placeShape(shapes: Shape[]): PlaceShape | undefined {
@@ -48,14 +51,15 @@ export function placeShape(shapes: Shape[]): PlaceShape | undefined {
 }
 /** The predicate a canvas has its placements by. */
 export const CANVAS_OF = 'ad4m://has_child';
-export interface Placed { id: string; node: string; x: number; y: number }
+/** `by` and `at`: whose word it was, and when. */
+export interface Placed { id: string; node: string; x: number; y: number; by: string; at: string }
 export async function placesOf(reader: Reader, uuid: string, p: PlaceShape, level: string): Promise<Placed[]> {
   const { rows } = await reader.query(uuid, p.shape.cls, { parent: { id: level, predicate: CANVAS_OF }, limit: 1000 });
-  return rows.map((r) => ({ id: r.id, node: String(r[p.node] ?? ''), x: Number(r[p.x] ?? 0) / ACROSS, y: Number(r[p.y] ?? 0) / ACROSS }));
+  return rows.map((r) => ({ id: r.id, node: String(r[p.node] ?? ''), x: Number(r[p.x] ?? 0) / CANVAS.x, y: Number(r[p.y] ?? 0) / CANVAS.y, by: String(r.author ?? ''), at: String(r.updatedAt ?? r.createdAt ?? '') }));
 }
 /** The operations that put a thing somewhere on a level. */
 export function placeOps(p: PlaceShape, level: string, had: Placed | undefined, node: string, type: string, x: number, y: number, id: string): object[] {
-  const at = { [p.x]: Math.round(x * ACROSS), [p.y]: Math.round(y * ACROSS) };
+  const at = { [p.x]: Math.round(x * CANVAS.x), [p.y]: Math.round(y * CANVAS.y) };
   if (had) return [{ op: 'update', class: p.shape.cls, id: had.id, set: at }];
   return [{ op: 'create', class: p.shape.cls, id, values: { ...at, [p.node]: node, ...(p.type ? { [p.type]: type } : {}) }, parent: { id: level, predicate: CANVAS_OF } }];
 }

@@ -92,7 +92,7 @@ test('something new, tied to a place, and where things stand', () => {
   assert.equal(textOf(hall.open(id)!, 'on'), 'ad4m://self');
   assert.equal(part(hall.open('in:Word.on=ad4m://self')!, 'COUNT')![1], 2);
   hall.act(act('', 'place', { node: id, x: 0.1, y: 0.2 }));
-  assert.deepEqual(part(hall.open('')!, 'PLACES')![3].at(-1)![3].map((c) => c[1]), [id, 0.1, 0.2]);
+  assert.deepEqual(part(hall.open('')!, 'PLACES')![3].at(-1)![3].slice(0, 4).map((c) => c[1]), [id, 0.1, 0.2, 'did:tl:me']);
   hall.act(act('', 'edit', { NAME: 'The dry hall' }));
   assert.equal(textOf(hall.open('')!, 'NAME'), 'The dry hall');
   assert.equal(space('shelf').act(act('', 'place', { node: 'b-knots', x: 0, y: 0 }))[0], 'REFUSAL');

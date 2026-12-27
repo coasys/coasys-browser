@@ -47,7 +47,7 @@ export class MemorySpace implements PageSource {
   private offers: Offers;
   private records = new Map<string, Held>();
   /** By level: how its items stand, and where those are that somebody moved. */
-  private places = new Map<string, { arrange?: Tree; at: Map<string, [number, number]> }>();
+  private places = new Map<string, { arrange?: Tree; at: Map<string, Tree[]> }>();
   private log = new Log();
   private next = 0;
   private me: string;
@@ -65,7 +65,7 @@ export class MemorySpace implements PageSource {
       of: textOf(g, 'OF')!, tree: ['RECORD', r[1], false, [n('OF', textOf(g, 'OF')!), ...r[3].filter((c) => c[0] !== 'RUN')]],
       runs: all(r, 'RUN').map((x) => ({ flow: textOf(x, 'FLOW')!, state: textOf(x, 'STATE'), votes: all(x, 'VOTE').map((v) => ({ to: textOf(v, 'TO')!, by: textOf(v, 'BY')! })) })),
     });
-    for (const p of all(tree, 'PLACES')) this.places.set(textOf(p, 'AT') ?? '', { arrange: part(p, 'ARRANGE'), at: new Map(all(p, 'PLACE').map((x) => [textOf(x, 'NODE')!, [Number(part(x, 'X')![1]), Number(part(x, 'Y')![1])]])) });
+    for (const p of all(tree, 'PLACES')) this.places.set(textOf(p, 'AT') ?? '', { arrange: part(p, 'ARRANGE'), at: new Map(all(p, 'PLACE').map((x) => [textOf(x, 'NODE')!, x[3].filter((c) => c[0] !== 'NODE')])) });
   }
 
   open(address: string, ask?: Tree): Tree | null {
@@ -148,12 +148,12 @@ export class MemorySpace implements PageSource {
   private withPlaces(address: string, can: Tree): Tree {
     if (!this.may.has('place')) return can;
     const p = (name: string, type: string, ...more: Tree[]) => n('PARAM', null, n('NAME', name), n('TYPE', type), n('LABEL', name), ...more);
-    return ['CAN', address, true, [...can[3], n('ACTION', null, n('NAME', 'place'), n('KIND', 'place'), n('LABEL', 'Move'), n('PARAMS', null, p('node', 'string', n('REQUIRED')), p('x', 'number'), p('y', 'number'))),
+    return ['CAN', address, true, [...can[3], n('ACTION', null, n('NAME', 'place'), n('KIND', 'place'), n('LABEL', 'Move'), n('PARAMS', null, p('node', 'string', n('REQUIRED')), p('x', 'number'), p('y', 'number'), p('beside', 'string'), p('angle', 'number'), p('far', 'number'))),
       n('ACTION', null, n('NAME', 'arrange'), n('KIND', 'place'), n('LABEL', 'Arrange'), n('PARAMS', null, p('MODE', 'string'), p('DEPTH', 'number'), p('BY', 'string'), p('ROOM', 'number')))]];
   }
   private placed(address: string, kids: Tree[], symbol: string, value: Tree[1] = address || null): Tree {
     const p = this.places.get(address);
-    return [symbol, symbol === 'GROUP' ? null : value, false, p ? [...kids, n('PLACES', null, ...(p.arrange ? [p.arrange] : []), ...[...p.at].map(([id, [x, y]]) => n('PLACE', null, n('NODE', id), n('X', x), n('Y', y))))] : kids];
+    return [symbol, symbol === 'GROUP' ? null : value, false, p ? [...kids, n('PLACES', null, ...(p.arrange ? [p.arrange] : []), ...[...p.at].map(([id, where]) => n('PLACE', null, n('NODE', id), ...where)))] : kids];
   }
 
   // ---- writing: what the CAN of the address holds now, and nothing else ----
@@ -177,11 +177,12 @@ export class MemorySpace implements PageSource {
   private do(address: string, name: string, kind: string, values: Record<string, unknown>, offer: Tree): string {
     const held = this.records.get(address);
     if (kind === 'place') {
-      const p = this.places.get(address) ?? { at: new Map<string, [number, number]>() };
+      const p = this.places.get(address) ?? { at: new Map<string, Tree[]>() };
       this.places.set(address, p);
       if (name === 'arrange') p.arrange = arranged(p.arrange, values);
-      else if (values.x === undefined) p.at.delete(String(values.node));
-      else p.at.set(String(values.node), [Number(values.x), Number(values.y)]);
+      else if (values.x === undefined && values.beside === undefined) p.at.delete(String(values.node));
+      // The latest word counts, and it is said whose it was.
+      else p.at.set(String(values.node), [...(values.beside === undefined ? [n('X', Number(values.x)), n('Y', Number(values.y))] : [n('BESIDE', String(values.beside)), n('ANGLE', Number(values.angle)), n('FAR', Number(values.far))]), n('BY', this.me), n('AT', new Date().toISOString())]);
       return this.tell(address);
     }
     if (kind === 'edit' && !held) {

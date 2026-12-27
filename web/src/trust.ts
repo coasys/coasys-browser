@@ -1,8 +1,12 @@
 /**
  * What a button does, said by the browser and not by the view it is in. A view that is not trusted sends nothing by
  * itself: before an action goes to a source the person reads one sentence, made from the action, and says yes, always or
- * no. "Always" holds for that text of the view, that kind of action and that space, on this device only. Some things
- * can not be had for always. The views that come with this browser are trusted; reading and local state never ask.
+ * no. "Always" is small: only for adding something that can be taken away again, for that text of the view and that
+ * space, on this device, and each time it is said what was added, with an undo. The views that come with this browser are
+ * trusted; reading and local state never ask. What no view may do at all the engine refuses (`guard.rs`).
+ *
+ * In the sentence every text that comes from a record or a place is marked: somebody wrote it, and not the browser. The
+ * address stands beside each name, because names can be the same.
  */
 import { asAct, offered, type Offered, type Went } from './can';
 import { clip, plainly, shown, titleOf, words } from './names';
@@ -18,13 +22,26 @@ export interface Said {
   space: string;
   /** Why it has to be asked each time, or nothing. */
   each: string;
+  /** The sentence in pieces: what the browser says, and texts of others with the address they are from. */
+  parts: Piece[];
+  /** Everything the action carries, whole. */
+  args: { label: string; value: string; address?: string }[];
 }
-export interface Question extends Said { view: string; label: string; raw: Tree }
+export interface Piece { text: string; theirs?: boolean; address?: string }
+export interface Question extends Said { view: string; label: string; raw: Tree; /** The view came with the browser. */ own: boolean }
 export type Choice = 'do' | 'always' | 'no';
 export interface Allowed { hash: string; view: string; name: string; space: string; short: string; at: string }
 type Open = (address: string) => Tree | null;
 
-const quoted = (s: string): string => `“${clip(plainly(s), 80)}”`;
+// A text of somebody else inside a sentence of the browser: between signs that no such text can have, with its address.
+const [OPEN, AT, SHUT] = ['\uE000', '\uE001', '\uE002'];
+const bare = (s: string): string => s.replace(/[\uE000-\uE002]/g, '').replace(/\p{Cc}/gu, ' ');
+const quoted = (s: string, address = ''): string => `${OPEN}${bare(clip(plainly(s), 80))}${AT}${bare(address)}${SHUT}`;
+/** The sentence as text. */
+const plain = (s: string): string => s.replace(/\uE000([^\uE001]*)\uE001[^\uE002]*\uE002/g, '“$1”');
+const pieces = (s: string): Piece[] => s.split(/(\uE000[^\uE002]*\uE002)/).filter(Boolean).map((x) => (x[0] === OPEN ? { text: x.slice(1, x.indexOf(AT)), theirs: true, ...(x.slice(x.indexOf(AT) + 1, -1) ? { address: x.slice(x.indexOf(AT) + 1, -1) } : {}) } : { text: x }));
+/** Enough of an address to tell two apart. */
+export const short = (a: string): string => (a.length > 26 ? `${a.slice(0, 14)}…${a.slice(-8)}` : a);
 const entries = (act: Tree): [string, Tree][] => (act[3][2]?.[3][0]?.[3] ?? []).map((e) => [String(e[3][0]?.[1] ?? ''), e[3][1] ?? n('VALUE')]);
 
 /** What a space is known by, whatever it is called here. */
@@ -35,20 +52,23 @@ export function say(action: Tree, open: Open): Said {
   const op = asAct(action)[3][0];
   const home = open('');
   const space = spaceOf(home);
-  const place = quoted((home && textOf(home, 'NAME')) ?? space);
+  const place = quoted((home && textOf(home, 'NAME')) ?? space, space);
   const atNode = home?.[0] === 'NODE';
-  if (!op || op[0] !== 'OP' || op[1] !== 'act') return { sentence: `This asks ${place} for something that has no name here: ${clip(String(op?.[1] ?? op?.[0] ?? 'nothing'), 60)}.`, short: String(op?.[1] ?? ''), name: `?.${String(op?.[1] ?? '')}`, space, each: 'nobody knows what it does' };
+  if (!op || op[0] !== 'OP' || op[1] !== 'act') {
+    const text = `This asks ${place} for something that has no name here: ${quoted(String(op?.[1] ?? op?.[0] ?? 'nothing'))}.`;
+    return { sentence: plain(text), parts: pieces(text), args: (op?.[3] ?? []).map((a, i) => ({ label: `argument ${i + 1}`, value: a[1] === null ? lines(a).join(' ') : String(a[1]) })), short: String(op?.[1] ?? ''), name: `?.${String(op?.[1] ?? '')}`, space, each: 'nobody knows what it does' };
+  }
   const [address, name] = [String(op[3][0]?.[1] ?? ''), String(op[3][1]?.[1] ?? '')];
   const at = open(address);
   const offer: Offered | undefined = at ? offered(at).find((a) => a.name === name) : undefined;
   const kind = offer?.kind || name;
   const of = (at && textOf(at, 'OF')) ?? address;
-  const thing = at ? (at[0] === 'RECORD' ? quoted(titleOf(at)) : quoted(textOf(at, 'LABEL') ?? textOf(at, 'NAME') ?? address)) : quoted(address);
+  const thing = at ? (at[0] === 'RECORD' ? quoted(titleOf(at), address) : quoted(textOf(at, 'LABEL') ?? textOf(at, 'NAME') ?? address, address)) : quoted(address);
   const label = (f: string) => offer?.params.find((p) => p.name === f)?.label ?? words(f).toLowerCase();
   const value = (f: string, v: Tree): string => {
     if (offer?.params.find((p) => p.name === f)?.secret) return 'a secret';
     const list = v[0] === 'LIST' ? v[3] : [v];
-    return list.map((x) => { const r = x[2] || offer?.params.find((p) => p.name === f)?.type === 'ref' ? open(String(x[1])) : null; return r ? quoted(titleOf(r)) : x[1] === null || x[1] === '' ? 'nothing' : quoted(shown(['', x[1], false, []])); }).join(', ') || 'nothing';
+    return list.map((x) => { const r = x[2] || offer?.params.find((p) => p.name === f)?.type === 'ref' ? open(String(x[1])) : null; return r ? quoted(titleOf(r), String(x[1])) : x[1] === null || x[1] === '' ? 'nothing' : quoted(shown(['', x[1], false, []])); }).join(', ') || 'nothing';
   };
   const given = entries(op);
   const has = given.map(([f, v]) => `${label(f)} ${value(f, v)}`).join(', ');
@@ -68,9 +88,16 @@ export function say(action: Tree, open: Open): Said {
       default: return offer ? [`This does “${offer.label}” with ${thing} ${atNode ? 'on' : 'in'} ${place}${has ? `, with ${has}` : ''}.`, offer.label.toLowerCase()] : [`This asks ${place} for “${clip(name, 40)}” with ${thing}. That is not offered there and will be refused.`, name];
     }
   };
-  const [sentence, short] = text();
-  const each = atNode ? 'it changes the node itself' : kind === 'delete' || name === 'delete' ? 'what is deleted is gone' : offer?.params.some((p) => p.secret) ? 'it takes a secret' : offer?.confirm ? 'the place wants it to be asked' : offer?.kind === 'rules' ? 'it changes the rules' : !offer && !['create', 'edit', 'update'].includes(name) ? 'it is not offered' : '';
-  return { sentence, short, name: `${kind === 'create' ? address : of}.${name}`, space, each };
+  const [said, short] = text();
+  // All of it, also what the sentence cuts: nobody says yes to what they were not shown.
+  const args = given.flatMap(([f, v]) => {
+    if (offer?.params.find((p) => p.name === f)?.secret) return [{ label: label(f), value: 'a secret' }];
+    const list = v[0] === 'LIST' ? v[3] : [v];
+    if (!list.length) return [{ label: label(f), value: 'nothing' }];
+    return list.map((x) => { const to = x[2] || offer?.params.find((p) => p.name === f)?.type === 'ref' ? String(x[1] ?? '') : ''; const r = to ? open(to) : null; return { label: label(f), value: r ? titleOf(r) : x[1] === null ? (x[3].length ? lines(x).join(' ') : 'nothing') : String(x[1]), ...(to ? { address: to } : {}) }; });
+  });
+  const each = atNode ? 'it changes the node itself' : kind === 'delete' || name === 'delete' ? 'what is deleted is gone' : offer?.params.some((p) => p.secret) ? 'it takes a secret' : offer?.confirm ? 'the place wants it to be asked' : offer?.kind === 'rules' ? 'it changes the rules' : !offer ? 'it is not offered' : !['create', 'add'].includes(kind) ? 'only adding something can be allowed for always' : !offer.undo ? 'what is added here can not be taken away again' : '';
+  return { sentence: plain(said), parts: pieces(said), args, short: plain(short), name: `${kind === 'create' ? address : of}.${name}`, space, each };
 }
 
 const KEEP = 'trusted-actions';
@@ -92,44 +119,79 @@ export class Trust {
   revoke(a: Allowed): void {
     this.save(this.list().filter((x) => !(x.hash === a.hash && x.name === a.name && x.space === a.space)));
   }
-  /** Whether an action of a view may go. Asks when nobody said "always" for just this. */
-  async may(view: string, label: string, raw: Tree, open: Open, ask: (q: Question) => Promise<Choice>): Promise<boolean> {
+  /** Whether an action of a view may go, and whether that was said once for always. Asks when nobody said so for just this. */
+  async may(view: string, label: string, raw: Tree, open: Open, ask: (q: Question) => Promise<Choice>): Promise<{ yes: boolean; always: boolean; said: Said }> {
     const it = say(raw, open);
     const hash = await (this.views.get(view)?.hash ?? '');
     const same = (a: Allowed) => a.hash === hash && a.name === it.name && a.space === it.space;
-    if (hash && !it.each && this.list().some(same)) return true;
-    const choice = await ask({ ...it, view, label, raw });
+    if (hash && !it.each && !this.own(view) && this.list().some(same)) return { yes: true, always: true, said: it };
+    const choice = await ask({ ...it, view, label, raw, own: this.own(view) });
     if (choice === 'always' && hash && !it.each) this.save([...this.list().filter((a) => !same(a)), { hash, view, name: it.name, space: it.space, short: it.short, at: new Date().toISOString() }]);
-    return choice !== 'no';
+    return { yes: choice !== 'no', always: false, said: it };
   }
 }
 
-/** The question, drawn by the browser over everything else. */
+/**
+ * The question, drawn by the browser in the top layer: over everything, and outside of every view. While it is open no
+ * view changes (`engine.ts` holds them), so that nothing can come up over it.
+ */
 export function askPerson(q: Question): Promise<Choice> {
   const box = document.createElement('dialog');
   box.className = 'trust';
-  const add = (tag: string, text: string, cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; box.append(e); return e; };
-  add('p', q.sentence, 'sentence');
-  add('p', q.label ? `The button of the view says: “${clip(q.label, 60)}”` : 'The view did this without a press on a button.', 'says');
-  if (q.each) add('p', `This is asked each time: ${q.each}.`, 'says');
-  const raw = document.createElement('details');
-  raw.innerHTML = '<summary>The action as it is</summary><pre></pre>';
+  box.setAttribute('aria-label', 'Coasys Browser asks');
+  const make = (tag: string, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
+  const add = (tag: string, text = '', cls = '') => { const e = make(tag, text, cls); box.append(e); return e; };
+  add('p', 'Coasys Browser asks · not the view', 'who');
+  const sentence = add('p', '', 'sentence');
+  for (const p of q.parts) {
+    sentence.append(p.theirs ? make('q', p.text) : p.text);
+    if (p.address) { const a = make('code', short(p.address)); a.title = p.address; sentence.append(' ', a); }
+  }
+  if (q.args.length) {
+    const list = add('dl', '', 'args');
+    for (const a of q.args) {
+      const value = make('dd');
+      value.append(make('q', a.value));
+      if (a.address) { const c = make('code', short(a.address)); c.title = a.address; value.append(' ', c); }
+      list.append(make('dt', a.label), value);
+    }
+  }
+  if (q.parts.some((p) => p.theirs) || q.args.length) { const e = add('p', '', 'says'); e.append(make('q', 'Marked like this'), ' is text somebody wrote. It is not from the browser.'); }
+  add('p', q.own ? 'This place wants it to be asked.' : q.label ? `The button of the view says: “${clip(q.label, 60)}”. The view is not trusted: what it really does stands above.` : 'The view did this without a press on a button.', 'says');
+  const raw = make('details') as HTMLDetailsElement;
+  raw.innerHTML = '<summary>Show the raw action</summary><pre></pre>';
   raw.querySelector('pre')!.textContent = lines(q.raw).join('\n');
   box.append(raw);
-  const row = document.createElement('div');
-  row.className = 'end';
-  box.append(row);
+  const row = add('div', '', 'end');
+  if (!q.own) add('p', q.each ? `This is asked each time: ${q.each}.` : `“Always” is only for “${q.short}” in this place, on this device. Each time you see it and can undo it. A view that changed asks again. Take it back under About.`, 'says');
   document.body.append(box);
   return new Promise((done) => {
     const end = (c: Choice) => (box.remove(), done(c));
-    const button = (text: string, c: Choice, name: string) => { const b = document.createElement('button'); b.type = 'button'; b.name = name; b.textContent = text; b.onclick = () => end(c); row.append(b); return b; };
-    const no = button('No', 'no', 'no');
-    if (!q.each) button('Always for this view', 'always', 'always');
+    const button = (text: string, c: Choice, name: string) => { const b = document.createElement('button'); b.type = 'button'; b.name = name; b.textContent = text; b.onclick = (e) => e.isTrusted && end(c); row.append(b); return b; };
     button('Do it', 'do', 'do');
+    if (!q.each && !q.own) button('Always for this view', 'always', 'always');
+    const no = button('No', 'no', 'no');
     box.addEventListener('cancel', () => end('no'));
     box.showModal();
     no.focus();
   });
+}
+
+/** What a view did without a question, because that was allowed once: one line, and a way back. */
+export function tellRun(said: Said, undo: () => Promise<string>): void {
+  document.querySelectorAll('.ran').forEach((e) => e.remove());
+  const line = document.createElement('div');
+  line.className = 'ran';
+  line.setAttribute('role', 'status');
+  const text = document.createElement('span');
+  text.textContent = said.short.replace(/^add/, 'Added');
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = 'Undo';
+  b.onclick = () => { b.remove(); void undo().then((how) => { text.textContent = how; setTimeout(() => line.remove(), 4000); }); };
+  line.append(text, ' · ', b);
+  document.body.append(line);
+  setTimeout(() => b.isConnected && line.remove(), 12_000);
 }
 /** A tree as somebody reads it. */
 export const lines = (t: Tree, deep = 0): string[] => [`${'  '.repeat(deep)}${t[0]}${t[1] === null ? '' : ` ${t[2] ? `<${t[1]}>` : JSON.stringify(t[1])}`}`, ...t[3].flatMap((c) => lines(c, deep + 1))];

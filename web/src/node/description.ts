@@ -26,6 +26,8 @@ export interface ActionMeta {
   nest?: string;
   /** Fields that name one of another list of the node. */
   lists?: Record<string, string>;
+  /** Only the browser's own pages may ask for it, never a view: why, in one word (`vocab.rs`, GUARD). */
+  guard?: string;
   /** It is shown, and asked about, and not sent: why. */
   held?: string;
   /** The field of the thing without which it can not be done, and what to say then. */

@@ -51,7 +51,8 @@
      "method": "perspective.remove",
      "label": "Remove",
      "kind": "delete",
-     "confirm": "Remove “{title}” from this node? Its data here is deleted."
+     "confirm": "Remove “{title}” from this node? Its data here is deleted.",
+     "guard": "space"
     }
    },
    "fields": {
@@ -118,7 +119,8 @@
      "method": "language.remove",
      "label": "Remove",
      "kind": "delete",
-     "confirm": "Remove the language “{title}” from this node?"
+     "confirm": "Remove the language “{title}” from this node?",
+     "guard": "install"
     }
    },
    "fields": {
@@ -167,7 +169,8 @@
      "method": "agent.removeApp",
      "label": "Take its access away",
      "kind": "delete",
-     "confirm": "Take the access of “{title}” away? It is signed out at once."
+     "confirm": "Take the access of “{title}” away? It is signed out at once.",
+     "guard": "rights"
     }
    },
    "fields": {
@@ -294,7 +297,8 @@
      "labels": {
       "baseUrl": "Address",
       "apiKey": "Key"
-     }
+     },
+     "guard": "secret"
     }
    },
    "item": {
@@ -427,7 +431,8 @@
      "secret": [
       "passphrase"
      ],
-     "confirm": "Lock this node? Nothing can be read or written until it is unlocked."
+     "confirm": "Lock this node? Nothing can be read or written until it is unlocked.",
+     "guard": "secret"
     },
     "unlock": {
      "method": "agent.unlock",
@@ -435,7 +440,8 @@
      "kind": "start",
      "secret": [
       "passphrase"
-     ]
+     ],
+     "guard": "secret"
     }
    },
    "fields": {
@@ -496,7 +502,8 @@
       "set": "set",
       "unset": "unset",
       "hint": "Takes effect when the node starts again"
-     }
+     },
+     "guard": "rights"
     }
    },
    "fields": {
@@ -937,21 +944,24 @@
      "held": "This browser shows it and does not send it",
      "labels": {
       "amountHOT": "Amount in HOT"
-     }
+     },
+     "guard": "pay"
     },
     "prices": {
      "method": "runtime.setHostRates",
      "label": "Change the prices",
      "kind": "start",
      "confirm": "Change what your guests pay from now on?",
-     "held": "This browser shows it and does not send it"
+     "held": "This browser shows it and does not send it",
+     "guard": "pay"
     },
     "free": {
      "method": "runtime.setFreeHostingEnabled",
      "label": "Free for everybody",
      "kind": "start",
      "confirm": "Change whether guests pay?",
-     "held": "This browser shows it and does not send it"
+     "held": "This browser shows it and does not send it",
+     "guard": "pay"
     }
    },
    "fields": {
@@ -1027,35 +1037,40 @@
      "labels": {
       "recipient": "To whom",
       "amount": "Amount in HOT"
-     }
+     },
+     "guard": "pay"
     },
     "accept": {
      "method": "runtime.unytCommit",
      "label": "Accept a payment",
      "kind": "start",
      "confirm": "Accept this payment into your ledger?",
-     "held": "This browser shows it and does not send it"
+     "held": "This browser shows it and does not send it",
+     "guard": "pay"
     },
     "join": {
      "method": "runtime.unytJoin",
      "label": "Join the network",
      "kind": "start",
      "confirm": "Join the payment network with this proof?",
-     "held": "This browser shows it and does not send it"
+     "held": "This browser shows it and does not send it",
+     "guard": "pay"
     },
     "reset": {
      "method": "runtime.unytReset",
      "label": "Begin again",
      "kind": "delete",
      "confirm": "Throw the wallet of this node away and begin again? What is in it is lost.",
-     "held": "This browser shows it and does not send it"
+     "held": "This browser shows it and does not send it",
+     "guard": "pay"
     },
     "reinstall": {
      "method": "runtime.unytReinstallDna",
      "label": "Install again",
      "kind": "start",
      "confirm": "Install the payment program again?",
-     "held": "This browser shows it and does not send it"
+     "held": "This browser shows it and does not send it",
+     "guard": "pay"
     }
    },
    "fields": {

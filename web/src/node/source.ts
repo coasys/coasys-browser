@@ -321,7 +321,7 @@ export class NodeSource implements PageSource {
     if (this.opt.all && row && noun.meta.owner) {
       const have = new Set(listed.map(([, a]) => a.method));
       for (const [method, m] of Object.entries(MAP.methods))
-        if (!m.read && !have.has(method) && m.guard.kind === 'Owns' && m.guard.owner === noun.meta.owner) listed.push([method, { method, label: words(method.split('.')[1]), kind: 'start' }]);
+        if (!m.read && !have.has(method) && m.guard.kind === 'Owns' && m.guard.owner === noun.meta.owner) listed.push([method, { method, label: words(method.split('.')[1]), kind: 'start', guard: 'rights' }]);
     }
     return listed.map(([name, meta]) => {
       const method = MAP.methods[meta.method];
@@ -376,6 +376,7 @@ export class NodeSource implements PageSource {
       const action = n('ACTION', null, ...head, n('PARAMS', null, ...params));
       if (o.meta.confirm) action[3].push(n('CONFIRM', o.meta.confirm.replace('{title}', title)));
       if (o.method?.long) action[3].push(n('LONG'));
+      if (o.meta.guard) action[3].push(n('GUARD', o.meta.guard));
       if (o.meta.held) action[3].push(n('HELD', o.meta.held));
       tree[3].push(action);
     }

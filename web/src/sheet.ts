@@ -128,8 +128,11 @@ export class Sheet {
     this.view = undefined;
     const out: Node[] = [el('h1', '', d.kind === 'GROUP' ? d.label : d.name)];
     if (d.whatFor) out.push(el('p', '', `${d.whatFor}.`.replace(/\.\.$/, '.')));
+    // The views for things of a node are those that came with this browser, and only for one's own node.
+    const foreign = this.world.foreign(source);
+    if (foreign) out.push(el('p', 'note', 'This is not your node: it can only be read here.'));
     const why = waiting(tree);
-    const view = name ? this.host.view(name) : undefined;
+    const view = name && !foreign ? this.host.view(name) : undefined;
     const records = tree[3].filter((r) => r[0] === 'RECORD');
     if (view && records.length) {
       const b = el('button', 'link', this.plain.has(name) ? 'As its own view' : 'As a plain list');

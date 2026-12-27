@@ -15,6 +15,26 @@ const STYLED = /^(bg|background|border|mask|cursor|filter|backdrop|list-?style|c
 const STYLES = /^(styles?|\w+(Styles?|Props))$/;
 const SCHEMES = new Set(['http:', 'https:', 'blob:', 'mailto:']);
 
+/** Text a component shows and never follows: in these a word before a colon is only a word. */
+const TEXTS = new Set(['label', 'text', 'value', 'placeholder', 'hint', 'title', 'name', 'content', 'alt', 'heading', 'description', 'message', 'hash']);
+/** An address that would run or load something, whatever the name says it is for. */
+const RUNS = /^(javascript|vbscript|livescript|mocha):|^(file|filesystem):\/|^blob:(https?|null)|^data:([\w.+-]+\/[\w.+-]+|)[;,]/i;
+/**
+ * Where a view may stand: in its own frame, and nowhere over the browser. `fixed` is of the window, a place in the pile of
+ * layers would be over what the browser draws, and a pointer can be drawn to look like something else.
+ */
+const CURSORS = /^(auto|default|pointer|grab|grabbing|text|wait|progress|help|move|crosshair|not-allowed|copy|zoom-in|zoom-out|(col|row|[nsew]{1,2}|nesw|nwse|ew|ns)-resize)$/;
+export function placed(name: string, value: unknown): boolean {
+  const key = name.replace(/-/g, '').toLowerCase();
+  const text = String(value ?? '').replace(/!important/i, '').trim().toLowerCase();
+  if (key === 'position' || key === 'pos') return text !== 'fixed' && !text.includes('(');
+  if (key === 'zindex' || key === 'z') return text === '' || text === 'auto' || (/^\d+$/.test(text) && Number(text) <= 10);
+  if (key === 'cursor') return text === '' || CURSORS.test(text);
+  return !['popover', 'popovertarget', 'inert', 'viewtransitionname', 'anchorname', 'positionanchor'].includes(key);
+}
+/** The same for a style written as one text. */
+const placedAll = (style: string): boolean => !/\\|\/\*/.test(style) && style.split(';').every((d) => { const cut = d.indexOf(':'); return cut < 0 || placed(d.slice(0, cut).trim(), d.slice(cut + 1)); });
+
 /** Read as the browser reads it, which leaves out tabs and line ends before it looks for the scheme. */
 export function safeAddress(text: string, base = location.href): boolean {
   let url: URL;
@@ -65,11 +85,12 @@ export const barred = (name: string, value: unknown): boolean => NEVER.has(name.
 /** The value of a name as it may be set, or undefined when it may not. Handlers are functions by now, made by the host. */
 export function safe(name: string, value: unknown, base?: string, styled = false): unknown {
   const key = name.toLowerCase();
-  if (barred(name, value)) return undefined;
+  if (barred(name, value) || !placed(name, value)) return undefined;
   styled ||= STYLES.test(name);
   if (typeof value === 'string') {
-    if (styled || STYLED.test(key)) return safeStyle(value, base) ? value : undefined;
-    if (!ADDRESS.has(key)) return value;
+    if (styled || STYLED.test(key)) return safeStyle(value, base) && (!STYLES.test(name) || placedAll(value)) ? value : undefined;
+    // A component of We may have an address under any name.
+    if (!ADDRESS.has(key)) return !TEXTS.has(key) && RUNS.test(value.replace(/[\0-\x20]/g, '')) && !safeAddress(value, base) ? undefined : value;
     const all = key === 'srcset' ? picturesIn(value) : [value];
     return all.every((a) => safeAddress(a, base)) ? value : undefined;
   }

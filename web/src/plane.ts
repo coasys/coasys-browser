@@ -18,8 +18,10 @@ export interface Link {
   /** Centre of the child, from the parent's centre, in parent diameters (-0.5 .. 0.5). */
   x: number;
   y: number;
-  /** Diameter of the child in parent diameters. */
+  /** Diameter, or width, of the child in parent diameters. */
   d: number;
+  /** How high it is for its width, when it is no circle. */
+  r?: number;
 }
 
 /** What is written on a circle, and how it looks. `tone` is what can be done with it, `look` what it is. */
@@ -35,8 +37,24 @@ export interface Label {
   faces?: { name: string; hue: number; picture?: string }[];
   /** Something goes on in it now. */
   glow?: boolean;
-  /** So many things belong to it, and whether they stand beside it on this level. */
-  kids?: { n: number; beside: boolean };
+  /** So many things belong to it (when that is known), whether they stand beside it on this level, and how many of them had no room there. */
+  kids?: { n?: number; beside: boolean; more: number };
+  /** What it is drawn as. */
+  form?: 'card' | 'disc' | 'field';
+  /** Its kind as a word and as a shape, how far it is, who made it and when, and its next text. */
+  word?: string;
+  shape?: number;
+  state?: string;
+  by?: { name: string; hue: number; picture?: string };
+  when?: string;
+  body?: string;
+  /** What a place is to me, in a word or two. */
+  line?: string;
+  /** It came since I was here; it has no place yet; somebody put it where it is; what just happened to it. */
+  fresh?: boolean;
+  waits?: boolean;
+  pinned?: boolean;
+  said?: string;
 }
 /** The other side of a card. */
 export interface Back { who: string; did: string; when: string; address: string; signed: string; tone: string; kind: string }

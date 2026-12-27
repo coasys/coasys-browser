@@ -11,7 +11,7 @@ import { type PageSource, part, textOf, type Tree } from './tree';
 import init, { Engine } from './wasm/engine_wasm.js';
 
 export { page, part, textOf } from './tree';
-import { askPerson, lastOf, say as sayIt, Trust } from './trust';
+import { askPerson, lastOf, type Question, say as sayIt, tellRun, Trust } from './trust';
 
 export type { PageSource, Tree } from './tree';
 
@@ -84,6 +84,14 @@ export function hold(on: boolean): void {
   if (!on && due.length) requestAnimationFrame(next);
 }
 
+/** One question at a time, and no view changes while it is open. */
+let line: Promise<unknown> = Promise.resolve();
+const asking = (q: Question) => {
+  const answer = line.then(async () => { hold(true); try { return await askPerson(q); } finally { hold(false); } });
+  line = answer.catch(() => {});
+  return answer;
+};
+
 interface EffectJson { call: number; profile: string; name: string; args: unknown[] }
 
 export class Session {
@@ -103,17 +111,26 @@ export class Session {
   private left?: () => void;
 
   constructor(readonly view: string, readonly source: string, host: string, path: string, private calls: Record<string, (...args: any[]) => unknown> = {}) {
-    this.id = engine.mount(view, source, host, path, trust.own(view) ? undefined : (action: string) => this.ask(JSON.parse(action) as Tree));
+    this.id = engine.mount(view, source, host, path, (action: string) => this.ask(JSON.parse(action) as Tree));
   }
   private asked = 0;
-  /** An action of a view that is not trusted. It gets a ticket now, and the answer when the person has said yes and it is done. */
+  /**
+   * An action of a view. One that came with the browser sends it, unless the place wants it to be asked. Any other gets
+   * a ticket now, and the answer when the person has said yes and it is done.
+   */
   private ask(raw: Tree): string {
+    if (trust.own(this.view) && !confirmFor(asAct(raw), (address) => open(this.source, address))) return JSON.stringify(act(this.source, raw));
     const ticket = `asked-${++this.asked}`;
     const label = performance.now() - pressed.at < 1500 ? pressed.text : '';
     const at = (address: string) => open(this.source, address);
-    void trust.may(this.view, label, raw, at, askPerson).then(async (yes) => {
+    void trust.may(this.view, label, raw, at, asking).then(async ({ yes, always, said }) => {
       const answer = yes ? act(this.source, raw) : (['REFUSAL', null, false, [['KIND', 'cancelled', false, []], ['WHAT', 'Not sent', false, []]]] as Tree);
-      engine.tell(this.id, JSON.stringify(lastOf(ticket, await answerTo(this.source, answer))));
+      const how = await answerTo(this.source, answer);
+      engine.tell(this.id, JSON.stringify(lastOf(ticket, how)));
+      if (always && how?.state === 'done') tellRun(said, async () => {
+        const gone = await answerTo(this.source, send(this.source, String(answer[1]), 'delete', {}));
+        return gone?.state === 'done' ? 'Taken away again' : `Still there: ${gone?.text ?? 'no answer'}`;
+      });
       pokeAll(this.source);
       this.flush();
     });

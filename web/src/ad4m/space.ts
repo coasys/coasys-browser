@@ -236,7 +236,7 @@ export class Ad4mSpace implements PageSource {
         this.log.push({ address });
       });
     }
-    return had?.list.length ? [n('PLACES', null, ...had.list.map((p) => n('PLACE', null, n('NODE', this.nameAt(p.node)), n('X', p.x), n('Y', p.y))))] : [];
+    return had?.list.length ? [n('PLACES', null, ...had.list.map((p) => n('PLACE', null, n('NODE', this.nameAt(p.node)), n('X', p.x), n('Y', p.y), n('BY', p.by), n('AT', p.at))))] : [];
   }
   /** A group has no address of its own in a space: what stands for it is the address of its class. */
   private nameAt = (node: string): string => [...this.groups!.values()].find((g) => g.shape.cls === node)?.name ?? node;
@@ -342,7 +342,7 @@ export class Ad4mSpace implements PageSource {
   private move(level: string, node: string, x: number, y: number): void {
     const list = this.places.get(level)?.list ?? [];
     const had = list.find((p) => p.node === node);
-    this.places.set(level, { list: had ? list.map((p) => (p === had ? { ...p, x, y } : p)) : list, stale: false });
+    this.places.set(level, { list: had ? list.map((p) => (p === had ? { ...p, x, y, by: this.reader.me, at: new Date().toISOString() } : p)) : list, stale: false });
   }
   /** A run is begun with its first step. Whether a step is taken or waits for others the executor works out. */
   private async step(id: string, offer: Tree): Promise<unknown> {

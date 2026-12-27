@@ -123,12 +123,16 @@ export class Offers {
       return tree;
     });
   }
+  /** What is made can be taken away again, by who may do that. */
+  private get undo(): Tree[] {
+    return this.rights.delete ? [n('UNDO', 'delete')] : [];
+  }
   private action(name: string, kind: string, label: string, ...more: Tree[]): Tree {
     return n('ACTION', null, n('NAME', name), n('KIND', kind), n('LABEL', label), ...more);
   }
   private adds(on: string | undefined, id: string): Tree[] {
     return (this.rights.create ? (this.ties.get(on) ?? []) : []).map((t) =>
-      this.action(t.name, 'add', `New ${this.called(t.of)}`, n('OF', t.of), n('INTO', intoOf(t, id)), ...(t.held ? [n('FIELD', t.field.name!)] : []), ...t.shape.parents.map((i) => n('IS', i)), n('PARAMS', null, ...this.params(t.shape, t.held ? undefined : t.field))),
+      this.action(t.name, 'add', `New ${this.called(t.of)}`, n('OF', t.of), n('INTO', intoOf(t, id)), ...this.undo, ...(t.held ? [n('FIELD', t.field.name!)] : []), ...t.shape.parents.map((i) => n('IS', i)), n('PARAMS', null, ...this.params(t.shape, t.held ? undefined : t.field))),
     );
   }
 
@@ -139,9 +143,9 @@ export class Offers {
     return ['CAN', at, true, [...actions, ...this.known.map((i) => n('KNOWS', i)), ...this.carries.map((c) => n('CARRIES', c))]];
   }
   space = (): Tree => this.can('', this.adds(undefined, SELF));
-  group = (name: string): Tree => this.can(name, this.creates(name) ? [this.action('create', 'create', `New ${this.called(name)}`, n('PARAMS', null, ...this.params(this.shapes.get(name)!)))] : []);
+  group = (name: string): Tree => this.can(name, this.creates(name) ? [this.action('create', 'create', `New ${this.called(name)}`, ...this.undo, n('PARAMS', null, ...this.params(this.shapes.get(name)!)))] : []);
   /** The records tied to one node are a group too: what is new there is tied to that node. */
-  into = (tie: Tie, id: string): Tree => this.can(intoOf(tie, id), !this.rights.create ? [] : [this.action('create', 'create', `New ${this.called(tie.of)}`, n('PARAMS', null, ...this.params(tie.shape, tie.held ? undefined : tie.field)))]);
+  into = (tie: Tie, id: string): Tree => this.can(intoOf(tie, id), !this.rights.create ? [] : [this.action('create', 'create', `New ${this.called(tie.of)}`, ...this.undo, n('PARAMS', null, ...this.params(tie.shape, tie.held ? undefined : tie.field)))]);
   creates = (name: string): boolean => this.rights.create && this.shapes.get(name)!.properties.some(isWritable);
   /** The steps a record can take from where it is, one action each: `<flow>.<step>`. A step that needs more people is a vote. */
   private steps(name: string, runs: Run[], me?: string): Tree[] {

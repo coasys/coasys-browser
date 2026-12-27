@@ -5,7 +5,7 @@
 import { node, part, textOf, type Tree } from './tree';
 
 export interface Param { name: string; label: string; type: string; required: boolean; many: boolean; secret: boolean; hint: string; of: string; /** What the field means outside this shape. */ anchor: string; options: { value: string; label: string }[] }
-export interface Offered { name: string; label: string; kind: string; params: Param[]; confirm: string; /** It is shown and asked about, and not sent: why. */ held: string; long: boolean; into: string; field: string; is: string[]; /** What the host copies instead of sending something. */ copy: string; hint: string; /** The kind of thing it makes. */ of: string; /** So many people have to say so, and so many have. */ needs: number; have: number }
+export interface Offered { name: string; label: string; kind: string; params: Param[]; confirm: string; /** It is shown and asked about, and not sent: why. */ held: string; long: boolean; into: string; field: string; is: string[]; /** What the host copies instead of sending something. */ copy: string; hint: string; /** The kind of thing it makes. */ of: string; /** No view may ask for it: why, in a word. */ guard: string; /** The action of the new thing that takes it away again. */ undo: string; /** So many people have to say so, and so many have. */ needs: number; have: number }
 export interface Shut { name: string; label: string; why: string }
 /** `unknown`: the line broke before the answer came. */
 export interface Went { label: string; state: 'sending' | 'done' | 'refused' | 'unknown'; text: string }
@@ -19,6 +19,8 @@ export function offered(node: Tree): Offered[] {
       kind: textOf(a, 'KIND') ?? '',
       confirm: textOf(a, 'CONFIRM') ?? '',
       held: textOf(a, 'HELD') ?? '',
+      guard: textOf(a, 'GUARD') ?? (a[3].some((c) => c[0] === 'GUARD') ? 'own' : ''),
+      undo: textOf(a, 'UNDO') ?? '',
       long: Boolean(part(a, 'LONG')),
       copy: textOf(a, 'COPY') ?? '',
       hint: textOf(a, 'HINT') ?? '',
@@ -43,6 +45,8 @@ export function offered(node: Tree): Offered[] {
     }));
 }
 
+/** What the engine refuses to every view (`guard.rs`): a view does not show it as something to press. */
+export const guarded = (a: Offered): boolean => Boolean(a.guard) || a.params.some((p) => p.secret);
 export function shut(node: Tree): Shut[] {
   return (part(node, 'CAN')?.[3] ?? [])
     .filter((a) => a[0] === 'CLOSED')

@@ -2,7 +2,7 @@
  * Beside a place, on the right: its own fields, each written where it stands, and who keeps the rules. Made from what
  * the place says it is. The same rows are the page of the node: `rows` draws them wherever they are needed.
  */
-import { MODES } from './arrange';
+import { SHOWN } from './arrange';
 import type { About, Levels } from './levels';
 import type { Plane } from './plane';
 import type { Trust } from './trust';
@@ -93,9 +93,8 @@ export function arranging(world: Levels, plane: Plane): HTMLElement[] {
     }
     box.append(r);
   };
-  row('How things stand', MODES.map((m) => ({ label: m, on: it.mode === m, pick: () => world.setArrange(id, { MODE: m }) })));
+  row('How things stand', SHOWN.map((m) => ({ label: m, on: it.mode === m, pick: () => world.setArrange(id, { MODE: m }) })));
   if (it.follows) row('What belongs to a thing', [0, 1, 2, 3].map((d) => ({ label: d ? `${d} deep` : 'inside', on: it.depth === d, pick: () => world.setArrange(id, { DEPTH: d }) })));
-  row('At once', [18, 40, 100].map((r) => ({ label: String(r), on: it.room === r, pick: () => world.setArrange(id, { ROOM: r }) })));
   row('For', it.can ? [{ label: 'everybody', on: !it.only, pick: () => world.setOnly(id, false) }, { label: 'only me', on: it.only, pick: () => world.setOnly(id, true) }] : [{ label: 'only me', on: true, pick: () => {} }]);
   if (!it.can) box.append(el('span', 'for', 'This place has no way to keep where things stand. It is kept on this device.'));
   row('', [{ label: 'Tidy up', on: false, pick: () => world.tidy(id) }, ...(it.undo ? [{ label: 'Undo', on: false, pick: () => world.untidy(id) }] : [])]);

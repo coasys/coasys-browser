@@ -1027,7 +1027,8 @@ impl Session {
                     if self.sent.borrow().iter().any(|s| s.action == text) {
                         continue;
                     }
-                    let answer = self.source.act(&what);
+                    // Some things no view may ask for: that is said here, before anybody else hears of it.
+                    let answer = crate::guard::refused(&*self.source, &what).unwrap_or_else(|| self.source.act(&what));
                     let id = answer.value.as_ref().and_then(Val::text).unwrap_or_default().to_string();
                     match ticket_of(&answer).filter(|_| answer.symbol == RECEIPT) {
                         Some(ticket) => self.sent.borrow_mut().push(Sent { ticket, action: text, id, after: after.clone(), scope: scope.clone() }),

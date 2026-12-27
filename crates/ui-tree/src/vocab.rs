@@ -179,10 +179,12 @@ pub mod data {
     /// Of a record: where it stands in a flow, `RUN ( FLOW Delivery, STATE doing, VOTE ( TO done, BY <did> ) )`.
     pub const RUN: &str = "RUN";
     /// Of a level: how it is arranged and where things stand on it that somebody moved, for all:
-    /// `PLACES ( ARRANGE ( MODE tree ), PLACE ( NODE <a>, X 0.2, Y -0.1 ) )`. X and Y go from the middle, and the
-    /// level is 1 across. Changed by the actions `place` and `arrange` of its CAN; without them it can only be mine.
+    /// `PLACES ( ARRANGE ( MODE tree ), PLACE ( NODE <a>, X 0.2, Y -0.1 ) )`. X and Y go from the middle, as parts
+    /// of the level's width and height: never pixels. `PLACE ( NODE <b>, BESIDE <a>, ANGLE 1.57, FAR 2 )` stands beside another
+    /// thing, so many of its half widths away. `BY` and `AT` say whose word it was and when: the latest counts. Changed by the actions `place` and `arrange` of its CAN; without them it can only be mine.
     pub const PLACES: &str = "PLACES";
     pub const PLACE: &str = "PLACE";
+    pub const BESIDE: &str = "BESIDE";
     pub const ARRANGE: &str = "ARRANGE";
     pub const VOTE: &str = "VOTE";
     /// Of a record: whether its signature was checked by the source, `valid`, `invalid` or `unknown`. Without
@@ -226,6 +228,14 @@ pub mod data {
     pub const COPY: &str = "COPY";
     // Actions and answers
     pub const ACTION: &str = "ACTION";
+    pub const LABEL: &str = "LABEL";
+    pub const PARAMS: &str = "PARAMS";
+    pub const SECRET: &str = "SECRET";
+    /// Of an action: no view may ask for it, only the browser's own pages. The word says why: `pay`, `wallet`, `export`,
+    /// `sign`, `secret`, `rights`, `rules`, `space`, `install` or `consent`. The engine refuses it to views.
+    pub const GUARD: &str = "GUARD";
+    /// Of an action that makes something: the action of the new thing that takes it away again.
+    pub const UNDO: &str = "UNDO";
     pub const EMIT: &str = "EMIT";
     pub const CREATE: &str = "CREATE";
     pub const UPDATE: &str = "UPDATE";

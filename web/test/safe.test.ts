@@ -48,3 +48,21 @@ test('a style asks for no address that is not one for a picture', () => {
 test('a word of data that is an address after all', () => {
   assert.deepEqual(safe('items', [{ action: 'java\tscript:x', data: 'data:text/html,x', label: 'A' }, { action: 'topic:edit', data: 'any: thing', ref: 'topic-1' }], HERE), [{ label: 'A' }, { action: 'topic:edit', data: 'any: thing', ref: 'topic-1' }]);
 });
+
+test('a view stands in its own frame, and nowhere over the browser', () => {
+  for (const [name, bad] of [['position', 'fixed'], ['position', ' FIXED !important'], ['zIndex', 9999], ['z-index', '2147483647'], ['zIndex', 'var(--x)'], ['cursor', 'none'], ['cursor', 'url(https://a.org/x), auto'], ['popover', 'manual'], ['cursor', 'var(--c)']] as const) {
+    assert.equal(safe(name, bad, HERE), undefined, `${name} ${bad}`);
+    assert.deepEqual(safe('styles', { [name]: bad, color: 'red' }, HERE), { color: 'red' }, `${name} ${bad} in styles`);
+  }
+  for (const [name, good] of [['position', 'relative'], ['position', 'sticky'], ['zIndex', 2], ['zIndex', 'auto'], ['cursor', 'pointer'], ['cursor', 'ns-resize']] as const) assert.equal(safe(name, good, HERE), good);
+  for (const bad of ['color: red; position: fixed', 'POSITION:fixed', 'z-index: 99', 'position: fi\\78 ed', 'pos/**/ition: fixed']) assert.equal(safe('style', bad, HERE), undefined, bad);
+  assert.equal(safe('style', 'color: red; position: absolute', HERE), 'color: red; position: absolute');
+});
+
+test('an address under any name of a component is looked at; words with a colon stay words', () => {
+  for (const name of ['avatar', 'icon', 'logo', 'cover', 'link', 'to', 'uri', 'picture']) {
+    for (const bad of ['javascript:alert(1)', 'java\tscript:x', 'data:text/html,<b>', 'data:,x', 'file:///etc/passwd', 'vbscript:x']) assert.equal(safe(name, bad, HERE), undefined, `${name} ${bad}`);
+    for (const good of ['https://a.org/x.png', 'data:image/png;base64,AA', 'star', 'topic:edit', 'ad4m://self', 'data: five rows', 'file: the plan']) assert.equal(safe(name, good, HERE), good, `${name} ${good}`);
+  }
+  assert.deepEqual(safe('menu', [{ to: 'javascript:x', label: 'javascript: the good parts' }], HERE), [{ label: 'javascript: the good parts' }]);
+});

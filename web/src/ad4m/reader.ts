@@ -11,9 +11,6 @@ const READS = new Set([
   // The reads of this source.
   'agent.get', 'perspective.all', 'perspective.shapes', 'perspective.modelQuery', 'perspective.subjectClassesOf',
 ]);
-/** Asking for a token, before there is one. Changes nothing in any space. */
-const PAIRING = new Set([...READS, 'agent.requestCapability', 'agent.generateJwt']);
-
 /** How often each message went out, and every one that was stopped: for the check and the costs. */
 export const traffic = { sent: {} as Record<string, number>, stopped: [] as string[] };
 
@@ -84,6 +81,8 @@ export interface Reader {
   watch(uuid: string, seen: (link: LinkSeen) => void): () => void;
   /** Changes may have been missed: the connection was lost and is back. */
   onGap(missed: () => void): void;
+  /** The session was renewed: the next line opens with this token. */
+  renew(token: string): void;
   close(): void;
 }
 
@@ -155,37 +154,7 @@ export async function connect(url: string, token: string): Promise<Reader> {
       return () => stop.forEach((f) => f());
     },
     onGap: (missed) => void gaps.add(missed),
+    renew: (token) => ad4m.setToken(token),
     close: () => ad4m.close(),
   };
-}
-
-const may = (domain: string, can: string[]) => ({ with: { domain, pointers: ['*'] }, can });
-/** Ask the executor's owner for a token that can only read. `finish` takes the code the owner is shown. */
-export async function askForAccess(url: string): Promise<{ finish(code: string): Promise<string>; cancel(): void }> {
-  const ad4m = client(url, undefined, PAIRING);
-  const late = new Promise<never>((_, no) => setTimeout(() => no(new Error(`No answer from ${url}`)), 8000));
-  try {
-    const request = await Promise.race([
-      ad4m.agent.requestCapability({
-        appName: 'Coasys Browser',
-        appDesc: 'Shows your perspectives and neighbourhoods. Reads only.',
-        appDomain: 'browser.coasys.org',
-        capabilities: [may('agent', ['READ']), may('perspective', ['READ', 'SUBSCRIBE'])],
-      }),
-      late,
-    ]);
-    return {
-      finish: async (code) => {
-        const token = await ad4m.agent.generateJwt(request, code);
-        ad4m.close();
-        return token;
-      },
-      cancel: () => ad4m.close(),
-    };
-  } catch (e) {
-    ad4m.close();
-    throw e;
-  } finally {
-    late.catch(() => {});
-  }
 }

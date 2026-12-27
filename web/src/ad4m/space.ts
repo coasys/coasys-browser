@@ -68,6 +68,9 @@ export class Ad4mSpace implements PageSource {
   get address(): string {
     return this.handle.sharedUrl ?? `ad4m://perspective/${this.handle.uuid}`;
   }
+  get kind(): string {
+    return this.handle.sharedUrl ? 'Neighbourhood' : 'Perspective';
+  }
   /** The names of its shapes, as far as they are known. */
   shapeNames(): Set<string> {
     return new Set(this.groups?.keys());

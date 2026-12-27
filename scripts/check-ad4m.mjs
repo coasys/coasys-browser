@@ -195,26 +195,19 @@ await page.locator('.ad4m .open').click();
 await page.getByText('Disconnect', { exact: true }).click();
 ok('disconnecting leaves the test data', await until(() => window.browser.world.links('home').length === 6 && window.browser.plane.current === 'home'));
 
-// ---- asking for access: the owner allows it elsewhere, and says the code ----
-const asked = new Promise((r) => other.on('exception-occurred', (e) => r(JSON.parse(e.exception.addon ?? 'null'))));
-await page.locator('.ad4m input[name=url]').fill('http://192.168.1.5:12000');
-await page.getByText('Ask for read access').click();
-ok('no token over an open line', /https/.test(await page.locator('.ad4m output').innerText()), await page.locator('.ad4m output').innerText());
-await page.locator('.ad4m input[name=url]').fill(world.url);
-await page.getByText('Ask for read access').click();
-const request = await asked;
-ok('it asks for reading only', JSON.stringify(request.auth.capabilities.map((c) => c.can)) === '[["READ"],["READ","SUBSCRIBE"]]', request.auth?.capabilities);
-await page.locator('.ad4m input[name=code]').fill(await other.agent.permitCapability(JSON.stringify(request)));
-await page.locator('.ad4m button[name=finish]').click();
-ok('and is connected with the code', await until(() => window.browser.world.links('home').length === 11));
+// ---- an address and a token in the address bar (the way in with Connect has its own check, check-door.mjs) ----
+const fragment = async (url, token) => { await page.goto('about:blank'); await page.goto(`http://127.0.0.1:${process.env.PORT ?? 4177}/#ad4m=${url}&token=${token}`); };
+const told = () => page.locator('.ad4m output').textContent();
+await fragment('http://192.168.1.5:12000', world.token);
+ok('no token over an open line', await until(() => /https/.test(document.querySelector('.ad4m output')?.textContent)), await told());
+await fragment(world.url, world.token);
+ok('and is connected with a token', await until(() => window.browser?.world.links('home').length === 11));
 await page.reload();
 ok('a reload keeps the connection, in this tab', await until(() => window.browser?.world.links('home').length === 11));
-await page.locator('.ad4m .open').click();
-await page.locator('.ad4m summary').click();
-await page.locator('.ad4m input[name=token]').fill('wrong');
-await page.locator('.ad4m button[name=paste]').click();
-ok('a wrong token is told', await until(() => /auth|token|capab|connect/i.test(document.querySelector('.ad4m output').textContent) && !document.querySelector('.ad4m').hasAttribute('data-busy')), await page.locator('.ad4m output').innerText());
-console.log(`     says: ${await page.locator('.ad4m output').innerText()}`);
+await page.evaluate(() => sessionStorage.clear());
+await fragment(world.url, 'wrong');
+ok('a wrong token is told', await until(() => /auth|token|capab|connect/i.test(document.querySelector('.ad4m output')?.textContent) && !document.querySelector('.ad4m').hasAttribute('data-busy')), await told());
+console.log(`     says: ${await told()}`);
 
 ok('no page errors', errors.length === 0, errors[0]);
 console.log(costs.map((c) => `     ${c}`).join('\n'));

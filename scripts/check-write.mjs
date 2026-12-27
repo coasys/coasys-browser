@@ -1,0 +1,292 @@
+/**
+ * Writing, talking and calling in spaces, over a throwaway executor with the spaces of `world-write.mjs`.
+ * A second page is the second person's window; a client with the world's own credential looks at the
+ * executor from outside.
+ *
+ *   AD4M_WORLD=… PORT=4179 node scripts/check-write.mjs [folder for pictures]
+ */
+import { readFileSync } from 'node:fs';
+import { Ad4mClient, counter, launch, person, poll } from './lib.mjs';
+const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
+const shots = process.argv[2];
+const { ok, end } = counter();
+const outside = new Ad4mClient(world.url, world.admin);
+const [W, D, Q, R] = ['workshop', 'declared', 'quiet', 'river'].map((n) => world.spaces[n].uuid);
+const rows = async (uuid, cls, where) => JSON.parse(JSON.stringify(await outside.perspective.modelQuery(uuid, `work://${cls}`, JSON.stringify(where ? { where } : {})))).instances;
+const ROOF = 'work:%2F%2Froof';
+const enc = (id) => id.replace(/[%|@~#/]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+
+const browser = await launch();
+const [one, two] = [await browser.newContext({ viewport: { width: 1600, height: 900 } }), await browser.newContext({ viewport: { width: 1600, height: 900 } })];
+/** The second person's camera shows red, so that the first can tell whose picture arrives. */
+await two.addInitScript(() => {
+  navigator.mediaDevices.getUserMedia = async () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 320, height: 240 });
+    const g = c.getContext('2d');
+    setInterval(() => { g.fillStyle = `rgb(${220 + Math.random() * 20},0,0)`; g.fillRect(0, 0, 320, 240); }, 60);
+    const sound = new AudioContext();
+    const out = sound.createMediaStreamDestination();
+    const tone = sound.createOscillator();
+    tone.connect(out);
+    tone.start();
+    return new MediaStream([...c.captureStream(15).getTracks(), ...out.stream.getTracks()]);
+  };
+});
+const a = await person(one, { ...world, token: world.write, query: 'why=1', shots });
+const b = await person(two, { ...world, token: world.write, query: 'why=1', shots, name: 'second-' });
+
+// ---- 1 and 2: records, in their circles ----
+
+await a.shot('01-level-0');
+await a.go(`${W}|`);
+ok('a space shows its shapes, the unused ones too, where one can write', (await a.circles(`${W}|`)).map((c) => c.name).join() === 'Call,Comment,Message,Person,Step,Topic', await a.circles(`${W}|`));
+await a.shot('02-space-with-chat');
+await a.go(`${W}|`, `${W}|Topic`);
+const empty = (await a.circles(`${W}|Topic`))[0];
+ok('something new is an empty circle in its group', empty.name === 'New topic' && empty.tone === 'empty', empty);
+await a.shot('03-group-empty-circle');
+await a.tap(empty.id);
+ok('a press opens it for writing, with no form', (await a.page.locator('.edit textarea').count()) === 1 && (await a.page.locator('form:visible').count()) === 0);
+await a.page.keyboard.press('Enter');
+ok('what is needed is asked for in the circle, and nothing is sent', /needed/.test(await a.page.locator('.edit .note').textContent()) && a.writes() === 0, await a.page.locator('.edit').innerText());
+await a.page.keyboard.type('A shed for');
+await a.shot('04-writing-in-the-circle');
+await a.page.keyboard.press('Escape');
+ok('Esc closes it and stays on the level', (await a.at()) === `${W}|Topic` && (await a.page.locator('.edit').count()) === 0);
+await a.tap(empty.id);
+ok('what was typed is still there', (await a.page.locator('.edit textarea').inputValue()) === 'A shed for');
+await a.type('A shed for the bicycles');
+ok('create: the executor has it', await poll(async () => (await rows(W, 'Topic')).some((r) => r.title === 'A shed for the bicycles')));
+ok('and it is a circle without a reload', await a.until((g) => window.browser.world.links(g).some((l) => window.browser.world.label(l.child).name === 'A shed for the bicycles'), `${W}|Topic`));
+const shed = (await a.circles(`${W}|Topic`)).find((c) => c.name.startsWith('A shed')).id;
+await a.go(`${W}|`, `${W}|Topic`, shed);
+await a.shot('05-new-record');
+ok('its empty fields are empty circles', (await a.circles(shed)).filter((c) => c.tone === 'empty').map((c) => c.name).join() === 'notes,owner,people,state,urgent,weight', await a.circles(shed));
+const id = decodeURIComponent(shed.split('|')[1]);
+const field = async (name) => (await rows(W, 'Topic', { id }))[0]?.[name];
+await a.tap(`${shed}/.title`);
+await a.type('A shed for four bicycles');
+ok('a text is written where it stands', await poll(async () => (await field('title')) === 'A shed for four bicycles'));
+await a.settle();
+ok('and one is back at the record', (await a.at()) === shed, await a.at());
+await a.tap(`${shed}/.state`);
+await a.shot('06-choice');
+await a.page.locator('.edit button', { hasText: 'agreed' }).click();
+ok('a choice is picked', await poll(async () => (await field('state')) === 'agreed'));
+await a.settle();
+await a.tap(`${shed}/.urgent`);
+await a.page.locator('.edit button', { hasText: 'yes' }).click();
+ok('a yes or no', await poll(async () => String(await field('urgent')) === 'true'), await field('urgent'));
+await a.settle();
+await a.tap(`${shed}/.weight`);
+await a.type('heavy');
+ok('a number that is none is refused in its circle, before the socket', /not a number/.test(await a.page.locator('.edit .note').textContent()), await a.page.locator('.edit').innerText());
+await a.shot('07-refused-at-once');
+await a.type('4.5');
+ok('a number', await poll(async () => Number(await field('weight')) === 4.5), await field('weight'));
+await a.settle();
+await a.tap(`${shed}/.owner`);
+await a.page.locator('.edit button', { hasText: 'Tomas' }).click();
+ok('a reference is picked by its name', await poll(async () => String(await field('owner')).includes('tomas')), await field('owner'));
+await a.settle();
+await a.tap(`${shed}/.people`);
+await a.page.locator('.edit button', { hasText: 'Mira' }).click();
+await a.page.locator('.edit button', { hasText: 'Tomas' }).click();
+await a.shot('08-picking-many');
+await a.page.locator('.edit button', { hasText: 'Keep' }).click();
+ok('and many', await poll(async () => (await field('people'))?.length === 2), await field('people'));
+await a.settle();
+await a.tap(`${shed}/.weight`);
+await a.page.keyboard.press('Control+A');
+await a.page.keyboard.press('Delete');
+await a.page.keyboard.press('Enter');
+ok('an emptied field is taken away', await poll(async () => (await field('weight')) == null), await field('weight'));
+await a.settle();
+const before = a.writes();
+await a.tap(`${shed}/.title`);
+await a.page.keyboard.press('Enter');
+await a.settle();
+ok('a field that was not changed sends nothing', a.writes() === before);
+
+
+await a.page.locator('.rim button', { hasText: 'Delete' }).click();
+await a.page.waitForTimeout(150);
+await a.shot('09-delete-asks');
+ok('delete asks first, by its name, in the circle', /Delete “A shed for four bicycles”/.test(await a.page.locator('.over .edit').innerText()));
+await a.page.locator('.over button', { hasText: 'No' }).click();
+ok('and "no" sends nothing', a.writes() === before && (await rows(W, 'Topic', { id })).length === 1);
+await a.page.locator('.rim button', { hasText: 'Delete' }).click();
+await a.page.locator('.over .edit button.danger').click();
+ok('delete: the executor no longer has it', await poll(async () => (await rows(W, 'Topic', { id })).length === 0));
+ok('and one is in the group it was in', await a.until((g) => window.browser.plane.current === g, `${W}|Topic`), await a.at());
+await a.settle();
+
+// ---- refused by the executor ----
+await a.go(`${W}|`, `${W}|Topic`, `${W}|${ROOF}`);
+// The answer of the executor is played here: a real one needs two writes in the same instant.
+await a.page.evaluate(() => { const { rpc } = window.node; const call = rpc.call.bind(rpc); rpc.call = (t, p) => { rpc.call = call; return Promise.reject({ code: 409, message: 'op 0: somebody else changed it at the same time' }); }; });
+await a.tap(`${W}|${ROOF}/.notes`);
+await a.type('Three tiles are loose.');
+await a.settle(300);
+const notes = (await a.circles(`${W}|${ROOF}`)).find((c) => c.id.endsWith('/.notes'));
+ok('a refusal that comes later stands in the circle it was written in', notes.tone === 'refused' && /somebody else changed it/.test(notes.kind), notes);
+await a.shot('10-refused-later');
+await a.tap(`${W}|${ROOF}/.notes`);
+ok('with what was typed', (await a.page.locator('.edit textarea').inputValue()) === 'Three tiles are loose.');
+await a.type('Three tiles are loose.');
+ok('and can be sent again', await poll(async () => (await rows(W, 'Topic', { id: 'work://roof' }))[0].notes === 'Three tiles are loose.'));
+await a.settle();
+
+// ---- nothing that was not offered ----
+const sent = a.writes();
+const forced = await Promise.all([
+  a.act(W, 'EMIT ( OP act ( ARG "work://roof", ARG "nothing", ARG ( OBJECT ) ) )'),
+  a.act(W, 'EMIT ( OP act ( ARG "work://roof", ARG edit, ARG ( OBJECT ( ENTRY ( NAME secret, VALUE "x" ) ) ) ) )'),
+  a.act(W, 'EMIT ( OP act ( ARG "work://roof", ARG edit, ARG ( OBJECT ( ENTRY ( NAME type, VALUE "work://Person" ) ) ) ) )'),
+  a.act(W, 'EMIT ( OP act ( ARG "work://not-there", ARG delete, ARG ( OBJECT ) ) )'),
+  a.act(W, 'EMIT ( OP act ( ARG Topic, ARG delete, ARG ( OBJECT ) ) )'),
+  a.act(W, 'EMIT ( OP act ( ARG "work://roof", ARG edit, ARG ( OBJECT ( ENTRY ( NAME state, VALUE "melted" ) ) ) ) )'),
+  a.act(W, 'EMIT ( CREATE Nothing ( title "x" ) )'),
+  a.act(W, 'EMIT ( PUBLISH x )'),
+]);
+ok('what the CAN does not hold is refused, eight ways', forced.every((f) => f.startsWith('REFUSAL')), forced);
+await a.page.waitForTimeout(200);
+ok('and none of it reached the socket', a.writes() === sent, a.wire.slice(-3));
+
+// ---- 3: talking ----
+const seen = {};
+for (const [name, path] of Object.entries({
+  'level 0': [], 'the node': ['node|'], 'the list of perspectives': ['node|', 'node|Perspective'], 'one perspective of the list': ['node|', 'node|Perspective', `node|Perspective%2F${W}`],
+  'workshop': [`${W}|`], 'workshop, the topics': [`${W}|`, `${W}|Topic`], 'workshop, a topic': [`${W}|`, `${W}|Topic`, `${W}|${ROOF}`], 'workshop, a message': [`${W}|`, `${W}|Message`, `${W}|work:%2F%2Fhello`],
+  'declared': [`${D}|`], 'declared, a topic': [`${D}|`, `${D}|Topic`, `${D}|${ROOF}`],
+  'quiet': [`${Q}|`], 'quiet, a topic': [`${Q}|`, `${Q}|Topic`, `${Q}|${ROOF}`], 'river': [`${R}|`],
+})) {
+  await a.go(...path);
+  await a.settle(250);
+  seen[name] = await a.says();
+  if (/a topic/.test(name)) await a.shot(`11-chat-${name.replace(/\W+/g, '-')}`);
+}
+console.log(Object.entries(seen).map(([k, v]) => `     ${k.padEnd(30)} ${v.shown ? v.kinds.join(', ') : '-'}   (${v.why})`).join('\n'));
+const kinds = (n) => (seen[n].shown ? seen[n].kinds.join() : '');
+ok('a chat in the space and on its records, by the form of the shapes', kinds('workshop') === 'Message' && kinds('workshop, a topic').startsWith('Comment,Message') && kinds('workshop, a message') === 'Message', seen);
+ok('the form alone can not tell a step from a comment', kinds('workshop, a topic') === 'Comment,Message,Step');
+ok('where the shapes say which are messages, only those are', kinds('declared') === 'Message' && kinds('declared, a topic') === 'Comment,Message');
+ok('none on the node, on the list of perspectives, on a group, or where no shape takes a line', ['level 0', 'the node', 'the list of perspectives', 'one perspective of the list', 'workshop, the topics', 'quiet', 'quiet, a topic', 'river'].every((n) => !seen[n].shown), seen);
+
+await a.go(`${D}|`, `${D}|Topic`, `${D}|${ROOF}`);
+await b.go(`${D}|`, `${D}|Topic`, `${D}|${ROOF}`);
+const shows = (p, t) => p.until((t) => document.querySelector('.side [data-lines]')?.innerText.includes(t), t);
+await a.say('Who has a long ladder?');
+let t0 = Date.now();
+ok('a line of the first window is in the second', await shows(b, 'Who has a long ladder?'));
+console.log(`     after ${Date.now() - t0} ms`);
+await b.say('I do. Saturday?');
+t0 = Date.now();
+ok('and the other way', await shows(a, 'I do. Saturday?'));
+console.log(`     after ${Date.now() - t0} ms`);
+ok('it is a record of the shape, tied to the topic', (await rows(D, 'Comment', { topic: 'work://roof' })).map((r) => r.text).sort().join('|') === 'I can bring a ladder.|I do. Saturday?|Who has a long ladder?', await rows(D, 'Comment'));
+ok('the field is empty again', (await a.page.locator('.side we-input input').inputValue()) === '');
+await a.settle();
+await a.shot('12-two-windows');
+await b.shot('12-two-windows');
+await a.page.evaluate(() => { const { rpc } = window.node; const call = rpc.call.bind(rpc); rpc.call = () => { rpc.call = call; return Promise.reject({ code: 403, message: 'not a member any more' }); }; });
+await a.say('Lost words');
+ok('a refused line says so and comes back into the field', (await a.until(() => /not a member any more/.test(document.querySelector('.side [data-refused]')?.textContent ?? ''))) && (await a.page.locator('.side we-input input').inputValue()) === 'Lost words');
+await a.shot('13-chat-refused');
+await a.page.locator('.side we-input input').fill('');
+await a.page.evaluate(() => window.browser.side.toggle());
+await a.settle();
+ok('shut, it leaves a button and gives the room back', (await a.page.locator('.side .tab').isVisible()) && !(await a.says()).shown);
+await a.page.locator('.side .tab').click();
+await a.settle();
+await a.page.evaluate(() => window.node.rpc.cut());
+await a.page.waitForTimeout(1500);
+await a.say('After the line broke');
+ok('the line for writing comes back by itself', await shows(b, 'After the line broke'));
+
+// ---- 4: calling ----
+await a.go(`${W}|`);
+await a.settle(300);
+ok('no call where no shape says it is one', (await a.call()).button === null && /says it is a call/.test((await a.call()).why), await a.call());
+await a.go(`${Q}|`);
+ok('nor in a space of one\'s own', (await a.call()).button === null);
+await a.go(`${D}|`);
+ok('a call where the shape is one and the space can carry it', await a.until(() => { const { calls, world, plane } = window.browser; return calls.button(world.at(plane.current))?.label === 'Call'; }), await a.call());
+await a.page.locator('.bar [data-call]').click();
+ok('starting one makes its record, with me in it', await poll(async () => (await rows(D, 'Call')).some((c) => c.started && !c.ended && c.present?.length === 1)), await rows(D, 'Call'));
+await b.go(`${D}|`);
+ok('the other window is offered to join', await b.until(() => { const { calls, world, plane } = window.browser; return calls.button(world.at(plane.current))?.label.startsWith('Join'); }), await b.call());
+await b.shot('14-join');
+await b.page.locator('.bar [data-call]').click();
+const red = () => { const v = [...document.querySelectorAll('.call video')].find((v) => v.dataset.id !== 'own'); if (!v?.videoWidth) return false; const c = Object.assign(document.createElement('canvas'), { width: 8, height: 8 }); const g = c.getContext('2d'); g.drawImage(v, 0, 0, 8, 8); const [r, gr] = g.getImageData(4, 4, 1, 1).data; return r > 150 && gr < 80; };
+ok('the first sees the second\'s picture', await a.until(red, null, 15000));
+ok('and hears it: a live track that carries sound', await a.page.evaluate(async () => { const v = [...document.querySelectorAll('.call video')].find((v) => v.dataset.id !== 'own'); const x = new AudioContext(); const n = x.createAnalyser(); x.createMediaStreamSource(v.srcObject).connect(n); await x.resume(); const d = new Uint8Array(n.fftSize); for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 100)); n.getByteTimeDomainData(d); if (Math.max(...d) - Math.min(...d) > 20) return true; } return false; }));
+await a.settle();
+await a.shot('15-in-a-call');
+await b.shot('15-in-a-call');
+await a.go(`${D}|`, `${D}|Topic`);
+ok('the call stays while one goes elsewhere', (await a.page.locator('.call video').count()) === 2);
+await b.page.locator('.call [data-leave]').click();
+ok('one leaves, the other stays', (await a.until(() => document.querySelectorAll('.call video').length === 1, null, 10000)) && (await rows(D, 'Call')).every((c) => !c.ended));
+await a.page.locator('.call [data-leave]').click();
+ok('the last one out ends it', await poll(async () => (await rows(D, 'Call')).every((c) => c.ended)), await rows(D, 'Call'));
+await a.go(`${D}|`);
+ok('and a new one is offered', await a.until(() => { const { calls, world, plane } = window.browser; return calls.button(world.at(plane.current))?.label === 'Call'; }), await a.call());
+
+// ---- a view of a template writes through the same CAN ----
+const T = world.spaces.tools.uuid;
+await a.go(`${T}|`);
+await a.page.evaluate((i) => { window.browser.world.setMode(i, 'view'); window.browser.plane.refresh(); }, `${T}|`);
+await a.settle(900);
+const loans = async () => (await outside.perspective.modelQuery(T, 'tool://Loan', '{}')).instances.length;
+const had = await loans();
+await a.page.locator('.frame.current .rect').getByText('Borrow', { exact: true }).first().click();
+ok('a ported template writes: a tool is borrowed', await poll(async () => (await loans()) === had + 1), [had, await loans(), await a.page.locator('.meter').innerText()]);
+
+// ---- somebody who may only read ----
+const c = await person(one, { ...world, token: world.token, query: 'why=1' });
+await c.go(`${D}|`, `${D}|Topic`, `${D}|${ROOF}`);
+ok('a reader is offered nothing: no empty circle, no rim, no chat, no call', !(await c.circles(`${D}|${ROOF}`)).some((x) => x.tone) && (await c.page.locator('.rim').count()) === 0 && !(await c.says()).shown && (await c.call()).button === null, await c.circles(`${D}|${ROOF}`));
+const no = await c.act(D, 'EMIT ( OP act ( ARG "work://roof", ARG delete, ARG ( OBJECT ) ) )');
+ok('and a write forced past the tree is refused before the socket', /read-only.*needs perspective:UPDATE/.test(no) && c.writes() === 0, no);
+
+// ---- the settings of the node, for its operator ----
+const o = await person(one, { ...world, token: world.admin, shots });
+const S = 'node|Settings%2F-';
+const config = () => JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/config.json`, 'utf8'));
+await o.go('node|', 'node|Settings', S);
+await o.shot('16-node-settings');
+await o.tap(`${S}/.mcp_port`);
+await o.type('15001');
+ok('a setting of the node is written where it stands', await poll(async () => config().mcp_port === 15001), config());
+await o.settle();
+await o.tap(`${S}/.local_ai_device`);
+await o.type('toaster');
+ok('one the executor refuses says why, in its circle', await o.until((i) => /toaster/.test(window.browser.world.label(i).kind ?? '') && window.browser.world.label(i).tone === 'refused', `${S}/.local_ai_device`), (await o.circles(S)).filter((x) => x.tone));
+await o.settle();
+await o.shot('17-setting-refused');
+const held = (await o.circles(S)).map((x) => x.name);
+ok('what a flag of its start holds is not offered', !held.some((n) => /^(Port|App data path|Sfu bind addr)$/i.test(n)), held);
+await o.go();
+const fresh = (await o.circles('home')).find((x) => x.name === 'New perspective').id;
+await o.tap(fresh);
+await o.type('Made at level 0');
+ok('a new space is made in an empty circle at the start', await o.until(() => window.browser.world.links('home').some((l) => window.browser.world.label(l.child).name === 'Made at level 0')));
+await o.settle();
+const made = (await o.circles('home')).find((x) => x.name === 'Made at level 0').id.split('|')[0];
+await o.go('node|', 'node|Perspective', `node|Perspective%2F${made}`);
+await o.tap(`node|Perspective%2F${made}/.name`);
+await o.type('Renamed in place');
+ok('and renamed where its name stands', await poll(async () => (await outside.perspective.all()).some((p) => p.name === 'Renamed in place')));
+await o.settle();
+await o.page.locator('.rim button', { hasText: 'Remove' }).click();
+await o.page.locator('.over .edit button.danger').click();
+ok('and removed after a question', await poll(async () => !(await outside.perspective.all()).some((p) => p.uuid === made)));
+
+ok('no errors in the pages', [...a.errors, ...b.errors, ...c.errors, ...o.errors].length === 0, [...a.errors, ...b.errors, ...c.errors, ...o.errors]);
+const named = {};
+for (const w of a.wire) named[w.type] = (named[w.type] ?? 0) + 1;
+console.log(`     over the line, first window: ${Object.entries(named).map(([k, v]) => `${v} ${k}`).join(', ')}`);
+await browser.close();
+outside.close();
+end();

@@ -4,6 +4,14 @@
 # After this folder was moved: `git -C .we worktree repair`.
 set -e
 cd "$(dirname "$0")/.."
+# Coasys Connect is not on npm yet: its source, from a local clone of coasys/ad4m (AD4M_REPO). Nothing is added to that clone.
+CONNECT=bb896e3ac2
+if [ ! -e .ad4m/connect-lib ]; then
+  : "${AD4M_REPO:?set AD4M_REPO to a local clone of coasys/ad4m}"
+  mkdir -p .ad4m
+  git -C "$AD4M_REPO" archive "$CONNECT" connect-lib/src connect-lib/package.json connect-lib/LICENSE | tar x -C .ad4m
+fi
+[ -e .we/package.json ] && exit 0
 AT=0e712f95e
 : "${WE_REPO:?set WE_REPO to a local clone of coasys/we}"
 git -C "$WE_REPO" worktree add --detach "$PWD/.we" "$AT"

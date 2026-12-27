@@ -41,6 +41,10 @@ export class Ad4mSpaces {
   media(uuid: string, room: string, carries: string[], own: MediaStream): Promise<MediaSession> {
     return joinMedia({ url: this.url, token: this.token }, uuid, this.spaces.get(uuid)?.handle.sharedUrl ?? '', room, carries.includes('relay'), own);
   }
+  renew(token: string): void {
+    this.token = token;
+    this.reader.renew(token);
+  }
   get me(): string {
     return this.reader.me;
   }

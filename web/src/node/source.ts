@@ -62,7 +62,12 @@ export class NodeSource implements PageSource {
     rpc.on((type) => {
       for (const noun of this.nouns.values()) if (noun.meta.live?.includes(type) && noun.rows) this.load(noun);
     });
-    if (caller.role !== 'anonymous') void rpc.call('events.watch', Object.fromEntries(live.map((e) => [e, null]))).catch(() => {});
+    const watch = () => caller.role !== 'anonymous' && void rpc.call('events.watch', Object.fromEntries(live.map((e) => [e, null]))).catch(() => {});
+    watch();
+    rpc.onBack(() => {
+      watch();
+      for (const noun of this.nouns.values()) if (noun.rows) this.load(noun);
+    });
   }
 
   static async open(url: string, token: string | undefined, changed: () => void, opt: NodeOptions): Promise<NodeSource> {

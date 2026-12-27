@@ -1,0 +1,175 @@
+/**
+ * The door: how somebody gets in. Coasys Connect does it (`@coasys/connect`): the person signs in on
+ * their own page, picks the machine, and this page gets a session with exactly what it asked for, to
+ * read only or to write too. No key, passphrase or code is ever typed here.
+ *
+ * For a check, or a node without an identity, an address and a token may stand in the address bar's
+ * fragment, `#ad4m=http://127.0.0.1:12000&token=…`. They are taken out of it at once and kept for this
+ * tab only. A session of Connect is kept nowhere: after a reload one connects again.
+ */
+import { Ad4mConnect } from '@coasys/connect';
+
+import { addPort, dropPort, pokeAll } from '../engine';
+import { SPACES } from '../node/overlay';
+import { NodeSource } from '../node/source';
+import { renewed } from './connectClient';
+import { readAddress } from './reader';
+import { Ad4mSpaces } from './spaces';
+
+/** The executor itself, as a source beside its spaces. `?node=all` and `?closed=1` in the address choose what it shows. */
+const NODE = 'node';
+const KEEP = 'ad4m';
+/** Which of the two was asked for, for a sign-in that left the page and comes back to it. */
+const ASKED = 'ad4m-asked';
+/** The page people sign in on. Set when the browser is built, never by an address: a link could name another. */
+const DOOR = (import.meta.env.VITE_CONNECT as string | undefined) ?? 'coasys.id';
+
+const may = (domain: string, can: string[]) => ({ with: { domain, pointers: ['*'] }, can });
+const ASK = {
+  read: [may('agent', ['READ']), may('perspective', ['READ', 'SUBSCRIBE'])],
+  write: [may('agent', ['READ']), may('perspective', ['READ', 'SUBSCRIBE', 'CREATE', 'UPDATE', 'DELETE']), may('neighbourhood', ['READ', 'CREATE', 'UPDATE'])],
+};
+type Kind = keyof typeof ASK;
+
+export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: string) => void | Promise<void>): HTMLElement {
+  const box = document.createElement('div');
+  box.className = 'ad4m';
+  box.innerHTML = `
+    <button type="button" class="open"></button>
+    <dialog>
+      <form method="dialog">
+        <h2>Your spaces</h2>
+        <p>Sign in with Coasys Connect. A window opens where you choose your device and see what this browser asks for.</p>
+        <div class="ways">
+          <button type="button" name="write"><b>Connect</b><span>See your spaces, write and talk in them</span></button>
+          <button type="button" name="read"><b>Connect to look only</b><span>Nothing can be changed from here</span></button>
+        </div>
+        <output role="status"></output>
+        <div class="end"><button type="button" name="renew" hidden>Stay connected</button><button type="button" name="leave" hidden>Disconnect</button><button name="shut">Close</button></div>
+      </form>
+    </dialog>`;
+  const $ = <T extends HTMLElement>(q: string) => box.querySelector(q) as T;
+  const dialog = $<HTMLDialogElement>('dialog');
+  const button = (name: string) => $<HTMLButtonElement>(`button[name=${name}]`);
+  const say = (text: string) => ($('output').textContent = text);
+  let spaces: Ad4mSpaces | undefined;
+  let node: NodeSource | undefined;
+  let session: Ad4mConnect | undefined;
+
+  const show = () => {
+    $('.open').textContent = spaces ? `AD4M · ${spaces.list().length} spaces${node ? ` · asking as ${node.caller.role}` : ''}` : 'Connect AD4M';
+    Object.assign(window, { node, door: session });
+    button('leave').hidden = !spaces;
+    $('.ways').hidden = Boolean(spaces);
+  };
+  /** One thing at a time, and what went wrong in words. */
+  const run = async (doing: string, work: () => Promise<string>) => {
+    box.toggleAttribute('data-busy', true);
+    say(doing);
+    try {
+      say(await work());
+    } catch (e) {
+      say(e instanceof Error ? e.message : String(e));
+    }
+    box.toggleAttribute('data-busy', false);
+    show();
+  };
+  const leave = async () => {
+    const [old, by] = [spaces, session];
+    spaces = session = undefined;
+    button('renew').hidden = true;
+    await use(undefined);
+    old?.close();
+    node?.close();
+    if (node) dropPort(NODE);
+    node = undefined;
+    // Ends it at the executor too.
+    await by?.disconnect();
+  };
+  const join = async (url: string, token: string) => {
+    if (spaces) await leave();
+    let ready = false;
+    // The node first: records are written over its line.
+    const q = new URLSearchParams(location.search);
+    const beside = await NodeSource.open(url, token, () => pokeAll(NODE), { all: q.get('node') === 'all', closed: q.has('closed') }).catch((e) => (console.warn('node', e), undefined));
+    const here = () => use(spaces, node ? [NODE] : [], node && `${NODE}|${SPACES}`);
+    const now = await Ad4mSpaces.open(url, token, () => {
+      if (!ready || spaces !== now) return;
+      show();
+      void here();
+    }, beside?.records).catch((e) => {
+      beside?.close();
+      throw e;
+    });
+    node = beside;
+    if (node) addPort(NODE, node);
+    ready = true;
+    spaces = now;
+    await here();
+    dialog.close();
+    return `Connected to ${url}`;
+  };
+
+  /** Inside the press: the window has to be opened before anything is waited for. */
+  const connect = (kind: Kind) => {
+    const mine = new Ad4mConnect({
+      appId: 'coasys-browser', authDomain: DOOR, capabilities: ASK[kind],
+      appInfo: { name: 'Coasys Browser', description: kind === 'read' ? 'Shows your spaces. Reads only.' : 'Shows your spaces, and writes in them what you write.' },
+    });
+    sessionStorage.setItem(ASKED, kind);
+    const client = mine.connect();
+    void run('Waiting for the other window…', async () => {
+      await client;
+      const done = await join(readAddress(mine.baseUrl), mine.token).catch(async (e) => {
+        await mine.disconnect();
+        throw e;
+      });
+      session = mine;
+      show();
+      mine.addEventListener('renewblocked', () => {
+        button('renew').hidden = false;
+        say('Your session ends soon.');
+        dialog.showModal();
+      });
+      mine.addEventListener('authstatechange', (e) => {
+        if ((e as CustomEvent).detail !== 'unauthenticated' || session !== mine) return;
+        void run('', async () => (await leave(), 'Your session ended. Connect again.')).then(() => dialog.showModal());
+      });
+      return done;
+    });
+  };
+  renewed.add((token) => {
+    spaces?.renew(token);
+    node?.rpc.renew(token);
+    button('renew').hidden = true;
+  });
+
+  $('.open').onclick = () => dialog.showModal();
+  button('write').onclick = () => connect('write');
+  button('read').onclick = () => connect('read');
+  button('renew').onclick = () => void session?.renewNow().then(() => dialog.close(), (e: Error) => say(e.message));
+  button('leave').onclick = () =>
+    void run('', async () => {
+      sessionStorage.removeItem(KEEP);
+      await leave();
+      return 'Disconnected';
+    });
+
+  const inBar = new URLSearchParams(location.hash.slice(1));
+  show();
+  // Back from the sign-in, when the browser did not let a window open.
+  if (inBar.has('coasys-connect')) connect(sessionStorage.getItem(ASKED) === 'write' ? 'write' : 'read');
+  else {
+    const kept = JSON.parse(sessionStorage.getItem(KEEP) ?? 'null') as { url: string; token: string } | null;
+    const from = inBar.has('ad4m') ? { url: inBar.get('ad4m')!, token: inBar.get('token') ?? '' } : kept;
+    if (inBar.has('ad4m')) history.replaceState(null, '', location.pathname + location.search);
+    if (from?.token)
+      void run('Connecting…', async () => {
+        const url = readAddress(from.url);
+        const done = await join(url, from.token);
+        sessionStorage.setItem(KEEP, JSON.stringify({ url, token: from.token }));
+        return done;
+      }).then(() => spaces || dialog.showModal());
+  }
+  return box;
+}

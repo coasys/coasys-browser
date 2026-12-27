@@ -51,11 +51,14 @@ body { background: var(--we-role-page); color: var(--we-role-text); font-family:
 .ad4m button:hover { border-color: var(--we-role-accent); }
 .ad4m dialog { width: min(440px, 92vw); padding: 24px; border: 1px solid var(--we-role-border); border-radius: 18px; background: var(--we-role-surface); color: var(--we-role-text); }
 .ad4m dialog::backdrop { background: rgb(4 6 18 / 0.6); }
-.ad4m form, .ad4m details[open], .ad4m .code:not([hidden]) { display: grid; gap: 14px; }
+.ad4m form { display: grid; gap: 14px; }
 .ad4m h2, .ad4m p { margin: 0; }
-.ad4m p, .ad4m output, .ad4m summary { color: var(--we-role-text-muted); line-height: 1.45; }
-.ad4m label { display: grid; gap: 5px; }
-.ad4m input { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--we-role-border); background: var(--we-role-page); color: inherit; }
+.ad4m p, .ad4m output { color: var(--we-role-text-muted); line-height: 1.45; }
+.ad4m .ways { display: grid; gap: 10px; }
+.ad4m .ways[hidden] { display: none; }
+.ad4m .ways button { display: grid; gap: 3px; text-align: left; padding: 12px 18px; }
+.ad4m .ways button[name='write'] { background: var(--we-role-accent); color: var(--we-role-page); border-color: transparent; }
+.ad4m .ways span { font-size: 13px; opacity: 0.8; }
 .ad4m .end { display: flex; justify-content: flex-end; gap: 8px; }
 .ad4m[data-busy] form button { pointer-events: none; opacity: 0.6; }
 

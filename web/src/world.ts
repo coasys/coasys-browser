@@ -285,7 +285,7 @@ export class Levels implements World {
     const { source, address, from, field, make } = this.split(id);
     if (make) return { name: this.actionsOf(id).find((a) => a.name === make)?.label ?? make, hue: hueOf(address), tone: 'empty' };
     const space = this.ad4m?.space(source);
-    if (space && !address) return { name: space.handle.name, kind: `${space.handle.sharedUrl ? 'Neighbourhood' : 'Perspective'} · ${middle(space.address.replace(/^.*\//, ''), 18)}`, hue: hueOf(source) };
+    if (space && !address) return { name: space.handle.name, kind: `${space.kind} · ${middle(space.address.replace(/^.*\//, ''), 18)}`, hue: hueOf(source) };
     if (space && from) {
       // The name of a page is known without its records.
       const total = Number(part(open(source, '')?.[3].find((g) => g[0] === 'GROUP' && textOf(g, 'NAME') === address) ?? ['', null, false, []], 'COUNT')?.[1] ?? from + PAGE);

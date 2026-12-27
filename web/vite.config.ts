@@ -16,15 +16,25 @@ const leaveOutArtboardRule = {
   },
 };
 
+/** Connect is built from AD4M's source, with the client this page has. */
+const connectClient = {
+  name: 'connect-client',
+  enforce: 'pre' as const,
+  resolveId(id: string, from?: string) {
+    return id === '@coasys/ad4m' && from?.includes('/connect-lib/') ? path.resolve(import.meta.dirname, 'src/ad4m/connectClient.ts') : null;
+  },
+};
+
 const we = path.resolve(import.meta.dirname, '../.we/packages');
 
 export default defineConfig({
-  plugins: [leaveOutArtboardRule, solid()],
+  plugins: [connectClient, leaveOutArtboardRule, solid()],
   resolve: {
     // One solid-js: the linked We packages would otherwise bring their own copy and lose reactivity.
     dedupe: ['solid-js', '@we/primitives', '@we/components', '@we/design-utils'],
     // Two source files of We's app-shell, imported in place: the package only exports the whole app.
     alias: {
+      '@coasys/connect': path.resolve(import.meta.dirname, '../.ad4m/connect-lib/src/index.ts'),
       '@we-src/dsInterop': path.join(we, 'app-shell/src/frameworks/solid/dsInterop.ts'),
       '@we-src/functions': path.join(we, 'app-shell/src/shared/sources/index.ts'),
       '@shared': path.join(we, 'app-shell/src/shared'),

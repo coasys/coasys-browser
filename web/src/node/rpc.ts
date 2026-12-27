@@ -1,27 +1,40 @@
 /**
  * The executor's socket, with no knowledge of any method: a frame `{ id, type, params }` out, an answer
- * `{ id, result }` or `{ id, error }` back, and frames without an id are events.
+ * `{ id, result }` or `{ id, error }` back, and frames without an id are events. A line that breaks is
+ * opened again. What was asked on the old one is answered as lost, never sent twice.
  */
 export interface RpcError { code: number; message: string }
 
 export class Rpc {
   /** How often each message went out: for the check. */
   readonly sent: Record<string, number> = {};
-  private ws: WebSocket;
+  private ws!: WebSocket;
   private waiting = new Map<string, { ok: (v: unknown) => void; no: (e: RpcError) => void }>();
   private next = 0;
-  private ready: Promise<void>;
+  private ready!: Promise<void>;
   private heard = new Set<(type: string, payload: Record<string, unknown>) => void>();
+  private back = new Set<() => void>();
+  private over = false;
+  private tries = 0;
 
-  constructor(readonly url: string, token: string | undefined) {
-    const at = `${url.replace(/^http/, 'ws')}/api/v1/ws${token ? `?token=${encodeURIComponent(token)}` : ''}`;
-    this.ws = new WebSocket(at);
+  constructor(readonly url: string, private token: string | undefined) {
+    this.open();
+  }
+  private open(): void {
+    const at = `${this.url.replace(/^http/, 'ws')}/api/v1/ws${this.token ? `?token=${encodeURIComponent(this.token)}` : ''}`;
+    const ws = (this.ws = new WebSocket(at));
+    let up = false;
     this.ready = new Promise((ok, no) => {
-      this.ws.onopen = () => ok();
-      this.ws.onerror = () => no({ code: 0, message: `No connection to ${url}` });
+      ws.onopen = () => {
+        up = true;
+        ok();
+        if (this.tries) for (const f of this.back) f();
+        this.tries = 0;
+      };
+      ws.onerror = () => no({ code: 0, message: `No connection to ${this.url}` });
     });
     this.ready.catch(() => {});
-    this.ws.onmessage = (m) => {
+    ws.onmessage = (m) => {
       const frame = JSON.parse(String(m.data)) as { id?: string; type?: string; result?: unknown; error?: RpcError };
       const call = frame.id === undefined ? undefined : this.waiting.get(frame.id);
       if (call) {
@@ -30,9 +43,12 @@ export class Rpc {
         else call.ok(frame.result);
       } else if (frame.type) for (const f of this.heard) f(frame.type, frame as Record<string, unknown>);
     };
-    this.ws.onclose = () => {
-      for (const call of this.waiting.values()) call.no({ code: 0, message: 'The connection closed' });
+    ws.onclose = () => {
+      for (const call of this.waiting.values()) call.no({ code: 0, message: 'The connection closed before an answer came' });
       this.waiting.clear();
+      // One that never opened is refused, not lost: only a line that worked is worth another try.
+      if (this.over || (!up && !this.tries)) return;
+      setTimeout(() => this.over || this.open(), Math.min(15_000, 500 * 2 ** this.tries++));
     };
   }
 
@@ -41,6 +57,7 @@ export class Rpc {
     const id = `n${++this.next}`;
     this.sent[type] = (this.sent[type] ?? 0) + 1;
     return new Promise((ok, no) => {
+      if (this.ws.readyState !== WebSocket.OPEN) return no({ code: 0, message: 'The connection is closed at the moment' });
       this.waiting.set(id, { ok, no });
       this.ws.send(JSON.stringify({ id, type, params }));
     });
@@ -48,7 +65,20 @@ export class Rpc {
   on(heard: (type: string, payload: Record<string, unknown>) => void): void {
     this.heard.add(heard);
   }
+  /** The line is another: what was watched has to be asked for again. */
+  onBack(again: () => void): void {
+    this.back.add(again);
+  }
+  /** The next line opens with this token. */
+  renew(token: string): void {
+    this.token = token;
+  }
+  /** For the check: a line that breaks. */
+  cut(): void {
+    this.ws.close();
+  }
   close(): void {
+    this.over = true;
     this.ws.close();
   }
 }

@@ -4,4 +4,5 @@ target
 web/src/wasm
 /measure-out
 .we
+.ad4m
 .server.pid

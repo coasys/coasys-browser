@@ -14,7 +14,7 @@ import { TemplateGraph, TreeCanvas, treeCost } from './graph';
 import { handWorld } from './hand';
 import { Calls } from './call';
 import { Hands } from './hands';
-import { connectDialog } from './ad4m/dialog';
+import { door } from './ad4m/door';
 import { traffic, trial } from './ad4m/reader';
 import { calibrate, motions, screenInterval, stats } from './meter';
 import { Plane, type World } from './plane';
@@ -150,7 +150,7 @@ plane.listeners.path.add((path) => {
 });
 if (shown === world)
   document.body.append(
-    connectDialog(async (spaces, beside, origin) => {
+    door(async (spaces, beside, origin) => {
       const before = world.links(world.root).length;
       world.connect(spaces, beside, origin);
       // The level one is in goes with the space it is of. At the start all circles are to be seen.

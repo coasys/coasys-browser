@@ -1,0 +1,55 @@
+/** What the checks over an executor share: a page that is connected, and the executor seen from outside it. */
+import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const require = createRequire(new URL('../web/package.json', import.meta.url));
+export const { chromium } = require('playwright');
+export const { Ad4mClient } = require('@coasys/ad4m');
+export const base = `http://127.0.0.1:${process.env.PORT ?? 4177}`;
+export const ARGS = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
+export const launch = () => chromium.launch({ executablePath: '/usr/bin/chromium', args: ARGS });
+
+export function counter() {
+  let bad = 0;
+  let good = 0;
+  const ok = (what, yes, seen = '') => { console.log(`${yes ? 'ok  ' : 'FAIL'} ${what}${yes ? '' : `  saw: ${JSON.stringify(seen)?.slice(0, 600)}`}`); yes ? good++ : bad++; };
+  return { ok, end: () => { console.log(bad ? `\n${bad} FAILED, ${good} passed` : `\nall ${good} passed`); process.exit(bad ? 1 : 0); } };
+}
+export const poll = async (f, ms = 6000) => { for (const t = Date.now(); Date.now() - t < ms; ) { if (await f()) return true; await new Promise((r) => setTimeout(r, 60)); } return false; };
+
+/** A page over `url`, as somebody sees it: `tap` presses a circle where it is on the screen. */
+export async function person(context, { url, token, query = '', shots, name = '' }) {
+  const page = await context.newPage();
+  const errors = [];
+  const wire = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('websocket', (ws) => ws.on('framesent', (f) => { try { const { type, params } = JSON.parse(f.payload); wire.push({ type, params }); } catch {} }));
+  if (shots) mkdirSync(shots, { recursive: true });
+  await page.goto(`${base}/?${query}${token ? `#ad4m=${url}&token=${token}` : ''}`);
+  const self = {
+    page, errors, wire,
+    writes: () => wire.filter((w) => w.type === 'perspective.mutate').length,
+    until: (f, arg, timeout = 6000) => page.waitForFunction(f, arg, { timeout }).then(() => true, () => false),
+    settle: async (ms = 450) => { await page.waitForFunction(() => window.browser?.plane.settled(), null, { timeout: 60000 }); await page.waitForTimeout(ms); },
+    go: async (...ids) => { await page.evaluate((p) => window.browser.plane.go(['home', ...p]), ids); await self.settle(); },
+    at: () => page.evaluate(() => window.browser.plane.current),
+    tree: (source, address) => page.evaluate(([s, a]) => window.browser.engine.open(s, a) ?? '', [source, address]),
+    act: (source, action) => page.evaluate(([s, a]) => window.browser.engine.act(s, a), [source, action]),
+    circles: (id) => page.evaluate((i) => window.browser.world.links(i).map((l) => ({ id: l.child, ...window.browser.world.label(l.child) })), id),
+    says: () => page.evaluate(() => window.browser.side.says),
+    call: () => page.evaluate(() => { const { calls, world, plane } = window.browser; return { button: calls.button(world.at(plane.current)), why: calls.why }; }),
+    tap: async (id) => {
+      const [x, y] = await page.evaluate((i) => { const f = [...document.querySelectorAll('.frame')].find((e) => e.dataset.path.endsWith(`/${i}`)); const r = f.querySelector('.disc').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, id);
+      await page.mouse.move(x, y, { steps: 4 });
+      await page.mouse.click(x, y);
+      await page.waitForSelector('.edit', { timeout: 4000 }).catch(() => {});
+      await self.settle(120);
+    },
+    /** Type into the field that is open, and send it. */
+    type: async (text) => { await page.keyboard.press('Control+A'); await page.keyboard.type(text); await page.keyboard.press('Enter'); await page.waitForTimeout(80); },
+    say: async (text) => { await page.locator('.side we-input input').fill(text); await page.keyboard.press('Enter'); },
+    shot: async (n) => shots && page.screenshot({ path: `${shots}/${name}${n}.png` }),
+  };
+  if (token) await self.until(() => window.browser?.world.links('home').some((l) => l.child === 'node|'), null, 20000);
+  await self.settle(700);
+  return self;
+}

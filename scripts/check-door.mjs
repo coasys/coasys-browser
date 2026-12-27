@@ -1,0 +1,95 @@
+/**
+ * The door, end to end but for the page of coasys.id: its address is answered by this script, with a page
+ * that speaks Connect's messages and signs with the identity of a throwaway node (`identity-world.mjs`).
+ * The executor, its check of the statement, the one-time code and the session are the real ones.
+ *
+ *   AD4M_TOOLS=… AD4M_SITE=… AD4M_WORLD=/empty/folder PORT=4179 node scripts/check-door.mjs [folder for pictures]
+ */
+import { base, counter, launch, person, poll } from './lib.mjs';
+import { identityWorld } from './identity-world.mjs';
+const { ok, end } = counter();
+const id = await identityWorld();
+const { world } = id;
+const browser = await launch();
+const context = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+const asked = [];
+let agrees = true;
+await context.exposeBinding('sign', async ({ page }, m, origin) => {
+  asked.push({ ...m, origin, at: page.url() });
+  if (!agrees) return { type: 'denied', state: m.state, reason: 'You said no' };
+  return id.answer(m, origin);
+});
+/** Nothing leaves this machine: coasys.id is this page. */
+await context.route('https://coasys.id/**', (route) => {
+  const url = new URL(route.request().url());
+  route.fulfill({ contentType: 'text/html', body: `<title>Connect</title><h1>${url.searchParams.get('appId')}</h1><script>
+    const back = new URLSearchParams(location.search).get('return');
+    if (back) { const q = Object.fromEntries(new URLSearchParams(location.search)); sign({ type: 'connect', app: { appId: q.appId, name: q.name, description: q.description }, capabilities: JSON.parse(q.capabilities), state: q.state, codeChallenge: q.codeChallenge }, new URL(back).origin).then((a) => location.assign(back + '#coasys-connect=' + encodeURIComponent(JSON.stringify(a)))); }
+    else { addEventListener('message', async (e) => opener.postMessage(await sign(e.data, e.origin), e.origin)); opener.postMessage({ type: 'ready' }, '*'); }
+  </script>` });
+});
+// We's icons come from a public address, with or without a node. Everything else has to stay here.
+await context.route('https://cdn.jsdelivr.net/**', (route) => route.abort());
+const foreign = [];
+context.on('request', (r) => { if (!/^(http:\/\/127\.0\.0\.1|https:\/\/coasys\.id\/connect|https:\/\/cdn\.jsdelivr\.net\/npm\/@phosphor-icons\/|data:|blob:)/.test(r.url())) foreign.push(r.url()); });
+const cans = (a) => a.capabilities.map((c) => `${c.with.domain}:${c.can.join('+')}`).join(' ');
+
+const p = await person(context, { url: world.url, shots: process.argv[2] });
+await p.page.locator('.ad4m .open').click();
+await p.shot('18-door');
+ok('the door asks for no address, no code and no token', (await p.page.locator('.ad4m input').count()) === 0);
+agrees = false;
+await p.page.locator('.ad4m button[name=read]').click();
+ok('who says no there is told here', await p.until(() => document.querySelector('.ad4m output').textContent === 'You said no'), await p.page.locator('.ad4m output').textContent());
+agrees = true;
+await p.page.locator('.ad4m button[name=read]').click();
+const inside = () => p.until(() => window.node?.caller && window.browser.world.links('home').some((l) => l.child === 'node|'), null, 15000);
+ok('to look only: connected', await inside(), await p.page.locator('.ad4m output').textContent());
+ok('it asked for reading and nothing else', cans(asked.at(-1)) === 'agent:READ perspective:READ+SUBSCRIBE', asked.at(-1));
+const circle = `${world.spaces.circle.uuid}|`;
+await p.settle();
+await p.go(circle, `${circle}Poll`);
+ok('nothing can be written with it', !(await p.circles(`${circle}Poll`)).some((c) => c.tone) && /read-only/.test(await p.act(world.spaces.circle.uuid, 'EMIT ( CREATE Poll ( question "x" ) )')));
+const token = () => p.page.evaluate(() => window.node?.rpc.token);
+const readToken = await token();
+await p.page.locator('.ad4m .open').click();
+await p.page.getByText('Disconnect', { exact: true }).click();
+ok('disconnecting leaves the test data', await p.until(() => window.browser.world.links('home').length === 6));
+const dead = async (t) => { const ws = new WebSocket(`${world.url.replace('http', 'ws')}/api/v1/ws?token=${t}`); return new Promise((r) => { ws.onclose = ws.onerror = () => r(true); ws.onopen = () => ws.send(JSON.stringify({ id: '1', type: 'perspective.all', params: {} })); ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id === '1') r(Boolean(d.error)); }; setTimeout(() => r(false), 3000); }); };
+ok('and ends the session at the executor', await poll(() => dead(readToken)));
+
+await p.page.evaluate(() => document.querySelector('.ad4m dialog').open || document.querySelector('.ad4m .open').click());
+await p.page.locator('.ad4m button[name=write]').click();
+ok('to write too: connected', await inside(), await p.page.locator('.ad4m output').textContent());
+ok('it asked for writing', /perspective:READ\+SUBSCRIBE\+CREATE\+UPDATE\+DELETE neighbourhood:/.test(cans(asked.at(-1))), cans(asked.at(-1)));
+ok('the page signed for is this one', asked.at(-1).origin === base && asked.at(-1).app.appId === 'coasys-browser');
+await p.settle();
+await p.go(circle, `${circle}Poll`);
+await p.tap(`${circle}Poll/+create`);
+await p.type('Does the door work?');
+ok('a record written with that session', await p.until((g) => window.browser.world.links(g).some((l) => window.browser.world.label(l.child).name === 'Does the door work?'), `${circle}Poll`));
+ok('no token is kept in the page\'s storage', (await p.page.evaluate(() => JSON.stringify([{ ...sessionStorage }, { ...localStorage }]))).includes(await token()) === false);
+const old = await token();
+const role = await p.page.evaluate(() => window.node.caller.role);
+console.log(`     asking as: ${role}`);
+await p.page.evaluate(() => window.door.renewNow());
+ok('the session is renewed, and the open lines have the new token', (await poll(async () => (await token()) !== old)) && asked.at(-1).type === 'renew');
+await p.page.evaluate(() => window.node.rpc.cut());
+await p.page.waitForTimeout(1500);
+await p.tap(`${circle}Poll/+create`);
+await p.type('And after a break?');
+ok('a line that broke comes back with it', await p.until((g) => window.browser.world.links(g).some((l) => window.browser.world.label(l.child).name === 'And after a break?'), `${circle}Poll`));
+await p.page.reload();
+ok('after a reload one connects again', await p.until(() => window.browser?.world.links('home').length === 6));
+
+// ---- no window may open: there and back in this one ----
+await p.page.evaluate(() => { window.open = () => null; });
+await p.page.locator('.ad4m .open').click();
+await p.page.locator('.ad4m button[name=write]').click();
+ok('without a window it goes there and comes back connected', await inside(), [p.page.url(), await p.page.locator('.ad4m output').textContent().catch(() => '')]);
+ok('with nothing left in the address', !(await p.page.evaluate(() => location.href)).includes('coasys-connect'));
+ok('nothing but this machine was asked, icons aside', foreign.length === 0, foreign);
+ok('no errors in the page', p.errors.length === 0, p.errors);
+await browser.close();
+await id.stop();
+end();

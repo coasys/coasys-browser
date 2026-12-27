@@ -12,6 +12,7 @@ import mark from './mark.svg?raw';
 import { engine, engineCosts, hold, missingFunctions, mountView, refused } from './engine';
 import { TemplateGraph, TreeCanvas, treeCost } from './graph';
 import { handWorld } from './hand';
+import { CHECKS } from './build';
 import { Calls, type Media } from './call';
 import { Hands } from './hands';
 import { door } from './ad4m/door';
@@ -187,4 +188,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-Object.assign(window, { browser: { calls, side, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });
+if (CHECKS) Object.assign(window, { browser: { calls, side, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });

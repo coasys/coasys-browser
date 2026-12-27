@@ -73,10 +73,18 @@ local executor, idle priority, 27 Dec 2026):
 
 "Connect AD4M", bottom right. Coasys Connect does the rest: a window opens, the person chooses a device and sees what is asked.
 "Connect" may read and write, "Connect to look only" may read. The session is kept in memory only: after a reload one connects
-again. For a check, or a node without an identity: `#ad4m=http://127.0.0.1:12000&token=…` after the address; it is taken out of
-the address bar at once and kept for the tab.
+again. For a node without an identity: `#ad4m=http://127.0.0.1:12000&token=…` after the address. It is taken out of the address
+bar at once, and the page asks before it connects: whoever made the link chose the node.
 
-Reads go over a socket that lets nothing else through (`reader.ts`). Writes go over the node's own line, and only from `act`.
+What a session may do is decided by its token, at the executor: one that looks only was given no right to write. In the page the
+reads go over a socket that lets nothing else through (`reader.ts`), and writes over the node's own line, only from `act`. That
+keeps the page's own code honest, and binds nobody else.
+
+A view can not bring code: `web/src/safe.ts` says what it may put on an element, and the page has a content policy (`web/index.html`).
+Pictures may come from any address, so a record with a picture tells its server that somebody looks.
+
+The build for the checks (`scripts/serve.sh`, `VITE_CHECKS=1`, in `web/dist-checks`) is another one: it does not ask, keeps the token
+for the tab, and can be looked into from outside (`window.browser`). `start.sh` serves the build for people.
 
 ## Writing, with no form
 
@@ -133,6 +141,7 @@ With a real executor, a throwaway one with its own data (`AD4M_WORLD` is an empt
     node scripts/check-ad4m.mjs
     node scripts/world-write.mjs                                  # once: spaces for writing and talking
     node scripts/check-write.mjs                                  # records, chat, calls, two windows
+    node scripts/check-build.mjs                                  # the build for people: closed, and a link is asked about
     node scripts/measure-live.mjs                                 # a busy space of 1,000 records
     node scripts/measure.mjs --write "--case=a group=river|Observation;"
     node scripts/ad4m-world.mjs stop

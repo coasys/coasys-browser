@@ -4,14 +4,17 @@
  * read only or to write too. No key, passphrase or code is ever typed here.
  *
  * For a check, or a node without an identity, an address and a token may stand in the address bar's
- * fragment, `#ad4m=http://127.0.0.1:12000&token=…`. They are taken out of it at once and kept for this
- * tab only. A session of Connect is kept nowhere: after a reload one connects again.
+ * fragment, `#ad4m=http://127.0.0.1:12000&token=…`. They are taken out of it at once. Somebody else may have
+ * made that link, and would have the page show their node as one's own: so it asks first, with the name of the
+ * machine. In the build of the checks it does not ask, and keeps them for the tab. Otherwise nothing is kept:
+ * after a reload one connects again.
  */
 import { Ad4mConnect } from '@coasys/connect';
 
 import { addPort, dropPort, pokeAll } from '../engine';
 import { SPACES } from '../node/overlay';
 import { NodeSource } from '../node/source';
+import { CHECKS } from '../build';
 import { renewed } from './connectClient';
 import { readAddress } from './reader';
 import { Ad4mSpaces } from './spaces';
@@ -44,6 +47,10 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
           <button type="button" name="write"><b>Connect</b><span>See your spaces, write and talk in them</span></button>
           <button type="button" name="read"><b>Connect to look only</b><span>Nothing can be changed from here</span></button>
         </div>
+        <div class="link" hidden>
+          <p>A link asks this page to connect to <b></b>. Its spaces would be shown here as yours, and what you write would go there. Go on only if you know who made the link.</p>
+          <button type="button" name="yes">Connect to it</button><button type="button" name="no">No</button>
+        </div>
         <output role="status"></output>
         <div class="end"><button type="button" name="renew" hidden>Stay connected</button><button type="button" name="leave" hidden>Disconnect</button><button name="shut">Close</button></div>
       </form>
@@ -58,7 +65,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
 
   const show = () => {
     $('.open').textContent = spaces ? `AD4M · ${spaces.sources().length} spaces${node ? ` · asking as ${node.caller.role}` : ''}` : 'Connect AD4M';
-    Object.assign(window, { node, door: session });
+    if (CHECKS) Object.assign(window, { node, door: session });
     button('leave').hidden = !spaces;
     $('.ways').hidden = Boolean(spaces);
   };
@@ -160,16 +167,35 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   // Back from the sign-in, when the browser did not let a window open.
   if (inBar.has('coasys-connect')) connect(sessionStorage.getItem(ASKED) === 'write' ? 'write' : 'read');
   else {
-    const kept = JSON.parse(sessionStorage.getItem(KEEP) ?? 'null') as { url: string; token: string } | null;
+    const kept = CHECKS ? (JSON.parse(sessionStorage.getItem(KEEP) ?? 'null') as { url: string; token: string } | null) : null;
     const from = inBar.has('ad4m') ? { url: inBar.get('ad4m')!, token: inBar.get('token') ?? '' } : kept;
     if (inBar.has('ad4m')) history.replaceState(null, '', location.pathname + location.search);
-    if (from?.token)
+    const enter = () =>
       void run('Connecting…', async () => {
-        const url = readAddress(from.url);
-        const done = await join(url, from.token);
-        sessionStorage.setItem(KEEP, JSON.stringify({ url, token: from.token }));
+        const url = readAddress(from!.url);
+        const done = await join(url, from!.token);
+        if (CHECKS) sessionStorage.setItem(KEEP, JSON.stringify({ url, token: from!.token }));
         return done;
       }).then(() => spaces || dialog.showModal());
+    if (from?.token && CHECKS) enter();
+    else if (from?.token) {
+      const ask = $('.link');
+      let host = from.url;
+      try {
+        host = new URL(readAddress(from.url)).host;
+      } catch (e) {
+        say(e instanceof Error ? e.message : String(e));
+        button('yes').hidden = true;
+      }
+      $('.link b').textContent = host;
+      const asked = (yes: boolean) => () => ((ask.hidden = true), yes ? enter() : dialog.close());
+      button('yes').onclick = asked(true);
+      button('no').onclick = asked(false);
+      dialog.addEventListener('close', () => (ask.hidden = true), { once: true });
+      ask.hidden = false;
+      // The box is put on the page after this.
+      setTimeout(() => (dialog.showModal(), button('no').focus()));
+    }
   }
   return box;
 }

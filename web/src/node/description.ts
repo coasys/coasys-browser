@@ -51,13 +51,15 @@ export interface ActionMeta {
 }
 /** A field as the node describes it. `hand` names the parts nobody could read from the executor. */
 /** A setting that is a part of one the executor has whole is called by its way in it, `log_config.rust_executor`; `base` is what is around it when there is nothing. */
-export interface FieldMeta { base?: Record<string, unknown>;  type?: string; oneOf?: string[]; whatFor?: string; label?: string; restart?: boolean; machine?: boolean; secret?: boolean; section?: string; hand?: string[] }
+export interface FieldMeta { base?: Record<string, unknown>;  type?: string; oneOf?: string[]; /** What its choices are called. */ words?: Record<string, string>; /** It stands in another field already. */ hide?: boolean; whatFor?: string; label?: string; restart?: boolean; machine?: boolean; secret?: boolean; section?: string; hand?: string[] }
 export interface NounMeta {
   label: string;
   /** One of them. */
   one_label?: string;
   whatFor: string;
   section: string;
+  /** It stands with others of this name on a page of their own, the first of them in front. */
+  page?: string;
   /** The core kind of one of them, when it is not a record. */
   core?: string;
   /** What the executor does not say about it. */
@@ -66,6 +68,8 @@ export interface NounMeta {
   /** With the call that lists them: what it is asked for, and other calls whose answers are fields of the same thing. */
   params?: Record<string, unknown>;
   also?: Record<string, string | { method: string; params: Record<string, unknown>; at?: string }>;
+  /** The field with the agents a thing belongs to: what is only of others is not in the list. */
+  owners?: string;
   /** The answer is a word, or a list of words: they stand in this field. */
   plain?: string;
   /** The answer is a thing of another kind, or nothing: this of it stands in that field. */

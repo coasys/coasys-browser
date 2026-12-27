@@ -10,7 +10,8 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { answers, ceremony, FOLDER, HOME, into, launch, left, listens, make, rpc } from './lib.mjs';
+import { answers, ceremony, command, FOLDER, HOME, into, launch, left, listens, make, rpc } from './lib.mjs';
+import { choose } from '../../scripts/lib.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -29,7 +30,8 @@ const shot = async (name) => shots && page.screenshot({ path: `${shots}/${name}.
 const running = () => until(() => page.evaluate(() => window.coasysHost.state().then((s) => s.phase === 'running')), 60_000);
 const node = async (name) => {
   if (!(await page.locator('.frame.current .sheet').count())) await page.locator('.bar we-button[data-node]').click(), await page.waitForSelector('.frame.current .sheet nav');
-  await page.locator(`.frame.current .sheet nav button[data-go$="${name}"]`).first().click();
+  if (name.startsWith('|')) await choose(page, name.slice(1));
+  else await page.locator(`.frame.current .sheet nav button[data-go$="${name}"]`).first().click();
   await page.waitForTimeout(700);
 };
 const row = (label) => page.locator('.frame.current .sheet main .row', { hasText: label }).first();
@@ -145,7 +147,7 @@ await shot('03-home-with-places');
 
 // ---- what it is made of ----
 const [pid] = executors();
-const cmd = readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0');
+const cmd = command(pid);
 const first = await page.evaluate(() => window.coasysHost.state());
 ok('one node, on its own folder and port, away from 12000 to 13000', executors().length === 1 && cmd.includes(path.join(FOLDER, 'node')) && !/:(12\d\d\d|13000)$/.test(first.access.url), cmd);
 ok('the key to it is not in the command line', !cmd.join(' ').includes(first.access.token));
@@ -154,7 +156,7 @@ ok(`it listens on this machine only: ${open.join(' ')}`, open.some((a) => a.ends
 const key = JSON.parse(readFileSync(path.join(FOLDER, 'key.json'), 'utf8'));
 ok(`the passphrase is kept: ${key.how}, for nobody else to read`, (!process.env.TEST_KEY || key.how === process.env.TEST_KEY) && (statSync(path.join(FOLDER, 'key.json')).mode & 0o77) === 0 && (statSync(FOLDER).mode & 0o77) === 0, key.how);
 const page_ = await page.evaluate(() => ({ node: typeof window.require, process: typeof window.process, host: Object.keys(window.coasysHost), url: location.href }));
-ok('the page has no Node, only what it was given', page_.node === 'undefined' && page_.process === 'undefined' && page_.host.length === 14 && page_.url.startsWith('coasys-browser://app/'), page_);
+ok('the page has no Node, only what it was given', page_.node === 'undefined' && page_.process === 'undefined' && page_.host.length === 15 && page_.url.startsWith('coasys-browser://app/'), page_);
 ok('no code from elsewhere', await page.evaluate(() => new Promise((done) => setTimeout(() => { try { new Function('return 1')(); done(false); } catch { done(true); } }))));
 await app.evaluate(({ shell }) => { globalThis.opened = []; shell.openExternal = async (u) => void globalThis.opened.push(u); });
 await page.evaluate(() => { for (const u of ['https://example.org/a', 'file:///etc/passwd', 'javascript:1', 'mailto:a@example.org']) window.open(u); });
@@ -360,7 +362,7 @@ await page.locator('.gate button', { hasText: 'Try again' }).click();
 ok('and starts when that is put right', await running());
 // The program itself dies: its node goes with it.
 const main = await app.evaluate(() => process.pid);
-ok('its pages run in the sandbox of the system', !readFileSync(`/proc/${main}/cmdline`, 'utf8').includes('--no-sandbox') && left().some((l) => /--type=renderer/.test(l)) && !left().some((l) => /--no-sandbox/.test(l)), left());
+ok('its pages run in the sandbox of the system', !command(main).join(' ').includes('--no-sandbox') && left().some((l) => /--type=renderer/.test(l)) && !left().some((l) => /--no-sandbox/.test(l)), left());
 process.kill(main, 'SIGKILL');
 for (const l of left()) if (!/ad4m-executor/.test(l)) try { process.kill(Number(l.split(' ')[0]), 'SIGKILL'); } catch { /* gone */ }
 ok('when the program dies its node ends too', await until(() => executors().length === 0, 15_000), left());
@@ -449,7 +451,8 @@ let out = '';
 for (const s of [p.stdout, p.stderr]) s.on('data', (d) => (out += d));
 await new Promise((r) => setTimeout(r, 6000));
 const names = execFileSync('ls', ['-A', path.join(other, '.coasys-browser-dev')], { encoding: 'utf8' }).trim();
-ok('a folder it did not make is not touched, and no node starts', names === 'agent.json' && /was made by something else/.test(out), [names, out.slice(-400)]);
+// On a Mac it says so in a box, which stays until it is read, and not on the command line.
+ok('a folder it did not make is not touched, and no node starts', names === 'agent.json' && (/was made by something else/.test(out) || (process.platform === 'darwin' && !left().some((l) => /ad4m-executor run/.test(l)))), [names, out.slice(-400)]);
 try { process.kill(-p.pid, 'SIGKILL'); } catch { /* it ended */ }
 console.log(`${good} good, ${bad} bad`);
 process.exit(bad ? 1 : 0);

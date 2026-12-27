@@ -15,6 +15,7 @@ import { afterExecutorExit, crashBackoff, custodyCredentialLine, EXIT, outputClo
 import { startCustody, superviseCustody } from './we/custodySidecar.js';
 import { executorSpawnEnv } from './we/ipcSender.js';
 import { opened, room } from './care.js';
+import { meter } from './load.js';
 
 const free = (port) => new Promise((ok) => {
   const s = net.createServer();
@@ -93,6 +94,10 @@ export class Node {
     await this.stop();
   }
 
+  #meter = meter();
+  /** What it takes of this machine now. */
+  load = () => (this.#proc ? this.#meter(this.#proc.pid, this.folder.root, this.since) : {});
+
   /** The keeper, while it answers. */
   custody = () => this.#custody?.current() ?? null;
   async #letGo() {
@@ -165,6 +170,7 @@ export class Node {
       if (!(await ask(this.access, 'agent.status')).isUnlocked) throw new Error('Your agent could not be unlocked');
       this.version = await ask(this.access, 'runtime.info').catch(() => undefined);
       this.#keep(new URL(this.access.url).port, this.keeperKey);
+      this.since = Date.now();
       this.#set('running');
     } catch (e) {
       const proc = this.#proc;

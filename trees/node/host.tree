@@ -1,0 +1,85 @@
+# The host dashboard, as a view the node could bring along: open or not, what is wrong, what is left to do, the numbers, who is
+# here. It draws what the node says of itself and knows no call. What can be done stands under it, drawn by the browser.
+VIEW
+  FORMAT 1
+  NAME "Your host"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  USES ( PREFIX html, ADDRESS builtin:html )
+  FOR Host
+  BODY
+    we:Column
+      PROP ( NAME gap, VALUE "600" )
+      we:Column
+        PROP ( NAME gap, VALUE "100" )
+        we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <thing/fields/name> )
+        we:text
+          PROP ( NAME variant, VALUE "heading-lg" )
+          PROP ( NAME data-host, VALUE <thing/fields/state> )
+          TEXT ( EXPR "thing.fields.state == 'on' ? 'Open for others' : 'Closed for others'" )
+        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`${thing.fields.who}${thing.fields.pay && thing.fields.state == 'on' ? ` · ${thing.fields.pay}` : ''}${thing.fields.since ? ` · runs since ${thing.fields.since}` : ''}`" ) )
+        we:text ( PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-address, VALUE true ), TEXT ( EXPR "`For others: ${thing.fields.address} · on this computer: ${thing.fields.here}`" ) )
+      IF
+        TEST ( EXPR "count(thing.values.problems) > 0" )
+        THEN
+          we:Column
+            PROP ( NAME gap, VALUE "200" )
+            we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Look at this" )
+            EACH
+              ITEMS <thing/values/problems>
+              AS problem
+              html:button
+                PROP ( NAME type, VALUE "button" )
+                PROP ( NAME data-problem, VALUE <problem/go> )
+                PROP ( NAME style, OBJECT ( ENTRY ( NAME font, VALUE "inherit" ), ENTRY ( NAME textAlign, VALUE "left" ), ENTRY ( NAME padding, VALUE "10px 14px" ), ENTRY ( NAME border, VALUE "1px solid var(--we-role-danger-text)" ), ENTRY ( NAME borderRadius, VALUE "12px" ), ENTRY ( NAME background, VALUE "none" ), ENTRY ( NAME color, VALUE "inherit" ), ENTRY ( NAME cursor, VALUE "pointer" ) ) )
+                ON ( EVENT click )
+                  DO ( CALL ( PROFILE page, NAME go, ARGS ( ARG <problem/go> ) ) )
+                TEXT <problem/text>
+      html:div
+        PROP ( NAME style, OBJECT ( ENTRY ( NAME display, VALUE "grid" ), ENTRY ( NAME gridTemplateColumns, VALUE "repeat(auto-fill, minmax(190px, 1fr))" ), ENTRY ( NAME gap, VALUE "12px" ) ) )
+        EACH
+          ITEMS <thing/values/numbers>
+          AS number
+          html:button
+            PROP ( NAME type, VALUE "button" )
+            PROP ( NAME data-number, VALUE <number/key> )
+            PROP ( NAME style, OBJECT ( ENTRY ( NAME font, VALUE "inherit" ), ENTRY ( NAME textAlign, VALUE "left" ), ENTRY ( NAME padding, VALUE "14px 16px" ), ENTRY ( NAME border, VALUE "1px solid var(--line)" ), ENTRY ( NAME borderRadius, VALUE "16px" ), ENTRY ( NAME background, VALUE "none" ), ENTRY ( NAME color, VALUE "inherit" ), ENTRY ( NAME cursor, EXPR "number.go ? 'pointer' : 'default'" ), ENTRY ( NAME display, VALUE "grid" ), ENTRY ( NAME gap, VALUE "2px" ), ENTRY ( NAME alignContent, VALUE "start" ) ) )
+            ON ( EVENT click )
+              DO ( CALL ( PROFILE page, NAME go, ARGS ( ARG <number/go> ) ) )
+            we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <number/what> )
+            we:text ( PROP ( NAME variant, VALUE "heading-lg" ), PROP ( NAME data-value, VALUE true ), TEXT <number/value> )
+            we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <number/note> )
+      IF
+        TEST ( EXPR "thing.fields.ready != 'true'" )
+        THEN
+          we:Column
+            PROP ( NAME gap, VALUE "200" )
+            we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "The way to a host for others" )
+            EACH
+              ITEMS <thing/values/steps>
+              AS step
+              html:button
+                PROP ( NAME type, VALUE "button" )
+                PROP ( NAME data-step, EXPR "step.done ? 'done' : 'open'" )
+                PROP ( NAME style, OBJECT ( ENTRY ( NAME font, VALUE "inherit" ), ENTRY ( NAME textAlign, VALUE "left" ), ENTRY ( NAME padding, VALUE "8px 0" ), ENTRY ( NAME border, VALUE "0" ), ENTRY ( NAME background, VALUE "none" ), ENTRY ( NAME color, VALUE "inherit" ), ENTRY ( NAME cursor, VALUE "pointer" ), ENTRY ( NAME display, VALUE "grid" ), ENTRY ( NAME gridTemplateColumns, VALUE "24px 1fr" ) ) )
+                ON ( EVENT click )
+                  DO ( CALL ( PROFILE page, NAME go, ARGS ( ARG <step/go> ) ) )
+                we:text ( TEXT ( EXPR "step.done ? '✓' : '○'" ) )
+                we:Column
+                  we:text ( TEXT <step/what> )
+                  we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <step/note> )
+      IF
+        TEST ( EXPR "count(thing.values.people) > 0" )
+        THEN
+          we:Column
+            PROP ( NAME gap, VALUE "200" )
+            we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Accounts" )
+            EACH
+              ITEMS <thing/values/people>
+              AS person
+              we:Row
+                PROP ( NAME gap, VALUE "300" )
+                PROP ( NAME ay, VALUE "center" )
+                PROP ( NAME data-person, VALUE true )
+                we:badge ( PROP ( NAME tone, EXPR "person.here ? 'success' : 'neutral'" ), TEXT ( EXPR "person.here ? 'here' : 'away'" ) )
+                we:text ( TEXT <person/name> )
+                we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <person/note> )

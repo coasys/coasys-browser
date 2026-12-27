@@ -2,3 +2,4 @@ node_modules
 .executor
 out
 .identity
+out-mac

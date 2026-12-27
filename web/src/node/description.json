@@ -289,7 +289,8 @@
     "owners": {
      "type": "json"
     }
-   }
+   },
+   "owners": "owners"
   },
   "Language": {
    "label": "Languages",
@@ -1931,44 +1932,571 @@
     }
    }
   },
-  "Used": {
-   "label": "What was used",
-   "one_label": "use",
-   "whatFor": "What apps and guests had this node do, and what it counted for that",
-   "section": "This node",
-   "read": "runtime.computeLog",
-   "params": {
-    "limit": 200
-   },
-   "id": "id",
-   "title": "operation",
+  "Host": {
+   "label": "Dashboard",
+   "one_label": "host",
+   "whatFor": "This node as a host for other people: how it stands now",
+   "section": "Now",
+   "page": "Your host",
+   "read": "host.policy",
+   "by": "host",
+   "one": true,
    "lazy": true,
+   "fresh": 5000,
+   "live": [
+    "tenant-joined",
+    "tenant-left",
+    "host-policy-changed",
+    "config-changed"
+   ],
+   "missing": [
+    "how much goes over the network, in bytes: AD4M does not count it",
+    "which guest is which account: AD4M gives them two addresses"
+   ],
+   "item": {
+    "open": {
+     "method": "user.setMultiUserEnabled",
+     "fixed": {
+      "enabled": true
+     },
+     "label": "Open it for others",
+     "kind": "start",
+     "guard": "rights",
+     "needs": {
+      "field": "_off",
+      "why": "it is open"
+     },
+     "confirm": "Let other people have their agent on this node? Who may join is chosen after it. At first nobody may."
+    },
+    "shut": {
+     "method": "user.setMultiUserEnabled",
+     "fixed": {
+      "enabled": false
+     },
+     "label": "Close it for others",
+     "kind": "start",
+     "guard": "rights",
+     "needs": {
+      "field": "_on",
+      "why": "it is closed"
+     },
+     "confirm": "Close this node for others? Nobody new can join. What the guests have here stays."
+    },
+    "web": {
+     "method": "identity.status",
+     "by": "fromWeb",
+     "label": "Use it from a web browser",
+     "kind": "start",
+     "params": []
+    }
+   },
+   "fields": {
+    "state": {
+     "type": "string",
+     "label": "open for others",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "name": {
+     "type": "string",
+     "label": "name",
+     "whatFor": "What a guest reads before joining",
+     "hand": [
+      "label",
+      "type",
+      "whatFor"
+     ]
+    },
+    "who": {
+     "type": "string",
+     "label": "who may join",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "address": {
+     "type": "string",
+     "label": "address for others",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "here": {
+     "type": "string",
+     "label": "address on this computer",
+     "whatFor": "For a page in your own browser: Connect asks for it",
+     "hand": [
+      "label",
+      "type",
+      "whatFor"
+     ]
+    },
+    "since": {
+     "type": "string",
+     "label": "runs since",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "pay": {
+     "type": "string",
+     "label": "what it costs",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "numbers": {
+     "type": "json",
+     "label": "in numbers",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "problems": {
+     "type": "json",
+     "label": "problems",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "steps": {
+     "type": "json",
+     "label": "to do",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "people": {
+     "type": "json",
+     "label": "accounts",
+     "hand": [
+      "label",
+      "type"
+     ]
+    }
+   }
+  },
+  "Policy": {
+   "label": "Who may join",
+   "one_label": "rule",
+   "whatFor": "Whether other people can have their agent on this node",
+   "section": "Who",
+   "read": "host.policy",
+   "one": true,
+   "lazy": true,
+   "also": {
+    "enabled": "user.multiUserEnabled",
+    "displayName": {
+     "method": "host.policy",
+     "params": {},
+     "at": "display.name"
+    }
+   },
+   "live": [
+    "host-policy-changed"
+   ],
+   "item": {
+    "set": {
+     "method": "host.setPolicy",
+     "label": "Change who may join",
+     "kind": "edit",
+     "guard": "rights"
+    },
+    "enable": {
+     "method": "user.setMultiUserEnabled",
+     "label": "Let people have accounts here",
+     "kind": "edit",
+     "guard": "rights"
+    }
+   },
+   "fields": {
+    "signup": {
+     "type": "string",
+     "oneOf": [
+      "anyone",
+      "by_invite",
+      "no_one"
+     ],
+     "label": "who may join",
+     "hand": [
+      "label",
+      "words"
+     ],
+     "words": {
+      "anyone": "everybody who has the address",
+      "by_invite": "who has an invitation",
+      "no_one": "nobody"
+     }
+    },
+    "maxTenants": {
+     "type": "number",
+     "whatFor": "So many people. 0 is without a limit",
+     "label": "at most",
+     "hand": [
+      "label",
+      "whatFor",
+      "type"
+     ]
+    },
+    "display": {
+     "type": "json",
+     "hide": true,
+     "hand": [
+      "hide"
+     ]
+    },
+    "pinned": {
+     "type": "json",
+     "hide": true,
+     "hand": [
+      "hide"
+     ]
+    },
+    "choiceNeeded": {
+     "type": "boolean",
+     "whatFor": "True while no policy was ever saved: the operator has not chosen (the notice \"No one - choose who may join this device\")."
+    },
+    "enabled": {
+     "type": "boolean",
+     "whatFor": "Whether this node takes in anybody at all",
+     "label": "accounts of others",
+     "hand": [
+      "label",
+      "whatFor",
+      "type"
+     ]
+    },
+    "displayName": {
+     "type": "string",
+     "whatFor": "What a guest reads before joining",
+     "label": "name of this node",
+     "hand": [
+      "label",
+      "whatFor",
+      "type"
+     ]
+    }
+   },
+   "missing": [
+    "a text about this host: AD4M keeps a name and nothing more"
+   ],
+   "page": "Your host"
+  },
+  "Invite": {
+   "label": "Invitations",
+   "one_label": "invitation",
+   "whatFor": "Links with which somebody can join this node",
+   "section": "Who",
+   "read": "host.listInvites",
+   "id": "id",
+   "title": "note",
+   "lazy": true,
+   "make": {
+    "add": {
+     "method": "host.createInvite",
+     "by": "invite",
+     "label": "New invitation",
+     "kind": "start",
+     "guard": "rights",
+     "params": [
+      {
+       "name": "note",
+       "type": "string",
+       "label": "For whom",
+       "optional": true,
+       "whatFor": "Only you read it"
+      },
+      {
+       "name": "expiresInDays",
+       "type": "number",
+       "label": "Good for so many days",
+       "optional": true,
+       "whatFor": "From 1 to 30. Without a number: 7"
+      }
+     ]
+    }
+   },
+   "item": {
+    "revoke": {
+     "method": "host.revokeInvite",
+     "label": "Take it back",
+     "kind": "delete",
+     "confirm": "Take this invitation back? Its link is worth nothing then.",
+     "guard": "rights"
+    }
+   },
    "fields": {
     "id": {
+     "type": "string"
+    },
+    "createdAt": {
      "type": "number"
     },
-    "agentDid": {
-     "type": "string",
-     "whatFor": "The agent the entry bills: the DID of a managed agent."
+    "expiresAt": {
+     "type": "number"
     },
+    "usedBy": {
+     "type": "string",
+     "whatFor": "The tenant record the invite admitted."
+    },
+    "revoked": {
+     "type": "boolean"
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "page": "Your host"
+  },
+  "Tenant": {
+   "label": "Guests",
+   "one_label": "guest",
+   "whatFor": "Who has their agent here",
+   "section": "Who",
+   "read": "host.tenants",
+   "id": "tenantId",
+   "title": "didScid",
+   "lazy": true,
+   "live": [
+    "tenant-joined",
+    "tenant-left"
+   ],
+   "item": {
+    "remove": {
+     "method": "host.removeTenant",
+     "label": "Send away",
+     "kind": "delete",
+     "confirm": "Send “{title}” away? Their data on this node is let go.",
+     "guard": "rights"
+    }
+   },
+   "fields": {
+    "tenantId": {
+     "type": "string"
+    },
+    "didScid": {
+     "type": "string"
+    },
+    "state": {
+     "type": "string",
+     "whatFor": "pending, active, held, detached or deleted.",
+     "words": {
+      "pending": "on the way in",
+      "active": "here",
+      "held": "waits",
+      "detached": "gone, the data is kept",
+      "deleted": "gone"
+     }
+    },
+    "createdAt": {
+     "type": "number"
+    },
+    "activatedAt": {
+     "type": "number"
+    },
+    "detachedAt": {
+     "type": "number"
+    }
+   },
+   "page": "Your host"
+  },
+  "Account": {
+   "label": "Accounts",
+   "one_label": "account",
+   "whatFor": "The accounts on this node, with what each has left",
+   "section": "Who",
+   "read": "user.list",
+   "id": "did",
+   "title": "email",
+   "lazy": true,
+   "fields": {
     "email": {
      "type": "string",
-     "whatFor": "The email of the account that owns the agent, when it has one."
+     "whatFor": "None for an account that has no email."
     },
-    "timestamp": {
+    "did": {
      "type": "string"
     },
-    "operation": {
-     "type": "string"
+    "lastSeen": {
+     "type": "json"
     },
-    "summary": {
-     "type": "string"
-    },
-    "cost": {
+    "perspectiveCount": {
      "type": "number"
     },
-    "creditsAfter": {
-     "type": "number"
+    "remainingCredits": {
+     "type": "string"
+    },
+    "freeAccess": {
+     "type": "boolean"
+    },
+    "hotWalletAddress": {
+     "type": "string"
+    }
+   },
+   "page": "Your host"
+  },
+  "Reach": {
+   "label": "Address",
+   "one_label": "address",
+   "whatFor": "Where others find this node, and whether they get there",
+   "section": "How",
+   "page": "Your host",
+   "read": "runtime.config",
+   "by": "reach",
+   "one": true,
+   "lazy": true,
+   "live": [
+    "config-changed"
+   ],
+   "item": {
+    "set": {
+     "method": "runtime.setConfig",
+     "by": "setAddress",
+     "label": "Set the address",
+     "kind": "edit",
+     "guard": "rights",
+     "params": [
+      {
+       "name": "address",
+       "type": "string",
+       "label": "Address for others",
+       "optional": true,
+       "whatFor": "Like https://host.example:12001. Empty: only this computer"
+      }
+     ]
+    },
+    "check": {
+     "method": "runtime.config",
+     "by": "checkAddress",
+     "label": "Check it now",
+     "kind": "start",
+     "params": [],
+     "needs": {
+      "field": "_address",
+      "why": "there is no address yet"
+     }
+    },
+    "web": {
+     "method": "identity.status",
+     "by": "fromWeb",
+     "label": "Use it from a web browser",
+     "kind": "start",
+     "params": []
+    },
+    "tls": {
+     "method": "runtime.setConfig",
+     "by": "tls",
+     "label": "Reach it from outside, with TLS",
+     "kind": "start",
+     "guard": "rights",
+     "params": [
+      {
+       "name": "enabled",
+       "type": "boolean",
+       "label": "Other machines may come in"
+      },
+      {
+       "name": "cert",
+       "type": "file",
+       "file": "open",
+       "label": "Certificate",
+       "whatFor": "The file your provider or Let’s Encrypt gave you, fullchain.pem"
+      },
+      {
+       "name": "key",
+       "type": "file",
+       "file": "open",
+       "label": "Its key",
+       "whatFor": "privkey.pem. It stays where it is"
+      },
+      {
+       "name": "port",
+       "type": "number",
+       "label": "Port",
+       "optional": true,
+       "whatFor": "443 needs rights this program does not have. Without one it is the port of the node and one"
+      }
+     ]
+    },
+    "again": {
+     "method": "runtime.restart",
+     "label": "Start the node again",
+     "kind": "start",
+     "guard": "rights",
+     "confirm": "Start the node again, so that the changes count? Everybody who uses it is cut off for some seconds."
+    }
+   },
+   "fields": {
+    "address": {
+     "type": "string",
+     "label": "address for others",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "who": {
+     "type": "string",
+     "label": "who gets there",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "checked": {
+     "type": "string",
+     "label": "last check",
+     "whatFor": "Made from this computer, without a key, the way a guest comes",
+     "hand": [
+      "label",
+      "type",
+      "whatFor"
+     ]
+    },
+    "here": {
+     "type": "string",
+     "label": "address on this computer",
+     "whatFor": "For a page in your own browser: Connect asks for it",
+     "hand": [
+      "label",
+      "type",
+      "whatFor"
+     ]
+    },
+    "seal": {
+     "type": "string",
+     "label": "who seals the line",
+     "whatFor": "Others need https. Either the node does it with a certificate of yours, or a tunnel does, which needs no certificate and no open port",
+     "hand": [
+      "label",
+      "type",
+      "whatFor"
+     ]
+    },
+    "certificate": {
+     "type": "string",
+     "label": "certificate",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "waits": {
+     "type": "boolean",
+     "label": "waits for a new start",
+     "hand": [
+      "label",
+      "type"
+     ]
     }
    }
   },
@@ -2068,260 +2596,8 @@
       "whatFor"
      ]
     }
-   }
-  },
-  "Policy": {
-   "label": "Who may join",
-   "one_label": "rule",
-   "whatFor": "Whether other people can have their agent on this node",
-   "section": "Guests",
-   "read": "host.policy",
-   "one": true,
-   "lazy": true,
-   "also": {
-    "enabled": "user.multiUserEnabled",
-    "displayName": {
-     "method": "host.policy",
-     "params": {},
-     "at": "display.name"
-    }
    },
-   "live": [
-    "host-policy-changed"
-   ],
-   "item": {
-    "set": {
-     "method": "host.setPolicy",
-     "label": "Change who may join",
-     "kind": "edit",
-     "guard": "rights"
-    },
-    "enable": {
-     "method": "user.setMultiUserEnabled",
-     "label": "Let people have accounts here",
-     "kind": "edit",
-     "guard": "rights"
-    },
-    "tls": {
-     "method": "runtime.setConfig",
-     "by": "tls",
-     "label": "Reach it from outside, with TLS",
-     "kind": "start",
-     "guard": "rights",
-     "params": [
-      {
-       "name": "enabled",
-       "type": "boolean",
-       "label": "Other machines may come in"
-      },
-      {
-       "name": "cert",
-       "type": "file",
-       "file": "open",
-       "label": "Certificate",
-       "whatFor": "The file your provider or Let’s Encrypt gave you, fullchain.pem"
-      },
-      {
-       "name": "key",
-       "type": "file",
-       "file": "open",
-       "label": "Its key",
-       "whatFor": "privkey.pem. It stays where it is"
-      },
-      {
-       "name": "port",
-       "type": "number",
-       "label": "Port",
-       "optional": true,
-       "whatFor": "443 needs rights this program does not have. Without one it is the port of the node and one"
-      }
-     ]
-    }
-   },
-   "fields": {
-    "signup": {
-     "type": "string",
-     "oneOf": [
-      "anyone",
-      "by_invite",
-      "no_one"
-     ],
-     "label": "who may join",
-     "hand": [
-      "label"
-     ]
-    },
-    "maxTenants": {
-     "type": "number",
-     "whatFor": "So many people. 0 is without a limit",
-     "label": "at most",
-     "hand": [
-      "label",
-      "whatFor",
-      "type"
-     ]
-    },
-    "display": {
-     "type": "json"
-    },
-    "pinned": {
-     "type": "json"
-    },
-    "choiceNeeded": {
-     "type": "boolean",
-     "whatFor": "True while no policy was ever saved: the operator has not chosen (the notice \"No one - choose who may join this device\")."
-    },
-    "enabled": {
-     "type": "boolean",
-     "whatFor": "Whether this node takes in anybody at all",
-     "label": "accounts of others",
-     "hand": [
-      "label",
-      "whatFor",
-      "type"
-     ]
-    },
-    "displayName": {
-     "type": "string",
-     "whatFor": "What a guest reads before joining",
-     "label": "name of this node",
-     "hand": [
-      "label",
-      "whatFor",
-      "type"
-     ]
-    }
-   }
-  },
-  "Tenant": {
-   "label": "Guests",
-   "one_label": "guest",
-   "whatFor": "Who has their agent here",
-   "section": "Guests",
-   "read": "host.tenants",
-   "id": "tenantId",
-   "title": "didScid",
-   "lazy": true,
-   "live": [
-    "tenant-joined",
-    "tenant-left"
-   ],
-   "item": {
-    "remove": {
-     "method": "host.removeTenant",
-     "label": "Send away",
-     "kind": "delete",
-     "confirm": "Send “{title}” away? Their data on this node is let go.",
-     "guard": "rights"
-    }
-   },
-   "fields": {
-    "tenantId": {
-     "type": "string"
-    },
-    "didScid": {
-     "type": "string"
-    },
-    "state": {
-     "type": "string",
-     "whatFor": "pending, active, held, detached or deleted."
-    },
-    "createdAt": {
-     "type": "number"
-    },
-    "activatedAt": {
-     "type": "number"
-    },
-    "detachedAt": {
-     "type": "number"
-    }
-   }
-  },
-  "Account": {
-   "label": "Accounts",
-   "one_label": "account",
-   "whatFor": "The accounts on this node, with what each has left",
-   "section": "Guests",
-   "read": "user.list",
-   "id": "did",
-   "title": "email",
-   "lazy": true,
-   "fields": {
-    "email": {
-     "type": "string",
-     "whatFor": "None for an account that has no email."
-    },
-    "did": {
-     "type": "string"
-    },
-    "lastSeen": {
-     "type": "json"
-    },
-    "perspectiveCount": {
-     "type": "number"
-    },
-    "remainingCredits": {
-     "type": "string"
-    },
-    "freeAccess": {
-     "type": "boolean"
-    },
-    "hotWalletAddress": {
-     "type": "string"
-    }
-   }
-  },
-  "Invite": {
-   "label": "Invitations",
-   "one_label": "invitation",
-   "whatFor": "Links with which somebody can join this node",
-   "section": "Guests",
-   "read": "host.listInvites",
-   "id": "id",
-   "title": "note",
-   "lazy": true,
-   "make": {
-    "add": {
-     "method": "host.createInvite",
-     "label": "New invitation",
-     "kind": "start",
-     "labels": {
-      "expiresInDays": "Good for so many days",
-      "note": "For whom"
-     },
-     "guard": "rights"
-    }
-   },
-   "item": {
-    "revoke": {
-     "method": "host.revokeInvite",
-     "label": "Take it back",
-     "kind": "delete",
-     "confirm": "Take this invitation back? Its link is worth nothing then.",
-     "guard": "rights"
-    }
-   },
-   "fields": {
-    "id": {
-     "type": "string"
-    },
-    "createdAt": {
-     "type": "number"
-    },
-    "expiresAt": {
-     "type": "number"
-    },
-    "usedBy": {
-     "type": "string",
-     "whatFor": "The tenant record the invite admitted."
-    },
-    "revoked": {
-     "type": "boolean"
-    },
-    "note": {
-     "type": "string"
-    }
-   }
+   "page": "Your host"
   },
   "Wallet": {
    "label": "Wallet",
@@ -2480,7 +2756,50 @@
       "whatFor"
      ]
     }
-   }
+   },
+   "page": "Your host"
+  },
+  "Used": {
+   "label": "What was used",
+   "one_label": "use",
+   "whatFor": "What apps and guests had this node do, and what it counted for that",
+   "section": "Money",
+   "read": "runtime.computeLog",
+   "params": {
+    "limit": 200
+   },
+   "id": "id",
+   "title": "operation",
+   "lazy": true,
+   "fields": {
+    "id": {
+     "type": "number"
+    },
+    "agentDid": {
+     "type": "string",
+     "whatFor": "The agent the entry bills: the DID of a managed agent."
+    },
+    "email": {
+     "type": "string",
+     "whatFor": "The email of the account that owns the agent, when it has one."
+    },
+    "timestamp": {
+     "type": "string"
+    },
+    "operation": {
+     "type": "string"
+    },
+    "summary": {
+     "type": "string"
+    },
+    "cost": {
+     "type": "number"
+    },
+    "creditsAfter": {
+     "type": "number"
+    }
+   },
+   "page": "Your host"
   }
  }
 }

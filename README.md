@@ -192,6 +192,32 @@ folder, its version. The same three calls. A web page has none and says so; `?ma
     AD4M_WORLD=… node scripts/check-can.mjs                 # the forecast of every guard against the executor
     node scripts/node-sort.mjs                              # every method, sorted by what it is to an interface
 
+### Your host
+
+What is about other people on this node stands on a page of its own, one row in the list ("Your host"): a group of the description
+that has a `PAGE`. `web/src/node/host.ts` puts several calls together: how it stands (`trees/node/host.tree` draws it), the address
+and its check, the link of an invitation. Money is read there and never sent. Memory, processor and disk are measured by the
+program (`desktop/electron/load.js`); a page in a web browser says that it can not.
+
+- **The address for others** is written to `public_origins` together with the addresses of this computer. As soon as one is named
+  no other counts, so without them the owner would be shut out of the page on the own computer.
+- **The check** goes there as a guest does, over https and the socket, with no key. It is made from this computer: it does not
+  prove that people elsewhere get through.
+- **An invitation** is a link to `/invite` of the sign-in page (`VITE_CONNECT`), host and secret behind the `#`.
+- **Spaces of guests** are in the executor's list for its operator, with their names. The browser leaves them out.
+
+### From a web browser to the node of the program
+
+"Use it from a web browser" gives `http://127.0.0.1:4177/#node=http://127.0.0.1:<port>` (`VITE_PAGE` names another page): an address,
+and no key. The page asks for the sign-in, and the window of Connect shows the node as a proposal that nobody picked yet. Only an
+address of this computer is taken from such a link. Chrome asks once whether the sign-in page may reach programs on this computer.
+The sign-in page has to allow it in its own policy too.
+
+    TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-connect.mjs [pictures]     the whole way, with a second person
+    TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-ways.mjs [pictures]        with an ID that was made on the site
+
+The first needs a site that has the page `/invite`; without it everybody may join instead.
+
 ## Where things stand
 
 `arrange.ts` gives the things of a level their places, by a small tree: `MODE` (grow, tree, free), `FOLLOW` a relation so deep (those

@@ -22,7 +22,7 @@ const sentence = (doc) => {
 const fill = (had = {}, read) => {
   const hand = had.hand ?? [];
   const now = {};
-  for (const k of ['type', 'oneOf', 'whatFor', 'restart', 'machine', 'label', 'secret', 'section']) {
+  for (const k of ['type', 'oneOf', 'whatFor', 'restart', 'machine', 'label', 'secret', 'section', 'words', 'hide']) {
     const v = hand.includes(k) ? had[k] : read[k];
     if (v !== undefined) now[k] = v;
   }

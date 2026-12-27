@@ -26,6 +26,7 @@ test('a joined space is called what its own record says, which can come later, a
   await settle(LOOK);
   assert.equal(titleOf(x), 'Lantern');
   assert.ok(x.told > told, 'and whoever shows it is told');
+  assert.equal(x.renamed, 1, 'and the list of the spaces: nobody listens to one that nobody went into');
   x.named = 'Lantern Commons';
   x.link({ source: 's', predicate: 'we://name', target: word('Lantern Commons') });
   await settle(LOOK);

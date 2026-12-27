@@ -35,6 +35,8 @@ export class Executor {
   private clock = 0;
   readonly space: Ad4mSpace;
   told = 0;
+  /** How often the list of spaces was told that one has another name. */
+  renamed = 0;
   watched = () => this.seen.size;
 
   profiles = new Map<string, Profile>();
@@ -105,7 +107,7 @@ export class Executor {
         if (no) throw no;
       },
     };
-    this.space = new Ad4mSpace(reader, { uuid: 'u', name: how.name ?? 'Test', sharedUrl: how.shared ? 'neighbourhood://test' : undefined }, () => this.told++, writer);
+    this.space = new Ad4mSpace(reader, { uuid: 'u', name: how.name ?? 'Test', sharedUrl: how.shared ? 'neighbourhood://test' : undefined }, () => this.told++, writer, () => this.renamed++);
   }
 
   private fits(r: Row, where: Record<string, unknown>): boolean {

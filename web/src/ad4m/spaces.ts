@@ -34,7 +34,7 @@ export class Ad4mSpaces {
         const had = all.spaces.get(handle.uuid);
         if (had) had.handle = handle;
         else {
-          const space = new Ad4mSpace(all.reader, handle, () => pokeAll(sourceOf(url, handle.uuid)), writer);
+          const space = new Ad4mSpace(all.reader, handle, () => pokeAll(sourceOf(url, handle.uuid)), writer, changed);
           all.spaces.set(handle.uuid, space);
           addPort(sourceOf(url, handle.uuid), space);
         }

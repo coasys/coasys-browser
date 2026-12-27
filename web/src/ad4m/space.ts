@@ -134,7 +134,7 @@ export class Ad4mSpace implements PageSource {
   private people = new Set<string>();
   private presence?: Presence;
 
-  constructor(private reader: Reader, public handle: Handle, private changed: () => void, private writer?: Writer) {
+  constructor(private reader: Reader, public handle: Handle, private changed: () => void, private writer?: Writer, private renamed: () => void = () => {}) {
     // Another person's client may have written while this one was away.
     this.offGap = reader.onGap(() => { if (this.unwatch) this.missed(); if (this.unwatchName) this.askName(); });
   }
@@ -157,6 +157,7 @@ export class Ad4mSpace implements PageSource {
       if (!now || now === this.called) return;
       this.called = now;
       this.log.push({ address: '' });
+      this.renamed();
     }, () => this.askName());
   }
 

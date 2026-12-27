@@ -40,7 +40,7 @@ const n = (symbol: string, value: Tree[1] = null, ...children: Tree[]): Tree => 
 const refusal = (kind: string, what: string): Tree => n('REFUSAL', null, n('KIND', kind), n('WHAT', what));
 const clip = (s: string, most = 400): string => (s.length > most ? `${s.slice(0, most)}…` : s);
 const at = (row: unknown, path?: string): unknown => path?.split('.').reduce<unknown>((v, k) => (v as Row | null)?.[k], row);
-const words = (s: string): string => s.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/^./, (c) => c.toUpperCase());
+const words = (s: string): string => s.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/^./, (c) => c.toUpperCase());
 const KINDS: Record<number, string> = { 400: 'invalid', 401: 'not-allowed', 403: 'not-allowed', 404: 'not-found', 408: 'timeout', 409: 'already-exists', 422: 'invalid', 501: 'not-supported', 504: 'timeout' };
 export const refused = (e: RpcError): Tree => refusal(KINDS[e.code] ?? 'unavailable', clip(e.message, 240));
 const SECRET = /pass(phrase|word)|secret|credential|token|private.?key|mnemonic/i;
@@ -109,9 +109,11 @@ export class NodeSource implements PageSource {
     // A host may hide actions; it may not add one. Neither may a view.
     if (!offer) return refusal('not-found', `${name}: not an action of ${address || 'this node'}`);
     if (!offer.verdict.open) return refusal(offer.verdict.kind, `${offer.meta.label}: ${offer.verdict.what}`);
+    const map = offer.meta.map;
     const params: Row = offer.idParam && row ? { [offer.idParam]: this.idOf(noun!, row) } : {};
     for (const f of offer.fields) {
       const v = values[f.name];
+      if (map && (v === null || v === '')) (params[map.unset] ??= []) && (params[map.unset] as string[]).push(f.name);
       if (v === undefined || v === null || v === '') {
         if (!f.optional) return refusal('invalid', `${offer.meta.labels?.[f.name] ?? words(f.name)} is needed`);
         continue;
@@ -124,11 +126,19 @@ export class NodeSource implements PageSource {
       }
       if (type === 'number' && Number.isNaN(params[f.name])) return refusal('invalid', `${words(f.name)} is not a number`);
     }
+    if (map) {
+      const set = Object.fromEntries(offer.fields.filter((f) => f.name in params).map((f) => [f.name, params[f.name]]));
+      for (const name of Object.keys(set)) delete params[name];
+      params[map.set] = set;
+    }
     const ticket = ++this.ticket;
     this.last.set(address, n('LAST', null, n('ACTION', offer.meta.label), n('TICKET', ticket), n('PENDING')));
     this.log.push({ address });
     void this.rpc.call(offer.meta.method, params).then(
-      (result) => this.done(address, offer, ticket, n('OK'), result),
+      (result) => {
+        const no = (offer.meta.refusals && (at(result, offer.meta.refusals) as Row[] | undefined)?.[0]) || undefined;
+        this.done(address, offer, ticket, no ? refusal(String(no.reason), String(no.detail ?? no.key)) : n('OK'), no ? undefined : result);
+      },
       (e: RpcError) => this.done(address, offer, ticket, refused(e)),
     );
     return n('RECEIPT', address, n('TICKET', ticket));
@@ -183,7 +193,8 @@ export class NodeSource implements PageSource {
     const tree = n('RECORD', address, n('OF', noun.name));
     const title = at(row, noun.meta.title);
     tree[3].push(n('NAME', title === undefined || title === null ? noun.meta.label : String(title)));
-    for (const [key, value] of Object.entries(row)) {
+    const fields = noun.meta.fields;
+    for (const [key, value] of Object.entries(fields ? { ...(at(row, fields.values) as Row), ...Object.fromEntries(Object.entries(row).filter(([k]) => k !== fields.values && k !== fields.keys)) } : row)) {
       if (value === null || value === undefined || value === '') continue;
       if (Array.isArray(value) && value.every((v) => typeof v !== 'object')) tree[3].push(n(key, null, ...value.map((v) => n('VALUE', v as Tree[1]))));
       else if (typeof value === 'object') tree[3].push(n(key, clip(JSON.stringify(value))));
@@ -213,13 +224,21 @@ export class NodeSource implements PageSource {
       const all = MAP.types[method.params]?.fields ?? [];
       const named = method.guard.kind === 'Owns' ? method.guard.id! : noun.meta.id;
       const idParam = row && !noun.meta.one ? all.find((f) => named?.split(' or ').includes(f.name))?.name : undefined;
-      const fields = all.filter((f) => f.name !== idParam);
+      const fields = meta.map ? this.keys(noun, row!, meta.map) : all.filter((f) => f.name !== idParam);
       let verdict = may(meta.method, method, this.caller, row && !noun.meta.one ? this.idOf(noun, row) : undefined);
+      if (verdict.open && meta.needs && !row?.[meta.needs.field]) verdict = { open: false, kind: 'wrong-state', what: meta.needs.why };
       if (verdict.open && row && !noun.meta.one && !idParam) verdict = { open: false, kind: 'not-supported', what: `where its address goes is not a plain field (${named})` };
       return { name, meta, method, idParam, verdict, fields };
     });
   }
 
+  /** The fields the executor says there are, but those that a flag of its start holds or only its own machine may write. */
+  private keys(noun: Noun, row: Row, map: NonNullable<ActionMeta['map']>): Field[] {
+    const here = this.caller.local && ['credential', 'loopback'].includes(this.caller.operatorSource ?? '');
+    return ((at(row, noun.meta.fields?.keys) ?? []) as { key: string; class: string; pinned?: string }[])
+      .filter((k) => k.key in map.types && !k.pinned && (k.class !== 'machine' || here))
+      .map((k) => ({ name: k.key, type: map.types[k.key], optional: true, doc: map.hint }));
+  }
   private typeOf(f: Field): string {
     const type = f.type.replace(/ \| null$/, '');
     if (['string', 'boolean', 'number'].includes(type)) return type;

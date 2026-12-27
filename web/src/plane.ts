@@ -29,7 +29,12 @@ export interface Content {
 
 export interface World {
   root: string;
-  label(id: string): { name: string; kind?: string; hue: number };
+  /** `tone` is a word for the style sheet: an empty circle, one that can be written, one that was refused. */
+  label(id: string): { name: string; kind?: string; hue: number; tone?: string };
+  /** A press on a circle, or on one inside it: true when it was for the circle itself and not for going in. */
+  press?(path: string[]): boolean;
+  /** Whether a press on it is for writing: a double click then does not go in. */
+  written?(path: string[]): boolean;
   /** The children to draw now. Empty for a frame that shows its template. */
   links(id: string): Link[];
   /** Frames that draw content (a template) rather than children. */
@@ -53,6 +58,8 @@ export interface PlaneOptions {
   /** When frames own a compositor layer. */
   layers: 'always' | 'motion' | 'none';
   navHeight: number;
+  /** What the host has beside the plane on the right, in pixels: circles stay clear of it, templates do not. */
+  side?: (id: string) => number;
 }
 
 interface Frame {
@@ -66,6 +73,8 @@ interface Frame {
   x: number;
   y: number;
   s: number;
+  /** The size on the screen its layer was last drawn at. */
+  drawn: number;
   usedAt: number;
 }
 
@@ -101,6 +110,8 @@ export class Plane {
    * animation's value does not touch the attribute.
    */
   private camera: Animation;
+  /** Over the circles of the level one is in, in its own units: for what the host draws there. */
+  readonly over = document.createElement('div');
 
   constructor(
     private host: HTMLElement,
@@ -112,6 +123,8 @@ export class Plane {
     this.el.className = 'plane';
     this.el.dataset.layers = opts.layers;
     host.append(this.el);
+    this.over.className = 'over';
+    this.el.append(this.over);
     this.camera = this.el.animate([{ transform: 'none' }, { transform: 'none' }], { duration: 1, fill: 'both' });
     this.camera.pause();
     this.resize = new ResizeObserver(() => this.measure());
@@ -120,6 +133,7 @@ export class Plane {
     host.addEventListener('wheel', this.onWheel, { passive: false, capture: true });
     host.addEventListener('dblclick', this.onDouble, true);
     host.addEventListener('pointerdown', this.onPan);
+    host.addEventListener('click', this.onPress);
     window.addEventListener('keydown', this.onKey);
   }
 
@@ -127,12 +141,14 @@ export class Plane {
     cancelAnimationFrame(this.raf);
     cancelAnimationFrame(this.moreTimer);
     clearTimeout(this.mountTimer);
+    clearTimeout(this.sharpTimer);
     clearTimeout(this.wheel.idle);
     this.resize.disconnect();
     this.camera.cancel();
     this.host.removeEventListener('wheel', this.onWheel, true);
     this.host.removeEventListener('dblclick', this.onDouble, true);
     this.host.removeEventListener('pointerdown', this.onPan);
+    this.host.removeEventListener('click', this.onPress);
     window.removeEventListener('keydown', this.onKey);
     for (const f of this.frames.values()) this.drop(f);
     this.el.remove();
@@ -156,6 +172,16 @@ export class Plane {
   }
   states(): Record<string, FrameState> {
     return Object.fromEntries([...this.frames.values()].map((f) => [f.path.join('/'), f.state]));
+  }
+  element(path: string[]): HTMLElement | undefined {
+    return this.frames.get(path.join('/'))?.el;
+  }
+  /** Its diameter on the screen. */
+  sizeOf(path: string[]): number {
+    return this.d * this.place(path).s * this.cam.k;
+  }
+  hasInside(id: string): boolean {
+    return this.world.hasContent(id) || this.world.links(id).length > 0;
   }
   settled(): boolean {
     return !this.moving && !this.more && this.mountQueue.length === 0;
@@ -188,17 +214,19 @@ export class Plane {
     const at = this.place(path);
     const id = path[path.length - 1];
     const room = this.vh - this.opts.navHeight;
+    const side = this.world.hasContent(id) ? 0 : (this.opts.side?.(id) ?? 0);
     if (path.length === 1) {
       // The start has no circle of its own: its children fill the screen.
       const links = this.world.links(id);
-      const side = (f: (l: Link) => number) => (links.length ? Math.max(...links.map(f)) : 0.5);
-      const [l, r] = [side((k) => k.d / 2 - k.x), side((k) => k.d / 2 + k.x)];
-      const [t, b] = [side((k) => k.d / 2 - k.y), side((k) => k.d / 2 + k.y)];
+      const edge = (f: (l: Link) => number) => (links.length ? Math.max(...links.map(f)) : 0.5);
+      const [l, r] = [edge((k) => k.d / 2 - k.x), edge((k) => k.d / 2 + k.x)];
+      const [t, b] = [edge((k) => k.d / 2 - k.y), edge((k) => k.d / 2 + k.y)];
       const size = this.d * at.s;
-      return { x: at.x + ((r - l) / 2) * size, y: at.y + ((b - t) / 2) * size, k: Math.min((this.vw * 0.94) / ((l + r) * size), (room * 0.94) / ((t + b) * size)) };
+      const k = Math.min(((this.vw - side) * 0.94) / ((l + r) * size), (room * 0.94) / ((t + b) * size));
+      return { x: at.x + ((r - l) / 2) * size + side / 2 / k, y: at.y + ((b - t) / 2) * size, k };
     }
-    const k = this.world.hasContent(id) ? 1 / at.s : (room * 0.97) / (this.d * at.s);
-    return { x: at.x, y: at.y, k };
+    const k = this.world.hasContent(id) ? 1 / at.s : (Math.min(room, this.vw - side) * 0.97) / (this.d * at.s);
+    return { x: at.x + side / 2 / k, y: at.y, k };
   }
 
   /** Where a frame is, with the current frame as the root at the origin and scale 1. */
@@ -275,6 +303,7 @@ export class Plane {
       f.el.classList.toggle('behind', path.length < this.path.length);
       // Children's children: drawn as names, in one layer together until somebody goes nearer.
       f.el.classList.toggle('far', path.length > this.path.length + 1);
+      if (path.length > this.path.length + 1) f.drawn ||= 1e-9;
     }
     for (const [key, f] of this.frames)
       if (!keep.has(key)) {
@@ -298,11 +327,9 @@ export class Plane {
 
   private make(path: string[]): Frame {
     const id = path[path.length - 1];
-    const label = this.world.label(id);
     const el = document.createElement('div');
     el.className = 'frame';
     el.style.zIndex = String(path.length);
-    el.style.setProperty('--hue', String(label.hue));
     el.dataset.path = path.join('/');
     const disc = document.createElement('div');
     disc.className = 'disc';
@@ -310,7 +337,7 @@ export class Plane {
     cap.className = 'cap';
     el.append(disc, cap);
     this.el.append(el);
-    const f: Frame = { id, path, el, state: 'label', x: NaN, y: 0, s: 1, usedAt: 0 };
+    const f: Frame = { id, path, el, state: 'label', x: NaN, y: 0, s: 1, drawn: 0, usedAt: 0 };
     this.caption(f);
     this.shape(f);
     return f;
@@ -318,6 +345,9 @@ export class Plane {
 
   private caption(f: Frame): void {
     const label = this.world.label(f.id);
+    f.el.style.setProperty('--hue', String(label.hue));
+    if (label.tone) f.el.dataset.tone = label.tone;
+    else delete f.el.dataset.tone;
     const text = `${label.name}\n${label.kind ?? ''}`;
     const cap = f.el.children[1] as HTMLElement;
     if (cap.dataset.text === text) return;
@@ -385,10 +415,32 @@ export class Plane {
       if (next !== 'label' && !f.content) this.mountQueue.push(f.path.join('/'));
       this.setState(f, next);
     }
+    clearTimeout(this.sharpTimer);
+    this.sharpTimer = window.setTimeout(this.sharpen, 160);
     this.pump();
     this.fill();
     for (const fn of this.listeners.states) fn();
   }
+
+  /**
+   * A layer keeps the pixels it was first drawn with, however near one comes: letters stay blurred. At
+   * rest, a frame that is seen much larger than it was drawn gives its layer up for a moment.
+   */
+  private sharpTimer = 0;
+  private sharpen = (): void => {
+    if (this.moving || this.opts.layers !== 'always') return;
+    const again: Frame[] = [];
+    for (const f of this.frames.values()) {
+      const size = f.s * this.cam.k;
+      if (size < f.drawn * 1.2 && size > f.drawn * 0.3) continue;
+      if (f.el.classList.contains('far') || !this.visible(f)) continue;
+      again.push(f);
+      f.drawn = size;
+    }
+    if (!again.length) return;
+    for (const f of again) f.el.classList.add('redraw');
+    setTimeout(() => again.forEach((f) => f.el.classList.remove('redraw')), 120);
+  };
 
   private visible(f: Frame): boolean {
     const r = (this.d / 2) * f.s * this.cam.k;
@@ -434,6 +486,12 @@ export class Plane {
     for (const f of this.frames.values()) this.caption(f);
     this.layout();
     this.plan();
+  }
+
+  /** What is beside the plane is wider or narrower now. */
+  async settle(): Promise<void> {
+    const to = this.fit(this.path);
+    if (Math.abs(to.x - this.cam.x) * to.k > 1 || Math.abs(to.k / this.cam.k - 1) > 0.002) await this.go(this.path);
   }
 
   /** The world changed: a frame switched between its template and its data. */
@@ -630,15 +688,28 @@ export class Plane {
     this.plan();
   };
 
+  /** What the host drew into a circle to be used: an editor, the actions on the rim. */
+  private inHands = (e: Event): boolean => e.target instanceof Element && Boolean(e.target.closest('.edit, .over'));
+
+  private onPress = (e: MouseEvent): void => {
+    if (this.moving || this.panned || this.inHands(e)) return;
+    const f = this.frameAt(e);
+    const key = this.path.join('/');
+    if (!f || !(f.path.join('/') === key || (f.path.length === this.path.length + 1 && f.path.join('/').startsWith(`${key}/`)))) return;
+    this.world.press?.(f.path);
+  };
+
   private frameAt(e: Event): Frame | undefined {
     for (const n of e.composedPath()) if (n instanceof HTMLElement && n.classList.contains('frame')) return this.frames.get(n.dataset.path!);
     return undefined;
   }
 
   private onDouble = (e: MouseEvent): void => {
-    if (this.moving) return;
+    if (this.moving || this.inHands(e)) return;
     const f = this.frameAt(e);
     const key = this.path.join('/');
+    // The first of the two presses opened it for writing.
+    if (f && f.path.length === this.path.length + 1 && this.world.written?.(f.path)) return;
     if (f && f.path.join('/') === key) {
       // Inside the entered template a double click belongs to the template; beside it, it leaves.
       if (f.rect && e.composedPath().includes(f.rect)) return;
@@ -660,9 +731,12 @@ export class Plane {
     void this.out();
   };
 
+  /** The press that ends a drag is not one on a circle. */
+  private panned = false;
   /** Drag the background to pan. */
   private onPan = (e: PointerEvent): void => {
-    if (e.button !== 0 || this.moving) return;
+    this.panned = false;
+    if (e.button !== 0 || this.moving || this.inHands(e)) return;
     const cur = this.frames.get(this.path.join('/'));
     if (cur?.rect && e.composedPath().includes(cur.rect)) return;
     if (this.world.hasContent(this.current)) return;
@@ -672,7 +746,7 @@ export class Plane {
       const dx = m.clientX - start.x;
       const dy = m.clientY - start.y;
       if (!moved && Math.hypot(dx, dy) < 4) return;
-      moved = true;
+      moved = this.panned = true;
       this.cam.x = start.cx - dx / this.cam.k;
       this.cam.y = start.cy - dy / this.cam.k;
       this.write();

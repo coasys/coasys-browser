@@ -6,6 +6,7 @@
  */
 import { askForAccess, readAddress } from './reader';
 import { addPort, dropPort, pokeAll } from '../engine';
+import { SPACES } from '../node/overlay';
 import { NodeSource } from '../node/source';
 import { Ad4mSpaces } from './spaces';
 
@@ -14,7 +15,7 @@ const NODE = 'node';
 
 const KEEP = 'ad4m';
 
-export function connectDialog(use: (spaces?: Ad4mSpaces, beside?: string[]) => void | Promise<void>): HTMLElement {
+export function connectDialog(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: string) => void | Promise<void>): HTMLElement {
   const box = document.createElement('div');
   box.className = 'ad4m';
   box.innerHTML = `
@@ -75,12 +76,12 @@ export function connectDialog(use: (spaces?: Ad4mSpaces, beside?: string[]) => v
     const now = await Ad4mSpaces.open(url, token, () => {
       if (!ready || spaces !== now) return;
       show();
-      void use(now, node ? [NODE] : []);
+      void use(now, node ? [NODE] : [], node && `${NODE}|${SPACES}`);
     }, node?.records);
     if (node) addPort(NODE, node);
     ready = true;
     spaces = now;
-    await use(now, node ? [NODE] : []);
+    await use(now, node ? [NODE] : [], node && `${NODE}|${SPACES}`);
     sessionStorage.setItem(KEEP, JSON.stringify({ url, token }));
     field('token').value = field('code').value = '';
     $('.code').hidden = true;

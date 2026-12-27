@@ -25,7 +25,7 @@ export interface Ask {
   /** It makes something new: when that is sent the camera goes back to where the new one will be. */
   makes?: boolean;
 }
-export interface Rim { id: string; acts: (Ask & { danger: boolean })[] }
+export interface Rim { id: string; note: string; acts: (Ask & { danger: boolean })[] }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag);
@@ -234,14 +234,14 @@ export class Hands {
   private rim(): void {
     const id = this.plane.current;
     const rim = this.world.rim(id);
-    const frame = this.plane.element(this.plane.currentPath);
-    const now = JSON.stringify([id, rim?.acts.map((a) => [a.title, a.confirm])]);
-    if (now === this.shown && (!rim || frame?.querySelector(':scope > .rim'))) return;
+    const over = this.plane.over;
+    const now = JSON.stringify([id, rim?.note, rim?.acts.map((a) => [a.title, a.confirm])]);
+    if (now === this.shown && (!rim || over.firstChild)) return;
     // A question that is open there stays.
-    if (this.open?.box.classList.contains('rim-ask') && frame?.contains(this.open.box)) return;
+    if (this.open && over.contains(this.open.box)) return;
     this.shown = now;
-    document.querySelectorAll('.frame > .rim').forEach((e) => e.remove());
-    if (!rim || !frame) return;
+    over.replaceChildren();
+    if (!rim) return;
     const row = el('div', 'rim');
     for (const act of rim.acts) {
       const b = el('button', act.danger ? 'danger' : '', act.title);
@@ -256,7 +256,8 @@ export class Hands {
       };
       row.append(b);
     }
-    frame.append(row);
+    if (rim.note) row.append(el('span', 'note', rim.note));
+    over.append(row);
   }
 }
 /** What a refusal says, as text. */

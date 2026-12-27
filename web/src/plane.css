@@ -8,7 +8,7 @@ body { background: var(--we-role-page); color: var(--we-role-text); font-family:
 .plane { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
 .plane.moving { pointer-events: none; }
 .frame { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
-.plane[data-layers='always'] .frame:not(.far), .plane[data-layers='motion'].moving .frame { will-change: transform; }
+.plane[data-layers='always'] .frame:not(.far):not(.redraw), .plane[data-layers='motion'].moving .frame { will-change: transform; }
 
 /* The orb: a ring that fades, as We's Coasys Core draws a space, around a dark disc. */
 .disc { position: absolute; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); border-radius: 50%; cursor: zoom-in;
@@ -58,3 +58,43 @@ body { background: var(--we-role-page); color: var(--we-role-text); font-family:
 .ad4m input { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--we-role-border); background: var(--we-role-page); color: inherit; }
 .ad4m .end { display: flex; justify-content: flex-end; gap: 8px; }
 .ad4m[data-busy] form button { pointer-events: none; opacity: 0.6; }
+
+/* An empty circle is something that can be made or filled in. One that can be written shows it when one is near. */
+.frame[data-tone='empty'] > .disc, .frame[data-tone='sending'] > .disc { background: none; border: calc(var(--d) / 110) dashed oklch(72% 0.09 var(--hue) / 0.75); cursor: pointer; }
+.frame[data-tone='empty'] > .disc::after, .frame[data-tone='sending'] > .disc::after { inset: 0; background: oklch(24% 0.04 277 / 0.35); }
+.frame[data-tone='empty'] > .cap b::before { content: '+ '; font-weight: 400; }
+.frame[data-tone='empty'] > .cap { opacity: 0.82; }
+.frame[data-tone='empty'] > .disc:hover, .frame[data-tone='written'] > .disc:hover { filter: brightness(1.25); }
+.frame[data-tone='written'] > .disc { cursor: text; }
+.frame[data-tone='sending'] > .cap { opacity: 0.6; }
+.frame[data-tone='refused'] > .disc { background: oklch(63% 0.2 25); }
+.frame[data-tone='refused'] > .cap span { color: oklch(82% 0.12 25); opacity: 1; }
+.frame.editing > .cap { visibility: hidden; }
+
+/* What the host draws into a circle to be written in: sized in the circle's own units, so it grows with it. */
+.edit { position: absolute; left: calc(var(--d) * -0.4); width: calc(var(--d) * 0.8); top: 0; translate: 0 -50%; z-index: 3; display: grid; justify-items: center; gap: 0.5em;
+  font-size: calc(var(--d) / 11); line-height: 1.2; color: oklch(97% 0.01 277); text-align: center; }
+.frame.current > .edit { font-size: calc(var(--d) / 26); left: calc(var(--d) * -0.33); width: calc(var(--d) * 0.66); }
+.edit .what { font-size: 0.72em; opacity: 0.75; }
+.edit .note { font-size: 0.62em; opacity: 0.85; color: oklch(85% 0.09 60); max-width: 100%; overflow-wrap: anywhere; }
+.edit .note:empty { display: none; }
+.edit input, .edit textarea { font: inherit; width: 100%; text-align: center; color: inherit; background: oklch(12% 0.03 277 / 0.55); border: 0; border-bottom: 0.08em solid var(--we-role-accent); border-radius: 0.35em 0.35em 0 0; padding: 0.3em 0.4em; outline: none; resize: none; field-sizing: content; max-height: 7em; }
+.edit .picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35em; }
+.edit button, .rim button { font: inherit; font-size: 0.8em; color: inherit; cursor: pointer; padding: 0.3em 0.9em; border-radius: 99em; border: 0.07em solid oklch(70% 0.05 277 / 0.6); background: oklch(26% 0.05 277 / 0.92); }
+.edit button:hover, .edit button:focus-visible, .rim button:hover { border-color: var(--we-role-accent); outline: none; }
+.edit button[aria-pressed='true'], .edit button.go { background: var(--we-role-accent); color: var(--we-role-page); border-color: transparent; }
+.edit button.danger, .rim button.danger { border-color: oklch(63% 0.2 25); color: oklch(85% 0.1 25); }
+.rim { position: absolute; top: calc(var(--d) * 0.435); left: calc(var(--d) * -0.3); width: calc(var(--d) * 0.6); display: flex; justify-content: center; gap: 0.5em; font-size: calc(var(--d) / 44); z-index: 2; }
+.over > .edit { top: calc(var(--d) * 0.38); font-size: calc(var(--d) / 40); padding: 0.8em; width: calc(var(--d) * 0.5); left: calc(var(--d) * -0.25); border-radius: 1em; background: oklch(18% 0.05 277 / 0.97); border: 0.07em solid oklch(63% 0.2 25 / 0.7); }
+.rim .note { color: oklch(82% 0.12 25); align-self: center; }
+.over { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 900; }
+.moving > .over { visibility: hidden; }
+
+/* Beside the plane: what belongs to the level one is in and is not a circle of it. */
+.side { position: fixed; right: 12px; top: 72px; bottom: 58px; z-index: 9; width: 372px; max-width: calc(100vw - 24px); pointer-events: none; }
+.side > * { pointer-events: auto; }
+.side [hidden] { display: none; }
+.side .panel { height: 100%; border-radius: 20px; border: 1px solid var(--we-role-border); background: var(--we-role-surface); color: var(--we-role-text); overflow: hidden; box-shadow: 0 12px 40px rgb(4 6 18 / 0.45); }
+.side .tab { position: absolute; right: 0; top: 0; font: inherit; padding: 8px 18px; border-radius: 99px; border: 1px solid var(--we-role-border); background: var(--we-role-surface); color: var(--we-role-text); cursor: pointer; }
+.side .tab:hover { border-color: var(--we-role-accent); }
+.side .why { position: absolute; right: 0; bottom: -46px; width: 372px; right: 230px; text-align: right; font-size: 12px; line-height: 1.35; color: var(--we-role-text-muted); pointer-events: none; }

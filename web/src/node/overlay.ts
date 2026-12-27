@@ -15,6 +15,15 @@ export interface ActionMeta {
   /** Fields that must never be shown or kept. */
   secret?: string[];
   labels?: Record<string, string>;
+  /**
+   * It takes any of the thing's fields by name, as a map under this param, and the names of those to take
+   * away under `unset`. The executor says which fields there are and who may write them, not of what type.
+   */
+  map?: { set: string; unset: string; types: Record<string, string>; hint: string };
+  /** The field of the thing without which it can not be done, and what to say then. */
+  needs?: { field: string; why: string };
+  /** Where a result that is not an error says what was refused. */
+  refusals?: string;
 }
 export interface NounMeta {
   label: string;
@@ -22,6 +31,8 @@ export interface NounMeta {
   read: string;
   /** There is one, not a list. */
   one?: boolean;
+  /** Where in the answer the fields are, and where it lists all there can be, each with who may write it. */
+  fields?: { values: string; keys: string };
   /** The field of a row that is its address, and the one that is its name (a path, `auth.appName`). */
   id?: string;
   title?: string;
@@ -36,6 +47,9 @@ export interface NounMeta {
 
 /** The one call that writes records of a space: a list of creates, updates and deletes, all or none. */
 export const WRITE = 'perspective.mutate';
+
+/** The thing of the node that is a space: a new one is made in its group. */
+export const SPACES = 'Perspective';
 
 export const NODE_NAME = 'This node';
 
@@ -76,6 +90,21 @@ export const NOUNS: Record<string, NounMeta> = {
     },
   },
   Runtime: { label: 'Runtime', read: 'runtime.info', one: true, title: 'ad4mExecutorVersion' },
-  Settings: { label: 'Settings', read: 'runtime.config', one: true, live: ['config-changed'] },
+  Settings: { label: 'Settings', read: 'runtime.config', one: true, live: ['config-changed'], fields: { values: 'values', keys: 'keys' },
+    item: {
+      set: {
+        method: 'runtime.setConfig', label: 'Change a setting', kind: 'edit', refusals: 'refused',
+        needs: { field: 'file', why: 'this node was started without a config file, so there is nothing to write to' },
+        map: {
+          set: 'set', unset: 'unset', hint: 'Takes effect when the node starts again',
+          types: {
+            auto_permit_cap_requests: 'boolean', local_ai_autostart: 'boolean', localhost: 'boolean', mcp_enabled: 'boolean', run_dapp_server: 'boolean',
+            hc_admin_port: 'number', hc_app_port: 'number', mcp_port: 'number', port: 'number', sfu_udp_port: 'number',
+            local_ai_device: 'string', local_ai_dir: 'string', log_dir: 'string', sfu_bind_addr: 'string', sfu_public_addr: 'string', sfu_stun_server: 'string',
+          },
+        },
+      },
+    },
+  },
   Session: { label: 'Who is asking', read: 'user.currentSession', one: true, title: 'role' },
 };

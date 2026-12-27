@@ -6,9 +6,11 @@
 import { applyThemeVars } from '@we/schema-shared';
 
 import type { Ad4mSpaces } from './ad4m/spaces';
-import { offered, shut, went } from './can';
-import { engine, mountView, open, part, pokeAll, start, textOf, type Tree, watch } from './engine';
-import { clip, hueOf, shown, titleOf, waiting, words } from './names';
+import { type Offered, offered, type Param, shut, went, wentBy } from './can';
+import { engine, mountView, open, part, pokeAll, send, start, textOf, type Tree, watch } from './engine';
+import { type Ask, refusalText, type Rim } from './hands';
+import type { Place } from './side';
+import { clip, hueOf, shown, titleOf, plainly, TITLES, waiting, words } from './names';
 import type { Content, Link, World } from './plane';
 import { hex, ring } from './pack';
 
@@ -57,7 +59,16 @@ export class Levels implements World {
   private entered = new Set<string>();
   /** Other sources beside the spaces, each one circle at level 0: an executor itself, as a node. */
   private beside: string[] = [];
+  /** The group whose empty circles stand at level 0 too: where a new space is made. */
+  private origin = '';
+  /** What was sent from a circle, until the answer has been seen. */
+  private sent = new Map<string, { source: string; address: string; ticket: string; values: Record<string, unknown>; params: Param[]; ends: boolean; refused?: string }>();
   private unwatch: (() => void)[] = [];
+  /** Something was refused: what was typed goes back to the circle it was typed in. */
+  onRefused?: (id: string, values: Record<string, unknown>, params: Param[]) => void;
+  /** A level is not there any more, by the hand of who is in it. */
+  onGone?: (id: string) => void;
+  press?: (path: string[]) => boolean;
   /** The data of a source changed: labels and children may be others. */
   onChange?: () => void;
   readonly loaded: { ms: number; nodes: number };
@@ -66,7 +77,7 @@ export class Levels implements World {
     const t0 = performance.now();
     let nodes = 0;
     for (const s of SOURCES) nodes += engine.addSource(s, file(`data/${s}`));
-    for (const v of ['ported/coasys', 'ported/tool-library', 'ported/field-guide', 'polls', 'habits', 'canvas', 'raw', 'record', 'bar']) {
+    for (const v of ['ported/coasys', 'ported/tool-library', 'ported/field-guide', 'polls', 'habits', 'canvas', 'raw', 'record', 'bar', 'chat']) {
       nodes += engine.addView(v, file(v));
       for (const f of engine.fits(v)) if (!['*', 'NEIGHBOURHOOD', 'BAR'].includes(f)) this.fits.set(f, v);
     }
@@ -77,11 +88,26 @@ export class Levels implements World {
   private changed = (): void => {
     this.cache.clear();
     this.trees.clear();
+    for (const [id, s] of this.sent) {
+      const at = s.refused ? undefined : open(s.source, s.address);
+      const how = at && wentBy(at, s.ticket);
+      // Its node may be gone before the answer is read there: that is the answer.
+      if ((!how || how.state === 'sending') && !(s.ends && !at && !s.refused)) continue;
+      if (!how || how.state === 'done') {
+        this.sent.delete(id);
+        if (s.ends) this.onGone?.(id.slice(0, id.indexOf('/!')));
+      }
+      else {
+        s.refused = how.text;
+        this.onRefused?.(id, s.values, s.params);
+      }
+    }
     this.onChange?.();
   };
 
   /** Put the spaces of an executor beside the test data; without one they go. Also when one came, went or was renamed. */
-  connect(ad4m?: Ad4mSpaces, beside: string[] = []): void {
+  connect(ad4m?: Ad4mSpaces, beside: string[] = [], origin = ''): void {
+    this.origin = ad4m ? origin : '';
     if (ad4m !== this.ad4m) this.entered.clear();
     this.ad4m = ad4m;
     for (const f of this.unwatch) f();
@@ -110,26 +136,108 @@ export class Levels implements World {
     return this.themes.get(id);
   }
 
-  // ---- addresses: `source|address`, a page of a group as `source|address@from`, a field as `source|address/.name` ----
+  // ---- addresses: `source|address`, a page of a group as `source|address@from`, a field as `source|address/.name`, an empty circle as `source|address/+action` ----
 
   private start(id: string) {
     return START.find((s) => s.id === id.replace(/~\d+$/, ''));
   }
-  private split(id: string): { source: string; address: string; from: number; field?: string } {
+  private split(id: string): { source: string; address: string; from: number; field?: string; make?: string } {
     const [source, rest = ''] = id.replace(/~\d+$/, '').split('|');
-    const [whole, field] = rest.split('/.');
+    const [before, make] = rest.split('/+');
+    const [whole, field] = before.split('/.');
     const [address, from] = whole.replace(/#.*$/, '').split('@');
-    return { source, address: plain(address), from: Number(from ?? 0), field: field && plain(field) };
+    return { source, address: plain(address), from: Number(from ?? 0), field: field && plain(field), make: make && plain(make) };
   }
   private tree(id: string): Tree | null {
     let t = this.trees.get(id);
     if (t === undefined) {
       const { source, address, from } = this.split(id);
-      const isGroup = open(source, '')?.[3].some((g) => g[0] === 'GROUP' && textOf(g, 'NAME') === address);
-      t = isGroup ? open(source, address, from, PAGE) : open(source, address);
+      // A group is asked for as a page. Whatever is not one takes no notice.
+      t = address ? open(source, address, from, PAGE) : open(source, '');
       this.trees.set(id, t);
     }
     return t;
+  }
+
+  /** A level as a node somebody is at: what panels beside it are about. A field and an empty circle are none. */
+  at(id: string): Place | undefined {
+    const { source, address, field, make } = this.split(id);
+    if (id === this.root || field || make || (this.ad4m?.space(source) && !this.entered.has(source))) return undefined;
+    return { id, source, address, tree: this.tree(id), name: this.label(id).name, me: this.ad4m?.me };
+  }
+
+  // ---- what can be done, in the circle it is about ----
+
+  private actionsOf(id: string): Offered[] {
+    const { address } = this.split(id);
+    const t = this.tree(id);
+    // An action without a kind is one of the test data: it says nothing of how it is done.
+    return t && (address || t[0] !== 'GROUP') ? offered(t).filter((a) => a.kind) : [];
+  }
+  /** The action that writes a field of a node, and what it takes for it. */
+  private edits(id: string, field: string): { action: Offered; param: Param } | undefined {
+    for (const action of this.actionsOf(id)) {
+      const param = action.kind === 'edit' ? action.params.find((p) => p.name === field) : undefined;
+      if (param) return { action, param };
+    }
+    return undefined;
+  }
+  /** What a new thing is asked for at first: what it needs, or else its name. The rest are empty circles inside it. */
+  private asked(params: Param[]): Param[] {
+    const needed = params.filter((p) => p.required);
+    if (needed.length) return needed;
+    const texts = params.filter((p) => p.type === 'string' && !p.options.length && !p.many);
+    const first = texts.find((p) => TITLES.includes(p.name)) ?? texts[0];
+    return first ? [first] : [];
+  }
+  private picks = (source: string) => (p: Param): { value: string; label: string }[] | undefined => {
+    const t = open(source, p.of, 0, 50);
+    if (!t || part(t, 'PENDING')) return undefined;
+    return t[3].filter((r) => r[0] === 'RECORD').map((r) => ({ value: String(r[1]), label: titleOf(r) }));
+  };
+  private asking(id: string, source: string, address: string, action: Offered, params: Param[], now: Record<string, unknown> = {}): Ask {
+    return {
+      id, title: action.label, params, now, confirm: action.confirm, secret: params.some((p) => p.secret), picks: this.picks(source), makes: action.kind === 'create',
+      send: (values) => {
+        const answer = send(source, address, action.name, values);
+        if (answer[0] !== 'RECEIPT') return refusalText(answer);
+        this.sent.set(id, { source, address, ticket: textOf(answer, 'TICKET') ?? '', values, params, ends: action.kind === 'delete' });
+        this.onChange?.();
+        return undefined;
+      },
+    };
+  }
+  /** The writing a press on a circle is for: a field, or something new. */
+  ask(path: string[]): Ask | undefined {
+    const id = path[path.length - 1];
+    const { source, address, field, make } = this.split(id);
+    if (make) {
+      const action = this.actionsOf(id).find((a) => a.name === make);
+      return action && this.asking(id, source, address, action, this.asked(action.params));
+    }
+    const edit = field && this.edits(id, field);
+    if (!edit) return undefined;
+    const t = this.tree(id)!;
+    const f = t[3].find((c) => c[0] === field || (c[0] === 'GROUP' && textOf(c, 'NAME') === field));
+    const now = !f ? undefined : f[0] === 'GROUP' ? f[3].filter((r) => r[0] === 'REF').map((r) => r[1]) : (f[1] ?? f[3].map((v) => v[1]));
+    return this.asking(id, source, address, { ...edit.action, label: edit.param.label }, [edit.param], { [field]: now });
+  }
+  written = (path: string[]): boolean => Boolean(this.ask(path));
+  /** What else is offered at the level one is in: on its rim, not as circles. */
+  rim(id: string): Rim | undefined {
+    const { source, address, field, make } = this.split(id);
+    if (id === this.root || field || make || this.modeOf(id) !== 'data') return undefined;
+    const acts = this.actionsOf(id).filter((a) => !['create', 'edit', 'add'].includes(a.kind));
+    return acts.length ? { id, note: this.rimNote(id), acts: acts.map((a) => ({ ...this.asking(`${id}/!${a.name}`, source, address, a, a.params), danger: a.kind === 'delete' || Boolean(a.confirm) })) } : undefined;
+  }
+  /** How it went with what was sent from a circle. */
+  private noted(id: string): { kind: string; tone: string } | undefined {
+    const s = this.sent.get(id);
+    return s && { kind: s.refused ?? 'saving', tone: s.refused ? 'refused' : 'sending' };
+  }
+  /** Of the rim of a level: refusals have no circle of their own there. */
+  private rimNote(id: string): string {
+    return [...this.sent].filter(([k, s]) => k.startsWith(`${id}/!`) && s.refused).map(([, s]) => s.refused).join(' · ');
   }
 
   /** The view for a level: the one it was put here with, or the one that is FOR its shape or kind. */
@@ -143,7 +251,7 @@ export class Levels implements World {
       return FOR_SPACES.find((v) => engine.asks(v).every((s) => names.has(s)));
     }
     const t = this.tree(id);
-    if (!t || field) return undefined;
+    if (!t || field || this.split(id).make) return undefined;
     // A shape's view is for the whole group of it; one record gets the view for records.
     const fit = t[0] === 'GROUP' ? this.fits.get(textOf(t, 'OF') ?? '') : this.fits.get(t[0]);
     // Whatever offers actions, or is a node, can be shown by the view for any record: fields, then what can be done.
@@ -151,7 +259,7 @@ export class Levels implements World {
   }
 
   modes(id: string): Mode[] {
-    if (id === this.root || this.split(id).field) return [];
+    if (id === this.root || this.split(id).field || this.split(id).make) return [];
     return this.viewOf(id) ? ['view', 'data', 'raw'] : ['data', 'raw'];
   }
   modeOf(id: string): Mode {
@@ -164,11 +272,16 @@ export class Levels implements World {
     this.cache.delete(id);
   }
 
-  label(id: string) {
+  label(id: string): { name: string; kind?: string; hue: number; tone?: string } {
+    const note = this.noted(id);
+    return note ? { ...this.plainLabel(id), ...note } : this.plainLabel(id);
+  }
+  private plainLabel(id: string): { name: string; kind?: string; hue: number; tone?: string } {
     if (id === this.root) return { name: 'Universe', hue: 277 };
     const put = this.start(id);
     if (put) return { name: put.name, kind: put.note, hue: hueOf(put.id) };
-    const { source, address, from, field } = this.split(id);
+    const { source, address, from, field, make } = this.split(id);
+    if (make) return { name: this.actionsOf(id).find((a) => a.name === make)?.label ?? make, hue: hueOf(address), tone: 'empty' };
     const space = this.ad4m?.space(source);
     if (space && !address) return { name: space.handle.name, kind: `${space.handle.sharedUrl ? 'Neighbourhood' : 'Perspective'} · ${middle(space.address.replace(/^.*\//, ''), 18)}`, hue: hueOf(source) };
     if (space && from) {
@@ -177,11 +290,18 @@ export class Levels implements World {
       return { name: `${from + 1} to ${Math.min(total, from + PAGE)}`, kind: words(address), hue: hueOf(address) };
     }
     const t = this.tree(id);
-    if (field && t) return { name: clip(shown(t[3].find((f) => f[0] === field) ?? t), 160), kind: field, hue: hueOf(field) };
+    if (field && t && this.edits(id, field)) {
+      const { param } = this.edits(id, field)!;
+      const f = t[3].find((c) => c[0] === field);
+      if (!f || f[2]) return { name: param.label, kind: f ? 'change' : param.many && part(t, 'GROUP') ? 'choose' : undefined, hue: hueOf(field), tone: 'empty' };
+      return { name: clip(plainly(shown(f)), 160), kind: field, hue: hueOf(field), tone: 'written' };
+    }
+    if (field && t) return { name: clip(plainly(shown(t[3].find((f) => f[0] === field) ?? t)), 160), kind: { BY: 'by', AT: 'at' }[field] ?? field, hue: hueOf(field) };
     if (!t) return { name: space ? middle(address) : address || source, kind: space ? 'not a record here' : 'gone', hue: 0 };
     if (t[0] === 'GROUP') {
       const total = Number(part(t, 'COUNT')?.[1] ?? 0);
-      return { name: from ? `${from + 1} to ${Math.min(total, from + PAGE)}` : (textOf(t, 'LABEL') ?? words(address)), kind: waiting(t) ?? (from ? words(address) : String(total)), hue: hueOf(textOf(t, 'OF') ?? address) };
+      const of = textOf(t, 'OF') ?? address;
+      return { name: from ? `${from + 1} to ${Math.min(total, from + PAGE)}` : (textOf(t, 'LABEL') ?? words(of)), kind: waiting(t) ?? (from ? words(address) : String(total)), hue: hueOf(textOf(t, 'OF') ?? address) };
     }
     const shape = textOf(t, 'OF') ?? (t[0] === 'NODE' ? 'Node' : t[0]);
     return { name: space && titleOf(t) === address ? middle(address) : titleOf(t), kind: waiting(t) ?? words(shape), hue: hueOf(shape) };
@@ -198,6 +318,7 @@ export class Levels implements World {
       const ids = START.map((s) => s.id);
       for (const s of this.beside) ids.push(`${s}|`);
       for (const s of this.ad4m?.list() ?? []) ids.push(`${s.handle.uuid}|`);
+      if (this.origin) ids.push(...this.empties(this.origin));
       // Measurement only: the same frames again, as frames of their own.
       for (let i = 0; i < this.copies; i++) ids.push(`${START[i % START.length].id}~${i + 1}`);
       return ids.length > 18 ? hex(ids) : ring(ids);
@@ -206,10 +327,11 @@ export class Levels implements World {
     const { source, address, from, field } = this.split(id);
     if (this.ad4m?.space(source) && !this.entered.has(source)) return [];
     const t = this.tree(id);
-    if (!t || field) return [];
+    if (!t || field || this.split(id).make) return [];
     const ids: string[] = [];
     const to = (address: string) => `${source}|${coded(address)}`;
     if (t[0] === 'GROUP') {
+      if (!from) ids.push(...this.empties(id));
       for (const r of t[3]) if (r[0] === 'RECORD') ids.push(to(String(r[1])));
       if (from + PAGE < Number(part(t, 'COUNT')?.[1] ?? 0)) ids.push(`${to(address)}@${from + PAGE}`);
     } else if (t[0] === 'RECORD') {
@@ -218,12 +340,23 @@ export class Levels implements World {
         else if (f[2] && f[0] !== 'CAN') ids.push(to(String(f[1])));
         else if (shown(f) && !['OF', 'CAN', 'LAST', 'REFUSAL', 'PENDING'].includes(f[0])) ids.push(`${to(address)}/.${coded(f[0])}`);
       }
+      const acts = this.actionsOf(id);
+      const params = acts.filter((a) => a.kind === 'edit').flatMap((a) => a.params);
+      // What can be written and is empty, or is picked from others.
+      for (const p of params) if (p.type === 'ref' || !t[3].some((f) => f[0] === p.name && shown(f))) ids.push(`${to(address)}/.${coded(p.name)}`);
+      // What can be tied to it is a group inside it. One that is a list of its own is among the fields.
+      for (const a of acts) if (a.kind === 'add' && !params.some((p) => p.name === a.field)) ids.push(to(a.into));
     } else for (const g of t[3]) if (g[0] === 'GROUP') ids.push(to(textOf(g, 'NAME') ?? ''));
     return hex([...new Set(ids)]);
   }
 
+  private empties(id: string): string[] {
+    const { source, address } = this.split(id);
+    return this.actionsOf(id).filter((a) => a.kind === 'create').map((a) => `${source}|${coded(address)}/+${coded(a.name)}`);
+  }
+
   hasContent(id: string): boolean {
-    return id !== this.root && !this.split(id).field && (this.modeOf(id) === 'raw' || (this.modeOf(id) === 'view' && Boolean(this.viewOf(id))));
+    return id !== this.root && !this.split(id).field && !this.split(id).make && (this.modeOf(id) === 'raw' || (this.modeOf(id) === 'view' && Boolean(this.viewOf(id))));
   }
 
   mount(id: string, el: HTMLElement): Content {

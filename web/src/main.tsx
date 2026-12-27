@@ -12,11 +12,13 @@ import mark from './mark.svg?raw';
 import { engine, engineCosts, hold, missingFunctions, mountView, refused } from './engine';
 import { TemplateGraph, TreeCanvas, treeCost } from './graph';
 import { handWorld } from './hand';
+import { Hands } from './hands';
 import { connectDialog } from './ad4m/dialog';
 import { traffic, trial } from './ad4m/reader';
 import { calibrate, motions, screenInterval, stats } from './meter';
 import { Plane, type World } from './plane';
 import { provide } from './renderer';
+import { Side } from './side';
 import { levels, type Levels, type Mode } from './world';
 
 const q = new URLSearchParams(location.search);
@@ -39,13 +41,21 @@ const meter = document.createElement('div');
 meter.className = 'meter';
 document.getElementById('app')!.append(stage, top, meter);
 
+const side = new Side((id) => (shown === world ? world.at(id) : undefined), world.theme('glow'), () => plane.moving || void plane.settle(), q.has('why'));
 const plane = new Plane(stage, shown, {
   liveCap: num('cap', 5),
   previewCap: num('previews', 10),
   forceLive: q.has('live') ? num('live', 1) : undefined,
   layers: (q.get('layers') as 'always') ?? 'always',
   navHeight: 60,
+  side: side.width,
 });
+document.body.append(side.el);
+
+const hands = new Hands(plane, world);
+world.press = hands.press;
+world.onGone = (id) => void (plane.current === id && plane.out());
+world.onRefused = (id, values, params) => hands.keep(id, values, params);
 
 // ---- the bar: a tree like any other view, with the way through the levels as its host value ----
 
@@ -112,6 +122,8 @@ world.onChange = () => {
   if (plane.moving) late = true;
   else {
     plane.sync();
+    hands.look();
+    side.look(plane.current);
     tell();
   }
 };
@@ -121,15 +133,20 @@ plane.listeners.moving.add((on) => {
     if (!late || plane.moving) return;
     late = false;
     plane.sync();
+    hands.look();
+    side.look(plane.current);
     tell();
   });
 });
-plane.listeners.path.add((path) => world.arrived(path));
+plane.listeners.path.add((path) => {
+  world.arrived(path);
+  side.look(plane.current);
+});
 if (shown === world)
   document.body.append(
-    connectDialog(async (spaces, beside) => {
+    connectDialog(async (spaces, beside, origin) => {
       const before = world.links(world.root).length;
-      world.connect(spaces, beside);
+      world.connect(spaces, beside, origin);
       // The level one is in goes with the space it is of. At the start all circles are to be seen.
       if (!world.has(plane.current)) await plane.go([world.root]);
       else if (plane.current === world.root && before !== world.links(world.root).length) plane.refresh();
@@ -154,4 +171,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-Object.assign(window, { browser: { traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });
+Object.assign(window, { browser: { side, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });

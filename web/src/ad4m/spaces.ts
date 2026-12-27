@@ -35,6 +35,9 @@ export class Ad4mSpaces {
     return all;
   }
 
+  get me(): string {
+    return this.reader.me;
+  }
   /** Neighbourhoods first, then by name. */
   list(): Ad4mSpace[] {
     return [...this.spaces.values()].sort((a, b) => Number(!a.handle.sharedUrl) - Number(!b.handle.sharedUrl) || a.handle.name.localeCompare(b.handle.name));

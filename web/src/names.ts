@@ -1,7 +1,7 @@
 /** What a node of a data tree is called and which colour it has. By its fields and kind, not by where it came from. */
 import { part, textOf, type Tree } from './engine';
 
-const TITLES = ['NAME', 'title', 'name', 'commonName', 'question', 'statement', 'text', 'answer', 'status', 'altText', 'label', 'body', 'content'];
+export const TITLES = ['NAME', 'title', 'name', 'commonName', 'question', 'statement', 'text', 'answer', 'status', 'altText', 'label', 'body', 'content'];
 
 /** Values can be whole pictures. */
 export const clip = (s: string, most: number): string => (s.length > most ? `${s.slice(0, most)}…` : s);
@@ -23,7 +23,17 @@ export function titleOf(t: Tree): string {
     const s = textOf(t, f);
     if (s) return clip(s, 120);
   }
-  return String(t[1] ?? t[0]);
+  // None of the usual names: the first text there is.
+  const text = t[0] === 'RECORD' && t[3].find((f) => !ABOUT.includes(f[0]) && typeof f[1] === 'string' && !f[2] && f[1]);
+  return text ? clip(String(text[1]), 120) : String(t[1] ?? t[0]);
+}
+/** What a tree says about a record and is not a field of it. */
+export const ABOUT = ['OF', 'BY', 'AT', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'GROUP'];
+
+/** A time and an agent as somebody reads them. */
+export function plainly(s: string): string {
+  if (/^\d{4}-\d\d-\d\dT[\d:.]+Z?$/.test(s)) return new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return /^did:\S{30,}$/.test(s) ? `${s.slice(0, 12)}…${s.slice(-6)}` : s;
 }
 
 /** `DiscussionTopic` as words. */

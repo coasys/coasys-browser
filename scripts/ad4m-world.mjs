@@ -38,8 +38,10 @@ if (existsSync(data)) throw new Error(`${data} exists: take an empty folder`);
 mkdirSync(data, { recursive: true });
 const env = { ...process.env, HOME: dir, AD4M_UNIVERSE: 'local', RUST_LOG: 'info', XDG_DATA_HOME: path.join(dir, 'xdg'), AD4M_ADMIN_CREDENTIAL: randomBytes(24).toString('hex') };
 execFileSync(bin, ['init', '--data-path', data, '--universe', 'local'], { env, stdio: 'ignore' });
+// A config file, so that the node's settings can be written. Without the flag they can only be read.
+writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ local_ai_autostart: false, mcp_port: 14999 }), { mode: 0o600 });
 const log = openSync(path.join(dir, 'executor.log'), 'w', 0o600);
-const child = spawn(bin, ['run', '--app-data-path', data, '--port', String(port), '--language-language-only', 'false', '--run-dapp-server', 'false', '--run-holochain', 'false', '--enable-mcp', 'false', '--sfu-bind-addr', '127.0.0.1'], { env, stdio: ['ignore', log, log], detached: true });
+const child = spawn(bin, ['run', '--config', path.join(dir, 'config.json'), '--app-data-path', data, '--port', String(port), '--language-language-only', 'false', '--run-dapp-server', 'false', '--run-holochain', 'false', '--enable-mcp', 'false', '--sfu-bind-addr', '127.0.0.1'], { env, stdio: ['ignore', log, log], detached: true });
 child.unref();
 const url = `http://127.0.0.1:${port}`;
 writeFileSync(file, JSON.stringify({ url, pid: child.pid }), { mode: 0o600 });

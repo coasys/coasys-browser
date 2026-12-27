@@ -1,0 +1,110 @@
+# A talk at one place: its lines, newest at the bottom, and one line to write. The host shows it beside a
+# level when the CAN there offers an action that adds one text to it. A space whose shapes say which of
+# them are messages is taken at its word: those are the interfaces this view is FOR.
+VIEW
+  FORMAT 1
+  NAME "Chat"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  FOR "https://coasys.org/sdna/talk#MessageShape"
+  BODY
+    we:Column
+      PROP ( NAME height, VALUE "100%" )
+      PROP ( NAME gap, VALUE "300" )
+      PROP ( NAME p, VALUE "400" )
+      we:Row
+        PROP ( NAME gap, VALUE "300" )
+        PROP ( NAME ay, VALUE "center" )
+        we:Column
+          PROP ( NAME flex, VALUE "1" )
+          PROP ( NAME minWidth, VALUE "0" )
+          we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <chat/kind> )
+          we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT <chat/place> )
+        we:button
+          PROP ( NAME variant, VALUE "ghost" )
+          PROP ( NAME square, VALUE true )
+          PROP ( NAME size, VALUE "sm" )
+          PROP ( NAME label, VALUE "Close the chat" )
+          ON ( EVENT click )
+            DO ( CALL ( PROFILE side, NAME toggle ) )
+          we:icon ( PROP ( NAME name, VALUE "x" ) )
+      IF
+        TEST ( EXPR "count(chat.kinds) > 1" )
+        THEN
+          we:Row
+            PROP ( NAME gap, VALUE "100" )
+            PROP ( NAME wrap, VALUE true )
+            EACH
+              ITEMS <chat/kinds>
+              AS kind
+              KEY <kind/name>
+              we:button
+                PROP ( NAME size, VALUE "sm" )
+                PROP ( NAME variant, EXPR "kind.name == chat.action ? 'solid' : 'soft'" )
+                PROP ( NAME data-kind, VALUE <kind/name> )
+                ON ( EVENT click )
+                  DO ( CALL ( PROFILE chat, NAME choose, ARGS ( ARG <kind/name> ) ) )
+                TEXT <kind/label>
+      we:Column
+        PROP ( NAME flex, VALUE "1" )
+        PROP ( NAME minHeight, VALUE "0" )
+        PROP ( NAME overflowY, VALUE "auto" )
+        PROP ( NAME gap, VALUE "300" )
+        PROP ( NAME styles, OBJECT ( ENTRY ( NAME flex-direction, VALUE "column-reverse" ) ) )
+        PROP ( NAME data-lines, VALUE true )
+        EACH
+          ITEMS <chat/lines>
+          AS line
+          KEY <line/id>
+          we:Column
+            PROP ( NAME gap, VALUE "50" )
+            PROP ( NAME px, VALUE "300" )
+            PROP ( NAME py, VALUE "200" )
+            PROP ( NAME r, VALUE "surface" )
+            PROP ( NAME bg, EXPR "line.mine ? 'surface-raised' : 'page'" )
+            PROP ( NAME flexShrink, VALUE "0" )
+            we:Row
+              PROP ( NAME gap, VALUE "200" )
+              we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "accent-text" ), TEXT <line/by> )
+              we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-faint" ), TEXT <line/at> )
+            we:text ( PROP ( NAME styles, OBJECT ( ENTRY ( NAME overflow-wrap, VALUE "anywhere" ), ENTRY ( NAME white-space, VALUE "pre-wrap" ) ) ), TEXT <line/text> )
+        IF
+          TEST ( EXPR "count(chat.lines) == 0" )
+          THEN
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT <chat/empty> )
+      IF
+        TEST ( EXPR "chat.last" )
+        THEN
+          we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "danger-text" ), PROP ( NAME data-refused, VALUE true ), TEXT <chat/last> )
+      we:Row
+        PROP ( NAME gap, VALUE "200" )
+        PROP ( NAME ay, VALUE "center" )
+        we:input
+          PROP ( NAME styles, OBJECT ( ENTRY ( NAME flex, VALUE "1" ) ) )
+          PROP ( NAME placeholder, VALUE <chat/hint> )
+          PROP ( NAME name, VALUE "line" )
+          PROP ( NAME autocomplete, VALUE "off" )
+          PROP ( NAME value, VALUE <chat/draft> )
+          ON ( EVENT input )
+            DO ( CALL ( PROFILE chat, NAME type, ARGS ( ARG <event/detail> ) ) )
+          ON ( EVENT keydown )
+            DO
+              IF
+                TEST ( EXPR "event.detail.key == 'Enter' && !event.detail.isComposing && trim(chat.draft) != ''" )
+                THEN
+                  SEND
+                    OP act
+                    ARGS ( ARG <chat/at>, ARG <chat/action>, ARG <chat/values> )
+                    THEN ( CALL ( PROFILE chat, NAME sent, ARGS ( ARG <result/id> ) ) )
+                    ELSE ( CALL ( PROFILE chat, NAME refused, ARGS ( ARG <result/message> ) ) )
+        we:button
+          PROP ( NAME label, VALUE "Send" )
+          PROP ( NAME square, VALUE true )
+          PROP ( NAME disabled, EXPR "trim(chat.draft) == ''" )
+          ON ( EVENT click )
+            DO
+              SEND
+                OP act
+                ARGS ( ARG <chat/at>, ARG <chat/action>, ARG <chat/values> )
+                THEN ( CALL ( PROFILE chat, NAME sent, ARGS ( ARG <result/id> ) ) )
+                ELSE ( CALL ( PROFILE chat, NAME refused, ARGS ( ARG <result/message> ) ) )
+          we:icon ( PROP ( NAME name, VALUE "arrow-up" ) )

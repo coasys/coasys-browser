@@ -1,6 +1,6 @@
 /**
  * The shapes a space of the Coasys app has today, as We's own code makes them: read from the checkout in `.we`, written to
- * `web/src/ad4m/coasys.json`. Only those somebody makes something of; We adds the rest itself when it opens the space.
+ * `web/src/ad4m/coasys.json`. Only those somebody makes something of, and where things stand.
  *
  *   node scripts/coasys-shapes.mjs
  */
@@ -9,7 +9,7 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const KINDS = ['Topic', 'CollectionBlock', 'TextBlock', 'TaskBlock', 'EventBlock', 'LinkBlock', 'Relationship', 'Placement', 'WeNode'];
+const KINDS = ['Topic', 'CollectionBlock', 'TextBlock', 'TaskBlock', 'EventBlock', 'LinkBlock', 'Relationship', 'Placement'];
 const we = path.resolve(import.meta.dirname, '../.we');
 const pnpm = path.join(we, 'node_modules/.pnpm');
 const esbuild = path.join(pnpm, readdirSync(pnpm).filter((d) => d.startsWith('esbuild@')).at(-1), 'node_modules/esbuild/bin/esbuild');

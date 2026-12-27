@@ -222,6 +222,27 @@ Some things no view may ask for at all, not even one of this repo: money, the wa
 space, installing something, and answering for the person. The engine refuses them (`crates/engine/src/guard.rs`), by `GUARD` on an action, by a
 field that is a `SECRET`, or by its kind. They stand on the pages the browser draws itself.
 
+## As a program, with a node of its own
+
+`desktop/` is a small Electron host: the page of `web/`, and an executor that runs while the window is open. `desktop/pack.sh` makes one
+AppImage. The executor is the one AD4M's CI built for the commit in `desktop/executor.json`, taken only with the sum that stands there.
+
+- **One folder**, `~/.coasys-browser-dev`, with a mark in it. A folder without that mark, or for another universe, is refused (`folder.js`).
+- **The agent** is made without a question. Its passphrase is random, sealed by the keyring of the system; without one it is in a file for
+  this user only, and the app says so (`key.js`). It is never made anew when the keyring does not answer.
+- **The node** (`node.js`) has a port of its own away from 12000 to 13000, and another key for every start, in its environment. It ends when the
+  window is closed, and when the program dies. One that ends by itself is started again three times; then the page shows its last lines.
+- **The page** comes from the package at `coasys-browser://app/`, sandboxed, with the content policy of the web build. It stays where it is; links
+  to the web and to mail go to the browser of the system. It is given `window.coasysHost` and nothing else (`web/src/machine/host.ts`).
+- Universe `development`; `COASYS_BROWSER_UNIVERSE=local` for checks.
+
+A new space can begin with the shapes and flows of a tree (`BEGINNINGS` in `scenario.ts`, written by `ad4m/dna.ts`), or with those of the Coasys app
+as We makes them (`scripts/coasys-shapes.mjs`).
+
+    desktop/pack.sh
+    (cd desktop && node --test test/*.test.js)
+    TEST_HOME=/tmp/an/empty/folder node desktop/scripts/check.mjs                 # needs a display; APP=….AppImage for the packed one
+
 ## Use
 
 Double click a thing to go in, or press it and Enter. `Space` brings what a thing holds out beside it or puts it back, `T` turns a card. `Esc`, or a double click beside it, goes out. The wheel moves the camera; inside a view

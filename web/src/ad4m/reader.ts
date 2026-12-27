@@ -78,6 +78,8 @@ export interface Reader {
   profile(did: string, changed: (did: string) => void): Profile | null | undefined;
   /** Statements as they are, with their words read. */
   links(uuid: string, q: { source?: string; predicate?: string; target?: string }): Promise<LinkSeen[]>;
+  /** What is there of the kinds of a space: how many statements, and how many of these the node could not check yet. Those it keeps to itself. */
+  kinds(uuid: string): Promise<{ all: number; unchecked: number }>;
   /** Links of a perspective that came or went. */
   watch(uuid: string, seen: (link: LinkSeen) => void): () => void;
   /** Changes may have been missed: the connection was lost and is back. */
@@ -221,6 +223,10 @@ export async function connect(url: string, token: string): Promise<Reader> {
       const list = (await ad4m.perspective.queryLinks(uuid, new LinkQuery(q))) as unknown as { data: { source: string; predicate?: string | null; target: string } }[];
       const plain = (t: string) => { try { return t.startsWith('literal:') ? String(Literal.fromUrl(t).get()) : t; } catch { return t; } };
       return list.map(({ data }) => ({ source: data.source, predicate: data.predicate ?? '', target: plain(data.target) }));
+    },
+    async kinds(uuid) {
+      const list = (await ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate: 'ad4m://shape', includeUnverified: true }))) as unknown as { verdict?: { kind: string } }[];
+      return { all: list.length, unchecked: list.filter((l) => l.verdict?.kind === 'cantCheck').length };
     },
     watch(uuid, seen) {
       const one = (link: { data: { source: string; predicate?: string | null; target: string } }) => seen({ source: link.data.source, predicate: link.data.predicate ?? '', target: link.data.target });

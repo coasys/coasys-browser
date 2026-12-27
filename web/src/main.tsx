@@ -247,9 +247,23 @@ const attend = (): void => {
   };
   urgent.replaceChildren(el('span', '', w.say), go);
 };
+/** A space that has nothing to offer yet says why. */
+const wants = el('div', 'saying');
+wants.setAttribute('role', 'status');
+wants.dataset.wants = 'yes';
+wants.hidden = true;
+sayings.append(wants);
+const wanting = (): void => {
+  const at = shown === world ? world.at(plane.current) : undefined;
+  const t = at && world.tree(`${at.source}|`);
+  const why = (t && textOf(t, 'WAITS')) ?? '';
+  if (wants.textContent !== why) wants.textContent = why;
+  wants.hidden = !why;
+};
 let guide: Guide | undefined;
 const beside = (): void => {
   attend();
+  wanting();
   host?.holding(called.on ? 'You are in a call. The others stay in it.' : '');
   const id = plane.current;
   const now = docked(id);

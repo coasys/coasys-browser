@@ -152,6 +152,7 @@ export class Ad4mSpace implements PageSource {
   dispose(): void {
     clearTimeout(this.later);
     clearTimeout(this.airing);
+    clearTimeout(this.bare?.timer);
     this.around?.stop();
     this.found?.stop();
     this.deaf?.();
@@ -455,8 +456,23 @@ export class Ad4mSpace implements PageSource {
     const said = this.people.has(did) ? this.said(did) : undefined;
     return n('MEMBER', did, ...(said?.name ? [n('NAME', said.name)] : []), ...(said?.picture ? [n('PICTURE', said.picture)] : []));
   }
+  /** A shared space with no kinds: why, as far as it is known, and since when. It is looked again by itself. */
+  private bare?: { since: number; why: string; timer?: ReturnType<typeof setTimeout> };
+  private async empty(none: boolean): Promise<void> {
+    clearTimeout(this.bare?.timer);
+    if (!none || !this.handle.sharedUrl) return void (this.bare = undefined);
+    const since = this.bare?.since ?? Date.now();
+    const had = await this.reader.kinds(this.handle.uuid).catch(() => ({ all: 0, unchecked: 0 }));
+    const long = Date.now() - since > 90_000;
+    const why = had.unchecked ? 'What is in this space has come, but your node can not check yet who wrote it: the service that knows the keys of people does not answer. It tries again by itself, every minute.'
+      : !had.all && !long ? 'Waiting for what is in this space. It comes from the others, and that can take a minute.'
+      : !had.all ? 'Nothing has come from the others yet. It needs somebody of this space who is online.' : 'What can be made in this space is being read.';
+    this.bare = { since, why, timer: setTimeout(() => { if (Date.now() - this.looked < REST.after) this.shapesNow++, this.loadShapes(); }, 4000) };
+    this.log.push({ address: '' });
+  }
   private space(): Tree {
     const tree = this.itself();
+    if (this.bare) tree[3].push(n('WAITS', this.bare.why));
     const problem = this.problems.get('shapes');
     if (problem) tree[3].push(problem);
     else if (!this.groups) tree[3].push(pending);
@@ -930,6 +946,7 @@ export class Ad4mSpace implements PageSource {
       // A flow names the classes it is for; here a kind has its name in this space.
       this.flows = flows.map((f) => ({ ...f, of: f.of.map((c) => named.find(([, s]) => s.cls === c || s.name === c)?.[0] ?? c) }));
       this.canvas = placeShape(shapes);
+      void this.empty(!shapes.some((s) => !s.cls.startsWith('ad4m://'))).then(() => this.tell());
       const books = this.books();
       this.offers = new Offers(new Map(named.filter(([name]) => !books.includes(name))), this.flows);
       this.places.clear();

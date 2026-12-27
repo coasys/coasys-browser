@@ -178,7 +178,7 @@ await op.page.close();
 const few = await open(world.token);
 await few.go(`${N}|`);
 const some = groups(await few.tree(''));
-ok('the grant sees only what it may read: no languages, no settings', String(some) === 'Perspective,App,Agent,Runtime,Session,Used', some);
+ok('the grant sees only what it may read: no languages, no settings', String(some) === 'Profile,Asking,Perspective,App,Agent,Runtime,Data,Person,Session,Used', some);
 ok('a group it may not read is absent, not an empty one', (await few.tree('Settings')) === '' && (await few.tree('Language')) === '');
 await few.shot('12-node-data-grant');
 ok('the grant gets no action: no CAN on the collection or on a record', actions(await few.tree('Perspective')).length === 0 && !/CAN/.test(await few.tree('Perspective')));

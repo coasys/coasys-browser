@@ -25,7 +25,7 @@ const p = await person(await fresh(), { query: 'machine=1', shots });
 await p.page.locator('.bar [data-node]').click();
 await p.settle(500);
 const t = tools(p);
-ok('the gear opens a page, also without a node: the example', (await t.nav()).join() === 'Example node,Setup,Diary,Tongue,This machine', await t.nav());
+ok('the gear opens a page, also without a node: the example', (await t.nav()).join() === 'Example node,Setup,Diary,Tongue,This machine,Sound', await t.nav());
 await p.shot('01-example');
 await t.go('Setup');
 ok('its settings by section, each with its sentence, and what needs a restart', /Access.*Files.*Network.*Port needs restart.*Where it listens/is.test(await t.text()), await t.text());
@@ -158,7 +158,7 @@ if (process.env.AD4M_WORLD) {
   const few = await person(await fresh(), { ...world, token: world.token, shots, name: 'few-' });
   await few.page.locator('.bar [data-node]').click();
   await few.settle(900);
-  ok('somebody with a few rights sees what those are for', (await tools(few).nav()).join() === 'This node,Perspective,App,Agent,Runtime,Session,Used,This machine', await tools(few).nav());
+  ok('somebody with a few rights sees what those are for', (await tools(few).nav()).join() === 'This node,Profile,Person,Asking,Perspective,App,Agent,Runtime,Data,Session,Used,This machine,Sound', await tools(few).nav());
   await few.shot('01-start');
   errors.push(...o.errors, ...few.errors);
 }

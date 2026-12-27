@@ -128,10 +128,40 @@ signals, or by the executor when everybody is at it. The call is a record. The m
 - **What is sent** (`devices.ts`): "Muted" is said when the call was told to send nothing and has done it. If that is not sure, it says
   so. A camera that is off is let go. The screen takes the place of the camera: a call has one picture of each person.
 - **Who is in it:** where the space carries signals, who is there now (`presence.ts`). Each page writes into the online status of its
-  agent where it is, with a number that goes up every 10 seconds; one that stands still for 35 seconds is gone. Elsewhere it is the list
+  agent where it is, with a number that goes up every 10 seconds, for others who read it. What counts here is who is heard (`around.ts`, below). Elsewhere it is the list
   of the record, and the call says that this list can be wrong.
 - **The end:** the last one out writes it. Whoever leaves looks on for up to a minute, so two that leave at once end it too. When
   every page died nobody writes an end: the record stays open, and the call is not offered any more.
+
+- **Before it** (`lobby.ts`) one sees oneself, picks the devices and hears whether one is heard. It can be left out from then on.
+- **A line that breaks** is made again by the client. "Join again" makes a new one by hand; the call stays the same.
+- **Two who press "Call" at once:** whoever is alone in the later call goes over to the other.
+
+In a space with the shapes of the Coasys app a call is one of its collections, and it is written as We writes it (`ad4m/we.ts`): the
+same record, the same room, so that both programs should meet in it. That was not tried with We itself.
+
+### What is said
+
+`transcript.ts`: one switch for all who are in the call. Each one's own node writes down their own microphone with its speech model, so who
+said a line is who signed it. The lines are texts of the call with `source: spoken`. "Not me" leaves one out, muted writes nothing. Speech
+is told from silence by We's code, in the page.
+
+### What is found in it
+
+`ad4m/found.ts`: AD4M's auto-processor, with the names and the query of We, so there is one of it for a call. One node reads, and all see
+it. The kinds it looks for are those whose shape has a sentence that says when one is meant; `Relationship` is left out, for it can not be drawn here.
+What it makes is a record with a mark over it: "Keep" takes the mark away, "Skip" the record. "Keep all" is for new things only; a change to
+something that was there before is looked at one by one, because a small model suggests wrong ones. AD4M has no rule for each kind that keeps by itself.
+
+The level of a call is a canvas that begins empty. On it stands what was found, and what was there before and is spoken of by name (half of
+the words of its name in one line, two at least). "Said in 3 lines" is counted the same way: the model does not say which line a thing came from.
+
+## Who is where
+
+`around.ts`, `ad4m/around.ts`: over the signals of the link language, to everybody who is in the space, and to nobody else. Each page says which
+level it is at when that changes and every 8 seconds. Whoever is silent for 25 seconds is gone, a pointer after 4; who leaves is gone at once. A page nobody
+looks at for a minute stops, unless it is in a call. A pointer is sent as a part of the thing it is over. The eye in the row switches it off.
+None of it is a record.
 
 ## People
 
@@ -220,6 +250,11 @@ Separate people, two executors and a link server that carries signals between th
 
     AD4M_WORLD=… AD4M_TOOLS=… AD4M_LINKS=… LINK_BUNDLE=… node scripts/people-world.mjs start
     AD4M_WORLD=… node scripts/check-people.mjs                    # names, invitations, calls between four people
+    AD4M_WORLD=… node scripts/check-around.mjs                    # who is where, pointers, follow
+    AD4M_WORLD=… node scripts/world-coasys.mjs                    # one more space, with the shapes of the Coasys app
+    AD4M_WORLD=… node scripts/check-calls.mjs                     # calls in it, and by the relay
+    AD4M_WORLD=… VOICES=… node scripts/check-transcript.mjs       # needs a speech model at both nodes, and two spoken wav files
+    AD4M_WORLD=… VOICES=… node scripts/check-found.mjs            # needs a language model too, and a new world-coasys each time
     AD4M_WORLD=… node scripts/people-world.mjs stop
 
 The door, with AD4M's own test identity store and key holder, on this machine only (see the head of `identity-world.mjs`):

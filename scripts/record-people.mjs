@@ -27,6 +27,7 @@ const tinted = async (context, hue) => {
       draw();
       const timer = setInterval(() => (old.readyState === 'ended' ? clearInterval(timer) : draw()), 60);
       const picture = c.captureStream(15).getVideoTracks()[0];
+      picture.getSettings = () => old.getSettings();
       const stop = picture.stop.bind(picture);
       picture.stop = () => (stop(), old.stop());
       return new MediaStream([...s.getAudioTracks(), picture]);

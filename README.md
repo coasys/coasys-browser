@@ -18,6 +18,17 @@ into `.ad4m` (CAL-1.0, not copied into this repo). `WE_REPO=… AD4M_REPO=… sc
 - `crates/ui-tree`: the tree, its text form, and every word of it (`vocab.rs`, `FORMAT 1`).
 - `crates/engine`: reads a `VIEW`, resolves loops, conditions, state, routes and expressions, and answers what changed.
   `source.rs` is the port to where data comes from: `open(address, question)`, `act(action)`, `changes(since)`, all in trees.
+- `crates/we-expr`: We's expression language, copied (MIT, see its `NOTICE.md`).
+- `crates/engine-wasm`: the engine for a page.
+- `web/src/plane.ts`: the zoom plane. One transform on one element, written per frame, outside any UI framework.
+- `web/src/renderer.tsx`: resolved nodes to components. `web/src/world.ts`: which level is where, and which view it gets.
+- `trees/`: the views. `ported/` is made from We's templates by `scripts/port.sh` (`LEFT-OUT.md` says what is missing),
+  `bar.tree`, `polls.tree`, `habits.tree`, `canvas.tree`, `record.tree` and `raw.tree` are written by hand.
+
+- `web/src/ad4m/`: the source for a real AD4M executor. `space.ts` answers the engine's port from what it knows and asks for what
+  is missing; `ask.ts` turns a question into AD4M's; `reader.ts` and `media.ts` are the only files that use the client (`@coasys/ad4m`, CAL-1.0).
+
+### A question, and what is not answered
 
 A question is one optional tree, and each part of it is optional. The source answers what it can, and says what it can not:
 
@@ -38,15 +49,23 @@ A question is one optional tree, and each part of it is optional. The source ans
 A view's `ASK` is handed down as such a question. What came short is in `<name>Status` (`partial`, `total`), and the host writes
 it under the view. An AD4M space gives 1,000 records at most for one question. `ad4m/ask.ts` says which questions it can answer.
 
-- `crates/we-expr`: We's expression language, copied (MIT, see its `NOTICE.md`).
-- `crates/engine-wasm`: the engine for a page.
-- `web/src/plane.ts`: the zoom plane. One transform on one element, written per frame, outside any UI framework.
-- `web/src/renderer.tsx`: resolved nodes to components. `web/src/world.ts`: which level is where, and which view it gets.
-- `trees/`: the views. `ported/` is made from We's templates by `scripts/port.sh` (`LEFT-OUT.md` says what is missing),
-  `bar.tree`, `polls.tree`, `habits.tree`, `canvas.tree`, `record.tree` and `raw.tree` are written by hand.
+### When others write
 
-- `web/src/ad4m/`: the source for a real AD4M executor. `space.ts` answers the engine's port from what it knows and asks for what
-  is missing; `ask.ts` turns a question into AD4M's; `reader.ts` and `media.ts` are the only files that use the client (`@coasys/ad4m`, CAL-1.0).
+A source tells what changed by number, and keeps the latest only: who asks from before that is told that everything may be different.
+An AD4M space looks at the links that came, 200 ms at a time. It reads the records they name, if somebody looks at them, and asks each
+question again for those records only. A whole answer is read again after a gap in the line, for a changed shape, or when a place at
+its end falls empty. What nobody looked at for three minutes is let go. A space nobody is in is not watched.
+
+1,000 records of one shape, 20 link events a second for 30 seconds, one page looking (`scripts/measure-live.mjs`, headless Chromium,
+local executor, idle priority, 27 Dec 2026):
+
+| | template: before | after | circles: before | after |
+|---|---|---|---|---|
+| questions to the executor | 202 | 126 | 430 | 15 |
+| read over the line | 48.0 MB | 0.55 MB | 2.96 MB | 0.39 MB |
+| executor busy, of one core | 31.5 % | 4.4 % | 7.4 % | 3.2 % |
+| page busy | 17.9 % | 11.9 % | 7.4 % | 1.2 % |
+| a write is on the screen after, median / worst | 313 / 326 ms | 133 / 234 ms | not measured | not measured |
 
 ## Your own AD4M spaces
 
@@ -62,7 +81,7 @@ Reads go over a socket that lets nothing else through (`reader.ts`). Writes go o
 What can be done comes from the `CAN` of the node, made from the space's shapes and what the caller may do (`web/src/ad4m/can.ts`).
 `act` sends only what that CAN holds at that moment. The executor answers later: a change with a `LAST` that has the `TICKET` of the
 receipt. Until then nothing counts as done: a view's `SEND` runs its `THEN` with that answer, and a call takes no sound before it.
-When the line breaks in between, the answer is `UNKNOWN`. The same thing made once more then has the same id, so there are never two.
+When the line breaks in between, the answer is `UNKNOWN`. The same record of a space made once more then has the same id, so there are never two.
 
 - An action that makes something is an empty circle in its group. It asks for what is needed, one after the other.
 - A field is written where it stands: press it. Enter keeps it, Esc leaves it. An empty field is an empty circle.
@@ -112,6 +131,7 @@ With a real executor, a throwaway one with its own data (`AD4M_WORLD` is an empt
     node scripts/check-ad4m.mjs
     node scripts/world-write.mjs                                  # once: spaces for writing and talking
     node scripts/check-write.mjs                                  # records, chat, calls, two windows
+    node scripts/measure-live.mjs                                 # a busy space of 1,000 records
     node scripts/measure.mjs --write "--case=a group=river|Observation;"
     node scripts/ad4m-world.mjs stop
 

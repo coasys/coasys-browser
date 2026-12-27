@@ -73,6 +73,7 @@ function useTrees(source: string, shapes: () => string[], link: () => string) {
     const [now, list] = JSON.parse(engine.changes(source, next)) as [number, [string, boolean][]];
     if (!list.length) return;
     next = now;
+    if (list.some(([address]) => !address)) return load();
     let mine = false;
     for (const [address, gone] of list) {
       const t = gone ? null : open(source, address);

@@ -67,7 +67,7 @@ export interface Shape { name: string; cls: string; uri?: string; parents: strin
 export interface Handle { uuid: string; name: string; sharedUrl?: string; state?: string }
 export type Row = Record<string, unknown> & { id: string };
 export interface Rows { rows: Row[]; total?: number }
-export interface LinkSeen { source: string; predicate: string }
+export interface LinkSeen { source: string; predicate: string; target: string }
 
 /** Everything the source can ask of an executor. There is no write in it. */
 export interface Reader {
@@ -80,7 +80,7 @@ export interface Reader {
   /** Links of a perspective that came or went. */
   watch(uuid: string, seen: (link: LinkSeen) => void): () => void;
   /** Changes may have been missed: the connection was lost and is back. */
-  onGap(missed: () => void): void;
+  onGap(missed: () => void): () => void;
   /** The session was renewed: the next line opens with this token. */
   renew(token: string): void;
   close(): void;
@@ -145,7 +145,7 @@ export async function connect(url: string, token: string): Promise<Reader> {
     },
     classesOf: (uuid, ids) => ad4m.perspective.subjectClassesOf(uuid, ids),
     watch(uuid, seen) {
-      const one = (link: { data: { source: string; predicate?: string | null } }) => seen({ source: link.data.source, predicate: link.data.predicate ?? '' });
+      const one = (link: { data: { source: string; predicate?: string | null; target: string } }) => seen({ source: link.data.source, predicate: link.data.predicate ?? '', target: link.data.target });
       const stop = [
         ad4m.on('link-added', (e) => one(e.link as never), { perspective: uuid }),
         ad4m.on('link-removed', (e) => one(e.link as never), { perspective: uuid }),
@@ -153,7 +153,7 @@ export async function connect(url: string, token: string): Promise<Reader> {
       ];
       return () => stop.forEach((f) => f());
     },
-    onGap: (missed) => void gaps.add(missed),
+    onGap: (missed) => (gaps.add(missed), () => gaps.delete(missed)),
     renew: (token) => ad4m.setToken(token),
     close: () => ad4m.close(),
   };

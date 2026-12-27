@@ -401,3 +401,17 @@ fn the_source_gets_the_question_and_the_view_sees_what_it_left_out() {
     assert_eq!(partial, [engine::Partial { shape: "Item".into(), shown: 2, total: 2400 }]);
     assert_eq!(look("LEFT ( VALUE where, VALUE text )").2, []);
 }
+
+#[test]
+fn who_was_away_for_long_looks_at_everything_again() {
+    let (s, source) = mounted();
+    let mut page = Page::default();
+    page.apply(&s.flush());
+    for i in 0..5000 {
+        source.act(&parse(&format!("EMIT ( UPDATE drill ( name \"Drill {i}\" ) )")).unwrap());
+    }
+    source.act(&parse("EMIT ( DELETE saw )").unwrap());
+    assert!(source.changes(4000).0.len() < 2001, "not all of it is kept");
+    page.apply(&s.flush());
+    assert_eq!(page.text(0), "[[[1 things] [Hand] [Drill 4999 lent]]]");
+}

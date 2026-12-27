@@ -624,6 +624,7 @@ impl Session {
         self.dirty.set(true);
         // Whatever was read from a shape or from a record that is another now is asked for again.
         let mut touched: HashSet<String> = HashSet::new();
+        let mut all = false;
         let mut records = self.records.borrow_mut();
         for c in changes {
             match c {
@@ -635,6 +636,8 @@ impl Session {
                         self.answers.borrow_mut().push((sent.remove(i), outcome.clone()));
                     }
                 }
+                // The space itself: anything may be different.
+                Change::Put { address, .. } if address.is_empty() => all = true,
                 Change::Put { address, tree } => {
                     touched.insert(tree.text_of(OF).unwrap_or_default().to_string());
                     match records.get_mut(&address) {
@@ -652,7 +655,10 @@ impl Session {
             }
         }
         touched.remove("");
-        self.asked.borrow_mut().values_mut().for_each(|a| a.stale |= !a.from.is_disjoint(&touched));
+        self.asked.borrow_mut().values_mut().for_each(|a| a.stale |= all || !a.from.is_disjoint(&touched));
+        if all {
+            records.clear();
+        }
     }
 
     // ---- resolving ----

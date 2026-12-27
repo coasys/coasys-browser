@@ -4,7 +4,7 @@
 //! in named groups with a count, and what may be done there. `act` sends one action and answers a RECEIPT or a REFUSAL. `changes`
 //! answers what changed since a number, as patches of trees. No record type, query or network type of
 //! any backend crosses this line.
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -31,7 +31,8 @@ pub trait Source {
     /// is not complete, and a change is reported when it is. A `REFUSAL` says why there is nothing.
     fn open(&self, address: &str, ask: Option<&Node>) -> Option<Rc<Node>>;
     fn act(&self, action: &Node) -> Node;
-    /// Changes after `since`, and the number to ask from next time.
+    /// Changes after `since`, and the number to ask from next time. A source keeps the latest only: who asks
+    /// from before those gets a `Put` of the space itself, at `""`, which means that anything may be different.
     fn changes(&self, since: usize) -> (Vec<Change>, usize);
 }
 
@@ -87,12 +88,17 @@ pub fn has_text(row: &Value, words: &str) -> bool {
     words.is_empty() || o.iter().any(|(k, v)| !["id", "author", "createdAt", "entity"].contains(&&**k) && text(v).is_some_and(|t| t.to_lowercase().contains(&words)))
 }
 
+/// Changes that are kept at least.
+const LOG: usize = 1000;
+
 /// Holds one space as a tree: fields, then groups of records.
 pub struct MemorySource {
     space: Rc<Node>,
     order: RefCell<Vec<(String, Vec<String>)>>,
     records: RefCell<HashMap<String, Rc<Node>>>,
     log: RefCell<Vec<Change>>,
+    /// The number of the first one that is kept.
+    base: Cell<usize>,
     next: RefCell<u32>,
 }
 
@@ -122,7 +128,7 @@ impl MemorySource {
             }
             order.push((shape, ids));
         }
-        Self { space: Rc::new(space), order: RefCell::new(order), records: RefCell::new(records), log: RefCell::default(), next: RefCell::new(1) }
+        Self { space: Rc::new(space), order: RefCell::new(order), records: RefCell::new(records), log: RefCell::default(), base: Cell::new(0), next: RefCell::new(1) }
     }
 
     fn tied(&self, records: &HashMap<String, Rc<Node>>, tie: &Node) -> Tie {
@@ -136,7 +142,16 @@ impl MemorySource {
     fn put(&self, id: &str, tree: Node) {
         let tree = Rc::new(tree);
         self.records.borrow_mut().insert(id.into(), tree.clone());
-        self.log.borrow_mut().push(Change::Put { address: id.into(), tree });
+        self.tell(Change::Put { address: id.into(), tree });
+    }
+
+    fn tell(&self, change: Change) {
+        let mut log = self.log.borrow_mut();
+        log.push(change);
+        if log.len() > 2 * LOG {
+            log.drain(..LOG);
+            self.base.set(self.base.get() + LOG);
+        }
     }
 }
 
@@ -248,7 +263,7 @@ impl Source for MemorySource {
                 for (_, ids) in self.order.borrow_mut().iter_mut() {
                     ids.retain(|id| *id != name);
                 }
-                self.log.borrow_mut().push(Change::Gone { address: name.clone(), shape: old.text_of(OF).unwrap_or_default().into() });
+                self.tell(Change::Gone { address: name.clone(), shape: old.text_of(OF).unwrap_or_default().into() });
                 Node::with(RECEIPT, Val::Word(name))
             }
             other => {
@@ -260,6 +275,10 @@ impl Source for MemorySource {
 
     fn changes(&self, since: usize) -> (Vec<Change>, usize) {
         let log = self.log.borrow();
-        (log.get(since..).unwrap_or_default().to_vec(), log.len())
+        let next = self.base.get() + log.len();
+        match since.checked_sub(self.base.get()) {
+            Some(from) => (log.get(from..).unwrap_or_default().to_vec(), next),
+            None => (vec![Change::Put { address: String::new(), tree: self.space.clone() }], next),
+        }
     }
 }

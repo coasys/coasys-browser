@@ -18,8 +18,10 @@ export interface Query {
   from: number;
   /** The parts that are left to whoever asked. */
   left: string[];
-  /** The fields that decide which records these are and in which order; the order by time needs none. */
+  /** The fields that decide which records these are. */
   reads: Set<string>;
+  /** Those that decide their order; the order by time needs none. */
+  sorts: Set<string>;
 }
 
 /** A value written as a tree, as `values.rs` reads it. */
@@ -95,7 +97,7 @@ export function both(list: Where[]): Where {
 }
 
 export function queryOf(ask: Tree | undefined, shape: Shape): Query {
-  const q: Query = { order: [], from: number(held(ask, 'FROM')) ?? 0, limit: number(held(ask, 'LIMIT')), left: [], reads: new Set() };
+  const q: Query = { order: [], from: number(held(ask, 'FROM')) ?? 0, limit: number(held(ask, 'LIMIT')), left: [], reads: new Set(), sorts: new Set() };
   const all: Where[] = [];
   const add = (what: string, w: Where | undefined) => (w ? all.push(w) : q.left.push(what));
 
@@ -122,12 +124,25 @@ export function queryOf(ask: Tree | undefined, shape: Shape): Query {
   }
 
   const order = Object.entries((held(ask, 'ORDER') as Record<string, Json> | undefined) ?? {});
-  for (const [key] of order) q.reads.add(key);
+  for (const [key] of order) if (key !== 'createdAt') q.sorts.add(key);
   // A field AD4M does not know orders nothing, and it would not say so.
   if (order.every(([key]) => kindOf(shape, key))) q.order = order.map(([key, d]) => [key === 'createdAt' ? 'timestamp' : key, String(d).toLowerCase() === 'desc' ? 'DESC' : 'ASC']);
   else q.left.push('order');
   if (!q.order.some(([k]) => k === 'timestamp')) q.order.push(['timestamp', 'DESC']);
-  q.reads.delete('createdAt');
   if (all.length) q.where = both(all);
   return q;
+}
+
+/** Whether one record comes before another in the order of a question: the later by time first where nothing else decides. */
+export function before(a: Tree, b: Tree, order: Query['order']): boolean {
+  const of = (t: Tree, key: string) => part(t, key === 'timestamp' ? 'AT' : key)?.[1] ?? '';
+  for (const [key, way] of order) {
+    const [x, y] = [of(a, key), of(b, key)];
+    if (x === y) continue;
+    // One without a value is last either way, and numbers are before texts.
+    if (x === '' || y === '') return y === '';
+    const less = typeof x === typeof y ? x < y : typeof x === 'number';
+    return way === 'DESC' ? !less : less;
+  }
+  return false;
 }

@@ -10,7 +10,8 @@
  * action that the CAN of that address holds, open, at that moment. The executor answers later, so the
  * receipt says "sent", and the answer is the `LAST` of the address, with a change.
  */
-import { type PageSource, part, type Tree } from '../tree';
+import { Log } from '../log';
+import { type Change, type PageSource, part, type Tree } from '../tree';
 import { may, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
 import { CALLS, CARRIES, NODE_NAME, NOUNS, WRITE, type ActionMeta, type NounMeta } from './overlay';
@@ -53,7 +54,7 @@ export class NodeSource implements PageSource {
   private nouns = new Map<string, Noun>();
   private last = new Map<string, Tree>();
   private ticket = 0;
-  private log: { address: string; gone?: string; last?: Tree }[] = [];
+  private log = new Log();
   private timer: ReturnType<typeof setTimeout> | 0 = 0;
   /** Reads the forecast called open and the executor refused: for the check. */
   readonly misses: string[] = [];
@@ -159,16 +160,8 @@ export class NodeSource implements PageSource {
     return n('RECEIPT', address, n('TICKET', ticket));
   }
 
-  changes(since: number): [number, ([string, Tree] | [string, null, string])[]] {
-    const log = this.log.slice(since);
-    // Each answer to a ticket is told; of an address only what it is now.
-    const last = new Map(log.filter((c) => !c.last).map((c) => [c.address, c]));
-    const list = [...log.filter((c) => c.last), ...last.values()].map((c): [string, Tree] | [string, null, string] => {
-      if (c.last) return [c.address, c.last];
-      const tree = c.gone === undefined ? this.open(c.address) : null;
-      return tree ? [c.address, tree] : [c.address, null, c.gone ?? ''];
-    });
-    return [this.log.length, list];
+  changes(since: number): [number, Change[]] {
+    return this.log.since(since, (address) => this.open(address));
   }
 
   // ---- trees ----

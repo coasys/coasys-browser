@@ -162,6 +162,7 @@ if (shown === world)
       else if (plane.current === world.root && before !== world.links(world.root).length) plane.refresh();
     }),
   );
+setInterval(() => plane.moving || world.leave(plane.currentPath), 30_000);
 refused.add((what) => {
   // Only what somebody asked for: some views call their host while they are being set up.
   if (!navigator.userActivation.isActive) return;

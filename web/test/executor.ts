@@ -7,18 +7,21 @@ import { node, part, type Tree } from '../src/tree';
 
 export const NS = 't://';
 const string = (name: string) => ({ path: NS + name, name, datatype: 'xsd#string', writable: true, max_count: 1 });
+const flag = (name: string) => ({ path: `${NS}type`, name: 'type', has_value: NS + name, min_count: 1, max_count: 1 });
 export const SHAPES: Shape[] = [
-  { name: 'Topic', cls: `${NS}Topic`, parents: [], abstract: false, properties: [string('title'), string('state'), { path: `${NS}weight`, name: 'weight', datatype: 'xsd#decimal', writable: true, max_count: 1 }, { path: `${NS}people`, name: 'people', relation_kind: 'hasMany', target_class_name: 'Person', adder: [{}] }] },
-  { name: 'Comment', cls: `${NS}Comment`, parents: [], abstract: false, properties: [string('text'), { path: `${NS}topic`, name: 'topic', relation_kind: 'hasOne', target_class_name: 'Topic', max_count: 1, adder: [{}] }] },
-  { name: 'Person', cls: `${NS}Person`, parents: [], abstract: false, properties: [string('name')] },
+  { name: 'Topic', cls: `${NS}Topic`, parents: [], abstract: false, properties: [flag('Topic'), string('title'), string('state'), { path: `${NS}weight`, name: 'weight', datatype: 'xsd#decimal', writable: true, max_count: 1 }, { path: `${NS}people`, name: 'people', relation_kind: 'hasMany', target_class_name: 'Person', adder: [{}] }] },
+  { name: 'Comment', cls: `${NS}Comment`, parents: [], abstract: false, properties: [flag('Comment'), string('text'), { path: `${NS}topic`, name: 'topic', relation_kind: 'hasOne', target_class_name: 'Topic', max_count: 1, adder: [{}] }] },
+  { name: 'Person', cls: `${NS}Person`, parents: [], abstract: false, properties: [flag('Person'), string('name')] },
 ];
 
-type Query = { where?: Record<string, unknown>; order?: [string, string][]; limit?: number; offset?: number; parent?: { id: string; predicate: string } };
+type Query = { where?: Record<string, unknown>; order?: [string, string][]; limit?: number; offset?: number; properties?: string[]; parent?: { id: string; predicate: string } };
 
 export class Executor {
   rows = new Map<string, Row & { cls: string }>();
   asked: { cls: string; query: Query }[] = [];
   classes = 0;
+  /** Rows that went over the line. */
+  sent = 0;
   writes: Record<string, unknown>[] = [];
   /** What the next write is answered with, instead of being done; `after` does it all the same. */
   fails?: RpcError & { after?: boolean };
@@ -27,6 +30,7 @@ export class Executor {
   private clock = 0;
   readonly space: Ad4mSpace;
   told = 0;
+  watched = () => this.seen.size;
 
   constructor() {
     const reader: Reader = {
@@ -39,7 +43,7 @@ export class Executor {
         let rows = [...this.rows.values()].filter((r) => r.cls === cls && this.fits(r, q.where ?? {}));
         if (q.parent) { const { id, predicate } = q.parent; rows = rows.filter((r) => (this.rows.get(id)?.[predicate.slice(NS.length)] as string[] | undefined)?.includes(r.id)); }
         for (const [key, dir] of [...(q.order ?? [])].reverse()) rows.sort((a, b) => { const [x, y] = [a, b].map((r) => String(r[key === 'timestamp' ? 'createdAt' : key] ?? '')); return (x < y ? -1 : x > y ? 1 : 0) * (dir === 'DESC' ? -1 : 1); });
-        return { rows: rows.slice(q.offset ?? 0, (q.offset ?? 0) + (q.limit ?? Infinity)).map((r) => ({ ...r })), total: rows.length };
+        return { rows: rows.slice(q.offset ?? 0, (q.offset ?? 0) + (q.limit ?? Infinity)).map((r) => (this.sent++, q.properties ? { id: r.id } : { ...r })), total: rows.length };
       },
       classesOf: async (_, ids) => (this.classes++, Object.fromEntries(ids.map((i) => [i, this.rows.has(i) ? [this.rows.get(i)!.cls] : []]))),
       watch: (_, seen) => (this.seen.add(seen), () => this.seen.delete(seen)),
@@ -81,13 +85,14 @@ export class Executor {
   put(cls: string, id: string, values: object, quiet = false): void {
     const had = this.rows.get(id);
     this.rows.set(id, { createdAt: new Date(1e12 + ++this.clock * 1000).toISOString(), author: 'did:other', ...had, ...values, id, cls: NS + cls });
-    if (!quiet) for (const f of this.seen) for (const k of Object.keys(values)) f({ source: id, predicate: NS + k });
+    if (!quiet) for (const f of this.seen) for (const [k, v] of Object.entries(had ? values : { type: cls, ...values })) f({ source: id, predicate: NS + k, target: NS + String(v) });
   }
   drop(id: string): void {
     const had = this.rows.get(id)!;
     this.rows.delete(id);
-    for (const f of this.seen) for (const k of Object.keys(had)) f({ source: id, predicate: NS + k });
+    for (const f of this.seen) for (const k of ['type']) f({ source: id, predicate: NS + k, target: had.cls });
   }
+  tell(source: string, field: string, target: string): void { for (const f of this.seen) f({ source, predicate: NS + field, target }); }
   gap(): void { for (const f of this.gaps) f(); }
 }
 

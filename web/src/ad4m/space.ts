@@ -12,18 +12,23 @@
  * CAN of that address holds at that moment, over the line it was given for writing. The executor answers
  * later: that is a `LAST` at the address, with the `TICKET` of the receipt.
  */
-import { type PageSource, part, type Tree } from '../tree';
-import { type Query, queryOf } from './ask';
+import { Log } from '../log';
+import { type Change, type PageSource, part, type Tree } from '../tree';
+import { before, both, type Query, queryOf } from './ask';
 import { refused, type Writer } from '../node/source';
 import { intoOf, isReference, Offers, readInto, SELF, type Tie, valuesFor } from './can';
 import { clip, titleOf } from '../names';
 import type { RpcError } from '../node/rpc';
-import type { Handle, Reader, Row, Shape } from './reader';
+import type { Handle, LinkSeen, Reader, Row, Shape } from './reader';
 
 /** The most records one question is answered with. */
 export const WHOLE = 1000;
 /** Changes of this long are looked at together. */
 const TOGETHER = 200;
+/** What nobody looked at for so long is let go, and after that the whole space rests: it is not watched any more. */
+export const REST = { after: 3 * 60_000 };
+/** Questions and tied groups that are kept, the last ones that were asked. */
+const KEEP = 40;
 
 const n = (symbol: string, value: Tree[1] = null, ...children: Tree[]): Tree => [symbol, value, false, children];
 const ref = (symbol: string, id: string): Tree => [symbol, id, true, []];
@@ -42,7 +47,28 @@ interface Group {
   tied?: { tie: Tree; path: string };
 }
 /** Which records answer a question. Without `ids` it is on its way. */
-interface Answer { query: Query; ids?: string[]; total?: number; left: string[]; stale: boolean }
+interface Answer {
+  ask?: Tree;
+  query: Query;
+  ids?: string[];
+  total?: number;
+  left: string[];
+  /** All of it has to be asked for again, when somebody looks. */
+  stale: boolean;
+  /** The next time it is asked it is asked whole, and not of the named records only. */
+  whole: boolean;
+  /** Only these records can be in it now and were not, or the other way, or stand elsewhere. */
+  named: Set<string>;
+  /** Whether how many there are can be another. */
+  recount: boolean;
+  /** The predicate of the list it goes by. */
+  list?: string;
+  /** A change of it was told and nobody has asked since. */
+  told: boolean;
+  /** When it was looked at last. */
+  at: number;
+}
+interface Held { tree?: Tree | null; stale: boolean; told: boolean; at: number }
 
 export class Ad4mSpace implements PageSource {
   private groups?: Map<string, Group>;
@@ -53,20 +79,26 @@ export class Ad4mSpace implements PageSource {
   private ticket = 0;
   private staleShapes = false;
   /** A record's tree, null when the space has none of a known shape there, undefined while it is on its way. */
-  private records = new Map<string, { tree?: Tree | null; text: string; stale: boolean }>();
+  private records = new Map<string, Held>();
+  /** Records that were let go: when one changes, whoever may still show it is told to look. */
+  private dropped = new Set<string>();
   private wanted = new Set<string>();
+  private unsorted = new Set<string>();
   /** Questions under way, and whether each was asked again meanwhile. */
   private busy = new Map<string, boolean>();
   private problems = new Map<string, string>();
   /** Creates nobody knows the end of: the same one sent again has the same id, so there can not be two of it. */
   private unsure = new Map<string, string>();
-  private log: { address: string; gone?: string; last?: Tree }[] = [];
+  private log = new Log();
   private unwatch?: () => void;
-  private seen = { predicates: new Set<string>(), sources: new Set<string>(), all: false, timer: 0 as unknown as ReturnType<typeof setTimeout> | 0 };
+  private seen = { links: [] as LinkSeen[], all: false, timer: 0 as unknown as ReturnType<typeof setTimeout> | 0 };
+  private looked = Date.now();
+  private swept = Date.now();
+  private offGap: () => void;
 
   constructor(private reader: Reader, public handle: Handle, private changed: () => void, private writer?: Writer) {
     // Another person's client may have written while this one was away.
-    reader.onGap(() => this.unwatch && this.missed());
+    this.offGap = reader.onGap(() => this.unwatch && this.missed());
   }
 
   get address(): string {
@@ -81,6 +113,7 @@ export class Ad4mSpace implements PageSource {
   }
   dispose(): void {
     this.unwatch?.();
+    this.offGap();
     clearTimeout(this.seen.timer);
     clearTimeout(this.telling);
   }
@@ -89,6 +122,7 @@ export class Ad4mSpace implements PageSource {
 
   open(address: string, ask?: Tree): Tree | null {
     if (address === '' && ask && part(ask, 'LIMIT')?.[1] === 0) return this.itself();
+    this.looked = Date.now();
     if (!this.groups || this.staleShapes) this.loadShapes();
     if (address === '') return this.space();
     const group = this.groups?.get(address) ?? this.into(address);
@@ -185,16 +219,14 @@ export class Ad4mSpace implements PageSource {
     return group;
   }
 
-  changes(since: number): [number, ([string, Tree] | [string, null, string])[]] {
-    const log = this.log.slice(since);
-    // Each answer to a ticket is told; of an address only what it is now.
-    const last = new Map(log.filter((c) => !c.last).map((c) => [c.address, c]));
-    const list = [...log.filter((c) => c.last), ...last.values()].map((c): [string, Tree] | [string, null, string] => {
-      if (c.last) return [c.address, c.last];
-      const tree = this.records.get(c.address)?.tree;
-      return c.gone !== undefined ? [c.address, null, c.gone] : [c.address, tree ?? n('GROUP', null, n('NAME', c.address), n('OF', c.address))];
+  changes(since: number): [number, Change[]] {
+    this.looked = Date.now();
+    return this.log.since(since, (address) => {
+      const held = this.records.get(address);
+      // One that has to be read again is on its way: whoever shows it asks for it.
+      if (held?.tree && !held.stale) return held.tree;
+      return !held?.tree && this.groups?.has(address) || readInto(address) ? n('GROUP', null, n('NAME', address), n('OF', address)) : n('RECORD', address, pending);
     });
-    return [this.log.length, list];
   }
 
   // ---- what is known, as trees ----
@@ -246,8 +278,10 @@ export class Ad4mSpace implements PageSource {
     let a = g.answers.get(key);
     if (!a) {
       const query = queryOf(g.tied ? n('ASK', null, ...(ask?.[3] ?? []), g.tied.tie) : ask, g.shape);
-      g.answers.set(key, (a = { query, left: query.left, stale: true }));
+      g.answers.set(key, (a = { ask, query, left: query.left, stale: true, whole: true, named: new Set(), recount: false, told: false, at: 0 }));
     }
+    a.told = false;
+    a.at = Date.now();
     if (a.stale) this.load(g, key, a);
     const tree = this.head(g, a);
     const problem = this.problems.get(`${g.name} ${key}`);
@@ -264,12 +298,17 @@ export class Ad4mSpace implements PageSource {
   }
 
   private push(tree: Tree, id: string): void {
-    const record = this.records.get(id)?.tree;
-    if (record) tree[3].push(record);
+    const held = this.records.get(id);
+    if (!held?.tree || held.stale) this.want(id);
+    if (!held?.tree) return;
+    held.told = false;
+    held.at = Date.now();
+    tree[3].push(held.tree);
   }
 
   private record(id: string): Tree | null {
     const held = this.records.get(id);
+    if (held) (held.told = false), (held.at = Date.now());
     if (!held || held.stale) this.want(id);
     if (held?.tree !== undefined) return held.tree;
     const problem = this.problems.get('records');
@@ -345,6 +384,12 @@ export class Ad4mSpace implements PageSource {
         shapes.map((shape) => {
           const name = names.get(shape.name) === 1 ? shape.name : shape.cls;
           const had = old?.get(name);
+          if (had && JSON.stringify(had.shape) !== JSON.stringify(shape)) {
+            // Its questions mean something else now.
+            for (const a of had.answers.values()) Object.assign(a, { query: queryOf(a.ask, shape), stale: true, whole: true });
+            had.staleCount = true;
+            for (const r of this.records.values()) if (r.tree?.[3][0][1] === name) r.stale = true;
+          }
           return [name, had ? Object.assign(had, { shape }) : { name, shape, staleCount: true, answers: new Map() }];
         }),
       );
@@ -352,7 +397,7 @@ export class Ad4mSpace implements PageSource {
       this.tied.clear();
       if (this.handle.sharedUrl && this.canWrite) this.ask('carries', async () => void (this.offers!.carries = await this.writer!.carries(this.handle.uuid)));
       // A record that had no shape may have one now, and views may have asked for a shape that was not here.
-      for (const r of this.records.values()) r.stale = true;
+      for (const r of this.records.values()) if (!r.tree) r.stale = true;
       for (const name of this.groups.keys()) this.log.push({ address: name });
     });
   }
@@ -364,26 +409,81 @@ export class Ad4mSpace implements PageSource {
     });
   }
 
-  private load(g: Group, key: string, a: Answer): void {
+  /** How many records of a question are kept: as many as were asked for, and never more than the most. */
+  private most(a: Answer): number {
+    return a.left.length ? WHOLE : Math.min(a.query.limit ?? WHOLE, WHOLE);
+  }
+
+  /** Ask for an answer again: all of it, or only what the named records change in it. */
+  private load(g: Group, key: string, a: Answer, whole = true): void {
     if (this.problems.has(`${g.name} ${key}`)) return;
     a.stale = false;
+    // A page that does not begin at the start moves with all that is before it.
+    a.whole ||= whole || !a.ids || a.query.from > 0;
     this.ask(`${g.name} ${key}`, async () => {
-      const { query } = a;
-      const left = [...query.left];
-      let parent: object | undefined;
-      if (query.list) {
-        const predicate = await this.listOf(query.list.id, query.list.name);
-        if (predicate) parent = { id: query.list.id, predicate };
-        else left.push('tie');
+      try {
+        if (a.whole || !(await this.renew(g, a))) await this.all(g, a);
+      } catch (e) {
+        a.whole = a.stale = true;
+        throw e;
       }
-      const page = left.length ? { limit: WHOLE } : { limit: Math.min(query.limit ?? WHOLE, WHOLE), offset: query.from };
-      const { rows, total } = await this.reader.query(this.handle.uuid, g.shape.cls, { where: query.where, parent, order: query.order, ...page, count: true });
-      for (const row of rows) this.keep(row.id, this.toTree(g, row));
-      Object.assign(a, { ids: rows.map((r) => r.id), total, left });
-      if (!query.where && !query.list) g.count = total ?? g.count;
+      if (!a.query.where && !a.query.list) g.count = a.total ?? g.count;
       // Also when it is empty, or the same: whoever asked is waiting for the answer.
+      a.told = true;
       this.log.push({ address: this.nameOf(g.shape) });
     });
+  }
+  private async all(g: Group, a: Answer): Promise<void> {
+    const { query } = a;
+    a.whole = a.recount = false;
+    a.named.clear();
+    const left = [...query.left];
+    if (query.list) {
+      a.list = await this.listOf(query.list.id, query.list.name);
+      if (!a.list) left.push('tie');
+    }
+    a.left = left;
+    // A count alone is asked for with one record: with none AD4M takes a thousand times as long for some conditions.
+    const page = left.length ? { limit: WHOLE } : { limit: Math.max(1, this.most(a)), offset: query.from };
+    const { rows, total } = await this.reader.query(this.handle.uuid, g.shape.cls, { ...this.fitting(a), order: query.order, ...page, count: true });
+    for (const row of rows) this.keep(row.id, this.toTree(g, row));
+    a.ids = rows.map((r) => r.id).slice(0, this.most(a));
+    a.total = total;
+  }
+  private fitting(a: Answer, ...more: Record<string, unknown>[]): object {
+    const all = [...(a.query.where ? [a.query.where] : []), ...more];
+    return { where: all.length ? both(all) : undefined, parent: a.query.list && a.list ? { id: a.query.list.id, predicate: a.list } : undefined };
+  }
+
+  /**
+   * An answer after some records changed: the question is asked of those records only, and each one that fits is
+   * put where it belongs. False when that leaves a place at the end empty: who comes there only the executor knows.
+   */
+  private async renew(g: Group, a: Answer): Promise<boolean> {
+    const named = [...a.named];
+    const { recount } = a;
+    a.named.clear();
+    a.recount = false;
+    if (!named.length) return true;
+    const { rows } = await this.reader.query(this.handle.uuid, g.shape.cls, { ...this.fitting(a, { id: named }), order: a.query.order });
+    for (const row of rows) this.keep(row.id, this.toTree(g, row));
+    const fit = new Set(rows.map((r) => r.id));
+    // One that fits no longer may be shown elsewhere.
+    for (const id of named) if (!fit.has(id) && this.records.get(id)?.tree) this.want(id);
+    const all = a.ids!.length === a.total;
+    const ids = a.ids!.filter((id) => !named.includes(id));
+    const tree = (id: string) => this.records.get(id)?.tree;
+    for (const { id } of rows) {
+      const mine = tree(id)!;
+      const at = ids.findIndex((other) => { const t = tree(other); return t && before(mine, t, a.query.order); });
+      if (at >= 0) ids.splice(at, 0, id);
+      // After the last one there may be others that nobody here knows.
+      else if (all) ids.push(id);
+    }
+    if (all) a.total = ids.length;
+    else if (recount) a.total = (await this.reader.query(this.handle.uuid, g.shape.cls, { ...this.fitting(a), limit: 1, properties: [], count: true })).total;
+    a.ids = ids.slice(0, this.most(a));
+    return a.ids.length >= Math.min(this.most(a), a.total ?? 0);
   }
 
   /** The predicate of a list a node has, by the name its own shape gives it. */
@@ -402,16 +502,21 @@ export class Ad4mSpace implements PageSource {
     if (!this.groups || this.problems.has('records')) return;
     const held = this.records.get(id);
     if (held) held.stale = false;
-    else this.records.set(id, { text: '', stale: false });
+    else this.records.set(id, { stale: false, told: false, at: Date.now() });
+    this.dropped.delete(id);
     this.wanted.add(id);
     this.ask('records', async () => {
       const ids = [...this.wanted];
       this.wanted.clear();
       if (!ids.length) return;
-      const classes = await this.reader.classesOf(this.handle.uuid, ids);
+      // Which shape one has is known, unless that may be what changed.
+      const of = (id: string) => { const r = this.records.get(id); return r?.tree && !this.unsorted.has(id) ? String(r.tree[3][0][1]) : undefined; };
+      const ask = ids.filter((id) => !of(id));
+      for (const id of ask) this.unsorted.delete(id);
+      const classes = ask.length ? await this.reader.classesOf(this.handle.uuid, ask) : {};
       const byGroup = new Map<Group, string[]>();
       for (const id of ids) {
-        const g = classes[id]?.map((c) => this.groups!.get(c) ?? [...this.groups!.values()].find((x) => x.shape.cls === c || x.shape.name === c)).find(Boolean);
+        const g = (classes[id] ?? [of(id) ?? ''])?.map((c) => this.groups!.get(c) ?? [...this.groups!.values()].find((x) => x.shape.cls === c || x.shape.name === c)).find(Boolean);
         if (g) byGroup.set(g, [...(byGroup.get(g) ?? []), id]);
         else this.keep(id, null);
       }
@@ -426,20 +531,18 @@ export class Ad4mSpace implements PageSource {
   }
 
   private keep(id: string, tree: Tree | null): void {
-    const text = JSON.stringify(tree);
     const had = this.records.get(id);
-    this.records.set(id, { tree, text, stale: had?.stale ?? false });
-    if (had?.text === text) return;
+    this.records.set(id, { tree, stale: had?.stale ?? false, told: had?.told ?? false, at: had?.at ?? Date.now() });
+    if (had?.tree !== undefined && equal(had.tree, tree)) return;
+    this.records.get(id)!.told = true;
     if (tree) this.log.push({ address: id });
-    else if (had?.tree) this.log.push({ address: id, gone: String(had.tree[3][0][1]) });
-    else this.log.push({ address: id, gone: '' });
+    else this.log.push({ address: id, gone: had?.tree ? String(had.tree[3][0][1]) : '' });
   }
 
   // ---- others write ----
 
-  private link = (link: { source: string; predicate: string }): void => {
-    this.seen.predicates.add(link.predicate);
-    this.seen.sources.add(link.source);
+  private link = (link: LinkSeen): void => {
+    this.seen.links.push(link);
     this.seen.timer ||= setTimeout(this.lookAgain, TOGETHER);
   };
   private missed(): void {
@@ -447,27 +550,134 @@ export class Ad4mSpace implements PageSource {
     this.seen.timer ||= setTimeout(this.lookAgain, TOGETHER);
   }
 
-  /** Mark what the new links can have changed. It is asked for again when somebody looks at it. */
+  /**
+   * What the new links can have changed is asked for again: the records they name, as far as somebody looks at
+   * them, and the questions that one of these records may answer otherwise now.
+   */
   private lookAgain = (): void => {
-    const { predicates, sources, all } = this.seen;
-    this.seen = { predicates: new Set(), sources: new Set(), all: false, timer: 0 };
+    const { links, all } = this.seen;
+    this.seen = { links: [], all: false, timer: 0 };
+    const failed = this.problems.size > 0;
     this.problems.clear();
+    // Of what came meanwhile nobody knows: whoever looks again gets all of it again.
+    if (all) this.unknown();
     // A shape is links too: `sh://` ones, on the shape's own address.
-    if (all || [...predicates].some((p) => p.startsWith('sh://') || p.startsWith('http://www.w3.org/ns/shacl#') || p === 'ad4m://shape' || p === 'ad4m://has_shape')) this.staleShapes = true;
-    for (const id of all ? this.records.keys() : sources) {
-      const r = this.records.get(id);
-      if (r) r.stale = true;
-    }
-    for (const g of [...(this.groups?.values() ?? []), ...this.tied.values()]) {
-      if (!all && !g.shape.properties.some((p) => predicates.has(p.path)) && !predicates.has(g.tied?.path ?? '')) continue;
-      g.staleCount = true;
-      for (const [key, a] of g.answers) {
-        if (a.stale) g.answers.delete(key); // Nobody looked since the last time.
-        else a.stale = true;
+    if (all || links.some(({ predicate: p }) => p.startsWith('sh://') || p.startsWith('http://www.w3.org/ns/shacl#') || p === 'ad4m://shape' || p === 'ad4m://has_shape')) this.staleShapes = true;
+    let tell = all || this.staleShapes || failed;
+    /** Records that are read with an answer they are in. */
+    const asked = new Set<string>();
+    for (const g of all ? [] : [...(this.groups?.values() ?? []), ...this.tied.values()]) {
+      const by = new Map(g.shape.properties.map((p) => [p.path, p]));
+      const hit = links.filter((l) => by.has(l.predicate));
+      /** The link says that a record is one of this shape, or is not any more. */
+      const flag = (l: LinkSeen) => { const p = by.get(l.predicate)!; return p.has_value !== undefined ? l.target.endsWith(p.has_value) : Boolean(p.min_count) && !this.records.get(l.source)?.tree; };
+      const came = new Set(hit.filter(flag).map((l) => l.source));
+      if (came.size) {
+        for (const id of came) if (this.records.has(id)) this.unsorted.add(id);
+        tell = g.staleCount = true;
       }
-      if (g.tied && !g.answers.size) this.tied.delete(g.name);
-      this.log.push({ address: this.nameOf(g.shape) });
+      if (hit.length && this.forgot.delete(g.name)) {
+        this.log.push({ address: this.nameOf(g.shape) });
+        tell = true;
+      }
+      for (const [key, a] of g.answers) {
+        const named = new Set(came);
+        const touches = (fields: Set<string>) => hit.filter((l) => fields.has(by.get(l.predicate)!.name ?? ''));
+        const inOrOut = touches(a.query.reads);
+        for (const l of [...inOrOut, ...touches(a.query.sorts)]) named.add(l.source);
+        // In a list of a node it is the other end that comes or goes.
+        const tied = a.list ? links.filter((l) => l.predicate === a.list && l.source === a.query.list?.id) : [];
+        for (const l of tied) named.add(l.target);
+        if (!named.size) continue;
+        if (a.stale) continue;
+        if (a.told && !this.busy.has(`${g.name} ${key}`)) {
+          // It changed before, and nobody came to see. Whoever comes back has to ask.
+          a.stale = tell = true;
+          this.log.push({ address: this.nameOf(g.shape) });
+          continue;
+        }
+        for (const id of named) {
+          a.named.add(id);
+          if (a.ids?.includes(id)) asked.add(id);
+        }
+        a.recount ||= came.size > 0 || inOrOut.length > 0 || tied.length > 0;
+        this.load(g, key, a, false);
+      }
     }
-    this.changed();
+    for (const id of new Set(links.map((l) => l.source))) {
+      const held = this.records.get(id);
+      if (asked.has(id) || held?.stale) continue;
+      if (held && !held.told) this.want(id);
+      else if (held || this.dropped.delete(id)) {
+        if (held) held.stale = true;
+        this.log.push({ address: id });
+        tell = true;
+      }
+    }
+    this.sweep();
+    if (tell) this.changed();
   };
+  /** Groups with answers that were let go. */
+  private forgot = new Set<string>();
+
+  /** All of it may be different: what is known stays to be seen until it is asked for again. */
+  private unknown(): void {
+    for (const r of this.records.values()) r.stale = true;
+    for (const g of [...(this.groups?.values() ?? []), ...this.tied.values()]) {
+      g.staleCount = true;
+      for (const a of g.answers.values()) a.stale = a.whole = true;
+    }
+    this.log.push({ address: '' });
+  }
+
+  /** Let go of what nobody looks at. Only here, after a change: without one nothing grows. */
+  private sweep(): void {
+    const now = Date.now();
+    if (now - this.swept < REST.after / 3) return;
+    this.swept = now;
+    const late = <T extends { at: number }>(m: Map<string, T>) => [...m].sort(([, a], [, b]) => b.at - a.at).slice(KEEP).map(([k]) => k);
+    for (const g of [...(this.groups?.values() ?? []), ...this.tied.values()])
+      for (const key of late(g.answers)) {
+        g.answers.delete(key);
+        this.forgot.add(g.name);
+      }
+    for (const [address, g] of [...this.tied].slice(0, -KEEP)) if (!g.answers.size) this.tied.delete(address);
+    for (const [address, last] of [...this.last].slice(0, -KEEP)) if (!last.some((l) => part(l, 'PENDING'))) this.last.delete(address);
+    const shown = new Set([...(this.groups?.values() ?? []), ...this.tied.values()].flatMap((g) => [...g.answers.values()].flatMap((a) => a.ids ?? [])));
+    for (const [id, r] of this.records) {
+      if (shown.has(id) || now - r.at < REST.after) continue;
+      this.records.delete(id);
+      this.dropped.add(id);
+    }
+    if (this.dropped.size > 5000) {
+      this.dropped.clear();
+      this.log.push({ address: '' });
+      this.changed();
+    }
+    // Those who show something of it ask for the changes when they are told of one. Nobody did, for long.
+    if (now - this.looked < REST.after) return;
+    this.changed();
+    setTimeout(() => this.looked < now && this.rest(), 1000);
+  }
+  /** Nobody is here. The next one who asks finds it as at the start. */
+  private rest(): void {
+    this.unwatch?.();
+    this.unwatch = undefined;
+    this.groups = this.offers = undefined;
+    this.tied.clear();
+    this.records.clear();
+    this.dropped.clear();
+    this.forgot.clear();
+    this.log.clear();
+  }
+  /** What it holds at the moment, for the check. */
+  get held(): { records: number; answers: number; log: number; watched: boolean } {
+    return { records: this.records.size, answers: [...(this.groups?.values() ?? [])].reduce((s, g) => s + g.answers.size, 0), log: this.log.length, watched: Boolean(this.unwatch) };
+  }
+}
+
+/** The same tree. */
+function equal(a: Tree | null, b: Tree | null): boolean {
+  if (a === b) return true;
+  return Boolean(a && b) && a![0] === b![0] && a![1] === b![1] && a![2] === b![2] && a![3].length === b![3].length && a![3].every((c, i) => equal(c, b![3][i]));
 }

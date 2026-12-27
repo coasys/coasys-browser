@@ -58,6 +58,7 @@ export class Levels implements World {
   /** The spaces of an AD4M executor, once connected, and those somebody has been in. */
   private ad4m?: Ad4mSpaces;
   private entered = new Set<string>();
+  private followed = new Set<string>();
   /** Other sources beside the spaces, each one circle at level 0: an executor itself, as a node. */
   private beside: string[] = [];
   /** The group whose empty circles stand at level 0 too: where a new space is made. */
@@ -95,12 +96,12 @@ export class Levels implements World {
   /** Put the spaces of an executor beside the test data; without one they go. Also when one came, went or was renamed. */
   connect(ad4m?: Ad4mSpaces, beside: string[] = [], origin = ''): void {
     this.origin = ad4m ? origin : '';
-    if (ad4m !== this.ad4m) this.entered.clear();
+    if (ad4m !== this.ad4m) this.entered.clear(), this.followed.clear();
     this.ad4m = ad4m;
     for (const f of this.unwatch) f();
     this.beside = beside;
     this.unwatch = beside.map((source) => watch(source, this.changed));
-    for (const uuid of this.entered) if (!ad4m?.space(uuid)) this.entered.delete(uuid);
+    for (const uuid of this.entered) if (!ad4m?.space(uuid)) this.entered.delete(uuid), this.followed.delete(uuid);
     this.changed();
   }
   /** Whether what a level shows is still there to be asked. */
@@ -108,13 +109,29 @@ export class Levels implements World {
     const { source } = this.split(id);
     return id === this.root || SOURCES.includes(source) || this.beside.includes(source) || Boolean(this.ad4m?.space(source));
   }
+  /** Where somebody was last, by source, and when it was left. */
+  private was = new Map<string, number>();
+  /** A space nobody has been in for some minutes is a plain circle again, so that nothing asks it for its content. */
+  leave = (path: string[], after = 3 * 60_000): void => {
+    const here = new Set(path.map((id) => this.split(id).source));
+    for (const source of this.entered) {
+      if (here.has(source)) this.was.delete(source);
+      else if (!this.was.has(source)) this.was.set(source, Date.now());
+      else if (Date.now() - this.was.get(source)! >= after) {
+        this.entered.delete(source);
+        this.was.delete(source);
+        this.changed();
+      }
+    }
+  };
   /** Somebody is here. A space asks its executor for nothing before that: level 0 may hold a hundred. */
   arrived(path: string[]): void {
     for (const id of path) {
       const { source } = this.split(id);
       if (!this.ad4m?.space(source) || this.entered.has(source)) continue;
       this.entered.add(source);
-      this.ad4m.follow(source, this.changed);
+      if (!this.followed.has(source)) this.ad4m.follow(source, this.changed);
+      this.followed.add(source);
       this.changed();
     }
   }

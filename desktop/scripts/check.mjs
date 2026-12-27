@@ -316,7 +316,7 @@ ok('the note is still there', (await notes()).some((n) => /new rope/.test(n.text
 ok('and the setting', (await rpc(page, 'runtime.config')).values.mcp_port === 28777);
 await page.waitForTimeout(600);
 await into(page, 'My notes');
-// A few things lie there as they are; more of a kind are in a place of their own.
+// A place with few things shows them at once, one with many has a circle for each kind.
 if (!/new rope/.test(await page.locator('.stage').innerText())) await into(page, 'Note');
 await page.waitForTimeout(600);
 ok('and it is on the screen', /new rope/.test(await page.locator('.stage').innerText()));

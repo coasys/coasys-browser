@@ -218,13 +218,16 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   show();
   if (host) {
     $('dialog p').textContent = 'This browser is connected to the node it carries. How that is doing stands behind the gear, under This machine.';
-    let had = '';
+    let key = '';
+    let who: string | undefined;
     const follow = () => {
       const { phase, access, person } = host.now;
-      // Who somebody is can become another while the node runs: everything is asked again then.
-      const key = `${access?.token} ${person?.did ?? ''}`;
-      if (phase !== 'running' || !access || key === had) return;
-      had = key;
+      if (phase !== 'running' || !access) return;
+      // Who somebody is can become another while the node runs: everything is asked again then. Not known yet, as after each start, is not another.
+      const now = person ? (person.did ?? '') : who;
+      const same = access.token === key && (who === undefined || now === who);
+      [key, who] = [access.token, now];
+      if (same) return;
       void run('Connecting…', () => join(access.url, access.token)).then(() => spaces || dialog.showModal());
     };
     host.changed(follow);

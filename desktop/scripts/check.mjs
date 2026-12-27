@@ -233,11 +233,15 @@ if (process.env.TEST_AI !== 'no') {
   await until(() => settings().local_ai_device === 'cpu');
   await until(async () => !(await page.locator('.frame.current .sheet .edit').count()));
   await act('Start the node again', 'Start the node again');
+  // How often its page goes away while the node starts: once.
+  await page.evaluate(() => { let was = Boolean(document.querySelector('.frame.current .sheet')); window.went = 0; new MutationObserver(() => { const is = Boolean(document.querySelector('.frame.current .sheet')); if (was && !is) window.went++; was = is; }).observe(document.body, { subtree: true, childList: true }); });
   await until(async () => !(await rpc(page, 'runtime.config')).restartPending, 60_000);
   await running();
   await until(() => page.locator('.frame.current .sheet main h2', { hasText: 'Settings' }).count());
   ok('the node starts again from its settings, and one is where one was', await page.locator('.frame.current .sheet main h2', { hasText: 'Settings' }).count() === 1);
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(2500);
+  const went = await page.evaluate(() => window.went);
+  ok('its page goes away once at most, and not again when the identity answers', went <= 1 && (await page.locator('.frame.current .sheet nav').count()) === 1, went);
   await node('|LocalAi');
   const view = () => page.locator('.frame.current .sheet main').innerText();
   await until(async () => /0\.8b/.test(await view()));

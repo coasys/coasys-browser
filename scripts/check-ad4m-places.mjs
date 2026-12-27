@@ -1,0 +1,117 @@
+/**
+ * The same three spaces from a throwaway executor (`world-places.mjs`), as far as AD4M can hold them: what they say of
+ * themselves, steps as proposals, signatures as the executor judged them, and places kept in We's `Placement`, moved by two
+ * people at once.
+ *
+ *   AD4M_WORLD=… PORT=… node scripts/check-ad4m-places.mjs [folder for pictures]
+ */
+import { readFileSync } from 'node:fs';
+import { Ad4mClient, counter, launch, person, poll, sourceOf, uuidOf } from './lib.mjs';
+const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
+const { ok, end } = counter();
+const outside = new Ad4mClient(world.url, world.admin);
+const [N, H, S, C] = ['notes', 'hall', 'shelf', 'canvas'].map((n) => sourceOf(world, world.spaces[n].uuid));
+const enc = (id) => id.replace(/[%|@~#/]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+const browser = await launch();
+const two = async () => browser.newContext({ viewport: { width: 1600, height: 900 } });
+const a = await person(await two(), { ...world, token: world.write, shots: process.argv[2] });
+const kinds = () => a.page.locator('.tray:not([hidden]) .kinds button').allInnerTexts();
+const sentences = async () => (await a.page.locator('.frame.current [data-sentence]').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim());
+const said = (s) => a.until((t) => [...document.querySelectorAll('.frame.current [data-sentence]')].some((e) => e.innerText.replace(/\s+/g, ' ').includes(t)), s);
+
+// ---- the three places ----
+await a.go(`${N}|`);
+await a.until(() => document.querySelectorAll('.tray .kinds button').length === 2);
+ok('notes: private, two kinds to make', (await kinds()).join() === 'note,subject' && (await a.page.locator('.frame.current').getAttribute('data-look')) === 'closed', await kinds());
+await a.shot('01-notes');
+await a.go(`${H}|`);
+await a.until(() => document.querySelectorAll('.tray .kinds button').length === 5);
+ok('the group: shared, five kinds, and a chat by the interface its shape names', (await kinds()).length === 5 && (await a.page.locator('.frame.current').getAttribute('data-look')) === 'ring' && (await a.says()).kinds.join() === 'Word', [await kinds(), await a.says()]);
+await a.shot('02-hall');
+await a.go(`${S}|`);
+await a.until(() => document.querySelectorAll('.frame.near').length === 3);
+const shelf = await kinds();
+console.log(`     the library, for somebody with a token that may write: ${shelf.join(', ') || (await a.page.locator('.tray .say').innerText())}`);
+await a.shot('03-shelf');
+
+// ---- what they say of themselves ----
+await a.go(`${H}|`, `${H}|/?`, `${H}|/?Task`);
+ok('the sentences of the shapes and flows are there', (await said('Something one of us does for all of us.')) && (await said('from waiting to under way to finished')), await sentences());
+await a.shot('04-dna');
+await a.go(`${H}|`, `${H}|/?`, `${H}|/?Task%3EWork`.replace('%3E', '>'));
+ok('and how many have to agree to a step', await said('2 people have to say so'), await sentences());
+await a.go(`${H}|`, `${H}|/?`);
+ok('what AD4M can not say is named as missing', await said('Not said here: what this space is for'), await sentences());
+
+// ---- a step is a proposal, signed ----
+const T = `${H}|${enc('hall://t-ladder')}`;
+await a.go(`${H}|`, `${H}|Task`, T);
+const steps = () => a.page.evaluate(() => [...document.querySelectorAll('.frame.current [data-step], .over .rim button')].map((b) => b.textContent.trim()));
+ok('the next steps come from the flow', await a.until(() => [...document.querySelectorAll('.frame.current [data-step], .over .rim button')].some((b) => b.textContent.trim() === 'begin')), await steps());
+await a.shot('05-steps');
+await a.page.evaluate(() => [...document.querySelectorAll('.frame.current [data-step], .over .rim button')].find((b) => b.textContent.trim() === 'begin').click());
+const tree = (s, id) => a.tree(s, id);
+ok('one is taken: the executor works out the state', await poll(async () => /STATE "under way"/.test(await tree(H, 'hall://t-ladder')), 15000), (await tree(H, 'hall://t-ladder')).slice(0, 900));
+await a.until(() => [...document.querySelectorAll('.frame.current [data-step], .over .rim button')].some((b) => /say it is done/.test(b.textContent)));
+await a.page.evaluate(() => [...document.querySelectorAll('.frame.current [data-step], .over .rim button')].find((b) => /say it is done/.test(b.textContent))?.click());
+ok('one that needs two waits, with one vote', await poll(async () => /VOTE\n +TO finished/.test(await tree(H, 'hall://t-ladder')) && /STATE "under way"/.test(await tree(H, 'hall://t-ladder')), 15000), (await tree(H, 'hall://t-ladder')).slice(-900));
+await a.settle(600);
+await a.shot('06-one-of-two');
+
+// ---- the back of a card ----
+await a.go(`${H}|`, `${H}|Task`);
+await a.settle(500);
+const card = (id) => `document.querySelector('.frame[data-path="${['home', `${H}|`, `${H}|Task`, id].join('/')}"]')`;
+await a.page.evaluate(`${card(`${H}|${enc('hall://t-tiles')}`)}.querySelector('.turn').click()`);
+ok('its signature is what the executor says of its links', await poll(async () => /signed, and checked/.test(await a.page.evaluate(`${card(`${H}|${enc('hall://t-tiles')}`)}.querySelector('.back')?.innerText ?? ''`))), await a.page.evaluate(`${card(`${H}|${enc('hall://t-tiles')}`)}.querySelector('.back')?.innerText ?? ''`));
+await a.settle(500);
+await a.shot('07-back');
+
+// ---- where things stand ----
+await a.page.evaluate(() => window.browser.panel.open || document.querySelector('.bar [data-about]').click());
+await a.settle(400);
+ok('without a shape for it, places are only for me, and that is said', /kept on this device/.test(await a.page.locator('.about').innerText()), await a.page.locator('.about').innerText());
+await a.page.evaluate(() => window.browser.panel.toggle(false));
+const task = (n) => `${C}|${enc(`hall://${n}`)}`;
+await a.go(`${C}|`);
+await a.settle(600);
+const b = await person(await two(), { ...world, token: world.write, shots: process.argv[2], name: 'second-' });
+await b.go(`${C}|`);
+await b.settle(600);
+const put = (p, id, x, y) => p.page.evaluate(([l, i, x, y]) => window.browser.plane.ease(() => window.browser.world.move(l, i, [x, y])), [`${C}|`, id, x, y]);
+const at = (p, id) => p.page.evaluate((i) => { const l = window.browser.plane.where(i); return l && [Math.round(l.x * 1000), Math.round(l.y * 1000)].join(); }, id);
+await put(a, `${C}|Task`, 0.3, 0.1);
+ok('a place is a record of We\'s Placement', await poll(async () => JSON.parse(JSON.stringify(await outside.perspective.modelQuery(uuidOf(C), 'we://Placement', '{}'))).instances.some((r) => Number(r.x) === 300 && Number(r.y) === 100), 10000), JSON.stringify(await outside.perspective.modelQuery(uuidOf(C), 'we://Placement', '{}')));
+ok('and the other window has it there', await poll(async () => (await at(b, `${C}|Task`)) === '300,100', 10000), await at(b, `${C}|Task`));
+await put(b, `${C}|Task`, -0.2, 0.2);
+ok('moved by the other, it moves here: one record, not two', (await poll(async () => (await at(a, `${C}|Task`)) === '-200,200', 10000)) && (await outside.perspective.modelQuery(uuidOf(C), 'we://Placement', '{}')).instances.length === 1, [await at(a, `${C}|Task`), (await outside.perspective.modelQuery(uuidOf(C), 'we://Placement', '{}')).instances]);
+await a.settle(300);
+await a.shot('08-placed');
+await b.shot('08-placed');
+
+// ---- 60 things, one moved, 20 more from somebody else ----
+const space = await outside.perspective.byUUID(uuidOf(C));
+const many = (from, n) => space.mutate(Array.from({ length: n }, (_, i) => ({ op: 'create', class: 'hall://Person', id: `hall://m${from + i}`, values: { name: `Member ${from + i}` } })));
+await many(0, 56);
+await a.go(`${C}|`, `${C}|Person`);
+await a.page.evaluate((l) => window.browser.world.setArrange(l, { ROOM: 100 }), `${C}|Person`);
+await a.until((l) => window.browser.world.links(l).length === 61, `${C}|Person`, 15000);
+await a.settle(900);
+await a.page.evaluate(([l, i]) => window.browser.plane.ease(() => window.browser.world.move(l, i, [0.3, 0.18])), [`${C}|Person`, `${C}|${enc('hall://m7')}`]);
+await a.settle(600);
+const spots = () => a.page.evaluate((l) => Object.fromEntries(window.browser.world.links(l).map((x) => [x.child, [x.x, x.y, x.d]])), `${C}|Person`);
+const before = await spots();
+await many(56, 20);
+await a.until((l) => window.browser.world.links(l).length === 81, `${C}|Person`, 15000);
+await a.settle(900);
+const after = await spots();
+const m7 = `${C}|${enc('hall://m7')}`;
+const far = Object.keys(before).filter((k) => after[k]).map((k) => Math.hypot(after[k][0] - before[k][0], after[k][1] - before[k][1]));
+const clash = Object.values(after).flatMap((p, i, l) => l.slice(i + 1).filter((q) => Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1])) < ((p[2] + q[2]) / 2) * 0.9 - 1e-9));
+ok('one of 60 moved, 20 more from another client: the moved one stands, the others moved less than a card, nothing overlaps', after[m7][0] === 0.3 && after[m7][1] === 0.18 && Math.max(...far) < after[m7][2] && clash.length === 0 && Object.keys(after).length === 81, [after[m7], Math.max(...far), clash.length]);
+console.log(`     the furthest of the others moved ${(Math.max(...far) / after[m7][2]).toFixed(2)} of a card`);
+await a.shot('09-many');
+ok('no errors in the pages', a.errors.length + b.errors.length === 0, [...a.errors, ...b.errors]);
+await browser.close();
+outside.close();
+end();

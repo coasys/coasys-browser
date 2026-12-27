@@ -199,8 +199,10 @@ export class Ad4mSpace implements PageSource {
         this.log.push({ address });
       });
     }
-    return had?.list.length ? [n('PLACES', null, ...had.list.map((p) => n('PLACE', null, n('NODE', p.node), n('X', p.x), n('Y', p.y))))] : [];
+    return had?.list.length ? [n('PLACES', null, ...had.list.map((p) => n('PLACE', null, n('NODE', this.nameAt(p.node)), n('X', p.x), n('Y', p.y))))] : [];
   }
+  /** A group has no address of its own in a space: what stands for it is the address of its class. */
+  private nameAt = (node: string): string => [...this.groups!.values()].find((g) => g.shape.cls === node)?.name ?? node;
   private withPlaces(can: Tree): Tree {
     if (!this.canvas) return can;
     const p = (name: string, type: string, ...more: Tree[]) => n('PARAM', null, n('NAME', name), n('TYPE', type), n('LABEL', name), ...more);
@@ -233,7 +235,7 @@ export class Ad4mSpace implements PageSource {
     const does = String(offer[3][1][1]);
     const [through, to] = readInto(address) ?? [name!, address || SELF];
     const tie = this.offers!.tie(through);
-    const node = String(values.node ?? '');
+    const node = this.groups!.get(String(values.node ?? ''))?.shape.cls ?? String(values.node ?? '');
     const at = this.levelOf(address);
     const ops = does === 'place' ? placeOps(this.canvas!, at!, this.places.get(at!)?.list.find((p) => p.node === node), node, String(this.records.get(node)?.tree?.[3][0][1] ?? ''), Number(values.x), Number(values.y), again ?? newId()) : [];
     if (does === 'place') this.move(at!, node, Number(values.x), Number(values.y));

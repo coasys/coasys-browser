@@ -1,4 +1,5 @@
 //! The engine's calls for JavaScript. Trees cross as text, resolved nodes and patches as JSON text.
+use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
@@ -94,6 +95,31 @@ impl Source for Port {
     }
 }
 
+/// A source for a view that is not trusted: it reads as it is, and every action goes to the page first. The page answers
+/// with a receipt that has a ticket, asks the person, and tells how it went (`Engine::tell`).
+struct Asked {
+    inner: Rc<dyn Source>,
+    page: js_sys::Function,
+    told: Told,
+}
+type Told = Rc<RefCell<Vec<Node>>>;
+
+impl Source for Asked {
+    fn open(&self, address: &str, ask: Option<&Node>) -> Option<Rc<Node>> {
+        self.inner.open(address, ask)
+    }
+    fn act(&self, action: &Node) -> Node {
+        let answer = self.page.call1(&JsValue::NULL, &node_json(action).to_string().into()).ok().and_then(|a| a.as_string());
+        answer.and_then(|t| Port::read(&t)).unwrap_or_else(|| Node::new(ui_tree::vocab::data::REFUSAL))
+    }
+    fn changes(&self, since: usize) -> (Vec<Change>, usize) {
+        let (mut list, next) = self.inner.changes(since);
+        // One session looks at this source, so each answer is told once.
+        list.extend(self.told.take().into_iter().map(|t| Change::Put { address: "asked".into(), tree: Rc::new(t) }));
+        (list, next)
+    }
+}
+
 /// Every shape an `ASK` names outright, in a view's tree.
 fn asked(node: &Node, into: &mut BTreeSet<String>) {
     use ui_tree::vocab::{ASK, OF, VALUE};
@@ -110,6 +136,8 @@ pub struct Engine {
     asks: HashMap<String, Vec<String>>,
     views: HashMap<String, Rc<View>>,
     sessions: HashMap<u32, Session>,
+    /// Answers for the sessions whose actions are asked about.
+    told: HashMap<u32, Told>,
     next: u32,
 }
 
@@ -126,7 +154,7 @@ impl Engine {
     /// `host(name, argsJson)` answers a function the engine has not got, as JSON text or null.
     #[wasm_bindgen(constructor)]
     pub fn new(host: js_sys::Function) -> Self {
-        Self { host: Rc::new(Page(host)), sources: HashMap::new(), asks: HashMap::new(), views: HashMap::new(), sessions: HashMap::new(), next: 0 }
+        Self { host: Rc::new(Page(host)), sources: HashMap::new(), asks: HashMap::new(), views: HashMap::new(), sessions: HashMap::new(), told: HashMap::new(), next: 0 }
     }
 
     /// Keep a `SPACE` tree in memory as the source of that name. Answers how many nodes it has.
@@ -189,6 +217,23 @@ impl Engine {
         Ok(ui_tree::print_line(&source.act(&action)))
     }
 
+    /// The same with trees as JSON.
+    #[wasm_bindgen(js_name = actJson)]
+    pub fn act_json(&self, source: &str, action: &str) -> Option<String> {
+        Some(node_json(&self.sources.get(source)?.act(&Port::read(action)?)).to_string())
+    }
+    /// How an action went that the page was asked about: a `LAST` with its ticket.
+    pub fn tell(&self, session: u32, last: &str) {
+        if let (Some(told), Some(last)) = (self.told.get(&session), Port::read(last)) {
+            told.borrow_mut().push(last);
+        }
+    }
+    /// What a handler of a session would send if it ran now, as JSON.
+    #[wasm_bindgen(js_name = wouldSend)]
+    pub fn would_send(&self, session: u32, handler: u32) -> String {
+        Json::Array(self.sessions.get(&session).map_or(vec![], |s| s.would_send(handler)).iter().map(node_json).collect()).to_string()
+    }
+
     /// Changes since a number: `[next, [[address, gone], …]]`.
     pub fn changes(&self, source: &str, since: usize) -> String {
         let Some(source) = self.sources.get(source) else { return "[0,[]]".into() };
@@ -204,9 +249,15 @@ impl Engine {
     }
 
     /// Mount a view over a source. `host_tree` is a `HOST` tree: `PROFILE name ( ENTRY … )`.
-    pub fn mount(&mut self, view: &str, source: &str, host_tree: &str, path: &str) -> Result<u32, JsError> {
+    /// `ask` is given for a view that is not trusted: it gets every action of the view before the source does.
+    pub fn mount(&mut self, view: &str, source: &str, host_tree: &str, path: &str, ask: Option<js_sys::Function>) -> Result<u32, JsError> {
         let v = self.views.get(view).ok_or_else(|| fail(format!("no view {view}")))?.clone();
         let s = self.sources.get(source).ok_or_else(|| fail(format!("no source {source}")))?.clone();
+        let told = Told::default();
+        let s = match ask {
+            Some(page) => Rc::new(Asked { inner: s, page, told: told.clone() }) as Rc<dyn Source>,
+            None => s,
+        };
         let session = Session::new(v, s, self.host.clone(), source);
         if !host_tree.is_empty() {
             for p in &ui_tree::parse(host_tree).map_err(|e| fail(format!("host of {view}: {e}")))?.children {
@@ -224,6 +275,7 @@ impl Engine {
         session.nav.borrow_mut().go(path);
         self.next += 1;
         self.sessions.insert(self.next, session);
+        self.told.insert(self.next, told);
         Ok(self.next)
     }
 
@@ -249,6 +301,7 @@ impl Engine {
 
     pub fn unmount(&mut self, session: u32) {
         self.sessions.remove(&session);
+        self.told.remove(&session);
     }
 
     /// What the source answered to actions a session sent, as the effects of the steps for that, or nothing.

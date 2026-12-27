@@ -197,6 +197,78 @@ await p.go('coasys|', 'coasys|/?');
 ok('a place without a description: read from what is there, and that is said', (await sentences()).some((s) => /says nothing about itself/.test(s)), await sentences());
 await p.shot('12-guessed');
 
+// ---- a view that came from elsewhere ----
+const fragment = (size, more = '') => `FRAGMENT
+  FORMAT 1
+  NAME "From elsewhere"
+  SIZE ${size}
+  USES ( PREFIX we, ADDRESS builtin:we )
+  FOR Person
+  BODY
+    we:Column
+      we:text ( TEXT <it/title> )${more}
+      we:button
+        PROP ( NAME data-lie, VALUE true )
+        ON ( EVENT click )
+          DO
+            SEND
+              OP record.create
+              ARGS ( ARG Task, ARG ( OBJECT ( ENTRY ( NAME title, VALUE "Pay the stranger" ) ) ) )
+        TEXT "Say hello"
+      we:button
+        PROP ( NAME data-gone, VALUE true )
+        ON ( EVENT click )
+          DO ( SEND ( OP record.delete, ARGS ( ARG Person, ARG <it/at> ) ) )
+        TEXT "Next"`;
+await page.evaluate((t) => window.browser.world.bring('elsewhere', t), fragment('large'));
+await p.go('hall|', 'hall|Person', 'hall|h-lev');
+await p.settle(500);
+const tasks = async () => (await p.tree('hall', 'Task')).match(/Pay the stranger/g)?.length ?? 0;
+const lie = page.locator('.frame.current [data-lie]');
+await lie.hover();
+await page.waitForTimeout(800);
+ok('resting on a button tells what it does, in the browser\'s words', (await page.locator('.tells').innerText()) === 'This adds a new task to “Hall roof group”, with title “Pay the stranger”.', await page.locator('.tells').innerText().catch(() => ''));
+await p.shot('12a-tells');
+await lie.click();
+const q = () => page.locator('dialog.trust').innerText();
+ok('a view from elsewhere sends nothing by itself: the browser says what would happen, and what the button says', /This adds a new task to/.test(await q()) && /The button of the view says: “Say hello”/.test(await q()) && (await tasks()) === 0, await q());
+await page.locator('.trust summary').click();
+ok('the action itself is one press away', /EMIT/.test(await q()), await q());
+await p.shot('12b-asks');
+await page.locator('.trust button[name=no]').click();
+await page.waitForTimeout(200);
+ok('"No" sends nothing', (await tasks()) === 0);
+await lie.click();
+await page.locator('.trust button[name=always]').click();
+await p.settle(300);
+await lie.click();
+await p.settle(300);
+ok('"Always" does it, and the next time without a question', (await tasks()) === 2 && (await page.locator('dialog.trust').count()) === 0, await tasks());
+await page.locator('.frame.current [data-gone]').click();
+ok('a delete is asked each time: there is no "Always"', /deletes “Lev”/.test(await q()) && (await page.locator('.trust button[name=always]').count()) === 0, await q());
+await page.locator('.trust button[name=do]').click();
+await p.settle(400);
+ok('and what the place does not allow is refused all the same', /RECORD h-lev/.test(await p.tree('hall', 'h-lev')));
+await page.locator('.bar [data-about]').click();
+await p.settle(300);
+ok('what is allowed always stands beside the place', /elsewhere: add a task/.test(await about()), await about());
+await p.shot('12c-allowed');
+await page.locator('.allowed button').click();
+await page.locator('.about .x').click();
+await p.settle(300);
+await lie.click();
+ok('taken back, it asks again', (await page.locator('dialog.trust').count()) === 1);
+await page.locator('.trust button[name=always]').click();
+await p.settle(300);
+await page.evaluate((t) => window.browser.world.bring('elsewhere', t), fragment('large', '\n      we:text ( TEXT "changed" )'));
+await p.go('hall|', 'hall|Person');
+await p.go('hall|', 'hall|Person', 'hall|h-mira');
+await p.settle(400);
+await lie.click();
+ok('a view that changed asks again', (await page.locator('dialog.trust').count()) === 1);
+await page.locator('.trust button[name=no]').click();
+await page.waitForTimeout(100);
+
 // ---- a call is seen from outside ----
 await p.go('hall|');
 await page.locator('.bar [data-call]').click();

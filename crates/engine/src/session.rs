@@ -863,6 +863,33 @@ impl Session {
         out
     }
 
+    /// What a handler would send to the source if it ran now, without running it: a host can say it beforehand. Steps
+    /// that set something are not taken, so what depends on them is as it is now.
+    pub fn would_send(&self, handler: u32) -> Vec<Node> {
+        let Some((steps, scope)) = self.handlers.borrow().get(&handler).cloned() else { return vec![] };
+        let nothing = Value::Undefined;
+        let scope = child(&scope, vec![("event".into(), nothing.clone()), ("arg".into(), nothing)]);
+        let mut out = vec![];
+        self.sends(&steps, &scope, &mut out);
+        out
+    }
+    fn sends(&self, steps: &[Step], scope: &Rc<Scope>, out: &mut Vec<Node>) {
+        for step in steps {
+            match step {
+                Step::Send { op, args, after } => {
+                    out.push(action(op, &self.args(args, scope)));
+                    self.sends(&after.then, scope, out);
+                }
+                Step::Call { after, .. } => self.sends(&after.then, scope, out),
+                Step::If(test, then, other) => {
+                    let yes = self.eval(test, &self.fresh(scope)).truthy();
+                    self.sends(if yes { then } else { other }, scope, out);
+                }
+                _ => {}
+            }
+        }
+    }
+
     /// The host finished an effect: run what the handler wrote for that.
     pub fn answered(&self, call: u32, ok: bool, result: &Json) -> Vec<Effect> {
         let Some((after, scope)) = self.waiting.borrow_mut().remove(&call) else { return vec![] };

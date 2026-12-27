@@ -3,6 +3,7 @@
  * engine's patches to those, so a change touches the one element it is about. No expression, no loop
  * and no We schema here.
  */
+import { telling } from './trust';
 import {
   AvatarStack, Card, CountMark, Column, Combobox, DropdownMenu, EditableImage, Grid, ImageLightbox, Row, Search, Select, SignalControl,
 } from '@we/components/solid';
@@ -96,7 +97,8 @@ export function provide(name: string, component: (props: any) => JSX.Element): v
 /** Native elements a view may use: none that runs or loads a document. */
 const NATIVE = new Set(['button', 'div', 'span', 'p', 'a', 'ul', 'ol', 'li', 'section', 'header', 'footer', 'main', 'h1', 'h2', 'h3', 'h4', 'img', 'form', 'label', 'pre', 'code', 'strong', 'em']);
 
-interface Ctx { drawn: Drawn; fire: Fire; source: string }
+/** `tells` says what a handler would do, in the browser's own words. */
+interface Ctx { drawn: Drawn; fire: Fire; source: string; tells?: (handler: number) => string[] }
 const Context = createContext<Ctx>();
 
 /** What of an event the engine gets: plain data. */
@@ -206,6 +208,8 @@ function element(cell: Cell, type: string, ctx: Ctx): JSX.Element {
     });
     onCleanup(() => drop.forEach((f) => f()));
   });
+  // What a button does can be known before it is pressed.
+  if (ctx.tells) onCleanup(telling(el, () => (cell.on().click === undefined ? [] : ctx.tells!(cell.on().click))));
   insert(el, () => <Kids of={cell} />);
   return el;
 }
@@ -229,9 +233,9 @@ function set(el: HTMLElement & Props, custom: boolean, key: string, asked: unkno
 /** The source the view around a component reads: for a component that reads trees itself. */
 export const useSource = (): string => useContext(Context)!.source;
 
-export function View(props: { drawn: Drawn; fire: Fire; source: string }): JSX.Element {
+export function View(props: { drawn: Drawn; fire: Fire; source: string; tells?: Ctx['tells'] }): JSX.Element {
   return (
-    <Context.Provider value={{ drawn: props.drawn, fire: props.fire, source: props.source }}>
+    <Context.Provider value={{ drawn: props.drawn, fire: props.fire, source: props.source, tells: props.tells }}>
       <NodeView id={0} />
     </Context.Provider>
   );

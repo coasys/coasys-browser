@@ -79,7 +79,7 @@ async function make(tree, name, more = []) {
         const base = { path, name: field, interpretation_hint: one(p, 'WHAT_FOR'), ...(all(p, 'REQUIRED').length ? { min_count: 1 } : {}), ...(many ? {} : { max_count: 1 }) };
         const fixed = all(p, 'FIXED').length > 0;
         if (p.symbol === 'RELATION') return { ...base, node_kind: 'IRI', relation_kind: many ? 'hasMany' : 'hasOne', ...(one(p, 'SHAPE') ? { target_class_name: one(p, 'SHAPE') } : {}), adder: link('addLink'), remover: link('removeLink') };
-        return { ...base, datatype: `${XSD}${TYPES[one(p, 'TYPE')] ?? 'string'}`, writable: !fixed, setter: link('setSingleTarget') };
+        return { ...base, datatype: `${XSD}${TYPES[one(p, 'TYPE')] ?? 'string'}`, writable: !fixed, ...(fixed ? {} : { setter: link('setSingleTarget') }) };
       })],
       constructor_actions: [{ action: 'addLink', ...flag }], destructor_actions: [{ action: 'removeLink', ...flag }],
     });

@@ -148,6 +148,8 @@ export class Levels {
     this.port.watch(source, this.changed);
     this.changed();
   }
+  /** The views are others: everything is looked at again. */
+  protected again = (): void => this.changed();
   private follow(source: string): void {
     if (!this.watched.has(source)) this.watched.set(source, this.port.watch(source, this.changed));
   }

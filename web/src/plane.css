@@ -199,3 +199,19 @@ body { background: var(--we-role-page); color: var(--we-role-text); font-family:
 .choice button { font: inherit; font-size: 14px; padding: 4px 12px; border-radius: 99px; border: 1px solid var(--we-role-border); background: none; color: inherit; cursor: pointer; }
 .choice button:hover { border-color: var(--we-role-accent); }
 .choice button[aria-pressed='true'] { background: var(--we-role-accent); color: var(--we-role-page); border-color: transparent; }
+
+/* What the browser says about a button, not the view. */
+.trust { width: min(520px, 92vw); padding: 24px; border: 1px solid var(--we-role-border); border-radius: 18px; background: var(--we-role-surface); color: var(--we-role-text); }
+.trust::backdrop { background: rgb(4 6 18 / 0.6); }
+.trust p { margin: 0 0 12px; line-height: 1.45; }
+.trust .sentence { font-size: 20px; overflow-wrap: anywhere; }
+.trust .says, .trust summary { font-size: 14px; color: var(--we-role-text-muted); }
+.trust pre { max-height: 220px; overflow: auto; font: 12px/1.5 ui-monospace, monospace; }
+.trust .end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.trust button, .grant button { font: inherit; padding: 7px 14px; border-radius: 10px; border: 1px solid var(--we-role-border); background: none; color: inherit; cursor: pointer; }
+.trust button:hover, .trust button:focus-visible, .grant button:hover { border-color: var(--we-role-accent); outline: none; }
+.trust button[name='do'] { background: var(--we-role-accent); color: var(--we-role-page); border-color: transparent; }
+.tells { position: fixed; z-index: 60; max-width: 340px; padding: 8px 12px; border-radius: 10px; font-size: 13px; line-height: 1.4; pointer-events: none; background: oklch(18% 0.05 277 / 0.97); border: 1px solid var(--we-role-border); color: var(--we-role-text); }
+.allowed { display: grid; gap: 8px; margin: 0 0 18px; }
+.grant { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; }
+.grant button { font-size: 13px; padding: 3px 10px; flex-shrink: 0; }

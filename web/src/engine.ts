@@ -11,6 +11,8 @@ import { type PageSource, part, textOf, type Tree } from './tree';
 import init, { Engine } from './wasm/engine_wasm.js';
 
 export { page, part, textOf } from './tree';
+import { askPerson, lastOf, say as sayIt, Trust } from './trust';
+
 export type { PageSource, Tree } from './tree';
 
 export let engine: Engine;
@@ -41,6 +43,24 @@ export async function start(): Promise<void> {
     }
   });
 }
+
+/** Views are known by their text. Those that come with the browser are trusted, any other one is asked about (`trust.ts`). */
+export const trust = new Trust(typeof localStorage === 'undefined' ? undefined : localStorage, (source) => open(source, ''));
+export function addView(name: string, text: string, own: boolean): number {
+  const nodes = engine.addView(name, text);
+  trust.view(name, text, own);
+  return nodes;
+}
+/** The words on what was pressed last: the view's own, to be shown beside what the action is. */
+let pressed = { text: '', at: 0 };
+const textOn = (e: Event): string => {
+  for (const x of e.composedPath()) {
+    const text = x instanceof HTMLElement && /^(we-)?(button|link|a|menu-item)$/i.test(x.tagName) ? (x.innerText || x.getAttribute('label') || x.getAttribute('aria-label') || '').trim() : '';
+    if (text) return text;
+  }
+  return '';
+};
+if (typeof document !== 'undefined') document.addEventListener('click', (e) => (pressed = { text: textOn(e), at: performance.now() }), true);
 
 /** Functions a view asked for that no one answered. */
 export const missingFunctions = (): string[] => [...unknown];
@@ -80,7 +100,25 @@ export class Session {
   private left?: () => void;
 
   constructor(readonly view: string, readonly source: string, host: string, path: string, private calls: Record<string, (...args: any[]) => unknown> = {}) {
-    this.id = engine.mount(view, source, host, path);
+    this.id = engine.mount(view, source, host, path, trust.own(view) ? undefined : (action: string) => this.ask(JSON.parse(action) as Tree));
+  }
+  private asked = 0;
+  /** An action of a view that is not trusted. It gets a ticket now, and the answer when the person has said yes and it is done. */
+  private ask(raw: Tree): string {
+    const ticket = `asked-${++this.asked}`;
+    const label = performance.now() - pressed.at < 1500 ? pressed.text : '';
+    const at = (address: string) => open(this.source, address);
+    void trust.may(this.view, label, raw, at, askPerson).then(async (yes) => {
+      const answer = yes ? act(this.source, raw) : (['REFUSAL', null, false, [['KIND', 'cancelled', false, []], ['WHAT', 'Not sent', false, []]]] as Tree);
+      engine.tell(this.id, JSON.stringify(lastOf(ticket, await answerTo(this.source, answer))));
+      pokeAll(this.source);
+      this.flush();
+    });
+    return JSON.stringify(['RECEIPT', null, false, [['TICKET', ticket, false, []]]]);
+  }
+  /** What a press on a part of it would do, in the browser's words. */
+  would(handler: number): string[] {
+    return (JSON.parse(engine.wouldSend(this.id, handler)) as Tree[]).map((a) => sayIt(a, (address) => open(this.source, address)).sentence);
   }
 
   provide(name: string, value: unknown): void {
@@ -192,6 +230,12 @@ export function addPort(name: string, source: PageSource): void {
     changes: (since: number) => JSON.stringify(source.changes(since)),
   } as never);
 }
+/** An action the person has said yes to, as it is: no other question is asked. */
+function act(source: string, raw: Tree): Tree {
+  const port = ports.get(source);
+  const answer = port ? port.act(asAct(raw)) : (JSON.parse(engine.actJson(source, JSON.stringify(raw)) ?? 'null') as Tree | null);
+  return answer ?? ['REFUSAL', null, false, [['WHAT', 'nothing here takes actions', false, []]]];
+}
 /**
  * An action the host itself was asked for, by a press on what it drew: it has asked for the confirmation
  * already. A view can not come this way; its actions go through the port above.
@@ -259,7 +303,7 @@ export function mountView(el: HTMLElement, view: string, source: string, host: s
   };
   // Drawn once even for a preview: a preview is a session that has stopped looking.
   session.flush();
-  const dispose = render(() => createComponent(View, { drawn: session.drawn, fire: session.fire, source }), el);
+  const dispose = render(() => createComponent(View, { drawn: session.drawn, fire: session.fire, source, tells: (h) => session.would(h) }), el);
   return {
     session,
     setLive: (live: boolean) => session.setLive(live),

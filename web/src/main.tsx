@@ -9,7 +9,7 @@ import { injectDSInteropStyles } from '@we-src/dsInterop';
 import { applyThemeVars } from '@we/schema-shared';
 
 import mark from './mark.svg?raw';
-import { engine, engineCosts, hold, missingFunctions, mountView, refused } from './engine';
+import { engine, engineCosts, trust, hold, missingFunctions, mountView, refused } from './engine';
 import { TemplateGraph, TreeCanvas, treeCost } from './graph';
 import { handWorld } from './hand';
 import { CHECKS } from './build';
@@ -19,7 +19,7 @@ import { door } from './ad4m/door';
 import type { Ad4mSpaces } from './ad4m/spaces';
 import { traffic, trial } from './ad4m/reader';
 import { calibrate, motions, screenInterval, stats } from './meter';
-import { arranging, Panel } from './panel';
+import { allowed, arranging, Panel } from './panel';
 import { Plane, type World } from './plane';
 import { provide } from './renderer';
 import { Side } from './side';
@@ -82,7 +82,7 @@ const inRow = (id: string, row: HTMLElement) => {
   row.classList.add('writing');
   hands.askIn(world.ask([id]), box, () => (box.remove(), row.classList.remove('writing'), panel?.look()));
 };
-panel = new Panel(() => (shown === world ? world.panel(plane.current) : undefined), inRow, () => word(world.wordOf(plane.current)), () => (shown === world ? arranging(world, plane) : []));
+panel = new Panel(() => (shown === world ? world.panel(plane.current) : undefined), inRow, () => word(world.wordOf(plane.current)), () => (shown === world ? [...arranging(world, plane), ...allowed(trust, world.at(plane.current)?.source, () => panel?.look())] : []));
 document.body.append(tray.el, panel.el);
 world.onWord = word;
 world.live = (id) => { const at = world.at(id); return Boolean(at && calls.at(at)?.live); };

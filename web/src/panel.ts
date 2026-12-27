@@ -5,6 +5,7 @@
 import { MODES } from './arrange';
 import type { About, Levels } from './levels';
 import type { Plane } from './plane';
+import type { Trust } from './trust';
 
 export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => {
   const e = document.createElement(tag);
@@ -98,5 +99,23 @@ export function arranging(world: Levels, plane: Plane): HTMLElement[] {
   row('For', it.can ? [{ label: 'everybody', on: !it.only, pick: () => world.setOnly(id, false) }, { label: 'only me', on: it.only, pick: () => world.setOnly(id, true) }] : [{ label: 'only me', on: true, pick: () => {} }]);
   if (!it.can) box.append(el('span', 'for', 'This place has no way to keep where things stand. It is kept on this device.'));
   row('', [{ label: 'Tidy up', on: false, pick: () => world.tidy(id) }, ...(it.undo ? [{ label: 'Undo', on: false, pick: () => world.untidy(id) }] : [])]);
+  return [box];
+}
+
+/** What views may do here without a question, each with a way to take it back. */
+export function allowed(trust: Trust, source: string | undefined, changed: () => void): HTMLElement[] {
+  const space = source === undefined ? undefined : trust.spaceOf(source);
+  const list = trust.list().filter((a) => a.space === space);
+  if (!list.length) return [];
+  const box = el('div', 'allowed');
+  box.append(el('span', 'what', 'Views may do this here without asking'));
+  for (const a of list) {
+    const row = el('div', 'grant');
+    const b = el('button', '', 'Ask again');
+    b.type = 'button';
+    b.onclick = () => (trust.revoke(a), changed());
+    row.append(el('span', '', `${a.view}: ${a.short}`), b);
+    box.append(row);
+  }
   return [box];
 }

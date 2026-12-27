@@ -64,6 +64,17 @@ NEIGHBOURHOOD hall
       PROPERTY ( NAME ended, TYPE time, ANCHOR "https://coasys.org/sdna/talk#Call.ended", WHAT_FOR "when it was over" )
       RELATION ( NAME present, MANY, ANCHOR "https://coasys.org/sdna/talk#Call.present", WHAT_FOR "who was in it" )
       RELATION ( NAME place, WHAT_FOR "where it was" )
+    SHAPE
+      NAME Thread
+      LABEL "connection"
+      WHAT_FOR "What connects two things, in the words of who saw it"
+      COLOUR 200
+      ICON arrows-left-right
+      CONNECTS ( FROM source, TO target, WORDS label, KEY connection )
+      RELATION ( NAME source, REQUIRED, ANCHOR "we://relationship_source", WHAT_FOR "where it begins" )
+      RELATION ( NAME target, REQUIRED, ANCHOR "we://relationship_target", WHAT_FOR "where it leads" )
+      PROPERTY ( NAME label, TYPE string, ANCHOR "we://title", WHAT_FOR "what connects them" )
+      PROPERTY ( NAME connection, TYPE string, ANCHOR "we://connection", WHAT_FOR "the same as a line a program can read" )
     FLOW
       NAME Work
       FOR Task
@@ -109,3 +120,6 @@ NEIGHBOURHOOD hall
   GROUP
     OF Gathering
     RECORD c-1 ( started 2026-12-16T18:00:00Z, ended 2026-12-16T18:42:00Z, place <ad4m://self>, BY did:tl:mira, AT 2026-12-16T18:00 )
+  GROUP
+    OF Thread
+    RECORD x-1 ( source <t-ladder>, target <t-tiles>, label "is needed first for", connection "Borrow the long ladder → Fetch forty tiles: is needed first for", BY did:tl:tomas, AT 2026-12-21T11:00, PROOF valid )

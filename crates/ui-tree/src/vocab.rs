@@ -148,6 +148,8 @@ pub const TOUCH: &str = "TOUCH";
 ///   NAME Task, LABEL "tasks"
 ///   WHAT_FOR "What we said we would do."  one sentence
 ///   COLOUR 150                            of its kind, as a hue
+///   CONNECTS ( FROM source, TO target, WORDS label )     of a kind whose records connect two others: the names of its fields.
+///                                         Such records are lines between things and stand nowhere themselves
 ///   ICON hammer                           of its kind: the name of an icon (Phosphor's names, as We has them)
 ///   FIELD ( NAME port, TYPE number, WHAT_FOR "…", REQUIRED, MANY, SECRET, RESTART, FIXED, ONE_OF ( VALUE a ), OF Person, SECTION "Calls" )
 ///                                         its own: TYPE is string, number, boolean, time, ref, lines or json
@@ -222,6 +224,7 @@ pub mod data {
     /// Of a space: the picture that is behind everything in it.
     pub const COVER: &str = "COVER";
     /// Of a kind, beside its `LABEL` and `COLOUR`: the name of its icon.
+    pub const CONNECTS: &str = "CONNECTS";
     pub const ICON: &str = "ICON";
     pub const DID: &str = "DID";
     /// In a person: somebody else here has the same name, so the DID has to stand beside it.

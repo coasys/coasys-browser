@@ -3,6 +3,7 @@
  * things stand on a canvas (We's `Placement`). Read here, and written as operations of the caller's own line.
  */
 import type { Flow, Run, Shape } from '../shapes';
+import { node, type Tree } from '../tree';
 import type { Handle, Reader } from './reader';
 
 /** The classes the executor keeps a run in. They are bookkeeping: their state is shown at the record they are about. */
@@ -40,6 +41,13 @@ const PLACED = { node: 'we://placed_node', x: 'we://x', y: 'we://y', type: 'we:/
  */
 const CANVAS = { x: 900, y: 450 };
 export interface PlaceShape { shape: Shape; node: string; x: string; y: string; type?: string }
+
+/** The anchors of We's `Relationship`: a connection somebody drew, in their own words. */
+const RELATES = { FROM: 'we://relationship_source', TO: 'we://relationship_target', WORDS: 'we://title', FROM_KIND: 'we://source_type', TO_KIND: 'we://target_type', KEY: 'we://connection' };
+export function connectsOf(shape: Shape): Tree | undefined {
+  const at = Object.entries(RELATES).flatMap(([word, path]) => { const p = shape.properties.find((x) => x.path === path)?.name; return p ? [node(word, p)] : []; });
+  return ['FROM', 'TO', 'WORDS'].every((w) => at.some((t) => t[0] === w)) ? node('CONNECTS', null, ...at) : undefined;
+}
 
 export function placeShape(shapes: Shape[]): PlaceShape | undefined {
   for (const shape of shapes) {

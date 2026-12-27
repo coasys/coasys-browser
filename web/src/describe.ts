@@ -26,7 +26,9 @@ export interface Field {
   section: string;
   options: { value: string; label: string }[];
 }
-export interface Inside { name: string; label: string; kind: string; whatFor: string; colour?: number; icon?: string; section: string; /** There is one, and not a list. */ one: boolean }
+/** A kind that is for connecting two things: which of its fields name them, and which holds the words. Some keep more: the kinds of both ends, and a line a program can read. */
+export interface Connects { from: string; to: string; words: string; fromKind?: string; toKind?: string; key?: string }
+export interface Inside { name: string; label: string; kind: string; whatFor: string; colour?: number; icon?: string; section: string; /** There is one, and not a list. */ one: boolean; connects?: Connects }
 export interface Deed { name: string; label: string; whatFor: string; confirm: string; held: string }
 export interface Flow { name: string; whatFor: string; states: { name: string; whatFor: string }[]; steps: { name: string; from: string; to: string; needs: number; whatFor: string }[] }
 export interface Kept { by: string; what: string }
@@ -54,6 +56,11 @@ export interface Description {
   /** It was not said by the place: read from what is there. */
   guessed: boolean;
 }
+function connectsOf(t: Tree): Connects | undefined {
+  const c = part(t, 'CONNECTS');
+  const [from, to, words] = c ? ['FROM', 'TO', 'WORDS'].map((w) => textOf(c, w)) : [];
+  return c && from && to && words ? { from, to, words, fromKind: textOf(c, 'FROM_KIND'), toKind: textOf(c, 'TO_KIND'), key: textOf(c, 'KEY') } : undefined;
+}
 export const DESCRIBE = node('DESCRIBE');
 
 const text = (t: Tree, w: string): string => textOf(t, w) ?? '';
@@ -77,7 +84,7 @@ export function readDescription(t: Tree): Description {
   const it: Description = {
     address: String(t[1] ?? ''), kind: text(t, 'KIND'), name, label: textOf(t, 'LABEL') ?? words(name), whatFor: text(t, 'WHAT_FOR'), colour: number(t, 'COLOUR'), icon: textOf(t, 'ICON'),
     fields: all(t, 'FIELD').map(fieldOf),
-    inside: all(t, 'INSIDE').map((i) => ({ name: text(i, 'NAME'), label: textOf(i, 'LABEL') ?? words(text(i, 'NAME')), kind: textOf(i, 'KIND') ?? 'GROUP', whatFor: text(i, 'WHAT_FOR'), colour: number(i, 'COLOUR'), icon: textOf(i, 'ICON'), section: text(i, 'SECTION'), one: Boolean(part(i, 'ONE')) })),
+    inside: all(t, 'INSIDE').map((i) => ({ name: text(i, 'NAME'), label: textOf(i, 'LABEL') ?? words(text(i, 'NAME')), kind: textOf(i, 'KIND') ?? 'GROUP', whatFor: text(i, 'WHAT_FOR'), colour: number(i, 'COLOUR'), icon: textOf(i, 'ICON'), section: text(i, 'SECTION'), one: Boolean(part(i, 'ONE')), connects: connectsOf(i) })),
     deeds: all(t, 'ACTION').map((a) => ({ name: text(a, 'NAME'), label: textOf(a, 'LABEL') ?? text(a, 'NAME'), whatFor: text(a, 'WHAT_FOR'), confirm: text(a, 'CONFIRM'), held: text(a, 'HELD') })),
     flows: all(t, 'FLOW').map((f) => ({
       name: text(f, 'NAME'), whatFor: text(f, 'WHAT_FOR'),

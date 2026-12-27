@@ -25,6 +25,17 @@ PERSPECTIVE notes
       COLOUR 40
       PROPERTY ( NAME name, TYPE string, REQUIRED, WHAT_FOR "what you call it" )
       PROPERTY ( NAME done, TYPE boolean, WHAT_FOR "whether you are finished with it" )
+    SHAPE
+      NAME Thread
+      LABEL "connection"
+      WHAT_FOR "What connects two things, in the words of who saw it"
+      COLOUR 200
+      ICON arrows-left-right
+      CONNECTS ( FROM source, TO target, WORDS label, KEY connection )
+      RELATION ( NAME source, REQUIRED, ANCHOR "we://relationship_source", WHAT_FOR "where it begins" )
+      RELATION ( NAME target, REQUIRED, ANCHOR "we://relationship_target", WHAT_FOR "where it leads" )
+      PROPERTY ( NAME label, TYPE string, ANCHOR "we://title", WHAT_FOR "what connects them" )
+      PROPERTY ( NAME connection, TYPE string, ANCHOR "we://connection", WHAT_FOR "the same as a line a program can read" )
   PLACES
     PLACE ( NODE n-boat, X -0.22, Y -0.02 )
     PLACE ( NODE n-paint, X -0.02, Y 0.16 )
@@ -39,3 +50,6 @@ PERSPECTIVE notes
     OF Subject
     RECORD s-boat ( name "The boat", done false, BY did:tl:me, AT 2026-11-02T10:00 )
     RECORD s-garden ( name "Garden, next year", BY did:tl:me, AT 2026-10-02T10:00 )
+  GROUP
+    OF Thread
+    RECORD x-1 ( source <n-letter>, target <s-boat>, label "she asked about", connection "Write back to Aunt Noor. She asked about the harbour. → The boat: she asked about", BY did:tl:me, AT 2026-12-27T08:00 )

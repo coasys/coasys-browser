@@ -345,6 +345,7 @@ export class Levels {
     };
     if (tree[0] === 'GROUP') for (const a of offered(tree)) if (a.kind === 'create') push(textOf(tree, 'OF') ?? address, address, a);
     if (d.inside.length) for (const i of d.inside) {
+      if (i.connects) continue;
       const g = this.port.open(source, i.name, HEAD);
       for (const a of g ? offered(g) : []) if (a.kind === 'create') push(i.name, i.name, a);
     }
@@ -389,6 +390,7 @@ export class Levels {
     const member = this.tree(`${source}|`)?.[3].find((m) => m[0] === 'MEMBER' && String(m[1]) === did);
     return (member && textOf(member, 'NAME')) ?? plainly(did);
   }
+  nameFor = (level: string, did: string): string => this.person(split(level).source, did);
   /** The back of something one holds: who said it, when, where it is, and whether its signature was checked. */
   back(id: string): Back | undefined {
     const { source, address } = split(id);

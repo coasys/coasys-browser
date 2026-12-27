@@ -346,7 +346,7 @@ await o.shot('17-setting-refused');
 const held = (await o.circles(S)).map((x) => x.name);
 ok('what a flag of its start holds is not offered', !held.some((n) => /^(Port|App data path|Sfu bind addr)$/i.test(n)), held);
 await o.go();
-ok('at the start the tray makes places', (await o.page.locator('.tray .kinds button').allInnerTexts()).map((s) => s.trim()).join() === 'Notebook,Join with a link', await o.page.locator('.tray .kinds button').allInnerTexts());
+ok('at the start the tray makes places', (await o.page.locator('.tray .kinds button').allInnerTexts()).map((s) => s.trim()).join() === 'Empty place,Notes,Working group,Library,Coasys,Join with a link', await o.page.locator('.tray .kinds button').allInnerTexts());
 await o.page.locator('.tray .kinds button').first().click();
 await o.type('Made at level 0');
 ok('a new space is made at the start, and has a place at once', await o.until(() => window.browser.world.links('home').some((l) => window.browser.world.label(l.child).name === 'Made at level 0' && !window.browser.world.label(l.child).waits)));

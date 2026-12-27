@@ -96,13 +96,13 @@ if (process.env.AD4M_WORLD) {
   const n = tools(o);
   await o.page.locator('.bar [data-node]').click();
   await o.settle(900);
-  ok('the operator sees all it says of itself, by section', (await n.nav()).join() === 'This node,Perspective,Language,App,Model,Endpoint,LocalAi,Agent,Settings,Log,Runtime,Session,Hosting,Wallet,This machine', await n.nav());
+  ok('the operator sees all it says of itself, by section', (await n.nav()).join() === 'This node,Perspective,Language,App,Trusted,Model,Standard,Endpoint,Found,LocalAi,Prompt,Agent,Settings,Log,Runtime,Network,Session,Used,Hosting,Wallet,Policy,Tenant,Account,Invite,This machine', await n.nav());
   await o.shot('01-start');
   await n.go('Settings');
   await o.page.waitForTimeout(400);
   ok('settings: types, choices, sentences and restart come from the description', /How this node starts/.test(await n.text()) && /Port for MCP HTTP server/.test(await n.text()) && /Calls/i.test(await n.text()), (await n.text()).slice(0, 600));
   await o.shot('02-settings');
-  await n.row('local ai autostart').locator('button.value').click();
+  await n.row('start local AI with the node').locator('button.value').click();
   await n.main.locator('.edit .picks button', { hasText: 'yes' }).click();
   ok('one is changed in the config file of the executor', await poll(async () => config().local_ai_autostart === true), config());
   await n.main.locator('.find').fill('mcp');

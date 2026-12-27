@@ -135,7 +135,7 @@ await node('|Trusted');
 await act('Trust somebody', did);
 ok('somebody trusted is in the list of the node', await until(async () => (await rpc(page, 'agent.getTrustedAgents')).includes(did)));
 await page.waitForTimeout(500);
-await page.locator('.frame.current .sheet details.thing', { hasText: did.slice(0, 12) }).first().locator('summary').click();
+await page.locator('.frame.current .sheet details.thing', { hasText: did }).first().locator('summary').click();
 await act('Trust no longer', 'Trust no longer');
 ok('and gone again when it is taken back', await until(async () => !(await rpc(page, 'agent.getTrustedAgents')).includes(did)));
 await node('|Endpoint');
@@ -221,7 +221,9 @@ writeFileSync(path.join(FOLDER, 'node-settings.json'), conf0);
 await page.locator('.gate button', { hasText: 'Try again' }).click();
 ok('and starts when that is put right', await running());
 // The program itself dies: its node goes with it.
-process.kill(app.process().pid, 'SIGKILL');
+const main = await app.evaluate(() => process.pid);
+ok('its pages run in the sandbox of the system', !readFileSync(`/proc/${main}/cmdline`, 'utf8').includes('--no-sandbox') && left().some((l) => /--type=renderer/.test(l)) && !left().some((l) => /--no-sandbox/.test(l)), left());
+process.kill(main, 'SIGKILL');
 for (const l of left()) if (!/ad4m-executor/.test(l)) try { process.kill(Number(l.split(' ')[0]), 'SIGKILL'); } catch { /* gone */ }
 ok('when the program dies its node ends too', await until(() => executors().length === 0, 15_000), left());
 

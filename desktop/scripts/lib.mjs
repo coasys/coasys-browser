@@ -15,7 +15,8 @@ export async function launch(more = {}, args = []) {
   const env = { ...process.env, HOME, COASYS_BROWSER_UNIVERSE: 'local', XDG_CONFIG_HOME: '', XDG_DATA_HOME: '', XDG_CACHE_HOME: '', ...more };
   const packed = process.env.APP;
   const at = Date.now();
-  const app = await _electron.launch({ executablePath: packed ?? path.join(here, 'node_modules/electron/dist/electron'), args: [...(packed ? [] : [here]), ...args], env, timeout: 90_000 });
+  // Playwright turns the sandbox off unless it is told otherwise, and nobody starts it like that.
+  const app = await _electron.launch({ chromiumSandbox: true, executablePath: packed ?? path.join(here, 'node_modules/electron/dist/electron'), args: [...(packed ? [] : [here]), ...args], env, timeout: 90_000 });
   const page = await app.firstWindow({ timeout: 60_000 });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));

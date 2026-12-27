@@ -158,7 +158,7 @@ if (process.env.AD4M_WORLD) {
   const few = await person(await fresh(), { ...world, token: world.token, shots, name: 'few-' });
   await few.page.locator('.bar [data-node]').click();
   await few.settle(900);
-  ok('somebody with a few rights sees what those are for', (await tools(few).nav()).join() === 'This node,Perspective,App,Agent,Runtime,Session,This machine', await tools(few).nav());
+  ok('somebody with a few rights sees what those are for', (await tools(few).nav()).join() === 'This node,Perspective,App,Agent,Runtime,Session,Used,This machine', await tools(few).nav());
   await few.shot('01-start');
   errors.push(...o.errors, ...few.errors);
 }

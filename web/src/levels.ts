@@ -76,7 +76,7 @@ export interface About { name: string; kind: string; whatFor: string; fields: { 
 /** How a core kind looks. There are no other kinds, and nothing else decides it. */
 const LOOKS: Record<string, string> = { PERSPECTIVE: 'closed', NEIGHBOURHOOD: 'ring', GROUP: 'soft', RECORD: 'card', EXPRESSION: 'card', LANGUAGE: 'card' };
 /** Kinds of action that have a place of their own, and are not on the rim. */
-const PLACED = ['create', 'edit', 'add', 'put', 'take', 'place', 'be', 'leave'];
+const PLACED = ['create', 'edit', 'add', 'put', 'take', 'place', 'be', 'leave', 'judge', 'find'];
 
 // ---- the id of a level: `source|address`, a page of a group as `source|address@from`, a field as `source|address/.name`, an empty circle as `source|address/+action`, a word of what a place is as `source|address/?word` ----
 
@@ -594,11 +594,15 @@ export class Levels {
     if (t[0] !== 'RECORD') return {};
     const by = textOf(t, 'BY');
     const title = titleOf(t);
+    const suggested = part(t, 'SUGGESTED');
+    const said = Number(part(t, 'SAID')?.[1] ?? 0);
+    const change = suggested?.[3].filter((c) => c[0] === 'CHANGE').map((c) => `${words(textOf(c, 'NAME')!)} → ${plainly(textOf(c, 'TO') ?? '')}`).join(' · ');
     const isTitle = (f: Tree) => typeof f[1] === 'string' && clip(f[1], 120) === title;
     // The next text of it, for a card with room.
     const body = t[3].find((f) => !ABOUT.includes(f[0]) && !['DID', 'kind'].includes(f[0]) && typeof f[1] === 'string' && !f[2] && !isTitle(f) && !/^\d{4}-\d\d-\d\dT|^\w+:/.test(f[1]));
     return {
-      shape, word: about?.label ?? words(of), state: (part(t, 'RUN') && textOf(part(t, 'RUN')!, 'STATE')) ?? undefined, body: body && clip(plainly(shown(body)), 160),
+      shape, word: about?.label ?? words(of), state: (part(t, 'RUN') && textOf(part(t, 'RUN')!, 'STATE')) ?? undefined, body: change ? clip(`Change: ${change}`, 160) : body && clip(plainly(shown(body)), 160),
+      ...(suggested ? { suggested: true } : {}), ...(said ? { talk: `said in ${said} line${said === 1 ? '' : 's'}` } : {}),
       ...(by ? { by: { name: this.person(source, by), hue: hueOf(by), picture: this.picture(source, by) } } : {}), when: part(t, 'AT') ? this.day(textOf(t, 'AT')!) : undefined,
     };
   }
@@ -704,13 +708,18 @@ export class Levels {
       if (from + room < Number(part(t, 'COUNT')?.[1] ?? 0)) ids.push(`${to(address)}@${from + room}`);
       const records = t[3].filter((r) => r[0] === 'RECORD').map((r) => String(r[1]));
       return this.stand(id, source, address, t, ids, from ? records : [...records, ...this.over(source, address, t, records)]);
+    } else if (t[0] === 'RECORD' && part(t, 'FOUND')) {
+      // A call is a canvas: it begins empty, and what is found in what is said comes onto it.
+      const found = this.port.open(source, String(part(t, 'FOUND')![1]));
+      const items = (found?.[3] ?? []).filter((r) => r[0] === 'REF').map((r) => String(r[1])).filter((a) => { const r = this.port.open(source, a); return r?.[0] === 'RECORD' && !part(r, 'PENDING'); });
+      return this.stand(id, source, address, ['GROUP', null, false, t[3].filter((c) => c[0] === 'PLACES')], [], items);
     } else if (t[0] === 'RECORD') {
       for (const f of t[3]) {
         if (f[0] === 'GROUP') for (const r of f[3]) r[0] === 'REF' && ids.length < 30 && ids.push(to(String(r[1])));
         else if (f[2] && !['CAN', 'HERE'].includes(f[0])) ids.push(to(String(f[1])));
         // Who wrote it is a circle one can go into, where the source knows people.
         else if (f[0] === 'BY' && this.port.open(source, String(f[1]))?.[0] === 'RECORD') ids.push(to(String(f[1])));
-        else if (shown(f) && !['OF', 'NAME', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'RUN', 'PLACES', 'PROOF', 'PICTURE', 'ALIKE'].includes(f[0])) ids.push(`${to(address)}/.${coded(f[0])}`);
+        else if (shown(f) && !['OF', 'NAME', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'RUN', 'PLACES', 'PROOF', 'PICTURE', 'ALIKE', 'SUGGESTED', 'SAID', 'FOUND'].includes(f[0])) ids.push(`${to(address)}/.${coded(f[0])}`);
       }
       const acts = this.actionsOf(id);
       const params = acts.filter((a) => a.kind === 'edit').flatMap((a) => a.params);
@@ -1038,6 +1047,9 @@ export class Levels {
 
   /** Bigger by a few steps, and why. A number that is not known makes nothing bigger. */
   private sizeOf(source: string, address: string, said: Arrange, inside: number | undefined, why: Map<string, string>, id: string): number {
+    // How much was said about it, where that is known: the number stands on the card.
+    const talk = part(this.port.open(source, address) ?? HEAD, 'SAID');
+    if (talk) return 1 + STEP * Math.max(0, stepOf(Number(talk[1])) - (Number(talk[1]) > 1 ? 0 : 1));
     if (!said.size) return 1;
     if (said.size === 'count') {
       if (inside) why.set(id, `${inside} inside`);
@@ -1217,6 +1229,12 @@ export class Levels {
     return !this.narrow && id !== EXAMPLES && !field && !make && word === undefined && !from && !this.asleep(source) && this.modeOf(id) === 'data' && this.tree(id)?.[0] === 'GROUP';
   }
   /** What a space that somebody has been in says about a person: a name and a picture. */
+  /** Yes or no to a suggestion. */
+  judge(id: string, keep: boolean): void {
+    const { source, address } = split(id);
+    void this.port.answerTo(source, this.port.send(source, address, keep ? 'keep' : 'skip', {})).then((how) => { if (how && how.state !== 'done') this.trouble?.(`${keep ? 'Keep' : 'Skip'}: ${how.text}`); });
+  }
+  trouble?: (why: string) => void;
   known(did: string): { name?: string; picture?: string } | undefined {
     for (const source of [...this.entered, ...this.setting.sources]) {
       const t = this.port.open(source, did);

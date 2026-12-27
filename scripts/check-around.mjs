@@ -24,6 +24,8 @@ const row = (p) => p.page.evaluate(() => ({ hidden: document.querySelector('.who
 const faceOn = (p, did, id, ms = 6000) => p.until(([d, i]) => { const { plane } = window.browser; const e = [...document.querySelectorAll('.others .who')].find((x) => x.dataset.did === d); const f = document.querySelector(`.frame[data-path="${CSS.escape(`${plane.currentPath.join('/')}/${i}`)}"] > .disc`); if (!e || !f) return false; const [a, b] = [e.getBoundingClientRect(), f.getBoundingClientRect()]; return a.x >= b.x - 30 && a.x <= b.right && a.y >= b.y && a.y <= b.bottom + 30; }, [did, id], ms);
 
 ok('at the first level nobody is in the row', (await row(mira)).hidden);
+// Somebody whose program was killed just before, by another check, is still here for a while.
+await mira.until(() => !document.querySelector('.others .who'), null, 30000);
 let t0 = Date.now();
 await yuki.go(...hedge('yuki'));
 ok('somebody in a space of another executor: their face is on its circle, seen from the first level', await faceOn(mira, dids.yuki, `${at.mira}|`));

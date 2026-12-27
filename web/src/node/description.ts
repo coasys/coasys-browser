@@ -85,6 +85,8 @@ export const CALLS = 'sfu.callJoin';
 export const PEOPLE = { members: 'neighbourhood.otherAgents', online: 'neighbourhood.onlineAgents', own: 'neighbourhood.ownOnlineStatus', set: 'neighbourhood.setOnlineStatus' };
 /** Writing down what somebody says: a model of this node, a stream to it, and the text that comes back. The sound goes by a request of its own. */
 export const SPEECH = { models: 'ai.models', preferred: 'ai.getDefaultModel', kind: 'TRANSCRIPTION', open: 'ai.transcriptionOpen', close: 'ai.transcriptionClose', text: 'transcription-text', sound: '/api/v1/ai/transcription/feed' };
+/** What a language model finds in what was said, and what people say to it. */
+export const FIND = { list: 'perspective.interpretationOverlays', keep: 'perspective.acceptInterpretation', skip: 'perspective.rejectInterpretation', start: 'perspective.addAutoProcessor', stop: 'perspective.removeAutoProcessor', mine: 'auto-processor-event', theirs: 'auto-processor-neighbourhood-state', kind: 'LLM' };
 /** Something for everybody who is in a space now, and the event it comes with. */
 export const AIR = { tell: 'neighbourhood.sendBroadcast', heard: 'signal' };
 

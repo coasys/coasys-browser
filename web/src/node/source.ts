@@ -14,7 +14,8 @@ import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
 import { may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
-import { type ActionMeta, AIR, CALLS, SPEECH, CARRIES, type FieldMeta, NODE, NOUNS, type NounMeta, PEOPLE, RENAME, STEP, WRITE } from './description';
+import { type ActionMeta, AIR, CALLS, FIND, SPEECH, CARRIES, type FieldMeta, NODE, NOUNS, type NounMeta, PEOPLE, RENAME, STEP, WRITE } from './description';
+import type { Finder, Step } from '../ad4m/found';
 import { Rpc, type RpcError } from './rpc';
 
 interface Field { name: string; type: string; optional?: boolean; doc?: string; oneOf?: string[] }
@@ -56,6 +57,8 @@ export interface Writer {
   hears(): Promise<{ model?: string; name?: string; why?: string }>;
   /** One stream of speech: a piece of sound in, its text out. */
   transcribe(model: string, text: (t: string) => void): Promise<{ feed(sound: Float32Array): Promise<void>; close(): Promise<unknown> }>;
+  /** What a model finds in a space, and `told` what it does at the moment. */
+  finder(uuid: string, told: (step: Step) => void): Finder;
   /** What others say that way. `back`: the line was broken and is there again. */
   hear(uuid: string, heard: (author: string, links: Status[]) => void, back: () => void): () => void;
 }
@@ -82,6 +85,7 @@ export class NodeSource implements PageSource {
   private timer: ReturnType<typeof setTimeout> | 0 = 0;
   /** Reads the forecast called open and the executor refused: for the check. */
   readonly misses: string[] = [];
+  private finders = new Map<string, (step: Step) => void>();
   private streams = new Map<string, (text: string) => void>();
   private air = new Map<string, Set<{ heard: (author: string, links: Status[]) => void; back: () => void }>>();
   /** What the caller may do is another now. */
@@ -93,6 +97,14 @@ export class NodeSource implements PageSource {
     const live = [...new Set(Object.values(NOUNS).flatMap((m) => m.live ?? []))].filter((e) => e in MAP.events);
     rpc.on((type, frame) => {
       if (type === SPEECH.text) return void (frame.text && this.streams.get(String(frame.streamId))?.(String(frame.text)));
+      if (type === FIND.mine || type === FIND.theirs) {
+        const theirs = type === FIND.theirs;
+        // Of my own work the finer steps are told.
+        if (theirs && frame.claimantDid === caller.did) return;
+        const step = theirs ? (frame.phase === 'finished' ? 'processedThere' : String(frame.phase)) : String(frame.step);
+        this.finders.get(String(frame.perspectiveUuid))?.({ processor: String(frame.processorId), step, by: String((theirs ? frame.claimantDid : frame.agentDid) ?? ''), bases: ((frame.bases ?? []) as unknown[]).map(String), detail: String(frame.detail ?? '') });
+        return;
+      }
       if (type === AIR.heard) {
         const { author, data } = (frame.signal ?? {}) as { author?: string; data?: { links?: { data: Status }[] } };
         // Whose it is the executor says, and not the message.
@@ -101,7 +113,7 @@ export class NodeSource implements PageSource {
       }
       for (const noun of this.nouns.values()) if (noun.meta.live?.includes(type) && noun.rows) this.load(noun);
     });
-    const watch = () => caller.role !== 'anonymous' && void rpc.call('events.watch', Object.fromEntries([...live, AIR.heard, SPEECH.text].map((e) => [e, null]))).catch(() => {});
+    const watch = () => caller.role !== 'anonymous' && void rpc.call('events.watch', Object.fromEntries([...live, AIR.heard, SPEECH.text, FIND.mine, FIND.theirs].map((e) => [e, null]))).catch(() => {});
     watch();
     rpc.onBack(() => {
       watch();
@@ -162,6 +174,25 @@ export class NodeSource implements PageSource {
     ownStatus: async (uuid) => linksOf((await this.rpc.call(PEOPLE.own, { uuid })) as Row | null),
     setStatus: (uuid, links) => this.rpc.call(PEOPLE.set, { uuid, status: { links }, signed: false }),
     broadcast: (uuid, links) => this.rpc.call(AIR.tell, { uuid, payload: { links }, signed: false, loopback: true }),
+    finder: (uuid, told) => {
+      this.finders.set(uuid, told);
+      const text = (v: unknown): string => String(v ?? '');
+      return {
+        overlays: async () => ((await this.rpc.call(FIND.list, { uuid })) as Row[]).map((o) => ({ base: text(o.base), kind: o.kind === 'update' ? 'update' : 'create', run: o.run ? text(o.run) : undefined, values: (o.inferred ?? []) as [string, unknown][] })),
+        judge: async (base, keep) => {
+          // Somebody else was faster: then it is decided.
+          await this.rpc.call(keep ? FIND.keep : FIND.skip, { uuid, base }).catch((e: RpcError) => { if (!/no overlay on/.test(e.message)) throw e; });
+        },
+        start: (config) => this.rpc.call(FIND.start, { uuid, ...config }),
+        stop: (processorId) => this.rpc.call(FIND.stop, { uuid, processorId }),
+        lacks: async () => {
+          if (!may(SPEECH.models, MAP.methods[SPEECH.models], this.caller, '').open) return '';
+          const list = ((await this.rpc.call(SPEECH.models)) as Row[]).filter((m) => m.modelType === FIND.kind);
+          if (!list.length) return 'This node has no language model.';
+          return at(list[0], 'status.state') === 'ENDPOINT_DOWN' ? 'The language model of this node does not answer.' : '';
+        },
+      };
+    },
     hears: async () => {
       const can = (name: string) => Boolean(MAP.methods[name]) && may(name, MAP.methods[name], this.caller, '').open;
       if (!can(SPEECH.models) || !can(SPEECH.open)) return { why: 'This connection may not use the speech model of this node. Connect again to allow it.' };

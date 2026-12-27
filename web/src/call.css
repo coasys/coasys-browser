@@ -27,3 +27,12 @@
 :root:has(.call:not([hidden])) .tray { left: 404px; }
 :root:has(.call[data-size='small']:not([hidden])) .tray { left: 324px; }
 @media (max-width: 1100px) { :root:has(.call:not([hidden])) .tray { left: 0; bottom: auto; top: calc(var(--bar) + 54px); } }
+.flies { position: fixed; z-index: 28; display: grid; place-items: center; padding: 8px; box-sizing: border-box; border-radius: 14px 14px 14px 5px; border: 2px dashed var(--h, var(--we-role-accent)); background: var(--surface); color: var(--we-role-text); font-weight: 600; font-size: 14px; text-align: center; overflow: hidden; pointer-events: none; box-shadow: var(--shadow); }
+.frame[data-suggested] > .disc { border-style: dashed !important; border-width: 2px !important; background: color-mix(in oklab, var(--h) 5%, var(--surface)) !important; }
+.cap .judge { display: flex; gap: 5px; }
+.cap .judge button { pointer-events: auto; height: 24px; padding: 0 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--we-role-text); font-size: 12px; font-weight: 600; cursor: pointer; }
+.cap .judge .yes { background: var(--we-role-text); color: var(--we-role-ground); }
+.frame[data-size='low'] > .cap .m > .judge { display: flex; }
+.emptycall { position: fixed; left: 50%; top: 46%; translate: -50% -50%; z-index: 19; max-width: 380px; text-align: center; color: var(--dim); font-size: 15px; line-height: 1.5; pointer-events: none; }
+.emptycall b { display: block; color: var(--we-role-text); font-size: 18px; margin-bottom: 4px; }
+.call[data-size='small'] [data-found] > :not(:first-child) { display: none !important; }

@@ -47,7 +47,7 @@ const AROUND = 'around:';
 const LINES = 6;
 
 interface Here { place: Place; action: Offered; carries: string[]; words: { started: string; ended: string; present: string }; live?: Tree }
-type In = Here & { id: string; since: number; way: string[]; own: Devices; session?: MediaSession; note: string; said: Transcript; view: ReturnType<typeof mountView>; stop: () => void };
+type In = Here & { id: string; since: number; way: string[]; own: Devices; session?: MediaSession; note: string; asked?: string; no?: string; said: Transcript; view: ReturnType<typeof mountView>; stop: () => void };
 
 export class Calls {
   readonly el = document.createElement('div');
@@ -166,6 +166,8 @@ export class Calls {
     const view = mountView(this.el, 'call', source, '', '', {
       'call.leave': () => void this.leave(),
       'call.again': () => void this.again(),
+      'call.find': () => void this.find(id, source, 'flip'),
+      'call.keepAll': () => void this.find(id, source, 'all'),
       'call.write': () => (now.said.flip(!now.said.shared?.on, me!), this.changed()),
       'call.me': () => now.said.leaveOut(now.said.own !== 'out'),
       'call.tryModel': () => now.said.again(),
@@ -341,6 +343,46 @@ export class Calls {
     this.fill();
   }
 
+  /** Reading what is said switched on or off for the call, or all that it found kept. */
+  private async find(id: string, source: string, what: 'flip' | 'all'): Promise<void> {
+    const now = this.in;
+    const at = this.found(source, id);
+    if (!now || !at || now.asked) return;
+    const on = textOf(at, 'STATE') === 'off';
+    now.asked = what === 'all' ? 'Keeping them…' : on ? 'Switching it on…' : 'Switching it off…';
+    this.fill();
+    const how = await answerTo(source, send(source, String(part(at, 'CAN')![1]), what === 'all' ? 'all' : on ? 'on' : 'off', {}));
+    now.asked = '';
+    now.no = how?.state === 'done' ? '' : (how?.text ?? 'No answer');
+    // Without what is said there is nothing to read.
+    if (!now.no && what === 'flip' && on) {
+      if (!now.said.shared?.on) now.said.flip(true, now.place.me!);
+      this.go.to(source, id);
+    }
+    this.fill();
+    this.changed();
+  }
+  private found(source: string, id: string): Tree | undefined {
+    const call = open(source, id);
+    const at = call && part(call, 'FOUND')?.[1];
+    return (at && open(source, String(at))) || undefined;
+  }
+  private findings(at: In, person: (did: string) => { name: string }): Record<string, unknown> {
+    const f = this.found(at.place.source, at.id);
+    if (!f) return { finds: false, finding: false, findSays: '', findNo: '', open: 0 };
+    const [state, behind, by] = [textOf(f, 'STATE') ?? 'off', Number(textOf(f, 'BEHIND') ?? 0), textOf(f, 'BY')];
+    const who = by ? (by === at.place.me ? 'Your node' : `The node of ${person(by).name}`) : 'A node';
+    const lines = (n: number) => `${n} line${n === 1 ? '' : 's'}`;
+    const seeks = f[3].filter((c) => c[0] === 'SEEKS').map((c) => String(c[1]).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/ block$/, ''));
+    const say: Record<string, string> = {
+      off: '', waiting: behind ? `${lines(behind)} not read yet: it reads after three, or after two minutes.` : `Everything said is read. It looks for: ${seeks.join(', ')}.`,
+      working: `${who} is reading. ${lines(behind)} to go.`, slow: `No answer for more than three minutes. ${lines(behind)} not read.`,
+      found: `Read. ${behind ? `${lines(behind)} to go.` : 'Nothing is left to read.'}`, nothing: `${who} read it and found nothing. ${behind ? `${lines(behind)} to go.` : ''}`, failed: `It went wrong: ${textOf(f, 'WHAT') || 'the node does not say why'}. ${lines(behind)} not read.`,
+    };
+    return { finds: true, finding: state !== 'off', findState: state, findSays: at.asked || say[state], open: Number(textOf(f, 'OPEN') ?? 0),
+      findNo: [at.no, state !== 'off' && textOf(f, 'LACKS') ? `${textOf(f, 'LACKS')} Another one in this space can do it.` : ''].filter(Boolean).join(' ') };
+  }
+
   /** The transcript, in words. */
   private written(at: In, person: (did: string) => { name: string }): Record<string, unknown> {
     const { said, place } = at;
@@ -375,7 +417,7 @@ export class Calls {
     ]);
     at.view.session.provide('call', {
       ...state,
-      ...this.written(at, person),
+      ...this.written(at, person), ...this.findings(at, person),
       place: at.place.name, size: this.size, broken: Boolean(at.session?.over() || (at.note && !this.joining)), by: at.carries.includes('relay') ? 'By this node, which everybody is at' : 'From person to person', present: present.map((d) => person(d).name),
       note: at.session?.over() || at.note || state.note || (textOf(call ?? node(''), at.words.ended) ? 'Somebody ended this call. You are still connected.' : ''),
       // By the list alone somebody can be in it who is not.

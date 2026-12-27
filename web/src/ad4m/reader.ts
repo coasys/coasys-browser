@@ -2,7 +2,7 @@
  * The file that knows the AD4M client (with `media.ts`, for calls). It gives out reads and nothing else, and under the client
  * sits a socket that lets no other message through.
  */
-import { Ad4mClient, LinkQuery } from '@coasys/ad4m';
+import { Ad4mClient, LinkQuery, Literal } from '@coasys/ad4m';
 
 import type { Flow, PropertyShape, Shape } from '../shapes';
 
@@ -76,6 +76,8 @@ export interface Reader {
    * `changed` is called when it is there, and when it is another.
    */
   profile(did: string, changed: (did: string) => void): Profile | null | undefined;
+  /** Statements as they are, with their words read. */
+  links(uuid: string, q: { source?: string; predicate?: string; target?: string }): Promise<LinkSeen[]>;
   /** Links of a perspective that came or went. */
   watch(uuid: string, seen: (link: LinkSeen) => void): () => void;
   /** Changes may have been missed: the connection was lost and is back. */
@@ -192,6 +194,11 @@ export async function connect(url: string, token: string): Promise<Reader> {
       const links = (await ad4m.perspective.queryLinks(uuid, new LinkQuery({ source: id, includeUnverified: true }))) as unknown as { verdict?: { kind: string } }[];
       const kinds = new Set(links.map((l) => l.verdict?.kind));
       return !links.length || kinds.has(undefined) || kinds.has('cantCheck') ? 'unknown' : kinds.has('invalid') || kinds.has('flagged') ? 'invalid' : 'valid';
+    },
+    async links(uuid, q) {
+      const list = (await ad4m.perspective.queryLinks(uuid, new LinkQuery(q))) as unknown as { data: { source: string; predicate?: string | null; target: string } }[];
+      const plain = (t: string) => { try { return t.startsWith('literal:') ? String(Literal.fromUrl(t).get()) : t; } catch { return t; } };
+      return list.map(({ data }) => ({ source: data.source, predicate: data.predicate ?? '', target: plain(data.target) }));
     },
     watch(uuid, seen) {
       const one = (link: { data: { source: string; predicate?: string | null; target: string } }) => seen({ source: link.data.source, predicate: link.data.predicate ?? '', target: link.data.target });

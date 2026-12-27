@@ -9,7 +9,7 @@ import './plane.css';
 import { injectDSInteropStyles } from '@we-src/dsInterop';
 
 import mark from './mark.svg?raw';
-import { addPort, engine, engineCosts, pokeAll, trust, hold, missingFunctions, mountView, refused } from './engine';
+import { addPort, engine, engineCosts, pokeAll, trust, hold, missingFunctions, mountView, open as openAt, refused } from './engine';
 import { TemplateGraph, TreeCanvas, treeCost } from './graph';
 import { handWorld } from './hand';
 import { coded, EXAMPLES, split } from './levels';
@@ -25,13 +25,14 @@ import { allowed, arranging, el, Panel } from './panel';
 import { tintOf } from './look';
 import { hueOf, plainly } from './names';
 import { Look } from './theme';
-import { textOf } from './tree';
+import { part, textOf } from './tree';
 import { Plane, type World } from './plane';
 import { MACHINES, sheets } from './mount';
 import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
 import { Others } from './around';
+import { Fly } from './fly';
 import { Side } from './side';
 import { Tray } from './tray';
 import { type Mode, Shown } from './world';
@@ -168,6 +169,22 @@ const open = (which: '' | 'talk' | 'about'): void => {
   beside();
   tell();
 };
+const fly = new Fly();
+const empty = el('div', 'emptycall');
+document.body.append(empty);
+/** On the canvas of a call: what comes there, and that nothing has come yet. */
+const canvas = (): void => {
+  const id = plane.current;
+  const at = shown === world && world.modeOf(id) === 'data' ? world.at(id) : undefined;
+  const found = at?.tree && part(at.tree, 'FOUND');
+  empty.hidden = !found || world.links(id).length > 0;
+  if (!found) return fly.look('', '', [], () => null, () => undefined);
+  if (!empty.hidden) empty.replaceChildren(el('b', '', 'Nothing here yet'), 'What is found in what you say comes here, as suggestions to keep or skip. For that switch on “Interpret” in the call.');
+  const items = world.links(id).map((l) => split(l.child).address);
+  const frame = (a: string) => [...document.querySelectorAll<HTMLElement>('.frame')].find((f) => f.dataset.path === `${plane.currentPath.join('/')}/${at!.source}|${coded(a)}`);
+  requestAnimationFrame(() => fly.look(id, calls.where?.id === at!.address ? at!.address : '', items, (a) => openAt(at!.source, a), frame));
+};
+world.trouble = (why) => say(why);
 /** What is around the level now, and whether the plane has another room. */
 const beside = (): void => {
   const id = plane.current;
@@ -326,6 +343,7 @@ world.onChange = () => {
     hands.look();
     side.look(plane.current);
     beside();
+    canvas();
     tell();
   }
 };
@@ -338,6 +356,7 @@ plane.listeners.moving.add((on) => {
     hands.look();
     side.look(plane.current);
     beside();
+    canvas();
     tell();
   });
 });
@@ -347,6 +366,7 @@ plane.listeners.path.add((path) => {
   side.look(plane.current);
   hello.hidden = true;
   beside();
+  canvas();
   greet();
 });
 if (shown === world)

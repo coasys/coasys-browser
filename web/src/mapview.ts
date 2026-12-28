@@ -948,8 +948,9 @@ export class MapView {
 
   /** In the words every flow shares, or in those of one: of all that hangs below where one is. */
   private legend(m: Drawing, on: boolean): void {
-    this.key_.hidden = !on;
-    if (!on) return;
+    // Of a place with nothing in it there is nothing to say yet.
+    this.key_.hidden = !on || !m.things.length;
+    if (this.key_.hidden) return;
     const B = m.marks.length;
     const flows = m.flows.map((_, f) => m.things.reduce((n, x) => n + (x.flow === f ? 1 : 0), 0));
     const some = m.flows.map((_, f) => f).filter((f) => flows[f]);

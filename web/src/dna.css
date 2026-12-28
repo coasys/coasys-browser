@@ -89,6 +89,8 @@
 .emptyplace > * { flex: none; }
 .emptyplace button, .emptyplace .edit { pointer-events: auto; }
 .emptyplace[hidden] { display: none; }
+/* A question of the place itself, like the link to invite with, stands where these are: they come back when it is over. */
+body:has(.over > .edit) .emptyplace { visibility: hidden; }
 .emptyplace > b { font-size: 20px; }
 .emptyplace output:empty { display: none; }
 .emptyplace .yes { margin-top: 6px; min-height: 42px; padding: 0 22px; border-radius: 21px; }

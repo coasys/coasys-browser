@@ -93,9 +93,18 @@ const SIDE = '.west > .side';
 const chat = (w) => w.page.evaluate(() => [...document.querySelectorAll('.west > .side [data-lines=true] [data-line]')].map((e) => e.innerText.replace(/\s+/g, ' ')));
 const reads = (w, text, ms = 20000) => poll(async () => (await chat(w)).some((l) => l.includes(text)), ms);
 const talks = async (w, on) => { if (Boolean(await w.page.locator(`${SIDE} we-input`).count()) !== on) { await w.page.evaluate((o) => window.browser.open(o ? 'talk' : ''), on); await w.settle(300); } };
+// The link for the others is the first thing one needs: its box lies under nothing.
+await mira.page.locator('.rim button', { hasText: 'Invite' }).click();
+const box = mira.page.locator('.over > .edit.copying');
+await box.waitFor({ timeout: 5000 });
+ok('the box with the link to invite with lies under none of the cards', await box.evaluate((e) => [...e.querySelectorAll('input, button')].every((x) => { const r = x.getBoundingClientRect(); return [0.1, 0.5, 0.9].every((f) => e.contains(document.elementFromPoint(r.x + r.width * f, r.y + r.height / 2))); })), await box.innerText());
+await mira.shot('0-invite');
+await box.locator('button', { hasText: 'Close' }).click();
 await mira.page.locator('.emptyplace .more button', { hasText: 'Only talk for now' }).click();
 ok('“Only talk for now” opens the chat of the place', await poll(async () => (await mira.page.locator(`${SIDE} we-input input`).count()) === 1 && !(await cards(mira).count()), 8000), await mira.page.evaluate(() => document.querySelector('.west').innerText));
-await mira.say('Shall we have a party?');
+await mira.page.waitForTimeout(300);
+await mira.page.keyboard.type('Shall we have a party?');
+await mira.page.keyboard.press('Enter');
 await talks(yuki, true);
 ok('the first message is there for both', (await reads(mira, 'Shall we have a party?')) && (await reads(yuki, 'Shall we have a party?')), [await chat(mira), await chat(yuki)]);
 await yuki.say('Yes, in the garden');
@@ -118,6 +127,8 @@ await mira.shot('1-goal');
 await Promise.all(both.map(([, w]) => talks(w, false)));
 
 // ---- what has to be true first, by both ----
+await pick(mira, GOAL);
+ok('below the goal one can make a state, and nothing of what the chat is made of', (await mira.page.locator('.inspector [data-add]').allInnerTexts()).join() === '+ State of affairs', await mira.page.locator('.inspector [data-add]').allInnerTexts());
 const [PLACE, FOOD, MUSIC, SOUP, TABLES] = ['We have a place for eighty people', 'There is enough to eat', 'Somebody plays music', 'We know who brings the soup', 'The tables are borrowed'];
 await below(mira, GOAL, PLACE);
 await stands(yuki, { [GOAL]: '', [PLACE]: GOAL });

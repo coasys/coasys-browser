@@ -283,7 +283,7 @@ export class Ad4mSpace implements PageSource {
     const runs = this.runs.of.get(address) ?? [];
     const about = [...record[3].filter((c) => c[0] !== 'CAN'), ...(this.signals ? [ref('HERE', HERE + address)] : []), ...(this.made.has(address) ? [n('MADE_WITH', this.made.get(address)!)] : []), ...runs.map(runTree), ...this.placed(address), ...this.marked(address, record)];
     if (this.books().includes(String(of))) return ['RECORD', address, false, [...about, ref('CAN', address)]];
-    const can = this.withPlaces(this.withTalk(this.offers!.record(String(of), address, clip(titleOf(record), 80), runs, this.reader.me), record), address);
+    const can = this.withPlaces(this.withTalk(this.withoutSaid(String(of), this.offers!.record(String(of), address, clip(titleOf(record), 80), runs, this.reader.me)), record), address);
     return ['RECORD', address, false, this.canWrite ? [...about, can, ...(this.last.get(address) ?? [])] : [...about, ref('CAN', address), ...this.shows(can[3])]];
   }
 
@@ -708,8 +708,10 @@ export class Ad4mSpace implements PageSource {
     const tie = through === undefined ? undefined : this.offers?.tie(through);
     if (tie) return this.offers!.into(tie, to!);
     const of = this.records.get(address)?.tree?.[3][0][1];
-    return of && !this.books().includes(String(of)) ? this.withPlaces(this.withTalk(this.offers!.record(String(of), address, '', this.runs.of.get(address) ?? [], this.reader.me), this.records.get(address)!.tree!), address) : undefined;
+    return of && !this.books().includes(String(of)) ? this.withPlaces(this.withTalk(this.withoutSaid(String(of), this.offers!.record(String(of), address, '', this.runs.of.get(address) ?? [], this.reader.me)), this.records.get(address)!.tree!), address) : undefined;
   }
+  /** What is only talk here is not offered as something to make at a thing: it would stand nowhere. A call and a line take theirs. */
+  private withoutSaid = (of: string, can: Tree): Tree => (this.onlySaid(of) ? can : [can[0], can[1], can[2], can[3].filter((a) => !(a[0] === 'ACTION' && textOf(a, 'KIND') === 'add' && this.onlySaid(textOf(a, 'OF') ?? '')))]);
   /** Its name is the node's to write, by whoever may. */
   private renames(can: Tree): Tree {
     if (this.writer?.renames(this.handle.uuid)) can[3].push(n('ACTION', null, n('NAME', 'edit'), n('KIND', 'edit'), n('LABEL', 'Rename'), n('PARAMS', null, n('PARAM', null, n('NAME', 'NAME'), n('TYPE', 'string'), n('LABEL', 'name'), n('REQUIRED')))));

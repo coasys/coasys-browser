@@ -112,6 +112,13 @@ export class Side {
     else (this.tab = 'transcript'), (this.opened = undefined);
     this.show();
   }
+  /** Whoever opened it to say something can write at once. Its view needs a moment until it has a field. */
+  toWrite(left = 40): void {
+    const field = this.body.querySelector('we-input');
+    const input = (field?.shadowRoot ?? field)?.querySelector('input');
+    if (input) input.focus({ preventScroll: true });
+    else if (left && !this.shut) setTimeout(() => this.toWrite(left - 1), 50);
+  }
   /** For the check: what is offered here, and why. */
   get says(): { shown: boolean; kinds: string[]; why: string } {
     return { shown: Boolean(this.view) && this.has(this.at), kinds: this.talk.lines.filter((l) => l.may).map(nameOf), why: this.talk.why };

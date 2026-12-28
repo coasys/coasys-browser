@@ -104,6 +104,9 @@ test('where only a chat was begun its kinds are talk: they are offered as no thi
   await settle();
   assert.deepEqual(inside(said), [['TextBlock', [0]], ['CollectionBlock', [0]], ['Goal', []]]);
   assert.deepEqual(['TextBlock', 'CollectionBlock', 'Goal'].map((k) => makes(said, k)), [false, false, true]);
+  said.put('we://bundle/plans/Goal', 'g', { title: 'All is well' });
+  const offers = async (x: Executor, id: string) => { x.space.open(id); await settle(); return x.space.open(id)![3].find((c) => c[0] === 'CAN')?.[3].filter((c) => c[3].some((i) => i[0] === 'KIND' && i[1] === 'add')).map((c) => String(c[3].find((i) => i[0] === 'OF')?.[1])) ?? []; };
+  assert.deepEqual(await offers(said, 'g'), [], 'and none of them is offered at a thing');
   const we = await shared([LINE, LIST, kind('TaskBlock', [text('title')], { cls: 'we://TaskBlock' })]);
   await settle();
   assert.deepEqual(['TextBlock', 'CollectionBlock', 'TaskBlock'].map((k) => makes(we, k)), [true, true, true]);

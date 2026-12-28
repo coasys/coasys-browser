@@ -539,7 +539,7 @@ const begins = new EmptyPlace({
   kinds: (level) => world.tray(level)?.make ?? [],
   take: bringIn,
   all: () => moreKinds()?.(),
-  talk: (level) => (level !== world.root && side.offers(level) ? () => open('talk') : undefined),
+  talk: (level) => (level !== world.root && side.offers(level) ? () => (open('talk'), side.toWrite()) : undefined),
   ask: (ask, box, over) => hands.askIn(ask, box, over),
 });
 document.body.append(begins.el);

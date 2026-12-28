@@ -162,6 +162,7 @@ for (const inside of [true, false]) if (part(inside ? 'in' : 'near')) {
   ok('and while the map is read once more', (await words(p, id)).join() === WORDS, await words(p, id));
   await still(p, id, 'the map was read once more');
   await p.shot('after');
+  if (inside) ok('no way out lies over it', (await page.locator('.map-doors .way:visible').count()) === 0);
   // Closed by hand, or left: then it goes, as anywhere.
   await press(p, id, 'map');
   ok('Map closes it', (await words(p, id)).length === 0 && (await box(p, id).getAttribute('data-mode').catch(() => 'map')) !== 'view');
@@ -172,10 +173,16 @@ if (part('near')) {
   const p = await open({ width: 1280, height: 800 });
   await p.go('hall|');
   await near(p, 'hall|t-roof');
+  const { page } = p;
   await press(p, 'hall|t-roof');
   await p.page.evaluate(() => window.browser.mode('list'));
   await p.settle(500);
   ok('nothing of a view that is open lies over the list', (await p.page.locator('.map-place').count()) === 0);
+  await page.evaluate(() => window.browser.mode('data'));
+  await p.settle(REST);
+  await page.keyboard.press('Escape');
+  await p.settle(100);
+  ok('one that is left by Esc is closed at once, and the wheel is free again', (await page.locator('.map-place[data-mode=view]').count()) === 0 && !(await page.evaluate(() => window.browser.plane.holds())), await p.at());
   await p.go('notes|');
   await p.settle(REST);
   ok('nor over another place', (await box(p, 'hall|t-roof').count()) === 0);

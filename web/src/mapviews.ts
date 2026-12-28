@@ -104,6 +104,8 @@ export function placeOf(frame: Frame): Rect {
 
 /** The switch stands in the middle of the upper edge. */
 const onIt = (a: Rect, b: Rect): boolean => Math.abs(a.x + a.w / 2 - b.x - b.w / 2) < SWITCH.w && Math.abs(a.y - b.y) < SWITCH.h;
+/** The switch of the one would stand on the box of the other. */
+const under = (a: Rect, box: Rect): boolean => a.x + a.w / 2 + SWITCH.w / 2 > box.x && a.x + a.w / 2 - SWITCH.w / 2 < box.x + box.w && a.y + SWITCH.h > box.y && a.y < box.y + box.h;
 /** Where an open view stands when its thing is not near any more: where it stood, as far as that is in the window. */
 export function keptRect(was: Rect, frame: Frame): Rect {
   const all = placeOf(frame);
@@ -194,6 +196,10 @@ export class PlaceViews {
   get open(): boolean {
     return this.mounted.size > 0;
   }
+  /** Whether the place one is in has its view open, over all of the map. */
+  whole(place: string): boolean {
+    return this.mounted.has(place);
+  }
   /** Whether one is open at this place: then it stays also while the map is read once more. */
   stays(place: string): boolean {
     return this.open && this.here === place;
@@ -216,6 +222,11 @@ export class PlaceViews {
    */
   look(opt: { key: object; n: number; read: (i: number, into: Spot) => void; frame: Frame; moving: boolean; held?: string }): void {
     if (opt.key !== this.key) { this.known.clear(); this.was.clear(); this.key = opt.key; }
+    // One is at another place: what was open is closed at once, as the view of any level one leaves. One that is gone into stays.
+    if (opt.held !== this.here) {
+      for (const id of [...this.mounted.keys()]) if (id !== opt.held) this.drop(id);
+      this.here = opt.held;
+    }
     // A wheel already draws every thing. Asking which of them has a view waits until the turn is over, including the
     // short rest inside a turn: doing it then misses frames, and the same turn runs on into the next place.
     if (opt.moving) {
@@ -230,9 +241,7 @@ export class PlaceViews {
       return;
     }
     if (performance.now() - this.since < REST) return;
-    // What was open at another place is closed as a view of any level one leaves.
-    const open = new Set([...this.mounted.keys()].filter((id) => this.here === opt.held || id === opt.held));
-    this.here = opt.held;
+    const open = new Set(this.mounted.keys());
     this.parked = false;
     this.left = ASK;
     this.pending = false;
@@ -252,6 +261,9 @@ export class PlaceViews {
     if (whole) of.live = of.live.filter((l) => open.has(l.id));
     const near = new Set(of.live.map((l) => l.id));
     for (const id of open) if (id !== opt.held && !near.has(id)) of.live.push({ id, rect: keptRect(this.stood.get(id) ?? placeOf(opt.frame), opt.frame) });
+    // Nor does a switch stand on a view that is open.
+    const over = of.live.filter((l) => open.has(l.id));
+    of.live = of.live.filter((l) => open.has(l.id) || !over.some((o) => under(l.rect, o.rect)));
     this.was = new Set(of.live.map((l) => l.id));
     const waiting: Mark[] = [];
     if (opt.moving) for (const item of of.live) if (!this.mounted.has(item.id)) waiting.push({ id: item.id, x: item.rect.x + 16, y: item.rect.y + 16 });
@@ -326,10 +338,10 @@ export class PlaceViews {
       });
       this.root.append(el);
       this.boxes.set(offer.id, el);
-      // What else stands at the edge makes room for it.
-      this.again();
     }
     const shown = mode === 'view' && mountNow ? 'view' : 'map';
+    // What else stands at the edge makes room for it.
+    if (el.dataset.mode !== shown) this.again();
     el.dataset.mode = shown;
     const view = el.querySelector<HTMLButtonElement>('button[data-to=view]')!;
     const map = el.querySelector<HTMLButtonElement>('button[data-to=map]')!;

@@ -725,7 +725,7 @@ export class MapView {
 
   private ways(m: Drawing, title: number, on: boolean, c: Colours): void {
     // Over a view that is open they would be in the way of who reads or writes there.
-    this.doors.hidden = !on || title < 0 || this.places.stays(this.plane.current);
+    this.doors.hidden = !on || title < 0 || this.places.whole(this.plane.current);
     if (this.doors.hidden) return;
     const up = this.plane.currentPath.at(-2)!;
     const doors = m.inside!.doors;

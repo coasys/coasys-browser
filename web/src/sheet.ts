@@ -8,6 +8,7 @@
  * from its area.
  */
 import type { Inside } from './describe';
+import { display } from './display';
 import type { Ask } from './hands';
 import { icon, iconName } from './icon';
 import { type About, type Levels, split } from './levels';
@@ -25,6 +26,12 @@ export interface SheetHost {
   mount(view: string, source: string, address: string, el: HTMLElement, go: (name: string) => void): { look(): void; dispose(): void };
   /** The browser's own light-or-dark, when the page can offer it. */
   mode?: { chosen(): string; choose(id: string): void };
+  /** The themes this browser has, for the choice in Appearance. */
+  themes?: { list: { id: string; label: string }[]; chosen(): string; choose(id: string): void };
+  /** Sign out of the session this page is on: set only where there is one to leave. */
+  leave?(): void;
+  /** The door: where one signs in again, or at another node. */
+  door?(): void;
 }
 /** Asked again this often while it is looked at, for what grows. */
 const AGAIN = 1500;
@@ -76,6 +83,11 @@ export class Sheet {
   private view?: { key: string; el: HTMLElement; it: { look(): void; dispose(): void } };
   private timer = 0;
   private words = '';
+  private held = false;
+  private up = (): void => {
+    this.held = false;
+    setTimeout(() => this.look());
+  };
 
   /** The page somebody was on, for a moment after it went: the node may only have started again. */
   private static left = new Map<string, { at: { source: string; name: string }; when: number }>();
@@ -92,6 +104,9 @@ export class Sheet {
     cols.append(this.nav, this.main);
     box.append(this.head, cols);
     this.box = box;
+    // While a finger or the mouse is down nothing may be drawn away under it, or the press is lost: what came in is drawn when it lets go.
+    box.addEventListener('pointerdown', () => (this.held = true));
+    el_.ownerDocument.addEventListener('pointerup', this.up);
     el_.append(box);
     this.look();
     world.heard.add(this.look);
@@ -106,10 +121,12 @@ export class Sheet {
     Sheet.left.set(this.sources.join(), { at: this.at, when: Date.now() });
     clearInterval(this.timer);
     this.world.heard.delete(this.look);
+    this.box.ownerDocument.removeEventListener('pointerup', this.up);
     this.view?.it.dispose();
   }
   /** Somebody chose something on the left. A noun that lives in an area opens its area, its card in view. */
   go(source: string, name: string): void {
+    if (name === 'notifications' && !this.notify()) name = '';
     const area = AREA_OF[name] ?? (AREA_KEYS.has(name) ? name : undefined);
     this.at = area ? { source: this.sources[0], name: area } : { source, name };
     this.focus = area && !AREA_KEYS.has(name) ? name : '';
@@ -121,6 +138,7 @@ export class Sheet {
   }
 
   look = (): void => {
+    if (this.held) return;
     const { wish } = Sheet;
     if (wish && this.sources.includes(wish.source) && (AREA_KEYS.has(wish.name) || this.world.about(wish.source, wish.name))) return (Sheet.wish = undefined), this.go(wish.source, wish.name);
     this.list();
@@ -180,6 +198,14 @@ export class Sheet {
   private extra(source: string): Inside[] {
     return (this.world.about(source, '')?.inside ?? []).filter((i) => !i.page && !AREA_OF[i.name]);
   }
+  /**
+   * Whether anything can be heard about: WE draws the Notifications area only while its activity
+   * store answers (`when: 'weApp.activity.available'`). Nothing of the node or the machine offers
+   * notifications here yet — a noun named for it would open the area by itself.
+   */
+  private notify(): boolean {
+    return this.sources.some((s) => (this.world.about(s, '')?.inside ?? []).some((i) => /notif|activit/i.test(i.name)));
+  }
   /** The records a group has said already. */
   private records(source: string, name: string): Tree[] {
     this.host.open(source, name.split('/')[0]);
@@ -212,6 +238,7 @@ export class Sheet {
     } else {
       // The areas of the node, as WE lists them: a tile, the name and the line under it.
       for (const a of AREAS) {
+        if (a.key === 'notifications' && !this.notify()) continue;
         const b = this.row(this.sources[0], a.key, a.label, a.icon, '', a.sum);
         b.classList.add('arearow');
         b.dataset.holds = this.nouns(a.key).map((n) => n.name).join(' ');
@@ -269,10 +296,11 @@ export class Sheet {
   }
   /** What it is, above everything: its name and what it is for. */
   private top(): void {
-    const own = this.world.about(this.sources[0], '')!;
+    const own = this.world.about(this.at.source, '')!;
     const kept = own.kept;
     const page = this.page();
-    const area = AREAS.find((a) => a.key === this.at.name);
+    // The areas belong to the node: a page of another source (the machine) is named by itself.
+    const area = this.at.source === this.sources[0] ? AREAS.find((a) => a.key === this.at.name) : undefined;
     const [name, whatFor] = page ? [page.name, page.inside[0].whatFor] : area ? [area.label, area.sum] : [own.name, own.whatFor];
     const now = JSON.stringify([name, whatFor, kept]);
     if (now === this.headed) return;
@@ -283,7 +311,7 @@ export class Sheet {
     const words = el('div');
     words.append(el('h1', '', name), el('span', 'for', `${whatFor}.`.replace(/\.\.$/, '.')));
     row.append(mach, words);
-    this.head.replaceChildren(row, page ? el('span') : el('p', 'lead', `Everything on this page comes from what the node says about itself. A new setting in the node appears here by itself.${kept ? ` The rules are kept by ${this.world.panel(`${this.sources[0]}|`)?.kept?.who ?? kept.by}. ${kept.what}` : ''}`));
+    this.head.replaceChildren(row, page ? el('span') : el('p', 'lead', `Everything on this page comes from what it says about itself. A new setting there appears here by itself.${kept ? ` The rules are kept by ${this.world.panel(`${this.at.source}|`)?.kept?.who ?? kept.by}. ${kept.what}` : ''}`));
   }
   private headed = '';
 
@@ -351,9 +379,10 @@ export class Sheet {
     return b;
   }
   /** A switch of a row's end: what the field is now, sent when it moves. */
-  private switchEl(on: boolean, send: (value: boolean) => void, label = ''): HTMLElement {
+  private switchEl(on: boolean, send: (value: boolean) => void, label = '', off = false): HTMLElement {
     const s = document.createElement('we-switch');
     (s as HTMLElement & { checked: boolean }).checked = on;
+    if (off) s.setAttribute('disabled', '');
     if (label) s.setAttribute('label', label);
     s.addEventListener('change', (e) => send((e as CustomEvent).detail === true));
     return s;
@@ -374,6 +403,17 @@ export class Sheet {
     if (no && into) into.append(el('span', 'note', no));
     this.last = this.drawn = '';
     this.look();
+  }
+  /** A button that asks once inside its own row's end before it does the thing. */
+  private sureBtn(label: string, run: () => void, opts: { icon?: string; tone?: string } = {}): HTMLElement {
+    const b = this.sbtn(label, () => {
+      const end = b.parentElement;
+      if (!end) return;
+      const yes = this.sbtn(label, run, { tone: 'danger' });
+      const stay = this.sbtn('Stay', () => end.replaceChildren(b));
+      end.replaceChildren(el('span', 'note', `${label}?`), yes, stay);
+    }, opts);
+    return b;
   }
   /** A row of a settings card: its tile, its name and the line under it, and what ends it. */
   private srow(name: string, opts: { icon?: string; sub?: string; end?: Node[]; divided?: boolean } = {}): HTMLElement {
@@ -520,6 +560,8 @@ export class Sheet {
 
   // ─── The areas ─────────────────────────────────────────────────────────────
   private area(key: string): void {
+    // A hidden area somebody still came to (an old choice, a link) lands on the overview, as in WE.
+    if (key === 'notifications' && !this.notify()) return this.overview();
     const out: Node[] = (
       {
         account: () => this.account(),
@@ -571,15 +613,16 @@ export class Sheet {
     out.push(card);
     // Your theme, small: its name, a way to change it, and light or dark.
     out.push(this.themeCard());
-    // A tile to every other area.
+    // A tile to every other area: the glyph over the name and the line under it, as WE's hub has it.
     const grid = el('div', 'tiles');
     for (const a of AREAS.slice(1)) {
+      if (a.key === 'notifications' && !this.notify()) continue;
       const t = el('button', 'atile');
       t.type = 'button';
       t.dataset.go = `${this.sources[0]}|${a.key}`;
       const body = el('div', 'atbody');
       body.append(el('span', 'sname', a.label), el('span', 'ssub', a.sum));
-      t.append(this.tile(a.icon, '', 'md'), body, icon('caret-right', 'caret'));
+      t.append(this.tile(a.icon, 'accent', 'md'), body);
       t.onclick = () => this.go(this.sources[0], a.key);
       grid.append(t);
     }
@@ -588,9 +631,11 @@ export class Sheet {
   }
   /** Your theme and the choice of light or dark, shared by the overview and the appearance area. */
   private themeCard(): HTMLElement {
+    const { themes } = this.host;
+    const now = themes?.list.find((t) => t.id === themes.chosen())?.label ?? 'Coasys Glow';
     const card = this.card({ children: [] });
     card.append(
-      this.srow('Coasys Glow', {
+      this.srow(now, {
         icon: 'palette',
         divided: false,
         sub: 'Your theme, in every space that sets none',
@@ -668,6 +713,13 @@ export class Sheet {
     const persons = this.noun('Person');
     const many = persons ? this.records(persons.source, 'Person').length > 1 : false;
     const unlocked = ap?.fields.find((f) => f.name === 'isUnlocked')?.value;
+    // The master key and the recovery phrase are the machine's deeds over the identity it holds:
+    // its Identity says them, by name ('Replace the master key', 'Bring one back').
+    const identity = this.noun('Identity');
+    const ideeds = identity ? this.deedsOf(identity.source, 'Identity') : [];
+    const rotate = ideeds.find((d) => /replace the master key/i.test(d.title));
+    const restore = ideeds.find((d) => /bring one back/i.test(d.title));
+    const lock = agent ? this.deedButtons(this.idOf(agent.source, 'Agent'), { keep: (a) => /lock|unlock/i.test(a.title) }) : [];
     const security = this.card({
       title: 'Sign-in and recovery',
       sub: 'Nobody can reset your key for you. Keep your recovery phrase somewhere safe.',
@@ -676,26 +728,29 @@ export class Sheet {
           icon: 'key',
           divided: false,
           sub: `${many ? 'The same on all your devices' : 'This computer’s identifier'}. Spaces use it to identify you.`,
-          end: [
-            agentDid && agentDid !== '—' ? this.sbtn('Copy', () => void navigator.clipboard?.writeText(agentDid), { icon: 'copy' }) : el('span'),
-            this.pill('Key log'),
-          ],
+          end: [agentDid && agentDid !== '—' ? this.sbtn('Copy', () => void navigator.clipboard?.writeText(agentDid), { icon: 'copy' }) : el('span')],
         }),
         agentDid && agentDid !== '—' ? el('div', 'didline', agentDid) : el('span'),
         this.srow('Master key', {
           icon: 'shield-check',
           sub: 'Links and removes your devices. Keep it on a device you trust.',
-          end: [this.soon()],
+          end: [rotate ? this.askBtn('Replace master key', rotate) : this.soon()],
         }),
-        this.srow(unlocked === 'yes' ? 'Unlocked on this computer' : 'Unlock on this computer', {
-          icon: 'fingerprint',
-          sub: unlocked === 'yes' ? 'The key is open while the node runs.' : 'With this computer’s own sign-in prompt',
-          end: agent ? this.deedButtons(this.idOf(agent.source, 'Agent'), { keep: (a) => /lock|unlock/i.test(a.title) }) : [this.soon()],
-        }),
+        // WE's unlock row stands where the device holds the master key; here the node's own lock
+        // and unlock say whether the keys it holds are open, so the row stands where they are.
+        ...(lock.length
+          ? [
+              this.srow(unlocked === 'yes' ? 'Unlocked on this computer' : 'Unlock on this computer', {
+                icon: 'fingerprint',
+                sub: unlocked === 'yes' ? 'The key is open while the node runs.' : 'With this computer’s own sign-in prompt',
+                end: lock,
+              }),
+            ]
+          : []),
         this.srow('Recovery phrase', {
           icon: 'lock-key',
           sub: 'Shown once when you made your identity. Use it to restore your identity on a new device or replace your master key.',
-          end: [this.soon()],
+          end: [restore ? this.askBtn('Restore with recovery phrase', restore) : this.soon()],
         }),
         ...(agent && ap ? this.fields(this.idOf(agent.source, 'Agent'), ['did']) : []),
       ],
@@ -703,55 +758,188 @@ export class Sheet {
     out.push(security);
     // PLAN & USAGE
     out.push(this.ghead('Plan & usage'));
+    // A guest's own account on the host, where the session says there is one.
+    const hosting = this.noun('Hosting');
+    const userInfo = hosting && this.world.panel(this.idOf(hosting.source, 'Hosting'))?.fields.find((f) => f.name === 'userInfo')?.value;
+    const guest = Boolean(userInfo && userInfo !== '—');
     out.push(
       this.card({
         children: [
           this.srow('Usage', { icon: 'chart-bar', divided: false, sub: 'How much AI your account has used this month, and by which of your bots.', end: [this.soon()] }),
           this.srow('Plans & billing', { icon: 'credit-card', sub: 'More AI, more devices, a hosted device of your own.', end: [this.soon()] }),
+          ...(guest
+            ? [this.srow('Your host account', { icon: 'lightning', sub: 'Your balance and what this host charges.', end: [this.sbtn('Open', () => this.go(hosting!.source, 'Hosting'), { icon: 'caret-right' })] })]
+            : []),
         ],
       }),
     );
-    // What the foot of Settings' nav holds: moving to another host, and logging out.
-    out.push(
-      this.card({
-        children: [
-          this.srow('Change host', { icon: 'arrows-left-right', divided: false, sub: 'Sign out of this host and pick another, or add one by its address.', end: [this.soon()] }),
-          this.srow('Log out', { icon: 'sign-out', sub: 'Signs you out of this session. Your key stays on this computer.', end: [this.soon()] }),
-        ],
-      }),
-    );
+    // What the foot of Settings' nav holds: moving to another host, and logging out — only where
+    // there is a session to leave (the door's Disconnect is hidden for the node this page carries).
+    const foot: Node[] = [];
+    if (this.host.leave && this.host.door)
+      foot.push(
+        this.srow('Change host', {
+          icon: 'arrows-left-right',
+          divided: false,
+          sub: 'Signs you out of this host. Then pick another, or add one by its address. Your spaces stay on this host.',
+          end: [this.sureBtn('Change host', () => (this.host.leave!(), this.host.door!()))],
+        }),
+      );
+    if (this.host.leave)
+      foot.push(
+        this.srow('Log out', {
+          icon: 'sign-out',
+          divided: foot.length > 0,
+          sub: 'Signs you out of this session. Your key stays on this computer.',
+          end: [this.sureBtn('Log out', () => this.host.leave!(), { tone: 'danger' })],
+        }),
+      );
+    if (foot.length) out.push(this.card({ children: foot }));
     if (this.noun('Session')) out.push(this.nounCard('Session'));
     return out;
   }
 
-  /** Appearance: light or dark, your theme, and reading comfort. */
+  /**
+   * Appearance: light or dark, your theme, whose theme a space shows, and what you need to read
+   * comfortably. WE's words and order; the display axes are WE's own displayPreferences over the
+   * same @we code — everything a theme is applied to follows a change by itself.
+   */
   private appearance(): Node[] {
-    const mode = this.card({ children: [this.srow('Light or dark', { divided: false, sub: 'Your theme’s side, or the system’s.', end: [this.segments()] })] });
+    const { themes } = this.host;
+    const prefs = display.get();
+    /** A display choice is kept, then the page is drawn again. */
+    const keep = (): void => {
+      this.last = this.drawn = '';
+      this.look();
+    };
+    const displayRow = (
+      label: string,
+      icon: string,
+      hint: string,
+      options: { value: string; label: string }[],
+      now: string,
+      send: (v: string) => void,
+      divided: boolean,
+    ) =>
+      this.srow(label, {
+        icon,
+        divided,
+        sub: hint,
+        end: [this.selectEl(options, now, (v) => (send(v), keep()), label)],
+      });
     return [
-      mode,
+      this.card({
+        children: [this.srow('Light or dark', { divided: false, sub: 'For every theme that has both sides. A theme with one side always shows it.', end: [this.segments()] })],
+      }),
       this.card({
         children: [
-          this.srow('Coasys Glow', { icon: 'palette', divided: false, sub: 'Your theme, in every space that sets none', end: [this.pill('Built in')] }),
+          this.srow('Your theme', {
+            icon: 'palette',
+            divided: false,
+            sub: 'Yours in every space that sets none.',
+            end: themes
+              ? [
+                  this.selectEl(
+                    themes.list.map((t) => ({ value: t.id, label: t.label })),
+                    themes.chosen(),
+                    (v) => {
+                      themes.choose(v);
+                      keep();
+                    },
+                    'Your theme',
+                  ),
+                ]
+              : [this.pill('Built in')],
+          }),
           this.srow('Manage themes', { icon: 'swatches', sub: 'Installed themes, and the marketplace of themes others make.', end: [this.soon()] }),
         ],
       }),
       this.card({
-        title: 'Theme scope',
-        sub: 'Whose theme a space shows you when it sets its own.',
+        title: 'Space themes',
         children: [
-          this.srow('Space themes', { icon: 'planet', divided: false, sub: 'See a space in the theme it chose for itself.', end: [this.soon()] }),
-          this.srow('My theme everywhere', { icon: 'user', sub: 'Carry your theme into every space instead.', end: [this.soon()] }),
+          this.srow('Let spaces theme the whole window', {
+            icon: 'planet',
+            divided: false,
+            sub: 'Off, a space themes its own content and the shell keeps your theme. On, entering a space restyles everything, including these settings.',
+            end: [this.switchEl(display.themeScopeGlobal(), (v) => (display.setThemeScopeGlobal(v), keep()), 'Let spaces theme the whole window')],
+          }),
+          this.srow('Let templates bring their own theme', {
+            icon: 'swatches',
+            sub: 'On, switching to a template designed for a particular theme switches the look with it, and switching back restores what you had. Off, only you and the space decide the theme. A theme you pick for a space always wins either way.',
+            end: [this.switchEl(display.useTemplateTheme(), (v) => (display.setUseTemplateTheme(v), keep()), 'Let templates bring their own theme')],
+          }),
         ],
       }),
       this.card({
         title: 'Display',
-        sub: 'How dense and how quiet the interface is, for your eyes and hands.',
+        sub: 'What you need to read comfortably. These apply in every space, whatever its theme.',
         children: [
-          this.srow('Contrast', { icon: 'circle-half', divided: false, sub: 'How far text stands from the surface under it.', end: [this.soon()] }),
-          this.srow('Text size', { icon: 'text-aa', sub: 'The size words are set in.', end: [this.soon()] }),
-          this.srow('Density', { icon: 'rows', sub: 'How much room every row and card takes.', end: [this.soon()] }),
-          this.srow('Motion', { icon: 'wind', sub: 'How much of the interface moves.', end: [this.soon()] }),
-          this.srow('Recommended accessibility', { icon: 'person-simple', sub: 'The set of choices WCAG asks for, in one switch.', end: [this.soon()] }),
+          displayRow(
+            'Contrast',
+            'circle-half',
+            'More separates text, borders and controls from what is behind them.',
+            [
+              { label: 'Follow system', value: 'system' },
+              { label: 'Standard', value: 'standard' },
+              { label: 'More', value: 'more' },
+            ],
+            String(prefs.contrast ?? 'system'),
+            (v) => display.set('contrast', v as 'standard' | 'more' | 'system'),
+            false,
+          ),
+          this.srow('Recommended accessibility', {
+            icon: 'person-simple',
+            sub: 'Hold every theme to the recommended contrast, and underline links in running text, even in a theme designed otherwise.',
+            end: [
+              this.switchEl(
+                prefs.recommendedAccessibility === true || prefs.contrast === 'more',
+                (v) => (display.set('recommendedAccessibility', v), keep()),
+                'Recommended accessibility',
+                prefs.contrast === 'more',
+              ),
+            ],
+          }),
+          displayRow(
+            'Text size',
+            'text-aa',
+            'Larger or smaller than the theme sets it.',
+            [
+              { label: '90%', value: '0.9' },
+              { label: '100%', value: '1' },
+              { label: '115%', value: '1.15' },
+              { label: '130%', value: '1.3' },
+              { label: '150%', value: '1.5' },
+            ],
+            String(prefs.textSize ?? '1'),
+            (v) => display.set('textSize', Number(v)),
+            true,
+          ),
+          displayRow(
+            'Density',
+            'rows',
+            'How much room things take.',
+            [
+              { label: 'Compact', value: 'compact' },
+              { label: 'Normal', value: 'normal' },
+              { label: 'Roomy', value: 'roomy' },
+            ],
+            String(prefs.density ?? 'normal'),
+            (v) => display.set('density', v as 'compact' | 'normal' | 'roomy'),
+            true,
+          ),
+          displayRow(
+            'Motion',
+            'wind',
+            'Reduced stops transitions and animations.',
+            [
+              { label: 'Follow system', value: 'system' },
+              { label: 'Full', value: 'full' },
+              { label: 'Reduced', value: 'reduced' },
+            ],
+            String(prefs.motion ?? 'system'),
+            (v) => display.set('motion', v as 'full' | 'reduced' | 'system'),
+            true,
+          ),
         ],
       }),
     ];
@@ -776,7 +964,7 @@ export class Sheet {
       this.card({
         title: 'How',
         children: [
-          this.srow('When WE is closed', { icon: 'desktop', divided: false, sub: 'Keep WE in the tray so messages still arrive.', end: [this.soon()] }),
+          this.srow('When the browser is closed', { icon: 'desktop', divided: false, sub: 'Keep it in the tray so messages still arrive.', end: [this.soon()] }),
           this.srow('On your phone', { icon: 'device-mobile', sub: 'Needs your node to be reachable when this computer sleeps.', end: [this.pill('Later', { tone: 'purple' })] }),
         ],
       }),
@@ -826,8 +1014,10 @@ export class Sheet {
     // Backup, where the data layer can name a file.
     const data = this.noun('Data');
     const ddeeds = data ? this.deedsOf(data.source, 'Data') : [];
-    const exportDeed = ddeeds.find((d) => /export/i.test(d.title));
-    const importDeed = ddeeds.find((d) => /import/i.test(d.title));
+    // The same on the machine: its copies of everything, saved to a file and brought back.
+    const cdeeds = (() => { const c = this.noun('Copy'); return c ? this.deedsOf(c.source, 'Copy') : []; })();
+    const exportDeed = ddeeds.find((d) => /export/i.test(d.title)) ?? cdeeds.find((d) => /save a copy/i.test(d.title));
+    const importDeed = ddeeds.find((d) => /import/i.test(d.title)) ?? cdeeds.find((d) => /bring a copy back/i.test(d.title));
     out.push(
       this.card({
         name: 'Data',
@@ -1099,14 +1289,16 @@ export class Sheet {
   /** Advanced: hosting other people, camera and microphone, the network underneath. */
   private advanced(): Node[] {
     const out: Node[] = [];
-    // Hosting: its mode is built elsewhere; the card keeps WE's words and a placeholder.
+    // Hosting: where the node says who may keep their agent on it, its page carries the real
+    // switches and asks. Where it says nothing the card keeps WE's words and a placeholder.
     if (!this.words) {
       out.push(this.ghead('Hosting'));
+      const hosting = this.noun('Hosting');
       out.push(
         this.card({
           title: 'Host other people on this computer',
-          sub: 'Off. This computer is for your own use.',
-          action: this.soon(),
+          sub: hosting ? 'Who may keep their agent on this node, and what that costs them, on its own page.' : 'Off. This computer is for your own use.',
+          action: hosting ? this.sbtn('Open', () => this.go(hosting.source, 'Hosting'), { icon: 'caret-right' }) : this.soon(),
           children: [],
         }),
       );
@@ -1162,7 +1354,12 @@ export class Sheet {
         if (make) block.push(this.askBtn(`New ${n.inside.label.toLowerCase()}`, make, { icon: 'plus' }));
       }
       if (this.words && !block.length) continue;
-      inner.push(el('h4', 'subhead', n.inside.label), ...block);
+      const subhead = el('h4', 'subhead', n.inside.label);
+      // A noun an area holds can be looked up by name: choosing it lands here, as WE's cards do.
+      subhead.dataset.card = name;
+      inner.push(subhead);
+      if (n.inside.whatFor) inner.push(el('p', 'for', `${n.inside.whatFor}.`.replace(/\.\.$/, '.')));
+      inner.push(...block);
       if (!this.words) inner.push(...this.missing(name));
     }
     if (inner.length) {

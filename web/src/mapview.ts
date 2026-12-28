@@ -655,7 +655,7 @@ export class MapView {
     const flows = m.flows.map((_, f) => m.things.reduce((n, x) => n + (x.flow === f ? 1 : 0), 0));
     const some = m.flows.map((_, f) => f).filter((f) => flows[f]);
     const tree = this.world.asTree(this.plane.current); // SEAM(map-m2)
-    const now = JSON.stringify([m.name, m.guess, m.things.length, this.words_, m.tops.map((i) => Array.from(m.sums.subarray(i * B, (i + 1) * B))), m.loose, tree]);
+    const now = JSON.stringify([m.name, m.guess, m.things.length, this.words_, m.tops.map((i) => Array.from(m.sums.subarray(i * B, (i + 1) * B))), m.loose, m.missing, tree]);
     if (now === this.legendOf) return;
     this.legendOf = now;
     // Where all are in one flow there is nothing to share: its own words say more.
@@ -711,6 +711,7 @@ export class MapView {
     const up = this.plane.currentPath.at(-2)!;
     const doors = m.inside!.doors;
     const place = (a: number): [number, number] => [this.w / 2 + (this.w / 2 - 26) * Math.cos(a), this.h / 2 + 26 + (this.h / 2 - 56) * Math.sin(a)];
+    for (const why of m.missing) rows.push(el('p', 'left-out', why));
     const now = JSON.stringify([this.plane.current, this.w, this.h, this.covers.map((q) => Math.round(q.x + q.width)), doors.length]);
     if (now !== this.doorsOf) {
       this.doorsOf = now;

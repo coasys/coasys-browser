@@ -133,3 +133,40 @@ test('a group is counted by the words its source has for it, and in things when 
   levels.arrived(['one|']);
   assert.deepEqual(['one|one', 'one|five', 'one|Topic'].map((id) => levels.label(id).line), ['1 person', '5 people', '40 things']);
 });
+
+/** A space on the one map: so many of each kind, and for some of them no answer but a reason. */
+function mapOf(kinds: Record<string, { n?: number; no?: string; from?: number }>) {
+  const group = (k: string) => n('GROUP', k, n('NAME', k), n('OF', k), n('COUNT', kinds[k]!.n ?? 0));
+  const levels = new Levels({
+    open: (source, address, ask) => {
+      if (source !== 's') return null;
+      if (!address) return n('NEIGHBOURHOOD', 's', n('NAME', 'Beds'), n('ADDRESS', 'neighbourhood://s'), ...Object.keys(kinds).map(group));
+      const it = kinds[address];
+      if (!it) return null;
+      const from = Number((ask && part(ask, 'FROM')?.[1]) ?? 0);
+      const limit = Number((ask && part(ask, 'LIMIT')?.[1]) ?? 18);
+      const refused = it.no !== undefined && from >= (it.from ?? 0);
+      const rows = refused ? [] : Array.from({ length: Math.max(0, Math.min(limit, (it.n ?? 0) - from)) }, (_, i) => n('RECORD', `${address}-${from + i}`, n('OF', address), n('title', `The ${from + i}`)));
+      const g = group(address);
+      g[3].push(...(refused ? [n('REFUSAL', null, n('KIND', 'not-allowed'), n('WHAT', it.no!))] : []), ...rows);
+      return g;
+    },
+    send: () => n('RECEIPT', 'new'), answerTo: () => Promise.resolve(undefined), watch: () => () => {},
+  }, { start: [{ id: 's|', name: 'Beds', note: 'test' }], sources: ['s'], copies: 0, forSpaces: [], fits: () => undefined, asks: () => [], one: true });
+  levels.arrived(['home', 's|']);
+  return levels.map('s|')!;
+}
+
+test('a kind that is not given is said on the map, and is not the same as one with nothing in it', () => {
+  const m = mapOf({ Plant: { n: 3 }, Stone: { n: 4, no: 'You may not read these' }, Bird: { n: 0 } });
+  assert.equal(m.things.filter((x) => /The/.test(x.name)).length, 3);
+  assert.deepEqual(m.missing, ['No “Stone” is here: You may not read these']);
+  assert.deepEqual(mapOf({ Plant: { n: 3 } }).missing, []);
+  // The first pages came, and then no more.
+  assert.deepEqual(mapOf({ Plant: { n: 2500, no: 'The line broke', from: 2000 } }).missing, ['Not every “Plant” is here: The line broke']);
+});
+
+test('what is too much for the map is said, with how much of it is there', () => {
+  assert.deepEqual(mapOf({ Plant: { n: 20500 } }).missing, ['Only the first 20,000 of 20,500 “Plant” are here']);
+  assert.deepEqual(mapOf({ Plant: { n: 20000 } }).missing, []);
+});

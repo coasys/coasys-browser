@@ -75,7 +75,7 @@ export interface Spotted { id: string; name: string; /** Its kind, in words. */ 
 export interface Named { a: number; b: number; word: string; /** Somebody drew it. */ drawn?: boolean }
 /** Names one thing outside of the map one is in: where the line leads, by whom of those in here, and in which direction that is. */
 export interface Door { id: string; name: string; word: string; /** It is the other one that names one in here. */ from: boolean; by: number[]; angle: number }
-export interface Drawing extends Chart { things: Spotted[]; by: Int32Array; at: Map<string, number>; /** Of each: how many below it, itself too, are in each of the six. */ sums: Int32Array; name: string; /** By what they stand, in words, when nothing here says what belongs to what. */ guess?: string; /** Those of other kinds that hang on nothing that is here. */ loose: number; flows: { name: string; way: Way }[]; named: Named[]; /** Of a map of what hangs on one thing: the level all of it is on, and the ways that lead out. */ inside?: { of: string; doors: Door[] } }
+export interface Drawing extends Chart { things: Spotted[]; by: Int32Array; at: Map<string, number>; /** Of each: how many below it, itself too, are in each of the six. */ sums: Int32Array; name: string; /** By what they stand, in words, when nothing here says what belongs to what. */ guess?: string; /** Those of other kinds that hang on nothing that is here. */ loose: number; /** What there is and does not stand here, and why, in words. */ missing: string[]; flows: { name: string; way: Way }[]; named: Named[]; /** Of a map of what hangs on one thing: the level all of it is on, and the ways that lead out. */ inside?: { of: string; doors: Door[] } }
 /** So many are read at once, and so many in all. */
 const READ = { page: 1000, most: 20000 };
 /** So many of those that hang on one thing come at once. */
@@ -1134,6 +1134,8 @@ export class Levels {
   /** `top`: only what hangs on something of that kind. `lines`: kinds whose records connect two others. */
   private readMap(source: string, all_: string[], rels: { kind: string; field: string }[], how: { name: string; top?: string; byKind?: boolean; heap?: boolean; lines?: Inside[]; without?: Set<string>; said?: Map<string, string> }): Drawing | undefined {
     const rows: { t: Tree; kind: string; at: string; up?: string }[] = [];
+    const missing: string[] = [];
+    const n = (x: number) => x.toLocaleString('en-GB');
     // Some kinds name all that belongs to them, instead of being named by it.
     const listed = new Map<string, string>();
     const each = (k: string) => { const d = this.about(source, k); return d?.each ?? d; };
@@ -1150,7 +1152,12 @@ export class Levels {
           rows.push({ t, kind: k, at: textOf(t, 'AT') ?? '', up: fields.map((f) => textOf(t, f)).find(Boolean) });
           for (const f of many) for (const x of t[3].find((c) => c[0] === 'GROUP' && textOf(c, 'NAME') === f)?.[3] ?? []) if (x[0] === 'REF' && !listed.has(String(x[1]))) listed.set(String(x[1]), String(t[1]));
         }
-        if (!got.length || from + got.length >= Number(part(g, 'COUNT')?.[1] ?? 0)) break;
+        const all = Number(part(g, 'COUNT')?.[1] ?? 0);
+        // Not given is another thing than none.
+        const no = waiting(g);
+        if (no) { missing.push(`${from + got.length ? 'Not every' : 'No'} “${each(k)?.label ?? words(k)}” is here: ${no}`); break; }
+        if (!got.length || from + got.length >= all) break;
+        if (from + READ.page >= READ.most) missing.push(`Only the first ${n(READ.most)} of ${n(all)} “${each(k)?.label ?? words(k)}” are here`);
       }
     }
     rows.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : String(a.t[1]) < String(b.t[1]) ? -1 : 1));
@@ -1225,11 +1232,18 @@ export class Levels {
     });
     this.sumUp(lay, by, sums);
     // What somebody drew between two things is a line, and no thing.
-    for (const { name, connects } of how.lines ?? []) for (const r of this.port.open(source, name, page(0, READ.page))?.[3] ?? []) {
-      const [a, b] = [at.get(textOf(r, connects!.from) ?? ''), at.get(textOf(r, connects!.to) ?? '')];
-      if (r[0] === 'RECORD' && a !== undefined && b !== undefined && a !== b) named.push({ a, b, word: textOf(r, connects!.words) ?? '', drawn: true });
+    for (const { name, connects } of how.lines ?? []) {
+      const g = this.port.open(source, name, page(0, READ.page));
+      const [no, all, got] = [g && !part(g, 'PENDING') ? waiting(g) : undefined, Number((g && part(g, 'COUNT')?.[1]) ?? 0), g?.[3].filter((r) => r[0] === 'RECORD') ?? []];
+      const what = each(name)?.label ?? words(name);
+      if (no) missing.push(`The lines of “${what}” are not here: ${no}`);
+      else if (got.length && all > got.length) missing.push(`Only the first ${n(got.length)} of ${n(all)} lines of “${what}” are here`);
+      for (const r of got) {
+        const [a, b] = [at.get(textOf(r, connects!.from) ?? ''), at.get(textOf(r, connects!.to) ?? '')];
+        if (a !== undefined && b !== undefined && a !== b) named.push({ a, b, word: textOf(r, connects!.words) ?? '', drawn: true });
+      }
     }
-    return { ...lay, things, by, sums, flows, named, at: new Map(things.map((x, i) => [x.id, i])), name: how.name, loose: how.heap ? 0 : rows.length - here.length };
+    return { ...lay, things, by, sums, flows, named, at: new Map(things.map((x, i) => [x.id, i])), name: how.name, loose: how.heap ? 0 : rows.length - here.length, missing };
   }
   private sumUp(lay: Chart, by: Int32Array, sums: Int32Array): void {
     const B = BANDS.length;
@@ -1280,7 +1294,7 @@ export class Levels {
         else doors.set(key, { id: all.things[out]!.id, name: all.things[out]!.name, word, from: x === undefined, by: [who], angle: Math.atan2(all.y[out]! - all.y[top]!, all.x[out]! - all.x[top]!) });
       }
     }
-    return { ...lay, things, by, sums, flows: all.flows, named, at: new Map(things.map((x, i) => [x.id, i])), name: things[0]!.name, loose: 0, inside: { of, doors: [...doors.values()].sort((a, b) => b.by.length - a.by.length || a.angle - b.angle) } };
+    return { ...lay, things, by, sums, flows: all.flows, named, at: new Map(things.map((x, i) => [x.id, i])), name: things[0]!.name, loose: 0, missing: all.missing, inside: { of, doors: [...doors.values()].sort((a, b) => b.by.length - a.by.length || a.angle - b.angle) } };
   }
   /**
    * Where a thing stands on a level that is a map, and how big the level inside it is there. In one with something on it that is a map

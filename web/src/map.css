@@ -51,6 +51,7 @@
 .map-legend button { font: inherit; font-weight: 600; min-height: 24px; padding: 0 9px; border-radius: 12px; border: 1px solid var(--line); background: var(--we-role-surface); color: var(--we-role-text); cursor: pointer; }
 .map-legend button:hover { background: var(--we-role-surface-raised); }
 .map-legend p { margin: 5px 6px 0; }
+.map-legend .left-out { color: var(--we-role-text); }
 /* The ways out of a thing one is in, at the edge of the window. */
 .map-doors { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
 .map-doors .way { position: absolute; left: 0; top: 0; box-sizing: border-box; max-width: 216px; min-height: 26px; padding: 3px 11px; border-radius: 13px; border: 1px solid color-mix(in oklab, var(--we-role-place-lilac) 60%, var(--line)); background: color-mix(in oklab, var(--surface) 95%, transparent); color: var(--we-role-text); font: inherit; font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; pointer-events: auto; }
@@ -61,7 +62,7 @@
 .map-orb[data-title] b { font-size: 19px; }
 .map-orb[data-title] :is(b, .k, .body, .m) { text-shadow: 0 0 5px var(--we-role-ground), 0 0 5px var(--we-role-ground), 0 0 10px var(--we-role-ground); }
 /* A narrow window has room for the map alone: what the colours say is in the list. */
-@media (max-width: 640px) { .map-legend { display: block; width: auto; max-height: none; overflow: visible; padding: 6px; top: calc(var(--bar) + 54px); bottom: auto; left: 8px; } .map-legend > :not(.place) { display: none; } .map-legend .place { margin: 0; padding: 0; border: 0; } }
+@media (max-width: 640px) { .map-legend { display: block; width: auto; max-height: none; overflow: visible; padding: 6px; top: calc(var(--bar) + 54px); bottom: auto; left: 8px; } .map-legend > :not(.place, .left-out) { display: none; } .map-legend .left-out { max-width: 200px; } .map-legend .place { margin: 0; padding: 0; border: 0; } }
 /* The ground tips from here. Beside the legend when there is room; the legend is hidden when there is not. */
 .map-tilt { position: absolute; left: 12px; bottom: 44px; z-index: 22; display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 6px; max-width: 220px; pointer-events: auto; }
 .map-tilt[hidden] { display: none; }

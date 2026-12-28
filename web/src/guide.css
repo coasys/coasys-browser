@@ -24,3 +24,4 @@
 .urgent { display: flex; align-items: center; gap: 12px; max-width: min(760px, calc(100vw - 24px)); padding: 8px 10px 8px 18px; border-radius: 22px; background: var(--surface); border: 1px solid var(--we-role-sun); box-shadow: var(--shadow); font-weight: 600; }
 .urgent[hidden] { display: none; }
 .urgent button { flex: none; min-height: 32px; padding: 0 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: inherit; font-weight: 600; cursor: pointer; }
+.guide h2 { margin: 14px 0 0; font-size: 19px; }

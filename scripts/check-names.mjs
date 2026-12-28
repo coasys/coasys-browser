@@ -28,6 +28,9 @@ const through = own.filter((f) => !/main\.tsx$/.test(f) && /from '[^']*\/(ad4m|n
 const things = Object.keys(JSON.parse(readFileSync(`${root}web/src/node/description.json`, 'utf8')).inside).filter((w) => !shapes.includes(w));
 ok(`no thing of a node: none of its ${things.length} lists is named`, found(own.filter((f) => !/tests|examples/.test(f)), things).length === 0, found(own.filter((f) => !/tests|examples/.test(f)), things));
 const host = readdirSync(`${root}desktop/electron`).filter((f) => f.endsWith('.js') && f !== 'node.js' && f !== 'main.js').map((f) => `desktop/electron/${f}`);
-ok('nor a call in what carries the program, but where it starts the node and asks before it ends', found(host, methods).length === 0, found(host, methods));
+// The executor has no call to name a model, so the program around it brings the one a person chose, with these and no others.
+const bringing = ['ai.localInstall', 'ai.localStart', 'ai.localStatus', 'ai.localStop', 'ai.setDefaultModel'].map((m) => `desktop/electron/models.js: ${m}`);
+const called = found(host, methods).filter((f) => !bringing.includes(f));
+ok('nor a call in what carries the program, but where it starts the node, brings a chosen model and asks before it ends', called.length === 0, called);
 ok('and none of it goes to an adapter past the port: only the page itself sets them up', through.length === 0, through);
 end();

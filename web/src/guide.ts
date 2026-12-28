@@ -73,10 +73,20 @@ export class Guide {
     const thing = this.host.open(at, address);
     const id = `${at}|${coded(address)}`;
     const view = this.host.view(address.split('/')[0]);
-    const seen = JSON.stringify([name, steps.length, thing && (view ? [part(thing, 'CAN'), part(thing, 'LAST'), this.isDone(step, thing)] : thing), this.world.pending]);
+    const more = this.follows(step, thing, node!);
+    const seen = JSON.stringify([name, steps.length, more && this.host.open(more.source, more.address), thing && (view ? [part(thing, 'CAN'), part(thing, 'LAST'), this.isDone(step, thing)] : thing), this.world.pending]);
     if (seen !== this.drawn) this.draw(steps, step, thing, at, address, id, view), (this.drawn = seen);
     this.view?.it.look();
   };
+  /** What is asked for on the same page, once the step itself is over. */
+  private follows(step: Tree, thing: Tree | null, node: string): { source: string; address: string; id: string } | undefined {
+    const then = part(step, 'THEN');
+    if (!then || !thing || !this.isDone(step, thing)) return undefined;
+    const [source, address] = String(then[1]).split('|');
+    const at = source || node;
+    this.host.open(at, address.split('/')[0]);
+    return { source: at, address, id: `${at}|${coded(address)}` };
+  }
   private isDone(step: Tree, thing: Tree | null): boolean {
     const done = part(step, 'DONE')!;
     const value = thing ? textOf(thing, String(done[1])) : undefined;
@@ -122,11 +132,20 @@ export class Guide {
       const note = this.world.noteOf(id);
       if (note) { const p = el('p', 'note', note); p.setAttribute('role', 'alert'); box.append(p); }
     }
+    const then = this.follows(step, thing, this.node()!);
+    const it = then && this.host.open(then.source, then.address);
+    const about = then && it && !part(it, 'PENDING') ? this.world.panel(then.id) : undefined;
+    if (about) {
+      const known = textOf(it!, String(part(part(step, 'THEN')!, 'DONE')![1]));
+      box.append(el('h2', '', about.name), el('p', 'lead', known ? 'This is how others know you.' : `${about.whatFor}. There is no name yet: write one now, or later.`), rows(about.fields.filter((f) => f.write), (field, row) => this.write(field, row)));
+    }
     const foot = el('div', 'foot');
     const next = el('button', done ? 'pri' : '', done ? (last ? 'Done' : 'Go on') : textOf(step, 'SKIP'));
     next.type = 'button';
     next.dataset.guide = 'next';
-    next.onclick = () => (last ? this.end() : this.go(n + 1));
+    // What was asked for on this page already is not asked again.
+    const skip = then && steps[n + 1] && textOf(steps[n + 1], 'AT') === String(part(step, 'THEN')![1]) ? 2 : 1;
+    next.onclick = () => (last ? this.end() : this.go(n + skip));
     foot.append(next);
     if (n) {
       const back = el('button', 'link', 'Back');

@@ -5,7 +5,7 @@ export default {
   directories: { output: 'out' },
   publish: null,
   npmRebuild: false,
-  files: ['electron/**/*', 'executor.json', 'package.json', '!node_modules'],
+  files: ['electron/**/*', 'executor.json', 'models.json', 'package.json', '!node_modules'],
   extraResources: [{ from: '../web/dist', to: 'page' }, { from: '.identity', to: 'identity' }, { from: '.executor/ad4m-executor', to: 'ad4m-executor' }, { from: '.executor/ad4m-custody', to: 'ad4m-custody' }, { from: '.executor/empty.sqlite', to: 'empty.sqlite' }, { from: 'build/icon.png', to: 'icon.png' }, { from: '../NOTICE.md', to: 'NOTICE.md' }],
   electronLanguages: ['en-US', 'de'],
   icon: 'build/icon.png',

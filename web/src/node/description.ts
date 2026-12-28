@@ -12,7 +12,7 @@ export interface ActionMeta {
   method: string;
   /** It takes several calls: its name in `own.ts`. What it asks for then stands in `params`. */
   by?: string;
-  params?: { name: string; type: string; label: string; whatFor?: string; optional?: boolean; many?: boolean; secret?: boolean; oneOf?: { value: string; label: string }[]; now?: string; /** Of a file: whether it is read or written, and what it is called then. */ file?: string }[];
+  params?: { name: string; type: string; label: string; whatFor?: string; optional?: boolean; many?: boolean; secret?: boolean; oneOf?: { value: string; label: string }[]; /** Its choices stand in this field of the thing. */ from?: string; now?: string; /** Of a file: whether it is read or written, and what it is called then. */ file?: string }[];
   /** Params that are always the same. */
   fixed?: Record<string, unknown>;
   label: string;

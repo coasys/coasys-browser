@@ -1,17 +1,43 @@
-/** One question to the node over its socket: `{ id, type, params }` out, `{ id, result }` or `{ id, error }` back. */
-export function ask({ url, token }, type, params = {}, ms = 60_000) {
-  return new Promise((ok, no) => {
-    const ws = new WebSocket(`${url.replace(/^http/, 'ws')}/api/v1/ws?token=${encodeURIComponent(token)}`);
-    const over = (f, v) => (clearTimeout(late), ws.close(), f(v));
-    const late = setTimeout(() => over(no, new Error(`${type}: no answer`)), ms);
-    ws.onopen = () => ws.send(JSON.stringify({ id: 'host', type, params }));
-    ws.onerror = () => over(no, new Error(`${type}: the node does not answer`));
-    ws.onclose = () => over(no, new Error(`${type}: the node closed the line`));
-    ws.onmessage = (m) => {
-      const frame = JSON.parse(String(m.data));
-      if (frame.id !== 'host') return;
-      if (frame.error) over(no, new Error(`${type}: ${frame.error.message}`));
-      else over(ok, frame.result);
-    };
-  });
+/** The node over its socket: `{ id, type, params }` out, `{ id, result }` or `{ id, error }` back. A line for several questions, or for one. */
+export async function line({ url, token }) {
+  const ws = new WebSocket(`${url.replace(/^http/, 'ws')}/api/v1/ws?token=${encodeURIComponent(token)}`);
+  const waiting = new Map();
+  let next = 0;
+  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('the node does not answer')); });
+  const over = (why) => { for (const w of waiting.values()) w.no(new Error(why)); waiting.clear(); };
+  ws.onclose = () => over('the node closed the line');
+  ws.onerror = () => over('the node does not answer');
+  ws.onmessage = (m) => {
+    const frame = JSON.parse(String(m.data));
+    const w = waiting.get(frame.id);
+    if (!w) return;
+    waiting.delete(frame.id);
+    if (frame.error) w.no(new Error(frame.error.message));
+    else w.ok(frame.result);
+  };
+  return {
+    /** `ms` 0: as long as it takes. */
+    ask(type, params = {}, ms = 60_000) {
+      const id = `host${++next}`;
+      let late;
+      const answer = new Promise((ok, no) => {
+        waiting.set(id, { ok, no });
+        if (ms) late = setTimeout(() => (waiting.delete(id), no(new Error('no answer'))), ms);
+        ws.send(JSON.stringify({ id, type, params }));
+      }).finally(() => clearTimeout(late));
+      return { id, answer };
+    },
+    close: () => ws.close(),
+  };
+}
+export async function ask(access, type, params = {}, ms = 60_000) {
+  let l;
+  try {
+    l = await line(access);
+    return await l.ask(type, params, ms).answer;
+  } catch (e) {
+    throw new Error(`${type}: ${e.message}`);
+  } finally {
+    l?.close();
+  }
 }

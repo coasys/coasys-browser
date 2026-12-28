@@ -285,7 +285,9 @@ export class Hands {
 
   /** Asked by the host, in the place where the action was. */
   private sure(): void {
-    const { ask, box } = this.open!;
+    const { ask, box, values } = this.open!;
+    // The question names what was chosen, in the words it was chosen by.
+    const named = ask.confirm!.replace(/\{(\w+)\}/g, (all, k: string) => { const p = ask.params.find((x) => x.name === k); return p ? [values[k] ?? []].flat().filter(Boolean).map((v) => p.options.find((o) => o.value === v)?.label ?? String(v)).join(', ') || 'nothing else' : all; });
     const row = el('div', 'picks');
     const yes = el('button', 'danger', ask.title);
     const no = el('button', '', 'No');
@@ -293,7 +295,7 @@ export class Hands {
     yes.onclick = () => this.finish(this.open!.values);
     no.onclick = () => this.leave();
     row.append(yes, no);
-    box.replaceChildren(el('span', 'ask', ask.confirm), row);
+    box.replaceChildren(el('span', 'ask', named), row);
     no.focus({ preventScroll: true });
   }
 

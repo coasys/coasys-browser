@@ -92,7 +92,8 @@ local executor, idle priority, 27 Dec 2026):
 
 "Connect AD4M", bottom right. Coasys Connect does the rest: a window opens, the person chooses a device and sees what is asked.
 "Connect" may read and write, "Connect to look only" may read. The session is kept in memory only: after a reload one connects
-again. For a node without an identity: `#ad4m=http://127.0.0.1:12000&token=…` after the address. It is taken out of the address
+again. The page people sign in on is `dev.coasys.id` while coasys.id is not up; `VITE_CONNECT` sets
+another one when the page is built. It has to allow the address this page is served from. For a node without an identity: `#ad4m=http://127.0.0.1:12000&token=…` after the address. It is taken out of the address
 bar at once, and the page asks before it connects: whoever made the link chose the node.
 
 A source is called `<executor>/<uuid>`, and the executor itself `<executor>/node`, where the executor is its address: `127.0.0.1:12000`.

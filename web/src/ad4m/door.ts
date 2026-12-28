@@ -25,8 +25,10 @@ const NODE = 'node';
 const KEEP = 'ad4m';
 /** Which of the two was asked for, for a sign-in that left the page and comes back to it. */
 const ASKED = 'ad4m-asked';
-/** The page people sign in on. Set when the browser is built, never by an address: a link could name another. */
-const DOOR = (import.meta.env.VITE_CONNECT as string | undefined) ?? 'coasys.id';
+/** The page people sign in on: the test site for as long as coasys.id is not up. It has to know the address of this page. Set when the browser is built, never by an address: a link could name another. */
+const DOOR = (import.meta.env.VITE_CONNECT as string | undefined) ?? 'dev.coasys.id';
+/** After so long without an answer it is said what the other window may be waiting for. */
+const QUIET = 15_000;
 
 const may = (domain: string, can: string[]) => ({ with: { domain, pointers: ['*'] }, can });
 /** `expression` is for the pictures of people, which are files of a language. */
@@ -57,7 +59,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
           <button type="button" name="yes">Connect to it</button><button type="button" name="no">No</button>
         </div>
         <output role="status"></output>
-        <div class="end"><button type="button" name="renew" hidden>Stay connected</button><button type="button" name="leave" hidden>Disconnect</button><button name="shut">Close</button></div>
+        <div class="end"><button type="button" name="stop" hidden>Stop waiting</button><button type="button" name="renew" hidden>Stay connected</button><button type="button" name="leave" hidden>Disconnect</button><button name="shut">Close</button></div>
       </form>
     </dialog>`;
   const $ = <T extends HTMLElement>(q: string) => box.querySelector(q) as T;
@@ -138,8 +140,14 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     });
     sessionStorage.setItem(ASKED, kind);
     const client = mine.connect();
+    button('stop').hidden = false;
+    button('stop').onclick = () => void mine.disconnect();
+    // What the other window says can not be read from here. If it refuses this page nothing comes back.
+    const hint = setTimeout(() => say(`Still waiting for the window of ${DOOR}. If it says that it does not know this page (${location.origin}), then ${DOOR} has to allow that address first: close it, or stop waiting here.`), QUIET);
     void run('Waiting for the other window…', async () => {
-      await client;
+      await client.finally(() => (clearTimeout(hint), (button('stop').hidden = true))).catch((e: Error) => {
+        throw /cancelled/.test(e.message) ? new Error('Stopped. You are not signed in.') : /was closed/.test(e.message) ? new Error('The window was closed before you were signed in.') : /did not load/.test(e.message) ? new Error(`${DOOR} did not answer. Is it up, and does it allow this page (${location.origin})?`) : e;
+      });
       const done = await join(readAddress(mine.baseUrl), mine.token).catch(async (e) => {
         await mine.disconnect();
         throw e;

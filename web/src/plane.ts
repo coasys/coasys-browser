@@ -100,6 +100,8 @@ export interface World {
   scrolled?(id: string): number;
   /** The sheet the fields of a record stand on. */
   paper?(id: string): { x: number; y: number; w: number; h: number } | undefined;
+  /** Somebody is on the way to it: what it shows then is worked out now. */
+  heading?(id: string | undefined): void;
   /** Where things would go, while somebody thinks about it. */
   ghosts?(id: string): { child: string; from?: Link; to: Link }[];
   /** Somebody looked at a thing: it is not new any more. */
@@ -162,7 +164,7 @@ interface Frame {
   usedAt: number;
   back?: HTMLElement;
   faces?: string;
-  card?: { view: string; el: HTMLElement; content: Content };
+  card?: { view: string; el: HTMLElement; content: Content; /** Its kind and its name, on the one somebody is in. */ top?: HTMLElement };
   form?: string;
   /** How high it is drawn at rest. */
   high0?: number;
@@ -476,18 +478,21 @@ export class Plane {
       const at = this.place(path);
       if (path.length === this.path.length + 1) [at.x, at.y] = [Math.round(at.x), Math.round(at.y)];
       const depth = path.length - this.path.length;
-      const size = depth === 1 ? Math.round(this.d * at.s * rest) / this.d : 1;
+      // What stands beside the one somebody is in is drawn as it will be when one is out again: with its words at their size.
+      const beside = depth === 0 && path.length > 1 && key !== this.path.join('/') && path.slice(0, -1).join('/') === this.path.slice(0, -1).join('/');
+      const size = depth === 1 ? Math.round(this.d * at.s * rest) / this.d : beside ? Math.round(this.d * this.link(path[path.length - 2], path[path.length - 1]).d) / this.d : 1;
       if (f.x !== at.x || f.y !== at.y || f.s !== at.s || f.size !== size || !f.el.style.transform) {
         Object.assign(f, at, { size });
         f.el.style.transform = `translate(${at.x}px, ${at.y}px) scale(${at.s / size})`;
         f.el.style.setProperty('--d', size === 1 ? null : `${this.d * size}px`);
         f.el.style.setProperty('--size', size === 1 ? null : String(size));
-        const r = depth > 0 ? this.link(path[path.length - 2], path[path.length - 1]).r : undefined;
+        const r = depth > 0 || beside ? this.link(path[path.length - 2], path[path.length - 1]).r : undefined;
         f.el.style.setProperty('--r', r === undefined ? null : r.toFixed(4));
         // What there is room for: a kind, a name and more, or the name alone.
         const high = this.d * size * (r ?? 1);
         f.high0 = high;
-        const scale = depth > 0 ? this.link(path[path.length - 2], path[path.length - 1]).scale : undefined;
+        f.el.classList.toggle('sib', beside);
+        const scale = depth > 0 || beside ? this.link(path[path.length - 2], path[path.length - 1]).scale : undefined;
         f.el.style.setProperty('--scale', scale === undefined ? null : scale.toFixed(3));
         this.fits(f);
         this.face(f);
@@ -519,7 +524,7 @@ export class Plane {
   private nearer = 1;
   private fits(f: Frame): void {
     const [w, high] = [this.d * f.size * this.nearer, (f.high0 ?? 0) * this.nearer];
-    const room = f.path.length !== this.path.length + 1 || f.form !== 'card' ? '' : w < WORDS_FROM ? 'tiny' : high >= 96 ? '' : high >= 66 ? 'low' : 'bare';
+    const room = !(f.path.length === this.path.length + 1 || f.el.classList.contains('sib')) || f.form !== 'card' ? '' : w < WORDS_FROM ? 'tiny' : high >= 96 ? '' : high >= 66 ? 'low' : 'bare';
     if ((f.el.dataset.size ?? '') === room) return;
     if (room) f.el.dataset.size = room;
     else delete f.el.dataset.size;
@@ -586,6 +591,7 @@ export class Plane {
       dot.title = 'Pull it to another card to connect them';
       f.el.append(dot);
     }
+    if (f.card?.top) this.crown(f.card.top, label);
     if (f.back) this.behind(f);
     this.bud(f, label);
     const orb = label.look === 'ring' || label.look === 'closed' ? (label.picture ?? '') : undefined;
@@ -895,7 +901,32 @@ export class Plane {
     if (!this.moving) [tx, ty] = [Math.round(tx), Math.round(ty)];
     const transform = `translate(${tx}px, ${ty}px) scale(${k})`;
     (this.camera.effect as KeyframeEffect).setKeyframes([{ transform }, { transform }]);
+    this.veil();
     for (const f of this.listeners.camera) f();
+  }
+
+  /**
+   * The place one is in, and those it is in, have an orb or a circle of their own. It comes into the picture on the way out, as it
+   * gets smaller than the window, and goes the same way on the way in: never as a wall behind the things.
+   */
+  private veiled = new Set<HTMLElement>();
+  private veil(): void {
+    if (!this.moving) {
+      // Not before one is there: until then it is still that of the place one comes from.
+      setTimeout(() => {
+        if (this.moving) return;
+        for (const d of this.veiled) d.style.opacity = '';
+        this.veiled.clear();
+      }, 40);
+      return;
+    }
+    for (const f of this.frames.values()) {
+      if (f.form === 'card' || !(f.path.length <= this.path.length || f.el.classList.contains('bound'))) continue;
+      if (f.path.length <= this.path.length && f.path.join('/') !== this.path.slice(0, f.path.length).join('/')) continue;
+      const d = f.el.children[0] as HTMLElement;
+      d.style.opacity = String(Math.max(0, Math.min(1, (0.8 - f.s * this.cam.k) / 0.45)));
+      this.veiled.add(d);
+    }
   }
 
   // ---- states ----
@@ -961,17 +992,174 @@ export class Plane {
       f.card = undefined;
       f.el.toggleAttribute('data-card', Boolean(view));
       if (!view) continue;
-      const el = document.createElement('div');
-      el.className = 'face';
-      f.el.append(el);
-      f.card = { view, el, content: this.world.mountCard!(f.id, view, el) };
-      f.card.content.setLive(true);
+      f.card = this.dress(f, view, entered);
+      f.el.append(f.card.el);
       this.face(f);
       if (performance.now() - t0 > 6) {
         this.dealing = requestAnimationFrame(() => ((this.dealing = 0), this.deal()));
         return;
       }
     }
+  }
+  private dress(f: Frame, view: string, entered: boolean): NonNullable<Frame['card']> {
+    const el = document.createElement('div');
+    el.className = 'face';
+    let [into, top]: [HTMLElement, HTMLElement | undefined] = [el, undefined];
+    if (entered) {
+      [into, top] = [document.createElement('div'), document.createElement('div')];
+      into.className = 'in';
+      top.className = 'top';
+      this.crown(top, this.world.label(f.id));
+      el.append(top, into);
+    }
+    const content = this.world.mountCard!(f.id, view, into);
+    content.setLive(true);
+    return { view, el, content, ...(top ? { top } : {}) };
+  }
+  /** The kind, how far it is, and the name: the same on the small card, on the way, and on the one somebody is in. */
+  private crown(top: HTMLElement, label: Label): void {
+    const now = JSON.stringify([label.icon, label.word ?? label.kind, label.state, label.name]);
+    if (top.dataset.now === now) return;
+    top.dataset.now = now;
+    const [k, em, b] = [document.createElement('span'), document.createElement('em'), document.createElement('b')];
+    k.className = 'k';
+    em.textContent = label.word ?? label.kind ?? '';
+    k.append(icon(label.icon), em);
+    if (label.state) {
+      const st = document.createElement('span');
+      st.className = 'st';
+      st.textContent = label.state;
+      k.append(st);
+    }
+    b.textContent = label.name;
+    top.replaceChildren(k, b);
+  }
+
+  // ---- a card grows ----
+
+  /** On the way into a thing, or out of it: its card alone, between how it stands on the level and how it is when one is in it. */
+  private growth?: { step(e: number): void; end(): void };
+  /** Where the middle of a level is on the screen when it is at rest. */
+  private middleOf(id: string): [number, number] {
+    const e = this.opts.edges();
+    return [this.vw / 2 - (this.side(id) - this.left(id) + e.right - e.left) / 2, this.nav + (this.vh - this.nav) / 2 - (e.bottom - e.top) / 2];
+  }
+  private grow(path: string[]): void {
+    const out = path.length < this.path.length;
+    const long = out ? this.path : path;
+    const short = out ? path : this.path;
+    if (calm.matches || long.length !== short.length + 1 || long.slice(0, -1).join('/') !== short.join('/')) return;
+    const id = long[long.length - 1];
+    const f = this.frames.get(long.join('/'));
+    if (!f || f.form !== 'card' || this.world.hasContent(id)) return;
+    const view = this.world.card?.(id, this.d, true);
+    const paper = view ? undefined : this.world.paper?.(id);
+    if (!view && !paper) return;
+    const host = this.host.getBoundingClientRect();
+    const label = this.world.label(id);
+    const l = this.link(short[short.length - 1], id);
+    const [mx, my] = this.middleOf(short[short.length - 1]);
+    // How it stands on the level: as it is on the screen now, or as it will be when one is there.
+    const disc = f.el.querySelector('.disc')!.getBoundingClientRect();
+    const w = l.d * this.d;
+    const small = out ? { x: mx + l.x * this.d - w / 2, y: my + l.y * this.d - (w * (l.r ?? 0.5)) / 2, w, h: w * (l.r ?? 0.5) } : { x: disc.x - host.x, y: disc.y - host.y, w: disc.width, h: disc.height };
+    const el = document.createElement('div');
+    el.className = 'growing';
+    el.dataset.tint = tintOf(label.hue);
+    const top = document.createElement('div');
+    top.className = 'top';
+    this.crown(top, label);
+    const body = document.createElement('div');
+    body.className = 'body';
+    el.append(top, body);
+    const [cx, cy] = this.middleOf(id);
+    let card: Frame['card'];
+    let big: { x: number; y: number; w: number; h: number };
+    if (view) {
+      const W = Math.min(LARGE, this.w - 32);
+      const had = out && f.card?.top ? f.card : undefined;
+      if (had) {
+        const r = had.el.getBoundingClientRect();
+        big = { x: r.x - host.x, y: r.y - host.y, w: r.width, h: r.height };
+        const copy = had.el.querySelector('.in')!.cloneNode(true) as HTMLElement;
+        copy.style.width = `${had.el.querySelector<HTMLElement>('.in')!.offsetWidth}px`;
+        body.append(copy);
+        this.host.append(el);
+      } else {
+        // The one that will be there is made now, and measured. It is lent to the growing one until one has arrived.
+        card = this.dress(f, view, true);
+        const box = card.el;
+        box.classList.add('trying');
+        box.style.width = `${W}px`;
+        this.host.append(box);
+        const h = Math.max(240, Math.min(this.h - 150, box.offsetHeight));
+        big = { x: cx - W / 2, y: cy - h / 2, w: W, h };
+        const into = box.querySelector<HTMLElement>('.in')!;
+        into.style.width = `${into.offsetWidth}px`;
+        box.remove();
+        box.classList.remove('trying');
+        body.append(into);
+        this.host.append(el);
+      }
+    } else {
+      big = { x: cx + (paper!.x - paper!.w / 2) * this.d, y: cy + (paper!.y - paper!.h / 2) * this.d, w: paper!.w * this.d, h: paper!.h * this.d };
+      // Its fields where they will be.
+      for (const k of this.world.links(id)) {
+        const it = this.world.label(k.child);
+        if (it.form !== 'field') continue;
+        const line = document.createElement('div');
+        line.className = 'line-of';
+        if (it.tone) line.dataset.tone = it.tone;
+        const [kind, value] = [document.createElement('span'), document.createElement('b')];
+        kind.className = 'k';
+        kind.textContent = it.tone === 'empty' ? '' : (it.kind ?? '');
+        value.textContent = it.name;
+        line.append(kind, value);
+        const [kw, kh] = [k.d * this.d, k.d * (k.r ?? 0.14) * this.d];
+        line.style.cssText = `left:${cx + k.x * this.d - kw / 2 - big.x}px;top:${cy + k.y * this.d - kh / 2 - big.y}px;width:${kw}px;height:${kh}px`;
+        body.append(line);
+      }
+      this.host.append(el);
+    }
+    // What the small card has at its foot goes as the fields come.
+    const foot = document.createElement('div');
+    foot.className = 'foot';
+    for (const part of [...f.el.querySelectorAll(':scope > .cap > .m, :scope > .face:not(:has(.top))')]) foot.append(part.cloneNode(true));
+    el.append(foot);
+    f.el.classList.add('grows');
+    const type = Math.max(11, 15 * (l.scale ?? 1));
+    const mix = (a: number, b: number, e: number) => a + (b - a) * e;
+    const step = (e0: number) => {
+      const e = out ? 1 - e0 : e0;
+      el.style.transform = `translate(${mix(small.x, big.x, e)}px, ${mix(small.y, big.y, e)}px)`;
+      el.style.width = `${mix(small.w, big.w, e)}px`;
+      el.style.height = `${mix(small.h, big.h, e)}px`;
+      el.style.setProperty('--pad', `${mix(10, 18, e)}px ${mix(13, 22, e)}px`);
+      el.style.setProperty('--type', `${mix(type, 20, e)}px`);
+      body.style.opacity = String(Math.max(0, Math.min(1, (e - 0.35) / 0.5)));
+      foot.style.opacity = String(Math.max(0, 1 - e / 0.3));
+    };
+    step(0);
+    this.growth = { step, end: () => {
+      this.growth = undefined;
+      f.el.classList.remove('grows');
+      if (card) {
+        const into = body.querySelector<HTMLElement>('.in')!;
+        into.style.width = '';
+        card.el.append(into);
+        // It was made for a way that ended elsewhere.
+        if (this.frames.get(long.join('/')) !== f || this.path.join('/') !== long.join('/')) card.content.dispose();
+        else {
+          f.card?.content.dispose();
+          f.card?.el.remove();
+          f.card = card;
+          f.el.toggleAttribute('data-card', true);
+          f.el.append(card.el);
+          this.face(f);
+        }
+      }
+      el.remove();
+    } };
   }
   /** As big as its card is laid out. */
   private face(f: Frame): void {
@@ -1109,15 +1297,28 @@ export class Plane {
     const to = path[path.length - 1];
     // Where it is now. The data may put it elsewhere while the camera is on its way to here.
     const at = this.place(path);
+    this.growth?.end();
+    this.world.heading?.(to);
     for (const fn of this.listeners.bound) fn(path);
     this.away = undefined;
+    // Only what stands on the level one flies to, or on the one one leaves, is in the picture: never what is around both.
+    const there = `${path.join('/')}/`;
+    for (const [key, f] of this.frames) f.el.classList.toggle('offstage', f.el.classList.contains('aside') && !key.startsWith(there));
+    this.el.classList.toggle('outward', path.length < this.path.length);
+    this.grow(path);
+    const grown = Boolean(this.growth);
     // The view one flies to is seen on the way.
     this.frames.get(path.join('/'))?.el.classList.add('bound');
     this.frames.get(this.path.join('/'))?.el.classList.add('bound');
     return new Promise((resolve) => {
       this.fly(this.fit(path), from, to, () => {
         for (const f of this.frames.values()) f.el.classList.remove('bound');
+        this.el.classList.toggle('grown', grown);
         this.reroot(path, at);
+        this.growth?.end();
+        for (const f of this.frames.values()) f.el.classList.remove('offstage');
+        this.world.heading?.(undefined);
+        setTimeout(() => !this.moving && this.el.classList.remove('grown', 'outward'), 320);
         resolve();
       });
     });
@@ -1178,6 +1379,7 @@ export class Plane {
       this.cam = { x: a.from.x + (a.to.x - a.from.x) * q, y: a.from.y + (a.to.y - a.from.y) * q, k };
       if (p === 1) this.cam = { ...a.to };
       this.write();
+      this.growth?.step(e);
       if (p === 1) {
         this.anim = undefined;
         this.endMotion();
@@ -1195,6 +1397,7 @@ export class Plane {
 
   private endMotion(): void {
     this.setMoving(false);
+    this.veil();
     performance.mark('zoom-end');
     const m = this.motion;
     this.motion = undefined;

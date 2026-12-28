@@ -382,6 +382,8 @@ const greet = (): void => {
   hello.replaceChildren(el('b', '', world.label(plane.current).name), el('span', 'say', it.text), got);
   hello.hidden = false;
 };
+// A letter alone is no name: a finger has nothing to rest with, so a press says it.
+stage.addEventListener('click', (e) => { const d = e.target instanceof Element && e.target.closest<HTMLElement>('.faces .dot'); if (d && d.title) say(d.title); });
 world.press = (path) => { plane.chosen = path[path.length - 1]; world.touch(plane.chosen); return hands.press(path); };
 world.onGone = (id) => void (plane.current === id && plane.out());
 world.onRefused = (id, values, params) => hands.keep(id, values, params);

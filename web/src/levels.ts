@@ -244,6 +244,12 @@ export class Levels {
   get narrow(): boolean {
     return this.field.w * this.field.px < 640;
   }
+  /** Where somebody is on the way to: what it holds is asked for, as if they were there. */
+  private ahead?: string;
+  heading(id: string | undefined): void {
+    if (id && !this.path.includes(id)) this.cache.delete(id);
+    this.ahead = id;
+  }
   /** Somebody is here. A space asks its executor for nothing before that: level 0 may hold a hundred. */
   arrived(path: string[]): void {
     // Who comes in finds each level as everybody does. What came while one looked had taken the next free place.
@@ -843,7 +849,7 @@ export class Levels {
       // What can be tied to it is a group inside it. One that is a list of its own is among the fields.
       for (const a of acts) if (a.kind === 'add' && !params.some((p) => p.name === a.field)) ids.push(to(a.into));
       // And what belongs to it by what its kind says is followed, also for who may only read. Asked when one is here.
-      if (this.path.includes(id)) for (const f of this.kindAt(source, t)?.arrange.follow ?? []) {
+      if (this.path.includes(id) || this.ahead === id) for (const f of this.kindAt(source, t)?.arrange.follow ?? []) {
         const into = tiedTo(f.rel, address);
         if (Number(part(this.port.open(source, into, page(0, 1)) ?? HEAD, 'COUNT')?.[1] ?? 0)) ids.push(to(into));
       }

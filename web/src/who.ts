@@ -23,7 +23,8 @@ export function peopleIn(tree: Tree | null, me?: string): Person[] {
     if (!did || did === me) continue;
     const had = all.get(did);
     if (had?.call) continue;
-    const point = part(w, 'POINT');
+    // What they point at, or else what they look at.
+    const point = part(w, 'POINT') ?? part(w, 'ON');
     all.set(did, {
       did, call: Boolean(part(w, 'CALL')),
       path: (part(w, 'PATH')?.[3] ?? []).map((v) => String(v[1] ?? '')),

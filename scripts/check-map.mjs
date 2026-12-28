@@ -16,15 +16,15 @@ const at = (i) => `2026-01-${String(1 + (i % 28)).padStart(2, '0')}T${String(Mat
 /** `plants` in beds, beds in gardens, and some gardens in gardens. */
 const plots = (name, plants, more = '') => {
   const [gardens, beds] = [9, Math.round(plants / 11)];
-  const run = (i, n = '') => `RUN ( FLOW Growing${n}, STATE "${STATES[(i * 7) % 4]}"${(i * 7) % 4 === 2 && i % 3 === 0 ? ', VOTE ( TO ripe, BY did:x:a )' : ''} )`;
+  const run = (i, n = '') => `RUN ( FLOW ${n || 'Growing'}, STATE "${STATES[(i * 7) % 4]}"${(i * 7) % 4 === 2 && i % 3 === 0 ? ', VOTE ( TO ripe, BY did:x:a )' : ''} )`;
   return `NEIGHBOURHOOD ${name}
   NAME "Plots"
   ADDRESS "neighbourhood://${name}"
   DNA
     MAY ( VALUE create, VALUE edit, VALUE place )
-${kind('Garden', 'lies_in', 'Garden', 150)}${kind('Bed', 'plot', 'Garden', 45)}${kind('Plant', 'grows_in', 'Bed', 296)}${flow('Growing', 'Plant')}${flow('GrowingB', 'Garden')}  GROUP
+${kind('Garden', 'lies_in', 'Garden', 150)}${kind('Bed', 'plot', 'Garden', 45)}${kind('Plant', 'grows_in', 'Bed', 296)}${flow('Growing', 'Plant')}${flow('Making', 'Garden')}  GROUP
     OF Garden
-${many(gardens, (i) => `    RECORD g${i} ( title "The garden of number ${i}"${i > 6 ? ', lies_in <g1>' : ''}, AT ${at(i)}, ${run(i + 2, 'B')} )`)}
+${many(gardens, (i) => `    RECORD g${i} ( title "The garden of number ${i}"${i > 6 ? ', lies_in <g1>' : ''}, AT ${at(i)}, ${run(i + 2, 'Making')} )`)}
   GROUP
     OF Bed
 ${many(beds, (i) => `    RECORD b${i} ( title "Bed ${i} with old roses", plot <g${i % 7 ? (i * i + i) % gardens : 1}>, AT ${at(i)} )`)}
@@ -42,7 +42,7 @@ for (const [name, plants, width, height] of [['some', 600, 1440, 900], ['small',
   await p.go(`${name}|`, L);
   const count = await page.evaluate((L) => { const { world, plane } = window.browser; const t = performance.now(); plane.ease(() => world.setArrange(L, { MODE: 'map' })); return { ms: Math.round(performance.now() - t) }; }, L);
   await p.settle(700);
-  const see = () => page.evaluate((L) => { const { world, plane } = window.browser; const m = world.map(L); return m && { n: m.things.length, x: [...m.x], y: [...m.y], r: [...m.r], ids: m.things.map((t) => t.id), below: [...m.below], unit: m.unit, seen: plane.seen(plane.currentPath), span: plane.span, middle: m.middle, frames: document.querySelectorAll('.frame.near').length, cards: document.querySelectorAll('.map-near button').length }; }, L);
+  const see = () => page.evaluate((L) => { const { world, plane } = window.browser; const m = world.map(L); return m && { n: m.things.length, x: [...m.x], y: [...m.y], r: [...m.r], ids: m.things.map((t) => t.id), below: [...m.below], seen: plane.seen(plane.currentPath), span: plane.span, middle: m.middle, frames: document.querySelectorAll('.frame.near').length, cards: document.querySelectorAll('.map-near button').length }; }, L);
   const m = await see();
   const all = plants + Math.round(plants / 11) + 9;
   ok(`${name}: everything is on the map, ${all} things, and none of them is a piece of the page from far (${count.ms} ms)`, m?.n === all && m.frames === 0 && m.cards < 12, [m?.n, m?.frames, m?.cards]);
@@ -51,25 +51,25 @@ for (const [name, plants, width, height] of [['some', 600, 1440, 900], ['small',
   let out = 0;
   const f = await page.evaluate(() => { const { field } = window.browser.world; return [field.w, field.h]; });
   const cell = new Map();
-  const size = (i) => (m.below[i] ? m.r[i] : m.unit * 2.6);
+  const size = (i) => m.r[i];
   const big = Math.max(...m.r);
   m.x.forEach((x, i) => { const [a, b] = [Math.floor(x / big / 2), Math.floor(m.y[i] / big / 2)]; for (let u = a - 1; u <= a + 1; u++) for (let v = b - 1; v <= b + 1; v++) for (const j of cell.get(`${u} ${v}`) ?? []) if (Math.hypot(x - m.x[j], m.y[i] - m.y[j]) < size(i) + size(j) - 1e-9) on++; const k = `${a} ${b}`; cell.set(k, [...(cell.get(k) ?? []), i]); if (Math.abs(x) > f[0] / 2 || Math.abs(m.y[i]) > f[1] / 2) out++; });
   ok(`${name}: none lies on another one, and all are in the free part of the window`, !on && !out, [on, out]);
 
   // ---- near, by the wheel, at the pace of the screen ----
-  const spot = (id) => page.evaluate(([L, id]) => { const { world, plane } = window.browser; const m = world.map(L); const i = m.at.get(id); const s = plane.seen(plane.currentPath); const S = plane.span * s.k; return { x: s.x + m.x[i] * S, y: s.y + m.y[i] * S, r: m.r[i] * S, slot: m.unit * 7.6 * S }; }, [L, id]);
   const plant = `${name}|p7`;
+  // Where a thing is on the screen, on the map one is at: the middle of all that hangs on it.
+  const seen = (id) => page.evaluate((id) => { const { world, plane } = window.browser; const m = world.map(plane.current); const i = m?.at.get(id); if (i === undefined) return null; const s = plane.seen(plane.currentPath); const S = plane.span * s.k; const e = m.below[i] ? [m.cx[i], m.cy[i]] : [m.x[i], m.y[i]]; return [s.x + e[0] * S, s.y + e[1] * S]; }, id);
+  const wheel = async (id, until, d = -120, rest = 0) => { let k = 0; for (; k < 90 && !(await until()); k++) { const q = id ? await seen(id) : [width / 2, height / 2]; if (!q) break; await page.mouse.move(Math.max(10, Math.min(width - 10, q[0])), Math.max(70, Math.min(height - 10, q[1]))); await page.mouse.wheel(0, d); await page.waitForTimeout(40); if (k % 5 === 4) await p.settle(rest || 200); } await p.settle(600); return k; };
+  const isCard = (id) => page.evaluate((id) => { const e = document.querySelector(`.map-near [data-id="${id}"]`); return Boolean(e && !e.style.opacity); }, id);
   await page.evaluate(COUNT);
-  for (let i = 0; i < 60; i++) { const q = await spot(plant); if (q.slot > 150) break; await page.mouse.move(q.x, q.y); await page.mouse.wheel(0, -120); await page.waitForTimeout(45); }
-  await p.settle(500);
+  const turns = await wheel(plant, () => isCard(plant));
   const inn = await page.evaluate(() => window.stopCount());
   const card = await page.evaluate((id) => { const e = document.querySelector(`.map-near [data-id="${id}"]`); const r = e?.getBoundingClientRect(); return e && { text: e.innerText.replace(/\s+/g, ' '), w: Math.round(r.width), size: parseFloat(getComputedStyle(e.querySelector('b')).fontSize) }; }, plant);
-  ok(`${name}: near by a point is a card that can be read, on the same level`, card && /Plant 7/.test(card.text) && card.size >= 11 && (await p.at()) === L, card);
+  ok(`${name}: near by a point is a card that can be read (${turns} turns of the wheel)`, card && /Plant 7/.test(card.text) && card.size >= 11, [card, await p.at()]);
   await p.shot('cards');
-  await page.mouse.move(width / 2, height / 2);
   await page.evaluate(COUNT);
-  for (let i = 0; i < 60; i++) { if ((await page.evaluate(() => window.browser.plane.seen(window.browser.plane.currentPath).k)) < 1.2) break; await page.mouse.wheel(0, 120); await page.waitForTimeout(45); }
-  await p.settle(400);
+  await wheel('', async () => (await p.at()) === L && (await page.evaluate(() => window.browser.plane.seen(window.browser.plane.currentPath).k)) < 1.2, 120);
   const back = await page.evaluate(() => window.stopCount());
   const took = await page.evaluate(() => { const t = [...window.browser.map.took].sort((a, b) => a - b); return { mid: +t[t.length >> 1].toFixed(1), p95: +t[Math.floor(t.length * 0.95)].toFixed(1), max: +t.at(-1).toFixed(1) }; });
   ok(`${name}: going near and back at 60 pictures a second`, [inn, back].every((c) => c.n > 60 && c.mid < 17.5 && c.p95 < 18 && c.late <= c.n * 0.02), { inn, back, took });
@@ -89,21 +89,47 @@ for (const [name, plants, width, height] of [['some', 600, 1440, 900], ['small',
 
   // ---- in, and out ----
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(330);
   await p.shot('crossing');
   await p.settle(700);
-  ok(`${name}: Enter goes through it into the level that is in it`, (await p.at()) === chosen && (await page.locator('.map-near').isHidden()) && (await page.evaluate(() => document.querySelectorAll('.frame.near').length)) > 0, await p.at());
+  const inside = () => page.evaluate((id) => { const { world, plane } = window.browser; const m = world.map(plane.current); const t = document.querySelector('.map-near [data-title]')?.getBoundingClientRect(); return { at: plane.current, n: m?.things.length, first: m?.things[0].id, title: t && [Math.round(t.x + t.width / 2 - innerWidth / 2), Math.round(t.y + t.height / 2 - innerHeight / 2)], up: document.querySelector('.map-doors .up')?.textContent, ways: document.querySelectorAll('.map-doors .way').length, below: world.map(plane.currentPath.find((x) => x.endsWith('|Garden')))?.below[world.map(plane.currentPath.find((x) => x.endsWith('|Garden')))?.at.get(plane.current)] }; });
+  const one = await inside();
+  ok(`${name}: Enter goes into it, and in there is a map of what hangs on it, with the thing itself in the middle`, one.at === chosen && one.first === chosen && one.n === one.below + 1 && one.title && Math.abs(one.title[0]) < 90 && Math.abs(one.title[1]) < 90, one);
+  ok(`${name}: the way out says where it leads`, /^out to /i.test(one.up ?? ''), one.up);
   await p.shot('inside');
   await page.keyboard.press('Escape');
   await p.settle(700);
   const now = await see();
   ok(`${name}: and Esc out again: everything stands where it stood`, (await p.at()) === L && now.x.every((x, i) => Math.abs(x - m.x[i]) < 1e-9), await p.at());
-  // Only the body itself is the way in: what hangs on it stands outside of it and can be reached before.
+
+  // ---- by the wheel: into the circle round a garden, in there into one round a bed, and by a plant into what is in it ----
   const g = `${name}|g1`;
-  let steps = 0;
-  for (; steps < 60 && (await p.at()) === L; steps++) { const q = await spot(g); await page.mouse.move(Math.max(10, Math.min(width - 10, q.x)), Math.max(70, Math.min(height - 10, q.y))); await page.mouse.wheel(0, -120); await page.waitForTimeout(40); if (steps % 4 === 3) await p.settle(250); }
-  await p.settle(700);
-  ok(`${name}: the wheel goes in too, when a body fills the window`, (await p.at()) === g, [steps, await p.at()]);
+  await page.evaluate(COUNT);
+  const steps = await wheel(g, async () => (await p.at()) === g);
+  const cross = await page.evaluate(() => window.stopCount());
+  ok(`${name}: the wheel goes in too, when all that hangs on it fills the window, at 60 pictures a second`, (await p.at()) === g && cross.mid < 17.5 && cross.p95 < 18 && cross.late <= Math.max(3, cross.n * 0.02), [steps, await p.at(), cross]);
+  console.log(`     crossing: ${JSON.stringify(cross)}`);
+  const bed = await page.evaluate(() => { const { world, plane } = window.browser; const m = world.map(plane.current); return m.things[m.kids[0].find((k) => m.below[k])].id; });
+  await wheel(bed, async () => (await p.at()) === bed);
+  const two = await inside();
+  ok(`${name}: and deeper: a bed in a garden is a map again`, two.at === bed && two.first === bed && two.n === two.below + 1, two);
+  await p.shot('deeper');
+  const cards = await page.evaluate(() => [...document.querySelectorAll('.map-near .map-card')].map((e) => { const b = e.querySelector('b'); const r = b.getBoundingClientRect(); const o = e.getBoundingClientRect(); const cover = [...document.querySelectorAll('.rail, .map-legend, .tray .kinds, .dock')].map((x) => x.getBoundingClientRect()).filter((x) => x.width); return { cut: r.bottom > o.bottom + 1 || r.y < o.y - 1, whole: b.scrollHeight <= b.clientHeight + 1, under: cover.some((c) => o.x < c.right && o.right > c.x && o.y < c.bottom && o.bottom > c.y) }; }));
+  ok(`${name}: its plants are cards with their whole titles, and none lies under anything`, cards.length > 3 && cards.every((c) => !c.cut && c.whole && !c.under), cards);
+  const leaf = await page.evaluate(() => { const m = window.browser.world.map(window.browser.plane.current); return m.things[m.kids[0][0]].id; });
+  await page.locator(`.map-near [data-id="${leaf}"]`).dblclick();
+  await p.settle(800);
+  ok(`${name}: a thing with nothing on it opens as it always did`, (await p.at()) === leaf && (await page.evaluate(() => document.querySelectorAll('.frame.near').length)) > 0 && (await page.locator('.map-near').isHidden()), await p.at());
+  for (const to of [bed, g, L]) { await page.keyboard.press('Escape'); await p.settle(700); ok(`${name}: Esc is back at ${to.split('|')[1]}`, (await p.at()) === to, await p.at()); }
+
+  // ---- what the colours say ----
+  const words = () => page.evaluate(() => [...document.querySelectorAll('.map-legend .row span')].map((e) => e.textContent));
+  const shared = await words();
+  await page.locator('.map-legend .own button', { hasText: 'Growing' }).first().click();
+  await page.waitForTimeout(150);
+  const own = await words();
+  ok(`${name}: the legend says the words every flow shares, and those of one when it is pressed`, ['not begun', 'on the way', 'waits for a yes', 'complete', 'no flow'].every((w) => shared.includes(w)) && ['bare', 'sown', 'coming up', 'ripe'].every((w) => own.includes(w)), [shared, own]);
+  await page.locator('.map-legend .own button', { hasText: 'flows' }).click();
   await p.go(`${name}|`, L);
   await page.evaluate(([L, k]) => { const { world } = window.browser; const b = world.board(L); b.set({ ...b.sift, text: k }); }, [L, 'number 3']);
   await page.waitForTimeout(200);

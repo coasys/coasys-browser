@@ -244,7 +244,7 @@ export class Plane {
   private h = 0;
   private d = 0;
   private raf = 0;
-  private anim?: { t0: number; from: { x: number; y: number; k: number }; to: { x: number; y: number; k: number }; ms: number; done: () => void };
+  private anim?: { t0: number; from: { x: number; y: number; k: number }; to: { x: number; y: number; k: number }; ms: number; done: () => void; /** To another level, and not only to make room on this one. */ way?: string[] };
   private wheel = { dk: 1, dx: 0, dy: 0, x: 0, y: 0, idle: 0 as unknown as ReturnType<typeof setTimeout>, on: false };
   private mountQueue: string[] = [];
   private mountTimer = 0;
@@ -322,6 +322,14 @@ export class Plane {
   }
   get moving(): boolean {
     return Boolean(this.anim) || this.wheel.on;
+  }
+  /** The level the camera flies to, for as long as it does: a flight that was cut off leads nowhere. */
+  get bound(): string[] | undefined {
+    return this.anim?.way;
+  }
+  /** One may come to another level by this. When a level only makes room for something beside it, one does not. */
+  get between(): boolean {
+    return Boolean(this.bound) || this.wheel.on;
   }
   counts(): Record<FrameState, number> {
     const n = { label: 0, preview: 0, live: 0 };
@@ -418,7 +426,13 @@ export class Plane {
     if (!box.width || !box.height) return;
     const side = this.side() + this.left();
     // The observer calls once at the start too: nothing changed then, and a flight must not end by it.
-    if (box.width === this.vw && box.height === this.vh && this.sides() === this.aside) return;
+    const same = () => box.width === this.vw && box.height === this.vh && this.sides() === this.aside;
+    if (same()) return;
+    // A flight ends where it was going, and is not dropped on the way: then one would be nowhere, and the plane would go on as if it moved.
+    if (this.anim) {
+      this.land(this.anim);
+      if (same()) return;
+    }
     this.vw = box.width;
     this.vh = box.height;
     this.aside = this.sides();
@@ -436,7 +450,7 @@ export class Plane {
     this.el.style.setProperty('--w', `${this.w}px`);
     this.el.style.setProperty('--high', `${this.h}px`);
     this.el.style.setProperty('--d', `${this.d}px`);
-    this.anim = undefined;
+    if (this.anim) (this.anim = undefined), this.endMotion();
     this.away = undefined;
     this.layout();
     this.cam = this.fit(this.path);
@@ -1039,10 +1053,10 @@ export class Plane {
    */
   private veiled = new Set<HTMLElement>();
   private veil(): void {
-    if (!this.moving) {
+    if (!this.between) {
       // Not before one is there: until then it is still that of the place one comes from.
       setTimeout(() => {
-        if (this.moving) return;
+        if (this.between) return;
         for (const d of this.veiled) d.style.opacity = '';
         this.veiled.clear();
       }, 40);
@@ -1377,7 +1391,9 @@ export class Plane {
       }
       const now = { ...this.cam };
       this.cam = was;
-      return this.fly(now, this.current, this.current, undefined, ASIDE_MS);
+      this.fly(now, this.current, this.current, undefined, ASIDE_MS);
+      // Measured, it was drawn where it goes to: until the flight begins it is still where it was.
+      return this.write();
     }
     // Where somebody looks is theirs, whatever comes meanwhile.
     if (this.away) return;
@@ -1433,6 +1449,7 @@ export class Plane {
     const to = path[path.length - 1];
     // Where it is now. The data may put it elsewhere while the camera is on its way to here.
     const at = this.place(path);
+    this.cut();
     this.growth?.end();
     this.stages.delete(to);
     this.world.heading?.(to);
@@ -1457,8 +1474,17 @@ export class Plane {
         this.world.heading?.(undefined);
         setTimeout(() => !this.moving && this.el.classList.remove('grown', 'outward'), 320);
         resolve();
-      });
+      }, ENTER_MS, path);
     });
+  }
+  /** Somebody took the camera out of a flight to another level: nothing is on its way any more. */
+  private cut(): void {
+    if (!this.anim?.way) return;
+    this.anim.way = undefined;
+    this.growth?.end();
+    for (const f of this.frames.values()) f.el.classList.remove('bound', 'offstage');
+    this.el.classList.remove('outward');
+    this.world.heading?.(undefined);
   }
 
   private reroot(path: string[], at: { x: number; y: number; s: number }): void {
@@ -1481,13 +1507,16 @@ export class Plane {
     this.plan();
   }
 
-  private fly(to: { x: number; y: number; k: number }, fromId: string, toId: string, done?: () => void, ms = ENTER_MS): void {
+  private fly(to: { x: number; y: number; k: number }, fromId: string, toId: string, done?: () => void, ms = ENTER_MS, way?: string[]): void {
+    this.cut();
     clearTimeout(this.mountTimer);
     this.motion ??= { from: fromId, to: toId, frames: [], last: 0 };
     this.motion.to = toId;
     performance.mark('zoom-start');
     this.setMoving(true);
-    this.anim = { t0: 0, from: { ...this.cam }, to, ms: calm.matches ? 1 : ms, done: done ?? (() => this.plan()) };
+    this.anim = { t0: 0, from: { ...this.cam }, to, ms: calm.matches ? 1 : ms, done: done ?? (() => this.plan()), way };
+    // One stays where one is: then what is around it is as little in the picture as at rest (`plane.css`).
+    this.el.classList.toggle('staying', !way);
     this.kick();
   }
 
@@ -1517,18 +1546,23 @@ export class Plane {
       if (p === 1) this.cam = { ...a.to };
       this.write();
       this.growth?.step(e);
-      if (p === 1) {
-        this.anim = undefined;
-        this.endMotion();
-        a.done();
-      }
+      if (p === 1) this.land(a);
     }
     if (this.moving) this.kick();
   };
 
+  /** The end of a flight, also before its time. */
+  private land(a: NonNullable<Plane['anim']>): void {
+    this.cam = { ...a.to };
+    this.anim = undefined;
+    this.endMotion();
+    a.done();
+  }
+
   private setMoving(on: boolean): void {
     if (this.el.classList.contains('moving') === on) return;
     this.el.classList.toggle('moving', on);
+    if (!on) this.el.classList.remove('staying');
     for (const fn of this.listeners.moving) fn(on);
   }
 
@@ -1575,7 +1609,9 @@ export class Plane {
     this.wheel.dk *= Math.exp(-Math.max(-150, Math.min(150, e.deltaY * unit)) * (pinch && Math.abs(e.deltaY) < 40 ? 0.01 : 0.0022));
     if (!this.wheel.on) {
       this.wheel.on = true;
+      this.cut();
       this.anim = undefined;
+      this.el.classList.remove('staying');
       clearTimeout(this.mountTimer);
       this.setMoving(true);
       this.motion = { from: this.current, to: 'wheel', frames: [], last: 0 };

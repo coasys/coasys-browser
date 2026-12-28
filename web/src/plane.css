@@ -42,7 +42,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
    `:where`, so that the list weighs no more than the star did.
    Not quite nothing: what is not drawn at all is let go by the graphics card, and has to be painted again on the way out, seven
    times as big. That cost up to 100 ms (`scripts/measure.mjs`, group of 400: 30 of 504 frames, and none this way). */
-.plane:not(.moving) > .frame.current > :is(.disc, .cap, .faces, .kids, .fold, .turn), .plane:not(.moving) > .frame.aside > :where(.disc, .cap, .orb, .under-it, .faces, .kids, .fold, .turn, .tie-dot, .face, .back, .rect, .edit) { opacity: 0.0005; pointer-events: none; }
+:is(.plane:not(.moving), .plane.staying) > .frame.current > :is(.disc, .cap, .faces, .kids, .fold, .turn), :is(.plane:not(.moving), .plane.staying) > .frame.aside > :where(.disc, .cap, .orb, .under-it, .faces, .kids, .fold, .turn, .tie-dot, .face, .back, .rect, .edit) { opacity: 0.0005; pointer-events: none; }
 
 .frame.huge { visibility: hidden; }
 .frame.offstage > * { opacity: 0.0005 !important; }

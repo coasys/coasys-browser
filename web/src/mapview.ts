@@ -46,8 +46,6 @@ export class MapView {
   private h = 0;
   private colours?: Colours;
   private level?: { path: string[]; map: Drawing };
-  /** The way the camera is on. */
-  private bound?: string[];
   private hover = -1;
   private due = 0;
   /** Of each thing on the screen: where, how big, the circle round all that hangs on it, and how much of it is still there. */
@@ -93,8 +91,8 @@ export class MapView {
     this.size();
     plane.listeners.camera.add(() => this.draw());
     plane.listeners.drawn.add(() => this.soon());
-    plane.listeners.path.add(() => { this.bound = undefined; this.words_ = this.lit = undefined; if (this.on) this.world.board(this.plane.current).heard.add(this.again); this.draw(); });
-    plane.listeners.bound.add((path) => { this.bound = path; this.tip.hidden = true; });
+    plane.listeners.path.add(() => { this.words_ = this.lit = undefined; if (this.on) this.world.board(this.plane.current).heard.add(this.again); this.draw(); });
+    plane.listeners.bound.add(() => { this.tip.hidden = true; });
     plane.listeners.moving.add((on) => { if (!on) this.soon(); });
     host.addEventListener('pointermove', this.move);
     host.addEventListener('pointerleave', () => { this.hover = -1; this.tip.hidden = true; });
@@ -155,7 +153,7 @@ export class MapView {
   /** The map one is in, or goes to, or has just left: the deepest one on the way. While one goes from one into another it is the outer. */
   private find(): { path: string[]; map: Drawing } | undefined {
     const now = this.plane.currentPath;
-    const to = this.plane.moving ? this.bound : undefined;
+    const to = this.plane.bound;
     const [short, long] = !to || to.length >= now.length ? [now, to ?? now] : [to, now];
     if (long.length > short.length && long.slice(0, short.length).join('/') === short.join('/')) { const map = this.world.map(short.at(-1)!); if (map) return { path: short, map }; }
     for (const path of [now, ...(to ? [to] : [])]) for (let n = path.length; n > 1; n--) {
@@ -202,7 +200,7 @@ export class MapView {
     const { ctx } = this;
     const it = this.find();
     const here = Boolean(it && it.path.at(-1) === this.plane.current);
-    if (!it || (!here && !this.plane.moving)) {
+    if (!it || (!here && !this.plane.between)) {
       // The one who has just gone in sees the edge a moment longer, while the level comes.
       if (this.level) this.canvas.classList.add('gone'), (this.level = undefined), this.clear();
       this.cover(false);
@@ -223,10 +221,11 @@ export class MapView {
     const at = this.plane.seen(it.path);
     const S = this.plane.span * at.k;
     const now = this.plane.currentPath;
+    const bound = this.plane.bound;
     // On the way to it or away from it, as a level among others.
-    const whole = here && !(this.plane.moving && this.bound && this.bound.length < it.path.length) ? 1 : it.path.length > now.length || (this.bound && it.path.length > this.bound.length) ? (m.inside ? 1 : soft(0.35, 0.85, S / this.plane.span)) : 1;
+    const whole = here && !(bound && bound.length < it.path.length) ? 1 : it.path.length > now.length || (bound && it.path.length > bound.length) ? (m.inside ? 1 : soft(0.35, 0.85, S / this.plane.span)) : 1;
     // Which one is gone into, and how far; and what is in there, when that is a map.
-    const longer = now.length > it.path.length ? now : this.plane.moving && this.bound && this.bound.length > it.path.length ? this.bound : undefined;
+    const longer = now.length > it.path.length ? now : bound && bound.length > it.path.length ? bound : undefined;
     const into = longer && longer.slice(0, it.path.length).join('/') === it.path.join('/') ? (m.at.get(longer[it.path.length]!) ?? -1) : -1;
     const half = (this.world.short * this.world.field.px) / 2;
     const edge = into >= 0 ? this.world.edgeOf(m, into) : undefined;
@@ -234,8 +233,11 @@ export class MapView {
     const [ix, iy] = edge ? [at.x + edge[0] * S, at.y + edge[1] * S] : [0, 0];
     const deep = into >= 0 ? longer!.slice(0, it.path.length + 1) : undefined;
     const inner = deep && ke > 0 ? this.world.map(deep.at(-1)!) : undefined;
+    // What is around it comes into the picture on the way out, when the map is clearly smaller than it was, and then alone. How small it is
+    // by itself says nothing: beside a panel, or two, it rests at less than what is on the way out without one.
+    const leaves = here && bound !== undefined && bound.slice(0, it.path.length).join('/') !== it.path.join('/') && at.k <= Math.min(0.8, this.plane.rest * 0.83);
     // From one map into another the card the plane has for a thing is not in the picture either.
-    this.cover((here && at.k > 0.8 && ke === 0) || Boolean(deep && this.world.map(deep.at(-1)!)));
+    this.cover((here && !leaves && ke === 0) || Boolean(deep && this.world.map(deep.at(-1)!)));
     const away = 1 + 1.3 * ke;
     for (let i = 0; i < n; i++) {
       (sx[i] = at.x + m.x[i]! * S), (sy[i] = at.y + m.y[i]! * S), (sr[i] = m.r[i]! * S);

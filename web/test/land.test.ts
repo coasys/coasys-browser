@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { boxOf, fixed, free, held, lineAt, overlap, type Shore, shoreOf, sideOf, type Spot, spotAt, type Stay, step, settle, xy } from '../src/land';
+import { boxOf, fit, fixed, free, held, lineAt, overlap, type Shore, shoreOf, sideOf, type Spot, spotAt, type Stay, step, settle, xy } from '../src/land';
 
 const WINDOWS = { phone: { w: 390, h: 792 }, wide: { w: 1440, h: 840 }, big: { w: 2560, h: 1392 }, laptop: { w: 1280, h: 660 }, small: { w: 380, h: 448 } };
 /** `n` places, a fifth of them mine, some with a word about their state. */
@@ -73,4 +73,24 @@ test('nearer and farther never cross, and end', () => {
 
 test('in a small window both sides of the line are to be seen, and its buttons are clear of the filter', () => {
   for (const mine of [0, 1, 2]) { const s = shoreOf(WINDOWS.small, mine, 3); assert.ok(s.ground < s.view - 150, `${mine}: ${s.ground}`); assert.ok(fixed(s).join.top - (s.h - s.view) > 48); }
+});
+
+test('in another window nobody lies on another, and in the first one all is as it was chosen', () => {
+  const stays = some(12);
+  const first = land(WINDOWS.wide, stays);
+  const chosen = settle(first, stays, new Map());
+  assert.deepEqual([...fit(first, stays, chosen, new Map())].map(([i, f]) => [i, f.spot]).sort(), [...chosen].sort());
+  for (const w of [{ w: 1100, h: 580 }, { w: 700, h: 840 }, WINDOWS.phone, WINDOWS.small, WINDOWS.big]) {
+    const s = land(w, stays);
+    const now = fit(s, stays, chosen, new Map());
+    const boxes = stays.map((p) => ({ id: p.id, side: p.side, ...boxOf(s, now.get(p.id)!.spot) }));
+    for (const [i, a] of boxes.entries()) {
+      assert.ok(a.side === 'mine' ? a.top > lineAt(s, a.x) : a.bottom < lineAt(s, a.x) + 1, `${w.w}: ${a.id} is on its side`);
+      for (const b of boxes.slice(i + 1)) assert.ok(overlap(a, b) <= 14, `${w.w}: ${a.id} on ${b.id} by ${overlap(a, b)}`);
+    }
+    // One is moved: the others stay, also those that were put aside for this window.
+    const moved = new Map(chosen).set('p5', { u: 0.5, t: 0.9 });
+    const next = fit(s, stays, moved, now);
+    for (const p of stays) if (p.id !== 'p5') assert.deepEqual(next.get(p.id)!.spot, now.get(p.id)!.spot);
+  }
 });

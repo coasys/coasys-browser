@@ -10,6 +10,7 @@ import { injectDSInteropStyles } from '@we-src/dsInterop';
 
 import mark from './mark.svg?raw';
 import { addPort, engine, engineCosts, pokeAll, trust, hold, missingFunctions, mountView, open as openAt, refused, watch } from './engine';
+import { packIcons } from './icons';
 import { TemplateGraph, TreeCanvas, treeCost } from './graph';
 import { handWorld } from './hand';
 import { coded, EXAMPLES, split } from './levels';
@@ -56,6 +57,7 @@ const q = new URLSearchParams(location.search);
 const num = (name: string, fallback: number) => (q.has(name) ? Number(q.get(name)) : fallback);
 
 injectDSInteropStyles();
+packIcons();
 provide('TreeCanvas', TreeCanvas);
 provide('GraphView', TemplateGraph);
 
@@ -503,7 +505,7 @@ plane.listeners.path.add((path) => {
 const begin = (line: Rpc) => BEGINNINGS.map(({ from, label, icon, share, kinds: known }) => {
   const tree = JSON.parse(engine.tree(file(`data/${from}`))) as Tree;
   const kinds = known ?? (part(tree, 'DNA')?.[3] ?? []).filter((s) => s[0] === 'SHAPE').map((s) => textOf(s, 'LABEL') ?? textOf(s, 'NAME'));
-  return { key: from, label, icon, share, hue: Number(part(tree, 'COLOUR')?.[1] ?? 90), name: label, whatFor: `It begins with ${kinds.slice(0, -1).join(', ')} and ${kinds.at(-1)}. ${share ? 'It is shared: you can invite others.' : 'It is only yours.'}`, make: (name: string) => makeSpace(line, known ? READY[from] : dnaOf(tree), name, Boolean(share)) };
+  return { key: from, label, icon, share, hue: Number(part(tree, 'COLOUR')?.[1] ?? 90), name: label, whatFor: `It begins with ${kinds.slice(0, -1).join(', ')} and ${kinds.at(-1)}.`, make: (name: string) => makeSpace(line, known ? READY[from] : dnaOf(tree), name, Boolean(share)) };
 });
 if (shown === world)
   document.body.append(

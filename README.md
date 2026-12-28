@@ -288,7 +288,8 @@ gives the default, the level changes it for all, and I change it for me.
 The first level is a landscape (`land.ts` says where everything stands, `home.ts` draws it). One line crosses it. Below it is my own
 ground with the places only I am in, beyond it are the shared ones. How far away a place is is how big it is, and that is set by hand and
 kept on this device; there is no other size. A place that is moved moves alone: dropped onto another one it is the one that was dropped that
-goes to the next free spot. With more places than the window holds the land goes on, and one scrolls.
+goes to the next free spot. With more places than the window holds the land goes on, and one scrolls. In a window of another size who would lie on
+another stands aside, for that window only: the spot that was chosen stays the one that was chosen.
 
 - **Over the line** nothing happens without a question. Mine pulled beyond it: "Share it" is three calls of the node (a link language from a
   template, the language published, the space published with it), and the question says so. Shared pulled to my side: it can not become only mine;
@@ -358,7 +359,7 @@ it scrolls what is under it, and Ctrl+wheel or a pinch still moves the camera.
 ## Check and measure
 
     cargo test; node scripts/units.mjs
-    scripts/serve.sh; for c in '' -places -look -home -list; do node scripts/check$c.mjs; done; scripts/serve.sh stop      # serves the build for the checks
+    scripts/serve.sh; for c in '' -places -look -icons -home -list; do node scripts/check$c.mjs; done; scripts/serve.sh stop      # serves the build for the checks
     node scripts/check-harm.mjs                                   # content of others that means harm, with the content policy and without
     node scripts/measure.mjs --rounds=2 "--case=5 live=live=5&tick=250"
     node scripts/treecost.mjs

@@ -225,3 +225,33 @@ export function settle(s: Shore, stays: Stay[], had: Map<string, Spot>): Map<str
   for (const p of fresh.filter((x) => x.far)) put(p, { u: 0.88, t: 0.86 });
   return out;
 }
+
+/** Where a place stands in one window, and the spot somebody chose that it was made from. */
+export interface Fitted { spot: Spot; of: Spot }
+/** So much one may lie under another before it is put aside: a word under a place comes and goes. */
+const CLOSE = 14;
+/**
+ * The spots somebody chose, in a window they were not chosen in: who fits stands exactly there, and who would lie on another or be
+ * out of it goes to the next free spot. Nothing of it is a choice, so in the first window all is as it was. `was`: how this
+ * window had them, which stays until another spot is chosen.
+ */
+export function fit(s: Shore, stays: Stay[], chosen: Map<string, Spot>, was: Map<string, Fitted>): Map<string, Fitted> {
+  const out = new Map<string, Fitted>();
+  const boxes: Box[] = [];
+  const put = (p: Stay, spot: Spot): void => { out.set(p.id, { spot, of: chosen.get(p.id)! }); boxes.push(boxOf(s, spot, p.state)); };
+  const mine = stays.filter((p) => chosen.has(p.id));
+  const known = (p: Stay): Fitted | undefined => { const f = was.get(p.id); const c = chosen.get(p.id)!; return f && f.of.u === c.u && f.of.t === c.t ? f : undefined; };
+  for (const p of mine) if (known(p)) put(p, known(p)!.spot);
+  const still = Object.values(fixed(s));
+  const late: Stay[] = [];
+  for (const p of mine) {
+    if (known(p)) continue;
+    const c = chosen.get(p.id)!;
+    const b = boxOf(s, c);
+    const less = { ...b, left: b.left + 6, right: b.right - 6, top: b.top + 4, bottom: b.bottom - CLOSE };
+    if (rests(s, less, p.side, still) && !boxes.some((o) => overlap(b, o) > CLOSE)) put(p, c);
+    else late.push(p);
+  }
+  for (const p of late) put(p, free(s, chosen.get(p.id)!, p.side, boxes, p.state));
+  return out;
+}

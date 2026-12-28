@@ -825,6 +825,10 @@ export class MapView {
   }
   /** Where the cards of the last picture are. */
   private lies: [number, number, number, number][] = [];
+  /** What is looked up by its place (`names`): of each field the first in it, and of each of these the next one and which thing it is. */
+  private first_ = new Int32Array(0);
+  private next_ = new Int32Array(4096);
+  private of_ = new Int32Array(4096);
   /** On which side of a thing its name stood last: it stays there as long as it can. */
   private side = new Map<string, number>();
   /**
@@ -863,12 +867,18 @@ export class MapView {
     const on = (b: number[], over: number[][]): boolean => over.some((q) => b[0]! < q[2]! && b[2]! > q[0]! && b[1]! < q[3]! && b[3]! > q[1]!);
     /** On another thing than its own, or on the sign that stands over each. */
     const near = (j: number, i: number, b: number[]): boolean => { if (sr[j]! >= 5 && b[0]! < sx[j]! + 6 && b[2]! > sx[j]! - 6 && b[1]! < sy[j]! - sr[j]! - 2 && b[3]! > sy[j]! - sr[j]! - 14) return true; if (j === i) return false; const [dx, dy] = [Math.max(b[0]! - sx[j]!, 0, sx[j]! - b[2]!), Math.max(b[1]! - sy[j]!, 0, sy[j]! - b[3]!)]; return dx * dx + dy * dy < (sr[j]! + 1.5) ** 2; };
-    // Looked up by where they are: among thousands not each is asked for each name.
-    const cells = new Map<number, number[]>();
-    const cell = (v: number, most: number): number => clamp(Math.floor(v / CELL), 0, Math.ceil(most / CELL));
-    for (const j of seen) for (let u = cell(sx[j]! - sr[j]! - 6, this.w); u <= cell(sx[j]! + sr[j]! + 6, this.w); u++) for (let v = cell(sy[j]! - sr[j]! - 14, this.h); v <= cell(sy[j]! + sr[j]! + 2, this.h); v++) { const key = u * 1000 + v; const had = cells.get(key); if (had) had.push(j); else cells.set(key, [j]); }
+    // Looked up by where they are: among thousands not each is asked for each name. The same room is used for every picture.
+    const [across, down] = [Math.ceil(this.w / CELL) + 1, Math.ceil(this.h / CELL) + 1];
+    const cell = (v: number, most: number): number => clamp(Math.floor(v / CELL), 0, most - 1);
+    if (this.first_.length < across * down) this.first_ = new Int32Array(across * down);
+    this.first_.fill(-1);
+    let used = 0;
+    if (list.length) for (const j of seen) for (let u = cell(sx[j]! - sr[j]! - 6, across); u <= cell(sx[j]! + sr[j]! + 6, across); u++) for (let v = cell(sy[j]! - sr[j]! - 14, down); v <= cell(sy[j]! + sr[j]! + 2, down); v++) {
+      if (used >= this.next_.length) { const [n, of] = [new Int32Array(used * 2), new Int32Array(used * 2)]; n.set(this.next_); of.set(this.of_); (this.next_ = n), (this.of_ = of); }
+      (this.of_[used] = j), (this.next_[used] = this.first_[u * down + v]!), (this.first_[u * down + v] = used++);
+    }
     const hits = (b: number[], i: number): boolean => {
-      for (let u = cell(b[0]!, this.w); u <= cell(b[2]!, this.w); u++) for (let v = cell(b[1]!, this.h); v <= cell(b[3]!, this.h); v++) for (const j of cells.get(u * 1000 + v) ?? []) if (near(j, i, b)) return true;
+      for (let u = cell(b[0]!, across); u <= cell(b[2]!, across); u++) for (let v = cell(b[1]!, down); v <= cell(b[3]!, down); v++) for (let k = this.first_[u * down + v]!; k >= 0; k = this.next_[k]!) if (near(this.of_[k]!, i, b)) return true;
       return false;
     };
     const phone = this.w < 700;
@@ -891,12 +901,15 @@ export class MapView {
       const spots = [...(m.below[i] && er[i]! < 90 ? [...beyond, ...sides] : [...sides, ...beyond]), ...off];
       const wides = phone ? [118, 84, 66] : main ? [150, 104] : [138, 96];
       // No word is cut as long as there is a place for whole ones.
-      const whole = wides.flatMap((w, k) => spots.map((s, q) => ({ w, s, no: k * 40 + q, cut: false })));
-      const tries = phone ? [...whole, ...whole.map((t) => ({ ...t, no: t.no + 200, cut: true }))] : whole;
-      const had = this.side.get(m.things[i]!.id);
-      if (had !== undefined) tries.sort((u, v) => Number(v.no === had) - Number(u.no === had));
+      const each = wides.length * spots.length;
+      const had = this.side.get(m.things[i]!.id) ?? -1;
       let put: { box: [number, number, number, number]; x: number; y: number; align: CanvasTextAlign; lines: string[]; no: number } | undefined;
-      for (const { w: most, s: [x, y, u, v], no, cut } of tries) {
+      // The one it had is tried first, and then all of them in their order.
+      for (let t = had >= 0 && had < each * (phone ? 2 : 1) ? -1 : 0; t < each * (phone ? 2 : 1); t++) {
+        const no = t < 0 ? had : t;
+        const cut = no >= each;
+        const most = wides[Math.floor((no % each) / spots.length)]!;
+        const [x, y, u, v] = spots[(no % each) % spots.length]!;
         const align = Math.abs(u) < 0.35 ? 'center' : u > 0 ? 'left' : 'right';
         // SEAM(map-m4): on a phone a name stops at the edge.
         let wide = most;
@@ -1169,7 +1182,9 @@ export class MapView {
     for (const [i, e] of this.cards) if (!keep.has(i)) e.remove(), this.cards.delete(i);
   }
   /** What a card was made of: with something else in it it is made anew. */
-  private saidAt = (m: Drawing, i: number): string => { const it = m.things[i]!; const B = m.marks.length; return JSON.stringify([this.isBox(m, i), it.id, it.name, it.mark, it.state, m.worked[i], m.below[i], m.worked[i] ? Array.from(m.sums.subarray(i * B, (i + 1) * B)) : 0]); };
+  private saidAt = (m: Drawing, i: number): string => { if (this.told_.map !== m || this.told_.boxed !== this.boxed) this.told_ = { map: m, boxed: this.boxed, of: new Map() }; let it = this.told_.of.get(i); if (it === undefined) this.told_.of.set(i, (it = this.makes(m, i))); return it; };
+  private told_: { map?: Drawing; boxed: boolean; of: Map<number, string> } = { boxed: false, of: new Map() };
+  private makes = (m: Drawing, i: number): string => { const it = m.things[i]!; const B = m.marks.length; return JSON.stringify([this.isBox(m, i), it.id, it.name, it.mark, it.state, m.worked[i], m.below[i], m.worked[i] ? Array.from(m.sums.subarray(i * B, (i + 1) * B)) : 0]); };
   private make(m: Drawing, i: number): HTMLElement {
     const it = m.things[i]!;
     const label = this.world.label(it.id);

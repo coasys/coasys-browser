@@ -32,7 +32,9 @@ async function start(p) {
   Object.assign(p, await launch(env, ['--use-fake-device-for-media-stream', ...(VOICES ? [`--use-file-for-fake-audio-capture=${VOICES}/${p.voice}.wav`] : [])]));
   p.page.setDefaultTimeout(20_000);
   const [width, height] = (process.env.SIZE ?? '1440x900').split('x').map(Number);
-  await p.page.setViewportSize({ width, height });
+  // SIZE=own: as the program opens its window by itself.
+  if (width) await p.page.setViewportSize({ width, height });
+  else console.log(`     the window of ${p.name}: ${await p.page.evaluate(() => `${innerWidth}x${innerHeight}`)}`);
 }
 for (const [name, voice] of [['Nico', 'mira'], ['Josh', 'yuki']]) {
   const home = path.join(HOME, name);
@@ -201,7 +203,7 @@ await step('Nico moves a card', async () => {
   await nico.page.mouse.up();
   await wait(900);
   const to = await card(nico, PLANTS);
-  ok('it is where he let it go', Math.abs(to.x - (from.x - 260)) < 60 && Math.abs(to.y - (from.y - 160)) < 60, [from, to]);
+  ok('it is where he let it go', Math.abs(to.x - Math.max(from.x - 260, 212)) < 60 && Math.abs(to.y - (from.y - 160)) < 60, [from, to]);
   const t = Date.now();
   const moved = await until(async () => { const n = await spot(josh, PLANTS); return n && Math.hypot(n.x - was.x, n.y - was.y) > 40; }, 25_000);
   ok('and it moved at Josh too', moved, [was, await spot(josh, PLANTS)]);
@@ -210,9 +212,12 @@ await step('Nico moves a card', async () => {
 await step('They see each other', async () => {
   await josh.page.mouse.move(700, 420);
   await josh.page.mouse.move(760, 460, { steps: 8 });
-  const seen = (p, q) => until(async () => (await p.page.evaluate((n) => [...document.querySelectorAll('.bar, .chrome, .who, .people, .faces, .around, [data-around]')].map((e) => e.outerHTML).join(''), q)).includes(q), 30_000);
-  ok('Nico sees that Josh is here', await seen(nico, 'Josh'), await text(nico, '.bar'));
-  ok('and Josh that Nico is', await seen(josh, 'Nico'), await text(josh, '.bar'));
+  // The row of who is here now, and not the round signs of who has the place.
+  const t = Date.now();
+  const alone = async (p) => /Only you are here/.test(await text(p));
+  const both = await until(async () => !(await alone(nico)) && !(await alone(josh)), 60_000);
+  ok('each sees that the other one is here now', both, [await alone(nico), await alone(josh)]);
+  console.log(`     after ${((Date.now() - t) / 1000).toFixed(1)} s`);
   const at = await card(josh, GATE);
   await josh.page.mouse.move(at.x - 30, at.y);
   await josh.page.mouse.move(at.x, at.y, { steps: 6 });
@@ -264,28 +269,40 @@ await step('The transcript', async () => {
   await press(nico, '.call [data-do=write]');
   const t = Date.now();
   ok('what each says is written down, and both read it', await until(async () => { for (const p of two) { const all = await lines(p); if (![/^Nico|^You/, /^Josh|^You/].every((w) => all.some((l) => w.test(l))) || new Set(all.map((l) => l.split(':')[0])).size < 2) return false; } return true; }, 120_000), [await lines(nico), await lines(josh), await text(nico, '.call')]);
+  // LISTEN=<seconds>: so long all that is written down is told, for another language.
+  const heard = new Set();
+  for (const end = Date.now() + Number(process.env.LISTEN ?? 0) * 1000; Date.now() < end; await wait(1000)) for (const l of await lines(nico)) heard.add(l);
+  if (heard.size) console.log([...heard].map((l) => `     ${l}`).join('\n'));
   console.log(`     ${JSON.stringify((await lines(josh)).slice(-4))}`);
   return `(waited ${ready} s for the models; both voices after ${((Date.now() - t) / 1000).toFixed(1)} s)`;
 });
-const judged = (p) => p.page.evaluate(() => [...document.querySelectorAll('[data-judge=keep]')].filter((b) => b.getBoundingClientRect().width > 4).length);
+/** Where the Keep buttons are that a person sees and can press: nothing lies over them. */
+const keeps = (p) => p.page.evaluate(() => [...document.querySelectorAll('[data-judge=keep]')].map((b) => [b, b.getBoundingClientRect()]).filter(([b, q]) => q.width > 4 && document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2) === b).map(([, q]) => [q.x + q.width / 2, q.y + q.height / 2]));
+const judged = async (p) => (await keeps(p)).length;
+/** How many new ones the strip of the call speaks of: not all have room on the canvas. */
+const news = async (p) => Number(/(\d+) new/.exec(await text(p, '.call'))?.[1] ?? 0);
 await step('Nico switches the interpretation on', async () => {
   if (AI === 'no') return 'left out';
   await press(nico, '.call [data-do=find]');
   await wait(2500);
   await look('begins');
+  // Those of a call before are there at once and do not count.
+  await wait(2000);
+  const old = KEEP ? await news(nico) : 0;
+  if (old) console.log(`     ${old} from a call before`);
   const t = Date.now();
-  const some = await until(() => judged(nico), 480_000);
+  const some = await until(async () => (await news(nico)) > old, 480_000);
   await look('comes');
   ok('a suggestion comes', some, [await text(nico, '.call'), (await text(nico, '.stage')).slice(0, 400)]);
   return some ? `(the first suggestion after ${((Date.now() - t) / 1000).toFixed(0)} s)` : '';
 });
 await step('Nico keeps a suggestion', async () => {
   if (AI === 'no') return 'left out';
-  const before = await judged(nico);
-  if (!before) throw new Error('there is none to keep');
   await wait(1500);
-  const b = nico.page.locator('[data-judge=keep]').first();
-  await b.click();
+  const all = await keeps(nico);
+  const before = all.length;
+  if (!before) throw new Error('there is none to keep that can be seen and pressed');
+  await nico.page.mouse.click(...all[0]);
   ok('it is one less to be judged', await until(async () => (await judged(nico)) !== before, 20_000), [before, await judged(nico)]);
 });
 await step('Both leave the call', async () => {

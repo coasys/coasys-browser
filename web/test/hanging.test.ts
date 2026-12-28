@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { dnaOf } from '../src/ad4m/dna';
 import { configOf } from '../src/ad4m/found';
 import { shapeJson } from '../src/ad4m/kinds';
-import { standing } from '../src/hang';
+import { standing } from '../src/hanging';
 import { type Drawing, Levels } from '../src/levels';
 import { MemorySpace } from '../src/memory';
 import { node as n, type Tree } from '../src/tree';

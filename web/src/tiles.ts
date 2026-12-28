@@ -64,7 +64,8 @@ export class Tiles {
     if (s.video.srcObject !== (t.stream ?? null)) s.video.srcObject = t.stream ?? null;
     const track = t.stream?.getVideoTracks().find((v) => v.readyState === 'live');
     // Somebody whose program says nothing about it is taken by what comes.
-    const seen = Boolean(track) && (t.says ? t.says.camera || t.says.screen : !track!.muted);
+    // Without a line there is nothing to see: a face, and no black picture.
+    const seen = !t.waiting && Boolean(track) && (t.says ? t.says.camera || t.says.screen : !track!.muted);
     const { el, face, name } = s;
     el.dataset.did = t.did;
     el.title = t.did;

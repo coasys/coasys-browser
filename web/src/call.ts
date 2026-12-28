@@ -45,9 +45,11 @@ const EMPTY = 6000;
 const AROUND = 'around:';
 /** So many of the last lines stand under a call. All of them are at its record. */
 const LINES = 6;
+/** So long somebody may be without a line: the client tries again four times in it. */
+const NO_WAY = 25_000;
 
 interface Here { place: Place; action: Offered; carries: string[]; words: { started: string; ended: string; present: string }; live?: Tree }
-type In = Here & { id: string; since: number; way: string[]; own: Devices; session?: MediaSession; note: string; asked?: string; no?: string; said: Transcript; view: ReturnType<typeof mountView>; stop: () => void };
+type In = Here & { id: string; since: number; way: string[]; own: Devices; session?: MediaSession; note: string; how: 'relay' | 'mesh'; /** Since when somebody in the call is not on the line. */ missed?: number; /** By person: since when they are in the call and there is no line to them. */ waits: Map<string, number>; asked?: string; no?: string; said: Transcript; view: ReturnType<typeof mountView>; stop: () => void };
 
 export class Calls {
   readonly el = document.createElement('div');
@@ -65,8 +67,8 @@ export class Calls {
   }
   private in?: In;
   /** The one I am in, and the way to where it is, for those who look from elsewhere. */
-  get where(): { source: string; id: string; path: string[]; note?: string } | undefined {
-    return this.in && { source: this.in.place.source, id: this.in.id, path: this.in.way, note: this.in.said.note };
+  get where(): { source: string; id: string; path: string[]; note?: string; how?: string } | undefined {
+    return this.in && { source: this.in.place.source, id: this.in.id, path: this.in.way, note: this.in.said.note, how: this.in.how };
   }
   /** Whether somebody is in a call now. */
   get on(): boolean {
@@ -185,8 +187,10 @@ export class Calls {
       'call.useCamera': (id: unknown) => typeof id === 'string' && id && id !== own.state.cameraId && void own.choose('video', id),
     });
     const said = new Transcript(this.ears, (text) => this.line_(source, id, text), () => (this.fill(), this.changed()));
-    const hears = near(source, () => this.others(now));
-    const now: In = { ...here, since: Date.now(), way, said, place: { ...here.place, name }, id, own, note: '', view, stop: ((off) => () => (off(), hears()))(watch(source, () => this.fill())) };
+    const heard = near(source, () => (this.others(now), this.agree(now)));
+    const looks = setInterval(() => (this.agree(now), now.waits.size && this.fill()), 2000);
+    const hears = () => (heard(), clearInterval(looks));
+    const now: In = { ...here, since: Date.now(), waits: new Map(), how: here.carries.includes('relay') ? 'relay' : 'mesh', way, said, place: { ...here.place, name }, id, own, note: '', view, stop: ((off) => () => (off(), hears()))(watch(source, () => this.fill())) };
     this.in = now;
     this.had.clear();
     this.grow('middle');
@@ -201,6 +205,22 @@ export class Calls {
     this.told();
   }
 
+  /**
+   * All have to go one way. A node thinks that everybody is at it as long as it has not heard of the others: then one goes by
+   * its relay and the other from person to person, and they never meet. So each says which way they go. The way from person to
+   * person is there for everybody: one who goes it takes the others along, and so does one who is in the call and not on the relay.
+   */
+  private agree(now: In): void {
+    if (this.in !== now || now.how !== 'relay' || !now.carries.includes('signals') || !now.session) return;
+    const there = (open(now.place.source, AROUND)?.[3] ?? []).filter((w) => part(w, 'CALL')?.[1] === now.id && w[1] !== now.place.me);
+    const line = now.session.others().map((o) => o.who);
+    const missing = there.some((w) => !line.includes(String(w[1])));
+    now.missed = missing ? (now.missed ?? Date.now()) : undefined;
+    if (!there.some((w) => textOf(part(w, 'CALL')!, 'HOW') === 'mesh') && !(now.missed && Date.now() - now.missed > 8000)) return;
+    now.how = 'mesh';
+    this.changed();
+    void this.again();
+  }
   /** What the others in it say of the transcript. */
   private others(now?: In): void {
     if (!now || this.in !== now) return;
@@ -248,7 +268,7 @@ export class Calls {
   /** The line of a call for sound and pictures. */
   private async line(now: In): Promise<void> {
     try {
-      const session = await this.media(now.place.source, now.id, now.carries, now.own.outgoing());
+      const session = await this.media(now.place.source, now.id, now.carries.filter((c) => c !== 'relay' || now.how === 'relay'), now.own.outgoing());
       if (this.in !== now) return void session.leave();
       now.session = session;
       now.note = '';
@@ -266,6 +286,7 @@ export class Calls {
     const old = now.session;
     now.session = undefined;
     now.note = 'Joining again…';
+    now.waits.clear();
     this.fill();
     await Promise.race([old?.leave(), new Promise((r) => setTimeout(r, 3000))]);
     await this.line(now).finally(() => (this.joining = false));
@@ -390,6 +411,18 @@ export class Calls {
       findNo: [at.no, state !== 'off' && textOf(f, 'LACKS') ? `${textOf(f, 'LACKS')} Another one in this space can do it.` : ''].filter(Boolean).join(' ') };
   }
 
+  /** Who is in the call and could not be reached: said in a sentence, for a black picture says nothing. */
+  private unreached(at: In, present: string[], up: Set<string>, person: (did: string) => { name: string }): string {
+    const now = Date.now();
+    for (const did of [...at.waits.keys()]) if (up.has(did) || !present.includes(did)) at.waits.delete(did);
+    for (const did of present) if (did !== at.place.me && !up.has(did) && !at.waits.has(did)) at.waits.set(did, now);
+    if (!at.session || this.joining) return '';
+    const lost = [...at.waits].filter(([, since]) => now - since > NO_WAY).map(([did]) => person(did).name);
+    if (!lost.length) return '';
+    const who = lost.length > 2 ? `${lost.slice(0, 2).join(', ')} and ${lost.length - 2} more` : lost.join(' and ');
+    return `No way to ${who} was found: the two networks let nothing through directly, and ${at.how === 'relay' ? 'the relay of this node does not answer' : 'no relay is set up'}. You do not hear or see each other. Another network, a phone's for example, can help.`;
+  }
+
   /** The transcript, in words. */
   private written(at: In, person: (did: string) => { name: string }): Record<string, unknown> {
     const { said, place } = at;
@@ -407,6 +440,7 @@ export class Calls {
     const at = this.in;
     if (!at) return;
     void this.meet(at);
+    this.agree(at);
     const { source, me } = at.place;
     const call = open(source, at.id);
     const { who, sure } = call ? this.present(source, call, at.words) : { who: [], sure: false };
@@ -427,8 +461,8 @@ export class Calls {
     at.view.session.provide('call', {
       ...state,
       ...this.written(at, person), ...this.findings(at, person),
-      place: at.place.name, size: this.size, broken: Boolean(at.session?.over() || (at.note && !this.joining)), by: at.carries.includes('relay') ? 'By this node, which everybody is at' : 'From person to person', present: present.map((d) => person(d).name),
-      note: at.session?.over() || at.note || state.note || (textOf(call ?? node(''), at.words.ended) ? 'Somebody ended this call. You are still connected.' : ''),
+      place: at.place.name, size: this.size, broken: Boolean(at.session?.over() || [...at.waits.values()].some((since) => Date.now() - since > NO_WAY) || (at.note && !this.joining)), by: at.how === 'relay' ? 'By this node, which everybody is at' : 'From person to person', present: present.map((d) => person(d).name),
+      note: at.session?.over() || this.unreached(at, present, new Set(others.filter((o) => o.up).map((o) => o.who)), person) || at.note || state.note || (textOf(call ?? node(''), at.words.ended) ? 'Somebody ended this call. You are still connected.' : ''),
       // By the list alone somebody can be in it who is not.
       list: signals ? (sure ? '' : 'Who is here now is not known at the moment: this is the list of who came.') : 'This space carries no signals: somebody whose machine went off stays in this list.',
       mics: state.mics.map((d) => ({ value: d.id, label: d.label })), cameras: state.cameras.map((d) => ({ value: d.id, label: d.label })),

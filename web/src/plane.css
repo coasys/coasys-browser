@@ -245,7 +245,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .horizon[data-view] b { display: none; }
 .horizon svg { width: 15px; height: 15px; }
 .meter { position: fixed; left: 50%; bottom: 0; translate: -50% 0; z-index: 11; pointer-events: none; font: 11px/1.4 var(--mono); white-space: pre; padding: 3px 10px; border-radius: 8px 8px 0 0; background: var(--surface); color: var(--dim); }
-.saying { position: fixed; left: 50%; top: calc(var(--bar) + 14px); translate: -50% 0; z-index: 40; max-width: min(640px, calc(100vw - 24px)); padding: 8px 16px; border-radius: 16px; background: var(--we-role-text); color: var(--we-role-ground); font-weight: 600; font-size: 13px; }
+:is(.saying, .wants) { position: fixed; left: 50%; top: calc(var(--bar) + 14px); translate: -50% 0; z-index: 40; max-width: min(640px, calc(100vw - 24px)); padding: 8px 16px; border-radius: 16px; background: var(--we-role-text); color: var(--we-role-ground); font-weight: 600; font-size: 13px; }
 
 .rail { position: fixed; left: 12px; top: calc(var(--bar) + 58px); z-index: 22; width: 116px; display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 22px; background: color-mix(in oklab, var(--surface) 94%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .rail h4 { margin: 2px 8px 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
@@ -395,6 +395,9 @@ dialog { color: var(--we-role-text); }
 /* ---- the door ---- */
 .ad4m { position: fixed; right: 16px; bottom: 14px; z-index: 24; font-size: 14px; }
 html:not([data-home]) .ad4m > .open { display: none; }
+/* Over the tray, in the middle: where somebody looks who made something. */
+.ad4m > .making { position: fixed; left: 50%; bottom: 96px; translate: -50% 0; max-width: min(80vw, 420px); padding: 7px 16px; border-radius: 16px; background: var(--we-role-surface-raised); border: 1px solid var(--line); color: var(--we-role-text); font-size: 13px; font-weight: 600; text-align: center; pointer-events: none; }
+.ad4m > .making[hidden] { display: none; }
 .ad4m > .why { max-width: 320px; margin: 0 0 8px; font-size: 12.5px; text-align: right; color: var(--dim); }
 [data-dock] .ad4m > .why { display: none; }
 .ad4m button { padding: 9px 16px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; cursor: pointer; }

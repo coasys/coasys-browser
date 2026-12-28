@@ -14,6 +14,7 @@
  *   AD4M_TOOLS   folder of the built `ad4m-executor`, `identity-store` and `examples/holder`
  *   AD4M_LINKS   the built link server, `…/link-server/dist/index.js`
  *   LINK_BUNDLE  the built server link language, `…/server-link-language/build/bundle.js`
+ *   ICE          when it is given: the servers between callers the first executor names, as `--sfu-ice-servers` takes them
  *   AD4M_PORT    the first of eight ports, 14580 when it is not given
  *
  *   node scripts/people-world.mjs start | stop
@@ -110,7 +111,7 @@ started(spawn(process.execPath, [links, '--port', String(first + 5), '--data', `
 if (!(await poll(() => fetch(`${linkUrl}/health`).then((r) => r.ok, () => false), 20_000))) throw new Error('the link server did not start');
 
 const ids = { AD4M_IDENTITY_STORE_URL: storeUrl, AD4M_IDENTITY_STORE_KEYS: storeKey, AD4M_JOINS_PER_HOUR: '1000' };
-const one = await executor('one', first, ids, ['--enable-multi-user', 'true']);
+const one = await executor('one', first, ids, ['--enable-multi-user', 'true', ...(process.env.ICE ? ['--sfu-ice-servers', process.env.ICE] : [])]);
 const two = await executor('two', first + 2, ids);
 
 // ---- a user of the first executor ----

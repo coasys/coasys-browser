@@ -7,7 +7,7 @@ import { part, textOf, type Tree } from '../src/tree';
 import { Executor, has, settle } from './executor';
 
 /** The executor's side of the line: what this session holds at the moment, or nothing said about it. */
-const node = { holds: '"READ"' as string | undefined, deaf: false, forbid: '' };
+const node = { holds: '"READ"' as string | undefined, deaf: false, forbid: '', /** Its answer takes longer when something is asked for by name. */ slow: '' };
 class Line {
   static readonly OPEN = 1;
   static all: Line[] = [];
@@ -18,8 +18,8 @@ class Line {
     setTimeout(() => ((this.readyState = 1), this.onopen?.()));
   }
   send(data: string): void {
-    const { id, type } = JSON.parse(data) as { id: string; type: string };
-    const answer = (more: object) => setTimeout(() => this.readyState === 1 && this.onmessage?.({ data: JSON.stringify({ id, ...more }) }));
+    const { id, type, params } = JSON.parse(data) as { id: string; type: string; params?: { modelType?: string } };
+    const answer = (more: object) => setTimeout(() => this.readyState === 1 && this.onmessage?.({ data: JSON.stringify({ id, ...more }) }), type === node.slow && params?.modelType !== NOUNS.Standard.params?.modelType ? 60 : 0);
     if (node.deaf) return this.close();
     if (type === NOUNS.Session.read) return void answer({ result: { role: 'app', did: 'did:me', operatorSource: null } });
     if (type === node.forbid || !/^perspective\./.test(type)) return void answer({ error: { code: 403, message: node.holds === undefined ? 'forbidden' : `you have capabilities: [Capability { with: Resource { domain: "perspective", pointers: ["*"] }, can: [${node.holds}] }], expected: x` } });
@@ -89,4 +89,25 @@ test('a space whose reads are refused while the rights are not known says that, 
   };
   assert.deepEqual([await refusalOf('not-known'), await refusalOf('not-allowed')], ['not-known', 'not-allowed']);
   assert.ok(UNKNOWN);
+});
+
+test('a thing that takes several answers: a no to the first is heard while the others are still asked, and said in words', async () => {
+  const was = globalThis.WebSocket;
+  globalThis.WebSocket = Line as never;
+  const loose: unknown[] = [];
+  const hear = (e: unknown) => void loose.push(e);
+  process.on('unhandledRejection', hear);
+  Object.assign(node, { holds: undefined, forbid: '', deaf: false, slow: NOUNS.Standard.read });
+  const source = await NodeSource.open('http://127.0.0.1:1', 'a', () => {}, { all: false, closed: false });
+  try {
+    source.open('Standard');
+    await settle(200);
+    assert.deepEqual(loose, []);
+    assert.equal(textOf(part(source.open('Standard')!, 'REFUSAL')!, 'KIND'), 'not-known');
+  } finally {
+    node.slow = '';
+    process.off('unhandledRejection', hear);
+    source.close();
+    globalThis.WebSocket = was;
+  }
 });

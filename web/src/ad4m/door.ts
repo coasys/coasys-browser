@@ -16,6 +16,8 @@ import { SPACES } from '../node/description';
 import { UNKNOWN, unknown } from '../node/caller';
 import type { Rpc } from '../node/rpc';
 import { NodeSource } from '../node/source';
+import { JOIN, MAKE, PASSING } from '../node/description';
+import { Making } from './making';
 import { CHECKS } from '../build';
 import type { Host } from '../machine/host';
 import { renewed } from './connectClient';
@@ -66,6 +68,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   const box = document.createElement('div');
   box.className = 'ad4m';
   box.innerHTML = `
+    <p class="making" role="status" hidden></p>
     <p class="why" hidden></p>
     <button type="button" class="open"></button>
     <dialog>
@@ -92,6 +95,11 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   let spaces: Ad4mSpaces | undefined;
   let node: NodeSource | undefined;
   let session: Ad4mConnect | undefined;
+  /** What is being made or joined, over any way there is: said until it is here. */
+  const making = new Making({
+    has: (uuid) => Boolean(spaces?.has(uuid)), again: () => spaces?.again(),
+    say: (text) => { $('.making').textContent = text; $('.making').hidden = !text; },
+  });
 
   const show = () => {
     $('.open').textContent = host ? 'Your own node' : spaces ? `AD4M · ${spaces.sources().length} spaces${node ? ` · asking as ${node.caller.role}` : ''}` : 'Connect AD4M';
@@ -118,6 +126,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   const leave = async () => {
     const [old, by] = [spaces, session];
     spaces = session = undefined;
+    making.close();
     button('renew').hidden = true;
     await use(undefined);
     old?.close();
@@ -149,6 +158,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     const now = await Ad4mSpaces.open(url, token, () => {
       listed();
       if (!ready || spaces !== now) return;
+      making.look();
       show();
       void here();
     }, beside?.records).catch((e) => {
@@ -162,6 +172,8 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     }
     ready = true;
     spaces = now;
+    if (node) node.rpc.asked = (type, params, answer) => { if (type === JOIN || (type === MAKE.space && params.name !== PASSING)) making.asked(type === JOIN ? 'join' : 'make', params, answer); };
+    making.look();
     // Which spaces there are, before it is asked whether the one somebody is in is one of them.
     if (back) await Promise.race([list, new Promise((ok) => setTimeout(ok, 5000))]);
     await here();

@@ -13,6 +13,7 @@ import { Dynamic, insert } from 'solid-js/web';
 
 import { cleanBlocks } from './blocks';
 import { barred, nativeName, placed, safe } from './safe';
+import { solidEvent } from './solidEvent';
 
 type Props = Record<string, unknown>;
 interface NodeJson { type?: string; props?: Props; kids?: number[]; on?: Record<string, number>; slot?: string; text?: string }
@@ -118,8 +119,6 @@ export function plainEvent(e: unknown): unknown {
   return plain(e, 0) ?? null;
 }
 
-const eventProp = (event: string) => `on${event[0].toUpperCase()}${event.slice(1)}`;
-
 /** `{ "$do": n }` inside a value becomes a function. */
 function withHandlers(v: unknown, fire: Fire): unknown {
   if (v === null || typeof v !== 'object') return v;
@@ -168,7 +167,7 @@ function solid(cell: Cell, comp: (props: any) => JSX.Element, ctx: Ctx): JSX.Ele
   const handlers = createMemo(() => {
     const out: Props = {};
     // The number is read when the event comes: it stays the same while the steps behind it change.
-    for (const event of Object.keys(cell.on())) out[eventProp(event)] = (e: unknown) => ctx.fire(cell.on()[event], plainEvent(e));
+    for (const event of Object.keys(cell.on())) out[solidEvent(event)] = (e: unknown) => ctx.fire(cell.on()[event], plainEvent(e));
     return out;
   });
   // A value that did not change stays the same object, so what reads it does not run again.

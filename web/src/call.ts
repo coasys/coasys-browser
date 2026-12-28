@@ -491,9 +491,9 @@ export class Calls {
       ...present.filter((d) => d !== me && !others.some((o) => o.who === d)).map((d) => ({ id: d, ...person(d), waiting: at.session ? 'no connection yet' : 'connecting' })),
     ]);
     at.view.session.provide('call', {
+      servers: Boolean(at.session) && at.how === 'mesh' && [...at.waits.values()].some((since) => Date.now() - since > NO_WAY),
       ...state,
       ...this.written(at, person), ...this.findings(at, person),
-      servers: Boolean(at.session) && at.how === 'mesh' && [...at.waits.values()].some((since) => Date.now() - since > NO_WAY),
       place: at.place.name, size: this.size, relay: at.session && [...at.waits.values()].some((since) => Date.now() - since > NO_WAY) && this.go.relay() ? (at.session.relay ? 'Look at the relay' : 'Set up a relay') : '', broken: Boolean(at.session?.over() || [...at.waits.values()].some((since) => Date.now() - since > NO_WAY) || (at.note && !this.joining)), by: at.how === 'relay' ? 'By this node, which everybody is at' : 'From person to person', present: present.map((d) => person(d).name),
       note: at.session?.over() || this.unreached(at, present, new Set(others.filter((o) => o.up).map((o) => o.who)), person) || at.note || state.note || (textOf(call ?? node(''), at.words.ended) ? 'Somebody ended this call. You are still connected.' : ''),
       // By the list alone somebody can be in it who is not.

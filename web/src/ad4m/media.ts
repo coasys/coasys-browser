@@ -3,8 +3,8 @@
  * uses the client, over a line of its own that is open during a call and sends only what a call needs.
  * Nothing of it is content of a space.
  */
-import type { MediaSession, Says } from '../call';
 import { withOwn } from '../ice';
+import type { MediaSession, Says } from '../call';
 import { client } from './reader';
 
 const CALLS = new Set([

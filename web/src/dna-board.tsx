@@ -2,7 +2,7 @@
  * The social DNA map, drawn for the tree `dna`. The lines are measured here: the engine has no part
  * that joins three columns. The words in the pane are the sentences the place already says.
  */
-import { createEffect, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 
 import { deedOf, toldOf } from './dna-page';
 import { boardOf, factsOf, type DnaCard, type DnaFacts, type DnaHow } from './dna-map';
@@ -66,7 +66,8 @@ export function DnaMap() {
     if (card.pile) { setOpened((on) => !on); return; }
     setWord(card.word);
   };
-  const page = () => toldOf(source, word());
+  // As new as the map beside it. Written again only when it says something else: a button there may have the keys.
+  const page = createMemo(() => (tick(), toldOf(source, word())), undefined, { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
   const columns = () => {
     const b = board();
     return b ? [{ name: 'Flows', cards: b.flows, add: false }, { name: 'Kinds', cards: b.kinds, add: b.addKind }, { name: 'Views', cards: b.views, add: false }] : [];

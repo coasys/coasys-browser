@@ -190,6 +190,9 @@ const called = new Calls(media, ears, () => {
   to: (source, address) => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(address)}`)),
 });
 document.body.append(called.el);
+/** How much of the top the call takes: what stands there stands below it. On the whole stage it is over everything. */
+const under = (): void => { const h = called.el.hidden || called.size === 'large' ? 0 : called.el.offsetHeight; document.documentElement.style.setProperty('--call', h ? `${h + 8}px` : '0px'); };
+new ResizeObserver(under).observe(called.el);
 others = new Others(plane, world, () => (carrier && shown === world ? carrier.sources() : []), () => shown === world, (t) => say(t));
 document.body.append(others.el, others.row);
 const ties = new Ties(plane, world.connections, (id) => world.label(id).name, (did) => world.nameFor(plane.current, did), (text) => say(text));

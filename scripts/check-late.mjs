@@ -26,7 +26,8 @@ async function made({ make = 0, news = 0, no }) {
   });
   const o = await person(c, { ...world, token: world.admin });
   await o.go();
-  await o.page.locator('.tray .kinds button').first().click();
+  await o.page.locator('.land-words [data-make=create]').click();
+  await o.page.locator('.land-ask [data-kit=""]').click();
   await o.type(NAME);
   const at = Date.now();
   const look = () => o.page.evaluate((n) => ({ there: window.browser.world.links('home').some((l) => window.browser.world.label(l.child).name === n), says: document.querySelector('.making:not([hidden])')?.textContent ?? '', note: document.body.innerText }), NAME);

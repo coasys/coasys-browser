@@ -7,6 +7,7 @@
  * The two shapes come into a space with the first thing that needs them.
  */
 import { grown, MOST, type ShapeChange, type Version } from '../dna';
+import { TITLES } from '../names';
 import type { Shape } from '../shapes';
 import type { Reader, Row } from './reader';
 
@@ -59,6 +60,17 @@ export function textOfFile(data: unknown): string {
 }
 export const fileOf = (name: string, text: string): object => ({ name: `${name.replace(/[^\w-]+/g, '-').slice(0, 40) || 'view'}.tree`, file_type: 'text/plain', data_base64: btoa(Array.from(new TextEncoder().encode(text), (b) => String.fromCharCode(b)).join('')) });
 
+/**
+ * Marks the field a kind is called by as its name (`identity`), when none is: by it the interpretation knows what is there already, and
+ * can say where a new thing belongs. Which one that is the page says the same way (`nameField`).
+ */
+export function withName<P extends object>(properties: P[]): P[] {
+  const all = properties as (P & { name?: string; datatype?: string; identity?: boolean; has_value?: string; in?: object[]; min_count?: number; max_count?: number })[];
+  if (all.some((p) => p.identity)) return properties;
+  const texts = all.filter((p) => p.name && p.has_value === undefined && p.datatype === `${XSD}string` && !p.in?.length && p.max_count === 1);
+  const it = TITLES.map((t) => texts.find((p) => p.name === t)).find(Boolean) ?? texts.find((p) => p.min_count) ?? texts[0];
+  return it ? all.map((p) => (p === it ? { ...p, identity: true } : p)) : properties;
+}
 /** Where the fields of a space's own kinds live. A kind that is there keeps its class, and so do its fields. */
 const classOf = (c: ShapeChange, space: string): string => c.had?.cls ?? `coasys://kind/${space}/${c.name}`;
 /** The shape for the executor: what it had, untouched, and the new fields after it. */
@@ -72,9 +84,9 @@ export function shapeJson(c: ShapeChange, space: string, had?: Json): Json {
     const datatype = XSD + ({ number: 'decimal', boolean: 'boolean', time: 'dateTime' }[f.type] ?? 'string');
     return { ...base, datatype, writable: true, ...(f.options.length ? { in: f.options.map((value) => ({ value })) } : {}), ...(f.many ? { collection: true, adder: link('addLink', path(f.name)), remover: link('removeLink', path(f.name)) } : { setter: link('setSingleTarget', path(f.name)) }) };
   });
-  if (had) return { ...had, ...(c.whatFor ? { interpretation_hint: c.whatFor } : {}), properties: [...had.properties, ...fields] };
+  if (had) return { ...had, ...(c.whatFor ? { interpretation_hint: c.whatFor } : {}), properties: withName([...had.properties, ...fields]) };
   const flag = { source: 'this', predicate: `${cls}.type`, target: cls };
-  return { target_class: cls, ...(c.whatFor ? { interpretation_hint: c.whatFor } : {}), properties: [{ path: `${cls}.type`, name: 'type', has_value: cls, min_count: 1, max_count: 1 }, ...fields], constructor_actions: [{ action: 'addLink', ...flag }], destructor_actions: [{ action: 'removeLink', ...flag }] };
+  return { target_class: cls, ...(c.whatFor ? { interpretation_hint: c.whatFor } : {}), properties: [{ path: `${cls}.type`, name: 'type', has_value: cls, min_count: 1, max_count: 1 }, ...withName(fields)], constructor_actions: [{ action: 'addLink', ...flag }], destructor_actions: [{ action: 'removeLink', ...flag }] };
 }
 /** The kind as the page reads it before the space has told it back. */
 export const shapeNow = (c: ShapeChange, space: string): Shape => grown(c, classOf(c, space), (f) => `${classOf(c, space)}.${f}`);

@@ -9,6 +9,7 @@ import { MAKE } from '../node/description';
 import type { Rpc } from '../node/rpc';
 import { part, textOf, type Tree } from '../tree';
 import coasys from './coasys.json';
+import { withName } from './kinds';
 import { SCHEME, SPACE } from './reader';
 
 const XSD = 'http://www.w3.org/2001/XMLSchema#';
@@ -71,7 +72,7 @@ export function dnaOf(tree: Tree): Dna {
     return [...flow.toLinks(), { source: 'ad4m://self', predicate: 'ad4m://has_flow', target: at }, { source: at, predicate: 'ad4m://flow_uri', target: flow.flowUri }];
   });
   const shared = tree[0] === 'NEIGHBOURHOOD' ? [placement()] : [];
-  return { shapes: [...shapes, ...shared].map((s) => SHACLShape.fromJSON(s).toJSON()), links };
+  return { shapes: [...shapes.map((s) => ({ ...s, properties: withName(s.properties) })), ...shared].map((s) => SHACLShape.fromJSON(s).toJSON()), links };
 }
 
 /**

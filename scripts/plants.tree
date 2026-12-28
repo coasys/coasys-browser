@@ -1,0 +1,55 @@
+# Plants as cards, the thirsty ones first. A view that a space could bring; it is an example for whoever writes one.
+VIEW
+  FORMAT 1
+  NAME "Plants as cards"
+  WHAT_FOR "All plants with their photo, those that need water first"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  FOR Plant
+  BODY
+    we:Column
+      PROP ( NAME width, VALUE "100%" )
+      PROP ( NAME p, VALUE "600" )
+      PROP ( NAME gap, VALUE "400" )
+      ASK ( NAME plants, OF ( VALUE Plant ), ORDER ( OBJECT ( ENTRY ( NAME waterNext, VALUE asc ) ) ) )
+      we:Grid
+        PROP ( NAME minChildWidth, VALUE "220px" )
+        PROP ( NAME gap, VALUE "400" )
+        EACH
+          ITEMS <local/plants>
+          AS plant
+          we:Card
+            KEY <plant/id>
+            PROP ( NAME bg, VALUE "surface" )
+            PROP ( NAME p, VALUE "400" )
+            PROP ( NAME gap, VALUE "200" )
+            IF
+              TEST <plant/photo>
+              THEN
+                we:image
+                  PROP ( NAME src, VALUE <plant/photo> )
+                  PROP ( NAME alt, VALUE <plant/name> )
+                  PROP ( NAME ratio, VALUE "4/3" )
+            we:text
+              PROP ( NAME variant, VALUE "heading-sm" )
+              TEXT <plant/name>
+            we:text
+              PROP ( NAME variant, VALUE "body" )
+              PROP ( NAME color, VALUE "text-muted" )
+              TEXT <plant/place>
+            we:button
+              PROP ( NAME variant, VALUE "soft" )
+              ON ( EVENT click )
+                DO
+                  SEND
+                    OP record.update
+                    ARGS
+                      ARG Plant
+                      ARG <plant/id>
+                      ARG ( OBJECT ( ENTRY ( NAME watered, VALUE true ) ) )
+              TEXT "Watered"
+      IF
+        TEST ( EXPR "answered(local.plantsStatus) && count(local.plants) == 0" )
+        THEN
+          we:text
+            PROP ( NAME color, VALUE "text-muted" )
+            TEXT "No plants yet."

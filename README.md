@@ -335,6 +335,22 @@ Some things no view may ask for at all, not even one of this repo: money, the wa
 space, installing something, and answering for the person. The engine refuses them (`crates/engine/src/guard.rs`), by `GUARD` on an action, by a
 field that is a `SECRET`, or by its kind. They stand on the pages the browser draws itself.
 
+## Views and kinds in a space, and the agent
+
+A space can bring views (`dna.ts`, `views.ts`): records with a key and a version, the text as a file of the node's file language. A change is one
+more version, so an earlier one can be brought back, on the page that says what the place is. Mine come first (kept on this device), then the
+space's, then the browser's. A view from a space is never trusted; one that can not be read or drawn is left out, and the level says why.
+"Add a kind of thing" on the same page makes a shape, or adds fields to one. No field is changed or taken away. All of it is asked each time.
+
+The tab "Agent" is a window on an AI session of the node (`node/sessions.ts`, `agent/`): model, history, loop and tools are the node's, and a reply
+goes on when the page is closed. The session may read this one space and write nothing. What it wants to change stands in its answer as a
+proposal; the browser checks it, sends it back up to three times, draws it beside the level, and puts it in after a yes. The preview says
+what each button writes, also when it empties a field. The model is the one the node uses by default. Without one the tab leads to where it is set up.
+
+    node scripts/check-dna.mjs; AD4M_WORLD=… node scripts/check-agent.mjs       # the second with a scripted model (`fake-model.mjs`)
+    TEST_HOME=/tmp/an/empty/folder node desktop/scripts/check-agent.mjs         # in the program: the small model it can download, and the scripted one
+    AD4M_WORLD=… KIND=LLAMA_SERVER MODEL=… MODEL_URL=http://127.0.0.1:… node scripts/play-agent.mjs 3 <folder>      # with a real one
+
 ## As a program, with a node of its own
 
 `desktop/` is a small Electron host: the page of `web/`, and an executor that runs while the window is open. `desktop/pack.sh` makes one

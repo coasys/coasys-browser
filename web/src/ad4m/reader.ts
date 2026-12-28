@@ -6,6 +6,7 @@ import { Ad4mClient, LinkQuery, Literal } from '@coasys/ad4m';
 
 import type { Flow, PropertyShape, Shape } from '../shapes';
 
+import { NOTE, readNote, textOfFile } from './kinds';
 import { known } from './we';
 import { pictureFrom, type Profile, profileFrom, line, text } from './people';
 
@@ -73,6 +74,8 @@ export interface Reader {
   flows(uuid: string): Promise<(Flow & { uri: string })[]>;
   /** The state each run is in, as this executor worked it out. */
   flowStates(uuid: string): Promise<Record<string, string>>;
+  /** The text of a file of the node's file language. */
+  file(address: string): Promise<string>;
   /** Whether the statements a record is made of are signed by who they say, as this executor judged it. */
   proof(uuid: string, id: string): Promise<'valid' | 'invalid' | 'unknown'>;
   /**
@@ -130,17 +133,6 @@ export function nameIn(links: Said[], url: string): string | undefined {
   return name.startsWith(SCHEME) ? undefined : name || undefined;
 }
 
-/** Where We keeps what a shape has no word for, as JSON: `shapeCodec.ts` in its AD4M backend. */
-const NOTES = 'https://we.example/ns/records#annotations';
-export function iconIn(target: string): string | undefined {
-  try {
-    const v = Literal.fromUrl(target).get() as { icon?: unknown; data?: { icon?: unknown } } | undefined;
-    const icon = v?.icon ?? v?.data?.icon;
-    return typeof icon === 'string' ? icon : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 export async function connect(url: string, token: string): Promise<Reader> {
   const gaps = new Set<() => void>();
@@ -213,12 +205,13 @@ export async function connect(url: string, token: string): Promise<Reader> {
       const [shapes, said] = await Promise.all([
         proxy(uuid).then((p) => p.shapes()),
         // What a shape can not say itself We keeps beside it, on the same node. Without that a kind has the neutral icon.
-        ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate: NOTES })).then((l) => l as unknown as { data: { source: string; target: string } }[], () => []),
+        ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate: NOTE })).then((l) => l as unknown as Said[], () => []),
       ]);
-      const icons = new Map(said.map(({ data }) => [data.source, iconIn(data.target)]));
+      // The latest of several counts.
+      const notes = new Map([...said].sort((x, y) => String(x.timestamp ?? '').localeCompare(String(y.timestamp ?? ''))).map(({ data }) => [data.source, readNote(data.target)]));
       return shapes.map(({ name, shape }) => {
         const json = shape.toJSON() as { node_shape_uri?: string; target_class: string; interpretation_hint?: string; parent_shapes?: string[]; abstract?: boolean; properties: PropertyShape[] };
-        return known({ name, cls: json.target_class, uri: json.node_shape_uri, parents: json.parent_shapes ?? [], abstract: Boolean(json.abstract), properties: json.properties, hint: json.interpretation_hint, icon: icons.get(json.node_shape_uri ?? '') });
+        return known({ name, cls: json.target_class, uri: json.node_shape_uri, parents: json.parent_shapes ?? [], abstract: Boolean(json.abstract), properties: json.properties, hint: json.interpretation_hint, ...notes.get(json.node_shape_uri ?? '') });
       });
     },
     async query(uuid, cls, query) {
@@ -242,6 +235,11 @@ export async function connect(url: string, token: string): Promise<Reader> {
     async flowStates(uuid) {
       const list = await ad4m.perspective.flowStates(uuid);
       return Object.fromEntries(list.filter((s) => s.currentState).map((s) => [s.instance, s.currentState!]));
+    },
+    async file(address) {
+      const e = await ad4m.expression.get(address);
+      if (!e) throw new Error('The file of this view is not here');
+      return textOfFile(e.data);
     },
     async proof(uuid, id) {
       const links = (await ad4m.perspective.queryLinks(uuid, new LinkQuery({ source: id, includeUnverified: true }))) as unknown as { verdict?: { kind: string } }[];

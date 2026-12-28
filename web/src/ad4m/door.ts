@@ -33,12 +33,16 @@ const ASKED = 'ad4m-asked';
 const DOOR = (import.meta.env.VITE_CONNECT as string | undefined) ?? 'coasys.id';
 
 const may = (domain: string, can: string[]) => ({ with: { domain, pointers: ['*'] }, can });
-/** `expression` is for the pictures of people, which are files of a language; `artificial intelligence` to write down what is said in a call. */
+/**
+ * `expression` is for the pictures of people, which are files of a language, and to keep the text of a view as one; `language` to
+ * find which. `artificial intelligence` is for the agent of the node: to begin a conversation and read it,
+ * and to write down what is said in a call.
+ */
 const ASK = {
   read: [may('agent', ['READ']), may('expression', ['READ']), may('perspective', ['READ', 'SUBSCRIBE'])],
-  write: [may('agent', ['READ']), may('expression', ['READ']), may('perspective', ['READ', 'SUBSCRIBE', 'CREATE', 'UPDATE', 'DELETE']), may('neighbourhood', ['READ', 'CREATE', 'UPDATE']),
+  write: [may('agent', ['READ']), may('expression', ['READ', 'CREATE']), may('perspective', ['READ', 'SUBSCRIBE', 'CREATE', 'UPDATE', 'DELETE']), may('neighbourhood', ['READ', 'CREATE', 'UPDATE']),
     // To share a space the node makes a link language for it, from a template it knows.
-    may('language', ['READ', 'CREATE']), may('runtime.known_link_languages', ['READ']), may('artificial intelligence', ['READ', 'TRANSCRIBE'])],
+    may('language', ['READ', 'CREATE']), may('runtime.known_link_languages', ['READ']), may('artificial intelligence', ['READ', 'CREATE', 'PROMPT', 'TRANSCRIBE'])],
 };
 type Kind = keyof typeof ASK;
 
@@ -75,6 +79,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       <form method="dialog">
         <h2>Your spaces</h2>
         <p>Sign in with Coasys Connect. A window opens where you choose your device and see what this browser asks for.</p>
+        <p class="asks">“Connect” also asks for the AI and the files of your node: with the AI the tab Agent can answer you, and a call can be written down. A file keeps the text of a view you put into a space. The agent itself only gets to read the space you ask it in.</p>
         <p class="near" hidden>It is about the node on this computer, <b></b>. Choose that address in the window. Your browser may ask if the page may reach programs on this computer: allow it.</p>
         <div class="ways">
           <button type="button" name="write"><b>Connect</b><span>See your spaces, write and talk in them</span></button>
@@ -110,6 +115,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     if (CHECKS) Object.assign(window, { node, door: session });
     button('leave').hidden = !spaces || Boolean(host);
     $('.ways').hidden = Boolean(spaces || host);
+    $('.asks').hidden = Boolean(spaces || host);
   };
   /** One thing at a time, and what went wrong in words. */
   const run = async (doing: string, work: () => Promise<string>) => {
@@ -166,6 +172,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       throw e;
     });
     node = beside;
+    now.agents = beside?.agents;
     if (node) {
       addPort(itself, node);
       node.onRights = () => (show(), now.rights());

@@ -118,6 +118,8 @@ export interface World {
   /** Frames that draw content (a template) rather than children. */
   hasContent(id: string): boolean;
   mount(id: string, host: HTMLElement): Content;
+  /** What is drawn there, by a name: another one is drawn anew. */
+  contentOf?(id: string): string;
   /** The view a thing is drawn with on its card, at so many pixels, or none: then it is its name and what is in it. */
   card?(id: string, px: number, entered: boolean): string | undefined;
   mountCard?(id: string, view: string, el: HTMLElement): Content;
@@ -158,6 +160,8 @@ interface Frame {
   el: HTMLElement;
   rect?: HTMLElement;
   content?: Content;
+  /** Which one it is. */
+  drawn?: string;
   state: FrameState;
   x: number;
   y: number;
@@ -925,6 +929,7 @@ export class Plane {
     const content: { f: Frame; px: number }[] = [];
     for (const f of this.frames.values()) {
       this.shape(f);
+      if (f.content && f.drawn !== this.world.contentOf?.(f.id)) this.unmount(f);
       if (this.world.hasContent(f.id)) content.push({ f, px: this.w * f.s * this.cam.k });
       else if (f.content) this.unmount(f);
     }
@@ -1027,6 +1032,7 @@ export class Plane {
     f.rect = document.createElement('div');
     f.rect.className = 'rect';
     f.el.append(f.rect);
+    f.drawn = this.world.contentOf?.(f.id);
     f.content = this.world.mount(f.id, f.rect);
     this.setState(f, f.state);
   }

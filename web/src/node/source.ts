@@ -14,10 +14,12 @@ import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
 import { may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
-import { type ActionMeta, AIR, CALLS, FIND, SPEECH, CARRIES, type FieldMeta, NODE, NOUNS, type NounMeta, PEOPLE, RENAME, SELF, SHARE, STEP, WRITE } from './description';
+import { type ActionMeta, AIR, CALLS, FIND, SPEECH, CARRIES, DNA, type FieldMeta, NODE, NOUNS, type NounMeta, PEOPLE, RENAME, SELF, SHARE, STEP, WRITE } from './description';
 import { DEEDS, EVENTS, heard, type Own, READS } from './own';
 import type { Finder, Step } from '../ad4m/found';
+import type { Agents } from '../agent/port';
 import { Rpc, type RpcError } from './rpc';
+import { sessions } from './sessions';
 
 interface Field { name: string; type: string; optional?: boolean; doc?: string; oneOf?: string[]; label?: string; options?: { value: string; label: string }[]; many?: boolean; secret?: boolean; now?: string; file?: string }
 interface TypeInfo { fields?: Field[]; oneOf?: string[]; is?: string; doc?: string }
@@ -54,6 +56,15 @@ export interface Writer {
   online(uuid: string): Promise<{ did: string; links: Status[] }[]>;
   ownStatus(uuid: string): Promise<Status[]>;
   setStatus(uuid: string, links: Status[]): Promise<unknown>;
+  /** Whether this caller may change what the space can hold. */
+  shapes(uuid: string): boolean;
+  /** The shapes as the node has them, whole, by their class. */
+  shapesNow(uuid: string): Promise<Map<string, unknown>>;
+  register(uuid: string, shapes: object[]): Promise<unknown>;
+  /** The note at a shape: `change` gets what stands there. */
+  note(uuid: string, at: string, predicate: string, change: (had: string | undefined) => string): Promise<unknown>;
+  /** A file on this node, and its address. Undefined when it has no language for files, or this caller may not. */
+  file(data: object): Promise<string | undefined>;
   /** Said to everybody who is in it now, and kept by nobody. */
   broadcast(uuid: string, links: Status[]): Promise<unknown>;
   /** Whether this node can write down what somebody says, and if not, why. */
@@ -155,6 +166,11 @@ export class NodeSource implements PageSource {
       throw new Error((e as RpcError).message ?? String(e));
     }
   }
+  /** Conversations with the agent of this node. */
+  get agents(): Agents {
+    return (this.talks ??= sessions(this.rpc, this.caller, MAP.methods));
+  }
+  private talks?: Agents;
   readonly records: Writer = {
     may: (uuid) => (MAP.methods[WRITE] ? may(WRITE, MAP.methods[WRITE], this.caller, uuid) : { open: false, kind: 'not-supported', what: 'this node has no such call' }),
     carries: async (uuid) => {
@@ -172,6 +188,20 @@ export class NodeSource implements PageSource {
     },
     step: (uuid, instanceUri, toState) => this.rpc.call(STEP, { uuid, instanceUri, toState }),
     write: (uuid, ops) => this.rpc.call(WRITE, { uuid, ops }),
+    shapes: (uuid) => [DNA.register, DNA.add].every((m) => this.allows(m, uuid)),
+    shapesNow: async (uuid) => new Map(((await this.rpc.call(DNA.shapes, { uuid })) as { shape: { target_class: string } }[]).map((s) => [s.shape.target_class, s.shape])),
+    register: (uuid, shapes) => this.rpc.call(DNA.register, { uuid, shapes }),
+    note: async (uuid, at, predicate, change) => {
+      const had = ((await this.rpc.call(DNA.links, { uuid, source: at, predicate })) as { timestamp?: string; data: Status }[]).sort((a, b) => String(a.timestamp ?? '').localeCompare(String(b.timestamp ?? '')));
+      const target = change(had.at(-1)?.data.target);
+      await this.rpc.call(DNA.add, { uuid, links: [{ source: at, predicate, target }] });
+      if (had.length && this.allows(DNA.remove, uuid)) await this.rpc.call(DNA.remove, { uuid, links: had });
+    },
+    file: async (data) => {
+      if (!this.allows(DNA.languages) || !this.allows(DNA.file)) return undefined;
+      const files = ((await this.rpc.call(DNA.languages, {})) as { name: string; address: string }[]).find((l) => /file-?_?stor/i.test(l.name));
+      return files && String(await this.rpc.call(DNA.file, { content: JSON.stringify(data), languageAddress: files.address }));
+    },
     knows: (uuid) => [PEOPLE.members, PEOPLE.online].every((name) => Boolean(MAP.methods[name]) && may(name, MAP.methods[name], this.caller, uuid).open),
     members: async (uuid) => {
       // Who is online belongs to it too: the list of members holds one agent of each other executor only.
@@ -227,6 +257,7 @@ export class NodeSource implements PageSource {
       return () => void of.delete(one);
     },
   };
+  private allows = (method: string, uuid?: string): boolean => Boolean(MAP.methods[method]) && may(method, MAP.methods[method], this.caller, uuid).open;
   close(): void {
     clearTimeout(this.timer);
     this.rpc.close();

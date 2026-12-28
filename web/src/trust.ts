@@ -9,6 +9,7 @@
  * address stands beside each name, because names can be the same.
  */
 import { asAct, offered, type Offered, type Went } from './can';
+import { shapeIn, typeName, VIEWS } from './dna';
 import { clip, plainly, shown, titleOf, words } from './names';
 import { node as n, part, textOf, type Tree } from './tree';
 
@@ -28,7 +29,7 @@ export interface Said {
   args: { label: string; value: string; address?: string }[];
 }
 export interface Piece { text: string; theirs?: boolean; address?: string }
-export interface Question extends Said { view: string; label: string; raw: Tree; /** The view came with the browser. */ own: boolean }
+export interface Question extends Said { view: string; label: string; raw: Tree; /** The view came with the browser. */ own: boolean; /** The person asked for it themselves, on a page of the browser. */ plain?: boolean; /** Whose wish it is, when it is not a view's. */ by?: string }
 export type Choice = 'do' | 'always' | 'no';
 export interface Allowed { hash: string; view: string; name: string; space: string; short: string; at: string }
 type Open = (address: string) => Tree | null;
@@ -47,6 +48,25 @@ const entries = (act: Tree): [string, Tree][] => (act[3][2]?.[3][0]?.[3] ?? []).
 /** What a space is known by, whatever it is called here. */
 export const spaceOf = (home: Tree | null): string => (home && textOf(home, 'ADDRESS')) ?? (home?.[1] === null || !home ? 'this place' : String(home[1]));
 
+/** It takes away what a field has. */
+const empties = (v: Tree): boolean => (v[0] === 'LIST' ? !v[3].length : (v[1] === null && !v[3].length) || v[1] === '');
+/** What an action writes, in a few words: for a list of buttons. */
+export function briefly(action: Tree, open: Open): { text: string; empties: boolean } {
+  const op = asAct(action)[3][0];
+  const [address, name] = [String(op?.[3][0]?.[1] ?? ''), String(op?.[3][1]?.[1] ?? '')];
+  if (op?.[1] !== 'act') return { text: `asks for “${bare(String(op?.[1] ?? 'nothing'))}”, which nothing here knows`, empties: false };
+  const at = open(address);
+  const offer = at ? offered(at).find((a) => a.name === name) : undefined;
+  const kind = offer?.kind || name;
+  const label = (f: string) => offer?.params.find((p) => p.name === f)?.label ?? words(f).toLowerCase();
+  const value = (v: Tree): string => (v[0] === 'LIST' ? v[3].map(value).join(', ') : v[2] ? 'another thing' : bare(clip(plainly(String(v[1] ?? '')), 40)));
+  const given = entries(op).map(([f, v]) => ({ gone: empties(v), f: label(f), v: value(v) }));
+  const thing = words((at && textOf(at, 'OF')) ?? address).toLowerCase();
+  const text = kind === 'edit' ? given.map((g) => (g.gone ? `empties ${g.f}` : `sets ${g.f} to ${g.v}`)).join(', ') || 'changes nothing'
+    : kind === 'create' || kind === 'add' ? `adds a ${thing}${given.length ? ` with ${given.filter((g) => !g.gone).map((g) => `${g.f} ${g.v}`).join(', ')}` : ''}`
+    : kind === 'delete' ? `deletes the ${thing}` : offer ? `does “${offer.label}”` : `asks for “${bare(clip(name, 40))}”, which is not offered`;
+  return { text, empties: kind === 'edit' && given.some((g) => g.gone) };
+}
 /** The sentence for an action, from its tree and from what the source offers. The view has no say in it. */
 export function say(action: Tree, open: Open): Said {
   const op = asAct(action)[3][0];
@@ -54,6 +74,7 @@ export function say(action: Tree, open: Open): Said {
   const space = spaceOf(home);
   const place = quoted((home && textOf(home, 'NAME')) ?? space, space);
   const atNode = home?.[0] === 'NODE';
+  const all = home?.[0] === 'NEIGHBOURHOOD' ? ', for everybody there' : '';
   if (!op || op[0] !== 'OP' || op[1] !== 'act') {
     const text = `This asks ${place} for something that has no name here: ${quoted(String(op?.[1] ?? op?.[0] ?? 'nothing'))}.`;
     return { sentence: plain(text), parts: pieces(text), args: (op?.[3] ?? []).map((a, i) => ({ label: `argument ${i + 1}`, value: a[1] === null ? lines(a).join(' ') : String(a[1]) })), short: String(op?.[1] ?? ''), name: `?.${String(op?.[1] ?? '')}`, space, each: 'nobody knows what it does' };
@@ -70,14 +91,28 @@ export function say(action: Tree, open: Open): Said {
     const list = v[0] === 'LIST' ? v[3] : [v];
     return list.map((x) => { const r = x[2] || offer?.params.find((p) => p.name === f)?.type === 'ref' ? open(String(x[1])) : null; return r ? quoted(titleOf(r), String(x[1])) : x[1] === null || x[1] === '' ? 'nothing' : quoted(shown(['', x[1], false, []])); }).join(', ') || 'nothing';
   };
-  const given = entries(op);
+  const kindTree = shapeIn(asAct(action));
+  const given = kindTree ? [] : entries(op);
   const has = given.map(([f, v]) => `${label(f)} ${value(f, v)}`).join(', ');
   const new_ = (offer?.label ?? `new ${words(address)}`).replace(/^New /i, '').toLowerCase();
   const text = (): [string, string] => {
     switch (kind) {
+      case 'install': {
+        const of = (f: string) => String(given.find(([k]) => k === f)?.[1][1] ?? '');
+        const old = of('key') ? ', in place of the one that is there. The earlier one can be brought back' : '';
+        if (name === 'remove') return [`This takes the view ${quoted(of('name') || of('key'))} away from ${place}${all}. It can be brought back.`, 'take a view away'];
+        return [`This puts the view ${quoted(of('name'))} into ${place}${all}${old}${of('madeWith') ? `. A model wrote it: ${quoted(of('madeWith'))}` : ''}.`, 'put a view in'];
+      }
+      case 'rules': {
+        if (!kindTree) break;
+        const fields = kindTree[3].filter((c) => c[0] === 'PROPERTY' || c[0] === 'RELATION').map((f) => `${quoted(textOf(f, 'NAME') ?? '')} (${f[0] === 'RELATION' ? 'a link' : typeName(textOf(f, 'TYPE') ?? 'string')})`);
+        const kindName = quoted(textOf(kindTree, 'LABEL') ?? textOf(kindTree, 'NAME') ?? '');
+        const there = open(textOf(kindTree, 'NAME') ?? '')?.[0] === 'GROUP';
+        return [there ? `This changes what a ${kindName} is in ${place}${all}${fields.length ? `: it can have ${fields.join(', ')} too` : ''}. Fields can not be taken away again.` : `This adds a new kind of thing to ${place}${all}: ${kindName}, with ${fields.join(', ')}.`, 'change what can be here'];
+      }
       case 'create': return [`This adds a new ${new_} to ${place}${has ? `, with ${has}` : ''}.`, `add a ${new_}`];
       case 'add': return [`This adds a new ${new_} to ${address ? `${thing} in ` : ''}${place}${has ? `, with ${has}` : ''}.`, `add a ${new_}`];
-      case 'edit': return [`This changes ${thing} in ${place}: ${given.map(([f, v]) => `${label(f)} becomes ${value(f, v)}`).join(', ') || 'nothing'}.`, `change a ${words(of).toLowerCase()}`];
+      case 'edit': return [`This changes ${thing} in ${place}: ${given.map(([f, v]) => (empties(v) ? `${label(f)} is emptied` : `${label(f)} becomes ${value(f, v)}`)).join(', ') || 'nothing'}.`, `change a ${words(of).toLowerCase()}`];
       case 'delete': return [`This deletes ${thing} from ${place}.`, `delete a ${words(of).toLowerCase()}`];
       case 'put': case 'take': return [`This ${kind === 'put' ? 'adds' : 'takes'} ${given.map(([f, v]) => `${value(f, v)} ${kind === 'put' ? 'to' : 'from'} ${label(f)}`).join(', ')} of ${thing} in ${place}.`, `${kind === 'put' ? 'add to' : 'take from'} a list of a ${words(of).toLowerCase()}`];
       case 'step': {
@@ -87,16 +122,20 @@ export function say(action: Tree, open: Open): Said {
       case 'place': return [`This changes where things stand in ${place}.`, 'move things'];
       default: return offer ? [`This does “${offer.label}” with ${thing} ${atNode ? 'on' : 'in'} ${place}${has ? `, with ${has}` : ''}.`, offer.label.toLowerCase()] : [`This asks ${place} for “${clip(name, 40)}” with ${thing}. That is not offered there and will be refused.`, name];
     }
+    return [`This changes what ${place} is made of.`, name];
   };
   const [said, short] = text();
   // All of it, also what the sentence cuts: nobody says yes to what they were not shown.
-  const args = given.flatMap(([f, v]) => {
+  const args = kindTree ? kindTree[3].filter((c) => c[0] !== 'NAME').map((c) => ({ label: c[0] === 'PROPERTY' || c[0] === 'RELATION' ? `field ${textOf(c, 'NAME') ?? ''}` : ({ LABEL: 'called', ICON: 'icon', COLOUR: 'colour', WHAT_FOR: 'what it is for' }[c[0]] ?? c[0]), value: c[1] === null ? [c[0] === 'RELATION' ? `a link to ${textOf(c, 'SHAPE') ?? '?'}` : typeName(textOf(c, 'TYPE') ?? 'string'), part(c, 'REQUIRED') && 'always needed', part(c, 'MANY') && 'any number', textOf(c, 'WHAT_FOR')].filter(Boolean).join('. ') : String(c[1]) })) : given.flatMap(([f, v]) => {
+    // A page of text says nothing to anybody here: how long it is, and all of it under the raw action.
+    if (address === VIEWS && f === 'body') return [{ label: label(f), value: `${String(v[1]).split('\n').length} lines, under “Show the raw action”` }];
+    if (address === VIEWS && f === 'key') return [];
     if (offer?.params.find((p) => p.name === f)?.secret) return [{ label: label(f), value: 'a secret' }];
     const list = v[0] === 'LIST' ? v[3] : [v];
     if (!list.length) return [{ label: label(f), value: 'nothing' }];
     return list.map((x) => { const to = x[2] || offer?.params.find((p) => p.name === f)?.type === 'ref' ? String(x[1] ?? '') : ''; const r = to ? open(to) : null; return { label: label(f), value: r ? titleOf(r) : x[1] === null ? (x[3].length ? lines(x).join(' ') : 'nothing') : String(x[1]), ...(to ? { address: to } : {}) }; });
   });
-  const each = atNode ? 'it changes the node itself' : kind === 'delete' || name === 'delete' ? 'what is deleted is gone' : offer?.params.some((p) => p.secret) ? 'it takes a secret' : offer?.confirm ? 'the place wants it to be asked' : offer?.kind === 'rules' ? 'it changes the rules' : !offer ? 'it is not offered' : !['create', 'add'].includes(kind) ? 'only adding something can be allowed for always' : !offer.undo ? 'what is added here can not be taken away again' : '';
+  const each = atNode ? 'it changes the node itself' : kind === 'delete' || name === 'delete' ? 'what is deleted is gone' : offer?.params.some((p) => p.secret) ? 'it takes a secret' : offer?.confirm ? 'the place wants it to be asked' : offer?.kind === 'rules' || offer?.kind === 'install' ? 'it changes what this place is made of' : !offer ? 'it is not offered' : !['create', 'add'].includes(kind) ? 'only adding something can be allowed for always' : !offer.undo ? 'what is added here can not be taken away again' : '';
   return { sentence: plain(said), parts: pieces(said), args, short: plain(short), name: `${kind === 'create' ? address : of}.${name}`, space, each };
 }
 
@@ -141,7 +180,7 @@ export function askPerson(q: Question): Promise<Choice> {
   box.setAttribute('aria-label', 'Coasys Browser asks');
   const make = (tag: string, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
   const add = (tag: string, text = '', cls = '') => { const e = make(tag, text, cls); box.append(e); return e; };
-  add('p', 'Coasys Browser asks · not the view', 'who');
+  add('p', q.plain ? 'Coasys Browser asks' : q.by ? 'Coasys Browser asks · not the agent' : 'Coasys Browser asks · not the view', 'who');
   const sentence = add('p', '', 'sentence');
   for (const p of q.parts) {
     sentence.append(p.theirs ? make('q', p.text) : p.text);
@@ -157,19 +196,19 @@ export function askPerson(q: Question): Promise<Choice> {
     }
   }
   if (q.parts.some((p) => p.theirs) || q.args.length) { const e = add('p', '', 'says'); e.append(make('q', 'Marked like this'), ' is text somebody wrote. It is not from the browser.'); }
-  add('p', q.own ? 'This place wants it to be asked.' : q.label ? `The button of the view says: “${clip(q.label, 60)}”. The view is not trusted: what it really does stands above.` : 'The view did this without a press on a button.', 'says');
+  if (!q.plain) add('p', q.by ?? (q.own ? 'This place wants it to be asked.' : q.label ? `The button of the view says: “${clip(q.label, 60)}”. The view is not trusted: what it really does stands above.` : 'The view did this without a press on a button.'), 'says');
   const raw = make('details') as HTMLDetailsElement;
   raw.innerHTML = '<summary>Show the raw action</summary><pre></pre>';
   raw.querySelector('pre')!.textContent = lines(q.raw).join('\n');
   box.append(raw);
   const row = add('div', '', 'end');
-  if (!q.own) add('p', q.each ? `This is asked each time: ${q.each}.` : `“Always” is only for “${q.short}” in this place, on this device. Each time you see it and can undo it. A view that changed asks again. Take it back under About.`, 'says');
+  if (!q.own && !q.by) add('p', q.each ? `This is asked each time: ${q.each}.` : `“Always” is only for “${q.short}” in this place, on this device. Each time you see it and can undo it. A view that changed asks again. Take it back under About.`, 'says');
   document.body.append(box);
   return new Promise((done) => {
     const end = (c: Choice) => (box.remove(), done(c));
     const button = (text: string, c: Choice, name: string) => { const b = document.createElement('button'); b.type = 'button'; b.name = name; b.textContent = text; b.onclick = (e) => e.isTrusted && end(c); row.append(b); return b; };
     button('Do it', 'do', 'do');
-    if (!q.each && !q.own) button('Always for this view', 'always', 'always');
+    if (!q.each && !q.own && !q.by) button('Always for this view', 'always', 'always');
     const no = button('No', 'no', 'no');
     box.addEventListener('cancel', () => end('no'));
     box.showModal();

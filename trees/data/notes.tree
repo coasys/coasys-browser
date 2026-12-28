@@ -6,7 +6,7 @@ PERSPECTIVE notes
   ME did:tl:me
   KEPT_BY me ( WHAT "Nobody else can come in" )
   DNA
-    MAY ( VALUE create, VALUE edit, VALUE delete, VALUE place )
+    MAY ( VALUE create, VALUE edit, VALUE delete, VALUE place, VALUE dna )
     SHAPE
       NAME Note
       LABEL "note"

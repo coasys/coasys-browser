@@ -47,9 +47,13 @@ export interface Setting {
   /** Views that read nothing but the records of the space they are in, so that any space with their shapes can have them. */
   forSpaces: string[];
   /** The view that is for a shape or a kind of node, and the shapes a view asks for. */
-  fits(what: string): string | undefined;
+  fits(what: string, source: string): string | undefined;
   /** The fragment for a kind, at a size. */
-  card?(kind: string, size: 'small' | 'large'): string | undefined;
+  card?(kind: string, size: 'small' | 'large', source: string): string | undefined;
+  /** What a source changed may be the views it brings: they are read again. */
+  forget?(): void;
+  /** Whether the view for a kind is one that somebody chose or a place brought: then it is what one sees first. */
+  brought?(what: string, source: string): boolean;
   asks(view: string): string[];
   /** Where what is only for me is kept. Without it, it is for as long as the page is there. */
   store?: Pick<Storage, 'getItem' | 'setItem'>;
@@ -89,7 +93,7 @@ export interface About { name: string; kind: string; whatFor: string; fields: { 
 /** How a core kind looks. There are no other kinds, and nothing else decides it. */
 const LOOKS: Record<string, string> = { PERSPECTIVE: 'closed', NEIGHBOURHOOD: 'ring', GROUP: 'soft', RECORD: 'card', EXPRESSION: 'card', LANGUAGE: 'card' };
 /** Kinds of action that have a place of their own, and are not on the rim. */
-const PLACED = ['create', 'edit', 'add', 'put', 'take', 'place', 'be', 'leave', 'judge', 'find'];
+const PLACED = ['create', 'edit', 'add', 'put', 'take', 'place', 'be', 'leave', 'judge', 'find', 'rules', 'install'];
 
 // ---- the id of a level: `source|address`, a page of a group as `source|address@from`, a field as `source|address/.name`, an empty circle as `source|address/+action`, a word of what a place is as `source|address/?word` ----
 
@@ -143,6 +147,8 @@ export class Levels {
   live?: (id: string) => boolean;
   /** Somebody pressed a word of a page: the level that explains it. */
   onWord?: (id: string) => void;
+  /** Something to do, pressed on such a page. */
+  onDeed?: (source: string, what: string) => void;
   /** Sources that ask somebody else: nothing is asked of one before somebody is in it. And those somebody has been in. */
   private quiet = new Set<string>();
   private entered = new Set<string>();
@@ -176,6 +182,7 @@ export class Levels {
     this.cache.clear();
     this.trees.clear();
     this.said.clear();
+    this.setting.forget?.();
     this.told();
   };
 
@@ -548,7 +555,7 @@ export class Levels {
       return this.setting.forSpaces.find((v) => this.setting.asks(v).every((s) => names.includes(s)));
     }
     // A shape's view is for the whole group of it; one record gets the view for records.
-    const fit = t[0] === 'GROUP' ? this.setting.fits(textOf(t, 'OF') ?? '') : this.setting.fits(t[0]);
+    const fit = t[0] === 'GROUP' ? this.setting.fits(textOf(t, 'OF') ?? '', source) : this.setting.fits(t[0], source);
     // Whatever offers actions, or is a node, can be shown by the view for any record: fields, then what can be done.
     return t[0] === 'NODE' ? 'sheet' : fit ?? (part(t, 'CAN')?.[3].length ? 'record' : undefined);
   }
@@ -561,7 +568,7 @@ export class Levels {
     if (t?.[0] !== 'RECORD' || (entered && this.modeOf(id) !== 'view')) return undefined;
     const kind = textOf(t, 'OF') ?? '';
     // On a level the browser draws the kind and the name, and the fragment what stands under them, when there is room for it.
-    return entered ? this.setting.card(kind, 'large') : px >= 170 ? this.setting.card(kind, 'small') : undefined;
+    return entered ? this.setting.card(kind, 'large', source) : px >= 170 ? this.setting.card(kind, 'small', source) : undefined;
   }
 
   modes(id: string): Mode[] {
@@ -575,15 +582,23 @@ export class Levels {
   modeOf(id: string): Mode {
     const set = this.mode.get(id);
     if (set) return set;
-    if (this.shows(id) === 'list') return 'list';
-    return this.start(id)?.view || this.hasLarge(id) || (id === this.node && this.tree(id)?.[0] === 'NODE') ? 'view' : 'data';
+    // A list because I chose it, or because the kind says so and nobody brought a view for it.
+    if (this.shows(id) === 'list' && (this.shows(id, true) !== 'list' || !this.showsBrought(id))) return 'list';
+    return this.start(id)?.view || this.hasLarge(id) || this.showsBrought(id) || (id === this.node && this.tree(id)?.[0] === 'NODE') ? 'view' : 'data';
+  }
+  /** A group with a view that somebody put there for it. */
+  private showsBrought(id: string): boolean {
+    const { source, address, field, make, word } = split(id);
+    if (!this.setting.brought || !address || field || make || word !== undefined || this.asleep(source) || id === this.root || id === EXAMPLES) return false;
+    const t = this.tree(id);
+    return t?.[0] === 'GROUP' && this.setting.brought(textOf(t, 'OF') ?? '', source);
   }
   /** What is shown whole when one is in it: a kind with a fragment for that. */
   private hasLarge(id: string): boolean {
     const { source, field, make, word } = split(id);
     if (!this.setting.card || field || make || word !== undefined || this.asleep(source)) return false;
     const t = this.tree(id);
-    return t?.[0] === 'RECORD' && Boolean(this.setting.card(textOf(t, 'OF') ?? '', 'large'));
+    return t?.[0] === 'RECORD' && Boolean(this.setting.card(textOf(t, 'OF') ?? '', 'large', source));
   }
   setMode(id: string, mode: Mode): void {
     this.mode.set(id, mode);
@@ -873,7 +888,7 @@ export class Levels {
         else if (f[2] && !['CAN', 'HERE'].includes(f[0])) ids.push(to(String(f[1])));
         // Who wrote it is a circle one can go into, where the source knows people.
         else if (f[0] === 'BY' && this.port.open(source, String(f[1]))?.[0] === 'RECORD') ids.push(to(String(f[1])));
-        else if (shown(f) && !['OF', 'NAME', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'RUN', 'PLACES', 'PROOF', 'PICTURE', 'ALIKE', 'SUGGESTED', 'SAID', 'FOUND'].includes(f[0])) ids.push(`${to(address)}/.${coded(f[0])}`);
+        else if (shown(f) && !['OF', 'NAME', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'RUN', 'PLACES', 'PROOF', 'PICTURE', 'ALIKE', 'MADE_WITH', 'SUGGESTED', 'SAID', 'FOUND'].includes(f[0])) ids.push(`${to(address)}/.${coded(f[0])}`);
       }
       const acts = this.actionsOf(id);
       const params = acts.filter((a) => a.kind === 'edit').flatMap((a) => a.params);
@@ -902,7 +917,8 @@ export class Levels {
   private few(id: string, source: string, t: Tree): { records: string[]; kinds: string[] } | null | undefined {
     if (!this.path.includes(id) || !['PERSPECTIVE', 'NEIGHBOURHOOD'].includes(t[0]) || !this.speaks(source, '')) return undefined;
     // Who is in it is not what is in it.
-    const groups = t[3].filter((g) => g[0] === 'GROUP' && !(textOf(g, 'NAME') ?? '').endsWith(':'));
+    // A kind that somebody made a view for stays a place: that is where the view is.
+    const groups = t[3].filter((g) => g[0] === 'GROUP' && !(textOf(g, 'NAME') ?? '').endsWith(':') && !this.setting.brought?.(textOf(g, 'OF') ?? '', source));
     const counts = groups.map((g) => part(g, 'COUNT')?.[1]);
     if (!groups.length || part(t, 'PENDING') || counts.some((c) => typeof c !== 'number')) return undefined;
     const all = counts.reduce<number>((a, c) => a + Number(c), 0);

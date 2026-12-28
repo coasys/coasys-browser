@@ -8,7 +8,7 @@ import {
   AvatarStack, Card, CountMark, Column, Combobox, DropdownMenu, EditableImage, Grid, ImageLightbox, Row, Search, Select, SignalControl,
 } from '@we/components/solid';
 import { BlockComposer, BlockRenderer } from '@we/block-solid';
-import { batch, createContext, createEffect, createMemo, createSignal, For, type JSX, mergeProps, onCleanup, useContext, type Accessor, type Setter } from 'solid-js';
+import { batch, createContext, createEffect, createMemo, createSignal, ErrorBoundary, For, type JSX, mergeProps, onCleanup, useContext, type Accessor, type Setter } from 'solid-js';
 import { Dynamic, insert } from 'solid-js/web';
 
 import { cleanBlocks } from './blocks';
@@ -235,11 +235,14 @@ function set(el: HTMLElement & Props, custom: boolean, key: string, asked: unkno
 /** The source the view around a component reads: for a component that reads trees itself. */
 export const useSource = (): string => useContext(Context)!.source;
 
-export function View(props: { drawn: Drawn; fire: Fire; source: string; tells?: Ctx['tells'] }): JSX.Element {
+/** `broke` is told when a component could not be drawn, now or later. Then nothing of the view stays. */
+export function View(props: { drawn: Drawn; fire: Fire; source: string; tells?: Ctx['tells']; broke?: (why: string) => void }): JSX.Element {
   return (
+    <ErrorBoundary fallback={(e: unknown) => (props.broke?.(e instanceof Error ? e.message : String(e)), console.warn('a view', e), null)}>
     <Context.Provider value={{ drawn: props.drawn, fire: props.fire, source: props.source, tells: props.tells }}>
       <NodeView id={0} />
     </Context.Provider>
+    </ErrorBoundary>
   );
 }
 provide('root', (props: { children?: JSX.Element }) => <>{props.children}</>);

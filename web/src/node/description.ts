@@ -107,6 +107,8 @@ export interface NounMeta {
 
 /** The one call that writes records of a space: a list of creates, updates and deletes, all or none. */
 export const WRITE = 'perspective.mutate';
+/** Changing what a space can hold: its shapes, and the notes beside them. And a file, for the text of a view. */
+export const DNA = { shapes: 'perspective.shapes', register: 'perspective.registerShapes', links: 'perspective.queryLinks', add: 'perspective.addLinks', remove: 'perspective.removeLinks', languages: 'language.all', file: 'expression.create' };
 export const RENAME = 'perspective.update';
 export const STEP = 'perspective.proposeFlowTransition';
 

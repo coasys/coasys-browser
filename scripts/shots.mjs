@@ -5,7 +5,10 @@ const [out, scheme = 'dark', w = 1440, h = 900] = process.argv.slice(2);
 const at = process.env.AD4M_WORLD && `${process.env.AD4M_WORLD}/world.json`;
 const world = at && existsSync(at) && JSON.parse(readFileSync(at, 'utf8'));
 const browser = await launch();
-const p = await person(await browser.newContext({ viewport: { width: Number(w), height: Number(h) }, colorScheme: scheme }), { shots: out, shut: true, name: `${scheme}-`, ...(world ? { url: world.url, token: world.admin } : {}) });
+const context = await browser.newContext({ viewport: { width: Number(w), height: Number(h) }, colorScheme: scheme });
+// The look is a choice of the person, dark at first.
+await context.addInitScript((x) => localStorage.setItem('look', x), `glow-${scheme}`);
+const p = await person(context, { shots: out, shut: true, name: `${scheme}-`, ...(world ? { url: world.url, token: world.admin } : {}) });
 const { page } = p;
 const mode = (m) => page.evaluate((x) => window.browser.mode(x), m).then(() => p.settle(700));
 const open = (t) => page.evaluate((x) => window.browser.open(x), t).then(() => p.settle(500));

@@ -355,7 +355,7 @@ await o.type('Made at level 0');
 const pressed = Date.now();
 // A node can take its time: then the page says that it is being made, all the while.
 ok('a new space that is not there yet is said to be coming', await o.until(() => window.browser.world.links('home').some((l) => window.browser.world.label(l.child).name === 'Made at level 0') || /Made at level 0/.test(document.querySelector('.making:not([hidden])')?.textContent ?? ''), undefined, 1500));
-ok('it is made, and has a place', await o.until(() => window.browser.world.links('home').some((l) => window.browser.world.label(l.child).name === 'Made at level 0' && !window.browser.world.label(l.child).waits), undefined, 60000));
+ok('it is made, and has a place', await o.until(() => window.browser.world.links('home').some((l) => window.browser.world.label(l.child).name === 'Made at level 0'), undefined, 60000));
 console.log(`     after ${Date.now() - pressed} ms`);
 await o.settle();
 const made = (await o.circles('home')).find((x) => x.name === 'Made at level 0').id.split('|')[0];

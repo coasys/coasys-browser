@@ -102,9 +102,9 @@ await make('shared', 'Hall crew', 'hall');
 ok('one for several is shared, and stands beyond the line', await p.until(() => { const { world } = window.browser; return world.land.stays.map((x) => world.seen(x.id)).some((x) => x.name === 'Hall crew' && x.kind === 'shared' && x.side === 'out'); }, null, 60000), await page.evaluate(() => window.browser.world.making()));
 await p.settle(500);
 await make('join', 'neighbourhood://nothing-is-there');
-ok('a link that leads nowhere says so where it was asked', await p.until(() => document.querySelector('.land-words .making.no'), null, 60000), await page.locator('.land-words').innerText());
+ok('a link that leads nowhere says so where it was asked', await p.until(() => document.querySelector('.land-words .refused'), null, 60000), await page.locator('.land-words').innerText());
 await p.shot('refused');
-await page.locator('.land-words .making button').click();
+await page.locator('.land-words .refused button').click();
 
 // ---- leaving ----
 const party = await seen('Street party');

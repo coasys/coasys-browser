@@ -1,4 +1,5 @@
-# The same task when one is in it: what is to do, and its next steps as buttons, from the CAN.
+# The same task when one is in it: its fields, and its next steps as buttons, from the CAN. The browser draws the kind, the state
+# and the name above it, as on the small one.
 FRAGMENT
   FORMAT 1
   NAME "Task, large"
@@ -8,14 +9,8 @@ FRAGMENT
   BODY
     we:Column
       PROP ( NAME width, VALUE "100%" )
-      PROP ( NAME p, VALUE "700" )
+      PROP ( NAME pt, VALUE "200" )
       PROP ( NAME gap, VALUE "500" )
-      we:Row
-        PROP ( NAME gap, VALUE "300" )
-        PROP ( NAME ay, VALUE "center" )
-        we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <it/kind> )
-        we:badge ( PROP ( NAME tone, EXPR "it.state == 'finished' ? 'success' : it.state == 'under way' ? 'accent' : 'neutral'" ), TEXT <it/state> )
-      we:text ( PROP ( NAME variant, VALUE "heading-lg" ), TEXT <it/title> )
       EACH
         ITEMS <it/list>
         AS field

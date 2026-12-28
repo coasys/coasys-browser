@@ -26,6 +26,9 @@ test('a file that is another one is thrown away', async () => {
   await assert.rejects(fetchFile(file, at, { get: async () => new Response(Buffer.alloc(bytes.length)), signal, told() {} }), /another one/);
   assert.ok(!existsSync(at) && !existsSync(`${at}.part`));
 });
+test('each model has room for what the agent of a node is told', () => {
+  for (const m of JSON.parse(readFileSync(new URL('../models.json', import.meta.url), 'utf8')).models) assert.ok(Number(m.flags[m.flags.indexOf('-c') + 1]) >= 32768, m.id);
+});
 test('the list of the package: smallest first, each with address, sum, size and memory', () => {
   const list = JSON.parse(readFileSync(new URL('../models.json', import.meta.url), 'utf8')).models;
   const all = new Models({ list, node: { folder: { data: '/nowhere' } } }).choices('');

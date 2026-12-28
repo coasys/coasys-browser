@@ -41,6 +41,32 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .plane:not(.moving) > .frame.current > :is(.disc, .cap, .faces, .kids, .fold, .turn), .plane:not(.moving) > .frame.aside > * { opacity: 0.0005; pointer-events: none; }
 
 .frame.huge { visibility: hidden; }
+.frame.offstage > * { opacity: 0.0005 !important; }
+.plane.moving > .frame.current > .disc { transition: none; }
+.frame.grows > * { opacity: 0 !important; transition: none !important; }
+
+/* A thing one goes into: the same card, growing. Its kind and its name stay at its upper left; the fields come as there is room. */
+.growing { position: absolute; left: 0; top: 0; z-index: 5; overflow: hidden; pointer-events: none; border-radius: 18px; background: color-mix(in oklab, var(--h) 13%, var(--surface)); border: 1px solid var(--line); contain: layout paint style; will-change: transform; }
+.growing > .top { padding: var(--pad); }
+.growing > .top b { font-size: var(--type); }
+.top b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 4px; font-size: 20px; line-height: 1.2; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.top .st { text-transform: none; letter-spacing: 0; margin-left: 6px; }
+.frame.current > .face > .top { padding: 18px 22px 0; }
+.face > .in, .growing .in { padding: 0 22px 20px; box-sizing: border-box; }
+.growing > .body { position: absolute; inset: 0; }
+.growing > .body > .in { position: absolute; left: 0; top: 78px; }
+.growing > .foot { position: absolute; left: 13px; right: 13px; bottom: 7px; color: var(--dim); font-size: 11.5px; }
+.growing > .foot > * { position: static !important; display: flex; gap: 7px; height: auto !important; width: auto !important; padding: 0 !important; }
+.line-of { position: absolute; display: grid; grid-template-columns: 108px 1fr; gap: 10px; align-content: center; align-items: baseline; padding: 0 8px; font-size: 14px; border-bottom: 1px solid var(--line); }
+.line-of .k { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12.5px; color: var(--dim); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.line-of b { font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.line-of[data-tone='empty'] { grid-template-columns: 1fr; color: var(--dim); }
+.line-of[data-tone='empty'] .k { display: none; }
+.line-of[data-tone='empty'] b { font-weight: 500; }
+.line-of[data-tone='empty'] b::before { content: '+ '; }
+.trying { position: absolute; left: 0; top: 0; visibility: hidden; min-height: 240px; }
+.stage > .face.trying { height: auto; overflow: hidden; border: 1px solid transparent; box-sizing: border-box; }
+.stage > .face.trying > .top { padding: 18px 22px 0; }
 
 /* ---- a place, and a group: a circle ---- */
 .disc { position: absolute; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); border-radius: 50%; cursor: pointer;
@@ -73,9 +99,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .cap .place { pointer-events: auto; margin-top: 2px; padding: 4px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); font-weight: 700; font-size: 12px; cursor: pointer; }
 /* What is in a group shows below its name, as small shapes. */
 /* Right above where they begin. */
-.frame.near[data-inside] > .cap { top: calc(var(--d) * -1 * var(--free, 0.26)); translate: 0 -100%; gap: 1px; }
-.frame.near[data-inside] > .cap .t { font-size: clamp(12.5px, calc(var(--d) * 0.075), 20px); -webkit-line-clamp: 1; }
-.frame.near[data-inside] > .cap .line { font-size: clamp(11px, calc(var(--d) * 0.05), 13px); }
+.frame:is(.near, .sib)[data-inside] > .cap { top: calc(var(--d) * -1 * var(--free, 0.26)); translate: 0 -100%; gap: 1px; }
+.frame:is(.near, .sib)[data-inside] > .cap .t { font-size: clamp(12.5px, calc(var(--d) * 0.075), 20px); -webkit-line-clamp: 1; }
+.frame:is(.near, .sib)[data-inside] > .cap .line { font-size: clamp(11px, calc(var(--d) * 0.05), 13px); }
 .icon { --icon-size: 1.25em; flex: none; color: var(--h); }
 .cap .line .icon { --icon-size: 1.3em; }
 
@@ -111,8 +137,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .frame[data-size='bare'] > .cap .k em, .frame[data-size='bare'] > .cap :is(.body, .m) { display: none; }
 .frame[data-size='bare'] > .cap .t { font-size: calc(max(11px, 13px * var(--scale, 1) * var(--nearer, 1)) / var(--nearer, 1)); margin: 0; }
 .frame[data-form='card'] > .cap { --f: calc(max(11px, 11.5px * var(--scale, 1) * var(--nearer, 1)) / var(--nearer, 1)); }
-.frame.near[data-form='card'] > .cap :is(.k, .m, .st) { font-size: var(--f); }
-.frame.near[data-form='card'] > .cap .m .dot { width: calc(var(--f) * 1.7); height: calc(var(--f) * 1.7); font-size: var(--f); }
+.frame:is(.near, .sib)[data-form='card'] > .cap :is(.k, .m, .st) { font-size: var(--f); }
+.frame:is(.near, .sib)[data-form='card'] > .cap .m .dot { width: calc(var(--f) * 1.7); height: calc(var(--f) * 1.7); font-size: var(--f); }
 /* Too small for words: its icon, and how many are in it. Nearer it has them again. */
 .frame[data-size='tiny'] > .cap { padding: 0; align-items: center; justify-content: center; }
 .frame[data-size='tiny'] > .cap > :not(.k), .frame[data-size='tiny'] > .cap .k em, .frame[data-size='tiny'] > :is(.face, .turn) { display: none; }
@@ -165,8 +191,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 
 /* A view for a kind, on its card. In a level it fills what is under the name; entered it is the whole card. */
 .frame > .face { position: absolute; padding: 0; border-radius: 14px; color: var(--we-role-text); pointer-events: none; contain: layout paint style; isolation: isolate; }
-.frame.near > .face { top: auto; bottom: calc(var(--d) * var(--r, 0.5) / -2); height: 32px; padding: 0 12px 6px; }
-.frame[data-card].near > .cap > :is(.body, .m) { visibility: hidden; }
+.frame:is(.near, .sib) > .face { top: auto; bottom: calc(var(--d) * var(--r, 0.5) / -2); height: 32px; padding: 0 12px 6px; }
+.frame[data-card]:is(.near, .sib) > .cap > :is(.body, .m) { visibility: hidden; }
 .frame[data-size='bare'] > .face { display: none; }
 .frame.current > .face { left: 50%; top: 0; translate: -50% -50%; height: auto; min-height: 240px; max-height: calc(var(--high) - 150px); overflow: auto; pointer-events: auto; background: color-mix(in oklab, var(--h) 12%, var(--surface)); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); user-select: text; }
 .plane:not(.moving) > .frame.current > .face { animation: arrive 0.26s var(--ease); }
@@ -203,6 +229,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .easing > .strings { animation: come 0.5s; }
 .sprout > .cap, .sprout > .disc { animation: sprout 0.5s var(--ease); }
 .arriving > .frame.near > .cap { animation: come 0.3s; }
+.arriving.outward > .frame.near > .cap, .grown > .frame[data-form='field'] > .cap, .grown > .paper, .plane.grown:not(.moving) > .frame.current > .face { animation: none !important; }
 .arriving > .hearth, .arriving > .paper { animation: arrive 0.26s var(--ease); }
 @keyframes come { from { opacity: 0; } 60% { opacity: 0; } }
 @keyframes sprout { from { opacity: 0; } }
@@ -241,6 +268,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 /* ---- a view that fills a level ---- */
 .rect { position: absolute; width: var(--w); height: var(--high); left: calc(var(--w) / -2); top: calc(var(--high) / -2); overflow: auto; contain: strict; scale: var(--size, 1); container-type: size; isolation: isolate; color: var(--we-role-text); font-family: var(--we-type-body-family, var(--we-font-family)); user-select: text; }
 .frame:not(.current) > .rect { pointer-events: none; overflow: hidden; clip-path: circle(calc(var(--d) / var(--size, 1) / 2)); opacity: 0; }
+/* A thing is square, also on the way. */
+.frame[data-form='card']:not(.current) > .rect { clip-path: inset(0 round 18px); }
 .moving > .frame.bound > .rect { opacity: 1; background: var(--we-role-ground); transition: opacity 0.25s; }
 /* Its name is in the bar then: over what is in it, it would only be in the way. */
 .moving > .frame.bound > :is(.cap, .faces, .kids, .fold) { opacity: 0; transition: opacity 0.2s; }
@@ -258,7 +287,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 :is(.saying, .wants) { position: fixed; left: 50%; top: calc(var(--bar) + 14px); translate: -50% 0; z-index: 40; max-width: min(640px, calc(100vw - 24px)); padding: 8px 16px; border-radius: 16px; background: var(--we-role-text); color: var(--we-role-ground); font-weight: 600; font-size: 13px; }
 
 .saying button { margin-left: 12px; padding: 4px 12px; border-radius: 13px; border: 1px solid currentColor; background: none; font-weight: 700; cursor: pointer; }
-.rail { position: fixed; left: 12px; top: calc(var(--bar) + 58px); z-index: 22; width: 116px; display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 22px; background: color-mix(in oklab, var(--surface) 94%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.rail { position: fixed; left: 12px; top: calc(var(--bar) + 58px + var(--call, 0px)); z-index: 22; width: 116px; display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 22px; background: color-mix(in oklab, var(--surface) 94%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .rail h4 { margin: 2px 8px 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
 .rail button { height: 32px; border: 0; border-radius: 10px; padding: 0 8px; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; color: var(--dim); background: none; text-align: left; cursor: pointer; white-space: nowrap; }
 .rail button:hover { background: var(--we-role-surface-raised); color: var(--we-role-text); }
@@ -473,7 +502,7 @@ html:not([data-home]) .ad4m > .open { display: none; }
 .ad4m .ways button[name='write'] { background: var(--we-role-accent); color: var(--we-role-on-accent); border-color: transparent; }
 .ad4m .ways span { font-size: 13px; font-weight: 500; }
 .ad4m .end { display: flex; justify-content: flex-end; gap: 8px; }
-.ad4m[data-busy] form button { pointer-events: none; opacity: 0.6; }
+.ad4m[data-busy] form button:not([name='stop'], [name='shut']) { pointer-events: none; opacity: 0.6; }
 
 /* ---- the node: a page, and not a circle ---- */
 .sheet { height: 100%; overflow: auto; padding: 22px clamp(14px, 4vw, 56px) 60px; }

@@ -79,6 +79,10 @@ ok('it comes in together with the zoom', early);
 await page.evaluate(() => { for (const at of [window, document.body]) at.dispatchEvent(new Event('keydown', { bubbles: true, composed: true })); });
 await p.go('shelf|');
 
+await p.go('examples|');
+await page.locator('.frame.near[data-path$="hall|"] > .faces .dot').nth(1).click();
+ok('a face on an orb says its name when it is pressed', (await page.locator('.saying').innerText()) === 'Mira', await page.locator('.saying').innerText().catch(() => ''));
+await p.go('shelf|');
 ok('the panel is shut at first', await page.locator('.dock').isHidden());
 await p.go('hall|');
 await page.locator('.bar [data-talk]').click();

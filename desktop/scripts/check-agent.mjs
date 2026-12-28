@@ -4,13 +4,13 @@
  *
  *   TEST_HOME=/tmp/an/empty/folder node desktop/scripts/check-agent.mjs [pictures]      needs a display; downloads 0.8 GB
  *   TEST_AI=no        without the download: only the model from a script
+ *   TEST_MODEL=4b     another one of those it offers, and it is asked for plants too: how that goes is printed, and judged by nobody
  *   TEST_KEPT=folder  models that were downloaded before are taken from there
  */
 import { spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { choose } from '../../scripts/lib.mjs';
-import { FOLDER, HOME, into, launch, left, make, rpc } from './lib.mjs';
+import { FOLDER, HOME, HOME_READY, into, launch, left, make, rpc } from './lib.mjs';
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 let [good, bad] = [0, 0];
@@ -34,14 +34,20 @@ await page.setViewportSize({ width: 1440, height: 900 }).catch(() => {});
 await until(() => page.evaluate(() => window.coasysHost.state().then((s) => s.phase === 'running')), 600_000);
 await page.locator('.gate button', { hasText: 'Got it' }).click({ timeout: 4000 }).catch(() => {});
 for (let i = 0; i < 3 && (await until(() => page.locator('.guide').isVisible(), 6000)); i++) await page.click('.guide [data-guide="next"]'), await page.waitForTimeout(700);
-await page.waitForSelector('.tray [data-kind="new notes"]', { timeout: 90_000 });
+await page.waitForSelector(HOME_READY, { timeout: 90_000 });
 await make(page, 'new notes', 'Window sill');
 await until(async () => (await rpc(page, 'perspective.all')).length === 1);
 await page.waitForTimeout(900);
 const [space] = await rpc(page, 'perspective.all');
 const agent = () => page.locator('.agent');
 const words = async () => ((await agent().isVisible()) ? agent().innerText() : '');
-const inside = async () => { await into(page, 'Window sill'); if (!(await agent().isVisible())) { if (!(await page.locator('.dock').isVisible())) await page.locator('.bar [data-about]').click(); await page.locator('[data-tab="agent"]').click(); } };
+const inside = async () => {
+  await into(page, 'Window sill');
+  if (await agent().isVisible()) return;
+  // As a person does: the name of the place in the bar opens the outline, and beside it is the tab.
+  if (!(await page.locator('[data-tab="agent"]').isVisible())) await page.locator('.bar [data-here]').click();
+  await page.locator('[data-tab="agent"]').click();
+};
 const home = async () => { await page.locator('.bar we-button[title="Home"]').click(); await page.waitForTimeout(1200); };
 await inside();
 
@@ -57,39 +63,25 @@ await page.waitForTimeout(500);
 await shot('2-the-setup');
 
 // ---- the small one it can download ----
+const WHICH = process.env.TEST_MODEL ?? '0.8b';
 const said = async (ms) => { await until(async () => !/Thinking/.test(await words()), ms); return words(); };
 if (process.env.TEST_AI !== 'no') {
-  await rpc(page, 'runtime.setConfig', { values: { local_ai_device: 'cpu' } }).catch(async (e) => console.log('     set by hand:', e.message));
-  const now = JSON.parse(readFileSync(path.join(FOLDER, 'node-settings.json'), 'utf8'));
-  if (now.local_ai_device !== 'cpu') {
-    await choose(page, 'Settings');
-    await page.waitForTimeout(600);
-    await page.locator('.frame.current .sheet main .row', { hasText: 'what local AI runs on' }).first().locator('button').first().click();
-    await page.locator('.frame.current .sheet .edit .picks button', { hasText: 'cpu' }).click();
-    await until(() => JSON.parse(readFileSync(path.join(FOLDER, 'node-settings.json'), 'utf8')).local_ai_device === 'cpu');
-    await until(async () => !(await page.locator('.frame.current .sheet .edit').count()));
-  }
-  await choose(page, 'Settings');
-  await page.waitForTimeout(600);
-  await page.locator('.frame.current .sheet main [data-act="Start the node again"]').first().click();
-  await page.locator('.frame.current .sheet .edit button', { hasText: 'Start the node again' }).first().click();
-  await until(async () => !(await rpc(page, 'runtime.config')).restartPending, 90_000);
-  await until(() => page.locator('.frame.current .sheet main h2', { hasText: 'Settings' }).count(), 60_000);
-  await page.waitForTimeout(1200);
-  await choose(page, 'LocalAi');
   await until(async () => /0\.8b/.test(await sheet()), 30_000);
   const { storageDir } = await rpc(page, 'ai.localStatus');
-  console.log(`     its models go to ${storageDir}`);
   if (process.env.TEST_KEPT && existsSync(process.env.TEST_KEPT)) cpSync(process.env.TEST_KEPT, storageDir, { recursive: true });
-  await page.locator('.frame.current .sheet main [data-act="Download and set up"]').click();
-  await page.locator('.frame.current .sheet .edit .picks button', { hasText: 'writing and answering' }).click();
-  await page.locator('.frame.current .sheet .edit .go').click();
+  const edit = page.locator('.frame.current .sheet .edit');
+  await page.locator('.frame.current .sheet main [data-act="Choose a model"]').click();
+  await edit.locator('.picks button', { hasText: WHICH }).click();
+  await edit.locator('.go').click();
+  await until(async () => /Download this now|0\.8b/.test(await edit.innerText()), 4000);
+  await page.waitForTimeout(400);
+  await edit.locator('button.danger, button.yes, button', { hasText: 'Choose a model' }).last().click();
   const t0 = Date.now();
   ok('the small model is set up from there', await until(async () => /It runs/.test(await sheet()), 900_000), await sheet());
   console.log(`     after ${Math.round((Date.now() - t0) / 1000)} s`);
   await home();
   await inside();
-  ok('the agent takes the model that was set up, by its name', await until(async () => /0\.8b.*, on your node/i.test(await words()), 20_000), await words());
+  ok('the agent takes the model that was set up, by its name', await until(async () => new RegExp(`${WHICH.replace('.', '\\.')}.*, on your node`, 'i').test(await words()), 20_000), await words());
   await shot('3-small-model');
   const t = Date.now();
   await agent().locator('textarea').fill('Hello! What can you do here?');
@@ -98,9 +90,20 @@ if (process.env.TEST_AI !== 'no') {
   const answer = await said(600_000);
   const last = (await rpc(page, 'ai.sessionMessages', { sessionId: (await rpc(page, 'ai.sessionList'))[0].id })).filter((m) => m.role === 'assistant').at(-1);
   console.log(`     the small model, after ${Math.round((Date.now() - t) / 1000)} s: ${last.status} ${last.error ?? ''} ${JSON.stringify(last.content.text ?? '').slice(0, 500)}`);
-  ok('it answers, or it is said why not', last.status === 'done' ? answer.length > 200 : /did not work/.test(answer), answer.slice(-400));
+  ok('what it is told fits into the model that was chosen, and it answers', last.status === 'done' && answer.length > 200, [last.error, answer.slice(-300)]);
   await shot('4-small-model-answers');
   await agent().locator('button', { hasText: 'Begin anew' }).click();
+  if (process.env.TEST_MODEL) {
+    const from = Date.now();
+    await agent().locator('textarea').fill('Add plants with a photo, a place and when to water. Show them as cards, thirsty ones first.');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(1500);
+    for (let still = 0; still < 12 && Date.now() - from < 1_200_000; still = /Thinking/.test(await words()) ? 0 : still + 1) await page.waitForTimeout(500);
+    console.log(`     asked for plants, ${WHICH} after ${Math.round((Date.now() - from) / 1000)} s: ${JSON.stringify((await words()).slice(-700))}`);
+    await shot('4b-plants');
+    await agent().locator('button', { hasText: 'Begin anew' }).click();
+    await page.locator('.preview .x').click({ timeout: 1000 }).catch(() => {});
+  }
   await home();
   await inside();
 }

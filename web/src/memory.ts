@@ -56,6 +56,9 @@ export class MemorySpace implements PageSource {
   private next = 0;
   private me: string;
   private may: Set<string>;
+  /** Who is where, for as long as they say so. It is not a record and it lays nothing out. */
+  private whos = new Map<string, { path: string[]; point?: { on: string; x: number; y: number } }>();
+  private lookers = new Set<() => void>();
 
   constructor(private tree: Tree, private changed: () => void = () => {}) {
     const dna = part(tree, 'DNA');
@@ -78,6 +81,7 @@ export class MemorySpace implements PageSource {
   }
 
   open(address: string, ask?: Tree): Tree | null {
+    if (address === 'around:') return this.aroundTree();
     if (address === VIEWS) return n('GROUP', null, n('NAME', VIEWS), n('OF', 'view'), n('COUNT', this.views.length), ...(this.may.has('dna') ? [viewsCan()] : []), ...this.views.map(versionTree));
     if (ask?.[0] === 'DESCRIBE') return this.describe(address);
     const group = this.groupAt(address);
@@ -175,6 +179,7 @@ export class MemorySpace implements PageSource {
     const [address, name] = [String(op[3][0]?.[1] ?? ''), String(op[3][1]?.[1] ?? '')];
     const given = new Map<string, unknown>();
     for (const e of shapeIn(action) ? [] : (op[3][2]?.[3][0]?.[3] ?? [])) given.set(String(e[3][0][1]), e[3][1]?.[0] === 'LIST' ? e[3][1][3].map((v) => v[1]) : e[3][1]?.[1]);
+    if (address === 'around:') return this.aroundAct(name, given);
     const at = this.open(address);
     const offer = (at && part(at, 'CAN'))?.[3].find((a) => a[0] === 'ACTION' && textOf(a, 'NAME') === name);
     if (!offer) return refusal('not-found', `${name || 'This'}: not an action of ${address || 'this space'}`);
@@ -282,5 +287,34 @@ export class MemorySpace implements PageSource {
   }
   changes(since: number): [number, Change[]] {
     return this.log.since(since, (address) => this.open(address));
+  }
+
+  /** Who is around changes often, and no page is laid out for it: whoever draws the faces is told here. */
+  near(look: () => void): () => void {
+    this.lookers.add(look);
+    return () => void this.lookers.delete(look);
+  }
+  private aroundTree(): Tree {
+    const rows = [...this.whos].sort(([a], [b]) => (a < b ? -1 : 1)).map(([did, s]): Tree => ['WHO', did, true, [n('PATH', null, ...s.path.map((a) => n('VALUE', a))), ...(s.point ? [n('POINT', s.point.on, n('X', s.point.x), n('Y', s.point.y))] : [])]]);
+    return n('GROUP', null, n('NAME', 'around:'), ...rows);
+  }
+  /** `did` names somebody else: the page's own word is about whoever holds the space. */
+  private aroundAct(name: string, given: Map<string, unknown>): Tree {
+    const did = typeof given.get('did') === 'string' ? String(given.get('did')) : this.me;
+    if (name === 'leave') this.whos.delete(did);
+    else if (name === 'be') {
+      const raw = given.get('path');
+      const path = (Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : []).slice(0, 12);
+      const had = this.whos.get(did);
+      const same = Boolean(had && had.path.length === path.length && had.path.every((a, i) => a === path[i]));
+      this.whos.set(did, { path, ...(same && had?.point ? { point: had.point } : {}) });
+    } else if (name === 'point') {
+      const had = this.whos.get(did) ?? { path: [] as string[] };
+      const on = given.get('on');
+      const [x, y] = [Number(given.get('x')), Number(given.get('y'))];
+      this.whos.set(did, { path: had.path, ...(typeof on === 'string' && Number.isFinite(x) && Number.isFinite(y) ? { point: { on, x, y } } : {}) });
+    } else return refusal('not-found', `${name || 'This'}: not an action of who is here`);
+    for (const f of this.lookers) f();
+    return n('RECEIPT', 'around:');
   }
 }

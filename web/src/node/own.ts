@@ -6,6 +6,7 @@
 import { Literal } from '@coasys/ad4m';
 
 import { pictureFrom, profileFrom } from '../ad4m/people';
+import { RELAY_DEEDS, RELAY_READS } from './relay';
 import { HOST_DEEDS, HOST_READS, type Load } from './host';
 import { PASSING } from './description';
 import type { Rpc, RpcError } from './rpc';
@@ -283,5 +284,5 @@ async function spaces({ rpc }: Own): Promise<Row[]> {
   }));
 }
 
-export const READS: Record<string, (o: Own) => Promise<unknown>> = { profile, ai, served, asking, spaces, ...HOST_READS };
-export const DEEDS: Record<string, (o: Own, values: Row, row?: Row) => Promise<unknown>> = { saveProfile, install, useModel, stopInstall, tryModel, permit, refuse, tls, ...HOST_DEEDS };
+export const READS: Record<string, (o: Own) => Promise<unknown>> = { profile, ai, served, asking, spaces, ...HOST_READS, ...RELAY_READS };
+export const DEEDS: Record<string, (o: Own, values: Row, row?: Row) => Promise<unknown>> = { saveProfile, install, useModel, stopInstall, tryModel, permit, refuse, tls, ...HOST_DEEDS, ...RELAY_DEEDS };

@@ -34,6 +34,8 @@ export interface MediaSession {
   changed(look: () => void): void;
   send: Send;
   say(now: Says): void;
+  /** Whether a relay in between may be used. */
+  relay: boolean;
   /** Why it ended by itself, or nothing. */
   over(): string;
   leave(): Promise<void>;
@@ -80,7 +82,7 @@ export class Calls {
   why = '';
 
   /** `refused`: a call that was not to be, with the reason. */
-  constructor(private media: Media, private ears: Ears, private changed: () => void, private refused: (why: string) => void, private go: { setup(): void; to(source: string, address: string): void }) {
+  constructor(private media: Media, private ears: Ears, private changed: () => void, private refused: (why: string) => void, private go: { setup(): void; /** The way to where a relay is set up, when this person may do that. */ relay(): (() => void) | undefined; to(source: string, address: string): void }) {
     this.el.className = 'call';
     this.el.hidden = true;
     provide('CallMedia', () => this.tiles.el);
@@ -177,6 +179,7 @@ export class Calls {
       'call.write': () => (now.said.flip(!now.said.shared?.on, me!), this.changed()),
       'call.me': () => now.said.leaveOut(now.said.own !== 'out'),
       'call.tryModel': () => now.said.again(),
+      'call.relay': () => { const to = this.go.relay(); if (to) this.grow('small'), to(); },
       'call.setup': () => (this.grow('small'), this.go.setup()),
       'call.lines': () => this.go.to(source, id),
       'call.size': (size: unknown) => this.grow(size === 'small' || size === 'large' ? size : 'middle'),
@@ -420,7 +423,7 @@ export class Calls {
     const lost = [...at.waits].filter(([, since]) => now - since > NO_WAY).map(([did]) => person(did).name);
     if (!lost.length) return '';
     const who = lost.length > 2 ? `${lost.slice(0, 2).join(', ')} and ${lost.length - 2} more` : lost.join(' and ');
-    return `No way to ${who} was found: the two networks let nothing through directly, and ${at.how === 'relay' ? 'the relay of this node does not answer' : 'no relay is set up'}. You do not hear or see each other. Another network, a phone's for example, can help.`;
+    return `No way to ${who} was found: the two networks let nothing through directly, and ${at.how === 'relay' ? 'this node could not carry the call either' : at.session.relay ? 'the relay of your node did not help' : 'your node has no relay'}. You do not hear or see each other. ${at.session.relay || at.how === 'relay' ? '' : 'A relay at one of you is enough. '}Another network, a phone's for example, can help too.`;
   }
 
   /** The transcript, in words. */
@@ -461,7 +464,7 @@ export class Calls {
     at.view.session.provide('call', {
       ...state,
       ...this.written(at, person), ...this.findings(at, person),
-      place: at.place.name, size: this.size, broken: Boolean(at.session?.over() || [...at.waits.values()].some((since) => Date.now() - since > NO_WAY) || (at.note && !this.joining)), by: at.how === 'relay' ? 'By this node, which everybody is at' : 'From person to person', present: present.map((d) => person(d).name),
+      place: at.place.name, size: this.size, relay: at.session && [...at.waits.values()].some((since) => Date.now() - since > NO_WAY) && this.go.relay() ? (at.session.relay ? 'Look at the relay' : 'Set up a relay') : '', broken: Boolean(at.session?.over() || [...at.waits.values()].some((since) => Date.now() - since > NO_WAY) || (at.note && !this.joining)), by: at.how === 'relay' ? 'By this node, which everybody is at' : 'From person to person', present: present.map((d) => person(d).name),
       note: at.session?.over() || this.unreached(at, present, new Set(others.filter((o) => o.up).map((o) => o.who)), person) || at.note || state.note || (textOf(call ?? node(''), at.words.ended) ? 'Somebody ended this call. You are still connected.' : ''),
       // By the list alone somebody can be in it who is not.
       list: signals ? (sure ? '' : 'Who is here now is not known at the moment: this is the list of who came.') : 'This space carries no signals: somebody whose machine went off stays in this list.',

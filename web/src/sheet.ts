@@ -33,6 +33,7 @@ export class Sheet {
   private lines = new Map<string, Lines>();
   /** What somebody has open in a list: it stays so when the list is drawn again. */
   private opened = new Set<string>();
+  private met = new Set<string>();
   private drawn = '';
   private view?: { key: string; el: HTMLElement; it: { look(): void; dispose(): void } };
   private timer = 0;
@@ -185,6 +186,9 @@ export class Sheet {
     else if (one) for (const r of records) out.push(...this.thing(`${source}|${coded(String(r[1]))}`));
     else {
       out.push(this.deeds(`${source}|${coded(name)}`), ...this.said(tree));
+      // The only one there is stands open, until somebody shuts it.
+      const only = records.length === 1 ? String(records[0][1]) : '';
+      if (only && !this.met.has(only)) this.met.add(only), this.opened.add(only);
       for (const r of records) {
         const box = el('details', 'thing');
         box.append(el('summary', '', clip(titleOf(r), 120)));

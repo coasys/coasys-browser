@@ -164,6 +164,10 @@ signals, or by the executor when everybody is at it. The call is a record. The m
 In a space with the shapes of the Coasys app a call is one of its collections, and it is written as We writes it (`ad4m/we.ts`): the
 same record, the same room, so that both programs should meet in it. That was not tried with We itself.
 
+A relay is set up on the page of the node (`web/src/node/relay.ts`): an address, a name and a password, or a password alone, from which the
+node makes a name for each person. The password goes from the field into the setting and is in no tree, answer or log. "Try the relay" lets
+two ends in the page meet over it. One relay is enough when either side has it. It counts when the node starts again.
+
 ### What is said
 
 `transcript.ts`: one switch for all who are in the call. Each one's own node writes down their own microphone with its speech model, so who
@@ -364,6 +368,7 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/check-calls.mjs                     # calls in it, and by the relay
     AD4M_WORLD=… VOICES=… node scripts/check-transcript.mjs       # needs a speech model at both nodes, and two spoken wav files
     AD4M_WORLD=… VOICES=… node scripts/check-found.mjs            # needs a language model too, and a new world-coasys each time
+    SETTINGS=1 … node scripts/check-relay.mjs                     # a relay for calls, over a throwaway one: see its head
     AD4M_WORLD=… node scripts/people-world.mjs stop
 
 The door, with AD4M's own test identity store and key holder, on this machine only (see the head of `identity-world.mjs`):

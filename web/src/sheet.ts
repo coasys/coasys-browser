@@ -856,7 +856,7 @@ export class Sheet {
           this.srow('Let spaces theme the whole window', {
             icon: 'planet',
             divided: false,
-            sub: 'Off, a space themes its own content and the shell keeps your theme. On, entering a space restyles everything, including these settings.',
+            sub: 'Off, a space themes its own content and the shell keeps your theme. On, while you are in a space with a theme of its own, the whole window wears it, the bar too. Your start page and these settings keep yours.',
             end: [this.switchEl(display.themeScopeGlobal(), (v) => (display.setThemeScopeGlobal(v), keep()), 'Let spaces theme the whole window')],
           }),
           this.srow('Let templates bring their own theme', {

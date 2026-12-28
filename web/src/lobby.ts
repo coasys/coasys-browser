@@ -70,6 +70,10 @@ export class Lobby {
     this.timer = setInterval(this.listen, 80);
     return new Promise((ok) => (this.done = ok));
   }
+  /** Nobody is going in any more. */
+  cancel(): void {
+    if (this.el.open) this.end(false);
+  }
   private end(go: boolean): void {
     clearInterval(this.timer);
     this.video.srcObject = null;

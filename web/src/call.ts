@@ -127,6 +127,10 @@ export class Calls {
     return Boolean(this.in);
   }
   private starting = false;
+  /** How often somebody has left. What was on its way to a call since before the last time comes to nothing. */
+  private left = 0;
+  /** A call on its way: not in it yet, and with microphone and camera already. */
+  private coming?: { own: Devices; done: Promise<void> };
   /** A start nobody knows the end of, by its place: tried again it is the same call, and not a second one. */
   private unsure = new Map<string, string>();
   why = '';
@@ -239,13 +243,19 @@ export class Calls {
     this.changed();
   }
 
-  private async begin(here: Here, way: string[], look = looksFirst(), apart = false): Promise<void> {
+  private begin(here: Here, way: string[], look = looksFirst(), apart = false): Promise<void> {
     const own = new Devices(navigator.mediaDevices, () => (this.lobby.look(), this.told()));
+    const done = this.enter(own, this.left, here, way, look, apart);
+    this.coming = { own, done };
+    return done;
+  }
+  private async enter(own: Devices, left: number, here: Here, way: string[], look: boolean, apart: boolean): Promise<void> {
     if (look) {
       const yes = this.lobby.ask(own, here.live ? `Join the call in ${here.place.name}` : `Start a call in ${here.place.name}`, here.live ? 'Join' : 'Start the call');
       await own.start();
       if (!(await yes)) return own.stop();
     } else await own.start();
+    if (this.left !== left) return own.stop();
     const { source, address, me, name } = here.place;
     const { started, present } = here.words;
     const key = `${source}|${here.action.into}`;
@@ -256,6 +266,12 @@ export class Calls {
     // Media only for a call that is there and has me in it: the others are offered the record, not the sound.
     const how = await answerTo(source, answer);
     this.unsure.delete(key);
+    // Gone while the node had not answered: what it did with it is taken back, as far as it can still be told.
+    if (this.left !== left) {
+      own.stop();
+      if (how?.state === 'done') await this.undo({ ...here, id: here.live ? String(here.live[1]) : String(answer[1]) });
+      return;
+    }
     if (how?.state === 'unknown' && !here.live) this.unsure.set(key, at);
     if (how?.state !== 'done') {
       own.stop();
@@ -289,6 +305,7 @@ export class Calls {
     const hears = () => (heard(), clearInterval(looks));
     const now: In = { ...here, since: Date.now(), waits: new Map(), ...this.begins(here, id), way, said, place: { ...here.place, name }, id, own, note: '', apart, view, stop: ((off) => () => (off(), hears()))(watch(source, () => this.fill())) };
     this.in = now;
+    this.coming = undefined;
     this.toldOn = undefined;
     this.had.clear();
     const middle = localStorage.getItem('call-size') === 'middle';
@@ -375,8 +392,7 @@ export class Calls {
     if (!live || live[0] !== 'RECORD' || part(live, 'PENDING')) return;
     this.starting = true;
     const { place, action, carries, words, way: to } = now;
-    await this.leave();
-    await this.begin({ place, action, carries, words, live }, to, false).finally(() => (this.starting = false));
+    await this.out().then((still) => (still ? this.begin({ place, action, carries, words, live }, to, false) : undefined)).finally(() => (this.starting = false));
     this.changed();
   }
   /** Where the lines of a call are written: an action of its record that adds a message. */
@@ -450,8 +466,9 @@ export class Calls {
   }
 
   async leave(): Promise<void> {
+    this.left++;
     const at = this.in;
-    if (!at) return;
+    if (!at) return this.drop();
     this.in = undefined;
     at.stop();
     at.said.end();
@@ -479,14 +496,43 @@ export class Calls {
     if (at.words.ended) await this.last(at, blind);
   }
 
+  /** Before I am in: the microphone and camera go off at once, and nothing of the call comes up later. */
+  private async drop(): Promise<void> {
+    const coming = this.coming;
+    if (!coming) return;
+    this.coming = undefined;
+    coming.own.stop();
+    this.lobby.cancel();
+    await coming.done;
+  }
+  /** I never was in it: I am not on its list, and one that was made for this is over. */
+  private async undo(at: Here & { id: string }): Promise<void> {
+    // Who was on the list of a running call before stays on it.
+    const list = at.live?.[3].find((g) => g[0] === 'GROUP' && textOf(g, 'NAME') === at.words.present)?.[3] ?? [];
+    if (list.some((r) => r[0] === 'REF' && r[1] === at.place.me)) return;
+    // One that was made a moment ago is not read yet, and offers nothing till it is.
+    for (const since = Date.now(); Date.now() - since < 4000; await new Promise((r) => setTimeout(r, 100))) {
+      open(at.place.source, at.id);
+      if ((await answerTo(at.place.source, this.say(at, 'take')))?.state !== 'refused') break;
+    }
+    if (!at.live) this.end(at);
+  }
+
+  /** Out of this one to go into another: not so when somebody left for good in the meantime. */
+  private async out(): Promise<boolean> {
+    const leaving = this.leave();
+    const left = this.left;
+    await leaving;
+    return this.left === left;
+  }
+
   /** Out of this one, and into a new one at the same place. The others stay where they are. */
   private async fresh(): Promise<void> {
     const now = this.in;
     if (!now || this.starting) return;
     this.starting = true;
     const { place, action, carries, words, way } = now;
-    await this.leave();
-    await this.begin({ place, action, carries, words }, way, false, true).finally(() => (this.starting = false));
+    await this.out().then((still) => (still ? this.begin({ place, action, carries, words }, way, false, true) : undefined)).finally(() => (this.starting = false));
     this.changed();
   }
 

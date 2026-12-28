@@ -1,17 +1,18 @@
 /**
- * The tools of a place, at its left: the kinds one may make here, more, a picture, what can be taken back; at the lower right how near
+ * The tools of a place, at its left: the kinds one may make here, more, what can be taken back; at the lower right how near
  * one looks. A kind is chosen and then the ground or a thing is pressed: the new one hangs on what lights up, for the map puts things
  * in order by itself. With the keys it is written at once, under what is chosen. On a phone the same stands in a row at the bottom.
  * `write.ts` is the writing, `hang.ts` what can hang on what.
  */
 import { offered } from './can';
-import { type Ask, type Hands, small } from './hands';
+import type { Ask, Hands } from './hands';
 import type { BarKind, Hang } from './hang';
 import { icon } from './icon';
 import { type Levels, split } from './levels';
 import { tintOf } from './look';
 import type { MapView } from './mapview';
 import type { Plane } from './plane';
+import { part } from './tree';
 import { Writer, type Written } from './write';
 
 export interface ToolsHost {
@@ -56,7 +57,7 @@ export class Tools {
   private more = el('div', 'kinds-all');
   /** Over the canvas while a kind is in the hand. */
   private aim = el('div', 'aim');
-  private lit = el('div', 'lit');
+  private lit = el('div', 'aim-lit');
   private tag = el('div', 'aim-tag');
   private held?: BarKind;
   private over?: string;
@@ -65,7 +66,6 @@ export class Tools {
   private undos: { id: string; name: string }[] = [];
   /** Tab writes below what is chosen. After Esc it goes from button to button again, until a thing is chosen anew. */
   private armed = false;
-  private file = el('input');
 
   constructor(private host: ToolsHost) {
     this.el.setAttribute('aria-label', 'Tools');
@@ -75,16 +75,12 @@ export class Tools {
     this.more.setAttribute('role', 'dialog');
     this.more.setAttribute('aria-label', 'All kinds');
     this.more.hidden = this.aim.hidden = this.lit.hidden = this.tag.hidden = this.el.hidden = this.zoom.hidden = this.line.hidden = true;
-    this.file.type = 'file';
-    this.file.accept = 'image/*';
-    this.file.hidden = true;
-    this.file.onchange = () => { const f = this.file.files?.[0]; if (f) void this.picture(f); this.file.value = ''; };
     this.writer = new Writer({
       hang: host.hang,
       ask: (ask, box, over) => host.hands.askIn(ask, box, over),
       place: (id) => this.place(id),
       room: () => this.room(),
-      made: (id, name) => { this.undos = [...this.undos.slice(-49), { id, name }]; },
+      made: (id, name) => this.made(id, name),
       say: host.say,
       phone: host.phone,
       ended: (last, how) => this.ended(last, how),
@@ -117,16 +113,18 @@ export class Tools {
     addEventListener('focusin', (e) => { if (e.target instanceof Element && !host.stage.contains(e.target) && e.target !== document.body) this.armed = false; });
     addEventListener('pointerdown', (e) => { if (!this.more.hidden && e.target instanceof Node && !this.more.contains(e.target) && !this.el.contains(e.target)) this.more.hidden = true; }, true);
     host.stage.addEventListener('dblclick', (e) => this.double(e));
-    addEventListener('paste', (e) => { if (!typing(e)) this.paste(e.clipboardData, e); });
-    host.stage.addEventListener('dragover', (e) => { if (this.pictureKind() && e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
-    host.stage.addEventListener('drop', (e) => this.paste(e.dataTransfer, e));
     host.plane.listeners.path.add(() => { this.put(); this.writer.end('away'); this.more.hidden = true; });
     host.plane.listeners.camera.add(() => this.writer.tie());
     host.plane.listeners.drawn.add(() => this.writer.tie());
   }
+  /** Something was made here. It can be taken back as soon as it has arrived, and the bar is looked at again for that. */
+  private made(id: string, name: string): void {
+    this.undos = [...this.undos.slice(-49), { id, name }];
+    for (const ms of [200, 700, 2000]) setTimeout(() => this.look(), ms);
+  }
   /** Where all of it goes on the page. */
   mount(into: HTMLElement): void {
-    into.append(this.aim, this.lit, this.writer.line, this.el, this.zoom, this.line, this.more, this.writer.el, this.file);
+    into.append(this.aim, this.lit, this.writer.line, this.el, this.zoom, this.line, this.more, this.writer.el);
   }
   /** Another thing is chosen, or none. */
   picked(id?: string): void {
@@ -153,7 +151,7 @@ export class Tools {
     const undo = this.undoable();
     const phone = this.host.phone();
     // A kind makes its things at the level it was offered at: at another level the buttons are others.
-    const now = JSON.stringify([this.host.plane.current, kinds.map((k) => [k.key, k.label, k.hue, k.icon, Boolean(k.picture)]), Boolean(undo), phone, this.held?.key]);
+    const now = JSON.stringify([this.host.plane.current, kinds.map((k) => [k.key, k.label, k.hue, k.icon]), Boolean(undo), phone, this.held?.key]);
     if (now !== this.shown) {
       this.shown = now;
       const had = this.el.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.tool : undefined;
@@ -186,7 +184,6 @@ export class Tools {
       return b;
     });
     out.push(tool('more', 'More', 'plus', '', () => this.all(kinds)));
-    if (kinds.some((k) => k.picture)) out.push(el('hr'), tool('picture', 'Picture', 'image', phone ? '' : 'P', () => this.file.click()));
     if (undo) out.push(el('hr'), tool('undo', 'Undo', 'arrow-counter-clockwise', '', () => this.undo()));
     return out;
   }
@@ -334,14 +331,14 @@ export class Tools {
   // ---- writing ----
 
   /** A new thing of a kind, on a thing that can take it, or by itself. */
-  write(kind: BarKind, on?: string, at?: [number, number], extra?: Record<string, unknown>): void {
+  write(kind: BarKind, on?: string, at?: [number, number]): void {
     const { world, hands } = this.host;
     const up = on && this.host.hang.takes(on, kind.key) ? on : undefined;
     const came = up ? { id: Promise.resolve(up), known: up, kind: this.host.hang.kindOf(up) ?? '', name: world.label(up).name } : undefined;
     this.was = hands.chosen;
     // What is beside a thing is put away while one writes: the canvas has the room.
     if (hands.chosen) hands.choosing();
-    this.writer.begin({ kind, up: came, at, extra });
+    this.writer.begin({ kind, up: came, at });
   }
   private was?: string;
   private ended(last: Written | undefined, how: 'esc' | 'away'): void {
@@ -430,31 +427,7 @@ export class Tools {
     const n = /^[1-9]$/.test(e.key) ? Number(e.key) : 0;
     const kind = n && n <= MOST ? kinds[n - 1] : undefined;
     if (kind) e.preventDefault(), this.put(), this.write(kind, this.chosen());
-    else if (e.key.toLowerCase() === 'p' && kinds.some((k) => k.picture)) e.preventDefault(), this.file.click();
   };
-
-  // ---- a picture ----
-
-  private pictureKind(): BarKind | undefined {
-    return this.host.shown() ? this.host.hang.bar()?.kinds.find((k) => k.picture) : undefined;
-  }
-  private paste(data: DataTransfer | null, e: Event): void {
-    const file = [...(data?.files ?? [])].find((f) => f.type.startsWith('image/'));
-    if (!file || !this.pictureKind()) return;
-    e.preventDefault();
-    void this.picture(file);
-  }
-  private async picture(file: File): Promise<void> {
-    const kind = this.pictureKind();
-    if (!kind) return;
-    const data = await small(file).catch(() => undefined);
-    if (!data) return this.host.say('This file could not be read as a picture');
-    const extra = { [kind.picture!]: data };
-    // Words first, where it needs some; else it is there at once.
-    if (kind.ask().params.some((p) => p.required && p.name !== kind.picture)) return this.write(kind, this.chosen(), undefined, extra);
-    const no = this.host.hang.send(this.chosen() ?? '', kind, extra, (a) => this.undos.push({ id: this.host.hang.idOf(a), name: '' }), this.host.say);
-    if (no) this.host.say(no);
-  }
 
   // ---- taking back ----
 
@@ -466,7 +439,7 @@ export class Tools {
       const { id, name } = this.undos[this.undos.length - 1]!;
       if (split(id).source !== this.host.hang.source) return undefined;
       const t = world.tree(id);
-      if (!t || t[0] !== 'RECORD') return undefined;
+      if (!t || t[0] !== 'RECORD' || part(t, 'PENDING') || !offered(t).length) return undefined;
       const i = map?.at.get(id);
       const kept = !name || world.label(id).name === name || world.label(id).name === '';
       const act = offered(t).find((a) => a.kind === 'delete');

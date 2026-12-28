@@ -9,7 +9,7 @@ import { coded, type Kind, type Levels, split } from './levels';
 import { hangsOn } from './things';
 import { part, textOf } from './tree';
 
-export interface BarKind extends Kind { /** The field a picture goes into, where the kind has one. */ picture?: string }
+export type BarKind = Kind;
 
 const upper = (s: string): string => s.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
 
@@ -57,7 +57,7 @@ export class Hang {
       if (whole) (offer = whole), (make = whole.make.filter((k) => this.byHand(k.key)));
     }
     if (!offer) return undefined;
-    return { kinds: this.sorted(make).map((k) => ({ ...k, label: upper(k.label), picture: this.picture(k.key) })), say: make.length ? '' : offer.say || 'Nothing new can be made here', note: here?.note || offer.note };
+    return { kinds: this.sorted(make).map((k) => ({ ...k, label: upper(k.label) })), say: make.length ? '' : offer.say || 'Nothing new can be made here', note: here?.note || offer.note };
   }
   private sorted(make: Kind[]): Kind[] {
     const space = this.world.tree(`${this.source}|`);
@@ -77,11 +77,6 @@ export class Hang {
     }
     return [...make].sort((a, b) => order!.indexOf(a.key) - order!.indexOf(b.key));
   }
-  private picture(name: string): string | undefined {
-    const g = this.world.tree(`${this.source}|${coded(name)}`);
-    return g ? offered(g).find((a) => a.kind === 'create')?.params.find((p) => p.type === 'picture')?.name : undefined;
-  }
-
   /** What is followed: by these the map puts one thing below another. */
   private followed(): Set<string> {
     const names = this.world.about(this.source, '')?.inside.map((i) => i.name) ?? [];

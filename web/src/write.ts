@@ -47,8 +47,6 @@ interface Spec {
   up?: Up;
   /** Where the box stands, when somebody pressed there. */
   at?: [number, number];
-  /** More values than the words: a picture. */
-  extra?: Record<string, unknown>;
 }
 
 export class Writer {
@@ -162,7 +160,7 @@ export class Writer {
       ...ask,
       send: (values) => {
         const words = String(Object.values(values).find((v) => typeof v === 'string' && v) ?? spec.kind.label);
-        this.last = this.make(spec, { ...values, ...spec.extra }, words);
+        this.last = this.make(spec, values, words);
         return undefined;
       },
     };
@@ -215,7 +213,7 @@ export class Writer {
     this.field!.value = '';
     const name = spec.kind.ask().params[0]!.name;
     this.host.hang.used(spec.up?.kind, spec.kind.key);
-    return (this.last = this.make(spec, { [name]: words, ...spec.extra }, words));
+    return (this.last = this.make(spec, { [name]: words }, words));
   }
 
   /** Send it. What it hangs on is waited for. */
@@ -261,9 +259,10 @@ export class Writer {
     const at = up ? this.host.place(up) : undefined;
     const r = this.host.room();
     const [w, h] = [this.el.offsetWidth || 320, this.el.offsetHeight || 130];
-    let [x, y]: [number, number] = this.spot ?? (at ? [at.x + at.r + 40 + w / 2, at.y + at.r + 30] : [(r.left + r.right) / 2, r.bottom - h / 2 - 20]);
+    // Beside what it hangs on, and never over it; by itself where somebody pressed, or low in the middle.
+    let [x, y]: [number, number] = at ? [at.x + at.r + 40 + w / 2, at.y + at.r + 30] : this.spot ?? [(r.left + r.right) / 2, r.bottom - h / 2 - 20];
     // Where there is no room at the right of it, the box stands at its left.
-    if (!this.spot && at && x + w / 2 > r.right) x = at.x - at.r - 40 - w / 2;
+    if (at && x + w / 2 > r.right - 8) x = at.x - at.r - 40 - w / 2;
     x = Math.max(r.left + w / 2 + 8, Math.min(r.right - w / 2 - 8, x));
     y = Math.max(r.top + h / 2 + 8, Math.min(r.bottom - h / 2 - 8, y));
     this.el.style.cssText = `left:${x}px;top:${y}px`;

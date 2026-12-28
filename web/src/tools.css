@@ -44,7 +44,7 @@
 .aim { position: fixed; left: var(--west, 0px); right: var(--east, 0px); top: var(--bar); bottom: 0; z-index: 19; cursor: crosshair; touch-action: none; }
 .aim-tag { position: fixed; z-index: 45; display: flex; gap: 7px; align-items: baseline; max-width: 300px; padding: 6px 11px; border-radius: 13px; background: var(--surface); border: 1.5px solid var(--h); box-shadow: var(--shadow); font-size: 12px; white-space: nowrap; pointer-events: none; }
 .aim-tag span { color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
-.lit { position: fixed; z-index: 21; translate: -50% -50%; box-sizing: border-box; border: 3px solid var(--we-role-accent); border-radius: 50%; box-shadow: 0 0 22px var(--we-role-accent); pointer-events: none; }
+.aim-lit { position: fixed; z-index: 21; translate: -50% -50%; box-sizing: border-box; border: 3px solid var(--we-role-accent); border-radius: 50%; box-shadow: 0 0 22px var(--we-role-accent); pointer-events: none; }
 
 /* The box one writes in, by what the new one will hang on. */
 .writer.edit { position: fixed; z-index: 38; width: 320px; translate: -50% -50%; border-color: var(--h, var(--we-role-accent)); }

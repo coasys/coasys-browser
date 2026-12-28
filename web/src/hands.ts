@@ -44,7 +44,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''):
 /** How a file is chosen, set by who can: a program on this machine. The path is all that comes back. */
 export const files: { pick?(how: 'open' | 'save', name: string): Promise<string> } = {};
 /** A picture as it is kept: not larger than it is ever shown, so that everybody who meets the person can have it. */
-export async function small(file: File, most = 512): Promise<string> {
+async function small(file: File, most = 512): Promise<string> {
   const bitmap = await createImageBitmap(file);
   const by = Math.min(1, most / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');

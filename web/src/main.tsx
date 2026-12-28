@@ -248,7 +248,7 @@ const attend = (): void => {
   urgent.replaceChildren(el('span', '', w.say), go);
 };
 /** A space that has nothing to offer yet says why. */
-const wants = el('div', 'saying');
+const wants = el('div', 'wants');
 wants.setAttribute('role', 'status');
 wants.dataset.wants = 'yes';
 wants.hidden = true;

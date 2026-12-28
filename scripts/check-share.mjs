@@ -73,12 +73,25 @@ const now = await seen('Kitchen garden');
 ok('and stands beyond the line, where it was let go', now.side === 'out' && Math.hypot(now.x - 640, now.y - 400) < 160 && now.address === (await state(made.uuid)).sharedUrl, now);
 ok('its card has the link', /Copy the link/.test(await page.locator('.land-card').innerText()), await page.locator('.land-card').innerText());
 await p.shot('shared');
+ok('and its own record has the address, so that who joins finds the name', (await outside.perspective.queryLinks(made.uuid, { source: 'we://space/1', predicate: 'we://url' })).length === 1 && (await outside.perspective.queryLinks(made.uuid, { predicate: 'we://name' })).length === 1);
 ok('its content is there as before', (await outside.perspective.modelQuery(made.uuid, 'Space', JSON.stringify({ limit: 1 }))).instances?.[0]?.name === 'Kitchen garden');
+
+/** Until it is shared: on which side a new place was seen, and what it said of itself. */
+const watched = (name) => page.evaluate((n) => { window.saw = []; clearInterval(window.eye); window.eye = setInterval(() => { const { world, plane } = window.browser; const s = world.land.stays.map((x) => world.seen(x.id)).find((x) => x.name === n); if (s) window.saw.push(`${s.side} ${s.kind} ${plane.element(['home', s.id])?.querySelector('.under-it')?.innerText.replace(/\s+/g, ' ')}`); }, 40); }, name);
+const saw = async () => { await page.waitForTimeout(300); const all = await page.evaluate(() => [...new Set(window.saw)]); console.log(`     ${all.join(' | ')}`); return all; };
+const never = (list) => list.length > 0 && list.every((x) => x.startsWith('out shared') && !/Only me/.test(x));
+const ask = async (name) => { await page.evaluate(() => window.browser.home.light(undefined)); await page.locator(`.land-words [data-make="${name}"]`).click(); const kit = page.locator('.land-ask [data-kit=""]'); if (await kit.count()) await kit.click(); const t = await page.locator('.land-ask').innerText(); await page.keyboard.press('Escape'); return t; };
+const joins = await ask('join');
+ok('joining asks for the link one was sent, and its button says Join', /The link you were sent/.test(joins) && /\nJoin$/.test(joins.trim()) && !/Keep|neighbourhood/i.test(joins), joins);
 
 // ---- a new one, shared at once; a new one for me; one joined with a link ----
 const make = async (name, text, kit = '') => { await page.evaluate(() => window.browser.home.light(undefined)); await page.locator(`.land-words [data-make="${name}"]`).click(); if (name !== 'join') await page.locator(`.land-ask [data-kit="${kit}"]`).click(); await page.locator('.land-ask :is(textarea, input)').first().fill(text); await page.keyboard.press('Enter'); };
+await watched('Street party');
 await make('shared', 'Street party');
 ok('a new shared place is made, shared, and stands beyond the line', await p.until(() => { const { world } = window.browser; return world.land.stays.map((x) => world.seen(x.id)).some((x) => x.name === 'Street party' && x.kind === 'shared'); }, null, 60000), await page.evaluate(() => window.browser.world.making()));
+ok('from its first moment it stands there, and never says “Only me”', never(await saw()), await saw());
+const inside = async (name) => { const all = await outside.perspective.all(); const x = all.find((y) => y.name === name); return (await outside.perspective.queryLinks(x.uuid, { predicate: 'we://name' })).map((l) => decodeURIComponent(l.data.target)).join(); };
+ok('who joins finds its name in it', await poll(async () => /Street party/.test(await inside('Street party'))), await inside('Street party'));
 await p.settle(500);
 await make('create', 'Diary');
 ok('a new place for me stands on my ground', await p.until(() => { const { world } = window.browser; return world.land.stays.map((x) => world.seen(x.id)).some((x) => x.name === 'Diary' && x.side === 'mine'); }, null, 15000));
@@ -98,10 +111,16 @@ ok('begun with a kit it stands on my ground', await p.until(() => { const { worl
 await page.waitForTimeout(1500);
 const kinds = (await (await outside.perspective.all()).find((x) => x.name === 'My thoughts').shapes()).map((x) => x.name);
 ok('and has its kinds', kinds.includes('Note') && kinds.includes('Subject'), kinds);
+await watched('Hall crew');
 await make('shared', 'Hall crew', 'hall');
 ok('one for several is shared, and stands beyond the line', await p.until(() => { const { world } = window.browser; return world.land.stays.map((x) => world.seen(x.id)).some((x) => x.name === 'Hall crew' && x.kind === 'shared' && x.side === 'out'); }, null, 60000), await page.evaluate(() => window.browser.world.making()));
 await p.settle(500);
+const kit = await saw();
+ok('one with a kit too, and all the while it says “Sharing it…”', never(kit) && /Sharing it…/.test(kit[0]), kit);
 await make('join', 'neighbourhood://nothing-is-there');
+const line = await page.evaluate(() => { const m = document.querySelector('.ad4m > .making'); if (m.hidden) return null; const r = m.getBoundingClientRect(); const s = window.browser.world.land.shore; const top = document.querySelector('.landed > svg').getBoundingClientRect().y; return { text: m.textContent, over: [...document.querySelectorAll('button')].filter((b) => { const x = b.getBoundingClientRect(); return x.width && b.checkVisibility() && x.x < r.right && x.right > r.x && x.y < r.bottom && x.bottom > r.y; }).map((b) => b.textContent), side: r.bottom < top + s.line - s.bow ? 'out' : 'mine' }; });
+ok('“Joining the space…” stands on the shared side and over no button', !line || (line.side === 'out' && !line.over.length && /Joining/.test(line.text)), line);
+
 ok('a link that leads nowhere says so where it was asked', await p.until(() => document.querySelector('.land-words .refused'), null, 60000), await page.locator('.land-words').innerText());
 await p.shot('refused');
 await page.locator('.land-words .refused button').click();

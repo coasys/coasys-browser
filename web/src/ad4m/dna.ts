@@ -99,11 +99,19 @@ export async function makeSpace(rpc: Rpc, { shapes, links }: Dna, name: string, 
   } catch (e) {
     throw new Error(`“${name}” is there, and it is only yours: it could not be shared (${(e as Error).message})`);
   }
-  // The name on this node is mine. Who joins finds it in the space itself: its record there, in the form We gives it.
-  const id = `ad4m://obj/${crypto.randomUUID()}`;
-  const said = (predicate: string, word: string) => ({ source: id, predicate, target: Literal.from(word).toUrl() });
+  await sayName(rpc, uuid, url, name, true);
+}
+
+/**
+ * The name on this node is mine. Who joins finds it in the space itself: its record there, in the form We gives it. A space made with
+ * We has that record already, and only lacks the address by which it is known to be the right one. `fresh`: it was just made, and has none.
+ */
+export async function sayName(rpc: Rpc, uuid: string, url: string, name: string, fresh = false): Promise<void> {
+  const said = (source: string, predicate: string, word: string) => ({ source, predicate, target: Literal.from(word).toUrl() });
   try {
-    await rpc.call(MAKE.links, { uuid, links: [{ source: id, predicate: SPACE.type, target: SPACE.is }, said(SPACE.name, name), said(SPACE.uuid, uuid), said(SPACE.url, url.replace(SCHEME, ''))] });
+    const had = fresh ? undefined : ((await rpc.call(MAKE.asked, { uuid, predicate: SPACE.type, target: SPACE.is })) as { data: { source: string } }[])[0]?.data.source;
+    const id = had ?? `ad4m://obj/${crypto.randomUUID()}`;
+    await rpc.call(MAKE.links, { uuid, links: [...(had ? [] : [{ source: id, predicate: SPACE.type, target: SPACE.is }, said(id, SPACE.name, name), said(id, SPACE.uuid, uuid)]), said(id, SPACE.url, url.replace(SCHEME, ''))] });
   } catch (e) {
     throw new Error(`“${name}” is shared, and others do not see its name (${(e as Error).message})`);
   }

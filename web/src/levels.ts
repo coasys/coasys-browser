@@ -377,6 +377,7 @@ export class Levels {
         this.wanted = { side: b.share ? 'out' : 'mine', spot, until: Date.now() + 180_000 };
         const sent: { refused?: string } = {};
         this.sent.set(at, sent);
+        if (b.share) this.toShare(at, values.name);
         void b.make(String(values.name)).then(() => this.sent.delete(at), (e: { message?: string }) => { sent.refused = e.message ?? String(e); }).then(this.changed);
         return undefined;
       },
@@ -682,7 +683,7 @@ export class Levels {
     const columns: Column[] = [{ key: 'about', label: 'what it is for', type: 'string' }, { key: 'people', label: 'people', type: 'number' }, { key: 'how', label: 'how it is', type: 'string' }];
     const rows = (side: LandSide) => (): Tree[] => (this.links(this.root), this.land?.stays ?? []).filter((s) => s.side === side).map((s) => {
       const p = this.seen(s.id);
-      const how = p.call.length ? `Call · ${p.call.length}` : { sharing: 'Being shared', joining: 'Joining', coming: 'Syncing', broken: 'Not connected' }[p.state] ?? (p.order ? 'In order' : '');
+      const how = p.call.length ? `Call · ${p.call.length}` : { sharing: 'Sharing it…', joining: 'Joining', coming: 'Syncing', broken: 'Not connected' }[p.state] ?? (p.order ? 'In order' : '');
       return node('RECORD', s.id, node('OF', 'place'), node('NAME', p.name), ...(p.whatFor ? [node('about', p.whatFor)] : []), ...(p.people ? [node('people', p.people)] : []), ...(how ? [node('how', how)] : []));
     });
     return [new Fixed('mine', 'Only you', 155, columns.filter((c) => c.key === 'about'), rows('mine')), new Fixed('out', 'Shared with others', 155, columns, rows('out'))];
@@ -999,6 +1000,7 @@ export class Levels {
   }
   /** Mine on my ground, the others beyond the line. A place gets a spot once, and that is kept on this device; then only I move it. */
   private shore(): Link[] {
+    this.follows();
     const ids = [EXAMPLES, ...this.sorted()];
     const trees = new Map(ids.map((i) => [i, i === EXAMPLES ? undefined : this.tree(i)]));
     const stays = ids.map((i): Stay => ({ id: i, side: this.sideOf(i), state: Boolean(this.stateOf(i)), ...(i === EXAMPLES ? { far: true } : {}) }));
@@ -1046,8 +1048,25 @@ export class Levels {
     });
     this.cache.delete(this.root);
   }
-  private sideOf = (id: string): LandSide => (id !== EXAMPLES && this.tree(id)?.[0] === 'PERSPECTIVE' ? 'mine' : 'out');
-  private stateOf = (id: string): string => { const t = id === EXAMPLES ? undefined : this.tree(id); return !t ? '' : this.sent.get(`${id}/!share`)?.refused === undefined && this.sent.has(`${id}/!share`) ? 'sharing' : ((textOf(t, 'SYNC') ?? '') === 'in-order' ? '' : (textOf(t, 'SYNC') ?? '')); };
+  /** A shared place on its way: at the node it is first only mine, and it is never shown as that. `key`: what was sent for it. */
+  private becoming: { key: string; name: string; before: Set<string>; id?: string; over?: number }[] = [];
+  private toShare(key: string, name: unknown): void {
+    this.becoming.push({ key, name: String(name ?? '').trim(), before: new Set(this.quiet) });
+  }
+  /** Looked at before the land is laid out: which ones have come, are shared, or stay only mine because sharing them failed. */
+  private follows(): void {
+    this.becoming = this.becoming.filter((b) => {
+      b.id ??= [...this.quiet].map((s) => `${s}|`).find((id) => !b.before.has(id.slice(0, -1)) && !this.becoming.some((o) => o.id === id) && this.tree(id)?.[0] === 'PERSPECTIVE' && textOf(this.tree(id)!, 'NAME') === b.name);
+      const sent = this.sent.get(b.key);
+      if (sent?.refused !== undefined || (b.id && (!this.quiet.has(b.id.slice(0, -1)) || this.tree(b.id)?.[0] === 'NEIGHBOURHOOD'))) return false;
+      // The answer is there, and the news that it is shared comes beside it.
+      if (!sent) b.over ??= Date.now();
+      return !b.over || Date.now() - b.over < 15_000;
+    });
+  }
+  private isBecoming = (id: string): boolean => this.becoming.some((b) => b.id === id);
+  private sideOf = (id: string): LandSide => (id !== EXAMPLES && this.tree(id)?.[0] === 'PERSPECTIVE' && !this.isBecoming(id) ? 'mine' : 'out');
+  private stateOf = (id: string): string => { const t = id === EXAMPLES ? undefined : this.tree(id); return !t ? '' : this.isBecoming(id) || (this.sent.get(`${id}/!share`)?.refused === undefined && this.sent.has(`${id}/!share`)) ? 'sharing' : ((textOf(t, 'SYNC') ?? '') === 'in-order' ? '' : (textOf(t, 'SYNC') ?? '')); };
   /** Somebody put a place there. Nobody else moves: where it lies on another one it is this one that goes aside. */
   putPlace(id: string, spot: LandSpot): void {
     if (!this.land) return;
@@ -1094,7 +1113,7 @@ export class Levels {
     const name = (m: Tree) => ({ name: textOf(m, 'NAME') ?? '', hue: hueOf(String(m[1])), picture: textOf(m, 'PICTURE') });
     const call = t && part(t, 'CALL')?.[3].map(name);
     return {
-      id, name: label.name, hue: label.hue, side: this.sideOf(id), kind: id === EXAMPLES ? 'examples' : !t ? 'unknown' : t[0] === 'PERSPECTIVE' ? 'private' : entered && this.readOnly(id) ? 'read' : 'shared',
+      id, name: label.name, hue: label.hue, side: this.sideOf(id), kind: id === EXAMPLES ? 'examples' : !t ? 'unknown' : t[0] === 'PERSPECTIVE' && !this.isBecoming(id) ? 'private' : entered && this.readOnly(id) ? 'read' : 'shared',
       whatFor: id === EXAMPLES ? 'Places to look at. Nothing here is real.' : ((t && textOf(t, 'WHAT_FOR')) ?? ''), people: members.length, faces: members.map(name), call: call ?? [], picture: t && textOf(t, 'PICTURE'), state: this.stateOf(id),
       order: Boolean(t && textOf(t, 'SYNC') === 'in-order'), address: t?.[0] === 'NEIGHBOURHOOD' ? (textOf(t, 'ADDRESS') ?? '') : '', note: this.sent.get(`${id}/!share`)?.refused ?? '',
     };
@@ -1116,7 +1135,7 @@ export class Levels {
       const side: LandSide = a.of === 'NEIGHBOURHOOD' ? 'out' : 'mine';
       return { name: a.name, label: a.label, side, link: a.params.some((p) => p.name === 'url'), kits: a.params.some((p) => p.name === 'url') ? [] : this.beginnings.filter((b) => Boolean(b.share) === (side === 'out')).map((b) => ({ key: b.key, label: b.label, icon: b.icon, whatFor: b.whatFor, ask: (at?: LandSpot) => this.beginning(b, at) })), ask: (spot) => {
         const it = this.asking(`${this.root}/!make ${a.name}`, source, address, a, this.needed(a.params));
-        return { ...it, send: (values) => { const no = it.send(values); if (!no) this.wanted = { side, spot, until: Date.now() + 120_000 }; return no; } };
+        return { ...it, send: (values) => { const no = it.send(values); if (!no) { this.wanted = { side, spot, until: Date.now() + 120_000 }; if (side === 'out' && !a.params.some((p) => p.name === 'url')) this.toShare(it.id, values.name); } return no; } };
       } };
     });
   }

@@ -111,6 +111,7 @@ ok('my picture is in the bar', await until(() => page.evaluate(() => { const a =
 await page.waitForTimeout(400);
 await shot('02-home');
 ok('the first level is mine: no example but the one place for them', !(await page.locator('.frame', { hasText: 'Lantern Commons' }).count()));
+ok('one way to the node at the lower edge, and one button that says where to begin', (await page.locator('.land-words .chip').isVisible()) && !(await page.locator('.ad4m > .open').isVisible()) && (await page.locator('.land-words .fill').allInnerTexts()).length === 1 && /Begin here/.test(await page.locator('.land-words').innerText()), await page.locator('.land-words').innerText());
 await make(page, 'new notes', 'My notes');
 await until(async () => (await rpc(page, 'perspective.all')).length === 1);
 await page.waitForTimeout(700);

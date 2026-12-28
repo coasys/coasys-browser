@@ -57,6 +57,8 @@ export interface Setting {
   /** Whether the view for a kind is one that somebody chose or a place brought: then it is what one sees first. */
   brought?(what: string, source: string): boolean;
   asks(view: string): string[];
+  /** The interfaces of what is said in a talk. */
+  talk?(): string[];
   /** The one way to look at what is in a space: all of it as one map, and no levels for kinds. Without it there are four, and these. */
   one?: boolean;
   /** Where what is only for me is kept. Without it, it is for as long as the page is there. */
@@ -405,7 +407,8 @@ export class Levels {
     };
     if (tree[0] === 'GROUP') for (const a of offered(tree)) if (a.kind === 'create') push(textOf(tree, 'OF') ?? address, address, a);
     if (d.inside.length) for (const i of d.inside) {
-      if (i.connects) continue;
+      // What is said is written in the talk.
+      if (i.connects || (this.setting.one && this.modeOf(id) === 'data' && this.spoken(i) === true)) continue;
       const g = this.port.open(source, i.name, HEAD);
       for (const a of g ? offered(g) : []) if (a.kind === 'create') push(i.name, i.name, a);
     }
@@ -1075,6 +1078,11 @@ export class Levels {
     return map;
   }
   /** Everything there is of the kind and of what hangs on it, asked for in pages, with its place. */
+  /** Whether things of a kind are what is said in a talk: then they stand in that of their place, and on no map. Or the field that says it of one of them. */
+  private spoken(i: Inside): boolean | string {
+    const it = i.is?.find((x) => this.setting.talk?.().includes(x.what));
+    return it ? (it.field ?? true) : false;
+  }
   /** A space that shows all that is in it as one map. */
   private isWhole = (id: string, t: Tree): boolean => Boolean(this.setting.one) && id === `${split(id).source}|` && ['PERSPECTIVE', 'NEIGHBOURHOOD'].includes(t[0]) && !this.asleep(split(id).source);
   /**
@@ -1082,7 +1090,7 @@ export class Levels {
    * most of them have, and where there is none, a thing hangs on its kind; then that is said.
    */
   private whole = (source: string): Drawing | undefined => this.once(`${source}|`, () => {
-    const inside = (this.about(source, '')?.inside ?? []).filter((i) => !i.name.endsWith(':'));
+    const inside = (this.about(source, '')?.inside ?? []).filter((i) => !i.name.endsWith(':') && this.spoken(i) !== true);
     const things = inside.filter((i) => !i.connects).map((i) => i.name);
     const each = (k: string) => { const d = this.about(source, k); return d?.each ?? d; };
     let rels = things.flatMap((k) => (each(k)?.arrange.follow?.length ? hangsOn(each(k)!, [], () => undefined) : []));
@@ -1098,12 +1106,12 @@ export class Levels {
       else guess = 'kind';
     }
     const t = this.tree(`${source}|`);
-    const map = this.readMap(source, things, rels, { name: this.plainLabel(`${source}|`).name, byKind: guess === 'kind', lines: inside.filter((i) => i.connects), heap: true, without: new Set((t?.[3] ?? []).filter((g) => g[0] === 'GROUP').flatMap((g) => [...hangsOf(g)])) });
+    const map = this.readMap(source, things, rels, { name: this.plainLabel(`${source}|`).name, byKind: guess === 'kind', lines: inside.filter((i) => i.connects), heap: true, said: new Map(inside.flatMap((i) => ((f) => (typeof f === 'string' ? [[i.name, f] as const] : []))(this.spoken(i)))), without: new Set((t?.[3] ?? []).filter((g) => g[0] === 'GROUP').flatMap((g) => [...hangsOf(g)])) });
     return map && (guess ? { ...map, guess } : map);
   });
   private mapped = (source: string, address: string): Drawing | undefined => this.once(`${source}|${address}`, () => { const rels = this.hangsOn(source, this.about(source, address)!.each!); return this.readMap(source, [address, ...rels.map((r) => r.kind)], rels, { name: this.about(source, address)?.label ?? words(address), top: address }); });
   /** `top`: only what hangs on something of that kind. `lines`: kinds whose records connect two others. */
-  private readMap(source: string, all_: string[], rels: { kind: string; field: string }[], how: { name: string; top?: string; byKind?: boolean; heap?: boolean; lines?: Inside[]; without?: Set<string> }): Drawing | undefined {
+  private readMap(source: string, all_: string[], rels: { kind: string; field: string }[], how: { name: string; top?: string; byKind?: boolean; heap?: boolean; lines?: Inside[]; without?: Set<string>; said?: Map<string, string> }): Drawing | undefined {
     const rows: { t: Tree; kind: string; at: string; up?: string }[] = [];
     // Some kinds name all that belongs to them, instead of being named by it.
     const listed = new Map<string, string>();
@@ -1117,7 +1125,7 @@ export class Levels {
         if (!g || part(g, 'PENDING')) return undefined;
         const got = g[3].filter((r) => r[0] === 'RECORD');
         for (const t of got) {
-          if (how.without?.has(String(t[1])) || part(t, 'SUGGESTED')) continue;
+          if (how.without?.has(String(t[1])) || part(t, 'SUGGESTED') || (how.said?.has(k) && textOf(t, how.said.get(k)!))) continue;
           rows.push({ t, kind: k, at: textOf(t, 'AT') ?? '', up: fields.map((f) => textOf(t, f)).find(Boolean) });
           for (const f of many) for (const x of t[3].find((c) => c[0] === 'GROUP' && textOf(c, 'NAME') === f)?.[3] ?? []) if (x[0] === 'REF' && !listed.has(String(x[1]))) listed.set(String(x[1]), String(t[1]));
         }

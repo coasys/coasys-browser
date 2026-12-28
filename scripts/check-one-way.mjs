@@ -16,7 +16,7 @@ const map = () => page.evaluate(() => { const { world, plane } = window.browser;
 const modes = () => page.locator('.bar [data-modes] [data-mode]').evaluateAll((l) => l.map((b) => b.textContent.trim()));
 
 // ---- every space opens as its map ----
-for (const [id, name, n, guess] of [['hall|', 'the hall', 14, undefined], ['notes|', 'notes', 6, undefined], ['shelf|', 'a shelf', 7, undefined], ['field-guide|', 'one that says nothing of itself', 37, 'place'], ['coasys|', 'a big one', 910, 'source']]) {
+for (const [id, name, n, guess] of [['hall|', 'the hall', 12, undefined], ['notes|', 'notes', 6, undefined], ['shelf|', 'a shelf', 7, undefined], ['field-guide|', 'one that says nothing of itself', 37, 'place'], ['coasys|', 'a big one', 910, 'source']]) {
   await p.go(id);
   await p.settle(500);
   const m = await map();
@@ -148,6 +148,17 @@ for (const [id, pause] of [['hall|', 0], ['hall|', 220], ['coasys|', 0]]) {
   ok(`one beside a thing in ${id}, by less than 14 pixels, is for the thing${pause ? ', slowly too' : ''}`, Boolean(beside) && (await twice(beside, pause)) === beside[2], [beside, await p.at()]);
 }
 
+// ---- what is said is in the talk of its place, and is no thing of the map ----
+await p.go('hall|');
+await p.settle(400);
+const said = await page.evaluate(() => { const { world } = window.browser; return { kinds: [...new Set(world.map('hall|').things.map((x) => x.kind))], make: world.tray('hall|').make.map((m) => m.label) }; });
+ok('no message is a thing on the map, nor something to put there', said.kinds.includes('task') && !said.kinds.includes('message') && said.make.includes('task') && !said.make.includes('message'), said);
+const talks = await open({ shut: false });
+await talks.go('hall|', 'hall|t-ladder');
+await talks.settle(500);
+ok('it stands in the talk of what it is about', (await talks.page.locator('.side [data-lines]').innerText()).includes('I can bring a ladder'), await talks.page.locator('.side [data-lines]').innerText());
+await talks.page.context().close();
+
 // ---- things are made and changed on it ----
 const make = async (q, kind, text) => { await q.page.locator('.tray button', { hasText: kind }).first().click(); await q.page.locator('.tray .asking textarea, .tray .asking input').first().fill(text); await q.page.keyboard.press('Enter'); };
 await p.go('hall|');
@@ -192,7 +203,7 @@ const small = await open({}, [1280, 720]);
 await small.go('hall|');
 await small.settle(500);
 await small.shot('small-window');
-ok('in a small window too it is one map', await small.page.evaluate(() => window.browser.world.map('hall|')?.things.length === 14));
+ok('in a small window too it is one map', await small.page.evaluate(() => window.browser.world.map('hall|')?.things.length === 12));
 await small.page.context().close();
 const tall = await open({}, [390, 844]);
 await tall.go('hall|');

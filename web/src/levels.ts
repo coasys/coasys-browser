@@ -767,7 +767,8 @@ export class Levels {
     if (t[0] !== 'RECORD') return {};
     const by = textOf(t, 'BY');
     const title = titleOf(t);
-    const suggested = part(t, 'SUGGESTED');
+    // A change that is suggested to what was there is looked at in the call. On the place the card is what it is.
+    const suggested = this.path[this.path.length - 1] === `${source}|` ? undefined : part(t, 'SUGGESTED');
     const said = Number(part(t, 'SAID')?.[1] ?? 0);
     const change = suggested?.[3].filter((c) => c[0] === 'CHANGE').map((c) => `${words(textOf(c, 'NAME')!)} → ${plainly(textOf(c, 'TO') ?? '')}`).join(' · ');
     // One nobody gave a name has the time for one.

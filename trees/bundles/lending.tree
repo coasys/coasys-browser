@@ -17,6 +17,7 @@ BUNDLE lending
   SHAPE
     NAME Loan
     ADDRESS "coasys://dna/lending/Loan"
+    UNNAMED
     LABEL "loan"
     WHAT_FOR "Who borrowed a thing, and until when"
     ICON hand-arrow-down

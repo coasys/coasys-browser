@@ -12,7 +12,7 @@ import { MAKE } from '../node/description';
 import type { Rpc } from '../node/rpc';
 import { part, textOf, type Tree } from '../tree';
 import coasys from './coasys.json';
-import { NOTE, noteTarget } from './kinds';
+import { nameField, NOTE, noteTarget } from './kinds';
 import { SCHEME, SPACE } from './reader';
 
 const XSD = 'http://www.w3.org/2001/XMLSchema#';
@@ -46,6 +46,10 @@ function shapesOf(list: Tree[], ns: string): object[] {
     const cls = textOf(s, 'ADDRESS') ?? ns + textOf(s, 'NAME');
     const by = textOf(s, 'ADDRESS') ? RDF : `${ns}type`;
     const flag = { source: 'this', predicate: by, target: cls };
+    // A line and what was said have no name: two of the same words are two.
+    const talk = all(s, 'IS').some((i) => /talk#(Message|Call)Shape$/.test(String(i[1])));
+    const named = talk || part(s, 'CONNECTS') || part(s, 'UNNAMED') ? undefined
+      : nameField(all(s, 'PROPERTY').filter((p) => (textOf(p, 'TYPE') ?? 'string') === 'string' && !part(p, 'MANY') && !part(p, 'ONE_OF')).map((p) => textOf(p, 'NAME')!));
     return {
       target_class: cls, interpretation_hint: textOf(s, 'WHAT_FOR'), parent_shapes: all(s, 'IS').map((i) => String(i[1])),
       properties: [{ path: by, name: 'type', has_value: cls, min_count: 1, max_count: 1 }, ...s[3].filter((p) => ['PROPERTY', 'RELATION'].includes(p[0])).map((p) => {
@@ -55,7 +59,7 @@ function shapesOf(list: Tree[], ns: string): object[] {
         const shape = textOf(p, 'SHAPE');
         if (p[0] === 'RELATION') return { ...base, node_kind: 'IRI', relation_kind: many ? 'hasMany' : 'hasOne', ...(shape ? { target_class_name: shape } : {}), adder: link('addLink', path), remover: link('removeLink', path) };
         const options = part(p, 'ONE_OF')?.[3].map((v) => ({ value: String(v[1]), ...(textOf(v, 'LABEL') ? { label: textOf(v, 'LABEL') } : {}) }));
-        return { ...base, datatype: `${XSD}${TYPES[textOf(p, 'TYPE') ?? ''] ?? 'string'}`, writable: true, ...(options ? { in: options } : {}), setter: link('setSingleTarget', path) };
+        return { ...base, ...(name === named ? { identity: true } : {}), datatype: `${XSD}${TYPES[textOf(p, 'TYPE') ?? ''] ?? 'string'}`, writable: true, ...(options ? { in: options } : {}), setter: link('setSingleTarget', path) };
       })],
       constructor_actions: [{ action: 'addLink', ...flag }], destructor_actions: [{ action: 'removeLink', ...flag }],
     } as unknown as Json;

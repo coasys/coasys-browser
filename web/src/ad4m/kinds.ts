@@ -6,6 +6,7 @@
  *
  * The two shapes come into a space with the first thing that needs them.
  */
+import { TITLES } from '../names';
 import { grown, MOST, type ShapeChange, type Version } from '../dna';
 import type { Shape } from '../shapes';
 import type { Reader, Row } from './reader';
@@ -65,6 +66,14 @@ export const TUNED = 'we://interpretation_customized';
 
 /** Where the fields of a space's own kinds live. A kind that is there keeps its class, and so do its fields. `space`: what everybody in it knows it by. */
 const classOf = (c: ShapeChange, space: string): string => c.had?.cls ?? `coasys://kind/${space}/${c.name}`;
+/**
+ * The field that is the name of a thing: the one the page calls it by (`TITLES`), else its first text. AD4M marks it
+ * `identity`. A call that is interpreted is shown the things that are there by that field, and does not make a second one
+ * of the same name. Nothing else reads it: by hand two of one name stay two.
+ */
+export function nameField(texts: string[]): string | undefined {
+  return TITLES.filter((t) => t !== 'status').find((t) => texts.includes(t)) ?? texts[0];
+}
 /** The shape for the executor: what it had, untouched, and the new fields after it. */
 export function shapeJson(c: ShapeChange, space: string, had?: Json): Json {
   const cls = classOf(c, space);
@@ -78,6 +87,8 @@ export function shapeJson(c: ShapeChange, space: string, had?: Json): Json {
   });
   if (had) return { ...had, interpretation_hint: c.whatFor || undefined, properties: [...had.properties, ...fields] };
   const flag = { source: 'this', predicate: RDF_TYPE, target: cls };
+  const named = nameField(c.add.filter((f) => f.type === 'string' && !f.many && !f.options.length).map((f) => f.name));
+  for (const f of fields) if (f.name === named) Object.assign(f, { identity: true });
   return { target_class: cls, ...(c.whatFor ? { interpretation_hint: c.whatFor } : {}), properties: [{ path: RDF_TYPE, name: 'type', has_value: cls, min_count: 1, max_count: 1 }, ...fields], constructor_actions: [{ action: 'addLink', ...flag }], destructor_actions: [{ action: 'removeLink', ...flag }] };
 }
 /** The kind as the page reads it before the space has told it back. */

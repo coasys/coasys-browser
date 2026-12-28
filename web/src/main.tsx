@@ -199,6 +199,8 @@ const called = new Calls(media, ears, () => {
   const now = `${besideCall()} ${underCall()}`;
   if (besideNow === now) return;
   besideNow = now;
+  // At once, and not when the level is drawn again: what stands at the top makes room for it.
+  document.documentElement.toggleAttribute('data-strip', underCall() > 0);
   if (!plane.moving) plane.settle();
 }, (why) => (say(why), tell()), {
   setup: () => void plane.go([world.root, world.node]),

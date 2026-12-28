@@ -1,6 +1,6 @@
 /**
- * The page behind the gear, the way WE's Settings has it: WE's areas in WE's order (Notifications only
- * where the node offers it), and every noun
+ * The page behind the gear, the way WE's Settings has it: WE's areas in WE's order (those that hold
+ * something to use), and every noun
  * the description gives a home in one. Without a node: the example, which is only a tree, and a
  * machine that is not real. With one (AD4M_WORLD): the executor itself, for its operator and for
  * somebody with a few rights.
@@ -13,7 +13,7 @@ const { ok, end } = counter();
 const shots = process.argv[2];
 const browser = await launch();
 const fresh = () => browser.newContext({ viewport: { width: 1600, height: 900 } });
-// Notifications stands in the list only where the node offers it (as in WE, which hides the area when its activity store is unavailable).
+// Notifications is not among them: nothing here can be heard about yet.
 const AREAS = 'Overview,Account,Appearance,Spaces & data,Library & modules,AI & connections,Devices,Advanced';
 const tools = (p) => {
   const main = p.page.locator('.frame.current .sheet main');
@@ -26,6 +26,17 @@ const tools = (p) => {
   };
 };
 
+/** Every area, one after another: nothing in any of them only says that it will come. */
+const nothingPromised = async (who, t) => {
+  const found = [];
+  for (const area of ['', 'account', 'appearance', 'spaces', 'library', 'ai', 'devices', 'advanced']) {
+    await t.go(area);
+    const said = `${await t.text()} ${(await t.nav()).join()}`;
+    if (/coming soon/i.test(said)) found.push([area || 'overview', said.slice(Math.max(0, said.search(/coming soon/i) - 60), said.search(/coming soon/i) + 20)]);
+  }
+  ok(`${who}: no “Coming soon” anywhere in Settings`, found.length === 0, found);
+};
+
 // ---- no node: the example ----
 const p = await person(await fresh(), { query: 'machine=1', shots });
 await p.page.locator('.bar [data-node]').click();
@@ -33,6 +44,12 @@ await p.settle(500);
 const t = tools(p);
 ok('the gear opens a page, also without a node: WE’s areas, and what no area holds as rows of its own', (await t.nav()).join() === `${AREAS},Settings,Log,Languages,This machine`, await t.nav());
 await p.shot('01-example');
+await nothingPromised('the example', t);
+await t.go('appearance');
+const themes = await t.row('Your theme').locator('we-select').evaluate((e) => e.options.map((o) => o.label));
+ok('every theme in the list has a name of its own', themes.length > 1 && new Set(themes).size === themes.length, themes);
+await t.go('library');
+ok('the library holds the app one is in and nothing that cannot be opened', (await t.main.locator('.card').count()) === 1 && (await t.row('The app you are in').count()) === 1, await t.text());
 await t.go('Setup');
 ok('its settings by section, each with its sentence, and what needs a restart', /Access.*Files.*Network.*Port needs restart.*Where it listens/is.test(await t.text()), await t.text());
 await t.row('port').locator('button.value').click();
@@ -76,7 +93,7 @@ await p.shot('02-example-account');
 // ---- the backup card: what is in the file and what is not ----
 await t.go('spaces');
 ok('it says plainly what each file holds — keys and the recovery phrase are named', /does not hold your keys|without your keys/i.test(await t.text()) && /sealed/i.test(await t.text()), await t.text());
-ok('a file the node cannot write is not promised', /Coming soon/.test(await rowText('Your data as a file')) && (await t.row('Your data as a file').locator('.send we-button').count()) === 0, await rowText('Your data as a file'));
+ok('a file the node cannot write is not offered, and the row says where it is', /Not on this node/.test(await rowText('Your data as a file')) && (await t.row('Your data as a file').locator('.send we-button').count()) === 0, await rowText('Your data as a file'));
 await press(t.row('A sealed copy of everything').locator('.send we-button', { hasText: 'Save' }));
 await fill('.edit input', 'a.copy');
 await p.page.keyboard.press('Enter');
@@ -211,6 +228,13 @@ await q.page.locator('.frame.current .sheet nav button', { hasText: 'This machin
 await q.page.waitForTimeout(300);
 ok('in a web page there is no machine, and it says why', /Not available in a web page/.test(await tools(q).text()) && (await tools(q).main.locator('.deeds :is(button, we-button)').count()) === 0, await tools(q).text());
 await q.shot('05-no-machine');
+const w = tools(q);
+await nothingPromised('a web page', w);
+await w.go('account');
+const elsewhere = async (label, where) => (await w.row(label).locator('.send we-button').count()) === 0 && where.test(await w.row(label).innerText());
+ok('what only the app does says so: the master key and the recovery phrase', (await elsewhere('Master key', /in the Coasys Browser app/)) && (await elsewhere('Recovery phrase', /in the Coasys Browser app/)), await w.text());
+await w.go('spaces');
+ok('and the sealed copy', (await elsewhere('A sealed copy of everything', /in the Coasys Browser app/)) && (await elsewhere('Put a sealed copy back', /in the Coasys Browser app/)), await w.text());
 const errors = [...p.errors, ...u.errors, ...q.errors];
 
 // ---- a real node ----
@@ -305,7 +329,8 @@ if (process.env.AD4M_WORLD) {
   ok('and it asks where, in the deed’s own words', /Where/.test(await nText(n.main.locator('.edit'))), await n.text());
   await o.page.keyboard.press('Escape');
   ok('the card says what the file holds: no keys, no recovery phrase', /does not hold your keys|without your keys/i.test(await n.text()), await n.text());
-  ok('a copy only the machine can write is not promised on the web', /Coming soon/.test(await nText(n.row('A sealed copy of everything'))), await nText(n.row('A sealed copy of everything')));
+  ok('a copy only the machine can write is not offered on the web, and the row says where', /in the Coasys Browser app/.test(await nText(n.row('A sealed copy of everything'))) && (await n.row('A sealed copy of everything').locator('.send we-button').count()) === 0, await nText(n.row('A sealed copy of everything')));
+  await nothingPromised('the operator', n);
   const nPress = (loc) => loc.evaluate((b) => b.click()).catch(() => {});
   await nav('account', 'Sign-in and recovery');
   ok('a web session offers to change the host and to log out', (await n.row('Change host').locator('.send we-button').count()) === 1 && (await n.row('Log out').locator('.send we-button').count()) === 1, await n.text());
@@ -323,6 +348,7 @@ if (process.env.AD4M_WORLD) {
   // With only a few rights the front of the host's page is not said, so what may be read of it stands among the others.
   ok('somebody with a few rights sees what those are for', (await tools(few).nav()).join() === `${AREAS},Apps that ask,What was used,This machine`, await tools(few).nav());
   await few.shot('01-start');
+  await nothingPromised('somebody with a few rights', tools(few));
   errors.push(...o.errors, ...few.errors);
 }
 ok('no errors in the pages', errors.length === 0, errors);

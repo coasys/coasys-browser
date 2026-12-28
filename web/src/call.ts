@@ -25,6 +25,7 @@ import { provide } from './renderer';
 import type { Place } from './side';
 import { Lobby, looksFirst } from './lobby';
 import { talkAt } from './talk';
+import { see, type Picture } from './callwin'; // SEAM(call-map)
 import { Tiles } from './tiles';
 import { type Ears, Transcript } from './transcript';
 import { node } from './tree';
@@ -418,6 +419,7 @@ export class Calls {
     this.picked = undefined;
     this.alongSaid = '';
     this.speaking.clear();
+    see([]); // SEAM(call-map)
     at.stop();
     at.said.end();
     at.view.dispose();
@@ -621,6 +623,18 @@ export class Calls {
       where: this.go.whereOn?.(at.place.source) !== false,
     };
   }
+
+  /** SEAM(call-map): pictures for the windows on the map. A check may set them when no call is running. */
+  mapPictures(list: Picture[]): void {
+    if (!this.in) see(list);
+  }
+  private forMap(others: { who: string; stream: MediaStream; says?: Says; up: boolean }[]): void {
+    see(others.map((o) => {
+      const track = o.stream.getVideoTracks().find((t) => t.readyState === 'live');
+      const camera = Boolean(o.up && track && (o.says ? o.says.camera || o.says.screen : !track.muted));
+      return { did: o.who, stream: o.stream, camera };
+    }));
+  }
   private fill(): void {
     const at = this.in;
     if (!at) return;
@@ -639,6 +653,7 @@ export class Calls {
     const { state } = at.own;
     const signals = at.carries.includes('signals');
     at.said.sound(at.own.voice);
+    this.forMap(others); // SEAM(call-map)
     this.tiles.show([
       { id: 'own', ...person(me!), stream: at.own.stream, says: { muted: ['muted', 'none'].includes(state.mic), camera: state.camera === 'on', screen: state.screen }, own: true },
       ...others.map((o) => { if (o.up) this.had.add(o.id); return { id: o.id, ...person(o.who), stream: o.stream, says: o.says, ...(o.up ? {} : { waiting: this.had.has(o.id) ? 'the line is being repaired' : 'connecting' }) }; }),

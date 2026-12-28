@@ -5,7 +5,7 @@ export const written = (page) => page.evaluate(() => {
   const over = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
   const light = (c) => { const [r, g, b] = c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const out = [];
-  const up = (n) => n.parentElement ?? n.getRootNode().host ?? null;
+  const up = (n) => n.assignedSlot ?? n.parentElement ?? n.getRootNode().host ?? null;
   const visit = (root) => {
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
     for (let n = walk.currentNode; n; n = walk.nextNode()) {

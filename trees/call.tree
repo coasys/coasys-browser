@@ -7,9 +7,12 @@ VIEW
   USES ( PREFIX browser, ADDRESS builtin:browser )
   FOR "https://coasys.org/sdna/talk#CallShape"
   BODY
-    we:Column
-      PROP ( NAME gap, VALUE "300" )
-      PROP ( NAME p, VALUE "400" )
+    we:Row
+      PROP ( NAME gap, VALUE "400" )
+      PROP ( NAME px, VALUE "400" )
+      PROP ( NAME py, VALUE "200" )
+      PROP ( NAME ay, VALUE "center" )
+      PROP ( NAME wrap, VALUE true )
       we:Row
         PROP ( NAME gap, VALUE "300" )
         PROP ( NAME ay, VALUE "center" )

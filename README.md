@@ -117,6 +117,25 @@ its words and an arrow. The relations a shape declares are drawn too, quietly. P
 Pull the dot at the lower edge of a card to another card, or choose one and press Connect: the relations their shapes have come first, then
 one's own words. Where a space has no kind for that, About says so. `connect.ts` asks the CAN for all of it.
 
+## Opening in place
+
+A thing that holds others is closed or open. The handle, Space, or "Open 1 2 3" under a chosen thing opens it: what is in it stands under it
+in rows, each level at 85 % of the one above, with one rail to every card. A card narrower than 96 px has no words, only its icon; go nearer
+with the wheel and they are there. Closing takes the whole branch in and remembers what was open in it, on this device. Nobody makes room for
+it: without room it is made a bit smaller, and if one could not read it then it stays closed, and the browser offers "Make room" or "Go in".
+Only "Make room" moves others, and never what somebody placed.
+
+## What stands around the canvas
+
+- **Left, the outline** (`outline.ts`): press the last name in the bar, or O. The things of the space as a tree, on the rows of the list
+  (`things.ts`) with folds and a filter of its own: nothing opens or hides on the canvas. A press shows the thing where it stands, two go in. A
+  pin makes it a column. The talk is the other tab of that column.
+- **Right, what is chosen** (`inspector.ts`): made from the description of its kind, always in the same order. It lies over the canvas; only the
+  camera moves when the thing would be under it. With nothing chosen the tray is there instead. About the place itself opens at the same side.
+- **Under the bar, the call**, as a strip between the two.
+
+Esc puts these away one after the other, and then leaves the level.
+
 ## Moving
 
 Who moves one thing moves that thing and what hangs on it. Nobody else goes anywhere: not in between, not when it is let go, not with the

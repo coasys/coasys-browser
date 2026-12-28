@@ -68,10 +68,21 @@ VIEW
                       TEXT <level/name>
                     we:text ( PROP ( NAME color, VALUE "text-faint" ), TEXT "›" )
               ELSE
-                html:span
+                html:button
+                  PROP ( NAME type, VALUE "button" )
                   PROP ( NAME data-here, VALUE true )
-                  PROP ( NAME style, OBJECT ( ENTRY ( NAME fontWeight, VALUE "600" ), ENTRY ( NAME fontSize, VALUE "15px" ), ENTRY ( NAME padding, VALUE "0 6px" ), ENTRY ( NAME whiteSpace, VALUE "nowrap" ), ENTRY ( NAME overflow, VALUE "hidden" ), ENTRY ( NAME textOverflow, VALUE "ellipsis" ), ENTRY ( NAME maxWidth, VALUE "340px" ) ) )
-                  TEXT <level/name>
+                  PROP ( NAME title, EXPR "zoom.hasOutline ? 'What is in here, as a tree (O)' : ''" )
+                  PROP ( NAME aria-expanded, EXPR "zoom.outline" )
+                  PROP ( NAME style, OBJECT ( ENTRY ( NAME font, VALUE "inherit" ), ENTRY ( NAME display, VALUE "inline-flex" ), ENTRY ( NAME alignItems, VALUE "center" ), ENTRY ( NAME gap, VALUE "5px" ), ENTRY ( NAME fontWeight, VALUE "600" ), ENTRY ( NAME fontSize, VALUE "15px" ), ENTRY ( NAME padding, VALUE "6px 6px" ), ENTRY ( NAME border, VALUE "0" ), ENTRY ( NAME background, VALUE "none" ), ENTRY ( NAME color, VALUE "var(--we-role-text)" ), ENTRY ( NAME cursor, VALUE "pointer" ), ENTRY ( NAME maxWidth, VALUE "340px" ), ENTRY ( NAME minWidth, VALUE "0" ) ) )
+                  ON ( EVENT click )
+                    DO ( CALL ( PROFILE zoom, NAME outline ) )
+                  html:span
+                    PROP ( NAME style, OBJECT ( ENTRY ( NAME whiteSpace, VALUE "nowrap" ), ENTRY ( NAME overflow, VALUE "hidden" ), ENTRY ( NAME textOverflow, VALUE "ellipsis" ) ) )
+                    TEXT <level/name>
+                  IF
+                    TEST ( EXPR "zoom.hasOutline" )
+                    THEN
+                      we:icon ( PROP ( NAME name, VALUE "caret-down" ), PROP ( NAME size, VALUE "xs" ) )
       IF
         TEST ( EXPR "zoom.dna" )
         THEN
@@ -109,9 +120,13 @@ VIEW
             EACH
               ITEMS <zoom/faces>
               AS who
-              html:span
+              html:button
+                PROP ( NAME type, VALUE "button" )
+                PROP ( NAME data-person, VALUE <who/did> )
+                ON ( EVENT click )
+                  DO ( CALL ( PROFILE zoom, NAME person, ARGS ( ARG <who/did> ) ) )
                 PROP ( NAME title, VALUE <who/name> )
-                PROP ( NAME style, OBJECT ( ENTRY ( NAME width, VALUE "28px" ), ENTRY ( NAME height, VALUE "28px" ), ENTRY ( NAME marginLeft, VALUE "-6px" ), ENTRY ( NAME borderRadius, VALUE "50%" ), ENTRY ( NAME border, EXPR "`2px solid var(--we-role-place-${who.tint})`" ), ENTRY ( NAME background, EXPR "who.picture ? `center / cover url(${who.picture})` : 'var(--we-role-surface-raised)'" ), ENTRY ( NAME display, VALUE "inline-grid" ), ENTRY ( NAME placeItems, VALUE "center" ), ENTRY ( NAME fontSize, VALUE "11px" ), ENTRY ( NAME fontWeight, VALUE "700" ), ENTRY ( NAME boxSizing, VALUE "border-box" ) ) )
+                PROP ( NAME style, OBJECT ( ENTRY ( NAME width, VALUE "28px" ), ENTRY ( NAME height, VALUE "28px" ), ENTRY ( NAME marginLeft, VALUE "-6px" ), ENTRY ( NAME borderRadius, VALUE "50%" ), ENTRY ( NAME border, EXPR "`2px solid var(--we-role-place-${who.tint})`" ), ENTRY ( NAME background, EXPR "who.picture ? `center / cover url(${who.picture})` : 'var(--we-role-surface-raised)'" ), ENTRY ( NAME display, VALUE "inline-grid" ), ENTRY ( NAME placeItems, VALUE "center" ), ENTRY ( NAME fontSize, VALUE "11px" ), ENTRY ( NAME fontWeight, VALUE "700" ), ENTRY ( NAME padding, VALUE "0" ), ENTRY ( NAME color, VALUE "var(--we-role-text)" ), ENTRY ( NAME cursor, VALUE "pointer" ), ENTRY ( NAME boxSizing, VALUE "border-box" ) ) )
                 TEXT <who/initial>
             IF
               TEST ( EXPR "zoom.more > 0" )

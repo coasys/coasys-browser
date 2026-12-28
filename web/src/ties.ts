@@ -156,7 +156,9 @@ export class Ties {
       const b = el('button', 'go', 'Keep');
       b.type = 'button';
       b.onclick = keep;
-      box.append(field);
+      const others = el('div', 'picks usual');
+      for (const w of this.all.usual(level)) if (w !== t.words) { const o = el('button', '', w); o.type = 'button'; o.onclick = () => { field.value = w; keep(); }; others.append(o); }
+      box.append(field, ...(others.childElementCount ? [others] : []));
       row.append(b);
     }
     if (may.remove) {

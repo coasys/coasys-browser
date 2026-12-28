@@ -353,3 +353,100 @@ test('another way to arrange a level can be taken back, with the places it had',
     assert.equal(JSON.stringify(all.links('s|Task')), before, `back from ${mode}`);
   }
 });
+
+// ---- opening in place ----
+
+/** One big thing with six in it, two of which hold three each, and a few that hold nothing. Nothing is open by itself. */
+const nested = `NEIGHBOURHOOD nested
+  NAME "Nested"
+  DNA
+    MAY ( VALUE create, VALUE edit, VALUE place )
+    SHAPE
+      NAME Job
+      ARRANGE ( MODE grow, FOLLOW ( REL Job.of, DEPTH 0 ) )
+      PROPERTY ( NAME title, TYPE string, REQUIRED )
+      RELATION ( NAME of, SHAPE Job )
+  GROUP
+    OF Job
+${[['a', ''], ['b', ''], ['c', ''], ...[1, 2, 3, 4, 5, 6].map((i) => [`a${i}`, 'a']), ...[1, 2, 3].flatMap((i) => [[`a1${i}`, 'a1'], [`a2${i}`, 'a2']])].map(([id, of], i) => `    RECORD ${id} ( title "Job ${id}"${of ? `, of <${of}>` : ''}, AT 2026-01-01T${String(1000 + i)} )`).join('\n')}
+`;
+const open = () => { const store = new Map<string, string>(); const l = levels(nested, store); l.all.arrived(['home', 's|', 's|Job']); return { ...l, store, stands: () => new Map(l.all.links('s|Job').map((x) => [x.child, x])) }; };
+const covers = (list: { child: string; x: number; y: number; d: number; r?: number }[]) => list.flatMap((a, i) => list.slice(i + 1).filter((b) => Math.abs(a.x - b.x) < (a.d + b.d) / 2 - 1e-6 && Math.abs(a.y - b.y) < (a.d * (a.r ?? 1) + b.d * (b.r ?? 1)) / 2 - 1e-6).map((b) => `${a.child} ${b.child}`));
+
+test('opened, what is in a thing stands under it, a bit smaller, and nobody makes room', () => {
+  const { all, stands } = open();
+  const before = stands();
+  assert.deepEqual([...before.keys()].sort(), ['s|a', 's|b', 's|c']);
+  all.toggle('s|Job', 's|a');
+  const now = stands();
+  assert.equal(now.size, 9);
+  for (const [id, l] of before) assert.deepEqual(now.get(id), l, `${id} stays`);
+  const a = now.get('s|a')!;
+  for (const i of [1, 2, 3, 4, 5, 6]) {
+    const k = now.get(`s|a${i}`)!;
+    assert.ok(k.y > a.y + (a.d * a.r!) / 2, 'under it');
+    assert.ok(Math.abs(k.scale! - 0.85) < 1e-9 || k.scale! < 0.85, `smaller: ${k.scale}`);
+  }
+  assert.deepEqual(covers([...now.values()]), []);
+});
+
+test('closed, it takes the whole branch in, and remembers what was open there', () => {
+  const { all, stands } = open();
+  all.openTo('s|Job', 's|a', 1);
+  all.toggle('s|Job', 's|a1');
+  const both = [...stands().keys()].sort();
+  assert.equal(both.length, 12);
+  const look = () => [...stands()].map(([id, l]) => [id, l.x, l.y, l.d, l.scale ?? 1].map((v) => (typeof v === 'number' ? v.toFixed(6) : v)).join()).sort().join(' ');
+  const at = look();
+  all.toggle('s|Job', 's|a');
+  assert.equal(stands().size, 3);
+  all.toggle('s|Job', 's|a');
+  assert.deepEqual([...stands().keys()].sort(), both);
+  assert.equal(look(), at, 'at the same places');
+  all.arrived(['home']);
+  all.arrived(['home', 's|', 's|Job']);
+  assert.equal(look(), at, 'and so when one comes back');
+  all.openTo('s|Job', 's|a', 0);
+  all.toggle('s|Job', 's|a');
+  assert.equal(stands().size, 9, 'Close all closed what was inside too');
+});
+
+test('so many levels at once; the branch goes with what holds it; a hidden one is counted', () => {
+  const { all, stands } = open();
+  assert.deepEqual(all.branch('s|Job', 's|a'), [6, 12]);
+  all.openTo('s|Job', 's|a', 2);
+  const now = stands();
+  assert.deepEqual(covers([...now.values()]), []);
+  const shown = now.size + (all.kids('s|Job', 's|a1')?.more ?? 0) + (all.kids('s|Job', 's|a2')?.more ?? 0);
+  assert.ok(shown >= 15, `${now.size} stand, all are counted: ${shown}`);
+  const b = now.get('s|b')!;
+  const a = now.get('s|a')!;
+  all.move('s|Job', 's|a', [a.x, a.y - 0.03]);
+  const then = stands();
+  assert.deepEqual([then.get('s|b')!.x, then.get('s|b')!.y], [b.x, b.y]);
+  assert.ok(Math.abs(then.get('s|a1')!.y - now.get('s|a1')!.y - (then.get('s|a')!.y - a.y)) < 1e-4, `${then.get('s|a1')!.y - now.get('s|a1')!.y} ${then.get('s|a')!.y - a.y}`);
+  assert.equal(then.size, now.size);
+});
+
+test('where there is no room it stays closed and says so; asked for, the others make way, but not what somebody placed', () => {
+  const { all, stands } = open();
+  let said: [string, number] | undefined;
+  let room: (() => void) | undefined;
+  all.onFull = (id, n, r) => ((said = [id, n]), (room = r));
+  // In the middle of the lower half, so that nothing has room under it.
+  const c = stands().get('s|c')!;
+  all.move('s|Job', 's|c', [0, WIDE.h / 2 - 0.05]);
+  void c;
+  all.move('s|Job', 's|a', [0, 0.08]);
+  const before = stands();
+  all.openTo('s|Job', 's|a', 2);
+  if (!said) assert.fail(`it had room: ${stands().size}`);
+  assert.deepEqual([...stands()].filter(([id]) => before.has(id)), [...before], 'nobody moved for it');
+  assert.ok(room);
+  room!();
+  const now = stands();
+  assert.deepEqual([now.size, covers([...now.values()])], [15, []]);
+  for (const id of ['s|a', 's|c']) assert.ok(Math.hypot(now.get(id)!.x - before.get(id)!.x, now.get(id)!.y - before.get(id)!.y) < 0.12, `${id} was placed by a person`);
+  all.untidy('s|Job');
+  for (const [id, l] of before) assert.ok(Math.hypot(stands().get(id)!.x - l.x, stands().get(id)!.y - l.y) < 1e-4, `${id} is back`);
+});

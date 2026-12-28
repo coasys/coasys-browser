@@ -108,7 +108,7 @@ export class Offers {
   /** The shape a relation leads to, `undefined` for any, `null` for one that is not in the space. */
   private target(p: PropertyShape): Shape | null | undefined {
     if (!p.target_class_name && !p.class) return undefined;
-    return [...this.shapes.values()].find((s) => s.name === p.target_class_name || s.cls === p.class || s.uri === p.class) ?? null;
+    return [...this.shapes.values()].find((s) => s.name === p.target_class_name || (p.class && (s.cls === p.class || s.uri === p.class))) ?? null;
   }
   tie(name: string): Tie | undefined {
     for (const list of this.ties.values()) for (const t of list) if (t.name === name) return t;

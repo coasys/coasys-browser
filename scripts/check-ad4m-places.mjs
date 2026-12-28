@@ -71,7 +71,8 @@ await a.shot('07-back');
 await a.page.evaluate(() => window.browser.panel.open || document.querySelector('.bar [data-about]').click());
 await a.settle(400);
 ok('without a shape for it, places are only for me, and that is said', /kept on this device/.test(await a.page.locator('.about').innerText()), await a.page.locator('.about').innerText());
-await a.page.evaluate(() => window.browser.panel.toggle(false));
+// Both windows have the same room from here on: then a place that is free in one is free in the other.
+await a.page.locator('.bar [data-about]').click();
 const task = (n) => `${C}|${enc(`hall://${n}`)}`;
 await a.go(`${C}|`);
 await a.settle(600);

@@ -83,11 +83,12 @@ ok('the panel is shut at first', await page.locator('.dock').isHidden());
 await p.go('hall|');
 await page.locator('.bar [data-talk]').click();
 await p.settle(400);
-ok('Talk opens in it, and the things keep clear of it', (await page.locator('.dock .side').isVisible()) && (await page.evaluate(() => { const x = document.querySelector('.dock').getBoundingClientRect().x; return [...document.querySelectorAll('.frame.near .disc')].every((d) => d.getBoundingClientRect().right <= x); })));
-await page.locator('.dock [data-tab=about]').click();
+ok('Talk opens in it, and the things keep clear of it', (await page.locator('.west .side').isVisible()) && (await page.evaluate(() => { const x = document.querySelector('.west').getBoundingClientRect().right; return [...document.querySelectorAll('.frame.near .disc')].every((d) => d.getBoundingClientRect().x >= x); })));
+await page.locator('.bar [data-about]').click();
 await p.settle(400);
-ok('About is beside it, in the same panel', (await page.locator('.about').isVisible()) && !(await page.locator('.side .panel').isVisible()));
-await page.locator('.dock .x').click();
+ok('About is at the other side, and both can be there', (await page.locator('.dock .about').isVisible()) && (await page.locator('.side .panel').isVisible()));
+await page.locator('.dock > .x').click();
+await page.locator('.west .x').click();
 await p.settle(400);
 
 // ---- a choice of the look ----
@@ -186,7 +187,7 @@ await m.page.locator('.side we-input input').fill('Is anybody there?');
 await m.page.locator('.side we-button').last().tap();
 ok('phone: one can read and talk', await m.until(() => document.querySelector('.side [data-lines]')?.innerText.includes('Is anybody there?')));
 await m.shot('talk');
-await m.page.locator('.dock .x').tap();
+await m.page.locator('.west .x').tap();
 await m.settle(300);
 await m.page.locator('.tray .kinds button').first().tap();
 await m.page.locator('.tray .asking textarea').fill('From the phone');

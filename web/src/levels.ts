@@ -716,6 +716,8 @@ export class Levels {
   board(id: string): Board {
     let b = this.boards.get(id);
     if (!b) this.boards.set(id, (b = new Board(() => this.sections(id), (groups) => new ByTime(this.lens, split(id).source, groups))));
+    // Asked for before anything of the place had come: then it looks again.
+    else if (!b.kinds.length) b.again();
     return b;
   }
   /** Another one of the same level, with its own filter and its own folds: for the outline. */
@@ -723,6 +725,7 @@ export class Levels {
   boardOf(id: string): Board {
     let b = this.outlines.get(id);
     if (!b) this.outlines.set(id, (b = new Board(() => this.sections(id), (groups) => new ByTime(this.lens, split(id).source, groups))));
+    else if (!b.kinds.length) b.again();
     return b;
   }
   /** What hangs on a thing of a level, by its name on it: shown there or not. */

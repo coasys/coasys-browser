@@ -1549,7 +1549,8 @@ export class Plane {
   };
 
   /** What the host drew into a circle to be used: an editor, the actions on the rim. */
-  private inHands = (e: Event): boolean => e.target instanceof Element && Boolean(e.target.closest('.edit, .over, .turn, .kids, .landed button, .tie-dot, [data-tie]'));
+  // By the way the press came: what was pressed may be gone from its box by now, and then it says no longer where it was.
+  private inHands = (e: Event): boolean => e.composedPath().some((n) => n instanceof Element && n.matches('.edit, .over, .turn, .kids, .landed button, .tie-dot, [data-tie]'));
 
   private onPress = (e: MouseEvent): void => {
     if (this.moving || this.panned || this.inHands(e)) return;

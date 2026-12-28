@@ -257,6 +257,16 @@ VIEW
         THEN
           we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "danger-text" ), PROP ( NAME data-note, VALUE true ), TEXT <call/note> )
       IF
+        TEST ( EXPR "call.relay" )
+        THEN
+          we:button
+            PROP ( NAME size, VALUE "sm" )
+            PROP ( NAME variant, VALUE "soft" )
+            PROP ( NAME data-do, VALUE "relay" )
+            ON ( EVENT click )
+              DO ( CALL ( PROFILE call, NAME relay ) )
+            TEXT <call/relay>
+      IF
         TEST ( EXPR "call.broken" )
         THEN
           we:button

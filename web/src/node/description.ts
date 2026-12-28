@@ -87,6 +87,8 @@ export interface NounMeta {
   /** The call that lists them, or answers the one there is. With `by` it is the one whose guard counts, and `own.ts` reads. */
   read: string;
   by?: string;
+  /** What of the browser it is good for, `calls`: there one is shown the way to it. */
+  helps?: string;
   /** Somebody waits for an answer: the browser says so wherever one is. */
   urgent?: string;
   /** There is one, not a list. */

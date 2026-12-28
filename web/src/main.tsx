@@ -187,7 +187,7 @@ const tabs = el('div', 'tabs');
 left.append(tabs);
 document.body.append(saying, dock, left);
 
-const alone: MediaSession = { others: () => [], changed: () => {}, send: async () => {}, say: () => {}, over: () => '', leave: () => Promise.resolve() };
+const alone: MediaSession = { relay: false, others: () => [], changed: () => {}, send: async () => {}, say: () => {}, over: () => '', leave: () => Promise.resolve() };
 const media: Media = (source, room, carries, own) => (carries.includes('self') ? Promise.resolve(alone) : (carrier?.media(source, room, carries, own) ?? Promise.reject(new Error('nothing here carries a call'))));
 let others: Others | undefined;
 const ears = { hears: () => carrier?.hears() ?? Promise.resolve({ why: 'No node is connected.' }), transcribe: (...a: Parameters<Ad4mSpaces['transcribe']>) => carrier!.transcribe(...a) };
@@ -200,6 +200,14 @@ const called = new Calls(media, ears, () => {
   if (!plane.moving) plane.settle();
 }, (why) => (say(why), tell()), {
   setup: () => void plane.go([world.root, world.node]),
+  // The node says which of its things helps a call. Who may not change it is not sent there.
+  relay: () => {
+    const at = shown === world && world.node ? split(world.node).source : '';
+    const thing = (at ? openAt(at, '') : null)?.[3].find((g) => textOf(g, 'HELPS') === 'calls');
+    if (!thing) return undefined;
+    const name = textOf(thing, 'NAME')!;
+    return (part(openAt(at, name) ?? thing, 'CAN')?.[3] ?? []).some((a) => a[0] === 'ACTION') ? () => void toThing(name) : undefined;
+  },
   to: (source, address) => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(address)}`)),
 });
 calls = called;
@@ -340,6 +348,7 @@ hands.onPick = (id) => {
   tell();
   if (!id) plane.unveil();
 };
+for (const kind of ['keydown', 'pointerdown']) addEventListener(kind, (e) => { if (!(e instanceof KeyboardEvent && e.key === 'Escape')) hands.since(); }, true);
 // One thing after the other: what lies over the canvas, then what is chosen, then the level.
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || document.querySelector('dialog[open], :popover-open') || (e.target instanceof Element && e.target.closest('.edit'))) return;
@@ -428,6 +437,16 @@ const urgent = el('div', 'urgent');
 urgent.setAttribute('role', 'status');
 urgent.hidden = true;
 sayings.append(urgent);
+/** The page of one thing of the node. */
+async function toThing(name: string): Promise<void> {
+  if (plane.current !== world.node) await plane.go([world.root, world.node]);
+  // Its page is drawn a moment after one is there.
+  for (let i = 0; i < 40 && !document.querySelector('.frame.current .sheet nav button[data-go]'); i++) await new Promise((r) => setTimeout(r, 50));
+  const row = () => document.querySelector<HTMLButtonElement>(`.frame.current .sheet nav button[data-go$="|${name}"]`);
+  // On a page of its own in the list the others are one step back.
+  if (!row()) document.querySelector<HTMLButtonElement>('.frame.current .sheet nav button')?.click();
+  row()?.click();
+}
 const attend = (): void => {
   const [w] = shown === world && !guide?.open ? world.waits() : [];
   urgent.hidden = !w || Boolean(document.querySelector(`.frame.current .sheet nav button[data-go$="|${w.name}"][aria-current]`));
@@ -437,11 +456,7 @@ const attend = (): void => {
   go.type = 'button';
   go.onclick = async () => {
     urgent.dataset.for = '';
-    if (plane.current !== world.node) await plane.go([world.root, world.node]);
-    const row = () => document.querySelector<HTMLButtonElement>(`.frame.current .sheet nav button[data-go$="|${w.name}"]`);
-    // On a page of its own in the list the others are one step back.
-    if (!row()) document.querySelector<HTMLButtonElement>('.frame.current .sheet nav button')?.click();
-    row()?.click();
+    await toThing(w.name);
     attend();
   };
   urgent.replaceChildren(el('span', '', w.say), go);

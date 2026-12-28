@@ -50,3 +50,7 @@
 .call figure:fullscreen { border-radius: 0; background: #000; }
 .call figure:fullscreen video { object-fit: contain; }
 .call[data-size='small'] :is([data-do='mic'], [data-do='camera'], [data-do='screen']) we-text { display: none !important; }
+/* Beside the window of a call there is room for one of them. */
+:root:has(.call[data-size='middle']:not([hidden])) .hello { margin-left: 196px; max-width: calc(100vw - var(--west, 0px) - var(--east, 0px) - 420px); }
+:root:has(.call[data-size='middle']:not([hidden])):has(.hello:not([hidden])) .horizon b { display: none; }
+@media (max-width: 1500px) { :root:has(.call[data-size='middle']:not([hidden])) .hints { display: none; } }

@@ -1557,8 +1557,10 @@
      "hand": [
       "section",
       "secret",
-      "label"
-     ]
+      "label",
+      "hide"
+     ],
+     "hide": true
     },
     "sfu_public_addr": {
      "type": "string",
@@ -1660,6 +1662,136 @@
       "oneOf",
       "section",
       "restart"
+     ]
+    }
+   }
+  },
+  "Relay": {
+   "label": "Relay for calls",
+   "one_label": "relay",
+   "whatFor": "A server that passes on sound and picture when two networks let nothing through directly. Calls go without one as long as they can",
+   "section": "This node",
+   "read": "runtime.config",
+   "by": "relays",
+   "helps": "calls",
+   "id": "id",
+   "title": "address",
+   "lazy": true,
+   "live": [
+    "config-changed"
+   ],
+   "make": {
+    "add": {
+     "method": "runtime.setConfig",
+     "by": "addRelay",
+     "label": "Add a relay",
+     "kind": "create",
+     "guard": "secret",
+     "secret": [
+      "password"
+     ],
+     "params": [
+      {
+       "name": "address",
+       "type": "string",
+       "label": "Address",
+       "whatFor": "Like turn.example.org, with :3478 behind it when it has another door"
+      },
+      {
+       "name": "name",
+       "type": "string",
+       "label": "Name",
+       "optional": true,
+       "whatFor": "Empty when you were given a password only: the node then makes a name for each person"
+      },
+      {
+       "name": "password",
+       "type": "string",
+       "label": "Password",
+       "secret": true,
+       "whatFor": "The node keeps it on this computer. It is not shown again"
+      }
+     ]
+    }
+   },
+   "item": {
+    "try": {
+     "method": "runtime.config",
+     "by": "tryRelay",
+     "label": "Try the relay",
+     "kind": "start",
+     "guard": "own",
+     "params": []
+    },
+    "again": {
+     "method": "runtime.restart",
+     "label": "Start the node again",
+     "kind": "start",
+     "guard": "rights",
+     "same": [],
+     "needs": {
+      "field": "_waits",
+      "why": "nothing waits for that"
+     },
+     "confirm": "Start the node again, so that the relay counts? It is away for some seconds, and a call that is on ends."
+    },
+    "remove": {
+     "method": "runtime.setConfig",
+     "by": "removeRelay",
+     "label": "Remove",
+     "kind": "delete",
+     "guard": "rights",
+     "params": [],
+     "confirm": "Remove the relay “{title}”? Its password is forgotten too."
+    }
+   },
+   "fields": {
+    "id": {
+     "type": "string",
+     "hide": true,
+     "hand": [
+      "hide",
+      "type"
+     ]
+    },
+    "address": {
+     "type": "string",
+     "label": "address",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "name": {
+     "type": "string",
+     "label": "name",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "password": {
+     "type": "string",
+     "label": "password",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "for": {
+     "type": "string",
+     "label": "what is done with it",
+     "hand": [
+      "label",
+      "type"
+     ]
+    },
+    "counts": {
+     "type": "string",
+     "label": "counts for calls",
+     "hand": [
+      "label",
+      "type"
      ]
     }
    }

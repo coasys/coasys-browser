@@ -110,12 +110,25 @@ export class MapView {
     host.addEventListener('pointermove', this.move);
     host.addEventListener('pointerleave', () => { this.hover = -1; this.tip.hidden = true; });
     addEventListener('keydown', this.key);
-    const fresh = () => { this.colours = undefined; this.soon(); };
+    const fresh = () => { this.colours = undefined; this.places.recolour(); this.soon(); };
     new MutationObserver(fresh).observe(document.documentElement, { attributes: true });
+    // A space may theme the window: that stands on the page and not on the document.
+    new MutationObserver(fresh).observe(document.getElementById('app')!, { attributes: true, attributeFilter: ['style', 'data-themed'] });
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', fresh);
     void document.fonts?.ready.then(fresh);
   }
   private again = (): void => this.soon();
+  /** The place one is in, when its view is open over the map; and that it was opened or closed. */
+  get opened(): string | undefined {
+    return this.places.opened;
+  }
+  onOpen?: () => void;
+  private had?: string;
+  private heed(): void {
+    if (this.opened === this.had) return;
+    this.had = this.opened;
+    this.onOpen?.();
+  }
   /** Something else is chosen, or filtered: once, with the next picture. */
   soon(): void {
     this.due ||= requestAnimationFrame(() => { this.due = 0; this.draw(); });
@@ -218,6 +231,7 @@ export class MapView {
       if (this.level) this.canvas.classList.add('gone'), (this.level = undefined), this.clear();
       // The map can be gone for a moment while it is read once more: what somebody writes in stays.
       if (!this.places.stays(this.plane.current) || ['list', 'raw'].includes(this.world.modeOf(this.plane.current))) this.places.clear(); // SEAM(map-m3)
+      this.heed();
       this.cover(false);
       this.people.follow(false); // SEAM(map-m4)
       return;
@@ -337,6 +351,7 @@ export class MapView {
     this.people.follow(true); // SEAM(map-m4)
     // SEAM(map-m3)
     this.places.look({ key: m, n, moving: this.plane.moving, held: this.plane.current, frame: { w: this.w, h: this.h, top: this.head }, read: (i, s) => { const t = m.things[i]!; s.id = t.id; s.x = sx[i]!; s.y = sy[i]!; s.r = sr[i]!; s.cx = ex[i]!; s.cy = ey[i]!; s.reach = er[i]!; s.seen = al[i]!; } });
+    this.heed();
     this.took.push(performance.now() - t0);
     if (this.took.length > 600) this.took.shift();
   }

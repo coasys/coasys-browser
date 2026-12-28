@@ -30,7 +30,11 @@ export function counter() {
 export async function choose(page, name) {
   const row = (n) => page.locator(`.frame.current .sheet nav button[data-go$="|${n}"]`).first();
   if (!(await row(name).count())) await row('').click(), await page.waitForTimeout(150);
-  if (!(await row(name).count())) await row('Host').click(), await page.waitForTimeout(150);
+  if (await row(name).count()) return void (await row(name).click());
+  // A noun an area holds: its row leads there.
+  const area = page.locator(`.frame.current .sheet nav button[data-holds~="${name}"]`).first();
+  if (await area.count()) return void (await area.click());
+  await row('Host').click(), await page.waitForTimeout(150);
   await row(name).click();
 }
 export const poll = async (f, ms = 6000) => { for (const t = Date.now(); Date.now() - t < ms; ) { if (await f()) return true; await new Promise((r) => setTimeout(r, 60)); } return false; };

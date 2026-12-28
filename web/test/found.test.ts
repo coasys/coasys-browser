@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Found, type Mark, saidOf, scopeOf, SLOW, type Triple, watchOf } from '../src/ad4m/found';
+import { Found, ownKind, type Mark, saidOf, scopeOf, SLOW, type Triple, watchOf } from '../src/ad4m/found';
 import { talkForm } from '../src/ad4m/we';
 import { settle } from './executor';
 
@@ -68,4 +68,9 @@ test('a space with shapes of its own says what a call is and what a line of it, 
   const q = scopeOf('c://1', talkForm(we)!);
   assert.match(q, /\{ <c:\/\/1> <ad4m:\/\/has_child> \?m \. \}\n {2}UNION/);
   assert.match(q, /FILTER\(\?source IN \("spoken", "typed", "corrected"\)\)/);
+});
+test('a suggestion is of the kind it will be, and not of the kind that says that it is one', () => {
+  const [mark, task] = [{ name: 'InterpretationOverlay', cls: 'ad4m://InterpretationOverlay' }, { name: 'TaskBlock', cls: 'we://TaskBlock' }];
+  for (const known of [[mark, task], [task, mark]]) assert.equal(ownKind(known, ['TaskBlock', 'InterpretationOverlay']), task);
+  assert.equal(ownKind([mark, task], undefined), undefined);
 });

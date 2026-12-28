@@ -5,7 +5,8 @@
  *
  *   AD4M_WORLD=… PORT=4179 node scripts/check-inside.mjs [folder for pictures]
  */
-import { readFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, openSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { Ad4mClient, counter, launch, person, poll, sourceOf } from './lib.mjs';
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
@@ -36,6 +37,22 @@ async function place(what, kit) {
   let shapes = [];
   await poll(async () => (shapes = await space.shapes()).length > 5, 30000);
   return { space, at: sourceOf(world.mira, space.uuid), shapes };
+}
+/** Both nodes end and start again, with what is on their disks. */
+async function startAgain() {
+  for (const [name, who] of [['one', 'mira'], ['two', 'yuki']]) {
+    const { bin, args, env, log } = world.starts[name];
+    const port = args[args.indexOf('--port') + 1];
+    const pid = Number(execFileSync('ss', ['-ltnpH', `sport = :${port}`], { encoding: 'utf8' }).match(/pid=(\d+)/)?.[1] ?? readdirSync('/proc').find((p) => { try { const c = readFileSync(`/proc/${p}/cmdline`, 'utf8').split('\0'); return c[0] === bin && c.includes(port); } catch { return false; } }));
+    process.kill(pid, 'SIGTERM');
+    if (!(await poll(() => !existsSync(`/proc/${pid}`), 40000))) throw new Error(`${name} did not end`);
+    const out = openSync(log, 'a');
+    spawn(bin, args, { cwd: process.env.AD4M_WORLD, env, stdio: ['ignore', out, out], detached: true }).unref();
+    const at = new Ad4mClient(world[who].url, world[who].admin);
+    ok(`the node of ${who} runs again, as another process`, await poll(() => fetch(world[who].url).then(() => true, () => false), 90000));
+    await at.agent.unlock('throwaway', true).catch(() => {});
+    await poll(async () => (await at.perspective.all()).length > 0, 60000);
+  }
 }
 /**
  * Three are suggested as a node writes them down: a record, that it was found in the call, and the word that nobody has decided.
@@ -83,6 +100,11 @@ async function undecided(what, space, at, call, form, withOther = false) {
   // Nothing that was remembered here helps or misleads.
   for (const one of both) { await one[0].page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('arrange:')) localStorage.removeItem(k); }); await again(one); }
   await right('after a new start');
+  if (second && world.starts) {
+    await startAgain();
+    for (const one of both) await again(one);
+    await right('after both nodes started again');
+  }
   for (const [i, one] of both.entries()) { await inCall(one); ok(`${what}: the open one is in the call still, and the skipped one nowhere, for the ${i ? 'second' : 'first'}`, await poll(async () => { const all = await seen(one[0]); return all.some((c) => c.name === titles[2] && c.suggested) && !all.some((c) => c.name === titles[1]); }, 15000), await seen(one[0])); }
   if (!second) return;
   ok(`${what}: no mistakes on the page of the second`, !second.errors.length, second.errors);

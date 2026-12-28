@@ -13,8 +13,8 @@ export interface Air {
   changed(): void;
   now?(): number;
 }
-/** `path`: the addresses from the space inwards. `call`: the one they are in, and where it is. */
-export interface Where { path: string[]; call?: { id: string; at: string; note?: string; /** By which way their sound goes: `relay` of a node, or `mesh`, from person to person. */ how?: string; /** The number of the choice that is about. */ turn?: number }; }
+/** `path`: the addresses from the space inwards. `on`: the thing there they look at. `hidden`: they are in the call, and where they look is not said. `call`: the one they are in, and where it is. */
+export interface Where { path: string[]; on?: string; hidden?: boolean; call?: { id: string; at: string; note?: string; /** By which way their sound goes: `relay` of a node, or `mesh`, from person to person. */ how?: string; /** The number of the choice that is about. */ turn?: number }; }
 export interface Point { on: string; x: number; y: number }
 export interface Seen extends Where { did: string; device: string; point?: Point }
 
@@ -64,7 +64,7 @@ export class Around {
   private say(ask = false): Promise<unknown> {
     const { mine } = this;
     if (ask) this.asked = true;
-    return this.send(WHERE, mine ? { p: mine.path.slice(0, DEEP), ...(mine.call ? { c: [mine.call.id, mine.call.at, mine.call.note ?? '', mine.call.how ?? '', mine.call.turn ?? 0] } : {}), ...(ask ? { ask: true } : {}) } : { bye: true });
+    return this.send(WHERE, mine ? { p: mine.path.slice(0, DEEP), ...(mine.on ? { l: mine.on } : {}), ...(mine.hidden ? { h: true } : {}), ...(mine.call ? { c: [mine.call.id, mine.call.at, mine.call.note ?? '', mine.call.how ?? '', mine.call.turn ?? 0] } : {}), ...(ask ? { ask: true } : {}) } : { bye: true });
   }
   /** Who is here is to say so. */
   ask(): Promise<unknown> {
@@ -103,10 +103,11 @@ export class Around {
       if (!Array.isArray(said.p) || !said.p.every(text)) continue;
       if (!had && this.seen.size >= MOST) continue;
       const [id, at, note, how, turn] = Array.isArray(said.c) ? said.c : [];
-      const next = { did: author, device: source, path: said.p.slice(0, DEEP) as string[], ...(text(id) && text(at) ? { call: { id, at, ...(text(note) && note ? { note } : {}), ...(how === 'relay' || how === 'mesh' ? { how } : {}), ...(Number.isSafeInteger(turn) && (turn as number) > 0 && (turn as number) < 1e6 ? { turn: turn as number } : {}) } } : {}), at: now, n: said.n, point: had?.point, pointAt: had?.pointAt ?? 0, pointN: had?.pointN ?? 0 };
-      const same = had && JSON.stringify([had.path, had.call]) === JSON.stringify([next.path, next.call]);
+      const next = { did: author, device: source, path: said.p.slice(0, DEEP) as string[], ...(text(said.l) && said.l ? { on: said.l } : {}), ...(said.h === true ? { hidden: true } : {}), ...(text(id) && text(at) ? { call: { id, at, ...(text(note) && note ? { note } : {}), ...(how === 'relay' || how === 'mesh' ? { how } : {}), ...(Number.isSafeInteger(turn) && (turn as number) > 0 && (turn as number) < 1e6 ? { turn: turn as number } : {}) } } : {}), at: now, n: said.n, point: had?.point, pointAt: had?.pointAt ?? 0, pointN: had?.pointN ?? 0 };
+      const there = had && JSON.stringify([had.path, had.call]) === JSON.stringify([next.path, next.call]);
+      const same = there && had.on === next.on && had.hidden === next.hidden;
       // Who went elsewhere points at nothing here.
-      if (!same) next.point = undefined;
+      if (!there) next.point = undefined;
       if (had?.call && had.call.id !== next.call?.id) this.out.set(`${author} ${had.call.id}`, now);
       if (next.call) this.out.delete(`${author} ${next.call.id}`);
       if (this.out.size > MOST) this.out.delete(this.out.keys().next().value!);
@@ -132,7 +133,7 @@ export class Around {
   left = (id: string, did?: string): boolean => (did ? this.out.has(`${did} ${id}`) : [...this.out.keys()].some((k) => k.endsWith(` ${id}`)));
 
   /** Everybody else, and my other devices. */
-  list = (): Seen[] => [...this.seen.values()].map(({ did, device, path, call, point }) => ({ did, device, path, ...(call ? { call } : {}), ...(point ? { point } : {}) }));
+  list = (): Seen[] => [...this.seen.values()].map(({ did, device, path, on, hidden, call, point }) => ({ did, device, path, ...(on ? { on } : {}), ...(hidden ? { hidden } : {}), ...(call ? { call } : {}), ...(point ? { point } : {}) }));
   get where(): Where | undefined {
     return this.mine;
   }

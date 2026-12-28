@@ -1076,7 +1076,7 @@ export class Ad4mSpace implements PageSource {
     else {
       tree[3].push(this.offersAround());
       for (const s of this.around.list()) {
-        tree[3].push(['WHO', s.did, true, [n('DEVICE', s.device), n('PATH', null, ...s.path.map((a) => n('VALUE', a))),
+        tree[3].push(['WHO', s.did, true, [n('DEVICE', s.device), n('PATH', null, ...s.path.map((a) => n('VALUE', a))), ...(s.on ? [n('ON', s.on)] : []), ...(s.hidden ? [n('HIDDEN', true)] : []),
           ...(s.call ? [n('CALL', s.call.id, n('AT', s.call.at), ...(s.call.note ? [n('NOTE', s.call.note)] : []), ...(s.call.how ? [n('HOW', s.call.how)] : []), ...(s.call.turn ? [n('TURN', s.call.turn)] : []))] : []), ...(s.point ? [n('POINT', s.point.on, n('X', s.point.x), n('Y', s.point.y))] : [])]]);
       }
     }
@@ -1088,7 +1088,7 @@ export class Ad4mSpace implements PageSource {
     const given = new Map((what[3][2]?.[3][0]?.[3] ?? []).map((e) => [String(e[3][0][1]), e[3][1]?.[0] === 'LIST' ? e[3][1][3].map((v) => String(v[1])) : e[3][1]?.[1]]));
     const name = what[3][1]?.[1];
     const call = given.get('call');
-    if (name === 'be') void this.around.be({ path: (given.get('path') as string[]) ?? [], ...(call ? { call: { id: String(call), at: String(given.get('at') ?? ''), ...(given.get('note') ? { note: String(given.get('note')) } : {}), ...(given.get('how') ? { how: String(given.get('how')) } : {}), ...(given.get('turn') ? { turn: Number(given.get('turn')) } : {}) } } : {}) });
+    if (name === 'be') void this.around.be({ path: (given.get('path') as string[]) ?? [], ...(given.get('on') ? { on: String(given.get('on')) } : {}), ...(given.get('hidden') ? { hidden: true } : {}), ...(call ? { call: { id: String(call), at: String(given.get('at') ?? ''), ...(given.get('note') ? { note: String(given.get('note')) } : {}), ...(given.get('how') ? { how: String(given.get('how')) } : {}), ...(given.get('turn') ? { turn: Number(given.get('turn')) } : {}) } } : {}) });
     else if (name === 'point') void this.around.point(given.get('on') === undefined ? undefined : { on: String(given.get('on')), x: Number(given.get('x')), y: Number(given.get('y')) });
     else if (name === 'leave') void this.around.be(undefined);
     else return refusal('not-found', `${String(name)}: not an action of who is here`);

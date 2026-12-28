@@ -33,6 +33,9 @@ export class MapWho {
   private drawn = new Map<string, { x: number; y: number }>();
   private flying = false;
 
+  /** Who is shown another way. */
+  skips: (did: string) => boolean = () => false;
+
   constructor(host: HTMLElement, private plane: Plane, private world: Levels, private spot: (address: string) => { x: number; y: number; r: number; corner?: { x: number; y: number } } | undefined, /** Somebody came, moved or went. */ private moved: () => void = () => {}) {
     this.layer.hidden = true;
     const go = (by: -1 | 1, label: string) => {
@@ -93,7 +96,7 @@ export class MapWho {
   }
   private paint(): void {
     const here = this.here();
-    const groups = gathered(this.people, here, (address) => Boolean(this.spot(address)));
+    const groups = gathered(this.people.filter((p) => !this.skips(p.did)), here, (address) => Boolean(this.spot(address)));
     const keep = new Set<string>();
     const keptMore = new Set<string>();
     let moving = false;

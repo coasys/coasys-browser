@@ -4,7 +4,7 @@
  *
  *   PORT=… node scripts/check-small.mjs [folder for pictures]
  */
-import { counter, covered, launch, person } from './lib.mjs';
+import { counter, covered, inCall, launch, person } from './lib.mjs';
 const { ok, end } = counter();
 const browser = await launch();
 const kind = (name, more = '') => `    SHAPE\n      NAME ${name}\n      LABEL "${name.toLowerCase()}"\n${more}      PROPERTY ( NAME title, TYPE string, REQUIRED )\n      PROPERTY ( NAME note, TYPE string )\n`;
@@ -72,11 +72,11 @@ for (const [width, height] of [[1280, 720], [1440, 900]]) {
   const row = () => page.evaluate(() => ({ high: document.querySelector('.call').getBoundingClientRect().height, lines: [...document.querySelectorAll('.call [data-line]')].filter((e) => e.getClientRects().length).length }));
   const small = await row();
   ok(`${name}: a long transcript makes the row of the call no higher, and nothing lies under it`, small.high <= 66 && small.lines === 0 && !(await covered(page)).length, [small, await covered(page)]);
-  await page.locator('.call [data-do=more]').click();
+  await inCall(page, 'said');
   const more = await row();
   ok(`${name}: opened it has the last two lines and no more`, more.lines === 2 && more.high < height * 0.5, more);
   await p.shot('call-more');
-  await page.locator('.call [data-do=more]').click();
+  await inCall(page, 'said');
   await page.locator('.call [data-leave]').click();
   ok(`${name}: no errors`, !p.errors.length, p.errors);
   await page.context().close();

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { actOn } from '../src/node/hostAct.ts';
+import { buildHostPicture } from '../src/hostPicture.ts';
 
 type Tree = [string, string | number | boolean | null, boolean, Tree[]];
 const leaf = (symbol: string, value: Tree[1] = null): Tree => [symbol, value, false, []];
@@ -32,4 +33,29 @@ test('add public address keeps this computer’s own addresses and refuses an em
   const empty = actOn(call, emit('setAddress', { address: '  ' }));
   assert.equal(empty[0], 'REFUSAL');
   assert.equal(sent.filter((row) => row.type === 'runtime.setConfig').length, before);
+});
+
+test('a real Unyt balance of 1020 HF is shown, and history follows tx_type and the sign', async () => {
+  const row = await buildHostPicture(async (type) => {
+    if (type === 'runtime.unytWalletBalance') return { balance: { '0': 1020 } };
+    if (type === 'runtime.unytWalletHistory') return [
+      { id: 'a', tx_type: 'Accept', amount: { '0': 1000 }, counterparty: 'ada@example.com', timestamp: Date.parse('2026-12-14T18:05:00Z') * 1000, history: [{ id: 'p', tx_type: 'Proposal', amount: { '0': 1000 } }] },
+      { id: 'b', tx_type: 'Accept', amount: { '0': '-0.5' }, counterparty: 'did:pay', timestamp: Date.parse('2026-12-13T10:15:00Z') * 1000, history: [{ id: 'q', tx_type: 'Proposal', amount: { '0': '-0.5' } }] },
+      { id: 'q', tx_type: 'Proposal', amount: { '0': '-0.5' }, counterparty: 'did:pay', timestamp: Date.parse('2026-12-13T10:14:00Z') * 1000, history: [] },
+      { id: 'c', tx_type: 'Proposal', amount: { '0': 20 }, counterparty: 'did:other', timestamp: Date.parse('2026-12-14T17:40:00Z') * 1000, history: [] },
+    ];
+    if (type === 'runtime.unytStatus') return { joined: true, ledger: { currency: 'HoloFuel', unit: 'HF' } };
+    if (type === 'user.currentSession') return { role: 'operator' };
+    if (type === 'user.multiUserEnabled') return true;
+    if (type === 'host.policy') return { signup: 'no_one' };
+    if (type === 'user.list') return [{ did: 'did:ada', email: 'ada@example.com', remainingCredits: '0.004', freeAccess: false, perspectiveCount: 1, lastSeen: null }];
+    return null;
+  });
+  assert.match(String(row.balance), /1,020\.00 HF/);
+  assert.match(String(row.inSummary), /1,000\.00 HF \(1\)/);
+  assert.match(String(row.outSummary), /0\.50 HF \(1\)/);
+  assert.equal(String(row.inSummary).includes('20'), false);
+  assert.equal((row.users as { credits: string; paid: string }[])[0]?.credits, '0.004');
+  assert.match(String((row.users as { paid: string }[])[0]?.paid), /1,000\.00 HF/);
+  assert.equal(row.who, 'Nobody new may join');
 });

@@ -201,7 +201,7 @@ const there = await poll(async () => (await two.client.perspective.all()).some((
 
 const dids = Object.fromEntries(await Promise.all([['mira', one.client], ['tomas', tomas], ['lev', lev], ['yuki', two.client]].map(async ([n, c]) => [n, (await c.agent.me()).did])));
 Object.assign(world, {
-  linkUrl, dids, garden, shed,
+  linkUrl, template: server.address, dids, garden, shed,
   mira: { url: one.url, admin: one.admin, token: await grant(one.client, WRITE), read: await grant(one.client, READ) },
   tomas: { url: one.url, admin: await login([may('*', ['*'])]), token: await login(WRITE) },
   lev: { url: one.url, ...levs },

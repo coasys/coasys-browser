@@ -91,6 +91,8 @@ export interface Reader {
   kinds(uuid: string): Promise<{ all: number; unchecked: number }>;
   /** What a shared space is called in its own data: nothing while that has not come, or when nobody wrote it. */
   spaceName(uuid: string, url: string): Promise<string | undefined>;
+  /** What its record says its look is worked out from: the same for everybody in it. */
+  spaceLook(uuid: string, url: string): Promise<string | undefined>;
   /** Links of a perspective that came or went. */
   watch(uuid: string, seen: (link: LinkSeen) => void): () => void;
   /** Changes may have been missed: the connection was lost and is back. */
@@ -123,12 +125,18 @@ export const SCHEME = 'neighbourhood://';
 /** What a joined space is called until its record is here, and one that has none. */
 export const NAMELESS = 'A space from a link';
 type Said = { data: { source: string; predicate?: string | null; target: string }; timestamp: string };
-/** What a space is called by that record. Records of other spaces can lie beside it; of two for this one the first counts. */
+const byTime = (a: Said, b: Said) => (a.timestamp < b.timestamp ? -1 : a.timestamp > b.timestamp ? 1 : 0);
+/** That record. Records of other spaces can lie beside it; of two for this one the first counts. */
+const ownIn = (links: Said[], url: string): string | undefined => links.filter((l) => l.data.predicate === SPACE.url && text(l.data.target).replace(SCHEME, '') === url.replace(SCHEME, '')).sort(byTime)[0]?.data.source;
+/** The uuid its maker's node gave it, which that record keeps. The first one said counts: a look does not change. */
+export function lookIn(links: Said[], url: string): string | undefined {
+  const own = ownIn(links, url);
+  return (own && links.filter((l) => l.data.predicate === SPACE.uuid && l.data.source === own).sort(byTime).map((l) => line(text(l.data.target), 80)).find(Boolean)) || undefined;
+}
+/** What a space is called by that record. */
 export function nameIn(links: Said[], url: string): string | undefined {
-  const id = url.replace(SCHEME, '');
-  const by = (a: Said, b: Said) => (a.timestamp < b.timestamp ? -1 : a.timestamp > b.timestamp ? 1 : 0);
-  const own = links.filter((l) => l.data.predicate === SPACE.url && text(l.data.target).replace(SCHEME, '') === id).sort(by)[0]?.data.source;
-  const names = links.filter((l) => l.data.predicate === SPACE.name && l.data.source === own).sort(by);
+  const own = ownIn(links, url);
+  const names = links.filter((l) => l.data.predicate === SPACE.name && l.data.source === own).sort(byTime);
   const name = own && names.length ? line(text(names.at(-1)!.data.target), 80) : '';
   return name.startsWith(SCHEME) ? undefined : name || undefined;
 }
@@ -231,6 +239,10 @@ export async function connect(url: string, token: string): Promise<Reader> {
     async spaceName(uuid, url) {
       const [urls, names] = await Promise.all([SPACE.url, SPACE.name].map((predicate) => ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate })) as unknown as Promise<Said[]>));
       return nameIn([...urls, ...names], url);
+    },
+    async spaceLook(uuid, url) {
+      const said = await Promise.all([SPACE.url, SPACE.uuid].map((predicate) => ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate })) as unknown as Promise<Said[]>));
+      return lookIn(said.flat(), url);
     },
     async flowStates(uuid) {
       const list = await ad4m.perspective.flowStates(uuid);

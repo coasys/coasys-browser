@@ -45,7 +45,8 @@ export class Ground {
     const t = space ? this.world.tree(space) : undefined;
     const cover = t ? textOf(t, 'COVER') : undefined;
     const hue = space ? this.world.label(space).hue : undefined;
-    const key = space ? `${space} ${hue} ${cover?.length ?? 0}` : '';
+    const from = space ? this.world.sameId(space) : '';
+    const key = space ? `${space} ${from} ${hue} ${cover?.length ?? 0}` : '';
     this.colour(hue === undefined ? 'sun' : tintOf(hue));
     const tint = this.tint;
     this.el.toggleAttribute('data-in-space', Boolean(space));
@@ -66,7 +67,7 @@ export class Ground {
           el.style.setProperty('--cover', `url(${JSON.stringify(cover)})`);
         } else {
           // Each has its rings at another place.
-          const h = hueOf(space);
+          const h = hueOf(from);
           el.style.setProperty('--gx', h % 2 ? `${h % 9}%` : `${100 - (h % 9)}%`);
           el.style.setProperty('--gy', h % 3 ? `${96 + (h % 12)}%` : `${-(h % 8)}%`);
         }

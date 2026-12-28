@@ -158,7 +158,7 @@ export class Ad4mSpace implements PageSource {
 
   constructor(private reader: Reader, public handle: Handle, private changed: () => void, private writer?: Writer, private renamed: () => void = () => {}) {
     // Another person's client may have written while this one was away.
-    this.offGap = reader.onGap(() => { if (this.unwatch) this.missed(); if (this.unwatchName) this.askName(); });
+    this.offGap = reader.onGap(() => { if (this.unwatch) this.missed(); if (this.unwatchName) this.askName(); if (this.unwatchLook) this.askLook(); });
   }
 
   /** The node of who joins calls a space by its address. Nobody reads that: it has the name its own record gives it, once that came. */
@@ -183,6 +183,36 @@ export class Ad4mSpace implements PageSource {
     }, () => this.askName());
   }
 
+  /**
+   * What its colour, its ground and its orb are worked out from: the same at everybody, as people say "the violet one". A uuid is
+   * another one at each node. So it is the uuid at who made it, which stands in the space's own record; that one keeps what they saw
+   * when they share it. A shared space without that record goes by its address.
+   */
+  private get look(): string {
+    const { uuid, sharedUrl, name } = this.handle;
+    if (!sharedUrl) return (this.begun = true), uuid;
+    if (!this.unwatchLook) {
+      this.unwatchLook = this.reader.watch(uuid, (l) => { if (!this.looks && (l.predicate === SPACE.uuid || l.predicate === SPACE.url)) this.lookTimer ||= setTimeout(() => ((this.lookTimer = 0), this.askLook()), TOGETHER); });
+      this.askLook();
+    }
+    return this.looks ?? (this.begun || (this.looks === undefined && !name.startsWith(SCHEME)) ? uuid : sharedUrl);
+  }
+  /** `null`: its record does not say. */
+  private looks?: string | null;
+  /** It was only mine while this page was open. */
+  private begun = false;
+  private unwatchLook?: () => void;
+  private lookTimer: ReturnType<typeof setTimeout> | 0 = 0;
+  private askLook(): void {
+    this.ask('look', async () => {
+      const before = this.look;
+      this.looks = (await this.reader.spaceLook(this.handle.uuid, this.handle.sharedUrl!)) ?? null;
+      if (this.look === before) return;
+      this.log.push({ address: '' });
+      this.renamed();
+    }, () => this.askLook());
+  }
+
   private get address(): string {
     return this.handle.sharedUrl ?? `ad4m://perspective/${this.handle.uuid}`;
   }
@@ -196,6 +226,8 @@ export class Ad4mSpace implements PageSource {
     this.unwatch?.();
     this.unwatchName?.();
     clearTimeout(this.nameTimer);
+    this.unwatchLook?.();
+    clearTimeout(this.lookTimer);
     this.offGap();
     clearTimeout(this.seen.timer);
     clearTimeout(this.telling);
@@ -621,7 +653,7 @@ export class Ad4mSpace implements PageSource {
   /** What it is, without its content. */
   private itself(): Tree {
     const { uuid, sharedUrl, state } = this.handle;
-    const tree = n(sharedUrl ? 'NEIGHBOURHOOD' : 'PERSPECTIVE', uuid, n('NAME', this.name), n('ADDRESS', this.address), n('ME', this.reader.me));
+    const tree = n(sharedUrl ? 'NEIGHBOURHOOD' : 'PERSPECTIVE', uuid, n('NAME', this.name), n('ADDRESS', this.address), n('LOOK', this.look), n('ME', this.reader.me));
     if (state) tree[3].push(n('STATE', state));
     // How it stands with the others, in one word for whoever draws it. Nothing when all is well, or not known.
     const how = sharedUrl || state !== 'PRIVATE' ? HOW[state ?? ''] : undefined;

@@ -54,6 +54,7 @@ export class Executor {
   /** `shared`: a neighbourhood with these members beside me. `blind`: this session may not ask who is in it, and may not write. */
   /** What a joined space says it is called, in its own data. */
   named?: string;
+  looks?: string;
   nameAsks = 0;
   constructor(how: { name?: string; shared?: boolean; members?: string[]; blind?: boolean | 'not-known' | 'not-allowed' } = {}) {
     const known = new Map<string, Profile | null>();
@@ -78,6 +79,7 @@ export class Executor {
         return { rows: rows.slice(q.offset ?? 0, (q.offset ?? 0) + (q.limit ?? Infinity)).map((r) => (this.sent++, q.properties ? { id: r.id } : { ...r })), total: rows.length };
       },
       spaceName: async () => (this.nameAsks++, this.named),
+      spaceLook: async () => this.looks,
       flows: async () => this.flows,
       flowStates: async () => ({}),
       file: async (at) => { const f = this.files.get(at); if (f === undefined) throw new Error('no such file'); return f; },

@@ -111,7 +111,9 @@ export async function sayName(rpc: Rpc, uuid: string, url: string, name: string,
   try {
     const had = fresh ? undefined : ((await rpc.call(MAKE.asked, { uuid, predicate: SPACE.type, target: SPACE.is })) as { data: { source: string } }[])[0]?.data.source;
     const id = had ?? `ad4m://obj/${crypto.randomUUID()}`;
-    await rpc.call(MAKE.links, { uuid, links: [...(had ? [] : [{ source: id, predicate: SPACE.type, target: SPACE.is }, said(id, SPACE.name, name), said(id, SPACE.uuid, uuid)]), said(id, SPACE.url, url.replace(SCHEME, ''))] });
+    // What it looks like is worked out from the uuid in it, by everybody.
+    const looks = had ? ((await rpc.call(MAKE.asked, { uuid, source: had, predicate: SPACE.uuid })) as unknown[] | undefined)?.length : 0;
+    await rpc.call(MAKE.links, { uuid, links: [...(had ? (looks ? [] : [said(id, SPACE.uuid, uuid)]) : [{ source: id, predicate: SPACE.type, target: SPACE.is }, said(id, SPACE.name, name), said(id, SPACE.uuid, uuid)]), said(id, SPACE.url, url.replace(SCHEME, ''))] });
   } catch (e) {
     throw new Error(`“${name}” is shared, and others do not see its name (${(e as Error).message})`);
   }

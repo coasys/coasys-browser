@@ -62,10 +62,25 @@ export class Calls {
   private had = new Set<string>();
   /** How much room the call takes: a row at the edge, a window, or the whole stage. */
   size: 'small' | 'middle' | 'large' = 'small';
+  /** Too little room for the window beside what else is open, and whether it is its strip only because of that. */
+  private tight = false;
+  private folded = false;
+  fold(tight: boolean): void {
+    if (tight === this.tight) return;
+    this.tight = tight;
+    if (!this.in || !(tight ? this.size === 'middle' : this.folded && this.size === 'small')) return;
+    this.set(tight ? 'small' : 'middle');
+    this.folded = tight;
+  }
+  /** Somebody wants it so: that holds, also where there is little room. */
   grow(size: Calls['size']): void {
-    this.size = size;
     // The whole stage is for this call. The other two are how somebody likes it.
     if (size !== 'large') localStorage.setItem('call-size', size);
+    this.set(size);
+  }
+  private set(size: Calls['size']): void {
+    this.folded = false;
+    this.size = size;
     this.el.dataset.size = size;
     this.fill();
     this.changed();
@@ -200,7 +215,9 @@ export class Calls {
     const now: In = { ...here, since: Date.now(), waits: new Map(), how: here.carries.includes('relay') ? 'relay' : 'mesh', way, said, place: { ...here.place, name }, id, own, note: '', view, stop: ((off) => () => (off(), hears()))(watch(source, () => this.fill())) };
     this.in = now;
     this.had.clear();
-    this.grow(localStorage.getItem('call-size') === 'middle' ? 'middle' : 'small');
+    const middle = localStorage.getItem('call-size') === 'middle';
+    this.set(middle && !this.tight ? 'middle' : 'small');
+    this.folded = middle && this.tight;
     this.el.toggleAttribute('data-more', false);
     view.setLive(true);
     this.el.hidden = false;

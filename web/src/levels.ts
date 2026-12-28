@@ -728,6 +728,12 @@ export class Levels {
     this.keep(source, address, (m) => { m.offered = true; });
   }
 
+  /** The id of a place or of what is in it, as it is the same at everybody: what is drawn from an id is drawn from this one. */
+  sameId(id: string): string {
+    const { source } = split(id);
+    const look = this.quiet.has(source) ? this.tree(`${source}|`) : undefined;
+    return `${(look && textOf(look, 'LOOK')) ?? source}${id.slice(source.length)}`;
+  }
   label(id: string): Label {
     const { source, address, field, make, word } = split(id);
     if (word !== undefined) return { name: word ? (this.page(id)?.title ?? word) : 'What it is', kind: 'in words', hue: 277, look: 'page' };
@@ -748,7 +754,7 @@ export class Levels {
     const members = t[3].filter((m) => m[0] === 'MEMBER');
     const moved = this.moved.get(id);
     return {
-      ...plain, look, form: look === 'card' ? 'card' : 'disc', ...(kids ? { kids } : {}), ...(typeof colour === 'number' ? { hue: colour } : {}),
+      ...plain, look, ...(this.sameId(id) === id ? {} : { face: this.sameId(id) }), form: look === 'card' ? 'card' : 'disc', ...(kids ? { kids } : {}), ...(typeof colour === 'number' ? { hue: colour } : {}),
       ...(members.length ? { faces: members.map((m) => ({ did: String(m[1]), name: textOf(m, 'NAME') ?? '', hue: hueOf(String(m[1])), picture: textOf(m, 'PICTURE') })) } : {}),
       ...(look === 'ring' && !this.asleep(source) && this.live?.(id) ? { glow: true } : {}),
       ...(this.fresh.has(id) ? { fresh: true } : {}),
@@ -836,7 +842,7 @@ export class Levels {
     if (make) return { name: this.actionsOf(id).find((a) => a.name === make)?.label ?? make, hue: hueOf(address), tone: 'empty' };
     const space = this.quiet.has(source);
     const home = space && !address ? this.tree(id) : undefined;
-    if (home) return { name: textOf(home, 'NAME') ?? source, kind: `${home[0][0]}${home[0].slice(1).toLowerCase()} · ${middle((textOf(home, 'ADDRESS') ?? '').replace(/^.*\//, ''), 18)}`, hue: hueOf(source) };
+    if (home) return { name: textOf(home, 'NAME') ?? source, kind: `${home[0][0]}${home[0].slice(1).toLowerCase()} · ${middle((textOf(home, 'ADDRESS') ?? '').replace(/^.*\//, ''), 18)}`, hue: hueOf(textOf(home, 'LOOK') ?? source) };
     if (space && from) {
       // The name of a page is known without its records.
       const group = this.tree(`${source}|`)?.[3].find((g) => g[0] === 'GROUP' && textOf(g, 'NAME') === address) ?? ['', null, false, []];

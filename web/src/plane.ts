@@ -39,6 +39,8 @@ export interface Label {
   tone?: string;
   /** Drawn in the circle, behind its name. */
   picture?: string;
+  /** What its orb is drawn from, when that is not its id. */
+  face?: string;
   look?: string;
   /** Who is in it, as far as that is known. A name may be missing. */
   faces?: { did?: string; name: string; hue: number; picture?: string }[];
@@ -152,6 +154,8 @@ export interface PlaneOptions {
   left?: (id: string) => number;
   /** And under the bar. */
   top?: (id: string) => number;
+  /** Something said for a while above the things of a level: they stand below it, and nothing is measured anew for it. */
+  said?: (id: string) => number;
   /** What is kept free around the things of a level, the same on every one: the tray, the rail, what is said at the top. */
   edges: () => Edges;
 }
@@ -413,7 +417,8 @@ export class Plane {
    */
   private stage(id: string): { x: number; y: number; k: number } {
     const e = this.opts.edges();
-    const [left, side, top] = [this.left(id), this.side(id), this.top(id)];
+    const said = this.opts.said?.(id) ?? 0;
+    const [left, side, top] = [this.left(id), this.side(id), this.top(id) + said];
     const under = this.nav + top;
     if (this.world.hasContent(id)) return { x: (this.vw + left - side) / 2, y: under + (this.vh - under) / 2 + (this.world.scrolled?.(id) ?? 0), k: 1 };
     const base = { x: (this.vw + e.left - e.right) / 2, y: (this.vh + this.nav + e.top - e.bottom) / 2 + (this.world.scrolled?.(id) ?? 0), k: 1 };
@@ -429,7 +434,7 @@ export class Plane {
     const [x0, y0, x1, y1] = [all[0] - 8, all[1], all[2] + 24, all[3]];
     const [west, east, north, south] = [left + e.left, this.vw - (side ? side + 16 : e.right), under + (top ? 16 : e.top), this.vh - e.bottom];
     // What comes or goes while somebody looks does not move the picture, as long as all of it can be seen.
-    const key = `${this.sides()} ${d}`;
+    const key = `${this.sides()} ${said} ${d}`;
     const had = this.stages.get(id);
     if (had?.key === key && had.x + x0 * had.k >= west - 1 && had.x + x1 * had.k <= east + 1 && had.y + y0 * had.k >= north - 1 && had.y + y1 * had.k <= south + 1) return had;
     const k = Math.max(0.35, Math.min(1, (east - west) / (x1 - x0), (south - north) / (y1 - y0)));
@@ -589,7 +594,7 @@ export class Plane {
   private nearer = 1;
   private fits(f: Frame): void {
     const [w, high] = [this.d * f.size * this.nearer, (f.high0 ?? 0) * this.nearer];
-    const room = !(f.path.length === this.path.length + 1 || f.el.classList.contains('sib')) || f.form !== 'card' ? '' : w < WORDS_FROM ? 'tiny' : high >= 96 ? '' : high >= 66 ? 'low' : 'bare';
+    const room = !(f.path.length === this.path.length + 1 || f.el.classList.contains('sib')) || f.form !== 'card' ? '' : w < WORDS_FROM ? (this.rest < 1 && w >= 64 && high >= 32 ? 'name' : 'tiny') : high >= 96 ? '' : high >= 66 ? 'low' : 'bare';
     if ((f.el.dataset.size ?? '') === room) return;
     if (room) f.el.dataset.size = room;
     else delete f.el.dataset.size;
@@ -661,11 +666,12 @@ export class Plane {
     if (f.back) this.behind(f);
     this.bud(f, label);
     const orb = label.look === 'ring' || label.look === 'closed' ? (label.picture ?? '') : undefined;
-    if (f.picture !== orb) {
+    const from = (label.face ?? f.id).replace(/~\d+$/, '');
+    if (f.picture !== orb || (orb !== undefined && f.el.children[0].firstElementChild?.getAttribute('hash') !== from)) {
       f.picture = orb;
       const face = document.createElement('we-avatar');
       face.setAttribute('shape', 'circle');
-      face.setAttribute('hash', f.id.replace(/~\d+$/, ''));
+      face.setAttribute('hash', from);
       if (orb) face.setAttribute('src', orb);
       f.el.children[0].replaceChildren(...(orb === undefined ? [] : [face]));
     }

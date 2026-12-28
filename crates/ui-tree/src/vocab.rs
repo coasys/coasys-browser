@@ -130,7 +130,8 @@ pub const TOUCH: &str = "TOUCH";
 ///   FROM 36
 ///   FACE                                  at the space, with LIMIT 0: somebody sees it from outside. What it shows there is asked
 ///                                         for: WHAT_FOR, COLOUR, PICTURE, COVER, who is in it (MEMBER), who is in a call now
-///                                         (CALL ( MEMBER … )), and how it stands with the others (SYNC in-order, coming, joining, broken)
+///                                         (CALL ( MEMBER … )), and how it stands with the others (SYNC in-order, coming, joining, broken).
+///                                         LOOK is there without FACE: its colour, ground and orb are worked out from it, at everybody
 ///   LIMIT 18                              0: the head of the group alone; at the space: what is known, and nobody is asked
 /// ```
 ///

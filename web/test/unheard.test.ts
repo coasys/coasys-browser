@@ -10,7 +10,7 @@ test('what was spoken in a call is not counted or listed among the texts of the 
   const asked: { where?: unknown; count?: boolean }[] = [];
   const text = { name: 'TextBlock', cls: 'we://TextBlock', parents: [], abstract: false, properties: [{ path: 'x#type', name: 'flag', has_value: 'we://TextBlock' }, { path: 'we://text', name: 'text', datatype: 'xsd:string', max_count: 1 }, { path: 'we://source', name: 'source', datatype: 'http://www.w3.org/2001/XMLSchema#string', max_count: 1 }] };
   const reader = { me: 'did:me', onGap: () => () => {}, profile: () => null, watch: () => () => {}, shapes: async () => [text], flows: async () => [], kinds: async () => ({ all: 1, unchecked: 0 }),
-    query: async (_: string, cls: string, q: never) => (cls === 'we://TextBlock' && asked.push(q), { rows: [], total: 0 }), links: async () => [], spaceName: async () => undefined, classesOf: async () => ({}) };
+    query: async (_: string, cls: string, q: never) => (cls === 'we://TextBlock' && asked.push(q), { rows: [], total: 0 }), links: async () => [], spaceName: async () => undefined, spaceLook: async () => undefined, classesOf: async () => ({}) };
   const space = new Ad4mSpace(reader as never, { uuid: 'u', name: 'x', sharedUrl: null } as never, () => {}, undefined as never);
   space.open('');
   await wait(100);

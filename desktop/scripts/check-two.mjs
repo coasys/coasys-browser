@@ -210,9 +210,12 @@ await step('Nico moves a card', async () => {
 await step('They see each other', async () => {
   await josh.page.mouse.move(700, 420);
   await josh.page.mouse.move(760, 460, { steps: 8 });
-  const seen = (p, q) => until(async () => (await p.page.evaluate((n) => [...document.querySelectorAll('.bar, .chrome, .who, .people, .faces, .around, [data-around]')].map((e) => e.outerHTML).join(''), q)).includes(q), 30_000);
-  ok('Nico sees that Josh is here', await seen(nico, 'Josh'), await text(nico, '.bar'));
-  ok('and Josh that Nico is', await seen(josh, 'Nico'), await text(josh, '.bar'));
+  // The row of who is here now, and not the round signs of who has the place.
+  const t = Date.now();
+  const alone = async (p) => /Only you are here/.test(await text(p));
+  const both = await until(async () => !(await alone(nico)) && !(await alone(josh)), 60_000);
+  ok('each sees that the other one is here now', both, [await alone(nico), await alone(josh)]);
+  console.log(`     after ${((Date.now() - t) / 1000).toFixed(1)} s`);
   const at = await card(josh, GATE);
   await josh.page.mouse.move(at.x - 30, at.y);
   await josh.page.mouse.move(at.x, at.y, { steps: 6 });

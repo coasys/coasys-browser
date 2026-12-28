@@ -42,7 +42,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
    `:where`, so that the list weighs no more than the star did.
    Not quite nothing: what is not drawn at all is let go by the graphics card, and has to be painted again on the way out, seven
    times as big. That cost up to 100 ms (`scripts/measure.mjs`, group of 400: 30 of 504 frames, and none this way). */
-.plane:not(.moving) > .frame.current > :is(.disc, .cap, .faces, .kids, .fold, .turn), .plane:not(.moving) > .frame.aside > :where(.disc, .cap, .orb, .under-it, .faces, .kids, .fold, .turn, .tie-dot, .face, .back, .rect, .edit) { opacity: 0.0005; pointer-events: none; }
+:is(.plane:not(.moving), .plane.staying) > .frame.current > :is(.disc, .cap, .faces, .kids, .fold, .turn), :is(.plane:not(.moving), .plane.staying) > .frame.aside > :where(.disc, .cap, .orb, .under-it, .faces, .kids, .fold, .turn, .tie-dot, .face, .back, .rect, .edit) { opacity: 0.0005; pointer-events: none; }
 
 .frame.huge { visibility: hidden; }
 .frame.offstage > * { opacity: 0.0005 !important; }
@@ -148,6 +148,10 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .frame[data-size='name'] > .cap { padding: 3px 6px; justify-content: center; text-align: center; }
 .frame[data-size='name'] > .cap > :not(.t), .frame[data-size='name'] > :is(.face, .turn) { display: none; }
 .frame[data-size='name'] > .cap .t { font-size: calc(11px / var(--nearer, 1)); line-height: 1.15; margin: 0; }
+/* What is that small has a small handle too, and no number beside it. */
+.frame:is([data-size='tiny'], [data-size='name']) > .kids { width: 20px; height: 20px; left: calc(var(--d) / 2 - 11px); top: calc(var(--d) * var(--r, 0.5) / -2 - 9px); }
+.frame:is([data-size='tiny'], [data-size='name']) > .kids svg { width: 15px; height: 15px; padding: 2px; border-width: 1px; }
+.frame:is([data-size='tiny'], [data-size='name']) > .kids[data-n]::after { display: none; }
 .frame[data-size='tiny'] > .cap { padding: 0; align-items: center; justify-content: center; }
 .frame[data-size='tiny'] > .cap > :not(.k), .frame[data-size='tiny'] > .cap .k em, .frame[data-size='tiny'] > :is(.face, .turn) { display: none; }
 .frame[data-size='bare'][data-tone] > .cap .m { display: flex; }
@@ -169,6 +173,23 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .kids:hover svg { background: var(--we-role-surface-raised); }
 .fold { position: absolute; left: calc(var(--d) / 2 - 20px); top: calc(var(--d) * var(--r, 0.5) / 2 - 12px); min-width: 28px; height: 24px; padding: 0 7px; border-radius: 13px; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--surface); border: 1.5px dashed var(--h); }
 
+/* As big as they are, however near one looks: the words are so too, and would lie under them. */
+.frame.near > :is(.kids, .fold, .turn, .tie-dot) { scale: calc(1 / var(--nearer, 1)); }
+.frame.near[data-form='card']:not([data-size='tiny']) > .cap .k .icon { --icon-size: calc(14px / var(--nearer, 1)); }
+.frame.near[data-form='card']:not([data-size]) > .cap { padding: calc(10px / var(--nearer, 1)) calc(13px / var(--nearer, 1)); }
+.frame.near[data-form='card'] > .cap .k { gap: calc(6px / var(--nearer, 1)); }
+.frame.near[data-form='card']:not([data-suggested]) > .cap .m { gap: calc(7px / var(--nearer, 1)); }
+.frame.near[data-form='card']:not([data-suggested]) > .cap .m { padding-top: calc(3px / var(--nearer, 1)); }
+.frame.near[data-form='card']:not([data-size='bare'], [data-size='name'], [data-suggested]) > .cap > .t { margin-top: calc(3px / var(--nearer, 1)); }
+.frame.near[data-form='card'] > .cap .body { font-size: calc(12px / var(--nearer, 1)); margin-top: calc(3px / var(--nearer, 1)); }
+.frame.near[data-form='card'] > .cap .st { padding: calc(1px / var(--nearer, 1)) calc(8px / var(--nearer, 1)); border-radius: calc(9px / var(--nearer, 1)); border-width: calc(1px / var(--nearer, 1)); }
+.frame.near[data-size='bare']:not([data-suggested]) > .cap { padding: calc(5px / var(--nearer, 1)) calc(10px / var(--nearer, 1)) calc(5px / var(--nearer, 1)) calc(26px / var(--nearer, 1)); }
+.frame.near[data-size='bare'] > .cap .k { left: calc(10px / var(--nearer, 1)); }
+.frame.near[data-size='name'] > .cap { padding: calc(3px / var(--nearer, 1)) calc(6px / var(--nearer, 1)); }
+.frame.near[data-form='card'] > .disc { border-radius: calc(14px / var(--nearer, 1)); border-width: calc(1.5px / var(--nearer, 1)); }
+.frame.near[data-size='low']:not([data-suggested]) > .cap { padding: calc(7px / var(--nearer, 1)) calc(11px / var(--nearer, 1)); }
+/* Where the next one stands close below, its handle is at the corner. */
+.fold.mid { left: calc(var(--d) * 0.14); height: 20px; top: calc(var(--d) * var(--r, 0.5) / 2 - 11px); }
 .kids[data-n]:not([data-n=''])::after { content: attr(data-n); position: absolute; left: 30px; top: 9px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--surface); border: 1px solid var(--line); color: var(--we-role-text); }
 .opening { display: inline-flex; align-items: center; gap: 2px; padding: 0 3px 0 11px; border-radius: 15px; background: var(--surface); border: 1px solid var(--line); font-size: 12.5px; color: var(--dim); }
 .opening button { min-height: 28px; padding: 0 10px; border: 0; }
@@ -231,8 +252,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .hearth .dot { width: var(--px); height: var(--px); font-size: 24px; border: 0; background-color: var(--we-role-text); color: var(--we-role-ground); box-shadow: 0 0 0 5px color-mix(in oklab, var(--we-role-text) 18%, transparent); }
 .hearth b { color: var(--dim); font-weight: 600; font-size: 14px; }
 .strings { position: absolute; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); overflow: visible; pointer-events: none; }
-.strings path { stroke: color-mix(in oklab, var(--h) 45%, var(--we-role-text-faint)); stroke-width: calc(var(--px) * 1.5); opacity: 0.75; }
-.strings .plan { stroke: var(--we-role-focus); stroke-width: calc(var(--px) * 1.5); stroke-dasharray: calc(var(--px) * 4) calc(var(--px) * 5); opacity: 0.95; }
+.strings path { stroke: color-mix(in oklab, var(--h) 45%, var(--we-role-text-faint)); stroke-width: calc(var(--px) / var(--nearer, 1) * 1.5); opacity: 0.75; }
+.strings .plan { stroke: var(--we-role-focus); stroke-width: calc(var(--px) / var(--nearer, 1) * 1.5); stroke-dasharray: calc(var(--px) / var(--nearer, 1) * 4) calc(var(--px) / var(--nearer, 1) * 5); opacity: 0.95; }
 .strings rect.plan { fill: color-mix(in oklab, var(--we-role-focus) 10%, transparent); }
 .easing > .frame { transition: transform 0.46s var(--ease); }
 .easing > .strings { animation: come 0.5s; }
@@ -249,13 +270,13 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 
 /* ---- connections ---- */
 .ties { position: absolute; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); overflow: visible; pointer-events: none; }
-.ties .hit { stroke: transparent; stroke-width: calc(var(--px) * 16); pointer-events: stroke; cursor: pointer; }
-.ties .line, .ties .tip { stroke: var(--we-role-text-faint); stroke-width: calc(var(--px) * 1.4); }
-.ties .said .line { stroke-dasharray: calc(var(--px) * 2) calc(var(--px) * 5); opacity: 0.8; }
+.ties .hit { stroke: transparent; stroke-width: calc(var(--px) / var(--nearer, 1) * 16); pointer-events: stroke; cursor: pointer; }
+.ties .line, .ties .tip { stroke: var(--we-role-text-faint); stroke-width: calc(var(--px) / var(--nearer, 1) * 1.4); }
+.ties .said .line { stroke-dasharray: calc(var(--px) / var(--nearer, 1) * 2) calc(var(--px) / var(--nearer, 1) * 5); opacity: 0.8; }
 .ties .said .tip { opacity: 0.7; }
 .ties .drawn :is(.line, .tip) { stroke: var(--we-role-accent-text); }
-.ties g:is(:hover, .picked) :is(.line, .tip) { stroke-width: calc(var(--px) * 2.6); opacity: 1; }
-.ties .pulled { stroke: var(--we-role-accent); stroke-width: calc(var(--px) * 2.2); stroke-dasharray: calc(var(--px) * 6) calc(var(--px) * 5); }
+.ties g:is(:hover, .picked) :is(.line, .tip) { stroke-width: calc(var(--px) / var(--nearer, 1) * 2.6); opacity: 1; }
+.ties .pulled { stroke: var(--we-role-accent); stroke-width: calc(var(--px) / var(--nearer, 1) * 2.2); stroke-dasharray: calc(var(--px) / var(--nearer, 1) * 6) calc(var(--px) / var(--nearer, 1) * 5); }
 .tie-words { position: absolute; left: 0; top: 0; }
 .tie-words button { position: absolute; translate: -50% -50%; scale: calc(1 / var(--rest, 1)); max-width: 190px; padding: 2px 9px; border-radius: 11px; border: 1px solid var(--line); background: var(--we-role-surface); font-size: 12px; font-weight: 600; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .tie-words .drawn { border-color: color-mix(in oklab, var(--we-role-accent-text) 55%, var(--line)); }
@@ -284,8 +305,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .moving > .frame.bound > .rect { opacity: 1; background: var(--we-role-ground); transition: opacity 0.25s; }
 /* Its name is in the bar then: over what is in it, it would only be in the way. */
 .moving > .frame.bound > :is(.cap, .faces, .kids, .fold) { opacity: 0; transition: opacity 0.2s; }
-.short { position: sticky; bottom: 0; padding: 6px 14px; background: var(--surface, #222); color: var(--dim, #aaa); font-size: 13px; text-align: center; }
-.missing { padding: 12px; border: 1px dashed var(--we-role-danger-text, #d66); border-radius: 8px; color: var(--dim); font-size: 13px; }
+.short { position: sticky; bottom: 0; padding: 6px 14px; background: var(--surface); color: var(--dim); font-size: 13px; text-align: center; }
+.missing { padding: 12px; border: 1px dashed var(--we-role-danger-text); border-radius: 8px; color: var(--dim); font-size: 13px; }
 
 /* ---- the chrome: always at the same places, over every view ---- */
 .bar { position: fixed; left: 0; right: 0; top: 0; height: var(--bar); z-index: 30; background: var(--surface); border-bottom: 1px solid var(--line); contain: layout style; }
@@ -407,6 +428,7 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 .inspector .to { color: var(--dim); }
 .inspector .to .icon { display: inline-flex; vertical-align: -2px; margin: 0 4px 0 2px; }
 .inspector .link { display: inline; padding: 0; border: 0; background: none; color: var(--we-role-text); font-weight: 600; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.inspector .by img { width: 20px; height: 20px; margin: 0 5px 0 2px; border-radius: 50%; object-fit: cover; vertical-align: -5px; }
 .inspector .link:hover { text-decoration: underline; }
 .inspector .picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .inspector .picks button { min-height: 30px; padding: 0 13px; border-radius: 15px; border: 1px solid var(--line); background: var(--surface); color: var(--we-role-text); font-weight: 600; font-size: 12.5px; cursor: pointer; }

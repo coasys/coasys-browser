@@ -50,6 +50,8 @@ export class Executor {
   shapes = SHAPES;
   asksOf = (did: string): number => this.asks.get(did) ?? 0;
   memberAsks = 0;
+  /** What the question for the members is refused with, as the node says it: a plain object, and no `Error`. */
+  noMembers?: RpcError;
 
   /** `shared`: a neighbourhood with these members beside me. `blind`: this session may not ask who is in it, and may not write. */
   /** What a joined space says it is called, in its own data. */
@@ -98,7 +100,7 @@ export class Executor {
       step: async () => null,
       may: () => (how.blind ? { open: false, kind: how.blind === true ? 'not-allowed' : how.blind, what: 'no' } : { open: true }),
       knows: () => !how.blind,
-      members: async () => (this.memberAsks++, how.members ?? []),
+      members: async () => { this.memberAsks++; if (this.noMembers) throw this.noMembers; return how.members ?? []; },
       online: async () => [],
       ownStatus: async () => [],
       setStatus: async () => {},

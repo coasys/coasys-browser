@@ -14,6 +14,18 @@ import { node as n, part, type Tree } from './tree';
 import type { Views } from './views';
 import { checkText } from './preview';
 
+let told: (source: string, word: string) => Page | undefined = () => undefined;
+let run: (source: string, what: string) => void = () => {};
+/** SEAM(map-m5): the map asks for the sentences this page already makes, and sends a deed the way a word does. */
+export function bindTold(fn: (source: string, word: string) => Page | undefined): void {
+  told = fn;
+}
+export function bindDeed(fn: (source: string, what: string) => void): void {
+  run = fn;
+}
+export const toldOf = (source: string, word: string): Page | undefined => told(source, word);
+export const deedOf = (source: string, what: string): void => run(source, what);
+
 const say = (...pieces: Piece[]): Sentence => ({ style: 'say', pieces });
 const t = (text: string): Piece => ({ text });
 const deed = (text: string, what: string): Piece => ({ text, to: `!${what}` });

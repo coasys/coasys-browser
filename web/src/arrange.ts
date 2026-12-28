@@ -3,7 +3,8 @@
  *
  *   ARRANGE
  *     MODE grow                            grow (around what they belong to), tree (from the top down, in rows), free (where people put
- *                                          them, and who has no place yet waits in a row at the lower edge)
+ *                                          them, and who has no place yet waits in a row at the lower edge), map (all of it, round what
+ *                                          it hangs on: `map.ts`)
  *     FOLLOW ( REL Task.part_of, DEPTH 2 )  these stand beside what they belong to, with lines, so deep; deeper is inside
  *     SIZE ( BY count )                    or `BY <field>`: in few steps
  *     SHOW list                            it is shown as a list at first, and not as a canvas
@@ -24,9 +25,9 @@ import type { GraphEdge, GraphNode, Layout } from '@we/graph-protocol';
 import type { Link } from './plane';
 import { part, textOf, type Tree } from './tree';
 
-export const MODES = ['grow', 'tree', 'circles', 'free'] as const;
+export const MODES = ['grow', 'tree', 'circles', 'free', 'map'] as const;
 /** Those one can choose. `circles` is the old word for grow. */
-export const SHOWN = ['grow', 'tree', 'free'] as const;
+export const SHOWN = ['grow', 'tree', 'free', 'map'] as const;
 export type ModeOf = (typeof MODES)[number];
 /** `depth` alone is for every relation the kind says is followed. */
 export interface Arrange { mode?: ModeOf; follow?: { rel: string; depth: number }[]; depth?: number; size?: string; room?: number; show?: 'list' | 'canvas' }

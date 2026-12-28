@@ -37,6 +37,13 @@ function guarded(allowed: Set<string>, opened: () => void, line: Line) {
       // What the executor says when it had to drop events of this line: the client then holds nothing for sure, and reads again.
       line.again = () => this.dispatchEvent(new MessageEvent('message', { data: '{"type":"query-subscription-update","lagged":true}' }));
     }
+    /**
+     * The client writes the error of a line into the console, and that event leads to its socket, whose address holds the
+     * token. It gets one that leads nowhere. What the browser itself says of a connection that fails is not the page's to change.
+     */
+    override set onerror(heard: ((e: Event) => void) | null) {
+      super.onerror = heard && (() => heard.call(this, new Event('error')));
+    }
     override send(data: string): void {
       const { type, id } = JSON.parse(data) as { type: string; id?: string };
       if (!allowed.has(type)) {

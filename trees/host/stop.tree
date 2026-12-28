@@ -8,35 +8,37 @@ VIEW
     we:Column
       PROP ( NAME gap, VALUE "500" )
       PROP ( NAME width, VALUE "100%" )
+      PROP ( NAME maxWidth, VALUE "1120px" )
+      PROP ( NAME minWidth, VALUE "0" )
+      PROP ( NAME mx, VALUE "auto" )
+      PROP ( NAME px, EXPR "thing.fields.narrow == 'true' ? 'item' : 'gutter'" )
+      PROP ( NAME py, EXPR "thing.fields.narrow == 'true' ? 'surface' : '700'" )
       PROP ( NAME data-host-page, VALUE "stop" )
       we:Row
-        PROP ( NAME gap, VALUE "300" )
+        PROP ( NAME gap, VALUE "peers" )
         PROP ( NAME ay, VALUE "center" )
+        PROP ( NAME width, VALUE "100%" )
         PROP ( NAME pb, VALUE "400" )
         PROP ( NAME borderBottom, VALUE "1px solid border" )
         we:icon ( PROP ( NAME name, VALUE "hard-drives" ), PROP ( NAME size, VALUE "700" ) )
         we:Column
           PROP ( NAME gap, VALUE "100" )
           we:text ( PROP ( NAME variant, VALUE "heading-sm" ), PROP ( NAME tag, VALUE "h1" ), TEXT "Host mode" )
-          we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This computer hosts other people. Your own spaces come back when you stop hosting." )
-      we:text ( PROP ( NAME variant, VALUE "heading-md" ), TEXT "Stop hosting" )
-      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Turn hosting off and go back to your own spaces." )
-      we:Card
-        PROP ( NAME bg, VALUE "surface" )
-        PROP ( NAME p, VALUE "400" )
-        PROP ( NAME gap, VALUE "300" )
-        we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Stop hosting on this computer?" )
-        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Hosted people can no longer use it. Their accounts and your wallet stay, and you can turn hosting on again in Settings → Hosting." )
+          we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "This computer hosts other people. Your own spaces come back when you stop hosting." )
+      we:Column
+        PROP ( NAME gap, VALUE "tight" )
+        we:text ( PROP ( NAME variant, VALUE "heading-sm" ), PROP ( NAME tag, VALUE "h2" ), PROP ( NAME fontWeight, VALUE "medium" ), TEXT "Stop hosting" )
+        we:text ( PROP ( NAME variant, VALUE "body" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "Turn hosting off and go back to your own spaces." )
+      we:alert
+        PROP ( NAME tone, VALUE "warning" )
+        we:text ( PROP ( NAME fontWeight, VALUE "semibold" ), TEXT "Stop hosting on this computer?" )
+        we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "Hosted people can no longer use it. Their accounts and your wallet stay, and you can turn hosting on again in Settings → Hosting." )
         we:Row
-          PROP ( NAME gap, VALUE "300" )
-          we:button
-            PROP ( NAME variant, VALUE "soft" )
-            ON ( EVENT click )
-              DO ( CALL ( PROFILE page, NAME go, ARGS ( ARG "dashboard" ) ) )
-            TEXT "Cancel"
+          PROP ( NAME gap, VALUE "related" )
+          PROP ( NAME ay, VALUE "center" )
           we:button
             PROP ( NAME variant, VALUE "solid" )
-            PROP ( NAME tone, VALUE "danger" )
+            PROP ( NAME alignSelf, VALUE "start" )
             PROP ( NAME data-stop, VALUE "yes" )
             ON ( EVENT click )
               DO
@@ -44,3 +46,9 @@ VIEW
                   OP act
                   ARGS ( ARG "HostScreen/-", ARG "stop" )
             TEXT "Stop hosting"
+          we:button
+            PROP ( NAME variant, VALUE "ghost" )
+            PROP ( NAME size, VALUE "sm" )
+            ON ( EVENT click )
+              DO ( CALL ( PROFILE page, NAME go, ARGS ( ARG "dashboard" ) ) )
+            TEXT "Cancel"

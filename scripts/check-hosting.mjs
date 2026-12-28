@@ -257,6 +257,13 @@ ok('End lands on Stop hosting', document.activeElement?.getAttribute?.('aria-lab
 
 const have = readdirSync(new URL('../trees/host/', import.meta.url)).filter((name) => treeNames.includes(name));
 ok('the host trees are the seven pages', have.length === treeNames.length, have);
+ok('the rail is 72px, opens to 240px, and draws its own edge', treeFiles['rail.tree'].includes('72px') && treeFiles['rail.tree'].includes('240px') && treeFiles['rail.tree'].includes('borderRight') && treeFiles['rail.tree'].includes('chrome') && treeFiles['rail.tree'].includes('VALUE "sm"'));
+for (const name of ['dashboard.tree', 'users.tree', 'prices.tree', 'wallet.tree', 'node.tree', 'stop.tree']) {
+  ok(`${name} sits in the centred column`, treeFiles[name].includes('maxWidth') && treeFiles[name].includes('1120px') && treeFiles[name].includes('mx'));
+}
+ok('dashboard stats share one row', treeFiles['dashboard.tree'].includes('VALUE "1"') && treeFiles['dashboard.tree'].includes('160px') && treeFiles['dashboard.tree'].includes('pill'));
+ok('users is one card of rows, without a visible Free access label', treeFiles['users.tree'].includes('we:Card') && treeFiles['users.tree'].includes('we:switch') && !treeFiles['users.tree'].includes('TEXT "Free access"'));
+ok('prices keeps its rates in one card', treeFiles['prices.tree'].includes('we:Card') && treeFiles['prices.tree'].includes('TEXT "Rates"'));
 for (const sentence of [COPY.title, COPY.lede, COPY.dashboardLede, COPY.usersLede, COPY.pricesLede, COPY.walletLede, COPY.noBalance, COPY.stopAsk, COPY.noAddress, COPY.markerPaid, COPY.markerFree, HELD]) {
   ok(`the trees quote “${sentence.slice(0, 42)}”`, treeText.includes(sentence));
 }

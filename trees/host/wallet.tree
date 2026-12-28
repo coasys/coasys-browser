@@ -8,71 +8,85 @@ VIEW
     we:Column
       PROP ( NAME gap, VALUE "500" )
       PROP ( NAME width, VALUE "100%" )
+      PROP ( NAME maxWidth, VALUE "1120px" )
+      PROP ( NAME minWidth, VALUE "0" )
+      PROP ( NAME mx, VALUE "auto" )
+      PROP ( NAME px, EXPR "thing.fields.narrow == 'true' ? 'item' : 'gutter'" )
+      PROP ( NAME py, EXPR "thing.fields.narrow == 'true' ? 'surface' : '700'" )
       PROP ( NAME data-host-page, VALUE "wallet" )
       we:Row
-        PROP ( NAME gap, VALUE "300" )
+        PROP ( NAME gap, VALUE "peers" )
         PROP ( NAME ay, VALUE "center" )
+        PROP ( NAME width, VALUE "100%" )
         PROP ( NAME pb, VALUE "400" )
         PROP ( NAME borderBottom, VALUE "1px solid border" )
         we:icon ( PROP ( NAME name, VALUE "hard-drives" ), PROP ( NAME size, VALUE "700" ) )
         we:Column
           PROP ( NAME gap, VALUE "100" )
           we:text ( PROP ( NAME variant, VALUE "heading-sm" ), PROP ( NAME tag, VALUE "h1" ), TEXT "Host mode" )
-          we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This computer hosts other people. Your own spaces come back when you stop hosting." )
-      we:text ( PROP ( NAME variant, VALUE "heading-md" ), TEXT "Wallet" )
-      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This computer’s own wallet: what hosted users paid, and sending it on." )
+          we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "This computer hosts other people. Your own spaces come back when you stop hosting." )
+      we:Column
+        PROP ( NAME gap, VALUE "tight" )
+        we:text ( PROP ( NAME variant, VALUE "heading-sm" ), PROP ( NAME tag, VALUE "h2" ), PROP ( NAME fontWeight, VALUE "medium" ), TEXT "Wallet" )
+        we:text ( PROP ( NAME variant, VALUE "body" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "This computer’s own wallet: what hosted users paid, and sending it on." )
       we:Card
         PROP ( NAME bg, VALUE "surface" )
-        PROP ( NAME p, VALUE "400" )
+        PROP ( NAME width, VALUE "100%" )
         PROP ( NAME gap, VALUE "200" )
-        we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Payout" )
-        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Sends the whole wallet balance to your address. You review the transfer and type SEND before anything leaves." )
+        we:text ( PROP ( NAME fontWeight, VALUE "semibold" ), TEXT "Payout" )
+        we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "Sends the whole wallet balance to your address. You review the transfer and type SEND before anything leaves." )
         we:text ( TEXT "This host doesn’t support automatic payout. Send earnings by hand." )
         we:text ( PROP ( NAME variant, VALUE "label" ), TEXT "Payout address (your Unyt wallet address, uhCAk…)" )
-        we:input ( PROP ( NAME placeholder, VALUE "uhCAk…" ), PROP ( NAME aria-label, VALUE "Payout address" ) )
+        we:input ( PROP ( NAME placeholder, VALUE "uhCAk…" ), PROP ( NAME aria-label, VALUE "Payout address" ), PROP ( NAME width, VALUE "100%" ) )
         we:button
           PROP ( NAME variant, VALUE "solid" )
+          PROP ( NAME alignSelf, VALUE "start" )
           PROP ( NAME class, VALUE "held" )
           PROP ( NAME data-held, VALUE "send" )
           PROP ( NAME aria-disabled, VALUE "true" )
           TEXT "Send now"
-        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This browser shows it and does not send it" )
+        we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "This browser shows it and does not send it" )
         IF
           TEST ( EXPR "!thing.fields.balance" )
           THEN
-            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "No balance yet" )
+            we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "No balance yet" )
         IF
           TEST ( EXPR "thing.fields.balanceAmount == '0'" )
           THEN
-            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "The balance is zero, so there is nothing to send." )
+            we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "The balance is zero, so there is nothing to send." )
       we:Card
         PROP ( NAME bg, VALUE "surface" )
-        PROP ( NAME p, VALUE "400" )
+        PROP ( NAME width, VALUE "100%" )
         PROP ( NAME gap, VALUE "200" )
-        we:text ( PROP ( NAME variant, VALUE "heading-md" ), TEXT <thing/fields/balance> )
-        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This is the host operator’s own wallet on the ledger, not a hosted user’s payment wallet. Amounts show in HF with two decimals." )
-        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Incoming payments may include gifts or refunds. This is not a lifetime hosting-earnings statement." )
-        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`In: ${thing.fields.inSummary} · Out: ${thing.fields.outSummary}`" ) )
-        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`Loaded wallet entries: ${thing.fields.entries}.`" ) )
-      we:Card
-        PROP ( NAME bg, VALUE "surface" )
-        PROP ( NAME p, VALUE "400" )
-        PROP ( NAME gap, VALUE "200" )
-        we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Receive" )
-        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Others pay this host at this HoloFuel address." )
-        we:text ( TEXT <thing/fields/receive> )
+        we:text ( PROP ( NAME fontWeight, VALUE "semibold" ), TEXT "Wallet" )
+        we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "This is the host operator’s own wallet on the ledger, not a hosted user’s payment wallet. Amounts show in HF with two decimals." )
+        we:text ( PROP ( NAME variant, VALUE "heading-lg" ), PROP ( NAME tag, VALUE "p" ), TEXT <thing/fields/balance> )
+        we:text ( TEXT ( EXPR "`In: ${thing.fields.inSummary} · Out: ${thing.fields.outSummary}`" ) )
+        we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`Loaded wallet entries: ${thing.fields.entries}.`" ) )
+        we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "Incoming payments may include gifts or refunds. This is not a lifetime hosting-earnings statement." )
+        we:Column
+          PROP ( NAME gap, VALUE "100" )
+          we:text ( PROP ( NAME variant, VALUE "label" ), TEXT "Receive" )
+          we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "Others pay this host at this HoloFuel address." )
+          we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME overflowWrap, VALUE "anywhere" ), TEXT <thing/fields/receive> )
       IF
         TEST ( EXPR "count(thing.values.recent) > 0" )
         THEN
           we:Card
             PROP ( NAME bg, VALUE "surface" )
-            PROP ( NAME p, VALUE "400" )
+            PROP ( NAME width, VALUE "100%" )
             PROP ( NAME gap, VALUE "200" )
-            we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Show history" )
+            we:text ( PROP ( NAME fontWeight, VALUE "semibold" ), TEXT "Show history" )
             EACH
               ITEMS <thing/values/recent>
               AS payment
               we:Row
+                PROP ( NAME gap, VALUE "peers" )
                 PROP ( NAME ax, VALUE "between" )
+                PROP ( NAME ay, VALUE "center" )
+                PROP ( NAME wrap, VALUE "true" )
+                PROP ( NAME p, VALUE "300" )
+                PROP ( NAME r, VALUE "300" )
+                PROP ( NAME border, VALUE "1px solid border" )
                 we:text ( TEXT <payment/amount> )
-                we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`${payment.from}${payment.date ? ' · ' + payment.date : ''}`" ) )
+                we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`${payment.from}${payment.date ? ' · ' + payment.date : ''}`" ) )

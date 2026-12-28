@@ -117,6 +117,14 @@ its words and an arrow. The relations a shape declares are drawn too, quietly. P
 Pull the dot at the lower edge of a card to another card, or choose one and press Connect: the relations their shapes have come first, then
 one's own words. Where a space has no kind for that, About says so. `connect.ts` asks the CAN for all of it.
 
+## Opening in place
+
+A thing that holds others is closed or open. The handle, Space, or "Open 1 2 3" under a chosen thing opens it: what is in it stands under it
+in rows, each level at 85 % of the one above, with one rail to every card. A card narrower than 96 px has no words, only its icon; go nearer
+with the wheel and they are there. Closing takes the whole branch in and remembers what was open in it, on this device. Nobody makes room for
+it: without room it is made a bit smaller, and if one could not read it then it stays closed, and the browser offers "Make room" or "Go in".
+Only "Make room" moves others, and never what somebody placed.
+
 ## Moving
 
 Who moves one thing moves that thing and what hangs on it. Nobody else goes anywhere: not in between, not when it is let go, not with the

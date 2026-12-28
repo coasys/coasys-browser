@@ -96,7 +96,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .frame[data-form='card'] > .cap, .frame > .face { left: calc(var(--d) / -2); top: calc(var(--d) * var(--r, 0.5) / -2); width: var(--d); height: calc(var(--d) * var(--r, 0.5)); padding: 10px 13px; display: flex; flex-direction: column; text-align: left; overflow: hidden; }
 .k { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px; line-height: 1.25; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--h, var(--dim)); }
 .k em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.frame[data-form='card'] > .cap .t { font-weight: 700; font-size: 15px; line-height: 1.22; margin-top: 3px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none; }
+.frame[data-form='card'] > .cap .t { font-weight: 700; font-size: calc(max(11px, 15px * var(--scale, 1) * var(--nearer, 1)) / var(--nearer, 1)); line-height: 1.22; margin-top: 3px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none; }
 .cap .body { margin-top: 3px; font-size: 12px; line-height: 1.35; color: var(--dim); overflow: hidden; min-height: 0; flex: 0 1 auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .cap .m { display: flex; align-items: center; gap: 7px; margin-top: auto; padding-top: 3px; font-size: 11.5px; color: var(--dim); min-width: 0; white-space: nowrap; flex: none; }
 .cap .m .dot { width: 20px; height: 20px; margin-left: auto; border-width: 1.5px; }
@@ -109,7 +109,13 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .frame[data-size='bare'] > .cap .k { position: absolute; left: 10px; top: 50%; translate: 0 -50%; }
 .frame[data-size='bare'] > .cap .k .icon { --icon-size: 14px; }
 .frame[data-size='bare'] > .cap .k em, .frame[data-size='bare'] > .cap :is(.body, .m) { display: none; }
-.frame[data-size='bare'] > .cap .t { font-size: 12px; margin: 0; }
+.frame[data-size='bare'] > .cap .t { font-size: calc(max(11px, 13px * var(--scale, 1) * var(--nearer, 1)) / var(--nearer, 1)); margin: 0; }
+.frame[data-form='card'] > .cap { --f: calc(max(11px, 11.5px * var(--scale, 1) * var(--nearer, 1)) / var(--nearer, 1)); }
+.frame.near[data-form='card'] > .cap :is(.k, .m, .st) { font-size: var(--f); }
+.frame.near[data-form='card'] > .cap .m .dot { width: calc(var(--f) * 1.7); height: calc(var(--f) * 1.7); font-size: var(--f); }
+/* Too small for words: its icon, and how many are in it. Nearer it has them again. */
+.frame[data-size='tiny'] > .cap { padding: 0; align-items: center; justify-content: center; }
+.frame[data-size='tiny'] > .cap > :not(.k), .frame[data-size='tiny'] > .cap .k em, .frame[data-size='tiny'] > :is(.face, .turn) { display: none; }
 .frame[data-size='bare'][data-tone] > .cap .m { display: flex; }
 .frame.picked > .disc { outline: 2px solid var(--we-role-accent); outline-offset: 3px; }
 .frame[data-form='card'].picked > .disc { outline-offset: 0; box-shadow: 0 0 22px color-mix(in oklab, var(--we-role-accent) 30%, transparent); }
@@ -128,6 +134,10 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .kids.out svg { transform: rotate(180deg); }
 .kids:hover svg { background: var(--we-role-surface-raised); }
 .fold { position: absolute; left: calc(var(--d) / 2 - 20px); top: calc(var(--d) * var(--r, 0.5) / 2 - 12px); min-width: 28px; height: 24px; padding: 0 7px; border-radius: 13px; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--surface); border: 1.5px dashed var(--h); }
+
+.kids[data-n]:not([data-n=''])::after { content: attr(data-n); position: absolute; left: 30px; top: 9px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--surface); border: 1px solid var(--line); color: var(--we-role-text); }
+.opening { display: inline-flex; align-items: center; gap: 2px; padding: 0 3px 0 11px; border-radius: 15px; background: var(--surface); border: 1px solid var(--line); font-size: 12.5px; color: var(--dim); }
+.opening button { min-height: 28px; padding: 0 10px; border: 0; }
 
 /* Turned over: who said it. Drawn by the browser, the same for every kind. */
 .turn { position: absolute; left: calc(var(--d) / 2 - 34px); top: calc(var(--d) * var(--r, 0.5) / -2 + 4px); width: 30px; height: 30px; padding: 6px; border: 0; border-radius: 50%; background: none; color: var(--dim); cursor: pointer; z-index: 3; opacity: 0; }
@@ -247,6 +257,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .meter { position: fixed; left: 50%; bottom: 0; translate: -50% 0; z-index: 11; pointer-events: none; font: 11px/1.4 var(--mono); white-space: pre; padding: 3px 10px; border-radius: 8px 8px 0 0; background: var(--surface); color: var(--dim); }
 :is(.saying, .wants) { position: fixed; left: 50%; top: calc(var(--bar) + 14px); translate: -50% 0; z-index: 40; max-width: min(640px, calc(100vw - 24px)); padding: 8px 16px; border-radius: 16px; background: var(--we-role-text); color: var(--we-role-ground); font-weight: 600; font-size: 13px; }
 
+.saying button { margin-left: 12px; padding: 4px 12px; border-radius: 13px; border: 1px solid currentColor; background: none; font-weight: 700; cursor: pointer; }
 .rail { position: fixed; left: 12px; top: calc(var(--bar) + 58px); z-index: 22; width: 116px; display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 22px; background: color-mix(in oklab, var(--surface) 94%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .rail h4 { margin: 2px 8px 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
 .rail button { height: 32px; border: 0; border-radius: 10px; padding: 0 8px; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; color: var(--dim); background: none; text-align: left; cursor: pointer; white-space: nowrap; }
@@ -301,6 +312,9 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 /* What can be done with the level itself stands in its upper right corner, clear of its things. */
 .rim:not(.next, .of-sheet) { left: calc(var(--w) / 2 - 14px); top: calc(var(--high) / -2 + 42px); translate: -100% 0; }
 .rim.of-sheet { margin-top: 10px; }
+.rim.above { translate: -50% -100%; margin-top: 9px; }
+.rim, .over > .edit { scale: calc(1 / var(--nearer, 1)); transform-origin: 50% 0; }
+.rim.above { transform-origin: 50% 100%; }
 .rim .note { color: var(--we-role-danger); align-self: center; font-size: 12.5px; }
 .rim button { box-shadow: var(--shadow); }
 .over { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 900; }

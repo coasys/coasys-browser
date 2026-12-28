@@ -14,7 +14,7 @@
  * - A frame is a label, a preview (content drawn, session paused) or live. Mounting happens only while
  *   the camera is still.
  */
-import { type Field, fieldOf } from './arrange';
+import { type Field, fieldOf, WORDS_FROM } from './arrange';
 import { icon } from './icon';
 import { tintOf } from './look';
 
@@ -27,6 +27,8 @@ export interface Link {
   d: number;
   /** How high it is for its width, when it is no circle. */
   r?: number;
+  /** Its words are so much smaller. */
+  scale?: number;
 }
 
 /** What is written on a circle, and how it looks. `tone` is what can be done with it, `look` what it is. */
@@ -82,6 +84,8 @@ export interface World {
   lines?(id: string): [string, string][];
   /** They go down and across. */
   elbows?(id: string): boolean;
+  /** Those that stand in rows under what was opened: one rail goes down beside them, and to each. */
+  under?(id: string): Set<string>;
   /** What belongs to a child goes beside it, or into it. */
   toggle?(level: string, id: string): void;
   /** What hangs on a child, and goes where it goes. */
@@ -163,6 +167,8 @@ interface Frame {
   faces?: string;
   card?: { view: string; el: HTMLElement; content: Content };
   form?: string;
+  /** How high it is drawn at rest. */
+  high0?: number;
   /** Two levels up and more, and whether it is hidden for that. */
   high?: boolean;
   huge?: boolean;
@@ -477,9 +483,10 @@ export class Plane {
         f.el.style.setProperty('--r', r === undefined ? null : r.toFixed(4));
         // What there is room for: a kind, a name and more, or the name alone.
         const high = this.d * size * (r ?? 1);
-        const room = depth !== 1 || f.form !== 'card' || high >= 96 ? '' : high >= 66 ? 'low' : 'bare';
-        if (room) f.el.dataset.size = room;
-        else delete f.el.dataset.size;
+        f.high0 = high;
+        const scale = depth > 0 ? this.link(path[path.length - 2], path[path.length - 1]).scale : undefined;
+        f.el.style.setProperty('--scale', scale === undefined ? null : scale.toFixed(3));
+        this.fits(f);
         this.face(f);
       }
       const mine = key === this.path.join('/');
@@ -504,6 +511,15 @@ export class Plane {
     for (const fn of this.listeners.drawn) fn();
     this.ground();
     this.fill();
+  }
+  /** How much nearer the camera is than at rest: what is too small for words then may have them now. */
+  private nearer = 1;
+  private fits(f: Frame): void {
+    const [w, high] = [this.d * f.size * this.nearer, (f.high0 ?? 0) * this.nearer];
+    const room = f.path.length !== this.path.length + 1 || f.form !== 'card' ? '' : w < WORDS_FROM ? 'tiny' : high >= 96 ? '' : high >= 66 ? 'low' : 'bare';
+    if ((f.el.dataset.size ?? '') === room) return;
+    if (room) f.el.dataset.size = room;
+    else delete f.el.dataset.size;
   }
   /** Go on making the small circles that are still missing. Waits while the camera moves. */
   private fill(): void {
@@ -646,7 +662,8 @@ export class Plane {
       f.el.append(bud);
     }
     bud.classList.toggle('out', beside);
-    bud.title = `${n ?? 'Some'} ${beside ? 'beside it: put them inside' : 'inside: show them beside it'} (Space)`;
+    bud.title = `${n ?? 'Some'} ${beside ? 'beside it: put them inside' : 'inside: show them here'} (Space)`;
+    bud.dataset.n = beside || !n ? '' : String(n);
     bud.setAttribute('aria-label', bud.title);
     bud.setAttribute('aria-expanded', String(beside));
     if (!more) return void fold?.remove();
@@ -752,9 +769,17 @@ export class Plane {
     const at = new Map(this.world.links(this.current).map((l) => [l.child, held?.own.has(l.child) ? { ...l, x: l.x + held.x, y: l.y + held.y } : l]));
     const p = (n: number) => n.toFixed(4);
     const elbows = this.world.elbows?.(this.current);
+    const under = this.world.under?.(this.current);
     for (const [a, b] of lines) {
       const [from, to] = [at.get(a), at.get(b)];
       if (!from || !to) continue;
+      if (under?.has(b) && to.y - (to.d * (to.r ?? 1)) / 2 > from.y + (from.d * (from.r ?? 1)) / 2) {
+        // One rail down the left edge of the branch, along each row, and into every card.
+        const q = (to.scale ?? 1) / this.d;
+        const [x0, y0, y1, x1] = [from.x - from.d / 2 + 9 * q, from.y + (from.d * (from.r ?? 1)) / 2, to.y - (to.d * (to.r ?? 1)) / 2, to.x - to.d / 2 + 16 * q];
+        by.set(a, `${by.get(a) ?? ''}M${p(x0)} ${p(y0)}V${p(y1 - 6 * q)}H${p(x1)}V${p(y1)}`);
+        continue;
+      }
       // Out of the side that looks at it, and into the side that looks back.
       const [dx, dy] = [to.x - from.x, to.y - from.y];
       const [hf, ht] = [(from.d * (from.r ?? 1)) / 2, (to.d * (to.r ?? 1)) / 2];
@@ -893,6 +918,13 @@ export class Plane {
       this.shape(f);
       if (this.world.hasContent(f.id)) content.push({ f, px: this.w * f.s * this.cam.k });
       else if (f.content) this.unmount(f);
+    }
+    // Opening and going nearer are one thing: what was too small to be read gets its words when the camera is near enough.
+    const nearer = Math.max(1, Math.round((this.cam.k / this.fit(this.path).k) * 4) / 4);
+    if (nearer !== this.nearer) {
+      this.nearer = nearer;
+      this.el.style.setProperty('--nearer', String(nearer));
+      for (const f of this.frames.values()) if (f.path.length === this.path.length + 1) this.fits(f);
     }
     const currentKey = this.path.join('/');
     const rank = (e: { f: Frame; px: number }) =>

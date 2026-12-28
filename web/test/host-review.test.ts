@@ -31,8 +31,11 @@ test('add public address keeps this computer’s own addresses and refuses an em
   const origins = write?.params.set?.public_origins ?? [];
   assert.deepEqual(origins, ['https://host.example:12001', 'http://127.0.0.1:12000', 'http://localhost:12000', 'http://[::1]:12000']);
   const before = sent.filter((row) => row.type === 'runtime.setConfig').length;
-  const empty = actOn(call, emit('setAddress', { address: '  ' }));
+  const said: unknown[] = [];
+  const empty = actOn(call, emit('setAddress', { address: '  ' }), undefined, { onRow: (row: { error?: string }) => said.push(row.error) });
   assert.equal(empty[0], 'REFUSAL');
+  await new Promise((done) => setTimeout(done, 40));
+  assert.equal(said.includes('Name an address first'), true);
   assert.equal(sent.filter((row) => row.type === 'runtime.setConfig').length, before);
 });
 

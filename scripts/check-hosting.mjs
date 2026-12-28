@@ -188,8 +188,13 @@ const paidState = {
   ],
   rates: [{ description: 'llm', label: 'LLM', priceInHOT: '0.05' }],
   status: { joined: true, agentKey: 'uhCAk-host', ledger: { currency: 'HoloFuel', unit: 'HF' } },
-  balance: { amount: '2.10', unit: 'HF' },
-  history: [{ direction: 'in', amount: '1.00', from: 'ada@example.com', timestamp: '2026-12-01' }],
+  balance: { balance: { '0': 1020 } },
+  history: [
+    { id: 'a', tx_type: 'Accept', amount: { '0': 1000 }, counterparty: 'ada@example.com', timestamp: Date.parse('2026-12-14T18:05:00Z') * 1000, history: [{ id: 'p', tx_type: 'Proposal', amount: { '0': 1000 } }] },
+    { id: 'b', tx_type: 'Accept', amount: { '0': '-0.5' }, counterparty: 'did:pay', timestamp: Date.parse('2026-12-13T10:15:00Z') * 1000, history: [{ id: 'q', tx_type: 'Proposal', amount: { '0': '-0.5' } }] },
+    { id: 'q', tx_type: 'Proposal', amount: { '0': '-0.5' }, counterparty: 'did:pay', timestamp: Date.parse('2026-12-13T10:14:00Z') * 1000, history: [] },
+    { id: 'c', tx_type: 'Proposal', amount: { '0': 20 }, counterparty: 'did:other', timestamp: Date.parse('2026-12-14T17:40:00Z') * 1000, history: [] },
+  ],
   config: { values: { public_origins: ['https://host.example:12001'] } },
   policy: { signup: 'anyone' },
 };
@@ -203,16 +208,16 @@ ok('hosting on: the app root is inert and hidden', paidApp.inert === true && pai
 const labels = [...(layer?.querySelectorAll('[data-host-rail] [data-go]') ?? [])].map((el) => el.getAttribute('aria-label'));
 ok('the rail shows WE’s page names', RAIL_PAID.every((name) => labels.includes(name)), labels);
 ok('the marker says paid hosting', layer?.querySelector('[data-host-marker]')?.getAttribute('data-host-marker') === COPY.markerPaid, layer?.querySelector('[data-host-marker]')?.getAttribute('data-host-marker'));
-ok('the dashboard says WE’s sentences', layer.textContent.includes(COPY.title) && layer.textContent.includes(COPY.lede) && layer.textContent.includes(COPY.dashboard) && layer.textContent.includes(COPY.dashboardLede) && layer.textContent.includes(COPY.paidTitle) && layer.textContent.includes(COPY.outOfCredits('ada@example.com')) && layer.textContent.includes('Loaded wallet page only. Loaded wallet entries: 1.'), layer.textContent.slice(0, 500));
+ok('the dashboard says WE’s sentences', layer.textContent.includes(COPY.title) && layer.textContent.includes(COPY.lede) && layer.textContent.includes(COPY.dashboard) && layer.textContent.includes(COPY.dashboardLede) && layer.textContent.includes(COPY.paidTitle) && layer.textContent.includes(COPY.outOfCredits('ada@example.com')) && layer.textContent.includes('Loaded wallet page only. Loaded wallet entries: 3.') && layer.textContent.includes('1,020.00 HF'), layer.textContent.slice(0, 500));
 ok('the sentences are not written in the layer', !surfaceSrc.includes(COPY.lede) && !viewSrc.includes(COPY.lede) && treeText.includes(COPY.lede));
 
 const go = (id) => layer.querySelector(`[data-go="${id}"]`).click();
 go('users');
-ok('users says WE’s sentences', layer.textContent.includes(COPY.usersLede) && layer.textContent.includes(COPY.hostedUsers) && layer.textContent.includes('● Online · Metered · 0.00 credits · 2 spaces · paid 1.00 HF') && layer.textContent.includes('○ Last seen 24 h ago · Free access · 1 space') && layer.textContent.includes('Paid to this host on the loaded wallet page: 1.00 HF in 1 payment') && layer.textContent.includes(COPY.onlineFoot) && layer.textContent.includes(COPY.setCredits) && !layer.textContent.includes('perspective'), layer.textContent.slice(0, 700));
+ok('users says WE’s sentences', layer.textContent.includes(COPY.usersLede) && layer.textContent.includes(COPY.hostedUsers) && layer.textContent.includes('● Online · Metered · 0.00 credits · 2 spaces · paid 1,000.00 HF') && layer.textContent.includes('○ Last seen 24 h ago · Free access · 1 space') && layer.textContent.includes('Paid to this host on the loaded wallet page: 1,000.00 HF in 1 payment') && layer.textContent.includes(COPY.onlineFoot) && layer.textContent.includes(COPY.setCredits) && !layer.textContent.includes('perspective'), layer.textContent.slice(0, 700));
 go('prices');
 ok('prices says WE’s sentences', layer.textContent.includes(COPY.pricesLede) && layer.textContent.includes(COPY.rates) && layer.textContent.includes(HELD));
 go('wallet');
-ok('wallet says WE’s sentences', layer.textContent.includes(COPY.walletLede) && layer.textContent.includes(COPY.noPayout) && layer.textContent.includes(COPY.sendNow) && layer.textContent.includes(COPY.receive) && layer.textContent.includes(HELD));
+ok('wallet says WE’s sentences', layer.textContent.includes(COPY.walletLede) && layer.textContent.includes(COPY.noPayout) && layer.textContent.includes(COPY.sendNow) && layer.textContent.includes(COPY.receive) && layer.textContent.includes(HELD) && layer.textContent.includes('1,020.00 HF') && layer.textContent.includes('In: 1,000.00 HF (1) · Out: 0.50 HF (1)') && !layer.textContent.includes('No balance yet'));
 const before = paidFake.sent.length;
 layer.querySelector('[data-held]').click();
 ok('a held action is muted and is not sent', layer.querySelector('.held') != null && !paidFake.sent.slice(before).some((type) => type === 'runtime.unytSendHot' || type === 'runtime.setHostRates' || type === 'runtime.setFreeHostingEnabled'));

@@ -34,8 +34,12 @@ function money(n: number, unit: string): string {
 }
 
 function creditsOf(raw: unknown): string {
-  const n = Number(raw);
-  return Number.isFinite(n) ? n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(raw ?? '0');
+  const text = typeof raw === 'number' || typeof raw === 'string' ? String(raw).trim() : '';
+  const n = Number(text === '' ? raw : text);
+  if (!Number.isFinite(n)) return String(raw ?? '0');
+  const frac = (text.split('.')[1] ?? '').replace(/e.*$/i, '').length;
+  const max = Math.min(8, Math.max(2, frac));
+  return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: max });
 }
 
 function plain(n: number): string {
@@ -59,29 +63,145 @@ interface User {
   hotWalletAddress?: string | null;
 }
 
-function entriesOf(history: unknown): Row[] {
-  if (Array.isArray(history)) return history as Row[];
-  if (history && typeof history === 'object') {
-    const bag = history as Row;
-    for (const key of ['entries', 'items', 'history']) if (Array.isArray(bag[key])) return bag[key] as Row[];
+/** Same three sentences as the host page. A missing policy says nothing, and the tree keeps its own line. */
+const WHO: Record<string, string> = {
+  anyone: 'Everybody who has the address may join',
+  by_invite: 'Who has an invitation may join',
+  no_one: 'Nobody new may join',
+};
+
+const UNYT_HF = '0';
+const INCOMING = new Set(['incoming', 'in', 'credit', 'received', 'receive']);
+const OUTGOING = new Set(['outgoing', 'out', 'debit', 'sent', 'send', 'spend']);
+const STEP_PRIORITY: Record<string, number> = { Reject: 5, Rejection: 5, Declined: 5, Cancelled: 5, Accept: 4, Receipt: 4, Commitment: 2, Proposal: 1 };
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+function toNumber(v: unknown): number | null {
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) return Number(v);
+  return null;
+}
+function parsed(v: unknown): unknown {
+  if (typeof v !== 'string') return v;
+  const token = v.trim();
+  if (/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(token)) return token;
+  try { return JSON.parse(v); } catch { return v; }
+}
+function pick(obj: Record<string, unknown>, keys: string[]): unknown {
+  for (const key of keys) if (obj[key] !== undefined && obj[key] !== null) return obj[key];
+  return undefined;
+}
+/** A Unyt amount map (`{"0": 1020}`) or a plain number. HF is the index `"0"`. */
+function unytEntry(v: unknown): { unitIndex: string | null; value: unknown } {
+  if (!isRecord(v)) return { unitIndex: null, value: v };
+  if (UNYT_HF in v) return { unitIndex: UNYT_HF, value: v[UNYT_HF] };
+  const first = Object.entries(v)[0];
+  return first === undefined ? { unitIndex: null, value: undefined } : { unitIndex: first[0], value: first[1] };
+}
+function plainDecimal(token: string): string {
+  const m = /^(-?)(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/.exec(token);
+  if (!m) return token;
+  const digits = m[2] + (m[3] ?? '');
+  const point = m[2].length + Number(m[4]);
+  const text = point <= 0 ? `0.${'0'.repeat(-point)}${digits}` : point >= digits.length ? `${digits}${'0'.repeat(point - digits.length)}` : `${digits.slice(0, point)}.${digits.slice(point)}`;
+  return m[1] + text.replace(/^0+(?=\d)/, '');
+}
+function amountText(v: unknown): string | null {
+  if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) return plainDecimal(v.trim());
+  const n = toNumber(v);
+  return n === null ? null : plainDecimal(String(n));
+}
+function namedUnit(explicit: unknown, unitIndex: string | null): string | null {
+  if (typeof explicit === 'string' && explicit) return explicit;
+  if (unitIndex !== null && unitIndex !== UNYT_HF) return `unit ${unitIndex}`;
+  return null;
+}
+function unytStatus(txType: string): 'completed' | 'pending' | 'rejected' | null {
+  if (txType === 'Accept' || txType === 'Receipt') return 'completed';
+  if (txType === 'Proposal' || txType === 'Commitment') return 'pending';
+  if (['Reject', 'Rejection', 'Declined', 'Cancelled'].includes(txType)) return 'rejected';
+  return null;
+}
+function ledgerDate(v: unknown): string {
+  const n = toNumber(v);
+  if (n !== null) {
+    const ms = n > 1e14 ? n / 1000 : n > 1e11 ? n : n * 1000;
+    const d = new Date(ms);
+    if (!Number.isNaN(d.getTime())) return d.toISOString();
   }
-  return [];
+  return typeof v === 'string' ? v : '';
 }
 
-function directionOf(row: Row): 'in' | 'out' | '' {
-  const d = String(row.direction ?? row.dir ?? '').toLowerCase();
-  if (d === 'in' || d === 'incoming') return 'in';
-  if (d === 'out' || d === 'outgoing') return 'out';
-  return '';
-}
+interface LedgerRow { amount: number | null; direction: 'in' | 'out' | ''; unit: string | null; from: string; date: string; status: string | null }
 
-function amountOf(row: Row): number | null {
-  const n = Number(row.amount ?? row.value);
-  return Number.isFinite(n) ? n : null;
+/** One history entry, the same read as WE's `toLedgerEntry`: sign and `tx_type`, not a made-up direction field. */
+function toLedgerEntry(entry: unknown): LedgerRow {
+  if (!isRecord(entry)) return { amount: null, direction: '', unit: null, from: '', date: '', status: null };
+  const amountField = unytEntry(pick(entry, ['amount', 'value', 'quantity', 'balance', 'available', 'spendable']));
+  const raw = toNumber(amountField.value);
+  const txType = typeof entry.tx_type === 'string' ? entry.tx_type : '';
+  const dirText = String(pick(entry, ['direction', 'type', 'kind']) ?? '').toLowerCase();
+  const direction = INCOMING.has(dirText) ? 'in' : OUTGOING.has(dirText) || (raw !== null && raw < 0) ? 'out' : txType && raw !== null && raw > 0 ? 'in' : '';
+  const otherRaw = pick(entry, ['counterparty', 'counterparty_agent', 'counterpartyAgent', 'from', 'sender', 'spender', 'to', 'recipient', 'receiver']);
+  const other = Array.isArray(otherRaw) ? otherRaw[0] : otherRaw;
+  return {
+    amount: raw === null ? null : Math.abs(raw),
+    direction: direction as LedgerRow['direction'],
+    unit: namedUnit(pick(entry, ['unit', 'currency', 'symbol']), amountField.unitIndex),
+    from: typeof other === 'string' ? other : '',
+    date: ledgerDate(pick(entry, ['timestamp', 'time', 'date', 'created_at', 'createdAt'])),
+    status: txType ? unytStatus(txType) : typeof entry.status === 'string' ? entry.status : null,
+  };
 }
-
-function fromOf(row: Row): string {
-  return String(row.from ?? row.counterparty ?? row.email ?? row.source ?? '');
+function rootId(tx: Record<string, unknown>): string | null {
+  const deepest = (t: Record<string, unknown>): string | null => {
+    const h = t.history;
+    if (!Array.isArray(h) || h.length === 0) return null;
+    for (const step of h) {
+      const found = isRecord(step) ? deepest(step) : null;
+      if (found) return found;
+    }
+    const last: unknown = h[h.length - 1];
+    return isRecord(last) && (typeof last.id === 'string' || typeof last.id === 'number') ? String(last.id) : null;
+  };
+  const own = typeof tx.id === 'string' || typeof tx.id === 'number' ? String(tx.id) : null;
+  return deepest(tx) ?? own;
+}
+/** Proposal and accept of one transfer become the step that says where it stands. Same fold as WE's `collapseFlows`. */
+function collapseFlows(list: unknown[]): unknown[] {
+  const flows = new Map<string, Record<string, unknown>>();
+  const loose: unknown[] = [];
+  for (const tx of list) {
+    const root = isRecord(tx) && typeof tx.tx_type === 'string' ? rootId(tx) : null;
+    if (!root || !isRecord(tx)) { loose.push(tx); continue; }
+    const existing = flows.get(root);
+    const rank = (t: Record<string, unknown>) => STEP_PRIORITY[String(t.tx_type)] ?? 0;
+    if (!existing || rank(tx) > rank(existing)) flows.set(root, tx);
+  }
+  if (flows.size === 0) return list;
+  const time = (t: unknown) => (isRecord(t) ? (toNumber(t.timestamp) ?? 0) : 0);
+  return [...flows.values(), ...loose].sort((a, b) => time(b) - time(a));
+}
+function historyRows(page: unknown): LedgerRow[] {
+  const value = parsed(page);
+  const list = Array.isArray(value) ? value : isRecord(value) && Array.isArray(value.items) ? value.items : isRecord(value) && Array.isArray(value.entries) ? value.entries : isRecord(value) && Array.isArray(value.history) ? value.history : [];
+  return collapseFlows(list).map(toLedgerEntry);
+}
+/** `get_ledger` (`{ balance: {"0": 1020} }`) or a plain `{ amount, unit }`. A null unit is HF. */
+function readBalance(ledger: unknown): { amount: string; unit: string | null } | null {
+  if (ledger == null || ledger === '') return null;
+  const value = parsed(ledger);
+  if (!isRecord(value)) {
+    const amount = amountText(unytEntry(value).value);
+    return amount == null ? null : { amount, unit: null };
+  }
+  const top = pick(value, ['balance', 'available', 'amount']);
+  const field = unytEntry(top !== undefined ? top : value);
+  const amount = amountText(field.value);
+  if (amount == null) return null;
+  return { amount, unit: namedUnit(pick(value, ['unit', 'currency', 'symbol']), field.unitIndex) };
 }
 
 /** One `HostScreen` row. `now` is the clock the relative times use. */
@@ -105,7 +225,7 @@ export async function buildHostPicture(call: Call, now = Date.now()): Promise<Ro
   const joined = status?.joined === true;
   const unit = String((status?.ledger as Row | undefined)?.unit ?? (balanceRaw?.unit as string | undefined) ?? 'HF');
   const currency = String((status?.ledger as Row | undefined)?.currency ?? 'HoloFuel');
-  const origins = ((config.values as Row | undefined)?.public_origins ?? []) as string[];
+  const origins = ((config && typeof config === 'object' ? (config.values as Row | undefined) : undefined)?.public_origins ?? []) as string[];
   const address = origins.find((x) => String(x).startsWith('https:')) ?? '';
   const stage = (session?.stage === 'verify' || session?.stage === 'ready' || session?.stage === 'signed-out' ? session.stage : joined ? 'ready' : 'signed-out') as 'signed-out' | 'verify' | 'ready';
   const modeConfirmed = typeof session?.modeConfirmed === 'boolean' ? session.modeConfirmed : freeKnown || joined;
@@ -134,7 +254,7 @@ export async function buildHostPicture(call: Call, now = Date.now()): Promise<Ro
     setupDone,
   });
 
-  const entries = entriesOf(historyRaw);
+  const entries = historyRows(historyRaw);
   let inSum = 0;
   let outSum = 0;
   let inCount = 0;
@@ -142,19 +262,19 @@ export async function buildHostPicture(call: Call, now = Date.now()): Promise<Ro
   const recent: { amount: string; from: string; date: string }[] = [];
   const paidBy = new Map<string, { sum: number; count: number }>();
   for (const row of entries) {
-    const dir = directionOf(row);
-    const amount = amountOf(row);
+    const dir = row.direction;
+    const amount = row.amount;
     if (!dir || amount === null) continue;
-    if (String(row.unit ?? unit).toUpperCase() !== unit.toUpperCase()) continue;
-    if (row.status === 'pending' || row.status === 'rejected' || row.status === null) continue;
-    const who = fromOf(row);
+    if (row.unit !== null && row.unit.toUpperCase() !== unit.toUpperCase()) continue;
+    if (row.status === 'pending' || row.status === 'rejected') continue;
+    const whoPaid = row.from;
     if (dir === 'in') {
       inSum += amount;
       inCount += 1;
-      if (recent.length < 5) recent.push({ amount: money(amount, unit), from: who, date: String(row.timestamp ?? row.date ?? '').slice(0, 10) });
-      if (who) {
-        const had = paidBy.get(who) ?? { sum: 0, count: 0 };
-        paidBy.set(who, { sum: had.sum + amount, count: had.count + 1 });
+      if (recent.length < 5) recent.push({ amount: money(amount, unit), from: whoPaid, date: row.date.slice(0, 10) });
+      if (whoPaid) {
+        const had = paidBy.get(whoPaid) ?? { sum: 0, count: 0 };
+        paidBy.set(whoPaid, { sum: had.sum + amount, count: had.count + 1 });
       }
     } else {
       outSum += amount;
@@ -191,8 +311,9 @@ export async function buildHostPicture(call: Call, now = Date.now()): Promise<Ro
     };
   }).sort((a, b) => Number(b.online) - Number(a.online));
 
-  const balanceAmount = balanceRaw && (typeof balanceRaw.amount === 'number' || typeof balanceRaw.amount === 'string') ? Number(balanceRaw.amount) : null;
-  const balanceUnit = String(balanceRaw?.unit ?? unit);
+  const read = readBalance(balanceRaw);
+  const balanceAmount = read ? Number(read.amount) : null;
+  const balanceUnit = read?.unit && read.unit.toUpperCase() !== 'HOLOFUEL' ? read.unit : unit;
   const attention: { kind: string; name: string; page: string }[] = [];
   if (!address) attention.push({ kind: 'address', name: '', page: 'node' });
   if (!free) {
@@ -231,6 +352,7 @@ export async function buildHostPicture(call: Call, now = Date.now()): Promise<Ro
     email: String(session?.email ?? ''),
     role: String(session?.role ?? ''),
     modeName: free ? 'Free for everyone' : 'Paid with HoloFuel',
+    who: WHO[String(policy.signup ?? '')] ?? '',
     users: rows,
     online: rows.filter((u) => u.online).map((u) => ({ name: u.name, standing: u.creditRight })),
     attention,

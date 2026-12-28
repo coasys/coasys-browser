@@ -101,6 +101,10 @@ export class Hang {
     const followed = this.followed();
     return offered(t).filter((a) => a.kind === 'add' && a.of === kind).sort((a, b) => Number(followed.has(b.name)) - Number(followed.has(a.name)));
   }
+  /** One way for each kind: two ties of one kind into a thing would be two buttons with the same words. */
+  onePerKind(id: string, adds: Offered[]): Offered[] {
+    return adds.flatMap((a, i) => (adds.findIndex((b) => b.of === a.of) === i ? [(a.of && this.ways(id, a.of)[0]) || a] : []));
+  }
   /** Whether a thing of a kind can hang on this thing. */
   takes(id: string, kind: string): boolean {
     return this.ways(id, kind).length > 0;

@@ -144,14 +144,16 @@ export class Tools {
     this.el.hidden = !kinds.length;
     const said = !bar ? '' : bar.note || (kinds.length ? '' : bar.say);
     this.line.hidden = !said;
-    this.line.dataset.why = bar && !kinds.length ? 'read' : 'note';
+    if (said) this.line.dataset.why = bar && !kinds.length ? 'read' : 'note';
+    else delete this.line.dataset.why;
     if (this.line.textContent !== said) this.line.textContent = said;
     const root = document.documentElement;
     root.toggleAttribute('data-tools', kinds.length > 0);
     if (!on) return;
     const undo = this.undoable();
     const phone = this.host.phone();
-    const now = JSON.stringify([kinds.map((k) => [k.key, k.label, k.hue, k.icon, Boolean(k.picture)]), Boolean(undo), phone, this.held?.key]);
+    // A kind makes its things at the level it was offered at: at another level the buttons are others.
+    const now = JSON.stringify([this.host.plane.current, kinds.map((k) => [k.key, k.label, k.hue, k.icon, Boolean(k.picture)]), Boolean(undo), phone, this.held?.key]);
     if (now !== this.shown) {
       this.shown = now;
       const had = this.el.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.tool : undefined;
@@ -365,6 +367,19 @@ export class Tools {
   }
   private toMap(): void {
     (this.host.stage.querySelector<HTMLElement>('.map-near:not([hidden])') ?? this.host.stage).focus({ preventScroll: true });
+  }
+
+  /** On a phone a chosen thing has one field at the top of its sheet: what is written there goes below it. */
+  field(id: string): HTMLElement | undefined {
+    const kind = this.host.phone() ? this.host.hang.kindOf(id) : undefined;
+    const below = kind ? this.host.hang.below(kind, id) : undefined;
+    if (!below) return undefined;
+    const input = el('input', 'quick');
+    input.placeholder = `Write one ${below.label.toLowerCase()} below it`;
+    input.setAttribute('aria-label', input.placeholder);
+    // The writing sheet takes the focus at once, so that the keys of the phone stay.
+    input.onfocus = () => this.write(below, id);
+    return input;
   }
 
   // ---- the keys ----

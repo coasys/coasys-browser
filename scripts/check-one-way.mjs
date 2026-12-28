@@ -187,7 +187,8 @@ for (const [id, near, by] of [['birds', true, 'place'], ['birds-2', false, 'kind
 }
 
 // ---- things are made and changed on it ----
-const make = async (q, kind, text) => { await q.page.locator('.tray button', { hasText: kind }).first().click(); await q.page.locator('.tray .asking textarea, .tray .asking input').first().fill(text); await q.page.keyboard.press('Enter'); };
+// With the mouse a kind is chosen and then the ground pressed; Enter in place of the press writes it by itself.
+const make = async (q, kind, text) => { await q.page.locator('.tools [data-kind]', { hasText: kind }).first().click(); await q.page.keyboard.press('Enter'); await q.page.locator('.writer textarea').fill(text); await q.page.keyboard.press('Enter'); };
 await p.go('hall|');
 await p.settle(500);
 const had = (await map()).n;

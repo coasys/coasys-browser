@@ -52,7 +52,8 @@ interface Spec {
 }
 
 export class Writer {
-  readonly el = el('div', 'writer edit');
+  /** A box for writing (`edit`) only while it is open: else there is none. */
+  readonly el = el('div', 'writer');
   readonly line = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   private spec?: Spec;
   private last?: Written;
@@ -91,7 +92,7 @@ export class Writer {
     this.spot = undefined;
     this.el.replaceChildren();
     delete this.el.dataset.tint;
-    this.el.hidden = false;
+    this.show();
     this.line.style.display = 'none';
     this.position(id);
     this.asked(ask);
@@ -113,7 +114,7 @@ export class Writer {
     const { kind, up } = spec;
     const ask = kind.ask();
     this.el.dataset.tint = tintOf(kind.hue);
-    this.el.hidden = false;
+    this.show();
     // More than one value, or not words: the browser asks for them one after the other, and that is one thing made.
     const one = ask.params.length === 1 && ask.params[0]!.type === 'string' && !ask.params[0]!.options.length && !ask.params[0]!.many && !ask.confirm;
     if (!one) {
@@ -224,9 +225,10 @@ export class Writer {
     const it: Written = { id, kind: spec.kind.key, name: words, up: spec.up };
     const key = `${spec.up?.known ?? spec.up?.name ?? ''}|${spec.kind.key}`;
     const refused = (why: string) => {
-      this.host.say(`“${words}” was not kept: ${why}`);
+      this.host.say(`“${words}”: ${why}`);
       // The words come back to where they were written.
       this.drafts.set(key, words);
+      if (this.field && !this.field.value && this.key() === key) this.field.value = words;
       done('');
     };
     const made = (address: string) => {
@@ -282,8 +284,13 @@ export class Writer {
     for (const [n, v] of [['x1', at.x + (to[0]! - at.x) * k], ['y1', at.y + (to[1]! - at.y) * k], ['x2', to[0]!], ['y2', to[1]!]] as const) l.setAttribute(n, v.toFixed(1));
   }
 
+  private show(): void {
+    this.el.hidden = false;
+    this.el.classList.add('edit');
+  }
   private shut(): void {
     this.el.hidden = true;
+    this.el.classList.remove('edit');
     this.el.replaceChildren();
     this.line.style.display = 'none';
     this.spec = undefined;

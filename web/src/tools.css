@@ -10,14 +10,14 @@
 .tools button[aria-pressed='true'] { background: color-mix(in oklab, var(--h) 24%, var(--surface)); border-color: var(--h); }
 .tools .icon { font-size: 19px; width: 19px; height: 19px; }
 .tools .w { max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tools kbd { position: absolute; top: 3px; right: 5px; font: 600 10px/1 var(--mono); color: var(--dim); }
+.tools kbd { position: absolute; top: 3px; right: 5px; font: 600 11px/1 var(--mono); color: var(--dim); }
 .tools hr { flex: none; width: 36px; margin: 2px auto; border: 0; border-top: 1px solid var(--line); }
 /* A small window: signs without words, and keys without numbers beside them. */
 @media (max-height: 699px) and (min-width: 700px) {
   .tools { width: 50px; top: calc(var(--bar) + 44px); gap: 2px; }
   .tools button { width: 38px; min-height: 36px; padding: 3px 0; }
   .tools .w { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .tools kbd { top: 2px; right: 2px; font-size: 9px; }
+  .tools kbd { top: 1px; right: 1px; font-size: 11px; }
   .tools hr { width: 26px; margin: 1px auto; }
 }
 /* What lies at the lower left makes room for the column. */
@@ -26,7 +26,7 @@
 .zoomer { position: fixed; right: calc(var(--east, 0px) + 12px); bottom: 56px; z-index: 24; display: flex; gap: 6px; padding: 5px; border-radius: 22px; background: color-mix(in oklab, var(--surface) 94%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .zoomer button { min-width: 32px; min-height: 30px; padding: 0 10px; display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: 15px; border: 1px solid var(--line); background: var(--surface); color: var(--we-role-text); font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap; }
 .zoomer button:hover { background: var(--we-role-surface-raised); }
-.zoomer kbd { font: 600 10px/1 var(--mono); color: var(--dim); padding: 3px 5px; border: 1px solid var(--line); border-radius: 4px; }
+.zoomer kbd { font: 600 11px/1 var(--mono); color: var(--dim); padding: 3px 5px; border: 1px solid var(--line); border-radius: 4px; }
 
 .tools-note { position: fixed; left: calc(var(--west, 0px) + 92px); bottom: 14px; z-index: 27; max-width: min(460px, calc(100vw - 120px)); padding: 8px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); font-weight: 600; font-size: 12.5px; line-height: 1.35; }
 .tools-note[data-why='read'] { left: calc(var(--west, 0px) + 12px); top: calc(var(--bar) + 48px); bottom: auto; }
@@ -76,4 +76,5 @@
   .writer .keys button.go { background: var(--we-role-accent); border-color: var(--we-role-accent); color: var(--we-role-on-accent); }
   .writer .keys kbd, .writer .on-desk { display: none; }
   .writer .on-phone { display: inline; }
+  .inspector .quick { font: inherit; font-size: 16px; font-weight: 600; width: 100%; min-height: 48px; padding: 0 14px; border-radius: 14px; border: 1.5px solid var(--we-role-accent); background: color-mix(in oklab, var(--we-role-accent) 8%, transparent); color: inherit; }
 }

@@ -365,9 +365,13 @@ const showThing = async (id: string): Promise<void> => {
 const over = () => ({ right: phone() ? 0 : wide() });
 const outline = new Outline(world, plane, (id) => void showThing(id), (path) => { dropped = false; void plane.go(path).then(beside); });
 left.append(outline.el, side.el, agent.el);
+/** The kinds that can be made here, and what hangs on what. */
+const hang: Hang = new Hang(world, () => plane.current, () => [...engine.fits('chat'), ...engine.fits('call')]);
 const inspector = new Inspector({
   world, level: () => plane.current, pick: (id) => void showThing(id), enter: (id) => void plane.go([...plane.currentPath, id]), person: (did) => void showPerson(did),
   ask: (ask, box, done) => hands.askIn(ask, box, done), shut: () => hands.choosing(), extra: (id) => [opening(id), connecting(id)].filter((e) => e !== undefined),
+  adds: (id, offered) => hang.onePerKind(id, offered),
+  field: (id) => tools?.field(id),
 });
 const aboutX = el('button', 'x', '×');
 aboutX.type = 'button';
@@ -607,7 +611,7 @@ stage.addEventListener('click', (e) => { const d = e.target instanceof Element &
 const map = new MapView(stage, plane, world, (id) => hands.choosing(id), () => { keepHere(); step(); });
 tools = new Tools({
   world, plane, hands, map, stage, say, nav, phone,
-  hang: new Hang(world, () => plane.current, () => [...engine.fits('chat'), ...engine.fits('call')]),
+  hang,
   shown: () => shown === world,
   kinds: () => { const id = world.wordOf(plane.current); return plane.current !== world.node && id !== undefined && !world.page(plane.current) ? () => word(id) : undefined; },
 });

@@ -15,23 +15,23 @@ const enc = (id) => id.replace(/[%|@~#/]/g, (c) => `%${c.charCodeAt(0).toString(
 const browser = await launch();
 const two = async () => browser.newContext({ viewport: { width: 1600, height: 900 } });
 const a = await person(await two(), { ...world, token: world.write, shots: process.argv[2] });
-const kinds = async () => (await a.page.locator('.tray:not([hidden]) .kinds button').allInnerTexts()).map((s) => s.trim().toLowerCase());
+const kinds = async () => (await a.page.locator('.tools:not([hidden]) [data-kind] .w').allInnerTexts()).map((s) => s.trim().toLowerCase());
 const sentences = async () => (await a.page.locator('.frame.current [data-sentence]').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim());
 const said = (s) => a.until((t) => [...document.querySelectorAll('.frame.current [data-sentence]')].some((e) => e.innerText.replace(/\s+/g, ' ').includes(t)), s);
 
 // ---- the three places ----
 await a.go(`${N}|`);
-await a.until(() => document.querySelectorAll('.tray .kinds button').length === 2);
+await a.until(() => document.querySelectorAll('.tools [data-kind]').length === 2);
 ok('notes: private, two kinds to make', (await kinds()).join() === 'note,subject' && (await a.page.locator('.frame.current').getAttribute('data-look')) === 'closed', await kinds());
 await a.shot('01-notes');
 await a.go(`${H}|`);
-await a.until(() => document.querySelectorAll('.tray .kinds button').length === 5);
+await a.until(() => document.querySelectorAll('.tools [data-kind]').length === 5);
 ok('the group: shared, five kinds, and a chat by the interface its shape names', (await kinds()).length === 5 && (await a.page.locator('.frame.current').getAttribute('data-look')) === 'ring' && (await a.says()).kinds.join() === 'Word', [await kinds(), await a.says()]);
 await a.shot('02-hall');
 await a.go(`${S}|`);
 await a.until(() => document.querySelectorAll('.frame.near').length === 3);
 const shelf = await kinds();
-console.log(`     the library, for somebody with a token that may write: ${shelf.join(', ') || (await a.page.locator('.tray .say').innerText())}`);
+console.log(`     the library, for somebody with a token that may write: ${shelf.join(', ') || (await a.page.locator('.tools-note').innerText())}`);
 await a.shot('03-shelf');
 
 // ---- what they say of themselves ----

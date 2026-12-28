@@ -30,7 +30,7 @@ export interface Field {
 }
 /** A kind that is for connecting two things: which of its fields name them, and which holds the words. Some keep more: the kinds of both ends, and a line a program can read. */
 export interface Connects { from: string; to: string; words: string; fromKind?: string; toKind?: string; key?: string }
-export interface Inside { name: string; label: string; kind: string; whatFor: string; colour?: number; icon?: string; section: string; /** There is one, and not a list. */ one: boolean; connects?: Connects; /** Somebody waits while there is something in it: what to say then. */ urgent?: string; /** It stands with others of this name on a page of their own. */ page?: string }
+export interface Inside { name: string; label: string; kind: string; whatFor: string; colour?: number; icon?: string; section: string; /** There is one, and not a list. */ one: boolean; connects?: Connects; /** Somebody waits while there is something in it: what to say then. */ urgent?: string; /** It stands with others of this name on a page of their own. */ page?: string; /** The address of the kind, when the place says one. */ at?: string }
 export interface Deed { name: string; label: string; whatFor: string; confirm: string; held: string }
 export interface Flow { name: string; whatFor: string; states: { name: string; whatFor: string }[]; steps: { name: string; from: string; to: string; needs: number; whatFor: string }[] }
 export interface Kept { by: string; what: string }
@@ -57,6 +57,8 @@ export interface Description {
   missing: string[];
   /** It was not said by the place: read from what is there. */
   guessed: boolean;
+  /** The address of this kind, when the place says one. A place itself has none. */
+  cls?: string;
 }
 function connectsOf(t: Tree): Connects | undefined {
   const c = part(t, 'CONNECTS');
@@ -87,7 +89,7 @@ export function readDescription(t: Tree): Description {
   const it: Description = {
     address: String(t[1] ?? ''), kind: text(t, 'KIND'), name, label: textOf(t, 'LABEL') ?? words(name), whatFor: text(t, 'WHAT_FOR'), colour: number(t, 'COLOUR'), icon: textOf(t, 'ICON'),
     fields: all(t, 'FIELD').map(fieldOf),
-    inside: all(t, 'INSIDE').map((i) => ({ name: text(i, 'NAME'), label: textOf(i, 'LABEL') ?? words(text(i, 'NAME')), kind: textOf(i, 'KIND') ?? 'GROUP', whatFor: text(i, 'WHAT_FOR'), colour: number(i, 'COLOUR'), icon: textOf(i, 'ICON'), section: text(i, 'SECTION'), one: Boolean(part(i, 'ONE')), urgent: textOf(i, 'URGENT'), page: textOf(i, 'PAGE'), connects: connectsOf(i) })),
+    inside: all(t, 'INSIDE').map((i) => ({ name: text(i, 'NAME'), label: textOf(i, 'LABEL') ?? words(text(i, 'NAME')), kind: textOf(i, 'KIND') ?? 'GROUP', whatFor: text(i, 'WHAT_FOR'), colour: number(i, 'COLOUR'), icon: textOf(i, 'ICON'), section: text(i, 'SECTION'), one: Boolean(part(i, 'ONE')), urgent: textOf(i, 'URGENT'), page: textOf(i, 'PAGE'), connects: connectsOf(i), ...(textOf(i, 'ADDRESS') ? { at: textOf(i, 'ADDRESS') } : {}) })),
     deeds: all(t, 'ACTION').map((a) => ({ name: text(a, 'NAME'), label: textOf(a, 'LABEL') ?? text(a, 'NAME'), whatFor: text(a, 'WHAT_FOR'), confirm: text(a, 'CONFIRM'), held: text(a, 'HELD') })),
     flows: all(t, 'FLOW').map((f) => ({
       name: text(f, 'NAME'), whatFor: text(f, 'WHAT_FOR'),
@@ -99,6 +101,7 @@ export function readDescription(t: Tree): Description {
     kept: kept && { by: String(kept[1] ?? ''), what: text(kept, 'WHAT') },
     missing: all(t, 'MISSING').map((m) => String(m[1] ?? '')),
     guessed: Boolean(part(t, 'GUESSED')),
+    ...(textOf(t, 'ADDRESS') ? { cls: textOf(t, 'ADDRESS') } : {}),
   };
   return it;
 }

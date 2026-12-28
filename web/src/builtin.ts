@@ -1,0 +1,42 @@
+/**
+ * Whether a kind comes with the browser, decided by the address of the kind alone.
+ * One list, the classes We keeps for itself (`WE_PLUMBING_CLASSES`), written as the
+ * addresses this browser already uses, plus anything that lives under `ad4m://`.
+ * A later map can ask the same question. Nothing here is named by what people call it.
+ */
+const PLUMBING = new Set([
+  'we://Space',
+  'we://CollectionBlock',
+  'we://SpaceLandmark',
+  'we://Shape',
+  'we://AgentSettings',
+  'we://SpacePreference',
+  'we://SpaceTemplatePreference',
+  'we://Template',
+  'we://Theme',
+  'we://BundleListing',
+  'we://ReadMarker',
+  'we://MutedAgent',
+  'we://Conversation',
+  'we://DirectMessage',
+  'we://Policy',
+  'we://Role',
+  'we://RoleGrant',
+  'we://RoleRevocation',
+  'we://Wiring',
+  'we://SignalType',
+  'we://TaskState',
+  'we://RelationshipType',
+  'we://InvolvementType',
+  'we://Signal',
+  'we://Involvement',
+  'we://Placement',
+  'we://TypeStyle',
+  'we://EdgeRoute',
+  'we://ModelRun',
+  'we://Amendment',
+]);
+
+export function builtIn(address: string): boolean {
+  return address.startsWith('ad4m://') || PLUMBING.has(address);
+}

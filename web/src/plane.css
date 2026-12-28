@@ -397,6 +397,8 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 [data-west] :is(.rail, .horizon b, .hints) { translate: 320px 0; }
 [data-west] .tray { left: 320px; }
 [data-strip] :is(.saybar, .saying, .hello, .rail, .sift, .whohere) { margin-top: 72px; }
+/* On a phone the call takes more than one row, and what is said stands below all of it: its buttons are to be pressed. */
+@media (max-width: 699px) { .saying { width: max-content; } [data-strip] .saying { margin-top: calc(var(--strip, 66px) - 4px); } }
 [data-picked] .tray { display: none; }
 .outline { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 10px 10px; }
 .outline input { font: inherit; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--we-role-surface-sunken); color: inherit; }

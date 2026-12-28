@@ -205,8 +205,8 @@ export class Calls {
   }
 
   /** For the bar: nothing, a call to start, or one to join. */
-  button(place: Place | undefined): { label: string; live: boolean } | null {
-    if (this.in) return { label: 'In a call', live: true };
+  button(place: Place | undefined): { label: string; live: boolean; /** It is mine, and says so itself wherever I am. */ mine?: boolean } | null {
+    if (this.in) return { label: 'In a call', live: true, mine: true };
     if (this.starting) return { label: 'Calling…', live: true };
     const here = this.at(place);
     if (!here) return null;

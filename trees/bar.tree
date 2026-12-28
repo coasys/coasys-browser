@@ -129,8 +129,8 @@ VIEW
         TEST ( EXPR "zoom.call" )
         THEN
           we:button
-            PROP ( NAME variant, EXPR "zoom.phone && !zoom.call.live ? 'ghost' : 'outline'" )
-            PROP ( NAME square, EXPR "zoom.phone && !zoom.call.live" )
+            PROP ( NAME variant, EXPR "zoom.phone && (!zoom.call.live || zoom.call.mine) ? 'ghost' : 'outline'" )
+            PROP ( NAME square, EXPR "zoom.phone && (!zoom.call.live || zoom.call.mine)" )
             PROP ( NAME data-call, VALUE true )
             PROP ( NAME label, EXPR "zoom.call ? zoom.call.label : 'Call'" )
             PROP ( NAME title, VALUE <zoom/callWhy> )
@@ -138,9 +138,9 @@ VIEW
             ON ( EVENT click )
               DO ( CALL ( PROFILE zoom, NAME call ) )
             we:icon ( PROP ( NAME name, VALUE "phone" ) )
-            # On a phone the name of the place needs the room. That there is a call is worth a word there too.
+            # On a phone the name of the place needs the room. That there is a call to join is worth a word there too.
             IF
-              TEST ( EXPR "!zoom.phone || zoom.call.live" )
+              TEST ( EXPR "!zoom.phone || (zoom.call.live && !zoom.call.mine)" )
               THEN
                 we:text ( TEXT ( EXPR "zoom.call ? zoom.call.label : 'Call'" ) )
       we:Row ( PROP ( NAME flex, VALUE "1" ) )

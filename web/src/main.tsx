@@ -245,6 +245,7 @@ async function toTranscript(): Promise<void> {
   side.read();
 }
 document.body.append(called.el);
+new ResizeObserver(() => document.documentElement.style.setProperty('--strip', `${called.el.offsetHeight}px`)).observe(called.el);
 others = new Others(plane, world, () => (carrier && shown === world ? carrier.sources() : []), () => shown === world, (t) => say(t));
 document.body.append(others.el, others.row);
 const ties = new Ties(plane, world.connections, (id) => world.label(id).name, (did) => world.nameFor(plane.current, did), (text) => say(text));

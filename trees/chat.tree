@@ -6,6 +6,7 @@ VIEW
   FORMAT 1
   NAME "Chat"
   USES ( PREFIX we, ADDRESS builtin:we )
+  USES ( PREFIX html, ADDRESS builtin:html )
   FOR "https://coasys.org/sdna/talk#MessageShape"
   BODY
     we:Column
@@ -142,17 +143,16 @@ VIEW
               IF
                 TEST ( EXPR "line.call" )
                 THEN
-                  we:button
-                    PROP ( NAME variant, EXPR "line.live ? 'solid' : 'soft'" )
-                    PROP ( NAME size, VALUE "sm" )
+                  html:button
+                    PROP ( NAME type, VALUE "button" )
                     PROP ( NAME data-line, VALUE <line/id> )
                     PROP ( NAME data-call-entry, VALUE <line/call> )
                     PROP ( NAME title, VALUE "What was said in it" )
-                    PROP ( NAME styles, OBJECT ( ENTRY ( NAME flex-shrink, VALUE "0" ), ENTRY ( NAME height, VALUE "auto" ), ENTRY ( NAME padding, VALUE "7px 14px" ), ENTRY ( NAME white-space, VALUE "normal" ), ENTRY ( NAME text-align, VALUE "left" ) ) )
+                    PROP ( NAME style, OBJECT ( ENTRY ( NAME display, VALUE "flex" ), ENTRY ( NAME gap, VALUE "10px" ), ENTRY ( NAME alignItems, VALUE "center" ), ENTRY ( NAME flexShrink, VALUE "0" ), ENTRY ( NAME width, VALUE "100%" ), ENTRY ( NAME boxSizing, VALUE "border-box" ), ENTRY ( NAME padding, VALUE "9px 12px" ), ENTRY ( NAME font, VALUE "inherit" ), ENTRY ( NAME fontSize, VALUE "13px" ), ENTRY ( NAME fontWeight, VALUE "600" ), ENTRY ( NAME lineHeight, VALUE "1.4" ), ENTRY ( NAME textAlign, VALUE "left" ), ENTRY ( NAME overflowWrap, VALUE "anywhere" ), ENTRY ( NAME color, VALUE "var(--we-role-text)" ), ENTRY ( NAME background, VALUE "none" ), ENTRY ( NAME border, EXPR "line.live ? '1.5px solid var(--we-role-accent)' : '1px solid var(--line)'" ), ENTRY ( NAME borderRadius, VALUE "16px" ), ENTRY ( NAME cursor, VALUE "pointer" ) ) )
                     ON ( EVENT click )
                       DO ( CALL ( PROFILE chat, NAME read, ARGS ( ARG <line/call> ) ) )
-                    we:icon ( PROP ( NAME name, VALUE "phone" ) )
-                    we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME styles, OBJECT ( ENTRY ( NAME white-space, VALUE "normal" ), ENTRY ( NAME overflow-wrap, VALUE "anywhere" ) ) ), TEXT <line/text> )
+                    we:icon ( PROP ( NAME name, VALUE "phone" ), PROP ( NAME size, VALUE "sm" ) )
+                    html:span ( TEXT <line/text> )
                 ELSE
                   we:Column
                     PROP ( NAME gap, VALUE "50" )

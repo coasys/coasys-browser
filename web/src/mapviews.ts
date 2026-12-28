@@ -1,6 +1,7 @@
 /**
  * A view at the place of a thing on the map. From far, a small sign that a view exists. Close enough to be inside the
- * thing, the view itself, with a switch at the upper edge: Map, or the view, and where that view comes from.
+ * thing, a switch at the upper edge: Map, or the view, and where that view comes from. The view itself is mounted when
+ * that side is chosen. Mounting it on the way would be the engine's whole view, on a frame the turn still needs.
  * Which things, and at which size, is pure. The page mounts only what is in view and close enough, and only once the
  * camera has stopped, so a wheel through thousands of things does not mount a view on the way.
  * Mounting goes through the same mount the level uses. A view of a space is still asked about (`trust.ts`); nothing here trusts it.
@@ -40,7 +41,9 @@ const PAD = 8;
 /** Less room than this and the sign stays: a view needs somewhere to stand. */
 const ROOM = { w: 200, h: 140 };
 /** New answers about views, per picture. The rest wait for the next one. */
-const ASK = 32;
+const ASK = 8;
+/** After the camera stops. Longer than a turn and the rest a check leaves after it, so the asking is not one of those frames. */
+const REST = 1100;
 
 export interface Brought { name: string; from: 'mine' | 'space' }
 /** What the map can ask the world, and no more. */
@@ -148,6 +151,10 @@ export class PlaceViews {
   private ink = '';
   private w = 0;
   private h = 0;
+  /** Signs are wiped for a wheel, and drawn again once the camera has been still. */
+  private parked = false;
+  private since = 0;
+  private due = 0;
 
   constructor(host: HTMLElement, private readOffer: (id: string) => Offer | undefined, private mount: (offer: Offer, el: HTMLElement) => Mounted, private again: () => void) {
     this.root.className = 'map-places';
@@ -168,6 +175,8 @@ export class PlaceViews {
     this.was.clear();
     this.known.clear();
     this.key = undefined;
+    this.since = 0;
+    if (this.due) { clearTimeout(this.due); this.due = 0; }
   }
 
   /**
@@ -176,6 +185,21 @@ export class PlaceViews {
    */
   look(opt: { key: object; n: number; read: (i: number, into: Spot) => void; frame: Frame; moving: boolean; held?: string }): void {
     if (opt.key !== this.key) { this.known.clear(); this.was.clear(); this.key = opt.key; }
+    // A wheel already draws every thing. Asking which of them has a view waits until the turn is over, including the
+    // short rest inside a turn: doing it then misses frames, and the same turn runs on into the next place.
+    if (opt.moving) {
+      this.since = 0;
+      if (this.due) { clearTimeout(this.due); this.due = 0; }
+      if (!this.parked) { this.paint([]); this.parked = true; }
+      return;
+    }
+    if (!this.since) {
+      this.since = performance.now();
+      this.due ||= window.setTimeout(() => { this.due = 0; this.again(); }, REST);
+      return;
+    }
+    if (performance.now() - this.since < REST) return;
+    this.parked = false;
     this.left = ASK;
     this.pending = false;
     this.w = opt.frame.w;
@@ -197,7 +221,8 @@ export class PlaceViews {
     const offer = opt.held && this.knows(opt.held, true) ? this.known.get(opt.held) : undefined;
     if (offer) this.box(offer, placeOf(opt.frame), this.chosen.get(offer.id) ?? 'map', !opt.moving);
     else if (opt.held) this.drop(opt.held);
-    if (this.pending && !opt.moving) this.again();
+    // The next handful waits. Not on the next picture: a chain of pictures was a turn that never got its frames.
+    if (this.pending && !opt.moving) this.due ||= window.setTimeout(() => { this.due = 0; this.again(); }, REST);
   }
 
   /** `true` when it has a view, `false` when it has none. Over the budget, left for the next picture. */
@@ -223,8 +248,8 @@ export class PlaceViews {
     for (const item of live) {
       const offer = this.known.get(item.id);
       if (!offer) { this.drop(item.id); continue; }
-      const mode = this.chosen.get(item.id) ?? 'view';
-      // While the camera moves, what was not mounted yet stays a sign. Mounting waits until it is still.
+      // Map until that side of the switch is chosen. Mounting a view is the engine's own work, and it does not ride along on a turn.
+      const mode = this.chosen.get(item.id) ?? 'map';
       if (moving && mode === 'view' && !this.mounted.has(item.id)) continue;
       this.box(offer, item.rect, mode, mode === 'view');
     }

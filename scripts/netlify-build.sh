@@ -41,6 +41,8 @@ chmod +x "$TOOLS/rustup-init"
 RUST_TOOLCHAIN=$(sed -n 's/^channel = "\([^" ]*\)"$/\1/p' rust-toolchain.toml)
 [ -n "$RUST_TOOLCHAIN" ] || { echo "could not read Rust toolchain" >&2; exit 1; }
 "$TOOLS/rustup-init" -y --profile minimal --default-toolchain none --no-modify-path
+# rustup-init with --no-modify-path does not touch PATH: a clean image has no rustup on it yet.
+export PATH="$HOME/.cargo/bin:$PATH"
 rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
 # Overrides environment/cache selection as well as a cached cargo on PATH.
 export RUSTUP_TOOLCHAIN="$RUST_TOOLCHAIN"

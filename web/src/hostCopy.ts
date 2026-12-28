@@ -55,7 +55,7 @@ export const COPY = {
   switchOn: 'Hosting is on. Other people can create hosted accounts here.',
   switchOff: 'Hosting is off. This computer is for your own use. Other people can’t create hosted accounts.',
   how: 'How would you like to host?',
-  howBody: 'Free hosting lets everyone use this computer without paying. Paid hosting meters their usage in HoloFuel (HoloFuel).',
+  howBody: 'Free hosting lets everyone use this computer without paying. Paid hosting meters their usage in HoloFuel (HF).',
   freeEveryone: 'Free for everyone',
   paidWith: 'Paid with HoloFuel',
   account: 'Hosting-index account',

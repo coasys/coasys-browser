@@ -11,7 +11,7 @@ VIEW
       we:text ( TEXT "Host other people on this computer?" )
       we:text ( TEXT "Hosting is on. Other people can create hosted accounts here." )
       we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "How would you like to host?" )
-      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Free hosting lets everyone use this computer without paying. Paid hosting meters their usage in HoloFuel (HoloFuel)." )
+      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Free hosting lets everyone use this computer without paying. Paid hosting meters their usage in HoloFuel (HF)." )
       we:button ( TEXT "Free for everyone" )
       we:button ( TEXT "Paid with HoloFuel" )
       we:text ( TEXT "Step 1 of 5" )

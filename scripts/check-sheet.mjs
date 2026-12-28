@@ -49,6 +49,74 @@ await p.page.waitForTimeout(300);
 ok('and it is not shown after', !/hunter2/.test(await p.page.content()) && /hidden/.test(await t.row('key').innerText()), await t.row('key').innerText());
 await p.shot('02-example-settings');
 
+// ---- the account rows: one click for the machine's own deeds, and a question before it leaves ----
+const ran = async (address) => { const t = String(await p.tree('machine', address)); const m = /LAST\s[\s\S]*?\bACTION (?:"([^"]*)"|(\S+))/.exec(t); return m ? (m[1] ?? m[2]) : null; };
+const press = (loc) => loc.click().catch(() => {});
+const fill = (sel, v) => t.main.locator(sel).fill(v).catch(() => {});
+const editText = async () => ((await t.main.locator('.edit').count()) ? t.main.locator('.edit').innerText() : '');
+const rowText = async (label) => ((await t.row(label).count()) ? t.row(label).innerText() : '');
+await t.go('account');
+await press(t.row('Master key').locator('.send we-button'));
+ok('the master key row runs the machine’s own deed, not a page of words', await poll(async () => (await ran('Identity/-')) === 'Replace the master key'), await ran('Identity/-'));
+await press(t.row('Recovery phrase').locator('.send we-button'));
+ok('the recovery row runs restore', await poll(async () => (await ran('Identity/-')) === 'Bring one back'), await ran('Identity/-'));
+await press(t.row('Log out').locator('.send we-button'));
+ok('log out is asked about first, in the deed’s own words', /Remove this computer from your identity\?/.test(await t.text()) && (await ran('Person/-')) === null, await t.text());
+await press(t.main.locator('.edit button', { hasText: 'No' }));
+await press(t.row('Log out').locator('.send we-button'));
+await press(t.main.locator('.edit button.danger'));
+ok('and a second press removes this computer from the identity', await poll(async () => (await ran('Person/-')) === 'Remove this computer from your identity'), await ran('Person/-'));
+ok('no 12 words, no master key, no password is ever drawn into the page', !/sekrit|hunter2/i.test(await p.page.content()), 'the page held a secret');
+await p.shot('02-example-account');
+
+// ---- the backup card: what is in the file and what is not ----
+await t.go('spaces');
+ok('it says plainly what each file holds — keys and the recovery phrase are named', /does not hold your keys|without your keys/i.test(await t.text()) && /sealed/i.test(await t.text()), await t.text());
+ok('a file the node cannot write is not promised', /Coming soon/.test(await rowText('Your data as a file')) && (await t.row('Your data as a file').locator('.send we-button').count()) === 0, await rowText('Your data as a file'));
+await press(t.row('A sealed copy of everything').locator('.send we-button', { hasText: 'Save' }));
+await fill('.edit input', 'a.copy');
+await p.page.keyboard.press('Enter');
+ok('saving a sealed copy asks for the password it is sealed with', (await t.main.locator('.edit input[type=password]').count()) === 1, await editText());
+await fill('.edit input', 'sekrit-canary');
+await p.page.keyboard.press('Enter');
+ok('Enter does not run it: a last question, in the deed’s own words, comes first', /Seal a copy of everything/i.test(await editText()) && (await ran('Copy/-')) === null, await editText());
+ok('and the password is not written into the question', !/sekrit-canary/.test(await editText()), await editText());
+await press(t.main.locator('.edit button', { hasText: 'No' }));
+await press(t.row('Put a sealed copy back').locator('.send we-button'));
+await fill('.edit input', 'a.copy');
+await p.page.keyboard.press('Enter');
+await fill('.edit input', 'sekrit-canary');
+await p.page.keyboard.press('Enter');
+ok('a question that names a secret shows it as dots, never the secret', !/sekrit-canary/.test(await editText()) && /•••/.test(await editText()), await editText());
+await p.page.keyboard.press('Escape');
+await p.shot('02-example-backup');
+
+// ---- a space's theme covers the window's own page, never the browser itself ----
+const accent = () => p.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--we-role-accent').trim());
+const appAccent = () => p.page.evaluate(() => { const a = document.getElementById('app'); return a ? getComputedStyle(a).getPropertyValue('--we-role-accent').trim() : ''; });
+const own = await accent();
+await p.page.evaluate(() => localStorage.setItem('theme-scope', 'global'));
+await p.go('tool-library|');
+await p.settle(400);
+const covered = await appAccent();
+ok('a space’s theme covers the window’s own page and leaves the document alone', own !== '' && (await accent()) === own && covered !== '' && covered !== own, [await accent(), covered]);
+const boxAccent = await p.page.evaluate(() => {
+  const ask = window.browser.world.deeds('machine|Person/-')[0];
+  const box = document.createElement('div');
+  box.className = 'edit';
+  document.getElementById('app')?.append(box);
+  try { window.browser.hands?.askIn(ask, box, () => box.remove()); } catch { return ''; }
+  return box.isConnected ? getComputedStyle(box).getPropertyValue('--we-role-accent').trim() : '';
+});
+ok('a question inside it keeps the person’s own theme', boxAccent === own && boxAccent !== covered && covered !== '', [boxAccent, covered, own]);
+await p.go();
+await p.settle(300);
+ok('and leaving the space leaves the window clean again', (await appAccent()) === own, await appAccent());
+await p.page.evaluate(() => localStorage.removeItem('theme-scope'));
+await p.page.locator('.bar [data-node]').click();
+await p.settle(500);
+await t.go('Setup');
+
 // ---- proof: a setting that was not there ----
 const node = readFileSync(new URL('../trees/data/node.tree', import.meta.url), 'utf8');
 const more = node.replace('      PROPERTY ( NAME level,', '      PROPERTY ( NAME nap, TYPE time, SECTION "Rest", RESTART, WHAT_FOR "When it goes to sleep" )\n      PROPERTY ( NAME mood, TYPE string, SECTION "Rest", ONE_OF ( VALUE calm, VALUE eager ), WHAT_FOR "How it answers" )\n      PROPERTY ( NAME naps, TYPE boolean, SECTION "Rest", WHAT_FOR "Whether it sleeps at all" )\n      PROPERTY ( NAME level,');
@@ -154,6 +222,40 @@ if (process.env.AD4M_WORLD) {
   ok('and not sent from here, which it says', /does not send it/.test(await n.text()), await n.text());
   const money = o.wire.map((w) => w.type).filter((x) => /unyt(Send|Join|Reset|Reinstall|Commit|Initialize)|requestPayment|setHotWallet|setHostRates|setFreeHosting|setUnyt/.test(x));
   ok('no payment, transfer, join, reset or reinstall went over the line', money.length === 0, money);
+
+  // ---- the five rows, on a real node over the web: the session's own way out, and the export that exists ----
+  const nText = async (loc) => ((await loc.count()) ? loc.innerText() : '');
+  const nav = async (key, has) => {
+    const sel = `.frame.current .sheet nav button[data-go$="|${key}"]`;
+    // An open question — a refusal said where it was asked — holds the page where it is: close it first.
+    await o.page.evaluate(() => window.browser.hands.leave());
+    await o.page.waitForTimeout(300);
+    if (!(await o.page.locator(sel).count())) {
+      await o.page.evaluate(() => document.querySelector('.frame.current .sheet nav button[data-go$="|"]')?.click());
+      await o.page.waitForTimeout(500);
+    }
+    await o.until((s) => document.querySelector(s), sel, 9000);
+    await o.page.evaluate((s) => document.querySelector(s)?.click(), sel);
+    await o.until((h) => new RegExp(h).test(document.querySelector('.frame.current .sheet main')?.innerText ?? ''), has, 9000);
+    await o.page.waitForTimeout(300);
+  };
+  await nav('spaces', 'Backup');
+  ok('the export that exists is bound, not “Coming soon”', (await n.row('Your data as a file').locator('.send we-button').count()) === 1 && (await n.row('Read a data file back in').locator('.send we-button').count()) === 1, await n.text());
+  await press(n.row('Your data as a file').locator('.send we-button'));
+  ok('and it asks where, in the deed’s own words', /Where/.test(await nText(n.main.locator('.edit'))), await n.text());
+  await o.page.keyboard.press('Escape');
+  ok('the card says what the file holds: no keys, no recovery phrase', /does not hold your keys|without your keys/i.test(await n.text()), await n.text());
+  ok('a copy only the machine can write is not promised on the web', /Coming soon/.test(await nText(n.row('A sealed copy of everything'))), await nText(n.row('A sealed copy of everything')));
+  const nPress = (loc) => loc.evaluate((b) => b.click()).catch(() => {});
+  await nav('account', 'Sign-in and recovery');
+  ok('a web session offers to change the host and to log out', (await n.row('Change host').locator('.send we-button').count()) === 1 && (await n.row('Log out').locator('.send we-button').count()) === 1, await n.text());
+  await nPress(n.row('Log out').locator('.send we-button'));
+  ok('it is asked about first, with what it does in the question', /Log out of this session\?/.test(await n.text()), await n.text());
+  await nPress(n.main.locator('.send we-button', { hasText: 'Stay' }));
+  ok('and nothing is left while the question stands unanswered', /AD4M · /.test(await o.page.locator('.ad4m .open').innerText()), await o.page.locator('.ad4m .open').innerText());
+  await nPress(n.row('Log out').locator('.send we-button'));
+  await nPress(n.row('Log out').locator('.send we-button').first());
+  ok('a second press signs the session out at the door', await poll(async () => /Connect AD4M/.test(await o.page.locator('.ad4m .open').innerText())), await o.page.locator('.ad4m .open').innerText());
 
   const few = await person(await fresh(), { ...world, token: world.token, shots, name: 'few-' });
   await few.page.locator('.bar [data-node]').click();

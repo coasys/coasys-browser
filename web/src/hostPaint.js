@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import init, { Engine } from './wasm/engine_wasm.js';
-import { actOn } from './hostAct.ts';
+import { actOn } from './node/hostAct.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const events = ['click', 'change', 'input', 'mouseenter', 'mouseleave'];

@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { actOn } from '../src/hostAct.ts';
+import { actOn } from '../src/node/hostAct.ts';
 
 type Tree = [string, string | number | boolean | null, boolean, Tree[]];
 const leaf = (symbol: string, value: Tree[1] = null): Tree => [symbol, value, false, []];

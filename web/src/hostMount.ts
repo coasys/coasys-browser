@@ -3,7 +3,7 @@
  * This file is loaded only in a browser: the check paints with hostPaint.js.
  */
 import { addPort, addView, mountView, start } from './engine';
-import { actOn } from './hostAct';
+import { actOn } from './node/hostAct';
 import type { Tree } from './tree';
 
 export interface HostTreeText {

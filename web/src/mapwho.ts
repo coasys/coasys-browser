@@ -29,7 +29,7 @@ export class MapWho {
   private drawn = new Map<string, { x: number; y: number }>();
   private flying = false;
 
-  constructor(host: HTMLElement, private plane: Plane, private world: Levels, private spot: (address: string) => { x: number; y: number; r: number } | undefined) {
+  constructor(host: HTMLElement, private plane: Plane, private world: Levels, private spot: (address: string) => { x: number; y: number; r: number } | undefined, /** Somebody came, moved or went. */ private moved: () => void = () => {}) {
     this.layer.hidden = true;
     const go = (by: -1 | 1, label: string) => {
       const b = el('button', '', by < 0 ? '‹' : '›');
@@ -61,7 +61,7 @@ export class MapWho {
     this.named.clear();
     this.from.clear();
     this.at.clear();
-    this.stop = near(source, () => { this.read(); this.paint(); this.kick(); });
+    this.stop = near(source, () => { this.read(); this.paint(); this.kick(); this.moved(); });
     this.read();
   }
   private read(): void {

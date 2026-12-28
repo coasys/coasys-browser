@@ -5,7 +5,7 @@
  *   APP=/path/to/….AppImage TEST_HOME=/var/tmp/an/empty/folder VOICES=<folder with mira.wav, yuki.wav> node desktop/scripts/check-two.mjs [pictures]
  *
  * It publishes one space for each new pair of homes. KEEP=1 FROM=<step> goes on in homes that have one already, and publishes nothing.
- * MODELS=<folder>: models downloaded before are taken from there; without it some 1.9 GB are downloaded for each home. AI=no: none, and no transcript.
+ * SIZE=1280x720: the window. MODELS=<folder>: models downloaded before are taken from there; without it some 1.9 GB are downloaded for each home. AI=no: none, and no transcript.
  */
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -31,7 +31,8 @@ async function start(p) {
   const env = { HOME: p.home, COASYS_BROWSER_UNIVERSE: 'development', COASYS_BROWSER_STORE: '' };
   Object.assign(p, await launch(env, ['--use-fake-device-for-media-stream', ...(VOICES ? [`--use-file-for-fake-audio-capture=${VOICES}/${p.voice}.wav`] : [])]));
   p.page.setDefaultTimeout(20_000);
-  await p.page.setViewportSize({ width: 1440, height: 900 });
+  const [width, height] = (process.env.SIZE ?? '1440x900').split('x').map(Number);
+  await p.page.setViewportSize({ width, height });
 }
 for (const [name, voice] of [['Nico', 'mira'], ['Josh', 'yuki']]) {
   const home = path.join(HOME, name);
@@ -128,6 +129,8 @@ await step('A small AI: the 0.8 GB model and the one for speech', async () => {
     if (p === nico) { const said = await text(p, '.guide .edit'); ok('it says the size of all that comes', /0\.8b: 812 MB/.test(said) && /program that runs models.*\d (MB|GB)/.test(said), said); await look('question'); }
     await p.page.locator('.guide .edit button', { hasText: 'Choose a model' }).last().click();
   }
+  const began = Date.now();
+  for (const p of two) p.models = until(async () => { const s = await rpc(p.page, 'ai.localStatus'); return !s.installing && s.models.length >= 3 && s.runtimes.every((r) => r.phase === 'running') && (Date.now() - began) / 1000; }, 1_200_000);
   await wait(1500);
   ok('the download is under way, and one can go on meanwhile', await until(async () => /downloaded|starting|It runs/i.test(await text(nico, '.guide'))), await text(nico, '.guide'));
   await look('download');
@@ -256,6 +259,7 @@ await step('The transcript', async () => {
   const t0 = Date.now();
   ok('the models are there', await until(async () => { for (const p of two) { const s = await rpc(p.page, 'ai.localStatus'); if (s.installing || s.models.length < 3 || !s.runtimes.every((r) => r.phase === 'running')) return false; } return true; }, 900_000), await rpc(nico.page, 'ai.localStatus'));
   const ready = ((Date.now() - t0) / 1000).toFixed(1);
+  if (nico.models) console.log(`     the models were there ${(await Promise.all(two.map((p) => p.models))).map((n) => Math.round(n)).join(' and ')} s after the press`);
   if (process.env.SAVE) cpSync((await rpc(nico.page, 'ai.localStatus')).storageDir, process.env.SAVE, { recursive: true });
   await press(nico, '.call [data-do=write]');
   const t = Date.now();
@@ -271,6 +275,7 @@ await step('Nico switches the interpretation on', async () => {
   await look('begins');
   const t = Date.now();
   const some = await until(() => judged(nico), 480_000);
+  await look('comes');
   ok('a suggestion comes', some, [await text(nico, '.call'), (await text(nico, '.stage')).slice(0, 400)]);
   return some ? `(the first suggestion after ${((Date.now() - t) / 1000).toFixed(0)} s)` : '';
 });

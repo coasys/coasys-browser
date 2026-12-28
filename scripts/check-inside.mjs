@@ -1,0 +1,97 @@
+/**
+ * What hangs on a call is in the call, and not on the place: 50 spoken lines, what was found, and a call that is over
+ * move no card, fold nothing and are not counted; a kept thing comes onto the place when somebody puts it there. In a
+ * space with We's shapes, and in the ready-made working group, whose lines name their call.
+ *
+ *   AD4M_WORLD=… PORT=4179 node scripts/check-inside.mjs [folder for pictures]
+ */
+import { readFileSync } from 'node:fs';
+import { Ad4mClient, counter, launch, person, poll, sourceOf } from './lib.mjs';
+const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
+const { ok, end } = counter();
+const outside = new Ad4mClient(world.mira.url, world.mira.admin);
+const browser = await launch();
+const enc = (id) => id.replace(/[%|@~#/]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+const me = await person(await browser.newContext({ viewport: { width: 1280, height: 720 }, permissions: ['camera', 'microphone'] }), { ...world.mira, token: world.mira.admin, shots: process.argv[2], name: 'inside-', shut: true, strip: true });
+const stands = () => me.page.evaluate(() => { const { plane, world } = window.browser; return world.links(plane.current).map((l) => [l.child.split('|')[1], Math.round(l.x * 1e4), Math.round(l.y * 1e4), Math.round(l.d * 1e4)]).sort(); });
+const names = () => me.page.evaluate(() => { const { plane, world } = window.browser; return world.links(plane.current).map((l) => world.label(l.child).name).sort(); });
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+async function place(what, kit) {
+  const had = new Set((await outside.perspective.all()).map((p) => p.uuid));
+  await me.go();
+  await me.page.locator('.land-words [data-make=shared]').click();
+  await me.page.locator(`.land-ask [data-kit="${kit}"]`).click({ timeout: 8000 }).catch(async (e) => { throw new Error(`${await me.page.locator('.land-ask').innerText().catch(() => 'no box')} ${e}`); });
+  await me.type(`${what} ${Date.now() % 1e5}`);
+  let space;
+  await poll(async () => (space = (await outside.perspective.all()).find((p) => !had.has(p.uuid))), 20000);
+  let shapes = [];
+  await poll(async () => (shapes = await space.shapes()).length > 5, 30000);
+  return { space, at: sourceOf(world.mira, space.uuid), shapes };
+}
+/** `form`: how a call, a line of it and a thing are written here. */
+async function run(what, kit, form) {
+  const { space, at, shapes } = await place(what, kit);
+  const uris = [...new Set([...JSON.stringify(shapes).matchAll(/"([^"]+)"/g)].map((m) => m[1]))];
+  const named = (n) => (n.includes('://') ? n : uris.find((c) => c.endsWith(`://${n}`)));
+  [form.task, form.call, form.word] = [form.task, form.call, form.word].map(named);
+  console.log(`     ${JSON.stringify([form.task, form.call, form.word, shapes.length])}`);
+  const make = (cls, id, values) => space.mutate([{ op: 'create', class: cls, id, values }]);
+  for (const [i, title] of ['Repair the gate', 'Paint the gate', 'Buy seeds', 'Water the plants'].entries()) await make(form.task, `work://t${i}`, { title });
+  await me.go(`${at}|`);
+  ok(`${what}: four cards, and who is in it`, await poll(async () => (await names()).length === 5, 15000), await names());
+  const before = await stands();
+  const [call, ...rest] = [`work://call-${Date.now()}`];
+  void rest;
+  await make(form.call, call, form.callValues);
+  for (let i = 0; i < 50; i++) await form.line(space, call, `work://line${i}`, `Spoken line number ${i} of this talk`, form.word);
+  await make(form.task, 'work://found1', { title: 'Order new hinges' });
+  await make(form.task, 'work://found2', { title: 'Call the smith' });
+  await space.addLinks(['work://found1', 'work://found2'].map((target) => ({ source: call, predicate: 'we://extracted', target })));
+  await me.page.waitForTimeout(5000);
+  ok(`${what}: after 50 spoken lines, a call that is over and two things found in it every card stands where it stood, and nothing else is there`, same(await stands(), before), [before, await stands()]);
+  await me.shot(`${form.key}-1-place`);
+  await me.go();
+  await me.go(`${at}|`);
+  await me.page.waitForTimeout(1500);
+  ok(`${what}: coming back too`, same(await stands(), before), [before, await stands()]);
+  await me.page.reload();
+  await me.until(() => window.browser?.world.node.endsWith('/node|'), null, 20000);
+  await me.settle(700);
+  await me.go(`${at}|`);
+  ok(`${what}: and for who starts again`, await poll(async () => same(await stands(), before), 8000), [before, await stands()]);
+  await me.go(`${at}|`, `${at}|${enc(call)}`);
+  ok(`${what}: in the call both are there`, await poll(async () => same(await names(), ['Call the smith', 'Order new hinges']), 10000), await names());
+  const rims = await me.page.evaluate(() => [...document.querySelectorAll('.rim button')].map((b) => b.textContent));
+  ok(`${what}: no Delete on the canvas of a call`, !rims.some((t) => /Delete/.test(t)), rims);
+  await me.shot(`${form.key}-2-call`);
+  const id = `${at}|${enc('work://found1')}`;
+  ok(`${what}: a thing of the call offers to be put on the place`, await me.page.evaluate((i) => window.browser.world.rim(i)?.acts.some((a) => a.title === 'Put on the place'), id), await me.page.evaluate((i) => window.browser.world.rim(i), id));
+  await me.page.evaluate((i) => window.browser.world.toPlace(i), id);
+  await me.page.waitForTimeout(1500);
+  ok(`${what}: and does not once it is there`, !(await me.page.evaluate((i) => window.browser.world.rim(i)?.acts.some((a) => a.title === 'Put on the place'), id)));
+  await me.go(`${at}|`);
+  const now = await stands();
+  ok(`${what}: put there by hand it is on the place, and the others stand where they stood`, await poll(async () => (await names()).includes('Order new hinges'), 8000) && same((await stands()).filter(([a]) => !a.includes('found1')), before) && !(await names()).includes('Call the smith'), [before, now, await names()]);
+  const boxes = await me.page.evaluate(() => { const { plane, world } = window.browser; return world.links(plane.current).map((l) => [l.x, l.y, l.d / 2, (l.d * (l.r ?? 1)) / 2]); });
+  ok(`${what}: and over none of them`, boxes.every((a, i) => boxes.every((b, j) => i === j || Math.abs(a[0] - b[0]) > (a[2] + b[2]) * 0.98 || Math.abs(a[1] - b[1]) > (a[3] + b[3]) * 0.98)), boxes);
+  await me.shot(`${form.key}-3-put`);
+  // The list has all of it.
+  const mode = await me.page.evaluate((i) => { const { world } = window.browser; return world.modes(i); }, `${at}|`);
+  console.log(`     modes ${JSON.stringify(mode)}`);
+  // Many things: now the place folds, by its own things only.
+  for (let i = 0; i < 24; i++) await make(form.task, `work://more${i}`, { title: `More ${i}` });
+  await me.page.waitForTimeout(3000);
+  await me.go();
+  await me.go(`${at}|`);
+  const label = async () => me.page.evaluate(() => { const { plane, world } = window.browser; return world.links(plane.current).map((l) => { const x = world.label(l.child); return `${x.name}: ${x.line}`; }); });
+  ok(`${what}: folded, a circle counts the things of the place`, await poll(async () => (await label()).some((l) => / 28 things/.test(l)), 8000), await label());
+  await me.shot(`${form.key}-4-folded`);
+}
+await run('Coasys', 'coasys', { key: 'coasys', word: 'we://TextBlock', task: 'we://TaskBlock', call: 'we://CollectionBlock', callValues: { kind: 'call', mode: 'feed', title: 'Call' },
+  line: async (space, call, id, text, cls) => space.mutate([{ op: 'create', class: 'we://TextBlock', id, values: { text, source: 'spoken' }, parent: { id: call, predicate: 'ad4m://has_child' } }]) });
+await run('Working group', 'hall', { key: 'group', word: 'Word', task: 'Task', call: 'Gathering', callValues: { started: new Date().toISOString() },
+  line: async (space, call, id, text, cls) => space.mutate([{ op: 'create', class: cls, id, values: { text, on: call } }]) });
+ok('no mistakes on the page', !me.errors.length, me.errors);
+await browser.close();
+end();

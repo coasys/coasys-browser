@@ -425,13 +425,20 @@ export class Plane {
     // The card of a thing one is in stands in the middle, and is as wide as it is made.
     if (!boxes.length) return { x: (this.vw + left - side) / 2, y: under + (this.vh - under) / 2, k: 1 };
     const all = [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...boxes.map((b) => b[i])));
-    // With the handles at their corners.
-    const [x0, y0, x1, y1] = [all[0] - 8, all[1] - 20, all[2] + 24, all[3] + 14];
+    // With the handles at their corners. Above and below there is room for these already.
+    const [x0, y0, x1, y1] = [all[0] - 8, all[1], all[2] + 24, all[3]];
     const [west, east, north, south] = [left + e.left, this.vw - (side ? side + 16 : e.right), under + (top ? 16 : e.top), this.vh - e.bottom];
+    // What comes or goes while somebody looks does not move the picture, as long as all of it can be seen.
+    const key = `${this.sides()} ${d}`;
+    const had = this.stages.get(id);
+    if (had?.key === key && had.x + x0 * had.k >= west - 1 && had.x + x1 * had.k <= east + 1 && had.y + y0 * had.k >= north - 1 && had.y + y1 * had.k <= south + 1) return had;
     const k = Math.max(0.35, Math.min(1, (east - west) / (x1 - x0), (south - north) / (y1 - y0)));
     const hold = (v: number, from: number, to: number) => (from > to ? (from + to) / 2 : Math.max(from, Math.min(to, v)));
-    return { x: hold(base.x, west - x0 * k, east - x1 * k), y: hold(base.y, north - y0 * k, south - y1 * k), k };
+    const now = { key, x: hold(base.x, west - x0 * k, east - x1 * k), y: hold(base.y, north - y0 * k, south - y1 * k), k };
+    this.stages.set(id, now);
+    return now;
   }
+  private stages = new Map<string, { key: string; x: number; y: number; k: number }>();
   /** The camera that shows a frame at rest. */
   private fit(path: string[]): { x: number; y: number; k: number } {
     const at = this.place(path);
@@ -1355,6 +1362,7 @@ export class Plane {
     // Where it is now. The data may put it elsewhere while the camera is on its way to here.
     const at = this.place(path);
     this.growth?.end();
+    this.stages.delete(to);
     this.world.heading?.(to);
     for (const fn of this.listeners.bound) fn(path);
     this.away = undefined;

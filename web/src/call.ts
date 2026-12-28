@@ -84,7 +84,7 @@ export class Calls {
   why = '';
 
   /** `refused`: a call that was not to be, with the reason. */
-  constructor(private media: Media, private ears: Ears, private changed: () => void, private refused: (why: string) => void, private go: { setup(): void; /** The way to where a relay is set up, when this person may do that. */ relay(): (() => void) | undefined; to(source: string, address: string): void }) {
+  constructor(private media: Media, private ears: Ears, private changed: () => void, private refused: (why: string) => void, private go: { setup(): void; /** All that was new is kept. */ kept?(): void; /** The way to where a relay is set up, when this person may do that. */ relay(): (() => void) | undefined; to(source: string, address: string): void }) {
     this.el.className = 'call';
     this.el.hidden = true;
     provide('CallMedia', () => this.tiles.el);
@@ -386,6 +386,7 @@ export class Calls {
     const how = await answerTo(source, send(source, String(part(at, 'CAN')![1]), what === 'all' ? 'all' : on ? 'on' : 'off', {}));
     now.asked = '';
     now.no = how?.state === 'done' ? '' : (how?.text ?? 'No answer');
+    if (!now.no && what === 'all') this.go.kept?.();
     // Without what is said there is nothing to read.
     if (!now.no && what === 'flip' && on) {
       if (!now.said.shared?.on) now.said.flip(true, now.place.me!);

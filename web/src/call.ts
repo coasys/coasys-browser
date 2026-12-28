@@ -599,10 +599,7 @@ export class Calls {
     now.no = how?.state === 'done' ? '' : (how?.text ?? 'No answer');
     if (!now.no && what === 'all') this.go.kept?.(fresh);
     // Without what is said there is nothing to read.
-    if (!now.no && what === 'flip' && on) {
-      if (!now.said.shared?.on) now.said.flip(true, now.place.me!);
-      this.go.to(source, id);
-    }
+    if (!now.no && what === 'flip' && on && !now.said.shared?.on) now.said.flip(true, now.place.me!);
     this.fill();
     this.changed();
   }
@@ -615,7 +612,7 @@ export class Calls {
   }
   private findings(at: In, person: (did: string) => { name: string }): Record<string, unknown> {
     const f = this.found(at.place.source, at.id);
-    if (!f) return { finds: false, finding: false, findSays: '', findNo: '', open: 0 };
+    if (!f) return { finds: false, finding: false, findSays: '', findNo: '', brain: false, open: 0 };
     const [state, behind, by] = [textOf(f, 'STATE') ?? 'off', Number(textOf(f, 'BEHIND') ?? 0), textOf(f, 'BY')];
     const who = by ? (by === at.place.me ? 'Your node' : `The node of ${person(by).name}`) : 'A node';
     const lines = (n: number) => `${n} line${n === 1 ? '' : 's'}`;
@@ -627,6 +624,8 @@ export class Calls {
     };
     const changes = Number(textOf(f, 'CHANGES') ?? 0);
     return { finds: true, finding: state !== 'off', findState: state, findSays: at.asked || [say[state], changes ? `${changes} suggested change${changes === 1 ? '' : 's'} to what was there: look at each.` : ''].filter(Boolean).join(' '), open: Number(textOf(f, 'OPEN') ?? 0),
+      // A model that is not set up can be, on the page of the node. One that does not answer is there already.
+      brain: state !== 'off' && /no language model/.test(textOf(f, 'LACKS') ?? ''),
       findNo: [at.no, state !== 'off' && textOf(f, 'LACKS') ? `${textOf(f, 'LACKS')} Another one in this space can do it.` : ''].filter(Boolean).join(' ') };
   }
 

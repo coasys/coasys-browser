@@ -13,7 +13,7 @@ WBG=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[^0-9.]/,"",$3); print $3; e
 
 # Use the page's exact package manager even outside web/ (for the We build).
 PNPM=$(node -p "require('./web/package.json').packageManager")
-corepack enable
+# No `corepack enable`: it writes shims next to node, which a build image may not allow.
 corepack prepare "$PNPM" --activate
 pnpm() { corepack "$PNPM" "$@"; }
 

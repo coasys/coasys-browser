@@ -19,6 +19,8 @@ const VIEWS = ['ported/coasys', 'ported/tool-library', 'ported/field-guide', 'po
 const FRAGMENTS = names('fragments/');
 /** Views a node could bring for things of its own. */
 const NODES = names('node/');
+/** The one map for all is how a space is looked at. The four arrangements and the levels for kinds from before are behind this switch, until it is decided. */
+export const ONE = localStorage.getItem('ways') !== 'old';
 const THEMES = ['glow-dark', 'glow-light', 'glow', 'moss', 'workshop'];
 
 export class Shown extends Levels implements World {
@@ -28,7 +30,7 @@ export class Shown extends Levels implements World {
 
   private constructor(copies: number, private views: Map<string, string>, private cards: Map<string, string>, private themes: Map<string, unknown>, readonly loaded: { ms: number; nodes: number }, node: string) {
     const brings = new Views({ tree: (t) => JSON.parse(engine.tree(t)) as Tree, add: (name, t) => void addView(name, t, false), fits: (v) => engine.fits(v) }, open, trust.spaceOf, { view: (w) => views.get(w), card: (w) => cards.get(w) }, typeof localStorage === 'undefined' ? undefined : localStorage);
-    super({ open, send, answerTo, watch }, { examples: true, start: START, sources: SOURCES, node, beneath: MACHINES, copies, forSpaces: ['ported/tool-library', 'ported/field-guide'], fits: brings.view, card: brings.card, brought: brings.brought, forget: brings.forget, asks: (view) => engine.asks(view), store: localStorage });
+    super({ open, send, answerTo, watch }, { examples: true, start: START, sources: SOURCES, node, beneath: MACHINES, copies, forSpaces: ['ported/tool-library', 'ported/field-guide'], fits: brings.view, card: brings.card, brought: brings.brought, forget: brings.forget, asks: (view) => engine.asks(view), talk: () => engine.fits('chat'), store: localStorage, one: ONE });
     this.brings = brings;
   }
   /** `node`: what is behind the gear while no node is connected. */
@@ -85,10 +87,11 @@ export class Shown extends Levels implements World {
     return t && ['GROUP', 'RECORD'].includes(t[0]) ? this.brings.problem(textOf(t, 'OF') ?? '', source) : '';
   }
   /** A view did not work when it was drawn: the level goes without it. */
-  broke(id: string, view: string, why: string): void {
-    if (!this.brings.which(split(id).source, view)) return;
+  broke(id: string, view: string, why: string): boolean {
+    if (!this.brings.which(split(id).source, view)) return false;
     this.brings.broke(view, why);
     setTimeout(() => this.again());
+    return true;
   }
   /** What stands on a page about views and kinds, beside what the place says itself. */
   pages?: { page(source: string, address: string, word: string, was: Page | undefined): Page | undefined };
@@ -100,6 +103,12 @@ export class Shown extends Levels implements World {
   mountCard(id: string, view: string, el: HTMLElement): Content {
     const { source, address } = split(id);
     return mountCard(source, address, view, el, (why) => this.broke(id, view, why));
+  }
+  /** The view of a thing at its place on the map, whatever its level shows when one is in it. `over`: it did not work, and the thing goes without it. */
+  mountPlace({ id, view, card }: { id: string; view: string; card: boolean }, el: HTMLElement, over: () => void): Content {
+    const { source, address } = split(id);
+    const broke = (why: string) => void (this.broke(id, view, why) && over());
+    return card ? mountCard(source, address, view, el, broke) : mount(this, this.themes, id, el, broke, 'view');
   }
   mount(id: string, el: HTMLElement): Content {
     const view = this.modeOf(id) === 'view' ? this.viewOf(id) : undefined;

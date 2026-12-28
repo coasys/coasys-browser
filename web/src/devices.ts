@@ -125,6 +125,10 @@ export class Devices {
   get voice(): MediaStreamTrack | undefined {
     return this.muted || this.state.mic !== 'on' ? undefined : this.microphone;
   }
+  /** The call goes over to another line. Until that is there what is switched is so here, and `sendTo` brings it over. */
+  rest(): void {
+    this.send = undefined;
+  }
   sendTo(send: Send): Promise<void> {
     return this.turn(async () => {
       this.send = send;

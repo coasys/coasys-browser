@@ -9,9 +9,19 @@
 import { setDisplayPreferences, type DisplayPreferences } from '@we/schema-shared';
 
 const KEEP = 'display';
+/** What the store may hold: a word it wrote is kept, anything else is dropped. */
+const AXES: { [K in keyof Required<DisplayPreferences>]: (v: unknown) => boolean } = {
+  colorScheme: (v) => v === 'light' || v === 'dark' || v === 'system',
+  contrast: (v) => v === 'standard' || v === 'more' || v === 'system',
+  recommendedAccessibility: (v) => typeof v === 'boolean',
+  textSize: (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0.5 && v <= 3,
+  density: (v) => v === 'compact' || v === 'normal' || v === 'roomy',
+  motion: (v) => v === 'full' || v === 'reduced' || v === 'system',
+};
 let kept: DisplayPreferences = {};
 try {
-  kept = JSON.parse(localStorage.getItem(KEEP) ?? '{}') ?? {};
+  const raw: unknown = JSON.parse(localStorage.getItem(KEEP) ?? '{}') ?? {};
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) for (const [k, v] of Object.entries(raw)) if (AXES[k as keyof DisplayPreferences]?.(v)) (kept as Record<string, unknown>)[k] = v;
 } catch {
   kept = {};
 }
@@ -27,7 +37,8 @@ export const display = {
   },
   /** The side of a two-sided theme, as WE's themeMode: 'glow-dark'|'glow-light'|'system' → 'dark'|'light'|'system'. A theme of its own changes nothing. */
   setSide(look: string): void {
-    if (look === 'system' || look === 'glow-dark' || look === 'glow-light') display.set('colorScheme', look === 'system' ? 'system' : look === 'glow-dark' ? 'dark' : 'light');
+    const side = ({ system: 'system', 'glow-dark': 'dark', 'glow-light': 'light' } as const)[look];
+    if (side && side !== kept.colorScheme) display.set('colorScheme', side);
   },
   /** Whether a space's own theme may cover the whole window, settings included. Off until asked for. */
   themeScopeGlobal: (): boolean => localStorage.getItem('theme-scope') === 'global',
@@ -41,6 +52,4 @@ export const display = {
     if (on) localStorage.removeItem('template-theme');
     else localStorage.setItem('template-theme', 'off');
   },
-  /** Set by whoever owns the window's own theme: puts it back when a space's leaves the window. */
-  retheme: (): void => {},
 };

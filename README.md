@@ -91,10 +91,14 @@ local executor, idle priority, 27 Dec 2026):
 ## Your own AD4M spaces
 
 "Connect AD4M", bottom right. Coasys Connect does the rest: a window opens, the person chooses a device and sees what is asked.
-"Connect" may read and write, "Connect to look only" may read. The session is kept in memory only: after a reload one connects
-again. The page people sign in on is `dev.coasys.id` while coasys.id is not up; `VITE_CONNECT` sets
+"Connect" may read and write, "Connect to look only" may read. The session is kept for the tab (`sessionStorage`, `web/src/ad4m/kept.ts`),
+so a reload stays connected, and a node that is away is waited for. A new tab gets it from an open one, by a `BroadcastChannel`. "Disconnect"
+forgets it in every tab and ends it at the node. Nothing is in `localStorage`: it goes with the
+tab, and a session that is not renewed ends within an hour. The page people sign in on is `dev.coasys.id` while coasys.id is not up; `VITE_CONNECT` sets
 another one when the page is built. It has to allow the address this page is served from. For a node without an identity: `#ad4m=http://127.0.0.1:12000&token=…` after the address. It is taken out of the address
 bar at once, and the page asks before it connects: whoever made the link chose the node.
+A node takes the token of its socket in the address only. So where a connection fails, the browser's own line about it in its console
+shows the token; the page itself writes it nowhere.
 The AI of the node is not asked for there (`web/src/node/byConnect.ts`): that page refuses a right whose name has a space.
 `VITE_CONNECT_AI=yes` asks for it, once the page takes it.
 
@@ -183,8 +187,15 @@ signals, or by the executor when everybody is at it. The call is a record. The m
 - **Before it** (`lobby.ts`) one sees oneself, picks the devices and hears whether one is heard. It can be left out from then on.
 - **A line that breaks** is made again by the client. "Join again" makes a new one by hand; the call stays the same.
 - **One way for all:** by the relay of a node only when everybody is at it. Each says which way they go, and from person to person wins.
+  A node may say that it passes calls on and nobody gets to it: that is known when it listens on its own computer alone (`sfu.status`,
+  `web/src/node/passes.ts`), and otherwise after eight seconds without a packet. Then all go from person to person.
+- **The switch** “Send the call through the node (SFU)”, behind the button with the devices, is one choice for the whole call. It goes
+  round with its number in what each says of where they are; the last one counts (`web/src/ways.ts`).
 - **No way:** who can not be reached after 25 seconds is named in a sentence. The servers in between (STUN, TURN) are those of the node's setting
   `sfu_ice_servers`; without it there is public STUN and no relay, as in We.
+- **Servers of one's own** (`ice.ts`): the part "Connection", beside the devices in a call and before it, takes addresses (stun:, turn:, turns:)
+  with a name and a password. They are kept on the device only and used beside those of the node, in calls from person to person. A call
+  that is going on joins again by itself. Checked over a relay by `scripts/check-ice.mjs`.
 - **Two who press "Call" at once:** whoever is alone in the later call goes over to the other.
 
 In a space with the shapes of the Coasys app a call is one of its collections, and it is written as We writes it (`ad4m/we.ts`): the
@@ -268,6 +279,7 @@ folder, its version. The same three calls. A web page has none and says so; `?ma
 
     AD4M_WORLD=… PORT=4179 node scripts/check-node.mjs      # two callers, create, rename, remove, lock, unlock
     AD4M_WORLD=… PORT=4179 node scripts/check-sheet.mjs     # the page, with and without a node
+    PORT=4179 node scripts/check-theme.mjs                  # any theme after any other, against a fresh page, and a space as a map
     AD4M_WORLD=… node scripts/check-can.mjs                 # the forecast of every guard against the executor
     node scripts/node-sort.mjs                              # every method, sorted by what it is to an interface
 
@@ -400,14 +412,17 @@ as We makes them (`scripts/coasys-shapes.mjs`).
 
 ## Use
 
-Double click a thing to go in, or press it and Enter. `Space` brings what a thing holds out beside it or puts it back, `T` turns a card. `Esc`, or a double click beside it, goes out. The wheel moves the camera; inside a view
-it scrolls what is under it, and Ctrl+wheel or a pinch still moves the camera.
+Double click a thing to go in, or press it and Enter. `Space` brings what a thing holds out beside it or puts it back, `Y` turns a card, and `T` tilts the map. `Esc`, or a double click beside it, goes out. On a map a double click beside everything does nothing: there the way out is `Esc`, the wheel or the names at the top. The wheel moves the camera; inside a view
+it scrolls what is under it, and Ctrl+wheel or a pinch still moves the camera. A view that is open at
+its place on the map stays open whatever the camera does, with what is typed in it: `Map` closes it, or going to another place.
 
 ## Check and measure
 
     cargo test; node scripts/units.mjs
     scripts/serve.sh; for c in '' -places -look -icons -home -list; do node scripts/check$c.mjs; done; scripts/serve.sh stop      # serves the build for the checks
     node scripts/check-harm.mjs                                   # content of others that means harm, with the content policy and without
+    WAYS=one node scripts/check-harm.mjs                          # the same in what people get: the one map for all
+    node scripts/check-open-view.mjs                              # a view at its place on the map: its box, what is typed in it, a phone, the keys
     node scripts/measure.mjs --rounds=2 "--case=5 live=live=5&tick=250"
     node scripts/treecost.mjs
 
@@ -435,6 +450,7 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/world-coasys.mjs                    # one more space, with the shapes of the Coasys app
     AD4M_WORLD=… node scripts/check-bare.mjs                      # a joined space whose kinds the node holds back
     AD4M_WORLD=… node scripts/check-calls.mjs                     # calls in it, and by the relay
+    AD4M_WORLD=… node scripts/check-ways.mjs                      # through the node, directly, and the switch between
     AD4M_WORLD=… VOICES=… node scripts/check-transcript.mjs       # needs a speech model at both nodes, and two spoken wav files
     AD4M_WORLD=… VOICES=… node scripts/check-found.mjs            # needs a language model too, and a new world-coasys each time
     SETTINGS=1 … node scripts/check-relay.mjs                     # a relay for calls, over a throwaway one: see its head
@@ -443,6 +459,7 @@ Separate people, two executors and a link server that carries signals between th
 The door, with AD4M's own test identity store and key holder, on this machine only (see the head of `identity-world.mjs`):
 
     AD4M_TOOLS=… AD4M_SITE=… AD4M_WORLD=/empty/folder node scripts/check-door.mjs
+    AD4M_TOOLS=… AD4M_SITE=… AD4M_WORLD=/empty/folder node scripts/check-stay.mjs   # a reload, a new tab, a node that is away, log out, a session that ended
 
 `PORT` serves and checks the page elsewhere than on 4177.
 

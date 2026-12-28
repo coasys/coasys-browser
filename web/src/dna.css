@@ -1,0 +1,41 @@
+/* The social DNA map. Names are prefixed: the plane already uses stage and pane. */
+.dna { box-sizing: border-box; width: 100%; min-height: 100%; display: flex; flex-direction: column; gap: 18px; padding: 28px 32px 22px; color: var(--we-role-text); background: var(--we-role-ground, transparent); }
+.dna-lead { display: flex; flex-direction: column; gap: 4px; max-width: 720px; }
+.dna-lead h1 { margin: 0; font-size: 28px; font-weight: 650; letter-spacing: -0.02em; }
+.dna-kicker { margin: 0; font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--we-role-text-faint, var(--we-role-text)); }
+.dna-purpose { margin: 0; max-width: 62ch; line-height: 1.45; }
+.dna-row { display: flex; gap: 20px; align-items: flex-start; min-width: 0; }
+.dna-board { position: relative; flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.dna-ink { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.dna-ink path { fill: none; stroke-linecap: round; }
+.dna-ink path.moves { stroke: var(--we-role-place-gold, var(--we-role-accent)); stroke-width: 2; opacity: 0.85; }
+.dna-ink path.links { stroke: var(--we-role-border-strong, var(--we-role-text)); stroke-width: 1.4; stroke-dasharray: 5 4; }
+.dna-ink path.draws { stroke: var(--we-role-border-strong, var(--we-role-text)); stroke-width: 1.4; stroke-dasharray: 1.5 4; }
+.dna-cols { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.dna-col { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.dna-col h2 { margin: 0 0 4px; font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--we-role-text-faint, var(--we-role-text)); }
+.dna-card, .dna-pill { font: inherit; color: inherit; cursor: pointer; }
+.dna-card { width: 152px; max-width: 100%; min-height: 48px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 6px 10px; text-align: left; border-radius: 10px; border: 1px solid var(--we-role-border, var(--line)); background: var(--we-role-surface-raised, var(--we-role-surface)); }
+.dna-card b { font-weight: 650; font-size: 13px; line-height: 1.2; }
+.dna-card[data-faint] { opacity: 0.55; }
+.dna-card[aria-pressed="true"] { border-color: var(--we-role-accent); box-shadow: 0 0 0 1px var(--we-role-accent); }
+.dna-glyph { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--we-role-surface-sunken, var(--we-role-surface)); }
+.dna-pill { min-height: 28px; padding: 0 10px; border-radius: 14px; border: 1px dashed var(--we-role-border-strong, var(--line)); background: transparent; font-size: 13px; font-weight: 650; }
+.dna-side { position: sticky; top: 12px; flex: 0 0 40%; min-width: 300px; max-width: 440px; max-height: calc(100vh - 96px); box-sizing: border-box; overflow: auto; padding: 16px 18px; border-radius: 12px; border: 1px solid var(--we-role-border, var(--line)); background: var(--we-role-surface-raised, var(--we-role-surface)); }
+.dna-side .dna-kind { margin: 0; font-size: 12px; color: var(--we-role-text-faint, var(--we-role-text)); }
+.dna-side h3 { margin: 2px 0 10px; font-size: 22px; }
+.dna-side p { margin: 0 0 8px; line-height: 1.45; }
+.dna-side .dna-note { color: var(--we-role-text-faint, var(--we-role-text)); font-size: 13px; }
+.dna-word { font: inherit; color: var(--we-role-accent-text, var(--we-role-accent)); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.dna-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--we-role-text-faint, var(--we-role-text)); }
+.dna-legend i { display: inline-block; width: 22px; height: 0; border-top-width: 2px; border-top-style: solid; margin-right: 6px; vertical-align: middle; }
+.dna-legend .moves i { border-top-color: var(--we-role-place-gold, var(--we-role-accent)); }
+.dna-legend .links i { border-top-style: dashed; border-top-color: var(--we-role-border-strong, var(--we-role-text)); }
+.dna-legend .draws i { border-top-style: dotted; border-top-color: var(--we-role-border-strong, var(--we-role-text)); }
+.dna.compact { padding: 16px 12px 14px; gap: 12px; }
+.dna.compact .dna-row { flex-direction: column; }
+.dna.compact .dna-side { position: static; flex: none; min-width: 0; max-width: none; width: 100%; max-height: none; }
+.dna.compact .dna-card { width: 76px; min-height: 64px; flex-direction: column; justify-content: center; gap: 4px; padding: 8px 4px; border-radius: 16px; text-align: center; }
+.dna.compact .dna-card b { font-size: 11px; }
+.dna.compact .dna-cols { gap: 8px; }
+.dna-quiet { margin: 0; color: var(--we-role-text-faint, var(--we-role-text)); }

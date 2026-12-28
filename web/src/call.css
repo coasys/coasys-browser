@@ -1,5 +1,5 @@
 .lobby { width: min(480px, calc(100vw - 24px)); padding: 18px; border: 1px solid var(--line); border-radius: 22px 22px 22px 6px; background: var(--surface); color: var(--we-role-text); box-shadow: var(--shadow); }
-.lobby::backdrop { background: rgb(0 0 0 / 0.45); }
+.lobby::backdrop { background: var(--we-role-scrim); }
 .lobby h3 { margin: 0 0 12px; font-size: 18px; }
 .lobby .self { position: relative; aspect-ratio: 16 / 10; display: grid; place-items: center; border-radius: 14px; overflow: hidden; background: var(--we-role-ground); color: var(--dim); }
 .lobby video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: 0; }
@@ -27,6 +27,7 @@
 .call[data-size='small'] .face { width: 100%; top: 50%; font-size: 17px; }
 .call[data-size='small'] :is([data-do='mic'], [data-do='camera'], [data-do='screen']) we-text { display: none !important; }
 .call[data-size='small']:not([data-more]) :is([data-who], [data-choose], [data-list], [data-lines], [data-switched], [data-says], [data-do='me'], [data-do='lines'], [data-do='canvas']:not([data-new]), [data-do='keepAll']) { display: none !important; }
+.call[data-size='small']:not([data-more]) [data-via] { display: none !important; }
 .call[data-size='small'][data-more] { width: 620px; }
 /* The last two lines, and no more: all of them are at the call. */
 .call[data-size='small'] [data-lines] > [data-line]:nth-last-of-type(n + 3) { display: none; }

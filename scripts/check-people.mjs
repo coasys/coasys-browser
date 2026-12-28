@@ -14,6 +14,8 @@ const short = (did) => `${did.slice(0, 12)}…${did.slice(-6)}`;
 const enc = (id) => id.replace(/[%|@~#/]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 const PEOPLE = 'people:';
 const outside = Object.fromEntries(['mira', 'tomas', 'yuki'].map((n) => [n, new Ad4mClient(world[n].url, world[n].admin)]));
+// The one map for all, as everybody has it.
+process.env.WAYS ??= 'one';
 const browser = await launch();
 const wide = () => browser.newContext({ viewport: { width: 1600, height: 900 }, permissions: ['camera', 'microphone', 'clipboard-read', 'clipboard-write'] });
 const at = { mira: sourceOf(world.mira, garden.uuid), tomas: sourceOf(world.tomas, garden.tomas), lev: sourceOf(world.lev, garden.lev), yuki: sourceOf(world.yuki, garden.yuki) };
@@ -45,19 +47,31 @@ ok('a name is asked for once', mira.wire.filter((w) => /agent\.byD/.test(w.type)
 
 await mira.go(`${M}|`, `${M}|Topic`, `${M}|${enc('work://hedge')}`);
 const person_ = (did) => `${M}|${enc(did)}`;
-const by = (await mira.circles(`${M}|${enc('work://hedge')}`)).find((c) => c.id === person_(dids.mira));
-ok('who wrote a record is a circle of its own, with their picture', by?.name === 'You' && by.picture?.startsWith('data:image/'), await mira.circles(`${M}|${enc('work://hedge')}`).then((l) => l.map((c) => [c.name, c.kind])));
+/** Who made what is chosen, as the panel beside the map says it. */
+const maker = (p) => p.page.evaluate(() => { const b = document.querySelector('.inspector [data-by]'); return b && { name: b.textContent, did: b.dataset.by, picture: b.parentElement.querySelector('img')?.src.slice(0, 11), drawn: Boolean(b.parentElement.querySelector('img')?.naturalWidth) }; });
+await mira.until(() => document.querySelector('.inspector [data-by]')?.parentElement.querySelector('img')?.naturalWidth);
+const by = await maker(mira);
+ok('who wrote a record stands beside it, with their picture', /^you$/i.test(by?.name ?? '') && by.did === dids.mira && by.picture === 'data:image/' && by.drawn, by);
 await yuki.go(`${at.yuki}|`, `${at.yuki}|Topic`, `${at.yuki}|${enc('work://hedge')}`);
-ok('for somebody else it is the name', await yuki.until(([i, c]) => window.browser.world.links(i).some((l) => l.child === c && window.browser.world.label(c).name === 'Mira Okafor'), [`${at.yuki}|${enc('work://hedge')}`, `${at.yuki}|${enc(dids.mira)}`]), await yuki.circles(`${at.yuki}|${enc('work://hedge')}`));
+ok('for somebody else it is the name', await yuki.until((d) => { const b = document.querySelector('.inspector [data-by]'); return b?.dataset.by === d && b.textContent === 'Mira Okafor'; }, dids.mira), await maker(yuki));
 await yuki.shot('21-by-in-a-record');
+await yuki.page.locator('.inspector [data-by]').click();
+await yuki.settle();
+ok('and a press on it leads to that person', (await yuki.at()) === `${at.yuki}|${enc(dids.mira)}`, await yuki.at());
 
 // ---- the group, and one of them ----
 
 const group = `${M}|${enc(PEOPLE)}`;
 await mira.go(`${M}|`);
-ok('a shared space has a group “People”', (await mira.circles(`${M}|`)).some((c) => c.id === group && c.name === 'People' && c.kind === '4'), await mira.circles(`${M}|`));
 await mira.settle();
 await mira.shot('22-space-with-people');
+/** The parts of the list of a space, as they are drawn. */
+const parts = async (p) => { await p.page.locator('.bar [data-mode=list]').click(); await p.until(() => document.querySelectorAll('.list-part .list-row').length > 0); await p.settle(500); return p.page.locator('.list-part').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label'))); };
+const listed = await parts(mira);
+ok('a shared space has a part “People” in its list, with everybody in it', listed.includes('People') && (await mira.page.locator('.list-part[aria-label="People"] .list-row').count()) === 4, listed);
+await mira.shot('22-people-in-the-list');
+await mira.page.locator('.bar [data-mode=data]').click();
+await mira.settle();
 await mira.go(`${M}|`, group);
 ok('everybody in it, me first', (await mira.circles(group)).map((c) => c.name).join() === 'You,Lev,Tomas,Yuki Tanaka', await mira.circles(group).then((l) => l.map((c) => c.name)));
 await mira.settle(900);
@@ -111,7 +125,11 @@ await mira.go(`${sourceOf(world.mira, own.uuid)}|`);
 ok('a space of one’s own has neither people nor an invitation', !(await mira.circles(`${sourceOf(world.mira, own.uuid)}|`)).some((c) => c.name === 'People') && (await mira.page.locator('.rim button').count()) === 0);
 const reader = await person(await wide(), { url: world.mira.url, token: world.mira.read });
 await reader.go(`${M}|`);
-ok('who may only look sees the names, and no list of the people: that session may not ask who is in it', await reader.until(([g]) => window.browser.world.links(g).length > 0 && !window.browser.world.links(g).some((l) => window.browser.world.label(l.child).name === 'People'), [`${M}|`]));
+const seen_ = await reader.until((g) => window.browser.world.map(g)?.things.some((x) => x.name === 'Plant the hedge'), `${M}|`);
+const forReader = await parts(reader);
+ok('who may only look sees the names, and no list of the people: that session may not ask who is in it', seen_ && forReader.length > 0 && !forReader.includes('People'), [seen_, forReader]);
+await reader.page.locator('.bar [data-mode=data]').click();
+await reader.settle();
 await reader.go(`${M}|`, `${M}|Topic`, `${M}|${enc('work://hedge')}`);
 ok('and nothing it sends is a write', reader.wire.every((w) => !/mutate|setOnline|send/.test(w.type)), reader.wire.map((w) => w.type));
 await reader.page.close();

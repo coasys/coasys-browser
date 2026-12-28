@@ -273,7 +273,8 @@ mkdirSync(`${root}trees/ported`, { recursive: true });
 mkdirSync(`${root}trees/themes`, { recursive: true });
 const coasys = bundle('coasys');
 view('coasys', coasys.templates.find((t: J) => t.id === 'space'), [], ['NEIGHBOURHOOD']);
-theme('glow', coasys.themes[0]);
+// Under its own name in the list of themes: the browser's Coasys Glow is another one.
+theme('glow', { ...coasys.themes[0], name: `${coasys.themes[0].name} (Lantern Commons)` });
 for (const id of ['tool-library', 'field-guide']) {
   const b = bundle(id);
   view(id, b.templates[0], b.templates.slice(1), ['NEIGHBOURHOOD']);

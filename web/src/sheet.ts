@@ -1,9 +1,9 @@
 /**
- * The node behind the gear, the way WE's Settings has it: nine areas — Overview, Account,
- * Appearance, Notifications, Spaces & data, Library & modules, AI & connections, Devices,
- * Advanced — in WE's order and words, as WE's cards of rows, drawn from the description and the
- * CAN of the node and from nothing else, so a field or a list that is new there is here. What the
- * node cannot answer keeps WE's words and a "Coming soon" badge. A noun no area holds, or a source
+ * The node behind the gear, the way WE's Settings has it: eight areas — Overview, Account,
+ * Appearance, Spaces & data, Library & modules, AI & connections, Devices, Advanced — in WE's
+ * order and words, as WE's cards of rows, drawn from the description and the CAN of the node and
+ * from nothing else, so a field or a list that is new there is here. Nothing stands here that
+ * cannot be used: what is done on another computer or node says where. A noun no area holds, or a source
  * that is not the node, stands as a page of its own below, as before; a page of a noun's own leads
  * from its area.
  */
@@ -45,11 +45,10 @@ interface Area {
 }
 const AREAS: Area[] = [
   { key: '', label: 'Overview', icon: 'house', sum: 'You, your theme, every area' },
-  { key: 'account', label: 'Account', icon: 'user-circle', sum: 'Profile, sign-in, plan' },
+  { key: 'account', label: 'Account', icon: 'user-circle', sum: 'Profile and sign-in' },
   { key: 'appearance', label: 'Appearance', icon: 'palette', sum: 'Light or dark, your theme, reading' },
-  { key: 'notifications', label: 'Notifications', icon: 'bell', sum: 'Mentions and replies' },
   { key: 'spaces', label: 'Spaces & data', icon: 'database', sum: 'Every space you are in' },
-  { key: 'library', label: 'Library & modules', icon: 'puzzle-piece', sum: 'Apps, templates and modules' },
+  { key: 'library', label: 'Library & modules', icon: 'puzzle-piece', sum: 'The app around every space' },
   { key: 'ai', label: 'AI & connections', icon: 'sparkle', sum: 'Models and connected apps' },
   { key: 'devices', label: 'Devices', icon: 'devices', sum: 'Where you are signed in' },
   { key: 'advanced', label: 'Advanced', icon: 'wrench', sum: 'Hosting, camera, developer' },
@@ -84,6 +83,8 @@ export class Sheet {
   private timer = 0;
   private words = '';
   private held = false;
+  /** What was refused of what was sent from here, by what it was for: it stands until that is taken, or one goes elsewhere. */
+  private refused = new Map<string, { title: string; no: string }>();
   private up = (): void => {
     this.held = false;
     setTimeout(() => this.look());
@@ -126,13 +127,13 @@ export class Sheet {
   }
   /** Somebody chose something on the left. A noun that lives in an area opens its area, its card in view. */
   go(source: string, name: string): void {
-    if (name === 'notifications' && !this.notify()) name = '';
     const area = AREA_OF[name] ?? (AREA_KEYS.has(name) ? name : undefined);
     this.at = area ? { source: this.sources[0], name: area } : { source, name };
     this.focus = area && !AREA_KEYS.has(name) ? name : '';
     this.drawn = this.words = '';
     this.lines.clear();
     this.opened.clear();
+    this.refused.clear();
     this.look();
     this.box.scrollTop = 0;
   }
@@ -147,8 +148,8 @@ export class Sheet {
     const { source, name } = this.at;
     const page = this.page();
     const area = !page && (name ? AREA_KEYS.has(name) : source === this.sources[0]);
-    // What the page draws: an area's nouns, or the one noun a page of its own is for.
-    const marks = area ? this.nouns(name).map((n) => ({ source: n.source, name: n.name })) : [{ source, name }];
+    // What the page draws: an area's nouns, or the one noun a page of its own is for. The overview says who one is.
+    const marks = area ? (name ? this.nouns(name) : [this.noun('Profile')].filter((n) => n !== undefined)).map((n) => ({ source: n.source, name: n.name })) : [{ source, name }];
     const trees = marks.map((m) => this.host.open(m.source, m.name));
     const d = area ? this.world.about(this.sources[0], '') : this.world.about(source, name);
     if (!d || (!area && !trees[0])) return;
@@ -158,7 +159,7 @@ export class Sheet {
       // A view of its own follows by itself: only what can be done under it, and how that went, is drawn again.
       const flat = (tree: Tree | null) => (tree && this.view?.key === name ? tree[3].map((r) => (r[0] === 'RECORD' ? [part(r, 'CAN'), part(r, 'LAST')] : 0)) : tree && strip(tree));
       const growing = JSON.stringify([name, trees.map(flat), [...this.plain], this.words, this.world.pending, this.host.mode?.chosen()]);
-      if (growing !== this.last) this.draw(source, name, trees);
+      if (growing !== this.last) this.draw(source, name, trees), this.unsaid();
       this.last = growing;
       this.drawn = now;
     }
@@ -198,14 +199,6 @@ export class Sheet {
   private extra(source: string): Inside[] {
     return (this.world.about(source, '')?.inside ?? []).filter((i) => !i.page && !AREA_OF[i.name]);
   }
-  /**
-   * Whether anything can be heard about: WE draws the Notifications area only while its activity
-   * store answers (`when: 'weApp.activity.available'`). Nothing of the node or the machine offers
-   * notifications here yet — a noun named for it would open the area by itself.
-   */
-  private notify(): boolean {
-    return this.sources.some((s) => (this.world.about(s, '')?.inside ?? []).some((i) => /notif|activit/i.test(i.name)));
-  }
   /** The records a group has said already. */
   private records(source: string, name: string): Tree[] {
     this.host.open(source, name.split('/')[0]);
@@ -238,7 +231,6 @@ export class Sheet {
     } else {
       // The areas of the node, as WE lists them: a tile, the name and the line under it.
       for (const a of AREAS) {
-        if (a.key === 'notifications' && !this.notify()) continue;
         const b = this.row(this.sources[0], a.key, a.label, a.icon, '', a.sum);
         b.classList.add('arearow');
         b.dataset.holds = this.nouns(a.key).map((n) => n.name).join(' ');
@@ -317,15 +309,14 @@ export class Sheet {
 
   // ─── WE's pieces, in the browser's DOM ─────────────────────────────────────
   /** A card of an area: on the surface, bordered, with its head when it has a title. */
-  private card(opts: { name?: string; title?: string; sub?: string; action?: Node; tag?: Node; children?: Node[] }): HTMLElement {
+  private card(opts: { name?: string; title?: string; sub?: string; action?: Node; children?: Node[] }): HTMLElement {
     const card = el('section', 'card');
     if (opts.name) card.dataset.card = opts.name;
-    if (opts.title !== undefined || opts.action || opts.tag) {
+    if (opts.title !== undefined || opts.action) {
       const head = el('div', 'chead');
       const words = el('div', 'cwords');
       const top = el('div', 'ctitle');
       if (opts.title) top.append(el('h3', '', opts.title));
-      if (opts.tag) top.append(opts.tag);
       words.append(top);
       if (opts.sub) words.append(el('p', 'csub', opts.sub));
       head.append(words);
@@ -339,7 +330,7 @@ export class Sheet {
   private ghead(label: string): HTMLElement {
     return el('h3', 'ghead', label);
   }
-  /** A small badge in its tone: "Coming soon", "Ready", "Admin". */
+  /** A small badge in its tone: "Built in", "Ready", "Running". */
   private pill(label: string, opts: { icon?: string; tone?: string } = {}): HTMLElement {
     const b = document.createElement('we-badge');
     b.setAttribute('size', 'xs');
@@ -348,7 +339,6 @@ export class Sheet {
     b.append(document.createTextNode(label));
     return b;
   }
-  private soon = (): HTMLElement => this.pill('Coming soon');
   /** A glyph on a soft square, leading a row. */
   private tile(name: string, tone = '', size = 'sm'): HTMLElement {
     const t = document.createElement('we-icon-tile');
@@ -397,21 +387,33 @@ export class Sheet {
     s.addEventListener('change', (e) => send(String((e as CustomEvent).detail)));
     return s;
   }
-  /** Send a field write or a deed straight, no form: a refusal is said where it happened. */
-  private send(ask: Ask, values: Record<string, unknown>, into?: HTMLElement): void {
+  /** Send a field write or a deed straight, no form. The page is drawn again, so that a control shows what holds; a refusal is drawn with it. */
+  private send(ask: Ask, values: Record<string, unknown>, _by?: HTMLElement): void {
     const no = ask.send(values);
-    if (no && into) into.append(el('span', 'note', no));
+    if (no) this.refused.set(ask.id, { title: ask.title, no });
+    else this.refused.delete(ask.id);
     this.last = this.drawn = '';
     this.look();
   }
+  /** A refusal of what has no row that says it, a deed's, stands above everything. */
+  private unsaid(): void {
+    const said = new Set([...this.main.querySelectorAll<HTMLElement>('[data-refused]')].map((e) => e.dataset.refused));
+    for (const [id, { title, no }] of this.refused) if (!said.has(id)) this.main.prepend(this.refusal(id, `${title}: ${no}`));
+  }
+  private refusal(id: string, text: string): HTMLElement {
+    const e = el('span', 'note refused', text);
+    e.dataset.refused = id;
+    e.setAttribute('role', 'alert');
+    return e;
+  }
   /** A button that asks once inside its own row's end before it does the thing. */
-  private sureBtn(label: string, run: () => void, opts: { icon?: string; tone?: string } = {}): HTMLElement {
+  private sureBtn(label: string, run: () => void, opts: { icon?: string; tone?: string; confirm?: string } = {}): HTMLElement {
     const b = this.sbtn(label, () => {
       const end = b.parentElement;
       if (!end) return;
       const yes = this.sbtn(label, run, { tone: 'danger' });
       const stay = this.sbtn('Stay', () => end.replaceChildren(b));
-      end.replaceChildren(el('span', 'note', `${label}?`), yes, stay);
+      end.replaceChildren(el('span', 'note', opts.confirm ?? `${label}?`), yes, stay);
     }, opts);
     return b;
   }
@@ -441,6 +443,8 @@ export class Sheet {
     body.append(head);
     if (f.whatFor) body.append(el('span', 'ssub', f.whatFor));
     if (f.note) body.append(el('span', 'note', f.note));
+    const no = this.refused.get(f.id);
+    if (no) body.append(this.refusal(f.id, no.no));
     row.append(body);
     const end = el('div', 'send');
     if (f.write) {
@@ -560,13 +564,10 @@ export class Sheet {
 
   // ─── The areas ─────────────────────────────────────────────────────────────
   private area(key: string): void {
-    // A hidden area somebody still came to (an old choice, a link) lands on the overview, as in WE.
-    if (key === 'notifications' && !this.notify()) return this.overview();
     const out: Node[] = (
       {
         account: () => this.account(),
         appearance: () => this.appearance(),
-        notifications: () => this.notifications(),
         spaces: () => this.spacesArea(),
         library: () => this.library(),
         ai: () => this.ai(),
@@ -602,10 +603,10 @@ export class Sheet {
     w.append(el('span', 'ysub', handle && handle !== '—' ? `@${handle}` : 'Your settings, in every space'));
     who.append(w);
     const acts = el('div', 'yacts');
-    acts.append(
-      this.sbtn('View profile', () => this.go(this.sources[0], 'account'), { icon: 'eye' }),
-      this.sbtn('Edit', () => this.go(this.sources[0], 'account'), { icon: 'pencil-simple' }),
-    );
+    // Its card in Account, or that with its editor open. Where nobody says who one is there is only the way to Account.
+    if (profile) acts.append(this.sbtn('View profile', () => this.go(this.sources[0], 'Profile'), { icon: 'eye' }));
+    else acts.append(this.sbtn('Account', () => this.go(this.sources[0], 'account'), { icon: 'user-circle' }));
+    if (profile?.fields.some((f) => f.write)) acts.append(this.sbtn('Edit', () => (this.go(this.sources[0], 'Profile'), this.editProfile()), { icon: 'pencil-simple' }));
     who.append(acts);
     card.append(who);
     const about = profile?.fields.find((f) => f.name === 'about')?.value;
@@ -616,7 +617,6 @@ export class Sheet {
     // A tile to every other area: the glyph over the name and the line under it, as WE's hub has it.
     const grid = el('div', 'tiles');
     for (const a of AREAS.slice(1)) {
-      if (a.key === 'notifications' && !this.notify()) continue;
       const t = el('button', 'atile');
       t.type = 'button';
       t.dataset.go = `${this.sources[0]}|${a.key}`;
@@ -670,7 +670,18 @@ export class Sheet {
     return row;
   }
 
-  /** Account: your profile, signing in and recovery, and your plan. */
+  /** The editor of the profile, under its card in Account. */
+  private editProfile(): void {
+    const n = this.noun('Profile');
+    const card = this.main.querySelector<HTMLElement>('[data-card="Profile"]');
+    const ask = n && this.world.editor(this.idOf(n.source, 'Profile'));
+    if (!card || !ask) return;
+    const box = el('div', 'edit');
+    card.after(box);
+    this.host.ask(ask, box, () => (box.remove(), (this.last = this.drawn = ''), this.look()));
+  }
+
+  /** Account: your profile, signing in and recovery, and your account on a host. */
   private account(): Node[] {
     const out: Node[] = [];
     // PROFILE
@@ -693,17 +704,15 @@ export class Sheet {
     w.append(el('span', 'yname', name), el('span', 'ysub', handle && handle !== '—' ? `@${handle}` : ''));
     head.append(w);
     const acts = el('div', 'yacts');
-    acts.append(
-      this.sbtn('Edit profile', () => {
-        const f = p?.fields.find((x) => x.write);
-        if (f) this.write(f.id, card);
-      }, { icon: 'pencil-simple' }),
-    );
+    if (p?.fields.some((f) => f.write)) acts.append(this.sbtn('Edit profile', () => this.editProfile(), { icon: 'pencil-simple' }));
     head.append(acts);
     card.append(head);
     const bio = p?.fields.find((f) => f.name === 'about')?.value;
     if (bio && bio !== '—') card.append(el('p', 'for', bio));
-    if (p && n) card.append(...this.fields(this.idOf(n.source, 'Profile'), ['picture', 'did']));
+    if (p && n) card.append(...this.fields(this.idOf(n.source, 'Profile'), ['did']));
+    // What the editor sent and the node refused has no row of its own.
+    const no = n && this.world.noteOf(this.idOf(n.source, 'Profile'));
+    if (no) card.append(this.refusal(`${this.idOf(n.source, 'Profile')}/!edit`, no));
     out.push(card);
     // SECURITY
     out.push(this.ghead('Security'));
@@ -733,8 +742,8 @@ export class Sheet {
         agentDid && agentDid !== '—' ? el('div', 'didline', agentDid) : el('span'),
         this.srow('Master key', {
           icon: 'shield-check',
-          sub: 'Links and removes your devices. Keep it on a device you trust.',
-          end: [rotate ? this.askBtn('Replace master key', rotate) : this.soon()],
+          sub: `Links and removes your devices. Keep it on a device you trust.${rotate ? '' : ' It is replaced in the Coasys Browser app, on the computer that holds it.'}`,
+          end: rotate ? [this.askBtn('Replace master key', rotate)] : [],
         }),
         // WE's unlock row stands where the device holds the master key; here the node's own lock
         // and unlock say whether the keys it holds are open, so the row stands where they are.
@@ -749,32 +758,27 @@ export class Sheet {
           : []),
         this.srow('Recovery phrase', {
           icon: 'lock-key',
-          sub: 'Shown once when you made your identity. Use it to restore your identity on a new device or replace your master key.',
-          end: [restore ? this.askBtn('Restore with recovery phrase', restore) : this.soon()],
+          sub: `Shown once when you made your identity. Use it to restore your identity on a new device or replace your master key.${restore ? '' : ' To restore, take “Bring one back” in the Coasys Browser app, on a computer that has no identity yet.'}`,
+          end: restore ? [this.askBtn('Restore with recovery phrase', restore)] : [],
         }),
         ...(agent && ap ? this.fields(this.idOf(agent.source, 'Agent'), ['did']) : []),
       ],
     });
     out.push(security);
     // PLAN & USAGE
-    out.push(this.ghead('Plan & usage'));
     // A guest's own account on the host, where the session says there is one.
     const hosting = this.noun('Hosting');
     const userInfo = hosting && this.world.panel(this.idOf(hosting.source, 'Hosting'))?.fields.find((f) => f.name === 'userInfo')?.value;
-    const guest = Boolean(userInfo && userInfo !== '—');
-    out.push(
-      this.card({
-        children: [
-          this.srow('Usage', { icon: 'chart-bar', divided: false, sub: 'How much AI your account has used this month, and by which of your bots.', end: [this.soon()] }),
-          this.srow('Plans & billing', { icon: 'credit-card', sub: 'More AI, more devices, a hosted device of your own.', end: [this.soon()] }),
-          ...(guest
-            ? [this.srow('Your host account', { icon: 'lightning', sub: 'Your balance and what this host charges.', end: [this.sbtn('Open', () => this.go(hosting!.source, 'Hosting'), { icon: 'caret-right' })] })]
-            : []),
-        ],
-      }),
-    );
-    // What the foot of Settings' nav holds: moving to another host, and logging out — only where
-    // there is a session to leave (the door's Disconnect is hidden for the node this page carries).
+    if (userInfo && userInfo !== '—')
+      out.push(
+        this.ghead('Plan & usage'),
+        this.card({
+          children: [this.srow('Your host account', { icon: 'lightning', divided: false, sub: 'Your balance and what this host charges.', end: [this.sbtn('Open', () => this.go(hosting!.source, 'Hosting'), { icon: 'caret-right' })] })],
+        }),
+      );
+    // What the foot of Settings' nav holds: moving to another host, and logging out. Both are over a session, so they
+    // stand only where there is one. On the machine there is none to leave: the app opens its own node by itself. To take
+    // this computer out of the identity is a different thing, and stands under that name in Devices.
     const foot: Node[] = [];
     if (this.host.leave && this.host.door)
       foot.push(
@@ -782,7 +786,7 @@ export class Sheet {
           icon: 'arrows-left-right',
           divided: false,
           sub: 'Signs you out of this host. Then pick another, or add one by its address. Your spaces stay on this host.',
-          end: [this.sureBtn('Change host', () => (this.host.leave!(), this.host.door!()))],
+          end: [this.sureBtn('Change host', () => (this.host.leave!(), this.host.door!()), { confirm: 'Change host? You are signed out of this host — your spaces stay on it.' })],
         }),
       );
     if (this.host.leave)
@@ -791,7 +795,7 @@ export class Sheet {
           icon: 'sign-out',
           divided: foot.length > 0,
           sub: 'Signs you out of this session. Your key stays on this computer.',
-          end: [this.sureBtn('Log out', () => this.host.leave!(), { tone: 'danger' })],
+          end: [this.sureBtn('Log out', () => this.host.leave!(), { tone: 'danger', confirm: 'Log out of this session? Your key stays on this computer.' })],
         }),
       );
     if (foot.length) out.push(this.card({ children: foot }));
@@ -851,7 +855,6 @@ export class Sheet {
                 ]
               : [this.pill('Built in')],
           }),
-          this.srow('Manage themes', { icon: 'swatches', sub: 'Installed themes, and the marketplace of themes others make.', end: [this.soon()] }),
         ],
       }),
       this.card({
@@ -860,7 +863,7 @@ export class Sheet {
           this.srow('Let spaces theme the whole window', {
             icon: 'planet',
             divided: false,
-            sub: 'Off, a space themes its own content and the shell keeps your theme. On, entering a space restyles everything, including these settings.',
+            sub: 'Off, a space themes its own content and the shell keeps your theme. On, while you are in a space with a theme of its own, the whole window wears it, the bar too. Your start page and these settings keep yours.',
             end: [this.switchEl(display.themeScopeGlobal(), (v) => (display.setThemeScopeGlobal(v), keep()), 'Let spaces theme the whole window')],
           }),
           this.srow('Let templates bring their own theme', {
@@ -945,44 +948,6 @@ export class Sheet {
     ];
   }
 
-  /** Notifications: what you hear about, across every space — the preferences live in WE's own store, not in the node, so each row keeps WE's words and says "Coming soon". */
-  private notifications(): Node[] {
-    const kinds: [string, string][] = [
-      ['Messages', 'Someone writes to you'],
-      ['Waiting on you', 'A step needs your advice, approval or answer'],
-      ['Given to you', 'You’re assigned something, or asked to review it'],
-      ['Mentions', 'Someone names you'],
-      ['Replies', 'Someone answers what you wrote'],
-      ['Events you started', 'People say they’re coming'],
-      ['Reactions', 'Likes and the like, grouped'],
-    ];
-    return [
-      this.card({
-        title: 'What you hear about',
-        children: kinds.map(([label, says], i) => this.srow(label, { divided: i !== 0, sub: says, end: [this.soon()] })),
-      }),
-      this.card({
-        title: 'How',
-        children: [
-          this.srow('When the browser is closed', { icon: 'desktop', divided: false, sub: 'Keep it in the tray so messages still arrive.', end: [this.soon()] }),
-          this.srow('On your phone', { icon: 'device-mobile', sub: 'Needs your node to be reachable when this computer sleeps.', end: [this.pill('Later', { tone: 'purple' })] }),
-        ],
-      }),
-      this.card({
-        title: 'Quiet hours',
-        sub: 'Nothing pops up 22:00 – 07:30. It all waits in Activity.',
-        children: [this.srow('Quiet hours', { divided: false, end: [this.soon()] })],
-      }),
-      this.card({
-        title: 'Who can reach you',
-        children: [
-          this.srow('Who can message you', { icon: 'envelope-simple', divided: false, sub: 'Anyone. People you don’t share a space with go to Requests until you accept.', end: [this.soon()] }),
-          this.srow('Blocked', { icon: 'prohibit', sub: 'Nobody. Blocking someone hides what they write, everywhere.', end: [this.soon()] }),
-        ],
-      }),
-    ];
-  }
-
   /** Spaces & data: every space you are in, and a backup of everything. */
   private spacesArea(): Node[] {
     const out: Node[] = [];
@@ -1011,29 +976,47 @@ export class Sheet {
         children: records.length ? records.map((r) => this.spaceRow(n!.source, r)) : [el('p', 'for', this.words ? 'No space matches.' : 'No spaces yet.')],
       }),
     );
-    // Backup, where the data layer can name a file.
+    // Backup: two different files, each named for what it holds. The data layer writes your data and
+    // nothing else — no keys, no recovery phrase; the machine writes a sealed copy of everything,
+    // keys and all, for a restore or a move. Its deeds are found by name, so the row can not bind
+    // to a file that holds more than it says.
     const data = this.noun('Data');
     const ddeeds = data ? this.deedsOf(data.source, 'Data') : [];
-    // The same on the machine: its copies of everything, saved to a file and brought back.
-    const cdeeds = (() => { const c = this.noun('Copy'); return c ? this.deedsOf(c.source, 'Copy') : []; })();
-    const exportDeed = ddeeds.find((d) => /export/i.test(d.title)) ?? cdeeds.find((d) => /save a copy/i.test(d.title));
-    const importDeed = ddeeds.find((d) => /import/i.test(d.title)) ?? cdeeds.find((d) => /bring a copy back/i.test(d.title));
+    const copies = this.noun('Copy');
+    const cdeeds = copies ? this.deedsOf(copies.source, 'Copy') : [];
+    const exportDeed = ddeeds.find((d) => d.id.endsWith('/!export'));
+    const importDeed = ddeeds.find((d) => d.id.endsWith('/!import'));
+    const saveCopy = cdeeds.find((d) => d.id.endsWith('/!save'));
+    const bringCopy = cdeeds.find((d) => d.id.endsWith('/!bring'));
+    // Where a row's deed is not offered here, its line says where it is.
+    const files = (deed: unknown) => (deed ? '' : ' Not on this node: it is done on one that can write files.');
+    const inApp = (deed: unknown) => (deed ? '' : ' Done in the Coasys Browser app, for the node it runs itself.');
     out.push(
       this.card({
         name: 'Data',
         title: 'Backup',
-        sub: 'Everything this account holds, in one file you keep. The file is written by the data layer, on this machine.',
+        sub: 'Two different files, written only when you ask for them.',
         children: [
-          this.srow('Export everything', {
+          this.srow('Your data as a file', {
             icon: 'archive',
             divided: false,
-            sub: 'Write everything this account holds to a file.',
-            end: [exportDeed ? this.askBtn('Export…', exportDeed, { icon: 'export' }) : this.soon()],
+            sub: `The data layer writes what it holds into one file, as text another node can read. It does not hold your keys or your recovery phrase.${files(exportDeed)}`,
+            end: exportDeed ? [this.askBtn('Export…', exportDeed, { icon: 'export' })] : [],
           }),
-          this.srow('Restore from a file', {
+          this.srow('Read a data file back in', {
             icon: 'upload-simple',
-            sub: 'Read a backup file back in.',
-            end: [importDeed ? this.askBtn('Choose file…', importDeed) : this.soon()],
+            sub: `What is in the file comes beside what is here. Only take a file you wrote yourself.${files(importDeed)}`,
+            end: importDeed ? [this.askBtn('Choose file…', importDeed)] : [],
+          }),
+          this.srow('A sealed copy of everything', {
+            icon: 'key',
+            sub: `Written by the machine: your agent with its keys, your spaces and your settings, in one file sealed with a password you give it. The only way to have this agent on another computer, or again after the disk broke.${inApp(saveCopy)}`,
+            end: saveCopy ? [this.askBtn('Save a copy…', saveCopy, { icon: 'export' })] : [],
+          }),
+          this.srow('Put a sealed copy back', {
+            icon: 'upload-simple',
+            sub: `The copy takes the place of what is here now; what is here now is kept in a folder beside.${inApp(bringCopy)}`,
+            end: bringCopy ? [this.askBtn('Choose file…', bringCopy)] : [],
           }),
         ],
       }),
@@ -1060,7 +1043,7 @@ export class Sheet {
     return box;
   }
 
-  /** Library & modules: the app, its templates, and what is installed. */
+  /** Library & modules: the app one is in. */
   private library(): Node[] {
     return [
       this.card({
@@ -1074,24 +1057,6 @@ export class Sheet {
             end: [this.pill('Built in')],
           }),
         ],
-      }),
-      this.card({
-        title: 'Templates',
-        sub: 'What your spaces are built from. A new space starts from the default.',
-        tag: this.soon(),
-        children: [],
-      }),
-      this.card({
-        title: 'Installed apps',
-        sub: 'A whole interface as data: its chrome, templates, theme and kinds of record. It cannot bring code.',
-        tag: this.soon(),
-        children: [el('p', 'for', 'No apps installed yet.')],
-      }),
-      this.card({
-        title: 'Modules',
-        sub: 'Features that work everywhere. Turn one off and it leaves every space, for you only. A community still decides which panels run in its own space.',
-        tag: this.soon(),
-        children: [],
       }),
     ];
   }
@@ -1232,15 +1197,15 @@ export class Sheet {
   private advanced(): Node[] {
     const out: Node[] = [];
     // Hosting: where the node says who may keep their agent on it, its page carries the real
-    // switches and asks. Where it says nothing the card keeps WE's words and a placeholder.
+    // switches and asks. Where it says nothing the card says who sets it up, and where.
     if (!this.words) {
       out.push(this.ghead('Hosting'));
       const hosting = this.noun('Hosting');
       out.push(
         this.card({
           title: 'Host other people on this computer',
-          sub: hosting ? 'Who may keep their agent on this node, and what that costs them, on its own page.' : 'Off. This computer is for your own use.',
-          action: hosting ? this.sbtn('Open', () => this.go(hosting.source, 'Hosting'), { icon: 'caret-right' }) : this.soon(),
+          sub: hosting ? 'Who may keep their agent on this node, and what that costs them, on its own page.' : 'Not from here: whoever runs a node sets this up, signed in to it as its operator.',
+          action: hosting ? this.sbtn('Open', () => this.go(hosting.source, 'Hosting'), { icon: 'caret-right' }) : undefined,
           children: [],
         }),
       );

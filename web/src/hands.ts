@@ -134,11 +134,14 @@ export class Hands {
   since(): void {
     this.shutAt = 0;
   }
+  /** The browser's own questions keep the person's theme also inside a space that themes the window: this re-declares it on the box. */
+  chrome?: (box: HTMLElement) => void;
   get justShut(): boolean {
     return Date.now() - this.shutAt < 1500;
   }
   private begin(ask: Ask, box: HTMLElement, over?: () => void): void {
     if (ask.fresh) for (const p of ask.params) this.drafts.delete(`${ask.id}>${p.name}`);
+    this.chrome?.(box);
     const at = (this.open = { ask, box, step: 0, values: {}, fill: () => {}, over });
     box.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
@@ -218,6 +221,13 @@ export class Hands {
           void files.pick!(p.file === 'open' ? 'open' : 'save', p.file ?? '').then((path) => (path ? next(path) : (go.disabled = false)), () => (go.disabled = false));
         };
         box.replaceChildren(head, note, go);
+      }
+      // Among several values one goes on without choosing again.
+      if (had && at.ask.params.length > 1) {
+        const stay = el('button', '', 'Keep this one');
+        stay.type = 'button';
+        stay.onclick = () => next(had);
+        box.append(stay);
       }
       if (!p.required) {
         const none = el('button', '', had ? 'Take it away' : 'None');
@@ -315,8 +325,8 @@ export class Hands {
   /** Asked by the host, in the place where the action was. */
   private sure(): void {
     const { ask, box, values } = this.open!;
-    // The question names what was chosen, in the words it was chosen by.
-    const named = ask.confirm!.replace(/\{(\w+)\}/g, (all, k: string) => { const p = ask.params.find((x) => x.name === k); return p ? [values[k] ?? []].flat().filter(Boolean).map((v) => p.options.find((o) => o.value === v)?.label ?? String(v)).join(', ') || 'nothing else' : all; });
+    // The question names what was chosen, in the words it was chosen by. What is secret is never drawn: dots.
+    const named = ask.confirm!.replace(/\{(\w+)\}/g, (all, k: string) => { const p = ask.params.find((x) => x.name === k); return p ? (p.secret ? '•••' : [values[k] ?? []].flat().filter(Boolean).map((v) => p.options.find((o) => o.value === v)?.label ?? String(v)).join(', ') || 'nothing else') : all; });
     const row = el('div', 'picks');
     const yes = el('button', 'danger', ask.title);
     const no = el('button', '', 'No');

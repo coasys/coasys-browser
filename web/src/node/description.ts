@@ -127,6 +127,8 @@ export const MAKE = { space: 'perspective.create', shapes: 'perspective.register
 /** What a space can carry a call with, and the read that says so. A call is offered to who may make one. */
 export const CARRIES: Record<string, string> = { signals: 'neighbourhood.hasTelepresence', relay: 'sfu.servesAllMembers' };
 export const CALLS = 'sfu.callJoin';
+/** Where the node listens for the sound and pictures it passes on. */
+export const PASSES = 'sfu.status';
 /** Who is in a shared space, and the online status of its agents, where it is written who is at which place. */
 export const PEOPLE = { members: 'neighbourhood.otherAgents', online: 'neighbourhood.onlineAgents', own: 'neighbourhood.ownOnlineStatus', set: 'neighbourhood.setOnlineStatus' };
 /** Writing down what somebody says: a model of this node, a stream to it, and the text that comes back. The sound goes by a request of its own. */
@@ -138,9 +140,9 @@ export const AIR = { tell: 'neighbourhood.sendBroadcast', heard: 'signal' };
 
 /**
  * To share a space the node needs a link language of its own for it: made from a template it knows, then published, then
- * the space with it. So it is three calls, and may take a minute.
+ * the space with it. So it is three calls, and may take a minute. Before them it is asked which link server it uses.
  */
-export const SHARE = { templates: 'runtime.linkLanguageTemplates', language: 'language.applyTemplate', publish: 'neighbourhood.publish' };
+export const SHARE = { info: 'runtime.info', templates: 'runtime.linkLanguageTemplates', language: 'language.applyTemplate', publish: 'neighbourhood.publish' };
 /** The thing of the node that is a space: a new one is made in its group. */
 export const SPACES = 'Perspective';
 /** The thing of the node that says who one is. */

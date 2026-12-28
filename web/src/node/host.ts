@@ -4,7 +4,7 @@
  */
 import type { Own } from './own';
 import type { RpcError } from './rpc';
-import { buildHostPicture } from '../hostPicture';
+import { buildHostPicture } from './hostPicture';
 
 type Row = Record<string, unknown>;
 /** Vite fills `import.meta.env` on the page. A check that loads this file has neither, and still runs. */

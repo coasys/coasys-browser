@@ -4,7 +4,7 @@
  */
 import { bootHosting, type HostTreeText } from './hostSurface';
 
-const files = import.meta.glob<string>('../../trees/host/*.tree', { query: '?raw', import: 'default', eager: true });
+const files = import.meta.glob<string>('../../../trees/host/*.tree', { query: '?raw', import: 'default', eager: true });
 
 /** The seven host-mode views. They are added on the engine from here, not from world.ts. */
 export const hostTrees: HostTreeText[] = Object.entries(files)

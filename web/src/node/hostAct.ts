@@ -3,8 +3,8 @@
  * The address and the check of it go through the host deeds, which keep this computer's own addresses.
  * A deed answers twice, as the node source does: a receipt now, and `LAST` on `changes` when it settles.
  */
-import { buildHostPicture } from '../hostPicture';
-import { HELD } from '../hostMode';
+import { buildHostPicture } from './hostPicture';
+import { HELD } from './hostMode';
 import { HOST_DEEDS } from './host';
 import type { Rpc } from './rpc';
 

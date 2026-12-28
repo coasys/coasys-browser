@@ -2,9 +2,9 @@
  * The browser mount. The engine draws the rail tree and the page tree.
  * This file is loaded only in a browser: the check paints with hostPaint.js.
  */
-import { addPort, addView, mountView, pokeAll, start } from './engine';
-import { openHostPort } from './node/hostAct';
-import type { Tree } from './tree';
+import { addPort, addView, mountView, pokeAll, start } from '../engine';
+import { openHostPort } from './hostAct';
+import type { Tree } from '../tree';
 
 export interface HostTreeText {
   name: string;

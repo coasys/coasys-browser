@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { actOn } from '../src/node/hostAct.ts';
-import { buildHostPicture } from '../src/hostPicture.ts';
-import { hostingRequested } from '../src/hostMode.ts';
+import { buildHostPicture } from '../src/node/hostPicture.ts';
+import { hostingRequested } from '../src/node/hostMode.ts';
 
 type Tree = [string, string | number | boolean | null, boolean, Tree[]];
 const leaf = (symbol: string, value: Tree[1] = null): Tree => [symbol, value, false, []];

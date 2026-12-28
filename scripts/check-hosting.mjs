@@ -1,7 +1,7 @@
 /**
  * Host mode is the whole page, or it is not on.
  *
- * (a) The pure rule in `web/src/hostMode.ts`: hosting on or off from `user.multiUserEnabled` and the
+ * (a) The pure rule in `web/src/node/hostMode.ts`: hosting on or off from `user.multiUserEnabled` and the
  * operator session, which targets are reachable, the free and paid rails, and stop hosting.
  * (b) The mounted surface, in a DOM: hosting on puts a full-window layer up and makes the app root
  * inert; the rail names WE's pages and the pages say WE's sentences. Hosting off mounts nothing.
@@ -39,7 +39,7 @@ const {
   deriveWizardStep,
   takeFromSettings,
   HELD,
-} = await import('../web/src/hostMode.ts');
+} = await import('../web/src/node/hostMode.ts');
 
 const ask = (input) => hostSurface(input);
 
@@ -124,16 +124,16 @@ ok('plane.ts and main.tsx are not the gate', !page.includes('hostSurface'));
 // The pure test above leaves the Settings flag set. The surface reads consume it.
 takeFromSettings();
 
-const { COPY } = await import('../web/src/hostCopy.ts');
+const { COPY } = await import('../web/src/node/hostCopy.ts');
 const { installDom } = await import('./mini-dom.mjs');
 const { paintHost } = await import('../web/src/hostPaint.js');
-const { mountHosting } = await import('../web/src/hostSurface.ts');
+const { mountHosting } = await import('../web/src/node/hostSurface.ts');
 
 const treeNames = ['dashboard.tree', 'users.tree', 'prices.tree', 'wallet.tree', 'node.tree', 'stop.tree', 'rail.tree'];
 const treeFiles = Object.fromEntries(treeNames.map((name) => [name, readFileSync(new URL(`../trees/host/${name}`, import.meta.url), 'utf8')]));
 const treeText = Object.values(treeFiles).join('\n');
 const trees = treeNames.map((name) => ({ name: `host/${name.replace(/\.tree$/, '')}`, text: treeFiles[name] }));
-const surfaceSrc = readFileSync(new URL('../web/src/hostSurface.ts', import.meta.url), 'utf8');
+const surfaceSrc = readFileSync(new URL('../web/src/node/hostSurface.ts', import.meta.url), 'utf8');
 const viewSrc = readFileSync(new URL('../web/src/hostView.ts', import.meta.url), 'utf8');
 
 function fake(state) {

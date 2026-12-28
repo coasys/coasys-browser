@@ -93,6 +93,8 @@ export interface NounMeta {
   urgent?: string;
   /** There is one, not a list. */
   one?: boolean;
+  /** Absent from the sheet's list. The read still answers. */
+  shown?: boolean;
   /** Where in the answer the fields are, and where it lists all there can be, each with who may write it. */
   values?: { values: string; keys: string };
   /** The field of a row that is its address, and the one that is its name (a path, `auth.appName`). */

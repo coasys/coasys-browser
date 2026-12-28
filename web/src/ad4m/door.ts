@@ -15,7 +15,7 @@ import { PopupSigner, type SignInRequest } from '@coasys/connect';
 
 import { APP } from '../brand';
 import { addPort, dropPort, pokeAll } from '../engine';
-import { closeHosting, mountHosting } from '../hostSurface';
+import { closeHosting, mountHosting } from '../node/hostSurface';
 import { SPACES } from '../node/description';
 import { UNKNOWN, unknown } from '../node/caller';
 import type { Rpc } from '../node/rpc';

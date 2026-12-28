@@ -393,7 +393,7 @@ export class NodeSource implements PageSource {
   /** The node, one of its lists, or one thing of a list: all of it from `description.json`, for this caller. */
   private describe(address: string): Tree {
     if (address === '') {
-      const seen = [...this.nouns.values()].filter((x) => this.readable(x));
+      const seen = [...this.nouns.values()].filter((x) => this.readable(x) && x.meta.shown !== false);
       // Who may not read what stands in front of a page finds the rest among the others.
       const front = (page: string) => [...this.nouns.values()].find((x) => x.meta.page === page);
       return n('DESCRIPTION', '', n('KIND', 'NODE'), n('NAME', NODE.name), n('WHAT_FOR', NODE.whatFor), n('KEPT_BY', NODE.keptBy, n('WHAT', NODE.keptWhat)),
@@ -426,6 +426,7 @@ export class NodeSource implements PageSource {
     if (unknown(this.caller)) tree[3].push(n('writing', UNKNOWN));
     let pending = false;
     for (const noun of this.nouns.values()) {
+      if (noun.meta.shown === false) continue;
       if (!this.readable(noun) && !this.opt.closed) continue;
       // What costs the node something is asked for when somebody looks at it.
       if (noun.meta.lazy && !noun.rows) tree[3].push(this.head(noun));

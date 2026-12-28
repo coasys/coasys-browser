@@ -7,8 +7,8 @@
  */
 import { hostHere, hostingOn, hostingRequested, setHostingFromSettings, takeFromSettings, type HostRpc } from './hostMode';
 import { buildHostPicture, thingFrom } from './hostPicture';
-import { hostView, shownPage } from './hostView';
-import { openHostSettings } from './hostOpen';
+import { hostView, shownPage } from '../hostView';
+import { openHostSettings } from '../hostOpen';
 
 const SHELL = `[data-host-layer]{position:fixed;inset:0;z-index:2147483646;display:flex;background:var(--we-color-bg,#0d0f26);color:inherit}[data-host-layer][data-narrow=true]{flex-direction:column}[data-host-rail]{flex:none;display:flex}[data-host-main]{flex:1;min-width:0;overflow:auto}body>.sayings{z-index:2147483647}`;
 

@@ -3000,6 +3000,7 @@
   },
   "HostScreen": {
    "label": "Host mode",
+   "shown": false,
    "one_label": "host",
    "whatFor": "This computer as a host: the pages the operator sees while hosting is on",
    "section": "Now",
@@ -3015,7 +3016,8 @@
      "fixed": { "enabled": false },
      "label": "Stop hosting",
      "kind": "start",
-     "guard": "rights"
+     "guard": "rights",
+     "confirm": "Stop hosting on this computer? Hosted people can no longer use it. Their accounts and your wallet stay."
     },
     "freeAccess": {
      "method": "user.freeAccess",
@@ -3027,7 +3029,8 @@
      "method": "user.credits",
      "label": "Set credits",
      "kind": "edit",
-     "guard": "rights"
+     "guard": "rights",
+     "held": "This browser shows it and does not send it"
     },
     "setAddress": {
      "method": "runtime.setConfig",

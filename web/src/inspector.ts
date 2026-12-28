@@ -16,6 +16,8 @@ export interface InspectorHost {
   level(): string;
   pick(id: string): void;
   enter(id: string): void;
+  /** To the page of somebody. */
+  person(did: string): void;
   ask(ask: Ask | undefined, box: HTMLElement, over: () => void): void;
   shut(): void;
   /** What the browser itself can do with it on the canvas: open it there, connect it. */
@@ -78,7 +80,17 @@ export class Inspector {
     into.dataset.enter = 'yes';
     acts.append(into, ...(rim?.acts ?? []).map((a) => { const b = press(a.title, () => ask(a, acts), a.danger ? 'danger' : ''); b.dataset.act = a.title; return b; }));
     const said = (c: (typeof ties)[number]): HTMLElement => (c.a === it ? link(c.b, c.words || 'connected with') : ((p) => (p.append(` ${c.words || 'is connected with'} this`), p))(link(c.a)));
-    const made = [...(back ? [el('p', '', `Made by ${back.who}, ${back.when}`), el('p', back.tone === 'invalid' ? 'note' : 'for', `Signature: ${back.signed}`)] : [])];
+    const maker = (did: string, who: string, when: string): HTMLElement => {
+      if (!did) return el('p', '', `Made by ${who}, ${when}`);
+      const p = el('p', 'by');
+      const b = press(who, () => this.host.person(did), 'link');
+      b.dataset.by = b.title = did;
+      const face = label.by?.picture ? el('img') : undefined;
+      if (face) (face.src = label.by!.picture!), (face.alt = '');
+      p.append('Made by ', ...(face ? [face] : []), b, `, ${when}`);
+      return p;
+    };
+    const made = [...(back ? [maker(back.did, back.who, back.when), el('p', back.tone === 'invalid' ? 'note' : 'for', `Signature: ${back.signed}`)] : [])];
     this.el.replaceChildren(
       head, el('h2', '', label.name), ...(about?.whatFor ? [el('p', 'for', about.whatFor)] : []), ...((x) => (x.length ? [((d) => (d.append(...x), d))(el('div', 'picks here'))] : []))(this.host.extra(it)),
       ...(fields.length ? [rows(fields, (field, box) => { const e = el('div', 'edit'); box.append(e); box.classList.add('writing'); this.host.ask(world.ask([field]), e, () => { e.remove(); box.classList.remove('writing'); this.shown = ''; this.look(this.id); }); })] : []),

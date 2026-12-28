@@ -136,7 +136,7 @@ await joins(three, 'lev');
 
 const may = (domain, can) => ({ with: { domain, pointers: ['*'] }, can });
 /** What the page asks for at the door (`web/src/ad4m/door.ts`). */
-const WRITE = [may('agent', ['READ']), may('expression', ['READ']), may('perspective', ['READ', 'SUBSCRIBE', 'CREATE', 'UPDATE', 'DELETE']), may('neighbourhood', ['READ', 'CREATE', 'UPDATE'])];
+const WRITE = [may('agent', ['READ']), may('expression', ['READ']), may('perspective', ['READ', 'SUBSCRIBE', 'CREATE', 'UPDATE', 'DELETE']), may('neighbourhood', ['READ', 'CREATE', 'UPDATE']), may('artificial intelligence', ['READ', 'TRANSCRIBE'])];
 const READ = [may('agent', ['READ']), may('expression', ['READ']), may('perspective', ['READ', 'SUBSCRIBE'])];
 const app = (capabilities) => ({ appName: 'Coasys Browser', appDesc: 'Test', appDomain: 'browser.coasys.org', capabilities });
 async function login(capabilities, of = two) {

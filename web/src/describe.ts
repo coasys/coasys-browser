@@ -26,7 +26,9 @@ export interface Field {
   section: string;
   options: { value: string; label: string }[];
 }
-export interface Inside { name: string; label: string; kind: string; whatFor: string; colour?: number; section: string; /** There is one, and not a list. */ one: boolean }
+/** A kind that is for connecting two things: which of its fields name them, and which holds the words. Some keep more: the kinds of both ends, and a line a program can read. */
+export interface Connects { from: string; to: string; words: string; fromKind?: string; toKind?: string; key?: string }
+export interface Inside { name: string; label: string; kind: string; whatFor: string; colour?: number; icon?: string; section: string; /** There is one, and not a list. */ one: boolean; connects?: Connects; /** Somebody waits while there is something in it: what to say then. */ urgent?: string; /** It stands with others of this name on a page of their own. */ page?: string }
 export interface Deed { name: string; label: string; whatFor: string; confirm: string; held: string }
 export interface Flow { name: string; whatFor: string; states: { name: string; whatFor: string }[]; steps: { name: string; from: string; to: string; needs: number; whatFor: string }[] }
 export interface Kept { by: string; what: string }
@@ -38,6 +40,8 @@ export interface Description {
   label: string;
   whatFor: string;
   colour?: number;
+  /** The name of an icon of its kind. */
+  icon?: string;
   fields: Field[];
   inside: Inside[];
   deeds: Deed[];
@@ -51,6 +55,11 @@ export interface Description {
   missing: string[];
   /** It was not said by the place: read from what is there. */
   guessed: boolean;
+}
+function connectsOf(t: Tree): Connects | undefined {
+  const c = part(t, 'CONNECTS');
+  const [from, to, words] = c ? ['FROM', 'TO', 'WORDS'].map((w) => textOf(c, w)) : [];
+  return c && from && to && words ? { from, to, words, fromKind: textOf(c, 'FROM_KIND'), toKind: textOf(c, 'TO_KIND'), key: textOf(c, 'KEY') } : undefined;
 }
 export const DESCRIBE = node('DESCRIBE');
 
@@ -73,9 +82,9 @@ export function readDescription(t: Tree): Description {
   const kept = part(t, 'KEPT_BY');
   const name = text(t, 'NAME');
   const it: Description = {
-    address: String(t[1] ?? ''), kind: text(t, 'KIND'), name, label: textOf(t, 'LABEL') ?? words(name), whatFor: text(t, 'WHAT_FOR'), colour: number(t, 'COLOUR'),
+    address: String(t[1] ?? ''), kind: text(t, 'KIND'), name, label: textOf(t, 'LABEL') ?? words(name), whatFor: text(t, 'WHAT_FOR'), colour: number(t, 'COLOUR'), icon: textOf(t, 'ICON'),
     fields: all(t, 'FIELD').map(fieldOf),
-    inside: all(t, 'INSIDE').map((i) => ({ name: text(i, 'NAME'), label: textOf(i, 'LABEL') ?? words(text(i, 'NAME')), kind: textOf(i, 'KIND') ?? 'GROUP', whatFor: text(i, 'WHAT_FOR'), colour: number(i, 'COLOUR'), section: text(i, 'SECTION'), one: Boolean(part(i, 'ONE')) })),
+    inside: all(t, 'INSIDE').map((i) => ({ name: text(i, 'NAME'), label: textOf(i, 'LABEL') ?? words(text(i, 'NAME')), kind: textOf(i, 'KIND') ?? 'GROUP', whatFor: text(i, 'WHAT_FOR'), colour: number(i, 'COLOUR'), icon: textOf(i, 'ICON'), section: text(i, 'SECTION'), one: Boolean(part(i, 'ONE')), urgent: textOf(i, 'URGENT'), page: textOf(i, 'PAGE'), connects: connectsOf(i) })),
     deeds: all(t, 'ACTION').map((a) => ({ name: text(a, 'NAME'), label: textOf(a, 'LABEL') ?? text(a, 'NAME'), whatFor: text(a, 'WHAT_FOR'), confirm: text(a, 'CONFIRM'), held: text(a, 'HELD') })),
     flows: all(t, 'FLOW').map((f) => ({
       name: text(f, 'NAME'), whatFor: text(f, 'WHAT_FOR'),
@@ -110,10 +119,10 @@ export function guess(address: string, t: Tree): Description {
   const base = { address, label: '', whatFor: '', fields: [] as Field[], inside: [] as Inside[], deeds: [], flows: [], arrange: {}, missing: ['what anything here is for', 'who keeps the rules'], guessed: true };
   if (t[0] === 'GROUP') {
     const name = textOf(t, 'OF') ?? text(t, 'NAME');
-    return { ...base, kind: 'GROUP', name, label: words(name), each: { ...base, kind: 'RECORD', name, label: words(name), fields: seen(t[3].filter((r) => r[0] === 'RECORD')) } };
+    return { ...base, kind: 'GROUP', name, label: words(name), icon: textOf(t, 'ICON'), each: { ...base, kind: 'RECORD', name, label: words(name), fields: seen(t[3].filter((r) => r[0] === 'RECORD')) } };
   }
   if (t[0] === 'RECORD') return { ...base, kind: 'RECORD', name: text(t, 'OF'), label: words(text(t, 'OF')), fields: seen([t]) };
-  const inside = t[3].filter((g) => g[0] === 'GROUP').map((g) => ({ name: text(g, 'NAME'), label: textOf(g, 'LABEL') ?? words(text(g, 'NAME')), kind: 'GROUP', whatFor: '', section: '', one: false }));
+  const inside = t[3].filter((g) => g[0] === 'GROUP').map((g) => ({ name: text(g, 'NAME'), label: textOf(g, 'LABEL') ?? words(text(g, 'NAME')), kind: 'GROUP', whatFor: '', icon: textOf(g, 'ICON'), section: '', one: false, urgent: '', page: '' }));
   return { ...base, kind: t[0], name: text(t, 'NAME'), label: text(t, 'NAME'), whatFor: text(t, 'HINT'), inside };
 }
 
@@ -155,7 +164,7 @@ export const CORE: Record<string, { name: string; is: string }> = {
 /** A piece of a sentence. With `to` it is a word that can be opened: its place in the description. */
 export interface Piece { text: string; to?: string }
 export interface Sentence { style: 'big' | 'say' | 'note'; pieces: Piece[] }
-export interface Page { title: string; kind: string; sentences: Sentence[] }
+export interface Page { title: string; kind: string; icon?: string; sentences: Sentence[] }
 
 const say = (...pieces: (string | Piece)[]): Sentence => ({ style: 'say', pieces: pieces.map((p) => (typeof p === 'string' ? { text: p } : p)) });
 const note = (text: string): Sentence => ({ style: 'note', pieces: [{ text }] });
@@ -235,7 +244,7 @@ export function page(open: Open, address: string, path: string, now: (address: s
     ] };
   }
   const can = now(kind || address, kind || undefined);
-  if (d.kind === 'RECORD') return { title: d.label, kind: kind ? 'a kind of thing here' : 'what this is', sentences: [
+  if (d.kind === 'RECORD') return { title: d.label, icon: d.icon, kind: kind ? 'a kind of thing here' : 'what this is', sentences: [
     ...(d.whatFor ? [{ style: 'big' as const, pieces: [{ text: whole(d.whatFor) }] }] : []), ...ofKind(d, kind || d.name, can), ...gaps(d),
     ...(d.whatFor || d.guessed ? [] : [note(`Not said here: what ${an(lower(d.label))} is for.`)]),
   ] };

@@ -23,9 +23,10 @@ into `.ad4m` (CAL-1.0, not copied into this repo). `WE_REPO=… AD4M_REPO=… sc
 - `crates/engine-wasm`: the engine for a page.
 - `web/src/plane.ts`: the zoom plane. One transform on one element, written per frame, outside any UI framework.
 - `web/src/chrome.ts`: what the browser says around a level, the same everywhere: whose place it is, how things stand, what came.
-- `web/src/theme.ts`, `trees/themes/dusk.tree` and `day.tree`: the look, as themes over We's roles. It follows the system, or a choice
-  under the round sign at the right end of the bar. No size or colour of a component is set by hand. DM Sans comes from We's
-  package, which has one weight of it: what is bold is made bold by Chrome.
+- `web/src/theme.ts`, `trees/themes/glow-dark.tree` and `glow-light.tree`: the look, Coasys Glow and its light side, as themes over We's
+  roles, written from coasys/we#880 by `scripts/port-themes.mts`. Dark unless somebody chose under the round sign at the right end of
+  the bar. No size or colour of a component is set by hand.
+- `web/src/ground.ts`: what is behind a level. It is the space's: its `COVER`, or light in its colour, a little dimmer with each level.
 - `web/src/renderer.tsx`: resolved nodes to components.
 - `web/src/levels.ts`: which level is where, what can be done there and which view it gets. Trees in, no DOM. `scenario.ts`: the test
   data and what is at the start. `mount.ts`: a view in a circle, and what the host lends it. `world.ts` puts the three together.
@@ -108,6 +109,20 @@ Pictures may come from any address, so a record with a picture tells its server 
 The build for the checks (`scripts/serve.sh`, `VITE_CHECKS=1`, in `web/dist-checks`) is another one: it does not ask, keeps the token
 for the tab, and can be looked into from outside (`window.browser`). `start.sh` serves the build for people.
 
+## Connections
+
+A kind may say that its records connect two others: `CONNECTS ( FROM source, TO target, WORDS label )`, with the names of its fields
+(`vocab.rs`). On AD4M that is read from the anchors of We's `Relationship`. Such a record stands nowhere: `ties.ts` draws it as a line with
+its words and an arrow. The relations a shape declares are drawn too, quietly. Press a line to read it, write its words or take it away.
+Pull the dot at the lower edge of a card to another card, or choose one and press Connect: the relations their shapes have come first, then
+one's own words. Where a space has no kind for that, About says so. `connect.ts` asks the CAN for all of it.
+
+## Moving
+
+Who moves one thing moves that thing and what hangs on it. Nobody else goes anywhere: not in between, not when it is let go, not with the
+next record and not when one comes back. It lands where the hand lets go, or at the nearest place where it covers nobody. How a level stood
+is kept on this device for each size of the window and each way to arrange it. Only Tidy up, or another way to arrange it, lays it out again.
+
 ## Writing, with no form
 
 What can be done comes from the `CAN` of the node, made from the space's shapes and what the caller may do (`web/src/ad4m/can.ts`).
@@ -134,10 +149,40 @@ signals, or by the executor when everybody is at it. The call is a record. The m
 - **What is sent** (`devices.ts`): "Muted" is said when the call was told to send nothing and has done it. If that is not sure, it says
   so. A camera that is off is let go. The screen takes the place of the camera: a call has one picture of each person.
 - **Who is in it:** where the space carries signals, who is there now (`presence.ts`). Each page writes into the online status of its
-  agent where it is, with a number that goes up every 10 seconds; one that stands still for 35 seconds is gone. Elsewhere it is the list
+  agent where it is, with a number that goes up every 10 seconds, for others who read it. What counts here is who is heard (`around.ts`, below). Elsewhere it is the list
   of the record, and the call says that this list can be wrong.
 - **The end:** the last one out writes it. Whoever leaves looks on for up to a minute, so two that leave at once end it too. When
   every page died nobody writes an end: the record stays open, and the call is not offered any more.
+
+- **Before it** (`lobby.ts`) one sees oneself, picks the devices and hears whether one is heard. It can be left out from then on.
+- **A line that breaks** is made again by the client. "Join again" makes a new one by hand; the call stays the same.
+- **Two who press "Call" at once:** whoever is alone in the later call goes over to the other.
+
+In a space with the shapes of the Coasys app a call is one of its collections, and it is written as We writes it (`ad4m/we.ts`): the
+same record, the same room, so that both programs should meet in it. That was not tried with We itself.
+
+### What is said
+
+`transcript.ts`: one switch for all who are in the call. Each one's own node writes down their own microphone with its speech model, so who
+said a line is who signed it. The lines are texts of the call with `source: spoken`. "Not me" leaves one out, muted writes nothing. Speech
+is told from silence by We's code, in the page.
+
+### What is found in it
+
+`ad4m/found.ts`: AD4M's auto-processor, with the names and the query of We, so there is one of it for a call. One node reads, and all see
+it. The kinds it looks for are those whose shape has a sentence that says when one is meant; `Relationship` is left out, for it can not be drawn here.
+What it makes is a record with a mark over it: "Keep" takes the mark away, "Skip" the record. "Keep all" is for new things only; a change to
+something that was there before is looked at one by one, because a small model suggests wrong ones. AD4M has no rule for each kind that keeps by itself.
+
+The level of a call is a canvas that begins empty. On it stands what was found, and what was there before and is spoken of by name (half of
+the words of its name in one line, two at least). "Said in 3 lines" is counted the same way: the model does not say which line a thing came from.
+
+## Who is where
+
+`around.ts`, `ad4m/around.ts`: over the signals of the link language, to everybody who is in the space, and to nobody else. Each page says which
+level it is at when that changes and every 8 seconds. Whoever is silent for 25 seconds is gone, a pointer after 4; who leaves is gone at once. A page nobody
+looks at for a minute stops, unless it is in a call. A pointer is sent as a part of the thing it is over. The eye in the row switches it off.
+None of it is a record.
 
 ## People
 
@@ -150,11 +195,22 @@ that look alike are not noticed. A picture comes from a language the executor ha
 A shared space has a group `People`, for a session that may ask who is in it (`neighbourhood:READ`), and "Invite" on its rim: an action of
 kind `copy`, which the host copies and sends nowhere.
 
+## A new identity, from the program
+
+After the 12 words the keeper of the master key (`ad4m-custody`, AD4M #2339) wants an email address checked, where the universe has
+identity services. That happens on their page, `/email`, in the person's browser: there is the captcha, and nothing here goes around
+it. The page sends one token back to `127.0.0.1`, to the keeper, and the window goes on by itself. The address and the code never
+come to this program. `desktop/electron/pageOpener.js` opens the page in the keeper's place; `desktop/identity/email.ts` draws the
+two screens that We's window does not have yet.
+
+    TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-newid.mjs [pictures]
+
 ## The node, behind the gear
 
 The gear opens the page of the node one is connected to, or of an example. It is no circle: it is what carries them. The page
 (`sheet.ts`) is made from the node's description and its `CAN` and from nothing else, so a setting that is new there is here, with the
-control for its type. `scripts/check-sheet.mjs` adds three settings to a description and looks for them.
+control for its type. What takes several calls (the profile, the AI on this computer, trying a model, an app that asks) is in `web/src/node/own.ts`, named under `by` in the
+description; for who reads the trees it is like the rest. `scripts/check-sheet.mjs` adds three settings to a description and looks for them.
 
 What a node says about itself stands in one file, `web/src/node/description.json`, in a form the executor could answer by itself.
 `scripts/node-description.mjs <ad4m checkout> <commit>` reads names, types, choices and sentences from the executor's code; what is written
@@ -175,6 +231,32 @@ folder, its version. The same three calls. A web page has none and says so; `?ma
     AD4M_WORLD=… PORT=4179 node scripts/check-sheet.mjs     # the page, with and without a node
     AD4M_WORLD=… node scripts/check-can.mjs                 # the forecast of every guard against the executor
     node scripts/node-sort.mjs                              # every method, sorted by what it is to an interface
+
+### Your host
+
+What is about other people on this node stands on a page of its own, one row in the list ("Your host"): a group of the description
+that has a `PAGE`. `web/src/node/host.ts` puts several calls together: how it stands (`trees/node/host.tree` draws it), the address
+and its check, the link of an invitation. Money is read there and never sent. Memory, processor and disk are measured by the
+program (`desktop/electron/load.js`); a page in a web browser says that it can not.
+
+- **The address for others** is written to `public_origins` together with the addresses of this computer. As soon as one is named
+  no other counts, so without them the owner would be shut out of the page on the own computer.
+- **The check** goes there as a guest does, over https and the socket, with no key. It is made from this computer: it does not
+  prove that people elsewhere get through.
+- **An invitation** is a link to `/invite` of the sign-in page (`VITE_CONNECT`), host and secret behind the `#`.
+- **Spaces of guests** are in the executor's list for its operator, with their names. The browser leaves them out.
+
+### From a web browser to the node of the program
+
+"Use it from a web browser" gives `http://127.0.0.1:4177/#node=http://127.0.0.1:<port>` (`VITE_PAGE` names another page): an address,
+and no key. The page asks for the sign-in, and the window of Connect shows the node as a proposal that nobody picked yet. Only an
+address of this computer is taken from such a link. Chrome asks once whether the sign-in page may reach programs on this computer.
+The sign-in page has to allow it in its own policy too.
+
+    TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-connect.mjs [pictures]     the whole way, with a second person
+    TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-ways.mjs [pictures]        with an ID that was made on the site
+
+The first needs a site that has the page `/invite`; without it everybody may join instead.
 
 ## Where things stand
 
@@ -221,6 +303,35 @@ proposal; the browser checks it, sends it back up to three times, draws it besid
     node scripts/check-dna.mjs; AD4M_WORLD=… node scripts/check-agent.mjs       # the second with a scripted model (`fake-model.mjs`)
     AD4M_WORLD=… KIND=LLAMA_SERVER MODEL=… MODEL_URL=http://127.0.0.1:… node scripts/play-agent.mjs 3 <folder>      # with a real one
 
+## As a program, with a node of its own
+
+`desktop/` is a small Electron host: the page of `web/`, and an executor that runs while the window is open. `desktop/pack.sh` makes one
+AppImage. The executor is the one AD4M's CI built for the commit in `desktop/executor.json`, taken only with the sum that stands there.
+
+- **One folder**, `~/.coasys-browser-dev`, with a mark in it. A folder without that mark, or for another universe, is refused (`folder.js`).
+- **The first time** a person is led through a few steps (`guide.ts`): who they are, their name and picture, an AI of their own. The steps are a tree of the
+  machine (`GUIDE` at `machine|Setup`), and what is on a step is a place like any other. Each can be skipped, and is in the settings later.
+- **The identity** is made, brought back or linked in a window of its own (`desktop/identity`, We's `identity-portal`), with its own session, scheme and preload.
+  The keeper of the master key is AD4M's `ad4m-custody`, a process beside the node (`scripts/keeper.mjs` builds it). It has a folder of its own here and is not
+  let near the keyring: We's development app has its keys there under the same names. The page hears how a step ended, and what is public.
+- **Copies** (`copy.js`): everything in one file, sealed with a password. **Care** (`care.js`): too little room, and data of a newer version, are said before the
+  node is started on it.
+- **The database** a new node begins with comes along empty, made by the packed executor (`scripts/empty.mjs`): that was most of a first start.
+- **The agent** is made without a question. Its passphrase is random, sealed by the keyring of the system; without one it is in a file for
+  this user only, and the app says so (`key.js`). It is never made anew when the keyring does not answer.
+- **The node** (`node.js`) has a port of its own away from 12000 to 13000, and another key for every start, in its environment. It ends when the
+  window is closed, and when the program dies. One that ends by itself is started again three times; then the page shows its last lines.
+- **The page** comes from the package at `coasys-browser://app/`, sandboxed, with the content policy of the web build. It stays where it is; links
+  to the web and to mail go to the browser of the system. It is given `window.coasysHost` and nothing else (`web/src/machine/host.ts`).
+- Universe `development`; `COASYS_BROWSER_UNIVERSE=local` for checks.
+
+A new space can begin with the shapes and flows of a tree (`BEGINNINGS` in `scenario.ts`, written by `ad4m/dna.ts`), or with those of the Coasys app
+as We makes them (`scripts/coasys-shapes.mjs`).
+
+    desktop/pack.sh
+    (cd desktop && node --test test/*.test.js)
+    TEST_HOME=/tmp/an/empty/folder node desktop/scripts/check.mjs                 # needs a display; APP=….AppImage for the packed one
+
 ## Use
 
 Double click a thing to go in, or press it and Enter. `Space` brings what a thing holds out beside it or puts it back, `T` turns a card. `Esc`, or a double click beside it, goes out. The wheel moves the camera; inside a view
@@ -252,6 +363,11 @@ Separate people, two executors and a link server that carries signals between th
 
     AD4M_WORLD=… AD4M_TOOLS=… AD4M_LINKS=… LINK_BUNDLE=… node scripts/people-world.mjs start
     AD4M_WORLD=… node scripts/check-people.mjs                    # names, invitations, calls between four people
+    AD4M_WORLD=… node scripts/check-around.mjs                    # who is where, pointers, follow
+    AD4M_WORLD=… node scripts/world-coasys.mjs                    # one more space, with the shapes of the Coasys app
+    AD4M_WORLD=… node scripts/check-calls.mjs                     # calls in it, and by the relay
+    AD4M_WORLD=… VOICES=… node scripts/check-transcript.mjs       # needs a speech model at both nodes, and two spoken wav files
+    AD4M_WORLD=… VOICES=… node scripts/check-found.mjs            # needs a language model too, and a new world-coasys each time
     AD4M_WORLD=… node scripts/people-world.mjs stop
 
 The door, with AD4M's own test identity store and key holder, on this machine only (see the head of `identity-world.mjs`):

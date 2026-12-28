@@ -38,6 +38,7 @@ NEIGHBOURHOOD tool-library
   GROUP
     NAME Item
     OF Item
+    ICON wrench
     RECORD item-drill
       name "Cordless drill"
       category power
@@ -131,6 +132,7 @@ NEIGHBOURHOOD tool-library
   GROUP
     NAME Loan
     OF Loan
+    ICON handshake
     RECORD loan-l1
       status out
       borrower did:tl:priya

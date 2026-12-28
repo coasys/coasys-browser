@@ -58,7 +58,7 @@ ok('what one is in has no button to turn it', await page.evaluate(() => { const 
 // ---- the next step of a thing, at the thing ----
 const tap = async (id) => { const [x, y] = await page.evaluate((i) => { const r = document.querySelector(`.frame[data-path="${[...window.browser.plane.currentPath, i].join('/')}"]`).querySelector('.disc').getBoundingClientRect(); return [r.x + r.width / 2, r.y + 12]; }, id); await page.mouse.click(x, y); await page.waitForTimeout(200); };
 await tap('hall|t-ladder');
-const next = () => page.locator('.over .rim.next button').allInnerTexts();
+const next = () => page.locator('.over .rim.next button[data-act]').allInnerTexts();
 ok('a press on a task shows its next step', (await next()).join() === 'begin', await next());
 await p.shot('06-next-step');
 await page.locator('.over .rim.next button', { hasText: 'begin' }).click();
@@ -117,11 +117,13 @@ ok('and beside again', (await lines()) === 4);
 await page.locator('.bar [data-about]').click();
 await p.settle(400);
 const press = async (t) => { await page.locator('.about .choice button', { hasText: t }).first().click(); await p.settle(600); };
+// With the panel open there is less room: how it stands now is what Undo gives back.
+const narrow = await where('hall|t-hooks');
 await press('Grow');
 ok('the level is arranged another way, for all', /MODE grow/.test(await p.tree('hall', 'Task')) && JSON.stringify((await where('hall|t-soup')).x) === JSON.stringify(now.x));
 await p.shot('08e-grow');
 await press('Undo');
-ok('and that can be taken back', (await where('hall|t-hooks')).x === other.x, [await where('hall|t-hooks'), other]);
+ok('and that can be taken back', (await where('hall|t-hooks')).x === narrow.x && !/MODE grow/.test(await p.tree('hall', 'Task')), [await where('hall|t-hooks'), narrow]);
 await p.go('shelf|', 'shelf|Book');
 ok('where the place can not keep it, that is said', /kept on this device/.test(await page.locator('.about').innerText()));
 await page.locator('.dock .x').click();
@@ -187,7 +189,7 @@ await p.go('hall|');
 await page.locator('.bar [data-dna]').click();
 await p.settle(500);
 ok('DNA opens as a level of its own', (await p.at()) === 'hall|/?', await p.at());
-ok('in sentences', (await sentences()).includes('In it there can be a task, a poll, a person, a message and a call.') && (await sentences()).some((s) => /^The rules are kept by the group\./.test(s)), await sentences());
+ok('in sentences', (await sentences()).includes('In it there can be a task, a poll, a person, a message, a call and a connection.') && (await sentences()).some((s) => /^The rules are kept by the group\./.test(s)), await sentences());
 await p.shot('10-dna');
 for (const w of ['a task', 'title', 'text']) { await page.locator('.frame.current [data-word]', { hasText: w }).first().click(); await p.settle(400); }
 ok('each word opens its own, down to text', /It is made of nothing else/.test((await sentences()).join()) && (await page.evaluate(() => window.browser.plane.currentPath.length)) === 7, await sentences());
@@ -339,7 +341,7 @@ ok('and stops when the last one left', (await look('hall|')).glow === false);
 
 // ---- the browser knows none of it ----
 const words = [...new Set(['notes', 'hall', 'shelf'].flatMap((n) => [...data(n).matchAll(/^    (?:SHAPE|FLOW)\n +NAME (\w+)/gm)].map((m) => m[1])))];
-ok('the test names every kind the three trees have', words.join() === 'Note,Subject,Task,Poll,Person,Word,Gathering,Work,Book,Leaf,Writer', words);
+ok('the test names every kind the three trees have', words.join() === 'Note,Subject,Thread,Task,Poll,Person,Word,Gathering,Work,Book,Leaf,Writer', words);
 ok('no errors in the page', p.errors.length === 0, p.errors);
 await browser.close();
 end();

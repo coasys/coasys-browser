@@ -96,6 +96,8 @@ const LOG: usize = 1000;
 /// Holds one space as a tree: fields, then groups of records.
 pub struct MemorySource {
     space: Rc<Node>,
+    /// The icon a kind says it has, by its name.
+    icons: HashMap<String, Node>,
     order: RefCell<Vec<(String, Vec<String>)>>,
     records: RefCell<HashMap<String, Rc<Node>>>,
     log: RefCell<Vec<Change>>,
@@ -113,12 +115,16 @@ impl MemorySource {
         let mut space = Node { symbol: tree.symbol, value: tree.value, children: vec![] };
         let mut order = vec![];
         let mut records = HashMap::new();
+        let mut icons = HashMap::new();
         for child in tree.children {
             if child.symbol != GROUP {
                 space.children.push(child);
                 continue;
             }
             let shape = child.text_of(OF).unwrap_or_default().to_string();
+            if let Some(icon) = child.get(ICON) {
+                icons.insert(shape.clone(), icon.clone());
+            }
             let mut ids = vec![];
             for mut record in child.children.into_iter().filter(|c| c.symbol == RECORD) {
                 if record.get(OF).is_none() {
@@ -130,7 +136,7 @@ impl MemorySource {
             }
             order.push((shape, ids));
         }
-        Self { space: Rc::new(space), order: RefCell::new(order), records: RefCell::new(records), log: RefCell::default(), base: Cell::new(0), next: RefCell::new(1) }
+        Self { space: Rc::new(space), icons, order: RefCell::new(order), records: RefCell::new(records), log: RefCell::default(), base: Cell::new(0), next: RefCell::new(1) }
     }
 
     fn tied(&self, records: &HashMap<String, Rc<Node>>, tie: &Node) -> Tie {
@@ -139,6 +145,13 @@ impl MemorySource {
             Some(list) => Tie::List(records.get(&node).map_or(vec![], |r| named(r, list))),
             None => Tie::Field(tie.text_of(FIELD).unwrap_or_default().into(), node),
         }
+    }
+
+    /// The head every group has, listed or not.
+    fn head(&self, shape: &str, count: usize) -> Node {
+        let mut head = group(shape, count);
+        head.children.extend(self.icons.get(shape).cloned());
+        head
     }
 
     fn put(&self, id: &str, tree: Node) {
@@ -188,7 +201,6 @@ fn can(id: &str) -> Node {
     Node::with(CAN, Val::Hole(id.into())).child(action("update")).child(action("delete"))
 }
 
-/// The head every group has, listed or not.
 fn group(shape: &str, count: usize) -> Node {
     let word = |s: &str| Val::Word(s.into());
     Node::new(GROUP).child(Node::with(NAME, word(shape))).child(Node::with(OF, word(shape))).child(Node::with(COUNT, Val::Num(count as f64)))
@@ -203,7 +215,7 @@ impl Source for MemorySource {
         let records = self.records.borrow();
         if address.is_empty() {
             let mut space = (*self.space).clone();
-            space.children.extend(order.iter().map(|(shape, ids)| group(shape, ids.len())));
+            space.children.extend(order.iter().map(|(shape, ids)| self.head(shape, ids.len())));
             return Some(Rc::new(space));
         }
         if let Some((shape, ids)) = order.iter().find(|(shape, _)| shape == address) {
@@ -218,7 +230,7 @@ impl Source for MemorySource {
                 .map(|(_, r)| (r, if asked { from_record(r) } else { Value::Undefined }))
                 .filter(|(_, v)| !asked || question.fits(v))
                 .collect();
-            let mut all = group(shape, fit.len());
+            let mut all = self.head(shape, fit.len());
             if ask.is_some_and(|a| a.get(FROM).is_some()) {
                 all.children.push(Node::with(FROM, Val::Num(question.from as f64)));
             }

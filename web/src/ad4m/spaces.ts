@@ -8,6 +8,7 @@ import type { Agents } from '../agent/port';
 import type { Writer } from '../node/source';
 import type { MediaSession } from '../call';
 import { joinMedia } from './media';
+import { roomOf } from './we';
 import { connect, type Reader } from './reader';
 import { Ad4mSpace } from './space';
 
@@ -23,11 +24,11 @@ export class Ad4mSpaces {
   /** What the node calls the space of a source. */
   spaceOf = (source: string): string | undefined => { const uuid = source.slice(executorOf(this.url).length + 1); return source === sourceOf(this.url, uuid) && this.spaces.has(uuid) ? uuid : undefined; };
 
-  private constructor(private reader: Reader, readonly url: string, private token: string) {}
+  private constructor(private reader: Reader, readonly url: string, private token: string, private writer?: Writer) {}
 
   /** `changed`: a perspective came, went or has another name. Without a `writer` the spaces are for reading. */
   static async open(url: string, token: string, changed: () => void, writer?: Writer): Promise<Ad4mSpaces> {
-    const all = new Ad4mSpaces(await connect(url, token), url, token);
+    const all = new Ad4mSpaces(await connect(url, token), url, token, writer);
     all.reader.spaces((list) => {
       const now = new Set(list.map((h) => h.uuid));
       for (const [uuid, space] of all.spaces)
@@ -40,7 +41,7 @@ export class Ad4mSpaces {
         const had = all.spaces.get(handle.uuid);
         if (had) had.handle = handle;
         else {
-          const space = new Ad4mSpace(all.reader, handle, () => pokeAll(sourceOf(url, handle.uuid)), writer);
+          const space = new Ad4mSpace(all.reader, handle, () => pokeAll(sourceOf(url, handle.uuid)), writer, changed);
           all.spaces.set(handle.uuid, space);
           addPort(sourceOf(url, handle.uuid), space);
         }
@@ -51,10 +52,13 @@ export class Ad4mSpaces {
   }
 
   /** The sound and pictures of a call in one of them. */
-  media(source: string, room: string, carries: string[], own: MediaStream): Promise<MediaSession> {
+  async media(source: string, room: string, carries: string[], own: MediaStream): Promise<MediaSession> {
     const uuid = source.slice(executorOf(this.url).length + 1);
-    return joinMedia({ url: this.url, token: this.token }, uuid, this.spaces.get(uuid)?.handle.sharedUrl ?? '', room, carries.includes('relay'), own);
+    return joinMedia({ url: this.url, token: this.token }, uuid, this.spaces.get(uuid)?.handle.sharedUrl ?? '', roomOf(await this.spaces.get(uuid)?.kindOf(room), room), carries.includes('relay'), own);
   }
+  /** The speech model of this node, for what is said into this computer. */
+  hears = (): ReturnType<Writer['hears']> => this.writer?.hears() ?? Promise.resolve({ why: 'This connection is for reading only.' });
+  transcribe = (...a: Parameters<Writer['transcribe']>): ReturnType<Writer['transcribe']> => this.writer!.transcribe(...a);
   renew(token: string): void {
     this.token = token;
     this.reader.renew(token);

@@ -2,7 +2,8 @@
  * Where the items of a level stand. A level is a circle of diameter 1 around (0, 0). What is said about it is a small tree:
  *
  *   ARRANGE
- *     MODE grow                            grow (what belongs together is near), tree, free (rows, until somebody moves them)
+ *     MODE grow                            grow (around what they belong to), tree (from the top down, in rows), free (where people put
+ *                                          them, and who has no place yet waits in a row at the lower edge)
  *     FOLLOW ( REL Task.part_of, DEPTH 2 )  these stand beside what they belong to, with lines, so deep; deeper is inside
  *     SIZE ( BY count )                    or `BY <field>`: in few steps
  *     ROOM 40                              never more than so many at once. How many there are is what this screen can show
@@ -306,27 +307,34 @@ function at(items: Item[], step: number, opt: Told): Placed {
     // In the order they were made, whatever they are: so one more at the end is the last one here too. What belongs to
     // something that is not there yet comes right after it.
     const later = new Map<string, Item[]>();
+    /** How many stand around one already. */
+    const of = new Map<string, number>();
+    /** The next one of those around a thing: each a third of a turn and a bit further, so that one more moves none. */
+    const around = (p: Put, z: { w: number; h: number }, n: number): Spot => {
+      const a = Math.PI * 0.86 + n * 2.39996;
+      return [p.x + Math.cos(a) * ((p.w + z.w) / 2 + 1.4 * gap), p.y + Math.sin(a) * ((p.h + z.h) / 2 + 1.9 * gap)];
+    };
     const one = (i: Item): void => {
       const up = by(i);
-      const p = up !== undefined ? stands.get(up) : undefined;
-      if (p) place(i, [p.x, p.y]);
+      const p = up !== undefined && mode !== 'free' ? stands.get(up) : undefined;
+      if (p) place(i, around(p, size(i), of.get(up!) ?? 0)), of.set(up!, (of.get(up!) ?? 0) + 1);
+      else if (mode === 'free') rows(i);
       else if (up !== undefined && !folded.includes(up) && !done.has(up)) return void later.set(up, [...(later.get(up) ?? []), i]);
       // No room for what it belongs to: it is in there too.
       else if (up !== undefined) folded.push(i.id);
-      else if (mode === 'free') rows(i);
       else place(i, [0, 0], 1.7);
       done.add(i.id);
       for (const k of later.get(i.id) ?? []) one(k);
     };
     const done = new Set<string>();
     let row = 0;
-    /** Side by side, from the upper left. */
+    /** Nobody has put it anywhere: it waits at the lower edge, side by side with the others. */
     const rows = (i: Item): void => {
       if (stands.has(i.id)) return;
       const z = size(i);
       const cols = Math.max(1, Math.floor((f.w + gap) / (z.w + gap)));
       for (const most = cols * Math.ceil(f.h / (z.h + gap)); row < most; row++) {
-        const p = { x: ((row % cols) - (cols - 1) / 2) * (z.w + gap), y: Math.floor(row / cols) * (z.h + gap) - f.h / 2 + z.h / 2, ...z };
+        const p = { x: ((row % cols) - (cols - 1) / 2) * (z.w + gap), y: f.h / 2 - z.h / 2 - Math.floor(row / cols) * (z.h + gap), ...z };
         if (ground.inside(p) && ground.free(p)) return put(i, p);
       }
       place(i, [0, 0], 1.7);

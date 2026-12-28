@@ -24,5 +24,10 @@ ok('and which spaces there are only the scenario says', found(own.filter((f) => 
 const iris = own.filter((f) => /sdna\/|https?:\/\/[^\s'"`]*#/.test(readFileSync(`${root}${f}`, 'utf8')));
 ok('no interface: which ones a view is FOR stands in the view', iris.length === 0, iris);
 const through = own.filter((f) => !/main\.tsx$/.test(f) && /from '[^']*\/(ad4m|node|machine)\//.test(readFileSync(`${root}${f}`, 'utf8')));
+// What a node has is in its description, and the steps of the first run in a tree of the machine.
+const things = Object.keys(JSON.parse(readFileSync(`${root}web/src/node/description.json`, 'utf8')).inside).filter((w) => !shapes.includes(w));
+ok(`no thing of a node: none of its ${things.length} lists is named`, found(own.filter((f) => !/tests|examples/.test(f)), things).length === 0, found(own.filter((f) => !/tests|examples/.test(f)), things));
+const host = readdirSync(`${root}desktop/electron`).filter((f) => f.endsWith('.js') && f !== 'node.js' && f !== 'main.js').map((f) => `desktop/electron/${f}`);
+ok('nor a call in what carries the program, but where it starts the node and asks before it ends', found(host, methods).length === 0, found(host, methods));
 ok('and none of it goes to an adapter past the port: only the page itself sets them up', through.length === 0, through);
 end();

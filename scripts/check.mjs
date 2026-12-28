@@ -58,7 +58,7 @@ ok('Esc goes out one level', (await at()).endsWith('coasys|action-0-0-1'), await
 await bar('Lantern Commons').click();
 await settle();
 ok('a crumb goes to its level', (await at()) === 'home > examples| > coasys|', await at());
-await page.locator('.bar we-button').nth(1).click();
+await page.keyboard.press('Alt+ArrowLeft');
 await settle();
 ok('back goes where one was', (await at()).endsWith('coasys|action-0-0-1'), await at());
 await page.locator('.bar we-button').first().click();

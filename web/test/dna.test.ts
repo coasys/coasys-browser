@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { asAct, outcome } from '../src/can';
 import { draftsIn, keptIn, MOST, shapeChange, VIEWS } from '../src/dna';
-import { readNote } from '../src/ad4m/dna';
+import { readNote } from '../src/ad4m/kinds';
 import { MemorySpace } from '../src/memory';
 import { SELF } from '../src/shapes';
 import { say } from '../src/trust';
@@ -185,5 +185,6 @@ test('a note is somebody’s text: only what can be an icon, a name and a colour
   const t = (o: unknown) => `literal:json:${encodeURIComponent(JSON.stringify(o))}`;
   assert.deepEqual(readNote(t({ icon: 'a" onload', colour: 900, label: 5 })), {});
   assert.deepEqual(readNote('literal:string:hello'), {});
+  assert.deepEqual(readNote(t({ author: 'did:x', timestamp: 'now', data: { icon: 'plant' } })), { icon: 'plant' });
   assert.equal(SELF && has(null, 'x'), false);
 });

@@ -64,7 +64,7 @@ await page.locator('.bar we-button').first().click();
 await p.settle(600);
 await page.locator('.bar [data-me]').click();
 await rest(500);
-await page.locator(`.mine [data-look=${scheme === 'dark' ? 'day' : 'dusk'}]`).click();
+await page.locator(`.mine [data-look=${scheme === 'dark' ? 'glow-light' : 'glow-dark'}]`).click();
 await rest(900);
 await page.locator('.mine .shut').click();
 await go('examples|');

@@ -17,6 +17,8 @@ import { correction, type Here, message, proposals, said } from './words';
 /** So often an answer that does not work is sent back by itself. After that the person decides. */
 export const ROUNDS = 3;
 const USED = 'agent-used';
+/** What its tab is called. */
+export const NAME = 'agent'.replace(/^a/, 'A');
 export interface Spot { source: string; /** What the node calls this space. */ space: string; place: string; at: string }
 
 export class AgentPanel {

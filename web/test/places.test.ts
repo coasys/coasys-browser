@@ -119,9 +119,11 @@ test('where the place can not keep it, it is only for me', () => {
   assert.equal(all.arrangement('s|Book')!.can, false);
   all.links('s|Book');
   put(all, 's|Book', 's|b-knots', 0.2, 0.2);
+  const there = at(all, 's|Book', 's|b-knots')!;
+  assert.ok(Math.hypot(there[0] - 0.2, there[1] - 0.2) < 0.1, 'there, or right beside who stood there');
   assert.match([...store.values()].join(), /b-knots/);
   const again = levels(data('shelf'), store).all;
-  assert.deepEqual(at(again, 's|Book', 's|b-knots'), [0.2, 0.2], 'and it is there the next time');
+  assert.deepEqual(at(again, 's|Book', 's|b-knots'), there, 'and it is there the next time');
 });
 
 // ---- what the reviews asked for ----
@@ -337,4 +339,17 @@ test('another window has its own places, and the first one finds its own again',
   assert.notEqual(stands(), before);
   all.setField(WIDE);
   assert.equal(stands(), before);
+});
+
+test('another way to arrange a level can be taken back, with the places it had', () => {
+  const { all } = levels(data('hall'));
+  all.arrived(['home', 's|', 's|Task']);
+  const before = JSON.stringify(all.links('s|Task'));
+  for (const mode of ['grow', 'free']) {
+    all.setArrange('s|Task', { MODE: mode });
+    assert.notEqual(JSON.stringify(all.links('s|Task')), before, mode);
+    all.untidy('s|Task');
+    assert.equal(all.arrangement('s|Task')!.mode, 'tree');
+    assert.equal(JSON.stringify(all.links('s|Task')), before, `back from ${mode}`);
+  }
 });

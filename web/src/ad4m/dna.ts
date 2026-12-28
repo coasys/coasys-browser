@@ -1,96 +1,110 @@
 /**
- * How a space on AD4M keeps its views and its kinds. A view is a record of a shape of our own, `View`: its text is a file of
- * the node's file language, or stands in the record itself where the node has none, or when a program wrote it as a draft. A kind
- * is a SHACL shape. What SHACL has no word for (label, icon, colour) stands in the note We keeps at a shape, under its
- * names, so that We finds the icon too. Which record a model made is a record of another shape, `Mark`.
- *
- * The two shapes come into a space with the first thing that needs them.
+ * A new space that is not empty: the shapes and flows a tree says (`trees/data`, or any other in that form), written into a
+ * perspective as AD4M holds them. Its records are left where they are: they are test data. What AD4M has no place for
+ * (the purpose of a space, colours, how things stand, a field that is written once and not changed) is not carried, as `scripts/world-places.mjs` lists.
  */
-import { grown, MOST, type ShapeChange, type Version } from '../dna';
-import type { Shape } from '../shapes';
-import type { Reader, Row } from './reader';
+import { Literal, SHACLFlow, SHACLShape } from '@coasys/ad4m';
 
-const NS = 'coasys://browser/';
-export const VIEW = `${NS}View`;
-export const MARK = `${NS}Mark`;
-/** How the predicates of their fields begin. */
-export const VIEW_FIELD = `${NS}view_`;
-export const MARK_FIELD = `${NS}mark_`;
-/** We's note at the node of a shape (`packages/backend-system/ad4m/src/shapeCodec.ts`). */
-export const NOTE = 'https://we.example/ns/records#annotations';
+import { MAKE } from '../node/description';
+import type { Rpc } from '../node/rpc';
+import { part, textOf, type Tree } from '../tree';
+import coasys from './coasys.json';
+import { SCHEME, SPACE } from './reader';
+
 const XSD = 'http://www.w3.org/2001/XMLSchema#';
+const TYPES: Record<string, string> = { number: 'decimal', time: 'dateTime', boolean: 'boolean' };
+const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
+const all = (t: Tree | undefined, w: string): Tree[] => t?.[3].filter((c) => c[0] === w) ?? [];
+const link = (action: string, predicate: string) => [{ action, source: 'this', predicate, target: 'value' }];
+type Json = Parameters<typeof SHACLShape.fromJSON>[0];
 
-export interface Json { node_shape_uri?: string; target_class: string; interpretation_hint?: string; properties: object[]; constructor_actions?: object[]; destructor_actions?: object[]; [more: string]: unknown }
-const plain = (path: string, name: string, type: string, hint: string, need = false) => ({ path, name, datatype: XSD + type, interpretation_hint: hint, max_count: 1, ...(need ? { min_count: 1 } : {}), writable: true, setter: [{ action: 'setSingleTarget', source: 'this', predicate: path, target: 'value' }] });
-function own(cls: string, hint: string, properties: object[]): Json {
-  const flag = { source: 'this', predicate: `${NS}type`, target: cls };
-  return { target_class: cls, interpretation_hint: hint, properties: [{ path: `${NS}type`, name: 'type', has_value: cls, min_count: 1, max_count: 1 }, ...properties], constructor_actions: [{ action: 'addLink', ...flag }], destructor_actions: [{ action: 'removeLink', ...flag }] };
-}
-const v = (name: string, type: string, hint: string, need = false) => plain(VIEW_FIELD + name, name, type, hint, need);
-export const VIEW_SHAPE = own(VIEW, 'How things of one kind are drawn in the Coasys Browser: a tree as text. Never changed: a change is a new record with the same key and the next version. A record with draft true is only a proposal, which nobody sees until a person takes it.', [
-  v('name', 'string', 'What people call this view', true), v('whatFor', 'string', 'One sentence: what the view is for'), v('body', 'string', 'The whole text of the view, when it is not a file'), v('file', 'string', 'The address of the file with the text'),
-  v('key', 'string', 'The same for all versions of one view'), v('version', 'decimal', 'Its number among them, from 1'), v('draft', 'boolean', 'True for a proposal'), v('gone', 'boolean', 'True when the view was taken away with this version'), v('madeWith', 'string', 'The model that wrote it, when one did'),
-]);
-export const MARK_SHAPE = own(MARK, 'Says that a record was made by a model for the person who signed it. The browser writes it; nobody has to.', [plain(`${MARK_FIELD}record`, 'record', 'string', 'The address of the record', true), plain(`${MARK_FIELD}with`, 'with', 'string', 'The model', true)]);
+/** We's shape for where a thing stands, so that a shared space can keep it for everybody. */
+const placement = (): Json => {
+  const field = (name: string, path: string, type: string) => ({ path: `we://${path}`, name, datatype: XSD + type, max_count: 1, writable: true, setter: link('setSingleTarget', `we://${path}`) });
+  const flag = { source: 'this', predicate: RDF, target: 'we://Placement' };
+  return {
+    target_class: 'we://Placement',
+    properties: [
+      { path: RDF, name: 'flag', has_value: 'we://Placement', min_count: 1, max_count: 1 }, field('nodeType', 'node_type', 'string'), field('x', 'x', 'decimal'), field('y', 'y', 'decimal'),
+      { path: 'we://placed_node', name: 'node', node_kind: 'IRI', relation_kind: 'hasOne', max_count: 1, adder: link('addLink', 'we://placed_node'), remover: link('removeLink', 'we://placed_node') },
+    ],
+    constructor_actions: [{ action: 'addLink', ...flag }], destructor_actions: [{ action: 'removeLink', ...flag }],
+  } as unknown as Json;
+};
 
-const yes = (x: unknown): boolean => x === true || x === 'true';
-/** A row as a version. Its file is read apart: `file` says where it is. */
-export function versionOf(row: Row): Version & { file?: string } {
-  const text = (k: string) => (row[k] === undefined || row[k] === null ? '' : String(row[k]));
-  const file = text('file');
-  // One without a key is the first of its own: a program may leave it out.
-  return { id: row.id, key: text('key') || row.id, name: text('name'), whatFor: text('whatFor'), version: row.version === undefined || row.version === null || row.version === '' ? 1 : Number(row.version), gone: yes(row.gone), draft: yes(row.draft), madeWith: text('madeWith'), by: text('author'), at: text('createdAt'), ...(file && !text('body') ? { file } : { body: text('body') }) };
-}
-export async function viewsOf(reader: Reader, uuid: string): Promise<(Version & { file?: string })[]> {
-  // The latest, when there are very many: an old one can still be brought back as long as it is among them.
-  const { rows } = await reader.query(uuid, VIEW, { limit: 500, order: [['timestamp', 'DESC']] });
-  return rows.map(versionOf);
-}
-export async function marksOf(reader: Reader, uuid: string): Promise<Map<string, string>> {
-  const { rows } = await reader.query(uuid, MARK, { limit: 1000, order: [['timestamp', 'DESC']] });
-  return new Map(rows.map((r) => [String(r.record ?? ''), String(r.with ?? '')]));
-}
-/** The text of a file, as the file language gives it. Longer than a view may be is not decoded at all. */
-export function textOfFile(data: unknown): string {
-  const it = (typeof data === 'string' ? JSON.parse(data) : data) as { data_base64?: string } | null;
-  const coded = it?.data_base64 ?? '';
-  if (coded.length > MOST.text * 4) throw new Error('The file of this view is too long');
-  return new TextDecoder().decode(Uint8Array.from(atob(coded), (c) => c.charCodeAt(0)));
-}
-export const fileOf = (name: string, text: string): object => ({ name: `${name.replace(/[^\w-]+/g, '-').slice(0, 40) || 'view'}.tree`, file_type: 'text/plain', data_base64: btoa(Array.from(new TextEncoder().encode(text), (b) => String.fromCharCode(b)).join('')) });
+export interface Dna { shapes: object[]; links: object[] }
+/** Shapes that are not one of our trees: those of the Coasys app, as We makes them (`scripts/coasys-shapes.mjs`). */
+export const READY: Record<string, Dna> = { coasys: { shapes: coasys.shapes, links: [] } };
 
-/** Where the fields of a space's own kinds live. A kind that is there keeps its class, and so do its fields. */
-const classOf = (c: ShapeChange, space: string): string => c.had?.cls ?? `coasys://kind/${space}/${c.name}`;
-/** The shape for the executor: what it had, untouched, and the new fields after it. */
-export function shapeJson(c: ShapeChange, space: string, had?: Json): Json {
-  const cls = classOf(c, space);
-  const path = (f: string) => `${cls}.${f}`;
-  const link = (action: string, p: string) => [{ action, source: 'this', predicate: p, target: 'value' }];
-  const fields = c.add.map((f) => {
-    const base = { path: path(f.name), name: f.name, ...(f.whatFor ? { interpretation_hint: f.whatFor } : {}), ...(f.required ? { min_count: 1 } : {}), ...(f.many ? {} : { max_count: 1 }) };
-    if (f.type === 'ref') return { ...base, node_kind: 'IRI', relation_kind: f.many ? 'hasMany' : 'hasOne', target_class_name: f.of, adder: link('addLink', path(f.name)), remover: link('removeLink', path(f.name)) };
-    const datatype = XSD + ({ number: 'decimal', boolean: 'boolean', time: 'dateTime' }[f.type] ?? 'string');
-    return { ...base, datatype, writable: true, ...(f.options.length ? { in: f.options.map((value) => ({ value })) } : {}), ...(f.many ? { collection: true, adder: link('addLink', path(f.name)), remover: link('removeLink', path(f.name)) } : { setter: link('setSingleTarget', path(f.name)) }) };
+export function dnaOf(tree: Tree): Dna {
+  const ns = `${tree[1]}://`;
+  const dna = part(tree, 'DNA');
+  const shapes = all(dna, 'SHAPE').map((s) => {
+    const cls = ns + textOf(s, 'NAME');
+    const flag = { source: 'this', predicate: `${ns}type`, target: cls };
+    return {
+      target_class: cls, interpretation_hint: textOf(s, 'WHAT_FOR'), parent_shapes: all(s, 'IS').map((i) => String(i[1])),
+      properties: [{ path: `${ns}type`, name: 'type', has_value: cls, min_count: 1, max_count: 1 }, ...s[3].filter((p) => ['PROPERTY', 'RELATION'].includes(p[0])).map((p) => {
+        const [name, many] = [textOf(p, 'NAME')!, Boolean(part(p, 'MANY'))];
+        const path = textOf(p, 'ANCHOR') ?? `${cls}.${name}`;
+        const base = { path, name, interpretation_hint: textOf(p, 'WHAT_FOR'), ...(part(p, 'REQUIRED') ? { min_count: 1 } : {}), ...(many ? {} : { max_count: 1 }) };
+        const shape = textOf(p, 'SHAPE');
+        if (p[0] === 'RELATION') return { ...base, node_kind: 'IRI', relation_kind: many ? 'hasMany' : 'hasOne', ...(shape ? { target_class_name: shape } : {}), adder: link('addLink', path), remover: link('removeLink', path) };
+        return { ...base, datatype: `${XSD}${TYPES[textOf(p, 'TYPE') ?? ''] ?? 'string'}`, writable: true, setter: link('setSingleTarget', path) };
+      })],
+      constructor_actions: [{ action: 'addLink', ...flag }], destructor_actions: [{ action: 'removeLink', ...flag }],
+    } as unknown as Json;
   });
-  if (had) return { ...had, ...(c.whatFor ? { interpretation_hint: c.whatFor } : {}), properties: [...had.properties, ...fields] };
-  const flag = { source: 'this', predicate: `${cls}.type`, target: cls };
-  return { target_class: cls, ...(c.whatFor ? { interpretation_hint: c.whatFor } : {}), properties: [{ path: `${cls}.type`, name: 'type', has_value: cls, min_count: 1, max_count: 1 }, ...fields], constructor_actions: [{ action: 'addLink', ...flag }], destructor_actions: [{ action: 'removeLink', ...flag }] };
+  const links = all(dna, 'FLOW').flatMap((f) => {
+    const name = textOf(f, 'NAME')!;
+    const flow = new SHACLFlow(name, ns);
+    flow.interpretationHint = textOf(f, 'WHAT_FOR');
+    flow.inputTypes = all(f, 'FOR').map((k) => ns + String(k[1]));
+    const steps = all(f, 'TRANSITION');
+    all(f, 'STATE').forEach((s, i, list) => {
+      const state = textOf(s, 'NAME')!;
+      const needs = Math.max(1, ...steps.filter((t) => textOf(t, 'TO') === state).map((t) => Number(textOf(t, 'NEEDS') ?? 1)));
+      flow.addState({ name: state, value: i / (list.length - 1), interpretationHint: textOf(s, 'WHAT_FOR'), ...(needs > 1 ? { consensusRule: { n: needs } } : {}) });
+    });
+    for (const t of steps) flow.addTransition({ actionName: textOf(t, 'NAME')!, fromState: textOf(t, 'FROM')!, toState: textOf(t, 'TO')!, actions: [] });
+    const at = Literal.from(name).toUrl();
+    return [...flow.toLinks(), { source: 'ad4m://self', predicate: 'ad4m://has_flow', target: at }, { source: at, predicate: 'ad4m://flow_uri', target: flow.flowUri }];
+  });
+  const shared = tree[0] === 'NEIGHBOURHOOD' ? [placement()] : [];
+  return { shapes: [...shapes, ...shared].map((s) => SHACLShape.fromJSON(s).toJSON()), links };
 }
-/** The kind as the page reads it before the space has told it back. */
-export const shapeNow = (c: ShapeChange, space: string): Shape => grown(c, classOf(c, space), (f) => `${classOf(c, space)}.${f}`);
 
-/** The note at a shape: ours beside whatever We says there. */
-export interface Note { icon?: string; label?: string; colour?: number }
-export function noteOf(target: string): Record<string, unknown> {
-  try {
-    const it = JSON.parse(decodeURIComponent(target.replace(/^literal:(\/\/)?json:/, ''))) as unknown;
-    return it && typeof it === 'object' && !Array.isArray(it) ? (it as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
+/**
+ * What a way to share is filled with, by the names it declares: one calls its room `UID`, another `uid`. The server of
+ * one that has a server is its own default. One that declares nothing gets what such ones always got.
+ */
+function fills(name: string, declared?: string[] | null): Record<string, string> {
+  const room = crypto.randomUUID().replaceAll('-', '');
+  const all: Record<string, string> = { uid: room, UID: room, name };
+  return declared?.length ? Object.fromEntries(declared.filter((p) => p in all).map((p) => [p, all[p]])) : { uid: room, name };
 }
-export const noteTarget = (note: object): string => `literal:json:${encodeURIComponent(JSON.stringify(note))}`;
-export function readNote(target: string): Note {
-  const { icon, label, colour } = noteOf(target);
-  return { ...(typeof icon === 'string' && /^[a-z0-9-]{1,40}$/.test(icon) ? { icon } : {}), ...(typeof label === 'string' && label ? { label: label.slice(0, 60) } : {}), ...(typeof colour === 'number' && colour >= 0 && colour <= 360 ? { colour } : {}) };
+
+/** `share`: others can be invited, so it is published as a neighbourhood. When that fails the space is there and is mine alone. */
+export async function makeSpace(rpc: Rpc, { shapes, links }: Dna, name: string, share: boolean): Promise<void> {
+  const { uuid } = (await rpc.call(MAKE.space, { name })) as { uuid: string };
+  await rpc.call(MAKE.shapes, { uuid, shapes });
+  if (links.length) await rpc.call(MAKE.links, { uuid, links });
+  if (!share) return;
+  let url: string;
+  try {
+    const [template] = (await rpc.call(MAKE.templates)) as { address: string; possibleTemplateParams?: string[] | null }[];
+    if (!template) throw new Error('this node knows no way to share a space');
+    const { address } = (await rpc.call(MAKE.language, { sourceLanguageHash: template.address, templateData: JSON.stringify(fills(name, template.possibleTemplateParams)) })) as { address: string };
+    url = (await rpc.call(MAKE.share, { perspectiveUuid: uuid, linkLanguage: address, meta: { links: [] } })) as string;
+  } catch (e) {
+    throw new Error(`“${name}” is there, and it is only yours: it could not be shared (${(e as Error).message})`);
+  }
+  // The name on this node is mine. Who joins finds it in the space itself: its record there, in the form We gives it.
+  const id = `ad4m://obj/${crypto.randomUUID()}`;
+  const said = (predicate: string, word: string) => ({ source: id, predicate, target: Literal.from(word).toUrl() });
+  try {
+    await rpc.call(MAKE.links, { uuid, links: [{ source: id, predicate: SPACE.type, target: SPACE.is }, said(SPACE.name, name), said(SPACE.uuid, uuid), said(SPACE.url, url.replace(SCHEME, ''))] });
+  } catch (e) {
+    throw new Error(`“${name}” is shared, and others do not see its name (${(e as Error).message})`);
+  }
 }

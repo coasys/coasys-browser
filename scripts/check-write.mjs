@@ -41,8 +41,10 @@ const b = await person(two, { ...world, token: world.write, query: 'why=1', shot
 
 await a.shot('01-level-0');
 await a.go(`${W}|`);
-ok('a space shows its shapes, the unused ones too, where one can write', (await a.circles(`${W}|`)).map((c) => c.name).join() === 'Call,Comment,Message,Person,Step,Topic,People', await a.circles(`${W}|`));
-ok('and they are drawn', await a.until(() => document.querySelectorAll('.frame.current ~ .frame:not(.far):not(.behind)').length >= 6));
+// Few things are shown as they are, and every kind that can be made is in the tray, used or not.
+await a.until(() => document.querySelectorAll('.tray .kinds button').length === 6);
+ok('a space shows what is in it, and its shapes in the tray, the unused ones too, where one can write', (await a.page.locator('.tray .kinds button').allInnerTexts()).map((s) => s.trim().toLowerCase()).sort().join() === 'call,comment,message,person,step,topic' && (await a.circles(`${W}|`)).some((c) => c.name === 'People') && (await a.circles(`${W}|`)).some((c) => c.form === 'card'), await a.circles(`${W}|`));
+ok('and they are drawn', await a.until(() => document.querySelectorAll('.frame.current ~ .frame.near').length === window.browser.world.links(window.browser.plane.current).length));
 await a.settle();
 await a.shot('02-space-with-chat');
 await a.go(`${W}|`, `${W}|Topic`);
@@ -344,7 +346,7 @@ await o.shot('17-setting-refused');
 const held = (await o.circles(S)).map((x) => x.name);
 ok('what a flag of its start holds is not offered', !held.some((n) => /^(Port|App data path|Sfu bind addr)$/i.test(n)), held);
 await o.go();
-ok('at the start the tray makes places', (await o.page.locator('.tray .kinds button').allInnerTexts()).map((s) => s.trim()).join() === 'Notebook,Join with a link', await o.page.locator('.tray .kinds button').allInnerTexts());
+ok('at the start the tray makes places', (await o.page.locator('.tray .kinds button').allInnerTexts()).map((s) => s.trim()).join() === 'Empty place,Notes,Working group,Library,Coasys,Join with a link', await o.page.locator('.tray .kinds button').allInnerTexts());
 await o.page.locator('.tray .kinds button').first().click();
 await o.type('Made at level 0');
 ok('a new space is made at the start, and has a place at once', await o.until(() => window.browser.world.links('home').some((l) => window.browser.world.label(l.child).name === 'Made at level 0' && !window.browser.world.label(l.child).waits)));
@@ -359,7 +361,7 @@ await o.page.locator('.rim button', { hasText: 'Remove' }).click();
 await o.page.locator('.over .edit button.danger').click();
 ok('and removed after a question', await poll(async () => !(await outside.perspective.all()).some((p) => p.uuid === uuidOf(made))));
 
-ok('no errors in the pages', [...a.errors, ...b.errors, ...c.errors, ...u.errors, ...o.errors].length === 0, [...a.errors, ...b.errors, ...c.errors, ...o.errors]);
+ok('no errors in the pages', [...a.errors, ...b.errors, ...c.errors, ...u.errors, ...o.errors].length === 0, [...a.errors, ...b.errors, ...c.errors, ...u.errors, ...o.errors]);
 const named = {};
 for (const w of a.wire) named[w.type] = (named[w.type] ?? 0) + 1;
 console.log(`     over the line, first window: ${Object.entries(named).map(([k, v]) => `${v} ${k}`).join(', ')}`);

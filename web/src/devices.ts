@@ -17,9 +17,14 @@ export interface DeviceState {
   cameraId: string;
   note: string;
 }
+/** Which ones somebody chose on this computer: the next call begins with them. */
+export const chosen = (kind: Kind, id?: string): string => { if (id !== undefined) localStorage.setItem(`own-${kind}`, id); return localStorage.getItem(`own-${kind}`) ?? ''; };
 /** Makes the call send this, or nothing. It fails when that is not sure. */
 export type Send = (kind: Kind, track: MediaStreamTrack | null) => Promise<void>;
 const NAMES = { audio: 'microphone', video: 'camera' };
+
+/** The chosen one, or another when it is not there today. */
+const wish = (kind: Kind): MediaTrackConstraints | boolean => { const id = globalThis.localStorage ? chosen(kind) : ''; return id ? { deviceId: { ideal: id } } : true; };
 
 export class Devices {
   readonly state: DeviceState = { mic: 'none', camera: 'none', screen: false, mics: [], cameras: [], micId: '', cameraId: '', note: '' };
@@ -99,7 +104,7 @@ export class Devices {
   start(): Promise<void> {
     return this.turn(async () => {
       // Together, so that the browser asks the person once.
-      const both = await this.ask({ audio: true, video: true }).catch(() => []);
+      const both = await this.ask({ audio: wish('audio'), video: wish('video') }).catch(() => []);
       for (const kind of ['audio', 'video'] as const) {
         const track = both.find((t) => t.kind === kind) ?? (this.over ? undefined : await this.open(kind).catch(() => undefined));
         if (!track) continue;
@@ -116,6 +121,10 @@ export class Devices {
     return new MediaStream([this.microphone, this.picture].filter((t): t is MediaStreamTrack => Boolean(t) && !(t === this.microphone && this.muted)));
   }
   /** The call is there. What was switched while it was made is so in it too. */
+  /** My sound, as far as the others get it. */
+  get voice(): MediaStreamTrack | undefined {
+    return this.muted || this.state.mic !== 'on' ? undefined : this.microphone;
+  }
   sendTo(send: Send): Promise<void> {
     return this.turn(async () => {
       this.send = send;

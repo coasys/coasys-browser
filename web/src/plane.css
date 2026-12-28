@@ -1,7 +1,7 @@
-/* The browser's own look: over We's roles (`trees/themes/dusk.tree`, `day.tree`), and nothing here says a colour.
-   Places are circles, things are cards with one square corner, what can be pressed is a pill. Nothing is written smaller
-   than 11 px: what has no room for words is a shape and a number. */
-:root { --bar: 48px; --ease: cubic-bezier(0.2, 0.7, 0.2, 1); --ground-tint: var(--we-role-sun); --line: var(--we-role-border); --dim: var(--we-role-text-muted); --surface: var(--we-role-surface); --shadow: var(--we-role-shadow); --mono: var(--we-font-mono, ui-monospace, monospace); }
+/* The browser's own look: Coasys Glow over We's roles (`trees/themes/glow-dark.tree`, `glow-light.tree`), and nothing here says a
+   colour. Places are orbs with a ring, things are cards, what can be pressed is a pill. Nothing is written smaller than 11 px:
+   what has no room for words is a shape and a number. */
+:root { --bar: 60px; --ease: cubic-bezier(0.2, 0.7, 0.2, 1); --ground-tint: var(--we-role-sun); --line: var(--we-role-border); --dim: var(--we-role-text-muted); --surface: var(--we-role-surface); --shadow: var(--we-role-shadow); --mono: var(--we-font-mono, ui-monospace, monospace); }
 [data-tint='moss'], [data-ground='moss'] { --h: var(--we-role-place-moss); }
 [data-tint='gold'], [data-ground='gold'] { --h: var(--we-role-place-gold); }
 [data-tint='clay'], [data-ground='clay'] { --h: var(--we-role-place-clay); }
@@ -18,12 +18,15 @@ button { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
-/* The ground: light from the upper left in the colour of the place, and contour lines. */
-#app { background:
-  radial-gradient(1200px 800px at 18% -10%, color-mix(in oklab, var(--h, var(--we-role-sun)) 16%, var(--we-role-ground)) 0%, transparent 70%),
-  radial-gradient(900px 700px at 100% 110%, var(--we-role-ground-far) 0%, transparent 70%), var(--we-role-ground); }
-.ground { will-change: transform; position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.ground path { stroke: var(--we-role-contour); stroke-width: 1.2; }
+/* The page of the theme, with its light. Of a space: its own ground over it, and dots where things stand. */
+#app { background: var(--we-role-haze), var(--we-role-ground); }
+.ground { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.ground::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, var(--we-role-contour) 1px, transparent 1.5px) 0 0 / 24px 24px; opacity: 0; transition: opacity 0.46s; }
+[data-in-space] .ground::after { opacity: 1; }
+.of-space { position: absolute; inset: 0; opacity: 0; transition: opacity 0.5s var(--ease); will-change: opacity; background:
+  radial-gradient(circle at var(--gx) var(--gy), color-mix(in oklab, var(--h) 17%, transparent) 0 20vmax, color-mix(in oklab, var(--h) 10%, transparent) 20.1vmax 33vmax, color-mix(in oklab, var(--h) 5%, transparent) 33.1vmax 50vmax, transparent 50.1vmax),
+  linear-gradient(color-mix(in oklab, var(--h) 12%, var(--we-role-ground)), color-mix(in oklab, var(--h) 5%, var(--we-role-ground))); }
+.of-space[data-cover] { background: linear-gradient(var(--we-role-scrim), var(--we-role-scrim)), var(--cover) center / cover; }
 
 .stage { position: fixed; inset: 0; overflow: clip; touch-action: none; }
 .plane { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
@@ -41,48 +44,44 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 
 /* ---- a place, and a group: a circle ---- */
 .disc { position: absolute; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); border-radius: 50%; cursor: pointer;
-  background: radial-gradient(circle at 30% 24%, color-mix(in oklab, var(--h) 34%, var(--surface)) 0%, color-mix(in oklab, var(--h) 12%, var(--surface)) 62%);
-  border: 3px solid var(--h); box-shadow: var(--shadow); }
-.frame[data-look='soft'] > .disc { border: 0; background: radial-gradient(circle at 32% 26%, color-mix(in oklab, var(--h) 28%, var(--surface)), color-mix(in oklab, var(--h) 9%, var(--surface)) 70%); }
-/* Only me: two rings, closed. And a warm light on the ground around it. */
-.frame[data-look='closed'] > .disc { box-shadow: inset 0 0 0 5px color-mix(in oklab, var(--h) 12%, var(--surface)), inset 0 0 0 7px var(--h), var(--shadow); }
-.frame[data-look='closed'].near:not(.far)::before { content: ''; position: absolute; width: calc(var(--d) * 2.1); height: calc(var(--d) * 2.1); left: calc(var(--d) * -1.05); top: calc(var(--d) * -1.05); border-radius: 50%; pointer-events: none;
-  background: radial-gradient(circle, color-mix(in oklab, var(--we-role-sun) 13%, transparent) 0%, transparent 68%); }
-/* I only read: a thin ring with an arc inside. */
-.frame[data-only='read'] > .disc { border-width: 1.5px; }
-.frame[data-only='read'] > .disc::after { content: ''; position: absolute; inset: 7px; border-radius: 50%; border: 1.5px solid transparent; border-top-color: color-mix(in oklab, var(--h) 70%, transparent); }
+  background: color-mix(in oklab, var(--h) 14%, var(--surface)); border: 2px solid var(--h); }
+/* All things of one kind: no ring, and an edge one can see. */
+.frame[data-look='soft'] > .disc { border: 1.5px dashed color-mix(in oklab, var(--h) 62%, transparent); background: color-mix(in oklab, var(--h) 10%, var(--we-role-surface)); }
+/* A space: Glow's orb, its picture in a ring of light. Its name stands under it. */
+.frame:is([data-look='ring'], [data-look='closed']) { --o: calc(var(--d) * 0.68); --ring: max(3px, calc(var(--d) * 0.028)); }
+.frame:is([data-look='ring'], [data-look='closed']) > .disc { width: var(--o); height: var(--o); left: calc(var(--o) / -2); top: calc(var(--d) / -2 + 4px); padding: var(--ring); border: 0; background: conic-gradient(from 210deg, var(--we-role-accent), var(--we-role-accent-text), var(--we-role-surface-sunken), var(--we-role-accent)); }
+.disc > we-avatar { --we-avatar-size: calc(var(--o) - 2 * var(--ring)) !important; display: block; width: 100%; height: 100%; pointer-events: none; }
+/* Only me: a second ring around it, closed. */
+.frame[data-look='closed'] > .disc { box-shadow: 0 0 0 4px var(--we-role-ground), 0 0 0 5.5px var(--we-role-accent); }
+/* I only read: a thin ring, and no light. */
+.frame[data-only='read'] > .disc { --ring: 2px; background: var(--we-role-border-strong); }
 /* New, and without a place yet. */
-.frame[data-waits] > .disc { border-style: dashed; background: color-mix(in oklab, var(--h) 7%, var(--we-role-ground)); box-shadow: none; }
-.frame[data-glow] > .disc { box-shadow: 0 0 0 6px color-mix(in oklab, var(--we-role-sun) 30%, transparent), 0 0 46px 10px color-mix(in oklab, var(--we-role-sun) 34%, transparent), var(--shadow); animation: breathe 4.5s ease-in-out infinite; }
-@keyframes breathe { 50% { box-shadow: 0 0 0 9px color-mix(in oklab, var(--we-role-sun) 22%, transparent), 0 0 64px 16px color-mix(in oklab, var(--we-role-sun) 26%, transparent), var(--shadow); } }
-.frame[data-picture] > .disc { background: linear-gradient(color-mix(in oklab, var(--surface) 12%, transparent) 40%, color-mix(in oklab, var(--surface) 90%, transparent) 78%), var(--picture) center / cover; }
-.frame.near:not(.picked) > .disc:hover { filter: brightness(1.08); }
+.frame[data-waits] > .disc { opacity: 0.65; outline: 1.5px dashed var(--h); outline-offset: 5px; }
+.frame[data-glow] > .disc { box-shadow: 0 0 0 5px color-mix(in oklab, var(--we-role-accent) 35%, transparent), 0 0 44px 8px color-mix(in oklab, var(--we-role-accent) 40%, transparent); animation: breathe 4.5s ease-in-out infinite; }
+@keyframes breathe { 50% { box-shadow: 0 0 0 8px color-mix(in oklab, var(--we-role-accent) 24%, transparent), 0 0 60px 14px color-mix(in oklab, var(--we-role-accent) 28%, transparent); } }
+.frame.near:not(.picked) > .disc:hover { filter: brightness(1.1); }
 
 .cap { position: absolute; pointer-events: none; color: var(--we-role-text); }
 .frame[data-form='disc'] > .cap { left: calc(var(--d) * -0.43); width: calc(var(--d) * 0.86); top: 0; translate: 0 -50%; display: grid; justify-items: center; gap: 3px; text-align: center; font-size: 12px; }
 .frame[data-form='disc'] > .cap .t { font-size: clamp(13px, calc(var(--d) * 0.092), 25px); font-weight: 700; line-height: 1.12; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 100%; }
 .cap .line { display: flex; align-items: center; justify-content: center; gap: 5px; max-width: 96%; color: var(--dim); font-weight: 500; font-size: clamp(11px, calc(var(--d) * 0.062), 15px); }
+.frame:is([data-look='ring'], [data-look='closed']) > .cap { top: calc(var(--d) * 0.215); translate: none; left: calc(var(--d) * -0.6); width: calc(var(--d) * 1.2); }
+.frame:is([data-look='ring'], [data-look='closed']) > .cap .t { font-weight: 600; font-size: clamp(13px, calc(var(--d) * 0.075), 19px); -webkit-line-clamp: 1; }
 .frame[data-look='soft'] > .cap .t::first-letter { text-transform: uppercase; }
 .cap em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cap .callw { color: var(--we-role-sun); font-weight: 700; font-size: 13px; }
+.cap .callw { color: var(--we-role-accent-text); font-weight: 700; font-size: 13px; }
 .cap .place { pointer-events: auto; margin-top: 2px; padding: 4px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); font-weight: 700; font-size: 12px; cursor: pointer; }
 /* What is in a group shows below its name, as small shapes. */
 /* Right above where they begin. */
 .frame.near[data-inside] > .cap { top: calc(var(--d) * -1 * var(--free, 0.26)); translate: 0 -100%; gap: 1px; }
 .frame.near[data-inside] > .cap .t { font-size: clamp(12.5px, calc(var(--d) * 0.075), 20px); -webkit-line-clamp: 1; }
 .frame.near[data-inside] > .cap .line { font-size: clamp(11px, calc(var(--d) * 0.05), 13px); }
-.frame[data-picture][data-form='disc'] > .cap { top: calc(var(--d) * 0.27); }
-.shape { width: 10px; height: 10px; flex: none; display: inline-block; background: var(--h); }
-.shape[data-shape='square'] { border-radius: 2px; }
-.shape[data-shape='dot'] { border-radius: 50%; }
-.shape[data-shape='triangle'] { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-.shape[data-shape='diamond'] { transform: rotate(45deg) scale(0.8); }
-.shape[data-shape='hexagon'] { clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
-.shape:not([data-shape]) { display: none; }
+.icon { --icon-size: 1.25em; flex: none; color: var(--h); }
+.cap .line .icon { --icon-size: 1.3em; }
 
 /* Far away a thing is a shape in the colour of its kind, and nothing is written. */
 .frame.far { pointer-events: none; }
-.frame.far > .disc { border: 1px solid color-mix(in oklab, var(--h) 60%, transparent) !important; border-radius: 3px 3px 3px 1px !important; background: color-mix(in oklab, var(--h) 30%, var(--surface)) !important; box-shadow: none; }
+.frame.far > .disc { border: 1px solid color-mix(in oklab, var(--h) 60%, transparent) !important; border-radius: 3px !important; background: color-mix(in oklab, var(--h) 34%, var(--surface)) !important; box-shadow: none; }
 .frame.far[data-form='disc'] > .disc { border-radius: 50% !important; }
 .frame.far > :not(.disc) { display: none; }
 
@@ -92,12 +91,12 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .faces .dot { position: absolute; left: calc(var(--d) * var(--x) - 13px); top: calc(var(--d) * var(--y) - 13px); box-shadow: 0 0 0 2px var(--we-role-ground); }
 
 /* ---- a thing: a card ---- */
-.frame[data-form='card'] > .disc, .back { width: var(--d); height: calc(var(--d) * var(--r, 0.5)); left: calc(var(--d) / -2); top: calc(var(--d) * var(--r, 0.5) / -2); border-radius: 14px 14px 14px 5px; }
-.frame[data-form='card'] > .disc { background: color-mix(in oklab, var(--h) 13%, var(--surface)); border: 1.5px solid color-mix(in oklab, var(--h) 70%, var(--line)); }
-.frame[data-form='card'] > .cap, .frame > .face { left: calc(var(--d) / -2); top: calc(var(--d) * var(--r, 0.5) / -2); width: var(--d); height: calc(var(--d) * var(--r, 0.5)); padding: 9px 12px; display: flex; flex-direction: column; text-align: left; overflow: hidden; }
-.k { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px; line-height: 1.25; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--dim); }
+.frame[data-form='card'] > .disc, .back { width: var(--d); height: calc(var(--d) * var(--r, 0.5)); left: calc(var(--d) / -2); top: calc(var(--d) * var(--r, 0.5) / -2); border-radius: 14px; }
+.frame[data-form='card'] > .disc { background: color-mix(in oklab, var(--h) 19%, var(--surface)); border: 1.5px solid color-mix(in oklab, var(--h) 24%, var(--surface)); }
+.frame[data-form='card'] > .cap, .frame > .face { left: calc(var(--d) / -2); top: calc(var(--d) * var(--r, 0.5) / -2); width: var(--d); height: calc(var(--d) * var(--r, 0.5)); padding: 10px 13px; display: flex; flex-direction: column; text-align: left; overflow: hidden; }
+.k { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px; line-height: 1.25; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--h, var(--dim)); }
 .k em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.frame[data-form='card'] > .cap .t { font-weight: 600; font-size: 14px; line-height: 1.25; margin-top: 2px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none; }
+.frame[data-form='card'] > .cap .t { font-weight: 700; font-size: 15px; line-height: 1.22; margin-top: 3px; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none; }
 .cap .body { margin-top: 3px; font-size: 12px; line-height: 1.35; color: var(--dim); overflow: hidden; min-height: 0; flex: 0 1 auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .cap .m { display: flex; align-items: center; gap: 7px; margin-top: auto; padding-top: 3px; font-size: 11.5px; color: var(--dim); min-width: 0; white-space: nowrap; flex: none; }
 .cap .m .dot { width: 20px; height: 20px; margin-left: auto; border-width: 1.5px; }
@@ -108,16 +107,18 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .frame[data-size='low'] > .cap .body, .frame[data-size='low'] > .cap .m > :not(.why, .st, .in) { display: none; }
 .frame[data-size='bare'] > .cap { padding: 5px 10px 5px 26px; justify-content: center; }
 .frame[data-size='bare'] > .cap .k { position: absolute; left: 10px; top: 50%; translate: 0 -50%; }
+.frame[data-size='bare'] > .cap .k .icon { --icon-size: 14px; }
 .frame[data-size='bare'] > .cap .k em, .frame[data-size='bare'] > .cap :is(.body, .m) { display: none; }
 .frame[data-size='bare'] > .cap .t { font-size: 12px; margin: 0; }
 .frame[data-size='bare'][data-tone] > .cap .m { display: flex; }
-.frame.picked > .disc { outline: 3px solid var(--we-role-focus); outline-offset: 3px; }
+.frame.picked > .disc { outline: 2px solid var(--we-role-accent); outline-offset: 3px; }
+.frame[data-form='card'].picked > .disc { outline-offset: 0; box-shadow: 0 0 22px color-mix(in oklab, var(--we-role-accent) 30%, transparent); }
 .frame[data-tone='refused'] > .disc { border: 2px solid var(--we-role-danger); }
 /* Came since I was here. */
 .frame[data-fresh] > .disc { border-color: var(--we-role-sun); border-width: 2px; }
 .frame[data-fresh] > .cap::after { content: ''; position: absolute; right: 9px; top: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--we-role-sun); }
 /* Somebody put it where it is. */
-.frame.near[data-pinned] > .disc::before { content: ''; position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%; background: var(--we-role-text); border: 3px solid var(--we-role-ground); }
+.frame.near[data-pinned] > .disc::before { content: ''; position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--we-role-text-faint); }
 .told { position: absolute; left: 50%; bottom: -30px; translate: -50% 0; padding: 3px 10px; border-radius: 99px; background: var(--we-role-text); color: var(--we-role-ground); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .frame:has(> .cap > .told) > .cap { overflow: visible; }
 
@@ -153,15 +154,15 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .back [data-signed='invalid']::before { content: '✕ '; }
 
 /* A view for a kind, on its card. In a level it fills what is under the name; entered it is the whole card. */
-.frame > .face { position: absolute; padding: 0; border-radius: 14px 14px 14px 5px; color: var(--we-role-text); pointer-events: none; contain: layout paint style; isolation: isolate; }
+.frame > .face { position: absolute; padding: 0; border-radius: 14px; color: var(--we-role-text); pointer-events: none; contain: layout paint style; isolation: isolate; }
 .frame.near > .face { top: auto; bottom: calc(var(--d) * var(--r, 0.5) / -2); height: 32px; padding: 0 12px 6px; }
 .frame[data-card].near > .cap > :is(.body, .m) { visibility: hidden; }
 .frame[data-size='bare'] > .face { display: none; }
-.frame.current > .face { left: 50%; top: 0; translate: -50% -50%; height: auto; min-height: 240px; max-height: calc(var(--high) - 150px); overflow: auto; pointer-events: auto; background: color-mix(in oklab, var(--h) 13%, var(--surface)); border: 1.5px solid color-mix(in oklab, var(--h) 70%, var(--line)); border-radius: 18px 18px 18px 6px; box-shadow: var(--shadow); user-select: text; }
+.frame.current > .face { left: 50%; top: 0; translate: -50% -50%; height: auto; min-height: 240px; max-height: calc(var(--high) - 150px); overflow: auto; pointer-events: auto; background: color-mix(in oklab, var(--h) 12%, var(--surface)); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); user-select: text; }
 .plane:not(.moving) > .frame.current > .face { animation: arrive 0.26s var(--ease); }
 
 /* ---- a field: a line on the sheet of a record ---- */
-.paper { position: absolute; translate: -50% -50%; padding: 18px 22px; border-radius: 18px 18px 18px 6px; background: color-mix(in oklab, var(--h) 13%, var(--surface)); border: 1.5px solid color-mix(in oklab, var(--h) 70%, var(--line)); box-shadow: var(--shadow); }
+.paper { position: absolute; translate: -50% -50%; padding: 18px 22px; border-radius: 22px; background: color-mix(in oklab, var(--h) 12%, var(--surface)); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .paper b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 4px; font-size: 20px; line-height: 1.2; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .paper .st { text-transform: none; letter-spacing: 0; margin-left: 6px; }
 .moving > .paper, .moving > .hearth, .moving > .strings, .pulling > .strings, .pulling > .over { opacity: 0; }
@@ -185,7 +186,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .hearth .dot { width: var(--px); height: var(--px); font-size: 24px; border: 0; background-color: var(--we-role-text); color: var(--we-role-ground); box-shadow: 0 0 0 5px color-mix(in oklab, var(--we-role-text) 18%, transparent); }
 .hearth b { color: var(--dim); font-weight: 600; font-size: 14px; }
 .strings { position: absolute; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); overflow: visible; pointer-events: none; }
-.strings path { stroke: var(--h); stroke-width: calc(var(--px) * 1.6); opacity: 0.7; }
+.strings path { stroke: color-mix(in oklab, var(--h) 45%, var(--we-role-text-faint)); stroke-width: calc(var(--px) * 1.5); opacity: 0.75; }
 .strings .plan { stroke: var(--we-role-focus); stroke-width: calc(var(--px) * 1.5); stroke-dasharray: calc(var(--px) * 4) calc(var(--px) * 5); opacity: 0.95; }
 .strings rect.plan { fill: color-mix(in oklab, var(--we-role-focus) 10%, transparent); }
 .easing > .frame { transition: transform 0.46s var(--ease); }
@@ -200,6 +201,33 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .frame.held > .disc { cursor: grabbing; }
 .frame.under { visibility: hidden; }
 
+/* ---- connections ---- */
+.ties { position: absolute; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); overflow: visible; pointer-events: none; }
+.ties .hit { stroke: transparent; stroke-width: calc(var(--px) * 16); pointer-events: stroke; cursor: pointer; }
+.ties .line, .ties .tip { stroke: var(--we-role-text-faint); stroke-width: calc(var(--px) * 1.4); }
+.ties .said .line { stroke-dasharray: calc(var(--px) * 2) calc(var(--px) * 5); opacity: 0.8; }
+.ties .said .tip { opacity: 0.7; }
+.ties .drawn :is(.line, .tip) { stroke: var(--we-role-accent-text); }
+.ties g:is(:hover, .picked) :is(.line, .tip) { stroke-width: calc(var(--px) * 2.6); opacity: 1; }
+.ties .pulled { stroke: var(--we-role-accent); stroke-width: calc(var(--px) * 2.2); stroke-dasharray: calc(var(--px) * 6) calc(var(--px) * 5); }
+.tie-words { position: absolute; left: 0; top: 0; }
+.tie-words button { position: absolute; translate: -50% -50%; max-width: 190px; padding: 2px 9px; border-radius: 11px; border: 1px solid var(--line); background: var(--we-role-surface); font-size: 12px; font-weight: 600; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.tie-words .drawn { border-color: color-mix(in oklab, var(--we-role-accent-text) 55%, var(--line)); }
+.tie-words .said { color: var(--dim); font-weight: 500; opacity: 0.0001; }
+.tie-words .said:is(:hover, :focus-visible, .picked) { opacity: 1; }
+.tie-words button:is(:hover, .picked) { border-color: var(--we-role-accent-text); z-index: 1; }
+:is(.moving, .easing, .pulling) > :is(.ties, .tie-words) { opacity: 0; }
+.moving > .ties *, .moving > .tie-words * { pointer-events: none; }
+.arriving > :is(.ties, .tie-words) { animation: come 0.3s; }
+.tie-dot { position: absolute; left: -11px; top: calc(var(--d) * var(--r, 0.5) / 2 - 11px); width: 22px; height: 22px; border-radius: 50%; opacity: 0; cursor: crosshair; touch-action: none; z-index: 5; background: radial-gradient(circle, var(--we-role-accent) 0 4.5px, var(--we-role-ground) 5px 6.5px, transparent 7px); }
+[data-connects] > .frame.near:is(:hover, .picked):not(.turned, .held) > .tie-dot { opacity: 1; }
+.frame:not(.near) > .tie-dot, .plane:not([data-connects]) .tie-dot { display: none; }
+.frame.tie-to > .disc, .connecting > .frame.near:not(.tie-from):hover > .disc { outline: 2px solid var(--we-role-accent); outline-offset: 2px; }
+.frame.tie-from > .disc { outline: 2px dashed var(--we-role-accent); outline-offset: 2px; }
+.connecting > .frame.near { cursor: crosshair; }
+.over > .tie-ask { translate: -50% 0; margin: 0; }
+.tie-ask .sentence { margin: 0; line-height: 1.4; overflow-wrap: anywhere; }
+
 /* ---- a view that fills a level ---- */
 .rect { position: absolute; width: var(--w); height: var(--high); left: calc(var(--w) / -2); top: calc(var(--high) / -2); overflow: auto; contain: strict; scale: var(--size, 1); container-type: size; isolation: isolate; color: var(--we-role-text); font-family: var(--we-type-body-family, var(--we-font-family)); user-select: text; }
 .frame:not(.current) > .rect { pointer-events: none; overflow: hidden; clip-path: circle(calc(var(--d) / var(--size, 1) / 2)); opacity: 0; }
@@ -210,22 +238,20 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .missing { padding: 12px; border: 1px dashed var(--we-role-danger-text, #d66); border-radius: 8px; color: var(--dim); font-size: 13px; }
 
 /* ---- the chrome: always at the same places, over every view ---- */
-.bar { position: fixed; left: 0; right: 0; top: 0; height: var(--bar); z-index: 30; background: color-mix(in oklab, var(--surface) 92%, transparent); border-bottom: 1px solid var(--line); contain: layout style; }
+.bar { position: fixed; left: 0; right: 0; top: 0; height: var(--bar); z-index: 30; background: var(--surface); border-bottom: 1px solid var(--line); contain: layout style; }
 .horizon { position: fixed; left: 0; right: 0; top: var(--bar); z-index: 29; pointer-events: none; }
-.horizon i { display: block; height: 3px; background: var(--h); }
-.horizon[data-kind='private'] i { height: 7px; background: linear-gradient(var(--h) 0 2px, transparent 2px 5px, var(--h) 5px 7px); }
-.horizon[data-kind='read'] i { height: 2px; opacity: 0.8; }
-.horizon b { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; align-items: center; padding: 4px 11px; border-radius: 13px; background: var(--surface); border: 1px solid var(--h); font-size: 12px; font-weight: 600; }
+.horizon i { display: block; height: 2px; background: var(--h); opacity: 0.75; }
+.horizon b { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; align-items: center; padding: 4px 11px; border-radius: 13px; background: var(--surface); border: 1px solid var(--line); font-size: 12px; font-weight: 600; }
 .horizon[data-view] b { display: none; }
 .horizon svg { width: 15px; height: 15px; }
 .meter { position: fixed; left: 50%; bottom: 0; translate: -50% 0; z-index: 11; pointer-events: none; font: 11px/1.4 var(--mono); white-space: pre; padding: 3px 10px; border-radius: 8px 8px 0 0; background: var(--surface); color: var(--dim); }
 .saying { position: fixed; left: 50%; top: calc(var(--bar) + 14px); translate: -50% 0; z-index: 40; max-width: min(640px, calc(100vw - 24px)); padding: 8px 16px; border-radius: 16px; background: var(--we-role-text); color: var(--we-role-ground); font-weight: 600; font-size: 13px; }
 
-.rail { position: fixed; left: 12px; top: calc(var(--bar) + 58px); z-index: 22; width: 116px; display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 18px 18px 18px 6px; background: color-mix(in oklab, var(--surface) 94%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.rail { position: fixed; left: 12px; top: calc(var(--bar) + 58px); z-index: 22; width: 116px; display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 22px; background: color-mix(in oklab, var(--surface) 94%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .rail h4 { margin: 2px 8px 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
 .rail button { height: 32px; border: 0; border-radius: 10px; padding: 0 8px; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; color: var(--dim); background: none; text-align: left; cursor: pointer; white-space: nowrap; }
 .rail button:hover { background: var(--we-role-surface-raised); color: var(--we-role-text); }
-.rail button.on { background: var(--we-role-text); color: var(--we-role-ground); }
+.rail button.on { background: var(--we-role-accent-soft); color: var(--we-role-text); }
 .rail svg { width: 16px; height: 16px; flex: none; }
 .rail hr { border: 0; border-top: 1px solid var(--line); margin: 5px 2px; width: auto; }
 .rail .v { font-size: 11.5px; line-height: 1.35; color: var(--dim); padding: 0 8px 3px; }
@@ -262,7 +288,7 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 .tray .say svg { width: 18px; height: 18px; }
 
 /* ---- writing ---- */
-.edit { position: absolute; z-index: 5; display: grid; gap: 8px; width: 300px; left: -150px; top: 0; translate: 0 -50%; padding: 12px 14px; border-radius: 14px 14px 14px 5px; background: var(--surface); border: 1.5px solid var(--we-role-accent); box-shadow: var(--shadow); font-size: 14px; line-height: 1.35; text-align: left; color: var(--we-role-text); }
+.edit { position: absolute; z-index: 5; display: grid; gap: 8px; width: 300px; left: -150px; top: 0; translate: 0 -50%; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1.5px solid var(--we-role-accent); box-shadow: var(--shadow); font-size: 14px; line-height: 1.35; text-align: left; color: var(--we-role-text); }
 .frame.editing { z-index: 850 !important; }
 .edit .what { font-size: 12px; font-weight: 600; color: var(--dim); }
 .edit .note { font-size: 12px; color: var(--we-role-warning-text, var(--we-role-sun)); overflow-wrap: anywhere; }
@@ -324,7 +350,7 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 .grant { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13.5px; }
 
 /* ---- a call ---- */
-.call { position: fixed; left: 12px; bottom: 14px; z-index: 27; width: 380px; max-width: calc(100vw - 24px); max-height: calc(100vh - 120px); overflow-y: auto; border-radius: 20px 20px 20px 6px; border: 1px solid var(--line); background: var(--surface); color: var(--we-role-text); box-shadow: var(--shadow); }
+.call { position: fixed; left: 12px; bottom: 14px; z-index: 27; width: 380px; max-width: calc(100vw - 24px); max-height: calc(100vh - 120px); overflow-y: auto; border-radius: 22px; border: 1px solid var(--line); background: var(--surface); color: var(--we-role-text); box-shadow: var(--shadow); }
 .call .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
 .call figure { position: relative; margin: 0; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: var(--we-role-ground); box-shadow: 0 0 0 1px var(--line); }
 .call figure[data-speaks] { box-shadow: 0 0 0 3px var(--we-role-sun); }
@@ -378,7 +404,7 @@ html:not([data-home]) .ad4m > .open { display: none; }
 .ad4m h2, .ad4m p { margin: 0; }
 .ad4m p, .ad4m output { color: var(--dim); line-height: 1.45; overflow-wrap: anywhere; }
 .ad4m .ways { display: grid; gap: 10px; }
-.ad4m .ways button { display: grid; gap: 3px; text-align: left; padding: 12px 18px; border-radius: 16px 16px 16px 5px; }
+.ad4m .ways button { display: grid; gap: 3px; text-align: left; padding: 12px 18px; border-radius: 18px; }
 .ad4m .ways button[name='write'] { background: var(--we-role-accent); color: var(--we-role-on-accent); border-color: transparent; }
 .ad4m .ways span { font-size: 13px; font-weight: 500; }
 .ad4m .end { display: flex; justify-content: flex-end; gap: 8px; }
@@ -399,7 +425,7 @@ html:not([data-home]) .ad4m > .open { display: none; }
 .sheet nav button[aria-current] { background: var(--we-role-surface-raised); color: var(--we-role-text); }
 .sheet nav button span { font-weight: 500; }
 .sheet .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; align-items: start; }
-.sec { min-width: 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px 18px 18px 18px; }
+.sec { min-width: 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; }
 .grid > .sec { cursor: pointer; }
 .grid > .sec:hover { border-color: var(--we-role-border-strong); }
 .sec h2 { margin: 0 0 2px; font-size: 17px; line-height: 1.25; }
@@ -419,6 +445,7 @@ html:not([data-home]) .ad4m > .open { display: none; }
 .sheet .rows span.value { border-color: transparent; background: none; padding-right: 0; text-align: right; font-weight: 600; }
 .sheet .rows .writing { grid-template-columns: 1fr; }
 .sheet .link { padding: 0; margin: 0 0 14px; border: 0; background: none; font-weight: 600; font-size: 13px; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.sheet .link + .link { margin-left: 14px; }
 .sheet .find, .lines input[aria-label] { font: inherit; font-size: 14px; padding: 7px 12px; width: 260px; margin: 4px 0 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--we-role-ground); color: inherit; }
 .deeds { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
 .deeds:empty { display: none; }
@@ -440,7 +467,7 @@ html:not([data-home]) .ad4m > .open { display: none; }
 
 /* ---- a phone: the tray along the bottom, the panel as a sheet over the lower half ---- */
 @media (max-width: 699px) {
-  :root { --bar: 44px; }
+  :root { --bar: 52px; }
   .tray { bottom: 0; }
   .tray .kinds { width: 100%; max-width: none; border-radius: 18px 18px 0 0; border-width: 1px 0 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
   .tray .lab { display: none; }
@@ -450,6 +477,7 @@ html:not([data-home]) .ad4m > .open { display: none; }
   [data-dock] .tray { display: none; }
   [data-dock] :is(.saybar, .hello) { left: 50%; }
   .rail, .faces { display: none; }
+  .icon { --icon-size: 1.15em; }
   .saybar { max-width: calc(100vw - 16px); top: calc(var(--bar) + 44px); width: max-content; }
   .hello { top: auto; bottom: 76px; width: calc(100vw - 24px); flex-wrap: wrap; }
   .hello .say { flex: 1 1 200px; }

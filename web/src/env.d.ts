@@ -1,12 +1,17 @@
 /** As far as it is used here: the source is AD4M's own, `connect-lib` (see `scripts/setup.sh`). */
 declare module '@coasys/connect' {
   export class Ad4mConnect extends EventTarget {
-    constructor(options: { appId: string; authDomain: string; capabilities: object[]; appInfo?: { name?: string; description?: string } });
+    constructor(options: { appId: string; authDomain?: string; signer?: PopupSigner; capabilities: object[]; appInfo?: { name?: string; description?: string } });
     token: string;
     baseUrl: string;
     connect(): Promise<unknown>;
     renewNow(): Promise<void>;
     disconnect(): Promise<void>;
+  }
+  export interface SignInRequest { app: object; origin: string; capabilities: object[]; state: string; codeChallenge: string; signal: AbortSignal }
+  export class PopupSigner {
+    constructor(authDomain: string, appId: string);
+    connect(request: SignInRequest): Promise<{ executor: string; code: string; did: string }>;
   }
 }
 declare module '@we/tokens/css';
@@ -17,3 +22,5 @@ declare module '@we-src/dsInterop' { export function injectDSInteropStyles(): vo
 declare module '@we-src/functions' { export const catalogFunctions: Readonly<Record<string, unknown>> }
 declare module '@we/block-solid/styles';
 declare module '@we/tokens/css/fonts';
+declare module '@we-src/vad' { export const VAD: Record<string, number>; export const LEVEL_EVERY_FRAMES: number }
+declare module '@we-src/worklet' { export const WORKLET_NAME: string }

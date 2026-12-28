@@ -17,7 +17,7 @@ test('a space, a group, a record and a field all say what they are, in one form'
   const open = opens(space('hall'));
   const d = describe(open, '')!;
   assert.deepEqual([d.kind, d.whatFor.slice(0, 14), d.kept, d.guessed], ['NEIGHBOURHOOD', 'We get the roo', { by: 'group', what: 'A change of the rules needs three of us' }, false]);
-  assert.deepEqual(d.inside.map((i) => i.label), ['task', 'poll', 'person', 'message', 'call']);
+  assert.deepEqual(d.inside.map((i) => i.label), ['task', 'poll', 'person', 'message', 'call', 'connection']);
   const g = describe(open, 'Task')!;
   assert.deepEqual([g.kind, g.each!.kind, g.each!.fields.map((f) => `${f.name}:${f.type}`).join()], ['GROUP', 'RECORD', 'title:string,due:time,hours:number,who:ref,part_of:ref']);
   assert.deepEqual(describe(open, 't-roof')!.flows, g.each!.flows);

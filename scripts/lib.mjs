@@ -18,13 +18,22 @@ export function counter() {
   const ok = (what, yes, seen = '') => { console.log(`${yes ? 'ok  ' : 'FAIL'} ${what}${yes ? '' : `  saw: ${JSON.stringify(seen)?.slice(0, 600)}`}`); yes ? good++ : bad++; };
   return { ok, end: () => { console.log(bad ? `\n${bad} FAILED, ${good} passed` : `\nall ${good} passed`); process.exit(bad ? 1 : 0); } };
 }
+/** Choose a thing in the list of the node's page. Some stand on a page of their own: then the way is over its row, or back. */
+export async function choose(page, name) {
+  const row = (n) => page.locator(`.frame.current .sheet nav button[data-go$="|${n}"]`).first();
+  if (!(await row(name).count())) await row('').click(), await page.waitForTimeout(150);
+  if (!(await row(name).count())) await row('Host').click(), await page.waitForTimeout(150);
+  await row(name).click();
+}
 export const poll = async (f, ms = 6000) => { for (const t = Date.now(); Date.now() - t < ms; ) { if (await f()) return true; await new Promise((r) => setTimeout(r, 60)); } return false; };
 
 /** A page over `url`, as somebody sees it: `tap` presses a circle where it is on the screen. */
-export async function person(context, { url, token, query = '', shots, name = '', shut = false }) {
+export async function person(context, { url, token, query = '', shots, name = '', shut = false, lobby = false }) {
   const page = await context.newPage();
   // The talk is shut at first, as for everybody (`check-look.mjs`). Most checks are about somebody who has it open.
   if (!shut) await page.addInitScript(() => localStorage.getItem('dock') === null && localStorage.setItem('dock', 'talk'));
+  // Before a call one looks at oneself first (`check-around.mjs`). Most checks go in at once.
+  if (!lobby) await page.addInitScript(() => localStorage.setItem('call-check', 'no'));
   const errors = [];
   const wire = [];
   page.on('pageerror', (e) => errors.push(process.env.STACKS ? String(e.stack) : String(e)));

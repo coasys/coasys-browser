@@ -62,6 +62,19 @@ const placement = SHACLShape.fromJSON({
   destructor_actions: [{ action: 'removeLink', source: 'this', predicate: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', target: `${PLACEMENT}Placement` }],
 });
 
+const text = (name, path) => ({ path: PLACEMENT + path, name, datatype: `${XSD}string`, max_count: 1, writable: true, setter: [{ action: 'setSingleTarget', source: 'this', predicate: PLACEMENT + path, target: 'value' }] });
+const end = (name) => ({ path: `${PLACEMENT}relationship_${name}`, name, node_kind: 'IRI', relation_kind: 'hasOne', max_count: 1, adder: [{ action: 'addLink', source: 'this', predicate: `${PLACEMENT}relationship_${name}`, target: 'value' }], remover: [{ action: 'removeLink', source: 'this', predicate: `${PLACEMENT}relationship_${name}`, target: 'value' }] });
+/** We's own shape for a connection somebody drew (`packages/entities/src/manifest/Relationship.ts`), with all its fields. */
+const relationship = SHACLShape.fromJSON({
+  target_class: `${PLACEMENT}Relationship`,
+  properties: [
+    { path: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', name: 'flag', has_value: `${PLACEMENT}Relationship`, min_count: 1, max_count: 1 },
+    text('connection', 'connection'), text('relationshipTypeId', 'relationship_type_id'), text('label', 'title'), text('description', 'description'), text('sourceType', 'source_type'), text('targetType', 'target_type'), end('source'), end('target'),
+  ],
+  constructor_actions: [{ action: 'addLink', source: 'this', predicate: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', target: `${PLACEMENT}Relationship` }],
+  destructor_actions: [{ action: 'removeLink', source: 'this', predicate: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', target: `${PLACEMENT}Relationship` }],
+});
+
 async function make(tree, name, more = []) {
   const [root, dna] = [tree, all(tree, 'DNA')[0]];
   const ns = `${root.value}://`;
@@ -117,6 +130,9 @@ async function make(tree, name, more = []) {
 }
 const tree = (n) => read(readFileSync(new URL(`../trees/data/${n}.tree`, import.meta.url), 'utf8'));
 for (const n of ['notes', 'hall', 'shelf']) world.spaces[n] = await make(tree(n), `${one(tree(n), 'NAME')} (AD4M)`);
-world.spaces.canvas = await make(tree('hall'), 'Hall with a canvas', [placement]);
+// With We's shapes for places and connections, and without the hall's own one for these.
+const bare = (t) => ({ ...t, kids: t.kids.filter((g) => !(g.symbol === 'GROUP' && all(g, 'RECORD').length && all(shapeAt(t, one(g, 'OF')), 'CONNECTS').length)).map((k) => (k.symbol === 'DNA' ? { ...k, kids: k.kids.filter((s) => !all(s, 'CONNECTS').length) } : k)) });
+const shapeAt = (t, name) => all(all(t, 'DNA')[0], 'SHAPE').find((s) => one(s, 'NAME') === name);
+world.spaces.canvas = await make(bare(tree('hall')), 'Hall with a canvas', [placement, relationship]);
 writeFileSync(file, JSON.stringify(world), { mode: 0o600 });
 process.exit(0);

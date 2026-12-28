@@ -52,6 +52,9 @@ export class Presence {
     return this.known && (others ?? []);
   }
 
+  /** Whether I am there, on this device. */
+  mineAt = (place: string): boolean => this.mine.has(place);
+
   /** I am there, until `take`. Done when the others can know. */
   async put(place: string): Promise<void> {
     this.mine.add(place);

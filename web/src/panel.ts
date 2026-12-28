@@ -22,6 +22,12 @@ export function rows(fields: About['fields'], press: (id: string, box: HTMLEleme
     row.dataset.field = f.id;
     const value = f.write ? el('button', 'value', f.value || 'not set') : el('span', 'value', f.value || 'not set');
     if (!f.value) value.classList.add('none');
+    if (f.type === 'picture' && /^data:image\//i.test(f.value)) {
+      const img = el('img', 'pic');
+      img.src = f.value;
+      img.alt = f.label;
+      value.replaceChildren(img);
+    }
     if (value instanceof HTMLButtonElement) {
       value.type = 'button';
       value.title = 'Change it';

@@ -8,7 +8,13 @@
 import said from './description.json';
 
 export interface ActionMeta {
+  /** Whose guard says who may do it: the call itself, or the one that counts of several (`by`). */
   method: string;
+  /** It takes several calls: its name in `own.ts`. What it asks for then stands in `params`. */
+  by?: string;
+  params?: { name: string; type: string; label: string; whatFor?: string; optional?: boolean; many?: boolean; secret?: boolean; oneOf?: { value: string; label: string }[]; now?: string; /** Of a file: whether it is read or written, and what it is called then. */ file?: string }[];
+  /** Params that are always the same. */
+  fixed?: Record<string, unknown>;
   label: string;
   /** create | edit | delete | start, as in `/CAN`. */
   kind: string;
@@ -24,6 +30,14 @@ export interface ActionMeta {
   map?: { set: string; unset: string; hint: string };
   /** Its fields are those of the type of this one param. */
   nest?: string;
+  /** It wants the thing whole: what is not changed is sent as it is. */
+  whole?: boolean;
+  /** Fields that begin with what the thing has there. */
+  same?: string[];
+  /** Params the call takes as a list, and here one at a time. */
+  wrap?: string[];
+  /** The param that takes the address of the thing, where it is not called as the field is. */
+  idParam?: string;
   /** Fields that name one of another list of the node. */
   lists?: Record<string, string>;
   /** Only the browser's own pages may ask for it, never a view: why, in one word (`vocab.rs`, GUARD). */
@@ -36,13 +50,16 @@ export interface ActionMeta {
   refusals?: string;
 }
 /** A field as the node describes it. `hand` names the parts nobody could read from the executor. */
-export interface FieldMeta { type?: string; oneOf?: string[]; whatFor?: string; label?: string; restart?: boolean; machine?: boolean; secret?: boolean; section?: string; hand?: string[] }
+/** A setting that is a part of one the executor has whole is called by its way in it, `log_config.rust_executor`; `base` is what is around it when there is nothing. */
+export interface FieldMeta { base?: Record<string, unknown>;  type?: string; oneOf?: string[]; /** What its choices are called. */ words?: Record<string, string>; /** It stands in another field already. */ hide?: boolean; whatFor?: string; label?: string; restart?: boolean; machine?: boolean; secret?: boolean; section?: string; hand?: string[] }
 export interface NounMeta {
   label: string;
   /** One of them. */
   one_label?: string;
   whatFor: string;
   section: string;
+  /** It stands with others of this name on a page of their own, the first of them in front. */
+  page?: string;
   /** The core kind of one of them, when it is not a record. */
   core?: string;
   /** What the executor does not say about it. */
@@ -50,13 +67,22 @@ export interface NounMeta {
   fields?: Record<string, FieldMeta>;
   /** With the call that lists them: what it is asked for, and other calls whose answers are fields of the same thing. */
   params?: Record<string, unknown>;
-  also?: Record<string, string>;
+  also?: Record<string, string | { method: string; params: Record<string, unknown>; at?: string }>;
+  /** The field with the agents a thing belongs to: what is only of others is not in the list. */
+  owners?: string;
+  /** The answer is a word, or a list of words: they stand in this field. */
+  plain?: string;
+  /** The answer is a thing of another kind, or nothing: this of it stands in that field. */
+  pick?: { as: string; at: string };
   /** It is asked for when somebody looks, and not before. */
   lazy?: boolean;
   /** It is asked for again when somebody looks and it is older than this, in ms. */
   fresh?: number;
-  /** The call that lists them, or answers the one there is. */
+  /** The call that lists them, or answers the one there is. With `by` it is the one whose guard counts, and `own.ts` reads. */
   read: string;
+  by?: string;
+  /** Somebody waits for an answer: the browser says so wherever one is. */
+  urgent?: string;
   /** There is one, not a list. */
   one?: boolean;
   /** Where in the answer the fields are, and where it lists all there can be, each with who may write it. */
@@ -80,14 +106,25 @@ export const DNA = { shapes: 'perspective.shapes', register: 'perspective.regist
 export const RENAME = 'perspective.update';
 export const STEP = 'perspective.proposeFlowTransition';
 
+/** What makes a space with shapes in it, and what shares it. */
+export const MAKE = { space: 'perspective.create', shapes: 'perspective.registerShapes', links: 'perspective.addLinks', templates: 'runtime.linkLanguageTemplates', language: 'language.applyTemplate', share: 'neighbourhood.publish' };
+
 /** What a space can carry a call with, and the read that says so. A call is offered to who may make one. */
 export const CARRIES: Record<string, string> = { signals: 'neighbourhood.hasTelepresence', relay: 'sfu.servesAllMembers' };
 export const CALLS = 'sfu.callJoin';
 /** Who is in a shared space, and the online status of its agents, where it is written who is at which place. */
 export const PEOPLE = { members: 'neighbourhood.otherAgents', online: 'neighbourhood.onlineAgents', own: 'neighbourhood.ownOnlineStatus', set: 'neighbourhood.setOnlineStatus' };
+/** Writing down what somebody says: a model of this node, a stream to it, and the text that comes back. The sound goes by a request of its own. */
+export const SPEECH = { models: 'ai.models', preferred: 'ai.getDefaultModel', kind: 'TRANSCRIPTION', open: 'ai.transcriptionOpen', close: 'ai.transcriptionClose', text: 'transcription-text', sound: '/api/v1/ai/transcription/feed' };
+/** What a language model finds in what was said, and what people say to it. */
+export const FIND = { list: 'perspective.interpretationOverlays', keep: 'perspective.acceptInterpretation', skip: 'perspective.rejectInterpretation', start: 'perspective.addAutoProcessor', stop: 'perspective.removeAutoProcessor', mine: 'auto-processor-event', theirs: 'auto-processor-neighbourhood-state', kind: 'LLM' };
+/** Something for everybody who is in a space now, and the event it comes with. */
+export const AIR = { tell: 'neighbourhood.sendBroadcast', heard: 'signal' };
 
 /** The thing of the node that is a space: a new one is made in its group. */
 export const SPACES = 'Perspective';
+/** The thing of the node that says who one is. */
+export const SELF = 'Profile';
 
 export const NODE = said as unknown as { name: string; whatFor: string; keptBy: string; keptWhat: string; inside: Record<string, NounMeta> };
 export const NOUNS = NODE.inside;

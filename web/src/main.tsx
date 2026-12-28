@@ -497,7 +497,7 @@ const greet = (): void => {
   const been = JSON.parse(localStorage.getItem(KNOWN) ?? '[]') as string[];
   if (!it || been.includes(it.key)) return;
   localStorage.setItem(KNOWN, JSON.stringify([...been.slice(-200), it.key]));
-  hello.dataset.tint = document.documentElement.dataset.ground;
+  hello.dataset.tint = ground.tint;
   const got = el('button', '', 'Got it');
   got.type = 'button';
   got.onclick = () => (hello.hidden = true);

@@ -2,13 +2,13 @@
    colour. Places are orbs with a ring, things are cards, what can be pressed is a pill. Nothing is written smaller than 11 px:
    what has no room for words is a shape and a number. */
 :root { --bar: 60px; --ease: cubic-bezier(0.2, 0.7, 0.2, 1); --ground-tint: var(--we-role-sun); --line: var(--we-role-border); --dim: var(--we-role-text-muted); --surface: var(--we-role-surface); --shadow: var(--we-role-shadow); --mono: var(--we-font-mono, ui-monospace, monospace); }
-[data-tint='moss'], [data-ground='moss'] { --h: var(--we-role-place-moss); }
-[data-tint='gold'], [data-ground='gold'] { --h: var(--we-role-place-gold); }
-[data-tint='clay'], [data-ground='clay'] { --h: var(--we-role-place-clay); }
-[data-tint='water'], [data-ground='water'] { --h: var(--we-role-place-water); }
-[data-tint='lilac'], [data-ground='lilac'] { --h: var(--we-role-place-lilac); }
-[data-tint='rose'], [data-ground='rose'] { --h: var(--we-role-place-rose); }
-[data-ground='sun'] { --h: var(--we-role-sun); }
+[data-tint='moss'], :where([data-ground='moss']) { --h: var(--we-role-place-moss); }
+[data-tint='gold'], :where([data-ground='gold']) { --h: var(--we-role-place-gold); }
+[data-tint='clay'], :where([data-ground='clay']) { --h: var(--we-role-place-clay); }
+[data-tint='water'], :where([data-ground='water']) { --h: var(--we-role-place-water); }
+[data-tint='lilac'], :where([data-ground='lilac']) { --h: var(--we-role-place-lilac); }
+[data-tint='rose'], :where([data-ground='rose']) { --h: var(--we-role-place-rose); }
+:where([data-ground='sun']) { --h: var(--we-role-sun); }
 
 html, body, #app { height: 100%; margin: 0; overflow: hidden; }
 * { box-sizing: border-box; }
@@ -22,7 +22,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 #app { background: var(--we-role-haze), var(--we-role-ground); }
 .ground { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
 .ground::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, var(--we-role-contour) 1px, transparent 1.5px) 0 0 / 24px 24px; opacity: 0; transition: opacity 0.46s; }
-[data-in-space] .ground::after { opacity: 1; }
+[data-in-space].ground::after { opacity: 1; }
 .of-space { position: absolute; inset: 0; opacity: 0; transition: opacity 0.5s var(--ease); will-change: opacity; background:
   radial-gradient(circle at var(--gx) var(--gy), color-mix(in oklab, var(--h) 17%, transparent) 0 20vmax, color-mix(in oklab, var(--h) 10%, transparent) 20.1vmax 33vmax, color-mix(in oklab, var(--h) 5%, transparent) 33.1vmax 50vmax, transparent 50.1vmax),
   linear-gradient(color-mix(in oklab, var(--h) 12%, var(--we-role-ground)), color-mix(in oklab, var(--h) 5%, var(--we-role-ground))); }

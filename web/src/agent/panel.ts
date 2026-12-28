@@ -48,7 +48,7 @@ export class AgentPanel {
   private stopHearing?: () => void;
   private loading = 0;
 
-  constructor(private agents: (source: string) => Agents | undefined, private views: Views, private preview: Preview, private ways: { /** To where the node is given a model. */ setup(at: string): void; /** To connect once more. */ connect(): void }) {
+  constructor(private agents: (source: string) => Agents | undefined, private views: Views, private preview: Preview, private ways: { /** To where the node is given a model. */ setup(at: string): void; /** To connect once more. */ connect(): void; /** To the things of one kind. */ show(source: string, kind: string): void }) {
     this.input.rows = 2;
     this.input.placeholder = 'What should be here, and how should it look?';
     this.input.setAttribute('aria-label', 'Write to the agent');
@@ -195,11 +195,15 @@ export class AgentPanel {
   async say(text: string): Promise<void> {
     this.rounds = 0;
     this.preview.close();
+    // From the press on: another one meanwhile would send it twice.
+    this.busy = true;
+    this.show();
     try {
-      if (!(await this.ask())) return void ((this.input.value ||= text), this.begin());
+      if (!(await this.ask())) return void ((this.busy = false), (this.input.value ||= text), this.show(), this.begin());
       this.talk ??= await this.port.start(this.spot!.space, text);
       await this.send(message(text, this.here(), this.turns));
     } catch (e) {
+      this.busy = false;
       this.wrong = e instanceof Error ? e.message : String(e);
       if (!this.input.value) this.input.value = text;
       this.show();
@@ -299,6 +303,8 @@ export class AgentPanel {
     if (!last && !how) return [...out, el('p', 'check', used.includes(t.id) ? 'You put this in' : 'An earlier proposal')];
     if (how) {
       card.append(el('p', how.failed ? 'bad' : '', how.text === 'Done' ? 'It is in.' : how.text));
+      const kind = how.undo && !how.failed ? this.plans.get(t.id)?.views[0]?.it.fits[0] : undefined;
+      if (kind) card.append(this.button('Show it', () => this.ways.show(this.spot!.source, kind), true));
       if (how.undo) card.append(this.button('Undo all of it', () => { const f = how.undo!; this.end(t, { failed: false, text: 'Taking it back…' }); void f().then((text) => this.end(t, { failed: false, text })); }));
       // Nothing of it went in: it can be tried again.
       else if (how.failed) card.append(...this.buttons(t, this.planOf(t)));

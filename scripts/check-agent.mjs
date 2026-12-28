@@ -51,7 +51,10 @@ const count = (what) => page.evaluate(([x, k]) => window.browser.engine.open(x, 
 
 await w.go(`${s}|`);
 await page.evaluate(() => window.browser.open('agent'));
-ok('without a model on the node it is said, and how to get one', await poll(async () => /no language model yet/.test(await text('.agent')), 6000), await text('.agent'));
+ok('without a model on the node it is said in one sentence', await poll(async () => /needs a language model, and your node has none yet/.test(await text('.agent')), 6000), await text('.agent'));
+await page.locator('.agent button', { hasText: 'Set up the AI' }).click();
+ok('and a press leads to where one is set up', await poll(async () => /AI on this computer|local AI/i.test(await text('.frame.current .sheet main')), 8000), await text('.frame.current .sheet main'));
+await w.settle();
 const at = await rpc('ai.addEndpoint', { name: 'scripted', kind: 'OPEN_AI_COMPATIBLE', baseUrl: `http://127.0.0.1:${PORT}`, capabilities: ['chat'] });
 const one = await rpc('ai.addModel', { model: { name: 'scripted', modelType: 'LLM', endpointId: at.id ?? at, remoteModel: 'scripted', nativeTools: true } });
 await rpc('ai.setDefaultModel', { modelType: 'LLM', id: one.id ?? one });
@@ -71,6 +74,7 @@ ok('a preview stands beside it, with made-up things, before the kind is there', 
 await w.shot('1-proposal');
 await page.locator('.preview we-button', { hasText: 'Watered' }).first().click();
 await page.waitForTimeout(300);
+ok('it says what its button writes', /“Watered” sets water next to \d{4}-\d\d-\d\d/.test(await text('.preview .writes')), await text('.preview .writes'));
 ok('nothing in it asks or sends', !(await page.locator('dialog.trust').count()));
 await press('Put it in');
 const first = await yes();
@@ -112,6 +116,10 @@ ok('four calls of the model in all', asked === 4, asked);
 ok('and nothing of it can be put in', !(await page.locator('.agent .proposal button', { hasText: 'Put it in' }).count()));
 await w.shot('3-not-right');
 answers(world.spaces.empty.uuid);
+
+// What a button writes, also when that is nothing, and when it takes something away.
+const writes = await page.evaluate(([x, t]) => { const { preview } = window.browser; preview.show(x, t, undefined, []); const all = [...document.querySelectorAll('.preview .writes li')].map((e) => [e.textContent, e.className]); preview.close(); return all; }, [s, herbs.replace(/NAME waterNext, EXPR "[^"]*"/, 'NAME waterNext, VALUE null').replace('BODY\n', 'BODY\n    we:button ( ON ( EVENT click, DO ( SET_LOCAL ( NAME x, VALUE 1 ) ) ), TEXT "Only here" )\n')]);
+ok('a preview says when a button empties a field, and when it writes nothing', JSON.stringify(writes) === JSON.stringify([['“Only here” writes nothing', ''], ['“Watered” empties water next', 'empties']]), writes);
 
 // A kind that is there and has nothing in it: its picture is a text in the space, and the preview has one all the same.
 const seenPictures = await page.evaluate(([x, t]) => { const { preview } = window.browser; const shape = ['SHAPE', null, false, [['NAME', 'Herb', false, []], ...['name', 'photo', 'place'].map((f) => ['PROPERTY', null, false, [['NAME', f, false, []], ['TYPE', 'string', false, []]]])]]; preview.show(x, t, shape, []); const all = [...document.querySelectorAll('.preview we-image')].map((e) => String(e.src).slice(0, 14)); preview.close(); return all; }, [s, herbs]);

@@ -125,6 +125,7 @@ const preview = new Preview();
 /** The agent of the node, for the space a level is in. */
 const agent = new AgentPanel((source) => (carrier?.spaceOf(source) ? carrier.agents : undefined), world.brings, preview, {
   setup: (at) => { Sheet.wish = { source: split(world.node).source, name: at }; void plane.go([world.root, world.node]); },
+  show: (source, kind) => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(kind)}`)),
   connect: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(),
 });
 const spotOf = (id: string): Spot | undefined => {

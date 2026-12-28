@@ -812,7 +812,8 @@ export class Levels {
   private few(id: string, source: string, t: Tree): { records: string[]; kinds: string[] } | null | undefined {
     if (!this.path.includes(id) || !['PERSPECTIVE', 'NEIGHBOURHOOD'].includes(t[0]) || !this.speaks(source, '')) return undefined;
     // Who is in it is not what is in it.
-    const groups = t[3].filter((g) => g[0] === 'GROUP' && !(textOf(g, 'NAME') ?? '').endsWith(':'));
+    // A kind that somebody made a view for stays a place: that is where the view is.
+    const groups = t[3].filter((g) => g[0] === 'GROUP' && !(textOf(g, 'NAME') ?? '').endsWith(':') && !this.setting.brought?.(textOf(g, 'OF') ?? '', source));
     const counts = groups.map((g) => part(g, 'COUNT')?.[1]);
     if (!groups.length || part(t, 'PENDING') || counts.some((c) => typeof c !== 'number')) return undefined;
     const all = counts.reduce<number>((a, c) => a + Number(c), 0);

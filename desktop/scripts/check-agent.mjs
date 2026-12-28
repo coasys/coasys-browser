@@ -124,6 +124,10 @@ const cls = (await rpc(page, 'perspective.shapes', { uuid: space.uuid })).find((
 const rows = cls ? JSON.parse(await rpc(page, 'perspective.modelQuery', { uuid: space.uuid, class_name: cls, query_json: '{}' })).instances : [];
 ok('the node has the plant', rows.length === 1 && rows[0].name === 'Basil', rows);
 await page.waitForTimeout(800);
+ok('the plants are a place one can go into, though there is one only', await page.locator('.frame.near', { hasText: /plant/i }).count() > 0);
+await agent().locator('button', { hasText: 'Show it' }).click();
+ok('and a press shows them by the new view', await until(async () => /Basil[^]*Watered/.test(await page.locator('.frame.current .rect').innerText())), await page.locator('.frame.current').innerText().catch(String));
+await page.waitForTimeout(900);
 await shot('7-in');
 const [session] = await rpc(page, 'ai.sessionList');
 ok('its session may only read this one space', JSON.stringify(session.capabilities) === JSON.stringify([{ with: { domain: 'perspective', pointers: [space.uuid] }, can: ['READ'] }]), session.capabilities);

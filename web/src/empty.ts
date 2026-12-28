@@ -12,8 +12,11 @@ import { TITLES } from './names';
 import { el } from './panel';
 import { part, textOf } from './tree';
 
-/** The sets that stand in the empty place itself, in this order. The others are one press away. */
-export const AT_HAND = ['affairs', 'tasks', 'notes', 'decisions'];
+/** The sets whose tree says `AT_HAND` stand in the empty place itself, in that order. The others are one press away. */
+export const atHand = (sets: KindSet[]): KindSet[] => {
+  const place = (s: KindSet) => Number((s.bundle && part(s.bundle, 'AT_HAND')?.[1]) ?? 0);
+  return sets.filter((s) => place(s)).sort((a, b) => place(a) - place(b));
+};
 /** The place in the middle of the page: its source and its level on the plane. */
 export interface Place { source: string; level: string }
 export interface Around {
@@ -100,11 +103,9 @@ export class EmptyPlace {
     const why = el('output');
     why.setAttribute('role', 'status');
     const cards = el('div', 'cards');
-    for (const key of AT_HAND) {
-      const set = this.around.sets().find((s) => s.key === key && s.bundle);
-      if (!set) continue;
+    for (const set of atHand(this.around.sets())) {
       const card = this.button('card', '', () => void this.take(at, set, card, why));
-      card.dataset.bundle = key;
+      card.dataset.bundle = set.key;
       card.dataset.tint = tintOf(set.hue);
       const head = el('b', '', set.name);
       head.prepend(icon(set.icon));

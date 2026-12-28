@@ -85,14 +85,14 @@
 .dna.compact .dna-offers { grid-template-columns: minmax(0, 1fr); }
 /* An empty place says how to begin. */
 /* Under the name of the place, which stands in the middle of the map. The map is still dragged beside it. */
-.emptyplace { position: fixed; z-index: 20; left: 50%; top: calc(50% + 62px); translate: -50% 0; box-sizing: border-box; width: min(880px, calc(100vw - 24px)); max-height: calc(50% - 74px); overflow: auto; padding: 0 3px 3px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; color: var(--we-role-text); pointer-events: none; }
+.emptyplace { position: fixed; z-index: 20; left: calc(50% + (var(--west, 0px) - var(--east, 0px)) / 2); top: calc(50% + 62px); translate: -50% 0; box-sizing: border-box; width: min(880px, calc(100vw - var(--west, 0px) - var(--east, 0px) - 24px)); max-height: calc(50% - 74px); overflow: auto; padding: 0 3px 3px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; color: var(--we-role-text); pointer-events: none; }
 .emptyplace > * { flex: none; }
 .emptyplace button, .emptyplace .edit { pointer-events: auto; }
 .emptyplace[hidden] { display: none; }
 .emptyplace > b { font-size: 20px; }
 .emptyplace output:empty { display: none; }
 .emptyplace .yes { margin-top: 6px; min-height: 42px; padding: 0 22px; border-radius: 21px; }
-.emptyplace .cards { align-self: stretch; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
+.emptyplace .cards { align-self: stretch; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 6px; }
 .emptyplace .card { font: inherit; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; padding: 12px; text-align: left; cursor: pointer; color: var(--we-role-text); border: 1px solid var(--we-role-border, var(--line)); border-radius: 14px; background: var(--surface); }
 .emptyplace .card:hover { border-color: var(--h); background: color-mix(in oklab, var(--h) 10%, var(--surface)); }
 .emptyplace .card:disabled { opacity: 0.6; cursor: default; }

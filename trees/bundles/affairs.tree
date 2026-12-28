@@ -6,6 +6,7 @@ BUNDLE affairs
   ICON flag
   COLOUR 140
   ORDER 5
+  AT_HAND 1
   SHAPE
     NAME StateOfAffair
     ADDRESS "we://bundle/project-management/StateOfAffair"

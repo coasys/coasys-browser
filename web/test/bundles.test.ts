@@ -5,6 +5,8 @@ import { outcome } from '../src/can';
 import { bringing, flowChange, meansOf, shapeChange, type ShapeChange, notABundle, ofBundle } from '../src/dna';
 import { bundleDna } from '../src/ad4m/dna';
 import { shapeJson } from '../src/ad4m/kinds';
+import { setOf } from '../src/dna-map';
+import { atHand } from '../src/empty';
 import { MemorySpace } from '../src/memory';
 import { say } from '../src/trust';
 import { talkAt } from '../src/talk';
@@ -199,4 +201,8 @@ test('a note hangs on anything and is nothing that is said: it does not become t
   const s = place();
   s.act(deed('bring', bundles.get('notes')!));
   assert.equal(talkAt(s.open(''), []).lines.length, 0);
+});
+
+test('the sets say themselves which of them stand in the empty place', () => {
+  assert.deepEqual(atHand([...bundles.values()].map(setOf)).map((s) => s.key), ['affairs', 'tasks', 'notes', 'decisions']);
 });

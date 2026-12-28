@@ -201,6 +201,13 @@ const both2 = async (w, name) => {
   await w.settle();
 };
 await both2(mira, '7-cards');
+// With the outline beside the map the cards stay in the room that is left.
+await mira.page.evaluate(() => window.browser.open('outline'));
+await mira.settle();
+ok('beside the outline nothing of them lies under it', await mira.page.evaluate(() => { const west = document.querySelector('.west'); const r = west && !west.hidden ? west.getBoundingClientRect() : null; return Boolean(r) && [...document.querySelectorAll('.emptyplace .card, .emptyplace .more button')].every((c) => c.getBoundingClientRect().left >= r.right); }), await mira.page.evaluate(() => document.querySelector('.west')?.getBoundingClientRect().toJSON()));
+await mira.shot('7-cards-beside');
+await mira.page.evaluate(() => window.browser.open(''));
+await mira.settle();
 const phone = await open('phone', world.mira.url, world.mira.token, { viewport: { width: 390, height: 844 } });
 await phone.go(`${second.at.mira}|`);
 await poll(async () => (await cards(phone).count()) === 4, 20000);

@@ -4,6 +4,7 @@ BUNDLE notes
   ICON note
   COLOUR 90
   ORDER 2.5
+  AT_HAND 3
   SHAPE
     NAME Note
     ADDRESS "coasys://dna/notes/Note"
@@ -11,6 +12,6 @@ BUNDLE notes
     WHAT_FOR "Something worth keeping that is no task and no decision: a thought, a remark, a piece of knowledge"
     ICON note
     COLOUR 90
-    IS "https://coasys.org/sdna/talk#UnsaidShape"
+    IS "coasys://dna/notes/NoteShape"
     PROPERTY ( NAME text, TYPE string, REQUIRED, WHAT_FOR "what is worth keeping" )
     RELATION ( NAME on, WHAT_FOR "what it is about" )

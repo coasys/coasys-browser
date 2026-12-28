@@ -15,6 +15,8 @@ export interface Lens {
   open(source: string, address: string, ask?: Tree): Tree | null;
   person(source: string, did: string): string;
   idOf(source: string, address: string): string;
+  /** What hangs on things of this kind, of whatever kind it is. */
+  hangs?(source: string, d: Description): Rel[];
 }
 /** So many rows are asked for at once, and so many at most when a part of the question is worked out here. */
 export const PAGE = 60;
@@ -58,6 +60,25 @@ export function relsOf(d: Description): Rel[] {
 }
 /** The one that makes a tree of the kind itself. */
 export const treeRel = (d: Description): Rel | undefined => relsOf(d).find((r) => r.kind === d.name);
+
+/**
+ * What hangs on the things of a kind, and on that, by what the kinds themselves say. A kind that is followed by a field of its own
+ * (`FOLLOW ( REL Task.part_of )`) stands under what that field names, and the field says of which kind that is. So a thing of another
+ * kind stands under this one too. `is` gives a kind by its name, `all` are the names of those there are.
+ */
+export function hangsOn(d: Description, all: string[], is: (name: string) => Description | undefined): (Rel & { of: string })[] {
+  const out = relsOf(d).map((r) => ({ ...r, of: d.name }));
+  const reached = [d.name, ...out.map((r) => r.kind)];
+  for (let i = 0; i < reached.length; i++) for (const name of all) {
+    const k = is(name);
+    for (const r of k ? relsOf(k) : []) {
+      if (r.kind !== name || out.some((o) => o.kind === r.kind && o.field === r.field) || k!.fields.find((f) => f.name === r.field)?.of !== reached[i]) continue;
+      out.push({ ...r, of: reached[i]! });
+      if (!reached.includes(name)) reached.push(name);
+    }
+  }
+  return out;
+}
 
 // ---- values ----
 
@@ -162,7 +183,7 @@ export class Group implements Section {
   constructor(private lens: Lens, readonly source: string, readonly address: string, readonly label: string, readonly hue: number, readonly icon: string | undefined, readonly description: Description | undefined, readonly id?: string) {
     this.key = `${source}|${address}`;
     this.columns = description ? columnsOf(description) : [];
-    this.rels = description ? relsOf(description) : [];
+    this.rels = description ? (lens.hangs?.(source, description) ?? relsOf(description)) : [];
     // Those tied to one thing are not looked through for what hangs on them.
     this.tree = description && address === description.name ? treeRel(description) : undefined;
   }

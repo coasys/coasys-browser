@@ -137,9 +137,9 @@ export const AIR = { tell: 'neighbourhood.sendBroadcast', heard: 'signal' };
 
 /**
  * To share a space the node needs a link language of its own for it: made from a template it knows, then published, then
- * the space with it. So it is three calls, and may take a minute.
+ * the space with it. So it is three calls, and may take a minute. Before them it is asked which link server it uses.
  */
-export const SHARE = { templates: 'runtime.linkLanguageTemplates', language: 'language.applyTemplate', publish: 'neighbourhood.publish' };
+export const SHARE = { info: 'runtime.info', templates: 'runtime.linkLanguageTemplates', language: 'language.applyTemplate', publish: 'neighbourhood.publish' };
 /** The thing of the node that is a space: a new one is made in its group. */
 export const SPACES = 'Perspective';
 /** The thing of the node that says who one is. */

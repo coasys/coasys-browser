@@ -372,7 +372,10 @@ export class NodeSource implements PageSource {
     let url: string;
     try {
       const known = (await this.rpc.call(SHARE.templates)) as { address: string; possibleTemplateParams?: string[] | null }[];
-      const values: Record<string, string> = { uid: crypto.randomUUID(), UID: crypto.randomUUID(), name: `${of.name} links` };
+      // Without a link server there is no value for one, so a template that needs it does not fit.
+      const info = (await this.rpc.call(SHARE.info).catch(() => undefined)) as { universe?: { linkServer?: string | null } | null } | undefined;
+      const server = info?.universe?.linkServer?.trim().replace(/\/+$/, '');
+      const values: Record<string, string> = { uid: crypto.randomUUID(), UID: crypto.randomUUID(), name: `${of.name} links`, description: `The links of ${of.name}`, ...(server && /^https?:\/\/[^/]/i.test(server) ? { SERVER_URL: server } : {}) };
       const template = known.find((t) => (t.possibleTemplateParams ?? []).every((p) => p in values));
       if (!template) throw { code: 501, message: 'this node knows no language to share a space with' };
       const { address } = (await this.rpc.call(SHARE.language, { sourceLanguageHash: template.address, templateData: JSON.stringify(values) })) as { address: string };

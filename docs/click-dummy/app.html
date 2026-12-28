@@ -1,0 +1,923 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>The map of a space</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:'Bricolage Grotesque';src:url(data:font/woff2;base64,FONTB64) format('woff2');font-weight:300 800}
+:root{--bg:#171839;--panel:#1B1E45;--raised:#24285a;--line:rgba(255,255,255,.13);--text:#f3f1ff;--dim:#a8a8c8;--faint:#7c7da6;--green:#86e3b6;--lilac:#B48FD6;--flow:#f2a8ee}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.35 'Bricolage Grotesque',system-ui,sans-serif;overflow:hidden;user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}input{font:inherit;color:inherit}
+svg.ic{width:16px;height:16px;fill:currentColor;flex:none;vertical-align:-3px}
+.nav{position:absolute;left:0;right:0;top:0;height:52px;background:var(--panel);border-bottom:2px solid var(--lilac);display:flex;align-items:center;gap:10px;padding:0 14px;font-weight:600;font-size:14px;z-index:5;white-space:nowrap}
+.logo{width:30px;height:30px;border-radius:50%;border:2px solid var(--green);display:grid;place-items:center;color:var(--green);font-size:15px;flex:none}
+.crumb{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden}.crumb .s{color:var(--faint);flex:none}
+.crumb b{font-weight:600;overflow:hidden;text-overflow:ellipsis;cursor:pointer;flex:0 1 auto;min-width:30px}.crumb b.in{color:var(--green)}.crumb b.fix{flex:none}
+.pill{border:1px solid var(--line);border-radius:999px;padding:6px 13px;display:inline-flex;gap:7px;align-items:center;font-weight:600;font-size:13px;flex:none}
+.pill.on{background:#2f5648;border-color:transparent}.pill:hover{border-color:var(--lilac)}
+.grow{flex:1}
+.faces{display:inline-flex;flex:none}.face{width:26px;height:26px;border-radius:50%;display:inline-grid;place-items:center;font-size:11px;font-weight:700;color:#171839;border:2px solid var(--panel);margin-left:-7px;flex:none}
+.faces .more{font-size:11px;color:var(--dim);margin-left:5px;align-self:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;background:rgba(27,30,69,.92);padding:2px;flex:none}
+.seg button{font-weight:600;padding:4px 8px;border-radius:999px;color:var(--dim);display:inline-flex;gap:6px;align-items:center}.seg button.on{background:#2f5648;color:var(--text)}
+.seg button.soon{opacity:.55}
+#stage{position:absolute;left:0;right:0;top:52px;bottom:0;background:radial-gradient(1200px 500px at 85% -10%,#2a2456 0,transparent 60%),radial-gradient(rgba(255,255,255,.05) 1px,transparent 1.2px) 0 0/24px 24px}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.sub{position:absolute;left:10px;right:10px;top:8px;display:flex;align-items:center;gap:6px;font-size:12px;z-index:2;pointer-events:none;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+.sub>*{pointer-events:auto}
+.lab{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:700;margin-left:4px;flex:none}
+kbd{font:inherit;font-size:11px;border:1px solid var(--line);border-radius:5px;padding:0 5px;color:var(--dim)}
+.foot{position:absolute;left:12px;bottom:10px;right:12px;display:flex;gap:8px;align-items:flex-end;z-index:2;pointer-events:none;font-size:12px}
+.foot>*{pointer-events:auto}
+.legend{border:1px solid var(--line);background:rgba(27,30,69,.94);border-radius:14px;padding:7px 12px;display:flex;gap:6px 11px;align-items:center;font-weight:600;flex-wrap:wrap;max-width:calc(100% - 190px)}
+.legend i{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:-1px}
+.legend i.o{background:none!important;border:2px solid}
+.legend span.e{white-space:nowrap;cursor:default;border-radius:8px;padding:1px 3px}.legend span.e:hover{background:rgba(255,255,255,.08)}
+.legend em{font-style:normal;color:var(--dim);font-weight:500}
+.legend .bar{width:1px;height:16px;background:var(--line)}
+.legend .say{color:var(--dim);font-weight:500;white-space:nowrap}
+.legend button.f{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-weight:600;white-space:nowrap}.legend button.f:hover{border-color:var(--flow)}.legend button.f.on{background:#4a2f55;border-color:var(--flow)}
+.callw{margin-left:auto;border:1px solid rgba(134,227,182,.5);background:rgba(27,30,69,.94);border-radius:14px;padding:6px 12px 6px 14px;display:flex;gap:9px;align-items:center;font-weight:600;white-space:nowrap}
+.callw .face{border-color:var(--green);margin-left:-6px}.callw small{display:block;color:var(--dim);font-weight:500;font-size:11px}
+.cap{position:absolute;left:50%;transform:translateX(-50%);bottom:70px;z-index:6;font-size:15px;font-weight:600;background:rgba(36,40,90,.98);border:1px solid var(--lilac);border-radius:999px;padding:9px 20px;white-space:nowrap;pointer-events:none;display:none}
+.pane{position:absolute;z-index:4;background:rgba(27,30,69,.97);border:1px solid var(--line);border-radius:16px;display:none;flex-direction:column;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.pane.open{display:flex}
+#outline{left:12px;top:44px;width:320px;max-height:calc(100% - 120px)}
+#dna{left:12px;top:44px;width:430px;max-height:calc(100% - 120px)}
+#side{right:12px;top:44px;width:340px;bottom:64px}
+.ph{display:flex;align-items:center;gap:8px;padding:10px 12px 8px;font-weight:700}.ph .x{margin-left:auto;color:var(--dim);padding:2px 6px;border-radius:6px}.ph .x:hover{background:rgba(255,255,255,.1)}
+.tabs{display:inline-flex;gap:2px;background:rgba(0,0,0,.22);border-radius:999px;padding:2px}.tabs button{padding:4px 12px;border-radius:999px;color:var(--dim);font-weight:600}.tabs button.on{background:var(--raised);color:var(--text)}
+.find{margin:0 12px 8px;background:#12132e;border:2px solid var(--green);border-radius:10px;padding:8px 10px;outline:0}
+.scroll{overflow:auto;padding:0 6px 10px;flex:1;scrollbar-width:thin;scrollbar-color:#3a3d75 transparent}
+.row{display:flex;align-items:center;gap:7px;padding:5px 6px;border-radius:8px;font-weight:600;cursor:pointer;white-space:nowrap}
+.row:hover{background:rgba(255,255,255,.09)}.row.in{color:var(--green)}.row .tw{width:16px;text-align:center;color:var(--dim);flex:none}.row .t{overflow:hidden;text-overflow:ellipsis;flex:1}.row .c{color:var(--faint);font-weight:500;font-size:11px}
+.row .d{width:9px;height:9px;border-radius:50%;flex:none}.row .path{color:var(--faint);font-weight:500;font-size:11px;overflow:hidden;text-overflow:ellipsis;max-width:110px}
+.body{padding:0 14px 12px;overflow:auto;flex:1;scrollbar-width:thin;scrollbar-color:#3a3d75 transparent}
+.kl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;display:flex;gap:6px;align-items:center}
+.stt{border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--text)}
+h2{font-size:19px;line-height:1.25;margin:8px 0 4px;font-weight:700}.wf{color:var(--dim);margin-bottom:10px}
+.fl{margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:12px}.fl .n{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--flow);font-weight:700}
+.steps{display:flex;flex-wrap:wrap;gap:4px 6px;margin:7px 0}.steps span{padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--dim);font-weight:600;font-size:12px}.steps span.was{color:var(--text)}.steps span.now{background:#4a2f55;border-color:var(--flow);color:var(--text)}
+.fd{border-top:1px solid var(--line);padding:8px 0}.fd small{color:var(--dim);display:block}.fd b{font-weight:600;overflow-wrap:anywhere}
+.lk{display:inline-flex;gap:5px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:2px 9px;margin:3px 4px 0 0;font-weight:600;cursor:pointer;max-width:100%}.lk:hover{border-color:var(--green)}.lk span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.room{margin-top:10px;border:1px dashed var(--line);border-radius:12px;padding:9px 10px;color:var(--dim)}
+.msg{background:var(--raised);border-radius:12px;padding:8px 10px;margin:8px 0}.msg .h{display:flex;gap:7px;align-items:center;font-size:11px;color:var(--dim)}.msg .h b{color:var(--green);font-size:12px}
+.msg .face{width:20px;height:20px;font-size:10px;margin:0;border:0}.msg p{margin:4px 0 0;font-size:14px;user-select:text}.msg.hot{outline:2px solid var(--lilac)}
+.write{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}.write input{flex:1;background:#12132e;border:1px solid var(--line);border-radius:10px;padding:8px 10px;outline:0;min-width:0}.write button{width:34px;height:34px;border-radius:50%;background:#2f5648;font-weight:700}
+.q{padding:8px 0;border-top:1px solid var(--line)}.q small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--green);font-weight:700;display:block}.q b{font-weight:600}.q em{font-style:normal;color:var(--dim);display:block}
+.q.miss small{color:#ffb46b}
+#tip{position:absolute;z-index:7;pointer-events:none;background:rgba(36,40,90,.98);border:1px solid var(--line);border-radius:12px;padding:8px 11px;max-width:300px;display:none;font-weight:600}
+#tip small{display:block;font-size:11px;letter-spacing:.07em;text-transform:uppercase;font-weight:700}#tip em{display:block;font-style:normal;color:var(--dim);font-weight:500}
+.menu{position:absolute;z-index:8;top:46px;left:70px;background:rgba(27,30,69,.99);border:1px solid var(--line);border-radius:14px;padding:6px;display:none;min-width:290px;box-shadow:0 12px 40px rgba(0,0,0,.4)}.menu.open{display:block}
+.menu .row small{color:var(--dim);font-weight:500;display:block;white-space:normal}.menu .row{align-items:flex-start;white-space:normal}
+.seg.views button svg{opacity:.8}
+#vw{position:absolute;z-index:3;display:none;flex-direction:column;gap:8px}
+.vhead{display:flex;align-items:baseline;gap:12px;flex:none}.vhead .k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--green)}.vhead b{font-size:17px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vhead .by{margin-left:auto;color:var(--dim);white-space:nowrap}.vhead .by b{font-size:13px;color:var(--text)}
+.vcols{display:flex;gap:10px;flex:1;min-height:0}.vcol{flex:1;min-width:0;background:rgba(18,19,46,.82);border:1px solid var(--line);border-radius:14px;padding:9px;display:flex;flex-direction:column}.vcol.over{border-color:var(--flow)}
+.vcol .ch{display:flex;align-items:center;gap:7px;font-weight:700}.vcol .ch i{width:10px;height:10px;border-radius:50%;flex:none}.vcol .ch b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vcol .ch em{margin-left:auto;font-style:normal;color:var(--dim);font-weight:600}
+.vcol .cs{color:var(--dim);font-size:11.5px;min-height:17px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin:1px 0 6px}.vcol .cards{overflow:auto;flex:1;scrollbar-width:thin;scrollbar-color:#3a3d75 transparent}
+.vcol .none{border:1px dashed var(--line);border-radius:10px;padding:10px;text-align:center;color:var(--faint)}
+.vcard{background:var(--raised);border:1px solid var(--line);border-left:4px solid;border-radius:10px;padding:7px 9px;margin-bottom:7px;cursor:grab;position:relative;touch-action:none}.vcard b{font-weight:600;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.vcard small{color:var(--dim);display:block;margin-top:2px}
+.vcard.drag{box-shadow:0 10px 30px rgba(0,0,0,.5);cursor:grabbing}.vcard .ask{display:block;color:#fbd46b;font-weight:600;font-size:12px;margin-top:3px}.vcard .held{display:block;color:#ffb46b;font-weight:600;font-size:12px;margin-top:3px}
+.vlist{flex:1;overflow:auto;background:rgba(18,19,46,.82);border:1px solid var(--line);border-radius:14px;padding:6px;scrollbar-width:thin;scrollbar-color:#3a3d75 transparent}
+.vrow{display:grid;grid-template-columns:14px minmax(0,3fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr) 70px;gap:10px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer}.vrow:hover{background:rgba(255,255,255,.08)}.vrow i{width:9px;height:9px;border-radius:50%}.vrow b{font-weight:600}.vrow>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vrow span{color:var(--dim)}
+.vown{flex:1;min-height:0;overflow:auto}
+.vfrom{display:flex;gap:7px;align-items:center;color:var(--dim);font-size:12px;flex:none}.vfrom i{width:8px;height:8px;border-radius:50%;flex:none}
+#vmenu{position:absolute;z-index:9;top:46px;right:12px;width:400px;background:rgba(27,30,69,.99);border:1px solid var(--lilac);border-radius:14px;padding:10px;display:none;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+#vmenu small{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:700;margin:6px 6px 4px}#vmenu em{display:block;font-style:normal;color:var(--faint);font-size:11.5px;margin:8px 6px 2px}
+.mi{display:grid;grid-template-columns:16px 96px 1fr;gap:6px;padding:6px;border-radius:8px;cursor:pointer;align-items:baseline}.mi:hover{background:rgba(255,255,255,.08)}.mi span{color:var(--dim);font-size:12px}.mi.off{opacity:.5;cursor:default}.mi.off:hover{background:none}.mi .ck{color:var(--green)}
+#ask{position:absolute;z-index:10;left:50%;top:38%;transform:translate(-50%,-50%);width:440px;max-width:calc(100% - 24px);background:#1f2350;border:1px solid var(--lilac);border-radius:16px;padding:16px 18px;display:none;box-shadow:0 20px 60px rgba(0,0,0,.55)}
+#ask small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--green);font-weight:700}#ask h3{font-size:16px;font-weight:600;margin:8px 0;line-height:1.35}#ask h3 b{background:rgba(255,255,255,.1);border-radius:5px;padding:0 3px}#ask p{color:var(--dim);margin:6px 0}
+#ask .bt{display:flex;gap:8px;margin-top:12px}#ask button{border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-weight:600}#ask button.go{background:#2f5648;border-color:transparent}
+#toast{position:absolute;z-index:10;left:50%;transform:translateX(-50%);bottom:74px;background:rgba(36,40,90,.98);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-weight:600;display:none;white-space:nowrap}#toast u{color:var(--green);cursor:pointer;margin-left:6px}
+.vsw{display:inline-flex;gap:2px;background:rgba(0,0,0,.22);border-radius:999px;padding:2px;margin-bottom:8px}.vsw button{padding:3px 11px;border-radius:999px;color:var(--dim);font-weight:600}.vsw button.on{background:var(--raised);color:var(--text)}
+#callbar{position:absolute;left:12px;right:12px;bottom:56px;z-index:4;display:none;align-items:center;gap:8px;border:1px solid rgba(134,227,182,.5);background:rgba(27,30,69,.96);border-radius:14px;padding:6px 10px;font-size:12px;white-space:nowrap}
+#callbar .rec{width:9px;height:9px;border-radius:50%;background:#ff7d8f;flex:none}#callbar button{border:1px solid var(--line);border-radius:999px;min-width:28px;height:28px;padding:0 8px;font-weight:600;display:inline-flex;align-items:center;gap:5px;justify-content:center;flex:none}#callbar button:hover{border-color:var(--green)}
+#callbar .ck{color:var(--dim);font-variant-numeric:tabular-nums;flex:none}#callbar .tl{position:relative;flex:0 0 170px;height:6px;border-radius:3px;background:#34386d;cursor:pointer}#callbar .tl i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#ffd9a0}#callbar .tl u{position:absolute;top:-4px;width:2px;height:14px;background:#ffd9a0;opacity:.8}
+#callbar .ln{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:13px}#callbar .ln em{font-style:normal;color:var(--dim)}#callbar .cnt{color:var(--dim);flex:none}#callbar .cnt b{color:#ffd9a0}#callbar .face{margin-left:-4px;border-color:var(--green)}
+#cards{position:absolute;inset:0;z-index:3;pointer-events:none}.ccard{position:absolute;pointer-events:auto;background:rgba(27,30,69,.97);border:1.3px dashed #ffd9a0;border-radius:14px;padding:9px 11px;box-shadow:0 8px 28px rgba(0,0,0,.35)}
+.ccard small{display:block;font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;font-weight:700;color:#ffd9a0}.ccard small span{color:var(--dim);text-transform:none;letter-spacing:0;font-weight:500;font-size:11.5px}.ccard p{margin:5px 0 4px;font-size:14px;font-weight:600;line-height:1.3}.ccard.round p{font-size:17px}
+.ccard em{display:block;font-style:normal;color:var(--dim);font-size:11.5px;margin:3px 0}.ccard .bt{display:flex;gap:6px;align-items:center;margin-top:7px;flex-wrap:wrap}.ccard button{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-weight:600}.ccard button.go{background:#2f5648;border-color:transparent}.ccard u{margin-left:auto;text-decoration:none;color:#ffd9a0;font-size:11.5px;cursor:pointer;white-space:nowrap}
+.ccard .ed{width:100%;background:#12132e;border:1px solid var(--green);border-radius:8px;padding:6px 8px;margin:5px 0;outline:0;font-weight:600}
+.cwin{display:flex;gap:10px;margin-bottom:10px;color:var(--dim)}.cwin .pic{flex:0 0 120px;height:84px;border-radius:12px;background:#2b315f;position:relative;overflow:hidden}.cwin .pic i{position:absolute;left:50%;top:18px;width:26px;height:26px;margin-left:-13px;border-radius:50%;background:var(--c)}.cwin .pic b{position:absolute;left:50%;top:50px;width:62px;height:60px;margin-left:-31px;border-radius:50%;background:var(--c)}.cwin .pic span{position:absolute;left:7px;bottom:5px;font-size:11px;font-weight:600;color:var(--text);background:rgba(23,24,57,.7);border-radius:6px;padding:0 5px}
+.said{margin-top:8px}.said span{color:var(--faint);font-size:11px}.said p{margin:1px 0 2px;user-select:text}
+@media (max-width:700px){
+ .nav{gap:6px;padding:0 8px}.nav .views,.nav .faces,.nav .pill span,.crumb .far{display:none}.pill{padding:6px 9px}
+ .legend{max-width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;font-size:12px}.legend>*{flex:none}
+ .foot{flex-direction:column-reverse;align-items:stretch}.callw{margin-left:0;align-self:flex-end}
+ #side{left:0;right:0;top:auto;bottom:0;width:auto;height:54%;border-radius:16px 16px 0 0}#outline,#dna{left:6px;right:6px;width:auto}
+ .menu{left:8px;right:8px}
+}
+.hist{display:inline-flex;gap:3px;margin-right:2px}.hist button{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);color:var(--text);font-size:15px;line-height:1;display:grid;place-items:center}.hist button:disabled{opacity:.32;cursor:default}.hist button:not(:disabled):hover{background:var(--raised)}
+#vsw{position:absolute;z-index:6;display:none;align-items:center;white-space:nowrap;font-size:12px;background:rgba(27,30,69,.96)}#vsw button{display:inline-flex;gap:5px;align-items:center;font-weight:600;padding:4px 11px;border-radius:999px;color:var(--dim)}#vsw button.on{background:#2f5648;color:var(--text)}#vsw button.more{padding:4px 7px}#vsw em{font-style:normal;color:var(--faint);padding:0 10px 0 6px;font-size:11.5px}
+#flyers{position:absolute;inset:0;z-index:9;pointer-events:none;overflow:hidden}.flyc{position:absolute;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.25)}.flyc b{position:absolute;inset:0;background:#252c5e;border-left:4px solid var(--c);padding:8px 10px;font-weight:600;font-size:12.5px;line-height:1.3;color:var(--text)}
+.ccard.drag{box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:.92;z-index:20}.ccard{touch-action:none}
+</style></head><body>
+<div class="nav"><span class="logo">✳</span><span class="hist"><button id="hb" title="Back (Alt + Left)" disabled>←</button><button id="hf" title="Forward (Alt + Right)" disabled>→</button></span><div class="crumb" id="crumb"></div><button class="pill" id="bdna"></button><span class="grow"></span>
+ <span class="faces" id="people"></span>
+ <span class="seg views" id="views"></span>
+ <button class="pill" id="bchat"></button></div>
+<div class="menu" id="spaces"></div>
+<div id="stage"><canvas id="c"></canvas>
+<div class="sub">
+ <span class="lab">Show</span><span class="seg" id="modes"><button data-m="stands">How it stands</button><button data-m="changed">What changed since yesterday</button><button data-m="who">Who works here</button></span>
+ <span class="lab">Height</span><span class="seg" id="heights"></span>
+ <span class="lab">Map by</span><span class="seg" id="mapby"></span>
+</div>
+<div class="pane" id="outline"></div><div class="pane" id="dna"></div><div class="pane" id="side"></div>
+<div id="cards"></div><div id="callbar"></div><div id="vw"></div><div id="vsw" class="seg"></div><div id="flyers"></div><div id="vmenu"></div><div id="ask"></div><div id="toast"></div>
+<div class="cap" id="cap"></div><div id="tip"></div>
+<div class="foot"><div class="legend" id="legend"></div><div class="callw" id="callw"></div></div>
+</div>
+<script>
+'use strict';
+const SPACES=/*SPACES*/[], ICONS=/*ICONS*/{};
+const Q=new URLSearchParams(location.search), FILM=Q.has('film');
+const TAU=Math.PI*2, GA=2.399963229728653, BG='#171839', TILT=56*Math.PI/180;
+const FLOW='#f2a8ee', WARN='#ffb46b', GREEN='#86e3b6', LILAC='#B48FD6', DIM='#a8a8c8', FAINT='#7c7da6', TEXT='#f3f1ff';
+const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ic=n=>ICONS[n]?`<svg class="ic" viewBox="0 0 256 256">${ICONS[n].map(d=>`<path d="${d}"/>`).join('')}</svg>`:'';
+const P2={};const icPath=n=>P2[n]||(P2[n]=ICONS[n]?ICONS[n].map(d=>new Path2D(d)):null);
+const hsl=(h,s,l)=>`hsl(${h} ${s}% ${l}%)`;
+function mix(a,b,t){const p=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)),A=p(a),B=p(b);return'#'+A.map((v,i)=>Math.round(lerp(v,B[i],t)).toString(16).padStart(2,'0')).join('')}
+
+/* ---------- 1. a tree as text: symbols, values, references, children. Nothing else is known ---------- */
+function lex(s){const out=[];let i=0;while(i<s.length){const c=s[i];if(c===' '){i++;continue}
+  if(c==='('||c===')'||c===','){out.push({t:c});i++;continue}
+  if(c==='"'){let j=i+1,v='';while(j<s.length&&s[j]!=='"'){if(s[j]==='\\')j++;v+=s[j];j++}out.push({t:'s',v});i=j+1;continue}
+  if(c==='<'){const j=s.indexOf('>',i);out.push({t:'r',v:s.slice(i+1,j)});i=j+1;continue}
+  let j=i;while(j<s.length&&!' (),'.includes(s[j]))j++;const w=s.slice(i,j);out.push({t:'w',v:/^-?\d+(\.\d+)?$/.test(w)?+w:w});i=j}
+  return out}
+function parseTree(text){const roots=[],st=[];
+  for(const raw of text.split('\n')){const line=raw.trim();if(!line||line[0]==='#')continue;const ind=raw.length-raw.trimStart().length,tk=lex(line);let p=0;
+    const item=()=>{const sym=tk[p++].v;let val=null,ref=false;const kids=[];
+      if(p<tk.length&&'swr'.includes(tk[p].t)){val=tk[p].v;ref=tk[p].t==='r';p++}
+      if(p<tk.length&&tk[p].t==='('){p++;while(p<tk.length&&tk[p].t!==')'){if(tk[p].t===','){p++;continue}kids.push(item())}p++}
+      return[String(sym),val,ref,kids]};
+    const node=item();while(st.length&&st[st.length-1].ind>=ind)st.pop();(st.length?st[st.length-1].node[3]:roots).push(node);st.push({ind,node})}
+  return roots}
+const part=(t,s)=>t[3].find(c=>c[0]===s), all=(t,s)=>t[3].filter(c=>c[0]===s);
+const text=(t,s)=>{const v=part(t,s)?.[1];return v===undefined||v===null?'':String(v)}, num=(t,s)=>{const v=part(t,s)?.[1];return typeof v==='number'?v:undefined};
+const words=s=>String(s).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[_-]+/g,' ').toLowerCase();
+const cap1=s=>s.charAt(0).toUpperCase()+s.slice(1);
+
+/* ---------- 2. what a space says of itself: kinds, flows, things, who, when ---------- */
+const WHOC=['#7aa2ff','#ff9d8a','#86e3b6','#B48FD6','#c9d36a','#7fd0e0'], OTHERS='#6f7096';
+const CL={zero:'#6a6c99',yes:'#fbd46b',held:'#e0718f',full:'#86e3b6',none:'#454879'}, CLN={zero:'not begun',way:'on the way',yes:'waits for a yes',held:'can not go on',full:'complete',none:'no flow'};
+const ramp=v=>v<=0?CL.zero:v>=1?CL.full:mix('#6f84ee','#8fe3ea',v);
+const CH={fresh:'#86e3b6',moved:'#f3f1ff',edited:'#7aa2ff',talked:'#B48FD6',same:'#3b3d6b'}, CHN={fresh:'new',moved:'moved a step',edited:'edited',talked:'talked about',same:'no change'};
+function readSpace(src){
+  const t=parseTree(src.text)[0];
+  const S={key:src.key,name:text(t,'NAME')||String(t[1]),whatFor:text(t,'WHAT_FOR')||text(t,'HINT'),me:text(t,'ME'),members:new Map(),kinds:new Map(),flows:new Map(),recs:new Map(),msgs:[],here:[],edges:[],declared:false,log:0,views:[],more:src.more||{},call:src.call||null};
+  for(const m of all(t,'MEMBER'))S.members.set(String(m[1]),{did:String(m[1]),name:text(m,'NAME'),made:0});
+  const kindOf=(name,g)=>{let k=S.kinds.get(name);if(!k){k={name,label:words(name),whatFor:'',icon:g?text(g,'ICON'):'',hue:undefined,props:[],rels:[],follow:'',sizeBy:'',talk:false,call:false,connects:null,guessed:true,recs:[]};S.kinds.set(name,k)}return k};
+  const dna=part(t,'DNA');S.declared=!!dna;
+  if(dna){for(const s of all(dna,'SHAPE')){const k=kindOf(text(s,'NAME'));k.guessed=false;k.label=text(s,'LABEL')||words(k.name);k.whatFor=text(s,'WHAT_FOR');k.icon=text(s,'ICON');k.hue=num(s,'COLOUR');
+      for(const v of all(s,'VIEW'))S.views.push({name:text(v,'NAME'),from:text(v,'FROM'),on:text(v,'ON')||'thing',whatFor:text(v,'WHAT_FOR'),kind:k.name,text:(src.views||{})[text(v,'TEXT')]||''});
+      const is=text(s,'IS');k.talk=/talk#Message/.test(is);k.call=/talk#Call/.test(is);
+      for(const p of all(s,'PROPERTY'))k.props.push({name:text(p,'NAME'),type:text(p,'TYPE')||'string',label:text(p,'LABEL')||words(text(p,'NAME')),need:!!part(p,'REQUIRED'),unit:text(p,'UNIT')});
+      for(const r of all(s,'RELATION'))k.rels.push({name:text(r,'NAME'),to:text(r,'SHAPE'),many:!!part(r,'MANY'),label:text(r,'LABEL')||words(text(r,'NAME'))});
+      const a=part(s,'ARRANGE');if(a){const f=part(a,'FOLLOW');if(f)k.follow=text(f,'REL').split('.').pop();const z=part(a,'SIZE');if(z&&text(z,'BY')!=='count')k.sizeBy=text(z,'BY')}
+      const c=part(s,'CONNECTS');if(c)k.connects={from:text(c,'FROM'),to:text(c,'TO'),words:text(c,'WORDS')}}
+    for(const f of all(dna,'FLOW')){const fl={name:text(f,'NAME'),of:text(f,'FOR'),whatFor:text(f,'WHAT_FOR'),states:all(f,'STATE').map(s=>({name:text(s,'NAME'),whatFor:text(s,'WHAT_FOR'),value:num(s,'VALUE'),hue:num(s,'COLOUR')})),
+        steps:[...all(f,'TRANSITION'),...all(f,'STEP')].map(s=>({name:text(s,'NAME'),from:text(s,'FROM'),to:text(s,'TO'),needs:num(s,'NEEDS')||1}))};
+      // A state has a value from 0 to 1. Where the DNA does not give it: how many steps from the first state, of the longest way.
+      const d=new Map([[fl.states[0]?.name,0]]);for(let go=true;go;){go=false;for(const s of fl.steps)if(d.has(s.from)&&!d.has(s.to)){d.set(s.to,d.get(s.from)+1);go=true}}
+      const far=Math.max(1,...d.values());fl.told=0;
+      for(const s of fl.states){if(s.value===undefined){s.value=(d.get(s.name)||0)/far;s.guess=true}else fl.told++;s.col=s.hue!==undefined?hsl(s.hue,72,72):ramp(s.value);s.end=!fl.steps.some(x=>x.from===s.name)}
+      fl.states.forEach((s,i)=>s.i=i);fl.by=[...fl.states].sort((a,b)=>a.value-b.value||a.i-b.i);S.flows.set(fl.name,fl)}}
+  const time=v=>{const x=Date.parse(String(v));return isNaN(x)?0:x};
+  for(const g of all(t,'GROUP')){const k=kindOf(text(g,'OF')||text(g,'NAME'),g);
+    for(const r of all(g,'RECORD')){const rec={id:String(r[1]),kind:k,f:{},refs:{},by:'',at:0,run:null,moved:[],edited:[],said:[]};
+      for(const c of r[3]){const y=c[0];
+        if(y==='BY')rec.by=String(c[1]);else if(y==='AT')rec.at=time(c[1]);
+        else if(y==='RUN')rec.run={flow:text(c,'FLOW'),state:text(c,'STATE'),votes:all(c,'VOTE').map(v=>({to:text(v,'TO'),by:text(v,'BY')})),held:text(c,'HELD')};
+        else if(y==='MOVED'){rec.moved.push({to:text(c,'TO'),by:text(c,'BY'),at:time(text(c,'AT'))});S.log++}else if(y==='EDITED'){rec.edited.push({by:text(c,'BY'),at:time(text(c,'AT'))});S.log++}
+        else if(y==='LOOK')rec.look=String(c[1]);
+        else if(y==='GROUP')rec.refs[text(c,'NAME')]=all(c,'REF').map(x=>String(x[1]));
+        else if(y===y.toUpperCase())continue;
+        else if(c[2])rec.refs[y]=[String(c[1])];else if(c[1]!==null&&c[1]!=='')rec.f[y]=c[1];
+        if(k.guessed&&y!==y.toUpperCase()){if(c[2]){if(!k.rels.some(x=>x.name===y))k.rels.push({name:y,to:'',many:false,label:words(y)})}else if(c[1]!==null&&c[1]!==''&&!k.props.some(x=>x.name===y))k.props.push({name:y,type:typeof c[1]==='number'?'number':'string',label:words(y),need:false})}}
+      k.recs.push(rec);S.recs.set(rec.id,rec)}}
+  for(const k of S.kinds.values()){const p=k.props.find(p=>p.need&&p.type==='string')||k.props.find(p=>p.type==='string'&&k.recs.some(r=>typeof r.f[p.name]==='string'&&!/^did:/.test(r.f[p.name])));k.titleField=p?p.name:''}
+  const person=did=>{let m=S.members.get(did);if(!m){m={did,name:cap1(did.split(':').pop()||'somebody'),made:0};S.members.set(did,m)}return m};
+  S.person=person;S.title=r=>String(r.f[r.kind.titleField]??Object.values(r.f).find(v=>typeof v==='string')??r.id);
+  // messages, calls and connections are not places on the map: they hang at places
+  S.things=[];
+  for(const k of S.kinds.values()){
+    if(k.talk){for(const r of k.recs){const on=Object.values(r.refs)[0]?.[0];S.msgs.push({text:S.title(r),on:S.recs.has(on)?on:'',by:r.by,at:r.at})}continue}
+    if(k.call)continue;
+    if(k.connects){for(const r of k.recs){const a=r.refs[k.connects.from]?.[0],b=r.refs[k.connects.to]?.[0];if(S.recs.has(a)&&S.recs.has(b))S.edges.push({a,b,label:String(r.f[k.connects.words]||k.label)})}continue}
+    k.onMap=true;for(const r of k.recs)S.things.push(r)}
+  S.msgs.sort((a,b)=>a.at-b.at);for(const m of S.msgs)if(m.on)S.recs.get(m.on).said.push(m);
+  for(const h of all(t,'HERE')){const at=part(h,'AT')?.[1];if(S.recs.has(String(at)))S.here.push({did:String(h[1]),at:String(at)})}
+  S.now=text(t,'NOW')?time(text(t,'NOW')):Math.max(0,...S.things.flatMap(r=>[r.at,...r.moved.map(m=>m.at),...r.edited.map(m=>m.at)]),...S.msgs.map(m=>m.at));S.since=S.now-864e5;
+  S.classify=r=>{
+    // what the engine knows of any flow, whatever its words
+    const fl=r.run&&S.flows.get(r.run.flow),st=fl&&fl.states.find(s=>s.name===r.run.state);r.fl=fl||null;r.st=st||null;
+    r.cls=!st?'none':r.run.held?'held':st.value>=1?'full':st.end?'held':r.run.votes.length?'yes':st.value<=0?'zero':'way';
+    r.chg=r.at>=S.since?'fresh':r.moved.some(m=>m.at>=S.since)?'moved':r.edited.some(m=>m.at>=S.since)?'edited':r.said.some(m=>m.at>=S.since)?'talked':'same';
+    r.part=new Set([...(r.run?r.run.votes.map(v=>v.by):[]),...r.moved.filter(m=>m.at>=S.since).map(m=>m.by)])};
+  for(const r of S.things){person(r.by||'did:x:somebody').made++;S.classify(r)}
+  [...S.members.values()].sort((a,b)=>b.made-a.made).forEach((m,i)=>{m.rank=i;m.col=i<WHOC.length?WHOC[i]:OTHERS});
+  // a. what can make the map: a relation that leads from one thing to one other thing
+  const by=new Map();
+  for(const k of S.kinds.values())if(k.onMap)for(const rel of k.rels){if(rel.many)continue;let n=0,one=true;for(const r of k.recs){const v=r.refs[rel.name];if(!v)continue;if(v.length>1)one=false;const o=S.recs.get(v[0]);if(o&&o.kind.onMap)n++}
+    if(!one||!n)continue;const o=by.get(rel.name)||{name:rel.name,label:rel.label,n:0,follow:false,kinds:[]};o.n+=n;o.kinds.push(k.label);if(k.follow===rel.name)o.follow=true;by.set(rel.name,o)}
+  const cand=[...by.values()].sort((a,b)=>(b.follow-a.follow)||b.n-a.n);S.base=new Map();
+  for(const k of S.kinds.values())if(k.onMap&&k.follow&&by.has(k.follow))S.base.set(k.name,k.follow);
+  S.told=S.base.size>0;if(!S.told&&cand[0])for(const k of S.kinds.values())if(k.onMap&&k.rels.some(r=>r.name===cand[0].name))S.base.set(k.name,cand[0].name);
+  const mainN=[...new Set(S.base.values())],main=mainN.map(x=>by.get(x));
+  S.mapBy=main.length?[{name:'@main',label:main.map(m=>m.label).join(' · '),kinds:main.flatMap(m=>m.kinds),follow:S.told,main:true},...cand.filter(c=>!mainN.includes(c.name))]:[];
+  // cross links: every other reference between two things
+  S.links=k=>{const out=[...S.edges];for(const r of S.things)for(const[name,ids]of Object.entries(r.refs)){const rel=r.kind.rels.find(x=>x.name===name);for(const id of ids){const o=S.recs.get(id);if(o&&o.kind.onMap)out.push({a:r.id,b:id,label:rel?rel.label:words(name)})}}return out};
+  // fields with a few values can give colour where no flow does; number fields can give height and size
+  S.few=[];S.nums=[];S.noHeight=[];
+  for(const k of S.kinds.values())if(k.onMap)for(const p of k.props){if(p.type==='number'){const vs=k.recs.map(r=>r.f[p.name]).filter(v=>typeof v==='number');if(vs.length&&!S.nums.some(x=>x.name===p.name)){
+        // a height must be an amount: the DNA names it for the size or gives it a unit; else no value below zero, no dates of a year, no fine fractions (places on the earth)
+        const amount=k.sizeBy===p.name||p.unit||(vs.every(v=>v>=0)&&!vs.every(v=>Number.isInteger(v)&&v>=1500&&v<=2500)&&!vs.some(v=>Math.abs(v*100-Math.round(v*100))>1e-6));
+        if(amount)S.nums[k.sizeBy===p.name?'unshift':'push']({name:p.name,label:p.label});else S.noHeight.push(p.label)}}
+    else if(p.name!==k.titleField){const vals=new Set(k.recs.map(r=>r.f[p.name]).filter(v=>v!==undefined));const have=k.recs.filter(r=>r.f[p.name]!==undefined).length;if(vals.size>=2&&vals.size<=6&&have>=k.recs.length*.6&&have>vals.size&&!S.few.some(x=>x.name===p.name))S.few.push({name:p.name,label:p.label,vals:[...vals].map(String)})}}
+  return S}
+
+/* ---------- 3. the map: who is child of whom, and where each thing stands ---------- */
+let S=null, N=[], ORD=[], byId={}, root=null, LINKS=[], mapKey='', mapT=1, mapStart=0, BB=null, fields={}, doorC=new Map();
+/*LAYOUT*/
+function orbit(kids,minR,gap){let lo=minR,hi=minR*6+2000;const need=R=>kids.reduce((s,k)=>s+2*Math.asin(Math.min(1,(k.E+gap)/R)),0);if(need(lo)<=TAU)return lo;for(let i=0;i<40;i++){const m=(lo+hi)/2;need(m)>TAU?lo=m:hi=m}return hi}
+function buildMap(by){
+  const old=new Map();for(const n of N)if(n.rec&&n.sx!==undefined)old.set(n.rec.id,[n.sx,n.sy]);
+  N=[];byId={};fields={};doorC=new Map();
+  const mk=o=>{o.i=N.length;o.kids=[];o.p=null;o.z=0;o.zT=0;o.al=1;o.in=0;o.ox=0;o.oy=0;o.x=0;o.y=0;o.wx=0;o.wy=0;o.E=0;o.bx=0;o.by=0;o.cx=0;o.cy=0;N.push(o);if(o.rec)byId[o.rec.id]=o;return o};
+  root=mk({root:true,title:S.name});
+  for(const r of S.things)mk({rec:r,kind:r.kind,title:S.title(r)});
+  if(by!=='kind')for(const n of N){if(!n.rec)continue;const r=n.rec,b=S.base.get(r.kind.name),pid=(by!=='@main'&&r.refs[by]&&byId[r.refs[by][0]]?r.refs[by][0]:b&&r.refs[b]?r.refs[b][0]:''),p=pid&&byId[pid];if(!p||p===n)continue;let loop=false;for(let x=p;x;x=x.p)if(x===n){loop=true;break}if(!loop){n.p=p;p.kids.push(n)}}
+  const groups=new Map();
+  // no circle for a kind, anywhere: what hangs on nothing stands round the space itself, those with children first.
+  // Only when they are many, those without children stand in one quiet heap. "Map by: kind" is a choice one can make; then kinds are the circles.
+  const loose=N.filter(n=>n.rec&&!n.p),lone=loose.filter(n=>!n.kids.length);
+  for(const n of loose){if(n.kids.length){n.p=root;root.kids.push(n)}else if(by==='kind'){let g=groups.get(n.kind);if(!g){g=mk({group:true,kind:n.kind,title:n.kind.label});groups.set(n.kind,g)}n.p=g;g.kids.push(n)}}
+  if(by!=='kind'&&lone.length){if(loose.length<=12)for(const n of lone){n.p=root;root.kids.push(n)}else{const g=mk({group:true,heap:true,title:`not placed yet: ${lone.length}`});for(const n of lone){n.p=g;g.kids.push(n)}groups.set(g,g)}}
+  for(const g of groups.values()){g.p=root;root.kids.push(g)}
+  ORD=[];let tick=0;const walk=(n,d)=>{n.depth=d;n.t0=tick++;ORD.push(n);n.n=n.rec?1:0;for(const k of n.kids){walk(k,d+1);n.n+=k.n}n.t1=tick};walk(root,0);
+  const med={};for(const k of S.kinds.values())if(k.sizeBy){const v=k.recs.map(r=>r.f[k.sizeBy]).filter(x=>typeof x==='number').sort((a,b)=>a-b);med[k.name]=v[v.length>>1]||1}
+  for(const n of N){if(n.kids.length)n.r=n===root?Math.max(26,6+2.7*Math.sqrt(n.n)):6+2.7*Math.sqrt(n.n);else{const k=n.kind,v=k&&k.sizeBy?n.rec.f[k.sizeBy]:undefined;n.r=3.5*(typeof v==='number'?clamp(Math.sqrt(v/med[k.name]),.62,2.3):1)}}
+  // places: layout.js (net/layout). Children with children first, in the order read; then the points, by how they stand
+  const ord={held:0,yes:1,way:2,zero:3,full:4,none:5};
+  { const seq=[],ix=new Map(),lf=(a,b)=>ord[a.rec.cls]-ord[b.rec.cls]||(b.rec.st?b.rec.st.value:0)-(a.rec.st?a.rec.st.value:0)||b.r-a.r;
+    const go=n=>{ix.set(n,seq.length);seq.push(n);for(const k of n.kids.filter(k=>k.kids.length).concat(n.kids.filter(k=>!k.kids.length).sort(lf)))go(k)};go(root);
+    const L=Layout.place(seq.map(n=>({parent:n.p?ix.get(n.p):-1,weight:n.kids.length?1:(n.r/3.5)**2*(n.p&&n.p.heap?.06:1)})),{R:320});
+    seq.forEach((n,j)=>{n.wx=L.x[j];n.wy=L.y[j];n.r=L.r[j];n.E=L.E[j];n.bx=L.cx[j]-L.x[j];n.by=L.cy[j]-L.y[j];if(n.p){n.ox=n.wx-n.p.wx;n.oy=n.wy-n.p.wy}}) }
+  let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const n of ORD){if(n.p){n.wx=n.p.wx+n.ox;n.wy=n.p.wy+n.oy}const e=n.p===root?n.E:n.r,x=n.wx+(n.p===root?n.bx:0),y=n.wy+(n.p===root?n.by:0);if(n.depth>1)continue;a=Math.min(a,x-e);c=Math.max(c,x+e);b=Math.min(b,y-e);d=Math.max(d,y+e)}
+  const few=N.length<=40;if(few){a=b=1e9;c=d=-1e9;for(const n of ORD){a=Math.min(a,n.wx-n.r);c=Math.max(c,n.wx+n.r);b=Math.min(b,n.wy-n.r);d=Math.max(d,n.wy+n.r)}}
+  BB={x0:a,y0:b,cx:(a+c)/2,cy:(b+d)/2,w:Math.max(c-a,60),h:Math.max(d-b,60),few};
+  for(const n of N){n.f0=n.rec&&old.get(n.rec.id)||null}
+  if(old.size){mapT=0;mapStart=clock()}
+  LINKS=S.links(by).map(e=>({a:byId[e.a],b:byId[e.b],label:e.label})).filter(e=>e.a&&e.b&&e.a.p!==e.b&&e.b.p!==e.a);
+  for(const n of N)n.links=[];for(const e of LINKS){e.a.links.push(e);e.b.links.push(e)}
+  mapKey=by}
+const inSub=(n,a)=>n.t0>=a.t0&&n.t0<a.t1, anc=n=>{const a=[];for(let x=n;x;x=x.p)a.push(x);return a};
+/* the ground: where much is, the ground is high. Lines of equal height, as on a map. */
+const GN=140, LEVELS=[.07,.16,.27,.39,.52,.66,.8,.92];
+function fieldOf(key,one){if(fields[key])return fields[key];const G=GN,pad=60,size=Math.max(BB.w,BB.h)+pad*2,cell=size/G,x0=BB.cx-size/2,y0=BB.cy-size/2;let a=new Float32Array(G*G),any=0;
+  for(const n of N){const w=one?(n.rec?1:0):(n.own||0);if(!w)continue;any=1;const fx=(n.wx-x0)/cell-.5,fy=(n.wy-y0)/cell-.5,ix=Math.floor(fx),iy=Math.floor(fy),tx=fx-ix,ty=fy-iy;if(ix<0||iy<0||ix>=G-1||iy>=G-1)continue;a[iy*G+ix]+=w*(1-tx)*(1-ty);a[iy*G+ix+1]+=w*tx*(1-ty);a[(iy+1)*G+ix]+=w*(1-tx)*ty;a[(iy+1)*G+ix+1]+=w*tx*ty}
+  const blur=(s,rad,passes)=>{const t=new Float32Array(G*G);for(let p=0;p<passes;p++){for(let y=0;y<G;y++){let acc=0;const row=y*G;for(let x=-rad;x<G;x++){if(x+rad<G)acc+=s[row+x+rad];if(x-rad-1>=0)acc-=s[row+x-rad-1];if(x>=0)t[row+x]=acc/(2*rad+1)}}
+      for(let x=0;x<G;x++){let acc=0;for(let y=-rad;y<G;y++){if(y+rad<G)acc+=t[(y+rad)*G+x];if(y-rad-1>=0)acc-=t[(y-rad-1)*G+x];if(y>=0)s[y*G+x]=acc/(2*rad+1)}}}return s};
+  const wide=blur(a.slice(),Math.max(1,Math.round(G/16)),3),fine=blur(a.slice(),Math.max(1,Math.round(G/42)),3);let mw=0,mf=0;for(let i=0;i<G*G;i++){mw=Math.max(mw,wide[i]);mf=Math.max(mf,fine[i])}
+  const h=new Float32Array(G*G);let m=0;for(let i=0;i<G*G;i++){h[i]=.62*wide[i]/(mw||1)+.38*fine[i]/(mf||1);m=Math.max(m,h[i])}for(let i=0;i<G*G;i++)h[i]/=m||1;
+  const paths=LEVELS.map(lv=>{const P=new Path2D();if(!any)return P;const ip=(v0,v1)=>(lv-v0)/(v1-v0);
+    for(let y=0;y<G-1;y++)for(let x=0;x<G-1;x++){const i=y*G+x,v0=h[i],v1=h[i+1],v2=h[i+G+1],v3=h[i+G];const c=(v0>lv?1:0)|(v1>lv?2:0)|(v2>lv?4:0)|(v3>lv?8:0);if(c===0||c===15)continue;
+      const X=x0+(x+.5)*cell,Y=y0+(y+.5)*cell;const T=()=>[X+ip(v0,v1)*cell,Y],Rr=()=>[X+cell,Y+ip(v1,v2)*cell],B=()=>[X+ip(v3,v2)*cell,Y+cell],Lf=()=>[X,Y+ip(v0,v3)*cell];
+      const seg=(p,q)=>{P.moveTo(p[0],p[1]);P.lineTo(q[0],q[1])};
+      switch(c){case 1:case 14:seg(Lf(),T());break;case 2:case 13:seg(T(),Rr());break;case 3:case 12:seg(Lf(),Rr());break;case 4:case 11:seg(Rr(),B());break;case 6:case 9:seg(T(),B());break;case 7:case 8:seg(Lf(),B());break;case 5:seg(Lf(),T());seg(Rr(),B());break;case 10:seg(T(),Rr());seg(Lf(),B());break}}
+    return P});
+  const cvs=document.createElement('canvas');cvs.width=cvs.height=G;const c2=cvs.getContext('2d'),im=c2.createImageData(G,G);for(let i=0;i<G*G;i++){im.data[i*4]=180;im.data[i*4+1]=143;im.data[i*4+2]=214;im.data[i*4+3]=Math.pow(h[i],1.3)*70}c2.putImageData(im,0,0);
+  const at=(x,y)=>{const fx=clamp((x-x0)/cell-.5,0,G-1.001),fy=clamp((y-y0)/cell-.5,0,G-1.001),ix=fx|0,iy=fy|0,tx=fx-ix,ty=fy-iy,i=iy*G+ix;return(h[i]*(1-tx)+h[i+1]*tx)*(1-ty)+(h[i+G]*(1-tx)+h[i+G+1]*tx)*ty};
+  return fields[key]={paths,cv:cvs,at,HZ:size*.15,x0,y0,size,any}}
+
+/* ---------- 4. what is shown: colour, height, legend. All from what was read ---------- */
+let mode='stands', hmode='flat', at=null, sel=null, hover=null, flowPick='', fewPick='', lit=null, beacon=null;
+let LV={kind:'none'}, KEYS=[], KC={};
+const KP=[25,160,285,215,95,330,45,200];
+function level(){const fs=new Set();for(const n of N)if(n.rec&&inSub(n,at)&&n.rec.fl)fs.add(n.rec.fl.name);
+  if(flowPick&&!fs.has(flowPick))flowPick='';
+  if(flowPick)return{kind:'one',flow:S.flows.get(flowPick),picked:true,all:[...fs]};
+  if(fs.size===1)return{kind:'one',flow:S.flows.get([...fs][0]),all:[...fs]};
+  return fs.size?{kind:'many',all:[...fs]}:{kind:'none',all:[]}}
+function keyOf(r){
+  if(mode==='changed')return r.chg;
+  if(mode==='who'){const m=S.person(r.by||'did:x:somebody');return m.rank<WHOC.length?m.did:'others'}
+  if(LV.kind==='one')return r.fl!==LV.flow?'out':r.cls==='held'&&!r.st.end?'held':r.cls==='yes'?'yes':'s:'+r.st.name;
+  if(LV.kind==='many')return r.cls;
+  if(fewPick){const v=r.f[fewPick];return v===undefined?'out':'v:'+v}
+  return'k:'+r.kind.name}
+function shares(){LV=level();KEYS=[];KC={};const add=(k,label,col,o)=>{KEYS.push({k,label,col,n:0,...o});KC[k]=col};
+  if(mode==='changed')for(const k of['fresh','moved','edited','talked','same'])add(k,CHN[k],CH[k]);
+  else if(mode==='who'){for(const m of[...S.members.values()].sort((a,b)=>a.rank-b.rank))if(m.rank<WHOC.length&&m.made)add(m.did,m.did===S.me?'You':m.name,m.col);add('others','others',OTHERS)}
+  else if(LV.kind==='one'){for(const s of LV.flow.by)add('s:'+s.name,s.name,s.col,{title:s.whatFor,sep:false});add('yes',CLN.yes,CL.yes,{sep:true,engine:true});add('held',CLN.held,CL.held,{engine:true});add('out',LV.picked?'another flow, or none':CLN.none,CL.none,{engine:true})}
+  else if(LV.kind==='many'){for(const k of['zero','way','yes','held','full','none'])add(k,CLN[k],k==='way'?ramp(.5):CL[k],{grad:k==='way'})}
+  else if(fewPick){const f=S.few.find(x=>x.name===fewPick);f.vals.forEach((v,i)=>add('v:'+v,v,hsl(KP[i%KP.length],60,68)));add('out','has no such field',CL.none)}
+  else{let i=0;for(const k of S.kinds.values())if(k.onMap)add('k:'+k.name,k.label,hsl(k.hue??KP[i++%KP.length],58,68))}
+  const CW=CALL.on&&hmode==='talk'?cWeight():null;
+  const go=n=>{n.cnt={};n.hv=0;if(n.rec){const r=n.rec,k=keyOf(r);n.key=k;n.col=mode==='stands'&&(LV.kind!=='none')&&(k==='way'||k[0]==='s')?(LV.kind==='many'?ramp(r.st.value):r.st.col):KC[k]||CL.none;n.cnt[k]=1;
+      n.own=n.hv=hmode==='much'?1:hmode==='changed'?+(r.chg!=='same'):hmode==='who'?r.part.size+S.here.filter(h=>h.at===r.id).length:hmode==='talk'?(CALL.on?CW.get(r.id)||0:r.said.length):hmode[0]==='f'?(typeof r.f[hmode.slice(2)]==='number'?Math.max(0,r.f[hmode.slice(2)]):0):0}
+    for(const k of n.kids){go(k);n.hv+=k.hv;for(const q in k.cnt)n.cnt[q]=(n.cnt[q]||0)+k.cnt[q]}
+    n.talk=(n.rec?n.rec.said.length:0)+n.kids.reduce((s,k)=>s+k.talk,0);n.hot=(n.rec&&n.rec.said.some(m=>m.at>=S.since))||n.kids.some(k=>k.hot)};
+  go(root);shareV++;for(const n of N)if(!n.rec)n.own=0;
+  if(hmode==='flat'){GROUND=null;for(const n of N)n.zT=0}
+  else if(hmode[0]==='f'){GROUND=null;const top=Math.max(1e-9,...N.filter(n=>n!==root).map(n=>n.hv)),Z=root.E*.3;for(const n of N)n.zT=n===root?0:Z*Math.sqrt(n.hv/top)}
+  else{if(Object.keys(fields).length>10)fields={};GROUND=fieldOf(CALL.on&&hmode==='talk'?'talk@'+Math.floor(CALL.t*2):hmode);for(const n of N)n.zT=GROUND.at(n.wx,n.wy)*GROUND.HZ}
+  for(const k of KEYS)k.n=at.cnt[k.k]||0;legend()}
+const day=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short'}), hm=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+function legend(){const el=$('legend');let h='';
+  const ent=k=>`<span class="e" data-k="${esc(k.k)}" title="${esc(k.title||'')}"><i style="${k.grad?`background:linear-gradient(90deg,${ramp(.05)},${ramp(.95)});width:22px;border-radius:5px`:`background:${k.col}`}"></i>${esc(k.label)} <em>${k.n}</em></span>`;
+  if(mode==='changed'){h=`<span class="lab" style="margin:0">Since ${day(S.since)}, ${hm(S.since)}</span>`+KEYS.map(ent).join('')+(S.log?'':`<span class="bar"></span><span class="say">This space keeps no log of steps and edits: only new things and talk show.</span>`)}
+  else if(mode==='who'){const here=S.here.filter(x=>byId[x.at]&&inSub(byId[x.at],at)).length,parts=new Set();for(const n of N)if(n.rec&&inSub(n,at))for(const d of n.rec.part)parts.add(d);
+    h=`<span class="lab" style="margin:0">Who made it</span>`+KEYS.filter(k=>k.n).map(ent).join('')+`<span class="bar"></span><span class="e" data-k="@part"><i class="o" style="border-color:${TEXT}"></i>takes part in a flow <em>${parts.size}</em></span><span class="e" data-k="@here"><i style="background:${TEXT};box-shadow:0 0 0 2px ${GREEN}"></i>is here now <em>${here}</em></span>`}
+  else if(LV.kind==='one'){const f=LV.flow;h=`<span class="lab" style="margin:0;color:${FLOW}" title="${esc(f.whatFor)}">${esc(f.name)}</span>`+KEYS.filter(k=>!k.engine).map(ent).join('')+`<span class="bar"></span>`+KEYS.filter(k=>k.engine&&k.n).map(ent).join('')+
+      (LV.all.length>1?`<button class="f" data-f="">all ${LV.all.length} flows</button>`:'')}
+  else if(LV.kind==='many'){h=`<span class="lab" style="margin:0">How it stands</span>`+KEYS.filter(k=>k.n||k.k!=='none').map(ent).join('')+`<span class="bar"></span><span class="say">Own words:</span>`+LV.all.map(f=>`<button class="f" data-f="${esc(f)}">${esc(f)}</button>`).join('')}
+  else{h=`<span class="lab" style="margin:0">No flow here</span><span class="say">Colour is ${fewPick?'the field':'the kind'}:</span>`+KEYS.filter(k=>k.n).map(ent).join('')+(S.few.length?`<span class="bar"></span><span class="say">Colour by:</span><button class="f${fewPick?'':' on'}" data-w="">kind</button>`+S.few.map(f=>`<button class="f${fewPick===f.name?' on':''}" data-w="${esc(f.name)}">${esc(f.label)}</button>`).join(''):'')}
+  el.innerHTML=h}
+
+/* ---------- 5. camera, scope: going in is a crossing ---------- */
+var CALL={on:false};
+const cam={x:0,y:0,s:1,tilt:0};let fly=null, zoomV=0, zoomAt=null, W=0,H=0,dpr=1, fakeNow=0, panel='', tab='thing', chatAt=null, backTo=null, hotMsg=null, FXT=1.6, crossings=0, GROUND=null, zc=0;
+const cv=$('c'),ctx=cv.getContext('2d'),clock=()=>FILM?fakeNow:performance.now();
+const phone=()=>W<700, sstep=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)}, ez=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+const FR={cx:0,cy:0,rx:1,ry:1}, FRT={cx:0,cy:0,rx:1,ry:1}, KIN=.8, KOUT=.6, SWMS=820;
+function room(){const right=panel==='side'&&!phone()?360:16,left=(panel==='outline'||panel==='dna')&&!phone()?(panel==='dna'?450:340):16,low=(panel==='side'&&phone()?H*.54:66)+(CALL.on?50:0);return{x0:left,x1:W-right,y0:48,y1:H-low}}
+function frame(now){const a=room();FRT.cx=(a.x0+a.x1)/2;FRT.cy=(a.y0+a.y1)/2;FRT.rx=Math.max(60,(a.x1-a.x0)/2-14);FRT.ry=Math.max(60,(a.y1-a.y0)/2-8);FXT=clamp(FRT.rx*.84/(FRT.ry*.9),1,1.6);if(now)Object.assign(FR,FRT)}
+// where a thing stands once one is inside its parents
+function posOf(n){const ch=anc(n).reverse();let x=0,y=0;for(let j=1;j<ch.length;j++){x+=ch[j].ox*(ch[j-1]!==root?FXT:1);y+=ch[j].oy}return[x+n.bx*(n!==root?FXT:1),y+n.by]}
+function fitOf(n){if(n===root){const up=hmode!=='flat',c=up?Math.cos(TILT):1,s=BB.few?Math.min((2*FRT.rx-420)/BB.w,2*FRT.ry*.68/(BB.h*Math.max(c,.72))):Math.min((2*FRT.rx-250)/BB.w,(2*FRT.ry-(up?200:126))/(BB.h*Math.max(c,.72)));return{x:BB.cx,y:BB.cy-(up&&!BB.few?44/s:0),s}}   // tilted: the heights lift things, so more room above
+  const[x,y]=posOf(n);return{x,y,s:FRT.ry*.88/Math.max(n.E,1e-9)}}
+function flyTo(f,ms,lock){fly={x0:cam.x,y0:cam.y,s0:cam.s,x1:f.x,y1:f.y,s1:f.s,t0:clock(),ms:ms||Math.round(clamp(560+170*Math.abs(Math.log(f.s/cam.s)),560,1100)),lock:!!lock,prog:!lock}}
+function setAt(n){if(n===at)return;at=n;dirty()}
+function goTo(n,keep){if(!n)return;const place=n.kids.length?n:n.p||root;setAt(place);zoomV=0;flyTo(fitOf(place));if(!keep){sel=n.kids.length&&n!==root?n:n.kids.length?null:n;if(panel==='side'&&tab==='chat')chatAt=place}if(panel==='side')side();crumb()}
+function out(){if(at!==root)goTo(at.p)}
+function cover(n){const e=n.E*cam.s,dx=n.cx-cam.x,dy=n.cy-cam.y,d=Math.min(Math.hypot(dx,dy),Math.hypot(dx/FXT,dy));return[e/FR.ry,(e-d*cam.s)/FR.ry]}
+function onSwitch(n,dir){crossings++;if(fly||drag)return;if(dir>0&&Math.abs(zoomV)>.0005){zoomV=0;flyTo(fitOf(n),SWMS,true)}}
+function scope(dt){if(mapT>=1&&!(fly&&fly.prog)){let sc=at;
+    if(sc!==root){const[e,c]=cover(sc);if(e<KOUT||c<.12){setAt(sc.p);onSwitch(sc,-1);sc=at}}
+    for(const k of sc.kids){if(!k.kids.length)continue;const[e,c]=cover(k);if(e>KIN&&c>.45){setAt(k);onSwitch(k,1);break}}}
+  const d=dt/SWMS;for(const n of N){if(!n.kids.length||n===root)continue;const tg=inSub(at,n)?1:0,v=n.in;if(v!==tg)n.in=tg>v?Math.min(1,v+d):Math.max(0,v-d)}}
+let act=[], kmax=0;
+function project(){const s=cam.s;ct=Math.cos(cam.tilt*TILT);{const f=fitOf(root).s;stl=Math.sin(cam.tilt*TILT)*(s>f?Math.pow(f/s,.62):1)}
+  act=[];kmax=0;for(const n of ORD){if(n.p){const p=n.p;n.x=p.x+n.ox*(p!==root&&p.in>0?1+(FXT-1)*ez(p.in):1);n.y=p.y+n.oy}const fx=n!==root&&n.in>0?1+(FXT-1)*ez(n.in):1;n.cx=n.x+n.bx*fx;n.cy=n.y+n.by;if(n.in>0){act.push(n);kmax=Math.max(kmax,ez(n.in))}}
+  const hx=FR.cx-cam.x*s,hy=FR.cy-cam.y*s*ct+zc*s*stl,mt=mapT<1?ease(mapT):1;
+  for(const n of N){n.sx=hx+n.x*s;n.gy=hy+n.y*s*ct;n.sy=n.gy-n.z*s*stl;n.R=n.r*s;n.ex=hx+n.cx*s;n.ey=hy+n.cy*s*ct;
+    if(mt<1){if(n.f0){const dy=n.sy-n.gy;n.sx=lerp(n.f0[0],n.sx,mt);n.sy=lerp(n.f0[1],n.sy,mt);n.gy=n.sy-dy}}}
+  for(const n of N){let a=1;for(const q of act){if(inSub(n,q))continue;const ke=ez(q.in);a*=1-ke;if(ke<1){const f=1+1.3*ke;n.ex+=(n.sx-q.ex)*(f-1);n.ey+=(n.gy-q.ey)*(f-1);n.sx=q.ex+(n.sx-q.ex)*f;n.sy=q.ey+(n.sy-q.ey)*f;n.gy=q.ey+(n.gy-q.ey)*f}}n.al0=n.al=mt<1&&!n.f0&&n.rec?a*mt:a;if(qv>.01&&inSub(n,at))n.al*=1-qv}}
+
+/* ---------- 6. drawing ---------- */
+const F=(px,w)=>`${w||600} ${px}px "Bricolage Grotesque",system-ui,sans-serif`, wc=new Map();
+function wrap(t,font,maxw){maxw=Math.max(40,Math.round(maxw/10)*10);const k=font+'|'+maxw+'|'+t;let v=wc.get(k);if(v)return v;if(wc.size>5000)wc.clear();ctx.font=font;v=[];let line='';for(const w of String(t).split(/\s+/)){const x=line?line+' '+w:w;if(ctx.measureText(x).width<=maxw||!line)line=x;else{v.push(line);line=w}}if(line)v.push(line);wc.set(k,v);return v}
+function cut(ls,max){if(ls.length<=max)return ls;ls=ls.slice(0,max);ls[max-1]=ls[max-1].replace(/[\s,.;:]*\S*$/,'')+' …';return ls}
+const short=(t,n)=>t.length>n?t.slice(0,n-1)+'…':t;
+function halo(t,x,y){ctx.save();ctx.lineWidth=4;ctx.lineJoin='round';ctx.strokeStyle='rgba(23,24,57,.92)';ctx.strokeText(t,x,y);ctx.restore();ctx.fillText(t,x,y)}
+function rrect(x,y,w,h,r){r=Math.min(r,w/2,h/2);ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+const glowS={};function glow(col){if(glowS[col])return glowS[col];const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),gr=g.createRadialGradient(48,48,2,48,48,48);gr.addColorStop(0,col);gr.addColorStop(1,'rgba(0,0,0,0)');g.globalAlpha=.75;g.fillStyle=gr;g.fillRect(0,0,96,96);return glowS[col]=c}
+function icon(name,x,y,size,col){const p=icPath(name);if(!p)return;ctx.save();ctx.translate(x-size/2,y-size/2);ctx.scale(size/256,size/256);ctx.fillStyle=col;for(const q of p)ctx.fill(q);ctx.restore()}
+let labR=[], zones=[], doorR=[], nowT=0, ct=1, stl=0;
+function free(x,y,w,h,force){const r=[x,y,x+w,y+h];if(r[1]<40||r[3]>H-58)return false;if(!force)for(const q of labR)if(r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1])return false;labR.push(r);return true}
+function face(did,x,y,r,ring){const m=S.person(did);ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fillStyle=m.col===OTHERS?'#c9c9e6':m.col;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=ring||BG;ctx.stroke();if(r>=7){ctx.fillStyle=BG;ctx.font=F(Math.round(r*1.15),700);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText((m.did===S.me?'You':m.name).charAt(0),x,y+.5)}}
+/* the flow of one thing: a ring that opens towards where the thing hangs. Its states stand on it in the order of their value. */
+function flowRing(n,cx,cy,rx,ry,al,o){o=o||{};const r=n.rec,f=r.fl,k=f.by.length,cur=f.by.indexOf(r.st),pa=o.rot===undefined?Math.PI/2:o.rot,G=o.closed?0:.085*TAU,A=i=>pa+G+(TAU-2*G)*(k>1?i/(k-1):.5);
+  const col=r.cls==='full'?GREEN:r.cls==='held'?WARN:FLOW,lw=o.lw||(rx>90?2.6:1.8);ctx.save();ctx.globalAlpha=al;ctx.lineCap='round';
+  ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,A(0),A(cur)+.0001);ctx.stroke();
+  if(cur<k-1){ctx.setLineDash(rx>30?[3,6]:[2,3]);ctx.lineWidth=Math.min(lw,1.3);ctx.globalAlpha=al*.7;ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,A(cur),A(k-1)+.0001);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=al}
+  if(rx>=14)for(let i=0;i<k;i++){const a=A(i),x=cx+Math.cos(a)*rx,y=cy+Math.sin(a)*ry,on=i===cur,big=rx>60;ctx.beginPath();ctx.arc(x,y,on?(big?5.5+Math.sin(nowT/420)*1.2:3):big?3:1.6,0,TAU);ctx.fillStyle=i<=cur?col:BG;ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle=col;ctx.stroke();
+    if(o.names){const d=o.inside?-15:lw+11,c0=Math.cos(a),s0=Math.sin(a),px=cx+(rx+d)*c0,py=cy+(ry+d)*s0,c=o.inside?-c0:c0,sn=o.inside?-s0:s0,txt=(i<cur?'✓ ':'')+f.by[i].name;ctx.font=F(on?13:12,on?700:600);const tw=ctx.measureText(txt).width;
+      const ax=Math.abs(c)<.3?'center':c>0?'left':'right',bx=ax==='left'?px:ax==='right'?px-tw:px-tw/2,by=Math.abs(sn)<.3?py-9:sn>0?py:py-18;ctx.textAlign=ax;ctx.textBaseline='middle';ctx.fillStyle=on?col:i<cur?'#e9c4e7':DIM;if(free(bx-3,by,tw+6,18,on))halo(txt,px,by+9)}}
+  if(o.names&&rx>=110){let say='';if(r.cls==='held'&&!r.st.end)say='can not go on'+(r.run.held?': '+r.run.held:'');else if(r.run.votes.length){const v=r.run.votes[0],stp=f.steps.find(s=>s.from===r.st.name&&s.to===v.to);say=`${r.run.votes.length} of ${Math.max(stp?stp.needs:2,r.run.votes.length+1)} have said yes to “${v.to}”`}
+    if(say){const d=o.inside?-40:34,a=A(k-1)+(o.inside?-.09:-.04),px=cx+(rx+d)*Math.cos(a),py=cy+(ry+d*.8)*Math.sin(a);ctx.font=F(12.5,700);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=r.cls==='held'?WARN:CL.yes;const tw=ctx.measureText(say).width,x=clamp(px,tw/2+30,W-tw/2-40);labR.push([x-tw/2-6,py-11,x+tw/2+24,py+11]);doorR.push([x-tw/2-6,py-11,x+tw/2+24,py+11]);halo(say,x,py);r.cls!=='held'&&r.run.votes.forEach((v,i)=>face(v.by,x+tw/2+13+i*13,py,7))}}
+  ctx.restore()}
+/* the membrane: a soft edge round a thing and all that hangs from it. If a flow runs there, the edge IS the ring of the flow. Inside, it stands at the edge of the picture. */
+function geo(n){const s=cam.s,es=n.E*s,ke=ez(n.in),m=sstep(.64,.92,es/FR.ry),Rt=n.R+clamp(n.R*.35,3.5,10),fx=1+(FXT-1)*ke;n._m=[lerp(lerp(n.sx,n.ex,m),FR.cx,ke),lerp(lerp(n.sy,n.ey,m),FR.cy,ke),lerp(lerp(Rt,es*fx,m),FR.rx,ke),lerp(lerp(Rt,es*ct,m),FR.ry,ke),m,ke]}
+function membrane(n){const g=n._m;if(!g)return;const[cx,cy,rx,ry,m,ke]=g,al=n===at||n.in>0?n.al0:n.al,r=n.rec,f=r&&r.fl;if(al<.02)return;
+  if(!f){if(m>0||ke>0){ctx.globalAlpha=al*(m*.32+ke*.3);ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,0,TAU);ctx.strokeStyle='#9fb4dc';ctx.lineWidth=1.2;if(n.group)ctx.setLineDash([4,5]);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1}return}
+  if(ke<=0&&(n.R<4.5||(n.R<9&&!(r&&r.cls==='held'&&r.st&&!r.st.end))))return;const asks=r.cls==='yes'||(r.cls==='held'&&!r.st.end);
+  if(asks&&m<.95&&ke<=0){const gl=glow(r.cls==='yes'?CL.yes:WARN),kk=Math.max(30,rx*4.2)*(1+.08*Math.sin(nowT/650+n.i));ctx.globalCompositeOperation='lighter';ctx.globalAlpha=al*(1-m)*(.4+.12*Math.sin(nowT/650+n.i));ctx.drawImage(gl,cx-kk/2,cy-kk/2*(ry/rx),kk,kk*(ry/rx));ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1}
+  flowRing(n,cx,cy,rx,ry,al*(m<.3&&ke<=0?.8:1),{rot:Math.atan2(-n.oy,-n.ox),closed:rx<22&&ke<=0,names:rx>=92,inside:ke>.5,lw:ke>0?lerp(clamp(rx*.06,1.6,5),2.6,ke):rx<22?2:clamp(rx*.05,1.8,3.4)})}
+function doorsOf(sc){let d=doorC.get(sc.i);if(d)return d;const m=new Map();for(const e of LINKS){const ai=inSub(e.a,sc),bi=inSub(e.b,sc);if(ai===bi)continue;const ins=ai?e.a:e.b,o=ai?e.b:e.a,key=o.i+'|'+e.label+'|'+ai;let r=m.get(key);
+    if(!r)m.set(key,r={o,lab:ai?`${e.label}: ${short(o.title,32)}`:`from ${short(o.title,30)} (${e.label})`,ins:[],ang:Math.atan2(o.wy-sc.wy-sc.by,o.wx-sc.wx-sc.bx)});r.ins.push(ins)}
+  const allD=[...m.values()].sort((a,b)=>b.ins.length-a.ins.length),show=allD.slice(0,6).sort((a,b)=>a.ang-b.ang);for(let j=1;j<show.length;j++)if(show[j].ang-show[j-1].ang<.12)show[j].ang=show[j-1].ang+.12;
+  d={show,all:allD};doorC.set(sc.i,d);return d}
+function doorLabel(txt,a,col,al,node){const c=Math.cos(a),s=Math.sin(a),px=FR.cx+FR.rx*c,py=FR.cy+FR.ry*s;ctx.globalAlpha=al;ctx.beginPath();ctx.arc(px,py,7,0,TAU);ctx.fillStyle=BG;ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=2;ctx.stroke();ctx.beginPath();ctx.arc(px,py,2.4,0,TAU);ctx.fillStyle=col;ctx.fill();
+  ctx.font=F(11.5,600);const tw=ctx.measureText(txt).width+18,th=22;let bx=px-c*16-(c>.3?tw:c<-.3?0:tw/2),by=py-s*16-(s>.5?th:s<-.5?0:th/2);bx=clamp(bx,8,W-tw-8);for(let g=0;g<8;g++){let hit=false;for(const q of doorR)if(bx<q[2]+4&&bx+tw>q[0]-4&&by<q[3]+3&&by+th>q[1]-3){hit=true;break}if(!hit)break;by+=(py>FR.cy?-1:1)*(th+4)}doorR.push([bx,by,bx+tw,by+th]);labR.push([bx,by,bx+tw,by+th]);
+  rrect(bx,by,tw,th,11);ctx.fillStyle='rgba(27,30,69,.95)';ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=1;ctx.stroke();ctx.fillStyle=TEXT;ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(txt,bx+9,by+th/2+.5);ctx.globalAlpha=1;
+  if(al>.5){zones.push([bx,by,tw,th,node,'door']);zones.push([px-9,py-9,18,18,node,'door'])}return[px,py]}
+function hud(){const sc=at,ke=sc===root?0:ez(sc.in);let box=null,rows=[],far=[];
+  if(ke>.05){const pa=Math.atan2(-sc.oy,-sc.ox),D=doorsOf(sc);rows=[{lab:'out to: '+short(sc.p.title,34),o:sc.p,out:true}];
+    for(const d of D.all){const da=Math.atan2(Math.sin(d.ang-pa),Math.cos(d.ang-pa));if(Math.abs(da)>=1.15&&D.show.includes(d)&&far.length<5)far.push(d);else rows.push(d)}
+    const more=Math.max(0,rows.length-6);rows=rows.slice(0,6);ctx.font=F(11.5,600);const rowH=22,w=Math.min(330,Math.max(120,...rows.map(d=>ctx.measureText(d.lab).width))+34),h=rows.length*rowH+(rows.length>1||more?24:8)+(more?18:0);
+    const bx=room().x0-4,by=44;{const px=FR.cx+FR.rx*Math.cos(pa),py=FR.cy+FR.ry*Math.sin(pa);ctx.globalAlpha=ke;ctx.beginPath();ctx.arc(px,py,7,0,TAU);ctx.fillStyle=BG;ctx.fill();ctx.strokeStyle='#9fb4dc';ctx.lineWidth=2;ctx.stroke();ctx.beginPath();ctx.arc(px,py,2.4,0,TAU);ctx.fillStyle='#9fb4dc';ctx.fill();ctx.globalAlpha=1;if(ke>.5)zones.push([px-10,py-10,20,20,sc.p,'door'])}
+    box={x:bx,y:by,w,h,more,rowH};labR.push([bx-4,by-4,bx+w+4,by+h+4]);doorR.push([bx-4,by-4,bx+w+4,by+h+4])}
+  for(const q of act)if(q===at||q.in<1)membrane(q);
+  if(!box)return;
+  for(const d of far){const c=Math.cos(d.ang),s=Math.sin(d.ang),px=FR.cx+FR.rx*c,py=FR.cy+FR.ry*s;ctx.beginPath();for(const q of d.ins){if(q.al<.5||q._row)continue;ctx.moveTo(q.sx,q.sy);ctx.quadraticCurveTo((q.sx+px)/2+(FR.cx-px)*.08,(q.sy+py)/2+(FR.cy-py)*.08,px,py)}ctx.strokeStyle=LILAC;ctx.lineWidth=1.3;ctx.globalAlpha=.5*ke;ctx.stroke();
+    doorLabel(d.lab,d.ang,LILAC,ke,d.o)}
+  // the ways out, as one list where the ring opens
+  const head=rows.length>1||box.more;ctx.globalAlpha=ke;rrect(box.x,box.y,box.w,box.h,12);ctx.fillStyle='rgba(27,30,69,.95)';ctx.fill();ctx.strokeStyle='#9fb4dc';ctx.lineWidth=1;ctx.stroke();let y=box.y+4;
+  if(head){ctx.font=F(11,700);ctx.fillStyle=FAINT;ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('WAYS OUT',box.x+12,y+10);y+=18}
+  for(const d of rows){const hot=mouse.in&&mouse.x>=box.x&&mouse.x<=box.x+box.w&&mouse.y>=y&&mouse.y<y+box.rowH;if(hot){rrect(box.x+4,y,box.w-8,box.rowH,9);ctx.fillStyle='#2a3566';ctx.fill()}
+    ctx.beginPath();ctx.arc(box.x+14,y+box.rowH/2,3.4,0,TAU);ctx.strokeStyle=d.out?'#9fb4dc':LILAC;ctx.lineWidth=1.6;ctx.stroke();ctx.font=F(11.5,600);ctx.fillStyle=TEXT;ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(fitText({title:d.lab},F(11.5,600),box.w-34),box.x+24,y+box.rowH/2+.5);
+    if(ke>.5)zones.push([box.x,y,box.w,box.rowH,d.o,'door']);y+=box.rowH}
+  if(box.more){ctx.font=F(11,500);ctx.fillStyle=DIM;ctx.fillText(`and ${box.more} more: see “Leads here” of each thing`,box.x+12,y+9)}
+  ctx.globalAlpha=1}
+/* a small round map of the whole, in the corner. It knows nothing of the page: it gets places, colours and where I am. */
+const Minimap = (() => {
+  let still = null, key = '';
+  const TAU = Math.PI * 2;
+  function paintStill(d, R, dpr) {
+    const c = document.createElement('canvas'); c.width = c.height = Math.ceil(2 * R * dpr); const g = c.getContext('2d'), k = R * .92 / d.half;
+    g.setTransform(dpr, 0, 0, dpr, R * dpr, R * dpr);
+    g.strokeStyle = 'rgba(140,170,200,.28)'; g.lineWidth = .7; g.beginPath();
+    for (const n of d.nodes) if (!n.dot && n.p >= 0) { g.moveTo(n.x * k, n.y * k); g.lineTo(d.nodes[n.p].x * k, d.nodes[n.p].y * k); } g.stroke();
+    for (const n of d.nodes) if (n.dot) { g.fillStyle = n.col; g.globalAlpha = .8; g.fillRect(n.x * k - .7, n.y * k - .7, 1.4, 1.4); }
+    g.globalAlpha = 1;
+    for (const n of d.nodes) if (!n.dot) { g.beginPath(); g.arc(n.x * k, n.y * k, Math.max(1.6, n.r * k), 0, TAU); g.fillStyle = n.col; g.fill(); }
+    return c;
+  }
+  function draw(ctx, o, d) {
+    const R = o.r, dpr = o.dpr || 1, k = R * .92 / d.half, a = o.alpha == null ? 1 : o.alpha; if (a <= .01) return;
+    if (!still || key !== d.key + '|' + R + '|' + dpr) { still = paintStill(d, R, dpr); key = d.key + '|' + R + '|' + dpr; }
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(o.x, o.y);
+    ctx.beginPath(); ctx.arc(0, 0, R + 5, 0, TAU); ctx.fillStyle = 'rgba(23,24,57,.94)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.globalAlpha = a * .62; ctx.drawImage(still, -R, -R, 2 * R, 2 * R); ctx.globalAlpha = a;
+    const N = d.nodes, t = (o.t || 0) / 1000;
+    for (const n of N) { if (n.dot) continue; const x = n.x * k, y = n.y * k, r = Math.max(1.6, n.r * k);
+      if (n.ring) { ctx.beginPath(); ctx.arc(x, y, r + 1.8, 0, TAU); ctx.strokeStyle = n.ring; ctx.lineWidth = 1.3; ctx.stroke(); }
+      if (n.spot) { ctx.beginPath(); ctx.arc(x + r + 1.5, y - r - 1.5, 1.7, 0, TAU); ctx.fillStyle = n.spot; ctx.fill(); }
+      if (n.mark) { const p = .5 + .5 * Math.sin(t * 3.2); ctx.beginPath(); ctx.arc(x, y, r + 3 + 2.5 * p, 0, TAU); ctx.fillStyle = n.mark; ctx.globalAlpha = a * (.28 + .2 * p); ctx.fill(); ctx.globalAlpha = a; ctx.beginPath(); ctx.arc(x, y, r + 1.2, 0, TAU); ctx.fillStyle = n.mark; ctx.fill(); } }
+    const P = d.path || [];
+    if (P.length) { ctx.strokeStyle = '#86e3b6'; ctx.lineWidth = 1.8; ctx.lineJoin = 'round'; ctx.beginPath(); P.forEach((i, j) => j ? ctx.lineTo(N[i].x * k, N[i].y * k) : ctx.moveTo(N[i].x * k, N[i].y * k)); ctx.stroke();
+      const f = N[P[P.length - 1]], x = f.x * k, y = f.y * k;
+      if (d.reach) { ctx.beginPath(); ctx.arc(x, y, Math.max(5, d.reach * k), 0, TAU); ctx.fillStyle = 'rgba(134,227,182,.16)'; ctx.fill(); ctx.strokeStyle = '#86e3b6'; ctx.lineWidth = 1.2; ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(x, y, Math.max(2.4, f.r * k), 0, TAU); ctx.fillStyle = '#f3f1ff'; ctx.fill(); }
+    ctx.restore();
+  }
+  function hit(o, d, mx, my) {
+    const k = o.r * .92 / d.half; let best = -1, bd = 1e9;
+    d.nodes.forEach((n, i) => { if (n.dot) return; const q = Math.hypot(o.x + n.x * k - mx, o.y + n.y * k - my), lim = Math.max(6, n.r * k + 2); if (q < lim && q < bd) { bd = q; best = i; } });
+    return best;
+  }
+  return { draw, hit };
+})();
+
+
+/* ---------- 6b. inside a place: the corner map, one line for each of many things, the ways out ---------- */
+let shareV=0;const MM={r:62,x:0,y:0,data:null,key:''};
+function mmData(){const nodes=[],idx=new Map();for(const n of ORD)if(n.kids.length||n===root){idx.set(n,nodes.length);const r=n.rec;nodes.push({x:n.wx-BB.cx,y:n.wy-BB.cy,r:n===root?n.r*.55:n.r,col:n===root?'#4d7a80':n.depth===1?'#5b83a6':'#3f5f7c',p:n.p?idx.get(n.p):-1,node:n,ring:r&&r.cls==='yes'?CL.yes:null,mark:r&&r.cls==='held'&&!r.st.end?WARN:null,spot:n.hot?LILAC:null})}
+  for(const n of N)if(!n.kids.length&&n!==root)nodes.push({x:n.wx-BB.cx,y:n.wy-BB.cy,r:0,col:n.col,p:-1,dot:true});
+  return{key:MM.key,nodes,idx,half:Math.max(BB.w,BB.h)/2,path:[],reach:0}}
+function cornerPlace(){const a=room();MM.x=a.x1-12-MM.r;MM.y=44+MM.r;MM.on=kmax>.02&&!phone();if(MM.on){const q=[MM.x-MM.r-8,MM.y-MM.r-8,MM.x+MM.r+8,MM.y+MM.r+8];labR.push(q);doorR.push(q)}}
+function cornerMap(t){if(!MM.on)return;const key=S.key+'|'+mapKey+'|'+shareV;if(!MM.data||MM.key!==key){MM.key=key;MM.data=mmData()}
+  const d=MM.data,k=kmax;d.path=anc(at).reverse().map(n=>d.idx.get(n));d.reach=at===root?0:at.E;Minimap.draw(ctx,{x:MM.x,y:MM.y,r:MM.r,alpha:k,t,dpr},d);
+  if(k>.5){const kk=MM.r*.92/d.half,zs=[];for(const n of d.nodes){if(n.dot)continue;const r=Math.max(6,n.r*kk+2);zs.push([MM.x+n.x*kk-r,MM.y+n.y*kk-r,2*r,2*r,n.node,'map',n.node.depth])}
+    zones.push(...zs);
+    if(hover&&mouse.in&&Math.hypot(mouse.x-MM.x,mouse.y-MM.y)<MM.r+5&&hover!==at){ctx.font=F(11.5,600);ctx.textAlign='right';ctx.textBaseline='top';ctx.fillStyle=TEXT;let y=MM.y+MM.r+10;for(const l of wrap(hover.title,F(11.5,600),190).slice(0,2)){halo(l,MM.x+MM.r,y);y+=14}}}}
+/* many things in one place: each becomes one line beside the title, the ones that ask for something first */
+const MANY={top:null,m:0,rank:[],shown:0,colW:0};
+function manyPlace(){for(const n of N)n._row=false;const leaves=n=>n.kids.filter(k=>!k.kids.length),w=at!==root&&leaves(at).length>=12?at:MANY.top&&N.includes(MANY.top)&&MANY.top.in>0?MANY.top:null;if(!w||phone()){MANY.top=null;MANY.m=0;return}
+  const ord={held:0,yes:1,way:2,zero:3,full:4,none:5};if(MANY.top!==w){MANY.top=w;MANY.rank=leaves(w).sort((a,b)=>(a.rec.chg==='same')-(b.rec.chg==='same')||ord[a.rec.cls]-ord[b.rec.cls]||(b.rec.st?b.rec.st.value:0)-(a.rec.st?a.rec.st.value:0))}
+  const fs=fitOf(w).s,m=MANY.m=ez(w.in)*(1-sstep(fs*1.25,fs*2.1,cam.s)),R=MANY.rank,rowH=19,per=Math.min(20,Math.ceil(R.length/2)),colW=MANY.colW=clamp(FR.rx*.86-200,150,360);MANY.shown=Math.min(R.length,per*2);
+  for(let c=0;c<2;c++){const col=R.slice(c*per,c*per+per);col.forEach((p,j)=>{const ox=c?200:-(194+colW),oy=(j-(col.length-1)/2)*rowH;p.sx=lerp(p.sx,w.sx+ox,m);p.sy=p.gy=lerp(p.sy,w.sy+oy,m);p.R=lerp(p.R,Math.min(p.R,5),m);p._row=m>.5})}}
+function fitText(p,font,w){const k=font+w;if(p._ftk===k)return p._ft;ctx.font=font;let t=p.title;if(ctx.measureText(t).width>w){while(t.length>4&&ctx.measureText(t+'…').width>w)t=t.slice(0,-1);t=t.replace(/[ ,.;:]+$/,'')+'…'}p._ftk=k;return p._ft=t}
+function manyDraw(){const w=MANY.top,m=MANY.m;if(!w||m<=.02)return;ctx.textAlign='left';ctx.textBaseline='middle';
+  for(const p of MANY.rank.slice(0,MANY.shown)){if(p.al<.5)continue;const strong=p.rec.cls==='yes'||(p.rec.cls==='held'&&!p.rec.st.end)||p.rec.chg!=='same',font=F(12,strong?700:500),x=p.sx,y=p.sy;
+    if(hover===p||sel===p){ctx.globalAlpha=m*.9;rrect(x-11,y-9.5,MANY.colW+6,19,9);ctx.fillStyle='#2a3566';ctx.fill()}
+    ctx.globalAlpha=m;ctx.font=font;ctx.fillStyle=strong||hover===p?TEXT:'#c9cde8';ctx.fillText(fitText(p,font,MANY.colW-20),x+11,y+.5);if(m>.5){zones.push([x-11,y-9.5,MANY.colW+6,19,p,'row']);labR.push([x-11,y-9.5,x+MANY.colW-5,y+9.5])}}
+  if(MANY.rank.length>MANY.shown){ctx.globalAlpha=m;ctx.font=F(12,500);ctx.fillStyle=DIM;ctx.textAlign='center';halo(`and ${MANY.rank.length-MANY.shown} more stand as points`,w.sx,w.sy+FR.ry*.62)}
+  ctx.globalAlpha=1}
+/* fewer turns of the wheel: one clear turn towards a place whose edge already shows goes in; one turn back, when one rests inside, goes out */
+const SNAP={acc:0,at:-1e9,count:0};
+function snap(e,mx,my){const d=e.deltaMode===1?e.deltaY*32:e.deltaY,now=clock();if(now-SNAP.at>260)SNAP.acc=0;SNAP.at=now;SNAP.acc+=d;if(e.ctrlKey||Math.abs(SNAP.acc)<90||mapT<1)return false;
+  const go=n=>{SNAP.acc=0;SNAP.count++;goTo(n,true);if(fly)fly.lock=true;return true},s=cam.s;
+  if(SNAP.acc<0){for(const k of at.kids){if(!k.kids.length)continue;const es=k.E*s;if(es/FR.ry<.28)continue;const dx=(k.ex-mx)/es,dy=(k.ey-my)/(es*ct);if(dx*dx+dy*dy<1)return go(k)}}
+  else if(at!==root&&cover(at)[0]<KIN+.12)return go(at.p);
+  return false}
+function disc(n,x,y,R,al){ctx.globalAlpha=al;
+  if(n.kids.length||n.root){const ke=ez(n.in);ctx.beginPath();ctx.arc(x,y,R,0,TAU);ctx.globalAlpha=al*lerp(1,.3,ke);ctx.fillStyle=n.group?'rgba(36,40,90,.55)':'#2a3558';ctx.fill();
+    if(n.rec&&mode==='stands'&&R>=20){ctx.globalAlpha=al*.32*(1-ke);ctx.fillStyle=n.col;ctx.fill()}ctx.globalAlpha=al;
+    if(n.group){ctx.setLineDash([3,4]);ctx.lineWidth=1.2;ctx.strokeStyle=DIM;ctx.stroke();ctx.setLineDash([])}
+    // ring: the share of each colour of all that hangs below, so parent and child never disagree
+    if(n.n&&R>9){let a=-Math.PI/2;const lw=clamp(R*.14,1.5,5.5)*lerp(1,.5,ke),gap=R>9?.05:0;ctx.lineWidth=lw;for(const k of KEYS){const c=n.cnt[k.k];if(!c)continue;const w=c/n.n*TAU;ctx.strokeStyle=k.k==='way'?ramp(.5):k.col;ctx.beginPath();ctx.arc(x,y,R+lw/2+.5,a+(w>gap*2?gap/2:0),a+w-(w>gap*2?gap/2:0));ctx.stroke();a+=w}}}
+  else{if(R>2.2&&((mode==='changed'&&n.key!=='same')||(mode==='who'&&n.rec.part.size))){const g=R*3.2+7;ctx.globalAlpha=al*.8;ctx.drawImage(glow(mode==='who'?TEXT:n.col),x-g,y-g,g*2,g*2);ctx.globalAlpha=al}
+    ctx.beginPath();ctx.arc(x,y,Math.max(R,1.3),0,TAU);ctx.fillStyle=n.col;ctx.fill();
+    if(mode==='who'&&n.rec.part.size&&R>2){ctx.lineWidth=1.4;ctx.strokeStyle=TEXT;ctx.stroke()}}
+  const k=n.kind;if(k&&k.icon&&R>=11&&!(n.in>.3)){const sz=n.kids.length?Math.min(R*.9,30):R*1.25;icon(k.icon,x,y-(n.kids.length&&(R>=56||n.in>.5)?Math.max(R*.52,30):0),sz,n.kids.length?'rgba(243,241,255,.82)':'rgba(23,24,57,.85)')}}
+function title(n,x,y,R,al,force){if(al<.3)return;const ke=ez(n.in||0),big=(R>=56||ke>.5)&&(n.kids.length||n.root);ctx.globalAlpha=Math.min(1,al);
+  if(big){const fs=lerp(R>90?16:13.5,19,ke),f=F(fs,700),ls=cut(wrap(n.title,f,Math.max(R*1.55,290*ke)),R>90||ke>.5?3:2),lh=fs*1.22,y0=y-(ls.length-1)*lh/2+(n.kind&&n.kind.icon?6:0);ctx.textAlign='center';ctx.textBaseline='middle';
+    if(n.kind&&!n.group){ctx.font=F(11,700);ctx.fillStyle=hsl(n.kind.hue??160,70,76);ctx.fillText(n.kind.label.toUpperCase(),x,y0-lh+1)}
+    ctx.font=f;ctx.fillStyle=TEXT;let w=0;ls.forEach((l,i)=>{w=Math.max(w,ctx.measureText(l).width);ke>0?halo(l,x,y0+i*lh+3):ctx.fillText(l,x,y0+i*lh+3)});labR.push([x-Math.max(R,w/2),y-Math.max(R,lh*2),x+Math.max(R,w/2),y+Math.max(R,lh*2)]);
+    if(n.rec&&n.rec.st&&(R>90||ke>.5)){ctx.font=F(12,600);ctx.fillStyle=n.col;halo(n.rec.st.name,x,y0+ls.length*lh+6)}return}
+  const leaf=!n.kids.length,f=F(leaf?12:13,leaf?600:700),ls=cut(wrap(n.title,f,leaf?120:n===at?190:150),n===at?3:2),lh=15;ctx.font=f;let w=0;for(const l of ls)w=Math.max(w,ctx.measureText(l).width);
+  const h=ls.length*lh,g=n.kids.length?10:7,tries=[[x,y+R+g],[x,y-R-g-h],[x+R+g+w/2+2,y-h/2],[x-R-g-w/2-2,y-h/2]];
+  if(n.p===at&&n.kids.length&&!(at.in>0)){const dx=n.ex-at.sx,dy=n.ey-at.gy,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d,ex=n.E*cam.s+8;const X=n.ex,Y=n.ey-(n.gy-n.sy),ry=ex*ct+(n.gy-n.sy)*.35;   // tilted: the things of this place are lifted, and so is its name
+    tries.length=0;tries.push([X+ux*(ex+w/2*Math.abs(ux)),Y+uy*(ry+h/2*Math.abs(uy))-h/2],[X+ex+w/2,Y-h/2],[X-ex-w/2,Y-h/2],[X,Y+ry+4],[X,Y-ry-h-4],[X+ex*.75+w/2,Y-ry*.75-h],[X-ex*.75-w/2,Y-ry*.75-h],[X+ex*.75+w/2,Y+ry*.75],[X-ex*.75-w/2,Y+ry*.75])}   // outside its disc: outward first, then beside, below, above
+  let ok=null;for(const q of tries)if(free(q[0]-w/2-4,q[1]-2,w+8,h+4)){ok=q;break}
+  if(!ok){if(!force)return;ok=[clamp(tries[0][0],w/2+8,W-w/2-8),clamp(tries[0][1],44,H-62-h)];labR.push([ok[0]-w/2-4,ok[1]-2,ok[0]+w/2+4,ok[1]+h+2])}ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle=leaf?'#dcdaf2':TEXT;ls.forEach((l,i)=>halo(l,ok[0],ok[1]+i*lh))}
+function draw(t){nowT=t;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);project();labR=[];zones=[];doorR=[];if(VSW)labR.push(VSW);viewReserve();if(VF)for(const it of VF.items)it.n.al=0;manyPlace();cornerPlace();cLayout();const s=cam.s,mt=mapT<1?ease(mapT):1;
+  // the ground, when the map has height
+  {const f=GROUND&&GROUND.any?GROUND:hmode==='flat'&&!phone()?fieldOf('@flat',true):null,gA=f?(1-.85*kmax)*(GROUND?cam.tilt:.3*(1-cam.tilt))*mt:0;if(gA>.01){ctx.imageSmoothingQuality='high';ctx.globalAlpha=gA*.9;const ox=dpr*(FR.cx-cam.x*s),oy=FR.cy-cam.y*s*ct;
+      ctx.setTransform(dpr*s,0,0,dpr*s*ct,ox,dpr*(oy+zc*s*stl));ctx.drawImage(f.cv,f.x0,f.y0,f.size,f.size);ctx.strokeStyle='rgb(180,143,214)';
+      for(let k=0;k<LEVELS.length;k++){ctx.setTransform(dpr*s,0,0,dpr*s*ct,ox,dpr*(oy-(LEVELS[k]*f.HZ-zc)*s*stl));ctx.lineWidth=(1+k*.06)/s;ctx.globalAlpha=gA*.34*(.55+k*.09);ctx.stroke(f.paths[k])}
+      ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalAlpha=1}}
+  const path=hover?new Set(anc(hover)):null;
+  for(const n of N){n._m=null;if(!n.kids.length||n===root||n.al0<.02)continue;geo(n);if(n.in<=0)membrane(n)}
+  // lines of the map: parent to each child that has children
+  ctx.lineWidth=1;for(const n of N){if(!n.p||!n.kids.length)continue;const on=path&&path.has(n);ctx.globalAlpha=Math.min(n.al,n.p.al)*(on?.9:.2);ctx.strokeStyle=on?TEXT:'#78a0be';ctx.beginPath();ctx.moveTo(n.p.sx,n.p.sy);ctx.lineTo(n.sx,n.sy);ctx.stroke()}
+  // cross links: soft, bent towards where one stands
+  const ax=at.sx,ay=at.sy;for(const e of LINKS){const a=e.a,b=e.b,on=hover&&(a===hover||b===hover),al=Math.min(a.al,b.al);if(al<.3||(!on&&a.R<1.6&&b.R<1.6))continue;ctx.globalAlpha=on?.95:al*(hover?.07:at===root&&LINKS.length>60?.09:.2);ctx.strokeStyle=LILAC;ctx.lineWidth=on?1.8:1;
+    const mx=(a.sx+b.sx)/2,my=(a.sy+b.sy)/2,qx=lerp(mx,ax,.28),qy=lerp(my,ay,.28);ctx.beginPath();ctx.moveTo(a.sx,a.sy);ctx.quadraticCurveTo(qx,qy,b.sx,b.sy);ctx.stroke();
+    if(on){const lx=(a.sx+2*qx+b.sx)/4,ly=(a.sy+2*qy+b.sy)/4;ctx.font=F(12,600);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=LILAC;ctx.globalAlpha=1;const tw=ctx.measureText(e.label).width;if(free(lx-tw/2-3,ly-9,tw+6,18))halo(e.label,lx,ly)}}
+  // stems, when a number is the height
+  if(cam.tilt>.01&&!GROUND){for(const n of N){if(n.z*s*stl<2||n.al<.2)continue;ctx.globalAlpha=n.al*.42;ctx.strokeStyle=n.rec?n.col:'#aab0e8';ctx.lineWidth=clamp(n.R*.2,1,3.5);ctx.beginPath();ctx.moveTo(n.sx,n.gy);ctx.lineTo(n.sx,n.sy);ctx.stroke();ctx.globalAlpha=n.al*.3;ctx.beginPath();ctx.ellipse(n.sx,n.gy,Math.max(n.R,2),Math.max(n.R,2)*ct,0,0,TAU);ctx.fillStyle='#0d0e26';ctx.fill()}}
+  const order=cam.tilt>.01?[...N].sort((a,b)=>(a.kids.length?0:1)-(b.kids.length?0:1)||a.gy-b.gy):N;
+  const dimmed=n=>lit&&!lit(n)?.16:1;
+  for(const n of order){const al=n.al*dimmed(n);if(al<.02)continue;if(n.sx<-n.R-40||n.sx>W+n.R+40||n.sy<-n.R-40||n.sy>H+n.R+40)continue;disc(n,n.sx,n.sy,n.R,al)}
+  ctx.globalAlpha=1;
+  // the small ring of a leaf that I picked or point at
+  for(const n of new Set([sel,hover])){if(!n||n.kids.length||!n.rec||!n.rec.fl||n.al<.3)continue;flowRing(n,n.sx,n.sy,n.R+9,n.R+9,n===hover?.8:1)}
+  manyDraw();hud();
+  // names
+  ctx.globalAlpha=1;for(const n of N)if(n.al>.5&&n.R>6&&(n!==at||n.R<56)&&!(n.in>.5))labR.push([n.sx-n.R-1,n.sy-n.R-1,n.sx+n.R+1,n.sy+n.R+1]);
+  if(qv<.5)title(at,at.sx,at.sy,at.R,1-qv,true);
+  const cand=N.filter(n=>n!==at&&!n._row&&n.al>.5&&(n.p===at?n.R>3:n.kids.length?n.R>20:n.R>12)).sort((a,b)=>(b===sel)-(a===sel)||(b.p===at&&b.kids.length?1:0)-(a.p===at&&a.kids.length?1:0)||b.R-a.R);
+  for(const n of cand.slice(0,90))title(n,n.sx,n.sy,n.R,n.al*dimmed(n),n===sel||(n.p===at&&n.kids.length&&at===root));
+  // talk at a place, and who is there
+  for(const n of N){if(!n.rec||n.al<.4)continue;const c=n.rec.said.length,far=n.R<6;if(c&&(n.R>2.4||hmode==='talk')){const o=Math.max(n.R,3)*.74+(!far&&n.R<14?14-n.R:0),x=n.sx+o,y=n.sy-o;   // beside a small body, not on itctx.globalAlpha=n.al;
+      if(n.hot||hmode==='talk'){const g=far?9:16;ctx.globalAlpha=n.al*(.55+.25*Math.sin(nowT/600+n.i));ctx.drawImage(glow(LILAC),x-g,y-g,g*2,g*2);ctx.globalAlpha=n.al}
+      if(far){ctx.beginPath();ctx.arc(x,y,2.4,0,TAU);ctx.fillStyle=LILAC;ctx.fill()}else{ctx.beginPath();ctx.arc(x,y,8.5,0,TAU);ctx.fillStyle=LILAC;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=BG;ctx.stroke();icon('chat-circle',x,y,12,BG);zones.push([x-9,y-9,18,18,n,'chat'])}}}
+  viewSigns();
+  const seen={};for(const h of S.here){const n=byId[h.at];if(!n||n.al<.25||(CALL.on&&CALL.d.people.some(p=>p.did===h.did)))continue;const k=seen[n.i]=(seen[n.i]||0)+1,r=n.R<5&&mode!=='who'?6:9,x=n.sx-Math.max(n.R,3)*.74-(k-1)*13,y=n.sy-Math.max(n.R,3)*.74-4;ctx.globalAlpha=1;face(h.did,x,y,r,INCALL.has(h.did)?GREEN:BG);zones.push([x-r,y-r,r*2,r*2,n,'face',h.did])}
+  if(beacon&&N.includes(beacon)&&beacon.al>.1){const n=beacon,r=Math.max(n.R+7,12)+Math.sin(nowT/260)*2.5;ctx.globalAlpha=1;ctx.lineWidth=2;ctx.strokeStyle=TEXT;ctx.beginPath();ctx.arc(n.sx,n.sy,r,0,TAU);ctx.stroke();ctx.globalAlpha=.35;ctx.beginPath();ctx.arc(n.sx,n.sy,r+7,0,TAU);ctx.stroke()}
+  cornerMap(t);cDraw(t);
+  if(sel&&!sel.kids.length&&!sel._row&&sel.al>.2){ctx.globalAlpha=1;ctx.lineWidth=2;ctx.strokeStyle=TEXT;ctx.beginPath();ctx.arc(sel.sx,sel.sy,sel.R+4,0,TAU);ctx.stroke()}
+  ctx.globalAlpha=1}
+
+/* ---------- 7. the rest of the app round the map ---------- */
+let INCALL=new Set(), dirtyF=true, open={}, findQ='';
+const dirty=()=>{dirtyF=true};
+function crumb(){const p=anc(at).reverse(),el=$('crumb');let h=`<b class="fix far" data-go="home">Home</b><span class="s far">›</span><b class="fix${at===root?' in':''}" data-go="space">${esc(S.name)} ${ic('caret-down')}</b>`;
+  p.slice(1).forEach((n,i)=>{h+=`<span class="s${i<p.length-2?' far':''}">›</span><b class="${n===at?'in':'far'}" data-i="${n.i}">${esc(n.title)}</b>`});
+  h+=`<button class="pill${panel==='outline'?' on':''}" data-go="outline" title="Outline: the same map in words" style="margin-left:4px">${ic('tree-structure')}<span>Outline</span></button>`;el.innerHTML=h}
+function chrome(){$('bdna').innerHTML=`${ic('dna')}<span>DNA</span>`;$('bdna').classList.toggle('on',panel==='dna');$('bchat').innerHTML=`${ic('chat-circle')}<span>Chat</span>`;$('bchat').classList.toggle('on',panel==='side'&&tab==='chat');
+  const ms=[...S.members.values()].filter(m=>m.made||S.msgs.some(x=>x.by===m.did)).sort((a,b)=>a.rank-b.rank);$('people').innerHTML=ms.slice(0,4).map(m=>`<span class="face" style="background:${m.col===OTHERS?'#c9c9e6':m.col}" title="${esc(m.name)}">${esc(m.name.charAt(0))}</span>`).join('')+(ms.length>4?`<span class="more">+${ms.length-4}</span>`:'');
+  renderNav();
+  $('spaces').innerHTML=SP.map(x=>`<div class="row${x===S?' in':''}" data-s="${x.key}"><span class="d" style="background:${x===S?GREEN:FAINT};margin-top:5px"></span><span><b>${esc(x.name)}</b><small>${esc(x.whatFor)}</small></span></div>`).join('');
+  const hs=[['flat','Flat'],['much','How much'],['changed','What changed'],['who','Who is here'],['talk','Talk'],...S.nums.slice(0,2).map(f=>['f:'+f.name,cap1(f.label)])];if(!hs.some(h=>h[0]===hmode))hmode='flat';
+  $('heights').innerHTML=hs.map(h=>`<button data-h="${esc(h[0])}" class="${h[0]===hmode?'on':''}">${esc(h[1])}</button>`).join('');
+  $('mapby').innerHTML=S.mapBy.map(b=>`<button data-b="${esc(b.name)}" class="${b.name===mapKey?'on':''}" title="${esc(b.kinds.join(', '))}">${esc(b.label)}</button>`).join('')+`<button data-b="kind" class="${mapKey==='kind'?'on':''}">kind</button>`;
+  document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
+  INCALL=new Set(CALL.on?CALL.d.people.map(p=>p.did):[]);const cw=$('callw');cw.style.display=CALL.on?'none':'flex';cw.style.cursor=S.call?'pointer':'default';
+  cw.innerHTML=S.call?`${ic('phone')}<span>Join the call<small>${S.call.people.length} are in it</small></span>${S.call.people.map(p=>{const m=S.person(p.did);return`<span class="face" style="background:${m.col}">${esc(p.n.charAt(0))}</span>`}).join('')}`:`${ic('phone')}<span>Call<small>nobody is in one</small></span>`;
+  document.title=S.name+' · the map'}
+function setPanel(p){closeMenu();panel=panel===p?'':p;for(const id of['outline','dna','side'])$(id).classList.toggle('open',panel===id||(id==='side'&&panel==='side'));if(panel==='outline')outline();if(panel==='dna')dnaPane();if(panel==='side')side();chrome();crumb()}
+function rowOf(n,d){const kids=n.kids.length,un=open[n.i]??(inSub(at,n)||n===at);const dot=n.rec?n.col:DIM;
+  let h=`<div class="row${n===at?' in':''}" data-i="${n.i}" style="padding-left:${6+d*14}px"><span class="tw" data-tw="${n.i}">${kids?(un?'▾':'▸'):''}</span><span class="d" style="background:${dot}"></span><span class="t">${esc(n.title)}</span>${n.rec&&n.rec.said.length?`<span class="c" style="color:${LILAC}">${ic('chat-circle')}</span>`:''}${kids?`<span class="c">${n.n}</span>`:''}</div>`;
+  if(kids&&un){const ks=n.kids;h+=ks.slice(0,40).map(k=>rowOf(k,d+1)).join('')+(ks.length>40?`<div class="row" style="padding-left:${26+d*14}px;color:${FAINT}">and ${ks.length-40} more: go in to see them</div>`:'')}return h}
+function outline(){const el=$('outline');if(!el.firstChild)el.innerHTML=`<div class="ph">${ic('tree-structure')}Outline<button class="x" data-x>✕</button></div><input class="find" id="find" placeholder="Find here: a word or a name"><div class="scroll" id="rows"></div>`;
+  const q=findQ.trim().toLowerCase();let h='';if(q){const hit=N.filter(n=>n!==root&&n.title.toLowerCase().includes(q)).slice(0,60);h=hit.map(n=>`<div class="row" data-i="${n.i}"><span class="d" style="background:${n.rec?n.col:DIM}"></span><span class="t">${esc(n.title)}</span><span class="path">${esc(n.p&&n.p!==root?n.p.title:'')}</span></div>`).join('')||`<div class="row" style="color:${FAINT}">Nothing here has this word.</div>`}
+  else h=rowOf(root,0);$('rows').innerHTML=h}
+function dnaPane(){const fl=[...S.flows.values()],ks=[...S.kinds.values()].filter(k=>k.onMap),mb=S.mapBy.find(b=>b.name===mapKey),told=fl.reduce((s,f)=>s+f.told,0),allSt=fl.reduce((s,f)=>s+f.states.length,0),hued=fl.reduce((s,f)=>s+f.states.filter(x=>x.hue!==undefined).length,0);
+  const q=(a,b,c,miss)=>`<div class="q${miss?' miss':''}"><small>${a}</small><b>${b}</b><em>${c}</em></div>`;const sz=ks.filter(k=>k.sizeBy),icn=ks.filter(k=>k.icon).length;
+  const parts=new Set();for(const r of S.things)for(const d of r.part)parts.add(d);
+  $('dna').innerHTML=`<div class="ph">${ic('dna')}How this map reads the DNA<button class="x" data-x>✕</button></div><div class="body">
+  <div class="wf">${S.declared?`${esc(S.name)} says what its things are: ${ks.length} kinds, ${fl.length} ${fl.length===1?'flow':'flows'}.`:`${esc(S.name)} has no DNA written down. The kinds and fields are read from the things themselves.`} The page knows no word of it beforehand.</div>
+  ${q('What makes the map',mb?`“${esc(mb.label)}”: ${esc(mb.kinds.join(', '))}`:'Things stand by kind',mb?(mb.main?(mb.follow?'The DNA names it as the relation to follow.':'No kind names a relation to follow. This one leads from one thing to one other, and most things have it.'):'You chose this. A thing that has no such relation stays where it was.')+(S.mapBy.length>1?` It can also be: ${S.mapBy.filter(b=>b!==mb).map(b=>'“'+esc(b.label)+'”').join(', ')}.`:''):S.mapBy.length?'You chose this. A relation can make the map too.':'No relation leads from one thing to one other. So nothing is child of anything, and that is the honest map.',!S.mapBy.length)}
+  ${fl.length?q('How it stands',fl.map(f=>`${esc(f.name)} (${f.states.length} states)`).join(', '),`From far: the words every flow shares. Inside one flow: its own words. Value of a state: ${told} of ${allSt} written by the DNA, the others guessed from the order of the steps. Colour: ${hued} given by the DNA, the others a ramp by value.`):q('How it stands','No flow in this space','Nothing here is on its way to anything. Colour is the kind'+(S.few.length?`, or a field with few values: ${S.few.map(f=>esc(f.label)).join(', ')}.`:'.')+' The height and the two other ways to show still work.',true)}
+  ${q('What changed',S.log?`New things, ${S.log} steps and edits in the log, talk`:'New things and talk only',S.log?'From the stamps on each thing and from the log.':'Each thing says when it was made. Nobody wrote down steps or edits.',!S.log)}
+  ${q('Who works here',`${[...S.members.values()].filter(m=>m.made).length} made things, ${parts.size} take part in a flow, ${S.here.length} are here now`,'From who made each thing, who said yes or moved a step, and who is at a place.')}
+  ${q('Height','How much, what changed, who is here, talk'+(S.nums.length?', and: '+S.nums.map(f=>esc(f.label)).join(', '):''),(S.nums.length?'A number field can be the height when it is an amount.':'No kind has a number field that is an amount.')+(S.noHeight.length?' Left out, because it is no amount: '+S.noHeight.map(esc).join(', ')+'.':''))}
+  ${q('Icon and size',`${icn} of ${ks.length} kinds name an icon`+(sz.length?`; size: ${sz.map(k=>esc(k.label)+' by “'+esc(k.props.find(p=>p.name===k.sizeBy)?.label||k.sizeBy)+'”').join(', ')}`:''),sz.length?'The other kinds: size by what hangs below.':'No kind names a number for its size: size is by what hangs below.')}
+  <div class="q"><small>With the hand</small><em>Wheel: nearer, farther. Drag: move. Press a thing: go in. <kbd>Esc</kbd>: out. <kbd>0</kbd>: all of it.</em></div></div>`}
+function side(){const el=$('side'),place=tab==='chat'?(chatAt&&N.includes(chatAt)?chatAt:at):sel||at;
+  let h=`<div class="ph"><span class="tabs"><button data-tab="thing" class="${tab==='thing'?'on':''}">This thing</button><button data-tab="chat" class="${tab==='chat'?'on':''}">Chat</button>${CALL.on?`<button data-tab="call" class="${tab==='call'?'on':''}">Call</button>`:''}</span><button class="x" data-x>✕</button></div>`;
+  if(tab==='call'&&CALL.on){el.innerHTML=h+cSide();return}
+  if(tab==='thing'){const n=place,r=n.rec,k=n.kind;h+=`<div class="body">`;const leaf=!!r,tv=leaf?thingViews(n).filter(v=>v.fits):[],cv=leaf?viewOf(n,true):'plain';
+    if(tv.length>1)h+=`<div class="vsw">${tv.map(v=>`<button data-v="${esc(v.k)}" class="${v.k===cv?'on':''}">${esc(v.name)}</button>`).join('')}</div>`;
+    if(cv!=='plain'){h+=viewHtml(n,cv)+`<div class="fd"><small>Talk about it</small><span class="lk" data-chat="${n.i}">${ic('chat-circle')}<span>${r.said.length?r.said.length+(r.said.length===1?' message':' messages'):'Nobody has written here yet'}</span></span></div>`+foot('#9db8ff',`View by: <b>${esc(tv.find(v=>v.k===cv).from)}</b>`)+`</div>`;el.innerHTML=h;return}
+    if(k)h+=`<div class="kl" style="color:${hsl(k.hue??160,70,76)}">${ic(k.icon)}${esc(k.label)}${r&&r.st?`<span class="stt" style="border-color:${n.col};margin-left:4px">${esc(r.st.name)}</span>`:''}</div>`;
+    h+=`<h2>${esc(n.title)}</h2><div class="wf">${esc(n.root?S.whatFor:n.heap?`${n.n} things hang on nothing yet. This is not a kind: it is what nobody has placed.`:n.group?`${n.n} of this kind hang on nothing. ${k.whatFor}`:k.whatFor)}</div>`;
+    if(r&&r.fl){const f=r.fl,cur=f.by.indexOf(r.st),nx=f.steps.filter(s=>s.from===r.st.name);h+=`<div class="fl"><div class="n">${esc(f.name)}</div><div class="steps">${f.by.map((s,i)=>`<span class="${i===cur?'now':i<cur?'was':''}" title="${esc(s.whatFor)}">${esc(s.name)}</span>`).join('')}</div>`+
+      (r.run.held?`<div style="color:${WARN};font-weight:600">It can not go on: ${esc(r.run.held)}</div>`:'')+(nx.length?nx.map(s=>{const v=r.run.votes.filter(x=>x.to===s.to);return`<div><b>${esc(cap1(s.name))}</b> <span style="color:${DIM}">leads to “${esc(s.to)}”${s.needs>1||v.length?`. ${Math.max(s.needs,v.length+1)} must say yes; ${v.length?v.map(x=>esc(S.person(x.by).name)).join(', ')+' did':'nobody did yet'}`:''}.</span></div>`}).join(''):`<div style="color:${DIM}">${r.st.value>=1?'This is the end of the flow.':'No step leads on from here.'}</div>`)+`</div>`}
+    if(r){for(const p of k.props){const v=r.f[p.name];if(v===undefined||p.name===k.titleField)continue;h+=`<div class="fd"><small>${esc(cap1(p.label))}</small><b>${esc(/^did:/.test(String(v))?S.person(String(v)).name:v)}</b></div>`}
+      for(const[name,ids]of Object.entries(r.refs)){const rel=k.rels.find(x=>x.name===name),ok=ids.map(i=>byId[i]).filter(Boolean);if(!ok.length)continue;h+=`<div class="fd"><small>${esc(cap1(rel?rel.label:words(name)))}</small>${ok.map(o=>`<span class="lk" data-i="${o.i}"><span>${esc(o.title)}</span></span>`).join('')}</div>`}
+      const back=n.links.filter(e=>e.b===n);if(back.length)h+=`<div class="fd"><small>Leads here</small>${back.slice(0,8).map(e=>`<span class="lk" data-i="${e.a.i}"><span>${esc(e.label)}: ${esc(e.a.title)}</span></span>`).join('')}</div>`;
+      h+=`<div class="fd"><small>Made by</small><b>${esc(S.person(r.by||'did:x:somebody').name)}${r.at?', '+day(r.at):''}</b></div>`}
+    if(n.kids.length)h+=`<div class="fd"><small>Below it</small><b>${n.n-(r?1:0)} things</b></div>`;
+    if(r)h+=`<div class="fd"><small>Talk about it</small><span class="lk" data-chat="${n.i}">${ic('chat-circle')}<span>${r.said.length?r.said.length+(r.said.length===1?' message':' messages'):'Nobody has written here yet'}</span></span></div>`;
+    if(leaf)h+=foot(DIM,"View by: <b>the browser</b> · plain. Every thing looks like this when no view is for its kind.");
+    h+=`</div>`}
+  else{const n=place,ms=S.msgs.filter(m=>n===root?true:m.on&&byId[m.on]&&inSub(byId[m.on],n));h+=`<div style="padding:0 14px 6px"><div class="kl" style="color:${LILAC}">${ic('chat-circle')}Chat of this place</div><h2 style="font-size:16px;margin:4px 0">${esc(n.title)}</h2>${backTo&&N.includes(backTo)&&backTo!==n?`<span class="lk" data-back="1">${ic('arrow-left')}<span>back to ${esc(backTo.title)}</span></span>`:''}</div><div class="body" id="msgs">`;
+    h+=ms.length?ms.map(m=>{const p=S.person(m.by),o=m.on&&byId[m.on];return`<div class="msg${hotMsg===m?' hot':''}"><div class="h"><span class="face" style="background:${p.col===OTHERS?'#c9c9e6':p.col}">${esc(p.name.charAt(0))}</span><b>${esc(p.did===S.me?'You':p.name)}</b>${day(m.at)}, ${hm(m.at)}</div><p>${esc(m.text)}</p>${o&&o!==n?`<span class="lk" data-msg="${o.i}" title="Fly to its place">${ic('arrow-up-right')}<span>${esc(o.title)}</span></span>`:''}</div>`}).join(''):`<div class="wf" style="margin-top:14px">Nobody has written in this place yet, or below it.</div>`;
+    h+=`</div><div class="write"><input id="say" placeholder="Write to ${esc(n.title).slice(0,40)}"><button data-send="1">↑</button></div>`}
+  el.innerHTML=h;const b=$('msgs');if(b)b.scrollTop=b.scrollHeight}
+function openChat(n){backTo=chatAt&&chatAt!==n?chatAt:backTo;chatAt=n;tab='chat';panel='';setPanel('side')}
+function tip(n,x,y){const el=$('tip');if(!n){el.style.display='none';return}const r=n.rec,k=n.kind;
+  el.innerHTML=`${k?`<small style="color:${hsl(k.hue??160,70,76)}">${esc(k.label)}</small>`:''}${esc(n.title)}<em>${r?(r.st?`${esc(r.fl.name)}: ${esc(r.st.name)}${r.cls==='yes'?' · waits for a yes':r.cls==='held'&&!r.st.end?' · can not go on':''}`:'no flow')+` · ${esc(S.person(r.by||'did:x:somebody').name)}`:''}${n.kids.length?`${r?' · ':''}${n.n-(r?1:0)} below`:''}</em>`;
+  el.style.display='block';const w=el.offsetWidth,h=el.offsetHeight;el.style.left=clamp(x+16,6,W-w-6)+'px';el.style.top=clamp(y+18,46,H-h-6)+'px'}
+
+/* ---------- 7b. views: another way to draw the same things at the same place. The map is always one press away ---------- */
+const chosen=new Map(), always=new Set();let qv=0, vwKey='', menuOn=false, toastT=0, askFn=null, dragC=null;
+const vw=$('vw'), vmenu=$('vmenu'), askEl=$('ask'), toastEl=$('toast');
+const nodeKey=n=>S.key+'|'+(n.rec?n.rec.id:n.root?'@':'g:'+n.title);
+function boardFlow(n){const c=new Map();for(const k of n.kids)if(k.rec&&k.rec.fl)c.set(k.rec.fl,(c.get(k.rec.fl)||0)+1);if(!c.size)return null;const pick=flowPick&&[...c.keys()].find(f=>f.name===flowPick);return pick||[...c.entries()].sort((a,b)=>b[1]-a[1])[0][0]}
+function compiled(v){if(v.fn===undefined){try{v.fn=new Function('return ('+v.text+')')();if(v.fn.css){const st=document.createElement('style');st.textContent=v.fn.css;document.head.appendChild(st)}}catch(e){v.fn=null;v.broken=String(e)}}return v.fn}
+function placeViews(n){const bf=boardFlow(n),out=[{k:'graph',name:'Map',icon:'graph',what:'the things and how they hang together',from:"the browser's own",fits:true},{k:'list',name:'List',icon:'list-bullets',what:'one line for each thing',from:"the browser's own",fits:true},
+    {k:'board',name:'Board',icon:'columns',what:bf?`one column for each state of “${bf.name}”`:'for a place where things run a flow',from:"the browser's own, made from the states of the flow",fits:!!bf}];
+  for(const v of S.views)if(v.on==='place')out.push({k:'v:'+v.name,name:v.name,icon:'squares-four',what:v.whatFor||`for a ${S.kinds.get(v.kind).label} with things below`,from:v.from,fits:!!(n.kind&&n.kind.name===v.kind&&n.rec&&compiled(v)),v});return out}
+function thingViews(n){const out=[{k:'plain',name:'Plain',icon:'rows',what:'its kind, its name, its fields',from:"the browser's own",fits:true}];for(const v of S.views)if(v.on==='thing')out.push({k:'v:'+v.name,name:v.name,icon:'squares-four',what:`for a ${S.kinds.get(v.kind).label}`,from:v.from,fits:!!(n&&n.kind&&n.kind.name===v.kind&&compiled(v)),v});return out}
+const thingNow=()=>null;function setThingView(n,k){if(!thingViews(n).some(v=>v.k===k&&v.fits))return false;chosen.set(S.key+'|kind|'+n.kind.name,k);side();return true}
+function viewOf(n,thing){const fs=(thing?thingViews(n):placeViews(n)).filter(v=>v.fits),c=chosen.get(thing?S.key+'|kind|'+n.kind.name:nodeKey(n));if(c&&fs.some(v=>v.k===c))return c;
+  if(thing)return fs.length>1?fs[1].k:'plain';const l=n.rec&&n.rec.look;return l&&fs.some(v=>v.k===l)?l:'graph'}
+function setView(k){const t=thingNow(),n=t||at,fs=t?thingViews(t):placeViews(at);if(!fs.some(v=>v.k===k&&v.fits))return false;chosen.set(t?S.key+'|kind|'+t.kind.name:nodeKey(n),k);closeMenu();vwKey='';if(t)side();renderNav();return true}
+function closeMenu(){if(menuOn){menuOn=false;vmenu.style.display='none'}}
+function renderNav(){const t=thingNow(),all=t?thingViews(t):placeViews(at),cur=viewOf(t||at,!!t);
+  $('views').innerHTML=all.filter(v=>v.fits).map(v=>`<button data-v="${esc(v.k)}" class="${v.k===cur?'on':''}">${ic(v.icon)}${esc(v.name)}</button>`).join('')+`<button data-v="@all" class="${menuOn?'on':''}">All views ${ic('caret-down')}</button>`;
+  if(menuOn){const other=t?placeViews(at):thingViews(null),row=(v,on)=>`<div class="mi ${on?'':'off'}" ${on?`data-v="${esc(v.k)}"`:''}><span class="ck">${on&&v.k===cur?'✓':''}</span><b>${esc(v.name)}</b><span>${esc(v.what)} · ${esc(v.from)}</span></div>`;
+    vmenu.innerHTML=`<small>Views for this ${t?esc(t.kind.label):'place'}</small>`+all.filter(v=>v.fits).map(v=>row(v,true)).join('')+`<small>Other views in this space</small>`+[...all.filter(v=>!v.fits),...other.filter(v=>v.k!=='plain').map(v=>({...v,what:v.what+', shown in “This thing”'}))].map(v=>row(v,false)).join('')+`<em>Order: mine first, then the space's, then the plain look. A view may read what it shows. To change something it asks.</em>`;vmenu.style.display='block'}}
+const viewHelp=n=>({esc,when:ts=>{const d=Date.parse(ts);return isNaN(d)?String(ts):day(d)+', '+hm(d)},more:n.rec&&S.more[n.rec.id]||null,thing:id=>{const o=byId[id];return o?{title:o.title,f:o.rec.f}:null},go:id=>{const o=id&&byId[id];return o?`<span class="lk" data-go="${esc(id)}"><span>${esc(o.title)}</span></span>`:esc(id===null?S.name:'')}});
+const viewThing=n=>{const r=n.rec,kid=k=>({id:k.rec.id,title:k.title,f:k.rec.f,refs:k.rec.refs,kind:k.kind.label,state:k.rec.st?k.rec.st.name:'',col:k.col});return{id:r.id,title:n.title,f:r.f,refs:r.refs,state:r.st?r.st.name:'',col:n.col,by:S.person(r.by||'did:x:somebody').name,parent:n.p&&n.p.rec?n.p.rec.id:null,kids:n.kids.filter(k=>k.rec).map(kid)}};
+function viewHtml(n,k){const v=S.views.find(x=>'v:'+x.name===k),fn=v&&compiled(v);if(!fn)return'';try{return fn.html(viewThing(n),viewHelp(n))}catch(e){return`<div class="wf">This view does not work here: ${esc(String(e))}</div>`}}
+const foot=(col,txt)=>`<div class="vfrom"><i style="background:${col}"></i><span>${txt}</span></div>`;
+function renderView(){const cur=viewOf(at),key=nodeKey(at)+'|'+cur+'|'+shareV+'|'+mapKey;if(key===vwKey)return;vwKey=key;if(cur==='graph'){vw.innerHTML='';return}
+  const head=(k,by)=>`<div class="vhead"><span class="k">${esc(k)}</span><b>${esc(at.title)}</b><span class="by">${by}</span></div>`,card=n=>{const r=n.rec,v=r.run?r.run.votes:[],stp=v.length&&r.fl.steps.find(s=>s.from===r.st.name&&s.to===v[0].to);
+      return`<div class="vcard" data-go="${n.i}" data-card="${n.i}" style="border-left-color:${n.col}"><b>${esc(n.title)}</b><small>${esc(S.person(r.by||'did:x:somebody').name)}${n.kids.length?` · ${n.n-1} below`:''}${r.said.length?` · ${r.said.length} in the chat`:''}</small>${v.length?`<span class="ask">${v.length} of ${Math.max(stp?stp.needs:2,v.length+1)} said yes to “${esc(v[0].to)}”${v.some(x=>x.by===S.me)?' · you asked':''}</span>`:''}${r.cls==='held'&&!r.st.end?`<span class="held">can not go on${r.run.held?': '+esc(r.run.held):''}</span>`:''}</div>`};
+  if(cur==='list'){const ks=[...at.kids].sort((a,b)=>(b.kids.length?1:0)-(a.kids.length?1:0)||a.title.localeCompare(b.title));
+    vw.innerHTML=head('List',"View by: <b>the browser</b> · one line for each thing")+`<div class="vlist">${ks.map(n=>`<div class="vrow" data-go="${n.i}"><i style="background:${n.rec?n.col:DIM}"></i><b>${esc(n.title)}</b><span>${esc(n.kind?n.kind.label:'')}</span><span style="color:${n.rec&&n.rec.st?n.col:FAINT}">${esc(n.rec&&n.rec.st?n.rec.st.name:n.rec?'no flow':'')}</span><span>${esc(n.rec?S.person(n.rec.by||'did:x:somebody').name:'')}</span><span>${n.kids.length?n.n-(n.rec?1:0)+' below':''}</span></div>`).join('')}</div>`+foot(DIM,`${ks.length} things stand here.`)}
+  else if(cur==='board'){const f=boardFlow(at),mine=at.kids.filter(k=>k.rec&&k.rec.fl===f),rest=at.kids.length-mine.length,here=at.rec&&at.rec.fl===f&&at.rec.st;
+    vw.innerHTML=head('Board',`View by: <b>the browser</b> · made from the states of the flow “${esc(f.name)}”`)+`<div class="vcols">${f.by.map(s=>{const cs=mine.filter(k=>k.rec.st===s),gate=f.steps.filter(x=>x.to===s.name&&x.needs>1)[0];
+      return`<div class="vcol" data-st="${esc(s.name)}"><div class="ch"><i style="background:${s.col}"></i><b>${esc(s.name)}</b><em>${cs.length}</em></div><div class="cs">${gate?`gate: ${gate.needs} must say yes`:esc(s.whatFor||'')}</div><div class="cards">${cs.map(card).join('')||'<div class="none">nothing here now</div>'}</div></div>`}).join('')}</div>`+
+      foot(FLOW,`Moving a card to another column asks for that step. The view does not decide: the flow does.${rest?` ${rest} more ${rest===1?'thing stands':'things stand'} here and ${rest===1?'runs':'run'} another flow, or none: see List.`:''}`)}
+  else vw.innerHTML=head(cur.slice(2),`View by: <b>${esc((S.views.find(x=>'v:'+x.name===cur)||{}).from||'')}</b>`)+`<div class="vown">${viewHtml(at,cur)}</div>`}
+function say(html){toastEl.innerHTML=html;toastEl.style.display='block';toastT=clock()+7000}
+function reclass(){for(const r of S.things)S.classify(r);dirty();vwKey=''}
+function doAsk(n,stp){const r=n.rec,was={state:r.run.state,votes:r.run.votes.slice(),moved:r.moved.slice()};r.run.votes.push({to:stp.to,by:S.me||'did:x:me'});const have=r.run.votes.filter(v=>v.to===stp.to).length;
+  if(have>=stp.needs){r.run.state=stp.to;r.run.votes=[];r.run.held='';r.moved.push({to:stp.to,by:S.me||'did:x:me',at:S.now});say(`The step “${esc(stp.name)}” is taken: “${esc(short(n.title,40))}” is now “${esc(stp.to)}”. <u data-undo="1">Undo</u>`)}
+  else say(`Asked for the step “${esc(stp.name)}”. ${stp.needs} must say yes; ${have} did. <u data-undo="1">Undo</u>`);
+  toastEl._undo=()=>{r.run.state=was.state;r.run.votes=was.votes;r.moved=was.moved;reclass();toastEl.style.display='none'};reclass()}
+function wish(n,to){const r=n.rec;if(r.st.name===to)return;const stp=r.fl.steps.find(s=>s.from===r.st.name&&s.to===to);if(!stp){say(`No step leads from “${esc(r.st.name)}” to “${esc(to)}”. The card stays.`);return}
+  const ak=nodeKey(at)+'|'+viewOf(at);if(always.has(ak)){doAsk(n,stp);return}
+  askEl.innerHTML=`<small>The browser asks · not the view</small><h3>This asks for the step <b>“${esc(stp.name)}”</b> for <b>“${esc(short(n.title,70))}”</b>.</h3><p>It would then be “${esc(stp.to)}”. ${stp.needs>1?`Nothing is changed before ${stp.needs} have said yes.`:'One yes is enough for this step: it is taken at once.'}</p><p>“Always” is only for asking for a step in this place, on this device. Each time you see it and can undo it.</p><div class="bt"><button data-a="once" class="go">Allow once</button><button data-a="always">Always for this view</button><button data-a="no">No</button></div>`;
+  askEl.style.display='block';askFn=a=>{askEl.style.display='none';askFn=null;if(a==='no')return;if(a==='always')always.add(ak);doAsk(n,stp)}}
+function viewFrame(dt){const cur=viewOf(at),want=cur!=='graph'&&mapT>=1?(at===root?1:ez(at.in)):0;qv+=clamp(want-qv,-dt/300,dt/300);if(qv>.01)renderView();
+  if(qv<=.01){vw.style.display='none'}else{const w=Math.min(2*FR.rx*.78,1060),h=2*FR.ry*(at===root?.9:.62);vw.style.display='flex';vw.style.left=FR.cx-w/2+'px';vw.style.top=FR.cy-h/2+'px';vw.style.width=w+'px';vw.style.height=h+'px';vw.style.opacity=qv;vw.style.pointerEvents=qv>.6?'auto':'none'}
+  if(toastEl.style.display==='block'&&clock()>toastT)toastEl.style.display='none'}
+vw.addEventListener('wheel',e=>{const sc=e.target.closest('.cards,.vlist,.vown');if(sc&&sc.scrollHeight>sc.clientHeight+2&&!(e.deltaY>0&&sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1)&&!(e.deltaY<0&&sc.scrollTop<=0))return;e.preventDefault();const b=$('stage').getBoundingClientRect();onWheel(e,e.clientX-b.left,e.clientY-b.top)},{passive:false});
+vw.addEventListener('pointerdown',e=>{const c=e.target.closest('[data-card]');if(!c||qv<.9)return;c.setPointerCapture(e.pointerId);dragC={c,n:N[+c.dataset.card],x:e.clientX,y:e.clientY,moved:false};e.preventDefault()});
+vw.addEventListener('pointermove',e=>{if(!dragC)return;const dx=e.clientX-dragC.x,dy=e.clientY-dragC.y;if(Math.hypot(dx,dy)>6)dragC.moved=true;if(dragC.moved){dragC.c.style.transform=`translate(${dx}px,${dy}px) rotate(1.5deg)`;dragC.c.style.zIndex=5;dragC.c.classList.add('drag');
+    vw.querySelectorAll('.vcol').forEach(col=>{const b=col.getBoundingClientRect();col.classList.toggle('over',e.clientX>=b.left&&e.clientX<=b.right)})}});
+vw.addEventListener('pointerup',e=>{const d=dragC;dragC=null;if(!d)return;d.c.style.transform='';d.c.style.zIndex='';d.c.classList.remove('drag');vw.querySelectorAll('.vcol').forEach(c=>c.classList.remove('over'));
+  if(!d.moved){openThing(d.n);return}const col=[...vw.querySelectorAll('.vcol')].find(c=>{const b=c.getBoundingClientRect();return e.clientX>=b.left&&e.clientX<=b.right});if(col)wish(d.n,col.dataset.st)});
+function openThing(n){if(n.kids.length){goTo(n);return}sel=n;tab='thing';if(panel!=='side'){panel='';setPanel('side')}else side();renderNav()}
+vw.addEventListener('click',e=>{if(e.target.closest('[data-card]'))return;const g=e.target.closest('[data-go]');if(!g)return;const n=/^\d+$/.test(g.dataset.go)?N[+g.dataset.go]:byId[g.dataset.go];if(n)openThing(n)});
+$('views').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.v==='@all'){menuOn=!menuOn;if(!menuOn)vmenu.style.display='none';renderNav()}else setView(b.dataset.v)};
+vmenu.onclick=e=>{const r=e.target.closest('[data-v]');if(r)setView(r.dataset.v)};
+askEl.onclick=e=>{const b=e.target.closest('[data-a]');if(b&&askFn)askFn(b.dataset.a)};
+toastEl.onclick=e=>{if(e.target.closest('[data-undo]')&&toastEl._undo)toastEl._undo()};
+
+/* ---------- 9. a call in the space: people at their place, the ground of the talk, few suggestions, each at its place ---------- */
+CALL={on:false,d:null,t:0,play:false,rate:20,S:[],follow:'',showMe:true,roundId:'',barKey:'',half:-1};
+const callEl=$('callbar'), cardsEl=$('cards'), SAND='#ffd9a0';
+const cPeople=()=>CALL.d.people.map(p=>({...p,m:S.person(p.did),me:p.did===S.me}));
+const cMe=()=>(CALL.d.people.find(p=>p.did===S.me)||{}).n||'';
+const cNode=id=>!id?null:byId[id]||null;
+function cLook(p){if(p.me)return sel&&sel.rec&&!sel.kids.length&&inSub(sel,at)?sel:at;let id='';for(const[t,x]of CALL.d.look[p.n]||[])if(t<=CALL.t)id=x;return cNode(id)||root}
+function cWeight(){const w=new Map(),t=CALL.t;for(const[a,b,tot,pl]of CALL.d.windows){if(t<=a)continue;const k=clamp((t-a)/(b-a),0,1)*Math.pow(.5,Math.max(0,t-b)/2);for(const id in pl)w.set(id,(w.get(id)||0)+pl[id]*k)}return w}
+const cHeard=()=>Math.round(CALL.d.windows.reduce((h,[a,b,tot])=>h+tot*clamp((CALL.t-a)/(b-a),0,1),0));
+const cClock=m=>{const[h,mi,se]=CALL.d.start.split(':').map(Number),x=h*3600+mi*60+se+Math.round(m*60);return String(Math.floor(x/3600)%24).padStart(2,'0')+':'+String(Math.floor(x/60)%60).padStart(2,'0')};
+// 1 light at the place, 2 it takes shape, 3 suggested, 4 kept
+const cPhase=s=>s.st==='kept'?4:s.st==='skip'?-1:s.t[2]!=null&&CALL.t>=s.t[2]?3:CALL.t>=s.t[1]?(s.t[2]==null&&CALL.t>s.t[1]+2.5?0:2):CALL.t>=s.t[0]?1:0;
+const cWords=s=>{if(s.text)return s.text;let w=s.words[0][1];for(const[t,x]of s.words)if(t<=CALL.t)w=x;return w};
+const cOpen=()=>CALL.S.filter(s=>cPhase(s)===3).sort((a,b)=>a.t[2]-b.t[2]);
+const cOver=()=>CALL.t>=CALL.d.len;
+function cJoin(){if(!S.call||CALL.on)return;CALL.on=true;CALL.d=S.call;CALL.t=0;CALL.play=false;CALL.follow='';CALL.roundId='';CALL.barKey='';CALL.S=S.call.S.map(s=>({...s,st:'',yes:new Set(),text:'',due:0,el:null,key:''}));callEl.style.display='flex';frame();chrome();dirty();flyTo(fitOf(at),600)}
+function cLeave(){if(!CALL.on)return;CALL.on=false;CALL.d=null;CALL.S=[];callEl.style.display='none';cardsEl.innerHTML='';if(tab==='call')tab='thing';frame();chrome();dirty();if(panel==='side')side();flyTo(fitOf(at),600)}
+function cSeek(t){CALL.t=clamp(t,0,CALL.d.len);CALL.half=-1;for(const s of CALL.S)s.key=''}
+function cSign(s,how,val){const me=cMe();if(how==='keep'){s.yes.add(me);s.due=clock()+1500}else if(how==='skip')s.st='skip';else if(how==='place'){s.place=val}else if(how==='text'){s.text=val}
+  if(s.needs.every(n=>s.yes.has(n)))cKept(s);s.key='';CALL.barKey=''}
+function cStep(dt){if(!CALL.on)return;if(CALL.play){CALL.t=Math.min(CALL.d.len,CALL.t+dt/60000*CALL.rate);if(cOver())CALL.play=false}
+  const me=cMe(),now=clock();for(const s of CALL.S){if(cPhase(s)!==3)continue;
+    // a yes said in the turn after the words counts; the yes of the others after my press is played here as an example
+    for(const n in s.near||{})if(CALL.t>=s.near[n]&&!s.yes.has(n)){s.yes.add(n);s.key=''}
+    if(!s.needs.includes(me)&&!s.due)s.due=now+2600;
+    if(s.due&&now>=s.due){for(const n of s.needs)if(n!==me)s.yes.add(n);s.due=0;s.key='';if(s.needs.every(n=>s.yes.has(n))){cKept(s);CALL.barKey=''}}}
+  const h=Math.floor(CALL.t*2);if(h!==CALL.half){CALL.half=h;if(hmode==='talk')dirty();if(panel==='side'&&tab==='call')side()}
+  if(CALL.follow&&!fly&&mapT>=1){const p=cPeople().find(p=>p.n===CALL.follow),n=p&&cLook(p),pl=n&&(n.kids.length?n:n.p||root);if(pl&&pl!==at)goTo(n,true)}
+  if(cOver()){const o=cOpen()[0],id=o?o.id:'';if(id!==CALL.roundId&&!fly){CALL.roundId=id;const n=o&&cNode(o.place);if(n)goTo(n,true)}}
+  cBar()}
+function cLine(){const t=CALL.t;if(cOver()){const n=cOpen().length;return n?`<em>The call is over. The round: ${n} ${n===1?'thing':'things'}, each at its place.</em>`:`<em>The call is over. Nothing waits.</em>`}
+  for(const[a,b,w]of CALL.d.quiet)if(t>=a&&t<b){const n=cOpen().length;return`<em>${esc(w)}.${n?` A pause: ${n} ${n===1?'thing waits':'things wait'}.`:''}</em>`}
+  let l=null;for(const x of CALL.d.lines)if(x[0]<=t)l=x;if(!l||t-l[0]>.7)return'<em>…</em>';const p=cPeople().find(p=>p.n===l[1]);return`<b style="color:${p?p.m.col:TEXT}">${esc(l[1])}</b> ${esc(l[2])}`}
+function cBar(){const d=CALL.d,sug=CALL.S.filter(s=>cPhase(s)>=3||s.st==='skip').length,kept=CALL.S.filter(s=>s.st==='kept').length,key=[Math.floor(CALL.t*12),CALL.play,CALL.rate,sug,kept,cOpen().length,CALL.follow].join('|');if(key===CALL.barKey)return;CALL.barKey=key;
+  callEl.innerHTML=`<span class="rec"></span><b>Call</b><button data-c="play" title="Space">${ic(CALL.play?'pause':'play')}</button><button data-c="back">‹</button><button data-c="fwd">›</button><button data-c="rate">${CALL.rate}×</button><span class="ck">${cClock(CALL.t)} · minute ${Math.min(Math.ceil(d.len),Math.floor(CALL.t)+1)} of ${Math.ceil(d.len)}</span>
+   <span class="tl" data-c="seek"><i style="width:${100*CALL.t/d.len}%"></i>${CALL.S.filter(s=>s.t[2]!=null).map(s=>`<u style="left:${100*s.t[2]/d.len}%"></u>`).join('')}</span><span class="ln">${cLine()}</span>
+   <span class="cnt">heard <b>${cHeard()}</b> · suggested <b>${sug}</b> · kept <b>${kept}</b></span>${cPeople().map(p=>`<span class="face" data-who="${esc(p.n)}" title="${esc(p.n)}: fly to where ${p.me?'I am':'they look'}" style="background:${p.m.col};cursor:pointer">${esc(p.n.charAt(0))}</span>`).join('')}<button data-c="people" class="t">${ic('users')}People</button><button data-c="leave" class="t">${ic('sign-out')}Leave</button>`}
+callEl.onclick=e=>{const w=e.target.closest('[data-who]');if(w){const p=cPeople().find(p=>p.n===w.dataset.who),n=p&&cLook(p);if(n)goTo(n,true);return}const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c;
+  if(c==='play'){if(cOver())cSeek(0);CALL.play=!CALL.play}else if(c==='back')cSeek(CALL.t-1);else if(c==='fwd')cSeek(CALL.t+1);else if(c==='rate')CALL.rate=CALL.rate===20?60:CALL.rate===60?6:20;
+  else if(c==='seek'){const r=b.getBoundingClientRect();cSeek((e.clientX-r.left)/r.width*CALL.d.len)}else if(c==='people'){if(panel==='side'&&tab==='call')setPanel('side');else{tab='call';panel='';setPanel('side');flyTo(fitOf(at),600)}}else if(c==='leave')cLeave();CALL.barKey=''};
+/* where the dashed thing of a suggestion stands: beside its place */
+function cSpot(s){const p=cNode(s.place);if(!p||p.al<.3)return null;let h=0;for(const c of s.id)h=h*31+c.charCodeAt(0);const a=(h%628)/100+.6,r=Math.max(p.R,4)+(p===at&&at!==root?46:20);return[p.sx+Math.cos(a)*r,p.sy+Math.sin(a)*r*.8,p]}
+function cCardHtml(s,round){const me=cMe(),mine=s.by===me,needMe=s.needs.includes(me),others=s.needs.filter(n=>n!==me),p=cNode(s.place),open=cOpen();
+  const who=s.needs.map(n=>`${esc(n===me?'You':n)}: ${s.yes.has(n)?'yes':n===s.by?'said it':'not yet'}`).join(' · ');
+  return`<small>${round?`The round · ${open.indexOf(s)+1} of ${open.length} · `:''}${esc(s.kind)} <span>· ${mine?'you':esc(s.by)} said it ${cClock(s.saidMin??s.t[2])}</span></small>`+
+   (s.edit?`<input class="ed" value="${esc(cWords(s))}">`:`<p>${esc(cWords(s))}</p>`)+(p?(round||p.al<.3?`<span class="lk" data-fly="1"><span>at: ${esc(p.title)}</span></span>`:''):`<em>No place yet. Put it at:</em>${(s.cand||[]).map(id=>cNode(id)?`<span class="lk" data-put="${esc(id)}"><span>${esc(cNode(id).title)}</span></span>`:'').join('')}`)+
+   `<em>${esc(who)}${s.note?' · '+esc(s.note):''}${!needMe?` · Only ${esc(others.join(', '))} ${others.length>1?'sign':'signs'}: it was taken on.`:s.yes.has(me)&&others.some(n=>!s.yes.has(n))?` · waits for ${esc(others.filter(n=>!s.yes.has(n)).join(', '))}`:''}</em>`+
+   `<div class="bt">${needMe&&!s.yes.has(me)&&p?`<button data-k="keep" class="go">Keep</button>`:''}${needMe?`<button data-k="change">${s.edit?'Save':'Change'}</button>`:''}<button data-k="skip">Skip</button><u data-k="moment">▸ ${cClock(s.saidMin??s.t[2])} in the talk</u></div>`}
+function cLayout(){if(!CALL.on){return}const a=room(),over=cOver(),open=cOpen(),show=new Set(over?open.slice(0,1):open.slice(0,3)),placed=[];
+  for(const s of CALL.S){const on=show.has(s);if(!on){if(s.el){s.el.remove();s.el=null;s.key=''}s.card=null;continue}
+    if(!s.el){s.el=document.createElement('div');s.el.className='ccard';s.el.dataset.s=s.id;cardsEl.appendChild(s.el)}
+    const key=[cWords(s),[...s.yes].join(','),s.place,s.edit,over,open.length,cNode(s.place)&&cNode(s.place).al<.3].join('|');if(key!==s.key){s.key=key;s.el.innerHTML=cCardHtml(s,over);s.el.classList.toggle('round',over);s.h=0}
+    const w=over?420:262;s.el.style.width=w+'px';const h=s.h||(s.h=s.el.offsetHeight),sp=cSpot(s);let best=null;
+    const hit=(x,y)=>{let c=0;if(x<a.x0||x+w>a.x1||y<a.y0+4||y+h>a.y1)c+=50;for(const q of placed)if(x<q[0]+q[2]+8&&x+w>q[0]-8&&y<q[1]+q[3]+8&&y+h>q[1]-8)c+=30;for(const q of labR)if(x<q[2]&&x+w>q[0]&&y<q[3]&&y+h>q[1])c+=6;
+      for(const n of N){if(n.al<.4||n.R<7||n===at&&n.R>60)continue;if(n.sx+n.R>x&&n.sx-n.R<x+w&&n.sy+n.R>y&&n.sy-n.R<y+h)c+=n.kids.length?4:1}
+      if(at.R>20&&Math.abs(at.sx-x-w/2)<w/2+110&&Math.abs(at.sy-y-h/2)<h/2+36)c+=12;if(at!==root){const pa=Math.atan2(-at.oy,-at.ox),dx=FR.cx+(FR.rx-46)*Math.cos(pa),dy=FR.cy+(FR.ry-40)*Math.sin(pa);if(Math.abs(dx-x-w/2)<w/2+80&&Math.abs(dy-y-h/2)<h/2+50)c+=20}return c};
+    // near its dashed thing, with a short line, where there is room; else at the side
+    const tries=sp?[[sp[0]+24,sp[1]-h/2],[sp[0]-24-w,sp[1]-h/2],[sp[0]-w/2,sp[1]+24],[sp[0]-w/2,sp[1]-24-h],[sp[0]+60,sp[1]+30],[sp[0]-60-w,sp[1]+30],[sp[0]+60,sp[1]-30-h],[sp[0]-60-w,sp[1]-30-h],[sp[0]+130,sp[1]-h/2],[sp[0]-130-w,sp[1]-h/2]]:[];
+    if(over)tries.length=0;for(const q of tries){const c=hit(q[0],q[1]);if(!best||c<best[2])best=[q[0],q[1],c]}
+    if(!best||best[2]>=30){const col=placed.length,x=over?(a.x0+a.x1)/2-w/2:sp?a.x1-w-8:a.x0+8;let y=over?a.y1-h-10:sp?a.y0+150:a.y1-h-10;for(let g=0;g<6&&placed.some(q=>x<q[0]+q[2]&&x+w>q[0]&&y<q[1]+q[3]+8&&y+h>q[1]-8);g++)y+=sp?h+10:-(h+10);best=[x,y,0]}
+    const x=clamp(best[0],a.x0,a.x1-w),y=clamp(best[1],a.y0,a.y1-h);placed.push([x,y,w,h]);s.card=[x,y,w,h];s.el.style.left=x+'px';s.el.style.top=y+'px';s.el.style.width=w+'px';labR.push([x-4,y-4,x+w+4,y+h+4]);doorR.push([x-4,y-4,x+w+4,y+h+4])}}
+function cDraw(t){if(!CALL.on)return;const w=cWeight(),ps=cPeople();
+  // light where the talk is
+  for(const[id,v]of w){const n=cNode(id);if(!n||n.al<.3||v<1)continue;const g=clamp(14+v*5,18,70)+Math.max(n.R,3);ctx.globalCompositeOperation='lighter';ctx.globalAlpha=n.al*clamp(.18+v*.05,0,.6)*(.85+.15*Math.sin(t/500+n.i));ctx.drawImage(glow(SAND),n.sx-g,n.sy-g,g*2,g*2);ctx.globalCompositeOperation='source-over';
+    if(v>=3&&n.R>=9&&!n._row){ctx.globalAlpha=n.al;ctx.font=F(11.5,700);ctx.fillStyle=SAND;ctx.textAlign='center';ctx.textBaseline='bottom';const s=`${Math.round(v)} heard here`,tw=ctx.measureText(s).width;if(free(n.sx-tw/2-3,n.sy-n.R-24,tw+6,16))halo(s,n.sx,n.sy-n.R-9)}}
+  ctx.globalAlpha=1;
+  for(const s of CALL.S){if(s.made)continue;const ph=cPhase(s),sp=cSpot(s);if(ph<=0||!sp)continue;const[x,y,p]=sp;
+    if(ph===1){const g=26+6*Math.sin(t/300);ctx.globalAlpha=.5;ctx.drawImage(glow(SAND),x-g,y-g,g*2,g*2)}
+    else if(ph===2||ph===3){ctx.globalAlpha=ph===2?.55:1;ctx.setLineDash([3,3]);ctx.lineWidth=1.6;ctx.strokeStyle=SAND;ctx.beginPath();ctx.arc(x,y,ph===2?7:10,0,TAU);ctx.fillStyle='rgba(23,24,57,.9)';ctx.fill();ctx.stroke();ctx.setLineDash([]);
+      if(ph===2){ctx.font=F(11.5,500);ctx.fillStyle=SAND;ctx.textAlign='left';ctx.textBaseline='middle';const tx=short(cWords(s),34);if(free(x+12,y-8,ctx.measureText(tx).width+4,16))halo(tx,x+12,y)}
+      else{ctx.font=F(12,700);ctx.fillStyle=SAND;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',x,y+.5);
+        if(s.card){const[cx,cy,cw,ch]=s.card,ex=clamp(x,cx,cx+cw),ey=clamp(y,cy,cy+ch);ctx.setLineDash([3,4]);ctx.lineWidth=1.2;ctx.globalAlpha=.8;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(ex,ey);ctx.stroke();ctx.setLineDash([])}}}
+    else if(ph===4){ctx.globalAlpha=1;ctx.beginPath();ctx.arc(x,y,10,0,TAU);ctx.fillStyle=GREEN;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=BG;ctx.stroke();icon('check',x,y,12,BG);if(p.R>=14||p===at){ctx.font=F(12,600);ctx.fillStyle=TEXT;ctx.textAlign='left';ctx.textBaseline='middle';const ls=cut(wrap(cWords(s),F(12,600),200),2);if(free(x+14,y-9,210,ls.length*15+4))ls.forEach((l,i)=>halo(l,x+15,y+i*15-(ls.length-1)*7))}}
+    zones.push([x-12,y-12,24,24,p,'sug'])}
+  ctx.globalAlpha=1;
+  // each one stands where they look: a dot from far, a face nearer, a small window at the door of the place I am in
+  let speak='';{let l=null;for(const x of CALL.d.lines)if(x[0]<=CALL.t)l=x;if(l&&CALL.t-l[0]<.45&&!cOver())speak=l[1]}
+  const seen={},pa=at!==root?Math.atan2(-at.oy,-at.ox):0;let wi=0;
+  for(const p of ps){if(p.me&&!CALL.showMe)continue;const n=cLook(p);if(!n)continue;const col=p.m.col,hot=speak===p.n;
+    if(n===at&&at!==root&&ez(at.in)>.6){const c=Math.cos(pa),sn=Math.sin(pa),k=wi++-(ps.length-1)/2,x=FR.cx+(FR.rx-46)*c-sn*k*64,y=FR.cy+(FR.ry-40)*sn+c*k*64,ww=54,hh=40;ctx.globalAlpha=1;rrect(x-ww/2,y-hh/2,ww,hh,9);ctx.fillStyle='#2b315f';ctx.fill();ctx.lineWidth=hot?2.4:1.4;ctx.strokeStyle=hot?TEXT:col;ctx.stroke();
+      ctx.save();rrect(x-ww/2,y-hh/2,ww,hh,9);ctx.clip();ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y-4,8,0,TAU);ctx.fill();ctx.beginPath();ctx.ellipse(x,y+hh/2+3,17,13,0,0,TAU);ctx.fill();ctx.restore();
+      ctx.font=F(11,600);ctx.fillStyle=TEXT;ctx.textAlign='center';ctx.textBaseline='top';halo(p.me?'You':p.n,x,y+hh/2+3);labR.push([x-ww/2-3,y-hh/2-3,x+ww/2+3,y+hh/2+18]);continue}
+    if(n.al<.25)continue;const k=seen[n.i]=(seen[n.i]||0)+1,r=n.R<4?4:9,x=n.sx-Math.max(n.R,3)*.74-(k-1)*15,y=n.sy-Math.max(n.R,3)*.74-4;
+    if(hot){ctx.globalAlpha=.5+.3*Math.sin(t/160);ctx.beginPath();ctx.arc(x,y,r+4,0,TAU);ctx.strokeStyle=TEXT;ctx.lineWidth=1.5;ctx.stroke()}ctx.globalAlpha=1;face(p.did,x,y,r,GREEN)}
+  // and in the corner map
+  if(MM.on&&MM.data){const kk=MM.r*.92/MM.data.half;for(const p of ps){const n=cLook(p);if(!n)continue;ctx.beginPath();ctx.arc(MM.x+(n.wx-BB.cx)*kk,MM.y+(n.wy-BB.cy)*kk,3.6,0,TAU);ctx.fillStyle=p.m.col;ctx.fill();ctx.lineWidth=1.2;ctx.strokeStyle=BG;ctx.stroke()}}}
+cardsEl.addEventListener('click',e=>{const c=e.target.closest('.ccard');if(!c)return;const s=CALL.S.find(x=>x.id===c.dataset.s);if(!s)return;const put=e.target.closest('[data-put]');if(put)return cSign(s,'place',put.dataset.put);
+  if(e.target.closest('[data-fly]')){const n=cNode(s.place);if(n)goTo(n,true);return}const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;
+  if(k==='keep'||k==='skip')cSign(s,k);else if(k==='change'){if(s.edit){const v=c.querySelector('.ed').value.trim();s.edit=false;if(v)cSign(s,'text',v);else s.key=''}else{s.edit=true;s.key=''}}else if(k==='moment')cSeek((s.saidMin??s.t[2])-.05)});
+cardsEl.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('ed')){const c=e.target.closest('.ccard'),s=CALL.S.find(x=>x.id===c.dataset.s);s.edit=false;cSign(s,'text',e.target.value.trim()||cWords(s))}e.stopPropagation()});
+function cSide(){const ps=cPeople(),said=CALL.d.lines.filter(l=>l[0]<=CALL.t).slice(-7);
+  return`<div style="padding:0 14px 6px"><div class="kl" style="color:${GREEN}">${ic('phone')}In the call</div></div><div class="body">${ps.map(p=>{const n=cLook(p);return`<div class="cwin"><div class="pic" style="--c:${p.m.col}"><i></i><b></b><span>${esc(p.me?p.n+(p.n==='You'?'':' (you)'):p.n)}</span></div><div>${p.me?'You look at':esc(p.n)+' looks at'}:<br><span class="lk" data-i="${n.i}"><span>${esc(n===root?'the whole':n.title)}</span></span>${p.me?`<br><span class="lk" data-show="1"><span>Show where I am: ${CALL.showMe?'on':'off'}</span></span>`:`<br><span class="lk" data-follow="${esc(p.n)}" style="${CALL.follow===p.n?'border-color:var(--green)':''}"><span>${CALL.follow===p.n?'Going along: on':'Go along'}</span></span>`}</div></div>`}).join('')}
+   <div class="fd"><small>What was said${CALL.d.invented?' · an invented talk':''}</small>${said.length?said.map(l=>{const n=cNode(l[3]),p=ps.find(p=>p.n===l[1]);return`<div class="said"><b style="color:${p?p.m.col:TEXT}">${esc(l[1])}</b> <span>${cClock(l[0])}</span><p>${esc(l[2])}</p>${n?`<span class="lk" data-i="${n.i}"><span>${esc(n.title)}</span></span>`:''}</div>`}).join(''):'<em style="color:var(--dim)">Nothing yet. Press play.</em>'}</div></div>`}
+
+/* ---------- 10. one way to browse: views stand at their place; back and forward; things fly into a board; what a call keeps becomes a thing ---------- */
+// at the top only Map and List. Every other view is chosen at the place it belongs to, at the place's own upper edge
+const vsw=$('vsw'),flyEl=$('flyers');let VSW=null,VF=null,cMadeN=0;
+function renderSwitch(){const all=placeViews(at),cur=viewOf(at),here=all.filter(v=>v.fits&&v.k!=='list'),c=all.find(v=>v.k===cur);
+  if(here.length<2&&!S.views.length){vsw.innerHTML='';return}
+  vsw.innerHTML=here.map(v=>`<button data-v="${esc(v.k)}" class="${v.k===cur?'on':''}">${ic(v.icon)}${esc(v.name)}</button>`).join('')+`<button data-v="@all" class="more${menuOn?' on':''}" title="All views this space has">${ic('caret-down')}</button>`+(c&&cur!=='list'&&cur!=='graph'?`<em>from ${esc(c.from)}</em>`:'')}
+renderNav=function(){const all=placeViews(at),cur=viewOf(at);
+  $('views').innerHTML=`<button data-v="graph" class="${cur!=='list'?'on':''}">${ic('graph')}Map</button><button data-v="list" class="${cur==='list'?'on':''}">${ic('list-bullets')}List</button>`;renderSwitch();
+  if(menuOn){const other=thingViews(null),row=(v,on)=>`<div class="mi ${on?'':'off'}" ${on?`data-v="${esc(v.k)}"`:''}><span class="ck">${on&&v.k===cur?'✓':''}</span><b>${esc(v.name)}</b><span>${esc(v.what)} · ${esc(v.from)}</span></div>`;
+    vmenu.innerHTML=`<small>Views for this place</small>`+all.filter(v=>v.fits).map(v=>row(v,true)).join('')+`<small>Other views in this space</small>`+[...all.filter(v=>!v.fits),...other.filter(v=>v.k!=='plain').map(v=>({...v,what:v.what+', shown in “This thing”'}))].map(v=>row(v,false)).join('')+`<em>Order: mine first, then the space's, then the plain look. A view may read what it shows. To change something it asks.</em>`;vmenu.style.display='block'}};
+function switchFrame(){const show=vsw.firstChild&&mapT>=1&&(at===root||ez(at.in)>.6);if(!show){vsw.style.display='none';VSW=null;if(menuOn&&!vsw.firstChild)closeMenu();return}
+  vsw.style.display='flex';const w=vsw.offsetWidth,x=at===root?Math.max(12,FR.cx-FR.rx-2):clamp(FR.cx-w/2,8,W-w-8),sb=document.querySelector('.sub'),top=sb?sb.offsetTop+sb.offsetHeight+6:44,y=at===root?top:Math.max(top,FR.cy-FR.ry+14);vsw.style.left=x+'px';vsw.style.top=y+'px';VSW=[x-6,y-4,x+w+6,y+32];
+  if(menuOn){vmenu.style.left=clamp(x,8,W-412)+'px';vmenu.style.top=y+36+'px';vmenu.style.right='auto'}}
+vsw.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.v==='@all'){menuOn=!menuOn;if(!menuOn)vmenu.style.display='none';renderNav()}else setView(b.dataset.v)};
+// in the map: far a small sign, nearer a small picture of the view, inside the view itself
+function viewReserve(){for(const n of N){n._vp=null;if(n.al<.4||n.in>0||n===at||!n.kids.length||n.R<2||n.E*cam.s<44)continue;const c=chosen.get(nodeKey(n))||(n.rec&&n.rec.look);if(!c||c==='graph'||c==='list')continue;const k=viewOf(n);if(k==='graph'||k==='list')continue;
+    const w=98,h=62;let best=null;for(const[dx,dy]of[[1,-1],[-1,-1],[1,1],[-1,1]]){const x0=n.sx+dx*n.R*.62-(dx<0?w:0),y0=n.sy+dy*n.R*.62-(dy<0?h:0);let hit=0;for(const q of N){if(q===n||q.al<.4||q.R<5)continue;if(q.sx+q.R>x0&&q.sx-q.R<x0+w&&q.sy+q.R>y0&&q.sy-q.R<y0+h)hit+=q.kids.length?3:1}if(y0<44||y0+h>H-60)hit+=9;if(!best||hit<best[2])best=[x0,y0,hit]}
+    n._vp=[best[0],best[1],w,h];labR.push([best[0]-3,best[1]-3,best[0]+w+3,best[1]+h+3])}}
+function viewSigns(){for(const n of N){if(n.al<.4||n.in>0||n===at||n._row)continue;
+    if(!n.kids.length){if(n.R>=14&&n.rec&&S.views.some(v=>v.on==='thing'&&v.kind===n.kind.name)){const x=n.sx+n.R*.74,y=n.sy+n.R*.74;ctx.globalAlpha=n.al;ctx.beginPath();ctx.arc(x,y,7,0,TAU);ctx.fillStyle='#9db8ff';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=BG;ctx.stroke();icon('squares-four',x,y,10,BG)}continue}
+    if(n.R<2)continue;const c=chosen.get(nodeKey(n))||(n.rec&&n.rec.look);if(!c||c==='graph'||c==='list')continue;const k=viewOf(n);if(k==='graph'||k==='list')continue;const v=placeViews(n).find(q=>q.k===k);ctx.globalAlpha=n.al;
+    if(n.E*cam.s<44){const far=n.R<7,o=Math.max(n.R,4)*.74+(far?3:0),x=n.sx+o,y=n.sy+o;ctx.beginPath();ctx.arc(x,y,far?5.5:8.5,0,TAU);ctx.fillStyle=FLOW;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=BG;ctx.stroke();icon(v.icon,x,y,far?8:12,BG);zones.push([x-9,y-9,18,18,n,'view']);continue}
+    if(!n._vp)continue;const[x0,y0,w,h]=n._vp;rrect(x0,y0,w,h,9);ctx.fillStyle='rgba(27,30,69,.97)';ctx.fill();ctx.lineWidth=1.3;ctx.strokeStyle=FLOW;ctx.stroke();
+    if(k==='board'){const f=boardFlow(n),st=f.by,cw=(w-12)/st.length;st.forEach((s,j)=>{const x=x0+6+j*cw,cs=n.kids.filter(q=>q.rec&&q.rec.fl===f&&q.rec.st===s).length;ctx.fillStyle=s.col;ctx.fillRect(x,y0+7,cw-3,3);ctx.fillStyle='rgba(243,241,255,.16)';ctx.fillRect(x,y0+12,cw-3,h-18);ctx.fillStyle='rgba(243,241,255,.72)';for(let i=0;i<Math.min(cs,6);i++)ctx.fillRect(x+1.5,y0+14+i*7,cw-6,4.5)})}
+    else{icon(v.icon,x0+20,y0+h/2,20,TEXT);ctx.fillStyle='rgba(243,241,255,.5)';for(let i=0;i<4;i++)ctx.fillRect(x0+38,y0+13+i*10,i%2?40:52,4.5)}
+    zones.push([x0,y0,w,h,n,'view'])}
+  ctx.globalAlpha=1}
+// back and forward: the place, the camera, the view, what was chosen. Esc is one level up; Back is where I was before
+const HIST={back:[],fwd:[],cur:null,key:'',nav:false};
+const hId=n=>n.rec?n.rec.id:n.root?'@':'g:'+n.title, hNode=id=>id==='@'?root:id.startsWith('g:')&&!byId[id]?N.find(n=>n.group&&'g:'+n.title===id)||root:byId[id]||root;
+function hSnap(){return{space:S.key,by:mapKey,at:hId(at),view:viewOf(at),sel:sel&&sel.rec?sel.rec.id:'',cam:{x:cam.x,y:cam.y,s:cam.s}}}
+function hBtn(){$('hb').disabled=!HIST.back.length;$('hf').disabled=!HIST.fwd.length}
+function hStep(){if(!S||!at)return;const k=S.key+'|'+mapKey+'|'+hId(at)+'|'+viewOf(at);if(!HIST.cur){HIST.cur=hSnap();HIST.key=k;hBtn();return}
+  if(k!==HIST.key){if(!HIST.nav){HIST.back.push(HIST.cur);if(HIST.back.length>80)HIST.back.shift();HIST.fwd=[]}HIST.nav=false;HIST.cur=hSnap();HIST.key=k;hBtn()}
+  else if(!fly&&Math.abs(zoomV)<.0005&&mapT>=1&&at.in!==undefined&&(at===root||at.in>=1)){HIST.cur.cam={x:cam.x,y:cam.y,s:cam.s};HIST.cur.sel=sel&&sel.rec?sel.rec.id:''}}
+function hGo(dir){const from=dir<0?HIST.back:HIST.fwd,to=dir<0?HIST.fwd:HIST.back;if(!from.length||!HIST.cur)return false;const h=from.pop();to.push(HIST.cur);HIST.nav=true;HIST.cur=h;
+  if(h.space!==S.key)setSpace(h.space,h.by);else if(h.by!==mapKey)setMapBy(h.by);const n=hNode(h.at);closeMenu();if(VF)vFlyEnd();
+  if(viewOf(n)!==h.view)chosen.set(nodeKey(n),h.view);setAt(n);sel=h.sel?byId[h.sel]||null:null;zoomV=0;flyTo(h.cam,650);vwKey='';HIST.key=S.key+'|'+mapKey+'|'+hId(at)+'|'+viewOf(at);HIST.nav=false;
+  renderNav();crumb();if(panel==='side')side();if(panel==='outline')outline();hBtn();return true}
+$('hb').onclick=()=>hGo(-1);$('hf').onclick=()=>hGo(1);
+addEventListener('keydown',e=>{if(e.altKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();e.stopImmediatePropagation();hGo(e.key==='ArrowLeft'?-1:1)}},true);
+addEventListener('mouseup',e=>{if(e.button===3){e.preventDefault();hGo(-1)}else if(e.button===4){e.preventDefault();hGo(1)}});
+// the same things fly from the map into the columns of the board, and back
+function vFly(toBoard){if(VF)vFlyEnd();const st=$('stage').getBoundingClientRect();if(toBoard){vwKey='';qv=Math.max(qv,.05);viewFrame(0)}
+  const items=[];vw.querySelectorAll('[data-card]').forEach(c=>{const n=N[+c.dataset.card],b=c.getBoundingClientRect();if(!n||!b.width||n.sx===undefined)return;const R=Math.max(n.R,3),dot=[n.sx-R,n.sy-R,2*R,2*R,R],card=[b.left-st.left,b.top-st.top,b.width,b.height,10];
+    if(card[1]>H||card[1]+card[3]<0)return;const el=document.createElement('div');el.className='flyc';el.style.background=n.col;el.style.setProperty('--c',n.col);el.innerHTML=`<b>${esc(n.title)}</b>`;flyEl.appendChild(el);items.push({n,c,el,a:toBoard?dot:card,b:toBoard?card:dot});c.style.visibility='hidden'});
+  if(!items.length)return;VF={items,t0:clock(),ms:700,toBoard};vFlyStep()}
+function vFlyStep(){if(!VF)return;const u=clamp((clock()-VF.t0)/VF.ms,0,1),e=ease(u);for(const it of VF.items){const s=it.el.style,a=it.a,b=it.b;s.left=lerp(a[0],b[0],e)+'px';s.top=lerp(a[1],b[1],e)+'px';s.width=lerp(a[2],b[2],e)+'px';s.height=lerp(a[3],b[3],e)+'px';s.borderRadius=lerp(a[4],b[4],e)+'px';it.el.firstChild.style.opacity=sstep(.35,.85,VF.toBoard?e:1-e)}
+  if(u>=1)vFlyEnd()}
+function vFlyEnd(){if(!VF)return;for(const it of VF.items){it.el.remove();if(it.c.isConnected)it.c.style.visibility=''}VF=null}
+{const sv=setView;setView=function(k){const prev=viewOf(at),ok=sv(k);if(ok){const now=viewOf(at);if(prev==='graph'&&now==='board')vFly(true);else if(prev==='board'&&now==='graph')vFly(false)}return ok}}
+// what the call keeps becomes a real thing of this page's data, at its place; and it can be taken back
+function remap(selId){const atId=at.rec?at.rec.id:null,sId=selId||(sel&&sel.rec?sel.rec.id:null);buildMap(mapKey);at=atId&&byId[atId]||root;for(const n of N)n.in=n!==root&&n.kids.length&&inSub(at,n)?1:0;sel=sId?byId[sId]||null:null;hover=null;lit=null;beacon=null;MANY.top=null;shares();chrome();dirty();vwKey='';HIST.key='';HIST.nav=true;if(panel==='outline')outline();if(panel==='side')side()}
+function cKept(s){s.st='kept';const p=cNode(s.place);if(!p||!p.rec||s.made)return;const kids=p.kids.filter(k=>k.rec),cnt=new Map();for(const k of kids)cnt.set(k.kind,(cnt.get(k.kind)||0)+1);
+  const kind=[...S.kinds.values()].find(k=>k.onMap&&(k.label===s.kind||k.name===s.kind)&&S.base.get(k.name))||[...cnt.entries()].sort((a,b)=>b[1]-a[1]).map(e=>e[0]).find(k=>S.base.get(k.name))||(S.base.get(p.kind.name)?p.kind:null);
+  if(!kind){say('It is kept in the call. This space has no way to hang a new thing at this place.');return}
+  const fl=[...S.flows.values()].find(f=>kids.some(k=>k.kind===kind&&k.rec.fl===f)),id='kept-'+s.id+'-'+(++cMadeN),words=cWords(s);
+  const rec={id,kind,f:{[kind.titleField||'title']:words},refs:{[S.base.get(kind.name)]:[p.rec.id]},by:S.me||'did:x:me',at:S.now,run:fl?{flow:fl.name,state:fl.by[0].name,votes:[],held:''}:null,moved:[],edited:[],said:[],fromCall:true};
+  kind.recs.push(rec);S.recs.set(id,rec);S.things.push(rec);S.classify(rec);s.made=id;remap(id);
+  say(`Kept: “${esc(short(words,50))}” now stands at “${esc(short(p.title,40))}” as a ${esc(kind.label)}. <u data-undo="1">Take it back</u>`);toastT=clock()+15000;toastEl._undo=()=>{cUnmake(s);toastEl.style.display='none'}}
+function cUnmake(s){const r=S.recs.get(s.made);if(!r)return;S.recs.delete(r.id);S.things.splice(S.things.indexOf(r),1);r.kind.recs.splice(r.kind.recs.indexOf(r),1);s.made='';s.st='';s.yes.clear();s.due=0;s.key='';if(CALL.on)CALL.barKey='';if(sel&&sel.rec===r)sel=null;remap()}
+// a suggestion can be dragged onto the map: where it is dropped is its place
+let dragS=null;
+cardsEl.addEventListener('pointerdown',e=>{const c=e.target.closest('.ccard');if(!c||e.target.closest('button,input,u,.lk'))return;const s=CALL.S.find(x=>x.id===c.dataset.s);if(!s)return;c.setPointerCapture(e.pointerId);dragS={s,c,x:e.clientX,y:e.clientY,moved:false}});
+cardsEl.addEventListener('pointermove',e=>{const d=dragS;if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.hypot(dx,dy)>6)d.moved=true;if(!d.moved)return;d.c.style.transform=`translate(${dx}px,${dy}px) rotate(1.2deg)`;d.c.classList.add('drag');
+  const b=$('stage').getBoundingClientRect();d.c.style.pointerEvents='none';const p=pick(e.clientX-b.left,e.clientY-b.top);d.c.style.pointerEvents='';hover=p&&p.what==='node'&&p.n.rec?(p.n.kids.length?p.n:p.n.p&&p.n.p.rec?p.n.p:p.n):null;d.to=hover});
+cardsEl.addEventListener('pointerup',e=>{const d=dragS;dragS=null;if(!d)return;d.c.style.transform='';d.c.classList.remove('drag');if(!d.moved)return;hover=null;
+  if(d.to&&d.to.rec){cSign(d.s,'place',d.to.rec.id);say(`Its place is now “${esc(short(d.to.title,50))}”. Nothing is kept before those who must have said yes.`)}else say('Drop it on a thing: that is then its place.')});
+
+/* ---------- 8. time and hands ---------- */
+function resize(){const st=$('stage');W=st.clientWidth;H=st.clientHeight;dpr=Math.min(2,window.devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;frame(true)}
+const tiltWant=()=>hmode!=='flat'&&at===root?1:0;let tiltSeen=0;
+let prevT=null, tiltFrom=0, tiltStart=-1e9, drag=null, mouse={x:-99,y:-99,in:false};
+function step(t){const dt=prevT==null?16:clamp(t-prevT,0,100);prevT=t;
+  frame();{const k=1-Math.pow(.001,dt/320);for(const q of['cx','cy','rx','ry']){FR[q]+=(FRT[q]-FR[q])*k;if(Math.abs(FRT[q]-FR[q])<.3)FR[q]=FRT[q]}}
+  if(mapT<1)mapT=Math.min(1,(clock()-mapStart)/900);
+  if(fly){const u=clamp((clock()-fly.t0)/fly.ms,0,1),e=ease(u),sc=Math.exp(lerp(Math.log(fly.s0),Math.log(fly.s1),e)),px=(fly.x1-fly.x0)*fly.s0*(1-e),py=(fly.y1-fly.y0)*fly.s0*(1-e);cam.s=sc;cam.x=fly.x1-px/sc;cam.y=fly.y1-py/sc;if(u>=1)fly=null}
+  else if(Math.abs(zoomV)>.0004&&zoomAt){const f=zoomV*.24;zoomV-=f;const s0=cam.s,s1=clamp(s0*Math.exp(f),fitOf(root).s*.55,1e9),wx=cam.x+(zoomAt.x-FR.cx)/s0,wy=cam.y+(zoomAt.y-FR.cy)/(s0*ct);cam.s=s1;cam.x=wx-(zoomAt.x-FR.cx)/s1;cam.y=wy-(zoomAt.y-FR.cy)/(s1*ct)}
+  const tt=tiltWant();if(tt!==tiltSeen){tiltSeen=tt;tiltFrom=cam.tilt;tiltStart=clock()}if(cam.tilt!==tt){const u=Math.min(1,(clock()-tiltStart)/800);cam.tilt=lerp(tiltFrom,tt,ease(u));if(u>=1)cam.tilt=tt}
+  scope(dt);const k=1-Math.pow(.001,dt/380);for(const n of N){n.z+=(n.zT-n.z)*k;if(Math.abs(n.zT-n.z)<.01)n.z=n.zT}
+  {const zt=GROUND?GROUND.at(cam.x,cam.y)*GROUND.HZ:0;zc+=(zt-zc)*k;if(Math.abs(zt-zc)<.01)zc=zt}
+  if(dirtyF){dirtyF=false;shares();crumb();renderNav();if(panel==='outline')outline();if(panel==='side')side()}
+  cStep(dt);viewFrame(dt);switchFrame();hStep();vFlyStep();draw(t)}
+function loop(t){step(t);requestAnimationFrame(loop)}
+function pick(mx,my){if(MM.on&&kmax>.5&&MM.data&&Math.hypot(mx-MM.x,my-MM.y)<MM.r+5){const i=Minimap.hit(MM,MM.data,mx,my);return{n:i>=0?MM.data.nodes[i].node:at,what:'map'}}
+  for(const z of zones)if(mx>=z[0]&&mx<=z[0]+z[2]&&my>=z[1]&&my<=z[1]+z[3])return{n:z[4],what:z[5]};
+  let best=null,bd=1e9;for(const n of N){if(n.al<.3||n===at&&n.kids.length&&n.R>40&&Math.hypot(mx-n.sx,my-n.sy)>n.R)continue;const d=Math.hypot(mx-n.sx,my-n.sy),r=Math.max(n.R,6)+3;if(d<=r){const score=d<=n.R?-1e3+n.R:d-n.R;if(score<bd){bd=score;best=n}}}return best?{n:best,what:'node'}:null}   // on a body: the smallest body there; beside bodies: the nearest edge
+function setMode(m){mode=m;chrome();dirty()}
+function setHeight(h){hmode=h;chrome();shares();dirty();flyTo(fitOf(at),800)}
+function setMapBy(b){const keepId=at.rec?at.rec.id:null,selId=sel&&sel.rec?sel.rec.id:null;buildMap(b);at=root;sel=selId?byId[selId]||null:null;open={};chatAt=null;backTo=null;hover=null;beacon=null;lit=null;shares();chrome();dirty();flyTo(fitOf(at),900)}
+function setSpace(key,by){cLeave();S=SP.find(x=>x.key===key)||SP[0];N=[];flowPick='';fewPick='';sel=null;hover=null;chatAt=null;backTo=null;beacon=null;lit=null;open={};findQ='';$('outline').innerHTML='';
+  buildMap(by||(S.mapBy[0]?'@main':'kind'));mapT=1;at=root;chrome();frame(true);shares();const f=fitOf(root);cam.x=f.x;cam.y=f.y;cam.s=f.s;fly=null;for(const n of N)n.z=n.zT;zc=GROUND?GROUND.at(cam.x,cam.y)*GROUND.HZ:0;crumb();if(panel)setPanelKeep()}
+function setPanelKeep(){const p=panel;panel='';setPanel(p)}
+function onWheel(e,x,y){if(fly&&fly.lock)return;if(snap(e,x,y))return;fly=null;const d=e.deltaMode===1?e.deltaY*32:e.deltaY;zoomV+=-d*(e.ctrlKey?.012:.0022);zoomAt={x,y}}
+cv.addEventListener('wheel',e=>{e.preventDefault();onWheel(e,e.offsetX,e.offsetY)},{passive:false});
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);drag={x:e.offsetX,y:e.offsetY,cx:cam.x,cy:cam.y,moved:false};fly=null});
+cv.addEventListener('pointermove',e=>{mouse={x:e.offsetX,y:e.offsetY,in:true};if(drag){const dx=e.offsetX-drag.x,dy=e.offsetY-drag.y;if(Math.hypot(dx,dy)>4)drag.moved=true;if(drag.moved){cam.x=drag.cx-dx/cam.s;cam.y=drag.cy-dy/(cam.s*ct);cv.style.cursor='grabbing';tip(null)}return}
+  const p=pick(e.offsetX,e.offsetY),n=p&&p.n!==root?p.n:null;hover=n&&!(n===at&&n.kids.length)?n:n;cv.style.cursor=n?'pointer':'grab';tip(n,e.offsetX,e.offsetY)});
+cv.addEventListener('pointerleave',()=>{hover=null;tip(null)});
+cv.addEventListener('pointerup',e=>{const d=drag;drag=null;cv.style.cursor='grab';if(!d||d.moved)return;const p=pick(e.offsetX,e.offsetY);
+  if(!p){if(sel){sel=null;if(panel==='side'&&tab==='thing')side()}return}
+  if(p.what==='door'||p.what==='sug'||p.what==='view'||(p.what==='map'&&p.n!==at)){goTo(p.n,p.what==='sug');return}if(p.what==='map')return;
+  if(p.what==='chat'){goTo(p.n,true);openChat(p.n);return}
+  const n=p.n;if(n.kids.length){if(n===at&&at!==root){sel=n;tab='thing';if(panel!=='side'){panel='';setPanel('side')}else side();return}goTo(n);if(panel==='side'&&tab==='chat'){chatAt=at;side()}}
+  else{sel=n;tab='thing';if(!inSub(n,at))goTo(n);if(panel!=='side'){panel='';setPanel('side');flyTo(fitOf(at),600)}else side()}});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'){if(e.target.classList.contains('ed'))return;if(e.key==='Enter'&&e.target.id==='say')send();if(e.key==='Escape')e.target.blur();return}const k=e.key;
+  if(k==='Escape'){if(askFn)askFn('no');else if(menuOn){closeMenu();renderNav()}else if($('spaces').classList.contains('open'))$('spaces').classList.remove('open');else if(panel)setPanel(panel);else out()}
+  else if(k===' '&&CALL.on){e.preventDefault();CALL.play=!CALL.play}else if(k==='0'||k==='Home')goTo(root);else if(k==='s')setMode('stands');else if(k==='c')setMode('changed');else if(k==='w')setMode('who');else if(k==='t'||k==='T')setHeight(hmode==='flat'?'much':'flat');else if(k==='o')setPanel('outline');else if(k==='v'||k==='V'){const t=thingNow(),fs=(t?thingViews(t):placeViews(at)).filter(v=>v.fits),c=viewOf(t||at,!!t);setView(fs[(fs.findIndex(v=>v.k===c)+1)%fs.length].k)}
+  else if(k==='+'||k==='='){zoomV+=.5;zoomAt={x:FR.cx,y:FR.cy}}else if(k==='-'){zoomV-=.5;zoomAt={x:FR.cx,y:FR.cy}}});
+function send(){const i=$('say'),v=i&&i.value.trim();if(!v)return;const n=chatAt&&N.includes(chatAt)?chatAt:at,m={text:v,on:n.rec?n.rec.id:'',by:S.me||'did:x:me',at:S.now+6e4};S.msgs.push(m);if(n.rec)n.rec.said.push(m);S.person(m.by);hotMsg=m;dirty();side()}
+$('modes').onclick=e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)};
+$('heights').onclick=e=>{const b=e.target.closest('button');if(b)setHeight(b.dataset.h)};
+$('mapby').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.b!==mapKey)setMapBy(b.dataset.b)};
+$('legend').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.f!==undefined){flowPick=b.dataset.f;dirty()}else if(b.dataset.w!==undefined){fewPick=b.dataset.w;dirty()}};
+$('legend').onmouseover=e=>{const s=e.target.closest('.e');if(!s){lit=null;return}const k=s.dataset.k;lit=k==='@here'?n=>S.here.some(h=>h.at===n.rec?.id):k==='@part'?n=>n.rec&&n.rec.part.size>0:n=>n.rec?n.key===k:(n.cnt[k]||0)>0};
+$('legend').onmouseleave=()=>{lit=null};
+$('crumb').onclick=e=>{const b=e.target.closest('[data-go],[data-i]');if(!b)return;if(b.dataset.i)goTo(N[+b.dataset.i]);else if(b.dataset.go==='space')$('spaces').classList.toggle('open');else if(b.dataset.go==='outline')setPanel('outline');else if(b.dataset.go==='home')goTo(root)};
+$('spaces').onclick=e=>{const r=e.target.closest('[data-s]');if(r){$('spaces').classList.remove('open');setSpace(r.dataset.s)}};
+$('callw').onclick=()=>{if(S.call)cJoin()};$('bdna').onclick=()=>setPanel('dna');$('bchat').onclick=()=>{if(panel==='side'&&tab==='chat')setPanel('side');else{chatAt=at;tab='chat';panel='';setPanel('side');flyTo(fitOf(at),600)}};
+$('outline').onclick=e=>{if(e.target.closest('[data-x]'))return setPanel('outline');const tw=e.target.closest('[data-tw]');if(tw&&tw.textContent){const n=N[+tw.dataset.tw];open[n.i]=!(open[n.i]??(inSub(at,n)||n===at));outline();return}const r=e.target.closest('.row[data-i]');if(r){const n=N[+r.dataset.i];beacon=null;goTo(n);if(findQ){findQ='';$('find').value=''}outline()}};
+$('outline').onmouseover=e=>{const r=e.target.closest('.row[data-i]');beacon=r?N[+r.dataset.i]:null;if(beacon===root)beacon=null};$('outline').onmouseleave=()=>{beacon=null};
+$('outline').addEventListener('input',e=>{if(e.target.id==='find'){findQ=e.target.value;outline()}});
+$('dna').onclick=e=>{if(e.target.closest('[data-x]'))setPanel('dna')};
+$('side').onclick=e=>{if(e.target.closest('[data-x]'))return setPanel('side'),flyTo(fitOf(at),600);const vb=e.target.closest('.vsw [data-v]');if(vb)return setThingView(sel||at,vb.dataset.v);const gg=e.target.closest('[data-go]');if(gg){const n=byId[gg.dataset.go];if(n){goTo(n);sel=n;side();renderNav()}return}
+  if(e.target.closest('[data-show]')){CALL.showMe=!CALL.showMe;return side()}const fo=e.target.closest('[data-follow]');if(fo){CALL.follow=CALL.follow===fo.dataset.follow?'':fo.dataset.follow;return side()}
+  const t=e.target.closest('[data-tab]');if(t){tab=t.dataset.tab;if(tab==='chat')chatAt=sel&&sel.rec&&sel.kids.length?sel:at;chrome();return side()}
+  if(e.target.closest('[data-send]'))return send();if(e.target.closest('[data-back]')){const b=backTo;backTo=null;chatAt=b;goTo(b,true);return side()}
+  const c=e.target.closest('[data-chat]');if(c)return openChat(N[+c.dataset.chat]);
+  const m=e.target.closest('[data-msg]');if(m){const n=N[+m.dataset.msg];backTo=chatAt||at;chatAt=n;goTo(n,true);beacon=n;setTimeout(()=>{if(beacon===n)beacon=null},2600);return side()}
+  const l=e.target.closest('[data-i]');if(l){const n=N[+l.dataset.i];goTo(n);sel=n;side()}};
+$('side').onmouseover=e=>{const l=e.target.closest('[data-i],[data-msg]');beacon=l?N[+(l.dataset.i??l.dataset.msg)]:null};$('side').onmouseleave=()=>{beacon=null};
+addEventListener('resize',()=>{resize();if(at){const f=fitOf(at);cam.x=f.x;cam.y=f.y;cam.s=f.s}});
+
+/* ---------- start ---------- */
+const SP=SPACES.map(readSpace);
+resize();mode=Q.get('mode')||'stands';hmode=Q.get('h')||'flat';
+setSpace(Q.get('space')||SP[0].key,Q.get('by')||'');
+if(Q.get('flow'))flowPick=Q.get('flow');if(Q.get('few'))fewPick=Q.get('few');
+{const a=Q.get('at'),n=a&&byId[a];if(n){at=n.kids.length?n:n.p;if(!n.kids.length)sel=n}const sl=Q.get('sel');if(sl&&byId[sl])sel=byId[sl];
+ const p=Q.get('panel');if(p==='chat'){tab='chat';chatAt=at;panel='';setPanel('side')}else if(p==='thing'){tab='thing';if(!sel&&at!==root)sel=at;panel='';setPanel('side')}else if(p==='outline'||p==='dna')setPanel(p);
+ frame(true);shares();const f=fitOf(at);cam.x=f.x;cam.y=f.y;cam.s=f.s*(+(Q.get('k')||1));for(const n of N){n.in=n!==root&&n.kids.length&&inSub(at,n)?1:0;n.z=n.zT}zc=GROUND?GROUND.at(cam.x,cam.y)*GROUND.HZ:0;cam.tilt=tiltSeen=tiltWant()}
+if(FILM){const c=document.createElement('div');c.style.cssText='position:fixed;z-index:99;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:2px solid #fff;background:rgba(255,255,255,.28);pointer-events:none;left:-50px;top:-50px;box-shadow:0 0 0 1px rgba(0,0,0,.4)';document.body.appendChild(c);addEventListener('pointermove',e=>{c.style.left=e.clientX+'px';c.style.top=e.clientY+'px'},true);addEventListener('pointerdown',()=>{c.style.background='rgba(134,227,182,.8)'},true);addEventListener('pointerup',()=>{c.style.background='rgba(255,255,255,.28)'},true)}
+if(Q.has('call')&&S.call){cJoin();cSeek(+Q.get('call')||0);if(Q.get('panel')==='call'){tab='call';panel='';setPanel('side')}const f=fitOf(at);cam.x=f.x;cam.y=f.y;cam.s=f.s}
+window.__cap=t=>{const c=$('cap');c.textContent=t;c.style.display=t?'block':'none'};
+window.__map={hGo,get hist(){return{back:HIST.back.length,fwd:HIST.fwd.length,cur:HIST.cur}},get flying(){return !!VF},get vsw(){return VSW},cKept,cUnmake,get things(){return S.things.length},get S(){return S},get N(){return N},get at(){return at},get sel(){return sel},get hover(){return hover},get mode(){return mode},get hmode(){return hmode},get mapKey(){return mapKey},get LV(){return LV},get KEYS(){return KEYS},get panel(){return panel},get tab(){return tab},get beacon(){return beacon},cam,byId:id=>byId[id],
+  pos(id){const n=byId[id];return n?[n.sx,n.sy+52,n.R]:null},posOf(n){return[n.sx,n.sy+52,n.R]},get crossings(){return crossings},get call(){return CALL},cJoin,cLeave,cSeek,cOpen:()=>cOpen().map(s=>s.id),cPhase:id=>cPhase(CALL.S.find(s=>s.id===id)),get view(){return viewOf(at)},resetViews(){chosen.clear();vwKey='';renderNav()},placeViews:()=>placeViews(at).filter(v=>v.fits).map(v=>v.k),thingView:()=>sel&&sel.rec?viewOf(sel,true):'',get qv(){return qv},setView,get snaps(){return SNAP.count},get many(){return MANY},get mm(){return MM},get zones(){return zones},FR,get busy(){return!!VF||!!fly||mapT<1||Math.abs(zoomV)>.0005||cam.tilt!==tiltWant()||Math.abs(FR.rx-FRT.rx)>1||Math.abs(FR.cx-FRT.cx)>1||N.some(n=>(n.kids.length&&n!==root&&n.in!==(inSub(at,n)?1:0))||Math.abs(n.z-n.zT)>.5)},
+  setSpace,setMode,setHeight,setMapBy,goTo,adv(ms){fakeNow+=ms;step(fakeNow)}};
+document.fonts.load('600 13px "Bricolage Grotesque"').then(()=>{wc.clear();window.__up=true;if(FILM)step(0);else requestAnimationFrame(loop)});
+</script></body></html>

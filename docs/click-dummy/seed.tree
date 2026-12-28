@@ -1,0 +1,207 @@
+# An invented small space: a group that keeps old kinds of seed alive by growing them. Made by make_seed.py. It is only a tree.
+NEIGHBOURHOOD seed
+  NAME "Wren Lane seed bank"
+  WHAT_FOR "We keep old kinds of beans, roots and flowers alive by growing them"
+  COLOUR 95
+  ME did:sb:me
+  MEMBER did:sb:me ( NAME "You" )
+  MEMBER did:sb:odile ( NAME "Odile" )
+  MEMBER did:sb:bram ( NAME "Bram" )
+  MEMBER did:sb:tansy ( NAME "Tansy" )
+  MEMBER did:sb:ferro ( NAME "Ferro" )
+  MEMBER did:sb:nell ( NAME "Nell" )
+  HERE did:sb:odile ( AT <v-lazy-housewife> )
+  HERE did:sb:bram ( AT <s-flowers> )
+  DNA
+    MAY ( VALUE create, VALUE edit, VALUE place )
+    SHAPE
+      NAME Shelf
+      LABEL "shelf"
+      WHAT_FOR "Where a group of kinds stands in the cupboard"
+      ICON archive
+      COLOUR 30
+      PROPERTY ( NAME name, TYPE string, REQUIRED, WHAT_FOR "what is written on the shelf" )
+    SHAPE
+      NAME Variety
+      LABEL "variety"
+      WHAT_FOR "One old kind that we keep"
+      ICON plant
+      COLOUR 130
+      ARRANGE ( MODE tree, FOLLOW ( REL Variety.shelf, DEPTH 4 ), SIZE ( BY count ) )
+      PROPERTY ( NAME name, TYPE string, REQUIRED, WHAT_FOR "what we call it" )
+      PROPERTY ( NAME story, TYPE string, WHAT_FOR "where it comes from and what it is good for" )
+      PROPERTY ( NAME years, TYPE number, LABEL "years with us", WHAT_FOR "how long we have kept it" )
+      RELATION ( NAME shelf, SHAPE Shelf, LABEL "stands on", WHAT_FOR "its shelf in the cupboard" )
+      RELATION ( NAME apart, SHAPE Variety, MANY, LABEL "keep apart from", WHAT_FOR "they cross: never in beds side by side" )
+    SHAPE
+      NAME Batch
+      LABEL "batch"
+      WHAT_FOR "The seed of one kind from one year"
+      ICON grains
+      COLOUR 45
+      ARRANGE ( MODE tree, FOLLOW ( REL Batch.of, DEPTH 4 ), SIZE ( BY grams ) )
+      PROPERTY ( NAME label, TYPE string, REQUIRED, WHAT_FOR "what is written on the jar" )
+      PROPERTY ( NAME grams, TYPE number, LABEL "grams", WHAT_FOR "how much seed there is" )
+      PROPERTY ( NAME year, TYPE number, LABEL "year", WHAT_FOR "the year it was gathered, or is grown" )
+      RELATION ( NAME of, SHAPE Variety, LABEL "seed of", WHAT_FOR "the kind it is" )
+      RELATION ( NAME from, SHAPE Batch, LABEL "grown from", WHAT_FOR "the jar the seed came out of" )
+      RELATION ( NAME bed, SHAPE Bed, LABEL "grows in", WHAT_FOR "where it stands this year" )
+    SHAPE
+      NAME Bed
+      LABEL "bed"
+      WHAT_FOR "A piece of ground somebody lends to the bank"
+      ICON shovel
+      COLOUR 200
+      PROPERTY ( NAME name, TYPE string, REQUIRED, WHAT_FOR "how we call the place" )
+    SHAPE
+      NAME Word
+      LABEL "message"
+      WHAT_FOR "Something said to all of us, or about one thing"
+      ICON chat-circle
+      COLOUR 215
+      IS "https://coasys.org/sdna/talk#MessageShape"
+      PROPERTY ( NAME text, TYPE string, REQUIRED, ANCHOR "https://coasys.org/sdna/talk#Message.text", WHAT_FOR "what was said" )
+      RELATION ( NAME on, WHAT_FOR "what it is about" )
+    FLOW
+      NAME "A year of seed"
+      FOR Batch
+      WHAT_FOR "What becomes of a jar of seed in one year"
+      STATE ( NAME "in the jar", WHAT_FOR "it waits in the cupboard" )
+      STATE ( NAME "sown", WHAT_FOR "it is in the ground" )
+      STATE ( NAME "up", WHAT_FOR "one can see it" )
+      STATE ( NAME "in flower", COLOUR 320, WHAT_FOR "now it must stand apart from its cousins" )
+      STATE ( NAME "gone to seed", WHAT_FOR "the pods are brown" )
+      STATE ( NAME "dry and counted", WHAT_FOR "new seed is in a new jar, and two of us have weighed it" )
+      STATE ( NAME "eaten by slugs", VALUE 0.15, WHAT_FOR "nothing is left of it this year" )
+      TRANSITION ( NAME "sow it", FROM "in the jar", TO "sown" )
+      TRANSITION ( NAME "it comes up", FROM "sown", TO "up" )
+      TRANSITION ( NAME "it flowers", FROM "up", TO "in flower" )
+      TRANSITION ( NAME "it sets seed", FROM "in flower", TO "gone to seed" )
+      TRANSITION ( NAME "weigh it", FROM "gone to seed", TO "dry and counted", NEEDS 2 )
+      TRANSITION ( NAME "give it up", FROM "sown", TO "eaten by slugs" )
+      TRANSITION ( NAME "give it up", FROM "up", TO "eaten by slugs" )
+  GROUP
+    OF Shelf
+    RECORD s-beans ( name "Beans and peas", BY did:sb:nell, AT 2023-03-04T10:00 )
+    RECORD s-roots ( name "Roots", BY did:sb:nell, AT 2023-03-04T10:00 )
+    RECORD s-leaves ( name "Leaves", BY did:sb:nell, AT 2023-03-04T10:00 )
+    RECORD s-squash ( name "Squashes and cucumbers", BY did:sb:nell, AT 2023-03-04T10:00 )
+    RECORD s-flowers ( name "Flowers", BY did:sb:nell, AT 2023-03-04T10:00 )
+    RECORD s-grains ( name "Grains", BY did:sb:nell, AT 2023-03-04T10:00 )
+  GROUP
+    OF Bed
+    RECORD b-wall ( name "Under the south wall", BY did:sb:tansy, AT 2024-02-10T09:00 )
+    RECORD b-long ( name "The long bed", BY did:sb:ferro, AT 2024-02-10T09:00 )
+    RECORD b-pond ( name "By the pond", BY did:sb:tansy, AT 2024-02-10T09:00 )
+    RECORD b-tunnel ( name "The tunnel", BY did:sb:tansy, AT 2024-02-10T09:00 )
+    RECORD b-odile ( name "Odile's garden", BY did:sb:ferro, AT 2024-02-10T09:00 )
+    RECORD b-school ( name "The school plot", BY did:sb:ferro, AT 2024-02-10T09:00 )
+    RECORD b-far ( name "The far corner", BY did:sb:odile, AT 2024-02-10T09:00 )
+  GROUP
+    OF Variety
+    RECORD v-lazy-housewife ( name "Lazy Housewife", story "A climbing bean, no strings. From a neighbour who had it from her aunt.", years 17, shelf <s-beans>, BY did:sb:bram, AT 2023-08-19T11:00 )
+    RECORD v-black-coat-runner ( name "Black Coat runner", story "Black seed, red flower. The oldest runner we know of.", years 4, shelf <s-beans>, BY did:sb:odile, AT 2023-03-10T11:00 )
+    RECORD v-carlin-pea ( name "Carlin pea", story "A brown pea for drying. Eaten on one Sunday of the year in the north.", years 2, shelf <s-beans>, GROUP ( NAME apart, COUNT 2, REF <v-lazy-housewife>, REF <v-crimson-flowered-broad-bean> ), BY did:sb:ferro, AT 2023-04-13T11:00 )
+    RECORD v-crimson-flowered-broad-bean ( name "Crimson-flowered broad bean", story "Kept for the flower as much as for the bean.", years 14, shelf <s-beans>, GROUP ( NAME apart, COUNT 2, REF <v-black-coat-runner>, REF <v-gravedigger-s-pea> ), BY did:sb:nell, AT 2023-03-16T11:00 )
+    RECORD v-gravedigger-s-pea ( name "Gravedigger's pea", story "Tall, late, sweet. Needs sticks of two metres.", years 4, shelf <s-beans>, GROUP ( NAME apart, COUNT 2, REF <v-carlin-pea>, REF <v-black-coat-runner> ), BY did:sb:nell, AT 2023-03-11T11:00 )
+    RECORD v-long-red-surrey-carrot ( name "Long Red Surrey carrot", story "Long and thin, sweet after frost.", years 3, shelf <s-roots>, BY did:sb:ferro, AT 2023-03-11T11:00 )
+    RECORD v-black-spanish-radish ( name "Black Spanish radish", story "A winter radish. Keeps in sand till March.", years 8, shelf <s-roots>, BY did:sb:bram, AT 2023-08-10T11:00 )
+    RECORD v-skirret ( name "Skirret", story "A bundle of white roots. Older here than the potato.", years 6, shelf <s-roots>, BY did:sb:nell, AT 2023-07-10T11:00 )
+    RECORD v-hamburg-parsley ( name "Hamburg parsley", story "Leaf and root both.", years 13, shelf <s-roots>, BY did:sb:nell, AT 2023-08-10T11:00 )
+    RECORD v-bath-cos-lettuce ( name "Bath Cos lettuce", story "Tall, brown at the edges, slow to bolt.", years 4, shelf <s-leaves>, BY did:sb:odile, AT 2023-03-11T11:00 )
+    RECORD v-good-king-henry ( name "Good King Henry", story "Comes up every year by itself.", years 17, shelf <s-leaves>, BY did:sb:ferro, AT 2023-05-10T11:00 )
+    RECORD v-ragged-jack-kale ( name "Ragged Jack kale", story "Stands the winter. Red veins.", years 5, shelf <s-leaves>, BY did:sb:bram, AT 2023-06-17T11:00 )
+    RECORD v-orach-the-red-one ( name "Orach, the red one", story "Sows itself where it likes.", years 5, shelf <s-leaves>, BY did:sb:odile, AT 2023-06-11T11:00 )
+    RECORD v-crystal-apple-cucumber ( name "Crystal Apple cucumber", story "Round and pale. Children eat it like an apple.", years 14, shelf <s-squash>, GROUP ( NAME apart, COUNT 1, REF <v-long-green-bush-marrow> ), BY did:sb:tansy, AT 2023-09-13T11:00 )
+    RECORD v-long-green-bush-marrow ( name "Long Green Bush marrow", story "The marrow of the old shows.", years 2, shelf <s-squash>, BY did:sb:tansy, AT 2023-05-18T11:00 )
+    RECORD v-boothby-blonde ( name "Boothby Blonde", story "A short yellow cucumber.", years 16, shelf <s-squash>, BY did:sb:nell, AT 2023-06-19T11:00 )
+    RECORD v-black-knight-scabious ( name "Black Knight scabious", story "Nearly black. The bees stay on it till dark.", years 18, shelf <s-flowers>, BY did:sb:odile, AT 2023-03-19T11:00 )
+    RECORD v-painted-lady-sweet-pea ( name "Painted Lady sweet pea", story "Pink and white, the strongest scent of all.", years 17, shelf <s-flowers>, BY did:sb:bram, AT 2023-06-12T11:00 )
+    RECORD v-corncockle ( name "Corncockle", story "A weed of the old corn fields. Nearly gone outside gardens.", years 18, shelf <s-flowers>, BY did:sb:bram, AT 2023-06-10T11:00 )
+    RECORD v-mignonette ( name "Mignonette", story "Nothing to look at. Smell it in the evening.", years 4, shelf <s-flowers>, BY did:sb:bram, AT 2023-05-16T11:00 )
+    RECORD v-black-oat ( name "Black oat", story "A handful from a mill that closed.", years 4, shelf <s-grains>, BY did:sb:bram, AT 2023-06-11T11:00 )
+    RECORD v-bere-barley ( name "Bere barley", story "Ninety days from seed to seed.", years 5, shelf <s-grains>, BY did:sb:odile, AT 2023-05-16T11:00 )
+  GROUP
+    OF Batch
+    RECORD j-lazy-housewife-2025 ( label "Lazy Housewife, 2025", grams 60, year 2025, of <v-lazy-housewife>, BY did:sb:me, AT 2025-10-19T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-lazy-housewife-2026 ( label "Lazy Housewife, 2026", grams 90, year 2026, of <v-lazy-housewife>, from <j-lazy-housewife-2025>, BY did:sb:me, AT 2026-05-22T09:38, RUN ( FLOW "A year of seed", STATE "in the jar" ) )
+    RECORD j-black-coat-run-2024 ( label "Black Coat runner, 2024", grams 140, year 2024, of <v-black-coat-runner>, BY did:sb:odile, AT 2024-10-10T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-black-coat-run-2025 ( label "Black Coat runner, 2025", grams 25, year 2025, of <v-black-coat-runner>, from <j-black-coat-run-2024>, BY did:sb:tansy, AT 2025-10-24T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-black-coat-run-2026a ( label "Black Coat runner, 2026", grams 90, year 2026, of <v-black-coat-runner>, from <j-black-coat-run-2025>, bed <b-odile>, BY did:sb:odile, AT 2026-05-19T09:41, MOVED ( TO "up", BY did:sb:me, AT 2026-08-14T17:20 ), RUN ( FLOW "A year of seed", STATE "up" ) )
+    RECORD j-black-coat-run-2026b ( label "Black Coat runner, 2026 (second sowing)", grams 18, year 2026, of <v-black-coat-runner>, from <j-black-coat-run-2025>, bed <b-pond>, BY did:sb:me, AT 2026-03-26T09:28, MOVED ( TO "in flower", BY did:sb:ferro, AT 2026-08-13T13:20 ), RUN ( FLOW "A year of seed", STATE "in flower" ) )
+    RECORD j-carlin-pea-2025 ( label "Carlin pea, 2025", grams 60, year 2025, of <v-carlin-pea>, BY did:sb:me, AT 2025-10-22T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-carlin-pea-2026a ( label "Carlin pea, 2026", grams 40, year 2026, of <v-carlin-pea>, from <j-carlin-pea-2025>, bed <b-wall>, BY did:sb:tansy, AT 2026-05-16T09:59, RUN ( FLOW "A year of seed", STATE "sown" ) )
+    RECORD j-carlin-pea-2026b ( label "Carlin pea, 2026 (second sowing)", grams 6, year 2026, of <v-carlin-pea>, from <j-carlin-pea-2025>, bed <b-tunnel>, BY did:sb:tansy, AT 2026-03-13T09:10, MOVED ( TO "up", BY did:sb:tansy, AT 2026-08-13T17:20 ), RUN ( FLOW "A year of seed", STATE "up" ) )
+    RECORD j-crimson-flower-2024 ( label "Crimson-flowered broad bean, 2024", grams 4, year 2024, of <v-crimson-flowered-broad-bean>, BY did:sb:odile, AT 2024-10-18T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-crimson-flower-2025 ( label "Crimson-flowered broad bean, 2025", grams 18, year 2025, of <v-crimson-flowered-broad-bean>, from <j-crimson-flower-2024>, BY did:sb:ferro, AT 2025-10-10T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-crimson-flower-2026 ( label "Crimson-flowered broad bean, 2026", grams 40, year 2026, of <v-crimson-flowered-broad-bean>, from <j-crimson-flower-2025>, bed <b-far>, BY did:sb:odile, AT 2026-05-28T09:16, MOVED ( TO "eaten by slugs", BY did:sb:odile, AT 2026-08-13T14:20 ), RUN ( FLOW "A year of seed", STATE "eaten by slugs" ) )
+    RECORD j-gravedigger-s--2024 ( label "Gravedigger's pea, 2024", grams 12, year 2024, of <v-gravedigger-s-pea>, BY did:sb:nell, AT 2024-10-10T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-gravedigger-s--2025 ( label "Gravedigger's pea, 2025", grams 25, year 2025, of <v-gravedigger-s-pea>, from <j-gravedigger-s--2024>, BY did:sb:ferro, AT 2025-10-21T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-gravedigger-s--2026a ( label "Gravedigger's pea, 2026", grams 9, year 2026, of <v-gravedigger-s-pea>, from <j-gravedigger-s--2025>, bed <b-long>, BY did:sb:tansy, AT 2026-04-28T09:18, RUN ( FLOW "A year of seed", STATE "eaten by slugs" ) )
+    RECORD j-gravedigger-s--2026b ( label "Gravedigger's pea, 2026 (second sowing)", grams 12, year 2026, of <v-gravedigger-s-pea>, from <j-gravedigger-s--2025>, bed <b-wall>, BY did:sb:ferro, AT 2026-03-27T09:22, RUN ( FLOW "A year of seed", STATE "up" ) )
+    RECORD j-long-red-surre-2024 ( label "Long Red Surrey carrot, 2024", grams 12, year 2024, of <v-long-red-surrey-carrot>, BY did:sb:bram, AT 2024-10-22T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-long-red-surre-2025 ( label "Long Red Surrey carrot, 2025", grams 40, year 2025, of <v-long-red-surrey-carrot>, from <j-long-red-surre-2024>, BY did:sb:bram, AT 2025-10-25T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-long-red-surre-2026 ( label "Long Red Surrey carrot, 2026", grams 9, year 2026, of <v-long-red-surrey-carrot>, from <j-long-red-surre-2025>, bed <b-pond>, BY did:sb:ferro, AT 2026-03-17T09:40, RUN ( FLOW "A year of seed", STATE "sown" ) )
+    RECORD j-black-spanish--2024 ( label "Black Spanish radish, 2024", grams 60, year 2024, of <v-black-spanish-radish>, BY did:sb:tansy, AT 2024-10-17T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-black-spanish--2025 ( label "Black Spanish radish, 2025", grams 4, year 2025, of <v-black-spanish-radish>, from <j-black-spanish--2024>, BY did:sb:me, AT 2025-10-15T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-black-spanish--2026 ( label "Black Spanish radish, 2026", grams 90, year 2026, of <v-black-spanish-radish>, from <j-black-spanish--2025>, bed <b-odile>, BY did:sb:bram, AT 2026-03-12T09:33, MOVED ( TO "eaten by slugs", BY did:sb:tansy, AT 2026-08-14T17:20 ), RUN ( FLOW "A year of seed", STATE "eaten by slugs" ) )
+    RECORD j-skirret-2025 ( label "Skirret, 2025", grams 25, year 2025, of <v-skirret>, BY did:sb:tansy, AT 2025-10-19T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-skirret-2026 ( label "Skirret, 2026", grams 140, year 2026, of <v-skirret>, from <j-skirret-2025>, bed <b-tunnel>, BY did:sb:me, AT 2026-04-12T09:56, RUN ( FLOW "A year of seed", STATE "sown" ) )
+    RECORD j-hamburg-parsle-2025 ( label "Hamburg parsley, 2025", grams 9, year 2025, of <v-hamburg-parsley>, BY did:sb:nell, AT 2025-10-20T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-hamburg-parsle-2026 ( label "Hamburg parsley, 2026", grams 220, year 2026, of <v-hamburg-parsley>, from <j-hamburg-parsle-2025>, bed <b-odile>, BY did:sb:me, AT 2026-03-23T09:11, RUN ( FLOW "A year of seed", STATE "gone to seed" ) )
+    RECORD j-bath-cos-lettu-2024 ( label "Bath Cos lettuce, 2024", grams 40, year 2024, of <v-bath-cos-lettuce>, BY did:sb:bram, AT 2024-10-20T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-bath-cos-lettu-2025 ( label "Bath Cos lettuce, 2025", grams 140, year 2025, of <v-bath-cos-lettuce>, from <j-bath-cos-lettu-2024>, BY did:sb:tansy, AT 2025-10-24T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-bath-cos-lettu-2026 ( label "Bath Cos lettuce, 2026", grams 90, year 2026, of <v-bath-cos-lettuce>, from <j-bath-cos-lettu-2025>, bed <b-wall>, BY did:sb:tansy, AT 2026-05-26T09:11, EDITED ( BY did:sb:me, AT 2026-08-14T08:05 ), RUN ( FLOW "A year of seed", STATE "sown" ) )
+    RECORD j-good-king-henr-2024 ( label "Good King Henry, 2024", grams 220, year 2024, of <v-good-king-henry>, BY did:sb:odile, AT 2024-10-16T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-good-king-henr-2025 ( label "Good King Henry, 2025", grams 9, year 2025, of <v-good-king-henry>, from <j-good-king-henr-2024>, BY did:sb:ferro, AT 2025-10-20T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-good-king-henr-2026a ( label "Good King Henry, 2026", grams 60, year 2026, of <v-good-king-henry>, from <j-good-king-henr-2025>, bed <b-far>, BY did:sb:tansy, AT 2026-04-22T09:52, RUN ( FLOW "A year of seed", STATE "up" ) )
+    RECORD j-good-king-henr-2026b ( label "Good King Henry, 2026 (second sowing)", grams 12, year 2026, of <v-good-king-henry>, from <j-good-king-henr-2025>, bed <b-pond>, BY did:sb:odile, AT 2026-03-28T09:30, MOVED ( TO "gone to seed", BY did:sb:bram, AT 2026-08-13T18:20 ), RUN ( FLOW "A year of seed", STATE "gone to seed", VOTE ( TO "dry and counted", BY did:sb:odile ) ) )
+    RECORD j-ragged-jack-ka-2024 ( label "Ragged Jack kale, 2024", grams 40, year 2024, of <v-ragged-jack-kale>, BY did:sb:odile, AT 2024-10-22T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-ragged-jack-ka-2025 ( label "Ragged Jack kale, 2025", grams 90, year 2025, of <v-ragged-jack-kale>, from <j-ragged-jack-ka-2024>, BY did:sb:nell, AT 2025-10-25T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-ragged-jack-ka-2026a ( label "Ragged Jack kale, 2026", grams 140, year 2026, of <v-ragged-jack-kale>, from <j-ragged-jack-ka-2025>, bed <b-pond>, BY did:sb:bram, AT 2026-04-12T09:12, RUN ( FLOW "A year of seed", STATE "gone to seed", VOTE ( TO "dry and counted", BY did:sb:bram ) ) )
+    RECORD j-ragged-jack-ka-2026b ( label "Ragged Jack kale, 2026 (second sowing)", grams 220, year 2026, of <v-ragged-jack-kale>, from <j-ragged-jack-ka-2025>, bed <b-far>, BY did:sb:bram, AT 2026-03-14T09:35, EDITED ( BY did:sb:bram, AT 2026-08-14T08:05 ), RUN ( FLOW "A year of seed", STATE "eaten by slugs" ) )
+    RECORD j-orach-the-red--2024 ( label "Orach, the red one, 2024", grams 220, year 2024, of <v-orach-the-red-one>, BY did:sb:nell, AT 2024-10-21T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-orach-the-red--2025 ( label "Orach, the red one, 2025", grams 220, year 2025, of <v-orach-the-red-one>, from <j-orach-the-red--2024>, BY did:sb:me, AT 2025-10-16T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-orach-the-red--2026 ( label "Orach, the red one, 2026", grams 18, year 2026, of <v-orach-the-red-one>, from <j-orach-the-red--2025>, bed <b-pond>, BY did:sb:tansy, AT 2026-05-10T09:58, RUN ( FLOW "A year of seed", STATE "up" ) )
+    RECORD j-crystal-apple--2024 ( label "Crystal Apple cucumber, 2024", grams 40, year 2024, of <v-crystal-apple-cucumber>, BY did:sb:nell, AT 2024-10-14T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-crystal-apple--2025 ( label "Crystal Apple cucumber, 2025", grams 60, year 2025, of <v-crystal-apple-cucumber>, from <j-crystal-apple--2024>, BY did:sb:tansy, AT 2025-10-16T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-crystal-apple--2026a ( label "Crystal Apple cucumber, 2026", grams 40, year 2026, of <v-crystal-apple-cucumber>, from <j-crystal-apple--2025>, bed <b-school>, BY did:sb:me, AT 2026-05-26T09:31, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-crystal-apple--2026b ( label "Crystal Apple cucumber, 2026 (second sowing)", grams 6, year 2026, of <v-crystal-apple-cucumber>, from <j-crystal-apple--2025>, bed <b-pond>, BY did:sb:nell, AT 2026-03-22T09:15, RUN ( FLOW "A year of seed", STATE "up" ) )
+    RECORD j-long-green-bus-2024 ( label "Long Green Bush marrow, 2024", grams 25, year 2024, of <v-long-green-bush-marrow>, BY did:sb:tansy, AT 2024-10-27T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-long-green-bus-2025 ( label "Long Green Bush marrow, 2025", grams 18, year 2025, of <v-long-green-bush-marrow>, from <j-long-green-bus-2024>, BY did:sb:tansy, AT 2025-10-25T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-long-green-bus-2026 ( label "Long Green Bush marrow, 2026", grams 6, year 2026, of <v-long-green-bush-marrow>, from <j-long-green-bus-2025>, bed <b-odile>, BY did:sb:odile, AT 2026-03-15T09:44, RUN ( FLOW "A year of seed", STATE "gone to seed", VOTE ( TO "dry and counted", BY did:sb:odile ) ) )
+    RECORD j-boothby-blonde-2025 ( label "Boothby Blonde, 2025", grams 12, year 2025, of <v-boothby-blonde>, BY did:sb:me, AT 2025-10-24T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-boothby-blonde-2026a ( label "Boothby Blonde, 2026", grams 18, year 2026, of <v-boothby-blonde>, from <j-boothby-blonde-2025>, bed <b-school>, BY did:sb:ferro, AT 2026-05-15T09:43, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-boothby-blonde-2026b ( label "Boothby Blonde, 2026 (second sowing)", grams 140, year 2026, of <v-boothby-blonde>, from <j-boothby-blonde-2025>, bed <b-odile>, BY did:sb:tansy, AT 2026-04-14T09:44, RUN ( FLOW "A year of seed", STATE "up" ) )
+    RECORD j-black-knight-s-2024 ( label "Black Knight scabious, 2024", grams 4, year 2024, of <v-black-knight-scabious>, BY did:sb:ferro, AT 2024-10-26T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-black-knight-s-2025 ( label "Black Knight scabious, 2025", grams 90, year 2025, of <v-black-knight-scabious>, from <j-black-knight-s-2024>, BY did:sb:tansy, AT 2025-10-28T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-black-knight-s-2026 ( label "Black Knight scabious, 2026", grams 6, year 2026, of <v-black-knight-scabious>, from <j-black-knight-s-2025>, bed <b-pond>, BY did:sb:tansy, AT 2026-03-27T09:39, RUN ( FLOW "A year of seed", STATE "up" ) )
+    RECORD j-painted-lady-s-2024 ( label "Painted Lady sweet pea, 2024", grams 90, year 2024, of <v-painted-lady-sweet-pea>, BY did:sb:tansy, AT 2024-10-20T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-painted-lady-s-2025 ( label "Painted Lady sweet pea, 2025", grams 12, year 2025, of <v-painted-lady-sweet-pea>, from <j-painted-lady-s-2024>, BY did:sb:me, AT 2025-10-23T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-painted-lady-s-2026a ( label "Painted Lady sweet pea, 2026", grams 18, year 2026, of <v-painted-lady-sweet-pea>, from <j-painted-lady-s-2025>, bed <b-school>, BY did:sb:me, AT 2026-05-10T09:12, MOVED ( TO "up", BY did:sb:odile, AT 2026-08-13T17:20 ), RUN ( FLOW "A year of seed", STATE "up" ) )
+    RECORD j-painted-lady-s-2026b ( label "Painted Lady sweet pea, 2026 (second sowing)", grams 12, year 2026, of <v-painted-lady-sweet-pea>, from <j-painted-lady-s-2025>, bed <b-pond>, BY did:sb:bram, AT 2026-04-13T09:41, RUN ( FLOW "A year of seed", STATE "eaten by slugs" ) )
+    RECORD j-corncockle-2024 ( label "Corncockle, 2024", grams 90, year 2024, of <v-corncockle>, BY did:sb:tansy, AT 2024-10-15T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-corncockle-2025 ( label "Corncockle, 2025", grams 12, year 2025, of <v-corncockle>, from <j-corncockle-2024>, BY did:sb:ferro, AT 2025-10-27T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-corncockle-2026a ( label "Corncockle, 2026", grams 90, year 2026, of <v-corncockle>, from <j-corncockle-2025>, bed <b-long>, BY did:sb:odile, AT 2026-05-28T09:18, RUN ( FLOW "A year of seed", STATE "up" ) )
+    RECORD j-corncockle-2026b ( label "Corncockle, 2026 (second sowing)", grams 140, year 2026, of <v-corncockle>, from <j-corncockle-2025>, bed <b-long>, BY did:sb:bram, AT 2026-03-16T09:59, RUN ( FLOW "A year of seed", STATE "in flower" ) )
+    RECORD j-mignonette-2024 ( label "Mignonette, 2024", grams 90, year 2024, of <v-mignonette>, BY did:sb:tansy, AT 2024-10-14T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-mignonette-2025 ( label "Mignonette, 2025", grams 40, year 2025, of <v-mignonette>, from <j-mignonette-2024>, BY did:sb:odile, AT 2025-10-10T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-mignonette-2026 ( label "Mignonette, 2026", grams 140, year 2026, of <v-mignonette>, from <j-mignonette-2025>, bed <b-school>, BY did:sb:odile, AT 2026-04-13T09:55, RUN ( FLOW "A year of seed", STATE "in flower" ) )
+    RECORD j-black-oat-2024 ( label "Black oat, 2024", grams 140, year 2024, of <v-black-oat>, BY did:sb:ferro, AT 2024-10-26T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-black-oat-2025 ( label "Black oat, 2025", grams 60, year 2025, of <v-black-oat>, from <j-black-oat-2024>, BY did:sb:ferro, AT 2025-10-14T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-black-oat-2026 ( label "Black oat, 2026", grams 6, year 2026, of <v-black-oat>, from <j-black-oat-2025>, bed <b-tunnel>, BY did:sb:odile, AT 2026-03-15T09:28, EDITED ( BY did:sb:me, AT 2026-08-14T08:05 ), RUN ( FLOW "A year of seed", STATE "up" ) )
+    RECORD j-bere-barley-2024 ( label "Bere barley, 2024", grams 25, year 2024, of <v-bere-barley>, BY did:sb:ferro, AT 2024-10-23T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-bere-barley-2025 ( label "Bere barley, 2025", grams 140, year 2025, of <v-bere-barley>, from <j-bere-barley-2024>, BY did:sb:odile, AT 2025-10-21T16:00, RUN ( FLOW "A year of seed", STATE "dry and counted" ) )
+    RECORD j-bere-barley-2026 ( label "Bere barley, 2026", grams 4, year 2026, of <v-bere-barley>, from <j-bere-barley-2025>, bed <b-odile>, BY did:sb:nell, AT 2026-03-23T09:39, RUN ( FLOW "A year of seed", STATE "up" ) )
+  GROUP
+    OF Word
+    RECORD w-1 ( text "Open cupboard on Sunday from ten. Bring jars with lids.", on <ad4m://self>, BY did:sb:odile, AT 2026-08-12T19:02 )
+    RECORD w-2 ( text "The Lazy Housewife by the wall is two metres high and has no bean yet.", on <v-lazy-housewife>, BY did:sb:odile, AT 2026-08-13T08:15 )
+    RECORD w-3 ( text "Mine had none till September last year. Wait.", on <v-lazy-housewife>, BY did:sb:bram, AT 2026-08-13T08:40 )
+    RECORD w-4 ( text "I can weigh the first pods with you on Sunday.", on <v-lazy-housewife>, BY did:sb:me, AT 2026-08-14T07:55 )
+    RECORD w-5 ( text "Both cucumbers flower at the same time in the tunnel. One of them has to move.", on <s-squash>, BY did:sb:tansy, AT 2026-08-13T12:30 )
+    RECORD w-6 ( text "I take the Boothby to the far corner tonight.", on <s-squash>, BY did:sb:ferro, AT 2026-08-13T12:51 )
+    RECORD w-7 ( text "The school plot is full of corncockle. The children counted two hundred.", on <v-corncockle>, BY did:sb:nell, AT 2026-08-11T17:20 )
+    RECORD w-8 ( text "Does anybody have skirret seed older than 2024? Mine is nearly gone.", on <v-skirret>, BY did:sb:bram, AT 2026-08-14T09:10 )
+    RECORD w-9 ( text "Slugs took the second sowing of the Carlin pea. I wrote it down.", on <s-beans>, BY did:sb:nell, AT 2026-08-14T10:02 )
+    RECORD w-10 ( text "The oat stands. Birds are a worry.", on <v-black-oat>, BY did:sb:ferro, AT 2026-08-10T20:00 )

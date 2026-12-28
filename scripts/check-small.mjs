@@ -81,5 +81,47 @@ for (const [width, height] of [[1280, 720], [1440, 900]]) {
   ok(`${name}: no errors`, !p.errors.length, p.errors);
   await page.context().close();
 }
+// ---- the line that says what a place is for, and a call as a window beside what else is open ----
+// A place where somebody put things as high up as they go.
+const HIGH = text.replace('NEIGHBOURHOOD found', 'NEIGHBOURHOOD high').replace('\n  GROUP', '\n  WHAT_FOR "Everything we have to do before the first frost comes over the garden"\n  PLACES ( AT "", PLACE ( NODE Task, X 0, Y -0.27 ), PLACE ( NODE a, X -0.1, Y -0.3 ) )\n  GROUP');
+for (const [width, height] of [[1280, 720], [1440, 900]]) {
+  const name = `${width}x${height}`;
+  const p = await person(await browser.newContext({ viewport: { width, height }, permissions: ['camera', 'microphone'] }), { shots: process.argv[2], name: `${name}-`, shut: true });
+  const { page } = p;
+  const under = () => page.evaluate(() => { const o = document.querySelector('.hello'); const r = o.getBoundingClientRect(); return { seen: !o.hidden, n: document.querySelectorAll('.frame.near > .disc').length, on: [...document.querySelectorAll('.frame.near > .disc')].map((d) => d.getBoundingClientRect()).filter((d) => d.x < r.right && d.right > r.x && d.y < r.bottom && d.bottom > r.y).length }; });
+  await page.evaluate((t) => window.browser.world.hold('high', t), HIGH);
+  await p.go('high|');
+  await p.settle(700);
+  const [line, k] = [await under(), await page.evaluate(() => window.browser.plane.rest)];
+  ok(`${name}: the line that says what a place is for lies over nothing`, line.seen && line.n > 1 && !line.on, line);
+  await p.shot('greeting');
+  await page.locator('.hello button').click();
+  await p.settle(600);
+  ok(`${name}: and its room is given back when it was read`, (await page.evaluate(() => window.browser.plane.rest)) >= k && !(await covered(page)).length, k);
+  await p.go('hall|', 'hall|Task');
+  await page.locator('.bar [data-call]').click();
+  await p.settle(700);
+  const size = () => page.evaluate(() => document.querySelector('.call').dataset.size);
+  const names = () => page.evaluate(() => [...document.querySelectorAll('.frame.near[data-form=card]')].map((f) => { const r = f.querySelector('.cap .t').getBoundingClientRect(); const d = f.querySelector('.disc').getBoundingClientRect(); return { size: f.dataset.size ?? '', w: Math.round(d.width), says: r.width > 20 && r.height > 9 && r.y >= d.y - 1 && r.bottom <= d.bottom + 1 }; }));
+  ok(`${name}: alone the call is the window somebody likes`, (await size()) === 'middle', await size());
+  const at = await page.evaluate(() => { const r = [...document.querySelectorAll('.frame.near .disc')].map((e) => e.getBoundingClientRect())[0]; return [r.x + r.width / 2, r.y + 8]; });
+  await page.mouse.click(...at);
+  await p.settle(900);
+  const beside = await names();
+  ok(`${name}: with a card open beside it the call folds only where there is too little room, and each card still says its name`, (await page.locator('.inspector').isVisible()) && (await size()) === (width < 1400 ? 'small' : 'middle') && beside.length > 4 && beside.every((c) => c.says) && !(await covered(page)).length, [await size(), beside, await covered(page)]);
+  await p.shot('card-and-call');
+  if (width < 1400) {
+    await page.locator('.call [data-do=smaller]').click();
+    await p.settle(700);
+    ok(`${name}: who wants the window there gets it, and the cards still have their names`, (await size()) === 'middle' && (await names()).every((c) => c.says), [await size(), await names()]);
+    await p.shot('card-and-window');
+    await page.evaluate(() => document.querySelector('.inspector .x, .inspector [aria-label=Close], .dock .x')?.click());
+    await p.settle(600);
+  }
+  await page.keyboard.press('Escape');
+  await p.settle(700);
+  ok(`${name}: when the card is shut the window is there again`, (await size()) === 'middle', await size());
+  ok(`${name}: no errors`, !p.errors.length, p.errors);
+}
 await browser.close();
 end();

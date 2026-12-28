@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict';
-import { register } from 'node:module';
-import test from 'node:test';
-
-register(new URL('./ts-resolve.mjs', import.meta.url), { parentURL: import.meta.url });
-
-const { NO_IDENTITY_STORE, identityGuide, noIdentityStore } = await import('../src/machine/store.ts');
+import { test } from 'node:test';
+import { NO_IDENTITY_STORE, identityGuide, noIdentityStore } from '../src/machine/store';
 
 const USUAL = 'Without an identity you can begin at once.';
 const LOST = 'This computer lost the key that opens what your other devices send it.';

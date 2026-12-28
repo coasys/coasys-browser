@@ -704,7 +704,7 @@ export class Ad4mSpace implements PageSource {
       const head = this.head(g);
       const why = this.problems.get(`${g.name} count`);
       if (g.count === undefined && why) head[3].push(why);
-      if (g.count === undefined && !why) counting = true;
+      if (g.count === undefined && !why || this.form && !this.hung.known) counting = true;
       else tree[3].push(head);
     }
     // Not a group yet: it would be asked for its records before it is known to have any.
@@ -1040,13 +1040,13 @@ export class Ad4mSpace implements PageSource {
   // ---- what hangs on a call: it is in the call, and not one of the things of the place ----
 
   /** By record the kind it is of: the lines that name their call, and what a model found. And the calls there are. */
-  private hung = { calls: [] as string[], kinds: new Map<string, string>(), stale: true };
+  private hung = { calls: [] as string[], kinds: new Map<string, string>(), stale: true, /** Read once: before that nobody can say how many things the place has. */ known: false };
   private hanging(g: Group): string[] {
     const { form, hung } = this;
     if (!form) return [];
     if (hung.stale) {
       hung.stale = false;
-      this.ask('what hangs on calls', () => this.readHung(form));
+      this.ask('what hangs on calls', () => this.readHung(form).finally(() => { if (!hung.known) (hung.known = true), this.hungNow(); }));
     }
     const over = g.shape.cls === form.call ? hung.calls.filter((id) => !this.who(id)?.length) : [];
     return [...over, ...[...hung.kinds].filter(([, cls]) => cls === g.shape.cls).map(([id]) => id)];

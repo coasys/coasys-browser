@@ -15,6 +15,7 @@ function apart(m: Chart): void {
 }
 test('all of them have a place, and none lies on another', () => {
   for (const t of [[1], [3], [8, 6], [8, 5, 9], [1, 12, 8], [2, 60, 3], [30, 0, 0], [1, 140, 2], [2, 45, 1]]) apart(chart(tree(...t), f));
+  for (const t of [[4], [8, 6], [1, 12, 8]]) { const m = chart(tree(...t), fieldOf(366, 640)); const g = fieldOf(366, 640); for (let i = 0; i < m.x.length; i++) assert.ok(Math.abs(m.x[i]!) + m.r[i]! <= g.w / 2 + 1e-9 && Math.abs(m.y[i]!) <= g.h / 2, 'on a phone too'); }
   // One after the other, and one alone with everything on it.
   apart(chart([-1, 0, 1, 2, 3, 4, 5], f));
   const inner = chart(tree(1, 6, 4), f);

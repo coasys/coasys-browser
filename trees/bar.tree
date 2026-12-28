@@ -26,28 +26,28 @@ VIEW
           PROP ( NAME alt, VALUE "" )
           PROP ( NAME width, VALUE 30 )
           PROP ( NAME height, VALUE 30 )
-      we:Row
-        PROP ( NAME gap, VALUE "0" )
-        PROP ( NAME data-went, VALUE true )
-        we:button
-          PROP ( NAME variant, VALUE "ghost" )
-          PROP ( NAME square, VALUE true )
-          PROP ( NAME label, VALUE "Back to where I was" )
-          PROP ( NAME title, VALUE "Back to where I was (Alt + ←)" )
-          PROP ( NAME data-back, VALUE true )
-          PROP ( NAME disabled, EXPR "!zoom.back" )
-          ON ( EVENT click )
-            DO ( CALL ( PROFILE zoom, NAME back ) )
-          we:icon ( PROP ( NAME name, VALUE "arrow-left" ) )
-        IF
-          TEST ( EXPR "!zoom.phone" )
-          THEN
+      IF
+        TEST ( EXPR "!zoom.phone" )
+        THEN
+          we:Row
+            PROP ( NAME gap, VALUE "0" )
+            PROP ( NAME flexShrink, VALUE 0 )
+            we:button
+              PROP ( NAME variant, VALUE "ghost" )
+              PROP ( NAME square, VALUE true )
+              PROP ( NAME label, VALUE "Back to where I was" )
+              PROP ( NAME title, VALUE "Back to where I was (Alt + ←)" )
+              PROP ( NAME data-went, VALUE "back" )
+              PROP ( NAME disabled, EXPR "!zoom.back" )
+              ON ( EVENT click )
+                DO ( CALL ( PROFILE zoom, NAME back ) )
+              we:icon ( PROP ( NAME name, VALUE "arrow-left" ) )
             we:button
               PROP ( NAME variant, VALUE "ghost" )
               PROP ( NAME square, VALUE true )
               PROP ( NAME label, VALUE "Forward again" )
               PROP ( NAME title, VALUE "Forward again (Alt + →)" )
-              PROP ( NAME data-forward, VALUE true )
+              PROP ( NAME data-went, VALUE "forward" )
               PROP ( NAME disabled, EXPR "!zoom.forward" )
               ON ( EVENT click )
                 DO ( CALL ( PROFILE zoom, NAME forward ) )

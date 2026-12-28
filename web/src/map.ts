@@ -144,9 +144,10 @@ export function chart(by: Int32Array | number[], f: Field): Chart {
   const ring = one ? kids[tops[0]!]! : tops;
   const roomy = one || ring.length <= FEW;
   // With room above and below, and at the sides, for the names of the outer ones.
-  const R = Math.max(0.15, f.h - 96 / f.px) / 2;
-  // The window is wider than high, and so is the first ring: that only makes things on it stand farther apart.
-  const wide = clamp((f.w - 240 / f.px) / 2 / R, 1, 1.45);
+  const [w, h] = [Math.max(0.2, f.w - (f.w < f.h ? 70 : 240) / f.px), Math.max(0.2, f.h - 96 / f.px)];
+  const R = Math.min(w, h) / 2;
+  // The window is wider than high, or on a phone the other way round, and so is the first ring: that only makes things on it stand farther apart.
+  const [wide, high] = [clamp(w / 2 / R, 1, 1.45), clamp(h / 2 / R, 1, 1.35)];
   const down = 10 / f.px;
   /** All that hangs on one, round it. */
   const put = (list: number[], at: [number, number], E: number, face: number, first: boolean): number => {
@@ -155,8 +156,8 @@ export function chart(by: Int32Array | number[], f: Field): Chart {
     const [circled, points] = own ? [list, []] : [list.filter((c) => below[c]), list.filter((c) => !below[c])];
     const it = inside(circled.map((c) => steps(below[c]!)), points.length, roomy && first);
     const S = E / it.far;
-    const [co, si, sx] = [Math.cos(face), Math.sin(face), first ? wide : 1];
-    const spot = ([a, b]: Spot3): [number, number] => [(a * co - b * si) * S * sx, (a * si + b * co) * S];
+    const [co, si, sx, sy] = [Math.cos(face), Math.sin(face), first ? wide : 1, first ? high : 1];
+    const spot = ([a, b]: Spot3): [number, number] => [(a * co - b * si) * S * sx, (a * si + b * co) * S * sy];
     circled.forEach((c, k) => { const [dx, dy] = spot(it.circles[k]!); (x[c] = at[0] + dx), (y[c] = at[1] + dy), (reach[c] = it.circles[k]![2] * S), (faces[c] = Math.atan2(dy, dx)); if (!below[c]) r[c] = reach[c] = it.circles[k]![2] * S * 0.62; });
     points.forEach((c, k) => { const [dx, dy] = spot(it.points[k]!); (x[c] = at[0] + dx), (y[c] = at[1] + dy), (r[c] = reach[c] = it.points[k]![2] * S); });
     return it.body * S;

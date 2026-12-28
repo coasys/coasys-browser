@@ -56,3 +56,5 @@
 .map-doors .more { position: absolute; right: 16px; bottom: 18px; margin: 0; max-width: 220px; font-size: 12px; color: var(--dim); text-align: right; }
 .map-orb[data-title] b { font-size: 19px; }
 .map-orb[data-title] :is(b, .k, .body, .m) { text-shadow: 0 0 5px var(--we-role-ground), 0 0 5px var(--we-role-ground), 0 0 10px var(--we-role-ground); }
+/* A narrow window has room for the map alone: what the colours say is in the list. */
+@media (max-width: 640px) { .map-legend { display: none; } }

@@ -204,7 +204,7 @@ export class MapView {
     // Which one is gone into, and how far; and what is in there, when that is a map.
     const longer = now.length > it.path.length ? now : this.plane.moving && this.bound && this.bound.length > it.path.length ? this.bound : undefined;
     const into = longer && longer.slice(0, it.path.length).join('/') === it.path.join('/') ? (m.at.get(longer[it.path.length]!) ?? -1) : -1;
-    const half = (this.world.field.h * this.world.field.px) / 2;
+    const half = (this.world.short * this.world.field.px) / 2;
     const edge = into >= 0 ? this.world.edgeOf(m, into) : undefined;
     const ke = edge ? soft(0.4, 1, (edge[2] * S) / half) : 0;
     const [ix, iy] = edge ? [at.x + edge[0] * S, at.y + edge[1] * S] : [0, 0];
@@ -872,7 +872,7 @@ export class MapView {
     const m = this.world.map(this.plane.current);
     const i = m?.at.get(id);
     if (!m || i === undefined) return;
-    const { px, h } = this.world.field;
+    const [px, h] = [this.world.field.px, this.world.short];
     // A card for a point; for an orb all that hangs on it.
     const k = m.below[i] ? (h * 0.38) / m.reach[i]! : (CARD * 1.7) / (m.r[i]! * ROOM * px);
     this.plane.toward(m.below[i] ? m.cx[i]! : m.x[i]!, m.below[i] ? m.cy[i]! : m.y[i]!, Math.max(1, k));

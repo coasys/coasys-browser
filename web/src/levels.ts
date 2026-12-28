@@ -1262,7 +1262,7 @@ export class Levels {
     const i = m?.at.get(id);
     if (!m || i === undefined) return undefined;
     const [x, y, r] = this.edgeOf(m, i);
-    return { child: id, x, y, d: (2 * r) / this.field.h, r: 1 };
+    return { child: id, x, y, d: (2 * r) / this.short, r: 1 };
   }
   /** In which direction what a thing hangs on is, seen from it on the whole map. */
   towards(id: string): number | undefined {
@@ -1274,13 +1274,17 @@ export class Levels {
     const [x, y] = p >= 0 ? [m.x[p]!, m.y[p]!] : m.middle ? [m.middle.x, m.middle.y] : [m.x[i]!, m.y[i]! - 1];
     return Math.atan2(y - m.y[i]!, x - m.x[i]!);
   }
+  /** The shorter side of the window: what fills that is all one sees. */
+  get short(): number {
+    return Math.min(this.field.w, this.field.h);
+  }
   /** What is the window when one is in a thing. A point is a card before that, and wider than the point. */
   edgeOf = (m: Drawing, i: number): [number, number, number] => (m.below[i] ? [m.cx[i]!, m.cy[i]!, Math.max(m.reach[i]!, m.r[i]! * 1.5)] : [m.x[i]!, m.y[i]!, m.r[i]! * 1.25]);
   /** Which thing of a map fills the window, seen from there: into that one goes. `span`: how many pixels a diameter of the level is. */
   crosses(level: string, x: number, y: number, span: number): string | undefined {
     const m = this.map(level);
     if (!m) return undefined;
-    const most = (this.field.h * this.field.px) / 2;
+    const most = (this.short * this.field.px) / 2;
     // The innermost: that is what one looks at. Where one is already is not a way in.
     for (let q = m.order.length - 1; q >= 0; q--) {
       const k = m.order[q]!;
@@ -1293,7 +1297,7 @@ export class Levels {
   /** What a map takes of a level, from its middle, and how near one may go. */
   extent(level: string): { w: number; h: number; near: number } | undefined {
     const m = this.map(level);
-    return m && { w: this.field.w, h: this.field.h, near: (this.field.h / 2 / m.least) * 1.3 };
+    return m && { w: this.field.w, h: this.field.h, near: (this.short / 2 / m.least) * 1.3 };
   }
   /** Which things of a map do not fit what somebody filters by. */
   private sifted?: { sift: Sift; map: Drawing; out: Uint8Array };

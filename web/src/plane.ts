@@ -446,6 +446,12 @@ export class Plane {
     const k = s.k / at.s;
     return { x: at.x + (this.vw / 2 - s.x) / k, y: at.y + (this.nav + (this.vh - this.nav) / 2 - s.y) / k, k };
   }
+  /** The part of the window where nothing of the browser stands, in parts of the level from its middle. */
+  room(): { x0: number; y0: number; x1: number; y1: number } {
+    const s = this.stage(this.current);
+    const [x, y] = [(v: number) => (v - s.x) / (s.k * this.d), (v: number) => (v - s.y) / (s.k * this.d)];
+    return { x0: x(this.left() + 12), y0: y(this.nav + this.top() + 48), x1: x(this.vw - this.side() - 12), y1: y(this.vh - 12) };
+  }
   /** How big a level is drawn at rest, of what it was worked out for. */
   rest = 1;
 
@@ -668,7 +674,7 @@ export class Plane {
     const said = label.said ? [make('span', 'told', label.said)] : [];
     if (f.form === 'card') {
       const k = make('span', 'k');
-      k.append(icon(label.icon), make('em', '', label.word ?? label.kind ?? ''));
+      k.append(icon(label.icon), make('em', '', `${label.suggested ? 'Suggested · ' : ''}${label.word ?? label.kind ?? ''}`));
       const m = make('span', 'm');
       if (label.tone === 'refused' || label.tone === 'sending') m.append(make('span', 'why', label.kind));
       else {
@@ -689,7 +695,8 @@ export class Plane {
           b.onclick = (e) => { e.stopPropagation(); yes.remove(); this.world.judge!(f.id, keep); };
           yes.append(b);
         }
-        m.replaceChildren(yes, ...(label.talk ? [make('span', 'in', label.talk)] : []));
+        // In the smallest cards there is no line for the kind: then it is said beside the buttons.
+        m.replaceChildren(yes, make('span', 'maybe', 'Suggested'), ...(label.talk ? [make('span', 'in', label.talk)] : []));
       }
       cap.replaceChildren(k, name, ...(label.body ? [make('span', 'body', label.body)] : []), m, ...said);
     } else if (f.form === 'field') cap.replaceChildren(make('span', 'k', label.tone === 'empty' ? '' : (label.kind ?? '')), name);

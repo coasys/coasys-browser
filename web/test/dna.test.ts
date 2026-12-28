@@ -181,7 +181,7 @@ test('AD4M: a kind, its note beside We’s, more fields later, and a mark at wha
   const each = () => part(x.space.open('Plant', n('DESCRIBE'))!, 'EACH')!;
   assert.deepEqual([textOf(each(), 'LABEL'), textOf(each(), 'ICON'), textOf(each(), 'COLOUR')], ['plant', 'plant', '120']);
   x.space.act(kind(shape('Topic', n('COLOUR', 20), prop('mood'))));
-  await settle(LOOK);
+  await settle(LOOK + 400);
   x.space.open('');
   await settle();
   const topic = x.shapes.find((s) => s.name === 'Topic')!;

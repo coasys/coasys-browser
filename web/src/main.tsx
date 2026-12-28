@@ -47,7 +47,8 @@ import { coverWindow, lists, MACHINES, sheets } from './mount';
 import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
-import { bindDeed, bindTold, change, DnaPages, install } from './dna-page';
+import { bindDeed, bindTold, change, DnaPages, install, mayKinds, sets } from './dna-page';
+import { bareOf, factsOf, setOf } from './dna-map';
 import { AgentPanel, NAME, type Spot } from './agent/panel';
 import { Preview } from './preview';
 import { Others } from './around';
@@ -420,6 +421,29 @@ world.onWord = word;
 agent.changed = () => pokeAll(split(plane.current).source);
 const dna = new DnaPages(world.brings, (source, did) => world.at(`${source}|`)?.person(did) ?? plainly(did), preview, say);
 world.pages = dna;
+// The bundles in the order they say, and then what a place can begin with: where a kind of one of these came from is known by its address.
+sets.push(...names('bundles/').map((f) => JSON.parse(engine.tree(file(f))) as Tree).sort((a, b) => Number(part(a, 'ORDER')?.[1] ?? 99) - Number(part(b, 'ORDER')?.[1] ?? 99)).map(setOf));
+for (const { from, label, icon, kinds } of BEGINNINGS) {
+  const t = JSON.parse(engine.tree(file(`data/${from}`))) as Tree;
+  sets.push({ key: `from-${from}`, name: label, icon, hue: Number(part(t, 'COLOUR')?.[1] ?? 90), kinds: kinds ? READY[from].shapes.map((s) => (s as { target_class: string }).target_class) : (part(t, 'DNA')?.[3] ?? []).filter((s) => s[0] === 'SHAPE').map((s) => `${from}://${textOf(s, 'NAME')}`) });
+}
+/** Where one brings in more: the page that says what the place is. For the place itself, and for who may. */
+const moreKinds = (): (() => void) | undefined => {
+  const at = shown === world && plane.current ? world.at(plane.current) : undefined;
+  return at && !at.address && mayKinds(at.source) ? () => {
+    const page = world.wordOf(plane.current);
+    // Who comes for more gets there, and not to what is here already.
+    const show = (left: number): void => {
+      const box = plane.element(plane.currentPath)?.querySelector('.dna');
+      const more = box && !box.querySelector('.dna-begin') && box.querySelector('.dna-more');
+      if (more) more.scrollIntoView({ block: 'start' });
+      else if (left && !box?.querySelector('.dna-begin')) setTimeout(show, 100, left - 1);
+    };
+    if (page) void plane.go([...plane.currentPath, page]).then(() => show(15));
+  } : undefined;
+};
+tray.others = moreKinds;
+dna.make = (source, kind) => void plane.go(world.wayTo(`${source}|`)).then(() => tray.start(kind));
 world.onDeed = (source, what) => void dna.press(source, what);
 // SEAM(map-m5): the map shows these sentences, and a deed on it is the one this page already runs.
 bindTold((source, word) => { const id = world.wordOf(`${source}|`, word); return id ? world.page(id) : undefined; });
@@ -462,7 +486,24 @@ const fly = new Fly();
 const empty = el('div', 'emptycall');
 document.body.append(empty);
 /** On the canvas of a call: what comes there, and that nothing has come yet. */
+const begins = el('div', 'emptyplace');
+begins.hidden = true;
+document.body.append(begins);
+const beginning = (): void => {
+  const at = shown === world && ['data', 'list'].includes(world.modeOf(plane.current)) ? world.at(plane.current) : undefined;
+  const go = at?.tree && !at.address && !part(at.tree, 'PENDING') ? moreKinds() : undefined;
+  const facts = go && factsOf((a, ask) => openAt(at!.source, a, ask));
+  begins.hidden = !facts || facts.guessed || !bareOf(facts);
+  if (begins.hidden) return void begins.replaceChildren();
+  if (begins.childElementCount && begins.dataset.of === at!.source) return;
+  begins.dataset.of = at!.source;
+  const b = el('button', 'yes', 'What do you want to work with?');
+  b.type = 'button';
+  b.onclick = () => moreKinds()?.();
+  begins.replaceChildren(el('b', '', 'Nothing here yet'), el('span', '', 'Bring in tasks, decisions, questions or something else, and begin: everybody here can use it at once.'), b);
+};
 const canvas = (): void => {
+  beginning();
   const id = plane.current;
   const at = shown === world && world.modeOf(id) === 'data' ? world.at(id) : undefined;
   const found = at?.tree && part(at.tree, 'FOUND');
@@ -858,4 +899,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, map, outline, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });
+if (CHECKS) Object.assign(window, { browser: { look, sets, map, outline, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });

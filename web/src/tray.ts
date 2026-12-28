@@ -11,6 +11,10 @@ import { tintOf } from './look';
 export class Tray {
   readonly el = document.createElement('div');
   private row = document.createElement('div');
+  /** Beside the kinds: the way to where more can be brought in, for who may. */
+  private more = document.createElement('button');
+  /** Whether there is such a way here now, and where it leads. */
+  others: () => (() => void) | undefined = () => undefined;
   private box?: HTMLElement;
   private shown = '';
 
@@ -21,7 +25,12 @@ export class Tray {
   constructor(private word: () => string, private offer: () => Offer | undefined, private ask: (ask: Ask, box: HTMLElement, over: () => void) => void, private drop: (x: number, y: number) => [number, number] | undefined, private made: (id: string, at?: [number, number]) => void) {
     this.el.className = 'tray';
     this.row.className = 'kinds';
-    this.el.append(this.row);
+    this.more.type = 'button';
+    this.more.className = 'more';
+    this.more.title = 'What can be made here, and more to bring in';
+    this.more.append(icon('plus'), Object.assign(document.createElement('span'), { textContent: 'More kinds' }));
+    this.more.onclick = () => this.others()?.();
+    this.el.append(this.row, this.more);
     this.look();
   }
   /** How much of the bottom it takes. */
@@ -29,7 +38,9 @@ export class Tray {
 
   look(): void {
     const offer = this.offer();
-    this.el.hidden = !offer;
+    this.more.hidden = !offer?.make.length || !this.others();
+    // An empty place that one may fill says so in the middle.
+    this.el.hidden = !offer || (!offer.make.length && !offer.note && Boolean(this.others()));
     const now = JSON.stringify(offer?.make.map((m) => [m.key, m.label, m.hue, m.icon]) ?? null) + (offer?.say ?? '') + (offer?.note ?? '') + this.word();
     if (now === this.shown) return;
     this.shown = now;
@@ -102,6 +113,11 @@ export class Tray {
     if (screen) box.style.cssText += `;left:${Math.max(170, Math.min(innerWidth - 170, screen[0]))}px;top:${Math.max(90, Math.min(innerHeight - 220, screen[1]))}px;bottom:auto`;
     this.el.append(box);
     this.ask(kind.ask((id) => this.made(id, at)), box, () => this.shut());
+  }
+  /** Somebody wants to make one of a kind, from elsewhere on the page. */
+  start(kind: string): void {
+    const it = this.offer()?.make.find((m) => m.key === kind);
+    if (it) this.begin(it);
   }
   private shut(): void {
     this.box?.remove();

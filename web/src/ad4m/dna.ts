@@ -7,7 +7,7 @@
  */
 import { Literal, SHACLFlow, SHACLShape } from '@coasys/ad4m';
 
-import type { FlowChange } from '../dna';
+import { type FlowChange, numbered } from '../dna';
 import { MAKE } from '../node/description';
 import type { Rpc } from '../node/rpc';
 import { part, textOf, type Tree } from '../tree';
@@ -68,12 +68,12 @@ const notesOf = (list: Tree[], shapes: object[]): object[] => list.flatMap((s, i
   return at && (label || icon || colour !== undefined) ? [{ source: at, predicate: NOTE, target: noteTarget({ ...(icon ? { icon } : {}), ...(label ? { label } : {}), ...(typeof colour === 'number' ? { colour } : {}) }) }] : [];
 });
 interface Way { name: string; ns: string; of: string[]; hint?: string; states: { name: string; hint?: string; needs: number }[]; steps: { name: string; from: string; to: string }[] }
-/** `from`: the number of the first state. The one with the lowest is where a thing begins. */
-function flowOf({ name, ns, of, hint, states, steps }: Way, from = 0): SHACLFlow {
+/** `at`: the number of a state, when it is not its place among them. The one with the lowest is where a thing begins. */
+function flowOf({ name, ns, of, hint, states, steps }: Way, at?: Map<string, number>): SHACLFlow {
   const flow = new SHACLFlow(name, ns);
   flow.interpretationHint = hint;
   flow.inputTypes = of;
-  states.forEach((s, i) => flow.addState({ name: s.name, value: from + i, interpretationHint: s.hint, ...(s.needs > 1 ? { consensusRule: { n: s.needs } } : {}) }));
+  states.forEach((s, i) => flow.addState({ name: s.name, value: at?.get(s.name) ?? i, interpretationHint: s.hint, ...(s.needs > 1 ? { consensusRule: { n: s.needs } } : {}) }));
   for (const t of steps) flow.addTransition({ actionName: t.name, fromState: t.from, toState: t.to, actions: [] });
   return flow;
 }
@@ -112,14 +112,13 @@ type Said = { source: string; predicate: string; target: string };
 export interface FlowThere { uri: string; states: { uri: string; name: string; value: number }[] }
 /**
  * What is written for a change of a flow. Only new statements: what is there stays, for a thing may be on its way in it. `cls` is the
- * address of the kind it is about; a new flow lives beside that. A new state gets a higher number than all others, so that
+ * address of the kind it is about; a new flow lives beside that. No new state gets a lower number than the first, so
  * things go on beginning where they did.
  */
 export function flowMore(c: FlowChange, cls: string, there?: FlowThere): object[] {
   const states = c.states.map((s) => ({ name: s.name, hint: s.whatFor || undefined, needs: s.needs }));
   if (!there) return flowLinks({ name: c.name, ns: cls.slice(0, Math.max(cls.lastIndexOf('/'), cls.lastIndexOf(':')) + 1), of: [cls], hint: c.whatFor || undefined, states, steps: c.steps });
-  const from = Math.max(0, ...there.states.map((s) => s.value).filter(Number.isFinite)) + 1;
-  const flow = flowOf({ name: c.name, ns: there.uri.slice(0, -`${c.name}Flow`.length), of: [], states, steps: c.steps }, from);
+  const flow = flowOf({ name: c.name, ns: there.uri.slice(0, -`${c.name}Flow`.length), of: [], states, steps: c.steps }, numbered(c, there.states));
   // A state that is there may have been written under another form of address: the steps lead to where it is.
   const real = new Map(there.states.map((s) => [flow.stateUri(s.name), s.uri]));
   return (flow.toLinks() as Said[]).filter((l) => l.source !== flow.flowUri || ['ad4m://hasState', 'ad4m://hasTransition'].includes(l.predicate)).map((l) => (['ad4m://fromState', 'ad4m://toState'].includes(l.predicate) ? { ...l, target: real.get(l.target) ?? l.target } : l));

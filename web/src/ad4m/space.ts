@@ -11,14 +11,15 @@
  * else: what a view writes otherwise was made one of these before (`asAct`). It sends only what the CAN of that address holds at that moment, over the line it was given for writing. The executor answers
  * later: that is a `LAST` at the address, with the `TICKET` of the receipt.
  */
-import { bringCan, bringing, flowCan, flowChange, keptIn, meansOf, nextVersion, notABundle, shapeCan, shapeChange, shapeIn, shutFor, treeIn, type Version, versionTree, VIEWS, viewsCan } from '../dna';
+import { keptByWe } from '../builtin';
+import { bringCan, bringing, flowCan, flowChange, keptIn, meansOf, nextVersion, notABundle, shapeCan, shapeChange, shapeIn, shutFor, treeIn, type Version, versionTree, VIEWS, viewsCan, WE_KEEPS } from '../dna';
 import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
 import { before, both, type Query, queryOf } from './ask';
 import { UNREAD } from '../node/caller';
 import { refused, type Writer } from '../node/source';
 import { copies, type Flow, groupOf, insideOf, intoOf, isReference, kindOf, Offers, readInto, runTree, SELF, type Shape, type Tie, valuesFor } from '../shapes';
-import { fileOf, type Json, MARK, MARK_FIELD, MARK_SHAPE, marksOf, NOTE, noteOf, noteTarget, shapeJson, TUNED, VIEW, VIEW_FIELD, VIEW_SHAPE, viewsOf, WE_KIND } from './kinds';
+import { fileOf, type Json, MARK, MARK_FIELD, MARK_SHAPE, marksOf, NOTE, noteOf, noteTarget, shapeJson, TUNED, VIEW, VIEW_FIELD, VIEW_SHAPE, viewsOf } from './kinds';
 import { bundleDna, flowMore } from './dna';
 import { sameName } from './people';
 import { Around } from './around';
@@ -573,8 +574,11 @@ export class Ad4mSpace implements PageSource {
       if (!left) throw { code: 409, message: 'Somebody else changes the same kind at this moment. Look what is there now, and try once more' };
     }
   }
+  /** It was this page that changed the kinds: it tells who reads a call for them. */
+  private mine = false;
   /** The shapes are others now: whoever looks gets them. */
   private reshape(): void {
+    this.mine = true;
     this.shapesNow++;
     this.loadShapes();
   }
@@ -582,8 +586,8 @@ export class Ad4mSpace implements PageSource {
   private kind(t?: Tree, as?: { ticket: number }): Tree {
     const change = t ? shapeChange(t, this.kindsNow(), this.books()) : 'A kind is a SHAPE';
     if (typeof change === 'string') return refusal('invalid', change);
-    const ofWe = change.had && WE_KIND.test(change.had.cls);
-    if (ofWe && change.add.length) return refusal('invalid', `“${change.label || change.name}” is one of WE's own kinds. WE puts it back as it was whenever somebody opens this place there, and the new field would be gone. Make a kind of your own beside it`);
+    const ofWe = change.had && keptByWe(change.had.cls);
+    if (ofWe && change.add.length) return refusal('invalid', `“${change.label || change.name}” ${WE_KEEPS}`);
     const { uuid } = this.handle;
     return this.steps('', 'New kind of thing', 'shape', change.name, as, async () => {
       const other = !change.had || change.add.length || change.whatFor !== (change.had.hint ?? '');
@@ -1093,6 +1097,10 @@ export class Ad4mSpace implements PageSource {
       ...(f.detail ? [n('WHAT', clip(f.detail, 200))] : []), ...(f.lacks ? [n('LACKS', f.lacks)] : []), ...kinds.map((k) => n('SEEKS', this.groups!.get(k)!.shape.label ?? k)),
       ...f.items.map((i) => ref('REF', i)), this.canFind(call), ...(this.last.get(FOUND + call) ?? []));
   }
+  private async reads(call: string, on: boolean, classes: string[]): Promise<void> {
+    const parent = on ? await this.root().catch(() => undefined) : undefined;
+    await this.found!.flip(call, on, this.form!.we ? (parent ?? call) : undefined, classes);
+  }
   private async find(call: string, what: string): Promise<unknown> {
     if (what === 'all') {
       for (const id of this.found!.at(call).open) await this.found!.judge(id, true);
@@ -1101,8 +1109,7 @@ export class Ad4mSpace implements PageSource {
     const on = what === 'on';
     const classes = this.sought(call);
     if (on && !classes.length) throw { code: 422, message: 'Nothing in this space says what is to be found: no kind has a sentence for it' };
-    const parent = on ? await this.root().catch(() => undefined) : undefined;
-    await this.found!.flip(call, on, this.form!.we ? (parent ?? call) : undefined, classes);
+    await this.reads(call, on, classes);
     if (!this.form!.we) return undefined;
     // We's program asks the call itself whether it is to be read, and follows that.
     return this.writer!.write(this.handle.uuid, [{ op: 'update', class: COLLECTION, id: call, set: { autoExtract: on } }]);
@@ -1381,6 +1388,10 @@ export class Ad4mSpace implements PageSource {
       this.places.clear();
       if (this.flows.length) this.readRuns();
       this.shapesRead = read;
+      if (this.mine && !this.staleShapes) {
+        this.mine = false;
+        void this.found?.follow(this.sought, (call, classes) => this.reads(call, true, classes)).catch((e: RpcError) => console.warn('the kinds a call is read for', e.message));
+      }
       this.tied.clear();
       if (this.handle.sharedUrl && this.canWrite) this.askCarries();
       // A record that had no shape may have one now, and views may have asked for a shape that was not here.

@@ -48,6 +48,8 @@ export const flowCan = (): Tree => n('ACTION', null, n('NAME', 'flow'), n('KIND'
 export const bringCan = (): Tree => n('ACTION', null, n('NAME', 'bring'), n('KIND', 'rules'), n('GUARD', 'rules'), n('LABEL', 'Bring in a set of kinds'), n('TAKES', 'BUNDLE'), n('HINT', 'Adds the kinds and flows of a bundle that are not here yet'), n('PARAMS'));
 /** Why nothing of this can be done here, for who looks at the page and finds no button. */
 export const shutFor = (what: string): Tree => n('REASON', null, n('WHAT', what));
+/** Said of a kind that a field can not be added to. */
+export const WE_KEEPS = 'is one of WE’s own kinds. WE puts it back as it was whenever somebody opens this place there, and a new field would be gone. Make a kind of your own beside it';
 export const NOT_YOURS = 'Who keeps the rules of this place did not let you change what can be here';
 
 export const versionTree = (v: Version): Tree => n('RECORD', v.id, n('OF', 'view'), n('KEY', v.key), n('NAME', v.name), ...(v.whatFor ? [n('WHAT_FOR', v.whatFor)] : []), n('VERSION', v.version), ...(v.gone ? [n('GONE')] : []), ...(v.draft ? [n('DRAFT')] : []),
@@ -211,10 +213,29 @@ export function flowChange(t: Tree, flows: Flow[], shapes: Map<string, Shape>): 
   if (!states.length && !steps.length) return `${name} is like that already: there is nothing to add`;
   return { name, of, whatFor: (textOf(t, 'WHAT_FOR') ?? had?.hint ?? '').slice(0, MOST.hint), states, steps, had };
 }
+/**
+ * The number of each new state among those that are there. It stands after the state one comes from, so that the way reads in the
+ * order one goes it. None comes before the first: that is where a thing begins, and it stays so.
+ */
+export function numbered(c: FlowChange, there: { name: string; value: number }[]): Map<string, number> {
+  const all = there.filter((s) => Number.isFinite(s.value));
+  const out = new Map<string, number>();
+  for (const s of c.states) {
+    const from = all.find((x) => c.steps.some((t) => t.to === s.name && t.from === x.name))?.value ?? Math.max(-1, ...all.map((x) => x.value));
+    const next = Math.min(...all.map((x) => x.value).filter((v) => v > from));
+    const value = Number.isFinite(next) ? (from + next) / 2 : from + 1;
+    out.set(s.name, value);
+    all.push({ name: s.name, value });
+  }
+  return out;
+}
 /** The flow with what is new in it. */
 export function flowing(c: FlowChange): Flow {
   const needs = (to: string) => c.states.find((s) => s.name === to)?.needs ?? c.had?.steps.find((s) => s.to === to)?.needs ?? 1;
-  return { name: c.name, of: c.had?.of ?? [c.of], hint: c.whatFor || undefined, states: [...(c.had?.states ?? []), ...c.states.map((s) => ({ name: s.name, hint: s.whatFor || undefined }))], steps: [...(c.had?.steps ?? []), ...c.steps.map((s) => ({ ...s, needs: needs(s.to) }))] };
+  const had = c.had?.states.map((s, i) => ({ ...s, value: i })) ?? [];
+  const at = numbered(c, had);
+  const states = [...had, ...c.states.map((s) => ({ name: s.name, hint: s.whatFor || undefined, value: at.get(s.name)! }))].sort((a, b) => a.value - b.value).map(({ value: _, ...s }) => s);
+  return { name: c.name, of: c.had?.of ?? [c.of], hint: c.whatFor || undefined, states, steps: [...(c.had?.steps ?? []), ...c.steps.map((s) => ({ ...s, needs: needs(s.to) }))] };
 }
 
 // ---- several kinds together ----

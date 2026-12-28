@@ -60,8 +60,6 @@ export function textOfFile(data: unknown): string {
 }
 export const fileOf = (name: string, text: string): object => ({ name: `${name.replace(/[^\w-]+/g, '-').slice(0, 40) || 'view'}.tree`, file_type: 'text/plain', data_base64: btoa(Array.from(new TextEncoder().encode(text), (b) => String.fromCharCode(b)).join('')) });
 
-/** We puts its own kinds back to how it wrote them whenever somebody opens the space there: a field that was added would be gone. */
-export const WE_KIND = /^we:\/\/[^/]+$/;
 /** With this at a shape We leaves the sentences of it as the space has them (`HINTS_CUSTOMIZED_PREDICATE` in its `sdnaEntities.ts`). */
 export const TUNED = 'we://interpretation_customized';
 

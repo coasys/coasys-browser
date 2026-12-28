@@ -77,7 +77,7 @@ test('states and steps are added to a flow, and none is changed or left hanging'
   assert.match(why(flow(state('a/b'), step('x', 'open', 'a/b'))), /can not be the name/);
   assert.equal(flow(state('in review'), step('ask for review', 'doing', 'in review', 2), step('send back', 'in review', 'doing'))[0], 'RECEIPT');
   const f = part(part(s.open('Task', n('DESCRIBE'))!, 'EACH')!, 'FLOW')!;
-  assert.deepEqual(names(f[3].filter((c) => c[0] === 'STATE')), ['open', 'doing', 'done', 'in review']);
+  assert.deepEqual(names(f[3].filter((c) => c[0] === 'STATE')), ['open', 'doing', 'in review', 'done']);
   assert.equal(String(part(f[3].find((c) => textOf(c, 'NAME') === 'ask for review')!, 'NEEDS')![1]), '2');
   assert.match(why(flow(step('begin', 'open', 'doing'))), /nothing to add/);
   assert.match(why(s.act(deed('flow', n('FLOW', null, n('NAME', 'Other'), n('FOR', 'Task'), state('a'), state('b'), step('go', 'a', 'b'))))), /already/);
@@ -132,7 +132,7 @@ test('AD4M: a state is added after the ones that are there, and a thing goes on 
   await wait(x);
   assert.equal(ended(x).state, 'done', JSON.stringify(ended(x)));
   const f = part(part(x.space.open('Task', n('DESCRIBE'))!, 'EACH')!, 'FLOW')!;
-  assert.deepEqual(names(f[3].filter((c) => c[0] === 'STATE')), ['open', 'doing', 'done', 'in review']);
+  assert.deepEqual(names(f[3].filter((c) => c[0] === 'STATE')), ['open', 'doing', 'in review', 'done']);
   assert.equal(f[3].filter((c) => c[0] === 'STEP').length, 5);
   assert.ok(x.stated.slice(before).every((l) => !['ad4m://flowName', 'ad4m://inputTypes', 'ad4m://has_flow'].includes(l.predicate)));
 });
@@ -157,7 +157,7 @@ test('AD4M: WE’s own kinds get no field that WE would take away, and a long se
   x.shapes = [...x.shapes, { name: 'TaskBlock', cls: 'we://TaskBlock', uri: 'we://TaskBlockShape', hint: long, parents: [], abstract: false, properties: [{ path: 'we://title', name: 'title', datatype: 'xsd#string', writable: true }] }];
   x.space.open('');
   await settle();
-  assert.match(why(x.space.act(deed('shape', n('SHAPE', null, n('NAME', 'TaskBlock'), n('PROPERTY', null, n('NAME', 'cost'), n('TYPE', 'number')))))), /WE's own kinds/);
+  assert.match(why(x.space.act(deed('shape', n('SHAPE', null, n('NAME', 'TaskBlock'), n('PROPERTY', null, n('NAME', 'cost'), n('TYPE', 'number')))))), /WE’s own kinds/);
   x.space.act(deed('shape', n('SHAPE', null, n('NAME', 'TaskBlock'), n('ICON', 'hammer'))));
   await settle(LOOK);
   assert.equal(x.shapes.find((s) => s.name === 'TaskBlock')!.hint, long);

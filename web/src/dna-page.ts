@@ -4,13 +4,16 @@
  * about in the browser's own sentence before it is sent.
  */
 import { answerTo, open, send, sendTree, sure, treeAct, valuesAct } from './engine';
-import { draftsIn, keptIn, TYPES, typeName, VIEWS, type Version } from './dna';
-import type { Page, Piece, Sentence } from './describe';
+import { keptByWe } from './builtin';
+import { draftsIn, keptIn, VIEWS, WE_KEEPS, type Version } from './dna';
+import { flowForm, kindForm } from './dna-form';
+import { factsOf, type KindSet, offerOf } from './dna-map';
+import { describe, type Page, type Piece, type Sentence } from './describe';
 import { offered } from './can';
 import { plainly, words } from './names';
 import { el } from './panel';
 import type { Preview } from './preview';
-import { node as n, part, type Tree } from './tree';
+import type { Tree } from './tree';
 import type { Views } from './views';
 import { checkText } from './preview';
 
@@ -25,6 +28,17 @@ export function bindDeed(fn: (source: string, what: string) => void): void {
 }
 export const toldOf = (source: string, word: string): Page | undefined => told(source, word);
 export const deedOf = (source: string, what: string): void => run(source, what);
+
+/** The sets of kinds that are known: the bundles one can bring in, and what a place can begin with. Set by the page. */
+export const sets: KindSet[] = [];
+const facts = (source: string) => factsOf((a, ask) => open(source, a, ask));
+/** Bring in what of a bundle is not here yet, after a yes: why not, or nothing. */
+export async function bringIn(source: string, key: string, asked = false): Promise<string> {
+  const [set, here] = [sets.find((s) => s.key === key && s.bundle), facts(source)];
+  if (!set || !here) return 'This place is still being read. Once more in a moment';
+  const { tree } = offerOf(here, set.bundle!);
+  return tree ? change(source, '', 'bring', tree, asked) : `All of “${set.name}” is here already`;
+}
 
 const say = (...pieces: Piece[]): Sentence => ({ style: 'say', pieces });
 const t = (text: string): Piece => ({ text });
@@ -51,6 +65,8 @@ export const install = (source: string, text: string, more: { key?: string; afte
 export class DnaPages {
   constructor(private views: Views, private person: (source: string, did: string) => string, private preview: Preview, private tell: (text: string) => void) {}
 
+  /** Go to the place and ask for a new thing of a kind. */
+  make: (source: string, kind: string) => void = () => {};
   private made = (source: string, v: Version): string => `${v.madeWith ? `made with ${v.madeWith}, ` : ''}by ${v.by ? this.person(source, v.by).replace(/^You$/, 'you') : 'somebody'}${v.at ? `, ${plainly(v.at)}` : ''}`;
   /** Words of a page that are about views: `~<key>` is the page of one. */
   page(source: string, address: string, word: string, was: Page | undefined): Page | undefined {
@@ -60,9 +76,18 @@ export class DnaPages {
     if (word.includes('>') || word.startsWith('=')) return was;
     const extra: Sentence[] = [];
     if (!kind) extra.push(...this.all(source));
-    else if (mayKinds(source) && open(source, kind)?.[0] === 'GROUP') extra.push(say(deed('Add a field to it', `field ${kind}`), t('.')));
+    else if (open(source, kind)?.[0] === 'GROUP') extra.push(...this.may(source, kind));
     if (kind) for (const b of this.views.list(source)) if (b.fits.includes(kind)) extra.push(say(t(`It is shown by the view `), b.version ? { text: `“${b.name}”`, to: `~${b.version.key}` } : t(`“${b.name}”, which only you have`), t(b.bad ? `, which does not work: ${b.bad}.` : '.')));
     return { ...was, sentences: [...was.sentences, ...extra] };
+  }
+  /** What one may do with a kind: make one, and change it. What can not be is said, and not offered. */
+  private may(source: string, kind: string): Sentence[] {
+    const make = offered(open(source, kind) ?? ['', null, false, []]).some((a) => a.kind === 'create') ? [deed('Make one', `make ${kind}`)] : [];
+    if (!mayKinds(source)) return make.length ? [say(...make)] : [];
+    const d = describe((a, ask) => open(source, a, ask), kind)?.each;
+    const fixed = keptByWe(d?.cls ?? '');
+    const row = [...make, deed('Change it', `edit ${kind}`), ...(fixed ? [] : [deed('Add a field', `field ${kind}`)]), deed(d?.flows.length ? 'Add a state or a step' : 'Say how it moves on', `flow ${kind}`)];
+    return [say(...row.flatMap((p, i) => (i ? [t(' '), p] : [p]))), ...(fixed ? [{ style: 'note' as const, pieces: [t(`It gets no new field here: it ${WE_KEEPS}.`)] }] : [])];
   }
   private all(source: string): Sentence[] {
     const kept = this.views.kept(source);
@@ -97,7 +122,10 @@ export class DnaPages {
     const k = this.views.kept(source).find((x) => x.now.key === key);
     const v = k?.before.find((x) => x.id === id);
     const out = async (work: Promise<string>, good: string) => this.tell((await work) || good);
-    if (verb === 'kind' || verb === 'field') return kindForm(source, verb === 'field' ? key : '', this.tell);
+    if (verb === 'kind' || verb === 'field' || verb === 'edit') return kindForm(source, verb === 'kind' ? '' : key, this.tell, change, verb === 'field');
+    if (verb === 'flow') return flowForm(source, key, this.tell, change);
+    if (verb === 'make') return this.make(source, key);
+    if (verb === 'bundle') return out(bringIn(source, key), `“${sets.find((x) => x.key === key)?.name}” is here now, for everybody in this place`);
     if (verb === 'mine') return this.views.drop(source, rest.join(' ')), this.tell('It is gone from this device');
     if (verb === 'remove' && k) return out(change(source, VIEWS, 'remove', { key, name: k.now.name, after: k.now.version }), `“${k.now.name}” was taken away. It can be brought back on this page`);
     if (verb === 'back' && k && v) return out(install(source, v.body!, { key, after: k.now.version, madeWith: v.madeWith, name: v.name }), `“${v.name}” is as it was in version ${v.version}`);
@@ -116,65 +144,4 @@ export class DnaPages {
     const { errors } = this.preview.show(source, text, undefined, buttons);
     if (errors.length) this.tell(errors.join('. '));
   }
-}
-
-/** The form for a kind, or for more fields of one: it makes a `SHAPE`, and nothing is sent before the question is answered. */
-export function kindForm(source: string, had: string, tell: (text: string) => void): void {
-  const box = el('dialog', 'kind') as HTMLDialogElement;
-  const form = el('form');
-  form.method = 'dialog';
-  const field = (label: string, name: string, hint = '', type = 'text') => {
-    const l = el('label', '', label);
-    const i = el('input');
-    Object.assign(i, { name, type, placeholder: hint, autocomplete: 'off' });
-    l.append(i);
-    return l;
-  };
-  const list = el('div', 'fields');
-  const more = () => {
-    const row = el('div', 'one');
-    const type = el('select');
-    type.name = 'type';
-    type.setAttribute('aria-label', 'What it is');
-    const kinds = (part(open(source, '') ?? n(''), 'SHAPES')?.[3] ?? []).map((s) => String(s[1]));
-    for (const x of TYPES) type.append(new Option(typeName(x), x));
-    for (const k of kinds) type.append(new Option(`link to ${words(k).toLowerCase()}`, `>${k}`));
-    row.append(field('Field', 'field', 'name'), type, field('What it is for', 'why'));
-    list.append(row);
-    return row;
-  };
-  more();
-  const plus = el('button', '', 'One more field');
-  plus.type = 'button';
-  plus.onclick = () => more().querySelector('input')!.focus();
-  const no = el('output');
-  no.setAttribute('role', 'status');
-  const end = el('div', 'end');
-  const go = el('button', 'yes', had ? 'Add' : 'Add this kind');
-  go.type = 'submit';
-  const shut = el('button', '', 'Close');
-  shut.type = 'button';
-  shut.onclick = () => box.close();
-  end.append(shut, go);
-  form.append(el('h2', '', had ? `More fields for ${words(had).toLowerCase()}` : 'A new kind of thing'), el('p', 'for', had ? 'Fields that are there stay as they are: there may be things that have them. A new field is empty in those.' : 'For example a plant, with a name and a photo. More fields can be added later; none can be taken away.'),
-    ...(had ? [] : [field('What one of them is called', 'kind', 'plant'), field('What it is for, in one sentence', 'whatFor'), field('Icon', 'icon', 'the name of an icon, like plant'), field('Colour', 'colour', '', 'range')]), list, plus, no, end);
-  const colour = form.querySelector<HTMLInputElement>('input[name=colour]');
-  if (colour) Object.assign(colour, { min: '0', max: '360', value: '140' });
-  const camel = (s: string, big: boolean) => s.trim().split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w, i) => (i || big ? w[0].toUpperCase() : w[0].toLowerCase()) + w.slice(1)).join('').normalize('NFD').replace(/[^A-Za-z0-9]/g, '');
-  form.onsubmit = (e) => {
-    e.preventDefault();
-    const of = (name: string) => form.querySelector<HTMLInputElement>(`input[name=${name}]`)?.value.trim() ?? '';
-    const fields = [...list.children].flatMap((row) => {
-      const [name, type, why] = [row.querySelector<HTMLInputElement>('[name=field]')!.value.trim(), row.querySelector('select')!.value, row.querySelector<HTMLInputElement>('[name=why]')!.value.trim()];
-      if (!name) return [];
-      return [n(type[0] === '>' ? 'RELATION' : 'PROPERTY', null, n('NAME', camel(name, false)), type[0] === '>' ? n('SHAPE', type.slice(1)) : n('TYPE', type), ...(why ? [n('WHAT_FOR', why)] : []))];
-    });
-    const shape = n('SHAPE', null, n('NAME', had || camel(of('kind'), true)), ...(had ? [] : [n('LABEL', of('kind')), ...(of('icon') ? [n('ICON', of('icon'))] : []), n('COLOUR', Number(of('colour'))), ...(of('whatFor') ? [n('WHAT_FOR', of('whatFor'))] : [])]), ...fields);
-    if (had && !fields.length) return void (no.textContent = 'Name at least one field');
-    void change(source, '', 'shape', shape).then((why) => { no.textContent = why; if (!why) box.close(), tell(had ? 'The new fields are there' : `${of('kind')} can be made here now`); });
-  };
-  box.append(form);
-  box.addEventListener('close', () => box.remove());
-  document.body.append(box);
-  box.showModal();
 }

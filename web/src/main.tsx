@@ -13,6 +13,7 @@ import mark from './mark.svg?raw';
 import { addPort, engine, engineCosts, pokeAll, send, trust, hold, missingFunctions, mountView, open as openAt, refused, watch } from './engine';
 import { packIcons } from './icons';
 import { TemplateGraph, TreeCanvas, treeCost } from './graph';
+import { DnaMap } from './dna-board';
 import { handWorld } from './hand';
 import { coded, EXAMPLES, split } from './levels';
 import { CHECKS } from './build';
@@ -31,6 +32,7 @@ import { Listing, turn } from './listing';
 import { Strip } from './sift';
 import './list.css';
 import './map.css';
+import './dna.css';
 import { MapView } from './mapview';
 import { allowed, arranging, el, Panel } from './panel';
 import { tintOf } from './look';
@@ -45,7 +47,7 @@ import { lists, MACHINES, sheets } from './mount';
 import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
-import { change, DnaPages, install } from './dna-page';
+import { bindDeed, bindTold, change, DnaPages, install } from './dna-page';
 import { AgentPanel, NAME, type Spot } from './agent/panel';
 import { Preview } from './preview';
 import { Others } from './around';
@@ -70,6 +72,7 @@ injectDSInteropStyles();
 packIcons();
 provide('TreeCanvas', TreeCanvas);
 provide('GraphView', TemplateGraph);
+provide('DnaMap', DnaMap);
 
 // `?cards=0`: things without the views for their kind, to measure what these cost.
 /** The program around this page, with a node of its own: then no example of one is shown. */
@@ -418,6 +421,9 @@ agent.changed = () => pokeAll(split(plane.current).source);
 const dna = new DnaPages(world.brings, (source, did) => world.at(`${source}|`)?.person(did) ?? plainly(did), preview, say);
 world.pages = dna;
 world.onDeed = (source, what) => void dna.press(source, what);
+// SEAM(map-m5): the map shows these sentences, and a deed on it is the one this page already runs.
+bindTold((source, word) => { const id = world.wordOf(`${source}|`, word); return id ? world.page(id) : undefined; });
+bindDeed((source, what) => world.onDeed?.(source, what));
 /** Why a level is not drawn by the view somebody made for it. */
 const wrong = el('div', 'wrong');
 wrong.setAttribute('role', 'status');

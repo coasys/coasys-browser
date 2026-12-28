@@ -220,14 +220,14 @@ export function kindOf(name: string, shapes: Map<string, Shape>, flows: Flow[]):
   const mine = flows.filter((f) => f.of.includes(name)).map((f) => n('FLOW', null, n('NAME', f.name), ...(f.hint ? [n('WHAT_FOR', f.hint)] : []),
     ...f.states.map((s) => n('STATE', null, n('NAME', s.name), ...(s.hint ? [n('WHAT_FOR', s.hint)] : []))),
     ...f.steps.map((s) => n('STEP', null, n('NAME', s.name), n('FROM', s.from), n('TO', s.to), n('NEEDS', s.needs), ...(s.hint ? [n('WHAT_FOR', s.hint)] : [])))));
-  return [n('KIND', 'RECORD'), n('NAME', name), n('LABEL', labelOf(name, shapes)), ...(shape.hint ? [n('WHAT_FOR', shape.hint)] : []), ...(shape.colour === undefined ? [] : [n('COLOUR', shape.colour)]), ...(shape.icon ? [n('ICON', shape.icon)] : []), ...(shape.arrange ? [shape.arrange] : []), ...fields, ...mine];
+  return [n('KIND', 'RECORD'), n('NAME', name), ...(shape.cls ? [n('ADDRESS', shape.cls)] : []), n('LABEL', labelOf(name, shapes)), ...(shape.hint ? [n('WHAT_FOR', shape.hint)] : []), ...(shape.colour === undefined ? [] : [n('COLOUR', shape.colour)]), ...(shape.icon ? [n('ICON', shape.icon)] : []), ...(shape.arrange ? [shape.arrange] : []), ...fields, ...mine];
 }
 /** A group of records of one shape: what each of them is stands under `EACH`. */
 export const groupOf = (address: string, name: string, shapes: Map<string, Shape>, flows: Flow[]): Tree =>
   n('DESCRIPTION', address, n('KIND', 'GROUP'), n('NAME', name), ...(shapes.get(name)!.label ? [n('LABEL', shapes.get(name)!.label!)] : []), ...(shapes.get(name)!.hint ? [n('WHAT_FOR', shapes.get(name)!.hint!)] : []), n('EACH', null, ...kindOf(name, shapes, flows)));
 /** What can be inside a space: a group for each of its shapes. Shapes for bookkeeping are left out by `but`. */
 export const insideOf = (shapes: Map<string, Shape>, but: string[] = []): Tree[] =>
-  [...shapes].filter(([name]) => !but.includes(name)).map(([name, s]) => n('INSIDE', null, n('NAME', name), n('KIND', 'GROUP'), n('LABEL', labelOf(name, shapes)), ...(s.hint ? [n('WHAT_FOR', s.hint)] : []), ...(s.colour === undefined ? [] : [n('COLOUR', s.colour)]), ...(s.icon ? [n('ICON', s.icon)] : []), ...(s.connects ? [s.connects] : []), ...(s.one ? [n('ONE')] : []), ...(s.section ? [n('SECTION', s.section)] : []), ...s.parents.map((i) => { const f = s.properties.find((p) => p.anchor === `${i.replace(/Shape$/, '')}.source`)?.name; return n('IS', i, ...(f ? [n('FIELD', f)] : [])); })));
+  [...shapes].filter(([name]) => !but.includes(name)).map(([name, s]) => n('INSIDE', null, n('NAME', name), ...(s.cls ? [n('ADDRESS', s.cls)] : []), n('KIND', 'GROUP'), n('LABEL', labelOf(name, shapes)), ...(s.hint ? [n('WHAT_FOR', s.hint)] : []), ...(s.colour === undefined ? [] : [n('COLOUR', s.colour)]), ...(s.icon ? [n('ICON', s.icon)] : []), ...(s.connects ? [s.connects] : []), ...(s.one ? [n('ONE')] : []), ...(s.section ? [n('SECTION', s.section)] : []), ...s.parents.map((i) => { const f = s.properties.find((p) => p.anchor === `${i.replace(/Shape$/, '')}.source`)?.name; return n('IS', i, ...(f ? [n('FIELD', f)] : [])); })));
 
 /** The address of the records tied to one node: by `<kind>.<field>`. */
 export const tiedTo = (name: string, id: string): string => `${INTO}${name}=${id}`;

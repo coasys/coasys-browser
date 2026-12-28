@@ -35,7 +35,7 @@ function shapeOf(t: Tree): Shape {
     const unit = textOf(p, 'UNIT');
     return { ...base, datatype: XSD[textOf(p, 'TYPE') ?? ''] ?? '#string', collection: many, writable: !part(p, 'FIXED'), restart: Boolean(part(p, 'RESTART')), secret: Boolean(part(p, 'SECRET')), section: textOf(p, 'SECTION'), in: part(p, 'ONE_OF')?.[3].map((v) => ({ value: String(v[1]), label: textOf(v, 'LABEL') })), ...(unit ? { unit } : {}) };
   });
-  return { name, cls: `#${name}`, label: textOf(t, 'LABEL'), hint: textOf(t, 'WHAT_FOR'), colour: part(t, 'COLOUR')?.[1] as number | undefined, icon: textOf(t, 'ICON'), connects: part(t, 'CONNECTS'), arrange: part(t, 'ARRANGE'), one: Boolean(part(t, 'ONE')), section: textOf(t, 'SECTION'), parents: all(t, 'IS').map((i) => String(i[1])), abstract: false, properties };
+  return { name, cls: textOf(t, 'ADDRESS') ?? `#${name}`, label: textOf(t, 'LABEL'), hint: textOf(t, 'WHAT_FOR'), colour: part(t, 'COLOUR')?.[1] as number | undefined, icon: textOf(t, 'ICON'), connects: part(t, 'CONNECTS'), arrange: part(t, 'ARRANGE'), one: Boolean(part(t, 'ONE')), section: textOf(t, 'SECTION'), parents: all(t, 'IS').map((i) => String(i[1])), abstract: false, properties };
 }
 const flowOf = (t: Tree): Flow => ({
   name: textOf(t, 'NAME')!, of: all(t, 'FOR').map((f) => String(f[1])), hint: textOf(t, 'WHAT_FOR'),

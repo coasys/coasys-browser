@@ -18,7 +18,7 @@ const BOT = ['ad4m://agent_kind', 'ad4m://bot'];
 /** A picture is kept in the page and drawn many times. */
 const LARGEST = 4_000_000;
 
-function text(target: string): string {
+export function text(target: string): string {
   if (!target.startsWith('literal:')) return target;
   let value: unknown;
   try {
@@ -31,7 +31,7 @@ function text(target: string): string {
   return ['string', 'number'].includes(typeof value) ? String(value) : '';
 }
 /** One line, without signs that are not seen or turn the writing around. */
-const line = (s: string, most: number): string => {
+export const line = (s: string, most: number): string => {
   const one = s.replace(/\s+/g, ' ').replace(/\p{C}/gu, '').replace(/ +/g, ' ').trim();
   return one.length > most ? `${[...one].slice(0, most).join('')}…` : one;
 };

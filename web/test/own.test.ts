@@ -47,3 +47,12 @@ test('a name that is changed replaces the old one, and the picture stays', async
   assert.deepEqual(links, [['we://profile_image', 'file-storage://x'], ['we://first_name', 'literal:string:New']]);
   assert.ok(sent.some(([t]) => t === 'perspective.remove'));
 });
+test('a joined space stands in the list of the node by its name, never by its address', async () => {
+  const link = (uuid: string) => [['we://url', uuid], ['we://name', 'Lantern']].map(([predicate, s]) => ({ data: { source: 'own', predicate, target: `literal:string:${s}` }, timestamp: '1' }));
+  const rows = [{ uuid: 'a', name: 'Mine' }, { uuid: 'b', name: 'neighbourhood://b', sharedUrl: 'neighbourhood://b' }, { uuid: 'c', name: 'neighbourhood://c', sharedUrl: 'neighbourhood://c' }];
+  const { o, sent } = own({ 'perspective.all': rows });
+  const plain = o.rpc.call;
+  o.rpc.call = (async (type: string, params: { uuid: string; query: { predicate: string } }) => (type === 'perspective.queryLinks' ? (params.uuid === 'b' ? link('b').filter((l) => l.data.predicate === params.query.predicate) : []) : plain(type, params as never))) as never;
+  assert.deepEqual(((await READS.spaces(o)) as { name: string }[]).map((r) => r.name), ['Mine', 'Lantern', 'A space from a link']);
+  assert.equal(sent.length, 1);
+});

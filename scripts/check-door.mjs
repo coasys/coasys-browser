@@ -22,7 +22,9 @@ await context.exposeBinding('sign', async ({ page }, m, origin) => {
   return id.answer(m, origin);
 });
 /** Nothing leaves this machine: coasys.id is this page. */
-await context.route('https://coasys.id/**', (route) => {
+let mute = false;
+await context.route('https://dev.coasys.id/**', (route) => {
+  if (mute) return route.fulfill({ contentType: 'text/html', body: `<h1>This page is not known here</h1><script>opener.postMessage({ type: 'ready' }, '*')</script>` });
   const url = new URL(route.request().url());
   route.fulfill({ contentType: 'text/html', body: `<title>Connect</title><h1>${url.searchParams.get('appId')}</h1><script>
     const back = new URLSearchParams(location.search).get('return');
@@ -33,7 +35,7 @@ await context.route('https://coasys.id/**', (route) => {
 // We's icons come from a public address, with or without a node. Everything else has to stay here.
 await context.route('https://cdn.jsdelivr.net/**', (route) => route.abort());
 const foreign = [];
-context.on('request', (r) => { if (!/^(http:\/\/127\.0\.0\.1|https:\/\/coasys\.id\/connect|https:\/\/cdn\.jsdelivr\.net\/npm\/@phosphor-icons\/|data:|blob:)/.test(r.url())) foreign.push(r.url()); });
+context.on('request', (r) => { if (!/^(http:\/\/127\.0\.0\.1|https:\/\/dev\.coasys\.id\/connect|https:\/\/cdn\.jsdelivr\.net\/npm\/@phosphor-icons\/|data:|blob:)/.test(r.url())) foreign.push(r.url()); });
 const cans = (a) => a.capabilities.map((c) => `${c.with.domain}:${c.can.join('+')}`).join(' ');
 
 const p = await person(context, { url: world.url, shots: process.argv[2] });
@@ -43,6 +45,14 @@ ok('the door asks for no address, no code and no token', (await p.page.locator('
 agrees = false;
 await p.page.locator('.ad4m button[name=read]').click();
 ok('who says no there is told here', await p.until(() => document.querySelector('.ad4m output').textContent === 'You said no'), await p.page.locator('.ad4m output').textContent());
+// It refuses this page and says so in its own window only.
+mute = true;
+await p.page.locator('.ad4m button[name=read]').click();
+ok('a window that refuses this page: after a while it is said here what may be wrong, with the address', await p.until((o) => { const t = document.querySelector('.ad4m output').textContent; return /does not know this page/.test(t) && t.includes(o); }, base, 25000), await p.page.locator('.ad4m output').textContent());
+await p.shot('18-refused');
+await p.page.locator('.ad4m button[name=stop]').click();
+ok('and one can stop waiting', await p.until(() => /Stopped/.test(document.querySelector('.ad4m output').textContent) && !document.querySelector('.ad4m').hasAttribute('data-busy')), await p.page.locator('.ad4m output').textContent());
+mute = false;
 agrees = true;
 await p.page.locator('.ad4m button[name=read]').click();
 const inside = () => p.until(() => window.node?.caller && window.browser.world.node.endsWith('/node|'), null, 15000);

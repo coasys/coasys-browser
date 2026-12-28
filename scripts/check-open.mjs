@@ -56,6 +56,8 @@ const clash = await page.evaluate(() => { const r = [...document.querySelectorAl
 ok('nothing lies on anything', clash === 0, clash);
 const small = await page.evaluate(() => [...document.querySelectorAll('.frame.near > .cap .t')].map((e) => parseFloat(getComputedStyle(e).fontSize)).sort((a, b) => a - b)[0]);
 ok('three levels can be read at once', small >= 11, small);
+const under = await page.evaluate(() => { const r = document.querySelector('.rail').getBoundingClientRect(); return [...document.querySelectorAll('.frame.near .disc')].filter((e) => { const b = e.getBoundingClientRect(); return b.x < r.right && b.y < r.bottom && b.bottom > r.y; }).length; });
+ok('and nothing is under the rail', under === 0, under);
 await p.shot('03-room');
 await p.go();
 await p.go('talk|', L);

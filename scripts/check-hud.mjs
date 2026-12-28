@@ -112,6 +112,7 @@ await page.locator('.bar [data-talk]').click();
 await page.locator('.bar [data-call]').click();
 await p.settle(700);
 const call = await page.locator('.call').boundingBox();
+ok('nothing of the browser lies over the call', !(await page.locator('.horizon b').isVisible()));
 ok('the call is a strip under the bar, and covers no panel', call && call.y >= 60 && call.y < 80 && call.height < 190, call);
 await page.mouse.click(...(await corner('hall|t-roof')));
 await p.settle(700);

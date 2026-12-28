@@ -165,7 +165,7 @@ function opening(id: string): HTMLElement | undefined {
 }
 world.onFull = (id, n, room) => say(room ? `No room here to show ${n} more so that one can read them.` : 'Also with room made they can not be read here.',
   // Asked for, the others make way. What somebody placed does not.
-  ...(room ? [{ label: 'Make room', run: () => plane.ease(room) }] : []), { label: 'Go in', run: () => void plane.enter(id) });
+  ...(room ? [{ label: 'Make room', run: () => { plane.ease(room); plane.unveil(); } }] : []), { label: 'Go in', run: () => void plane.enter(id) });
 const hands = new Hands(plane, world, (id) => {
   if (shown !== world) return undefined;
   const tie = ties.can && plane.where(id) && world.label(id).form === 'card' ? el('button', '', 'Connect') : undefined;

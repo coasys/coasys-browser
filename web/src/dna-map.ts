@@ -4,7 +4,7 @@
  * Nothing here knows a kind by a name of its own: a kind is built in only by its address
  * (`builtIn`). The drawing is elsewhere.
  */
-import { builtIn, keptByWe } from './builtin';
+import { builtIn, ofTheChat } from './builtin';
 import { offered } from './can';
 import { describe, type Open } from './describe';
 import { bringing, type Bringing, keptIn, meansOf, ofBundle, VIEWS } from './dna';
@@ -23,7 +23,7 @@ export interface DnaKind {
   has?: string[];
   /** How many there are here, as far as it is known. */
   count?: number;
-  /** Of We's own, and all of it is something said: it came with the chat, and is no thing one makes. */
+  /** It came with the chat (`ofTheChat`). */
   said?: boolean;
 }
 export interface DnaViewFact {
@@ -113,7 +113,7 @@ export function factsOf(open: Open): DnaFacts | undefined {
       ...(had.said ? { said: true } : {}),
     });
   };
-  for (const i of place.inside) take(i.name, { label: i.label, whatFor: i.whatFor, cls: i.at ?? '', icon: i.icon ?? '', colour: i.colour, said: Boolean(i.at && keptByWe(i.at) && i.is?.length && i.is.every((x) => !x.field)) });
+  for (const i of place.inside) take(i.name, { label: i.label, whatFor: i.whatFor, cls: i.at ?? '', icon: i.icon ?? '', colour: i.colour, said: ofTheChat(i) });
   const shapes = (space && part(space, 'SHAPES')?.[3]) ?? [];
   for (const v of shapes) {
     const name = String(v[1] ?? '');

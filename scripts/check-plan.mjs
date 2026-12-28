@@ -71,13 +71,15 @@ const legend = (w) => w.page.evaluate(() => Object.fromEntries([...document.quer
 /** What the ring of a thing is drawn from: how many below it stand at each colour. */
 const ring = (w, name) => w.page.evaluate((n) => { const { world, plane } = window.browser; const m = world.map(plane.current); const i = m.things.findIndex((t) => t.name === n); return Object.fromEntries(m.marks.flatMap((k, b) => (m.sums[i * m.marks.length + b] ? [[k.word, m.sums[i * m.marks.length + b]]] : []))); }, name);
 const say = async (w, name, colour) => { await pick(w, name); await w.page.locator(`.map-strip [data-say="${colour}"]`).click({ timeout: 5000 }); };
-/** What the List says of each. */
+/** What the List says of each, and which kinds it has. */
+const kinds = new Map();
 const list = async (w) => {
   await w.page.locator('.bar [data-mode=list]').click();
   await w.settle(300);
   for (let n = 0; n < 4; n++) for (const e of await w.page.locator('.list-row[aria-expanded=false] .arrow').all()) await e.click().catch(() => {});
   await w.page.waitForTimeout(300);
   const rows = await w.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.list-row[data-id]')].map((r) => [r.querySelector('.name b').textContent, r.querySelector('.state')?.textContent ?? ''])));
+  kinds.set(w, await w.page.evaluate(() => { const { world, plane } = window.browser; return world.board(plane.current).kinds.map((s) => s.label); }));
   await w.shot('list');
   await w.page.locator('.bar [data-mode=data]').click();
   await w.settle(400);
@@ -160,6 +162,7 @@ const agree = async (when, states, goal, food) => {
 };
 await Promise.all([say(mira, PLACE, 'green').then(() => say(mira, TABLES, 'red')), say(yuki, MUSIC, 'yellow').then(() => say(yuki, SOUP, 'red'))]);
 await agree('', { [PLACE]: 'green', [MUSIC]: 'yellow', [SOUP]: 'red', [TABLES]: 'red' }, '1 green, 1 yellow, 2 red', '2 red');
+ok('the List has the states, and nothing of what the chat is made of', kinds.get(mira).join() === 'state of affairs,People', kinds.get(mira));
 await pick(mira, FOOD);
 ok('of a state with others below it nobody is asked for a colour, but whether it is what they all are', await mira.page.evaluate(() => { const s = document.querySelector('.map-strip'); return s.hidden || [...s.querySelectorAll('[data-say]')].every((b) => b.textContent.endsWith('?')); }), await mira.page.evaluate(() => document.querySelector('.map-strip').innerText));
 await mira.page.keyboard.press('Escape');

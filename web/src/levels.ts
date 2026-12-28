@@ -12,8 +12,9 @@ import type { Ask, Picks, Rim } from './hands';
 import { ABOUT, clip, hueOf, plainly, shown, TITLES, titleOf, waiting, whoIs, words } from './names';
 import { arrange, type Arrange, type Field, type Item, letDown, MODES, over, type Pin, pinOf, type Placed, readArrange, roomOf, SMALLEST, type Spot, spotOf, stepOf, tidied, WIDE, widthOf } from './arrange';
 import { forest } from './forest';
-import { hanging, type Row, standing } from './hang';
+import { hanging, type Row, standing } from './hanging';
 import { iconName, NEUTRAL } from './icon';
+import { placed } from './place';
 import { bandOf, chart, type Chart, NONE as NO_WAY, WAY, type Way, wayOf, YES } from './map';
 import { agreed, choiceOf, cssOf, FLOWS, type Mark, marksOf, ringOf, sumUp } from './stand';
 import { lineFade, movePlace, placeTree, stepPlace } from './treeplace';
@@ -62,6 +63,8 @@ export interface Setting {
   asks(view: string): string[];
   /** The interfaces of what is said in a talk. */
   talk?(): string[];
+  /** The interfaces of a call: it belongs to the talk, and is no thing on a map. */
+  calls?(): string[];
   /** The one way to look at what is in a space: all of it as one map, and no levels for kinds. Without it there are four, and these. */
   one?: boolean;
   /** Where what is only for me is kept. Without it, it is for as long as the page is there. */
@@ -72,7 +75,7 @@ export interface Beginning { key: string; label: string; whatFor: string; hue: n
 /** So many things at once, when nothing is said. */
 export const PAGE = 18;
 /** A thing on the map, by its number: what it is called, of which kind, and where it is in its flow. */
-export interface Spotted { id: string; name: string; /** Its kind, in words. */ kind: string; tint: number; band: number; /** At which of the marks of the map it stands, by what it says itself; -1 for one that is not counted. */ mark: number; /** Which of the flows of the map, in which state, and how far that is. */ flow?: number; state?: string; value: number; /** Its flow is on its way: which steps there are, at which it is, and of how many who have to agree how many did. */ run?: { steps: string[]; at: number; agreed: number; needs: number } }
+export interface Spotted { id: string; name: string; /** Its kind, in words. */ kind: string; tint: number; band: number; /** At which of the marks of the map it stands, by what it says itself; -1 for one that is not counted. */ mark: number; /** It is of a kind that makes a tree of itself. */ own?: boolean; /** Which of the flows of the map, in which state, and how far that is. */ flow?: number; state?: string; value: number; /** Its flow is on its way: which steps there are, at which it is, and of how many who have to agree how many did. */ run?: { steps: string[]; at: number; agreed: number; needs: number } }
 /** How a thing stands: at one word, or how many of those below it at each. `say`: the same in words. */
 export interface Standing { worked: boolean; parts: { word: string; css: string; n: number }[]; say: string }
 /** Something one press can say of it. `on`: that is what it says now. */
@@ -161,6 +164,13 @@ function flat(text: string): string {
   }
 }
 
+/** How many lines a name takes in a box of the tree: so many letters fit into one, and more than four are cut. */
+export function linesOf(name: string): number {
+  let [lines, at] = [1, 0];
+  for (const w of name.split(/\s+/)) if (at && at + 1 + w.length > LETTERS) lines++, (at = w.length); else at += (at ? 1 : 0) + w.length;
+  return Math.min(4, lines);
+}
+const LETTERS = 21;
 /** What a field of a thing names, one or many. */
 const refsOf = (t: Tree, field: string): string[] => t[3].flatMap((c) => (c[0] === field && c[2] ? [String(c[1])] : c[0] === 'GROUP' && textOf(c, 'NAME') === field ? c[3].filter((x) => x[0] === 'REF').map((x) => String(x[1])) : []));
 /** All that a thing names, by field. */
@@ -1113,7 +1123,11 @@ export class Levels {
     return this.drawn.get(level)?.map;
   }
   /** SEAM(map-m2): the map of a space, round or as a tree, as it was left. */
-  private lay = (source: string, by: Int32Array): Chart => (this.mine(source, '').tree ? placeTree : chart)(by, this.field);
+  private lay = (source: string, by: Int32Array, names: string[]): Chart => (this.mine(source, '').tree ? placeTree(by, this.field, names.map(linesOf)) : chart(by, this.field));
+  /** The same where some kinds make a tree: what is loose hangs on the heap then, which may be one more at the end. */
+  private laid(source: string, by: Int32Array, names: string[], own: ArrayLike<number | boolean>, tied?: ArrayLike<number | boolean>): { by: Int32Array; lay: Chart } | undefined {
+    return placed(by, own, this.field, Boolean(this.mine(source, '').tree), names.map(linesOf), tied);
+  }
   asTree = (id: string): boolean => Boolean(this.mine(split(id).source, '').tree);
   setTree(id: string, on: boolean, hold?: string): void {
     if (this.asTree(id) === on) return;
@@ -1140,6 +1154,7 @@ export class Levels {
   /** Everything there is of the kind and of what hangs on it, asked for in pages, with its place. */
   /** Whether things of a kind are what is said in a talk: then they stand in that of their place, and on no map. Or the field that says it of one of them. */
   private spoken(i: Inside): boolean | string {
+    if (i.is?.some((x) => this.setting.calls?.().includes(x.what))) return true;
     const it = i.is?.find((x) => this.setting.talk?.().includes(x.what));
     return it ? (it.field ?? true) : false;
   }
@@ -1180,8 +1195,10 @@ export class Levels {
         const g = this.port.open(source, k, page(from, READ.page));
         if (!g || part(g, 'PENDING')) return undefined;
         const got = g[3].filter((r) => r[0] === 'RECORD');
+        // A call can be one among others of its kind: then the group says which.
+        const calls = new Set((part(g, 'CALLS')?.[3] ?? []).map((r) => String(r[1])));
         for (const t of got) {
-          if (how.without?.has(String(t[1])) || part(t, 'SUGGESTED') || (how.said?.has(k) && textOf(t, how.said.get(k)!))) continue;
+          if (calls.has(String(t[1])) || how.without?.has(String(t[1])) || part(t, 'SUGGESTED') || (how.said?.has(k) && textOf(t, how.said.get(k)!))) continue;
           rows.push({ t, kind: k, at: textOf(t, 'AT') ?? '' });
         }
         const all = Number(part(g, 'COUNT')?.[1] ?? 0);
@@ -1212,8 +1229,16 @@ export class Levels {
     const here = kept.map((i) => rows[i]!);
     const at = new Map(here.map((r, i) => [String(r.t[1]), i]));
     const now = new Map(kept.map((i, k) => [i, k]));
-    let by = Int32Array.from(kept, (i) => (all[i]! < 0 ? -1 : now.get(all[i]!)!));
-    if (how.heap) {
+    let by: Int32Array = Int32Array.from(kept, (i) => (all[i]! < 0 ? -1 : now.get(all[i]!)!));
+    const called = (r: { t: Tree }): string => plainly(titleOf(r.t));
+    const own = here.map((r) => Boolean(how.trees?.has(r.kind)));
+    const tied = new Uint8Array(here.length);
+    kept.forEach((i, k) => { for (const { at: up } of ups[i]!) { const b = now.get(up); if (b !== undefined && b !== by[k]) tied[b] = 1; } });
+    const it = how.trees ? this.laid(source, by, here.map(called), own, tied) : undefined;
+    if (it) {
+      by = it.by;
+      if (it.lay.heap !== undefined) here.push({ t: ['RECORD', HEAP, false, []], kind: '', at: '' }), at.set(HEAP, it.lay.heap);
+    } else if (how.heap) {
       const has = new Set(by);
       const alone = here.map((_, i) => i).filter((i) => by[i] === -1 && !has.has(i));
       if (alone.length > ALONE) {
@@ -1223,7 +1248,7 @@ export class Levels {
         at.set(HEAP, here.length - 1);
       }
     }
-    const lay = this.lay(source, by); // SEAM(map-m2)
+    const lay = it?.lay ?? this.lay(source, by, here.map(called)); // SEAM(map-m2)
     const flows: Drawing['flows'] = [];
     const marks: Mark[] = [...FLOWS];
     const kinds = new Map<string, { tint: number; choice?: { field: string; from: number; of: Mark[] }; flow?: number; steps?: { from: string; to: string; needs: number }[]; words: Map<string, string> }>();
@@ -1245,7 +1270,7 @@ export class Levels {
     // What hangs on several stands at one of them. To the others there is a line.
     kept.forEach((i, k) => { for (const { at: up, rel } of ups[i]!) { const b = now.get(up); if (b !== undefined && b !== by[k] && rel) named.push({ a: k, b, word: each(rel.kind)?.fields.find((f) => f.name === rel.field)?.label ?? words(rel.field), also: true }); } });
     const things = here.map((r, i): Spotted => {
-      if (r.t[1] === HEAP) return { id: `${source}|${HEAP}`, name: 'Not placed yet', kind: '', tint: 262, band: NO_WAY, mark: NO_WAY, value: 0 };
+      if (r.t[1] === HEAP) return { id: `${source}|${HEAP}`, name: 'Not placed yet', kind: '', tint: 262, band: NO_WAY, mark: -1, value: 0 };
       const k = kindOf(r.kind);
       const way = k.flow === undefined ? undefined : flows[k.flow]!.way;
       const run = part(r.t, 'RUN');
@@ -1259,7 +1284,7 @@ export class Levels {
       for (const [field, word] of k.words) for (const to of refsOf(r.t, field)) { const b = at.get(to); if (b !== undefined && b !== i) named.push({ a: i, b, word }); }
       const on = way && state !== undefined && way.left.get(state) !== undefined && way.steps.length > 1 && (band === WAY || band === YES);
       if (r.t[0] === 'GROUP') return { id: `${source}|${coded(r.kind)}`, name: each(r.kind)?.label ?? words(r.kind), kind: '', tint: k.tint, band: NO_WAY, mark: -1, value: 0 };
-      return { id: `${source}|${coded(String(r.t[1]))}`, name: plainly(titleOf(r.t)), kind: each(r.kind)?.label ?? words(r.kind), tint: k.tint, band, mark, value: (state !== undefined && way?.value.get(state)) || 0, ...(state !== undefined && way ? { flow: k.flow!, state } : {}), ...(on ? { run: { steps: way.steps, at: Math.max(0, way.steps.length - 1 - way.left.get(state)!), agreed: next ? votes.filter((v) => textOf(v, 'TO') === next.to).length : 0, needs: next?.needs ?? 1 } } : {}) };
+      return { id: `${source}|${coded(String(r.t[1]))}`, name: plainly(titleOf(r.t)), kind: each(r.kind)?.label ?? words(r.kind), tint: k.tint, band, mark, ...(own[i] ? { own: true } : {}), value: (state !== undefined && way?.value.get(state)) || 0, ...(state !== undefined && way ? { flow: k.flow!, state } : {}), ...(on ? { run: { steps: way.steps, at: Math.max(0, way.steps.length - 1 - way.left.get(state)!), agreed: next ? votes.filter((v) => textOf(v, 'TO') === next.to).length : 0, needs: next?.needs ?? 1 } } : {}) };
     });
     const { sums, worked } = sumUp(things.map((x) => x.mark), by, lay.order, marks.length);
     // What somebody drew between two things is a line, and no thing.
@@ -1302,8 +1327,10 @@ export class Levels {
     const list = [top, ...mine.slice(1).sort((a, b) => a - b)];
     const no = new Map(list.map((i, k) => [i, k]));
     const by = Int32Array.from(list, (i) => (i === top ? -1 : no.get(all.by[i]!)!));
-    const lay = this.lay(split(id).source, by); // SEAM(map-m2)
     const things = list.map((i) => all.things[i]!);
+    // In here nothing is loose: all of it hangs on the one that is in the middle.
+    const names = things.map((x) => x.name);
+    const lay = (things[0]!.own ? this.laid(split(id).source, by, names, things.map((x) => Boolean(x.own)))?.lay : undefined) ?? this.lay(split(id).source, by, names); // SEAM(map-m2)
     const { sums, worked } = sumUp(things.map((x) => x.mark), by, lay.order, all.marks.length);
     const doors = new Map<string, Door>();
     const named: Named[] = [];

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { dnaOf } from '../src/ad4m/dna';
 import { configOf } from '../src/ad4m/found';
 import { shapeJson } from '../src/ad4m/kinds';
-import { standing } from '../src/hang';
+import { standing } from '../src/hanging';
 import { type Drawing, Levels } from '../src/levels';
 import { MemorySpace } from '../src/memory';
 import { node as n, type Tree } from '../src/tree';
@@ -35,7 +35,7 @@ test('and one that names what it is part of stands below that', () => {
 test('things of another kind hang there by a field of theirs, one or many, and who does it is nothing to hang on', () => {
   const kinds = kind('Plot', 'NAME needs, SHAPE Plot, MANY', 'NAME who, SHAPE Gardener') + kind('Slip', 'NAME about', 'NAME writer, SHAPE Gardener') + kind('Seed', 'NAME fits, SHAPE Plot, MANY') + kind('Gardener');
   const { under } = mapOf(kinds, { Gardener: ['g ( title "Ada" )'], Plot: ['a ( title "All of it", needs [<b>], who <g> )', 'b ( title "One part" )'], Slip: ['s ( title "Wet here", about <b>, writer <g> )', 't ( title "Dry", writer <g> )', 'u ( title "Loose" )'], Seed: ['x ( title "Bean", fits [<a>, <b>] )'] });
-  assert.deepEqual(under(), { g: '', a: '', b: 'a', s: 'b', t: 'g', u: '', x: 'a' });
+  assert.deepEqual(under(), { g: 'heap:', a: '', b: 'a', s: 'b', t: 'g', u: 'heap:', x: 'a', 'heap:': '' });
 });
 
 test('with several above it it stands at the first of them, and the others are lines', () => {

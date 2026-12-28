@@ -87,6 +87,9 @@ ${kinds}  GROUP
 ${states.map((s, i) => `    RECORD ${s.id} ( title "${s.title}"${s.status ? `, status ${s.status}` : ''}${s.needs.length ? `, GROUP ( NAME requires, ${s.needs.map((n) => `REF <${n}>`).join(', ')} )` : ''}, AT 2026-12-0${1 + Math.floor(i / 1440)}T${String(Math.floor(i / 60) % 24).padStart(2, '0')}:${String(i % 60).padStart(2, '0')} )`).join('\n')}
 ${notes.length ? `  GROUP\n    OF Slip\n${notes.map((t, i) => `    RECORD slip${i} ( text "${t[0]}"${t[1] ? `, about <${t[1]}>` : ''}, AT 2026-12-20T10:0${i} )`).join('\n')}\n` : ''}${more}`;
 
+/** So many states in four levels, for the clock. */
+export const many = (n) => { const list = Array.from({ length: n }, (_, i) => ({ id: `m${i}`, title: `State ${i} is so and everybody sees it`, status: ['green', 'yellow', 'red', 'purple', 'yellow'][(i * 7) % 5], needs: [] })); const [a, b] = [9, 9 + Math.round(n / 12)]; for (let i = 1; i < n; i++) list[i <= a ? 0 : i <= b ? 1 + (i % a) : a + 1 + ((i * 31) % (b - a))].needs.push(`m${i}`); return list; };
+
 const XSD = 'http://www.w3.org/2001/XMLSchema#';
 const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
 const link = (action, predicate) => [{ action, source: 'this', predicate, target: 'value' }];

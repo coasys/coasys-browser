@@ -7,8 +7,9 @@
  */
 import type { Ask, Rim } from './hands';
 import { icon } from './icon';
-import { coded, EXAMPLES, type Levels, split, type Standing } from './levels';
+import { coded, EXAMPLES, type Levels, split } from './levels';
 import { SIGNS, sigil } from './home';
+import { lamp } from './lamp';
 import { tintOf } from './look';
 import { titleOf } from './names';
 import { SELF } from './shapes';
@@ -43,15 +44,6 @@ const button = (cls: string, label: string, run: (e: MouseEvent) => void): HTMLB
   b.onclick = run;
   return b;
 };
-/** How a thing stands, as a point of its colour, or as a ring of those below it. */
-function lamp({ parts, worked }: Standing): HTMLElement {
-  const e = el('i', worked ? 'lamp ring' : 'lamp');
-  const all = parts.reduce((n, p) => n + p.n, 0);
-  let from = 0;
-  e.style.background = worked ? `conic-gradient(${parts.map((p) => { const a = from; from += (360 * p.n) / all; return `${p.css} ${a}deg ${from}deg`; }).join(', ')})` : parts[0]!.css;
-  e.setAttribute('aria-hidden', 'true');
-  return e;
-}
 interface Row { line: Line; id: string; section: Section; at: number }
 let next = 0;
 

@@ -172,7 +172,9 @@ export function DnaMap() {
   const [came, setCame] = createSignal<KindSet>();
   const may = () => (tick(), mayKinds(source));
   const [writes, setWrites] = createSignal(false);
-  onMount(() => void helper.ready(source).then(setWrites, () => {}));
+  // One that was off, or is set up meanwhile, is found while the page stays open. While somebody writes a sentence nothing of it goes away.
+  const asks = () => void helper.ready(source).then((on) => (on || !root?.querySelector<HTMLTextAreaElement>('.dna-sentence textarea')?.value) && setWrites(on), () => {});
+  onMount(() => { asks(); const again = setInterval(asks, 10_000); onCleanup(() => clearInterval(again)); });
   const bare = () => { const f = facts(); return Boolean(f && !f.guessed && bareOf(f)); };
   const offers = createMemo(() => { const f = facts(); return f && may() ? sets.filter((s) => s.bundle && offerOf(f, s.bundle).tree) : []; });
   const groups = () => { const f = facts(); return f ? groupsOf(f, sets) : []; };

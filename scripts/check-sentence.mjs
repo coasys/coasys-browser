@@ -64,7 +64,9 @@ ok('the person adds it, and is asked like for any other kind', /adds a new kind 
 await page.locator('dialog.trust button[name=do]').click();
 ok('then it is there, with what the person changed', await poll(async () => /material, cost|cost, material/.test(await text('.dna-list')) && /who brings it/.test(await text('.dna-list')), 10000), await text('.dna-list'));
 ok('the session is gone again', await poll(async () => !(await rpc('ai.sessionList')).length, 5000), await rpc('ai.sessionList'));
+ok('the form closes when the node has it', await poll(async () => !(await page.locator('dialog.kind').count()), 5000));
 await say('Please take your time');
+ok('the next sentence goes to the model', await poll(async () => /Please take your time/.test((await (await fetch(`http://127.0.0.1:${MODEL}/seen`)).json()).at(-1).said), 5000));
 await page.locator('.dna-sentence button', { hasText: 'Stop' }).click();
 ok('stopped, it can be asked again, and no form comes', await poll(async () => /Propose a kind/.test(await text('.dna-sentence')), 3000) && !(await page.locator('dialog.kind').count()), await text('.dna-sentence'));
 await page.locator('.dna-sentence').scrollIntoViewIfNeeded();

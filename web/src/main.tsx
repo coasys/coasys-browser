@@ -61,7 +61,7 @@ import { file } from './trees';
 import { Sheet } from './sheet';
 import { Side } from './side';
 import { Tray } from './tray';
-import { type Mode, Shown } from './world';
+import { type Mode, ONE, Shown } from './world';
 
 const q = new URLSearchParams(location.search);
 const num = (name: string, fallback: number) => (q.has(name) ? Number(q.get(name)) : fallback);
@@ -309,6 +309,7 @@ const standing = (): Map<string, DOMRect> => {
 const mode = (m: Mode) => {
   const was = world.modeOf(plane.current);
   if (was === m) return;
+  keepHere();
   const both = [was, m].every((x) => x === 'data' || x === 'list');
   const from = both ? standing() : undefined;
   world.setMode(plane.current, m);
@@ -318,6 +319,7 @@ const mode = (m: Mode) => {
     const to = standing();
     void turn(from, to, (id) => world.label(id), Math.max(from.size, to.size));
   } else plane.refresh();
+  if (!moving) step();
   beside();
   tell();
 };
@@ -339,12 +341,14 @@ const showThing = async (id: string): Promise<void> => {
     // It may be in something that is closed: then that one is shown, and nothing is opened for it.
     for (let up = world.above(plane.current, id), n = 0; up && n < 20; up = world.above(plane.current, up), n++) if (plane.where(up)) { hands.choosing(up); plane.reveal(up, over()); return say(`It is in “${world.label(up).name}”.`); }
     const base = plane.currentPath.slice(0, plane.currentPath.indexOf(`${source}|`) + 1);
-    const of = world.groupOf(id);
-    if (!base.length || !of) return;
-    await plane.go(plane.current !== base[base.length - 1] && world.links(base[base.length - 1]).some((l) => l.child === id) ? base : [...base, of]);
+    const of = ONE ? undefined : world.groupOf(id);
+    if (!base.length || (!of && !ONE)) return;
+    await plane.go(plane.current !== base[base.length - 1] && world.links(base[base.length - 1]).some((l) => l.child === id) || !of ? base : [...base, of]);
     if (!plane.where(id)) for (let up = world.above(plane.current, id), n = 0; up && n < 20; up = world.above(plane.current, up), n++) if (plane.where(up)) { hands.choosing(up); return say(`It is in “${world.label(up).name}”.`); }
   }
   if (!plane.where(id)) return say('It is not among those that have room here.');
+  keepHere();
+  if (map.on && !moving) step();
   hands.choosing(id);
   if (map.on) map.show(id); else plane.reveal(id, over());
 };
@@ -552,7 +556,8 @@ const beside = (): void => {
   strip.look(shown === world);
   ground.look(plane.currentPath, shown === world);
   horizon.look(shown === world);
-  rail.look(level);
+  // One way for all to stand: there is nothing to choose.
+  rail.look(level && !(ONE && map.on));
   hints.look(id === world.root, shown === world && (level || id === world.root) && !phone() && !at && !picked);
   // Measured when the picture is laid out and before it is painted: measured here, Chrome works out the whole level twice.
   laid.disconnect();
@@ -585,7 +590,7 @@ const greet = (): void => {
 };
 // A letter alone is no name: a finger has nothing to rest with, so a press says it.
 stage.addEventListener('click', (e) => { const d = e.target instanceof Element && e.target.closest<HTMLElement>('.faces .dot'); if (d && d.title) say(d.title); });
-const map = new MapView(stage, plane, world, (id) => hands.choosing(id));
+const map = new MapView(stage, plane, world, (id) => hands.choosing(id), () => { keepHere(); step(); });
 plane.drawnAt = (e) => { const on = e.target instanceof Element ? e.target.closest<HTMLElement>('.map-near button') : null; if (on) return on.dataset.id; const r = stage.getBoundingClientRect(); return e.target instanceof Element && e.target.closest('.over, .landed') ? undefined : map.idAt(e.clientX - r.left, e.clientY - r.top); };
 world.press = (path) => { plane.chosen = path[path.length - 1]; world.touch(plane.chosen); return hands.press(path); };
 world.onGone = (id) => void (plane.current === id && plane.out());
@@ -613,7 +618,7 @@ document.body.append(mine.el);
 
 // ---- the bar: a tree like any other view, with the way through the levels as its host value ----
 
-const MODES: Record<Mode, { label: string; icon: string }> = { view: { label: 'View', icon: 'layout' }, data: { label: 'Canvas', icon: 'circles-three' }, list: { label: 'List', icon: 'list-bullets' }, raw: { label: 'As a tree', icon: 'tree-structure' } };
+const MODES: Record<Mode, { label: string; icon: string }> = { view: { label: 'View', icon: 'layout' }, data: { label: ONE ? 'Map' : 'Canvas', icon: ONE ? 'share-network' : 'circles-three' }, list: { label: 'List', icon: 'list-bullets' }, raw: { label: 'As a tree', icon: 'tree-structure' } };
 /** The addresses from the space to the level one is in. */
 const wayIn = (): string[] => plane.currentPath.map(split).filter((s) => s.source === split(plane.current).source && s.address && !s.field && !s.make && s.word === undefined).map((s) => s.address);
 /** Where a call would be: here, or in the space one is in. */
@@ -621,16 +626,38 @@ const callPlace = () => {
   const here = world.at(plane.current);
   return !here || !here.address || called.at(here) ? here : (world.at(`${here.source}|`) ?? here);
 };
-/** Every place somebody was, as a browser's back and forward. */
-let went: string[][] = [plane.currentPath];
+/** Where somebody was: the place, as a map or a list, from where they looked at it, and what was chosen. */
+interface Was { path: string[]; mode: Mode; eye?: { x: number; y: number; k: number }; chosen?: string }
+const now = (): Was => { const had = plane.eye(); const eye = had && had.k >= 0.95 ? had : undefined; return { path: plane.currentPath, mode: world.modeOf(plane.current), ...(eye ? { eye } : {}), ...(hands.chosen ? { chosen: hands.chosen } : {}) }; };
+/** Every place somebody was, as a browser's back and forward. Out is another thing: that is one level up, wherever one came from. */
+let went: Was[] = [now()];
 let at = 0;
 let moving = false;
+/** What is so where one is now is kept with it, before one leaves. */
+const keepHere = (): void => { if (!moving && went[at].path.join('/') === plane.currentPath.join('/')) went[at] = now(); };
+/** One is somewhere else from here on. */
+const step = (): void => {
+  went = [...went.slice(0, at + 1), now()].slice(-200);
+  at = went.length - 1;
+};
 const visit = async (i: number) => {
-  if (i < 0 || i >= went.length || plane.moving) return;
+  if (i < 0 || i >= went.length || plane.moving || moving) return;
+  keepHere();
   moving = true;
-  at = i;
-  await plane.go(went[i]);
-  moving = false;
+  const to = went[i];
+  try {
+    if (hands.chosen) hands.choosing();
+    if (to.path.join('/') !== plane.currentPath.join('/')) await plane.go(to.path);
+    // It may be gone since: then one is where the way there ended.
+    if (plane.currentPath.join('/') === to.path.join('/')) {
+      at = i;
+      if (['data', 'list'].includes(to.mode) && world.modeOf(plane.current) !== to.mode) mode(to.mode);
+      if (to.mode !== 'list') await plane.look(to.eye);
+      if (to.chosen && plane.where(to.chosen)) hands.choosing(to.chosen);
+    } else at = i;
+  } finally {
+    moving = false;
+  }
   tell();
 };
 const bar = mountView(top, 'bar', 'circle', '', '', {
@@ -686,15 +713,12 @@ function tell(): void {
   if (!meter.hidden) meter.textContent = `${lastMotion} · ${c.live} live, ${c.preview} preview, ${c.label} label · ${(1000 / screenInterval()).toFixed(0)} Hz`;
 }
 plane.listeners.path.add((path) => {
-  hints.use(path.length > went[at].length ? 'in' : 'out');
-  if (!moving) {
-    went = [...went.slice(0, at + 1), path];
-    at = went.length - 1;
-  }
+  hints.use(path.length > went[at].path.length ? 'in' : 'out');
+  if (!moving && path.join('/') !== went[at].path.join('/')) step();
   tell();
 });
 plane.listeners.states.add(tell);
-plane.listeners.bound.add((path) => ground.look(path, shown === world));
+plane.listeners.bound.add((path) => { keepHere(); ground.look(path, shown === world); });
 // `?hold=0`: views change while the camera moves, to measure what that costs.
 if (q.get('hold') !== '0') plane.listeners.moving.add(hold);
 plane.listeners.motion.add((m) => {
@@ -746,6 +770,8 @@ plane.listeners.path.add((path) => {
   beside();
   canvas();
   greet();
+  // A thing with nothing on it is alone on its map: what there is to know about it is beside it.
+  if (ONE && !moving && !phone() && map.on && world.map(plane.current)!.things.length === 1) setTimeout(() => { if (!plane.moving && map.on && !hands.chosen) hands.choosing(plane.current); });
 });
 /** What a new space can begin with, once there is a node that lets one make it. */
 const begin = (line: Rpc) => BEGINNINGS.map(({ from, label, icon, share, kinds: known }) => {

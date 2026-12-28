@@ -19,6 +19,8 @@ const VIEWS = ['ported/coasys', 'ported/tool-library', 'ported/field-guide', 'po
 const FRAGMENTS = names('fragments/');
 /** Views a node could bring for things of its own. */
 const NODES = names('node/');
+/** The one map for all is how a space is looked at. The four arrangements and the levels for kinds from before are behind this switch, until it is decided. */
+export const ONE = localStorage.getItem('ways') !== 'old';
 const THEMES = ['glow-dark', 'glow-light', 'glow', 'moss', 'workshop'];
 
 export class Shown extends Levels implements World {
@@ -28,7 +30,7 @@ export class Shown extends Levels implements World {
 
   private constructor(copies: number, private views: Map<string, string>, private cards: Map<string, string>, private themes: Map<string, unknown>, readonly loaded: { ms: number; nodes: number }, node: string) {
     const brings = new Views({ tree: (t) => JSON.parse(engine.tree(t)) as Tree, add: (name, t) => void addView(name, t, false), fits: (v) => engine.fits(v) }, open, trust.spaceOf, { view: (w) => views.get(w), card: (w) => cards.get(w) }, typeof localStorage === 'undefined' ? undefined : localStorage);
-    super({ open, send, answerTo, watch }, { examples: true, start: START, sources: SOURCES, node, beneath: MACHINES, copies, forSpaces: ['ported/tool-library', 'ported/field-guide'], fits: brings.view, card: brings.card, brought: brings.brought, forget: brings.forget, asks: (view) => engine.asks(view), store: localStorage });
+    super({ open, send, answerTo, watch }, { examples: true, start: START, sources: SOURCES, node, beneath: MACHINES, copies, forSpaces: ['ported/tool-library', 'ported/field-guide'], fits: brings.view, card: brings.card, brought: brings.brought, forget: brings.forget, asks: (view) => engine.asks(view), store: localStorage, one: ONE });
     this.brings = brings;
   }
   /** `node`: what is behind the gear while no node is connected. */

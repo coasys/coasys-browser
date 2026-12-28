@@ -90,6 +90,8 @@ export interface World {
   under?(id: string): Set<string>;
   /** Lines that have a way of their own, by the child they go to, corner by corner. */
   ways?(id: string): Map<string, [number, number, number?][]> | undefined;
+  /** The way there may be another one than was asked for. */
+  along?(path: string[]): string[];
   /** Of a level that is drawn as a map: where a child is that has no frame there, which one fills the window, and what the map takes. */
   spot?(id: string, child: string): Link | undefined;
   crosses?(id: string, x: number, y: number, span: number): string | undefined;
@@ -1419,6 +1421,7 @@ export class Plane {
 
   /** Fly to a frame, then make it the root of the world. */
   go(path: string[]): Promise<void> {
+    path = this.world.along?.(path) ?? path;
     const from = this.current;
     const to = path[path.length - 1];
     // Where it is now. The data may put it elsewhere while the camera is on its way to here.
@@ -1620,6 +1623,17 @@ export class Plane {
   }
   /** So near one may go: on a map until a single point of it fills the window. */
   private most = (): number => Math.max(14, this.world.extent?.(this.current)?.near ?? 0);
+  /** From where somebody looks at the level one is at, when that is not from where everybody does at first. */
+  eye(): { x: number; y: number; k: number } | undefined {
+    return this.away ? { x: this.cam.x / this.d, y: this.cam.y / this.d, k: this.cam.k / this.fit(this.path).k } : undefined;
+  }
+  /** Look from there again. */
+  look(from: { x: number; y: number; k: number } | undefined): Promise<void> {
+    if (!from && !this.away) return Promise.resolve();
+    const rest = this.fit(this.path);
+    this.away = from ? 'moved' : undefined;
+    return new Promise((done) => this.fly(from ? { x: from.x * this.d, y: from.y * this.d, k: from.k * rest.k } : rest, this.current, this.current, () => { this.plan(); done(); }));
+  }
   /** So many times nearer to the middle of the window. */
   zoomBy(by: number): void {
     const rest = this.fit(this.path).k;

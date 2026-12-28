@@ -28,7 +28,7 @@ export async function choose(page, name) {
 export const poll = async (f, ms = 6000) => { for (const t = Date.now(); Date.now() - t < ms; ) { if (await f()) return true; await new Promise((r) => setTimeout(r, 60)); } return false; };
 
 /** A page over `url`, as somebody sees it: `tap` presses a circle where it is on the screen. */
-export async function person(context, { url, token, query = '', shots, name = '', shut = false, lobby = false, strip = false }) {
+export async function person(context, { url, token, query = '', shots, name = '', shut = false, lobby = false, strip = false, one = process.env.WAYS === 'one' }) {
   const page = await context.newPage();
   // The talk is shut at first, as for everybody (`check-look.mjs`). Most checks are about somebody who has it open.
   if (!shut) await page.addInitScript(() => localStorage.getItem('dock') === null && localStorage.setItem('dock', 'talk'));
@@ -36,6 +36,8 @@ export async function person(context, { url, token, query = '', shots, name = ''
   if (!lobby) await page.addInitScript(() => localStorage.setItem('call-check', 'no'));
   // A call as a window, with all it has at hand. What everybody gets first is the strip (`check-hud.mjs`).
   if (!strip) await page.addInitScript(() => localStorage.getItem('call-size') === null && localStorage.setItem('call-size', 'middle'));
+  // The four arrangements and the levels for kinds from before, which most of the checks are about. The one map for all is `check-one-way.mjs`.
+  if (!one) await page.addInitScript(() => localStorage.setItem('ways', 'old'));
   const errors = [];
   const wire = [];
   page.on('pageerror', (e) => errors.push(process.env.STACKS ? String(e.stack) : String(e)));

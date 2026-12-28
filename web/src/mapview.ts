@@ -67,7 +67,7 @@ export class MapView {
   /** How long the last pictures took to draw, for who measures it. */
   readonly took: number[] = [];
 
-  constructor(private host: HTMLElement, private plane: Plane, private world: Levels, private choose: (id?: string) => void) {
+  constructor(private host: HTMLElement, private plane: Plane, private world: Levels, private choose: (id?: string) => void, /** One jumps from here to somewhere else on the same map. */ private leaves: () => void = () => {}) {
     this.canvas.className = 'map';
     this.canvas.setAttribute('aria-hidden', 'true');
     host.prepend(this.canvas);
@@ -160,6 +160,8 @@ export class MapView {
   private colourOf(m: Drawing, i: number, c: Colours): string {
     const it = m.things[i]!;
     if (this.words_ !== undefined && it.flow !== this.words_) return c.bands[NONE]!;
+    // In no flow: then of which kind it is, for there is nothing else to say.
+    if (it.band === NONE && this.words_ === undefined) return c.tints.get(tintOf(it.tint))!;
     return it.band === WAY ? c.ramp[Math.round(it.value * 4)]! : c.bands[it.band]!;
   }
   /** What hangs below each, of the one flow whose words are said. */
@@ -316,19 +318,29 @@ export class MapView {
     const { ctx, sx, sy, al } = this;
     const few = m.inside && m.things.length < 160 && of.length;
     const mine = new Set(of.filter((i) => i >= 0 && !(m.inside && i === m.tops[0])));
-    if (!few && !mine.size) return;
     ctx.strokeStyle = c.flow;
-    for (const { a, b } of m.named) {
+    for (const { a, b, drawn, word } of m.named) {
       const strong = mine.has(a) || mine.has(b);
-      if (!strong && !few) continue;
+      if (!strong && !few && !drawn) continue;
       const [x, y] = [(sx[a]! + sx[b]!) / 2, (sy[a]! + sy[b]!) / 2];
       const [dx, dy] = [sx[b]! - sx[a]!, sy[b]! - sy[a]!];
       ctx.beginPath();
       ctx.moveTo(sx[a]!, sy[a]!);
       ctx.quadraticCurveTo(x - dy * 0.16, y + dx * 0.16, sx[b]!, sy[b]!);
-      ctx.globalAlpha = Math.min(al[a]!, al[b]!) * (strong ? 0.9 : 0.2);
+      ctx.globalAlpha = Math.min(al[a]!, al[b]!) * (strong ? 0.9 : drawn ? 0.55 : 0.2);
       ctx.lineWidth = strong ? 1.7 : 1;
       ctx.stroke();
+      // The words of who drew it, where the line is long enough for them.
+      if ((drawn || strong) && word && Math.hypot(dx, dy) > 120) {
+        ctx.font = `600 11.5px ${c.font}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = c.text;
+        ctx.save();
+        this.halo(word, x - dy * 0.08, y + dx * 0.08, c);
+        ctx.restore();
+        ctx.strokeStyle = c.flow;
+      }
     }
     ctx.globalAlpha = 1;
   }
@@ -539,11 +551,14 @@ export class MapView {
     const [size, line] = [12, 14.5];
     const one = m.middle ? -1 : m.tops[0]!;
     // The big ones first: when there is room for one name only it is theirs.
-    const list = orbs.filter((i) => sr[i]! < ORB && sr[i]! > 4 && i !== one && sx[i]! > -150 && sx[i]! < this.w + 150 && sy[i]! > 40 && sy[i]! < this.h + 40).sort((a, b) => sr[b]! - sr[a]! || a - b).slice(0, 90);
+    // Those right round the middle have their names too, when there are not so many that one could not read them.
+    const ring = m.middle ? m.tops : m.kids[one]!;
+    const alone = ring.length <= 20 ? ring.filter((i) => !m.below[i] && sr[i]! > 7 && this.al[i]! > 0.5 && (this.plane.moving || !this.cardly(m, i))) : [];
+    const list = [...orbs, ...alone].filter((i) => sr[i]! < ORB && sr[i]! > 4 && i !== one && sx[i]! > -150 && sx[i]! < this.w + 150 && sy[i]! > 40 && sy[i]! < this.h + 40).sort((a, b) => sr[b]! - sr[a]! || a - b).slice(0, 90);
     for (const i of list) {
       const p = m.by[i]!;
       const first = p < 0 || p === one;
-      let seen = first || (p === into && ke > 0.6) ? 1 : soft(190, 270, p >= 0 ? er[p]! : this.h);
+      let seen = first && ring.length > 24 ? soft(22, 34, er[i]!) : first || (p === into && ke > 0.6) ? 1 : soft(190, 270, p >= 0 ? er[p]! : this.h);
       if (seen < 0.05) continue;
       const [ox, oy] = p >= 0 ? [sx[p]!, sy[p]!] : middle ? [middle.x, middle.y] : [0, 0];
       const d = Math.hypot(sx[i]! - ox, sy[i]! - oy) || 1;
@@ -581,7 +596,7 @@ export class MapView {
     const B = BANDS.length;
     const flows = m.flows.map((_, f) => m.things.reduce((n, x) => n + (x.flow === f ? 1 : 0), 0));
     const some = m.flows.map((_, f) => f).filter((f) => flows[f]);
-    const now = JSON.stringify([m.name, m.things.length, this.words_, m.tops.map((i) => Array.from(m.sums.subarray(i * B, (i + 1) * B))), m.loose]);
+    const now = JSON.stringify([m.name, m.guess, m.things.length, this.words_, m.tops.map((i) => Array.from(m.sums.subarray(i * B, (i + 1) * B))), m.loose]);
     if (now === this.legendOf) return;
     this.legendOf = now;
     // Where all are in one flow there is nothing to share: its own words say more.
@@ -601,8 +616,11 @@ export class MapView {
     const rows: HTMLElement[] = [];
     const colour = (b: number) => (b === WAY ? 'linear-gradient(90deg, var(--map-way), var(--map-way-far))' : `var(--map-${['not', 'way', 'yes', 'held', 'done', 'none'][b]})`);
     if (f === undefined) {
-      rows.push(el('h4', '', 'How it stands'));
-      BANDS.forEach((word, b) => { const n = count((x) => x.band === b); if (n) rows.push(row(colour(b), word, n, (i, d) => d.things[i]!.band === b)); });
+      const plain = m.things.every((x) => x.band === NONE);
+      rows.push(el('h4', '', plain ? 'What is here' : 'How it stands'));
+      // Where nothing goes through a flow the colour is that of the kind.
+      if (plain) for (const kind of new Set(m.things.map((x) => x.kind).filter(Boolean))) { const of = m.things.filter((x) => x.kind === kind); const e = row('var(--h)', kind, of.length, (i, d) => d.things[i]!.kind === kind); e.dataset.tint = tintOf(of[0]!.tint); rows.push(e); }
+      else BANDS.forEach((word, b) => { const n = count((x) => x.band === b); if (n) rows.push(row(colour(b), word, n, (i, d) => d.things[i]!.band === b)); });
       if (some.length) { const own = el('div', 'own'); own.append(el('span', '', 'In its own words'), ...some.map((k) => press(m.flows[k]!.name, () => { this.words_ = k; }))); rows.push(own); }
     } else {
       const { name, way } = m.flows[f]!;
@@ -618,6 +636,7 @@ export class MapView {
       if (rest) rows.push(row(colour(NONE), 'another flow, or none', rest, (i, d) => d.things[i]!.flow !== f));
       if (some.length > 1 || rest) { const own = el('div', 'own'); own.append(press(some.length > 1 ? `All ${some.length} flows` : 'The words all flows share', () => { this.words_ = undefined; this.legendOf = ' '; })); rows.push(own); }
     }
+    if (m.guess) rows.push(el('p', '', `Nothing here says what belongs to what. It stands by: ${m.guess}.`));
     if (m.loose) rows.push(el('p', '', `${m.loose} hang on nothing here`));
     this.key_.replaceChildren(...rows);
   }
@@ -691,6 +710,7 @@ export class MapView {
     const path = this.plane.currentPath;
     if (!of) return;
     await this.plane.go(path.slice(0, path.indexOf(of) + 1));
+    this.leaves();
     this.choose(id);
     this.show(id);
   }
@@ -717,14 +737,14 @@ export class MapView {
   /** How much of a card a point is by now. At rest it is one or the other. */
   private cardly(m: Drawing, i: number): number {
     // Right round the one that one is in there is more room sideways.
-    const own = m.inside && m.by[i] === m.tops[0];
+    const own = m.roomy && m.by[i] === (m.middle ? -1 : m.tops[0]);
     const v = soft(CARD * 0.86, CARD * 1.1, this.sr[i]! * ROOM * (own ? 1.55 : 1));
     return this.plane.moving ? v : Math.round(v);
   }
   private pieces(m: Drawing, title: number, chosen: number | undefined, on: boolean): void {
     this.near.hidden = !on;
     if (!on) { for (const e of this.cards.values()) e.remove(); return this.cards.clear(); }
-    this.near.setAttribute('aria-label', `A map of ${m.things.length} things${m.inside ? ` in ${m.name}` : ''}. The arrow keys go from one to the next, Enter goes in, Escape goes out. The outline (O) has all of them as a tree.`);
+    this.near.setAttribute('aria-label', `A map of ${m.things.length} thing${m.things.length === 1 ? '' : 's'}${m.inside ? ` in ${m.name}` : ''}. The arrow keys go from one to the next, Enter goes in, Escape goes out. The outline (O) has all of them as a tree.`);
     const { sx, sy, sr } = this;
     const list: { i: number; far: number; x: number; y: number; w: number; h: number }[] = [];
     const [cx, cy] = [this.w / 2, this.h / 2];
@@ -735,7 +755,7 @@ export class MapView {
       if (orb ? r < ORB && i !== title : this.cardly(m, i) === 0) continue;
       if (orb && r > this.h) continue;
       // Right round the one that one is in they stand farther apart sideways: there a card is wider.
-      const own = title >= 0 && m.by[i] === title;
+      const own = m.roomy && m.by[i] === (m.middle ? -1 : m.tops[0]);
       const w = i === title ? clamp(r * 1.9, 180, 380) : orb ? Math.min(r * 1.5, 330) : clamp(slot * (own ? 1.3 : 0.92), 84, 290);
       const h = i === title ? clamp(r * 1.6, 96, 260) : orb ? Math.min(r * 1.4, 260) : clamp(slot * (own ? 0.82 : 0.58), 52, 160);
       let [x, y] = [sx[i]!, sy[i]!];

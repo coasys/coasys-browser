@@ -7,7 +7,7 @@
  * No DOM and no engine here: a source is asked through `Port`, and the views are known by what they are for.
  */
 import { type Offered, offered, type Param, refusalText, type Went } from './can';
-import { CORE, describe, type Description, type Now, type Page, page as pageOf } from './describe';
+import { CORE, describe, type Description, type Inside, type Now, type Page, page as pageOf } from './describe';
 import type { Ask, Picks, Rim } from './hands';
 import { ABOUT, clip, hueOf, plainly, shown, TITLES, titleOf, waiting, whoIs, words } from './names';
 import { arrange, type Arrange, type Field, type Item, letDown, MODES, over, type Pin, pinOf, type Placed, readArrange, roomOf, SMALLEST, type Spot, spotOf, stepOf, tidied, WIDE, widthOf } from './arrange';
@@ -57,6 +57,8 @@ export interface Setting {
   /** Whether the view for a kind is one that somebody chose or a place brought: then it is what one sees first. */
   brought?(what: string, source: string): boolean;
   asks(view: string): string[];
+  /** The one way to look at what is in a space: all of it as one map, and no levels for kinds. Without it there are four, and these. */
+  one?: boolean;
   /** Where what is only for me is kept. Without it, it is for as long as the page is there. */
   store?: Pick<Storage, 'getItem' | 'setItem'>;
 }
@@ -65,12 +67,12 @@ export interface Beginning { key: string; label: string; whatFor: string; hue: n
 /** So many things at once, when nothing is said. */
 export const PAGE = 18;
 /** A thing on the map, by its number: what it is called, of which kind, and where it is in its flow. */
-export interface Spotted { id: string; name: string; tint: number; band: number; /** Which of the flows of the map, in which state, and how far that is. */ flow?: number; state?: string; value: number; /** Its flow is on its way: which steps there are, at which it is, and of how many who have to agree how many did. */ run?: { steps: string[]; at: number; agreed: number; needs: number } }
+export interface Spotted { id: string; name: string; /** Its kind, in words. */ kind: string; tint: number; band: number; /** Which of the flows of the map, in which state, and how far that is. */ flow?: number; state?: string; value: number; /** Its flow is on its way: which steps there are, at which it is, and of how many who have to agree how many did. */ run?: { steps: string[]; at: number; agreed: number; needs: number } }
 /** One thing names another one, and does not hang on it. */
-export interface Named { a: number; b: number; word: string }
+export interface Named { a: number; b: number; word: string; /** Somebody drew it. */ drawn?: boolean }
 /** Names one thing outside of the map one is in: where the line leads, by whom of those in here, and in which direction that is. */
 export interface Door { id: string; name: string; word: string; /** It is the other one that names one in here. */ from: boolean; by: number[]; angle: number }
-export interface Drawing extends Chart { things: Spotted[]; by: Int32Array; at: Map<string, number>; /** Of each: how many below it, itself too, are in each of the six. */ sums: Int32Array; name: string; /** Those of other kinds that hang on nothing that is here. */ loose: number; flows: { name: string; way: Way }[]; named: Named[]; /** Of a map of what hangs on one thing: the level all of it is on, and the ways that lead out. */ inside?: { of: string; doors: Door[] } }
+export interface Drawing extends Chart { things: Spotted[]; by: Int32Array; at: Map<string, number>; /** Of each: how many below it, itself too, are in each of the six. */ sums: Int32Array; name: string; /** By what they stand, in words, when nothing here says what belongs to what. */ guess?: string; /** Those of other kinds that hang on nothing that is here. */ loose: number; flows: { name: string; way: Way }[]; named: Named[]; /** Of a map of what hangs on one thing: the level all of it is on, and the ways that lead out. */ inside?: { of: string; doors: Door[] } }
 /** So many are read at once, and so many in all. */
 const READ = { page: 1000, most: 20000 };
 /** So many of those that hang on one thing come at once. */
@@ -78,6 +80,10 @@ const PORTION = 12;
 /** So many are looked through to say how much there is to open. */
 const LOOKED = 90;
 const KEEP = 'arrange:';
+/** Those that hang on nothing and have nothing on them, when there are many: they wait together. It is no kind, and no record. */
+const HEAP = 'heap:';
+/** So many of these stand round the space by themselves. */
+const ALONE = 12;
 /** The place with what is only there to be looked at. */
 export const EXAMPLES = 'examples|';
 /** What I said about a level, for me alone. `seen`: when I was there last. */
@@ -246,6 +252,22 @@ export class Levels {
     const first = split(ids[0] ?? '').source;
     return [this.root, ...(this.setting.examples && ids[0] !== EXAMPLES && this.setting.start.some((s) => split(s.id).source === first) ? [EXAMPLES] : []), ...ids];
   }
+  /**
+   * With one map for all there is no level for a kind: whoever is sent to one comes to the map of the space, and there only things of that
+   * kind are lit. A kind that hangs on nothing but itself has a place on the map, and one with a view of its own is that.
+   */
+  along(path: string[]): string[] {
+    if (!this.setting.one) return path;
+    return path.filter((id, i) => {
+      const { source, address, from } = split(id);
+      if (!address || path[i - 1] !== `${source}|` || this.asleep(source)) return true;
+      const t = this.port.open(source, address, HEAD);
+      if (t?.[0] !== 'GROUP' || this.showsBrought(id) || this.mode.get(id) === 'view' || this.whole(source)?.at.has(id)) return true;
+      if (i === path.length - 1 && !from && !address.includes(':')) this.wish = { level: `${source}|`, kind: textOf(t, 'OF') ?? address };
+      return address.includes(':');
+    });
+  }
+  private wish?: { level: string; kind: string };
   /** Where somebody was last, by source, and when it was left. */
   private was = new Map<string, number>();
   /** A space nobody has been in for some minutes is a plain circle again, so that nothing asks it for its content. */
@@ -288,6 +310,8 @@ export class Levels {
     this.path = path;
     // What was filtered is all there again when one comes back.
     for (const [id, b] of this.boards) if (!path.includes(id)) this.boards.delete(id); else if (id !== path[path.length - 1]) b.set({ text: '', kind: '', by: '', state: '', fields: {} });
+    if (this.wish && path.at(-1) === this.wish.level) { const b = this.board(this.wish.level); b.set({ ...b.sift, kind: this.wish.kind }); }
+    this.wish = undefined;
     this.cache.delete(path[path.length - 1]);
     for (const id of path) {
       const { source } = split(id);
@@ -608,6 +632,8 @@ export class Levels {
     if (id === this.root || split(id).field || split(id).make || split(id).word !== undefined) return [];
     const list: Mode[] = this.listed(id) ? ['list'] : [];
     const view = this.viewOf(id);
+    // One way to look at it, and as a list. A view that was put at a place of its own stays there.
+    if (this.setting.one && !(this.start(id)?.view && !this.isSpace(id)) && !this.showsBrought(id) && this.tree(id)?.[0] !== 'NODE') return ['data', ...list, 'raw'];
     // The view for any record says less of a space than the space itself does.
     return view && !(view === 'record' && ['PERSPECTIVE', 'NEIGHBOURHOOD'].includes(this.tree(id)?.[0] ?? '')) ? ['view', 'data', ...list, 'raw'] : ['data', ...list, 'raw'];
   }
@@ -616,7 +642,17 @@ export class Levels {
     if (set) return set;
     // A list because I chose it, or because the kind says so and nobody brought a view for it.
     if (this.shows(id) === 'list' && (this.shows(id, true) !== 'list' || !this.showsBrought(id))) return 'list';
+    if (this.setting.one && (id === `${split(id).source}|` ? id !== this.node : this.holds(id))) return 'data';
     return this.start(id)?.view || this.hasLarge(id) || this.showsBrought(id) || (id === this.node && this.tree(id)?.[0] === 'NODE') ? 'view' : 'data';
+  }
+  /** Whether something hangs on a thing, by the map of all of its space. */
+  private holds(id: string): boolean {
+    const { source, address, field, make, word } = split(id);
+    if (!address || field || make || word !== undefined || this.asleep(source) || !this.path.includes(`${source}|`)) return false;
+    if (address === HEAP) return true;
+    const m = this.whole(source);
+    const i = m?.at.get(id);
+    return i !== undefined && m!.below[i]! > 0;
   }
   /** A group with a view that somebody put there for it. */
   private showsBrought(id: string): boolean {
@@ -755,6 +791,7 @@ export class Levels {
   label(id: string): Label {
     const { source, address, field, make, word } = split(id);
     if (word !== undefined) return { name: word ? (this.page(id)?.title ?? word) : 'What it is', kind: 'in words', hue: 277, look: 'page' };
+    if (address === HEAP) return { name: 'Not placed yet', kind: 'They hang on nothing', hue: 262, icon: 'circles-three', word: 'they hang on nothing here', look: 'card', form: 'card' };
     const note = this.noted(id);
     const plain: Label = note ? { ...this.plainLabel(id), ...note } : this.plainLabel(id);
     if (field || make) return { ...plain, form: 'field' };
@@ -901,8 +938,10 @@ export class Levels {
     if (this.modeOf(id) !== 'data') return [];
     const { source, address, from, field } = split(id);
     if (this.asleep(source)) return [];
+    if (this.setting.one && address === HEAP) return this.asMap(id, this.within(id));
     const t = this.tree(id);
     if (!t || field || split(id).make || split(id).word !== undefined) return [];
+    if (this.isWhole(id, t) && (this.path.includes(id) || this.ahead === id)) return part(t, 'PENDING') ? [] : this.asMap(id, this.whole(source));
     const ids: string[] = [];
     const to = (address: string) => `${source}|${coded(address)}`;
     if (t[0] === 'GROUP' && !from && this.isMap(source, address, t)) {
@@ -1035,22 +1074,63 @@ export class Levels {
     return map;
   }
   /** Everything there is of the kind and of what hangs on it, asked for in pages, with its place. */
-  private mapped = (source: string, address: string): Drawing | undefined => this.once(`${source}|${address}`, () => this.readMap(source, address));
-  private readMap(source: string, address: string): Drawing | undefined {
-    const kind = this.about(source, address)!.each!;
-    const rels = this.hangsOn(source, kind);
+  /** A space that shows all that is in it as one map. */
+  private isWhole = (id: string, t: Tree): boolean => Boolean(this.setting.one) && id === `${split(id).source}|` && ['PERSPECTIVE', 'NEIGHBOURHOOD'].includes(t[0]) && !this.asleep(split(id).source);
+  /**
+   * All there is in a space, of every kind. What a thing hangs on is said by the kinds. Where none of them says it, it is the field that
+   * most of them have, and where there is none, a thing hangs on its kind; then that is said.
+   */
+  private whole = (source: string): Drawing | undefined => this.once(`${source}|`, () => {
+    const inside = (this.about(source, '')?.inside ?? []).filter((i) => !i.name.endsWith(':'));
+    const things = inside.filter((i) => !i.connects).map((i) => i.name);
+    const each = (k: string) => { const d = this.about(source, k); return d?.each ?? d; };
+    let rels = things.flatMap((k) => (each(k)?.arrange.follow?.length ? hangsOn(each(k)!, [], () => undefined) : []));
+    let guess: string | undefined;
+    if (!rels.length) {
+      const used = new Map<string, { n: number; kind: string; field: string; to: Set<string> }>();
+      const all = things.map((k) => ({ k, rows: (this.port.open(source, k, page(0, READ.page))?.[3] ?? []).filter((r) => r[0] === 'RECORD') }));
+      const here = new Set(all.flatMap(({ rows }) => rows.map((r) => String(r[1]))));
+      for (const { k, rows } of all) for (const r of rows) for (const f of r[3]) if (f[2] && f[0] !== 'BY' && here.has(String(f[1])) && String(f[1]) !== String(r[1])) { const key = `${k}.${f[0]}`; const had = used.get(key) ?? { n: 0, kind: k, field: f[0], to: new Set<string>() }; had.n++; had.to.add(String(f[1])); used.set(key, had); }
+      // One that brings several together says more than one that most have, each with another thing.
+      const most = [...used.values()].sort((a, b) => b.n - b.to.size - (a.n - a.to.size) || b.n - a.n || (a.field < b.field ? -1 : 1))[0];
+      if (most) (rels = [{ kind: most.kind, field: most.field, of: '' }]), (guess = each(most.kind)?.fields.find((f) => f.name === most.field)?.label ?? words(most.field).toLowerCase());
+      else guess = 'kind';
+    }
+    const t = this.tree(`${source}|`);
+    const map = this.readMap(source, things, rels, { name: this.plainLabel(`${source}|`).name, byKind: guess === 'kind', lines: inside.filter((i) => i.connects), heap: true, without: new Set((t?.[3] ?? []).filter((g) => g[0] === 'GROUP').flatMap((g) => [...hangsOf(g)])) });
+    return map && (guess ? { ...map, guess } : map);
+  });
+  private mapped = (source: string, address: string): Drawing | undefined => this.once(`${source}|${address}`, () => { const rels = this.hangsOn(source, this.about(source, address)!.each!); return this.readMap(source, [address, ...rels.map((r) => r.kind)], rels, { name: this.about(source, address)?.label ?? words(address), top: address }); });
+  /** `top`: only what hangs on something of that kind. `lines`: kinds whose records connect two others. */
+  private readMap(source: string, all_: string[], rels: { kind: string; field: string }[], how: { name: string; top?: string; byKind?: boolean; heap?: boolean; lines?: Inside[]; without?: Set<string> }): Drawing | undefined {
     const rows: { t: Tree; kind: string; at: string; up?: string }[] = [];
-    for (const k of new Set([address, ...rels.map((r) => r.kind)])) {
-      const fields = rels.filter((r) => r.kind === k).map((r) => r.field);
+    // Some kinds name all that belongs to them, instead of being named by it.
+    const listed = new Map<string, string>();
+    const each = (k: string) => { const d = this.about(source, k); return d?.each ?? d; };
+    for (const k of new Set(all_)) {
+      const mine = rels.filter((r) => r.kind === k).map((r) => r.field);
+      const many = mine.filter((f) => each(k)?.fields.find((x) => x.name === f)?.many);
+      const fields = mine.filter((f) => !many.includes(f));
       for (let from = 0; from < READ.most; from += READ.page) {
         const g = this.port.open(source, k, page(from, READ.page));
         if (!g || part(g, 'PENDING')) return undefined;
         const got = g[3].filter((r) => r[0] === 'RECORD');
-        for (const t of got) rows.push({ t, kind: k, at: textOf(t, 'AT') ?? '', up: fields.map((f) => textOf(t, f)).find(Boolean) });
+        for (const t of got) {
+          if (how.without?.has(String(t[1])) || part(t, 'SUGGESTED')) continue;
+          rows.push({ t, kind: k, at: textOf(t, 'AT') ?? '', up: fields.map((f) => textOf(t, f)).find(Boolean) });
+          for (const f of many) for (const x of t[3].find((c) => c[0] === 'GROUP' && textOf(c, 'NAME') === f)?.[3] ?? []) if (x[0] === 'REF' && !listed.has(String(x[1]))) listed.set(String(x[1]), String(t[1]));
+        }
         if (!got.length || from + got.length >= Number(part(g, 'COUNT')?.[1] ?? 0)) break;
       }
     }
     rows.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : String(a.t[1]) < String(b.t[1]) ? -1 : 1));
+    if (listed.size) for (const r of rows) r.up ??= listed.get(String(r.t[1]));
+    if (how.byKind) {
+      // Then a kind is a thing here: the only one there is to hang on.
+      for (const r of rows) r.up = r.kind;
+      for (const k of [...new Set(rows.map((r) => r.kind))].reverse()) rows.unshift({ t: this.port.open(source, k, HEAD) ?? ['GROUP', k, false, []], kind: k, at: '' });
+      for (const r of rows) if (r.t[0] === 'GROUP') r.t = ['GROUP', r.kind, false, r.t[3]];
+    }
     const all = new Map(rows.map((r) => [String(r.t[1]), r]));
     // What goes round in a circle begins somewhere: at the first of them.
     const ends = new Map<string, boolean>();
@@ -1059,18 +1139,28 @@ export class Levels {
       let end = false;
       for (let x: string | undefined = a; x !== undefined; x = all.get(x)?.up) {
         if (ends.has(x)) { end = ends.get(x)!; break; }
-        if (way.includes(x)) { all.get(x)!.up = undefined; end = all.get(x)!.kind === address; break; }
+        if (way.includes(x)) { all.get(x)!.up = undefined; end = !how.top || all.get(x)!.kind === how.top; break; }
         way.push(x);
         const it = all.get(x);
         if (!it) { end = false; break; }
-        if (!it.up || !all.has(it.up)) { it.up = undefined; end = it.kind === address; break; }
+        if (!it.up || !all.has(it.up)) { it.up = undefined; end = !how.top || it.kind === how.top; break; }
       }
       for (const w of way) ends.set(w, end);
       return end;
     };
     const here = rows.filter((r) => hangs(String(r.t[1])));
     const at = new Map(here.map((r, i) => [String(r.t[1]), i]));
-    const by = Int32Array.from(here, (r) => (r.up === undefined ? -1 : at.get(r.up)!));
+    let by = Int32Array.from(here, (r) => (r.up === undefined ? -1 : at.get(r.up)!));
+    if (how.heap) {
+      const has = new Set(by);
+      const alone = here.map((_, i) => i).filter((i) => by[i] === -1 && !has.has(i));
+      if (alone.length > ALONE) {
+        by = Int32Array.from([...by, -1]);
+        for (const i of alone) by[i] = here.length;
+        here.push({ t: ['RECORD', HEAP, false, []], kind: '', at: '' });
+        at.set(HEAP, here.length - 1);
+      }
+    }
     const lay = chart(by, this.field);
     const flows: Drawing['flows'] = [];
     const kinds = new Map<string, { tint: number; flow?: number; steps?: { from: string; to: string; needs: number }[]; words: Map<string, string> }>();
@@ -1078,7 +1168,7 @@ export class Levels {
     const kindOf = (k: string) => {
       let it = kinds.get(k);
       if (!it) {
-        const d = this.about(source, k)?.each;
+        const d = each(k);
         const flow = d?.flows[0];
         // What it is tied to and does not hang on: with the words the kind has for that.
         const words = new Map((d?.fields ?? []).filter((f) => f.type === 'ref' && !follows.has(`${k}.${f.name}`)).map((f) => [f.name, f.label]));
@@ -1089,6 +1179,7 @@ export class Levels {
     const sums = new Int32Array(here.length * BANDS.length);
     const named: Named[] = [];
     const things = here.map((r, i): Spotted => {
+      if (r.t[1] === HEAP) return { id: `${source}|${HEAP}`, name: 'Not placed yet', kind: '', tint: 262, band: BANDS.length - 1, value: 0 };
       const k = kindOf(r.kind);
       const way = k.flow === undefined ? undefined : flows[k.flow]!.way;
       const run = part(r.t, 'RUN');
@@ -1099,10 +1190,16 @@ export class Levels {
       sums[i * BANDS.length + band]!++;
       for (const [field, word] of k.words) for (const to of r.t[3].flatMap((c) => (c[0] === field && c[2] ? [String(c[1])] : c[0] === 'GROUP' && textOf(c, 'NAME') === field ? c[3].filter((x) => x[0] === 'REF').map((x) => String(x[1])) : []))) { const b = at.get(to); if (b !== undefined && b !== i) named.push({ a: i, b, word }); }
       const on = way && state !== undefined && way.left.get(state) !== undefined && way.steps.length > 1 && (band === WAY || band === YES);
-      return { id: `${source}|${coded(String(r.t[1]))}`, name: plainly(titleOf(r.t)), tint: k.tint, band, value: (state !== undefined && way?.value.get(state)) || 0, ...(state !== undefined && way ? { flow: k.flow!, state } : {}), ...(on ? { run: { steps: way.steps, at: Math.max(0, way.steps.length - 1 - way.left.get(state)!), agreed: next ? votes.filter((v) => textOf(v, 'TO') === next.to).length : 0, needs: next?.needs ?? 1 } } : {}) };
+      if (r.t[0] === 'GROUP') { sums[i * BANDS.length + band]!--; return { id: `${source}|${coded(r.kind)}`, name: each(r.kind)?.label ?? words(r.kind), kind: '', tint: k.tint, band: BANDS.length - 1, value: 0 }; }
+      return { id: `${source}|${coded(String(r.t[1]))}`, name: plainly(titleOf(r.t)), kind: each(r.kind)?.label ?? words(r.kind), tint: k.tint, band, value: (state !== undefined && way?.value.get(state)) || 0, ...(state !== undefined && way ? { flow: k.flow!, state } : {}), ...(on ? { run: { steps: way.steps, at: Math.max(0, way.steps.length - 1 - way.left.get(state)!), agreed: next ? votes.filter((v) => textOf(v, 'TO') === next.to).length : 0, needs: next?.needs ?? 1 } } : {}) };
     });
     this.sumUp(lay, by, sums);
-    return { ...lay, things, by, sums, flows, named, at: new Map(things.map((x, i) => [x.id, i])), name: this.about(source, address)?.label ?? words(address), loose: rows.length - here.length };
+    // What somebody drew between two things is a line, and no thing.
+    for (const { name, connects } of how.lines ?? []) for (const r of this.port.open(source, name, page(0, READ.page))?.[3] ?? []) {
+      const [a, b] = [at.get(textOf(r, connects!.from) ?? ''), at.get(textOf(r, connects!.to) ?? '')];
+      if (r[0] === 'RECORD' && a !== undefined && b !== undefined && a !== b) named.push({ a, b, word: textOf(r, connects!.words) ?? '', drawn: true });
+    }
+    return { ...lay, things, by, sums, flows, named, at: new Map(things.map((x, i) => [x.id, i])), name: how.name, loose: how.heap ? 0 : rows.length - here.length };
   }
   private sumUp(lay: Chart, by: Int32Array, sums: Int32Array): void {
     const B = BANDS.length;
@@ -1116,11 +1213,15 @@ export class Levels {
   private within(id: string): Drawing | undefined {
     if ((!this.path.includes(id) && this.ahead !== id) || this.hasContent(id)) return undefined;
     const { source } = split(id);
+    // What was found in a call has a canvas of its own.
+    const it = this.port.open(source, split(id).address);
+    if (it && part(it, 'FOUND')) return undefined;
     // The map one came from: all of it, whatever one has gone into since.
-    const of = this.path.find((p) => split(p).source === source && p !== id && this.tree(p)?.[0] === 'GROUP' && this.map(p));
+    const of = this.path.find((p) => split(p).source === source && p !== id && (p === `${source}|` || this.tree(p)?.[0] === 'GROUP') && this.map(p));
     const all = of === undefined ? undefined : this.map(of);
     const top = all?.at.get(id);
-    if (!all || top === undefined || !all.below[top]) return undefined;
+    // One with nothing on it is a map of itself alone, where there is no other way to look at it.
+    if (!all || top === undefined || (!all.below[top] && !this.setting.one)) return undefined;
     return this.once(id, () => this.part(id, of!, all, top), all);
   }
   private part(id: string, of: string, all: Drawing, top: number): Drawing {

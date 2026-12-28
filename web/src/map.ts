@@ -20,6 +20,8 @@ export const ROOM = 2.7;
 const PLACES = [1, 3, 5, 8, 12, 19, 27, 37, 48, 61, 80, 105, 140, 190, 260, 360, 500, 700, 1000, 1500, 2200, 3200, 5000, 8000, 13000, 20000];
 /** From so many circles on they stand on two rings, when they are bigger like that. */
 const TWO = 12;
+/** So few right round the middle that all of them can be read. */
+const FEW = 14;
 
 export interface Chart {
   /** Of each thing: where, how big its body is, and the circle round it and all that hangs on it. In diameters of the level. */
@@ -37,6 +39,8 @@ export interface Chart {
   order: number[];
   /** The radius of the smallest. */
   least: number;
+  /** What stands right round the middle has room for cards. */
+  roomy: boolean;
 }
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -134,7 +138,11 @@ export function chart(by: Int32Array | number[], f: Field): Chart {
   const below = new Int32Array(n);
   for (let k = order.length - 1; k >= 0; k--) { const i = order[k]!; if (by[i]! >= 0) below[by[i]!]! += below[i]! + 1; }
   const [x, y, r, reach, faces] = [new Float64Array(n), new Float64Array(n), new Float64Array(n), new Float64Array(n), new Float64Array(n)];
-  const one = tops.length === 1 && below[tops[0]!]! > 0;
+  // One thing alone is what one is in, with something on it or not.
+  const one = tops.length === 1 && (below[tops[0]!]! > 0 || n === 1);
+  // With a few things there is room for all of them to be read; the more there are, the more it is the shape that counts.
+  const ring = one ? kids[tops[0]!]! : tops;
+  const roomy = one || ring.length <= FEW;
   // With room above and below, and at the sides, for the names of the outer ones.
   const R = Math.max(0.15, f.h - 96 / f.px) / 2;
   // The window is wider than high, and so is the first ring: that only makes things on it stand farther apart.
@@ -142,12 +150,14 @@ export function chart(by: Int32Array | number[], f: Field): Chart {
   const down = 10 / f.px;
   /** All that hangs on one, round it. */
   const put = (list: number[], at: [number, number], E: number, face: number, first: boolean): number => {
-    const [circled, points] = [list.filter((c) => below[c]), list.filter((c) => !below[c])];
-    const it = inside(circled.map((c) => steps(below[c]!)), points.length, one && first);
+    // Where there are few each has a circle of its own on the ring, with something on it or not: so big that it is a card.
+    const own = roomy && first && list.length <= FEW;
+    const [circled, points] = own ? [list, []] : [list.filter((c) => below[c]), list.filter((c) => !below[c])];
+    const it = inside(circled.map((c) => steps(below[c]!)), points.length, roomy && first);
     const S = E / it.far;
     const [co, si, sx] = [Math.cos(face), Math.sin(face), first ? wide : 1];
     const spot = ([a, b]: Spot3): [number, number] => [(a * co - b * si) * S * sx, (a * si + b * co) * S];
-    circled.forEach((c, k) => { const [dx, dy] = spot(it.circles[k]!); (x[c] = at[0] + dx), (y[c] = at[1] + dy), (reach[c] = it.circles[k]![2] * S), (faces[c] = Math.atan2(dy, dx)); });
+    circled.forEach((c, k) => { const [dx, dy] = spot(it.circles[k]!); (x[c] = at[0] + dx), (y[c] = at[1] + dy), (reach[c] = it.circles[k]![2] * S), (faces[c] = Math.atan2(dy, dx)); if (!below[c]) r[c] = reach[c] = it.circles[k]![2] * S * 0.62; });
     points.forEach((c, k) => { const [dx, dy] = spot(it.points[k]!); (x[c] = at[0] + dx), (y[c] = at[1] + dy), (r[c] = reach[c] = it.points[k]![2] * S); });
     return it.body * S;
   };
@@ -155,9 +165,10 @@ export function chart(by: Int32Array | number[], f: Field): Chart {
   if (one) (x[tops[0]!] = 0), (y[tops[0]!] = 0), (reach[tops[0]!] = R);
   else middle = { x: 0, y: down, r: put(tops, [0, down], R, -Math.PI / 2, true) };
   for (const i of order) if (below[i]) r[i] = put(kids[i]!, [x[i]!, y[i]!], reach[i]!, faces[i]!, one && i === tops[0]);
+  if (n === 1) r[0] = R * 0.24;
   let least = Infinity;
   for (const v of r) least = Math.min(least, v);
-  return { least, x, y, r, reach, cx: x, cy: y, kids, tops, below, order, ...(middle ? { middle } : {}) };
+  return { least, roomy, x, y, r, reach, cx: x, cy: y, kids, tops, below, order, ...(middle ? { middle } : {}) };
 }
 
 // ---- how far along a flow a thing is ----

@@ -482,7 +482,7 @@ if (words) {
 
 if (words) {
   ({ app, page } = await launch());
-  await page.waitForSelector('.tray [data-kind="new notes"]', { timeout: 120_000 });
+  await page.waitForSelector(HOME_READY, { timeout: 120_000 });
   await running();
   const s = await rpc(page, 'identity.status');
   const [u] = await rpc(page, 'perspective.all');

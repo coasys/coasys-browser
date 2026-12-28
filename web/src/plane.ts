@@ -334,15 +334,16 @@ export class Plane {
     const box = this.host.getBoundingClientRect();
     if (!box.width || !box.height) return;
     const side = this.side();
+    const e = this.opts.edges();
     // The observer calls once at the start too: nothing changed then, and a flight must not end by it.
-    if (box.width === this.vw && box.height === this.vh && side === this.aside) return;
+    if (box.width === this.vw && box.height === this.vh && side === this.aside && e.left === this.edge) return;
     this.vw = box.width;
     this.vh = box.height;
     this.aside = side;
+    this.edge = e.left;
     // Even sizes, so a template at rest sits on whole pixels.
     this.w = Math.floor((this.vw - side) / 2) * 2;
     this.h = Math.floor((this.vh - this.nav) / 2) * 2;
-    const e = this.opts.edges();
     const field = fieldOf(Math.max(200, this.vw - side - e.left - e.right), Math.max(200, this.vh - this.nav - e.top - e.bottom));
     // The circle around that part is the level: so a level at rest is as big as it is drawn, and a pixel is a pixel.
     this.d = field.px;
@@ -359,6 +360,8 @@ export class Plane {
     this.plan();
   }
   private aside = 0;
+  /** What is kept free at the left: more while the window of a call stands there. */
+  private edge = 0;
 
   /** The camera that shows a frame at rest. */
   private fit(path: string[]): { x: number; y: number; k: number } {
@@ -1003,7 +1006,7 @@ export class Plane {
 
   /** What is beside the plane is wider or narrower now. */
   settle(): void {
-    if (this.side() !== this.aside) {
+    if (this.side() !== this.aside || this.opts.edges().left !== this.edge) {
       // Things keep their part of the level, and move to where that is now.
       this.el.classList.add('easing');
       clearTimeout(this.easeEnd);

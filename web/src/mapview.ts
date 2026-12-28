@@ -738,7 +738,7 @@ export class MapView {
   private cardly(m: Drawing, i: number): number {
     // Right round the one that one is in there is more room sideways.
     const own = m.roomy && m.by[i] === (m.middle ? -1 : m.tops[0]);
-    const v = soft(CARD * 0.86, CARD * 1.1, this.sr[i]! * ROOM * (own ? 1.55 : 1));
+    const v = soft(CARD * 0.86, CARD * 1.1, this.sr[i]! * ROOM * (own ? 1.7 : 1));
     return this.plane.moving ? v : Math.round(v);
   }
   private pieces(m: Drawing, title: number, chosen: number | undefined, on: boolean): void {

@@ -1058,7 +1058,7 @@ export class Levels {
   private isMap = (source: string, address: string, t: Tree): boolean => this.arrangeOf(source, address).mode === 'map' && !part(t, 'PENDING') && this.hangsTogether(source, address, t);
   /** Of a level that is shown as a map: all of it. */
   map(level: string): Drawing | undefined {
-    if (level === this.root || level === EXAMPLES || this.asleep(split(level).source) || split(level).from) return undefined;
+    if (level === this.root || level === EXAMPLES || this.asleep(split(level).source) || split(level).from || this.modeOf(level) !== 'data') return undefined;
     this.links(level);
     return this.drawn.get(level)?.map;
   }

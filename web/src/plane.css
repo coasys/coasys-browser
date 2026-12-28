@@ -144,6 +144,10 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .frame:is(.near, .sib)[data-form='card'] > .cap :is(.k, .m, .st) { font-size: var(--f); }
 .frame:is(.near, .sib)[data-form='card'] > .cap .m .dot { width: calc(var(--f) * 1.7); height: calc(var(--f) * 1.7); font-size: var(--f); }
 /* Too small for words: its icon, and how many are in it. Nearer it has them again. */
+/* Too small, because of what is open beside it, for anything but what it is called. */
+.frame[data-size='name'] > .cap { padding: 3px 6px; justify-content: center; text-align: center; }
+.frame[data-size='name'] > .cap > :not(.t), .frame[data-size='name'] > :is(.face, .turn) { display: none; }
+.frame[data-size='name'] > .cap .t { font-size: calc(11px / var(--nearer, 1)); line-height: 1.15; margin: 0; }
 .frame[data-size='tiny'] > .cap { padding: 0; align-items: center; justify-content: center; }
 .frame[data-size='tiny'] > .cap > :not(.k), .frame[data-size='tiny'] > .cap .k em, .frame[data-size='tiny'] > :is(.face, .turn) { display: none; }
 .frame[data-size='bare'][data-tone] > .cap .m { display: flex; }

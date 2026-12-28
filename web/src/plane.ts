@@ -591,7 +591,7 @@ export class Plane {
   private nearer = 1;
   private fits(f: Frame): void {
     const [w, high] = [this.d * f.size * this.nearer, (f.high0 ?? 0) * this.nearer];
-    const room = !(f.path.length === this.path.length + 1 || f.el.classList.contains('sib')) || f.form !== 'card' ? '' : w < WORDS_FROM ? 'tiny' : high >= 96 ? '' : high >= 66 ? 'low' : 'bare';
+    const room = !(f.path.length === this.path.length + 1 || f.el.classList.contains('sib')) || f.form !== 'card' ? '' : w < WORDS_FROM ? (this.rest < 1 && w >= 64 && high >= 32 ? 'name' : 'tiny') : high >= 96 ? '' : high >= 66 ? 'low' : 'bare';
     if ((f.el.dataset.size ?? '') === room) return;
     if (room) f.el.dataset.size = room;
     else delete f.el.dataset.size;

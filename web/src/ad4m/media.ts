@@ -36,7 +36,9 @@ export async function joinMedia(at: { url: string; token: string }, uuid: string
       const unlisted = new Unlisted(room, () => did ?? '');
       near.addSignalHandler((signal) => unlisted.hear(signal as Signal));
       const listed = near.onlineAgents.bind(near);
-      near.onlineAgents = async () => unlisted.add(await listed(), (peer) => mesh.get(peer) === 'connected');
+      const up = (peer: string) => mesh.get(peer) === 'connected';
+      // A list the node can not give, as when its network is slow, is no reason to miss who speaks.
+      near.onlineAgents = () => listed().then((l) => unlisted.add(l, up), (e) => { const known = unlisted.add([] as Awaited<ReturnType<typeof listed>>, up); if (known.length) return known; throw e; });
     }
     const session = await near.createSession(room, { neighbourhoodUrl: address, topology: relay ? 'sfu' : 'mesh', ...(sfuConfig ? { sfuConfig } : {}) });
     session.on('peer-state', () => (mesh = session.peerStates()));

@@ -43,12 +43,12 @@ async function round(kind, space) {
   ok(`${kind}: the tab says that nothing is written yet`, /Nothing is written down yet/.test(await text(mira)), await text(mira));
   // What is heard is there for a moment only.
   await mira.page.evaluate(() => { window.heardWords = []; setInterval(() => { const e = document.querySelector('.west > .side [data-hears]'); if (e) window.heardWords.push([e.innerText, e.getBoundingClientRect().top >= document.querySelector('.west > .side [data-lines=said]').getBoundingClientRect().bottom - 2]); }, 60); });
-  await mira.page.locator('.call [data-do=write]').click();
+  await mira.page.locator('.call [data-do=write-key]').click();
   // The node of who came by a link may call the space something else, as long as it has no record of itself.
   const told = (p) => p.until(() => { const s = document.querySelector('.saying'); const { world, plane } = window.browser; return s && !s.hidden && s.innerText.includes(`switched the transcript on. It goes into the chat of ${world.label(plane.current).name}.`); }, null, 15000);
   ok(`${kind}: switched on, it says in a line where it goes, to both`, (await Promise.all([told(mira), told(yuki)])).every(Boolean), [await mira.page.locator('.saying').innerText(), await yuki.page.locator('.saying').innerText()]);
   if (kind === 'we') await yuki.shot('told');
-  ok(`${kind}: and in the call everybody sees that it is on`, await yuki.until(() => { const b = document.querySelector('.call [data-do=write]'); return b?.getClientRects().length && /Transcript on/.test(b.innerText); }), await yuki.page.locator('.call').innerText());
+  ok(`${kind}: and in the call everybody sees that it is on`, await yuki.until(() => { const b = document.querySelector('.call [data-do=write-key]'); return b?.getClientRects().length && b.label === 'Stop transcribing'; }), await yuki.page.locator('.call').innerText());
   await yuki.page.locator('.saying button', { hasText: 'Read it' }).click();
   ok(`${kind}: one press from there one reads it`, await yuki.until(() => document.querySelector('.west > .side [data-lines=said]')));
   const both = (p) => poll(async () => { const all = (await said(p)).join('\n'); return HEDGE.test(all) && NURSERY.test(all); }, 60000);

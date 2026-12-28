@@ -657,7 +657,7 @@ const visit = async (to: Was): Promise<void> => {
   await rest();
   // What was there may be gone since: then one is where the way there ended.
   if (plane.currentPath.join('/') !== to.path.join('/')) return;
-  if (['data', 'list'].includes(to.mode) && world.modeOf(plane.current) !== to.mode) mode(to.mode), await rest();
+  if ((['data', 'list'].includes(to.mode) || (to.mode === 'view' && world.modes(plane.current).includes('view'))) && world.modeOf(plane.current) !== to.mode) mode(to.mode), await rest();
   if (to.mode !== 'list') await plane.look(to.eye);
   if (to.chosen && plane.where(to.chosen)) hands.choosing(to.chosen);
   await rest();
@@ -727,8 +727,8 @@ function tell(): void {
     back: at > 0,
     forward: at < went.length - 1,
     mode: shown === world ? world.modeOf(id) : '',
-    // SEAM(map-m3): View leaves the bar. It stands at the place, as Map | the view.
-    modes: shown === world && id !== world.node ? world.modes(id).filter((m) => m !== 'view' && (m !== 'raw' || world.modeOf(id) === 'raw')).map((m) => ({ id: m, ...MODES[m] })) : [],
+    // SEAM(map-m3): on a map View is not in the bar. It stands at the place, as Map | the view. Where there is no map it is here.
+    modes: shown === world && id !== world.node ? world.modes(id).filter((m) => (m !== 'view' || !world.map(id)) && (m !== 'raw' || world.modeOf(id) === 'raw')).map((m) => ({ id: m, ...MODES[m] })) : [],
   });
   if (!meter.hidden) meter.textContent = `${lastMotion} · ${c.live} live, ${c.preview} preview, ${c.label} label · ${(1000 / screenInterval()).toFixed(0)} Hz`;
 }

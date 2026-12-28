@@ -482,6 +482,7 @@ const wanting = (): void => {
 };
 let guide: Guide | undefined;
 /** What is around the level now, and whether the plane has another room. */
+const laid = new ResizeObserver(() => clearHints());
 const beside = (): void => {
   attend();
   wanting();
@@ -536,7 +537,9 @@ const beside = (): void => {
   horizon.look(shown === world);
   rail.look(level);
   hints.look(id === world.root, shown === world && (level || id === world.root) && !phone() && !at && !picked);
-  clearHints();
+  // Measured when the picture is laid out and before it is painted: measured here, Chrome works out the whole level twice.
+  laid.disconnect();
+  laid.observe(hints.el);
   if (!plane.moving && Date.now() > resting) plane.settle();
 };
 /** In a small window the tray is as wide as it: then the hints stand over it. */

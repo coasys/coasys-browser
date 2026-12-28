@@ -23,7 +23,7 @@ import { whoIs } from './names';
 import { presentIn } from './present';
 import type { Place } from './side';
 import { Lobby, looksFirst } from './lobby';
-import { talkAt } from './talk';
+import { beginsAt, talkAt } from './talk';
 import { type Ears, Transcript } from './transcript';
 import { node } from './tree';
 import { after, type Going, together, wayWords } from './ways';
@@ -252,6 +252,7 @@ export class Calls {
     if (this.starting) return { label: 'Calling…', live: true };
     // At the first level, and in the space of that call.
     if (this.was && this.recent() && (!place || place.source === this.was.source) && this.go.has?.(this.was.source)) return { label: 'Join again', live: true, mine: true, back: true };
+    if (this.kindsFirst(place)) return { label: 'Call', live: false };
     const here = this.at(place);
     if (!here) return null;
     return here.live ? { label: `Join · ${this.present(here.place.source, here.live, here.words).who.length}`, live: true } : { label: 'Call', live: false };
@@ -293,14 +294,37 @@ export class Calls {
     this.changed();
   }
 
+  /** In a space with no kinds a call needs them put in first: the action that does it, which only the browser asks for. */
+  private kindsFirst(place: Place | undefined): string | undefined {
+    const can = place?.tree && part(place.tree, 'CAN');
+    if (!can || offered(place.tree!).some(this.isCall) || !can[3].some((c) => c[0] === 'CARRIES')) return undefined;
+    return beginsAt(place.tree, engine.fits('call'))?.name;
+  }
+  /** Puts them in, and gives the place as it is with them: or nothing, and why is said. */
+  private async kinds(place: Place, action: string): Promise<Place | undefined> {
+    const { source, address } = place;
+    const how = await answerTo(source, send(source, '', action, {}));
+    for (const since = Date.now(); how?.state === 'done' && Date.now() - since < COMES; await new Promise((r) => setTimeout(r, 150))) {
+      const tree = open(source, address);
+      if (tree && offered(tree).some(this.isCall)) return { ...place, tree };
+    }
+    this.refused(how?.state === 'done' ? 'Call: this place is not ready for calls yet. Press once more in a moment.' : `Call: ${how?.text ?? 'the connection is gone'}`);
+    return undefined;
+  }
+
   /** `way`: the addresses from the space to the place. */
   async press(place: Place | undefined, way: string[] = place?.address ? [place.address] : []): Promise<void> {
     if (this.in || this.starting) return;
-    const here = this.at(place);
-    if (!here?.place.me) return;
+    const first = this.kindsFirst(place);
+    if (!first && !this.at(place)?.place.me) return;
     this.starting = true;
     this.changed();
-    await this.begin(here, way).finally(() => (this.starting = false));
+    const left = this.left;
+    await (async () => {
+      const ready = first ? await this.kinds(place!, first) : place;
+      const here = this.left === left ? this.at(ready) : undefined;
+      if (here?.place.me) await this.begin(here, way);
+    })().finally(() => (this.starting = false));
     this.changed();
   }
 

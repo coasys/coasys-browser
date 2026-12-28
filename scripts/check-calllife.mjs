@@ -2,12 +2,13 @@
  * The edges of a call: who goes while one is being set up, what the row and the chat say of one, its name, the keys in it, coming
  * back to it, and beginning one where nothing was yet. Over `people-world.mjs`, `world-coasys.mjs` and `world-talk.mjs`.
  *
- *   AD4M_WORLD=… PORT=4179 node scripts/check-calllife.mjs [folder for pictures] [gone | row | waits | named | keys]
+ *   AD4M_WORLD=… PORT=4179 node scripts/check-calllife.mjs [folder for pictures] [gone | row | waits | named | keys | first]
  */
 import { readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { Ad4mClient, counter, launch, person, poll, sourceOf } from './lib.mjs';
-const { SHACLShape } = createRequire(new URL('../web/package.json', import.meta.url))('@coasys/ad4m');
+const { SHACLShape, Perspective } = createRequire(new URL('../web/package.json', import.meta.url))('@coasys/ad4m');
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
 const [shots, only] = process.argv.slice(2);
 const { ok, end } = counter();
@@ -233,6 +234,31 @@ async function keys() {
   await p.page.context().close();
 }
 
-for (const [name, run] of Object.entries({ gone, row, waits, named, keys })) if (!only || only === name) await run();
+/** A shared space with nothing in it offers a call from the start, and the kinds it needs come with the first one. */
+async function first() {
+  const yukiOutside = new Ad4mClient(world.yuki.url, world.yuki.admin);
+  const server = (await outside.perspective.all()).find((p) => p.uuid === world.garden.uuid).neighbourhood.data.linkLanguage;
+  const space = await outside.perspective.add(`Bare ground ${Date.now() % 1e5}`);
+  const lang = await outside.languages.applyTemplateAndPublish(server, JSON.stringify({ SERVER_URL: world.linkUrl, UID: randomBytes(8).toString('hex'), name: 'bare' }));
+  const url = await outside.neighbourhood.publishFromPerspective(space.uuid, lang.address, new Perspective([]));
+  const there = (await yukiOutside.neighbourhood.joinFromUrl(url)).uuid;
+  const kinds = async () => (await space.shapes()).length;
+  const [m, y] = [await calling('mira'), await calling('yuki')];
+  await m.go(`${sourceOf(world.mira, space.uuid)}|`);
+  await y.go(`${sourceOf(world.yuki, there)}|`);
+  ok('a space with nothing in it offers a call', await offered(m, 'Call', 40000), await m.call());
+  ok('and nothing is put into it before somebody calls', (await kinds()) === 0, await kinds());
+  await m.page.locator('.bar [data-call]').click({ timeout: 4000 }).catch(() => {});
+  ok('one press, and one is in a call', await m.until(() => window.browser.calls.where && !document.querySelector('.call').hidden, null, 40000), await m.call());
+  ok('with the kinds it needs', (await kinds()) === 2, await kinds());
+  ok('the other one is offered to join it', await offered(y, 'Join', 40000), await y.call());
+  await y.page.locator('.bar [data-call]').click({ timeout: 4000 }).catch(() => {});
+  ok('and both are in one call', await m.until(() => document.querySelectorAll('.call figure').length === 2, null, 30000), await m.page.locator('.call').innerText().catch(() => ''));
+  ok('no mistakes on the pages', !m.errors.length && !y.errors.length, [m.errors, y.errors]);
+  for (const p of [m, y]) await p.page.locator('.call [data-leave]').click({ timeout: 4000 }).catch(() => {});
+  for (const p of [m, y]) await p.page.context().close();
+}
+
+for (const [name, run] of Object.entries({ gone, row, waits, named, keys, first })) if (!only || only === name) await run();
 await browser.close();
 end();

@@ -55,7 +55,8 @@ export const talkOf = (group: string, into: string): Tree => says(SAY, 'New mess
 export const commentOf = (group: string, into: string): Tree => says(COMMENT, 'New comment', group, into, 'textContent');
 /** The kinds a chat needs are put in, for everybody in the space. No view may do that. */
 export const BEGIN = 'begin-talk';
-export const beginOf = (): Tree => n('ACTION', null, n('NAME', BEGIN), n('KIND', 'rules'), n('GUARD', 'rules'), n('LABEL', 'Begin a chat'), n('IS', MESSAGE), n('PARAMS'));
+/** `calls`: the space has no kind at all, so that what a chat is made of is what a call is made of too. */
+export const beginOf = (calls = false): Tree => n('ACTION', null, n('NAME', BEGIN), n('KIND', 'rules'), n('GUARD', 'rules'), n('LABEL', 'Begin a chat'), n('IS', MESSAGE), ...(calls ? [n('IS', `${TALK}CallShape`)] : []), n('PARAMS'));
 /** The list of a thing that takes what others say about it. */
 export const answersOf = (shape: Shape) => shape.properties.find((p) => p.path === RESPONSE && isMany(p));
 /** Which of the collections there are what somebody wrote at a thing: a call about it hangs there too. */

@@ -1,0 +1,35 @@
+# Coasys Browser on Netlify (app.coasys.app). Build: scripts/netlify-build.sh. Nothing here needs a secret.
+[build]
+  base = "/"
+  command = "bash scripts/netlify-build.sh"
+  publish = "web/dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # Where this page is served, and the sign-in page (README, "Your own AD4M spaces"). VITE_CONNECT unset: dev.coasys.id.
+  VITE_PAGE = "https://app.coasys.app"
+  VITE_CONNECT = "dev.coasys.id"
+
+# One page, no routes of its own.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    # index.html has the same policy as a meta tag; only a header can forbid frames (as `vite preview` does).
+    Content-Security-Policy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https: wss: http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:*; worker-src 'self' blob:; frame-src https://www.youtube.com https://player.vimeo.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/*.wasm"
+  [headers.values]
+    Content-Type = "application/wasm"

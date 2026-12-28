@@ -45,6 +45,8 @@
 .map-legend i { width: 10px; height: 10px; border-radius: 50%; }
 .map-legend .row b { font-weight: 600; color: var(--we-role-text); }
 .map-legend .own { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 4px 0; padding-top: 7px; border-top: 1px solid var(--line); }
+.map-legend .place { margin: 0 4px 8px; padding: 0 0 7px; border-top: 0; border-bottom: 1px solid var(--line); }
+.map-legend .place button.on { background: var(--we-role-text); color: var(--we-role-ground); border-color: transparent; }
 .map-legend .own span { width: 100%; padding-left: 2px; }
 .map-legend button { font: inherit; font-weight: 600; min-height: 24px; padding: 0 9px; border-radius: 12px; border: 1px solid var(--line); background: var(--we-role-surface); color: var(--we-role-text); cursor: pointer; }
 .map-legend button:hover { background: var(--we-role-surface-raised); }
@@ -59,4 +61,4 @@
 .map-orb[data-title] b { font-size: 19px; }
 .map-orb[data-title] :is(b, .k, .body, .m) { text-shadow: 0 0 5px var(--we-role-ground), 0 0 5px var(--we-role-ground), 0 0 10px var(--we-role-ground); }
 /* A narrow window has room for the map alone: what the colours say is in the list. */
-@media (max-width: 640px) { .map-legend { display: none; } }
+@media (max-width: 640px) { .map-legend { display: block; width: auto; max-height: none; overflow: visible; padding: 6px; top: calc(var(--bar) + 54px); bottom: auto; left: 8px; } .map-legend > :not(.place) { display: none; } .map-legend .place { margin: 0; padding: 0; border: 0; } }

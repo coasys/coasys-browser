@@ -59,7 +59,7 @@ const NO_WAY = 25_000;
 const SILENT = 8000;
 
 /** A call as a chat tells of it. `until`: when it ended, or the last word in it; nothing where neither is known. */
-export interface Held { source: string; id: string; title: string; since: string; until: string; live: boolean; who: string[]; lines: number }
+export interface Held { source: string; id: string; title: string; since: string; until: string; live: boolean; who: string[]; lines: number; /** What was found in it and nobody has decided about. */ waits: number }
 /** So many of its last lines say who was in a call, where its list names only those who are in it. */
 const SPOKE = 50;
 /** The one I am in, for who shows what is said in it. */
@@ -177,6 +177,11 @@ export class Calls {
     const rows = open(source, action.into, page(0, many, ...(action.which ? [action.which] : []), this.late(started === 'AT' ? undefined : started)))?.[3] ?? [];
     return rows.filter((r) => r[0] === 'RECORD' && textOf(r, started)).map((r) => this.tells(source, r, { started, ended, present }));
   }
+  /** New things nobody has kept or skipped, and changes nobody has looked at. */
+  private waits(source: string, id: string): number {
+    const found = this.found(source, id);
+    return found ? Number(textOf(found, 'OPEN') ?? 0) + Number(textOf(found, 'CHANGES') ?? 0) : 0;
+  }
   private tells(source: string, r: Tree, words: Here['words']): Held {
     const id = String(r[1]);
     const call = open(source, id) ?? r;
@@ -188,7 +193,7 @@ export class Calls {
     const live = !over && (this.in?.id === id || this.present(source, call, words).who.length > 0);
     const listed = (r[3].find((g) => g[0] === 'GROUP' && textOf(g, 'NAME') === words.present)?.[3] ?? []).filter((x) => x[0] === 'REF').map((x) => String(x[1]));
     const who = [...new Set([...listed, textOf(r, 'BY') ?? '', ...last.map((l) => textOf(l, 'BY') ?? '').reverse()])].filter(Boolean);
-    return { source, id, title: textOf(r, 'title') ?? textOf(r, 'name') ?? '', since: textOf(r, words.started) ?? '', until: live ? '' : over || (last[0] && textOf(last[0], 'AT')) || '', live, who, lines: Number((said && part(said, 'COUNT')?.[1]) ?? 0) };
+    return { source, id, title: textOf(r, 'title') ?? textOf(r, 'name') ?? '', since: textOf(r, words.started) ?? '', until: live ? '' : over || (last[0] && textOf(last[0], 'AT')) || '', live, who, lines: Number((said && part(said, 'COUNT')?.[1]) ?? 0), waits: this.waits(source, id) };
   }
   /** One of them by its address, as far as it is known: for its own level. */
   heldAt(source: string, id: string, places: (Place | undefined)[]): Held | undefined {

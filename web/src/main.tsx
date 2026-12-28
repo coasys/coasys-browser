@@ -145,7 +145,11 @@ const side = new Side((id) => (shown === world ? world.at(id) : undefined), q.ha
   const [source] = plane.current.split('|');
   const at = plane.currentPath.findIndex((id) => id === `${source}|`);
   if (at >= 0) void plane.go([...plane.currentPath.slice(0, at + 1), `${source}|${coded(did)}`]);
-}, () => calls, (source, address, at) => { if (unread.saw(source, address, at)) newsChanged(); });
+}, () => calls, (source, address, at) => { if (unread.saw(source, address, at)) newsChanged(); }, (source, id) => {
+  // On a phone the talk lies over the map: it gives way to what one goes to.
+  if (phone()) shut('talk');
+  void plane.go(world.wayTo(`${source}|`, `${source}|${coded(id)}`));
+});
 /** Whether the place itself is shown at the right of a level. */
 const docked = (id: string): boolean => asked.has('about') && shown === world && id !== world.root && id !== world.node && world.modeOf(id) !== 'raw' && Boolean(world.panel(id));
 /** What stands at the left of a level: the talk where one can talk, the agent where there is one, or the outline. */

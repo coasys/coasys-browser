@@ -2,10 +2,12 @@
  * The edges of a call: who goes while one is being set up, what the row and the chat say of one, its name, the keys in it, coming
  * back to it, and beginning one where nothing was yet. Over `people-world.mjs`, `world-coasys.mjs` and `world-talk.mjs`.
  *
- *   AD4M_WORLD=… PORT=4179 node scripts/check-calllife.mjs [folder for pictures] [gone | row]
+ *   AD4M_WORLD=… PORT=4179 node scripts/check-calllife.mjs [folder for pictures] [gone | row | waits]
  */
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { Ad4mClient, counter, launch, person, poll, sourceOf } from './lib.mjs';
+const { SHACLShape } = createRequire(new URL('../web/package.json', import.meta.url))('@coasys/ad4m');
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
 const [shots, only] = process.argv.slice(2);
 const { ok, end } = counter();
@@ -132,6 +134,38 @@ async function row() {
   }
 }
 
-for (const [name, run] of Object.entries({ gone, row })) if (!only || only === name) await run();
+/** The entry of a call in the chat also says what nobody has decided about, and leads there. */
+async function waits() {
+  const at = sourceOf(world.mira, team.uuid);
+  const action = (predicate, target) => ({ action: target === 'value' ? 'setSingleTarget' : 'addLink', source: 'this', predicate, target });
+  const BOOK = SHACLShape.fromJSON({ node_shape_uri: 'ad4m://InterpretationOverlayShape', target_class: 'ad4m://InterpretationOverlay', constructor_actions: [action('ad4m://interp/kind', 'create')], destructor_actions: [],
+    properties: [{ path: 'ad4m://interp/kind', name: 'kind', min_count: 1, max_count: 1, setter: [action('ad4m://interp/kind', 'value')] }, { path: 'ad4m://interp/run', name: 'run', min_count: 0, max_count: 1, setter: [action('ad4m://interp/run', 'value')] }] });
+  const space = await outside.perspective.byUUID(team.uuid);
+  await space.registerShapes([BOOK]);
+  const p = await calling('mira');
+  await p.go(`${at}|`);
+  await offered(p, 'Call');
+  await p.page.locator('.bar [data-call]').click();
+  await p.until(() => window.browser.calls.where);
+  const id = await p.page.evaluate(() => window.browser.calls.where.id);
+  await p.page.waitForTimeout(1500);
+  for (const [i, title] of ['Order the hedge plants', 'Repair the garden gate'].entries()) {
+    const base = `we://interpreted/${encodeURIComponent(id)}/taskblock/${Date.now()}-${i}`;
+    await space.mutate([{ op: 'create', class: 'we://TaskBlock', id: base, values: { title } }]);
+    await space.addLinks([{ source: id, predicate: 'we://extracted', target: base }, { source: base, predicate: 'ad4m://interp/kind', target: 'literal:string:create' }]);
+  }
+  await p.page.locator('.call [data-leave]').click();
+  await p.page.locator('.bar [data-talk]').click();
+  const entry = p.page.locator(`.west > .side [data-call-entry="${id}"]`);
+  const says = p.page.locator(`.west > .side [data-waits="${id}"]`);
+  ok('the entry of the call says that two suggestions wait', await poll(async () => (await says.innerText().catch(() => '')).includes('2 suggestions wait'), 30000), [await entry.innerText().catch(() => ''), await says.innerText().catch(() => '')]);
+  await p.shot('waits');
+  await says.click({ timeout: 4000 }).catch(() => {});
+  ok('a press there leads to the canvas of the call, where they are', await p.until((i) => window.browser.plane.current.endsWith(`|${encodeURIComponent(i)}`) || decodeURIComponent(window.browser.plane.current).endsWith(`|${i}`), id, 8000) && (await poll(async () => (await p.page.evaluate(() => { const { plane, world } = window.browser; return world.links(plane.current).filter((l) => world.label(l.child).suggested).length; })) === 2, 15000)), await p.at());
+  ok('no mistakes on the page', !p.errors.length, p.errors);
+  await p.page.context().close();
+}
+
+for (const [name, run] of Object.entries({ gone, row, waits })) if (!only || only === name) await run();
 await browser.close();
 end();

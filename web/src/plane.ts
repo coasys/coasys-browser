@@ -1014,7 +1014,9 @@ export class Plane {
   private setState(f: Frame, state: FrameState): void {
     f.state = state;
     f.el.dataset.state = state;
-    if (f.rect) f.rect.inert = f.path.join('/') !== this.path.join('/');
+    // Only when it is another: written again it makes Chrome work out the whole view anew.
+    const still = f.path.join('/') !== this.path.join('/');
+    if (f.rect && f.rect.inert !== still) f.rect.inert = still;
     f.content?.setLive(state === 'live');
   }
 

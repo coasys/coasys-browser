@@ -86,7 +86,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .frame.far { pointer-events: none; }
 .frame.far > .disc { border: 1px solid color-mix(in oklab, var(--h) 60%, transparent) !important; border-radius: 3px !important; background: color-mix(in oklab, var(--h) 34%, var(--surface)) !important; box-shadow: none; }
 .frame.far[data-form='disc'] > .disc { border-radius: 50% !important; }
-.frame.far > :not(.disc) { display: none; }
+.frame.far > :is(.cap, .orb, .under-it, .faces, .kids, .fold, .turn, .tie-dot, .face, .back, .rect, .edit) { display: none; }
 
 /* People, on the rim of what they are in. */
 .dot { width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; flex: none; font-size: 11px; font-weight: 700; background: var(--we-role-surface-raised) center / cover; border: 2px solid var(--h, var(--dim)); color: var(--we-role-text); }
@@ -239,6 +239,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .connecting > .frame.near { cursor: crosshair; }
 .over > .tie-ask { translate: -50% 0; margin: 0; }
 .tie-ask .sentence { margin: 0; line-height: 1.4; overflow-wrap: anywhere; }
+
+/* The sizes of a frame are for its own parts. No view takes them, and handed down they make Chrome work out every view anew when one of them changes. */
+.rect > *, .face > * { --d: initial; --o: initial; --ring: initial; --size: initial; --r: initial; --scale: initial; }
 
 /* ---- a view that fills a level ---- */
 .rect { position: absolute; width: var(--w); height: var(--high); left: calc(var(--w) / -2); top: calc(var(--high) / -2); overflow: auto; contain: strict; scale: var(--size, 1); container-type: size; isolation: isolate; color: var(--we-role-text); font-family: var(--we-type-body-family, var(--we-font-family)); user-select: text; }

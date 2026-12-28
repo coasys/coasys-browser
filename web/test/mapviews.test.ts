@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { type Frame, type Spot, NEAR, SOURCE, marks, offerAt, offerFor, onScreen, placeOf, placeRect, shortOf, signAt, tidy, wantsLive } from '../src/mapviews';
+
+const frame: Frame = { w: 1000, h: 800, top: 60 };
+const short = shortOf(frame);
+/** In the middle, so the circle round it has room in the window. */
+const spot = (id: string, reach: number, over: Partial<Spot> = {}): Spot => ({ id, x: 500, y: 420, r: 30, cx: 500, cy: 420, reach, seen: 1, ...over });
+const ids = (list: { id: string }[]) => list.map((s) => s.id).sort();
+
+test('a thing with a view has a sign, and one without is plain', () => {
+  const spots = [spot('tree', short * 0.2), spot('stone', short * 0.2), spot('far', 4, { r: 3, reach: 4 })];
+  const has = (id: string) => id !== 'stone';
+  const { signs, live } = marks(has, spots, frame, new Set());
+  assert.deepEqual(ids(signs), ['tree']);
+  assert.deepEqual(live, []);
+  assert.equal(marks(has, [spot('out', 40, { x: -80, cx: -80 })], frame, new Set()).signs.length, 0);
+  assert.equal(onScreen(spot('dim', 40, { seen: 0.2 }), frame), false);
+});
+
+test('the sign becomes the view inside the thing, and stays until one is clearly out', () => {
+  const has = () => true;
+  const inside = spot('bed', short * NEAR.live);
+  const between = spot('bed', short * (NEAR.back + NEAR.live) / 2);
+  const out = spot('bed', short * (NEAR.back - 0.05));
+  assert.equal(wantsLive(false, inside.reach, frame), true);
+  assert.equal(wantsLive(false, between.reach, frame), false);
+  assert.equal(wantsLive(true, between.reach, frame), true);
+  assert.deepEqual(ids(marks(has, [inside], frame, new Set()).live), ['bed']);
+  assert.deepEqual(ids(marks(has, [between], frame, new Set()).signs), ['bed']);
+  assert.deepEqual(ids(marks(has, [between], frame, new Set(['bed'])).live), ['bed']);
+  assert.deepEqual(ids(marks(has, [out], frame, new Set(['bed'])).signs), ['bed']);
+  // Open, but the window is too short for a view to stand in: the sign stays.
+  const low: Frame = { w: 800, h: 180, top: 50 };
+  const squeezed = spot('bed', shortOf(low) * NEAR.live, { x: 400, y: 100, cx: 400, cy: 100 });
+  assert.ok(wantsLive(false, squeezed.reach, low));
+  assert.deepEqual(ids(marks(has, [squeezed], low, new Set()).signs), ['bed']);
+});
+
+test('the rect of a place is its circle, under the bar and inside the window', () => {
+  const wide = placeRect(spot('garden', 5000), frame);
+  assert.deepEqual(wide, placeOf(frame));
+  const near = placeRect(spot('plant', 80, { cx: 100, cy: 100 }), frame);
+  assert.ok(near.x >= 8 && near.y >= frame.top + 8);
+  assert.ok(near.x + near.w <= frame.w - 8 && near.y + near.h <= frame.h - 8);
+  assert.ok(near.w < 200 && near.h < 200);
+  const at = signAt(spot('plant', 40, { x: 4, y: 70, r: 20 }), frame);
+  assert.ok(at.x >= 10 && at.y >= frame.top + 10);
+});
+
+test('only a few are live, and one that was live is kept over a larger new one', () => {
+  const has = () => true;
+  const big = ['a', 'b', 'c'].map((id, i) => spot(id, short * NEAR.live + 30 - i));
+  const first = marks(has, big, frame, new Set());
+  assert.equal(first.live.length, 2);
+  assert.deepEqual(ids(first.live), ['a', 'b']);
+  assert.deepEqual(ids(first.signs), ['c']);
+  const kept = marks(has, big, frame, new Set(['c']));
+  assert.deepEqual(ids(kept.live), ['a', 'c']);
+  assert.ok(!kept.live.some((l) => l.id === 'b'));
+});
+
+test('where a view comes from, in the words the browser already uses', () => {
+  assert.equal(offerFor('s|1', undefined), undefined);
+  const own = offerFor('s|1', 'record');
+  assert.equal(own?.source, 'browser');
+  assert.equal(own?.name, 'Record');
+  assert.equal(SOURCE[own!.source], "the browser's");
+  assert.equal(offerFor('s|1', 'beds', { name: 'Beds', from: 'space' })?.source, 'space');
+  assert.equal(SOURCE.space, "the space's");
+  assert.equal(offerFor('s|1', 'mine', { name: 'Mine', from: 'mine' })?.source, 'kind');
+  assert.equal(SOURCE.kind, "the kind's");
+  assert.equal(tidy('ported/coasys'), 'Coasys');
+  assert.equal(tidy('task-large'), 'Task large');
+  const world = {
+    viewOf: (id: string) => (id === 's|1' ? 'record' : id === 's|3' ? '“Beds” 1 (s 2)' : undefined),
+    card: (id: string) => (id === 's|2' || id === 's|1' ? 'plants-small' : undefined),
+    brings: { which: (_source: string, view: string) => (view.startsWith('“Beds”') ? { name: 'Beds', from: 'space' as const } : undefined) },
+  };
+  assert.equal(offerAt(world, 's|1')?.view, 'record');
+  assert.equal(offerAt(world, 's|1')?.card, false);
+  assert.equal(offerAt(world, 's|2')?.view, 'plants-small');
+  assert.equal(offerAt(world, 's|2')?.card, true);
+  assert.equal(offerAt(world, 's|2')?.name, 'Plants small');
+  assert.equal(offerAt(world, 's|3')?.source, 'space');
+  assert.equal(offerAt(world, 's|3')?.name, 'Beds');
+  assert.equal(offerAt(world, 's|9'), undefined);
+});

@@ -536,8 +536,16 @@ const beside = (): void => {
   horizon.look(shown === world);
   rail.look(level);
   hints.look(id === world.root, shown === world && (level || id === world.root) && !phone() && !at && !picked);
+  clearHints();
   if (!plane.moving && Date.now() > resting) plane.settle();
 };
+/** In a small window the tray is as wide as it: then the hints stand over it. */
+function clearHints(): void {
+  hints.el.style.bottom = '';
+  const [h, t] = [hints.el, tray!.el.querySelector('.kinds')!].map((e) => e.getBoundingClientRect());
+  if (h.width && t.width && h.right > t.x - 6 && h.bottom > t.y) hints.el.style.bottom = `${innerHeight - t.y + 4}px`;
+}
+addEventListener('resize', () => clearHints());
 /** The first time somebody comes into a place: one line that says what it is for. */
 const hello = el('div', 'hello');
 hello.hidden = true;

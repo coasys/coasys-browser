@@ -15,11 +15,12 @@ import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
 import { may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
-import { type ActionMeta, AIR, CALLS, FIND, SPEECH, CARRIES, DNA, type FieldMeta, NODE, NOUNS, type NounMeta, PEOPLE, RENAME, SELF, SHARE, STEP, WRITE } from './description';
+import { type ActionMeta, AIR, CALLS, FIND, SPEECH, CARRIES, DNA, type FieldMeta, NODE, NOUNS, type NounMeta, PASSES, PEOPLE, RENAME, SELF, SHARE, STEP, WRITE } from './description';
 import { DEEDS, EVENTS, heard, type Own, READS } from './own';
 import type { Finder, Step } from '../ad4m/found';
 import type { Agents } from '../agent/port';
 import { sayName } from '../ad4m/dna';
+import { type Passing, shut } from './passes';
 import { Rpc, type RpcError } from './rpc';
 import { sessions } from './sessions';
 
@@ -192,6 +193,8 @@ export class NodeSource implements PageSource {
       const can = (name: string) => Boolean(MAP.methods[name]) && may(name, MAP.methods[name], this.caller, uuid).open;
       if (!can(CALLS)) return [];
       const have = await Promise.all(Object.entries(CARRIES).map(async ([by, read]) => (can(read) && (await this.rpc.call(read, { uuid }).catch(() => false)) === true ? by : '')));
+      // Everybody is at this node, and it can not pass their call on: they go from person to person.
+      if (have.includes('relay') && (await this.rpc.call(PASSES, {}).then((s) => shut(s as Passing, this.rpc.url), () => false))) have[have.indexOf('relay')] = 'shut';
       return have.filter(Boolean);
     },
     renames: (uuid) => Boolean(MAP.methods[RENAME]) && may(RENAME, MAP.methods[RENAME], this.caller, uuid).open,

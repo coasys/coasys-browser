@@ -59,6 +59,7 @@ export async function joinMedia(at: { url: string; token: string }, uuid: string
         const lines = session.peerStates();
         return session.participants.map((p) => ({ id: p.participantId, who: p.agentDid, stream: p.stream, says: says.get(p.participantId), up: relay || lines.get(p.participantId) === 'connected' }));
       },
+      unheard: () => (relay ? session.participants.filter((p) => { const now = says.get(p.participantId); return (!now || !now.muted || now.camera || now.screen) && !p.stream.getTracks().some((t) => t.readyState === 'live' && !t.muted); }).map((p) => p.agentDid) : []),
       send: async (kind, track) => {
         failed = undefined;
         await session.replaceTrack(kind, track);

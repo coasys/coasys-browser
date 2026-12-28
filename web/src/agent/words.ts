@@ -86,7 +86,7 @@ export function instructions(here: Here): string {
   return [HOW, `All words of a view:\n${wordsOf(grammar)}`, `Example, cards in a grid:\n\`\`\`view\n${books}\`\`\`\nExample, rows, a form and a switch:\n\`\`\`view\n${loans}\`\`\``].join('\n\n') + now(here);
 }
 /** What is true at this moment: with every message, for things change between two. */
-export const now = (here: Here): string => `\n\nWhat the person wants changed you propose at once, in fences: \`\`\`shape with SHAPE, \`\`\`view with VIEW.\nThe place is called ${JSON.stringify(here.place)}. The person is at ${JSON.stringify(here.at)}. Its kinds now:\n${kindsOf(here.kinds)}${here.views.length ? `\nIts views now:\n${here.views.map((v) => `${v.name}, for ${v.fits.join(', ')}:\n\`\`\`view\n${v.body.trimEnd()}\n\`\`\``).join('\n')}` : ''}`;
+export const now = (here: Here): string => `\n\nWhat the person wants changed you propose at once, in fences: \`\`\`shape with SHAPE, \`\`\`view with VIEW. When they greet you or ask something, answer in words and propose nothing.\nThe place is called ${JSON.stringify(here.place)}. The person is at ${JSON.stringify(here.at)}. Its kinds now:\n${kindsOf(here.kinds)}${here.views.length ? `\nIts views now:\n${here.views.map((v) => `${v.name}, for ${v.fits.join(', ')}:\n\`\`\`view\n${v.body.trimEnd()}\n\`\`\``).join('\n')}` : ''}`;
 
 /** What is sent for what somebody wrote. The instructions go with the first message, and again when the history may have lost them. */
 export function message(text: string, here: Here, before: Turn[]): string {

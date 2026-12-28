@@ -763,6 +763,8 @@ export class Levels {
     const icon = this.iconOf(source, of);
     const hangs = t[0] === 'GROUP' ? hangsOf(t).size : 0;
     const total = t[0] === 'GROUP' ? Math.max(0, Number(part(t, 'COUNT')?.[1] ?? NaN) - hangs) : NaN;
+    const over = Number(part(t, 'CALLS')?.[1] ?? 0);
+    if (over && (!total || this.mine(source, '').few)) return { icon, name: `Calls · ${over}`, line: '' };
     if (t[0] === 'GROUP') return { icon, ...(this.pageOf(t) ? { line: `of ${total}` } : {}), ...(this.pageOf(t) ? {} : { line: waiting(t) ?? (Number.isNaN(total) ? '' : total ? `${total} ${total === 1 ? 'thing' : 'things'}` : hangs ? `${hangs} in calls` : 'Empty') }) };
     if (t[0] !== 'RECORD') return {};
     const by = textOf(t, 'BY');
@@ -922,6 +924,8 @@ export class Levels {
       const few = this.few(id, source, t);
       if (few === null) return [];
       for (const g of t[3]) if (g[0] === 'GROUP' && !few?.kinds.includes(textOf(g, 'NAME') ?? '')) ids.push(to(textOf(g, 'NAME') ?? ''));
+      // The calls that are over: one quiet circle, and no card each.
+      if (few) for (const g of t[3]) if (Number(part(g, 'CALLS')?.[1] ?? 0)) ids.push(to(textOf(g, 'NAME') ?? ''));
       if (few) return this.stand(id, source, address, t, ids, few.records);
     }
     return this.stand(id, source, address, t, [...new Set(ids)], []);
@@ -1266,7 +1270,9 @@ export class Levels {
     const more = (i: string) => split(i).from > 0;
     const field = (i: string) => split(i).field !== undefined || split(i).make !== undefined;
     const form = (i: string): Item['form'] => (more(i) ? 'disc' : field(i) || this.tree(i)?.[0] === 'RECORD' ? 'card' : 'disc');
-    const bare = ids.map((i, n): Item => ({ id: i, form: form(i), ...(more(i) ? { size: 0.6 } : {}), key: more(i) ? '9' : t[0] === 'RECORD' ? `0 ${String(n).padStart(4, '0')}` : `0 ${split(i).address}` }));
+    // The calls that are over take little room: no card gets smaller for them.
+    const quiet = new Set(records.length ? t[3].filter((g) => Number(part(g, 'CALLS')?.[1] ?? 0)).map((g) => to(textOf(g, 'NAME') ?? '')) : []);
+    const bare = ids.map((i, n): Item => ({ id: i, form: form(i), ...(more(i) ? { size: 0.6 } : quiet.has(i) ? { size: 0.45 } : {}), key: more(i) ? '9' : t[0] === 'RECORD' ? `0 ${String(n).padStart(4, '0')}` : `0 ${split(i).address}` }));
     if (t[0] === 'RECORD') return this.sheetOf(id, bare, pins, { lines, kids, why, waits: waits.size, items, pins });
     const all = [...bare, ...items];
     const looking = this.path.includes(id);
@@ -1286,7 +1292,9 @@ export class Levels {
     if (still && !was) for (let step = last.step + 1; out.folded.length && step <= SMALLEST; step++) out = arrange(all, { ...told, was: still, same: true, step });
     if (was && was.key !== key) (was.key = key), (was.step = out.step), was.at.clear();
     // A group that came has no other way in: for that one all of it is smaller, where it stands, and only then laid again.
-    if (still && was) for (let step = last!.step + 1; out.folded.some((i) => ids.includes(i)) && step <= SMALLEST + 2; step++) (out = arrange(all, { ...told, was: still, same: true, step })), (was.step = step);
+    // So for what was kept in a call: it is seen, and nobody goes elsewhere for it.
+    const must = (i: string): boolean => ids.includes(i) || !address && this.actionsOf(i).some((a) => a.name === 'only');
+    if (still && was) for (let step = last!.step + 1; out.folded.some(must) && step <= SMALLEST + 2; step++) (out = arrange(all, { ...told, was: still, same: true, step })), (was.step = step);
     if (was && out.folded.some((i) => ids.includes(i))) out = arrange(all, told), (was.step = out.step), (this.gliding = true);
     const here = new Set(out.links.map((l) => l.child));
     for (const [p, k] of kids) {
@@ -1738,9 +1746,14 @@ export class Levels {
     void this.port.answerTo(source, this.port.send(source, address, keep ? 'keep' : 'skip', {})).then((how) => { if (how && how.state !== 'done') this.trouble?.(`${keep ? 'Keep' : 'Skip'}: ${how.text}`); else if (keep) this.onKept?.(id); });
   }
   trouble?: (why: string) => void;
-  /** Something found in a call was kept: it stays there, until somebody puts it on the place. */
+  /** Something found in a call was kept: it stands on the place too, and can be taken back into the call. */
   onKept?: (id: string) => void;
-  /** Whether it is only in its call: not on the place, where nobody put it yet. */
+  /** Not on the place: it is in its call alone. */
+  onlyInCall(id: string): void {
+    const { source, address } = split(id);
+    void this.port.answerTo(source, this.port.send(source, address, 'only', {})).then((how) => { if (how && how.state !== 'done') this.trouble?.(`Only in the call: ${how.text}`); });
+  }
+  /** Whether it was taken back into its call. */
   inCallOnly(id: string): boolean {
     const { source, address } = split(id);
     const home = this.tree(`${source}|`);

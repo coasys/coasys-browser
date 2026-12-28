@@ -204,7 +204,7 @@ const called = new Calls(media, ears, () => {
   if (!plane.moving) plane.settle();
 }, (why) => (say(why), tell()), {
   setup: () => void plane.go([world.root, world.node]),
-  kept: () => say('Kept. They are in this call; pick one to put it on the place too.'),
+  kept: (ids) => say('Kept. They are on the place now, and in this call.', { label: 'Only in the call', run: () => { for (const i of ids) world.onlyInCall(i); } }),
   // The node says which of its things helps a call. Who may not change it is not sent there.
   relay: () => {
     const at = shown === world && world.node ? split(world.node).source : '';
@@ -437,7 +437,7 @@ const canvas = (): void => {
   requestAnimationFrame(() => fly.look(id, called.where?.id === at!.address ? at!.address : '', items, (a) => openAt(at!.source, a), frame));
 };
 world.trouble = (why) => say(why);
-world.onKept = (id) => say('Kept. It is in this call.', { label: 'Put on the place too', run: () => world.toPlace(id) });
+world.onKept = (id) => say('Kept. It is on the place now, and in this call.', { label: 'Only in the call', run: () => world.onlyInCall(id) });
 /** Somebody waits for an answer: said wherever one is, with the way there. */
 const urgent = el('div', 'urgent');
 urgent.setAttribute('role', 'status');

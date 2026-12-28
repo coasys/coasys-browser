@@ -201,7 +201,7 @@ await step('Nico moves a card', async () => {
   await nico.page.mouse.up();
   await wait(900);
   const to = await card(nico, PLANTS);
-  ok('it is where he let it go', Math.abs(to.x - (from.x - 260)) < 60 && Math.abs(to.y - (from.y - 160)) < 60, [from, to]);
+  ok('it is where he let it go', Math.abs(to.x - Math.max(from.x - 260, 212)) < 60 && Math.abs(to.y - (from.y - 160)) < 60, [from, to]);
   const t = Date.now();
   const moved = await until(async () => { const n = await spot(josh, PLANTS); return n && Math.hypot(n.x - was.x, n.y - was.y) > 40; }, 25_000);
   ok('and it moved at Josh too', moved, [was, await spot(josh, PLANTS)]);
@@ -270,25 +270,33 @@ await step('The transcript', async () => {
   console.log(`     ${JSON.stringify((await lines(josh)).slice(-4))}`);
   return `(waited ${ready} s for the models; both voices after ${((Date.now() - t) / 1000).toFixed(1)} s)`;
 });
-const judged = (p) => p.page.evaluate(() => [...document.querySelectorAll('[data-judge=keep]')].filter((b) => b.getBoundingClientRect().width > 4).length);
+/** Where the Keep buttons are that a person sees and can press: nothing lies over them. */
+const keeps = (p) => p.page.evaluate(() => [...document.querySelectorAll('[data-judge=keep]')].map((b) => [b, b.getBoundingClientRect()]).filter(([b, q]) => q.width > 4 && document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2) === b).map(([, q]) => [q.x + q.width / 2, q.y + q.height / 2]));
+const judged = async (p) => (await keeps(p)).length;
+/** How many new ones the strip of the call speaks of: not all have room on the canvas. */
+const news = async (p) => Number(/(\d+) new/.exec(await text(p, '.call'))?.[1] ?? 0);
 await step('Nico switches the interpretation on', async () => {
   if (AI === 'no') return 'left out';
   await press(nico, '.call [data-do=find]');
   await wait(2500);
   await look('begins');
+  // Those of a call before are there at once and do not count.
+  await wait(2000);
+  const old = KEEP ? await news(nico) : 0;
+  if (old) console.log(`     ${old} from a call before`);
   const t = Date.now();
-  const some = await until(() => judged(nico), 480_000);
+  const some = await until(async () => (await news(nico)) > old, 480_000);
   await look('comes');
   ok('a suggestion comes', some, [await text(nico, '.call'), (await text(nico, '.stage')).slice(0, 400)]);
   return some ? `(the first suggestion after ${((Date.now() - t) / 1000).toFixed(0)} s)` : '';
 });
 await step('Nico keeps a suggestion', async () => {
   if (AI === 'no') return 'left out';
-  const before = await judged(nico);
-  if (!before) throw new Error('there is none to keep');
   await wait(1500);
-  const b = nico.page.locator('[data-judge=keep]').first();
-  await b.click();
+  const all = await keeps(nico);
+  const before = all.length;
+  if (!before) throw new Error('there is none to keep that can be seen and pressed');
+  await nico.page.mouse.click(...all[0]);
   ok('it is one less to be judged', await until(async () => (await judged(nico)) !== before, 20_000), [before, await judged(nico)]);
 });
 await step('Both leave the call', async () => {

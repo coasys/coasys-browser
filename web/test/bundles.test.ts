@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { outcome } from '../src/can';
-import { bringing, flowChange, meansOf, notABundle, ofBundle } from '../src/dna';
+import { bringing, flowChange, meansOf, shapeChange, type ShapeChange, notABundle, ofBundle } from '../src/dna';
+import { bundleDna } from '../src/ad4m/dna';
+import { shapeJson } from '../src/ad4m/kinds';
 import { MemorySpace } from '../src/memory';
 import { say } from '../src/trust';
+import { talkAt } from '../src/talk';
 import { node as n, part, textOf, type Tree } from '../src/tree';
 import { act, Executor, LOOK, settle } from './executor';
 import { tree } from './text';
@@ -166,4 +169,34 @@ test('AD4M: WE’s own kinds get no field that WE would take away, and a long se
 
 test('what stands for what in a place is read from what can be done there', () => {
   assert.deepEqual(meansOf(n('CAN', '', n('ACTION', null, n('NAME', 'call'), n('IS', 'x')), n('KNOWS', 'y'))), ['x', 'y']);
+});
+
+/** The field of each kind that is its name, as what is written into a space says it. */
+const named = (dna: { shapes: object[] }) => dna.shapes.map((s) => {
+  const it = s as { target_class: string; properties: { name: string; identity?: boolean }[] };
+  return `${it.target_class.replace(/^.*[/#]/, '')}:${it.properties.filter((p) => p.identity).map((p) => p.name).join(' ')}`;
+});
+
+test('every kind of every set says which field is its name, but what has none: a line, a loan and what is said', () => {
+  const all = [...bundles.values()].flatMap((b) => named(bundleDna(ofBundle(b, 'SHAPE'), [], () => undefined)));
+  assert.deepEqual(all.sort(), ['Answer:text', 'Book:title', 'Call:', 'Connection:', 'Decision:title', 'Event:title', 'Item:name', 'Loan:', 'Message:', 'Note:text', 'Option:title', 'Question:question', 'Quote:text', 'StateOfAffair:title', 'Task:title', 'Topic:name']);
+});
+
+test('a kind made by hand says it too: the field the page calls a thing by, else its first text, and never a choice', () => {
+  const made = (...fields: Tree[]) => {
+    const change = shapeChange(n('SHAPE', null, n('NAME', 'Plant'), ...fields), new Map());
+    assert.equal(typeof change, 'object');
+    return named({ shapes: [shapeJson(change as ShapeChange, 'here')] })[0];
+  };
+  const f = (name: string, type: string, ...more: Tree[]) => n('PROPERTY', null, n('NAME', name), n('TYPE', type), ...more);
+  assert.equal(made(f('colour', 'string'), f('name', 'string')), 'Plant:name');
+  assert.equal(made(f('height', 'number'), f('sentence', 'string'), f('colour', 'string')), 'Plant:sentence');
+  assert.equal(made(f('status', 'string', n('ONE_OF', null, n('VALUE', 'new'))), f('what', 'string')), 'Plant:what');
+  assert.equal(made(f('height', 'number')), 'Plant:');
+});
+
+test('a note hangs on anything and is nothing that is said: it does not become the chat of a place', () => {
+  const s = place();
+  s.act(deed('bring', bundles.get('notes')!));
+  assert.equal(talkAt(s.open(''), []).lines.length, 0);
 });

@@ -12,6 +12,9 @@ import { part, type Tree } from './tree';
 export interface Line { action: Offered; text: Param }
 export interface Talk { lines: Line[]; /** Why there is a talk here, or why not, in words. */ why: string }
 
+/** A shape says this of a text that is kept and not said to anybody: by its form alone it would be a line of a talk. */
+export const UNSAID = 'https://coasys.org/sdna/talk#UnsaidShape';
+
 const isText = (p: Param): boolean => p.type === 'string' && !p.options.length && !p.many && !p.secret;
 
 export function talkAt(node: Tree | null, interfaces: string[]): Talk {
@@ -21,6 +24,7 @@ export function talkAt(node: Tree | null, interfaces: string[]): Talk {
   if (!adds.length) return { lines: [], why: 'nothing here can have something added to it' };
   const known = can[3].filter((k) => k[0] === 'KNOWS').map((k) => String(k[1])).filter((k) => interfaces.includes(k));
   const line = (action: Offered): Line | undefined => {
+    if (action.is.includes(UNSAID)) return undefined;
     const texts = action.params.filter(isText);
     // Its own relation to this place. What a list of this node takes stands by itself: a person is no line.
     if (!known.length) return !action.field && texts.length === 1 && action.params.length === 1 ? { action, text: texts[0] } : undefined;

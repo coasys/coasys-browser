@@ -306,7 +306,8 @@ const bar = mountView(top, 'bar', 'circle', '', '', {
   'zoom.forward': () => void visit(at + 1),
   'zoom.call': () => void calls.press(world.at(plane.current)),
   'zoom.dna': () => word(world.wordOf(plane.current)),
-  'zoom.node': () => void (plane.current === world.node ? plane.out() : plane.go([world.root, world.node])),
+  // Pressed while its page is on its way, as after a start of the node, one stays: only a page that is there is left.
+  'zoom.node': () => void (plane.current !== world.node ? plane.go([world.root, world.node]) : document.querySelector('.frame.current .sheet') && plane.out()),
   'zoom.about': () => open(docked(plane.current) === 'about' ? '' : 'about'),
   'zoom.talk': () => open(docked(plane.current) === 'talk' ? '' : 'talk'),
   'zoom.me': () => mine.open(),

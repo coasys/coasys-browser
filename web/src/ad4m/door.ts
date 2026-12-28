@@ -134,8 +134,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   };
   const join = async (url: string, token: string) => {
     const back = Boolean(host) && spaces?.url === url;
-    if (back) again();
-    else if (spaces) await leave();
+    if (!back && spaces) await leave();
     let listed = () => {};
     const list = new Promise<void>((ok) => (listed = ok));
     let ready = false;
@@ -143,6 +142,11 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     const q = new URLSearchParams(location.search);
     const itself = sourceOf(url, NODE);
     const beside = await NodeSource.open(url, token, () => pokeAll(itself), { all: q.get('node') === 'all', closed: q.has('closed'), load: host?.load, chooser: host?.chooser }).catch((e) => (console.warn('node', e), undefined));
+    // The new one is there before the old one goes: its page stays while this is on its way.
+    if (back) {
+      again();
+      if ((node = beside)) addPort(itself, node);
+    }
     const here = () => use(spaces, node ? [itself] : [], node && `${itself}|${SPACES}`, node && !unknown(node.caller) ? node.rpc : undefined);
     const now = await Ad4mSpaces.open(url, token, () => {
       listed();
@@ -151,11 +155,12 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       void here();
     }, beside?.records).catch((e) => {
       beside?.close();
+      if (back && node) dropPort(itself), (node = undefined);
       throw e;
     });
     node = beside;
     if (node) {
-      addPort(itself, node);
+      if (!back) addPort(itself, node);
       node.onRights = () => (show(), now.rights());
     }
     ready = true;

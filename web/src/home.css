@@ -36,8 +36,8 @@
 .pill.chip { position: absolute; height: calc(32px * var(--land)); border: 1px solid var(--line); font-size: calc(12.5px * var(--land)); color: var(--dim); }
 .pill.chip::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--we-role-accent-text); }
 .pill.chip.host::before { background: none; border: 1.5px solid var(--dim); }
-.land-words .making { position: absolute; display: flex; align-items: center; gap: 10px; max-width: min(420px, calc(100vw - 24px)); padding: 7px 8px 7px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; pointer-events: auto; }
-.land-words .making.no { border-color: var(--we-role-danger); }
+/* Why a place did not come. */
+.land-words .refused { position: absolute; display: flex; align-items: center; gap: 10px; max-width: min(420px, calc(100vw - 24px)); padding: 7px 8px 7px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--we-role-danger); font-size: 13px; pointer-events: auto; }
 .land-words .none { position: absolute; left: 50%; translate: -50% 0; width: min(560px, calc(100% - 40px)); display: grid; justify-items: center; gap: 8px; text-align: center; }
 .land-words .none h2 { margin: 0; font-weight: 400; font-size: calc(28px * var(--land)); line-height: 1.15; letter-spacing: -0.01em; }
 .land-words .none p { margin: 0; max-width: 46ch; color: var(--dim); font-size: calc(14px * var(--land)); }
@@ -111,6 +111,14 @@
 .land-card .bt { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .land-tag { position: fixed; z-index: 60; translate: -50% -100%; padding: 5px 11px; border-radius: 99px; background: var(--we-role-text); color: var(--we-role-ground); font-weight: 700; font-size: 12.5px; white-space: nowrap; pointer-events: none; }
 .edit.land-ask { position: fixed; z-index: 45; top: auto; translate: none; }
+
+/* What a new place can begin with. */
+.kits { display: grid; gap: 4px; margin: 0 -8px -6px; }
+.edit .kits .kit { display: grid; grid-template-columns: 24px 1fr; gap: 1px 8px; align-items: center; height: auto; padding: 8px 10px; border: 0; border-radius: 10px; background: none; text-align: left; white-space: normal; }
+.edit .kits .kit:hover { background: var(--we-role-surface-raised); }
+.kit we-icon { font-size: 20px; color: var(--we-role-accent-text); }
+.kit b { font-size: 14px; }
+.kit span { grid-column: 2; font-size: 12px; font-weight: 400; color: var(--dim); }
 
 /* ---- the question ---- */
 .land-question { margin: auto; }

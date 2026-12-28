@@ -47,7 +47,16 @@ export class Tiles {
       video.autoplay = video.playsInline = true;
       video.muted = Boolean(t.own);
       face.className = 'face';
-      el.append(video, face, name);
+      // A screen somebody shares can be read only when it is big.
+      const big = document.createElement('button');
+      big.type = 'button';
+      big.className = 'big';
+      big.title = 'Full screen';
+      big.setAttribute('aria-label', 'Full screen');
+      big.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+      big.onclick = () => void (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen()).catch(() => {});
+      el.ondblclick = () => big.click();
+      el.append(video, face, name, big);
       this.el.append(el);
       this.shown.set(t.id, (s = { el, video, face, name, heard: 0 }));
     }
@@ -55,7 +64,8 @@ export class Tiles {
     if (s.video.srcObject !== (t.stream ?? null)) s.video.srcObject = t.stream ?? null;
     const track = t.stream?.getVideoTracks().find((v) => v.readyState === 'live');
     // Somebody whose program says nothing about it is taken by what comes.
-    const seen = Boolean(track) && (t.says ? t.says.camera || t.says.screen : !track!.muted);
+    // Without a line there is nothing to see: a face, and no black picture.
+    const seen = !t.waiting && Boolean(track) && (t.says ? t.says.camera || t.says.screen : !track!.muted);
     const { el, face, name } = s;
     el.dataset.did = t.did;
     el.title = t.did;

@@ -16,6 +16,11 @@ export const START: Start[] = [
 export const PRESENCE = { 'modules.live.setWhere': () => null, 'modules.feed.watchFeed': () => null };
 /** Spaces with a DNA of their own. All there is of them is a tree. */
 export const HELD = ['notes', 'hall', 'shelf'];
+/**
+ * What a new space can begin with: the shapes and flows of these, without a record of theirs. `share`: it is for several
+ * from the start. `kinds`: what is in one that is not a tree of ours.
+ */
+export const BEGINNINGS: { from: string; label: string; icon: string; share?: boolean; kinds?: string[] }[] = [{ from: 'notes', label: 'Notes', icon: 'note' }, { from: 'hall', label: 'Working group', icon: 'users-three', share: true }, { from: 'shelf', label: 'Library', icon: 'book-open' }, { from: 'coasys', label: 'Coasys', icon: 'circles-three', share: true, kinds: ['topics', 'collections', 'texts', 'tasks', 'events', 'links between them'] }];
 /** A node to look at while none is connected. */
 export const EXAMPLE = 'node';
 export const SOURCES = ['coasys', 'tool-library', 'field-guide', 'circle', ...HELD];

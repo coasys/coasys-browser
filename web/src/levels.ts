@@ -54,6 +54,8 @@ export interface Setting {
   /** Where what is only for me is kept. Without it, it is for as long as the page is there. */
   store?: Pick<Storage, 'getItem' | 'setItem'>;
 }
+/** Something a new space can begin with. `make` ends when it is there. */
+export interface Beginning { key: string; label: string; whatFor: string; hue: number; icon: string; /** Others can be invited from the start. */ share?: boolean; name: string; make(name: string): Promise<void> }
 /** So many things at once, when nothing is said. */
 export const PAGE = 18;
 const KEEP = 'arrange:';
@@ -87,7 +89,7 @@ export interface About { name: string; kind: string; whatFor: string; fields: { 
 /** How a core kind looks. There are no other kinds, and nothing else decides it. */
 const LOOKS: Record<string, string> = { PERSPECTIVE: 'closed', NEIGHBOURHOOD: 'ring', GROUP: 'soft', RECORD: 'card', EXPRESSION: 'card', LANGUAGE: 'card' };
 /** Kinds of action that have a place of their own, and are not on the rim. */
-const PLACED = ['create', 'edit', 'add', 'put', 'take', 'place', 'be', 'leave'];
+const PLACED = ['create', 'edit', 'add', 'put', 'take', 'place', 'be', 'leave', 'judge', 'find'];
 
 // ---- the id of a level: `source|address`, a page of a group as `source|address@from`, a field as `source|address/.name`, an empty circle as `source|address/+action`, a word of what a place is as `source|address/?word` ----
 
@@ -155,6 +157,8 @@ export class Levels {
   onRefused?: (id: string, values: Record<string, unknown>, params: Param[]) => void;
   /** A level is not there any more, by the hand of who is in it. */
   onGone?: (id: string) => void;
+  /** What a new space can begin with, beside an empty one: set by who can make such a thing. */
+  beginnings: Beginning[] = [];
   press?: (path: string[]) => boolean;
   /** The data of a source changed: labels and children may be others. */
   onChange?: () => void;
@@ -357,6 +361,20 @@ export class Levels {
     const note = [...this.sent].filter(([k, s]) => k.startsWith(`${id}/!make `) && s.refused).map(([, s]) => s.refused).join(' · ');
     return { note, make, say: make.length ? '' : may ? 'Nothing new can be made here' : 'You can only read here' };
   }
+  private beginning(b: Beginning, spot?: LandSpot): Ask {
+    const at = `${this.root}/!make new ${b.key}`;
+    const params: Param[] = [{ name: 'name', label: 'Name', type: 'string', required: true, many: false, secret: false, hint: b.whatFor, of: '', anchor: '', options: [] }];
+    return {
+      id: at, title: b.label, params, now: { name: b.name }, makes: true, picks: () => undefined,
+      send: (values) => {
+        this.wanted = { side: b.share ? 'out' : 'mine', spot, until: Date.now() + 180_000 };
+        const sent: { refused?: string } = {};
+        this.sent.set(at, sent);
+        void b.make(String(values.name)).then(() => this.sent.delete(at), (e: { message?: string }) => { sent.refused = e.message ?? String(e); }).then(this.changed);
+        return undefined;
+      },
+    };
+  }
   /** Whether there is a tray at a level, also before anything of it was asked: the camera has to know it on the way there. */
   hasTray(id: string): boolean {
     const { source, field, make, word } = split(id);
@@ -380,7 +398,7 @@ export class Levels {
     const value = (f: { name: string }) => { const t = seen(f); return !t ? '' : t[0] === 'GROUP' ? t[3].filter((r) => r[0] === 'REF').map((r) => this.nameOf(at.source, String(r[1]))).join(', ') : t[2] ? this.nameOf(at.source, String(t[1])) : plainly(shown(t)); };
     return {
       name: at.name, kind: CORE[d.kind]?.name ?? d.kind, whatFor: d.whatFor, missing: d.missing, guessed: d.guessed,
-      fields: own.map((f) => { const it = `${id}/.${coded(f.name)}`; return { id: it, name: f.name, type: f.type, section: f.section, label: f.label, value: f.type === 'boolean' && value(f) ? (value(f) === 'true' ? 'yes' : 'no') : f.type === 'lines' ? '' : f.type === 'json' ? flat(value(f)) : value(f), whatFor: f.whatFor, restart: f.restart, secret: f.secret, write: Boolean(this.edits(id, f.name)), note: this.noted(it)?.kind ?? '' }; }),
+      fields: own.map((f) => { const it = `${id}/.${coded(f.name)}`; return { id: it, name: f.name, type: f.type, section: f.section, label: f.label, value: f.type === 'boolean' && value(f) ? (value(f) === 'true' ? 'yes' : 'no') : f.type === 'lines' ? ''  : f.type === 'json' ? flat(value(f)) : f.options.find((o) => o.value === value(f))?.label ?? value(f), whatFor: f.whatFor, restart: f.restart, secret: f.secret, write: Boolean(this.edits(id, f.name)), note: this.noted(it)?.kind ?? '' }; }),
       kept: d.kept && { who: CORE[d.kept.by]?.name ?? d.kept.by, what: d.kept.what },
     };
   }
@@ -450,7 +468,7 @@ export class Levels {
   };
   private asking(id: string, source: string, address: string, action: Offered, params: Param[], now: Record<string, unknown> = {}, done?: (id: string) => void): Ask {
     return {
-      id, title: action.label, params, now, confirm: action.confirm, secret: params.some((p) => p.secret), picks: this.picks(source), makes: action.kind === 'create', copy: action.copy, hint: action.hint,
+      id, title: action.label, params, now, confirm: action.confirm, secret: params.some((p) => p.secret), picks: this.picks(source), makes: action.kind === 'create', does: !['edit', 'create'].includes(action.kind), copy: action.copy, hint: action.hint,
       send: (values) => {
         const answer = this.port.send(source, address, action.name, values);
         if (answer[0] !== 'RECEIPT') return refusalText(answer);
@@ -493,7 +511,7 @@ export class Levels {
   /** Everything that can be done with a thing or in a list, but writing its fields: for a page of it. */
   deeds(id: string): (Ask & { danger: boolean })[] {
     const { source, address } = split(id);
-    return this.actionsOf(id).filter((a) => !['edit', 'place', 'put', 'take'].includes(a.kind)).map((a) => ({ ...this.asking(`${id}/!${a.name}`, source, address, a, a.params), danger: a.kind === 'delete' || Boolean(a.confirm) }));
+    return this.actionsOf(id).filter((a) => !['edit', 'place', 'put', 'take'].includes(a.kind)).map((a) => ({ ...this.asking(`${id}/!${a.name}`, source, address, a, a.params, Object.fromEntries(a.params.filter((p) => p.now !== undefined).map((p) => [p.name, p.now]))), danger: a.kind === 'delete' || Boolean(a.confirm) }));
   }
   noteOf = (id: string): string => this.rimNote(id);
   /** What else is offered at the level one is in: on its rim, not as circles. */
@@ -504,6 +522,14 @@ export class Levels {
     const acts = this.actionsOf(id).filter((a) => !PLACED.includes(a.kind));
     const said = (a: Offered) => (a.needs > 1 ? `${a.label} · ${a.have} of ${a.needs}` : a.label);
     return acts.length ? { id, note: this.rimNote(id), acts: acts.map((a) => ({ ...this.asking(`${id}/!${a.name}`, source, address, a, a.params), title: said(a), danger: a.kind === 'delete' || Boolean(a.confirm) })) } : undefined;
+  }
+  /** Where somebody waits for an answer, in the node or beneath it: what to say, and which page has it. */
+  waits(): { say: string; source: string; name: string }[] {
+    return [...(this.beside.length ? [this.beside[0]] : []), ...(this.setting.beneath ?? [])].flatMap((source) => (this.about(source, '')?.inside ?? []).filter((i) => i.urgent).filter((i) => Number(part(this.port.open(source, i.name) ?? HEAD, 'COUNT')?.[1] ?? 0) > 0).map((i) => ({ say: i.urgent!, source, name: i.name })));
+  }
+  /** What was sent and is not answered yet, or was refused: a page that shows it draws again when that is another. */
+  get pending(): string {
+    return JSON.stringify([...this.sent]);
   }
   /** How it went with what was sent from a circle. */
   private noted(id: string): { kind: string; tone: string } | undefined {
@@ -716,12 +742,20 @@ export class Levels {
     if (t[0] !== 'RECORD') return {};
     const by = textOf(t, 'BY');
     const title = titleOf(t);
+    const suggested = part(t, 'SUGGESTED');
+    const said = Number(part(t, 'SAID')?.[1] ?? 0);
+    const change = suggested?.[3].filter((c) => c[0] === 'CHANGE').map((c) => `${words(textOf(c, 'NAME')!)} → ${plainly(textOf(c, 'TO') ?? '')}`).join(' · ');
+    // One nobody gave a name has the time for one.
+    const at = textOf(t, 'AT') ?? '';
+    const call = part(t, 'FOUND') && at && title.toLowerCase() === 'call' ? Math.max(0, ...t[3].filter((g) => g[0] === 'GROUP').map((g) => g[3].filter((r) => r[0] === 'REF' && String(r[1]).startsWith('did:')).length)) : 0;
     const isTitle = (f: Tree) => typeof f[1] === 'string' && clip(f[1], 120) === title;
     // The next text of it, for a card with room.
     const body = t[3].find((f) => !ABOUT.includes(f[0]) && !['DID', 'kind'].includes(f[0]) && typeof f[1] === 'string' && !f[2] && !isTitle(f) && !/^\d{4}-\d\d-\d\dT|^\w+:/.test(f[1]));
     return {
-      icon, word: about?.label ?? words(of), state: (part(t, 'RUN') && textOf(part(t, 'RUN')!, 'STATE')) ?? undefined, body: body && clip(plainly(shown(body)), 160),
+      icon, word: about?.label ?? words(of), state: (part(t, 'RUN') ? textOf(part(t, 'RUN')!, 'STATE') : suggested ? undefined : about?.flows[0]?.states[0]?.name) ?? undefined, body: change ? clip(`Change: ${change}`, 160) : body && clip(plainly(shown(body)), 160),
+      ...(suggested ? { suggested: true } : {}), ...(said ? { talk: `said in ${said} line${said === 1 ? '' : 's'}` } : {}),
       ...(by ? { by: { name: this.person(source, by), hue: hueOf(by), picture: this.picture(source, by) } } : {}), when: part(t, 'AT') ? this.day(textOf(t, 'AT')!) : undefined,
+      ...(call ? { name: `Call, ${this.day(at)} ${new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`, word: 'Call', when: undefined, body: `${call} ${call === 1 ? 'person' : 'people'}` } : {}),
     };
   }
   private pageOf = (t: Tree): boolean => Number(part(t, 'FROM')?.[1] ?? 0) > 0;
@@ -834,13 +868,18 @@ export class Levels {
       if (from + room < Number(part(t, 'COUNT')?.[1] ?? 0)) ids.push(`${to(address)}@${from + room}`);
       const records = t[3].filter((r) => r[0] === 'RECORD').map((r) => String(r[1]));
       return this.stand(id, source, address, t, ids, from ? records : [...records, ...this.over(source, address, t, records)]);
+    } else if (t[0] === 'RECORD' && part(t, 'FOUND')) {
+      // A call is a canvas: it begins empty, and what is found in what is said comes onto it.
+      const found = this.port.open(source, String(part(t, 'FOUND')![1]));
+      const items = (found?.[3] ?? []).filter((r) => r[0] === 'REF').map((r) => String(r[1])).filter((a) => { const r = this.port.open(source, a); return r?.[0] === 'RECORD' && !part(r, 'PENDING'); });
+      return this.stand(id, source, address, ['GROUP', null, false, t[3].filter((c) => c[0] === 'PLACES')], [], items);
     } else if (t[0] === 'RECORD') {
       for (const f of t[3]) {
         if (f[0] === 'GROUP') for (const r of f[3]) r[0] === 'REF' && ids.length < 30 && ids.push(to(String(r[1])));
         else if (f[2] && !['CAN', 'HERE'].includes(f[0])) ids.push(to(String(f[1])));
         // Who wrote it is a circle one can go into, where the source knows people.
         else if (f[0] === 'BY' && this.port.open(source, String(f[1]))?.[0] === 'RECORD') ids.push(to(String(f[1])));
-        else if (shown(f) && !['OF', 'NAME', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'RUN', 'PLACES', 'PROOF', 'PICTURE', 'ALIKE'].includes(f[0])) ids.push(`${to(address)}/.${coded(f[0])}`);
+        else if (shown(f) && !['OF', 'NAME', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'RUN', 'PLACES', 'PROOF', 'PICTURE', 'ALIKE', 'SUGGESTED', 'SAID', 'FOUND'].includes(f[0])) ids.push(`${to(address)}/.${coded(f[0])}`);
       }
       const acts = this.actionsOf(id);
       const params = acts.filter((a) => a.kind === 'edit').flatMap((a) => a.params);
@@ -1032,12 +1071,12 @@ export class Levels {
     return a && this.asking(`${id}/!${kind}`, group.source, address, a, a.params, {}, done);
   }
   /** The ways to have one more place, as the node offers them, and on which side of the line each stands. */
-  makes(): { name: string; label: string; side: LandSide; link: boolean; ask(spot?: LandSpot): Ask }[] {
+  makes(): { name: string; label: string; side: LandSide; link: boolean; /** What it can begin with, beside nothing. */ kits: { key: string; label: string; icon: string; whatFor: string; ask(spot?: LandSpot): Ask }[]; ask(spot?: LandSpot): Ask }[] {
     if (!this.origin) return [];
     const { source, address } = split(this.origin);
     return this.actionsOf(this.origin).filter((a) => a.kind === 'create').map((a) => {
       const side: LandSide = a.of === 'NEIGHBOURHOOD' ? 'out' : 'mine';
-      return { name: a.name, label: a.label, side, link: a.params.some((p) => p.name === 'url'), ask: (spot) => {
+      return { name: a.name, label: a.label, side, link: a.params.some((p) => p.name === 'url'), kits: a.params.some((p) => p.name === 'url') ? [] : this.beginnings.filter((b) => Boolean(b.share) === (side === 'out')).map((b) => ({ key: b.key, label: b.label, icon: b.icon, whatFor: b.whatFor, ask: (at?: LandSpot) => this.beginning(b, at) })), ask: (spot) => {
         const it = this.asking(`${this.root}/!make ${a.name}`, source, address, a, this.needed(a.params));
         return { ...it, send: (values) => { const no = it.send(values); if (!no) this.wanted = { side, spot, until: Date.now() + 120_000 }; return no; } };
       } };
@@ -1304,6 +1343,9 @@ export class Levels {
 
   /** Bigger by a few steps, and why. A number that is not known makes nothing bigger. */
   private sizeOf(source: string, address: string, said: Arrange, inside: number | undefined, why: Map<string, string>, id: string): number {
+    // How much was said about it, where that is known: the number stands on the card.
+    const talk = part(this.port.open(source, address) ?? HEAD, 'SAID');
+    if (talk) return 1 + STEP * Math.max(0, stepOf(Number(talk[1])) - (Number(talk[1]) > 1 ? 0 : 1));
     if (!said.size) return 1;
     if (said.size === 'count') {
       if (inside) why.set(id, `${inside} inside`);
@@ -1621,6 +1663,12 @@ export class Levels {
     return !this.narrow && id !== EXAMPLES && !field && !make && word === undefined && !from && !this.asleep(source) && this.modeOf(id) === 'data' && this.tree(id)?.[0] === 'GROUP';
   }
   /** What a space that somebody has been in says about a person: a name and a picture. */
+  /** Yes or no to a suggestion. */
+  judge(id: string, keep: boolean): void {
+    const { source, address } = split(id);
+    void this.port.answerTo(source, this.port.send(source, address, keep ? 'keep' : 'skip', {})).then((how) => { if (how && how.state !== 'done') this.trouble?.(`${keep ? 'Keep' : 'Skip'}: ${how.text}`); });
+  }
+  trouble?: (why: string) => void;
   known(did: string): { name?: string; picture?: string } | undefined {
     for (const source of [...this.entered, ...this.setting.sources]) {
       const t = this.port.open(source, did);

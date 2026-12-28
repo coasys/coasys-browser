@@ -1,0 +1,55 @@
+# The AI on a computer, as a view the node could bring along: what runs here, how large it is, how far a download is.
+VIEW
+  FORMAT 1
+  NAME "AI on this computer"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  FOR LocalAi
+  BODY
+    we:Column
+      PROP ( NAME gap, VALUE "500" )
+      we:Column
+        we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "This computer" )
+        we:text ( PROP ( NAME data-computer, VALUE true ), TEXT <thing/fields/computer> )
+      IF
+        TEST ( EXPR "thing.fields.state == 'downloading' || thing.fields.state == 'starting'" )
+        THEN
+          we:Column
+            PROP ( NAME gap, VALUE "200" )
+            we:text ( PROP ( NAME variant, VALUE "heading-sm" ), PROP ( NAME data-state, VALUE true ), TEXT ( EXPR "thing.fields.state == 'starting' ? 'It is here, and starts now' : `${thing.fields.percent} % downloaded`" ) )
+            we:progress-bar ( PROP ( NAME value, EXPR "double(thing.fields.percent)" ), PROP ( NAME max, VALUE 100 ), PROP ( NAME label, VALUE "Download" ) )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-step, VALUE true ), TEXT <thing/fields/step> )
+        ELSE
+          we:text ( PROP ( NAME variant, VALUE "heading-sm" ), PROP ( NAME data-state, VALUE true ), TEXT ( EXPR "thing.fields.state == 'running' ? 'It runs' : thing.fields.state == 'stopped' ? 'It is here, and does not run' : thing.fields.state == 'does not run' ? 'It does not run' : 'Nothing is set up yet'" ) )
+      IF
+        TEST ( EXPR "thing.fields.problem" )
+        THEN
+          we:text ( PROP ( NAME color, VALUE "danger-text" ), PROP ( NAME data-problem, VALUE true ), TEXT <thing/fields/problem> )
+      IF
+        TEST ( EXPR "thing.values.choices" )
+        THEN
+          we:Column
+            PROP ( NAME gap, VALUE "300" )
+            we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "For writing and answering, choose one" )
+            EACH
+              ITEMS <thing/values/choices>
+              AS choice
+              we:Column
+                we:text ( PROP ( NAME data-choice, VALUE true ), PROP ( NAME fontWeight, EXPR "choice.on ? 'semibold' : 'regular'" ), PROP ( NAME color, EXPR "choice.fits ? 'text' : 'text-faint'" ), TEXT ( EXPR "`${choice.name}, ${choice.size}${choice.on ? ' · in use' : ''}`" ) )
+                we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`${choice.why}. It needs ${choice.memory} of memory, licence ${choice.licence}`" ) )
+      we:Column
+        PROP ( NAME gap, VALUE "300" )
+        we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "thing.values.choices ? 'And beside it' : 'What fits here'" ) )
+        EACH
+          ITEMS <thing/values/models>
+          AS model
+          we:Column
+            we:text ( PROP ( NAME data-model, VALUE true ), TEXT ( EXPR "`For ${model.what}: ${model.name}`" ) )
+            we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`${model.here ? 'here already' : `${model.size} to download`}, ${model.memory} of memory, licence ${model.licence}. It is ${model.why}.`" ) )
+      IF
+        TEST ( EXPR "thing.fields.download" )
+        THEN
+          we:text ( PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-download, VALUE true ), TEXT ( EXPR "`To download now: ${thing.fields.download}. While it runs it takes ${thing.fields.memory} of memory.`" ) )
+      IF
+        TEST ( EXPR "thing.fields.why" )
+        THEN
+          we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <thing/fields/why> )

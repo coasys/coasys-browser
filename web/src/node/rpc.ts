@@ -15,6 +15,8 @@ export class Rpc {
   private ready!: Promise<void>;
   private heard = new Set<(type: string, payload: Record<string, unknown>) => void>();
   private back = new Set<() => void>();
+  /** Told of every call and its answer, whoever makes it. */
+  asked?: (type: string, params: Record<string, unknown>, answer: Promise<unknown>) => void;
   private over = false;
   private tries = 0;
 
@@ -53,15 +55,39 @@ export class Rpc {
     };
   }
 
-  async call(type: string, params: Record<string, unknown> = {}): Promise<unknown> {
-    await this.ready;
+  call(type: string, params: Record<string, unknown> = {}): Promise<unknown> {
+    return this.begin(type, params).answer;
+  }
+  /** The same with the id it goes under, for who may want to stop it. */
+  begin(type: string, params: Record<string, unknown> = {}): { id: string; answer: Promise<unknown> } {
     const id = `n${++this.next}`;
+    const answer = this.ask(id, type, params);
+    this.asked?.(type, params, answer);
+    return { id, answer };
+  }
+  private async ask(id: string, type: string, params: Record<string, unknown>): Promise<unknown> {
+    await this.ready;
     this.sent[type] = (this.sent[type] ?? 0) + 1;
     return new Promise((ok, no) => {
       if (this.ws.readyState !== WebSocket.OPEN) return no({ code: 0, message: 'The connection is closed at the moment' });
       this.waiting.set(id, { ok, no });
       this.ws.send(JSON.stringify({ id, type, params }));
     });
+  }
+  /** What is not words goes by a request of its own. */
+  async post(path: string, body: ArrayBuffer, headers: Record<string, string>): Promise<void> {
+    const r = await fetch(`${this.url}${path}`, { method: 'POST', body, headers: { 'Content-Type': 'application/octet-stream', ...headers, ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}) } });
+    if (r.ok) return;
+    const text = await r.text().catch(() => '');
+    let said = text;
+    try { said = String((JSON.parse(text) as { error?: unknown }).error ?? text); } catch { /* not in that form */ }
+    throw { code: r.status, message: said.replace(/^All streams failed: [\w-]+: /, '').slice(0, 200) || `the node answered ${r.status}` } satisfies RpcError;
+  }
+  /** A page of the node that is text and no message. */
+  async text(path: string): Promise<string> {
+    const r = await fetch(this.url + path, { headers: this.token ? { Authorization: `Bearer ${this.token}` } : {} });
+    if (!r.ok) throw { code: r.status, message: await r.text() } satisfies RpcError;
+    return r.text();
   }
   on(heard: (type: string, payload: Record<string, unknown>) => void): void {
     this.heard.add(heard);

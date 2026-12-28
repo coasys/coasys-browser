@@ -10,6 +10,8 @@ export interface PageSource {
   act(action: Tree): Tree;
   /** What changed since a number: `[next, [address, tree] or [address, null, shape]]`. A `LAST` as the tree is the answer to a ticket. */
   changes(since: number): [number, Change[]];
+  /** Who is around changes many times a second, and no page is laid out for it: whoever draws it is told here, and by nothing else. */
+  near?(look: () => void): () => void;
 }
 export type Change = [string, Tree] | [string, null, string];
 

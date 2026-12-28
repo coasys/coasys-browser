@@ -6,7 +6,8 @@ import { Ad4mClient, LinkQuery, Literal } from '@coasys/ad4m';
 
 import type { Flow, PropertyShape, Shape } from '../shapes';
 
-import { pictureFrom, type Profile, profileFrom } from './people';
+import { known } from './we';
+import { pictureFrom, type Profile, profileFrom, line, text } from './people';
 
 /** What the executor calls may be sent for reading. Anything else is stopped before it leaves the page. */
 const READS = new Set([
@@ -23,13 +24,17 @@ export const traffic = { sent: {} as Record<string, number>, stopped: [] as stri
 /** For the check: a write by the client itself, and a line that breaks. */
 export const trial = { write: undefined as undefined | (() => Promise<unknown>), cut: () => {} };
 
+/** The line as it is now. */
+interface Line { again?: () => void }
 /** A WebSocket that sends only messages of the given types. */
-function guarded(allowed: Set<string>, opened: () => void) {
+function guarded(allowed: Set<string>, opened: () => void, line: Line) {
   return class extends WebSocket {
     constructor(url: string) {
       super(url);
       this.addEventListener('open', opened);
       trial.cut = () => this.close();
+      // What the executor says when it had to drop events of this line: the client then holds nothing for sure, and reads again.
+      line.again = () => this.dispatchEvent(new MessageEvent('message', { data: '{"type":"query-subscription-update","lagged":true}' }));
     }
     override send(data: string): void {
       const { type, id } = JSON.parse(data) as { type: string; id?: string };
@@ -77,10 +82,18 @@ export interface Reader {
   profile(did: string, changed: (did: string) => void): Profile | null | undefined;
   /** A picture by its address, as a language this executor has gives it. */
   picture(at: string): Promise<string | undefined>;
+  /** Statements as they are, with their words read. */
+  links(uuid: string, q: { source?: string; predicate?: string; target?: string }): Promise<LinkSeen[]>;
+  /** What is there of the kinds of a space: how many statements, and how many of these the node could not check yet. Those it keeps to itself. */
+  kinds(uuid: string): Promise<{ all: number; unchecked: number }>;
+  /** What a shared space is called in its own data: nothing while that has not come, or when nobody wrote it. */
+  spaceName(uuid: string, url: string): Promise<string | undefined>;
   /** Links of a perspective that came or went. */
   watch(uuid: string, seen: (link: LinkSeen) => void): () => void;
   /** Changes may have been missed: the connection was lost and is back. */
   onGap(missed: () => void): () => void;
+  /** Something is missing here: what is held is read again. */
+  again(): void;
   /** The session was renewed: the next line opens with this token. */
   renew(token: string): void;
   close(): void;
@@ -89,8 +102,8 @@ export interface Reader {
 /** So long a profile is taken as it was read. The client keeps it as long. */
 const AGAIN = 5 * 60_000 + 1000;
 
-export function client(url: string, token: string | undefined, allowed: Set<string>, opened: () => void = () => {}): Ad4mClient {
-  return new Ad4mClient(url, token, { webSocketImpl: guarded(allowed, opened) as never, fetchImpl: noFetch });
+export function client(url: string, token: string | undefined, allowed: Set<string>, opened: () => void = () => {}, line: Line = {}): Ad4mClient {
+  return new Ad4mClient(url, token, { webSocketImpl: guarded(allowed, opened, line) as never, fetchImpl: noFetch });
 }
 
 /** Only an address of this machine, or one with TLS: the token goes over this line. */
@@ -99,6 +112,22 @@ export function readAddress(text: string): string {
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) throw new Error('Use http:// on this machine only, https:// elsewhere');
   return url.origin;
+}
+
+/** A space's own record is in its data, as We writes it: the `Space` whose `url` is the address it is shared under, without its scheme. */
+export const SPACE = { type: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', is: 'we://Space', url: 'we://url', name: 'we://name', uuid: 'we://uuid' };
+export const SCHEME = 'neighbourhood://';
+/** What a joined space is called until its record is here, and one that has none. */
+export const NAMELESS = 'A space from a link';
+type Said = { data: { source: string; predicate?: string | null; target: string }; timestamp: string };
+/** What a space is called by that record. Records of other spaces can lie beside it; of two for this one the first counts. */
+export function nameIn(links: Said[], url: string): string | undefined {
+  const id = url.replace(SCHEME, '');
+  const by = (a: Said, b: Said) => (a.timestamp < b.timestamp ? -1 : a.timestamp > b.timestamp ? 1 : 0);
+  const own = links.filter((l) => l.data.predicate === SPACE.url && text(l.data.target).replace(SCHEME, '') === id).sort(by)[0]?.data.source;
+  const names = links.filter((l) => l.data.predicate === SPACE.name && l.data.source === own).sort(by);
+  const name = own && names.length ? line(text(names.at(-1)!.data.target), 80) : '';
+  return name.startsWith(SCHEME) ? undefined : name || undefined;
 }
 
 /** Where We keeps what a shape has no word for, as JSON: `shapeCodec.ts` in its AD4M backend. */
@@ -117,11 +146,12 @@ export async function connect(url: string, token: string): Promise<Reader> {
   const gaps = new Set<() => void>();
   const gap = () => gaps.forEach((f) => f());
   let before = false;
+  const line: Line = {};
   const ad4m = client(url, token, READS, () => {
     // After the client's own handler, which asks for its events again first.
     if (before) setTimeout(gap);
     before = true;
-  });
+  }, line);
   const refused = new Promise<never>((_, no) => ad4m.onAuthFailed((why) => no(new Error(why))));
   const late = new Promise<never>((_, no) => setTimeout(() => no(new Error(`No answer from ${url}`)), 8000));
   let me: string;
@@ -173,7 +203,8 @@ export async function connect(url: string, token: string): Promise<Reader> {
       return one.profile;
     },
     spaces(changed) {
-      const tell = (list?: { uuid: string; name: string; sharedUrl?: string | null; state?: string | null }[]) => list && changed(list.map(({ uuid, name, sharedUrl, state }) => ({ uuid, name, sharedUrl: sharedUrl ?? undefined, state: state ?? undefined })));
+      // The operator of a node is told of the spaces of its guests too. They are not his.
+      const tell = (list?: { uuid: string; name: string; sharedUrl?: string | null; state?: string | null; owners?: string[] | null }[]) => list && changed(list.filter((p) => !p.owners?.length || p.owners.includes(me)).map(({ uuid, name, sharedUrl, state }) => ({ uuid, name, sharedUrl: sharedUrl ?? undefined, state: state ?? undefined })));
       const all = ad4m.perspective.all();
       all.subscribe((s) => tell(s.value));
       void all.then(tell, (e) => console.warn('perspectives', e));
@@ -187,7 +218,7 @@ export async function connect(url: string, token: string): Promise<Reader> {
       const icons = new Map(said.map(({ data }) => [data.source, iconIn(data.target)]));
       return shapes.map(({ name, shape }) => {
         const json = shape.toJSON() as { node_shape_uri?: string; target_class: string; interpretation_hint?: string; parent_shapes?: string[]; abstract?: boolean; properties: PropertyShape[] };
-        return { name, cls: json.target_class, uri: json.node_shape_uri, parents: json.parent_shapes ?? [], abstract: Boolean(json.abstract), properties: json.properties, hint: json.interpretation_hint, icon: icons.get(json.node_shape_uri ?? '') };
+        return known({ name, cls: json.target_class, uri: json.node_shape_uri, parents: json.parent_shapes ?? [], abstract: Boolean(json.abstract), properties: json.properties, hint: json.interpretation_hint, icon: icons.get(json.node_shape_uri ?? '') });
       });
     },
     async query(uuid, cls, query) {
@@ -204,6 +235,10 @@ export async function connect(url: string, token: string): Promise<Reader> {
         steps: f.transitions.map((t) => ({ name: t.actionName, from: t.fromState, to: t.toState, needs: (f.states.find((s) => s.name === t.toState)?.consensusRule ?? f.consensusRule)?.n ?? 1 })),
       }));
     },
+    async spaceName(uuid, url) {
+      const [urls, names] = await Promise.all([SPACE.url, SPACE.name].map((predicate) => ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate })) as unknown as Promise<Said[]>));
+      return nameIn([...urls, ...names], url);
+    },
     async flowStates(uuid) {
       const list = await ad4m.perspective.flowStates(uuid);
       return Object.fromEntries(list.filter((s) => s.currentState).map((s) => [s.instance, s.currentState!]));
@@ -212,6 +247,15 @@ export async function connect(url: string, token: string): Promise<Reader> {
       const links = (await ad4m.perspective.queryLinks(uuid, new LinkQuery({ source: id, includeUnverified: true }))) as unknown as { verdict?: { kind: string } }[];
       const kinds = new Set(links.map((l) => l.verdict?.kind));
       return !links.length || kinds.has(undefined) || kinds.has('cantCheck') ? 'unknown' : kinds.has('invalid') || kinds.has('flagged') ? 'invalid' : 'valid';
+    },
+    async links(uuid, q) {
+      const list = (await ad4m.perspective.queryLinks(uuid, new LinkQuery(q))) as unknown as { data: { source: string; predicate?: string | null; target: string } }[];
+      const plain = (t: string) => { try { return t.startsWith('literal:') ? String(Literal.fromUrl(t).get()) : t; } catch { return t; } };
+      return list.map(({ data }) => ({ source: data.source, predicate: data.predicate ?? '', target: plain(data.target) }));
+    },
+    async kinds(uuid) {
+      const list = (await ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate: 'ad4m://shape', includeUnverified: true }))) as unknown as { verdict?: { kind: string } }[];
+      return { all: list.length, unchecked: list.filter((l) => l.verdict?.kind === 'cantCheck').length };
     },
     watch(uuid, seen) {
       const one = (link: { data: { source: string; predicate?: string | null; target: string } }) => seen({ source: link.data.source, predicate: link.data.predicate ?? '', target: link.data.target });
@@ -223,6 +267,7 @@ export async function connect(url: string, token: string): Promise<Reader> {
       return () => stop.forEach((f) => f());
     },
     onGap: (missed) => (gaps.add(missed), () => gaps.delete(missed)),
+    again: () => line.again?.(),
     renew: (token) => ad4m.setToken(token),
     close: () => ad4m.close(),
   };

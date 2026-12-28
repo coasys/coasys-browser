@@ -1,0 +1,23 @@
+.others { position: fixed; inset: 0; z-index: 21; pointer-events: none; overflow: hidden; contain: strict; }
+.others > * { position: absolute; left: 0; top: 0; }
+.others .who, .whohere .who { box-sizing: border-box; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; font: 700 12px/1 inherit; font-size: 12px; font-weight: 700; color: #fff; background: oklch(0.52 0.13 var(--h, 200)) center / cover; box-shadow: 0 0 0 2px var(--surface); }
+.others .who.more { color: var(--we-role-text); background: var(--surface); font-size: 11px; }
+.others .points { display: flex; align-items: flex-start; transition: translate 0.12s linear; }
+.others .points path { fill: oklch(0.6 0.17 var(--h)); stroke: #fff; stroke-width: 1; }
+.others .points b { margin: 13px 0 0 -3px; padding: 2px 8px; border-radius: 9px; font-size: 12px; color: #fff; background: oklch(0.48 0.14 var(--h)); white-space: nowrap; }
+.others .ringing { box-sizing: border-box; box-shadow: 0 0 0 3px var(--we-role-sun, #e8a33d), 0 0 26px 8px color-mix(in oklab, var(--we-role-sun, #e8a33d) 55%, transparent); animation: ringing 2.4s ease-in-out infinite; }
+.others .ringing span { position: absolute; left: 50%; top: -30px; translate: -50% 0; padding: 3px 11px; border-radius: 12px; white-space: nowrap; font-size: 12.5px; font-weight: 600; background: var(--we-role-sun, #e8a33d); color: var(--we-role-ground); }
+@keyframes ringing { 50% { box-shadow: 0 0 0 3px var(--we-role-sun, #e8a33d), 0 0 12px 3px color-mix(in oklab, var(--we-role-sun, #e8a33d) 35%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .others .ringing { animation: none; } .others .points { transition: none; } }
+.whohere { position: fixed; right: 126px; top: calc(var(--bar) + 12px); z-index: 24; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 5px; max-width: 300px; }
+[data-dock] .whohere { right: 486px; }
+@media (min-width: 2000px) { [data-dock] .whohere { right: 566px; } }
+.whohere[hidden] { display: none; }
+.whohere button { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px 0 3px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--we-role-text); font-size: 13px; font-weight: 600; cursor: pointer; opacity: 0.85; }
+.whohere button > span:last-child { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.whohere button.here { opacity: 1; border-color: var(--we-role-text); }
+.whohere button[aria-pressed='true'] { background: var(--we-role-text); color: var(--we-role-ground); opacity: 1; }
+.whohere button[data-call] .who { box-shadow: 0 0 0 3px var(--we-role-sun, #e8a33d); }
+.whohere .eye { padding: 0 9px; color: var(--dim); }
+.whohere .none { padding: 6px 11px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); color: var(--dim); font-size: 12.5px; line-height: 1.35; }
+@media (max-width: 699px) { .whohere { max-width: 60vw; } .whohere button > span:last-child { display: none; } .whohere button { padding-right: 3px; } [data-dock] .whohere { right: 14px; } }

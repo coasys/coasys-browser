@@ -7,6 +7,7 @@
  */
 import type { Ask } from './hands';
 import { type Box, boxOf, fixed, held, type Shore, sizeAt, type Spot, xy } from './land';
+import { icon as icon2 } from './icon';
 import { EXAMPLES, type Levels, type Seen } from './levels';
 import { tintOf } from './look';
 import { el } from './panel';
@@ -93,6 +94,7 @@ export class Home {
   private up = 0;
   private timer = 0;
   private looked = '';
+  private wakes = 0;
 
   constructor(app: HTMLElement, stage: HTMLElement, private plane: Plane, private world: Levels, private host: HomeHost) {
     this.el.append(this.svg, this.words);
@@ -192,9 +194,9 @@ export class Home {
     const { world, host } = this;
     const makes = world.makes();
     const kept = world.carrier();
-    const { note, busy } = world.making();
+    const { note } = world.making();
     const none = !world.land!.stays.some((p) => p.id !== EXAMPLES);
-    const now = JSON.stringify([s, makes.map((m) => [m.name, m.label, m.side]), kept, note, busy, none]);
+    const now = JSON.stringify([s, makes.map((m) => [m.name, m.label, m.side]), kept, note, none]);
     if (now === this.said) return;
     this.said = now;
     const at = fixed(s);
@@ -228,11 +230,11 @@ export class Home {
       down.append(...row('mine'));
       kids.push(up, down);
     }
-    if (busy || note) {
-      const line = put(el('div', `making${note ? ' no' : ''}`), `right:${right}px;top:${at.make.bottom + 8}px`);
+    // That something is on its way the page says (`ad4m/making.ts`). Why it did not come stands here, where it was asked for.
+    if (note) {
+      const line = put(el('div', 'refused'), `right:${right}px;top:${at.make.bottom + 8}px`);
       line.setAttribute('role', 'status');
-      line.append(el('span', '', note || 'Your node is at it. The place comes when it is there.'));
-      if (note) line.append(press('Good', () => world.forget(world.root)));
+      line.append(el('span', '', note), press('Good', () => world.forget(world.root)));
       kids.push(line);
     }
     const chip = put(press(kept ? `Your node · ${kept.here ? 'this computer' : `kept at ${kept.host}`}` : 'No node connected', () => (kept ? host.node() : host.door()), 'chip'), `left:${s.phone ? 10 : 18}px;top:${s.h - 12 - 32 * s.f}px`);
@@ -484,7 +486,12 @@ export class Home {
     this.plane.chosen = id;
     this.dress();
     this.card.hidden = !id;
-    if (id) this.tell();
+    if (!id) return;
+    this.tell();
+    // The second press of a double one is for the place, also where the card came under the pointer.
+    this.card.style.pointerEvents = 'none';
+    clearTimeout(this.wakes);
+    this.wakes = window.setTimeout(() => (this.card.style.pointerEvents = ''), 420);
   }
   private tell(): void {
     const id = this.lit!;
@@ -554,7 +561,7 @@ export class Home {
   }
   /** Beside the place it is of, and never over it; where it covers as few others as can be. */
   private beside(s: Shore, b: Box): void {
-    if (s.phone) return void (this.card.style.cssText = '');
+    if (s.phone) return void (this.card.style.left = this.card.style.top = '');
     const [w, h] = [this.card.offsetWidth, this.card.offsetHeight];
     const top = this.host.nav() - (s.h - s.view) + this.up;
     const mid = Math.max(this.host.nav() + 8, Math.min(innerHeight - h - 8, b.y + top - h / 2));
@@ -563,7 +570,7 @@ export class Home {
     const { stays, at } = this.world.land!;
     const covers = ([l, t]: number[]): number => stays.reduce((n, p) => { const o = boxOf(s, at.get(p.id)!, p.state); return n + Math.max(0, Math.min(l + w, o.right) - Math.max(l, o.left)) * Math.max(0, Math.min(t + h, o.bottom + top) - Math.max(t, o.top + top)); }, 0);
     const [l, t] = spots.sort((a, c) => covers(a) - covers(c))[0] ?? [b.x > s.w / 2 ? 8 : innerWidth - w - 8, mid];
-    this.card.style.cssText = `left:${Math.round(l)}px;top:${Math.round(t)}px`;
+    Object.assign(this.card.style, { left: `${Math.round(l)}px`, top: `${Math.round(t)}px` });
   }
   private copy(p: Seen): void {
     void navigator.clipboard.writeText(p.address).then(() => this.host.say('The link is copied. Whoever has it can join.'), () => this.host.say(p.address));
@@ -580,9 +587,37 @@ export class Home {
     const box = (this.asking = el('div', 'edit land-ask'));
     const r = by.getBoundingClientRect();
     document.body.append(box);
-    const wide = Math.min(320, innerWidth - 24);
-    box.style.cssText = `width:${wide}px;left:${Math.max(12, Math.min(innerWidth - wide - 12, r.right - wide))}px;${it.side === 'mine' && r.bottom + 190 < innerHeight ? `top:${r.bottom + 8}px` : `bottom:${innerHeight - r.top + 8}px`}`;
-    this.host.ask(it.ask(), box, () => { box.remove(); this.look(); });
+    /** Beside the button on its side of the line, and whole in the window however small that is. */
+    const settle = (): void => {
+      const wide = Math.min(320, innerWidth - 24);
+      const top = this.host.nav() + 8;
+      box.style.cssText = `width:${wide}px;max-height:${innerHeight - top - 8}px;overflow-y:auto;left:${Math.max(12, Math.min(innerWidth - wide - 12, r.right - wide))}px`;
+      const h = box.offsetHeight;
+      const [over, under] = [r.top - 8 - h, r.bottom + 8];
+      const fits = (y: number): boolean => y >= top && y + h <= innerHeight - 8;
+      const y = (it.side === 'mine' ? [under, over] : [over, under]).find(fits) ?? Math.max(top, Math.min(innerHeight - 8 - h, over));
+      box.style.top = `${y}px`;
+    };
+    const ask = (a: Ask): void => { box.replaceChildren(); this.host.ask(a, box, () => { box.remove(); this.look(); }); settle(); };
+    if (!it.kits.length) return ask(it.ask());
+    // First what it begins with: nothing, or the kinds of things of a kit.
+    const shut = (): void => { box.remove(); removeEventListener('pointerdown', away, true); };
+    const away = (e: Event): void => { if (!(e.target instanceof Node && box.contains(e.target))) shut(); };
+    const row = (key: string, sign: string, label: string, why: string, a: () => Ask): HTMLButtonElement => {
+      const b = el('button', 'kit');
+      b.type = 'button';
+      b.dataset.kit = key;
+      b.append(icon2(sign), el('b', '', label), el('span', '', why));
+      b.onclick = () => { removeEventListener('pointerdown', away, true); ask(a()); };
+      return b;
+    };
+    const kits = el('div', 'kits');
+    kits.append(row('', 'circle-dashed', 'Empty place', 'It begins with nothing.', () => it.ask()), ...it.kits.map((k) => row(k.key, k.icon, k.label, k.whatFor, () => k.ask())));
+    box.append(el('span', 'what', it.label), kits);
+    settle();
+    box.onkeydown = (e) => { if (e.key !== 'Escape' || !box.contains(kits)) return; e.preventDefault(); e.stopPropagation(); shut(); by.focus(); };
+    addEventListener('pointerdown', away, true);
+    kits.querySelector('button')!.focus({ preventScroll: true });
   }
 
   // ---- the question at the line ----

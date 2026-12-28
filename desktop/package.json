@@ -1,0 +1,18 @@
+{
+  "name": "coasys-browser",
+  "version": "0.2.0",
+  "description": "A zoomable browser for Coasys spaces, with an AD4M node of its own",
+  "author": "Coasys <hello@coasys.org>",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.js",
+  "desktopName": "org.coasys.browser.dev.desktop",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "electron": "44.10.1",
+    "electron-builder": "26.18.1"
+  }
+}

@@ -5,7 +5,7 @@
  *   PORT=… [AD4M_WORLD=…] node scripts/check-sheet.mjs [folder for pictures]
  */
 import { readFileSync } from 'node:fs';
-import { counter, launch, person, poll } from './lib.mjs';
+import { choose, counter, launch, person, poll } from './lib.mjs';
 const { ok, end } = counter();
 const shots = process.argv[2];
 const browser = await launch();
@@ -15,7 +15,7 @@ const tools = (p) => {
   return {
     main, text: async () => (await main.innerText()).replace(/\s+/g, ' '),
     nav: () => p.page.locator('.frame.current .sheet nav button').evaluateAll((l) => l.map((b) => b.dataset.go.split('|').pop() || b.childNodes[0].textContent)),
-    go: async (name) => { await p.page.locator(`.frame.current .sheet nav button[data-go$="|${name}"]`).first().click(); await p.page.waitForTimeout(400); },
+    go: async (name) => { await choose(p.page, name); await p.page.waitForTimeout(400); },
     row: (label) => main.locator('.row').filter({ has: p.page.locator('.what', { hasText: new RegExp(`^${label}$`) }) }),
   };
 };
@@ -25,7 +25,7 @@ const p = await person(await fresh(), { query: 'machine=1', shots });
 await p.page.locator('.bar [data-node]').click();
 await p.settle(500);
 const t = tools(p);
-ok('the gear opens a page, also without a node: the example', (await t.nav()).join() === 'Example node,Setup,Diary,Tongue,This machine', await t.nav());
+ok('the gear opens a page, also without a node: the example', (await t.nav()).join() === 'Example node,Setup,Diary,Tongue,This machine,Sound', await t.nav());
 await p.shot('01-example');
 await t.go('Setup');
 ok('its settings by section, each with its sentence, and what needs a restart', /Access.*Files.*Network.*Port needs restart.*Where it listens/is.test(await t.text()), await t.text());
@@ -96,13 +96,16 @@ if (process.env.AD4M_WORLD) {
   const n = tools(o);
   await o.page.locator('.bar [data-node]').click();
   await o.settle(900);
-  ok('the operator sees all it says of itself, by section', (await n.nav()).join() === 'This node,Perspective,Language,App,Model,Endpoint,LocalAi,Agent,Settings,Log,Runtime,Session,Hosting,Wallet,This machine', await n.nav());
+  ok('the operator sees all it says of itself, by section', (await n.nav()).join() === 'This node,Host,Profile,Person,Asking,Perspective,Language,App,Trusted,Model,Standard,Endpoint,Offered,Found,LocalAi,Prompt,Agent,Settings,Log,Runtime,Data,Network,Session,This machine,Sound', await n.nav());
+  await n.go('Host');
+  ok('what is about a host stands on a page of its own', (await n.nav()).join() === '‹ This node,Host,Policy,Invite,Tenant,Account,Reach,Hosting,Wallet,Used' && (await o.until(() => document.querySelectorAll('.sheet main [data-number]').length === 9, null, 9000)), await n.nav());
+  await o.shot('01-host');
   await o.shot('01-start');
   await n.go('Settings');
   await o.page.waitForTimeout(400);
   ok('settings: types, choices, sentences and restart come from the description', /How this node starts/.test(await n.text()) && /Port for MCP HTTP server/.test(await n.text()) && /Calls/i.test(await n.text()), (await n.text()).slice(0, 600));
   await o.shot('02-settings');
-  await n.row('local ai autostart').locator('button.value').click();
+  await n.row('start local AI with the node').locator('button.value').click();
   await n.main.locator('.edit .picks button', { hasText: 'yes' }).click();
   ok('one is changed in the config file of the executor', await poll(async () => config().local_ai_autostart === true), config());
   await n.main.locator('.find').fill('mcp');
@@ -158,7 +161,7 @@ if (process.env.AD4M_WORLD) {
   const few = await person(await fresh(), { ...world, token: world.token, shots, name: 'few-' });
   await few.page.locator('.bar [data-node]').click();
   await few.settle(900);
-  ok('somebody with a few rights sees what those are for', (await tools(few).nav()).join() === 'This node,Perspective,App,Agent,Runtime,Session,This machine', await tools(few).nav());
+  ok('somebody with a few rights sees what those are for', (await tools(few).nav()).join() === 'This node,Profile,Person,Asking,Perspective,App,Agent,Runtime,Data,Session,Used,This machine,Sound', await tools(few).nav());
   await few.shot('01-start');
   errors.push(...o.errors, ...few.errors);
 }

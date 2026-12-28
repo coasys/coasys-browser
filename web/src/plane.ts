@@ -62,6 +62,9 @@ export interface Label {
   waits?: boolean;
   pinned?: boolean;
   said?: string;
+  /** A model suggests it, and nobody has kept it yet; how much was said about it. */
+  suggested?: boolean;
+  talk?: string;
 }
 /** The other side of a card. */
 export interface Back { who: string; did: string; when: string; address: string; signed: string; tone: string; kind: string }
@@ -104,6 +107,8 @@ export interface World {
   heading?(id: string | undefined): void;
   /** Where things would go, while somebody thinks about it. */
   ghosts?(id: string): { child: string; from?: Link; to: Link }[];
+  /** Yes or no to what a model suggests. */
+  judge?(id: string, keep: boolean): void;
   /** Somebody looked at a thing: it is not new any more. */
   touch?(id: string): void;
   /** A press on a circle, or on one inside it: true when it was for the circle itself and not for going in. */
@@ -570,6 +575,7 @@ export class Plane {
     set('form', (f.form = label.form ?? 'disc'));
     set('fresh', label.fresh ? 'yes' : undefined);
     set('waits', label.waits ? 'yes' : undefined);
+    set('suggested', label.suggested ? 'yes' : undefined);
     set('pinned', label.pinned ? 'yes' : undefined);
     set('only', label.line === 'Read only' ? 'read' : undefined);
     f.el.toggleAttribute('data-glow', Boolean(label.glow));
@@ -604,7 +610,7 @@ export class Plane {
       f.el.children[0].replaceChildren(...(orb === undefined ? [] : [face]));
     }
     const cap = f.el.children[1] as HTMLElement;
-    const text = JSON.stringify([label.name, label.kind, label.line, label.word, label.icon, label.state, label.when, label.by, label.body, label.said, label.glow, label.kids?.n, f.form]);
+    const text = JSON.stringify([label.name, label.kind, label.line, label.word, label.icon, label.state, label.when, label.by, label.body, label.said, label.glow, label.kids?.n, f.form, label.suggested, label.talk]);
     if (cap.dataset.text === text) return;
     cap.dataset.text = text;
     const make = (tag: string, cls: string, words = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = words; return e; };
@@ -618,10 +624,23 @@ export class Plane {
       if (label.tone === 'refused' || label.tone === 'sending') m.append(make('span', 'why', label.kind));
       else {
         if (label.state) m.append(make('span', 'st', label.state));
+        if (label.talk) m.append(make('span', 'in', label.talk));
         if (label.kids?.n) m.append(make('span', 'in', `${label.kids.n} ${label.kids.beside ? 'beside' : 'inside'}`));
         if (label.when) m.append(make('span', 'when', label.when));
         // Who wrote it, in words: a face stands for somebody who is there.
         if (label.by) m.append(make('span', 'by', label.by.name));
+      }
+      if (label.suggested && this.world.judge) {
+        const yes = make('span', 'judge');
+        for (const [text, keep] of [['Keep', true], ['Skip', false]] as const) {
+          const b = make('button', keep ? 'yes' : '', text) as HTMLButtonElement;
+          b.type = 'button';
+          b.dataset.judge = keep ? 'keep' : 'skip';
+          for (const e of ['pointerdown', 'dblclick'] as const) b.addEventListener(e, (x) => x.stopPropagation());
+          b.onclick = (e) => { e.stopPropagation(); yes.remove(); this.world.judge!(f.id, keep); };
+          yes.append(b);
+        }
+        m.replaceChildren(yes, ...(label.talk ? [make('span', 'in', label.talk)] : []));
       }
       cap.replaceChildren(k, name, ...(label.body ? [make('span', 'body', label.body)] : []), m, ...said);
     } else if (f.form === 'field') cap.replaceChildren(make('span', 'k', label.tone === 'empty' ? '' : (label.kind ?? '')), name);

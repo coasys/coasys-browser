@@ -104,43 +104,68 @@ test('two write into one list at the same moment: one entry is sent again, a who
   assert.equal(outcome(answers(x, since).at(-1)!).state, 'refused');
 });
 
-test('while the shapes may be others nothing is sent, until the new ones are there', async () => {
+test('while the shapes may be others nothing is sent; it goes once they are read, or is refused by the new ones', async () => {
   const x = await ready();
-  const create = () => x.space.act(act('Topic', 'create', { title: 'A' }));
-  const refusedNow = (when: string) => { const t = create(); assert.deepEqual([t[0], textOf(t, 'KIND')], ['REFUSAL', 'unavailable'], when); };
+  const [since] = x.space.changes(0);
+  const create = (title: string) => x.space.act(act('Topic', 'create', { title }));
+  const heard = (t: Tree) => answers(x, since).filter((l) => textOf(l, 'TICKET') === textOf(t, 'TICKET')).map((l) => outcome(l).state).at(-1);
   let come = () => {};
-  let fail = (_: Error) => {};
-  const wait = () => (x.shapesWait = new Promise((ok, no) => ([come, fail] = [ok, no])));
+  const wait = () => (x.shapesWait = new Promise((ok) => (come = ok)));
   wait();
-  x.tell('sh', 'x', 'y');
-  assert.equal(create()[0], 'RECEIPT', 'a link that is no shape');
-  await settle(LOOK);
   x.shape();
-  refusedNow('the link came, and nobody has looked at it');
+  const first = create('link came, nobody has looked at it');
   await settle(LOOK);
-  refusedNow('looked at');
-  x.space.open('');
+  const second = create('looked at');
   await settle();
-  refusedNow('on the way');
   x.shape();
   await settle(LOOK);
-  x.space.open('');
   come();
   wait();
   await settle();
-  refusedNow('another change came while they were read');
-  fail(new Error('timeout'));
-  await settle();
-  refusedNow('they could not be read');
-  x.gap();
-  await settle(LOOK);
-  refusedNow('the failure was forgotten, the shapes are as old as before');
+  assert.deepEqual([first, second].map((t) => [t[0], heard(t)]), [['RECEIPT', 'sending'], ['RECEIPT', 'sending']]);
+  assert.equal(x.writes.length, 0, 'another change came while they were read');
   x.shapesWait = undefined;
+  come();
+  await settle();
+  assert.deepEqual([first, second].map(heard), ['done', 'done']);
+  assert.deepEqual(x.writes.map((w) => w.id), [first[1], second[1]], 'each once, in turn, as what it was promised to be');
+  x.shape();
   x.shapes = SHAPES.filter((s) => s.name !== 'Topic');
+  const third = create('B');
+  await settle(LOOK);
+  await settle();
+  assert.equal(heard(third), 'refused', 'the new shapes have no such action');
+  assert.equal(x.writes.length, 2);
+});
+
+test('when the shapes can not be read, what waits for them is refused and never sent', async () => {
+  const x = await ready();
+  const [since] = x.space.changes(0);
+  x.shapesWait = Promise.reject(new Error('timeout'));
+  x.shapesWait.catch(() => {});
+  x.shape();
+  const t = x.space.act(act('Topic', 'create', { title: 'A' }));
+  await settle(LOOK);
+  await settle();
+  assert.equal(outcome(answers(x, since).at(-1)!).state, 'refused');
+  assert.equal(textOf(t, 'TICKET'), textOf(answers(x, since).at(-1)!, 'TICKET'));
+  // It stands until it is asked for again: then at once.
+  assert.equal(x.space.act(act('Topic', 'create', { title: 'A' }))[0], 'REFUSAL');
+  assert.equal(x.writes.length, 0);
+});
+
+test('right after sharing the node tells every link of the shapes again: what is written then is saved, once', async () => {
+  const x = new Executor({ shared: true });
   x.space.open('');
   await settle();
-  assert.equal(textOf(create(), 'KIND'), 'not-found', 'the new shapes have no such action');
-  assert.equal(x.writes.length, 1);
+  const [since] = x.space.changes(0);
+  for (let i = 0; i < 30; i++) x.shape();
+  const twice = ['', ''].map(() => x.space.act(act('Topic', 'create', { title: 'First' })));
+  assert.equal(twice[0][1], twice[1][1], 'pressed twice is the same one');
+  await settle(LOOK);
+  await settle();
+  assert.equal(x.rows.size, 1);
+  assert.equal(answers(x, since).filter((t) => outcome(t).state === 'done').length, 2);
 });
 
 test('pressed twice before an answer came: one record, sent once, and both presses are answered', async () => {

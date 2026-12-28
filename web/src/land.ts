@@ -47,7 +47,7 @@ function shape(v: Window, mine: number, out: number, less: number): Shore {
   const k = phone ? 1 : Math.min(v.w / 1440, v.h / 840) ** 0.8;
   const d0 = phone ? 84 : Math.max(76, 118 * k * less);
   const f = phone ? 1 : Math.min(1.3, Math.max(1, Math.sqrt(k)));
-  const rows = Math.max(phone ? 2 : 1, Math.ceil(mine / rowOf(v.w, phone, mine, d0, f)));
+  const rows = Math.max(phone && v.h >= 600 ? 2 : 1, Math.ceil(mine / rowOf(v.w, phone, mine, d0, f)));
   const need = firstRow(d0, phone) + (rows - 1) * nextRow(d0, phone, f) + d0 * 0.54 + (phone ? 55 : 86 * f) + 44 * f + (phone ? 7 : v.h * 0.024);
   const ground = Math.max(v.h * (phone ? 0.44 : 0.34), need);
   const at = (beyond: number): Shore => ({ w: v.w, h: ground + beyond, view: v.h, phone, f, d0, horizon: phone ? 44 : Math.max(44, v.h * 0.057), line: beyond, bow: phone ? 7 : v.h * 0.024, ground });

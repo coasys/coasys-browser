@@ -9,13 +9,13 @@ import './plane.css';
 import { injectDSInteropStyles } from '@we-src/dsInterop';
 
 import mark from './mark.svg?raw';
-import { addPort, engine, engineCosts, pokeAll, trust, hold, missingFunctions, mountView, refused, watch } from './engine';
+import { addPort, engine, engineCosts, pokeAll, trust, hold, missingFunctions, mountView, open as openAt, refused, watch } from './engine';
 import { TemplateGraph, TreeCanvas, treeCost } from './graph';
 import { handWorld } from './hand';
 import { coded, EXAMPLES, split } from './levels';
 import { CHECKS } from './build';
 import { Calls, type Media, type MediaSession } from './call';
-import { Hands } from './hands';
+import { files, Hands } from './hands';
 import { icon } from './icon';
 import { door } from './ad4m/door';
 import type { Ad4mSpaces } from './ad4m/spaces';
@@ -35,12 +35,22 @@ import { Inspector } from './inspector';
 import { Outline } from './outline';
 import { Look } from './theme';
 import { Ties } from './ties';
-import { textOf } from './tree';
+import { part, textOf, type Tree } from './tree';
 import { Plane, type World } from './plane';
 import { lists, MACHINES, sheets } from './mount';
 import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
+import { Others } from './around';
+import { Fly } from './fly';
+import { gate } from './machine/gate';
+import { Host } from './machine/host';
+import { Sound } from './machine/sound';
+import { Guide } from './guide';
+import { BEGINNINGS } from './scenario';
+import { dnaOf, makeSpace, READY } from './ad4m/dna';
+import type { Rpc } from './node/rpc';
+import { file } from './trees';
 import { Side } from './side';
 import { Tray } from './tray';
 import { type Mode, Shown } from './world';
@@ -53,9 +63,14 @@ provide('TreeCanvas', TreeCanvas);
 provide('GraphView', TemplateGraph);
 
 // `?cards=0`: things without the views for their kind, to measure what these cost.
-const world = await Shown.load(num('copies', 0), q.get('cards') !== '0');
+/** The program around this page, with a node of its own: then no example of one is shown. */
+const host = await Host.find();
+const world = await Shown.load(num('copies', 0), q.get('cards') !== '0', host && MACHINES[0]);
 // The machine below the node. A web page can not see it; the checks have one that is not real.
-addPort(MACHINES[0], new MachineSource(CHECKS && q.has('machine') ? fakeMachine() : undefined, () => pokeAll(MACHINES[0])));
+const machine: MachineSource = new MachineSource(host ?? (CHECKS && q.has('machine') ? fakeMachine() : undefined), () => pokeAll(MACHINES[0]), () => [sound.thing()]);
+const sound = new Sound(() => machine.tell());
+addPort(MACHINES[0], machine);
+if (host) files.pick = host.file;
 const look = new Look((id) => world.theme(id));
 const shown: World = q.get('scene') === 'hand' ? handWorld(num('copies', 7), num('nodes', 300)) : world;
 const ground = new Ground(world);
@@ -65,6 +80,14 @@ const stage = el('div', 'stage');
 const meter = el('div', 'meter');
 meter.hidden = !q.has('meter');
 document.getElementById('app')!.append(ground.el, stage, top, meter);
+/** What there is to say, one below the other, and how much room it takes from the page under it. */
+const sayings = el('div', 'sayings');
+document.body.append(sayings);
+if (host) sayings.append(gate(host));
+new ResizeObserver(() => {
+  const h = sayings.offsetHeight;
+  document.documentElement.style.setProperty('--said', h ? `${h + 20}px` : '0px');
+}).observe(sayings);
 /** What did not work, in words: a line for some seconds. */
 const saying = el('div', 'saying');
 saying.setAttribute('role', 'status');
@@ -87,8 +110,8 @@ const say = (text: string, ...acts: { label: string; run: () => void }[]): void 
 
 const phone = (): boolean => innerWidth < 700;
 /** What somebody wants beside a level: at the right the place itself (`about`), at the left the talk or the outline. Shut at first, and kept. */
-const wants = new Set((localStorage.getItem('dock') ?? '').split(',').filter(Boolean));
-/** The outline dropped down over the canvas, until one has found something. With a pin it is a column (`outline` in `wants`). */
+const asked = new Set((localStorage.getItem('dock') ?? '').split(',').filter(Boolean));
+/** The outline dropped down over the canvas, until one has found something. With a pin it is a column (`outline` in `asked`). */
 let dropped = false;
 let panel: Panel | undefined;
 let tray: Tray | undefined;
@@ -99,21 +122,25 @@ const side = new Side((id) => (shown === world ? world.at(id) : undefined), q.ha
   if (at >= 0) void plane.go([...plane.currentPath.slice(0, at + 1), `${source}|${coded(did)}`]);
 });
 /** Whether the place itself is shown at the right of a level. */
-const docked = (id: string): boolean => wants.has('about') && shown === world && id !== world.root && id !== world.node && world.modeOf(id) !== 'raw' && Boolean(world.panel(id));
+const docked = (id: string): boolean => asked.has('about') && shown === world && id !== world.root && id !== world.node && world.modeOf(id) !== 'raw' && Boolean(world.panel(id));
 /** What stands at the left of a level: the talk where one can talk, or the outline. */
 const west = (id: string): '' | 'talk' | 'outline' => {
   if (shown !== world || id === world.node || world.modeOf(id) === 'raw') return '';
   if (dropped) return 'outline';
-  if (wants.has('talk') && id !== world.root && side.offers(id)) return 'talk';
-  return wants.has('outline') ? 'outline' : '';
+  if (asked.has('talk') && id !== world.root && side.offers(id)) return 'talk';
+  return asked.has('outline') ? 'outline' : '';
 };
 const wide = (): number => (innerWidth >= 2000 ? 440 : 360);
 const column = (): number => (innerWidth >= 2000 ? 400 : 320);
 /** How high the bar is: with a big screen it is bigger, as everything the browser says is. */
 const nav = (): number => (phone() ? 52 : innerWidth >= 2000 ? 72 : 60);
 /** What is kept free around the things of a level, the same on every one: so that nothing changes its size on the way. */
-const edges = () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : innerWidth < 1100 ? { left: 24, right: 24, top: 46, bottom: 86 } : { left: 136, right: 136, top: 46, bottom: 86 });
+const edges = () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : innerWidth < 1100 ? { left: 24, right: 24, top: 46, bottom: 86 } : { left: besideCall(), right: 136, top: 46, bottom: 86 });
 world.window = () => ({ w: innerWidth, h: innerHeight - nav(), ...edges() });
+/** The window of a call stands at the left: the things of a level stand beside it, and not behind. */
+const besideCall = (): number => (!calls?.where || calls.size === 'large' ? 136 : calls.size === 'small' ? 324 : 404);
+let calls: Calls | undefined;
+let besideNow = 136;
 const plane = new Plane(stage, shown, {
   liveCap: num('cap', 5),
   previewCap: num('previews', 10),
@@ -132,11 +159,25 @@ left.append(tabs);
 document.body.append(saying, dock, left);
 
 /** What carries the sound and pictures of a call: the connection that is there. */
-let carrier: Pick<Ad4mSpaces, 'media'> | undefined;
+let carrier: Pick<Ad4mSpaces, 'media' | 'sources' | 'hears' | 'transcribe'> | undefined;
 const alone: MediaSession = { others: () => [], changed: () => {}, send: async () => {}, say: () => {}, over: () => '', leave: () => Promise.resolve() };
 const media: Media = (source, room, carries, own) => (carries.includes('self') ? Promise.resolve(alone) : (carrier?.media(source, room, carries, own) ?? Promise.reject(new Error('nothing here carries a call'))));
-const calls = new Calls(media, () => tell(), (why) => (say(why), tell()));
-document.body.append(calls.el);
+let others: Others | undefined;
+const ears = { hears: () => carrier?.hears() ?? Promise.resolve({ why: 'No node is connected.' }), transcribe: (...a: Parameters<Ad4mSpaces['transcribe']>) => carrier!.transcribe(...a) };
+const called = new Calls(media, ears, () => {
+  others?.inCall(called.where);
+  tell();
+  if (besideNow === besideCall()) return;
+  besideNow = besideCall();
+  if (!plane.moving) plane.settle();
+}, (why) => (say(why), tell()), {
+  setup: () => void plane.go([world.root, world.node]),
+  to: (source, address) => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(address)}`)),
+});
+calls = called;
+document.body.append(called.el);
+others = new Others(plane, world, () => (carrier && shown === world ? carrier.sources() : []), () => shown === world, (t) => say(t));
+document.body.append(others.el, others.row);
 const ties = new Ties(plane, world.connections, (id) => world.label(id).name, (did) => world.nameFor(plane.current, did), (text) => say(text));
 world.connections.refused = (text) => say(text);
 /** Under a chosen thing that holds others: how many levels of it are open here. */
@@ -281,7 +322,7 @@ const home = new Home(document.getElementById('app')!, stage, plane, world, {
   ask: (ask, box, over) => hands.askIn(ask, box, over),
   door: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(),
   node: () => void plane.go([world.root, world.node]),
-  call: (id) => void plane.enter(id).then(() => calls.press(world.at(id))),
+  call: (id) => void plane.enter(id).then(() => called.press(callPlace(), [])),
   say, nav,
 });
 const strip = new Strip(world, plane, mode);
@@ -301,26 +342,82 @@ const hints = new Hints();
 document.body.append(tray.el, rail.el, rail.line, horizon.el, hints.el);
 world.onWord = word;
 sheets.ask = (ask, box, over) => hands.askIn(ask, box, over);
-world.live = (id) => { const at = world.at(id); return Boolean(at && calls.at(at)?.live); };
-const keepWants = (): void => (localStorage.setItem('dock', [...wants].join()), beside(), tell());
+world.live = (id) => { const at = world.at(id); return Boolean(at && called.at(at)?.live); };
+const keepWants = (): void => (localStorage.setItem('dock', [...asked].join()), beside(), tell());
 /** One of them is opened; nothing shuts all of them. On a phone there is room for one. */
 const open = (which: '' | 'talk' | 'about'): void => {
-  if (!which || phone()) wants.clear();
-  if (which) wants.add(which), which === 'talk' && wants.delete('outline');
+  if (!which || phone()) asked.clear();
+  if (which) asked.add(which), which === 'talk' && asked.delete('outline');
   dropped = false;
   keepWants();
 };
-const shut = (which: 'talk' | 'about' | 'outline'): void => { wants.delete(which); if (which === 'outline') dropped = false; keepWants(); };
+const shut = (which: 'talk' | 'about' | 'outline'): void => { asked.delete(which); if (which === 'outline') dropped = false; keepWants(); };
 /** The outline, over the canvas. */
 function drop(on: boolean): void {
-  if (!on && wants.has('outline')) return shut('outline');
+  if (!on && asked.has('outline')) return shut('outline');
   dropped = on;
   beside();
   tell();
   if (on) outline.focus();
 }
+const fly = new Fly();
+const empty = el('div', 'emptycall');
+document.body.append(empty);
+/** On the canvas of a call: what comes there, and that nothing has come yet. */
+const canvas = (): void => {
+  const id = plane.current;
+  const at = shown === world && world.modeOf(id) === 'data' ? world.at(id) : undefined;
+  const found = at?.tree && part(at.tree, 'FOUND');
+  empty.hidden = !found || world.links(id).length > 0;
+  if (!found) return fly.look('', '', [], () => null, () => undefined);
+  if (!empty.hidden) empty.replaceChildren(el('b', '', 'Nothing here yet'), called.interprets(at!.address) ? 'What is found in what you say comes here, as suggestions to keep or skip.' : 'Switch on “Interpret” in the call: what is found in what you say comes here, as suggestions to keep or skip.');
+  const items = world.links(id).map((l) => split(l.child).address);
+  const frame = (a: string) => [...document.querySelectorAll<HTMLElement>('.frame')].find((f) => f.dataset.path === `${plane.currentPath.join('/')}/${at!.source}|${coded(a)}`);
+  requestAnimationFrame(() => fly.look(id, called.where?.id === at!.address ? at!.address : '', items, (a) => openAt(at!.source, a), frame));
+};
+world.trouble = (why) => say(why);
 /** What is around the level now, and whether the plane has another room. */
+/** Somebody waits for an answer: said wherever one is, with the way there. */
+const urgent = el('div', 'urgent');
+urgent.setAttribute('role', 'status');
+urgent.hidden = true;
+sayings.append(urgent);
+const attend = (): void => {
+  const [w] = shown === world && !guide?.open ? world.waits() : [];
+  urgent.hidden = !w || Boolean(document.querySelector(`.frame.current .sheet nav button[data-go$="|${w.name}"][aria-current]`));
+  if (!w || urgent.dataset.for === w.name) return;
+  urgent.dataset.for = w.name;
+  const go = el('button', '', 'Look');
+  go.type = 'button';
+  go.onclick = async () => {
+    urgent.dataset.for = '';
+    if (plane.current !== world.node) await plane.go([world.root, world.node]);
+    const row = () => document.querySelector<HTMLButtonElement>(`.frame.current .sheet nav button[data-go$="|${w.name}"]`);
+    // On a page of its own in the list the others are one step back.
+    if (!row()) document.querySelector<HTMLButtonElement>('.frame.current .sheet nav button')?.click();
+    row()?.click();
+    attend();
+  };
+  urgent.replaceChildren(el('span', '', w.say), go);
+};
+/** A space that has nothing to offer yet says why. */
+const wants = el('div', 'wants');
+wants.setAttribute('role', 'status');
+wants.dataset.wants = 'yes';
+wants.hidden = true;
+sayings.append(wants);
+const wanting = (): void => {
+  const at = shown === world ? world.at(plane.current) : undefined;
+  const t = at && world.tree(`${at.source}|`);
+  const why = (t && textOf(t, 'WAITS')) ?? '';
+  if (wants.textContent !== why) wants.textContent = why;
+  wants.hidden = !why;
+};
+let guide: Guide | undefined;
 const beside = (): void => {
+  attend();
+  wanting();
+  host?.holding(called.on ? 'You are in a call. The others stay in it.' : '');
   const id = plane.current;
   const [about, at] = [docked(id), west(id)];
   const list = shown === world && ['data', 'list'].includes(world.modeOf(id));
@@ -352,8 +449,8 @@ const beside = (): void => {
     b.onclick = run;
     return b;
   };
-  const tab = (which: 'talk' | 'outline', text: string) => { const b = button('tab', text, text, () => { dropped = false; wants.delete(which === 'talk' ? 'outline' : 'talk'); wants.add(which); keepWants(); }, at === which); b.dataset.tab = which; return b; };
-  const pin = button('pin', '', wants.has('outline') ? 'Do not keep it beside the canvas' : 'Keep it beside the canvas', () => { if (wants.has('outline')) wants.delete('outline'), (dropped = true); else wants.delete('talk'), wants.add('outline'), (dropped = false); keepWants(); }, wants.has('outline'));
+  const tab = (which: 'talk' | 'outline', text: string) => { const b = button('tab', text, text, () => { dropped = false; asked.delete(which === 'talk' ? 'outline' : 'talk'); asked.add(which); keepWants(); }, at === which); b.dataset.tab = which; return b; };
+  const pin = button('pin', '', asked.has('outline') ? 'Do not keep it beside the canvas' : 'Keep it beside the canvas', () => { if (asked.has('outline')) asked.delete('outline'), (dropped = true); else asked.delete('talk'), asked.add('outline'), (dropped = false); keepWants(); }, asked.has('outline'));
   pin.append(icon('push-pin'));
   tabs.replaceChildren(...(at ? [tab('outline', 'Outline')] : []), ...(side.offers(id) && id !== world.root ? [tab('talk', 'Talk')] : []), ...(at === 'outline' && !phone() ? [pin] : []), button('x', '×', 'Close', () => shut(at === 'talk' ? 'talk' : 'outline')));
   tray!.look();
@@ -399,6 +496,9 @@ addEventListener('mouseup', (e) => { if (e.button === 3 || e.button === 4) e.pre
 /** Who I am: as a space that knows me says it, or as the node does. */
 const me = (): { name: string; did: string; hue: number; picture?: string } => {
   const did = (carrier && shown === world && world.me(split(world.node).source)) || '';
+  // What the node says of its own agent, then what a space knows.
+  const own = carrier && shown === world ? sheets.open(split(world.node).source, '') : null;
+  if (own && textOf(own, 'CALLED')) return { name: textOf(own, 'CALLED')!, did, hue: hueOf(did || 'me'), picture: textOf(own, 'PICTURE') };
   const known = did ? world.known(did) : undefined;
   return { name: known?.name || 'Me', did, hue: hueOf(did || 'me'), picture: known?.picture };
 };
@@ -408,6 +508,13 @@ document.body.append(mine.el);
 // ---- the bar: a tree like any other view, with the way through the levels as its host value ----
 
 const MODES: Record<Mode, { label: string; icon: string }> = { view: { label: 'View', icon: 'layout' }, data: { label: 'Canvas', icon: 'circles-three' }, list: { label: 'List', icon: 'list-bullets' }, raw: { label: 'As a tree', icon: 'tree-structure' } };
+/** The addresses from the space to the level one is in. */
+const wayIn = (): string[] => plane.currentPath.map(split).filter((s) => s.source === split(plane.current).source && s.address && !s.field && !s.make && s.word === undefined).map((s) => s.address);
+/** Where a call would be: here, or in the space one is in. */
+const callPlace = () => {
+  const here = world.at(plane.current);
+  return !here || !here.address || called.at(here) ? here : (world.at(`${here.source}|`) ?? here);
+};
 /** Every place somebody was, as a browser's back and forward. */
 let went: string[][] = [plane.currentPath];
 let at = 0;
@@ -424,13 +531,14 @@ const bar = mountView(top, 'bar', 'circle', '', '', {
   'zoom.go': (i: number) => void plane.go(plane.currentPath.slice(0, i + 1)),
   'zoom.back': () => void visit(at - 1),
   'zoom.forward': () => void visit(at + 1),
-  'zoom.call': () => void calls.press(world.at(plane.current)),
+  'zoom.call': () => void called.press(callPlace(), callPlace()?.address ? wayIn() : []),
   'zoom.dna': () => word(world.wordOf(plane.current)),
-  'zoom.node': () => void (plane.current === world.node ? plane.out() : plane.go([world.root, world.node])),
   'zoom.about': () => (docked(plane.current) ? shut('about') : open('about')),
   'zoom.talk': () => (west(plane.current) === 'talk' ? shut('talk') : open('talk')),
   'zoom.outline': () => drop(west(plane.current) !== 'outline'),
   'zoom.person': (did: string) => void showPerson(did),
+  // Pressed while its page is on its way, as after a start of the node, one stays: only a page that is there is left.
+  'zoom.node': () => void (plane.current !== world.node ? plane.go([world.root, world.node]) : document.querySelector('.frame.current .sheet') && plane.out()),
   'zoom.me': () => mine.open(),
   'zoom.show': mode,
 });
@@ -450,8 +558,8 @@ function tell(): void {
   const c = plane.counts();
   bar.session.provide('zoom', {
     path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()), orb: shown === world && world.isSpace(level), picture: shown === world ? (world.label(level).picture ?? '') : '', hash: level })),
-    call: shown === world ? calls.button(world.at(id)) : null,
-    callWhy: calls.why,
+    call: shown === world ? called.button(callPlace()) : null,
+    callWhy: called.why,
     dna: shown === world && id !== world.node && world.wordOf(id) !== undefined && !world.page(id),
     about: docked(id),
     outline: west(id) === 'outline',
@@ -506,6 +614,7 @@ world.onChange = () => {
     hands.look();
     side.look(plane.current);
     beside();
+    canvas();
     tell();
   }
 };
@@ -518,27 +627,38 @@ plane.listeners.moving.add((on) => {
     hands.look();
     side.look(plane.current);
     beside();
+    canvas();
     tell();
   });
 });
 plane.listeners.path.add((path) => {
   world.arrived(path);
+  others.arrived();
   side.look(plane.current);
   hello.hidden = true;
   beside();
+  canvas();
   greet();
+});
+/** What a new space can begin with, once there is a node that lets one make it. */
+const begin = (line: Rpc) => BEGINNINGS.map(({ from, label, icon, share, kinds: known }) => {
+  const tree = JSON.parse(engine.tree(file(`data/${from}`))) as Tree;
+  const kinds = known ?? (part(tree, 'DNA')?.[3] ?? []).filter((s) => s[0] === 'SHAPE').map((s) => textOf(s, 'LABEL') ?? textOf(s, 'NAME'));
+  return { key: from, label, icon, share, hue: Number(part(tree, 'COLOUR')?.[1] ?? 90), name: label, whatFor: `It begins with ${kinds.slice(0, -1).join(', ')} and ${kinds.at(-1)}. ${share ? 'It is shared: you can invite others.' : 'It is only yours.'}`, make: (name: string) => makeSpace(line, known ? READY[from] : dnaOf(tree), name, Boolean(share)) };
 });
 if (shown === world)
   document.body.append(
-    door(async (spaces, beside, origin) => {
+    door(async (spaces, beside, origin, line) => {
+      world.beginnings = line ? begin(line) : [];
       const before = world.links(world.root).length;
       carrier = spaces;
       world.connect(spaces?.sources(), beside, origin);
+      others.arrived();
       // The level one is in goes with the space it is of. At the start all circles are to be seen.
       if (!world.has(plane.current)) await plane.go([world.root]);
       else if (plane.current === world.root && before !== world.links(world.root).length) plane.ease(() => {});
       tell();
-    }),
+    }, host),
   );
 setInterval(() => plane.moving || world.leave(plane.currentPath), 30_000);
 // Who is in a call is asked for only while somebody looks at it: the bar does.
@@ -551,6 +671,11 @@ refused.add((what) => {
 // Load for the measurement: one record of every source changes this often (`?tick=250`).
 if (q.has('tick')) setInterval(world.disturb, num('tick', 250));
 setTimeout(() => void calibrate().then(tell), 1200);
+if (host) {
+  guide = new Guide(world, sheets, [MACHINES[0], 'Setup'], () => (split(world.node).source === MACHINES[0] ? undefined : split(world.node).source), () => (beside(), tell()));
+  document.body.append(guide.el);
+  guide.look();
+}
 beside();
 tell();
 
@@ -561,4 +686,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, outline, inspector, home, strip, mode, open, rail, calls, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });
+if (CHECKS) Object.assign(window, { browser: { look, outline, inspector, home, strip, mode, open, rail, others, calls: called, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });

@@ -1,6 +1,6 @@
 /**
  * Every shared place has a chat: in a space as We makes it, in one with kinds of its own and in one with nothing in it, between two
- * people at two nodes, for somebody who may only read, and on a phone. Over `people-world.mjs` and a new `world-talk.mjs`.
+ * people at two nodes, for somebody who may only read, and on a phone; and a sign where something new was said. Over `people-world.mjs` and a new `world-talk.mjs`.
  *
  *   AD4M_WORLD=… PORT=4179 node scripts/check-talk.mjs [folder for pictures]
  */
@@ -110,6 +110,42 @@ ok('empty: what comes after goes the same way, each once', await reads(yuki, `Se
 ok('empty: and it is no thing on the map', !(await cards(mira)).length, await cards(mira));
 await mira.shot('4-empty-after');
 
+// ---- something new was said while one was elsewhere ----
+
+const away = await open('away', { shut: true });
+const button = () => away.page.locator('.bar [data-talk]').getAttribute('data-news').catch(() => null);
+const signs = () => away.page.evaluate(() => [...document.querySelectorAll('.map-who .news')].filter((e) => e.getClientRects().length).map((e) => e.dataset.news));
+const B = [`${at.mira(blossom)}|`, `${at.yuki(blossom)}|`];
+await away.go(B[0]);
+await away.page.waitForTimeout(1500);
+ok('new: what was there before is not new', !(await signs()).length && (await button()) === null, [await signs(), await button()]);
+await yuki.go(B[1]);
+await yuki.say(`New for the street ${now}`);
+ok('new: a line in the place one is in, with the talk shut: a sign at the button', await poll(async () => (await button()) === 'yes', 10000), await button());
+await yuki.go(B[1], `${B[1].slice(0, -1)}${TASK}`);
+await yuki.say(`New about the lamps ${now}`);
+ok('new: a line at a thing: a sign at that thing on the map, and at no other', await poll(async () => (await signs()).join() === 't://task', 10000), await signs());
+await away.shot('7-new');
+await away.go();
+const home = () => away.page.evaluate((id) => { const f = [...document.querySelectorAll('.frame')].find((e) => e.dataset.path?.endsWith(`/${id}`)); return f?.dataset.news ?? null; }, B[0]);
+ok('new: and at home at the space', await poll(async () => (await home()) === 'yes', 8000), await home());
+await away.shot('8-new-at-home');
+await away.go(B[0]);
+await away.page.locator('.bar [data-talk]').click();
+ok('new: read, the sign at the button goes, and that at the thing stays', await reads(away, `New for the street ${now}`) && await poll(async () => (await button()) === null, 5000) && (await signs()).join() === 't://task', [await button(), await signs()]);
+await away.page.reload();
+await away.until(() => window.browser?.world.node.endsWith('/node|'), null, 20000);
+await away.settle(700);
+await away.go(B[0], `${B[0].slice(0, -1)}${TASK}`);
+ok('new: it is kept on this device, and read there it is gone too', await reads(away, `New about the lamps ${now}`) && await away.go(B[0]).then(() => poll(async () => !(await signs()).length && (await button()) === null, 5000)), [await signs(), await button()]);
+await away.say(`Mine ${now}`);
+await away.page.waitForTimeout(1500);
+ok('new: what I say myself is not', (await button()) === null && !(await signs()).length);
+await away.go(G[0]);
+await yuki.go(G[1], `${G[1]}${enc('work://hedge')}`);
+await yuki.say(`New about the hedge ${now}`);
+ok('new: the same in a space with kinds of its own', await poll(async () => (await signs()).join() === 'work://hedge', 10000), await signs());
+
 // ---- who may only read, and a phone ----
 
 const reader = await open('reader', { token: world.mira.read });
@@ -128,6 +164,6 @@ ok('phone: one reads and writes', await reads(phone, `From the phone ${now}`), a
 const small = await phone.page.evaluate(() => [...document.querySelectorAll('.bar we-button, .bar button')].filter((b) => b.getClientRects().length).map((b) => Math.round(b.getBoundingClientRect().width)));
 ok('phone: nothing in the bar is too small to press', Math.min(...small) >= 30, small);
 await phone.shot('6-phone');
-ok('no mistakes on the pages', ![mira, yuki, reader, phone].some((p) => p.errors.length), [mira, yuki, reader, phone].map((p) => p.errors));
+ok('no mistakes on the pages', ![mira, yuki, reader, phone, away].some((p) => p.errors.length), [mira, yuki, reader, phone, away].map((p) => p.errors));
 await browser.close();
 end();

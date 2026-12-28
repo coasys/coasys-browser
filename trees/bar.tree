@@ -174,9 +174,10 @@ VIEW
             we:button
               PROP ( NAME variant, EXPR "zoom.talking ? 'soft' : 'ghost'" )
               PROP ( NAME square, VALUE true )
-              PROP ( NAME label, VALUE "Talk" )
-              PROP ( NAME title, VALUE "Talk" )
+              PROP ( NAME label, EXPR "zoom.news ? 'Talk, something new was said' : 'Talk'" )
+              PROP ( NAME title, EXPR "zoom.news ? 'Talk: something new was said' : 'Talk'" )
               PROP ( NAME data-talk, VALUE true )
+              PROP ( NAME data-news, EXPR "zoom.news ? 'yes' : null" )
               PROP ( NAME pressed, EXPR "zoom.talking" )
               ON ( EVENT click )
                 DO ( CALL ( PROFILE zoom, NAME talk ) )

@@ -181,6 +181,10 @@ export class Levels {
   private path: string[] = [];
   /** Whether there is a call at a level now, for its look. */
   live?: (id: string) => boolean;
+  /** Whether something new was said at a level, or in a space, since I was there. */
+  unread?: (id: string) => boolean;
+  /** At which addresses of a source that is. */
+  unreadIn?: (source: string) => ReadonlySet<string>;
   /** Somebody pressed a word of a page: the level that explains it. */
   onWord?: (id: string) => void;
   /** Something to do, pressed on such a page. */
@@ -840,7 +844,7 @@ export class Levels {
       ...plain, look, ...(this.sameId(id) === id ? {} : { face: this.sameId(id) }), form: look === 'card' ? 'card' : 'disc', ...(kids ? { kids } : {}), ...(typeof colour === 'number' ? { hue: colour } : {}),
       ...(members.length ? { faces: members.map((m) => ({ did: String(m[1]), name: textOf(m, 'NAME') ?? '', hue: hueOf(String(m[1])), picture: textOf(m, 'PICTURE') })) } : {}),
       ...(look === 'ring' && !this.asleep(source) && this.live?.(id) ? { glow: true } : {}),
-      ...(this.fresh.has(id) ? { fresh: true } : {}),
+      ...(this.fresh.has(id) ? { fresh: true } : {}), ...(this.unread?.(id) ? { news: true } : {}),
       ...(moved && moved.until > Date.now() ? { said: `${moved.who} moved this` } : {}),
       ...(level !== this.root && drawn?.pins.has(id) ? { pinned: true } : {}),
       ...(address ? this.word(source, t, about) : { line: this.sayPlace(source, t, members.length) }),

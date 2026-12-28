@@ -52,11 +52,12 @@ export class Side {
   /** The record of a call is the level one is at: what is said in it is all there is to read. */
   private atCall?: Place;
 
-  constructor(private place: (id: string) => Place | undefined, tellWhy: boolean, private visit: (address: string) => void = () => {}, private spoken: () => Spoken | undefined = () => undefined) {
+  constructor(private place: (id: string) => Place | undefined, tellWhy: boolean, private visit: (address: string) => void = () => {}, private spoken: () => Spoken | undefined = () => undefined, /** Somebody has seen the last line of a place. */ private saw: (source: string, address: string, at: string) => void = () => {}) {
     this.el.className = 'side';
     this.body.className = 'panel';
     this.why.className = 'why';
     this.el.append(this.body, ...(tellWhy ? [this.why] : []));
+    document.addEventListener('visibilitychange', () => this.fill());
     // Who reads back to the first line that is here gets the ones before it.
     this.body.addEventListener('scroll', (e) => {
       const list = e.target instanceof HTMLElement && e.target.matches('[data-lines]') ? e.target : undefined;
@@ -70,6 +71,8 @@ export class Side {
   /** Whether one can talk at a level, before one is there. */
   offers = (id: string): boolean => { const p = this.place(id); return this.has(p) || this.isCall(p) || Boolean(p && this.spoken()?.live); };
   private isCall = (p: Place | undefined): boolean => Boolean(p?.tree && part(p.tree, 'TRANSCRIPT'));
+  /** Whether the chat of a level is what is shown now. */
+  shows = (id: string): boolean => Boolean(this.view && !this.shut && !this.shown && this.at?.id === id);
   /** Somebody opened or shut it: the talk is drawn only while it can be seen. */
   open(on: boolean): void {
     if (this.shut === !on) return;
@@ -281,6 +284,8 @@ export class Side {
     const many = this.many.get(key) ?? LINES;
     const { list, total, waits } = line ? this.said(source, me, line, many) : { list: [], total: 0, waits: Boolean(part(part(tree, 'SHOWS') ?? tree, 'PENDING')) };
     this.total = total;
+    // Seen is what is on a page somebody looks at.
+    if (!document.hidden && this.first(line) && list[0]) this.saw(source, address, list[0].at);
     // The calls of the place stand between the lines by when they began. Those from before the first line that is here come with it.
     const from = total > many ? list.at(-1)?.at ?? '' : '';
     const calls = this.first(line) ? (this.spoken()?.held(this.at, Math.ceil(many / LINES) * CALLS) ?? []).filter((c) => c.since >= from) : [];

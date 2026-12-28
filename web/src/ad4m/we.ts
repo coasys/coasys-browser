@@ -8,7 +8,7 @@ import { isMany, isReference, type Shape } from '../shapes';
 import type { Tree } from '../tree';
 
 const TALK = 'https://coasys.org/sdna/talk#';
-const MESSAGE = `${TALK}MessageShape`;
+export const MESSAGE = `${TALK}MessageShape`;
 export const COLLECTION = 'we://CollectionBlock';
 export const LINE = 'we://TextBlock';
 const n = (symbol: string, value: Tree[1] = null, ...children: Tree[]): Tree => [symbol, value, false, children];
@@ -60,6 +60,8 @@ export const beginOf = (): Tree => n('ACTION', null, n('NAME', BEGIN), n('KIND',
 export const answersOf = (shape: Shape) => shape.properties.find((p) => p.path === RESPONSE && isMany(p));
 /** Which of the collections there are what somebody wrote at a thing: a call about it hangs there too. */
 export const ANSWERED = { kind: ANSWER };
+export const CHANNEL = 'channel';
+export const TYPED = { source: 'typed' };
 /** Whether everybody adds to this collection on their own. Any other one is a text of whoever wrote it, and nobody writes into it. */
 export const isFeed = (record: Tree): boolean => record[3].find((c) => c[0] === 'mode')?.[1] !== 'document';
 /** What somebody wrote at a thing, as We keeps it: a document of one paragraph, hanging on the thing and on its thread. */

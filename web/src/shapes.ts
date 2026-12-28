@@ -124,6 +124,13 @@ export class Offers {
     return undefined;
   }
 
+  /** The kinds that are said in a talk and name what they are about: those that say so, or, where none does, those with one text and nothing else. */
+  talks(interfaces: string[]): Tie[] {
+    const all = [...new Map([...this.ties.values()].flat().filter((t) => !t.held).map((t) => [t.name, t])).values()];
+    const said = this.known.some((i) => interfaces.includes(i));
+    return all.filter((t) => { const rest = t.shape.properties.filter((p) => isWritable(p) && p !== t.field); return said ? t.shape.parents.some((i) => interfaces.includes(i)) : rest.length === 1 && typeOf(rest[0]) === 'string' && !rest[0].in?.length && !isMany(rest[0]); });
+  }
+
   private params(shape: Shape, but?: PropertyShape): Tree[] {
     return shape.properties.filter((p) => isWritable(p) && p !== but).map((p) => {
       const tree = n('PARAM', null, n('NAME', p.name!), n('TYPE', typeOf(p)), n('LABEL', words(p.name!)), n('ANCHOR', p.anchor ?? p.path));

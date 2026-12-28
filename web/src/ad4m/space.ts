@@ -23,7 +23,7 @@ import { sameName } from './people';
 import { Around } from './around';
 import { CHILD, EXTRACTED, Found, HEARD, ownKind, ONLY, RECOGNISED } from './found';
 import coasys from './coasys.json';
-import { ANSWERED, answersOf, BEGIN, beginOf, callOf, callValues, COLLECTION, COMMENT, commentOf, commentOps, HOME, homeValues, isFeed, LINE, ROOT, SAY, type TalkForm, talkForm, talkOf, unheard } from './we';
+import { ANSWERED, answersOf, CHANNEL, MESSAGE, TYPED, BEGIN, beginOf, callOf, callValues, COLLECTION, COMMENT, commentOf, commentOps, HOME, homeValues, isFeed, LINE, ROOT, SAY, type TalkForm, talkForm, talkOf, unheard } from './we';
 import { EVERY, Glimpse, Presence } from './presence';
 import { clip, titleOf } from '../names';
 import { BOOKS, connectsOf, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
@@ -51,6 +51,8 @@ const FACE = 'we://Space';
 const OUTSIDE = 45_000;
 /** The states of a shared space at this executor that are not simply in order. */
 const HOW: Record<string, string> = { NEIGHBOURHOOD_CREATION_INITIATED: 'sharing', NEIGHBOURHOOD_JOIN_INITIATED: 'joining', LINK_LANGUAGE_FAILED_TO_INSTALL: 'broken', LINK_LANGUAGE_INSTALLED_BUT_NOT_SYNCED: 'coming', SYNCED: 'in-order' };
+/** So many of the last lines of each kind are looked at for what is new. */
+const LATELY = 60;
 /** Who is where in the space now. */
 const AROUND = 'around:';
 /** What was found in a call. */
@@ -219,6 +221,7 @@ export class Ad4mSpace implements PageSource {
   }
   dispose(): void {
     clearTimeout(this.later);
+    clearTimeout(this.newsTimer);
     clearTimeout(this.airing);
     clearTimeout(this.bare?.timer);
     this.around?.stop();
@@ -673,6 +676,7 @@ export class Ad4mSpace implements PageSource {
     const inCall = [...new Set([...(this.around?.list() ?? []).filter((w) => w.call).map((w) => w.did), ...there])];
     if (inCall.length) tree[3].push(n('CALL', null, ...inCall.map((did) => n('MEMBER', did, ...(this.said(did)?.name ? [n('NAME', this.said(did)!.name!)] : [])))));
     if (this.members) tree[3].push(...this.members.list.map((d) => this.member(d)));
+    if (this.news) tree[3].push(n('NEWS', null, ...[...this.news].map(([at, { at: when, by }]) => n('PLACE', at, n('AT', when), n('BY', by)))));
     return tree;
   }
   // ---- what it looks like from outside ----
@@ -701,6 +705,7 @@ export class Ad4mSpace implements PageSource {
     };
     const calls = async () => void (face.there = this.writer!.knows(uuid) ? face.seen.read(await this.writer!.online(uuid)) : []);
     if (this.social) this.askMembers(again);
+    if (!this.groups) this.askNews();
     // A space without such a record says no: then it is known by its name alone.
     void Promise.allSettled([own(), ...(sharedUrl && this.writer ? [calls()] : [])]).then(() => {
       Object.assign(face, { at: Date.now(), busy: false, seenTwice: again });
@@ -794,17 +799,62 @@ export class Ad4mSpace implements PageSource {
   private askHome(): void {
     if (!this.form?.we) return void (this.talk = undefined);
     this.ask('where its messages are', async () => {
+      const now = await this.findHome();
+      if (JSON.stringify(now) === JSON.stringify(this.talk)) return;
+      this.talk = now;
+      this.log.push({ address: '' });
+      this.askNews();
+    }, () => this.askHome());
+  }
+  private async findHome(): Promise<NonNullable<typeof this.talk>> {
       const { uuid, sharedUrl } = this.handle;
       const [roots, urls, mine] = await Promise.all([this.reader.links(uuid, { predicate: ROOT }), this.reader.links(uuid, { predicate: SPACE.url }), this.reader.links(uuid, { source: HOME, predicate: SPACE.type })]);
       // Records of other spaces can lie beside its own.
       const own = urls.filter((l) => sharedUrl && l.target.replace(SCHEME, '') === sharedUrl.replace(SCHEME, '')).map((l) => l.source);
       const root = roots.find((l) => own.includes(l.source)) ?? (own.length || roots.length > 1 ? undefined : roots[0]);
-      const now = { home: root?.target ?? HOME, there: Boolean(root) || mine.length > 0, ...(root || !own.length ? {} : { space: own[0] }), before: Boolean(root) && root!.target !== HOME && mine.length > 0 };
-      if (JSON.stringify(now) === JSON.stringify(this.talk)) return;
-      this.talk = now;
-      this.log.push({ address: '' });
-    }, () => this.askHome());
+      return { home: root?.target ?? HOME, there: Boolean(root) || mine.length > 0, ...(root || !own.length ? {} : { space: own[0] }), before: Boolean(root) && root!.target !== HOME && mine.length > 0 };
   }
+
+  // ---- what others said last, and at which place ----
+
+  /** By place, the space's own address being empty: when somebody else wrote there last. Nothing until it was looked for. */
+  /** What a link of a new line is known by. */
+  private talkFlags = new Set<string>();
+  private news?: Map<string, { at: string; by: string }>;
+  private newsTimer: ReturnType<typeof setTimeout> | 0 = 0;
+  /** Lines come many at once: they are looked for together. */
+  private askNews(): void {
+    if (this.handle.sharedUrl) this.newsTimer ||= setTimeout(() => ((this.newsTimer = 0), this.ask('what was said last', () => this.readNews())), 400);
+  }
+  private async readNews(): Promise<void> {
+    const { uuid } = this.handle;
+    const last = async (cls: string, where?: object): Promise<Row[]> => (await this.reader.query(uuid, cls, { ...(where ? { where } : {}), order: [['timestamp', 'DESC']], limit: LATELY })).rows.filter((r) => r.author && r.author !== this.reader.me);
+    const id = (v: unknown): string => (typeof v === 'string' ? v : Array.isArray(v) ? id(v[0]) : '');
+    const out: [string, Row][] = [];
+    // A space nobody is in is not read whole: of We's kinds one can ask alone whether they are here.
+    const we = this.groups ? Boolean(this.form?.we) : (await Promise.all([LINE, COLLECTION].map((source) => this.reader.links(uuid, { source, predicate: 'ad4m://shape' })))).every((l) => l.length);
+    if (we) {
+      const talk = this.talk ?? (await this.findHome());
+      const [lines, answers] = await Promise.all([last(LINE, TYPED), last(COLLECTION, ANSWERED)]);
+      const homes = [talk.home, HOME];
+      const others = [...new Set(lines.map((r) => id(r.partOf)).filter((p) => p && !homes.includes(p)))];
+      // Of what else holds typed texts only a channel is a place to talk in: a call is read as a whole, and a comment is counted as one.
+      const channels = new Set(others.length ? (await this.reader.query(uuid, COLLECTION, { where: { id: others }, properties: ['kind'] })).rows.filter((r) => r.kind === CHANNEL).map((r) => r.id) : []);
+      for (const r of lines) { const of = id(r.partOf); if (homes.includes(of) || (!of && id(r.respondsTo))) out.push(['', r]); else if (channels.has(of)) out.push([of, r]); }
+      for (const r of answers) { const of = id(r.inThread) || id(r.respondsTo); if (of) out.push([of, r]); }
+    }
+    for (const tie of this.offers?.talks([MESSAGE]) ?? []) for (const r of await last(tie.shape.cls)) {
+      const of = id(r[tie.field.name!]);
+      if (of && !this.hung.kinds.has(r.id) && !this.hung.calls.includes(of)) out.push([of === SELF ? '' : of, r]);
+    }
+    const now = new Map<string, { at: string; by: string }>();
+    for (const [place, r] of out) { const at = String(r.createdAt ?? ''); if (at > (now.get(place)?.at ?? '')) now.set(place, { at, by: String(r.author) }); }
+    if (this.news && JSON.stringify([...now]) === JSON.stringify([...this.news])) return;
+    this.news = now;
+    this.log.push({ address: '' });
+    this.tell();
+  }
+
   private weTalk(): Tree[] {
     const [line, list] = [this.ofClass(LINE), this.ofClass(COLLECTION)];
     if (!this.handle.sharedUrl || !this.talk || !line || !list) return [];
@@ -1390,6 +1440,7 @@ export class Ad4mSpace implements PageSource {
       this.canvas = placeShape(shapes);
       this.form = talkForm(shapes);
       this.askHome();
+      this.askNews();
       this.hung.stale = true;
       void this.empty(!shapes.some((s) => !s.cls.startsWith('ad4m://'))).then(() => this.tell());
       const books = this.books();
@@ -1397,6 +1448,7 @@ export class Ad4mSpace implements PageSource {
       const carries = this.offers?.carries ?? [];
       this.offers = new Offers(new Map(named.filter(([name]) => !books.includes(name))), this.flows);
       this.offers.carries = carries;
+      this.talkFlags = new Set(this.offers.talks([MESSAGE]).flatMap((t) => t.shape.properties.filter((p) => p.has_value !== undefined).map((p) => p.path)));
       this.places.clear();
       if (this.flows.length) this.readRuns();
       this.shapesRead = read;
@@ -1598,6 +1650,7 @@ export class Ad4mSpace implements PageSource {
       if (all || links.some((l) => mine.has(l.predicate) && l.predicate.startsWith('we://'))) for (const [level, p] of this.places) (p.stale = true), this.log.push({ address: level === SELF ? '' : level });
     }
     this.found?.heard(links, all);
+    if (this.groups && (all || links.some((l) => l.predicate === SPACE.type || l.predicate === this.form?.type[0] || this.talkFlags.has(l.predicate)))) this.askNews();
     const { form } = this;
     if (form && (all || links.some((l) => l.predicate === EXTRACTED || l.predicate === ONLY || l.predicate.startsWith('ad4m://interp') || l.predicate === form.type[0] || !form.to.held && l.predicate === form.to.path || this.hung.calls.includes(l.source) || this.hung.kinds.has(l.source)))) this.hung.stale = true, this.guess(links, form), this.log.push({ address: '' });
     for (const l of links) this.proofs.delete(l.source);

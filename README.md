@@ -181,6 +181,10 @@ Every shared place has a chat (`side.ts`, `talk.ts`, `trees/chat.tree`), with wh
 
 `?why=1` says why there is a chat here, or why not.
 
+Something new that somebody else said while one was elsewhere is a small lilac sign at its thing on the map, at the space at home, and at the
+Talk button for the place one is in (`unread.ts`). The space says who said something last and where (`NEWS`, from the last 60 lines of each
+kind); how far one has read is kept on this device alone. At home that is asked of spaces with We's kinds; of others it is known once one was in.
+
 A call (`call.ts`, `trees/call.tree`) needs a shape with the interface `call.tree` is `FOR`, and a space that can carry it: by
 signals, or by the executor when everybody is at it. The call is a record. The media is the client's own session (`media.ts`).
 

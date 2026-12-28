@@ -82,7 +82,8 @@ export function mount(levels: Levels, themes: Map<string, unknown>, id: string, 
   // A template that is only here to be looked at has its own look. Everything else is in the browser's.
   if (theme && mode === 'view') applyThemeVars(el, themes.get(theme) as never, { crossFade: false });
   if (word !== undefined) {
-    if (word === '') {
+    // The map is that of a whole place. What a thing is, or a kind, stands in sentences.
+    if (word === '' && !address) {
       ensureDna();
       const m = mountView(el, 'dna', source, '', '', {}, broke);
       m.session.flush();

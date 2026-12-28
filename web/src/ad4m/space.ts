@@ -101,6 +101,8 @@ interface Answer {
   told: boolean;
   /** When it was looked at last. */
   at: number;
+  /** Only in the trial: the executor follows it. This ends that. */
+  stop?: () => void;
 }
 interface Held { tree?: Tree | null; stale: boolean; told: boolean; at: number }
 
@@ -234,6 +236,7 @@ export class Ad4mSpace implements PageSource {
     clearInterval(this.membersTimer);
     this.relieve();
     this.presence?.stop();
+    this.unfollow();
   }
 
   /** The class of a record, asked of the node: one that was just made is not known here yet, and everybody has to say the same. */
@@ -1310,6 +1313,7 @@ export class Ad4mSpace implements PageSource {
       this.places.clear();
       if (this.flows.length) this.readRuns();
       this.shapesRead = read;
+      if (this.reader.follow) for (const g of this.tied.values()) for (const a of g.answers.values()) a.stop?.();
       this.tied.clear();
       if (this.handle.sharedUrl && this.canWrite) this.askCarries();
       // A record that had no shape may have one now, and views may have asked for a shape that was not here.
@@ -1344,6 +1348,7 @@ export class Ad4mSpace implements PageSource {
   private load(g: Group, key: string, a: Answer, whole = true): void {
     if (this.problems.has(`${g.name} ${key}`)) return;
     a.stale = false;
+    if (this.reader.follow) return this.follow(g, key, a);
     // A page that does not begin at the start moves with all that is before it.
     a.whole ||= whole || !a.ids || a.query.from > 0;
     this.ask(`${g.name} ${key}`, async () => {
@@ -1358,6 +1363,52 @@ export class Ad4mSpace implements PageSource {
       a.told = true;
       this.log.push({ address: this.nameOf(g.shape) });
     });
+  }
+  /** The trial (`trial.live`): the executor says itself when the answer is another. */
+  private follow(g: Group, key: string, a: Answer): void {
+    this.ask(`${g.name} ${key}`, async () => {
+      a.stop?.();
+      a.stop = undefined;
+      const { query } = a;
+      const left = [...query.left];
+      if (query.list && !(a.list = await this.listOf(query.list.id, query.list.name))) left.push('tie');
+      a.left = left;
+      const page = left.length ? { limit: WHOLE } : { limit: Math.max(1, this.most(a)), offset: query.from };
+      const { first, stop } = this.reader.follow!(this.handle.uuid, g.shape.cls, { ...this.fitting(a), order: query.order, ...page, count: true }, ({ rows, total }) => {
+        // It changed before, and nobody came to see: whoever comes back has to ask.
+        if (a.told && a.ids) {
+          stop();
+          a.stop = undefined;
+          a.stale = true;
+        } else {
+          const had = a.ids ?? [];
+          for (const row of rows) {
+            this.keep(row.id, this.toTree(g, row));
+            this.records.get(row.id)!.stale = false;
+          }
+          a.ids = rows.map((r) => r.id).slice(0, this.most(a));
+          a.total = total;
+          const now = new Set(a.ids);
+          for (const id of had) if (!now.has(id) && this.records.get(id)?.tree) this.want(id);
+          if (!query.where && !query.list) g.count = total ?? g.count;
+          a.told = true;
+        }
+        this.log.push({ address: this.nameOf(g.shape) });
+        this.tell();
+      });
+      a.stop = stop;
+      try {
+        await first;
+      } catch (e) {
+        stop();
+        a.stop = undefined;
+        a.stale = true;
+        throw e;
+      }
+    });
+  }
+  private unfollow(): void {
+    for (const g of [...(this.groups?.values() ?? []), ...this.tied.values()]) for (const a of g.answers.values()) a.stop?.();
   }
   private async all(g: Group, a: Answer): Promise<void> {
     const { query } = a;
@@ -1516,6 +1567,7 @@ export class Ad4mSpace implements PageSource {
     let tell = all || this.viewsStale || this.staleShapes || failed || [...this.places.values()].some((p) => p.stale);
     /** Records that are read with an answer they are in. */
     const asked = new Set<string>();
+    if (this.reader.follow) for (const g of [...(this.groups?.values() ?? []), ...this.tied.values()]) for (const a of g.answers.values()) if (a.stop) for (const id of a.ids ?? []) asked.add(id);
     for (const g of all ? [] : [...(this.groups?.values() ?? []), ...this.tied.values()]) {
       const by = new Map(g.shape.properties.map((p) => [p.path, p]));
       const hit = links.filter((l) => by.has(l.predicate));
@@ -1539,7 +1591,7 @@ export class Ad4mSpace implements PageSource {
         const tied = a.list ? links.filter((l) => l.predicate === a.list && l.source === a.query.list?.id) : [];
         for (const l of tied) named.add(l.target);
         if (!named.size) continue;
-        if (a.stale) continue;
+        if (a.stale || a.stop) continue;
         if (a.told && !this.busy.has(`${g.name} ${key}`)) {
           // It changed before, and nobody came to see. Whoever comes back has to ask.
           a.stale = tell = true;
@@ -1576,7 +1628,7 @@ export class Ad4mSpace implements PageSource {
     for (const r of this.records.values()) r.stale = true;
     for (const g of [...(this.groups?.values() ?? []), ...this.tied.values()]) {
       g.staleCount = true;
-      for (const a of g.answers.values()) a.stale = a.whole = true;
+      for (const a of g.answers.values()) if (!a.stop) a.stale = a.whole = true;
     }
     this.log.push({ address: '' });
   }
@@ -1589,6 +1641,7 @@ export class Ad4mSpace implements PageSource {
     const late = <T extends { at: number }>(m: Map<string, T>) => [...m].sort(([, a], [, b]) => b.at - a.at).slice(KEEP).map(([k]) => k);
     for (const g of [...(this.groups?.values() ?? []), ...this.tied.values()])
       for (const key of late(g.answers)) {
+        g.answers.get(key)!.stop?.();
         g.answers.delete(key);
         this.forgot.add(g.name);
       }
@@ -1615,6 +1668,7 @@ export class Ad4mSpace implements PageSource {
     this.relieve();
     this.unwatch?.();
     this.unwatch = undefined;
+    this.unfollow();
     this.groups = this.offers = undefined;
     this.shapesRead = 0;
     this.flows = [];

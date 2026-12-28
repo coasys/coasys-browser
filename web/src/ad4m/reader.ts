@@ -6,6 +6,7 @@ import { Ad4mClient, LinkQuery, Literal } from '@coasys/ad4m';
 
 import type { Flow, PropertyShape, Shape } from '../shapes';
 
+import { CHECKS } from '../build';
 import { NOTE, readNote, textOfFile } from './kinds';
 import { known } from './we';
 import { pictureFrom, type Profile, profileFrom, line, text } from './people';
@@ -18,12 +19,17 @@ const READS = new Set([
   'agent.get', 'agent.byDid', 'agent.byDIDs', 'expression.get', 'perspective.all', 'perspective.shapes', 'perspective.modelQuery', 'perspective.subjectClassesOf',
   // What it says about itself: its flows (they are links) and where records are in them, whether a link is signed as it says.
   'perspective.queryLinks', 'perspective.flowStates',
+  // Only with the trial below.
+  'perspective.subscribe', 'perspective.resyncSubscription', 'perspective.disposeQuery',
 ]);
 /** How often each message went out, and every one that was stopped: for the check and the costs. */
 export const traffic = { sent: {} as Record<string, number>, stopped: [] as string[] };
 
-/** For the check: a write by the client itself, and a line that breaks. */
-export const trial = { write: undefined as undefined | (() => Promise<unknown>), cut: () => {} };
+/**
+ * For the check: a write by the client itself, and a line that breaks. With `live` (`?subscribe` in the build for the checks) the
+ * executor follows each question itself, instead of being asked again after link events: to measure the two ways, and off everywhere else.
+ */
+export const trial = { write: undefined as undefined | (() => Promise<unknown>), cut: () => {}, live: CHECKS && new URLSearchParams(globalThis.location?.search).has('subscribe') };
 
 /** The line as it is now. */
 interface Line { again?: () => void }
@@ -69,6 +75,8 @@ export interface Reader {
   spaces(changed: (list: Handle[]) => void): void;
   shapes(uuid: string): Promise<Shape[]>;
   query(uuid: string, cls: string, query: object): Promise<Rows>;
+  /** Only in the trial: the same question, answered again by the executor whenever its answer changes. `first` is there with the first answer. */
+  follow?(uuid: string, cls: string, query: object, got: (now: Rows) => void): { first: Promise<void>; stop: () => void };
   classesOf(uuid: string, ids: string[]): Promise<Record<string, string[]>>;
   /** How records move here. `uri` is the flow's own address. */
   flows(uuid: string): Promise<(Flow & { uri: string })[]>;
@@ -225,6 +233,11 @@ export async function connect(url: string, token: string): Promise<Reader> {
     async query(uuid, cls, query) {
       const { instances, totalCount } = await ad4m.perspective.modelQuery(uuid, cls, JSON.stringify(query)) as { instances: Row[]; totalCount?: number };
       return { rows: instances, total: totalCount };
+    },
+    follow: !trial.live ? undefined : (uuid, cls, query, got) => {
+      const live = ad4m.perspective.liveQuery(uuid, { className: cls, queryJson: JSON.stringify(query) }, (raw) => raw as { instances: Row[]; totalCount?: number }, { keepAliveMs: 0 });
+      live.subscribe((s) => { if (s.data) got({ rows: s.data.instances, total: s.data.totalCount }); });
+      return { first: live.first.then(() => {}), stop: () => live.dispose() };
     },
     classesOf: (uuid, ids) => ad4m.perspective.subjectClassesOf(uuid, ids),
     async flows(uuid) {

@@ -5,6 +5,7 @@
  *   AD4M_WORLD=… PORT=4179 node scripts/measure-live.mjs [--records=1000] [--rate=20] [--seconds=30]
  *
  * Over the throwaway world of `ad4m-world.mjs`; it adds the missing records to its Tool Library itself.
+ * With `--subscribe` the executor follows the questions itself (`trial.live` in `reader.ts`): the same page, the other way.
  * `rate` is link events per second, counted by a client outside the page and printed.
  */
 import { readFileSync } from 'node:fs';
@@ -26,7 +27,7 @@ const cpu = () => { const f = readFileSync(`/proc/${world.pid}/stat`, 'utf8').re
 
 const browser = await launch();
 for (const mode of ['view', 'data']) {
-  const p = await person(await browser.newContext({ viewport: { width: 1600, height: 900 } }), { url: world.url, token: world.token });
+  const p = await person(await browser.newContext({ viewport: { width: 1600, height: 900 } }), { url: world.url, token: world.token, query: process.argv.includes('--subscribe') ? 'subscribe=1&' : '' });
   let bytes = 0;
   const cdp = await p.page.context().newCDPSession(p.page);
   await cdp.send('Network.enable');

@@ -593,6 +593,7 @@ html:not([data-home]) .ad4m > .open { display: none; }
 .sheet .send span.value { border-color: transparent; background: none; padding-right: 0; text-align: right; font-weight: 600; }
 .sheet .stop { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
 .sheet .srow .note { font-size: 12px; color: var(--dim); font-style: italic; }
+.sheet .note.refused { color: var(--we-role-danger-text, var(--we-role-danger)); font-style: normal; font-weight: 600; }
 .sheet .pic { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; display: block; }
 .sheet .send .value.none { color: var(--dim); font-weight: 500; }
 .sheet .didline { font: 12px/1.5 var(--mono); color: var(--dim); overflow-wrap: anywhere; padding: 0 0 4px; }

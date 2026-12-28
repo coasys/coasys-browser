@@ -84,6 +84,8 @@ export class Sheet {
   private timer = 0;
   private words = '';
   private held = false;
+  /** What was refused of what was sent from here, by what it was for: it stands until that is taken, or one goes elsewhere. */
+  private refused = new Map<string, { title: string; no: string }>();
   private up = (): void => {
     this.held = false;
     setTimeout(() => this.look());
@@ -133,6 +135,7 @@ export class Sheet {
     this.drawn = this.words = '';
     this.lines.clear();
     this.opened.clear();
+    this.refused.clear();
     this.look();
     this.box.scrollTop = 0;
   }
@@ -147,8 +150,8 @@ export class Sheet {
     const { source, name } = this.at;
     const page = this.page();
     const area = !page && (name ? AREA_KEYS.has(name) : source === this.sources[0]);
-    // What the page draws: an area's nouns, or the one noun a page of its own is for.
-    const marks = area ? this.nouns(name).map((n) => ({ source: n.source, name: n.name })) : [{ source, name }];
+    // What the page draws: an area's nouns, or the one noun a page of its own is for. The overview says who one is.
+    const marks = area ? (name ? this.nouns(name) : [this.noun('Profile')].filter((n) => n !== undefined)).map((n) => ({ source: n.source, name: n.name })) : [{ source, name }];
     const trees = marks.map((m) => this.host.open(m.source, m.name));
     const d = area ? this.world.about(this.sources[0], '') : this.world.about(source, name);
     if (!d || (!area && !trees[0])) return;
@@ -158,7 +161,7 @@ export class Sheet {
       // A view of its own follows by itself: only what can be done under it, and how that went, is drawn again.
       const flat = (tree: Tree | null) => (tree && this.view?.key === name ? tree[3].map((r) => (r[0] === 'RECORD' ? [part(r, 'CAN'), part(r, 'LAST')] : 0)) : tree && strip(tree));
       const growing = JSON.stringify([name, trees.map(flat), [...this.plain], this.words, this.world.pending, this.host.mode?.chosen()]);
-      if (growing !== this.last) this.draw(source, name, trees);
+      if (growing !== this.last) this.draw(source, name, trees), this.unsaid();
       this.last = growing;
       this.drawn = now;
     }
@@ -397,12 +400,24 @@ export class Sheet {
     s.addEventListener('change', (e) => send(String((e as CustomEvent).detail)));
     return s;
   }
-  /** Send a field write or a deed straight, no form: a refusal is said where it happened. */
-  private send(ask: Ask, values: Record<string, unknown>, into?: HTMLElement): void {
+  /** Send a field write or a deed straight, no form. The page is drawn again, so that a control shows what holds; a refusal is drawn with it. */
+  private send(ask: Ask, values: Record<string, unknown>, _by?: HTMLElement): void {
     const no = ask.send(values);
-    if (no && into) into.append(el('span', 'note', no));
+    if (no) this.refused.set(ask.id, { title: ask.title, no });
+    else this.refused.delete(ask.id);
     this.last = this.drawn = '';
     this.look();
+  }
+  /** A refusal of what has no row that says it, a deed's, stands above everything. */
+  private unsaid(): void {
+    const said = new Set([...this.main.querySelectorAll<HTMLElement>('[data-refused]')].map((e) => e.dataset.refused));
+    for (const [id, { title, no }] of this.refused) if (!said.has(id)) this.main.prepend(this.refusal(id, `${title}: ${no}`));
+  }
+  private refusal(id: string, text: string): HTMLElement {
+    const e = el('span', 'note refused', text);
+    e.dataset.refused = id;
+    e.setAttribute('role', 'alert');
+    return e;
   }
   /** A button that asks once inside its own row's end before it does the thing. */
   private sureBtn(label: string, run: () => void, opts: { icon?: string; tone?: string; confirm?: string } = {}): HTMLElement {
@@ -441,6 +456,8 @@ export class Sheet {
     body.append(head);
     if (f.whatFor) body.append(el('span', 'ssub', f.whatFor));
     if (f.note) body.append(el('span', 'note', f.note));
+    const no = this.refused.get(f.id);
+    if (no) body.append(this.refusal(f.id, no.no));
     row.append(body);
     const end = el('div', 'send');
     if (f.write) {
@@ -602,10 +619,10 @@ export class Sheet {
     w.append(el('span', 'ysub', handle && handle !== '—' ? `@${handle}` : 'Your settings, in every space'));
     who.append(w);
     const acts = el('div', 'yacts');
-    acts.append(
-      this.sbtn('View profile', () => this.go(this.sources[0], 'account'), { icon: 'eye' }),
-      this.sbtn('Edit', () => this.go(this.sources[0], 'account'), { icon: 'pencil-simple' }),
-    );
+    // Its card in Account, or that with its editor open. Where nobody says who one is there is only the way to Account.
+    if (profile) acts.append(this.sbtn('View profile', () => this.go(this.sources[0], 'Profile'), { icon: 'eye' }));
+    else acts.append(this.sbtn('Account', () => this.go(this.sources[0], 'account'), { icon: 'user-circle' }));
+    if (profile?.fields.some((f) => f.write)) acts.append(this.sbtn('Edit', () => (this.go(this.sources[0], 'Profile'), this.editProfile()), { icon: 'pencil-simple' }));
     who.append(acts);
     card.append(who);
     const about = profile?.fields.find((f) => f.name === 'about')?.value;
@@ -670,6 +687,13 @@ export class Sheet {
     return row;
   }
 
+  /** The editor of the profile, under its card in Account. */
+  private editProfile(): void {
+    const field = this.panelOf('Profile')?.fields.find((f) => f.write);
+    const card = this.main.querySelector<HTMLElement>('[data-card="Profile"]');
+    if (field && card) this.write(field.id, card);
+  }
+
   /** Account: your profile, signing in and recovery, and your plan. */
   private account(): Node[] {
     const out: Node[] = [];
@@ -693,12 +717,7 @@ export class Sheet {
     w.append(el('span', 'yname', name), el('span', 'ysub', handle && handle !== '—' ? `@${handle}` : ''));
     head.append(w);
     const acts = el('div', 'yacts');
-    acts.append(
-      this.sbtn('Edit profile', () => {
-        const f = p?.fields.find((x) => x.write);
-        if (f) this.write(f.id, card);
-      }, { icon: 'pencil-simple' }),
-    );
+    if (p?.fields.some((f) => f.write)) acts.append(this.sbtn('Edit profile', () => this.editProfile(), { icon: 'pencil-simple' }));
     head.append(acts);
     card.append(head);
     const bio = p?.fields.find((f) => f.name === 'about')?.value;

@@ -148,6 +148,62 @@ await t.deed('Stop the node').click();
 ok('stopping it is asked about', /Your spaces do not answer until it runs again/.test(await t.text()), await t.text());
 await t.main.locator('.edit button.danger').click();
 ok('and done: its log is still there, and it can be started', await p.until(() => { const m = document.querySelector('.sheet main'); const r = [...m.querySelectorAll('.srow')].find((x) => x.querySelector('.sname')?.textContent === 'running'); return r?.querySelector('.value')?.textContent.trim() === 'no' && /node: stopped/.test(m.querySelector('.lines pre').textContent) && [...m.querySelectorAll('.deeds :is(button, we-button)')].some((b) => b.textContent.trim() === 'Start the node'); }), await t.text());
+// ---- the overview says who one is as soon as the node does, and each of its two buttons does what it says ----
+const u = await person(await fresh(), { query: 'machine=1', shots, name: 'you-' });
+const y = tools(u);
+const who = (fields) => readFileSync(new URL('../trees/data/node.tree', import.meta.url), 'utf8')
+  .replace('    SHAPE\n      NAME Setup', '    SHAPE\n      NAME Profile\n      LABEL "Profile"\n      ONE\n      WHAT_FOR "Who you are here"\n      PROPERTY ( NAME did, TYPE string, FIXED, WHAT_FOR "Your address" )\n      PROPERTY ( NAME name, TYPE string, WHAT_FOR "What others call you" )\n      PROPERTY ( NAME about, TYPE string, WHAT_FOR "A line about you" )\n    SHAPE\n      NAME Setup')
+  .replace('  GROUP\n    OF Setup', `  GROUP\n    OF Profile\n${fields ? `    RECORD profile ( ${fields} )\n` : ''}  GROUP\n    OF Setup`);
+const say = (fields) => u.page.evaluate((s) => window.browser.world.hold('node', s), who(fields));
+await say('');
+await u.page.locator('.bar [data-node]').click();
+await u.settle(500);
+const yname = () => y.main.locator('.youcard .yname').innerText();
+ok('before the node said who one is, the overview does not know it', (await yname()) === 'You', await yname());
+await say('did "did:key:zMira", name "Mira", about "Roofs"');
+ok('a profile that comes late is on the overview without going anywhere', await poll(async () => (await yname()) === 'Mira' && /Roofs/.test(await y.main.locator('.youcard').innerText()), 2500), await yname());
+await say('did "did:key:zMira", name "Mira B.", about "Roofs and gutters"');
+ok('and so is a change of it', await poll(async () => (await yname()) === 'Mira B.' && /gutters/.test(await y.main.locator('.youcard').innerText()), 2500), await yname());
+await u.shot('01-overview');
+const here = () => u.page.locator('.frame.current .sheet nav [aria-current=true] .blabel').innerText();
+await y.main.locator('.youcard we-button', { hasText: 'View profile' }).click();
+await u.page.waitForTimeout(300);
+ok('View profile shows it: the card in Account, with nothing asked', (await here()) === 'Account' && /Mira B\./.test(await y.main.locator('[data-card=Profile]').innerText()) && (await y.main.locator('.edit').count()) === 0, [await here(), await y.main.locator('.edit').count()]);
+await y.go('');
+await y.main.locator('.youcard we-button', { hasText: 'Edit' }).click();
+await u.page.waitForTimeout(300);
+ok('Edit opens the editor of it, with what is there now', (await here()) === 'Account' && (await y.main.locator('.edit :is(input, textarea)').inputValue({ timeout: 1000 }).catch(() => '')) === 'Mira B.', await here());
+await y.main.locator('.edit :is(input, textarea)').fill('Mira of the roof', { timeout: 1000 }).catch(() => {});
+await u.page.keyboard.press('Enter');
+await u.page.waitForTimeout(300);
+await y.go('');
+ok('and what is written there is on the overview', (await yname()) === 'Mira of the roof', await yname());
+
+// ---- a refusal stays where it was asked, also when the page is drawn again ----
+// A switch only sends yes or no: what refuses it here, while `shutTight`, is the space.
+await u.page.evaluate(() => { const { world } = window.browser; const ask = world.ask.bind(world); world.ask = (path) => { const a = ask(path); return a && /open$/.test(path.at(-1)) ? { ...a, send: (v) => (window.shutTight ? 'Not while others are here' : a.send(v)) } : a; }; window.shutTight = true; });
+await y.go('Setup');
+const refusal = async (label) => ((await y.row(label).locator('[role=alert]').count()) ? y.row(label).locator('[role=alert]').innerText() : '');
+const choose1 = (v) => y.row('level').locator('we-select').evaluate((e, x) => e.dispatchEvent(new CustomEvent('change', { detail: x })), v);
+await choose1('deafening');
+await u.page.waitForTimeout(200);
+const no = await refusal('level');
+ok('a choice that is refused says why, in its row, and shows what still holds', no !== '' && (await y.row('level').locator('we-select').getAttribute('value')) === 'normal', [no, await y.row('level').innerText()]);
+await y.row('open').locator('we-switch').click();
+await u.page.waitForTimeout(200);
+ok('so does a switch, and it goes back', (await refusal('open')) === 'Not while others are here' && (await y.row('open').locator('we-switch').evaluate((e) => e.checked)) === false, [await refusal('open'), await y.row('open').innerText()]);
+await say('did "did:key:zMira", name "Somebody else"');
+await y.row('port').locator('button.value').click();
+await y.main.locator('.edit input, .edit textarea').fill('14000');
+await u.page.keyboard.press('Enter');
+await u.until(() => /14000/.test(document.querySelector('.sheet main').innerText));
+ok('both are still there after the page was drawn again', (await refusal('open')) !== '' && no !== '' && (await refusal('level')) === no, [await refusal('level'), await refusal('open')]);
+await u.shot('02-refused');
+await choose1('chatty');
+await u.page.evaluate(() => (window.shutTight = false));
+await y.row('open').locator('we-switch').click();
+await u.page.waitForTimeout(200);
+ok('and go when it is taken', (await refusal('level')) === '' && (await refusal('open')) === '' && (await y.row('open').locator('we-switch').evaluate((e) => e.checked)) === true, [await refusal('level'), await refusal('open')]);
 const q = await person(await fresh(), { shots, name: 'web-' });
 await q.page.locator('.bar [data-node]').click();
 await q.settle(500);
@@ -155,7 +211,7 @@ await q.page.locator('.frame.current .sheet nav button', { hasText: 'This machin
 await q.page.waitForTimeout(300);
 ok('in a web page there is no machine, and it says why', /Not available in a web page/.test(await tools(q).text()) && (await tools(q).main.locator('.deeds :is(button, we-button)').count()) === 0, await tools(q).text());
 await q.shot('05-no-machine');
-const errors = [...p.errors, ...q.errors];
+const errors = [...p.errors, ...u.errors, ...q.errors];
 
 // ---- a real node ----
 if (process.env.AD4M_WORLD) {

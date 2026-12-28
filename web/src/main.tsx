@@ -35,12 +35,11 @@ import { tintOf } from './look';
 import { hueOf, plainly } from './names';
 import { Inspector } from './inspector';
 import { Outline } from './outline';
-import { display } from './display';
 import { Look } from './theme';
 import { Ties } from './ties';
 import { part, textOf, type Tree } from './tree';
 import { Plane, type World } from './plane';
-import { lists, MACHINES, sheets } from './mount';
+import { coverWindow, lists, MACHINES, sheets } from './mount';
 import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
@@ -80,7 +79,6 @@ const sound = new Sound(() => machine.tell());
 addPort(MACHINES[0], machine);
 if (host) files.pick = host.file;
 const look = new Look((id) => world.theme(id));
-display.setSide(look.chosen);
 const shown: World = q.get('scene') === 'hand' ? handWorld(num('copies', 7), num('nodes', 300)) : world;
 const ground = new Ground(world);
 const top = el('div', 'bar');
@@ -419,11 +417,13 @@ document.body.append(preview.el, wrong);
 sheets.ask = (ask, box, over) => hands.askIn(ask, box, over);
 // The boxes it draws are the browser's own questions: they keep the person's theme also when a space themes the window.
 hands.chrome = (box) => look.scope(box);
-sheets.mode = { chosen: () => look.chosen, choose: (id) => (display.setSide(id), look.choose(id)) };
+// Chosen elsewhere, under the round sign or in another window: an open Appearance says so too.
+look.heard.add(() => pokeAll(MACHINES[0]));
+sheets.mode = { chosen: () => look.chosen, choose: (id) => look.choose(id) };
 sheets.themes = {
   list: [{ id: 'system', label: 'As the system' }, ...names('themes').map((t) => ({ id: t.replace(/^themes\//, ''), label: /^\s*NAME "([^"]+)"/m.exec(file(t))?.[1] ?? t.replace(/^themes\//, '') }))],
   chosen: () => look.chosen,
-  choose: (id) => (display.setSide(id), look.choose(id)),
+  choose: (id) => look.choose(id),
 };
 sheets.door = () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click();
 world.live = (id) => { const at = world.at(id); return Boolean(at && called.at(at)?.live); };
@@ -667,6 +667,7 @@ const showPerson = async (did: string): Promise<void> => {
 let lastMotion = '';
 function tell(): void {
   const id = plane.current;
+  if (shown === world) coverWindow(world, (t) => world.theme(t), plane.currentPath);
   const c = plane.counts();
   bar.session.provide('zoom', {
     path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()), orb: shown === world && world.isSpace(level), picture: shown === world ? (world.label(level).picture ?? '') : '', hash: shown.label(level).face ?? level })),

@@ -1,6 +1,4 @@
 /** What is drawn in a circle that shows a view: the view over its source, with what the host lends it. */
-import { applyThemeVars, clearThemeVars } from '@we/schema-shared';
-
 import { display } from './display';
 import { engine, mountView, open, page, textOf, watch } from './engine';
 import { coded, type Levels, PAGE, split } from './levels';
@@ -9,6 +7,7 @@ import type { Content } from './plane';
 import { recordOf, thingOf } from './record';
 import { HELD, PRESENCE, SOURCES, START } from './scenario';
 import { Sheet, type SheetHost } from './sheet';
+import { takeOff, wear } from './theme';
 import { file } from './trees';
 
 /**
@@ -61,48 +60,42 @@ export function mountCard(source: string, address: string, view: string, el: HTM
 /** How a list of a level is drawn: set by who has the hands for it. */
 export const lists: { mount(id: string, el: HTMLElement): Content } = { mount: () => ({ setLive: () => {}, dispose: () => {} }) };
 
-/*
-  A space's theme may cover the whole window — never the document: the browser's own questions
-  (the door, the asks, the dialogs) live outside `#app` and keep the person's theme, and the boxes
-  `hands` draws inside have it re-declared on themselves (`Hands.chrome`). On top of each other the
-  deeper space wins; when it leaves, the one it covered is back.
-*/
-const windowThemes: { theme: unknown }[] = [];
-const coverWindow = (theme: unknown): (() => void) => {
+/** The theme a level brings with it: the one of the template it is shown by, where a template may bring one. */
+function themeOf(levels: Levels, id: string): string | undefined {
+  const { source, address } = split(id);
+  if (!display.useTemplateTheme() || levels.modeOf(id) !== 'view') return undefined;
+  const space = !SOURCES.includes(source);
+  return START.find((s) => s.theme && (space ? !address && s.view === levels.viewOf(id) : s.id.startsWith(`${source}|`)))?.theme;
+}
+
+/**
+ * A space's theme may cover the whole window, never the document: the browser's own questions (the door, the asks, the
+ * dialogs) live outside `#app` and keep the person's theme, and the boxes `hands` draws inside have it on themselves
+ * (`Hands.chrome`). Which one is on is only a matter of where one is, the deepest level that brings one: what is drawn
+ * small beside it brings its own to itself and to nothing else.
+ */
+export function coverWindow(levels: Levels, themes: (id: string) => unknown, path: string[]): void {
   const app = document.getElementById('app')!;
-  const entry = { theme };
-  windowThemes.push(entry);
-  applyThemeVars(app, theme as never, { crossFade: false });
-  return () => {
-    const i = windowThemes.indexOf(entry);
-    if (i < 0) return;
-    windowThemes.splice(i, 1);
-    const top = windowThemes.at(-1);
-    if (top) applyThemeVars(app, top.theme as never, { crossFade: false });
-    else clearThemeVars(app);
-  };
-};
+  let theme: string | undefined;
+  if (display.themeScopeGlobal()) for (const id of path) theme = themeOf(levels, id) ?? theme;
+  if (app.dataset.themed === theme) return;
+  if (theme) wear(app, theme, themes);
+  else takeOff(app);
+}
 
 export function mount(levels: Levels, themes: Map<string, unknown>, id: string, el: HTMLElement, broke: (why: string) => void = () => {}): Content {
   const { source, address, from, word } = split(id);
   const mode = levels.modeOf(id);
   if (mode === 'list') return lists.mount(id, el);
-  const space = !SOURCES.includes(source);
   if (mode === 'view' && levels.viewOf(id) === 'sheet') {
     const s = new Sheet(levels, sheets, address ? [source] : [...new Set([source, ...MACHINES])], el);
     const stops = [...new Set([source, ...MACHINES])].map((x) => watch(x, () => s.look()));
     return { setLive: (on) => s.setLive(on), dispose: () => (stops.forEach((f) => f()), s.dispose()) };
   }
-  const theme = START.find((s) => s.theme && (space ? mode === 'view' && !address && s.view === levels.viewOf(id) : s.id.startsWith(`${source}|`)))?.theme;
-  // A template that is only here to be looked at has its own look — where it may bring one: the two
-  // Space themes choices of Appearance. Everything else is in the browser's. A space's theme may
-  // cover the whole window where the person lets it; the browser's own comes back when it leaves.
-  let retheme: (() => void) | undefined;
-  if (theme && mode === 'view' && display.useTemplateTheme()) {
-    if (display.themeScopeGlobal()) retheme = coverWindow(themes.get(theme));
-    else applyThemeVars(el, themes.get(theme) as never, { crossFade: false });
-  }
-  const wrap = (c: Content): Content => (retheme ? { setLive: c.setLive, dispose: () => (c.dispose(), retheme!()) } : c);
+  // A template has its own look on what it draws, where it may bring one: the Space themes choices of Appearance.
+  // Everything else is in the browser's.
+  const theme = themeOf(levels, id);
+  if (theme) wear(el, theme, (t) => themes.get(t));
   if (word !== undefined) {
     const m = mountView(el, 'describe', source, '', '', { 'place.word': (to: string) => (to.startsWith('!') ? levels.onDeed?.(source, to.slice(1)) : levels.onWord?.(levels.wordOf(`${source}|${coded(address)}`, to)!)) });
     const show = () => {
@@ -112,7 +105,7 @@ export function mount(levels: Levels, themes: Map<string, unknown>, id: string, 
     show();
     m.session.flush();
     const stop = watch(source, show);
-    return wrap({ setLive: m.setLive, dispose: () => (stop(), m.dispose()) });
+    return { setLive: m.setLive, dispose: () => (stop(), m.dispose()) };
   }
   if (mode === 'raw') {
     const m = mountView(el, 'raw', source, '', '');
@@ -122,7 +115,7 @@ export function mount(levels: Levels, themes: Map<string, unknown>, id: string, 
     show();
     m.session.flush();
     const stop = watch(source, show);
-    return wrap({ setLive: m.setLive, dispose: () => (stop(), m.dispose()) });
+    return { setLive: m.setLive, dispose: () => (stop(), m.dispose()) };
   }
   const view = levels.viewOf(id)!;
   // What somebody typed into the form of an action, by action and field. Kept here, never in a source.
@@ -149,7 +142,7 @@ export function mount(levels: Levels, themes: Map<string, unknown>, id: string, 
     show();
     m.session.flush();
     const stop = watch(source, show);
-    return wrap({ setLive: m.setLive, dispose: () => (stop(), m.dispose()) });
+    return { setLive: m.setLive, dispose: () => (stop(), m.dispose()) };
   }
-  return wrap(m);
+  return m;
 }

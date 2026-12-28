@@ -1,7 +1,9 @@
 /* The browser's own look: Coasys Glow over We's roles (`trees/themes/glow-dark.tree`, `glow-light.tree`), and nothing here says a
    colour. Places are orbs with a ring, things are cards, what can be pressed is a pill. Nothing is written smaller than 11 px:
    what has no room for words is a shape and a number. */
-:root { --bar: 60px; --ease: cubic-bezier(0.2, 0.7, 0.2, 1); --ground-tint: var(--we-role-sun); --line: var(--we-role-border); --dim: var(--we-role-text-muted); --surface: var(--we-role-surface); --shadow: var(--we-role-shadow); --mono: var(--we-font-mono, ui-monospace, monospace); }
+:root { --bar: 60px; --ease: cubic-bezier(0.2, 0.7, 0.2, 1); }
+/* Short names for roles. They stand wherever a theme does, or they would be those of the theme around it. */
+:root, [data-themed] { --ground-tint: var(--we-role-sun); --line: var(--we-role-border); --dim: var(--we-role-text-muted); --surface: var(--we-role-surface); --shadow: var(--we-role-shadow); --mono: var(--we-font-mono, ui-monospace, monospace); }
 [data-tint='moss'], :where([data-ground='moss']) { --h: var(--we-role-place-moss); }
 [data-tint='gold'], :where([data-ground='gold']) { --h: var(--we-role-place-gold); }
 [data-tint='clay'], :where([data-ground='clay']) { --h: var(--we-role-place-clay); }

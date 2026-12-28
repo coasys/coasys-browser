@@ -37,7 +37,8 @@ export const display = {
   },
   /** The side of a two-sided theme, as WE's themeMode: 'glow-dark'|'glow-light'|'system' → 'dark'|'light'|'system'. A theme of its own changes nothing. */
   setSide(look: string): void {
-    if (look === 'system' || look === 'glow-dark' || look === 'glow-light') display.set('colorScheme', look === 'system' ? 'system' : look === 'glow-dark' ? 'dark' : 'light');
+    const side = ({ system: 'system', 'glow-dark': 'dark', 'glow-light': 'light' } as const)[look];
+    if (side && side !== kept.colorScheme) display.set('colorScheme', side);
   },
   /** Whether a space's own theme may cover the whole window, settings included. Off until asked for. */
   themeScopeGlobal: (): boolean => localStorage.getItem('theme-scope') === 'global',

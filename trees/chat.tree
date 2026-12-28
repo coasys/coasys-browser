@@ -13,114 +13,223 @@ VIEW
       PROP ( NAME gap, VALUE "300" )
       PROP ( NAME px, VALUE "300" )
       PROP ( NAME pb, VALUE "300" )
-      we:Column
-        PROP ( NAME data-of, VALUE true )
-        we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <chat/about> )
-        we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT <chat/place> )
+      # While one is in a call: the chat of the place, and what is said in the call.
       IF
-        TEST ( EXPR "count(chat.kinds) > 1" )
+        TEST ( EXPR "talk.tabs" )
         THEN
           we:Row
             PROP ( NAME gap, VALUE "100" )
-            PROP ( NAME wrap, VALUE true )
-            EACH
-              ITEMS <chat/kinds>
-              AS kind
-              KEY <kind/name>
-              we:button
-                PROP ( NAME size, VALUE "sm" )
-                PROP ( NAME variant, EXPR "kind.name == chat.action ? 'solid' : 'soft'" )
-                PROP ( NAME data-kind, VALUE <kind/name> )
-                ON ( EVENT click )
-                  DO ( CALL ( PROFILE chat, NAME choose, ARGS ( ARG <kind/name> ) ) )
-                TEXT <kind/label>
-      we:Column
-        PROP ( NAME flex, VALUE "1" )
-        PROP ( NAME minHeight, VALUE "0" )
-        PROP ( NAME overflowY, VALUE "auto" )
-        PROP ( NAME gap, VALUE "300" )
-        PROP ( NAME styles, OBJECT ( ENTRY ( NAME flex-direction, VALUE "column-reverse" ) ) )
-        PROP ( NAME data-lines, VALUE true )
-        EACH
-          ITEMS <chat/lines>
-          AS line
-          KEY <line/id>
-          we:Column
-            PROP ( NAME gap, VALUE "50" )
-            PROP ( NAME px, VALUE "300" )
-            PROP ( NAME py, VALUE "200" )
-            PROP ( NAME r, VALUE "surface" )
-            PROP ( NAME bg, EXPR "line.mine ? 'accent-soft' : 'surface-raised'" )
-            PROP ( NAME flexShrink, VALUE "0" )
-            PROP ( NAME data-line, VALUE <line/id> )
-            we:Row
-              PROP ( NAME gap, VALUE "200" )
-              PROP ( NAME ay, VALUE "center" )
-              # The name is what somebody says about themselves. Who it is, is one press away, and in the title.
-              we:button
-                PROP ( NAME variant, VALUE "bare" )
-                PROP ( NAME title, VALUE <line/did> )
-                PROP ( NAME data-by, VALUE <line/did> )
-                ON ( EVENT click )
-                  DO ( CALL ( PROFILE chat, NAME person, ARGS ( ARG <line/did> ) ) )
-                we:avatar ( PROP ( NAME hash, VALUE <line/did> ), PROP ( NAME image, VALUE <line/picture> ), PROP ( NAME size, VALUE "xs" ), PROP ( NAME shape, VALUE "circle" ) )
-                we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "accent-text" ), TEXT <line/by> )
-              we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-faint" ), TEXT <line/at> )
-            IF
-              TEST ( EXPR "line.re" )
-              THEN
-                we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-re, VALUE true ), TEXT ( EXPR "`↩ ${line.re}`" ) )
-            we:text ( PROP ( NAME styles, OBJECT ( ENTRY ( NAME overflow-wrap, VALUE "anywhere" ), ENTRY ( NAME white-space, VALUE "pre-wrap" ) ) ), TEXT <line/text> )
-        IF
-          TEST ( EXPR "chat.more" )
-          THEN
+            PROP ( NAME data-tabs, VALUE true )
             we:button
               PROP ( NAME size, VALUE "sm" )
-              PROP ( NAME variant, VALUE "bare" )
-              PROP ( NAME data-more, VALUE true )
+              PROP ( NAME variant, EXPR "talk.transcript ? 'ghost' : 'soft'" )
+              PROP ( NAME pressed, EXPR "!talk.transcript" )
+              PROP ( NAME data-tab-of, VALUE "chat" )
               ON ( EVENT click )
-                DO ( CALL ( PROFILE chat, NAME earlier ) )
-              TEXT <chat/more>
-        IF
-          TEST ( EXPR "count(chat.lines) == 0" )
-          THEN
-            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT <chat/empty> )
-      IF
-        TEST ( EXPR "count(chat.sending) > 0" )
-        THEN
-          we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-sending, VALUE true ), TEXT ( EXPR "`sending: ${join(chat.sending, ' · ')}`" ) )
-      IF
-        TEST ( EXPR "chat.last" )
-        THEN
-          we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "danger-text" ), PROP ( NAME data-refused, VALUE true ), TEXT <chat/last> )
-      IF
-        TEST ( EXPR "chat.may" )
-        THEN
-          we:Row
-            PROP ( NAME gap, VALUE "200" )
-            PROP ( NAME ay, VALUE "center" )
-            PROP ( NAME data-write, VALUE true )
-            we:input
-              PROP ( NAME styles, OBJECT ( ENTRY ( NAME flex, VALUE "1" ) ) )
-              PROP ( NAME placeholder, VALUE <chat/hint> )
-              PROP ( NAME name, VALUE "line" )
-              PROP ( NAME autocomplete, VALUE "off" )
-              PROP ( NAME value, VALUE <chat/draft> )
-              ON ( EVENT input )
-                DO ( CALL ( PROFILE chat, NAME type, ARGS ( ARG <event/detail> ) ) )
-              ON ( EVENT keydown )
-                DO
-                  IF
-                    TEST ( EXPR "event.detail.key == 'Enter' && !event.detail.isComposing && trim(chat.draft) != ''" )
-                    THEN ( CALL ( PROFILE chat, NAME send ) )
+                DO ( CALL ( PROFILE chat, NAME tab, ARGS ( ARG "chat" ) ) )
+              TEXT "Chat"
             we:button
-              PROP ( NAME label, VALUE "Send" )
-              PROP ( NAME square, VALUE true )
-              PROP ( NAME disabled, EXPR "trim(chat.draft) == ''" )
+              PROP ( NAME size, VALUE "sm" )
+              PROP ( NAME variant, EXPR "talk.transcript ? 'soft' : 'ghost'" )
+              PROP ( NAME pressed, EXPR "talk.transcript" )
+              PROP ( NAME data-tab-of, VALUE "transcript" )
               ON ( EVENT click )
-                DO ( CALL ( PROFILE chat, NAME send ) )
-              we:icon ( PROP ( NAME name, VALUE "arrow-up" ) )
+                DO ( CALL ( PROFILE chat, NAME tab, ARGS ( ARG "transcript" ) ) )
+              we:text ( TEXT ( EXPR "talk.on ? 'Transcript · on' : 'Transcript'" ) )
       IF
-        TEST ( EXPR "chat.only" )
+        TEST ( EXPR "talk.transcript" )
         THEN
-          we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-only, VALUE true ), TEXT <chat/only> )
+          we:Column
+            PROP ( NAME gap, VALUE "50" )
+            PROP ( NAME data-script, VALUE true )
+            IF
+              TEST ( EXPR "talk.script.back" )
+              THEN
+                we:Row
+                  we:button
+                    PROP ( NAME size, VALUE "sm" )
+                    PROP ( NAME variant, VALUE "ghost" )
+                    PROP ( NAME data-back, VALUE true )
+                    ON ( EVENT click )
+                      DO ( CALL ( PROFILE chat, NAME back ) )
+                    we:icon ( PROP ( NAME name, VALUE "arrow-left" ) )
+                    we:text ( TEXT "Back to the chat" )
+            we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "What was said" )
+            we:text ( PROP ( NAME data-call-words, VALUE true ), PROP ( NAME styles, OBJECT ( ENTRY ( NAME font-weight, VALUE "600" ) ) ), TEXT <talk/script/call> )
+            IF
+              TEST ( EXPR "talk.script.state" )
+              THEN
+                we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-state, VALUE true ), TEXT <talk/script/state> )
+          # The newest stands at the bottom, and stays in sight unless somebody reads further up.
+          we:Column
+            PROP ( NAME flex, VALUE "1" )
+            PROP ( NAME minHeight, VALUE "0" )
+            PROP ( NAME overflowY, VALUE "auto" )
+            PROP ( NAME gap, VALUE "200" )
+            PROP ( NAME styles, OBJECT ( ENTRY ( NAME flex-direction, VALUE "column-reverse" ) ) )
+            PROP ( NAME data-lines, VALUE "said" )
+            EACH
+              ITEMS <talk/script/lines>
+              AS line
+              KEY <line/id>
+              we:Column
+                PROP ( NAME gap, VALUE "0" )
+                PROP ( NAME flexShrink, VALUE "0" )
+                PROP ( NAME data-line, VALUE <line/id> )
+                we:Row
+                  PROP ( NAME gap, VALUE "200" )
+                  PROP ( NAME ay, VALUE "center" )
+                  we:button
+                    PROP ( NAME variant, VALUE "bare" )
+                    PROP ( NAME title, VALUE <line/did> )
+                    PROP ( NAME data-by, VALUE <line/did> )
+                    ON ( EVENT click )
+                      DO ( CALL ( PROFILE chat, NAME person, ARGS ( ARG <line/did> ) ) )
+                    we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "accent-text" ), TEXT <line/by> )
+                  we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-faint" ), TEXT ( EXPR "line.how == 'typed' ? `${line.at}, typed` : line.at" ) )
+                we:text ( PROP ( NAME styles, OBJECT ( ENTRY ( NAME overflow-wrap, VALUE "anywhere" ), ENTRY ( NAME white-space, VALUE "pre-wrap" ) ) ), TEXT <line/text> )
+            IF
+              TEST ( EXPR "talk.script.more" )
+              THEN
+                we:button
+                  PROP ( NAME size, VALUE "sm" )
+                  PROP ( NAME variant, VALUE "bare" )
+                  PROP ( NAME data-more, VALUE true )
+                  ON ( EVENT click )
+                    DO ( CALL ( PROFILE chat, NAME earlier ) )
+                  TEXT <talk/script/more>
+            IF
+              TEST ( EXPR "count(talk.script.lines) == 0" )
+              THEN
+                we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT <talk/script/empty> )
+          IF
+            TEST ( EXPR "talk.script.hears" )
+            THEN
+              we:text ( PROP ( NAME color, VALUE "text-faint" ), PROP ( NAME data-hears, VALUE true ), TEXT ( EXPR "`You: ${talk.script.hears} …`" ) )
+        ELSE
+          we:Column
+            PROP ( NAME data-of, VALUE true )
+            we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <chat/about> )
+            we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT <chat/place> )
+          IF
+            TEST ( EXPR "count(chat.kinds) > 1" )
+            THEN
+              we:Row
+                PROP ( NAME gap, VALUE "100" )
+                PROP ( NAME wrap, VALUE true )
+                EACH
+                  ITEMS <chat/kinds>
+                  AS kind
+                  KEY <kind/name>
+                  we:button
+                    PROP ( NAME size, VALUE "sm" )
+                    PROP ( NAME variant, EXPR "kind.name == chat.action ? 'solid' : 'soft'" )
+                    PROP ( NAME data-kind, VALUE <kind/name> )
+                    ON ( EVENT click )
+                      DO ( CALL ( PROFILE chat, NAME choose, ARGS ( ARG <kind/name> ) ) )
+                    TEXT <kind/label>
+          we:Column
+            PROP ( NAME flex, VALUE "1" )
+            PROP ( NAME minHeight, VALUE "0" )
+            PROP ( NAME overflowY, VALUE "auto" )
+            PROP ( NAME gap, VALUE "300" )
+            PROP ( NAME styles, OBJECT ( ENTRY ( NAME flex-direction, VALUE "column-reverse" ) ) )
+            PROP ( NAME data-lines, VALUE true )
+            EACH
+              ITEMS <chat/lines>
+              AS line
+              KEY <line/id>
+              IF
+                TEST ( EXPR "line.call" )
+                THEN
+                  we:button
+                    PROP ( NAME variant, EXPR "line.live ? 'solid' : 'soft'" )
+                    PROP ( NAME size, VALUE "sm" )
+                    PROP ( NAME data-line, VALUE <line/id> )
+                    PROP ( NAME data-call-entry, VALUE <line/call> )
+                    PROP ( NAME title, VALUE "What was said in it" )
+                    PROP ( NAME styles, OBJECT ( ENTRY ( NAME flex-shrink, VALUE "0" ), ENTRY ( NAME height, VALUE "auto" ), ENTRY ( NAME padding, VALUE "7px 14px" ), ENTRY ( NAME white-space, VALUE "normal" ), ENTRY ( NAME text-align, VALUE "left" ) ) )
+                    ON ( EVENT click )
+                      DO ( CALL ( PROFILE chat, NAME read, ARGS ( ARG <line/call> ) ) )
+                    we:icon ( PROP ( NAME name, VALUE "phone" ) )
+                    we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME styles, OBJECT ( ENTRY ( NAME white-space, VALUE "normal" ), ENTRY ( NAME overflow-wrap, VALUE "anywhere" ) ) ), TEXT <line/text> )
+                ELSE
+                  we:Column
+                    PROP ( NAME gap, VALUE "50" )
+                    PROP ( NAME px, VALUE "300" )
+                    PROP ( NAME py, VALUE "200" )
+                    PROP ( NAME r, VALUE "surface" )
+                    PROP ( NAME bg, EXPR "line.mine ? 'accent-soft' : 'surface-raised'" )
+                    PROP ( NAME flexShrink, VALUE "0" )
+                    PROP ( NAME data-line, VALUE <line/id> )
+                    we:Row
+                      PROP ( NAME gap, VALUE "200" )
+                      PROP ( NAME ay, VALUE "center" )
+                      # The name is what somebody says about themselves. Who it is, is one press away, and in the title.
+                      we:button
+                        PROP ( NAME variant, VALUE "bare" )
+                        PROP ( NAME title, VALUE <line/did> )
+                        PROP ( NAME data-by, VALUE <line/did> )
+                        ON ( EVENT click )
+                          DO ( CALL ( PROFILE chat, NAME person, ARGS ( ARG <line/did> ) ) )
+                        we:avatar ( PROP ( NAME hash, VALUE <line/did> ), PROP ( NAME image, VALUE <line/picture> ), PROP ( NAME size, VALUE "xs" ), PROP ( NAME shape, VALUE "circle" ) )
+                        we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "accent-text" ), TEXT <line/by> )
+                      we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-faint" ), TEXT <line/at> )
+                    IF
+                      TEST ( EXPR "line.re" )
+                      THEN
+                        we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-re, VALUE true ), TEXT ( EXPR "`↩ ${line.re}`" ) )
+                    we:text ( PROP ( NAME styles, OBJECT ( ENTRY ( NAME overflow-wrap, VALUE "anywhere" ), ENTRY ( NAME white-space, VALUE "pre-wrap" ) ) ), TEXT <line/text> )
+            IF
+              TEST ( EXPR "chat.more" )
+              THEN
+                we:button
+                  PROP ( NAME size, VALUE "sm" )
+                  PROP ( NAME variant, VALUE "bare" )
+                  PROP ( NAME data-more, VALUE true )
+                  ON ( EVENT click )
+                    DO ( CALL ( PROFILE chat, NAME earlier ) )
+                  TEXT <chat/more>
+            IF
+              TEST ( EXPR "count(chat.lines) == 0" )
+              THEN
+                we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT <chat/empty> )
+          IF
+            TEST ( EXPR "count(chat.sending) > 0" )
+            THEN
+              we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-sending, VALUE true ), TEXT ( EXPR "`sending: ${join(chat.sending, ' · ')}`" ) )
+          IF
+            TEST ( EXPR "chat.last" )
+            THEN
+              we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "danger-text" ), PROP ( NAME data-refused, VALUE true ), TEXT <chat/last> )
+          IF
+            TEST ( EXPR "chat.may" )
+            THEN
+              we:Row
+                PROP ( NAME gap, VALUE "200" )
+                PROP ( NAME ay, VALUE "center" )
+                PROP ( NAME data-write, VALUE true )
+                we:input
+                  PROP ( NAME styles, OBJECT ( ENTRY ( NAME flex, VALUE "1" ) ) )
+                  PROP ( NAME placeholder, VALUE <chat/hint> )
+                  PROP ( NAME name, VALUE "line" )
+                  PROP ( NAME autocomplete, VALUE "off" )
+                  PROP ( NAME value, VALUE <chat/draft> )
+                  ON ( EVENT input )
+                    DO ( CALL ( PROFILE chat, NAME type, ARGS ( ARG <event/detail> ) ) )
+                  ON ( EVENT keydown )
+                    DO
+                      IF
+                        TEST ( EXPR "event.detail.key == 'Enter' && !event.detail.isComposing && trim(chat.draft) != ''" )
+                        THEN ( CALL ( PROFILE chat, NAME send ) )
+                we:button
+                  PROP ( NAME label, VALUE "Send" )
+                  PROP ( NAME square, VALUE true )
+                  PROP ( NAME disabled, EXPR "trim(chat.draft) == ''" )
+                  ON ( EVENT click )
+                    DO ( CALL ( PROFILE chat, NAME send ) )
+                  we:icon ( PROP ( NAME name, VALUE "arrow-up" ) )
+          IF
+            TEST ( EXPR "chat.only" )
+            THEN
+              we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-only, VALUE true ), TEXT <chat/only> )

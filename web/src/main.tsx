@@ -137,7 +137,7 @@ const side = new Side((id) => (shown === world ? world.at(id) : undefined), q.ha
   const [source] = plane.current.split('|');
   const at = plane.currentPath.findIndex((id) => id === `${source}|`);
   if (at >= 0) void plane.go([...plane.currentPath.slice(0, at + 1), `${source}|${coded(did)}`]);
-});
+}, () => calls);
 /** Whether the place itself is shown at the right of a level. */
 const docked = (id: string): boolean => asked.has('about') && shown === world && id !== world.root && id !== world.node && world.modeOf(id) !== 'raw' && Boolean(world.panel(id));
 /** What stands at the left of a level: the talk where one can talk, the agent where there is one, or the outline. */
@@ -212,6 +212,7 @@ let others: Others | undefined;
 const ears = { hears: () => carrier?.hears() ?? Promise.resolve({ why: 'No node is connected.' }), transcribe: (...a: Parameters<Ad4mSpaces['transcribe']>) => carrier!.transcribe(...a) };
 const called = new Calls(media, ears, () => {
   others?.inCall(called.where);
+  side.heard();
   tell();
   const now = `${besideCall()} ${underCall()}`;
   if (besideNow === now) return;
@@ -221,6 +222,8 @@ const called = new Calls(media, ears, () => {
   if (!plane.moving) plane.settle();
 }, (why) => (say(why), tell()), {
   setup: () => void plane.go([world.root, world.node]),
+  read: () => void toTranscript(),
+  writes: (why) => say(why, { label: 'Read it', run: () => void toTranscript() }),
   kept: (ids) => say('Kept. They are on the place now, and in this call.', { label: 'Only in the call', run: () => { for (const i of ids) world.onlyInCall(i); } }),
   // The node says which of its things helps a call. Who may not change it is not sent there.
   relay: () => {
@@ -233,6 +236,14 @@ const called = new Calls(media, ears, () => {
   to: (source, address) => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(address)}`)),
 });
 calls = called;
+/** The transcript of the call I am in, at the side. On the first level nothing stands there: then the place of the call is gone to. */
+async function toTranscript(): Promise<void> {
+  const { live } = called;
+  if (!live) return;
+  if (!side.offers(plane.current) || plane.current === world.root) await plane.go(world.wayTo(...new Set([`${live.source}|`, live.place])));
+  open('talk');
+  side.read();
+}
 document.body.append(called.el);
 others = new Others(plane, world, () => (carrier && shown === world ? carrier.sources() : []), () => shown === world, (t) => say(t));
 document.body.append(others.el, others.row);

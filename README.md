@@ -219,6 +219,12 @@ two ends in the page meet over it. One relay is enough when either side has it. 
 said a line is who signed it. The lines are texts of the call with `source: spoken`. "Not me" leaves one out, muted writes nothing. Speech
 is told from silence by We's code, in the page.
 
+It is read in the panel of the chat (`side.ts`). While one is in a call that has a tab "Transcript": all lines, who said each and when, the
+newest in sight unless one reads further up, and faint below them what is heard of oneself and is not a line yet. When somebody switches it on,
+everybody in the call is told in one line that it goes into the chat of the place. What is typed meanwhile goes into that chat, also at the
+level of the call itself. After it the call is an entry there ("Call, 28 Dec 21:50, 34 min, Nico and Josh, 212 lines"), and a press opens
+what was said. A call of We has no end in its record: it is as long as till the last word in it.
+
 ### What is found in it
 
 `ad4m/found.ts`: AD4M's auto-processor, with the names and the query of We, so there is one of it for a call. A space with shapes of its own
@@ -461,6 +467,7 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/check-ways.mjs                      # through the node, directly, and the switch between
     AD4M_WORLD=… node scripts/world-talk.mjs                      # a space as We makes it, and one with nothing in it: new for each run
     AD4M_WORLD=… node scripts/check-talk.mjs                      # the chat of every shared place
+    AD4M_WORLD=… VOICES=… node scripts/check-said.mjs             # the transcript at the side, in and after a call, needs the same
     AD4M_WORLD=… VOICES=… node scripts/check-transcript.mjs       # needs a speech model at both nodes, and two spoken wav files
     AD4M_WORLD=… VOICES=… node scripts/check-found.mjs            # needs a language model too, and a new world-coasys each time
     SETTINGS=1 … node scripts/check-relay.mjs                     # a relay for calls, over a throwaway one: see its head

@@ -33,8 +33,8 @@ test('who may only read sees the lines of others, and has none to write', () => 
   assert.deepEqual(names(n('NEIGHBOURHOOD', 'x', n('SHOWS', null, ...can[3]))), ['Message.on (read)']);
 });
 
-const shared = async (shapes: Shape[]) => {
-  const x = new Executor({ shared: true });
+const shared = async (shapes: Shape[], blind = false) => {
+  const x = new Executor({ shared: true, blind });
   x.shapes = shapes;
   (x.space.handle as { state?: string }).state = 'SYNCED';
   x.space.open('');
@@ -69,4 +69,30 @@ test('only a space that has all of its kinds here, and none for a talk, can be g
   const it = late.space.open('')!;
   assert.equal(beginsAt(it, [MESSAGE]), undefined, 'what is in it may be on its way');
   assert.ok(has(it[3].find((c) => c[0] === 'SHOWS')!, 'PENDING'));
+});
+
+test('one can read a call from its record alone: that it is one is said, also to who may not write', async () => {
+  const x = await shared([LINE, LIST], true);
+  x.put('we://CollectionBlock', 'c://1', { kind: 'call', mode: 'feed' }, true);
+  x.put('we://CollectionBlock', 'c://2', { kind: 'post', mode: 'document' }, true);
+  x.space.open('c://1'), x.space.open('c://2');
+  await settle(60);
+  const [call, post] = ['c://1', 'c://2'].map((id) => x.space.open(id)!);
+  assert.ok(has(call, 'TRANSCRIPT') && !has(post, 'TRANSCRIPT'));
+  assert.deepEqual(names(call), ['CollectionBlock.children (read)']);
+  assert.deepEqual(names(post), ['comment (read)'], 'nobody writes a line into a text of somebody else');
+});
+
+test('comments are not counted among the collections of a place, and the calls that are over are still said of the kind as a whole', async () => {
+  const x = await shared([LINE, LIST]);
+  (x.space as unknown as { found: object }).found = { mark: () => undefined, said: () => undefined, suggested: async () => new Map(), stop: () => {}, heard: () => {}, marks: new Map() };
+  x.put('we://CollectionBlock', 'c://call', { kind: 'call', mode: 'feed' });
+  x.put('we://CollectionBlock', 'c://comment', { kind: 'reply', textContent: 'Hm' });
+  x.put('we://CollectionBlock', 'c://list', { kind: '', title: 'A list' });
+  await settle(LOOK);
+  x.space.open('CollectionBlock');
+  await settle(60);
+  const all = x.space.open('CollectionBlock')!;
+  const value = (w: string) => all[3].find((c) => c[0] === w)?.[1];
+  assert.deepEqual([value('COUNT'), value('HANGS'), value('CALLS')], [2, 1, 1]);
 });

@@ -1150,10 +1150,10 @@ export class Ad4mSpace implements PageSource {
   /** Its count is of the records that answer the question. */
   private head(g: Group, a?: Answer): Tree {
     const tree = n('GROUP', null, n('NAME', g.name), n('OF', g.tied ? this.nameOf(g.shape) : g.name));
-    const count = a ? (a.total ?? (a.query.where || a.query.list ? undefined : g.count)) : g.count;
+    const count = a ? (a.total ?? (isPart(a.query) ? undefined : g.count)) : g.count;
     if (count !== undefined) tree[3].push(n('COUNT', count));
     // Said of the kind itself, and not of the answer to a question.
-    const hangs = g.tied || a?.query.where || a?.query.list ? [] : this.hanging(g);
+    const hangs = g.tied || a && isPart(a.query) ? [] : this.hanging(g);
     if (hangs.length) tree[3].push(n('HANGS', hangs.length, ...hangs.map((id) => ref('REF', id))), ...(g.shape.cls === this.form?.call ? [n('CALLS', hangs.filter((id) => this.hung.calls.includes(id)).length)] : []));
     return tree;
   }
@@ -1171,7 +1171,7 @@ export class Ad4mSpace implements PageSource {
     }
     const over = g.shape.cls === form.call ? hung.calls.filter((id) => !this.who(id)?.length) : [];
     // The collection the messages are in is no thing of the place.
-    const homes = form.we && this.talk && g.shape.cls === COLLECTION ? [this.talk.home, ...(this.talk.before ? [HOME] : [])] : [];
+    const homes = form.we && this.talk?.there && g.shape.cls === COLLECTION ? [this.talk.home, ...(this.talk.before ? [HOME] : [])] : [];
     return [...homes, ...over, ...[...hung.kinds].filter(([, cls]) => cls === g.shape.cls).map(([id]) => id)];
   }
   /** What has just come and says itself that it hangs on a call does so from its first moment, before all of them are read again. */
@@ -1226,7 +1226,7 @@ export class Ad4mSpace implements PageSource {
   private queryOf(g: Group, ask?: Tree): Query {
     const q = queryOf(g.tied ? n('ASK', null, ...(ask?.[3] ?? []), g.tied.tie) : ask, g.shape);
     const quiet = g.tied?.where ? { field: Object.keys(g.tied.where)[0], where: g.tied.where } : g.tied ? undefined : unheard(g.shape);
-    if (quiet && !q.reads.has(quiet.field)) (q.where = q.where ? both([q.where, quiet.where]) : quiet.where), q.reads.add(quiet.field);
+    if (quiet && !q.reads.has(quiet.field)) (q.whole = !q.where && !g.tied), (q.where = q.where ? both([q.where, quiet.where]) : quiet.where), q.reads.add(quiet.field);
     return q;
   }
 
@@ -1443,7 +1443,7 @@ export class Ad4mSpace implements PageSource {
         a.whole = a.stale = true;
         throw e;
       }
-      if (!a.query.where && !a.query.list) g.count = a.total ?? g.count;
+      if (!isPart(a.query)) g.count = a.total ?? g.count;
       // Also when it is empty, or the same: whoever asked is waiting for the answer.
       a.told = true;
       this.log.push({ address: this.nameOf(g.shape) });
@@ -1729,6 +1729,8 @@ export class Ad4mSpace implements PageSource {
 }
 
 const action = (name: string, kind: string, label: string): Tree => n('ACTION', null, n('NAME', name), n('KIND', kind), n('LABEL', label), n('PARAMS'));
+/** The question is for some of a kind, and not for all there is of it. */
+const isPart = (q: Query): boolean => Boolean(q.where && !q.whole || q.list);
 /** What is done to something that is there: its id is not a new one. */
 const OWN = ['edit', 'delete', 'put', 'take', 'step', 'place', 'judge', 'find'];
 const newId = (): string => `ad4m://obj/${Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => 'abcdefghijklmnopqrstuvwxyz'[b % 26]).join('')}`;

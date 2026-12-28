@@ -28,6 +28,10 @@
 .call[data-size='small'] :is([data-do='mic'], [data-do='camera'], [data-do='screen']) we-text { display: none !important; }
 .call[data-size='small']:not([data-more]) :is([data-who], [data-choose], [data-list], [data-lines], [data-switched], [data-says], [data-do='me'], [data-do='lines'], [data-do='canvas']:not([data-new]), [data-do='keepAll']) { display: none !important; }
 .call[data-size='small'][data-more] { width: 620px; }
+/* The last two lines, and no more: all of them are at the call. */
+.call[data-size='small'] [data-lines] > [data-line]:nth-last-of-type(n + 3) { display: none; }
+.call[data-size='small'] [data-line] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+@media (max-height: 800px) { .call[data-size='middle'] [data-lines] > [data-line]:nth-last-of-type(n + 3) { display: none; } }
 .call[data-size='large'] { left: 12px; right: 12px; top: calc(var(--bar) + 12px); bottom: 14px; width: auto; max-height: none; }
 .call[data-size='large'] { left: calc(var(--west, 0px) + 12px); right: calc(var(--east, 0px) + 12px); }
 .call[data-size='large'] .tiles { grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); max-height: calc(100vh - 270px); overflow: auto; }
@@ -39,10 +43,6 @@
 .flies { position: fixed; z-index: 28; display: grid; place-items: center; padding: 8px; box-sizing: border-box; border-radius: 14px 14px 14px 5px; border: 2px dashed var(--h, var(--we-role-accent)); background: var(--surface); color: var(--we-role-text); font-weight: 600; font-size: 14px; text-align: center; overflow: hidden; pointer-events: none; box-shadow: var(--shadow); }
 .frame[data-suggested] > .disc { border-style: dashed !important; border-width: 2px !important; background: color-mix(in oklab, var(--h) 5%, var(--surface)) !important; }
 .cap .judge { display: flex; gap: 5px; }
-.cap .judge button { pointer-events: auto; height: 24px; padding: 0 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--we-role-text); font-size: 12px; font-weight: 600; cursor: pointer; }
-.cap .judge .yes { background: var(--we-role-text); color: var(--we-role-ground); }
-.frame[data-size='low'] > .cap .m > .judge { display: flex; }
-.emptycall { position: fixed; left: 50%; top: 46%; translate: -50% -50%; z-index: 19; max-width: 380px; text-align: center; color: var(--dim); font-size: 15px; line-height: 1.5; pointer-events: none; }
 /* A suggestion has its two buttons whatever its size: what has no room goes first. */
 .frame[data-suggested] > .cap > .t:has(+ .body) { -webkit-line-clamp: 1; }
 .frame[data-suggested] > .cap > .body { -webkit-line-clamp: 1; flex: none; }
@@ -60,6 +60,10 @@
 .frame[data-suggested][data-size='low'] .judge button { height: 22px; }
 .frame[data-suggested][data-size='bare'] > .cap > .m { display: flex; margin: 0; }
 .frame[data-suggested]:is([data-size='low'], [data-size='bare']) > .cap .m > .in { display: none; }
+.cap .judge button { pointer-events: auto; height: 24px; padding: 0 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--we-role-text); font-size: 12px; font-weight: 600; cursor: pointer; }
+.cap .judge .yes { background: var(--we-role-text); color: var(--we-role-ground); }
+.frame[data-size='low'] > .cap .m > .judge { display: flex; }
+.emptycall { position: fixed; left: 50%; top: 46%; translate: -50% -50%; z-index: 19; max-width: 380px; text-align: center; color: var(--dim); font-size: 15px; line-height: 1.5; pointer-events: none; }
 .emptycall b { display: block; color: var(--we-role-text); font-size: 18px; margin-bottom: 4px; }
 .call[data-size='small'] [data-found] > :not(:first-child) { display: none !important; }
 .call figure .big { position: absolute; right: 6px; top: 6px; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 9px; background: color-mix(in oklab, var(--surface) 82%, transparent); color: var(--we-role-text); cursor: pointer; opacity: 0; }

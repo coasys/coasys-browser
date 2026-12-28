@@ -22,6 +22,8 @@ export class Guide {
 
   /** `node` is the source a step without one is about, once there is one. */
   constructor(private world: Levels, private host: SheetHost, private from: [string, string], private node: () => string | undefined, private gone: () => void) {
+    // A question can open below the edge of the window, and grows with each answer.
+    new MutationObserver(() => this.el.querySelector('.edit')?.scrollIntoView({ block: 'nearest' })).observe(this.el, { childList: true, subtree: true });
     this.over = localStorage.getItem(KEEP) === 'over';
     this.now = Number(localStorage.getItem(KEEP)) || 0;
     this.el.hidden = true;

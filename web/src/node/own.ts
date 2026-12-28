@@ -114,7 +114,7 @@ async function publish(rpc: Rpc, add: Link['data'][], goes: (l: Link['data']) =>
 // ---- the AI on this machine ----
 
 interface Progress { phase: string; item?: string | null; doneBytes: number; totalBytes: number; detail?: string | null }
-interface Plan { models: { service: string; modelId: string; sizeBytes: number; memoryBytes: number; license: string; installed: boolean; basis: string }[]; unavailable: { service: string; reason: string }[]; downloadBytes: number; memoryBytes: number; fits: boolean; reasons: string[] }
+interface Plan { runtimes?: { provider: string; sizeBytes: number; installed: boolean; services: string[] }[]; models: { service: string; modelId: string; sizeBytes: number; memoryBytes: number; license: string; installed: boolean; basis: string }[]; unavailable: { service: string; reason: string }[]; downloadBytes: number; memoryBytes: number; fits: boolean; reasons: string[] }
 interface Status { installed: boolean; installing: boolean; storageDir: string; autostart: boolean; runtimes: { runtimeId: string; phase?: string | null; detail?: string | null; onGpu?: boolean | null; build: string }[]; models: { service: string; modelId: string; model?: string | null }[] }
 interface Hardware { memoryBudgetBytes?: number;  cpu: { brand: string }; ramBytes: number; gpus: { name: string; vramBytes?: number | null; type: string }[]; diskFreeBytes?: number | null }
 export const SERVICES: Record<string, string> = { llm: 'writing and answering', embeddings: 'searching by meaning', stt: 'writing down speech', tts: 'speaking' };
@@ -142,12 +142,16 @@ async function ai(o: Own): Promise<Row> {
   const best = plan.models.find((m) => m.service === 'llm')?.modelId;
   const choices = ((await o.chooser?.choices()) ?? []).map((c, i) => ({ id: c.id, name: name(c.id), size: c.here ? 'here already' : `${size(c.size)} to download`, memory: size(c.memory), licence: c.licence, fits: c.memory <= budget, on: c.on,
     why: c.memory > budget ? 'too large for this computer' : i === 0 ? 'quick to begin with: small, and simple in what it says' : c.id === best ? 'the best this computer can run' : 'slower and better than the one before' }));
+  // What runs a model is downloaded with the first one it is for: hundreds of MB, by the graphics card.
+  const runner = (service: string) => plan.runtimes?.find((r) => !r.installed && r.services.includes(service))?.sizeBytes ?? 0;
+  const bytes = (m: Plan['models'][number]) => m.sizeBytes + (m.service === 'embeddings' ? 0 : runner(m.service));
+  const along = runner('llm') + others.filter((m) => m.service === 'embeddings' && !m.installed).reduce((s, m) => s + m.sizeBytes, 0);
   const line = (c: (typeof choices)[number]) => `${c.name}: ${c.size}, ${c.memory} of memory`;
   return {
     state: on ? (p?.phase === 'start' || p?.phase === 'register' ? 'starting' : 'downloading') : broken.length ? 'does not run' : running ? 'running' : starting ? 'starting' : status.installed ? 'stopped' : 'not set up',
     computer: [hardware.gpus.map((g) => `${g.name}${g.vramBytes ? ` with ${memory(g.vramBytes)}` : ''}`).join(', '), hardware.cpu.brand, `${memory(hardware.ramBytes)} of memory`, hardware.diskFreeBytes ? `${size(hardware.diskFreeBytes)} free on the disk` : ''].filter(Boolean).join(' · '),
     choices: choices.length ? choices : null,
-    models: (choices.length ? others : plan.models).map((m) => ({ service: m.service, what: SERVICES[m.service] ?? m.service, name: name(m.modelId), size: size(m.sizeBytes), memory: size(m.memoryBytes), licence: m.license, here: m.installed, on: has.has(m.service), why: m.basis === 'measured' ? 'measured on computers like this' : 'the smallest there is, not measured on computers like this' })),
+    models: (choices.length ? others : plan.models).map((m) => ({ service: m.service, what: SERVICES[m.service] ?? m.service, name: name(m.modelId), size: size(choices.length ? bytes(m) : m.sizeBytes), memory: size(m.memoryBytes), licence: m.license, here: m.installed, on: has.has(m.service), why: m.basis === 'measured' ? 'measured on computers like this' : 'the smallest there is, not measured on computers like this' })),
     download: choices.length ? null : plan.downloadBytes ? size(plan.downloadBytes) : 'nothing more',
     memory: choices.length ? null : size(plan.memoryBytes), fits: plan.fits, why: [...(choices.length ? [] : plan.reasons), ...plan.unavailable.map((u) => `No ${SERVICES[u.service] ?? u.service}: ${u.reason}`)].join('. ') || null,
     percent: on ? (p?.totalBytes ? Math.min(100, Math.round((100 * p.doneBytes) / p.totalBytes)) : 0) : null,
@@ -155,7 +159,7 @@ async function ai(o: Own): Promise<Row> {
     problem: on ? null : (problem ?? null),
     autostart: status.autostart, folder: status.storageDir,
     // What may be done now, for `needs`.
-    _choices: choices.filter((c) => c.fits).map((c) => ({ value: c.id, label: line(c) })), _extras: others.map((m) => ({ value: m.service, label: `${SERVICES[m.service]}: ${m.installed ? 'here already' : `${size(m.sizeBytes)} to download`}` })), _can: choices.length > 0 && !on,
+    _choices: choices.filter((c) => c.fits).map((c) => ({ value: c.id, label: line(c) })), _extras: others.map((m) => ({ value: m.service, label: `${SERVICES[m.service]}: ${m.installed ? 'here already' : `${size(bytes(m))} to download`}` })), _runs: along ? `With it come, once, the program that runs models and search by meaning: ${size(along)}.` : 'Nothing else comes along.', _can: choices.length > 0 && !on,
     _idle: !choices.length && !on && plan.models.length > 0 && plan.fits && (!status.installed || plan.models.some((m) => !has.has(m.service))), _ours: mine || (on && kept.has('install')), _stopped: status.installed && !on && !running && !starting, _running: running && !on, _installed: status.installed && !on,
   };
 }

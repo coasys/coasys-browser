@@ -945,7 +945,7 @@
        "whatFor": "Search by meaning always comes along with the first model"
       }
      ],
-     "confirm": "Download this now? For writing: {model}. Also: {more}. The program that runs them is some 200 MB more, the first time."
+     "confirm": "Download this now? For writing: {model}. Also: {more}. {_runs}"
     },
     "install": {
      "method": "ai.localInstall",

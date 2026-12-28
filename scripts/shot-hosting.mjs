@@ -145,13 +145,11 @@ try {
         if (shot.page !== 'dashboard') {
           await page.click(`[data-go="${shot.page}"]`);
           await page.waitForSelector(`[data-host-page="${shot.page}"]`, { timeout: 15_000 });
-          if (w < 640 && !shot.open) {
-            await page.click('[aria-label="Menu"]');
-            await page.waitForTimeout(200);
-          } else if (w >= 640 && !shot.open) {
+          // A choice on a phone closes the menu. Wide: the pointer leaves the rail so it collapses.
+          if (w >= 640 && !shot.open) {
             await page.mouse.move(Math.min(w - 40, 900), 240);
             await page.waitForTimeout(200);
-          }
+          } else await page.waitForTimeout(200);
         } else if (shot.open && w >= 640) {
           await page.hover('[data-host-rail]');
           await page.waitForTimeout(400);

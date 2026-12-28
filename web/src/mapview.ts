@@ -9,12 +9,14 @@
  * arrives. In a thing with nothing on it the level that is in it comes, the same as from any other arrangement.
  */
 import { icon } from './icon';
-import type { Door, Drawing, Levels } from './levels';
+import { split, type Door, type Drawing, type Levels } from './levels';
 import { tintOf } from './look';
 import { BANDS, DONE, HELD, NONE, NOT, ROOM, WAY, YES } from './map';
+import { MapWho, thingId } from './mapwho';
 import { el } from './panel';
 import type { Plane } from './plane';
 import { Tilt } from './tilt'; // SEAM(map-m1)
+import { cutLine, roomFor } from './who';
 
 const TAU = Math.PI * 2;
 /** From so many pixels between two of them a point is a card, and an orb of this radius has its words in it. */
@@ -69,6 +71,8 @@ export class MapView {
   readonly took: number[] = [];
   /** SEAM(map-m1): the ground that tips. */
   private tilt: Tilt;
+  /** SEAM(map-m4): faces where people look, and back and forward on a phone. */
+  private people: MapWho;
 
   constructor(private host: HTMLElement, private plane: Plane, private world: Levels, private choose: (id?: string) => void, /** One jumps from here to somewhere else on the same map. */ private leaves: () => void = () => {}) {
     this.canvas.className = 'map';
@@ -82,6 +86,8 @@ export class MapView {
     this.near.setAttribute('role', 'group');
     this.near.tabIndex = 0;
     this.tip.hidden = this.near.hidden = true;
+    // SEAM(map-m4)
+    this.people = new MapWho(host, plane, world, (address) => this.spot(address));
     new ResizeObserver(() => { this.size(); this.draw(); }).observe(host);
     this.size();
     plane.listeners.camera.add(() => this.draw());
@@ -157,6 +163,13 @@ export class MapView {
     }
     return undefined;
   }
+  /** SEAM(map-m4): where a thing stands now, so a face can follow it without drawing the map. */
+  private spot(address: string): { x: number; y: number; r: number } | undefined {
+    const m = this.level?.map;
+    const i = m?.at.get(thingId(split(this.plane.current).source, address));
+    if (i === undefined || this.al[i]! < 0.2) return;
+    return { x: this.sx[i]!, y: this.sy[i]!, r: this.sr[i]! };
+  }
   private room(n: number): void {
     if (this.sx.length >= n) return;
     for (const k of ['sx', 'sy', 'sr', 'ex', 'ey', 'er'] as const) this[k] = new Float64Array(n);
@@ -192,6 +205,7 @@ export class MapView {
       // The one who has just gone in sees the edge a moment longer, while the level comes.
       if (this.level) this.canvas.classList.add('gone'), (this.level = undefined), this.clear();
       this.cover(false);
+      this.people.follow(false); // SEAM(map-m4)
       return;
     }
     if (this.canvas.classList.contains('gone')) this.canvas.classList.remove('gone');
@@ -296,6 +310,7 @@ export class MapView {
     this.ways(m, title, here && !this.plane.moving && ke === 0, c);
     this.pieces(m, title, rest ? chosen : undefined, rest && whole === 1);
     ctx.globalAlpha = 1;
+    this.people.follow(true); // SEAM(map-m4)
     this.took.push(performance.now() - t0);
     if (this.took.length > 600) this.took.shift();
   }
@@ -581,10 +596,14 @@ export class MapView {
       const [x, y] = beyond ? [ex[i]! + dx * (er[i]! + 7), ey[i]! + dy * (er[i]! + 7)] : [sx[i]! - dx * (sr[i]! + 9), sy[i]! - dy * (sr[i]! + 9)];
       if (!beyond) [dx, dy] = [-dx, -dy];
       const font = `${first ? 700 : 600} ${first ? 13 : size}px ${c.font}`;
-      const lines = this.wrap(m.things[i]!.name, font, first ? 150 : 138, 3);
+      const align = Math.abs(dx) < 0.35 ? 'center' : dx > 0 ? 'left' : 'right';
+      // SEAM(map-m4): on a phone a name stops at the edge, short of the next one.
+      let wide = first ? 150 : 138;
+      if (this.w < 700) { wide = Math.min(wide, roomFor({ x, align, screen: this.w, y0: y - 8, y1: y + 46, taken })); if (wide < 10) continue; }
+      let lines = this.wrap(m.things[i]!.name, font, wide, 3);
+      if (this.w < 700) { lines = lines.flatMap((l) => { const t = cutLine(l, (s) => ctx.measureText(s).width, wide); return t ? [t] : []; }); if (!lines.length) continue; }
       ctx.font = font;
       const w = Math.max(...lines.map((l) => ctx.measureText(l).width));
-      const align = Math.abs(dx) < 0.35 ? 'center' : dx > 0 ? 'left' : 'right';
       const high = lines.length * line;
       const [x0, y0] = [align === 'center' ? x - w / 2 : align === 'left' ? x : x - w, Math.abs(dy) < 0.5 ? y - high / 2 : dy > 0 ? y : y - high];
       const box: [number, number, number, number] = [x0 - 3, y0 - 2, x0 + w + 3, y0 + high + 2];

@@ -73,3 +73,14 @@
 @media (min-width: 641px) { .map-tilt { left: 214px; } }
 /* On a phone the tray fills the bottom edge, so the button stands above it. */
 @media (max-width: 640px) { .map-tilt { bottom: 76px; } }
+/* Faces at the thing people look at. They move by themselves; the map is not drawn for them. */
+.map-who { position: absolute; inset: 0; z-index: 19; pointer-events: none; }
+.map-who .face, .map-who .more { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 22px; height: 22px; margin: -11px 0 0 -11px; display: grid; place-items: center; border-radius: 50%; font: 700 11px/1 inherit; color: #fff; background: oklch(0.52 0.13 var(--h, 200)) center / cover no-repeat; box-shadow: 0 0 0 2px var(--surface); pointer-events: auto; }
+.map-who .more { font-size: 10px; letter-spacing: -0.03em; background: color-mix(in oklab, var(--we-role-text) 70%, var(--surface)); }
+.map-steps { display: none; }
+/* Back and forward, at the lower edge of a phone, just above the tray. */
+@media (max-width: 699px) {
+  .map-steps.on { display: flex; position: fixed; left: 0; right: 0; bottom: 68px; z-index: 32; justify-content: center; gap: 12px; pointer-events: none; }
+  .map-steps button { pointer-events: auto; width: 46px; height: 34px; border-radius: 17px; border: 1px solid var(--line); background: color-mix(in oklab, var(--surface) 94%, transparent); box-shadow: var(--shadow); font: 700 22px/1 inherit; color: var(--we-role-text); cursor: pointer; }
+  .map-steps button:hover { background: var(--we-role-surface-raised); }
+}

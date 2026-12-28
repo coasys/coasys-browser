@@ -9,7 +9,7 @@ export const ARGS = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-block
 // The four arrangements and the levels for kinds from before, which most of the checks are about. The one map for all is `check-one-way.mjs`.
 export const OLD = () => { try { localStorage.setItem('ways', 'old'); } catch { /* A frame without a store of its own. */ } };
 export const launch = async () => {
-  const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ARGS });
+  const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', args: ARGS });
   const make = browser.newContext.bind(browser);
   if (process.env.WAYS !== 'one') browser.newContext = async (how) => { const c = await make(how); await c.addInitScript(OLD); return c; };
   return browser;

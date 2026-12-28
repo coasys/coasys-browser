@@ -168,6 +168,17 @@ const besideCall = (): number => (!phone() && calls?.where && calls.size === 'mi
 const STRIP = 72;
 const underCall = (): number => (calls?.where && calls.size === 'small' ? STRIP : 0);
 let calls: Calls | undefined;
+/** The line that says what a place is for has its own room above the things of the level, until it is read. */
+const GREETING = 58;
+const KNOWN = 'been-in';
+const been = new Set(JSON.parse(localStorage.getItem(KNOWN) ?? '[]') as string[]);
+let greeted: string | undefined;
+const greets = (id?: string): boolean => {
+  if (!id || phone() || shown !== world || world.hasContent(id)) return false;
+  if (greeted === id) return true;
+  const it = world.intro(id);
+  return Boolean(it && !been.has(it.key));
+};
 let besideNow = '';
 /** Something is chosen, and the inspector shows it. */
 let pickedNow = false;
@@ -181,6 +192,7 @@ const plane: Plane = new Plane(stage, shown, {
   // What only drops down for a moment takes no room from a view or a list: these would be laid out again for it.
   left: (id) => (id === world.root ? 0 : (!phone() && west(id) && (!dropped || world.modeOf(id) === 'data') ? column() + (dropped ? 12 : 0) : 0) + besideCall()),
   top: (id) => (id === world.root ? 0 : underCall()),
+  said: (id) => (greets(id) ? GREETING : 0),
   edges,
 });
 const dock = el('aside', 'dock');
@@ -505,6 +517,8 @@ const beside = (): void => {
   aboutX.hidden = picked;
   dock.hidden = !about && !picked;
   left.hidden = !at;
+  // Beside the window of a call and these the things would be too small to be read: then the call is its strip.
+  calls?.fold(!phone() && level && innerWidth - 392 - (at && !dropped ? column() : 0) - (about || picked ? wide() : 0) < 620);
   const root = document.documentElement;
   // How much of the window is under them: the call and what is said stand between.
   root.style.setProperty('--west', at && !dropped && !phone() ? `${column()}px` : '0px');
@@ -517,8 +531,6 @@ const beside = (): void => {
   root.toggleAttribute('data-home', id === world.root);
   const button = (cls: string, text: string, label: string, run: () => void, on?: boolean) => {
     const b = el('button', cls, text);
-  // Beside the window of a call and these the things would be too small to be read: then the call is its strip.
-  calls?.fold(!phone() && level && innerWidth - 392 - (at && !dropped ? column() : 0) - (about || picked ? wide() : 0) < 620);
     b.type = 'button';
     b.setAttribute('aria-label', label);
     if (on !== undefined) b.setAttribute('aria-pressed', String(on));
@@ -552,16 +564,16 @@ addEventListener('resize', () => clearHints());
 const hello = el('div', 'hello');
 hello.hidden = true;
 document.body.append(hello);
-const KNOWN = 'been-in';
 const greet = (): void => {
   const it = shown === world ? world.intro(plane.current) : undefined;
-  const been = JSON.parse(localStorage.getItem(KNOWN) ?? '[]') as string[];
-  if (!it || been.includes(it.key)) return;
-  localStorage.setItem(KNOWN, JSON.stringify([...been.slice(-200), it.key]));
+  if (!it || been.has(it.key)) return;
+  greeted = plane.current;
+  been.add(it.key);
+  localStorage.setItem(KNOWN, JSON.stringify([...been].slice(-200)));
   hello.dataset.tint = ground.tint;
   const got = el('button', '', 'Got it');
   got.type = 'button';
-  got.onclick = () => (hello.hidden = true);
+  got.onclick = () => { hello.hidden = true; greeted = undefined; if (!plane.moving) plane.settle(); };
   hello.replaceChildren(el('b', '', world.label(plane.current).name), el('span', 'say', it.text), got);
   hello.hidden = false;
 };
@@ -722,6 +734,7 @@ plane.listeners.path.add((path) => {
   others.arrived();
   side.look(plane.current);
   hello.hidden = true;
+  if (greeted !== plane.current) greeted = undefined;
   beside();
   canvas();
   greet();

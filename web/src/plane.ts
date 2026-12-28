@@ -154,6 +154,8 @@ export interface PlaneOptions {
   left?: (id: string) => number;
   /** And under the bar. */
   top?: (id: string) => number;
+  /** Something said for a while above the things of a level: they stand below it, and nothing is measured anew for it. */
+  said?: (id: string) => number;
   /** What is kept free around the things of a level, the same on every one: the tray, the rail, what is said at the top. */
   edges: () => Edges;
 }
@@ -415,7 +417,8 @@ export class Plane {
    */
   private stage(id: string): { x: number; y: number; k: number } {
     const e = this.opts.edges();
-    const [left, side, top] = [this.left(id), this.side(id), this.top(id)];
+    const said = this.opts.said?.(id) ?? 0;
+    const [left, side, top] = [this.left(id), this.side(id), this.top(id) + said];
     const under = this.nav + top;
     if (this.world.hasContent(id)) return { x: (this.vw + left - side) / 2, y: under + (this.vh - under) / 2 + (this.world.scrolled?.(id) ?? 0), k: 1 };
     const base = { x: (this.vw + e.left - e.right) / 2, y: (this.vh + this.nav + e.top - e.bottom) / 2 + (this.world.scrolled?.(id) ?? 0), k: 1 };
@@ -431,7 +434,7 @@ export class Plane {
     const [x0, y0, x1, y1] = [all[0] - 8, all[1], all[2] + 24, all[3]];
     const [west, east, north, south] = [left + e.left, this.vw - (side ? side + 16 : e.right), under + (top ? 16 : e.top), this.vh - e.bottom];
     // What comes or goes while somebody looks does not move the picture, as long as all of it can be seen.
-    const key = `${this.sides()} ${d}`;
+    const key = `${this.sides()} ${said} ${d}`;
     const had = this.stages.get(id);
     if (had?.key === key && had.x + x0 * had.k >= west - 1 && had.x + x1 * had.k <= east + 1 && had.y + y0 * had.k >= north - 1 && had.y + y1 * had.k <= south + 1) return had;
     const k = Math.max(0.35, Math.min(1, (east - west) / (x1 - x0), (south - north) / (y1 - y0)));

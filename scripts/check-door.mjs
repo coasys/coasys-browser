@@ -81,7 +81,7 @@ await p.go(circle, `${circle}Poll`);
 await p.tap(`${circle}Poll/+create`);
 await p.type('Does the door work?');
 ok('a record written with that session', await p.until((g) => window.browser.world.links(g).some((l) => window.browser.world.label(l.child).name === 'Does the door work?'), `${circle}Poll`));
-ok('no token is kept in the page\'s storage', (await p.page.evaluate(() => JSON.stringify([{ ...sessionStorage }, { ...localStorage }]))).includes(await token()) === false);
+ok('the token is in nothing that all tabs share or that outlives this one', (await p.page.evaluate(() => JSON.stringify([{ ...localStorage }, document.cookie]))).includes(await token()) === false);
 const old = await token();
 const role = await p.page.evaluate(() => window.node.caller.role);
 console.log(`     asking as: ${role}`);
@@ -98,11 +98,14 @@ await p.tap(`${circle}Poll/+create`);
 await p.type('And after a break?');
 ok('a line that broke comes back with it', await p.until((g) => window.browser.world.links(g).some((l) => window.browser.world.label(l.child).name === 'And after a break?'), `${circle}Poll`));
 await p.page.reload();
-ok('after a reload one connects again', await p.until(() => window.browser?.world.links('home').length === 1));
+ok('after a reload one is still connected (`check-stay.mjs` has the rest)', await inside());
+await p.page.locator('.ad4m .open').click();
+await p.page.locator('.ad4m button[name=leave]').click();
+ok('until one disconnects', await p.until(() => window.browser?.world.links('home').length === 1 && !document.querySelector('.ad4m').hasAttribute('data-busy')));
 
 // ---- no window may open: there and back in this one ----
 await p.page.evaluate(() => { window.open = () => null; });
-await p.page.locator('.ad4m .open').click();
+await p.page.evaluate(() => document.querySelector('.ad4m dialog').open || document.querySelector('.ad4m .open').click());
 await p.page.locator('.ad4m button[name=write]').click();
 ok('without a window it goes there and comes back connected', await inside(), [p.page.url(), await p.page.locator('.ad4m output').textContent().catch(() => '')]);
 ok('with nothing left in the address', !(await p.page.evaluate(() => location.href)).includes('coasys-connect'));

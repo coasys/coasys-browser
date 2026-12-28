@@ -817,6 +817,8 @@ const begin = (line: Rpc) => BEGINNINGS.map(({ from, label, icon, share, kinds: 
 if (shown === world)
   document.body.append(
     door(async (spaces, beside, origin, line) => {
+      // Who logs out is heard and seen no more: the microphone stops at once, and the call is left while there is still a line to say so.
+      if (!spaces) await Promise.race([called.leave(), new Promise((ok) => setTimeout(ok, 3000))]).catch((e) => console.warn('leaving the call', e));
       world.beginnings = line ? begin(line) : [];
       const before = world.links(world.root).length;
       carrier = spaces;

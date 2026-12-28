@@ -6,11 +6,12 @@
  * For a check, or a node without an identity, an address and a token may stand in the address bar's
  * fragment, `#ad4m=http://127.0.0.1:12000&token=…`. They are taken out of it at once. Somebody else may have
  * made that link, and would have the page show their node as one's own: so it asks first, with the name of the
- * machine. In the build of the checks it does not ask, and keeps them for the tab. Otherwise nothing is kept:
- * after a reload one connects again.
+ * machine. In the build of the checks it does not ask, and keeps them for the tab. In the build for people they are not kept.
+ *
+ * A session of Connect is kept for the tab, so that a reload stays connected (`kept.ts` says where, and why there).
  */
 import { AI_BY_CONNECT, NO_AI } from '../node/byConnect';
-import { Ad4mConnect, PopupSigner, type SignInRequest } from '@coasys/connect';
+import { PopupSigner, type SignInRequest } from '@coasys/connect';
 
 import { APP } from '../brand';
 import { addPort, dropPort, pokeAll } from '../engine';
@@ -23,8 +24,10 @@ import { Making } from './making';
 import { CHECKS } from '../build';
 import type { Host } from '../machine/host';
 import { renewed } from './connectClient';
+import { Kept, type Session } from './kept';
 import { readAddress } from './reader';
 import { Ad4mSpaces, sourceOf } from './spaces';
+import { Staying } from './staying';
 
 /** The executor itself, as a source beside its spaces: `<executor>/node`. `?node=all` and `?closed=1` in the address choose what it shows. */
 const NODE = 'node';
@@ -35,6 +38,8 @@ const ASKED = 'ad4m-asked';
 const DOOR = (import.meta.env.VITE_CONNECT as string | undefined) ?? 'dev.coasys.id';
 /** After so long without an answer it is said what the other window may be waiting for. */
 const QUIET = 15_000;
+/** After so long it is said that the node does not answer. */
+const SLOW = 3000;
 
 const may = (domain: string, can: string[]) => ({ with: { domain, pointers: ['*'] }, can });
 /**
@@ -103,7 +108,9 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   const say = (text: string) => ($('output').textContent = text);
   let spaces: Ad4mSpaces | undefined;
   let node: NodeSource | undefined;
-  let session: Ad4mConnect | undefined;
+  /** There before the spaces are, while its node is waited for. */
+  let session: Staying | undefined;
+  const kept = new Kept(sessionStorage, host ? undefined : new BroadcastChannel('ad4m-session'));
   /** What is being made or joined, over any way there is: said until it is here. */
   const making = new Making({
     has: (uuid) => Boolean(spaces?.has(uuid)), again: () => spaces?.again(),
@@ -112,15 +119,15 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
 
   box.toggleAttribute('data-own', Boolean(host));
   const show = () => {
-    $('.open').textContent = host ? 'Your own node' : spaces ? `AD4M · ${spaces.sources().length} spaces${node ? ` · asking as ${node.caller.role}` : ''}` : 'Connect AD4M';
+    $('.open').textContent = host ? 'Your own node' : spaces ? `AD4M · ${spaces.sources().length} spaces${node ? ` · asking as ${node.caller.role}` : ''}` : session ? 'Waiting for your node…' : 'Connect AD4M';
     // Said where it is seen: otherwise a page without a way to write looks like a mistake.
     const blind = Boolean(node && unknown(node.caller));
     $('.why').hidden = !blind;
     $('.why').textContent = blind ? `For reading only: ${UNKNOWN}.` : '';
     if (CHECKS) Object.assign(window, { node, door: session, renewed });
-    button('leave').hidden = !spaces || Boolean(host);
-    $('.ways').hidden = Boolean(spaces || host);
-    $('.asks').hidden = Boolean(spaces || host);
+    button('leave').hidden = !(spaces || session) || Boolean(host);
+    $('.ways').hidden = Boolean(spaces || session || host);
+    $('.asks').hidden = Boolean(spaces || session || host);
   };
   /** One thing at a time, and what went wrong in words. */
   const run = async (doing: string, work: () => Promise<string>) => {
@@ -134,7 +141,9 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     box.toggleAttribute('data-busy', false);
     show();
   };
-  const leave = async () => {
+  /** Forgotten here first, whatever the node says. `false`: it did not answer, so it does not know yet. */
+  const leave = async (): Promise<boolean> => {
+    kept.forget();
     const [old, by] = [spaces, session];
     spaces = session = undefined;
     making.close();
@@ -145,7 +154,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     if (node) dropPort(sourceOf(node.rpc.url, NODE));
     node = undefined;
     // Ends it at the executor too.
-    await by?.disconnect();
+    return Promise.race([by?.disconnect().then(() => true) ?? true, new Promise<boolean>((ok) => setTimeout(ok, SLOW, false))]);
   };
   /** The same node with another key, after it started again: nobody has to leave the level they are in. */
   const again = () => {
@@ -199,14 +208,45 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   };
 
   let near: string | undefined;
-  /** Inside the press: the window has to be opened before anything is waited for. */
-  const connect = (kind: Kind) => {
+  const asking = (kind: Kind) => {
     const signer = new Proposing(DOOR, 'coasys-browser');
     signer.node = near;
-    const mine = new Ad4mConnect({
+    return new Staying({
       appId: 'coasys-browser', signer, capabilities: ASK[kind],
       appInfo: { name: APP, description: kind === 'read' ? 'Shows your spaces. Reads only.' : 'Shows your spaces, and writes in them what you write.' },
     });
+  };
+  /** What becomes of the session one is in. */
+  const follow = (mine: Staying) => {
+    mine.addEventListener('renewblocked', () => {
+      button('renew').hidden = false;
+      say('Your session ends soon.');
+      dialog.showModal();
+    });
+    mine.addEventListener('authstatechange', (e) => {
+      if ((e as CustomEvent).detail !== 'unauthenticated' || session !== mine) return;
+      void run('', async () => (await leave(), 'Your session ended. Connect again.')).then(() => dialog.showModal());
+    });
+  };
+  /** A session that was there before this page was. The node may be away: then it is waited for, and nothing is forgotten. */
+  const resume = async (from: Session) => {
+    const mine = (session = asking('read'));
+    follow(mine);
+    kept.save(from);
+    mine.take(from);
+    show();
+    const slow = setTimeout(() => say(`${new URL(from.url).host} does not answer. This page connects as soon as it does.`), SLOW);
+    const there = await mine.reached().finally(() => clearTimeout(slow));
+    while (there && session === mine && !spaces) {
+      await run('Connecting…', () => join(mine.baseUrl, mine.token));
+      // Somebody left while it was on its way.
+      if (session !== mine) return void (await leave());
+      if (!spaces) await new Promise((ok) => setTimeout(ok, SLOW));
+    }
+  };
+  /** Inside the press: the window has to be opened before anything is waited for. */
+  const connect = (kind: Kind) => {
+    const mine = asking(kind);
     sessionStorage.setItem(ASKED, kind);
     const client = mine.connect();
     button('stop').hidden = false;
@@ -222,24 +262,23 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
         throw e;
       });
       session = mine;
+      follow(mine);
+      const held = mine.held();
+      if (held) kept.save(held);
       show();
-      mine.addEventListener('renewblocked', () => {
-        button('renew').hidden = false;
-        say('Your session ends soon.');
-        dialog.showModal();
-      });
-      mine.addEventListener('authstatechange', (e) => {
-        if ((e as CustomEvent).detail !== 'unauthenticated' || session !== mine) return;
-        void run('', async () => (await leave(), 'Your session ended. Connect again.')).then(() => dialog.showModal());
-      });
       return done;
     });
   };
   renewed.add((token) => {
     spaces?.renew(token);
     node?.renew(token);
+    if (!button('renew').hidden) dialog.close();
     button('renew').hidden = true;
+    const held = session?.held();
+    if (held) kept.save(held);
   });
+  kept.renewed = (now) => session?.renewedElsewhere(now);
+  kept.left = () => void run('', async () => (await leave(), 'Disconnected in another tab.'));
 
   $('.open').onclick = () => dialog.showModal();
   button('write').onclick = () => connect('write');
@@ -248,8 +287,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   button('leave').onclick = () =>
     void run('', async () => {
       sessionStorage.removeItem(KEEP);
-      await leave();
-      return 'Disconnected';
+      return (await leave()) ? 'Disconnected' : 'Disconnected here. Your node did not answer, so it may not know: there the session ends by itself within the hour.';
     });
 
   show();
@@ -272,6 +310,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     return box;
   }
   const inBar = new URLSearchParams(location.hash.slice(1));
+  const before = () => { const from = kept.get(); if (from && !session && !spaces && !box.hasAttribute('data-busy')) void resume(from); };
   // Back from the sign-in, when the browser did not let a window open.
   if (inBar.has('coasys-connect')) connect(sessionStorage.getItem(ASKED) === 'write' ? 'write' : 'read');
   else if (inBar.has('node')) {
@@ -279,16 +318,20 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     history.replaceState(null, '', location.pathname + location.search);
     $('.near').hidden = !near;
     $('.near b').textContent = near ?? '';
-    // The box is put on the page after this.
-    if (near) setTimeout(() => dialog.showModal());
+    // The box is put on the page after this. Who shuts it stays with the node they were on.
+    if (near) dialog.addEventListener('close', before, { once: true }), setTimeout(() => dialog.showModal());
+    else before();
   } else {
-    const kept = CHECKS ? (JSON.parse(sessionStorage.getItem(KEEP) ?? 'null') as { url: string; token: string } | null) : null;
-    const from = inBar.has('ad4m') ? { url: inBar.get('ad4m')!, token: inBar.get('token') ?? '' } : kept;
+    const own = kept.get();
+    const test = CHECKS ? (JSON.parse(sessionStorage.getItem(KEEP) ?? 'null') as { url: string; token: string } | null) : null;
+    const from = inBar.has('ad4m') ? { url: inBar.get('ad4m')!, token: inBar.get('token') ?? '' } : own ? null : test;
     if (inBar.has('ad4m')) history.replaceState(null, '', location.pathname + location.search);
     const enter = () =>
       void run('Connecting…', async () => {
         const url = readAddress(from!.url);
         const done = await join(url, from!.token);
+        // The node of the link is the one now, also after a reload.
+        kept.drop();
         if (CHECKS) sessionStorage.setItem(KEEP, JSON.stringify({ url, token: from!.token }));
         return done;
       }).then(() => spaces || dialog.showModal());
@@ -306,11 +349,13 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       const asked = (yes: boolean) => () => ((ask.hidden = true), yes ? enter() : dialog.close());
       button('yes').onclick = asked(true);
       button('no').onclick = asked(false);
-      dialog.addEventListener('close', () => (ask.hidden = true), { once: true });
+      dialog.addEventListener('close', () => ((ask.hidden = true), before()), { once: true });
       ask.hidden = false;
       // The box is put on the page after this.
       setTimeout(() => (dialog.showModal(), button('no').focus()));
-    }
+    } else if (own) void resume(own);
+    // A new tab, beside one that is connected.
+    else void kept.ask().then((from) => from && !session && !spaces && !box.hasAttribute('data-busy') && resume(from));
   }
   return box;
 }

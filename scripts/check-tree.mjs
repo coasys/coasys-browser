@@ -77,6 +77,14 @@ for (const [width, height] of [[1440, 900], [1280, 720]]) for (const tops of [4,
   const whole = await see();
   ok(`${name}: with ${whole.n} open nothing lies on anything, and all of it is in the window`, whole.n > tops * 10 && clean(whole), [whole.n, whole.on.slice(0, 5), whole.under.slice(0, 5), whole.out]);
   await p.shot('whole');
+  const words = () => page.evaluate(() => { const c = [...document.querySelectorAll('.frame.near')].map((f) => [f, f.querySelector('.disc').getBoundingClientRect()]).filter(([, r]) => r.x > 0 && r.right < innerWidth && r.y > 70 && r.bottom < innerHeight); const said = c.filter(([f, r]) => { const t = f.querySelector('.cap .t')?.getBoundingClientRect(); return t && t.height > 9 && t.y >= r.y - 1 && t.bottom <= r.bottom + 2; }); const hand = c.map(([f]) => f.querySelector('.kids svg')?.getBoundingClientRect().width ?? 0); return { cards: c.length, said: said.length, hand: Math.round(Math.max(...hand, 0)) }; });
+  const far = await words();
+  await page.mouse.move(width * 0.36, height * 0.4);
+  for (let i = 0; i < 60; i++) { await page.mouse.wheel(0, -60); await page.waitForTimeout(25); if (await page.evaluate(() => { const { plane } = window.browser; const l = window.browser.world.links(plane.current).at(-1); return l.d * plane.d * plane.cam.k > 125; })) break; }
+  await p.settle(900);
+  const near = await words();
+  ok(`${name}: from near all of them have their words, and the handles are no bigger than before`, near.cards > 3 && near.said === near.cards && near.hand <= 28 && far.said < far.cards / 2, [far, near]);
+  await p.shot('near');
   ok(`${name}: no errors`, !p.errors.length, p.errors);
   await page.context().close();
 }

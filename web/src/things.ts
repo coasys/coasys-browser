@@ -58,8 +58,8 @@ export function relsOf(d: Description): Rel[] {
   const own = d.fields.find((f) => f.type === 'ref' && !f.many && f.of === d.name);
   return own ? [{ kind: d.name, field: own.name }] : [];
 }
-/** The one that makes a tree of the kind itself. */
-export const treeRel = (d: Description): Rel | undefined => relsOf(d).find((r) => r.kind === d.name);
+/** The one that makes a tree of the kind itself: by a field that names things of the same kind, as far as it says so. */
+export const treeRel = (d: Description): Rel | undefined => relsOf(d).find((r) => r.kind === d.name && [d.name, '', undefined].includes(d.fields.find((f) => f.name === r.field)?.of));
 
 /**
  * What hangs on the things of a kind, and on that, by what the kinds themselves say. A kind that is followed by a field of its own

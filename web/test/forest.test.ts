@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { fieldOf } from '../src/arrange';
 import { forest, type Grove, type Leaf, spread } from '../src/forest';
 import type { Description } from '../src/describe';
-import { hangsOn } from '../src/things';
+import { hangsOn, treeRel } from '../src/things';
 
 const f = fieldOf(1168, 700);
 const kids = (by: string, n: number): Leaf[] => Array.from({ length: n }, (_, i) => ({ id: `${by}.${i}`, by }));
@@ -72,5 +72,7 @@ test('what hangs on a kind is said by the kinds, through others too', () => {
   const kind = (name: string, of?: string, follow = true) => ({ name, fields: of ? [{ name: 'belongs', type: 'ref', of, many: false }] : [], arrange: of && follow ? { follow: [{ rel: `${name}.belongs`, depth: 1 }] } : {} }) as unknown as Description;
   const all = new Map([kind('Bed', 'Garden'), kind('Plant', 'Bed'), kind('Garden', 'Garden'), kind('Note', 'Garden', false), kind('Tool', 'Shed')].map((k) => [k.name, k]));
   assert.deepEqual(hangsOn(all.get('Garden')!, [...all.keys()], (n) => all.get(n)).map((r) => `${r.kind}.${r.field} on ${r.of}`), ['Garden.belongs on Garden', 'Bed.belongs on Garden', 'Plant.belongs on Bed']);
+  assert.equal(treeRel(all.get('Garden')!)?.field, 'belongs');
+  assert.equal(treeRel(all.get('Plant')!), undefined, 'one that hangs on another kind is no tree of its own: all of them stand in its list');
   assert.deepEqual(hangsOn(all.get('Plant')!, [...all.keys()], (n) => all.get(n)).map((r) => r.kind), ['Plant']);
 });

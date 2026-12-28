@@ -32,7 +32,8 @@ function shapeOf(t: Tree): Shape {
     const [field, many] = [textOf(p, 'NAME')!, Boolean(part(p, 'MANY'))];
     const base = { path: textOf(p, 'ANCHOR') ?? `#${name}.${field}`, name: field, interpretation_hint: textOf(p, 'WHAT_FOR'), column: part(p, 'COLUMN')?.[1] as number | undefined, min_count: part(p, 'REQUIRED') ? 1 : undefined };
     if (p[0] === 'RELATION') return { ...base, node_kind: 'IRI', relation_kind: many ? 'hasMany' : 'hasOne', target_class_name: textOf(p, 'SHAPE'), adder: [{}] };
-    return { ...base, datatype: XSD[textOf(p, 'TYPE') ?? ''] ?? '#string', collection: many, writable: !part(p, 'FIXED'), restart: Boolean(part(p, 'RESTART')), secret: Boolean(part(p, 'SECRET')), section: textOf(p, 'SECTION'), in: part(p, 'ONE_OF')?.[3].map((v) => ({ value: String(v[1]), label: textOf(v, 'LABEL') })) };
+    const unit = textOf(p, 'UNIT');
+    return { ...base, datatype: XSD[textOf(p, 'TYPE') ?? ''] ?? '#string', collection: many, writable: !part(p, 'FIXED'), restart: Boolean(part(p, 'RESTART')), secret: Boolean(part(p, 'SECRET')), section: textOf(p, 'SECTION'), in: part(p, 'ONE_OF')?.[3].map((v) => ({ value: String(v[1]), label: textOf(v, 'LABEL') })), ...(unit ? { unit } : {}) };
   });
   return { name, cls: `#${name}`, label: textOf(t, 'LABEL'), hint: textOf(t, 'WHAT_FOR'), colour: part(t, 'COLOUR')?.[1] as number | undefined, icon: textOf(t, 'ICON'), connects: part(t, 'CONNECTS'), arrange: part(t, 'ARRANGE'), one: Boolean(part(t, 'ONE')), section: textOf(t, 'SECTION'), parents: all(t, 'IS').map((i) => String(i[1])), abstract: false, properties };
 }

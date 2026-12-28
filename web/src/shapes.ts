@@ -43,6 +43,8 @@ export interface PropertyShape {
   section?: string;
   /** In a list of these things it is a column, the first one with 1. */
   column?: number;
+  /** The unit a number is counted in, when the shape says one. */
+  unit?: string;
 }
 /** `uri` is the shape's own address, `parents` those of the shapes it says it is one of. */
 export interface Shape { name: string; cls: string; uri?: string; hint?: string; label?: string; colour?: number; icon?: string; /** It is for connecting two things: `CONNECTS ( FROM, TO, WORDS )`, by the names of its fields. */ connects?: Tree; /** How they stand on a level, as a tree. */ arrange?: Tree; /** There is one of it, and not a list. */ one?: boolean; section?: string; parents: string[]; abstract: boolean; properties: PropertyShape[] }
@@ -211,6 +213,7 @@ export function kindOf(name: string, shapes: Map<string, Shape>, flows: Flow[]):
     if (p.secret) field[3].push(n('SECRET'));
     if (p.section) field[3].push(n('SECTION', p.section));
     if (p.column) field[3].push(n('COLUMN', p.column));
+    if (p.unit) field[3].push(n('UNIT', p.unit));
     if (p.in?.length) field[3].push(n('ONE_OF', null, ...p.in.map((o) => n('VALUE', o.value, ...(o.label ? [n('LABEL', o.label)] : [])))));
     return field;
   });

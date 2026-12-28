@@ -196,6 +196,70 @@ parts.push(async () => {
   await page.context().close();
 });
 
+// ---- a space as a map: its own theme only where its view is open, and on the window only when that view is of the place one is in ----
+for (const look of ['glow-dark', 'glow-light']) for (const scope of ['', 'global']) parts.push(async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await context.addInitScript(([l, s]) => { localStorage.setItem('look', l); if (s) localStorage.setItem('theme-scope', s); }, [look, scope]);
+  const p = await person(context, { shots, name: `theme-map-${look}${scope && '-whole'}-`, shut: true, one: true });
+  const { page } = p;
+  const box = (id) => page.locator(`.map-place[data-id="${id}"]`);
+  const press = async (id, to) => { await box(id).locator(`.switch button[data-to=${to}]`).evaluate((e) => e.click()); await p.until(([i, m]) => document.querySelector(`.map-place[data-id="${i}"]`)?.dataset.mode === m, [id, to]); await p.settle(200); };
+  // What the canvas is drawn with has to be what the page round it says now, and not what it said before.
+  const state = () => page.evaluate(() => {
+    const { map } = window.browser;
+    const e = document.createElement('i');
+    document.querySelector('.stage').append(e);
+    const now = (v) => { e.style.color = v; return getComputedStyle(e).color; };
+    const want = [now('var(--we-role-text)'), now('var(--we-role-ground)'), now('var(--we-role-place-moss)'), now('var(--we-role-place-gold)')];
+    e.remove();
+    const c = map.look();
+    return { on: document.getElementById('app').dataset.themed ?? '', map: map.on, stale: JSON.stringify([c.text, c.ground, c.bands[4], map.places.colour()]) === JSON.stringify(want) ? '' : [c.text, c.ground, c.bands[4], map.places.colour(), want] };
+  });
+  const text = (id) => box(id).locator('.live').evaluate((e) => { const i = document.createElement('i'); i.style.color = 'var(--we-role-text)'; e.append(i); const want = getComputedStyle(i).color; i.remove(); return [e.dataset.themed ?? '', getComputedStyle(e).color === want]; });
+  const said = [];
+  for (const [id, theme] of [['tool-library|', 'workshop'], ['field-guide|', 'moss'], ['tool-library|', 'workshop']]) {
+    await p.go('examples|', id);
+    await box(id).waitFor();
+    const before = await state();
+    await press(id, 'view');
+    const [open, live] = [await state(), await text(id)];
+    if (theme === 'moss') await p.shot('open');
+    await press(id, 'map');
+    const after = await state();
+    if (theme === 'moss') await p.shot('map');
+    said.push({ id, before, open, live, after, good: before.map && before.on === '' && open.on === (scope && theme) && live.join() === `${theme},true` && after.on === '' && ![before, open, after].some((x) => x.stale) });
+  }
+  ok(`${look}${scope && ', whole window'}: a space as a map is in the person’s theme, its open view in its own, and the canvas goes along`, said.every((x) => x.good), said.filter((x) => !x.good));
+  // Out of it while it is open, and to its list.
+  await press('tool-library|', 'view');
+  await p.go();
+  const out = (await state()).on;
+  await p.go('examples|', 'tool-library|');
+  await box('tool-library|').waitFor();
+  await p.until(() => document.querySelector('.map-place')?.dataset.mode === 'view');
+  await page.evaluate(() => window.browser.mode('list'));
+  await p.until(() => !document.querySelector('.map-place') && !document.getElementById('app').dataset.themed);
+  const list = (await state()).on;
+  await page.evaluate(() => window.browser.mode('data'));
+  await p.settle();
+  ok(`${look}${scope && ', whole window'}: left while it is open, or turned into a list, it takes its theme along`, out === '' && list === '', [out, list]);
+  // The view of one thing on the map, from near: one is still at the place, and not in that view.
+  const near = await page.evaluate(() => { const { world, plane } = window.browser; const m = world.map(plane.current); return m.things.find((t, i) => m.below[i] && world.viewOf(t.id))?.id; });
+  // It is open again there, as it was left.
+  await p.until(() => document.querySelector('.map-place[data-id="tool-library|"]')?.dataset.mode === 'view');
+  await press('tool-library|', 'map');
+  if (near) {
+    await page.evaluate((i) => window.browser.map.show(i), near);
+    for (let i = 0; i < 5 && !(await box(near).count()); i++) { await p.settle(1350); if (!(await box(near).count())) await page.evaluate(() => window.browser.plane.zoomBy(1.4)); }
+    await press(near, 'view');
+    const [s, live] = [await state(), await text(near)];
+    ok(`${look}${scope && ', whole window'}: a view open at a thing beside brings its theme to its own box only`, s.on === '' && live.join() === 'workshop,true' && !s.stale, [near, s, live]);
+    await p.shot('near');
+  } else ok('a thing on the map has a view of its own', false, near);
+  errors.push(...p.errors);
+  await context.close();
+});
+
 // ---- a question that is open while the theme changes, and another window ----
 parts.push(async () => {
   const p = await open('light', { 'theme-scope': 'global' }, 'machine=1');

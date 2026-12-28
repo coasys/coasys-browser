@@ -80,12 +80,13 @@ function themeOf(levels: Levels, id: string, mode = levels.modeOf(id)): string |
  * A space's theme may cover the whole window, never the document: the browser's own questions (the door, the asks, the
  * dialogs) live outside `#app` and keep the person's theme, and the boxes `hands` draws inside have it on themselves
  * (`Hands.chrome`). Which one is on is only a matter of where one is, the deepest level that brings one: what is drawn
- * small beside it brings its own to itself and to nothing else.
+ * small beside it brings its own to itself and to nothing else. `open`: on a map, the place one is in when its view is open
+ * over all of it. Then one is in that view; a map without it is the browser's own.
  */
-export function coverWindow(levels: Levels, themes: (id: string) => unknown, path: string[]): void {
+export function coverWindow(levels: Levels, themes: (id: string) => unknown, path: string[], open?: string): void {
   const app = document.getElementById('app')!;
   let theme: string | undefined;
-  if (display.themeScopeGlobal()) for (const id of path) theme = themeOf(levels, id) ?? theme;
+  if (display.themeScopeGlobal()) for (const id of path) theme = themeOf(levels, id, id === open ? 'view' : levels.modeOf(id)) ?? theme;
   if (app.dataset.themed === theme) return;
   if (theme) wear(app, theme, themes);
   else takeOff(app);
@@ -103,6 +104,8 @@ export function mount(levels: Levels, themes: Map<string, unknown>, id: string, 
   // Everything else is in the browser's.
   const theme = themeOf(levels, id, mode);
   if (theme) wear(el, theme, (t) => themes.get(t));
+  // The box of a view on a map is used again: what was in it before may have brought one.
+  else if (el.dataset.themed) takeOff(el);
   if (word !== undefined) {
     // The map is that of a whole place. What a thing is, or a kind, stands in sentences.
     if (word === '' && !address) {

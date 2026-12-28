@@ -200,6 +200,15 @@ export class PlaceViews {
   whole(place: string): boolean {
     return this.mounted.has(place);
   }
+  /** The place one is in, when its own view is open. The fragment of a kind is none: it brings no look. */
+  get opened(): string | undefined {
+    const it = this.here === undefined ? undefined : this.mounted.get(this.here);
+    return it && !it.offer.card ? this.here : undefined;
+  }
+  /** Another theme: the signs are drawn in its colour. */
+  recolour(): void {
+    this.ink = '';
+  }
   /** Whether one is open at this place: then it stays also while the map is read once more. */
   stays(place: string): boolean {
     return this.open && this.here === place;

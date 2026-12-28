@@ -1625,14 +1625,14 @@ export class Plane {
   private most = (): number => Math.max(14, this.world.extent?.(this.current)?.near ?? 0);
   /** From where somebody looks at the level one is at, when that is not from where everybody does at first. */
   eye(): { x: number; y: number; k: number } | undefined {
-    return this.away ? { x: this.cam.x / this.d, y: this.cam.y / this.d, k: this.cam.k / this.fit(this.path).k } : undefined;
+    return this.away ? { x: this.cam.x / this.d, y: this.cam.y / this.d, k: this.cam.k } : undefined;
   }
   /** Look from there again. */
   look(from: { x: number; y: number; k: number } | undefined): Promise<void> {
     if (!from && !this.away) return Promise.resolve();
     const rest = this.fit(this.path);
     this.away = from ? 'moved' : undefined;
-    return new Promise((done) => this.fly(from ? { x: from.x * this.d, y: from.y * this.d, k: from.k * rest.k } : rest, this.current, this.current, () => { this.plan(); done(); }));
+    return new Promise((done) => this.fly(from ? { x: from.x * this.d, y: from.y * this.d, k: from.k } : rest, this.current, this.current, () => { this.plan(); done(); }));
   }
   /** So many times nearer to the middle of the window. */
   zoomBy(by: number): void {

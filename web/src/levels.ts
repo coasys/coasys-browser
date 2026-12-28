@@ -307,6 +307,8 @@ export class Levels {
   arrived(path: string[]): void {
     // Who comes in finds each level as everybody does. What came while one looked had taken the next free place.
     for (const id of [...this.stood.keys()]) if (!path.includes(id)) this.stood.delete(id), this.before.delete(id), this.away.delete(id), this.cache.delete(id), this.see(id);
+    // A space one is in now is the map of all of it: what was worked out for it from outside is not that.
+    if (this.setting.one) for (const id of path) if (!this.path.includes(id)) this.cache.delete(id);
     this.path = path;
     // What was filtered is all there again when one comes back.
     for (const [id, b] of this.boards) if (!path.includes(id)) this.boards.delete(id); else if (id !== path[path.length - 1]) b.set({ text: '', kind: '', by: '', state: '', fields: {} });
@@ -645,14 +647,13 @@ export class Levels {
     if (this.setting.one && (id === `${split(id).source}|` ? id !== this.node : this.holds(id))) return 'data';
     return this.start(id)?.view || this.hasLarge(id) || this.showsBrought(id) || (id === this.node && this.tree(id)?.[0] === 'NODE') ? 'view' : 'data';
   }
-  /** Whether something hangs on a thing, by the map of all of its space. */
+  /** Whether a thing is on the map of all of its space: then what one is in is a map too, with something on it or not. */
   private holds(id: string): boolean {
     const { source, address, field, make, word } = split(id);
     if (!address || field || make || word !== undefined || this.asleep(source) || !this.path.includes(`${source}|`)) return false;
     if (address === HEAP) return true;
     const m = this.whole(source);
-    const i = m?.at.get(id);
-    return i !== undefined && m!.below[i]! > 0;
+    return Boolean(m?.at.has(id));
   }
   /** A group with a view that somebody put there for it. */
   private showsBrought(id: string): boolean {

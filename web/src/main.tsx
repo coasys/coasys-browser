@@ -377,7 +377,8 @@ for (const kind of ['keydown', 'pointerdown']) addEventListener(kind, (e) => { i
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || document.querySelector('dialog[open], :popover-open') || (e.target instanceof Element && e.target.closest('.edit'))) return;
   if (dropped) drop(false);
-  else if (hands.chosen && inspector.id) hands.choosing();
+  // What is beside a thing that is alone on its map goes with it: one press is enough to be out.
+  else if (hands.chosen && inspector.id && !(ONE && hands.chosen === plane.current && world.map(plane.current)?.things.length === 1)) hands.choosing();
   // Pressed for a box that closed by itself just now: it does not lead out of the place.
   else if (hands.justShut) void 0;
   else return;
@@ -600,9 +601,9 @@ addEventListener('pagehide', () => world.close());
 addEventListener('keydown', (e) => {
   if (!e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.composedPath().some((n) => n instanceof HTMLElement && (/^(input|textarea)$/i.test(n.tagName) || n.isContentEditable))) return;
   e.preventDefault();
-  void visit(at + (e.key === 'ArrowLeft' ? -1 : 1));
+  void walk(e.key === 'ArrowLeft' ? -1 : 1);
 });
-addEventListener('mouseup', (e) => { if (e.button === 3 || e.button === 4) e.preventDefault(), void visit(at + (e.button === 3 ? -1 : 1)); });
+addEventListener('mouseup', (e) => { if (e.button === 3 || e.button === 4) e.preventDefault(), void walk(e.button === 3 ? -1 : 1); });
 
 /** Who I am: as a space that knows me says it, or as the node does. */
 const me = (): { name: string; did: string; hue: number; picture?: string } => {
@@ -640,30 +641,41 @@ const step = (): void => {
   went = [...went.slice(0, at + 1), now()].slice(-200);
   at = went.length - 1;
 };
-const visit = async (i: number) => {
-  if (i < 0 || i >= went.length || plane.moving || moving) return;
+/** The camera is at rest: what is pressed while it moves waits for that. */
+const rest = async (): Promise<void> => { while (plane.moving) await new Promise((r) => requestAnimationFrame(r)); };
+const visit = async (to: Was): Promise<void> => {
+  if (hands.chosen) hands.choosing();
+  await rest();
+  if (to.path.join('/') !== plane.currentPath.join('/')) await plane.go(to.path);
+  await rest();
+  // What was there may be gone since: then one is where the way there ended.
+  if (plane.currentPath.join('/') !== to.path.join('/')) return;
+  if (['data', 'list'].includes(to.mode) && world.modeOf(plane.current) !== to.mode) mode(to.mode), await rest();
+  if (to.mode !== 'list') await plane.look(to.eye);
+  if (to.chosen && plane.where(to.chosen)) hands.choosing(to.chosen);
+  await rest();
+};
+/** Where the last press wants to be: pressed three times one goes three steps, and not through each of them. */
+let goal: number | undefined;
+const walk = async (by: number): Promise<void> => {
+  const to = Math.max(0, Math.min(went.length - 1, (goal ?? at) + by));
+  if (goal !== undefined) return void (goal = to);
+  if (to === at) return;
+  goal = to;
   keepHere();
   moving = true;
-  const to = went[i];
   try {
-    if (hands.chosen) hands.choosing();
-    if (to.path.join('/') !== plane.currentPath.join('/')) await plane.go(to.path);
-    // It may be gone since: then one is where the way there ended.
-    if (plane.currentPath.join('/') === to.path.join('/')) {
-      at = i;
-      if (['data', 'list'].includes(to.mode) && world.modeOf(plane.current) !== to.mode) mode(to.mode);
-      if (to.mode !== 'list') await plane.look(to.eye);
-      if (to.chosen && plane.where(to.chosen)) hands.choosing(to.chosen);
-    } else at = i;
+    while (goal !== at) (at = goal), await visit(went[at]);
   } finally {
+    goal = undefined;
     moving = false;
   }
   tell();
 };
 const bar = mountView(top, 'bar', 'circle', '', '', {
   'zoom.go': (i: number) => void plane.go(plane.currentPath.slice(0, i + 1)),
-  'zoom.back': () => void visit(at - 1),
-  'zoom.forward': () => void visit(at + 1),
+  'zoom.back': () => void walk(-1),
+  'zoom.forward': () => void walk(1),
   'zoom.call': () => void called.press(callPlace(), callPlace()?.address ? wayIn() : []),
   'zoom.dna': () => word(world.wordOf(plane.current)),
   // Pressed while its page is on its way, as after a start of the node, one stays: only a page that is there is left.
@@ -771,7 +783,8 @@ plane.listeners.path.add((path) => {
   canvas();
   greet();
   // A thing with nothing on it is alone on its map: what there is to know about it is beside it.
-  if (ONE && !moving && !phone() && map.on && world.map(plane.current)!.things.length === 1) setTimeout(() => { if (!plane.moving && map.on && !hands.chosen) hands.choosing(plane.current); });
+  const alone = plane.current;
+  if (ONE && !moving && !phone() && map.on && world.map(alone)!.things.length === 1) void Promise.resolve().then(rest).then(() => { if (plane.current === alone && map.on && !(hands.chosen && plane.where(hands.chosen))) hands.choosing(alone); });
 });
 /** What a new space can begin with, once there is a node that lets one make it. */
 const begin = (line: Rpc) => BEGINNINGS.map(({ from, label, icon, share, kinds: known }) => {

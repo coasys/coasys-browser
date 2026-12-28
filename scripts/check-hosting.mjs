@@ -144,7 +144,14 @@ function fake(state) {
       if (type === 'user.currentSession') return { role: state.role ?? 'operator', did: 'did:op' };
       if (type === 'user.multiUserEnabled') return state.enabled;
       if (type === 'user.setMultiUserEnabled') {
+        if (state.failStop) throw { message: 'The node refused' };
         state.enabled = params.enabled === true;
+        return null;
+      }
+      if (type === 'user.freeAccess') {
+        (state.freeCalls ??= []).push(params);
+        const user = (state.users ?? []).find((u) => u.did === params.did);
+        if (user) user.freeAccess = params.enabled === true;
         return null;
       }
       if (type === 'runtime.freeHostingEnabled') return state.free ?? null;
@@ -277,6 +284,104 @@ ok('prices keeps its rates in one card', treeFiles['prices.tree'].includes('we:C
 for (const sentence of [COPY.title, COPY.lede, COPY.dashboardLede, COPY.usersLede, COPY.pricesLede, COPY.walletLede, COPY.noBalance, COPY.stopAsk, COPY.noAddress, COPY.markerPaid, COPY.markerFree, HELD]) {
   ok(`the trees quote “${sentence.slice(0, 42)}”`, treeText.includes(sentence));
 }
+
+const doorSrc = readFileSync(new URL('../web/src/ad4m/door.ts', import.meta.url), 'utf8');
+const indexHtml = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+const beforeLabel = (file, label) => {
+  const at = file.lastIndexOf(`TEXT "${label}"`);
+  return at < 0 ? '' : file.slice(Math.max(0, at - 500), at);
+};
+const mainSrc = readFileSync(new URL('../web/src/main.tsx', import.meta.url), 'utf8');
+ok('the page opens Your host when Settings asks', mainSrc.includes('onHostSettings(') && !mainSrc.includes('hostSurface') && !mainSrc.includes("'Host'") && !mainSrc.includes('"Host"'));
+ok('leave and again close the host layer', doorSrc.includes('closeHosting()'));
+ok('the door mounts the node this browser carries, or a local one', /carried:/.test(doorSrc) && /url: node\.rpc\.url/.test(doorSrc));
+ok('the mark is served from /mark.svg', indexHtml.includes('href="/mark.svg"') && treeFiles['rail.tree'].includes('VALUE "/mark.svg"') && !indexHtml.includes('/src/mark.svg') && !treeFiles['rail.tree'].includes('/src/mark.svg'));
+ok('set credits does not look live', treeFiles['users.tree'].includes('VALUE "credits"') && !/ARG "credits"/.test(treeFiles['users.tree']));
+ok('prices Edit does not look live', beforeLabel(treeFiles['prices.tree'], 'Edit').includes('data-held'));
+ok('the mode choices do not look live', beforeLabel(treeFiles['node.tree'], 'Free for everyone').includes('data-held') && beforeLabel(treeFiles['node.tree'], 'Paid with HoloFuel').includes('data-held'));
+const continueTails = treeFiles['node.tree'].split('TEXT "Continue"').slice(0, -1).map((chunk) => chunk.slice(-400));
+ok('a Continue with no handler does not look live', continueTails.filter((tail) => tail.includes('data-held')).length === 3, continueTails.map((tail) => tail.includes('data-held')));
+
+const told = fresh('policy');
+const toldFake = fake({ ...paidState, enabled: true });
+const toldMount = await mountHosting(document.body, toldFake.rpc, { ...mountOpts, url: 'http://127.0.0.1:12000', carried: true });
+const toldLayer = document.body.querySelector('[data-host-layer]');
+toldLayer.querySelector('[data-go="node"]').click();
+ok('the node sentence follows the join policy', toldLayer.textContent.includes('Everybody who has the address may join') && !toldLayer.textContent.includes('Other people can create hosted accounts here'), toldLayer.textContent.slice(0, 900));
+ok('the rail shows this node’s address and Disconnect', toldLayer.textContent.includes('http://127.0.0.1:12000') && toldLayer.querySelector('[data-go="leave"]') != null, toldLayer.textContent.slice(-400));
+const said = [];
+const settingsMount = await mountHosting(document.body, fake({ ...paidState, enabled: true }).rpc, { ...mountOpts, onSettings() { said.push('settings'); } });
+document.body.querySelector('[data-host-layer] [data-go="settings"]').click();
+ok('Settings closes the layer and opens Your host', said[0] === 'settings' && settingsMount.page() !== 'node' && document.body.querySelector('[data-host-layer]') == null, said);
+toldMount.close();
+
+const refused = fresh('refused');
+const refusedState = { ...paidState, enabled: true, failStop: true };
+const refusedFake = fake(refusedState);
+await mountHosting(document.body, refusedFake.rpc, mountOpts);
+const refusedLayer = document.body.querySelector('[data-host-layer]');
+refusedLayer.querySelector('[data-go="stop"]').click();
+refusedLayer.querySelector('[data-stop]').click();
+await new Promise((done) => setTimeout(done, 40));
+ok('a failed stop stays up and says why', document.body.querySelector('[data-host-layer]') != null && refusedLayer.textContent.includes('The node refused'), refusedLayer.textContent.slice(-300));
+
+const remote = fresh('remote');
+const remoteMount = await mountHosting(document.body, fake({ ...paidState, enabled: true }).rpc, { ...mountOpts, url: 'https://host.example:12001', carried: false });
+ok('a remote host that only claims the operator does not cover the window', remoteMount.mounted === false && document.body.querySelector('[data-host-layer]') == null && remote.inert === false);
+
+const sayings = document.createElement('div');
+sayings.className = 'sayings';
+sayings.textContent = 'Your node stopped';
+const stopped = fresh('stopped');
+document.body.append(sayings);
+await mountHosting(document.body, fake({ ...paidState, enabled: true }).rpc, mountOpts);
+const over = document.body.querySelector('[data-host-layer]');
+ok('the layer leaves Your node stopped visible', sayings.inert !== true && sayings.getAttribute('aria-hidden') == null && over?.querySelector('style')?.textContent.includes('body>.sayings') && stopped.inert === true, { inert: sayings.inert, hidden: sayings.getAttribute('aria-hidden') });
+
+const phoneApp = fresh('phone');
+await mountHosting(document.body, fake({ ...paidState, enabled: true }).rpc, { ...mountOpts, narrow: true });
+const phoneLayer = document.body.querySelector('[data-host-layer]');
+const phoneCol = () => {
+  const all = [];
+  const walk = (el) => {
+    for (const child of el?.children ?? []) {
+      if (child.getAttribute?.('height')) all.push(child);
+      walk(child);
+    }
+  };
+  walk(phoneLayer.querySelector('[data-host-rail]'));
+  return all[0];
+};
+phoneLayer.querySelector('[aria-label="Menu"]').click();
+phoneLayer.querySelector('[data-go="users"]').click();
+ok('a phone menu closes after a choice', phoneCol()?.getAttribute('height') === '56px', phoneCol()?.getAttribute('height'));
+
+const accessApp = fresh('access');
+const accessState = { ...paidState, enabled: true, users: paidState.users.map((u) => ({ ...u })) };
+const accessFake = fake(accessState);
+await mountHosting(document.body, accessFake.rpc, mountOpts);
+const accessLayer = document.body.querySelector('[data-host-layer]');
+accessLayer.querySelector('[data-go="users"]').click();
+const findTag = (root, tag) => {
+  const walk = (el) => {
+    for (const child of el?.children ?? []) {
+      if (child.tag === tag) return child;
+      const hit = walk(child);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  return walk(root);
+};
+const sw = findTag(accessLayer, 'switch');
+if (!sw) throw new Error('no switch');
+sw.dispatchEvent({ type: 'change', detail: false });
+await new Promise((done) => setTimeout(done, 40));
+ok('free access sends the value the switch reports', accessState.freeCalls?.at(-1)?.enabled === false, accessState.freeCalls);
+findTag(accessLayer, 'switch').dispatchEvent({ type: 'change', detail: true });
+await new Promise((done) => setTimeout(done, 40));
+ok('free access reads the node again', accessLayer.textContent.includes('● Online · Free access'), accessLayer.textContent.slice(0, 500));
+accessApp.inert = false;
 
 console.log(bad ? `\n${bad} FAILED, ${good} passed` : `\nall ${good} passed`);
 process.exit(bad ? 1 : 0);

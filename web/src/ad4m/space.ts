@@ -844,6 +844,11 @@ export class Ad4mSpace implements PageSource {
   private airTries = 0;
   private airing?: ReturnType<typeof setTimeout>;
   private lookers = new Set<() => void>();
+  /** The node calls it another thing now, or it is shared since a moment: whoever wanted to know who is here is told from then on. */
+  now(handle: Handle): void {
+    this.handle = handle;
+    if (this.lookers.size) this.listen();
+  }
   near(look: () => void): () => void {
     this.lookers.add(look);
     this.listen();

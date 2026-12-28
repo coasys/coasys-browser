@@ -39,7 +39,7 @@ export class Ad4mSpaces {
         }
       for (const handle of list) {
         const had = all.spaces.get(handle.uuid);
-        if (had) had.handle = handle;
+        if (had) had.now(handle);
         else {
           const space = new Ad4mSpace(all.reader, handle, () => pokeAll(sourceOf(url, handle.uuid)), writer, changed);
           all.spaces.set(handle.uuid, space);

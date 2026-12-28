@@ -1,0 +1,17 @@
+# The host rail. While hosting is on, these are the only pages. Prices and Wallet are paid only.
+VIEW
+  FORMAT 1
+  NAME "Host rail"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  BODY
+    we:Column
+      PROP ( NAME gap, VALUE "200" )
+      we:text ( PROP ( NAME role, VALUE "img" ), PROP ( NAME aria-label, VALUE "Paid hosting · HoloFuel" ), TEXT "Paid hosting · HoloFuel" )
+      we:text ( PROP ( NAME role, VALUE "img" ), PROP ( NAME aria-label, VALUE "Free hosting · Free for everyone" ), TEXT "Free hosting · Free for everyone" )
+      we:button ( TEXT "Dashboard" )
+      we:button ( TEXT "Users" )
+      we:button ( TEXT "Prices" )
+      we:button ( TEXT "Wallet" )
+      we:button ( TEXT "Node" )
+      we:button ( TEXT "Settings" )
+      we:button ( TEXT "Stop hosting" )

@@ -1,0 +1,21 @@
+# The wallet. Send and payout are held: drawn, and not sent.
+VIEW
+  FORMAT 1
+  NAME "Wallet"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  BODY
+    we:Column
+      PROP ( NAME gap, VALUE "400" )
+      we:text ( PROP ( NAME variant, VALUE "heading-lg" ), TEXT "Wallet" )
+      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This computer’s own wallet: what hosted users paid, and sending it on." )
+      we:text ( TEXT "Pay out automatically" )
+      we:text ( TEXT "Earnings are sent to your address at the times below, even when this app is closed." )
+      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This host doesn’t support automatic payout. Send earnings by hand." )
+      we:text ( PROP ( NAME variant, VALUE "label" ), TEXT "Payout address" )
+      we:button ( PROP ( NAME class, VALUE "held" ), PROP ( NAME aria-disabled, VALUE "true" ), TEXT "Send now" )
+      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This browser shows it and does not send it" )
+      we:text ( PROP ( NAME variant, VALUE "heading-lg" ), TEXT "No balance yet" )
+      we:text ( PROP ( NAME variant, VALUE "label" ), TEXT "Receive" )
+      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Others pay this host at this HoloFuel address." )
+      we:button ( TEXT "Show history" )
+      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Sends the whole wallet balance to your address. You review the transfer and type SEND before anything leaves." )

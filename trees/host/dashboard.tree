@@ -1,0 +1,32 @@
+# Host mode, the dashboard. Sentences are WE's.
+VIEW
+  FORMAT 1
+  NAME "Dashboard"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  BODY
+    we:Column
+      PROP ( NAME gap, VALUE "400" )
+      we:text ( PROP ( NAME variant, VALUE "heading-sm" ), PROP ( NAME tag, VALUE "h1" ), TEXT "Host mode" )
+      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This computer hosts other people. Your own spaces come back when you stop hosting." )
+      we:text ( PROP ( NAME variant, VALUE "heading-lg" ), TEXT "Dashboard" )
+      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Who uses this computer, who is online, and what it has earned." )
+      we:Card
+        we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Free hosting" )
+        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Everyone hosted here uses it for free. Nobody is billed, so there are no prices or wallet to look after." )
+      we:Card
+        we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Paid hosting with HoloFuel" )
+        we:text ( TEXT "Network: HoloFuel" )
+        we:text ( TEXT "Balance: …" )
+        we:button ( TEXT "Change mode" )
+      we:alert
+        we:text ( TEXT "Finish setting up this host" )
+        we:text ( TEXT "Hosting is on, but setup is not done. Other people may not be able to reach or use this computer yet." )
+        we:button ( TEXT "Open setup" )
+      we:text ( TEXT "Hosted users" )
+      we:text ( TEXT "Online now" )
+      we:text ( TEXT "Earned" )
+      we:text ( TEXT "Wallet" )
+      we:text ( TEXT "Nobody is online right now." )
+      we:text ( TEXT "Needs attention" )
+      we:text ( TEXT "Nothing needs attention." )
+      we:text ( TEXT "is out of credits." )

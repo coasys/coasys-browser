@@ -1,0 +1,20 @@
+# Hosted users. Counts and credits only: never the name of a space.
+VIEW
+  FORMAT 1
+  NAME "Users"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  BODY
+    we:Column
+      PROP ( NAME gap, VALUE "400" )
+      we:text ( PROP ( NAME variant, VALUE "heading-lg" ), TEXT "Users" )
+      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "The people this computer hosts. Their spaces stay theirs: you see counts and credits only." )
+      we:text ( PROP ( NAME variant, VALUE "label" ), TEXT "Hosted users" )
+      we:text ( TEXT "Nobody has signed up yet." )
+      we:text ( TEXT "● Online" )
+      we:text ( TEXT "○ Last seen" )
+      we:text ( TEXT "Free access" )
+      we:text ( TEXT "Metered · credits" )
+      we:button ( PROP ( NAME class, VALUE "held" ), PROP ( NAME aria-disabled, VALUE "true" ), TEXT "Set credits" )
+      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This browser shows it and does not send it" )
+      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Online means seen in the last 10 minutes. Paid covers the loaded wallet history only." )
+      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This host is in free mode: the Free access switch sets each account’s own flag — nobody here is billed either way." )

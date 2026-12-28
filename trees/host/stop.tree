@@ -1,0 +1,15 @@
+# Stop hosting, asked first. Cancel returns to the dashboard. Stop writes user.setMultiUserEnabled false.
+VIEW
+  FORMAT 1
+  NAME "Stop hosting"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  BODY
+    we:Column
+      PROP ( NAME gap, VALUE "400" )
+      we:text ( PROP ( NAME variant, VALUE "heading-lg" ), TEXT "Stop hosting" )
+      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Turn hosting off and go back to your own spaces." )
+      we:alert
+        we:text ( TEXT "Stop hosting on this computer?" )
+        we:text ( TEXT "Hosted people can no longer use it. Their accounts and your wallet stay, and you can turn hosting on again in Settings → Hosting." )
+        we:button ( TEXT "Stop hosting" )
+        we:button ( TEXT "Cancel" )

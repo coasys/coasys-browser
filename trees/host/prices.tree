@@ -1,0 +1,14 @@
+# Prices. Saving a rate is held: the button is drawn and does not send.
+VIEW
+  FORMAT 1
+  NAME "Prices"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  BODY
+    we:Column
+      PROP ( NAME gap, VALUE "400" )
+      we:text ( PROP ( NAME variant, VALUE "heading-lg" ), TEXT "Prices" )
+      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "What hosted users pay for each operation this computer meters." )
+      we:text ( PROP ( NAME variant, VALUE "label" ), TEXT "Rates" )
+      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "What hosted users pay in HoloFuel for each operation this host meters. Free access skips billing." )
+      we:button ( PROP ( NAME class, VALUE "held" ), PROP ( NAME aria-disabled, VALUE "true" ), TEXT "Save rate" )
+      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This browser shows it and does not send it" )

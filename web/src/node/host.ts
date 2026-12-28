@@ -4,6 +4,7 @@
  */
 import type { Own } from './own';
 import type { RpcError } from './rpc';
+import { buildHostPicture } from '../hostPicture';
 
 type Row = Record<string, unknown>;
 /** Vite fills `import.meta.env` on the page. A check that loads this file has neither, and still runs. */
@@ -222,5 +223,10 @@ async function host(o: Own): Promise<Row> {
 }
 const short = (did: string): string => (did.length > 28 ? `${did.slice(0, 18)}…${did.slice(-6)}` : did);
 
-export const HOST_READS = { host, reach };
+/** The host-mode pages, as one row. The trees say the sentences; this is the numbers. */
+function hostScreen(o: Own): Promise<Row> {
+  return buildHostPicture((type, params) => o.rpc.call(type, params ?? {}));
+}
+
+export const HOST_READS = { host, reach, hostScreen };
 export const HOST_DEEDS = { setAddress, checkAddress, invite, fromWeb };

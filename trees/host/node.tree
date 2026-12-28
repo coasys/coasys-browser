@@ -1,37 +1,164 @@
-# The node page is the hosting wizard, one step open at a time.
+# The Node page: the hosting switch and the setup steps. Changing free or paid is held.
+# Sign-up, email and Join HoloFuel are drawn. There is no RPC for them, so they are not sent.
 VIEW
   FORMAT 1
   NAME "Node"
   USES ( PREFIX we, ADDRESS builtin:we )
+  FOR HostScreen
   BODY
     we:Column
-      PROP ( NAME gap, VALUE "400" )
-      we:text ( PROP ( NAME variant, VALUE "heading-lg" ), TEXT "Hosting" )
+      PROP ( NAME gap, VALUE "500" )
+      PROP ( NAME width, VALUE "100%" )
+      PROP ( NAME data-host-page, VALUE "node" )
+      LOCAL ( FIELD ( NAME address, TYPE string, INITIAL ( VALUE "" ) ) )
+      we:Row
+        PROP ( NAME gap, VALUE "300" )
+        PROP ( NAME ay, VALUE "center" )
+        PROP ( NAME pb, VALUE "400" )
+        PROP ( NAME borderBottom, VALUE "1px solid border" )
+        we:icon ( PROP ( NAME name, VALUE "hard-drives" ), PROP ( NAME size, VALUE "700" ) )
+        we:Column
+          PROP ( NAME gap, VALUE "100" )
+          we:text ( PROP ( NAME variant, VALUE "heading-sm" ), PROP ( NAME tag, VALUE "h1" ), TEXT "Host mode" )
+          we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This computer hosts other people. Your own spaces come back when you stop hosting." )
+      we:text ( PROP ( NAME variant, VALUE "heading-md" ), TEXT "Hosting" )
       we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Share this computer with other people for free, or earn HoloFuel for the resources they use." )
-      we:text ( TEXT "Host other people on this computer?" )
-      we:text ( TEXT "Hosting is on. Other people can create hosted accounts here." )
-      we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "How would you like to host?" )
-      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Free hosting lets everyone use this computer without paying. Paid hosting meters their usage in HoloFuel (HF)." )
-      we:button ( TEXT "Free for everyone" )
-      we:button ( TEXT "Paid with HoloFuel" )
-      we:text ( TEXT "Step 1 of 5" )
-      we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Hosting-index account" )
-      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "The hosting index checks your email and invites this computer to HoloFuel. Your password and session stay in memory only." )
-      we:text ( TEXT "Step 2 of 5" )
-      we:text ( TEXT "Verify your email" )
-      we:text ( TEXT "Step 3 of 5" )
-      we:text ( TEXT "Join HoloFuel" )
-      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This app asks the index for an invitation and installs the HoloFuel network here. Keep this window open while it joins." )
-      we:text ( TEXT "Step 4 of 5" )
-      we:text ( TEXT "Set your prices" )
-      we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Connect your host to the internet" )
-      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Other people’s apps need a public address and a trusted HTTPS certificate to connect to this computer. Configure them below." )
-      we:text ( TEXT "No public address is saved on this device. People outside this network can’t sign up here until you add one." )
-      we:button ( TEXT "Add public address" )
-      we:button ( TEXT "Verify now" )
-      we:text ( TEXT "Free hosting is ready" )
-      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Everyone hosted here has free access. No ledger account or wallet is needed." )
-      we:text ( TEXT "Step 5 of 5" )
-      we:text ( TEXT "Hosting dashboard" )
-      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "HoloFuel setup saved. Review payments, hosted users and your wallet here." )
-      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This browser shows it and does not send it" )
+      we:Card
+        PROP ( NAME bg, VALUE "surface" )
+        PROP ( NAME p, VALUE "400" )
+        PROP ( NAME gap, VALUE "200" )
+        we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Host other people on this computer?" )
+        IF
+          TEST ( EXPR "thing.fields.enabled == 'true'" )
+          THEN
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Hosting is on. Other people can create hosted accounts here." )
+          ELSE
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Hosting is off. This computer is for your own use. Other people can’t create hosted accounts." )
+        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`Current mode: ${default(thing.fields.modeName, 'Paid with HoloFuel')}`" ) )
+      IF
+        TEST ( EXPR "thing.fields.step == 'mode' || thing.fields.step == 'off'" )
+        THEN
+          we:Card
+            PROP ( NAME bg, VALUE "surface" )
+            PROP ( NAME p, VALUE "400" )
+            PROP ( NAME gap, VALUE "300" )
+            we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "How would you like to host?" )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Free hosting lets everyone use this computer without paying. Paid hosting meters their usage in HoloFuel (HF)." )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`Free hosting lets everyone use this computer without paying. Paid hosting meters their usage in ${default(thing.fields.currency, 'HoloFuel')} (${default(thing.fields.unit, 'HF')}).`" ) )
+            we:button ( PROP ( NAME variant, VALUE "soft" ), TEXT "Free for everyone" )
+            we:button ( PROP ( NAME variant, VALUE "soft" ), TEXT "Paid with HoloFuel" )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This browser shows it and does not send it" )
+      IF
+        TEST ( EXPR "thing.fields.step == 'account'" )
+        THEN
+          we:Card
+            PROP ( NAME bg, VALUE "surface" )
+            PROP ( NAME p, VALUE "400" )
+            PROP ( NAME gap, VALUE "200" )
+            we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Hosting-index account" )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Step 1 of 5" )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "The hosting index checks your email and invites this computer to HoloFuel. Your password and session stay in memory only." )
+            we:text ( PROP ( NAME variant, VALUE "label" ), TEXT "Email" )
+            we:input ( PROP ( NAME aria-label, VALUE "Email" ) )
+            we:button ( PROP ( NAME variant, VALUE "solid" ), TEXT "Continue" )
+      IF
+        TEST ( EXPR "thing.fields.step == 'verify'" )
+        THEN
+          we:Card
+            PROP ( NAME bg, VALUE "surface" )
+            PROP ( NAME p, VALUE "400" )
+            PROP ( NAME gap, VALUE "200" )
+            we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Verify your email" )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Step 2 of 5" )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Open the message and enter the code here. The code stays in this window." )
+            we:button ( PROP ( NAME variant, VALUE "solid" ), TEXT "Continue" )
+      IF
+        TEST ( EXPR "thing.fields.step == 'join'" )
+        THEN
+          we:Card
+            PROP ( NAME bg, VALUE "surface" )
+            PROP ( NAME p, VALUE "400" )
+            PROP ( NAME gap, VALUE "200" )
+            we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Join HoloFuel" )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Step 3 of 5" )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This app asks the index for an invitation and installs the HoloFuel network here. Keep this window open while it joins." )
+            we:button ( PROP ( NAME variant, VALUE "solid" ), TEXT "Continue" )
+      IF
+        TEST ( EXPR "thing.fields.step == 'prices'" )
+        THEN
+          we:Card
+            PROP ( NAME bg, VALUE "surface" )
+            PROP ( NAME p, VALUE "400" )
+            PROP ( NAME gap, VALUE "200" )
+            we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Set your prices" )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Step 4 of 5" )
+            we:button
+              PROP ( NAME variant, VALUE "solid" )
+              ON ( EVENT click )
+                DO ( CALL ( PROFILE page, NAME go, ARGS ( ARG "prices" ) ) )
+              TEXT "Edit"
+      IF
+        TEST ( EXPR "thing.fields.step == 'reachability' || !thing.fields.address" )
+        THEN
+          we:Card
+            PROP ( NAME bg, VALUE "surface" )
+            PROP ( NAME p, VALUE "400" )
+            PROP ( NAME gap, VALUE "200" )
+            we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Connect your host to the internet" )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Other people’s apps need a public address and a trusted HTTPS certificate to connect to this computer. Configure them below." )
+            IF
+              TEST ( EXPR "!thing.fields.address" )
+              THEN
+                we:text ( TEXT "No public address is saved on this device. People outside this network can’t sign up here until you add one." )
+            we:input ( PROP ( NAME aria-label, VALUE "Public address" ), PROP ( NAME value, VALUE <local/address> ), ON ( EVENT input, DO ( SET_LOCAL ( NAME address, VALUE <event/detail> ) ) ) )
+            we:button
+              PROP ( NAME variant, VALUE "solid" )
+              ON ( EVENT click )
+                DO
+                  SEND
+                    OP act
+                    ARGS ( ARG "HostScreen/-", ARG "setAddress", ARG ( OBJECT ( ENTRY ( NAME address, VALUE <local/address> ) ) ) )
+              TEXT "Add public address"
+            we:button
+              PROP ( NAME variant, VALUE "soft" )
+              ON ( EVENT click )
+                DO
+                  SEND
+                    OP act
+                    ARGS ( ARG "HostScreen/-", ARG "checkAddress" )
+              TEXT "Verify now"
+      IF
+        TEST ( EXPR "thing.fields.step == 'dashboard' && thing.fields.free == 'true'" )
+        THEN
+          we:Card
+            PROP ( NAME bg, VALUE "surface" )
+            PROP ( NAME p, VALUE "400" )
+            PROP ( NAME gap, VALUE "200" )
+            we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Free hosting is ready" )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Everyone hosted here has free access. No ledger account or wallet is needed." )
+      IF
+        TEST ( EXPR "thing.fields.step == 'dashboard' && thing.fields.free != 'true'" )
+        THEN
+          we:Card
+            PROP ( NAME bg, VALUE "surface" )
+            PROP ( NAME p, VALUE "400" )
+            PROP ( NAME gap, VALUE "200" )
+            we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Hosting dashboard" )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Step 5 of 5" )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "HoloFuel setup saved. Review payments, hosted users and your wallet here." )
+            we:button
+              PROP ( NAME variant, VALUE "solid" )
+              ON ( EVENT click )
+                DO ( CALL ( PROFILE page, NAME go, ARGS ( ARG "dashboard" ) ) )
+              TEXT "Continue"
+      we:Card
+        PROP ( NAME bg, VALUE "surface" )
+        PROP ( NAME p, VALUE "400" )
+        PROP ( NAME gap, VALUE "100" )
+        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Paid with HoloFuel · edit" )
+        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Account · edit" )
+        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Email · edit" )
+        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "HoloFuel · details" )
+        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Prices · edit" )
+        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Public URL · edit" )
+        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Custody on a host" )

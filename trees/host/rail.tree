@@ -1,17 +1,159 @@
-# The host rail. While hosting is on, these are the only pages. Prices and Wallet are paid only.
+# Host mode's rail. Collapsed it is 72px of icons; open (LOCAL expanded) it is 240px and the names show.
+# A narrow window is a top bar until the menu is opened. Prices and Wallet are paid only.
+# The page name is kept by the glue: a press calls page.go.
 VIEW
   FORMAT 1
   NAME "Host rail"
   USES ( PREFIX we, ADDRESS builtin:we )
+  USES ( PREFIX html, ADDRESS builtin:html )
   BODY
-    we:Column
-      PROP ( NAME gap, VALUE "200" )
-      we:text ( PROP ( NAME role, VALUE "img" ), PROP ( NAME aria-label, VALUE "Paid hosting · HoloFuel" ), TEXT "Paid hosting · HoloFuel" )
-      we:text ( PROP ( NAME role, VALUE "img" ), PROP ( NAME aria-label, VALUE "Free hosting · Free for everyone" ), TEXT "Free hosting · Free for everyone" )
-      we:button ( TEXT "Dashboard" )
-      we:button ( TEXT "Users" )
-      we:button ( TEXT "Prices" )
-      we:button ( TEXT "Wallet" )
-      we:button ( TEXT "Node" )
-      we:button ( TEXT "Settings" )
-      we:button ( TEXT "Stop hosting" )
+    html:div
+      LOCAL ( FIELD ( NAME expanded, TYPE boolean, INITIAL ( VALUE false ) ) )
+      PROP ( NAME style, OBJECT ( ENTRY ( NAME display, VALUE "flex" ), ENTRY ( NAME flexDirection, VALUE "column" ), ENTRY ( NAME boxSizing, VALUE "border-box" ), ENTRY ( NAME width, EXPR "thing.fields.narrow == 'true' ? '100%' : (local.expanded ? '240px' : '72px')" ), ENTRY ( NAME height, EXPR "thing.fields.narrow == 'true' && !local.expanded ? '56px' : '100%'" ), ENTRY ( NAME background, VALUE "var(--we-color-bg-chrome, transparent)" ), ENTRY ( NAME padding, VALUE "8px" ), ENTRY ( NAME gap, VALUE "4px" ), ENTRY ( NAME alignItems, EXPR "local.expanded || thing.fields.narrow == 'true' ? 'stretch' : 'center'" ) ) )
+      ON ( EVENT mouseenter )
+        DO ( SET_LOCAL ( NAME expanded, EXPR "thing.fields.narrow == 'true' ? local.expanded : true" ) )
+      ON ( EVENT mouseleave )
+        DO ( SET_LOCAL ( NAME expanded, EXPR "thing.fields.narrow == 'true' ? local.expanded : false" ) )
+      we:Row
+        PROP ( NAME ay, VALUE "center" )
+        PROP ( NAME gap, VALUE "200" )
+        PROP ( NAME px, VALUE "100" )
+        we:image ( PROP ( NAME src, VALUE "/src/mark.svg" ), PROP ( NAME alt, VALUE "Coasys" ), PROP ( NAME width, VALUE "32px" ), PROP ( NAME height, VALUE "32px" ) )
+        IF
+          TEST ( EXPR "thing.fields.narrow == 'true'" )
+          THEN
+            we:button
+              PROP ( NAME variant, VALUE "bare" )
+              PROP ( NAME aria-label, VALUE "Menu" )
+              PROP ( NAME title, VALUE "Menu" )
+              ON ( EVENT click )
+                DO ( TOGGLE_LOCAL ( NAME expanded ) )
+              we:icon ( PROP ( NAME name, VALUE "list" ) )
+        IF
+          TEST ( EXPR "local.expanded || thing.fields.narrow == 'true'" )
+          THEN
+            we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Coasys" )
+      IF
+        TEST ( EXPR "local.expanded || thing.fields.narrow != 'true'" )
+        THEN
+          we:Column
+            PROP ( NAME gap, VALUE "100" )
+            PROP ( NAME width, VALUE "100%" )
+            PROP ( NAME ax, VALUE "start" )
+            PROP ( NAME flex, VALUE "1" )
+            we:tooltip
+              PROP ( NAME content, EXPR "thing.fields.free == 'true' ? 'Free hosting · Free for everyone' : 'Paid hosting · HoloFuel'" )
+              PROP ( NAME placement, VALUE "right" )
+              we:Row
+                PROP ( NAME ay, VALUE "center" )
+                PROP ( NAME gap, VALUE "200" )
+                PROP ( NAME px, VALUE "100" )
+                PROP ( NAME role, VALUE "img" )
+                PROP ( NAME data-host-marker, EXPR "thing.fields.free == 'true' ? 'Free hosting · Free for everyone' : 'Paid hosting · HoloFuel'" )
+                PROP ( NAME aria-label, EXPR "thing.fields.free == 'true' ? 'Free hosting · Free for everyone' : 'Paid hosting · HoloFuel'" )
+                we:icon ( PROP ( NAME name, EXPR "thing.fields.free == 'true' ? 'hand-heart' : 'coins'" ), PROP ( NAME size, VALUE "sm" ) )
+                IF
+                  TEST <local/expanded>
+                  THEN
+                    we:Column
+                      we:text ( PROP ( NAME color, EXPR "thing.fields.free == 'true' ? 'success-text' : 'orange-text'" ), TEXT ( EXPR "thing.fields.free == 'true' ? 'Free hosting' : 'Paid hosting'" ) )
+                      we:text ( PROP ( NAME variant, VALUE "caption" ), PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "thing.fields.free == 'true' ? 'Free for everyone' : 'HoloFuel'" ) )
+            we:button
+              PROP ( NAME variant, VALUE "bare" )
+              PROP ( NAME title, VALUE "Dashboard" )
+              PROP ( NAME aria-label, VALUE "Dashboard" )
+              PROP ( NAME data-go, VALUE "dashboard" )
+              PROP ( NAME aria-current, EXPR "thing.fields.page == 'dashboard' ? 'page' : 'false'" )
+              ON ( EVENT click )
+                DO ( CALL ( PROFILE page, NAME go, ARGS ( ARG "dashboard" ) ) )
+              we:icon ( PROP ( NAME name, VALUE "gauge" ) )
+              IF
+                TEST <local/expanded>
+                THEN
+                  we:text ( TEXT "Dashboard" )
+            we:button
+              PROP ( NAME variant, VALUE "bare" )
+              PROP ( NAME title, VALUE "Users" )
+              PROP ( NAME aria-label, VALUE "Users" )
+              PROP ( NAME data-go, VALUE "users" )
+              PROP ( NAME aria-current, EXPR "thing.fields.page == 'users' ? 'page' : 'false'" )
+              ON ( EVENT click )
+                DO ( CALL ( PROFILE page, NAME go, ARGS ( ARG "users" ) ) )
+              we:icon ( PROP ( NAME name, VALUE "users" ) )
+              IF
+                TEST <local/expanded>
+                THEN
+                  we:text ( TEXT "Users" )
+            IF
+              TEST ( EXPR "thing.fields.free != 'true'" )
+              THEN
+                we:button
+                  PROP ( NAME variant, VALUE "bare" )
+                  PROP ( NAME title, VALUE "Prices" )
+                  PROP ( NAME aria-label, VALUE "Prices" )
+                  PROP ( NAME data-go, VALUE "prices" )
+                  PROP ( NAME aria-current, EXPR "thing.fields.page == 'prices' ? 'page' : 'false'" )
+                  ON ( EVENT click )
+                    DO ( CALL ( PROFILE page, NAME go, ARGS ( ARG "prices" ) ) )
+                  we:icon ( PROP ( NAME name, VALUE "tag" ) )
+                  IF
+                    TEST <local/expanded>
+                    THEN
+                      we:text ( TEXT "Prices" )
+            IF
+              TEST ( EXPR "thing.fields.free != 'true'" )
+              THEN
+                we:button
+                  PROP ( NAME variant, VALUE "bare" )
+                  PROP ( NAME title, VALUE "Wallet" )
+                  PROP ( NAME aria-label, VALUE "Wallet" )
+                  PROP ( NAME data-go, VALUE "wallet" )
+                  PROP ( NAME aria-current, EXPR "thing.fields.page == 'wallet' ? 'page' : 'false'" )
+                  ON ( EVENT click )
+                    DO ( CALL ( PROFILE page, NAME go, ARGS ( ARG "wallet" ) ) )
+                  we:icon ( PROP ( NAME name, VALUE "wallet" ) )
+                  IF
+                    TEST <local/expanded>
+                    THEN
+                      we:text ( TEXT "Wallet" )
+            we:button
+              PROP ( NAME variant, VALUE "bare" )
+              PROP ( NAME title, VALUE "Node" )
+              PROP ( NAME aria-label, VALUE "Node" )
+              PROP ( NAME data-go, VALUE "node" )
+              PROP ( NAME aria-current, EXPR "thing.fields.page == 'node' ? 'page' : 'false'" )
+              ON ( EVENT click )
+                DO ( CALL ( PROFILE page, NAME go, ARGS ( ARG "node" ) ) )
+              we:icon ( PROP ( NAME name, VALUE "hard-drives" ) )
+              IF
+                TEST <local/expanded>
+                THEN
+                  we:text ( TEXT "Node" )
+            we:Column
+              PROP ( NAME flex, VALUE "1" )
+            we:button
+              PROP ( NAME variant, VALUE "bare" )
+              PROP ( NAME title, VALUE "Settings" )
+              PROP ( NAME aria-label, VALUE "Settings" )
+              PROP ( NAME data-go, VALUE "settings" )
+              PROP ( NAME aria-current, EXPR "thing.fields.page == 'settings' ? 'page' : 'false'" )
+              ON ( EVENT click )
+                DO ( CALL ( PROFILE page, NAME go, ARGS ( ARG "settings" ) ) )
+              we:icon ( PROP ( NAME name, VALUE "gear-six" ) )
+              IF
+                TEST <local/expanded>
+                THEN
+                  we:text ( TEXT "Settings" )
+            we:button
+              PROP ( NAME variant, VALUE "bare" )
+              PROP ( NAME title, VALUE "Stop hosting" )
+              PROP ( NAME aria-label, VALUE "Stop hosting" )
+              PROP ( NAME data-go, VALUE "stop" )
+              PROP ( NAME aria-current, EXPR "thing.fields.page == 'stop' ? 'page' : 'false'" )
+              ON ( EVENT click )
+                DO ( CALL ( PROFILE page, NAME go, ARGS ( ARG "stop" ) ) )
+              we:icon ( PROP ( NAME name, VALUE "power" ) )
+              IF
+                TEST <local/expanded>
+                THEN
+                  we:text ( TEXT "Stop hosting" )

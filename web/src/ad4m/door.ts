@@ -13,6 +13,7 @@ import { AI_BY_CONNECT, NO_AI } from '../node/byConnect';
 import { Ad4mConnect, PopupSigner, type SignInRequest } from '@coasys/connect';
 
 import { addPort, dropPort, pokeAll } from '../engine';
+import { mountHosting } from '../hostSurface';
 import { SPACES } from '../node/description';
 import { UNKNOWN, unknown } from '../node/caller';
 import type { Rpc } from '../node/rpc';
@@ -186,6 +187,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       if (!back) addPort(itself, node);
       node.onRights = () => (show(), now.rights());
     }
+    if (node) void mountHosting(document.body, node.rpc);
     ready = true;
     spaces = now;
     if (node) node.rpc.asked = (type, params, answer) => { if (type === JOIN || (type === MAKE.space && params.name !== PASSING)) making.asked(type === JOIN ? 'join' : 'make', params, answer); };

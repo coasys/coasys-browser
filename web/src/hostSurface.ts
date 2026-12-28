@@ -1,70 +1,26 @@
 /**
- * Host mode as a full-window layer. While it is up, the rest of the page is inert and hidden from
- * assistive tech, so the personal app cannot be reached, keyboard included. Turning it off takes
- * the layer away and puts the page back as it was.
+ * Host mode as a full-window layer. The layer decides the mode, makes the rest of the page inert,
+ * and mounts the rail tree and the page tree. It does not draw the pages.
  *
- * The Rpc is injected. This module does not look for the page's connection: that object lives in
- * the node opener, which this phase does not edit. `?hosting=1` is read here.
+ * The Rpc is injected. `?hosting=1` is read here. Money is not sent: the trees show the held line,
+ * and the deeds that are held never call the node.
  */
-import { COPY } from './hostCopy';
-import { hostingRequested, setHostingFromSettings, stopHostingCall, takeFromSettings, type HostRpc, type WizardStep } from './hostMode';
-import { readHostMode, type HostPicture } from './hostRead';
-import { hostHtml, hostTree, shownPage, type HostLocal, type VNode } from './hostView';
+import { hostingOn, hostingRequested, setHostingFromSettings, takeFromSettings, type HostRpc } from './hostMode';
+import { buildHostPicture, thingFrom } from './hostPicture';
+import { hostView, shownPage } from './hostView';
 
-const CSS = `
-  .layer { position: fixed; inset: 0; z-index: 2147483647; display: flex; background: #0d0f26; color: #fff;
-    font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
-  .rail { width: 232px; flex: none; display: flex; flex-direction: column; gap: 4px; padding: 18px 12px;
-    background: #0d0f26; border-right: 1px solid #2f3468; }
-  .rail-pages { display: flex; flex-direction: column; gap: 2px; }
-  .rail-foot { margin-top: auto; display: flex; flex-direction: column; gap: 2px; padding-top: 12px; }
-  .marker { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 10px 16px; }
-  .marker-name { font-weight: 650; width: calc(100% - 42px); }
-  .marker-detail { color: #c7c9dc; font-size: 12px; margin-left: 42px; width: 100%; }
-  .marker.paid .marker-name { color: #f0c14a; }
-  .marker.free .marker-name { color: #8ee0b0; }
-  .face { width: 2rem; height: 2rem; border-radius: 999px; display: grid; place-items: center; flex: none; }
-  .marker.paid .face, .face.paid { background: #3a2e14; color: #f0c14a; }
-  .marker.free .face, .face.free { background: #143028; color: #8ee0b0; }
-  .rail button { display: block; width: 100%; text-align: left; background: transparent; color: inherit;
-    border: 0; border-radius: 12px; padding: 8px 12px; font: inherit; cursor: pointer; }
-  .rail button[aria-current="page"] { background: #1b1e45; font-weight: 650; }
-  .main { flex: 1; min-width: 0; overflow: auto; background: #131533; }
-  .sheet { max-width: 1120px; margin: 0 auto; padding: 28px 32px 64px; display: flex; flex-direction: column; gap: 18px; }
-  .head { display: flex; flex-direction: column; gap: 4px; padding-bottom: 16px; border-bottom: 1px solid #2f3468; }
-  h1 { font-size: 18px; margin: 0; font-weight: 650; }
-  h2 { font-size: 28px; margin: 0; font-weight: 650; letter-spacing: -0.02em; }
-  h3 { font-size: 16px; margin: 0; }
-  p { margin: 0; }
-  .muted { color: #c7c9dc; }
-  .kicker { color: #9497ba; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; margin: 0; }
-  .card { background: #1b1e45; border-radius: 22px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
-  .mode { display: flex; gap: 14px; align-items: center; }
-  .mode div { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-  .stats { display: flex; flex-wrap: wrap; gap: 12px; }
-  .stat { background: #1b1e45; border-radius: 22px; padding: 16px 18px; min-width: 160px; flex: 1; }
-  .stat-value { font-size: 28px; font-weight: 650; margin: 0; }
-  .row, .user, .actions, .switch { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
-  .user { align-items: flex-start; padding: 8px 0; border-top: 1px solid #2f3468; }
-  .alert { background: #2a2416; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
-  button, .held { font: inherit; color: inherit; background: #2a2e62; border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; }
-  .held, button.held { color: #c7c9dc; background: transparent; border: 1px solid #2f3468; opacity: 0.72; cursor: not-allowed; }
-  .held-note { color: #c7c9dc; font-size: 13px; }
-  input { font: inherit; color: inherit; background: #131533; border: 1px solid #2f3468; border-radius: 14px; padding: 8px 12px; }
-  label { color: #c7c9dc; font-size: 13px; }
-  .balance { font-size: 32px; font-weight: 650; }
-  button:focus-visible, .rail button:focus-visible { outline: 2px solid #f0c14a; outline-offset: 2px; }
-`;
+const SHELL = `[data-host-layer]{position:fixed;inset:0;z-index:2147483646;display:flex;background:var(--we-color-bg,#0d0f26);color:inherit}[data-host-layer][data-narrow=true]{flex-direction:column}[data-host-rail]{flex:none;display:flex}[data-host-main]{flex:1;min-width:0;overflow:auto}`;
+
+export interface HostTreeText {
+  name: string;
+  text: string;
+}
 
 export interface HostHandle {
-  /** A layer is on the page. */
   mounted: boolean;
-  /** Takes the layer off and restores the page. */
   close(): void;
-  /** The page now showing. */
   page(): string;
-  /** The picture last read. */
-  picture(): HostPicture | null;
+  picture(): Record<string, unknown> | null;
 }
 
 interface Saved {
@@ -73,27 +29,28 @@ interface Saved {
   hidden: string | null;
 }
 
+interface Painter {
+  update(thing: { fields: Record<string, string>; values: Record<string, unknown> }): void;
+  close(): void;
+}
+
+type Paint = (opts: {
+  rail: HTMLElement;
+  page: HTMLElement;
+  trees: HostTreeText[];
+  thing: { fields: Record<string, string>; values: Record<string, unknown> };
+  rpc: HostRpc;
+  view(page: string): string;
+  onPage(page: string): void;
+  onStop(): void;
+}) => Promise<Painter>;
+
+let trees: HostTreeText[] = [];
 let current: { close(): void } | null = null;
 
-function draw(parent: HTMLElement, node: VNode): void {
-  const add = (into: HTMLElement, vnode: VNode) => {
-    if (vnode.tag === '#text') {
-      into.append(document.createTextNode(vnode.attrs.text ?? ''));
-      return;
-    }
-    const el = document.createElement(vnode.tag);
-    for (const [k, v] of Object.entries(vnode.attrs)) el.setAttribute(k, v);
-    for (const kid of vnode.children) add(el, kid);
-    into.append(el);
-  };
-  // The host element itself is the layer, so a repaint keeps the same node the page holds.
-  parent.replaceChildren();
-  if (node.attrs['data-host-layer']) {
-    for (const [k, v] of Object.entries(node.attrs)) parent.setAttribute(k, v);
-    for (const kid of node.children) add(parent, kid);
-    return;
-  }
-  add(parent, node);
+/** The seven host trees, from the boot script. The check passes its own. */
+export function useHostTrees(list: HostTreeText[]): void {
+  trees = list;
 }
 
 function searchOf(given?: string): string {
@@ -101,143 +58,104 @@ function searchOf(given?: string): string {
   return typeof location === 'undefined' ? '' : location.search;
 }
 
+function narrowNow(): boolean {
+  return typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 640;
+}
+
 /**
- * Mount host mode into `parent` (the page body) when the node is hosting, or when `?hosting=1` asks.
- * Hosting off leaves the page untouched. Money buttons never call the Rpc.
+ * Mount host mode into `parent` when the node is hosting, or when `?hosting=1` asks and the
+ * session is the operator. Hosting off leaves the page untouched.
  */
-export async function mountHosting(parent: HTMLElement, rpc: HostRpc, opts: { search?: string; now?: number } = {}): Promise<HostHandle> {
+export async function mountHosting(parent: HTMLElement, rpc: HostRpc, opts: { search?: string; now?: number; trees?: HostTreeText[]; paint?: Paint } = {}): Promise<HostHandle> {
   const search = searchOf(opts.search);
-  // `?hosting=1` is the checks' stand-in for Settings. Only an operator may turn the node open.
-  if (hostingRequested(search)) {
-    const session = await rpc.call('user.currentSession').then((v) => v as { role?: string } | null, () => null);
-    if (session?.role === 'operator') await setHostingFromSettings(true, rpc);
-  }
-  const fromSettings = takeFromSettings() || hostingRequested(search);
-  const read = await readHostMode(rpc, opts.now);
-  if (!read.hosting) {
+  const session = await rpc.call('user.currentSession').then((v) => v as { role?: string } | null, () => null);
+  if (hostingRequested(search) && session?.role === 'operator') await setHostingFromSettings(true, rpc);
+  const row = await buildHostPicture((type, params) => rpc.call(type, params ?? {}), opts.now);
+  const on = hostingOn({ role: String(session?.role ?? row.role ?? ''), multiUserEnabled: row.enabled === 'true' });
+  if (!on) {
     current?.close();
     current = null;
-    return { mounted: false, close() {}, page: () => 'personal', picture: () => read };
+    return { mounted: false, close() {}, page: () => 'personal', picture: () => row };
   }
   current?.close();
 
-  const local: HostLocal = { page: fromSettings ? 'node' : 'dashboard', editing: null, historyOpen: false, creditsFor: '' };
+  let page = shownPage(row.free === 'true', takeFromSettings() || hostingRequested(search) ? 'node' : 'dashboard');
+  const narrow = narrowNow();
+  const thing = () => thingFrom(row, { page, narrow: narrow ? 'true' : 'false' });
   const saved: Saved[] = [];
   const layer = document.createElement('div');
-  const host = parent.ownerDocument?.body && parent !== parent.ownerDocument.body ? parent : (parent.ownerDocument?.body ?? parent);
-
-  const paint = () => {
-    local.page = shownPage(read, local.page);
-    draw(layer, hostTree(read, local));
-    const sheet = layer.querySelector('.sheet');
-    if (sheet && !sheet.querySelector('style')) {
-      const style = document.createElement('style');
-      style.textContent = CSS;
-      sheet.prepend(style);
-    }
-  };
+  layer.setAttribute('data-host-layer', 'true');
+  if (narrow) layer.setAttribute('data-narrow', 'true');
+  const rail = document.createElement('div');
+  rail.setAttribute('data-host-rail', 'true');
+  const main = document.createElement('div');
+  main.setAttribute('data-host-main', 'true');
+  const style = document.createElement('style');
+  style.textContent = SHELL;
+  layer.append(style, rail, main);
 
   const restore = () => {
-    for (const row of saved) {
-      row.el.inert = row.inert;
-      if (row.hidden == null) row.el.removeAttribute('aria-hidden');
-      else row.el.setAttribute('aria-hidden', row.hidden);
+    for (const item of saved) {
+      item.el.inert = item.inert;
+      if (item.hidden == null) item.el.removeAttribute('aria-hidden');
+      else item.el.setAttribute('aria-hidden', item.hidden);
     }
     saved.length = 0;
     layer.remove();
   };
-
-  const mark = (el: HTMLElement) => {
-    if (el === layer || saved.some((s) => s.el === el)) return;
-    saved.push({ el, inert: el.inert, hidden: el.getAttribute('aria-hidden') });
-    el.inert = true;
-    el.setAttribute('aria-hidden', 'true');
-  };
-
-  const close = () => {
-    restore();
-    if (current && current.close === close) current = null;
-  };
-
-  paint();
-  host.append(layer);
-  const kids = host.children;
-  for (let i = 0; i < kids.length; i++) {
-    const el = kids[i];
-    if (el !== layer && el instanceof HTMLElement) mark(el);
+  for (const el of [...parent.children]) {
+    saved.push({ el: el as HTMLElement, inert: (el as HTMLElement).inert, hidden: (el as HTMLElement).getAttribute('aria-hidden') });
+    (el as HTMLElement).inert = true;
+    (el as HTMLElement).setAttribute('aria-hidden', 'true');
   }
-  // The app root, wherever it sits, as long as the layer is not inside it.
-  const app = parent.ownerDocument?.getElementById('app') ?? null;
-  if (app && app instanceof HTMLElement && !app.contains(layer)) mark(app);
+  parent.append(layer);
 
-  const buttons = () => [...layer.querySelectorAll('button')] as HTMLButtonElement[];
-  const onKey = (ev: Event) => {
-    const e = ev as KeyboardEvent;
-    const railButtons = [...layer.querySelectorAll('[data-host-rail] button')] as HTMLButtonElement[];
-    const active = parent.ownerDocument?.activeElement ?? null;
-    const index = railButtons.indexOf(active as HTMLButtonElement);
-    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') && index >= 0) {
-      e.preventDefault();
-      const next = e.key === 'Home' ? 0 : e.key === 'End' ? railButtons.length - 1 : e.key === 'ArrowDown' ? (index + 1) % railButtons.length : (index - 1 + railButtons.length) % railButtons.length;
-      railButtons[next]?.focus();
-      return;
-    }
-    if (e.key !== 'Tab') return;
-    const all = buttons().filter((b) => !b.hasAttribute('data-held'));
-    const at = all.indexOf(active as HTMLButtonElement);
-    if (at < 0) return;
-    e.preventDefault();
-    const next = e.shiftKey ? (at <= 0 ? all.length - 1 : at - 1) : at === all.length - 1 ? 0 : at + 1;
-    all[next]?.focus();
+  let painter: Painter | undefined;
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    painter?.close();
+    restore();
+    if (current === handle) current = null;
   };
-  const onClick = (ev: Event) => {
-    const target = ev.target;
-    if (!(target instanceof Element)) return;
-    const button = target.closest('button');
-    if (!button || !layer.contains(button)) return;
-    // Held: drawn, explained, and not sent. A click does not call the node.
-    if (button.hasAttribute('data-held')) return;
-    if (button.hasAttribute('data-history')) {
-      local.historyOpen = !local.historyOpen;
-      paint();
-      return;
-    }
-    const edit = button.getAttribute('data-edit');
-    if (edit) local.editing = edit as WizardStep;
-    const go = button.getAttribute('data-go');
-    if (go) local.page = go;
-    if (button.hasAttribute('data-stop')) {
-      const call = stopHostingCall();
-      void rpc.call(call.type, { ...call.params }).then(() => close());
-      return;
-    }
-    if (go || edit) {
-      paint();
-      const currentButton = layer.querySelector('[data-host-rail] button[aria-current="page"]');
-      if (currentButton instanceof HTMLElement) currentButton.focus();
-    }
+  const onPage = (next: string) => {
+    if (closed) return;
+    page = shownPage(row.free === 'true', next);
+    painter?.update(thing());
   };
-  layer.addEventListener('keydown', onKey);
-  layer.addEventListener('click', onClick);
-  const currentButton = layer.querySelector('[data-host-rail] button[aria-current="page"]');
-  if (currentButton instanceof HTMLElement) currentButton.focus();
+  const handle: HostHandle = { mounted: true, close, page: () => page, picture: () => row };
+  const list = opts.trees ?? trees;
+  const browser = typeof customElements !== 'undefined';
+  if (browser) {
+    const { mountHostViews } = await import('./hostMount');
+    painter = await mountHostViews({ rail, page: main, trees: list, thing: thing(), rpc, view: hostView, onPage, onStop: close });
+  } else if (opts.paint) {
+    painter = await opts.paint({ rail, page: main, trees: list, thing: thing(), rpc, view: hostView, onPage, onStop: close });
+  } else {
+    close();
+    throw new Error('host mode has no painter');
+  }
 
-  const handle: HostHandle = { mounted: true, close, page: () => shownPage(read, local.page), picture: () => read };
+  layer.addEventListener('keydown', (event) => {
+    const key = (event as KeyboardEvent).key;
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(key)) return;
+    const buttons = [...layer.querySelectorAll('[data-host-rail] [data-go]')] as HTMLElement[];
+    const at = buttons.indexOf(document.activeElement as HTMLElement);
+    const next = key === 'Home' ? 0 : key === 'End' ? buttons.length - 1 : key === 'ArrowDown' ? Math.min(buttons.length - 1, at + 1) : Math.max(0, at - 1);
+    buttons[next]?.focus();
+    event.preventDefault?.();
+  });
+
   current = handle;
   return handle;
 }
 
-/** A whole document, for a screenshot. No Rpc and no page underneath. */
-export function renderHostDocument(picture: HostPicture, local: HostLocal): string {
-  const page = shownPage(picture, local.page);
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${COPY.title}</title><style>html,body{margin:0;height:100%;background:#0d0f26}${CSS}</style></head><body>${hostHtml(picture, { ...local, page })}</body></html>`;
-}
-
 /**
- * What the second script in `index.html` calls. Without an injected Rpc there is nothing to read,
- * and the page stays as it is. `?hosting=1` is applied when `mountHosting` is given the connection.
+ * What the second script in `index.html` calls. Without an injected Rpc there is nothing to read.
  */
-export function bootHosting(rpc?: HostRpc): Promise<HostHandle | null> {
+export function bootHosting(rpc?: HostRpc, list?: HostTreeText[]): Promise<HostHandle | null> {
+  if (list) useHostTrees(list);
   const injected = rpc ?? (globalThis as { __coasysRpc?: HostRpc }).__coasysRpc;
   if (!injected || typeof document === 'undefined') return Promise.resolve(null);
   return mountHosting(document.body, injected);

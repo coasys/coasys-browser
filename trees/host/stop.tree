@@ -1,15 +1,46 @@
-# Stop hosting, asked first. Cancel returns to the dashboard. Stop writes user.setMultiUserEnabled false.
+# Stop hosting. The page asks first. Yes sends the stop deed. Nothing else is sent.
 VIEW
   FORMAT 1
   NAME "Stop hosting"
   USES ( PREFIX we, ADDRESS builtin:we )
+  FOR HostScreen
   BODY
     we:Column
-      PROP ( NAME gap, VALUE "400" )
-      we:text ( PROP ( NAME variant, VALUE "heading-lg" ), TEXT "Stop hosting" )
+      PROP ( NAME gap, VALUE "500" )
+      PROP ( NAME width, VALUE "100%" )
+      PROP ( NAME data-host-page, VALUE "stop" )
+      we:Row
+        PROP ( NAME gap, VALUE "300" )
+        PROP ( NAME ay, VALUE "center" )
+        PROP ( NAME pb, VALUE "400" )
+        PROP ( NAME borderBottom, VALUE "1px solid border" )
+        we:icon ( PROP ( NAME name, VALUE "hard-drives" ), PROP ( NAME size, VALUE "700" ) )
+        we:Column
+          PROP ( NAME gap, VALUE "100" )
+          we:text ( PROP ( NAME variant, VALUE "heading-sm" ), PROP ( NAME tag, VALUE "h1" ), TEXT "Host mode" )
+          we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This computer hosts other people. Your own spaces come back when you stop hosting." )
+      we:text ( PROP ( NAME variant, VALUE "heading-md" ), TEXT "Stop hosting" )
       we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Turn hosting off and go back to your own spaces." )
-      we:alert
-        we:text ( TEXT "Stop hosting on this computer?" )
-        we:text ( TEXT "Hosted people can no longer use it. Their accounts and your wallet stay, and you can turn hosting on again in Settings → Hosting." )
-        we:button ( TEXT "Stop hosting" )
-        we:button ( TEXT "Cancel" )
+      we:Card
+        PROP ( NAME bg, VALUE "surface" )
+        PROP ( NAME p, VALUE "400" )
+        PROP ( NAME gap, VALUE "300" )
+        we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Stop hosting on this computer?" )
+        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Hosted people can no longer use it. Their accounts and your wallet stay, and you can turn hosting on again in Settings → Hosting." )
+        we:Row
+          PROP ( NAME gap, VALUE "300" )
+          we:button
+            PROP ( NAME variant, VALUE "soft" )
+            ON ( EVENT click )
+              DO ( CALL ( PROFILE page, NAME go, ARGS ( ARG "dashboard" ) ) )
+            TEXT "Cancel"
+          we:button
+            PROP ( NAME variant, VALUE "solid" )
+            PROP ( NAME tone, VALUE "danger" )
+            PROP ( NAME data-stop, VALUE "yes" )
+            ON ( EVENT click )
+              DO
+                SEND
+                  OP act
+                  ARGS ( ARG "HostScreen/-", ARG "stop" )
+            TEXT "Stop hosting"

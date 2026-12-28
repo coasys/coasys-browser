@@ -1,14 +1,74 @@
-# Prices. Saving a rate is held: the button is drawn and does not send.
+# Prices. Saving a rate is held: the button is drawn and nothing is sent.
 VIEW
   FORMAT 1
   NAME "Prices"
   USES ( PREFIX we, ADDRESS builtin:we )
+  FOR HostScreen
   BODY
     we:Column
-      PROP ( NAME gap, VALUE "400" )
-      we:text ( PROP ( NAME variant, VALUE "heading-lg" ), TEXT "Prices" )
+      PROP ( NAME gap, VALUE "500" )
+      PROP ( NAME width, VALUE "100%" )
+      PROP ( NAME data-host-page, VALUE "prices" )
+      we:Row
+        PROP ( NAME gap, VALUE "300" )
+        PROP ( NAME ay, VALUE "center" )
+        PROP ( NAME pb, VALUE "400" )
+        PROP ( NAME borderBottom, VALUE "1px solid border" )
+        we:icon ( PROP ( NAME name, VALUE "hard-drives" ), PROP ( NAME size, VALUE "700" ) )
+        we:Column
+          PROP ( NAME gap, VALUE "100" )
+          we:text ( PROP ( NAME variant, VALUE "heading-sm" ), PROP ( NAME tag, VALUE "h1" ), TEXT "Host mode" )
+          we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This computer hosts other people. Your own spaces come back when you stop hosting." )
+      we:text ( PROP ( NAME variant, VALUE "heading-md" ), TEXT "Prices" )
       we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "What hosted users pay for each operation this computer meters." )
-      we:text ( PROP ( NAME variant, VALUE "label" ), TEXT "Rates" )
+      IF
+        TEST ( EXPR "thing.fields.free == 'true'" )
+        THEN
+          we:alert
+            PROP ( NAME tone, VALUE "info" )
+            we:text ( TEXT "Hosting is free for everyone. Prices apply once you switch to paid hosting on the Node page." )
+      IF
+        TEST ( EXPR "thing.fields.ratesUnsaved == 'true'" )
+        THEN
+          we:alert
+            PROP ( NAME tone, VALUE "warning" )
+            we:text ( TEXT "Some operations have no saved rate. Hosted users are not billed for those until you save one." )
+      we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Rates" )
       we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "What hosted users pay in HoloFuel for each operation this host meters. Free access skips billing." )
-      we:button ( PROP ( NAME class, VALUE "held" ), PROP ( NAME aria-disabled, VALUE "true" ), TEXT "Save rate" )
-      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This browser shows it and does not send it" )
+      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`What hosted users pay in ${default(thing.fields.unit, 'HF')} for each operation this host meters. Free access skips billing. AI models are priced one by one, by model name. Add models in the AI settings.`" ) )
+      IF
+        TEST ( EXPR "count(thing.values.rates) == 0" )
+        THEN
+          we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "No prices set yet" )
+      EACH
+        ITEMS <thing/values/rates>
+        AS rate
+        KEY <rate/key>
+        we:Row
+          PROP ( NAME ax, VALUE "between" )
+          PROP ( NAME ay, VALUE "center" )
+          PROP ( NAME p, VALUE "300" )
+          PROP ( NAME r, VALUE "300" )
+          PROP ( NAME border, VALUE "1px solid border" )
+          we:Column
+            PROP ( NAME gap, VALUE "100" )
+            we:Row
+              PROP ( NAME gap, VALUE "200" )
+              PROP ( NAME ay, VALUE "center" )
+              we:text ( TEXT <rate/label> )
+              IF
+                TEST ( EXPR "rate.saved != 'true'" )
+                THEN
+                  we:badge ( PROP ( NAME tone, VALUE "warning" ), TEXT "default" )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`${rate.price} ${default(thing.fields.unit, 'HF')}${rate.per ? ' ' + rate.per : ''}${rate.saved != 'true' ? ' (not saved, the node\\'s default)' : ''}`" ) )
+          we:Row
+            PROP ( NAME gap, VALUE "200" )
+            we:button ( PROP ( NAME variant, VALUE "ghost" ), PROP ( NAME size, VALUE "sm" ), TEXT "Edit" )
+            we:button
+              PROP ( NAME variant, VALUE "ghost" )
+              PROP ( NAME size, VALUE "sm" )
+              PROP ( NAME class, VALUE "held" )
+              PROP ( NAME data-held, VALUE "prices" )
+              PROP ( NAME aria-disabled, VALUE "true" )
+              TEXT "Save rate"
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This browser shows it and does not send it" )

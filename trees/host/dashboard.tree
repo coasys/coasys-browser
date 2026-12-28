@@ -1,32 +1,170 @@
-# Host mode, the dashboard. Sentences are WE's.
+# Host mode, the dashboard. Sentences are WE's (HostMode.schema.ts). Numbers are the HostScreen noun.
 VIEW
   FORMAT 1
   NAME "Dashboard"
   USES ( PREFIX we, ADDRESS builtin:we )
+  FOR HostScreen
   BODY
     we:Column
-      PROP ( NAME gap, VALUE "400" )
-      we:text ( PROP ( NAME variant, VALUE "heading-sm" ), PROP ( NAME tag, VALUE "h1" ), TEXT "Host mode" )
-      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This computer hosts other people. Your own spaces come back when you stop hosting." )
-      we:text ( PROP ( NAME variant, VALUE "heading-lg" ), TEXT "Dashboard" )
+      PROP ( NAME gap, VALUE "500" )
+      PROP ( NAME width, VALUE "100%" )
+      PROP ( NAME data-host-page, VALUE "dashboard" )
+      we:Row
+        PROP ( NAME gap, VALUE "300" )
+        PROP ( NAME ay, VALUE "center" )
+        PROP ( NAME pb, VALUE "400" )
+        PROP ( NAME borderBottom, VALUE "1px solid border" )
+        we:icon ( PROP ( NAME name, VALUE "hard-drives" ), PROP ( NAME size, VALUE "700" ) )
+        we:Column
+          PROP ( NAME gap, VALUE "100" )
+          we:text ( PROP ( NAME variant, VALUE "heading-sm" ), PROP ( NAME tag, VALUE "h1" ), TEXT "Host mode" )
+          we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This computer hosts other people. Your own spaces come back when you stop hosting." )
+      we:text ( PROP ( NAME variant, VALUE "heading-md" ), TEXT "Dashboard" )
       we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Who uses this computer, who is online, and what it has earned." )
       we:Card
-        we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Free hosting" )
-        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Everyone hosted here uses it for free. Nobody is billed, so there are no prices or wallet to look after." )
+        PROP ( NAME bg, VALUE "surface" )
+        PROP ( NAME width, VALUE "100%" )
+        PROP ( NAME p, VALUE "400" )
+        IF
+          TEST ( EXPR "thing.fields.free == 'true'" )
+          THEN
+            we:Row
+              PROP ( NAME gap, VALUE "300" )
+              PROP ( NAME ay, VALUE "center" )
+              we:icon ( PROP ( NAME name, VALUE "hand-heart" ), PROP ( NAME size, VALUE "700" ) )
+              we:Column
+                PROP ( NAME gap, VALUE "100" )
+                we:text ( PROP ( NAME variant, VALUE "heading-sm" ), PROP ( NAME tag, VALUE "h2" ), TEXT "Free hosting" )
+                we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Everyone hosted here uses it for free. Nobody is billed, so there are no prices or wallet to look after." )
+          ELSE
+            we:Row
+              PROP ( NAME gap, VALUE "300" )
+              PROP ( NAME ay, VALUE "center" )
+              we:icon ( PROP ( NAME name, VALUE "coins" ), PROP ( NAME size, VALUE "700" ) )
+              we:Column
+                PROP ( NAME gap, VALUE "100" )
+                PROP ( NAME flex, VALUE "1" )
+                we:text ( PROP ( NAME variant, VALUE "heading-sm" ), PROP ( NAME tag, VALUE "h2" ), TEXT "Paid hosting with HoloFuel" )
+                we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`Network: ${default(thing.fields.currency, 'HoloFuel')}`" ) )
+                we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "count(thing.values.rates) ? `${count(thing.values.rates)} operations priced in ${default(thing.fields.unit, 'HoloFuel')}${thing.fields.ratesUnsaved == 'true' ? ' · some prices not saved yet' : ''}` : 'No prices set yet'" ) )
+                we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "thing.fields.balance ? `Balance: ${thing.fields.balance}` : 'Balance not read yet'" ) )
+        we:button
+          PROP ( NAME variant, VALUE "soft" )
+          PROP ( NAME size, VALUE "sm" )
+          ON ( EVENT click )
+            DO ( CALL ( PROFILE page, NAME go, ARGS ( ARG "node" ) ) )
+          TEXT "Change mode"
+      IF
+        TEST ( EXPR "thing.fields.step != 'dashboard'" )
+        THEN
+          we:alert
+            PROP ( NAME tone, VALUE "warning" )
+            we:text ( TEXT "Finish setting up this host" )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Hosting is on, but setup is not done. Other people may not be able to reach or use this computer yet." )
+            we:button
+              PROP ( NAME variant, VALUE "solid" )
+              PROP ( NAME size, VALUE "sm" )
+              ON ( EVENT click )
+                DO ( CALL ( PROFILE page, NAME go, ARGS ( ARG "node" ) ) )
+              TEXT "Open setup"
+      we:Grid
+        PROP ( NAME minChildWidth, VALUE "160px" )
+        PROP ( NAME gap, VALUE "400" )
+        IF
+          TEST ( EXPR "thing.fields.usersRead == 'ok'" )
+          THEN
+            we:Card
+              PROP ( NAME bg, VALUE "surface" )
+              PROP ( NAME p, VALUE "400" )
+              we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Hosted users" )
+              we:text ( PROP ( NAME variant, VALUE "heading-md" ), TEXT <thing/fields/userCount> )
+        IF
+          TEST ( EXPR "thing.fields.usersRead == 'ok'" )
+          THEN
+            we:Card
+              PROP ( NAME bg, VALUE "surface" )
+              PROP ( NAME p, VALUE "400" )
+              we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Online now" )
+              we:text ( PROP ( NAME variant, VALUE "heading-md" ), TEXT <thing/fields/onlineCount> )
+        IF
+          TEST ( EXPR "thing.fields.free != 'true' && thing.fields.earned" )
+          THEN
+            we:Card
+              PROP ( NAME bg, VALUE "surface" )
+              PROP ( NAME p, VALUE "400" )
+              we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Earned" )
+              we:text ( PROP ( NAME variant, VALUE "heading-md" ), TEXT <thing/fields/earned> )
+              we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`Loaded wallet page only. Loaded wallet entries: ${thing.fields.entries}.`" ) )
+        IF
+          TEST ( EXPR "thing.fields.free != 'true' && thing.fields.balance" )
+          THEN
+            we:Card
+              PROP ( NAME bg, VALUE "surface" )
+              PROP ( NAME p, VALUE "400" )
+              we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Wallet" )
+              we:text ( PROP ( NAME variant, VALUE "heading-md" ), TEXT <thing/fields/balance> )
       we:Card
-        we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Paid hosting with HoloFuel" )
-        we:text ( TEXT "Network: HoloFuel" )
-        we:text ( TEXT "Balance: …" )
-        we:button ( TEXT "Change mode" )
-      we:alert
-        we:text ( TEXT "Finish setting up this host" )
-        we:text ( TEXT "Hosting is on, but setup is not done. Other people may not be able to reach or use this computer yet." )
-        we:button ( TEXT "Open setup" )
-      we:text ( TEXT "Hosted users" )
-      we:text ( TEXT "Online now" )
-      we:text ( TEXT "Earned" )
-      we:text ( TEXT "Wallet" )
-      we:text ( TEXT "Nobody is online right now." )
-      we:text ( TEXT "Needs attention" )
-      we:text ( TEXT "Nothing needs attention." )
-      we:text ( TEXT "is out of credits." )
+        PROP ( NAME bg, VALUE "surface" )
+        PROP ( NAME p, VALUE "400" )
+        PROP ( NAME gap, VALUE "200" )
+        we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Online now" )
+        IF
+          TEST ( EXPR "thing.fields.usersRead == 'ok' && thing.fields.onlineCount == '0'" )
+          THEN
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Nobody is online right now." )
+        EACH
+          ITEMS <thing/values/online>
+          AS user
+          we:Row
+            PROP ( NAME ax, VALUE "between" )
+            PROP ( NAME ay, VALUE "center" )
+            PROP ( NAME p, VALUE "300" )
+            PROP ( NAME r, VALUE "300" )
+            PROP ( NAME border, VALUE "1px solid border" )
+            we:text ( TEXT <user/name> )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT <user/standing> )
+      we:Card
+        PROP ( NAME bg, VALUE "surface" )
+        PROP ( NAME p, VALUE "400" )
+        PROP ( NAME gap, VALUE "200" )
+        we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Needs attention" )
+        IF
+          TEST ( EXPR "count(thing.values.attention) == 0 && thing.fields.usersRead == 'ok'" )
+          THEN
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Nothing needs attention." )
+        IF
+          TEST ( EXPR "count(thing.values.attention) == 0 && thing.fields.usersRead != 'ok'" )
+          THEN
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Reading this host…" )
+        EACH
+          ITEMS <thing/values/attention>
+          AS item
+          we:Row
+            PROP ( NAME ax, VALUE "between" )
+            PROP ( NAME ay, VALUE "center" )
+            PROP ( NAME p, VALUE "300" )
+            PROP ( NAME r, VALUE "300" )
+            PROP ( NAME border, VALUE "1px solid border" )
+            we:text ( TEXT ( EXPR "item.kind == 'credits' ? `${item.name} is out of credits.` : item.kind == 'rate' ? `No rate saved for ${item.name}.` : 'People cannot reach this host. Check its public address.'" ) )
+            we:button
+              PROP ( NAME variant, VALUE "ghost" )
+              PROP ( NAME size, VALUE "sm" )
+              ON ( EVENT click )
+                DO ( CALL ( PROFILE page, NAME go, ARGS ( ARG <item/page> ) ) )
+              TEXT "Open"
+      IF
+        TEST ( EXPR "count(thing.values.recent) > 0" )
+        THEN
+          we:Card
+            PROP ( NAME bg, VALUE "surface" )
+            PROP ( NAME p, VALUE "400" )
+            PROP ( NAME gap, VALUE "200" )
+            we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Last payments" )
+            we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Incoming payments on the loaded wallet page." )
+            EACH
+              ITEMS <thing/values/recent>
+              AS payment
+              we:Row
+                PROP ( NAME ax, VALUE "between" )
+                we:text ( TEXT <payment/amount> )
+                we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "payment.date ? `${payment.from} · ${payment.date}` : payment.from" ) )

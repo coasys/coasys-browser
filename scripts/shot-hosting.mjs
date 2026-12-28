@@ -1,107 +1,174 @@
 /**
- * Pictures of host mode, from a fake picture. No executor, no wallet, no network.
+ * Pictures of host mode, drawn by the engine from the host trees. No executor and no wallet send.
+ * A fake Rpc is injected before the page boots. Vite serves the real page.
  *
  *   PATH=/home/marvin/.nvm/versions/node/v24.24.0/bin:$PATH node scripts/shot-hosting.mjs
  *
  * Writes PNG files under /mnt/hdd/work/browser-qa/hosting-mode/shots/.
  */
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { register } from 'node:module';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { existsSync } from 'node:fs';
 
-await register('./ts-ext.mjs', { parentURL: import.meta.url });
-const { picture } = await import('../web/src/hostRead.ts');
-const { renderHostDocument } = await import('../web/src/hostSurface.ts');
+const { chromium } = createRequire(new URL('../web/package.json', import.meta.url))('playwright');
 
 const out = '/mnt/hdd/work/browser-qa/hosting-mode/shots';
-mkdirSync(out, { recursive: true });
+const port = 4188;
+const url = `http://127.0.0.1:${port}/`;
+const hour = 3600_000;
 
 const users = [
-  { id: 'did:ada', name: 'ada@example.com', online: true, lastSeen: '28 Dec 2026, 11:59', standing: 'Metered · 0 credits', perspectives: '2 perspectives', paid: '1.00 HF', freeAccess: false, credits: '0' },
-  { id: 'did:bob', name: 'did:key:zQm…9f3a', online: false, lastSeen: '27 Dec 2026, 12:00', standing: 'Free access', perspectives: '1 perspective', paid: '', freeAccess: true, credits: '4' },
+  { did: 'did:ada', email: 'ada@example.com', seenAgoMs: 60_000, perspectiveCount: 2, remainingCredits: '0', freeAccess: false },
+  { did: 'did:cy', email: 'cy@example.com', seenAgoMs: 30_000, perspectiveCount: 1, remainingCredits: '25', freeAccess: false },
+  { did: 'did:bob', email: null, seenAgoMs: 27 * hour, perspectiveCount: 1, remainingCredits: '4', freeAccess: true },
 ];
 const rates = [
-  { key: 'link', label: 'Link write', summary: '0 HF per link', saved: true },
-  { key: 'llm', label: 'LLM', summary: '0.05 HF per token', saved: true },
-  { key: 'embed', label: 'Embedding', summary: 'No rate saved', saved: false },
+  { description: 'llm', label: 'LLM', priceInHOT: 0.05, per: 'per token', saved: true },
+  { description: 'embed', label: 'Embedding', priceInHOT: 0.01, per: 'per call', saved: false },
 ];
-const paid = picture({
-  hosting: true,
-  role: 'operator',
-  free: false,
-  usersRead: true,
-  users,
-  earned: '12.50 HF',
-  earnedScope: 'Loaded wallet page only.',
-  balance: '2.10 HF',
-  balanceAmount: '2.10',
-  network: 'HoloFuel',
-  unit: 'HF',
-  rates,
-  attention: [
-    { text: 'ada@example.com is out of credits.', page: 'users' },
-    { text: 'No rate saved for Embedding.', page: 'prices' },
-  ],
-  recent: [{ amount: '1.00 HF', from: 'ada@example.com', date: '1 Dec 2026' }],
-  address: 'https://host.example:12001',
-  verified: true,
-  wizard: 'dashboard',
-  joined: true,
-  policy: 'Everybody who has the address may join',
-  receive: 'uhCAk-host-example',
-  historyRead: true,
-  history: [{ label: 'Received · 1.00 HF', hint: 'from ada@example.com · 1 Dec 2026' }],
-  incoming: '1.00 HF (1)',
-  outgoing: '0.00 HF (0)',
-});
-const free = picture({ ...paid, free: true, earned: '', earnedScope: '', balance: '', balanceAmount: '', attention: [], wizard: 'dashboard', joined: false });
+const history = [{ direction: 'in', amount: 1000, from: 'ada@example.com', timestamp: '2026-12-01', unit: 'HF', status: 'settled' }];
+const balance = { amount: 2.1, unit: 'HF' };
+const address = { values: { public_origins: ['https://host.example:12001'] } };
+const noAddress = { values: {} };
 
-/** @type {{ n: string, name: string, page: string, picture: typeof paid }[]} */
+function fx(over) {
+  const joined = over.joined === true;
+  return {
+    free: over.free === true,
+    session: {
+      role: 'operator',
+      did: 'did:op',
+      email: over.email ?? '',
+      stage: over.stage,
+      modeConfirmed: over.modeConfirmed,
+      setupDone: over.setupDone,
+      verified: over.verified,
+      ratesUnsaved: over.ratesUnsaved,
+      pricesConfirmed: over.pricesConfirmed,
+    },
+    users: over.users ?? users,
+    rates: over.rates ?? rates,
+    status: { joined, agentKey: over.receive ?? 'uhCAk-host-example', ledger: { currency: 'HoloFuel', unit: 'HF' } },
+    balance: over.balance === null ? null : balance,
+    history: over.history ?? history,
+    config: over.address === false ? noAddress : address,
+  };
+}
+
+const ready = { joined: true, modeConfirmed: true, setupDone: true, verified: true, stage: 'ready', ratesUnsaved: true, pricesConfirmed: false };
 const shots = [
-  { n: '01', name: 'dashboard-paid', page: 'dashboard', picture: paid },
-  { n: '02', name: 'dashboard-free', page: 'dashboard', picture: free },
-  { n: '03', name: 'users', page: 'users', picture: paid },
-  { n: '04', name: 'prices', page: 'prices', picture: paid },
-  { n: '05', name: 'wallet', page: 'wallet', picture: paid },
-  { n: '06', name: 'node-mode', page: 'node', picture: picture({ ...paid, wizard: 'mode', joined: false }) },
-  { n: '07', name: 'node-account', page: 'node', picture: picture({ ...paid, wizard: 'account', joined: false, email: '' }) },
-  { n: '08', name: 'node-verify', page: 'node', picture: picture({ ...paid, wizard: 'verify', joined: false, stage: 'verify', email: 'ada@host.example' }) },
-  { n: '09', name: 'node-join', page: 'node', picture: picture({ ...paid, wizard: 'join', joined: false, stage: 'ready', email: 'ada@host.example' }) },
-  { n: '10', name: 'node-prices', page: 'node', picture: picture({ ...paid, wizard: 'prices', joined: true }) },
-  { n: '11', name: 'node-reach', page: 'node', picture: picture({ ...paid, wizard: 'reachability', address: '', verified: false }) },
-  { n: '12', name: 'node-ready', page: 'node', picture: picture({ ...paid, wizard: 'dashboard' }) },
-  { n: '13', name: 'stop', page: 'stop', picture: paid },
+  { n: '01', name: 'dashboard-paid', page: 'dashboard', fx: fx(ready) },
+  { n: '02', name: 'dashboard-free', page: 'dashboard', fx: fx({ free: true, joined: false, modeConfirmed: true, setupDone: true, verified: true, stage: 'signed-out', ratesUnsaved: false, pricesConfirmed: true }) },
+  { n: '03', name: 'users', page: 'users', fx: fx(ready) },
+  { n: '04', name: 'prices', page: 'prices', fx: fx(ready) },
+  { n: '05', name: 'wallet', page: 'wallet', fx: fx(ready) },
+  { n: '06', name: 'node-mode', page: 'node', fx: fx({ joined: false, modeConfirmed: false, setupDone: false, verified: false, stage: 'signed-out', ratesUnsaved: false, pricesConfirmed: false }) },
+  { n: '07', name: 'node-account', page: 'node', fx: fx({ joined: false, modeConfirmed: true, setupDone: false, verified: false, stage: 'signed-out', ratesUnsaved: false, pricesConfirmed: false, address: false }) },
+  { n: '08', name: 'node-verify', page: 'node', fx: fx({ joined: false, modeConfirmed: true, setupDone: false, verified: false, stage: 'verify', email: 'ada@host.example', ratesUnsaved: false, pricesConfirmed: false }) },
+  { n: '09', name: 'node-join', page: 'node', fx: fx({ joined: false, modeConfirmed: true, setupDone: false, verified: false, stage: 'ready', ratesUnsaved: false, pricesConfirmed: false }) },
+  { n: '10', name: 'node-prices', page: 'node', fx: fx({ joined: true, modeConfirmed: true, setupDone: false, verified: false, stage: 'ready', ratesUnsaved: true, pricesConfirmed: false }) },
+  { n: '11', name: 'node-reach', page: 'node', fx: fx({ joined: true, modeConfirmed: true, setupDone: false, verified: false, stage: 'ready', ratesUnsaved: false, pricesConfirmed: true, address: false, rates: [{ description: 'llm', label: 'LLM', priceInHOT: 0.05, per: 'per token', saved: true }] }) },
+  { n: '12', name: 'node-ready', page: 'node', fx: fx({ ...ready, ratesUnsaved: false, pricesConfirmed: true, rates: [{ description: 'llm', label: 'LLM', priceInHOT: 0.05, per: 'per token', saved: true }] }) },
+  { n: '13', name: 'stop', page: 'stop', fx: fx(ready) },
+  { n: '14', name: 'rail-paid-open', page: 'dashboard', open: true, fx: fx(ready) },
+  { n: '15', name: 'rail-free-open', page: 'dashboard', open: true, fx: fx({ free: true, joined: false, modeConfirmed: true, setupDone: true, verified: true, stage: 'signed-out', ratesUnsaved: false, pricesConfirmed: true }) },
+  { n: '16', name: 'wallet-no-payout', page: 'wallet', fx: fx({ ...ready, balance: null, history: [] }) },
 ];
 
-// The snap at /usr/bin/chromium-browser exits 0 and does not write under /mnt. Use a deb Chrome.
-const chrome = [process.env.CHROME, '/opt/google/chrome/google-chrome', '/home/marvin/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome'].find((p) => p && existsSync(p));
+const chrome = ['/opt/google/chrome/google-chrome', '/home/marvin/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome'].find((p) => existsSync(p));
 if (!chrome) {
-  console.error('no Chrome binary that can write the screenshots');
+  console.error('no Chrome binary');
   process.exit(1);
 }
 
-const dir = mkdtempSync(join(tmpdir(), 'host-shot-'));
-const sizes = [[1440, 900], [1280, 720]];
+const vite = spawn('pnpm', ['exec', 'vite', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], {
+  cwd: new URL('../web/', import.meta.url).pathname,
+  stdio: ['ignore', 'pipe', 'pipe'],
+  env: { ...process.env, PATH: `/home/marvin/.nvm/versions/node/v24.24.0/bin:${process.env.PATH}` },
+});
+let viteLog = '';
+vite.stdout.on('data', (b) => { viteLog += b; });
+vite.stderr.on('data', (b) => { viteLog += b; });
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function up() {
+  for (let i = 0; i < 120; i++) {
+    try {
+      const r = await fetch(url);
+      if (r.ok) return;
+    } catch { /* booting */ }
+    if (vite.exitCode != null) throw new Error(`vite exited ${vite.exitCode}\n${viteLog.slice(-800)}`);
+    await wait(500);
+  }
+  throw new Error(`vite did not answer\n${viteLog.slice(-800)}`);
+}
+
+const sizes = [[1440, 900], [1280, 720], [390, 720]];
 let failed = 0;
+const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
 try {
+  await up();
   for (const shot of shots) {
-    const html = renderHostDocument(shot.picture, { page: shot.page, editing: null, historyOpen: shot.page === 'wallet', creditsFor: '' });
-    const file = join(dir, `${shot.name}.html`);
-    writeFileSync(file, html);
     for (const [w, h] of sizes) {
-      const png = join(out, `${shot.n}-${shot.name}-${w}x${h}.png`);
-      const run = spawnSync('xvfb-run', ['-a', chrome, '--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars', '--force-device-scale-factor=1', `--window-size=${w},${h}`, `--screenshot=${png}`, file], { encoding: 'utf8' });
-      const size = existsSync(png) ? statSync(png).size : 0;
-      if (run.status !== 0 || size < 1000) {
+      const png = `${out}/${shot.n}-${shot.name}-${w}x${h}.png`;
+      const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+      await context.addInitScript((data) => {
+        window.__coasysRpc = {
+          async call(type) {
+            const table = {
+              'user.currentSession': data.session,
+              'user.multiUserEnabled': true,
+              'runtime.freeHostingEnabled': data.free,
+              'user.list': (data.users ?? []).map((u) => ({ ...u, lastSeen: new Date(Date.now() - (u.seenAgoMs ?? 0)).toISOString() })),
+              'runtime.hostRates': data.rates,
+              'runtime.unytStatus': data.status,
+              'runtime.unytWalletBalance': data.balance,
+              'runtime.unytWalletHistory': data.history,
+              'runtime.config': data.config,
+              'host.policy': { signup: 'anyone' },
+            };
+            return Object.prototype.hasOwnProperty.call(table, type) ? table[type] : null;
+          },
+        };
+      }, shot.fx);
+      const page = await context.newPage();
+      try {
+        await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+        await page.waitForSelector('[data-host-layer]', { timeout: 60_000 });
+        await page.waitForSelector(w < 640 ? '[aria-label="Menu"]' : '[aria-label="Dashboard"]', { timeout: 60_000 });
+        // Narrow: the menu toggles the links. Wide: hovering the rail opens it, so the pointer
+        // moves into the page afterwards and the picture shows the collapsed rail.
+        if (w < 640 && (shot.page !== 'dashboard' || shot.open)) {
+          await page.click('[aria-label="Menu"]');
+          await page.waitForSelector('[data-go="dashboard"]', { timeout: 5_000 });
+        }
+        if (shot.page !== 'dashboard') {
+          await page.click(`[data-go="${shot.page}"]`);
+          await page.waitForSelector(`[data-host-page="${shot.page}"]`, { timeout: 15_000 });
+          if (w < 640 && !shot.open) {
+            await page.click('[aria-label="Menu"]');
+            await page.waitForTimeout(200);
+          } else if (w >= 640 && !shot.open) {
+            await page.mouse.move(Math.min(w - 40, 900), 240);
+            await page.waitForTimeout(200);
+          }
+        } else if (shot.open && w >= 640) {
+          await page.hover('[data-host-rail]');
+          await page.waitForTimeout(400);
+        }
+        await page.waitForTimeout(200);
+        await page.screenshot({ path: png });
+        console.log(png);
+      } catch (e) {
         failed += 1;
-        console.error(`FAIL ${png} status=${run.status} bytes=${size}\n${run.stderr || run.stdout}`);
-      } else console.log(`${png} ${size}`);
+        console.error(`FAIL ${png} ${e.message}`);
+      }
+      await context.close();
     }
   }
 } finally {
-  rmSync(dir, { recursive: true, force: true });
+  await browser.close();
+  vite.kill('SIGTERM');
 }
 if (failed) {
   console.error(`${failed} screenshots failed`);

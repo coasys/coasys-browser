@@ -24,24 +24,35 @@ export const refused = new Set<(what: string) => void>();
 const say = (what: string) => refused.forEach((f) => f(what));
 const unknown = new Set<string>();
 
+let starting: Promise<void> | undefined;
+/** Loads the wasm once. A second call, from host mode, waits for the same engine. */
 export async function start(): Promise<void> {
-  await init();
-  engine = new Engine((name: string, args: string): string | null => {
-    // We's own library and host functions, imported and not copied.
-    const catalog = catalogFunctions[name] as ((o: unknown) => unknown) | undefined;
-    const fn = catalog ? { impl: ([o]: unknown[]) => catalog(o ?? {}) } : getFunction(name);
-    if (!fn) {
-      if (!unknown.has(name)) console.info(`function ${name}: not in this host`);
-      unknown.add(name);
-      return null;
-    }
-    try {
-      return JSON.stringify(fn.impl(JSON.parse(args), { context: {} } as never) ?? null);
-    } catch (e) {
-      console.warn(`function ${name}`, e);
-      return null;
-    }
-  });
+  if (starting) return starting;
+  starting = (async () => {
+    await init();
+    engine = new Engine((name: string, args: string): string | null => {
+      // We's own library and host functions, imported and not copied.
+      const catalog = catalogFunctions[name] as ((o: unknown) => unknown) | undefined;
+      const fn = catalog ? { impl: ([o]: unknown[]) => catalog(o ?? {}) } : getFunction(name);
+      if (!fn) {
+        if (!unknown.has(name)) console.info(`function ${name}: not in this host`);
+        unknown.add(name);
+        return null;
+      }
+      try {
+        return JSON.stringify(fn.impl(JSON.parse(args), { context: {} } as never) ?? null);
+      } catch (e) {
+        console.warn(`function ${name}`, e);
+        return null;
+      }
+    });
+  })();
+  try {
+    await starting;
+  } catch (e) {
+    starting = undefined;
+    throw e;
+  }
 }
 
 /** Views are known by their text. Those that come with the browser are trusted, any other one is asked about (`trust.ts`). */

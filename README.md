@@ -91,8 +91,10 @@ local executor, idle priority, 27 Dec 2026):
 ## Your own AD4M spaces
 
 "Connect AD4M", bottom right. Coasys Connect does the rest: a window opens, the person chooses a device and sees what is asked.
-"Connect" may read and write, "Connect to look only" may read. The session is kept in memory only: after a reload one connects
-again. The page people sign in on is `dev.coasys.id` while coasys.id is not up; `VITE_CONNECT` sets
+"Connect" may read and write, "Connect to look only" may read. The session is kept for the tab (`sessionStorage`, `web/src/ad4m/kept.ts`),
+so a reload stays connected, and a node that is away is waited for. A new tab gets it from an open one, by a `BroadcastChannel`. "Disconnect"
+forgets it in every tab and ends it at the node. Nothing is in `localStorage`: it goes with the
+tab, and a session that is not renewed ends within an hour. The page people sign in on is `dev.coasys.id` while coasys.id is not up; `VITE_CONNECT` sets
 another one when the page is built. It has to allow the address this page is served from. For a node without an identity: `#ad4m=http://127.0.0.1:12000&token=…` after the address. It is taken out of the address
 bar at once, and the page asks before it connects: whoever made the link chose the node.
 The AI of the node is not asked for there (`web/src/node/byConnect.ts`): that page refuses a right whose name has a space.
@@ -443,6 +445,7 @@ Separate people, two executors and a link server that carries signals between th
 The door, with AD4M's own test identity store and key holder, on this machine only (see the head of `identity-world.mjs`):
 
     AD4M_TOOLS=… AD4M_SITE=… AD4M_WORLD=/empty/folder node scripts/check-door.mjs
+    AD4M_TOOLS=… AD4M_SITE=… AD4M_WORLD=/empty/folder node scripts/check-stay.mjs   # a reload, a new tab, a node that is away, log out
 
 `PORT` serves and checks the page elsewhere than on 4177.
 

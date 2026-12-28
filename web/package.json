@@ -26,5 +26,6 @@
     "typescript": "^6.0.3",
     "vite": "^8.3.5",
     "vite-plugin-solid": "^2.11.15"
-  }
+  },
+  "packageManager": "pnpm@10.18.3"
 }

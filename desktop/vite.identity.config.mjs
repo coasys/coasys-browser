@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { identityWindowConfig } from '../.we/packages/identity-portal/vite.js';
+import { APP } from '../web/src/brand.ts';
 
 const at = (p) => path.resolve(import.meta.dirname, p);
 const wasm = await import('../web/src/wasm/engine_wasm.js');
@@ -31,6 +32,6 @@ const words = {
 const config = identityWindowConfig({
   root: at('identity'), outDir: at('.identity'),
   theme: { overrides: theme('glow-dark') },
-  brand: { name: 'Coasys Browser', mark: readFileSync(at('../web/src/mark.svg'), 'utf8') },
+  brand: { name: APP, mark: readFileSync(at('../web/src/mark.svg'), 'utf8') },
 });
 export default { ...config, plugins: [words, ...config.plugins] };

@@ -121,3 +121,15 @@ test('a record as its view gets it', () => {
   assert.deepEqual(r.fields, [{ name: 'title', value: 'The roof' }, { name: 'owner', value: 'Mira' }, { name: 'people', value: 'lev' }]);
   assert.deepEqual([r.actions[0].busy, r.actions[0].params[0].value], [true, 'typed']);
 });
+
+test('a group is counted by the words its source has for it, and in things when it has none', () => {
+  const { levels, trees } = world();
+  const head = (name: string, count: number, ...more: Tree[]) => n('GROUP', null, n('NAME', name), n('OF', name), n('COUNT', count), ...more);
+  const words = [n('UNIT', 'person'), n('UNITS', 'people')];
+  trees['one|'] = n('PERSPECTIVE', 'one', n('NAME', 'Alone'), head('one', 1, ...words), head('five', 5, ...words), head('Topic', 40));
+  trees['one|one'] = head('one', 1, ...words);
+  trees['one|five'] = head('five', 5, ...words);
+  levels.connect(['one'], [], '');
+  levels.arrived(['one|']);
+  assert.deepEqual(['one|one', 'one|five', 'one|Topic'].map((id) => levels.label(id).line), ['1 person', '5 people', '40 things']);
+});

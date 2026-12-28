@@ -786,7 +786,7 @@ export class Ad4mSpace implements PageSource {
   private canPerson = (did: string): Tree => ['CAN', did, true, [copies('did', 'Copy the DID', did, 'What this person is known by. A name anybody can give themselves.')]];
 
   private peopleHead(): Tree {
-    const tree = n('GROUP', null, n('NAME', PEOPLE), n('OF', 'person'), n('LABEL', 'People'));
+    const tree = n('GROUP', null, n('NAME', PEOPLE), n('OF', 'person'), n('LABEL', 'People'), n('UNIT', 'person'), n('UNITS', 'people'));
     this.askMembers();
     if (this.members) tree[3].push(n('COUNT', this.members.list.length));
     return tree;
@@ -1221,7 +1221,8 @@ export class Ad4mSpace implements PageSource {
           this.waits.delete(key);
         },
         (e: unknown) => {
-          const why = e instanceof Error ? e.message : String(e);
+          // What the node refuses with is a plain `{ code, message }`, and no `Error`.
+          const why = String((e as Partial<RpcError> | undefined)?.message || (typeof e === 'string' && e) || 'The node gave no reason');
           console.warn(`AD4M, ${this.handle.name}, ${key}: ${why}`);
           const may = this.writer?.may(this.handle.uuid);
           const blind = may && !may.open && may.kind === 'not-known';

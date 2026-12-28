@@ -834,7 +834,7 @@ export class Levels {
     const total = t[0] === 'GROUP' ? Math.max(0, Number(part(t, 'COUNT')?.[1] ?? NaN) - hangs) : NaN;
     const over = Number(part(t, 'CALLS')?.[1] ?? 0);
     if (over && (!total || this.mine(source, '').few)) return { icon, name: `Calls · ${over}`, line: '' };
-    if (t[0] === 'GROUP') return { icon, ...(this.pageOf(t) ? { line: `of ${total}` } : {}), ...(this.pageOf(t) ? {} : { line: waiting(t) ?? (Number.isNaN(total) ? '' : total ? `${total} ${total === 1 ? 'thing' : 'things'}` : hangs ? `${hangs} in calls` : 'Empty') }) };
+    if (t[0] === 'GROUP') return { icon, ...(this.pageOf(t) ? { line: `of ${total}` } : {}), ...(this.pageOf(t) ? {} : { line: waiting(t) ?? (Number.isNaN(total) ? '' : total ? `${total} ${total === 1 ? textOf(t, 'UNIT') ?? 'thing' : textOf(t, 'UNITS') ?? 'things'}` : hangs ? `${hangs} in calls` : 'Empty') }) };
     if (t[0] !== 'RECORD') return {};
     const by = textOf(t, 'BY');
     const title = titleOf(t);

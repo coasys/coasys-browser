@@ -305,8 +305,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .moving > .frame.bound > .rect { opacity: 1; background: var(--we-role-ground); transition: opacity 0.25s; }
 /* Its name is in the bar then: over what is in it, it would only be in the way. */
 .moving > .frame.bound > :is(.cap, .faces, .kids, .fold) { opacity: 0; transition: opacity 0.2s; }
-.short { position: sticky; bottom: 0; padding: 6px 14px; background: var(--surface, #222); color: var(--dim, #aaa); font-size: 13px; text-align: center; }
-.missing { padding: 12px; border: 1px dashed var(--we-role-danger-text, #d66); border-radius: 8px; color: var(--dim); font-size: 13px; }
+.short { position: sticky; bottom: 0; padding: 6px 14px; background: var(--surface); color: var(--dim); font-size: 13px; text-align: center; }
+.missing { padding: 12px; border: 1px dashed var(--we-role-danger-text); border-radius: 8px; color: var(--dim); font-size: 13px; }
 
 /* ---- the chrome: always at the same places, over every view ---- */
 .bar { position: fixed; left: 0; right: 0; top: 0; height: var(--bar); z-index: 30; background: var(--surface); border-bottom: 1px solid var(--line); contain: layout style; }

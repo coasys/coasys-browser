@@ -1,6 +1,7 @@
-# A talk at one place: its lines, newest at the bottom, and one line to write. The host shows it beside a
-# level when the CAN there offers an action that adds one text to it. A space whose shapes say which of
-# them are messages is taken at its word: those are the interfaces this view is FOR.
+# The chat of one place: its lines, newest at the bottom, and one line to write, for who may. The host shows it beside
+# a level whose lines can hang on it, and gives it who said what and when. It writes the line too: the first one of a
+# place may need something put in before, and no view may do that. A space whose shapes say which of them are messages is
+# taken at its word: those are the interfaces this view is FOR.
 VIEW
   FORMAT 1
   NAME "Chat"
@@ -12,6 +13,10 @@ VIEW
       PROP ( NAME gap, VALUE "300" )
       PROP ( NAME px, VALUE "300" )
       PROP ( NAME pb, VALUE "300" )
+      we:Column
+        PROP ( NAME data-of, VALUE true )
+        we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <chat/about> )
+        we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT <chat/place> )
       IF
         TEST ( EXPR "count(chat.kinds) > 1" )
         THEN
@@ -47,6 +52,7 @@ VIEW
             PROP ( NAME r, VALUE "surface" )
             PROP ( NAME bg, EXPR "line.mine ? 'accent-soft' : 'surface-raised'" )
             PROP ( NAME flexShrink, VALUE "0" )
+            PROP ( NAME data-line, VALUE <line/id> )
             we:Row
               PROP ( NAME gap, VALUE "200" )
               PROP ( NAME ay, VALUE "center" )
@@ -60,11 +66,21 @@ VIEW
                 we:avatar ( PROP ( NAME hash, VALUE <line/did> ), PROP ( NAME image, VALUE <line/picture> ), PROP ( NAME size, VALUE "xs" ), PROP ( NAME shape, VALUE "circle" ) )
                 we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "accent-text" ), TEXT <line/by> )
               we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-faint" ), TEXT <line/at> )
+            IF
+              TEST ( EXPR "line.re" )
+              THEN
+                we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-re, VALUE true ), TEXT ( EXPR "`↩ ${line.re}`" ) )
             we:text ( PROP ( NAME styles, OBJECT ( ENTRY ( NAME overflow-wrap, VALUE "anywhere" ), ENTRY ( NAME white-space, VALUE "pre-wrap" ) ) ), TEXT <line/text> )
         IF
           TEST ( EXPR "chat.more" )
           THEN
-            we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-more, VALUE true ), TEXT <chat/more> )
+            we:button
+              PROP ( NAME size, VALUE "sm" )
+              PROP ( NAME variant, VALUE "bare" )
+              PROP ( NAME data-more, VALUE true )
+              ON ( EVENT click )
+                DO ( CALL ( PROFILE chat, NAME earlier ) )
+              TEXT <chat/more>
         IF
           TEST ( EXPR "count(chat.lines) == 0" )
           THEN
@@ -77,42 +93,34 @@ VIEW
         TEST ( EXPR "chat.last" )
         THEN
           we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "danger-text" ), PROP ( NAME data-refused, VALUE true ), TEXT <chat/last> )
-      # The answer can come when somebody is at another place: these are the place and the text it was sent from.
-      ONE
-        ITEMS <chat>
-        AS here
-        we:Row
-          PROP ( NAME gap, VALUE "200" )
-          PROP ( NAME ay, VALUE "center" )
-          we:input
-            PROP ( NAME styles, OBJECT ( ENTRY ( NAME flex, VALUE "1" ) ) )
-            PROP ( NAME placeholder, VALUE <chat/hint> )
-            PROP ( NAME name, VALUE "line" )
-            PROP ( NAME autocomplete, VALUE "off" )
-            PROP ( NAME value, VALUE <chat/draft> )
-            ON ( EVENT input )
-              DO ( CALL ( PROFILE chat, NAME type, ARGS ( ARG <event/detail> ) ) )
-            ON ( EVENT keydown )
-              DO
-                IF
-                  TEST ( EXPR "event.detail.key == 'Enter' && !event.detail.isComposing && trim(chat.draft) != ''" )
-                  THEN
-                    CALL ( PROFILE chat, NAME sending )
-                    SEND
-                      OP act
-                      ARGS ( ARG <chat/at>, ARG <chat/action>, ARG <chat/values> )
-                      THEN ( CALL ( PROFILE chat, NAME sent, ARGS ( ARG <here/key>, ARG <here/draft> ) ) )
-                      ELSE ( CALL ( PROFILE chat, NAME refused, ARGS ( ARG <here/key>, ARG <here/draft>, ARG <result/message> ) ) )
-          we:button
-            PROP ( NAME label, VALUE "Send" )
-            PROP ( NAME square, VALUE true )
-            PROP ( NAME disabled, EXPR "trim(chat.draft) == ''" )
-            ON ( EVENT click )
-              DO
-                CALL ( PROFILE chat, NAME sending )
-                SEND
-                  OP act
-                  ARGS ( ARG <chat/at>, ARG <chat/action>, ARG <chat/values> )
-                  THEN ( CALL ( PROFILE chat, NAME sent, ARGS ( ARG <here/key>, ARG <here/draft> ) ) )
-                  ELSE ( CALL ( PROFILE chat, NAME refused, ARGS ( ARG <here/key>, ARG <here/draft>, ARG <result/message> ) ) )
-            we:icon ( PROP ( NAME name, VALUE "arrow-up" ) )
+      IF
+        TEST ( EXPR "chat.may" )
+        THEN
+          we:Row
+            PROP ( NAME gap, VALUE "200" )
+            PROP ( NAME ay, VALUE "center" )
+            PROP ( NAME data-write, VALUE true )
+            we:input
+              PROP ( NAME styles, OBJECT ( ENTRY ( NAME flex, VALUE "1" ) ) )
+              PROP ( NAME placeholder, VALUE <chat/hint> )
+              PROP ( NAME name, VALUE "line" )
+              PROP ( NAME autocomplete, VALUE "off" )
+              PROP ( NAME value, VALUE <chat/draft> )
+              ON ( EVENT input )
+                DO ( CALL ( PROFILE chat, NAME type, ARGS ( ARG <event/detail> ) ) )
+              ON ( EVENT keydown )
+                DO
+                  IF
+                    TEST ( EXPR "event.detail.key == 'Enter' && !event.detail.isComposing && trim(chat.draft) != ''" )
+                    THEN ( CALL ( PROFILE chat, NAME send ) )
+            we:button
+              PROP ( NAME label, VALUE "Send" )
+              PROP ( NAME square, VALUE true )
+              PROP ( NAME disabled, EXPR "trim(chat.draft) == ''" )
+              ON ( EVENT click )
+                DO ( CALL ( PROFILE chat, NAME send ) )
+              we:icon ( PROP ( NAME name, VALUE "arrow-up" ) )
+      IF
+        TEST ( EXPR "chat.only" )
+        THEN
+          we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-only, VALUE true ), TEXT <chat/only> )

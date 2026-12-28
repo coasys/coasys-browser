@@ -47,7 +47,7 @@ export interface PropertyShape {
   unit?: string;
 }
 /** `uri` is the shape's own address, `parents` those of the shapes it says it is one of. */
-export interface Shape { name: string; cls: string; uri?: string; hint?: string; label?: string; colour?: number; icon?: string; /** It is for connecting two things: `CONNECTS ( FROM, TO, WORDS )`, by the names of its fields. */ connects?: Tree; /** How they stand on a level, as a tree. */ arrange?: Tree; /** There is one of it, and not a list. */ one?: boolean; section?: string; parents: string[]; abstract: boolean; properties: PropertyShape[] }
+export interface Shape { name: string; cls: string; uri?: string; hint?: string; label?: string; colour?: number; icon?: string; /** It is for connecting two things: `CONNECTS ( FROM, TO, WORDS )`, by the names of its fields. */ connects?: Tree; /** How they stand on a level, as a tree. */ arrange?: Tree; /** There is one of it, and not a list. */ one?: boolean; section?: string; parents: string[]; /** Those of `parents` it does not say itself: they are said for it. */ assumed?: string[]; abstract: boolean; properties: PropertyShape[] }
 /** How a record of some shapes goes from state to state. `needs`: so many people have to say so. */
 export interface Flow { name: string; of: string[]; hint?: string; states: { name: string; hint?: string }[]; steps: Step[] }
 export interface Step { name: string; from: string; to: string; needs: number; hint?: string }
@@ -106,7 +106,7 @@ export class Offers {
       }
       this.ties.set(on, ties);
     }
-    this.known = [...new Set([...shapes.values()].flatMap((s) => s.parents))];
+    this.known = [...new Set([...shapes.values()].flatMap((s) => s.parents.filter((p) => !s.assumed?.includes(p))))];
   }
   /** How a call can go through this space: `signals` between people, `relay` by the executor. */
   carries: string[] = [];

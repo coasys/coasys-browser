@@ -169,9 +169,17 @@ When the line breaks in between, the answer is `UNKNOWN`. The same record of a s
 
 ## Talking and calling
 
-The panel beside the plane (`side.ts`, `talk.ts`, `trees/chat.tree`) is there when the CAN has an action that adds one text tied to
-this node. When a shape of the space says it is one of the interfaces `chat.tree` is `FOR`, only those count. `?why=1` says why
-there is a chat here, or why not.
+Every shared place has a chat (`side.ts`, `talk.ts`, `trees/chat.tree`), with what the space already has for messages:
+
+- **At the space:** what its shapes offer as one text tied to it. When a shape says it is one of the interfaces `chat.tree` is
+  `FOR`, only those count. In a space of We it is We's own talk (`ad4m/we.ts`): typed texts in the collection its record names as `root`.
+- **At a thing:** a text that hangs on that thing; in a space of We a comment (a `reply` in its `responses`). A thing nothing can
+  hang on has no chat. A line written at a thing never goes to the whole space.
+- **Where nothing can be a line,** the first message puts We's two kinds in (`begin-talk`, of the kind `rules`: the browser's own panel asks
+  for it, and the engine refuses it to every view). Not before all of the space is here. Its collection has the same address at everybody.
+- **Who may only read** gets what others wrote (`SHOWS` in the tree, beside `CAN`) and no field.
+
+`?why=1` says why there is a chat here, or why not.
 
 A call (`call.ts`, `trees/call.tree`) needs a shape with the interface `call.tree` is `FOR`, and a space that can carry it: by
 signals, or by the executor when everybody is at it. The call is a record. The media is the client's own session (`media.ts`).
@@ -451,6 +459,8 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/check-bare.mjs                      # a joined space whose kinds the node holds back
     AD4M_WORLD=… node scripts/check-calls.mjs                     # calls in it, and by the relay
     AD4M_WORLD=… node scripts/check-ways.mjs                      # through the node, directly, and the switch between
+    AD4M_WORLD=… node scripts/world-talk.mjs                      # a space as We makes it, and one with nothing in it: new for each run
+    AD4M_WORLD=… node scripts/check-talk.mjs                      # the chat of every shared place
     AD4M_WORLD=… VOICES=… node scripts/check-transcript.mjs       # needs a speech model at both nodes, and two spoken wav files
     AD4M_WORLD=… VOICES=… node scripts/check-found.mjs            # needs a language model too, and a new world-coasys each time
     SETTINGS=1 … node scripts/check-relay.mjs                     # a relay for calls, over a throwaway one: see its head

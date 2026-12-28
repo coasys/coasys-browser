@@ -82,6 +82,8 @@ export class Executor {
       },
       spaceName: async () => (this.nameAsks++, this.named),
       spaceLook: async () => this.looks,
+      links: async () => [],
+      kinds: async () => ({ all: 0, unchecked: 0 }),
       flows: async () => this.flows,
       flowStates: async () => ({}),
       file: async (at) => { const f = this.files.get(at); if (f === undefined) throw new Error('no such file'); return f; },

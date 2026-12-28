@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Went } from '../src/can';
 import { coded, Levels, PAGE, split } from '../src/levels';
+import { MemorySpace } from '../src/memory';
 import { recordOf } from '../src/record';
 import { node as n, part, type Tree } from '../src/tree';
+import { tree } from './text';
 
 const action = (name: string, kind: string, ...params: Tree[]) => n('ACTION', null, n('NAME', name), n('KIND', kind), n('LABEL', `Do ${name}`), n('PARAMS', null, ...params));
 const param = (name: string, ...more: Tree[]) => n('PARAM', null, n('NAME', name), n('TYPE', 'string'), n('LABEL', name), ...more);
@@ -120,4 +122,83 @@ test('a record as its view gets it', () => {
   const r = recordOf(trees['one|x|y/1'], 'x|y/1', () => ({ values: { title: 'typed' }, busy: true }), (a) => (a === 'mira' ? n('RECORD', a, n('name', 'Mira')) : null)) as { fields: { name: string; value: string }[]; actions: { busy: boolean; params: { value: string }[] }[] };
   assert.deepEqual(r.fields, [{ name: 'title', value: 'The roof' }, { name: 'owner', value: 'Mira' }, { name: 'people', value: 'lev' }]);
   assert.deepEqual([r.actions[0].busy, r.actions[0].params[0].value], [true, 'typed']);
+});
+
+test('a group is counted by the words its source has for it, and in things when it has none', () => {
+  const { levels, trees } = world();
+  const head = (name: string, count: number, ...more: Tree[]) => n('GROUP', null, n('NAME', name), n('OF', name), n('COUNT', count), ...more);
+  const words = [n('UNIT', 'person'), n('UNITS', 'people')];
+  trees['one|'] = n('PERSPECTIVE', 'one', n('NAME', 'Alone'), head('one', 1, ...words), head('five', 5, ...words), head('Topic', 40));
+  trees['one|one'] = head('one', 1, ...words);
+  trees['one|five'] = head('five', 5, ...words);
+  levels.connect(['one'], [], '');
+  levels.arrived(['one|']);
+  assert.deepEqual(['one|one', 'one|five', 'one|Topic'].map((id) => levels.label(id).line), ['1 person', '5 people', '40 things']);
+});
+
+/** A space on the one map: so many of each kind, and for some of them no answer but a reason. */
+function mapOf(kinds: Record<string, { n?: number; no?: string; from?: number }>) {
+  const group = (k: string) => n('GROUP', k, n('NAME', k), n('OF', k), n('COUNT', kinds[k]!.n ?? 0));
+  const levels = new Levels({
+    open: (source, address, ask) => {
+      if (source !== 's') return null;
+      if (!address) return n('NEIGHBOURHOOD', 's', n('NAME', 'Beds'), n('ADDRESS', 'neighbourhood://s'), ...Object.keys(kinds).map(group));
+      const it = kinds[address];
+      if (!it) return null;
+      const from = Number((ask && part(ask, 'FROM')?.[1]) ?? 0);
+      const limit = Number((ask && part(ask, 'LIMIT')?.[1]) ?? 18);
+      const refused = it.no !== undefined && from >= (it.from ?? 0);
+      const rows = refused ? [] : Array.from({ length: Math.max(0, Math.min(limit, (it.n ?? 0) - from)) }, (_, i) => n('RECORD', `${address}-${from + i}`, n('OF', address), n('title', `The ${from + i}`)));
+      const g = group(address);
+      g[3].push(...(refused ? [n('REFUSAL', null, n('KIND', 'not-allowed'), n('WHAT', it.no!))] : []), ...rows);
+      return g;
+    },
+    send: () => n('RECEIPT', 'new'), answerTo: () => Promise.resolve(undefined), watch: () => () => {},
+  }, { start: [{ id: 's|', name: 'Beds', note: 'test' }], sources: ['s'], copies: 0, forSpaces: [], fits: () => undefined, asks: () => [], one: true });
+  levels.arrived(['home', 's|']);
+  return levels.map('s|')!;
+}
+
+test('a kind that is not given is said on the map, and is not the same as one with nothing in it', () => {
+  const m = mapOf({ Plant: { n: 3 }, Stone: { n: 4, no: 'You may not read these' }, Bird: { n: 0 } });
+  assert.equal(m.things.filter((x) => /The/.test(x.name)).length, 3);
+  assert.deepEqual(m.missing, ['No “Stone” is here: You may not read these']);
+  assert.deepEqual(mapOf({ Plant: { n: 3 } }).missing, []);
+  // The first pages came, and then no more.
+  assert.deepEqual(mapOf({ Plant: { n: 2500, no: 'The line broke', from: 2000 } }).missing, ['Not every “Plant” is here: The line broke']);
+});
+
+test('what is too much for the map is said, with how much of it is there', () => {
+  assert.deepEqual(mapOf({ Plant: { n: 20500 } }).missing, ['Only the first 20,000 of 20,500 “Plant” are here']);
+  assert.deepEqual(mapOf({ Plant: { n: 20000 } }).missing, []);
+});
+
+test('of too many lines between things it is said how many are there', () => {
+  const space = new MemorySpace(tree(`NEIGHBOURHOOD s
+  NAME "Beds"
+  ADDRESS "neighbourhood://s"
+  DNA
+    SHAPE
+      NAME Plant
+      PROPERTY ( NAME title, TYPE string )
+    SHAPE
+      NAME Thread
+      LABEL "thread"
+      CONNECTS ( FROM source, TO target, WORDS label )
+      RELATION ( NAME source, REQUIRED )
+      RELATION ( NAME target, REQUIRED )
+      PROPERTY ( NAME label, TYPE string )
+  GROUP
+    OF Plant
+    RECORD a ( title "Fern" )
+    RECORD b ( title "Basil" )
+  GROUP
+    OF Thread
+${Array.from({ length: 1200 }, (_, i) => `    RECORD t${i} ( source <a>, target <b>, label "by" )`).join('\n')}
+`));
+  const levels = new Levels({ open: (source, address, ask) => (source === 's' ? space.open(address, ask) : null), send: () => n('RECEIPT', 'new'), answerTo: () => Promise.resolve(undefined), watch: () => () => {} }, { start: [{ id: 's|', name: 'Beds', note: 'test' }], sources: ['s'], copies: 0, forSpaces: [], fits: () => undefined, asks: () => [], one: true });
+  levels.arrived(['home', 's|']);
+  const m = levels.map('s|')!;
+  assert.equal(m.named.length, 1000);
+  assert.deepEqual(m.missing, ['Only the first 1,000 of 1,200 lines of “thread” are here']);
 });

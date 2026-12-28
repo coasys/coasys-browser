@@ -1,13 +1,13 @@
 /** What is drawn in a circle that shows a view: the view over its source, with what the host lends it. */
-import { applyThemeVars } from '@we/schema-shared';
-
-import { engine, mountView, open, page, textOf, watch } from './engine';
+import { display } from './display';
+import { addView, engine, mountView, open, page, textOf, watch } from './engine';
 import { coded, type Levels, PAGE, split } from './levels';
 import { clip, whoIs } from './names';
 import type { Content } from './plane';
 import { recordOf, thingOf } from './record';
 import { HELD, PRESENCE, SOURCES, START } from './scenario';
 import { Sheet, type SheetHost } from './sheet';
+import { takeOff, wear } from './theme';
 import { file } from './trees';
 
 /**
@@ -60,20 +60,60 @@ export function mountCard(source: string, address: string, view: string, el: HTM
 /** How a list of a level is drawn: set by who has the hands for it. */
 export const lists: { mount(id: string, el: HTMLElement): Content } = { mount: () => ({ setLive: () => {}, dispose: () => {} }) };
 
-export function mount(levels: Levels, themes: Map<string, unknown>, id: string, el: HTMLElement, broke: (why: string) => void = () => {}): Content {
-  const { source, address, from, word } = split(id);
-  const mode = levels.modeOf(id);
-  if (mode === 'list') return lists.mount(id, el);
+let dnaAdded = false;
+/** SEAM(map-m5): the empty word of a place is the social DNA map. Any other word stays the sentences. */
+function ensureDna(): void {
+  if (dnaAdded) return;
+  dnaAdded = true;
+  addView('dna', file('dna'), true);
+}
+
+/** The theme a level brings with it: the one of the template it is shown by, where a template may bring one. On a map a view is at its place, whatever the level shows: `mode`. */
+function themeOf(levels: Levels, id: string, mode = levels.modeOf(id)): string | undefined {
+  const { source, address } = split(id);
+  if (!display.useTemplateTheme() || mode !== 'view') return undefined;
   const space = !SOURCES.includes(source);
+  return START.find((s) => s.theme && (space ? !address && s.view === levels.viewOf(id) : s.id.startsWith(`${source}|`)))?.theme;
+}
+
+/**
+ * A space's theme may cover the whole window, never the document: the browser's own questions (the door, the asks, the
+ * dialogs) live outside `#app` and keep the person's theme, and the boxes `hands` draws inside have it on themselves
+ * (`Hands.chrome`). Which one is on is only a matter of where one is, the deepest level that brings one: what is drawn
+ * small beside it brings its own to itself and to nothing else. `open`: on a map, the place one is in when its view is open
+ * over all of it. Then one is in that view; a map without it is the browser's own.
+ */
+export function coverWindow(levels: Levels, themes: (id: string) => unknown, path: string[], open?: string): void {
+  const app = document.getElementById('app')!;
+  let theme: string | undefined;
+  if (display.themeScopeGlobal()) for (const id of path) theme = themeOf(levels, id, id === open ? 'view' : levels.modeOf(id)) ?? theme;
+  if (app.dataset.themed === theme) return;
+  if (theme) wear(app, theme, themes);
+  else takeOff(app);
+}
+
+export function mount(levels: Levels, themes: Map<string, unknown>, id: string, el: HTMLElement, broke: (why: string) => void = () => {}, mode = levels.modeOf(id)): Content {
+  const { source, address, from, word } = split(id);
+  if (mode === 'list') return lists.mount(id, el);
   if (mode === 'view' && levels.viewOf(id) === 'sheet') {
     const s = new Sheet(levels, sheets, address ? [source] : [...new Set([source, ...MACHINES])], el);
     const stops = [...new Set([source, ...MACHINES])].map((x) => watch(x, () => s.look()));
     return { setLive: (on) => s.setLive(on), dispose: () => (stops.forEach((f) => f()), s.dispose()) };
   }
-  const theme = START.find((s) => s.theme && (space ? mode === 'view' && !address && s.view === levels.viewOf(id) : s.id.startsWith(`${source}|`)))?.theme;
-  // A template that is only here to be looked at has its own look. Everything else is in the browser's.
-  if (theme && mode === 'view') applyThemeVars(el, themes.get(theme) as never, { crossFade: false });
+  // A template has its own look on what it draws, where it may bring one: the Space themes choices of Appearance.
+  // Everything else is in the browser's.
+  const theme = themeOf(levels, id, mode);
+  if (theme) wear(el, theme, (t) => themes.get(t));
+  // The box of a view on a map is used again: what was in it before may have brought one.
+  else if (el.dataset.themed) takeOff(el);
   if (word !== undefined) {
+    // The map is that of a whole place. What a thing is, or a kind, stands in sentences.
+    if (word === '' && !address) {
+      ensureDna();
+      const m = mountView(el, 'dna', source, '', '', {}, broke);
+      m.session.flush();
+      return { setLive: m.setLive, dispose: m.dispose };
+    }
     const m = mountView(el, 'describe', source, '', '', { 'place.word': (to: string) => (to.startsWith('!') ? levels.onDeed?.(source, to.slice(1)) : levels.onWord?.(levels.wordOf(`${source}|${coded(address)}`, to)!)) });
     const show = () => {
       const p = levels.page(id);

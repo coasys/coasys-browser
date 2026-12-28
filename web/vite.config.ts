@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'vite';
 import solid from 'vite-plugin-solid';
+import { APP } from './src/brand';
 
 /**
  * Leaves out one rule of We's Canvas component: `[data-we-artboard] > [style*='display: contents'] > *`.
@@ -62,8 +63,11 @@ const policy = /Content-Security-Policy" content="([^"]*)"/.exec(readFileSync(pa
 
 const we = path.resolve(import.meta.dirname, '../.we/packages');
 
+/** The page's title, from where its name stands. */
+const named = { name: 'named', transformIndexHtml: (html: string) => html.replace('%APP%', APP) };
+
 export default defineConfig({
-  plugins: [icons, connectClient, leaveOutArtboardRule, speechFile, solid()],
+  plugins: [named, icons, connectClient, leaveOutArtboardRule, speechFile, solid()],
   resolve: {
     // One solid-js: the linked We packages would otherwise bring their own copy and lose reactivity.
     dedupe: ['solid-js', '@we/primitives', '@we/components', '@we/design-utils'],

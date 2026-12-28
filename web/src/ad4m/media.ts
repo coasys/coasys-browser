@@ -3,8 +3,11 @@
  * uses the client, over a line of its own that is open during a call and sends only what a call needs.
  * Nothing of it is content of a space.
  */
+import { withOwn } from '../ice';
 import type { MediaSession, Says } from '../call';
+import { renewed } from './connectClient';
 import { client } from './reader';
+import { type Signal, Unlisted } from './unlisted';
 
 const CALLS = new Set([
   'ping', 'request.cancel', 'events.watch', 'runtime.info', 'agent.status', 'agent.get', 'perspective.all',
@@ -19,12 +22,27 @@ const SAYS = 'coasys-browser/media';
 /** `relay`: everybody is at this executor, so it can pass the media on. Otherwise from person to person, by signals. */
 export async function joinMedia(at: { url: string; token: string }, uuid: string, address: string, room: string, relay: boolean, own: MediaStream): Promise<MediaSession> {
   const ad4m = client(at.url, at.token, CALLS);
+  // A session of an hour that goes on: the node closes a line whose token ended.
+  const renew = (token: string) => ad4m.setToken(token);
+  const close = () => (renewed.delete(renew), ad4m.close());
+  renewed.add(renew);
   try {
     const space = (await ad4m.perspective.all()).find((p) => p.uuid === uuid);
     if (!space) throw new Error('this space is gone');
     const near = space.getNeighbourhoodProxy();
-    const sfuConfig = await near.sfuConfig(address).catch(() => undefined);
+    const sfuConfig = withOwn(await near.sfuConfig(address).catch(() => undefined));
+    let mesh = new Map<string, string>();
+    if (!relay) {
+      const { did } = await ad4m.agent.status();
+      const unlisted = new Unlisted(room, () => did ?? '');
+      near.addSignalHandler((signal) => unlisted.hear(signal as Signal));
+      const listed = near.onlineAgents.bind(near);
+      const up = (peer: string) => mesh.get(peer) === 'connected';
+      // A list the node can not give, as when its network is slow, is no reason to miss who speaks.
+      near.onlineAgents = () => listed().then((l) => unlisted.add(l, up), (e) => { const known = unlisted.add([] as Awaited<ReturnType<typeof listed>>, up); if (known.length) return known; throw e; });
+    }
     const session = await near.createSession(room, { neighbourhoodUrl: address, topology: relay ? 'sfu' : 'mesh', ...(sfuConfig ? { sfuConfig } : {}) });
+    session.on('peer-state', () => (mesh = session.peerStates()));
     const seen = new Set<() => void>();
     for (const e of ['participant-joined', 'participant-left', 'participant-updated', 'stream-added', 'stream-removed', 'peer-state', 'ended'] as const) session.on(e, () => seen.forEach((f) => f()));
     const tell = () => seen.forEach((f) => f());
@@ -41,8 +59,11 @@ export async function joinMedia(at: { url: string; token: string }, uuid: string
         tell();
       } catch { /* not from this browser */ }
     });
-    // Who comes later has heard nothing. The first one gets lost while the line to them is made.
-    session.on('participant-joined', () => (say(), setTimeout(say, 2000)));
+    // Who comes later has heard nothing. The first ones get lost while the line to them is made, and from person to person they
+    // listen only once they have seen me on the list, which they read every three seconds.
+    const again = () => { for (const ms of [0, 2000, 5000]) setTimeout(say, ms); };
+    session.on('participant-joined', again);
+    session.on('peer-state', (_: string, state: string) => state === 'connected' && again());
     // This call goes on in another window, or it could not be kept up.
     let over = '';
     session.on('ended', (e: { reason?: string }) => {
@@ -59,6 +80,7 @@ export async function joinMedia(at: { url: string; token: string }, uuid: string
         const lines = session.peerStates();
         return session.participants.map((p) => ({ id: p.participantId, who: p.agentDid, stream: p.stream, says: says.get(p.participantId), up: relay || lines.get(p.participantId) === 'connected' }));
       },
+      unheard: () => (relay ? session.participants.filter((p) => { const now = says.get(p.participantId); return (!now || !now.muted || now.camera || now.screen) && !p.stream.getTracks().some((t) => t.readyState === 'live' && !t.muted); }).map((p) => p.agentDid) : []),
       send: async (kind, track) => {
         failed = undefined;
         await session.replaceTrack(kind, track);
@@ -70,11 +92,11 @@ export async function joinMedia(at: { url: string; token: string }, uuid: string
       changed: (f) => void seen.add(f),
       leave: async () => {
         await session.destroy().catch(() => {});
-        ad4m.close();
+        close();
       },
     };
   } catch (e) {
-    ad4m.close();
+    close();
     throw e;
   }
 }

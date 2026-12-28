@@ -1,0 +1,1006 @@
+/**
+ * Draws a level that is a map (`map.ts`): the points, orbs and lines on one canvas under the page, in what the camera of the plane sees.
+ * A few hundred things as pieces of the page can be moved smoothly, thousands can not; a canvas draws them all in a few ms. Those one is
+ * near to are pieces of the page: they can be read, pressed and reached by whoever does not see the canvas. They stand in pixels of
+ * the window and not in the plane, which is drawn hundreds of times bigger here, so that their letters are as sharp as ever.
+ *
+ * Going in: the circle round a thing and all that hangs on it grows until it is the window, what is outside goes past, and each of those
+ * inside goes from its place in the whole to the one it has in there. Where it is goes by the camera alone, so there is no cut when one
+ * arrives. In a thing with nothing on it the level that is in it comes, the same as from any other arrangement.
+ */
+import { icon } from './icon';
+import { split, type Door, type Drawing, type Levels } from './levels';
+import { tintOf } from './look';
+import { BANDS, DONE, HELD, NONE, NOT, ROOM, WAY, YES } from './map';
+import { MapWho, thingId } from './mapwho';
+import { offerAt, PlaceViews, type Asks, type Mounted, type Offer } from './mapviews';
+import { el } from './panel';
+import type { Plane } from './plane';
+import { Tilt } from './tilt'; // SEAM(map-m1)
+import { cutLine, roomFor } from './who';
+
+const TAU = Math.PI * 2;
+/** From so many pixels between two of them a point is a card, and an orb of this radius has its words in it. */
+const CARD = 96;
+const ORB = 42;
+/** So many are pieces of the page at once. */
+const NEAR = 48;
+const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+const soft = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** The ring of what hangs below begins with what is done. */
+const ROUND = [DONE, WAY, YES, HELD, NOT, NONE];
+/** The bar, and what may lie under it at the upper edge. */
+const TOP = 64;
+const HEAD = '.sift, .whohere, .map-legend, .hello, .saybar';
+/** So many ways out are named at the edge. */
+const DOORS = 6;
+interface Colours { bands: string[]; /** On the way, from the beginning to the end. */ ramp: string[]; tints: Map<string, string>; text: string; dim: string; line: string; ground: string; flow: string; font: string }
+
+export class MapView {
+  private canvas = document.createElement('canvas');
+  private ctx = this.canvas.getContext('2d')!;
+  private near = el('div', 'map-near');
+  private tip = el('div', 'map-tip');
+  /** What moves by the keys is said here. */
+  private told = el('div', 'map-told');
+  private cards = new Map<number, HTMLElement>();
+  private w = 0;
+  private h = 0;
+  private colours?: Colours;
+  private level?: { path: string[]; map: Drawing };
+  private hover = -1;
+  private due = 0;
+  /** Of each thing on the screen: where, how big, the circle round all that hangs on it, and how much of it is still there. */
+  private sx = new Float64Array(0);
+  private sy = new Float64Array(0);
+  private sr = new Float64Array(0);
+  private ex = new Float64Array(0);
+  private ey = new Float64Array(0);
+  private er = new Float64Array(0);
+  private al = new Float32Array(0);
+  private key_ = el('div', 'map-legend');
+  private doors = el('div', 'map-doors');
+  /** The flow whose own words are said, by its number; and which things a word is pointed at for. */
+  private words_?: number;
+  private lit?: (i: number, m: Drawing) => boolean;
+  /** What lies over the canvas, and hides what is under it. */
+  private covers: DOMRect[] = [];
+  private legendOf = '';
+  private doorsOf = '';
+  /** How long the last pictures took to draw, for who measures it. */
+  readonly took: number[] = [];
+  /** SEAM(map-m1): the ground that tips. */
+  private tilt: Tilt;
+  /** SEAM(map-m4): faces where people look, and back and forward on a phone. */
+  private people: MapWho;
+  /** SEAM(map-m3): the views that sit at a place. */
+  private places: PlaceViews;
+  /** Down to here something lies over the upper edge, in the middle: there no switch can be pressed. */
+  private head = TOP;
+  /** One whose view did not work here. */
+  private failed?: { at: string; id: string };
+
+  constructor(private host: HTMLElement, private plane: Plane, private world: Levels, private choose: (id?: string) => void, /** One jumps from here to somewhere else on the same map. */ private leaves: () => void = () => {}) {
+    this.canvas.className = 'map';
+    this.canvas.setAttribute('aria-hidden', 'true');
+    host.prepend(this.canvas);
+    host.append(this.near, this.doors, this.key_, this.tip, this.told);
+    // SEAM(map-m1): the tilt of the ground, kept while the map is open.
+    this.tilt = new Tilt(host, plane, world, () => this.soon());
+    plane.tipped = this.tilt;
+    // SEAM(map-m3): a view sits at the place of a thing. The one of the place one is in is at the upper edge.
+    this.places = new PlaceViews(host, (id) => offerAt(this.world as unknown as Asks, id), (offer, el, broke) => this.mountAt(offer, el, broke), () => this.soon());
+    plane.holds = () => this.places.open;
+    this.key_.hidden = this.doors.hidden = true;
+    this.told.setAttribute('role', 'status');
+    this.near.setAttribute('role', 'group');
+    this.near.tabIndex = 0;
+    this.tip.hidden = this.near.hidden = true;
+    // SEAM(map-m4)
+    this.people = new MapWho(host, plane, world, (address) => this.spot(address), () => this.tilt.around());
+    new ResizeObserver(() => { this.size(); this.draw(); }).observe(host);
+    this.size();
+    plane.listeners.camera.add(() => this.draw());
+    plane.listeners.drawn.add(() => this.soon());
+    plane.listeners.path.add(() => { this.words_ = this.lit = undefined; if (this.on) this.world.board(this.plane.current).heard.add(this.again); this.draw(); });
+    plane.listeners.bound.add(() => { this.tip.hidden = true; });
+    plane.listeners.moving.add((on) => { if (!on) this.soon(); });
+    host.addEventListener('pointermove', this.move);
+    host.addEventListener('pointerleave', () => { this.hover = -1; this.tip.hidden = true; });
+    addEventListener('keydown', this.key);
+    const fresh = () => { this.colours = undefined; this.places.recolour(); this.soon(); };
+    new MutationObserver(fresh).observe(document.documentElement, { attributes: true });
+    // A space may theme the window: that stands on the page and not on the document.
+    new MutationObserver(fresh).observe(document.getElementById('app')!, { attributes: true, attributeFilter: ['style', 'data-themed'] });
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', fresh);
+    void document.fonts?.ready.then(fresh);
+  }
+  private again = (): void => this.soon();
+  /** The place one is in, when its view is open over the map; and that it was opened or closed. */
+  get opened(): string | undefined {
+    return this.places.opened;
+  }
+  onOpen?: () => void;
+  private had?: string;
+  private heed(): void {
+    if (this.opened === this.had) return;
+    this.had = this.opened;
+    this.onOpen?.();
+  }
+  /** Something else is chosen, or filtered: once, with the next picture. */
+  soon(): void {
+    this.due ||= requestAnimationFrame(() => { this.due = 0; this.draw(); });
+  }
+  /** Whether the level one is at is a map. */
+  get on(): boolean {
+    return Boolean(this.world.map(this.plane.current));
+  }
+  /** What is drawn at a point of the window, for a press; with `near`, or so many pixels beside it. */
+  idAt(x: number, y: number, near = 0): string | undefined {
+    if (!this.on || this.plane.moving) return undefined;
+    let i = this.pick(x, y);
+    if (i < 0 && near) i = this.beside(x, y, near);
+    return i < 0 ? undefined : this.level!.map.things[i]!.id;
+  }
+
+  private size(): void {
+    const { clientWidth: w, clientHeight: h } = this.host;
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    [this.w, this.h] = [w, h];
+    [this.canvas.width, this.canvas.height] = [w * dpr, h * dpr];
+  }
+  /** The colours are those of the theme: a canvas has to be told. */
+  private look(): Colours {
+    if (this.colours) return this.colours;
+    const probe = el('i');
+    this.host.append(probe);
+    const of = (value: string, tint?: string) => { if (tint) probe.dataset.tint = tint; probe.style.color = value; return getComputedStyle(probe).color; };
+    const tints = new Map(['moss', 'gold', 'clay', 'water', 'lilac', 'rose'].map((t) => [t, of('var(--h)', t)]));
+    delete probe.dataset.tint;
+    const ground = of('var(--we-role-ground)');
+    const colours = {
+      tints, ground, text: of('var(--we-role-text)'), dim: of('var(--dim)'), line: of('var(--we-role-text-faint)'), flow: of('var(--we-role-place-lilac)'), font: getComputedStyle(this.host).fontFamily,
+      bands: ['not', 'way', 'yes', 'held', 'done', 'none'].map((v) => of(`var(--map-${v})`)),
+      ramp: [0, 25, 50, 75, 100].map((v) => of(`color-mix(in oklab, var(--map-way-far) ${v}%, var(--map-way))`)),
+    };
+    probe.remove();
+    return (this.colours = colours);
+  }
+
+  /** The circle the plane has for a level, with its name, is not in the picture while the map is. */
+  private cover(on: boolean): void {
+    if (this.plane.el.classList.contains('mapped') !== on) this.plane.el.classList.toggle('mapped', on);
+  }
+
+  // ---- drawing ----
+
+  /** The map one is in, or goes to, or has just left: the deepest one on the way. While one goes from one into another it is the outer. */
+  private find(): { path: string[]; map: Drawing } | undefined {
+    const now = this.plane.currentPath;
+    const to = this.plane.bound;
+    const [short, long] = !to || to.length >= now.length ? [now, to ?? now] : [to, now];
+    if (long.length > short.length && long.slice(0, short.length).join('/') === short.join('/')) { const map = this.world.map(short.at(-1)!); if (map) return { path: short, map }; }
+    for (const path of [now, ...(to ? [to] : [])]) for (let n = path.length; n > 1; n--) {
+      const map = this.world.map(path[n - 1]!);
+      if (map) return { path: path.slice(0, n), map };
+    }
+    return undefined;
+  }
+  /** SEAM(map-m4): where a thing stands now, so a face can follow it without drawing the map. */
+  private spot(address: string): { x: number; y: number; r: number } | undefined {
+    const m = this.level?.map;
+    const i = m?.at.get(thingId(split(this.plane.current).source, address));
+    if (i === undefined || this.al[i]! < 0.2) return;
+    return { x: this.sx[i]!, y: this.sy[i]!, r: this.sr[i]! };
+  }
+  private room(n: number): void {
+    if (this.sx.length >= n) return;
+    for (const k of ['sx', 'sy', 'sr', 'ex', 'ey', 'er'] as const) this[k] = new Float64Array(n);
+    this.al = new Float32Array(n);
+  }
+  /** Of a thing its colour: by the words all flows share, or by those of one. */
+  private colourOf(m: Drawing, i: number, c: Colours): string {
+    const it = m.things[i]!;
+    if (this.words_ !== undefined && it.flow !== this.words_) return c.bands[NONE]!;
+    // In no flow: then of which kind it is, for there is nothing else to say.
+    if (it.band === NONE && this.words_ === undefined) return c.tints.get(tintOf(it.tint))!;
+    return it.band === WAY ? c.ramp[Math.round(it.value * 4)]! : c.bands[it.band]!;
+  }
+  /** What hangs below each, of the one flow whose words are said. */
+  private summed?: { map: Drawing; flow: number; sums: Int32Array };
+  private sumsOf(m: Drawing): Int32Array {
+    if (this.words_ === undefined) return m.sums;
+    if (this.summed?.map !== m || this.summed.flow !== this.words_) {
+      const B = BANDS.length;
+      const sums = new Int32Array(m.things.length * B);
+      m.things.forEach((x, i) => sums[i * B + (x.flow === this.words_ ? x.band : NONE)]!++);
+      for (let q = m.order.length - 1; q >= 0; q--) { const i = m.order[q]!; const p = m.by[i]!; if (p >= 0) for (let b = 0; b < B; b++) sums[p * B + b]! += sums[i * B + b]!; }
+      this.summed = { map: m, flow: this.words_, sums };
+    }
+    return this.summed!.sums;
+  }
+  private draw(): void {
+    const t0 = performance.now();
+    const { ctx } = this;
+    const it = this.find();
+    const here = Boolean(it && it.path.at(-1) === this.plane.current);
+    if (!it || (!here && !this.plane.between)) {
+      // The one who has just gone in sees the edge a moment longer, while the level comes.
+      if (this.level) this.canvas.classList.add('gone'), (this.level = undefined), this.clear();
+      // The map can be gone for a moment while it is read once more: what somebody writes in stays.
+      if (!this.places.stays(this.plane.current) || ['list', 'raw'].includes(this.world.modeOf(this.plane.current))) this.places.clear(); // SEAM(map-m3)
+      this.heed();
+      this.cover(false);
+      this.people.follow(false); // SEAM(map-m4)
+      return;
+    }
+    if (this.canvas.classList.contains('gone')) this.canvas.classList.remove('gone');
+    this.level = it;
+    const m = it.map;
+    // SEAM(map-m2): the round map and the tree trade places; a tree draws no line behind a card.
+    if (this.world.stepLay(m)) this.soon();
+    const fade = this.world.lineFade(it.path.at(-1)!);
+    // Before anything is written: what is asked for after that makes the page work out all of it again.
+    if (!this.plane.moving) {
+      this.covers = [...document.querySelectorAll('.rail, .map-legend, .map-tilt, .dock, .west, .tray .kinds, .sift, .map-place .switch')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0); // SEAM(map-m1)
+      const over = [...document.querySelectorAll(HEAD)].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0 && q.y < 160 && q.x < this.w / 2 + 110 && q.right > this.w / 2 - 110);
+      this.head = Math.max(TOP, ...over.map((q) => q.bottom));
+    }
+    const n = m.things.length;
+    this.room(n);
+    const [{ sx, sy, sr, ex, ey, er, al }, c] = [this, this.look()];
+    const at = this.plane.seen(it.path);
+    const S = this.plane.span * at.k;
+    const now = this.plane.currentPath;
+    const bound = this.plane.bound;
+    // On the way to it or away from it, as a level among others.
+    const whole = here && !(bound && bound.length < it.path.length) ? 1 : it.path.length > now.length || (bound && it.path.length > bound.length) ? (m.inside ? 1 : soft(0.35, 0.85, S / this.plane.span)) : 1;
+    // Which one is gone into, and how far; and what is in there, when that is a map.
+    const longer = now.length > it.path.length ? now : bound && bound.length > it.path.length ? bound : undefined;
+    const into = longer && longer.slice(0, it.path.length).join('/') === it.path.join('/') ? (m.at.get(longer[it.path.length]!) ?? -1) : -1;
+    const half = (this.world.short * this.world.field.px) / 2;
+    const edge = into >= 0 ? this.world.edgeOf(m, into) : undefined;
+    const ke = edge ? soft(0.4, 1, (edge[2] * S) / half) : 0;
+    const [ix, iy] = edge ? [at.x + edge[0] * S, at.y + edge[1] * S] : [0, 0];
+    const deep = into >= 0 ? longer!.slice(0, it.path.length + 1) : undefined;
+    const inner = deep && ke > 0 ? this.world.map(deep.at(-1)!) : undefined;
+    // What is around it comes into the picture on the way out, when the map is clearly smaller than it was, and then alone. How small it is
+    // by itself says nothing: beside a panel, or two, it rests at less than what is on the way out without one.
+    const leaves = here && bound !== undefined && bound.slice(0, it.path.length).join('/') !== it.path.join('/') && at.k <= Math.min(0.8, this.plane.rest * 0.83);
+    // From one map into another the card the plane has for a thing is not in the picture either.
+    this.cover((here && !leaves && ke === 0) || Boolean(deep && this.world.map(deep.at(-1)!)));
+    const away = 1 + 1.3 * ke;
+    for (let i = 0; i < n; i++) {
+      (sx[i] = at.x + m.x[i]! * S), (sy[i] = at.y + m.y[i]! * S), (sr[i] = m.r[i]! * S);
+      (ex[i] = at.x + m.cx[i]! * S), (ey[i] = at.y + m.cy[i]! * S), (er[i] = m.reach[i]! * S);
+      al[i] = whole;
+      if (ke > 0 && i !== into) {
+        (sx[i] = ix + (sx[i]! - ix) * away), (sy[i] = iy + (sy[i]! - iy) * away), (ex[i] = ix + (ex[i]! - ix) * away), (ey[i] = iy + (ey[i]! - iy) * away);
+        al[i] = whole * (1 - ke);
+      }
+    }
+    let onward: { m: Drawing; ox: number; oy: number; scale: number } | undefined;
+    if (inner) {
+      const to = this.plane.seen(deep!);
+      const T = this.plane.span * to.k;
+      onward = { m: inner, ox: to.x, oy: to.y, scale: T };
+      inner.things.forEach((x, k) => {
+        const i = m.at.get(x.id);
+        if (i === undefined) return;
+        // From where it is in the whole, and not from where the others are pushed to.
+        (sx[i] = mix(at.x + m.x[i]! * S, to.x + inner.x[k]! * T, ke)), (sy[i] = mix(at.y + m.y[i]! * S, to.y + inner.y[k]! * T, ke)), (sr[i] = mix(m.r[i]! * S, inner.r[k]! * T, ke));
+        (ex[i] = mix(at.x + m.cx[i]! * S, to.x + inner.cx[k]! * T, ke)), (ey[i] = mix(at.y + m.cy[i]! * S, to.y + inner.cy[k]! * T, ke)), (er[i] = mix(m.reach[i]! * S, inner.reach[k]! * T, ke));
+        al[i] = whole;
+      });
+    }
+    const out = this.world.siftedOut(it.path.at(-1)!);
+    if (out || this.lit) for (let i = 0; i < n; i++) if (out?.[i] || (this.lit && !this.lit(i, m))) al[i]! *= 0.13;
+    const dpr = this.canvas.width / Math.max(1, this.w);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, this.w, this.h);
+    const inside = (i: number, r: number) => sx[i]! + r > 0 && sx[i]! - r < this.w && sy[i]! + r > 0 && sy[i]! - r < this.h;
+    const middle = m.middle && { x: at.x + m.middle.x * S, y: at.y + m.middle.y * S, r: m.middle.r * S };
+    if (middle && ke > 0) (middle.x = ix + (middle.x - ix) * away), (middle.y = iy + (middle.y - iy) * away);
+    const sums = this.sumsOf(m);
+    const rest = here && ke === 0;
+    const chosen = this.plane.chosen === undefined ? undefined : m.at.get(this.plane.chosen);
+    // SEAM(map-m1): the ground under the things. A thing's screen x is left as it is.
+    this.tilt.lay(ctx, m, { w: this.w, h: this.h, ox: at.x, oy: at.y, scale: S, crossing: ke, ...(onward ? { next: onward } : {}), show: here && !this.plane.moving, sx, sy, ey, ...(middle ? { middle } : {}), colour: c.flow });
+    if (fade > 0.03) this.lines(m, middle, whole * (1 - ke) * fade, c); // SEAM(map-m2)
+    if (fade > 0.03) this.ties(m, rest ? [this.hover, chosen ?? -1] : [], c);
+    if (middle) this.middle(m, middle, sums, whole * (1 - ke), c);
+    // Points first, many of one colour at once; then the orbs over the lines that lead to them.
+    const by = new Map<string, number[]>();
+    const orbs: number[] = [];
+    for (let i = 0; i < n; i++) {
+      if (al[i]! < 0.02) continue;
+      if (m.below[i]) { orbs.push(i); continue; }
+      const point = Math.max(0.9, sr[i]!);
+      if (!inside(i, point) || (rest && this.cards.has(i) && this.cardly(m, i) === 1)) continue;
+      const a = al[i]! * (1 - (rest ? this.cardly(m, i) : 0));
+      const key = `${this.colourOf(m, i, c)}|${a.toFixed(2)}`;
+      const had = by.get(key);
+      if (had) had.push(i); else by.set(key, [i]);
+    }
+    for (const [key, list] of by) {
+      const [colour, a] = key.split('|') as [string, string];
+      ctx.beginPath();
+      for (const i of list) { const r = clamp(sr[i]!, 0.9, 34); ctx.moveTo(sx[i]! + r, sy[i]!), ctx.arc(sx[i]!, sy[i]!, r, 0, TAU); }
+      ctx.fillStyle = colour;
+      ctx.globalAlpha = Number(a);
+      ctx.fill();
+      // Nearer one sees of which kind it is.
+      for (const i of list) if (sr[i]! > 4.5) { ctx.beginPath(); ctx.arc(sx[i]!, sy[i]!, Math.min(34, sr[i]!) + 1.6, 0, TAU); ctx.strokeStyle = c.tints.get(tintOf(m.things[i]!.tint))!; ctx.lineWidth = 1.4; ctx.globalAlpha = Number(a) * soft(4.5, 9, sr[i]!); ctx.stroke(); }
+    }
+    // The one that one is in: its edge is that of the window.
+    const title = m.inside && ke === 0 ? m.tops[0]! : -1;
+    for (const i of orbs) if (inside(i, Math.max(er[i]!, sr[i]!) + 40) || i === into || i === title) this.orb(m, i, sums, c, i === into ? ke : i === title ? 1 : 0, middle, Boolean(inner) || i === title, at.k);
+    ctx.globalAlpha = 1;
+    for (const [i, colour, wide] of [[this.hover, c.text, 1.4], [chosen ?? -1, c.bands[DONE]!, 2.4]] as [number, string, number][]) if (i >= 0 && i < n && al[i]! > 0.4 && rest && !this.cards.has(i)) {
+      ctx.beginPath();
+      ctx.arc(sx[i]!, sy[i]!, Math.max(3, sr[i]!) + 5, 0, TAU);
+      ctx.strokeStyle = colour; ctx.lineWidth = wide; ctx.stroke();
+    }
+    this.names(m, orbs, middle, c, into, ke);
+    this.legend(m, here && !this.plane.moving);
+    this.ways(m, title, here && !this.plane.moving && ke === 0, c);
+    this.pieces(m, title, rest ? chosen : undefined, rest && whole === 1);
+    ctx.globalAlpha = 1;
+    this.people.follow(true); // SEAM(map-m4)
+    // SEAM(map-m3)
+    this.places.look({ key: m, n, moving: this.plane.moving, held: this.plane.current, frame: { w: this.w, h: this.h, top: this.head }, read: (i, s) => { const t = m.things[i]!; s.id = t.id; s.x = sx[i]!; s.y = sy[i]!; s.r = sr[i]!; s.cx = ex[i]!; s.cy = ey[i]!; s.reach = er[i]!; s.seen = al[i]!; } });
+    this.heed();
+    this.took.push(performance.now() - t0);
+    if (this.took.length > 600) this.took.shift();
+  }
+  private lines(m: Drawing, middle: { x: number; y: number } | undefined, a: number, c: Colours): void {
+    const { ctx, sx, sy, sr, al } = this;
+    ctx.strokeStyle = c.line;
+    ctx.lineWidth = 1.1;
+    // Those that stay and those that go are drawn apart: one goes while the others are there.
+    for (const all of [true, false]) {
+      ctx.beginPath();
+      let seen = a;
+      for (let i = 0; i < m.things.length; i++) {
+        const p = m.by[i]!;
+        // A point stands close to its own: a line to each would only make it grey. Near by one sees them.
+        if ((!m.below[i] && sr[i]! < 11) || (p < 0 && !middle)) continue;
+        const less = Math.min(al[i]!, p < 0 ? a : al[p]!);
+        if (less < 0.03 || less > 0.985 !== all) continue;
+        const [x, y] = p < 0 ? [middle!.x, middle!.y] : [sx[p]!, sy[p]!];
+        if (Math.max(x, sx[i]!) < 0 || Math.min(x, sx[i]!) > this.w || Math.max(y, sy[i]!) < 0 || Math.min(y, sy[i]!) > this.h) continue;
+        seen = less;
+        ctx.moveTo(x, y);
+        ctx.lineTo(sx[i]!, sy[i]!);
+      }
+      ctx.globalAlpha = 0.34 * (all ? 1 : seen);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  /** What a thing names without hanging on it: of the one that is pointed at or chosen, and in a small part of all of them, softly. */
+  private ties(m: Drawing, of: number[], c: Colours): void {
+    const { ctx, sx, sy, al } = this;
+    const few = m.inside && m.things.length < 160 && of.length;
+    const mine = new Set(of.filter((i) => i >= 0 && !(m.inside && i === m.tops[0])));
+    ctx.strokeStyle = c.flow;
+    for (const { a, b, drawn, word } of m.named) {
+      const strong = mine.has(a) || mine.has(b);
+      if (!strong && !few && !drawn) continue;
+      const [x, y] = [(sx[a]! + sx[b]!) / 2, (sy[a]! + sy[b]!) / 2];
+      const [dx, dy] = [sx[b]! - sx[a]!, sy[b]! - sy[a]!];
+      ctx.beginPath();
+      ctx.moveTo(sx[a]!, sy[a]!);
+      ctx.quadraticCurveTo(x - dy * 0.16, y + dx * 0.16, sx[b]!, sy[b]!);
+      ctx.globalAlpha = Math.min(al[a]!, al[b]!) * (strong ? 0.9 : drawn ? 0.55 : 0.2);
+      ctx.lineWidth = strong ? 1.7 : 1;
+      ctx.stroke();
+      // The words of who drew it, where the line is long enough for them.
+      if ((drawn || strong) && word && Math.hypot(dx, dy) > 120) {
+        ctx.font = `600 11.5px ${c.font}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = c.text;
+        ctx.save();
+        this.halo(word, x - dy * 0.08, y + dx * 0.08, c);
+        ctx.restore();
+        ctx.strokeStyle = c.flow;
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  /** What everything here hangs on: the level itself. */
+  private middle(m: Drawing, at: { x: number; y: number; r: number }, sums: Int32Array, a: number, c: Colours): void {
+    const { ctx } = this;
+    const { x, y, r } = at;
+    if (a < 0.02 || x + r < 0 || x - r > this.w || y + r < 0 || y - r > this.h) return;
+    ctx.globalAlpha = a;
+    this.ball(x, y, r, c, c.tints.get('water')!);
+    const sum = BANDS.map((_, b) => m.tops.reduce((k, i) => k + sums[i * BANDS.length + b]!, 0));
+    this.share(x, y, r, sum, c, a * (1 - soft(120, 260, r)));
+    this.words(`${m.name.charAt(0).toUpperCase()}${m.name.slice(1)}`, x, y, r, c, a * (r > 16 ? 1 : 0));
+  }
+  /** Canvas has no way to mix a colour with the ground: it is painted over it, a little. */
+  private ball(x: number, y: number, r: number, c: Colours, colour: string): void {
+    const { ctx } = this;
+    const a = ctx.globalAlpha;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.fillStyle = c.ground;
+    ctx.fill();
+    ctx.globalAlpha = a * mix(0.42, 0.13, soft(40, 260, r));
+    ctx.fillStyle = colour;
+    ctx.fill();
+    ctx.globalAlpha = a;
+  }
+  /** How all that hangs below stands: so the one above and those below never say different things. */
+  private share(x: number, y: number, r: number, sum: number[], c: Colours, a: number): void {
+    const all = sum.reduce((p, q) => p + q, 0);
+    if (!all || a < 0.02 || r < 3.5) return;
+    const { ctx } = this;
+    const wide = clamp(r * 0.13, 1.6, 5.5);
+    ctx.lineWidth = wide;
+    ctx.globalAlpha = a;
+    let from = -Math.PI / 2;
+    for (const b of ROUND) {
+      const k = sum[b];
+      if (!k) continue;
+      const turn = (TAU * k) / all;
+      ctx.beginPath();
+      ctx.arc(x, y, r + wide / 2, from, from + Math.max(0.02, turn - (r > 9 && turn < TAU ? 0.05 : 0)));
+      ctx.strokeStyle = c.bands[b]!;
+      ctx.stroke();
+      from += turn;
+    }
+  }
+  private orb(m: Drawing, i: number, sums: Int32Array, c: Colours, ke: number, middle: { x: number; y: number } | undefined, map: boolean, zoom: number): void {
+    const { ctx } = this;
+    const [x, y, a, r, it] = [this.sx[i]!, this.sy[i]!, this.al[i]!, this.sr[i]!, m.things[i]!];
+    if (r < 0.8) return;
+    // In a map it stays, as the title in the middle; into anything else it goes away in front of it.
+    const body = map ? 1 : 1 - ke;
+    ctx.globalAlpha = a * body;
+    this.ball(x, y, r, c, c.tints.get(tintOf(it.tint))!);
+    this.share(x, y, r, Array.from(sums.subarray(i * BANDS.length, (i + 1) * BANDS.length)), c, a * (map ? 1 : 1 - soft(130, 240, r)) * body);
+    // The edge of all that hangs on it: the ring of its flow, or a plain line. Close round it from far, round everything from near, and
+    // the edge of the window when one is in.
+    const reach = this.er[i]!;
+    const near = Math.max(soft(170, 260, reach), ke);
+    const run = this.words_ === undefined || it.flow === this.words_ ? it.run : undefined;
+    const p = m.by[i]!;
+    const [px, py] = m.inside && p < 0 ? [x, y + 1] : p >= 0 ? [this.sx[p]!, this.sy[p]!] : middle ? [middle.x, middle.y] : [x, y - 1];
+    const to = Math.atan2(py - this.ey[i]!, px - this.ex[i]!);
+    if (near < 0.02) {
+      // That something runs here is seen from far too, as a thin line round it.
+      if (run && r > 5) this.flow(x, y, r + clamp(r * 0.32, 3, 8), r + clamp(r * 0.32, 3, 8), run, to, a * (run.agreed ? 1 : 0.6), c, run.agreed ? 0 : 1);
+      return;
+    }
+    const k = soft(110, 260, reach);
+    const tight = r + clamp(r * 0.35, 4, 11);
+    const small = Math.min(1, zoom);
+    const [cx, cy] = [mix(mix(x, this.ex[i]!, k), this.w / 2, ke), mix(mix(y, this.ey[i]!, k), this.h / 2 + 26, ke)];
+    const [rx, ry] = [mix(mix(tight, reach, k), (this.w / 2 - 26) * small, ke), mix(mix(tight, reach, k), (this.h / 2 - 56) * small, ke)];
+    if (run) return this.flow(cx, cy, rx, ry, run, m.inside && ke === 1 ? this.wayUp : to, a * near * (1 - 0.35 * k * (1 - ke)), c);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, TAU);
+    ctx.strokeStyle = c.line;
+    ctx.lineWidth = 1.4;
+    ctx.globalAlpha = a * near * mix(0.4, 0.75, ke);
+    ctx.stroke();
+  }
+  /** In which direction the one is that one came from. */
+  private wayUp = -Math.PI / 2;
+  /**
+   * A flow as a ring: a dot for each step, what is behind is a whole line and what is ahead a dashed one, with a gate before the last.
+   * Who has agreed stands at the gate. It is open to the side of what it hangs on.
+   */
+  private flow(x: number, y: number, R: number, ry: number, run: NonNullable<Drawing['things'][number]['run']>, to: number, a: number, c: Colours, thin = 0): void {
+    const { ctx } = this;
+    const n = run.steps.length;
+    const open = 0.055 * TAU;
+    const wide = thin ? 1.2 : clamp(R * 0.05, 1.6, R > 260 ? 3 : 4.6);
+    const angle = (u: number) => to + open + (TAU - 2 * open) * u;
+    const spot = (u: number): [number, number] => [x + R * Math.cos(angle(u)), y + ry * Math.sin(angle(u))];
+    const arc = (u: number, v: number) => { ctx.beginPath(); ctx.ellipse(x, y, R, ry, 0, angle(u), angle(v)); ctx.stroke(); };
+    const now = (run.at + 0.5) / n;
+    const small = R < 24 || thin > 0;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = c.flow;
+    ctx.globalAlpha = a * (small ? 0.35 : 0.6);
+    ctx.lineWidth = wide * 0.6;
+    if (!small) ctx.setLineDash([wide, wide * 2]);
+    arc(now, 1);
+    ctx.setLineDash([]);
+    ctx.globalAlpha = a * 0.16;
+    ctx.lineWidth = wide * 3;
+    arc(0, now);
+    ctx.globalAlpha = a;
+    ctx.lineWidth = wide;
+    arc(0, now);
+    if (!small) {
+      const g = (n - 1) / n - Math.min(0.035, 0.16 / n);
+      const [gx, gy] = spot(g);
+      const [nx, ny] = [Math.cos(angle(g)), Math.sin(angle(g))];
+      ctx.strokeStyle = c.text;
+      ctx.lineWidth = wide * 0.85;
+      ctx.beginPath();
+      ctx.moveTo(gx - nx * wide * 2.4, gy - ny * wide * 2.4);
+      ctx.lineTo(gx + nx * wide * 2.4, gy + ny * wide * 2.4);
+      ctx.stroke();
+      for (let k = 0; k < n; k++) {
+        const [qx, qy] = spot(k / n);
+        ctx.beginPath();
+        ctx.arc(qx, qy, wide * (k === run.at ? 1.45 : 1.15), 0, TAU);
+        ctx.fillStyle = k < run.at ? c.flow : c.ground;
+        ctx.fill();
+        ctx.strokeStyle = k === run.at ? c.text : c.flow;
+        ctx.lineWidth = wide * 0.45;
+        ctx.stroke();
+      }
+      const face = clamp(wide * 1.5, 3.2, 8);
+      if (run.needs > 1) for (let k = 0; k < Math.min(5, run.needs); k++) {
+        const far = wide * 2.4 + 3 + face + k * face * 2.3;
+        ctx.beginPath();
+        ctx.arc(gx + nx * far, gy + ny * far, face, 0, TAU);
+        ctx.fillStyle = k < run.agreed ? c.flow : c.ground;
+        ctx.fill();
+        ctx.strokeStyle = c.flow;
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash(k < run.agreed ? [] : [2.5, 2.5]);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      const named = soft(120, 170, Math.min(R, ry));
+      if (named > 0) run.steps.forEach((s, k) => {
+        const [cs, sn] = [Math.cos(angle(k / n)), Math.sin(angle(k / n))];
+        const [qx, qy] = spot(k / n);
+        const side = R > this.w * 0.42 ? -1 : 1;
+        ctx.globalAlpha = a * named;
+        ctx.fillStyle = k === run.at ? c.text : c.dim;
+        ctx.font = `${k === run.at ? 700 : 600} 12px ${c.font}`;
+        ctx.textAlign = Math.abs(cs) < 0.3 ? 'center' : cs * side > 0 ? 'left' : 'right';
+        ctx.textBaseline = Math.abs(sn) < 0.3 ? 'middle' : sn * side > 0 ? 'top' : 'bottom';
+        this.halo(s, qx + cs * side * 13, qy + sn * side * 13, c);
+      });
+    }
+    ctx.restore();
+  }
+  private halo(text: string, x: number, y: number, c: Colours): void {
+    const { ctx } = this;
+    ctx.lineWidth = 4;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = c.ground;
+    ctx.strokeText(text, x, y);
+    ctx.fillText(text, x, y);
+  }
+  private wrapped = new Map<string, string[]>();
+  private wrap(text: string, font: string, wide: number, most: number): string[] {
+    const w = Math.max(40, Math.round(wide / 12) * 12);
+    const key = `${font} ${w} ${most} ${text}`;
+    let out = this.wrapped.get(key);
+    if (out) return out;
+    if (this.wrapped.size > 4000) this.wrapped.clear();
+    this.ctx.font = font;
+    out = [];
+    let line = '';
+    for (const word of text.split(' ')) {
+      const next = line ? `${line} ${word}` : word;
+      if (!line || this.ctx.measureText(next).width <= w) line = next;
+      else out.push(line), (line = word);
+    }
+    out.push(line);
+    if (out.length > most) (out = out.slice(0, most)), (out[most - 1] = `${out[most - 1]!.replace(/\s*\S{0,3}$/, '')}…`);
+    this.wrapped.set(key, out);
+    return out;
+  }
+  /** What stands in an orb that is no piece of the page. */
+  private words(text: string, x: number, y: number, r: number, c: Colours, a: number): void {
+    if (a < 0.02) return;
+    const size = clamp(r * 0.2, 11, 20);
+    const font = `700 ${size}px ${c.font}`;
+    const lines = this.wrap(text, font, Math.max(74, r * 1.55), 3);
+    const { ctx } = this;
+    ctx.globalAlpha = a;
+    ctx.fillStyle = c.text;
+    ctx.font = font;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    lines.forEach((l, k) => this.halo(l, x, y + (k - (lines.length - 1) / 2) * size * 1.2, c));
+  }
+  /** The names of those one is near enough to: outward from what they hang on, and none over another one. */
+  private names(m: Drawing, orbs: number[], middle: { x: number; y: number } | undefined, c: Colours, into: number, ke: number): void {
+    const { ctx, sx, sy, sr, ex, ey, er } = this;
+    // Not under what lies over the canvas, nor under a way out.
+    const taken = [...this.covers, ...(this.doors.hidden || this.plane.moving ? [] : this.boxes)].map((q): [number, number, number, number] => [q.x, q.y, q.right, q.bottom]);
+    const [size, line] = [12, 14.5];
+    const one = m.middle ? -1 : m.tops[0]!;
+    // The big ones first: when there is room for one name only it is theirs.
+    // Those right round the middle have their names too, when there are not so many that one could not read them.
+    const ring = m.middle ? m.tops : m.kids[one]!;
+    const alone = ring.length <= 20 ? ring.filter((i) => !m.below[i] && sr[i]! > 7 && this.al[i]! > 0.5 && (this.plane.moving || !this.cardly(m, i))) : [];
+    // Further out too, where few are in the window and they are big: a circle without a name says nothing.
+    const outer: number[] = [];
+    for (let i = 0; i < m.things.length && outer.length <= 40; i++) if (sr[i]! > 11 && i !== one && i !== into && this.al[i]! > 0.5 && sx[i]! > 0 && sx[i]! < this.w && sy[i]! > 0 && sy[i]! < this.h && (this.plane.moving || !this.cardly(m, i))) outer.push(i);
+    const far = new Set(outer.length <= 40 ? outer : []);
+    const list = [...new Set([...orbs, ...alone, ...far])].filter((i) => sr[i]! < ORB && sr[i]! > 4 && i !== one && sx[i]! > -150 && sx[i]! < this.w + 150 && sy[i]! > 40 && sy[i]! < this.h + 40).sort((a, b) => sr[b]! - sr[a]! || a - b).slice(0, 90);
+    for (const i of list) {
+      const p = m.by[i]!;
+      const first = p < 0 || p === one;
+      let seen = far.has(i) && !first ? soft(11, 15, sr[i]!) : first && ring.length > 24 ? soft(22, 34, er[i]!) : first || (p === into && ke > 0.6) ? 1 : soft(190, 270, p >= 0 ? er[p]! : this.h);
+      if (seen < 0.05) continue;
+      const [ox, oy] = p >= 0 ? [sx[p]!, sy[p]!] : middle ? [middle.x, middle.y] : [0, 0];
+      const d = Math.hypot(sx[i]! - ox, sy[i]! - oy) || 1;
+      let [dx, dy] = [(sx[i]! - ox) / d, (sy[i]! - oy) / d];
+      // From far beyond all that hangs on it. From near that is somewhere else: then right at it, on the side where nothing hangs.
+      const close = far.has(i) && !first && !m.below[i] ? 1 : first || p === into ? 1 - soft(230, 300, er[i]!) : 1 - soft(110, 170, er[i]!);
+      seen *= Math.abs(close * 2 - 1);
+      const beyond = close > 0.5;
+      const [x, y] = beyond ? [ex[i]! + dx * (er[i]! + 7), ey[i]! + dy * (er[i]! + 7)] : [sx[i]! - dx * (sr[i]! + 9), sy[i]! - dy * (sr[i]! + 9)];
+      if (!beyond) [dx, dy] = [-dx, -dy];
+      const font = `${first ? 700 : 600} ${first ? 13 : size}px ${c.font}`;
+      const align = Math.abs(dx) < 0.35 ? 'center' : dx > 0 ? 'left' : 'right';
+      // SEAM(map-m4): on a phone a name stops at the edge, short of the next one.
+      let wide = first ? 150 : 138;
+      if (this.w < 700) { wide = Math.min(wide, roomFor({ x, align, screen: this.w, y0: y - 8, y1: y + 46, taken })); if (wide < 10) continue; }
+      let lines = this.wrap(m.things[i]!.name, font, wide, 3);
+      if (this.w < 700) { lines = lines.flatMap((l) => { const t = cutLine(l, (s) => ctx.measureText(s).width, wide); return t ? [t] : []; }); if (!lines.length) continue; }
+      ctx.font = font;
+      const w = Math.max(...lines.map((l) => ctx.measureText(l).width));
+      const high = lines.length * line;
+      let [tx, along] = [x, align as CanvasTextAlign];
+      let [x0, y0] = [align === 'center' ? x - w / 2 : align === 'left' ? x : x - w, Math.abs(dy) < 0.5 ? y - high / 2 : dy > 0 ? y : y - high];
+      const boxed = (): [number, number, number, number] => [x0 - 3, y0 - 2, x0 + w + 3, y0 + high + 2];
+      const hits = (b: number[], over: number[][]) => over.some((q) => b[0]! < q[2]! && b[2]! > q[0]! && b[1]! < q[3]! && b[3]! > q[1]!);
+      let box = boxed();
+      if (hits(box, taken)) {
+        // Where few are in the window it stands on another side of the circle itself, when there is room on one.
+        if (!far.has(i)) continue;
+        const [cx, cy, g] = [sx[i]!, sy[i]!, sr[i]! + 8];
+        const others = [...far].filter((j) => j !== i).map((j) => [sx[j]! - sr[j]!, sy[j]! - sr[j]!, sx[j]! + sr[j]!, sy[j]! + sr[j]!]);
+        const side = ([['left', cx + g, cx + g, cy - high / 2], ['right', cx - g, cx - g - w, cy - high / 2], ['center', cx, cx - w / 2, cy + g], ['center', cx, cx - w / 2, cy - g - high]] as [CanvasTextAlign, number, number, number][])
+          .find(([, , a, b]) => { [x0, y0] = [a, b]; box = boxed(); return !hits(box, taken) && !hits(box, others); });
+        if (!side) continue;
+        [along, tx] = side;
+      }
+      taken.push(box);
+      ctx.globalAlpha = this.al[i]! * seen;
+      ctx.fillStyle = first ? c.text : c.dim;
+      ctx.textAlign = along;
+      ctx.textBaseline = 'top';
+      lines.forEach((l, k) => this.halo(l, tx, y0 + k * line, c));
+    }
+  }
+
+  // ---- what the colours say ----
+
+  /** In the words every flow shares, or in those of one: of all that hangs below where one is. */
+  private legend(m: Drawing, on: boolean): void {
+    this.key_.hidden = !on;
+    if (!on) return;
+    const B = BANDS.length;
+    const flows = m.flows.map((_, f) => m.things.reduce((n, x) => n + (x.flow === f ? 1 : 0), 0));
+    const some = m.flows.map((_, f) => f).filter((f) => flows[f]);
+    const tree = this.world.asTree(this.plane.current); // SEAM(map-m2)
+    const now = JSON.stringify([m.name, m.guess, m.things.length, this.words_, m.tops.map((i) => Array.from(m.sums.subarray(i * B, (i + 1) * B))), m.loose, m.missing, tree]);
+    if (now === this.legendOf) return;
+    this.legendOf = now;
+    // Where all are in one flow there is nothing to share: its own words say more.
+    if (some.length === 1 && this.words_ === undefined && flows[some[0]!] === m.things.length) { this.words_ = some[0]; this.soon(); }
+    const row = (colour: string, word: string, n: number, fits: (i: number, m: Drawing) => boolean) => {
+      const e = el('div', 'row');
+      const dot = el('i');
+      dot.style.background = colour;
+      e.append(dot, el('span', '', word), el('b', '', n.toLocaleString('en-GB')));
+      e.onpointerenter = () => { this.lit = fits; this.soon(); };
+      e.onpointerleave = () => { this.lit = undefined; this.soon(); };
+      return e;
+    };
+    const press = (text: string, run: () => void) => { const b = el('button', '', text); b.type = 'button'; b.onclick = () => { this.lit = undefined; run(); this.soon(); }; return b; };
+    const count = (fits: (x: Drawing['things'][number]) => boolean) => m.things.reduce((n, x) => n + (fits(x) ? 1 : 0), 0);
+    const f = this.words_;
+    const rows: HTMLElement[] = [];
+    const colour = (b: number) => (b === WAY ? 'linear-gradient(90deg, var(--map-way), var(--map-way-far))' : `var(--map-${['not', 'way', 'yes', 'held', 'done', 'none'][b]})`);
+    if (f === undefined) {
+      const plain = m.things.every((x) => x.band === NONE);
+      rows.push(el('h4', '', plain ? 'What is here' : 'How it stands'));
+      // Where nothing goes through a flow the colour is that of the kind.
+      if (plain) for (const kind of new Set(m.things.map((x) => x.kind).filter(Boolean))) { const of = m.things.filter((x) => x.kind === kind); const e = row('var(--h)', kind, of.length, (i, d) => d.things[i]!.kind === kind); e.dataset.tint = tintOf(of[0]!.tint); rows.push(e); }
+      else BANDS.forEach((word, b) => { const n = count((x) => x.band === b); if (n) rows.push(row(colour(b), word, n, (i, d) => d.things[i]!.band === b)); });
+      if (some.length) { const own = el('div', 'own'); own.append(el('span', '', 'In its own words'), ...some.map((k) => press(m.flows[k]!.name, () => { this.words_ = k; }))); rows.push(own); }
+    } else {
+      const { name, way } = m.flows[f]!;
+      rows.push(el('h4', '', name));
+      for (const s of way.states) {
+        const v = way.value.get(s)!;
+        const band = v === 1 ? DONE : v === 0 ? NOT : way.left.has(s) ? WAY : HELD;
+        rows.push(row(band === WAY ? `color-mix(in oklab, var(--map-way-far) ${Math.round(Math.round(v * 4) * 25)}%, var(--map-way))` : colour(band), s, count((x) => x.flow === f && x.state === s && x.band !== YES), (i, d) => d.things[i]!.flow === f && d.things[i]!.state === s && d.things[i]!.band !== YES));
+      }
+      const yes = count((x) => x.flow === f && x.band === YES);
+      if (yes) rows.push(row(colour(YES), BANDS[YES], yes, (i, d) => d.things[i]!.flow === f && d.things[i]!.band === YES));
+      const rest = count((x) => x.flow !== f);
+      if (rest) rows.push(row(colour(NONE), 'another flow, or none', rest, (i, d) => d.things[i]!.flow !== f));
+      if (some.length > 1 || rest) { const own = el('div', 'own'); own.append(press(some.length > 1 ? `All ${some.length} flows` : 'The words all flows share', () => { this.words_ = undefined; this.legendOf = ' '; })); rows.push(own); }
+    }
+    if (m.guess) rows.push(el('p', '', `Nothing here says what belongs to what. It stands by: ${m.guess}.`));
+    if (m.loose) rows.push(el('p', '', `${m.loose} hang on nothing here`));
+    for (const why of m.missing) rows.push(el('p', 'left-out', why));
+    const place = el('div', 'own place'); // SEAM(map-m2)
+    for (const [word, on] of [['Round', false], ['Tree', true]] as [string, boolean][]) { const b = press(word, () => this.world.setTree(this.plane.current, on, this.plane.chosen)); if (on === tree) b.classList.add('on'); b.setAttribute('aria-pressed', String(on === tree)); place.append(b); }
+    rows.unshift(place);
+    // The one that was pressed by a key is made anew: the keys stay on it, or on the one that leads back.
+    const had = this.key_.contains(document.activeElement) ? document.activeElement!.textContent : undefined;
+    this.key_.replaceChildren(...rows);
+    if (had !== undefined) { const all = [...this.key_.querySelectorAll('button')]; (all.find((b) => b.textContent === had) ?? all.at(-1))?.focus({ preventScroll: true }); }
+  }
+
+  // ---- the ways out of a thing one is in ----
+
+  private ways(m: Drawing, title: number, on: boolean, c: Colours): void {
+    // Over a view that is open they would be in the way of who reads or writes there.
+    this.doors.hidden = !on || title < 0 || this.places.whole(this.plane.current);
+    if (this.doors.hidden) return;
+    const up = this.plane.currentPath.at(-2)!;
+    const doors = m.inside!.doors;
+    const place = (a: number): [number, number] => [this.w / 2 + (this.w / 2 - 26) * Math.cos(a), this.h / 2 + 26 + (this.h / 2 - 56) * Math.sin(a)];
+    const now = JSON.stringify([this.plane.current, this.w, this.h, this.covers.map((q) => Math.round(q.x + q.width)), doors.length]);
+    if (now !== this.doorsOf) {
+      this.doorsOf = now;
+      // The way up first: where what it hangs on is, seen from the whole. The others keep clear of it, and of each other.
+      const want: { angle: number; door?: Door }[] = [{ angle: this.world.towards(this.plane.current) ?? -Math.PI / 2 }, ...doors.slice(0, DOORS).map((door) => ({ angle: door.angle, door }))];
+      const set: { angle: number; door?: Door; box: DOMRect; e: HTMLElement }[] = [];
+      this.doors.replaceChildren();
+      for (const { angle, door } of want) {
+        const e = el('button', door ? 'way' : 'way up');
+        e.type = 'button';
+        const text = door ? (door.from ? `${door.name} · ${door.word}` : `${door.word} · ${door.name}`) : `out to ${this.world.label(up).name}`;
+        e.append(el('span', '', text));
+        e.title = text;
+        e.onclick = () => (door ? void this.leave(door.id) : void this.plane.out());
+        this.doors.append(e);
+        const [w, h] = [e.offsetWidth, e.offsetHeight];
+        let found: { angle: number; box: DOMRect } | undefined;
+        // Clear of every orb too, where there is such a place.
+        const orbs = Array.from(m.below.keys()).filter((i) => m.below[i]! > 0 || this.sr[i]! > 9);
+        for (let k = 0; k < 160 && !found; k++) {
+          const a = angle + (k % 2 ? 1 : -1) * Math.ceil((k % 80) / 2) * 0.08;
+          const [x, y] = place(a);
+          const box = new DOMRect(clamp(x - Math.cos(a) * (w / 2 + 14) - w / 2, 10, this.w - w - 10), clamp(y - Math.sin(a) * (h / 2 + 10) - h / 2, 70, this.h - h - 12), w, h);
+          const hits = (q: DOMRect, g: number) => box.x < q.right + g && box.right > q.x - g && box.y < q.bottom + g && box.bottom > q.y - g;
+          if (!this.covers.some((q) => hits(q, 6)) && !set.some((s) => hits(s.box, 6)) && (k >= 80 || !orbs.some((i) => hits(new DOMRect(this.sx[i]! - this.sr[i]!, this.sy[i]! - this.sr[i]!, this.sr[i]! * 2, this.sr[i]! * 2), 4)))) found = { angle: a, box };
+        }
+        if (!found) { e.remove(); continue; }
+        e.style.transform = `translate(${found.box.x}px, ${found.box.y}px)`;
+        set.push({ ...found, door, e });
+      }
+      this.wayUp = set.find((s) => !s.door)?.angle ?? -Math.PI / 2;
+      this.boxes = set.map((s) => s.box);
+      this.leading = set.map(({ angle, door }) => ({ angle, by: door?.by ?? [], up: !door }));
+      const more = doors.length - set.filter((s) => s.door).length;
+      if (more > 0) { const e = el('p', 'more', `and ${more} more way${more > 1 ? 's' : ''} out: choose a thing to see where it leads`); this.doors.append(e); }
+      this.soon();
+    }
+    const { ctx } = this;
+    for (const { angle, by, up } of this.leading) {
+      const [x, y] = place(angle);
+      ctx.strokeStyle = up ? c.line : c.flow;
+      ctx.lineWidth = 1.1;
+      ctx.globalAlpha = 0.4;
+      for (const i of by.slice(0, 12)) if (this.al[i]! > 0.3) { ctx.beginPath(); ctx.moveTo(this.sx[i]!, this.sy[i]!); ctx.quadraticCurveTo((this.sx[i]! + x) / 2 + (this.w / 2 - x) * 0.08, (this.sy[i]! + y) / 2 + (this.h / 2 - y) * 0.08, x, y); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      ctx.arc(x, y, 6, 0, TAU);
+      ctx.fillStyle = c.ground;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
+  private boxes: DOMRect[] = [];
+  private leading: { angle: number; by: number[]; up: boolean }[] = [];
+  /** Out of here, and to a thing that is somewhere else on the whole map. */
+  private async leave(id: string): Promise<void> {
+    const of = this.level?.map.inside?.of;
+    const path = this.plane.currentPath;
+    if (!of) return;
+    await this.plane.go(path.slice(0, path.indexOf(of) + 1));
+    this.leaves();
+    this.choose(id);
+    this.show(id);
+  }
+
+  // ---- those one is near to ----
+
+  private clear(): void {
+    for (const e of this.cards.values()) e.remove();
+    this.cards.clear();
+    this.near.hidden = this.tip.hidden = this.key_.hidden = this.doors.hidden = true;
+    this.tilt.hide(); // SEAM(map-m1)
+  }
+  /** Where a card can stand so that nothing lies over it: beside what does, when that is near. */
+  private clearOf(x: number, y: number, w: number, h: number): [number, number] | undefined {
+    for (let k = 0; k < 3; k++) {
+      const q = this.covers.find((q) => x - w / 2 < q.right + 6 && x + w / 2 > q.x - 6 && y - h / 2 < q.bottom + 6 && y + h / 2 > q.y - 6);
+      if (!q) return [x, y];
+      const ways: [number, number][] = [[q.right + 8 + w / 2 - x, 0], [q.x - 8 - w / 2 - x, 0], [0, q.bottom + 8 + h / 2 - y], [0, q.y - 8 - h / 2 - y]];
+      const [dx, dy] = ways.sort((a, b) => Math.abs(a[0] + a[1]) - Math.abs(b[0] + b[1]))[0]!;
+      if (Math.abs(dx) > w * 0.8 || Math.abs(dy) > h * 0.9) return undefined;
+      (x += dx), (y += dy);
+    }
+    return undefined;
+  }
+  /** How much of a card a point is by now. At rest it is one or the other. */
+  private cardly(m: Drawing, i: number): number {
+    // Right round the one that one is in there is more room sideways.
+    const own = m.roomy && m.by[i] === (m.middle ? -1 : m.tops[0]);
+    const v = soft(CARD * 0.86, CARD * 1.1, this.sr[i]! * ROOM * (own ? 1.7 : 1));
+    return this.plane.moving ? v : Math.round(v);
+  }
+  private pieces(m: Drawing, title: number, chosen: number | undefined, on: boolean): void {
+    this.near.hidden = !on;
+    if (!on) { for (const e of this.cards.values()) e.remove(); return this.cards.clear(); }
+    this.near.setAttribute('aria-label', `A map of ${m.things.length} thing${m.things.length === 1 ? '' : 's'}${m.inside ? ` in ${m.name}` : ''}. The arrow keys go from one to the next, Enter goes in, Escape goes out. The outline (O) has all of them as a tree.`);
+    const { sx, sy, sr } = this;
+    const list: { i: number; far: number; x: number; y: number; w: number; h: number }[] = [];
+    const [cx, cy] = [this.w / 2, this.h / 2];
+    for (let i = 0; i < m.things.length; i++) {
+      const orb = m.below[i]! > 0;
+      const r = sr[i]!;
+      const slot = r * ROOM;
+      if (orb ? r < ORB && i !== title : this.cardly(m, i) === 0) continue;
+      if (orb && r > this.h) continue;
+      // Right round the one that one is in they stand farther apart sideways: there a card is wider.
+      const own = m.roomy && m.by[i] === (m.middle ? -1 : m.tops[0]);
+      const w = i === title ? clamp(r * 1.9, 180, 380) : orb ? Math.min(r * 1.5, 330) : clamp(slot * (own ? 1.55 : 0.92), 84, 290);
+      const h = i === title ? clamp(r * 1.6, 96, 260) : orb ? Math.min(r * 1.4, 260) : clamp(slot * (own ? 0.95 : 0.58), 52, 160);
+      let [x, y] = [sx[i]!, sy[i]!];
+      if (x + w / 2 < 0 || x - w / 2 > this.w || y + h / 2 < 50 || y - h / 2 > this.h) continue;
+      if (!orb && !this.plane.moving) { const to = this.clearOf(x, y, w, h); if (!to) continue; [x, y] = to; }
+      list.push({ i, far: i === title ? -1 : Math.hypot(x - cx, y - cy), x, y, w, h });
+    }
+    list.sort((p, q) => p.far - q.far || p.i - q.i);
+    const keep = new Set<number>();
+    for (const { i, x, y, w, h } of list.slice(0, NEAR)) {
+      keep.add(i);
+      let e = this.cards.get(i);
+      if (!e || e.dataset.id !== m.things[i]!.id) { e?.remove(); e = this.make(m, i); this.cards.set(i, e); this.near.append(e); }
+      const size = `${Math.round(w)}x${Math.round(h)}`;
+      if (e.dataset.size !== size) {
+        // As many lines as there is room for: the last one says that there is more, and none is cut in the middle.
+        const orb = m.below[i]! > 0;
+        const small = h < (orb ? 112 : 96);
+        const lines = Math.max(1, Math.floor((h - (small ? 12 : orb ? 62 : 58)) / (small ? 14 : orb ? 17 : 15.9)));
+        e.dataset.size = size;
+        e.style.width = `${Math.round(w)}px`;
+        e.style.height = `${Math.round(h)}px`;
+        e.style.setProperty('--lines', String(lines));
+        e.toggleAttribute('data-small', small);
+        e.toggleAttribute('data-title', i === title);
+      }
+      e.style.transform = `translate(${(x - w / 2).toFixed(1)}px, ${(y - h / 2).toFixed(1)}px)`;
+      const a = this.al[i]! * (m.below[i] ? 1 : this.cardly(m, i));
+      e.style.opacity = a > 0.99 ? '' : a.toFixed(2);
+      e.toggleAttribute('data-chosen', i === chosen);
+    }
+    for (const [i, e] of this.cards) if (!keep.has(i)) e.remove(), this.cards.delete(i);
+  }
+  private make(m: Drawing, i: number): HTMLElement {
+    const it = m.things[i]!;
+    const label = this.world.label(it.id);
+    const e = el('button', m.below[i] ? 'map-orb' : 'map-card');
+    e.type = 'button';
+    // The arrows go through them: one stop for the whole map is enough.
+    e.tabIndex = -1;
+    e.dataset.id = it.id;
+    e.dataset.tint = tintOf(it.tint);
+    e.dataset.band = String(it.band);
+    const kind = el('span', 'k');
+    kind.append(icon(label.icon), el('em', '', label.word ?? ''));
+    const foot = el('span', 'm');
+    if (label.state) foot.append(el('span', 'st', label.state));
+    if (m.below[i]) foot.append(el('span', 'in', `${m.below[i]} inside`));
+    else if (label.by) foot.append(el('span', 'in', label.by.name));
+    e.append(kind, el('b', '', it.name), ...(label.body && m.below[i] ? [el('span', 'body', label.body)] : []), foot);
+    e.setAttribute('aria-label', [label.word, it.name, label.state, m.below[i] ? `${m.below[i]} inside` : ''].filter(Boolean).join(', '));
+    return e;
+  }
+
+  // ---- hands ----
+
+  private pick(x: number, y: number): number {
+    const m = this.level?.map;
+    if (!m) return -1;
+    let [best, far] = [-1, Infinity];
+    for (let i = 0; i < m.things.length; i++) {
+      if (this.al[i]! < 0.1) continue;
+      const d = Math.hypot(this.sx[i]! - x, this.sy[i]! - y);
+      if (d < (m.below[i] ? Math.max(7, this.sr[i]! + 3) : clamp(this.sr[i]! + 3, 6, 37)) && d < far) [best, far] = [i, d];
+    }
+    return best;
+  }
+  /** The one whose edge is nearest, when that is not farther than `most`. */
+  private beside(x: number, y: number, most: number): number {
+    const m = this.level?.map;
+    if (!m) return -1;
+    const box = this.host.getBoundingClientRect();
+    let [best, far] = [-1, most];
+    for (let i = 0; i < m.things.length; i++) {
+      if (this.al[i]! < 0.1) continue;
+      const r = m.below[i] ? this.sr[i]! : Math.min(34, this.sr[i]!);
+      let d = Math.max(0, Math.hypot(this.sx[i]! - x, this.sy[i]! - y) - r);
+      const q = this.cards.get(i)?.getBoundingClientRect();
+      if (q) d = Math.min(d, Math.hypot(Math.max(q.x - box.x - x, 0, x + box.x - q.right), Math.max(q.y - box.y - y, 0, y + box.y - q.bottom)));
+      if (d < far) [best, far] = [i, d];
+    }
+    return best;
+  }
+  private move = (e: PointerEvent): void => {
+    if (!this.on || this.plane.moving || e.buttons) return void (this.tip.hidden = true);
+    const box = this.host.getBoundingClientRect();
+    const over = (e.target as Element).closest?.('.map-near button, .map-doors button, .map-legend, .map-tilt, .map-place') || !(e.target as Element).closest?.('.stage'); // SEAM(map-m1), SEAM(map-m3)
+    const i = over ? -1 : this.pick(e.clientX - box.left, e.clientY - box.top);
+    if (i !== this.hover) {
+      this.hover = i;
+      this.host.style.cursor = i < 0 ? '' : 'pointer';
+      this.soon();
+      if (i >= 0) {
+        const it = this.level!.map.things[i]!;
+        const n = this.level!.map.below[i]!;
+        const label = this.world.label(it.id);
+        this.tip.replaceChildren(el('span', 'k', label.word ?? ''), el('b', '', it.name), el('span', 'in', [label.state, n ? `${n} inside` : label.by?.name].filter(Boolean).join(' · ')));
+        this.tip.dataset.tint = tintOf(it.tint);
+      }
+    }
+    this.tip.hidden = i < 0;
+    if (i >= 0) this.tip.style.transform = `translate(${Math.min(e.clientX - box.left + 16, this.w - 290)}px, ${Math.min(e.clientY - box.top + 14, this.h - 110)}px)`;
+  };
+  /** From one to the next: beside it, to what it hangs on, and to what hangs on it. */
+  private key = (e: KeyboardEvent): void => {
+    if (!this.on || this.plane.moving || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.composedPath().some((n) => n instanceof HTMLElement && (/^(input|textarea|select)$/i.test(n.tagName) || n.isContentEditable || n.getAttribute('role') === 'tree' || n.classList.contains('map-place')))) return; // SEAM(map-m3)
+    if (document.querySelector('dialog[open], :popover-open')) return;
+    if (e.key === '+' || e.key === '=' || e.key === '-') return void this.plane.zoomBy(e.key === '-' ? 1 / 1.6 : 1.6);
+    // An arrow on a button of a panel is not for the map.
+    const on = document.activeElement;
+    if (on && on !== document.body && !this.host.contains(on)) return;
+    const way = ({ ArrowRight: 1, ArrowLeft: -1, ArrowUp: 'up', ArrowDown: 'down' } as const)[e.key as 'ArrowUp'];
+    if (way === undefined) return;
+    e.preventDefault();
+    const m = this.world.map(this.plane.current)!;
+    const at = this.plane.chosen === undefined ? undefined : m.at.get(this.plane.chosen);
+    const beside = at === undefined || m.by[at]! < 0 ? m.tops : m.kids[m.by[at]!]!;
+    const next = at === undefined ? m.tops[0] : way === 'up' ? (m.by[at]! < 0 ? at : m.by[at]!) : way === 'down' ? (m.kids[at]![0] ?? at) : beside[(beside.indexOf(at) + (way as number) + beside.length) % beside.length];
+    if (next !== undefined) this.go(next);
+  };
+  private go(i: number): void {
+    const m = this.world.map(this.plane.current)!;
+    const it = m.things[i]!;
+    this.choose(it.id);
+    this.show(it.id);
+    const label = this.world.label(it.id);
+    const list = m.by[i]! < 0 ? m.tops : m.kids[m.by[i]!]!;
+    this.told.textContent = [label.word, it.name, label.state, m.below[i] ? `${m.below[i]} inside` : '', `${list.indexOf(i) + 1} of ${list.length}`].filter(Boolean).join(', ');
+  }
+  /** SEAM(map-m3): the engine's view, in the element at that place. A fragment when that is all the kind has. */
+  private mountAt(offer: Offer, el: HTMLElement, broke: () => void): Mounted {
+    const w = this.world as unknown as { mountPlace(offer: Offer, el: HTMLElement, over: () => void): Mounted };
+    // It can be told while the view is still being made.
+    return w.mountPlace(offer, el, () => { this.failed = { at: this.plane.current, id: offer.id }; setTimeout(broke); });
+  }
+  /** Why a thing on this map is shown without the view somebody made for it. */
+  get wrong(): string {
+    return this.failed?.at === this.plane.current && this.on ? (this.world as unknown as { wrong(id: string): string }).wrong(this.failed.id) : '';
+  }
+  /** Go as near to a thing as one has to be to read it, and to see what it hangs on where that is possible. */
+  show(id: string): void {
+    const m = this.world.map(this.plane.current);
+    const i = m?.at.get(id);
+    if (!m || i === undefined) return;
+    const [px, h] = [this.world.field.px, this.world.short];
+    // A card for a point; for an orb all that hangs on it.
+    const k = m.below[i] ? (h * 0.38) / m.reach[i]! : (CARD * 1.7) / (m.r[i]! * ROOM * px);
+    this.plane.toward(m.below[i] ? m.cx[i]! : m.x[i]!, m.below[i] ? m.cy[i]! : m.y[i]!, Math.max(1, k));
+  }
+}

@@ -7,6 +7,7 @@
 import grammar from '../../../crates/ui-tree/src/vocab.rs?raw';
 import books from '../../../trees/examples/books.tree?raw';
 import loans from '../../../trees/examples/loans.tree?raw';
+import { APP } from '../brand';
 import type { Description } from '../describe';
 import type { Turn } from './port';
 
@@ -33,7 +34,7 @@ export function wordsOf(source: string): string {
   return out.reduce<string[]>((all, l) => { const last = all.at(-1); if (last && /^[A-Z_, ]+$/.test(l) && /^[A-Z_, ]+$/.test(last)) all[all.length - 1] = `${last}, ${l}`; else all.push(l); return all; }, []).join('\n');
 }
 
-const HOW = `You help a person shape this space in the Coasys Browser: what kinds of things it holds, and how they are drawn.
+const HOW = `You help a person shape this space in the ${APP}: what kinds of things it holds, and how they are drawn.
 You change this space by PROPOSALS: you write them into your answer, the browser checks them, shows a preview, and puts them in when the
 person says yes. That is the only way and it always works, also in an empty space. Your tools only read. A tool that writes is refused, and
 that is as it should be: never call one, never ask for more rights, and never tell the person to do it by hand. Write the proposal.

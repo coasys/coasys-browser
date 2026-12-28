@@ -15,11 +15,12 @@ import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
 import { may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
-import { type ActionMeta, AIR, CALLS, FIND, SPEECH, CARRIES, DNA, type FieldMeta, NODE, NOUNS, type NounMeta, PEOPLE, RENAME, SELF, SHARE, STEP, WRITE } from './description';
+import { type ActionMeta, AIR, CALLS, FIND, SPEECH, CARRIES, DNA, type FieldMeta, NODE, NOUNS, type NounMeta, PASSES, PEOPLE, RENAME, SELF, SHARE, STEP, WRITE } from './description';
 import { DEEDS, EVENTS, heard, type Own, READS } from './own';
 import type { Finder, Step } from '../ad4m/found';
 import type { Agents } from '../agent/port';
 import { sayName } from '../ad4m/dna';
+import { type Passing, shut } from './passes';
 import { Rpc, type RpcError } from './rpc';
 import { sessions } from './sessions';
 
@@ -192,6 +193,8 @@ export class NodeSource implements PageSource {
       const can = (name: string) => Boolean(MAP.methods[name]) && may(name, MAP.methods[name], this.caller, uuid).open;
       if (!can(CALLS)) return [];
       const have = await Promise.all(Object.entries(CARRIES).map(async ([by, read]) => (can(read) && (await this.rpc.call(read, { uuid }).catch(() => false)) === true ? by : '')));
+      // Everybody is at this node, and it can not pass their call on: they go from person to person.
+      if (have.includes('relay') && (await this.rpc.call(PASSES, {}).then((s) => shut(s as Passing, this.rpc.url), () => false))) have[have.indexOf('relay')] = 'shut';
       return have.filter(Boolean);
     },
     renames: (uuid) => Boolean(MAP.methods[RENAME]) && may(RENAME, MAP.methods[RENAME], this.caller, uuid).open,
@@ -369,7 +372,10 @@ export class NodeSource implements PageSource {
     let url: string;
     try {
       const known = (await this.rpc.call(SHARE.templates)) as { address: string; possibleTemplateParams?: string[] | null }[];
-      const values: Record<string, string> = { uid: crypto.randomUUID(), UID: crypto.randomUUID(), name: `${of.name} links` };
+      // Without a link server there is no value for one, so a template that needs it does not fit.
+      const info = (await this.rpc.call(SHARE.info).catch(() => undefined)) as { universe?: { linkServer?: string | null } | null } | undefined;
+      const server = info?.universe?.linkServer?.trim().replace(/\/+$/, '');
+      const values: Record<string, string> = { uid: crypto.randomUUID(), UID: crypto.randomUUID(), name: `${of.name} links`, description: `The links of ${of.name}`, ...(server && /^https?:\/\/[^/]/i.test(server) ? { SERVER_URL: server } : {}) };
       const template = known.find((t) => (t.possibleTemplateParams ?? []).every((p) => p in values));
       if (!template) throw { code: 501, message: 'this node knows no language to share a space with' };
       const { address } = (await this.rpc.call(SHARE.language, { sourceLanguageHash: template.address, templateData: JSON.stringify(values) })) as { address: string };

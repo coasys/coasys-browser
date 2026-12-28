@@ -1,12 +1,20 @@
 /** What the checks over an executor share: a page that is connected, and the executor seen from outside it. */
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(new URL('../web/package.json', import.meta.url));
 export const { chromium } = require('playwright');
 export const { Ad4mClient } = require('@coasys/ad4m');
 export const base = `http://127.0.0.1:${process.env.PORT ?? 4177}`;
 export const ARGS = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream=device-count=2', '--use-fake-ui-for-media-stream'];
-export const launch = () => chromium.launch({ executablePath: '/usr/bin/chromium', args: ARGS });
+// The four arrangements and the levels for kinds from before, which most of the checks are about. The one map for all is `check-one-way.mjs`.
+export const OLD = () => { try { localStorage.setItem('ways', 'old'); } catch { /* A frame without a store of its own. */ } };
+const chrome = [process.env.CHROME, '/usr/bin/chromium', '/opt/google/chrome/google-chrome'].find((p) => p && existsSync(p));
+export const launch = async () => {
+  const browser = await chromium.launch({ executablePath: chrome, args: ARGS });
+  const make = browser.newContext.bind(browser);
+  if (process.env.WAYS !== 'one') browser.newContext = async (how) => { const c = await make(how); await c.addInitScript(OLD); return c; };
+  return browser;
+};
 
 /** What the page calls a space of an executor, or with `node` the executor itself, and the uuid out of such a name. */
 export const sourceOf = (world, uuid) => `${new URL(world.url).host}/${uuid}`;
@@ -22,13 +30,17 @@ export function counter() {
 export async function choose(page, name) {
   const row = (n) => page.locator(`.frame.current .sheet nav button[data-go$="|${n}"]`).first();
   if (!(await row(name).count())) await row('').click(), await page.waitForTimeout(150);
-  if (!(await row(name).count())) await row('Host').click(), await page.waitForTimeout(150);
+  if (await row(name).count()) return void (await row(name).click());
+  // A noun an area holds: its row leads there.
+  const area = page.locator(`.frame.current .sheet nav button[data-holds~="${name}"]`).first();
+  if (await area.count()) return void (await area.click());
+  await row('Host').click(), await page.waitForTimeout(150);
   await row(name).click();
 }
 export const poll = async (f, ms = 6000) => { for (const t = Date.now(); Date.now() - t < ms; ) { if (await f()) return true; await new Promise((r) => setTimeout(r, 60)); } return false; };
 
 /** A page over `url`, as somebody sees it: `tap` presses a circle where it is on the screen. */
-export async function person(context, { url, token, query = '', shots, name = '', shut = false, lobby = false, strip = false }) {
+export async function person(context, { url, token, query = '', shots, name = '', shut = false, lobby = false, strip = false, one = process.env.WAYS === 'one' }) {
   const page = await context.newPage();
   // The talk is shut at first, as for everybody (`check-look.mjs`). Most checks are about somebody who has it open.
   if (!shut) await page.addInitScript(() => localStorage.getItem('dock') === null && localStorage.setItem('dock', 'talk'));
@@ -36,6 +48,7 @@ export async function person(context, { url, token, query = '', shots, name = ''
   if (!lobby) await page.addInitScript(() => localStorage.setItem('call-check', 'no'));
   // A call as a window, with all it has at hand. What everybody gets first is the strip (`check-hud.mjs`).
   if (!strip) await page.addInitScript(() => localStorage.getItem('call-size') === null && localStorage.setItem('call-size', 'middle'));
+  if (one) await page.addInitScript(() => { try { localStorage.setItem('ways', 'one'); } catch { /* the same */ } });
   const errors = [];
   const wire = [];
   page.on('pageerror', (e) => errors.push(process.env.STACKS ? String(e.stack) : String(e)));

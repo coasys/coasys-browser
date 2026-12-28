@@ -1,0 +1,9 @@
+# What a place is, as a map: flows, kinds and views, with a line for each thing that joins them.
+# The lines and the cards are a part of the browser. The sentences stay the ones the place already says.
+VIEW
+  FORMAT 1
+  NAME "Social DNA"
+  USES ( PREFIX browser, ADDRESS builtin:browser )
+  FOR DESCRIPTION
+  BODY
+    browser:DnaMap

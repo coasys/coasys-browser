@@ -1,6 +1,7 @@
 /* The home as a landscape, drawn by `home.ts`. Only roles of the theme are used here, so it looks as the theme does.
    Sizes that follow the window hang on --land, which is 1 on a usual screen and up to 1.3 on a big one. */
-:root { --land: 1; --mint: var(--we-role-accent); --mint-deep: color-mix(in oklab, var(--we-role-accent) 58%, var(--we-role-surface-sunken)); --page: var(--we-role-page, var(--we-role-ground)); }
+:root { --land: 1; }
+:root, [data-themed] { --mint: var(--we-role-accent); --mint-deep: color-mix(in oklab, var(--we-role-accent) 58%, var(--we-role-surface-sunken)); --page: var(--we-role-page, var(--we-role-ground)); }
 .landed { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; will-change: transform, opacity; }
 .landed > svg, .land-words { position: absolute; left: 0; top: var(--top); width: 100%; }
 .landed > svg { pointer-events: none; fill: none; stroke: none; }
@@ -95,7 +96,7 @@
 [data-tier='far'] > .under-it b { font-size: max(11px, calc(11.5px * var(--land))); font-weight: 600; }
 [data-tier='far'] > .under-it .state { font-size: 11px; }
 /* On the way in its ring is as big as the window, and what is behind it is the place itself. */
-.plane:not(.moving) > .frame.onland.current > :is(.orb, .under-it), .plane:not(.moving) > .frame.onland.aside > :where(.disc, .cap, .orb, .under-it, .faces, .kids, .fold, .turn, .tie-dot, .face, .back, .rect, .edit) { opacity: 0.0005; visibility: hidden; }
+:is(.plane:not(.moving), .plane.staying) > .frame.onland.current > :is(.orb, .under-it), :is(.plane:not(.moving), .plane.staying) > .frame.onland.aside > :where(.disc, .cap, .orb, .under-it, .faces, .kids, .fold, .turn, .tie-dot, .face, .back, .rect, .edit) { opacity: 0.0005; visibility: hidden; }
 .frame.onland > .orb, .frame.onland > .under-it { transition: opacity 0.22s; }
 .moving > .frame.onland.bound > .under-it, .frame.onland.current > .under-it { opacity: 0; }
 .moving > .frame.onland.bound.near > .orb { opacity: 0; transition: opacity 0.4s 0.06s; }

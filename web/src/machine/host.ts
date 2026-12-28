@@ -2,6 +2,7 @@
  * The program this page runs in, when it is the desktop app (`desktop/`): it carries a node of its own. What it gives is
  * in `window.coasysHost` (`desktop/electron/preload.cjs`) and nowhere else. In a web page there is none.
  */
+import { APP } from '../brand';
 import type { Deed, Fact, Machine, One, Param, Step, Thing } from './index';
 
 export interface HostState {
@@ -76,7 +77,7 @@ export class Host implements Machine {
   state(): ReturnType<Machine['state']> {
     const { facts: f, phase } = this.now;
     const facts: Fact[] = [
-      { name: 'browser', label: 'this app', whatFor: 'The version of Coasys Browser', value: f.browser },
+      { name: 'browser', label: 'this app', whatFor: `The version of ${APP}`, value: f.browser },
       { name: 'commit', label: 'made from', whatFor: 'The commit of AD4M this node was built from', value: f.commit },
       { name: 'universe', label: 'universe', whatFor: 'Which neighbourhoods it can find: development has those of the development builds of AD4M', value: f.universe },
       { name: 'key', label: 'key of the agent', whatFor: 'Where the passphrase of your agent is. It was made by itself and is never asked for', value: { keyring: 'sealed by the keyring of this system', file: 'in a file only you can read: this system has no keyring that answers', '': 'not made yet' }[f.key] },
@@ -151,7 +152,7 @@ export class Host implements Machine {
     const day = new Date().toISOString().slice(0, 10);
     return { name: 'Copy', label: 'Copies', oneLabel: 'copy', whatFor: 'A copy of everything of this app: your agent with its keys, your spaces, your settings. Without the models, which can be downloaded again', one: true, fields: [{ name: 'about', label: 'what it is' }],
       all: [{ id: '-', title: 'Copies', values: { about: 'One file, sealed with a password. It is the only way to have this agent on another computer, or again after the disk broke' }, deeds: [
-        { name: 'save', label: 'Save a copy of everything', params: [{ name: 'file', label: 'Where', type: 'file', file: `coasys-browser-${day}.copy` }, secret], run: async (v) => (sure(await this.bridge.saveCopy(String(v.file), String(v.password))), `Saved: ${String(v.file)}`) },
+        { name: 'save', label: 'Save a copy of everything', params: [{ name: 'file', label: 'Where', type: 'file', file: `coasys-browser-${day}.copy` }, secret], confirm: 'Seal a copy of everything — your agent with its keys, your spaces and settings — into {file}? It opens only with the password you give it here.', run: async (v) => (sure(await this.bridge.saveCopy(String(v.file), String(v.password))), `Saved: ${String(v.file)}`) },
         { name: 'bring', label: 'Bring a copy back', params: [{ name: 'file', label: 'Which file', type: 'file', file: 'open' }, { ...secret, whatFor: 'The one it was saved with' }], confirm: 'Put this copy in the place of what is here now? This app starts again with it. What is here now is kept in a folder beside.', run: async (v) => void sure(await this.bridge.bringCopy(String(v.file), String(v.password))) },
         { name: 'logs', label: 'Save the logs', whatFor: 'To give to somebody who looks for a fault', params: [{ name: 'file', label: 'Where', type: 'file', file: `coasys-browser-logs-${day}.tar.gz` }], run: async (v) => (sure(await this.bridge.saveLogs(String(v.file))), `Saved: ${String(v.file)}. Names of spaces and addresses can stand in them`) },
       ] }] };

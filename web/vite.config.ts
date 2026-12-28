@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'vite';
 import solid from 'vite-plugin-solid';
@@ -37,13 +37,33 @@ const speechFile = {
   },
 };
 
+/** Phosphor's drawings, from the package We's icon element is made for: all of one weight as one module, and its licence beside them. */
+const phosphor = path.resolve(import.meta.dirname, '../.we/packages/design-system/3-primitives/node_modules/@phosphor-icons/core');
+const icons = {
+  name: 'icons',
+  resolveId: (id: string) => (id.startsWith('virtual:icons/') ? `\0${id}` : null),
+  load(id: string) {
+    if (!id.startsWith('\0virtual:icons/')) return null;
+    const weight = id.slice('\0virtual:icons/'.length);
+    const all = Object.fromEntries(readdirSync(path.join(phosphor, 'assets', weight)).filter((f) => f.endsWith('.svg')).map((f) => {
+      const inner = /^<svg [^>]*viewBox="0 0 256 256"[^>]*>(.*)<\/svg>\s*$/s.exec(readFileSync(path.join(phosphor, 'assets', weight, f), 'utf8'));
+      if (!inner) throw new Error(`${weight}/${f} is not drawn as the others are`);
+      return [f.slice(0, -4).replace(weight === 'regular' ? '' : new RegExp(`-${weight}$`), ''), inner[1]];
+    }));
+    return `export default JSON.parse(${JSON.stringify(JSON.stringify(all))})`;
+  },
+  generateBundle(this: { emitFile(f: object): void }) {
+    this.emitFile({ type: 'asset', fileName: 'licences/phosphor-icons.txt', source: readFileSync(path.join(phosphor, 'LICENSE'), 'utf8') });
+  },
+};
+
 /** The policy of `index.html` again as a header, which alone can say that no other page may hold this one in a frame. Whoever serves the page elsewhere has to send it too. */
 const policy = /Content-Security-Policy" content="([^"]*)"/.exec(readFileSync(path.resolve(import.meta.dirname, 'index.html'), 'utf8'))![1];
 
 const we = path.resolve(import.meta.dirname, '../.we/packages');
 
 export default defineConfig({
-  plugins: [connectClient, leaveOutArtboardRule, speechFile, solid()],
+  plugins: [icons, connectClient, leaveOutArtboardRule, speechFile, solid()],
   resolve: {
     // One solid-js: the linked We packages would otherwise bring their own copy and lose reactivity.
     dedupe: ['solid-js', '@we/primitives', '@we/components', '@we/design-utils'],

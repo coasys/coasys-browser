@@ -2,13 +2,13 @@
    colour. Places are orbs with a ring, things are cards, what can be pressed is a pill. Nothing is written smaller than 11 px:
    what has no room for words is a shape and a number. */
 :root { --bar: 60px; --ease: cubic-bezier(0.2, 0.7, 0.2, 1); --ground-tint: var(--we-role-sun); --line: var(--we-role-border); --dim: var(--we-role-text-muted); --surface: var(--we-role-surface); --shadow: var(--we-role-shadow); --mono: var(--we-font-mono, ui-monospace, monospace); }
-[data-tint='moss'], [data-ground='moss'] { --h: var(--we-role-place-moss); }
-[data-tint='gold'], [data-ground='gold'] { --h: var(--we-role-place-gold); }
-[data-tint='clay'], [data-ground='clay'] { --h: var(--we-role-place-clay); }
-[data-tint='water'], [data-ground='water'] { --h: var(--we-role-place-water); }
-[data-tint='lilac'], [data-ground='lilac'] { --h: var(--we-role-place-lilac); }
-[data-tint='rose'], [data-ground='rose'] { --h: var(--we-role-place-rose); }
-[data-ground='sun'] { --h: var(--we-role-sun); }
+[data-tint='moss'], :where([data-ground='moss']) { --h: var(--we-role-place-moss); }
+[data-tint='gold'], :where([data-ground='gold']) { --h: var(--we-role-place-gold); }
+[data-tint='clay'], :where([data-ground='clay']) { --h: var(--we-role-place-clay); }
+[data-tint='water'], :where([data-ground='water']) { --h: var(--we-role-place-water); }
+[data-tint='lilac'], :where([data-ground='lilac']) { --h: var(--we-role-place-lilac); }
+[data-tint='rose'], :where([data-ground='rose']) { --h: var(--we-role-place-rose); }
+:where([data-ground='sun']) { --h: var(--we-role-sun); }
 
 html, body, #app { height: 100%; margin: 0; overflow: hidden; }
 * { box-sizing: border-box; }
@@ -22,7 +22,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 #app { background: var(--we-role-haze), var(--we-role-ground); }
 .ground { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
 .ground::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, var(--we-role-contour) 1px, transparent 1.5px) 0 0 / 24px 24px; opacity: 0; transition: opacity 0.46s; }
-[data-in-space] .ground::after { opacity: 1; }
+[data-in-space].ground::after { opacity: 1; }
 .of-space { position: absolute; inset: 0; opacity: 0; transition: opacity 0.5s var(--ease); will-change: opacity; background:
   radial-gradient(circle at var(--gx) var(--gy), color-mix(in oklab, var(--h) 17%, transparent) 0 20vmax, color-mix(in oklab, var(--h) 10%, transparent) 20.1vmax 33vmax, color-mix(in oklab, var(--h) 5%, transparent) 33.1vmax 50vmax, transparent 50.1vmax),
   linear-gradient(color-mix(in oklab, var(--h) 12%, var(--we-role-ground)), color-mix(in oklab, var(--h) 5%, var(--we-role-ground))); }
@@ -30,15 +30,18 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 
 .stage { position: fixed; inset: 0; overflow: clip; touch-action: none; }
 .plane { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
-.plane.moving { pointer-events: none; }
+/* While it moves nothing in it is for the hand: a clear pane lies over it. Said on the plane itself it is worked out for all that is in it. */
+.pane { position: absolute; inset: 0; z-index: 1000; display: none; }
+.plane.moving ~ .pane { display: block; }
 .frame { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; user-select: none; }
 .plane[data-layers='always'] .frame:not(.far), .plane[data-layers='motion'].moving .frame { will-change: transform; }
 
 /* The level one is in fills the window: its own rim and what is beside it show on the way in and out, and not at rest. */
-.frame.current > .disc, .frame.current > .cap, .frame.current > .faces, .frame.current > .kids, .frame.current > .fold, .frame.current > .turn, .frame.aside > * { transition: opacity 0.2s; }
-/* Not quite nothing: what is not drawn at all is let go by the graphics card, and has to be painted again on the way out, seven
+.frame.current > .disc, .frame.current > .cap, .frame.current > .faces, .frame.current > .kids, .frame.current > .fold, .frame.current > .turn, .frame.aside > :is(.disc, .cap, .orb, .under-it, .faces, .kids, .fold, .turn, .tie-dot, .face, .back, .rect, .edit) { transition: opacity 0.2s; }
+/* All that can lie in a frame is named: with a star Chrome gives up looking, and works out everything in the plane at the start and the end of a zoom.
+   Not quite nothing: what is not drawn at all is let go by the graphics card, and has to be painted again on the way out, seven
    times as big. That cost up to 100 ms (`scripts/measure.mjs`, group of 400: 30 of 504 frames, and none this way). */
-.plane:not(.moving) > .frame.current > :is(.disc, .cap, .faces, .kids, .fold, .turn), .plane:not(.moving) > .frame.aside > * { opacity: 0.0005; pointer-events: none; }
+.plane:not(.moving) > .frame.current > :is(.disc, .cap, .faces, .kids, .fold, .turn), .plane:not(.moving) > .frame.aside > :is(.disc, .cap, .orb, .under-it, .faces, .kids, .fold, .turn, .tie-dot, .face, .back, .rect, .edit) { opacity: 0.0005; pointer-events: none; }
 
 .frame.huge { visibility: hidden; }
 .frame.offstage > * { opacity: 0.0005 !important; }
@@ -109,7 +112,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .frame.far { pointer-events: none; }
 .frame.far > .disc { border: 1px solid color-mix(in oklab, var(--h) 60%, transparent) !important; border-radius: 3px !important; background: color-mix(in oklab, var(--h) 34%, var(--surface)) !important; box-shadow: none; }
 .frame.far[data-form='disc'] > .disc { border-radius: 50% !important; }
-.frame.far > :not(.disc) { display: none; }
+.frame.far > :is(.cap, .orb, .under-it, .faces, .kids, .fold, .turn, .tie-dot, .face, .back, .rect, .edit) { display: none; }
 
 /* People, on the rim of what they are in. */
 .dot { width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; flex: none; font-size: 11px; font-weight: 700; background: var(--we-role-surface-raised) center / cover; border: 2px solid var(--h, var(--dim)); color: var(--we-role-text); }
@@ -255,7 +258,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .tie-words .said:is(:hover, :focus-visible, .picked) { opacity: 1; }
 .tie-words button:is(:hover, .picked) { border-color: var(--we-role-accent-text); z-index: 1; }
 :is(.moving, .easing, .pulling) > :is(.ties, .tie-words) { opacity: 0; }
-.moving > .ties *, .moving > .tie-words * { pointer-events: none; }
 .arriving > :is(.ties, .tie-words) { animation: come 0.3s; }
 .tie-dot { position: absolute; left: -11px; top: calc(var(--d) * var(--r, 0.5) / 2 - 11px); width: 22px; height: 22px; border-radius: 50%; opacity: 0; cursor: crosshair; touch-action: none; z-index: 5; background: radial-gradient(circle, var(--we-role-accent) 0 4.5px, var(--we-role-ground) 5px 6.5px, transparent 7px); }
 [data-connects] > .frame.near:is(:hover, .picked):not(.turned, .held) > .tie-dot { opacity: 1; }
@@ -265,6 +267,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .connecting > .frame.near { cursor: crosshair; }
 .over > .tie-ask { translate: -50% 0; margin: 0; }
 .tie-ask .sentence { margin: 0; line-height: 1.4; overflow-wrap: anywhere; }
+
+/* The sizes of a frame are for its own parts. No view takes them, and handed down they make Chrome work out every view anew when one of them changes. */
+.rect > *, .face > * { --d: initial; --o: initial; --ring: initial; --size: initial; --r: initial; --scale: initial; }
 
 /* ---- a view that fills a level ---- */
 .rect { position: absolute; width: var(--w); height: var(--high); left: calc(var(--w) / -2); top: calc(var(--high) / -2); overflow: auto; contain: strict; scale: var(--size, 1); container-type: size; isolation: isolate; color: var(--we-role-text); font-family: var(--we-type-body-family, var(--we-font-family)); user-select: text; }

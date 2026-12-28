@@ -85,7 +85,7 @@
 [data-tier='far'] > .under-it b { font-size: max(11px, calc(11.5px * var(--land))); font-weight: 600; }
 [data-tier='far'] > .under-it .state { font-size: 11px; }
 /* On the way in its ring is as big as the window, and what is behind it is the place itself. */
-.plane:not(.moving) > .frame.onland.current > :is(.orb, .under-it), .plane:not(.moving) > .frame.onland.aside > * { opacity: 0.0005; visibility: hidden; }
+.plane:not(.moving) > .frame.onland.current > :is(.orb, .under-it), .plane:not(.moving) > .frame.onland.aside > :is(.disc, .cap, .orb, .under-it, .faces, .kids, .fold, .turn, .tie-dot, .face, .back, .rect, .edit) { opacity: 0.0005; visibility: hidden; }
 .frame.onland > .orb, .frame.onland > .under-it { transition: opacity 0.22s; }
 .moving > .frame.onland.bound > .under-it, .frame.onland.current > .under-it { opacity: 0; }
 .moving > .frame.onland.bound.near > .orb { opacity: 0; transition: opacity 0.4s 0.06s; }
@@ -131,6 +131,8 @@
 .land-question .end .why { flex: 1 1 180px; font-size: 13px; color: var(--dim); }
 
 [data-home] .hints { left: 50%; translate: -50% 0; max-width: none; }
+/* Between the node and the way to connect there is no room for them. */
+@media (max-width: 1000px) { [data-home] .hints { display: none; } }
 
 @media (min-width: 2000px) { :root { --bar: 72px; } .bar > * { zoom: 1.2; } }
 @media (max-width: 699px) {

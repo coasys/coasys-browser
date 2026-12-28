@@ -236,7 +236,9 @@ export class Plane {
     this.el = document.createElement('div');
     this.el.className = 'plane';
     this.el.dataset.layers = opts.layers;
-    host.append(this.el);
+    const pane = document.createElement('div');
+    pane.className = 'pane';
+    host.append(this.el, pane);
     this.string.setAttribute('viewBox', '-0.5 -0.5 1 1');
     this.string.classList.add('strings');
     this.sheet.className = 'paper';
@@ -1229,7 +1231,9 @@ export class Plane {
   private setState(f: Frame, state: FrameState): void {
     f.state = state;
     f.el.dataset.state = state;
-    if (f.rect) f.rect.inert = f.path.join('/') !== this.path.join('/');
+    // Only when it is another: written again it makes Chrome work out the whole view anew.
+    const still = f.path.join('/') !== this.path.join('/');
+    if (f.rect && f.rect.inert !== still) f.rect.inert = still;
     f.content?.setLive(state === 'live');
   }
 

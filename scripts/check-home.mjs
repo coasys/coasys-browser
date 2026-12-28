@@ -225,6 +225,41 @@ const way = await many.page.evaluate(async () => {
 console.log(`     40 places: a drag ${pull.median.toFixed(1)} ms a frame (95 %: ${pull.p95.toFixed(1)}), in and out ${way.median.toFixed(1)} (${way.p95.toFixed(1)}), at the ends ${way.ends.toFixed(0)} at most`);
 ok('40 places: 60 frames a second while one is dragged, and on the way in and out', pull.median < 17 && pull.p95 < 18 && way.median < 17 && way.p95 < 34, [pull, way]);
 
+// ---- the window becomes another one ----
+const turned = await open(SIZES.d, 'dark', 'home-turned-');
+await put(turned.page, 12);
+await turned.settle(600);
+const atFirst = await spots(turned.page, '');
+for (const size of [{ width: 1100, height: 640 }, { width: 700, height: 900 }, { width: 390, height: 844 }, { width: 1920, height: 1080 }, SIZES.d]) {
+  await turned.page.setViewportSize(size);
+  await turned.settle(700);
+  const wrong = [];
+  const here = await seen(turned.page);
+  for (const [i, x] of here.entries()) for (const y of here.slice(i + 1)) if (over(x, y) > 15) wrong.push([x.name, 'on', y.name]);
+  for (const a of here) {
+    // The curve as it is drawn, not as it was worked out.
+    const y = await turned.page.evaluate((x) => { const l = document.querySelector('.landed > svg .line'); const m = l.getScreenCTM(); let best = 0; let far = 1e9; const n = l.getTotalLength(); for (let i = 0; i <= 300; i++) { const p = l.getPointAtLength((n * i) / 300).matrixTransform(m); if (Math.abs(p.x - x) < far) [far, best] = [Math.abs(p.x - x), p.y]; } return best; }, a.x);
+    if (a.side === 'mine' ? a.top < y : a.bottom > y + 1) wrong.push([a.name, Math.round(a.top), Math.round(a.bottom), Math.round(y)]);
+    if (a.left < 0 || a.right > size.width) wrong.push([a.name, 'out of the window']);
+  }
+  await turned.shot(`${size.width}`);
+  ok(`the window becomes ${size.width} by ${size.height}: each place is on its side of the line that is drawn`, !wrong.length, wrong);
+}
+
+ok('and in the first window again all stand where they stood', (await spots(turned.page, '')) === atFirst);
+await turned.page.setViewportSize({ width: 1100, height: 640 });
+await turned.settle(700);
+const aside = await seen(turned.page);
+const one2 = aside.find((x) => x.name === 'Garden group');
+const rest2 = await spots(turned.page, one2.id);
+await drag(turned.page, one2.id, [one2.x + 60, one2.y - 60]);
+ok('in a window they were not chosen in, moving one moves no other', (await spots(turned.page, one2.id)) === rest2 && (await seen(turned.page)).find((x) => x.id === one2.id).x !== one2.x);
+await turned.page.reload();
+await turned.settle(500);
+await put(turned.page, 12);
+await turned.settle(700);
+ok('and so it is the next time', (await spots(turned.page, one2.id)) === rest2);
+
 // ---- a phone ----
 const m = await open(SIZES.m, 'dark', 'home-phone-', { hasTouch: true, isMobile: true });
 await put(m.page, 40);

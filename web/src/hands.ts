@@ -378,7 +378,8 @@ export class Hands {
     const chosen = here ? this.world.rim(this.picked!) : undefined;
     const rim = here ? chosen : this.world.rim(id);
     const over = this.plane.over;
-    const now = JSON.stringify([id, here, rim?.note, rim?.acts.map((a) => [a.title, a.confirm, a.copy])]);
+    const corner = this.plane.corner();
+    const now = JSON.stringify([corner, id, here, rim?.note, rim?.acts.map((a) => [a.title, a.confirm, a.copy])]);
     const more = here ? this.extra(this.picked!) : undefined;
     if (now === this.shown && !more && (!rim || over.firstChild)) return;
     // A question that is open there stays.
@@ -394,6 +395,7 @@ export class Hands {
     if (here && this.world.under?.(id).size && this.world.kids?.(id, this.picked!)?.beside) row.style.cssText = under(here.x, here.y - (here.d * (here.r ?? 1)) / 2), row.classList.add('above');
     else if (here) row.style.cssText = under(here.x, here.y + (here.d * (here.r ?? 1)) / 2);
     else if (sheet) row.style.cssText = under(sheet.x, sheet.y + sheet.h / 2), row.classList.add('of-sheet');
+    else row.style.cssText = `--cx:${corner.x}px;--cy:${corner.y}px`;
     if (more) row.append(more);
     if (!rim) return void over.append(row);
     for (const act of rim.acts) {

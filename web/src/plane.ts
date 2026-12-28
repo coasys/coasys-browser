@@ -438,6 +438,11 @@ export class Plane {
     this.stages.set(id, now);
     return now;
   }
+  /** The upper right corner of the free part of the window, in the pixels of the level: what can be done with the level itself hangs there. */
+  corner(): { x: number; y: number } {
+    const s = this.stage(this.current);
+    return { x: Math.round((this.vw - this.side() - 14 - s.x) / s.k), y: Math.round((this.nav + this.top() - s.y) / s.k) };
+  }
   private stages = new Map<string, { key: string; x: number; y: number; k: number }>();
   /** The camera that shows a frame at rest. */
   private fit(path: string[]): { x: number; y: number; k: number } {

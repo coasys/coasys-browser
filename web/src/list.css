@@ -84,8 +84,7 @@
 
 /* ---- the field ---- */
 /* What can be done with the level itself stands under it. */
-.rim.rim:not(.next, .of-sheet) { top: calc(var(--high) / -2 + 86px); }
-[data-picked] .rim.rim:not(.next, .of-sheet) { translate: calc(-100% - var(--east, 0px)) 0; }
+.rim.rim:not(.next, .of-sheet) { top: calc(var(--cy) + 86px / var(--rest, 1)); }
 .sift { position: fixed; right: 14px; top: calc(var(--bar) + 10px); z-index: 25; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; font-size: 13px; }
 .sift[data-open] .offer { display: none; }
 .sift { right: calc(14px + var(--east, 0px)); }

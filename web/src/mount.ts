@@ -1,6 +1,7 @@
 /** What is drawn in a circle that shows a view: the view over its source, with what the host lends it. */
 import { applyThemeVars } from '@we/schema-shared';
 
+import { display } from './display';
 import { engine, mountView, open, page, textOf, watch } from './engine';
 import { coded, type Levels, PAGE, split } from './levels';
 import { clip, whoIs } from './names';
@@ -71,8 +72,17 @@ export function mount(levels: Levels, themes: Map<string, unknown>, id: string, 
     return { setLive: (on) => s.setLive(on), dispose: () => (stops.forEach((f) => f()), s.dispose()) };
   }
   const theme = START.find((s) => s.theme && (space ? mode === 'view' && !address && s.view === levels.viewOf(id) : s.id.startsWith(`${source}|`)))?.theme;
-  // A template that is only here to be looked at has its own look. Everything else is in the browser's.
-  if (theme && mode === 'view') applyThemeVars(el, themes.get(theme) as never, { crossFade: false });
+  // A template that is only here to be looked at has its own look — where it may bring one: the two
+  // Space themes choices of Appearance. Everything else is in the browser's. A space's theme may
+  // cover the whole window where the person lets it; the browser's own comes back when it leaves.
+  let retheme: (() => void) | undefined;
+  if (theme && mode === 'view' && display.useTemplateTheme()) {
+    if (display.themeScopeGlobal()) {
+      applyThemeVars(document.documentElement, themes.get(theme) as never, { crossFade: false });
+      retheme = () => display.retheme();
+    } else applyThemeVars(el, themes.get(theme) as never, { crossFade: false });
+  }
+  const wrap = (c: Content): Content => (retheme ? { setLive: c.setLive, dispose: () => (c.dispose(), retheme!()) } : c);
   if (word !== undefined) {
     const m = mountView(el, 'describe', source, '', '', { 'place.word': (to: string) => (to.startsWith('!') ? levels.onDeed?.(source, to.slice(1)) : levels.onWord?.(levels.wordOf(`${source}|${coded(address)}`, to)!)) });
     const show = () => {
@@ -82,7 +92,7 @@ export function mount(levels: Levels, themes: Map<string, unknown>, id: string, 
     show();
     m.session.flush();
     const stop = watch(source, show);
-    return { setLive: m.setLive, dispose: () => (stop(), m.dispose()) };
+    return wrap({ setLive: m.setLive, dispose: () => (stop(), m.dispose()) });
   }
   if (mode === 'raw') {
     const m = mountView(el, 'raw', source, '', '');
@@ -92,7 +102,7 @@ export function mount(levels: Levels, themes: Map<string, unknown>, id: string, 
     show();
     m.session.flush();
     const stop = watch(source, show);
-    return { setLive: m.setLive, dispose: () => (stop(), m.dispose()) };
+    return wrap({ setLive: m.setLive, dispose: () => (stop(), m.dispose()) });
   }
   const view = levels.viewOf(id)!;
   // What somebody typed into the form of an action, by action and field. Kept here, never in a source.
@@ -119,7 +129,7 @@ export function mount(levels: Levels, themes: Map<string, unknown>, id: string, 
     show();
     m.session.flush();
     const stop = watch(source, show);
-    return { setLive: m.setLive, dispose: () => (stop(), m.dispose()) };
+    return wrap({ setLive: m.setLive, dispose: () => (stop(), m.dispose()) });
   }
-  return m;
+  return wrap(m);
 }

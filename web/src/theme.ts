@@ -17,25 +17,26 @@ export class Look {
     this.dark.addEventListener('change', () => this.chosen === 'system' && this.apply());
     this.apply();
   }
-  get chosen(): LookId {
+  /** Which was picked: a side of Glow, the system's, or another theme this browser has. */
+  get chosen(): string {
     const kept = localStorage.getItem(KEEP);
-    return LOOKS.some((l) => l.id === kept) ? (kept as LookId) : 'glow-dark';
+    return kept && (LOOKS.some((l) => l.id === kept) || Boolean(this.themes(kept))) ? kept : 'glow-dark';
   }
-  /** Which of the two it is now. */
-  get now(): 'glow-dark' | 'glow-light' {
-    return this.chosen === 'system' ? (this.dark.matches ? 'glow-dark' : 'glow-light') : (this.chosen as 'glow-dark' | 'glow-light');
+  /** Which of them is on now: Glow's side the system would pick when 'system', else the chosen one. */
+  get now(): string {
+    return this.chosen === 'system' ? (this.dark.matches ? 'glow-dark' : 'glow-light') : this.chosen;
   }
-  choose(id: LookId): void {
+  choose(id: string): void {
     localStorage.setItem(KEEP, id);
     this.apply();
   }
-  private apply(): void {
+  apply(): void {
     const root = document.documentElement;
-    const { browser, ...theme } = this.themes(this.now) as { browser?: Record<string, string> };
+    const { browser, ...theme } = this.themes(this.now) as { browser?: Record<string, string>; polarity?: string };
     applyThemeVars(root, theme as never, { crossFade: false });
     for (const [k, v] of Object.entries(browser ?? {})) root.style.setProperty(`--we-role-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, v);
     root.dataset.look = this.now;
-    root.style.colorScheme = this.now === 'glow-light' ? 'light' : 'dark';
+    root.style.colorScheme = theme.polarity === 'light' ? 'light' : 'dark';
     for (const f of this.heard) f();
   }
 }

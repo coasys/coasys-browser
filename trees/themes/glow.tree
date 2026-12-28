@@ -1,5 +1,5 @@
 THEME glow
-  NAME "Coasys Glow"
+  NAME "Coasys Glow (Lantern Commons)"
   ENTRY ( NAME schemaVersion, VALUE 7 )
   ENTRY ( NAME polarity, VALUE dark )
   ENTRY ( NAME accentHue, VALUE 156 )

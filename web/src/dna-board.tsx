@@ -173,7 +173,7 @@ export function DnaMap() {
             <Show when={may()} fallback={<p class="dna-quiet">Somebody who may change what can be here has to begin.</p>}>
               <p class="dna-quiet">Take a set and begin at once. You can take more later, and change what is in them. <button type="button" class="dna-word" data-word="!kind" onClick={() => deedOf(source, 'kind')}>Or make a kind of your own</button></p>
             </Show>
-            <Show when={facts()?.waits}><p class="dna-note">{facts()!.waits} You can begin all the same: what comes later stands beside it.</p></Show>
+            <Show when={facts()?.waits}><p class="dna-note">{facts()!.waits}{may() ? ' You can begin all the same: what comes later stands beside it.' : ''}</p></Show>
           </section>
         </Show>
         <div class="dna-row" hidden={bare() && !groups().length}>

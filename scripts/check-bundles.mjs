@@ -44,7 +44,7 @@ await mira.page.locator('.emptyplace button').click();
 await mira.settle();
 ok('the page asks what one wants to work with, with sets to take', /What do you want to work with/.test(await text(mira, '.dna-begin')) && (await mira.page.locator('.dna-offer').count()) >= 8, await text(mira, '.dna'));
 ok('and shows what is in one before it is taken', /title, notes, who, due/.test(await mira.page.locator(offer('tasks')).evaluate((e) => { e.querySelector('details').open = true; return e.innerText; })));
-ok('who may only look sees the page, no button to change it, and why', /connected to look only/.test(await text(reader, '.dna-shut')) && !(await reader.page.locator('.dna-yes, .dna [data-word^="!"]').count()), await text(reader, '.dna'));
+ok('who may only look sees the page, no button to change it, and why', /connected to look only/.test(await text(reader, '.dna-shut')) && !(await reader.page.locator('.dna-yes, .dna [data-word^="!"]').count()) && !/You can begin/.test(await text(reader, '.dna')), await text(reader, '.dna'));
 await reader.shot('1-reader');
 
 // ---- one takes a set, the other uses it ----

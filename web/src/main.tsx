@@ -47,7 +47,8 @@ import { coverWindow, lists, MACHINES, sheets } from './mount';
 import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
-import { bindDeed, bindTold, change, DnaPages, helper, install, mayKinds, sets } from './dna-page';
+import { offered } from './can';
+import { bindDeed, bindTold, change, DnaPages, helper, install, sets } from './dna-page';
 import { sketch } from './agent/sketch';
 import { kindShapes } from './agent/use';
 import { treeOf } from './preview';
@@ -441,7 +442,8 @@ for (const { from, label, icon, kinds } of BEGINNINGS) {
 /** Where one brings in more: the page that says what the place is. For the place itself, and for who may. */
 const moreKinds = (): (() => void) | undefined => {
   const at = shown === world && plane.current ? world.at(plane.current) : undefined;
-  return at && !at.address && mayKinds(at.source) ? () => {
+  // Read from the tree that is here already: this is asked with every change of a level, and a place can hold thousands of things.
+  return at?.tree && !at.address && offered(at.tree).some((a) => a.name === 'bring') ? () => {
     const page = world.wordOf(plane.current);
     // Who comes for more gets there, and not to what is here already.
     const show = (left: number): void => {
@@ -502,7 +504,7 @@ begins.hidden = true;
 document.body.append(begins);
 const beginning = (): void => {
   const at = shown === world && ['data', 'list'].includes(world.modeOf(plane.current)) ? world.at(plane.current) : undefined;
-  const go = at?.tree && !at.address && !part(at.tree, 'PENDING') ? moreKinds() : undefined;
+  const go = at?.tree && !at.address && !part(at.tree, 'PENDING') && !world.tray(plane.current)?.make.length ? moreKinds() : undefined;
   const facts = go && factsOf((a, ask) => openAt(at!.source, a, ask));
   begins.hidden = !facts || facts.guessed || !bareOf(facts);
   if (begins.hidden) return void begins.replaceChildren();

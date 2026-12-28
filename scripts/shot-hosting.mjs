@@ -4,7 +4,7 @@
  *
  *   PATH=/home/marvin/.nvm/versions/node/v24.24.0/bin:$PATH node scripts/shot-hosting.mjs
  *
- * Writes PNG files under /mnt/hdd/work/browser-qa/hosting-mode/shots/.
+ * Writes PNG files under /mnt/hdd/work/browser-qa/hosting-mode/shots2/.
  */
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -12,22 +12,22 @@ import { existsSync } from 'node:fs';
 
 const { chromium } = createRequire(new URL('../web/package.json', import.meta.url))('playwright');
 
-const out = '/mnt/hdd/work/browser-qa/hosting-mode/shots';
+const out = '/mnt/hdd/work/browser-qa/hosting-mode/shots2';
 const port = 4188;
 const url = `http://127.0.0.1:${port}/`;
 const hour = 3600_000;
 
 const users = [
   { did: 'did:ada', email: 'ada@example.com', seenAgoMs: 60_000, perspectiveCount: 2, remainingCredits: '0', freeAccess: false },
-  { did: 'did:cy', email: 'cy@example.com', seenAgoMs: 30_000, perspectiveCount: 1, remainingCredits: '25', freeAccess: false },
+  { did: 'did:cy', email: 'cy@example.com', seenAgoMs: 30_000, perspectiveCount: 1, remainingCredits: '0.004', freeAccess: false },
   { did: 'did:bob', email: null, seenAgoMs: 27 * hour, perspectiveCount: 1, remainingCredits: '4', freeAccess: true },
 ];
 const rates = [
   { description: 'llm', label: 'LLM', priceInHOT: 0.05, per: 'per token', saved: true },
   { description: 'embed', label: 'Embedding', priceInHOT: 0.01, per: 'per call', saved: false },
 ];
-const history = [{ direction: 'in', amount: 1000, from: 'ada@example.com', timestamp: '2026-12-01', unit: 'HF', status: 'settled' }];
-const balance = { amount: 2.1, unit: 'HF' };
+const history = [{ id: 'a', tx_type: 'Accept', amount: { '0': 1000 }, counterparty: 'ada@example.com', timestamp: Date.parse('2026-12-14T18:05:00Z') * 1000, history: [{ id: 'p', tx_type: 'Proposal', amount: { '0': 1000 } }] }];
+const balance = { balance: { '0': 1020 } };
 const address = { values: { public_origins: ['https://host.example:12001'] } };
 const noAddress = { values: {} };
 
@@ -103,7 +103,7 @@ async function up() {
   throw new Error(`vite did not answer\n${viteLog.slice(-800)}`);
 }
 
-const sizes = [[1440, 900], [1280, 720], [390, 720]];
+const sizes = [[1280, 720], [390, 844]];
 let failed = 0;
 const browser = await chromium.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
 try {

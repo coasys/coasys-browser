@@ -159,6 +159,33 @@ await talks.settle(500);
 ok('it stands in the talk of what it is about', (await talks.page.locator('.side [data-lines]').innerText()).includes('I can bring a ladder'), await talks.page.locator('.side [data-lines]').innerText());
 await talks.page.context().close();
 
+// ---- by what the map goes, where nobody says it ----
+const plain = (id, near) => `NEIGHBOURHOOD ${id}
+  NAME "Birds"
+  ADDRESS "neighbourhood://${id}"
+  DNA
+    SHAPE ( NAME Sighting, PROPERTY ( NAME title, TYPE string, REQUIRED ), RELATION ( NAME shot, SHAPE ImageBlock ), RELATION ( NAME cover_picture ), RELATION ( NAME place, SHAPE Spot ) )
+    SHAPE ( NAME ImageBlock, PROPERTY ( NAME title, TYPE string ) )
+    SHAPE ( NAME Spot, PROPERTY ( NAME name, TYPE string, REQUIRED ) )
+  GROUP
+    OF Sighting
+${Array.from({ length: 6 }, (_, i) => `    RECORD s${i} ( title "Bird ${i}", shot <i${i % 2}>, cover_picture <i0>${near && i < 3 ? ', place <o1>' : ''}, AT 2026-01-0${i + 1}T08:00 )`).join('\n')}
+  GROUP
+    OF ImageBlock
+    RECORD i0 ( title "One picture", AT 2026-01-01T07:00 )
+    RECORD i1 ( title "Another one", AT 2026-01-01T07:01 )
+  GROUP
+    OF Spot
+    RECORD o1 ( name "The pond", AT 2026-01-01T06:00 )
+`;
+for (const [id, near, by] of [['birds', true, 'place'], ['birds-2', false, 'kind']]) {
+  await page.evaluate(([n, t]) => window.browser.world.hold(n, t), [id, plain(id, near)]);
+  await p.go(`${id}|`);
+  await p.settle(400);
+  const m = await map();
+  ok(`a picture is not what the map goes by, though most name one: ${by}`, m?.guess === by, m);
+}
+
 // ---- things are made and changed on it ----
 const make = async (q, kind, text) => { await q.page.locator('.tray button', { hasText: kind }).first().click(); await q.page.locator('.tray .asking textarea, .tray .asking input').first().fill(text); await q.page.keyboard.press('Enter'); };
 await p.go('hall|');

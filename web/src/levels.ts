@@ -84,6 +84,9 @@ const LOOKED = 90;
 const KEEP = 'arrange:';
 /** Those that hang on nothing and have nothing on them, when there are many: they wait together. It is no kind, and no record. */
 const HEAP = 'heap:';
+/** The words for a picture or a file, in the name of a kind or of a field: many things can have the same one, and none belongs to it. */
+const FILES = /\b(picture|image|photo|photograph|avatar|thumbnail|icon|logo|cover|banner|file|attachment|media|video|audio|recording)s?\b/i;
+const isFile = (...names: (string | undefined)[]): boolean => names.some((x) => x && FILES.test(words(x).replace(/[_-]+/g, ' ')));
 /** So many of these stand round the space by themselves. */
 const ALONE = 12;
 /** The place with what is only there to be looked at. */
@@ -1098,8 +1101,9 @@ export class Levels {
     if (!rels.length) {
       const used = new Map<string, { n: number; kind: string; field: string; to: Set<string> }>();
       const all = things.map((k) => ({ k, rows: (this.port.open(source, k, page(0, READ.page))?.[3] ?? []).filter((r) => r[0] === 'RECORD') }));
-      const here = new Set(all.flatMap(({ rows }) => rows.map((r) => String(r[1]))));
-      for (const { k, rows } of all) for (const r of rows) for (const f of r[3]) if (f[2] && f[0] !== 'BY' && here.has(String(f[1])) && String(f[1]) !== String(r[1])) { const key = `${k}.${f[0]}`; const had = used.get(key) ?? { n: 0, kind: k, field: f[0], to: new Set<string>() }; had.n++; had.to.add(String(f[1])); used.set(key, had); }
+      // A picture or a file is nothing to hang on.
+      const here = new Set(all.filter(({ k }) => !isFile(k, each(k)?.label)).flatMap(({ rows }) => rows.map((r) => String(r[1]))));
+      for (const { k, rows } of all) for (const r of rows) for (const f of r[3]) if (f[2] && !isFile(f[0]) && f[0] !== 'BY' && here.has(String(f[1])) && String(f[1]) !== String(r[1])) { const key = `${k}.${f[0]}`; const had = used.get(key) ?? { n: 0, kind: k, field: f[0], to: new Set<string>() }; had.n++; had.to.add(String(f[1])); used.set(key, had); }
       // One that brings several together says more than one that most have, each with another thing.
       const most = [...used.values()].sort((a, b) => b.n - b.to.size - (a.n - a.to.size) || b.n - a.n || (a.field < b.field ? -1 : 1))[0];
       if (most) (rels = [{ kind: most.kind, field: most.field, of: '' }]), (guess = each(most.kind)?.fields.find((f) => f.name === most.field)?.label ?? words(most.field).toLowerCase());

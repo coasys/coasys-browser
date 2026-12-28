@@ -155,6 +155,7 @@ async function way(kind, name, before) {
       console.log(`     ${JSON.stringify(await cards(mira))}`);
       ok('and no speaker is taken for a thing', await until(async () => !(await cards(mira)).some((c) => /^did:/.test(c.name)), 15_000), await cards(mira));
       await mira.page.waitForTimeout(1500);
+      ok('each with Keep and Skip to press, and how much was said about one', await until(() => mira.page.evaluate(() => { const top = [...document.querySelectorAll('.frame[data-suggested]')].filter((f) => f.querySelector(':scope > .disc').getBoundingClientRect().width > 100 && getComputedStyle(f.querySelector(':scope > .disc')).opacity > 0.5); return top.length > 0 && top.every((f) => { const b = f.querySelector('[data-judge=keep]')?.getBoundingClientRect(); return b && b.height > 15 && document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.dataset.judge === 'keep'; }) && /said in \d/.test(top.map((f) => f.innerText).join()); }), 10_000), await mira.page.evaluate(() => [...document.querySelectorAll('.frame[data-suggested]')].map((f) => f.innerText)));
       await mira.shot(`${name}-4-found`);
       await yuki.shot(`${name}-4-found`);
       const had = (await cards(mira)).filter((c) => c.suggested).length;

@@ -566,6 +566,8 @@ export class Levels {
     if (!this.setting.card || id === this.root || field || make || word !== undefined || this.asleep(source)) return undefined;
     const t = this.tree(id);
     if (t?.[0] !== 'RECORD' || (entered && this.modeOf(id) !== 'view')) return undefined;
+    // A suggestion has its two buttons, and what a call spoke of has its number: a view knows of neither.
+    if (!entered && (part(t, 'SUGGESTED') || part(t, 'SAID'))) return undefined;
     const kind = textOf(t, 'OF') ?? '';
     // On a level the browser draws the kind and the name, and the fragment what stands under them, when there is room for it.
     return entered ? this.setting.card(kind, 'large') : px >= 170 ? this.setting.card(kind, 'small') : undefined;

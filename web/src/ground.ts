@@ -8,14 +8,31 @@ import { tintOf } from './look';
 import { hueOf } from './names';
 import { textOf } from './tree';
 
+/** All but the frames, where the views are: each of these has a colour of its own. */
+const AROUND = 'body > :not(#app, script), #app > :not(.stage), .stage > :not(.plane), .plane > :not(.frame)';
 const DIM = [1, 0.72, 0.55, 0.45];
 
 export class Ground {
   readonly el = document.createElement('div');
   private now?: { key: string; el: HTMLElement };
+  /** The colour of the space one is in. */
+  tint = '';
+  /**
+   * What is around the plane takes it, each for itself, and what lies in the plane beside its frames. It is not said at the
+   * root: then Chrome works out every element anew, with all that is in the views, at the start of a zoom (85 ms for 4000).
+   */
+  private colour(tint: string): void {
+    const news = tint !== this.tint;
+    this.tint = tint;
+    if (news) for (const e of document.querySelectorAll<HTMLElement>(AROUND)) e.dataset.ground = tint;
+  }
   constructor(private world: Levels) {
     this.el.className = 'ground';
     this.el.setAttribute('aria-hidden', 'true');
+    // What comes later has it too, before it is seen.
+    const come = new MutationObserver((all) => { for (const { addedNodes } of all) for (const e of addedNodes) if (e instanceof HTMLElement && e.matches(AROUND)) e.dataset.ground = this.tint; });
+    come.observe(document.body, { childList: true });
+    come.observe(document.getElementById('app')!, { childList: true });
   }
   /** The space a way ends in, or nothing for what belongs to no space. */
   private spaceOf(path: string[]): string | undefined {
@@ -29,10 +46,9 @@ export class Ground {
     const cover = t ? textOf(t, 'COVER') : undefined;
     const hue = space ? this.world.label(space).hue : undefined;
     const key = space ? `${space} ${hue} ${cover?.length ?? 0}` : '';
-    const root = document.documentElement;
-    const tint = hue === undefined ? 'sun' : tintOf(hue);
-    if (root.dataset.ground !== tint) root.dataset.ground = tint;
-    root.toggleAttribute('data-in-space', Boolean(space));
+    this.colour(hue === undefined ? 'sun' : tintOf(hue));
+    const tint = this.tint;
+    this.el.toggleAttribute('data-in-space', Boolean(space));
     if (key !== (this.now?.key ?? '')) {
       const gone = this.now?.el;
       this.now = undefined;

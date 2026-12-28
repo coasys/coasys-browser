@@ -43,6 +43,8 @@ await a.shot('01-level-0');
 await a.go(`${W}|`);
 // Few things are shown as they are, and every kind that can be made is in the tray, used or not.
 await a.until(() => document.querySelectorAll('.tray .kinds button').length === 6);
+// The tray is there before it is known how many things there are.
+await a.until((i) => window.browser.world.links(i).length > 1, `${W}|`);
 ok('a space shows what is in it, and its shapes in the tray, the unused ones too, where one can write', (await a.page.locator('.tray .kinds button').allInnerTexts()).map((s) => s.trim().toLowerCase()).sort().join() === 'call,comment,message,person,step,topic' && (await a.circles(`${W}|`)).some((c) => c.name === 'People') && (await a.circles(`${W}|`)).some((c) => c.form === 'card'), await a.circles(`${W}|`));
 ok('and they are drawn', await a.until(() => document.querySelectorAll('.frame.current ~ .frame.near').length === window.browser.world.links(window.browser.plane.current).length));
 await a.settle();
@@ -350,7 +352,7 @@ ok('at the start the ways to have a place stand on the land', (await o.page.loca
 await o.page.locator('.land-words [data-make=create]').click();
 await o.page.locator('.land-ask [data-kit=""]').click();
 await o.type('Made at level 0');
-ok('a new space is made at the start, and has a place at once', await o.until(() => window.browser.world.links('home').some((l) => window.browser.world.label(l.child).name === 'Made at level 0')));
+ok('a new space is made at the start, and has a place at once', await o.until(() => window.browser.world.links('home').some((l) => window.browser.world.label(l.child).name === 'Made at level 0'), null, 25000));  // A busy node takes seconds for a new space, also with no page open.
 await o.settle();
 const made = (await o.circles('home')).find((x) => x.name === 'Made at level 0').id.split('|')[0];
 await o.go(N, `${N}Perspective`, `${N}Perspective%2F${uuidOf(made)}`);

@@ -517,6 +517,8 @@ const beside = (): void => {
   root.toggleAttribute('data-home', id === world.root);
   const button = (cls: string, text: string, label: string, run: () => void, on?: boolean) => {
     const b = el('button', cls, text);
+  // Beside the window of a call and these the things would be too small to be read: then the call is its strip.
+  calls?.fold(!phone() && level && innerWidth - 392 - (at && !dropped ? column() : 0) - (about || picked ? wide() : 0) < 620);
     b.type = 'button';
     b.setAttribute('aria-label', label);
     if (on !== undefined) b.setAttribute('aria-pressed', String(on));

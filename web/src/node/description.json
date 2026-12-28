@@ -227,7 +227,7 @@
      "label": "Join with a link",
      "kind": "create",
      "labels": {
-      "url": "Address of the neighbourhood"
+      "url": "The link you were sent"
      },
      "of": "NEIGHBOURHOOD"
     },

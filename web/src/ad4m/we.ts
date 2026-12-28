@@ -26,6 +26,8 @@ export const callOf = (group: string): Tree => n('ACTION', null, n('NAME', 'call
   n('WHICH', null, n('WHERE', null, n('OBJECT', null, n('ENTRY', null, n('NAME', 'kind'), n('VALUE', 'call'))))),
   n('PARAMS', null, n('PARAM', null, n('NAME', 'participants'), n('TYPE', 'ref'), n('LABEL', 'who is in it'), n('MANY'), n('ANCHOR', `${TALK}Call.present`))));
 export const callValues = (values: Record<string, unknown>): Record<string, unknown> => ({ ...values, kind: 'call', mode: 'feed' });
+/** What was spoken in a call stands in the call, and is not one of the texts of the place: a talk of a minute has twenty. Who asks for it by its source gets it. */
+export const unheard = (shape: Shape): { where?: Record<string, unknown> } => (shape.cls === LINE && shape.properties.some((p) => p.name === 'source') ? { where: { NOT: { source: 'spoken' } } } : {});
 /** The sound of a call goes by this name in We, so that its people and ours meet. */
 export const roomOf = (kind: string | undefined, id: string): string => (kind === COLLECTION ? `call:${id}` : id);
 

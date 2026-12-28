@@ -3,7 +3,7 @@
  *
  *   PORT=… node scripts/check-open.mjs [folder for pictures]
  */
-import { counter, launch, person } from './lib.mjs';
+import { counter, covered, launch, person } from './lib.mjs';
 const { ok, end } = counter();
 const browser = await launch();
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -58,6 +58,7 @@ const small = await page.evaluate(() => [...document.querySelectorAll('.frame.ne
 ok('three levels can be read at once', small >= 11, small);
 const under = await page.evaluate(() => { const r = document.querySelector('.rail').getBoundingClientRect(); return [...document.querySelectorAll('.frame.near .disc')].filter((e) => { const b = e.getBoundingClientRect(); return b.x < r.right && b.y < r.bottom && b.bottom > r.y; }).length; });
 ok('and nothing is under the rail', under === 0, under);
+ok('no card is under anything fixed', !(await covered(page)).length, await covered(page));
 await p.shot('03-room');
 await p.go();
 await p.go('talk|', L);

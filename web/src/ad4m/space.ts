@@ -22,7 +22,7 @@ import { fileOf, type Json, MARK, MARK_FIELD, MARK_SHAPE, marksOf, NOTE, noteOf,
 import { sameName } from './people';
 import { Around } from './around';
 import { CHILD, Found, HEARD, RECOGNISED } from './found';
-import { callOf, callValues, COLLECTION, LINE, type TalkForm, talkForm } from './we';
+import { callOf, callValues, COLLECTION, LINE, type TalkForm, talkForm, unheard } from './we';
 import { EVERY, Glimpse, Presence } from './presence';
 import { clip, titleOf } from '../names';
 import { BOOKS, connectsOf, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
@@ -844,6 +844,11 @@ export class Ad4mSpace implements PageSource {
   private airTries = 0;
   private airing?: ReturnType<typeof setTimeout>;
   private lookers = new Set<() => void>();
+  /** The node calls it another thing now, or it is shared since a moment: whoever wanted to know who is here is told from then on. */
+  now(handle: Handle): void {
+    this.handle = handle;
+    if (this.lookers.size) this.listen();
+  }
   near(look: () => void): () => void {
     this.lookers.add(look);
     this.listen();
@@ -1026,11 +1031,18 @@ export class Ad4mSpace implements PageSource {
     return this.groups?.has(shape.name) ? shape.name : shape.cls;
   }
 
+  private queryOf(g: Group, ask?: Tree): Query {
+    const q = queryOf(g.tied ? n('ASK', null, ...(ask?.[3] ?? []), g.tied.tie) : ask, g.shape);
+    const { where } = g.tied || q.reads.has('source') ? {} as { where?: undefined } : unheard(g.shape);
+    if (where) (q.where = q.where ? both([q.where, where]) : where), q.reads.add('source');
+    return q;
+  }
+
   private answer(g: Group, ask?: Tree): Tree {
     const key = JSON.stringify(ask ?? null);
     let a = g.answers.get(key);
     if (!a) {
-      const query = queryOf(g.tied ? n('ASK', null, ...(ask?.[3] ?? []), g.tied.tie) : ask, g.shape);
+      const query = this.queryOf(g, ask);
       g.answers.set(key, (a = { ask, query, left: query.left, stale: true, whole: true, named: new Set(), recount: false, told: false, at: 0 }));
     }
     a.told = false;
@@ -1172,7 +1184,7 @@ export class Ad4mSpace implements PageSource {
           const had = old?.get(name);
           if (had && JSON.stringify(had.shape) !== JSON.stringify(shape)) {
             // Its questions mean something else now.
-            for (const a of had.answers.values()) Object.assign(a, { query: queryOf(a.ask, shape), stale: true, whole: true });
+            for (const a of had.answers.values()) Object.assign(a, { query: this.queryOf({ ...had, shape }, a.ask), stale: true, whole: true });
             had.staleCount = true;
             for (const r of this.records.values()) if (r.tree?.[3][0][1] === name) r.stale = true;
           }
@@ -1210,7 +1222,7 @@ export class Ad4mSpace implements PageSource {
     g.staleCount = false;
     this.ask(`${g.name} count`, async () => {
       try {
-        g.count = (await this.reader.query(this.handle.uuid, g.shape.cls, { limit: 0, count: true })).total ?? 0;
+        g.count = (await this.reader.query(this.handle.uuid, g.shape.cls, { ...(g.tied ? {} : unheard(g.shape)), limit: 0, count: true })).total ?? 0;
       } catch (e) {
         g.staleCount = true;
         throw e;

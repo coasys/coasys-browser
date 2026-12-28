@@ -18,6 +18,8 @@ export interface InspectorHost {
   enter(id: string): void;
   ask(ask: Ask | undefined, box: HTMLElement, over: () => void): void;
   shut(): void;
+  /** What the browser itself can do with it on the canvas: open it there, connect it. */
+  extra(id: string): HTMLElement[];
 }
 const MOST = 12;
 const upper = (s: string): string => s.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
@@ -54,7 +56,7 @@ export class Inspector {
     const back = world.back(it);
     // Who made it and when has a part of its own; an empty field nobody can write says nothing.
     const fields = (about?.fields ?? []).filter((f) => f.value || f.write);
-    const now = JSON.stringify([it, label.name, label.word, label.state, label.icon, fields, ties, up.map((u) => world.label(u).name), inside.map((i) => world.label(i).name), adds.map((a) => a.label), rim?.acts.map((a) => a.title), rim?.note, back]);
+    const now = JSON.stringify([it, label.name, label.word, label.state, label.icon, fields, ties, up.map((u) => world.label(u).name), inside.map((i) => world.label(i).name), adds.map((a) => a.label), rim?.acts.map((a) => a.title), rim?.note, back, world.kids(level, it), world.branch(level, it)]);
     if (now === this.shown || this.el.querySelector('.edit')) return;
     this.shown = now;
     this.el.dataset.tint = tintOf(label.hue);
@@ -78,7 +80,7 @@ export class Inspector {
     const said = (c: (typeof ties)[number]): HTMLElement => (c.a === it ? link(c.b, c.words || 'connected with') : ((p) => (p.append(` ${c.words || 'is connected with'} this`), p))(link(c.a)));
     const made = [...(back ? [el('p', '', `Made by ${back.who}, ${back.when}`), el('p', back.tone === 'invalid' ? 'note' : 'for', `Signature: ${back.signed}`)] : [])];
     this.el.replaceChildren(
-      head, el('h2', '', label.name), ...(about?.whatFor ? [el('p', 'for', about.whatFor)] : []),
+      head, el('h2', '', label.name), ...(about?.whatFor ? [el('p', 'for', about.whatFor)] : []), ...((x) => (x.length ? [((d) => (d.append(...x), d))(el('div', 'picks here'))] : []))(this.host.extra(it)),
       ...(fields.length ? [rows(fields, (field, box) => { const e = el('div', 'edit'); box.append(e); box.classList.add('writing'); this.host.ask(world.ask([field]), e, () => { e.remove(); box.classList.remove('writing'); this.shown = ''; this.look(this.id); }); })] : []),
       ...part('Connections', ...ties.filter((c) => !c.main).map(said)),
       ...part('Belongs to', ...up.map((u) => link(u))),

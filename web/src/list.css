@@ -84,9 +84,9 @@
 
 /* ---- the field ---- */
 /* What can be done with the level itself stands under it. */
-.rim.rim:not(.next, .of-sheet) { top: calc(var(--high) / -2 + 86px + var(--call, 0px)); }
+.rim.rim:not(.next, .of-sheet) { top: calc(var(--high) / -2 + 86px); }
 [data-picked] .rim.rim:not(.next, .of-sheet) { translate: calc(-100% - var(--east, 0px)) 0; }
-.sift { position: fixed; right: 14px; top: calc(var(--bar) + 10px + var(--call, 0px)); z-index: 25; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; font-size: 13px; }
+.sift { position: fixed; right: 14px; top: calc(var(--bar) + 10px); z-index: 25; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; font-size: 13px; }
 .sift[data-open] .offer { display: none; }
 .sift { right: calc(14px + var(--east, 0px)); }
 .sift .show, .sift .box { height: 34px; border-radius: 17px; border: 1px solid var(--line); background: var(--surface); }
@@ -116,7 +116,7 @@
 .frame[data-hits]::after { content: attr(data-hits) ' fit'; position: absolute; top: calc(var(--d) * 0.2); translate: -50% 0; padding: 2px 9px; border-radius: 99px; background: var(--we-role-accent); color: var(--we-role-on-accent); font-size: 12px; font-weight: 700; white-space: nowrap; }
 
 /* Who is here stands left of the button, and under the field when that is open. */
-:root:has(.sift[data-open]:not([hidden])) .whohere { top: calc(var(--bar) + 52px + var(--call, 0px)); right: 14px; }
+:root:has(.sift[data-open]:not([hidden])) .whohere { top: calc(var(--bar) + 52px); right: 14px; }
 :root:has(.sift[data-open]:not([hidden])) .whohere { right: calc(14px + var(--east, 0px)); }
 /* On the land a place says itself that there is a call, and who is in it. */
 [data-home] .others .ringing { opacity: 0; }

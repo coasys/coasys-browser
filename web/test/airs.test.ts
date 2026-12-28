@@ -19,3 +19,17 @@ test('a space whose language is not ready says no at first: it is asked again, a
   stop();
   space.dispose();
 });
+test('whoever makes a place hears the others from the moment it is shared, without a call and without a new start', async () => {
+  let heard = 0;
+  const writer = { may: () => ({ open: true }), knows: () => true, renames: () => false, carries: async () => ['signals'], members: async () => [], broadcast: async () => true, hear: () => (heard++, () => {}) };
+  const handle = { uuid: 'u', name: 'Mine' };
+  const space = new Ad4mSpace({ me: 'did:key:me', onGap: () => () => {}, profile: () => null, watch: () => () => {} } as never, handle as never, () => {}, writer as never);
+  const stop = space.near(() => {});
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(heard, 0, 'nobody to hear yet');
+  space.now({ ...handle, sharedUrl: 'neighbourhood://x' } as never);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(heard, 1);
+  stop();
+  space.dispose();
+});

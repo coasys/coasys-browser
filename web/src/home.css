@@ -43,6 +43,16 @@
 .land-words .none p { margin: 0; max-width: 46ch; color: var(--dim); font-size: calc(14px * var(--land)); }
 .land-words .none .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
 
+/* That something is on its way stands on its own side of the line, where no button is: under the bar, or at the lower edge. */
+[data-home] .ad4m.ad4m > .making { top: calc(var(--bar) + 14px); bottom: auto; }
+[data-home][data-making='mine'] .ad4m.ad4m > .making { top: auto; bottom: 14px; }
+[data-home]:has(.ad4m > .making:not([hidden]))[data-making='mine'] .hints { display: none; }
+/* A page with a node of its own has one way to it here: the one at the left. */
+[data-home] .ad4m[data-own] > .open { display: none; }
+
+/* Where nothing is there is nothing to filter. */
+[data-home]:not([data-list]):has(.land-words .none) .sift .show { display: none; }
+
 /* The land is the level itself: it has no circle of its own, also not on the way. */
 .frame[data-path='home'] > :not(.rect) { display: none; }
 

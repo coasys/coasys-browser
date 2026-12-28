@@ -28,12 +28,13 @@ export const SIGNS = {
 };
 /** How it stands with the others, said short and in a sentence. Nothing is said of what is not known. */
 export const STATES: Record<string, { word: string; say: string; sign: string }> = {
-  sharing: { word: 'Being shared', say: 'Your node is making a language for it and publishing it. This can take a minute.', sign: SIGNS.sync },
+  sharing: { word: 'Sharing it…', say: 'Your node is making a language for it and publishing it. This can take a minute.', sign: SIGNS.sync },
   joining: { word: 'Joining', say: 'Your node is joining. Nothing of it is here yet.', sign: SIGNS.sync },
   coming: { word: 'Syncing', say: 'Not all of it has come from the others yet.', sign: SIGNS.sync },
   broken: { word: 'Not connected', say: 'What connects it with the others could not be installed on your node. What you write here stays here.', sign: SIGNS.off },
 };
-export const kindWord = (p: Seen, long = true): string => (p.kind === 'private' ? 'Only me' : p.kind === 'read' ? 'Read only' : p.kind === 'examples' ? 'To look at' : p.kind === 'unknown' ? '' : p.people > 1 ? (long ? `Shared · ${p.people} people` : `${p.people} people`) : 'Shared');
+/** While it is being shared neither word is true yet. */
+export const kindWord = (p: Seen, long = true): string => (p.state === 'sharing' ? '' : p.kind === 'private' ? 'Only me' : p.kind === 'read' ? 'Read only' : p.kind === 'examples' ? 'To look at' : p.kind === 'unknown' ? '' : p.people > 1 ? (long ? `Shared · ${p.people} people` : `${p.people} people`) : 'Shared');
 
 /** A picture for a place that has none: drawn from its name, the same on four sides, in its colour. */
 export function sigil(name: string): string {
@@ -229,8 +230,8 @@ export class Home {
         box.append(el('h2', '', head), el('p', '', text), line);
         kids.push(box);
       };
-      say('out', 'Nobody out here yet.', 'Places you share or join stand on this side of the line. Further back is smaller. You decide how far.', row('out'), s.horizon + (s.line - s.horizon) * 0.26);
-      say('mine', 'This is your ground.', !kept ? 'Connect your node, and your places stand here.' : kept.here ? 'What you make on this side stays on your node. Nobody else sees it.' : `What you make here is not shared with anybody. Your node is kept at ${kept.host}.`, kept ? row('mine') : [press('Connect your node', () => host.door(), 'fill')], s.line + s.ground * 0.16);
+      say('out', 'With others', kept ? 'Were you sent a link? Join with it. Or make a place and invite people to it.' : 'Places you share or join stand on this side of the line.', row('out'), s.horizon + (s.line - s.horizon) * 0.26);
+      say('mine', 'Begin here.', !kept ? 'Connect your node, and your places stand here.' : `Make a place for your notes and tasks. ${kept.here ? 'Nobody else sees it' : `It is not shared with anybody. Your node is kept at ${kept.host}`}. You can share it later.`, kept ? row('mine').map((b) => (b.classList.add('fill'), b)) : [press('Connect your node', () => host.door(), 'fill')], s.line + s.ground * 0.16);
     } else {
       const [up, down] = [put(el('div', 'acts'), `right:${right}px;top:${at.join.top}px`), put(el('div', 'acts'), `right:${right}px;top:${at.make.top}px`)];
       up.append(...row('out'));
@@ -246,7 +247,8 @@ export class Home {
     }
     const chip = put(press(kept ? `Your node · ${kept.here ? 'this computer' : `kept at ${kept.host}`}` : 'No node connected', () => (kept ? host.node() : host.door()), 'chip'), `left:${s.phone ? 10 : 18}px;top:${s.h - 12 - 32 * s.f}px`);
     chip.classList.toggle('host', !kept?.here);
-    kids.push(chip);
+    // Without a node, and with nothing here, the one button in the middle says what to do.
+    if (kept || !none) kids.push(chip);
     this.words.replaceChildren(...kids);
   }
 
@@ -535,7 +537,7 @@ export class Home {
       r.append(join);
       rows.push(r);
     }
-    if (p.kind === 'private') rows.push(!kept || kept.here ? row(SIGNS.node, '', 'Only on your node, ', strong('this computer'), '. It is never sent.') : row(SIGNS.node, '', 'On your node, which is kept at ', strong(kept.host), '. Not shared with anybody.'));
+    if (p.kind === 'private' && p.state !== 'sharing') rows.push(!kept || kept.here ? row(SIGNS.node, '', 'Only on your node, ', strong('this computer'), '. It is never sent.') : row(SIGNS.node, '', 'On your node, which is kept at ', strong(kept.host), '. Not shared with anybody.'));
     const state = STATES[p.state];
     if (state) rows.push(row(state.sign, '', strong(state.word), ` · ${state.say}`));
     else if (p.order) rows.push(row(SIGNS.ok, '', strong('In order'), ' · your node has what the others have.'));
@@ -591,6 +593,8 @@ export class Home {
     this.asking?.remove();
     const it = this.world.makes().find((m) => m.name === name);
     if (!it) return;
+    // What is on its way is said on the side where it will stand.
+    document.documentElement.dataset.making = it.side;
     const box = (this.asking = el('div', 'edit land-ask'));
     const r = by.getBoundingClientRect();
     document.body.append(box);

@@ -63,7 +63,7 @@ for (const [size, view] of Object.entries(SIZES)) for (const scheme of ['dark', 
   const pale = w.filter((t) => !t.off && t.contrast < (t.size >= 24 ? 3 : 4.5));
   ok(`${size}, ${scheme}, ${n} places: each on its side, none over another or over a button, all to be read`, all.length === n + 1 && !hits.length && !wrong.length && !covered.length && !small.length && !pale.length, { hits, wrong, covered, small: small.slice(0, 3), pale: pale.slice(0, 3) });
   await p.shot('0');
-  if (!n) ok(`${size}, ${scheme}: with nothing here it says what each side is for`, /This is your ground/.test(await p.page.locator('.land-words').innerText()) && (await p.page.locator('.land-words .fill').innerText()) === 'Connect your node');
+  if (!n) ok(`${size}, ${scheme}: with nothing here it says what each side is for`, /Begin here\./.test(await p.page.locator('.land-words').innerText()) && (await p.page.locator('.land-words .fill').innerText()) === 'Connect your node');
   ok(`${size}, ${scheme}, ${n}: no errors`, !p.errors.length, p.errors);
   await p.page.context().close();
 }

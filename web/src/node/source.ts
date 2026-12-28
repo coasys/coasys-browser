@@ -18,6 +18,7 @@ import { type ActionMeta, AIR, CALLS, FIND, SPEECH, CARRIES, DNA, type FieldMeta
 import { DEEDS, EVENTS, heard, type Own, READS } from './own';
 import type { Finder, Step } from '../ad4m/found';
 import type { Agents } from '../agent/port';
+import { sayName } from '../ad4m/dna';
 import { Rpc, type RpcError } from './rpc';
 import { sessions } from './sessions';
 
@@ -356,17 +357,20 @@ export class NodeSource implements PageSource {
    */
   private async share(of: { uuid: string; name: string } | { made: Promise<unknown>; name: string }): Promise<unknown> {
     const uuid = 'uuid' in of ? of.uuid : String(((await of.made) as Row).uuid);
+    let url: string;
     try {
       const known = (await this.rpc.call(SHARE.templates)) as { address: string; possibleTemplateParams?: string[] | null }[];
       const values: Record<string, string> = { uid: crypto.randomUUID(), UID: crypto.randomUUID(), name: `${of.name} links` };
       const template = known.find((t) => (t.possibleTemplateParams ?? []).every((p) => p in values));
       if (!template) throw { code: 501, message: 'this node knows no language to share a space with' };
       const { address } = (await this.rpc.call(SHARE.language, { sourceLanguageHash: template.address, templateData: JSON.stringify(values) })) as { address: string };
-      return await this.rpc.call(SHARE.publish, { perspectiveUuid: uuid, linkLanguage: address, meta: { links: [] } });
+      url = (await this.rpc.call(SHARE.publish, { perspectiveUuid: uuid, linkLanguage: address, meta: { links: [] } })) as string;
     } catch (e) {
       if ('uuid' in of || (e as RpcError).lost) throw e;
       throw { ...(e as RpcError), message: `“${of.name}” is made, and it is only yours: it could not be shared. ${(e as RpcError).message}` };
     }
+    await sayName(this.rpc, uuid, url, of.name, 'made' in of);
+    return url;
   }
 
   // ---- what it says about itself ----

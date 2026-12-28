@@ -30,7 +30,8 @@ for (const width of [1500, 1280, 1900]) {
   await p.page.waitForSelector('.call [data-leave]', { state: 'visible' });
   await p.settle(900);
   for (const size of ['middle', 'small']) {
-    if (size === 'small') await p.page.locator('.call [data-do=smaller]').click(), await p.settle(900);
+    if ((await p.page.evaluate(() => document.querySelector('.call').dataset.size)) !== size) await p.page.locator('.call [data-do=smaller]').click();
+    await p.until((s) => document.querySelector('.call').dataset.size === s, size), await p.settle(900);
     const now = await covered();
     ok(`${width} wide, the call ${size}: none of the ${now.all} things is behind it or out of the window`, now.all >= 5 && now.behind === 0 && now.out === 0, now);
     await p.shot(size);

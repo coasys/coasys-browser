@@ -150,6 +150,8 @@ export interface PlaneOptions {
   side?: (id: string) => number;
   /** And on the left. */
   left?: (id: string) => number;
+  /** And under the bar. */
+  top?: (id: string) => number;
   /** What is kept free around the things of a level, the same on every one: the tray, the rail, what is said at the top. */
   edges: () => Edges;
 }
@@ -366,13 +368,15 @@ export class Plane {
     return this.opts.left?.(id) ?? 0;
   }
   /** Both sides, as one thing that can change. */
-  private sides = (): string => { const e = this.opts.edges(); return `${this.left()} ${this.side()} ${e.left} ${e.top}`; };
+  private sides = (): string => `${this.left()} ${this.side()} ${this.top()}`;
+  private top(id = this.current): number {
+    return this.opts.top?.(id) ?? 0;
+  }
   /** The window, or what stands beside the plane, is another. A level is worked out again in the room it has now. */
   private measure(): void {
     const box = this.host.getBoundingClientRect();
     if (!box.width || !box.height) return;
     const side = this.side() + this.left();
-    const e = this.opts.edges();
     // The observer calls once at the start too: nothing changed then, and a flight must not end by it.
     if (box.width === this.vw && box.height === this.vh && this.sides() === this.aside) return;
     this.vw = box.width;
@@ -380,8 +384,10 @@ export class Plane {
     this.aside = this.sides();
     // Even sizes, so a template at rest sits on whole pixels.
     this.w = Math.floor((this.vw - side) / 2) * 2;
-    this.h = Math.floor((this.vh - this.nav) / 2) * 2;
-    const field = fieldOf(Math.max(200, this.vw - side - e.left - e.right), Math.max(200, this.vh - this.nav - e.top - e.bottom));
+    this.h = Math.floor((this.vh - this.nav - this.top()) / 2) * 2;
+    const e = this.opts.edges();
+    // A level is worked out for the window. What opens at its sides makes the stage smaller, and moves nothing on it (`stage`).
+    const field = fieldOf(Math.max(200, this.vw - e.left - e.right), Math.max(200, this.vh - this.nav - e.top - e.bottom));
     // The circle around that part is the level: so a level at rest is as big as it is drawn, and a pixel is a pixel.
     this.d = field.px;
     this.free = field;
@@ -397,17 +403,42 @@ export class Plane {
     this.write();
     this.plan();
   }
-  private aside = '';
+  private aside = '0 0 0';
 
+  /**
+   * Where a level is on the screen at rest: its middle, and how big. Without a panel it is as big as it was worked out. With one all of
+   * its things go into the part that is free: moved as little as can be, and smaller when they have to be.
+   */
+  private stage(id: string): { x: number; y: number; k: number } {
+    const e = this.opts.edges();
+    const [left, side, top] = [this.left(id), this.side(id), this.top(id)];
+    const under = this.nav + top;
+    if (this.world.hasContent(id)) return { x: (this.vw + left - side) / 2, y: under + (this.vh - under) / 2 + (this.world.scrolled?.(id) ?? 0), k: 1 };
+    const base = { x: (this.vw + e.left - e.right) / 2, y: (this.vh + this.nav + e.top - e.bottom) / 2 + (this.world.scrolled?.(id) ?? 0), k: 1 };
+    if (!left && !side && !top) return base;
+    const d = this.d;
+    const boxes = this.world.links(id).map((l) => [l.x - l.d / 2, l.y - (l.d * (l.r ?? 1)) / 2, l.x + l.d / 2, l.y + (l.d * (l.r ?? 1)) / 2].map((v) => v * d));
+    const paper = this.world.paper?.(id);
+    if (paper) boxes.push([paper.x - paper.w / 2, paper.y - paper.h / 2, paper.x + paper.w / 2, paper.y + paper.h / 2 + 50 / d].map((v) => v * d));
+    // The card of a thing one is in stands in the middle, and is as wide as it is made.
+    if (!boxes.length) return { x: (this.vw + left - side) / 2, y: under + (this.vh - under) / 2, k: 1 };
+    const all = [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...boxes.map((b) => b[i])));
+    // With the handles at their corners.
+    const [x0, y0, x1, y1] = [all[0] - 8, all[1] - 20, all[2] + 24, all[3] + 14];
+    const [west, east, north, south] = [left + e.left, this.vw - (side ? side + 16 : e.right), under + (top ? 16 : e.top), this.vh - e.bottom];
+    const k = Math.max(0.35, Math.min(1, (east - west) / (x1 - x0), (south - north) / (y1 - y0)));
+    const hold = (v: number, from: number, to: number) => (from > to ? (from + to) / 2 : Math.max(from, Math.min(to, v)));
+    return { x: hold(base.x, west - x0 * k, east - x1 * k), y: hold(base.y, north - y0 * k, south - y1 * k), k };
+  }
   /** The camera that shows a frame at rest. */
   private fit(path: string[]): { x: number; y: number; k: number } {
     const at = this.place(path);
-    const id = path[path.length - 1];
-    const e = this.opts.edges();
-    const content = this.world.hasContent(id);
-    const k = 1 / at.s;
-    return { x: at.x + (this.side(id) - this.left(id) + (content ? 0 : e.right - e.left)) / 2 / k, y: at.y + ((content ? 0 : e.bottom - e.top) / 2 - (this.world.scrolled?.(id) ?? 0)) / k, k };
+    const s = this.stage(path[path.length - 1]);
+    const k = s.k / at.s;
+    return { x: at.x + (this.vw / 2 - s.x) / k, y: at.y + (this.nav + (this.vh - this.nav) / 2 - s.y) / k, k };
   }
+  /** How big a level is drawn at rest, of what it was worked out for. */
+  rest = 1;
 
   /** Where a frame is, with the current frame as the root at the origin and scale 1. */
   private place(path: string[]): { x: number; y: number; s: number } {
@@ -462,7 +493,9 @@ export class Plane {
     const keep = new Set<string>();
     let made = 0;
     this.more = false;
-    const rest = this.fit(this.path).k;
+    const rest = (this.rest = this.fit(this.path).k);
+    this.el.style.setProperty('--rest', rest.toFixed(4));
+    const outer = this.path.length > 1 ? this.stage(this.path[this.path.length - 2]).k : 1;
     for (const path of this.wanted()) {
       const key = path.join('/');
       keep.add(key);
@@ -489,7 +522,7 @@ export class Plane {
       const depth = path.length - this.path.length;
       // What stands beside the one somebody is in is drawn as it will be when one is out again: with its words at their size.
       const beside = depth === 0 && path.length > 1 && key !== this.path.join('/') && path.slice(0, -1).join('/') === this.path.slice(0, -1).join('/');
-      const size = depth === 1 ? Math.round(this.d * at.s * rest) / this.d : beside ? Math.round(this.d * this.link(path[path.length - 2], path[path.length - 1]).d) / this.d : 1;
+      const size = depth === 1 ? Math.round(this.d * at.s * rest) / this.d : beside ? Math.round(this.d * this.link(path[path.length - 2], path[path.length - 1]).d * outer) / this.d : 1;
       if (f.x !== at.x || f.y !== at.y || f.s !== at.s || f.size !== size || !f.el.style.transform) {
         Object.assign(f, at, { size });
         f.el.style.transform = `translate(${at.x}px, ${at.y}px) scale(${at.s / size})`;
@@ -821,10 +854,10 @@ export class Plane {
       if (from) paths.push(`<path class="plan" d="M${p(from.x)} ${p(from.y)}L${p(to.x)} ${p(to.y)}"/>`);
       paths.push(`<rect class="plan" x="${p(to.x - to.d / 2)}" y="${p(to.y - h / 2)}" width="${p(to.d)}" height="${p(h)}" rx="${p(12 / this.d)}"/>`);
     }
-    const now = this.path.join('/') + this.d + paths.join('');
+    const now = this.path.join('/') + this.d + this.rest + paths.join('');
     if (now === this.string.dataset.now) return;
     this.string.dataset.now = now;
-    this.string.style.setProperty('--px', String(1 / this.d));
+    this.string.style.setProperty('--px', String(1 / (this.d * this.rest)));
     this.string.innerHTML = paths.join('');
   }
   /** What a level has under its things: the sheet a record's fields stand on. */
@@ -1063,11 +1096,6 @@ export class Plane {
 
   /** On the way into a thing, or out of it: its card alone, between how it stands on the level and how it is when one is in it. */
   private growth?: { step(e: number): void; end(): void };
-  /** Where the middle of a level is on the screen when it is at rest. */
-  private middleOf(id: string): [number, number] {
-    const e = this.opts.edges();
-    return [this.vw / 2 - (this.side(id) - this.left(id) + e.right - e.left) / 2, this.nav + (this.vh - this.nav) / 2 - (e.bottom - e.top) / 2];
-  }
   private grow(path: string[]): void {
     const out = path.length < this.path.length;
     const long = out ? this.path : path;
@@ -1082,11 +1110,11 @@ export class Plane {
     const host = this.host.getBoundingClientRect();
     const label = this.world.label(id);
     const l = this.link(short[short.length - 1], id);
-    const [mx, my] = this.middleOf(short[short.length - 1]);
+    const { x: mx, y: my, k: mk } = this.stage(short[short.length - 1]);
     // How it stands on the level: as it is on the screen now, or as it will be when one is there.
     const disc = f.el.querySelector('.disc')!.getBoundingClientRect();
-    const w = l.d * this.d;
-    const small = out ? { x: mx + l.x * this.d - w / 2, y: my + l.y * this.d - (w * (l.r ?? 0.5)) / 2, w, h: w * (l.r ?? 0.5) } : { x: disc.x - host.x, y: disc.y - host.y, w: disc.width, h: disc.height };
+    const w = l.d * this.d * mk;
+    const small = out ? { x: mx + l.x * this.d * mk - w / 2, y: my + l.y * this.d * mk - (w * (l.r ?? 0.5)) / 2, w, h: w * (l.r ?? 0.5) } : { x: disc.x - host.x, y: disc.y - host.y, w: disc.width, h: disc.height };
     const el = document.createElement('div');
     el.className = 'growing';
     el.dataset.tint = tintOf(label.hue);
@@ -1096,7 +1124,8 @@ export class Plane {
     const body = document.createElement('div');
     body.className = 'body';
     el.append(top, body);
-    const [cx, cy] = this.middleOf(id);
+    const { x: cx, y: cy, k: ck } = this.stage(id);
+    const span = this.d * ck;
     let card: Frame['card'];
     let big: { x: number; y: number; w: number; h: number };
     if (view) {
@@ -1126,7 +1155,7 @@ export class Plane {
         this.host.append(el);
       }
     } else {
-      big = { x: cx + (paper!.x - paper!.w / 2) * this.d, y: cy + (paper!.y - paper!.h / 2) * this.d, w: paper!.w * this.d, h: paper!.h * this.d };
+      big = { x: cx + (paper!.x - paper!.w / 2) * span, y: cy + (paper!.y - paper!.h / 2) * span, w: paper!.w * span, h: paper!.h * span };
       // Its fields where they will be.
       for (const k of this.world.links(id)) {
         const it = this.world.label(k.child);
@@ -1139,8 +1168,8 @@ export class Plane {
         kind.textContent = it.tone === 'empty' ? '' : (it.kind ?? '');
         value.textContent = it.name;
         line.append(kind, value);
-        const [kw, kh] = [k.d * this.d, k.d * (k.r ?? 0.14) * this.d];
-        line.style.cssText = `left:${cx + k.x * this.d - kw / 2 - big.x}px;top:${cy + k.y * this.d - kh / 2 - big.y}px;width:${kw}px;height:${kh}px`;
+        const [kw, kh] = [k.d * span, k.d * (k.r ?? 0.14) * span];
+        line.style.cssText = `left:${cx + k.x * span - kw / 2 - big.x}px;top:${cy + k.y * span - kh / 2 - big.y}px;width:${kw}px;height:${kh}px`;
         body.append(line);
       }
       this.host.append(el);
@@ -1151,15 +1180,15 @@ export class Plane {
     for (const part of [...f.el.querySelectorAll(':scope > .cap > .m, :scope > .face:not(:has(.top))')]) foot.append(part.cloneNode(true));
     el.append(foot);
     f.el.classList.add('grows');
-    const type = Math.max(11, 15 * (l.scale ?? 1));
+    const type = Math.max(11, 15 * (l.scale ?? 1) * mk);
     const mix = (a: number, b: number, e: number) => a + (b - a) * e;
     const step = (e0: number) => {
       const e = out ? 1 - e0 : e0;
       el.style.transform = `translate(${mix(small.x, big.x, e)}px, ${mix(small.y, big.y, e)}px)`;
       el.style.width = `${mix(small.w, big.w, e)}px`;
       el.style.height = `${mix(small.h, big.h, e)}px`;
-      el.style.setProperty('--pad', `${mix(10, 18, e)}px ${mix(13, 22, e)}px`);
-      el.style.setProperty('--type', `${mix(type, 20, e)}px`);
+      el.style.setProperty('--pad', `${mix(10, 18 * ck, e)}px ${mix(13, 22 * ck, e)}px`);
+      el.style.setProperty('--type', `${mix(type, 20 * ck, e)}px`);
       body.style.opacity = String(Math.max(0, Math.min(1, (e - 0.35) / 0.5)));
       foot.style.opacity = String(Math.max(0, 1 - e / 0.3));
     };
@@ -1260,10 +1289,6 @@ export class Plane {
   /** What is beside the plane is wider or narrower now. */
   settle(): void {
     if (this.sides() !== this.aside) {
-      // Things keep their part of the level, and move to where that is now.
-      this.el.classList.add('easing');
-      clearTimeout(this.easeEnd);
-      this.easeEnd = window.setTimeout(() => this.el.classList.remove('easing'), SETTLED);
       const was = { ...this.cam };
       this.measure();
       const now = { ...this.cam };

@@ -159,19 +159,26 @@ const column = (): number => (innerWidth >= 2000 ? 400 : 320);
 /** How high the bar is: with a big screen it is bigger, as everything the browser says is. */
 const nav = (): number => (phone() ? 52 : innerWidth >= 2000 ? 72 : 60);
 /** What is kept free around the things of a level, the same on every one: so that nothing changes its size on the way. */
-const edges = () => { const top = 46 + callHigh; return phone() ? { left: 12, right: 12, top, bottom: 84 } : innerWidth < 1100 ? { left: 24, right: 24, top, bottom: 86 } : { left: 136, right: 136, top, bottom: 86 }; };
-/** How high the strip of a call under the bar is. The things begin below it. */
-let callHigh = 0;
+const edges = () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : innerWidth < 1100 ? { left: 24, right: 24, top: 46, bottom: 86 } : { left: 136, right: 136, top: 46, bottom: 86 });
 world.window = () => ({ w: innerWidth, h: innerHeight - nav(), ...edges() });
-const plane = new Plane(stage, shown, {
+/** The window of a call stands at the left, its strip under the bar: the things of a level stand beside it, and not behind. */
+const besideCall = (): number => (!phone() && calls?.where && calls.size === 'middle' ? 392 : 0);
+const STRIP = 72;
+const underCall = (): number => (calls?.where && calls.size === 'small' ? STRIP : 0);
+let calls: Calls | undefined;
+let besideNow = '';
+/** Something is chosen, and the inspector shows it. */
+let pickedNow = false;
+const plane: Plane = new Plane(stage, shown, {
   liveCap: num('cap', 5),
   previewCap: num('previews', 10),
   forceLive: q.has('live') ? num('live', 1) : undefined,
   layers: (q.get('layers') as 'always') ?? 'always',
   nav,
-  side: (id) => (!phone() && docked(id) ? wide() : 0),
-  // What only drops down for a moment takes no room.
-  left: (id) => (!phone() && west(id) && !dropped ? column() : 0),
+  side: (id) => (!phone() && (docked(id) || (pickedNow && id === plane?.current)) ? wide() : 0),
+  // What only drops down for a moment takes no room from a view or a list: these would be laid out again for it.
+  left: (id) => (id === world.root ? 0 : (!phone() && west(id) && (!dropped || world.modeOf(id) === 'data') ? column() + (dropped ? 12 : 0) : 0) + besideCall()),
+  top: (id) => (id === world.root ? 0 : underCall()),
   edges,
 });
 const dock = el('aside', 'dock');
@@ -187,18 +194,31 @@ const ears = { hears: () => carrier?.hears() ?? Promise.resolve({ why: 'No node 
 const called = new Calls(media, ears, () => {
   others?.inCall(called.where);
   tell();
+  const now = `${besideCall()} ${underCall()}`;
+  if (besideNow === now) return;
+  besideNow = now;
+  if (!plane.moving) plane.settle();
 }, (why) => (say(why), tell()), {
   setup: () => void plane.go([world.root, world.node]),
   to: (source, address) => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(address)}`)),
 });
+calls = called;
 document.body.append(called.el);
-/** How much of the top the call takes: what stands there stands below it. On the whole stage it is over everything. */
-const under = (): void => { const h = called.el.hidden || called.size === 'large' ? 0 : called.el.offsetHeight; const now = h ? h + 8 : 0; if (now === callHigh) return; callHigh = now; document.documentElement.style.setProperty('--call', `${now}px`); plane.settle(); };
-new ResizeObserver(under).observe(called.el);
 others = new Others(plane, world, () => (carrier && shown === world ? carrier.sources() : []), () => shown === world, (t) => say(t));
 document.body.append(others.el, others.row);
 const ties = new Ties(plane, world.connections, (id) => world.label(id).name, (did) => world.nameFor(plane.current, did), (text) => say(text));
 world.connections.refused = (text) => say(text);
+/** Until then the stage stays as it is. */
+let resting = 0;
+/** The button that connects a thing with another one, where that can be. */
+function connecting(id: string): HTMLElement | undefined {
+  if (!ties.can || !plane.where(id) || world.label(id).form !== 'card') return undefined;
+  const b = el('button', '', 'Connect');
+  b.type = 'button';
+  b.dataset.connect = 'yes';
+  b.onclick = () => ties.begin(id);
+  return b;
+}
 /** Under a chosen thing that holds others: how many levels of it are open here. */
 function opening(id: string): HTMLElement | undefined {
   const level = plane.current;
@@ -228,8 +248,7 @@ world.onFull = (id, n, room) => say(room ? `No room here to show ${n} more so th
   ...(room ? [{ label: 'Make room', run: () => { plane.ease(room); plane.unveil(); } }] : []), { label: 'Go in', run: () => void plane.enter(id) });
 const hands = new Hands(plane, world, (id) => {
   if (shown !== world) return undefined;
-  const tie = ties.can && plane.where(id) && world.label(id).form === 'card' ? el('button', '', 'Connect') : undefined;
-  if (tie) (tie.type = 'button'), (tie.dataset.connect = 'yes'), (tie.onclick = () => ties.begin(id));
+  const tie = connecting(id);
   const some = shown === world && plane.current !== world.root ? opening(id) : undefined;
   if (some) {
     const all = el('span', 'opens');
@@ -303,24 +322,23 @@ const showThing = async (id: string): Promise<void> => {
   plane.reveal(id, over());
 };
 /** What lies over the edges of the canvas now. */
-const over = () => ({ left: !phone() && west(plane.current) ? column() : 0, right: phone() ? 0 : wide() });
+const over = () => ({ right: phone() ? 0 : wide() });
 const outline = new Outline(world, plane, (id) => void showThing(id), (path) => { dropped = false; void plane.go(path).then(beside); });
 left.append(outline.el, side.el, agent.el);
 const inspector = new Inspector({
   world, level: () => plane.current, pick: (id) => void showThing(id), enter: (id) => void plane.go([...plane.currentPath, id]),
-  ask: (ask, box, done) => hands.askIn(ask, box, done), shut: () => hands.choosing(),
+  ask: (ask, box, done) => hands.askIn(ask, box, done), shut: () => hands.choosing(), extra: (id) => [opening(id), connecting(id)].filter((e) => e !== undefined),
 });
 const aboutX = el('button', 'x', '×');
 aboutX.type = 'button';
 aboutX.setAttribute('aria-label', 'Close');
 aboutX.onclick = () => shut('about');
 dock.append(aboutX, panel.el, inspector.el);
+hands.told = (id) => !phone() && shown === world && world.modeOf(plane.current) === 'data' && inspector.fits(id);
 hands.onPick = (id) => {
   beside();
   tell();
-  if (!id) return plane.unveil();
-  // It may lie under the panel now. Not at once: a second press goes in, and must find it where it was.
-  setTimeout(() => { if (hands.chosen === id && inspector.id === id && !phone()) plane.reveal(id, over()); }, 330);
+  if (!id) plane.unveil();
 };
 // One thing after the other: what lies over the canvas, then what is chosen, then the level.
 addEventListener('keydown', (e) => {
@@ -453,6 +471,10 @@ const beside = (): void => {
   const level = shown === world && world.modeOf(id) === 'data';
   inspector.look(list && level ? hands.chosen : undefined);
   const picked = Boolean(inspector.id);
+  // The stage gets its new room a moment later: a second press goes in, and must find the thing where it was.
+  const other = picked !== pickedNow;
+  pickedNow = picked;
+  if (other) (resting = Date.now() + 380), setTimeout(() => !plane.moving && plane.settle(), 400);
   side.open(at === 'talk');
   panel!.toggle(about && !picked);
   outline.el.hidden = at !== 'outline';
@@ -465,6 +487,7 @@ const beside = (): void => {
   const root = document.documentElement;
   // How much of the window is under them: the call and what is said stand between.
   root.style.setProperty('--west', at && !dropped && !phone() ? `${column()}px` : '0px');
+  root.toggleAttribute('data-strip', underCall() > 0);
   root.style.setProperty('--east', (about || picked) && !phone() ? `${wide()}px` : '0px');
   root.toggleAttribute('data-dock', about);
   root.toggleAttribute('data-picked', picked);
@@ -492,7 +515,7 @@ const beside = (): void => {
   horizon.look(shown === world);
   rail.look(level);
   hints.look(id === world.root, shown === world && (level || id === world.root) && !phone() && !at && !picked);
-  if (!plane.moving) plane.settle();
+  if (!plane.moving && Date.now() > resting) plane.settle();
 };
 /** The first time somebody comes into a place: one line that says what it is for. */
 const hello = el('div', 'hello');

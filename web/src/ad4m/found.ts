@@ -25,6 +25,11 @@ const SOURCE = 'we://text_source';
 const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
 export const CHILD = 'ad4m://has_child';
 export const EXTRACTED = 'we://extracted';
+/**
+ * The kind a thing is of. As long as nobody kept it, the node says of it that it is a suggestion too, and which of the two is
+ * known first is chance: a suggestion hidden as one of those was drawn as a task.
+ */
+export const ownKind = <S extends { name: string; cls: string }>(shapes: S[], of?: string[]): S | undefined => shapes.find((s) => s.cls !== 'ad4m://InterpretationOverlay' && (of?.includes(s.name) || of?.includes(s.cls)));
 export const RECOGNISED = 'we://recognised';
 /** Somebody took a kept thing back from the place: it is in its call, for all. */
 export const ONLY = 'coasys://only_in_call';

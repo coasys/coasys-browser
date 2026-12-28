@@ -21,7 +21,7 @@ import { copies, type Flow, groupOf, insideOf, intoOf, isReference, kindOf, Offe
 import { fileOf, type Json, MARK, MARK_FIELD, MARK_SHAPE, marksOf, NOTE, noteOf, noteTarget, shapeJson, VIEW, VIEW_FIELD, VIEW_SHAPE, viewsOf } from './kinds';
 import { sameName } from './people';
 import { Around } from './around';
-import { CHILD, EXTRACTED, Found, HEARD, ONLY, RECOGNISED } from './found';
+import { CHILD, EXTRACTED, Found, HEARD, ownKind, ONLY, RECOGNISED } from './found';
 import { callOf, callValues, COLLECTION, LINE, type TalkForm, talkForm, unheard } from './we';
 import { EVERY, Glimpse, Presence } from './presence';
 import { clip, titleOf } from '../names';
@@ -944,7 +944,7 @@ export class Ad4mSpace implements PageSource {
         const of = await this.reader.classesOf(uuid, ids);
         const out: string[] = [];
         for (const id of ids) {
-          const shape = [...this.groups!.values()].map((g) => g.shape).find((s) => of[id]?.includes(s.name) || of[id]?.includes(s.cls));
+          const shape = ownKind([...this.groups!.values()].map((g) => g.shape), of[id]);
           const name = shape && titleOf(this.toTree(this.groups!.get(this.nameOf(shape))!, (await this.reader.query(uuid, shape.cls, { where: { id: [id] } })).rows[0] ?? { id }));
           if (name && isDid(name)) out.push(id);
         }
@@ -1084,7 +1084,7 @@ export class Ad4mSpace implements PageSource {
       const fresh = Date.now() - first < SETTLES;
       if (fresh && !open?.has(id)) setTimeout(() => { this.hung.stale = true; this.log.push({ address: '' }); this.tell(); }, SETTLES);
       if (open && !open.has(id) && !fresh && !only!.some((l) => l.source === id)) { kept.add(id); continue; }
-      const shape = [...this.groups!.values()].map((g) => g.shape).find((s) => of[id]?.includes(s.name) || of[id]?.includes(s.cls));
+      const shape = ownKind([...this.groups!.values()].map((g) => g.shape), of[id]);
       if (shape) kinds.set(id, shape.cls);
     }
     const same = JSON.stringify([this.hung.calls, [...this.hung.kinds], [...this.hung.kept]]) === JSON.stringify([calls, [...kinds], [...kept]]);

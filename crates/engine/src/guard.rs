@@ -92,7 +92,7 @@ mod tests {
     fn place() -> Fake {
         Fake(ui_tree::parse("SPACE
   NAME \"S\"
-  CAN ( ACTION ( NAME leave, KIND delete, LABEL \"Delete it\" ), ACTION ( NAME edit, KIND edit ) )
+  CAN ( ACTION ( NAME leave, KIND delete, LABEL \"Delete it\" ), ACTION ( NAME edit, KIND edit ), ACTION ( NAME shape, KIND rules, GUARD rules ), ACTION ( NAME flow, KIND rules, GUARD rules ), ACTION ( NAME bring, KIND rules, GUARD rules, LABEL \"Bring in a set of kinds\" ) )
   RECORD a ( CAN ( ACTION ( NAME edit, KIND edit ), ACTION ( NAME delete, KIND delete ), ACTION ( NAME send, KIND start, GUARD pay, LABEL \"Send\" ), ACTION ( NAME unlock, KIND start, PARAMS ( PARAM ( NAME pass, SECRET ) ) ), ACTION ( NAME sign, KIND sign ), ACTION ( NAME hello, KIND start ) ) )
   RECORD views: ( CAN ( ACTION ( NAME install, KIND install, GUARD install, LABEL \"Put a view in\" ) ) )
   RECORD b ( CAN ( ACTION ( NAME remove, KIND delete, GUARD space, LABEL \"Remove\" ) ) )").unwrap())
@@ -109,6 +109,9 @@ mod tests {
             ("EMIT ( OP act ( ARG a, ARG sign ) )", "signs"),
             ("EMIT ( OP act ( ARG \"\", ARG leave ) )", "whole space"),
             ("EMIT ( OP act ( ARG views:, ARG install, ARG ( OBJECT ) ) )", "brings in something"),
+            ("EMIT ( OP act ( ARG \"\", ARG shape, ARG ( OBJECT ) ) )", "who may do what"),
+            ("EMIT ( OP act ( ARG \"\", ARG flow, ARG ( OBJECT ) ) )", "who may do what"),
+            ("EMIT ( OP act ( ARG \"\", ARG bring, ARG ( OBJECT ) ) )", "who may do what"),
             ("EMIT ( DELETE \"\" )", "whole space"),
             ("EMIT ( DELETE b )", "whole space"),
             ("EMIT ( OP act ( ARG b, ARG remove ) )", "whole space"),

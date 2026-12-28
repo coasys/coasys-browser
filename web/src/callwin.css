@@ -1,0 +1,119 @@
+/* The window of a call, by the measures of We's (coasys/we, the call module under Coasys Glow): 12 px around and between the
+   pictures, 16 to 9, keys of 46 px with a sign of 24, eight between them, and a wide one to leave. */
+.call { --call-key: 46px; --call-icon: 24px; --call-leave: 64px; --call-round: var(--we-theme-surface-radius, 22px); position: fixed; z-index: 27; box-sizing: border-box; color: var(--we-role-text); }
+.call .sounds { display: none; }
+.call-frame, .call [data-frame] { min-width: 0; min-height: 0; }
+.call[data-size='middle'], .call[data-size='large'] { border: 1px solid var(--line); border-radius: var(--call-round); background: var(--we-role-haze, none), var(--we-role-page, var(--surface)); box-shadow: 0 10px 34px rgb(0 0 0 / 0.28); }
+.call[data-size='middle'] { left: calc(var(--west, 0px) + 12px); bottom: 14px; width: 380px; max-width: calc(100vw - 24px); max-height: calc(100vh - var(--bar) - 28px); display: flex; flex-direction: column; }
+.call[data-size='large'] { z-index: 30; inset: calc(var(--bar) + 12px) calc(var(--east, 0px) + 12px) 14px calc(var(--west, 0px) + 12px); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.call[data-size='large'][data-more] { grid-template-columns: minmax(0, 1fr) 340px; }
+.call[hidden] { display: none; }
+.call:is([data-size='middle'], [data-size='large']) [data-frame] { padding: 6px 12px 12px; gap: 0; }
+.call[data-size='middle'] .call-frame { flex: none; }
+.call[data-size='large'] :is(.call-frame, [data-frame]) { height: 100%; }
+.call [data-head] { height: 32px; flex: none; padding-left: 4px; }
+.call [data-status] { flex: none; text-align: center; }
+.call:is([data-size='middle'], [data-size='large']) [data-status]:not(:empty) { padding-top: 10px; }
+.call [data-bar] { flex: none; }
+.call:is([data-size='middle'], [data-size='large']) [data-bar] { align-self: center; margin-top: 12px; }
+.call[data-blind] .tiles { display: none; }
+
+/* ---- the people ---- */
+.call .tiles { position: relative; display: grid; gap: 12px; min-width: 0; overflow: hidden; }
+.call .tiles[data-way='fill'] { flex: 1; min-height: 0; }
+.call .tiles[data-scroll] { overflow: auto; scrollbar-width: thin; }
+.call figure { position: relative; margin: 0; min-width: 0; min-height: 0; display: flex; }
+.call .tiles:is([data-way='flow'], [data-way='fill']) > figure { container-type: size; }
+.call .tiles > figure > .pic { width: min(100%, calc(100cqh * 16 / 9)); aspect-ratio: 16 / 9; }
+.call figure > .pic { position: relative; margin: auto; overflow: hidden; border-radius: var(--call-round); background: radial-gradient(circle at 50% 45%, oklch(0.55 0.13 var(--who, 200) / 0.5), transparent 70%), var(--we-role-surface-sunken); }
+.call .tiles[data-band='side'] > [data-front] { grid-column: 1; grid-row: 1 / -1; }
+.call .tiles[data-band='under'] > [data-front] { grid-row: 1; grid-column: 1 / -1; }
+.call .tiles[data-scroll][data-band='side'] > [data-front] { position: sticky; top: 0; height: var(--seen); }
+.call .tiles[data-scroll][data-band='under'] > [data-front] { position: sticky; left: 0; width: var(--seen); }
+.call .tiles > [data-away] { display: none; }
+.call .tiles > [data-front] > .pic { box-shadow: 0 0 0 1px var(--we-role-accent), 0 0 18px color-mix(in oklab, var(--we-role-accent) 45%, transparent); }
+/* Who speaks. We's window does not say it: ours did, and goes on doing so. */
+.call figure[data-speaks] > .pic { box-shadow: inset 0 0 0 3px var(--we-role-sun); }
+.call figure[data-speaks] > .pic::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--we-role-sun); pointer-events: none; }
+.call video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.call figure:not([data-seen]) video { opacity: 0; }
+.call figure[data-screen] video { object-fit: contain; }
+.call figure[data-own]:not([data-screen]) video { transform: scaleX(-1); }
+.call figure[data-seen] .middle { display: none; }
+.call .middle { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.call .face { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: 17px; font-weight: 700; color: #fff; background: oklch(0.45 0.12 var(--who, 200)) center / cover; }
+.call .wait { font-size: 12px; color: var(--dim); }
+/* Alone, and with no picture: why it is so quiet. */
+.call .tiles:not([data-way='row'])[data-alone] > figure:not([data-seen]) .middle::after { content: 'Only you’re here.'; position: absolute; bottom: 14px; font-size: 12px; color: var(--dim); }
+.call .front { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; border-radius: inherit; }
+.call .front:focus-visible { outline-offset: -4px; }
+.call .chips { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 48px); display: flex; gap: 4px; align-items: center; pointer-events: none; }
+.call figcaption, .call .badges > span { display: flex; align-items: center; gap: 4px; min-width: 0; height: 20px; padding: 0 5px; border-radius: 99px; font-size: 12px; font-weight: 600; line-height: 20px; background: var(--we-role-surface-raised); color: var(--we-role-text); }
+.call figcaption > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+.call .badges { display: flex; gap: 4px; }
+.call .badges > span { color: var(--dim); }
+.call .badges > .screen { background: var(--we-role-accent); color: var(--we-role-on-accent, var(--we-role-ground)); }
+.call .mini { width: 16px; height: 16px; flex: none; margin-left: -2px; display: grid; place-items: center; border-radius: 50%; font: 700 9px/1 inherit; color: #fff; background: oklch(0.45 0.12 var(--who, 200)) center / cover; }
+.call .mini[data-letter]::before { content: attr(data-letter); font-size: 9px; font-style: normal; font-weight: 700; }
+.call :is(.big, .again) { position: absolute; right: 8px; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--we-role-surface-raised); color: var(--we-role-text); cursor: pointer; opacity: 0.35; }
+.call .big { top: 8px; opacity: 0; }
+.call .again { bottom: 8px; }
+.call figure:is(:hover, :focus-within, [data-screen]) .big, .call figure:is(:hover, :focus-within, [data-waits]) .again { opacity: 1; }
+.call .pic:fullscreen { width: 100%; border-radius: 0; background: #000; }
+.call .pic:fullscreen video { object-fit: contain; }
+
+/* ---- the row alone ---- */
+.call[data-size='small'] { left: calc((100vw + var(--west, 0px) - var(--east, 0px)) / 2); top: calc(var(--bar) + 4px); translate: -50% 0; width: max-content; max-width: calc(100vw - var(--west, 0px) - var(--east, 0px) - 16px); }
+.call[data-size='small'] [data-frame] { display: grid !important; grid-template-columns: minmax(0, max-content) auto; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 33px; background: var(--we-role-haze, none), var(--surface); box-shadow: var(--shadow); }
+.call[data-size='small'] [data-head] { display: none !important; }
+.call[data-size='small'] [data-bar] { grid-column: 2; grid-row: 1; background: none !important; border-color: transparent !important; box-shadow: none !important; }
+.call[data-size='small'] .tiles { grid-column: 1; grid-row: 1; display: flex; gap: 6px; max-width: min(320px, 34vw); padding: 4px 0 4px 12px; overflow-x: auto; scrollbar-width: none; }
+.call[data-size='small'] .tiles > figure { width: 46px; height: 46px; flex: none; }
+.call[data-size='small'] .tiles > figure > .pic { width: 46px; aspect-ratio: 1; border-radius: 50%; }
+.call[data-size='small'] .tiles .face { width: 100%; height: 100%; font-size: 15px; }
+.call[data-size='small'] .tiles :is(.chips, .big, .again, .wait) { display: none; }
+.call[data-size='small'] .tiles > figure[data-muted]::after { content: ''; position: absolute; right: 1px; bottom: 1px; width: 9px; height: 9px; border-radius: 50%; background: var(--we-role-danger); border: 2px solid var(--surface); }
+.call[data-size='small'] [data-status]:not(:empty) { grid-column: 1 / -1; grid-row: 2; padding: 0 16px 10px; max-width: 560px; justify-self: center; }
+
+/* ---- what was said and found ---- */
+.call-said { overflow-y: auto; min-height: 0; }
+.call:not([data-more]) .call-said { display: none; }
+.call[data-size='middle'] .call-said { border-top: 1px solid var(--line); }
+.call[data-size='large'] .call-said { border-left: 1px solid var(--line); }
+.call[data-size='small'] .call-said { max-width: 620px; margin: 6px auto 0; max-height: calc(100vh - 260px); border: 1px solid var(--line); border-radius: var(--call-round); background: var(--surface); box-shadow: var(--shadow); }
+/* The last two lines, and no more: all of them are at the call. */
+.call[data-size='small'] [data-lines] > [data-line]:nth-last-of-type(n + 3) { display: none; }
+.call[data-size='small'] [data-line] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+@media (max-height: 800px) { .call[data-size='middle'] [data-lines] > [data-line]:nth-last-of-type(n + 3) { display: none; } }
+
+@media (max-width: 699px) {
+  .call { --call-key: 40px; --call-icon: 21px; --call-leave: 52px; }
+  .call[data-size='middle'] { left: 8px; right: 8px; bottom: 72px; width: auto; max-height: calc(100vh - var(--bar) - 90px); }
+  .call[data-size='large'] { z-index: 30; inset: calc(var(--bar) + 6px) 8px 14px; }
+  .call[data-size='large'][data-more] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 38%; }
+  .call[data-size='large'] .call-said { border-left: 0; border-top: 1px solid var(--line); }
+  .call [data-bar] { gap: 4px !important; }
+  .call[data-size='small'] .tiles { max-width: calc(100vw - 322px); padding-left: 8px; gap: 3px; }
+  .call[data-size='small'] .tiles > figure { width: 40px; height: 40px; }
+  .call[data-size='small'] .tiles > figure > .pic { width: 40px; }
+}
+
+/* ---- before a call: the same picture, the same keys, the same fields ---- */
+.lobby { width: min(480px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 20px; border: 1px solid var(--line); border-radius: var(--we-theme-surface-radius, 22px); background: var(--we-role-haze, none), var(--we-role-page, var(--surface)); color: var(--we-role-text); box-shadow: var(--shadow); overflow: auto; }
+.lobby::backdrop { background: var(--we-role-scrim); }
+.lobby h3 { margin: 0 0 14px; font-size: 20px; font-weight: 500; }
+.lobby .self { position: relative; aspect-ratio: 16 / 9; display: grid; place-items: center; border-radius: var(--we-theme-surface-radius, 22px); overflow: hidden; background: radial-gradient(circle at 50% 45%, color-mix(in oklab, var(--we-role-accent) 34%, transparent), transparent 70%), var(--we-role-surface-sunken); color: var(--dim); }
+.lobby video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: 0; }
+.lobby .self[data-on] video { opacity: 1; }
+.lobby .self .me { position: absolute; left: 8px; bottom: 8px; height: 20px; padding: 0 8px; border-radius: 99px; font-size: 12px; font-weight: 600; line-height: 20px; background: var(--we-role-surface-raised); color: var(--we-role-text); }
+.lobby .keys { width: max-content; margin: 12px auto 4px; padding: 8px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: var(--we-theme-control-radius, 32px); background: var(--surface); box-shadow: var(--we-shadow-md, none); }
+.lobby .level { width: 84px; height: 6px; margin: 0 10px 0 4px; border-radius: 3px; overflow: hidden; background: var(--we-role-border, var(--line)); }
+.lobby .level i { display: block; height: 100%; background: var(--we-role-accent); transform-origin: left; scale: 0 1; transition: scale 0.08s linear; }
+.lobby .rows { display: grid; gap: 12px; }
+.lobby .rows label { display: grid; gap: 6px; font-weight: 600; }
+.lobby select { height: 36px; width: 100%; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--we-theme-field-radius, 14px); background: var(--we-role-surface-sunken); color: var(--we-role-text); font: inherit; font-weight: 400; }
+.lobby .note { margin: 8px 0; font-size: 13px; color: var(--we-role-danger-text, var(--dim)); }
+.lobby .note:empty { margin: 0; }
+.lobby .feet { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.lobby .never { margin-right: auto; font-size: 12.5px; color: var(--dim); }
+@media (max-width: 699px) { [data-strip] .map-legend { margin-top: 18px; } }

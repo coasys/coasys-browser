@@ -231,6 +231,11 @@ const called = new Calls(media, ears, () => {
     return (part(openAt(at, name) ?? thing, 'CAN')?.[3] ?? []).some((a) => a[0] === 'ACTION') ? () => void toThing(name) : undefined;
   },
   to: (source, address) => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(address)}`)),
+}, {
+  seen: () => others?.seen ?? true,
+  see: (on) => others?.see(on),
+  // Another space, or none: within the space of a call one is at it.
+  back: () => { const w = calls?.where; return !w || shown !== world || split(plane?.current ?? '').source === w.source ? undefined : () => void plane.go(world.wayTo(`${w.source}|`, ...w.path.map((a) => `${w.source}|${coded(a)}`))); },
 });
 calls = called;
 document.body.append(called.el);

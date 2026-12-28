@@ -4,7 +4,7 @@
  * mark over it; to keep it takes the mark away, to skip it takes the record away. Which lines were read stands in the runs,
  * which everybody has, so how far it is behind is counted and not guessed.
  */
-import { LINE } from './we';
+import type { TalkForm } from './we';
 
 export interface Said { id: string; by: string; text: string; at: string }
 export interface Mark { base: string; kind: 'create' | 'update'; run?: string; /** By predicate. */ values: [string, unknown][] }
@@ -21,7 +21,6 @@ export interface Finder {
   lacks(): Promise<string>;
 }
 
-const TEXT = 'we://text';
 const SOURCE = 'we://text_source';
 const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
 export const CHILD = 'ad4m://has_child';
@@ -38,23 +37,29 @@ export const SLOW = 3 * 60_000;
 export const watchOf = (call: string): string => `we-call-${call.replace(/[^a-zA-Z0-9]+/g, '-')}`;
 const nodeOf = (watch: string): string => `ad4m://autoprocessor/${watch}`;
 const prefixOf = (call: string): string => `we://interpreted/${encodeURIComponent(call)}/`;
-export const scopeOf = (call: string): string => `SELECT ?speaker ?text ?timestamp WHERE {
-  { <${call}> <${CHILD}> ?m . }
-  UNION
-  { <${call}> <${CHILD}> ?line . ?line <we://thread> ?m . }
-  ?m <${RDF}type> <${LINE}> .
-  ?m <${SOURCE}> ?source .
-  FILTER(?source IN (${HEARD.map((s) => `"${s}"`).join(', ')}))
-  ?m <${TEXT}> ?text .
-  ?r <${RDF}reifies> <<( ?m <${TEXT}> ?text )>> .
+/** The lines of a call, as the executor asks for them. For We's shapes it is We's own question, word for word: another text would be another processor. */
+export function scopeOf(call: string, f: TalkForm): string {
+  const said = `  ?r <${RDF}reifies> <<( ?m <${f.text.path}> ?text )>> .
   ?r <ad4m://ontology/author> ?speaker .
   ?r <ad4m://ontology/timestamp> ?timestamp .
 }
 ORDER BY ?timestamp`;
-export const configOf = (call: string, parent: string, classes: string[]): object => ({
-  processorId: watchOf(call), sourceScopeQuery: scopeOf(call), basePrefix: prefixOf(call), interpretationClasses: classes,
+  const from = f.to.held ? `  { <${call}> <${f.to.path}> ?m . }
+  UNION
+  { <${call}> <${f.to.path}> ?line . ?line <we://thread> ?m . }` : `  ?m <${f.to.path}> <${call}> .`;
+  return `SELECT ?speaker ?text ?timestamp WHERE {
+${from}
+  ?m <${f.type[0]}> <${f.type[1]}> .
+${f.source ? `  ?m <${f.source}> ?source .
+  FILTER(?source IN (${HEARD.map((s) => `"${s}"`).join(', ')}))
+` : ''}  ?m <${f.text.path}> ?text .
+${said}`;
+}
+/** `parent`: where We files what it finds. In another space it stands by itself, and the call knows of it. */
+export const configOf = (call: string, parent: string | undefined, classes: string[], f: TalkForm): object => ({
+  processorId: watchOf(call), sourceScopeQuery: scopeOf(call, f), basePrefix: prefixOf(call), interpretationClasses: classes,
   debounceMs: 15_000, batchMin: 3, batchMax: 100, maxWaitMs: 120_000, claimTtlMs: 600_000, emitDebugEvents: true,
-  mintScopes: [{ id: parent, predicate: CHILD }, { id: call, predicate: EXTRACTED }],
+  mintScopes: [...(parent ? [{ id: parent, predicate: CHILD }] : []), { id: call, predicate: EXTRACTED }],
 });
 
 const SMALL = new Set('about after again also and are because been before but can could does done for from had has have her him his how into its just let more must need needs not now our out she should some that the their them then there they this to was were what when which who will with would you your'.split(' '));
@@ -77,8 +82,11 @@ export interface Air {
   finder: Finder;
   links(q: { source?: string; predicate?: string; target?: string }): Promise<Triple[]>;
   lines(call: string): Promise<Said[]>;
+  form(): TalkForm;
   /** What is in the space already of the kinds a call is read for. */
   others(call: string): Promise<{ id: string; title: string }[]>;
+  /** Those of these records that are called by nothing but the key of a person: the model took a speaker for a thing. */
+  keysOnly(ids: string[]): Promise<string[]>;
   /** An existing record was meant: it belongs to this call too. */
   recognise(call: string, base: string): Promise<unknown>;
   me: string;
@@ -166,7 +174,7 @@ export class Found {
     const touches = (l: Triple) => l.predicate.startsWith('ad4m://interp');
     if (all || links.some(touches)) this.stale = true;
     const any = all || links.some((l) => touches(l) || l.predicate === SOURCE);
-    for (const [call, one] of this.calls) if (any || links.some((l) => l.source === call && [CHILD, EXTRACTED, RECOGNISED].includes(l.predicate))) one.stale = true, this.air.changed(call);
+    for (const [call, one] of this.calls) if (any || links.some((l) => l.target === call || l.source === call && [CHILD, EXTRACTED, RECOGNISED].includes(l.predicate))) one.stale = true, this.air.changed(call);
     if (this.stale) this.air.changed();
   }
   step(s: Step): void {
@@ -179,15 +187,20 @@ export class Found {
       this.stale = true;
       this.timer ??= setInterval(this.tick, 10_000);
       if (s.step === 'processed' && s.by === this.air.me) for (const base of s.bases) if (!base.startsWith(prefixOf(call)) && !one.items.includes(base)) void this.air.recognise(call, base).catch((e) => console.warn('recognised', e));
+      if (s.step === 'processed' && s.by === this.air.me) void this.tidy(s.bases.filter((b) => b.startsWith(prefixOf(call))));
       this.air.changed(call);
     }
   }
-  async flip(call: string, on: boolean, parent: string, classes: string[]): Promise<void> {
+  /** The people of a call are known. As a new thing, with a key for a name, nobody can want them: whose node made them takes them away. */
+  private async tidy(made: string[]): Promise<void> {
+    for (const id of made.length ? await this.air.keysOnly(made).catch(() => []) : []) await this.judge(id, false).catch((e) => console.warn('a suggestion', e));
+  }
+  async flip(call: string, on: boolean, parent: string | undefined, classes: string[]): Promise<void> {
     if (!on) await this.air.finder.stop(watchOf(call));
     else {
       // Registered twice it would look for the kinds of both: it is made anew (We does the same).
       if ((await this.air.links({ source: nodeOf(watchOf(call)), predicate: CLASS })).length) await this.air.finder.stop(watchOf(call));
-      await this.air.finder.start(configOf(call, parent, classes));
+      await this.air.finder.start(configOf(call, parent, classes, this.air.form()));
     }
     const one = this.calls.get(call);
     if (one) (one.stale = true), (one.step = undefined);

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Found, type Mark, saidOf, SLOW, type Triple, watchOf } from '../src/ad4m/found';
+import { Found, type Mark, saidOf, scopeOf, SLOW, type Triple, watchOf } from '../src/ad4m/found';
+import { talkForm } from '../src/ad4m/we';
 import { settle } from './executor';
 
 const line = (id: string, by: string, text: string) => ({ id, by, text, at: '' });
@@ -14,7 +15,7 @@ const CALL = 'ad4m://obj/abc';
 function world() {
   const at = { now: 1_000_000, links: [] as Triple[], marks: [] as Mark[], lines: [line('l1', 'did:a', 'order the plants'), line('l2', 'did:b', 'yes')], judged: [] as unknown[], recognised: [] as string[] };
   const node = `ad4m://autoprocessor/${watchOf(CALL)}`;
-  const f = new Found({ me: 'did:a', now: () => at.now, changed: () => {}, lines: async () => at.lines, others: async () => [{ id: 'old', title: 'Plants to order' }, { id: 'not', title: 'Plants' }], recognise: async (_, b) => void at.recognised.push(b),
+  const f = new Found({ me: 'did:a', now: () => at.now, changed: () => {}, lines: async () => at.lines, form: () => ({ we: true, call: 'c', line: 'l', type: ['t', 'l'], text: { name: 'text', path: 'we://text' }, to: { name: 'children', path: 'ad4m://has_child', held: true }, source: 'we://text_source' }), others: async () => [{ id: 'old', title: 'Plants to order' }, { id: 'not', title: 'Plants' }], keysOnly: async (ids) => ids.filter((i) => i.endsWith('person')), recognise: async (_, b) => void at.recognised.push(b),
     links: async (q) => at.links.filter((l) => (!q.source || l.source === q.source) && (!q.predicate || l.predicate === q.predicate) && (!q.target || l.target === q.target)),
     finder: { overlays: async () => at.marks, judge: async (b, k) => void at.judged.push([b, k]), lacks: async () => '', stop: async () => void (at.links = at.links.filter((l) => l.source !== node)),
       start: async (c) => void at.links.push(...(c as { interpretationClasses: string[] }).interpretationClasses.map((target) => ({ source: node, predicate: 'ad4m://interpretation_class', target }))) } });
@@ -46,10 +47,25 @@ test('a record that was there before and was meant comes to the call, and what i
   await f.flip(CALL, true, CALL, ['x']); f.at(CALL); await settle();
   f.step({ processor: watchOf(CALL), step: 'processed', by: 'did:a', bases: ['old://1', `we://interpreted/${encodeURIComponent(CALL)}/x`], detail: '' });
   assert.deepEqual(at.recognised, ['old://1']);
+  f.step({ processor: watchOf(CALL), step: 'processed', by: 'did:a', bases: [`we://interpreted/${encodeURIComponent(CALL)}/person`], detail: '' });
+  await settle();
+  assert.deepEqual(at.judged.splice(0), [[`we://interpreted/${encodeURIComponent(CALL)}/person`, false]], 'a speaker is no new thing');
   at.marks = [{ base: 'n', kind: 'create', values: [] }]; at.links.push({ source: CALL, predicate: 'we://extracted', target: 'n' });
   f.heard([], true); f.at(CALL); await settle();
   assert.deepEqual(f.at(CALL).open, ['n']);
   await f.judge('n', false);
   assert.deepEqual([at.judged, f.at(CALL).items], [[['n', false]], ['old']]);
   f.stop();
+});
+test('a space with shapes of its own says what a call is and what a line of it, and We’s question stays word for word', () => {
+  const T = 'https://coasys.org/sdna/talk#';
+  const own = [{ name: 'Gathering', cls: 'h://G', parents: [`${T}CallShape`], abstract: false, properties: [] }, { name: 'Word', cls: 'h://W', parents: [`${T}MessageShape`], abstract: false, properties: [{ path: 'h://type', name: 'type', has_value: 'h://W' }, { path: `${T}Message.text`, name: 'text', datatype: 'x#string' }, { path: 'h://W.on', name: 'on', node_kind: 'IRI', relation_kind: 'hasOne' }] }];
+  const f = talkForm(own)!;
+  assert.deepEqual([f.we, f.call, f.line, f.to], [false, 'h://G', 'h://W', { name: 'on', path: 'h://W.on', held: false }]);
+  assert.match(scopeOf('c://1', f), /\?m <h:\/\/W\.on> <c:\/\/1> \.\n {2}\?m <h:\/\/type> <h:\/\/W> \.\n {2}\?m <https:\/\/coasys\.org\/sdna\/talk#Message\.text> \?text/);
+  assert.equal(talkForm(own.slice(0, 1)), undefined);
+  const we = ['we://CollectionBlock', 'we://TextBlock'].map((cls) => ({ name: cls, cls, parents: [], abstract: false, properties: [] }));
+  const q = scopeOf('c://1', talkForm(we)!);
+  assert.match(q, /\{ <c:\/\/1> <ad4m:\/\/has_child> \?m \. \}\n {2}UNION/);
+  assert.match(q, /FILTER\(\?source IN \("spoken", "typed", "corrected"\)\)/);
 });

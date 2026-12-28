@@ -7,11 +7,15 @@ import { Literal } from '@coasys/ad4m';
 
 import { pictureFrom, profileFrom } from '../ad4m/people';
 import { HOST_DEEDS, HOST_READS, type Load } from './host';
+import { PASSING } from './description';
 import type { Rpc, RpcError } from './rpc';
 import { NAMELESS, nameIn, SCHEME, SPACE } from '../ad4m/reader';
 
+/** What the program around this page can do that the node can not: fetch a model somebody chose, and tell what a profile was before this computer joined. */
+export interface Chooser { choices(): Promise<{ id: string; size: number; memory: number; licence: string; here: boolean; on: boolean }[]>; use(id: string, others: string[]): Promise<void>; stop(): void; now(): { phase: string; id: string; done: number; total: number; problem: string } | undefined; was(): { did: string; links: Link['data'][] } | undefined; changed(f: () => void): void }
+
 type Row = Record<string, unknown>;
-export interface Own { rpc: Rpc; /** Kept between reads, for as long as the line is there. */ kept: Map<string, unknown>; /** Reads the things of this name again. */ again(noun: string): void; /** What the program around this page measures of the node's process. */ load?(): Promise<Load> }
+export interface Own { rpc: Rpc; /** Kept between reads, for as long as the line is there. */ kept: Map<string, unknown>; /** Reads the things of this name again. */ again(noun: string): void; /** What the program around this page measures of the node's process. */ load?(): Promise<Load>; chooser?: Chooser }
 
 const once = async <T>(o: Own, key: string, ms: number, read: () => Promise<T>): Promise<T> => {
   const had = o.kept.get(key) as { at: number; value: Promise<T> } | undefined;
@@ -34,8 +38,24 @@ interface Link { author?: string; timestamp?: string; proof?: unknown; data: { s
 const FILES = 'file-storage';
 const mine = (rpc: Rpc) => rpc.call('agent.get') as Promise<{ did: string; perspective?: { links: Link[] } | null }>;
 
-async function profile({ rpc, kept }: Own): Promise<Row> {
-  const me = await mine(rpc);
+/**
+ * A computer that joins an identity publishes its own empty profile over the one that was there. What was there is written
+ * again, once, and signed by this computer.
+ */
+async function giveBack({ rpc, kept, chooser }: Own, me: Awaited<ReturnType<typeof mine>>): Promise<boolean> {
+  const was = chooser?.was();
+  const about = (l: { source: string }) => ['we://profile', 'we://location', 'flux://profile', 'ad4m://profile'].includes(l.source);
+  const links = was?.links.filter(about) ?? [];
+  if (!links.length || kept.has('given back') || (me.perspective?.links ?? []).some((l) => about(l.data))) return false;
+  if (((await rpc.call('identity.status')) as { did?: string | null }).did !== was!.did) return false;
+  kept.set('given back', true);
+  await publish(rpc, links, () => false);
+  return true;
+}
+async function profile(o: Own): Promise<Row> {
+  const { rpc, kept } = o;
+  let me = await mine(rpc);
+  if (await giveBack(o, me).catch((e) => (console.warn('a profile', e), false))) me = await mine(rpc);
   const links = me.perspective?.links ?? [];
   const said = profileFrom(me.did, links.map((l) => l.data));
   const word = (p: string) => { const t = links.filter((l) => l.data.source === ME && l.data.predicate === p).at(-1)?.data.target; try { return t ? String(Literal.fromUrl(t).get()) : ''; } catch { return ''; } };
@@ -71,20 +91,24 @@ async function saveProfile(o: Own, values: Row): Promise<unknown> {
       add.push({ source: ME, predicate: 'we://profile_image', target: url });
     }
   }
+  await publish(rpc, add, (l) => l.source === ME && gone.has(l.predicate ?? ''));
+  return true;
+}
+/** Adds to the profile, and takes away what `goes`. */
+async function publish(rpc: Rpc, add: Link['data'][], goes: (l: Link['data']) => boolean): Promise<void> {
   // Links are signed in a space of their own, which goes again: the executor signs nothing outside one.
   let signed: Link[] = [];
   if (add.length) {
-    const { uuid } = (await rpc.call('perspective.create', { name: 'Signing my profile' })) as { uuid: string };
+    const { uuid } = (await rpc.call('perspective.create', { name: PASSING })) as { uuid: string };
     try {
       signed = (await rpc.call('perspective.addLinks', { uuid, links: add, status: 'SHARED' })) as Link[];
     } finally {
       await rpc.call('perspective.remove', { uuid });
     }
   }
-  const kept = ((await mine(rpc)).perspective?.links ?? []).filter((l) => !(l.data.source === ME && gone.has(l.data.predicate ?? '')));
+  const kept = ((await mine(rpc)).perspective?.links ?? []).filter((l) => !goes(l.data));
   const plain = (l: Link) => { const { key, signature, valid, invalid, anchor } = (l.proof ?? {}) as Row; return { author: l.author, timestamp: l.timestamp, data: { source: l.data.source, target: l.data.target, ...(l.data.predicate ? { predicate: l.data.predicate } : {}) }, proof: Object.fromEntries(Object.entries({ key, signature, valid, invalid, anchor }).filter(([, v]) => v !== undefined && v !== null)) }; };
   await rpc.call('agent.updateProfile', { publicPerspective: { links: [...kept, ...signed].map(plain) } });
-  return true;
 }
 
 // ---- the AI on this machine ----
@@ -92,7 +116,7 @@ async function saveProfile(o: Own, values: Row): Promise<unknown> {
 interface Progress { phase: string; item?: string | null; doneBytes: number; totalBytes: number; detail?: string | null }
 interface Plan { models: { service: string; modelId: string; sizeBytes: number; memoryBytes: number; license: string; installed: boolean; basis: string }[]; unavailable: { service: string; reason: string }[]; downloadBytes: number; memoryBytes: number; fits: boolean; reasons: string[] }
 interface Status { installed: boolean; installing: boolean; storageDir: string; autostart: boolean; runtimes: { runtimeId: string; phase?: string | null; detail?: string | null; onGpu?: boolean | null; build: string }[]; models: { service: string; modelId: string; model?: string | null }[] }
-interface Hardware { cpu: { brand: string }; ramBytes: number; gpus: { name: string; vramBytes?: number | null; type: string }[]; diskFreeBytes?: number | null }
+interface Hardware { memoryBudgetBytes?: number;  cpu: { brand: string }; ramBytes: number; gpus: { name: string; vramBytes?: number | null; type: string }[]; diskFreeBytes?: number | null }
 export const SERVICES: Record<string, string> = { llm: 'writing and answering', embeddings: 'searching by meaning', stt: 'writing down speech', tts: 'speaking' };
 
 async function ai(o: Own): Promise<Row> {
@@ -101,35 +125,47 @@ async function ai(o: Own): Promise<Row> {
   const hardware = await once(o, 'hardware', 300_000, () => rpc.call('ai.localHardware') as Promise<Hardware>);
   // It changes with what is here already, and not with every step of a download.
   const plan = (await once(o, `plan ${status.installed} ${status.installing}`, 60_000, () => rpc.call('ai.localPlan') as Promise<Plan>));
-  const p = kept.get('progress') as Progress | undefined;
-  const on = status.installing;
+  const own = o.chooser?.now();
+  const mine = Boolean(own?.phase);
+  // The executor tells of what it fetches, the program around this page of what somebody chose.
+  const theirs = kept.get('progress') as Progress | undefined;
+  const p: Progress | undefined = mine && !status.installing ? { phase: own!.phase, item: own!.id, doneBytes: own!.done, totalBytes: own!.total } : theirs;
+  const on = status.installing || mine;
   const running = status.runtimes.some((r) => r.phase === 'running');
   const starting = status.runtimes.some((r) => r.phase === 'starting' || r.phase === 'restarting');
   const broken = status.runtimes.filter((r) => r.phase === 'failed');
-  const problem = (kept.get('problem') as string | undefined) ?? (broken.map((r) => r.detail || `${r.runtimeId} does not run`).join('; ') || undefined);
+  const problem = (own?.problem ? broke(own.problem, 'Choose a model') : (kept.get('problem') as string | undefined)) ?? (broken.map((r) => r.detail || `${r.runtimeId} does not run`).join('; ') || undefined);
   const has = new Set(status.models.map((m) => m.service));
   const name = (id: string) => id.replace(/-(q\d\w*|ud\b.*|int8.*)$/i, '');
+  const others = plan.models.filter((m) => m.service !== 'llm');
+  const budget = (hardware.memoryBudgetBytes ?? Infinity) - others.filter((m) => has.has(m.service)).reduce((s, m) => s + m.memoryBytes, 0);
+  const best = plan.models.find((m) => m.service === 'llm')?.modelId;
+  const choices = ((await o.chooser?.choices()) ?? []).map((c, i) => ({ id: c.id, name: name(c.id), size: c.here ? 'here already' : `${size(c.size)} to download`, memory: size(c.memory), licence: c.licence, fits: c.memory <= budget, on: c.on,
+    why: c.memory > budget ? 'too large for this computer' : i === 0 ? 'quick to begin with: small, and simple in what it says' : c.id === best ? 'the best this computer can run' : 'slower and better than the one before' }));
+  const line = (c: (typeof choices)[number]) => `${c.name}: ${c.size}, ${c.memory} of memory`;
   return {
     state: on ? (p?.phase === 'start' || p?.phase === 'register' ? 'starting' : 'downloading') : broken.length ? 'does not run' : running ? 'running' : starting ? 'starting' : status.installed ? 'stopped' : 'not set up',
     computer: [hardware.gpus.map((g) => `${g.name}${g.vramBytes ? ` with ${memory(g.vramBytes)}` : ''}`).join(', '), hardware.cpu.brand, `${memory(hardware.ramBytes)} of memory`, hardware.diskFreeBytes ? `${size(hardware.diskFreeBytes)} free on the disk` : ''].filter(Boolean).join(' · '),
-    models: plan.models.map((m) => ({ service: m.service, what: SERVICES[m.service] ?? m.service, name: name(m.modelId), size: size(m.sizeBytes), memory: size(m.memoryBytes), licence: m.license, here: m.installed, on: has.has(m.service), why: m.basis === 'measured' ? 'measured on computers like this' : 'the smallest there is, not measured on computers like this' })),
-    download: plan.downloadBytes ? size(plan.downloadBytes) : 'nothing more',
-    memory: size(plan.memoryBytes), fits: plan.fits, why: [...plan.reasons, ...plan.unavailable.map((u) => `No ${SERVICES[u.service] ?? u.service}: ${u.reason}`)].join('. ') || null,
+    choices: choices.length ? choices : null,
+    models: (choices.length ? others : plan.models).map((m) => ({ service: m.service, what: SERVICES[m.service] ?? m.service, name: name(m.modelId), size: size(m.sizeBytes), memory: size(m.memoryBytes), licence: m.license, here: m.installed, on: has.has(m.service), why: m.basis === 'measured' ? 'measured on computers like this' : 'the smallest there is, not measured on computers like this' })),
+    download: choices.length ? null : plan.downloadBytes ? size(plan.downloadBytes) : 'nothing more',
+    memory: choices.length ? null : size(plan.memoryBytes), fits: plan.fits, why: [...(choices.length ? [] : plan.reasons), ...plan.unavailable.map((u) => `No ${SERVICES[u.service] ?? u.service}: ${u.reason}`)].join('. ') || null,
     percent: on ? (p?.totalBytes ? Math.min(100, Math.round((100 * p.doneBytes) / p.totalBytes)) : 0) : null,
     step: on ? (p?.phase === 'download' && p.totalBytes ? `${name(p.item ?? '')}: ${size(p.doneBytes)} of ${size(p.totalBytes)}` : (p?.phase ?? 'begins')) : null,
     problem: on ? null : (problem ?? null),
     autostart: status.autostart, folder: status.storageDir,
     // What may be done now, for `needs`.
-    _idle: !on && plan.models.length > 0 && plan.fits && (!status.installed || plan.models.some((m) => !has.has(m.service))), _ours: on && kept.has('install'), _stopped: status.installed && !on && !running && !starting, _running: running && !on, _installed: status.installed && !on,
+    _choices: choices.filter((c) => c.fits).map((c) => ({ value: c.id, label: line(c) })), _extras: others.map((m) => ({ value: m.service, label: `${SERVICES[m.service]}: ${m.installed ? 'here already' : `${size(m.sizeBytes)} to download`}` })), _can: choices.length > 0 && !on,
+    _idle: !choices.length && !on && plan.models.length > 0 && plan.fits && (!status.installed || plan.models.some((m) => !has.has(m.service))), _ours: mine || (on && kept.has('install')), _stopped: status.installed && !on && !running && !starting, _running: running && !on, _installed: status.installed && !on,
   };
 }
 /** Why a download ended, for who wants to go on with it. */
-export function broke(message: string): string {
+export function broke(message: string, button = 'Download and set up'): string {
   const host = /https?:\/\/([^/\s:]+)/.exec(message)?.[1];
   const why = /no space left|os error 28/i.test(message) ? 'The disk is full'
-    : /sending request|connect|timed? ?out|dns|reset|decoding response|body/i.test(message) ? `The download broke off${host ? `: ${host} could not be reached` : ''}`
+    : /sending request|connect|timed? ?out|dns|reset|decoding response|body|net::|fetch failed/i.test(message) ? `The download broke off${host ? `: ${host} could not be reached` : ''}`
     : clipped(message.replace(/\.$/, ''));
-  return `${why}. What is here already is kept: press “Download and set up” to go on.`;
+  return `${why}. What is here already is kept: press “${button}” to go on.`;
 }
 const clipped = (s: string): string => (s.length > 240 ? `${s.slice(0, 240)}…` : s);
 /** The download has an end nobody waits for in a form: how it goes stands in the thing itself. */
@@ -152,7 +188,17 @@ async function install(o: Own, values: Row): Promise<unknown> {
   if (early && !early.lost && early.code !== 499 && !/https?:|os error/.test(early.message)) throw (o.kept.delete('problem'), early);
   return true;
 }
-const stopInstall = async ({ rpc, kept, again }: Own): Promise<unknown> => {
+/** One that was chosen, from the list with its size. How far it is stands in the thing itself. */
+const useModel = async (o: Own, values: Row): Promise<unknown> => {
+  try {
+    await o.chooser!.use(String(values.model ?? ''), [values.more ?? []].flat().map(String).filter(Boolean));
+  } catch (e) {
+    throw { code: 400, message: (e as Error).message } satisfies RpcError;
+  }
+  return true;
+};
+const stopInstall = async ({ rpc, kept, again, chooser }: Own): Promise<unknown> => {
+  if (chooser?.now()?.phase) return chooser.stop(), true;
   await rpc.call('request.cancel', { targetId: kept.get('install') });
   again('LocalAi');
   return true;
@@ -238,4 +284,4 @@ async function spaces({ rpc }: Own): Promise<Row[]> {
 }
 
 export const READS: Record<string, (o: Own) => Promise<unknown>> = { profile, ai, served, asking, spaces, ...HOST_READS };
-export const DEEDS: Record<string, (o: Own, values: Row, row?: Row) => Promise<unknown>> = { saveProfile, install, stopInstall, tryModel, permit, refuse, tls, ...HOST_DEEDS };
+export const DEEDS: Record<string, (o: Own, values: Row, row?: Row) => Promise<unknown>> = { saveProfile, install, useModel, stopInstall, tryModel, permit, refuse, tls, ...HOST_DEEDS };

@@ -79,6 +79,7 @@ export class Executor {
       classesOf: async (_, ids) => { if (this.silent) throw this.silent === true ? new Error('timeout') : Object.assign(new Error(this.silent.message), this.silent); return (this.classes++, Object.fromEntries(ids.map((i) => [i, this.rows.has(i) ? [this.rows.get(i)!.cls] : []]))); },
       watch: (_, seen) => (this.seen.add(seen), () => this.seen.delete(seen)),
       onGap: (missed) => (this.gaps.add(missed), () => this.gaps.delete(missed)),
+      again: () => {},
       renew: () => {},
       close: () => {},
     };

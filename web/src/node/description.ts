@@ -12,7 +12,7 @@ export interface ActionMeta {
   method: string;
   /** It takes several calls: its name in `own.ts`. What it asks for then stands in `params`. */
   by?: string;
-  params?: { name: string; type: string; label: string; whatFor?: string; optional?: boolean; many?: boolean; secret?: boolean; oneOf?: { value: string; label: string }[]; now?: string; /** Of a file: whether it is read or written, and what it is called then. */ file?: string }[];
+  params?: { name: string; type: string; label: string; whatFor?: string; optional?: boolean; many?: boolean; secret?: boolean; oneOf?: { value: string; label: string }[]; /** Its choices stand in this field of the thing. */ from?: string; now?: string; /** Of a file: whether it is read or written, and what it is called then. */ file?: string }[];
   /** Params that are always the same. */
   fixed?: Record<string, unknown>;
   label: string;
@@ -105,6 +105,10 @@ export const RENAME = 'perspective.update';
 export const STEP = 'perspective.proposeFlowTransition';
 
 /** What makes a space with shapes in it, and what shares it. */
+/** Making a space, and coming into one of others: both answer with the space. */
+export const JOIN = 'neighbourhood.join';
+/** The name of a space that is there for a moment only, to sign with. */
+export const PASSING = 'Signing my profile';
 export const MAKE = { space: 'perspective.create', shapes: 'perspective.registerShapes', links: 'perspective.addLinks', templates: 'runtime.linkLanguageTemplates', language: 'language.applyTemplate', share: 'neighbourhood.publish' };
 
 /** What a space can carry a call with, and the read that says so. A call is offered to who may make one. */

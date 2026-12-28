@@ -16,6 +16,8 @@ import { SPACES } from '../node/description';
 import { UNKNOWN, unknown } from '../node/caller';
 import type { Rpc } from '../node/rpc';
 import { NodeSource } from '../node/source';
+import { JOIN, MAKE, PASSING } from '../node/description';
+import { Making } from './making';
 import { CHECKS } from '../build';
 import type { Host } from '../machine/host';
 import { renewed } from './connectClient';
@@ -64,6 +66,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   const box = document.createElement('div');
   box.className = 'ad4m';
   box.innerHTML = `
+    <p class="making" role="status" hidden></p>
     <p class="why" hidden></p>
     <button type="button" class="open"></button>
     <dialog>
@@ -90,6 +93,11 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   let spaces: Ad4mSpaces | undefined;
   let node: NodeSource | undefined;
   let session: Ad4mConnect | undefined;
+  /** What is being made or joined, over any way there is: said until it is here. */
+  const making = new Making({
+    has: (uuid) => Boolean(spaces?.has(uuid)), again: () => spaces?.again(),
+    say: (text) => { $('.making').textContent = text; $('.making').hidden = !text; },
+  });
 
   const show = () => {
     $('.open').textContent = host ? 'Your own node' : spaces ? `AD4M · ${spaces.sources().length} spaces${node ? ` · asking as ${node.caller.role}` : ''}` : 'Connect AD4M';
@@ -116,6 +124,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   const leave = async () => {
     const [old, by] = [spaces, session];
     spaces = session = undefined;
+    making.close();
     button('renew').hidden = true;
     await use(undefined);
     old?.close();
@@ -134,32 +143,40 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   };
   const join = async (url: string, token: string) => {
     const back = Boolean(host) && spaces?.url === url;
-    if (back) again();
-    else if (spaces) await leave();
+    if (!back && spaces) await leave();
     let listed = () => {};
     const list = new Promise<void>((ok) => (listed = ok));
     let ready = false;
     // The node first: records are written over its line.
     const q = new URLSearchParams(location.search);
     const itself = sourceOf(url, NODE);
-    const beside = await NodeSource.open(url, token, () => pokeAll(itself), { all: q.get('node') === 'all', closed: q.has('closed'), load: host?.load }).catch((e) => (console.warn('node', e), undefined));
+    const beside = await NodeSource.open(url, token, () => pokeAll(itself), { all: q.get('node') === 'all', closed: q.has('closed'), load: host?.load, chooser: host?.chooser }).catch((e) => (console.warn('node', e), undefined));
+    // The new one is there before the old one goes: its page stays while this is on its way.
+    if (back) {
+      again();
+      if ((node = beside)) addPort(itself, node);
+    }
     const here = () => use(spaces, node ? [itself] : [], node && `${itself}|${SPACES}`, node && !unknown(node.caller) ? node.rpc : undefined);
     const now = await Ad4mSpaces.open(url, token, () => {
       listed();
       if (!ready || spaces !== now) return;
+      making.look();
       show();
       void here();
     }, beside?.records).catch((e) => {
       beside?.close();
+      if (back && node) dropPort(itself), (node = undefined);
       throw e;
     });
     node = beside;
     if (node) {
-      addPort(itself, node);
+      if (!back) addPort(itself, node);
       node.onRights = () => (show(), now.rights());
     }
     ready = true;
     spaces = now;
+    if (node) node.rpc.asked = (type, params, answer) => { if (type === JOIN || (type === MAKE.space && params.name !== PASSING)) making.asked(type === JOIN ? 'join' : 'make', params, answer); };
+    making.look();
     // Which spaces there are, before it is asked whether the one somebody is in is one of them.
     if (back) await Promise.race([list, new Promise((ok) => setTimeout(ok, 5000))]);
     await here();
@@ -218,13 +235,16 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   show();
   if (host) {
     $('dialog p').textContent = 'This browser is connected to the node it carries. How that is doing stands behind the gear, under This machine.';
-    let had = '';
+    let key = '';
+    let who: string | undefined;
     const follow = () => {
       const { phase, access, person } = host.now;
-      // Who somebody is can become another while the node runs: everything is asked again then.
-      const key = `${access?.token} ${person?.did ?? ''}`;
-      if (phase !== 'running' || !access || key === had) return;
-      had = key;
+      if (phase !== 'running' || !access) return;
+      // Who somebody is can become another while the node runs: everything is asked again then. Not known yet, as after each start, is not another.
+      const now = person ? (person.did ?? '') : who;
+      const same = access.token === key && (who === undefined || now === who);
+      [key, who] = [access.token, now];
+      if (same) return;
       void run('Connecting…', () => join(access.url, access.token)).then(() => spaces || dialog.showModal());
     };
     host.changed(follow);

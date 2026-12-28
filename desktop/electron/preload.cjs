@@ -20,6 +20,10 @@ contextBridge.exposeInMainWorld('coasysHost', {
   saveLogs: (file) => ipcRenderer.invoke('save-logs', file),
   saveCopy: (file, password) => ipcRenderer.invoke('save-copy', file, password),
   bringCopy: (file, password) => ipcRenderer.invoke('bring-copy', file, password),
+  /** Models for writing: which there are, have one fetched and used (beside those for `others`), and stop that. How far it is stands in the state. */
+  choices: () => ipcRenderer.invoke('choices'),
+  useModel: (id, others) => ipcRenderer.invoke('use-model', id, others),
+  stopModel: () => ipcRenderer.invoke('stop-model'),
   /** What is going on in the page that quitting would cut off. */
   holding: (what) => ipcRenderer.invoke('holding', what),
 });

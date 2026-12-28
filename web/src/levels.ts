@@ -90,6 +90,9 @@ export interface Tray { make: Kind[]; say: string; /** How it went with what was
 /** A place as the panel beside it shows it. */
 export interface About { name: string; kind: string; whatFor: string; fields: { id: string; name: string; type: string; label: string; value: string; whatFor: string; section: string; restart: boolean; secret: boolean; write: boolean; note: string }[]; kept?: { who: string; what: string }; missing: string[]; guessed: boolean }
 
+/** What of a kind hangs on a call, and is not one of the things of the place. */
+const hangsOf = (g: Tree): Set<string> => new Set((part(g, 'HANGS')?.[3] ?? []).map((r) => String(r[1])));
+
 /** How a core kind looks. There are no other kinds, and nothing else decides it. */
 const LOOKS: Record<string, string> = { PERSPECTIVE: 'closed', NEIGHBOURHOOD: 'ring', GROUP: 'soft', RECORD: 'card', EXPRESSION: 'card', LANGUAGE: 'card' };
 /** Kinds of action that have a place of their own, and are not on the rim. */
@@ -527,9 +530,12 @@ export class Levels {
     const { source, address, field, make } = split(id);
     // Seen from outside its actions stand under it. One is in a view of it: the view shows them.
     if (id === this.root || field || make || (this.modeOf(id) !== 'data' && this.path[this.path.length - 1] === id)) return undefined;
-    const acts = this.actionsOf(id).filter((a) => !PLACED.includes(a.kind));
+    // In a call one invites and leaves: to delete all of it is on its page, and not where the next press falls.
+    const inCall = this.path[this.path.length - 1] === id && Boolean(part(this.tree(id) ?? HEAD, 'FOUND'));
+    const acts = this.actionsOf(id).filter((a) => !PLACED.includes(a.kind) && !(inCall && a.kind === 'delete'));
     const said = (a: Offered) => (a.needs > 1 ? `${a.label} · ${a.have} of ${a.needs}` : a.label);
-    return acts.length ? { id, note: this.rimNote(id), acts: acts.map((a) => ({ ...this.asking(`${id}/!${a.name}`, source, address, a, a.params), title: said(a), danger: a.kind === 'delete' || Boolean(a.confirm) })) } : undefined;
+    const bring = address && this.path[this.path.length - 1] !== id && this.inCallOnly(id) && this.shares(`${source}|`) ? [{ id: `${id}/!bring`, title: 'Put on the place', params: [], now: {}, picks: () => undefined, send: () => void this.toPlace(id), danger: false }] : [];
+    return acts.length || bring.length ? { id, note: this.rimNote(id), acts: [...bring, ...acts.map((a) => ({ ...this.asking(`${id}/!${a.name}`, source, address, a, a.params), title: said(a), danger: a.kind === 'delete' || Boolean(a.confirm) }))] } : undefined;
   }
   /** Where somebody waits for an answer, in the node or beneath it: what to say, and which page has it. */
   waits(): { say: string; source: string; name: string }[] {
@@ -755,8 +761,9 @@ export class Levels {
   private word(source: string, t: Tree, about?: Description): Partial<Label> {
     const of = textOf(t, 'OF') ?? '';
     const icon = this.iconOf(source, of);
-    const total = t[0] === 'GROUP' ? Number(part(t, 'COUNT')?.[1] ?? NaN) : NaN;
-    if (t[0] === 'GROUP') return { icon, ...(this.pageOf(t) ? { line: `of ${total}` } : {}), ...(this.pageOf(t) ? {} : { line: waiting(t) ?? (Number.isNaN(total) ? '' : total ? `${total} ${total === 1 ? 'thing' : 'things'}` : 'Empty') }) };
+    const hangs = t[0] === 'GROUP' ? hangsOf(t).size : 0;
+    const total = t[0] === 'GROUP' ? Math.max(0, Number(part(t, 'COUNT')?.[1] ?? NaN) - hangs) : NaN;
+    if (t[0] === 'GROUP') return { icon, ...(this.pageOf(t) ? { line: `of ${total}` } : {}), ...(this.pageOf(t) ? {} : { line: waiting(t) ?? (Number.isNaN(total) ? '' : total ? `${total} ${total === 1 ? 'thing' : 'things'}` : hangs ? `${hangs} in calls` : 'Empty') }) };
     if (t[0] !== 'RECORD') return {};
     const by = textOf(t, 'BY');
     const title = titleOf(t);
@@ -928,16 +935,19 @@ export class Levels {
     // Who is in it is not what is in it.
     // A kind that somebody made a view for stays a place: that is where the view is.
     const groups = t[3].filter((g) => g[0] === 'GROUP' && !(textOf(g, 'NAME') ?? '').endsWith(':') && !this.setting.brought?.(textOf(g, 'OF') ?? '', source));
-    const counts = groups.map((g) => part(g, 'COUNT')?.[1]);
+    // What hangs on a call is in the call: here it is not counted and not drawn. Where I am, or go through, stays under my feet.
+    const hangs = groups.map((g) => hangsOf(g));
+    const counts = groups.map((g, i) => { const c = part(g, 'COUNT')?.[1]; return typeof c === 'number' ? Math.max(0, c - hangs[i].size) : c; });
     if (!groups.length || part(t, 'PENDING') || counts.some((c) => typeof c !== 'number')) return undefined;
     const all = counts.reduce<number>((a, c) => a + Number(c), 0);
     const mine = this.mine(source, '');
     if (!all || all > (mine.few ? FEW.stay : FEW.first)) return undefined;
     const kinds = groups.map((g) => textOf(g, 'NAME')!);
-    const open = kinds.map((k) => this.port.open(source, k, page(0, FEW.stay)));
+    const open = kinds.map((k, i) => this.port.open(source, k, page(0, FEW.stay + hangs[i].size)));
     if (open.some((g) => !g || part(g, 'PENDING'))) return null;
     if (!mine.few) this.keep(source, '', (m) => { m.few = true; });
-    return { records: open.flatMap((g) => g![3].filter((r) => r[0] === 'RECORD').map((r) => String(r[1]))), kinds };
+    const way = new Set(this.path.map((p) => split(p)).filter((p) => p.source === source).map((p) => p.address));
+    return { records: open.flatMap((g, i) => g![3].filter((r) => r[0] === 'RECORD').map((r) => String(r[1])).filter((a) => way.has(a) || !hangs[i].has(a) && !hangsOf(g!).has(a))), kinds };
   }
 
   // ---- where things stand on a level ----
@@ -1723,9 +1733,31 @@ export class Levels {
   /** Yes or no to a suggestion. */
   judge(id: string, keep: boolean): void {
     const { source, address } = split(id);
-    void this.port.answerTo(source, this.port.send(source, address, keep ? 'keep' : 'skip', {})).then((how) => { if (how && how.state !== 'done') this.trouble?.(`${keep ? 'Keep' : 'Skip'}: ${how.text}`); });
+    void this.port.answerTo(source, this.port.send(source, address, keep ? 'keep' : 'skip', {})).then((how) => { if (how && how.state !== 'done') this.trouble?.(`${keep ? 'Keep' : 'Skip'}: ${how.text}`); else if (keep) this.onKept?.(id); });
   }
   trouble?: (why: string) => void;
+  /** Something found in a call was kept: it stays there, until somebody puts it on the place. */
+  onKept?: (id: string) => void;
+  /** Whether it is only in its call: not on the place, where nobody put it yet. */
+  inCallOnly(id: string): boolean {
+    const { source, address } = split(id);
+    const home = this.tree(`${source}|`);
+    if (!home || part(this.port.open(source, address) ?? HEAD, 'SUGGESTED') || !home[3].some((g) => g[0] === 'GROUP' && hangsOf(g).has(address))) return false;
+    return !this.pinsAt(source, '', home).pins.has(id);
+  }
+  /** Onto the place, where nothing stands: by hand, and so for all. */
+  toPlace(id: string): void {
+    const { source, address } = split(id);
+    const level = `${source}|`;
+    const f = this.field;
+    const there = this.links(level);
+    const cards = there.filter((l) => (l.r ?? 1) < 1);
+    const [w, h] = cards.length ? [Math.max(...cards.map((l) => l.d)) * 1.05, Math.max(...cards.map((l) => l.d * l.r!)) * 1.1] : [0.21, 0.11];
+    const open = (x: number, y: number) => there.every((l) => Math.abs(l.x - x) >= (l.d + w) / 2 || Math.abs(l.y - y) >= (l.d * (l.r ?? 1) + h) / 2);
+    const spots = Array.from({ length: 25 * 25 }, (_, i): Spot => [((i % 25) / 24 - 0.5) * Math.max(0, f.w - w), (Math.floor(i / 25) / 24 - 0.5) * Math.max(0, f.h - h)]).sort((a, b) => Math.hypot(...(a as [number, number])) - Math.hypot(...(b as [number, number])));
+    this.move(level, `${source}|${coded(address)}`, spots.find(([x, y]) => open(x, y)) ?? spots[0]);
+    this.told();
+  }
   known(did: string): { name?: string; picture?: string } | undefined {
     for (const source of [...this.entered, ...this.setting.sources]) {
       const t = this.port.open(source, did);

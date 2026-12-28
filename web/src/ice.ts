@@ -73,6 +73,10 @@ export function noWay(who: string, how: 'relay' | 'mesh', relay: boolean): strin
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 const button = (text: string, what: string, run: () => void): HTMLButtonElement => { const b = el('button', '', text); b.type = 'button'; b.dataset.ice = what; b.onclick = run; return b; };
 
+/** Before a call and in it there is one each, and other windows have theirs: all of them show what is kept now. */
+const shown = new Set<() => void>();
+const same = (a: Own, b?: Own): boolean => a.address === b?.address && a.name === b.name && a.password === b.password;
+
 /** `wait`: the call is not ready to join again. Nothing: there is no call that would use them. */
 export type Again = () => Promise<void> | 'wait' | undefined;
 
@@ -86,8 +90,8 @@ export class Connection {
   private address = el('input');
   private name = el('input');
   private password = el('input');
-  /** Which one is being changed. */
-  private at = -1;
+  /** The one that is being changed. */
+  private had?: Own;
   private taking = false;
 
   constructor(private again: Again = () => undefined) {
@@ -117,51 +121,53 @@ export class Connection {
       this.list, this.form, this.note,
       el('p', 'kept', 'Kept on this device only, for every node you use: never written into a space, or sent to a node or to another person.'));
     this.edit(null);
+    shown.add(() => this.draw());
+    addEventListener('storage', (e) => (e.key === KEY || e.key === null) && this.draw());
   }
   /** From the sentence that says there is no way. */
   show(): void {
     this.el.open = true;
     this.draw();
-    if (!ownServers().length) this.edit(-1);
+    if (!ownServers().length) this.edit();
     this.el.scrollIntoView({ block: 'nearest' });
   }
   private say(text: string, bad = false): void {
     this.note.textContent = text;
     this.note.toggleAttribute('data-bad', bad);
   }
-  /** One of them, a new one with -1, or none. */
-  private edit(at: number | null): void {
-    this.form.hidden = at === null;
-    this.at = at ?? -1;
-    const had = ownServers()[this.at];
+  /** One of them, a new one, or with null none. */
+  private edit(had?: Own | null): void {
+    this.form.hidden = had === null;
+    this.had = had ?? undefined;
     this.address.value = had?.address ?? '';
     this.name.value = had?.name ?? '';
     // The one that is kept is not put on the page again.
     this.password.value = '';
     this.password.placeholder = had?.password ? 'Kept. Leave it empty to keep it' : '';
     this.draw();
-    if (at !== null) this.address.focus();
+    if (had !== null) this.address.focus();
   }
   private draw(): void {
     const all = ownServers();
     this.head.textContent = all.length ? `Connection · ${all.length} server${all.length === 1 ? '' : 's'} of your own` : 'Connection';
-    this.list.replaceChildren(...all.map((s, i) => {
+    this.list.replaceChildren(...all.map((s) => {
       const row = el('div', 'server');
       const what = el('span');
       what.append(el('b', '', s.address), el('small', '', s.name ? `${s.name} · password kept` : 'no password'));
-      row.append(what, ...(serverOf(s).urls.some(isTurn) ? [button('Try', 'try', () => void this.attempt(s))] : []), button('Change', 'change', () => { this.say(''); this.edit(i); }), button('Remove', 'remove', () => this.put(all.filter((_, x) => x !== i), 'Removed.')));
+      row.append(what, ...(serverOf(s).urls.some(isTurn) ? [button('Try', 'try', () => void this.attempt(s))] : []), button('Change', 'change', () => { this.say(''); this.edit(s); }), button('Remove', 'remove', () => this.put(ownServers().filter((x) => !same(x, s)), 'Removed.')));
       return row;
-    }), ...(this.form.hidden ? [button('Add a server', 'add', () => { this.say(''); this.edit(-1); })] : []));
+    }), ...(this.form.hidden ? [button('Add a server', 'add', () => { this.say(''); this.edit(); })] : []));
   }
   private save(): void {
     const all = ownServers();
-    const had = all[this.at];
+    const { had } = this;
     const next = { address: this.address.value, name: this.name.value, password: this.password.value.trim() || had?.password || '' };
-    this.put(had ? all.map((s) => (s === had ? next : s)) : [...all, next], 'Saved.');
+    this.put(all.some((s) => same(s, had)) ? all.map((s) => (same(s, had) ? next : s)) : [...all, next], 'Saved.');
   }
   private put(all: Own[], done: string): void {
     try { keepServers(all); } catch (e) { return this.say((e as Error).message, true); }
     this.edit(null);
+    for (const draw of shown) draw();
     this.say(done);
     void this.take(done);
   }

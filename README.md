@@ -185,6 +185,9 @@ signals, or by the executor when everybody is at it. The call is a record. The m
 - **One way for all:** by the relay of a node only when everybody is at it. Each says which way they go, and from person to person wins.
 - **No way:** who can not be reached after 25 seconds is named in a sentence. The servers in between (STUN, TURN) are those of the node's setting
   `sfu_ice_servers`; without it there is public STUN and no relay, as in We.
+- **Servers of one's own** (`ice.ts`): the part "Connection", beside the devices in a call and before it, takes addresses (stun:, turn:, turns:)
+  with a name and a password. They are kept on the device only and used beside those of the node, in calls from person to person. A call
+  that is going on joins again by itself. Checked over a relay by `scripts/check-ice.mjs`.
 - **Two who press "Call" at once:** whoever is alone in the later call goes over to the other.
 
 In a space with the shapes of the Coasys app a call is one of its collections, and it is written as We writes it (`ad4m/we.ts`): the

@@ -108,6 +108,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     say: (text) => { $('.making').textContent = text; $('.making').hidden = !text; },
   });
 
+  box.toggleAttribute('data-own', Boolean(host));
   const show = () => {
     $('.open').textContent = host ? 'Your own node' : spaces ? `AD4M · ${spaces.sources().length} spaces${node ? ` · asking as ${node.caller.role}` : ''}` : 'Connect AD4M';
     // Said where it is seen: otherwise a page without a way to write looks like a mistake.

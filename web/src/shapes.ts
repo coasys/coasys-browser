@@ -61,6 +61,13 @@ export const SELF = 'ad4m://self';
 const n = (symbol: string, value: Tree[1] = null, ...children: Tree[]): Tree => [symbol, value, false, children];
 export const words = (s: string): string => s.replace(/^.*[/#]/, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
 
+/** What people call a kind: as it says, or else its name without We's word for its own building stones, unless another kind here has just that name. */
+export function labelOf(name: string, shapes: Map<string, Shape>): string {
+  const plain = words(name);
+  const short = plain.replace(/ block$/, '');
+  return shapes.get(name)?.label ?? ([...shapes.keys()].some((k) => k !== name && words(k) === short) ? plain : short);
+}
+
 export const isReference = (p: PropertyShape): boolean => !p.datatype && Boolean(p.relation_kind || p.class || p.target_class_name || p.node_kind === 'IRI');
 export const isMany = (p: PropertyShape): boolean => Boolean(p.collection || p.relation_kind === 'hasMany');
 const isWritable = (p: PropertyShape): boolean => Boolean(p.name) && p.has_value === undefined && !p.relation_kind?.startsWith('belongsTo') && p.writable !== false && Boolean(p.writable || p.setter?.length || p.adder?.length);
@@ -102,7 +109,7 @@ export class Offers {
   /** How a call can go through this space: `signals` between people, `relay` by the executor. */
   carries: string[] = [];
   private ties = new Map<string | undefined, Tie[]>();
-  private called = (name: string): string => this.shapes.get(name)?.label ?? words(name);
+  private called = (name: string): string => labelOf(name, this.shapes);
   private known: string[];
 
   /** The shape a relation leads to, `undefined` for any, `null` for one that is not in the space. */
@@ -210,14 +217,14 @@ export function kindOf(name: string, shapes: Map<string, Shape>, flows: Flow[]):
   const mine = flows.filter((f) => f.of.includes(name)).map((f) => n('FLOW', null, n('NAME', f.name), ...(f.hint ? [n('WHAT_FOR', f.hint)] : []),
     ...f.states.map((s) => n('STATE', null, n('NAME', s.name), ...(s.hint ? [n('WHAT_FOR', s.hint)] : []))),
     ...f.steps.map((s) => n('STEP', null, n('NAME', s.name), n('FROM', s.from), n('TO', s.to), n('NEEDS', s.needs), ...(s.hint ? [n('WHAT_FOR', s.hint)] : [])))));
-  return [n('KIND', 'RECORD'), n('NAME', name), n('LABEL', shape.label ?? words(name)), ...(shape.hint ? [n('WHAT_FOR', shape.hint)] : []), ...(shape.colour === undefined ? [] : [n('COLOUR', shape.colour)]), ...(shape.icon ? [n('ICON', shape.icon)] : []), ...(shape.arrange ? [shape.arrange] : []), ...fields, ...mine];
+  return [n('KIND', 'RECORD'), n('NAME', name), n('LABEL', labelOf(name, shapes)), ...(shape.hint ? [n('WHAT_FOR', shape.hint)] : []), ...(shape.colour === undefined ? [] : [n('COLOUR', shape.colour)]), ...(shape.icon ? [n('ICON', shape.icon)] : []), ...(shape.arrange ? [shape.arrange] : []), ...fields, ...mine];
 }
 /** A group of records of one shape: what each of them is stands under `EACH`. */
 export const groupOf = (address: string, name: string, shapes: Map<string, Shape>, flows: Flow[]): Tree =>
   n('DESCRIPTION', address, n('KIND', 'GROUP'), n('NAME', name), ...(shapes.get(name)!.label ? [n('LABEL', shapes.get(name)!.label!)] : []), ...(shapes.get(name)!.hint ? [n('WHAT_FOR', shapes.get(name)!.hint!)] : []), n('EACH', null, ...kindOf(name, shapes, flows)));
 /** What can be inside a space: a group for each of its shapes. Shapes for bookkeeping are left out by `but`. */
 export const insideOf = (shapes: Map<string, Shape>, but: string[] = []): Tree[] =>
-  [...shapes].filter(([name]) => !but.includes(name)).map(([name, s]) => n('INSIDE', null, n('NAME', name), n('KIND', 'GROUP'), n('LABEL', s.label ?? words(name)), ...(s.hint ? [n('WHAT_FOR', s.hint)] : []), ...(s.colour === undefined ? [] : [n('COLOUR', s.colour)]), ...(s.icon ? [n('ICON', s.icon)] : []), ...(s.connects ? [s.connects] : []), ...(s.one ? [n('ONE')] : []), ...(s.section ? [n('SECTION', s.section)] : [])));
+  [...shapes].filter(([name]) => !but.includes(name)).map(([name, s]) => n('INSIDE', null, n('NAME', name), n('KIND', 'GROUP'), n('LABEL', labelOf(name, shapes)), ...(s.hint ? [n('WHAT_FOR', s.hint)] : []), ...(s.colour === undefined ? [] : [n('COLOUR', s.colour)]), ...(s.icon ? [n('ICON', s.icon)] : []), ...(s.connects ? [s.connects] : []), ...(s.one ? [n('ONE')] : []), ...(s.section ? [n('SECTION', s.section)] : [])));
 
 /** The address of the records tied to one node: by `<kind>.<field>`. */
 export const tiedTo = (name: string, id: string): string => `${INTO}${name}=${id}`;

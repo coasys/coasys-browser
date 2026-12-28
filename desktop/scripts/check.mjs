@@ -36,6 +36,14 @@ const node = async (name) => {
   await page.waitForTimeout(700);
 };
 const row = (label) => page.locator('.frame.current .sheet main .row', { hasText: label }).first();
+/** One of a list, open, and no other: the only one there is stands open by itself. */
+const unfold = async (thing) => {
+  await thing.waitFor();
+  await page.evaluate(() => { for (const d of document.querySelectorAll('.frame.current .sheet details.thing')) d.open = false; });
+  await page.waitForTimeout(200);
+  await thing.locator('summary').click();
+  await page.waitForTimeout(200);
+};
 const act = async (label, ...values) => {
   await page.locator(`.frame.current .sheet main [data-act="${label}"]`).first().click();
   for (const v of values) {
@@ -111,6 +119,7 @@ ok('my picture is in the bar', await until(() => page.evaluate(() => { const a =
 await page.waitForTimeout(400);
 await shot('02-home');
 ok('the first level is mine: no example but the one place for them', !(await page.locator('.frame', { hasText: 'Lantern Commons' }).count()));
+ok('one way to the node at the lower edge, and one button that says where to begin', (await page.locator('.land-words .chip').isVisible()) && !(await page.locator('.ad4m > .open').isVisible()) && (await page.locator('.land-words .fill').allInnerTexts()).length === 1 && /Begin here/.test(await page.locator('.land-words').innerText()), await page.locator('.land-words').innerText());
 await make(page, 'new notes', 'My notes');
 await until(async () => (await rpc(page, 'perspective.all')).length === 1);
 await page.waitForTimeout(700);
@@ -197,12 +206,12 @@ await node('|Trusted');
 await act('Trust somebody', did);
 ok('somebody trusted is in the list of the node', await until(async () => (await rpc(page, 'agent.getTrustedAgents')).includes(did)));
 await page.waitForTimeout(500);
-await page.locator('.frame.current .sheet details.thing', { hasText: did }).first().locator('summary').click();
+await unfold(page.locator('.frame.current .sheet details.thing', { hasText: did }).first());
 await act('Trust no longer', 'Trust no longer');
 ok('and gone again when it is taken back', await until(async () => !(await rpc(page, 'agent.getTrustedAgents')).includes(did)));
 await node('|Endpoint');
 await until(() => page.locator('.frame.current .sheet details.thing', { hasText: 'Test endpoint' }).count());
-await page.locator('.frame.current .sheet details.thing', { hasText: 'Test endpoint' }).locator('summary').click();
+await unfold(page.locator('.frame.current .sheet details.thing', { hasText: 'Test endpoint' }).first());
 await row('Name').locator('button').first().click();
 await page.keyboard.press('ControlOrMeta+A');
 await page.keyboard.type('Another name');
@@ -296,7 +305,7 @@ await shot('13-an-app-asks');
 ok('with nothing under or over it', await until(clear, 3000));
 await page.locator('.urgent button').click();
 await page.waitForTimeout(600);
-await page.locator('.frame.current .sheet details.thing summary').first().click();
+await unfold(page.locator('.frame.current .sheet details.thing').first());
 await act('Let it in', 'Let it in');
 const code = await until(() => page.locator('.frame.current .sheet .result').innerText(), 8000);
 ok('it is let in after a question, and there is a code to give it', /Give this code to A small calendar: \d+/.test(code ?? ''), code);

@@ -525,6 +525,9 @@ export class Plane {
       // What stands beside the one somebody is in is drawn as it will be when one is out again: with its words at their size.
       const beside = depth === 0 && path.length > 1 && key !== this.path.join('/') && path.slice(0, -1).join('/') === this.path.slice(0, -1).join('/');
       const size = depth === 1 ? Math.round(this.d * at.s * rest) / this.d : beside ? Math.round(this.d * this.link(path[path.length - 2], path[path.length - 1]).d * outer) / this.d : 1;
+      // What is in the hand stays in it, whatever comes in meanwhile: only the hand moves it, and it is put down where the hand is.
+      const n = this.path.length;
+      if (this.shift?.own.has(f.path[n]) && f.path.length > n && !Number.isNaN(f.x) && f.el.style.transform && f.path.slice(0, n).join('/') === this.path.join('/')) [at.x, at.y] = [f.x, f.y];
       if (f.x !== at.x || f.y !== at.y || f.s !== at.s || f.size !== size || !f.el.style.transform) {
         Object.assign(f, at, { size });
         f.el.style.transform = `translate(${at.x}px, ${at.y}px) scale(${at.s / size})`;

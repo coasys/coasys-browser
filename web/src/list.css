@@ -111,7 +111,7 @@
 .sift .offer button { height: 26px; padding: 0 11px; border-radius: 13px; border: 1px solid var(--line); background: none; font-weight: 600; cursor: pointer; }
 .sift .offer .x { border: 0; padding: 0 8px; font-size: 16px; }
 .sifted-out > * { opacity: 0.16 !important; }
-.frame:is(.near, .sifted-out) > :is(.disc, .cap, .orb, .under-it, .faces, .kids, .fold, .turn, .tie-dot, .face, .back, .rect, .edit) { transition: opacity 0.2s; }
+.frame:is(.near, .sifted-out) > :where(.disc, .cap, .orb, .under-it, .faces, .kids, .fold, .turn, .tie-dot, .face, .back, .rect, .edit) { transition: opacity 0.2s; }
 .sifting > .strings { opacity: 0.25; }
 .frame[data-hits]::after { content: attr(data-hits) ' fit'; position: absolute; top: calc(var(--d) * 0.2); translate: -50% 0; padding: 2px 9px; border-radius: 99px; background: var(--we-role-accent); color: var(--we-role-on-accent); font-size: 12px; font-weight: 700; white-space: nowrap; }
 
@@ -126,7 +126,7 @@
 /* ---- from the one to the other ---- */
 .turning { position: fixed; inset: 0; z-index: 50; pointer-events: none; overflow: hidden; }
 .turning div { position: absolute; left: 0; top: 0; max-width: 240px; height: 32px; padding: 0 12px; display: flex; align-items: center; border-radius: 10px; white-space: nowrap; overflow: hidden; font-size: 13px; font-weight: 600; background: color-mix(in oklab, var(--h) 24%, var(--surface)); border: 1px solid color-mix(in oklab, var(--h) 60%, var(--line)); will-change: transform; }
-.is-turning .listing .list-body, .is-turning .plane > .frame.near > :is(.disc, .cap, .orb, .under-it, .faces, .kids, .fold, .turn, .tie-dot, .face, .back, .rect, .edit) { animation: turn-in 0.42s; }
+.is-turning .listing .list-body, .is-turning .plane > .frame.near > :where(.disc, .cap, .orb, .under-it, .faces, .kids, .fold, .turn, .tie-dot, .face, .back, .rect, .edit) { animation: turn-in 0.42s; }
 @keyframes turn-in { from { opacity: 0; } 45% { opacity: 0; } }
 .listing { animation: turn-fade 0.22s; }
 @keyframes turn-fade { from { opacity: 0; } }

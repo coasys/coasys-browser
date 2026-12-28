@@ -183,6 +183,10 @@ signals, or by the executor when everybody is at it. The call is a record. The m
 - **Before it** (`lobby.ts`) one sees oneself, picks the devices and hears whether one is heard. It can be left out from then on.
 - **A line that breaks** is made again by the client. "Join again" makes a new one by hand; the call stays the same.
 - **One way for all:** by the relay of a node only when everybody is at it. Each says which way they go, and from person to person wins.
+  A node may say that it passes calls on and nobody gets to it: that is known when it listens on its own computer alone (`sfu.status`,
+  `web/src/node/passes.ts`), and otherwise after eight seconds without a packet. Then all go from person to person.
+- **The switch** “Send the call through the node (SFU)”, behind the button with the devices, is one choice for the whole call. It goes
+  round with its number in what each says of where they are; the last one counts (`web/src/ways.ts`).
 - **No way:** who can not be reached after 25 seconds is named in a sentence. The servers in between (STUN, TURN) are those of the node's setting
   `sfu_ice_servers`; without it there is public STUN and no relay, as in We.
 - **Two who press "Call" at once:** whoever is alone in the later call goes over to the other.
@@ -435,6 +439,7 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/world-coasys.mjs                    # one more space, with the shapes of the Coasys app
     AD4M_WORLD=… node scripts/check-bare.mjs                      # a joined space whose kinds the node holds back
     AD4M_WORLD=… node scripts/check-calls.mjs                     # calls in it, and by the relay
+    AD4M_WORLD=… node scripts/check-ways.mjs                      # through the node, directly, and the switch between
     AD4M_WORLD=… VOICES=… node scripts/check-transcript.mjs       # needs a speech model at both nodes, and two spoken wav files
     AD4M_WORLD=… VOICES=… node scripts/check-found.mjs            # needs a language model too, and a new world-coasys each time
     SETTINGS=1 … node scripts/check-relay.mjs                     # a relay for calls, over a throwaway one: see its head

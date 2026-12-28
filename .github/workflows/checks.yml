@@ -1,0 +1,105 @@
+# Typecheck, unit tests, the page build, and the two checks that need only the served page.
+# coasys/we and coasys/ad4m are public; the pins are the ones in scripts/setup.sh.
+# This private repo is checked out with the job's GITHUB_TOKEN. No repository secret.
+name: checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          package_json_file: web/package.json
+
+      - name: Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: 1.93.1
+          targets: wasm32-unknown-unknown
+
+      - name: wasm-bindgen
+        run: |
+          set -euo pipefail
+          # The same version and checksum scripts/netlify-build.sh reviews.
+          WBG_VERSION=$(sed -n 's/^WBG_VERSION=//p' scripts/netlify-build.sh)
+          WBG_SHA256=$(sed -n 's/^WBG_SHA256=//p' scripts/netlify-build.sh)
+          [ -n "$WBG_VERSION" ] && [ -n "$WBG_SHA256" ]
+          curl -fsSL "https://github.com/rustwasm/wasm-bindgen/releases/download/$WBG_VERSION/wasm-bindgen-$WBG_VERSION-x86_64-unknown-linux-musl.tar.gz" -o /tmp/wasm-bindgen.tar.gz
+          echo "$WBG_SHA256  /tmp/wasm-bindgen.tar.gz" | sha256sum -c
+          tar xzf /tmp/wasm-bindgen.tar.gz -C /tmp --strip-components=1 wasm-bindgen-$WBG_VERSION-x86_64-unknown-linux-musl/wasm-bindgen
+          mkdir -p "$HOME/.cargo/bin"
+          install /tmp/wasm-bindgen "$HOME/.cargo/bin/wasm-bindgen"
+
+      - name: Coasys Connect and We
+        run: |
+          set -euo pipefail
+          # Public clones. scripts/setup.sh takes local checkouts; this is the path scripts/netlify-build.sh uses.
+          CONNECT=$(sed -n 's/^CONNECT=\([0-9a-f]*\)$/\1/p' scripts/setup.sh)
+          WE_AT=$(sed -n 's/^AT=\([0-9a-f]*\)$/\1/p' scripts/setup.sh)
+          [ -n "$CONNECT" ] && [ -n "$WE_AT" ]
+          T=$(mktemp -d)
+          git -C "$T" init -q
+          git -C "$T" fetch -q --depth 1 https://github.com/coasys/ad4m "$CONNECT"
+          mkdir -p .ad4m
+          git -C "$T" archive "$CONNECT" connect-lib/src connect-lib/package.json connect-lib/LICENSE | tar x -C .ad4m
+          mkdir -p .we
+          git -C .we init -q
+          git -C .we fetch -q --depth 1 https://github.com/coasys/we "$WE_AT"
+          git -C .we checkout -q --detach FETCH_HEAD
+          (cd .we && HUSKY=0 pnpm install --frozen-lockfile &&
+            pnpm --filter '@we/graph-solid...' --filter '@we/themes...' --filter '@we/components...' --filter '@we/schema-shared...' \
+              --filter '@we/block-solid...' --filter '@we/module-shared...' --filter '@we/template-kit...' --filter '@we/module-feed...' \
+              --filter '@we/template-cartridges...' --workspace-concurrency=4 run build)
+
+      - name: Engine
+        run: scripts/engine.sh
+
+      - name: Install the page
+        run: cd web && pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: cd web && pnpm exec tsc --noEmit
+
+      - name: Units
+        run: node scripts/units.mjs
+
+      - name: Build
+        run: cd web && pnpm build
+
+      - name: Chrome
+        run: |
+          set -euo pipefail
+          # scripts/check.mjs launches /usr/bin/chromium. lib.mjs accepts that path too.
+          sudo apt-get update
+          curl -fsSL https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb -o /tmp/chrome.deb
+          sudo apt-get install -y /tmp/chrome.deb
+          sudo ln -sfn /opt/google/chrome/google-chrome /usr/bin/chromium
+
+      - name: Serve the checks build
+        run: PORT=4177 bash scripts/serve.sh
+
+      - name: check
+        run: PORT=4177 node scripts/check.mjs
+
+      - name: check-harm
+        run: PORT=4177 node scripts/check-harm.mjs
+
+      - name: Stop the server
+        if: always()
+        run: bash scripts/serve.sh stop

@@ -7,6 +7,7 @@ import test from 'node:test';
 
 import { actOn } from '../src/node/hostAct.ts';
 import { buildHostPicture } from '../src/hostPicture.ts';
+import { hostingRequested } from '../src/hostMode.ts';
 
 type Tree = [string, string | number | boolean | null, boolean, Tree[]];
 const leaf = (symbol: string, value: Tree[1] = null): Tree => [symbol, value, false, []];
@@ -58,4 +59,41 @@ test('a real Unyt balance of 1020 HF is shown, and history follows tx_type and t
   assert.equal((row.users as { credits: string; paid: string }[])[0]?.credits, '0.004');
   assert.match(String((row.users as { paid: string }[])[0]?.paid), /1,000\.00 HF/);
   assert.equal(row.who, 'Nobody new may join');
+});
+
+test('a failed stop is said and does not close the layer', async () => {
+  const seen: unknown[] = [];
+  const call = async (type: string) => {
+    if (type === 'user.setMultiUserEnabled') throw { message: 'The node refused' };
+    if (type === 'runtime.config') return { values: {} };
+    return null;
+  };
+  actOn(call, emit('stop'), () => seen.push('closed'), { onRow: (row: { error?: string }) => seen.push(row.error) });
+  await new Promise((done) => setTimeout(done, 40));
+  assert.equal(seen.includes('closed'), false);
+  assert.equal(seen.includes('The node refused'), true);
+});
+
+test('free access sends the switch value and the page reads the node again', async () => {
+  let enabled = false;
+  const rows: { freeAccess?: boolean }[][] = [];
+  const call = async (type: string, params: Record<string, unknown> = {}) => {
+    if (type === 'user.freeAccess') { enabled = params.enabled === true; return null; }
+    if (type === 'user.list') return [{ did: 'did:ada', email: 'ada@example.com', freeAccess: enabled, remainingCredits: '1', perspectiveCount: 0, lastSeen: null }];
+    if (type === 'user.currentSession') return { role: 'operator' };
+    if (type === 'user.multiUserEnabled') return true;
+    if (type === 'runtime.config') return { values: {} };
+    if (type === 'host.policy') return { signup: 'no_one' };
+    return null;
+  };
+  actOn(call, emit('freeAccess', { did: 'did:ada', enabled: true }), undefined, { onRow: (row: { users?: { freeAccess?: boolean }[] }) => rows.push(row.users ?? []) });
+  await new Promise((done) => setTimeout(done, 40));
+  assert.equal(enabled, true);
+  assert.equal(rows.at(-1)?.[0]?.freeAccess, true);
+});
+
+test('?hosting=1 is only the checks build', () => {
+  assert.equal(hostingRequested('?hosting=1'), false);
+  assert.equal(hostingRequested('?hosting=1', true), true);
+  assert.equal(hostingRequested('', true), false);
 });

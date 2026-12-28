@@ -128,6 +128,10 @@ export class Hands {
   }
   /** When the last box closed because it was sent. Somebody who writes and presses Esc means the box, also when it is gone a moment before. */
   private shutAt = 0;
+  /** Something else was done since: the next Esc is for that. */
+  since(): void {
+    this.shutAt = 0;
+  }
   get justShut(): boolean {
     return Date.now() - this.shutAt < 1500;
   }

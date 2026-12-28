@@ -773,11 +773,9 @@ export class Sheet {
         ],
       }),
     );
-    // What the foot of Settings' nav holds: moving to another host, and logging out.
-    // On the web the way out is the door's Disconnect over the session; on the machine the node's
-    // own deed over the identity it holds is — the same thing WE's desktop does there ("Remove this
-    // computer from your identity"). Where neither exists, no dead row. Change host is the web's:
-    // a hosted session moves to another host; the machine's own node is not moved from here.
+    // What the foot of Settings' nav holds: moving to another host, and logging out. Both are over a session, so they
+    // stand only where there is one. On the machine there is none to leave: the app opens its own node by itself. To take
+    // this computer out of the identity is a different thing, and stands under that name in Devices.
     const foot: Node[] = [];
     if (this.host.leave && this.host.door)
       foot.push(
@@ -788,10 +786,6 @@ export class Sheet {
           end: [this.sureBtn('Change host', () => (this.host.leave!(), this.host.door!()), { confirm: 'Change host? You are signed out of this host — your spaces stay on it.' })],
         }),
       );
-    const leaveDeed = (() => {
-      const person = this.noun('Person');
-      return person && this.deedsOf(person.source, 'Person').find((d) => /leave|unlink|remove this/i.test(d.title));
-    })();
     if (this.host.leave)
       foot.push(
         this.srow('Log out', {
@@ -799,15 +793,6 @@ export class Sheet {
           divided: foot.length > 0,
           sub: 'Signs you out of this session. Your key stays on this computer.',
           end: [this.sureBtn('Log out', () => this.host.leave!(), { tone: 'danger', confirm: 'Log out of this session? Your key stays on this computer.' })],
-        }),
-      );
-    else if (leaveDeed)
-      foot.push(
-        this.srow('Log out', {
-          icon: 'sign-out',
-          divided: foot.length > 0,
-          sub: 'Removes this computer from your identity. What it wrote stays yours.',
-          end: [this.askBtn('Log out', leaveDeed, { icon: 'sign-out', tone: 'danger' })],
         }),
       );
     if (foot.length) out.push(this.card({ children: foot }));

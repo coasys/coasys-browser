@@ -85,7 +85,7 @@
 /* ---- the field ---- */
 /* What can be done with the level itself stands under it. */
 .rim.rim:not(.next, .of-sheet) { top: calc(var(--high) / -2 + 64px); }
-.sift { position: fixed; right: 14px; top: calc(var(--bar) + 10px); z-index: 24; display: flex; flex-direction: row-reverse; align-items: center; gap: 8px; font-size: 13px; }
+.sift { position: fixed; right: 14px; top: calc(var(--bar) + 10px); z-index: 25; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; font-size: 13px; }
 .sift[data-open] .offer { display: none; }
 [data-dock] .sift { right: 374px; }
 .sift .show, .sift .box { height: 34px; border-radius: 17px; border: 1px solid var(--line); background: var(--surface); }
@@ -114,6 +114,14 @@
 .sifting > .strings { opacity: 0.25; }
 .frame[data-hits]::after { content: attr(data-hits) ' fit'; position: absolute; top: calc(var(--d) * 0.2); translate: -50% 0; padding: 2px 9px; border-radius: 99px; background: var(--we-role-accent); color: var(--we-role-on-accent); font-size: 12px; font-weight: 700; white-space: nowrap; }
 
+/* Who is here stands left of the button, and under the field when that is open. */
+:root:has(.sift[data-open]:not([hidden])) .whohere { top: calc(var(--bar) + 52px); right: 14px; }
+[data-dock]:has(.sift[data-open]:not([hidden])) .whohere { right: 374px; }
+/* On the land a place says itself that there is a call, and who is in it. */
+[data-home] .others .ringing { opacity: 0; }
+/* Whose face is there stands on the ring, and not on the name under it. */
+[data-home] .others .who { margin: -14px 0 0 -6px; }
+
 /* ---- from the one to the other ---- */
 .turning { position: fixed; inset: 0; z-index: 50; pointer-events: none; overflow: hidden; }
 .turning div { position: absolute; left: 0; top: 0; max-width: 240px; height: 32px; padding: 0 12px; display: flex; align-items: center; border-radius: 10px; white-space: nowrap; overflow: hidden; font-size: 13px; font-weight: 600; background: color-mix(in oklab, var(--h) 24%, var(--surface)); border: 1px solid color-mix(in oklab, var(--h) 60%, var(--line)); will-change: transform; }
@@ -123,8 +131,9 @@
 @keyframes turn-fade { from { opacity: 0; } }
 
 @media (max-width: 699px) {
-  .sift { left: 10px; right: 10px; flex-wrap: wrap; }
-  .sift .line { flex: 1 1 100%; }
+  .sift { left: 10px; right: 10px; align-items: stretch; }
+  .whohere.whohere, [data-dock] .whohere.whohere { top: calc(var(--bar) + 52px); right: 10px; }
+  :root:has(.sift[data-open]:not([hidden])) .whohere.whohere { top: calc(var(--bar) + 84px); }
   .sift .other { display: grid; place-items: center; width: 40px; height: 34px; flex: none; padding: 0; border-radius: 17px; border: 1px solid var(--line); background: var(--surface); font-size: 18px; }
   /* How many of how many, and the way to clear it, are always seen: what one can choose has a line of its own. */
   .sift .box { flex: 1; min-width: 0; height: auto; min-height: 34px; flex-wrap: wrap; row-gap: 0; padding: 1px 8px 1px 11px; }

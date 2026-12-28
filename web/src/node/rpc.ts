@@ -70,6 +70,15 @@ export class Rpc {
       this.ws.send(JSON.stringify({ id, type, params }));
     });
   }
+  /** What is not words goes by a request of its own. */
+  async post(path: string, body: ArrayBuffer, headers: Record<string, string>): Promise<void> {
+    const r = await fetch(`${this.url}${path}`, { method: 'POST', body, headers: { 'Content-Type': 'application/octet-stream', ...headers, ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}) } });
+    if (r.ok) return;
+    const text = await r.text().catch(() => '');
+    let said = text;
+    try { said = String((JSON.parse(text) as { error?: unknown }).error ?? text); } catch { /* not in that form */ }
+    throw { code: r.status, message: said.replace(/^All streams failed: [\w-]+: /, '').slice(0, 200) || `the node answered ${r.status}` } satisfies RpcError;
+  }
   /** A page of the node that is text and no message. */
   async text(path: string): Promise<string> {
     const r = await fetch(this.url + path, { headers: this.token ? { Authorization: `Bearer ${this.token}` } : {} });

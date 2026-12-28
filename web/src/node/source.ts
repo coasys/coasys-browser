@@ -14,8 +14,9 @@ import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
 import { may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
-import { type ActionMeta, CALLS, CARRIES, type FieldMeta, NODE, NOUNS, type NounMeta, PEOPLE, RENAME, SELF, SHARE, STEP, WRITE } from './description';
+import { type ActionMeta, AIR, CALLS, FIND, SPEECH, CARRIES, type FieldMeta, NODE, NOUNS, type NounMeta, PEOPLE, RENAME, SELF, SHARE, STEP, WRITE } from './description';
 import { DEEDS, EVENTS, heard, type Own, READS } from './own';
+import type { Finder, Step } from '../ad4m/found';
 import { Rpc, type RpcError } from './rpc';
 
 interface Field { name: string; type: string; optional?: boolean; doc?: string; oneOf?: string[]; label?: string; options?: { value: string; label: string }[]; many?: boolean; secret?: boolean; now?: string; file?: string }
@@ -53,6 +54,16 @@ export interface Writer {
   online(uuid: string): Promise<{ did: string; links: Status[] }[]>;
   ownStatus(uuid: string): Promise<Status[]>;
   setStatus(uuid: string, links: Status[]): Promise<unknown>;
+  /** Said to everybody who is in it now, and kept by nobody. */
+  broadcast(uuid: string, links: Status[]): Promise<unknown>;
+  /** Whether this node can write down what somebody says, and if not, why. */
+  hears(): Promise<{ model?: string; name?: string; why?: string }>;
+  /** One stream of speech: a piece of sound in, its text out. */
+  transcribe(model: string, text: (t: string) => void): Promise<{ feed(sound: Float32Array): Promise<void>; close(): Promise<unknown> }>;
+  /** What a model finds in a space, and `told` what it does at the moment. */
+  finder(uuid: string, told: (step: Step) => void): Finder;
+  /** What others say that way. `back`: the line was broken and is there again. */
+  hear(uuid: string, heard: (author: string, links: Status[]) => void, back: () => void): () => void;
 }
 export interface Status { source: string; predicate?: string | null; target: string }
 interface Offer { name: string; meta: ActionMeta; method?: Method; idParam?: string; verdict: Verdict; fields: Field[] }
@@ -78,6 +89,9 @@ export class NodeSource implements PageSource {
   private timer: ReturnType<typeof setTimeout> | 0 = 0;
   /** Reads the forecast called open and the executor refused: for the check. */
   readonly misses: string[] = [];
+  private finders = new Map<string, (step: Step) => void>();
+  private streams = new Map<string, (text: string) => void>();
+  private air = new Map<string, Set<{ heard: (author: string, links: Status[]) => void; back: () => void }>>();
   /** What the caller may do is another now. */
   onRights?: () => void;
   private asks = 0;
@@ -87,15 +101,31 @@ export class NodeSource implements PageSource {
     for (const [name, meta] of Object.entries(NOUNS)) this.nouns.set(name, { name, meta, busy: false, again: false, at: 0 });
     this.own = { rpc, kept: new Map(), load: opt.load, again: (name) => { const noun = this.nouns.get(name); if (noun?.rows) this.load(noun); } };
     const live = [...new Set([...Object.values(NOUNS).flatMap((m) => m.live ?? []), ...EVENTS])].filter((e) => e in MAP.events);
-    rpc.on((type, payload) => {
-      const about = heard(this.own, type, payload);
+    rpc.on((type, frame) => {
+      if (type === SPEECH.text) return void (frame.text && this.streams.get(String(frame.streamId))?.(String(frame.text)));
+      if (type === FIND.mine || type === FIND.theirs) {
+        const theirs = type === FIND.theirs;
+        // Of my own work the finer steps are told.
+        if (theirs && frame.claimantDid === caller.did) return;
+        const step = theirs ? (frame.phase === 'finished' ? 'processedThere' : String(frame.phase)) : String(frame.step);
+        this.finders.get(String(frame.perspectiveUuid))?.({ processor: String(frame.processorId), step, by: String((theirs ? frame.claimantDid : frame.agentDid) ?? ''), bases: ((frame.bases ?? []) as unknown[]).map(String), detail: String(frame.detail ?? '') });
+        return;
+      }
+      if (type === AIR.heard) {
+        const { author, data } = (frame.signal ?? {}) as { author?: string; data?: { links?: { data: Status }[] } };
+        // Whose it is the executor says, and not the message.
+        if (author) for (const f of this.air.get(String(frame.perspectiveUuid)) ?? []) f.heard(author, (data?.links ?? []).map((l) => l.data));
+        return;
+      }
+      const about = heard(this.own, type, frame);
       if (about) this.own.again(about);
       for (const noun of this.nouns.values()) if (noun.meta.live?.includes(type) && noun.name !== about && noun.rows) this.load(noun);
     });
-    const watch = () => caller.role !== 'anonymous' && void rpc.call('events.watch', Object.fromEntries(live.map((e) => [e, null]))).catch(() => {});
+    const watch = () => caller.role !== 'anonymous' && void rpc.call('events.watch', Object.fromEntries([...live, AIR.heard, SPEECH.text, FIND.mine, FIND.theirs].map((e) => [e, null]))).catch(() => {});
     watch();
     rpc.onBack(() => {
       watch();
+      for (const of of this.air.values()) for (const f of of) f.back();
       for (const noun of this.nouns.values()) if (noun.rows) this.load(noun);
       void this.askRights();
     });
@@ -151,6 +181,51 @@ export class NodeSource implements PageSource {
     online: async (uuid) => ((await this.rpc.call(PEOPLE.online, { uuid })) as { did: string; status?: Row }[]).map((a) => ({ did: a.did, links: linksOf(a.status) })),
     ownStatus: async (uuid) => linksOf((await this.rpc.call(PEOPLE.own, { uuid })) as Row | null),
     setStatus: (uuid, links) => this.rpc.call(PEOPLE.set, { uuid, status: { links }, signed: false }),
+    broadcast: (uuid, links) => this.rpc.call(AIR.tell, { uuid, payload: { links }, signed: false, loopback: true }),
+    finder: (uuid, told) => {
+      this.finders.set(uuid, told);
+      const text = (v: unknown): string => String(v ?? '');
+      return {
+        overlays: async () => ((await this.rpc.call(FIND.list, { uuid })) as Row[]).map((o) => ({ base: text(o.base), kind: o.kind === 'update' ? 'update' : 'create', run: o.run ? text(o.run) : undefined, values: (o.inferred ?? []) as [string, unknown][] })),
+        judge: async (base, keep) => {
+          // Somebody else was faster: then it is decided.
+          await this.rpc.call(keep ? FIND.keep : FIND.skip, { uuid, base }).catch((e: RpcError) => { if (!/no overlay on/.test(e.message)) throw e; });
+        },
+        start: (config) => this.rpc.call(FIND.start, { uuid, ...config }),
+        stop: (processorId) => this.rpc.call(FIND.stop, { uuid, processorId }),
+        lacks: async () => {
+          if (!may(SPEECH.models, MAP.methods[SPEECH.models], this.caller, '').open) return '';
+          const list = ((await this.rpc.call(SPEECH.models)) as Row[]).filter((m) => m.modelType === FIND.kind);
+          if (!list.length) return 'This node has no language model.';
+          return at(list[0], 'status.state') === 'ENDPOINT_DOWN' ? 'The language model of this node does not answer.' : '';
+        },
+      };
+    },
+    hears: async () => {
+      const can = (name: string) => Boolean(MAP.methods[name]) && may(name, MAP.methods[name], this.caller, '').open;
+      if (!can(SPEECH.models) || !can(SPEECH.open)) return { why: 'This connection may not use the speech model of this node. Connect again to allow it.' };
+      const list = ((await this.rpc.call(SPEECH.models)) as Row[]).filter((m) => m.modelType === SPEECH.kind);
+      if (!list.length) return { why: 'This node has no speech model yet.' };
+      const wish = (await this.rpc.call(SPEECH.preferred, { modelType: SPEECH.kind }).catch(() => null)) as Row | null;
+      const one = list.find((m) => m.id === wish?.id) ?? list[0];
+      const state = at(one, 'status.state');
+      const said: Record<string, string> = { PULLING: 'The speech model is still being fetched.', MISSING: 'The speech server does not have the model it was set up with.', ENDPOINT_DOWN: 'The speech server of this node does not answer.' };
+      return { model: String(one.id), name: String(one.name ?? ''), ...(said[String(state)] ? { why: said[String(state)] } : {}) };
+    },
+    transcribe: async (model, text) => {
+      const id = String(await this.rpc.call(SPEECH.open, { modelId: model }));
+      this.streams.set(id, text);
+      return {
+        feed: (sound) => this.rpc.post(SPEECH.sound, sound.slice().buffer as ArrayBuffer, { 'X-Stream-Ids': id }),
+        close: () => (this.streams.delete(id), this.rpc.call(SPEECH.close, { streamId: id }).catch(() => {})),
+      };
+    },
+    hear: (uuid, heard, back) => {
+      const one = { heard, back };
+      const of = this.air.get(uuid) ?? this.air.set(uuid, new Set()).get(uuid)!;
+      of.add(one);
+      return () => void of.delete(one);
+    },
   };
   close(): void {
     clearTimeout(this.timer);

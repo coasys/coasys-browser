@@ -9,7 +9,7 @@ import './plane.css';
 import { injectDSInteropStyles } from '@we-src/dsInterop';
 
 import mark from './mark.svg?raw';
-import { addPort, engine, engineCosts, pokeAll, trust, hold, missingFunctions, mountView, refused, watch } from './engine';
+import { addPort, engine, engineCosts, pokeAll, trust, hold, missingFunctions, mountView, open as openAt, refused, watch } from './engine';
 import { TemplateGraph, TreeCanvas, treeCost } from './graph';
 import { handWorld } from './hand';
 import { coded, EXAMPLES, split } from './levels';
@@ -38,6 +38,8 @@ import { lists, MACHINES, sheets } from './mount';
 import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
+import { Others } from './around';
+import { Fly } from './fly';
 import { gate } from './machine/gate';
 import { Host } from './machine/host';
 import { Sound } from './machine/sound';
@@ -118,8 +120,12 @@ const wide = (): number => (innerWidth >= 2000 ? 440 : 360);
 /** How high the bar is: with a big screen it is bigger, as everything the browser says is. */
 const nav = (): number => (phone() ? 52 : innerWidth >= 2000 ? 72 : 60);
 /** What is kept free around the things of a level, the same on every one: so that nothing changes its size on the way. */
-const edges = () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : innerWidth < 1100 ? { left: 24, right: 24, top: 46, bottom: 86 } : { left: 136, right: 136, top: 46, bottom: 86 });
+const edges = () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : innerWidth < 1100 ? { left: 24, right: 24, top: 46, bottom: 86 } : { left: besideCall(), right: 136, top: 46, bottom: 86 });
 world.window = () => ({ w: innerWidth, h: innerHeight - nav(), ...edges() });
+/** The window of a call stands at the left: the things of a level stand beside it, and not behind. */
+const besideCall = (): number => (!calls?.where || calls.size === 'large' ? 136 : calls.size === 'small' ? 324 : 404);
+let calls: Calls | undefined;
+let besideNow = 136;
 const plane = new Plane(stage, shown, {
   liveCap: num('cap', 5),
   previewCap: num('previews', 10),
@@ -135,11 +141,25 @@ dock.append(tabs, side.el);
 document.body.append(saying, dock);
 
 /** What carries the sound and pictures of a call: the connection that is there. */
-let carrier: Pick<Ad4mSpaces, 'media'> | undefined;
+let carrier: Pick<Ad4mSpaces, 'media' | 'sources' | 'hears' | 'transcribe'> | undefined;
 const alone: MediaSession = { others: () => [], changed: () => {}, send: async () => {}, say: () => {}, over: () => '', leave: () => Promise.resolve() };
 const media: Media = (source, room, carries, own) => (carries.includes('self') ? Promise.resolve(alone) : (carrier?.media(source, room, carries, own) ?? Promise.reject(new Error('nothing here carries a call'))));
-const calls = new Calls(media, () => tell(), (why) => (say(why), tell()));
-document.body.append(calls.el);
+let others: Others | undefined;
+const ears = { hears: () => carrier?.hears() ?? Promise.resolve({ why: 'No node is connected.' }), transcribe: (...a: Parameters<Ad4mSpaces['transcribe']>) => carrier!.transcribe(...a) };
+const called = new Calls(media, ears, () => {
+  others?.inCall(called.where);
+  tell();
+  if (besideNow === besideCall()) return;
+  besideNow = besideCall();
+  if (!plane.moving) plane.settle();
+}, (why) => (say(why), tell()), {
+  setup: () => void plane.go([world.root, world.node]),
+  to: (source, address) => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(address)}`)),
+});
+calls = called;
+document.body.append(called.el);
+others = new Others(plane, world, () => (carrier && shown === world ? carrier.sources() : []), () => shown === world, (t) => say(t));
+document.body.append(others.el, others.row);
 const ties = new Ties(plane, world.connections, (id) => world.label(id).name, (did) => world.nameFor(plane.current, did), (text) => say(text));
 world.connections.refused = (text) => say(text);
 const hands = new Hands(plane, world, (id) => {
@@ -199,7 +219,7 @@ const home = new Home(document.getElementById('app')!, stage, plane, world, {
   ask: (ask, box, over) => hands.askIn(ask, box, over),
   door: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(),
   node: () => void plane.go([world.root, world.node]),
-  call: (id) => void plane.enter(id).then(() => calls.press(world.at(id))),
+  call: (id) => void plane.enter(id).then(() => called.press(callPlace(), [])),
   say, nav,
 });
 const strip = new Strip(world, plane, mode);
@@ -219,13 +239,29 @@ const hints = new Hints();
 document.body.append(tray.el, rail.el, rail.line, horizon.el, hints.el);
 world.onWord = word;
 sheets.ask = (ask, box, over) => hands.askIn(ask, box, over);
-world.live = (id) => { const at = world.at(id); return Boolean(at && calls.at(at)?.live); };
+world.live = (id) => { const at = world.at(id); return Boolean(at && called.at(at)?.live); };
 const open = (which: '' | 'talk' | 'about'): void => {
   want = which;
   localStorage.setItem('dock', want);
   beside();
   tell();
 };
+const fly = new Fly();
+const empty = el('div', 'emptycall');
+document.body.append(empty);
+/** On the canvas of a call: what comes there, and that nothing has come yet. */
+const canvas = (): void => {
+  const id = plane.current;
+  const at = shown === world && world.modeOf(id) === 'data' ? world.at(id) : undefined;
+  const found = at?.tree && part(at.tree, 'FOUND');
+  empty.hidden = !found || world.links(id).length > 0;
+  if (!found) return fly.look('', '', [], () => null, () => undefined);
+  if (!empty.hidden) empty.replaceChildren(el('b', '', 'Nothing here yet'), called.interprets(at!.address) ? 'What is found in what you say comes here, as suggestions to keep or skip.' : 'Switch on “Interpret” in the call: what is found in what you say comes here, as suggestions to keep or skip.');
+  const items = world.links(id).map((l) => split(l.child).address);
+  const frame = (a: string) => [...document.querySelectorAll<HTMLElement>('.frame')].find((f) => f.dataset.path === `${plane.currentPath.join('/')}/${at!.source}|${coded(a)}`);
+  requestAnimationFrame(() => fly.look(id, called.where?.id === at!.address ? at!.address : '', items, (a) => openAt(at!.source, a), frame));
+};
+world.trouble = (why) => say(why);
 /** What is around the level now, and whether the plane has another room. */
 /** Somebody waits for an answer: said wherever one is, with the way there. */
 const urgent = el('div', 'urgent');
@@ -253,7 +289,7 @@ const attend = (): void => {
 let guide: Guide | undefined;
 const beside = (): void => {
   attend();
-  host?.holding(calls.on ? 'You are in a call. The others stay in it.' : '');
+  host?.holding(called.on ? 'You are in a call. The others stay in it.' : '');
   const id = plane.current;
   const now = docked(id);
   const level = shown === world && world.modeOf(id) === 'data';
@@ -328,6 +364,13 @@ document.body.append(mine.el);
 // ---- the bar: a tree like any other view, with the way through the levels as its host value ----
 
 const MODES: Record<Mode, { label: string; icon: string }> = { view: { label: 'View', icon: 'layout' }, data: { label: 'Canvas', icon: 'circles-three' }, list: { label: 'List', icon: 'list-bullets' }, raw: { label: 'As a tree', icon: 'tree-structure' } };
+/** The addresses from the space to the level one is in. */
+const wayIn = (): string[] => plane.currentPath.map(split).filter((s) => s.source === split(plane.current).source && s.address && !s.field && !s.make && s.word === undefined).map((s) => s.address);
+/** Where a call would be: here, or in the space one is in. */
+const callPlace = () => {
+  const here = world.at(plane.current);
+  return !here || !here.address || called.at(here) ? here : (world.at(`${here.source}|`) ?? here);
+};
 /** Every place somebody was, as a browser's back and forward. */
 let went: string[][] = [plane.currentPath];
 let at = 0;
@@ -344,7 +387,7 @@ const bar = mountView(top, 'bar', 'circle', '', '', {
   'zoom.go': (i: number) => void plane.go(plane.currentPath.slice(0, i + 1)),
   'zoom.back': () => void visit(at - 1),
   'zoom.forward': () => void visit(at + 1),
-  'zoom.call': () => void calls.press(world.at(plane.current)),
+  'zoom.call': () => void called.press(callPlace(), callPlace()?.address ? wayIn() : []),
   'zoom.dna': () => word(world.wordOf(plane.current)),
   'zoom.node': () => void (plane.current === world.node ? plane.out() : plane.go([world.root, world.node])),
   'zoom.about': () => open(docked(plane.current) === 'about' ? '' : 'about'),
@@ -361,8 +404,8 @@ function tell(): void {
   const c = plane.counts();
   bar.session.provide('zoom', {
     path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()), orb: shown === world && world.isSpace(level), picture: shown === world ? (world.label(level).picture ?? '') : '', hash: level })),
-    call: shown === world ? calls.button(world.at(id)) : null,
-    callWhy: calls.why,
+    call: shown === world ? called.button(callPlace()) : null,
+    callWhy: called.why,
     dna: shown === world && id !== world.node && world.wordOf(id) !== undefined && !world.page(id),
     about: docked(id) === 'about',
     talk: shown === world && side.offers(id),
@@ -415,6 +458,7 @@ world.onChange = () => {
     hands.look();
     side.look(plane.current);
     beside();
+    canvas();
     tell();
   }
 };
@@ -427,14 +471,17 @@ plane.listeners.moving.add((on) => {
     hands.look();
     side.look(plane.current);
     beside();
+    canvas();
     tell();
   });
 });
 plane.listeners.path.add((path) => {
   world.arrived(path);
+  others.arrived();
   side.look(plane.current);
   hello.hidden = true;
   beside();
+  canvas();
   greet();
 });
 /** What a new space can begin with, once there is a node that lets one make it. */
@@ -450,6 +497,7 @@ if (shown === world)
       const before = world.links(world.root).length;
       carrier = spaces;
       world.connect(spaces?.sources(), beside, origin);
+      others.arrived();
       // The level one is in goes with the space it is of. At the start all circles are to be seen.
       if (!world.has(plane.current)) await plane.go([world.root]);
       else if (plane.current === world.root && before !== world.links(world.root).length) plane.ease(() => {});
@@ -482,4 +530,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, home, strip, mode, open, rail, calls, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });
+if (CHECKS) Object.assign(window, { browser: { look, home, strip, mode, open, rail, others, calls: called, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });

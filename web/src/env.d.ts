@@ -22,3 +22,5 @@ declare module '@we-src/dsInterop' { export function injectDSInteropStyles(): vo
 declare module '@we-src/functions' { export const catalogFunctions: Readonly<Record<string, unknown>> }
 declare module '@we/block-solid/styles';
 declare module '@we/tokens/css/fonts';
+declare module '@we-src/vad' { export const VAD: Record<string, number>; export const LEVEL_EVERY_FRAMES: number }
+declare module '@we-src/worklet' { export const WORKLET_NAME: string }

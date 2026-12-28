@@ -20,6 +20,8 @@ import type { Tree } from './tree';
 /** A field of a shape, as SHACL says it. `interpretation_hint` is the sentence that says what it is for. */
 export interface PropertyShape {
   path: string;
+  /** What it means beyond this shape, when that is not its own predicate. */
+  anchor?: string;
   name?: string;
   interpretation_hint?: string;
   datatype?: string;
@@ -115,7 +117,7 @@ export class Offers {
 
   private params(shape: Shape, but?: PropertyShape): Tree[] {
     return shape.properties.filter((p) => isWritable(p) && p !== but).map((p) => {
-      const tree = n('PARAM', null, n('NAME', p.name!), n('TYPE', typeOf(p)), n('LABEL', words(p.name!)), n('ANCHOR', p.path));
+      const tree = n('PARAM', null, n('NAME', p.name!), n('TYPE', typeOf(p)), n('LABEL', words(p.name!)), n('ANCHOR', p.anchor ?? p.path));
       if (p.min_count) tree[3].push(n('REQUIRED'));
       if (p.secret) tree[3].push(n('SECRET'));
       if (isMany(p)) tree[3].push(n('MANY'));
@@ -141,6 +143,8 @@ export class Offers {
 
   /** Being at a node, for as long as somebody is there: nothing of it is a record. */
   here = (address: string): Tree => ['CAN', address, true, [this.action('put', 'be', 'Be here'), this.action('take', 'leave', 'Leave')]];
+  /** Being somewhere in the space, for as long as somebody is there, and pointing at things. */
+  around = (address: string): Tree => ['CAN', address, true, [this.action('be', 'be', 'Be seen here'), this.action('point', 'be', 'Point'), this.action('leave', 'leave', 'Not be seen')]];
   /** `at` is the node's address: the space's is empty. The interfaces the space's shapes have come with it. */
   private can(at: string, actions: Tree[]): Tree {
     return ['CAN', at, true, [...actions, ...this.known.map((i) => n('KNOWS', i)), ...this.carries.map((c) => n('CARRIES', c))]];

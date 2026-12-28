@@ -12,14 +12,18 @@
  * The media is not in a tree: `media` gives a session of the backend, `devices.ts` what is sent into it,
  * and `tiles.ts` draws who is there.
  */
+import './call.css';
 import { offered, type Offered } from './can';
 import { Devices, type Send } from './devices';
-import { answerTo, engine, mountView, open, page, part, send, textOf, type Tree, watch } from './engine';
+import { answerTo, engine, near, mountView, open, page, part, send, textOf, type Tree, watch } from './engine';
 import { whoIs } from './names';
 import { presentIn } from './present';
 import { provide } from './renderer';
 import type { Place } from './side';
+import { Lobby, looksFirst } from './lobby';
+import { talkAt } from './talk';
 import { Tiles } from './tiles';
+import { type Ears, Transcript } from './transcript';
 import { node } from './tree';
 
 /** What somebody says of their own sound and picture. */
@@ -38,14 +42,32 @@ export type Media = (source: string, room: string, carries: string[], own: Media
 /** After leaving: so long it is looked whether anybody is left, and so long it has to be nobody. */
 const LOOK = 60_000;
 const EMPTY = 6000;
+const AROUND = 'around:';
+/** So many of the last lines stand under a call. All of them are at its record. */
+const LINES = 6;
 
 interface Here { place: Place; action: Offered; carries: string[]; words: { started: string; ended: string; present: string }; live?: Tree }
-type In = Here & { id: string; own: Devices; session?: MediaSession; note: string; view: ReturnType<typeof mountView>; stop: () => void };
+type In = Here & { id: string; since: number; way: string[]; own: Devices; session?: MediaSession; note: string; asked?: string; no?: string; said: Transcript; view: ReturnType<typeof mountView>; stop: () => void };
 
 export class Calls {
   readonly el = document.createElement('div');
   private tiles = new Tiles();
+  private lobby = new Lobby();
+  /** Those there was a line to: when it is gone it is being made again. */
+  private had = new Set<string>();
+  /** How much room the call takes: a row at the edge, a window, or the whole stage. */
+  size: 'small' | 'middle' | 'large' = 'middle';
+  grow(size: Calls['size']): void {
+    this.size = size;
+    this.el.dataset.size = size;
+    this.fill();
+    this.changed();
+  }
   private in?: In;
+  /** The one I am in, and the way to where it is, for those who look from elsewhere. */
+  get where(): { source: string; id: string; path: string[]; note?: string } | undefined {
+    return this.in && { source: this.in.place.source, id: this.in.id, path: this.in.way, note: this.in.said.note };
+  }
   /** Whether somebody is in a call now. */
   get on(): boolean {
     return Boolean(this.in);
@@ -56,7 +78,7 @@ export class Calls {
   why = '';
 
   /** `refused`: a call that was not to be, with the reason. */
-  constructor(private media: Media, private changed: () => void, private refused: (why: string) => void) {
+  constructor(private media: Media, private ears: Ears, private changed: () => void, private refused: (why: string) => void, private go: { setup(): void; to(source: string, address: string): void }) {
     this.el.className = 'call';
     this.el.hidden = true;
     provide('CallMedia', () => this.tiles.el);
@@ -69,7 +91,7 @@ export class Calls {
     });
   }
 
-  private present = (source: string, call: Tree, words: Here['words']) => presentIn(call, words.present, words.started, (address) => open(source, address));
+  private present = (source: string, call: Tree, words: Here['words']) => presentIn(call, words.present, words.started, (address) => open(source, address), Date.now(), Boolean(words.ended));
 
   /** What a place offers, or nothing. `why` says what is missing. */
   at(place: Place | undefined): Here | undefined {
@@ -85,12 +107,14 @@ export class Calls {
     const base = action.is.find((i) => interfaces.includes(i))!.replace(/Shape$/, '');
     const word = (w: string) => action.params.find((p) => p.anchor === `${base}.${w}`)?.name;
     const [started, ended, present] = ['started', 'ended', 'present'].map(word);
-    if (!started || !ended || !present) return no('its call has no start, end or list of who is in it');
-    const words = { started, ended, present };
+    const signals = carries.includes('signals');
+    if (!present || (!ended && !signals)) return no('its call has no end or no list of who is in it');
+    // Without a start of its own it began when it was written. Without an end it is over when nobody is there.
+    const words = { started: started ?? 'AT', ended: ended ?? '', present };
     // Those nobody has ended, the last to start first.
-    const open_ = node('WHERE', null, node('OBJECT', null, node('ENTRY', null, node('NAME', ended), node('OBJECT', null, node('ENTRY', null, node('NAME', 'exists'), node('VALUE', false))))));
-    const late = node('ORDER', null, node('OBJECT', null, node('ENTRY', null, node('NAME', started), node('VALUE', 'desc'))));
-    const all = (open(place.source, action.into, page(0, 20, open_, late))?.[3] ?? []).filter((r) => r[0] === 'RECORD' && textOf(r, started) && !textOf(r, ended));
+    const open_ = action.which ?? node('WHERE', null, node('OBJECT', null, node('ENTRY', null, node('NAME', ended), node('OBJECT', null, node('ENTRY', null, node('NAME', 'exists'), node('VALUE', false))))));
+    const late = node('ORDER', null, node('OBJECT', null, node('ENTRY', null, node('NAME', started ?? 'createdAt'), node('VALUE', 'desc'))));
+    const all = (open(place.source, action.into, page(0, 20, open_, late))?.[3] ?? []).filter((r) => r[0] === 'RECORD' && textOf(r, words.started) && !textOf(r, words.ended));
     const seen = all.map((r) => {
       // With what is said of the record itself: who is there now.
       const call = open(place.source, String(r[1])) ?? r;
@@ -109,26 +133,31 @@ export class Calls {
     return here.live ? { label: `Join · ${this.present(here.place.source, here.live, here.words).who.length}`, live: true } : { label: 'Call', live: false };
   }
 
-  async press(place: Place | undefined): Promise<void> {
+  /** `way`: the addresses from the space to the place. */
+  async press(place: Place | undefined, way: string[] = place?.address ? [place.address] : []): Promise<void> {
     if (this.in || this.starting) return;
     const here = this.at(place);
     if (!here?.place.me) return;
     this.starting = true;
     this.changed();
-    await this.begin(here).finally(() => (this.starting = false));
+    await this.begin(here, way).finally(() => (this.starting = false));
     this.changed();
   }
 
-  private async begin(here: Here): Promise<void> {
-    const own = new Devices(navigator.mediaDevices, () => this.told());
-    await own.start();
+  private async begin(here: Here, way: string[], look = looksFirst()): Promise<void> {
+    const own = new Devices(navigator.mediaDevices, () => (this.lobby.look(), this.told()));
+    if (look) {
+      const yes = this.lobby.ask(own, here.live ? `Join the call in ${here.place.name}` : `Start a call in ${here.place.name}`, here.live ? 'Join' : 'Start the call');
+      await own.start();
+      if (!(await yes)) return own.stop();
+    } else await own.start();
     const { source, address, me, name } = here.place;
     const { started, present } = here.words;
     const key = `${source}|${here.action.into}`;
     const at = this.unsure.get(key) ?? new Date().toISOString();
     const answer = here.live
       ? this.say({ ...here, id: String(here.live[1]) }, 'put')
-      : send(source, address, here.action.name, { [started]: at, [present]: [me] });
+      : send(source, address, here.action.name, { ...(started === 'AT' ? {} : { [started]: at }), [present]: [me] });
     // Media only for a call that is there and has me in it: the others are offered the record, not the sound.
     const how = await answerTo(source, answer);
     this.unsure.delete(key);
@@ -140,31 +169,110 @@ export class Calls {
     const id = here.live ? String(here.live[1]) : String(answer[1]);
     const view = mountView(this.el, 'call', source, '', '', {
       'call.leave': () => void this.leave(),
+      'call.again': () => void this.again(),
+      'call.find': () => void this.find(id, source, 'flip'),
+      'call.keepAll': () => void this.find(id, source, 'all'),
+      'call.write': () => (now.said.flip(!now.said.shared?.on, me!), this.changed()),
+      'call.me': () => now.said.leaveOut(now.said.own !== 'out'),
+      'call.tryModel': () => now.said.again(),
+      'call.setup': () => (this.grow('small'), this.go.setup()),
+      'call.lines': () => this.go.to(source, id),
+      'call.size': (size: unknown) => this.grow(size === 'small' || size === 'large' ? size : 'middle'),
       'call.mic': () => void own.mic(!['on', 'muting'].includes(own.state.mic)),
       'call.camera': () => void own.camera(own.state.camera !== 'on'),
       'call.screen': () => void own.screen(!own.state.screen),
       'call.useMic': (id: unknown) => typeof id === 'string' && id && id !== own.state.micId && void own.choose('audio', id),
       'call.useCamera': (id: unknown) => typeof id === 'string' && id && id !== own.state.cameraId && void own.choose('video', id),
     });
-    const now: In = { ...here, place: { ...here.place, name }, id, own, note: '', view, stop: watch(source, () => this.fill()) };
+    const said = new Transcript(this.ears, (text) => this.line_(source, id, text), () => (this.fill(), this.changed()));
+    const hears = near(source, () => this.others(now));
+    const now: In = { ...here, since: Date.now(), way, said, place: { ...here.place, name }, id, own, note: '', view, stop: ((off) => () => (off(), hears()))(watch(source, () => this.fill())) };
     this.in = now;
+    this.had.clear();
+    this.grow('middle');
     view.setLive(true);
     this.el.hidden = false;
+    this.others(now);
     this.fill();
     this.changed();
-    try {
-      const session = await this.media(source, id, here.carries, own.outgoing());
-      if (this.in !== now) return void session.leave();
-      now.session = session;
-      session.changed(() => this.fill());
-      await own.sendTo(session.send);
-    } catch (e) {
-      now.note = `No sound or picture: ${e instanceof Error ? e.message : String(e)}`;
-    }
+    await this.line(now);
     // After the session, which writes into the same status when it begins.
     if (this.in === now) this.be(now, 'put');
     this.told();
   }
+
+  /** What the others in it say of the transcript. */
+  private others(now?: In): void {
+    if (!now || this.in !== now) return;
+    for (const w of open(now.place.source, AROUND)?.[3] ?? []) {
+      const call = part(w, 'CALL');
+      if (call?.[1] === now.id) now.said.hear(textOf(call, 'NOTE'));
+    }
+  }
+  /** Two pressed “Call” at the same moment: whoever is alone in the later one goes over to the other, and both decide the same. */
+  private async meet(now: In): Promise<void> {
+    if (this.in !== now || this.starting || Date.now() - now.since > 30_000 || now.session?.others().length) return;
+    const way = JSON.stringify(now.way);
+    const all = (open(now.place.source, AROUND)?.[3] ?? []).map((w) => part(w, 'CALL')).filter((c): c is Tree => Boolean(c));
+    if (all.some((c) => c[1] === now.id)) return;
+    const other = all.find((c) => c[1] !== now.id && textOf(c, 'AT') === way && String(c[1]) < now.id);
+    const live = other && open(now.place.source, String(other[1]));
+    // On its way from the other node: this is asked again when it is there.
+    if (!live || live[0] !== 'RECORD' || part(live, 'PENDING')) return;
+    this.starting = true;
+    const { place, action, carries, words, way: to } = now;
+    await this.leave();
+    await this.begin({ place, action, carries, words, live }, to, false).finally(() => (this.starting = false));
+    this.changed();
+  }
+  /** Where the lines of a call are written: an action of its record that adds a message. */
+  private talk(source: string, id: string) {
+    const call = open(source, id);
+    return call ? talkAt(call, engine.fits('chat')).lines[0] : undefined;
+  }
+  /** One line of mine, kept as a record of the call. */
+  private async line_(source: string, id: string, text: string): Promise<boolean> {
+    const line = this.talk(source, id);
+    if (!line) return false;
+    // That somebody said it and did not type it, where a line can tell.
+    const how = line.action.params.find((p) => p.anchor.endsWith('.source') && p.options.some((o) => o.value === 'spoken'));
+    const answer = send(source, id, line.action.name, { [line.text.name]: text, ...(how ? { [how.name]: 'spoken' } : {}) });
+    return (await answerTo(source, answer))?.state === 'done';
+  }
+  private lines(at: In): { id: string; who: string; text: string }[] {
+    const { source, me } = at.place;
+    const line = this.talk(source, at.id);
+    const group = line && open(source, line.action.into, page(0, LINES));
+    return (group?.[3] ?? []).filter((r) => r[0] === 'RECORD').map((r) => ({ id: String(r[1]), who: whoIs(textOf(r, 'BY') ?? '', (d) => open(source, d), me), text: textOf(r, line!.text.name) ?? '' })).reverse();
+  }
+  /** The line of a call for sound and pictures. */
+  private async line(now: In): Promise<void> {
+    try {
+      const session = await this.media(now.place.source, now.id, now.carries, now.own.outgoing());
+      if (this.in !== now) return void session.leave();
+      now.session = session;
+      now.note = '';
+      session.changed(() => this.fill());
+      await now.own.sendTo(session.send);
+    } catch (e) {
+      now.note = `No sound or picture: ${e instanceof Error ? e.message : String(e)}`;
+    }
+  }
+  /** The client makes a broken line again by itself. When it gave up, this makes a new one: the call stays the same one. */
+  async again(): Promise<void> {
+    const now = this.in;
+    if (!now || this.joining) return;
+    this.joining = true;
+    const old = now.session;
+    now.session = undefined;
+    now.note = 'Joining again…';
+    this.fill();
+    await Promise.race([old?.leave(), new Promise((r) => setTimeout(r, 3000))]);
+    await this.line(now).finally(() => (this.joining = false));
+    if (this.in === now) this.be(now, 'put');
+    this.told();
+  }
+  private joining = false;
 
   /** I came, or I went: one entry of the list, my own. */
   private say(at: Here & { id: string }, how: 'put' | 'take'): Tree {
@@ -176,6 +284,7 @@ export class Calls {
     return here ? send(at.place.source, String(here), how, {}) : undefined;
   }
   private end(at: Here & { id: string }): void {
+    if (!at.words.ended) return;
     send(at.place.source, at.id, 'edit', { [at.words.ended]: new Date().toISOString() });
   }
 
@@ -184,6 +293,7 @@ export class Calls {
     if (!at) return;
     this.in = undefined;
     at.stop();
+    at.said.end();
     at.view.dispose();
     this.tiles.clear();
     this.el.hidden = true;
@@ -201,10 +311,11 @@ export class Calls {
     // One after the other: both take something out of the same status. A line that is broken does not keep the media.
     if (gone) await Promise.race([answerTo(source, gone), new Promise((r) => setTimeout(r, 2000))]);
     await at.session?.leave();
-    if (alsoMe) return;
+    // Where the list says who came, and not who is there, it stays as it is.
+    if (alsoMe || !at.words.ended) return void this.changed();
     await answerTo(source, this.say(at, 'take'));
     this.changed();
-    await this.last(at, blind);
+    if (at.words.ended) await this.last(at, blind);
   }
 
   /**
@@ -236,26 +347,87 @@ export class Calls {
     this.fill();
   }
 
+  /** Reading what is said switched on or off for the call, or all that it found kept. */
+  private async find(id: string, source: string, what: 'flip' | 'all'): Promise<void> {
+    const now = this.in;
+    const at = this.found(source, id);
+    if (!now || !at || now.asked) return;
+    const on = textOf(at, 'STATE') === 'off';
+    now.asked = what === 'all' ? 'Keeping them…' : on ? 'Switching it on…' : 'Switching it off…';
+    this.fill();
+    const how = await answerTo(source, send(source, String(part(at, 'CAN')![1]), what === 'all' ? 'all' : on ? 'on' : 'off', {}));
+    now.asked = '';
+    now.no = how?.state === 'done' ? '' : (how?.text ?? 'No answer');
+    // Without what is said there is nothing to read.
+    if (!now.no && what === 'flip' && on) {
+      if (!now.said.shared?.on) now.said.flip(true, now.place.me!);
+      this.go.to(source, id);
+    }
+    this.fill();
+    this.changed();
+  }
+  /** Whether I am in this call and it is read. */
+  interprets = (id: string): boolean => this.in?.id === id && (textOf(this.found(this.in.place.source, id) ?? node(''), 'STATE') ?? 'off') !== 'off';
+  private found(source: string, id: string): Tree | undefined {
+    const call = open(source, id);
+    const at = call && part(call, 'FOUND')?.[1];
+    return (at && open(source, String(at))) || undefined;
+  }
+  private findings(at: In, person: (did: string) => { name: string }): Record<string, unknown> {
+    const f = this.found(at.place.source, at.id);
+    if (!f) return { finds: false, finding: false, findSays: '', findNo: '', open: 0 };
+    const [state, behind, by] = [textOf(f, 'STATE') ?? 'off', Number(textOf(f, 'BEHIND') ?? 0), textOf(f, 'BY')];
+    const who = by ? (by === at.place.me ? 'Your node' : `The node of ${person(by).name}`) : 'A node';
+    const lines = (n: number) => `${n} line${n === 1 ? '' : 's'}`;
+    const seeks = f[3].filter((c) => c[0] === 'SEEKS').map((c) => String(c[1]).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/ block$/, ''));
+    const say: Record<string, string> = {
+      off: '', waiting: behind ? `${lines(behind)} not read yet: it reads after three, or after two minutes.` : `Everything said is read. It looks for: ${seeks.join(', ')}.`,
+      working: `${who} is reading. ${lines(behind)} to go.`, slow: `No answer for more than three minutes. ${lines(behind)} not read.`,
+      found: `Read. ${behind ? `${lines(behind)} to go.` : 'Nothing is left to read.'}`, nothing: `${who} read it and found nothing. ${behind ? `${lines(behind)} to go.` : ''}`, failed: `It went wrong: ${textOf(f, 'WHAT') || 'the node does not say why'}. ${lines(behind)} not read.`,
+    };
+    const changes = Number(textOf(f, 'CHANGES') ?? 0);
+    return { finds: true, finding: state !== 'off', findState: state, findSays: at.asked || [say[state], changes ? `${changes} suggested change${changes === 1 ? '' : 's'} to what was there: look at each.` : ''].filter(Boolean).join(' '), open: Number(textOf(f, 'OPEN') ?? 0),
+      findNo: [at.no, state !== 'off' && textOf(f, 'LACKS') ? `${textOf(f, 'LACKS')} Another one in this space can do it.` : ''].filter(Boolean).join(' ') };
+  }
+
+  /** The transcript, in words. */
+  private written(at: In, person: (did: string) => { name: string }): Record<string, unknown> {
+    const { said, place } = at;
+    const on = Boolean(said.shared?.on);
+    const can = Boolean(this.talk(place.source, at.id));
+    const me = { off: '', starting: 'Getting ready…', listening: said.busy ? 'Writing down what you said…' : at.own.voice ? 'You are heard' : 'You are muted: nothing of you is written', speaking: '', writing: '', muted: '', out: 'You are left out: nothing of you is written', 'no-model': '', failed: '' }[said.own];
+    return {
+      writes: can, writing: on, mine: said.own === 'out', me, trouble: said.why, model: said.own === 'no-model', failed: said.own === 'failed',
+      switched: said.shared ? `${said.shared.by === place.me ? 'You' : person(said.shared.by).name} switched it ${on ? 'on' : 'off'}` : '',
+      lines: can ? this.lines(at) : [], now: said.heard,
+    };
+  }
+
   private fill(): void {
     const at = this.in;
     if (!at) return;
+    void this.meet(at);
     const { source, me } = at.place;
     const call = open(source, at.id);
     const { who, sure } = call ? this.present(source, call, at.words) : { who: [], sure: false };
     // Whose sound can come is in it, whatever is known otherwise. Who is not there and has no line is gone.
-    const others = (at.session?.others() ?? []).filter((o) => o.up || !sure || who.includes(o.who));
+    const all = at.session?.others() ?? [];
+    // Somebody who loaded the page again is there once: what is left of the page before has no line any more.
+    const others = all.filter((o) => o.up || ((!sure || who.includes(o.who)) && o.who !== me && !all.some((x) => x.up && x.who === o.who)));
     const present = [...new Set([me!, ...who, ...others.map((o) => o.who)])];
     const person = (did: string) => ({ did, name: whoIs(did, (d) => open(source, d), me), picture: textOf(open(source, did) ?? node(''), 'PICTURE') });
     const { state } = at.own;
     const signals = at.carries.includes('signals');
+    at.said.sound(at.own.voice);
     this.tiles.show([
       { id: 'own', ...person(me!), stream: at.own.stream, says: { muted: ['muted', 'none'].includes(state.mic), camera: state.camera === 'on', screen: state.screen }, own: true },
-      ...others.map((o) => ({ id: o.id, ...person(o.who), stream: o.stream, says: o.says })),
+      ...others.map((o) => { if (o.up) this.had.add(o.id); return { id: o.id, ...person(o.who), stream: o.stream, says: o.says, ...(o.up ? {} : { waiting: this.had.has(o.id) ? 'the line is being repaired' : 'connecting' }) }; }),
       ...present.filter((d) => d !== me && !others.some((o) => o.who === d)).map((d) => ({ id: d, ...person(d), waiting: at.session ? 'no connection yet' : 'connecting' })),
     ]);
     at.view.session.provide('call', {
       ...state,
-      place: at.place.name, present: present.map((d) => person(d).name),
+      ...this.written(at, person), ...this.findings(at, person),
+      place: at.place.name, size: this.size, broken: Boolean(at.session?.over() || (at.note && !this.joining)), by: at.carries.includes('relay') ? 'By this node, which everybody is at' : 'From person to person', present: present.map((d) => person(d).name),
       note: at.session?.over() || at.note || state.note || (textOf(call ?? node(''), at.words.ended) ? 'Somebody ended this call. You are still connected.' : ''),
       // By the list alone somebody can be in it who is not.
       list: signals ? (sure ? '' : 'Who is here now is not known at the moment: this is the list of who came.') : 'This space carries no signals: somebody whose machine went off stays in this list.',

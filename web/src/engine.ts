@@ -295,6 +295,14 @@ export function answerTo(source: string, receipt: Tree): Promise<Went | undefine
     const stop = watch(source, look);
   });
 }
+/** Who is around in a source: told apart from everything else. */
+export const near = (source: string, look: () => void): (() => void) => ports.get(source)?.near?.(look) ?? (() => {});
+/** An action the host itself makes many times, which no view waits for. */
+export const tell = (source: string, address: string, action: string, values: Record<string, unknown>): void => {
+  const leaf = (symbol: string, value: Tree[1]): Tree => [symbol, value, false, []];
+  const entries = Object.entries(values).map(([k, v]): Tree => ['ENTRY', null, false, [leaf('NAME', k), Array.isArray(v) ? ['LIST', null, false, v.map((x) => leaf('VALUE', x as Tree[1]))] : leaf('VALUE', v as Tree[1])]]);
+  ports.get(source)?.act(['EMIT', null, false, [['OP', 'act', false, [leaf('ARG', address), leaf('ARG', action), ['ARG', null, false, [['OBJECT', null, false, entries]]]]]]]);
+};
 export function dropPort(name: string): void {
   ports.delete(name);
   engine.dropSource(name);

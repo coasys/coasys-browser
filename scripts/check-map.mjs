@@ -97,8 +97,12 @@ for (const [name, plants, width, height] of [['some', 600, 1440, 900], ['small',
   ok(`${name}: Enter goes into it, and in there is a map of what hangs on it, with the thing itself in the middle`, one.at === chosen && one.first === chosen && one.n === one.below + 1 && one.title && Math.abs(one.title[0]) < 90 && Math.abs(one.title[1]) < 90, one);
   ok(`${name}: the way out says where it leads`, /^out to /i.test(one.up ?? ''), one.up);
   await p.shot('inside');
+  // On the way nothing of the plane is in the picture: no card of the one that one was in.
+  const shows = page.evaluate(() => new Promise((done) => { let most = 0; let n = 0; const f = () => { const { plane } = window.browser; if (plane.moving) { n++; for (const e of document.querySelectorAll('.plane > .frame.current > :is(.disc, .cap)')) { const r = e.getBoundingClientRect(); if (r.width > 100) most = Math.max(most, Number(getComputedStyle(e).opacity)); } } if (n > 3 && !plane.moving) done({ most, n }); else requestAnimationFrame(f); }; f(); }));
   await page.keyboard.press('Escape');
+  const flash = await shows;
   await p.settle(700);
+  ok(`${name}: on the way out there is the map alone, and no empty card`, flash.n > 10 && flash.most < 0.05, flash);
   const now = await see();
   ok(`${name}: and Esc out again: everything stands where it stood`, (await p.at()) === L && now.x.every((x, i) => Math.abs(x - m.x[i]) < 1e-9), await p.at());
 
@@ -109,6 +113,20 @@ for (const [name, plants, width, height] of [['some', 600, 1440, 900], ['small',
   const cross = await page.evaluate(() => window.stopCount());
   ok(`${name}: the wheel goes in too, when all that hangs on it fills the window, at 60 pictures a second`, (await p.at()) === g && cross.mid < 17.5 && cross.p95 < 18 && cross.late <= Math.max(3, cross.n * 0.02), [steps, await p.at(), cross]);
   console.log(`     crossing: ${JSON.stringify(cross)}`);
+  // Somebody who does not stop turning gets in all the same, and one level at a time.
+  await page.keyboard.press('Escape');
+  await p.settle(700);
+  const q0 = await seen(g);
+  await page.mouse.move(q0[0], q0[1]);
+  const levels = new Set();
+  for (let i = 0; i < 26; i++) { await page.mouse.wheel(0, -120); await page.waitForTimeout(30); levels.add(await p.at()); }
+  await p.settle(700);
+  const went = await inside();
+  ok(`${name}: who does not stop turning the wheel is in it too, one level at a time, and not in the middle of nothing`, went.at === g && went.n === went.below + 1 && levels.size === 2 && (await page.evaluate(() => { const { plane } = window.browser; return plane.seen(plane.currentPath).k; })) < 6, [went, [...levels]]);
+  for (let i = 0; i < 26; i++) { await page.mouse.move(width / 2, height / 2); await page.mouse.wheel(0, 120); await page.waitForTimeout(30); if ((await p.at()) === L) break; }
+  await p.settle(700);
+  ok(`${name}: and out in the same way`, (await p.at()) === L, await p.at());
+  await wheel(g, async () => (await p.at()) === g);
   const bed = await page.evaluate(() => { const { world, plane } = window.browser; const m = world.map(plane.current); return m.things[m.kids[0].find((k) => m.below[k])].id; });
   await wheel(bed, async () => (await p.at()) === bed);
   const two = await inside();

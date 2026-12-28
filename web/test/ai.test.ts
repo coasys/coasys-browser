@@ -192,7 +192,7 @@ test('native model edits use its server id as an empty display-name default', as
   assert.equal((input.model as Record<string, unknown>).nativeTools, false);
 });
 
-test('editing a saved custom server starts with its service, protocol and address, without the stored key', async () => {
+test('model and server edits restore saved fields, not add defaults or a stored key', async () => {
   const { NodeSource } = await import('../src/node/source');
   const { offered } = await import('../src/can');
   const f = fixture();
@@ -214,8 +214,15 @@ test('editing a saved custom server starts with its service, protocol and addres
   let source: Awaited<ReturnType<typeof NodeSource.open>> | undefined;
   try {
     source = await NodeSource.open('http://127.0.0.1:9', undefined, () => {}, { all: false, closed: false });
+    const saved = { modelType: 'EMBEDDING', remoteModel: 'test-model', name: 'Test model', nativeTools: false, endpointId: 'Endpoint/e' };
+    Object.assign((f.answers['ai.models'] as object[])[0], { modelType: saved.modelType, nativeTools: false });
+    source.open('Model');
     source.open('Endpoint');
     await new Promise(resolve => setTimeout(resolve, 0));
+    for (const name of ['edit', 'settingsEdit']) {
+      const fields = offered(source.open('Model/m')!).find(a => a.name === name)!.params;
+      assert.deepEqual(Object.fromEntries(fields.map(p => [p.name, p.now])), saved);
+    }
     const add = offered(source.open('Endpoint')!).find(a => a.name === 'add')!;
     assert.equal(add.params.find(p => p.name === 'service')?.now, 'ollama');
     const actions = offered(source.open('Endpoint/e')!);

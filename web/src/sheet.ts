@@ -1119,7 +1119,7 @@ export class Sheet {
           return;
         }
         if (!deed.params.length && !deed.confirm && !deed.secret) this.send(deed, {});
-        else this.ask(deed, host);
+        else this.ask(action === 'settingsEdit' ? { ...deed, fresh: true } : deed, host);
       }) };
       else host.textContent = 'Loading AI settings…';
     } else host.textContent = 'Connect to your node to set up AI.';

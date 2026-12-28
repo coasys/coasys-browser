@@ -588,7 +588,10 @@ export class NodeSource implements PageSource {
         if (!f.optional) p[3].push(n('REQUIRED'));
         if (f.secret || o.meta.secret?.includes(f.name) || SECRET.test(f.name)) p[3].push(n('SECRET'));
         if (f.now !== undefined) p[3].push(n('NOW', f.now));
-        if (o.meta.same?.includes(f.name) && row && typeof row[f.name] !== 'object' && row[f.name] !== undefined) p[3].push(n('NOW', row[f.name] as Tree[1]));
+        if (o.meta.same?.includes(f.name) && row && typeof row[f.name] !== 'object' && row[f.name] !== undefined) {
+          const saved = row[f.name] as Tree[1];
+          p[3].push(n('NOW', list === 'Endpoint' && saved ? `Endpoint/${saved}` : saved));
+        }
         if (f.doc) p[3].push(n('HINT', clip(f.doc, 200)));
         if (f.options) p[3].push(n('ONE_OF', null, ...f.options.map((v) => n('VALUE', v.value, n('LABEL', v.label)))));
         else if (type === 'choice') p[3].push(n('ONE_OF', null, ...(f.oneOf ?? MAP.types[f.type.replace(/ \| null$/, '')].oneOf!).map((v) => { const word = noun.meta.fields?.[f.name]?.words?.[v]; return n('VALUE', v, ...(word ? [n('LABEL', word)] : [])); })));

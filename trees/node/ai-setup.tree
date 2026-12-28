@@ -310,8 +310,7 @@ VIEW
                 PROP ( NAME width, VALUE "100%" )
                 PROP ( NAME pt, VALUE "100" )
                 IF
-                  TEST
-                    EXPR "!(!(!thing.values.settings.localAi.installed && !count(thing.values.settings.aiEndpoints))) && count(thing.values.settings.aiSetupOptions) > 1"
+                  TEST ( EXPR "count(thing.values.settings.aiSetupOptions) > 1" )
                   THEN
                     we:Column
                       PROP ( NAME gap, VALUE "peers" )
@@ -836,6 +835,7 @@ VIEW
                                                     PROFILE page
                                                     NAME go
                                                     ARGS ( ARG ( EXPR "`Endpoint/${endpoint.id}|settingsEdit`" ) )
+                                              PROP ( NAME label, VALUE "Edit this server" )
                                               we:icon
                                                 PROP ( NAME name, VALUE "pencil-simple" )
                                             we:button

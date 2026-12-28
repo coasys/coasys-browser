@@ -51,7 +51,19 @@ const { chromium } = require('../web/node_modules/playwright');
     await page.evaluate(provideSource, source);
     await host.getByText('Mock model', { exact: true }).first().waitFor();
     await host.getByText('Mock server', { exact: true }).first().waitFor();
+    await host.getByText('External endpoint', { exact: true }).click();
+    await host.getByRole('button', { name: 'Edit this server' }).waitFor();
     await page.screenshot({ path: 'docs/screenshots/ai-setup/tree-models-mock.png', fullPage: true });
+    await page.evaluate(async () => {
+      const { Hands } = await import('/src/hands.ts');
+      const hands = new Hands({ listeners: { path: new Set(), states: new Set() } }, {});
+      const id = 'Endpoint/e/!settingsEdit';
+      const params = [{ name: 'baseUrl', type: 'string', label: 'Address', options: [] }];
+      hands.keep(id, { baseUrl: '/refused' }, params);
+      const box = document.createElement('div');
+      hands.askIn({ id, params, fresh: true, now: { baseUrl: '/saved' } }, box, () => {});
+      if (box.querySelector('[name=baseUrl]')?.value !== '/saved') throw new Error('Refused address survived reopening');
+    });
     if (errors.length) throw new Error(errors.join(' | '));
     console.log('Tree engine: Local AI, external endpoint, skip and source bindings pass; mock port only.');
   } finally { await browser.close(); }

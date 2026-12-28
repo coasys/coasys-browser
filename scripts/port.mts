@@ -249,6 +249,13 @@ if (process.argv.includes('--ai')) {
     if (x.$setLocal === 'removeLocalFiles') return null;
     if (x.type === '$if' && x.props?.condition?.$ === 'local.confirmRemoveLocal') return null;
     if (x.type === '$if' && /weApp\.runtime|weApp\.ai\.ai(EndpointForm|Form)/.test(x.props?.condition?.$ ?? '')) return null;
+    if (x.type === 'Column' && x.children?.[1]?.props?.condition?.$ === 'item.detail')
+      x = { ...x, children: [x.children[0], { type: 'we-text', props: { variant: 'body' }, children: [{ $: 'item.name' }] }, ...x.children.slice(1)] };
+    if (x.type === 'we-button' && x.props?.onClick?.$invoke === 'weApp.ai.editAiEndpoint')
+      x = { ...x, props: { ...x.props, label: 'Edit this server' } };
+    // Setup remains available after the first server or local install.
+    if (x.$?.startsWith('!(') && x.$.endsWith(' && count(weApp.ai.aiSetupOptions) > 1'))
+      return { $: 'count(thing.values.settings.aiSetupOptions) > 1' };
     if (x.$invoke) return hostDeed(x.$invoke, x.args);
     if (x.$setLocal === 'confirmRemoveLocal') return hostDeed('removeLocalAi');
     if (x.$ !== undefined) return { $: String(x.$).replaceAll('weApp.ai.', 'thing.values.settings.').replaceAll('appearance.brand.name', JSON.stringify('Coasys Browser')) };

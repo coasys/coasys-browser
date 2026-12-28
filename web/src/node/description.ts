@@ -195,7 +195,8 @@ const modelParams: NonNullable<ActionMeta['params']> = [
   { name: 'nativeTools', type: 'boolean', label: 'Tools as definitions', optional: true },
 ];
 NOUNS.Model.make!.add.params = modelParams;
-NOUNS.Model.item!.settingsEdit.params = modelParams;
+NOUNS.Model.item!.settingsEdit.params = modelParams.map(({ now, ...field }) => field);
+NOUNS.Model.item!.settingsEdit.same = modelParams.map(p => p.name);
 NOUNS.Model.item!.settingsEdit.idParam = 'id';
 
 NOUNS.Model.item!.standard = { ...NOUNS.Model.item!.standard, by: 'setAiDefault', params: [], idParam: 'id' };

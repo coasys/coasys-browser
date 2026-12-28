@@ -96,7 +96,7 @@ if (process.env.AD4M_WORLD) {
   const n = tools(o);
   await o.page.locator('.bar [data-node]').click();
   await o.settle(900);
-  ok('the operator sees all it says of itself, by section', (await n.nav()).join() === 'This node,Host,Profile,Person,Asking,Perspective,Language,App,Trusted,Model,Standard,Endpoint,Offered,Found,LocalAi,Prompt,Agent,Settings,Log,Runtime,Data,Network,Session,This machine,Sound', await n.nav());
+  ok('the operator sees all it says of itself, by section', (await n.nav()).join() === 'This node,Host,Profile,Person,Asking,Perspective,Language,App,Trusted,Model,Standard,Endpoint,Offered,Found,LocalAi,Prompt,Agent,Settings,Relay,Log,Runtime,Data,Network,Session,This machine,Sound', await n.nav());
   await n.go('Host');
   ok('what is about a host stands on a page of its own', (await n.nav()).join() === '‹ This node,Host,Policy,Invite,Tenant,Account,Reach,Hosting,Wallet,Used' && (await o.until(() => document.querySelectorAll('.sheet main [data-number]').length === 9, null, 9000)), await n.nav());
   await o.shot('01-host');

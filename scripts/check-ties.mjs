@@ -55,7 +55,8 @@ await p.settle(400);
 ok('its words can be changed', Boolean(await drawn('waits for')) && !(await drawn('keeps us warm for')));
 
 await page.mouse.click(...Object.values(await box('hall|t-hooks')).slice(0, 2));
-await p.settle(200);
+// The stage gets its new room a moment after the inspector opened.
+await p.settle(900);
 await page.locator('.inspector [data-connect]').click();
 await page.mouse.click(...Object.values(await box('hall|t-tiles')).slice(0, 2));
 await p.settle(200);

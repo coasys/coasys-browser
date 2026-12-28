@@ -48,7 +48,13 @@ import { coverWindow, lists, MACHINES, sheets } from './mount';
 import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
-import { bindDeed, bindTold, change, DnaPages, install } from './dna-page';
+import { offered } from './can';
+import { bindDeed, bindTold, change, DnaPages, helper, install, sets, bringIn } from './dna-page';
+import { sketch } from './agent/sketch';
+import { kindShapes } from './agent/use';
+import { treeOf } from './preview';
+import { factsOf, setOf } from './dna-map';
+import { EmptyPlace } from './empty';
 import { AgentPanel, NAME, type Spot } from './agent/panel';
 import { Preview } from './preview';
 import { Others } from './around';
@@ -150,8 +156,11 @@ const west = (id: string): '' | Left => {
   return asked.has('outline') ? 'outline' : '';
 };
 const preview = new Preview();
+const agentsOf = (source: string) => (carrier?.spaceOf(source) ? carrier.agents : undefined);
+helper.ready = async (source) => (await agentsOf(source)?.ready())?.open ?? false;
+helper.propose = async (source, text, stop) => { const [port, space] = [agentsOf(source), carrier?.spaceOf(source)]; return port && space ? sketch(port, space, text, treeOf, kindShapes(source), stop) : 'This place is on no node one is connected to'; };
 /** The agent of the node, for the space a level is in. */
-const agent = new AgentPanel((source) => (carrier?.spaceOf(source) ? carrier.agents : undefined), world.brings, preview, {
+const agent = new AgentPanel(agentsOf, world.brings, preview, {
   setup: (at) => { Sheet.wish = { source: split(world.node).source, name: at }; void plane.go([world.root, world.node]); },
   show: (source, kind) => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(kind)}`)),
   connect: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(),
@@ -428,6 +437,31 @@ world.onWord = word;
 agent.changed = () => pokeAll(split(plane.current).source);
 const dna = new DnaPages(world.brings, (source, did) => world.at(`${source}|`)?.person(did) ?? plainly(did), preview, say);
 world.pages = dna;
+// The bundles in the order they say, and then what a place can begin with: where a kind of one of these came from is known by its address.
+sets.push(...names('bundles/').map((f) => JSON.parse(engine.tree(file(f))) as Tree).sort((a, b) => Number(part(a, 'ORDER')?.[1] ?? 99) - Number(part(b, 'ORDER')?.[1] ?? 99)).map(setOf));
+for (const { from, label, icon, kinds } of BEGINNINGS) {
+  const t = JSON.parse(engine.tree(file(`data/${from}`))) as Tree;
+  sets.push({ key: `from-${from}`, name: label, icon, hue: Number(part(t, 'COLOUR')?.[1] ?? 90), kinds: kinds ? READY[from].shapes.map((s) => (s as { target_class: string }).target_class) : (part(t, 'DNA')?.[3] ?? []).filter((s) => s[0] === 'SHAPE').map((s) => `${from}://${textOf(s, 'NAME')}`) });
+}
+/** Where one brings in more: the page that says what the place is. For the place itself, and for who may. */
+const moreKinds = (): (() => void) | undefined => {
+  const at = shown === world && plane.current ? world.at(plane.current) : undefined;
+  // Read from the tree that is here already: this is asked with every change of a level, and a place can hold thousands of things.
+  return at?.tree && !at.address && offered(at.tree).some((a) => a.name === 'bring') ? () => {
+    const page = world.wordOf(plane.current);
+    // Who comes for more gets there, and not to what is here already.
+    const show = (left: number): void => {
+      const box = plane.element(plane.currentPath)?.querySelector('.dna');
+      const more = box && !box.querySelector('.dna-begin') && box.querySelector('.dna-more');
+      if (more) more.scrollIntoView({ block: 'start' });
+      else if (left && !box?.querySelector('.dna-begin')) setTimeout(show, 100, left - 1);
+    };
+    if (page) void plane.go([...plane.currentPath, page]).then(() => show(15));
+  } : undefined;
+};
+tray.others = moreKinds;
+// The first thing of a place is written in the middle, any other one at the tool bar.
+dna.make = (source, kind) => void plane.go(world.wayTo(`${source}|`)).then(() => (!world.links(plane.current).length && begins.write({ source, level: plane.current }, kind)) || tray.start(kind));
 world.onDeed = (source, what) => void dna.press(source, what);
 // SEAM(map-m5): the map shows these sentences, and a deed on it is the one this page already runs.
 bindTold((source, word) => { const id = world.wordOf(`${source}|`, word); return id ? world.page(id) : undefined; });
@@ -470,7 +504,23 @@ const fly = new Fly();
 const empty = el('div', 'emptycall');
 document.body.append(empty);
 /** On the canvas of a call: what comes there, and that nothing has come yet. */
+/** A place with nothing in it says so in the middle, with what one can begin with. */
+const begins = new EmptyPlace({
+  at: () => {
+    const at = shown === world && ['data', 'list'].includes(world.modeOf(plane.current)) ? world.at(plane.current) : undefined;
+    return at?.tree && !at.address && !part(at.tree, 'PENDING') && moreKinds() ? { source: at.source, level: plane.current } : undefined;
+  },
+  sets: () => sets,
+  facts: (source) => factsOf((a, ask) => openAt(source, a, ask)),
+  kinds: (level) => world.tray(level)?.make ?? [],
+  take: bringIn,
+  all: () => moreKinds()?.(),
+  talk: (level) => (level !== world.root && side.offers(level) ? () => open('talk') : undefined),
+  ask: (ask, box, over) => hands.askIn(ask, box, over),
+});
+document.body.append(begins.el);
 const canvas = (): void => {
+  begins.look();
   const id = plane.current;
   const at = shown === world && world.modeOf(id) === 'data' ? world.at(id) : undefined;
   const found = at?.tree && part(at.tree, 'FOUND');
@@ -891,4 +941,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, map, outline, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });
+if (CHECKS) Object.assign(window, { browser: { look, sets, map, outline, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });

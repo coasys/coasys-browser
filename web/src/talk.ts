@@ -2,7 +2,8 @@
  * Whether one can talk at a node: read from its `CAN`, by the form of what it offers. A line of a talk is
  * an action of kind `add`, which makes something tied to this node, with exactly one thing to fill in: a
  * text. That is all today's shapes say, and a step of a task has the same form as a comment on it. So a
- * space may say more: when its shapes have an interface that the chat view is FOR, only those are lines.
+ * space may say more: when its shapes have an interface that the chat view is FOR, only those are lines, and a kind
+ * that says it is something else is none in any case.
  *
  * Nothing here knows a level, a kind of node or a shape.
  */
@@ -23,7 +24,8 @@ export function talkAt(node: Tree | null, interfaces: string[]): Talk {
   const line = (action: Offered): Line | undefined => {
     const texts = action.params.filter(isText);
     // Its own relation to this place. What a list of this node takes stands by itself: a person is no line.
-    if (!known.length) return !action.field && texts.length === 1 && action.params.length === 1 ? { action, text: texts[0] } : undefined;
+    // What says what it is, and not that it is a message, is something else: a note is kept, not said.
+    if (!known.length) return !action.is.length && !action.field && texts.length === 1 && action.params.length === 1 ? { action, text: texts[0] } : undefined;
     if (!action.is.some((i) => known.includes(i))) return undefined;
     const base = action.is.find((i) => known.includes(i))!.replace(/Shape$/, '');
     const text = texts.find((p) => p.anchor === `${base}.text`) ?? texts.find((p) => p.required) ?? (texts.length === 1 ? texts[0] : undefined);

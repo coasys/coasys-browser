@@ -14,7 +14,7 @@
  *     GROUP ( OF Task, RECORD … )
  */
 import { arranged } from './arrange';
-import { grown, keptIn, nextVersion, shapeCan, shapeChange, shapeIn, type Version, versionTree, VIEWS, viewsCan } from './dna';
+import { bringCan, bringing, flowCan, flowChange, flowing, grown, keptIn, meansOf, nextVersion, NOT_YOURS, notABundle, ofBundle, shapeCan, shapeChange, shapeIn, shutFor, treeIn, type Version, versionTree, VIEWS, viewsCan } from './dna';
 import { Log } from './log';
 import { titleOf } from './names';
 import { type Flow, groupOf, insideOf, kindOf, Offers, type PropertyShape, readInto, type Run, runTree, SELF, type Shape, valuesFor } from './shapes';
@@ -83,7 +83,7 @@ export class MemorySpace implements PageSource {
 
   open(address: string, ask?: Tree): Tree | null {
     if (address === 'around:') return this.aroundTree();
-    if (address === VIEWS) return n('GROUP', null, n('NAME', VIEWS), n('OF', 'view'), n('COUNT', this.views.length), ...(this.may.has('dna') ? [viewsCan()] : []), ...this.views.map(versionTree));
+    if (address === VIEWS) return n('GROUP', null, n('NAME', VIEWS), n('OF', 'view'), n('COUNT', this.views.length), ...(this.may.has('dna') ? [viewsCan()] : [shutFor(this.why())]), ...this.views.map(versionTree));
     if (ask?.[0] === 'DESCRIBE') return this.describe(address);
     const group = this.groupAt(address);
     if (group) return this.group(address, group.of, group.ids, ask);
@@ -102,7 +102,7 @@ export class MemorySpace implements PageSource {
   private count = (name: string): number => [...this.records.values()].filter((r) => r.of === name).length;
   /** The space's own fields can be written by whoever may write here. */
   private own(can: Tree): Tree {
-    if (this.may.has('dna')) can[3].push(shapeCan());
+    if (this.may.has('dna')) can[3].push(shapeCan(), flowCan(), bringCan());
     if (this.may.has('edit') && this.tree[0] !== 'NODE') can[3].unshift(n('ACTION', null, n('NAME', 'edit'), n('KIND', 'edit'), n('LABEL', 'Edit'), n('PARAMS', null, ...this.fields().map((f) => ['PARAM', null, false, f[3]] as Tree))));
     return can;
   }
@@ -112,6 +112,11 @@ export class MemorySpace implements PageSource {
     n('FIELD', null, n('NAME', 'COLOUR'), n('LABEL', 'colour'), n('TYPE', 'number'), n('WHAT_FOR', 'Its colour, as a number from 0 to 360 on the wheel of colours.')),
   ];
 
+  /** Why nobody here changes what can be here. */
+  private why(): string {
+    const said = part(this.tree, 'KEPT_BY');
+    return (said && textOf(said, 'WHAT')) ?? NOT_YOURS;
+  }
   private describe(address: string): Tree {
     const group = this.groupAt(address);
     if (group) return groupOf(address, group.of, this.shapes, this.flows);
@@ -179,13 +184,13 @@ export class MemorySpace implements PageSource {
     if (action[0] !== 'EMIT' || op?.[0] !== 'OP' || op[1] !== 'act') return refusal('malformed', 'an action is EMIT with one operation');
     const [address, name] = [String(op[3][0]?.[1] ?? ''), String(op[3][1]?.[1] ?? '')];
     const given = new Map<string, unknown>();
-    for (const e of shapeIn(action) ? [] : (op[3][2]?.[3][0]?.[3] ?? [])) given.set(String(e[3][0][1]), e[3][1]?.[0] === 'LIST' ? e[3][1][3].map((v) => v[1]) : e[3][1]?.[1]);
+    for (const e of treeIn(action) ? [] : (op[3][2]?.[3][0]?.[3] ?? [])) given.set(String(e[3][0][1]), e[3][1]?.[0] === 'LIST' ? e[3][1][3].map((v) => v[1]) : e[3][1]?.[1]);
     if (address === 'around:') return this.aroundAct(name, given);
     const at = this.open(address);
     const offer = (at && part(at, 'CAN'))?.[3].find((a) => a[0] === 'ACTION' && textOf(a, 'NAME') === name);
     if (!offer) return refusal('not-found', `${name || 'This'}: not an action of ${address || 'this space'}`);
     const kind = textOf(offer, 'KIND');
-    if (kind === 'rules') return this.shape(shapeIn(action));
+    if (kind === 'rules') return name === 'flow' ? this.flow(treeIn(action, 'FLOW')) : name === 'bring' ? this.bring(treeIn(action, 'BUNDLE')) : this.shape(shapeIn(action));
     const values = valuesFor(offer, given, kind === 'edit');
     if (typeof values === 'string') return refusal('invalid', values);
     if (address === VIEWS) {
@@ -206,10 +211,28 @@ export class MemorySpace implements PageSource {
     const change = t ? shapeChange(t, this.shapes) : 'A kind is a SHAPE';
     if (typeof change === 'string') return refusal('invalid', change);
     this.shapes.set(change.name, grown(change, `#${change.name}`, (f) => `#${change.name}.${f}`));
+    return this.remade(change.name, [change.name]);
+  }
+  private flow(t?: Tree): Tree {
+    const change = t ? flowChange(t, this.flows, this.shapes) : 'How things move is a FLOW';
+    if (typeof change === 'string') return refusal('invalid', change);
+    this.flows = change.had ? this.flows.map((f) => (f === change.had ? flowing(change) : f)) : [...this.flows, flowing(change)];
+    return this.remade(change.name, [change.of]);
+  }
+  private bring(t?: Tree): Tree {
+    const no = notABundle(t);
+    if (no) return refusal('invalid', no);
+    const it = bringing(t!, { kinds: [...this.shapes.values()], flows: this.flows.map((f) => f.name), means: meansOf(this.offers.space()) });
+    for (const s of it.add) this.shapes.set(textOf(s, 'NAME')!, shapeOf(s));
+    this.flows = [...this.flows, ...it.flows.map(flowOf)];
+    return this.remade(String(t![1]), ofBundle(t!, 'SHAPE').map((s) => textOf(s, 'NAME')!));
+  }
+  /** What can be here is another: the place says so, and the kinds that are new or changed. */
+  private remade(what: string, kinds: string[]): Tree {
     this.offers = this.offering();
-    this.log.push({ address: '' }, { address: change.name });
+    this.log.push({ address: '' }, ...kinds.map((address) => ({ address })));
     this.changed();
-    return n('RECEIPT', change.name);
+    return n('RECEIPT', what);
   }
   /** A model made it, for the person: it says so from now on. */
   mark(ids: string[], by: string): void {

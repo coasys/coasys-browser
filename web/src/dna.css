@@ -39,3 +39,107 @@
 .dna.compact .dna-card b { font-size: 11px; }
 .dna.compact .dna-cols { gap: 8px; }
 .dna-quiet { margin: 0; color: var(--we-role-text-faint, var(--we-role-text)); }
+.dna-shut { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--we-role-text-faint, var(--we-role-text)); }
+/* What is installed: a row for each kind, under what brought it. */
+.dna-list { display: flex; flex-direction: column; gap: 14px; }
+.dna-list h3 { margin: 0; }
+.dna-group { display: flex; flex-direction: column; gap: 2px; }
+.dna-group h4, .dna-group > summary { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; }
+.dna-group > summary { cursor: pointer; }
+.dna-group :is(h4, summary) i { font-style: normal; font-weight: 500; color: var(--we-role-text-faint, var(--we-role-text)); }
+.dna-group :is(h4, summary) .dna-glyph { width: 24px; height: 24px; }
+.dna-kindrow { font: inherit; color: inherit; cursor: pointer; display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px; text-align: left; border: 0; border-radius: 10px; background: transparent; }
+.dna-kindrow:hover { background: var(--we-role-surface-sunken, var(--we-role-surface)); }
+.dna-of { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.dna-of b { font-size: 14px; font-weight: 650; }
+.dna-of small { font-size: 12px; line-height: 1.35; color: var(--we-role-text-faint, var(--we-role-text)); overflow-wrap: anywhere; }
+.dna-of small.dna-way { color: var(--we-role-text); }
+.dna-count { flex: none; min-width: 22px; padding: 1px 7px; text-align: center; font-size: 12px; font-weight: 650; border-radius: 10px; background: var(--we-role-surface-sunken, var(--we-role-surface)); }
+:is(.dna-kindrow, .dna-offer, .dna-group h4) .dna-glyph, .dna-offer .dna-glyph { color: var(--h, inherit); background: color-mix(in oklab, var(--h, var(--we-role-text)) 16%, transparent); }
+.dna-list + .dna-said { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--we-role-border, var(--line)); }
+.dna-list + .dna-said h3 { font-size: 17px; }
+.dna-back { font: inherit; font-size: 13px; color: inherit; background: none; border: 0; padding: 0 0 10px; cursor: pointer; display: flex; align-items: center; gap: 5px; }
+/* What one may do stands among the sentences, as buttons. */
+.dna-deeds .dna-word { display: inline-block; margin: 2px 4px 2px 0; padding: 4px 12px; font-size: 13px; font-weight: 650; text-decoration: none; color: var(--we-role-text); border: 1px solid var(--we-role-border-strong, var(--line)); border-radius: 14px; }
+/* Sets of kinds one can bring in. */
+.dna-begin { display: flex; flex-direction: column; gap: 6px; }
+.dna-begin h2, .dna-more h2 { margin: 0; font-size: 20px; font-weight: 650; }
+.dna-more { display: flex; flex-direction: column; gap: 12px; }
+.dna-offers { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; align-items: start; }
+.dna-offer { box-sizing: border-box; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; border: 1px solid var(--we-role-border, var(--line)); background: var(--we-role-surface-raised, var(--we-role-surface)); }
+.dna-offer header { display: flex; align-items: center; gap: 10px; }
+.dna-offer h3 { margin: 0; font-size: 16px; }
+.dna-offer p { margin: 0; font-size: 14px; line-height: 1.4; }
+.dna-offer .dna-note { font-size: 13px; color: var(--we-role-text-faint, var(--we-role-text)); }
+.dna-offer details { font-size: 13px; }
+.dna-offer details p { margin-top: 6px; font-size: 13px; }
+.dna-offer summary { cursor: pointer; color: var(--we-role-text-faint, var(--we-role-text)); }
+.dna-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.dna-chips li { display: flex; align-items: center; gap: 5px; padding: 3px 10px 3px 8px; font-size: 13px; font-weight: 600; border-radius: 12px; background: color-mix(in oklab, var(--h) 16%, transparent); }
+.dna-chips li[data-here] { opacity: 0.5; }
+.dna-take { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; }
+.dna-yes, .emptyplace .yes { font: inherit; font-size: 14px; font-weight: 650; min-height: 34px; padding: 0 16px; border: 0; border-radius: 17px; cursor: pointer; color: var(--we-role-on-accent); background: var(--we-role-accent); }
+.dna-yes:disabled { opacity: 0.6; cursor: default; }
+.dna-came { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 12px; background: color-mix(in oklab, var(--h) 14%, transparent); }
+.dna :focus-visible, .emptyplace :focus-visible, .tray .more:focus-visible { outline: 2px solid var(--we-role-accent); outline-offset: 2px; }
+.dna.compact .dna-offers { grid-template-columns: minmax(0, 1fr); }
+/* An empty place says how to begin. */
+/* Under the name of the place, which stands in the middle of the map. The map is still dragged beside it. */
+.emptyplace { position: fixed; z-index: 20; left: calc(50% + (var(--west, 0px) - var(--east, 0px)) / 2); top: calc(50% + 62px); translate: -50% 0; box-sizing: border-box; width: min(880px, calc(100vw - var(--west, 0px) - var(--east, 0px) - 24px)); max-height: calc(50% - 74px); overflow: auto; padding: 0 3px 3px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; color: var(--we-role-text); pointer-events: none; }
+.emptyplace > * { flex: none; }
+.emptyplace button, .emptyplace .edit { pointer-events: auto; }
+.emptyplace[hidden] { display: none; }
+.emptyplace > b { font-size: 20px; }
+.emptyplace output:empty { display: none; }
+.emptyplace .yes { margin-top: 6px; min-height: 42px; padding: 0 22px; border-radius: 21px; }
+.emptyplace .cards { align-self: stretch; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 6px; }
+.emptyplace .card { font: inherit; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; padding: 12px; text-align: left; cursor: pointer; color: var(--we-role-text); border: 1px solid var(--we-role-border, var(--line)); border-radius: 14px; background: var(--surface); }
+.emptyplace .card:hover { border-color: var(--h); background: color-mix(in oklab, var(--h) 10%, var(--surface)); }
+.emptyplace .card:disabled { opacity: 0.6; cursor: default; }
+.emptyplace .card b { display: flex; align-items: center; gap: 7px; font-size: 15px; line-height: 1.2; }
+.emptyplace .card .kinds { display: flex; flex-wrap: wrap; gap: 5px; }
+.emptyplace .card i { display: flex; align-items: center; gap: 4px; padding: 2px 8px 2px 6px; font-style: normal; font-size: 12px; font-weight: 600; border-radius: 11px; background: color-mix(in oklab, var(--h) 16%, transparent); }
+.emptyplace .card small { font-size: 12.5px; line-height: 1.35; color: var(--dim); }
+.emptyplace .card svg { width: 14px; height: 14px; flex: none; }
+.emptyplace .card b svg { width: 18px; height: 18px; }
+.emptyplace > .more { display: flex; gap: 8px; }
+.emptyplace > .more button { font: inherit; font-size: 13px; font-weight: 600; height: 34px; padding: 0 14px; cursor: pointer; color: var(--we-role-text); border: 1px solid var(--we-role-border-strong, var(--line)); border-radius: 17px; background: var(--surface); }
+.emptyplace .edit.first { position: static; translate: none; width: min(420px, 100%); box-sizing: border-box; margin-top: 4px; }
+.emptyplace .edit.first .what { font-size: 15px; color: var(--we-role-text); }
+@media (max-width: 699px) {
+  .emptyplace { top: calc(50% + 34px); max-height: calc(50% - 142px); gap: 5px; }
+  .emptyplace > b { font-size: 17px; }
+  .emptyplace > span { font-size: 13px; }
+  .emptyplace .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 2px; }
+  .emptyplace .card { padding: 7px 8px; gap: 4px; border-radius: 12px; }
+  .emptyplace .card b { font-size: 13.5px; }
+  .emptyplace .card .kinds { gap: 3px; }
+  .emptyplace .card i { padding: 1px 6px 1px 5px; font-size: 11px; }
+  .emptyplace .card small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; font-size: 11.5px; }
+}
+.tray .more { pointer-events: auto; font: inherit; flex: none; align-self: center; height: 40px; margin-left: 8px; padding: 0 14px 0 11px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; color: var(--we-role-text); border: 1px dashed color-mix(in oklab, var(--we-role-text) 40%, transparent); border-radius: 20px; background: var(--surface); }
+.tray .more[hidden] { display: none; }
+@media (max-width: 699px) { .tray .more { position: absolute; right: 10px; bottom: calc(100% + 8px); margin: 0; box-shadow: var(--shadow); } }
+/* The forms for a kind and for how it moves. */
+dialog.kind textarea, dialog.kind input { box-sizing: border-box; width: 100%; }
+dialog.kind textarea { font: inherit; font-size: 15px; line-height: 1.4; padding: 8px 10px; border-radius: 8px; resize: vertical; border: 1px solid color-mix(in oklab, var(--we-role-text) 22%, transparent); color: var(--we-role-text); background: var(--we-role-ground); }
+dialog.kind small { font-size: 12.5px; line-height: 1.35; color: var(--dim); }
+dialog.kind .one > small { grid-column: 1 / -1; }
+dialog.kind .looks { display: grid; gap: 8px; }
+dialog.kind .word { font-size: 13px; color: var(--dim); }
+dialog.kind .icons { display: flex; flex-wrap: wrap; gap: 4px; }
+dialog.kind .icons button { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 8px; border-color: transparent; }
+dialog.kind .icons button:hover { background: color-mix(in oklab, var(--we-role-text) 10%, transparent); }
+dialog.kind .colours { display: flex; gap: 8px; }
+dialog.kind .colours button { width: 32px; height: 32px; padding: 0; background: var(--h); border-color: transparent; }
+dialog.kind .colours button[aria-checked='true'] { outline: 2px solid var(--we-role-text); outline-offset: 2px; }
+dialog.kind .seen { justify-self: start; display: flex; align-items: center; gap: 8px; padding: 8px 14px; font-weight: 600; border-radius: 12px; background: color-mix(in oklab, var(--h) 18%, transparent); }
+dialog.kind .one.step { grid-template-columns: 1fr 1fr 1fr; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+dialog.kind .one.step label:last-child { grid-column: 2 / -1; }
+dialog.kind .way { margin: 0; padding: 10px 14px; list-style: none; display: grid; gap: 3px; font-size: 14px; border-radius: 10px; background: color-mix(in oklab, var(--we-role-text) 6%, transparent); }
+dialog.kind output { min-height: 1.2em; font-size: 14px; color: var(--we-role-danger); }
+@media (max-width: 699px) { dialog.kind .one.step { grid-template-columns: 1fr; } dialog.kind .one.step label:last-child { grid-column: auto; } }
+.dna-sentence { box-sizing: border-box; max-width: 720px; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; border: 1px dashed var(--we-role-border-strong, var(--line)); }
+.dna-sentence label { display: grid; gap: 8px; font-size: 16px; font-weight: 650; }
+.dna-sentence textarea { box-sizing: border-box; width: 100%; font: inherit; font-size: 15px; font-weight: 400; line-height: 1.4; padding: 10px 12px; border-radius: 10px; resize: vertical; color: var(--we-role-text); background: var(--we-role-surface, transparent); border: 1px solid var(--we-role-border-strong, var(--line)); }
+.dna-sentence small { font-size: 13px; color: var(--we-role-text-faint, var(--we-role-text)); }

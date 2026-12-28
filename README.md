@@ -376,7 +376,27 @@ field that is a `SECRET`, or by its kind. They stand on the pages the browser dr
 A space can bring views (`dna.ts`, `views.ts`): records with a key and a version, the text as a file of the node's file language. A change is one
 more version, so an earlier one can be brought back, on the page that says what the place is. Mine come first (kept on this device), then the
 space's, then the browser's. A view from a space is never trusted; one that can not be read or drawn is left out, and the level says why.
-"Add a kind of thing" on the same page makes a shape, or adds fields to one. No field is changed or taken away. All of it is asked each time.
+The page that says what a place is ("DNA" in the bar, "More kinds" beside the tray) shows the map of its kinds and, beside it, what is installed by what
+brought it (`dna-map.ts`, `dna-board.tsx`). What comes with WE and the browser is folded away as "Built in" (`builtin.ts`).
+
+- **A set of kinds** is a tree in `trees/bundles`: kinds and flows that make sense together, each kind with an `ADDRESS`. That is what it is known by, so whoever
+  takes the same set, twice or at the same moment as somebody else, gets the same kinds. What is here already stays as it is, also another kind of the same
+  name. "State of affairs" has the address of WE's own.
+- **An empty place** asks in its middle what one wants to work with (`empty.ts`): State of affairs, Tasks, Notes, Decisions, then all sets, and "Only talk
+  for now", which only puts the cards away and opens the talk where there is one. Who takes a set writes the first thing right there. Only who joined and
+  has nothing yet is told to wait for the others.
+- **The name of a thing.** Each new kind marks one field as `identity` (`nameField`): AD4M then shows the model of an interpreted call the things that are
+  there, and does not make a second one of the same name. By hand two of one name stay two. A line, a loan and what is said have no such field.
+- **A kind** can get another name, icon, colour and sentence at any time, and more fields. The sentence is what the interpretation of a call goes by; a call
+  that is being read is read for new kinds from then on. A shape is written whole, so whoever added a field looks a moment later whether it is still there.
+- **A flow** gets more states and steps (`flowChange`). A new state stands after the one one comes from, and none before the first.
+- **Not offered**, because it would lose what somebody wrote or stop a vote: taking away or changing a field, a state, a step or a kind, and how many have to
+  agree to a state that is there. A field for one of WE's own kinds (`we://Topic`) neither: WE writes these anew whenever somebody opens the place there.
+
+- **A kind from a sentence**, where the node has a model for writing (`agent/sketch.ts`): a session that may only read writes a `SHAPE`, the page checks it, and it
+  opens as the form for a new kind. Only the person adds it. Without a model nothing of this is shown.
+
+All of it is asked each time, and only the page of the browser can ask for it (`GUARD`). Who may not change it sees the page without a button, and why.
 
 The tab "Agent" is a window on an AI session of the node (`node/sessions.ts`, `agent/`): model, history, loop and tools are the node's, and a reply
 goes on when the page is closed. The session may read this one space and write nothing. What it wants to change stands in its answer as a
@@ -384,6 +404,8 @@ proposal; the browser checks it, sends it back up to three times, draws it besid
 what each button writes, also when it empties a field. The model is the one the node uses by default. Without one the tab leads to where it is set up.
 
     node scripts/check-dna.mjs; AD4M_WORLD=… node scripts/check-agent.mjs       # the second with a scripted model (`fake-model.mjs`)
+    AD4M_WORLD=… node scripts/check-bundles.mjs                                 # two people at two nodes (`people-world.mjs`): an empty place, together, also in a call, what a model is given
+    AD4M_WORLD=… node scripts/check-sentence.mjs                                # a kind from a sentence, with a scripted model
     TEST_HOME=/tmp/an/empty/folder node desktop/scripts/check-agent.mjs         # in the program: the small model it can download, and the scripted one
     AD4M_WORLD=… KIND=LLAMA_SERVER MODEL=… MODEL_URL=http://127.0.0.1:… node scripts/play-agent.mjs 3 <folder>      # with a real one
 

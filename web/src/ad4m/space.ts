@@ -11,14 +11,16 @@
  * else: what a view writes otherwise was made one of these before (`asAct`). It sends only what the CAN of that address holds at that moment, over the line it was given for writing. The executor answers
  * later: that is a `LAST` at the address, with the `TICKET` of the receipt.
  */
-import { keptIn, nextVersion, shapeCan, shapeChange, shapeIn, type Version, versionTree, VIEWS, viewsCan } from '../dna';
+import { keptByWe } from '../builtin';
+import { bringCan, bringing, flowCan, flowChange, keptIn, meansOf, nextVersion, notABundle, shapeCan, shapeChange, shapeIn, shutFor, treeIn, type Version, versionTree, VIEWS, viewsCan, WE_KEEPS } from '../dna';
 import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
 import { before, both, type Query, queryOf } from './ask';
 import { UNREAD } from '../node/caller';
 import { refused, type Writer } from '../node/source';
 import { copies, type Flow, groupOf, insideOf, intoOf, isReference, kindOf, Offers, readInto, runTree, SELF, type Shape, type Tie, valuesFor } from '../shapes';
-import { fileOf, type Json, MARK, MARK_FIELD, MARK_SHAPE, marksOf, NOTE, noteOf, noteTarget, shapeJson, VIEW, VIEW_FIELD, VIEW_SHAPE, viewsOf } from './kinds';
+import { fileOf, type Json, MARK, MARK_FIELD, MARK_SHAPE, marksOf, NOTE, noteOf, noteTarget, shapeJson, TUNED, VIEW, VIEW_FIELD, VIEW_SHAPE, viewsOf } from './kinds';
+import { bundleDna, flowMore } from './dna';
 import { sameName } from './people';
 import { Around } from './around';
 import { CHILD, EXTRACTED, Found, HEARD, ownKind, ONLY, RECOGNISED } from './found';
@@ -408,11 +410,11 @@ export class Ad4mSpace implements PageSource {
     const acts = what[0] === 'OP' && what[1] === 'act';
     const [address, name] = acts ? [String(what[3][0]?.[1] ?? ''), String(what[3][1]?.[1] ?? '')] : ['', ''];
     const given = new Map<string, unknown>();
-    if (acts && !shapeIn(action)) for (const e of what[3][2]?.[3][0]?.[3] ?? []) given.set(String(e[3][0][1]), e[3][1]?.[0] === 'LIST' ? e[3][1][3].map((v) => v[1]) : e[3][1]?.[1]);
+    if (acts && !treeIn(action)) for (const e of what[3][2]?.[3][0]?.[3] ?? []) given.set(String(e[3][0][1]), e[3][1]?.[0] === 'LIST' ? e[3][1][3].map((v) => v[1]) : e[3][1]?.[1]);
     const offer = name && this.canOf(address)?.[3].find((a) => a[0] === 'ACTION' && a[3][0][1] === name);
     if (!offer) return refusal('not-found', `${name || `${what[0]} ${String(what[1] ?? '')}`}: not an action of ${address || 'this space'}`);
     if (offer[3][1][1] === 'copy') return refusal('not-supported', 'this is for copying, nothing is sent');
-    if (offer[3][1][1] === 'rules') return this.kind(shapeIn(action), as);
+    if (offer[3][1][1] === 'rules') return name === 'flow' ? this.flow(treeIn(action, 'FLOW'), as) : name === 'bring' ? this.bring(treeIn(action, 'BUNDLE'), as) : this.kind(shapeIn(action), as);
     const values = valuesFor(offer, given, name === 'edit');
     if (typeof values === 'string') return refusal('invalid', values);
     if (address === VIEWS) return this.install(name!, values, as);
@@ -496,7 +498,8 @@ export class Ad4mSpace implements PageSource {
     }
     const tree = n('GROUP', null, n('NAME', VIEWS), n('OF', 'view'));
     if (!this.groups || (shape && !this.views)) tree[3].push(this.problems.get(VIEWS) ?? pending);
-    if (this.canWrite && this.writer!.shapes(this.handle.uuid)) tree[3].push(viewsCan());
+    const no = this.fixed();
+    tree[3].push(no ? shutFor(no) : viewsCan());
     for (const v of shape ? (this.views ?? []) : []) {
       const body = v.body ?? this.files.get(v.file!);
       if (body === undefined) this.fetch(v.file!);
@@ -543,21 +546,93 @@ export class Ad4mSpace implements PageSource {
       this.viewsStale = true;
     });
   }
+  /** Why this session can not change what can be here, or nothing. */
+  private fixed(): string {
+    const may = this.writer?.may(this.handle.uuid);
+    if (!may) return 'This page has no line to your node that could change something: it can only read here';
+    if (!may.open) return 'You connected to look only, or your node lets you do no more here: what can be here can not be changed with this connection';
+    return this.writer!.shapes(this.handle.uuid) ? '' : 'You may write things here. This connection was not given the right to change what can be here';
+  }
+  /** What everybody in it knows this space by: a kind somebody makes has the same address on every node. */
+  private get known(): string {
+    return this.handle.sharedUrl?.replace(/^\w+:\/\//, '') ?? this.handle.uuid;
+  }
+  private kindsNow = () => new Map([...this.groups!].map(([name, g]) => [name, g.shape]));
+  /**
+   * Shapes are written whole. Somebody else may write one between our reading and our writing, and then the field one of us
+   * added is gone: so it is looked again a moment later whether ours are there, and if not they are added to what is there now.
+   */
+  private async registered(make: () => Promise<Json[]>): Promise<Map<string, Json>> {
+    const { uuid } = this.handle;
+    for (let left = 4; ; left--) {
+      const wanted = await make();
+      if (wanted.length) await this.writer!.register(uuid, wanted);
+      if (wanted.length) await new Promise((r) => setTimeout(r, 250 + Math.random() * 150));
+      const now = (await this.writer!.shapesNow(uuid)) as Map<string, Json>;
+      const names = (j?: Json) => new Set((j?.properties as { name?: string }[] | undefined)?.map((p) => p.name));
+      if (wanted.every((w) => { const has = names(now.get(w.target_class)); return [...names(w)].every((x) => has.has(x)); })) return now;
+      if (!left) throw { code: 409, message: 'Somebody else changes the same kind at this moment. Look what is there now, and try once more' };
+    }
+  }
+  /** It was this page that changed the kinds: it tells who reads a call for them. */
+  private mine = false;
+  /** The shapes are others now: whoever looks gets them. */
+  private reshape(): void {
+    this.mine = true;
+    this.shapesNow++;
+    this.loadShapes();
+  }
   /** A new kind, or more fields for one. What was there stays as the node has it. */
   private kind(t?: Tree, as?: { ticket: number }): Tree {
-    const change = t ? shapeChange(t, new Map([...this.groups!].map(([name, g]) => [name, g.shape])), this.books()) : 'A kind is a SHAPE';
+    const change = t ? shapeChange(t, this.kindsNow(), this.books()) : 'A kind is a SHAPE';
     if (typeof change === 'string') return refusal('invalid', change);
+    const ofWe = change.had && keptByWe(change.had.cls);
+    if (ofWe && change.add.length) return refusal('invalid', `“${change.label || change.name}” ${WE_KEEPS}`);
     const { uuid } = this.handle;
     return this.steps('', 'New kind of thing', 'shape', change.name, as, async () => {
-      const had = change.had && ((await this.writer!.shapesNow(uuid)).get(change.had.cls) as Json | undefined);
-      if (change.had && !had) throw { code: 409, message: `${change.name} is another one meanwhile` };
-      const json = shapeJson(change, uuid, had);
-      if (!change.had || change.add.length || change.whatFor !== (change.had.hint ?? '')) await this.writer!.register(uuid, [json]);
-      const at = json.node_shape_uri ?? ((await this.writer!.shapesNow(uuid)).get(json.target_class) as Json | undefined)?.node_shape_uri;
+      const other = !change.had || change.add.length || change.whatFor !== (change.had.hint ?? '');
+      const cls = change.had?.cls;
+      const now = await this.registered(async () => {
+        if (!other) return [];
+        const had = cls ? ((await this.writer!.shapesNow(uuid)).get(cls) as Json | undefined) : undefined;
+        if (cls && !had) throw { code: 409, message: `${change.name} is another one meanwhile` };
+        const there = new Set((had?.properties as { name?: string }[] | undefined)?.map((p) => p.name));
+        return [shapeJson({ ...change, add: change.add.filter((f) => !there.has(f.name)) }, this.known, had)];
+      });
+      const at = now.get(cls ?? shapeJson(change, this.known).target_class)?.node_shape_uri;
       const note = { ...(change.icon ? { icon: change.icon } : {}), ...(change.label ? { label: change.label } : {}), ...(change.colour === undefined ? {} : { colour: change.colour }) };
       if (at && Object.keys(note).length) await this.writer!.note(uuid, at, NOTE, (was) => noteTarget({ ...(was ? noteOf(was) : {}), ...note }));
-      this.shapesNow++;
-      this.loadShapes();
+      if (at && ofWe && other) await this.writer!.note(uuid, at, TUNED, () => 'literal:string:true');
+      this.reshape();
+    });
+  }
+  /** What of a bundle is not here yet. The same for everybody, so two who bring it at once bring one of each. */
+  private bring(t?: Tree, as?: { ticket: number }): Tree {
+    const no = notABundle(t);
+    if (no) return refusal('invalid', no);
+    const { uuid } = this.handle;
+    return this.steps('', 'Bring in a set of kinds', 'bring', String(t![1]), as, async () => {
+      // What is here at this moment, and not what the page read some time ago.
+      const [now, flows] = [(await this.writer!.shapesNow(uuid)) as Map<string, Json>, await this.reader.flows(uuid)];
+      const it = bringing(t!, { kinds: [...now.keys()].map((cls) => ({ cls, name: cls.replace(/^.*[/#:]/, '') })), flows: flows.map((f) => f.name), means: meansOf(this.canHere()) });
+      const { shapes, links } = bundleDna(it.add, it.flows, (k) => [...now.keys()].find((cls) => cls.endsWith(`/${k}`)));
+      // What is said about a kind goes first: whoever hears of the kind has its name, its icon and its way at once.
+      if (links.length) await this.writer!.state(uuid, links);
+      await this.registered(async () => shapes as Json[]);
+      this.reshape();
+    });
+  }
+  /** A new way for things of a kind to move, or more states and steps. */
+  private flow(t?: Tree, as?: { ticket: number }): Tree {
+    const change = t ? flowChange(t, this.flows, this.kindsNow()) : 'How things move is a FLOW';
+    if (typeof change === 'string') return refusal('invalid', change);
+    const { uuid } = this.handle;
+    const uri = this.flows.find((f) => f.name === change.name)?.uri;
+    return this.steps('', 'How things move', 'flow', change.name, as, async () => {
+      const of = (source: string, predicate: string) => this.reader.links(uuid, { source, predicate });
+      const states = uri ? await Promise.all([...new Set((await of(uri, 'ad4m://hasState')).map((l) => l.target))].map(async (at) => ({ uri: at, name: (await of(at, 'ad4m://stateName'))[0]?.target ?? '', value: Number((await of(at, 'ad4m://stateValue'))[0]?.target) }))) : [];
+      await this.writer!.state(uuid, flowMore(change, this.groups!.get(change.of)!.shape.cls, uri ? { uri, states } : undefined));
+      this.reshape();
     });
   }
   /** A model made these, for the person: it is said at each of them. */
@@ -709,7 +784,7 @@ export class Ad4mSpace implements PageSource {
     return n('MEMBER', did, ...(said?.name ? [n('NAME', said.name)] : []), ...(said?.picture ? [n('PICTURE', said.picture)] : []));
   }
   /** A shared space with no kinds: why, as far as it is known, and since when. It is looked again by itself. */
-  private bare?: { since: number; why: string; timer?: ReturnType<typeof setTimeout> };
+  private bare?: { since: number; why: string; unchecked: number; timer?: ReturnType<typeof setTimeout> };
   private async empty(none: boolean): Promise<void> {
     clearTimeout(this.bare?.timer);
     if (!none || !this.handle.sharedUrl) return void (this.bare = undefined);
@@ -719,12 +794,13 @@ export class Ad4mSpace implements PageSource {
     const why = had.unchecked ? 'What is in this space has come, but your node can not check yet who wrote it: the service that knows the keys of people does not answer. It tries again by itself, every minute.'
       : !had.all && !long ? 'Waiting for what is in this space. It comes from the others, and that can take a minute.'
       : !had.all ? 'Nothing has come from the others yet. It needs somebody of this space who is online.' : 'What can be made in this space is being read.';
-    this.bare = { since, why, timer: setTimeout(() => { if (Date.now() - this.looked < REST.after) this.shapesNow++, this.loadShapes(); }, 4000) };
+    this.bare = { since, why, unchecked: had.unchecked, timer: setTimeout(() => { if (Date.now() - this.looked < REST.after) this.shapesNow++, this.loadShapes(); }, 4000) };
     this.log.push({ address: '' });
   }
   private space(): Tree {
     const tree = this.itself();
-    if (this.bare) tree[3].push(n('WAITS', this.bare.why));
+    // Waiting is for who joined and has nothing yet: not for who made it, nor for who has been told its name already.
+    if (this.bare && (this.bare.unchecked || this.name === NAMELESS)) tree[3].push(n('WAITS', this.bare.why));
     const problem = this.problems.get('shapes');
     if (problem) tree[3].push(problem);
     else if (!this.groups) tree[3].push(pending);
@@ -768,7 +844,7 @@ export class Ad4mSpace implements PageSource {
   /** Of the space: what can be added, when one may write, and the link when it is shared. */
   private canHere(): Tree | undefined {
     const [invite, can] = [this.invite(), this.canWrite ? this.withPlaces(this.renames(this.offers!.space())) : undefined];
-    if (can && this.writer!.shapes(this.handle.uuid)) can[3].push(shapeCan());
+    if (can && this.writer!.shapes(this.handle.uuid)) can[3].push(shapeCan(), flowCan(), bringCan());
     return can ? [can[0], can[1], can[2], [...invite, ...this.weCall(), ...can[3]]] : invite.length ? ['CAN', '', true, invite] : undefined;
   }
   /** In a space with We's shapes a call is one of its collections. */
@@ -1023,6 +1099,10 @@ export class Ad4mSpace implements PageSource {
       ...(f.detail ? [n('WHAT', clip(f.detail, 200))] : []), ...(f.lacks ? [n('LACKS', f.lacks)] : []), ...kinds.map((k) => n('SEEKS', this.groups!.get(k)!.shape.label ?? k)),
       ...f.items.map((i) => ref('REF', i)), this.canFind(call), ...(this.last.get(FOUND + call) ?? []));
   }
+  private async reads(call: string, on: boolean, classes: string[]): Promise<void> {
+    const parent = on ? await this.root().catch(() => undefined) : undefined;
+    await this.found!.flip(call, on, this.form!.we ? (parent ?? call) : undefined, classes);
+  }
   private async find(call: string, what: string): Promise<unknown> {
     if (what === 'all') {
       for (const id of this.found!.at(call).open) await this.found!.judge(id, true);
@@ -1031,8 +1111,7 @@ export class Ad4mSpace implements PageSource {
     const on = what === 'on';
     const classes = this.sought(call);
     if (on && !classes.length) throw { code: 422, message: 'Nothing in this space says what is to be found: no kind has a sentence for it' };
-    const parent = on ? await this.root().catch(() => undefined) : undefined;
-    await this.found!.flip(call, on, this.form!.we ? (parent ?? call) : undefined, classes);
+    await this.reads(call, on, classes);
     if (!this.form!.we) return undefined;
     // We's program asks the call itself whether it is to be read, and follows that.
     return this.writer!.write(this.handle.uuid, [{ op: 'update', class: COLLECTION, id: call, set: { autoExtract: on } }]);
@@ -1311,6 +1390,10 @@ export class Ad4mSpace implements PageSource {
       this.places.clear();
       if (this.flows.length) this.readRuns();
       this.shapesRead = read;
+      if (this.mine && !this.staleShapes) {
+        this.mine = false;
+        void this.found?.follow(this.sought, (call, classes) => this.reads(call, true, classes)).catch((e: RpcError) => console.warn('the kinds a call is read for', e.message));
+      }
       this.tied.clear();
       if (this.handle.sharedUrl && this.canWrite) this.askCarries();
       // A record that had no shape may have one now, and views may have asked for a shape that was not here.
@@ -1642,7 +1725,9 @@ const action = (name: string, kind: string, label: string): Tree => n('ACTION', 
 const OWN = ['edit', 'delete', 'put', 'take', 'step', 'place', 'judge', 'find'];
 const newId = (): string => `ad4m://obj/${Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => 'abcdefghijklmnopqrstuvwxyz'[b % 26]).join('')}`;
 /** A shape is links too: `sh://` ones, on the shape's own address. */
-const ofShape = ({ predicate: p }: LinkSeen): boolean => p.startsWith('sh://') || p.startsWith('http://www.w3.org/ns/shacl#') || p === NOTE || p === 'ad4m://shape' || p === 'ad4m://has_shape' || p === 'ad4m://has_flow';
+const ofShape = ({ predicate: p }: LinkSeen): boolean => p.startsWith('sh://') || p.startsWith('http://www.w3.org/ns/shacl#') || p === NOTE || p === 'ad4m://shape' || p === 'ad4m://has_shape' || FLOWS.includes(p);
+/** What a flow is made of, too. The last links of one that comes are its steps. */
+const FLOWS = ['ad4m://has_flow', 'ad4m://flow_uri', 'ad4m://hasState', 'ad4m://hasTransition', 'ad4m://stateName', 'ad4m://stateValue', 'ad4m://actionName', 'ad4m://fromState', 'ad4m://toState', 'ad4m://consensusRule'];
 
 /** The same tree. */
 function equal(a: Tree | null, b: Tree | null): boolean {

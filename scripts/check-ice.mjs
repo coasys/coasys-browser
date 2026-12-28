@@ -123,6 +123,8 @@ ok('before a call it is saved, and nothing joins', await says(yuki, 'Saved\\.\\s
 await ice(yuki, 'try').click();
 ok('and can be tried', await says(yuki, 'It works'), await box(yuki).innerText());
 await yuki.page.locator('.lobby [data-lobby=yes]').click();
+await yuki.page.locator('.call [data-do=more]').click();
+await yuki.page.locator('.call [data-do=devices]').click();
 ok('what was given before the call stands in it too', /1 server of your own/.test(await yuki.page.locator('.call .ice summary').textContent()));
 ok('both only over a relay, each with their own: both see each other', (await seen(mira, dids.yuki)) && (await seen(yuki, dids.mira)), [await mira.page.locator('.call').innerText(), await yuki.page.locator('.call').innerText()]);
 come = await Promise.all([comes(mira), comes(yuki)]);
@@ -141,7 +143,7 @@ const logs = readdirSync(dir, { recursive: true }).map((f) => path.join(dir, Str
 ok(`nor is it in one of the ${logs.length} logs of the nodes`, logs.length > 1 && !logs.some((f) => words.some((w) => readFileSync(f, 'utf8').includes(w))));
 await ice(mira, 'remove').click();
 ok('removed, it is gone from this device', await mira.page.evaluate(() => localStorage.getItem('own-ice-servers') === null));
-for (const p of [mira, yuki]) await p.page.locator('.call [data-leave]').click();
+for (const p of [mira, yuki]) await p.page.locator('.call [data-do=done]').click(), await p.page.locator('.call [data-leave]').click();
 ok('no mistakes on the pages', !mira.errors.length && !yuki.errors.length, [mira.errors, yuki.errors]);
 await browser.close();
 end();

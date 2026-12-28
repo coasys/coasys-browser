@@ -77,6 +77,7 @@ export default defineConfig({
       '@we-src/dsInterop': path.join(we, 'app-shell/src/frameworks/solid/dsInterop.ts'),
       '@we-src/vad': path.join(we, 'module-system/transcribe/src/vad.ts'),
       '@we-src/worklet': path.join(we, 'module-system/transcribe/src/workletSource.ts'),
+      '@we-src/strip': path.join(we, 'module-system/call/src/strip.ts'),
       '@we-src/functions': path.join(we, 'app-shell/src/shared/sources/index.ts'),
       '@shared': path.join(we, 'app-shell/src/shared'),
     },

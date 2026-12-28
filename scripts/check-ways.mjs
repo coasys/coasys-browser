@@ -8,7 +8,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { Ad4mClient, counter, launch, person, poll, sourceOf } from './lib.mjs';
+import { Ad4mClient, counter, inCall, launch, person, poll, sourceOf } from './lib.mjs';
 const { SHACLShape, Perspective } = createRequire(new URL('../web/package.json', import.meta.url))('@coasys/ad4m');
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
 const { shapes } = JSON.parse(readFileSync(new URL('../web/src/ad4m/coasys.json', import.meta.url), 'utf8'));
@@ -44,12 +44,12 @@ async function come(who, at, cut = false) {
   return p;
 }
 const enter = async (p, what) => { await p.until((w) => document.querySelector('.bar [data-call]')?.textContent.trim().startsWith(w), what, 20000); await p.page.locator('.bar [data-call]').click(); };
-const press = (p, what) => p.page.locator(`.call [data-do=${what}]`).click();
+const press = (p, what) => inCall(p.page, what);
 const comes = (p) => p.page.evaluate(async () => { const now = async () => { const n = { audio: 0, video: 0 }; for (const pc of window.pcs) if (pc.connectionState !== 'closed') for (const r of (await pc.getStats()).values()) if (r.type === 'inbound-rtp') n[r.kind] += r.packetsReceived; return n; }; const a = await now(); await new Promise((r) => setTimeout(r, 1000)); const b = await now(); return { audio: b.audio - a.audio, video: b.video - a.video }; });
 const tile = (p, did) => p.page.evaluate((d) => { const f = [...document.querySelectorAll('.call figure')].find((x) => x.dataset.did === d && !('own' in x.dataset)); return f && { seen: 'seen' in f.dataset && f.querySelector('video').videoWidth > 0, muted: 'muted' in f.dataset }; }, did);
 /** Each sees every other one, and packets of both come in. */
 const all = (ps) => poll(async () => (await Promise.all(Object.entries(ps).map(async ([n, p]) => { const c = await comes(p); return c.audio > 25 && c.video > 5 && (await Promise.all(Object.keys(ps).filter((x) => x !== n).map((x) => tile(p, dids[x])))).every((t) => t?.seen); }))).every(Boolean), 25000);
-const way = (p) => p.page.evaluate(() => [document.querySelector('.call [data-via]')?.dataset.via, document.querySelector('.call [data-way]')?.innerText]);
+const way = (p) => p.page.evaluate(() => [document.querySelector('.call [data-via]')?.dataset.via, document.querySelector('.call [data-bar]')?.dataset.told]);
 const go = async (ps, to) => (await Promise.all(Object.values(ps).map((p) => p.until((w) => document.querySelector('.call [data-via]')?.dataset.via === w, to, 15000)))).every(Boolean);
 
 async function switched() {

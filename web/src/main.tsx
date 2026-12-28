@@ -33,6 +33,7 @@ import { Strip } from './sift';
 import './list.css';
 import './map.css';
 import './dna.css';
+import { MapCall } from './mapcall';
 import { MapView } from './mapview';
 import { allowed, arranging, el, Panel } from './panel';
 import { tintOf } from './look';
@@ -209,9 +210,11 @@ document.body.append(saying, dock, left);
 const alone: MediaSession = { relay: false, unheard: () => [], others: () => [], changed: () => {}, send: async () => {}, say: () => {}, over: () => '', leave: () => Promise.resolve() };
 const media: Media = (source, room, carries, own) => (carries.includes('self') ? Promise.resolve(alone) : (carrier?.media(source, room, carries, own) ?? Promise.reject(new Error('nothing here carries a call'))));
 let others: Others | undefined;
+let callers: MapCall | undefined;
 const ears = { hears: () => carrier?.hears() ?? Promise.resolve({ why: 'No node is connected.' }), transcribe: (...a: Parameters<Ad4mSpaces['transcribe']>) => carrier!.transcribe(...a) };
 const called = new Calls(media, ears, () => {
   others?.inCall(called.where);
+  callers?.look();
   tell();
   const now = `${besideCall()} ${underCall()}`;
   if (besideNow === now) return;
@@ -231,6 +234,11 @@ const called = new Calls(media, ears, () => {
     return (part(openAt(at, name) ?? thing, 'CAN')?.[3] ?? []).some((a) => a[0] === 'ACTION') ? () => void toThing(name) : undefined;
   },
   to: (source, address) => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(address)}`)),
+}, {
+  seen: () => others?.seen ?? true,
+  see: (on) => others?.see(on),
+  // Another space, or none: within the space of a call one is at it.
+  back: () => { const w = calls?.where; return !w || shown !== world || split(plane?.current ?? '').source === w.source ? undefined : () => void plane.go(world.wayTo(`${w.source}|`, ...w.path.map((a) => `${w.source}|${coded(a)}`))); },
 });
 calls = called;
 document.body.append(called.el);
@@ -611,8 +619,33 @@ stage.addEventListener('click', (e) => { const d = e.target instanceof Element &
 const map = new MapView(stage, plane, world, (id) => hands.choosing(id), () => { keepHere(); step(); });
 // Whose theme is on the window goes by it.
 map.onOpen = () => tell();
+// SEAM(call): with its window away the people of a call stand on the map, at what they look at.
+callers = new MapCall(stage, map.ground(), {
+  of: (did) => { const at = called.where; return at && split(plane.current).source === at.source ? others!.of(at.source, did) : undefined; },
+  here: () => wayIn(),
+  seen: () => Boolean(others?.seen) && called.where?.source === split(plane.current).source,
+  // Seen from a map both are on: from the thing I am in to theirs.
+  towards: (path, on) => {
+    const mine = wayIn();
+    const { source } = split(plane.current);
+    let n = 0;
+    while (n < mine.length && mine[n] === path[n]) n++;
+    const m = world.map(n ? `${source}|${coded(mine[n - 1]!)}` : `${source}|`);
+    const [a, b] = [mine[n], path[n] ?? on].map((x) => (x === undefined ? undefined : m?.at.get(`${source}|${coded(x)}`)));
+    return m && a !== undefined && b !== undefined ? Math.atan2(m.y[b]! - m.y[a]!, m.x[b]! - m.x[a]!) : (world.towards(plane.current) ?? -Math.PI / 2);
+  },
+  go: (did) => { const at = called.where; if (at) void others!.goTo(at.source, did).then((there) => say(there ? `This is what ${world.nameFor(`${at.source}|`, did)} looks at.` : 'Where they look is not said.', ...(there ? [{ label: 'Go along', run: () => others!.along(at.source, did) }] : []))); },
+  along: (did) => { const at = called.where; if (at) others!.along(at.source, did), callers?.look(); },
+  follows: () => others?.follows,
+}, called);
+map.drawn = () => callers!.drawn();
+map.skips(callers.has);
+others.skips = callers.has;
+others.looks = () => (split(plane.current).source && map.on ? map.looked() : undefined);
+others.lookAt = (source, address) => { if (!map.on) return; if (address) map.show(`${source}|${coded(address)}`); else void plane.look(undefined); };
+others.moved = () => callers!.look();
 // SEAM(map-m3): a press on a view at its place is not a press on the map under it.
-plane.drawnAt = (e, near) => { const on = e.target instanceof Element ? e.target.closest<HTMLElement>('.map-near button') : null; if (on) return on.dataset.id; const r = stage.getBoundingClientRect(); return e.target instanceof Element && e.target.closest('.over, .landed, .map-place') ? undefined : map.idAt(e.clientX - r.left, e.clientY - r.top, near); };
+plane.drawnAt = (e, near) => { const on = e.target instanceof Element ? e.target.closest<HTMLElement>('.map-near button') : null; if (on) return on.dataset.id; const r = stage.getBoundingClientRect(); return e.target instanceof Element && e.target.closest('.over, .landed, .map-place, .call-people') ? undefined : map.idAt(e.clientX - r.left, e.clientY - r.top, near); };
 world.press = (path) => { plane.chosen = path[path.length - 1]; world.touch(plane.chosen); return hands.press(path); };
 world.onGone = (id) => void (plane.current === id && plane.out());
 world.onRefused = (id, values, params) => hands.keep(id, values, params);
@@ -858,4 +891,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, map, outline, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });
+if (CHECKS) Object.assign(window, { browser: { look, map, outline, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });

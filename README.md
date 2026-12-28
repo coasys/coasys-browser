@@ -139,8 +139,14 @@ Only "Make room" moves others, and never what somebody placed.
   pin makes it a column. The talk is the other tab of that column.
 - **Right, what is chosen** (`inspector.ts`): made from the description of its kind, always in the same order. What the browser can do with it
   on the canvas (open it there, connect it) is there too. With nothing chosen the tray is there instead. About the place itself opens at the same side.
-- **Under the bar, the call**, as one row between the two: faces, what one sends, transcript, interpreting, leave. The devices, who is in it and what was
-  said are behind one button. It can be a window or the whole stage too (`call-size`).
+- **Under the bar, the call**, as one row: faces, what one sends, the transcript, “more”, the window, leave. The row, the menu behind “more”
+  and the window are drawn as We draws them (`callwin.ts`, `tiles.ts`, `trees/callbar.tree`), with the devices, the way of the sound, one's
+  own servers and “Show where I am” in one sheet. What was said and found opens beside it (`trees/call.tree`). `call-size` keeps the size.
+- **With the window away the people of a call stand on the map** (`mapcall.ts`, `seats.ts`), each one's own live picture at the thing they
+  look at: far a dot, nearer a face, near a window with the name; at the edge in its direction when that is not in the window; in the row when
+  it is not known, or not said, and on the list. It is one video element, carried and never made again, and the sound is an element of its own.
+  A press on a face flies there, “Go along” follows until one moves. What somebody looks at is what is chosen, or else what is in the middle
+  once they are nearer than at first; it goes with the signal of where they are (`ad4m/around.ts`).
 
 Whatever opens takes room from the stage, and moves nothing on it: a level is worked out for the window, and `Plane.stage` puts all of it into the
 part that is free, smaller when it has to be. No card is under a panel at rest.
@@ -450,6 +456,8 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/world-coasys.mjs                    # one more space, with the shapes of the Coasys app
     AD4M_WORLD=… node scripts/check-bare.mjs                      # a joined space whose kinds the node holds back
     AD4M_WORLD=… node scripts/check-calls.mjs                     # calls in it, and by the relay
+    AD4M_WORLD=… node scripts/check-onmap.mjs                     # the people of a call on the map: two, and five with FIVE=1
+    node scripts/check-pace.mjs                                   # 60 pictures a second with 650 things and five of them
     AD4M_WORLD=… node scripts/check-ways.mjs                      # through the node, directly, and the switch between
     AD4M_WORLD=… VOICES=… node scripts/check-transcript.mjs       # needs a speech model at both nodes, and two spoken wav files
     AD4M_WORLD=… VOICES=… node scripts/check-found.mjs            # needs a language model too, and a new world-coasys each time

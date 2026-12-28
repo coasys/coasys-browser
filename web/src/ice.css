@@ -14,7 +14,6 @@
 .ice .note { color: var(--we-role-text); }
 .ice .note:empty { display: none; }
 .ice .note[data-bad] { color: var(--we-role-danger-text, var(--we-role-text)); }
-.call[data-size='small']:not([data-more]) .ice { display: none; }
 .lobby .ice { margin-top: 10px; }
 /* A finger needs more than a pointer, and a phone zooms into a field with small letters. */
 @media (max-width: 700px) { .ice button { height: 40px; } .ice input { height: 42px; font-size: 16px; } }

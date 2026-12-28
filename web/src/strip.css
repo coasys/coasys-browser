@@ -1,11 +1,9 @@
-/* The people in a call, on the call itself: where they are, who speaks, and the two choices. */
-.call [data-strip] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+/* The people in a call, on his window: under the heading, above his pictures and his row of controls. */
+.call [data-strip] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; padding: 4px 0 8px; }
 .call [data-face] { max-width: 240px; }
 .call [data-face][data-speaks] { box-shadow: inset 0 0 0 2px var(--we-role-accent, #3d8bfd); }
 .call [data-along] { flex-basis: 100%; margin: 0; font-size: 12.5px; }
-/* On the small row the faces share the line, and stay inside it when there are many. */
-.call[data-size='small']:not([data-more]) [data-strip] { flex-wrap: nowrap; width: auto; max-width: min(520px, 46vw); overflow-x: auto; scrollbar-width: none; }
-.call[data-size='small']:not([data-more]) [data-along] { flex-basis: auto; white-space: nowrap; }
-@media (max-width: 700px) {
-  .call[data-size='small']:not([data-more]) [data-strip] { flex-wrap: wrap; max-width: none; width: 100%; }
-}
+/* His small window is a grid: faces and keys on one line, this row under them. */
+.call[data-size='small'] [data-strip] { grid-column: 1 / -1; grid-row: 2; justify-content: center; max-width: min(640px, calc(100vw - 32px)); padding: 0 10px 8px; }
+.call[data-size='small'] [data-status]:not(:empty) { grid-row: 3; }
+.call[data-size='small'] [data-along] { flex-basis: 100%; text-align: center; }

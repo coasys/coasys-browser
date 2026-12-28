@@ -14,7 +14,7 @@ import { Views } from './views';
 
 export type { Mode } from './levels';
 
-const VIEWS = ['ported/coasys', 'ported/tool-library', 'ported/field-guide', 'polls', 'habits', 'canvas', 'raw', 'record', 'bar', 'chat', 'call', 'describe'];
+const VIEWS = ['ported/coasys', 'ported/tool-library', 'ported/field-guide', 'polls', 'habits', 'canvas', 'raw', 'record', 'bar', 'chat', 'call', 'callbar', 'describe'];
 /** Views for one kind of thing, as a card. Which kind and which size stands in each. */
 const FRAGMENTS = names('fragments/');
 /** Views a node could bring for things of its own. */
@@ -43,7 +43,7 @@ export class Shown extends Levels implements World {
     for (const s of SOURCES.filter((s) => !HELD.includes(s))) nodes += engine.addSource(s, file(`data/${s}`));
     for (const v of VIEWS) {
       nodes += addView(v, file(v), true);
-      for (const f of engine.fits(v)) if (!['*', 'NEIGHBOURHOOD', 'BAR', 'DESCRIPTION'].includes(f)) fits.set(f, v);
+      for (const f of engine.fits(v)) if (!['*', 'NEIGHBOURHOOD', 'BAR', 'CALL_WINDOW', 'DESCRIPTION'].includes(f)) fits.set(f, v);
     }
     addPort(EXAMPLE, new MemorySpace(JSON.parse(engine.tree(file(`data/${EXAMPLE}`))) as Tree, () => pokeAll(EXAMPLE)));
     const own = new Map<string, string>();

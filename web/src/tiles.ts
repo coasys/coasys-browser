@@ -1,88 +1,201 @@
-/** Who is in a call, one tile each: the picture they send, or their face, their name, and whether one hears them speak. */
-import { plainly } from './names';
+/**
+ * Who is in a call, one tile each, as We draws them: the picture they send, or their face before a glow of their colour, their
+ * name in a corner, and what there is to know beside it. A ring says who speaks. The sound of each is an element of its own, so
+ * that no picture that is put away, made small or carried elsewhere takes it along.
+ */
+import { solveTiling } from '@we/design-utils';
+import { solveStrip } from '@we-src/strip';
+import { hueOf, plainly } from './names';
 import type { Says } from './call';
-import { speaking } from './strip';
 
 export interface Tile { id: string; did: string; name: string; picture?: string; stream?: MediaStream; says?: Says; own?: boolean; /** Why there is no sound and no picture yet. */ waiting?: string }
+/** Louder than this is speaking, of 1, and it lasts over the gaps between words. */
+const LOUD = 0.02;
+const GAP = 700;
+const ASPECT = 16 / 9;
+/** Between two tiles, in We's call and here. */
+export const SPACE = 12;
 
-interface Shown { el: HTMLElement; video: HTMLVideoElement; name: HTMLElement; face: HTMLElement; ears?: { track: MediaStreamTrack; node: AnalyserNode; from: MediaStreamAudioSourceNode }; heard: number }
+export interface Shown { id: string; did: string; own: boolean; el: HTMLElement; pic: HTMLElement; video: HTMLVideoElement; name: HTMLElement; face: HTMLElement; badges: HTMLElement; middle: HTMLElement; front: HTMLButtonElement; ears?: { track: MediaStreamTrack; node: AnalyserNode; from: MediaStreamAudioSourceNode }; sound?: HTMLAudioElement; heard: number; said: string }
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
+/** One of We's elements, with its properties. */
+export const we = (tag: string, props: Record<string, unknown> = {}): HTMLElement => Object.assign(document.createElement(`we-${tag}`), props);
+export const letters = (name: string): string => name.replace(/^did:key:/, '').split(/\s+/).map((w) => [...w][0] ?? '').slice(0, 2).join('').toUpperCase();
+
+/** How the tiles stand in a box: how many beside each other, and how high all of them are. With one in front the others are a strip. */
+export function standing(n: number, box: { width: number; height: number }, front = false, solo = false): { columns: string; rows: string; strip?: 'side' | 'under'; scroll?: boolean; height: number } {
+  const full = (w: number) => w / ASPECT;
+  if (front) {
+    if (solo || n < 2) return { columns: '1fr', rows: '1fr', height: Math.min(box.height, full(box.width)) };
+    const s = solveStrip(n - 1, box, { aspect: ASPECT, gap: SPACE });
+    const each = s.scroll ? `${s.tile}px` : 'minmax(0, 1fr)';
+    return s.side
+      ? { columns: `minmax(0, 1fr) ${s.thickness}px`, rows: `repeat(${s.count}, ${each})`, strip: 'side', scroll: s.scroll, height: box.height }
+      : { columns: `repeat(${s.count}, ${each})`, rows: `minmax(0, 1fr) ${s.thickness}px`, strip: 'under', scroll: s.scroll, height: Math.min(box.height, full(box.width) + SPACE + s.thickness) };
+  }
+  const { columns, rows } = solveTiling(n, box, { aspect: ASPECT, gap: SPACE });
+  const wide = (box.width - (columns - 1) * SPACE) / columns;
+  return { columns: `repeat(${columns}, minmax(0, 1fr))`, rows: `repeat(${rows}, minmax(0, 1fr))`, height: Math.min(box.height, rows * full(wide) + (rows - 1) * SPACE) };
+}
 
 export class Tiles {
-  readonly el = document.createElement('div');
-  /** SEAM(call-strip) A press on a tile, and not on its own button. */
-  onFace?: (did: string) => void;
-  /** SEAM(call-strip) Who is speaking, and only when that set changes. */
-  onSpeak?: (ids: string[]) => void;
-  private shown = new Map<string, Shown>();
-  private sound?: AudioContext;
+  readonly el = el('div', 'tiles');
+  /** The sound: it stays where it is as long as somebody is in the call. */
+  readonly sounds = el('div', 'sounds');
+  readonly shown = new Map<string, Shown>();
+  /** Whose picture has most of the room, and whether it has all of it. */
+  front?: string;
+  solo = false;
+  /** `flow`: as high as the pictures are, up to so many pixels. `fill`: all there is. `row`: small and round, one after the other. */
+  private way: 'flow' | 'fill' | 'row' = 'row';
+  private most = 0;
+  private audio?: AudioContext;
   private timer?: ReturnType<typeof setInterval>;
   private data = new Float32Array(1024);
-  private said = '';
 
-  constructor() {
-    this.el.className = 'tiles';
+  constructor(private told: { /** Another one is in front, or somebody came or went. */ changed(): void; /** Somebody is pressed. */ press(id: string): boolean; /** The line to somebody is to be made again. */ again(): void }) {
+    this.sounds.hidden = true;
+    new ResizeObserver(() => this.stand()).observe(this.el);
   }
 
   show(list: Tile[]): void {
-    for (const [id, s] of this.shown) if (!list.some((t) => t.id === id)) this.drop(id, s);
-    for (const t of list) this.one(t);
+    let other = false;
+    for (const [id, s] of this.shown) if (!list.some((t) => t.id === id)) this.drop(id, s), (other = true);
+    for (const t of list) other = this.one(t) || other;
     this.timer ??= setInterval(this.listen, 120);
+    this.el.toggleAttribute('data-alone', list.length === 1);
+    if (other) this.stand(), this.told.changed();
   }
   clear(): void {
     for (const [id, s] of this.shown) this.drop(id, s);
     clearInterval(this.timer);
     this.timer = undefined;
-    this.said = '';
-    void this.sound?.close();
-    this.sound = undefined;
+    void this.audio?.close();
+    this.audio = undefined;
+    this.solo = false;
   }
   private drop(id: string, s: Shown): void {
     s.ears?.from.disconnect();
     s.video.srcObject = null;
+    if (s.sound) s.sound.srcObject = null;
+    s.sound?.remove();
     s.el.remove();
     this.shown.delete(id);
+    if (this.front === id) this.front = undefined;
+  }
+  /** Give somebody the room, or take it back. */
+  turn(id: string): void {
+    this.front = this.front === id ? undefined : id;
+    if (!this.front) this.solo = false;
+    this.stand();
+    this.told.changed();
+  }
+  /** Which way they stand from now on. */
+  lay(way: Tiles['way'], most = 0): void {
+    [this.way, this.most] = [way, most];
+    this.el.dataset.way = way;
+    this.stand();
+  }
+  stand(): void {
+    const inside = [...this.shown.values()].filter((s) => s.el.parentElement === this.el);
+    const { style } = this.el;
+    const front = this.way !== 'row' && this.front && inside.some((s) => s.id === this.front) ? this.front : undefined;
+    for (const s of this.shown.values()) {
+      s.el.toggleAttribute('data-front', s.id === front);
+      s.el.toggleAttribute('data-away', Boolean(front && this.solo && s.id !== front));
+      const words = s.id === front ? 'Show everybody the same size' : `Give ${s.own ? 'yourself' : s.name.textContent} the most room`;
+      if (this.way !== 'row' && s.el.parentElement === this.el && s.front.title !== words) s.front.title = words, s.front.setAttribute('aria-label', words);
+    }
+    if (this.way === 'row' || !inside.length) {
+      style.gridTemplateColumns = style.gridTemplateRows = style.height = '';
+      delete this.el.dataset.band;
+      return;
+    }
+    const box = { width: this.el.clientWidth, height: this.way === 'fill' ? this.el.clientHeight : this.most };
+    if (!box.width || !box.height) return;
+    const s = standing(inside.length, box, Boolean(front), this.solo);
+    [style.gridTemplateColumns, style.gridTemplateRows] = [s.columns, s.rows];
+    if (s.strip) this.el.dataset.band = s.strip;
+    else delete this.el.dataset.band;
+    this.el.toggleAttribute('data-scroll', Boolean(s.scroll));
+    style.setProperty('--seen', s.strip === 'side' ? `${box.height}px` : `${box.width}px`);
+    const height = this.way === 'flow' ? `${Math.round(s.height)}px` : '';
+    if (style.height !== height) style.height = height;
   }
 
-  private one(t: Tile): void {
+  /** Whether it is somebody new. */
+  private one(t: Tile): boolean {
     let s = this.shown.get(t.id);
+    const fresh = !s;
     if (!s) {
-      const [el, video, face, name] = [document.createElement('figure'), document.createElement('video'), document.createElement('div'), document.createElement('figcaption')];
-      video.dataset.id = el.dataset.tile = t.id;
-      video.autoplay = video.playsInline = true;
-      video.muted = Boolean(t.own);
-      face.className = 'face';
+      const [fig, pic, video, face, middle, name, badges] = [el('figure'), el('div', 'pic'), el('video'), el('div', 'face'), el('div', 'middle'), el('figcaption'), el('div', 'badges')];
+      video.dataset.id = fig.dataset.tile = t.id;
+      // The picture is here and the sound is not: two of them would be the same voice twice.
+      video.autoplay = video.playsInline = video.muted = true;
+      const front = el('button', 'front');
+      front.type = 'button';
+      const { id } = t;
+      front.onclick = () => { if (!this.told.press(id)) this.turn(id); };
       // A screen somebody shares can be read only when it is big.
-      const big = document.createElement('button');
+      const big = el('button', 'big');
       big.type = 'button';
-      big.className = 'big';
       big.title = 'Full screen';
       big.setAttribute('aria-label', 'Full screen');
-      big.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
-      big.onclick = () => void (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen()).catch(() => {});
-      el.ondblclick = () => big.click();
-      el.onclick = (e) => { if ((e.target as Element | null)?.closest?.('button')) return; const did = el.dataset.did; if (did) this.onFace?.(did); };
-      el.append(video, face, name, big);
-      this.el.append(el);
-      this.shown.set(t.id, (s = { el, video, face, name, heard: 0 }));
+      big.append(we('icon', { name: 'corners-out', size: '16px' }));
+      big.onclick = () => void (document.fullscreenElement ? document.exitFullscreen() : pic.requestFullscreen()).catch(() => {});
+      const again = el('button', 'again');
+      again.type = 'button';
+      again.title = 'Make the lines of this call again';
+      again.setAttribute('aria-label', again.title);
+      again.append(we('icon', { name: 'arrows-clockwise', size: '14px' }));
+      again.onclick = () => this.told.again();
+      middle.append(face);
+      const chips = el('div', 'chips');
+      chips.append(name, badges);
+      pic.append(video, middle, front, chips, big);
+      if (!t.own) pic.append(again);
+      fig.append(pic);
+      this.el.append(fig);
+      this.shown.set(t.id, (s = { id, did: t.did, own: Boolean(t.own), el: fig, pic, video, face, name, badges, middle, front, heard: 0, said: '' }));
+      if (!t.own) {
+        s.sound = el('audio');
+        s.sound.autoplay = true;
+        this.sounds.append(s.sound);
+      }
     }
-    // Only a video element plays the sound, so it is there without a picture too.
-    if (s.video.srcObject !== (t.stream ?? null)) s.video.srcObject = t.stream ?? null;
+    for (const player of [s.video, s.sound]) if (player && player.srcObject !== (t.stream ?? null)) player.srcObject = t.stream ?? null;
     const track = t.stream?.getVideoTracks().find((v) => v.readyState === 'live');
     // Somebody whose program says nothing about it is taken by what comes.
     // Without a line there is nothing to see: a face, and no black picture.
     const seen = !t.waiting && Boolean(track) && (t.says ? t.says.camera || t.says.screen : !track!.muted);
-    const { el, face, name } = s;
-    el.dataset.did = t.did;
-    el.title = t.did;
-    el.toggleAttribute('data-seen', seen);
-    el.toggleAttribute('data-screen', Boolean(t.says?.screen));
-    el.toggleAttribute('data-own', Boolean(t.own));
-    el.toggleAttribute('data-muted', Boolean(t.says?.muted));
-    face.textContent = t.picture ? '' : [...t.name.replace(/^did:key:/, '')][0]?.toUpperCase() ?? '';
-    face.style.backgroundImage = t.picture ? `url(${JSON.stringify(t.picture)})` : '';
-    const text = [t.name || plainly(t.did), t.says?.muted ? 'muted' : '', t.says?.screen ? 'screen' : '', t.waiting ?? ''].filter(Boolean).join(' · ');
-    if (name.textContent !== text) name.textContent = text;
+    const { el: e, face, name } = s;
+    e.dataset.did = t.did;
+    e.title = t.did;
+    e.toggleAttribute('data-seen', seen);
+    e.toggleAttribute('data-screen', Boolean(t.says?.screen));
+    e.toggleAttribute('data-own', Boolean(t.own));
+    e.toggleAttribute('data-muted', Boolean(t.says?.muted));
+    e.toggleAttribute('data-waits', Boolean(t.waiting));
+    const now = JSON.stringify([t.name, t.picture, t.waiting, t.says?.muted, t.says?.screen, seen]);
+    if (now !== s.said) {
+      s.said = now;
+      e.style.setProperty('--who', String(hueOf(t.did)));
+      const picture = t.picture ? `url(${JSON.stringify(t.picture)})` : '';
+      face.textContent = picture ? '' : letters(t.name);
+      face.style.backgroundImage = picture;
+      const small = el('i', 'mini', picture ? '' : letters(t.name).slice(0, 1));
+      small.style.backgroundImage = picture;
+      // The letter of a face is no part of the name.
+      small.setAttribute('aria-hidden', 'true');
+      if (!picture) small.dataset.letter = small.textContent!, (small.textContent = '');
+      name.replaceChildren(...(seen ? [small] : []), el('span', '', t.own ? (t.says?.muted ? 'You’re muted' : t.name) : t.name || plainly(t.did)));
+      const badge = (icon: string, title: string, cls = '') => { const b = el('span', cls); b.title = title; b.append(we('icon', { name: icon, size: '12px' })); return b; };
+      s.badges.replaceChildren(...(t.says?.muted ? [badge('microphone-slash', 'Muted', 'mute')] : []), ...(t.says?.screen ? [badge('monitor', 'A screen', 'screen')] : []));
+      s.middle.querySelector('.wait')?.remove();
+      if (t.waiting) s.middle.append(el('span', 'wait', `${t.waiting[0].toUpperCase()}${t.waiting.slice(1)}…`));
+    }
     this.hear(s, t.stream?.getAudioTracks().find((a) => a.readyState === 'live'));
+    return fresh;
   }
 
   private hear(s: Shown, track?: MediaStreamTrack): void {
@@ -90,35 +203,29 @@ export class Tiles {
     s.ears?.from.disconnect();
     s.ears = undefined;
     if (!track) return;
-    this.sound ??= new AudioContext();
-    void this.sound.resume();
-    const from = this.sound.createMediaStreamSource(new MediaStream([track]));
-    const node = this.sound.createAnalyser();
+    this.audio ??= new AudioContext();
+    void this.audio.resume();
+    const from = this.audio.createMediaStreamSource(new MediaStream([track]));
+    const node = this.audio.createAnalyser();
     node.fftSize = this.data.length;
     from.connect(node);
     s.ears = { track, node, from };
   }
-  /** By what is heard here, and not by what anybody says. The strip is told only when who is speaking changes. */
+  /** Who speaks, by what is heard here, and not by what anybody says. */
+  speaks?: (did: string, on: boolean) => void;
   private listen = (): void => {
     const now = Date.now();
-    const ids: string[] = [];
     for (const s of this.shown.values()) {
-      let level = 0;
       if (s.ears) {
         s.ears.node.getFloatTimeDomainData(this.data);
         let sum = 0;
         for (const v of this.data) sum += v * v;
-        level = Math.sqrt(sum / this.data.length);
+        if (Math.sqrt(sum / this.data.length) > LOUD) s.heard = now;
       }
-      const next = speaking(s.el.hasAttribute('data-muted'), level, s.heard, now);
-      s.heard = next.heard;
-      s.el.toggleAttribute('data-speaks', next.speaks);
-      if (next.speaks && s.el.dataset.did) ids.push(s.el.dataset.did);
+      const on = now - s.heard < GAP;
+      if (on === s.el.hasAttribute('data-speaks')) continue;
+      s.el.toggleAttribute('data-speaks', on);
+      this.speaks?.(s.did, on);
     }
-    ids.sort();
-    const key = ids.join('\n');
-    if (key === this.said) return;
-    this.said = key;
-    this.onSpeak?.(ids);
   };
 }

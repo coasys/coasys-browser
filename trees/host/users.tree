@@ -77,15 +77,13 @@ VIEW
                   DO
                     SEND
                       OP act
-                      ARGS ( ARG "HostScreen/-", ARG "freeAccess", ARG ( OBJECT ( ENTRY ( NAME did, VALUE <user/id> ), ENTRY ( NAME enabled, EXPR "!user.freeAccess" ) ) ) )
+                      ARGS ( ARG "HostScreen/-", ARG "freeAccess", ARG ( OBJECT ( ENTRY ( NAME did, VALUE <user/id> ), ENTRY ( NAME enabled, VALUE <event/detail> ) ) ) )
               we:button
                 PROP ( NAME variant, VALUE "ghost" )
                 PROP ( NAME size, VALUE "sm" )
-                ON ( EVENT click )
-                  DO
-                    SEND
-                      OP act
-                      ARGS ( ARG "HostScreen/-", ARG "credits", ARG ( OBJECT ( ENTRY ( NAME did, VALUE <user/id> ), ENTRY ( NAME amount, VALUE <user/credits> ) ) ) )
+                PROP ( NAME class, VALUE "held" )
+                PROP ( NAME data-held, VALUE "credits" )
+                PROP ( NAME aria-disabled, VALUE "true" )
                 TEXT "Set credits"
         IF
           TEST ( EXPR "thing.fields.free != 'true' && thing.fields.earnedCount" )

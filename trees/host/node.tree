@@ -51,7 +51,7 @@ VIEW
             IF
               TEST ( EXPR "thing.fields.enabled == 'true'" )
               THEN
-                we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "Hosting is on. Other people can create hosted accounts here." )
+                we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "default(thing.fields.who, 'Hosting is on. Other people can create hosted accounts here.')" ) )
               ELSE
                 we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "Hosting is off. This computer is for your own use. Other people can’t create hosted accounts." )
         we:Row
@@ -74,8 +74,8 @@ VIEW
             we:Row
               PROP ( NAME gap, VALUE "related" )
               PROP ( NAME wrap, VALUE "true" )
-              we:button ( PROP ( NAME variant, VALUE "soft" ), PROP ( NAME alignSelf, VALUE "start" ), TEXT "Free for everyone" )
-              we:button ( PROP ( NAME variant, VALUE "soft" ), PROP ( NAME alignSelf, VALUE "start" ), TEXT "Paid with HoloFuel" )
+              we:button ( PROP ( NAME variant, VALUE "soft" ), PROP ( NAME alignSelf, VALUE "start" ), PROP ( NAME class, VALUE "held" ), PROP ( NAME data-held, VALUE "mode" ), PROP ( NAME aria-disabled, VALUE "true" ), TEXT "Free for everyone" )
+              we:button ( PROP ( NAME variant, VALUE "soft" ), PROP ( NAME alignSelf, VALUE "start" ), PROP ( NAME class, VALUE "held" ), PROP ( NAME data-held, VALUE "mode" ), PROP ( NAME aria-disabled, VALUE "true" ), TEXT "Paid with HoloFuel" )
             we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This browser shows it and does not send it" )
       IF
         TEST ( EXPR "thing.fields.step == 'account'" )
@@ -89,7 +89,7 @@ VIEW
             we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "The hosting index checks your email and invites this computer to HoloFuel. Your password and session stay in memory only." )
             we:text ( PROP ( NAME variant, VALUE "label" ), TEXT "Email" )
             we:input ( PROP ( NAME aria-label, VALUE "Email" ) )
-            we:button ( PROP ( NAME variant, VALUE "solid" ), PROP ( NAME alignSelf, VALUE "start" ), TEXT "Continue" )
+            we:button ( PROP ( NAME variant, VALUE "solid" ), PROP ( NAME alignSelf, VALUE "start" ), PROP ( NAME class, VALUE "held" ), PROP ( NAME data-held, VALUE "continue" ), PROP ( NAME aria-disabled, VALUE "true" ), TEXT "Continue" )
       IF
         TEST ( EXPR "thing.fields.step == 'verify'" )
         THEN
@@ -100,7 +100,7 @@ VIEW
             we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Verify your email" )
             we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Step 2 of 5" )
             we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Open the message and enter the code here. The code stays in this window." )
-            we:button ( PROP ( NAME variant, VALUE "solid" ), PROP ( NAME alignSelf, VALUE "start" ), TEXT "Continue" )
+            we:button ( PROP ( NAME variant, VALUE "solid" ), PROP ( NAME alignSelf, VALUE "start" ), PROP ( NAME class, VALUE "held" ), PROP ( NAME data-held, VALUE "continue" ), PROP ( NAME aria-disabled, VALUE "true" ), TEXT "Continue" )
       IF
         TEST ( EXPR "thing.fields.step == 'join'" )
         THEN
@@ -111,7 +111,7 @@ VIEW
             we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Join HoloFuel" )
             we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Step 3 of 5" )
             we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "This app asks the index for an invitation and installs the HoloFuel network here. Keep this window open while it joins." )
-            we:button ( PROP ( NAME variant, VALUE "solid" ), PROP ( NAME alignSelf, VALUE "start" ), TEXT "Continue" )
+            we:button ( PROP ( NAME variant, VALUE "solid" ), PROP ( NAME alignSelf, VALUE "start" ), PROP ( NAME class, VALUE "held" ), PROP ( NAME data-held, VALUE "continue" ), PROP ( NAME aria-disabled, VALUE "true" ), TEXT "Continue" )
       IF
         TEST ( EXPR "thing.fields.step == 'prices'" )
         THEN

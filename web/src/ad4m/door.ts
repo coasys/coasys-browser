@@ -15,7 +15,7 @@ import { PopupSigner, type SignInRequest } from '@coasys/connect';
 
 import { APP } from '../brand';
 import { addPort, dropPort, pokeAll } from '../engine';
-import { mountHosting } from '../hostSurface';
+import { closeHosting, mountHosting } from '../hostSurface';
 import { SPACES } from '../node/description';
 import { UNKNOWN, unknown } from '../node/caller';
 import type { Rpc } from '../node/rpc';
@@ -147,6 +147,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   };
   /** Forgotten here first, whatever the node says. `false`: it did not answer, so it does not know yet. */
   const leave = async (): Promise<boolean> => {
+    closeHosting();
     kept.forget();
     const [old, by] = [spaces, session];
     spaces = session = undefined;
@@ -162,6 +163,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   };
   /** The same node with another key, after it started again: nobody has to leave the level they are in. */
   const again = () => {
+    closeHosting();
     spaces?.close();
     node?.close();
     if (node) dropPort(sourceOf(node.rpc.url, NODE));
@@ -204,7 +206,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       if (!back) addPort(itself, node);
       node.onRights = () => (show(), now.rights());
     }
-    if (node) void mountHosting(document.body, node.rpc);
+    if (node) void mountHosting(document.body, node.rpc, { url: node.rpc.url, carried: Boolean(host), onLeave: () => { void leave(); } });
     ready = true;
     spaces = now;
     if (node) node.rpc.asked = (type, params, answer) => { if (type === JOIN || (type === MAKE.space && params.name !== PASSING)) making.asked(type === JOIN ? 'join' : 'make', params, answer); };

@@ -164,6 +164,7 @@ class El {
     const event = {
       type: init.type,
       key: init.key,
+      detail: init.detail ?? null,
       shiftKey: Boolean(init.shiftKey),
       target: this,
       bubbles: true,

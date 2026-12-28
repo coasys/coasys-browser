@@ -380,7 +380,7 @@ await new Promise((done) => setTimeout(done, 40));
 ok('free access sends the value the switch reports', accessState.freeCalls?.at(-1)?.enabled === false, accessState.freeCalls);
 findTag(accessLayer, 'switch').dispatchEvent({ type: 'change', detail: true });
 await new Promise((done) => setTimeout(done, 40));
-ok('free access reads the node again', accessLayer.textContent.includes('● Online · Free access'), accessLayer.textContent.slice(0, 500));
+ok('free access reads the node again', /ada@example\.com[\s\S]{0,80}Free access/.test(accessLayer.textContent) && !/ada@example\.com[\s\S]{0,40}Metered/.test(accessLayer.textContent), accessLayer.textContent.slice(accessLayer.textContent.indexOf('ada@'), accessLayer.textContent.indexOf('ada@') + 120));
 accessApp.inert = false;
 
 console.log(bad ? `\n${bad} FAILED, ${good} passed` : `\nall ${good} passed`);

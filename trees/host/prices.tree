@@ -79,7 +79,7 @@ VIEW
                 TEST ( EXPR "rate.saved != 'true'" )
                 THEN
                   we:badge ( PROP ( NAME tone, VALUE "warning" ), PROP ( NAME size, VALUE "xs" ), TEXT "default" )
-              we:button ( PROP ( NAME variant, VALUE "ghost" ), PROP ( NAME size, VALUE "sm" ), TEXT "Edit" )
+              we:button ( PROP ( NAME variant, VALUE "ghost" ), PROP ( NAME size, VALUE "sm" ), PROP ( NAME class, VALUE "held" ), PROP ( NAME data-held, VALUE "edit" ), PROP ( NAME aria-disabled, VALUE "true" ), TEXT "Edit" )
               we:button
                 PROP ( NAME variant, VALUE "ghost" )
                 PROP ( NAME size, VALUE "sm" )

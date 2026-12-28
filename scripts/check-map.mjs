@@ -138,6 +138,16 @@ for (const [name, plants, width, height] of [['some', 600, 1440, 900], ['small',
   await page.locator(`.map-near [data-id="${leaf}"]`).dblclick();
   await p.settle(800);
   ok(`${name}: a thing with nothing on it opens as it always did`, (await p.at()) === leaf && (await page.evaluate(() => document.querySelectorAll('.frame.near').length)) > 0 && (await page.locator('.map-near').isHidden()), await p.at());
+  // The first press opens the panel, and the map makes room for it: a hand is slower than that.
+  await page.keyboard.press('Escape');
+  await p.settle(700);
+  await page.keyboard.press('Escape');
+  await p.settle(700);
+  await wheel(bed, async () => (await p.at()) === bed);
+  const q1 = await page.evaluate((id) => { const r = document.querySelector(`.map-near [data-id="${id}"]`)?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height / 2]; }, leaf);
+  if (q1) { await page.mouse.click(...q1); await page.waitForTimeout(220); await page.mouse.down({ clickCount: 2 }); await page.mouse.up({ clickCount: 2 }); }
+  await p.settle(800);
+  ok(`${name}: and by a slow double press too`, (await p.at()) === leaf, [q1, await p.at()]);
   for (const to of [bed, g, L]) { await page.keyboard.press('Escape'); await p.settle(700); ok(`${name}: Esc is back at ${to.split('|')[1]}`, (await p.at()) === to, await p.at()); }
 
   // ---- what the colours say ----

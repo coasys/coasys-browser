@@ -285,6 +285,8 @@ export class Plane {
     host.addEventListener('dblclick', this.onDouble, true);
     host.addEventListener('pointerdown', this.onPan);
     host.addEventListener('click', this.onPress);
+    window.addEventListener('click', this.onFirst, true);
+    window.addEventListener('dblclick', this.onSecond, true);
     window.addEventListener('keydown', this.onKey);
   }
 
@@ -300,6 +302,8 @@ export class Plane {
     this.host.removeEventListener('dblclick', this.onDouble, true);
     this.host.removeEventListener('pointerdown', this.onPan);
     this.host.removeEventListener('click', this.onPress);
+    window.removeEventListener('click', this.onFirst, true);
+    window.removeEventListener('dblclick', this.onSecond, true);
     window.removeEventListener('keydown', this.onKey);
     for (const f of this.frames.values()) this.drop(f);
     this.el.remove();
@@ -1693,6 +1697,29 @@ export class Plane {
   /** What the host drew into a circle to be used: an editor, the actions on the rim. */
   // By the way the press came: what was pressed may be gone from its box by now, and then it says no longer where it was.
   private inHands = (e: Event): boolean => e.composedPath().some((n) => n instanceof Element && n.matches('.edit, .over, .turn, .kids, .landed button, .tie-dot, [data-tie]'));
+
+  /**
+   * What the first press of two was on, of what the host draws. With it the panel opens, over the thing or beside it, and what is on
+   * the level makes room: so where the second lands says nothing any more.
+   */
+  private first?: { id: string; at: string };
+  private onFirst = (e: MouseEvent): void => {
+    if (e.detail > 1) {
+      // The second is not for a button of the panel that came under the pointer.
+      if (this.first && e.target instanceof Node && !this.host.contains(e.target)) e.preventDefault(), e.stopPropagation();
+      return;
+    }
+    const id = this.moving || this.panned || this.inHands(e) || !(e.target instanceof Node && this.host.contains(e.target)) ? undefined : this.drawnAt?.(e);
+    this.first = id === undefined ? undefined : { id, at: this.current };
+  };
+  private onSecond = (e: MouseEvent): void => {
+    const { first } = this;
+    this.first = undefined;
+    if (!first || first.at !== this.current) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void this.enter(first.id);
+  };
 
   private onPress = (e: MouseEvent): void => {
     if (this.moving || this.panned || this.inHands(e)) return;

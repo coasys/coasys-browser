@@ -35,6 +35,8 @@ export interface Chart {
   below: Int32Array;
   /** Each before what hangs on it. */
   order: number[];
+  /** The radius of the smallest. */
+  least: number;
 }
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -153,7 +155,9 @@ export function chart(by: Int32Array | number[], f: Field): Chart {
   if (one) (x[tops[0]!] = 0), (y[tops[0]!] = 0), (reach[tops[0]!] = R);
   else middle = { x: 0, y: down, r: put(tops, [0, down], R, -Math.PI / 2, true) };
   for (const i of order) if (below[i]) r[i] = put(kids[i]!, [x[i]!, y[i]!], reach[i]!, faces[i]!, one && i === tops[0]);
-  return { x, y, r, reach, cx: x, cy: y, kids, tops, below, order, ...(middle ? { middle } : {}) };
+  let least = Infinity;
+  for (const v of r) least = Math.min(least, v);
+  return { least, x, y, r, reach, cx: x, cy: y, kids, tops, below, order, ...(middle ? { middle } : {}) };
 }
 
 // ---- how far along a flow a thing is ----

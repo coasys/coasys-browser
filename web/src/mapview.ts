@@ -189,7 +189,6 @@ export class MapView {
     if (this.canvas.classList.contains('gone')) this.canvas.classList.remove('gone');
     this.level = it;
     const m = it.map;
-    this.cover(here && this.plane.seen(it.path).k > 0.8);
     // Before anything is written: what is asked for after that makes the page work out all of it again.
     if (!this.plane.moving) this.covers = [...document.querySelectorAll('.rail, .map-legend, .dock, .west, .tray .kinds, .sift')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0);
     const n = m.things.length;
@@ -209,6 +208,8 @@ export class MapView {
     const [ix, iy] = edge ? [at.x + edge[0] * S, at.y + edge[1] * S] : [0, 0];
     const deep = into >= 0 ? longer!.slice(0, it.path.length + 1) : undefined;
     const inner = deep && ke > 0 ? this.world.map(deep.at(-1)!) : undefined;
+    // From one map into another the card the plane has for a thing is not in the picture either.
+    this.cover((here && at.k > 0.8 && ke === 0) || Boolean(deep && this.world.map(deep.at(-1)!)));
     const away = 1 + 1.3 * ke;
     for (let i = 0; i < n; i++) {
       (sx[i] = at.x + m.x[i]! * S), (sy[i] = at.y + m.y[i]! * S), (sr[i] = m.r[i]! * S);

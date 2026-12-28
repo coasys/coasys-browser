@@ -1549,6 +1549,15 @@ export class Plane {
     if (!pinch && !this.wheel.on && this.usesWheel(e)) return;
     e.preventDefault();
     e.stopPropagation();
+    // On the way through the edge of a thing the wheel is not heard, nor the rest of the turn that brought one there: else the same turn
+    // would go on in the next one.
+    const now = performance.now();
+    if (this.crossing) {
+      const quiet = now - this.crossing.last;
+      this.crossing.last = now;
+      if (this.moving || (quiet < 160 && now < this.crossing.until)) return;
+      this.crossing = undefined;
+    }
     const unit = e.deltaMode === 1 ? 16 : 1;
     const box = this.host.getBoundingClientRect();
     this.wheel.x = e.clientX - box.left;
@@ -1593,8 +1602,22 @@ export class Plane {
       const by = Math.min(1, Math.max(0, (k0 - k) / Math.max(1e-9, k0 - rest)));
       this.cam = { x: this.cam.x + (whole.x - this.cam.x) * by, y: this.cam.y + (whole.y - this.cam.y) * by, k };
     }
+    if (this.world.extent?.(this.current)) this.cross(k > k0, rest);
   }
 
+  private crossing?: { last: number; until: number };
+  /** On a map one goes into what fills the window at once, and does not have to stop the wheel for it; and out of what gets small. */
+  private cross(nearer: boolean, rest: number): void {
+    const into = nearer ? this.world.crosses?.(this.current, this.cam.x / this.d, this.cam.y / this.d, this.d * this.cam.k) : undefined;
+    const out = !nearer && this.path.length > 1 && this.cam.k < rest * 0.72;
+    if (!into && !out) return;
+    clearTimeout(this.wheel.idle);
+    this.wheel.on = false;
+    this.wheel.dk = 1;
+    const now = performance.now();
+    this.crossing = { last: now, until: now + 1600 };
+    void this.go(into ? [...this.path, into] : this.path.slice(0, -1));
+  }
   /** So near one may go: on a map until a single point of it fills the window. */
   private most = (): number => Math.max(14, this.world.extent?.(this.current)?.near ?? 0);
   /** So many times nearer to the middle of the window. */

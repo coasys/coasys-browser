@@ -197,6 +197,7 @@ export class Levels {
     for (const s of [...setting.sources, ...(setting.node ? [setting.node] : []), ...(setting.beneath ?? [])]) port.watch(s, this.changed);
   }
   private changed = (): void => {
+    this.version++;
     this.cache.clear();
     this.trees.clear();
     this.said.clear();
@@ -266,6 +267,7 @@ export class Levels {
   setField(f: Field): boolean {
     if (Math.abs(f.px - this.field.px) < 1 && Math.abs(f.w - this.field.w) < 0.002) return false;
     this.field = f;
+    this.version++;
     this.cache.clear();
     this.trees.clear();
     return true;
@@ -1020,8 +1022,21 @@ export class Levels {
     this.links(level);
     return this.drawn.get(level)?.map;
   }
+  /** Counts whenever something may be another than before. */
+  private version = 0;
+  private maps = new Map<string, { version: number; field: Field; from?: Drawing; map?: Drawing }>();
+  /** One comes and goes, and nothing has changed: then all of it is not read again. */
+  private once(key: string, make: () => Drawing | undefined, from?: Drawing): Drawing | undefined {
+    const had = this.maps.get(key);
+    if (had?.map && had.version === this.version && had.field === this.field && had.from === from) return had.map;
+    const map = make();
+    if (this.maps.size > 24) this.maps.clear();
+    this.maps.set(key, { version: this.version, field: this.field, ...(from ? { from } : {}), ...(map ? { map } : {}) });
+    return map;
+  }
   /** Everything there is of the kind and of what hangs on it, asked for in pages, with its place. */
-  private mapped(source: string, address: string): Drawing | undefined {
+  private mapped = (source: string, address: string): Drawing | undefined => this.once(`${source}|${address}`, () => this.readMap(source, address));
+  private readMap(source: string, address: string): Drawing | undefined {
     const kind = this.about(source, address)!.each!;
     const rels = this.hangsOn(source, kind);
     const rows: { t: Tree; kind: string; at: string; up?: string }[] = [];
@@ -1106,6 +1121,9 @@ export class Levels {
     const all = of === undefined ? undefined : this.map(of);
     const top = all?.at.get(id);
     if (!all || top === undefined || !all.below[top]) return undefined;
+    return this.once(id, () => this.part(id, of!, all, top), all);
+  }
+  private part(id: string, of: string, all: Drawing, top: number): Drawing {
     const mine = [top];
     for (let k = 0; k < mine.length; k++) mine.push(...all.kids[mine[k]!]!);
     // In the order they were made, but for the one that is in the middle.
@@ -1131,7 +1149,7 @@ export class Levels {
         else doors.set(key, { id: all.things[out]!.id, name: all.things[out]!.name, word, from: x === undefined, by: [who], angle: Math.atan2(all.y[out]! - all.y[top]!, all.x[out]! - all.x[top]!) });
       }
     }
-    return { ...lay, things, by, sums, flows: all.flows, named, at: new Map(things.map((x, i) => [x.id, i])), name: things[0]!.name, loose: 0, inside: { of: of!, doors: [...doors.values()].sort((a, b) => b.by.length - a.by.length || a.angle - b.angle) } };
+    return { ...lay, things, by, sums, flows: all.flows, named, at: new Map(things.map((x, i) => [x.id, i])), name: things[0]!.name, loose: 0, inside: { of, doors: [...doors.values()].sort((a, b) => b.by.length - a.by.length || a.angle - b.angle) } };
   }
   /**
    * Where a thing stands on a level that is a map, and how big the level inside it is there. In one with something on it that is a map
@@ -1162,16 +1180,18 @@ export class Levels {
     if (!m) return undefined;
     const most = (this.field.h * this.field.px) / 2;
     // The innermost: that is what one looks at. Where one is already is not a way in.
-    const i = [...m.order].reverse().find((k) => { if (m.inside && k === m.tops[0]) return false; const [cx, cy, R] = this.edgeOf(m, k); return R * span > most * 0.8 && Math.hypot(cx - x, cy - y) * span < R * span - most * (m.below[k] ? 0.4 : 0.2); });
-    return i === undefined ? undefined : m.things[i]!.id;
+    for (let q = m.order.length - 1; q >= 0; q--) {
+      const k = m.order[q]!;
+      if ((m.below[k] ? m.reach[k]! * 1.5 : m.r[k]! * 1.25) * span < most * 0.8 || (m.inside && k === m.tops[0])) continue;
+      const [cx, cy, R] = this.edgeOf(m, k);
+      if (R * span > most * 0.8 && Math.hypot(cx - x, cy - y) * span < R * span - most * (m.below[k] ? 0.4 : 0.2)) return m.things[k]!.id;
+    }
+    return undefined;
   }
   /** What a map takes of a level, from its middle, and how near one may go. */
   extent(level: string): { w: number; h: number; near: number } | undefined {
     const m = this.map(level);
-    if (!m) return undefined;
-    let small = Infinity;
-    for (const r of m.r) small = Math.min(small, r);
-    return { w: this.field.w, h: this.field.h, near: (this.field.h / 2 / small) * 1.3 };
+    return m && { w: this.field.w, h: this.field.h, near: (this.field.h / 2 / m.least) * 1.3 };
   }
   /** Which things of a map do not fit what somebody filters by. */
   private sifted?: { sift: Sift; map: Drawing; out: Uint8Array };
@@ -1468,6 +1488,7 @@ export class Levels {
   }
   forget(id: string): void {
     for (const k of [...this.sent.keys()]) if (k.startsWith(`${id}/!`) && this.sent.get(k)!.refused) this.sent.delete(k);
+    this.version++;
     this.cache.clear();
     this.told();
   }
@@ -2039,6 +2060,7 @@ export class Levels {
     const { source, address } = split(id);
     this.keep(source, address, (m) => { delete m.stood; if (all) delete m.pins; });
     this.stood.delete(id);
+    this.version++;
     this.cache.clear();
     this.trees.clear();
     this.told();

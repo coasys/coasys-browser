@@ -496,3 +496,24 @@ test('in it a place somebody chose stays, whatever is opened; and who says how m
   said.arrived(['home', 's|', L]);
   assert.equal(said.ways(L), undefined);
 });
+test('as a map: all of it at once, what hangs on a thing is a map of its own, and what comes is on it', () => {
+  const { all, act, space } = levels(gardens(3));
+  const L = 's|Garden';
+  all.arrived(['home', 's|', L]);
+  assert.equal(all.map(L), undefined);
+  act('Garden', 'arrange', { MODE: 'map' });
+  const m = all.map(L)!;
+  assert.deepEqual([m.things.length, m.tops.length, m.below[m.at.get('s|g1')!]], [3 + 1 + 30 + 3, 3, 34]);
+  assert.equal(all.map(L), m, 'it is not read twice');
+  // Into a garden: all that hangs on it, with the garden in the middle. A plant has nothing on it: that is no map.
+  all.arrived(['home', 's|', L, 's|g1']);
+  const g = all.map('s|g1')!;
+  assert.deepEqual([g.things.length, g.things[0]!.id, g.inside!.of, g.x[0], g.y[0]], [35, 's|g1', L, 0, 0]);
+  assert.equal(all.map('s|g0'), undefined);
+  // Somebody makes one more.
+  const made = act('Garden', 'create', { title: 'New', lies_in: 'g1' });
+  assert.notEqual(made[0], 'REFUSAL', JSON.stringify(made));
+  assert.equal(all.map('s|g1')!.things.length, 36, 'it is there at once');
+  assert.equal(all.map(L)!.things.length, 38);
+  assert.ok(space);
+});

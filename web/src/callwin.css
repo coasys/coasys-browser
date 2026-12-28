@@ -25,7 +25,7 @@
 .call figure { position: relative; margin: 0; min-width: 0; min-height: 0; display: flex; }
 .call .tiles:is([data-way='flow'], [data-way='fill']) > figure { container-type: size; }
 .call .tiles > figure > .pic { width: min(100%, calc(100cqh * 16 / 9)); aspect-ratio: 16 / 9; }
-.call figure > .pic { position: relative; margin: auto; overflow: hidden; border-radius: var(--call-round); background: radial-gradient(circle at 50% 45%, oklch(0.55 0.13 var(--who, 200) / 0.5), transparent 70%), var(--we-role-surface-sunken); }
+:where(.call, .call-people) figure > .pic { position: relative; margin: auto; overflow: hidden; border-radius: var(--call-round); background: radial-gradient(circle at 50% 45%, oklch(0.55 0.13 var(--who, 200) / 0.5), transparent 70%), var(--we-role-surface-sunken); }
 .call .tiles[data-band='side'] > [data-front] { grid-column: 1; grid-row: 1 / -1; }
 .call .tiles[data-band='under'] > [data-front] { grid-row: 1; grid-column: 1 / -1; }
 .call .tiles[data-scroll][data-band='side'] > [data-front] { position: sticky; top: 0; height: var(--seen); }
@@ -33,34 +33,34 @@
 .call .tiles > [data-away] { display: none; }
 .call .tiles > [data-front] > .pic { box-shadow: 0 0 0 1px var(--we-role-accent), 0 0 18px color-mix(in oklab, var(--we-role-accent) 45%, transparent); }
 /* Who speaks. We's window does not say it: ours did, and goes on doing so. */
-.call figure[data-speaks] > .pic { box-shadow: inset 0 0 0 3px var(--we-role-sun); }
-.call figure[data-speaks] > .pic::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--we-role-sun); pointer-events: none; }
-.call video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-.call figure:not([data-seen]) video { opacity: 0; }
-.call figure[data-screen] video { object-fit: contain; }
-.call figure[data-own]:not([data-screen]) video { transform: scaleX(-1); }
-.call figure[data-seen] .middle { display: none; }
-.call .middle { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
-.call .face { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: 17px; font-weight: 700; color: #fff; background: oklch(0.45 0.12 var(--who, 200)) center / cover; }
-.call .wait { font-size: 12px; color: var(--dim); }
+:is(.call, .call-people) figure[data-speaks] > .pic { box-shadow: inset 0 0 0 3px var(--we-role-sun); }
+:is(.call, .call-people) figure[data-speaks] > .pic::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--we-role-sun); pointer-events: none; }
+:is(.call, .call-people) video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+:is(.call, .call-people) figure:not([data-seen]) video { opacity: 0; }
+:is(.call, .call-people) figure[data-screen] video { object-fit: contain; }
+:is(.call, .call-people) figure[data-own]:not([data-screen]) video { transform: scaleX(-1); }
+:is(.call, .call-people) figure[data-seen] .middle { display: none; }
+:is(.call, .call-people) .middle { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+:is(.call, .call-people) .face { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: 17px; font-weight: 700; color: #fff; background: oklch(0.45 0.12 var(--who, 200)) center / cover; }
+:is(.call, .call-people) .wait { font-size: 12px; color: var(--dim); }
 /* Alone, and with no picture: why it is so quiet. */
 .call .tiles:not([data-way='row'])[data-alone] > figure:not([data-seen]) .middle::after { content: 'Only you’re here.'; position: absolute; bottom: 14px; font-size: 12px; color: var(--dim); }
-.call .front { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; border-radius: inherit; }
-.call .front:focus-visible { outline-offset: -4px; }
-.call .chips { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 48px); display: flex; gap: 4px; align-items: center; pointer-events: none; }
-.call figcaption, .call .badges > span { display: flex; align-items: center; gap: 4px; min-width: 0; height: 20px; padding: 0 5px; border-radius: 99px; font-size: 12px; font-weight: 600; line-height: 20px; background: var(--we-role-surface-raised); color: var(--we-role-text); }
-.call figcaption > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
-.call .badges { display: flex; gap: 4px; }
-.call .badges > span { color: var(--dim); }
-.call .badges > .screen { background: var(--we-role-accent); color: var(--we-role-on-accent, var(--we-role-ground)); }
-.call .mini { width: 16px; height: 16px; flex: none; margin-left: -2px; display: grid; place-items: center; border-radius: 50%; font: 700 9px/1 inherit; color: #fff; background: oklch(0.45 0.12 var(--who, 200)) center / cover; }
-.call .mini[data-letter]::before { content: attr(data-letter); font-size: 9px; font-style: normal; font-weight: 700; }
-.call :is(.big, .again) { position: absolute; right: 8px; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--we-role-surface-raised); color: var(--we-role-text); cursor: pointer; opacity: 0.35; }
-.call .big { top: 8px; opacity: 0; }
-.call .again { bottom: 8px; }
-.call figure:is(:hover, :focus-within, [data-screen]) .big, .call figure:is(:hover, :focus-within, [data-waits]) .again { opacity: 1; }
-.call .pic:fullscreen { width: 100%; border-radius: 0; background: #000; }
-.call .pic:fullscreen video { object-fit: contain; }
+:is(.call, .call-people) .front { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; border-radius: inherit; }
+:is(.call, .call-people) .front:focus-visible { outline-offset: -4px; }
+:is(.call, .call-people) .chips { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 48px); display: flex; gap: 4px; align-items: center; pointer-events: none; }
+:is(.call, .call-people) figcaption, :is(.call, .call-people) .badges > span { display: flex; align-items: center; gap: 4px; min-width: 0; height: 20px; padding: 0 5px; border-radius: 99px; font-size: 12px; font-weight: 600; line-height: 20px; background: var(--we-role-surface-raised); color: var(--we-role-text); }
+:is(.call, .call-people) figcaption > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+:is(.call, .call-people) .badges { display: flex; gap: 4px; }
+:is(.call, .call-people) .badges > span { color: var(--dim); }
+:is(.call, .call-people) .badges > .screen { background: var(--we-role-accent); color: var(--we-role-on-accent, var(--we-role-ground)); }
+:is(.call, .call-people) .mini { width: 16px; height: 16px; flex: none; margin-left: -2px; display: grid; place-items: center; border-radius: 50%; font: 700 9px/1 inherit; color: #fff; background: oklch(0.45 0.12 var(--who, 200)) center / cover; }
+:is(.call, .call-people) .mini[data-letter]::before { content: attr(data-letter); font-size: 9px; font-style: normal; font-weight: 700; }
+:is(.call, .call-people) :is(.big, .again) { position: absolute; right: 8px; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--we-role-surface-raised); color: var(--we-role-text); cursor: pointer; opacity: 0.35; }
+:is(.call, .call-people) .big { top: 8px; opacity: 0; }
+:is(.call, .call-people) .again { bottom: 8px; }
+:is(.call, .call-people) figure:is(:hover, :focus-within, [data-screen]) .big, :is(.call, .call-people) figure:is(:hover, :focus-within, [data-waits]) .again { opacity: 1; }
+:is(.call, .call-people) .pic:fullscreen { width: 100%; border-radius: 0; background: #000; }
+:is(.call, .call-people) .pic:fullscreen video { object-fit: contain; }
 
 /* ---- the row alone ---- */
 .call[data-size='small'] { left: calc((100vw + var(--west, 0px) - var(--east, 0px)) / 2); top: calc(var(--bar) + 4px); translate: -50% 0; width: max-content; max-width: calc(100vw - var(--west, 0px) - var(--east, 0px) - 16px); }

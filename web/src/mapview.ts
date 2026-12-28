@@ -12,7 +12,9 @@ import { icon } from './icon';
 import { split, type Door, type Drawing, type Levels } from './levels';
 import { tintOf } from './look';
 import { BANDS, DONE, HELD, NONE, NOT, ROOM, WAY, YES } from './map';
+import type { Ground } from './mapcall';
 import { MapWho, thingId } from './mapwho';
+import type { Solid } from './seats';
 import { offerAt, PlaceViews, type Asks, type Mounted, type Offer } from './mapviews';
 import { el } from './panel';
 import type { Plane } from './plane';
@@ -197,6 +199,81 @@ export class MapView {
     if (i === undefined || this.al[i]! < 0.2) return;
     return { x: this.sx[i]!, y: this.sy[i]!, r: this.sr[i]! };
   }
+  /** SEAM(call): what the map says to who puts the people of a call on it; `drawn` after every picture. */
+  drawn?: () => void;
+  skips(who: (did: string) => boolean): void {
+    this.people.skips = who;
+  }
+  ground(): Ground {
+    const self = this;
+    const at = (i: number) => {
+      const card = self.near.hidden ? undefined : self.cards.get(i);
+      const r = Math.max(1, self.sr[i]!);
+      const [x, y] = [self.sx[i]!, self.sy[i]!];
+      return card ? { x, y, r: Math.max(r, 40), w: Math.max(card.offsetWidth, self.level!.map.below[i] ? r * 2 : 0), h: Math.max(card.offsetHeight, self.level!.map.below[i] ? r * 2 : 0) } : { x, y, r, w: Math.min(r, self.level!.map.below[i] ? r : 34) * 2, h: Math.min(r, self.level!.map.below[i] ? r : 34) * 2 };
+    };
+    return {
+      get on() { return self.on && Boolean(self.level) && !self.opened; },
+      get moving() { return self.plane.moving; },
+      seat: (address) => {
+        const i = self.level?.map.at.get(thingId(split(self.plane.current).source, address));
+        return i === undefined || self.al[i]! < 0.2 ? undefined : at(i);
+      },
+      whole: () => {
+        const m = self.level?.map;
+        if (!m) return undefined;
+        if (!m.middle) return at(m.tops[0]!);
+        const [p, S] = [self.plane.seen(self.level!.path), self.plane.span];
+        const r = m.middle.r * S * p.k;
+        return { x: p.x + m.middle.x * S * p.k, y: p.y + m.middle.y * S * p.k, r, w: r * 2, h: r * 2 };
+      },
+      solids: () => {
+        const m = self.level?.map;
+        const box = (q: DOMRect, heavy: number): Solid => ({ box: [q.x, q.y, q.right, q.bottom], heavy });
+        const host = self.host.getBoundingClientRect();
+        const over = [...self.covers, ...[...document.querySelectorAll('.call[data-size=small], .whohere, .map-steps button, .rim, .horizon b, .hints, .saying')].map((e) => e.getBoundingClientRect()).filter((q) => q.width)];
+        return [
+          ...over.map((q) => box(q, 8)),
+          ...(self.doors.hidden ? [] : self.boxes).map((q) => box(q, 4)),
+          ...self.named.map((q): Solid => ({ box: q, heavy: 4 })),
+          ...(self.near.hidden ? [] : [...self.cards.values()]).map((e) => { const q = e.getBoundingClientRect(); return box(new DOMRect(q.x - host.x, q.y - host.y, q.width, q.height), 3.5); }),
+          ...(m ? Array.from({ length: m.things.length }, (_, i) => i).filter((i) => self.sr[i]! > 5 && self.sr[i]! < 160 && self.al[i]! > 0.3 && self.sx[i]! > -50 && self.sx[i]! < self.w + 50 && self.sy[i]! > 0 && self.sy[i]! < self.h).slice(0, 200).map((i): Solid => { const r = Math.min(self.sr[i]!, m.below[i] ? 160 : 34); return { box: [self.sx[i]! - r, self.sy[i]! - r, self.sx[i]! + r, self.sy[i]! + r], heavy: 1.2 }; }) : []),
+        ];
+      },
+      free: () => {
+        const px = (name: string) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
+        self.edges ??= [px('--west'), px('--east'), px('--bar')];
+        const [west, east, bar] = self.edges;
+        const low = self.covers.filter((q) => q.y > self.h * 0.72 && q.width > 200).map((q) => q.y);
+        return [west + 8, bar + (self.w < 700 ? 66 : 76), self.w - east - 8, Math.min(self.h - 14, ...low) - 6];
+      },
+      looked: () => self.looked(),
+    };
+  }
+  private edges?: [number, number, number];
+  /** Where words stand in the picture that was drawn last. */
+  private named: [number, number, number, number][] = [];
+  /** What somebody looks at who sees this: what is chosen, or else what is in the middle, once they are nearer than at first. */
+  looked(): string | undefined {
+    const m = this.level?.map;
+    if (!m || !this.on || this.plane.moving) return undefined;
+    const of = (i: number) => split(m.things[i]!.id).address || undefined;
+    const chosen = this.plane.chosen === undefined ? undefined : m.at.get(this.plane.chosen);
+    const inside = (i: number) => this.al[i]! > 0.3 && this.sx[i]! > -20 && this.sx[i]! < this.w + 20 && this.sy[i]! > 60 && this.sy[i]! < this.h + 20;
+    if (chosen !== undefined && inside(chosen)) return of(chosen);
+    if (!this.plane.eye()) return undefined;
+    const free = this.ground_.free();
+    const [cx, cy] = [(free[0] + free[2]) / 2, (free[1] + free[3]) / 2];
+    let [best, least] = [-1, Math.min(this.w, this.h) * 0.3];
+    for (let i = 0; i < m.things.length; i++) {
+      if (!inside(i) || this.sr[i]! < 4) continue;
+      // The edge of a big one is nearer than its middle, and of two that are as near the bigger one is meant.
+      const d = Math.max(0, Math.hypot(this.sx[i]! - cx, this.sy[i]! - cy) - this.sr[i]! * 0.7) - Math.min(20, this.sr[i]! * 0.2);
+      if (d < least) [best, least] = [i, d];
+    }
+    return best < 0 ? undefined : of(best);
+  }
+  private ground_ = this.ground();
   private room(n: number): void {
     if (this.sx.length >= n) return;
     for (const k of ['sx', 'sy', 'sr', 'ex', 'ey', 'er'] as const) this[k] = new Float64Array(n);
@@ -236,6 +313,7 @@ export class MapView {
       this.heed();
       this.cover(false);
       this.people.follow(false); // SEAM(map-m4)
+      this.drawn?.(); // SEAM(call)
       return;
     }
     if (this.canvas.classList.contains('gone')) this.canvas.classList.remove('gone');
@@ -351,6 +429,8 @@ export class MapView {
     this.pieces(m, title, rest ? chosen : undefined, rest && whole === 1);
     ctx.globalAlpha = 1;
     this.people.follow(true); // SEAM(map-m4)
+    this.edges = undefined;
+    this.drawn?.(); // SEAM(call)
     // SEAM(map-m3)
     this.places.look({ key: m, n, moving: this.plane.moving, held: this.plane.current, frame: { w: this.w, h: this.h, top: this.head }, read: (i, s) => { const t = m.things[i]!; s.id = t.id; s.x = sx[i]!; s.y = sy[i]!; s.r = sr[i]!; s.cx = ex[i]!; s.cy = ey[i]!; s.reach = er[i]!; s.seen = al[i]!; } });
     this.heed();
@@ -674,6 +754,7 @@ export class MapView {
       ctx.textBaseline = 'top';
       lines.forEach((l, k) => this.halo(l, tx, y0 + k * line, c));
     }
+    this.named = taken.slice(this.covers.length);
   }
 
   // ---- what the colours say ----

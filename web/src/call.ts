@@ -72,6 +72,8 @@ export class Calls {
   private ice = new Connection(() => (this.in?.how !== 'mesh' ? undefined : this.joining || !(this.in.session || this.in.note) ? 'wait' : this.again()));
   private win: CallWindow;
   readonly el: HTMLElement;
+  /** Who is in it, for whoever shows them elsewhere. */
+  get tiles() { return this.win.tiles; }
   /** Those there was a line to: when it is gone it is being made again. */
   private had = new Set<string>();
   /** How much room the call takes: a row at the edge, a window, or the whole stage. */

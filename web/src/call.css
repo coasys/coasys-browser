@@ -43,6 +43,23 @@
 .cap .judge .yes { background: var(--we-role-text); color: var(--we-role-ground); }
 .frame[data-size='low'] > .cap .m > .judge { display: flex; }
 .emptycall { position: fixed; left: 50%; top: 46%; translate: -50% -50%; z-index: 19; max-width: 380px; text-align: center; color: var(--dim); font-size: 15px; line-height: 1.5; pointer-events: none; }
+/* A suggestion has its two buttons whatever its size: what has no room goes first. */
+.frame[data-suggested] > .cap > .t:has(+ .body) { -webkit-line-clamp: 1; }
+.frame[data-suggested] > .cap > .body { -webkit-line-clamp: 1; flex: none; }
+.frame[data-suggested][data-size='low'] > .cap > .t, .frame[data-suggested][data-size='bare'] > .cap > .t { -webkit-line-clamp: 1; }
+.frame[data-suggested][data-size='bare'] > .cap { padding: 5px 9px; justify-content: space-between; }
+.frame[data-suggested][data-size='bare'] > .cap > .k { display: none; }
+.cap .maybe { display: none; font-size: 10px; color: var(--dim); }
+.frame[data-suggested][data-size='bare'] > .cap .maybe { display: inline; }
+.frame[data-suggested][data-size='bare'] .judge button { padding: 0 6px; height: 22px; font-size: 11px; }
+.frame[data-suggested][data-size='bare'] .judge { gap: 3px; }
+.frame[data-suggested][data-size='bare'] > .cap > .m { gap: 5px; }
+.frame[data-suggested][data-size='low'] > .cap { padding: 5px 11px 6px; }
+.frame[data-suggested][data-size='low'] > .cap > .t { margin-top: 1px; }
+.frame[data-suggested][data-size='low'] > .cap > .m { padding-top: 0; }
+.frame[data-suggested][data-size='low'] .judge button { height: 22px; }
+.frame[data-suggested][data-size='bare'] > .cap > .m { display: flex; margin: 0; }
+.frame[data-suggested]:is([data-size='low'], [data-size='bare']) > .cap .m > .in { display: none; }
 .emptycall b { display: block; color: var(--we-role-text); font-size: 18px; margin-bottom: 4px; }
 .call[data-size='small'] [data-found] > :not(:first-child) { display: none !important; }
 .call figure .big { position: absolute; right: 6px; top: 6px; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 9px; background: color-mix(in oklab, var(--surface) 82%, transparent); color: var(--we-role-text); cursor: pointer; opacity: 0; }

@@ -129,16 +129,19 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     $('.ways').hidden = Boolean(spaces || session || host);
     $('.asks').hidden = Boolean(spaces || session || host);
   };
-  /** One thing at a time, and what went wrong in words. */
+  /** One thing at a time, and what went wrong in words. Who leaves does not wait for what is on its way: the last that began has the say. */
+  let turn = 0;
   const run = async (doing: string, work: () => Promise<string>) => {
+    const mine = ++turn;
+    const tell = (text: string) => mine === turn && say(text);
     box.toggleAttribute('data-busy', true);
     say(doing);
     try {
-      say(await work());
+      tell(await work());
     } catch (e) {
-      say(e instanceof Error ? e.message : String(e));
+      tell(e instanceof Error ? e.message : String(e));
     }
-    box.toggleAttribute('data-busy', false);
+    if (mine === turn) box.toggleAttribute('data-busy', false);
     show();
   };
   /** Forgotten here first, whatever the node says. `false`: it did not answer, so it does not know yet. */
@@ -163,7 +166,9 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     if (node) dropPort(sourceOf(node.rpc.url, NODE));
     spaces = node = undefined;
   };
-  const join = async (url: string, token: string) => {
+  /** `wanted`: somebody can leave while it is on its way. Then what comes is closed, and nothing of the page is touched. */
+  const join = async (url: string, token: string, wanted = () => true) => {
+    const over = () => new Error('Disconnected');
     const back = Boolean(host) && spaces?.url === url;
     if (!back && spaces) await leave();
     let listed = () => {};
@@ -173,6 +178,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     const q = new URLSearchParams(location.search);
     const itself = sourceOf(url, NODE);
     const beside = await NodeSource.open(url, token, () => pokeAll(itself), { all: q.get('node') === 'all', closed: q.has('closed'), load: host?.load, chooser: host?.chooser }).catch((e) => (console.warn('node', e), undefined));
+    if (!wanted()) throw (beside?.close(), over());
     // The new one is there before the old one goes: its page stays while this is on its way.
     if (back) {
       again();
@@ -190,6 +196,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       if (back && node) dropPort(itself), (node = undefined);
       throw e;
     });
+    if (!wanted()) throw (now.close(), beside?.close(), over());
     node = beside;
     now.agents = beside?.agents;
     if (node) {
@@ -235,12 +242,14 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     kept.save(from);
     mine.take(from);
     show();
-    const slow = setTimeout(() => say(`${new URL(from.url).host} does not answer. This page connects as soon as it does.`), SLOW);
-    const there = await mine.reached().finally(() => clearTimeout(slow));
-    while (there && session === mine && !spaces) {
-      await run('Connecting…', () => join(mine.baseUrl, mine.token));
-      // Somebody left while it was on its way.
-      if (session !== mine) return void (await leave());
+    const reached = () => {
+      const slow = setTimeout(() => session === mine && say(`${new URL(from.url).host} does not answer. This page connects as soon as it does.`), SLOW);
+      return mine.reached().finally(() => clearTimeout(slow));
+    };
+    // Asked before each try: the session may have ended since the last one, and only this says so.
+    while ((await reached()) && session === mine && !spaces) {
+      await run('Connecting…', () => join(mine.baseUrl, mine.token, () => session === mine));
+      if (session !== mine) return;
       if (!spaces) await new Promise((ok) => setTimeout(ok, SLOW));
     }
   };
@@ -355,7 +364,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       setTimeout(() => (dialog.showModal(), button('no').focus()));
     } else if (own) void resume(own);
     // A new tab, beside one that is connected.
-    else void kept.ask().then((from) => from && !session && !spaces && !box.hasAttribute('data-busy') && resume(from));
+    else void kept.ask().then((from) => { if (from && !session && !spaces && !box.hasAttribute('data-busy')) void resume(from); });
   }
   return box;
 }

@@ -458,7 +458,7 @@ Separate people, two executors and a link server that carries signals between th
 The door, with AD4M's own test identity store and key holder, on this machine only (see the head of `identity-world.mjs`):
 
     AD4M_TOOLS=… AD4M_SITE=… AD4M_WORLD=/empty/folder node scripts/check-door.mjs
-    AD4M_TOOLS=… AD4M_SITE=… AD4M_WORLD=/empty/folder node scripts/check-stay.mjs   # a reload, a new tab, a node that is away, log out
+    AD4M_TOOLS=… AD4M_SITE=… AD4M_WORLD=/empty/folder node scripts/check-stay.mjs   # a reload, a new tab, a node that is away, log out, a session that ended
 
 `PORT` serves and checks the page elsewhere than on 4177.
 

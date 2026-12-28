@@ -47,6 +47,8 @@ export class Staying extends Ad4mConnect {
         await client.agent.currentSession();
         return client === this.ad4mClient;
       } catch (e) {
+        // A token that is no good: the node closes the line (1008), the client makes a 401 of it, and the library has ended the session by now.
+        if (client !== this.ad4mClient) return false;
         // It was read, and is not for this session to ask.
         if ([403, 404].includes((e as { status?: number }).status ?? 0)) return client === this.ad4mClient;
         // A node that starts is there before it can answer.

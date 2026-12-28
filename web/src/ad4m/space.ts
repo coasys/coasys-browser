@@ -18,7 +18,7 @@ import { type Change, type PageSource, part, type Tree } from '../tree';
 import { before, both, type Query, queryOf } from './ask';
 import { UNREAD } from '../node/caller';
 import { refused, type Writer } from '../node/source';
-import { copies, type Flow, groupOf, insideOf, intoOf, isReference, kindOf, Offers, readInto, runTree, SELF, type Shape, type Tie, valuesFor } from '../shapes';
+import { copies, type Flow, groupOf, insideOf, intoOf, isReference, kindOf, Offers, readInto, type Run, runTree, SELF, type Shape, type Tie, valuesFor } from '../shapes';
 import { fileOf, type Json, MARK, MARK_FIELD, MARK_SHAPE, marksOf, NOTE, noteOf, noteTarget, shapeJson, TUNED, VIEW, VIEW_FIELD, VIEW_SHAPE, viewsOf } from './kinds';
 import { bundleDna, flowMore } from './dna';
 import { sameName } from './people';
@@ -667,8 +667,13 @@ export class Ad4mSpace implements PageSource {
   }
   private readRuns(): void {
     this.ask('runs', async () => {
+      const had = this.runs.of;
       this.runs = await runsOf(this.reader, this.handle, this.flows, [...this.groups!.values()].map((g) => g.shape));
-      for (const id of this.runs.of.keys()) this.log.push({ address: id });
+      const now = this.runs.of;
+      // Told of those that are another now, and of the lists they are in: these say it too.
+      const moved = [...new Set([...had.keys(), ...now.keys()])].filter((id) => JSON.stringify(had.get(id)) !== JSON.stringify(now.get(id)));
+      for (const id of moved) this.log.push({ address: id });
+      if (moved.length) for (const name of new Set(this.flows.flatMap((f) => f.of))) this.log.push({ address: name });
     });
   }
   /** What this session may do is another now: what was refused may be tried again. */
@@ -1251,7 +1256,14 @@ export class Ad4mSpace implements PageSource {
     if (!held?.tree) return;
     held.told = false;
     held.at = Date.now();
-    tree[3].push(held.tree);
+    const runs = this.standing(id, String(part(held.tree, 'OF')?.[1]));
+    tree[3].push(runs.length ? ['RECORD', id, false, [...held.tree[3], ...runs.map(runTree)]] : held.tree);
+  }
+  /** Where a thing is in each of the flows of its kind. One that nobody has moved yet is where the flow begins. */
+  private standing(id: string, kind: string): Run[] {
+    const mine = this.flows.filter((f) => f.of.includes(kind) && f.states.length);
+    const runs = mine.length ? (this.runs.of.get(id) ?? []) : [];
+    return mine.map((f) => runs.find((r) => r.flow === f.name) ?? { flow: f.name, state: f.states[0]!.name });
   }
 
   private record(id: string): Tree | null {
@@ -1583,8 +1595,10 @@ export class Ad4mSpace implements PageSource {
     if (this.groups && this.flows.length && links.some((l) => l.predicate.startsWith('ad4m://flow/') || l.predicate === 'ad4m://acceptedBy')) {
       this.readRuns();
       // Of a step somebody took elsewhere this node works out the state a moment after it heard of it.
+      // Most often that is a few tenths of a second: so it is looked at soon, and once more in the end.
       clearTimeout(this.later);
-      this.later = setTimeout(() => this.readRuns(), 3500);
+      const look = ([wait, ...more]: number[]): void => { this.later = setTimeout(() => { this.readRuns(); if (more.length) look(more); }, wait); };
+      look([350, 900, 2300]);
     }
     if (this.canvas) {
       const mine = new Set(this.canvas.shape.properties.map((p) => p.path));

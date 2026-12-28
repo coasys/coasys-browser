@@ -6,8 +6,8 @@
  *
  * The two shapes come into a space with the first thing that needs them.
  */
-import { TITLES } from '../names';
 import { grown, MOST, type ShapeChange, type Version } from '../dna';
+import { TITLES } from '../names';
 import type { Shape } from '../shapes';
 import type { Reader, Row } from './reader';
 

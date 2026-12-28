@@ -24,3 +24,12 @@ declare module '@we/block-solid/styles';
 declare module '@we/tokens/css/fonts';
 declare module '@we-src/vad' { export const VAD: Record<string, number>; export const LEVEL_EVERY_FRAMES: number }
 declare module '@we-src/worklet' { export const WORKLET_NAME: string }
+/** The icons of one weight, by name: what stands inside of each drawing. Made by `web/vite.config.ts`. */
+declare module 'virtual:icons/*' {
+  const icons: Record<string, string>;
+  export default icons;
+}
+/** The package of the elements gives no types for its functions. */
+declare module '@we/primitives' {
+  export function setIconResolver(resolver: (name: string, weight: string) => string | Promise<string>): void;
+}

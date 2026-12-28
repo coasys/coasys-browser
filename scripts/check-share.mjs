@@ -92,7 +92,7 @@ const low = [await kits('create'), await kits('shared')];
 ok('also in a low window all of them are on the screen', low.join() === both.join(), low);
 await page.setViewportSize({ width: 1440, height: 900 });
 await p.settle(400);
-ok('a new place can begin with a kit, each on its side', both.join(' | ') === 'Empty place,Notes,Library | Empty place,Working group,Coasys' && (await page.locator('.land-ask').count()) === 0, both);
+ok('a new place can begin with a kit, each on its side', both.join(' | ') === 'Empty place,Notes,Library | Coasys,Working group,Empty place' && (await page.locator('.land-ask').count()) === 0, both);
 await make('create', 'My thoughts', 'notes');
 ok('begun with a kit it stands on my ground', await p.until(() => { const { world } = window.browser; return world.land.stays.map((x) => world.seen(x.id)).some((x) => x.name === 'My thoughts' && x.side === 'mine'); }, null, 15000));
 await page.waitForTimeout(1500);

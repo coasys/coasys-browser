@@ -131,6 +131,8 @@
 .land-question .end .why { flex: 1 1 180px; font-size: 13px; color: var(--dim); }
 
 [data-home] .hints { left: 50%; translate: -50% 0; max-width: none; }
+/* Between the node and the way to connect there is no room for them. */
+@media (max-width: 1000px) { [data-home] .hints { display: none; } }
 
 @media (min-width: 2000px) { :root { --bar: 72px; } .bar > * { zoom: 1.2; } }
 @media (max-width: 699px) {

@@ -10,8 +10,10 @@
  */
 import { icon } from './icon';
 import { split, type Door, type Drawing, type Levels } from './levels';
-import { tintOf } from './look';
+import { TINTS, tintOf } from './look';
 import { BANDS, DONE, HELD, NONE, NOT, ROOM, WAY, YES } from './map';
+import { agreed, cssOf, ringOf, sumUp } from './stand';
+import { Strip } from './strip';
 import { MapWho, thingId } from './mapwho';
 import { offerAt, PlaceViews, type Asks, type Mounted, type Offer } from './mapviews';
 import { el } from './panel';
@@ -29,14 +31,17 @@ const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const soft = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
-/** The ring of what hangs below begins with what is done. */
+/** The ring of what hangs below begins with what is done, and goes on with the words of a field, in their order. */
 const ROUND = [DONE, WAY, YES, HELD, NOT, NONE];
+const round = (m: Drawing): number[] => [...ROUND, ...m.marks.keys()].filter((b, k) => k < ROUND.length || b >= ROUND.length);
 /** The bar, and what may lie under it at the upper edge. */
 const TOP = 64;
 const HEAD = '.sift, .whohere, .map-legend, .hello, .saybar';
 /** So many ways out are named at the edge. */
 const DOORS = 6;
-interface Colours { bands: string[]; /** On the way, from the beginning to the end. */ ramp: string[]; tints: Map<string, string>; text: string; dim: string; line: string; ground: string; flow: string; font: string }
+/** From here on a mark is a word of a field, and not of a flow. */
+const B0 = BANDS.length;
+interface Colours { bands: string[]; /** On the way, from the beginning to the end. */ ramp: string[]; tints: Map<string, string>; /** Of the words of a field that name a colour. */ says: Map<string, string>; text: string; dim: string; line: string; ground: string; flow: string; font: string }
 
 export class MapView {
   private canvas = document.createElement('canvas');
@@ -86,7 +91,7 @@ export class MapView {
     this.canvas.className = 'map';
     this.canvas.setAttribute('aria-hidden', 'true');
     host.prepend(this.canvas);
-    host.append(this.near, this.doors, this.key_, this.tip, this.told);
+    host.append(this.near, this.doors, this.key_, this.strip.el, this.tip, this.told);
     // SEAM(map-m1): the tilt of the ground, kept while the map is open.
     this.tilt = new Tilt(host, plane, world, () => this.soon());
     plane.tipped = this.tilt;
@@ -123,6 +128,8 @@ export class MapView {
     return this.places.opened;
   }
   onOpen?: () => void;
+  /** What stands beside the chosen thing. Others may put a part of theirs in it (`Strip.add`). */
+  readonly strip = new Strip((id) => this.world.sayings(id), () => this.soon());
   private had?: string;
   private heed(): void {
     if (this.opened === this.had) return;
@@ -159,9 +166,10 @@ export class MapView {
     const of = (value: string, tint?: string) => { if (tint) probe.dataset.tint = tint; probe.style.color = value; return getComputedStyle(probe).color; };
     const tints = new Map(['moss', 'gold', 'clay', 'water', 'lilac', 'rose'].map((t) => [t, of('var(--h)', t)]));
     delete probe.dataset.tint;
+    const says = new Map(TINTS.map((t) => [t as string, of(`var(--is-${t})`)]));
     const ground = of('var(--we-role-ground)');
     const colours = {
-      tints, ground, text: of('var(--we-role-text)'), dim: of('var(--dim)'), line: of('var(--we-role-text-faint)'), flow: of('var(--we-role-place-lilac)'), font: getComputedStyle(this.host).fontFamily,
+      tints, says, ground, text: of('var(--we-role-text)'), dim: of('var(--dim)'), line: of('var(--we-role-text-faint)'), flow: of('var(--we-role-place-lilac)'), font: getComputedStyle(this.host).fontFamily,
       bands: ['not', 'way', 'yes', 'held', 'done', 'none'].map((v) => of(`var(--map-${v})`)),
       ramp: [0, 25, 50, 75, 100].map((v) => of(`color-mix(in oklab, var(--map-way-far) ${v}%, var(--map-way))`)),
     };
@@ -204,19 +212,29 @@ export class MapView {
   private colourOf(m: Drawing, i: number, c: Colours): string {
     const it = m.things[i]!;
     if (this.words_ !== undefined && it.flow !== this.words_) return c.bands[NONE]!;
+    if (it.mark >= BANDS.length) return this.markOf(m, it.mark, c);
     // In no flow: then of which kind it is, for there is nothing else to say.
     if (it.band === NONE && this.words_ === undefined) return c.tints.get(tintOf(it.tint))!;
     return it.band === WAY ? c.ramp[Math.round(it.value * 4)]! : c.bands[it.band]!;
+  }
+  /** The colour of a word things stand at. */
+  private markOf(m: Drawing, b: number, c: Colours): string {
+    const { tint } = m.marks[b]!;
+    return tint ? c.says.get(tint)! : tint === '' ? c.bands[NOT]! : c.bands[b]!;
+  }
+  /** What is below a thing all says the same, and a person said it of the thing itself too: only then it has that colour. */
+  private settled(m: Drawing, i: number): boolean {
+    if (!m.worked[i]) return false;
+    const B = m.marks.length;
+    const { mark } = m.things[i]!;
+    return mark >= BANDS.length && agreed(m.sums.subarray(i * B, (i + 1) * B), m.marks) === mark;
   }
   /** What hangs below each, of the one flow whose words are said. */
   private summed?: { map: Drawing; flow: number; sums: Int32Array };
   private sumsOf(m: Drawing): Int32Array {
     if (this.words_ === undefined) return m.sums;
     if (this.summed?.map !== m || this.summed.flow !== this.words_) {
-      const B = BANDS.length;
-      const sums = new Int32Array(m.things.length * B);
-      m.things.forEach((x, i) => sums[i * B + (x.flow === this.words_ ? x.band : NONE)]!++);
-      for (let q = m.order.length - 1; q >= 0; q--) { const i = m.order[q]!; const p = m.by[i]!; if (p >= 0) for (let b = 0; b < B; b++) sums[p * B + b]! += sums[i * B + b]!; }
+      const { sums } = sumUp(m.things.map((x) => (x.flow === this.words_ ? x.band : NONE)), m.by, m.order, m.marks.length);
       this.summed = { map: m, flow: this.words_, sums };
     }
     return this.summed!.sums;
@@ -332,13 +350,13 @@ export class MapView {
       ctx.globalAlpha = Number(a);
       ctx.fill();
       // Nearer one sees of which kind it is.
-      for (const i of list) if (sr[i]! > 4.5) { ctx.beginPath(); ctx.arc(sx[i]!, sy[i]!, Math.min(34, sr[i]!) + 1.6, 0, TAU); ctx.strokeStyle = c.tints.get(tintOf(m.things[i]!.tint))!; ctx.lineWidth = 1.4; ctx.globalAlpha = Number(a) * soft(4.5, 9, sr[i]!); ctx.stroke(); }
+      for (const i of list) if (sr[i]! > 4.5 && m.things[i]!.mark < B0) { ctx.beginPath(); ctx.arc(sx[i]!, sy[i]!, Math.min(34, sr[i]!) + 1.6, 0, TAU); ctx.strokeStyle = c.tints.get(tintOf(m.things[i]!.tint))!; ctx.lineWidth = 1.4; ctx.globalAlpha = Number(a) * soft(4.5, 9, sr[i]!); ctx.stroke(); }
     }
     // The one that one is in: its edge is that of the window.
     const title = m.inside && ke === 0 ? m.tops[0]! : -1;
     for (const i of orbs) if (inside(i, Math.max(er[i]!, sr[i]!) + 40) || i === into || i === title) this.orb(m, i, sums, c, i === into ? ke : i === title ? 1 : 0, middle, Boolean(inner) || i === title, at.k);
     ctx.globalAlpha = 1;
-    for (const [i, colour, wide] of [[this.hover, c.text, 1.4], [chosen ?? -1, c.bands[DONE]!, 2.4]] as [number, string, number][]) if (i >= 0 && i < n && al[i]! > 0.4 && rest && !this.cards.has(i)) {
+    for (const [i, colour, wide] of [[this.hover, c.text, 1.4], [chosen ?? -1, c.bands[DONE]!, 2.4]] as [number, string, number][]) if (i >= 0 && i < n && al[i]! > 0.4 && rest && (!this.cards.has(i) || (m.below[i] && i !== title))) {
       ctx.beginPath();
       ctx.arc(sx[i]!, sy[i]!, Math.max(3, sr[i]!) + 5, 0, TAU);
       ctx.strokeStyle = colour; ctx.lineWidth = wide; ctx.stroke();
@@ -347,6 +365,7 @@ export class MapView {
     this.legend(m, here && !this.plane.moving);
     this.ways(m, title, here && !this.plane.moving && ke === 0, c);
     this.pieces(m, title, rest ? chosen : undefined, rest && whole === 1);
+    this.beside_(m, rest && !this.plane.moving && !this.places.whole(this.plane.current) ? chosen : undefined);
     ctx.globalAlpha = 1;
     this.people.follow(true); // SEAM(map-m4)
     // SEAM(map-m3)
@@ -418,8 +437,8 @@ export class MapView {
     if (a < 0.02 || x + r < 0 || x - r > this.w || y + r < 0 || y - r > this.h) return;
     ctx.globalAlpha = a;
     this.ball(x, y, r, c, c.tints.get('water')!);
-    const sum = BANDS.map((_, b) => m.tops.reduce((k, i) => k + sums[i * BANDS.length + b]!, 0));
-    this.share(x, y, r, sum, c, a * (1 - soft(120, 260, r)));
+    const sum = m.marks.map((_, b) => m.tops.reduce((k, i) => k + sums[i * m.marks.length + b]!, 0));
+    this.share(m, x, y, r, sum, c, a * (1 - soft(120, 260, r)));
     this.words(`${m.name.charAt(0).toUpperCase()}${m.name.slice(1)}`, x, y, r, c, a * (r > 16 ? 1 : 0));
   }
   /** Canvas has no way to mix a colour with the ground: it is painted over it, a little. */
@@ -436,7 +455,8 @@ export class MapView {
     ctx.globalAlpha = a;
   }
   /** How all that hangs below stands: so the one above and those below never say different things. */
-  private share(x: number, y: number, r: number, sum: number[], c: Colours, a: number): void {
+  private share(m: Drawing, x: number, y: number, r: number, of: ArrayLike<number>, c: Colours, a: number): void {
+    const sum = ringOf(of, m.marks);
     const all = sum.reduce((p, q) => p + q, 0);
     if (!all || a < 0.02 || r < 3.5) return;
     const { ctx } = this;
@@ -444,13 +464,13 @@ export class MapView {
     ctx.lineWidth = wide;
     ctx.globalAlpha = a;
     let from = -Math.PI / 2;
-    for (const b of ROUND) {
+    for (const b of round(m)) {
       const k = sum[b];
       if (!k) continue;
       const turn = (TAU * k) / all;
       ctx.beginPath();
       ctx.arc(x, y, r + wide / 2, from, from + Math.max(0.02, turn - (r > 9 && turn < TAU ? 0.05 : 0)));
-      ctx.strokeStyle = c.bands[b]!;
+      ctx.strokeStyle = this.markOf(m, b, c);
       ctx.stroke();
       from += turn;
     }
@@ -462,8 +482,8 @@ export class MapView {
     // In a map it stays, as the title in the middle; into anything else it goes away in front of it.
     const body = map ? 1 : 1 - ke;
     ctx.globalAlpha = a * body;
-    this.ball(x, y, r, c, c.tints.get(tintOf(it.tint))!);
-    this.share(x, y, r, Array.from(sums.subarray(i * BANDS.length, (i + 1) * BANDS.length)), c, a * (map ? 1 : 1 - soft(130, 240, r)) * body);
+    this.ball(x, y, r, c, this.settled(m, i) ? this.markOf(m, it.mark, c) : c.tints.get(tintOf(it.tint))!);
+    this.share(m, x, y, r, sums.subarray(i * m.marks.length, (i + 1) * m.marks.length), c, a * (map ? 1 : 1 - soft(130, 240, r)) * body);
     // The edge of all that hangs on it: the ring of its flow, or a plain line. Close round it from far, round everything from near, and
     // the edge of the window when one is in.
     const reach = this.er[i]!;
@@ -680,7 +700,7 @@ export class MapView {
   private legend(m: Drawing, on: boolean): void {
     this.key_.hidden = !on;
     if (!on) return;
-    const B = BANDS.length;
+    const B = m.marks.length;
     const flows = m.flows.map((_, f) => m.things.reduce((n, x) => n + (x.flow === f ? 1 : 0), 0));
     const some = m.flows.map((_, f) => f).filter((f) => flows[f]);
     const tree = this.world.asTree(this.plane.current); // SEAM(map-m2)
@@ -699,16 +719,22 @@ export class MapView {
       return e;
     };
     const press = (text: string, run: () => void) => { const b = el('button', '', text); b.type = 'button'; b.onclick = () => { this.lit = undefined; run(); this.soon(); }; return b; };
-    const count = (fits: (x: Drawing['things'][number]) => boolean) => m.things.reduce((n, x) => n + (fits(x) ? 1 : 0), 0);
+    // One that takes it from what is below it is not counted a second time.
+    const own = (i: number, d: Drawing): boolean => !d.worked[i];
+    const count = (fits: (x: Drawing['things'][number]) => boolean) => m.things.reduce((n, x, i) => n + (own(i, m) && fits(x) ? 1 : 0), 0);
     const f = this.words_;
     const rows: HTMLElement[] = [];
     const colour = (b: number) => (b === WAY ? 'linear-gradient(90deg, var(--map-way), var(--map-way-far))' : `var(--map-${['not', 'way', 'yes', 'held', 'done', 'none'][b]})`);
     if (f === undefined) {
-      const plain = m.things.every((x) => x.band === NONE);
+      const plain = m.things.every((x) => x.mark === NONE || x.mark < 0);
+      const field = m.things.some((x) => x.mark >= B0);
       rows.push(el('h4', '', plain ? 'What is here' : 'How it stands'));
       // Where nothing goes through a flow the colour is that of the kind.
       if (plain) for (const kind of new Set(m.things.map((x) => x.kind).filter(Boolean))) { const of = m.things.filter((x) => x.kind === kind); const e = row('var(--h)', kind, of.length, (i, d) => d.things[i]!.kind === kind); e.dataset.tint = tintOf(of[0]!.tint); rows.push(e); }
-      else BANDS.forEach((word, b) => { const n = count((x) => x.band === b); if (n) rows.push(row(colour(b), word, n, (i, d) => d.things[i]!.band === b)); });
+      else for (const b of field && !some.length ? round(m).filter((b) => b !== NONE).concat(NONE) : m.marks.keys()) {
+        const n = count((x) => x.mark === b);
+        if (n) rows.push(row(b < B0 ? colour(b) : cssOf(m.marks[b], b), b === NONE && field && !some.length ? 'other things' : m.marks[b]!.word, n, (i, d) => own(i, d) && d.things[i]!.mark === b));
+      }
       if (some.length) { const own = el('div', 'own'); own.append(el('span', '', 'In its own words'), ...some.map((k) => press(m.flows[k]!.name, () => { this.words_ = k; }))); rows.push(own); }
     } else {
       const { name, way } = m.flows[f]!;
@@ -716,7 +742,7 @@ export class MapView {
       for (const s of way.states) {
         const v = way.value.get(s)!;
         const band = v === 1 ? DONE : v === 0 ? NOT : way.left.has(s) ? WAY : HELD;
-        rows.push(row(band === WAY ? `color-mix(in oklab, var(--map-way-far) ${Math.round(Math.round(v * 4) * 25)}%, var(--map-way))` : colour(band), s, count((x) => x.flow === f && x.state === s && x.band !== YES), (i, d) => d.things[i]!.flow === f && d.things[i]!.state === s && d.things[i]!.band !== YES));
+        rows.push(row(band === WAY ? `color-mix(in oklab, var(--map-way-far) ${Math.round(Math.round(v * 4) * 25)}%, var(--map-way))` : colour(band), s, count((x) => x.flow === f && x.state === s && x.band !== YES), (i, d) => own(i, d) && d.things[i]!.flow === f && d.things[i]!.state === s && d.things[i]!.band !== YES));
       }
       const yes = count((x) => x.flow === f && x.band === YES);
       if (yes) rows.push(row(colour(YES), BANDS[YES], yes, (i, d) => d.things[i]!.flow === f && d.things[i]!.band === YES));
@@ -724,6 +750,8 @@ export class MapView {
       if (rest) rows.push(row(colour(NONE), 'another flow, or none', rest, (i, d) => d.things[i]!.flow !== f));
       if (some.length > 1 || rest) { const own = el('div', 'own'); own.append(press(some.length > 1 ? `All ${some.length} flows` : 'The words all flows share', () => { this.words_ = undefined; this.legendOf = ' '; })); rows.push(own); }
     }
+    const above = m.things.filter((x, i) => m.worked[i] && (f === undefined || x.flow === f)).length;
+    if (above) rows.push(el('p', '', `${above} more take${above === 1 ? 's' : ''} it from what is below`));
     if (m.guess) rows.push(el('p', '', `Nothing here says what belongs to what. It stands by: ${m.guess}.`));
     if (m.loose) rows.push(el('p', '', `${m.loose} hang on nothing here`));
     for (const why of m.missing) rows.push(el('p', 'left-out', why));
@@ -816,7 +844,7 @@ export class MapView {
   private clear(): void {
     for (const e of this.cards.values()) e.remove();
     this.cards.clear();
-    this.near.hidden = this.tip.hidden = this.key_.hidden = this.doors.hidden = true;
+    this.near.hidden = this.tip.hidden = this.key_.hidden = this.doors.hidden = this.strip.el.hidden = true;
     this.tilt.hide(); // SEAM(map-m1)
   }
   /** Where a card can stand so that nothing lies over it: beside what does, when that is near. */
@@ -865,7 +893,7 @@ export class MapView {
     for (const { i, x, y, w, h } of list.slice(0, NEAR)) {
       keep.add(i);
       let e = this.cards.get(i);
-      if (!e || e.dataset.id !== m.things[i]!.id) { e?.remove(); e = this.make(m, i); this.cards.set(i, e); this.near.append(e); }
+      if (!e || e.dataset.of !== this.saidAt(m, i)) { e?.remove(); e = this.make(m, i); this.cards.set(i, e); this.near.append(e); }
       const size = `${Math.round(w)}x${Math.round(h)}`;
       if (e.dataset.size !== size) {
         // As many lines as there is room for: the last one says that there is more, and none is cut in the middle.
@@ -878,6 +906,7 @@ export class MapView {
         e.style.setProperty('--lines', String(lines));
         e.toggleAttribute('data-small', small);
         e.toggleAttribute('data-title', i === title);
+        e.toggleAttribute('data-narrow', orb && w < 170);
       }
       e.style.transform = `translate(${(x - w / 2).toFixed(1)}px, ${(y - h / 2).toFixed(1)}px)`;
       const a = this.al[i]! * (m.below[i] ? 1 : this.cardly(m, i));
@@ -886,6 +915,8 @@ export class MapView {
     }
     for (const [i, e] of this.cards) if (!keep.has(i)) e.remove(), this.cards.delete(i);
   }
+  /** What a card was made of: with something else in it it is made anew. */
+  private saidAt = (m: Drawing, i: number): string => { const it = m.things[i]!; const B = m.marks.length; return JSON.stringify([it.id, it.name, it.mark, it.state, m.worked[i], m.below[i], m.worked[i] ? Array.from(m.sums.subarray(i * B, (i + 1) * B)) : 0]); };
   private make(m: Drawing, i: number): HTMLElement {
     const it = m.things[i]!;
     const label = this.world.label(it.id);
@@ -894,8 +925,10 @@ export class MapView {
     // The arrows go through them: one stop for the whole map is enough.
     e.tabIndex = -1;
     e.dataset.id = it.id;
+    e.dataset.of = this.saidAt(m, i);
     e.dataset.tint = tintOf(it.tint);
     e.dataset.band = String(it.band);
+    if (it.mark >= B0 && (!m.worked[i] || this.settled(m, i))) (e.dataset.mark = String(it.mark)), e.style.setProperty('--mark', cssOf(m.marks[it.mark], it.mark));
     const kind = el('span', 'k');
     kind.append(icon(label.icon), el('em', '', label.word ?? ''));
     const foot = el('span', 'm');
@@ -905,6 +938,17 @@ export class MapView {
     e.append(kind, el('b', '', it.name), ...(label.body && m.below[i] ? [el('span', 'body', label.body)] : []), foot);
     e.setAttribute('aria-label', [label.word, it.name, label.state, m.below[i] ? `${m.below[i]} inside` : ''].filter(Boolean).join(', '));
     return e;
+  }
+
+  /** The strip of the chosen one, right under it. */
+  private beside_(m: Drawing, i: number | undefined): void {
+    const it = i === undefined ? undefined : m.things[i]!;
+    if (!this.strip.look(it?.id, it?.name) || i === undefined) return;
+    const e = this.cards.get(i);
+    const r = Math.max(3, this.sr[i]!) + 5;
+    const at = e && m.below[i] === 0 ? /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(e.style.transform) : undefined;
+    const [w, h] = [parseFloat(e?.style.width ?? '0'), parseFloat(e?.style.height ?? '0')];
+    this.strip.put(at ? { x: Number(at[1]) + w / 2, y: Number(at[2]) + h / 2, w, h } : { x: this.sx[i]!, y: this.sy[i]!, w: 2 * r, h: 2 * r }, this.w, this.h, this.head, this.covers);
   }
 
   // ---- hands ----
@@ -939,7 +983,7 @@ export class MapView {
   private move = (e: PointerEvent): void => {
     if (!this.on || this.plane.moving || e.buttons) return void (this.tip.hidden = true);
     const box = this.host.getBoundingClientRect();
-    const over = (e.target as Element).closest?.('.map-near button, .map-doors button, .map-legend, .map-tilt, .map-place') || !(e.target as Element).closest?.('.stage'); // SEAM(map-m1), SEAM(map-m3)
+    const over = (e.target as Element).closest?.('.map-near button, .map-doors button, .map-legend, .map-strip, .map-tilt, .map-place') || !(e.target as Element).closest?.('.stage'); // SEAM(map-m1), SEAM(map-m3)
     const i = over ? -1 : this.pick(e.clientX - box.left, e.clientY - box.top);
     if (i !== this.hover) {
       this.hover = i;

@@ -7,13 +7,14 @@
  */
 import type { Ask, Rim } from './hands';
 import { icon } from './icon';
-import { coded, EXAMPLES, type Levels, split } from './levels';
+import { coded, EXAMPLES, type Levels, split, type Standing } from './levels';
 import { SIGNS, sigil } from './home';
 import { tintOf } from './look';
 import { titleOf } from './names';
 import { SELF } from './shapes';
 import { el } from './panel';
 import type { Content } from './plane';
+import { choiceOf } from './stand';
 import { type Board, type Column, isOn, type Line, nameField, NONE, type Section, said, stateOf, treeRel } from './things';
 import { textOf, type Tree } from './tree';
 
@@ -42,6 +43,15 @@ const button = (cls: string, label: string, run: (e: MouseEvent) => void): HTMLB
   b.onclick = run;
   return b;
 };
+/** How a thing stands, as a point of its colour, or as a ring of those below it. */
+function lamp({ parts, worked }: Standing): HTMLElement {
+  const e = el('i', worked ? 'lamp ring' : 'lamp');
+  const all = parts.reduce((n, p) => n + p.n, 0);
+  let from = 0;
+  e.style.background = worked ? `conic-gradient(${parts.map((p) => { const a = from; from += (360 * p.n) / all; return `${p.css} ${a}deg ${from}deg`; }).join(', ')})` : parts[0]!.css;
+  e.setAttribute('aria-hidden', 'true');
+  return e;
+}
 interface Row { line: Line; id: string; section: Section; at: number }
 let next = 0;
 
@@ -64,6 +74,8 @@ export class Listing implements Content {
 
   constructor(private id: string, private box: HTMLElement, private host: ListHost) {
     this.board = host.world.board(id);
+    // It may have been asked for before the kinds of the place had come: then only its people were in it.
+    this.board.again();
     this.root.tabIndex = 0;
     this.root.setAttribute('role', 'treegrid');
     this.root.setAttribute('aria-multiselectable', 'true');
@@ -288,7 +300,11 @@ export class Listing implements Content {
     const place = this.id === world.root || this.id === EXAMPLES;
     const f = place ? undefined : world.face(source, tree);
     const named = (a: string): string => (a.startsWith('did:') ? world.at(this.id)?.person(a) : undefined) ?? this.title(source, a);
-    const cells = cols.map((c) => (c.type === 'kind' ? world.kindName(source, tree) : said(tree, c, named)));
+    // How it stands is said as on the map: in the same words and colours, and of what is below it where that says so.
+    const choice = choiceOf(s.description)?.name;
+    const stand = place || !(choice || flows) ? undefined : world.standing(id);
+    const tells = (c: Column): boolean => Boolean(stand && (c.key === choice || c.type === 'state'));
+    const cells = cols.map((c) => (tells(c) ? stand!.say : c.type === 'kind' ? world.kindName(source, tree) : said(tree, c, named)));
     const picked = this.chosen.has(id);
     const cursor = this.cursor?.key === s.key && this.cursor.address === line.address;
     const p = place && this.id === world.root ? world.seen(line.address) : undefined;
@@ -297,8 +313,8 @@ export class Listing implements Content {
     const rel = s.description && treeRel(s.description);
     const up = on && rel ? textOf(tree, rel.field) : undefined;
     const below = up ? this.title(source, up) : '';
-    const rest = this.narrow ? [...s.columns.map((c) => said(tree, c, named)).filter(Boolean).slice(0, 2), f?.by?.name, f?.when].filter(Boolean).join(' · ') : '';
-    const now = JSON.stringify([name, f, cells, line.deep, line.kids, line.open, picked, cursor, p?.picture?.length, p?.hue, rest, below]);
+    const rest = this.narrow ? [...s.columns.map((c) => (tells(c) ? stand!.say : said(tree, c, named))).filter(Boolean).slice(0, 2), f?.by?.name, f?.when].filter(Boolean).join(' · ') : '';
+    const now = JSON.stringify([name, f, cells, stand?.parts, line.deep, line.kids, line.open, picked, cursor, p?.picture?.length, p?.hue, rest, below]);
     r.dataset.at = String(at);
     if (r.dataset.now === now || r.querySelector('.edit')) return;
     r.dataset.now = now;
@@ -327,7 +343,7 @@ export class Listing implements Content {
     words.append(b, ...(line.kids && !line.open ? [el('small', '', String(line.kids))] : []), ...(below ? [el('small', '', `in ${below}`)] : []), ...(rest ? [el('em', '', rest)] : []));
     first.append(words);
     first.dataset.col = s.description ? (nameField(s.description) ?? '') : '';
-    const list = [first, ...cols.map((c, i) => { const e = cell(c.type === 'state' && cells[i] ? 'state' : 'v', ...(c.type === 'state' && cells[i] ? [el('span', 'st', cells[i])] : [cells[i]])); e.title = cells[i]; if (c.field) e.dataset.col = c.key; return e; })];
+    const list = [first, ...cols.map((c, i) => { const e = tells(c) ? cell('state', lamp(stand!), el('span', 'st', cells[i])) : cell(c.type === 'state' && cells[i] ? 'state' : 'v', ...(c.type === 'state' && cells[i] ? [el('span', 'st', cells[i])] : [cells[i]])); e.title = cells[i]; if (c.field) e.dataset.col = c.key; return e; })];
     if (!place && !this.narrow) {
       const who = cell('who');
       if (f?.by) { const d = el('span', 'dot', f.by.picture ? '' : ([...f.by.name.replace(/^did:\w+:/, '')][0] ?? '?').toUpperCase()); d.dataset.tint = tintOf(f.by.hue); if (f.by.picture) d.style.backgroundImage = `url(${JSON.stringify(f.by.picture)})`; who.append(d, el('span', '', f.by.name)); }

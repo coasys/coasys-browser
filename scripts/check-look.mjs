@@ -134,10 +134,10 @@ await p.settle(700);
 ok('and so does pulling it', (await beside()) === false);
 await page.keyboard.press('Space');
 await p.settle(700);
-await page.keyboard.press('t');
+await page.keyboard.press('y');
 await page.waitForTimeout(500);
-ok('T turns the chosen card', (await page.locator('.frame.turned').count()) === 1);
-await page.keyboard.press('t');
+ok('Y turns the chosen card', (await page.locator('.frame.turned').count()) === 1);
+await page.keyboard.press('y');
 await page.waitForTimeout(500);
 
 // ---- from far down to the start: what is above is never drawn hundreds of times as big, which made the graphics card stand still ----

@@ -450,3 +450,70 @@ test('where there is no room it stays closed and says so; asked for, the others 
   all.untidy('s|Job');
   for (const [id, l] of before) assert.ok(Math.hypot(stands().get(id)!.x - l.x, stands().get(id)!.y - l.y) < 1e-4, `${id} is back`);
 });
+
+/** Gardens in gardens, beds in gardens, plants in beds: three kinds, and each says itself what it belongs to. */
+const gardens = (tops: number, more = '') => {
+  const kind = (name: string, field: string, of: string) => `    SHAPE\n      NAME ${name}\n      ARRANGE ( MODE tree, FOLLOW ( REL ${name}.${field}, DEPTH 1 )${name === 'Garden' ? more : ''} )\n      PROPERTY ( NAME title, TYPE string, REQUIRED )\n      RELATION ( NAME ${field}, SHAPE ${of} )\n`;
+  const rec = (id: string, up?: string, i = 0) => `    RECORD ${id} ( title "${id}"${up ? `, ${up}` : ''}, AT 2026-01-${String(1 + (i % 28)).padStart(2, '0')}T10:00 )`;
+  const row = (n: number) => Array.from({ length: n }, (_, i) => i);
+  return `NEIGHBOURHOOD plots\n  NAME "Plots"\n  DNA\n    MAY ( VALUE create, VALUE edit, VALUE place )\n${kind('Garden', 'lies_in', 'Garden')}${kind('Bed', 'plot', 'Garden')}${kind('Plant', 'grows_in', 'Bed')}  GROUP\n    OF Garden\n${row(tops).map((i) => rec(`g${i}`, undefined, i)).join('\n')}\n${rec('inner', 'lies_in <g1>')}\n  GROUP\n    OF Bed\n${row(30).map((i) => rec(`b${i}`, 'plot <g1>', i)).join('\n')}\n  GROUP\n    OF Plant\n${row(3).map((i) => rec(`p${i}`, 'grows_in <b29>', i)).join('\n')}\n`;
+};
+test('a level with more than fits is one tree: things of other kinds hang under what they belong to, and all of it can be reached', () => {
+  const { all } = levels(gardens(8));
+  const L = 's|Garden';
+  all.arrived(['home', 's|', L]);
+  const has = () => all.links(L).map((l) => l.child.slice(2));
+  assert.deepEqual(has().sort(), ['g0', 'g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7'], 'it begins with those that hang on nothing');
+  assert.deepEqual(all.kids(L, 's|g1'), { n: 31, beside: false, more: 0 }, 'one of its own kind, and thirty beds');
+  assert.equal(all.kids(L, 's|g0'), undefined);
+  all.toggle(L, 's|g1');
+  assert.deepEqual([has().length, all.kids(L, 's|g1')!.more], [8 + 12, 19]);
+  assert.ok(has().includes('inner'), 'its own kind comes first');
+  const first = has();
+  assert.ok(all.next(L, 's|g1') && all.next(L, 's|g1'));
+  assert.deepEqual([has().length, all.kids(L, 's|g1')!.more], [8 + 31, 0]);
+  assert.ok(first.every((x) => has().includes(x)), 'who was there stays');
+  all.toggle(L, 's|b29');
+  assert.deepEqual(['p0', 'p1', 'p2'].filter((x) => has().includes(x)).length, 3);
+  assert.equal(all.above(L, 's|p0'), 's|b29');
+  assert.equal(all.above(L, 's|b3'), 's|g1');
+  assert.ok(all.ways(L)!.get('s|p0')!.length >= 3);
+  assert.equal(all.offersList(L), undefined, 'nothing is left out that a list would have to show');
+  all.openTo(L, 's|g1', 0);
+  assert.equal(has().length, 8);
+});
+test('in it a place somebody chose stays, whatever is opened; and who says how many there may be is taken at their word', () => {
+  const { all, act } = levels(gardens(8));
+  const L = 's|Garden';
+  all.arrived(['home', 's|', L]);
+  all.links(L);
+  act('Garden', 'place', { node: 'g3', x: 0.3, y: 0.2 });
+  assert.deepEqual(at(all, L, 's|g3'), [0.3, 0.2]);
+  all.toggle(L, 's|g1');
+  assert.deepEqual(at(all, L, 's|g3'), [0.3, 0.2]);
+  assert.deepEqual(all.plan(L).moves, [], 'and there is nothing to tidy');
+  const said = levels(gardens(8, ', ROOM 40')).all;
+  said.arrived(['home', 's|', L]);
+  assert.equal(said.ways(L), undefined);
+});
+test('as a map: all of it at once, what hangs on a thing is a map of its own, and what comes is on it', () => {
+  const { all, act, space } = levels(gardens(3));
+  const L = 's|Garden';
+  all.arrived(['home', 's|', L]);
+  assert.equal(all.map(L), undefined);
+  act('Garden', 'arrange', { MODE: 'map' });
+  const m = all.map(L)!;
+  assert.deepEqual([m.things.length, m.tops.length, m.below[m.at.get('s|g1')!]], [3 + 1 + 30 + 3, 3, 34]);
+  assert.equal(all.map(L), m, 'it is not read twice');
+  // Into a garden: all that hangs on it, with the garden in the middle. A plant has nothing on it: that is no map.
+  all.arrived(['home', 's|', L, 's|g1']);
+  const g = all.map('s|g1')!;
+  assert.deepEqual([g.things.length, g.things[0]!.id, g.inside!.of, g.x[0], g.y[0]], [35, 's|g1', L, 0, 0]);
+  assert.equal(all.map('s|g0'), undefined);
+  // Somebody makes one more.
+  const made = act('Garden', 'create', { title: 'New', lies_in: 'g1' });
+  assert.notEqual(made[0], 'REFUSAL', JSON.stringify(made));
+  assert.equal(all.map('s|g1')!.things.length, 36, 'it is there at once');
+  assert.equal(all.map(L)!.things.length, 38);
+  assert.ok(space);
+});

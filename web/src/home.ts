@@ -5,6 +5,7 @@
  *
  * The land lies behind the plane and goes with its camera. On the way into a place it gives way to the ground of that place.
  */
+import { APP } from './brand';
 import type { Ask } from './hands';
 import { type Box, boxOf, fixed, held, type Shore, sizeAt, type Spot, xy } from './land';
 import { icon as icon2 } from './icon';
@@ -696,7 +697,7 @@ export class Home {
     // Esc is a no.
     const no = answer(q.options.find((o) => o.back)!.run);
     box.addEventListener('cancel', (e) => { e.preventDefault(); no(); });
-    box.append(el('p', 'who', 'Coasys Browser asks'), head, ...q.say.map((t) => el('p', '', t)), ...(q.list ? [list] : []), ...(q.note ? [el('p', 'for', q.note)] : []), end);
+    box.append(el('p', 'who', `${APP} asks`), head, ...q.say.map((t) => el('p', '', t)), ...(q.list ? [list] : []), ...(q.note ? [el('p', 'for', q.note)] : []), end);
     document.body.append(box);
     box.showModal();
     box.querySelector<HTMLElement>('[data-back]')?.focus();

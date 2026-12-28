@@ -8,6 +8,7 @@
  * In the sentence every text that comes from a record or a place is marked: somebody wrote it, and not the browser. The
  * address stands beside each name, because names can be the same.
  */
+import { APP } from './brand';
 import { asAct, offered, type Offered, type Went } from './can';
 import { shapeIn, typeName, VIEWS } from './dna';
 import { clip, plainly, shown, titleOf, words } from './names';
@@ -177,10 +178,10 @@ export class Trust {
 export function askPerson(q: Question): Promise<Choice> {
   const box = document.createElement('dialog');
   box.className = 'trust';
-  box.setAttribute('aria-label', 'Coasys Browser asks');
+  box.setAttribute('aria-label', `${APP} asks`);
   const make = (tag: string, text = '', cls = '') => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
   const add = (tag: string, text = '', cls = '') => { const e = make(tag, text, cls); box.append(e); return e; };
-  add('p', q.plain ? 'Coasys Browser asks' : q.by ? 'Coasys Browser asks · not the agent' : 'Coasys Browser asks · not the view', 'who');
+  add('p', q.plain ? `${APP} asks` : `${APP} asks · not the ${q.by ? 'agent' : 'view'}`, 'who');
   const sentence = add('p', '', 'sentence');
   for (const p of q.parts) {
     sentence.append(p.theirs ? make('q', p.text) : p.text);

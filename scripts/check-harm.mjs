@@ -71,7 +71,8 @@ for (const [form, value] of Object.entries(FORMS)) for (const bypassCSP of [true
   }, [value, parsed]);
   await page.evaluate(() => window.browser.plane.go(window.browser.world.wayTo('circle|Poll')));
   await page.waitForFunction(() => window.browser.plane.settled());
-  for (const mode of ['Canvas', 'View']) { await page.locator('.bar').getByText(mode, { exact: true }).first().click(); await page.waitForTimeout(400); }
+  // By what they do: the same two buttons have other names in the old way.
+  for (const mode of ['data', 'view']) { await page.locator(`.bar [data-mode=${mode}]`).first().click(); await page.waitForTimeout(400); }
   const frame = page.locator('.frame.current .rect');
   const name = `${form}, ${bypassCSP ? 'without' : 'with'} the policy`;
   const words = await frame.innerText();

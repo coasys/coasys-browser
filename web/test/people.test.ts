@@ -137,3 +137,19 @@ test('who is in a space is on its ring by the name they gave themselves, from th
   const page = x.space.open('people:', ['DESCRIBE', null, false, []])!;
   assert.equal(textOf(page, 'KIND'), 'GROUP');
 });
+
+test('the members can not be read: People says why in the words of the node', async () => {
+  const x = new Executor({ shared: true, members: [A] });
+  x.noMembers = { code: 500, message: 'The link language is not ready' };
+  x.space.open('people:');
+  await settle(60);
+  assert.equal(textOf(part(x.space.open('people:')!, 'REFUSAL')!, 'WHAT'), 'The link language is not ready');
+});
+
+test('People says of itself what its records are counted as', async () => {
+  const x = await shared({});
+  x.space.open('people:');
+  await settle(60);
+  const people = x.space.open('people:')!;
+  assert.deepEqual([textOf(people, 'UNIT'), textOf(people, 'UNITS')], ['person', 'people']);
+});

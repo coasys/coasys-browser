@@ -95,6 +95,8 @@ local executor, idle priority, 27 Dec 2026):
 again. The page people sign in on is `dev.coasys.id` while coasys.id is not up; `VITE_CONNECT` sets
 another one when the page is built. It has to allow the address this page is served from. For a node without an identity: `#ad4m=http://127.0.0.1:12000&token=…` after the address. It is taken out of the address
 bar at once, and the page asks before it connects: whoever made the link chose the node.
+A node takes the token of its socket in the address only. So where a connection fails, the browser's own line about it in its console
+shows the token; the page itself writes it nowhere.
 The AI of the node is not asked for there (`web/src/node/byConnect.ts`): that page refuses a right whose name has a space.
 `VITE_CONNECT_AI=yes` asks for it, once the page takes it.
 
@@ -407,14 +409,17 @@ as We makes them (`scripts/coasys-shapes.mjs`).
 
 ## Use
 
-Double click a thing to go in, or press it and Enter. `Space` brings what a thing holds out beside it or puts it back, `T` turns a card. `Esc`, or a double click beside it, goes out. The wheel moves the camera; inside a view
-it scrolls what is under it, and Ctrl+wheel or a pinch still moves the camera.
+Double click a thing to go in, or press it and Enter. `Space` brings what a thing holds out beside it or puts it back, `Y` turns a card, and `T` tilts the map. `Esc`, or a double click beside it, goes out. On a map a double click beside everything does nothing: there the way out is `Esc`, the wheel or the names at the top. The wheel moves the camera; inside a view
+it scrolls what is under it, and Ctrl+wheel or a pinch still moves the camera. A view that is open at
+its place on the map stays open whatever the camera does, with what is typed in it: `Map` closes it, or going to another place.
 
 ## Check and measure
 
     cargo test; node scripts/units.mjs
     scripts/serve.sh; for c in '' -places -look -icons -home -list; do node scripts/check$c.mjs; done; scripts/serve.sh stop      # serves the build for the checks
     node scripts/check-harm.mjs                                   # content of others that means harm, with the content policy and without
+    WAYS=one node scripts/check-harm.mjs                          # the same in what people get: the one map for all
+    node scripts/check-open-view.mjs                              # a view at its place on the map: its box, what is typed in it, a phone, the keys
     node scripts/measure.mjs --rounds=2 "--case=5 live=live=5&tick=250"
     node scripts/treecost.mjs
 

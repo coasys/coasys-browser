@@ -1,7 +1,7 @@
 /** What is drawn in a circle that shows a view: the view over its source, with what the host lends it. */
 import { applyThemeVars } from '@we/schema-shared';
 
-import { engine, mountView, open, page, textOf, watch } from './engine';
+import { addView, engine, mountView, open, page, textOf, watch } from './engine';
 import { coded, type Levels, PAGE, split } from './levels';
 import { clip, whoIs } from './names';
 import type { Content } from './plane';
@@ -60,9 +60,16 @@ export function mountCard(source: string, address: string, view: string, el: HTM
 /** How a list of a level is drawn: set by who has the hands for it. */
 export const lists: { mount(id: string, el: HTMLElement): Content } = { mount: () => ({ setLive: () => {}, dispose: () => {} }) };
 
-export function mount(levels: Levels, themes: Map<string, unknown>, id: string, el: HTMLElement, broke: (why: string) => void = () => {}): Content {
+let dnaAdded = false;
+/** SEAM(map-m5): the empty word of a place is the social DNA map. Any other word stays the sentences. */
+function ensureDna(): void {
+  if (dnaAdded) return;
+  dnaAdded = true;
+  addView('dna', file('dna'), true);
+}
+
+export function mount(levels: Levels, themes: Map<string, unknown>, id: string, el: HTMLElement, broke: (why: string) => void = () => {}, mode = levels.modeOf(id)): Content {
   const { source, address, from, word } = split(id);
-  const mode = levels.modeOf(id);
   if (mode === 'list') return lists.mount(id, el);
   const space = !SOURCES.includes(source);
   if (mode === 'view' && levels.viewOf(id) === 'sheet') {
@@ -74,6 +81,13 @@ export function mount(levels: Levels, themes: Map<string, unknown>, id: string, 
   // A template that is only here to be looked at has its own look. Everything else is in the browser's.
   if (theme && mode === 'view') applyThemeVars(el, themes.get(theme) as never, { crossFade: false });
   if (word !== undefined) {
+    // The map is that of a whole place. What a thing is, or a kind, stands in sentences.
+    if (word === '' && !address) {
+      ensureDna();
+      const m = mountView(el, 'dna', source, '', '', {}, broke);
+      m.session.flush();
+      return { setLive: m.setLive, dispose: m.dispose };
+    }
     const m = mountView(el, 'describe', source, '', '', { 'place.word': (to: string) => (to.startsWith('!') ? levels.onDeed?.(source, to.slice(1)) : levels.onWord?.(levels.wordOf(`${source}|${coded(address)}`, to)!)) });
     const show = () => {
       const p = levels.page(id);

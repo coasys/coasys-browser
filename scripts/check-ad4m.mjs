@@ -18,6 +18,7 @@ const [R, T, C] = ['river', 'tools', 'circle'].map((n) => named(world.spaces[n].
 
 const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+await page.addInitScript(() => { try { localStorage.setItem('ways', 'old'); } catch {} });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => /Content Security Policy/.test(m.text()) && errors.push(m.text()));

@@ -34,7 +34,7 @@ export class Rpc {
         if (this.tries) for (const f of this.back) f();
         this.tries = 0;
       };
-      ws.onerror = () => no({ code: 0, message: `No connection to ${this.url}` });
+      ws.onerror = () => no({ code: 0, message: 'No connection to the node' });
     });
     this.ready.catch(() => {});
     ws.onmessage = (m) => {

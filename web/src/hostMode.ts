@@ -71,10 +71,33 @@ export function railFor(free: boolean | null | undefined): readonly string[] {
   return free === true ? RAIL_FREE : RAIL_PAID;
 }
 
-/** `?hosting=1`, the way the checks turn the mode on when Settings is not on this branch. */
-export function hostingRequested(search: string): boolean {
+/** Vite sets this on the checks build. A check that loads this file has no env, so the query stays off. */
+function checksBuild(): boolean {
+  const env = (import.meta as ImportMeta & { env?: { VITE_CHECKS?: string } }).env;
+  return env?.VITE_CHECKS === '1';
+}
+
+/**
+ * `?hosting=1` turns hosting on only in the checks build. A public build ignores it:
+ * pass `checks` to try the checks path without that build.
+ */
+export function hostingRequested(search: string, checks?: boolean): boolean {
+  if (!(typeof checks === 'boolean' ? checks : checksBuild())) return false;
   const q = search.startsWith('?') ? search.slice(1) : search.replace(/^\?/, '');
   return new URLSearchParams(q).get('hosting') === '1';
+}
+
+const LOCAL_HOST = /^(localhost|127(\.\d+){3}|\[::1\])$/;
+
+/**
+ * Host mode covers the window only for the node this browser carries, or for one on this computer.
+ * No address means the caller already decided (the checks). A remote host that merely says the
+ * visitor is its operator does not.
+ */
+export function hostHere(facts: { carried?: boolean; url?: string } = {}): boolean {
+  if (facts.carried === true) return true;
+  if (facts.url == null) return facts.carried !== false;
+  try { return LOCAL_HOST.test(new URL(facts.url).hostname); } catch { return false; }
 }
 
 /** Set by {@link setHostingFromSettings} until the next turn-on is answered. */

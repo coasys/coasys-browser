@@ -2,8 +2,8 @@
  * The browser mount. The engine draws the rail tree and the page tree.
  * This file is loaded only in a browser: the check paints with hostPaint.js.
  */
-import { addPort, addView, mountView, start } from './engine';
-import { actOn } from './node/hostAct';
+import { addPort, addView, mountView, pokeAll, start } from './engine';
+import { openHostPort } from './node/hostAct';
 import type { Tree } from './tree';
 
 export interface HostTreeText {
@@ -32,7 +32,8 @@ export async function mountHostViews(opts: {
   page: HTMLElement;
   trees: HostTreeText[];
   thing: HostThing;
-  rpc: { url?: string; call(type: string, params?: Record<string, unknown>): Promise<unknown> };
+  rpc: { url?: string; call(type: string, params?: Record<string, unknown>): Promise<unknown>; on?(heard: (type: string, payload: Record<string, unknown>) => void): void };
+  onRow?(row: Record<string, unknown>): void;
   view(page: string): string;
   onPage(page: string): void;
   onStop(): void;
@@ -47,10 +48,12 @@ export async function mountHostViews(opts: {
   let thing = opts.thing;
   let pageName = thing.fields.page ?? 'dashboard';
   let closed = false;
+  const port = openHostPort(call, { url: opts.rpc.url, onRow: opts.onRow, onStop: () => opts.onStop(), onTell: () => pokeAll('host'), on: opts.rpc.on?.bind(opts.rpc) });
+  port.listen();
   addPort('host', {
     open: () => null,
-    act: (action: Tree) => actOn(call, action, () => opts.onStop(), { url: opts.rpc.url }),
-    changes: () => [0, []],
+    act: (action: Tree) => port.act(action),
+    changes: (since: number) => port.changes(since),
   });
   const calls = {
     'page.go': (page: string) => {

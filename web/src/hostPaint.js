@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import init, { Engine } from './wasm/engine_wasm.js';
-import { actOn } from './node/hostAct.ts';
+import { openHostPort } from './node/hostAct.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const events = ['click', 'change', 'input', 'mouseenter', 'mouseleave'];
@@ -144,16 +144,18 @@ export async function paintHost(opts) {
   let thing = opts.thing;
   let pageId = String(thing.fields?.page ?? 'dashboard');
   let closed = false;
-  const ask = (action) => JSON.stringify(actOn(call, JSON.parse(action), () => opts.onStop?.(), { url: opts.rpc.url }));
+  const port = openHostPort(call, { url: opts.rpc.url, onRow: (row) => opts.onRow?.(row), onStop: () => opts.onStop?.(), on: opts.rpc.on?.bind(opts.rpc) });
+  port.listen();
+  const ask = (action) => JSON.stringify(port.act(JSON.parse(action)));
   eng.addPort('host', {
     open() {
       return null;
     },
     act(action) {
-      return JSON.stringify(actOn(call, JSON.parse(action), () => opts.onStop?.(), { url: opts.rpc.url }));
+      return JSON.stringify(port.act(JSON.parse(action)));
     },
-    changes() {
-      return '[0,[]]';
+    changes(since) {
+      return JSON.stringify(port.changes(Number(since) || 0));
     },
   });
   const onPage = (page) => {

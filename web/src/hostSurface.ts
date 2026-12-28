@@ -2,14 +2,15 @@
  * Host mode as a full-window layer. The layer decides the mode, makes the rest of the page inert,
  * and mounts the rail tree and the page tree. It does not draw the pages.
  *
- * The Rpc is injected. `?hosting=1` is read here. Money is not sent: the trees show the held line,
- * and the deeds that are held never call the node.
+ * The Rpc is injected. `?hosting=1` is read here, and only in the checks build. Money is not sent.
+ * The gate's "your node stopped" line stays above the layer: it is not made inert.
  */
-import { hostingOn, hostingRequested, setHostingFromSettings, takeFromSettings, type HostRpc } from './hostMode';
+import { hostHere, hostingOn, hostingRequested, setHostingFromSettings, takeFromSettings, type HostRpc } from './hostMode';
 import { buildHostPicture, thingFrom } from './hostPicture';
 import { hostView, shownPage } from './hostView';
+import { openHostSettings } from './hostOpen';
 
-const SHELL = `[data-host-layer]{position:fixed;inset:0;z-index:2147483646;display:flex;background:var(--we-color-bg,#0d0f26);color:inherit}[data-host-layer][data-narrow=true]{flex-direction:column}[data-host-rail]{flex:none;display:flex}[data-host-main]{flex:1;min-width:0;overflow:auto}`;
+const SHELL = `[data-host-layer]{position:fixed;inset:0;z-index:2147483646;display:flex;background:var(--we-color-bg,#0d0f26);color:inherit}[data-host-layer][data-narrow=true]{flex-direction:column}[data-host-rail]{flex:none;display:flex}[data-host-main]{flex:1;min-width:0;overflow:auto}body>.sayings{z-index:2147483647}`;
 
 export interface HostTreeText {
   name: string;
@@ -43,14 +44,23 @@ type Paint = (opts: {
   view(page: string): string;
   onPage(page: string): void;
   onStop(): void;
+  onRow?(row: Record<string, unknown>): void;
 }) => Promise<Painter>;
 
 let trees: HostTreeText[] = [];
 let current: { close(): void } | null = null;
+let generation = 0;
 
 /** The seven host trees, from the boot script. The check passes its own. */
 export function useHostTrees(list: HostTreeText[]): void {
   trees = list;
+}
+
+/** The layer is down, and a mount that is still reading does not put it back. */
+export function closeHosting(): void {
+  generation += 1;
+  current?.close();
+  current = null;
 }
 
 function searchOf(given?: string): string {
@@ -58,20 +68,35 @@ function searchOf(given?: string): string {
   return typeof location === 'undefined' ? '' : location.search;
 }
 
-function narrowNow(): boolean {
+function narrowNow(forced?: boolean): boolean {
+  if (typeof forced === 'boolean') return forced;
   return typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 640;
 }
 
+function isSayings(el: Element): boolean {
+  const named = `${(el as HTMLElement).className ?? ''} ${(el as HTMLElement).getAttribute?.('class') ?? ''}`;
+  return named.split(/\s+/).includes('sayings');
+}
+
+const absent = (): HostHandle => ({ mounted: false, close() {}, page: () => 'personal', picture: () => null });
+
 /**
- * Mount host mode into `parent` when the node is hosting, or when `?hosting=1` asks and the
- * session is the operator. Hosting off leaves the page untouched.
+ * Mount host mode into `parent` when the node is hosting, or when `?hosting=1` asks in the checks
+ * build and the session is the operator. Hosting off leaves the page untouched.
+ * `carried` is the node this browser runs. A remote node mounts only when its address is local.
  */
-export async function mountHosting(parent: HTMLElement, rpc: HostRpc, opts: { search?: string; now?: number; trees?: HostTreeText[]; paint?: Paint } = {}): Promise<HostHandle> {
+export async function mountHosting(parent: HTMLElement, rpc: HostRpc & { url?: string; on?(heard: (type: string, payload: Record<string, unknown>) => void): void }, opts: { search?: string; now?: number; trees?: HostTreeText[]; paint?: Paint; checks?: boolean; carried?: boolean; url?: string; narrow?: boolean; onSettings?: () => void; onLeave?: () => void } = {}): Promise<HostHandle> {
+  const here = opts.url ?? rpc.url;
+  if ((opts.url != null || opts.carried != null || rpc.url != null) && !hostHere({ carried: opts.carried, url: here })) return absent();
+  const mine = generation;
   const search = searchOf(opts.search);
   const session = await rpc.call('user.currentSession').then((v) => v as { role?: string } | null, () => null);
-  if (hostingRequested(search) && session?.role === 'operator') await setHostingFromSettings(true, rpc);
-  const row = await buildHostPicture((type, params) => rpc.call(type, params ?? {}), opts.now);
-  const on = hostingOn({ role: String(session?.role ?? row.role ?? ''), multiUserEnabled: row.enabled === 'true' });
+  if (mine !== generation || !session) return absent();
+  if (hostingRequested(search, opts.checks) && session.role === 'operator') await setHostingFromSettings(true, rpc);
+  if (mine !== generation) return absent();
+  let row = await buildHostPicture((type, params) => rpc.call(type, params ?? {}), opts.now);
+  if (mine !== generation) return absent();
+  const on = hostingOn({ role: String(session.role ?? row.role ?? ''), multiUserEnabled: row.enabled === 'true' });
   if (!on) {
     current?.close();
     current = null;
@@ -79,9 +104,10 @@ export async function mountHosting(parent: HTMLElement, rpc: HostRpc, opts: { se
   }
   current?.close();
 
-  let page = shownPage(row.free === 'true', takeFromSettings() || hostingRequested(search) ? 'node' : 'dashboard');
-  const narrow = narrowNow();
-  const thing = () => thingFrom(row, { page, narrow: narrow ? 'true' : 'false' });
+  let page = shownPage(row.free === 'true', takeFromSettings() || hostingRequested(search, opts.checks) ? 'node' : 'dashboard');
+  const narrow = narrowNow(opts.narrow);
+  const nodeAddress = here ?? '';
+  const thing = () => thingFrom(row, { page, narrow: narrow ? 'true' : 'false', node: nodeAddress });
   const saved: Saved[] = [];
   const layer = document.createElement('div');
   layer.setAttribute('data-host-layer', 'true');
@@ -104,6 +130,7 @@ export async function mountHosting(parent: HTMLElement, rpc: HostRpc, opts: { se
     layer.remove();
   };
   for (const el of [...parent.children]) {
+    if (isSayings(el)) continue;
     saved.push({ el: el as HTMLElement, inert: (el as HTMLElement).inert, hidden: (el as HTMLElement).getAttribute('aria-hidden') });
     (el as HTMLElement).inert = true;
     (el as HTMLElement).setAttribute('aria-hidden', 'true');
@@ -119,8 +146,23 @@ export async function mountHosting(parent: HTMLElement, rpc: HostRpc, opts: { se
     restore();
     if (current === handle) current = null;
   };
+  const apply = (next: Record<string, unknown>) => {
+    if (closed || mine !== generation) return;
+    row = next;
+    painter?.update(thing());
+  };
   const onPage = (next: string) => {
     if (closed) return;
+    if (next === 'settings') {
+      close();
+      (opts.onSettings ?? openHostSettings)();
+      return;
+    }
+    if (next === 'leave') {
+      close();
+      opts.onLeave?.();
+      return;
+    }
     page = shownPage(row.free === 'true', next);
     painter?.update(thing());
   };
@@ -129,13 +171,15 @@ export async function mountHosting(parent: HTMLElement, rpc: HostRpc, opts: { se
   const browser = typeof customElements !== 'undefined';
   if (browser) {
     const { mountHostViews } = await import('./hostMount');
-    painter = await mountHostViews({ rail, page: main, trees: list, thing: thing(), rpc, view: hostView, onPage, onStop: close });
+    if (mine !== generation || closed) return (close(), absent());
+    painter = await mountHostViews({ rail, page: main, trees: list, thing: thing(), rpc, view: hostView, onPage, onStop: close, onRow: apply });
   } else if (opts.paint) {
-    painter = await opts.paint({ rail, page: main, trees: list, thing: thing(), rpc, view: hostView, onPage, onStop: close });
+    painter = await opts.paint({ rail, page: main, trees: list, thing: thing(), rpc, view: hostView, onPage, onStop: close, onRow: apply });
   } else {
     close();
     throw new Error('host mode has no painter');
   }
+  if (mine !== generation) return (close(), absent());
 
   layer.addEventListener('keydown', (event) => {
     const key = (event as KeyboardEvent).key;

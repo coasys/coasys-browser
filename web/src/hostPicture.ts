@@ -352,7 +352,7 @@ export async function buildHostPicture(call: Call, now = Date.now()): Promise<Ro
     email: String(session?.email ?? ''),
     role: String(session?.role ?? ''),
     modeName: free ? 'Free for everyone' : 'Paid with HoloFuel',
-    who: WHO[String(policy.signup ?? '')] ?? '',
+    who: WHO[String((policy && typeof policy === 'object' ? policy.signup : '') ?? '')] ?? '',
     users: rows,
     online: rows.filter((u) => u.online).map((u) => ({ name: u.name, standing: u.creditRight })),
     attention,

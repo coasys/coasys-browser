@@ -110,7 +110,7 @@ await setHostingFromSettings(true, { call: async (type, params) => { wrote.push(
 const turned = ask({ hosting: true, free: false, go: 'turn-on' });
 ok('setHostingFromSettings writes the node and opens the Node page', wrote.length === 1 && wrote[0].type === 'user.setMultiUserEnabled' && wrote[0].params.enabled === true && turned.page === 'node', { wrote, turned });
 
-ok('?hosting=1 is the checks switch', hostingRequested('?hosting=1') === true && hostingRequested('') === false && hostingRequested('?hosting=0') === false);
+ok('?hosting=1 is only the checks build', hostingRequested('?hosting=1') === false && hostingRequested('?hosting=1', true) === true && hostingRequested('') === false && hostingRequested('?hosting=0', true) === false);
 
 const step = deriveWizardStep({ enabled: true, joined: false, free: false, stage: 'signed-out', modeConfirmed: true, pricesConfirmed: false, ratesUnsaved: false, editing: null, reachabilityVerified: false });
 ok('the paid wizard opens on the hosting-index account before the node has joined', step === 'account', step);
@@ -238,16 +238,21 @@ ok('free hosting says the free sentences', freeLayer.textContent.includes(COPY.f
 freeMount.close();
 ok('closing restores the page', document.body.querySelector('[data-host-layer]') == null && freeApp.inert === false && freeApp.textContent === 'still personal');
 
+const quietApp = fresh('query off');
+const quietFake = fake({ enabled: false, role: 'operator', free: null, status: { joined: false }, config: { values: {} } });
+const quietMount = await mountHosting(document.body, quietFake.rpc, { ...mountOpts, search: '?hosting=1' });
+ok('?hosting=1 does not turn hosting on outside the checks build', quietMount.mounted === false && quietFake.state.enabled !== true && document.body.querySelector('[data-host-layer]') == null && quietApp.inert === false);
+
 const asked = fresh('before');
 const askedFake = fake({ enabled: false, role: 'operator', free: null, status: { joined: false }, config: { values: {} } });
-const askedMount = await mountHosting(document.body, askedFake.rpc, { ...mountOpts, search: '?hosting=1' });
+const askedMount = await mountHosting(document.body, askedFake.rpc, { ...mountOpts, search: '?hosting=1', checks: true });
 const askedLayer = document.body.querySelector('[data-host-layer]');
-ok('?hosting=1 turns it on and opens the Node page', askedFake.state.enabled === true && askedMount.page() === 'node' && askedLayer?.textContent.includes(COPY.how) && askedLayer?.textContent.includes(COPY.account) === false, { page: askedMount.page(), text: askedLayer?.textContent?.slice(0, 400) });
+ok('?hosting=1 turns it on and opens the Node page in the checks build', askedFake.state.enabled === true && askedMount.page() === 'node' && askedLayer?.textContent.includes(COPY.how) && askedLayer?.textContent.includes(COPY.account) === false, { page: askedMount.page(), text: askedLayer?.textContent?.slice(0, 400) });
 ok('the Node page says how hosting is chosen', askedLayer.textContent.includes(COPY.switchLabel) && askedLayer.textContent.includes(COPY.freeEveryone) && askedLayer.textContent.includes(HELD));
 askedMount.close();
 
 const tenant = fresh('tenant home');
-const tenantMount = await mountHosting(document.body, fake({ enabled: true, role: 'tenant', free: false }).rpc, { ...mountOpts, search: '?hosting=1' });
+const tenantMount = await mountHosting(document.body, fake({ enabled: true, role: 'tenant', free: false }).rpc, { ...mountOpts, search: '?hosting=1', checks: true });
 ok('a tenant is not given the layer, even with ?hosting=1', tenantMount.mounted === false && document.body.querySelector('[data-host-layer]') == null && tenant.inert === false && tenant.textContent === 'tenant home');
 
 const railButtons = () => [...document.body.querySelectorAll('[data-host-rail] [data-go]')];

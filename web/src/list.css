@@ -84,10 +84,11 @@
 
 /* ---- the field ---- */
 /* What can be done with the level itself stands under it. */
-.rim.rim:not(.next, .of-sheet) { top: calc(var(--high) / -2 + 64px); }
+.rim.rim:not(.next, .of-sheet) { top: calc(var(--high) / -2 + 86px); }
+[data-picked] .rim.rim:not(.next, .of-sheet) { translate: calc(-100% - var(--east, 0px)) 0; }
 .sift { position: fixed; right: 14px; top: calc(var(--bar) + 10px); z-index: 25; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; font-size: 13px; }
 .sift[data-open] .offer { display: none; }
-[data-dock] .sift { right: 374px; }
+.sift { right: calc(14px + var(--east, 0px)); }
 .sift .show, .sift .box { height: 34px; border-radius: 17px; border: 1px solid var(--line); background: var(--surface); }
 .sift .line { display: flex; justify-content: flex-end; gap: 8px; min-width: 0; }
 .sift .other { display: none; }
@@ -116,7 +117,7 @@
 
 /* Who is here stands left of the button, and under the field when that is open. */
 :root:has(.sift[data-open]:not([hidden])) .whohere { top: calc(var(--bar) + 52px); right: 14px; }
-[data-dock]:has(.sift[data-open]:not([hidden])) .whohere { right: 374px; }
+:root:has(.sift[data-open]:not([hidden])) .whohere { right: calc(14px + var(--east, 0px)); }
 /* On the land a place says itself that there is a call, and who is in it. */
 [data-home] .others .ringing { opacity: 0; }
 /* Whose face is there stands on the ring, and not on the name under it. */
@@ -132,7 +133,7 @@
 
 @media (max-width: 699px) {
   .sift { left: 10px; right: 10px; align-items: stretch; }
-  .whohere.whohere, [data-dock] .whohere.whohere { top: calc(var(--bar) + 52px); right: 10px; }
+  .whohere.whohere { top: calc(var(--bar) + 52px); right: 10px; }
   :root:has(.sift[data-open]:not([hidden])) .whohere.whohere { top: calc(var(--bar) + 84px); }
   .sift .other { display: grid; place-items: center; width: 40px; height: 34px; flex: none; padding: 0; border-radius: 17px; border: 1px solid var(--line); background: var(--surface); font-size: 18px; }
   /* How many of how many, and the way to clear it, are always seen: what one can choose has a line of its own. */

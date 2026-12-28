@@ -944,7 +944,7 @@ export class Ad4mSpace implements PageSource {
         const of = await this.reader.classesOf(uuid, ids);
         const out: string[] = [];
         for (const id of ids) {
-          const shape = [...this.groups!.values()].map((g) => g.shape).find((s) => of[id]?.includes(s.name) || of[id]?.includes(s.cls));
+          const shape = [...this.groups!.values()].map((g) => g.shape).find((s) => !s.cls.startsWith('ad4m://') && (of[id]?.includes(s.name) || of[id]?.includes(s.cls)));
           const name = shape && titleOf(this.toTree(this.groups!.get(this.nameOf(shape))!, (await this.reader.query(uuid, shape.cls, { where: { id: [id] } })).rows[0] ?? { id }));
           if (name && isDid(name)) out.push(id);
         }
@@ -1042,8 +1042,8 @@ export class Ad4mSpace implements PageSource {
 
   // ---- what hangs on a call: it is in the call, and not one of the things of the place ----
 
-  /** By record the kind it is of: the lines that name their call, what a model found and nobody kept, and what was taken back into the call. `kept`: what else was found. And the calls there are. */
-  private hung = { calls: [] as string[], kinds: new Map<string, string>(), kept: new Set<string>(), seen: new Map<string, number>(), stale: true, /** Read once: before that nobody can say how many things the place has. */ known: false };
+  /** By record the kinds it is of, for a suggestion is also of the kind the node keeps its book by: the lines that name their call, what a model found and nobody kept, and what was taken back into the call. `kept`: what else was found. And the calls there are. */
+  private hung = { calls: [] as string[], kinds: new Map<string, string[]>(), kept: new Set<string>(), seen: new Map<string, number>(), stale: true, /** Read once: before that nobody can say how many things the place has. */ known: false };
   private hanging(g: Group): string[] {
     const { form, hung } = this;
     if (!form) return [];
@@ -1052,7 +1052,7 @@ export class Ad4mSpace implements PageSource {
       this.ask('what hangs on calls', () => this.readHung(form).finally(() => { if (!hung.known) (hung.known = true), this.hungNow(); }));
     }
     const over = g.shape.cls === form.call ? hung.calls.filter((id) => !this.who(id)?.length) : [];
-    return [...over, ...[...hung.kinds].filter(([, cls]) => cls === g.shape.cls).map(([id]) => id)];
+    return [...over, ...[...hung.kinds].filter(([, of]) => of.includes(g.shape.cls)).map(([id]) => id)];
   }
   /** What has just come and says itself that it hangs on a call does so from its first moment, before all of them are read again. */
   private guess(links: LinkSeen[], form: TalkForm): void {
@@ -1062,19 +1062,22 @@ export class Ad4mSpace implements PageSource {
       const id = l.source;
       const mine = (path: string) => links.find((x) => x.source === id && x.predicate === path);
       if (shape.cls === form.call && (!form.we || mine('we://kind')?.target.includes('call'))) hung.calls.includes(id) || hung.calls.push(id);
-      else if (shape.cls === form.line && !form.to.held && mine(form.to.path) || links.some((x) => x.predicate === EXTRACTED && x.target === id)) hung.kinds.set(id, shape.cls);
+      else if (shape.cls === form.line && !form.to.held && mine(form.to.path) || links.some((x) => x.predicate === EXTRACTED && x.target === id)) hung.kinds.set(id, [...new Set([...(hung.kinds.get(id) ?? []), shape.cls])]);
     }
   }
   private async readHung(form: TalkForm): Promise<void> {
     const { uuid } = this.handle;
     const calls = (await this.reader.query(uuid, form.call, { ...(form.we ? { where: { kind: 'call' } } : {}), limit: WHOLE })).rows.map((r) => r.id);
-    const kinds = new Map<string, string>();
+    const kinds = new Map<string, string[]>();
     // Where a call holds its lines, the spoken ones are left out of every answer already (`unheard`).
-    if (calls.length && !form.to.held) for (const { id } of (await this.reader.query(uuid, form.line, { where: { [form.to.name]: calls }, limit: WHOLE })).rows) kinds.set(id, form.line);
-    const found = [...new Set((await this.reader.links(uuid, { predicate: EXTRACTED })).map((l) => l.target))];
+    if (calls.length && !form.to.held) for (const { id } of (await this.reader.query(uuid, form.line, { where: { [form.to.name]: calls }, limit: WHOLE })).rows) kinds.set(id, [form.line]);
+    const links = (await this.reader.links(uuid, { predicate: EXTRACTED })).map((l) => l.target);
+    // Without an answer nobody knows what is only suggested: then none of it is at the place, and it is asked again.
+    const open = this.finds ? await this.found!.suggested().catch(() => void setTimeout(() => { this.hung.stale = true; this.log.push({ address: '' }); this.tell(); }, SETTLES)) : undefined;
+    const found = [...new Set([...links, ...(open ?? [])])];
     const of = found.length ? await this.reader.classesOf(uuid, found) : {};
     const kept = new Set<string>();
-    const [open, only] = found.length ? await Promise.all([this.finds ? this.found!.suggested() : undefined, this.reader.links(uuid, { predicate: ONLY })]) : [];
+    const only = found.length ? await this.reader.links(uuid, { predicate: ONLY }) : [];
     const { seen, known } = this.hung;
     for (const id of found) {
       // The word that it is a suggestion can come a moment after the thing itself: what is new here waits for it.
@@ -1083,9 +1086,8 @@ export class Ad4mSpace implements PageSource {
       else seen.set(id, first);
       const fresh = Date.now() - first < SETTLES;
       if (fresh && !open?.has(id)) setTimeout(() => { this.hung.stale = true; this.log.push({ address: '' }); this.tell(); }, SETTLES);
-      if (open && !open.has(id) && !fresh && !only!.some((l) => l.source === id)) { kept.add(id); continue; }
-      const shape = [...this.groups!.values()].map((g) => g.shape).find((s) => of[id]?.includes(s.name) || of[id]?.includes(s.cls));
-      if (shape) kinds.set(id, shape.cls);
+      if (open && !open.has(id) && !fresh && !only.some((l) => l.source === id)) { kept.add(id); continue; }
+      kinds.set(id, [...this.groups!.values()].map((g) => g.shape).filter((s) => of[id]?.includes(s.name) || of[id]?.includes(s.cls)).map((s) => s.cls));
     }
     const same = JSON.stringify([this.hung.calls, [...this.hung.kinds], [...this.hung.kept]]) === JSON.stringify([calls, [...kinds], [...kept]]);
     // What is another now is told to who shows it.
@@ -1096,7 +1098,7 @@ export class Ad4mSpace implements PageSource {
   /** The place counts anew, and each kind something hangs in. */
   private hungNow(): void {
     this.log.push({ address: '' });
-    for (const [name, g] of this.groups ?? []) if (g.shape.cls === this.form?.call || [...this.hung.kinds.values()].includes(g.shape.cls)) this.log.push({ address: name });
+    for (const [name, g] of this.groups ?? []) if (g.shape.cls === this.form?.call || [...this.hung.kinds.values()].flat().includes(g.shape.cls)) this.log.push({ address: name });
   }
 
   private nameOf(shape: Shape): string {

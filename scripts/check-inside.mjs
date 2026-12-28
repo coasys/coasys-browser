@@ -6,10 +6,15 @@
  *   AD4M_WORLD=… PORT=4179 node scripts/check-inside.mjs [folder for pictures]
  */
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { Ad4mClient, counter, launch, person, poll, sourceOf } from './lib.mjs';
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
+const { SHACLShape } = createRequire(new URL('../web/package.json', import.meta.url))('@coasys/ad4m');
 const { ok, end } = counter();
 const outside = new Ad4mClient(world.mira.url, world.mira.admin);
+const action = (predicate, target) => ({ action: target === 'value' ? 'setSingleTarget' : 'addLink', source: 'this', predicate, target });
+const BOOK = SHACLShape.fromJSON({ node_shape_uri: 'ad4m://InterpretationOverlayShape', target_class: 'ad4m://InterpretationOverlay', constructor_actions: [action('ad4m://interp/kind', 'create')], destructor_actions: [],
+  properties: [{ path: 'ad4m://interp/kind', name: 'kind', min_count: 1, max_count: 1, setter: [action('ad4m://interp/kind', 'value')] }, { path: 'ad4m://interp/run', name: 'run', min_count: 0, max_count: 1, setter: [action('ad4m://interp/run', 'value')] }] });
 const browser = await launch();
 const enc = (id) => id.replace(/[%|@~#/]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 const me = await person(await browser.newContext({ viewport: { width: 1280, height: 720 }, permissions: ['camera', 'microphone'] }), { ...world.mira, token: world.mira.admin, shots: process.argv[2], name: 'inside-', shut: true, strip: true });
@@ -31,6 +36,57 @@ async function place(what, kit) {
   let shapes = [];
   await poll(async () => (shapes = await space.shapes()).length > 5, 30000);
   return { space, at: sourceOf(world.mira, space.uuid), shapes };
+}
+/**
+ * Three are suggested as a node writes them down: a record, that it was found in the call, and the word that nobody has decided.
+ * One is kept, one skipped, one left open. Seen by two people, after leaving, a reload and a new start.
+ */
+async function undecided(what, space, at, call, form, withOther = false) {
+  const base = (i) => `we://interpreted/${encodeURIComponent(call)}/taskblock/${i}`;
+  const titles = ['Plant the hedge', 'Clean the shed', 'Draft the design doc'];
+  const second = withOther ? await person(await browser.newContext({ viewport: { width: 1280, height: 720 }, permissions: ['camera', 'microphone'] }), { ...world.yuki, token: world.yuki.admin, shut: true, strip: true, shots: process.argv[2], name: 'inside-second-' }) : undefined;
+  const both = [[me, at], ...(second ? [[second, sourceOf(world.yuki, world.team.yuki)]] : [])];
+  const seen = (p) => p.page.evaluate(() => { const { plane, world } = window.browser; return world.links(plane.current).map((l) => world.label(l.child)).map((l) => ({ name: l.name, suggested: Boolean(l.suggested) })); });
+  const of = async (p) => (await seen(p)).filter((c) => titles.includes(c.name)).map((c) => c.name).sort().join();
+  for (const [p, a] of both) { await p.go(`${a}|`); await poll(async () => (await seen(p)).some((c) => c.name === 'Repair the gate'), 30000); }
+  const wrong = [];
+  let watching = true;
+  // Not for a moment either.
+  const watch = Promise.all(both.map(async ([p]) => { while (watching) { const now = await of(p).catch(() => ''); if (now) wrong.push([p === me ? 'first' : 'second', now]); await new Promise((r) => setTimeout(r, 150)); } }));
+  // The node keeps its book by a kind of its own, which is in the space from the first run on: a suggestion is of two kinds.
+  await space.registerShapes([BOOK]);
+  await me.page.waitForTimeout(1500);
+  for (const [i, title] of titles.entries()) {
+    await space.mutate([{ op: 'create', class: form.task, id: base(i), values: { title } }]);
+    await space.addLinks([{ source: call, predicate: 'we://extracted', target: base(i) }, { source: base(i), predicate: 'ad4m://interp/kind', target: 'literal:string:create' }]);
+  }
+  await me.page.waitForTimeout(7000);
+  watching = false;
+  await watch;
+  ok(`${what}: three are suggested, and none of them is on the place, not for a moment`, !wrong.length, wrong.slice(0, 6));
+  const inCall = ([p, a]) => p.go(`${a}|`, `${a}|${enc(call)}`);
+  for (const [i, one] of both.entries()) { await inCall(one); ok(`${what}: in the call all three are, as suggestions, for the ${i ? 'second' : 'first'}`, await poll(async () => (await seen(one[0])).filter((c) => titles.includes(c.name) && c.suggested).length === 3, 15000), await seen(one[0])); }
+  await me.page.evaluate((i) => window.browser.world.judge(i, true), `${at}|${enc(base(0))}`);
+  await me.page.evaluate((i) => window.browser.world.judge(i, false), `${at}|${enc(base(1))}`);
+  await me.page.waitForTimeout(2500);
+  const right = async (when) => { for (const [i, [p, a]] of both.entries()) {
+    await p.go(`${a}|`);
+    const good = await poll(async () => (await of(p)) === titles[0], 25000);
+    await p.page.waitForTimeout(4500);
+    ok(`${what}: ${when} exactly the kept one is on the place of the ${i ? 'second' : 'first'}`, good && (await of(p)) === titles[0], await seen(p));
+  } };
+  await right('kept one, skipped one, left one:');
+  await second?.shot(`${form.key}-place`);
+  const again = async ([p]) => { await p.page.reload(); await p.until(() => window.browser?.world.node.endsWith('/node|'), null, 20000); await p.settle(700); };
+  for (const one of both) await again(one);
+  await right('after a reload');
+  // Nothing that was remembered here helps or misleads.
+  for (const one of both) { await one[0].page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('arrange:')) localStorage.removeItem(k); }); await again(one); }
+  await right('after a new start');
+  for (const [i, one] of both.entries()) { await inCall(one); ok(`${what}: the open one is in the call still, and the skipped one nowhere, for the ${i ? 'second' : 'first'}`, await poll(async () => { const all = await seen(one[0]); return all.some((c) => c.name === titles[2] && c.suggested) && !all.some((c) => c.name === titles[1]); }, 15000), await seen(one[0])); }
+  if (!second) return;
+  ok(`${what}: no mistakes on the page of the second`, !second.errors.length, second.errors);
+  await second.page.context().close();
 }
 /** `form`: how a call, a line of it and a thing are written here. */
 async function run(what, kit, form) {
@@ -82,19 +138,27 @@ async function run(what, kit, form) {
   // The list has all of it.
   const mode = await me.page.evaluate((i) => { const { world } = window.browser; return world.modes(i); }, `${at}|`);
   console.log(`     modes ${JSON.stringify(mode)}`);
+  await undecided(what, space, at, call, form);
   // Many things: now the place folds, by its own things only.
   for (let i = 0; i < 24; i++) await make(form.task, `work://more${i}`, { title: `More ${i}` });
   await me.page.waitForTimeout(3000);
   await me.go();
   await me.go(`${at}|`);
   const label = async () => me.page.evaluate(() => { const { plane, world } = window.browser; return world.links(plane.current).map((l) => { const x = world.label(l.child); return `${x.name}: ${x.line}`; }); });
-  ok(`${what}: folded, a circle counts the things of the place`, await poll(async () => (await label()).some((l) => / 29 things/.test(l)), 8000), await label());
+  ok(`${what}: folded, a circle counts the things of the place`, await poll(async () => (await label()).some((l) => / 30 things/.test(l)), 8000), await label());
   await me.shot(`${form.key}-4-folded`);
 }
 await run('Coasys', 'coasys', { key: 'coasys', word: 'we://TextBlock', task: 'we://TaskBlock', call: 'we://CollectionBlock', callValues: { kind: 'call', mode: 'feed', title: 'Call' },
   line: async (space, call, id, text, cls) => space.mutate([{ op: 'create', class: 'we://TextBlock', id, values: { text, source: 'spoken' }, parent: { id: call, predicate: 'ad4m://has_child' } }]) });
 await run('Working group', 'hall', { key: 'group', word: 'Word', task: 'Task', call: 'Gathering', callValues: { started: new Date().toISOString() },
   line: async (space, call, id, text, cls) => space.mutate([{ op: 'create', class: cls, id, values: { text, on: call } }]) });
+// Two people at two nodes, in the space they share.
+{
+  const space = (await outside.perspective.all()).find((p) => p.uuid === world.team.uuid);
+  const call = `work://call-${Date.now()}`;
+  await space.mutate([{ op: 'create', class: 'we://CollectionBlock', id: call, values: { kind: 'call', mode: 'feed', title: 'Call' } }, { op: 'create', class: 'we://TaskBlock', id: `work://gate-${Date.now()}`, values: { title: 'Repair the gate' } }]);
+  await undecided('Two people', space, sourceOf(world.mira, space.uuid), call, { key: 'two', task: 'we://TaskBlock' }, true);
+}
 ok('no mistakes on the page', !me.errors.length, me.errors);
 await browser.close();
 end();

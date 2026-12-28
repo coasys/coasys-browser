@@ -76,7 +76,8 @@ const left = async (id) => (await outside.perspective.queryLinks(team.uuid, { so
 ok('in the space the kept one is a record, and of a skipped new one nothing is left', (await left(first.id)) > 0 && ((await left(second.id)) === 0) === fresh, [await left(first.id), await left(second.id)]);
 await mira.shot('73-kept-and-skipped');
 const titles = async () => (await outside.perspective.modelQuery(team.uuid, 'we://TaskBlock', '{}')).instances.filter((r) => /^work:/.test(r.id)).map((r) => r.title).sort().join();
-if ((await cards(mira)).some(isNew)) {
+// With LEAVE=1 what is left stays undecided, to see that it is not on the place.
+if (!process.env.LEAVE && (await cards(mira)).some(isNew)) {
   await mira.page.locator('.call [data-do=keepAll]').click();
   ok('Keep all', await poll(async () => !(await cards(mira)).some(isNew), 20000), await cards(mira));
 }
@@ -92,6 +93,7 @@ await mira.page.waitForTimeout(1200);
 await mira.shot('74-flow-state');
 // On the place is what was there and what was kept, and no suggestion.
 const open = (await cards(yuki)).filter(isNew).map((c) => c.id);
+console.log(`     left undecided: ${open.length}`);
 const keptAt = first.id.replace(at.mira, at.yuki);
 await yuki.go(`${at.yuki}|`);
 ok('what was kept stands on the place of the other one, and no suggestion', await poll(async () => { const all = await cards(yuki); return all.some((c) => c.id === keptAt) && all.some((c) => c.name === 'Sharpen all chisels') && all.every((c) => !open.includes(c.id) && !c.suggested); }, 10000), [keptAt, open, await cards(yuki)]);
@@ -107,7 +109,7 @@ for (const [p, n] of [[mira, 'mira'], [yuki, 'yuki']]) {
   await p.until(() => window.browser?.world.node.endsWith('/node|'), null, 20000);
   await p.settle(700);
   await p.go(`${at[n]}|`);
-  ok(`after the call and a new start ${n} has the kept one on the place, and the call as “Calls”`, await poll(async () => { const all = await cards(p); return all.some((c) => c.id === first.id.replace(at.mira, at[n]) && !c.suggested) && all.some((c) => /^Calls · 1$/.test(c.name)) && !all.some((c) => c.word === 'Call'); }, 40000), await cards(p));
+  ok(`after the call and a new start ${n} has the kept one on the place, and the call as “Calls”`, await poll(async () => { const all = await cards(p); return all.some((c) => c.id === first.id.replace(at.mira, at[n]) && !c.suggested) && all.every((c) => !open.some((o) => o.split('|')[1] === c.id.split('|')[1])) && all.some((c) => /^Calls · 1$/.test(c.name)) && !all.some((c) => c.word === 'Call'); }, 40000), await cards(p));
   await p.shot('76-after');
 }
 for (const p of [mira, yuki]) await p.page.context().browser().close();

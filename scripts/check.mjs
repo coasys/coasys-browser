@@ -17,6 +17,8 @@ const at = () => page.evaluate(() => window.browser.plane.currentPath.join(' > '
 const inFrame = page.locator('.frame.current .rect');
 const text = async () => (await inFrame.innerText()).replace(/\s+/g, ' ');
 const middle = (id) => page.evaluate((i) => { const f = [...document.querySelectorAll('.frame')].find((e) => e.dataset.path.endsWith(`/${i}`)); const b = f.querySelector('.disc').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2, b.width]; }, id);
+/** The bar has no button for it: a view stands at its place on the map. */
+const view = () => page.evaluate(() => window.browser.mode('view'));
 const into = async (id) => { const [x, y] = await middle(id); await page.mouse.dblclick(x, y); await settle(); };
 /** The tree of a level as it is stands in the panel beside it. */
 const raw = async () => { await page.evaluate(() => window.browser.open('about')); await page.locator('.about [data-raw]').click(); await page.evaluate(() => window.browser.open('')); };
@@ -50,7 +52,7 @@ ok('one crumb per level', (await page.locator('.bar').innerText()).replace(/\s+/
 await raw();
 await settle();
 ok('raw prints the tree', /^RECORD topic-0 OF DiscussionTopic title "Roof of the hall"/.test(await text()), await text());
-await bar('View').click();
+await view();
 await settle();
 ok('a record gets the view for records', (await text()).includes('Roof of the hall') && !(await text()).startsWith('RECORD'), await text());
 await page.keyboard.press('Escape');
@@ -140,7 +142,10 @@ await page.evaluate(() => {
 await into('examples|');
 await into('circle|Poll');
 // Mounted once more, as the view it is now.
-for (const mode of ['Canvas', 'View']) { await bar(mode).click(); await settle(400); }
+await bar('Canvas').click();
+await settle(400);
+await view();
+await settle(400);
 for (const text of ['column', 'element', 'native', 'link', 'we link']) await inFrame.getByText(text, { exact: true }).first().click({ timeout: 3000 });
 await page.waitForTimeout(400);
 ok('a view brings no code: no handler text, no markup, no address that is code', (await page.evaluate(() => window.harm)) === undefined && (await inFrame.locator('img, script, iframe').count()) === 0 && (await at()) === 'home > examples| > circle|Poll', await inFrame.innerHTML());
@@ -151,7 +156,10 @@ ok('and it did not take the content policy to stop that', (await page.evaluate((
 // A view that would stand still for years.
 await page.evaluate(() => window.browser.engine.addView('polls', `VIEW\n  FORMAT 1\n  USES ( PREFIX we, ADDRESS builtin:we )\n  BODY\n    we:Column\n      LOCAL ( FIELD ( NAME n, TYPE array, INITIAL ( LIST ( ${Array.from({ length: 200 }, (_, i) => `VALUE ${i}`).join(', ')} ) ) ) )\n      we:text ( TEXT ( EXPR "count(${'local.n.filter(x, '.repeat(6)}false${')'.repeat(6)})" ) )\n      we:text ( TEXT ( EXPR "${'count(local.n.filter(x, '.repeat(6)}1 > 2${') )'.repeat(6)}" ) )\n      we:text ( TEXT "the rest" )`));
 const began = Date.now();
-for (const mode of ['Canvas', 'View']) { await bar(mode).click(); await settle(400); }
+await bar('Canvas').click();
+await settle(400);
+await view();
+await settle(400);
 ok('what takes too much is left out, the rest is there and the page says so', (await text()).includes('the rest') && (await page.locator('.frame.current .short').innerText().catch(() => '')).includes('takes too much to work out') && Date.now() - began < 15000, [Date.now() - began, await text()]);
 const inline = await page.evaluate(() => { const s = document.createElement('script'); s.textContent = 'window.harm = 1'; document.body.append(s); return [window.harm, window.stopped.length]; });
 await page.waitForTimeout(100);

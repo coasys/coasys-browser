@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Went } from '../src/can';
 import { coded, Levels, PAGE, split } from '../src/levels';
+import { MemorySpace } from '../src/memory';
 import { recordOf } from '../src/record';
 import { node as n, part, type Tree } from '../src/tree';
+import { tree } from './text';
 
 const action = (name: string, kind: string, ...params: Tree[]) => n('ACTION', null, n('NAME', name), n('KIND', kind), n('LABEL', `Do ${name}`), n('PARAMS', null, ...params));
 const param = (name: string, ...more: Tree[]) => n('PARAM', null, n('NAME', name), n('TYPE', 'string'), n('LABEL', name), ...more);
@@ -169,4 +171,34 @@ test('a kind that is not given is said on the map, and is not the same as one wi
 test('what is too much for the map is said, with how much of it is there', () => {
   assert.deepEqual(mapOf({ Plant: { n: 20500 } }).missing, ['Only the first 20,000 of 20,500 “Plant” are here']);
   assert.deepEqual(mapOf({ Plant: { n: 20000 } }).missing, []);
+});
+
+test('of too many lines between things it is said how many are there', () => {
+  const space = new MemorySpace(tree(`NEIGHBOURHOOD s
+  NAME "Beds"
+  ADDRESS "neighbourhood://s"
+  DNA
+    SHAPE
+      NAME Plant
+      PROPERTY ( NAME title, TYPE string )
+    SHAPE
+      NAME Thread
+      LABEL "thread"
+      CONNECTS ( FROM source, TO target, WORDS label )
+      RELATION ( NAME source, REQUIRED )
+      RELATION ( NAME target, REQUIRED )
+      PROPERTY ( NAME label, TYPE string )
+  GROUP
+    OF Plant
+    RECORD a ( title "Fern" )
+    RECORD b ( title "Basil" )
+  GROUP
+    OF Thread
+${Array.from({ length: 1200 }, (_, i) => `    RECORD t${i} ( source <a>, target <b>, label "by" )`).join('\n')}
+`));
+  const levels = new Levels({ open: (source, address, ask) => (source === 's' ? space.open(address, ask) : null), send: () => n('RECEIPT', 'new'), answerTo: () => Promise.resolve(undefined), watch: () => () => {} }, { start: [{ id: 's|', name: 'Beds', note: 'test' }], sources: ['s'], copies: 0, forSpaces: [], fits: () => undefined, asks: () => [], one: true });
+  levels.arrived(['home', 's|']);
+  const m = levels.map('s|')!;
+  assert.equal(m.named.length, 1000);
+  assert.deepEqual(m.missing, ['Only the first 1,000 of 1,200 lines of “thread” are here']);
 });

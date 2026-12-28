@@ -4,7 +4,7 @@
  * of a place after a change, a view that draws nothing, the keys.
  *
  *   PORT=… node scripts/check-open-view.mjs [folder for pictures]
- *   PARTS=wall,in,near,phone,bar,switch,nothing,refused,page,keys: only these, each on its own
+ *   PARTS=wall,in,near,phone,bar,switch,nothing,refused,page,people,keys: only these, each on its own
  */
 import { counter, launch, person } from './lib.mjs';
 const { ok, end } = counter();
@@ -290,6 +290,37 @@ if (part('page')) {
   await page.evaluate((v) => window.browser.install('notes', v, {}, true), 'VIEW\n  FORMAT 1\n  NAME "Notes as cards"\n  USES ( PREFIX we, ADDRESS builtin:we )\n  FOR Note\n  BODY\n    we:text ( TEXT "hi" )\n');
   await page.waitForTimeout(900);
   ok('and what stands beside its map is as new as the map', /Notes as cards/.test(await page.locator('.frame.current .dna-side').innerText()), await page.locator('.frame.current .dna-side').innerText());
+  await page.context().close();
+}
+
+// ---- people ----
+if (part('people')) {
+  const p = await open();
+  const { page } = p;
+  await p.go('hall|');
+  await page.locator('.map-tilt button.tilt').click();
+  await p.settle(900);
+  const heights = () => page.locator('.map-tilt [data-measure]').evaluateAll((l) => l.map((b) => b.dataset.measure));
+  const be = (path) => page.evaluate((to) => window.browser.send('hall', 'around:', 'be', { did: 'did:x:guest', path: to }), path);
+  const before = await heights();
+  await page.evaluate(() => { const { world } = window.browser; const was = world.known; window.known = { name: 'Guest' }; world.known = (did) => (did === 'did:x:guest' ? window.known : was.call(world, did)); });
+  // On a node who is here is told apart from everything else, and the map stays the same one.
+  await page.evaluate(() => { const { world } = window.browser; const was = world.tree; world.tree = (id) => (id === 'hall|around:' ? ['GROUP', null, false, [['WHO', 'did:x:guest', true, [['PATH', null, false, [['VALUE', 't-soup', false, []]]]]]]] : was.call(world, id)); window.back = () => { world.tree = was; }; window.browser.map.soon(); });
+  await page.waitForTimeout(500);
+  ok('who comes while the ground is tipped can be its height', !before.includes('who') && (await heights()).includes('who'), [before, await heights()]);
+  const face = () => page.locator('.map-who .face[title=Guest]').evaluate((e) => [e.textContent, e.style.backgroundImage]);
+  await page.evaluate(() => window.back());
+  await be(['t-soup']);
+  await page.waitForTimeout(500);
+  const first = await face();
+  await page.evaluate(() => { window.known = { name: 'Guest', picture: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' }; });
+  await be(['t-soup']);
+  await page.waitForTimeout(300);
+  const then = await face();
+  ok('a picture that comes after the name is shown', first.join() === 'G,' && then[0] === '' && /^url/.test(then[1]), [first, then.map((x) => x.slice(0, 40))]);
+  await page.evaluate(() => window.browser.send('hall', 'around:', 'leave', { did: 'did:x:guest' }));
+  await page.waitForTimeout(500);
+  ok('and with the last one that height goes', !(await heights()).includes('who'), await heights());
   await page.context().close();
 }
 

@@ -359,7 +359,9 @@ export class Tilt {
   /** Which height is showing. `T` from flat always comes back to how much is there. */
   private measure = 'much';
   private painted = '';
-  private offered?: { m: Drawing; around: unknown; list: Measure[] };
+  private offered?: { m: Drawing; hasChange: boolean; numbers: { id: string; label: string; unit: string }[] };
+  /** Whether somebody was at a thing of the map when it was drawn last. */
+  private peopled = false;
   /** The grounds that are built: of the map one is in, and of the one that one goes to. */
   private made: { m: Drawing; measure: string; places: number; field: HeightField; lines: Contour[] }[] = [];
 
@@ -518,15 +520,19 @@ export class Tilt {
 
   private offersFor(m: Drawing): Measure[] {
     const source = this.source(m);
-    // Somebody may come while one looks: then there is one more height to choose, and with the last one it goes.
-    const around = source ? this.world.tree(`${source}|around:`) : null;
-    if (this.offered?.m === m && this.offered.around === around) return this.offered.list;
-    const hasChange = this.anyAt(m);
-    const who = source ? hereCounts(source, m.at, m.things.length, pathsOf(around)) : undefined;
-    const numbers = source ? this.numbers(source) : [];
-    const list = measures(hasChange, Boolean(who), numbers);
-    this.offered = { m, around, list };
-    return list;
+    // Of thousands of things these are asked for once. Who is here is asked each time: somebody may come while one looks.
+    if (this.offered?.m !== m) this.offered = { m, hasChange: this.anyAt(m), numbers: source ? this.numbers(source) : [] };
+    this.peopled = this.anyHere(m);
+    return measures(this.offered.hasChange, this.peopled, this.offered.numbers);
+  }
+  private anyHere(m: Drawing): boolean {
+    const source = this.source(m);
+    return source !== undefined && pathsOf(this.world.tree(`${source}|around:`)).some((path) => m.at.has(`${source}|${coded(path.at(-1)!)}`));
+  }
+  /** Somebody came, moved or went. The map is drawn again only when that is another choice. */
+  around(): void {
+    const m = this.wanted ? this.offered?.m : undefined;
+    if (m && this.anyHere(m) !== this.peopled) this.redraw();
   }
 
   /** The first time something was written is enough to offer “what changed”. */

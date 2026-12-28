@@ -58,7 +58,7 @@ export class MemorySpace implements PageSource {
   private me: string;
   private may: Set<string>;
   /** Who is where, for as long as they say so. It is not a record and it lays nothing out. */
-  private whos = new Map<string, { path: string[]; point?: { on: string; x: number; y: number } }>();
+  private whos = new Map<string, { path: string[]; point?: { on: string; x: number; y: number }; call?: string; show?: boolean }>();
   private lookers = new Set<() => void>();
 
   constructor(private tree: Tree, private changed: () => void = () => {}) {
@@ -296,7 +296,7 @@ export class MemorySpace implements PageSource {
     return () => void this.lookers.delete(look);
   }
   private aroundTree(): Tree {
-    const rows = [...this.whos].sort(([a], [b]) => (a < b ? -1 : 1)).map(([did, s]): Tree => ['WHO', did, true, [n('PATH', null, ...s.path.map((a) => n('VALUE', a))), ...(s.point ? [n('POINT', s.point.on, n('X', s.point.x), n('Y', s.point.y))] : [])]]);
+    const rows = [...this.whos].sort(([a], [b]) => (a < b ? -1 : 1)).map(([did, s]): Tree => ['WHO', did, true, [n('PATH', null, ...s.path.map((a) => n('VALUE', a))), ...(s.call ? [n('CALL', s.call, ...(s.show === false ? [n('SHOW', 'off')] : []))] : []), ...(s.show === false && !s.call ? [n('SHOW', 'off')] : []), ...(s.point ? [n('POINT', s.point.on, n('X', s.point.x), n('Y', s.point.y))] : [])]]);
     return n('GROUP', null, n('NAME', 'around:'), ...rows);
   }
   /** `did` names somebody else: the page's own word is about whoever holds the space. */
@@ -308,12 +308,14 @@ export class MemorySpace implements PageSource {
       const path = (Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : []).slice(0, 12);
       const had = this.whos.get(did);
       const same = Boolean(had && had.path.length === path.length && had.path.every((a, i) => a === path[i]));
-      this.whos.set(did, { path, ...(same && had?.point ? { point: had.point } : {}) });
+      const call = given.get('call');
+      const show = given.get('show');
+      this.whos.set(did, { path, ...(same && had?.point ? { point: had.point } : {}), ...(typeof call === 'string' && call ? { call } : {}), ...(show === false || show === 'off' ? { show: false } : {}) });
     } else if (name === 'point') {
       const had = this.whos.get(did) ?? { path: [] as string[] };
       const on = given.get('on');
       const [x, y] = [Number(given.get('x')), Number(given.get('y'))];
-      this.whos.set(did, { path: had.path, ...(typeof on === 'string' && Number.isFinite(x) && Number.isFinite(y) ? { point: { on, x, y } } : {}) });
+      this.whos.set(did, { path: had.path, ...(had.call ? { call: had.call } : {}), ...(had.show === false ? { show: false } : {}), ...(typeof on === 'string' && Number.isFinite(x) && Number.isFinite(y) ? { point: { on, x, y } } : {}) });
     } else return refusal('not-found', `${name || 'This'}: not an action of who is here`);
     for (const f of this.lookers) f();
     return n('RECEIPT', 'around:');

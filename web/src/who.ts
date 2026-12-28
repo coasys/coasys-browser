@@ -11,26 +11,42 @@ export const MOST = 5;
 /** How long a face takes to go from one thing to the next, in milliseconds. */
 export const EASE = 200;
 
-export interface Person { did: string; path: string[]; /** The thing they point at, when they are on this level. */ point?: string }
+export interface Person {
+  did: string;
+  path: string[];
+  /** The thing they point at, when they are on this level. */
+  point?: string;
+  /** The call they are in. Absent when they are only around. */
+  call?: string;
+  /** They turned “Show where I am” off: no mark on the map. */
+  hidden?: boolean;
+}
 export interface FaceAt { x: number; y: number; /** On the last spot, how many more there are. Else 0. */ more: number }
+
+const off = (node: Tree | undefined): boolean => node?.[1] === false || node?.[1] === 'off' || node?.[1] === 'no';
 
 /** One person once: the device that is in a call, else the last that was heard. The one looking is left out. */
 export function peopleIn(tree: Tree | null, me?: string): Person[] {
-  const all = new Map<string, Person & { call: boolean }>();
+  const all = new Map<string, Person & { prefer: boolean }>();
   for (const w of tree?.[3] ?? []) {
     if (w[0] !== 'WHO') continue;
     const did = String(w[1] ?? '');
     if (!did || did === me) continue;
     const had = all.get(did);
-    if (had?.call) continue;
+    if (had?.prefer) continue;
+    const call = part(w, 'CALL');
     const point = part(w, 'POINT');
+    const prefer = Boolean(call);
     all.set(did, {
-      did, call: Boolean(part(w, 'CALL')),
+      did, prefer,
       path: (part(w, 'PATH')?.[3] ?? []).map((v) => String(v[1] ?? '')),
       ...(point && point[1] !== null && point[1] !== undefined ? { point: String(point[1]) } : {}),
+      ...(prefer ? { call: String(call![1] ?? 'on') } : {}),
+      // On the person, or on the call: they asked not to be shown.
+      ...(off(part(w, 'SHOW')) || off(call && part(call, 'SHOW')) ? { hidden: true } : {}),
     });
   }
-  return [...all.values()].sort((a, b) => (a.did < b.did ? -1 : 1)).map(({ did, path, point }) => ({ did, path, ...(point ? { point } : {}) }));
+  return [...all.values()].sort((a, b) => (a.did < b.did ? -1 : 1)).map(({ did, path, point, call, hidden }) => ({ did, path, ...(point ? { point } : {}), ...(call ? { call } : {}), ...(hidden ? { hidden } : {}) }));
 }
 
 /**

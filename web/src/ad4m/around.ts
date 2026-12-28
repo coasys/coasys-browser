@@ -14,7 +14,7 @@ export interface Air {
   now?(): number;
 }
 /** `path`: the addresses from the space inwards. `call`: the one they are in, and where it is. */
-export interface Where { path: string[]; call?: { id: string; at: string; note?: string; /** By which way their sound goes: `relay` of a node, or `mesh`, from person to person. */ how?: string; /** The number of the choice that is about. */ turn?: number }; }
+export interface Where { path: string[]; call?: { id: string; at: string; note?: string; /** By which way their sound goes: `relay` of a node, or `mesh`, from person to person. */ how?: string; /** The number of the choice that is about. */ turn?: number }; /** False when they turned “Show where I am” off. */ show?: boolean }
 export interface Point { on: string; x: number; y: number }
 export interface Seen extends Where { did: string; device: string; point?: Point }
 
@@ -64,7 +64,7 @@ export class Around {
   private say(ask = false): Promise<unknown> {
     const { mine } = this;
     if (ask) this.asked = true;
-    return this.send(WHERE, mine ? { p: mine.path.slice(0, DEEP), ...(mine.call ? { c: [mine.call.id, mine.call.at, mine.call.note ?? '', mine.call.how ?? '', mine.call.turn ?? 0] } : {}), ...(ask ? { ask: true } : {}) } : { bye: true });
+    return this.send(WHERE, mine ? { p: mine.path.slice(0, DEEP), ...(mine.call ? { c: [mine.call.id, mine.call.at, mine.call.note ?? '', mine.call.how ?? '', mine.call.turn ?? 0] } : {}), ...(mine.show === false ? { show: false } : {}), ...(ask ? { ask: true } : {}) } : { bye: true });
   }
   /** Who is here is to say so. */
   ask(): Promise<unknown> {
@@ -103,8 +103,9 @@ export class Around {
       if (!Array.isArray(said.p) || !said.p.every(text)) continue;
       if (!had && this.seen.size >= MOST) continue;
       const [id, at, note, how, turn] = Array.isArray(said.c) ? said.c : [];
-      const next = { did: author, device: source, path: said.p.slice(0, DEEP) as string[], ...(text(id) && text(at) ? { call: { id, at, ...(text(note) && note ? { note } : {}), ...(how === 'relay' || how === 'mesh' ? { how } : {}), ...(Number.isSafeInteger(turn) && (turn as number) > 0 && (turn as number) < 1e6 ? { turn: turn as number } : {}) } } : {}), at: now, n: said.n, point: had?.point, pointAt: had?.pointAt ?? 0, pointN: had?.pointN ?? 0 };
-      const same = had && JSON.stringify([had.path, had.call]) === JSON.stringify([next.path, next.call]);
+      const show = said.show === false || said.show === 'off';
+      const next = { did: author, device: source, path: said.p.slice(0, DEEP) as string[], ...(text(id) && text(at) ? { call: { id, at, ...(text(note) && note ? { note } : {}), ...(how === 'relay' || how === 'mesh' ? { how } : {}), ...(Number.isSafeInteger(turn) && (turn as number) > 0 && (turn as number) < 1e6 ? { turn: turn as number } : {}) } } : {}), ...(show ? { show: false as const } : {}), at: now, n: said.n, point: had?.point, pointAt: had?.pointAt ?? 0, pointN: had?.pointN ?? 0 };
+      const same = had && JSON.stringify([had.path, had.call, had.show]) === JSON.stringify([next.path, next.call, next.show]);
       // Who went elsewhere points at nothing here.
       if (!same) next.point = undefined;
       if (had?.call && had.call.id !== next.call?.id) this.out.set(`${author} ${had.call.id}`, now);
@@ -132,7 +133,7 @@ export class Around {
   left = (id: string, did?: string): boolean => (did ? this.out.has(`${did} ${id}`) : [...this.out.keys()].some((k) => k.endsWith(` ${id}`)));
 
   /** Everybody else, and my other devices. */
-  list = (): Seen[] => [...this.seen.values()].map(({ did, device, path, call, point }) => ({ did, device, path, ...(call ? { call } : {}), ...(point ? { point } : {}) }));
+  list = (): Seen[] => [...this.seen.values()].map(({ did, device, path, call, point, show }) => ({ did, device, path, ...(call ? { call } : {}), ...(point ? { point } : {}), ...(show === false ? { show: false } : {}) }));
   get where(): Where | undefined {
     return this.mine;
   }

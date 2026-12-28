@@ -13,11 +13,16 @@ test('one face for a person, the one in a call kept, and the one looking left ou
   const t = tree(who('did:me', ['a']), who('did:b', ['a'], 'p1'), who('did:b', ['b'], undefined, true), who('did:a', ['c']));
   assert.deepEqual(peopleIn(t, 'did:me'), [
     { did: 'did:a', path: ['c'] },
-    { did: 'did:b', path: ['b'] },
+    { did: 'did:b', path: ['b'], call: 'c' },
   ]);
   // The call came second and is kept: a later word without one does not replace it.
   const again = tree(who('did:b', ['a'], undefined, true), who('did:b', ['z']));
-  assert.deepEqual(peopleIn(again), [{ did: 'did:b', path: ['a'] }]);
+  assert.deepEqual(peopleIn(again), [{ did: 'did:b', path: ['a'], call: 'c' }]);
+  const quiet = tree(who('did:b', ['bed'], undefined, true), n('SHOW', 'off'));
+  // SHOW has to be on the person. A loose word does not hide them.
+  assert.equal(peopleIn(quiet)[0]?.hidden, undefined);
+  const hid = n('WHO', 'did:b', n('PATH', null, n('VALUE', 'bed')), n('CALL', 'c', n('SHOW', 'off')));
+  assert.deepEqual(peopleIn(tree(hid)), [{ did: 'did:b', path: ['bed'], call: 'c', hidden: true }]);
 });
 
 test('a face sits on the thing the way goes through, or on what is pointed at on this level', () => {

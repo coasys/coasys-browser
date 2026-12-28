@@ -583,17 +583,21 @@ export class MapView {
     // Those right round the middle have their names too, when there are not so many that one could not read them.
     const ring = m.middle ? m.tops : m.kids[one]!;
     const alone = ring.length <= 20 ? ring.filter((i) => !m.below[i] && sr[i]! > 7 && this.al[i]! > 0.5 && (this.plane.moving || !this.cardly(m, i))) : [];
-    const list = [...orbs, ...alone].filter((i) => sr[i]! < ORB && sr[i]! > 4 && i !== one && sx[i]! > -150 && sx[i]! < this.w + 150 && sy[i]! > 40 && sy[i]! < this.h + 40).sort((a, b) => sr[b]! - sr[a]! || a - b).slice(0, 90);
+    // Further out too, where few are in the window and they are big: a circle without a name says nothing.
+    const outer: number[] = [];
+    for (let i = 0; i < m.things.length && outer.length <= 40; i++) if (sr[i]! > 11 && i !== one && i !== into && this.al[i]! > 0.5 && sx[i]! > 0 && sx[i]! < this.w && sy[i]! > 0 && sy[i]! < this.h && (this.plane.moving || !this.cardly(m, i))) outer.push(i);
+    const far = new Set(outer.length <= 40 ? outer : []);
+    const list = [...new Set([...orbs, ...alone, ...far])].filter((i) => sr[i]! < ORB && sr[i]! > 4 && i !== one && sx[i]! > -150 && sx[i]! < this.w + 150 && sy[i]! > 40 && sy[i]! < this.h + 40).sort((a, b) => sr[b]! - sr[a]! || a - b).slice(0, 90);
     for (const i of list) {
       const p = m.by[i]!;
       const first = p < 0 || p === one;
-      let seen = first && ring.length > 24 ? soft(22, 34, er[i]!) : first || (p === into && ke > 0.6) ? 1 : soft(190, 270, p >= 0 ? er[p]! : this.h);
+      let seen = far.has(i) && !first ? soft(11, 15, sr[i]!) : first && ring.length > 24 ? soft(22, 34, er[i]!) : first || (p === into && ke > 0.6) ? 1 : soft(190, 270, p >= 0 ? er[p]! : this.h);
       if (seen < 0.05) continue;
       const [ox, oy] = p >= 0 ? [sx[p]!, sy[p]!] : middle ? [middle.x, middle.y] : [0, 0];
       const d = Math.hypot(sx[i]! - ox, sy[i]! - oy) || 1;
       let [dx, dy] = [(sx[i]! - ox) / d, (sy[i]! - oy) / d];
       // From far beyond all that hangs on it. From near that is somewhere else: then right at it, on the side where nothing hangs.
-      const close = first || p === into ? 1 - soft(230, 300, er[i]!) : 1 - soft(110, 170, er[i]!);
+      const close = far.has(i) && !first && !m.below[i] ? 1 : first || p === into ? 1 - soft(230, 300, er[i]!) : 1 - soft(110, 170, er[i]!);
       seen *= Math.abs(close * 2 - 1);
       const beyond = close > 0.5;
       const [x, y] = beyond ? [ex[i]! + dx * (er[i]! + 7), ey[i]! + dy * (er[i]! + 7)] : [sx[i]! - dx * (sr[i]! + 9), sy[i]! - dy * (sr[i]! + 9)];
@@ -608,15 +612,27 @@ export class MapView {
       ctx.font = font;
       const w = Math.max(...lines.map((l) => ctx.measureText(l).width));
       const high = lines.length * line;
-      const [x0, y0] = [align === 'center' ? x - w / 2 : align === 'left' ? x : x - w, Math.abs(dy) < 0.5 ? y - high / 2 : dy > 0 ? y : y - high];
-      const box: [number, number, number, number] = [x0 - 3, y0 - 2, x0 + w + 3, y0 + high + 2];
-      if (taken.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1])) continue;
+      let [tx, along] = [x, align as CanvasTextAlign];
+      let [x0, y0] = [align === 'center' ? x - w / 2 : align === 'left' ? x : x - w, Math.abs(dy) < 0.5 ? y - high / 2 : dy > 0 ? y : y - high];
+      const boxed = (): [number, number, number, number] => [x0 - 3, y0 - 2, x0 + w + 3, y0 + high + 2];
+      const hits = (b: number[], over: number[][]) => over.some((q) => b[0]! < q[2]! && b[2]! > q[0]! && b[1]! < q[3]! && b[3]! > q[1]!);
+      let box = boxed();
+      if (hits(box, taken)) {
+        // Where few are in the window it stands on another side of the circle itself, when there is room on one.
+        if (!far.has(i)) continue;
+        const [cx, cy, g] = [sx[i]!, sy[i]!, sr[i]! + 8];
+        const others = [...far].filter((j) => j !== i).map((j) => [sx[j]! - sr[j]!, sy[j]! - sr[j]!, sx[j]! + sr[j]!, sy[j]! + sr[j]!]);
+        const side = ([['left', cx + g, cx + g, cy - high / 2], ['right', cx - g, cx - g - w, cy - high / 2], ['center', cx, cx - w / 2, cy + g], ['center', cx, cx - w / 2, cy - g - high]] as [CanvasTextAlign, number, number, number][])
+          .find(([, , a, b]) => { [x0, y0] = [a, b]; box = boxed(); return !hits(box, taken) && !hits(box, others); });
+        if (!side) continue;
+        [along, tx] = side;
+      }
       taken.push(box);
       ctx.globalAlpha = this.al[i]! * seen;
       ctx.fillStyle = first ? c.text : c.dim;
-      ctx.textAlign = align;
+      ctx.textAlign = along;
       ctx.textBaseline = 'top';
-      lines.forEach((l, k) => this.halo(l, x, y0 + k * line, c));
+      lines.forEach((l, k) => this.halo(l, tx, y0 + k * line, c));
     }
   }
 

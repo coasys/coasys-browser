@@ -50,6 +50,10 @@ VIEW
           ON ( EVENT click )
             DO ( CALL ( PROFILE call, NAME size, ARGS ( ARG ( EXPR "call.size == 'large' ? 'back' : 'large'" ) ) ) )
           we:icon ( PROP ( NAME name, EXPR "call.size == 'large' ? 'corners-in' : 'corners-out'" ) )
+          IF
+            TEST ( EXPR "call.size == 'large'" )
+            THEN
+              we:text ( TEXT "Back" )
         we:button
           PROP ( NAME size, VALUE "sm" )
           PROP ( NAME tone, VALUE "danger" )

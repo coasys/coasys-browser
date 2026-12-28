@@ -5,7 +5,7 @@
  *   APP=/path/to/….AppImage TEST_HOME=/var/tmp/an/empty/folder VOICES=<folder with mira.wav, yuki.wav> node desktop/scripts/check-two.mjs [pictures]
  *
  * It publishes one space for each new pair of homes. KEEP=1 FROM=<step> goes on in homes that have one already, and publishes nothing.
- * SIZE=1280x720: the window. MODELS=<folder>: models downloaded before are taken from there; without it some 1.9 GB are downloaded for each home. AI=no: none, and no transcript.
+ * UNIVERSE=local: publishes nothing, for steps 1 to 4 of this script itself. SIZE=1280x720: the window, or `own`. MODELS=<folder>: models downloaded before are taken from there; without it some 1.9 GB are downloaded for each home. AI=no: none, and no transcript.
  */
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -28,7 +28,7 @@ const ok = (what, is, more) => { if (!is) bad++; console.log(`${is ? 'ok  ' : 'F
 const two = [];
 const close = () => Promise.all(two.map((p) => Promise.race([answers(p.app, { button: 0 }).then(() => p.app.close()).catch(() => {}), wait(10_000)])));
 async function start(p) {
-  const env = { HOME: p.home, COASYS_BROWSER_UNIVERSE: 'development', COASYS_BROWSER_STORE: '' };
+  const env = { HOME: p.home, COASYS_BROWSER_UNIVERSE: process.env.UNIVERSE ?? 'development', COASYS_BROWSER_STORE: '' };
   Object.assign(p, await launch(env, ['--use-fake-device-for-media-stream', ...(VOICES ? [`--use-file-for-fake-audio-capture=${VOICES}/${p.voice}.wav`] : [])]));
   p.page.setDefaultTimeout(20_000);
   const [width, height] = (process.env.SIZE ?? '1440x900').split('x').map(Number);

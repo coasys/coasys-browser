@@ -27,6 +27,7 @@
 .call[data-size='small'] .face { width: 100%; top: 50%; font-size: 17px; }
 .call[data-size='small'] :is([data-do='mic'], [data-do='camera'], [data-do='screen']) we-text { display: none !important; }
 .call[data-size='small']:not([data-more]) :is([data-who], [data-choose], [data-list], [data-lines], [data-switched], [data-says], [data-do='me'], [data-do='lines'], [data-do='canvas']:not([data-new]), [data-do='keepAll']) { display: none !important; }
+.call[data-size='small']:not([data-more]) [data-via] { display: none !important; }
 .call[data-size='small'][data-more] { width: 620px; }
 /* The last two lines, and no more: all of them are at the call. */
 .call[data-size='small'] [data-lines] > [data-line]:nth-last-of-type(n + 3) { display: none; }

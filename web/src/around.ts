@@ -36,7 +36,7 @@ export class Others {
   private away = false;
   private drawnRow = '';
   /** The call I am in, and the way to where it is. */
-  private call?: { source: string; id: string; path: string[]; note?: string; how?: string };
+  private call?: { source: string; id: string; path: string[]; note?: string; how?: string; turn?: number };
   seen = localStorage.getItem('unseen') !== 'yes';
 
   constructor(private plane: Plane, private world: Levels, private sources: () => string[], private on: () => boolean, private say: (text: string) => void) {
@@ -64,7 +64,7 @@ export class Others {
     this.be();
     this.look();
   }
-  inCall(call?: { source: string; id: string; path: string[]; note?: string; how?: string }): void {
+  inCall(call?: { source: string; id: string; path: string[]; note?: string; how?: string; turn?: number }): void {
     this.call = call;
     this.be();
   }
@@ -82,7 +82,7 @@ export class Others {
     const say = new Map<string, Record<string, unknown>>();
     if (here && this.seen && !this.away) say.set(here.source, { path: here.path });
     // Whoever is in a call is known to be there by all who are in it.
-    if (this.call) say.set(this.call.source, { path: (say.get(this.call.source)?.path as string[]) ?? this.call.path, call: this.call.id, at: JSON.stringify(this.call.path), ...(this.call.note ? { note: this.call.note } : {}), ...(this.call.how ? { how: this.call.how } : {}) });
+    if (this.call) say.set(this.call.source, { path: (say.get(this.call.source)?.path as string[]) ?? this.call.path, call: this.call.id, at: JSON.stringify(this.call.path), ...(this.call.note ? { note: this.call.note } : {}), ...(this.call.how ? { how: this.call.how } : {}), ...(this.call.turn ? { turn: this.call.turn } : {}) });
     const now = JSON.stringify([...say]);
     // A space that was not ready to be told is told as soon as it is.
     const ready = [...say.keys()].filter((s) => part(open(s, AROUND) ?? ['', null, false, []], 'CAN')).join();

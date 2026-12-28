@@ -117,6 +117,23 @@ VIEW
             PROP ( NAME value, VALUE <call/cameraId> )
             ON ( EVENT change )
               DO ( CALL ( PROFILE call, NAME useCamera, ARGS ( ARG <event/detail> ) ) )
+      # Through the node, or directly: one switch for all who are in the call.
+      we:Column
+        PROP ( NAME gap, VALUE "100" )
+        PROP ( NAME data-via, EXPR "call.via ? 'node' : 'direct'" )
+        we:Row
+          we:button
+            PROP ( NAME size, VALUE "sm" )
+            PROP ( NAME variant, EXPR "call.via ? 'solid' : 'soft'" )
+            PROP ( NAME pressed, EXPR "call.via" )
+            PROP ( NAME disabled, EXPR "call.viaFixed" )
+            PROP ( NAME data-do, VALUE "via" )
+            PROP ( NAME title, VALUE "For everybody in this call. The node passes sound and pictures on, or they go directly between you." )
+            ON ( EVENT click )
+              DO ( CALL ( PROFILE call, NAME via ) )
+            we:icon ( PROP ( NAME name, EXPR "call.via ? 'check' : 'x'" ) )
+            we:text ( TEXT "Send the call through the node (SFU)" )
+        we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-way, VALUE true ), TEXT ( EXPR "join([call.viaSays, call.viaNo], ' ')" ) )
       # What a model finds in it: suggestions, on the canvas of the call.
       IF
         TEST ( EXPR "call.finds" )

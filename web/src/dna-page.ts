@@ -6,7 +6,7 @@
 import { answerTo, open, send, sendTree, sure, treeAct, valuesAct } from './engine';
 import { keptByWe } from './builtin';
 import { draftsIn, keptIn, VIEWS, WE_KEEPS, type Version } from './dna';
-import { flowForm, kindForm } from './dna-form';
+import { type Draft, flowForm, kindForm } from './dna-form';
 import { factsOf, type KindSet, offerOf } from './dna-map';
 import { describe, type Page, type Piece, type Sentence } from './describe';
 import { offered } from './can';
@@ -31,6 +31,11 @@ export const deedOf = (source: string, what: string): void => run(source, what);
 
 /** The sets of kinds that are known: the bundles one can bring in, and what a place can begin with. Set by the page. */
 export const sets: KindSet[] = [];
+/** A kind out of a sentence, where the node of a place has a model. Set by the page; without one nothing of it is shown. */
+export const helper: { ready(source: string): Promise<boolean>; propose(source: string, text: string, stop: AbortSignal): Promise<Draft | string> } = { ready: async () => false, propose: async () => 'Nothing here can do that' };
+/** The form for a new kind, begun with a proposal. Only the person adds it. */
+export const drafted = (source: string, draft: Draft): void => kindForm(source, '', said, change, false, draft);
+let said: (text: string) => void = () => {};
 const facts = (source: string) => factsOf((a, ask) => open(source, a, ask));
 /** Bring in what of a bundle is not here yet, after a yes: why not, or nothing. */
 export async function bringIn(source: string, key: string, asked = false): Promise<string> {
@@ -63,7 +68,7 @@ export const install = (source: string, text: string, more: { key?: string; afte
 
 /** What stands on the page of a place about its views, and the page of one view. */
 export class DnaPages {
-  constructor(private views: Views, private person: (source: string, did: string) => string, private preview: Preview, private tell: (text: string) => void) {}
+  constructor(private views: Views, private person: (source: string, did: string) => string, private preview: Preview, private tell: (text: string) => void) { said = tell; }
 
   /** Go to the place and ask for a new thing of a kind. */
   make: (source: string, kind: string) => void = () => {};

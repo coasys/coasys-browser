@@ -382,6 +382,9 @@ brought it (`dna-map.ts`, `dna-board.tsx`). What comes with WE and the browser i
 - **Not offered**, because it would lose what somebody wrote or stop a vote: taking away or changing a field, a state, a step or a kind, and how many have to
   agree to a state that is there. A field for one of WE's own kinds (`we://Topic`) neither: WE writes these anew whenever somebody opens the place there.
 
+- **A kind from a sentence**, where the node has a model for writing (`agent/sketch.ts`): a session that may only read writes a `SHAPE`, the page checks it, and it
+  opens as the form for a new kind. Only the person adds it. Without a model nothing of this is shown.
+
 All of it is asked each time, and only the page of the browser can ask for it (`GUARD`). Who may not change it sees the page without a button, and why.
 
 The tab "Agent" is a window on an AI session of the node (`node/sessions.ts`, `agent/`): model, history, loop and tools are the node's, and a reply
@@ -391,6 +394,7 @@ what each button writes, also when it empties a field. The model is the one the 
 
     node scripts/check-dna.mjs; AD4M_WORLD=… node scripts/check-agent.mjs       # the second with a scripted model (`fake-model.mjs`)
     AD4M_WORLD=… node scripts/check-bundles.mjs                                 # two people at two nodes (`people-world.mjs`): an empty place, together, also in a call
+    AD4M_WORLD=… node scripts/check-sentence.mjs                                # a kind from a sentence, with a scripted model
     TEST_HOME=/tmp/an/empty/folder node desktop/scripts/check-agent.mjs         # in the program: the small model it can download, and the scripted one
     AD4M_WORLD=… KIND=LLAMA_SERVER MODEL=… MODEL_URL=http://127.0.0.1:… node scripts/play-agent.mjs 3 <folder>      # with a real one
 

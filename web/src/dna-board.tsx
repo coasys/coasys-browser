@@ -7,7 +7,7 @@
  */
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 
-import { bringIn, deedOf, mayKinds, sets, toldOf } from './dna-page';
+import { bringIn, deedOf, drafted, helper, mayKinds, sets, toldOf } from './dna-page';
 import { bareOf, boardOf, factsOf, groupsOf, type KindSet, offerOf, type DnaCard, type DnaFacts, type DnaGroup, type DnaHow, type DnaKind } from './dna-map';
 import { open, watch } from './engine';
 import { iconName } from './icon';
@@ -95,6 +95,39 @@ const curve = (a: DOMRect, b: DOMRect, box: DOMRect): string => {
   return `M ${x1} ${y1} C ${x} ${y1}, ${x} ${y2}, ${x2} ${y2}`;
 };
 
+/** A kind from a sentence. The model of the node writes a proposal, and it opens as the form for a new kind. */
+function Sentence(p: { source: string }) {
+  const [text, setText] = createSignal('');
+  const [stop, setStop] = createSignal<AbortController>();
+  const [why, setWhy] = createSignal('');
+  onCleanup(() => stop()?.abort());
+  const go = async (e: Event) => {
+    e.preventDefault();
+    if (stop() || !text().trim()) return;
+    const it = new AbortController();
+    setStop(it);
+    setWhy('');
+    const out = await helper.propose(p.source, text().trim(), it.signal).catch((x: unknown) => (x instanceof Error ? x.message : String(x)));
+    setStop(undefined);
+    if (it.signal.aborted) return;
+    if (typeof out === 'string') setWhy(out);
+    else drafted(p.source, out);
+  };
+  return (
+    <form class="dna-sentence" onSubmit={(e) => void go(e)}>
+      <label>Or say in a sentence what you need
+        <textarea rows="2" name="sentence" placeholder="We need something for the roof work: material, cost, who gets it" value={text()} onInput={(e) => setText(e.currentTarget.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) void go(e); }} />
+      </label>
+      <div class="dna-take">
+        <button type="submit" class="dna-yes" disabled={Boolean(stop()) || !text().trim()}>{stop() ? 'The model is writing' : 'Propose a kind'}</button>
+        <Show when={stop()}><button type="button" class="dna-pill" onClick={() => stop()?.abort()}>Stop</button></Show>
+        <output role="status">{why()}</output>
+      </div>
+      <small>The model of your node writes a proposal. You see it as a form, change what is not right, and only then add it or not.</small>
+    </form>
+  );
+}
+
 /** One column of the map, and the closed pile of kinds that come with the browser. */
 export function DnaMap() {
   const source = useSource();
@@ -138,6 +171,8 @@ export function DnaMap() {
   /** The set that was just brought in: what one can do with it stands above the rest. */
   const [came, setCame] = createSignal<KindSet>();
   const may = () => (tick(), mayKinds(source));
+  const [writes, setWrites] = createSignal(false);
+  onMount(() => void helper.ready(source).then(setWrites, () => {}));
   const bare = () => { const f = facts(); return Boolean(f && !f.guessed && bareOf(f)); };
   const offers = createMemo(() => { const f = facts(); return f && may() ? sets.filter((s) => s.bundle && offerOf(f, s.bundle).tree) : []; });
   const groups = () => { const f = facts(); return f ? groupsOf(f, sets) : []; };
@@ -230,10 +265,11 @@ export function DnaMap() {
             </Show>
           </aside>
         </div>
-        <Show when={offers().length}>
+        <Show when={offers().length || (may() && writes())}>
           <section class="dna-more">
             <Show when={!bare()}><h2>What else do you want to work with?</h2></Show>
             <div class="dna-offers"><For each={offers()}>{(set) => <Offer set={set} facts={facts()!} source={source} came={(x) => { setCame(x); setWord(''); root?.closest('.frame')?.querySelector('.dna')?.scrollIntoView({ block: 'start' }); }} />}</For></div>
+            <Show when={may() && writes()}><Sentence source={source} /></Show>
           </section>
         </Show>
       </Show>

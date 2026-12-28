@@ -111,3 +111,7 @@ dialog.kind .one.step label:last-child { grid-column: 2 / -1; }
 dialog.kind .way { margin: 0; padding: 10px 14px; list-style: none; display: grid; gap: 3px; font-size: 14px; border-radius: 10px; background: color-mix(in oklab, var(--we-role-text) 6%, transparent); }
 dialog.kind output { min-height: 1.2em; font-size: 14px; color: var(--we-role-danger); }
 @media (max-width: 699px) { dialog.kind .one.step { grid-template-columns: 1fr; } dialog.kind .one.step label:last-child { grid-column: auto; } }
+.dna-sentence { box-sizing: border-box; max-width: 720px; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; border: 1px dashed var(--we-role-border-strong, var(--line)); }
+.dna-sentence label { display: grid; gap: 8px; font-size: 16px; font-weight: 650; }
+.dna-sentence textarea { box-sizing: border-box; width: 100%; font: inherit; font-size: 15px; font-weight: 400; line-height: 1.4; padding: 10px 12px; border-radius: 10px; resize: vertical; color: var(--we-role-text); background: var(--we-role-surface, transparent); border: 1px solid var(--we-role-border-strong, var(--line)); }
+.dna-sentence small { font-size: 13px; color: var(--we-role-text-faint, var(--we-role-text)); }

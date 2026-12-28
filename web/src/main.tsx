@@ -47,7 +47,10 @@ import { coverWindow, lists, MACHINES, sheets } from './mount';
 import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
-import { bindDeed, bindTold, change, DnaPages, install, mayKinds, sets } from './dna-page';
+import { bindDeed, bindTold, change, DnaPages, helper, install, mayKinds, sets } from './dna-page';
+import { sketch } from './agent/sketch';
+import { kindShapes } from './agent/use';
+import { treeOf } from './preview';
 import { bareOf, factsOf, setOf } from './dna-map';
 import { AgentPanel, NAME, type Spot } from './agent/panel';
 import { Preview } from './preview';
@@ -150,8 +153,11 @@ const west = (id: string): '' | Left => {
   return asked.has('outline') ? 'outline' : '';
 };
 const preview = new Preview();
+const agentsOf = (source: string) => (carrier?.spaceOf(source) ? carrier.agents : undefined);
+helper.ready = async (source) => (await agentsOf(source)?.ready())?.open ?? false;
+helper.propose = async (source, text, stop) => { const [port, space] = [agentsOf(source), carrier?.spaceOf(source)]; return port && space ? sketch(port, space, text, treeOf, kindShapes(source), stop) : 'This place is on no node one is connected to'; };
 /** The agent of the node, for the space a level is in. */
-const agent = new AgentPanel((source) => (carrier?.spaceOf(source) ? carrier.agents : undefined), world.brings, preview, {
+const agent = new AgentPanel(agentsOf, world.brings, preview, {
   setup: (at) => { Sheet.wish = { source: split(world.node).source, name: at }; void plane.go([world.root, world.node]); },
   show: (source, kind) => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(kind)}`)),
   connect: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(),

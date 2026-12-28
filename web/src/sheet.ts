@@ -672,9 +672,13 @@ export class Sheet {
 
   /** The editor of the profile, under its card in Account. */
   private editProfile(): void {
-    const field = this.panelOf('Profile')?.fields.find((f) => f.write);
+    const n = this.noun('Profile');
     const card = this.main.querySelector<HTMLElement>('[data-card="Profile"]');
-    if (field && card) this.write(field.id, card);
+    const ask = n && this.world.editor(this.idOf(n.source, 'Profile'));
+    if (!card || !ask) return;
+    const box = el('div', 'edit');
+    card.after(box);
+    this.host.ask(ask, box, () => (box.remove(), (this.last = this.drawn = ''), this.look()));
   }
 
   /** Account: your profile, signing in and recovery, and your account on a host. */
@@ -705,7 +709,10 @@ export class Sheet {
     card.append(head);
     const bio = p?.fields.find((f) => f.name === 'about')?.value;
     if (bio && bio !== '—') card.append(el('p', 'for', bio));
-    if (p && n) card.append(...this.fields(this.idOf(n.source, 'Profile'), ['picture', 'did']));
+    if (p && n) card.append(...this.fields(this.idOf(n.source, 'Profile'), ['did']));
+    // What the editor sent and the node refused has no row of its own.
+    const no = n && this.world.noteOf(this.idOf(n.source, 'Profile'));
+    if (no) card.append(this.refusal(`${this.idOf(n.source, 'Profile')}/!edit`, no));
     out.push(card);
     // SECURITY
     out.push(this.ghead('Security'));

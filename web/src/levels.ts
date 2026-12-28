@@ -127,6 +127,12 @@ function flat(text: string): string {
   }
 }
 
+/** What a field of a node holds now, as the writing of it starts with: a value, the values of a list, or what it refers to. */
+const fieldNow = (t: Tree, field: string): unknown => {
+  const f = t[3].find((c) => c[0] === field || (c[0] === 'GROUP' && textOf(c, 'NAME') === field));
+  return !f ? undefined : f[0] === 'GROUP' ? f[3].filter((r) => r[0] === 'REF').map((r) => r[1]) : (f[1] ?? f[3].map((v) => v[1]));
+};
+
 export class Levels {
   root = 'home';
   private mode = new Map<string, Mode>();
@@ -493,6 +499,8 @@ export class Levels {
             this.onRefused?.(id, values, params);
           } else {
             this.sent.delete(id);
+            // What the editor of all fields was refused is over once a writing of them is taken.
+            if (how && action.kind === 'edit') this.sent.delete(`${id.slice(0, id.lastIndexOf('/'))}/!${action.name}`);
             if (how) done?.(String(answer[1] ?? ''));
             if (how && action.kind === 'delete') this.onGone?.(id.slice(0, id.indexOf('/!')));
           }
@@ -513,12 +521,21 @@ export class Levels {
     }
     const edit = field && this.edits(id, field);
     if (!edit) return undefined;
-    const t = this.tree(id)!;
-    const f = t[3].find((c) => c[0] === field || (c[0] === 'GROUP' && textOf(c, 'NAME') === field));
-    const now = !f ? undefined : f[0] === 'GROUP' ? f[3].filter((r) => r[0] === 'REF').map((r) => r[1]) : (f[1] ?? f[3].map((v) => v[1]));
+    const now = fieldNow(this.tree(id)!, field);
     return this.asking(id, source, address, { ...edit.action, label: edit.param.label }, [edit.param], { [field]: now });
   }
   written = (path: string[]): boolean => Boolean(this.ask(path));
+  /** All fields of a thing that can be written, asked one after another and sent as one. */
+  editor(id: string): Ask | undefined {
+    const action = this.actionsOf(id).find((a) => a.kind === 'edit');
+    if (!action) return undefined;
+    const { source, address } = split(id);
+    const t = this.tree(id)!;
+    const now = Object.fromEntries(action.params.map((p) => [p.name, fieldNow(t, p.name)]));
+    const ask = this.asking(`${id}/!${action.name}`, source, address, action, action.params, now);
+    // A picture that stays is not sent: it would be kept a second time.
+    return { ...ask, send: (values) => ask.send(Object.fromEntries(Object.entries(values).filter(([k, v]) => v !== now[k] || action.params.find((p) => p.name === k)?.type !== 'picture'))) };
+  }
   /** Everything that can be done with a thing or in a list, but writing its fields: for a page of it. */
   deeds(id: string): (Ask & { danger: boolean })[] {
     const { source, address } = split(id);

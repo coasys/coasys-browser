@@ -219,6 +219,13 @@ export class Hands {
         };
         box.replaceChildren(head, note, go);
       }
+      // Among several values one goes on without choosing again.
+      if (had && at.ask.params.length > 1) {
+        const stay = el('button', '', 'Keep this one');
+        stay.type = 'button';
+        stay.onclick = () => next(had);
+        box.append(stay);
+      }
       if (!p.required) {
         const none = el('button', '', had ? 'Take it away' : 'None');
         none.type = 'button';

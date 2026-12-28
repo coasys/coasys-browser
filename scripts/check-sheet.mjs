@@ -168,10 +168,17 @@ ok('and done: its log is still there, and it can be started', await p.until(() =
 // ---- the overview says who one is as soon as the node does, and each of its two buttons does what it says ----
 const u = await person(await fresh(), { query: 'machine=1', shots, name: 'you-' });
 const y = tools(u);
-const who = (fields) => readFileSync(new URL('../trees/data/node.tree', import.meta.url), 'utf8')
-  .replace('    SHAPE\n      NAME Setup', '    SHAPE\n      NAME Profile\n      LABEL "Profile"\n      ONE\n      WHAT_FOR "Who you are here"\n      PROPERTY ( NAME did, TYPE string, FIXED, WHAT_FOR "Your address" )\n      PROPERTY ( NAME name, TYPE string, WHAT_FOR "What others call you" )\n      PROPERTY ( NAME about, TYPE string, WHAT_FOR "A line about you" )\n    SHAPE\n      NAME Setup')
+const who = (fields, fixed = '') => readFileSync(new URL('../trees/data/node.tree', import.meta.url), 'utf8')
+  .replace('    SHAPE\n      NAME Setup', `    SHAPE\n      NAME Profile\n      LABEL "Profile"\n      ONE\n      WHAT_FOR "Who you are here"\n      PROPERTY ( NAME did, TYPE string, FIXED, WHAT_FOR "Your address" )\n      PROPERTY ( NAME name, TYPE string, WHAT_FOR "What others call you" )\n      PROPERTY ( NAME about, TYPE string, WHAT_FOR "A line about you" )\n      PROPERTY ( NAME picture, TYPE picture${fixed}, WHAT_FOR "How you are seen" )\n    SHAPE\n      NAME Setup`)
   .replace('  GROUP\n    OF Setup', `  GROUP\n    OF Profile\n${fields ? `    RECORD profile ( ${fields} )\n` : ''}  GROUP\n    OF Setup`);
-const say = (fields) => u.page.evaluate((s) => window.browser.world.hold('node', s), who(fields));
+// The node says of a picture that it is one (`node/description.json`); a space in memory calls every such field a text.
+await u.page.evaluate(() => {
+  const { port } = window.browser.world;
+  const open = port.open.bind(port);
+  const typed = ([kind, value, ref, kids]) => [kind, value, ref, kids.some((c) => c[0] === 'NAME' && c[1] === 'picture') ? kids.map((c) => (c[0] === 'TYPE' ? ['TYPE', 'picture', c[2], c[3]] : typed(c))) : kids.map(typed)];
+  port.open = (source, ...rest) => { const t = open(source, ...rest); return source === 'node' && t ? typed(t) : t; };
+});
+const say = (fields, fixed) => u.page.evaluate((s) => window.browser.world.hold('node', s), who(fields, fixed));
 await say('');
 await u.page.locator('.bar [data-node]').click();
 await u.settle(500);
@@ -189,12 +196,57 @@ ok('View profile shows it: the card in Account, with nothing asked', (await here
 await y.go('');
 await y.main.locator('.youcard we-button', { hasText: 'Edit' }).click();
 await u.page.waitForTimeout(300);
-ok('Edit opens the editor of it, with what is there now', (await here()) === 'Account' && (await y.main.locator('.edit :is(input, textarea)').inputValue({ timeout: 1000 }).catch(() => '')) === 'Mira B.', await here());
-await y.main.locator('.edit :is(input, textarea)').fill('Mira of the roof', { timeout: 1000 }).catch(() => {});
-await u.page.keyboard.press('Enter');
+const box = y.main.locator('.edit');
+const asked = async () => ((await box.count()) ? (await box.locator('.what').innerText()).trim() : '');
+const typed = () => box.locator('textarea, input:not([type=file])').inputValue({ timeout: 1000 }).catch(() => '');
+const fillIn = async (text) => { await box.locator('textarea, input:not([type=file])').fill(text, { timeout: 1000 }).catch(() => {}); };
+const enter = async () => { await u.page.keyboard.press('Enter'); await u.page.waitForTimeout(150); };
+/** A picture of one colour, as a file somebody chooses. */
+const file = async (colour) => ({ name: `${colour}.png`, mimeType: 'image/png', buffer: Buffer.from((await u.page.evaluate((c) => { const e = document.createElement('canvas'); e.width = e.height = 8; const g = e.getContext('2d'); g.fillStyle = c; g.fillRect(0, 0, 8, 8); return e.toDataURL('image/png'); }, colour)).split(',')[1], 'base64') });
+const chooseFile = async (colour) => { await box.locator('input[type=file]').setInputFiles(await file(colour), { timeout: 1000 }).catch(() => {}); await u.page.waitForTimeout(400); };
+const card = y.main.locator('[data-card=Profile]');
+const image = () => card.locator('we-avatar').getAttribute('image');
+const named = () => card.locator('.yname').innerText();
+ok('Edit opens the editor of it: the first of every field that can be written, with what is there now', (await here()) === 'Account' && /· 1 of 3$/.test(await asked()) && (await typed()) === 'Mira B.', [await here(), await asked()]);
+await fillIn('Mira of the roof');
+await enter();
+ok('then the next', /· 2 of 3$/.test(await asked()) && (await typed()) === 'Roofs and gutters', await asked());
+await enter();
+ok('and the picture, chosen as everywhere in the browser', /· 3 of 3$/.test(await asked()) && (await box.locator('input[type=file]').count()) === 1, await asked());
+await chooseFile('teal');
 await u.page.waitForTimeout(300);
+const first = await image();
+ok('what was written in all of them is taken at once', (await named()) === 'Mira of the roof' && /^data:image\/jpeg/.test(first ?? '') && (await box.count()) === 0, [await named(), first?.slice(0, 30)]);
 await y.go('');
-ok('and what is written there is on the overview', (await yname()) === 'Mira of the roof', await yname());
+ok('and it is on the overview, picture and name', (await yname()) === 'Mira of the roof' && (await y.main.locator('.youcard we-avatar').getAttribute('image')) === first, await yname());
+
+// ---- Account shows name and picture, and each is changed by itself ----
+await y.go('account');
+ok('Account has the picture with a row of its own beside the name’s', (await y.row('name').locator('button.value').count()) === 1 && (await y.row('picture').locator('button.value img').count()) === 1, await card.innerText());
+await y.row('picture').locator('button.value').click({ timeout: 1000 }).catch(() => {});
+await chooseFile('orange');
+const second = await image();
+ok('changing the picture there keeps the name', /^data:image\/jpeg/.test(second ?? '') && second !== first && (await named()) === 'Mira of the roof', [await named(), second?.slice(0, 30)]);
+await u.shot('01-account');
+await y.row('name').locator('button.value').click();
+await fillIn('Mira');
+await enter();
+await u.page.waitForTimeout(200);
+ok('and changing the name keeps the picture', (await named()) === 'Mira' && Boolean(second) && (await image()) === second, [await named()]);
+await card.locator('we-button', { hasText: 'Edit profile' }).click();
+await enter();
+await enter();
+await box.locator('button', { hasText: 'Keep this one' }).click({ timeout: 1000 }).catch(() => {});
+await u.page.waitForTimeout(300);
+ok('somebody who goes through the editor can keep the picture there is', (await box.count()) === 0 && Boolean(second) && (await image()) === second && (await named()) === 'Mira', [await asked(), await named()]);
+await say('did "did:key:zMira", name "Mira", about "Roofs", picture "data:image/png;base64,iVBORw0KGgo="', ', FIXED');
+await u.page.waitForTimeout(500);
+ok('a picture the node does not let one write is shown and not offered', (await y.row('picture').locator('.value img').count()) === 1 && (await y.row('picture').locator('button.value').count()) === 0 && /^data:image/.test((await image()) ?? ''), await card.innerText());
+await card.locator('we-button', { hasText: 'Edit profile' }).click();
+ok('and the editor does not ask for it', /· 1 of 2$/.test(await asked()), await asked());
+await u.page.keyboard.press('Escape');
+await say('did "did:key:zMira", name "Mira of the roof", about "Roofs"');
+await y.go('');
 
 // ---- a refusal stays where it was asked, also when the page is drawn again ----
 // A switch only sends yes or no: what refuses it here, while `shutTight`, is the space.
@@ -333,6 +385,26 @@ if (process.env.AD4M_WORLD) {
   await nothingPromised('the operator', n);
   const nPress = (loc) => loc.evaluate((b) => b.click()).catch(() => {});
   await nav('account', 'Sign-in and recovery');
+  // Name and picture, both written to the node and read back from it.
+  const face = n.main.locator('[data-card=Profile]');
+  const faceName = () => face.locator('.yname').innerText();
+  const faceImage = () => face.locator('we-avatar').getAttribute('image');
+  const chosen = async (colour) => {
+    const data = await o.page.evaluate((c) => { const e = document.createElement('canvas'); e.width = e.height = 8; const g = e.getContext('2d'); g.fillStyle = c; g.fillRect(0, 0, 8, 8); return e.toDataURL('image/png'); }, colour);
+    await n.main.locator('.edit input[type=file]').setInputFiles({ name: `${colour}.png`, mimeType: 'image/png', buffer: Buffer.from(data.split(',')[1], 'base64') });
+  };
+  await face.locator('we-button', { hasText: 'Edit profile' }).click();
+  for (const text of ['Mira', 'Roof', 'mira', 'Roofs']) {
+    await n.main.locator('.edit textarea').fill(text);
+    await o.page.keyboard.press('Enter');
+  }
+  await chosen('teal');
+  ok('the node takes name and picture from the editor', await poll(async () => (await faceName()) === 'Mira' && /^data:image\/jpeg/.test((await faceImage()) ?? ''), 30000), [await faceName(), await n.text()]);
+  const before8 = await faceImage();
+  await n.row('picture').locator('button.value').click();
+  await chosen('orange');
+  ok('and a new picture alone leaves the name', await poll(async () => (await faceImage()) !== before8 && (await faceName()) === 'Mira', 30000), [await faceName(), await n.text()]);
+  await o.shot('11-account');
   ok('a web session offers to change the host and to log out', (await n.row('Change host').locator('.send we-button').count()) === 1 && (await n.row('Log out').locator('.send we-button').count()) === 1, await n.text());
   await nPress(n.row('Log out').locator('.send we-button'));
   ok('it is asked about first, with what it does in the question', /Log out of this session\?/.test(await n.text()), await n.text());

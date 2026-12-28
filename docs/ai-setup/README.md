@@ -4,7 +4,7 @@ Nico decided on 2026-12-28: do not add the WE JSON renderer for AI; translate th
 
 Settings > AI & connections mounts trees/node/ai-setup.tree through the existing host.mount engine path. Sheet.ai() is the only changed Settings method relative to origin/feat/settings-we. No plane, levels, map, main, world or bar tree file was edited in this round.
 
-The tree follows fetched WE origin/dev 9f8a2f31a: appSettings/ai.ts determines Models, Where models run and Prompts apps use; AiSettings.schema.ts provides setup choices and local/server content. The native Connected apps card stays below it. Pure WE status-formatting and draft-validation helpers are reused in node/own.ts. No RenderSchema, ModelAdminStore, template bag, WhileDrawn or @we-ai alias remains in the AI production path.
+The tree follows fetched WE origin/dev 9f8a2f31a: appSettings/ai.ts determines Models, Where models run and Prompts apps use; AiSettings.schema.ts provides setup choices and local/server content. The engine renders connected-apps.tree below it. The sheet checks permissions and asks for confirmation. Pure WE status-formatting and draft-validation helpers are reused in node/own.ts. No RenderSchema, ModelAdminStore, template bag, WhileDrawn or @we-ai alias remains in the AI production path.
 
 ## Port boundary
 

@@ -537,6 +537,9 @@ VIEW
                                           PROP ( NAME variant, VALUE "label" )
                                           PROP ( NAME truncate, VALUE true )
                                           TEXT <item/label>
+                                      we:text
+                                        PROP ( NAME variant, VALUE "body" )
+                                        TEXT <item/name>
                                       IF
                                         TEST <item/detail>
                                         THEN

@@ -288,6 +288,11 @@ export class NodeSource implements PageSource {
     if (ask?.[0] === 'DESCRIBE') return this.describe(address);
     if (address === '') return this.node();
     const [name, id] = address.split(/\/(.*)/s);
+    // A view over the same live grants as App, independent of AI read permission.
+    if (address === 'ConnectedApps/-') {
+      const apps = this.nouns.get('App')!;
+      return this.readable(apps) ? this.connectedApps(apps) : null;
+    }
     const noun = this.nouns.get(name);
     if (!noun || (!this.readable(noun) && !this.opt.closed)) return null;
     if (id === undefined) return this.group(noun, ask);
@@ -446,6 +451,19 @@ export class NodeSource implements PageSource {
     if (noun.rows) tree[3].push(n('COUNT', noun.rows.length));
     if (noun.refusal) tree[3].push(noun.refusal);
     return tree;
+  }
+
+  private connectedApps(noun: Noun): Tree {
+    const rows = noun.busy ? noun.rows : this.rows(noun);
+    const apps = rows?.map(row => ({
+      address: `App/${this.idOf(noun, row)}`,
+      name: at(row, noun.meta.title) || plainId(this.idOf(noun, row)),
+      detail: [at(row, 'auth.appDesc') || row.description, at(row, 'auth.appUrl') || row.url].filter(Boolean).join(' · '),
+      revoked: row.revoked === true,
+      actions: this.offers(noun, row).filter(o => o.verdict.open).map(o => ({ name: o.name, label: o.meta.label })),
+    }));
+    return n('RECORD', 'ConnectedApps/-', n('OF', 'ConnectedApps'),
+      n('settings', JSON.stringify({ apps: apps ?? [], loading: !rows && !noun.refusal, failed: Boolean(noun.refusal) })));
   }
 
   private group(noun: Noun, ask?: Tree): Tree {

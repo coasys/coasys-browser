@@ -15,7 +15,16 @@ function fixture() {
     'ai.localHardware': { cpu: { brand: 'Test CPU' }, ramBytes: 8589934592, gpus: [], backends: ['cpu'], notes: [], memoryBudgetBytes: 4294967296 },
     'ai.localPlan': { models: [], runtimes: [], unavailable: [], reasons: [], fits: true, downloadBytes: 0 },
   };
-  const rpc = { call: async (method: string, params = {}) => { calls.push({ method, params }); return answers[method]; } } as unknown as Rpc;
+  const rpc = { call: async (method: string, params: Record<string, unknown> = {}) => {
+    calls.push({ method, params });
+    if (method === 'ai.addModel' || method === 'ai.updateModel') {
+      const { endpointId } = params.model as { endpointId: string };
+      if (!(answers['ai.endpoints'] as { id: string }[]).some(e => e.id === endpointId)) {
+        throw new Error('No AI endpoint has id ' + endpointId);
+      }
+    }
+    return answers[method];
+  } } as unknown as Rpc;
   const own: Own = { rpc, kept: new Map(), allows: () => true, again: name => changed.push(name) };
   return { own, calls, answers, changed };
 }
@@ -38,6 +47,19 @@ test('read-only AI snapshot never asks for operator-only data or offers install'
   assert.equal(snapshot.canConfigureAi, false);
   assert.ok(!f.calls.some(c => ['ai.endpoints', 'ai.localStatus', 'ai.localHardware', 'ai.localPlan'].includes(c.method)));
 });
+
+for (const deed of ['addAiModel', 'updateAiModel']) {
+  test(deed + ' resolves a picker address to an existing endpoint ID before sending', async () => {
+    const f = fixture();
+    const id = 'ec3a9ac4-a262-4827-ac35-e380b1fe058a';
+    f.answers['ai.endpoints'] = [{ id }];
+    const model = { name: 'Chat', modelType: 'LLM', endpointId: 'Endpoint/' + id, remoteModel: 'org/model' };
+    await DEEDS[deed](f.own, { model }, { id: 'm' });
+    assert.deepEqual(f.calls[0].params.model, { ...model, endpointId: id });
+    assert.equal(model.endpointId, 'Endpoint/' + id);
+    await assert.rejects(DEEDS[deed](f.own, { model: { ...model, endpointId: 'Endpoint/missing' } }, { id: 'm' }), /No AI endpoint has id missing/);
+  });
+}
 
 test('first model becomes the default and refreshes the public snapshot; an existing default stays', async () => {
   const f = fixture();
@@ -131,10 +153,14 @@ test('native node port marks endpoint secrets and forwards AI CRUD/default deeds
     assert.equal(act('Endpoint', 'add', { service: 'openai', apiKey: 'secret-fixture-not-a-key' })[0], 'RECEIPT'); await settle();
     assert.equal(act('Endpoint/e', 'settingsEdit', { service: 'custom', name: 'Renamed' })[0], 'RECEIPT'); await settle();
     assert.equal(act('Endpoint/e', 'remove')[0], 'RECEIPT'); await settle();
-    assert.equal(act('Model', 'add', { modelType: 'LLM', endpointId: 'e', remoteModel: 'test-model' })[0], 'RECEIPT'); await settle();
-    assert.equal(act('Model/m', 'settingsEdit', { name: 'Renamed', modelType: 'LLM', endpointId: 'e', remoteModel: 'test-model' })[0], 'RECEIPT'); await settle();
+    assert.equal(act('Model', 'add', { modelType: 'LLM', endpointId: 'Endpoint/e', remoteModel: 'test-model' })[0], 'RECEIPT'); await settle();
+    assert.equal(act('Model/m', 'settingsEdit', { name: 'Renamed', modelType: 'LLM', endpointId: 'Endpoint/e', remoteModel: 'test-model' })[0], 'RECEIPT'); await settle();
     assert.equal(act('Model/m', 'standard')[0], 'RECEIPT'); await settle();
     assert.equal(act('Model/m', 'remove')[0], 'RECEIPT'); await settle();
+    for (const method of ['ai.addModel', 'ai.updateModel']) {
+      const model = f.calls.find(c => c.method === method)!.params.model as { endpointId: string };
+      assert.equal(model.endpointId, 'e');
+    }
     for (const method of ['ai.addEndpoint', 'ai.updateEndpoint', 'ai.removeEndpoint', 'ai.addModel', 'ai.updateModel', 'ai.setDefaultModel', 'ai.removeModel']) assert.ok(f.calls.some(c => c.method === method), method);
     assert.doesNotMatch(JSON.stringify(source.open('Endpoint')), /secret-fixture-not-a-key/);
     assert.doesNotMatch(JSON.stringify(source.changes(0)), /secret-fixture-not-a-key/);
@@ -164,4 +190,48 @@ test('native model edits use its server id as an empty display-name default', as
   assert.equal(input.id, 'm');
   assert.equal((input.model as Record<string, unknown>).name, 'test-model');
   assert.equal((input.model as Record<string, unknown>).nativeTools, false);
+});
+
+test('editing a saved custom server starts with its service, protocol and address, without the stored key', async () => {
+  const { NodeSource } = await import('../src/node/source');
+  const { offered } = await import('../src/can');
+  const f = fixture();
+  const was = globalThis.WebSocket;
+  class Socket {
+    static readonly OPEN = 1;
+    readyState = 0;
+    onopen?: () => void;
+    onmessage?: (event: { data: string }) => void;
+    constructor() { queueMicrotask(() => { this.readyState = 1; this.onopen?.(); }); }
+    send(data: string) {
+      const { id, type } = JSON.parse(data);
+      const result = type === NOUNS.Session.read ? { role: 'operator', did: null, operatorSource: 'credential' } : f.answers[type] ?? true;
+      queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ id, result }) }));
+    }
+    close() { this.readyState = 3; }
+  }
+  globalThis.WebSocket = Socket as unknown as typeof WebSocket;
+  let source: Awaited<ReturnType<typeof NodeSource.open>> | undefined;
+  try {
+    source = await NodeSource.open('http://127.0.0.1:9', undefined, () => {}, { all: false, closed: false });
+    source.open('Endpoint');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const add = offered(source.open('Endpoint')!).find(a => a.name === 'add')!;
+    assert.equal(add.params.find(p => p.name === 'service')?.now, 'ollama');
+    const actions = offered(source.open('Endpoint/e')!);
+    for (const name of ['settingsEdit', 'edit']) {
+      const params = actions.find(a => a.name === name)!.params;
+      const initial = Object.fromEntries(params.filter(p => p.now !== undefined).map(p => [p.name, p.now]));
+      assert.equal(initial.service, 'custom');
+      assert.equal(initial.protocol, 'openai-compatible');
+      assert.equal(initial.baseUrl, 'http://127.0.0.1:9/v1');
+      assert.equal(initial.apiKey, undefined);
+      const [row] = await READS.endpointSettings(f.own) as Record<string, unknown>[];
+      await DEEDS.saveAiEndpoint(f.own, { ...initial, apiKey: '' }, row);
+      const sent = f.calls.at(-1)!.params.endpoint as Record<string, unknown>;
+      assert.equal(sent.kind, 'OPEN_AI_COMPATIBLE');
+      assert.equal(sent.baseUrl, initial.baseUrl);
+      assert.ok(!('apiKey' in sent));
+    }
+  } finally { source?.close(); globalThis.WebSocket = was; }
 });

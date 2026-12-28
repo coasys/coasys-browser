@@ -222,4 +222,4 @@ The live layout is trees/node/ai-setup.tree. A pointer to a native deed is a bri
 - Native endpoint Address can be left empty to use the chosen preset. WE fills its Address field immediately when the service changes. Saving uses the same preset URL.
 - Native Install delegates to the available chooser when the desktop offers model choices, otherwise to Install. Real installation and persistence still require Marvin’s desktop QA.
 - Snapshot lists are capped at 100 models/endpoints/tasks. The whole structured field is not truncated mid-JSON.
-- Connected apps remains the native Settings card, with the current WE sentence and the same revoke/remove deeds.
+- The engine renders Connected apps from the current App grants. The sheet confirms revoke and remove actions.

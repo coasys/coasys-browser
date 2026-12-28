@@ -172,10 +172,19 @@ async function detectAiEndpoints(o: Own): Promise<boolean> { o.kept.set('detecte
 function refreshAi(o: Own): Promise<boolean> { o.again('AiSetup'); return Promise.resolve(true); }
 async function removeLocalAi(o: Own, values: Row): Promise<boolean> { await o.rpc.call('ai.localRemove', { deleteFiles: values.deleteFiles === true }); o.again('AiSetup'); o.again('LocalAi'); return true; }
 async function setAiDefault(o: Own, _values: Row, row?: Row): Promise<boolean> { await o.rpc.call('ai.setDefaultModel', { id: row!.id, modelType: row!.modelType }); o.again('AiSetup'); o.again('Standard'); return true; }
-async function updateAiModel(o: Own, values: Row, row?: Row): Promise<boolean> { const model = { ...object(values.model) }; model.name = String(model.name ?? '').trim() || String(model.remoteModel ?? row?.remoteModel); await o.rpc.call('ai.updateModel', { id: row!.id, model }); o.again('AiSetup'); o.again('Model'); return true; }
-async function addAiModel(o: Own, values: Row): Promise<unknown> {
+// Reference pickers return tree addresses. The executor looks up the bare endpoint id.
+function modelInput(values: Row, row?: Row): Row {
   const model = { ...object(values.model) };
-  model.name = String(model.name ?? '').trim() || String(model.remoteModel);
+  if (typeof model.endpointId === 'string') model.endpointId = model.endpointId.replace(/^Endpoint\//, '');
+  model.name = String(model.name ?? '').trim() || String(model.remoteModel ?? row?.remoteModel);
+  return model;
+}
+async function updateAiModel(o: Own, values: Row, row?: Row): Promise<boolean> {
+  await o.rpc.call('ai.updateModel', { id: row!.id, model: modelInput(values, row) });
+  o.again('AiSetup'); o.again('Model'); return true;
+}
+async function addAiModel(o: Own, values: Row): Promise<unknown> {
+  const model = modelInput(values);
   const id = await o.rpc.call('ai.addModel', { model });
   const current = await o.rpc.call('ai.getDefaultModel', { modelType: model.modelType }).catch(() => null);
   if (!current && (o.allows?.('ai.setDefaultModel') ?? true)) await o.rpc.call('ai.setDefaultModel', { id, modelType: model.modelType });
@@ -192,7 +201,7 @@ async function endpointSettings(o: Own): Promise<Row[]> {
   return rows(await o.rpc.call('ai.endpoints')).map(row => {
     const { apiKey: _key, ...safe } = row;
     const form = endpointForm(safe);
-    return { ...safe, service: form.service, maxContext: form.maxContext };
+    return { ...safe, service: form.service, protocol: form.kind, maxContext: form.maxContext };
   });
 }
 async function saveAiEndpoint(o: Own, values: Row, row?: Row): Promise<unknown> {

@@ -11,7 +11,7 @@ scripts/port.mts --ai imported AiSettings.schema.ts and appSettings/ai.ts from t
 3. WE model/endpoint modals and local consent modal were removed from the live tree. Native typed-secret and consent forms own these interactions. The unused remove-modal local state was removed too. No password input or API-key binding remains in the tree.
 4. Source deeds fill missing behavior: first permitted model default, empty model-name fallback, provider presets, URL/key validation, operational-field preservation, explicit key removal, detected-server prefill and safe local-removal defaults. CREATE-only sessions do not attempt an UPDATE-only default change.
 5. Native Install falls back to the existing chooser when the desktop's CAN offers that instead. A missing deed reports unavailability instead of silently doing nothing.
-6. The existing Connected apps card remains native chrome. Its text matches current origin/dev.
+6. The engine renders connected-apps.tree. The sheet handles confirmation and checks the current deed.
 
 ## Parity not claimed
 

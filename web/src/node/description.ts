@@ -170,7 +170,7 @@ NOUNS.Endpoint.item!.settingsEdit.label = 'Edit model server';
 NOUNS.Endpoint.item!.settingsEdit.labels = NOUNS.Endpoint.make!.add.labels;
 
 const endpointParams: NonNullable<ActionMeta['params']> = [
-  { name: 'service', type: 'choice', label: 'Server', now: 'ollama', oneOf: [...AI_SERVICES.map(s => ({ value: s.id, label: s.label })), { value: 'custom', label: 'Custom' }] },
+  { name: 'service', type: 'choice', label: 'Server', oneOf: [...AI_SERVICES.map(s => ({ value: s.id, label: s.label })), { value: 'custom', label: 'Custom' }] },
   { name: 'protocol', type: 'choice', label: 'Protocol (custom server)', optional: true, oneOf: [{ value: 'ollama', label: 'Ollama' }, { value: 'llama-server', label: 'llama-server' }, { value: 'vllm', label: 'vLLM' }, { value: 'openai', label: 'OpenAI' }, { value: 'anthropic', label: 'Anthropic' }, { value: 'openai-audio', label: 'OpenAI audio' }, { value: 'openai-compatible', label: 'OpenAI-compatible' }] },
   { name: 'baseUrl', type: 'string', label: 'Address', optional: true, whatFor: 'Leave empty to use the selected service address' },
   { name: 'apiKey', type: 'string', label: 'API key', optional: true, secret: true, whatFor: 'Leave empty to keep the key that is set' },
@@ -180,8 +180,9 @@ const endpointParams: NonNullable<ActionMeta['params']> = [
 ];
 NOUNS.Endpoint.by = 'endpointSettings';
 NOUNS.Endpoint.fields!.apiKey = { secret: true, hide: true };
-NOUNS.Endpoint.make!.add = { ...NOUNS.Endpoint.make!.add, by: 'saveAiEndpoint', params: endpointParams };
-NOUNS.Endpoint.item!.settingsEdit = { ...NOUNS.Endpoint.item!.settingsEdit, by: 'saveAiEndpoint', params: endpointParams, nest: undefined, idParam: 'id', whole: true, unless: { field: 'managed', why: 'Start, stop or remove it under Local AI.' } };
+NOUNS.Endpoint.make!.add = { ...NOUNS.Endpoint.make!.add, by: 'saveAiEndpoint', params: endpointParams.map(p => p.name === 'service' ? { ...p, now: 'ollama' } : p) };
+NOUNS.Endpoint.item!.settingsEdit = { ...NOUNS.Endpoint.item!.settingsEdit, by: 'saveAiEndpoint', params: endpointParams,
+  same: ['service', 'protocol', 'baseUrl', 'maxContext', 'name'], nest: undefined, idParam: 'id', whole: true, unless: { field: 'managed', why: 'Start, stop or remove it under Local AI.' } };
 NOUNS.Endpoint.item!.remove.unless = { field: 'managed', why: 'Start, stop or remove it under Local AI.' };
 
 NOUNS.AiSetup.item!.detect = { method: 'ai.detectEndpoints', by: 'detectAiEndpoints', kind: 'start', label: 'Look on this machine', params: [] };

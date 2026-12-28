@@ -1123,18 +1123,23 @@ export class Sheet {
       }) };
       else host.textContent = 'Loading AI settings…';
     } else host.textContent = 'Connect to your node to set up AI.';
-    // Apps and agents that do things in your name.
     const apps = this.noun('App');
     if (apps) {
-      const rs = this.records(apps.source, 'App');
-      out.push(
-        this.card({
-          name: 'App',
-          title: 'Connected apps',
-          sub: 'Apps and agents that do things in your name. Each can do only what you allowed, and you can cut it off at any time.',
-          children: rs.length ? rs.map((r) => this.appRow(apps.source, r)) : [el('p', 'for', 'No apps have been given access to your account.')],
-        }),
-      );
+      const box = el('div', 'we-connected-apps');
+      box.dataset.card = 'App';
+      out.push(box);
+      const connections = this.host.mount('node/connected-apps', apps.source, 'ConnectedApps/-', box, route => {
+        const split = route.lastIndexOf('|');
+        if (!route.startsWith('App/') || split < 5) return;
+        const id = `${apps.source}|${coded(route.slice(0, split))}`;
+        const deed = this.world.deeds(id).find(d => d.id === `${id}/!${route.slice(split + 1)}`);
+        if (deed) this.ask(deed, box);
+      });
+      const ai = this.view?.it;
+      this.view = { key: 'ai', el: host, it: {
+        look: () => { ai?.look(); connections.look(); },
+        dispose: () => { ai?.dispose(); connections.dispose(); },
+      } };
     }
     return out;
   }
@@ -1166,28 +1171,6 @@ export class Sheet {
     row.append(end);
     return row;
   }
-  /** One app holding credentials as you: who it is and cutting it off. */
-  private appRow(source: string, r: Tree): HTMLElement {
-    const row = el('div', 'srow');
-    row.classList.add('divided');
-    row.append(this.tile('plugs-connected', 'purple'));
-    const body = el('div', 'sbody');
-    const top = el('div', 'stop');
-    top.append(el('span', 'sname', titleOf(r)));
-    if (/revoked|revoke/i.test(String(part(r, 'revoked')?.[1] ?? ''))) top.append(this.pill('Revoked', { tone: 'danger' }));
-    body.append(top);
-    const sub = [part(r, 'description')?.[1], part(r, 'url')?.[1]].filter(Boolean).map(String).join(' · ');
-    if (sub) body.append(el('span', 'ssub', sub));
-    row.append(body);
-    const end = el('div', 'send');
-    for (const d of this.world.deeds(`${source}|${coded(String(r[1]))}`)) {
-      if (/revoke|access/i.test(d.title)) end.append(this.sbtn(d.title, () => this.ask(d, row), { tone: 'danger' }));
-      else end.append(this.iconBtn('trash', d.title, () => this.ask(d, row)));
-    }
-    row.append(end);
-    return row;
-  }
-
   /** Devices: this computer, and the other devices that act as you. */
   private devices(): Node[] {
     const out: Node[] = [];

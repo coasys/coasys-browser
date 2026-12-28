@@ -5,7 +5,7 @@
  *   AD4M_WORLD=… PORT=4179 node scripts/check-people.mjs [folder for pictures]
  */
 import { readFileSync } from 'node:fs';
-import { Ad4mClient, counter, launch, person, poll, sourceOf } from './lib.mjs';
+import { Ad4mClient, counter, inCall, launch, person, poll, sourceOf } from './lib.mjs';
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
 const shots = process.argv[2];
 const { ok, end } = counter();
@@ -160,7 +160,7 @@ const comes = async (p, ms = 2000) => {
 const tiles = (p) => p.page.evaluate(() => [...document.querySelectorAll('.call figure')].map((f) => ({ text: f.querySelector('figcaption').textContent, did: f.dataset.did, own: 'own' in f.dataset, seen: 'seen' in f.dataset, muted: 'muted' in f.dataset, screen: 'screen' in f.dataset, speaks: 'speaks' in f.dataset, face: f.querySelector('.face').style.backgroundImage.slice(0, 16) })));
 const tile = async (p, did) => (await tiles(p)).find((t) => t.did === did && !t.own);
 const seesOther = (p, did, ms = 20000) => p.until((d) => { const f = [...document.querySelectorAll('.call figure')].find((x) => x.dataset.did === d && !('own' in x.dataset)); return Boolean(f && 'seen' in f.dataset && f.querySelector('video').videoWidth); }, did, ms);
-const press = (p, what) => p.page.locator(`.call [data-do=${what}]`).click();
+const press = (p, what) => inCall(p.page, what);
 const label = (p) => p.call().then((c) => c.button?.label);
 const calls = async () => (await outside.mira.perspective.modelQuery(garden.uuid, 'work://Call', '{}')).instances;
 const names = (p) => p.page.locator('.call [data-who]').innerText();
@@ -197,10 +197,14 @@ await one.page.waitForTimeout(400);
 const loud = await comes(two);
 ok('not muted any more: it arrives again', loud.audio > 50, loud);
 const used = () => one.page.evaluate(() => { const s = document.querySelector('.call [data-choose=useMic]'); return s ? { value: s.value, options: s.options.map((o) => o.value) } : null; });
+await one.page.locator('.call [data-do=more]').click();
+await one.page.locator('.call [data-do=devices]').click();
+await one.page.waitForSelector('.call [data-choose=useMic]');
 const before = await used();
 const other = before?.options.find((o) => o !== before.value);
 await one.page.evaluate((o) => document.querySelector('.call [data-choose=useMic]').dispatchEvent(new CustomEvent('change', { detail: o })), other);
 ok('another microphone can be chosen', Boolean(other) && (await poll(async () => (await used()).value === other)), [before, await used()]);
+await one.page.locator('.call [data-do=done]').click();
 ok('and is what the other side hears', (await comes(two)).audio > 50);
 
 await press(one, 'camera');
@@ -215,7 +219,7 @@ ok('the screen is shared, and called a screen there', await two.until((d) => { c
 await one.shot('33-sharing');
 await two.shot('33-sharing');
 await press(one, 'screen');
-ok('stopped, the camera stays off as it was before', await one.until(() => /Share screen/.test(document.querySelector('.call [data-do=screen]').textContent) && document.querySelector('.call [data-camera]').dataset.camera === 'off'));
+ok('stopped, the camera stays off as it was before', await one.until(() => document.querySelector('.call [data-bar]').dataset.screen === 'off' && document.querySelector('.call [data-camera]').dataset.camera === 'off'));
 // The last picture may still be on its way.
 await one.page.waitForTimeout(1500);
 const ended = await comes(two);

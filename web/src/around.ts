@@ -241,10 +241,19 @@ export class Others {
       eye.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${this.seen ? '' : '<path d="M4 4l16 16"/>'}</svg>`);
       eye.title = this.seen ? 'The people of this space see where you are, and where you point. Nobody else does, and it is not kept. Press to not be seen.' : 'Nobody sees where you are. In a call the others still know that you are in it. Press to be seen.';
       eye.setAttribute('aria-label', eye.title);
-      eye.onclick = () => { this.seen = !this.seen; localStorage.setItem('unseen', this.seen ? 'no' : 'yes'); if (!this.seen) this.unpoint(); this.be(); this.look(); };
+      eye.onclick = () => this.see(!this.seen);
       kids.push(eye);
     }
     this.row.replaceChildren(...kids);
+  }
+
+  /** Whether the others see where I am. */
+  see(on: boolean): void {
+    this.seen = on;
+    localStorage.setItem('unseen', on ? 'no' : 'yes');
+    if (!on) this.unpoint();
+    this.be();
+    this.look();
   }
 
   // ---- pointing ----

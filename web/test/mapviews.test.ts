@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type Frame, type Spot, NEAR, SOURCE, marks, offerAt, offerFor, onScreen, placeOf, placeRect, shortOf, signAt, tidy, wantsLive } from '../src/mapviews';
+import { type Frame, type Spot, NEAR, SOURCE, keptRect, marks, offerAt, offerFor, onScreen, placeOf, placeRect, shortOf, signAt, tidy, wantsLive } from '../src/mapviews';
 
 const frame: Frame = { w: 1000, h: 800, top: 60 };
 const short = shortOf(frame);
@@ -50,12 +50,14 @@ test('the rect of a place is its circle, under the bar and inside the window', (
 
 test('only a few are live, and one that was live is kept over a larger new one', () => {
   const has = () => true;
-  const big = ['a', 'b', 'c'].map((id, i) => spot(id, short * NEAR.live + 30 - i));
-  const first = marks(has, big, frame, new Set());
+  const wide: Frame = { w: 2600, h: 800, top: 60 };
+  // Beside each other, far enough that each has room for its switch.
+  const big = ['a', 'b', 'c'].map((id, i) => spot(id, short * NEAR.live + 30 - i, { x: 500 + i * 800, cx: 500 + i * 800, cy: 420 + i * 60 }));
+  const first = marks(has, big, wide, new Set());
   assert.equal(first.live.length, 2);
   assert.deepEqual(ids(first.live), ['a', 'b']);
   assert.deepEqual(ids(first.signs), ['c']);
-  const kept = marks(has, big, frame, new Set(['c']));
+  const kept = marks(has, big, wide, new Set(['c']));
   assert.deepEqual(ids(kept.live), ['a', 'c']);
   assert.ok(!kept.live.some((l) => l.id === 'b'));
 });
@@ -85,4 +87,23 @@ test('where a view comes from, in the words the browser already uses', () => {
   assert.equal(offerAt(world, 's|3')?.source, 'space');
   assert.equal(offerAt(world, 's|3')?.name, 'Beds');
   assert.equal(offerAt(world, 's|9'), undefined);
+});
+
+test('no two switches lie on each other: the thing in the other has it, or the one whose view is open', () => {
+  const has = () => true;
+  const both = [spot('garden', short * 0.9), spot('bed', short * 0.55, { cy: 430 })];
+  const { live, signs } = marks(has, both, frame, new Set());
+  assert.deepEqual(ids(live), ['bed']);
+  assert.deepEqual(ids(signs), ['garden']);
+  assert.deepEqual(ids(marks(has, both, frame, new Set(['garden'])).live), ['bed'], 'also when the other one had it');
+  assert.deepEqual(ids(marks(has, both, frame, new Set(['garden']), undefined, new Set(['garden'])).live), ['garden'], 'but not while somebody has it open');
+});
+
+test('an open view keeps its place, and is pushed only into the window', () => {
+  const was = { x: 300, y: 200, w: 400, h: 300 };
+  assert.deepEqual(keptRect(was, frame), was);
+  const low: Frame = { w: 500, h: 260, top: 60 };
+  const now = keptRect(was, low);
+  const all = placeOf(low);
+  assert.ok(now.x >= all.x && now.y >= all.y && now.x + now.w <= all.x + all.w && now.y + now.h <= all.y + all.h, JSON.stringify(now));
 });

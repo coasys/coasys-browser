@@ -13,7 +13,7 @@ import { split, type Door, type Drawing, type Levels } from './levels';
 import { tintOf } from './look';
 import { BANDS, DONE, HELD, NONE, NOT, ROOM, WAY, YES } from './map';
 import { MapWho, thingId } from './mapwho';
-import { offerAt, PlaceViews, type Asks, type Offer } from './mapviews';
+import { offerAt, PlaceViews, type Asks, type Mounted, type Offer } from './mapviews';
 import { el } from './panel';
 import type { Plane } from './plane';
 import { Tilt } from './tilt'; // SEAM(map-m1)
@@ -31,6 +31,9 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** The ring of what hangs below begins with what is done. */
 const ROUND = [DONE, WAY, YES, HELD, NOT, NONE];
+/** The bar, and what may lie under it at the upper edge. */
+const TOP = 64;
+const HEAD = '.sift, .whohere, .map-legend, .hello, .saybar';
 /** So many ways out are named at the edge. */
 const DOORS = 6;
 interface Colours { bands: string[]; /** On the way, from the beginning to the end. */ ramp: string[]; tints: Map<string, string>; text: string; dim: string; line: string; ground: string; flow: string; font: string }
@@ -74,6 +77,10 @@ export class MapView {
   private people: MapWho;
   /** SEAM(map-m3): the views that sit at a place. */
   private places: PlaceViews;
+  /** Down to here something lies over the upper edge, in the middle: there no switch can be pressed. */
+  private head = TOP;
+  /** One whose view did not work here. */
+  private failed?: { at: string; id: string };
 
   constructor(private host: HTMLElement, private plane: Plane, private world: Levels, private choose: (id?: string) => void, /** One jumps from here to somewhere else on the same map. */ private leaves: () => void = () => {}) {
     this.canvas.className = 'map';
@@ -84,7 +91,8 @@ export class MapView {
     this.tilt = new Tilt(host, plane, world, () => this.soon());
     plane.tipped = this.tilt;
     // SEAM(map-m3): a view sits at the place of a thing. The one of the place one is in is at the upper edge.
-    this.places = new PlaceViews(host, (id) => offerAt(this.world as unknown as Asks, id), (offer, el) => this.mountAt(offer, el), () => this.soon());
+    this.places = new PlaceViews(host, (id) => offerAt(this.world as unknown as Asks, id), (offer, el, broke) => this.mountAt(offer, el, broke), () => this.soon());
+    plane.holds = () => this.places.open;
     this.key_.hidden = this.doors.hidden = true;
     this.told.setAttribute('role', 'status');
     this.near.setAttribute('role', 'group');
@@ -208,6 +216,8 @@ export class MapView {
     if (!it || (!here && !this.plane.between)) {
       // The one who has just gone in sees the edge a moment longer, while the level comes.
       if (this.level) this.canvas.classList.add('gone'), (this.level = undefined), this.clear();
+      // The map can be gone for a moment while it is read once more: what somebody writes in stays.
+      if (!this.places.stays(this.plane.current) || ['list', 'raw'].includes(this.world.modeOf(this.plane.current))) this.places.clear(); // SEAM(map-m3)
       this.cover(false);
       this.people.follow(false); // SEAM(map-m4)
       return;
@@ -219,7 +229,11 @@ export class MapView {
     if (this.world.stepLay(m)) this.soon();
     const fade = this.world.lineFade(it.path.at(-1)!);
     // Before anything is written: what is asked for after that makes the page work out all of it again.
-    if (!this.plane.moving) this.covers = [...document.querySelectorAll('.rail, .map-legend, .map-tilt, .dock, .west, .tray .kinds, .sift')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0); // SEAM(map-m1)
+    if (!this.plane.moving) {
+      this.covers = [...document.querySelectorAll('.rail, .map-legend, .map-tilt, .dock, .west, .tray .kinds, .sift, .map-place .switch')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0); // SEAM(map-m1)
+      const over = [...document.querySelectorAll(HEAD)].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0 && q.y < 160 && q.x < this.w / 2 + 110 && q.right > this.w / 2 - 110);
+      this.head = Math.max(TOP, ...over.map((q) => q.bottom));
+    }
     const n = m.things.length;
     this.room(n);
     const [{ sx, sy, sr, ex, ey, er, al }, c] = [this, this.look()];
@@ -322,7 +336,7 @@ export class MapView {
     ctx.globalAlpha = 1;
     this.people.follow(true); // SEAM(map-m4)
     // SEAM(map-m3)
-    this.places.look({ key: m, n, moving: this.plane.moving, held: this.plane.current, frame: { w: this.w, h: this.h, top: 64 }, read: (i, s) => { const t = m.things[i]!; s.id = t.id; s.x = sx[i]!; s.y = sy[i]!; s.r = sr[i]!; s.cx = ex[i]!; s.cy = ey[i]!; s.reach = er[i]!; s.seen = al[i]!; } });
+    this.places.look({ key: m, n, moving: this.plane.moving, held: this.plane.current, frame: { w: this.w, h: this.h, top: this.head }, read: (i, s) => { const t = m.things[i]!; s.id = t.id; s.x = sx[i]!; s.y = sy[i]!; s.r = sr[i]!; s.cx = ex[i]!; s.cy = ey[i]!; s.reach = er[i]!; s.seen = al[i]!; } });
     this.took.push(performance.now() - t0);
     if (this.took.length > 600) this.took.shift();
   }
@@ -697,26 +711,28 @@ export class MapView {
     }
     if (m.guess) rows.push(el('p', '', `Nothing here says what belongs to what. It stands by: ${m.guess}.`));
     if (m.loose) rows.push(el('p', '', `${m.loose} hang on nothing here`));
+    for (const why of m.missing) rows.push(el('p', 'left-out', why));
     const place = el('div', 'own place'); // SEAM(map-m2)
     for (const [word, on] of [['Round', false], ['Tree', true]] as [string, boolean][]) { const b = press(word, () => this.world.setTree(this.plane.current, on, this.plane.chosen)); if (on === tree) b.classList.add('on'); b.setAttribute('aria-pressed', String(on === tree)); place.append(b); }
     rows.unshift(place);
+    // The one that was pressed by a key is made anew: the keys stay on it, or on the one that leads back.
+    const had = this.key_.contains(document.activeElement) ? document.activeElement!.textContent : undefined;
     this.key_.replaceChildren(...rows);
+    if (had !== undefined) { const all = [...this.key_.querySelectorAll('button')]; (all.find((b) => b.textContent === had) ?? all.at(-1))?.focus({ preventScroll: true }); }
   }
 
   // ---- the ways out of a thing one is in ----
 
   private ways(m: Drawing, title: number, on: boolean, c: Colours): void {
-    this.doors.hidden = !on || title < 0;
+    // Over a view that is open they would be in the way of who reads or writes there.
+    this.doors.hidden = !on || title < 0 || this.places.stays(this.plane.current);
     if (this.doors.hidden) return;
     const up = this.plane.currentPath.at(-2)!;
     const doors = m.inside!.doors;
     const place = (a: number): [number, number] => [this.w / 2 + (this.w / 2 - 26) * Math.cos(a), this.h / 2 + 26 + (this.h / 2 - 56) * Math.sin(a)];
-    for (const why of m.missing) rows.push(el('p', 'left-out', why));
     const now = JSON.stringify([this.plane.current, this.w, this.h, this.covers.map((q) => Math.round(q.x + q.width)), doors.length]);
     if (now !== this.doorsOf) {
       this.doorsOf = now;
-    // The one that was pressed by a key is made anew: the keys stay on it, or on the one that leads back.
-    const had = this.key_.contains(document.activeElement) ? document.activeElement!.textContent : undefined;
       // The way up first: where what it hangs on is, seen from the whole. The others keep clear of it, and of each other.
       const want: { angle: number; door?: Door }[] = [{ angle: this.world.towards(this.plane.current) ?? -Math.PI / 2 }, ...doors.slice(0, DOORS).map((door) => ({ angle: door.angle, door }))];
       const set: { angle: number; door?: Door; box: DOMRect; e: HTMLElement }[] = [];
@@ -787,7 +803,6 @@ export class MapView {
     this.cards.clear();
     this.near.hidden = this.tip.hidden = this.key_.hidden = this.doors.hidden = true;
     this.tilt.hide(); // SEAM(map-m1)
-    this.places?.clear(); // SEAM(map-m3)
   }
   /** Where a card can stand so that nothing lies over it: beside what does, when that is near. */
   private clearOf(x: number, y: number, w: number, h: number): [number, number] | undefined {
@@ -932,6 +947,9 @@ export class MapView {
     if (e.composedPath().some((n) => n instanceof HTMLElement && (/^(input|textarea|select)$/i.test(n.tagName) || n.isContentEditable || n.getAttribute('role') === 'tree' || n.classList.contains('map-place')))) return; // SEAM(map-m3)
     if (document.querySelector('dialog[open], :popover-open')) return;
     if (e.key === '+' || e.key === '=' || e.key === '-') return void this.plane.zoomBy(e.key === '-' ? 1 / 1.6 : 1.6);
+    // An arrow on a button of a panel is not for the map.
+    const on = document.activeElement;
+    if (on && on !== document.body && !this.host.contains(on)) return;
     const way = ({ ArrowRight: 1, ArrowLeft: -1, ArrowUp: 'up', ArrowDown: 'down' } as const)[e.key as 'ArrowUp'];
     if (way === undefined) return;
     e.preventDefault();
@@ -947,16 +965,18 @@ export class MapView {
     this.choose(it.id);
     this.show(it.id);
     const label = this.world.label(it.id);
-    // An arrow on a button of a panel is not for the map.
-    const on = document.activeElement;
-    if (on && on !== document.body && !this.host.contains(on)) return;
     const list = m.by[i]! < 0 ? m.tops : m.kids[m.by[i]!]!;
     this.told.textContent = [label.word, it.name, label.state, m.below[i] ? `${m.below[i]} inside` : '', `${list.indexOf(i) + 1} of ${list.length}`].filter(Boolean).join(', ');
   }
   /** SEAM(map-m3): the engine's view, in the element at that place. A fragment when that is all the kind has. */
-  private mountAt(offer: Offer, el: HTMLElement): { dispose(): void; setLive(on: boolean): void } {
-    const w = this.world as unknown as { mount(id: string, el: HTMLElement): { dispose(): void; setLive(on: boolean): void }; mountCard?(id: string, view: string, el: HTMLElement): { dispose(): void; setLive(on: boolean): void } };
-    return offer.card && w.mountCard ? w.mountCard(offer.id, offer.view, el) : w.mount(offer.id, el);
+  private mountAt(offer: Offer, el: HTMLElement, broke: () => void): Mounted {
+    const w = this.world as unknown as { mountPlace(offer: Offer, el: HTMLElement, over: () => void): Mounted };
+    // It can be told while the view is still being made.
+    return w.mountPlace(offer, el, () => { this.failed = { at: this.plane.current, id: offer.id }; setTimeout(broke); });
+  }
+  /** Why a thing on this map is shown without the view somebody made for it. */
+  get wrong(): string {
+    return this.failed?.at === this.plane.current && this.on ? (this.world as unknown as { wrong(id: string): string }).wrong(this.failed.id) : '';
   }
   /** Go as near to a thing as one has to be to read it, and to see what it hangs on where that is possible. */
   show(id: string): void {

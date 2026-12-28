@@ -87,10 +87,11 @@ export class Shown extends Levels implements World {
     return t && ['GROUP', 'RECORD'].includes(t[0]) ? this.brings.problem(textOf(t, 'OF') ?? '', source) : '';
   }
   /** A view did not work when it was drawn: the level goes without it. */
-  broke(id: string, view: string, why: string): void {
-    if (!this.brings.which(split(id).source, view)) return;
+  broke(id: string, view: string, why: string): boolean {
+    if (!this.brings.which(split(id).source, view)) return false;
     this.brings.broke(view, why);
     setTimeout(() => this.again());
+    return true;
   }
   /** What stands on a page about views and kinds, beside what the place says itself. */
   pages?: { page(source: string, address: string, word: string, was: Page | undefined): Page | undefined };
@@ -102,6 +103,12 @@ export class Shown extends Levels implements World {
   mountCard(id: string, view: string, el: HTMLElement): Content {
     const { source, address } = split(id);
     return mountCard(source, address, view, el, (why) => this.broke(id, view, why));
+  }
+  /** The view of a thing at its place on the map, whatever its level shows when one is in it. `over`: it did not work, and the thing goes without it. */
+  mountPlace({ id, view, card }: { id: string; view: string; card: boolean }, el: HTMLElement, over: () => void): Content {
+    const { source, address } = split(id);
+    const broke = (why: string) => void (this.broke(id, view, why) && over());
+    return card ? mountCard(source, address, view, el, broke) : mount(this, this.themes, id, el, broke, 'view');
   }
   mount(id: string, el: HTMLElement): Content {
     const view = this.modeOf(id) === 'view' ? this.viewOf(id) : undefined;

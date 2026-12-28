@@ -68,9 +68,8 @@ function ensureDna(): void {
   addView('dna', file('dna'), true);
 }
 
-export function mount(levels: Levels, themes: Map<string, unknown>, id: string, el: HTMLElement, broke: (why: string) => void = () => {}): Content {
+export function mount(levels: Levels, themes: Map<string, unknown>, id: string, el: HTMLElement, broke: (why: string) => void = () => {}, mode = levels.modeOf(id)): Content {
   const { source, address, from, word } = split(id);
-  const mode = levels.modeOf(id);
   if (mode === 'list') return lists.mount(id, el);
   const space = !SOURCES.includes(source);
   if (mode === 'view' && levels.viewOf(id) === 'sheet') {

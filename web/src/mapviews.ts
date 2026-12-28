@@ -35,6 +35,8 @@ export interface Live { id: string; rect: Rect }
  * so a view does not flicker on the line.
  */
 export const NEAR = { live: 0.48, back: 0.34 };
+/** So wide and so high is the switch at most: two closer than that would lie on each other. */
+const SWITCH = { w: 340, h: 42 };
 /** So many live views at once, beside the place one is already in. */
 export const MOST = 2;
 const PAD = 8;
@@ -100,6 +102,14 @@ export function placeOf(frame: Frame): Rect {
   return { x: PAD, y: frame.top + PAD, w: Math.max(0, frame.w - PAD * 2), h: Math.max(0, frame.h - frame.top - PAD * 2) };
 }
 
+/** The switch stands in the middle of the upper edge. */
+const onIt = (a: Rect, b: Rect): boolean => Math.abs(a.x + a.w / 2 - b.x - b.w / 2) < SWITCH.w && Math.abs(a.y - b.y) < SWITCH.h;
+/** Where an open view stands when its thing is not near any more: where it stood, as far as that is in the window. */
+export function keptRect(was: Rect, frame: Frame): Rect {
+  const all = placeOf(frame);
+  const [w, h] = [Math.min(all.w, Math.max(was.w, ROOM.w)), Math.min(all.h, Math.max(was.h, ROOM.h))];
+  return { x: Math.max(all.x, Math.min(was.x, all.x + all.w - w)), y: Math.max(all.y, Math.min(was.y, all.y + all.h - h)), w, h };
+}
 const roomy = (rect: Rect): boolean => rect.w >= ROOM.w && rect.h >= ROOM.h;
 
 /** A sign just above the thing, kept inside the window. */
@@ -110,8 +120,10 @@ export function signAt(spot: Spot, frame: Frame): { x: number; y: number } {
 /**
  * Signs for what has a view and is on the screen, and the live view for what one is inside.
  * `was` is what was live last picture. `held` is the place one is in: it has its own switch, and is not also a sign.
+ * `open`: those whose view is open. Of two whose switches would lie on each other the one that is open has its own, or else the smaller:
+ * that is the one that is in the other, and one is nearer to it.
  */
-export function marks(has: (id: string) => boolean, spots: Spot[], frame: Frame, was: ReadonlySet<string>, held?: string): { signs: Mark[]; live: Live[] } {
+export function marks(has: (id: string) => boolean, spots: Spot[], frame: Frame, was: ReadonlySet<string>, held?: string, open: ReadonlySet<string> = new Set()): { signs: Mark[]; live: Live[] } {
   const signs: Mark[] = [];
   const candidates: { spot: Spot; rect: Rect; keep: boolean }[] = [];
   for (const spot of spots) {
@@ -123,8 +135,10 @@ export function marks(has: (id: string) => boolean, spots: Spot[], frame: Frame,
     if (wantsLive(keep, spot.reach, frame) && roomy(rect)) candidates.push({ spot, rect, keep });
     else if (spot.r >= 5) signs.push({ id: spot.id, ...signAt(spot, frame) });
   }
-  candidates.sort((a, b) => Number(b.keep) - Number(a.keep) || b.spot.reach - a.spot.reach || (a.spot.id < b.spot.id ? -1 : 1));
-  const live = candidates.slice(0, MOST).map((c) => ({ id: c.spot.id, rect: c.rect }));
+  const free: typeof candidates = [];
+  for (const c of [...candidates].sort((a, b) => Number(open.has(b.spot.id)) - Number(open.has(a.spot.id)) || a.spot.reach - b.spot.reach || (a.spot.id < b.spot.id ? -1 : 1))) if (!free.some((f) => onIt(f.rect, c.rect))) free.push(c);
+  free.sort((a, b) => Number(b.keep) - Number(a.keep) || b.spot.reach - a.spot.reach || (a.spot.id < b.spot.id ? -1 : 1));
+  const live = free.slice(0, MOST).map((c) => ({ id: c.spot.id, rect: c.rect }));
   const ids = new Set(live.map((l) => l.id));
   for (const c of candidates) if (!ids.has(c.spot.id) && c.spot.r >= 5) signs.push({ id: c.spot.id, ...signAt(c.spot, frame) });
   return { signs, live };
@@ -133,6 +147,9 @@ export function marks(has: (id: string) => boolean, spots: Spot[], frame: Frame,
 /**
  * The signs and the live views on a map. Signs are drawn, not pieces of the page. A view is mounted only while it is
  * live and the camera is still, and the one that was live stays while one is still inside it.
+ *
+ * A view that is open stays open, whatever the camera, the window or the data do: somebody may be writing in it. It goes when Map is
+ * pressed, when one goes to another place, or when it stops working.
  */
 export class PlaceViews {
   private root = document.createElement('div');
@@ -140,7 +157,11 @@ export class PlaceViews {
   private ctx = this.signs.getContext('2d')!;
   private known = new Map<string, Offer | undefined>();
   private boxes = new Map<string, HTMLElement>();
-  private mounted = new Map<string, { view: string; content: Mounted }>();
+  private mounted = new Map<string, { offer: Offer; content: Mounted }>();
+  /** Where each that is open stood last. */
+  private stood = new Map<string, Rect>();
+  /** The place one is in. */
+  private here?: string;
   private chosen = new Map<string, 'map' | 'view'>();
   private was = new Set<string>();
   private pool: Spot[] = [];
@@ -156,7 +177,7 @@ export class PlaceViews {
   private since = 0;
   private due = 0;
 
-  constructor(host: HTMLElement, private readOffer: (id: string) => Offer | undefined, private mount: (offer: Offer, el: HTMLElement) => Mounted, private again: () => void) {
+  constructor(host: HTMLElement, private readOffer: (id: string) => Offer | undefined, private mount: (offer: Offer, el: HTMLElement, /** It does not work, and there may be another one. */ broke: () => void) => Mounted, private again: () => void) {
     this.root.className = 'map-places';
     this.signs.className = 'map-signs';
     this.signs.setAttribute('aria-hidden', 'true');
@@ -169,7 +190,17 @@ export class PlaceViews {
   /** A press on the view is for the view. The map under it does not take it. */
   private halt = (e: Event): void => { if (e.target instanceof Element && e.target.closest('.map-place')) e.stopPropagation(); };
 
+  /** Whether a view is open. */
+  get open(): boolean {
+    return this.mounted.size > 0;
+  }
+  /** Whether one is open at this place: then it stays also while the map is read once more. */
+  stays(place: string): boolean {
+    return this.open && this.here === place;
+  }
+
   clear(): void {
+    if (!this.key && !this.boxes.size) return;
     this.paint([]);
     for (const id of [...this.boxes.keys()]) this.drop(id);
     this.was.clear();
@@ -199,6 +230,9 @@ export class PlaceViews {
       return;
     }
     if (performance.now() - this.since < REST) return;
+    // What was open at another place is closed as a view of any level one leaves.
+    const open = new Set([...this.mounted.keys()].filter((id) => this.here === opt.held || id === opt.held));
+    this.here = opt.held;
     this.parked = false;
     this.left = ASK;
     this.pending = false;
@@ -212,13 +246,19 @@ export class PlaceViews {
       // The place one is in has its switch apart from these. A dot too small to see is not asked about.
       if (s.id === opt.held || s.seen < 0.35 || (s.r < 5 && s.reach < back) || s.x + s.r < 0 || s.x - s.r > opt.frame.w || s.y + s.r < opt.frame.top || s.y - s.r > opt.frame.h) { this.used--; continue; }
     }
-    const of = marks((id) => this.knows(id), this.pool.slice(0, this.used), opt.frame, this.was, opt.held);
+    const of = marks((id) => this.knows(id), this.pool.slice(0, this.used), opt.frame, this.was, opt.held, open);
+    // The place one is in has its view open: that has all of the window, and no other switch is under it.
+    const whole = opt.held !== undefined && open.has(opt.held);
+    if (whole) of.live = of.live.filter((l) => open.has(l.id));
+    const near = new Set(of.live.map((l) => l.id));
+    for (const id of open) if (id !== opt.held && !near.has(id)) of.live.push({ id, rect: keptRect(this.stood.get(id) ?? placeOf(opt.frame), opt.frame) });
     this.was = new Set(of.live.map((l) => l.id));
     const waiting: Mark[] = [];
     if (opt.moving) for (const item of of.live) if (!this.mounted.has(item.id)) waiting.push({ id: item.id, x: item.rect.x + 16, y: item.rect.y + 16 });
     this.paint([...of.signs, ...waiting]);
     this.lay(of.live, opt.moving, opt.held);
-    const offer = opt.held && this.knows(opt.held, true) ? this.known.get(opt.held) : undefined;
+    // Nearer to a thing the switch is that of the thing: both would stand at the same place.
+    const offer = opt.held && (whole || !of.live.length) && (this.knows(opt.held, true) || whole) ? (this.known.get(opt.held) ?? this.mounted.get(opt.held)?.offer) : undefined;
     if (offer) this.box(offer, placeOf(opt.frame), this.chosen.get(offer.id) ?? 'map', !opt.moving);
     else if (opt.held) this.drop(opt.held);
     // The next handful waits. Not on the next picture: a chain of pictures was a turn that never got its frames.
@@ -246,7 +286,7 @@ export class PlaceViews {
     if (held) ids.add(held);
     for (const id of [...this.boxes.keys()]) if (!ids.has(id)) this.drop(id);
     for (const item of live) {
-      const offer = this.known.get(item.id);
+      const offer = this.known.get(item.id) ?? this.mounted.get(item.id)?.offer;
       if (!offer) { this.drop(item.id); continue; }
       // Map until that side of the switch is chosen. Mounting a view is the engine's own work, and it does not ride along on a turn.
       const mode = this.chosen.get(item.id) ?? 'map';
@@ -260,6 +300,7 @@ export class PlaceViews {
     if (!el) {
       el = document.createElement('div');
       el.className = 'map-place';
+      el.setAttribute('role', 'group');
       el.dataset.id = offer.id;
       const bar = document.createElement('div');
       bar.className = 'switch';
@@ -285,42 +326,55 @@ export class PlaceViews {
       });
       this.root.append(el);
       this.boxes.set(offer.id, el);
+      // What else stands at the edge makes room for it.
+      this.again();
     }
     const shown = mode === 'view' && mountNow ? 'view' : 'map';
     el.dataset.mode = shown;
     const view = el.querySelector<HTMLButtonElement>('button[data-to=view]')!;
     const map = el.querySelector<HTMLButtonElement>('button[data-to=map]')!;
-    view.textContent = offer.name;
-    el.querySelector('.from')!.textContent = SOURCE[offer.source];
     map.setAttribute('aria-pressed', shown === 'map' ? 'true' : 'false');
     view.setAttribute('aria-pressed', shown === 'view' ? 'true' : 'false');
-    el.setAttribute('aria-label', `Map or ${offer.name}, ${SOURCE[offer.source]}`);
     if (shown === 'map') {
       el.style.width = 'max-content';
       el.style.height = 'auto';
       el.style.transform = `translate(${rect.x + rect.w / 2}px, ${rect.y}px) translate(-50%, 0)`;
       this.unmount(offer.id);
+      this.say(el, offer);
     } else {
+      this.stood.set(offer.id, rect);
       el.style.width = `${Math.round(rect.w)}px`;
       el.style.height = `${Math.round(rect.h)}px`;
       el.style.transform = `translate(${Math.round(rect.x)}px, ${Math.round(rect.y)}px)`;
-      this.fill(offer, el.querySelector('.live')!);
+      this.say(el, this.fill(offer, el.querySelector('.live')!));
     }
   }
+  /** What the switch says is of the view that is in the box, and not of one that came since. */
+  private say(el: HTMLElement, { name, source }: Offer): void {
+    el.querySelector('button[data-to=view]')!.textContent = name;
+    el.querySelector('.from')!.textContent = SOURCE[source];
+    el.setAttribute('aria-label', `Map or ${name}, ${SOURCE[source]}`);
+  }
 
-  private fill(offer: Offer, el: HTMLElement): void {
-    const had = this.mounted.get(offer.id);
-    if (had && had.view === offer.view) return;
-    had?.content.dispose();
-    const content = this.mount(offer, el);
+  private fill(was: Offer, el: HTMLElement): Offer {
+    const { id } = was;
+    const had = this.mounted.get(id);
+    // Another view for it may have come meanwhile. Somebody may be writing in this one: it stays until it is closed.
+    if (had) return had.offer;
+    // As it is now: the map does not hear of every view that comes.
+    const offer = this.readOffer(id) ?? was;
+    this.known.set(id, offer);
+    const content = this.mount(offer, el, () => { if (this.mounted.get(id)?.content !== content) return; this.unmount(id); this.known.delete(id); this.again(); });
     content.setLive(true);
-    this.mounted.set(offer.id, { view: offer.view, content });
+    this.mounted.set(id, { offer, content });
+    return offer;
   }
   private unmount(id: string): void {
     const had = this.mounted.get(id);
     if (!had) return;
     had.content.dispose();
     this.mounted.delete(id);
+    this.stood.delete(id);
   }
   private drop(id: string): void {
     this.unmount(id);

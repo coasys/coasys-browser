@@ -1621,7 +1621,11 @@ export class Plane {
     this.kick();
   };
 
+  /** A view is open on the map: what is typed into it is kept, so no turn of the wheel leads to another place. Set by who draws the map. */
+  holds?: () => boolean;
   private usesWheel(e: WheelEvent): boolean {
+    // A view at its place is not in the frame. The wheel over it is for it, also at its end.
+    if (e.composedPath().some((n) => n instanceof HTMLElement && n.matches('.map-place .live'))) return true;
     const f = this.frames.get(this.path.join('/'));
     if (!f?.rect || f.state !== 'live') return false;
     for (const n of e.composedPath()) {
@@ -1644,7 +1648,7 @@ export class Plane {
     const py = y - this.nav - (this.vh - this.nav) / 2;
     const k0 = this.cam.k;
     const rest = this.fit(this.path).k;
-    const k = Math.max(this.path.length > 1 ? rest * 0.04 : rest * 0.5, Math.min(rest * this.most(), k0 * dk));
+    const k = Math.max(this.holds?.() ? Math.min(k0, rest * 0.8) : this.path.length > 1 ? rest * 0.04 : rest * 0.5, Math.min(rest * this.most(), k0 * dk));
     const at = this.current;
     if (k <= k0 || !this.held || this.held.at !== at || Math.hypot(this.held.x - x, this.held.y - y) > 3) {
       const grip = this.tipped?.grip(x, y);
@@ -1668,6 +1672,7 @@ export class Plane {
   private crossing?: { last: number; until: number };
   /** On a map one goes into what fills the window at once, and does not have to stop the wheel for it; and out of what gets small. */
   private cross(nearer: boolean, rest: number): void {
+    if (this.holds?.()) return;
     const into = nearer ? this.world.crosses?.(this.current, this.cam.x / this.d, this.cam.y / this.d, this.d * this.cam.k) : undefined;
     const out = !nearer && this.path.length > 1 && this.cam.k < rest * 0.72;
     if (!into && !out) return;
@@ -1716,6 +1721,11 @@ export class Plane {
     this.wheel.on = false;
     this.held = undefined;
     const rest = this.fit(this.path).k;
+    if (this.holds?.()) {
+      this.away = 'moved';
+      this.endMotion();
+      return this.plan();
+    }
     if (this.cam.k < rest * 0.72 && this.path.length > 1) {
       // Out as many levels as the camera has passed.
       let path = this.path.slice(0, -1);

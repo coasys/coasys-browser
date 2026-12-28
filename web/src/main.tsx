@@ -556,7 +556,7 @@ const beside = (): void => {
   const pin = button('pin', '', asked.has('outline') ? 'Do not keep it beside the canvas' : 'Keep it beside the canvas', () => { if (asked.has('outline')) asked.delete('outline'), (dropped = true); else LEFT.forEach((l) => asked.delete(l)), asked.add('outline'), (dropped = false); keepWants(); }, asked.has('outline'));
   pin.append(icon('push-pin'));
   tabs.replaceChildren(...(at ? [tab('outline', 'Outline')] : []), ...(side.offers(id) && id !== world.root ? [tab('talk', 'Talk')] : []), ...(agent.offers(spotOf(id)) ? [tab('agent', NAME)] : []), ...(at === 'outline' && !phone() ? [pin] : []), button('x', '×', 'Close', () => shut(at || 'outline')));
-  wrong.textContent = shown === world ? world.wrong(id) : '';
+  wrong.textContent = shown === world ? world.wrong(id) || map.wrong : '';
   wrong.hidden = !wrong.textContent;
   tray!.look();
   home.look();

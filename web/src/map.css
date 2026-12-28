@@ -85,7 +85,8 @@
   .map-steps button { pointer-events: auto; width: 46px; height: 34px; border-radius: 17px; border: 1px solid var(--line); background: color-mix(in oklab, var(--surface) 94%, transparent); box-shadow: var(--shadow); font: 700 22px/1 inherit; color: var(--we-role-text); cursor: pointer; }
   .map-steps button:hover { background: var(--we-role-surface-raised); }
 }
-/* A view at its place: a sign on the canvas, and from near the view with Map | the view at its upper edge. */
+/* A view at its place: a sign on the canvas, and from near the view with Map | the view at its upper edge. The box is the same wall as
+   `.rect` in `plane.css`: `safe.ts` counts on it. What is in it is never seen or pressed outside of it, nor over the switch that says whose it is. */
 .map-signs { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
 .map-places { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
 .map-place { position: absolute; left: 0; top: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }

@@ -8,13 +8,15 @@ const of = (cls: string, name: string) => ({ name, cls, parents: [], abstract: f
 
 test('a call pressed while the kinds are read again is begun when they are there, and the button stays meanwhile', async () => {
   const ops: { class: string }[][] = [];
-  let link: (l: { source: string; predicate: string; target: string }) => void = () => {};
+  type Seen = (l: { source: string; predicate: string; target: string }) => void;
+  const seen = new Set<Seen>();
+  const link: Seen = (l) => seen.forEach((f) => f(l));
   let asked = 0;
   const writer = { shapes: () => true, may: () => ({ open: true }), knows: () => true, renames: () => false, members: async () => [], online: async () => [], broadcast: async () => true, hear: () => () => {},
     // What a space can carry is known a moment after its kinds.
     carries: async () => (asked++, await wait(150), ['signals']), write: async (_: string, list: never[]) => void ops.push(list), finder: () => ({ overlays: async () => [], lacks: async () => '' }) };
-  const reader = { me: 'did:me', onGap: () => () => {}, profile: () => null, watch: (_: string, seen: typeof link) => ((link = seen), () => {}), shapes: async () => (await wait(60), [of('we://CollectionBlock', 'CollectionBlock'), of('we://TextBlock', 'TextBlock')]),
-    flows: async () => [], kinds: async () => ({ all: 2, unchecked: 0 }), query: async () => ({ rows: [], total: 0 }), links: async () => [], spaceName: async () => undefined, classesOf: async () => ({}) };
+  const reader = { me: 'did:me', onGap: () => () => {}, profile: () => null, watch: (_: string, f: Seen) => (seen.add(f), () => seen.delete(f)), shapes: async () => (await wait(60), [of('we://CollectionBlock', 'CollectionBlock'), of('we://TextBlock', 'TextBlock')]),
+    flows: async () => [], kinds: async () => ({ all: 2, unchecked: 0 }), query: async () => ({ rows: [], total: 0 }), links: async () => [], spaceName: async () => undefined, spaceLook: async () => undefined, classesOf: async () => ({}) };
   const space = new Ad4mSpace(reader as never, { uuid: 'u', name: 'x', sharedUrl: 'neighbourhood://x' }, () => {}, writer as never);
   const calls = () => (part(space.open('')!, 'CAN')?.[3] ?? []).some((a) => textOf(a, 'NAME') === 'call');
   space.open('');

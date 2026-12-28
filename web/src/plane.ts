@@ -39,6 +39,8 @@ export interface Label {
   tone?: string;
   /** Drawn in the circle, behind its name. */
   picture?: string;
+  /** What its orb is drawn from, when that is not its id. */
+  face?: string;
   look?: string;
   /** Who is in it, as far as that is known. A name may be missing. */
   faces?: { did?: string; name: string; hue: number; picture?: string }[];
@@ -661,11 +663,12 @@ export class Plane {
     if (f.back) this.behind(f);
     this.bud(f, label);
     const orb = label.look === 'ring' || label.look === 'closed' ? (label.picture ?? '') : undefined;
-    if (f.picture !== orb) {
+    const from = (label.face ?? f.id).replace(/~\d+$/, '');
+    if (f.picture !== orb || (orb !== undefined && f.el.children[0].firstElementChild?.getAttribute('hash') !== from)) {
       f.picture = orb;
       const face = document.createElement('we-avatar');
       face.setAttribute('shape', 'circle');
-      face.setAttribute('hash', f.id.replace(/~\d+$/, ''));
+      face.setAttribute('hash', from);
       if (orb) face.setAttribute('src', orb);
       f.el.children[0].replaceChildren(...(orb === undefined ? [] : [face]));
     }

@@ -641,7 +641,7 @@ function tell(): void {
   const id = plane.current;
   const c = plane.counts();
   bar.session.provide('zoom', {
-    path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()), orb: shown === world && world.isSpace(level), picture: shown === world ? (world.label(level).picture ?? '') : '', hash: level })),
+    path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()), orb: shown === world && world.isSpace(level), picture: shown === world ? (world.label(level).picture ?? '') : '', hash: shown.label(level).face ?? level })),
     call: shown === world ? called.button(callPlace()) : null,
     callWhy: called.why,
     dna: shown === world && id !== world.node && world.wordOf(id) !== undefined && !world.page(id),

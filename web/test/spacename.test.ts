@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Literal } from '@coasys/ad4m';
-import { makeSpace } from '../src/ad4m/dna';
-import { nameIn } from '../src/ad4m/reader';
+import { makeSpace, sayName } from '../src/ad4m/dna';
+import { lookIn, nameIn } from '../src/ad4m/reader';
 import type { Rpc } from '../src/node/rpc';
 import { textOf } from '../src/tree';
 import { Executor, LOOK, settle } from './executor';
@@ -66,4 +66,47 @@ test('sharing a new space puts that record into it, as We does', async () => {
   sent.length = 0;
   await makeSpace(rpc, { shapes: [], links: [] }, 'Mine', false);
   assert.ok(!sent.some(([m]) => m === 'perspective.addLinks'), 'one that is mine alone has its name on this node');
+});
+
+const lookOf = (x: Executor) => textOf(x.space.open('')!, 'LOOK');
+test('a space looks the same at everybody: as at who made it, by the uuid in its own record', async () => {
+  const mine = new Executor({});
+  assert.equal(lookOf(mine), 'u', 'mine alone: by its uuid here');
+  mine.space.handle = { ...mine.space.handle, sharedUrl: URL };
+  assert.equal(lookOf(mine), 'u', 'the moment it is shared it stays as it was');
+  await settle(LOOK);
+  assert.equal(lookOf(mine), 'u', 'also before its record is there');
+  mine.space.dispose();
+  const joined = new Executor({ shared: true, name: URL });
+  assert.equal(lookOf(joined), URL, 'its uuid here says nothing to anybody else');
+  await settle(LOOK);
+  const [told, renamed] = [joined.told, joined.renamed];
+  joined.looks = 'at-its-maker';
+  joined.link({ source: 's', predicate: 'we://uuid', target: word('at-its-maker') });
+  await settle(LOOK);
+  assert.equal(lookOf(joined), 'at-its-maker');
+  assert.ok(joined.told > told && joined.renamed > renamed, 'and whoever shows it is told');
+  joined.space.dispose();
+  assert.equal(joined.watched(), 0);
+  const old = new Executor({ shared: true });
+  lookOf(old);
+  await settle(LOOK);
+  assert.equal(lookOf(old), URL, 'one shared before, without that record: by its address, at who made it too');
+  old.space.dispose();
+});
+test('the look is the first uuid of the record with its address, and sharing writes it', async () => {
+  const links = [
+    l('other', 'we://url', word('elsewhere')), l('other', 'we://uuid', word('no')),
+    l('own', 'we://url', word('test')), l('own', 'we://uuid', word('later'), '2026-01-03'), l('own', 'we://uuid', word('first'), '2026-01-02'),
+    l('late', 'we://url', word('test'), '2026-02-01'), l('late', 'we://uuid', word('taken over'), '2025-01-01'),
+  ];
+  assert.equal(lookIn(links, URL), 'first');
+  assert.equal(lookIn(links.slice(0, 3), URL), undefined);
+  for (const [had, wants] of [[[], 1], [[{ data: { source: 'own' } }], 0]] as const) {
+    const sent: { predicate: string; target: string }[] = [];
+    // A record of We without the address: it has a uuid already.
+    const rpc = { call: async (m: string, p: { links: typeof sent }) => (m === 'perspective.addLinks' ? void sent.push(...p.links) : had) } as unknown as Rpc;
+    await sayName(rpc, 'u', URL, 'Lantern');
+    assert.equal(sent.filter((k) => k.predicate === 'we://uuid').length, wants);
+  }
 });

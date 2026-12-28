@@ -1,6 +1,6 @@
 .guide[hidden] { display: none; }
-.guide { position: fixed; inset: 0; z-index: 50; overflow: auto; padding: 40px 16px; background: var(--we-role-ground); color: var(--we-role-text); }
-.guide .step { width: min(640px, 100%); margin: max(0px, calc(28vh - 120px)) auto 0; display: grid; gap: 14px; }
+.guide { position: fixed; inset: 0; z-index: 50; overflow: auto; padding: 32px 16px 0; scroll-padding-bottom: 90px; background: var(--we-role-ground); color: var(--we-role-text); }
+.guide .step { width: min(640px, 100%); min-height: 100%; margin: 0 auto; display: grid; gap: 14px; align-content: safe center; }
 .guide .steps { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); }
 .guide .steps i { order: -1; width: 22px; height: 4px; border-radius: 2px; background: var(--line); }
 .guide .steps i[data-on='true'] { background: var(--we-role-accent); }
@@ -14,7 +14,7 @@
 .guide .doors button:hover { border-color: var(--we-role-border-strong); }
 .guide .doors b { font-size: 16px; }
 .guide .doors span { font-size: 13px; color: var(--dim); }
-.guide .foot { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 8px; }
+.guide .foot { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 8px; position: sticky; bottom: 0; padding: 12px 0 20px; background: linear-gradient(transparent, var(--we-role-ground) 12px); }
 .guide .foot button { min-height: 38px; padding: 0 20px; border-radius: 19px; border: 1px solid var(--line); background: var(--surface); color: inherit; font-weight: 600; cursor: pointer; }
 .guide .foot .pri { background: var(--we-role-accent); color: var(--we-role-on-accent); border-color: transparent; }
 .guide .foot .link { border: 0; background: none; color: var(--dim); }
@@ -25,3 +25,5 @@
 .urgent[hidden] { display: none; }
 .urgent button { flex: none; min-height: 32px; padding: 0 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: inherit; font-weight: 600; cursor: pointer; }
 .guide h2 { margin: 14px 0 0; font-size: 19px; }
+/* A question stands in the page, where it was pressed, as on the page of the node. */
+.guide .edit { position: static; translate: none; width: 100%; margin: 8px 0; box-shadow: none; }

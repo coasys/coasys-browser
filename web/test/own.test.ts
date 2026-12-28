@@ -59,13 +59,15 @@ test('a joined space stands in the list of the node by its name, never by its ad
 const chooser = (more = {}) => { const used: unknown[] = []; return { used, chooser: { choices: async () => [{ id: 'small-q4', size: 0.8e9, memory: 2e9, licence: 'Apache-2.0', here: false, on: false }, { id: 'huge-q4', size: 16.6e9, memory: 20e9, licence: 'Apache-2.0', here: false, on: false }], use: async (...a: unknown[]) => void used.push(a), stop: () => {}, now: () => undefined, was: () => undefined, changed: () => {}, ...more } }; };
 test('the model for writing is chosen by the person: each with its size, and one that is too large can not be', async () => {
   const c = chooser();
-  const { o } = own({ 'ai.localStatus': { installing: false, models: [], runtimes: [] }, 'ai.localPlan': { models: [], unavailable: [], reasons: [], downloadBytes: 16.6e9, memoryBytes: 0, fits: true }, 'ai.localHardware': { memoryBudgetBytes: 8e9, gpus: [], cpu: { brand: 'x' }, ramBytes: 16e9 } });
+  const { o } = own({ 'ai.localStatus': { installing: false, models: [], runtimes: [] }, 'ai.localPlan': { runtimes: [{ provider: 'llama-server', sizeBytes: 767e6, installed: false, services: ['llm', 'embeddings'] }, { provider: 'nemo', sizeBytes: 704e6, installed: false, services: ['stt'] }], models: [{ service: 'stt', modelId: 'p', sizeBytes: 714e6, memoryBytes: 1e9, license: 'x', installed: false, basis: 'default' }], unavailable: [], reasons: [], downloadBytes: 16.6e9, memoryBytes: 0, fits: true }, 'ai.localHardware': { memoryBudgetBytes: 8e9, gpus: [], cpu: { brand: 'x' }, ramBytes: 16e9 } });
   o.chooser = c.chooser as unknown as Own['chooser'];
   const all = await READS.ai(o).catch((e) => e);
   const row = (Array.isArray(all) ? all[0] : all) as Record<string, unknown>;
   const options = row._choices as { value: string; label: string }[];
   assert.deepEqual(options.map((x) => x.value), ['small-q4'], JSON.stringify(row));
   assert.match(options[0].label, /to download, .* of memory/);
+  assert.match(String(row._runs), /767 MB/);
+  assert.match((row._extras as { label: string }[])[0].label, /1\.4 GB to download/, 'with what runs it');
   assert.match(JSON.stringify(row.choices), /too large for this computer/);
   await DEEDS.useModel(o, { model: 'small-q4', more: ['stt'] });
   assert.deepEqual(c.used, [['small-q4', ['stt']]]);

@@ -28,6 +28,8 @@ export const later = (a?: Switch, b?: Switch): Switch | undefined => (!a || !b ?
 /** Pieces said so close together are one line, and a line has an end. */
 const TOGETHER = 1500;
 const LONG = 400;
+/** So often it is looked whether my sound still arrives where it is listened to. */
+const BEAT = 4000;
 
 export class Transcript {
   shared?: Switch;
@@ -44,9 +46,13 @@ export class Transcript {
   private run = 0;
   private timer?: ReturnType<typeof setTimeout>;
   private open = 0;
+  private pulse?: ReturnType<typeof setInterval>;
+  /** How often the listener said how loud it is: it does as long as sound reaches it, also when nobody speaks. */
+  private beats = 0;
+  private built = 0;
 
   /** `save`: a line of mine. False when it could not be kept. */
-  constructor(private ears: Ears, private save: (text: string) => Promise<boolean>, private changed: () => void) {}
+  constructor(private ears: Ears, private save: (text: string) => Promise<boolean>, private changed: () => void, private beat = BEAT) {}
 
   flip(on: boolean, by: string): void {
     this.shared = { on, by, n: Math.max(Date.now(), (this.shared?.n ?? 0) + 1) };
@@ -104,6 +110,7 @@ export class Transcript {
       worklet.port.postMessage({ ...VAD, levelEveryFrames: LEVEL_EVERY_FRAMES });
       worklet.port.onmessage = ({ data }: MessageEvent<{ kind: string; audio?: Float32Array; speaking?: boolean }>) => {
         if (!mine()) return;
+        this.beats++;
         if (data.kind === 'utterance' && data.audio) void this.feed(data.audio, run);
       };
       Object.assign(this, { context, stream, worklet });
@@ -112,10 +119,29 @@ export class Transcript {
       worklet.connect(context.destination);
       this.own = 'listening';
       this.wire();
+      this.watch();
       this.changed();
     } catch (e) {
       if (mine()) this.stop('failed', `It can not be written down: ${(e as { message?: string }).message ?? String(e)}`);
     }
+  }
+  /**
+   * It says "on", and nothing of me arrives: the sound of the page can stand still while the call goes on. It is woken, and
+   * when that does not help all of it is made anew. After some times it is said, and tried on.
+   */
+  private watch(): void {
+    let [last, still] = [this.beats, 0];
+    this.pulse = setInterval(() => {
+      const due = this.track?.readyState === 'live' && this.track.enabled;
+      const came = this.beats !== last;
+      last = this.beats;
+      if (came) this.built = 0;
+      if (!due || came) return void (still = 0);
+      if (++still === 1) return void this.context?.resume().catch(() => {});
+      const why = ++this.built > 2 ? 'Your sound does not reach the transcript: nothing of you is written. It is tried again.' : '';
+      this.halt('off');
+      void this.start().then(() => { if (why && this.own === 'listening') (this.why = why), this.changed(); });
+    }, this.beat);
   }
   private wire(): void {
     this.from?.disconnect();
@@ -177,13 +203,14 @@ export class Transcript {
   }
   private halt(own: Own): void {
     this.run++;
+    clearInterval(this.pulse);
     this.own = own;
     this.why = '';
     this.open = 0;
     this.from?.disconnect();
     this.worklet?.disconnect();
     void this.stream?.close();
-    void this.context?.close();
+    void this.context?.close().catch(() => {});
     this.from = this.worklet = this.stream = this.context = undefined;
     void this.keep();
   }

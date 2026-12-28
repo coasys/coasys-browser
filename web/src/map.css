@@ -1,5 +1,5 @@
 /* A level that is a map (`mapview.ts`): a canvas under everything, and over it those things one is near to, in pixels of the window. */
-:root { --map-done: var(--we-role-place-moss); --map-nearly: color-mix(in oklab, var(--we-role-place-moss) 28%, var(--we-role-text)); --map-way: var(--we-role-place-water); --map-not: color-mix(in oklab, var(--we-role-text-faint) 62%, var(--we-role-ground)); }
+:root { --map-done: var(--we-role-place-moss); --map-way: color-mix(in oklab, var(--we-role-place-water) 55%, var(--we-role-place-lilac)); --map-way-far: color-mix(in oklab, var(--we-role-place-water) 80%, var(--we-role-text)); --map-yes: var(--we-role-place-gold); --map-held: var(--we-role-place-rose); --map-not: color-mix(in oklab, var(--we-role-text-faint) 80%, var(--we-role-ground)); --map-none: color-mix(in oklab, var(--we-role-text-faint) 45%, var(--we-role-ground)); }
 .stage > canvas.map { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .stage > canvas.map.gone { opacity: 0; transition: opacity 0.3s; }
 .map-near { position: absolute; inset: 0; overflow: clip; pointer-events: none; }
@@ -7,18 +7,19 @@
 .map-near > button { position: absolute; left: 0; top: 0; margin: 0; display: flex; flex-direction: column; box-sizing: border-box; font: inherit; color: var(--we-role-text); text-align: left; cursor: pointer; pointer-events: auto; user-select: none; overflow: hidden; contain: strict; }
 .map-near .k { display: flex; align-items: center; gap: 6px; flex: none; font-size: 11px; line-height: 1.25; }
 .map-near .k .icon { --icon-size: 14px; }
-.map-near b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; flex: 0 1 auto; margin-top: 3px; font-weight: 700; font-size: 13px; line-height: 1.22; overflow-wrap: anywhere; }
+.map-near b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 3); overflow: hidden; flex: none; margin-top: 3px; font-weight: 700; font-size: 13px; line-height: 1.22; overflow-wrap: anywhere; }
 .map-near .body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 4px; font-size: 12px; line-height: 1.35; color: var(--dim); }
 .map-near .m { display: flex; align-items: center; gap: 7px; margin-top: auto; padding-top: 4px; font-size: 11.5px; color: var(--dim); white-space: nowrap; flex: none; }
 .map-card { padding: 8px 11px; border-radius: 13px; border: 1.5px solid color-mix(in oklab, var(--h) 40%, var(--surface)); background: color-mix(in oklab, var(--h) 19%, var(--surface)); }
 .map-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--map-not); }
-.map-card[data-band='0']::before { background: var(--map-done); }
-.map-card[data-band='1']::before { background: var(--map-nearly); }
-.map-card[data-band='2']::before { background: var(--map-way); }
-.map-card[data-band='4']::before { display: none; }
+.map-card[data-band='1']::before { background: var(--map-way-far); }
+.map-card[data-band='2']::before { background: var(--map-yes); }
+.map-card[data-band='3']::before { background: var(--map-held); }
+.map-card[data-band='4']::before { background: var(--map-done); }
+.map-card[data-band='5']::before { display: none; }
 .map-card[data-small] { padding: 5px 9px; justify-content: center; }
 .map-card[data-small] :is(.k, .m) { display: none; }
-.map-card[data-small] b { font-size: 11.5px; margin: 0; }
+.map-card[data-small] b { font-size: 11.5px; line-height: 14px; margin: 0; }
 .map-orb { border: 0; background: none; align-items: center; justify-content: center; border-radius: 40%; }
 .map-orb b { text-align: center; font-size: 14px; }
 .map-orb .body { text-align: center; }
@@ -34,7 +35,24 @@
 .map-told { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* The map says what the level is called itself. */
 .plane.mapped > .frame.current > :is(.disc, .cap, .faces, .kids, .fold) { opacity: 0 !important; }
-/* What the colours mean, with how many there are of each. */
-.map-key { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 3px 7px; padding: 2px 10px 4px; font-size: 11.5px; line-height: 1.5; white-space: nowrap; color: var(--dim); }
-.map-key i { width: 9px; height: 9px; border-radius: 50%; }
-.map-key b { color: var(--we-role-text); font-weight: 600; }
+/* What the colours say, with how many there are of each. */
+.map-legend { position: absolute; left: 12px; bottom: 44px; z-index: 21; box-sizing: border-box; width: 190px; max-height: calc(100vh - var(--bar) - 330px); overflow: auto; padding: 9px 8px 8px; border-radius: 18px; background: color-mix(in oklab, var(--surface) 94%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 12px; color: var(--dim); }
+.map-legend h4 { margin: 0 6px 5px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.map-legend .row { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 8px; padding: 2px 6px; border-radius: 7px; line-height: 1.45; cursor: default; }
+.map-legend .row:hover { background: var(--we-role-surface-raised); color: var(--we-role-text); }
+.map-legend i { width: 10px; height: 10px; border-radius: 50%; }
+.map-legend .row b { font-weight: 600; color: var(--we-role-text); }
+.map-legend .own { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 4px 0; padding-top: 7px; border-top: 1px solid var(--line); }
+.map-legend .own span { width: 100%; padding-left: 2px; }
+.map-legend button { font: inherit; font-weight: 600; min-height: 24px; padding: 0 9px; border-radius: 12px; border: 1px solid var(--line); background: var(--we-role-surface); color: var(--we-role-text); cursor: pointer; }
+.map-legend button:hover { background: var(--we-role-surface-raised); }
+.map-legend p { margin: 5px 6px 0; }
+/* The ways out of a thing one is in, at the edge of the window. */
+.map-doors { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
+.map-doors .way { position: absolute; left: 0; top: 0; box-sizing: border-box; max-width: 216px; min-height: 26px; padding: 3px 11px; border-radius: 13px; border: 1px solid color-mix(in oklab, var(--we-role-place-lilac) 60%, var(--line)); background: color-mix(in oklab, var(--surface) 95%, transparent); color: var(--we-role-text); font: inherit; font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; pointer-events: auto; }
+.map-doors .way span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.25; }
+.map-doors .up { border-color: var(--we-role-text-faint); }
+.map-doors .way:hover { background: var(--we-role-surface-raised); }
+.map-doors .more { position: absolute; right: 16px; bottom: 18px; margin: 0; max-width: 220px; font-size: 12px; color: var(--dim); text-align: right; }
+.map-orb[data-title] b { font-size: 19px; }
+.map-orb[data-title] :is(b, .k, .body, .m) { text-shadow: 0 0 5px var(--we-role-ground), 0 0 5px var(--we-role-ground), 0 0 10px var(--we-role-ground); }

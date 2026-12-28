@@ -1,34 +1,33 @@
 /**
  * All of a level as a map: what everything hangs on is in the middle, its children stand round it, and theirs round them. A thing
- * with nothing on it is a point close to what it hangs on; one with something on it is an orb on a wider ring. One figure on every
- * depth, so that going nearer shows the same thing again, and bigger.
+ * with something on it has a circle of its own, and these stand on one ring, as even as they can; one with nothing on it is a point
+ * close round what it hangs on. What is in a circle is laid out by the same rule and made to fit: so a deep branch makes nothing longer,
+ * and going nearer shows the same figure again.
  *
  * Places are a function of the things and of the shape of the window, and of nothing else: no forces and no chance. The things come in
- * the order they were made. A point has the place of its number round its parent, which one more does not change; a ring has some room
- * at its end, and how far one reaches is counted in steps. So one more thing moves the others seldom, and then a little.
+ * the order they were made. How much hangs on one is counted in steps, and round a body there are some places more than are taken: so
+ * one more thing moves the others seldom, and then a little. Only the first thing that hangs on a point makes a circle of it, and then
+ * the others on that ring turn to be even again.
  */
 import type { Field } from './arrange';
 
 const TAU = Math.PI * 2;
 /** The next point stands this much of a turn on: so they lie evenly, however many there are. */
 const GOLDEN = 2.399963229728653;
-/** From one point to the next, in the units of the map. A point is less than a third of that. */
-export const SLOT = 7.6;
-const POINT = 2.6;
-/** A reach is counted in steps of this. */
-const STEP = 3;
-/** Points come in whole rounds as far as the reach goes: the next few change nothing. */
-const ROUNDS = [1, 3, 7, 12, 19, 27, 37, 48, 61, 80, 105, 140, 190, 260, 360, 500, 700, 1000];
+/** So many times its radius is from the middle of a point to that of the next: so much room its card has. */
+export const ROOM = 2.7;
+/** So many places are there round a body: the next few that come change nothing. */
+const PLACES = [1, 3, 5, 8, 12, 19, 27, 37, 48, 61, 80, 105, 140, 190, 260, 360, 500, 700, 1000, 1500, 2200, 3200, 5000, 8000, 13000, 20000];
+/** From so many circles on they stand on two rings, when they are bigger like that. */
+const TWO = 12;
 
 export interface Chart {
-  /** Of each thing: where, how big its body is, and how far all that hangs on it reaches. In diameters of the level. */
+  /** Of each thing: where, how big its body is, and the circle round it and all that hangs on it. In diameters of the level. */
   x: Float64Array; y: Float64Array; r: Float64Array; reach: Float64Array;
-  /** The middle of the circle round a thing and all that hangs on it: that reaches away from what it hangs on itself. */
+  /** The middle of that circle. */
   cx: Float64Array; cy: Float64Array;
   /** The one in the middle that is no thing itself: the level. Undefined when one thing begins everything. */
   middle?: { x: number; y: number; r: number };
-  /** One unit of the map in diameters of the level. */
-  unit: number;
   kids: number[][];
   /** Those that begin it. */
   tops: number[];
@@ -38,59 +37,89 @@ export interface Chart {
   order: number[];
 }
 
-/** So big is an orb with so many below it. */
-const body = (below: number): number => (below ? 4 + 2.1 * Math.sqrt(below) : POINT);
-
-/**
- * Each stands as near as its own reach lets it, in a slice of its own round the parent: a big one farther out than a small one. When
- * the slices do not fit all of them go out by the same. `more` is how far that is.
- */
-function slices(reach: number[], from: number): { far: number[]; angle: number[]; more: number } {
-  const at = (more: number) => reach.map((w) => from + w + more);
-  const need = (more: number) => at(more).reduce((a, R, k) => a + 2 * Math.asin(Math.min(1, (reach[k]! + 1.4) / R)), 0);
-  let [lo, hi] = [0, 0];
-  if (need(0) > TAU) { hi = from; while (need(hi) > TAU) hi *= 2; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (need(m) > TAU) lo = m; else hi = m; } }
-  const far = at(hi);
-  return { far, angle: far.map((R, k) => 2 * Math.asin(Math.min(1, (reach[k]! + 1.4) / R))), more: hi };
+const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+/** Three values on: x, y and a radius, in a circle of radius 1. */
+type Spot3 = [number, number, number];
+/** Points close round a body of radius `own`: on one ring when there are few, and else evenly over all there is as far as `most`. */
+function corona(count: number, own: number, most: number, title = false): { points: Spot3[]; far: number; r: number } {
+  const places = PLACES.find((m) => m >= count) ?? count;
+  if (!count) return { points: [], far: own, r: 1 };
+  if (places <= 8) {
+    const room = most - own;
+    const ring = own + room * (places <= 3 ? 0.5 : 0.55);
+    const r = Math.min(room * 0.3, places > 1 ? ring * Math.sin(Math.PI / places) * 0.62 : Infinity, own * 0.55);
+    return { points: Array.from({ length: count }, (_, k) => { const a = (TAU * k) / places; return [ring * Math.cos(a), ring * Math.sin(a), r]; }), far: ring + r * 1.45, r };
+  }
+  const end = (c: number) => Math.sqrt((own + c * 0.8) ** 2 + ((places - 1) * c * c) / Math.PI) + (c / ROOM) * 1.3;
+  let [lo, hi] = [0, most];
+  for (let k = 0; k < 40; k++) { const c = (lo + hi) / 2; if (end(c) <= most) lo = c; else hi = c; }
+  // Beside a body a point is small; beside a title there is room for a card.
+  const c = title ? lo : Math.min(lo, own * 1.6);
+  const from = own + c * 0.8;
+  return { points: Array.from({ length: count }, (_, k) => { const [R, a] = [Math.sqrt(from * from + (k * c * c) / Math.PI), k * GOLDEN]; return [R * Math.cos(a), R * Math.sin(a), c / ROOM]; }), far: end(c), r: c / ROOM };
 }
-/** Too many for one ring, which would be a big one round nothing: ring after ring, each as full as it gets. Who comes later is on the last. */
-function rings(reach: number[], from: number): { far: number[]; turn: number[] } {
-  const [far, turn]: [number[], number[]] = [[], []];
-  let base = from;
-  for (let k = 0, no = 0; k < reach.length; no++) {
-    const [first, begin] = [k, no * GOLDEN];
-    let [sum, most] = [0, 0];
-    const angle: number[] = [];
-    while (k < reach.length) {
-      const w = reach[k]!;
-      const a = 2 * Math.asin(Math.min(1, (w + 1.4) / (base + w)));
-      if (sum + a > TAU && k > first) break;
-      angle.push(a);
-      (sum += a), (most = Math.max(most, w)), k++;
+/** `title`: it is the one that one is in. One thing in a circle of radius 1: how big its body is, where the circles of its children are, and its points. */
+function inside(wide: number[], count: number, title = false): { body: number; circles: Spot3[]; points: Spot3[]; far: number } {
+  const n = wide.length;
+  if (!n) {
+    // Many of them have more need of the room than the one in the middle.
+    const body = title ? 0.22 : count > 8 ? 0.26 : 0.34;
+    const c = corona(count, body, 1, title);
+    return { body, circles: [], points: c.points, far: Math.min(1, c.far) };
+  }
+  const all = wide.reduce((a, b) => a + b, 0);
+  const [mean, most, few] = [all / n, Math.max(...wide), n <= 3];
+  // A few small ones beside many points leave the room to these.
+  const cap = (few ? 0.58 : 0.45) * clamp(Math.sqrt(all / (all + count)) * 1.15, 0.36, 1);
+  const size = wide.map((w) => clamp(Math.sqrt(w / most), few ? 0.8 : 0.62, 1));
+  const part = wide.map((w) => clamp(Math.sqrt(w / mean), 0.78, 1.28));
+  const sum = part.reduce((a, b) => a + b, 0);
+  const slice = part.map((v) => (TAU * v) / sum);
+  let out: ReturnType<typeof inside> | undefined;
+  for (let f = 1; f > 0.4; f *= 0.9) {
+    // Each as big as its slice lets it be; the biggest touches the edge.
+    const s = slice.map((w, i) => f * size[i]! * Math.min(cap, 0.9 * Math.sin(Math.min(w, Math.PI) / 2)));
+    const big = Math.max(...s);
+    const ring = 1 / (1 + big);
+    let a = -slice[0]! / 2;
+    let circles = slice.map((w, i): Spot3 => { a += w / 2; const at: Spot3 = [ring * Math.cos(a), ring * Math.sin(a), s[i]! * ring]; a += w / 2; return at; });
+    let free = ring - big * ring - 0.03;
+    if (n >= TWO) {
+      let two: { d: number; first: number; second: number } | undefined;
+      for (let first = Math.round(n * 0.25); first <= Math.round(n * 0.45); first++) {
+        const second = n - first;
+        const fits = (d: number) => { const [R2, R1] = [1 - d, 1 - 2.85 * d]; return R1 - d > 0.16 && R2 * Math.sin(Math.PI / second) >= 1.06 * d && (first < 2 || R1 * Math.sin(Math.PI / first) >= 1.06 * d); };
+        let [lo, hi] = [0, 0.4];
+        for (let k = 0; k < 30; k++) { const d = (lo + hi) / 2; if (fits(d)) lo = d; else hi = d; }
+        if (lo > 0 && (!two || lo > two.d)) two = { d: lo, first, second };
+      }
+      if (two && two.d * f > big * ring * 1.08) {
+        const { d, first, second } = two;
+        circles = wide.map((_, i): Spot3 => { const inner = i >= second; const [k, of, R] = inner ? [i - second, first, 1 - 2.85 * d] : [i, second, 1 - d]; const b = (TAU * k) / of + (inner ? Math.PI / second : 0); return [R * Math.cos(b), R * Math.sin(b), d * f * size[i]!]; });
+        free = 1 - 2.85 * d - d * f - 0.03;
+      }
     }
-    // A full one is spread out; the last one keeps its beginning, so that the next one moves nobody.
-    const gap = k < reach.length ? (TAU - sum) / angle.length : 0;
-    let at = begin;
-    angle.forEach((a, n) => { far.push(base + reach[first + n]!); turn.push(at + a / 2); at += a + gap; });
-    base += 2 * most + 1.5;
+    if (n > 2 * TWO) {
+      // Very many: a ring of them would be round nothing. They lie as evenly as points do, over all there is.
+      const places = PLACES.find((m) => m >= n) ?? n;
+      const from = count ? 0.3 : 0.16;
+      let [lo, hi] = [0, 1];
+      for (let k = 0; k < 40; k++) { const c = (lo + hi) / 2; if (Math.sqrt((from + c * 0.55) ** 2 + ((places - 1) * c * c) / Math.PI) + c * 0.44 <= 1) lo = c; else hi = c; }
+      if (lo * 0.44 * f > Math.max(...circles.map((c) => c[2])) * 1.08) {
+        circles = wide.map((_, k): Spot3 => { const [far, b] = [Math.sqrt((from + lo * 0.55) ** 2 + (k * lo * lo) / Math.PI), k * GOLDEN]; return [far * Math.cos(b), far * Math.sin(b), lo * 0.44 * f * size[k]!]; });
+        free = from - 0.02;
+      }
+    }
+    const body = clamp(free * (!count ? 0.62 : title && count > 8 ? 0.34 : 0.5), 0.05, 0.26);
+    const c = corona(count, body, free, title);
+    out = { body, circles, points: c.points, far: 1 };
+    // The points have room; else the circles get smaller, and once more.
+    if (count <= 8 || c.r >= 0.016) break;
   }
-  return { far, turn };
+  return out!;
 }
-
-/** The smallest circle round some others, near enough: from the middle always a bit towards the farthest one. */
-function around(all: { x: number; y: number; r: number }[]): { x: number; y: number; r: number } {
-  let [x, y, r] = [0, 0, 0];
-  for (let k = 0; k < 90; k++) {
-    let far = all[0]!;
-    r = -1;
-    for (const c of all) { const d = Math.hypot(c.x - x, c.y - y) + c.r; if (d > r + 1e-9) (r = d), (far = c); }
-    const d = Math.hypot(far.x - x, far.y - y) || 1;
-    const step = Math.min(d, (r * 0.5) / (k + 2));
-    (x += ((far.x - x) / d) * step), (y += ((far.y - y) / d) * step);
-  }
-  r = Math.max(...all.map((c) => Math.hypot(c.x - x, c.y - y) + c.r));
-  return { x, y, r };
-}
+/** What hangs on a thing, in steps: a few more are the same. */
+const steps = (n: number): number => (n < 1 ? 1 : 2 ** Math.ceil(Math.log2(n)));
 
 /** `by`: what each hangs on, by its number, or -1. They are in the order they were made. */
 export function chart(by: Int32Array | number[], f: Field): Chart {
@@ -102,89 +131,65 @@ export function chart(by: Int32Array | number[], f: Field): Chart {
   for (let i = 0; i < order.length; i++) order.push(...kids[order[i]!]!);
   const below = new Int32Array(n);
   for (let k = order.length - 1; k >= 0; k--) { const i = order[k]!; if (by[i]! >= 0) below[by[i]!]! += below[i]! + 1; }
-  const [x, y, r, reach] = [new Float64Array(n), new Float64Array(n), new Float64Array(n), new Float64Array(n)];
-  // Beside what they hang on: how far out and in which direction, before all of it is turned.
-  const [far, turn] = [new Float64Array(n), new Float64Array(n)];
-  // How far the middle of its circle is from itself, and where that is.
-  const [off, offTo] = [new Float64Array(n), new Float64Array(n)];
-  for (let i = 0; i < n; i++) r[i] = body(below[i]!);
-  const round = (own: number, list: number[], i = -1): void => {
-    const from = own + 6.5;
-    const at = (k: number) => Math.sqrt(from * from + (k * SLOT * SLOT * 1.04) / Math.PI);
-    let points = 0;
-    list.forEach((c, k) => { if (!below[c]) (points = k + 1), (far[c] = at(k)), (turn[c] = k * GOLDEN), (reach[c] = SLOT / 2); });
-    const near = points ? at((ROUNDS.find((m) => m >= points) ?? points) - 1) + POINT + 1.5 : own + 5;
-    const big = list.filter((c) => below[c]);
-    const all = [{ x: 0, y: 0, r: near }];
-    if (big.length) {
-      const own = big.map((c) => reach[c]!);
-      // Room for some more at the end.
-      const spare = [2, 3, 4, 6, 8, 10, 12, 16, 20, 26, 34, 44, 60].find((m) => m >= big.length) ?? big.length;
-      const { far: out, angle, more } = slices([...own, ...Array.from({ length: spare - big.length }, () => Math.min(...own))], near + 2);
-      if (more > Math.max(...own) * 1.6 + 8) {
-        const many = rings(own, near + 2);
-        big.forEach((c, k) => { (far[c] = many.far[k]!), (turn[c] = many.turn[k]!); all.push({ x: Math.cos(turn[c]!) * far[c]!, y: Math.sin(turn[c]!) * far[c]!, r: own[k]! }); });
-      } else {
-      const left = (TAU - angle.reduce((a, b) => a + b, 0)) / angle.length;
-      let a = -angle[0]! / 2;
-      big.forEach((c, k) => { (far[c] = out[k]!), (turn[c] = a + angle[k]! / 2); a += angle[k]! + left; all.push({ x: Math.cos(turn[c]!) * out[k]!, y: Math.sin(turn[c]!) * out[k]!, r: own[k]! }); });
-      }
-    }
-    if (i < 0) return;
-    const c = around(all);
-    reach[i] = Math.ceil(c.r / STEP) * STEP;
-    (off[i] = Math.hypot(c.x, c.y)), (offTo[i] = Math.atan2(c.y, c.x));
-  };
-  for (let k = order.length - 1; k >= 0; k--) { const i = order[k]!; if (below[i]) round(r[i]!, kids[i]!, i); }
+  const [x, y, r, reach, faces] = [new Float64Array(n), new Float64Array(n), new Float64Array(n), new Float64Array(n), new Float64Array(n)];
   const one = tops.length === 1 && below[tops[0]!]! > 0;
-  const mid = one ? undefined : { x: 0, y: 0, r: body(n) };
-  if (mid) round(mid.r, tops);
-  // The window is wider than high: the first ring is so too. Everything on it only gets farther apart.
-  const wide = Math.max(1, Math.min(1.45, (f.w / f.h) * 0.88));
-  const faces = new Float64Array(n);
-  const [cx, cy] = [new Float64Array(n), new Float64Array(n)];
-  for (const i of order) {
-    const p = by[i]!;
-    const first = p < 0 ? !one : one && p === tops[0];
-    if (p < 0 && one) { faces[i] = -Math.PI / 2; (cx[i] = Math.cos(offTo[i]! - Math.PI / 2) * off[i]!), (cy[i] = Math.sin(offTo[i]! - Math.PI / 2) * off[i]!); continue; }
-    const a = (p < 0 ? -Math.PI / 2 : faces[p]!) + turn[i]!;
-    // Its circle stands there, and it is on the near side of that: all that hangs on it reaches outward.
-    faces[i] = a - offTo[i]!;
-    cx[i] = (p < 0 ? 0 : x[p]!) + Math.cos(a) * far[i]! * (first && below[i] ? wide : 1);
-    cy[i] = (p < 0 ? 0 : y[p]!) + Math.sin(a) * far[i]!;
-    (x[i] = cx[i]! - Math.cos(a) * off[i]!), (y[i] = cy[i]! - Math.sin(a) * off[i]!);
-  }
-  let [x0, x1, y0, y1] = mid ? [-mid.r, mid.r, -mid.r, mid.r] : [0, 0, 0, 0];
-  for (let i = 0; i < n; i++) { const e = below[i] ? r[i]! : POINT; x0 = Math.min(x0, x[i]! - e); x1 = Math.max(x1, x[i]! + e); y0 = Math.min(y0, y[i]! - e); y1 = Math.max(y1, y[i]! + e); }
-  // With room at the sides for the names of the outer ones.
-  const unit = Math.min(Math.max(0.3, f.w - 240 / f.px) / Math.max(1, x1 - x0), Math.max(0.3, f.h - 96 / f.px) / Math.max(1, y1 - y0), 14 / f.px);
-  const [mx, my] = [(x0 + x1) / 2, (y0 + y1) / 2 + 10 / f.px / unit];
-  for (let i = 0; i < n; i++) (x[i] = (x[i]! - mx) * unit), (y[i] = (y[i]! - my) * unit), (cx[i] = (cx[i]! - mx) * unit), (cy[i] = (cy[i]! - my) * unit), (r[i]! *= unit), (reach[i]! *= unit);
-  return { x, y, r, reach, cx, cy, unit, kids, tops, below, order, ...(mid ? { middle: { x: -mx * unit, y: -my * unit, r: mid.r * unit } } : {}) };
+  // With room above and below, and at the sides, for the names of the outer ones.
+  const R = Math.max(0.15, f.h - 96 / f.px) / 2;
+  // The window is wider than high, and so is the first ring: that only makes things on it stand farther apart.
+  const wide = clamp((f.w - 240 / f.px) / 2 / R, 1, 1.45);
+  const down = 10 / f.px;
+  /** All that hangs on one, round it. */
+  const put = (list: number[], at: [number, number], E: number, face: number, first: boolean): number => {
+    const [circled, points] = [list.filter((c) => below[c]), list.filter((c) => !below[c])];
+    const it = inside(circled.map((c) => steps(below[c]!)), points.length, one && first);
+    const S = E / it.far;
+    const [co, si, sx] = [Math.cos(face), Math.sin(face), first ? wide : 1];
+    const spot = ([a, b]: Spot3): [number, number] => [(a * co - b * si) * S * sx, (a * si + b * co) * S];
+    circled.forEach((c, k) => { const [dx, dy] = spot(it.circles[k]!); (x[c] = at[0] + dx), (y[c] = at[1] + dy), (reach[c] = it.circles[k]![2] * S), (faces[c] = Math.atan2(dy, dx)); });
+    points.forEach((c, k) => { const [dx, dy] = spot(it.points[k]!); (x[c] = at[0] + dx), (y[c] = at[1] + dy), (r[c] = reach[c] = it.points[k]![2] * S); });
+    return it.body * S;
+  };
+  let middle: Chart['middle'];
+  if (one) (x[tops[0]!] = 0), (y[tops[0]!] = 0), (reach[tops[0]!] = R);
+  else middle = { x: 0, y: down, r: put(tops, [0, down], R, -Math.PI / 2, true) };
+  for (const i of order) if (below[i]) r[i] = put(kids[i]!, [x[i]!, y[i]!], reach[i]!, faces[i]!, one && i === tops[0]);
+  return { x, y, r, reach, cx: x, cy: y, kids, tops, below, order, ...(middle ? { middle } : {}) };
 }
 
 // ---- how far along a flow a thing is ----
 
-export interface Way { /** From where it begins to where nothing goes on, the shortest way. */ steps: string[]; /** So many steps are left from each state. */ left: Map<string, number>; most: number }
+/** What every flow has, whatever its own words are. The last is for what is in none. */
+export const BANDS = ['not begun', 'on the way', 'waits for a yes', 'can not go on', 'complete', 'no flow'] as const;
+export const [NOT, WAY, YES, HELD, DONE, NONE] = [0, 1, 2, 3, 4, 5];
+
+export interface Way { /** From where it begins to where it is complete, the shortest way. */ steps: string[]; /** How far each state is: 0 where it begins, 1 where it is complete. */ value: Map<string, number>; /** So many steps are left; none for one that leads there no more. */ left: Map<string, number>; /** Its states, the farthest last. */ states: string[] }
 /**
- * A flow says where one can go from each state. Where nobody goes on it is done. How far a state is from there is known without
- * knowing any word of it: so a colour means the same for a roof and for a program.
+ * A flow says where one can go from each state. Where nobody goes on it ends, and the end that is farthest from the beginning is the
+ * one it is for: another end is where a thing can not go on. That is a guess from the steps, as a state does not say itself what it is
+ * worth. How far a state is: the steps behind it, of those and the ones still to go.
  */
 export function wayOf(flow: { states: { name: string }[]; steps: { from: string; to: string }[] }): Way {
-  const ends = flow.states.filter((s) => !flow.steps.some((t) => t.from === s.name)).map((s) => s.name);
-  if (!ends.length && flow.states.length) ends.push(flow.states.at(-1)!.name);
-  const left = new Map(ends.map((e) => [e, 0]));
-  for (let row = ends; row.length; ) { const next: string[] = []; for (const s of row) for (const t of flow.steps) if (t.to === s && !left.has(t.from)) left.set(t.from, left.get(s)! + 1), next.push(t.from); row = next; }
+  const names = flow.states.map((s) => s.name);
+  const walk = (from: string[], next: (s: string) => string[]): Map<string, number> => {
+    const out = new Map(from.map((s) => [s, 0]));
+    for (let row = from; row.length; ) { const more: string[] = []; for (const s of row) for (const t of next(s)) if (!out.has(t)) out.set(t, out.get(s)! + 1), more.push(t); row = more; }
+    return out;
+  };
+  const first = names[0];
+  const behind = walk(first === undefined ? [] : [first], (s) => flow.steps.filter((t) => t.from === s).map((t) => t.to));
+  const ends = names.filter((s) => !flow.steps.some((t) => t.from === s));
+  const most = Math.max(0, ...ends.map((s) => behind.get(s) ?? 0));
+  const good = ends.length ? ends.filter((s) => (behind.get(s) ?? 0) === most) : names.slice(-1);
+  const left = walk(good, (s) => flow.steps.filter((t) => t.to === s).map((t) => t.from));
+  const value = new Map(names.map((s) => { const [b, l] = [behind.get(s) ?? 0, left.get(s)]; return [s, l === 0 ? 1 : l === undefined ? (most ? Math.min(0.95, b / most) : 0) : b / Math.max(1, b + l)]; }));
   const steps: string[] = [];
-  for (let s: string | undefined = flow.states[0]?.name; s !== undefined && !steps.includes(s); s = flow.steps.find((t) => t.from === s && left.get(t.to) === left.get(s!)! - 1)?.to) steps.push(s);
-  return { steps, left, most: Math.max(0, ...left.values()) };
+  for (let s: string | undefined = first; s !== undefined && !steps.includes(s); s = flow.steps.find((t) => t.from === s && left.get(t.to) === (left.get(s!) ?? Infinity) - 1)?.to) steps.push(s);
+  return { steps, value, left, states: [...names].sort((a, b) => value.get(a)! - value.get(b)! || names.indexOf(a) - names.indexOf(b)) };
 }
-/** Four that everybody can tell apart. */
-export const BANDS = ['done', 'one step left', 'on the way', 'at the start'] as const;
-/** Which of them a state is in: 0 where nothing goes on, 3 where it begins, or farther from the end than that. */
-export function bandOf(w: Way, state: string): number {
-  const left = w.left.get(state);
-  if (left === undefined) return 3;
-  const first = w.left.get(w.steps[0] ?? '') ?? w.most;
-  return left === 0 ? 0 : left >= first ? 3 : left === 1 ? 1 : 2;
+/** Which of the six a state is. `asked`: somebody said yes to a step that is not taken yet. */
+export function bandOf(w: Way, state: string | undefined, asked = false): number {
+  if (state === undefined || !w.value.has(state)) return NONE;
+  if (!w.left.has(state)) return HELD;
+  const v = w.value.get(state)!;
+  return v === 1 ? DONE : asked ? YES : v === 0 ? NOT : WAY;
 }

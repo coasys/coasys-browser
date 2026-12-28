@@ -13,7 +13,7 @@ import { ABOUT, clip, hueOf, plainly, shown, TITLES, titleOf, waiting, whoIs, wo
 import { arrange, type Arrange, type Field, type Item, letDown, MODES, over, type Pin, pinOf, type Placed, readArrange, roomOf, SMALLEST, type Spot, spotOf, stepOf, tidied, WIDE, widthOf } from './arrange';
 import { forest } from './forest';
 import { iconName, NEUTRAL } from './icon';
-import { BANDS, bandOf, chart, type Chart, type Way, wayOf } from './map';
+import { BANDS, bandOf, chart, type Chart, WAY, type Way, wayOf, YES } from './map';
 import { tiedTo } from './shapes';
 import { boxOf, fit, type Fitted, free as freeSpot, type Side as LandSide, settle, type Shore, shoreOf, sideOf as landSide, type Spot as LandSpot, spotAt, type Stay, step as stepSpot } from './land';
 import type { Back, Label, Link } from './plane';
@@ -65,8 +65,12 @@ export interface Beginning { key: string; label: string; whatFor: string; hue: n
 /** So many things at once, when nothing is said. */
 export const PAGE = 18;
 /** A thing on the map, by its number: what it is called, of which kind, and where it is in its flow. */
-export interface Spotted { id: string; name: string; tint: number; band: number; /** Its flow is on its way: which steps there are, at which it is, and of how many who have to agree how many did. */ run?: { steps: string[]; at: number; agreed: number; needs: number } }
-export interface Drawing extends Chart { things: Spotted[]; by: Int32Array; at: Map<string, number>; /** Of each: how many below it, itself too, are done, one step from it, under way, at the start, or in no flow. */ sums: Int32Array; name: string; /** Those of other kinds that hang on nothing that is here. */ loose: number }
+export interface Spotted { id: string; name: string; tint: number; band: number; /** Which of the flows of the map, in which state, and how far that is. */ flow?: number; state?: string; value: number; /** Its flow is on its way: which steps there are, at which it is, and of how many who have to agree how many did. */ run?: { steps: string[]; at: number; agreed: number; needs: number } }
+/** One thing names another one, and does not hang on it. */
+export interface Named { a: number; b: number; word: string }
+/** Names one thing outside of the map one is in: where the line leads, by whom of those in here, and in which direction that is. */
+export interface Door { id: string; name: string; word: string; /** It is the other one that names one in here. */ from: boolean; by: number[]; angle: number }
+export interface Drawing extends Chart { things: Spotted[]; by: Int32Array; at: Map<string, number>; /** Of each: how many below it, itself too, are in each of the six. */ sums: Int32Array; name: string; /** Those of other kinds that hang on nothing that is here. */ loose: number; flows: { name: string; way: Way }[]; named: Named[]; /** Of a map of what hangs on one thing: the level all of it is on, and the ways that lead out. */ inside?: { of: string; doors: Door[] } }
 /** So many are read at once, and so many in all. */
 const READ = { page: 1000, most: 20000 };
 /** So many of those that hang on one thing come at once. */
@@ -902,9 +906,9 @@ export class Levels {
     if (t[0] === 'GROUP' && !from && this.isMap(source, address, t)) {
       // Seen from outside it is a tree: a map has nothing to draw before one is there.
       if (!this.path.includes(id) && this.ahead !== id) return this.grove(id, source, address, t, from);
-      this.drawn.set(id, { lines: [], kids: new Map(), why: new Map(), folded: 0, waits: 0, items: [], pins: new Map(), all: 0, ways: new Map(), map: this.mapped(source, address) });
-      return [];
+      return this.asMap(id, this.mapped(source, address));
     }
+    if (t[0] === 'RECORD') { const map = this.within(id); if (map) return this.asMap(id, map); }
     if (t[0] === 'GROUP' && this.isForest(source, address, t)) return this.grove(id, source, address, t, from);
     if (t[0] === 'GROUP') {
       // Where there is a tray, that is where new things come from.
@@ -1053,48 +1057,121 @@ export class Levels {
     const at = new Map(here.map((r, i) => [String(r.t[1]), i]));
     const by = Int32Array.from(here, (r) => (r.up === undefined ? -1 : at.get(r.up)!));
     const lay = chart(by, this.field);
-    const kinds = new Map<string, { tint: number; way?: Way; flow?: { steps: { from: string; to: string; needs: number }[] } }>();
+    const flows: Drawing['flows'] = [];
+    const kinds = new Map<string, { tint: number; flow?: number; steps?: { from: string; to: string; needs: number }[]; words: Map<string, string> }>();
+    const follows = new Set(rels.map((r) => `${r.kind}.${r.field}`));
     const kindOf = (k: string) => {
       let it = kinds.get(k);
-      if (!it) { const d = this.about(source, k)?.each; const flow = d?.flows[0]; kinds.set(k, (it = { tint: d?.colour ?? hueOf(k), ...(flow ? { flow, way: wayOf(flow) } : {}) })); }
+      if (!it) {
+        const d = this.about(source, k)?.each;
+        const flow = d?.flows[0];
+        // What it is tied to and does not hang on: with the words the kind has for that.
+        const words = new Map((d?.fields ?? []).filter((f) => f.type === 'ref' && !follows.has(`${k}.${f.name}`)).map((f) => [f.name, f.label]));
+        kinds.set(k, (it = { tint: d?.colour ?? hueOf(k), words, ...(flow ? { flow: flows.push({ name: flow.name, way: wayOf(flow) }) - 1, steps: flow.steps } : {}) }));
+      }
       return it;
     };
-    const sums = new Int32Array(here.length * (BANDS.length + 1));
+    const sums = new Int32Array(here.length * BANDS.length);
+    const named: Named[] = [];
     const things = here.map((r, i): Spotted => {
       const k = kindOf(r.kind);
+      const way = k.flow === undefined ? undefined : flows[k.flow]!.way;
       const run = part(r.t, 'RUN');
-      const state = run && textOf(run, 'STATE');
-      const band = state && k.way ? bandOf(k.way, state) : BANDS.length;
-      sums[i * 5 + band]!++;
-      const next = state !== undefined && k.way ? k.flow!.steps.find((s) => s.from === state && k.way!.left.get(s.to) === (k.way!.left.get(state) ?? 0) - 1) : undefined;
-      const agreed = run && next ? run[3].filter((v) => v[0] === 'VOTE' && textOf(v, 'TO') === next.to).length : 0;
-      const step = k.way && state !== undefined ? k.way.steps.length - 1 - (k.way.left.get(state) ?? 0) : 0;
-      const on = band === 1 || band === 2 || agreed > 0;
-      return { id: `${source}|${coded(String(r.t[1]))}`, name: plainly(titleOf(r.t)), tint: k.tint, band, ...(on && k.way && k.way.steps.length > 1 ? { run: { steps: k.way.steps, at: Math.max(0, step), agreed, needs: next?.needs ?? 1 } } : {}) };
+      const state = (run && textOf(run, 'STATE')) || undefined;
+      const votes = run && state !== undefined ? run[3].filter((v) => v[0] === 'VOTE') : [];
+      const next = way && state !== undefined ? k.steps!.find((s) => s.from === state && way.left.get(s.to) === (way.left.get(state) ?? 0) - 1) : undefined;
+      const band = way ? bandOf(way, state, votes.length > 0) : BANDS.length - 1;
+      sums[i * BANDS.length + band]!++;
+      for (const [field, word] of k.words) for (const to of r.t[3].flatMap((c) => (c[0] === field && c[2] ? [String(c[1])] : c[0] === 'GROUP' && textOf(c, 'NAME') === field ? c[3].filter((x) => x[0] === 'REF').map((x) => String(x[1])) : []))) { const b = at.get(to); if (b !== undefined && b !== i) named.push({ a: i, b, word }); }
+      const on = way && state !== undefined && way.left.get(state) !== undefined && way.steps.length > 1 && (band === WAY || band === YES);
+      return { id: `${source}|${coded(String(r.t[1]))}`, name: plainly(titleOf(r.t)), tint: k.tint, band, value: (state !== undefined && way?.value.get(state)) || 0, ...(state !== undefined && way ? { flow: k.flow!, state } : {}), ...(on ? { run: { steps: way.steps, at: Math.max(0, way.steps.length - 1 - way.left.get(state)!), agreed: next ? votes.filter((v) => textOf(v, 'TO') === next.to).length : 0, needs: next?.needs ?? 1 } } : {}) };
     });
-    for (let q = lay.order.length - 1; q >= 0; q--) { const i = lay.order[q]!; if (by[i]! >= 0) for (let b = 0; b < 5; b++) sums[by[i]! * 5 + b]! += sums[i * 5 + b]!; }
-    return { ...lay, things, by, sums, at: new Map(things.map((x, i) => [x.id, i])), name: this.about(source, address)?.label ?? words(address), loose: rows.length - here.length };
+    this.sumUp(lay, by, sums);
+    return { ...lay, things, by, sums, flows, named, at: new Map(things.map((x, i) => [x.id, i])), name: this.about(source, address)?.label ?? words(address), loose: rows.length - here.length };
   }
-  /** Where a thing stands on a level that is a map, and how big the level inside it is there: so that its body fills the window when one is in. */
+  private sumUp(lay: Chart, by: Int32Array, sums: Int32Array): void {
+    const B = BANDS.length;
+    for (let q = lay.order.length - 1; q >= 0; q--) { const i = lay.order[q]!; if (by[i]! >= 0) for (let b = 0; b < B; b++) sums[by[i]! * B + b]! += sums[i * B + b]!; }
+  }
+  private asMap(id: string, map: Drawing | undefined): Link[] {
+    this.drawn.set(id, { lines: [], kids: new Map(), why: new Map(), folded: 0, waits: 0, items: [], pins: new Map(), all: 0, ways: new Map(), map });
+    return [];
+  }
+  /** One went into a thing of a map: then what hangs on it is a map again, with the thing itself in the middle. */
+  private within(id: string): Drawing | undefined {
+    if ((!this.path.includes(id) && this.ahead !== id) || this.hasContent(id)) return undefined;
+    const { source } = split(id);
+    // The map one came from: all of it, whatever one has gone into since.
+    const of = this.path.find((p) => split(p).source === source && p !== id && this.tree(p)?.[0] === 'GROUP' && this.map(p));
+    const all = of === undefined ? undefined : this.map(of);
+    const top = all?.at.get(id);
+    if (!all || top === undefined || !all.below[top]) return undefined;
+    const mine = [top];
+    for (let k = 0; k < mine.length; k++) mine.push(...all.kids[mine[k]!]!);
+    // In the order they were made, but for the one that is in the middle.
+    const list = [top, ...mine.slice(1).sort((a, b) => a - b)];
+    const no = new Map(list.map((i, k) => [i, k]));
+    const by = Int32Array.from(list, (i) => (i === top ? -1 : no.get(all.by[i]!)!));
+    const lay = chart(by, this.field);
+    const things = list.map((i) => all.things[i]!);
+    const sums = new Int32Array(list.length * BANDS.length);
+    things.forEach((x, i) => sums[i * BANDS.length + x.band]!++);
+    this.sumUp(lay, by, sums);
+    const doors = new Map<string, Door>();
+    const named: Named[] = [];
+    for (const { a, b, word } of all.named) {
+      const [x, y] = [no.get(a), no.get(b)];
+      if (x !== undefined && y !== undefined) named.push({ a: x, b: y, word });
+      else if (x !== undefined || y !== undefined) {
+        const out = x === undefined ? a : b;
+        const key = `${x === undefined} ${word} ${out}`;
+        const had = doors.get(key);
+        const who = (x ?? y)!;
+        if (had) { if (!had.by.includes(who)) had.by.push(who); }
+        else doors.set(key, { id: all.things[out]!.id, name: all.things[out]!.name, word, from: x === undefined, by: [who], angle: Math.atan2(all.y[out]! - all.y[top]!, all.x[out]! - all.x[top]!) });
+      }
+    }
+    return { ...lay, things, by, sums, flows: all.flows, named, at: new Map(things.map((x, i) => [x.id, i])), name: things[0]!.name, loose: 0, inside: { of: of!, doors: [...doors.values()].sort((a, b) => b.by.length - a.by.length || a.angle - b.angle) } };
+  }
+  /**
+   * Where a thing stands on a level that is a map, and how big the level inside it is there. In one with something on it that is a map
+   * again: the circle round all of that fills the window when one is in. In a point its body does.
+   */
   spot(level: string, id: string): Link | undefined {
     const m = this.map(level);
     const i = m?.at.get(id);
-    return m && i !== undefined ? { child: id, x: m.x[i]!, y: m.y[i]!, d: (2 * this.bodyOf(m, i)) / this.field.h, r: 1 } : undefined;
+    if (!m || i === undefined) return undefined;
+    const [x, y, r] = this.edgeOf(m, i);
+    return { child: id, x, y, d: (2 * r) / this.field.h, r: 1 };
   }
-  /** A point is a card before one goes in: that is wider than the point. */
-  bodyOf = (m: Drawing, i: number): number => (m.below[i] ? m.r[i]! : m.unit * 3.1);
+  /** In which direction what a thing hangs on is, seen from it on the whole map. */
+  towards(id: string): number | undefined {
+    const of = this.map(id)?.inside?.of;
+    const m = of === undefined ? undefined : this.map(of);
+    const i = m?.at.get(id);
+    if (!m || i === undefined) return undefined;
+    const p = m.by[i]!;
+    const [x, y] = p >= 0 ? [m.x[p]!, m.y[p]!] : m.middle ? [m.middle.x, m.middle.y] : [m.x[i]!, m.y[i]! - 1];
+    return Math.atan2(y - m.y[i]!, x - m.x[i]!);
+  }
+  /** What is the window when one is in a thing. A point is a card before that, and wider than the point. */
+  edgeOf = (m: Drawing, i: number): [number, number, number] => (m.below[i] ? [m.cx[i]!, m.cy[i]!, Math.max(m.reach[i]!, m.r[i]! * 1.5)] : [m.x[i]!, m.y[i]!, m.r[i]! * 1.25]);
   /** Which thing of a map fills the window, seen from there: into that one goes. `span`: how many pixels a diameter of the level is. */
   crosses(level: string, x: number, y: number, span: number): string | undefined {
     const m = this.map(level);
     if (!m) return undefined;
     const most = (this.field.h * this.field.px) / 2;
-    const i = m.things.findIndex((_, k) => { const R = this.bodyOf(m, k) * span; return R > most * 0.8 && Math.hypot(m.x[k]! - x, m.y[k]! - y) * span < R; });
-    return m.things[i]?.id;
+    // The innermost: that is what one looks at. Where one is already is not a way in.
+    const i = [...m.order].reverse().find((k) => { if (m.inside && k === m.tops[0]) return false; const [cx, cy, R] = this.edgeOf(m, k); return R * span > most * 0.8 && Math.hypot(cx - x, cy - y) * span < R * span - most * (m.below[k] ? 0.4 : 0.2); });
+    return i === undefined ? undefined : m.things[i]!.id;
   }
   /** What a map takes of a level, from its middle, and how near one may go. */
   extent(level: string): { w: number; h: number; near: number } | undefined {
     const m = this.map(level);
-    return m && { w: this.field.w, h: this.field.h, near: (this.field.h / 2 / (m.unit * 3.1)) * 1.3 };
+    if (!m) return undefined;
+    let small = Infinity;
+    for (const r of m.r) small = Math.min(small, r);
+    return { w: this.field.w, h: this.field.h, near: (this.field.h / 2 / small) * 1.3 };
   }
   /** Which things of a map do not fit what somebody filters by. */
   private sifted?: { sift: Sift; map: Drawing; out: Uint8Array };

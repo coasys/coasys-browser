@@ -1,22 +1,24 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fieldOf } from '../src/arrange';
-import { bandOf, type Chart, chart, wayOf } from '../src/map';
+import { bandOf, type Chart, chart, DONE, HELD, NONE, NOT, WAY, wayOf, YES } from '../src/map';
 
 const f = fieldOf(1168, 700);
 /** Some that begin it, each with so many, and each of these with so many. */
 const tree = (...many: number[]): number[] => { const by: number[] = Array.from({ length: many[0]! }, () => -1); let from = 0; for (const n of many.slice(1)) { const to = by.length; for (let i = from; i < to; i++) for (let k = 0; k < n + (i % 3); k++) by.push(i); from = to; } return by; };
 function apart(m: Chart): void {
-  const size = (i: number) => (m.below[i] ? m.r[i]! : m.unit * 2.6);
+  const size = (i: number) => m.r[i]!;
   for (let i = 0; i < m.x.length; i++) {
     assert.ok(Math.abs(m.x[i]!) <= f.w / 2 && Math.abs(m.y[i]!) <= f.h / 2, `${i} is in the level`);
     for (let j = 0; j < i; j++) assert.ok(Math.hypot(m.x[i]! - m.x[j]!, m.y[i]! - m.y[j]!) >= size(i) + size(j) - 1e-9, `${i} lies on ${j}`);
   }
 }
 test('all of them have a place, and none lies on another', () => {
-  for (const t of [[1], [3], [8, 6], [8, 5, 9], [1, 12, 8], [2, 60, 3], [30, 0, 0]]) apart(chart(tree(...t), f));
+  for (const t of [[1], [3], [8, 6], [8, 5, 9], [1, 12, 8], [2, 60, 3], [30, 0, 0], [1, 140, 2], [2, 45, 1]]) apart(chart(tree(...t), f));
   // One after the other, and one alone with everything on it.
   apart(chart([-1, 0, 1, 2, 3, 4, 5], f));
+  const inner = chart(tree(1, 6, 4), f);
+  assert.ok(Math.hypot(inner.x[0]!, inner.y[0]!) < 1e-9, 'what one is in is in the middle');
   assert.equal(chart(tree(1, 4), f).middle, undefined, 'one that begins everything is the middle');
   assert.ok(chart(tree(2, 4), f).middle);
 });
@@ -43,6 +45,11 @@ test('how far along something is, without knowing a word of its flow', () => {
   const flow = { states: ['asleep', 'begun', 'looked at', 'waits', 'over'].map((name) => ({ name })), steps: [['begun', 'looked at'], ['looked at', 'over'], ['looked at', 'waits'], ['waits', 'looked at'], ['begun', 'asleep'], ['asleep', 'begun']].map(([from, to]) => ({ from: from!, to: to! })) };
   const w = wayOf(flow);
   assert.deepEqual(w.steps, ['asleep', 'begun', 'looked at', 'over']);
-  assert.deepEqual(flow.states.map((s) => bandOf(w, s.name)), [3, 2, 1, 2, 0]);
-  assert.equal(bandOf(w, 'never heard of'), 3);
+  assert.deepEqual(flow.states.map((s) => bandOf(w, s.name)), [NOT, WAY, WAY, WAY, DONE]);
+  assert.deepEqual(w.states, ['asleep', 'begun', 'waits', 'looked at', 'over'], 'in the order of how far they are');
+  assert.equal(bandOf(w, 'begun', true), YES, 'somebody said yes to a step that is not taken');
+  assert.deepEqual([bandOf(w, 'never heard of'), bandOf(w, undefined)], [NONE, NONE]);
+  // Two ends: the nearer one is where it can not go on.
+  const slugs = wayOf({ states: ['sown', 'eaten', 'grows', 'ripe'].map((name) => ({ name })), steps: [['sown', 'eaten'], ['sown', 'grows'], ['grows', 'ripe'], ['grows', 'eaten']].map(([from, to]) => ({ from: from!, to: to! })) });
+  assert.deepEqual(['sown', 'eaten', 'grows', 'ripe'].map((s) => bandOf(slugs, s)), [NOT, HELD, WAY, DONE]);
 });

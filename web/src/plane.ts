@@ -1409,7 +1409,8 @@ export class Plane {
   // ---- moving ----
 
   enter(id: string): Promise<void> {
-    if (!this.where(id)) return Promise.resolve();
+    // One is in it already: on a map it stands in the middle of what hangs on it.
+    if (id === this.current || !this.where(id)) return Promise.resolve();
     return this.go([...this.path, id]);
   }
   out(): Promise<void> {

@@ -6,7 +6,6 @@
 import { SHOWN } from './arrange';
 import { EXAMPLES, type Levels, split } from './levels';
 import { tintOf } from './look';
-import { BANDS } from './map';
 import { el } from './panel';
 import type { Plane } from './plane';
 import { type Look, LOOKS } from './theme';
@@ -92,9 +91,7 @@ export class Rail {
     if (this.done && this.done.id !== id) this.done = undefined;
     // Only where some things belong to others there are ways to lay them out.
     this.el.hidden = !it || it.things < 2 || !it.ties;
-    const map = it?.mode === 'map' ? this.world.map(id) : undefined;
-    const sum = map && BANDS.map((_, b) => map.tops.reduce((n, i) => n + map.sums[i * 5 + b]!, 0));
-    const now = JSON.stringify(it && [id, it.mode, it.only, it.size, it.map, sum]);
+    const now = JSON.stringify(it && [id, it.mode, it.only, it.size, it.map]);
     if (now !== this.shown) {
       this.shown = now;
       this.el.replaceChildren();
@@ -109,15 +106,8 @@ export class Rail {
           this.el.append(b);
         }
         const say = (what: string, value: string) => { const e = el('span', 'v', what); e.append(el('b', '', value)); return e; };
-        this.el.append(el('hr'), ...(it.size && !map ? [say('Size', it.size === 'count' ? 'by what is inside' : `by ${it.size}`)] : []), say('For', it.only ? 'only me' : 'everybody'), el('hr'));
-        if (map) {
-          // What a colour means is the same for every kind: how far along its flow a thing is.
-          const key = el('div', 'map-key');
-          BANDS.forEach((word, b) => { if (!sum![b]) return; const dot = el('i'); dot.style.background = `var(--map-${['done', 'nearly', 'way', 'not'][b]})`; key.append(dot, el('span', '', word), el('b', '', sum![b]!.toLocaleString('en-GB'))); });
-          if (map.loose) key.append(el('i'), el('span', '', 'hang on nothing here'), el('b', '', String(map.loose)));
-          this.el.append(key);
-          return void this.say(on);
-        }
+        this.el.append(el('hr'), ...(it.size && it.mode !== 'map' ? [say('Size', it.size === 'count' ? 'by what is inside' : `by ${it.size}`)] : []), say('For', it.only ? 'only me' : 'everybody'), el('hr'));
+        if (it.mode === 'map') return void this.say(on);
         const tidy = press('Tidy up', () => this.think(), '', ICONS.tidy);
         tidy.dataset.tidy = 'yes';
         this.el.append(tidy);

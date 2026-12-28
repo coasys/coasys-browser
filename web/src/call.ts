@@ -25,7 +25,7 @@ import { provide } from './renderer';
 import type { Place } from './side';
 import { Lobby, looksFirst } from './lobby';
 import { talkAt } from './talk';
-import { see, type Picture } from './callwin'; // SEAM(call-map)
+import { see, type Picture } from './mapcall'; // SEAM(call-map)
 import { Tiles } from './tiles';
 import { type Ears, Transcript } from './transcript';
 import { node } from './tree';

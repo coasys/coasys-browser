@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DOT, inCall, kindOf, kinds, MOST, NEAR, seats, shortOf, windowOf, wordsOf } from '../src/callwin';
+import { DOT, inCall, kindOf, kinds, MOST, NEAR, seats, shortOf, windowOf, wordsOf } from '../src/mapcall';
 import { MemorySpace } from '../src/memory';
 import { node as n, type Tree } from '../src/tree';
 import { FACE, gathered, peopleIn } from '../src/who';

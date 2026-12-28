@@ -4,7 +4,7 @@
  * clearly that near, and stays until one is clearly out of it, the same way a view does. At most a few
  * are live at once: the rest stay a face, so the page keeps its frames. Nothing here knows a kind.
  */
-import './callwin.css';
+import './mapcall.css';
 import { ROOM } from './map';
 import { hueOf } from './names';
 import { FACE, type Person } from './who';

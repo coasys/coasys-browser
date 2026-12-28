@@ -2,7 +2,7 @@
  * Faces on the map, at the thing each person looks at, and back and forward on a phone.
  * Who is where comes from `around:` through the port (`near`): a change moves the faces and does not draw the map again.
  */
-import { CallWins, inCall, kinds, picturesNow, seats, shortOf, watchPictures, windowOf, type Kind } from './callwin'; // SEAM(call-map)
+import { CallWins, inCall, kinds, picturesNow, seats, shortOf, watchPictures, windowOf, type Kind } from './mapcall'; // SEAM(call-map)
 import { near, open, textOf } from './engine';
 import { coded, type Levels, split } from './levels';
 import { hueOf } from './names';

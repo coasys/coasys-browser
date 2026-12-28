@@ -102,9 +102,19 @@ test('native endpoint edit preserves bound keys and operational fields, removes 
   assert.equal(input.maxConcurrent, 2);
   assert.ok(!('apiKey' in input));
   f.calls.length = 0;
+  f.answers['ai.updateEndpoint'] = { id: 'e', hasApiKey: false };
   await DEEDS.saveAiEndpoint(f.own, { service: 'openai', removeKey: true }, row);
   assert.equal((f.calls.find(c => c.method === 'ai.updateEndpoint')!.params.endpoint as Record<string, unknown>).apiKey, '');
   await assert.rejects(DEEDS.saveAiEndpoint(f.own, { service: 'openai', baseUrl: 'http://127.0.0.1:9/v1' }, row));
+});
+
+test('explicit removal does not depend on the cached hasApiKey flag', async () => {
+  const f = fixture();
+  f.answers['ai.updateEndpoint'] = { id: 'e', hasApiKey: false };
+  const row = { id: 'e', name: 'Server', kind: 'OPEN_AI_COMPATIBLE', baseUrl: 'http://127.0.0.1:9/v1', hasApiKey: false };
+  await DEEDS.saveAiEndpoint(f.own, { apiKey: '', removeKey: true }, row);
+  const input = f.calls.find(c => c.method === 'ai.updateEndpoint')!.params.endpoint as Record<string, unknown>;
+  assert.equal(input.apiKey, '');
 });
 
 test('native key errors are masked and endpoint detection refreshes the tree data', async () => {
@@ -119,9 +129,9 @@ test('native key errors are masked and endpoint detection refreshes the tree dat
   assert.match(result.settings.aiDetectedEndpoints[0].label, /Ollama at localhost:11434/);
 });
 
-test('native node port marks endpoint secrets and forwards AI CRUD/default deeds', async () => {
+async function withNode(run: (source: import('../src/node/source').NodeSource, f: ReturnType<typeof fixture>, act: (address: string, action: string, values?: Record<string, unknown>) => import('../src/tree').Tree, settle: () => Promise<void>) => Promise<void>) {
   const { NodeSource } = await import('../src/node/source');
-  const { node: n, part, textOf } = await import('../src/tree');
+  const { node: n } = await import('../src/tree');
   const f = fixture();
   const was = globalThis.WebSocket;
   class Socket {
@@ -140,10 +150,85 @@ test('native node port marks endpoint secrets and forwards AI CRUD/default deeds
   }
   globalThis.WebSocket = Socket as unknown as typeof WebSocket;
   const source = await NodeSource.open('http://127.0.0.1:9', undefined, () => {}, { all: false, closed: false });
-  const settle = () => new Promise(resolve => setTimeout(resolve, 40));
+  const settle = () => new Promise<void>(resolve => setTimeout(resolve, 40));
   const act = (address: string, action: string, values: Record<string, unknown> = {}) => source.act(n('EMIT', null, n('OP', 'act', n('ARG', address), n('ARG', action), n('ARG', null, n('OBJECT', null, ...Object.entries(values).map(([key, value]) => n('ENTRY', null, n('NAME', key), n('VALUE', value as string))))))));
   try {
     source.open('Endpoint'); source.open('Model'); await settle();
+    await run(source, f, act, settle);
+  } finally { source.close(); globalThis.WebSocket = was; }
+}
+
+test('server wizard after a refused move: yes clears the key at the saved address, no omits it', () =>
+  withNode(async (source, f, act, settle) => {
+    // Run the real wizard against the socket; only its DOM and plane are stand-ins.
+    const { Hands } = await import('../src/hands');
+    const { offered, went } = await import('../src/can');
+    class Element {
+      children: Element[] = [];
+      textContent = '';
+      value = '';
+      onclick?: () => void;
+      append(...nodes: Element[]) { this.children.push(...nodes); }
+      replaceChildren(...nodes: Element[]) { this.children = nodes; }
+      addEventListener() {} setAttribute() {} querySelector() {} focus() {} select() {} closest() {} remove() {}
+    }
+    const globals = ['document', 'HTMLInputElement'] as const;
+    const old = globals.map(key => Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.assign(globalThis, { document: { createElement: () => new Element() }, HTMLInputElement: Element });
+    try {
+      const hands = new Hands({ listeners: { path: new Set(), states: new Set() }, over: new Element(), corner: () => null } as never, { ask: () => undefined, rim: () => undefined });
+      const address = 'Endpoint/e';
+      const url = 'http://127.0.0.1:9/v1';
+      const edit = async (choice: 'yes' | 'no', change = false, refused = change) => {
+        const { params, label, name } = offered(source.open(address)!).find(a => a.name === 'settingsEdit')!;
+        const box = new Element();
+        const now = Object.fromEntries(params.map(p => [p.name, p.now]));
+        hands.askIn({ id: address, title: label, params, now, fresh: true, does: true, secret: true, picks: () => undefined,
+          send(values) {
+            assert.equal(act(address, name, values)[0], 'RECEIPT');
+            if (change) hands.keep(address, values, params);
+            return undefined;
+          } }, box as unknown as HTMLElement, () => {});
+        for (const p of params) {
+          const field = box.children[1];
+          if (p.name === 'baseUrl') {
+            assert.equal(field.value, url);
+            if (change) field.value = url.replace('/v1', '/elsewhere');
+          }
+          if (p.name === 'apiKey') assert.equal(field.value, '');
+          const pick = p.name === 'removeKey' ? choice : p.options.find(o => o.value === p.now)?.label;
+          const button = pick ? field.children.find(b => b.textContent === pick) : box.children.at(-1);
+          assert.ok(button?.onclick, p.name);
+          button.onclick();
+        }
+        await settle();
+        assert.equal(went(source.open(address)!)?.state, refused ? 'refused' : 'done');
+      };
+      const updates = () => f.calls.filter(c => c.method === 'ai.updateEndpoint').map(c => c.params.endpoint as Record<string, unknown>);
+      await edit('no', true);
+      assert.equal(updates().length, 0);
+      f.answers['ai.updateEndpoint'] = { id: 'e', hasApiKey: false };
+      await edit('yes');
+      assert.equal(updates()[0].baseUrl, url);
+      assert.equal(updates()[0].apiKey, '');
+      // The fixture still lists a keyed endpoint. A keep omits the field.
+      f.answers['ai.updateEndpoint'] = { id: 'e', hasApiKey: true };
+      await edit('no');
+      assert.equal('apiKey' in updates()[1], false);
+      // A nominally successful update that still reports a key is not success.
+      await edit('yes', false, true);
+      assert.match(went(source.open(address)!)!.text, /key/i);
+      f.answers['ai.updateEndpoint'] = { id: 'e' };
+      await edit('yes', false, true);
+      assert.match(went(source.open(address)!)!.text, /did not confirm/i);
+    } finally {
+      globals.forEach((key, i) => old[i] ? Object.defineProperty(globalThis, key, old[i]!) : Reflect.deleteProperty(globalThis, key));
+    }
+  }));
+
+test('native node port marks endpoint secrets and forwards AI CRUD/default deeds', () =>
+  withNode(async (source, f, act, settle) => {
+    const { node: n, part, textOf } = await import('../src/tree');
     const group = source.open('Endpoint')!;
     const add = part(group, 'CAN')![3].find(a => textOf(a, 'NAME') === 'add')!;
     const key = part(add, 'PARAMS')![3].find(p => textOf(p, 'NAME') === 'apiKey')!;
@@ -164,8 +249,7 @@ test('native node port marks endpoint secrets and forwards AI CRUD/default deeds
     for (const method of ['ai.addEndpoint', 'ai.updateEndpoint', 'ai.removeEndpoint', 'ai.addModel', 'ai.updateModel', 'ai.setDefaultModel', 'ai.removeModel']) assert.ok(f.calls.some(c => c.method === method), method);
     assert.doesNotMatch(JSON.stringify(source.open('Endpoint')), /secret-fixture-not-a-key/);
     assert.doesNotMatch(JSON.stringify(source.changes(0)), /secret-fixture-not-a-key/);
-  } finally { source.close(); globalThis.WebSocket = was; }
-});
+  }));
 
 test('native local removal keeps downloads by default and deletes only when selected', async () => {
   const f = fixture();

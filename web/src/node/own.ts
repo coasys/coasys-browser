@@ -225,9 +225,17 @@ async function writeAiEndpoint(o: Own, values: Row, row?: Row): Promise<unknown>
   const existing = rows(await o.rpc.call('ai.endpoints'));
   const draft = toEndpointDraft(form, endpointName(form, existing.filter(e => e.id !== row?.id).map(e => String(e.name))));
   const kind = Object.entries(endpointKinds).find(([, v]) => v === draft.kind)?.[0] ?? 'OPEN_AI_COMPATIBLE';
-  const input = { name: draft.name, kind, baseUrl: draft.baseUrl, ...(draft.apiKey !== undefined ? { apiKey: draft.apiKey } : {}),
+  // A cached hasApiKey can be stale. On edit, an explicit removal with a blank key
+  // must send the empty string even when the shared draft omits it (omit means keep).
+  const remove = row && form.apiKeyRemoved && !form.apiKey.trim();
+  const apiKey = remove ? '' : draft.apiKey;
+  const input = { name: draft.name, kind, baseUrl: draft.baseUrl, ...(apiKey !== undefined ? { apiKey } : {}),
     ...(draft.maxContext ? { maxNumCtx: draft.maxContext } : {}), ...(draft.requestTimeoutSecs ? { requestTimeoutSecs: draft.requestTimeoutSecs } : {}), ...(draft.maxConcurrent ? { maxConcurrent: draft.maxConcurrent } : {}) };
-  await o.rpc.call(row ? 'ai.updateEndpoint' : 'ai.addEndpoint', row ? { id: row.id, endpoint: input } : input);
+  const saved = await o.rpc.call(row ? 'ai.updateEndpoint' : 'ai.addEndpoint', row ? { id: row.id, endpoint: input } : input) as Row;
+  if (remove && saved?.hasApiKey !== false) {
+    const message = saved?.hasApiKey === true ? 'The server still has an API key.' : 'The node did not confirm removal of the API key.';
+    throw { code: 409, message } satisfies RpcError;
+  }
   o.again('Endpoint'); o.again('AiSetup'); return true;
 }
 

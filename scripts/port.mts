@@ -251,6 +251,8 @@ if (process.argv.includes('--ai')) {
     if (x.type === '$if' && /weApp\.runtime|weApp\.ai\.ai(EndpointForm|Form)/.test(x.props?.condition?.$ ?? '')) return null;
     if (x.type === 'Column' && x.children?.[1]?.props?.condition?.$ === 'item.detail')
       x = { ...x, children: [x.children[0], { type: 'we-text', props: { variant: 'body' }, children: [{ $: 'item.name' }] }, ...x.children.slice(1)] };
+    if (typeof x.$ === 'string' && x.$.includes("plural(endpoint.modelCount, 'model', 'models')"))
+      x = { $: x.$.replace("plural(endpoint.modelCount, 'model', 'models')} use it", "plural(endpoint.modelCount, 'model uses it', 'models use it')}") };
     if (x.type === 'we-button' && x.props?.onClick?.$invoke === 'weApp.ai.editAiEndpoint')
       x = { ...x, props: { ...x.props, label: 'Edit this server' } };
     // Setup remains available after the first server or local install.

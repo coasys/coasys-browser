@@ -874,7 +874,7 @@ VIEW
                                             PROP ( NAME variant, VALUE "footnote" )
                                             PROP ( NAME color, VALUE "text-muted" )
                                             TEXT
-                                              EXPR "`· ${endpoint.modelCount} ${plural(endpoint.modelCount, 'model', 'models')} use it`"
+                                              EXPR "`· ${endpoint.modelCount} ${plural(endpoint.modelCount, 'model uses it', 'models use it')}`"
                             ELSE
                               we:text
                                 PROP ( NAME variant, VALUE "footnote" )

@@ -53,6 +53,7 @@ const { chromium } = require('../web/node_modules/playwright');
     await host.getByText('Mock server', { exact: true }).first().waitFor();
     await host.getByText('External endpoint', { exact: true }).click();
     await host.getByRole('button', { name: 'Edit this server' }).waitFor();
+    await host.getByText('· 1 model uses it', { exact: true }).waitFor();
     await page.screenshot({ path: 'docs/screenshots/ai-setup/tree-models-mock.png', fullPage: true });
     await page.evaluate(async () => {
       const { Hands } = await import('/src/hands.ts');

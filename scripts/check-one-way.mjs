@@ -43,8 +43,8 @@ ok('cleared, all of them are', (await lit()) === undefined);
 // ---- in, out, back, forward ----
 const state = () => page.evaluate(() => { const { plane, world } = window.browser; const e = plane.eye(); return { at: plane.current, mode: world.modeOf(plane.current), k: e ? +e.k.toFixed(2) : 1, x: e ? +e.x.toFixed(2) : 0, chosen: plane.chosen ?? '' }; });
 const enter = async (id) => { await page.evaluate((i) => window.browser.plane.enter(i), id); await p.settle(500); };
-const back = async (how = 'button') => { if (how === 'button') await page.locator('.bar [data-back]').click(); else await page.keyboard.press('Alt+ArrowLeft'); await page.waitForTimeout(60); await p.settle(650); };
-const forward = async (how = 'button') => { if (how === 'button') await page.locator('.bar [data-forward]').click(); else await page.keyboard.press('Alt+ArrowRight'); await page.waitForTimeout(60); await p.settle(650); };
+const back = async (how = 'button') => { if (how === 'button') await page.locator('.bar [data-went=back]').click(); else await page.keyboard.press('Alt+ArrowLeft'); await page.waitForTimeout(60); await p.settle(650); };
+const forward = async (how = 'button') => { if (how === 'button') await page.locator('.bar [data-went=forward]').click(); else await page.keyboard.press('Alt+ArrowRight'); await page.waitForTimeout(60); await p.settle(650); };
 await enter('hall|t-roof');
 const roof = await map();
 ok('in a thing the map goes on', roof.at === 'hall|t-roof' && roof.n === 5 && roof.names[0] === 'The roof before winter', roof);
@@ -84,7 +84,7 @@ ok(`${WAYS.length} steps back, each to the place, the map or list, the camera an
 const fails = [];
 for (let i = 1; i <= was.length; i++) { await forward(i % 2 ? 'button' : 'keys'); const s = await state(); const to = was[i] ?? last; if (s.at !== to.at || s.mode !== to.mode) fails.push([i, to, s]); }
 ok('and all of them forward again', !fails.length, fails.slice(0, 4));
-ok('at the end there is no forward', await page.locator('.bar [data-forward]').evaluate((e) => e.disabled || e.hasAttribute('disabled')));
+ok('at the end there is no forward', await page.locator('.bar [data-went=forward]').evaluate((e) => e.disabled || e.hasAttribute('disabled')));
 await page.mouse.move(700, 400);
 await page.evaluate(() => { for (const type of ['mousedown', 'mouseup']) window.dispatchEvent(new MouseEvent(type, { button: 3, bubbles: true, cancelable: true })); });
 await p.settle(700);
@@ -143,6 +143,13 @@ await small.settle(500);
 await small.shot('small-window');
 ok('in a small window too it is one map', await small.page.evaluate(() => window.browser.world.map('hall|')?.things.length === 14));
 await small.page.context().close();
+const tall = await open({}, [390, 844]);
+await tall.go('hall|');
+await tall.settle(500);
+const off = await tall.page.evaluate(() => { const { world, plane } = window.browser; const m = world.map('hall|'); const s = plane.seen(plane.currentPath); const S = plane.span * s.k; return m.things.filter((_, i) => { const [x, r] = [s.x + m.x[i] * S, m.r[i] * S]; return x - r < 0 || x + r > innerWidth; }).length; });
+ok('in a narrow one all of it is in the window', off === 0, off);
+await tall.shot('narrow');
+await tall.page.context().close();
 
 // ---- on a node ----
 if (process.env.AD4M_WORLD && existsSync(`${process.env.AD4M_WORLD}/world.json`)) {

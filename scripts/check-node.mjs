@@ -34,6 +34,7 @@ const ok = (what, yes, seen = '') => { console.log(`${yes ? 'ok  ' : 'FAIL'} ${w
 
 async function open(token, query = '') {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+await page.addInitScript(() => { try { localStorage.setItem('ways', 'old'); } catch {} });
   const errors = [];
   const wire = {};
   const asked = [];

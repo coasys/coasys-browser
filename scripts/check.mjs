@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(new URL('../web/package.json', import.meta.url))('playwright');
 const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+await page.addInitScript(() => { try { localStorage.setItem('ways', 'old'); } catch {} });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 /** What the content policy stopped. */

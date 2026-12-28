@@ -6,7 +6,14 @@ export const { chromium } = require('playwright');
 export const { Ad4mClient } = require('@coasys/ad4m');
 export const base = `http://127.0.0.1:${process.env.PORT ?? 4177}`;
 export const ARGS = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream=device-count=2', '--use-fake-ui-for-media-stream'];
-export const launch = () => chromium.launch({ executablePath: '/usr/bin/chromium', args: ARGS });
+// The four arrangements and the levels for kinds from before, which most of the checks are about. The one map for all is `check-one-way.mjs`.
+export const OLD = () => { try { localStorage.setItem('ways', 'old'); } catch { /* A frame without a store of its own. */ } };
+export const launch = async () => {
+  const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ARGS });
+  const make = browser.newContext.bind(browser);
+  if (process.env.WAYS !== 'one') browser.newContext = async (how) => { const c = await make(how); await c.addInitScript(OLD); return c; };
+  return browser;
+};
 
 /** What the page calls a space of an executor, or with `node` the executor itself, and the uuid out of such a name. */
 export const sourceOf = (world, uuid) => `${new URL(world.url).host}/${uuid}`;
@@ -36,8 +43,7 @@ export async function person(context, { url, token, query = '', shots, name = ''
   if (!lobby) await page.addInitScript(() => localStorage.setItem('call-check', 'no'));
   // A call as a window, with all it has at hand. What everybody gets first is the strip (`check-hud.mjs`).
   if (!strip) await page.addInitScript(() => localStorage.getItem('call-size') === null && localStorage.setItem('call-size', 'middle'));
-  // The four arrangements and the levels for kinds from before, which most of the checks are about. The one map for all is `check-one-way.mjs`.
-  if (!one) await page.addInitScript(() => localStorage.setItem('ways', 'old'));
+  if (one) await page.addInitScript(() => { try { localStorage.setItem('ways', 'one'); } catch { /* the same */ } });
   const errors = [];
   const wire = [];
   page.on('pageerror', (e) => errors.push(process.env.STACKS ? String(e.stack) : String(e)));

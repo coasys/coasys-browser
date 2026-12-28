@@ -2,7 +2,7 @@
  * The edges of a call: who goes while one is being set up, what the row and the chat say of one, its name, the keys in it, coming
  * back to it, and beginning one where nothing was yet. Over `people-world.mjs`, `world-coasys.mjs` and `world-talk.mjs`.
  *
- *   AD4M_WORLD=… PORT=4179 node scripts/check-calllife.mjs [folder for pictures] [gone | row | waits]
+ *   AD4M_WORLD=… PORT=4179 node scripts/check-calllife.mjs [folder for pictures] [gone | row | waits | named]
  */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -166,6 +166,37 @@ async function waits() {
   await p.page.context().close();
 }
 
-for (const [name, run] of Object.entries({ gone, row, waits })) if (!only || only === name) await run();
+/** A call is named by when it began: on the map, up in the bar, in the chat, in a space of We and in one with kinds of its own. */
+async function named() {
+  const NAME = /^Call, \d{1,2} \w{3,4},? \d\d:\d\d$/;
+  for (const [what, key] of [['We', 'team'], ['own kinds', 'garden']]) {
+    const at = sourceOf(world.mira, world[key].uuid);
+    const p = await calling('mira');
+    await p.go(`${at}|`);
+    await offered(p, 'Call');
+    await p.page.locator('.bar [data-call]').click();
+    await p.until(() => window.browser.calls.where);
+    const id = await p.page.evaluate(() => window.browser.calls.where.id);
+    const full = `${at}|${id.replace(/[%|@~#/]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`;
+    const label = () => p.page.evaluate((i) => window.browser.world.label(i).name, full);
+    ok(`${what}: a call is named by when it began`, await poll(async () => NAME.test(await label()), 8000), await label());
+    await p.page.locator('.call [data-leave]').click();
+    await p.go(`${at}|`);
+    await p.go(`${at}|`, full);
+    ok(`${what}: and so still when everybody left`, await poll(async () => NAME.test(await label()), 8000), await label());
+    ok(`${what}: also up in the bar`, await poll(async () => /Call, \d{1,2} \w{3,4},? \d\d:\d\d/.test(await p.page.locator('.bar').innerText()), 8000), await p.page.locator('.bar').innerText());
+    await p.go(`${at}|`);
+    await p.page.locator('.bar [data-talk]').click();
+    const entry = p.page.locator(`.west > .side [data-call-entry="${id}"]`);
+    await entry.waitFor({ timeout: 20000 }).catch(() => {});
+    const says = await entry.innerText().catch(() => '');
+    ok(`${what}: in the chat the time is said once`, says.startsWith('Call, ') && (says.match(/\d\d:\d\d/g) ?? []).length === 1, says);
+    await p.shot(`named-${key}`);
+    ok(`${what}: no mistakes on the page`, !p.errors.length, p.errors);
+    await p.page.context().close();
+  }
+}
+
+for (const [name, run] of Object.entries({ gone, row, waits, named })) if (!only || only === name) await run();
 await browser.close();
 end();

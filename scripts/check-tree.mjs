@@ -86,6 +86,11 @@ for (const [width, height] of [[1440, 900], [1280, 720]]) for (const tops of [4,
   const near = await words();
   ok(`${name}: from near all of them have their words, and the handles are no bigger than before`, near.cards > 3 && near.said === near.cards && near.hand <= 28 && far.said < far.cards / 2, [far, near]);
   await p.shot('near');
+  for (let i = 0; i < 40; i++) { await page.mouse.wheel(0, -60); await page.waitForTimeout(25); if (await page.evaluate(() => { const { plane } = window.browser; const l = window.browser.world.links(plane.current).at(-1); return l.d * plane.d * plane.cam.k > 330; })) break; }
+  await p.settle(900);
+  const close = await words();
+  ok(`${name}: and also when one looks at a few of them`, close.cards > 0 && close.said === close.cards && close.hand <= 28, close);
+  await p.shot('close');
   ok(`${name}: no errors`, !p.errors.length, p.errors);
   await page.context().close();
 }

@@ -61,6 +61,8 @@ await a.page.reload();
 ok('after a reload it is connected, and nobody was asked again', (await isIn(a)) && asked === 1 && (await token(a)) === first, [asked, await a.page.locator('.ad4m .open').textContent()]);
 await a.shot('stay-reload');
 ok('the token is kept for this tab only: not in what all tabs share, not in a cookie', JSON.stringify(await holds(a, first)) === '[true,false]', await holds(a, first));
+// A token counts in whole seconds: renewed within the one it was made in, it is the same token.
+await a.page.waitForTimeout(1100);
 ok('it can still be renewed', await a.page.evaluate(() => window.door?.renewNow().then(() => true, (e) => String(e))) === true);
 const second = await token(a);
 ok('and after another reload the new token is the one in use', second !== first && (await a.page.reload(), await isIn(a)) && (await token(a)) === second);

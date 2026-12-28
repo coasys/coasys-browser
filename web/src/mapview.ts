@@ -589,8 +589,8 @@ export class MapView {
       // SEAM(map-m4): on a phone a name stops at the edge, short of the next one.
       let wide = first ? 150 : 138;
       if (this.w < 700) { wide = Math.min(wide, roomFor({ x, align, screen: this.w, y0: y - 8, y1: y + 46, taken })); if (wide < 10) continue; }
-      const lines = this.wrap(m.things[i]!.name, font, wide, 3).flatMap((l) => { const t = this.w < 700 ? cutLine(l, (s) => ctx.measureText(s).width, wide) : l; return t ? [t] : []; });
-      if (!lines.length) continue;
+      let lines = this.wrap(m.things[i]!.name, font, wide, 3);
+      if (this.w < 700) { lines = lines.flatMap((l) => { const t = cutLine(l, (s) => ctx.measureText(s).width, wide); return t ? [t] : []; }); if (!lines.length) continue; }
       ctx.font = font;
       const w = Math.max(...lines.map((l) => ctx.measureText(l).width));
       const high = lines.length * line;

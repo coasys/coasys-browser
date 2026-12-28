@@ -2,7 +2,7 @@
  * The edges of a call: who goes while one is being set up, what the row and the chat say of one, its name, the keys in it, coming
  * back to it, and beginning one where nothing was yet. Over `people-world.mjs`, `world-coasys.mjs` and `world-talk.mjs`.
  *
- *   AD4M_WORLD=… PORT=4179 node scripts/check-calllife.mjs [folder for pictures] [gone | row | waits | named | keys | first]
+ *   AD4M_WORLD=… PORT=4179 node scripts/check-calllife.mjs [folder for pictures] [gone | row | waits | named | keys | first | again]
  */
 import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -259,6 +259,55 @@ async function first() {
   for (const p of [m, y]) await p.page.context().close();
 }
 
-for (const [name, run] of Object.entries({ gone, row, waits, named, keys, first })) if (!only || only === name) await run();
+/** The node's list of who is online can be behind, right after a call before: there is sound all the same. */
+async function again() {
+  const at = { mira: sourceOf(world.mira, team.uuid), yuki: sourceOf(world.yuki, team.yuki) };
+  let behind = false;
+  const asked = new Set();
+  // Mira's node, as far as her page can tell, has not heard yet that Yuki is in this call: its list says nothing of it.
+  const lagging = async (context) => context.routeWebSocket(/api\/v1\/ws/, (ws) => {
+    const real = ws.connectToServer();
+    ws.onMessage((m) => { const q = JSON.parse(m); if (/neighbourhood\.(onlineAgents|otherAgents)/.test(q.type)) asked.add(q.id); real.send(m); });
+    real.onMessage((m) => {
+      const a = JSON.parse(m);
+      if (!behind || !asked.has(a.id) || !Array.isArray(a.result)) return ws.send(m);
+      for (const agent of a.result) if (agent?.status?.data?.links) agent.status.data.links = agent.status.data.links.filter((l) => !/session\/in-call/.test(l.data.predicate));
+      ws.send(JSON.stringify(a));
+    });
+  });
+  const counts = () => { const pcs = (window.pcs = []); const Real = window.RTCPeerConnection; window.RTCPeerConnection = class extends Real { constructor(...a) { super(...a); pcs.push(this); } }; };
+  const one = async (who, more) => {
+    const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, permissions: ['camera', 'microphone'] });
+    await context.addInitScript(counts);
+    await more?.(context);
+    return person(context, { ...world[who], shut: true });
+  };
+  const [m, y] = [await one('mira', lagging), await one('yuki')];
+  const comes = (p) => p.page.evaluate(async () => { let n = 0; for (const pc of window.pcs) if (pc.connectionState !== 'closed') for (const r of (await pc.getStats()).values()) if (r.type === 'inbound-rtp' && r.kind === 'audio') n += r.packetsReceived; return n; });
+  await m.go(`${at.mira}|`);
+  await y.go(`${at.yuki}|`);
+  await offered(m, 'Call');
+  behind = true;
+  await m.page.locator('.bar [data-call]').click();
+  await offered(y, 'Join', 30000);
+  await y.page.locator('.bar [data-call]').click();
+  const since = Date.now();
+  const heard = await poll(async () => (await comes(m)) > 20 && (await comes(y)) > 20, 40000);
+  const took = (Date.now() - since) / 1000;
+  ok('with the list behind, both hear each other within a few seconds', heard && took < 9, `${took} s`);
+  console.log(`     after ${took} s`);
+  // The link server takes a hundred messages a minute from a node and drops the rest without a word: a call does not waste them.
+  await m.page.waitForTimeout(8000);
+  const notices = m.wire.filter((w) => w.type === 'neighbourhood.sendBroadcast' && /\\\\?"kind\\\\?":\\\\?"data/.test(JSON.stringify(w.params))).length;
+  ok('what I send of my microphone and camera is said a few times, and not over and over', notices >= 2 && notices <= 5, notices);
+  behind = false;
+  await y.page.locator('.call [data-leave]').click();
+  ok('and who leaves is gone, when the list says so again', await m.until(() => document.querySelectorAll('.call figure').length === 1, null, 40000), await m.page.locator('.call').innerText().catch(() => ''));
+  ok('no mistakes on the pages', !m.errors.length && !y.errors.length, [m.errors, y.errors]);
+  await m.page.locator('.call [data-leave]').click();
+  for (const p of [m, y]) await p.page.context().close();
+}
+
+for (const [name, run] of Object.entries({ gone, row, waits, named, keys, first, again })) if (!only || only === name) await run();
 await browser.close();
 end();

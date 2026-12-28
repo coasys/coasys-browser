@@ -650,7 +650,8 @@ export class Ad4mSpace implements PageSource {
     const { uuid, sharedUrl } = this.handle;
     const before = JSON.stringify([face.about, face.there]);
     const own = async () => {
-      const [row] = (await this.reader.query(uuid, FACE, { limit: 1, order: [['timestamp', 'ASC']] })).rows;
+      // For a kind it does not have a node waits 20 seconds, and with eight such questions on one line it answers nothing else.
+      const [row] = (await this.reader.links(uuid, { source: FACE, predicate: 'ad4m://shape' })).length ? (await this.reader.query(uuid, FACE, { limit: 1, order: [['timestamp', 'ASC']] })).rows : [];
       if (!row) return void (face.about = undefined);
       const text = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
       const hue = Number(row.hue);

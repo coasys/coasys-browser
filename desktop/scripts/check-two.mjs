@@ -32,7 +32,9 @@ async function start(p) {
   Object.assign(p, await launch(env, ['--use-fake-device-for-media-stream', ...(VOICES ? [`--use-file-for-fake-audio-capture=${VOICES}/${p.voice}.wav`] : [])]));
   p.page.setDefaultTimeout(20_000);
   const [width, height] = (process.env.SIZE ?? '1440x900').split('x').map(Number);
-  await p.page.setViewportSize({ width, height });
+  // SIZE=own: as the program opens its window by itself.
+  if (width) await p.page.setViewportSize({ width, height });
+  else console.log(`     the window of ${p.name}: ${await p.page.evaluate(() => `${innerWidth}x${innerHeight}`)}`);
 }
 for (const [name, voice] of [['Nico', 'mira'], ['Josh', 'yuki']]) {
   const home = path.join(HOME, name);
@@ -267,6 +269,10 @@ await step('The transcript', async () => {
   await press(nico, '.call [data-do=write]');
   const t = Date.now();
   ok('what each says is written down, and both read it', await until(async () => { for (const p of two) { const all = await lines(p); if (![/^Nico|^You/, /^Josh|^You/].every((w) => all.some((l) => w.test(l))) || new Set(all.map((l) => l.split(':')[0])).size < 2) return false; } return true; }, 120_000), [await lines(nico), await lines(josh), await text(nico, '.call')]);
+  // LISTEN=<seconds>: so long all that is written down is told, for another language.
+  const heard = new Set();
+  for (const end = Date.now() + Number(process.env.LISTEN ?? 0) * 1000; Date.now() < end; await wait(1000)) for (const l of await lines(nico)) heard.add(l);
+  if (heard.size) console.log([...heard].map((l) => `     ${l}`).join('\n'));
   console.log(`     ${JSON.stringify((await lines(josh)).slice(-4))}`);
   return `(waited ${ready} s for the models; both voices after ${((Date.now() - t) / 1000).toFixed(1)} s)`;
 });

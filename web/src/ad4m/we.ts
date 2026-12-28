@@ -4,6 +4,7 @@
  * are a call and a message, as the browser's interfaces ask for: here it is said for them. Nothing is written into the
  * space for it, and what is written into a call is what We writes, so that both read the same.
  */
+import { keptByWe } from '../builtin';
 import { isMany, isReference, type Shape } from '../shapes';
 import type { Tree } from '../tree';
 
@@ -62,6 +63,14 @@ export const answersOf = (shape: Shape) => shape.properties.find((p) => p.path =
 export const ANSWERED = { kind: ANSWER };
 export const CHANNEL = 'channel';
 export const TYPED = { source: 'typed' };
+/**
+ * Where these two are all there is of We's own kinds, they came with the first message: they hold what is said, and nobody makes one of
+ * them as a thing. A space as We makes it has more, and there a text is a thing like any other.
+ */
+export const onlySaid = (shapes: Shape[]): string[] => {
+  const we = shapes.map((s) => s.cls).filter(keptByWe);
+  return we.includes(LINE) && we.every((c) => c === LINE || c === COLLECTION) ? we : [];
+};
 /** Whether everybody adds to this collection on their own. Any other one is a text of whoever wrote it, and nobody writes into it. */
 export const isFeed = (record: Tree): boolean => record[3].find((c) => c[0] === 'mode')?.[1] !== 'document';
 /** What somebody wrote at a thing, as We keeps it: a document of one paragraph, hanging on the thing and on its thread. */

@@ -25,7 +25,7 @@ import { sameName } from './people';
 import { Around } from './around';
 import { CHILD, EXTRACTED, Found, HEARD, ownKind, ONLY, RECOGNISED } from './found';
 import coasys from './coasys.json';
-import { ANSWERED, answersOf, BEGIN, beginOf, callOf, callValues, CHANNEL, COLLECTION, COMMENT, commentOf, commentOps, HOME, homeValues, isFeed, LINE, MESSAGE, ROOT, SAY, type TalkForm, talkForm, talkOf, TYPED, unheard } from './we';
+import { ANSWERED, answersOf, BEGIN, beginOf, callOf, callValues, CHANNEL, COLLECTION, COMMENT, commentOf, commentOps, HOME, homeValues, isFeed, LINE, MESSAGE, onlySaid, ROOT, SAY, type TalkForm, talkForm, talkOf, TYPED, unheard } from './we';
 import { EVERY, Glimpse, Presence } from './presence';
 import { clip, titleOf } from '../names';
 import { BOOKS, connectsOf, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
@@ -307,10 +307,12 @@ export class Ad4mSpace implements PageSource {
     return n('DESCRIPTION', '', n('KIND', shared ? 'NEIGHBOURHOOD' : 'PERSPECTIVE'), n('NAME', this.name),
       n('FIELD', null, n('NAME', 'NAME'), n('LABEL', 'name'), n('TYPE', 'string'), n('REQUIRED'), n('WHAT_FOR', 'What this space is called on your node. Others may call it something else.'), ...(this.writer?.renames(this.handle.uuid) ? [] : [n('FIXED')])),
       n('FIELD', null, n('NAME', 'ADDRESS'), n('LABEL', 'address'), n('TYPE', 'string'), n('FIXED'), n('WHAT_FOR', shared ? 'Whoever has it can join.' : 'Only your own node knows it.')),
-      ...insideOf(shapes, this.books()),
+      ...insideOf(shapes, this.books()).map((i) => (this.onlySaid(textOf(i, 'NAME')!) ? ['INSIDE', i[1], i[2], [...i[3].filter((c) => c[0] !== 'IS'), n('IS', MESSAGE)]] as Tree : i)),
       shared ? n('KEPT_BY', 'group', n('WHAT', 'Every member can change the kinds of things here: no other rule is checked by the node today')) : n('KEPT_BY', 'me'),
       n('MISSING', 'what this space is for'));
   }
+  /** Whether things of a kind are nothing but talk here: they stand in the chat, on no map, and are made by saying something. */
+  private onlySaid = (name: string): boolean => onlySaid([...(this.groups?.values() ?? [])].map((g) => g.shape)).includes(this.groups?.get(name)?.shape.cls ?? '');
   /** Shapes whose records are about other records, and are shown at those. */
   private books = (): string[] => [...(this.groups ?? [])].filter(([, g]) => BOOKS.includes(g.shape.cls) || g.shape.cls === VIEW || g.shape.cls === MARK || g.shape.cls.startsWith('ad4m://') || g.shape === this.canvas?.shape).map(([name]) => name);
 
@@ -701,7 +703,7 @@ export class Ad4mSpace implements PageSource {
     if (isDid(address)) return this.canPerson(address);
     if (address.startsWith(FOUND)) return this.finds ? this.canFind(address.slice(FOUND.length)) : undefined;
     if (address.startsWith(HERE)) return this.signals ? this.offers!.here(address) : undefined;
-    if (this.groups?.has(address)) return this.books().includes(address) ? undefined : this.offers?.group(address);
+    if (this.groups?.has(address)) return this.books().includes(address) || this.onlySaid(address) ? undefined : this.offers?.group(address);
     const [through, to] = readInto(address) ?? [];
     const tie = through === undefined ? undefined : this.offers?.tie(through);
     if (tie) return this.offers!.into(tie, to!);

@@ -1,13 +1,16 @@
 /**
- * A plan made together, from nothing: a new shared place with nothing in it, the set State of affairs, a goal, three states below it, one
- * of them with two more. Two people at two nodes write it, and for both it stands as a tree round the goal. They say how it stands, and
- * the ring, the legend and the List say the same; then all of that once more in the middle of a call.
+ * A plan made together, from nothing: a new shared place with nothing in it, where one writes a message first, the set State of affairs, a
+ * goal, three states below it, one of them with two more. Two people at two nodes write it, and for both it stands as a tree round the
+ * goal. They say how it stands, and the ring, the legend and the List say the same; then all of that once more in the middle of a call,
+ * which is written down and read afterwards. Whatever set is taken, the chat stays the chat.
  *
- *   PORT=… AD4M_WORLD=… node scripts/check-plan.mjs [folder for pictures]      (the world of `people-world.mjs`)
+ *   PORT=… AD4M_WORLD=… [VOICES=…] node scripts/check-plan.mjs [folder for pictures]      (the world of `people-world.mjs`)
+ *
+ * VOICES is a folder with mira.wav and yuki.wav, as for `check-said.mjs`: without it, or a speech model at both nodes, nothing is spoken.
  */
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { Ad4mClient, counter, launch, person, poll, sourceOf } from './lib.mjs';
+import { Ad4mClient, ARGS, chromium, counter, person, poll, sourceOf } from './lib.mjs';
 const { Literal, Perspective } = await import(new URL('../web/node_modules/@coasys/ad4m/lib/index.js', import.meta.url));
 
 const shots = process.argv[2];
@@ -24,8 +27,14 @@ const theirs = await yc.neighbourhood.joinFromUrl(url);
 const said = (predicate, word) => ({ source: `ad4m://obj/${own.uuid}`, predicate, target: Literal.from(word).toUrl() });
 await mc.perspective.addLinks(own.uuid, [{ source: `ad4m://obj/${own.uuid}`, predicate: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', target: 'we://Space' }, said('we://name', NAME), said('we://uuid', own.uuid), said('we://url', url.replace('neighbourhood://', ''))]);
 
-const browser = await launch();
-const open = async (name, how = { viewport: { width: 1440, height: 900 } }) => person(await browser.newContext({ ...how, permissions: ['camera', 'microphone'] }), { url: world[name].url, token: world[name].token, shots, name: `${name}-`, shut: true, one: true, strip: true });
+const { VOICES } = process.env;
+const browsers = [];
+/** Each in a browser of their own: they speak with their own voice. */
+const open = async (name) => {
+  const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: [...ARGS, ...(VOICES ? [`--use-file-for-fake-audio-capture=${VOICES}/${name}.wav`] : [])] });
+  browsers.push(browser);
+  return person(await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['camera', 'microphone'] }), { url: world[name].url, token: world[name].token, shots, name: `${name}-`, shut: true, one: true, strip: true });
+};
 const [mira, yuki] = await Promise.all([open('mira'), open('yuki')]);
 const at = new Map([[mira, `${sourceOf(world.mira, own.uuid)}|`], [yuki, `${sourceOf(world.yuki, theirs.uuid)}|`]]);
 const both = [['mira', mira], ['yuki', yuki]];
@@ -79,6 +88,22 @@ const list = async (w) => {
 const yes = async (w) => { await w.page.waitForSelector('dialog.trust'); await w.page.locator('dialog.trust button[name=do]').click(); };
 const cards = (w) => w.page.locator('.emptyplace:not([hidden]) .card');
 ok('an empty place asks both what they want to work with', (await Promise.all(both.map(([, w]) => poll(async () => (await cards(w).count()) === 4, 30000)))).every(Boolean));
+// Before anything else: talk.
+const SIDE = '.west > .side';
+const chat = (w) => w.page.evaluate(() => [...document.querySelectorAll('.west > .side [data-lines=true] [data-line]')].map((e) => e.innerText.replace(/\s+/g, ' ')));
+const reads = (w, text, ms = 20000) => poll(async () => (await chat(w)).some((l) => l.includes(text)), ms);
+const talks = async (w, on) => { if (Boolean(await w.page.locator(`${SIDE} we-input`).count()) !== on) { await w.page.evaluate((o) => window.browser.open(o ? 'talk' : ''), on); await w.settle(300); } };
+await mira.page.locator('.emptyplace .more button', { hasText: 'Only talk for now' }).click();
+ok('“Only talk for now” opens the chat of the place', await poll(async () => (await mira.page.locator(`${SIDE} we-input input`).count()) === 1 && !(await cards(mira).count()), 8000), await mira.page.evaluate(() => document.querySelector('.west').innerText));
+await mira.say('Shall we have a party?');
+await talks(yuki, true);
+ok('the first message is there for both', (await reads(mira, 'Shall we have a party?')) && (await reads(yuki, 'Shall we have a party?')), [await chat(mira), await chat(yuki)]);
+await yuki.say('Yes, in the garden');
+ok('and the answer', await reads(mira, 'Yes, in the garden'), await chat(mira));
+await mira.shot('0-talk');
+const back = mira.page.locator('.emptyplace:not([hidden]) .yes');
+ok('a place where only something was said is still asked what one wants to work with', await poll(async () => (await back.count()) === 1 && (await cards(yuki).count()) === 4, 10000), await Promise.all(both.map(([, w]) => w.page.evaluate(() => [document.querySelector('.emptyplace')?.outerHTML.slice(0, 200), document.querySelector('.tray')?.innerText]))));
+await back.click({ timeout: 3000 }).catch(() => {});
 await mira.page.locator('.emptyplace .card[data-bundle=affairs]').click();
 await yes(mira);
 const GOAL = 'We have a summer party everybody likes';
@@ -87,8 +112,10 @@ await first.waitFor({ timeout: 20000 });
 await first.fill(GOAL);
 await first.press('Enter');
 ok('the goal is there for both, and says of itself that nothing is said yet', (await stands(mira, { [GOAL]: '' })) && (await stands(yuki, { [GOAL]: '' })), [await map(mira), await map(yuki)]);
+ok('the chat is still the chat, with what was said', (await reads(mira, 'Yes, in the garden')) && (await reads(yuki, 'Shall we have a party?')), [await chat(mira), await chat(yuki)]);
 await mira.settle();
 await mira.shot('1-goal');
+await Promise.all(both.map(([, w]) => talks(w, false)));
 
 // ---- what has to be true first, by both ----
 const [PLACE, FOOD, MUSIC, SOUP, TABLES] = ['We have a place for eighty people', 'There is enough to eat', 'Somebody plays music', 'We know who brings the soup', 'The tables are borrowed'];
@@ -129,13 +156,11 @@ await mira.shot('3-colours');
 
 // ---- in a call ----
 const offered = (w, word) => w.until((x) => document.querySelector('.bar [data-call]')?.textContent.trim().startsWith(x), word, 20000);
-if (!(await offered(mira, 'Call').then((x) => x, () => false))) {
-  await mira.page.locator('.tray .more').click();
-  await mira.settle();
-  await mira.page.locator('.dna-offer[data-bundle=talk] .dna-yes').click();
-  await yes(mira);
-  await mira.go(at.get(mira));
-}
+// Notes are kept and not said: with them here too the chat is what it was.
+const no = await mira.page.evaluate(([x, t]) => window.browser.change(x, '', 'bring', t, true), [at.get(mira).slice(0, -1), await mira.page.evaluate(() => window.browser.sets.find((x) => x.key === 'notes').bundle)]);
+await poll(async () => (await mira.page.locator('.tray .kinds button[data-kind=Note]').count()) === 1, 15000);
+await talks(mira, true);
+ok('with Notes in the place too the chat has one kind of line, and what was said is in it', no === '' && (await reads(mira, 'Yes, in the garden')) && (await mira.says()).kinds.length === 1, [no, await mira.says(), await chat(mira)]);
 ok('one can call here', await offered(mira, 'Call'), await mira.call());
 await mira.page.locator('.bar [data-call]').click();
 await poll(() => mira.page.evaluate(() => Boolean(window.browser.calls.where)), 20000);
@@ -154,6 +179,32 @@ await agree('in the call', { [LIGHTS]: 'yellow', [MUSIC]: 'yellow', [SOUP]: 'gre
 await Promise.all(both.map(([, w]) => w.shot('4-in-call')));
 ok('the call went on', (await calling()).every(Boolean), await calling());
 
+// ---- what is said is written down, and read afterwards ----
+if (VOICES) {
+  const said = (w) => w.page.evaluate(() => [...document.querySelectorAll('.west > .side [data-lines=said] [data-line]')].map((e) => e.innerText.replace(/\s+/g, ' ')));
+  await mira.page.locator('.call [data-do=write-key]').click();
+  await yuki.page.locator('.saying button', { hasText: 'Read it' }).click({ timeout: 15000 });
+  await talks(mira, true);
+  await mira.page.locator(`${SIDE} [data-tab-of=transcript]`).click();
+  const [HEDGE, NURSERY] = [/hedge plants/i, /nursery tomorrow morning/i];
+  const all = async (w) => { const t = (await said(w)).join('\n'); return HEDGE.test(t) && NURSERY.test(t); };
+  ok('with the transcript on both read what each says', (await Promise.all(both.map(([, w]) => poll(() => all(w), 60000)))).every(Boolean), [await said(mira), await said(yuki)]);
+  await Promise.all(both.map(([, w]) => w.shot('5-said')));
+  ok('and nothing of it stands on the map', await holds(mira, MORE, 3000), await map(mira));
+  const id = await mira.page.evaluate(() => window.browser.calls.where.id);
+  await Promise.all(both.map(([, w]) => w.page.locator('.call [data-leave]').click()));
+  await yuki.go(at.get(yuki));
+  // Who was reading what is said goes on reading it when the call is over.
+  ok('who read it while it was said reads on after leaving', await poll(() => all(yuki), 5000), await said(yuki));
+  await yuki.page.locator(`${SIDE} [data-back]`).click();
+  const entry = yuki.page.locator(`${SIDE} [data-call-entry="${id}"]`);
+  ok('after the call it is an entry in the chat, below what was said there', await poll(async () => /^Call, .* lines?$/.test((await entry.innerText().catch(() => '')).trim()), 20000) && (await reads(yuki, 'Shall we have a party?')), await yuki.page.locator(SIDE).innerText());
+  await entry.click();
+  ok('one press, and all that was said is read', await poll(() => all(yuki), 10000), await said(yuki));
+  await yuki.shot('6-read-after');
+  ok('and the plan stands as it did', await holds(yuki, MORE, 5000), await map(yuki));
+}
+
 for (const [n, w] of both) ok(`${n}: nothing went wrong on the page`, !w.errors.length, w.errors);
-await browser.close();
+await Promise.all(browsers.map((b) => b.close()));
 end();

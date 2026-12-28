@@ -4,7 +4,7 @@
  * Nothing here knows a kind by a name of its own: a kind is built in only by its address
  * (`builtIn`). The drawing is elsewhere.
  */
-import { builtIn } from './builtin';
+import { builtIn, keptByWe } from './builtin';
 import { offered } from './can';
 import { describe, type Open } from './describe';
 import { bringing, type Bringing, keptIn, meansOf, ofBundle, VIEWS } from './dna';
@@ -23,6 +23,8 @@ export interface DnaKind {
   has?: string[];
   /** How many there are here, as far as it is known. */
   count?: number;
+  /** Of We's own, and all of it is something said: it came with the chat, and is no thing one makes. */
+  said?: boolean;
 }
 export interface DnaViewFact {
   key: string;
@@ -92,7 +94,7 @@ export function factsOf(open: Open): DnaFacts | undefined {
   const space = open('');
   const groups = new Map((space?.[3] ?? []).filter((g) => g[0] === 'GROUP').map((g) => [textOf(g, 'NAME') ?? '', g]));
   const countOf = (name: string): number | undefined => { const c = part(groups.get(name) ?? open(name, HEAD) ?? ['', null, false, []], 'COUNT')?.[1]; return typeof c === 'number' ? c : undefined; };
-  const take = (name: string, had: { label: string; whatFor: string; cls: string; icon: string; colour?: number }): void => {
+  const take = (name: string, had: { label: string; whatFor: string; cls: string; icon: string; colour?: number; said?: boolean }): void => {
     if (!name || seen.has(name)) return;
     seen.add(name);
     const d = describe(open, name);
@@ -108,9 +110,10 @@ export function factsOf(open: Open): DnaFacts | undefined {
       colour: each?.colour ?? had.colour,
       has: (each?.fields ?? []).map((f) => f.label),
       count: countOf(name),
+      ...(had.said ? { said: true } : {}),
     });
   };
-  for (const i of place.inside) take(i.name, { label: i.label, whatFor: i.whatFor, cls: i.at ?? '', icon: i.icon ?? '', colour: i.colour });
+  for (const i of place.inside) take(i.name, { label: i.label, whatFor: i.whatFor, cls: i.at ?? '', icon: i.icon ?? '', colour: i.colour, said: Boolean(i.at && keptByWe(i.at) && i.is?.length && i.is.every((x) => !x.field)) });
   const shapes = (space && part(space, 'SHAPES')?.[3]) ?? [];
   for (const v of shapes) {
     const name = String(v[1] ?? '');
@@ -144,9 +147,11 @@ export function factsOf(open: Open): DnaFacts | undefined {
 /** Kinds that belong together, by their addresses: a bundle, or what a place can begin with. */
 export interface KindSet { key: string; name: string; icon: string; hue: number; kinds: string[]; /** It can be brought in. */ bundle?: Tree }
 export interface DnaGroup { key: string; name: string; icon: string; hue?: number; kinds: DnaKind[]; /** They come with the browser and stand there closed. */ builtIn?: boolean }
+/** What is there for the browser and for the chat, and not for a person to make things of. */
+const under = (k: DnaKind): boolean => builtIn(k.cls) || Boolean(k.said);
 /** The kinds of a place by what brought them. What nobody knows is the place's own. */
 export function groupsOf(facts: DnaFacts, sets: KindSet[]): DnaGroup[] {
-  const left = facts.kinds.filter((k) => !builtIn(k.cls));
+  const left = facts.kinds.filter((k) => !under(k));
   const out: DnaGroup[] = [];
   for (const s of sets) {
     const kinds = left.filter((k) => k.cls && s.kinds.includes(k.cls));
@@ -154,21 +159,21 @@ export function groupsOf(facts: DnaFacts, sets: KindSet[]): DnaGroup[] {
     if (kinds.length) out.push({ key: s.key, name: s.name, icon: s.icon, hue: s.hue, kinds });
   }
   if (left.length) out.push({ key: 'own', name: 'Of this place', icon: 'house-simple', kinds: left });
-  const under = facts.kinds.filter((k) => builtIn(k.cls));
-  if (under.length) out.push({ key: 'built-in', name: 'Built in', icon: 'stack', kinds: under, builtIn: true });
+  const rest = facts.kinds.filter(under);
+  if (rest.length) out.push({ key: 'built-in', name: 'Built in', icon: 'stack', kinds: rest, builtIn: true });
   return out;
 }
 /** What of a bundle would come in now. */
 export const offerOf = (facts: DnaFacts, bundle: Tree): Bringing => bringing(bundle, { kinds: facts.kinds.map((k) => ({ name: k.name, cls: k.cls })), flows: facts.kinds.flatMap((k) => k.flows.map((f) => f.name)), means: facts.means ?? [] });
 /** Nothing is here that somebody could make something of. */
-export const bareOf = (facts: DnaFacts): boolean => !facts.kinds.some((k) => !builtIn(k.cls));
+export const bareOf = (facts: DnaFacts): boolean => !facts.kinds.some((k) => !under(k));
 export const setOf = (bundle: Tree): KindSet => ({ key: String(bundle[1]), name: textOf(bundle, 'NAME') ?? String(bundle[1]), icon: textOf(bundle, 'ICON') ?? 'stack', hue: Number(part(bundle, 'COLOUR')?.[1] ?? 90), kinds: ofBundle(bundle, 'SHAPE').map((s) => textOf(s, 'ADDRESS') ?? ''), bundle });
 
 /** The columns and the lines. Built-in kinds are one closed card until `open`. A line into one of them ends on that card. */
 export function boardOf(facts: DnaFacts, open: boolean): DnaBoard {
   const own: DnaKind[] = [];
   const hidden: DnaKind[] = [];
-  for (const k of facts.kinds) (builtIn(k.cls) ? hidden : own).push(k);
+  for (const k of facts.kinds) (under(k) ? hidden : own).push(k);
   const flows: DnaCard[] = [];
   const seen = new Set<string>();
   for (const k of facts.kinds) for (const f of k.flows) {
@@ -188,7 +193,7 @@ export function boardOf(facts: DnaFacts, open: boolean): DnaBoard {
   const where = (name: string): string | undefined => {
     const k = facts.kinds.find((x) => x.name === name);
     if (!k) return undefined;
-    return builtIn(k.cls) && !open ? 'kind:built-in' : kindId(name);
+    return under(k) && !open ? 'kind:built-in' : kindId(name);
   };
   const joins: DnaJoin[] = [];
   const have = new Set<string>();

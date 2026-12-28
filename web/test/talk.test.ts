@@ -96,3 +96,15 @@ test('comments are not counted among the collections of a place, and the calls t
   const value = (w: string) => all[3].find((c) => c[0] === w)?.[1];
   assert.deepEqual([value('COUNT'), value('HANGS'), value('CALLS')], [2, 1, 1]);
 });
+
+test('where only a chat was begun its kinds are talk: they are offered as no thing, and with a kind of We beside them they are things again', async () => {
+  const inside = (x: Executor) => x.space.open('', n('DESCRIBE'))![3].filter((c) => c[0] === 'INSIDE').map((c) => [String(c[3][0][1]), c[3].filter((i) => i[0] === 'IS').map((i) => i[3].length)]);
+  const makes = (x: Executor, name: string) => Boolean(x.space.open(name)?.[3].find((c) => c[0] === 'CAN')?.[3].some((a) => a[0] === 'ACTION'));
+  const said = await shared([LINE, LIST, kind('Goal', [text('title')], { cls: 'we://bundle/plans/Goal' })]);
+  await settle();
+  assert.deepEqual(inside(said), [['TextBlock', [0]], ['CollectionBlock', [0]], ['Goal', []]]);
+  assert.deepEqual(['TextBlock', 'CollectionBlock', 'Goal'].map((k) => makes(said, k)), [false, false, true]);
+  const we = await shared([LINE, LIST, kind('TaskBlock', [text('title')], { cls: 'we://TaskBlock' })]);
+  await settle();
+  assert.deepEqual(['TextBlock', 'CollectionBlock', 'TaskBlock'].map((k) => makes(we, k)), [true, true, true]);
+});

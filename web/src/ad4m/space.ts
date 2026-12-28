@@ -23,7 +23,7 @@ import { sameName } from './people';
 import { Around } from './around';
 import { CHILD, EXTRACTED, Found, HEARD, ownKind, ONLY, RECOGNISED } from './found';
 import coasys from './coasys.json';
-import { ANSWERED, answersOf, CHANNEL, MESSAGE, TYPED, BEGIN, beginOf, callOf, callValues, COLLECTION, COMMENT, commentOf, commentOps, HOME, homeValues, isFeed, LINE, ROOT, SAY, type TalkForm, talkForm, talkOf, unheard } from './we';
+import { ANSWERED, answersOf, BEGIN, beginOf, callOf, callValues, CHANNEL, COLLECTION, COMMENT, commentOf, commentOps, HOME, homeValues, isFeed, LINE, MESSAGE, ROOT, SAY, type TalkForm, talkForm, talkOf, TYPED, unheard } from './we';
 import { EVERY, Glimpse, Presence } from './presence';
 import { clip, titleOf } from '../names';
 import { BOOKS, connectsOf, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
@@ -817,9 +817,9 @@ export class Ad4mSpace implements PageSource {
 
   // ---- what others said last, and at which place ----
 
-  /** By place, the space's own address being empty: when somebody else wrote there last. Nothing until it was looked for. */
   /** What a link of a new line is known by. */
   private talkFlags = new Set<string>();
+  /** By place, the space's own address being empty: when somebody else wrote there last. Nothing until it was looked for. */
   private news?: Map<string, { at: string; by: string }>;
   private newsTimer: ReturnType<typeof setTimeout> | 0 = 0;
   /** Lines come many at once: they are looked for together. */
@@ -833,15 +833,22 @@ export class Ad4mSpace implements PageSource {
     const out: [string, Row][] = [];
     // A space nobody is in is not read whole: of We's kinds one can ask alone whether they are here.
     const we = this.groups ? Boolean(this.form?.we) : (await Promise.all([LINE, COLLECTION].map((source) => this.reader.links(uuid, { source, predicate: 'ad4m://shape' })))).every((l) => l.length);
+    // It rests, and only who is in it knows its own kinds: what was known stays.
+    if (!we && !this.groups) return;
     if (we) {
       const talk = this.talk ?? (await this.findHome());
       const [lines, answers] = await Promise.all([last(LINE, TYPED), last(COLLECTION, ANSWERED)]);
       const homes = [talk.home, HOME];
-      const others = [...new Set(lines.map((r) => id(r.partOf)).filter((p) => p && !homes.includes(p)))];
+      // An answer is a part of nothing: it is where the line is that was answered first.
+      const first = (r: Row): string => id(r.inThread) || id(r.respondsTo);
+      const tops = [...new Set(lines.filter((r) => !id(r.partOf)).map(first).filter(Boolean))];
+      const under = new Map(tops.length ? (await this.reader.query(uuid, LINE, { where: { id: tops }, properties: ['partOf'] })).rows.map((r) => [r.id, id(r.partOf)]) : []);
+      const of = (r: Row): string => id(r.partOf) || (under.get(first(r)) ?? '');
+      const others = [...new Set(lines.map(of).filter((p) => p && !homes.includes(p)))];
       // Of what else holds typed texts only a channel is a place to talk in: a call is read as a whole, and a comment is counted as one.
       const channels = new Set(others.length ? (await this.reader.query(uuid, COLLECTION, { where: { id: others }, properties: ['kind'] })).rows.filter((r) => r.kind === CHANNEL).map((r) => r.id) : []);
-      for (const r of lines) { const of = id(r.partOf); if (homes.includes(of) || (!of && id(r.respondsTo))) out.push(['', r]); else if (channels.has(of)) out.push([of, r]); }
-      for (const r of answers) { const of = id(r.inThread) || id(r.respondsTo); if (of) out.push([of, r]); }
+      for (const r of lines) if (homes.includes(of(r))) out.push(['', r]); else if (channels.has(of(r))) out.push([of(r), r]);
+      for (const r of answers) if (first(r)) out.push([first(r), r]);
     }
     for (const tie of this.offers?.talks([MESSAGE]) ?? []) for (const r of await last(tie.shape.cls)) {
       const of = id(r[tie.field.name!]);

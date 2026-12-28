@@ -19,6 +19,9 @@ test('what was there before this device knew the space is not new, what comes af
   assert.equal(u.saw('s', '', '2026-01-03T10:00:00.000Z'), true);
   assert.deepEqual([...u.places('s')], ['t://1'], 'each place by itself');
   assert.equal(u.saw('s', '', '2026-01-03T09:00:00.000Z'), false, 'reading further up takes nothing back');
+  now = space(['', '2026-01-04T10:00:00.000Z'], ['t://1', '2026-01-03T11:00:00.000Z']);
+  u.look('s');
+  assert.equal(u.saw('s', '', '2026-01-03T10:00:00.000Z') && !u.is('s', ''), true, 'an answer to an old line stands further up, and is read with the chat');
   const later = new Unread(kept, () => now);
   later.look('s');
   assert.deepEqual([...later.places('s')], ['t://1'], 'it is kept on the device');

@@ -45,8 +45,10 @@ export class Unread {
     this.now.set(source, now);
     return had.size !== now.size || [...now].some((a) => !had.has(a));
   }
-  /** Read up to here, the last line that is seen. */
-  saw(source: string, address: string, at: string): boolean {
+  /** Read up to here, the last line that is seen. Who has the chat of a place before them has read what is new there, also where it stands further up. */
+  saw(source: string, address: string, last: string): boolean {
+    const told = this.is(source, address) ? this.news(source)?.[3].find((c) => c[0] === 'NEWS')?.[3].find((c) => c[1] === address) : undefined;
+    const at = [last, (told && textOf(told, 'AT')) ?? ''].sort().at(-1)!;
     const key = `${source}|${address}`;
     if (!at || at <= (this.read.get(key) ?? this.read.get(`${source}|${SINCE}`) ?? '')) return false;
     this.keep(key, at);

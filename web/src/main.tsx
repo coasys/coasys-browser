@@ -210,6 +210,8 @@ const alone: MediaSession = { relay: false, unheard: () => [], others: () => [],
 const media: Media = (source, room, carries, own) => (carries.includes('self') ? Promise.resolve(alone) : (carrier?.media(source, room, carries, own) ?? Promise.reject(new Error('nothing here carries a call'))));
 let others: Others | undefined;
 const ears = { hears: () => carrier?.hears() ?? Promise.resolve({ why: 'No node is connected.' }), transcribe: (...a: Parameters<Ad4mSpaces['transcribe']>) => carrier!.transcribe(...a) };
+// SEAM(call-strip): a flight the strip asked for is not the viewer moving.
+let stripFlight = false;
 const called = new Calls(media, ears, () => {
   others?.inCall(called.where);
   tell();
@@ -231,6 +233,25 @@ const called = new Calls(media, ears, () => {
     return (part(openAt(at, name) ?? thing, 'CAN')?.[3] ?? []).some((a) => a[0] === 'ACTION') ? () => void toThing(name) : undefined;
   },
   to: (source, address) => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(address)}`)),
+  // SEAM(call-strip)
+  fly: (source, path, frame) => {
+    stripFlight = true;
+    const ids = [`${source}|`, ...path.map((a) => `${source}|${coded(a)}`)];
+    void plane.go(world.wayTo(...ids)).then(() => {
+      if (!frame) return;
+      const id = `${source}|${coded(frame)}`;
+      if (world.map(plane.current)?.at.has(id)) map.show(id);
+      else if (plane.where(id)) plane.reveal(id);
+    }).finally(() => { stripFlight = false; });
+  },
+  own: (hear) => {
+    plane.listeners.path.add(() => { if (!stripFlight) hear(); });
+    for (const type of ['pointerdown', 'wheel'] as const) stage.addEventListener(type, (e) => { if (e.isTrusted) hear(); }, { capture: true, passive: true });
+  },
+  whereOn: (source) => world.tellsWhere(source),
+  setWhere: (source, on) => { world.keepWhere(source, on); others?.retell(); },
+  here: () => wayIn(),
+  placeName: (source, address) => world.label(`${source}|${coded(address)}`).name,
 });
 calls = called;
 document.body.append(called.el);

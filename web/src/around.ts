@@ -9,6 +9,7 @@ import { near, open, part, tell, textOf, type Tree } from './engine';
 import { coded, type Levels, split } from './levels';
 import { hueOf, plainly } from './names';
 import type { Plane } from './plane';
+import { ownPlace } from './strip';
 
 export const AROUND = 'around:';
 /** A page nobody looks at says after this long that I am not there. A call keeps me. */
@@ -80,9 +81,19 @@ export class Others {
   private be(): void {
     const here = this.wayOf(this.plane.currentPath);
     const say = new Map<string, Record<string, unknown>>();
-    if (here && this.seen && !this.away) say.set(here.source, { path: here.path });
+    const present = this.seen && !this.away;
+    // SEAM(call-strip): off, this browser writes no place. In a call it stays in the call with an empty way.
+    if (here && present) {
+      const place = ownPlace(this.world.tellsWhere(here.source), here.path, false);
+      if (place.write === 'be') say.set(here.source, { path: place.path });
+    }
     // Whoever is in a call is known to be there by all who are in it.
-    if (this.call) say.set(this.call.source, { path: (say.get(this.call.source)?.path as string[]) ?? this.call.path, call: this.call.id, at: JSON.stringify(this.call.path), ...(this.call.note ? { note: this.call.note } : {}), ...(this.call.how ? { how: this.call.how } : {}), ...(this.call.turn ? { turn: this.call.turn } : {}) });
+    if (this.call) {
+      const had = say.get(this.call.source)?.path as string[] | undefined;
+      const hidden = ownPlace(this.world.tellsWhere(this.call.source), had ?? this.call.path, true);
+      const path = present ? (hidden.write === 'be' ? hidden.path : []) : (had ?? this.call.path);
+      say.set(this.call.source, { path, call: this.call.id, at: JSON.stringify(this.call.path), ...(this.call.note ? { note: this.call.note } : {}), ...(this.call.how ? { how: this.call.how } : {}), ...(this.call.turn ? { turn: this.call.turn } : {}) });
+    }
     const now = JSON.stringify([...say]);
     // A space that was not ready to be told is told as soon as it is.
     const ready = [...say.keys()].filter((s) => part(open(s, AROUND) ?? ['', null, false, []], 'CAN')).join();
@@ -90,6 +101,13 @@ export class Others {
     for (const s of this.heard.keys()) if (!say.has(s) && this.told.includes(s)) tell(s, AROUND, 'leave', {});
     for (const [s, values] of say) tell(s, AROUND, 'be', values);
     this.told = now + ready;
+  }
+  /** SEAM(call-strip) The place choice changed: say it again, and stop pointing when this browser hides where it is. */
+  retell(): void {
+    this.told = '';
+    const here = this.wayOf(this.plane.currentPath);
+    if (here && !this.world.tellsWhere(here.source)) this.unpoint();
+    this.be();
   }
 
   // ---- who there is ----
@@ -252,7 +270,7 @@ export class Others {
   private move = (e: PointerEvent): void => {
     if (e.pointerType === 'touch' || performance.now() - this.pointed < POINT) return;
     const here = this.wayOf(this.plane.currentPath);
-    if (!here || !this.seen || this.plane.moving) return;
+    if (!here || !this.seen || this.plane.moving || !this.world.tellsWhere(here.source)) return;
     if (!this.everybody(here.source).who.some((w) => end(w.path) === end(here.path))) return;
     this.pointed = performance.now();
     // Over a panel I point at nothing the others see.

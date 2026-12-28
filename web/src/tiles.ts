@@ -1,20 +1,23 @@
 /** Who is in a call, one tile each: the picture they send, or their face, their name, and whether one hears them speak. */
 import { plainly } from './names';
 import type { Says } from './call';
+import { speaking } from './strip';
 
 export interface Tile { id: string; did: string; name: string; picture?: string; stream?: MediaStream; says?: Says; own?: boolean; /** Why there is no sound and no picture yet. */ waiting?: string }
-/** Louder than this is speaking, of 1, and it lasts over the gaps between words. */
-const LOUD = 0.02;
-const GAP = 700;
 
 interface Shown { el: HTMLElement; video: HTMLVideoElement; name: HTMLElement; face: HTMLElement; ears?: { track: MediaStreamTrack; node: AnalyserNode; from: MediaStreamAudioSourceNode }; heard: number }
 
 export class Tiles {
   readonly el = document.createElement('div');
+  /** SEAM(call-strip) A press on a tile, and not on its own button. */
+  onFace?: (did: string) => void;
+  /** SEAM(call-strip) Who is speaking, and only when that set changes. */
+  onSpeak?: (ids: string[]) => void;
   private shown = new Map<string, Shown>();
   private sound?: AudioContext;
   private timer?: ReturnType<typeof setInterval>;
   private data = new Float32Array(1024);
+  private said = '';
 
   constructor() {
     this.el.className = 'tiles';
@@ -29,6 +32,7 @@ export class Tiles {
     for (const [id, s] of this.shown) this.drop(id, s);
     clearInterval(this.timer);
     this.timer = undefined;
+    this.said = '';
     void this.sound?.close();
     this.sound = undefined;
   }
@@ -56,6 +60,7 @@ export class Tiles {
       big.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
       big.onclick = () => void (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen()).catch(() => {});
       el.ondblclick = () => big.click();
+      el.onclick = (e) => { if ((e.target as Element | null)?.closest?.('button')) return; const did = el.dataset.did; if (did) this.onFace?.(did); };
       el.append(video, face, name, big);
       this.el.append(el);
       this.shown.set(t.id, (s = { el, video, face, name, heard: 0 }));
@@ -93,17 +98,27 @@ export class Tiles {
     from.connect(node);
     s.ears = { track, node, from };
   }
-  /** By what is heard here, and not by what anybody says. */
+  /** By what is heard here, and not by what anybody says. The strip is told only when who is speaking changes. */
   private listen = (): void => {
     const now = Date.now();
+    const ids: string[] = [];
     for (const s of this.shown.values()) {
+      let level = 0;
       if (s.ears) {
         s.ears.node.getFloatTimeDomainData(this.data);
         let sum = 0;
         for (const v of this.data) sum += v * v;
-        if (Math.sqrt(sum / this.data.length) > LOUD) s.heard = now;
+        level = Math.sqrt(sum / this.data.length);
       }
-      s.el.toggleAttribute('data-speaks', now - s.heard < GAP);
+      const next = speaking(s.el.hasAttribute('data-muted'), level, s.heard, now);
+      s.heard = next.heard;
+      s.el.toggleAttribute('data-speaks', next.speaks);
+      if (next.speaks && s.el.dataset.did) ids.push(s.el.dataset.did);
     }
+    ids.sort();
+    const key = ids.join('\n');
+    if (key === this.said) return;
+    this.said = key;
+    this.onSpeak?.(ids);
   };
 }

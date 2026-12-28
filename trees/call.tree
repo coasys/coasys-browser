@@ -44,11 +44,12 @@ VIEW
         we:button
           PROP ( NAME size, VALUE "sm" )
           PROP ( NAME variant, VALUE "bare" )
-          PROP ( NAME label, VALUE "On the whole stage" )
+          PROP ( NAME label, EXPR "call.size == 'large' ? 'Back' : 'On the whole stage'" )
+          PROP ( NAME title, EXPR "call.size == 'large' ? 'Back to the size it had' : 'On the whole stage'" )
           PROP ( NAME data-do, VALUE "larger" )
           ON ( EVENT click )
-            DO ( CALL ( PROFILE call, NAME size, ARGS ( ARG "large" ) ) )
-          we:icon ( PROP ( NAME name, VALUE "corners-out" ) )
+            DO ( CALL ( PROFILE call, NAME size, ARGS ( ARG ( EXPR "call.size == 'large' ? 'back' : 'large'" ) ) ) )
+          we:icon ( PROP ( NAME name, EXPR "call.size == 'large' ? 'corners-in' : 'corners-out'" ) )
         we:button
           PROP ( NAME size, VALUE "sm" )
           PROP ( NAME tone, VALUE "danger" )
@@ -56,6 +57,52 @@ VIEW
           ON ( EVENT click )
             DO ( CALL ( PROFILE call, NAME leave ) )
           TEXT "Leave"
+      # SEAM(call-strip) Who is in the call and where they are. It stays at every size, including the small row.
+      we:Row
+        PROP ( NAME gap, VALUE "200" )
+        PROP ( NAME wrap, VALUE true )
+        PROP ( NAME ay, VALUE "center" )
+        PROP ( NAME data-strip, VALUE true )
+        EACH
+          ITEMS <call/faces>
+          AS one
+          KEY <one/did>
+          we:button
+            PROP ( NAME size, VALUE "sm" )
+            PROP ( NAME variant, VALUE "soft" )
+            PROP ( NAME pressed, EXPR "one.along" )
+            PROP ( NAME data-face, VALUE <one/did> )
+            PROP ( NAME data-speaks, EXPR "one.speaks ? 'yes' : null" )
+            PROP ( NAME title, EXPR "`${one.name} is at ${one.where}. Press to go there.`" )
+            PROP ( NAME label, EXPR "`${one.name}, ${one.where}`" )
+            ON ( EVENT click )
+              DO ( CALL ( PROFILE call, NAME face, ARGS ( ARG <one/did> ) ) )
+            we:text ( TEXT ( EXPR "`${one.name} · ${one.where}`" ) )
+        we:button
+          PROP ( NAME size, VALUE "sm" )
+          PROP ( NAME variant, VALUE "soft" )
+          PROP ( NAME pressed, EXPR "call.following" )
+          PROP ( NAME disabled, EXPR "!call.picked" )
+          PROP ( NAME data-do, VALUE "along" )
+          PROP ( NAME label, EXPR "call.following ? 'Stop going along' : 'Go along'" )
+          PROP ( NAME title, VALUE "Follow the face last pressed, until you move yourself." )
+          ON ( EVENT click )
+            DO ( CALL ( PROFILE call, NAME along ) )
+          we:text ( TEXT ( EXPR "call.following ? 'Stop going along' : 'Go along'" ) )
+        we:button
+          PROP ( NAME size, VALUE "sm" )
+          PROP ( NAME variant, EXPR "call.where ? 'solid' : 'soft'" )
+          PROP ( NAME pressed, EXPR "call.where" )
+          PROP ( NAME data-do, VALUE "where" )
+          PROP ( NAME label, VALUE "Show where I am" )
+          PROP ( NAME title, VALUE "Show where I am. Off, this browser does not tell where it is. The choice is kept for this space." )
+          ON ( EVENT click )
+            DO ( CALL ( PROFILE call, NAME where ) )
+          we:text ( TEXT "Show where I am" )
+        IF
+          TEST ( EXPR "call.alongSays" )
+          THEN
+            we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-along, VALUE true ), TEXT <call/alongSays> )
       browser:CallMedia
       we:Row
         PROP ( NAME gap, VALUE "200" )

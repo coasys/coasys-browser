@@ -20,6 +20,7 @@ import { boxOf, fit, type Fitted, free as freeSpot, type Side as LandSide, settl
 import type { Back, Label, Link } from './plane';
 import type { Place } from './side';
 import { Board, ByTime, type Column, Fixed, Group, hangsOn, type Lens, type Section, type Sift, isOn, fits as fitsSift, treeRel, WHOLE } from './things';
+import { keptPlace, tellsPlace } from './strip';
 import { HEAD, node, page, part, textOf, type Tree } from './tree';
 
 /** `data` is the canvas, `list` the same things as rows. */
@@ -93,7 +94,7 @@ const ALONE = 12;
 /** The place with what is only there to be looked at. */
 export const EXAMPLES = 'examples|';
 /** What I said about a level, for me alone. `seen`: when I was there last. */
-interface Mine { /** How it stood when I was here, by the way it is arranged and the size of the window: nothing has another place when I come back. */ stood?: Record<string, Kept>; arrange?: Arrange; pins?: Record<string, Pin>; beside?: Record<string, boolean>; /** So many more portions of what hangs on a thing were asked for. */ portions?: Record<string, number>; /** A level that has more than fits, and stands as a tree of all of it. */ forest?: boolean; /** As a list or as a canvas, when I chose it. */ show?: 'list' | 'canvas'; /** The list was offered here once. */ offered?: boolean; only?: boolean; seen?: string; /** Of a space: it shows its things, and not a group for each kind. */ few?: boolean; /** SEAM(map-m2) The map stands as a tree. */ tree?: boolean; /** Of the first level: where each place stands, and how windows of other sizes have them. */ spots?: Record<string, LandSpot>; fits?: Record<string, Record<string, Fitted>> }
+interface Mine { /** How it stood when I was here, by the way it is arranged and the size of the window: nothing has another place when I come back. */ stood?: Record<string, Kept>; arrange?: Arrange; pins?: Record<string, Pin>; beside?: Record<string, boolean>; /** So many more portions of what hangs on a thing were asked for. */ portions?: Record<string, number>; /** A level that has more than fits, and stands as a tree of all of it. */ forest?: boolean; /** As a list or as a canvas, when I chose it. */ show?: 'list' | 'canvas'; /** The list was offered here once. */ offered?: boolean; only?: boolean; seen?: string; /** Of a space: it shows its things, and not a group for each kind. */ few?: boolean; /** SEAM(map-m2) The map stands as a tree. */ tree?: boolean; /** Of the first level: where each place stands, and how windows of other sizes have them. */ spots?: Record<string, LandSpot>; fits?: Record<string, Record<string, Fitted>>; /** SEAM(call-strip) Absent means this browser tells where it is. */ where?: false }
 interface Kept { step: number; at: Record<string, Spot>; pins: Record<string, string> }
 /** For so many sizes of the window. */
 const SIZES_KEPT = 4;
@@ -1474,6 +1475,18 @@ export class Levels {
     change(this.mine(source, address));
     const key = source ? this.key(source) : `${KEEP}home`;
     this.setting.store?.setItem(key, JSON.stringify(this.kept.get(key)));
+  }
+  /** SEAM(call-strip) Whether this browser tells where it is in this space. */
+  tellsWhere(source: string): boolean {
+    return tellsPlace(this.mine(source, ''));
+  }
+  /** SEAM(call-strip) Keep that choice with the other map controls of this space. */
+  keepWhere(source: string, on: boolean): void {
+    this.keep(source, '', (m) => {
+      const next = keptPlace(on);
+      if (next.where === false) m.where = false;
+      else delete m.where;
+    });
   }
   /** Whether everybody can be told where things stand here: by the CAN of the level. */
   private shares(id: string): boolean {

@@ -13,6 +13,7 @@
  * and `tiles.ts` draws who is there.
  */
 import './call.css';
+import './strip.css';
 import { offered, type Offered } from './can';
 import { Devices, type Send } from './devices';
 import { answerTo, engine, near, mountView, open, page, part, send, textOf, type Tree, watch } from './engine';
@@ -27,6 +28,7 @@ import { talkAt } from './talk';
 import { Tiles } from './tiles';
 import { type Ears, Transcript } from './transcript';
 import { node } from './tree';
+import { facesIn, goingAlong, keyOf, movedAway, resize, stepAlong, stood, type Face, type Tail } from './strip';
 import { after, type Going, together, wayWords } from './ways';
 
 /** What somebody says of their own sound and picture. */
@@ -70,6 +72,12 @@ export class Calls {
   private had = new Set<string>();
   /** How much room the call takes: a row at the edge, a window, or the whole stage. */
   size: 'small' | 'middle' | 'large' = 'small';
+  /** SEAM(call-strip) The size to come back to from the whole stage, the face last pressed, and who is being followed. */
+  private sizeBefore: Calls['size'] = 'small';
+  private picked?: string;
+  private tail?: Tail;
+  private alongSaid = '';
+  private speaking = new Set<string>();
   /** Too little room for the window beside what else is open, and whether it is its strip only because of that. */
   private tight = false;
   private folded = false;
@@ -108,11 +116,18 @@ export class Calls {
   why = '';
 
   /** `refused`: a call that was not to be, with the reason. */
-  constructor(private media: Media, private ears: Ears, private changed: () => void, private refused: (why: string) => void, private go: { setup(): void; /** All that was new is kept. */ kept?(ids: string[]): void; /** The way to where a relay is set up, when this person may do that. */ relay(): (() => void) | undefined; to(source: string, address: string): void }) {
+  constructor(private media: Media, private ears: Ears, private changed: () => void, private refused: (why: string) => void, private go: { setup(): void; /** All that was new is kept. */ kept?(ids: string[]): void; /** The way to where a relay is set up, when this person may do that. */ relay(): (() => void) | undefined; to(source: string, address: string): void; /** SEAM(call-strip) */ fly?(source: string, path: string[], frame?: string): void; own?(hear: () => void): void; whereOn?(source: string): boolean; setWhere?(source: string, on: boolean): void; here?(): string[]; placeName?(source: string, address: string): string }) {
     this.el.className = 'call';
     this.el.hidden = true;
     provide('CallMedia', () => this.tiles.el);
     provide('CallConnection', () => this.ice.el);
+    this.go.own?.(() => this.ownMove());
+    this.tiles.onFace = (did) => this.pressFace(did);
+    this.tiles.onSpeak = (ids) => {
+      if (ids.length === this.speaking.size && ids.every((id) => this.speaking.has(id))) return;
+      this.speaking = new Set(ids);
+      this.fill();
+    };
     navigator.mediaDevices?.addEventListener('devicechange', () => void this.in?.own.list().then(() => this.fill()));
     // Best effort: a page that is closed says so, but may not be heard. Where there are signals it is missed soon.
     addEventListener('pagehide', () => {
@@ -210,7 +225,16 @@ export class Calls {
       'call.servers': () => (this.el.toggleAttribute('data-more', true), this.ice.show()),
       'call.setup': () => (this.grow('small'), this.go.setup()),
       'call.lines': () => this.go.to(source, id),
-      'call.size': (size: unknown) => this.grow(size === 'small' || size === 'large' ? size : 'middle'),
+      'call.size': (size: unknown) => {
+        const ask = size === 'small' || size === 'large' || size === 'middle' || size === 'back' ? size : 'middle';
+        const next = resize(this.size, ask, this.sizeBefore);
+        this.sizeBefore = next.before;
+        if (next.size !== 'large') localStorage.setItem('call-size', next.size);
+        this.set(next.size);
+      },
+      'call.face': (did: unknown) => typeof did === 'string' && this.pressFace(did),
+      'call.along': () => this.goAlong(),
+      'call.where': () => this.showWhere(),
       'call.more': () => this.el.toggleAttribute('data-more'),
       'call.via': () => this.flip(now),
       'call.mic': () => void own.mic(!['on', 'muting'].includes(own.state.mic)),
@@ -220,13 +244,14 @@ export class Calls {
       'call.useCamera': (id: unknown) => typeof id === 'string' && id && id !== own.state.cameraId && void own.choose('video', id),
     });
     const said = new Transcript(this.ears, (text) => this.line_(source, id, text), () => (this.fill(), this.changed()));
-    const heard = near(source, () => (this.others(now), this.agree(now)));
+    const heard = near(source, () => { this.others(now); this.agree(now); this.fill(); });
     const looks = setInterval(() => (this.agree(now), now.waits.size && this.fill()), 2000);
     const hears = () => (heard(), clearInterval(looks));
     const now: In = { ...here, since: Date.now(), waits: new Map(), ...this.begins(here, id), way, said, place: { ...here.place, name }, id, own, note: '', view, stop: ((off) => () => (off(), hears()))(watch(source, () => this.fill())) };
     this.in = now;
     this.had.clear();
     const middle = localStorage.getItem('call-size') === 'middle';
+    this.sizeBefore = middle ? 'middle' : 'small';
     this.set(middle && !this.tight ? 'middle' : 'small');
     this.folded = middle && this.tight;
     this.el.toggleAttribute('data-more', false);
@@ -389,6 +414,10 @@ export class Calls {
     const at = this.in;
     if (!at) return;
     this.in = undefined;
+    this.tail = undefined;
+    this.picked = undefined;
+    this.alongSaid = '';
+    this.speaking.clear();
     at.stop();
     at.said.end();
     at.view.dispose();
@@ -514,9 +543,88 @@ export class Calls {
     };
   }
 
+  /** SEAM(call-strip) The faces in this call, from the list and from who is where. */
+  private faceList(at: In): Face[] {
+    const me = at.place.me ?? '';
+    const call = open(at.place.source, at.id);
+    const present = (call ? this.present(at.place.source, call, at.words).who : []).filter((d) => d !== me);
+    const person = (did: string) => whoIs(did, (d) => open(at.place.source, d), me);
+    const says = new Map((at.session?.others() ?? []).map((o) => [o.who, o.says]));
+    return facesIn({
+      me, meName: person(me), mePath: this.go.here?.() ?? at.way, meMuted: ['muted', 'none'].includes(at.own.state.mic),
+      present: present.map((d) => ({ did: d, name: person(d) })), around: stood(open(at.place.source, AROUND)), callId: at.id,
+      nameOfDid: person, muted: (did) => Boolean(says.get(did)?.muted), speaks: [...this.speaking], alongDid: this.tail?.did,
+      nameOfPlace: (address) => this.go.placeName?.(at.place.source, address) ?? address,
+    });
+  }
+  private pressFace(did: string): void {
+    const at = this.in;
+    if (!at) return;
+    const face = this.faceList(at).find((f) => f.did === did);
+    if (!face) return;
+    if (this.tail && this.tail.did !== did) {
+      this.alongSaid = stepAlong(this.tail, this.tail, true).said ?? movedAway;
+      this.tail = undefined;
+    } else if (this.tail) this.tail = { did, name: face.name, key: keyOf(face), open: face.open, frame: face.frame };
+    this.picked = did;
+    this.go.fly?.(at.place.source, face.open, face.frame);
+    this.fill();
+  }
+  private goAlong(): void {
+    const at = this.in;
+    if (!at) return;
+    if (this.tail) {
+      this.tail = undefined;
+      this.alongSaid = '';
+      this.fill();
+      return;
+    }
+    const face = this.faceList(at).find((f) => f.did === this.picked);
+    if (!face) return;
+    this.tail = { did: face.did, name: face.name, key: keyOf(face), open: face.open, frame: face.frame };
+    this.alongSaid = goingAlong(face.name);
+    this.go.fly?.(at.place.source, face.open, face.frame);
+    this.fill();
+  }
+  private showWhere(): void {
+    const source = this.in?.place.source;
+    if (!source || !this.go.setWhere || !this.go.whereOn) return;
+    this.go.setWhere(source, !this.go.whereOn(source));
+    this.fill();
+  }
+  private ownMove(): void {
+    if (!this.tail) return;
+    this.alongSaid = stepAlong(this.tail, this.tail, true).said ?? movedAway;
+    this.tail = undefined;
+    this.fill();
+  }
+  /** SEAM(call-strip) When the person being followed changes place, go there. The same place is not flown to again. */
+  private follow(): void {
+    const at = this.in;
+    if (!at || !this.tail) return;
+    const person = this.faceList(at).find((f) => f.did === this.tail!.did);
+    const step = stepAlong(this.tail, person, false);
+    if (step.said) {
+      this.tail = undefined;
+      this.alongSaid = step.said;
+      return;
+    }
+    if (step.tail) this.tail = step.tail;
+    if (step.go) this.go.fly?.(at.place.source, step.go.open, step.go.frame);
+  }
+  private stripOf(at: In): Record<string, unknown> {
+    const faces = this.faceList(at);
+    if (this.picked && !faces.some((f) => f.did === this.picked)) this.picked = undefined;
+    return {
+      faces: faces.map((f) => ({ did: f.did, name: f.name, where: f.where, speaks: f.speaks, along: f.along })),
+      picked: Boolean(this.picked), following: Boolean(this.tail), alongSays: this.alongSaid,
+      where: this.go.whereOn?.(at.place.source) !== false,
+    };
+  }
   private fill(): void {
     const at = this.in;
     if (!at) return;
+    this.follow();
     void this.meet(at);
     this.agree(at);
     const { source, me } = at.place;
@@ -540,7 +648,7 @@ export class Calls {
       servers: Boolean(at.session) && at.how === 'mesh' && [...at.waits.values()].some((since) => Date.now() - since > NO_WAY),
       ...state,
       ...this.written(at, person), ...this.findings(at, person), ...wayWords(at.how, at.carries, Boolean(at.silent), at.wished),
-      place: at.place.name, size: this.size, relay: at.session && [...at.waits.values()].some((since) => Date.now() - since > NO_WAY) && this.go.relay() ? (at.session.relay ? 'Look at the relay' : 'Set up a relay') : '', broken: Boolean(at.session?.over() || at.dead || [...at.waits.values()].some((since) => Date.now() - since > NO_WAY) || (at.note && !this.joining)), by: at.how === 'relay' ? 'By this node, which everybody is at' : 'From person to person', present: present.map((d) => person(d).name),
+      place: at.place.name, size: this.size, ...this.stripOf(at), relay: at.session && [...at.waits.values()].some((since) => Date.now() - since > NO_WAY) && this.go.relay() ? (at.session.relay ? 'Look at the relay' : 'Set up a relay') : '', broken: Boolean(at.session?.over() || at.dead || [...at.waits.values()].some((since) => Date.now() - since > NO_WAY) || (at.note && !this.joining)), by: at.how === 'relay' ? 'By this node, which everybody is at' : 'From person to person', present: present.map((d) => person(d).name),
       note: at.session?.over() || (at.dead ? 'You do not hear or see each other: nothing comes through your node, its address for calls can not be reached from here. This space carries no signals, so there is no direct way either.' : '') || this.unreached(at, present, new Set(others.filter((o) => o.up).map((o) => o.who)), person) || at.note || state.note || (textOf(call ?? node(''), at.words.ended) ? 'Somebody ended this call. You are still connected.' : ''),
       // By the list alone somebody can be in it who is not.
       list: signals ? (sure ? '' : 'Who is here now is not known at the moment: this is the list of who came.') : 'This space carries no signals: somebody whose machine went off stays in this list.',

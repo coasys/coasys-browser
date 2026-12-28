@@ -144,13 +144,13 @@ export async function paintHost(opts) {
   let thing = opts.thing;
   let pageId = String(thing.fields?.page ?? 'dashboard');
   let closed = false;
-  const ask = (action) => JSON.stringify(actOn(call, JSON.parse(action), () => opts.onStop?.()));
+  const ask = (action) => JSON.stringify(actOn(call, JSON.parse(action), () => opts.onStop?.(), { url: opts.rpc.url }));
   eng.addPort('host', {
     open() {
       return null;
     },
     act(action) {
-      return JSON.stringify(actOn(call, JSON.parse(action), () => opts.onStop?.()));
+      return JSON.stringify(actOn(call, JSON.parse(action), () => opts.onStop?.(), { url: opts.rpc.url }));
     },
     changes() {
       return '[0,[]]';

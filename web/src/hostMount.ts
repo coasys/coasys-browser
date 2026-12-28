@@ -32,7 +32,7 @@ export async function mountHostViews(opts: {
   page: HTMLElement;
   trees: HostTreeText[];
   thing: HostThing;
-  rpc: { call(type: string, params?: Record<string, unknown>): Promise<unknown> };
+  rpc: { url?: string; call(type: string, params?: Record<string, unknown>): Promise<unknown> };
   view(page: string): string;
   onPage(page: string): void;
   onStop(): void;
@@ -49,7 +49,7 @@ export async function mountHostViews(opts: {
   let closed = false;
   addPort('host', {
     open: () => null,
-    act: (action: Tree) => actOn(call, action, () => opts.onStop()),
+    act: (action: Tree) => actOn(call, action, () => opts.onStop(), { url: opts.rpc.url }),
     changes: () => [0, []],
   });
   const calls = {

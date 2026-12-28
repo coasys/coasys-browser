@@ -207,7 +207,10 @@ await act('Trust somebody', did);
 ok('somebody trusted is in the list of the node', await until(async () => (await rpc(page, 'agent.getTrustedAgents')).includes(did)));
 await page.waitForTimeout(500);
 await unfold(page.locator('.frame.current .sheet details.thing', { hasText: did }).first());
-await act('Trust no longer', 'Trust no longer');
+// In which order the node names them is another each time: the button is that of the one it is about.
+await page.locator('.frame.current .sheet details.thing', { has: page.locator('summary', { hasText: did }) }).locator('[data-act="Trust no longer"]').click();
+ok('the question names whom it is about', (await page.locator('.frame.current .sheet .edit').innerText()).includes(did));
+await page.locator('.frame.current .sheet .edit button.danger').click();
 ok('and gone again when it is taken back', await until(async () => !(await rpc(page, 'agent.getTrustedAgents')).includes(did)));
 await node('|Endpoint');
 await until(() => page.locator('.frame.current .sheet details.thing', { hasText: 'Test endpoint' }).count());

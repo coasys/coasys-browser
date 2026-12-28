@@ -14,6 +14,7 @@ import { arrange, type Arrange, type Field, type Item, letDown, MODES, over, typ
 import { forest } from './forest';
 import { iconName, NEUTRAL } from './icon';
 import { BANDS, bandOf, chart, type Chart, WAY, type Way, wayOf, YES } from './map';
+import { lineFade, movePlace, placeTree, stepPlace } from './treeplace';
 import { tiedTo } from './shapes';
 import { boxOf, fit, type Fitted, free as freeSpot, type Side as LandSide, settle, type Shore, shoreOf, sideOf as landSide, type Spot as LandSpot, spotAt, type Stay, step as stepSpot } from './land';
 import type { Back, Label, Link } from './plane';
@@ -87,7 +88,7 @@ const ALONE = 12;
 /** The place with what is only there to be looked at. */
 export const EXAMPLES = 'examples|';
 /** What I said about a level, for me alone. `seen`: when I was there last. */
-interface Mine { /** How it stood when I was here, by the way it is arranged and the size of the window: nothing has another place when I come back. */ stood?: Record<string, Kept>; arrange?: Arrange; pins?: Record<string, Pin>; beside?: Record<string, boolean>; /** So many more portions of what hangs on a thing were asked for. */ portions?: Record<string, number>; /** A level that has more than fits, and stands as a tree of all of it. */ forest?: boolean; /** As a list or as a canvas, when I chose it. */ show?: 'list' | 'canvas'; /** The list was offered here once. */ offered?: boolean; only?: boolean; seen?: string; /** Of a space: it shows its things, and not a group for each kind. */ few?: boolean; /** Of the first level: where each place stands, and how windows of other sizes have them. */ spots?: Record<string, LandSpot>; fits?: Record<string, Record<string, Fitted>> }
+interface Mine { /** How it stood when I was here, by the way it is arranged and the size of the window: nothing has another place when I come back. */ stood?: Record<string, Kept>; arrange?: Arrange; pins?: Record<string, Pin>; beside?: Record<string, boolean>; /** So many more portions of what hangs on a thing were asked for. */ portions?: Record<string, number>; /** A level that has more than fits, and stands as a tree of all of it. */ forest?: boolean; /** As a list or as a canvas, when I chose it. */ show?: 'list' | 'canvas'; /** The list was offered here once. */ offered?: boolean; only?: boolean; seen?: string; /** Of a space: it shows its things, and not a group for each kind. */ few?: boolean; /** SEAM(map-m2) The map stands as a tree. */ tree?: boolean; /** Of the first level: where each place stands, and how windows of other sizes have them. */ spots?: Record<string, LandSpot>; fits?: Record<string, Record<string, Fitted>> }
 interface Kept { step: number; at: Record<string, Spot>; pins: Record<string, string> }
 /** For so many sizes of the window. */
 const SIZES_KEPT = 4;
@@ -1062,6 +1063,19 @@ export class Levels {
     this.links(level);
     return this.drawn.get(level)?.map;
   }
+  /** SEAM(map-m2): the map of a space, round or as a tree, as it was left. */
+  private lay = (source: string, by: Int32Array): Chart => (this.mine(source, '').tree ? placeTree : chart)(by, this.field);
+  asTree = (id: string): boolean => Boolean(this.mine(split(id).source, '').tree);
+  setTree(id: string, on: boolean, hold?: string): void {
+    if (this.asTree(id) === on) return;
+    const had = this.map(id);
+    this.keep(split(id).source, '', (m) => { if (on) m.tree = true; else delete m.tree; });
+    this.version++;
+    this.cache.clear();
+    movePlace(had, this.map(id), hold === undefined ? -1 : had?.at.get(hold) ?? -1, on);
+  }
+  stepLay = (m: Chart): boolean => stepPlace(m);
+  lineFade = (id: string): number => lineFade(this.asTree(id));
   /** Counts whenever something may be another than before. */
   private version = 0;
   private maps = new Map<string, { version: number; field: Field; from?: Drawing; map?: Drawing }>();
@@ -1162,7 +1176,7 @@ export class Levels {
         at.set(HEAP, here.length - 1);
       }
     }
-    const lay = chart(by, this.field);
+    const lay = this.lay(source, by); // SEAM(map-m2)
     const flows: Drawing['flows'] = [];
     const kinds = new Map<string, { tint: number; flow?: number; steps?: { from: string; to: string; needs: number }[]; words: Map<string, string> }>();
     const follows = new Set(rels.map((r) => `${r.kind}.${r.field}`));
@@ -1232,7 +1246,7 @@ export class Levels {
     const list = [top, ...mine.slice(1).sort((a, b) => a - b)];
     const no = new Map(list.map((i, k) => [i, k]));
     const by = Int32Array.from(list, (i) => (i === top ? -1 : no.get(all.by[i]!)!));
-    const lay = chart(by, this.field);
+    const lay = this.lay(split(id).source, by); // SEAM(map-m2)
     const things = list.map((i) => all.things[i]!);
     const sums = new Int32Array(list.length * BANDS.length);
     things.forEach((x, i) => sums[i * BANDS.length + x.band]!++);

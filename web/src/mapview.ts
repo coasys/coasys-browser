@@ -191,6 +191,9 @@ export class MapView {
     if (this.canvas.classList.contains('gone')) this.canvas.classList.remove('gone');
     this.level = it;
     const m = it.map;
+    // SEAM(map-m2): the round map and the tree trade places; a tree draws no line behind a card.
+    if (this.world.stepLay(m)) this.soon();
+    const fade = this.world.lineFade(it.path.at(-1)!);
     // Before anything is written: what is asked for after that makes the page work out all of it again.
     if (!this.plane.moving) this.covers = [...document.querySelectorAll('.rail, .map-legend, .dock, .west, .tray .kinds, .sift')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0);
     const n = m.things.length;
@@ -245,8 +248,8 @@ export class MapView {
     const sums = this.sumsOf(m);
     const rest = here && ke === 0;
     const chosen = this.plane.chosen === undefined ? undefined : m.at.get(this.plane.chosen);
-    this.lines(m, middle, whole * (1 - ke), c);
-    this.ties(m, rest ? [this.hover, chosen ?? -1] : [], c);
+    if (fade > 0.03) this.lines(m, middle, whole * (1 - ke) * fade, c); // SEAM(map-m2)
+    if (fade > 0.03) this.ties(m, rest ? [this.hover, chosen ?? -1] : [], c);
     if (middle) this.middle(m, middle, sums, whole * (1 - ke), c);
     // Points first, many of one colour at once; then the orbs over the lines that lead to them.
     const by = new Map<string, number[]>();
@@ -596,7 +599,8 @@ export class MapView {
     const B = BANDS.length;
     const flows = m.flows.map((_, f) => m.things.reduce((n, x) => n + (x.flow === f ? 1 : 0), 0));
     const some = m.flows.map((_, f) => f).filter((f) => flows[f]);
-    const now = JSON.stringify([m.name, m.guess, m.things.length, this.words_, m.tops.map((i) => Array.from(m.sums.subarray(i * B, (i + 1) * B))), m.loose]);
+    const tree = this.world.asTree(this.plane.current); // SEAM(map-m2)
+    const now = JSON.stringify([m.name, m.guess, m.things.length, this.words_, m.tops.map((i) => Array.from(m.sums.subarray(i * B, (i + 1) * B))), m.loose, tree]);
     if (now === this.legendOf) return;
     this.legendOf = now;
     // Where all are in one flow there is nothing to share: its own words say more.
@@ -638,6 +642,9 @@ export class MapView {
     }
     if (m.guess) rows.push(el('p', '', `Nothing here says what belongs to what. It stands by: ${m.guess}.`));
     if (m.loose) rows.push(el('p', '', `${m.loose} hang on nothing here`));
+    const place = el('div', 'own place'); // SEAM(map-m2)
+    for (const [word, on] of [['Round', false], ['Tree', true]] as [string, boolean][]) { const b = press(word, () => this.world.setTree(this.plane.current, on, this.plane.chosen)); if (on === tree) b.classList.add('on'); b.setAttribute('aria-pressed', String(on === tree)); place.append(b); }
+    rows.unshift(place);
     this.key_.replaceChildren(...rows);
   }
 

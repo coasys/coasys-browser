@@ -428,6 +428,7 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 .inspector .to { color: var(--dim); }
 .inspector .to .icon { display: inline-flex; vertical-align: -2px; margin: 0 4px 0 2px; }
 .inspector .link { display: inline; padding: 0; border: 0; background: none; color: var(--we-role-text); font-weight: 600; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.inspector .by img { width: 20px; height: 20px; margin: 0 5px 0 2px; border-radius: 50%; object-fit: cover; vertical-align: -5px; }
 .inspector .link:hover { text-decoration: underline; }
 .inspector .picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .inspector .picks button { min-height: 30px; padding: 0 13px; border-radius: 15px; border: 1px solid var(--line); background: var(--surface); color: var(--we-role-text); font-weight: 600; font-size: 12.5px; cursor: pointer; }

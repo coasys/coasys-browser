@@ -539,7 +539,7 @@ html:not([data-home]) .ad4m > .open { display: none; }
 .ad4m .ways button[name='write'] { background: var(--we-role-accent); color: var(--we-role-on-accent); border-color: transparent; }
 .ad4m .ways span { font-size: 13px; font-weight: 500; }
 .ad4m .end { display: flex; justify-content: flex-end; gap: 8px; }
-.ad4m[data-busy] form button:not([name='stop'], [name='shut']) { pointer-events: none; opacity: 0.6; }
+.ad4m[data-busy] form button:not([name='stop'], [name='shut'], [name='leave']) { pointer-events: none; opacity: 0.6; }
 
 /* ---- the node: a page, and not a circle ---- */
 .sheet { height: 100%; overflow: auto; padding: 22px clamp(14px, 4vw, 56px) 60px; }

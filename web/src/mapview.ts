@@ -99,7 +99,7 @@ export class MapView {
     this.near.tabIndex = 0;
     this.tip.hidden = this.near.hidden = true;
     // SEAM(map-m4)
-    this.people = new MapWho(host, plane, world, (address) => this.spot(address));
+    this.people = new MapWho(host, plane, world, (address) => this.spot(address), () => this.tilt.around());
     new ResizeObserver(() => { this.size(); this.draw(); }).observe(host);
     this.size();
     plane.listeners.camera.add(() => this.draw());

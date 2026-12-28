@@ -415,6 +415,7 @@ const wrong = el('div', 'wrong');
 wrong.setAttribute('role', 'status');
 document.body.append(preview.el, wrong);
 sheets.ask = (ask, box, over) => hands.askIn(ask, box, over);
+sheets.mode = { chosen: () => look.chosen, choose: (id) => look.choose(id as 'glow-dark' | 'glow-light' | 'system') };
 world.live = (id) => { const at = world.at(id); return Boolean(at && called.at(at)?.live); };
 const keepWants = (): void => (localStorage.setItem('dock', [...asked].join()), beside(), tell());
 /** One of them is opened; nothing shuts all of them. On a phone there is room for one. */
@@ -455,19 +456,19 @@ const urgent = el('div', 'urgent');
 urgent.setAttribute('role', 'status');
 urgent.hidden = true;
 sayings.append(urgent);
-/** The page of one thing of the node. */
+/** The page of one thing of the node: its own, or the area that holds it. */
 async function toThing(name: string): Promise<void> {
   if (plane.current !== world.node) await plane.go([world.root, world.node]);
   // Its page is drawn a moment after one is there.
   for (let i = 0; i < 40 && !document.querySelector('.frame.current .sheet nav button[data-go]'); i++) await new Promise((r) => setTimeout(r, 50));
-  const row = () => document.querySelector<HTMLButtonElement>(`.frame.current .sheet nav button[data-go$="|${name}"]`);
+  const row = () => document.querySelector<HTMLButtonElement>(`.frame.current .sheet nav button[data-go$="|${name}"], .frame.current .sheet nav button[data-holds~="${name}"]`);
   // On a page of its own in the list the others are one step back.
   if (!row()) document.querySelector<HTMLButtonElement>('.frame.current .sheet nav button')?.click();
   row()?.click();
 }
 const attend = (): void => {
   const [w] = shown === world && !guide?.open ? world.waits() : [];
-  urgent.hidden = !w || Boolean(document.querySelector(`.frame.current .sheet nav button[data-go$="|${w.name}"][aria-current]`));
+  urgent.hidden = !w || Boolean(document.querySelector(`.frame.current .sheet nav button[data-go$="|${w.name}"][aria-current], .frame.current .sheet nav button[data-holds~="${w.name}"][aria-current]`));
   if (!w || urgent.dataset.for === w.name) return;
   urgent.dataset.for = w.name;
   const go = el('button', '', 'Look');

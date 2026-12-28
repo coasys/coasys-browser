@@ -192,7 +192,8 @@ is told from silence by We's code, in the page.
 
 ### What is found in it
 
-`ad4m/found.ts`: AD4M's auto-processor, with the names and the query of We, so there is one of it for a call. One node reads, and all see
+`ad4m/found.ts`: AD4M's auto-processor, with the names and the query of We, so there is one of it for a call. A space with shapes of its own
+can have it too, when one says that it is a call and one that it is a message (`talkForm` in `ad4m/we.ts`): the beginning "Working group" does. One node reads, and all see
 it. The kinds it looks for are those whose shape has a sentence that says when one is meant; `Relationship` is left out, for it can not be drawn here.
 What it makes is a record with a mark over it: "Keep" takes the mark away, "Skip" the record. "Keep all" is for new things only; a change to
 something that was there before is looked at one by one, because a small model suggests wrong ones. AD4M has no rule for each kind that keeps by itself.

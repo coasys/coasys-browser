@@ -4,7 +4,7 @@
  * are a call and a message, as the browser's interfaces ask for: here it is said for them. Nothing is written into the
  * space for it, and what is written into a call is what We writes, so that both read the same.
  */
-import type { Shape } from '../shapes';
+import { isMany, isReference, type Shape } from '../shapes';
 import type { Tree } from '../tree';
 
 const TALK = 'https://coasys.org/sdna/talk#';
@@ -28,3 +28,19 @@ export const callOf = (group: string): Tree => n('ACTION', null, n('NAME', 'call
 export const callValues = (values: Record<string, unknown>): Record<string, unknown> => ({ ...values, kind: 'call', mode: 'feed' });
 /** The sound of a call goes by this name in We, so that its people and ours meet. */
 export const roomOf = (kind: string | undefined, id: string): string => (kind === COLLECTION ? `call:${id}` : id);
+
+const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
+/** What a call and a line of it are in a space, as far as somebody who reads the lines has to know. `held`: the call lists its lines; otherwise a line names its call. */
+export interface TalkForm { we: boolean; call: string; line: string; type: [string, string]; text: { name: string; path: string }; to: { name: string; path: string; held: boolean }; source?: string }
+/** We's own, or what the shapes of a space say of themselves by the interfaces of talk. Nothing where one of the two is missing. */
+export function talkForm(shapes: Shape[]): TalkForm | undefined {
+  if (shapes.some((s) => s.cls === COLLECTION) && shapes.some((s) => s.cls === LINE)) return { we: true, call: COLLECTION, line: LINE, type: [RDF, LINE], text: { name: 'text', path: 'we://text' }, to: { name: 'children', path: 'ad4m://has_child', held: true }, source: 'we://text_source' };
+  const call = shapes.find((s) => s.parents.includes(`${TALK}CallShape`));
+  for (const s of call ? shapes.filter((x) => x.parents.includes(`${TALK}MessageShape`)) : []) {
+    const type = s.properties.find((p) => p.has_value !== undefined);
+    const text = s.properties.find((p) => (p.anchor ?? p.path) === `${TALK}Message.text`);
+    const to = s.properties.find((p) => p.name && isReference(p) && !isMany(p) && ((!p.target_class_name && !p.class) || p.target_class_name === call!.name || p.class === call!.cls));
+    if (type && text?.name && to) return { we: false, call: call!.cls, line: s.cls, type: [type.path, type.has_value!], text: { name: text.name, path: text.path }, to: { name: to.name!, path: to.path, held: false } };
+  }
+  return undefined;
+}

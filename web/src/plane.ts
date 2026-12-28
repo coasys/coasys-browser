@@ -366,12 +366,13 @@ export class Plane {
     return this.opts.left?.(id) ?? 0;
   }
   /** Both sides, as one thing that can change. */
-  private sides = (): string => `${this.left()} ${this.side()}`;
+  private sides = (): string => { const e = this.opts.edges(); return `${this.left()} ${this.side()} ${e.left} ${e.top}`; };
   /** The window, or what stands beside the plane, is another. A level is worked out again in the room it has now. */
   private measure(): void {
     const box = this.host.getBoundingClientRect();
     if (!box.width || !box.height) return;
     const side = this.side() + this.left();
+    const e = this.opts.edges();
     // The observer calls once at the start too: nothing changed then, and a flight must not end by it.
     if (box.width === this.vw && box.height === this.vh && this.sides() === this.aside) return;
     this.vw = box.width;
@@ -380,7 +381,6 @@ export class Plane {
     // Even sizes, so a template at rest sits on whole pixels.
     this.w = Math.floor((this.vw - side) / 2) * 2;
     this.h = Math.floor((this.vh - this.nav) / 2) * 2;
-    const e = this.opts.edges();
     const field = fieldOf(Math.max(200, this.vw - side - e.left - e.right), Math.max(200, this.vh - this.nav - e.top - e.bottom));
     // The circle around that part is the level: so a level at rest is as big as it is drawn, and a pixel is a pixel.
     this.d = field.px;
@@ -397,7 +397,7 @@ export class Plane {
     this.write();
     this.plan();
   }
-  private aside = '0 0';
+  private aside = '';
 
   /** The camera that shows a frame at rest. */
   private fit(path: string[]): { x: number; y: number; k: number } {

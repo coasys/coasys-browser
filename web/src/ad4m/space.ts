@@ -22,7 +22,7 @@ import { fileOf, type Json, MARK, MARK_FIELD, MARK_SHAPE, marksOf, NOTE, noteOf,
 import { sameName } from './people';
 import { Around } from './around';
 import { CHILD, Found, HEARD, RECOGNISED } from './found';
-import { callOf, callValues, COLLECTION, LINE } from './we';
+import { callOf, callValues, COLLECTION, LINE, type TalkForm, talkForm } from './we';
 import { EVERY, Glimpse, Presence } from './presence';
 import { clip, titleOf } from '../names';
 import { BOOKS, connectsOf, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
@@ -913,18 +913,33 @@ export class Ad4mSpace implements PageSource {
   // ---- what a model finds in a call ----
 
   private found?: Found;
-  /** Where We's shapes are, calls can be read by a model. */
+  private form?: TalkForm;
+  /** Where it is known what a call is and what a line of it, calls can be read by a model. */
   private get finds(): boolean {
     if (this.found) return true;
-    const group = this.canWrite && [...this.groups!.values()].find((g) => g.shape.cls === COLLECTION);
-    const text = group && [...this.groups!.values()].find((g) => g.shape.cls === LINE);
-    if (!group || !text) return false;
+    if (!this.canWrite || !this.form) return false;
     const { uuid } = this.handle;
     this.found = new Found({
       me: this.reader.me, finder: this.writer!.finder(uuid, (step) => this.found!.step(step)), links: (q) => this.reader.links(uuid, q),
-      lines: async (call) => (await this.reader.query(uuid, LINE, { parent: { id: call, predicate: CHILD }, order: [['timestamp', 'ASC']], limit: WHOLE })).rows.filter((r) => HEARD.includes(String(r.source))).map((r) => ({ id: r.id, by: String(r.author ?? ''), text: String(r.text ?? ''), at: String(r.createdAt ?? '') })),
+      form: () => this.form!,
+      lines: async (call) => {
+        const f = this.form!;
+        const at = f.to.held ? { parent: { id: call, predicate: f.to.path } } : { where: { [f.to.name]: call } };
+        const { rows } = await this.reader.query(uuid, f.line, { ...at, order: [['timestamp', 'ASC']], limit: WHOLE });
+        return rows.filter((r) => !f.source || HEARD.includes(String(r.source))).map((r) => ({ id: r.id, by: String(r.author ?? ''), text: String(r[f.text.name] ?? ''), at: String(r.createdAt ?? '') }));
+      },
       others: async (call) => (await Promise.all(this.sought(call).map((cls) => this.reader.query(uuid, cls, { order: [['timestamp', 'DESC']], limit: 200 })))).flatMap(({ rows }) => rows.map((r) => ({ id: r.id, title: String(r.title ?? r.name ?? '') }))),
-      recognise: (call, base) => this.writer!.write(uuid, [{ op: 'update', class: COLLECTION, id: call, add: { recognised: [base] } }]),
+      keysOnly: async (ids) => {
+        const of = await this.reader.classesOf(uuid, ids);
+        const out: string[] = [];
+        for (const id of ids) {
+          const shape = [...this.groups!.values()].map((g) => g.shape).find((s) => of[id]?.includes(s.name) || of[id]?.includes(s.cls));
+          const name = shape && titleOf(this.toTree(this.groups!.get(this.nameOf(shape))!, (await this.reader.query(uuid, shape.cls, { where: { id: [id] } })).rows[0] ?? { id }));
+          if (name && isDid(name)) out.push(id);
+        }
+        return out;
+      },
+      recognise: (call, base) => !this.form!.we ? Promise.resolve() : this.writer!.write(uuid, [{ op: 'update', class: COLLECTION, id: call, add: { recognised: [base] } }]),
       changed: (call) => {
         if (call !== undefined) this.log.push({ address: FOUND + call }, { address: call });
         else for (const id of [...this.found!.marks.keys()]) this.log.push({ address: id });
@@ -946,13 +961,13 @@ export class Ad4mSpace implements PageSource {
       return p?.name && text(value) !== String(now ?? '') ? [n('CHANGE', null, n('NAME', p.name), n('TO', text(value)))] : [];
     }) : [];
     return [...(mark ? [n('SUGGESTED', mark.kind, ...changes)] : []), ...(said ? [n('SAID', said.n, n('BY', said.by))] : []),
-      ...(shape?.cls === COLLECTION && part(record, 'kind')?.[1] === 'call' ? [ref('FOUND', FOUND + id)] : [])];
+      ...(shape && shape.cls === this.form?.call && (!this.form.we || part(record, 'kind')?.[1] === 'call') ? [ref('FOUND', FOUND + id)] : [])];
   }
   /** The kinds a call is read for: those whose shape says in a sentence when one is meant. Lines between things are not drawn from here yet. */
   private sought = (call: string): string[] => {
     const set = String(part(this.records.get(call)?.tree ?? n(''), 'extractionTargets')?.[1] ?? '');
     const names = ((): string[] | undefined => { try { const v = JSON.parse(set) as unknown; return Array.isArray(v) ? v.map(String) : undefined; } catch { return undefined; } })();
-    return [...this.groups!.values()].map((g) => g.shape).filter((s) => s.hint && !s.cls.startsWith('ad4m://') && s.cls !== 'we://Relationship' && (!names || names.includes(s.name))).map((s) => s.cls);
+    return [...this.groups!.values()].map((g) => g.shape).filter((s) => s.hint && !s.cls.startsWith('ad4m://') && !s.connects && ![this.form?.call, this.form?.line].includes(s.cls) && s.cls !== 'we://Relationship' && (!names || names.includes(s.name))).map((s) => s.cls);
   };
   private canFind(call: string): Tree {
     const { on, open } = this.found!.at(call);
@@ -974,7 +989,8 @@ export class Ad4mSpace implements PageSource {
     const classes = this.sought(call);
     if (on && !classes.length) throw { code: 422, message: 'Nothing in this space says what is to be found: no kind has a sentence for it' };
     const parent = on ? await this.root().catch(() => undefined) : undefined;
-    await this.found!.flip(call, on, parent ?? call, classes);
+    await this.found!.flip(call, on, this.form!.we ? (parent ?? call) : undefined, classes);
+    if (!this.form!.we) return undefined;
     // We's program asks the call itself whether it is to be read, and follows that.
     return this.writer!.write(this.handle.uuid, [{ op: 'update', class: COLLECTION, id: call, set: { autoExtract: on } }]);
   }
@@ -1167,9 +1183,13 @@ export class Ad4mSpace implements PageSource {
       // A flow names the classes it is for; here a kind has its name in this space.
       this.flows = flows.map((f) => ({ ...f, of: f.of.map((c) => named.find(([, s]) => s.cls === c || s.name === c)?.[0] ?? c) }));
       this.canvas = placeShape(shapes);
+      this.form = talkForm(shapes);
       void this.empty(!shapes.some((s) => !s.cls.startsWith('ad4m://'))).then(() => this.tell());
       const books = this.books();
+      // How it can carry a call does not go by its kinds: what was known stays until it is asked again, or a call pressed meanwhile would be refused.
+      const carries = this.offers?.carries ?? [];
       this.offers = new Offers(new Map(named.filter(([name]) => !books.includes(name))), this.flows);
+      this.offers.carries = carries;
       this.places.clear();
       if (this.flows.length) this.readRuns();
       this.shapesRead = read;

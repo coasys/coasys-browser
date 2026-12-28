@@ -148,6 +148,10 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .frame[data-size='name'] > .cap { padding: 3px 6px; justify-content: center; text-align: center; }
 .frame[data-size='name'] > .cap > :not(.t), .frame[data-size='name'] > :is(.face, .turn) { display: none; }
 .frame[data-size='name'] > .cap .t { font-size: calc(11px / var(--nearer, 1)); line-height: 1.15; margin: 0; }
+/* What is that small has a small handle too, and no number beside it. */
+.frame:is([data-size='tiny'], [data-size='name']) > .kids { width: 20px; height: 20px; left: calc(var(--d) / 2 - 11px); top: calc(var(--d) * var(--r, 0.5) / -2 - 9px); }
+.frame:is([data-size='tiny'], [data-size='name']) > .kids svg { width: 15px; height: 15px; padding: 2px; border-width: 1px; }
+.frame:is([data-size='tiny'], [data-size='name']) > .kids[data-n]::after { display: none; }
 .frame[data-size='tiny'] > .cap { padding: 0; align-items: center; justify-content: center; }
 .frame[data-size='tiny'] > .cap > :not(.k), .frame[data-size='tiny'] > .cap .k em, .frame[data-size='tiny'] > :is(.face, .turn) { display: none; }
 .frame[data-size='bare'][data-tone] > .cap .m { display: flex; }
@@ -169,6 +173,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .kids:hover svg { background: var(--we-role-surface-raised); }
 .fold { position: absolute; left: calc(var(--d) / 2 - 20px); top: calc(var(--d) * var(--r, 0.5) / 2 - 12px); min-width: 28px; height: 24px; padding: 0 7px; border-radius: 13px; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--surface); border: 1.5px dashed var(--h); }
 
+/* Where the next one stands close below, its handle is at the corner. */
+.fold.mid { left: calc(var(--d) * 0.14); height: 20px; top: calc(var(--d) * var(--r, 0.5) / 2 - 11px); }
 .kids[data-n]:not([data-n=''])::after { content: attr(data-n); position: absolute; left: 30px; top: 9px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--surface); border: 1px solid var(--line); color: var(--we-role-text); }
 .opening { display: inline-flex; align-items: center; gap: 2px; padding: 0 3px 0 11px; border-radius: 15px; background: var(--surface); border: 1px solid var(--line); font-size: 12.5px; color: var(--dim); }
 .opening button { min-height: 28px; padding: 0 10px; border: 0; }

@@ -88,6 +88,12 @@ export interface World {
   elbows?(id: string): boolean;
   /** Those that stand in rows under what was opened: one rail goes down beside them, and to each. */
   under?(id: string): Set<string>;
+  /** Lines that have a way of their own, by the child they go to, corner by corner. */
+  ways?(id: string): Map<string, [number, number, number?][]> | undefined;
+  /** What hangs on a child stands at its right, and not below it. */
+  rightward?(id: string): boolean;
+  /** The next of what hangs on a child, where not all of it is there. */
+  next?(level: string, id: string): boolean;
   /** What belongs to a child goes beside it, or into it. */
   toggle?(level: string, id: string): void;
   /** What hangs on a child, and goes where it goes. */
@@ -199,6 +205,21 @@ const HUGE = 8;
 const ASIDE_MS = 240;
 /** So wide the card of a thing is when one is in it. */
 const LARGE = 620;
+/** A line along corners, each a bit round. */
+function corners(way: [number, number, number?][], round: number): string {
+  const p = (n: number) => n.toFixed(4);
+  const pts = way.filter((q, i) => !i || Math.hypot(q[0] - way[i - 1]![0], q[1] - way[i - 1]![1]) > 1e-6);
+  let d = `M${p(pts[0]![0])} ${p(pts[0]![1])}`;
+  for (let i = 1; i < pts.length; i++) {
+    const [a, b, c] = [pts[i - 1]!, pts[i]!, pts[i + 1]];
+    const [la, lc] = [Math.hypot(b[0] - a[0], b[1] - a[1]), c ? Math.hypot(c[0] - b[0], c[1] - b[1]) : 0];
+    const r = c ? Math.min(round, la / 2, lc / 2) : 0;
+    d += `L${p(b[0] - ((b[0] - a[0]) / la) * r)} ${p(b[1] - ((b[1] - a[1]) / la) * r)}`;
+    if (c && r) d += `Q${p(b[0])} ${p(b[1])} ${p(b[0] + ((c[0] - b[0]) / lc) * r)} ${p(b[1] + ((c[1] - b[1]) / lc) * r)}`;
+  }
+  return d;
+}
+
 /** A change of places is one movement of 460 ms. */
 const SETTLED = 500;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -594,7 +615,7 @@ export class Plane {
   private nearer = 1;
   private fits(f: Frame): void {
     const [w, high] = [this.d * f.size * this.nearer, (f.high0 ?? 0) * this.nearer];
-    const room = !(f.path.length === this.path.length + 1 || f.el.classList.contains('sib')) || f.form !== 'card' ? '' : w < WORDS_FROM ? (this.rest < 1 && w >= 64 && high >= 32 ? 'name' : 'tiny') : high >= 96 ? '' : high >= 66 ? 'low' : 'bare';
+    const room = !(f.path.length === this.path.length + 1 || f.el.classList.contains('sib')) || f.form !== 'card' ? '' : w < WORDS_FROM ? ((this.rest < 1 || this.world.ways?.(this.current)) && w >= 64 && high >= 32 ? 'name' : 'tiny') : high >= 96 ? '' : high >= 66 ? 'low' : 'bare';
     if ((f.el.dataset.size ?? '') === room) return;
     if (room) f.el.dataset.size = room;
     else delete f.el.dataset.size;
@@ -752,10 +773,13 @@ export class Plane {
     if (!fold) {
       fold = document.createElement('span');
       fold.className = 'fold';
+      fold.onpointerdown = (e) => e.stopPropagation();
+      fold.onclick = (e) => { e.stopPropagation(); this.ease(() => { this.world.next?.(this.current, f.id); }); };
       f.el.append(fold);
     }
+    fold.classList.toggle('mid', Boolean(this.world.rightward?.(this.current)));
     fold.textContent = `+${more}`;
-    fold.title = `${more} more have no room here. Go in to see them.`;
+    fold.title = this.world.ways?.(this.current) ? `${more} more: show the next ones` : `${more} more have no room here. Go in to see them.`;
   }
   swing(id: string): void {
     this.ease(() => this.world.toggle?.(this.current, id));
@@ -852,9 +876,12 @@ export class Plane {
     const p = (n: number) => n.toFixed(4);
     const elbows = this.world.elbows?.(this.current);
     const under = this.world.under?.(this.current);
+    const ways = this.world.ways?.(this.current);
     for (const [a, b] of lines) {
       const [from, to] = [at.get(a), at.get(b)];
       if (!from || !to) continue;
+      const way = held?.own.has(a) || held?.own.has(b) ? undefined : ways?.get(b);
+      if (way) { by.set(a, `${by.get(a) ?? ''}${corners(way, 7 / this.d)}`); continue; }
       if (under?.has(b) && to.y - (to.d * (to.r ?? 1)) / 2 > from.y + (from.d * (from.r ?? 1)) / 2) {
         // One rail down the left edge of the branch, along each row, and into every card.
         const q = (to.scale ?? 1) / this.d;

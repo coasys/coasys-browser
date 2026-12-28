@@ -43,7 +43,7 @@ import { Look } from './theme';
 import { Ties } from './ties';
 import { part, textOf, type Tree } from './tree';
 import { Plane, type World } from './plane';
-import { lists, MACHINES, sheets } from './mount';
+import { coverWindow, lists, MACHINES, sheets } from './mount';
 import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
@@ -59,7 +59,7 @@ import { Guide } from './guide';
 import { BEGINNINGS } from './scenario';
 import { dnaOf, makeSpace, READY } from './ad4m/dna';
 import type { Rpc } from './node/rpc';
-import { file } from './trees';
+import { file, names } from './trees';
 import { Sheet } from './sheet';
 import { Side } from './side';
 import { Tray } from './tray';
@@ -429,6 +429,17 @@ const wrong = el('div', 'wrong');
 wrong.setAttribute('role', 'status');
 document.body.append(preview.el, wrong);
 sheets.ask = (ask, box, over) => hands.askIn(ask, box, over);
+// The boxes it draws are the browser's own questions: they keep the person's theme also when a space themes the window.
+hands.chrome = (box) => look.scope(box);
+// Chosen elsewhere, under the round sign or in another window: an open Appearance says so too.
+look.heard.add(() => pokeAll(MACHINES[0]));
+sheets.mode = { chosen: () => look.chosen, choose: (id) => look.choose(id) };
+sheets.themes = {
+  list: [{ id: 'system', label: 'As the system' }, ...names('themes').map((t) => ({ id: t.replace(/^themes\//, ''), label: /^\s*NAME "([^"]+)"/m.exec(file(t))?.[1] ?? t.replace(/^themes\//, '') }))],
+  chosen: () => look.chosen,
+  choose: (id) => look.choose(id),
+};
+sheets.door = () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click();
 world.live = (id) => { const at = world.at(id); return Boolean(at && called.at(at)?.live); };
 const keepWants = (): void => (localStorage.setItem('dock', [...asked].join()), beside(), tell());
 /** One of them is opened; nothing shuts all of them. On a phone there is room for one. */
@@ -469,19 +480,19 @@ const urgent = el('div', 'urgent');
 urgent.setAttribute('role', 'status');
 urgent.hidden = true;
 sayings.append(urgent);
-/** The page of one thing of the node. */
+/** The page of one thing of the node: its own, or the area that holds it. */
 async function toThing(name: string): Promise<void> {
   if (plane.current !== world.node) await plane.go([world.root, world.node]);
   // Its page is drawn a moment after one is there.
   for (let i = 0; i < 40 && !document.querySelector('.frame.current .sheet nav button[data-go]'); i++) await new Promise((r) => setTimeout(r, 50));
-  const row = () => document.querySelector<HTMLButtonElement>(`.frame.current .sheet nav button[data-go$="|${name}"]`);
+  const row = () => document.querySelector<HTMLButtonElement>(`.frame.current .sheet nav button[data-go$="|${name}"], .frame.current .sheet nav button[data-holds~="${name}"]`);
   // On a page of its own in the list the others are one step back.
   if (!row()) document.querySelector<HTMLButtonElement>('.frame.current .sheet nav button')?.click();
   row()?.click();
 }
 const attend = (): void => {
   const [w] = shown === world && !guide?.open ? world.waits() : [];
-  urgent.hidden = !w || Boolean(document.querySelector(`.frame.current .sheet nav button[data-go$="|${w.name}"][aria-current]`));
+  urgent.hidden = !w || Boolean(document.querySelector(`.frame.current .sheet nav button[data-go$="|${w.name}"][aria-current], .frame.current .sheet nav button[data-holds~="${w.name}"][aria-current]`));
   if (!w || urgent.dataset.for === w.name) return;
   urgent.dataset.for = w.name;
   const go = el('button', '', 'Look');
@@ -707,6 +718,7 @@ const showPerson = async (did: string): Promise<void> => {
 let lastMotion = '';
 function tell(): void {
   const id = plane.current;
+  if (shown === world) coverWindow(world, (t) => world.theme(t), plane.currentPath);
   const c = plane.counts();
   bar.session.provide('zoom', {
     path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()), orb: shown === world && world.isSpace(level), picture: shown === world ? (world.label(level).picture ?? '') : '', hash: shown.label(level).face ?? level })),
@@ -806,6 +818,8 @@ if (shown === world)
       world.beginnings = line ? begin(line) : [];
       const before = world.links(world.root).length;
       carrier = spaces;
+      // A session the door can sign out of: not the node this page carries (the door hides Disconnect there).
+      sheets.leave = spaces && !host ? () => document.querySelector<HTMLButtonElement>('.ad4m button[name=leave]')?.click() : undefined;
       world.connect(spaces?.sources(), beside, origin);
       others.arrived();
       // The level one is in goes with the space it is of. At the start all circles are to be seen.
@@ -840,4 +854,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, map, outline, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });
+if (CHECKS) Object.assign(window, { browser: { look, map, outline, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });

@@ -347,7 +347,8 @@ export class Tools {
     this.look();
     if (how !== 'esc') return;
     this.armed = false;
-    this.toMap();
+    // The keys go on from the map. Where there are none, nothing is marked as theirs.
+    if (!this.host.phone()) this.toMap();
     // What was written last is the chosen one, also when it takes a moment to arrive. Unless something else was done by then.
     let other = false;
     const note = () => { other = true; };

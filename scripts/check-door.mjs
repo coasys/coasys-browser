@@ -73,6 +73,7 @@ ok('and ends the session at the executor', await poll(() => dead(readToken)));
 await p.page.evaluate(() => document.querySelector('.ad4m dialog').open || document.querySelector('.ad4m .open').click());
 await p.page.locator('.ad4m button[name=write]').click();
 ok('to write too: connected', await inside(), await p.page.locator('.ad4m output').textContent());
+ok('no name in it that the sign-in page refuses: it takes none with a space', asked.every((a) => a.capabilities.every((c) => [c.with.domain, ...c.with.pointers, ...c.can].every((t) => /^[\w.:/*-]{1,200}$/.test(t)))), asked.at(-1).capabilities);
 ok('it asked for writing, and for what sharing a space needs', /perspective:READ\+SUBSCRIBE\+CREATE\+UPDATE\+DELETE neighbourhood:READ\+CREATE\+UPDATE language:READ\+CREATE runtime\.known_link_languages:READ/.test(cans(asked.at(-1))), cans(asked.at(-1)));
 ok('the page signed for is this one', asked.at(-1).origin === base && asked.at(-1).app.appId === 'coasys-browser');
 await p.settle();

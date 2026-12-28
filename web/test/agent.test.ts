@@ -76,7 +76,7 @@ test('a session may read one space, and nothing else', async () => {
   await mine.start('u', 'plants');
   assert.deepEqual(sent.at(-1)![1].capabilities, rightsFor('u'));
   assert.match(((await mine.ready()) as { why: string }).why, /has none yet/);
-  assert.match(((await agents({ holds: [] }).ready()) as { why: string }).why, /connect again and allow it/);
+  assert.match(((await agents({ holds: [] }).ready()) as { why: string }).why, /sign-in page does not take that right/);
 });
 
 test('what the node keeps as a message, as a turn', () => {

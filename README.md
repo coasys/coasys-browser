@@ -95,6 +95,8 @@ local executor, idle priority, 27 Dec 2026):
 again. The page people sign in on is `dev.coasys.id` while coasys.id is not up; `VITE_CONNECT` sets
 another one when the page is built. It has to allow the address this page is served from. For a node without an identity: `#ad4m=http://127.0.0.1:12000&token=…` after the address. It is taken out of the address
 bar at once, and the page asks before it connects: whoever made the link chose the node.
+The AI of the node is not asked for there (`web/src/node/byConnect.ts`): that page refuses a right whose name has a space.
+`VITE_CONNECT_AI=yes` asks for it, once the page takes it.
 
 A source is called `<executor>/<uuid>`, and the executor itself `<executor>/node`, where the executor is its address: `127.0.0.1:12000`.
 These are names for this page. What is kept or sent to others has to go by the `ADDRESS` of the space.

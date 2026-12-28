@@ -9,6 +9,7 @@
  * machine. In the build of the checks it does not ask, and keeps them for the tab. Otherwise nothing is kept:
  * after a reload one connects again.
  */
+import { AI_BY_CONNECT, NO_AI } from '../node/byConnect';
 import { Ad4mConnect, PopupSigner, type SignInRequest } from '@coasys/connect';
 
 import { addPort, dropPort, pokeAll } from '../engine';
@@ -44,7 +45,7 @@ const ASK = {
   read: [may('agent', ['READ']), may('expression', ['READ']), may('perspective', ['READ', 'SUBSCRIBE'])],
   write: [may('agent', ['READ']), may('expression', ['READ', 'CREATE']), may('perspective', ['READ', 'SUBSCRIBE', 'CREATE', 'UPDATE', 'DELETE']), may('neighbourhood', ['READ', 'CREATE', 'UPDATE']),
     // To share a space the node makes a link language for it, from a template it knows.
-    may('language', ['READ', 'CREATE']), may('runtime.known_link_languages', ['READ']), may('artificial intelligence', ['READ', 'CREATE', 'PROMPT', 'TRANSCRIBE'])],
+    may('language', ['READ', 'CREATE']), may('runtime.known_link_languages', ['READ']), ...(AI_BY_CONNECT ? [may('artificial intelligence', ['READ', 'CREATE', 'PROMPT', 'TRANSCRIBE'])] : [])],
 };
 type Kind = keyof typeof ASK;
 
@@ -81,7 +82,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       <form method="dialog">
         <h2>Your spaces</h2>
         <p>Sign in with Coasys Connect. A window opens where you choose your device and see what this browser asks for.</p>
-        <p class="asks">“Connect” also asks for the AI and the files of your node: with the AI the tab Agent can answer you, and a call can be written down. A file keeps the text of a view you put into a space. The agent itself only gets to read the space you ask it in.</p>
+        <p class="asks">${AI_BY_CONNECT ? '“Connect” also asks for the AI and the files of your node: with the AI the tab Agent can answer you, and a call can be written down. A file keeps the text of a view you put into a space. The agent itself only gets to read the space you ask it in.' : `“Connect” also asks for the files of your node: one keeps the text of a view you put into a space. ${NO_AI}`}</p>
         <p class="near" hidden>It is about the node on this computer, <b></b>. Choose that address in the window. Your browser may ask if the page may reach programs on this computer: allow it.</p>
         <div class="ways">
           <button type="button" name="write"><b>Connect</b><span>See your spaces, write and talk in them</span></button>

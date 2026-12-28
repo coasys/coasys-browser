@@ -3,6 +3,7 @@
  * With the right to write there the executor would let it change records, and the links shapes are made of, and ask nobody
  * (tried on 0.13.1-staging.31): so it has none, and what it wants to change goes through the page as a proposal.
  */
+import { AI_BY_CONNECT, NO_AI } from './byConnect';
 import type { Agents, Talk, Turn } from '../agent/port';
 import type { Caller, Method, Verdict } from './caller';
 import { may } from './caller';
@@ -38,7 +39,7 @@ export function sessions(rpc: Rpc, caller: Caller, methods: Record<string, Metho
     async ready() {
       for (const name of [AI.create, AI.messages]) {
         const v = can(name);
-        if (!v.open) return v.kind === 'not-allowed' ? { open: false, rights: true, why: 'When you connected, this page was not allowed to use the AI of your node: connect again and allow it.' } : { open: false, why: v.what };
+        if (!v.open) return v.kind === 'not-allowed' && !AI_BY_CONNECT ? { open: false, why: NO_AI } : v.kind === 'not-allowed' ? { open: false, rights: true, why: 'When you connected, this page was not allowed to use the AI of your node: connect again and allow it.' } : { open: false, why: v.what };
       }
       const model = await call<{ id: string; name: string } | null>(AI.model, { modelType: 'LLM' }).catch(() => null);
       const setup = can(SETUP.read).open ? SETUP.own : SETUP.models;

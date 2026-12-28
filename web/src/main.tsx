@@ -233,6 +233,8 @@ const called = new Calls(media, ears, () => {
 }, (why) => (say(why), tell()), {
   setup: () => void plane.go([world.root, world.node]),
   read: () => void toTranscript(),
+  // A phone has room for one of them: the sheet at the bottom, or the call.
+  grown: () => { if (phone() && asked.size) asked.clear(), keepWants(); },
   writes: (why) => say(why, { label: 'Read it', run: () => void toTranscript() }),
   kept: (ids) => say('Kept. They are on the place now, and in this call.', { label: 'Only in the call', run: () => { for (const i of ids) world.onlyInCall(i); } }),
   // The node says which of its things helps a call. Who may not change it is not sent there.
@@ -256,6 +258,7 @@ async function toTranscript(): Promise<void> {
   const { live } = called;
   if (!live) return;
   if (!side.offers(plane.current) || plane.current === world.root) await plane.go(world.wayTo(...new Set([`${live.source}|`, live.place])));
+  if (phone()) called.hush();
   open('talk');
   side.read();
 }
@@ -573,7 +576,8 @@ const beside = (): void => {
   dock.hidden = !about && !picked;
   left.hidden = !at;
   // Beside the window of a call and these the things would be too small to be read: then the call is its strip.
-  calls?.fold(!phone() && level && innerWidth - 392 - (at && !dropped ? column() : 0) - (about || picked ? wide() : 0) < 620);
+  if (phone()) calls?.fold(Boolean((at && !dropped) || about || picked), true);
+  else calls?.fold(level && innerWidth - 392 - (at && !dropped ? column() : 0) - (about || picked ? wide() : 0) < 620);
   const root = document.documentElement;
   // How much of the window is under them: the call and what is said stand between.
   root.style.setProperty('--west', at && !dropped && !phone() ? `${column()}px` : '0px');

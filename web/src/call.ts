@@ -85,24 +85,33 @@ export class Calls {
   private had = new Set<string>();
   /** How much room the call takes: a row at the edge, a window, or the whole stage. */
   size: Size = 'small';
-  /** Too little room for the window beside what else is open, and whether it is its strip only because of that. */
+  /** Too little room for the call beside what else is open, and the size it had, if it is its strip only because of that. */
   private tight = false;
-  private folded = false;
-  fold(tight: boolean): void {
+  private folded?: Size;
+  /** `all`: what is open takes all the width, as a sheet on a phone does: then the whole stage gives way too. */
+  fold(tight: boolean, all = false): void {
     if (tight === this.tight) return;
     this.tight = tight;
-    if (!this.in || !(tight ? this.size === 'middle' : this.folded && this.size === 'small')) return;
-    this.set(tight ? 'small' : 'middle');
-    this.folded = tight;
+    if (!this.in) return;
+    if (!tight) return void (this.folded && this.size === 'small' && this.set(this.folded));
+    const was = this.size;
+    if (!(was === 'middle' || (all && was === 'large'))) return;
+    this.set('small');
+    this.folded = was;
+  }
+  /** What was said is read elsewhere now: it does not hang open under the strip. */
+  hush(): void {
+    this.el.toggleAttribute('data-more', false);
   }
   /** Somebody wants it so: that holds, also where there is little room. */
   grow(size: Calls['size']): void {
     // The whole stage is for this call. The other two are how somebody likes it.
     if (size !== 'large') localStorage.setItem('call-size', size);
     this.set(size);
+    if (size !== 'small') this.go.grown?.();
   }
   private set(size: Calls['size']): void {
-    this.folded = false;
+    this.folded = undefined;
     this.size = size;
     this.win.sized(size);
     this.fill();
@@ -123,7 +132,7 @@ export class Calls {
   why = '';
 
   /** `refused`: a call that was not to be, with the reason. */
-  constructor(private media: Media, private ears: Ears, private changed: () => void, private refused: (why: string) => void, private go: { setup(): void; /** What is said, where one reads it. */ read(): void; /** The transcript was switched on, by me or by somebody else. */ writes(why: string): void; /** All that was new is kept. */ kept?(ids: string[]): void; /** The way to where a relay is set up, when this person may do that. */ relay(): (() => void) | undefined; to(source: string, address: string): void }, around: Around) {
+  constructor(private media: Media, private ears: Ears, private changed: () => void, private refused: (why: string) => void, private go: { setup(): void; /** What is said, where one reads it. */ read(): void; /** The transcript was switched on, by me or by somebody else. */ writes(why: string): void; /** Somebody made the call big. */ grown?(): void; /** All that was new is kept. */ kept?(ids: string[]): void; /** The way to where a relay is set up, when this person may do that. */ relay(): (() => void) | undefined; to(source: string, address: string): void }, around: Around) {
     this.win = new CallWindow(this.ice, around, { size: (to) => this.grow(to), again: () => void this.again() });
     this.el = this.win.el;
     navigator.mediaDevices?.addEventListener('devicechange', () => void this.in?.own.list().then(() => this.fill()));
@@ -284,7 +293,7 @@ export class Calls {
     this.had.clear();
     const middle = localStorage.getItem('call-size') === 'middle';
     this.set(middle && !this.tight ? 'middle' : 'small');
-    this.folded = middle && this.tight;
+    this.folded = middle && this.tight ? 'middle' : undefined;
     view.setLive(true);
     this.el.hidden = false;
     this.others(now);

@@ -47,7 +47,8 @@ const unfold = async (thing) => {
   }
 };
 const act = async (label, ...values) => {
-  await page.locator(`.frame.current .sheet main [data-act="${label}"]`).first().click();
+  // One that is seen: an entry that was open keeps its buttons when it is shut, and can stand first.
+  await page.locator(`.frame.current .sheet main [data-act="${label}"]`).filter({ visible: true }).first().click();
   for (const v of values) {
     const pick = page.locator('.frame.current .sheet .edit button', { hasText: v });
     if (await pick.count()) await pick.first().click();
@@ -424,7 +425,8 @@ ok('a second start ends by itself, and the first one stays the only one', await 
 await node('|LocalAi');
 await page.waitForTimeout(2500);
 await page.locator('.frame.current .sheet main [data-act="Choose a model"]').click();
-await page.locator('.frame.current .sheet .edit .picks button', { hasText: '4b' }).click();
+// The larger of the two in the middle, or the smaller one where only that has room.
+await page.locator('.frame.current .sheet .edit .picks button', { hasText: /\b(2b|4b)\b/ }).last().click();
 await page.locator('.frame.current .sheet .edit .go').click();
 await page.locator('.frame.current .sheet .edit button', { hasText: 'Choose a model' }).last().click();
 const broke = await until(async () => { const x = await page.locator('.frame.current .sheet main').innerText(); return /to go on/.test(x) && x; }, 90_000);

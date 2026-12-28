@@ -110,6 +110,44 @@ await poll(async () => (await p.at()) === was.at(-5).at, 6000);
 await p.settle(800);
 ok('four presses at once are four steps', (await p.at()) === was.at(-5).at, [await p.at(), was.at(-5).at]);
 
+// ---- a double press: into a thing, and never out ----
+const spots = () => page.evaluate(() => {
+  const { world, plane } = window.browser;
+  const m = world.map(plane.current);
+  const s = plane.seen(plane.currentPath);
+  const S = plane.span * s.k;
+  const cards = new Map([...document.querySelectorAll('.map-near [data-id]')].map((e) => [e.dataset.id, e.getBoundingClientRect()]));
+  const far = (i, x, y) => { const q = cards.get(m.things[i].id); return q ? Math.hypot(Math.max(q.x - x, 0, x - q.right), Math.max(q.y - y, 0, y - q.bottom)) : Math.hypot(s.x + m.x[i] * S - x, s.y + m.y[i] * S - y) - (m.below[i] ? m.r[i] * S : Math.min(34, m.r[i] * S)); };
+  const free = (x, y) => { const e = document.elementFromPoint(x, y); return e?.closest('.stage') && !e.closest('button, .map-legend'); };
+  let [empty, beside] = [];
+  for (let y = 110; y < innerHeight - 90 && !(empty && beside); y += 7) for (let x = 30; x < innerWidth - 30; x += 7) {
+    if (!free(x, y)) continue;
+    const d = m.things.map((_, i) => far(i, x, y)).map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]);
+    if (d[0][0] > 40) empty ??= [x, y];
+    if (d[0][0] > 8 && d[0][0] < 13 && (d[1]?.[0] ?? 99) > 24 && d[0][1] !== (m.inside ? m.tops[0] : -1)) beside ??= [x, y, m.things[d[0][1]].id];
+  }
+  return { empty, beside, middle: m.middle ? [s.x + m.middle.x * S, s.y + m.middle.y * S] : [s.x + m.x[m.tops[0]] * S, s.y + m.y[m.tops[0]] * S] };
+});
+const twice = async (at, pause = 0) => { await page.mouse.click(at[0], at[1]); if (pause) await page.waitForTimeout(pause); await page.mouse.down({ clickCount: 2 }); await page.mouse.up({ clickCount: 2 }); await p.settle(700); return p.at(); };
+for (const way of [['hall|'], ['hall|', 'hall|t-roof']]) {
+  await p.go(...way);
+  await p.settle(500);
+  const s = await spots();
+  const at = [s.empty && (await twice(s.empty)), s.empty && (await twice(s.empty, 200)), await twice(s.middle), await twice(s.middle, 200)];
+  ok(`a double press on empty ground, or on what is in the middle, leaves one in ${way.at(-1)}`, at.every((x) => x === way.at(-1)), [s, at]);
+}
+await p.go('hall|', 'hall|t-roof');
+await p.settle(500);
+await page.keyboard.press('Escape');
+await p.settle(700);
+ok('Esc goes out', (await p.at()) === 'hall|', await p.at());
+for (const [id, pause] of [['hall|', 0], ['hall|', 220], ['coasys|', 0]]) {
+  await p.go(id);
+  await p.settle(500);
+  const { beside } = await spots();
+  ok(`one beside a thing in ${id}, by less than 14 pixels, is for the thing${pause ? ', slowly too' : ''}`, Boolean(beside) && (await twice(beside, pause)) === beside[2], [beside, await p.at()]);
+}
+
 // ---- things are made and changed on it ----
 const make = async (q, kind, text) => { await q.page.locator('.tray button', { hasText: kind }).first().click(); await q.page.locator('.tray .asking textarea, .tray .asking input').first().fill(text); await q.page.keyboard.press('Enter'); };
 await p.go('hall|');

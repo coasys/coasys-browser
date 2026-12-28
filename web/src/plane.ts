@@ -225,6 +225,8 @@ function corners(way: [number, number, number?][], round: number): string {
   }
   return d;
 }
+/** On a map a double press so many pixels beside a thing is for it. */
+const BESIDE = 14;
 
 /** A change of places is one movement of 460 ms. */
 const SETTLED = 500;
@@ -1655,7 +1657,7 @@ export class Plane {
     this.fly({ x: x * this.d + (this.vw / 2 - fx) / k, y: y * this.d + (this.nav + (this.vh - this.nav) / 2 - fy) / k, k }, this.current, this.current);
   }
   /** What the host draws itself and is a thing of the level: by where it was pressed. */
-  drawnAt?: (e: MouseEvent) => string | undefined;
+  drawnAt?: (e: MouseEvent, /** So many pixels beside it are for it too. */ near?: number) => string | undefined;
 
   /** The wheel stopped: enter what fills the screen, leave what has become small, or stay. */
   private wheelEnd = (): void => {
@@ -1702,15 +1704,15 @@ export class Plane {
    * What the first press of two was on, of what the host draws. With it the panel opens, over the thing or beside it, and what is on
    * the level makes room: so where the second lands says nothing any more.
    */
-  private first?: { id: string; at: string };
+  private first?: { id?: string; at: string };
   private onFirst = (e: MouseEvent): void => {
     if (e.detail > 1) {
       // The second is not for a button of the panel that came under the pointer.
       if (this.first && e.target instanceof Node && !this.host.contains(e.target)) e.preventDefault(), e.stopPropagation();
       return;
     }
-    const id = this.moving || this.panned || this.inHands(e) || !(e.target instanceof Node && this.host.contains(e.target)) ? undefined : this.drawnAt?.(e);
-    this.first = id === undefined ? undefined : { id, at: this.current };
+    const here = !this.moving && !this.panned && !this.inHands(e) && e.target instanceof Node && this.host.contains(e.target) && this.world.extent?.(this.current);
+    this.first = here ? { id: this.drawnAt?.(e, BESIDE), at: this.current } : undefined;
   };
   private onSecond = (e: MouseEvent): void => {
     const { first } = this;
@@ -1718,7 +1720,8 @@ export class Plane {
     if (!first || first.at !== this.current) return;
     e.preventDefault();
     e.stopPropagation();
-    void this.enter(first.id);
+    // On empty ground, or on what is in the middle, one stays. Out is Esc, the wheel and the way at the top.
+    if (first.id) void this.enter(first.id);
   };
 
   private onPress = (e: MouseEvent): void => {
@@ -1738,8 +1741,9 @@ export class Plane {
 
   private onDouble = (e: MouseEvent): void => {
     if (this.moving || this.inHands(e)) return;
-    const drawn = this.drawnAt?.(e);
-    if (drawn) return e.preventDefault(), e.stopPropagation(), void this.enter(drawn);
+    const map = this.world.extent?.(this.current);
+    const drawn = this.drawnAt?.(e, map ? BESIDE : 0);
+    if (map || drawn) return e.preventDefault(), e.stopPropagation(), void (drawn && this.enter(drawn));
     const f = this.frameAt(e);
     const key = this.path.join('/');
     // The first of the two presses opened it for writing.

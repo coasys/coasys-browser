@@ -592,7 +592,7 @@ const greet = (): void => {
 // A letter alone is no name: a finger has nothing to rest with, so a press says it.
 stage.addEventListener('click', (e) => { const d = e.target instanceof Element && e.target.closest<HTMLElement>('.faces .dot'); if (d && d.title) say(d.title); });
 const map = new MapView(stage, plane, world, (id) => hands.choosing(id), () => { keepHere(); step(); });
-plane.drawnAt = (e) => { const on = e.target instanceof Element ? e.target.closest<HTMLElement>('.map-near button') : null; if (on) return on.dataset.id; const r = stage.getBoundingClientRect(); return e.target instanceof Element && e.target.closest('.over, .landed') ? undefined : map.idAt(e.clientX - r.left, e.clientY - r.top); };
+plane.drawnAt = (e, near) => { const on = e.target instanceof Element ? e.target.closest<HTMLElement>('.map-near button') : null; if (on) return on.dataset.id; const r = stage.getBoundingClientRect(); return e.target instanceof Element && e.target.closest('.over, .landed') ? undefined : map.idAt(e.clientX - r.left, e.clientY - r.top, near); };
 world.press = (path) => { plane.chosen = path[path.length - 1]; world.touch(plane.chosen); return hands.press(path); };
 world.onGone = (id) => void (plane.current === id && plane.out());
 world.onRefused = (id, values, params) => hands.keep(id, values, params);

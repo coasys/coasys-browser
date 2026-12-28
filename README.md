@@ -400,7 +400,7 @@ as We makes them (`scripts/coasys-shapes.mjs`).
 
 ## Use
 
-Double click a thing to go in, or press it and Enter. `Space` brings what a thing holds out beside it or puts it back, `T` turns a card. `Esc`, or a double click beside it, goes out. The wheel moves the camera; inside a view
+Double click a thing to go in, or press it and Enter. `Space` brings what a thing holds out beside it or puts it back, `T` turns a card. `Esc`, or a double click beside it, goes out. On a map a double click beside everything does nothing: there the way out is `Esc`, the wheel or the names at the top. The wheel moves the camera; inside a view
 it scrolls what is under it, and Ctrl+wheel or a pinch still moves the camera.
 
 ## Check and measure

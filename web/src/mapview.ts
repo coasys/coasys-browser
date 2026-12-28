@@ -101,10 +101,11 @@ export class MapView {
   get on(): boolean {
     return Boolean(this.world.map(this.plane.current));
   }
-  /** What is drawn at a point of the window, for a press. */
-  idAt(x: number, y: number): string | undefined {
+  /** What is drawn at a point of the window, for a press; with `near`, or so many pixels beside it. */
+  idAt(x: number, y: number, near = 0): string | undefined {
     if (!this.on || this.plane.moving) return undefined;
-    const i = this.pick(x, y);
+    let i = this.pick(x, y);
+    if (i < 0 && near) i = this.beside(x, y, near);
     return i < 0 ? undefined : this.level!.map.things[i]!.id;
   }
 
@@ -820,6 +821,22 @@ export class MapView {
       if (this.al[i]! < 0.1) continue;
       const d = Math.hypot(this.sx[i]! - x, this.sy[i]! - y);
       if (d < (m.below[i] ? Math.max(7, this.sr[i]! + 3) : clamp(this.sr[i]! + 3, 6, 37)) && d < far) [best, far] = [i, d];
+    }
+    return best;
+  }
+  /** The one whose edge is nearest, when that is not farther than `most`. */
+  private beside(x: number, y: number, most: number): number {
+    const m = this.level?.map;
+    if (!m) return -1;
+    const box = this.host.getBoundingClientRect();
+    let [best, far] = [-1, most];
+    for (let i = 0; i < m.things.length; i++) {
+      if (this.al[i]! < 0.1) continue;
+      const r = m.below[i] ? this.sr[i]! : Math.min(34, this.sr[i]!);
+      let d = Math.max(0, Math.hypot(this.sx[i]! - x, this.sy[i]! - y) - r);
+      const q = this.cards.get(i)?.getBoundingClientRect();
+      if (q) d = Math.min(d, Math.hypot(Math.max(q.x - box.x - x, 0, x + box.x - q.right), Math.max(q.y - box.y - y, 0, y + box.y - q.bottom)));
+      if (d < far) [best, far] = [i, d];
     }
     return best;
   }

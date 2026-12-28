@@ -16,11 +16,18 @@ const ASPECT = 16 / 9;
 /** Between two tiles, in We's call and here. */
 export const SPACE = 12;
 
-export interface Shown { id: string; did: string; own: boolean; el: HTMLElement; pic: HTMLElement; video: HTMLVideoElement; name: HTMLElement; face: HTMLElement; badges: HTMLElement; middle: HTMLElement; front: HTMLButtonElement; ears?: { track: MediaStreamTrack; node: AnalyserNode; from: MediaStreamAudioSourceNode }; sound?: HTMLAudioElement; heard: number; said: string }
+export interface Shown { id: string; did: string; own: boolean; el: HTMLElement; pic: HTMLElement; video: HTMLVideoElement; name: HTMLElement; face: HTMLElement; badges: HTMLElement; middle: HTMLElement; front: HTMLButtonElement; ears?: { track: MediaStreamTrack; node: AnalyserNode; from: MediaStreamAudioSourceNode }; sound?: HTMLAudioElement; /** In its place while it is elsewhere. */ stand?: HTMLButtonElement; heard: number; said: string }
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 /** One of We's elements, with its properties. */
 export const we = (tag: string, props: Record<string, unknown> = {}): HTMLElement => Object.assign(document.createElement(`we-${tag}`), props);
 export const letters = (name: string): string => name.replace(/^did:key:/, '').split(/\s+/).map((w) => [...w][0] ?? '').slice(0, 2).join('').toUpperCase();
+
+/** Into another place of the page, or before one there, without beginning anew: where the browser can do it as one step, by that. */
+function move(to: HTMLElement, e: HTMLElement, before: HTMLElement | null = null): void {
+  const into = to as HTMLElement & { moveBefore?(e: Node, before: Node | null): void };
+  if (into.moveBefore && e.isConnected && to.isConnected) into.moveBefore(e, before);
+  else to.insertBefore(e, before);
+}
 
 /** How the tiles stand in a box: how many beside each other, and how high all of them are. With one in front the others are a strip. */
 export function standing(n: number, box: { width: number; height: number }, front = false, solo = false): { columns: string; rows: string; strip?: 'side' | 'under'; scroll?: boolean; height: number } {
@@ -47,13 +54,17 @@ export class Tiles {
   front?: string;
   solo = false;
   /** `flow`: as high as the pictures are, up to so many pixels. `fill`: all there is. `row`: small and round, one after the other. */
+  /** Told when somebody came or went, or is shown another way. */
+  readonly changed = new Set<() => void>();
+  /** Somebody is pressed: true when that was all there is to do. */
+  press: (id: string) => boolean = () => false;
   private way: 'flow' | 'fill' | 'row' = 'row';
   private most = 0;
   private audio?: AudioContext;
   private timer?: ReturnType<typeof setInterval>;
   private data = new Float32Array(1024);
 
-  constructor(private told: { /** Another one is in front, or somebody came or went. */ changed(): void; /** Somebody is pressed. */ press(id: string): boolean; /** The line to somebody is to be made again. */ again(): void }) {
+  constructor(private told: { /** The line to somebody is to be made again. */ again(): void }) {
     this.sounds.hidden = true;
     new ResizeObserver(() => this.stand()).observe(this.el);
   }
@@ -64,7 +75,11 @@ export class Tiles {
     for (const t of list) other = this.one(t) || other;
     this.timer ??= setInterval(this.listen, 120);
     this.el.toggleAttribute('data-alone', list.length === 1);
-    if (other) this.stand(), this.told.changed();
+    if (other) this.stand();
+    this.say();
+  }
+  private say(): void {
+    for (const f of this.changed) f();
   }
   clear(): void {
     for (const [id, s] of this.shown) this.drop(id, s);
@@ -80,6 +95,7 @@ export class Tiles {
     if (s.sound) s.sound.srcObject = null;
     s.sound?.remove();
     s.el.remove();
+    s.stand?.remove();
     this.shown.delete(id);
     if (this.front === id) this.front = undefined;
   }
@@ -88,7 +104,37 @@ export class Tiles {
     this.front = this.front === id ? undefined : id;
     if (!this.front) this.solo = false;
     this.stand();
-    this.told.changed();
+    this.say();
+  }
+  /**
+   * The picture of somebody goes elsewhere, or comes back: the same one, which goes on playing. As long as it is away a face stands for it here.
+   */
+  carry(id: string, to?: HTMLElement): void {
+    const s = this.shown.get(id);
+    if (!s || s.el.parentElement === (to ?? this.el)) return;
+    if (to) {
+      const b = (s.stand = el('button', 'stand'));
+      b.type = 'button';
+      b.onclick = () => void this.press(id);
+      this.el.insertBefore(b, s.el);
+      this.like(s);
+      move(to, s.el);
+    } else {
+      move(this.el, s.el, s.stand);
+      s.stand?.remove();
+      s.stand = undefined;
+    }
+  }
+  /** A stand-in looks like the face, and says what the picture says. */
+  private like({ stand: b, el: e, face, name, own }: Shown): void {
+    if (!b) return;
+    b.textContent = face.textContent;
+    b.style.backgroundImage = face.style.backgroundImage;
+    b.style.setProperty('--who', e.style.getPropertyValue('--who'));
+    b.dataset.who = e.dataset.did;
+    for (const what of ['data-own', 'data-muted', 'data-speaks']) b.toggleAttribute(what, e.hasAttribute(what));
+    b.title = own ? 'You' : `Go to ${name.textContent}`;
+    b.setAttribute('aria-label', b.title);
   }
   /** Which way they stand from now on. */
   lay(way: Tiles['way'], most = 0): void {
@@ -131,11 +177,12 @@ export class Tiles {
       const [fig, pic, video, face, middle, name, badges] = [el('figure'), el('div', 'pic'), el('video'), el('div', 'face'), el('div', 'middle'), el('figcaption'), el('div', 'badges')];
       video.dataset.id = fig.dataset.tile = t.id;
       // The picture is here and the sound is not: two of them would be the same voice twice.
-      video.autoplay = video.playsInline = video.muted = true;
+      // Started by hand: one that starts by itself is stopped by the browser whenever it is out of sight for a moment.
+      video.playsInline = video.muted = true;
       const front = el('button', 'front');
       front.type = 'button';
       const { id } = t;
-      front.onclick = () => { if (!this.told.press(id)) this.turn(id); };
+      front.onclick = () => { if (!this.press(id)) this.turn(id); };
       // A screen somebody shares can be read only when it is big.
       const big = el('button', 'big');
       big.type = 'button';
@@ -163,7 +210,7 @@ export class Tiles {
         this.sounds.append(s.sound);
       }
     }
-    for (const player of [s.video, s.sound]) if (player && player.srcObject !== (t.stream ?? null)) player.srcObject = t.stream ?? null;
+    for (const player of [s.video, s.sound]) if (player && player.srcObject !== (t.stream ?? null)) (player.srcObject = t.stream ?? null), t.stream && void player.play().catch(() => {});
     const track = t.stream?.getVideoTracks().find((v) => v.readyState === 'live');
     // Somebody whose program says nothing about it is taken by what comes.
     // Without a line there is nothing to see: a face, and no black picture.
@@ -194,6 +241,7 @@ export class Tiles {
       s.middle.querySelector('.wait')?.remove();
       if (t.waiting) s.middle.append(el('span', 'wait', `${t.waiting[0].toUpperCase()}${t.waiting.slice(1)}…`));
     }
+    this.like(s);
     this.hear(s, t.stream?.getAudioTracks().find((a) => a.readyState === 'live'));
     return fresh;
   }
@@ -212,7 +260,6 @@ export class Tiles {
     s.ears = { track, node, from };
   }
   /** Who speaks, by what is heard here, and not by what anybody says. */
-  speaks?: (did: string, on: boolean) => void;
   private listen = (): void => {
     const now = Date.now();
     for (const s of this.shown.values()) {
@@ -225,7 +272,7 @@ export class Tiles {
       const on = now - s.heard < GAP;
       if (on === s.el.hasAttribute('data-speaks')) continue;
       s.el.toggleAttribute('data-speaks', on);
-      this.speaks?.(s.did, on);
+      s.stand?.toggleAttribute('data-speaks', on);
     }
   };
 }

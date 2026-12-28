@@ -16,7 +16,8 @@
  *   LINK_BUNDLE  the built server link language, `…/server-link-language/build/bundle.js`
  *   ICE          when it is given: the servers between callers the first executor names, as `--sfu-ice-servers` takes them
  *   SETTINGS     when it is given: each executor has a file for its settings
- *   AD4M_PORT    the first of eight ports, 14580 when it is not given
+ *   AD4M_PORT    the first of eight ports, 14580 when it is not given; of ten with FIVE
+ *   FIVE         when it is given: a fifth person, Noor, a user of the first executor too
  *
  *   node scripts/people-world.mjs start | stop
  *
@@ -139,6 +140,8 @@ async function joins(of, name) {
 await joins(two, 'tomas');
 const three = await executor('three', first + 6, ids);
 await joins(three, 'lev');
+const four = process.env.FIVE ? await executor('four', first + 8, ids) : undefined;
+if (four) await joins(four, 'noor');
 
 const may = (domain, can) => ({ with: { domain, pointers: ['*'] }, can });
 /** What the page asks for at the door (`web/src/ad4m/door.ts`). */
@@ -160,6 +163,10 @@ const levs = { admin: await login([may('*', ['*'])], three), token: await login(
 const lev = new Ad4mClient(one.url, levs.admin);
 three.client.close();
 three.child.kill();
+const noors = four && { admin: await login([may('*', ['*'])], four), token: await login(WRITE, four) };
+const noor = noors && new Ad4mClient(one.url, noors.admin);
+four?.client.close();
+four?.child.kill();
 
 // ---- who they say they are ----
 
@@ -168,7 +175,7 @@ const { Literal } = await import(new URL('../web/node_modules/@coasys/ad4m/lib/i
 const face = (letter, colour) => `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${colour}"/><circle cx="32" cy="25" r="12" fill="#fff8"/><path d="M8 64a24 24 0 0 1 48 0" fill="#fff8"/><text x="32" y="31" font-family="sans-serif" font-size="16" font-weight="700" text-anchor="middle" fill="${colour}">${letter}</text></svg>`).toString('base64')}`;
 export const says = (values) => Object.entries(values).map(([k, v]) => ({ source: 'we://profile', predicate: `we://${k}`, target: k === 'profile_image' ? v : Literal.from(v).toUrl() }));
 const stored = async (client, name, uri) => client.expression.create(JSON.stringify({ data_base64: uri, name, file_type: 'image/svg+xml' }), 'file-storage').catch((e) => (console.log(`     no picture for ${name}: ${e.message}`), undefined));
-for (const [client, first_name, last_name, colour, bio] of [[one.client, 'Mira', 'Okafor', '#3f7d58', 'Grows beans and mends fences.'], [tomas, 'Tomas', '', '#9a4f2c', 'Has the long ladder.'], [lev, 'Lev', '', '#7a4a8c', ''], [two.client, 'Yuki', 'Tanaka', '#3b5ba5', '']]) {
+for (const [client, first_name, last_name, colour, bio] of [[one.client, 'Mira', 'Okafor', '#3f7d58', 'Grows beans and mends fences.'], [tomas, 'Tomas', '', '#9a4f2c', 'Has the long ladder.'], [lev, 'Lev', '', '#7a4a8c', ''], [two.client, 'Yuki', 'Tanaka', '#3b5ba5', ''], ...(noor ? [[noor, 'Noor', '', '#a5613b', '']] : [])]) {
   const picture = await stored(client, first_name, face(first_name[0], colour));
   await client.agent.mutatePublicPerspective({ additions: says({ first_name, ...(last_name && { last_name }), ...(bio && { bio }), ...(picture && { profile_image: picture }) }), removals: [] });
 }
@@ -194,18 +201,20 @@ const shed = await space('Tool shed', local.address, { uid: uid() });
 await call(two.url, two.admin, 'agent.addTrustedAgents', { agents: [(await one.client.agent.me()).did] });
 garden.tomas = (await tomas.neighbourhood.joinFromUrl(garden.url)).uuid;
 garden.lev = (await lev.neighbourhood.joinFromUrl(garden.url)).uuid;
+if (noor) garden.noor = (await noor.neighbourhood.joinFromUrl(garden.url)).uuid;
 shed.lev = (await lev.neighbourhood.joinFromUrl(shed.url)).uuid;
 shed.tomas = (await tomas.neighbourhood.joinFromUrl(shed.url)).uuid;
 garden.yuki = (await two.client.neighbourhood.joinFromUrl(garden.url)).uuid;
 const there = await poll(async () => (await two.client.perspective.all()).some((p) => p.uuid === garden.yuki) && (await two.client.perspective.modelQuery(garden.yuki, 'work://Topic', '{}').then((r) => r.instances.length === 1, () => false)), 60_000);
 
-const dids = Object.fromEntries(await Promise.all([['mira', one.client], ['tomas', tomas], ['lev', lev], ['yuki', two.client]].map(async ([n, c]) => [n, (await c.agent.me()).did])));
+const dids = Object.fromEntries(await Promise.all([['mira', one.client], ['tomas', tomas], ['lev', lev], ['yuki', two.client], ...(noor ? [['noor', noor]] : [])].map(async ([n, c]) => [n, (await c.agent.me()).did])));
 Object.assign(world, {
   linkUrl, template: server.address, dids, garden, shed,
   mira: { url: one.url, admin: one.admin, token: await grant(one.client, WRITE), read: await grant(one.client, READ) },
   tomas: { url: one.url, admin: await login([may('*', ['*'])]), token: await login(WRITE) },
   lev: { url: one.url, ...levs },
   yuki: { url: two.url, admin: two.admin, token: await grant(two.client, WRITE) },
+  ...(noors ? { noor: { url: one.url, ...noors } } : {}),
 });
 save();
 console.log(`${one.url} and ${two.url}, links over ${linkUrl}; the second executor has the space: ${there}`);

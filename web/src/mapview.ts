@@ -189,11 +189,11 @@ export class MapView {
     return undefined;
   }
   /** SEAM(map-m4): where a thing stands now, so a face can follow it without drawing the map. */
-  private spot(address: string): { x: number; y: number; r: number } | undefined {
+  private spot(address: string): { x: number; y: number; r: number; reach?: number } | undefined {
     const m = this.level?.map;
     const i = m?.at.get(thingId(split(this.plane.current).source, address));
     if (i === undefined || this.al[i]! < 0.2) return;
-    return { x: this.sx[i]!, y: this.sy[i]!, r: this.sr[i]! };
+    return { x: this.sx[i]!, y: this.sy[i]!, r: this.sr[i]!, reach: this.er[i]! }; // SEAM(call-map)
   }
   private room(n: number): void {
     if (this.sx.length >= n) return;
@@ -348,7 +348,7 @@ export class MapView {
     this.ways(m, title, here && !this.plane.moving && ke === 0, c);
     this.pieces(m, title, rest ? chosen : undefined, rest && whole === 1);
     ctx.globalAlpha = 1;
-    this.people.follow(true); // SEAM(map-m4)
+    this.people.follow(true, { w: this.w, h: this.h, top: this.head }); // SEAM(map-m4) SEAM(call-map)
     // SEAM(map-m3)
     this.places.look({ key: m, n, moving: this.plane.moving, held: this.plane.current, frame: { w: this.w, h: this.h, top: this.head }, read: (i, s) => { const t = m.things[i]!; s.id = t.id; s.x = sx[i]!; s.y = sy[i]!; s.r = sr[i]!; s.cx = ex[i]!; s.cy = ey[i]!; s.reach = er[i]!; s.seen = al[i]!; } });
     this.heed();

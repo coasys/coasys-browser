@@ -118,8 +118,8 @@ let carrier: Pick<Ad4mSpaces, 'media' | 'sources' | 'hears' | 'transcribe' | 'ag
 
 const phone = (): boolean => innerWidth < 700;
 /** What somebody wants beside a level: at the right the place itself (`about`), at the left one of the outline, the talk and the agent. Shut at first, and kept. */
-const wants = new Set((localStorage.getItem('dock') ?? '').split(',').filter(Boolean));
-/** The outline dropped down over the canvas, until one has found something. With a pin it is a column (`outline` in `wants`). */
+const asked = new Set((localStorage.getItem('dock') ?? '').split(',').filter(Boolean));
+/** The outline dropped down over the canvas, until one has found something. With a pin it is a column (`outline` in `asked`). */
 let dropped = false;
 const LEFT = ['outline', 'talk', 'agent'] as const;
 type Left = (typeof LEFT)[number];
@@ -132,14 +132,14 @@ const side = new Side((id) => (shown === world ? world.at(id) : undefined), q.ha
   if (at >= 0) void plane.go([...plane.currentPath.slice(0, at + 1), `${source}|${coded(did)}`]);
 });
 /** Whether the place itself is shown at the right of a level. */
-const docked = (id: string): boolean => wants.has('about') && shown === world && id !== world.root && id !== world.node && world.modeOf(id) !== 'raw' && Boolean(world.panel(id));
+const docked = (id: string): boolean => asked.has('about') && shown === world && id !== world.root && id !== world.node && world.modeOf(id) !== 'raw' && Boolean(world.panel(id));
 /** What stands at the left of a level: the talk where one can talk, the agent where there is one, or the outline. */
 const west = (id: string): '' | Left => {
   if (shown !== world || id === world.node || world.modeOf(id) === 'raw') return '';
   if (dropped) return 'outline';
-  if (wants.has('agent') && agent.offers(spotOf(id))) return 'agent';
-  if (wants.has('talk') && id !== world.root && side.offers(id)) return 'talk';
-  return wants.has('outline') ? 'outline' : '';
+  if (asked.has('agent') && agent.offers(spotOf(id))) return 'agent';
+  if (asked.has('talk') && id !== world.root && side.offers(id)) return 'talk';
+  return asked.has('outline') ? 'outline' : '';
 };
 const preview = new Preview();
 /** The agent of the node, for the space a level is in. */
@@ -368,18 +368,18 @@ wrong.setAttribute('role', 'status');
 document.body.append(preview.el, wrong);
 sheets.ask = (ask, box, over) => hands.askIn(ask, box, over);
 world.live = (id) => { const at = world.at(id); return Boolean(at && called.at(at)?.live); };
-const keepWants = (): void => (localStorage.setItem('dock', [...wants].join()), beside(), tell());
+const keepWants = (): void => (localStorage.setItem('dock', [...asked].join()), beside(), tell());
 /** One of them is opened; nothing shuts all of them. On a phone there is room for one. */
 const open = (which: '' | 'about' | Left): void => {
-  if (!which || phone()) wants.clear();
-  if (which) which !== 'about' && LEFT.forEach((l) => wants.delete(l)), wants.add(which);
+  if (!which || phone()) asked.clear();
+  if (which) which !== 'about' && LEFT.forEach((l) => asked.delete(l)), asked.add(which);
   dropped = false;
   keepWants();
 };
-const shut = (which: 'about' | Left): void => { wants.delete(which); if (which === 'outline') dropped = false; keepWants(); };
+const shut = (which: 'about' | Left): void => { asked.delete(which); if (which === 'outline') dropped = false; keepWants(); };
 /** The outline, over the canvas. */
 function drop(on: boolean): void {
-  if (!on && wants.has('outline')) return shut('outline');
+  if (!on && asked.has('outline')) return shut('outline');
   dropped = on;
   beside();
   tell();
@@ -425,17 +425,17 @@ const attend = (): void => {
   urgent.replaceChildren(el('span', '', w.say), go);
 };
 /** A space that has nothing to offer yet says why. */
-const lacks = el('div', 'wants');
-lacks.setAttribute('role', 'status');
-lacks.dataset.wants = 'yes';
-lacks.hidden = true;
-sayings.append(lacks);
+const wants = el('div', 'wants');
+wants.setAttribute('role', 'status');
+wants.dataset.wants = 'yes';
+wants.hidden = true;
+sayings.append(wants);
 const wanting = (): void => {
   const at = shown === world ? world.at(plane.current) : undefined;
   const t = at && world.tree(`${at.source}|`);
   const why = (t && textOf(t, 'WAITS')) ?? '';
-  if (lacks.textContent !== why) lacks.textContent = why;
-  lacks.hidden = !why;
+  if (wants.textContent !== why) wants.textContent = why;
+  wants.hidden = !why;
 };
 let guide: Guide | undefined;
 /** What is around the level now, and whether the plane has another room. */
@@ -475,8 +475,8 @@ const beside = (): void => {
     b.onclick = run;
     return b;
   };
-  const tab = (which: Left, text: string) => { const b = button('tab', text, text, () => { dropped = false; LEFT.forEach((l) => wants.delete(l)); wants.add(which); keepWants(); }, at === which); b.dataset.tab = which; return b; };
-  const pin = button('pin', '', wants.has('outline') ? 'Do not keep it beside the canvas' : 'Keep it beside the canvas', () => { if (wants.has('outline')) wants.delete('outline'), (dropped = true); else LEFT.forEach((l) => wants.delete(l)), wants.add('outline'), (dropped = false); keepWants(); }, wants.has('outline'));
+  const tab = (which: Left, text: string) => { const b = button('tab', text, text, () => { dropped = false; LEFT.forEach((l) => asked.delete(l)); asked.add(which); keepWants(); }, at === which); b.dataset.tab = which; return b; };
+  const pin = button('pin', '', asked.has('outline') ? 'Do not keep it beside the canvas' : 'Keep it beside the canvas', () => { if (asked.has('outline')) asked.delete('outline'), (dropped = true); else LEFT.forEach((l) => asked.delete(l)), asked.add('outline'), (dropped = false); keepWants(); }, asked.has('outline'));
   pin.append(icon('push-pin'));
   tabs.replaceChildren(...(at ? [tab('outline', 'Outline')] : []), ...(side.offers(id) && id !== world.root ? [tab('talk', 'Talk')] : []), ...(agent.offers(spotOf(id)) ? [tab('agent', NAME)] : []), ...(at === 'outline' && !phone() ? [pin] : []), button('x', '×', 'Close', () => shut(at || 'outline')));
   wrong.textContent = shown === world ? world.wrong(id) : '';

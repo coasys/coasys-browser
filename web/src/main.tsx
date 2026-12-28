@@ -237,6 +237,8 @@ const called = new Calls(media, ears, () => {
 }, (why) => (say(why), tell()), {
   setup: () => void plane.go([world.root, world.node]),
   read: () => void toTranscript(),
+  has: (source) => Boolean(carrier?.sources().includes(source)),
+  place: (source, way) => world.at(way.length ? `${source}|${coded(way.at(-1)!)}` : `${source}|`),
   // A phone has room for one of them: the sheet at the bottom, or the call.
   grown: () => { if (phone() && asked.size) asked.clear(), keepWants(); },
   writes: (why) => say(why, { label: 'Read it', run: () => void toTranscript() }),
@@ -257,6 +259,13 @@ const called = new Calls(media, ears, () => {
   back: () => { const w = calls?.where; return !w || shown !== world || split(plane?.current ?? '').source === w.source ? undefined : () => void plane.go(world.wayTo(`${w.source}|`, ...w.path.map((a) => `${w.source}|${coded(a)}`))); },
 });
 calls = called;
+/** To where the call was that the page was loaded out of, and into it. */
+async function backToCall(): Promise<void> {
+  const was = called.lost;
+  if (!was) return;
+  await plane.go(world.wayTo(`${was.source}|`, ...was.way.map((a) => `${was.source}|${coded(a)}`)));
+  await called.back();
+}
 /** The transcript of the call I am in, at the side. On the first level nothing stands there: then the place of the call is gone to. */
 async function toTranscript(): Promise<void> {
   const { live } = called;
@@ -412,6 +421,8 @@ hands.onPick = (id) => {
 for (const kind of ['keydown', 'pointerdown']) addEventListener(kind, (e) => { if (!(e instanceof KeyboardEvent && e.key === 'Escape')) hands.since(); }, true);
 // One thing after the other: what lies over the canvas, then what is chosen, then the level.
 addEventListener('keydown', (e) => {
+  // The settings of a call lie over everything: WE's sheet is no dialog that would be seen below.
+  if (e.key === 'Escape' && !e.composedPath().some((n) => n instanceof Element && n.getAttribute('aria-expanded') === 'true') && calls?.escape()) return void (e.preventDefault(), e.stopImmediatePropagation());
   if (e.key !== 'Escape' || document.querySelector('dialog[open], :popover-open') || (e.target instanceof Element && e.target.closest('.edit'))) return;
   if (dropped) drop(false);
   // What is beside a thing that is alone on its map goes with it: one press is enough to be out.
@@ -758,7 +769,7 @@ const bar = mountView(top, 'bar', 'circle', '', '', {
   'zoom.go': (i: number) => void plane.go(plane.currentPath.slice(0, i + 1)),
   'zoom.back': () => void walk(-1),
   'zoom.forward': () => void walk(1),
-  'zoom.call': () => void called.press(callPlace(), callPlace()?.address ? wayIn() : []),
+  'zoom.call': () => void (called.button(callPlace())?.back ? backToCall() : called.press(callPlace(), callPlace()?.address ? wayIn() : [])),
   'zoom.dna': () => word(world.wordOf(plane.current)),
   // Pressed while its page is on its way, as after a start of the node, one stays: only a page that is there is left.
   'zoom.node': () => void (plane.current !== world.node ? plane.go([world.root, world.node]) : document.querySelector('.frame.current .sheet') && plane.out()),

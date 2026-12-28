@@ -51,6 +51,13 @@ const EMPTY = 6000;
 const AROUND = 'around:';
 /** So many of the last lines stand under a call. All of them are at its record. */
 const LINES = 6;
+/** The call one was in when the page went away, kept in this tab. */
+interface Was { source: string; way: string[]; id: string; me: string; at: number }
+const WAS = 'call-was';
+/** So long after that one press leads back into it. */
+const BACK = 10 * 60_000;
+/** So long the call one is going back into may take to be read. */
+const COMES = 15_000;
 /** So long a new line stands under the row of the call. */
 const MOMENT = 6000;
 /** So long somebody may be without a line: the client tries again four times in it. */
@@ -120,6 +127,8 @@ export class Calls {
     this.changed();
   }
   private in?: In;
+  /** Esc: what is set once closes, when it is open. */
+  escape = (): boolean => this.win.shut();
   /** The one I am in, and the way to where it is, for those who look from elsewhere. */
   get where(): { source: string; id: string; path: string[]; note?: string; how?: string; turn?: number } | undefined {
     return this.in && { source: this.in.place.source, id: this.in.id, path: this.in.way, note: this.in.said.note, how: this.in.how, turn: this.in.turn };
@@ -136,15 +145,22 @@ export class Calls {
   /** A start nobody knows the end of, by its place: tried again it is the same call, and not a second one. */
   private unsure = new Map<string, string>();
   why = '';
+  private was = ((): Was | undefined => { try { return (JSON.parse(sessionStorage.getItem(WAS) ?? 'null') as Was | null) ?? undefined; } catch { return undefined; } })();
+  private remember(was?: Was): void {
+    this.was = was;
+    if (was) sessionStorage.setItem(WAS, JSON.stringify(was));
+    else sessionStorage.removeItem(WAS);
+  }
 
   /** `refused`: a call that was not to be, with the reason. */
-  constructor(private media: Media, private ears: Ears, private changed: () => void, private refused: (why: string) => void, private go: { setup(): void; /** What is said, where one reads it. */ read(): void; /** The transcript was switched on, by me or by somebody else. */ writes(why: string): void; /** Somebody made the call big. */ grown?(): void; /** All that was new is kept. */ kept?(ids: string[]): void; /** The way to where a relay is set up, when this person may do that. */ relay(): (() => void) | undefined; to(source: string, address: string): void }, around: Around) {
+  constructor(private media: Media, private ears: Ears, private changed: () => void, private refused: (why: string) => void, private go: { setup(): void; /** What is said, where one reads it. */ read(): void; /** The transcript was switched on, by me or by somebody else. */ writes(why: string): void; /** Somebody made the call big. */ grown?(): void; /** All that was new is kept. */ kept?(ids: string[]): void; /** The place at the end of a way from a space, as far as it is known. */ place?(source: string, way: string[]): Place | undefined; /** Whether a space is one that is connected. */ has?(source: string): boolean; /** The way to where a relay is set up, when this person may do that. */ relay(): (() => void) | undefined; to(source: string, address: string): void }, around: Around) {
     this.win = new CallWindow(this.ice, around, { size: (to) => this.grow(to), again: () => void this.again() });
     this.el = this.win.el;
     navigator.mediaDevices?.addEventListener('devicechange', () => void this.in?.own.list().then(() => this.fill()));
     // Best effort: a page that is closed says so, but may not be heard. Where there are signals it is missed soon.
     addEventListener('pagehide', () => {
       if (!this.in) return;
+      this.remember({ source: this.in.place.source, way: this.in.way, id: this.in.id, me: this.in.place.me!, at: Date.now() });
       this.be(this.in, 'take');
       this.say(this.in, 'take');
     });
@@ -231,12 +247,50 @@ export class Calls {
   }
 
   /** For the bar: nothing, a call to start, or one to join. */
-  button(place: Place | undefined): { label: string; live: boolean; /** It is mine, and says so itself wherever I am. */ mine?: boolean } | null {
+  button(place: Place | undefined): { label: string; live: boolean; /** It is mine, and says so itself wherever I am. */ mine?: boolean; /** A press leads back into the call I was in. */ back?: boolean } | null {
     if (this.in) return { label: 'In a call', live: true, mine: true };
     if (this.starting) return { label: 'Calling…', live: true };
+    // At the first level, and in the space of that call.
+    if (this.was && this.recent() && (!place || place.source === this.was.source) && this.go.has?.(this.was.source)) return { label: 'Join again', live: true, mine: true, back: true };
     const here = this.at(place);
     if (!here) return null;
     return here.live ? { label: `Join · ${this.present(here.place.source, here.live, here.words).who.length}`, live: true } : { label: 'Call', live: false };
+  }
+
+  /** The call I was in when the page was loaded again, while it is not long ago. */
+  private recent(): boolean {
+    if (this.was && Date.now() - this.was.at > BACK) this.remember();
+    return Boolean(this.was);
+  }
+  /** Where it is, for who goes there with it. */
+  get lost(): { source: string; way: string[] } | undefined {
+    return this.recent() ? this.was : undefined;
+  }
+  /** That call, once it has been read here: with what is needed to go into it. */
+  private lookUp(): (Here & { way: string[] }) | undefined {
+    const was = this.was!;
+    const here = this.at(this.go.place?.(was.source, was.way));
+    if (!here || here.place.me !== was.me) return undefined;
+    const call = open(here.place.source, was.id);
+    if (!call || call[0] !== 'RECORD' || part(call, 'PENDING')) return undefined;
+    if (here.words.ended && textOf(call, here.words.ended)) return void this.remember();
+    return { ...here, live: call, way: was.way };
+  }
+  /** Back into it, at once: one was in it, and has nothing to look at first. */
+  async back(): Promise<void> {
+    if (this.in || this.starting || !this.recent()) return;
+    this.starting = true;
+    this.changed();
+    const left = this.left;
+    let found: ReturnType<Calls['lookUp']>;
+    for (const since = Date.now(); this.was && this.left === left && !(found = this.lookUp()) && Date.now() - since < COMES; ) await new Promise((r) => setTimeout(r, 150));
+    if (this.left === left) {
+      this.remember();
+      if (found) await this.begin(found, found.way, false).finally(() => (this.starting = false));
+      else this.refused('Call: that one is over, or can not be found any more');
+    }
+    this.starting = false;
+    this.changed();
   }
 
   /** `way`: the addresses from the space to the place. */
@@ -313,6 +367,7 @@ export class Calls {
     const now: In = { ...here, since: Date.now(), waits: new Map(), ...this.begins(here, id), way, said, place: { ...here.place, name }, id, own, note: '', apart, view, stop: ((off) => () => (off(), hears()))(watch(source, () => this.fill())) };
     this.in = now;
     this.coming = undefined;
+    this.remember({ source, way, id, me: me!, at: Date.now() });
     this.toldOn = undefined;
     this.had.clear();
     const middle = localStorage.getItem('call-size') === 'middle';
@@ -489,6 +544,7 @@ export class Calls {
     const at = this.in;
     if (!at) return this.drop();
     this.in = undefined;
+    this.remember();
     at.stop();
     at.said.end();
     clearTimeout(at.fades);

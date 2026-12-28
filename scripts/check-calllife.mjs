@@ -2,7 +2,7 @@
  * The edges of a call: who goes while one is being set up, what the row and the chat say of one, its name, the keys in it, coming
  * back to it, and beginning one where nothing was yet. Over `people-world.mjs`, `world-coasys.mjs` and `world-talk.mjs`.
  *
- *   AD4M_WORLD=… PORT=4179 node scripts/check-calllife.mjs [folder for pictures] [gone | row | waits | named]
+ *   AD4M_WORLD=… PORT=4179 node scripts/check-calllife.mjs [folder for pictures] [gone | row | waits | named | keys]
  */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -197,6 +197,42 @@ async function named() {
   }
 }
 
-for (const [name, run] of Object.entries({ gone, row, waits, named })) if (!only || only === name) await run();
+/** Esc in the settings of a call closes them and leaves nobody anywhere else; after a reload one press leads back into the call. */
+async function keys() {
+  const at = sourceOf(world.mira, team.uuid);
+  const p = await calling('mira');
+  await p.go(`${at}|`);
+  await offered(p, 'Call');
+  await p.page.locator('.bar [data-call]').click();
+  await p.until(() => window.browser.calls.where);
+  const id = await p.page.evaluate(() => window.browser.calls.where.id);
+  const where = await p.at();
+  await p.page.locator('.call [data-do=more]').click();
+  await p.page.locator('.call [data-do=devices]').click();
+  await p.page.waitForSelector('.call [data-do=done]', { state: 'visible' });
+  await p.page.keyboard.press('Escape');
+  await p.page.waitForTimeout(900);
+  ok('Esc closes the settings of the call', !(await p.page.locator('.call [data-do=done]').count()));
+  ok('and does not leave the place', (await p.at()) === where, [where, await p.at()]);
+  const reload = async () => {
+    await p.page.reload();
+    await p.until(() => window.browser?.world.node.endsWith('/node|'), null, 20000);
+    await p.settle(700);
+  };
+  await reload();
+  ok('after a reload the bar leads back into the call, wherever one is', await offered(p, 'Join again'), await p.page.locator('.bar').innerText());
+  await p.shot('join-again');
+  await p.page.locator('.bar [data-call]').click({ timeout: 4000 }).catch(() => {});
+  ok('one press, and one is in it again', await p.until((i) => window.browser.calls.where?.id === i && !document.querySelector('.call').hidden && !document.querySelector('.lobby[open]'), id, 12000), await p.page.evaluate(() => window.browser.calls.where));
+  await p.page.locator('.call [data-leave]').click({ timeout: 4000 }).catch(() => {});
+  await p.page.waitForTimeout(1500);
+  await reload();
+  await p.go(`${at}|`);
+  ok('who left is not led back', (await offered(p, 'Call')) && !(await offered(p, 'Join again', 1500)), await p.page.locator('.bar').innerText());
+  ok('no mistakes on the page', !p.errors.length, p.errors);
+  await p.page.context().close();
+}
+
+for (const [name, run] of Object.entries({ gone, row, waits, named, keys })) if (!only || only === name) await run();
 await browser.close();
 end();

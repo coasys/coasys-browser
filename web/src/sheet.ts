@@ -405,13 +405,13 @@ export class Sheet {
     this.look();
   }
   /** A button that asks once inside its own row's end before it does the thing. */
-  private sureBtn(label: string, run: () => void, opts: { icon?: string; tone?: string } = {}): HTMLElement {
+  private sureBtn(label: string, run: () => void, opts: { icon?: string; tone?: string; confirm?: string } = {}): HTMLElement {
     const b = this.sbtn(label, () => {
       const end = b.parentElement;
       if (!end) return;
       const yes = this.sbtn(label, run, { tone: 'danger' });
       const stay = this.sbtn('Stay', () => end.replaceChildren(b));
-      end.replaceChildren(el('span', 'note', `${label}?`), yes, stay);
+      end.replaceChildren(el('span', 'note', opts.confirm ?? `${label}?`), yes, stay);
     }, opts);
     return b;
   }
@@ -773,8 +773,11 @@ export class Sheet {
         ],
       }),
     );
-    // What the foot of Settings' nav holds: moving to another host, and logging out — only where
-    // there is a session to leave (the door's Disconnect is hidden for the node this page carries).
+    // What the foot of Settings' nav holds: moving to another host, and logging out.
+    // On the web the way out is the door's Disconnect over the session; on the machine the node's
+    // own deed over the identity it holds is — the same thing WE's desktop does there ("Remove this
+    // computer from your identity"). Where neither exists, no dead row. Change host is the web's:
+    // a hosted session moves to another host; the machine's own node is not moved from here.
     const foot: Node[] = [];
     if (this.host.leave && this.host.door)
       foot.push(
@@ -782,16 +785,29 @@ export class Sheet {
           icon: 'arrows-left-right',
           divided: false,
           sub: 'Signs you out of this host. Then pick another, or add one by its address. Your spaces stay on this host.',
-          end: [this.sureBtn('Change host', () => (this.host.leave!(), this.host.door!()))],
+          end: [this.sureBtn('Change host', () => (this.host.leave!(), this.host.door!()), { confirm: 'Change host? You are signed out of this host — your spaces stay on it.' })],
         }),
       );
+    const leaveDeed = (() => {
+      const person = this.noun('Person');
+      return person && this.deedsOf(person.source, 'Person').find((d) => /leave|unlink|remove this/i.test(d.title));
+    })();
     if (this.host.leave)
       foot.push(
         this.srow('Log out', {
           icon: 'sign-out',
           divided: foot.length > 0,
           sub: 'Signs you out of this session. Your key stays on this computer.',
-          end: [this.sureBtn('Log out', () => this.host.leave!(), { tone: 'danger' })],
+          end: [this.sureBtn('Log out', () => this.host.leave!(), { tone: 'danger', confirm: 'Log out of this session? Your key stays on this computer.' })],
+        }),
+      );
+    else if (leaveDeed)
+      foot.push(
+        this.srow('Log out', {
+          icon: 'sign-out',
+          divided: foot.length > 0,
+          sub: 'Removes this computer from your identity. What it wrote stays yours.',
+          end: [this.askBtn('Log out', leaveDeed, { icon: 'sign-out', tone: 'danger' })],
         }),
       );
     if (foot.length) out.push(this.card({ children: foot }));
@@ -1011,29 +1027,44 @@ export class Sheet {
         children: records.length ? records.map((r) => this.spaceRow(n!.source, r)) : [el('p', 'for', this.words ? 'No space matches.' : 'No spaces yet.')],
       }),
     );
-    // Backup, where the data layer can name a file.
+    // Backup: two different files, each named for what it holds. The data layer writes your data and
+    // nothing else — no keys, no recovery phrase; the machine writes a sealed copy of everything,
+    // keys and all, for a restore or a move. Its deeds are found by name, so the row can not bind
+    // to a file that holds more than it says.
     const data = this.noun('Data');
     const ddeeds = data ? this.deedsOf(data.source, 'Data') : [];
-    // The same on the machine: its copies of everything, saved to a file and brought back.
-    const cdeeds = (() => { const c = this.noun('Copy'); return c ? this.deedsOf(c.source, 'Copy') : []; })();
-    const exportDeed = ddeeds.find((d) => /export/i.test(d.title)) ?? cdeeds.find((d) => /save a copy/i.test(d.title));
-    const importDeed = ddeeds.find((d) => /import/i.test(d.title)) ?? cdeeds.find((d) => /bring a copy back/i.test(d.title));
+    const copies = this.noun('Copy');
+    const cdeeds = copies ? this.deedsOf(copies.source, 'Copy') : [];
+    const exportDeed = ddeeds.find((d) => d.id.endsWith('/!export'));
+    const importDeed = ddeeds.find((d) => d.id.endsWith('/!import'));
+    const saveCopy = cdeeds.find((d) => d.id.endsWith('/!save'));
+    const bringCopy = cdeeds.find((d) => d.id.endsWith('/!bring'));
     out.push(
       this.card({
         name: 'Data',
         title: 'Backup',
-        sub: 'Everything this account holds, in one file you keep. The file is written by the data layer, on this machine.',
+        sub: 'Two different files, written only when you ask for them.',
         children: [
-          this.srow('Export everything', {
+          this.srow('Your data as a file', {
             icon: 'archive',
             divided: false,
-            sub: 'Write everything this account holds to a file.',
+            sub: 'The data layer writes what it holds into one file, as text another node can read. It does not hold your keys or your recovery phrase.',
             end: [exportDeed ? this.askBtn('Export…', exportDeed, { icon: 'export' }) : this.soon()],
           }),
-          this.srow('Restore from a file', {
+          this.srow('Read a data file back in', {
             icon: 'upload-simple',
-            sub: 'Read a backup file back in.',
+            sub: 'What is in the file comes beside what is here. Only take a file you wrote yourself.',
             end: [importDeed ? this.askBtn('Choose file…', importDeed) : this.soon()],
+          }),
+          this.srow('A sealed copy of everything', {
+            icon: 'key',
+            sub: 'Written by the machine: your agent with its keys, your spaces and your settings, in one file sealed with a password you give it. The only way to have this agent on another computer, or again after the disk broke.',
+            end: [saveCopy ? this.askBtn('Save a copy…', saveCopy, { icon: 'export' }) : this.soon()],
+          }),
+          this.srow('Put a sealed copy back', {
+            icon: 'upload-simple',
+            sub: 'The copy takes the place of what is here now; what is here now is kept in a folder beside.',
+            end: [bringCopy ? this.askBtn('Choose file…', bringCopy) : this.soon()],
           }),
         ],
       }),

@@ -77,6 +77,15 @@ await phone.page.waitForSelector('.dna-sentence');
 await phone.page.locator('.dna-sentence').scrollIntoViewIfNeeded();
 await phone.shot('2-page');
 ok('on a phone it has room', await phone.page.locator('.dna-sentence').evaluate((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && e.scrollWidth <= e.clientWidth + 1; }));
+if (shots) for (const p of [w, phone]) {
+  await p.page.evaluate(() => window.browser.look.choose('glow-light'));
+  await p.page.locator('.dna-sentence textarea').fill('We need something for the roof work: material, cost, who gets it');
+  await p.page.locator('.dna-sentence').scrollIntoViewIfNeeded();
+  await p.shot('3-light');
+  await p.page.locator('.dna-sentence button[type=submit]').click();
+  await p.page.waitForSelector('dialog.kind', { timeout: 25000 });
+  await p.shot('4-light-form');
+}
 for (const p of [w, phone]) ok('nothing went wrong on the page', p.errors.length === 0, p.errors);
 await browser.close();
 end();

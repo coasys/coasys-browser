@@ -244,6 +244,10 @@ ok('which brings them back', (await cards(mira).count()) === 4);
 const held = (await (await mc.perspective.all()).find((p) => p.uuid === second.own.uuid).shapes()).map((x) => x.shape.toJSON());
 const marked = (list) => list.map((s) => `${s.target_class.replace(/^.*[/#]/, '')}:${s.properties.filter((p) => p.identity).map((p) => p.name).join(' ')}`).sort().join();
 ok('the node holds which field is the name', marked(held) === 'StateOfAffair:title', held.map((s) => s.properties.map((p) => [p.name, p.identity])));
+// The map finds what is a tree by this: a field of a kind that leads to the same kind. It is read from what the kind says.
+const link = () => mira.page.evaluate((s) => window.browser.world.about(s, 'StateOfAffair')?.each?.fields.filter((f) => f.type === 'ref' && f.of === 'StateOfAffair').map((f) => [f.name, f.many]), second.at.mira);
+await mira.go(`${second.at.mira}|`);
+ok('State of affairs says which of its links leads to its own kind, one to many', await poll(async () => JSON.stringify(await link()) === '[["requires",true]]', 15000), await link());
 const tasks = (await (await mc.perspective.all()).find((p) => p.uuid === own.uuid).shapes(['coasys://dna/tasks/Task']))[0].shape.toJSON();
 ok('and keeps it when a field is added to the kind', marked([tasks]) === 'Task:title', tasks.properties.map((p) => [p.name, p.identity]));
 const change = (w, s, tree) => w.page.evaluate(([x, t]) => window.browser.change(x, '', 'shape', t, true), [s, tree]);

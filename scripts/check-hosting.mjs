@@ -19,7 +19,10 @@
  * land on `dashboard`. `users`, `node`, `settings`, `stop` open. `go: 'turn-on'` with `fromSettings`
  * opens `node`; without it, `dashboard`.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { register } from 'node:module';
+
+await register('./ts-ext.mjs', { parentURL: import.meta.url });
 
 const PERSONAL = ['home', 'space', 'canvas', 'chat', 'agent', 'call', 'guide', 'node-sheet'];
 const RAIL_PAID = ['Dashboard', 'Users', 'Prices', 'Wallet', 'Node', 'Settings', 'Stop hosting'];
@@ -34,6 +37,7 @@ const {
   railFor,
   hostingRequested,
   deriveWizardStep,
+  takeFromSettings,
   HELD,
 } = await import('../web/src/hostMode.ts');
 
@@ -116,6 +120,138 @@ ok('a held money action keeps its sentence', HELD === 'This browser shows it and
 // The page must not be asked to name hostSurface: plane.ts and main.tsx stay as they are.
 const page = `${readFileSync(new URL('../web/src/plane.ts', import.meta.url), 'utf8')}\n${readFileSync(new URL('../web/src/main.tsx', import.meta.url), 'utf8')}`;
 ok('plane.ts and main.tsx are not the gate', !page.includes('hostSurface'));
+
+// The pure test above leaves the Settings flag set. The surface reads consume it.
+takeFromSettings();
+
+const { COPY } = await import('../web/src/hostCopy.ts');
+const { installDom } = await import('./mini-dom.mjs');
+const { mountHosting } = await import('../web/src/hostSurface.ts');
+
+function fake(state) {
+  const sent = [];
+  const rpc = {
+    async call(type, params = {}) {
+      sent.push(type);
+      if (type === 'user.currentSession') return { role: state.role ?? 'operator', did: 'did:op' };
+      if (type === 'user.multiUserEnabled') return state.enabled;
+      if (type === 'user.setMultiUserEnabled') {
+        state.enabled = params.enabled === true;
+        return null;
+      }
+      if (type === 'runtime.freeHostingEnabled') return state.free ?? null;
+      if (type === 'user.list') return state.users ?? [];
+      if (type === 'runtime.hostRates') return state.rates ?? [];
+      if (type === 'runtime.unytStatus') return state.status ?? { joined: false };
+      if (type === 'runtime.unytWalletBalance') return state.balance ?? null;
+      if (type === 'runtime.unytWalletHistory') return state.history ?? [];
+      if (type === 'runtime.config') return state.config ?? { values: {} };
+      if (type === 'host.policy') return state.policy ?? { signup: 'no_one' };
+      if (type === 'runtime.unytSendHot' || type === 'runtime.setHostRates' || type === 'runtime.setFreeHostingEnabled') throw new Error(`money was sent: ${type}`);
+      return null;
+    },
+  };
+  return { rpc, sent, state };
+}
+
+const document = installDom();
+const fresh = (words) => {
+  document.body.children = [];
+  const app = document.createElement('div');
+  app.setAttribute('id', 'app');
+  app.textContent = words;
+  document.body.append(app);
+  return app;
+};
+
+const offApp = fresh('personal home');
+const off = await mountHosting(document.body, fake({ enabled: false, role: 'operator', free: false }).rpc, { search: '' });
+ok('hosting off: nothing is mounted', off.mounted === false && document.body.querySelector('[data-host-layer]') == null, off.mounted);
+ok('hosting off: the page is unchanged', offApp.inert === false && offApp.getAttribute('aria-hidden') == null && offApp.textContent === 'personal home', { inert: offApp.inert, hidden: offApp.getAttribute('aria-hidden'), text: offApp.textContent });
+
+const now = Date.parse('2026-12-28T12:00:00Z');
+const paidState = {
+  enabled: true,
+  role: 'operator',
+  free: false,
+  users: [
+    { did: 'did:ada', email: 'ada@example.com', lastSeen: new Date(now - 60_000).toISOString(), perspectiveCount: 2, remainingCredits: '0', freeAccess: false },
+    { did: 'did:bob', email: null, lastSeen: new Date(now - 86_400_000).toISOString(), perspectiveCount: 1, remainingCredits: '4', freeAccess: true },
+  ],
+  rates: [{ description: 'llm', label: 'LLM', priceInHOT: '0.05' }],
+  status: { joined: true, agentKey: 'uhCAk-host', ledger: { currency: 'HoloFuel', unit: 'HF' } },
+  balance: { amount: '2.10', unit: 'HF' },
+  history: [{ direction: 'in', amount: '1.00', from: 'ada@example.com', timestamp: '2026-12-01' }],
+  config: { values: { public_origins: ['https://host.example:12001'] } },
+  policy: { signup: 'anyone' },
+};
+const paidApp = fresh('personal home');
+const paidFake = fake(paidState);
+const paidMount = await mountHosting(document.body, paidFake.rpc, { search: '', now });
+const layer = document.body.querySelector('[data-host-layer]');
+ok('hosting on: the layer is up', paidMount.mounted === true && layer != null);
+ok('hosting on: the app root is inert and hidden', paidApp.inert === true && paidApp.getAttribute('aria-hidden') === 'true', { inert: paidApp.inert, hidden: paidApp.getAttribute('aria-hidden') });
+const railText = layer?.querySelector('[data-host-rail]')?.textContent ?? '';
+ok('the rail shows WE’s page names', RAIL_PAID.every((name) => railText.includes(name)), railText);
+ok('the marker says paid hosting', layer?.querySelector('[data-host-marker]')?.getAttribute('data-host-marker') === COPY.markerPaid);
+ok('the dashboard says WE’s sentences', layer.textContent.includes(COPY.title) && layer.textContent.includes(COPY.lede) && layer.textContent.includes(COPY.dashboard) && layer.textContent.includes(COPY.dashboardLede) && layer.textContent.includes(COPY.paidTitle) && layer.textContent.includes(COPY.outOfCredits('ada@example.com')), layer.textContent.slice(0, 400));
+
+const go = (id) => layer.querySelector(`[data-host-rail] [data-go="${id}"]`).click();
+go('users');
+ok('users says WE’s sentences', layer.textContent.includes(COPY.usersLede) && layer.textContent.includes(COPY.hostedUsers) && layer.textContent.includes('● Online') && layer.textContent.includes('Metered · 0 credits') && layer.textContent.includes(COPY.onlineFoot) && layer.textContent.includes(COPY.setCredits));
+go('prices');
+ok('prices says WE’s sentences', layer.textContent.includes(COPY.pricesLede) && layer.textContent.includes(COPY.rates) && layer.textContent.includes(HELD));
+go('wallet');
+ok('wallet says WE’s sentences', layer.textContent.includes(COPY.walletLede) && layer.textContent.includes(COPY.noPayout) && layer.textContent.includes(COPY.sendNow) && layer.textContent.includes(COPY.receive) && layer.textContent.includes(HELD));
+const before = paidFake.sent.length;
+layer.querySelector('[data-held]').click();
+ok('a held action is muted and is not sent', layer.querySelector('.held') != null && !paidFake.sent.slice(before).some((type) => type === 'runtime.unytSendHot' || type === 'runtime.setHostRates'));
+
+go('stop');
+ok('stop hosting asks first', layer.textContent.includes(COPY.stopAsk) && layer.textContent.includes(COPY.stopBody) && !paidFake.sent.includes('user.setMultiUserEnabled'));
+layer.querySelector('[data-stop]').click();
+await Promise.resolve();
+await Promise.resolve();
+ok('stop hosting writes the close and takes the layer down', paidFake.sent.includes('user.setMultiUserEnabled') && paidState.enabled === false && document.body.querySelector('[data-host-layer]') == null && paidApp.inert === false && paidApp.getAttribute('aria-hidden') == null, { enabled: paidState.enabled, inert: paidApp.inert });
+
+const freeApp = fresh('still personal');
+const freeMount = await mountHosting(document.body, fake({ ...paidState, enabled: true, free: true, status: { joined: false } }).rpc, { search: '', now });
+const freeLayer = document.body.querySelector('[data-host-layer]');
+const freeRail = freeLayer?.querySelector('[data-host-rail]')?.textContent ?? '';
+ok('free hosting: the layer is up and Prices and Wallet are absent', freeMount.mounted === true && freeApp.inert === true && RAIL_FREE.every((name) => freeRail.includes(name)) && !freeLayer.querySelector('[data-go="prices"]') && !freeLayer.querySelector('[data-go="wallet"]'));
+ok('free hosting says the free sentences', freeLayer.textContent.includes(COPY.freeTitle) && freeLayer.textContent.includes(COPY.freeBody) && freeLayer.querySelector('[data-host-marker]')?.getAttribute('data-host-marker') === COPY.markerFree);
+freeMount.close();
+ok('closing restores the page', document.body.querySelector('[data-host-layer]') == null && freeApp.inert === false && freeApp.textContent === 'still personal');
+
+const asked = fresh('before');
+const askedFake = fake({ enabled: false, role: 'operator', free: null, status: { joined: false }, config: { values: {} } });
+const askedMount = await mountHosting(document.body, askedFake.rpc, { search: '?hosting=1', now });
+const askedLayer = document.body.querySelector('[data-host-layer]');
+ok('?hosting=1 turns it on and opens the Node page', askedFake.state.enabled === true && askedMount.page() === 'node' && askedLayer?.textContent.includes(COPY.how) && askedLayer?.textContent.includes(COPY.account) === false, askedMount.page());
+ok('the Node page says how hosting is chosen', askedLayer.textContent.includes(COPY.switchLabel) && askedLayer.textContent.includes(COPY.freeEveryone) && askedLayer.textContent.includes(HELD));
+askedMount.close();
+
+const tenant = fresh('tenant home');
+const tenantMount = await mountHosting(document.body, fake({ enabled: true, role: 'tenant', free: false }).rpc, { search: '?hosting=1', now });
+ok('a tenant is not given the layer, even with ?hosting=1', tenantMount.mounted === false && document.body.querySelector('[data-host-layer]') == null && tenant.inert === false && tenant.textContent === 'tenant home');
+
+const railButtons = () => [...document.body.querySelectorAll('[data-host-rail] button')];
+const keys = fresh('keys');
+await mountHosting(document.body, fake({ ...paidState, enabled: true }).rpc, { search: '', now });
+const buttons = railButtons();
+buttons[0].focus();
+buttons[0].dispatchEvent({ type: 'keydown', key: 'ArrowDown' });
+ok('the rail moves with the arrow keys', document.activeElement === buttons[1], document.activeElement?.textContent);
+buttons[1].dispatchEvent({ type: 'keydown', key: 'End' });
+ok('End lands on Stop hosting', document.activeElement?.textContent === 'Stop hosting');
+
+const treeNames = ['dashboard.tree', 'users.tree', 'prices.tree', 'wallet.tree', 'node.tree', 'stop.tree', 'rail.tree'];
+const treeText = treeNames.map((name) => readFileSync(new URL(`../trees/host/${name}`, import.meta.url), 'utf8')).join('\n');
+const have = readdirSync(new URL('../trees/host/', import.meta.url)).filter((name) => treeNames.includes(name));
+ok('the host trees are the seven pages', have.length === treeNames.length, have);
+for (const sentence of [COPY.title, COPY.lede, COPY.dashboardLede, COPY.usersLede, COPY.pricesLede, COPY.walletLede, COPY.noBalance, COPY.stopAsk, COPY.noAddress, COPY.markerPaid, COPY.markerFree, HELD]) {
+  ok(`the trees quote “${sentence.slice(0, 42)}”`, treeText.includes(sentence));
+}
 
 console.log(bad ? `\n${bad} FAILED, ${good} passed` : `\nall ${good} passed`);
 process.exit(bad ? 1 : 0);

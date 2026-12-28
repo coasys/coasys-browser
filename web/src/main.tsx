@@ -48,11 +48,12 @@ import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
 import { offered } from './can';
-import { bindDeed, bindTold, change, DnaPages, helper, install, sets } from './dna-page';
+import { bindDeed, bindTold, change, DnaPages, helper, install, sets, bringIn } from './dna-page';
 import { sketch } from './agent/sketch';
 import { kindShapes } from './agent/use';
 import { treeOf } from './preview';
-import { bareOf, factsOf, setOf } from './dna-map';
+import { factsOf, setOf } from './dna-map';
+import { EmptyPlace } from './empty';
 import { AgentPanel, NAME, type Spot } from './agent/panel';
 import { Preview } from './preview';
 import { Others } from './around';
@@ -456,7 +457,8 @@ const moreKinds = (): (() => void) | undefined => {
   } : undefined;
 };
 tray.others = moreKinds;
-dna.make = (source, kind) => void plane.go(world.wayTo(`${source}|`)).then(() => tray.start(kind));
+// The first thing of a place is written in the middle, any other one at the tool bar.
+dna.make = (source, kind) => void plane.go(world.wayTo(`${source}|`)).then(() => (!world.links(plane.current).length && begins.write({ source, level: plane.current }, kind)) || tray.start(kind));
 world.onDeed = (source, what) => void dna.press(source, what);
 // SEAM(map-m5): the map shows these sentences, and a deed on it is the one this page already runs.
 bindTold((source, word) => { const id = world.wordOf(`${source}|`, word); return id ? world.page(id) : undefined; });
@@ -499,24 +501,23 @@ const fly = new Fly();
 const empty = el('div', 'emptycall');
 document.body.append(empty);
 /** On the canvas of a call: what comes there, and that nothing has come yet. */
-const begins = el('div', 'emptyplace');
-begins.hidden = true;
-document.body.append(begins);
-const beginning = (): void => {
-  const at = shown === world && ['data', 'list'].includes(world.modeOf(plane.current)) ? world.at(plane.current) : undefined;
-  const go = at?.tree && !at.address && !part(at.tree, 'PENDING') && !world.tray(plane.current)?.make.length ? moreKinds() : undefined;
-  const facts = go && factsOf((a, ask) => openAt(at!.source, a, ask));
-  begins.hidden = !facts || facts.guessed || !bareOf(facts);
-  if (begins.hidden) return void begins.replaceChildren();
-  if (begins.childElementCount && begins.dataset.of === at!.source) return;
-  begins.dataset.of = at!.source;
-  const b = el('button', 'yes', 'What do you want to work with?');
-  b.type = 'button';
-  b.onclick = () => moreKinds()?.();
-  begins.replaceChildren(el('b', '', 'Nothing here yet'), el('span', '', 'Bring in tasks, decisions, questions or something else, and begin: everybody here can use it at once.'), b);
-};
+/** A place with nothing in it says so in the middle, with what one can begin with. */
+const begins = new EmptyPlace({
+  at: () => {
+    const at = shown === world && ['data', 'list'].includes(world.modeOf(plane.current)) ? world.at(plane.current) : undefined;
+    return at?.tree && !at.address && !part(at.tree, 'PENDING') && moreKinds() ? { source: at.source, level: plane.current } : undefined;
+  },
+  sets: () => sets,
+  facts: (source) => factsOf((a, ask) => openAt(source, a, ask)),
+  kinds: (level) => world.tray(level)?.make ?? [],
+  take: bringIn,
+  all: () => moreKinds()?.(),
+  talk: (level) => (level !== world.root && side.offers(level) ? () => open('talk') : undefined),
+  ask: (ask, box, over) => hands.askIn(ask, box, over),
+});
+document.body.append(begins.el);
 const canvas = (): void => {
-  beginning();
+  begins.look();
   const id = plane.current;
   const at = shown === world && world.modeOf(id) === 'data' ? world.at(id) : undefined;
   const found = at?.tree && part(at.tree, 'FOUND');

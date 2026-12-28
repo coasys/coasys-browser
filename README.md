@@ -375,7 +375,12 @@ brought it (`dna-map.ts`, `dna-board.tsx`). What comes with WE and the browser i
 
 - **A set of kinds** is a tree in `trees/bundles`: kinds and flows that make sense together, each kind with an `ADDRESS`. That is what it is known by, so whoever
   takes the same set, twice or at the same moment as somebody else, gets the same kinds. What is here already stays as it is, also another kind of the same
-  name. An empty place asks with these sets what one wants to work with. "State of affairs" has the address of WE's own.
+  name. "State of affairs" has the address of WE's own.
+- **An empty place** asks in its middle what one wants to work with (`empty.ts`): State of affairs, Tasks, Notes, Decisions, then all sets, and "Only talk
+  for now", which only puts the cards away and opens the talk where there is one. Who takes a set writes the first thing right there. Only who joined and
+  has nothing yet is told to wait for the others.
+- **The name of a thing.** Each new kind marks one field as `identity` (`nameField`): AD4M then shows the model of an interpreted call the things that are
+  there, and does not make a second one of the same name. By hand two of one name stay two. A line, a loan and what is said have no such field.
 - **A kind** can get another name, icon, colour and sentence at any time, and more fields. The sentence is what the interpretation of a call goes by; a call
   that is being read is read for new kinds from then on. A shape is written whole, so whoever added a field looks a moment later whether it is still there.
 - **A flow** gets more states and steps (`flowChange`). A new state stands after the one one comes from, and none before the first.
@@ -393,7 +398,7 @@ proposal; the browser checks it, sends it back up to three times, draws it besid
 what each button writes, also when it empties a field. The model is the one the node uses by default. Without one the tab leads to where it is set up.
 
     node scripts/check-dna.mjs; AD4M_WORLD=… node scripts/check-agent.mjs       # the second with a scripted model (`fake-model.mjs`)
-    AD4M_WORLD=… node scripts/check-bundles.mjs                                 # two people at two nodes (`people-world.mjs`): an empty place, together, also in a call
+    AD4M_WORLD=… node scripts/check-bundles.mjs                                 # two people at two nodes (`people-world.mjs`): an empty place, together, also in a call, what a model is given
     AD4M_WORLD=… node scripts/check-sentence.mjs                                # a kind from a sentence, with a scripted model
     TEST_HOME=/tmp/an/empty/folder node desktop/scripts/check-agent.mjs         # in the program: the small model it can download, and the scripted one
     AD4M_WORLD=… KIND=LLAMA_SERVER MODEL=… MODEL_URL=http://127.0.0.1:… node scripts/play-agent.mjs 3 <folder>      # with a real one

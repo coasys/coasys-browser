@@ -84,11 +84,39 @@
 .dna :focus-visible, .emptyplace :focus-visible, .tray .more:focus-visible { outline: 2px solid var(--we-role-accent); outline-offset: 2px; }
 .dna.compact .dna-offers { grid-template-columns: minmax(0, 1fr); }
 /* An empty place says how to begin. */
-/* Under the name of the place, which stands in the middle of the map. */
-.emptyplace { position: fixed; z-index: 20; left: 50%; top: calc(50% + 34px); translate: -50% 0; width: min(420px, calc(100vw - 48px)); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; color: var(--we-role-text); }
+/* Under the name of the place, which stands in the middle of the map. The map is still dragged beside it. */
+.emptyplace { position: fixed; z-index: 20; left: 50%; top: calc(50% + 62px); translate: -50% 0; box-sizing: border-box; width: min(880px, calc(100vw - 24px)); max-height: calc(50% - 74px); overflow: auto; padding: 0 3px 3px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; color: var(--we-role-text); pointer-events: none; }
+.emptyplace > * { flex: none; }
+.emptyplace button, .emptyplace .edit { pointer-events: auto; }
 .emptyplace[hidden] { display: none; }
-.emptyplace b { font-size: 22px; }
+.emptyplace > b { font-size: 20px; }
+.emptyplace output:empty { display: none; }
 .emptyplace .yes { margin-top: 6px; min-height: 42px; padding: 0 22px; border-radius: 21px; }
+.emptyplace .cards { align-self: stretch; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
+.emptyplace .card { font: inherit; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; padding: 12px; text-align: left; cursor: pointer; color: var(--we-role-text); border: 1px solid var(--we-role-border, var(--line)); border-radius: 14px; background: var(--surface); }
+.emptyplace .card:hover { border-color: var(--h); background: color-mix(in oklab, var(--h) 10%, var(--surface)); }
+.emptyplace .card:disabled { opacity: 0.6; cursor: default; }
+.emptyplace .card b { display: flex; align-items: center; gap: 7px; font-size: 15px; line-height: 1.2; }
+.emptyplace .card .kinds { display: flex; flex-wrap: wrap; gap: 5px; }
+.emptyplace .card i { display: flex; align-items: center; gap: 4px; padding: 2px 8px 2px 6px; font-style: normal; font-size: 12px; font-weight: 600; border-radius: 11px; background: color-mix(in oklab, var(--h) 16%, transparent); }
+.emptyplace .card small { font-size: 12.5px; line-height: 1.35; color: var(--dim); }
+.emptyplace .card svg { width: 14px; height: 14px; flex: none; }
+.emptyplace .card b svg { width: 18px; height: 18px; }
+.emptyplace > .more { display: flex; gap: 8px; }
+.emptyplace > .more button { font: inherit; font-size: 13px; font-weight: 600; height: 34px; padding: 0 14px; cursor: pointer; color: var(--we-role-text); border: 1px solid var(--we-role-border-strong, var(--line)); border-radius: 17px; background: var(--surface); }
+.emptyplace .edit.first { position: static; translate: none; width: min(420px, 100%); box-sizing: border-box; margin-top: 4px; }
+.emptyplace .edit.first .what { font-size: 15px; color: var(--we-role-text); }
+@media (max-width: 699px) {
+  .emptyplace { top: calc(50% + 34px); max-height: calc(50% - 142px); gap: 5px; }
+  .emptyplace > b { font-size: 17px; }
+  .emptyplace > span { font-size: 13px; }
+  .emptyplace .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 2px; }
+  .emptyplace .card { padding: 7px 8px; gap: 4px; border-radius: 12px; }
+  .emptyplace .card b { font-size: 13.5px; }
+  .emptyplace .card .kinds { gap: 3px; }
+  .emptyplace .card i { padding: 1px 6px 1px 5px; font-size: 11px; }
+  .emptyplace .card small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; font-size: 11.5px; }
+}
 .tray .more { pointer-events: auto; font: inherit; flex: none; align-self: center; height: 40px; margin-left: 8px; padding: 0 14px 0 11px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; color: var(--we-role-text); border: 1px dashed color-mix(in oklab, var(--we-role-text) 40%, transparent); border-radius: 20px; background: var(--surface); }
 .tray .more[hidden] { display: none; }
 @media (max-width: 699px) { .tray .more { position: absolute; right: 10px; bottom: calc(100% + 8px); margin: 0; box-shadow: var(--shadow); } }

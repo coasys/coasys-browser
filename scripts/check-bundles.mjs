@@ -1,25 +1,34 @@
 /**
  * Bringing kinds into a place, together: an empty place shared by people at two nodes, a bundle taken by one and used by the other,
  * the same taken by both at once, a field and a state added, all of it in the middle of a call too, and somebody who may only look.
+ * The sets that stand in the empty place itself, the first thing written there, who is told to wait, and what an interpreted
+ * call is given to know: a model that answers from a script (`fake-model.mjs`, on MODEL_PORT, else the node's port + 90).
  *
  *   PORT=… AD4M_WORLD=… node scripts/check-bundles.mjs [folder for pictures]      (the world of `people-world.mjs`)
  */
+import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { Ad4mClient, counter, launch, person, poll, sourceOf } from './lib.mjs';
-const { Perspective } = await import(new URL('../web/node_modules/@coasys/ad4m/lib/index.js', import.meta.url));
+const { Literal, Perspective } = await import(new URL('../web/node_modules/@coasys/ad4m/lib/index.js', import.meta.url));
 
 const shots = process.argv[2];
 const { ok, end } = counter();
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
 const [mc, yc] = [world.mira, world.yuki].map((w) => new Ad4mClient(w.url, w.admin));
 
-// ---- a new shared place with nothing in it ----
-const own = await mc.perspective.add('Empty hall');
-const lang = await mc.languages.applyTemplateAndPublish(world.template, JSON.stringify({ SERVER_URL: world.linkUrl, UID: randomBytes(8).toString('hex'), name: 'Empty hall' }));
-const url = await mc.neighbourhood.publishFromPerspective(own.uuid, lang.address, new Perspective([]));
-const theirs = await yc.neighbourhood.joinFromUrl(url);
-const at = { mira: sourceOf(world.mira, own.uuid), yuki: sourceOf(world.yuki, theirs.uuid) };
+// ---- new shared places with nothing in them ----
+/** Made by Mira and joined by Yuki. Its name is not said in it until `named` says it. */
+async function hall(name) {
+  const own = await mc.perspective.add(name);
+  const lang = await mc.languages.applyTemplateAndPublish(world.template, JSON.stringify({ SERVER_URL: world.linkUrl, UID: randomBytes(8).toString('hex'), name }));
+  const url = await mc.neighbourhood.publishFromPerspective(own.uuid, lang.address, new Perspective([]));
+  const theirs = await yc.neighbourhood.joinFromUrl(url);
+  const said = (predicate, word) => ({ source: `ad4m://obj/${own.uuid}`, predicate, target: Literal.from(word).toUrl() });
+  const named = () => mc.perspective.addLinks(own.uuid, [{ source: `ad4m://obj/${own.uuid}`, predicate: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', target: 'we://Space' }, said('we://name', name), said('we://uuid', own.uuid), said('we://url', url.replace('neighbourhood://', ''))]);
+  return { own, theirs, named, at: { mira: sourceOf(world.mira, own.uuid), yuki: sourceOf(world.yuki, theirs.uuid) } };
+}
+const { own, theirs, named, at } = await hall('Empty hall');
 
 const browser = await launch();
 const open = async (name, url, token, how = { viewport: { width: 1440, height: 900 } }) => person(await browser.newContext({ ...how, permissions: ['camera', 'microphone'] }), { url, token, shots, name: `${name}-`, shut: true, one: true, strip: true });
@@ -37,15 +46,24 @@ const holds = async (client, uuid) => {
 };
 
 // ---- empty: how to begin ----
-await Promise.all([mira.go(`${at.mira}|`), dna(yuki, at.yuki), dna(reader, at.mira)]);
-ok('an empty place says that nothing is here, and how to begin', await poll(() => mira.page.locator('.emptyplace:not([hidden]) button').isVisible(), 15000), await text(mira, '.emptyplace'));
+const cards = (w) => w.page.locator('.emptyplace:not([hidden]) .card');
+const waits = (w) => w.page.evaluate(() => [...document.querySelectorAll('.wants:not([hidden])')].map((e) => e.innerText).join(' '));
+await Promise.all([mira.go(`${at.mira}|`), yuki.go(`${at.yuki}|`), reader.go(`${at.mira}|`)]);
+ok('the sets stand in the empty place itself, under its name', await poll(async () => (await cards(mira).count()) === 4, 15000), await text(mira, '.emptyplace'));
+ok('State of affairs, Tasks, Notes, Decisions, then all sets and only talk', (await cards(mira).evaluateAll((l) => l.map((e) => e.dataset.bundle).join())) === 'affairs,tasks,notes,decisions' && /All sets\s+Only talk for now/.test(await text(mira, '.emptyplace .more')), await text(mira, '.emptyplace'));
+ok('who joined and has nothing yet is told that it waits', await poll(async () => /Waiting for what|Nothing has come/.test(await waits(yuki)), 15000), await waits(yuki));
+ok('who made the place is not', (await waits(mira)) === '', await waits(mira));
+await named();
+ok('and nor is who has been told its name', await poll(async () => (await waits(yuki)) === '', 30000), await waits(yuki));
 await mira.shot('1-empty');
-await mira.page.locator('.emptyplace button').click();
-await mira.settle();
-ok('the page asks what one wants to work with, with sets to take', /What do you want to work with/.test(await text(mira, '.dna-begin')) && (await mira.page.locator('.dna-offer').count()) >= 8, await text(mira, '.dna'));
-ok('and shows what is in one before it is taken', /title, notes, who, due/.test(await mira.page.locator(offer('tasks')).evaluate((e) => { e.querySelector('details').open = true; return e.innerText; })));
-ok('who may only look sees the page, no button to change it, and why', /connected to look only/.test(await text(reader, '.dna-shut')) && !(await reader.page.locator('.dna-yes, .dna [data-word^="!"]').count()) && !/You can begin/.test(await text(reader, '.dna')), await text(reader, '.dna'));
+await dna(reader, at.mira);
+ok('who may only look sees the page, no button to change it, and why', await poll(async () => /connected to look only/.test(await text(reader, '.dna-shut')), 15000) && !(await reader.page.locator('.dna-yes, .dna [data-word^="!"]').count()) && !/You can begin/.test(await text(reader, '.dna')), await text(reader, '.dna'));
 await reader.shot('1-reader');
+await dna(yuki, at.yuki);
+await mira.page.locator('.emptyplace .more button', { hasText: 'All sets' }).click();
+await mira.settle();
+ok('“All sets” leads to all of them', /What do you want to work with/.test(await text(mira, '.dna-begin')) && (await mira.page.locator('.dna-offer').count()) >= 10, await text(mira, '.dna'));
+ok('and shows what is in one before it is taken', /title, notes, who, due/.test(await mira.page.locator(offer('tasks')).evaluate((e) => { e.querySelector('details').open = true; return e.innerText; })));
 
 // ---- one takes a set, the other uses it ----
 await mira.page.locator(`${offer('tasks')} .dna-yes`).click();
@@ -59,10 +77,13 @@ console.log(`     ${Date.now() - t0} ms after the yes`);
 ok('and so has who only looks', await installed(reader, 'tasks', 'Task'));
 ok('with its icon, its colour and how it moves', (await yuki.page.locator('[data-kind=Task]').getAttribute('data-tint')) === 'moss' && /open → doing → done/.test(await text(yuki, '[data-kind=Task]')), await text(yuki, '[data-kind=Task]'));
 await Promise.all([mira.shot('2-taken'), yuki.shot('2-taken')]);
+/** The box that asks for a new thing: in the middle of a place that has none, else at the tool bar. */
+const ASKING = '.tray .asking, .emptyplace .asking';
 const make = async (w, title) => {
-  await w.page.locator('.tray .asking').waitFor({ timeout: 8000 });
-  await w.page.locator('.tray .asking textarea, .tray .asking input').first().fill(title);
-  await w.page.locator('.tray .asking .go').click();
+  await w.page.locator(ASKING).waitFor({ timeout: 8000 }).catch(async (e) => { console.log('     ', await w.at(), await w.page.evaluate(() => [window.browser.world.links(window.browser.plane.current).map((l) => l.child), document.querySelector('.tray')?.innerText, document.querySelector('.emptyplace')?.outerHTML])); throw e; });
+  console.log(`     asked ${(await w.page.locator('.emptyplace .asking').count()) ? 'in the middle' : 'at the tool bar'}`);
+  await w.page.locator(ASKING).locator('textarea, input').first().fill(title);
+  await w.page.locator(ASKING).locator('.go').click();
 };
 const kindPage = async (w, kind) => { if (await w.page.locator('.dna-back').count()) await w.page.locator('.dna-back').click(); await w.page.locator(`.dna-list [data-kind=${kind}]`).click(); };
 await kindPage(yuki, 'Task');
@@ -163,6 +184,104 @@ await make(yuki, 'Who has the key?');
 ok('and what they make comes to the first', await poll(async () => /Who has the key/.test(await mira.tree(at.mira, 'Question')), 20000));
 await Promise.all([mira.shot('6-in-call-after'), yuki.shot('6-in-call-after')]);
 ok('the call goes on', (await inCall()).every(Boolean), await inCall());
-for (const [n, w] of Object.entries({ mira, yuki, reader })) ok(`${n}: nothing went wrong on the page`, w.errors.length === 0, w.errors);
+// ---- a card in the empty place, and the first thing ----
+const second = await hall('Second hall');
+await second.named();
+await Promise.all([mira.go(`${second.at.mira}|`), yuki.go(`${second.at.yuki}|`)]);
+await poll(async () => (await cards(mira).count()) === 4 && (await cards(yuki).count()) === 4, 20000);
+/** The picture as it is, and once more in a light theme. */
+const both2 = async (w, name) => {
+  await w.shot(name);
+  if (!shots) return;
+  const was = await w.page.evaluate(() => window.browser.look.chosen);
+  await w.page.evaluate(() => window.browser.look.choose('glow-light'));
+  await w.settle();
+  await w.shot(`${name}-light`);
+  await w.page.evaluate((t) => window.browser.look.choose(t), was);
+  await w.settle();
+};
+await both2(mira, '7-cards');
+const phone = await open('phone', world.mira.url, world.mira.token, { viewport: { width: 390, height: 844 } });
+await phone.go(`${second.at.mira}|`);
+await poll(async () => (await cards(phone).count()) === 4, 20000);
+ok('on a phone the cards and both ways past them have room', await phone.page.locator('.emptyplace').evaluate((e) => { const all = [...e.querySelectorAll('.card, .more button')].map((c) => c.getBoundingClientRect()); return all.length === 6 && all.every((r) => r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight - 60) && e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1; }), await phone.page.locator('.emptyplace').evaluate((e) => [e.scrollHeight, e.clientHeight, e.getBoundingClientRect().bottom]));
+await both2(phone, '7-cards');
+const press = async (w, key) => { await w.page.locator(`.emptyplace .card[data-bundle=${key}]`).click(); await yes(w); };
+const asked = (w) => w.page.locator('.emptyplace .edit.first');
+await press(mira, 'affairs');
+ok('one press and a yes: the first thing is asked for in the middle, in the sentence of its first field', await poll(async () => /^One present-tense sentence, written as if already true$/.test((await asked(mira).locator('.what').innerText({ timeout: 500 })).trim()), 20000), await text(mira, '.emptyplace'));
+ok('and only that', (await asked(mira).locator('textarea, input').count()) === 1);
+await both2(mira, '8-first');
+await asked(mira).locator('textarea').fill('We know who comes');
+await asked(mira).locator('textarea').press('Enter');
+const states = async (w, s) => [...(await w.tree(s, 'StateOfAffair')).matchAll(/We know who comes/g)].length;
+ok('Enter makes it, and both have it', await poll(async () => (await states(mira, second.at.mira)) > 0 && (await states(yuki, second.at.yuki)) > 0, 20000), [await mira.tree(second.at.mira, 'StateOfAffair'), await yuki.tree(second.at.yuki, 'StateOfAffair')]);
+ok('and the question is gone, for who made it and for the other', await poll(async () => !(await asked(mira).count()) && !(await cards(mira).count()) && !(await cards(yuki).count()), 8000), [await text(mira, '.emptyplace'), await text(yuki, '.emptyplace')]);
+
+const third = await hall('Third hall');
+await third.named();
+await phone.go(`${third.at.mira}|`);
+await poll(async () => (await cards(phone).count()) === 4, 20000);
+await press(phone, 'notes');
+await poll(async () => (await asked(phone).count()) === 1, 20000);
+ok('and nothing of the cards is left over the bar', await phone.page.evaluate(() => !document.querySelector('.emptyplace .card') && !document.elementFromPoint(100, 30).closest('.emptyplace')));
+await both2(phone, '8-first');
+await asked(phone).locator('textarea').fill('The key hangs by the door');
+await asked(phone).locator('textarea').press('Enter');
+ok('a note can be written at once on a phone too', await poll(async () => /The key hangs by the door/.test(await phone.tree(third.at.mira, 'Note')), 20000), await phone.tree(third.at.mira, 'Note'));
+
+const fourth = await hall('Fourth hall');
+await fourth.named();
+await mira.go(`${fourth.at.mira}|`);
+await poll(async () => (await cards(mira).count()) === 4, 20000);
+await mira.page.locator('.emptyplace .more button').nth(1).click();
+ok('“Only talk for now” takes the cards away, leaves a way back, and writes nothing into the place', await poll(async () => !(await cards(mira).count()) && (await mira.page.locator('.emptyplace .yes').count()) === 1, 10000) && !(await (await mc.perspective.all()).find((p) => p.uuid === fourth.own.uuid).shapes()).length, await text(mira, '.emptyplace'));
+await mira.shot('9-talk');
+await mira.page.locator('.emptyplace .yes').click();
+ok('which brings them back', (await cards(mira).count()) === 4);
+
+// ---- the name of a thing, and what a call that is interpreted is given to know ----
+const held = (await (await mc.perspective.all()).find((p) => p.uuid === second.own.uuid).shapes()).map((x) => x.shape.toJSON());
+const marked = (list) => list.map((s) => `${s.target_class.replace(/^.*[/#]/, '')}:${s.properties.filter((p) => p.identity).map((p) => p.name).join(' ')}`).sort().join();
+ok('the node holds which field is the name', marked(held) === 'StateOfAffair:title', held.map((s) => s.properties.map((p) => [p.name, p.identity])));
+const tasks = (await (await mc.perspective.all()).find((p) => p.uuid === own.uuid).shapes(['coasys://dna/tasks/Task']))[0].shape.toJSON();
+ok('and keeps it when a field is added to the kind', marked([tasks]) === 'Task:title', tasks.properties.map((p) => [p.name, p.identity]));
+const change = (w, s, tree) => w.page.evaluate(([x, t]) => window.browser.change(x, '', 'shape', t, true), [s, tree]);
+const word = (name, ...more) => [name, more.length && typeof more[0] === 'string' ? more.shift() : null, false, more];
+const made = await change(mira, second.at.mira, word('SHAPE', word('NAME', 'Plant'), word('PROPERTY', word('NAME', 'sentence'), word('TYPE', 'string'))));
+const plant = async () => (await (await mc.perspective.all()).find((p) => p.uuid === second.own.uuid).shapes()).map((x) => x.shape.toJSON()).filter((s) => s.target_class.endsWith('/Plant'));
+ok('a kind made by hand says it too', made === '' && await poll(async () => marked(await plant()) === 'Plant:sentence', 10000), [made, await plant()]);
+// Two of one name, made by hand: they stay two.
+await mira.page.evaluate((s) => void window.browser.send(s, 'StateOfAffair', 'create', { title: 'We know who comes' }), second.at.mira);
+ok('two things of the same name stay two: nothing is merged and nothing refused', await poll(async () => (await states(mira, second.at.mira)) === 2 && (await states(yuki, second.at.yuki)) === 2, 20000), await mira.tree(second.at.mira, 'StateOfAffair'));
+
+const MODEL = Number(process.env.MODEL_PORT ?? Number(new URL(world.mira.url).port) + 90);
+const script = `${process.env.AD4M_WORLD}/interpret.json`;
+writeFileSync(script, JSON.stringify([{ when: 'who brings the soup', say: JSON.stringify([{ class: 'StateOfAffair', title: 'we know  who comes' }, { class: 'StateOfAffair', title: 'We know who brings the soup' }]) }]));
+const model = spawn(process.execPath, [new URL('./fake-model.mjs', import.meta.url).pathname, String(MODEL), script], { stdio: 'inherit' });
+process.on('exit', () => model.kill());
+const rpc = await new Promise((ready, no) => {
+  const ws = new WebSocket(`${world.mira.url.replace('http', 'ws')}/api/v1/ws?token=${encodeURIComponent(world.mira.admin)}`);
+  const wait = new Map();
+  let n = 0;
+  ws.onerror = () => no(new Error('no line'));
+  ws.onmessage = (m) => { const f = JSON.parse(m.data); wait.get(f.id)?.(f); };
+  ws.onopen = () => ready((type, params = {}) => new Promise((good, bad) => { const id = `c${++n}`; wait.set(id, (f) => (f.error ? bad(new Error(`${type}: ${f.error.message}`)) : good(f.result))); ws.send(JSON.stringify({ id, type, params })); }));
+});
+await poll(() => fetch(`http://127.0.0.1:${MODEL}/seen`).then((r) => r.ok, () => false), 5000);
+const end2 = await rpc('ai.addEndpoint', { name: 'scripted', kind: 'OPEN_AI_COMPATIBLE', baseUrl: `http://127.0.0.1:${MODEL}`, capabilities: ['chat'] });
+const added = await rpc('ai.addModel', { model: { name: 'scripted', modelType: 'LLM', endpointId: end2.id ?? end2, remoteModel: 'scripted', nativeTools: true } });
+await rpc('ai.setDefaultModel', { modelType: 'LLM', id: added.id ?? added });
+const state = held.find((s) => s.target_class.endsWith('/StateOfAffair')).target_class;
+await mc.perspective.runInterpretation(second.own.uuid, [{ speaker: world.dids.mira, text: 'We still need to know who brings the soup.', timestamp: new Date().toISOString() }], 'ad4m://obj/heard-', [state]);
+const seen = await (await fetch(`http://127.0.0.1:${MODEL}/seen`)).json();
+ok('an interpreted call is given the things that are there, by their names', /We know who comes/.test(seen.at(-1)?.said ?? ''), seen.at(-1)?.said);
+// What is heard is a suggestion until somebody keeps it, and the page does not list it: the node is asked.
+const titles = () => mc.perspective.modelQuery(second.own.uuid, state, '{}').then((r) => r.instances.map((i) => i.title));
+ok('what it hears that is new comes', await poll(async () => (await titles()).includes('We know who brings the soup'), 20000), await titles());
+ok('and what is there already does not come a second time', (await titles()).length === 3, await titles());
+model.kill();
+
+for (const [n, w] of Object.entries({ mira, yuki, reader, phone })) ok(`${n}: nothing went wrong on the page`, w.errors.length === 0, w.errors);
 await browser.close();
 end();

@@ -386,15 +386,15 @@ export class MapView {
     const few = m.inside && m.things.length < 160 && of.length;
     const mine = new Set(of.filter((i) => i >= 0 && !(m.inside && i === m.tops[0])));
     ctx.strokeStyle = c.flow;
-    for (const { a, b, drawn, word } of m.named) {
+    for (const { a, b, drawn, also, word } of m.named) {
       const strong = mine.has(a) || mine.has(b);
-      if (!strong && !few && !drawn) continue;
+      if (!strong && !few && !drawn && !also) continue;
       const [x, y] = [(sx[a]! + sx[b]!) / 2, (sy[a]! + sy[b]!) / 2];
       const [dx, dy] = [sx[b]! - sx[a]!, sy[b]! - sy[a]!];
       ctx.beginPath();
       ctx.moveTo(sx[a]!, sy[a]!);
       ctx.quadraticCurveTo(x - dy * 0.16, y + dx * 0.16, sx[b]!, sy[b]!);
-      ctx.globalAlpha = Math.min(al[a]!, al[b]!) * (strong ? 0.9 : drawn ? 0.55 : 0.2);
+      ctx.globalAlpha = Math.min(al[a]!, al[b]!) * (strong ? 0.9 : drawn || also ? 0.55 : 0.2);
       ctx.lineWidth = strong ? 1.7 : 1;
       ctx.stroke();
       // The words of who drew it, where the line is long enough for them.

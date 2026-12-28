@@ -28,6 +28,8 @@ export interface Ask {
   makes?: boolean;
   /** It does something, and does not write a field: it is sent also with what was there from the start. */
   does?: boolean;
+  /** What the button says that ends it, where “Keep” would be the wrong word. */
+  go?: string;
 }
 /** What can be picked, as far as it was asked for, and how many there are. */
 export interface Picks { list: { value: string; label: string }[]; total: number }
@@ -122,6 +124,11 @@ export class Hands {
     frame.classList.add('editing');
     this.begin(ask, box);
   }
+  /** When the last box closed because it was sent. Somebody who writes and presses Esc means the box, also when it is gone a moment before. */
+  private shutAt = 0;
+  get justShut(): boolean {
+    return Date.now() - this.shutAt < 1500;
+  }
   private begin(ask: Ask, box: HTMLElement, over?: () => void): void {
     const at = (this.open = { ask, box, step: 0, values: {}, fill: () => {}, over });
     box.addEventListener('keydown', (e) => {
@@ -171,7 +178,7 @@ export class Hands {
     if (p.options.length && p.many) {
       const chosen = new Set([had].flat().filter((v) => v !== '').map(String));
       const row = el('div', 'picks');
-      const go = el('button', 'go', at.step + 1 < at.ask.params.length ? 'Next' : at.ask.does ? at.ask.title : 'Keep');
+      const go = el('button', 'go', at.step + 1 < at.ask.params.length ? 'Next' : at.ask.does ? at.ask.title : (at.ask.go ?? 'Keep'));
       go.type = 'button';
       go.onclick = () => next([...chosen]);
       for (const o of p.options) {
@@ -264,7 +271,7 @@ export class Hands {
         next(value());
       };
       note.textContent = p.hint || (p.many ? 'one per line, Shift+Enter for the next' : '');
-      const go = el('button', 'go', at.step + 1 < at.ask.params.length ? 'Next' : at.ask.does ? at.ask.title : 'Keep');
+      const go = el('button', 'go', at.step + 1 < at.ask.params.length ? 'Next' : at.ask.does ? at.ask.title : (at.ask.go ?? 'Keep'));
       go.type = 'button';
       go.onclick = () => next(value());
       box.replaceChildren(head, field, note, go);
@@ -334,6 +341,7 @@ export class Hands {
 
   private leave(sent = false): void {
     const { ask, over } = this.open ?? {};
+    if (sent) this.shutAt = Date.now();
     this.shut();
     this.rim();
     if (over) return over();

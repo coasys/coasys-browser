@@ -65,6 +65,9 @@ ok('Esc closes it and stays on the level', (await a.at()) === `${W}|Topic` && (a
 await a.tap(empty.id);
 ok('what was typed is still there', (await a.page.locator('.edit textarea').inputValue()) === 'A shed for');
 await a.type('A shed for the bicycles');
+await a.page.keyboard.press('Escape');
+await a.page.waitForTimeout(400);
+ok('Esc for a box that closed by itself just now does not lead out of the place', (await a.at()) === `${W}|Topic`, await a.at());
 ok('create: the executor has it', await poll(async () => (await rows(W, 'Topic')).some((r) => r.title === 'A shed for the bicycles')));
 ok('and it is a circle without a reload', await a.until((g) => window.browser.world.links(g).some((l) => window.browser.world.label(l.child).name === 'A shed for the bicycles'), `${W}|Topic`));
 const shed = (await a.circles(`${W}|Topic`)).find((c) => c.name.startsWith('A shed')).id;

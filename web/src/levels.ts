@@ -475,7 +475,7 @@ export class Levels {
   };
   private asking(id: string, source: string, address: string, action: Offered, params: Param[], now: Record<string, unknown> = {}, done?: (id: string) => void): Ask {
     return {
-      id, title: action.label, params, now, confirm: action.confirm, secret: params.some((p) => p.secret), picks: this.picks(source), makes: action.kind === 'create', does: !['edit', 'create'].includes(action.kind), copy: action.copy, hint: action.hint,
+      id, title: action.label, params, now, confirm: action.confirm, secret: params.some((p) => p.secret), picks: this.picks(source), makes: action.kind === 'create', does: !['edit', 'create'].includes(action.kind), go: action.name === 'join' ? 'Join' : undefined, copy: action.copy, hint: action.hint,
       send: (values) => {
         const answer = this.port.send(source, address, action.name, values);
         if (answer[0] !== 'RECEIPT') return refusalText(answer);

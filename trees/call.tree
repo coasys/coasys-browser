@@ -126,7 +126,7 @@ VIEW
                 PROP ( NAME data-do, VALUE "canvas" )
                 ON ( EVENT click )
                   DO ( CALL ( PROFILE call, NAME lines ) )
-                TEXT "Canvas"
+                TEXT ( EXPR "call.open > 0 ? `Show ${call.open} new` : 'Canvas'" )
               IF
                 TEST ( EXPR "call.open > 0" )
                 THEN

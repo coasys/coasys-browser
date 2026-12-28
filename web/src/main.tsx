@@ -159,7 +159,9 @@ const column = (): number => (innerWidth >= 2000 ? 400 : 320);
 /** How high the bar is: with a big screen it is bigger, as everything the browser says is. */
 const nav = (): number => (phone() ? 52 : innerWidth >= 2000 ? 72 : 60);
 /** What is kept free around the things of a level, the same on every one: so that nothing changes its size on the way. */
-const edges = () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : innerWidth < 1100 ? { left: 24, right: 24, top: 46, bottom: 86 } : { left: 136, right: 136, top: 46, bottom: 86 });
+const edges = () => { const top = 46 + callHigh; return phone() ? { left: 12, right: 12, top, bottom: 84 } : innerWidth < 1100 ? { left: 24, right: 24, top, bottom: 86 } : { left: 136, right: 136, top, bottom: 86 }; };
+/** How high the strip of a call under the bar is. The things begin below it. */
+let callHigh = 0;
 world.window = () => ({ w: innerWidth, h: innerHeight - nav(), ...edges() });
 const plane = new Plane(stage, shown, {
   liveCap: num('cap', 5),
@@ -191,7 +193,7 @@ const called = new Calls(media, ears, () => {
 });
 document.body.append(called.el);
 /** How much of the top the call takes: what stands there stands below it. On the whole stage it is over everything. */
-const under = (): void => { const h = called.el.hidden || called.size === 'large' ? 0 : called.el.offsetHeight; document.documentElement.style.setProperty('--call', h ? `${h + 8}px` : '0px'); };
+const under = (): void => { const h = called.el.hidden || called.size === 'large' ? 0 : called.el.offsetHeight; const now = h ? h + 8 : 0; if (now === callHigh) return; callHigh = now; document.documentElement.style.setProperty('--call', `${now}px`); plane.settle(); };
 new ResizeObserver(under).observe(called.el);
 others = new Others(plane, world, () => (carrier && shown === world ? carrier.sources() : []), () => shown === world, (t) => say(t));
 document.body.append(others.el, others.row);
@@ -325,6 +327,8 @@ addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || document.querySelector('dialog[open], :popover-open') || (e.target instanceof Element && e.target.closest('.edit'))) return;
   if (dropped) drop(false);
   else if (hands.chosen && inspector.id) hands.choosing();
+  // Pressed for a box that closed by itself just now: it does not lead out of the place.
+  else if (hands.justShut) void 0;
   else return;
   e.preventDefault();
   e.stopImmediatePropagation();

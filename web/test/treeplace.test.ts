@@ -138,3 +138,18 @@ test('what is held stays while the rest move across', () => {
   assert.equal(fresh.x[0], kept);
   assert.equal(lineFade(false, 5000), 1);
 });
+
+test('many of them stand in rows and can be told apart', () => {
+  // As our own space: 8, each with some, and those with some more.
+  const by = tree(8, 8, 9);
+  const m = placeTree(by, f);
+  apart(m);
+  assert.ok(m.least > 0.004 * Math.min(f.w, f.h), `the smallest is ${m.least}`);
+  const [w, h] = [Math.max(...m.x) - Math.min(...m.x), Math.max(...m.y) - Math.min(...m.y)];
+  assert.ok(w > f.w * 0.5 && h > f.h * 0.5, `it fills ${w} by ${h}`);
+  for (const [p, list] of m.kids.entries()) for (const c of list) {
+    assert.ok(m.y[c]! > m.y[p]!, 'a child stands below what it hangs on');
+    assert.ok(Math.abs(m.r[c]! / m.r[p]! - CHILD) < 1e-9);
+  }
+  assert.deepEqual([...placeTree(by, f).x], [...m.x], 'the same again');
+});

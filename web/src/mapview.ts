@@ -81,6 +81,7 @@ export class MapView {
     host.append(this.near, this.doors, this.key_, this.tip, this.told);
     // SEAM(map-m1): the tilt of the ground, kept while the map is open.
     this.tilt = new Tilt(host, plane, world, () => this.soon());
+    plane.tipped = this.tilt;
     this.key_.hidden = this.doors.hidden = true;
     this.told.setAttribute('role', 'status');
     this.near.setAttribute('role', 'group');
@@ -245,9 +246,11 @@ export class MapView {
         al[i] = whole * (1 - ke);
       }
     }
+    let onward: { m: Drawing; ox: number; oy: number; scale: number } | undefined;
     if (inner) {
       const to = this.plane.seen(deep!);
       const T = this.plane.span * to.k;
+      onward = { m: inner, ox: to.x, oy: to.y, scale: T };
       inner.things.forEach((x, k) => {
         const i = m.at.get(x.id);
         if (i === undefined) return;
@@ -269,7 +272,7 @@ export class MapView {
     const rest = here && ke === 0;
     const chosen = this.plane.chosen === undefined ? undefined : m.at.get(this.plane.chosen);
     // SEAM(map-m1): the ground under the things. A thing's screen x is left as it is.
-    this.tilt.lay(ctx, m, { w: this.w, h: this.h, ox: at.x, oy: at.y, scale: S, inside: Boolean(m.inside), crossing: ke, show: here && !this.plane.moving, sx, sy, ey, ...(middle ? { middle } : {}), colour: c.flow });
+    this.tilt.lay(ctx, m, { w: this.w, h: this.h, ox: at.x, oy: at.y, scale: S, crossing: ke, ...(onward ? { next: onward } : {}), show: here && !this.plane.moving, sx, sy, ey, ...(middle ? { middle } : {}), colour: c.flow });
     if (fade > 0.03) this.lines(m, middle, whole * (1 - ke) * fade, c); // SEAM(map-m2)
     if (fade > 0.03) this.ties(m, rest ? [this.hover, chosen ?? -1] : [], c);
     if (middle) this.middle(m, middle, sums, whole * (1 - ke), c);

@@ -14,6 +14,7 @@
  * - A frame is a label, a preview (content drawn, session paused) or live. Mounting happens only while
  *   the camera is still.
  */
+import type { Grip } from './tilt';
 import { type Field, fieldOf, WORDS_FROM } from './arrange';
 import { icon } from './icon';
 import { tintOf } from './look';
@@ -1596,6 +1597,10 @@ export class Plane {
     return false;
   }
 
+  /** The ground of a map can be tipped. Then what is under the pointer is not where the flat one has it. */
+  tipped?: { grip(x: number, y: number): Grip | undefined; keep(grip: Grip, scale: number, oy: number): { x: number; y: number } | undefined };
+  /** What the wheel holds, and where the pointer was: the same all the way in. */
+  private held?: { grip: Grip; x: number; y: number; at: string };
   private applyWheel(): void {
     const { dk, x, y } = this.wheel;
     this.wheel.dk = 1;
@@ -1604,7 +1609,17 @@ export class Plane {
     const k0 = this.cam.k;
     const rest = this.fit(this.path).k;
     const k = Math.max(this.path.length > 1 ? rest * 0.04 : rest * 0.5, Math.min(rest * this.most(), k0 * dk));
+    const at = this.current;
+    if (k <= k0 || !this.held || this.held.at !== at || Math.hypot(this.held.x - x, this.held.y - y) > 3) {
+      const grip = this.tipped?.grip(x, y);
+      this.held = grip && { grip, x, y, at };
+    }
     this.cam = { x: this.cam.x + px / k0 - px / k, y: this.cam.y + py / k0 - py / k, k };
+    if (this.held) {
+      const now = this.seen(this.path);
+      const to = this.tipped?.keep(this.held.grip, this.span * now.k, now.y);
+      if (to) this.cam = { x: this.cam.x - (to.x - now.x) / k, y: this.cam.y - (to.y - now.y) / k, k };
+    }
     // Out to all of a map one comes to its middle, from wherever one was.
     if (k < k0 && k < rest * 2.2 && this.world.extent?.(this.current)) {
       const whole = this.fit(this.path);
@@ -1623,6 +1638,7 @@ export class Plane {
     clearTimeout(this.wheel.idle);
     this.wheel.on = false;
     this.wheel.dk = 1;
+    this.held = undefined;
     const now = performance.now();
     this.crossing = { last: now, until: now + 1600 };
     void this.go(into ? [...this.path, into] : this.path.slice(0, -1));
@@ -1662,6 +1678,7 @@ export class Plane {
   /** The wheel stopped: enter what fills the screen, leave what has become small, or stay. */
   private wheelEnd = (): void => {
     this.wheel.on = false;
+    this.held = undefined;
     const rest = this.fit(this.path).k;
     if (this.cam.k < rest * 0.72 && this.path.length > 1) {
       // Out as many levels as the camera has passed.

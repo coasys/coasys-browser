@@ -2,19 +2,20 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { describe } from '../src/describe';
 import { MemorySpace } from '../src/memory';
-import { contours, heightDamp, heightField, hereCounts, LEVELS, measures, rollUp, sampleAt, TILT, tiltAngle, tiltPoint, unitRange } from '../src/tilt';
+import { contours, heightDamp, heightField, hereCounts, keepAt, LEVELS, measures, RISE, rollUp, sampleAt, TILT, tiltAngle, tiltPoint, unitRange } from '../src/tilt';
 import { node as n } from '../src/tree';
 
 const by = [-1, 0, 0, 1];
 const order = [0, 1, 2, 3];
 
-test('the ground is flat inside a thing, and tipped at the whole', () => {
-  assert.equal(tiltAngle(false, false, 0), 0);
-  assert.equal(tiltAngle(true, true, 0), 0);
-  assert.equal(tiltAngle(true, false, 0), TILT);
-  assert.equal(tiltAngle(true, false, 1), 0);
-  assert.equal(tiltAngle(true, false, 0.5), TILT / 2);
-  assert.equal(tiltAngle(true, true, 0.25), 0);
+test('the ground stays tipped from map to map, and lies flat on the way into a page', () => {
+  assert.equal(tiltAngle(0, false, 0), 0);
+  assert.equal(tiltAngle(1, false, 0), TILT);
+  assert.equal(tiltAngle(0.5, false, 0), TILT / 2);
+  assert.equal(tiltAngle(1, false, 1), 0);
+  assert.equal(tiltAngle(1, false, 0.5), TILT / 2);
+  assert.equal(tiltAngle(1, true, 1), TILT);
+  assert.equal(tiltAngle(0.5, true, 0.25), TILT / 2);
 });
 
 test('a thing does not move sideways when the ground tilts', () => {
@@ -83,4 +84,20 @@ test('a number keeps the unit its shape gives it', () => {
   assert.equal(title.unit, undefined);
   const offered = measures(false, false, d.each!.fields.filter((f) => f.type === 'number' && f.unit).map((f) => ({ id: `${d.name}\t${f.name}`, label: `${d.label} ${f.label}`, unit: f.unit! })));
   assert.deepEqual(offered.map((m) => m.label), ['how much is there', 'jug holds (l)']);
+});
+
+test('what is held on the tipped ground stays under the pointer while one goes nearer', () => {
+  const field = heightField([{ x: -0.3, y: 0.1, v: 5 }, { x: 0.2, y: -0.2, v: 2 }, { x: 0.3, y: 0.3, v: 9 }, { x: 0, y: 0, v: 1 }]);
+  const [w, h] = [1440, 900];
+  const grip = { mx: 0.3, my: 0.3, x: 980, y: 520 };
+  let oy = h / 2;
+  for (let scale = 700; scale < 40000; scale *= 1.15) {
+    const to = keepAt(field, TILT, w, h, scale, grip, oy);
+    assert.ok(to, `at ${scale}`);
+    oy = to.y;
+    const span = field.size * scale;
+    const ground = sampleAt(field, (w / 2 - to.x) / scale, (h / 2 - to.y) / scale);
+    const p = tiltPoint(to.x + grip.mx * scale, to.y + grip.my * scale, sampleAt(field, grip.mx, grip.my), TILT, h / 2, span * RISE, ground, heightDamp(span, h * 0.72));
+    assert.ok(Math.hypot(p.x - grip.x, p.y - grip.y) < 0.5, `${p.x} ${p.y} at ${scale}`);
+  }
 });

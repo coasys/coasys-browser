@@ -1,11 +1,13 @@
 /**
  * The ground of a map, tipped so that height can be seen. The click dummy lays this in `fieldOf`: a grid, blurred,
  * then contour lines, and a tilt about the horizontal through the middle of the window. Screen x does not change.
- * Flat by itself inside a thing; at the whole it tips again. What the height means is chosen from the data.
+ * It stays tipped on the way into a thing that is a map too, and only a page lies flat. What the height means is chosen
+ * from the data.
  */
 import type { Drawing, Levels } from './levels';
 import { coded, split } from './levels';
 import { part, textOf, type Tree } from './tree';
+import { ease } from './treeplace';
 
 /** How far the ground tips, at the whole. The dummy uses 56 degrees. */
 export const TILT = 56 * Math.PI / 180;
@@ -15,6 +17,10 @@ export const RISE = 0.15;
 export const LEVELS = [0.07, 0.16, 0.27, 0.39, 0.52, 0.66, 0.8, 0.92];
 /** Cells on a side. The dummy uses 140; this is enough, and it is built once. */
 const GRID = 96;
+
+/** How long the ground takes to tip, in ms. */
+export const TIP = 700;
+const span = (): number => (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : TIP);
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
@@ -26,13 +32,14 @@ export interface Measure {
 }
 
 /**
- * The angle of the ground. Nothing, when one has not asked, and inside a thing.
- * At the whole it is `TILT`. On the way in it eases off: `crossing` is 0 outside and 1 arrived.
+ * The angle of the ground. `tipped` is how far it has tipped by now, from 0 to 1. On the way into another map it stays.
+ * On the way into a page it eases off: `crossing` is 0 outside and 1 arrived.
  */
-export function tiltAngle(wanted: boolean, inside: boolean, crossing: number): number {
-  if (!wanted || inside) return 0;
+export function tiltAngle(tipped: number, map: boolean, crossing: number): number {
+  if (!(tipped > 0)) return 0;
+  if (map) return TILT * Math.min(1, tipped);
   const k = Number.isFinite(crossing) ? clamp(crossing, 0, 1) : 0;
-  return TILT * (1 - k);
+  return TILT * Math.min(1, tipped) * (1 - k);
 }
 
 /**
@@ -281,6 +288,36 @@ export function contours(field: HeightField, levels: readonly number[] = LEVELS)
   return out;
 }
 
+/** A place on the ground, and where in the window it is seen. */
+export interface Grip { mx: number; my: number; x: number; y: number }
+/** Where `f` is nought, nearest to `from`, looked for so far to both sides. */
+function nought(f: (v: number) => number, from: number, far: number): number | undefined {
+  const N = 48;
+  let [up, down] = [f(from), f(from)];
+  if (!up) return from;
+  for (let i = 1; i <= N; i++) for (const side of [1, -1]) {
+    const v = from + (side * far * i) / N;
+    const now = f(v);
+    const was = side > 0 ? up : down;
+    if (side > 0) up = now; else down = now;
+    if (was > 0 === now > 0) continue;
+    let [a, b] = [v - (side * far) / N, v];
+    for (let k = 0; k < 24; k++) { const c = (a + b) / 2; if (f(c) > 0 === was > 0) a = c; else b = c; }
+    return (a + b) / 2;
+  }
+  return undefined;
+}
+/** Where the middle of a map has to be, so that a place on the tipped ground is seen where it is held. Undefined, when it can't be. */
+export function keepAt(field: HeightField, angle: number, w: number, h: number, scale: number, grip: Grip, oy: number): { x: number; y: number } | undefined {
+  const ox = grip.x - grip.mx * scale;
+  const lift = field.size * scale * RISE;
+  const damp = heightDamp(field.size * scale, Math.min(w, h) * 0.72);
+  const top = sampleAt(field, grip.mx, grip.my);
+  const seen = (o: number) => tiltPoint(0, o + grip.my * scale, top, angle, h / 2, lift, sampleAt(field, (w / 2 - ox) / scale, (h / 2 - o) / scale), damp).y - grip.y;
+  const y = nought(seen, oy, h * 2);
+  return y === undefined ? undefined : { x: ox, y };
+}
+
 /** What one frame needs, already in pixels, apart from the places the map worked out. */
 export interface TiltView {
   w: number;
@@ -288,8 +325,9 @@ export interface TiltView {
   ox: number;
   oy: number;
   scale: number;
-  inside: boolean;
+  /** How far one is on the way into a thing, and the map in there, when there is one. */
   crossing: number;
+  next?: { m: Drawing; ox: number; oy: number; scale: number };
   show: boolean;
   sx: Float64Array;
   sy: Float64Array;
@@ -309,17 +347,24 @@ const pathsOf = (t: Tree | null): string[][] => {
 };
 
 /**
- * The button, the key, and the ground drawn under the things. The wish to be tilted is kept here, so that
- * going into a thing lays it flat and coming out tips it again. It is not written into a tree.
+ * The button, the key, and the ground drawn under the things. The wish to be tilted is kept here, for every map
+ * one goes into. It is not written into a tree.
  */
 export class Tilt {
   private box: HTMLElement;
   private wanted = false;
+  /** The movement of the ground: from how far tipped, and since when. */
+  private from = 0;
+  private since = -Infinity;
   /** Which height is showing. `T` from flat always comes back to how much is there. */
   private measure = 'much';
   private painted = '';
   private offered?: { m: Drawing; list: Measure[] };
-  private made?: { m: Drawing; measure: string; places: number; field: HeightField; lines: Contour[] };
+  /** The grounds that are built: of the map one is in, and of the one that one goes to. */
+  private made: { m: Drawing; measure: string; places: number; field: HeightField; lines: Contour[] }[] = [];
+
+  /** The ground as it was last drawn, while it is tipped. */
+  private last?: { m: Drawing; view: TiltView; field: HeightField; angle: number };
 
   constructor(host: HTMLElement, private plane: { current: string; currentPath: string[]; chosen?: string; moving: boolean; where(id: string): unknown; turn(path: string[]): void }, private world: Levels, private redraw: () => void) {
     this.box = document.createElement('div');
@@ -333,7 +378,7 @@ export class Tilt {
       const b = e.target instanceof Element ? e.target.closest('button') : null;
       if (!b || !this.box.contains(b)) return;
       if (b.dataset.tilt) this.toggle();
-      else if (b.dataset.measure) { this.wanted = true; this.measure = b.dataset.measure; this.redraw(); }
+      else if (b.dataset.measure) { this.measure = b.dataset.measure; this.tip(true); }
     });
     addEventListener('wheel', (e) => { if (e.target instanceof Element && e.target.closest('.map-tilt')) e.stopImmediatePropagation(); }, { capture: true });
     addEventListener('keydown', this.onKey, true);
@@ -354,7 +399,9 @@ export class Tilt {
    * only when it changes, so a map of thousands stays as fast.
    */
   lay(ctx: CanvasRenderingContext2D, m: Drawing, view: TiltView): void {
-    const angle = tiltAngle(this.wanted, view.inside, view.crossing);
+    const tipped = this.tipped();
+    if (tipped !== (this.wanted ? 1 : 0)) this.redraw();
+    const angle = tiltAngle(tipped, Boolean(view.next), view.crossing);
     let offers: Measure[] | undefined;
     if (this.wanted && (angle > 0.01 || view.show)) {
       offers = this.offersFor(m);
@@ -364,16 +411,50 @@ export class Tilt {
       if (this.box.hidden) this.box.hidden = false;
       this.paint(offers);
     } else if (!this.box.hidden) this.box.hidden = true;
-    if (angle < 0.01 || !(view.scale > 0)) return;
-    const built = this.built(m);
-    this.drawLines(ctx, view, built.field, built.lines, angle);
-    this.stand(m, view, built.field, angle);
+    this.last = undefined;
+    if (angle < 0.001 || !(view.scale > 0)) return;
+    const next = view.next && view.next.scale > 0 ? view.next : undefined;
+    const built = this.built(m, next?.m);
+    this.drawLines(ctx, view, built.field, built.lines, angle, next ? 1 - view.crossing : 1);
+    const inner = next && this.built(next.m, m);
+    if (next && inner) this.drawLines(ctx, { ...view, ...next }, inner.field, inner.lines, angle, view.crossing);
+    this.stand(m, view, built.field, angle, next && inner ? { m: next.m, view: { ...view, ...next }, field: inner.field } : undefined);
+    this.last = { m, view, field: built.field, angle };
+  }
+
+  /** What the pointer is on: a thing, or else the ground there. Undefined while the ground is flat. */
+  grip(x: number, y: number): Grip | undefined {
+    if (!this.last) return undefined;
+    const { m, view, field, angle } = this.last;
+    let [best, far] = [-1, Infinity];
+    for (let i = 0; i < m.things.length; i++) {
+      const r = m.r[i]! * view.scale;
+      const d = Math.hypot(view.sx[i]! - x, view.sy[i]! - y);
+      if (r < view.h / 2 && d < Math.max(12, r) && d < far) [best, far] = [i, d];
+    }
+    if (best >= 0) return { mx: m.x[best]!, my: m.y[best]!, x: view.sx[best]!, y: view.sy[best]! };
+    const mx = (x - view.ox) / view.scale;
+    const onto = this.onto(view, field, angle);
+    const my = nought((v) => onto(view.oy + v * view.scale, mx, v) - y, (y - view.oy) / view.scale, (view.h * 2) / view.scale);
+    return my === undefined ? undefined : { mx, my, x, y };
+  }
+  /** Where the middle of the map has to be at another scale, so that what is held stays where it is in the window. */
+  keep(grip: Grip, scale: number, oy: number): { x: number; y: number } | undefined {
+    return this.last && keepAt(this.last.field, this.last.angle, this.last.view.w, this.last.view.h, scale, grip, oy);
   }
 
   private toggle(): void {
-    if (this.wanted) this.wanted = false;
-    else { this.wanted = true; this.measure = 'much'; }
+    if (!this.wanted) this.measure = 'much';
+    this.tip(!this.wanted);
+  }
+  /** Tip it or lay it flat, from where it is by now. */
+  private tip(on: boolean): void {
+    if (on !== this.wanted) (this.from = this.tipped()), (this.since = performance.now()), (this.wanted = on);
     this.redraw();
+  }
+  private tipped(): number {
+    const to = this.wanted ? 1 : 0;
+    return this.from + (to - this.from) * ease((performance.now() - this.since) / span());
   }
 
   private onKey = (e: KeyboardEvent): void => {
@@ -470,13 +551,15 @@ export class Tilt {
     return s;
   }
 
-  private built(m: Drawing): { field: HeightField; lines: Contour[] } {
+  private built(m: Drawing, other?: Drawing): { field: HeightField; lines: Contour[] } {
     const places = this.placesOf(m);
-    if (this.made?.m === m && this.made.measure === this.measure && this.made.places === places) return this.made;
+    const had = this.made.find((g) => g.m === m && g.measure === this.measure && g.places === places);
+    if (had) return had;
     const field = heightField(this.samples(m));
     const lines = contours(field);
-    this.made = { m, measure: this.measure, places, field, lines };
-    return this.made;
+    const ground = { m, measure: this.measure, places, field, lines };
+    this.made = [ground, ...this.made.filter((g) => g.m !== m && g.m === other)];
+    return ground;
   }
 
   private samples(m: Drawing): { x: number; y: number; v: number }[] {
@@ -516,14 +599,14 @@ export class Tilt {
     return Number.isFinite(v) ? Math.max(0, v) : 0;
   }
 
-  private drawLines(ctx: CanvasRenderingContext2D, view: TiltView, field: HeightField, lines: Contour[], angle: number): void {
-    if (!lines.length) return;
+  private drawLines(ctx: CanvasRenderingContext2D, view: TiltView, field: HeightField, lines: Contour[], angle: number, strength: number): void {
+    if (!lines.length || strength < 0.02) return;
     const { ox, oy, scale, w, h, colour } = view;
     const cy = h / 2;
     const lift = field.size * scale * RISE;
     const damp = heightDamp(field.size * scale, Math.min(w, h) * 0.72);
     const ground = sampleAt(field, (w / 2 - ox) / scale, (h / 2 - oy) / scale);
-    const fade = Math.sin(angle) / Math.sin(TILT);
+    const fade = (Math.sin(angle) / Math.sin(TILT)) * strength;
     ctx.save();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
@@ -547,17 +630,28 @@ export class Tilt {
     ctx.restore();
   }
 
-  /** Stand each thing on the ground under it. Only y is written. */
-  private stand(m: Drawing, view: TiltView, field: HeightField, angle: number): void {
-    const { sx, sy, ey, ox, oy, scale, w, h } = view;
-    const cy = h / 2;
+  /** Where a point of the map stands on its ground, from where it would be on the flat one. */
+  private onto(view: TiltView, field: HeightField, angle: number): (y: number, mx: number, my: number) => number {
+    const { ox, oy, scale, w, h } = view;
     const lift = field.size * scale * RISE;
     const damp = heightDamp(field.size * scale, Math.min(w, h) * 0.72);
     const ground = sampleAt(field, (w / 2 - ox) / scale, (h / 2 - oy) / scale);
+    return (y, mx, my) => tiltPoint(0, y, sampleAt(field, mx, my), angle, h / 2, lift, ground, damp).y;
+  }
+  /** Stand each thing on the ground under it. Only y is written. What is in both maps goes over from one ground to the other. */
+  private stand(m: Drawing, view: TiltView, field: HeightField, angle: number, next?: { m: Drawing; view: TiltView; field: HeightField }): void {
+    const { sy, ey, crossing: k } = view;
+    const here = this.onto(view, field, angle);
+    const there = next && this.onto(next.view, next.field, angle);
     for (let i = 0; i < m.things.length; i++) {
-      sy[i] = tiltPoint(sx[i]!, sy[i]!, sampleAt(field, m.x[i]!, m.y[i]!), angle, cy, lift, ground, damp).y;
-      ey[i] = tiltPoint(sx[i]!, ey[i]!, sampleAt(field, m.cx[i]!, m.cy[i]!), angle, cy, lift, ground, damp).y;
+      const j = next?.m.at.get(m.things[i]!.id);
+      const [s, e] = [sy[i]!, ey[i]!];
+      sy[i] = here(s, m.x[i]!, m.y[i]!);
+      ey[i] = here(e, m.cx[i]!, m.cy[i]!);
+      if (j === undefined) continue;
+      sy[i]! += (there!(s, next!.m.x[j]!, next!.m.y[j]!) - sy[i]!) * k;
+      ey[i]! += (there!(e, next!.m.cx[j]!, next!.m.cy[j]!) - ey[i]!) * k;
     }
-    if (view.middle && m.middle) view.middle.y = tiltPoint(view.middle.x, view.middle.y, sampleAt(field, m.middle.x, m.middle.y), angle, cy, lift, ground, damp).y;
+    if (view.middle && m.middle) view.middle.y = here(view.middle.y, m.middle.x, m.middle.y);
   }
 }

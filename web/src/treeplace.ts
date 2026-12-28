@@ -53,6 +53,68 @@ function opened(by: ArrayLike<number>, n: number): Int32Array {
   return up;
 }
 
+/** So small may the smallest be in one row, of the shorter side of the level. */
+const READ = 0.01;
+/** The radius of the smallest, when all of it is fitted into the field. */
+function small(x: Float64Array, y: Float64Array, rad: Float64Array, field: Field): number {
+  let [x0, x1, y0, y1, least] = [Infinity, -Infinity, Infinity, -Infinity, Infinity];
+  for (let i = 0; i < rad.length; i++) (x0 = Math.min(x0, x[i]! - rad[i]!)), (x1 = Math.max(x1, x[i]! + rad[i]!)), (y0 = Math.min(y0, y[i]! - rad[i]!)), (y1 = Math.max(y1, y[i]! + rad[i]!)), (least = Math.min(least, rad[i]!));
+  return least * Math.min(field.w / Math.max(1e-9, x1 - x0), field.h / Math.max(1e-9, y1 - y0));
+}
+/** Boxes in rows, in their order: about as wide for their height as `shape`. Where each begins, and how much room all take. */
+function rows(w: number[], h: number[], gap: number, shape: number): { x: number[]; y: number[]; w: number; h: number } {
+  let [most, area] = [0, 0];
+  for (let i = 0; i < w.length; i++) (most = Math.max(most, w[i]!)), (area += (w[i]! + gap) * (h[i]! + gap));
+  const width = Math.max(most, Math.sqrt(area * shape) * 1.04);
+  const out = { x: [] as number[], y: [] as number[], w: 0, h: 0 };
+  let [at, top, tall, from] = [0, 0, 0, 0];
+  const lines: [number, number, number][] = [];
+  for (let i = 0; i < w.length; i++) {
+    if (at > 0 && at + w[i]! > width) lines.push([from, i, at - gap]), (top += tall + gap), (at = 0), (tall = 0), (from = i);
+    out.x.push(at); out.y.push(top);
+    at += w[i]! + gap; tall = Math.max(tall, h[i]!); out.w = Math.max(out.w, at - gap);
+  }
+  lines.push([from, w.length, at - gap]);
+  // Each row stands in the middle beneath the thing.
+  for (const [a, b, long] of lines) for (let j = a; j < b; j++) out.x[j]! += (out.w - long) / 2;
+  out.h = top + tall;
+  return out;
+}
+/** The tree in rows: first those with nothing on them, close together, then those with something, each a block of its own. */
+function packed(kids: number[][], tops: number[], order: number[], rad: Float64Array, shape: number, x: Float64Array, y: Float64Array): void {
+  const n = rad.length;
+  const [w, h] = [new Float64Array(n), new Float64Array(n)];
+  const inside: { ids: number[]; x: number[]; y: number[] }[] = [];
+  const lay = (list: number[], gapOf: number, want: number) => {
+    const [bare, full] = [list.filter((c) => !kids[c]!.length), list.filter((c) => kids[c]!.length)];
+    const put = { ids: [...bare, ...full], x: [] as number[], y: [] as number[], w: 0, h: 0 };
+    const [a, b] = [rows(bare.map((c) => w[c]!), bare.map((c) => h[c]!), bare.length ? rad[bare[0]!]! * 0.5 : 0, Math.max(want, 2)), rows(full.map((c) => w[c]!), full.map((c) => h[c]!), gapOf, want)];
+    put.w = Math.max(a.w, b.w);
+    const under = bare.length && full.length ? a.h + gapOf * 0.7 : 0;
+    for (let i = 0; i < bare.length; i++) put.x.push(a.x[i]! + (put.w - a.w) / 2), put.y.push(a.y[i]!);
+    for (let i = 0; i < full.length; i++) put.x.push(b.x[i]! + (put.w - b.w) / 2), put.y.push(b.y[i]! + under);
+    put.h = full.length ? under + b.h : a.h;
+    return put;
+  };
+  for (let k = order.length - 1; k >= 0; k--) {
+    const i = order[k]!;
+    const d = 2 * rad[i]!;
+    if (!kids[i]!.length) { w[i] = h[i] = d; continue; }
+    const put = lay(kids[i]!, d * 0.55, 1.5);
+    w[i] = Math.max(d, put.w);
+    h[i] = d * (1 + AIR / 2) + put.h;
+    for (let j = 0; j < put.ids.length; j++) (put.x[j]! += (w[i]! - put.w) / 2), (put.y[j]! += d * (1 + AIR / 2));
+    inside[i] = put;
+  }
+  const all = lay(tops, 2 * (rad[tops[0]!] ?? 1) * 1.1, shape);
+  const at = (c: number, left: number, top: number) => { x[c] = left + w[c]! / 2; y[c] = top + rad[c]!; };
+  all.ids.forEach((c, j) => at(c, all.x[j]!, all.y[j]!));
+  for (const i of order) {
+    const put = inside[i];
+    if (put) put.ids.forEach((c, j) => at(c, x[i]! - w[i]! / 2 + put.x[j]!, y[i]! - rad[i]! + put.y[j]!));
+  }
+}
+
 /** `by`: what each hangs on, by its number, or -1. The same shape `chart` returns. */
 export function placeTree(by: ArrayLike<number>, field: Field): Chart {
   const n = by.length;
@@ -90,6 +152,8 @@ export function placeTree(by: ArrayLike<number>, field: Field): Chart {
     const top = y[i]! + rad[i]! * (1 + AIR);
     for (const c of list) (x[c] = at + wide[c]! / 2), (y[c] = top + rad[c]!), (at += wide[c]!);
   }
+  // With many of them one row is a line that nobody can read. Then what hangs on a thing stands in rows beneath it.
+  if (n && small(x, y, rad, field) < READ * Math.min(field.w, field.h)) packed(kids, tops, order, rad, field.w / field.h, x, y);
   let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
   for (let i = 0; i < n; i++) {
     const [a, b, c, d] = [x[i]! - rad[i]!, x[i]! + rad[i]!, y[i]! - rad[i]!, y[i]! + rad[i]!];

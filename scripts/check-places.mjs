@@ -58,10 +58,10 @@ ok('what one is in has no button to turn it', await page.evaluate(() => { const 
 // ---- the next step of a thing, at the thing ----
 const tap = async (id) => { const [x, y] = await page.evaluate((i) => { const r = document.querySelector(`.frame[data-path="${[...window.browser.plane.currentPath, i].join('/')}"]`).querySelector('.disc').getBoundingClientRect(); return [r.x + r.width / 2, r.y + 12]; }, id); await page.mouse.click(x, y); await page.waitForTimeout(200); };
 await tap('hall|t-ladder');
-const next = () => page.locator('.over .rim.next button[data-act]').allInnerTexts();
+const next = () => page.locator('.inspector [data-act]').allInnerTexts();
 ok('a press on a task shows its next step', (await next()).join() === 'begin', await next());
 await p.shot('06-next-step');
-await page.locator('.over .rim.next button', { hasText: 'begin' }).click();
+await page.locator('.inspector [data-act]', { hasText: 'begin' }).click();
 await p.settle(300);
 ok('and takes it', (await p.circles('hall|Task')).find((c) => c.id === 'hall|t-ladder').kind === 'task · under way', await p.circles('hall|Task'));
 ok('now there are two others, one of which needs a second person', (await next()).join() === 'put back,say it is done · 0 of 2', await next());

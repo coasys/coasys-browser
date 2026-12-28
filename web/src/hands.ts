@@ -95,6 +95,8 @@ export class Hands {
   get chosen(): string | undefined {
     return this.picked;
   }
+  /** What is chosen says itself what can be done with it, somewhere else. */
+  told: (id: string) => boolean = () => false;
   /** Another thing is chosen now, or none. */
   onPick?: (id?: string) => void;
   private pick(id?: string): void {
@@ -357,6 +359,10 @@ export class Hands {
     const id = this.plane.current;
     const here = this.picked && this.plane.where(this.picked);
     if (this.picked && !here) this.picked = undefined;
+    if (here && this.told(this.picked!)) {
+      if (!(this.open && this.plane.over.contains(this.open.box))) this.shown = '', this.plane.over.replaceChildren();
+      return;
+    }
     const chosen = here ? this.world.rim(this.picked!) : undefined;
     const rim = here ? chosen : this.world.rim(id);
     const over = this.plane.over;

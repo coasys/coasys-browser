@@ -131,9 +131,13 @@ Only "Make room" moves others, and never what somebody placed.
 - **Left, the outline** (`outline.ts`): press the last name in the bar, or O. The things of the space as a tree, on the rows of the list
   (`things.ts`) with folds and a filter of its own: nothing opens or hides on the canvas. A press shows the thing where it stands, two go in. A
   pin makes it a column. The talk is the other tab of that column.
-- **Right, what is chosen** (`inspector.ts`): made from the description of its kind, always in the same order. It lies over the canvas; only the
-  camera moves when the thing would be under it. With nothing chosen the tray is there instead. About the place itself opens at the same side.
-- **Under the bar, the call**, as a strip between the two.
+- **Right, what is chosen** (`inspector.ts`): made from the description of its kind, always in the same order. What the browser can do with it
+  on the canvas (open it there, connect it) is there too. With nothing chosen the tray is there instead. About the place itself opens at the same side.
+- **Under the bar, the call**, as one row between the two: faces, what one sends, transcript, interpreting, leave. The devices, who is in it and what was
+  said are behind one button. It can be a window or the whole stage too (`call-size`).
+
+Whatever opens takes room from the stage, and moves nothing on it: a level is worked out for the window, and `Plane.stage` puts all of it into the
+part that is free, smaller when it has to be. No card is under a panel at rest.
 
 Esc puts these away one after the other, and then leaves the level.
 

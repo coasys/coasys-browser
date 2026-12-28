@@ -28,12 +28,14 @@ export async function choose(page, name) {
 export const poll = async (f, ms = 6000) => { for (const t = Date.now(); Date.now() - t < ms; ) { if (await f()) return true; await new Promise((r) => setTimeout(r, 60)); } return false; };
 
 /** A page over `url`, as somebody sees it: `tap` presses a circle where it is on the screen. */
-export async function person(context, { url, token, query = '', shots, name = '', shut = false, lobby = false }) {
+export async function person(context, { url, token, query = '', shots, name = '', shut = false, lobby = false, strip = false }) {
   const page = await context.newPage();
   // The talk is shut at first, as for everybody (`check-look.mjs`). Most checks are about somebody who has it open.
   if (!shut) await page.addInitScript(() => localStorage.getItem('dock') === null && localStorage.setItem('dock', 'talk'));
   // Before a call one looks at oneself first (`check-around.mjs`). Most checks go in at once.
   if (!lobby) await page.addInitScript(() => localStorage.setItem('call-check', 'no'));
+  // A call as a window, with all it has at hand. What everybody gets first is the strip (`check-hud.mjs`).
+  if (!strip) await page.addInitScript(() => localStorage.getItem('call-size') === null && localStorage.setItem('call-size', 'middle'));
   const errors = [];
   const wire = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -72,3 +74,8 @@ export async function person(context, { url, token, query = '', shots, name = ''
   await self.settle(700);
   return self;
 }
+/** Cards and circles of the level that lie under something the browser has fixed on the window, at rest. */
+export const covered = (page) => page.evaluate(() => {
+  const over = [...document.querySelectorAll('.rail, .dock, .west, .call, .tray .kinds, .horizon b, .saybar, .sift, .whohere')].filter((e) => { const s = getComputedStyle(e); return !e.hidden && s.display !== 'none' && s.visibility !== 'hidden' && e.getClientRects().length && e.childElementCount; }).map((e) => [e.className, e.getBoundingClientRect()]);
+  return [...document.querySelectorAll('.frame.near > .disc')].flatMap((d) => { const r = d.getBoundingClientRect(); return over.filter(([, o]) => r.x < o.right - 2 && r.right > o.x + 2 && r.y < o.bottom - 2 && r.bottom > o.y + 2).map(([c]) => `${d.parentElement.dataset.path.split('/').at(-1)} under ${c}`); });
+});

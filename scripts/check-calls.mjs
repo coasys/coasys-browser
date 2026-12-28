@@ -59,7 +59,7 @@ for (const [size, button] of [['large', 'larger'], ['middle', 'smaller'], ['smal
   await mira.page.waitForTimeout(300);
   await mira.shot(`51-call-${size}`);
 }
-ok('it can be a small row', await mira.page.evaluate(() => { const r = document.querySelector('.call').getBoundingClientRect(); return document.querySelector('.call').dataset.size === 'small' && r.height < 300 && r.width <= 300; }), await mira.page.evaluate(() => document.querySelector('.call').getBoundingClientRect().height));
+ok('it can be a small row', await mira.page.evaluate(() => { const r = document.querySelector('.call').getBoundingClientRect(); return document.querySelector('.call').dataset.size === 'small' && r.height <= 72; }), await mira.page.evaluate(() => document.querySelector('.call').getBoundingClientRect().height));
 await mira.go(`${at.mira}|`, `${at.mira}|Topic`);
 ok('it goes on while one moves around', (await comes(mira)) > 50 && (await mira.page.locator('.call').isVisible()));
 await mira.go();

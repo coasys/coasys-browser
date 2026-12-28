@@ -54,8 +54,8 @@ export class Ties {
     const list = this.all.list(level).filter((t) => !t.main);
     const at = this.at;
     const d = this.plane.span;
-    const px = 1 / d;
-    const now = JSON.stringify([level, d, this.picked, list.map((t) => { const [a, b] = [at.get(t.a), at.get(t.b)]; return [t.key, t.words, a && [a.x, a.y, a.w, a.h], b && [b.x, b.y, b.w, b.h]]; })]);
+    const px = 1 / (d * this.plane.rest);
+    const now = JSON.stringify([level, d, this.plane.rest, this.picked, list.map((t) => { const [a, b] = [at.get(t.a), at.get(t.b)]; return [t.key, t.words, a && [a.x, a.y, a.w, a.h], b && [b.x, b.y, b.w, b.h]]; })]);
     this.plane.el.toggleAttribute('data-connects', this.all.can(level));
     if (now === this.shown) return;
     this.shown = now;

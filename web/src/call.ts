@@ -58,9 +58,11 @@ export class Calls {
   /** Those there was a line to: when it is gone it is being made again. */
   private had = new Set<string>();
   /** How much room the call takes: a row at the edge, a window, or the whole stage. */
-  size: 'small' | 'middle' | 'large' = 'middle';
+  size: 'small' | 'middle' | 'large' = 'small';
   grow(size: Calls['size']): void {
     this.size = size;
+    // The whole stage is for this call. The other two are how somebody likes it.
+    if (size !== 'large') localStorage.setItem('call-size', size);
     this.el.dataset.size = size;
     this.fill();
     this.changed();
@@ -180,6 +182,7 @@ export class Calls {
       'call.setup': () => (this.grow('small'), this.go.setup()),
       'call.lines': () => this.go.to(source, id),
       'call.size': (size: unknown) => this.grow(size === 'small' || size === 'large' ? size : 'middle'),
+      'call.more': () => this.el.toggleAttribute('data-more'),
       'call.mic': () => void own.mic(!['on', 'muting'].includes(own.state.mic)),
       'call.camera': () => void own.camera(own.state.camera !== 'on'),
       'call.screen': () => void own.screen(!own.state.screen),
@@ -193,7 +196,8 @@ export class Calls {
     const now: In = { ...here, since: Date.now(), waits: new Map(), how: here.carries.includes('relay') ? 'relay' : 'mesh', way, said, place: { ...here.place, name }, id, own, note: '', view, stop: ((off) => () => (off(), hears()))(watch(source, () => this.fill())) };
     this.in = now;
     this.had.clear();
-    this.grow('middle');
+    this.grow(localStorage.getItem('call-size') === 'middle' ? 'middle' : 'small');
+    this.el.toggleAttribute('data-more', false);
     view.setLive(true);
     this.el.hidden = false;
     this.others(now);

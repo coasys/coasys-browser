@@ -111,7 +111,7 @@ const SAID = 7000;
 interface Stood { at: Map<string, Spot>; /** The way it is arranged and the window it is for. */ key: string; step: number; pins: Map<string, string>; known: Set<string>; since?: string; /** How many there were when I came in, and how many more there are now. */ count: number; grown: number }
 
 /** One kind of thing that can be made at a level now, and how it is asked for. `at` is where it was let go. */
-export interface Kind { key: string; label: string; whatFor: string; hue: number; icon: string; ask(done?: (id: string) => void): Ask }
+export interface Kind { key: string; label: string; whatFor: string; hue: number; icon: string; ask(done?: (id: string) => void, refused?: (why: string) => void): Ask }
 /** A view for one kind of thing, drawn as a card: `size` is `small` on a level and `large` when one is in it. */
 export interface Tray { make: Kind[]; say: string; /** How it went with what was made here last, when that is not well. */ note: string }
 /** A place as the panel beside it shows it. */
@@ -413,7 +413,7 @@ export class Levels {
     const kind = (name: string) => { const g = this.about(source, name); return g?.each ?? g; };
     const push = (of: string, where: string, action: Offered) => {
       const k = kind(of);
-      if (!make.some((m) => m.key === of)) make.push({ key: of, label: k?.label ?? words(of), whatFor: k?.whatFor ?? '', hue: k?.colour ?? hueOf(of), icon: this.iconOf(source, of), ask: (done) => this.asking(`${id}/!make ${of}`, source, where, action, this.needed(action.params), {}, done) });
+      if (!make.some((m) => m.key === of)) make.push({ key: of, label: k?.label ?? words(of), whatFor: k?.whatFor ?? '', hue: k?.colour ?? hueOf(of), icon: this.iconOf(source, of), ask: (done, refused) => this.asking(`${id}/!make ${of}`, source, where, action, this.needed(action.params), {}, done, refused) });
     };
     if (tree[0] === 'GROUP') for (const a of offered(tree)) if (a.kind === 'create') push(textOf(tree, 'OF') ?? address, address, a);
     if (d.inside.length) for (const i of d.inside) {
@@ -533,7 +533,7 @@ export class Levels {
     if (!t || part(t, 'PENDING')) return undefined;
     return { list: t[3].filter((r) => r[0] === 'RECORD').map((r) => ({ value: String(r[1]), label: titleOf(r) })), total: Number(part(t, 'COUNT')?.[1] ?? 0) };
   };
-  private asking(id: string, source: string, address: string, action: Offered, params: Param[], now: Record<string, unknown> = {}, done?: (id: string) => void): Ask {
+  private asking(id: string, source: string, address: string, action: Offered, params: Param[], now: Record<string, unknown> = {}, done?: (id: string) => void, refused?: (why: string) => void): Ask {
     return {
       id, title: action.label, params, now, confirm: action.confirm, secret: params.some((p) => p.secret), picks: this.picks(source), makes: action.kind === 'create', does: !['edit', 'create'].includes(action.kind), go: action.name === 'join' ? 'Join' : undefined, copy: action.copy, hint: action.hint,
       send: (values) => {
@@ -542,6 +542,8 @@ export class Levels {
         const sent: { refused?: string } = {};
         this.sent.set(id, sent);
         void this.port.answerTo(source, answer).then((how) => {
+          // Whoever waits for this one hears how it went, also when something else was sent from there since.
+          if (how) how.state === 'done' ? done?.(String(answer[1] ?? '')) : refused?.(how.text);
           // Something else was sent from there since.
           if (this.sent.get(id) !== sent) return;
           if (how && how.state !== 'done') {
@@ -551,7 +553,6 @@ export class Levels {
             this.sent.delete(id);
             // What the editor of all fields was refused is over once a writing of them is taken.
             if (how && action.kind === 'edit') this.sent.delete(`${id.slice(0, id.lastIndexOf('/'))}/!${action.name}`);
-            if (how) done?.(String(answer[1] ?? ''));
             if (how && action.kind === 'delete') this.onGone?.(id.slice(0, id.indexOf('/!')));
           }
           this.told();
@@ -749,7 +750,7 @@ export class Levels {
   /** What hangs on a thing of a level, by its name on it: shown there or not. */
   inBranch = (level: string, id: string): string[] => this.branchOf(level, id, 1).map((x) => this.idOf(level, x.address));
   /** Something new that is tied to a thing. */
-  adding = (id: string, action: Offered): Ask => { const { source, address } = split(id); return this.asking(`${id}/!make ${action.name}`, source, address, action, this.needed(action.params)); };
+  adding = (id: string, action: Offered, done?: (id: string) => void, refused?: (why: string) => void): Ask => { const { source, address } = split(id); return this.asking(`${id}/!make ${action.name}`, source, address, action, this.needed(action.params), {}, done, refused); };
   private sections(id: string): Section[] {
     if (id === this.root) return this.homeRows();
     if (id === EXAMPLES) return [new Fixed('examples', 'Examples', 295, [{ key: 'about', label: 'what it is', type: 'string' }], () => this.setting.start.map((s) => { const l = this.label(s.id); return node('RECORD', s.id, node('OF', 'place'), node('NAME', l.name), ...(l.line || l.kind ? [node('about', l.line || l.kind!)] : [])); }))];

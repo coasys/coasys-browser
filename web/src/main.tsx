@@ -62,7 +62,9 @@ import type { Rpc } from './node/rpc';
 import { file, names } from './trees';
 import { Sheet } from './sheet';
 import { Side } from './side';
-import { Tray } from './tray';
+import { Hang } from './hang';
+import { Tools } from './tools';
+import './tools.css';
 import { type Mode, ONE, Shown } from './world';
 
 const q = new URLSearchParams(location.search);
@@ -131,7 +133,7 @@ let dropped = false;
 const LEFT = ['outline', 'talk', 'agent'] as const;
 type Left = (typeof LEFT)[number];
 let panel: Panel | undefined;
-let tray: Tray | undefined;
+let tools: Tools | undefined;
 const side = new Side((id) => (shown === world ? world.at(id) : undefined), q.has('why'), (did) => {
   // A person's page is in the space it is of, wherever one is in it.
   const [source] = plane.current.split('|');
@@ -166,7 +168,7 @@ const column = (): number => (innerWidth >= 2000 ? 400 : 320);
 /** How high the bar is: with a big screen it is bigger, as everything the browser says is. */
 const nav = (): number => (phone() ? 52 : innerWidth >= 2000 ? 72 : 60);
 /** What is kept free around the things of a level, the same on every one: so that nothing changes its size on the way. */
-const edges = () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : innerWidth < 1100 ? { left: 24, right: 24, top: 46, bottom: 86 } : { left: 136, right: 136, top: 46, bottom: 86 });
+const edges = () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : innerWidth < 1100 ? { left: 96, right: 24, top: 46, bottom: 86 } : { left: 136, right: 136, top: 46, bottom: 86 });
 world.window = () => ({ w: innerWidth, h: innerHeight - nav(), ...edges() });
 /** The window of a call stands at the left, its strip under the bar: the things of a level stand beside it, and not behind. */
 const besideCall = (): number => (!phone() && calls?.where && calls.size === 'middle' ? 392 : 0);
@@ -300,7 +302,6 @@ const hands = new Hands(plane, world, (id) => {
   both.append(go, ...(some ? [some] : []), ...(tie ? [tie] : []));
   return both;
 });
-tray = new Tray(() => (world.modeOf(plane.current) === 'list' ? 'Make' : 'Drag onto the canvas'), () => (shown === world ? world.tray(plane.current) : undefined), (ask, box, over) => hands.askIn(ask, box, over), (x, y) => plane.spot(x, y), (id, at) => at && world.modeOf(plane.current) === 'data' && plane.ease(() => world.move(plane.current, world.idOf(plane.current, id), at)));
 const word = (id?: string) => void (id && plane.go([...plane.currentPath, id]));
 /** A field of a place is written in its row beside the plane. */
 const inRow = (id: string, row: HTMLElement) => {
@@ -375,6 +376,7 @@ aboutX.onclick = () => shut('about');
 dock.append(aboutX, panel.el, inspector.el);
 hands.told = (id) => !phone() && shown === world && world.modeOf(plane.current) === 'data' && inspector.fits(id);
 hands.onPick = (id) => {
+  tools?.picked(id);
   beside();
   tell();
   map.soon();
@@ -420,7 +422,7 @@ lists.mount = (id, el) => new Listing(id, el, {
 const rail = new Rail(world, plane);
 const horizon = new Horizon(world, plane);
 const hints = new Hints();
-document.body.append(tray.el, rail.el, rail.line, horizon.el, hints.el);
+document.body.append(rail.el, rail.line, horizon.el, hints.el);
 world.onWord = word;
 agent.changed = () => pokeAll(split(plane.current).source);
 const dna = new DnaPages(world.brings, (source, did) => world.at(`${source}|`)?.person(did) ?? plainly(did), preview, say);
@@ -524,7 +526,6 @@ const wanting = (): void => {
 };
 let guide: Guide | undefined;
 /** What is around the level now, and whether the plane has another room. */
-const laid = new ResizeObserver(() => clearHints());
 const beside = (): void => {
   attend();
   wanting();
@@ -574,7 +575,7 @@ const beside = (): void => {
   tabs.replaceChildren(...(at ? [tab('outline', 'Outline')] : []), ...(side.offers(id) && id !== world.root ? [tab('talk', 'Talk')] : []), ...(agent.offers(spotOf(id)) ? [tab('agent', NAME)] : []), ...(at === 'outline' && !phone() ? [pin] : []), button('x', '×', 'Close', () => shut(at || 'outline')));
   wrong.textContent = shown === world ? world.wrong(id) || map.wrong : '';
   wrong.hidden = !wrong.textContent;
-  tray!.look();
+  tools?.look();
   home.look();
   strip.look(shown === world);
   ground.look(plane.currentPath, shown === world);
@@ -582,18 +583,8 @@ const beside = (): void => {
   // One way for all to stand: there is nothing to choose.
   rail.look(level && !(ONE && map.on));
   hints.look(id === world.root, shown === world && (level || id === world.root) && !phone() && !at && !picked);
-  // Measured when the picture is laid out and before it is painted: measured here, Chrome works out the whole level twice.
-  laid.disconnect();
-  laid.observe(hints.el);
   if (!plane.moving && Date.now() > resting) plane.settle();
 };
-/** In a small window the tray is as wide as it: then the hints stand over it. */
-function clearHints(): void {
-  hints.el.style.bottom = '';
-  const [h, t] = [hints.el, tray!.el.querySelector('.kinds')!].map((e) => e.getBoundingClientRect());
-  if (h.width && t.width && h.right > t.x - 6 && h.bottom > t.y) hints.el.style.bottom = `${innerHeight - t.y + 4}px`;
-}
-addEventListener('resize', () => clearHints());
 /** The first time somebody comes into a place: one line that says what it is for. */
 const hello = el('div', 'hello');
 hello.hidden = true;
@@ -614,6 +605,14 @@ const greet = (): void => {
 // A letter alone is no name: a finger has nothing to rest with, so a press says it.
 stage.addEventListener('click', (e) => { const d = e.target instanceof Element && e.target.closest<HTMLElement>('.faces .dot'); if (d && d.title) say(d.title); });
 const map = new MapView(stage, plane, world, (id) => hands.choosing(id), () => { keepHere(); step(); });
+tools = new Tools({
+  world, plane, hands, map, stage, say, nav, phone,
+  hang: new Hang(world, () => plane.current, () => [...engine.fits('chat'), ...engine.fits('call')]),
+  shown: () => shown === world,
+  kinds: () => { const id = world.wordOf(plane.current); return plane.current !== world.node && id !== undefined && !world.page(plane.current) ? () => word(id) : undefined; },
+});
+tools.mount(document.body);
+plane.listeners.moving.add((on) => { if (!on) tools!.look(); });
 // Whose theme is on the window goes by it.
 map.onOpen = () => tell();
 // SEAM(map-m3): a press on a view at its place is not a press on the map under it.
@@ -863,4 +862,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, map, outline, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });
+if (CHECKS) Object.assign(window, { browser: { look, map, outline, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, side, tools, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });

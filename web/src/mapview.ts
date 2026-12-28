@@ -137,6 +137,8 @@ export class MapView {
   get on(): boolean {
     return Boolean(this.world.map(this.plane.current));
   }
+  /** Where a thing of the map stands on the stage now. */
+  placeOf(id: string): { x: number; y: number; r: number } | undefined { return this.on ? this.spot(split(id).address) : undefined; }
   /** What is drawn at a point of the window, for a press; with `near`, or so many pixels beside it. */
   idAt(x: number, y: number, near = 0): string | undefined {
     if (!this.on || this.plane.moving) return undefined;
@@ -244,7 +246,7 @@ export class MapView {
     const fade = this.world.lineFade(it.path.at(-1)!);
     // Before anything is written: what is asked for after that makes the page work out all of it again.
     if (!this.plane.moving) {
-      this.covers = [...document.querySelectorAll('.rail, .map-legend, .map-tilt, .dock, .west, .tray .kinds, .sift, .map-place .switch')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0); // SEAM(map-m1)
+      this.covers = [...document.querySelectorAll('.rail, .map-legend, .map-tilt, .dock, .west, .tools, .writer, .sift, .map-place .switch')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0); // SEAM(map-m1)
       const over = [...document.querySelectorAll(HEAD)].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0 && q.y < 160 && q.x < this.w / 2 + 110 && q.right > this.w / 2 - 110);
       this.head = Math.max(TOP, ...over.map((q) => q.bottom));
     }

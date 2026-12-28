@@ -350,16 +350,6 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 .hello b { font-size: 15px; white-space: nowrap; }
 
 /* Below a place: what can be made here. */
-.tray { position: fixed; left: 0; right: 0; bottom: 14px; z-index: 25; display: flex; justify-content: center; pointer-events: none; }
-[data-dock] .tray { right: 360px; }
-.tray .kinds { pointer-events: auto; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 24px); overflow-x: auto; scrollbar-width: none; padding: 8px 10px; border-radius: 28px; background: color-mix(in oklab, var(--surface) 94%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); }
-.tray .lab { padding: 0 4px 0 6px; font-size: 12px; font-weight: 600; color: var(--dim); white-space: nowrap; }
-.tray .note { max-width: 420px; padding: 0 6px; font-size: 12.5px; font-weight: 600; line-height: 1.3; color: var(--we-role-danger); }
-.tray .kinds button, .tray .ghost { height: 40px; padding: 0 15px 0 12px; border-radius: 20px; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; white-space: nowrap; background: color-mix(in oklab, var(--h) 14%, var(--surface)); border: 1.5px solid color-mix(in oklab, var(--h) 70%, var(--line)); cursor: grab; touch-action: none; }
-.tray .kinds button:hover { background: color-mix(in oklab, var(--h) 24%, var(--surface)); }
-.tray .ghost { position: fixed; translate: -50% -50%; pointer-events: none; box-shadow: var(--shadow); }
-.tray .say { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-weight: 600; }
-.tray .say svg { width: 18px; height: 18px; }
 
 /* ---- writing ---- */
 .edit { position: absolute; z-index: 5; display: grid; gap: 8px; width: 300px; left: -150px; top: 0; translate: 0 -50%; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1.5px solid var(--we-role-accent); box-shadow: var(--shadow); font-size: 14px; line-height: 1.35; text-align: left; color: var(--we-role-text); }
@@ -388,16 +378,13 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 .opens { display: contents; }
 .opens > button { background: var(--we-role-accent) !important; border-color: var(--we-role-accent) !important; color: var(--we-role-on-accent) !important; }
 .sizes { display: flex; align-items: center; gap: 6px; margin-top: 16px; padding: 5px 8px 5px 12px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 12px; color: var(--dim); }
-.tray .asking { pointer-events: auto; position: fixed; left: 50%; top: auto; bottom: 84px; translate: -50% 0; width: 320px; border-color: var(--h); }
 
 /* ---- the panel beside a level: Talk and About ---- */
 .dock { position: fixed; right: 0; top: var(--bar); bottom: 0; width: 360px; z-index: 26; display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--line); contain: layout style; }
 .west { position: fixed; left: 0; top: var(--bar); bottom: 0; width: 320px; z-index: 26; display: flex; flex-direction: column; background: var(--surface); border-right: 1px solid var(--line); contain: layout style; }
 [data-dropped] .west { bottom: auto; height: min(640px, calc(100vh - var(--bar) - 24px)); left: 12px; top: calc(var(--bar) + 8px); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 18px 50px rgb(0 0 0 / 0.35); overflow: hidden; z-index: 36; }
 [data-west] :is(.rail, .horizon b, .hints) { translate: 320px 0; }
-[data-west] .tray { left: 320px; }
 [data-strip] :is(.saybar, .saying, .hello, .rail, .sift, .whohere) { margin-top: 72px; }
-[data-picked] .tray { display: none; }
 .outline { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 10px 10px; }
 .outline input { font: inherit; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--we-role-surface-sunken); color: inherit; }
 .outline .found { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 0; }
@@ -509,7 +496,7 @@ dialog { color: var(--we-role-text); }
 /* ---- the door ---- */
 .ad4m { position: fixed; right: 16px; bottom: 14px; z-index: 24; font-size: 14px; }
 html:not([data-home]) .ad4m > .open { display: none; }
-/* Over the tray, in the middle: where somebody looks who made something. */
+/* At the bottom, in the middle: where somebody looks who made something. */
 .ad4m > .making { position: fixed; left: 50%; bottom: 96px; translate: -50% 0; max-width: min(80vw, 420px); padding: 7px 16px; border-radius: 16px; background: var(--we-role-surface-raised); border: 1px solid var(--line); color: var(--we-role-text); font-size: 13px; font-weight: 600; text-align: center; pointer-events: none; }
 .ad4m > .making[hidden] { display: none; }
 .ad4m > .why { max-width: 320px; margin: 0 0 8px; font-size: 12.5px; text-align: right; color: var(--dim); }
@@ -636,18 +623,12 @@ html:not([data-home]) .ad4m > .open { display: none; }
 ::-webkit-scrollbar { width: var(--we-scrollbar-width); height: var(--we-scrollbar-width); }
 ::-webkit-scrollbar-thumb { border-radius: 9px; background-color: var(--we-scrollbar-thumb-background); border: 3px solid transparent; background-clip: content-box; }
 
-@media (min-width: 2000px) { .dock { width: 440px; } .west { width: 400px; } [data-west] :is(.rail, .horizon b, .hints) { translate: 400px 0; } [data-west] .tray { left: 400px; } [data-dock] .tray { right: 440px; } }
+@media (min-width: 2000px) { .dock { width: 440px; } .west { width: 400px; } [data-west] :is(.rail, .horizon b, .hints) { translate: 400px 0; } }
 
-/* ---- a phone: the tray along the bottom, the panel as a sheet over the lower half ---- */
+/* ---- a phone: the panel as a sheet over the lower half ---- */
 @media (max-width: 699px) {
   :root { --bar: 52px; }
-  .tray { bottom: 0; }
-  .tray .kinds { width: 100%; max-width: none; border-radius: 18px 18px 0 0; border-width: 1px 0 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
-  .tray .lab { display: none; }
-  .tray .kinds:has(.say) { justify-content: center; }
-  .tray .asking { bottom: 76px; }
   .dock, .west, [data-dropped] .west { bottom: 0; left: 0; right: 0; width: auto; top: auto; height: 58vh; border-left: 0; border-top: 1px solid var(--line); border-radius: 20px 20px 0 0; box-shadow: 0 -12px 40px rgb(0 0 0 / 0.4); }
-  :is([data-dock], [data-west]) .tray { display: none; }
   [data-west] :is(.rail, .horizon b, .hints) { translate: none; }
   .rail, .faces { display: none; }
   .icon { --icon-size: 1.15em; }

@@ -7,6 +7,7 @@ import { withOwn } from '../ice';
 import type { MediaSession, Says } from '../call';
 import { renewed } from './connectClient';
 import { client } from './reader';
+import { type Signal, Unlisted } from './unlisted';
 
 const CALLS = new Set([
   'ping', 'request.cancel', 'events.watch', 'runtime.info', 'agent.status', 'agent.get', 'perspective.all',
@@ -30,7 +31,18 @@ export async function joinMedia(at: { url: string; token: string }, uuid: string
     if (!space) throw new Error('this space is gone');
     const near = space.getNeighbourhoodProxy();
     const sfuConfig = withOwn(await near.sfuConfig(address).catch(() => undefined));
+    let mesh = new Map<string, string>();
+    if (!relay) {
+      const { did } = await ad4m.agent.status();
+      const unlisted = new Unlisted(room, () => did ?? '');
+      near.addSignalHandler((signal) => unlisted.hear(signal as Signal));
+      const listed = near.onlineAgents.bind(near);
+      const up = (peer: string) => mesh.get(peer) === 'connected';
+      // A list the node can not give, as when its network is slow, is no reason to miss who speaks.
+      near.onlineAgents = () => listed().then((l) => unlisted.add(l, up), (e) => { const known = unlisted.add([] as Awaited<ReturnType<typeof listed>>, up); if (known.length) return known; throw e; });
+    }
     const session = await near.createSession(room, { neighbourhoodUrl: address, topology: relay ? 'sfu' : 'mesh', ...(sfuConfig ? { sfuConfig } : {}) });
+    session.on('peer-state', () => (mesh = session.peerStates()));
     const seen = new Set<() => void>();
     for (const e of ['participant-joined', 'participant-left', 'participant-updated', 'stream-added', 'stream-removed', 'peer-state', 'ended'] as const) session.on(e, () => seen.forEach((f) => f()));
     const tell = () => seen.forEach((f) => f());
@@ -47,8 +59,11 @@ export async function joinMedia(at: { url: string; token: string }, uuid: string
         tell();
       } catch { /* not from this browser */ }
     });
-    // Who comes later has heard nothing. The first one gets lost while the line to them is made.
-    session.on('participant-joined', () => (say(), setTimeout(say, 2000)));
+    // Who comes later has heard nothing. The first ones get lost while the line to them is made, and from person to person they
+    // listen only once they have seen me on the list, which they read every three seconds.
+    const again = () => { for (const ms of [0, 2000, 5000]) setTimeout(say, ms); };
+    session.on('participant-joined', again);
+    session.on('peer-state', (_: string, state: string) => state === 'connected' && again());
     // This call goes on in another window, or it could not be kept up.
     let over = '';
     session.on('ended', (e: { reason?: string }) => {

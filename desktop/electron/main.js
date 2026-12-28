@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, powerMonitor, protocol, safeStorage, session, shell } from 'electron';
+import { app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, net, powerMonitor, protocol, safeStorage, session, shell } from 'electron';
 
 import { freeAt, LITTLE, size } from './care.js';
 import { bring, logs as saveLogs, save } from './copy.js';
@@ -16,6 +16,7 @@ import { ownFolder } from './folder.js';
 import { ask } from './line.js';
 import { keyringOnBus, passphrase } from './key.js';
 import { devices, MAC, macMenu } from './mac.js';
+import { Models } from './models.js';
 import { Node } from './node.js';
 import { createIdentity, IDENTITY_PAGE, IDENTITY_SCHEME, identityFile, isIdentityPage } from './we/identityWindow.js';
 import { handleFromWindow } from './we/ipcSender.js';
@@ -55,14 +56,22 @@ const node = new Node({
   tell: () => tell(),
   browse: (url) => outside(url),
 });
+const models = new Models({ list: JSON.parse(readFileSync(path.join(HERE, '..', 'models.json'), 'utf8')).models, node, get: (url, how) => net.fetch(url, how), tell: () => tell() });
 const tell = () => win && !win.isDestroyed() && win.webContents.send('state', state());
 const state = () => ({
-  ...node.state, access: node.access, person, note: low,
+  ...node.state, access: node.access, person, was, model: models.now, note: low,
   facts: { browser: app.getVersion(), executor: node.version?.ad4mExecutorVersion ?? '', commit, universe: UNIVERSE, folder: folder.root, key: how },
 });
 
 // ---- the person: what the keeper of the master key says in public, and its window ----
 
+/** The public profile of the identity this computer is about to join, as it is before: with joining, this computer publishes its own over it. */
+let was = null;
+async function remember(screen) {
+  if (!['restore-devices', 'device-match'].includes(screen?.screen) || !screen.did || was?.did === screen.did) return;
+  const links = (await ask(node.access, 'agent.byDid', { did: screen.did }, 15_000).catch(() => null))?.perspective?.links;
+  was = { did: screen.did, links: (links ?? []).map((l) => ({ source: l.data.source, predicate: l.data.predicate ?? '', target: l.data.target })) };
+}
 /** `null` while it is not known. No word, passphrase or key is ever in it. */
 let person = null;
 const identity = createIdentity({ custody: node.custody, openWindow: identityWindow });
@@ -222,10 +231,13 @@ answer('bring-copy', told(async (file, password) => {
   // The passphrase in it is sealed for another keyring, or stands there as it is: see `key.js`.
   again();
 }));
+answer('choices', async () => models.choices((await ask(node.access, 'ai.localStatus')).storageDir));
+answer('use-model', told((id, others) => models.use(String(id ?? ''), (others ?? []).map(String))));
+answer('stop-model', () => models.stop());
 answer('holding', (what) => void (held = String(what ?? '')));
 const again = () => { app.relaunch(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE, args: process.argv.slice(1) } : {}); leaving = true; app.quit(); };
 /** The four calls of the identity window, for that window only. */
-for (const [channel, f] of [['start', () => identity.start()], ['step', async (input) => { const s = await identity.step(input); if (input?.kind === 'wait-email-check') identity.window()?.focus(); return s; }], ['cancel', () => identity.cancel()], ['finish', () => identity.finish()]]) handleFromWindow(ipcMain, () => identity.window(), isIdentityPage, `identity-flow-${channel}`, (_e, ...args) => f(...args));
+for (const [channel, f] of [['start', () => identity.start()], ['step', async (input) => { const s = await identity.step(input); await remember(s); if (input?.kind === 'wait-email-check') identity.window()?.focus(); return s; }], ['cancel', () => identity.cancel()], ['finish', () => identity.finish()]]) handleFromWindow(ipcMain, () => identity.window(), isIdentityPage, `identity-flow-${channel}`, (_e, ...args) => f(...args));
 
 // ---- from the first to the last ----
 
@@ -256,7 +268,8 @@ const inWindow = () => [held, identity.window() && 'The window of your identity 
 async function goingOn() {
   const out = inWindow();
   if (node.state.phase === 'starting' && node.state.first) out.push('Your agent is being made.');
-  if (node.state.phase === 'running' && (await ask(node.access, 'ai.localStatus', {}, 1500).catch(() => null))?.installing) out.push('A model is being downloaded. What is here already is kept, and the download goes on when you ask for it again.');
+  if (models.now.phase) out.push('A model is being downloaded. What is here already is kept, and the download goes on when you ask for it again.');
+  else if (node.state.phase === 'running' && (await ask(node.access, 'ai.localStatus', {}, 1500).catch(() => null))?.installing) out.push('A model is being downloaded. What is here already is kept, and the download goes on when you ask for it again.');
   return out;
 }
 const sure = async (message, what, yes) => {
@@ -280,6 +293,7 @@ app.on('before-quit', (e) => {
   ending = true;
   win?.hide();
   identity.window()?.destroy();
+  models.stop();
   void node.end().catch(() => {}).then(() => app.exit(0));
 });
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { leaving = true; app.quit(); });

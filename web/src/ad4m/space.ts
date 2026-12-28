@@ -1222,7 +1222,7 @@ export class Ad4mSpace implements PageSource {
         },
         (e: unknown) => {
           // What the node refuses with is a plain `{ code, message }`, and no `Error`.
-          const why = String((e as Partial<RpcError>).message ?? e);
+          const why = String((e as Partial<RpcError> | undefined)?.message || (typeof e === 'string' && e) || 'The node gave no reason');
           console.warn(`AD4M, ${this.handle.name}, ${key}: ${why}`);
           const may = this.writer?.may(this.handle.uuid);
           const blind = may && !may.open && may.kind === 'not-known';

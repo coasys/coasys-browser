@@ -32,6 +32,8 @@ export interface NodeOptions {
   closed: boolean;
   /** What the program around this page measures of the node's process. */
   load?: Own['load'];
+  /** What it can do for the AI on this computer, and what it kept of a profile. */
+  chooser?: Own['chooser'];
 }
 
 type Row = Record<string, unknown>;
@@ -107,10 +109,13 @@ export class NodeSource implements PageSource {
   onRights?: () => void;
   private asks = 0;
   private own: Own;
+  private over = false;
 
   private constructor(readonly rpc: Rpc, readonly caller: Caller, private changed: () => void, private opt: NodeOptions) {
     for (const [name, meta] of Object.entries(NOUNS)) this.nouns.set(name, { name, meta, busy: false, again: false, at: 0 });
-    this.own = { rpc, kept: new Map(), load: opt.load, again: (name) => { const noun = this.nouns.get(name); if (noun?.rows) this.load(noun); } };
+    this.own = { rpc, kept: new Map(), load: opt.load, chooser: opt.chooser, again: (name) => { const noun = this.nouns.get(name); if (noun?.rows) this.load(noun); } };
+    let told = '';
+    opt.chooser?.changed(() => { const now = JSON.stringify([opt.chooser!.now(), opt.chooser!.was()?.did]); if (now !== told && !this.over) (told = now), this.own.again('LocalAi'); });
     const live = [...new Set([...Object.values(NOUNS).flatMap((m) => m.live ?? []), ...EVENTS])].filter((e) => e in MAP.events);
     rpc.on((type, frame) => {
       if (type === SPEECH.text) return void (frame.text && this.streams.get(String(frame.streamId))?.(String(frame.text)));
@@ -259,6 +264,7 @@ export class NodeSource implements PageSource {
   };
   private allows = (method: string, uuid?: string): boolean => Boolean(MAP.methods[method]) && may(method, MAP.methods[method], this.caller, uuid).open;
   close(): void {
+    this.over = true;
     clearTimeout(this.timer);
     this.rpc.close();
   }
@@ -472,7 +478,7 @@ export class NodeSource implements PageSource {
       // The node may be older or newer than the description.
       if (!method) return { name, meta, verdict: { open: false, kind: 'not-supported', what: 'this node has no such call' }, fields: [] };
       const outer = MAP.types[method.params]?.fields ?? [];
-      const all = meta.params ? meta.params.map((p): Field => ({ name: p.name, type: p.type, optional: p.optional, doc: p.whatFor, label: p.label, options: p.oneOf, many: p.many, secret: p.secret, now: p.now, file: p.file })) : meta.nest ? [...outer.filter((f) => f.name !== meta.nest), ...(MAP.types[outer.find((f) => f.name === meta.nest)?.type ?? '']?.fields ?? [])] : outer;
+      const all = meta.params ? meta.params.map((p): Field => ({ name: p.name, type: p.type, optional: p.optional, doc: p.whatFor, label: p.label, options: p.from ? ((row?.[p.from] as { value: string; label: string }[] | undefined) ?? []) : p.oneOf, many: p.many, secret: p.secret, now: p.now, file: p.file })) : meta.nest ? [...outer.filter((f) => f.name !== meta.nest), ...(MAP.types[outer.find((f) => f.name === meta.nest)?.type ?? '']?.fields ?? [])] : outer;
       const named = method.guard.kind === 'Owns' ? method.guard.id! : noun.meta.id;
       const idParam = row && !noun.meta.one ? (meta.idParam ?? (meta.by ? undefined : all.find((f) => named?.split(' or ').includes(f.name))?.name)) : undefined;
       const own = meta.map ? this.keys(noun, row!, meta.map) : all.filter((f) => f.name !== idParam && !(f.name in (meta.fixed ?? {})));
@@ -548,7 +554,7 @@ export class NodeSource implements PageSource {
         return p;
       });
       const action = n('ACTION', null, ...head, n('PARAMS', null, ...params));
-      if (o.meta.confirm) action[3].push(n('CONFIRM', o.meta.confirm.replace('{title}', title)));
+      if (o.meta.confirm) action[3].push(n('CONFIRM', o.meta.confirm.replace(/\{(\w+)\}/g, (all, k: string) => (k === 'title' ? title : row && k in row ? String(row[k]) : all))));
       if (o.method?.long) action[3].push(n('LONG'));
       if (o.meta.of) action[3].push(n('OF', o.meta.of));
       if (o.meta.guard) action[3].push(n('GUARD', o.meta.guard));

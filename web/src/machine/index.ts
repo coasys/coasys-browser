@@ -17,7 +17,7 @@ export interface Param { name: string; label: string; type: string; whatFor?: st
 export interface Deed { name: string; label: string; whatFor?: string; kind?: string; confirm?: string; params?: Param[]; run(values: Record<string, unknown>): Promise<string | void> }
 export interface One { id: string; title: string; values: Record<string, string | boolean | undefined>; deeds: Deed[] }
 export interface Thing { name: string; label: string; oneLabel?: string; whatFor: string; section?: string; one?: boolean; urgent?: string; fields: { name: string; label: string; type?: string; whatFor?: string }[]; /** Undefined while it is not known. */ all: One[] | undefined; /** Why there is nothing. */ why?: string }
-export interface Step { name: string; label: string; whatFor: string; /** A source and an address in it; without a source it is the node's. */ at: string; /** The actions offered here, in this order; without them its fields are written. */ deeds?: string[]; /** It is over when this field has a value, or one of these. */ done: string; when?: string[]; skip: string }
+export interface Step { name: string; label: string; whatFor: string; /** A source and an address in it; without a source it is the node's. */ at: string; /** The actions offered here, in this order; without them its fields are written. */ deeds?: string[]; /** It is over when this field has a value, or one of these. */ done: string; when?: string[]; skip: string; /** What is asked for on the same page once it is over, until that field of it has a value. */ then?: string; thenDone?: string }
 export interface Machine {
   /** `busy`: it starts or stops now, whoever asked for it. */
   state(): { running: boolean; busy?: boolean; version: string; folder: string; facts?: Fact[] };
@@ -83,7 +83,7 @@ export class MachineSource implements PageSource {
 
   open(address: string, ask?: Tree): Tree | null {
     const m = this.machine;
-    if (address === 'Setup') return m?.steps ? n('GUIDE', address, ...m.steps().map((s) => n('STEP', null, n('NAME', s.name), n('LABEL', s.label), n('WHAT_FOR', s.whatFor), n('AT', s.at), ...(s.deeds ?? []).map((d) => n('DEED', d)), n('DONE', s.done, ...(s.when ?? []).map((w) => n('VALUE', w))), n('SKIP', s.skip)))) : null;
+    if (address === 'Setup') return m?.steps ? n('GUIDE', address, ...m.steps().map((s) => n('STEP', null, n('NAME', s.name), n('LABEL', s.label), n('WHAT_FOR', s.whatFor), n('AT', s.at), ...(s.deeds ?? []).map((d) => n('DEED', d)), n('DONE', s.done, ...(s.when ?? []).map((w) => n('VALUE', w))), n('SKIP', s.skip), ...(s.then ? [n('THEN', s.then, n('DONE', s.thenDone ?? ''))] : [])))) : null;
     if (address) {
       const at = this.find(address);
       if (!at) return null;

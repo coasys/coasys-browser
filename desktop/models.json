@@ -1,0 +1,78 @@
+{
+ "commit": "67a4d5792f13c526b071e97a7b58781e99fb3525",
+ "models": [
+  {
+   "id": "qwen3.5-0.8b-q8_0",
+   "url": "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0/Qwen3.5-0.8B-Q8_0.gguf",
+   "sha256": "0ad885ffd4bb022fc4f0d33a3308fa108ef8613159d3b3a67e23abca056b7a6c",
+   "size": 811843840,
+   "memory": 1400000000,
+   "licence": "Apache-2.0",
+   "params": "0.8B",
+   "flags": [
+    "-c",
+    "8192",
+    "--reasoning",
+    "off"
+   ]
+  },
+  {
+   "id": "qwen3.5-2b-q4_k_m",
+   "url": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf",
+   "sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+   "size": 1280835840,
+   "memory": 2100000000,
+   "licence": "Apache-2.0",
+   "params": "2B",
+   "flags": [
+    "-c",
+    "8192",
+    "--reasoning",
+    "off"
+   ]
+  },
+  {
+   "id": "qwen3.5-4b-q4_k_m",
+   "url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf",
+   "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+   "size": 2740937888,
+   "memory": 4000000000,
+   "licence": "Apache-2.0",
+   "params": "4B",
+   "flags": [
+    "-c",
+    "8192",
+    "-ngl",
+    "999",
+    "--reasoning",
+    "off"
+   ]
+  },
+  {
+   "id": "qwen3.8-27b-ud-q4_k_m",
+   "url": "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q4_K_M.gguf",
+   "sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+   "size": 16564259744,
+   "memory": 22700000000,
+   "licence": "Apache-2.0",
+   "params": "27B",
+   "flags": [
+    "-c",
+    "65536",
+    "-np",
+    "1",
+    "-ngl",
+    "999",
+    "--jinja",
+    "--spec-type",
+    "draft-mtp",
+    "--spec-draft-n-max",
+    "4",
+    "--reasoning-budget",
+    "2048",
+    "--reasoning-budget-message",
+    "Thinking budget reached. Now give the final answer."
+   ]
+  }
+ ]
+}

@@ -4,6 +4,7 @@
  * Nothing of it is content of a space.
  */
 import type { MediaSession, Says } from '../call';
+import { renewed } from './connectClient';
 import { client } from './reader';
 
 const CALLS = new Set([
@@ -19,6 +20,10 @@ const SAYS = 'coasys-browser/media';
 /** `relay`: everybody is at this executor, so it can pass the media on. Otherwise from person to person, by signals. */
 export async function joinMedia(at: { url: string; token: string }, uuid: string, address: string, room: string, relay: boolean, own: MediaStream): Promise<MediaSession> {
   const ad4m = client(at.url, at.token, CALLS);
+  // A session of an hour that goes on: the node closes a line whose token ended.
+  const renew = (token: string) => ad4m.setToken(token);
+  const close = () => (renewed.delete(renew), ad4m.close());
+  renewed.add(renew);
   try {
     const space = (await ad4m.perspective.all()).find((p) => p.uuid === uuid);
     if (!space) throw new Error('this space is gone');
@@ -71,11 +76,11 @@ export async function joinMedia(at: { url: string; token: string }, uuid: string
       changed: (f) => void seen.add(f),
       leave: async () => {
         await session.destroy().catch(() => {});
-        ad4m.close();
+        close();
       },
     };
   } catch (e) {
-    ad4m.close();
+    close();
     throw e;
   }
 }

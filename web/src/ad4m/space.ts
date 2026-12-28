@@ -21,7 +21,7 @@ import { copies, type Flow, groupOf, insideOf, intoOf, isReference, kindOf, Offe
 import { fileOf, type Json, MARK, MARK_FIELD, MARK_SHAPE, marksOf, NOTE, noteOf, noteTarget, shapeJson, VIEW, VIEW_FIELD, VIEW_SHAPE, viewsOf } from './kinds';
 import { sameName } from './people';
 import { Around } from './around';
-import { CHILD, Found, HEARD, RECOGNISED, EXTRACTED } from './found';
+import { CHILD, EXTRACTED, Found, HEARD, ONLY, RECOGNISED } from './found';
 import { callOf, callValues, COLLECTION, LINE, type TalkForm, talkForm, unheard } from './we';
 import { EVERY, Glimpse, Presence } from './presence';
 import { clip, titleOf } from '../names';
@@ -42,6 +42,8 @@ const KEEP = 40;
 /** The group of the people in a space, and before the address of a node: who is there now. */
 const PEOPLE = 'people:';
 const HERE = 'here:';
+/** So long a new thing found in a call waits for the word whether it is only suggested. */
+const SETTLES = 3000;
 /** The record a space made with We has about itself, by its class. */
 const FACE = 'we://Space';
 /** From outside it is looked at again after so long. */
@@ -302,6 +304,7 @@ export class Ad4mSpace implements PageSource {
   /** With what one can say to a suggestion. */
   private withPlaces(can: Tree, id?: string): Tree {
     if (id !== undefined && this.finds && this.found?.mark(id)) can = [can[0], can[1], can[2], [action('keep', 'judge', 'Keep'), action('skip', 'judge', 'Skip'), ...can[3]]];
+    else if (id !== undefined && this.finds && this.hung.kept.has(id)) can = [can[0], can[1], can[2], [action('only', 'judge', 'Only in the call'), ...can[3]]];
     if (!this.canvas) return can;
     const p = (name: string, type: string, ...more: Tree[]) => n('PARAM', null, n('NAME', name), n('TYPE', type), n('LABEL', name), ...more);
     return ['CAN', can[1], true, [...can[3], n('ACTION', null, n('NAME', 'place'), n('KIND', 'place'), n('LABEL', 'Move'), n('PARAMS', null, p('node', 'string', n('REQUIRED')), p('x', 'number', n('REQUIRED')), p('y', 'number', n('REQUIRED'))))]];
@@ -421,7 +424,7 @@ export class Ad4mSpace implements PageSource {
           const root = await this.root().catch(() => undefined);
           if (root) Object.assign(op, { parent: { id: root, relation: 'children', model: COLLECTION } });
         }
-        return await (op || ops.length ? this.writer!.write(uuid, op ? [op] : ops) : does === 'judge' ? this.found!.judge(address, name === 'keep') : does === 'find' ? this.find(address.slice(FOUND.length), name!) : does === 'step' ? this.step(address, offer) : this.writer!.rename(uuid, String(values.NAME)));
+        return await (op || ops.length ? this.writer!.write(uuid, op ? [op] : ops) : does === 'judge' ? (name === 'only' ? this.writer!.note(uuid, address, ONLY, () => 'coasys://yes') : this.found!.judge(address, name === 'keep')) : does === 'find' ? this.find(address.slice(FOUND.length), name!) : does === 'step' ? this.step(address, offer) : this.writer!.rename(uuid, String(values.NAME)));
       } catch (e) {
         if (!twice || !left || (e as RpcError).code !== 409) throw e;
         await new Promise((r) => setTimeout(r, 40 + Math.random() * 120));
@@ -1033,14 +1036,14 @@ export class Ad4mSpace implements PageSource {
     if (count !== undefined) tree[3].push(n('COUNT', count));
     // Said of the kind itself, and not of the answer to a question.
     const hangs = g.tied || a?.query.where || a?.query.list ? [] : this.hanging(g);
-    if (hangs.length) tree[3].push(n('HANGS', hangs.length, ...hangs.map((id) => ref('REF', id))));
+    if (hangs.length) tree[3].push(n('HANGS', hangs.length, ...hangs.map((id) => ref('REF', id))), ...(g.shape.cls === this.form?.call ? [n('CALLS', hangs.length)] : []));
     return tree;
   }
 
   // ---- what hangs on a call: it is in the call, and not one of the things of the place ----
 
-  /** By record the kind it is of: the lines that name their call, and what a model found. And the calls there are. */
-  private hung = { calls: [] as string[], kinds: new Map<string, string>(), stale: true, /** Read once: before that nobody can say how many things the place has. */ known: false };
+  /** By record the kind it is of: the lines that name their call, what a model found and nobody kept, and what was taken back into the call. `kept`: what else was found. And the calls there are. */
+  private hung = { calls: [] as string[], kinds: new Map<string, string>(), kept: new Set<string>(), seen: new Map<string, number>(), stale: true, /** Read once: before that nobody can say how many things the place has. */ known: false };
   private hanging(g: Group): string[] {
     const { form, hung } = this;
     if (!form) return [];
@@ -1051,6 +1054,17 @@ export class Ad4mSpace implements PageSource {
     const over = g.shape.cls === form.call ? hung.calls.filter((id) => !this.who(id)?.length) : [];
     return [...over, ...[...hung.kinds].filter(([, cls]) => cls === g.shape.cls).map(([id]) => id)];
   }
+  /** What has just come and says itself that it hangs on a call does so from its first moment, before all of them are read again. */
+  private guess(links: LinkSeen[], form: TalkForm): void {
+    const { hung } = this;
+    for (const l of links) for (const { shape } of this.groups?.values() ?? []) {
+      if (!shape.properties.some((p) => p.has_value !== undefined && p.path === l.predicate && l.target.endsWith(p.has_value))) continue;
+      const id = l.source;
+      const mine = (path: string) => links.find((x) => x.source === id && x.predicate === path);
+      if (shape.cls === form.call && (!form.we || mine('we://kind')?.target.includes('call'))) hung.calls.includes(id) || hung.calls.push(id);
+      else if (shape.cls === form.line && !form.to.held && mine(form.to.path) || links.some((x) => x.predicate === EXTRACTED && x.target === id)) hung.kinds.set(id, shape.cls);
+    }
+  }
   private async readHung(form: TalkForm): Promise<void> {
     const { uuid } = this.handle;
     const calls = (await this.reader.query(uuid, form.call, { ...(form.we ? { where: { kind: 'call' } } : {}), limit: WHOLE })).rows.map((r) => r.id);
@@ -1059,12 +1073,24 @@ export class Ad4mSpace implements PageSource {
     if (calls.length && !form.to.held) for (const { id } of (await this.reader.query(uuid, form.line, { where: { [form.to.name]: calls }, limit: WHOLE })).rows) kinds.set(id, form.line);
     const found = [...new Set((await this.reader.links(uuid, { predicate: EXTRACTED })).map((l) => l.target))];
     const of = found.length ? await this.reader.classesOf(uuid, found) : {};
+    const kept = new Set<string>();
+    const [open, only] = found.length ? await Promise.all([this.finds ? this.found!.suggested() : undefined, this.reader.links(uuid, { predicate: ONLY })]) : [];
+    const { seen, known } = this.hung;
     for (const id of found) {
+      // The word that it is a suggestion can come a moment after the thing itself: what is new here waits for it.
+      const first = seen.get(id) ?? (known ? Date.now() : 0);
+      if (open?.has(id)) seen.set(id, 0);
+      else seen.set(id, first);
+      const fresh = Date.now() - first < SETTLES;
+      if (fresh && !open?.has(id)) setTimeout(() => { this.hung.stale = true; this.log.push({ address: '' }); this.tell(); }, SETTLES);
+      if (open && !open.has(id) && !fresh && !only!.some((l) => l.source === id)) { kept.add(id); continue; }
       const shape = [...this.groups!.values()].map((g) => g.shape).find((s) => of[id]?.includes(s.name) || of[id]?.includes(s.cls));
       if (shape) kinds.set(id, shape.cls);
     }
-    const same = JSON.stringify([this.hung.calls, [...this.hung.kinds]]) === JSON.stringify([calls, [...kinds]]);
-    Object.assign(this.hung, { calls, kinds });
+    const same = JSON.stringify([this.hung.calls, [...this.hung.kinds], [...this.hung.kept]]) === JSON.stringify([calls, [...kinds], [...kept]]);
+    // What is another now is told to who shows it.
+    for (const id of new Set([...this.hung.kept, ...kept])) if (kept.has(id) !== this.hung.kept.has(id)) this.log.push({ address: id });
+    Object.assign(this.hung, { calls, kinds, kept });
     if (!same) this.hungNow();
   }
   /** The place counts anew, and each kind something hangs in. */
@@ -1450,7 +1476,7 @@ export class Ad4mSpace implements PageSource {
     }
     this.found?.heard(links, all);
     const { form } = this;
-    if (form && (all || links.some((l) => l.predicate === EXTRACTED || l.predicate === form.type[0] || !form.to.held && l.predicate === form.to.path || this.hung.calls.includes(l.source) || this.hung.kinds.has(l.source)))) this.hung.stale = true, this.log.push({ address: '' });
+    if (form && (all || links.some((l) => l.predicate === EXTRACTED || l.predicate === ONLY || l.predicate.startsWith('ad4m://interp') || l.predicate === form.type[0] || !form.to.held && l.predicate === form.to.path || this.hung.calls.includes(l.source) || this.hung.kinds.has(l.source)))) this.hung.stale = true, this.guess(links, form), this.log.push({ address: '' });
     for (const l of links) this.proofs.delete(l.source);
     const of = (field: string) => all || links.some((l) => l.predicate.startsWith(field));
     if (of(VIEW_FIELD)) (this.viewsStale = true), this.log.push({ address: VIEWS });

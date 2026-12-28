@@ -66,7 +66,7 @@ console.log(`     kept: ${first.name}; skipped: ${second.name}, ${fresh ? 'new' 
 const press = (p, id, what) => p.page.evaluate(([i, w]) => [...document.querySelectorAll('.frame')].find((f) => f.dataset.path === `${window.browser.plane.currentPath.join('/')}/${i}`).querySelector(`[data-judge=${w}]`).click(), [id, what]);
 await press(mira, first.id, 'keep');
 ok('kept: a card like any other, at both nodes', await poll(async () => { for (const p of [mira, yuki]) { const c = (await cards(p)).find((x) => x.id.split('|')[1] === first.id.split('|')[1]); if (!c || c.suggested) return false; } return true; }, 15000), [await cards(mira), await cards(yuki)]);
-ok('and one line says where it is', await mira.until(() => /Kept\. It is in this call/.test(document.body.innerText)), await mira.says?.());
+ok('and one line says where it is, with a way back', await mira.until(() => /Kept\. It is on the place now/.test(document.body.innerText)), await mira.says?.());
 await press(yuki, second.id.replace(at.mira, at.yuki), 'skip');
 ok(fresh ? 'skipped by the other one: gone at both' : 'a change skipped by the other one: no suggestion any more at both, and it is called as before', await poll(async () => { for (const p of [mira, yuki]) if ((await cards(p)).some((x) => x.id.split('|')[1] === second.id.split('|')[1] && (fresh || x.suggested || x.name !== second.name))) return false; return true; }, 15000), [await cards(mira), await cards(yuki)]);
 const dec = (id) => decodeURIComponent(id.split('|')[1].replace(/%25/g, '%2525').replace(/%(25|7C|40|7E|23|2F)/g, (m) => m));
@@ -90,15 +90,25 @@ if (task) {
 }
 await mira.page.waitForTimeout(1200);
 await mira.shot('74-flow-state');
-// On the place is what was there, and nothing a model found, kept or not.
-const inCall = (await cards(yuki)).filter((c) => !['Paint the garden gate', 'Sharpen all chisels'].includes(c.name)).map((c) => c.id);
+// On the place is what was there and what was kept, and no suggestion.
+const open = (await cards(yuki)).filter(isNew).map((c) => c.id);
+const keptAt = first.id.replace(at.mira, at.yuki);
 await yuki.go(`${at.yuki}|`);
-ok('on the place stands what was there before, and nothing that was found', await poll(async () => (await cards(yuki)).some((c) => c.name === 'Sharpen all chisels'), 10000) && inCall.length > 0 && (await cards(yuki)).every((c) => !inCall.includes(c.id) && !c.suggested), [inCall, await cards(yuki)]);
+ok('what was kept stands on the place of the other one, and no suggestion', await poll(async () => { const all = await cards(yuki); return all.some((c) => c.id === keptAt) && all.some((c) => c.name === 'Sharpen all chisels') && all.every((c) => !open.includes(c.id) && !c.suggested); }, 10000), [keptAt, open, await cards(yuki)]);
 await yuki.shot('75-the-place');
 await mira.page.locator('.call [data-do=find]').click();
 ok('switched off, for the other one too', await yuki.until(() => document.querySelector('.call [data-found]').dataset.found === 'off', null, 15000), await says(yuki));
 ok('no mistakes on the pages', !mira.errors.length && !yuki.errors.length, [mira.errors, yuki.errors]);
 for (const p of [mira, yuki]) { await p.page.locator('.call [data-leave]').click(); }
 await mira.page.waitForTimeout(1500);
+// They start again: what was kept is where everybody sees it, and the call is one quiet circle.
+for (const [p, n] of [[mira, 'mira'], [yuki, 'yuki']]) {
+  await p.page.reload();
+  await p.until(() => window.browser?.world.node.endsWith('/node|'), null, 20000);
+  await p.settle(700);
+  await p.go(`${at[n]}|`);
+  ok(`after the call and a new start ${n} has the kept one on the place, and the call as “Calls”`, await poll(async () => { const all = await cards(p); return all.some((c) => c.id === first.id.replace(at.mira, at[n]) && !c.suggested) && all.some((c) => /^Calls · 1$/.test(c.name)) && !all.some((c) => c.word === 'Call'); }, 40000), await cards(p));
+  await p.shot('76-after');
+}
 for (const p of [mira, yuki]) await p.page.context().browser().close();
 end();

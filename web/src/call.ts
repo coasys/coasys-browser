@@ -16,6 +16,7 @@ import './call.css';
 import { offered, type Offered } from './can';
 import { Devices, type Send } from './devices';
 import { answerTo, engine, near, mountView, open, page, part, send, textOf, type Tree, watch } from './engine';
+import { coded } from './levels';
 import { whoIs } from './names';
 import { presentIn } from './present';
 import { provide } from './renderer';
@@ -84,7 +85,7 @@ export class Calls {
   why = '';
 
   /** `refused`: a call that was not to be, with the reason. */
-  constructor(private media: Media, private ears: Ears, private changed: () => void, private refused: (why: string) => void, private go: { setup(): void; /** All that was new is kept. */ kept?(): void; /** The way to where a relay is set up, when this person may do that. */ relay(): (() => void) | undefined; to(source: string, address: string): void }) {
+  constructor(private media: Media, private ears: Ears, private changed: () => void, private refused: (why: string) => void, private go: { setup(): void; /** All that was new is kept. */ kept?(ids: string[]): void; /** The way to where a relay is set up, when this person may do that. */ relay(): (() => void) | undefined; to(source: string, address: string): void }) {
     this.el.className = 'call';
     this.el.hidden = true;
     provide('CallMedia', () => this.tiles.el);
@@ -381,12 +382,13 @@ export class Calls {
     const at = this.found(source, id);
     if (!now || !at || now.asked) return;
     const on = textOf(at, 'STATE') === 'off';
+    const fresh = what !== 'all' ? [] : at[3].filter((r) => r[0] === 'REF').map((r) => String(r[1])).filter((a) => { const r = open(source, a); return r && part(r, 'SUGGESTED')?.[1] === 'create'; }).map((a) => `${source}|${coded(a)}`);
     now.asked = what === 'all' ? 'Keeping them…' : on ? 'Switching it on…' : 'Switching it off…';
     this.fill();
     const how = await answerTo(source, send(source, String(part(at, 'CAN')![1]), what === 'all' ? 'all' : on ? 'on' : 'off', {}));
     now.asked = '';
     now.no = how?.state === 'done' ? '' : (how?.text ?? 'No answer');
-    if (!now.no && what === 'all') this.go.kept?.();
+    if (!now.no && what === 'all') this.go.kept?.(fresh);
     // Without what is said there is nothing to read.
     if (!now.no && what === 'flip' && on) {
       if (!now.said.shared?.on) now.said.flip(true, now.place.me!);

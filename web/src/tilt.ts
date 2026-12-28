@@ -505,6 +505,8 @@ export class Tilt {
       }
       kids.push(group);
     }
+    // The one that was pressed by a key is made anew: the keys stay on it.
+    const had = this.box.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset : undefined;
     this.box.replaceChildren(...kids);
   }
 

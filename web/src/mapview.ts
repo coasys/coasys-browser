@@ -715,6 +715,8 @@ export class MapView {
     const now = JSON.stringify([this.plane.current, this.w, this.h, this.covers.map((q) => Math.round(q.x + q.width)), doors.length]);
     if (now !== this.doorsOf) {
       this.doorsOf = now;
+    // The one that was pressed by a key is made anew: the keys stay on it, or on the one that leads back.
+    const had = this.key_.contains(document.activeElement) ? document.activeElement!.textContent : undefined;
       // The way up first: where what it hangs on is, seen from the whole. The others keep clear of it, and of each other.
       const want: { angle: number; door?: Door }[] = [{ angle: this.world.towards(this.plane.current) ?? -Math.PI / 2 }, ...doors.slice(0, DOORS).map((door) => ({ angle: door.angle, door }))];
       const set: { angle: number; door?: Door; box: DOMRect; e: HTMLElement }[] = [];
@@ -945,6 +947,9 @@ export class MapView {
     this.choose(it.id);
     this.show(it.id);
     const label = this.world.label(it.id);
+    // An arrow on a button of a panel is not for the map.
+    const on = document.activeElement;
+    if (on && on !== document.body && !this.host.contains(on)) return;
     const list = m.by[i]! < 0 ? m.tops : m.kids[m.by[i]!]!;
     this.told.textContent = [label.word, it.name, label.state, m.below[i] ? `${m.below[i]} inside` : '', `${list.indexOf(i) + 1} of ${list.length}`].filter(Boolean).join(', ');
   }

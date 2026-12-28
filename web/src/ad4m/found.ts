@@ -26,6 +26,8 @@ const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
 export const CHILD = 'ad4m://has_child';
 export const EXTRACTED = 'we://extracted';
 export const RECOGNISED = 'we://recognised';
+/** Somebody took a kept thing back from the place: it is in its call, for all. */
+export const ONLY = 'coasys://only_in_call';
 const CLASS = 'ad4m://interpretation_class';
 const PROCESSOR = 'ad4m://interp/processor';
 const SOURCES = 'ad4m://interp/sources';
@@ -109,6 +111,8 @@ export class Found {
     if (this.stale && !this.busy) this.read();
     return this.marks.get(id);
   }
+  /** What a model made and nobody has kept yet, as it is now. */
+  suggested = async (): Promise<Set<string>> => new Set((await this.air.finder.overlays()).filter((m) => m.kind === 'create').map((m) => m.base));
   private read(): void {
     this.stale = false;
     this.busy = this.air.finder.overlays().then((list) => {

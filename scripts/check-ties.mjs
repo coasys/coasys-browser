@@ -122,7 +122,7 @@ if (process.env.AD4M_WORLD) {
   ok('AD4M: things have the dot there too', (await one.page.locator('.plane[data-connects]').count()) === 1);
   const at = (q, i) => q.page.evaluate((x) => { const r = [...document.querySelectorAll('.frame.near')].find((e) => e.dataset.path.endsWith(`/${x}`)).querySelector('.disc').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, i);
   await one.page.mouse.click(...(await at(one, id('t-ladder'))));
-  await one.settle(200);
+  await one.settle(800);
   await one.page.locator('.inspector [data-connect]').click();
   await one.page.mouse.click(...(await at(one, id('t-soup'))));
   await one.page.locator('.tie-ask input').fill('comes before');

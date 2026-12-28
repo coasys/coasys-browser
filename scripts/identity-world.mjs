@@ -5,6 +5,7 @@
  *   AD4M_TOOLS   folder of the built `identity-store`, `examples/holder` and `ad4m-executor`
  *   AD4M_SITE    folder of the built `identity-wasm` package: what coasys.id signs with
  *   AD4M_WORLD   an empty folder
+ *   AD4M_STORE_PORT   where the identity store listens, when the port after AD4M_PORT is taken
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -17,7 +18,7 @@ export async function identityWorld() {
   if (!tools || !pkg || !dir) throw new Error('AD4M_TOOLS, AD4M_SITE and AD4M_WORLD are needed, see the head of this file');
   const port = Number(process.env.AD4M_PORT ?? 14390);
   mkdirSync(`${dir}/store`, { recursive: true });
-  const store = spawn(`${tools}/identity-store`, ['serve'], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, IDENTITY_STORE_DB: `${dir}/store/s.sqlite`, IDENTITY_STORE_KEY: `${dir}/store/key`, IDENTITY_STORE_LISTEN: `127.0.0.1:${port + 1}`, POW_BITS: '8', IDENTITY_BURST: '100' } });
+  const store = spawn(`${tools}/identity-store`, ['serve'], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, IDENTITY_STORE_DB: `${dir}/store/s.sqlite`, IDENTITY_STORE_KEY: `${dir}/store/key`, IDENTITY_STORE_LISTEN: `127.0.0.1:${process.env.AD4M_STORE_PORT ?? port + 1}`, POW_BITS: '8', IDENTITY_BURST: '100' } });
   const [, storeUrl, key] = await new Promise((ok) => readline.createInterface({ input: store.stdout }).on('line', (l) => { const m = l.match(/listening on (\S+) store-key (\S+)/); if (m) ok(m); }));
   const env = { ...process.env, AD4M_IDENTITY_STORE_URL: storeUrl, AD4M_IDENTITY_STORE_KEYS: key, AD4M_PORT: String(port), AD4M_EXECUTOR: `${tools}/ad4m-executor` };
   const script = new URL('ad4m-world.mjs', import.meta.url).pathname;
@@ -44,5 +45,5 @@ export async function identityWorld() {
     const { code } = await client.agent.loginWithKey(proof, { appName: m.app.name, appDesc: m.app.description, appDomain: '' });
     return { type: 'connected', state: m.state, executor: world.url, code, did };
   };
-  return { world, did, answer, client, stop: async () => { client.close(); await run([script, 'stop'], env); store.kill(); holder.kill(); } };
+  return { world, did, answer, client, env, stop: async () => { client.close(); await run([script, 'stop'], env); store.kill(); holder.kill(); } };
 }

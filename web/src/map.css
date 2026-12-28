@@ -92,6 +92,6 @@
 .map-place .switch button { font: inherit; font-weight: 650; min-height: 26px; max-width: 180px; padding: 0 10px; border: 0; border-radius: 11px; background: transparent; color: var(--dim); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .map-place .switch button[aria-pressed='true'] { background: var(--we-role-surface-raised); color: var(--we-role-text); }
 .map-place .from { flex: none; padding-right: 6px; font-size: 11px; color: var(--dim); white-space: nowrap; }
-.map-place .live { flex: 1; min-height: 0; overflow: auto; pointer-events: auto; border-radius: 16px; background: color-mix(in oklab, var(--surface) 96%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.map-place .live { flex: 1; min-height: 0; overflow: auto; contain: strict; isolation: isolate; container-type: size; pointer-events: auto; border-radius: 16px; background: color-mix(in oklab, var(--surface) 96%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .map-place[data-mode='map'] { height: auto; }
 .map-place[data-mode='map'] .live { display: none; }

@@ -279,6 +279,7 @@ folder, its version. The same three calls. A web page has none and says so; `?ma
 
     AD4M_WORLD=… PORT=4179 node scripts/check-node.mjs      # two callers, create, rename, remove, lock, unlock
     AD4M_WORLD=… PORT=4179 node scripts/check-sheet.mjs     # the page, with and without a node
+    PORT=4179 node scripts/check-theme.mjs                  # any theme after any other, against a fresh page, and a space as a map
     AD4M_WORLD=… node scripts/check-can.mjs                 # the forecast of every guard against the executor
     node scripts/node-sort.mjs                              # every method, sorted by what it is to an interface
 

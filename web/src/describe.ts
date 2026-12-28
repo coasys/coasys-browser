@@ -27,6 +27,8 @@ export interface Field {
   options: { value: string; label: string }[];
   /** The kind puts it into a row of its own accord: 1 is the first. */
   column?: number;
+  /** The unit a number is counted in, when the shape says one. */
+  unit?: string;
 }
 /** A kind that is for connecting two things: which of its fields name them, and which holds the words. Some keep more: the kinds of both ends, and a line a program can read. */
 export interface Connects { from: string; to: string; words: string; fromKind?: string; toKind?: string; key?: string }
@@ -72,11 +74,13 @@ const number = (t: Tree, w: string): number | undefined => { const v = part(t, w
 export function fieldOf(f: Tree): Field {
   const has = (w: string) => Boolean(part(f, w));
   const name = text(f, 'NAME');
+  const unit = textOf(f, 'UNIT');
   return {
     name, label: textOf(f, 'LABEL') ?? words(name).toLowerCase(), type: textOf(f, 'TYPE') ?? 'string', whatFor: textOf(f, 'WHAT_FOR') ?? text(f, 'HINT'), of: text(f, 'OF'),
     required: has('REQUIRED'), many: has('MANY'), secret: has('SECRET'), restart: has('RESTART'), fixed: has('FIXED'), section: text(f, 'SECTION'),
     options: (part(f, 'ONE_OF')?.[3] ?? []).map((v) => ({ value: String(v[1]), label: textOf(v, 'LABEL') ?? String(v[1]) })),
     ...(number(f, 'COLUMN') ? { column: number(f, 'COLUMN') } : {}),
+    ...(unit ? { unit } : {}),
   };
 }
 

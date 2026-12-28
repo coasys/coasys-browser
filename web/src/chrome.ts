@@ -148,7 +148,7 @@ export class Hints {
     localStorage.setItem('hints-used', JSON.stringify([...this.used]));
   }
   look(home: boolean, on: boolean): void {
-    const all: [string, string, string][] = home ? [['in', 'Press', 'light a place, again to open it'], ['move', 'Drag', 'nearer or further']] : [['kids', 'Space', 'beside / inside'], ['turn', 'T', 'turn'], ['out', 'Esc', 'go out']];
+    const all: [string, string, string][] = home ? [['in', 'Press', 'light a place, again to open it'], ['move', 'Drag', 'nearer or further']] : [['kids', 'Space', 'beside / inside'], ['turn', 'Y', 'turn'], ['out', 'Esc', 'go out']];
     const list = on ? all.filter(([k]) => !this.used.has(k)) : [];
     this.el.hidden = !list.length;
     this.el.replaceChildren(...list.map(([, key, what]) => { const s = el('span'); s.append(el('kbd', '', key), ` ${what}`); return s; }));

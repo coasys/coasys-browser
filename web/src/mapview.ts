@@ -14,6 +14,7 @@ import { tintOf } from './look';
 import { BANDS, DONE, HELD, NONE, NOT, ROOM, WAY, YES } from './map';
 import { el } from './panel';
 import type { Plane } from './plane';
+import { Tilt } from './tilt'; // SEAM(map-m1)
 
 const TAU = Math.PI * 2;
 /** From so many pixels between two of them a point is a card, and an orb of this radius has its words in it. */
@@ -66,12 +67,16 @@ export class MapView {
   private doorsOf = '';
   /** How long the last pictures took to draw, for who measures it. */
   readonly took: number[] = [];
+  /** SEAM(map-m1): the ground that tips. */
+  private tilt: Tilt;
 
   constructor(private host: HTMLElement, private plane: Plane, private world: Levels, private choose: (id?: string) => void, /** One jumps from here to somewhere else on the same map. */ private leaves: () => void = () => {}) {
     this.canvas.className = 'map';
     this.canvas.setAttribute('aria-hidden', 'true');
     host.prepend(this.canvas);
     host.append(this.near, this.doors, this.key_, this.tip, this.told);
+    // SEAM(map-m1): the tilt of the ground, kept while the map is open.
+    this.tilt = new Tilt(host, plane, world, () => this.soon());
     this.key_.hidden = this.doors.hidden = true;
     this.told.setAttribute('role', 'status');
     this.near.setAttribute('role', 'group');
@@ -196,7 +201,7 @@ export class MapView {
     if (this.world.stepLay(m)) this.soon();
     const fade = this.world.lineFade(it.path.at(-1)!);
     // Before anything is written: what is asked for after that makes the page work out all of it again.
-    if (!this.plane.moving) this.covers = [...document.querySelectorAll('.rail, .map-legend, .dock, .west, .tray .kinds, .sift')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0);
+    if (!this.plane.moving) this.covers = [...document.querySelectorAll('.rail, .map-legend, .map-tilt, .dock, .west, .tray .kinds, .sift')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0); // SEAM(map-m1)
     const n = m.things.length;
     this.room(n);
     const [{ sx, sy, sr, ex, ey, er, al }, c] = [this, this.look()];
@@ -249,6 +254,8 @@ export class MapView {
     const sums = this.sumsOf(m);
     const rest = here && ke === 0;
     const chosen = this.plane.chosen === undefined ? undefined : m.at.get(this.plane.chosen);
+    // SEAM(map-m1): the ground under the things. A thing's screen x is left as it is.
+    this.tilt.lay(ctx, m, { w: this.w, h: this.h, ox: at.x, oy: at.y, scale: S, inside: Boolean(m.inside), crossing: ke, show: here && !this.plane.moving, sx, sy, ey, ...(middle ? { middle } : {}), colour: c.flow });
     if (fade > 0.03) this.lines(m, middle, whole * (1 - ke) * fade, c); // SEAM(map-m2)
     if (fade > 0.03) this.ties(m, rest ? [this.hover, chosen ?? -1] : [], c);
     if (middle) this.middle(m, middle, sums, whole * (1 - ke), c);
@@ -729,6 +736,7 @@ export class MapView {
     for (const e of this.cards.values()) e.remove();
     this.cards.clear();
     this.near.hidden = this.tip.hidden = this.key_.hidden = this.doors.hidden = true;
+    this.tilt.hide(); // SEAM(map-m1)
   }
   /** Where a card can stand so that nothing lies over it: beside what does, when that is near. */
   private clearOf(x: number, y: number, w: number, h: number): [number, number] | undefined {
@@ -850,7 +858,7 @@ export class MapView {
   private move = (e: PointerEvent): void => {
     if (!this.on || this.plane.moving || e.buttons) return void (this.tip.hidden = true);
     const box = this.host.getBoundingClientRect();
-    const over = (e.target as Element).closest?.('.map-near button, .map-doors button, .map-legend') || !(e.target as Element).closest?.('.stage');
+    const over = (e.target as Element).closest?.('.map-near button, .map-doors button, .map-legend, .map-tilt') || !(e.target as Element).closest?.('.stage'); // SEAM(map-m1)
     const i = over ? -1 : this.pick(e.clientX - box.left, e.clientY - box.top);
     if (i !== this.hover) {
       this.hover = i;

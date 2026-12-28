@@ -8,6 +8,8 @@ import { applyThemeVars } from '@we/schema-shared';
 export const LOOKS = [{ id: 'glow-dark', label: 'Dark' }, { id: 'glow-light', label: 'Light' }, { id: 'system', label: 'As the system' }] as const;
 export type LookId = (typeof LOOKS)[number]['id'];
 const KEEP = 'look';
+/** A `browser` value is a colour, a gradient or a shadow — never something that fetches (the same rule `applyThemeVars` holds a theme to). */
+const FETCHES = /url\s*\(|@import|image-set\s*\(/i;
 
 export class Look {
   private dark = matchMedia('(prefers-color-scheme: dark)');
@@ -26,17 +28,25 @@ export class Look {
   get now(): string {
     return this.chosen === 'system' ? (this.dark.matches ? 'glow-dark' : 'glow-light') : this.chosen;
   }
+  private asVars(el: HTMLElement): void {
+    const { browser, ...theme } = this.themes(this.now) as { browser?: Record<string, string> };
+    applyThemeVars(el, theme as never, { crossFade: false });
+    for (const [k, v] of Object.entries(browser ?? {})) if (!FETCHES.test(v)) el.style.setProperty(`--we-role-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, v);
+  }
   choose(id: string): void {
     localStorage.setItem(KEEP, id);
     this.apply();
   }
   apply(): void {
     const root = document.documentElement;
-    const { browser, ...theme } = this.themes(this.now) as { browser?: Record<string, string>; polarity?: string };
-    applyThemeVars(root, theme as never, { crossFade: false });
-    for (const [k, v] of Object.entries(browser ?? {})) root.style.setProperty(`--we-role-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, v);
+    this.asVars(root);
+    const theme = this.themes(this.now) as { polarity?: string };
     root.dataset.look = this.now;
     root.style.colorScheme = theme.polarity === 'light' ? 'light' : 'dark';
     for (const f of this.heard) f();
+  }
+  /** The person's own theme on one element: the browser's own questions inside a space that themes the window keep it. */
+  scope(el: HTMLElement): void {
+    this.asVars(el);
   }
 }

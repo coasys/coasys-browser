@@ -1,5 +1,5 @@
 /** What is drawn in a circle that shows a view: the view over its source, with what the host lends it. */
-import { applyThemeVars } from '@we/schema-shared';
+import { applyThemeVars, clearThemeVars } from '@we/schema-shared';
 
 import { display } from './display';
 import { engine, mountView, open, page, textOf, watch } from './engine';
@@ -61,6 +61,28 @@ export function mountCard(source: string, address: string, view: string, el: HTM
 /** How a list of a level is drawn: set by who has the hands for it. */
 export const lists: { mount(id: string, el: HTMLElement): Content } = { mount: () => ({ setLive: () => {}, dispose: () => {} }) };
 
+/*
+  A space's theme may cover the whole window — never the document: the browser's own questions
+  (the door, the asks, the dialogs) live outside `#app` and keep the person's theme, and the boxes
+  `hands` draws inside have it re-declared on themselves (`Hands.chrome`). On top of each other the
+  deeper space wins; when it leaves, the one it covered is back.
+*/
+const windowThemes: { theme: unknown }[] = [];
+const coverWindow = (theme: unknown): (() => void) => {
+  const app = document.getElementById('app')!;
+  const entry = { theme };
+  windowThemes.push(entry);
+  applyThemeVars(app, theme as never, { crossFade: false });
+  return () => {
+    const i = windowThemes.indexOf(entry);
+    if (i < 0) return;
+    windowThemes.splice(i, 1);
+    const top = windowThemes.at(-1);
+    if (top) applyThemeVars(app, top.theme as never, { crossFade: false });
+    else clearThemeVars(app);
+  };
+};
+
 export function mount(levels: Levels, themes: Map<string, unknown>, id: string, el: HTMLElement, broke: (why: string) => void = () => {}): Content {
   const { source, address, from, word } = split(id);
   const mode = levels.modeOf(id);
@@ -77,10 +99,8 @@ export function mount(levels: Levels, themes: Map<string, unknown>, id: string, 
   // cover the whole window where the person lets it; the browser's own comes back when it leaves.
   let retheme: (() => void) | undefined;
   if (theme && mode === 'view' && display.useTemplateTheme()) {
-    if (display.themeScopeGlobal()) {
-      applyThemeVars(document.documentElement, themes.get(theme) as never, { crossFade: false });
-      retheme = () => display.retheme();
-    } else applyThemeVars(el, themes.get(theme) as never, { crossFade: false });
+    if (display.themeScopeGlobal()) retheme = coverWindow(themes.get(theme));
+    else applyThemeVars(el, themes.get(theme) as never, { crossFade: false });
   }
   const wrap = (c: Content): Content => (retheme ? { setLive: c.setLive, dispose: () => (c.dispose(), retheme!()) } : c);
   if (word !== undefined) {

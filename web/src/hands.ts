@@ -132,10 +132,13 @@ export class Hands {
   since(): void {
     this.shutAt = 0;
   }
+  /** The browser's own questions keep the person's theme also inside a space that themes the window: this re-declares it on the box. */
+  chrome?: (box: HTMLElement) => void;
   get justShut(): boolean {
     return Date.now() - this.shutAt < 1500;
   }
   private begin(ask: Ask, box: HTMLElement, over?: () => void): void {
+    this.chrome?.(box);
     const at = (this.open = { ask, box, step: 0, values: {}, fill: () => {}, over });
     box.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
@@ -312,8 +315,8 @@ export class Hands {
   /** Asked by the host, in the place where the action was. */
   private sure(): void {
     const { ask, box, values } = this.open!;
-    // The question names what was chosen, in the words it was chosen by.
-    const named = ask.confirm!.replace(/\{(\w+)\}/g, (all, k: string) => { const p = ask.params.find((x) => x.name === k); return p ? [values[k] ?? []].flat().filter(Boolean).map((v) => p.options.find((o) => o.value === v)?.label ?? String(v)).join(', ') || 'nothing else' : all; });
+    // The question names what was chosen, in the words it was chosen by. What is secret is never drawn: dots.
+    const named = ask.confirm!.replace(/\{(\w+)\}/g, (all, k: string) => { const p = ask.params.find((x) => x.name === k); return p ? (p.secret ? '•••' : [values[k] ?? []].flat().filter(Boolean).map((v) => p.options.find((o) => o.value === v)?.label ?? String(v)).join(', ') || 'nothing else') : all; });
     const row = el('div', 'picks');
     const yes = el('button', 'danger', ask.title);
     const no = el('button', '', 'No');

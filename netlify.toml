@@ -9,6 +9,8 @@
   # Where this page is served, and the sign-in page (README, "Your own AD4M spaces"). VITE_CONNECT unset: dev.coasys.id.
   VITE_PAGE = "https://app.coasys.app"
   VITE_CONNECT = "dev.coasys.id"
+  # The sign-in page takes the right "artificial intelligence" since identity-services#17: without it the agent and transcripts stay shut.
+  VITE_CONNECT_AI = "yes"
 
 # Missing assets must not return the SPA HTML. Existing files still win.
 [[redirects]]

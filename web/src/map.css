@@ -75,7 +75,7 @@
 .map-strip button[aria-pressed='true'] { border-color: var(--mark); }
 .map-strip .note { margin: 0 4px; max-width: 240px; color: var(--we-role-text); }
 /* What the colours say, with how many there are of each. */
-.map-legend { position: absolute; left: 12px; bottom: 44px; z-index: 21; box-sizing: border-box; width: 190px; max-height: calc(100vh - var(--bar) - 330px); overflow: auto; padding: 9px 8px 8px; border-radius: 18px; background: color-mix(in oklab, var(--surface) 94%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 12px; color: var(--dim); }
+.map-legend { position: absolute; left: calc(var(--west, 0px) + 12px); bottom: 44px; z-index: 21; box-sizing: border-box; width: 190px; max-height: calc(100vh - var(--bar) - 330px); overflow: auto; padding: 9px 8px 8px; border-radius: 18px; background: color-mix(in oklab, var(--surface) 94%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 12px; color: var(--dim); }
 .map-legend h4 { margin: 0 6px 5px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
 .map-legend .row { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 8px; padding: 2px 6px; border-radius: 7px; line-height: 1.45; cursor: default; }
 .map-legend .row:hover { background: var(--we-role-surface-raised); color: var(--we-role-text); }
@@ -102,14 +102,14 @@
 @media (max-width: 640px) { .map-strip .dots button { width: 40px; min-height: 40px; } .map-strip .dots button i { width: 22px; height: 22px; } }
 @media (max-width: 640px) { .map-legend { display: block; width: auto; max-height: none; overflow: visible; padding: 6px; top: calc(var(--bar) + 54px); bottom: auto; left: 8px; } .map-legend > :not(.place, .left-out) { display: none; } .map-legend .left-out { max-width: 200px; } .map-legend .place { margin: 0; padding: 0; border: 0; } }
 /* The ground tips from here. Beside the legend when there is room; the legend is hidden when there is not. */
-.map-tilt { position: absolute; left: 12px; bottom: 44px; z-index: 22; display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 6px; max-width: 220px; pointer-events: auto; }
+.map-tilt { position: absolute; left: calc(var(--west, 0px) + 12px); bottom: 44px; z-index: 22; display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 6px; max-width: 220px; pointer-events: auto; }
 .map-tilt[hidden] { display: none; }
 .map-tilt button { font: inherit; font-weight: 600; font-size: 12px; min-height: 28px; padding: 0 12px; border-radius: 14px; border: 1px solid var(--line); background: color-mix(in oklab, var(--surface) 94%, transparent); color: var(--we-role-text); cursor: pointer; text-align: left; box-shadow: var(--shadow); }
 .map-tilt button:hover { background: var(--we-role-surface-raised); }
 .map-tilt button[aria-pressed='true'], .map-tilt button.on { border-color: var(--we-role-accent); background: color-mix(in oklab, var(--we-role-accent) 22%, var(--surface)); }
 .map-tilt [role='radiogroup'] { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow: auto; padding: 8px; border-radius: 16px; border: 1px solid var(--line); background: color-mix(in oklab, var(--surface) 94%, transparent); box-shadow: var(--shadow); }
 .map-tilt [role='radiogroup'] button { box-shadow: none; }
-@media (min-width: 641px) { .map-tilt { left: 214px; } }
+@media (min-width: 641px) { .map-tilt { left: calc(var(--west, 0px) + 214px); } }
 /* On a phone the tray fills the bottom edge, so the button stands above it. */
 @media (max-width: 640px) { .map-tilt { bottom: 76px; } }
 /* Faces at the thing people look at. They move by themselves; the map is not drawn for them. */

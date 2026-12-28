@@ -115,6 +115,7 @@ export class Executor {
       state: async (_, links) => { this.stated.push(...(links as LinkSeen[])); for (const l of links as LinkSeen[]) { if (l.predicate === NOTE) this.notes.set(l.source, l.target); this.link(l); } },
       note: async (_, at, __, change) => { this.notes.set(at, change(this.notes.get(at))); this.shape(); },
       file: async (data) => { if (!this.takesFiles) return undefined; const at = `file://${this.files.size}`; this.files.set(at, atob((data as { data_base64: string }).data_base64)); return at; },
+      finder: () => ({ overlays: async () => [], judge: async () => {}, lacks: async () => '', stop: async () => {} }) as never,
       write: async (_, ops) => {
         this.writes.push(...(ops as Record<string, unknown>[]));
         const no = this.fails;

@@ -124,6 +124,7 @@ ok('the goal is there for both, and says of itself that nothing is said yet', (a
 ok('the chat is still the chat, with what was said', (await reads(mira, 'Yes, in the garden')) && (await reads(yuki, 'Shall we have a party?')), [await chat(mira), await chat(yuki)]);
 await mira.settle();
 await mira.shot('1-goal');
+ok('beside the chat one reaches what the map is switched with', await mira.page.locator('.map-legend .place button').evaluateAll((l) => l.length === 2 && l.every((b) => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })));
 await Promise.all(both.map(([, w]) => talks(w, false)));
 
 // ---- what has to be true first, by both ----

@@ -89,8 +89,16 @@ const at = (row: unknown, path?: string): unknown => path?.split('.').reduce<unk
 const words = (s: string): string => s.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/^./, (c) => c.toUpperCase());
 const KINDS: Record<number, string> = { 400: 'invalid', 401: 'not-allowed', 403: 'not-allowed', 404: 'not-found', 408: 'timeout', 409: 'already-exists', 422: 'invalid', 501: 'not-supported', 504: 'timeout' };
 export const LOST = 'The connection broke: it is not known if this was saved';
+/** What the node says of a link, in words for who was sent one. */
+const PLAIN: [RegExp, string][] = [
+  [/^Could not find neighbourhood with URL/, 'No place is found at this link. Perhaps a part of it is missing: ask to be sent it once more.'],
+  [/^Couldn't parse string as expression URL or DID/, 'This is not a link to a place. One begins with neighbourhood://'],
+];
 /** An error as the outcome of an action. */
-export const refused = (e: RpcError): Tree => (e.lost ? n('UNKNOWN', null, n('WHAT', LOST)) : refusal(KINDS[e.code] ?? 'unavailable', clip(e.message, 240)));
+export const refused = (e: RpcError): Tree => {
+  const plain = PLAIN.find(([p]) => p.test(e.message ?? ''))?.[1];
+  return e.lost ? n('UNKNOWN', null, n('WHAT', LOST)) : plain ? refusal('said', plain) : refusal(KINDS[e.code] ?? 'unavailable', clip(e.message, 240));
+};
 const plainId = (id: string): string => (id.length > 48 ? `${id.slice(0, 24)}…${id.slice(-8)}` : id);
 const linksOf = (status?: Row | null): Status[] => ((at(status, 'data.links') ?? []) as { data: Status }[]).map((l) => l.data);
 const SECRET = /pass(phrase|word)|secret|credential|token|private.?key|mnemonic/i;

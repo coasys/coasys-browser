@@ -15,7 +15,13 @@ WBG=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[^0-9.]/,"",$3); print $3; e
 PNPM=$(node -p "require('./web/package.json').packageManager")
 # No `corepack enable`: it writes shims next to node, which a build image may not allow.
 corepack prepare "$PNPM" --activate
-pnpm() { corepack "$PNPM" "$@"; }
+# A file and no shell function: the scripts of We's packages call pnpm themselves.
+TOOLS=$(mktemp -d)
+trap 'rm -rf "$TOOLS"' EXIT
+mkdir "$TOOLS/bin"
+printf '#!/bin/sh\nexec corepack "%s" "$@"\n' "$PNPM" > "$TOOLS/bin/pnpm"
+chmod +x "$TOOLS/bin/pnpm"
+export PATH="$TOOLS/bin:$PATH"
 
 # 1. Verified Linux build tools. Keep these versions and hashes together.
 RUSTUP_VERSION=1.28.2
@@ -32,8 +38,6 @@ verify_sha256() {
   actual=${actual%% *}
   [ "$actual" = "$2" ] || { echo "SHA256 mismatch: $1" >&2; return 1; }
 }
-TOOLS=$(mktemp -d)
-trap 'rm -rf "$TOOLS"' EXIT
 curl -fsSL "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/x86_64-unknown-linux-gnu/rustup-init" -o "$TOOLS/rustup-init"
 verify_sha256 "$TOOLS/rustup-init" "$RUSTUP_SHA256"
 chmod +x "$TOOLS/rustup-init"

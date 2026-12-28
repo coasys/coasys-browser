@@ -87,7 +87,10 @@ export function openHostPort(call: Call, link: HostLink = {}) {
     if (action[0] !== 'EMIT') return refusal('not-supported', 'not an action');
     const { name, values } = argsOf(action);
     if (HELD_ACTIONS.has(name)) return refusal('not-supported', HELD);
-    if (name === 'setAddress' && !String(values.address ?? '').trim()) return refusal('invalid', 'Name an address first');
+    if (name === 'setAddress' && !String(values.address ?? '').trim()) {
+      void refresh('Name an address first');
+      return refusal('invalid', 'Name an address first');
+    }
     const known = name === 'stop' || name === 'freeAccess' || name === 'setAddress' || name === 'checkAddress';
     if (!known) return refusal('not-found', `${name || 'that'}: not an action of this host`);
     const mine = ++ticket;

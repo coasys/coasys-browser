@@ -559,8 +559,61 @@ html:not([data-home]) .ad4m > .open { display: none; }
 .sheet .offer { margin: 10px 0 0; padding: 9px 11px; border: 1.5px dashed var(--line); border-radius: 12px; font-size: 12.5px; color: var(--dim); }
 .sheet .edit { position: static; translate: none; width: min(420px, 100%); margin: 8px 0; box-shadow: none; }
 .sheet .thing { border-top: 1px solid var(--line); padding: 10px 0; }
-.sheet .thing summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
+.sheet .thing summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; display: flex; gap: 10px; align-items: center; }
 .sheet .thing[open] summary { margin-bottom: 10px; }
+/* ---- the settings of the node, the way WE's Settings has them: cards of rows ---- */
+.sheet nav button.arearow { align-items: center; gap: 10px; }
+.sheet nav button .nic { flex: none; width: 22px; height: 22px; font-size: 17px; display: grid; place-items: center; }
+.sheet nav button .nic svg { width: 100%; height: 100%; }
+.sheet nav button .sum { display: block; font-size: 11.5px; font-weight: 500; color: var(--dim); }
+.sheet nav button .num { margin-left: auto; font-weight: 500; }
+.sheet nav button .btext { flex: 1 1 auto; min-width: 0; }
+.sheet .card { min-width: 0; width: 100%; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
+.sheet main > .card, .sheet main > .ghead, .sheet main > .toolbar, .sheet main > .fold, .sheet main > .tiles, .sheet main > .tacts { margin-bottom: 14px; }
+.sheet .ghead { margin: 18px 4px -4px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.sheet .subhead { margin: 14px 0 2px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.sheet .chead { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; margin-bottom: 8px; }
+.sheet .cwords { flex: 1 1 auto; min-width: 0; }
+.sheet .ctitle { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.sheet .ctitle h3 { margin: 0; font-size: 16.5px; font-weight: 650; line-height: 1.25; }
+.sheet .csub { margin: 2px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--dim); }
+.sheet .srow { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 10px 0; min-width: 0; }
+.sheet .srow.divided { border-top: 1px solid var(--line); }
+.sheet .srow.writing > :not(.edit) { display: none; }
+.sheet .sbody { flex: 1 1 12rem; min-width: 0; display: grid; gap: 1px; }
+.sheet .sname { font-size: 14px; font-weight: 600; color: var(--we-role-text); overflow-wrap: anywhere; }
+.sheet .ssub { font-size: 12px; line-height: 1.45; color: var(--dim); overflow-wrap: anywhere; }
+.sheet .send { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex: none; margin-left: auto; }
+.sheet .send:empty { display: none; }
+.sheet .send .value { max-width: 420px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--we-role-ground); font-weight: 500; font-size: 13px; }
+.sheet .send button.value { cursor: pointer; color: inherit; font: inherit; }
+.sheet .send span.value { border-color: transparent; background: none; padding-right: 0; text-align: right; font-weight: 600; }
+.sheet .stop { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
+.sheet .srow .note { font-size: 12px; color: var(--dim); font-style: italic; }
+.sheet .pic { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; display: block; }
+.sheet .send .value.none { color: var(--dim); font-weight: 500; }
+.sheet .didline { font: 12px/1.5 var(--mono); color: var(--dim); overflow-wrap: anywhere; padding: 0 0 4px; }
+.sheet .youcard { padding: 18px; }
+.sheet .yrow { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.sheet .ywords { flex: 1 1 10rem; min-width: 0; display: grid; gap: 1px; }
+.sheet .yname { font-size: 21px; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
+.sheet .ysub { font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
+.sheet .yacts { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.sheet .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.sheet .atile { display: flex; gap: 12px; align-items: center; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.sheet .atile:hover { border-color: var(--we-role-border-strong); }
+.sheet .atbody { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
+.sheet .caret { flex: none; color: var(--we-role-text-faint); width: 14px; height: 14px; }
+.sheet .caret svg { width: 100%; height: 100%; }
+.sheet .segments { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--we-role-ground); }
+.sheet .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.sheet .toolbar .find { flex: 1 1 16rem; margin: 0; }
+.sheet .tacts { display: flex; gap: 8px; }
+.sheet .fold { border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; }
+.sheet .fold > summary { display: flex; gap: 10px; align-items: center; cursor: pointer; padding: 4px 0; }
+.sheet .fold .foldin { display: grid; gap: 12px; padding: 8px 0 10px; }
+.sheet we-icon-tile { flex: none; }
+.sheet we-badge { white-space: nowrap; }
 .lines { display: grid; gap: 8px; margin: 8px 0 14px; }
 .lines .head { display: flex; align-items: center; gap: 12px; font-size: 13px; margin: 0; }
 .lines pre { margin: 0; height: 46vh; overflow: auto; padding: 10px 12px; border-radius: 10px; font: 11.5px/1.6 var(--mono); background: var(--we-role-ground); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }

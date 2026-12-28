@@ -15,6 +15,8 @@ export class Rpc {
   private ready!: Promise<void>;
   private heard = new Set<(type: string, payload: Record<string, unknown>) => void>();
   private back = new Set<() => void>();
+  /** Told of every call and its answer, whoever makes it. */
+  asked?: (type: string, params: Record<string, unknown>, answer: Promise<unknown>) => void;
   private over = false;
   private tries = 0;
 
@@ -59,7 +61,9 @@ export class Rpc {
   /** The same with the id it goes under, for who may want to stop it. */
   begin(type: string, params: Record<string, unknown> = {}): { id: string; answer: Promise<unknown> } {
     const id = `n${++this.next}`;
-    return { id, answer: this.ask(id, type, params) };
+    const answer = this.ask(id, type, params);
+    this.asked?.(type, params, answer);
+    return { id, answer };
   }
   private async ask(id: string, type: string, params: Record<string, unknown>): Promise<unknown> {
     await this.ready;

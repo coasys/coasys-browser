@@ -7,6 +7,7 @@ import { Literal } from '@coasys/ad4m';
 
 import { pictureFrom, profileFrom } from '../ad4m/people';
 import { HOST_DEEDS, HOST_READS, type Load } from './host';
+import { PASSING } from './description';
 import type { Rpc, RpcError } from './rpc';
 import { NAMELESS, nameIn, SCHEME, SPACE } from '../ad4m/reader';
 
@@ -74,7 +75,7 @@ async function saveProfile(o: Own, values: Row): Promise<unknown> {
   // Links are signed in a space of their own, which goes again: the executor signs nothing outside one.
   let signed: Link[] = [];
   if (add.length) {
-    const { uuid } = (await rpc.call('perspective.create', { name: 'Signing my profile' })) as { uuid: string };
+    const { uuid } = (await rpc.call('perspective.create', { name: PASSING })) as { uuid: string };
     try {
       signed = (await rpc.call('perspective.addLinks', { uuid, links: add, status: 'SHARED' })) as Link[];
     } finally {

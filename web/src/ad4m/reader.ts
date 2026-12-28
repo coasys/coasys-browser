@@ -24,13 +24,17 @@ export const traffic = { sent: {} as Record<string, number>, stopped: [] as stri
 /** For the check: a write by the client itself, and a line that breaks. */
 export const trial = { write: undefined as undefined | (() => Promise<unknown>), cut: () => {} };
 
+/** The line as it is now. */
+interface Line { again?: () => void }
 /** A WebSocket that sends only messages of the given types. */
-function guarded(allowed: Set<string>, opened: () => void) {
+function guarded(allowed: Set<string>, opened: () => void, line: Line) {
   return class extends WebSocket {
     constructor(url: string) {
       super(url);
       this.addEventListener('open', opened);
       trial.cut = () => this.close();
+      // What the executor says when it had to drop events of this line: the client then holds nothing for sure, and reads again.
+      line.again = () => this.dispatchEvent(new MessageEvent('message', { data: '{"type":"query-subscription-update","lagged":true}' }));
     }
     override send(data: string): void {
       const { type, id } = JSON.parse(data) as { type: string; id?: string };
@@ -84,6 +88,8 @@ export interface Reader {
   watch(uuid: string, seen: (link: LinkSeen) => void): () => void;
   /** Changes may have been missed: the connection was lost and is back. */
   onGap(missed: () => void): () => void;
+  /** Something is missing here: what is held is read again. */
+  again(): void;
   /** The session was renewed: the next line opens with this token. */
   renew(token: string): void;
   close(): void;
@@ -95,8 +101,8 @@ const called = (name: string): string => (/^neighbourhood:\/\/\w{12,}$/.test(nam
 /** So long a profile is taken as it was read. The client keeps it as long. */
 const AGAIN = 5 * 60_000 + 1000;
 
-export function client(url: string, token: string | undefined, allowed: Set<string>, opened: () => void = () => {}): Ad4mClient {
-  return new Ad4mClient(url, token, { webSocketImpl: guarded(allowed, opened) as never, fetchImpl: noFetch });
+export function client(url: string, token: string | undefined, allowed: Set<string>, opened: () => void = () => {}, line: Line = {}): Ad4mClient {
+  return new Ad4mClient(url, token, { webSocketImpl: guarded(allowed, opened, line) as never, fetchImpl: noFetch });
 }
 
 /** Only an address of this machine, or one with TLS: the token goes over this line. */
@@ -139,11 +145,12 @@ export async function connect(url: string, token: string): Promise<Reader> {
   const gaps = new Set<() => void>();
   const gap = () => gaps.forEach((f) => f());
   let before = false;
+  const line: Line = {};
   const ad4m = client(url, token, READS, () => {
     // After the client's own handler, which asks for its events again first.
     if (before) setTimeout(gap);
     before = true;
-  });
+  }, line);
   const refused = new Promise<never>((_, no) => ad4m.onAuthFailed((why) => no(new Error(why))));
   const late = new Promise<never>((_, no) => setTimeout(() => no(new Error(`No answer from ${url}`)), 8000));
   let me: string;
@@ -254,6 +261,7 @@ export async function connect(url: string, token: string): Promise<Reader> {
       return () => stop.forEach((f) => f());
     },
     onGap: (missed) => (gaps.add(missed), () => gaps.delete(missed)),
+    again: () => line.again?.(),
     renew: (token) => ad4m.setToken(token),
     close: () => ad4m.close(),
   };

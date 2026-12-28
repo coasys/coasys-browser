@@ -32,6 +32,8 @@ export interface Port {
   send(source: string, address: string, action: string, values: Record<string, unknown>): Tree;
   answerTo(source: string, receipt: Tree): Promise<Went | undefined>;
   watch(source: string, look: () => void): () => void;
+  /** SEAM(key-wait): tell a source that its place is the one open, or that it was left. */
+  watchKey?(source: string, open: boolean): void;
 }
 /** A circle at level 0, put there by hand. */
 export interface Start { id: string; name?: string; theme?: string; view?: string; note?: string }
@@ -334,6 +336,23 @@ export class Levels {
       this.follow(source);
       this.changed();
     }
+    this.holdKeys(path); // SEAM(key-wait)
+  }
+  /** SEAM(key-wait): the shared place one is in, and not every place on the land. */
+  private keyHeld = new Set<string>();
+  private holdKeys(path: string[]): void {
+    const watchKey = this.port.watchKey;
+    if (!watchKey) return;
+    const now = new Set<string>();
+    for (const id of path) {
+      const { source, address } = split(id);
+      if (address || !source || id === this.root) continue;
+      const t = this.trees.get(id) ?? this.port.open(source, '', HEAD);
+      if (t?.[0] === 'NEIGHBOURHOOD') now.add(source);
+    }
+    for (const s of this.keyHeld) if (!now.has(s)) watchKey(s, false);
+    for (const s of now) if (!this.keyHeld.has(s)) watchKey(s, true);
+    this.keyHeld = now;
   }
   /** Nobody has been in it: only what it is called is known. */
   private asleep = (source: string): boolean => this.quiet.has(source) && !this.entered.has(source);

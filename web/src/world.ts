@@ -1,5 +1,5 @@
 /** What the plane shows: the levels, over the engine's sources, with the test scenario at the start and views mounted in them. */
-import { addPort, addView, answerTo, engine, pokeAll, open, send, start, trust, watch } from './engine';
+import { addPort, addView, answerTo, engine, pokeAll, open, send, start, trust, watch, watchKey } from './engine';
 import { Connections } from './connect';
 import { Levels } from './levels';
 import { MACHINES, mount, mountCard, sheets } from './mount';
@@ -30,7 +30,7 @@ export class Shown extends Levels implements World {
 
   private constructor(copies: number, private views: Map<string, string>, private cards: Map<string, string>, private themes: Map<string, unknown>, readonly loaded: { ms: number; nodes: number }, node: string) {
     const brings = new Views({ tree: (t) => JSON.parse(engine.tree(t)) as Tree, add: (name, t) => void addView(name, t, false), fits: (v) => engine.fits(v) }, open, trust.spaceOf, { view: (w) => views.get(w), card: (w) => cards.get(w) }, typeof localStorage === 'undefined' ? undefined : localStorage);
-    super({ open, send, answerTo, watch }, { examples: true, start: START, sources: SOURCES, node, beneath: MACHINES, copies, forSpaces: ['ported/tool-library', 'ported/field-guide'], fits: brings.view, card: brings.card, brought: brings.brought, forget: brings.forget, asks: (view) => engine.asks(view), talk: () => engine.fits('chat'), store: localStorage, one: ONE });
+    super({ open, send, answerTo, watch, watchKey }, { examples: true, start: START, sources: SOURCES, node, beneath: MACHINES, copies, forSpaces: ['ported/tool-library', 'ported/field-guide'], fits: brings.view, card: brings.card, brought: brings.brought, forget: brings.forget, asks: (view) => engine.asks(view), talk: () => engine.fits('chat'), store: localStorage, one: ONE });
     this.brings = brings;
   }
   /** `node`: what is behind the gear while no node is connected. */

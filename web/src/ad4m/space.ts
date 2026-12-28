@@ -28,6 +28,7 @@ import { clip, titleOf } from '../names';
 import { BOOKS, connectsOf, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
 import type { RpcError } from '../node/rpc';
 import { type Handle, type LinkSeen, NAMELESS, type Reader, type Row, SCHEME, SPACE } from './reader';
+import { KEY_WAIT, POLL_MS, QUIET_MS, waitingForKey, type KeyWaitStatus } from '../keywait';
 
 /** The most records one question is answered with. */
 export const WHOLE = 1000;
@@ -232,6 +233,7 @@ export class Ad4mSpace implements PageSource {
     clearTimeout(this.seen.timer);
     clearTimeout(this.telling);
     clearInterval(this.membersTimer);
+    this.watchKey(false);
     this.relieve();
     this.presence?.stop();
   }
@@ -650,6 +652,60 @@ export class Ad4mSpace implements PageSource {
 
   // ---- what is known, as trees ----
 
+  // ---- the room key, for the one place that is open ----
+
+  private keyLine = '';
+  private keyOpened = 0;
+  private keyHold = false;
+  private keyGen = 0;
+  private keyStatus?: KeyWaitStatus;
+  private keyTimer: ReturnType<typeof setInterval> | 0 = 0;
+  private keyArm: ReturnType<typeof setTimeout> | 0 = 0;
+  /** SEAM(key-wait): read `perspective.status` while this place is open and the tab is visible. */
+  watchKey(open: boolean): void {
+    if (!open) return this.stopKey();
+    if (this.keyHold || !this.handle.sharedUrl || !this.writer?.status) return;
+    this.keyHold = true;
+    this.keyOpened = Date.now();
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onKeyShow);
+    this.pullKey();
+    this.keyTimer = setInterval(() => this.pullKey(), POLL_MS);
+  }
+  private onKeyShow = (): void => { if (this.keyHold && !document.hidden) this.pullKey(); };
+  private pullKey(): void {
+    if (!this.keyHold || (typeof document !== 'undefined' && document.hidden)) return;
+    const gen = ++this.keyGen;
+    void this.writer!.status!(this.handle.uuid).then((raw) => {
+      if (!this.keyHold || gen !== this.keyGen) return;
+      this.keyStatus = raw as KeyWaitStatus;
+      this.applyKey();
+    }, () => {});
+  }
+  private applyKey(): void {
+    const line = waitingForKey(this.keyStatus, this.keyOpened, Date.now()) ? KEY_WAIT : '';
+    clearTimeout(this.keyArm);
+    if (!line && this.keyStatus && waitingForKey(this.keyStatus, this.keyOpened, this.keyOpened + QUIET_MS)) this.keyArm = setTimeout(() => this.keyHold && this.applyKey(), Math.max(0, this.keyOpened + QUIET_MS - Date.now()));
+    if (line === this.keyLine) return;
+    this.keyLine = line;
+    this.log.push({ address: '' });
+    this.tell();
+  }
+  private stopKey(): void {
+    const had = this.keyLine;
+    this.keyHold = false;
+    this.keyOpened = 0;
+    this.keyGen++;
+    this.keyStatus = undefined;
+    this.keyLine = '';
+    clearInterval(this.keyTimer);
+    clearTimeout(this.keyArm);
+    this.keyTimer = this.keyArm = 0;
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onKeyShow);
+    if (!had) return;
+    this.log.push({ address: '' });
+    this.tell();
+  }
+
   /** What it is, without its content. */
   private itself(): Tree {
     const { uuid, sharedUrl, state } = this.handle;
@@ -724,6 +780,7 @@ export class Ad4mSpace implements PageSource {
   }
   private space(): Tree {
     const tree = this.itself();
+    if (this.keyLine) tree[3].push(n('waiting', this.keyLine));
     if (this.bare) tree[3].push(n('WAITS', this.bare.why));
     const problem = this.problems.get('shapes');
     if (problem) tree[3].push(problem);

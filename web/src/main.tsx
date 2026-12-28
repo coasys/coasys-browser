@@ -518,7 +518,7 @@ sayings.append(wants);
 const wanting = (): void => {
   const at = shown === world ? world.at(plane.current) : undefined;
   const t = at && world.tree(`${at.source}|`);
-  const why = (t && textOf(t, 'WAITS')) ?? '';
+  const why = (t && (textOf(t, 'waiting') || textOf(t, 'WAITS'))) ?? ''; // SEAM(key-wait)
   if (wants.textContent !== why) wants.textContent = why;
   wants.hidden = !why;
 };

@@ -36,6 +36,14 @@ export interface Dna { shapes: object[]; links: object[] }
 /** Shapes that are not one of our trees: those of the Coasys app, as We makes them (`scripts/coasys-shapes.mjs`). */
 export const READY: Record<string, Dna> = { coasys: { shapes: coasys.shapes, links: [] } };
 
+/** We's message, `we://TextBlock`, as We itself writes it, so a line started here is one We can read. */
+export const MESSAGE_CLASS = 'we://TextBlock';
+export function messageShape(): object {
+  const shape = (READY.coasys.shapes as { target_class?: string }[]).find((s) => s.target_class === MESSAGE_CLASS);
+  if (!shape) throw new Error('We has no message shape');
+  return shape;
+}
+
 export function dnaOf(tree: Tree): Dna {
   const ns = `${tree[1]}://`;
   const dna = part(tree, 'DNA');

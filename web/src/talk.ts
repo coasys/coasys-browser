@@ -36,3 +36,58 @@ export function talkAt(node: Tree | null, interfaces: string[]): Talk {
   return { lines, why: lines.length ? `${say}: one text, tied to this place` : `none of ${names(adds)} is one text with a relation of its own to this place` };
 }
 export const nameOf = (l: Line): string => l.action.label.replace(/^New /, '').replace(/^./, (c) => c.toUpperCase());
+
+/** What an empty talk says. */
+export const EMPTY = 'Nobody has written here yet';
+/** What is said when a shared place has no message kind and this person may not add one. */
+export const NO_DNA = 'The kinds of this place can not be changed, so a message can not be started here.';
+/** The action that brings We's message kind in with the first line. Not one of the place's own actions. */
+export const START = 'start-talk';
+const MESSAGE = 'https://coasys.org/sdna/talk#MessageShape';
+
+/** A shared place always offers a talk. Anywhere else, only when a message kind is already there. */
+export function offersTalk(node: Tree | null, interfaces: string[], shared: boolean): boolean {
+  return shared || talkAt(node, interfaces).lines.length > 0;
+}
+
+/** The one line a shared place uses until it has a message kind: one text, in the shape We reads. */
+export function starter(): Line {
+  const text: Param = { name: 'text', label: 'Message', type: 'string', required: true, many: false, secret: false, hint: '', of: '', anchor: `${MESSAGE.replace(/Shape$/, '')}.text`, options: [] };
+  const action: Offered = {
+    name: START, label: 'New message', kind: 'add', params: [text], confirm: '', held: '', long: false, into: 'TextBlock', field: '', is: [MESSAGE],
+    copy: '', hint: '', of: 'TextBlock', guard: '', undo: '', needs: 1, have: 0,
+  };
+  return { action, text };
+}
+
+/**
+ * What can be said here. A shared place with no message kind still has {@link starter}, so the field to write is there.
+ * A place that already has lines keeps those.
+ */
+export function talkFor(node: Tree | null, interfaces: string[], shared: boolean): Talk {
+  const talk = talkAt(node, interfaces);
+  if (talk.lines.length || !shared) return talk;
+  return { lines: [starter()], why: 'a shared place, before anybody has written' };
+}
+
+/** What the first message of a place asks of its port. The kind is We's message shape, the same one both apps read. */
+export interface TalkPort {
+  hasKind(): boolean;
+  mayChange(): boolean;
+  addKind(shape: object): Promise<void>;
+  write(text: string): Promise<void>;
+}
+
+/**
+ * The first message adds the message kind, then writes the line. A later one only writes.
+ * A sentence when the kind is missing and the DNA may not be changed; nothing was written then.
+ */
+export async function firstMessage(port: TalkPort, text: string, shape: object): Promise<string | undefined> {
+  const words = text.trim();
+  if (!words) return 'A message needs some text.';
+  if (!port.hasKind()) {
+    if (!port.mayChange()) return NO_DNA;
+    await port.addKind(shape);
+  }
+  await port.write(words);
+}

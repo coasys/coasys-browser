@@ -5,7 +5,7 @@
  */
 import { engine, mountView, open, page, part, textOf, type Tree, watch } from './engine';
 import { plainly, titleOf, whoIs } from './names';
-import { type Line, nameOf, type Talk, talkAt } from './talk';
+import { EMPTY, type Line, nameOf, NO_DNA, type Talk, talkFor, START } from './talk';
 
 const LINES = 50;
 
@@ -35,9 +35,26 @@ export class Side {
     this.el.append(this.body, ...(tellWhy ? [this.why] : []));
   }
 
-  private talkOf = (p: Place | undefined): Talk => talkAt(p?.tree ?? null, engine.fits('chat'));
-  /** Whether one can talk at a level, before one is there. */
-  offers = (id: string): boolean => this.talkOf(this.place(id)).lines.length > 0;
+  /** A neighbourhood is a shared place. A level inside one is too: the space itself says so. */
+  private shared(p: Place | undefined): boolean {
+    if (!p) return false;
+    if (p.tree?.[0] === 'NEIGHBOURHOOD') return true;
+    if (!engine) return false;
+    return open(p.source, '')?.[0] === 'NEIGHBOURHOOD';
+  }
+  /** Whether a kind can be added here. Unknown until the space says what it offers: then it is the `shape` action. */
+  private mayAdd(p: Place): boolean {
+    const root = p.tree?.[0] === 'NEIGHBOURHOOD' || p.tree?.[0] === 'PERSPECTIVE' ? p.tree : (engine ? open(p.source, '') : null);
+    const can = root && part(root, 'CAN');
+    if (!can) return true;
+    return can[3].some((a) => a[0] === 'ACTION' && textOf(a, 'NAME') === 'shape');
+  }
+  private talkOf = (p: Place | undefined): Talk => talkFor(p?.tree ?? null, engine?.fits('chat') ?? [], this.shared(p));
+  /** Whether one can talk at a level, before one is there. A shared place always can. */
+  offers = (id: string): boolean => {
+    const p = this.place(id);
+    return Boolean(p) && (this.shared(p) || this.talkOf(p).lines.length > 0);
+  };
   /** Somebody opened or shut it: the talk is drawn only while it can be seen. */
   open(on: boolean): void {
     if (this.shut === !on) return;
@@ -125,7 +142,7 @@ export class Side {
       kinds: this.talk.lines.map((l) => ({ name: l.action.name, label: nameOf(l) })),
       more: total > LINES ? `The last ${LINES} of ${total}` : '',
       hint: `Write a ${nameOf(line).toLowerCase()}`,
-      empty: group && part(group, 'PENDING') ? 'loading' : 'Nothing has been said here yet.',
+      empty: group && part(group, 'PENDING') ? 'loading' : line.action.name === START && !this.mayAdd(this.at) ? NO_DNA : EMPTY,
       last: this.refused.get(this.key()) ?? '',
       key: this.key(), sending: this.sending.get(this.key()) ?? [],
     });

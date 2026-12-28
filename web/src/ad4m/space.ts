@@ -12,6 +12,7 @@
  * later: that is a `LAST` at the address, with the `TICKET` of the receipt.
  */
 import { keptIn, nextVersion, shapeCan, shapeChange, shapeIn, type Version, versionTree, VIEWS, viewsCan } from '../dna';
+import { messageShape } from './dna';
 import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
 import { before, both, type Query, queryOf } from './ask';
@@ -25,6 +26,7 @@ import { CHILD, EXTRACTED, Found, HEARD, ownKind, ONLY, RECOGNISED } from './fou
 import { callOf, callValues, COLLECTION, LINE, type TalkForm, talkForm, unheard } from './we';
 import { EVERY, Glimpse, Presence } from './presence';
 import { clip, titleOf } from '../names';
+import { firstMessage, NO_DNA, START } from '../talk';
 import { BOOKS, connectsOf, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
 import type { RpcError } from '../node/rpc';
 import { type Handle, type LinkSeen, NAMELESS, type Reader, type Row, SCHEME, SPACE } from './reader';
@@ -397,6 +399,37 @@ export class Ad4mSpace implements PageSource {
     this.log.push({ address, last }, { address });
   }
 
+  /**
+   * The first line of a shared place that has no message kind. The kind is the one We writes (`we://TextBlock`),
+   * then the line. When the DNA may not change, nothing is written and the reason is a sentence.
+   */
+  private startTalk(given: Map<string, unknown>, as?: { id: string; ticket: number }): Tree {
+    const text = String(given.get('text') ?? '');
+    if (!this.handle.sharedUrl) return refusal('not-found', 'a talk starts in a shared place');
+    if (!this.groups) return refusal('unavailable', 'This place is still being read.');
+    const hasKind = [...this.groups.values()].some((g) => g.shape.cls === LINE);
+    const mayChange = Boolean(this.writer?.shapes(this.handle.uuid));
+    if (!hasKind && !mayChange) return refusal('said', NO_DNA);
+    const id = as?.id ?? newId();
+    return this.steps('', 'New message', START, id, as, async () => {
+      const why = await firstMessage({
+        hasKind: () => hasKind,
+        mayChange: () => mayChange,
+        addKind: async (shape) => { await this.writer!.register(this.handle.uuid, [shape]); },
+        write: async (words) => { await this.writer!.write(this.handle.uuid, [{ op: 'create', class: LINE, id: newId(), values: { text: words, source: 'typed' } }]); },
+      }, text, messageShape());
+      if (why) throw { code: 403, message: why };
+      if (!hasKind) this.shapesNow++;
+      const group = this.groups?.get('TextBlock');
+      if (group) {
+        group.staleCount = true;
+        group.answers.forEach((a) => (a.stale = true));
+      }
+      this.log.push({ address: 'TextBlock' });
+      if (!hasKind) this.loadShapes();
+    });
+  }
+
   /** `as`: it waited, and this was promised for it. */
   act(action: Tree, as?: { id: string; ticket: number }): Tree {
     const what = action[3][0];
@@ -409,6 +442,8 @@ export class Ad4mSpace implements PageSource {
     const [address, name] = acts ? [String(what[3][0]?.[1] ?? ''), String(what[3][1]?.[1] ?? '')] : ['', ''];
     const given = new Map<string, unknown>();
     if (acts && !shapeIn(action)) for (const e of what[3][2]?.[3][0]?.[3] ?? []) given.set(String(e[3][0][1]), e[3][1]?.[0] === 'LIST' ? e[3][1][3].map((v) => v[1]) : e[3][1]?.[1]);
+    // Not on the CAN: a shared place with no message kind. The kind We uses comes in, then the line.
+    if (acts && name === START) return this.startTalk(given, as);
     const offer = name && this.canOf(address)?.[3].find((a) => a[0] === 'ACTION' && a[3][0][1] === name);
     if (!offer) return refusal('not-found', `${name || `${what[0]} ${String(what[1] ?? '')}`}: not an action of ${address || 'this space'}`);
     if (offer[3][1][1] === 'copy') return refusal('not-supported', 'this is for copying, nothing is sent');

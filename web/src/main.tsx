@@ -540,8 +540,14 @@ const beside = (): void => {
   if (!plane.moving && Date.now() > resting) plane.settle();
 };
 /** In a small window the tray is as wide as it: then the hints stand over it. */
+let clearing = 0;
 function clearHints(): void {
-  hints.el.style.bottom = '';
+  clearTimeout(clearing);
+  // Not while one arrives: to measure then makes Chrome work out everything at once (`check-restyle.mjs`).
+  clearing = window.setTimeout(() => (plane.moving ? clearHints() : overTray()), 250);
+}
+function overTray(): void {
+  if (hints.el.style.bottom) hints.el.style.bottom = '';
   const [h, t] = [hints.el, tray!.el.querySelector('.kinds')!].map((e) => e.getBoundingClientRect());
   if (h.width && t.width && h.right > t.x - 6 && h.bottom > t.y) hints.el.style.bottom = `${innerHeight - t.y + 4}px`;
 }

@@ -112,6 +112,11 @@ export class MapView {
     return (this.colours = colours);
   }
 
+  /** The circle the plane has for a level, with its name, is not in the picture while the map is. */
+  private cover(on: boolean): void {
+    if (this.plane.el.classList.contains('mapped') !== on) this.plane.el.classList.toggle('mapped', on);
+  }
+
   // ---- drawing ----
 
   /** The map one is in, or goes to, or has just left: the deepest one on the way. */
@@ -130,11 +135,13 @@ export class MapView {
     if (!it || (!here && !this.plane.moving)) {
       // The one who has just gone in sees the edge a moment longer, while the level comes.
       if (this.level) this.canvas.classList.add('gone'), (this.level = undefined), this.clear();
+      this.cover(false);
       return;
     }
     if (this.canvas.classList.contains('gone')) this.canvas.classList.remove('gone');
     this.level = it;
     const m = it.map;
+    this.cover(Boolean(here) && this.plane.seen(it.path).k > 0.8);
     const n = m.things.length;
     if (this.sx.length < n) (this.sx = new Float64Array(n)), (this.sy = new Float64Array(n)), (this.al = new Float32Array(n));
     const [{ sx, sy, al }, c] = [this, this.look()];

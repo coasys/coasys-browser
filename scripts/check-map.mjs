@@ -74,7 +74,8 @@ for (const [name, plants, width, height] of [['some', 600, 1440, 900], ['small',
   const took = await page.evaluate(() => { const t = [...window.browser.map.took].sort((a, b) => a - b); return { mid: +t[t.length >> 1].toFixed(1), p95: +t[Math.floor(t.length * 0.95)].toFixed(1), max: +t.at(-1).toFixed(1) }; });
   ok(`${name}: going near and back at 60 pictures a second`, [inn, back].every((c) => c.n > 60 && c.mid < 17.5 && c.p95 < 18 && c.late <= c.n * 0.02), { inn, back, took });
   console.log(`     ${JSON.stringify({ inn, back, took })}`);
-  await page.evaluate(() => window.browser.plane.unveil());
+  const mid = await page.evaluate(([L]) => { const { world, plane } = window.browser; const m = world.map(L); const s = plane.seen(plane.currentPath); return { k: +s.k.toFixed(2), off: Math.round(Math.hypot(s.x - innerWidth / 2, s.y - (innerHeight + 60) / 2)), level: plane.current }; }, [L]);
+  ok(`${name}: and it ends with all of it in the middle, from wherever one was`, mid.level === L && mid.off < 90, mid);
 
   // ---- by the keys, and what is said ----
   await page.keyboard.press('ArrowDown');

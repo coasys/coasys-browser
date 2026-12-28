@@ -180,7 +180,7 @@ export function wayOf(flow: { states: { name: string }[]; steps: { from: string;
   return { steps, left, most: Math.max(0, ...left.values()) };
 }
 /** Four that everybody can tell apart. */
-export const BANDS = ['done', 'one step left', 'under way', 'at the start'] as const;
+export const BANDS = ['done', 'one step left', 'on the way', 'at the start'] as const;
 /** Which of them a state is in: 0 where nothing goes on, 3 where it begins, or farther from the end than that. */
 export function bandOf(w: Way, state: string): number {
   const left = w.left.get(state);

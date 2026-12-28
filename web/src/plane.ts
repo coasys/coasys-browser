@@ -1586,6 +1586,12 @@ export class Plane {
     const rest = this.fit(this.path).k;
     const k = Math.max(this.path.length > 1 ? rest * 0.04 : rest * 0.5, Math.min(rest * this.most(), k0 * dk));
     this.cam = { x: this.cam.x + px / k0 - px / k, y: this.cam.y + py / k0 - py / k, k };
+    // Out to all of a map one comes to its middle, from wherever one was.
+    if (k < k0 && k < rest * 2.2 && this.world.extent?.(this.current)) {
+      const whole = this.fit(this.path);
+      const by = Math.min(1, Math.max(0, (k0 - k) / Math.max(1e-9, k0 - rest)));
+      this.cam = { x: this.cam.x + (whole.x - this.cam.x) * by, y: this.cam.y + (whole.y - this.cam.y) * by, k };
+    }
   }
 
   /** So near one may go: on a map until a single point of it fills the window. */

@@ -27,6 +27,7 @@ import { talkAt } from './talk';
 import { Tiles } from './tiles';
 import { type Ears, Transcript } from './transcript';
 import { node } from './tree';
+import { after, type Going, together, wayWords } from './ways';
 
 /** What somebody says of their own sound and picture. */
 export interface Says { muted: boolean; camera: boolean; screen: boolean }
@@ -57,7 +58,7 @@ const NO_WAY = 25_000;
 const SILENT = 8000;
 
 interface Here { place: Place; action: Offered; carries: string[]; words: { started: string; ended: string; present: string }; live?: Tree }
-type In = Here & { id: string; since: number; way: string[]; own: Devices; session?: MediaSession; note: string; how: 'relay' | 'mesh'; /** Since when somebody in the call is not on the line. */ missed?: number; /** By person: since when they are in the call and there is no line to them. */ waits: Map<string, number>; /** Nothing comes over the relay, and there is no other way. */ dead?: boolean; asked?: string; no?: string; said: Transcript; view: ReturnType<typeof mountView>; stop: () => void };
+type In = Here & { id: string; since: number; way: string[]; own: Devices; session?: MediaSession; note: string; how: Going['how']; /** The number of the choice that is about. */ turn: number; /** Nothing came through the node. */ silent?: boolean; /** It was to go through the node, and that can not be: by my node, or by somebody else in it. */ wished?: 'mine' | 'theirs'; /** Since when somebody in the call is not on the line. */ missed?: number; /** By person: since when they are in the call and there is no line to them. */ waits: Map<string, number>; /** Nothing comes over the relay, and there is no other way. */ dead?: boolean; asked?: string; no?: string; said: Transcript; view: ReturnType<typeof mountView>; stop: () => void };
 
 export class Calls {
   readonly el = document.createElement('div');
@@ -94,8 +95,8 @@ export class Calls {
   }
   private in?: In;
   /** The one I am in, and the way to where it is, for those who look from elsewhere. */
-  get where(): { source: string; id: string; path: string[]; note?: string; how?: string } | undefined {
-    return this.in && { source: this.in.place.source, id: this.in.id, path: this.in.way, note: this.in.said.note, how: this.in.how };
+  get where(): { source: string; id: string; path: string[]; note?: string; how?: string; turn?: number } | undefined {
+    return this.in && { source: this.in.place.source, id: this.in.id, path: this.in.way, note: this.in.said.note, how: this.in.how, turn: this.in.turn };
   }
   /** Whether somebody is in a call now. */
   get on(): boolean {
@@ -211,6 +212,7 @@ export class Calls {
       'call.lines': () => this.go.to(source, id),
       'call.size': (size: unknown) => this.grow(size === 'small' || size === 'large' ? size : 'middle'),
       'call.more': () => this.el.toggleAttribute('data-more'),
+      'call.via': () => this.flip(now),
       'call.mic': () => void own.mic(!['on', 'muting'].includes(own.state.mic)),
       'call.camera': () => void own.camera(own.state.camera !== 'on'),
       'call.screen': () => void own.screen(!own.state.screen),
@@ -221,7 +223,7 @@ export class Calls {
     const heard = near(source, () => (this.others(now), this.agree(now)));
     const looks = setInterval(() => (this.agree(now), now.waits.size && this.fill()), 2000);
     const hears = () => (heard(), clearInterval(looks));
-    const now: In = { ...here, since: Date.now(), waits: new Map(), how: here.carries.includes('relay') || (here.carries.includes('shut') && !here.carries.includes('signals')) ? 'relay' : 'mesh', way, said, place: { ...here.place, name }, id, own, note: '', view, stop: ((off) => () => (off(), hears()))(watch(source, () => this.fill())) };
+    const now: In = { ...here, since: Date.now(), waits: new Map(), ...this.begins(here, id), way, said, place: { ...here.place, name }, id, own, note: '', view, stop: ((off) => () => (off(), hears()))(watch(source, () => this.fill())) };
     this.in = now;
     this.had.clear();
     const middle = localStorage.getItem('call-size') === 'middle';
@@ -246,16 +248,48 @@ export class Calls {
    * A node may also say that it passes the call on and nobody gets to it from outside. Then nothing comes, and they go the other way too.
    */
   private agree(now: In): void {
-    if (this.in !== now || now.how !== 'relay' || !now.session) return;
-    const there = (open(now.place.source, AROUND)?.[3] ?? []).filter((w) => part(w, 'CALL')?.[1] === now.id && w[1] !== now.place.me);
+    if (this.in !== now || !now.session || this.joining) return;
+    const there = this.ways(now.place, now.id);
+    const next = together(now, there.map((w) => w.going), this.can(now));
+    if (next.how !== now.how) return this.over(now, next, now.how === 'relay' && now.turn > 0 && next.turn === now.turn ? 'theirs' : undefined);
+    if (next.turn !== now.turn) (now.turn = next.turn), this.changed();
+    if (now.how !== 'relay') return;
     const line = now.session.others().map((o) => o.who);
-    const missing = now.session.unheard().length > 0 || there.some((w) => !line.includes(String(w[1])));
-    now.missed = missing ? (now.missed ?? Date.now()) : undefined;
-    if (!there.some((w) => textOf(part(w, 'CALL')!, 'HOW') === 'mesh') && !(now.missed && Date.now() - now.missed > SILENT)) return void (now.dead = false);
+    const silent = now.session.unheard().length > 0;
+    now.missed = silent || there.some((w) => !line.includes(w.who)) ? (now.missed ?? Date.now()) : undefined;
+    if (!(now.missed && Date.now() - now.missed > SILENT)) return void (now.dead = false);
     if (!now.carries.includes('signals')) return void (now.dead = true);
-    now.how = 'mesh';
+    now.silent = silent;
+    this.over(now, { how: 'mesh', turn: now.turn }, now.turn > 0 ? (silent ? 'mine' : 'theirs') : undefined);
+  }
+  /** Which way the others in a call go. */
+  private ways(place: Place, id: string): { who: string; going: Going }[] {
+    return (open(place.source, AROUND)?.[3] ?? []).flatMap((w) => {
+      const call = part(w, 'CALL');
+      return call?.[1] === id && w[1] !== place.me ? [{ who: String(w[1]), going: { how: textOf(call, 'HOW') === 'mesh' ? 'mesh' : 'relay', turn: Number(textOf(call, 'TURN') ?? 0) } }] : [];
+    });
+  }
+  /** Whether my node can carry it, as far as that is known. */
+  private can = (at: { carries: string[]; silent?: boolean }): boolean => !at.carries.includes('signals') || (at.carries.includes('relay') && !at.silent);
+  /** Who joins goes the way the others go. */
+  private begins(here: Here, id: string): Going {
+    const can = this.can(here) && ['relay', 'shut'].some((c) => here.carries.includes(c));
+    return together({ how: can ? 'relay' : 'mesh', turn: 0 }, this.ways(here.place, id).map((w) => w.going), can);
+  }
+  /** The running call goes the other way, with the same sound and picture. */
+  private over(now: In, to: Going, wished?: In['wished']): void {
+    Object.assign(now, to, { missed: undefined, dead: false, wished });
     this.changed();
     void this.again();
+  }
+  /** Through the node or not, for everybody in the call. */
+  private flip(now: In): void {
+    if (this.in !== now || this.joining || !now.session) return;
+    if (wayWords(now.how, now.carries, false).viaFixed) return;
+    const how = now.how === 'relay' ? 'mesh' : 'relay';
+    now.wished = how === 'relay' && !this.can(now) ? 'mine' : undefined;
+    if (now.wished) return this.fill();
+    this.over(now, after(how, now, this.ways(now.place, now.id).map((w) => w.going)));
   }
   /** What the others in it say of the transcript. */
   private others(now?: In): void {
@@ -311,6 +345,11 @@ export class Calls {
       session.changed(() => this.fill());
       await now.own.sendTo(session.send);
     } catch (e) {
+      if (this.in === now && now.how === 'relay' && now.carries.includes('signals')) {
+        Object.assign(now, { how: 'mesh', silent: true });
+        this.changed();
+        return this.line(now);
+      }
       now.note = `No sound or picture: ${e instanceof Error ? e.message : String(e)}`;
     }
   }
@@ -321,6 +360,7 @@ export class Calls {
     this.joining = true;
     const old = now.session;
     now.session = undefined;
+    now.own.rest();
     now.note = 'Joining again…';
     now.waits.clear();
     this.fill();
@@ -499,7 +539,7 @@ export class Calls {
     at.view.session.provide('call', {
       servers: Boolean(at.session) && at.how === 'mesh' && [...at.waits.values()].some((since) => Date.now() - since > NO_WAY),
       ...state,
-      ...this.written(at, person), ...this.findings(at, person),
+      ...this.written(at, person), ...this.findings(at, person), ...wayWords(at.how, at.carries, Boolean(at.silent), at.wished),
       place: at.place.name, size: this.size, relay: at.session && [...at.waits.values()].some((since) => Date.now() - since > NO_WAY) && this.go.relay() ? (at.session.relay ? 'Look at the relay' : 'Set up a relay') : '', broken: Boolean(at.session?.over() || at.dead || [...at.waits.values()].some((since) => Date.now() - since > NO_WAY) || (at.note && !this.joining)), by: at.how === 'relay' ? 'By this node, which everybody is at' : 'From person to person', present: present.map((d) => person(d).name),
       note: at.session?.over() || (at.dead ? 'You do not hear or see each other: nothing comes through your node, its address for calls can not be reached from here. This space carries no signals, so there is no direct way either.' : '') || this.unreached(at, present, new Set(others.filter((o) => o.up).map((o) => o.who)), person) || at.note || state.note || (textOf(call ?? node(''), at.words.ended) ? 'Somebody ended this call. You are still connected.' : ''),
       // By the list alone somebody can be in it who is not.

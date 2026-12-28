@@ -116,7 +116,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     const blind = Boolean(node && unknown(node.caller));
     $('.why').hidden = !blind;
     $('.why').textContent = blind ? `For reading only: ${UNKNOWN}.` : '';
-    if (CHECKS) Object.assign(window, { node, door: session });
+    if (CHECKS) Object.assign(window, { node, door: session, renewed });
     button('leave').hidden = !spaces || Boolean(host);
     $('.ways').hidden = Boolean(spaces || host);
     $('.asks').hidden = Boolean(spaces || host);

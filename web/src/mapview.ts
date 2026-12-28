@@ -12,6 +12,7 @@ import { icon } from './icon';
 import type { Door, Drawing, Levels } from './levels';
 import { tintOf } from './look';
 import { BANDS, DONE, HELD, NONE, NOT, ROOM, WAY, YES } from './map';
+import { offerAt, PlaceViews, type Asks, type Offer } from './mapviews';
 import { el } from './panel';
 import type { Plane } from './plane';
 
@@ -66,12 +67,16 @@ export class MapView {
   private doorsOf = '';
   /** How long the last pictures took to draw, for who measures it. */
   readonly took: number[] = [];
+  /** SEAM(map-m3): the views that sit at a place. */
+  private places: PlaceViews;
 
   constructor(private host: HTMLElement, private plane: Plane, private world: Levels, private choose: (id?: string) => void, /** One jumps from here to somewhere else on the same map. */ private leaves: () => void = () => {}) {
     this.canvas.className = 'map';
     this.canvas.setAttribute('aria-hidden', 'true');
     host.prepend(this.canvas);
     host.append(this.near, this.doors, this.key_, this.tip, this.told);
+    // SEAM(map-m3): a view sits at the place of a thing. The one of the place one is in is at the upper edge.
+    this.places = new PlaceViews(host, (id) => offerAt(this.world as unknown as Asks, id), (offer, el) => this.mountAt(offer, el), () => this.soon());
     this.key_.hidden = this.doors.hidden = true;
     this.told.setAttribute('role', 'status');
     this.near.setAttribute('role', 'group');
@@ -285,6 +290,8 @@ export class MapView {
     this.ways(m, title, here && !this.plane.moving && ke === 0, c);
     this.pieces(m, title, rest ? chosen : undefined, rest && whole === 1);
     ctx.globalAlpha = 1;
+    // SEAM(map-m3)
+    this.places.look({ key: m, n, moving: this.plane.moving, held: this.plane.current, frame: { w: this.w, h: this.h, top: 64 }, read: (i, s) => { const t = m.things[i]!; s.id = t.id; s.x = sx[i]!; s.y = sy[i]!; s.r = sr[i]!; s.cx = ex[i]!; s.cy = ey[i]!; s.reach = er[i]!; s.seen = al[i]!; } });
     this.took.push(performance.now() - t0);
     if (this.took.length > 600) this.took.shift();
   }
@@ -721,6 +728,7 @@ export class MapView {
     for (const e of this.cards.values()) e.remove();
     this.cards.clear();
     this.near.hidden = this.tip.hidden = this.key_.hidden = this.doors.hidden = true;
+    this.places?.clear(); // SEAM(map-m3)
   }
   /** Where a card can stand so that nothing lies over it: beside what does, when that is near. */
   private clearOf(x: number, y: number, w: number, h: number): [number, number] | undefined {
@@ -826,7 +834,7 @@ export class MapView {
   private move = (e: PointerEvent): void => {
     if (!this.on || this.plane.moving || e.buttons) return void (this.tip.hidden = true);
     const box = this.host.getBoundingClientRect();
-    const over = (e.target as Element).closest?.('.map-near button, .map-doors button, .map-legend') || !(e.target as Element).closest?.('.stage');
+    const over = (e.target as Element).closest?.('.map-near button, .map-doors button, .map-legend, .map-place') || !(e.target as Element).closest?.('.stage'); // SEAM(map-m3)
     const i = over ? -1 : this.pick(e.clientX - box.left, e.clientY - box.top);
     if (i !== this.hover) {
       this.hover = i;
@@ -846,7 +854,7 @@ export class MapView {
   /** From one to the next: beside it, to what it hangs on, and to what hangs on it. */
   private key = (e: KeyboardEvent): void => {
     if (!this.on || this.plane.moving || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.composedPath().some((n) => n instanceof HTMLElement && (/^(input|textarea|select)$/i.test(n.tagName) || n.isContentEditable || (n.getAttribute('role') === 'tree')))) return;
+    if (e.composedPath().some((n) => n instanceof HTMLElement && (/^(input|textarea|select)$/i.test(n.tagName) || n.isContentEditable || n.getAttribute('role') === 'tree' || n.classList.contains('map-place')))) return; // SEAM(map-m3)
     if (document.querySelector('dialog[open], :popover-open')) return;
     if (e.key === '+' || e.key === '=' || e.key === '-') return void this.plane.zoomBy(e.key === '-' ? 1 / 1.6 : 1.6);
     const way = ({ ArrowRight: 1, ArrowLeft: -1, ArrowUp: 'up', ArrowDown: 'down' } as const)[e.key as 'ArrowUp'];
@@ -866,6 +874,11 @@ export class MapView {
     const label = this.world.label(it.id);
     const list = m.by[i]! < 0 ? m.tops : m.kids[m.by[i]!]!;
     this.told.textContent = [label.word, it.name, label.state, m.below[i] ? `${m.below[i]} inside` : '', `${list.indexOf(i) + 1} of ${list.length}`].filter(Boolean).join(', ');
+  }
+  /** SEAM(map-m3): the engine's view, in the element at that place. A fragment when that is all the kind has. */
+  private mountAt(offer: Offer, el: HTMLElement): { dispose(): void; setLive(on: boolean): void } {
+    const w = this.world as unknown as { mount(id: string, el: HTMLElement): { dispose(): void; setLive(on: boolean): void }; mountCard?(id: string, view: string, el: HTMLElement): { dispose(): void; setLive(on: boolean): void } };
+    return offer.card && w.mountCard ? w.mountCard(offer.id, offer.view, el) : w.mount(offer.id, el);
   }
   /** Go as near to a thing as one has to be to read it, and to see what it hangs on where that is possible. */
   show(id: string): void {

@@ -592,7 +592,8 @@ const greet = (): void => {
 // A letter alone is no name: a finger has nothing to rest with, so a press says it.
 stage.addEventListener('click', (e) => { const d = e.target instanceof Element && e.target.closest<HTMLElement>('.faces .dot'); if (d && d.title) say(d.title); });
 const map = new MapView(stage, plane, world, (id) => hands.choosing(id), () => { keepHere(); step(); });
-plane.drawnAt = (e) => { const on = e.target instanceof Element ? e.target.closest<HTMLElement>('.map-near button') : null; if (on) return on.dataset.id; const r = stage.getBoundingClientRect(); return e.target instanceof Element && e.target.closest('.over, .landed') ? undefined : map.idAt(e.clientX - r.left, e.clientY - r.top); };
+// SEAM(map-m3): a press on a view at its place is not a press on the map under it.
+plane.drawnAt = (e) => { const on = e.target instanceof Element ? e.target.closest<HTMLElement>('.map-near button') : null; if (on) return on.dataset.id; const r = stage.getBoundingClientRect(); return e.target instanceof Element && e.target.closest('.over, .landed, .map-place') ? undefined : map.idAt(e.clientX - r.left, e.clientY - r.top); };
 world.press = (path) => { plane.chosen = path[path.length - 1]; world.touch(plane.chosen); return hands.press(path); };
 world.onGone = (id) => void (plane.current === id && plane.out());
 world.onRefused = (id, values, params) => hands.keep(id, values, params);
@@ -720,7 +721,8 @@ function tell(): void {
     back: at > 0,
     forward: at < went.length - 1,
     mode: shown === world ? world.modeOf(id) : '',
-    modes: shown === world && id !== world.node ? world.modes(id).filter((m) => m !== 'raw' || world.modeOf(id) === 'raw').map((m) => ({ id: m, ...MODES[m] })) : [],
+    // SEAM(map-m3): View leaves the bar. It stands at the place, as Map | the view.
+    modes: shown === world && id !== world.node ? world.modes(id).filter((m) => m !== 'view' && (m !== 'raw' || world.modeOf(id) === 'raw')).map((m) => ({ id: m, ...MODES[m] })) : [],
   });
   if (!meter.hidden) meter.textContent = `${lastMotion} · ${c.live} live, ${c.preview} preview, ${c.label} label · ${(1000 / screenInterval()).toFixed(0)} Hz`;
 }

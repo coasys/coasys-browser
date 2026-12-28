@@ -230,7 +230,7 @@ const small = await open({}, [1280, 720]);
 await small.go('hall|');
 await small.settle(500);
 await small.shot('small-window');
-ok('in a small window too it is one map', await small.page.evaluate(() => window.browser.world.map('hall|')?.things.length === 12));
+ok('in a small window too it is one map', await small.page.evaluate(() => { const m = window.browser.world.map('hall|'); return m?.things.length === 11 && !m.things.some((t) => t.id === 'hall|c-1'); }));
 await small.page.context().close();
 const tall = await open({}, [390, 844]);
 await tall.go('hall|');

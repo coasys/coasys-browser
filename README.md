@@ -132,6 +132,18 @@ with the wheel and they are there. Closing takes the whole branch in and remembe
 it: without room it is made a bit smaller, and if one could not read it then it stays closed, and the browser offers "Make room" or "Go in".
 Only "Make room" moves others, and never what somebody placed.
 
+## What belongs to what, and how it stands
+
+The map of a space goes by the links its kinds have, from either end and to one or many (`hanging.ts`): a task that names what it is part of, or a
+goal that names all it requires. Where a kind is linked to itself that is the tree, and things of other kinds hang on it by a field that leads into
+it. What hangs on several stands at the first, and has a line to the others; a circle is opened. Only the tree is laid out (`place.ts`): a note
+beside a thing is a slip at it, and what hangs on nothing waits in a heap at the right edge, so none of them moves anything. A call is no thing here.
+
+How a thing stands is said by its flow, or by a field with a few words (`stand.ts`). A word that names a colour is drawn in it; besides red, yellow
+and green another colour is not counted. What has others below it that say how they stand takes it from them, as a ring, and is asked itself only
+when all of these agree. One press beside the chosen thing says it (`strip.ts`; another part of the page puts something there with
+`map.strip.add({ key, make })`). As a tree (`treeplace.ts`) each thing is a box with its name in it. `scripts/check-affairs.mjs`, `check-read.mjs`.
+
 ## What stands around the canvas
 
 - **Left, the outline** (`outline.ts`): press the last name in the bar, or O. The things of the space as a tree, on the rows of the list

@@ -112,7 +112,7 @@ export class Tools {
     // Somebody is at a button or a field: the keys are for that.
     addEventListener('focusin', (e) => { if (e.target instanceof Element && !host.stage.contains(e.target) && e.target !== document.body) this.armed = false; });
     addEventListener('pointerdown', (e) => { if (!this.more.hidden && e.target instanceof Node && !this.more.contains(e.target) && !this.el.contains(e.target)) this.more.hidden = true; }, true);
-    host.stage.addEventListener('dblclick', (e) => this.double(e));
+    host.plane.onGround = (e) => this.double(e);
     host.plane.listeners.path.add(() => { this.put(); this.writer.end('away'); this.more.hidden = true; });
     host.plane.listeners.camera.add(() => this.writer.tie());
     host.plane.listeners.drawn.add(() => this.writer.tie());
@@ -322,9 +322,8 @@ export class Tools {
   }
   private double(e: MouseEvent): void {
     if (!this.onMap() || this.host.plane.moving || !(e.target instanceof Element) || e.target.closest('button, .edit, .map-legend, .map-tilt, .map-place')) return;
-    const box = this.host.stage.getBoundingClientRect();
     const kind = this.host.hang.bar()?.kinds[0];
-    if (!kind || this.host.map.idAt(e.clientX - box.left, e.clientY - box.top, 6)) return;
+    if (!kind) return;
     this.write(kind, this.under(e.clientX, e.clientY, kind), [e.clientX, e.clientY]);
   }
 

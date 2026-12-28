@@ -51,6 +51,24 @@ ok('Esc ends', (await boxes()) === 0);
 await press('Tab');
 ok('and Tab goes from button to button again', (await boxes()) === 0 && (await page.evaluate(() => document.activeElement !== document.body)));
 
+// ---- dragged out of the bar, and a double press on the ground ----
+await p.go('hall|');
+await p.settle(500);
+const chip = await page.locator('.tools [data-kind]', { hasText: 'Task' }).boundingBox();
+const [tx, ty] = await at(task);
+await page.mouse.move(chip.x + 20, chip.y + 20);
+await page.mouse.down();
+await page.mouse.move(tx + 8, ty + 8, { steps: 8 });
+ok('dragged, what it would hang on lights up', await page.locator('.aim-lit').isVisible());
+await page.mouse.up();
+ok('and let go it is written there', (await boxes()) === 1 && (await page.locator('.writer .what').innerText()) === `Task below “${task}”`, await page.locator('.writer').innerText());
+await press('Escape');
+await p.settle(500);
+await page.mouse.dblclick(300, 200);
+await p.settle(300);
+ok('a double press on empty ground writes one there, and stays here', (await boxes()) === 1 && (await p.at()) === 'hall|', [await boxes(), await p.at()]);
+await press('Escape');
+
 // ---- with a thing chosen ----
 await p.go('hall|');
 await p.settle(500);

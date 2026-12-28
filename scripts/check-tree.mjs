@@ -79,7 +79,8 @@ for (const [width, height] of [[1440, 900], [1280, 720]]) for (const tops of [4,
   await p.shot('whole');
   const words = () => page.evaluate(() => { const c = [...document.querySelectorAll('.frame.near')].map((f) => [f, f.querySelector('.disc').getBoundingClientRect()]).filter(([, r]) => r.x > 0 && r.right < innerWidth && r.y > 70 && r.bottom < innerHeight); const said = c.filter(([f, r]) => { const t = f.querySelector('.cap .t')?.getBoundingClientRect(); return t && t.height > 9 && t.y >= r.y - 1 && t.bottom <= r.bottom + 2; }); const hand = c.map(([f]) => f.querySelector('.kids svg')?.getBoundingClientRect().width ?? 0); return { cards: c.length, said: said.length, hand: Math.round(Math.max(...hand, 0)) }; });
   const far = await words();
-  await page.mouse.move(width * 0.36, height * 0.4);
+  const [mx, my] = await page.evaluate(() => { const c = [...document.querySelectorAll('.frame.near > .disc')].map((e) => e.getBoundingClientRect()).filter((r) => r.y > innerHeight * 0.3 && r.x > innerWidth * 0.25); const r = c[c.length >> 1]; return [r.x + r.width / 2, r.y + r.height / 2]; });
+  await page.mouse.move(mx, my);
   for (let i = 0; i < 60; i++) { await page.mouse.wheel(0, -60); await page.waitForTimeout(25); if (await page.evaluate(() => { const { plane } = window.browser; const l = window.browser.world.links(plane.current).at(-1); return l.d * plane.d * plane.cam.k > 125; })) break; }
   await p.settle(900);
   const near = await words();

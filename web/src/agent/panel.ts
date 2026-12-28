@@ -36,6 +36,9 @@ export class AgentPanel {
   private turns: Turn[] = [];
   private busy = false;
   private wrong = '';
+  /** What can be done about it, as a button. */
+  private way?: { text: string; go: () => void };
+  private again = 0;
   /** Replies to what this page sent: only these are sent back by themselves. */
   private rounds = 0;
   private waiting = false;
@@ -45,7 +48,7 @@ export class AgentPanel {
   private stopHearing?: () => void;
   private loading = 0;
 
-  constructor(private agents: (source: string) => Agents | undefined, private views: Views, private preview: Preview) {
+  constructor(private agents: (source: string) => Agents | undefined, private views: Views, private preview: Preview, private ways: { /** To where the node is given a model. */ setup(at: string): void; /** To connect once more. */ connect(): void }) {
     this.input.rows = 2;
     this.input.placeholder = 'What should be here, and how should it look?';
     this.input.setAttribute('aria-label', 'Write to the agent');
@@ -70,7 +73,7 @@ export class AgentPanel {
     this.spot = spot;
     this.on = on && this.offers(spot);
     this.el.hidden = !this.on;
-    if (!this.on) return;
+    if (!this.on) return void clearTimeout(this.again);
     if (other || !this.stopHearing) {
       this.stopHearing?.();
       const port = this.port;
@@ -85,17 +88,28 @@ export class AgentPanel {
   }
   private async begin(): Promise<void> {
     const spot = this.spot!;
+    clearTimeout(this.again);
     try {
-      const ready = await this.port.ready();
-      if (this.spot !== spot && this.spot?.source !== spot.source) return;
-      this.model = ready.open ? ready.model : '';
-      this.wrong = ready.open ? '' : ready.why;
-      if (ready.open) [this.talk] = await this.port.list(spot.space);
+      if (!(await this.ask())) return void (this.again = window.setTimeout(() => this.on && this.spot?.source === spot.source && void this.begin(), 3000));
+      if (this.spot?.source !== spot.source) return;
+      [this.talk] = await this.port.list(spot.space);
     } catch (e) {
       this.wrong = e instanceof Error ? e.message : String(e);
     }
     this.show();
     if (this.talk) await this.read();
+  }
+  /** Which model answers now: somebody may have chosen another, or set one up meanwhile. */
+  private async ask(): Promise<boolean> {
+    const { source } = this.spot!;
+    const ready = await this.port.ready();
+    if (this.spot?.source !== source) return false;
+    this.model = ready.open ? ready.model : '';
+    this.wrong = ready.open ? '' : ready.why;
+    const { at, rights } = ready.open ? { at: undefined, rights: undefined } : ready;
+    this.way = at ? { text: 'Set up the AI', go: () => this.ways.setup(at) } : rights ? { text: 'Connect again', go: () => this.ways.connect() } : undefined;
+    this.show();
+    return ready.open;
   }
   /** What the node has of it now. Only the last question counts. */
   private async read(): Promise<void> {
@@ -182,6 +196,7 @@ export class AgentPanel {
     this.rounds = 0;
     this.preview.close();
     try {
+      if (!(await this.ask())) return void ((this.input.value ||= text), this.begin());
       this.talk ??= await this.port.start(this.spot!.space, text);
       await this.send(message(text, this.here(), this.turns));
     } catch (e) {
@@ -265,6 +280,7 @@ export class AgentPanel {
     }
     steps();
     if (this.wrong) out.push(el('p', 'bad', this.wrong));
+    if (this.wrong && this.way) out.push(this.button(this.way.text, this.way.go, true));
     if (this.turns.length && !this.busy) out.push(this.button('Begin anew', () => void this.forget()));
     if (!this.turns.length && this.model) out.push(el('p', 'for', 'For example: “Add plants with a photo, a place and when to water. Show them as cards, thirsty ones first.”'));
     this.list.replaceChildren(...out);

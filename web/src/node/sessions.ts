@@ -9,6 +9,8 @@ import { may } from './caller';
 import type { Rpc, RpcError } from './rpc';
 
 const AI = { create: 'ai.sessionCreate', list: 'ai.sessionList', send: 'ai.sessionSend', messages: 'ai.sessionMessages', cancel: 'ai.sessionCancel', remove: 'ai.sessionDelete', model: 'ai.getDefaultModel', status: 'ai.modelStatus' };
+/** Where on the page of the node a model is chosen: an AI of its own, or for who may not see that the models. */
+const SETUP = { own: 'LocalAi', read: 'ai.localStatus', models: 'Model' };
 const TOLD = 'ai-session-changed';
 /** How ours are told from others the person has on the same node. */
 const TITLE = 'Coasys Browser: ';
@@ -36,12 +38,13 @@ export function sessions(rpc: Rpc, caller: Caller, methods: Record<string, Metho
     async ready() {
       for (const name of [AI.create, AI.messages]) {
         const v = can(name);
-        if (!v.open) return { open: false, why: v.kind === 'not-allowed' ? 'This session may not talk to the agent of your node. Connect again and allow it.' : v.what };
+        if (!v.open) return v.kind === 'not-allowed' ? { open: false, rights: true, why: 'When you connected, this page was not allowed to use the AI of your node: connect again and allow it.' } : { open: false, why: v.what };
       }
       const model = await call<{ id: string; name: string } | null>(AI.model, { modelType: 'LLM' }).catch(() => null);
-      if (!model) return { open: false, why: 'Your node has no language model yet. Choose one on the page of the node, under AI.' };
+      const setup = can(SETUP.read).open ? SETUP.own : SETUP.models;
+      if (!model) return { open: false, at: setup, why: 'The agent needs a language model, and your node has none yet.' };
       const at = await call<{ state?: string } | null>(AI.status, { id: model.id }).catch(() => null);
-      return at?.state === 'ENDPOINT_DOWN' ? { open: false, why: `The model “${model.name}” does not answer at the moment.` } : { open: true, model: model.name };
+      return at?.state === 'ENDPOINT_DOWN' ? { open: false, at: setup, why: `The model “${model.name}” does not answer at the moment.` } : { open: true, model: model.name };
     },
     list: async (space) => (await call<Row[]>(AI.list)).filter((r) => r.defaultPerspective === space && r.title.startsWith(TITLE)).map(talk).sort((a, b) => b.at.localeCompare(a.at)),
     start: async (space, title) => talk(await call<Row>(AI.create, { title: TITLE + title.slice(0, 60), defaultPerspective: space, capabilities: rightsFor(space) })),

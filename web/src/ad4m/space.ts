@@ -318,7 +318,7 @@ export class Ad4mSpace implements PageSource {
    * What may be done here is being read again. That is common right after a space was shared: the node then tells of every
    * link of its shapes once more. Nothing is sent by the old offers: it is looked at again once the new ones are there.
    */
-  private hold(action: Tree): Tree {
+  private hold(action: Tree, as?: { id: string; ticket: number }): Tree {
     if (this.staleShapes) this.loadShapes();
     const problem = this.problems.get('shapes');
     if (problem) return problem;
@@ -326,6 +326,8 @@ export class Ad4mSpace implements PageSource {
     const [address, name] = op[1] === 'act' ? [String(op[3][0]?.[1] ?? ''), op[3][1]?.[1]] : ['', undefined];
     const same = JSON.stringify(action);
     const does = this.canOf(address)?.[3].find((a) => a[0] === 'ACTION' && a[3][0][1] === name)?.[3][1][1];
+    // One that waited before it could be sent waits on, with what it was promised.
+    if (as) return this.waiting.push({ action, ...as }), n('RECEIPT', as.id, n('TICKET', as.ticket));
     const id = OWN.includes(String(does)) ? address : (this.waiting.find((w) => JSON.stringify(w.action) === same)?.id ?? newId());
     const ticket = ++this.ticket;
     this.waiting.push({ action, id, ticket });
@@ -359,7 +361,7 @@ export class Ad4mSpace implements PageSource {
     if (!may?.open) return refusal('read-only', `${what ? `${what[0]} ${String(what[1] ?? '')}` : 'This'}: ${may ? `${may.what}, ` : ''}“${this.name}” is open for reading only`);
     if (action[0] !== 'EMIT' || !what) return refusal('malformed', 'an action is EMIT with one operation');
     if (what[1] === 'act' && what[3][0]?.[1] === AROUND) return this.beAround(what);
-    if (this.unsettled) return this.hold(action);
+    if (this.unsettled) return this.hold(action, as);
     const acts = what[0] === 'OP' && what[1] === 'act';
     const [address, name] = acts ? [String(what[3][0]?.[1] ?? ''), String(what[3][1]?.[1] ?? '')] : ['', ''];
     const given = new Map<string, unknown>();
@@ -367,10 +369,10 @@ export class Ad4mSpace implements PageSource {
     const offer = name && this.canOf(address)?.[3].find((a) => a[0] === 'ACTION' && a[3][0][1] === name);
     if (!offer) return refusal('not-found', `${name || `${what[0]} ${String(what[1] ?? '')}`}: not an action of ${address || 'this space'}`);
     if (offer[3][1][1] === 'copy') return refusal('not-supported', 'this is for copying, nothing is sent');
-    if (offer[3][1][1] === 'rules') return this.kind(shapeIn(action));
+    if (offer[3][1][1] === 'rules') return this.kind(shapeIn(action), as);
     const values = valuesFor(offer, given, name === 'edit');
     if (typeof values === 'string') return refusal('invalid', values);
-    if (address === VIEWS) return this.install(name!, values);
+    if (address === VIEWS) return this.install(name!, values, as);
     const does = String(offer[3][1][1]);
     const same = JSON.stringify([address, name, values]);
     const again = this.unsure.get(same);
@@ -470,13 +472,9 @@ export class Ad4mSpace implements PageSource {
     });
   }
   /** Something that is sent in more than one step: a receipt now, and the answer to its ticket when all of it is done. */
-  private steps(address: string, label: string, name: string, id: string, work: () => Promise<unknown>): Tree {
-    const ticket = ++this.ticket;
-    const say = (outcome: Tree) => {
-      const last = n('LAST', null, n('ACTION', label), n('NAME', name), n('TICKET', ticket), outcome);
-      this.last.set(address, [last]);
-      this.log.push({ address, last }, { address });
-    };
+  private steps(address: string, label: string, name: string, id: string, as: { ticket: number } | undefined, work: () => Promise<unknown>): Tree {
+    const ticket = as?.ticket ?? ++this.ticket;
+    const say = (outcome: Tree) => this.told(address, name, ticket, outcome, label);
     say(pending);
     void work().then(() => say(n('OK')), (e: RpcError) => say(refused({ ...e, code: e.code ?? 0, message: e.message.replace(/^op \d+: /, '') }))).then(() => this.tell());
     return n('RECEIPT', id, n('TICKET', ticket));
@@ -487,12 +485,12 @@ export class Ad4mSpace implements PageSource {
     await this.writer!.register(this.handle.uuid, [shape]);
     this.shapesNow++;
   }
-  private install(name: string, values: Record<string, unknown>): Tree {
-    const id = newId();
+  private install(name: string, values: Record<string, unknown>, as?: { id: string; ticket: number }): Tree {
+    const id = as?.id ?? newId();
     const v = nextVersion(keptIn(this.brings()), name, values, { id, key: id, by: this.reader.me, at: new Date().toISOString() });
     if (typeof v === 'string') return refusal('invalid', v);
     if ([...this.groups!.values()].some((g) => g.shape.cls === VIEW) && !this.views) return refusal('unavailable', 'The views of this space are being read: try once more in a moment');
-    return this.steps(VIEWS, name === 'remove' ? 'Take a view away' : 'Put a view in', name, id, async () => {
+    return this.steps(VIEWS, name === 'remove' ? 'Take a view away' : 'Put a view in', name, id, as, async () => {
       await this.need(VIEW_SHAPE);
       // Without a language for files the text stands in the record.
       const file = v.body ? await this.writer!.file(fileOf(v.name, v.body)).catch((e: RpcError) => (console.warn('a file for a view', e.message), undefined)) : undefined;
@@ -503,11 +501,11 @@ export class Ad4mSpace implements PageSource {
     });
   }
   /** A new kind, or more fields for one. What was there stays as the node has it. */
-  private kind(t?: Tree): Tree {
+  private kind(t?: Tree, as?: { ticket: number }): Tree {
     const change = t ? shapeChange(t, new Map([...this.groups!].map(([name, g]) => [name, g.shape])), this.books()) : 'A kind is a SHAPE';
     if (typeof change === 'string') return refusal('invalid', change);
     const { uuid } = this.handle;
-    return this.steps('', 'New kind of thing', 'shape', change.name, async () => {
+    return this.steps('', 'New kind of thing', 'shape', change.name, as, async () => {
       const had = change.had && ((await this.writer!.shapesNow(uuid)).get(change.had.cls) as Json | undefined);
       if (change.had && !had) throw { code: 409, message: `${change.name} is another one meanwhile` };
       const json = shapeJson(change, uuid, had);

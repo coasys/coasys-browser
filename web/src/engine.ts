@@ -11,7 +11,7 @@ import { type PageSource, part, textOf, type Tree } from './tree';
 import init, { Engine } from './wasm/engine_wasm.js';
 
 export { page, part, textOf } from './tree';
-import { askPerson, type Choice, lastOf, type Question, say as sayIt, tellRun, Trust } from './trust';
+import { askPerson, briefly, type Choice, lastOf, type Question, say as sayIt, tellRun, Trust } from './trust';
 
 export type { PageSource, Tree } from './tree';
 
@@ -142,6 +142,20 @@ export class Session {
   /** What a press on a part of it would do, in the browser's words. */
   would(handler: number): string[] {
     return (JSON.parse(engine.wouldSend(this.id, handler)) as Tree[]).map((a) => sayIt(a, (address) => open(this.source, address)).sentence);
+  }
+
+  /** Every button that is drawn now and what a press on it writes, each kind of button once: also those that write nothing. */
+  presses(): { label: string; writes: string; empties: boolean }[] {
+    const { cells } = this.drawn;
+    const text = (id: number): string => { const c = cells.get(id); return !c ? '' : c.type === '#' ? c.text() : c.kids().map(text).join(' '); };
+    const out = new Map<string, { label: string; writes: string; empties: boolean }>();
+    for (const [id, c] of cells) for (const [event, handler] of Object.entries(c.on())) {
+      if (!['click', 'change', 'submit'].includes(event)) continue;
+      const label = (String(c.props().label ?? c.props().text ?? '') || text(id)).replace(/\s+/g, ' ').trim().slice(0, 60) || c.type.replace(/^.*#/, '');
+      const acts = (JSON.parse(engine.wouldSend(this.id, handler)) as Tree[]).map((a) => briefly(a, (address) => open(this.source, address)));
+      if (!out.has(label)) out.set(label, { label, writes: acts.map((a) => a.text).join(', then ') || 'writes nothing', empties: acts.some((a) => a.empties) });
+    }
+    return [...out.values()];
   }
 
   provide(name: string, value: unknown): void {

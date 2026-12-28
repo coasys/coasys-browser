@@ -41,6 +41,9 @@ export class Sheet {
   /** The page somebody was on, for a moment after it went: the node may only have started again. */
   private static left = new Map<string, { at: { source: string; name: string }; when: number }>();
 
+  /** Somebody wants to come to one thing of a place: whichever page of it is drawn next goes there. */
+  static wish?: { source: string; name: string };
+
   /** `sources` are drawn below each other in the list: the place itself, and what belongs to it but is another source. */
   constructor(private world: Levels, private host: SheetHost, private sources: string[], el_: HTMLElement) {
     const was = Sheet.left.get(sources.join());
@@ -77,6 +80,8 @@ export class Sheet {
   }
 
   look = (): void => {
+    const { wish } = Sheet;
+    if (wish && this.sources.includes(wish.source) && this.world.about(wish.source, wish.name)) return (Sheet.wish = undefined), this.go(wish.source, wish.name);
     this.list();
     // What somebody writes in stays until that is over.
     if (this.main.querySelector('.edit')) return;

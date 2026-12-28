@@ -75,8 +75,8 @@ test('a session may read one space, and nothing else', async () => {
   assert.deepEqual((await mine.list('u')).map((t) => [t.id, t.title]), [['1', 'a']]);
   await mine.start('u', 'plants');
   assert.deepEqual(sent.at(-1)![1].capabilities, rightsFor('u'));
-  assert.match(((await mine.ready()) as { why: string }).why, /no language model yet/);
-  assert.match(((await agents({ holds: [] }).ready()) as { why: string }).why, /Connect again and allow it/);
+  assert.match(((await mine.ready()) as { why: string }).why, /has none yet/);
+  assert.match(((await agents({ holds: [] }).ready()) as { why: string }).why, /connect again and allow it/);
 });
 
 test('what the node keeps as a message, as a turn', () => {

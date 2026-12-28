@@ -146,6 +146,19 @@ test('AD4M: the shape for views comes with the first one, its text is a file, an
   assert.deepEqual(draftsIn(x.space.open(VIEWS)).map((d) => d.body), ['VIEW 3']);
 });
 
+test('AD4M: what is asked for while the space is read again waits, and is answered under the ticket it was promised', async () => {
+  const x = new Executor();
+  x.space.open('');
+  await settle();
+  const [since] = x.space.changes(0);
+  x.shape();
+  const all = [x.space.act(kind(plant)), x.space.act(act(VIEWS, 'install', { name: 'Cards', body: 'VIEW' }))];
+  assert.ok(all.every((r) => r[0] === 'RECEIPT'));
+  await settle(3 * LOOK);
+  const told = x.space.changes(since)[1].map((c) => c[1]).filter((t): t is Tree => t?.[0] === 'LAST' && outcome(t).state !== 'sending').map((t) => [textOf(t, 'TICKET'), outcome(t).state]);
+  assert.deepEqual(told.sort(), all.map((r) => [textOf(r, 'TICKET'), 'done']).sort());
+});
+
 test('AD4M: a node without a language for files keeps the text in the record', async () => {
   const x = new Executor();
   x.takesFiles = false;

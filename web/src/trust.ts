@@ -48,6 +48,25 @@ const entries = (act: Tree): [string, Tree][] => (act[3][2]?.[3][0]?.[3] ?? []).
 /** What a space is known by, whatever it is called here. */
 export const spaceOf = (home: Tree | null): string => (home && textOf(home, 'ADDRESS')) ?? (home?.[1] === null || !home ? 'this place' : String(home[1]));
 
+/** It takes away what a field has. */
+const empties = (v: Tree): boolean => (v[0] === 'LIST' ? !v[3].length : (v[1] === null && !v[3].length) || v[1] === '');
+/** What an action writes, in a few words: for a list of buttons. */
+export function briefly(action: Tree, open: Open): { text: string; empties: boolean } {
+  const op = asAct(action)[3][0];
+  const [address, name] = [String(op?.[3][0]?.[1] ?? ''), String(op?.[3][1]?.[1] ?? '')];
+  if (op?.[1] !== 'act') return { text: `asks for “${bare(String(op?.[1] ?? 'nothing'))}”, which nothing here knows`, empties: false };
+  const at = open(address);
+  const offer = at ? offered(at).find((a) => a.name === name) : undefined;
+  const kind = offer?.kind || name;
+  const label = (f: string) => offer?.params.find((p) => p.name === f)?.label ?? words(f).toLowerCase();
+  const value = (v: Tree): string => (v[0] === 'LIST' ? v[3].map(value).join(', ') : v[2] ? 'another thing' : bare(clip(plainly(String(v[1] ?? '')), 40)));
+  const given = entries(op).map(([f, v]) => ({ gone: empties(v), f: label(f), v: value(v) }));
+  const thing = words((at && textOf(at, 'OF')) ?? address).toLowerCase();
+  const text = kind === 'edit' ? given.map((g) => (g.gone ? `empties ${g.f}` : `sets ${g.f} to ${g.v}`)).join(', ') || 'changes nothing'
+    : kind === 'create' || kind === 'add' ? `adds a ${thing}${given.length ? ` with ${given.filter((g) => !g.gone).map((g) => `${g.f} ${g.v}`).join(', ')}` : ''}`
+    : kind === 'delete' ? `deletes the ${thing}` : offer ? `does “${offer.label}”` : `asks for “${bare(clip(name, 40))}”, which is not offered`;
+  return { text, empties: kind === 'edit' && given.some((g) => g.gone) };
+}
 /** The sentence for an action, from its tree and from what the source offers. The view has no say in it. */
 export function say(action: Tree, open: Open): Said {
   const op = asAct(action)[3][0];
@@ -93,7 +112,7 @@ export function say(action: Tree, open: Open): Said {
       }
       case 'create': return [`This adds a new ${new_} to ${place}${has ? `, with ${has}` : ''}.`, `add a ${new_}`];
       case 'add': return [`This adds a new ${new_} to ${address ? `${thing} in ` : ''}${place}${has ? `, with ${has}` : ''}.`, `add a ${new_}`];
-      case 'edit': return [`This changes ${thing} in ${place}: ${given.map(([f, v]) => `${label(f)} becomes ${value(f, v)}`).join(', ') || 'nothing'}.`, `change a ${words(of).toLowerCase()}`];
+      case 'edit': return [`This changes ${thing} in ${place}: ${given.map(([f, v]) => (empties(v) ? `${label(f)} is emptied` : `${label(f)} becomes ${value(f, v)}`)).join(', ') || 'nothing'}.`, `change a ${words(of).toLowerCase()}`];
       case 'delete': return [`This deletes ${thing} from ${place}.`, `delete a ${words(of).toLowerCase()}`];
       case 'put': case 'take': return [`This ${kind === 'put' ? 'adds' : 'takes'} ${given.map(([f, v]) => `${value(f, v)} ${kind === 'put' ? 'to' : 'from'} ${label(f)}`).join(', ')} of ${thing} in ${place}.`, `${kind === 'put' ? 'add to' : 'take from'} a list of a ${words(of).toLowerCase()}`];
       case 'step': {

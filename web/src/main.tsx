@@ -47,6 +47,7 @@ import { BEGINNINGS } from './scenario';
 import { dnaOf, makeSpace, READY } from './ad4m/dna';
 import type { Rpc } from './node/rpc';
 import { file } from './trees';
+import { Sheet } from './sheet';
 import { Side } from './side';
 import { Tray } from './tray';
 import { type Mode, Shown } from './world';
@@ -122,7 +123,10 @@ const docked = (id: string): Tab => {
 };
 const preview = new Preview();
 /** The agent of the node, for the space a level is in. */
-const agent = new AgentPanel((source) => (carrier?.spaceOf(source) ? carrier.agents : undefined), world.brings, preview);
+const agent = new AgentPanel((source) => (carrier?.spaceOf(source) ? carrier.agents : undefined), world.brings, preview, {
+  setup: (at) => { Sheet.wish = { source: split(world.node).source, name: at }; void plane.go([world.root, world.node]); },
+  connect: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(),
+});
 const spotOf = (id: string): Spot | undefined => {
   if (shown !== world || id === world.root || id === world.node || !world.has(id)) return undefined;
   const { source } = split(id);

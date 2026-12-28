@@ -105,6 +105,13 @@ export class Preview {
     } catch (e) {
       errors.push(e instanceof Error ? e.message : String(e));
     }
+    // What a press would do can not be seen in the picture: a button may be called one thing and do another.
+    const presses = this.view?.session.presses() ?? [];
+    if (presses.length) {
+      const list = el('ul', 'writes');
+      list.append(...presses.slice(0, 8).map((p) => { const li = el('li', p.empties ? 'empties' : ''); li.append(el('b', '', `“${p.label}”`), ` ${p.writes}`); return li; }), ...(presses.length > 8 ? [el('li', '', `and ${presses.length - 8} more`)] : []));
+      this.el.insertBefore(list, this.body);
+    }
     const missing = [...new Set([...this.body.querySelectorAll('.missing')].map((m) => m.textContent ?? ''))];
     errors.push(...missing.map((m) => `Not known here: ${m}`));
     return { errors: [...new Set(errors)], nodes: this.view?.session.drawn.cells.size ?? 0, made };

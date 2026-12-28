@@ -359,7 +359,7 @@ export class Tilt {
   /** Which height is showing. `T` from flat always comes back to how much is there. */
   private measure = 'much';
   private painted = '';
-  private offered?: { m: Drawing; list: Measure[] };
+  private offered?: { m: Drawing; around: unknown; list: Measure[] };
   /** The grounds that are built: of the map one is in, and of the one that one goes to. */
   private made: { m: Drawing; measure: string; places: number; field: HeightField; lines: Contour[] }[] = [];
 
@@ -508,6 +508,7 @@ export class Tilt {
     // The one that was pressed by a key is made anew: the keys stay on it.
     const had = this.box.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset : undefined;
     this.box.replaceChildren(...kids);
+    if (had) [...this.box.querySelectorAll('button')].find((b) => b.dataset.tilt === had.tilt && b.dataset.measure === had.measure)?.focus({ preventScroll: true });
   }
 
   private source(m: Drawing): string | undefined {
@@ -516,13 +517,15 @@ export class Tilt {
   }
 
   private offersFor(m: Drawing): Measure[] {
-    if (this.offered?.m === m) return this.offered.list;
     const source = this.source(m);
+    // Somebody may come while one looks: then there is one more height to choose, and with the last one it goes.
+    const around = source ? this.world.tree(`${source}|around:`) : null;
+    if (this.offered?.m === m && this.offered.around === around) return this.offered.list;
     const hasChange = this.anyAt(m);
-    const who = source ? hereCounts(source, m.at, m.things.length, pathsOf(this.world.tree(`${source}|around:`))) : undefined;
+    const who = source ? hereCounts(source, m.at, m.things.length, pathsOf(around)) : undefined;
     const numbers = source ? this.numbers(source) : [];
     const list = measures(hasChange, Boolean(who), numbers);
-    this.offered = { m, list };
+    this.offered = { m, around, list };
     return list;
   }
 

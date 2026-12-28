@@ -15,6 +15,8 @@ export class MapWho {
   private layer = el('div', 'map-who');
   private steps = el('div', 'map-steps');
   private faces = new Map<string, HTMLElement>();
+  /** What each of them shows. */
+  private said = new Map<string, string>();
   private more = new Map<string, HTMLElement>();
   private people: Person[] = [];
   private named = new Map<string, { name: string; picture?: string }>();
@@ -42,9 +44,9 @@ export class MapWho {
     host.append(this.layer, this.steps);
   }
 
-  /** The map is on, or not. Faces follow the camera; the buttons are only on a phone. */
+  /** The map is on, or not. Faces follow the camera; the buttons are only on a phone, and there for the list too. */
   follow(on: boolean): void {
-    const phone = on && innerWidth < 700;
+    const phone = innerWidth < 700 && (on || this.world.modeOf(this.plane.current) === 'list');
     if (phone !== this.phone) this.steps.classList.toggle('on', (this.phone = phone));
     if (!on) return this.clear();
     const source = split(this.plane.current).source;
@@ -137,10 +139,12 @@ export class MapWho {
   }
   private face(did: string): HTMLElement {
     let e = this.faces.get(did);
-    if (!e) this.faces.set(did, (e = el('span', 'face'))), this.layer.append(e);
+    if (!e) this.faces.set(did, (e = el('span', 'face'))), this.said.delete(did), this.layer.append(e);
     const p = this.named.get(did);
-    if (p && e.dataset.say !== p.name) {
-      e.dataset.say = p.name;
+    // The picture may come after the name.
+    const say = p && `${p.name}\n${p.picture ?? ''}`;
+    if (p && this.said.get(did) !== say) {
+      this.said.set(did, say!);
       e.style.setProperty('--h', String(hueOf(did)));
       e.title = p.name;
       e.textContent = p.picture ? '' : ([...p.name][0] ?? '?').toUpperCase();

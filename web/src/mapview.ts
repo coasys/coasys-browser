@@ -199,11 +199,13 @@ export class MapView {
     return undefined;
   }
   /** SEAM(map-m4): where a thing stands now, so a face can follow it without drawing the map. */
-  private spot(address: string): { x: number; y: number; r: number } | undefined {
+  /** The upper right corner of a thing that is a card now. */
+  private corners = new Map<number, { x: number; y: number }>();
+  private spot(address: string): { x: number; y: number; r: number; corner?: { x: number; y: number } } | undefined {
     const m = this.level?.map;
     const i = m?.at.get(thingId(split(this.plane.current).source, address));
     if (i === undefined || this.al[i]! < 0.2) return;
-    return { x: this.sx[i]!, y: this.sy[i]!, r: this.sr[i]! };
+    return { x: this.sx[i]!, y: this.sy[i]!, r: this.sr[i]!, ...(this.cards.has(i) ? { corner: this.corners.get(i) } : {}) };
   }
   /** SEAM(call): what the map says to who puts the people of a call on it; `drawn` after every picture. */
   drawn?: () => void;
@@ -973,6 +975,8 @@ export class MapView {
     const keep = new Set<number>();
     for (const { i, x, y, w, h } of list.slice(0, NEAR)) {
       keep.add(i);
+      if (m.below[i]) this.corners.delete(i);
+      else this.corners.set(i, { x: x + w / 2 - 8, y: y - h / 2 + 2 });
       let e = this.cards.get(i);
       if (!e || e.dataset.of !== this.saidAt(m, i)) { e?.remove(); e = this.make(m, i); this.cards.set(i, e); this.near.append(e); }
       const size = `${Math.round(w)}x${Math.round(h)}`;

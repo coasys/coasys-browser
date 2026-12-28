@@ -42,7 +42,8 @@ import { Inspector } from './inspector';
 import { Outline } from './outline';
 import { Look } from './theme';
 import { Ties } from './ties';
-import { part, textOf, type Tree } from './tree';
+import { HEAD, part, textOf, type Tree } from './tree';
+import { Unread } from './unread';
 import { Plane, type World } from './plane';
 import { coverWindow, lists, MACHINES, sheets } from './mount';
 import { provide } from './renderer';
@@ -138,13 +139,19 @@ let dropped = false;
 const LEFT = ['outline', 'talk', 'agent'] as const;
 type Left = (typeof LEFT)[number];
 let panel: Panel | undefined;
+/** Where something was said while I was elsewhere. The head of a space says it, and nobody is asked for more. */
+const unread = new Unread(localStorage, (source) => openAt(source, '', HEAD));
+const newsChanged = (): void => void queueMicrotask(() => { if (!plane.moving) plane.sync(), tell(); });
+/** The space one is in, and those at home. */
+const lookForNews = (): void => { let other = false; for (const s of new Set([split(plane.current).source, ...(carrier?.sources() ?? [])])) if (carrier?.spaceOf(s)) other = unread.look(s) || other; if (other) newsChanged(); };
+addEventListener('storage', (e) => { if (e.key === 'talk-read') unread.again(), lookForNews(); });
 let tray: Tray | undefined;
 const side = new Side((id) => (shown === world ? world.at(id) : undefined), q.has('why'), (did) => {
   // A person's page is in the space it is of, wherever one is in it.
   const [source] = plane.current.split('|');
   const at = plane.currentPath.findIndex((id) => id === `${source}|`);
   if (at >= 0) void plane.go([...plane.currentPath.slice(0, at + 1), `${source}|${coded(did)}`]);
-});
+}, () => calls, (source, address, at) => { if (unread.saw(source, address, at)) newsChanged(); });
 /** Whether the place itself is shown at the right of a level. */
 const docked = (id: string): boolean => asked.has('about') && shown === world && id !== world.root && id !== world.node && world.modeOf(id) !== 'raw' && Boolean(world.panel(id));
 /** What stands at the left of a level: the talk where one can talk, the agent where there is one, or the outline. */
@@ -223,6 +230,7 @@ let callers: MapCall | undefined;
 const ears = { hears: () => carrier?.hears() ?? Promise.resolve({ why: 'No node is connected.' }), transcribe: (...a: Parameters<Ad4mSpaces['transcribe']>) => carrier!.transcribe(...a) };
 const called = new Calls(media, ears, () => {
   others?.inCall(called.where);
+  side.heard();
   callers?.look();
   tell();
   const now = `${besideCall()} ${underCall()}`;
@@ -233,6 +241,10 @@ const called = new Calls(media, ears, () => {
   if (!plane.moving) plane.settle();
 }, (why) => (say(why), tell()), {
   setup: () => void plane.go([world.root, world.node]),
+  read: () => void toTranscript(),
+  // A phone has room for one of them: the sheet at the bottom, or the call.
+  grown: () => { if (phone() && asked.size) asked.clear(), keepWants(); },
+  writes: (why) => say(why, { label: 'Read it', run: () => void toTranscript() }),
   kept: (ids) => say('Kept. They are on the place now, and in this call.', { label: 'Only in the call', run: () => { for (const i of ids) world.onlyInCall(i); } }),
   // The node says which of its things helps a call. Who may not change it is not sent there.
   relay: () => {
@@ -250,7 +262,17 @@ const called = new Calls(media, ears, () => {
   back: () => { const w = calls?.where; return !w || shown !== world || split(plane?.current ?? '').source === w.source ? undefined : () => void plane.go(world.wayTo(`${w.source}|`, ...w.path.map((a) => `${w.source}|${coded(a)}`))); },
 });
 calls = called;
+/** The transcript of the call I am in, at the side. On the first level nothing stands there: then the place of the call is gone to. */
+async function toTranscript(): Promise<void> {
+  const { live } = called;
+  if (!live) return;
+  if (!side.offers(plane.current) || plane.current === world.root) await plane.go(world.wayTo(...new Set([`${live.source}|`, live.place])));
+  if (phone()) called.hush();
+  open('talk');
+  side.read();
+}
 document.body.append(called.el);
+new ResizeObserver(() => document.documentElement.style.setProperty('--strip', `${called.el.offsetHeight}px`)).observe(called.el);
 others = new Others(plane, world, () => (carrier && shown === world ? carrier.sources() : []), () => shown === world, (t) => say(t));
 document.body.append(others.el, others.row);
 const ties = new Ties(plane, world.connections, (id) => world.label(id).name, (did) => world.nameFor(plane.current, did), (text) => say(text));
@@ -483,6 +505,8 @@ sheets.themes = {
 };
 sheets.door = () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click();
 world.live = (id) => { const at = world.at(id); return Boolean(at && called.at(at)?.live); };
+world.unread = (id) => { const { source, address, field, make, word } = split(id); return !field && !make && word === undefined && (address ? unread.is(source, address) : plane.current === world.root && unread.places(source).size > 0); };
+world.unreadIn = unread.places;
 const keepWants = (): void => (localStorage.setItem('dock', [...asked].join()), beside(), tell());
 /** One of them is opened; nothing shuts all of them. On a phone there is room for one. */
 const open = (which: '' | 'about' | Left): void => {
@@ -602,7 +626,8 @@ const beside = (): void => {
   dock.hidden = !about && !picked;
   left.hidden = !at;
   // Beside the window of a call and these the things would be too small to be read: then the call is its strip.
-  calls?.fold(!phone() && level && innerWidth - 392 - (at && !dropped ? column() : 0) - (about || picked ? wide() : 0) < 620);
+  if (phone()) calls?.fold(Boolean((at && !dropped) || about || picked), true);
+  else calls?.fold(level && innerWidth - 392 - (at && !dropped ? column() : 0) - (about || picked ? wide() : 0) < 620);
   const root = document.documentElement;
   // How much of the window is under them: the call and what is said stand between.
   root.style.setProperty('--west', at && !dropped && !phone() ? `${column()}px` : '0px');
@@ -815,6 +840,7 @@ function tell(): void {
     hasOutline: shown === world && world.modeOf(id) !== 'raw' && outline.here,
     talk: shown === world && side.offers(id),
     talking: west(id) === 'talk',
+    news: shown === world && Boolean(world.at(id)) && !side.shows(id) && unread.is(split(id).source, split(id).address),
     faces: shown === world ? (world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []) : []).slice(0, 4).map((f) => ({ name: plainly(f.name), did: f.did ?? '', initial: f.picture ? '' : ([...f.name][0] ?? '?').toUpperCase(), tint: tintOf(f.hue), picture: f.picture ?? '' })) : [],
     more: Math.max(0, (shown === world && world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []).length : 0) - 4),
     me: { ...me(), initial: me().picture ? '' : ([...me().name][0] ?? '').toUpperCase() },
@@ -855,6 +881,7 @@ const draw = (): void => {
   else plane.sync();
 };
 world.onChange = () => {
+  lookForNews();
   if (plane.moving) late = true;
   else {
     draw();

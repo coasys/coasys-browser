@@ -130,7 +130,7 @@ const hangsOf = (g: Tree): Set<string> => new Set((part(g, 'HANGS')?.[3] ?? []).
 /** How a core kind looks. There are no other kinds, and nothing else decides it. */
 const LOOKS: Record<string, string> = { PERSPECTIVE: 'closed', NEIGHBOURHOOD: 'ring', GROUP: 'soft', RECORD: 'card', EXPRESSION: 'card', LANGUAGE: 'card' };
 /** Kinds of action that have a place of their own, and are not on the rim. */
-const PLACED = ['create', 'edit', 'add', 'put', 'take', 'place', 'be', 'leave', 'judge', 'find', 'rules', 'install'];
+const PLACED = ['create', 'edit', 'add', 'put', 'take', 'place', 'be', 'leave', 'judge', 'find', 'rules', 'install', 'say'];
 
 // ---- the id of a level: `source|address`, a page of a group as `source|address@from`, a field as `source|address/.name`, an empty circle as `source|address/+action`, a word of what a place is as `source|address/?word` ----
 
@@ -193,6 +193,10 @@ export class Levels {
   private path: string[] = [];
   /** Whether there is a call at a level now, for its look. */
   live?: (id: string) => boolean;
+  /** Whether something new was said at a level, or in a space, since I was there. */
+  unread?: (id: string) => boolean;
+  /** At which addresses of a source that is. */
+  unreadIn?: (source: string) => ReadonlySet<string>;
   /** Somebody pressed a word of a page: the level that explains it. */
   onWord?: (id: string) => void;
   /** Something to do, pressed on such a page. */
@@ -855,7 +859,7 @@ export class Levels {
       ...plain, look, ...(this.sameId(id) === id ? {} : { face: this.sameId(id) }), form: look === 'card' ? 'card' : 'disc', ...(kids ? { kids } : {}), ...(typeof colour === 'number' ? { hue: colour } : {}),
       ...(members.length ? { faces: members.map((m) => ({ did: String(m[1]), name: textOf(m, 'NAME') ?? '', hue: hueOf(String(m[1])), picture: textOf(m, 'PICTURE') })) } : {}),
       ...(look === 'ring' && !this.asleep(source) && this.live?.(id) ? { glow: true } : {}),
-      ...(this.fresh.has(id) ? { fresh: true } : {}),
+      ...(this.fresh.has(id) ? { fresh: true } : {}), ...(this.unread?.(id) ? { news: true } : {}),
       ...(moved && moved.until > Date.now() ? { said: `${moved.who} moved this` } : {}),
       ...(level !== this.root && drawn?.pins.has(id) ? { pinned: true } : {}),
       ...(address ? this.word(source, t, about, id) : { line: this.sayPlace(source, t, members.length) }),

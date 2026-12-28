@@ -1,23 +1,23 @@
-/** Temporary entry until feat/settings-we supplies its AI placeholder. No credential is stored here. */
+/** Test-only bootstrap for visual comparison. Not a production entry. No credential is stored here. */
 import '@we/tokens/css';
 import '@we/tokens/css/fonts';
 import '@we/themes';
 import '@we/components/styles';
 import '@we/primitives';
-import '../plane.css';
-import './page.css';
+import '../src/plane.css';
+import '../src/ai/page.css';
 import { injectDSInteropStyles } from '@we-src/dsInterop';
-import { packIcons } from '../icons';
-import { Look } from '../theme';
-import { file } from '../trees';
-import init, { Engine } from '../wasm/engine_wasm.js';
+import { packIcons } from '../src/icons';
+import { Look } from '../src/theme';
+import { file } from '../src/trees';
+import init, { Engine } from '../src/wasm/engine_wasm.js';
 
 injectDSInteropStyles();
 packIcons();
 await init();
 const themeReader = new Engine(() => null);
 new Look((id) => JSON.parse(themeReader.read(file(`themes/${id}`))));
-import { mountAiSetup, type AiSetupOptions } from './mount';
+import { mountAiSetup, type AiSetupOptions } from '../src/ai/mount';
 import type { Ad4mClient } from '@coasys/ad4m';
 
 const target = document.querySelector<HTMLElement>('#ai')!;

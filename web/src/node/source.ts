@@ -10,6 +10,7 @@
  * action that the CAN of that address holds, open, at that moment. The executor answers later, so the
  * receipt says "sent", and the answer is the `LAST` of the address, with a change.
  */
+import { nodeAiClient } from '../ai/client';
 import { AI_BY_CONNECT, NO_AI } from './byConnect';
 import { Log } from '../log';
 import { type Change, type PageSource, part, type Tree } from '../tree';
@@ -121,13 +122,27 @@ export class NodeSource implements PageSource {
   private own: Own;
   private over = false;
 
+  /** Trusted chrome can lend this node's line, never its credential. */
+  static readonly connected = new Map<string, NodeSource>();
+  private aiEvents = new Map<string, Set<(frame: Record<string, unknown>) => void>>();
+  private watchAi = () => {};
+  get aiClient() { return nodeAiClient(this.rpc, (event, handler) => {
+    const listeners = this.aiEvents.get(event) ?? new Set();
+    this.aiEvents.set(event, listeners);
+    listeners.add(handler);
+    this.watchAi();
+    return () => { listeners.delete(handler); if (!listeners.size) this.aiEvents.delete(event); this.watchAi(); };
+  }); }
+
   private constructor(readonly rpc: Rpc, readonly caller: Caller, private changed: () => void, private opt: NodeOptions) {
+    NodeSource.connected.set(new URL(rpc.url).host + '/node', this);
     for (const [name, meta] of Object.entries(NOUNS)) this.nouns.set(name, { name, meta, busy: false, again: false, at: 0 });
     this.own = { rpc, kept: new Map(), load: opt.load, chooser: opt.chooser, again: (name) => { const noun = this.nouns.get(name); if (noun?.rows) this.load(noun); } };
     let told = '';
     opt.chooser?.changed(() => { const now = JSON.stringify([opt.chooser!.now(), opt.chooser!.was()?.did]); if (now !== told && !this.over) (told = now), this.own.again('LocalAi'); });
     const live = [...new Set([...Object.values(NOUNS).flatMap((m) => m.live ?? []), ...EVENTS])].filter((e) => e in MAP.events);
     rpc.on((type, frame) => {
+      for (const listener of this.aiEvents.get(type) ?? []) listener(frame);
       if (type === SPEECH.text) return void (frame.text && this.streams.get(String(frame.streamId))?.(String(frame.text)));
       if (type === FIND.mine || type === FIND.theirs) {
         const theirs = type === FIND.theirs;
@@ -147,7 +162,8 @@ export class NodeSource implements PageSource {
       if (about) this.own.again(about);
       for (const noun of this.nouns.values()) if (noun.meta.live?.includes(type) && noun.name !== about && noun.rows) this.load(noun);
     });
-    const watch = () => caller.role !== 'anonymous' && void rpc.call('events.watch', Object.fromEntries([...live, AIR.heard, SPEECH.text, FIND.mine, FIND.theirs].map((e) => [e, null]))).catch(() => {});
+    const watch = () => caller.role !== 'anonymous' && void rpc.call('events.watch', Object.fromEntries([...live, AIR.heard, SPEECH.text, FIND.mine, FIND.theirs, ...this.aiEvents.keys()].map((e) => [e, null]))).catch(() => {});
+    this.watchAi = watch;
     watch();
     rpc.onBack(() => {
       watch();
@@ -274,6 +290,9 @@ export class NodeSource implements PageSource {
   };
   private allows = (method: string, uuid?: string): boolean => Boolean(MAP.methods[method]) && may(method, MAP.methods[method], this.caller, uuid).open;
   close(): void {
+    const source = new URL(this.rpc.url).host + '/node';
+    if (NodeSource.connected.get(source) === this) NodeSource.connected.delete(source);
+    this.aiEvents.clear();
     this.over = true;
     clearTimeout(this.timer);
     this.rpc.close();

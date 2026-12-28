@@ -86,5 +86,5 @@ export default defineConfig({
   },
   server: { host: '127.0.0.1', port: Number(process.env.PORT ?? 4177), strictPort: true, fs: { allow: ['..'] } },
   preview: { host: '127.0.0.1', port: Number(process.env.PORT ?? 4177), strictPort: true, headers: { 'Content-Security-Policy': `${policy}; frame-ancestors 'none'` } },
-  build: { rolldownOptions: { input: { main: path.resolve(import.meta.dirname, 'index.html'), ai: path.resolve(import.meta.dirname, 'ai-setup.html') } }, target: 'esnext', chunkSizeWarningLimit: 5000 },
+  build: { rolldownOptions: { input: { main: path.resolve(import.meta.dirname, 'index.html') } }, target: 'esnext', chunkSizeWarningLimit: 5000 },
 });

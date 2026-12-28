@@ -25,6 +25,6 @@ export function mountWeReference(element, client, options) {
     });
     const stores = buildTemplateBag({ modelAdminStore: store, templateStore: { brand: () => ({ name: 'WE' }) } }, { grants: CHROME_TIER, gesture: 'report' });
     const node = { type: 'Column', props: { gap: '600' }, children: [modelAdminError, aiSection] };
-    return <RenderSchema node={node} stores={stores} registry={{ ...components, WhileDrawn }} />;
+    return <RenderSchema node={node} stores={stores} registry={{ Column: components.Column, Row: components.Row, Combobox: components.Combobox, Card: components.Card, WhileDrawn }} />;
   }, element);
 }

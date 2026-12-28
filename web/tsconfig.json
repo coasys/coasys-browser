@@ -1,8 +1,47 @@
 {
   "compilerOptions": {
-    "target": "ESNext", "module": "ESNext", "moduleResolution": "bundler",
-    "jsx": "preserve", "jsxImportSource": "solid-js", "strict": true, "noEmit": true,
-    "skipLibCheck": true, "lib": ["ESNext", "DOM", "DOM.Iterable"], "types": ["vite/client"], "paths": { "solid-js": ["./node_modules/solid-js"], "solid-js/*": ["./node_modules/solid-js/*"] }
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "preserve",
+    "jsxImportSource": "solid-js",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "lib": [
+      "ESNext",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "vite/client"
+    ],
+    "paths": {
+      "solid-js": [
+        "./node_modules/solid-js"
+      ],
+      "solid-js/*": [
+        "./node_modules/solid-js/*"
+      ],
+      "@we-ai/renderer": [
+        "../.we/packages/schema-system/frameworks/solid/dist/index.d.ts"
+      ],
+      "@we-ai/reactivity": [
+        "../.we/packages/reactivity-system/frameworks/solid/dist/index.d.ts"
+      ],
+      "@we-ai/backend": [
+        "../.we/packages/backend-system/ad4m/src/modelAdminAdapter.ts"
+      ],
+      "@we-ai/schema": [
+        "../.we/packages/templates/shell/src/AiSettings.schema.ts"
+      ],
+      "@we-ai/WhileDrawn": [
+        "../.we/packages/app-shell/src/frameworks/solid/components/WhileDrawn.tsx"
+      ]
+    },
+    "allowImportingTsExtensions": true
   },
-  "include": ["src"]
+  "include": [
+    "src"
+  ]
 }

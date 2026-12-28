@@ -9,9 +9,9 @@ const { chromium } = require('../web/node_modules/playwright');
     await page.waitForTimeout(1500);
     await page.screenshot({ path: 'docs/screenshots/ai-setup/before.png' });
     for (const reference of [false, true]) {
-      await page.goto('http://127.0.0.1:4188/ai-setup.html');
+      await page.goto('http://127.0.0.1:4188/test/ai-setup.html');
       await page.evaluate(async (reference) => {
-        const { connectAi } = await import('/src/ai/page.ts');
+        const { connectAi } = await import('/test/ai-page.ts');
         const mount = reference
           ? (await import('/test/ai-reference.jsx')).mountWeReference.bind(null, document.querySelector('#ai'))
           : connectAi;

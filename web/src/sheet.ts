@@ -909,71 +909,26 @@ export class Sheet {
   /** AI & connections: the models this node's apps use, where they run, and the apps that act as you. */
   private ai(): Node[] {
     const out: Node[] = [];
-    const models = this.noun('Model');
-    const modelRecords = models ? this.records(models.source, 'Model') : [];
-    const standard = this.panelOf('Standard');
-    const current = standard?.fields.find((f) => f.name === 'llm')?.value;
-    const llms = modelRecords.filter((r) => /llm|language/i.test(String(part(r, 'modelType')?.[1] ?? part(r, 'kind')?.[1] ?? '')));
-    const chat = llms.length ? llms : modelRecords;
-    // The model every app gets unless it asks for another, chosen from the list.
-    const newModel = models && this.deedsOf(models.source, 'Model').find((d) => d.makes || /add|new|creat/i.test(d.title));
-    const children: Node[] = [];
-    if (modelRecords.length) {
-      children.push(
-        this.srow('Default for writing and search', {
-          divided: false,
-          sub: 'The chat model an app gets when it asks for one.',
-          end: [
-            this.selectEl(
-              chat.map((r) => ({ value: String(r[1]), label: titleOf(r) })),
-              String(chat.find((r) => titleOf(r) === current || String(r[1]) === current)?.[1] ?? ''),
-              (v) => {
-                const deed = this.world.deeds(`${models!.source}|${coded(v)}`).find((d) => /standard|default/i.test(d.title));
-                if (deed) this.send(deed, {});
-              },
-              'Default model',
-            ),
-          ],
-        }),
-      );
-      for (const r of modelRecords) children.push(this.modelRow(models!.source, r, String(r[1]) === current || titleOf(r) === current));
-    } else children.push(el('p', 'for', 'No models are set up, so apps that ask for one have nothing to use. Set up where models run below, then add one.'));
-    out.push(
-      this.card({
-        name: 'Model',
-        title: 'Models',
-        sub: 'The models your apps use, and the server each runs on. Change the default and every app that asks follows.',
-        action: newModel ? this.askBtn('Add a model', newModel, { icon: 'plus' }) : undefined,
-        children,
-      }),
-    );
-    // Where models run: this computer's own server, or others by their address or key.
-    const where: Node[] = [];
-    for (const name of ['LocalAi', 'Endpoint']) {
-      const nn = this.noun(name);
-      if (!nn) continue;
-      where.push(el('h4', 'subhead', nn.inside.label));
-      if (nn.inside.one) {
-        const id = this.idOf(nn.source, name);
-        where.push(...this.fields(id), ...this.deedButtons(id));
-      } else {
-        const rs = this.records(nn.source, name);
-        if (rs.length) for (const r of rs) where.push(this.recordRow(nn.source, r));
-        else where.push(el('p', 'for', 'There is none.'));
-      }
-      const make = this.deedsOf(nn.source, name).find((d) => d.makes || /add|new|creat/i.test(d.title));
-      if (make) where.push(this.askBtn(`New ${nn.inside.label.toLowerCase()}`, make, { icon: 'plus' }));
-    }
-    out.push(
-      this.card({
-        name: 'LocalAi',
-        title: 'Where models run',
-        sub: 'A server on this computer keeps your words here. A server elsewhere, or a service with your own key, is the fallback when a model cannot run here.',
-        children: where.length ? where : [el('p', 'for', 'Setting up your own server lands here.')],
-      }),
-    );
-    // The prompts apps have registered against the models.
-    if (this.noun('Task')) out.push(this.nounCard('Task', { title: 'Prompts apps use', sub: 'What each app asks the model to do.' }));
+    const host = el('div', 'we-ai-setup');
+    out.push(host);
+    let disposed = false;
+    let unmount: (() => void) | undefined;
+    // The existing view lifecycle disposes on navigation, redraw and sheet close, including late imports.
+    this.view = { key: 'ai', el: host, it: { look() {}, dispose() { disposed = true; unmount?.(); } } };
+    void Promise.all([import('./ai/mount'), import('./node/source')]).then(([{ mountAiSetup }, { NodeSource }]) => {
+      if (disposed) return;
+      const node = this.sources.map(source => NodeSource.connected.get(source)).find(Boolean);
+      if (!node) { host.textContent = 'Connect to your node to set up AI.'; return; }
+      const { caller } = node;
+      const operator = caller.role === 'operator';
+      unmount = mountAiSetup(host, node.aiClient, {
+        serverUrl: node.rpc.url,
+        administersNode: operator || caller.role === 'app',
+        // Loopback access alone is not the operator credential needed for local AI writes.
+        operator: operator && caller.operatorSource === 'credential',
+        capabilities: operator ? null : (caller.holds ?? []).map(held => ({ with: { domain: held.domain, pointers: held.pointers }, can: held.can })),
+      });
+    }).catch(error => { if (!disposed) host.textContent = error instanceof Error ? error.message : String(error); });
     // Apps and agents that do things in your name.
     const apps = this.noun('App');
     if (apps) {

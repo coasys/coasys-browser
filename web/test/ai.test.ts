@@ -41,3 +41,32 @@ test('WE adapter forwards model CRUD, defaults, and endpoint CRUD to the SDK', a
   assert.ok(calls.some(([n, args]) => n === 'setDefaultModel' && args[0] === 'LLM' && args[1] === 'm'));
   assert.equal(createAd4mModelAdmin({ ai }, { administersNode: false, operator: false }).add, undefined);
 });
+
+test('SDK AI client borrows node RPC, forwards events and converts errors', async () => {
+  const { nodeAiClient } = await import('../src/ai/client');
+  const sent: { method: string; params: Record<string, unknown> }[] = [];
+  let listener: ((frame: Record<string, unknown>) => void) | undefined;
+  let removed = false;
+  const line = {
+    url: 'http://127.0.0.1:12000',
+    begin(method: string, params: Record<string, unknown>) {
+      sent.push({ method, params });
+      return { id: 'test', answer: method === 'ai.tasks' ? Promise.reject({ code: 403, message: 'Refused' }) : Promise.resolve([]) };
+    },
+  };
+  // Only begin/url are used by this adapter; no connection constructor is called.
+  const client = nodeAiClient(line as unknown as import('../src/node/rpc').Rpc, (event, fn) => {
+    assert.equal(event, 'ai-local-progress');
+    listener = fn;
+    return () => { removed = true; };
+  });
+  assert.deepEqual(await client.ai.getModels(), []);
+  assert.deepEqual(sent[0], { method: 'ai.models', params: {} });
+  await assert.rejects(client.ai.tasks(), /Refused/);
+  let progress = '';
+  const off = client.on('ai-local-progress', event => { progress = event.phase; });
+  listener?.({ phase: 'test' });
+  assert.equal(progress, 'test');
+  off();
+  assert.equal(removed, true);
+});

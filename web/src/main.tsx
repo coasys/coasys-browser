@@ -30,6 +30,8 @@ import './home.css';
 import { Listing, turn } from './listing';
 import { Strip } from './sift';
 import './list.css';
+import './map.css';
+import { MapView } from './mapview';
 import { allowed, arranging, el, Panel } from './panel';
 import { tintOf } from './look';
 import { hueOf, plainly } from './names';
@@ -237,7 +239,7 @@ world.connections.refused = (text) => say(text);
 let resting = 0;
 /** The button that connects a thing with another one, where that can be. */
 function connecting(id: string): HTMLElement | undefined {
-  if (!ties.can || !plane.where(id) || world.label(id).form !== 'card') return undefined;
+  if (!ties.can || world.map(plane.current) || !plane.where(id) || world.label(id).form !== 'card') return undefined;
   const b = el('button', '', 'Connect');
   b.type = 'button';
   b.dataset.connect = 'yes';
@@ -344,7 +346,7 @@ const showThing = async (id: string): Promise<void> => {
   }
   if (!plane.where(id)) return say('It is not among those that have room here.');
   hands.choosing(id);
-  plane.reveal(id, over());
+  if (map.on) map.show(id); else plane.reveal(id, over());
 };
 /** What lies over the edges of the canvas now. */
 const over = () => ({ right: phone() ? 0 : wide() });
@@ -363,6 +365,7 @@ hands.told = (id) => !phone() && shown === world && world.modeOf(plane.current) 
 hands.onPick = (id) => {
   beside();
   tell();
+  map.soon();
   if (!id) plane.unveil();
 };
 for (const kind of ['keydown', 'pointerdown']) addEventListener(kind, (e) => { if (!(e instanceof KeyboardEvent && e.key === 'Escape')) hands.since(); }, true);
@@ -582,6 +585,8 @@ const greet = (): void => {
 };
 // A letter alone is no name: a finger has nothing to rest with, so a press says it.
 stage.addEventListener('click', (e) => { const d = e.target instanceof Element && e.target.closest<HTMLElement>('.faces .dot'); if (d && d.title) say(d.title); });
+const map = new MapView(stage, plane, world, (id) => hands.choosing(id));
+plane.drawnAt = (e) => { const on = e.target instanceof Element ? e.target.closest<HTMLElement>('.map-near button') : null; if (on) return on.dataset.id; const r = stage.getBoundingClientRect(); return e.target instanceof Element && e.target.closest('.over, .landed') ? undefined : map.idAt(e.clientX - r.left, e.clientY - r.top); };
 world.press = (path) => { plane.chosen = path[path.length - 1]; world.touch(plane.chosen); return hands.press(path); };
 world.onGone = (id) => void (plane.current === id && plane.out());
 world.onRefused = (id, values, params) => hands.keep(id, values, params);
@@ -788,4 +793,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, outline, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });
+if (CHECKS) Object.assign(window, { browser: { look, map, outline, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, side, tray, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions } });

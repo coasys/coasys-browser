@@ -90,6 +90,10 @@ export interface World {
   under?(id: string): Set<string>;
   /** Lines that have a way of their own, by the child they go to, corner by corner. */
   ways?(id: string): Map<string, [number, number, number?][]> | undefined;
+  /** Of a level that is drawn as a map: where a child is that has no frame there, which one fills the window, and what the map takes. */
+  spot?(id: string, child: string): Link | undefined;
+  crosses?(id: string, x: number, y: number, span: number): string | undefined;
+  extent?(id: string): { w: number; h: number; near: number } | undefined;
   /** What hangs on a child stands at its right, and not below it. */
   rightward?(id: string): boolean;
   /** The next of what hangs on a child, where not all of it is there. */
@@ -341,7 +345,7 @@ export class Plane {
   }
   /** Where a child of the level one is in stands in it. */
   where(id: string): Link | undefined {
-    return this.world.links(this.current).find((l) => l.child === id);
+    return this.world.links(this.current).find((l) => l.child === id) ?? this.world.spot?.(this.current, id);
   }
   /** A point of the screen, on the level one is in: from its centre, in its diameters. Undefined beside it. */
   spot(x: number, y: number): [number, number] | undefined {
@@ -448,6 +452,8 @@ export class Plane {
     const boxes = this.world.links(id).map((l) => [l.x - l.d / 2, l.y - (l.d * (l.r ?? 1)) / 2, l.x + l.d / 2, l.y + (l.d * (l.r ?? 1)) / 2].map((v) => v * d));
     const paper = this.world.paper?.(id);
     if (paper) boxes.push([paper.x - paper.w / 2, paper.y - paper.h / 2, paper.x + paper.w / 2, paper.y + paper.h / 2 + 50 / d].map((v) => v * d));
+    const map = this.world.extent?.(id);
+    if (map) boxes.push([-map.w / 2, -map.h / 2, map.w / 2, map.h / 2].map((v) => v * d));
     // The card of a thing one is in stands in the middle, and is as wide as it is made.
     if (!boxes.length) return { x: (this.vw + left - side) / 2, y: under + (this.vh - under) / 2, k: 1 };
     const all = [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...boxes.map((b) => b[i])));
@@ -509,7 +515,7 @@ export class Plane {
     const key = `${parent}>${child}`;
     const now = this.world.links(parent).find((l) => l.child === child);
     if (now) this.known.set(key, now);
-    return now ?? this.known.get(key) ?? { child, x: 0, y: 0, d: 0.3 };
+    return now ?? this.world.spot?.(parent, child) ?? this.known.get(key) ?? { child, x: 0, y: 0, d: 0.3 };
   }
   private known = new Map<string, Link>();
 
@@ -1349,7 +1355,17 @@ export class Plane {
   settle(): void {
     if (this.sides() !== this.aside) {
       const was = { ...this.cam };
+      const away = this.away;
       this.measure();
+      // On a map somebody is somewhere: a panel that opens does not take them back to where they began.
+      if (away === 'moved' && this.world.extent?.(this.current)) {
+        this.cam = was;
+        this.away = away;
+        this.write();
+        this.plan();
+        if (this.chosen) this.reveal(this.chosen);
+        return;
+      }
       const now = { ...this.cam };
       this.cam = was;
       return this.fly(now, this.current, this.current, undefined, ASIDE_MS);
@@ -1393,7 +1409,7 @@ export class Plane {
   // ---- moving ----
 
   enter(id: string): Promise<void> {
-    if (!this.world.links(this.current).some((l) => l.child === id)) return Promise.resolve();
+    if (!this.where(id)) return Promise.resolve();
     return this.go([...this.path, id]);
   }
   out(): Promise<void> {
@@ -1568,9 +1584,30 @@ export class Plane {
     const py = y - this.nav - (this.vh - this.nav) / 2;
     const k0 = this.cam.k;
     const rest = this.fit(this.path).k;
-    const k = Math.max(this.path.length > 1 ? rest * 0.04 : rest * 0.5, Math.min(rest * 14, k0 * dk));
+    const k = Math.max(this.path.length > 1 ? rest * 0.04 : rest * 0.5, Math.min(rest * this.most(), k0 * dk));
     this.cam = { x: this.cam.x + px / k0 - px / k, y: this.cam.y + py / k0 - py / k, k };
   }
+
+  /** So near one may go: on a map until a single point of it fills the window. */
+  private most = (): number => Math.max(14, this.world.extent?.(this.current)?.near ?? 0);
+  /** So many times nearer to the middle of the window. */
+  zoomBy(by: number): void {
+    const rest = this.fit(this.path).k;
+    this.away = 'moved';
+    this.fly({ ...this.cam, k: Math.max(rest * 0.8, Math.min(rest * this.most(), this.cam.k * by)) }, this.current, this.current, undefined, ASIDE_MS);
+  }
+  /** The camera goes to a place of the level, so many times nearer than at rest. */
+  toward(x: number, y: number, by: number): void {
+    if (this.moving) return;
+    const at = this.stage(this.current);
+    this.away = 'moved';
+    // The middle of the free part, and not of the window.
+    const [fx, fy] = [(this.vw + this.left() - this.side()) / 2, this.nav + this.top() + (this.vh - this.nav - this.top()) / 2];
+    const k = at.k * by;
+    this.fly({ x: x * this.d + (this.vw / 2 - fx) / k, y: y * this.d + (this.nav + (this.vh - this.nav) / 2 - fy) / k, k }, this.current, this.current);
+  }
+  /** What the host draws itself and is a thing of the level: by where it was pressed. */
+  drawnAt?: (e: MouseEvent) => string | undefined;
 
   /** The wheel stopped: enter what fills the screen, leave what has become small, or stay. */
   private wheelEnd = (): void => {
@@ -1583,8 +1620,9 @@ export class Plane {
       void this.go(path);
       return;
     }
-    let path = this.path;
-    for (;;) {
+    const crossed = this.world.crosses?.(this.current, this.cam.x / this.d, this.cam.y / this.d, this.d * this.cam.k);
+    let path = crossed ? [...this.path, crossed] : this.path;
+    for (; !crossed; ) {
       const next = this.world.links(path[path.length - 1]).find((l) => {
         const at = this.place([...path, l.child]);
         const r = (this.d / 2) * at.s * this.cam.k;
@@ -1614,6 +1652,8 @@ export class Plane {
 
   private onPress = (e: MouseEvent): void => {
     if (this.moving || this.panned || this.inHands(e)) return;
+    const drawn = this.drawnAt?.(e);
+    if (drawn) return void this.world.press?.([...this.path, drawn]);
     const f = this.frameAt(e);
     const key = this.path.join('/');
     if (!f || !(f.path.join('/') === key || (f.path.length === this.path.length + 1 && f.path.join('/').startsWith(`${key}/`)))) return;
@@ -1627,6 +1667,8 @@ export class Plane {
 
   private onDouble = (e: MouseEvent): void => {
     if (this.moving || this.inHands(e)) return;
+    const drawn = this.drawnAt?.(e);
+    if (drawn) return e.preventDefault(), e.stopPropagation(), void this.enter(drawn);
     const f = this.frameAt(e);
     const key = this.path.join('/');
     // The first of the two presses opened it for writing.

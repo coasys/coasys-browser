@@ -6,6 +6,7 @@
 import { SHOWN } from './arrange';
 import { EXAMPLES, type Levels, split } from './levels';
 import { tintOf } from './look';
+import { BANDS } from './map';
 import { el } from './panel';
 import type { Plane } from './plane';
 import { type Look, LOOKS } from './theme';
@@ -19,6 +20,7 @@ export const ICONS = {
   grow: svg('<circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="1.800"/><circle cx="19" cy="6" r="1.800"/><circle cx="5" cy="18" r="1.800"/><circle cx="19" cy="18" r="1.800"/><path d="M6.500 7.200 9.700 10M17.500 7.200 14.300 10M6.500 16.800 9.700 14M17.500 16.800 14.300 14"/>'),
   tree: svg('<rect x="3" y="9.500" width="5" height="5" rx="1"/><rect x="15" y="4" width="5" height="5" rx="1"/><rect x="15" y="15" width="5" height="5" rx="1"/><path d="M8 12h4M15 6.500h-3v11h3"/>'),
   free: svg('<path d="M3 16c3-9 6 3 9-4s5-6 9-5"/>'),
+  map: svg('<circle cx="12" cy="12" r="3.4"/><circle cx="12" cy="12" r="8.600" stroke-dasharray="2.600 3.400"/><circle cx="5" cy="7" r="1.500"/><circle cx="19.500" cy="9" r="1.500"/><circle cx="10" cy="20.300" r="1.500"/>'),
   tidy: svg('<path d="M4 6h16M7 12h10M10 18h4"/>'),
 };
 
@@ -90,20 +92,32 @@ export class Rail {
     if (this.done && this.done.id !== id) this.done = undefined;
     // Only where some things belong to others there are ways to lay them out.
     this.el.hidden = !it || it.things < 2 || !it.ties;
-    const now = JSON.stringify(it && [id, it.mode, it.only, it.size]);
+    const map = it?.mode === 'map' ? this.world.map(id) : undefined;
+    const sum = map && BANDS.map((_, b) => map.tops.reduce((n, i) => n + map.sums[i * 5 + b]!, 0));
+    const now = JSON.stringify(it && [id, it.mode, it.only, it.size, it.map, sum]);
     if (now !== this.shown) {
       this.shown = now;
       this.el.replaceChildren();
       if (it) {
         this.el.append(el('h4', '', 'Arrange'));
         for (const m of SHOWN) {
-          const b = press({ grow: 'Grow', tree: 'Tree', free: 'Free' }[m], () => this.plane.ease(() => this.world.setArrange(id, { MODE: m })), it.mode === m ? 'on' : '', ICONS[m]);
+          // A map is of things that belong to each other by one field.
+          if (m === 'map' && !it.map) continue;
+          const b = press({ grow: 'Grow', tree: 'Tree', free: 'Free', map: 'Map' }[m], () => this.plane.ease(() => this.world.setArrange(id, { MODE: m })), it.mode === m ? 'on' : '', ICONS[m]);
           b.dataset.mode = m;
           b.setAttribute('aria-pressed', String(it.mode === m));
           this.el.append(b);
         }
         const say = (what: string, value: string) => { const e = el('span', 'v', what); e.append(el('b', '', value)); return e; };
-        this.el.append(el('hr'), ...(it.size ? [say('Size', it.size === 'count' ? 'by what is inside' : `by ${it.size}`)] : []), say('For', it.only ? 'only me' : 'everybody'), el('hr'));
+        this.el.append(el('hr'), ...(it.size && !map ? [say('Size', it.size === 'count' ? 'by what is inside' : `by ${it.size}`)] : []), say('For', it.only ? 'only me' : 'everybody'), el('hr'));
+        if (map) {
+          // What a colour means is the same for every kind: how far along its flow a thing is.
+          const key = el('div', 'map-key');
+          BANDS.forEach((word, b) => { if (!sum![b]) return; const dot = el('i'); dot.style.background = `var(--map-${['done', 'nearly', 'way', 'not'][b]})`; key.append(dot, el('span', '', word), el('b', '', sum![b]!.toLocaleString('en-GB'))); });
+          if (map.loose) key.append(el('i'), el('span', '', 'hang on nothing here'), el('b', '', String(map.loose)));
+          this.el.append(key);
+          return void this.say(on);
+        }
         const tidy = press('Tidy up', () => this.think(), '', ICONS.tidy);
         tidy.dataset.tidy = 'yes';
         this.el.append(tidy);

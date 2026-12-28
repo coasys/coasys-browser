@@ -13,11 +13,12 @@ import { ABOUT, clip, hueOf, plainly, shown, TITLES, titleOf, waiting, whoIs, wo
 import { arrange, type Arrange, type Field, type Item, letDown, MODES, over, type Pin, pinOf, type Placed, readArrange, roomOf, SMALLEST, type Spot, spotOf, stepOf, tidied, WIDE, widthOf } from './arrange';
 import { forest } from './forest';
 import { iconName, NEUTRAL } from './icon';
+import { BANDS, bandOf, chart, type Chart, type Way, wayOf } from './map';
 import { tiedTo } from './shapes';
 import { boxOf, fit, type Fitted, free as freeSpot, type Side as LandSide, settle, type Shore, shoreOf, sideOf as landSide, type Spot as LandSpot, spotAt, type Stay, step as stepSpot } from './land';
 import type { Back, Label, Link } from './plane';
 import type { Place } from './side';
-import { Board, ByTime, type Column, Fixed, Group, hangsOn, type Lens, type Section, treeRel, WHOLE } from './things';
+import { Board, ByTime, type Column, Fixed, Group, hangsOn, type Lens, type Section, type Sift, isOn, fits as fitsSift, treeRel, WHOLE } from './things';
 import { HEAD, node, page, part, textOf, type Tree } from './tree';
 
 /** `data` is the canvas, `list` the same things as rows. */
@@ -63,6 +64,11 @@ export interface Setting {
 export interface Beginning { key: string; label: string; whatFor: string; hue: number; icon: string; /** Others can be invited from the start. */ share?: boolean; name: string; make(name: string): Promise<void> }
 /** So many things at once, when nothing is said. */
 export const PAGE = 18;
+/** A thing on the map, by its number: what it is called, of which kind, and where it is in its flow. */
+export interface Spotted { id: string; name: string; tint: number; band: number; /** Its flow is on its way: which steps there are, at which it is, and of how many who have to agree how many did. */ run?: { steps: string[]; at: number; agreed: number; needs: number } }
+export interface Drawing extends Chart { things: Spotted[]; by: Int32Array; at: Map<string, number>; /** Of each: how many below it, itself too, are done, one step from it, under way, at the start, or in no flow. */ sums: Int32Array; name: string; /** Those of other kinds that hang on nothing that is here. */ loose: number }
+/** So many are read at once, and so many in all. */
+const READ = { page: 1000, most: 20000 };
 /** So many of those that hang on one thing come at once. */
 const PORTION = 12;
 /** So many are looked through to say how much there is to open. */
@@ -142,14 +148,14 @@ export class Levels {
   private stood = new Map<string, Stood>();
   private before = new Map<string, Stood>();
   /** By level: the lines between its items, how many belong to each and whether they stand beside it, who had no room, and who waits for what it belongs to. */
-  private drawn = new Map<string, { lines: [string, string][]; kids: Map<string, { n?: number; beside: boolean; more: number }>; /** Those that stand under what somebody opened. */ under?: Set<string>; /** The ways of its lines, when it stands as a tree of all of it. */ ways?: Map<string, Spot[]>; right?: boolean; tops?: number; at?: Map<string, Spot>; why: Map<string, string>; folded: number; waits: number; items: Item[]; pins: Map<string, Pin>; all: number }>();
+  private drawn = new Map<string, { lines: [string, string][]; kids: Map<string, { n?: number; beside: boolean; more: number }>; /** Those that stand under what somebody opened. */ under?: Set<string>; /** The ways of its lines, when it stands as a tree of all of it. */ map?: Drawing; ways?: Map<string, Spot[]>; right?: boolean; tops?: number; at?: Map<string, Spot>; why: Map<string, string>; folded: number; waits: number; items: Item[]; pins: Map<string, Pin>; all: number }>();
   /** Things that came since I was here, that I have not touched; those there were too many of to show; and who moved what. */
   private fresh = new Set<string>();
   private away = new Map<string, Set<string>>();
   private moved = new Map<string, { who: string; until: number }>();
   /** Somebody else moved something, or something came: the change is one movement. */
   gliding = false;
-  private field: Field = WIDE;
+  field: Field = WIDE;
   private path: string[] = [];
   /** Whether there is a call at a level now, for its look. */
   live?: (id: string) => boolean;
@@ -724,7 +730,7 @@ export class Levels {
     const { source, address } = split(id);
     const t = this.tree(id);
     // Of a tree everything is there: one opens it.
-    if (t?.[0] !== 'GROUP' || this.mine(source, address).offered || this.isForest(source, address, t)) return undefined;
+    if (t?.[0] !== 'GROUP' || this.mine(source, address).offered || this.isForest(source, address, t) || this.isMap(source, address, t)) return undefined;
     const of = Number(part(t, 'COUNT')?.[1] ?? 0);
     const shown = this.links(id).filter((l) => !split(l.child).from).length;
     return of > shown + 5 ? { shown, of } : undefined;
@@ -893,6 +899,12 @@ export class Levels {
     if (!t || field || split(id).make || split(id).word !== undefined) return [];
     const ids: string[] = [];
     const to = (address: string) => `${source}|${coded(address)}`;
+    if (t[0] === 'GROUP' && !from && this.isMap(source, address, t)) {
+      // Seen from outside it is a tree: a map has nothing to draw before one is there.
+      if (!this.path.includes(id) && this.ahead !== id) return this.grove(id, source, address, t, from);
+      this.drawn.set(id, { lines: [], kids: new Map(), why: new Map(), folded: 0, waits: 0, items: [], pins: new Map(), all: 0, ways: new Map(), map: this.mapped(source, address) });
+      return [];
+    }
     if (t[0] === 'GROUP' && this.isForest(source, address, t)) return this.grove(id, source, address, t, from);
     if (t[0] === 'GROUP') {
       // Where there is a tray, that is where new things come from.
@@ -982,21 +994,123 @@ export class Levels {
     const said = this.arrangeOf(source, address);
     if (said.mode !== 'tree' || said.room !== undefined) return false;
     const kind = this.about(source, address)?.each;
-    const own = kind && treeRel(kind);
-    // One that names all of its own, instead of being named by them: then nobody can be asked for those at the top.
-    if (!own || kind.fields.find((f) => f.name === own.field)?.many) return false;
+    if (!kind || !this.hangsTogether(source, address, t)) return false;
     const all = [...new Set([address, ...this.hangsOn(source, kind).map((r) => r.kind)])].reduce((n, k) => n + this.countOf(source, k), 0);
     const mine = this.mine(source, address);
     const is = all > roomOf(this.field) * (mine.forest ? 0.6 : 1);
     if (is !== Boolean(mine.forest)) this.keep(source, address, (m) => { m.forest = is; });
     return is;
   }
+  /** Things of one kind that name what they belong to: then all of them can be asked for by that, and there is a tree of them. */
+  private hangsTogether(source: string, address: string, t: Tree): boolean {
+    if (!address || address !== textOf(t, 'OF')) return false;
+    const kind = this.about(source, address)?.each;
+    const own = kind && treeRel(kind);
+    // One that names all of its own, instead of being named by them: then nobody can be asked for those at the top.
+    return Boolean(own && !kind.fields.find((f) => f.name === own.field)?.many);
+  }
+  private isMap = (source: string, address: string, t: Tree): boolean => this.arrangeOf(source, address).mode === 'map' && !part(t, 'PENDING') && this.hangsTogether(source, address, t);
+  /** Of a level that is shown as a map: all of it. */
+  map(level: string): Drawing | undefined {
+    if (level === this.root || level === EXAMPLES || this.asleep(split(level).source) || split(level).from) return undefined;
+    this.links(level);
+    return this.drawn.get(level)?.map;
+  }
+  /** Everything there is of the kind and of what hangs on it, asked for in pages, with its place. */
+  private mapped(source: string, address: string): Drawing | undefined {
+    const kind = this.about(source, address)!.each!;
+    const rels = this.hangsOn(source, kind);
+    const rows: { t: Tree; kind: string; at: string; up?: string }[] = [];
+    for (const k of new Set([address, ...rels.map((r) => r.kind)])) {
+      const fields = rels.filter((r) => r.kind === k).map((r) => r.field);
+      for (let from = 0; from < READ.most; from += READ.page) {
+        const g = this.port.open(source, k, page(from, READ.page));
+        if (!g || part(g, 'PENDING')) return undefined;
+        const got = g[3].filter((r) => r[0] === 'RECORD');
+        for (const t of got) rows.push({ t, kind: k, at: textOf(t, 'AT') ?? '', up: fields.map((f) => textOf(t, f)).find(Boolean) });
+        if (!got.length || from + got.length >= Number(part(g, 'COUNT')?.[1] ?? 0)) break;
+      }
+    }
+    rows.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : String(a.t[1]) < String(b.t[1]) ? -1 : 1));
+    const all = new Map(rows.map((r) => [String(r.t[1]), r]));
+    // What goes round in a circle begins somewhere: at the first of them.
+    const ends = new Map<string, boolean>();
+    const hangs = (a: string): boolean => {
+      const way: string[] = [];
+      let end = false;
+      for (let x: string | undefined = a; x !== undefined; x = all.get(x)?.up) {
+        if (ends.has(x)) { end = ends.get(x)!; break; }
+        if (way.includes(x)) { all.get(x)!.up = undefined; end = all.get(x)!.kind === address; break; }
+        way.push(x);
+        const it = all.get(x);
+        if (!it) { end = false; break; }
+        if (!it.up || !all.has(it.up)) { it.up = undefined; end = it.kind === address; break; }
+      }
+      for (const w of way) ends.set(w, end);
+      return end;
+    };
+    const here = rows.filter((r) => hangs(String(r.t[1])));
+    const at = new Map(here.map((r, i) => [String(r.t[1]), i]));
+    const by = Int32Array.from(here, (r) => (r.up === undefined ? -1 : at.get(r.up)!));
+    const lay = chart(by, this.field);
+    const kinds = new Map<string, { tint: number; way?: Way; flow?: { steps: { from: string; to: string; needs: number }[] } }>();
+    const kindOf = (k: string) => {
+      let it = kinds.get(k);
+      if (!it) { const d = this.about(source, k)?.each; const flow = d?.flows[0]; kinds.set(k, (it = { tint: d?.colour ?? hueOf(k), ...(flow ? { flow, way: wayOf(flow) } : {}) })); }
+      return it;
+    };
+    const sums = new Int32Array(here.length * (BANDS.length + 1));
+    const things = here.map((r, i): Spotted => {
+      const k = kindOf(r.kind);
+      const run = part(r.t, 'RUN');
+      const state = run && textOf(run, 'STATE');
+      const band = state && k.way ? bandOf(k.way, state) : BANDS.length;
+      sums[i * 5 + band]!++;
+      const next = state !== undefined && k.way ? k.flow!.steps.find((s) => s.from === state && k.way!.left.get(s.to) === (k.way!.left.get(state) ?? 0) - 1) : undefined;
+      const agreed = run && next ? run[3].filter((v) => v[0] === 'VOTE' && textOf(v, 'TO') === next.to).length : 0;
+      const step = k.way && state !== undefined ? k.way.steps.length - 1 - (k.way.left.get(state) ?? 0) : 0;
+      const on = band === 1 || band === 2 || agreed > 0;
+      return { id: `${source}|${coded(String(r.t[1]))}`, name: plainly(titleOf(r.t)), tint: k.tint, band, ...(on && k.way && k.way.steps.length > 1 ? { run: { steps: k.way.steps, at: Math.max(0, step), agreed, needs: next?.needs ?? 1 } } : {}) };
+    });
+    for (let q = lay.order.length - 1; q >= 0; q--) { const i = lay.order[q]!; if (by[i]! >= 0) for (let b = 0; b < 5; b++) sums[by[i]! * 5 + b]! += sums[i * 5 + b]!; }
+    return { ...lay, things, by, sums, at: new Map(things.map((x, i) => [x.id, i])), name: this.about(source, address)?.label ?? words(address), loose: rows.length - here.length };
+  }
+  /** Where a thing stands on a level that is a map, and how big the level inside it is there: so that its body fills the window when one is in. */
+  spot(level: string, id: string): Link | undefined {
+    const m = this.map(level);
+    const i = m?.at.get(id);
+    return m && i !== undefined ? { child: id, x: m.x[i]!, y: m.y[i]!, d: (2 * this.bodyOf(m, i)) / this.field.h, r: 1 } : undefined;
+  }
+  /** A point is a card before one goes in: that is wider than the point. */
+  bodyOf = (m: Drawing, i: number): number => (m.below[i] ? m.r[i]! : m.unit * 3.1);
+  /** Which thing of a map fills the window, seen from there: into that one goes. `span`: how many pixels a diameter of the level is. */
+  crosses(level: string, x: number, y: number, span: number): string | undefined {
+    const m = this.map(level);
+    if (!m) return undefined;
+    const most = (this.field.h * this.field.px) / 2;
+    const i = m.things.findIndex((_, k) => { const R = this.bodyOf(m, k) * span; return R > most * 0.8 && Math.hypot(m.x[k]! - x, m.y[k]! - y) * span < R; });
+    return m.things[i]?.id;
+  }
+  /** What a map takes of a level, from its middle, and how near one may go. */
+  extent(level: string): { w: number; h: number; near: number } | undefined {
+    const m = this.map(level);
+    return m && { w: this.field.w, h: this.field.h, near: (this.field.h / 2 / (m.unit * 3.1)) * 1.3 };
+  }
+  /** Which things of a map do not fit what somebody filters by. */
+  private sifted?: { sift: Sift; map: Drawing; out: Uint8Array };
+  siftedOut(level: string): Uint8Array | undefined {
+    const m = this.map(level);
+    const sift = this.board(level).sift;
+    if (!m || !isOn(sift)) return undefined;
+    if (this.sifted?.sift !== sift || this.sifted.map !== m) this.sifted = { sift, map: m, out: Uint8Array.from(m.things, (x) => { const t = this.port.open(split(x.id).source, split(x.id).address); return t && fitsSift(t, sift) ? 0 : 1; }) };
+    return this.sifted.out;
+  }
   /** Whether a level stands like that now. */
   private stands(level: string): { source: string; address: string } | undefined {
     if (level === this.root || level === EXAMPLES || this.modeOf(level) !== 'data') return undefined;
     const { source, address } = split(level);
     const t = this.asleep(source) || !address ? null : this.tree(level);
-    return t?.[0] === 'GROUP' && this.isForest(source, address, t) ? { source, address } : undefined;
+    return t?.[0] === 'GROUP' && (this.isForest(source, address, t) || this.isMap(source, address, t)) ? { source, address } : undefined;
   }
   /** What hangs on one thing: how many, and the first of them. Those of its own kind come first. */
   private hung(source: string, address: string, most: number): { n: number; list: string[]; pending: boolean } {
@@ -1915,7 +2029,7 @@ export class Levels {
     return undefined;
   }
   /** Whether where things stand here is only for me: by choice, or because the place has no way to keep it. */
-  arrangement(id: string): { mode: string; depth?: number; most?: number; size: string; follows: boolean; /** Some of its things belong to others. */ ties: boolean; only: boolean; can: boolean; undo: boolean; folded: number; pins: number; things: number } | undefined {
+  arrangement(id: string): { mode: string; depth?: number; most?: number; size: string; follows: boolean; /** Some of its things belong to others. */ ties: boolean; only: boolean; can: boolean; undo: boolean; folded: number; pins: number; things: number; /** All of it can be a map. */ map: boolean } | undefined {
     const at = this.at(id);
     if (!at?.tree || this.modeOf(id) !== 'data' || at.tree[0] === 'RECORD') return undefined;
     const { source, address } = at;
@@ -1923,7 +2037,8 @@ export class Levels {
     const can = this.actionsOf(id).some((a) => a.name === 'place');
     this.links(id);
     const d = this.drawn.get(id);
-    return { mode: said.mode === 'tree' || said.mode === 'free' ? said.mode : 'grow', depth: said.depth ?? said.follow?.[0]?.depth, most: said.room, size: said.size ?? '', follows: Boolean(said.follow?.length), ties: Boolean(d && [...d.kids.values()].length), only: !this.shares(id), can, undo: this.before.has(id), folded: d?.folded ?? 0, pins: d?.pins.size ?? 0, things: d?.items.length ?? 0 };
+    const map = this.hangsTogether(source, address, at.tree);
+    return { map, mode: said.mode === 'tree' || said.mode === 'free' || (map && said.mode === 'map') ? said.mode : 'grow', depth: said.depth ?? said.follow?.[0]?.depth, most: said.room, size: said.size ?? '', follows: Boolean(said.follow?.length), ties: Boolean(d && (d.map || [...d.kids.values()].length)), only: !this.shares(id), can, undo: this.before.has(id), folded: d?.folded ?? 0, pins: d?.pins.size ?? 0, things: d?.map ? d.map.things.length : (d?.items.length ?? 0) };
   }
   setOnly(id: string, only: boolean): void {
     const { source, address } = split(id);

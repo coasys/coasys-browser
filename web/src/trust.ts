@@ -10,7 +10,7 @@
  */
 import { APP } from './brand';
 import { asAct, offered, type Offered, type Went } from './can';
-import { shapeIn, typeName, VIEWS } from './dna';
+import { ofBundle, treeIn, typeName, VIEWS } from './dna';
 import { clip, plainly, shown, titleOf, words } from './names';
 import { node as n, part, textOf, type Tree } from './tree';
 
@@ -92,7 +92,7 @@ export function say(action: Tree, open: Open): Said {
     const list = v[0] === 'LIST' ? v[3] : [v];
     return list.map((x) => { const r = x[2] || offer?.params.find((p) => p.name === f)?.type === 'ref' ? open(String(x[1])) : null; return r ? quoted(titleOf(r), String(x[1])) : x[1] === null || x[1] === '' ? 'nothing' : quoted(shown(['', x[1], false, []])); }).join(', ') || 'nothing';
   };
-  const kindTree = shapeIn(asAct(action));
+  const kindTree = treeIn(asAct(action));
   const given = kindTree ? [] : entries(op);
   const has = given.map(([f, v]) => `${label(f)} ${value(f, v)}`).join(', ');
   const new_ = (offer?.label ?? `new ${words(address)}`).replace(/^New /i, '').toLowerCase();
@@ -106,10 +106,21 @@ export function say(action: Tree, open: Open): Said {
       }
       case 'rules': {
         if (!kindTree) break;
+        const names = (list: Tree[]) => list.map((x) => quoted(textOf(x, 'LABEL') ?? textOf(x, 'NAME') ?? '')).join(', ');
+        if (kindTree[0] === 'BUNDLE') {
+          const [kinds, flows] = [ofBundle(kindTree, 'SHAPE'), ofBundle(kindTree, 'FLOW')];
+          const what = [kinds.length ? `${kinds.length === 1 ? 'a new kind of thing' : `${kinds.length} new kinds of things`}: ${names(kinds)}` : '', flows.length ? `how things move: ${names(flows)}` : ''].filter(Boolean).join(', and ');
+          return [`This adds to ${place}${all} ${what}. What is here stays as it is. A kind can not be taken away again.`, 'bring in a set of kinds'];
+        }
+        if (kindTree[0] === 'FLOW') {
+          const [states, steps] = ['STATE', 'TRANSITION'].map((w) => kindTree[3].filter((c) => c[0] === w));
+          const about = quoted(textOf(kindTree, 'LABEL') ?? textOf(kindTree, 'FOR') ?? '');
+          return [`This changes how a ${about} moves in ${place}${all}: ${[states.length && `it can be ${names(states)}`, steps.length && `there ${steps.length > 1 ? 'are the steps' : 'is the step'} ${names(steps)}`].filter(Boolean).join(', and ')}. States and steps can not be taken away again.`, 'change how things move'];
+        }
         const fields = kindTree[3].filter((c) => c[0] === 'PROPERTY' || c[0] === 'RELATION').map((f) => `${quoted(textOf(f, 'NAME') ?? '')} (${f[0] === 'RELATION' ? 'a link' : typeName(textOf(f, 'TYPE') ?? 'string')})`);
         const kindName = quoted(textOf(kindTree, 'LABEL') ?? textOf(kindTree, 'NAME') ?? '');
         const there = open(textOf(kindTree, 'NAME') ?? '')?.[0] === 'GROUP';
-        return [there ? `This changes what a ${kindName} is in ${place}${all}${fields.length ? `: it can have ${fields.join(', ')} too` : ''}. Fields can not be taken away again.` : `This adds a new kind of thing to ${place}${all}: ${kindName}, with ${fields.join(', ')}.`, 'change what can be here'];
+        return [there ? `This changes what a ${kindName} is in ${place}${all}${fields.length ? `: it can have ${fields.join(', ')} too. Fields can not be taken away again` : ''}.` : `This adds a new kind of thing to ${place}${all}: ${kindName}, with ${fields.join(', ')}.`, 'change what can be here'];
       }
       case 'create': return [`This adds a new ${new_} to ${place}${has ? `, with ${has}` : ''}.`, `add a ${new_}`];
       case 'add': return [`This adds a new ${new_} to ${address ? `${thing} in ` : ''}${place}${has ? `, with ${has}` : ''}.`, `add a ${new_}`];
@@ -127,7 +138,7 @@ export function say(action: Tree, open: Open): Said {
   };
   const [said, short] = text();
   // All of it, also what the sentence cuts: nobody says yes to what they were not shown.
-  const args = kindTree ? kindTree[3].filter((c) => c[0] !== 'NAME').map((c) => ({ label: c[0] === 'PROPERTY' || c[0] === 'RELATION' ? `field ${textOf(c, 'NAME') ?? ''}` : ({ LABEL: 'called', ICON: 'icon', COLOUR: 'colour', WHAT_FOR: 'what it is for' }[c[0]] ?? c[0]), value: c[1] === null ? [c[0] === 'RELATION' ? `a link to ${textOf(c, 'SHAPE') ?? '?'}` : typeName(textOf(c, 'TYPE') ?? 'string'), part(c, 'REQUIRED') && 'always needed', part(c, 'MANY') && 'any number', textOf(c, 'WHAT_FOR')].filter(Boolean).join('. ') : String(c[1]) })) : given.flatMap(([f, v]) => {
+  const args = kindTree && kindTree[0] !== 'SHAPE' ? carried(kindTree) : kindTree ? kindTree[3].filter((c) => c[0] !== 'NAME').map((c) => ({ label: c[0] === 'PROPERTY' || c[0] === 'RELATION' ? `field ${textOf(c, 'NAME') ?? ''}` : ({ LABEL: 'called', ICON: 'icon', COLOUR: 'colour', WHAT_FOR: 'what it is for' }[c[0]] ?? c[0]), value: c[1] === null ? [c[0] === 'RELATION' ? `a link to ${textOf(c, 'SHAPE') ?? '?'}` : typeName(textOf(c, 'TYPE') ?? 'string'), part(c, 'REQUIRED') && 'always needed', part(c, 'MANY') && 'any number', textOf(c, 'WHAT_FOR')].filter(Boolean).join('. ') : String(c[1]) })) : given.flatMap(([f, v]) => {
     // A page of text says nothing to anybody here: how long it is, and all of it under the raw action.
     if (address === VIEWS && f === 'body') return [{ label: label(f), value: `${String(v[1]).split('\n').length} lines, under “Show the raw action”` }];
     if (address === VIEWS && f === 'key') return [];
@@ -138,6 +149,14 @@ export function say(action: Tree, open: Open): Said {
   });
   const each = atNode ? 'it changes the node itself' : kind === 'delete' || name === 'delete' ? 'what is deleted is gone' : offer?.params.some((p) => p.secret) ? 'it takes a secret' : offer?.confirm ? 'the place wants it to be asked' : offer?.kind === 'rules' || offer?.kind === 'install' ? 'it changes what this place is made of' : !offer ? 'it is not offered' : !['create', 'add'].includes(kind) ? 'only adding something can be allowed for always' : !offer.undo ? 'what is added here can not be taken away again' : '';
   return { sentence: plain(said), parts: pieces(said), args, short: plain(short), name: `${kind === 'create' ? address : of}.${name}`, space, each };
+}
+
+/** All that a bundle or a flow brings, one line for each. */
+function carried(t: Tree): { label: string; value: string }[] {
+  const [name, why] = [(x: Tree) => textOf(x, 'LABEL') ?? textOf(x, 'NAME') ?? '', (x: Tree) => (textOf(x, 'WHAT_FOR') ? `: ${textOf(x, 'WHAT_FOR')}` : '')];
+  const way = (f: Tree) => f[3].flatMap((c) => (c[0] === 'STATE' ? [{ label: 'state', value: `${name(c)}${why(c)}` }] : c[0] === 'TRANSITION' ? [{ label: `step ${name(c)}`, value: `from ${textOf(c, 'FROM') ?? '?'} to ${textOf(c, 'TO') ?? '?'}${Number(part(c, 'NEEDS')?.[1] ?? 1) > 1 ? `, ${String(part(c, 'NEEDS')![1])} people have to say so` : ''}` }] : []));
+  if (t[0] === 'FLOW') return [...(textOf(t, 'WHAT_FOR') ? [{ label: 'what it is for', value: textOf(t, 'WHAT_FOR')! }] : []), ...way(t)];
+  return [...ofBundle(t, 'SHAPE').map((s) => ({ label: name(s), value: `${textOf(s, 'WHAT_FOR') ?? ''}${textOf(s, 'WHAT_FOR') ? '. ' : ''}With ${s[3].filter((c) => c[0] === 'PROPERTY' || c[0] === 'RELATION').map((c) => textOf(c, 'NAME')).join(', ')}` })), ...ofBundle(t, 'FLOW').flatMap((f) => [{ label: `how ${name(f)} goes`, value: textOf(f, 'WHAT_FOR') ?? name(f) }, ...way(f)])];
 }
 
 const KEEP = 'trusted-actions';

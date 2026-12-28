@@ -19,6 +19,7 @@ export const MARK_FIELD = `${NS}mark_`;
 /** We's note at the node of a shape (`packages/backend-system/ad4m/src/shapeCodec.ts`). */
 export const NOTE = 'https://we.example/ns/records#annotations';
 const XSD = 'http://www.w3.org/2001/XMLSchema#';
+const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
 
 export interface Json { node_shape_uri?: string; target_class: string; interpretation_hint?: string; properties: object[]; constructor_actions?: object[]; destructor_actions?: object[]; [more: string]: unknown }
 const plain = (path: string, name: string, type: string, hint: string, need = false) => ({ path, name, datatype: XSD + type, interpretation_hint: hint, max_count: 1, ...(need ? { min_count: 1 } : {}), writable: true, setter: [{ action: 'setSingleTarget', source: 'this', predicate: path, target: 'value' }] });
@@ -59,7 +60,12 @@ export function textOfFile(data: unknown): string {
 }
 export const fileOf = (name: string, text: string): object => ({ name: `${name.replace(/[^\w-]+/g, '-').slice(0, 40) || 'view'}.tree`, file_type: 'text/plain', data_base64: btoa(Array.from(new TextEncoder().encode(text), (b) => String.fromCharCode(b)).join('')) });
 
-/** Where the fields of a space's own kinds live. A kind that is there keeps its class, and so do its fields. */
+/** We puts its own kinds back to how it wrote them whenever somebody opens the space there: a field that was added would be gone. */
+export const WE_KIND = /^we:\/\/[^/]+$/;
+/** With this at a shape We leaves the sentences of it as the space has them (`HINTS_CUSTOMIZED_PREDICATE` in its `sdnaEntities.ts`). */
+export const TUNED = 'we://interpretation_customized';
+
+/** Where the fields of a space's own kinds live. A kind that is there keeps its class, and so do its fields. `space`: what everybody in it knows it by. */
 const classOf = (c: ShapeChange, space: string): string => c.had?.cls ?? `coasys://kind/${space}/${c.name}`;
 /** The shape for the executor: what it had, untouched, and the new fields after it. */
 export function shapeJson(c: ShapeChange, space: string, had?: Json): Json {
@@ -72,9 +78,9 @@ export function shapeJson(c: ShapeChange, space: string, had?: Json): Json {
     const datatype = XSD + ({ number: 'decimal', boolean: 'boolean', time: 'dateTime' }[f.type] ?? 'string');
     return { ...base, datatype, writable: true, ...(f.options.length ? { in: f.options.map((value) => ({ value })) } : {}), ...(f.many ? { collection: true, adder: link('addLink', path(f.name)), remover: link('removeLink', path(f.name)) } : { setter: link('setSingleTarget', path(f.name)) }) };
   });
-  if (had) return { ...had, ...(c.whatFor ? { interpretation_hint: c.whatFor } : {}), properties: [...had.properties, ...fields] };
-  const flag = { source: 'this', predicate: `${cls}.type`, target: cls };
-  return { target_class: cls, ...(c.whatFor ? { interpretation_hint: c.whatFor } : {}), properties: [{ path: `${cls}.type`, name: 'type', has_value: cls, min_count: 1, max_count: 1 }, ...fields], constructor_actions: [{ action: 'addLink', ...flag }], destructor_actions: [{ action: 'removeLink', ...flag }] };
+  if (had) return { ...had, interpretation_hint: c.whatFor || undefined, properties: [...had.properties, ...fields] };
+  const flag = { source: 'this', predicate: RDF_TYPE, target: cls };
+  return { target_class: cls, ...(c.whatFor ? { interpretation_hint: c.whatFor } : {}), properties: [{ path: RDF_TYPE, name: 'type', has_value: cls, min_count: 1, max_count: 1 }, ...fields], constructor_actions: [{ action: 'addLink', ...flag }], destructor_actions: [{ action: 'removeLink', ...flag }] };
 }
 /** The kind as the page reads it before the space has told it back. */
 export const shapeNow = (c: ShapeChange, space: string): Shape => grown(c, classOf(c, space), (f) => `${classOf(c, space)}.${f}`);

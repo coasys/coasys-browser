@@ -112,7 +112,7 @@ test('no view from outside stands over a place, a person or the browser', () => 
 
 // ---- on AD4M ----
 
-const done = async (x: Executor, t: Tree) => { const [since] = x.space.changes(0); void since; await settle(); const last = part(x.space.open(String(t[0] === 'RECEIPT' ? '' : ''))!, 'LAST') ?? part(x.space.open(VIEWS)!, 'LAST'); return last ? outcome(last).state : 'none'; };
+const done = async (x: Executor, t: Tree) => { const [since] = x.space.changes(0); void since; await settle(500); const last = part(x.space.open(String(t[0] === 'RECEIPT' ? '' : ''))!, 'LAST') ?? part(x.space.open(VIEWS)!, 'LAST'); return last ? outcome(last).state : 'none'; };
 
 test('AD4M: the shape for views comes with the first one, its text is a file, and somebody else’s is seen without asking again', async () => {
   const x = new Executor({ shared: true });

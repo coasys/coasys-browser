@@ -1,0 +1,89 @@
+/**
+ * What is kept of a sign-in, so that a reload stays connected: the node, its token, and what is needed to renew the token and to
+ * end it. It lies in the `sessionStorage` of this tab. Other sites can not read it, no other tab can, and it goes with the tab
+ * (a browser that opens closed tabs again brings it back with them). The node ends the token an hour after it was last renewed. It is
+ * not in `localStorage`: there it would outlive every tab, on a computer somebody may only have borrowed. Any script that runs in the
+ * page can read it, as it could use the open session: the content policy lets none in from elsewhere.
+ *
+ * A new tab asks the open ones of this same address over a `BroadcastChannel`, which writes nothing down. By it the tabs also
+ * tell each other of a new token, and that somebody logged out: that holds for all that share the session.
+ */
+export interface Session { url: string; token: string; grantId: string; state: string; /** In seconds, as the node says it. */ expiresAt: number }
+type Said = { type: 'ask' } | { type: 'here' | 'renewed'; session: Session } | { type: 'left'; grantId: string };
+/** What is used of a `Storage` and a `BroadcastChannel`. */
+type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+export interface Line { postMessage(said: unknown): void; onmessage: ((e: MessageEvent) => void) | null }
+
+const KEY = 'ad4m-session';
+/** An open tab answers at once. One the browser has put to sleep does not, and then one signs in. */
+const ANSWER = 400;
+
+/** A session that is whole and has not ended, or nothing. */
+export function whole(it: unknown, now = Date.now()): Session | undefined {
+  const s = it as Session | null;
+  if (!s || ![s.url, s.token, s.grantId, s.state].every((t) => typeof t === 'string' && t) || typeof s.expiresAt !== 'number') return undefined;
+  return s.expiresAt * 1000 > now ? { url: s.url, token: s.token, grantId: s.grantId, state: s.state, expiresAt: s.expiresAt } : undefined;
+}
+
+export class Kept {
+  /** Another tab renewed the session this one is in. */
+  renewed: (session: Session) => void = () => {};
+  /** Somebody logged out of it in another tab. */
+  left: () => void = () => {};
+  private hears = new Set<(session: Session) => void>();
+
+  constructor(private store: Store, private line?: Line) {
+    if (line) line.onmessage = (e) => this.hear(e.data as Said);
+  }
+  get(): Session | undefined {
+    try {
+      const session = whole(JSON.parse(this.store.getItem(KEY) ?? 'null'));
+      if (session) return session;
+    } catch { /* not in that form */ }
+    this.store.removeItem(KEY);
+    return undefined;
+  }
+  save(session: Session): void {
+    const before = this.get();
+    this.store.setItem(KEY, JSON.stringify(session));
+    if (before?.grantId === session.grantId && before.token !== session.token) this.say({ type: 'renewed', session });
+  }
+  /** Here only: the others stay in it. */
+  drop(): void {
+    this.store.removeItem(KEY);
+  }
+  /** Here, and in every tab with the same session. */
+  forget(): void {
+    const session = this.get();
+    this.store.removeItem(KEY);
+    if (session) this.say({ type: 'left', grantId: session.grantId });
+  }
+  /** The session of a tab that is open beside this one. */
+  ask(): Promise<Session | undefined> {
+    return new Promise((ok) => {
+      const done = (session?: Session) => (clearTimeout(late), this.hears.delete(done), ok(session));
+      const late = setTimeout(done, ANSWER);
+      this.hears.add(done);
+      this.say({ type: 'ask' });
+    });
+  }
+  private say(said: Said): void {
+    this.line?.postMessage(said);
+  }
+  private hear(said: Said): void {
+    const mine = this.get();
+    if (said.type === 'ask') return void (mine && this.say({ type: 'here', session: mine }));
+    if (said.type === 'left') {
+      if (mine?.grantId !== said.grantId) return;
+      this.store.removeItem(KEY);
+      return this.left();
+    }
+    const session = whole(said.session);
+    if (!session) return;
+    if (said.type === 'here') for (const f of [...this.hears]) f(session);
+    else if (mine?.grantId === session.grantId && mine.token !== session.token && session.expiresAt >= mine.expiresAt) {
+      this.store.setItem(KEY, JSON.stringify(session));
+      this.renewed(session);
+    }
+  }
+}

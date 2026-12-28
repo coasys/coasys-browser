@@ -2,6 +2,7 @@
 declare module '@coasys/connect' {
   export class Ad4mConnect extends EventTarget {
     constructor(options: { appId: string; authDomain?: string; signer?: PopupSigner; capabilities: object[]; appInfo?: { name?: string; description?: string } });
+    ad4mClient?: import('./ad4m/connectClient').Ad4mClient;
     token: string;
     baseUrl: string;
     connect(): Promise<unknown>;

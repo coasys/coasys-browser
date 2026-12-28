@@ -45,6 +45,8 @@ const HEAD = '.sift, .whohere, .map-legend, .hello, .saybar';
 const DOORS = 6;
 /** Where no more than so many are in the window each has its name, as far as there is room. */
 const ALL = 64;
+/** So wide, in pixels, is a field of what is looked up by its place. */
+const CELL = 56;
 /** From here on a mark is a word of a field, and not of a flow. */
 const B0 = BANDS.length;
 interface Colours { bands: string[]; /** On the way, from the beginning to the end. */ ramp: string[]; tints: Map<string, string>; /** Of the words of a field that name a colour. */ says: Map<string, string>; text: string; dim: string; line: string; ground: string; flow: string; font: string }
@@ -123,7 +125,7 @@ export class MapView {
     host.addEventListener('pointermove', this.move);
     host.addEventListener('pointerleave', () => { this.hover = -1; this.tip.hidden = true; });
     addEventListener('keydown', this.key);
-    const fresh = () => { this.colours = undefined; this.places.recolour(); this.soon(); };
+    const fresh = () => { this.blocks.clear(); this.colours = undefined; this.places.recolour(); this.soon(); };
     new MutationObserver(fresh).observe(document.documentElement, { attributes: true });
     // A space may theme the window: that stands on the page and not on the document.
     new MutationObserver(fresh).observe(document.getElementById('app')!, { attributes: true, attributeFilter: ['style', 'data-themed'] });
@@ -795,6 +797,18 @@ export class MapView {
     this.wrapped.set(key, out);
     return out;
   }
+  private blocks = new Map<string, { lines: string[]; w: number }>();
+  /** The same, with how wide it is: to measure is what takes the time. */
+  private block(text: string, font: string, wide: number, most: number): { lines: string[]; w: number } {
+    const key = `${font} ${Math.round(wide / 12)} ${most} ${text}`;
+    let out = this.blocks.get(key);
+    if (out) return out;
+    if (this.blocks.size > 4000) this.blocks.clear();
+    const lines = this.wrap(text, font, wide, most);
+    this.ctx.font = font;
+    this.blocks.set(key, (out = { lines, w: Math.max(...lines.map((l) => this.ctx.measureText(l).width)) }));
+    return out;
+  }
   /** What stands in an orb that is no piece of the page. */
   private words(text: string, x: number, y: number, r: number, c: Colours, a: number): void {
     if (a < 0.02) return;
@@ -848,7 +862,15 @@ export class MapView {
       .sort((p, q) => Number(first(q.i)) - Number(first(p.i)) || Number(m.below[q.i]! > 0) - Number(m.below[p.i]! > 0) || Number(m.slip?.[p.i] ?? 0) - Number(m.slip?.[q.i] ?? 0) || sr[q.i]! - sr[p.i]! || p.i - q.i).slice(0, 90);
     const on = (b: number[], over: number[][]): boolean => over.some((q) => b[0]! < q[2]! && b[2]! > q[0]! && b[1]! < q[3]! && b[3]! > q[1]!);
     /** On another thing than its own, or on the sign that stands over each. */
-    const hits = (b: number[], i: number): boolean => seen.some((j) => { if (sr[j]! >= 5 && b[0]! < sx[j]! + 6 && b[2]! > sx[j]! - 6 && b[1]! < sy[j]! - sr[j]! - 2 && b[3]! > sy[j]! - sr[j]! - 14) return true; if (j === i) return false; const [dx, dy] = [Math.max(b[0]! - sx[j]!, 0, sx[j]! - b[2]!), Math.max(b[1]! - sy[j]!, 0, sy[j]! - b[3]!)]; return dx * dx + dy * dy < (sr[j]! + 1.5) ** 2; });
+    const near = (j: number, i: number, b: number[]): boolean => { if (sr[j]! >= 5 && b[0]! < sx[j]! + 6 && b[2]! > sx[j]! - 6 && b[1]! < sy[j]! - sr[j]! - 2 && b[3]! > sy[j]! - sr[j]! - 14) return true; if (j === i) return false; const [dx, dy] = [Math.max(b[0]! - sx[j]!, 0, sx[j]! - b[2]!), Math.max(b[1]! - sy[j]!, 0, sy[j]! - b[3]!)]; return dx * dx + dy * dy < (sr[j]! + 1.5) ** 2; };
+    // Looked up by where they are: among thousands not each is asked for each name.
+    const cells = new Map<number, number[]>();
+    const cell = (v: number, most: number): number => clamp(Math.floor(v / CELL), 0, Math.ceil(most / CELL));
+    for (const j of seen) for (let u = cell(sx[j]! - sr[j]! - 6, this.w); u <= cell(sx[j]! + sr[j]! + 6, this.w); u++) for (let v = cell(sy[j]! - sr[j]! - 14, this.h); v <= cell(sy[j]! + sr[j]! + 2, this.h); v++) { const key = u * 1000 + v; const had = cells.get(key); if (had) had.push(j); else cells.set(key, [j]); }
+    const hits = (b: number[], i: number): boolean => {
+      for (let u = cell(b[0]!, this.w); u <= cell(b[2]!, this.w); u++) for (let v = cell(b[1]!, this.h); v <= cell(b[3]!, this.h); v++) for (const j of cells.get(u * 1000 + v) ?? []) if (near(j, i, b)) return true;
+      return false;
+    };
     const phone = this.w < 700;
     // What one is in, or what all hangs on, has its name in it: also where it is too small to be a piece of the page.
     if (one >= 0 && !this.isBox(m, one) && !this.cards.has(one) && into !== one && ke < 0.1 && sr[one]! > 14) this.words(m.things[one]!.name, sx[one]!, sy[one]!, sr[one]!, c, al[one]!), this.said.set(m.things[one]!.id, [sx[one]! - 37, sy[one]! - 20, sx[one]! + 37, sy[one]! + 20]);
@@ -879,11 +901,9 @@ export class MapView {
         // SEAM(map-m4): on a phone a name stops at the edge.
         let wide = most;
         if (phone) { wide = Math.min(wide, roomFor({ x, align, screen: this.w, y0: y, y1: y, taken: [] })); if (wide < 44) continue; }
-        let lines = this.wrap(m.things[i]!.name, font, wide, phone ? 5 : 4);
-        ctx.font = font;
-        if (phone && !cut && lines.some((l) => l.endsWith('…') || ctx.measureText(l).width > wide)) continue;
-        if (phone) { lines = lines.flatMap((l) => { const t = cutLine(l, (z) => ctx.measureText(z).width, wide); return t ? [t] : []; }); if (!lines.length) continue; }
-        const w = Math.max(...lines.map((l) => ctx.measureText(l).width));
+        let { lines, w } = this.block(m.things[i]!.name, font, wide, phone ? 5 : 4);
+        if (phone && !cut && (w > wide || lines.at(-1)!.endsWith('…'))) continue;
+        if (phone && w > wide) { ctx.font = font; lines = lines.flatMap((l) => { const t = cutLine(l, (z) => ctx.measureText(z).width, wide); return t ? [t] : []; }); if (!lines.length) continue; w = Math.max(...lines.map((l) => ctx.measureText(l).width)); }
         const high = lines.length * line;
         const [x0, y0] = [align === 'center' ? x - w / 2 : align === 'left' ? x : x - w, Math.abs(v) < 0.5 ? y - high / 2 : v > 0 ? y : y - high];
         const box: [number, number, number, number] = [x0 - 3, y0 - 2, x0 + w + 3, y0 + high + 2];

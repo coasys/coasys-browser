@@ -30,15 +30,18 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 
 .stage { position: fixed; inset: 0; overflow: clip; touch-action: none; }
 .plane { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
-.plane.moving { pointer-events: none; }
+/* While it moves nothing in it is for the hand: a clear pane lies over it. Said on the plane itself it is worked out for all that is in it. */
+.pane { position: absolute; inset: 0; z-index: 1000; display: none; }
+.plane.moving ~ .pane { display: block; }
 .frame { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; user-select: none; }
 .plane[data-layers='always'] .frame:not(.far), .plane[data-layers='motion'].moving .frame { will-change: transform; }
 
 /* The level one is in fills the window: its own rim and what is beside it show on the way in and out, and not at rest. */
-.frame.current > .disc, .frame.current > .cap, .frame.current > .faces, .frame.current > .kids, .frame.current > .fold, .frame.current > .turn, .frame.aside > * { transition: opacity 0.2s; }
-/* Not quite nothing: what is not drawn at all is let go by the graphics card, and has to be painted again on the way out, seven
+.frame.current > .disc, .frame.current > .cap, .frame.current > .faces, .frame.current > .kids, .frame.current > .fold, .frame.current > .turn, .frame.aside > :is(.disc, .cap, .orb, .under-it, .faces, .kids, .fold, .turn, .tie-dot, .face, .back, .rect, .edit) { transition: opacity 0.2s; }
+/* All that can lie in a frame is named: with a star Chrome gives up looking, and works out everything in the plane at the start and the end of a zoom.
+   Not quite nothing: what is not drawn at all is let go by the graphics card, and has to be painted again on the way out, seven
    times as big. That cost up to 100 ms (`scripts/measure.mjs`, group of 400: 30 of 504 frames, and none this way). */
-.plane:not(.moving) > .frame.current > :is(.disc, .cap, .faces, .kids, .fold, .turn), .plane:not(.moving) > .frame.aside > * { opacity: 0.0005; pointer-events: none; }
+.plane:not(.moving) > .frame.current > :is(.disc, .cap, .faces, .kids, .fold, .turn), .plane:not(.moving) > .frame.aside > :is(.disc, .cap, .orb, .under-it, .faces, .kids, .fold, .turn, .tie-dot, .face, .back, .rect, .edit) { opacity: 0.0005; pointer-events: none; }
 
 .frame.huge { visibility: hidden; }
 
@@ -227,7 +230,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .tie-words .said:is(:hover, :focus-visible, .picked) { opacity: 1; }
 .tie-words button:is(:hover, .picked) { border-color: var(--we-role-accent-text); z-index: 1; }
 :is(.moving, .easing, .pulling) > :is(.ties, .tie-words) { opacity: 0; }
-.moving > .ties *, .moving > .tie-words * { pointer-events: none; }
 .arriving > :is(.ties, .tie-words) { animation: come 0.3s; }
 .tie-dot { position: absolute; left: -11px; top: calc(var(--d) * var(--r, 0.5) / 2 - 11px); width: 22px; height: 22px; border-radius: 50%; opacity: 0; cursor: crosshair; touch-action: none; z-index: 5; background: radial-gradient(circle, var(--we-role-accent) 0 4.5px, var(--we-role-ground) 5px 6.5px, transparent 7px); }
 [data-connects] > .frame.near:is(:hover, .picked):not(.turned, .held) > .tie-dot { opacity: 1; }

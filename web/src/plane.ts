@@ -232,7 +232,9 @@ export class Plane {
     this.el = document.createElement('div');
     this.el.className = 'plane';
     this.el.dataset.layers = opts.layers;
-    host.append(this.el);
+    const pane = document.createElement('div');
+    pane.className = 'pane';
+    host.append(this.el, pane);
     this.string.setAttribute('viewBox', '-0.5 -0.5 1 1');
     this.string.classList.add('strings');
     this.sheet.className = 'paper';

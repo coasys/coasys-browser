@@ -117,6 +117,8 @@ VIEW
             PROP ( NAME value, VALUE <call/cameraId> )
             ON ( EVENT change )
               DO ( CALL ( PROFILE call, NAME useCamera, ARGS ( ARG <event/detail> ) ) )
+      # One's own servers between callers. Their passwords are nothing a tree holds, so this is a part of the host.
+      browser:CallConnection
       # What a model finds in it: suggestions, on the canvas of the call.
       IF
         TEST ( EXPR "call.finds" )
@@ -256,6 +258,15 @@ VIEW
         TEST ( EXPR "call.note" )
         THEN
           we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "danger-text" ), PROP ( NAME data-note, VALUE true ), TEXT <call/note> )
+      IF
+        TEST ( EXPR "call.servers" )
+        THEN
+          we:button
+            PROP ( NAME size, VALUE "sm" )
+            PROP ( NAME data-do, VALUE "servers" )
+            ON ( EVENT click )
+              DO ( CALL ( PROFILE call, NAME servers ) )
+            TEXT "Your own servers"
       IF
         TEST ( EXPR "call.relay" )
         THEN

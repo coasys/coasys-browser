@@ -1,0 +1,20 @@
+.ice { width: 100%; box-sizing: border-box; font-size: 13px; line-height: 1.45; }
+.ice summary { padding: 6px 0; font-weight: 600; cursor: pointer; }
+.ice p { margin: 4px 0 8px; color: var(--dim); overflow-wrap: anywhere; }
+.ice .server { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); }
+.ice .server span { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.ice .server small { display: block; color: var(--dim); }
+.ice form { display: grid; gap: 8px; margin: 8px 0; }
+.ice form[hidden] { display: none; }
+.ice label { display: grid; gap: 3px; font-weight: 600; }
+.ice input { box-sizing: border-box; width: 100%; height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--we-role-surface-raised); color: var(--we-role-text); font: inherit; font-weight: 400; }
+.ice .feet { display: flex; gap: 8px; }
+.ice button { height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--we-role-surface-raised); color: var(--we-role-text); font: inherit; font-weight: 600; cursor: pointer; }
+.ice button.yes { background: var(--we-role-text); color: var(--we-role-ground); }
+.ice .note { color: var(--we-role-text); }
+.ice .note:empty { display: none; }
+.ice .note[data-bad] { color: var(--we-role-danger-text, var(--we-role-text)); }
+.call[data-size='small']:not([data-more]) .ice { display: none; }
+.lobby .ice { margin-top: 10px; }
+/* A finger needs more than a pointer, and a phone zooms into a field with small letters. */
+@media (max-width: 700px) { .ice button { height: 40px; } .ice input { height: 42px; font-size: 16px; } }

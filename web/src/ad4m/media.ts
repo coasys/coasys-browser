@@ -3,7 +3,9 @@
  * uses the client, over a line of its own that is open during a call and sends only what a call needs.
  * Nothing of it is content of a space.
  */
+import { withOwn } from '../ice';
 import type { MediaSession, Says } from '../call';
+import { renewed } from './connectClient';
 import { client } from './reader';
 
 const CALLS = new Set([
@@ -19,11 +21,15 @@ const SAYS = 'coasys-browser/media';
 /** `relay`: everybody is at this executor, so it can pass the media on. Otherwise from person to person, by signals. */
 export async function joinMedia(at: { url: string; token: string }, uuid: string, address: string, room: string, relay: boolean, own: MediaStream): Promise<MediaSession> {
   const ad4m = client(at.url, at.token, CALLS);
+  // A session of an hour that goes on: the node closes a line whose token ended.
+  const renew = (token: string) => ad4m.setToken(token);
+  const close = () => (renewed.delete(renew), ad4m.close());
+  renewed.add(renew);
   try {
     const space = (await ad4m.perspective.all()).find((p) => p.uuid === uuid);
     if (!space) throw new Error('this space is gone');
     const near = space.getNeighbourhoodProxy();
-    const sfuConfig = await near.sfuConfig(address).catch(() => undefined);
+    const sfuConfig = withOwn(await near.sfuConfig(address).catch(() => undefined));
     const session = await near.createSession(room, { neighbourhoodUrl: address, topology: relay ? 'sfu' : 'mesh', ...(sfuConfig ? { sfuConfig } : {}) });
     const seen = new Set<() => void>();
     for (const e of ['participant-joined', 'participant-left', 'participant-updated', 'stream-added', 'stream-removed', 'peer-state', 'ended'] as const) session.on(e, () => seen.forEach((f) => f()));
@@ -59,6 +65,7 @@ export async function joinMedia(at: { url: string; token: string }, uuid: string
         const lines = session.peerStates();
         return session.participants.map((p) => ({ id: p.participantId, who: p.agentDid, stream: p.stream, says: says.get(p.participantId), up: relay || lines.get(p.participantId) === 'connected' }));
       },
+      unheard: () => (relay ? session.participants.filter((p) => { const now = says.get(p.participantId); return (!now || !now.muted || now.camera || now.screen) && !p.stream.getTracks().some((t) => t.readyState === 'live' && !t.muted); }).map((p) => p.agentDid) : []),
       send: async (kind, track) => {
         failed = undefined;
         await session.replaceTrack(kind, track);
@@ -70,11 +77,11 @@ export async function joinMedia(at: { url: string; token: string }, uuid: string
       changed: (f) => void seen.add(f),
       leave: async () => {
         await session.destroy().catch(() => {});
-        ad4m.close();
+        close();
       },
     };
   } catch (e) {
-    ad4m.close();
+    close();
     throw e;
   }
 }

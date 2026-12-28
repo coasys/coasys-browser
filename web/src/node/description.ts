@@ -124,6 +124,8 @@ export const MAKE = { space: 'perspective.create', shapes: 'perspective.register
 /** What a space can carry a call with, and the read that says so. A call is offered to who may make one. */
 export const CARRIES: Record<string, string> = { signals: 'neighbourhood.hasTelepresence', relay: 'sfu.servesAllMembers' };
 export const CALLS = 'sfu.callJoin';
+/** Where the node listens for the sound and pictures it passes on. */
+export const PASSES = 'sfu.status';
 /** Who is in a shared space, and the online status of its agents, where it is written who is at which place. */
 export const PEOPLE = { members: 'neighbourhood.otherAgents', online: 'neighbourhood.onlineAgents', own: 'neighbourhood.ownOnlineStatus', set: 'neighbourhood.setOnlineStatus' };
 /** Writing down what somebody says: a model of this node, a stream to it, and the text that comes back. The sound goes by a request of its own. */

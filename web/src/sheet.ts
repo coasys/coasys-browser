@@ -1101,24 +1101,28 @@ export class Sheet {
     const out: Node[] = [];
     const host = el('div', 'we-ai-setup');
     out.push(host);
-    let disposed = false;
-    let unmount: (() => void) | undefined;
-    // The existing view lifecycle disposes on navigation, redraw and sheet close, including late imports.
-    this.view = { key: 'ai', el: host, it: { look() {}, dispose() { disposed = true; unmount?.(); } } };
-    void Promise.all([import('./ai/mount'), import('./node/source')]).then(([{ mountAiSetup }, { NodeSource }]) => {
-      if (disposed) return;
-      const node = this.sources.map(source => NodeSource.connected.get(source)).find(Boolean);
-      if (!node) { host.textContent = 'Connect to your node to set up AI.'; return; }
-      const { caller } = node;
-      const operator = caller.role === 'operator';
-      unmount = mountAiSetup(host, node.aiClient, {
-        serverUrl: node.rpc.url,
-        administersNode: operator || caller.role === 'app',
-        // Loopback access alone is not the operator credential needed for local AI writes.
-        operator: operator && caller.operatorSource === 'credential',
-        capabilities: operator ? null : (caller.holds ?? []).map(held => ({ with: { domain: held.domain, pointers: held.pointers }, can: held.can })),
-      });
-    }).catch(error => { if (!disposed) host.textContent = error instanceof Error ? error.message : String(error); });
+    const source = this.sources.find(source => this.host.open(source, 'AiSetup'));
+    const settings = source ? { source } : undefined;
+    if (settings) {
+      const address = this.records(settings.source, 'AiSetup')[0]?.[1] ?? 'AiSetup/-';
+      if (address) this.view = { key: 'ai', el: host, it: this.host.mount('node/ai-setup', settings.source, String(address), host, route => {
+        const [address_, action, detectedUrl, detectedKind] = route.split('|');
+        const noun = address_.split('/')[0];
+        if (!['AiSetup', 'Model', 'Endpoint', 'LocalAi', 'Prompt'].includes(noun) || !action) return;
+        const at = ['LocalAi', 'AiSetup'].includes(noun) ? this.idOf(settings.source, noun) : `${settings.source}|${coded(address_)}`;
+        const deeds = this.world.deeds(at);
+        const deed = deeds.find(d => d.id.endsWith(`/!${action}`)) ?? (noun === 'LocalAi' && action === 'install' ? deeds.find(d => d.id.endsWith('/!choose')) : undefined);
+        if (!deed) { host.after(el('p', 'note', 'This action is not available for this connection.')); return; }
+        if (noun === 'Endpoint' && action === 'add' && detectedUrl) {
+          const service = ['ollama', 'llama-server', 'vllm', 'anthropic', 'openai'].includes(detectedKind) ? detectedKind : 'custom';
+          this.ask({ ...deed, now: { ...deed.now, baseUrl: detectedUrl, service, protocol: detectedKind } }, host);
+          return;
+        }
+        if (!deed.params.length && !deed.confirm && !deed.secret) this.send(deed, {});
+        else this.ask(deed, host);
+      }) };
+      else host.textContent = 'Loading AI settings…';
+    } else host.textContent = 'Connect to your node to set up AI.';
     // Apps and agents that do things in your name.
     const apps = this.noun('App');
     if (apps) {

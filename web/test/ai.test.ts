@@ -1,72 +1,167 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createAd4mModelAdmin } from '../../.we/packages/backend-system/ad4m/src/modelAdminAdapter';
-import { EMPTY_ENDPOINT_FORM, EMPTY_MODEL_FORM, AI_SERVICES, withService, toEndpointDraft } from '../../.we/packages/app-shell/src/shared/stores/runtime/aiModelDraft';
-import { aiSetupOptions } from '../../.we/packages/app-shell/src/shared/stores/runtime/aiSetupStep';
+import { READS, DEEDS, type Own } from '../src/node/own';
+import { NOUNS } from '../src/node/description';
+import type { Rpc } from '../src/node/rpc';
 
-test('WE defaults, provider switch, and local/server choices', () => {
-  assert.equal(EMPTY_ENDPOINT_FORM.service, 'ollama');
-  assert.equal(EMPTY_ENDPOINT_FORM.apiKey, '');
-  assert.equal(EMPTY_MODEL_FORM.kind, 'llm');
-  for (const service of AI_SERVICES) {
-    const form = withService({ ...EMPTY_ENDPOINT_FORM }, service.id);
-    assert.equal(form.kind, service.kind);
-    assert.equal(form.baseUrl, service.baseUrl);
-    assert.equal(form.apiKey, '');
-    assert.equal(toEndpointDraft(form).apiKey, undefined);
-  }
-  assert.deepEqual(aiSetupOptions({ canConfigureLocalAi: true, canConfigureAi: true, canManageAiEndpoints: true }), ['local', 'server', 'skip']);
-  assert.deepEqual(aiSetupOptions({ canConfigureLocalAi: false, canConfigureAi: false, canManageAiEndpoints: false }), ['skip']);
-});
-
-test('WE adapter forwards model CRUD, defaults, and endpoint CRUD to the SDK', async () => {
-  const calls: [string, unknown[]][] = [];
-  const endpoint = { id: 'e', name: 'Ollama', kind: 'OLLAMA', baseUrl: 'http://127.0.0.1:11434', hasApiKey: false, health: { state: 'UNKNOWN' } };
-  const ai = new Proxy({}, { get: (_, name: string) => async (...args: unknown[]) => {
-    calls.push([name, args]);
-    if (name === 'getModels') return [{ id: 'm', name: 'Model', modelType: 'LLM', endpointId: 'e', remoteModel: 'test-model' }];
-    if (name === 'getDefaultModel') return null;
-    if (name === 'addModel') return 'm';
-    if (name === 'addEndpoint' || name === 'updateEndpoint') return endpoint;
-    if (name === 'endpoints') return [endpoint];
-    return [];
-  } });
-  const port = createAd4mModelAdmin({ ai });
-  const draft = { name: 'Model', kind: 'llm' as const, endpointId: 'e', remoteModel: 'test-model' };
-  await port.list!(); await port.add!(draft); await port.update!('m', draft); await port.remove!('m'); await port.setDefault!('m');
-  await port.endpoints!();
-  const server = toEndpointDraft({ ...EMPTY_ENDPOINT_FORM });
-  await port.addEndpoint!(server); await port.updateEndpoint!('e', server); await port.removeEndpoint!('e');
-  for (const name of ['getModels', 'getDefaultModel', 'addModel', 'updateModel', 'removeModel', 'setDefaultModel', 'endpoints', 'addEndpoint', 'updateEndpoint', 'removeEndpoint']) assert.ok(calls.some(([n]) => n === name), name);
-  assert.ok(calls.some(([n, args]) => n === 'setDefaultModel' && args[0] === 'LLM' && args[1] === 'm'));
-  assert.equal(createAd4mModelAdmin({ ai }, { administersNode: false, operator: false }).add, undefined);
-});
-
-test('SDK AI client borrows node RPC, forwards events and converts errors', async () => {
-  const { nodeAiClient } = await import('../src/ai/client');
-  const sent: { method: string; params: Record<string, unknown> }[] = [];
-  let listener: ((frame: Record<string, unknown>) => void) | undefined;
-  let removed = false;
-  const line = {
-    url: 'http://127.0.0.1:12000',
-    begin(method: string, params: Record<string, unknown>) {
-      sent.push({ method, params });
-      return { id: 'test', answer: method === 'ai.tasks' ? Promise.reject({ code: 403, message: 'Refused' }) : Promise.resolve([]) };
-    },
+function fixture() {
+  const calls: { method: string; params: Record<string, unknown> }[] = [];
+  const changed: string[] = [];
+  const answers: Record<string, unknown> = {
+    'ai.models': [{ id: 'm', name: 'Test model', modelType: 'LLM', endpointId: 'e', remoteModel: 'test-model', status: { state: 'ready' } }],
+    'ai.endpoints': [{ id: 'e', name: 'Test server', baseUrl: 'http://127.0.0.1:9/v1', kind: 'OPEN_AI_COMPATIBLE', apiKey: 'secret-fixture-not-a-key', hasApiKey: true }],
+    'ai.tasks': [], 'ai.getDefaultModel': null, 'ai.addModel': 'new-model',
+    'ai.localStatus': { installed: false, installing: false, runtimes: [], models: [] },
+    'ai.localHardware': { cpu: { brand: 'Test CPU' }, ramBytes: 8589934592, gpus: [], backends: ['cpu'], notes: [], memoryBudgetBytes: 4294967296 },
+    'ai.localPlan': { models: [], runtimes: [], unavailable: [], reasons: [], fits: true, downloadBytes: 0 },
   };
-  // Only begin/url are used by this adapter; no connection constructor is called.
-  const client = nodeAiClient(line as unknown as import('../src/node/rpc').Rpc, (event, fn) => {
-    assert.equal(event, 'ai-local-progress');
-    listener = fn;
-    return () => { removed = true; };
-  });
-  assert.deepEqual(await client.ai.getModels(), []);
-  assert.deepEqual(sent[0], { method: 'ai.models', params: {} });
-  await assert.rejects(client.ai.tasks(), /Refused/);
-  let progress = '';
-  const off = client.on('ai-local-progress', event => { progress = event.phase; });
-  listener?.({ phase: 'test' });
-  assert.equal(progress, 'test');
-  off();
-  assert.equal(removed, true);
+  const rpc = { call: async (method: string, params = {}) => { calls.push({ method, params }); return answers[method]; } } as unknown as Rpc;
+  const own: Own = { rpc, kept: new Map(), allows: () => true, again: name => changed.push(name) };
+  return { own, calls, answers, changed };
+}
+
+test('AI snapshot reads models, four defaults, endpoints, tasks and local status through the node port', async () => {
+  const f = fixture();
+  const snapshot = (await READS.aiSetup(f.own) as { settings: Record<string, unknown> }).settings;
+  assert.equal(snapshot.canManageAi, true);
+  assert.equal((snapshot.aiModels as { name: string }[])[0].name, 'Test model');
+  assert.equal(f.calls.filter(c => c.method === 'ai.getDefaultModel').length, 4);
+  assert.equal((snapshot.localAi as { device: string }).device, 'Test CPU · 8.6 GB memory');
+  assert.doesNotMatch(JSON.stringify(snapshot), /secret-fixture|apiKey/);
+  assert.deepEqual(snapshot.aiSetupOptions, ['local', 'server', 'skip']);
+});
+
+test('read-only AI snapshot never asks for operator-only data or offers install', async () => {
+  const f = fixture(); f.own.allows = method => ['ai.models', 'ai.getDefaultModel', 'ai.tasks'].includes(method);
+  const snapshot = (await READS.aiSetup(f.own) as { settings: Record<string, unknown> }).settings;
+  assert.equal(snapshot.canConfigureLocalAi, false);
+  assert.equal(snapshot.canConfigureAi, false);
+  assert.ok(!f.calls.some(c => ['ai.endpoints', 'ai.localStatus', 'ai.localHardware', 'ai.localPlan'].includes(c.method)));
+});
+
+test('first model becomes the default and refreshes the public snapshot; an existing default stays', async () => {
+  const f = fixture();
+  const model = { name: 'New', modelType: 'LLM', endpointId: 'e', remoteModel: 'test-model' };
+  await DEEDS.addAiModel(f.own, { model });
+  assert.deepEqual(f.calls.find(c => c.method === 'ai.addModel')?.params, { model });
+  assert.deepEqual(f.calls.find(c => c.method === 'ai.setDefaultModel')?.params, { id: 'new-model', modelType: 'LLM' });
+  assert.ok(f.changed.includes('AiSetup'));
+  f.calls.length = 0; f.answers['ai.getDefaultModel'] = { id: 'old' };
+  await DEEDS.addAiModel(f.own, { model });
+  assert.ok(!f.calls.some(c => c.method === 'ai.setDefaultModel'));
+});
+
+test('endpoint keys remain typed secrets in native deeds; tree-facing snapshot has no form drafts', () => {
+  assert.ok(NOUNS.Endpoint.make!.add.secret!.includes('apiKey'));
+  assert.ok(NOUNS.Endpoint.item!.settingsEdit.secret!.includes('apiKey'));
+  assert.equal(NOUNS.Endpoint.make!.add.guard, 'secret');
+  assert.equal(NOUNS.Endpoint.item!.settingsEdit.guard, 'secret');
+  assert.equal(NOUNS.Model.item!.settingsEdit.kind, 'start');
+});
+test('native endpoint presets use WE defaults and keep keys out of public results', async () => {
+  const f = fixture();
+  const result = await DEEDS.saveAiEndpoint(f.own, { service: 'openai', apiKey: 'secret-fixture-not-a-key' });
+  assert.equal(result, true);
+  const sent = f.calls.find(c => c.method === 'ai.addEndpoint')!.params;
+  assert.equal(sent.baseUrl, 'https://api.openai.com/v1');
+  assert.equal(sent.kind, 'OPEN_AI');
+  assert.equal(sent.apiKey, 'secret-fixture-not-a-key');
+  assert.ok(f.changed.includes('AiSetup'));
+  assert.doesNotMatch(JSON.stringify(await READS.endpointSettings(f.own)), /secret-fixture-not-a-key/);
+});
+
+test('native endpoint edit preserves bound keys and operational fields, removes only on request', async () => {
+  const f = fixture();
+  const row = { id: 'e', name: 'Server', kind: 'OPEN_AI', baseUrl: 'https://api.openai.com/v1', hasApiKey: true, requestTimeoutSecs: 45, maxConcurrent: 2 };
+  await DEEDS.saveAiEndpoint(f.own, { service: 'openai', name: 'Renamed' }, row);
+  const input = f.calls.find(c => c.method === 'ai.updateEndpoint')!.params.endpoint as Record<string, unknown>;
+  assert.equal(input.name, 'Renamed');
+  assert.equal(input.requestTimeoutSecs, 45);
+  assert.equal(input.maxConcurrent, 2);
+  assert.ok(!('apiKey' in input));
+  f.calls.length = 0;
+  await DEEDS.saveAiEndpoint(f.own, { service: 'openai', removeKey: true }, row);
+  assert.equal((f.calls.find(c => c.method === 'ai.updateEndpoint')!.params.endpoint as Record<string, unknown>).apiKey, '');
+  await assert.rejects(DEEDS.saveAiEndpoint(f.own, { service: 'openai', baseUrl: 'http://127.0.0.1:9/v1' }, row));
+});
+
+test('native key errors are masked and endpoint detection refreshes the tree data', async () => {
+  const f = fixture();
+  f.own.rpc = { call: async () => { throw { code: 400, message: 'refused secret-fixture-not-a-key' }; } } as unknown as Rpc;
+  try { await DEEDS.saveAiEndpoint(f.own, { service: 'openai', apiKey: 'secret-fixture-not-a-key' }); }
+  catch (error) { assert.doesNotMatch(String((error as { message: string }).message), /secret-fixture-not-a-key/); }
+  const d = fixture();
+  d.answers['ai.detectEndpoints'] = [{ kind: 'OLLAMA', baseUrl: 'http://127.0.0.1:11434', servedModels: ['test-model'] }];
+  await DEEDS.detectAiEndpoints(d.own, {});
+  const result = await READS.aiSetup(d.own) as { settings: { aiDetectedEndpoints: { label: string }[] } };
+  assert.match(result.settings.aiDetectedEndpoints[0].label, /Ollama at localhost:11434/);
+});
+
+test('native node port marks endpoint secrets and forwards AI CRUD/default deeds', async () => {
+  const { NodeSource } = await import('../src/node/source');
+  const { node: n, part, textOf } = await import('../src/tree');
+  const f = fixture();
+  const was = globalThis.WebSocket;
+  class Socket {
+    static readonly OPEN = 1;
+    readyState = 0;
+    onopen?: () => void;
+    onmessage?: (event: { data: string }) => void;
+    constructor(_url: string) { setTimeout(() => { this.readyState = 1; this.onopen?.(); }); }
+    send(data: string) {
+      const { id, type, params } = JSON.parse(data);
+      f.calls.push({ method: type, params });
+      const result = type === NOUNS.Session.read ? { role: 'operator', did: null, operatorSource: 'credential' } : f.answers[type] ?? true;
+      setTimeout(() => this.onmessage?.({ data: JSON.stringify({ id, result }) }));
+    }
+    close() { this.readyState = 3; }
+  }
+  globalThis.WebSocket = Socket as unknown as typeof WebSocket;
+  const source = await NodeSource.open('http://127.0.0.1:9', undefined, () => {}, { all: false, closed: false });
+  const settle = () => new Promise(resolve => setTimeout(resolve, 40));
+  const act = (address: string, action: string, values: Record<string, unknown> = {}) => source.act(n('EMIT', null, n('OP', 'act', n('ARG', address), n('ARG', action), n('ARG', null, n('OBJECT', null, ...Object.entries(values).map(([key, value]) => n('ENTRY', null, n('NAME', key), n('VALUE', value as string))))))));
+  try {
+    source.open('Endpoint'); source.open('Model'); await settle();
+    const group = source.open('Endpoint')!;
+    const add = part(group, 'CAN')![3].find(a => textOf(a, 'NAME') === 'add')!;
+    const key = part(add, 'PARAMS')![3].find(p => textOf(p, 'NAME') === 'apiKey')!;
+    assert.ok(part(key, 'SECRET'));
+    const description = source.open('', n('DESCRIBE'))!;
+    assert.ok(!description[3].some(c => textOf(c, 'NAME') === 'AiSetup'));
+    assert.equal(act('Endpoint', 'add', { service: 'openai', apiKey: 'secret-fixture-not-a-key' })[0], 'RECEIPT'); await settle();
+    assert.equal(act('Endpoint/e', 'settingsEdit', { service: 'custom', name: 'Renamed' })[0], 'RECEIPT'); await settle();
+    assert.equal(act('Endpoint/e', 'remove')[0], 'RECEIPT'); await settle();
+    assert.equal(act('Model', 'add', { modelType: 'LLM', endpointId: 'e', remoteModel: 'test-model' })[0], 'RECEIPT'); await settle();
+    assert.equal(act('Model/m', 'settingsEdit', { name: 'Renamed', modelType: 'LLM', endpointId: 'e', remoteModel: 'test-model' })[0], 'RECEIPT'); await settle();
+    assert.equal(act('Model/m', 'standard')[0], 'RECEIPT'); await settle();
+    assert.equal(act('Model/m', 'remove')[0], 'RECEIPT'); await settle();
+    for (const method of ['ai.addEndpoint', 'ai.updateEndpoint', 'ai.removeEndpoint', 'ai.addModel', 'ai.updateModel', 'ai.setDefaultModel', 'ai.removeModel']) assert.ok(f.calls.some(c => c.method === method), method);
+    assert.doesNotMatch(JSON.stringify(source.open('Endpoint')), /secret-fixture-not-a-key/);
+    assert.doesNotMatch(JSON.stringify(source.changes(0)), /secret-fixture-not-a-key/);
+  } finally { source.close(); globalThis.WebSocket = was; }
+});
+
+test('native local removal keeps downloads by default and deletes only when selected', async () => {
+  const f = fixture();
+  await DEEDS.removeLocalAi(f.own, {});
+  assert.deepEqual(f.calls.find(c => c.method === 'ai.localRemove')?.params, { deleteFiles: false });
+  f.calls.length = 0;
+  await DEEDS.removeLocalAi(f.own, { deleteFiles: true });
+  assert.deepEqual(f.calls.find(c => c.method === 'ai.localRemove')?.params, { deleteFiles: true });
+});
+
+test('CREATE-only model add does not attempt an UPDATE-only default assignment', async () => {
+  const f = fixture(); f.own.allows = method => method !== 'ai.setDefaultModel';
+  await DEEDS.addAiModel(f.own, { model: { modelType: 'LLM', endpointId: 'e', remoteModel: 'test-model' } });
+  assert.ok(f.calls.some(c => c.method === 'ai.addModel'));
+  assert.ok(!f.calls.some(c => c.method === 'ai.setDefaultModel'));
+});
+
+test('native model edits use its server id as an empty display-name default', async () => {
+  const f = fixture();
+  await DEEDS.updateAiModel(f.own, { model: { name: '', modelType: 'LLM', endpointId: 'e', remoteModel: 'test-model', nativeTools: false } }, { id: 'm' });
+  const input = f.calls.find(c => c.method === 'ai.updateModel')!.params;
+  assert.equal(input.id, 'm');
+  assert.equal((input.model as Record<string, unknown>).name, 'test-model');
+  assert.equal((input.model as Record<string, unknown>).nativeTools, false);
 });

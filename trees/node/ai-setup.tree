@@ -1,0 +1,1090 @@
+# WE appSettings/ai.ts and AiSettings.schema.ts at origin/dev 9f8a2f31a. Native port deeds own guarded forms.
+VIEW
+  FORMAT 1
+  NAME "AI & connections"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  USES ( PREFIX html, ADDRESS builtin:html )
+  FOR AiSetup
+  BODY
+    we:Column
+      LOCAL
+        FIELD ( NAME aiSetup, TYPE string, INITIAL ( VALUE "local" ), PERSIST settings.aiSetup )
+      PROP ( NAME gap, VALUE "group" )
+      PROP ( NAME width, VALUE "100%" )
+      IF
+        TEST <thing/values/settings/canManageAi>
+        THEN
+          we:Column
+            PROP ( NAME gap, VALUE "group" )
+            PROP ( NAME width, VALUE "100%" )
+            IF
+              TEST <thing/values/settings/error>
+              THEN
+                we:alert
+                  PROP ( NAME tone, VALUE "danger" )
+                  TEXT <thing/values/settings/error>
+            we:Column
+              PROP ( NAME bg, VALUE "surface" )
+              PROP ( NAME border, VALUE "1px solid border" )
+              PROP ( NAME r, VALUE "surface" )
+              PROP ( NAME p, VALUE "350" )
+              PROP ( NAME gap, VALUE "100" )
+              PROP ( NAME width, VALUE "100%" )
+              PROP ( NAME minWidth, VALUE "0" )
+              we:Row
+                PROP ( NAME gap, VALUE "250" )
+                PROP ( NAME ay, VALUE "start" )
+                PROP ( NAME width, VALUE "100%" )
+                PROP ( NAME mb, VALUE "200" )
+                we:Column
+                  PROP ( NAME gap, VALUE "lines" )
+                  PROP ( NAME flex, VALUE "1" )
+                  PROP ( NAME minWidth, VALUE "0" )
+                  we:Row
+                    PROP ( NAME gap, VALUE "related" )
+                    PROP ( NAME ay, VALUE "center" )
+                    PROP ( NAME wrap, VALUE true )
+                    we:text
+                      PROP ( NAME variant, VALUE "title" )
+                      PROP ( NAME tag, VALUE "h3" )
+                      TEXT "Models"
+                  we:text
+                    PROP ( NAME variant, VALUE "caption" )
+                    PROP ( NAME lineHeight, VALUE "1.45" )
+                    TEXT "The models your apps use, and the server each runs on. Change the default and every app that asks follows."
+                we:Row
+                  PROP ( NAME gap, VALUE "related" )
+                  PROP ( NAME ay, VALUE "center" )
+                  PROP ( NAME flexShrink, VALUE "0" )
+                  we:tooltip
+                    PROP ( NAME content, VALUE "Reload models" )
+                    PROP ( NAME placement, VALUE "top" )
+                    we:button
+                      PROP ( NAME variant, VALUE "ghost" )
+                      PROP ( NAME size, VALUE "sm" )
+                      PROP ( NAME label, VALUE "Reload models" )
+                      PROP ( NAME flexShrink, VALUE "0" )
+                      ON
+                        EVENT "click"
+                        DO
+                          CALL
+                            PROFILE page
+                            NAME go
+                            ARGS ( ARG "AiSetup|refresh" )
+                      PROP ( NAME loading, EXPR "'loadAiModels' in thing.values.settings.pending" )
+                      we:icon
+                        PROP ( NAME name, VALUE "arrows-clockwise" )
+                        PROP ( NAME size, VALUE "xs" )
+                  IF
+                    TEST <thing/values/settings/canConfigureAi>
+                    THEN
+                      we:button
+                        PROP ( NAME variant, VALUE "outline" )
+                        PROP ( NAME size, VALUE "sm" )
+                        PROP ( NAME gap, VALUE "150" )
+                        PROP ( NAME flexShrink, VALUE "0" )
+                        ON
+                          EVENT "click"
+                          DO
+                            CALL
+                              PROFILE page
+                              NAME go
+                              ARGS ( ARG "Model|add" )
+                        we:icon
+                          PROP ( NAME name, VALUE "plus" )
+                          PROP ( NAME size, VALUE "xs" )
+                        TEXT "Add a model"
+              IF
+                TEST ( EXPR "count(thing.values.settings.aiModels)" )
+                THEN
+                  we:Column
+                    PROP ( NAME gap, VALUE "0" )
+                    PROP ( NAME width, VALUE "100%" )
+                    IF
+                      TEST ( EXPR "count(thing.values.settings.aiModels.filter(m, m.kind == 'llm'))" )
+                      THEN
+                        we:Row
+                          PROP ( NAME gap, VALUE "peers" )
+                          PROP ( NAME ay, VALUE "center" )
+                          PROP ( NAME wrap, VALUE true )
+                          PROP ( NAME width, VALUE "100%" )
+                          PROP ( NAME minWidth, VALUE "0" )
+                          PROP ( NAME py, VALUE "item" )
+                          PROP ( NAME borderTop, VALUE "0" )
+                          we:Column
+                            PROP ( NAME gap, VALUE "0" )
+                            PROP ( NAME flex, VALUE "1 1 12rem" )
+                            PROP ( NAME minWidth, VALUE "0" )
+                            we:text
+                              PROP ( NAME fontSize, VALUE "200" )
+                              PROP ( NAME fontWeight, VALUE "medium" )
+                              TEXT "Default for writing and search"
+                            we:text
+                              PROP ( NAME fontSize, VALUE "100" )
+                              PROP ( NAME color, VALUE "text-muted" )
+                              PROP ( NAME lineHeight, VALUE "1.45" )
+                              TEXT "The chat model an app gets when it asks for one."
+                          we:Row
+                            PROP ( NAME gap, VALUE "related" )
+                            PROP ( NAME ay, VALUE "center" )
+                            PROP ( NAME flexShrink, VALUE "0" )
+                            we:select
+                              PROP ( NAME size, VALUE "sm" )
+                              PROP ( NAME label, VALUE "Default model" )
+                              PROP
+                                NAME options
+                                EXPR "thing.values.settings.aiModels.filter(m, m.kind == 'llm').map(m, { label: m.name, value: m.id })"
+                              PROP
+                                NAME value
+                                EXPR "first(thing.values.settings.aiModels.filter(m, m.kind == 'llm').filter(m, m.isDefault)).id ?? ''"
+                              PROP ( NAME disabled, EXPR "!thing.values.settings.canConfigureAi" )
+                              ON
+                                EVENT "change"
+                                DO
+                                  CALL
+                                    PROFILE page
+                                    NAME go
+                                    ARGS ( ARG ( EXPR "`Model/${event.detail}|standard`" ) )
+                    EACH
+                      ITEMS <thing/values/settings/aiModels>
+                      AS model
+                      we:Row
+                        PROP ( NAME gap, VALUE "peers" )
+                        PROP ( NAME ay, VALUE "center" )
+                        PROP ( NAME wrap, VALUE true )
+                        PROP ( NAME width, VALUE "100%" )
+                        PROP ( NAME minWidth, VALUE "0" )
+                        PROP ( NAME py, VALUE "item" )
+                        PROP ( NAME borderTop, VALUE "1px solid border" )
+                        we:icon-tile
+                          PROP
+                            NAME name
+                            EXPR "model.kind == 'transcription' || model.kind == 'speech' ? 'waveform' : model.kind == 'embedding' ? 'magnifying-glass' : 'sparkle'"
+                          PROP ( NAME size, VALUE "sm" )
+                          PROP ( NAME tone, EXPR "model.ready ? 'accent' : ''" )
+                        we:Column
+                          PROP ( NAME gap, VALUE "0" )
+                          PROP ( NAME flex, VALUE "1 1 12rem" )
+                          PROP ( NAME minWidth, VALUE "0" )
+                          we:Row
+                            PROP ( NAME gap, VALUE "related" )
+                            PROP ( NAME ay, VALUE "center" )
+                            PROP ( NAME wrap, VALUE true )
+                            PROP ( NAME minWidth, VALUE "0" )
+                            we:text
+                              PROP ( NAME fontSize, VALUE "200" )
+                              PROP ( NAME fontWeight, VALUE "medium" )
+                              TEXT <model/name>
+                            IF
+                              TEST <model/isDefault>
+                              THEN
+                                we:badge
+                                  PROP ( NAME size, VALUE "xs" )
+                                  PROP ( NAME tone, VALUE "accent" )
+                                  TEXT "Default"
+                          we:text
+                            PROP ( NAME fontSize, VALUE "100" )
+                            PROP ( NAME color, VALUE "text-muted" )
+                            PROP ( NAME lineHeight, VALUE "1.45" )
+                            TEXT
+                              EXPR "join([model.kindLabel, model.endpointName, model.remoteModel].filter(x, x), ' · ')"
+                          IF
+                            TEST ( EXPR "model.status.state == 'pulling'" )
+                            THEN
+                              we:Row
+                                PROP ( NAME gap, VALUE "related" )
+                                PROP ( NAME ay, VALUE "center" )
+                                PROP ( NAME width, VALUE "100%" )
+                                PROP ( NAME pt, VALUE "100" )
+                                we:Column
+                                  PROP ( NAME flex, VALUE "1" )
+                                  PROP ( NAME minWidth, VALUE "0" )
+                                  we:progress-bar
+                                    PROP ( NAME value, EXPR "model.status.progress ?? 0" )
+                                    PROP ( NAME max, VALUE 100 )
+                                    PROP ( NAME label, VALUE "Downloaded" )
+                                    PROP ( NAME size, VALUE "sm" )
+                                we:text
+                                  PROP ( NAME fontSize, VALUE "100" )
+                                  PROP ( NAME color, VALUE "accent-text" )
+                                  PROP ( NAME flexShrink, VALUE "0" )
+                                  TEXT <model/statusText>
+                            ELSE
+                              IF
+                                TEST ( EXPR "!model.ready" )
+                                THEN
+                                  we:text
+                                    PROP ( NAME fontSize, VALUE "100" )
+                                    PROP ( NAME color, VALUE "warning-text" )
+                                    TEXT <model/statusText>
+                        we:Row
+                          PROP ( NAME gap, VALUE "related" )
+                          PROP ( NAME ay, VALUE "center" )
+                          PROP ( NAME flexShrink, VALUE "0" )
+                          IF
+                            TEST <model/ready>
+                            THEN
+                              we:badge
+                                PROP ( NAME size, VALUE "xs" )
+                                PROP ( NAME tone, VALUE "success" )
+                                TEXT "Ready"
+                          IF
+                            TEST <thing/values/settings/canConfigureAi>
+                            THEN
+                              we:Row
+                                PROP ( NAME gap, VALUE "tight" )
+                                PROP ( NAME ay, VALUE "center" )
+                                we:tooltip
+                                  PROP ( NAME content, VALUE "Edit this model" )
+                                  PROP ( NAME placement, VALUE "top" )
+                                  we:button
+                                    PROP ( NAME variant, VALUE "ghost" )
+                                    PROP ( NAME size, VALUE "sm" )
+                                    PROP ( NAME label, VALUE "Edit this model" )
+                                    ON
+                                      EVENT "click"
+                                      DO
+                                        CALL
+                                          PROFILE page
+                                          NAME go
+                                          ARGS ( ARG ( EXPR "`Model/${model.id}|settingsEdit`" ) )
+                                    PROP ( NAME flexShrink, VALUE "0" )
+                                    we:icon
+                                      PROP ( NAME name, VALUE "pencil-simple" )
+                                      PROP ( NAME size, VALUE "xs" )
+                                we:tooltip
+                                  PROP ( NAME content, VALUE "Remove this model" )
+                                  PROP ( NAME placement, VALUE "top" )
+                                  we:button
+                                    PROP ( NAME variant, VALUE "ghost" )
+                                    PROP ( NAME size, VALUE "sm" )
+                                    PROP ( NAME label, VALUE "Remove this model" )
+                                    ON
+                                      EVENT "click"
+                                      DO
+                                        CALL
+                                          PROFILE page
+                                          NAME go
+                                          ARGS ( ARG ( EXPR "`Model/${model.id}|remove`" ) )
+                                    PROP ( NAME flexShrink, VALUE "0" )
+                                    we:icon
+                                      PROP ( NAME name, VALUE "trash" )
+                                      PROP ( NAME size, VALUE "xs" )
+                ELSE
+                  we:text
+                    PROP ( NAME fontSize, VALUE "100" )
+                    PROP ( NAME color, VALUE "text-muted" )
+                    PROP ( NAME lineHeight, VALUE "1.45" )
+                    TEXT "No models are set up, so apps that ask for one have nothing to use. Set up where models run below, then add one."
+            we:Column
+              PROP ( NAME bg, VALUE "surface" )
+              PROP ( NAME border, VALUE "1px solid border" )
+              PROP ( NAME r, VALUE "surface" )
+              PROP ( NAME p, VALUE "350" )
+              PROP ( NAME gap, VALUE "100" )
+              PROP ( NAME width, VALUE "100%" )
+              PROP ( NAME minWidth, VALUE "0" )
+              we:Row
+                PROP ( NAME gap, VALUE "250" )
+                PROP ( NAME ay, VALUE "start" )
+                PROP ( NAME width, VALUE "100%" )
+                PROP ( NAME mb, VALUE "200" )
+                we:Column
+                  PROP ( NAME gap, VALUE "lines" )
+                  PROP ( NAME flex, VALUE "1" )
+                  PROP ( NAME minWidth, VALUE "0" )
+                  we:Row
+                    PROP ( NAME gap, VALUE "related" )
+                    PROP ( NAME ay, VALUE "center" )
+                    PROP ( NAME wrap, VALUE true )
+                    we:text
+                      PROP ( NAME variant, VALUE "title" )
+                      PROP ( NAME tag, VALUE "h3" )
+                      TEXT "Where models run"
+                  we:text
+                    PROP ( NAME variant, VALUE "caption" )
+                    PROP ( NAME lineHeight, VALUE "1.45" )
+                    TEXT "A server on this computer keeps your words here. A server elsewhere, or a service with your own key, is the fallback when a model cannot run here."
+              we:Column
+                PROP ( NAME gap, VALUE "group" )
+                PROP ( NAME width, VALUE "100%" )
+                PROP ( NAME pt, VALUE "100" )
+                IF
+                  TEST
+                    EXPR "!(!(!thing.values.settings.localAi.installed && !count(thing.values.settings.aiEndpoints))) && count(thing.values.settings.aiSetupOptions) > 1"
+                  THEN
+                    we:Column
+                      PROP ( NAME gap, VALUE "peers" )
+                      we:Column
+                        PROP ( NAME gap, VALUE "100" )
+                        we:text
+                          PROP ( NAME fontWeight, VALUE "semibold" )
+                          TEXT "Set up AI"
+                        we:text
+                          PROP ( NAME variant, VALUE "footnote" )
+                          PROP ( NAME color, VALUE "text-muted" )
+                          TEXT ( EXPR "`Choose where ${\"Coasys Browser\"} runs AI.`" )
+                      we:Row
+                        PROP ( NAME gap, VALUE "peers" )
+                        PROP ( NAME wrap, VALUE true )
+                        IF
+                          TEST ( EXPR "'local' in thing.values.settings.aiSetupOptions" )
+                          THEN
+                            we:button
+                              PROP ( NAME variant, VALUE "bare" )
+                              PROP ( NAME flex, VALUE "1 1 200px" )
+                              PROP ( NAME minWidth, VALUE "0" )
+                              PROP ( NAME ay, VALUE "stretch" )
+                              ON
+                                EVENT "click"
+                                DO
+                                  SET_LOCAL ( NAME aiSetup, VALUE "local" )
+                              we:Column
+                                PROP ( NAME gap, VALUE "related" )
+                                PROP ( NAME p, VALUE "400" )
+                                PROP ( NAME ax, VALUE "start" )
+                                PROP ( NAME width, VALUE "100%" )
+                                PROP ( NAME height, VALUE "100%" )
+                                PROP ( NAME r, VALUE "surface" )
+                                PROP ( NAME bg, EXPR "local.aiSetup == 'local' ? 'accent-soft' : 'surface'" )
+                                PROP
+                                  NAME border
+                                  EXPR "local.aiSetup == 'local' ? '1px solid accent-border' : '1px solid border'"
+                                PROP ( NAME hoverProps, OBJECT ( ENTRY ( NAME borderColor, VALUE "border-hover" ) ) )
+                                we:icon
+                                  PROP ( NAME name, VALUE "cpu" )
+                                  PROP ( NAME size, VALUE "lg" )
+                                  PROP ( NAME color, EXPR "local.aiSetup == 'local' ? 'accent-text' : 'text-muted'" )
+                                we:text
+                                  PROP ( NAME fontWeight, VALUE "semibold" )
+                                  TEXT "Local (recommended)"
+                                we:text
+                                  PROP ( NAME variant, VALUE "footnote" )
+                                  PROP ( NAME color, VALUE "text-muted" )
+                                  PROP ( NAME textAlign, VALUE "left" )
+                                  TEXT "Sets up a private AI server on this computer. Nothing leaves it."
+                        IF
+                          TEST ( EXPR "'server' in thing.values.settings.aiSetupOptions" )
+                          THEN
+                            we:button
+                              PROP ( NAME variant, VALUE "bare" )
+                              PROP ( NAME flex, VALUE "1 1 200px" )
+                              PROP ( NAME minWidth, VALUE "0" )
+                              PROP ( NAME ay, VALUE "stretch" )
+                              ON
+                                EVENT "click"
+                                DO
+                                  SET_LOCAL ( NAME aiSetup, VALUE "server" )
+                              we:Column
+                                PROP ( NAME gap, VALUE "related" )
+                                PROP ( NAME p, VALUE "400" )
+                                PROP ( NAME ax, VALUE "start" )
+                                PROP ( NAME width, VALUE "100%" )
+                                PROP ( NAME height, VALUE "100%" )
+                                PROP ( NAME r, VALUE "surface" )
+                                PROP ( NAME bg, EXPR "local.aiSetup == 'server' ? 'accent-soft' : 'surface'" )
+                                PROP
+                                  NAME border
+                                  EXPR "local.aiSetup == 'server' ? '1px solid accent-border' : '1px solid border'"
+                                PROP ( NAME hoverProps, OBJECT ( ENTRY ( NAME borderColor, VALUE "border-hover" ) ) )
+                                we:icon
+                                  PROP ( NAME name, VALUE "hard-drives" )
+                                  PROP ( NAME size, VALUE "lg" )
+                                  PROP ( NAME color, EXPR "local.aiSetup == 'server' ? 'accent-text' : 'text-muted'" )
+                                we:text
+                                  PROP ( NAME fontWeight, VALUE "semibold" )
+                                  TEXT "External endpoint"
+                                we:text
+                                  PROP ( NAME variant, VALUE "footnote" )
+                                  PROP ( NAME color, VALUE "text-muted" )
+                                  PROP ( NAME textAlign, VALUE "left" )
+                                  TEXT "Use a model server by its address, or a service such as OpenAI with your key."
+                        IF
+                          TEST ( EXPR "'skip' in thing.values.settings.aiSetupOptions" )
+                          THEN
+                            we:button
+                              PROP ( NAME variant, VALUE "bare" )
+                              PROP ( NAME flex, VALUE "1 1 200px" )
+                              PROP ( NAME minWidth, VALUE "0" )
+                              PROP ( NAME ay, VALUE "stretch" )
+                              ON
+                                EVENT "click"
+                                DO
+                                  SET_LOCAL ( NAME aiSetup, VALUE "skip" )
+                              we:Column
+                                PROP ( NAME gap, VALUE "related" )
+                                PROP ( NAME p, VALUE "400" )
+                                PROP ( NAME ax, VALUE "start" )
+                                PROP ( NAME width, VALUE "100%" )
+                                PROP ( NAME height, VALUE "100%" )
+                                PROP ( NAME r, VALUE "surface" )
+                                PROP ( NAME bg, EXPR "local.aiSetup == 'skip' ? 'accent-soft' : 'surface'" )
+                                PROP
+                                  NAME border
+                                  EXPR "local.aiSetup == 'skip' ? '1px solid accent-border' : '1px solid border'"
+                                PROP ( NAME hoverProps, OBJECT ( ENTRY ( NAME borderColor, VALUE "border-hover" ) ) )
+                                we:icon
+                                  PROP ( NAME name, VALUE "x" )
+                                  PROP ( NAME size, VALUE "lg" )
+                                  PROP ( NAME color, EXPR "local.aiSetup == 'skip' ? 'accent-text' : 'text-muted'" )
+                                we:text
+                                  PROP ( NAME fontWeight, VALUE "semibold" )
+                                  TEXT "Skip"
+                                we:text
+                                  PROP ( NAME variant, VALUE "footnote" )
+                                  PROP ( NAME color, VALUE "text-muted" )
+                                  PROP ( NAME textAlign, VALUE "left" )
+                                  TEXT "No AI for now. Come back here when you want it."
+                      IF
+                        TEST ( EXPR "local.aiSetup == 'skip'" )
+                        THEN
+                          we:text
+                            PROP ( NAME variant, VALUE "footnote" )
+                            PROP ( NAME color, VALUE "text-muted" )
+                            PROP ( NAME italic, VALUE true )
+                            TEXT "No AI for now. Apps asking for a model will have nothing to use until one is set up."
+                IF
+                  TEST
+                    EXPR "thing.values.settings.canUseLocalAi && ((!(!thing.values.settings.localAi.installed && !count(thing.values.settings.aiEndpoints))) || local.aiSetup == 'local')"
+                  THEN
+                    we:Column
+                      LOCAL
+                      we:Column
+                        PROP ( NAME gap, VALUE "peers" )
+                        we:Row
+                          PROP ( NAME gap, VALUE "peers" )
+                          PROP ( NAME ay, VALUE "center" )
+                          PROP ( NAME ax, VALUE "between" )
+                          we:Row
+                            PROP ( NAME gap, VALUE "related" )
+                            PROP ( NAME ay, VALUE "center" )
+                            we:icon
+                              PROP ( NAME name, VALUE "cpu" )
+                              PROP ( NAME color, VALUE "text-muted" )
+                            we:text
+                              PROP ( NAME fontWeight, VALUE "semibold" )
+                              TEXT "Local AI"
+                          we:button
+                            PROP ( NAME variant, VALUE "ghost" )
+                            PROP ( NAME size, VALUE "sm" )
+                            ON
+                              EVENT "click"
+                              DO
+                                CALL
+                                  PROFILE page
+                                  NAME go
+                                  ARGS ( ARG "AiSetup|refresh" )
+                            PROP ( NAME loading, EXPR "'loadLocalAi' in thing.values.settings.pending" )
+                            we:icon
+                              PROP ( NAME name, VALUE "arrows-clockwise" )
+                        IF
+                          TEST <thing/values/settings/localAi/loaded>
+                          THEN
+                            we:Column
+                              PROP ( NAME gap, VALUE "peers" )
+                              we:Column
+                                PROP ( NAME gap, VALUE "tight" )
+                                PROP ( NAME bg, VALUE "surface" )
+                                PROP ( NAME r, VALUE "300" )
+                                PROP ( NAME px, VALUE "300" )
+                                PROP ( NAME py, VALUE "300" )
+                                we:text
+                                  PROP ( NAME variant, VALUE "label" )
+                                  TEXT <thing/values/settings/localAi/device>
+                                EACH
+                                  ITEMS <thing/values/settings/localAi/gpus>
+                                  AS line
+                                  we:text
+                                    PROP ( NAME variant, VALUE "footnote" )
+                                    PROP ( NAME color, VALUE "text-muted" )
+                                    TEXT <line>
+                                we:text
+                                  PROP ( NAME variant, VALUE "footnote" )
+                                  PROP ( NAME color, VALUE "text-muted" )
+                                  TEXT <thing/values/settings/localAi/compute>
+                                we:text
+                                  PROP ( NAME variant, VALUE "footnote" )
+                                  PROP ( NAME color, VALUE "text-muted" )
+                                  TEXT <thing/values/settings/localAi/budget>
+                                EACH
+                                  ITEMS <thing/values/settings/localAi/notes>
+                                  AS line
+                                  we:text
+                                    PROP ( NAME variant, VALUE "footnote" )
+                                    PROP ( NAME color, VALUE "text-faint" )
+                                    TEXT <line>
+                              we:Column
+                                PROP ( NAME gap, VALUE "related" )
+                                PROP ( NAME bg, VALUE "surface" )
+                                PROP ( NAME r, VALUE "300" )
+                                PROP ( NAME px, VALUE "300" )
+                                PROP ( NAME py, VALUE "300" )
+                                EACH
+                                  ITEMS <thing/values/settings/localAi/items>
+                                  AS item
+                                  we:Row
+                                    PROP ( NAME gap, VALUE "peers" )
+                                    PROP ( NAME ay, VALUE "center" )
+                                    PROP ( NAME ax, VALUE "between" )
+                                    we:Column
+                                      PROP ( NAME gap, VALUE "0" )
+                                      PROP ( NAME minWidth, VALUE "0" )
+                                      we:Row
+                                        PROP ( NAME gap, VALUE "related" )
+                                        PROP ( NAME ay, VALUE "center" )
+                                        PROP ( NAME minWidth, VALUE "0" )
+                                        we:text
+                                          PROP ( NAME variant, VALUE "label" )
+                                          PROP ( NAME truncate, VALUE true )
+                                          TEXT <item/label>
+                                      IF
+                                        TEST <item/detail>
+                                        THEN
+                                          we:text
+                                            PROP ( NAME variant, VALUE "footnote" )
+                                            PROP ( NAME color, VALUE "text-muted" )
+                                            TEXT <item/detail>
+                                    we:text
+                                      PROP ( NAME variant, VALUE "footnote" )
+                                      PROP ( NAME color, EXPR "item.done ? 'success-text' : 'text-muted'" )
+                                      TEXT <item/sizeText>
+                                EACH
+                                  ITEMS <thing/values/settings/localAi/planNotes>
+                                  AS line
+                                  we:text
+                                    PROP ( NAME variant, VALUE "footnote" )
+                                    PROP ( NAME color, VALUE "text-muted" )
+                                    TEXT <line>
+                                EACH
+                                  ITEMS <thing/values/settings/localAi/unavailable>
+                                  AS line
+                                  we:text
+                                    PROP ( NAME variant, VALUE "footnote" )
+                                    PROP ( NAME color, VALUE "warning-text" )
+                                    TEXT <line>
+                                EACH
+                                  ITEMS <thing/values/settings/localAi/reasons>
+                                  AS line
+                                  we:text
+                                    PROP ( NAME variant, VALUE "footnote" )
+                                    PROP
+                                      NAME color
+                                      EXPR "thing.values.settings.localAi.fits ? 'text-muted' : 'danger-text'"
+                                    TEXT <line>
+                                we:text
+                                  PROP ( NAME variant, VALUE "label" )
+                                  PROP
+                                    NAME color
+                                    EXPR "thing.values.settings.localAi.fits ? 'text' : 'danger-text'"
+                                  TEXT <thing/values/settings/localAi/summary>
+                                IF
+                                  TEST
+                                    EXPR "!thing.values.settings.localAi.installed || thing.values.settings.localAi.incomplete"
+                                  THEN
+                                    we:text
+                                      PROP ( NAME variant, VALUE "footnote" )
+                                      PROP ( NAME color, VALUE "text-muted" )
+                                      TEXT "An install cannot be cancelled, and it continues if you close Settings. When it is installed, the model servers start with Coasys."
+                              IF
+                                TEST <thing/values/settings/localAi/progress>
+                                THEN
+                                  we:Column
+                                    PROP ( NAME gap, VALUE "related" )
+                                    we:progress-bar
+                                      PROP ( NAME value, VALUE <thing/values/settings/localAi/progress/percent> )
+                                      PROP ( NAME max, VALUE 100 )
+                                      PROP ( NAME size, VALUE "sm" )
+                                      PROP
+                                        NAME tone
+                                        EXPR "thing.values.settings.localAi.progress.failed ? 'danger' : 'accent'"
+                                    we:text
+                                      PROP ( NAME variant, VALUE "footnote" )
+                                      PROP
+                                        NAME color
+                                        EXPR "thing.values.settings.localAi.progress.failed ? 'danger-text' : 'text-muted'"
+                                      TEXT <thing/values/settings/localAi/progress/text>
+                              IF
+                                TEST
+                                  EXPR "thing.values.settings.localAi.installed && count(thing.values.settings.localAi.runtimes)"
+                                THEN
+                                  we:Column
+                                    PROP ( NAME gap, VALUE "related" )
+                                    EACH
+                                      ITEMS <thing/values/settings/localAi/runtimes>
+                                      AS runtime
+                                      we:Row
+                                        PROP ( NAME gap, VALUE "related" )
+                                        PROP ( NAME ay, VALUE "center" )
+                                        we:icon
+                                          PROP
+                                            NAME name
+                                            EXPR "runtime.tone == 'success' ? 'check-circle' : runtime.tone == 'idle' ? 'pause-circle' : 'warning'"
+                                          PROP ( NAME size, VALUE "sm" )
+                                          PROP
+                                            NAME color
+                                            EXPR "runtime.tone == 'success' ? 'success-text' : runtime.tone == 'idle' ? 'text-muted' : 'warning-text'"
+                                        we:Column
+                                          PROP ( NAME gap, VALUE "0" )
+                                          PROP ( NAME minWidth, VALUE "0" )
+                                          we:text
+                                            PROP ( NAME variant, VALUE "label" )
+                                            TEXT <runtime/label>
+                                          we:text
+                                            PROP ( NAME variant, VALUE "footnote" )
+                                            PROP
+                                              NAME color
+                                              EXPR "runtime.tone == 'warning' ? 'warning-text' : 'text-muted'"
+                                            TEXT <runtime/stateText>
+                              IF
+                                TEST <thing/values/settings/canConfigureLocalAi>
+                                THEN
+                                  we:Row
+                                    PROP ( NAME gap, VALUE "related" )
+                                    PROP ( NAME ay, VALUE "center" )
+                                    PROP ( NAME wrap, VALUE true )
+                                    IF
+                                      TEST <thing/values/settings/localAi/installed>
+                                      THEN
+                                        we:Row
+                                          PROP ( NAME gap, VALUE "related" )
+                                          PROP ( NAME ay, VALUE "center" )
+                                          IF
+                                            TEST <thing/values/settings/localAi/anyRunning>
+                                            THEN
+                                              we:button
+                                                PROP ( NAME text, VALUE "Stop" )
+                                                PROP ( NAME size, VALUE "sm" )
+                                                PROP ( NAME variant, VALUE "soft" )
+                                                PROP
+                                                  NAME loading
+                                                  EXPR "'stopLocalAi' in thing.values.settings.pending"
+                                                PROP
+                                                  NAME disabled
+                                                  VALUE <thing/values/settings/localAi/installing>
+                                                ON
+                                                  EVENT "click"
+                                                  DO
+                                                    CALL
+                                                      PROFILE page
+                                                      NAME go
+                                                      ARGS ( ARG "LocalAi|stop" )
+                                                we:icon
+                                                  PROP ( NAME name, VALUE "stop" )
+                                          IF
+                                            TEST <thing/values/settings/localAi/canStart>
+                                            THEN
+                                              we:button
+                                                PROP ( NAME text, VALUE "Start" )
+                                                PROP ( NAME size, VALUE "sm" )
+                                                PROP
+                                                  NAME loading
+                                                  EXPR "'startLocalAi' in thing.values.settings.pending"
+                                                PROP
+                                                  NAME disabled
+                                                  VALUE <thing/values/settings/localAi/installing>
+                                                ON
+                                                  EVENT "click"
+                                                  DO
+                                                    CALL
+                                                      PROFILE page
+                                                      NAME go
+                                                      ARGS ( ARG "LocalAi|start" )
+                                                we:icon
+                                                  PROP ( NAME name, VALUE "play" )
+                                      ELSE
+                                        we:button
+                                          PROP ( NAME text, VALUE <thing/values/settings/localAi/installLabel> )
+                                          PROP ( NAME size, VALUE "sm" )
+                                          PROP ( NAME disabled, EXPR "!thing.values.settings.localAi.canInstall" )
+                                          PROP ( NAME loading, VALUE <thing/values/settings/localAi/installing> )
+                                          ON
+                                            EVENT "click"
+                                            DO
+                                              CALL
+                                                PROFILE page
+                                                NAME go
+                                                ARGS ( ARG "LocalAi|install" )
+                                          we:icon
+                                            PROP ( NAME name, VALUE "download" )
+                                    IF
+                                      TEST
+                                        EXPR "thing.values.settings.localAi.installed && thing.values.settings.localAi.incomplete"
+                                      THEN
+                                        we:button
+                                          PROP ( NAME text, VALUE <thing/values/settings/localAi/installLabel> )
+                                          PROP ( NAME size, VALUE "sm" )
+                                          PROP ( NAME disabled, EXPR "!thing.values.settings.localAi.canInstall" )
+                                          PROP ( NAME loading, VALUE <thing/values/settings/localAi/installing> )
+                                          ON
+                                            EVENT "click"
+                                            DO
+                                              CALL
+                                                PROFILE page
+                                                NAME go
+                                                ARGS ( ARG "LocalAi|install" )
+                                          we:icon
+                                            PROP ( NAME name, VALUE "download" )
+                                    IF
+                                      TEST
+                                        EXPR "thing.values.settings.localAi.installed && !thing.values.settings.localAi.installing"
+                                      THEN
+                                        we:button
+                                          PROP ( NAME text, VALUE "Remove" )
+                                          PROP ( NAME size, VALUE "sm" )
+                                          PROP ( NAME variant, VALUE "ghost" )
+                                          PROP ( NAME tone, VALUE "danger" )
+                                          ON
+                                            EVENT "click"
+                                            DO
+                                              CALL
+                                                PROFILE page
+                                                NAME go
+                                                ARGS ( ARG "LocalAi|remove" )
+                                          we:icon
+                                            PROP ( NAME name, VALUE "trash" )
+                                ELSE
+                                  we:text
+                                    PROP ( NAME variant, VALUE "footnote" )
+                                    PROP ( NAME color, VALUE "text-muted" )
+                                    TEXT "Set up local AI in the ADAM launcher on this node, or ask its operator."
+                          ELSE
+                            we:text
+                              PROP ( NAME variant, VALUE "footnote" )
+                              PROP ( NAME color, VALUE "text-muted" )
+                              TEXT "Checking this device…"
+                      IF
+                        TEST <thing/values/settings/canConfigureLocalAi>
+                        THEN
+                IF
+                  TEST
+                    EXPR "!(!(!(!thing.values.settings.localAi.installed && !count(thing.values.settings.aiEndpoints))) && count(thing.values.settings.aiSetupOptions) > 1) || local.aiSetup == 'server'"
+                  THEN
+                    IF
+                      TEST <thing/values/settings/canManageAiEndpoints>
+                      THEN
+                        we:Column
+                          PROP ( NAME gap, VALUE "peers" )
+                          we:Row
+                            PROP ( NAME gap, VALUE "peers" )
+                            PROP ( NAME ay, VALUE "center" )
+                            PROP ( NAME ax, VALUE "between" )
+                            we:Row
+                              PROP ( NAME gap, VALUE "related" )
+                              PROP ( NAME ay, VALUE "center" )
+                              we:icon
+                                PROP ( NAME name, VALUE "hard-drives" )
+                                PROP ( NAME color, VALUE "text-muted" )
+                              we:text
+                                PROP ( NAME fontWeight, VALUE "semibold" )
+                                TEXT "Model servers"
+                            we:button
+                              PROP ( NAME variant, VALUE "ghost" )
+                              PROP ( NAME size, VALUE "sm" )
+                              ON
+                                EVENT "click"
+                                DO
+                                  CALL
+                                    PROFILE page
+                                    NAME go
+                                    ARGS ( ARG "AiSetup|refresh" )
+                              PROP ( NAME loading, EXPR "'loadAiModels' in thing.values.settings.pending" )
+                              we:icon
+                                PROP ( NAME name, VALUE "arrows-clockwise" )
+                          IF
+                            TEST ( EXPR "count(thing.values.settings.aiEndpoints)" )
+                            THEN
+                              we:Column
+                                PROP ( NAME gap, VALUE "related" )
+                                EACH
+                                  ITEMS <thing/values/settings/aiEndpoints>
+                                  AS endpoint
+                                  we:Column
+                                    PROP ( NAME gap, VALUE "related" )
+                                    PROP ( NAME bg, VALUE "surface" )
+                                    PROP ( NAME r, VALUE "300" )
+                                    PROP ( NAME px, VALUE "300" )
+                                    PROP ( NAME py, VALUE "300" )
+                                    we:Row
+                                      PROP ( NAME gap, VALUE "peers" )
+                                      PROP ( NAME ay, VALUE "center" )
+                                      PROP ( NAME ax, VALUE "between" )
+                                      we:Row
+                                        PROP ( NAME gap, VALUE "related" )
+                                        PROP ( NAME ay, VALUE "center" )
+                                        we:text
+                                          PROP ( NAME variant, VALUE "label" )
+                                          TEXT <endpoint/name>
+                                        we:badge
+                                          PROP ( NAME size, VALUE "xs" )
+                                          TEXT <endpoint/kindLabel>
+                                      IF
+                                        TEST ( EXPR "thing.values.settings.canConfigureAi && endpoint.editable" )
+                                        THEN
+                                          we:Row
+                                            PROP ( NAME gap, VALUE "related" )
+                                            PROP ( NAME ay, VALUE "center" )
+                                            we:button
+                                              PROP ( NAME variant, VALUE "ghost" )
+                                              PROP ( NAME size, VALUE "sm" )
+                                              ON
+                                                EVENT "click"
+                                                DO
+                                                  CALL
+                                                    PROFILE page
+                                                    NAME go
+                                                    ARGS ( ARG ( EXPR "`Endpoint/${endpoint.id}|settingsEdit`" ) )
+                                              we:icon
+                                                PROP ( NAME name, VALUE "pencil-simple" )
+                                            we:button
+                                              PROP ( NAME variant, VALUE "ghost" )
+                                              PROP ( NAME size, VALUE "sm" )
+                                              ON
+                                                EVENT "click"
+                                                DO
+                                                  CALL
+                                                    PROFILE page
+                                                    NAME go
+                                                    ARGS ( ARG ( EXPR "`Endpoint/${endpoint.id}|remove`" ) )
+                                              we:icon
+                                                PROP ( NAME name, VALUE "trash" )
+                                    we:text
+                                      PROP ( NAME variant, VALUE "footnote" )
+                                      PROP ( NAME color, VALUE "text-muted" )
+                                      TEXT
+                                        EXPR "endpoint.managed ? 'Runs on this computer. Start, stop or remove it under Local AI.' : endpoint.baseUrl"
+                                    we:Row
+                                      PROP ( NAME gap, VALUE "related" )
+                                      PROP ( NAME ay, VALUE "center" )
+                                      PROP ( NAME wrap, VALUE true )
+                                      we:icon
+                                        PROP ( NAME name, EXPR "endpoint.healthy ? 'check-circle' : 'warning'" )
+                                        PROP ( NAME size, VALUE "sm" )
+                                        PROP ( NAME color, EXPR "endpoint.healthy ? 'success-text' : 'warning-text'" )
+                                      we:text
+                                        PROP ( NAME variant, VALUE "footnote" )
+                                        PROP ( NAME color, EXPR "endpoint.healthy ? 'text-muted' : 'warning-text'" )
+                                        TEXT <endpoint/healthText>
+                                      IF
+                                        TEST <endpoint/modelCount>
+                                        THEN
+                                          we:text
+                                            PROP ( NAME variant, VALUE "footnote" )
+                                            PROP ( NAME color, VALUE "text-muted" )
+                                            TEXT
+                                              EXPR "`· ${endpoint.modelCount} ${plural(endpoint.modelCount, 'model', 'models')} use it`"
+                            ELSE
+                              we:text
+                                PROP ( NAME variant, VALUE "footnote" )
+                                PROP ( NAME color, VALUE "text-muted" )
+                                PROP ( NAME italic, VALUE true )
+                                TEXT "No model server is added. Every model runs on one."
+                          IF
+                            TEST ( EXPR "count(thing.values.settings.aiDetectedEndpoints)" )
+                            THEN
+                              we:Column
+                                PROP ( NAME gap, VALUE "related" )
+                                we:text
+                                  PROP ( NAME variant, VALUE "overline" )
+                                  PROP ( NAME color, VALUE "text-muted" )
+                                  TEXT "On this machine"
+                                EACH
+                                  ITEMS <thing/values/settings/aiDetectedEndpoints>
+                                  AS found
+                                  we:Row
+                                    PROP ( NAME gap, VALUE "peers" )
+                                    PROP ( NAME ay, VALUE "center" )
+                                    PROP ( NAME ax, VALUE "between" )
+                                    PROP ( NAME bg, VALUE "surface" )
+                                    PROP ( NAME r, VALUE "300" )
+                                    PROP ( NAME px, VALUE "item" )
+                                    PROP ( NAME py, VALUE "item" )
+                                    we:Column
+                                      PROP ( NAME gap, VALUE "tight" )
+                                      we:text
+                                        PROP ( NAME variant, VALUE "label" )
+                                        TEXT <found/label>
+                                      we:text
+                                        PROP ( NAME variant, VALUE "footnote" )
+                                        PROP ( NAME color, VALUE "text-muted" )
+                                        TEXT <found/detail>
+                                    IF
+                                      TEST <thing/values/settings/canConfigureAi>
+                                      THEN
+                                        we:button
+                                          PROP ( NAME size, VALUE "sm" )
+                                          PROP ( NAME variant, VALUE "soft" )
+                                          PROP ( NAME text, VALUE "Add" )
+                                          PROP
+                                            NAME loading
+                                            EXPR "'addDetectedEndpoint' in thing.values.settings.pending"
+                                          ON
+                                            EVENT "click"
+                                            DO
+                                              CALL
+                                                PROFILE page
+                                                NAME go
+                                                ARGS ( ARG ( EXPR "`Endpoint|add|${found.baseUrl}|${found.kind}`" ) )
+                                          we:icon
+                                            PROP ( NAME name, VALUE "plus" )
+                            ELSE
+                              IF
+                                TEST
+                                  EXPR "!count(thing.values.settings.aiEndpoints) && count(thing.values.settings.aiInstallLinks)"
+                                THEN
+                                  we:Row
+                                    PROP ( NAME gap, VALUE "related" )
+                                    PROP ( NAME ay, VALUE "center" )
+                                    PROP ( NAME wrap, VALUE true )
+                                    we:text
+                                      PROP ( NAME variant, VALUE "footnote" )
+                                      PROP ( NAME color, VALUE "text-muted" )
+                                      TEXT "No model server found. Install one, then look again:"
+                                    EACH
+                                      ITEMS <thing/values/settings/aiInstallLinks>
+                                      AS link
+                                      we:link
+                                        PROP ( NAME href, VALUE <link/url> )
+                                        PROP ( NAME target, VALUE "_blank" )
+                                        TEXT <link/label>
+                          IF
+                            TEST <thing/values/settings/canConfigureAi>
+                            THEN
+                              we:Row
+                                PROP ( NAME gap, VALUE "related" )
+                                we:button
+                                  PROP ( NAME text, VALUE "Add a server" )
+                                  PROP ( NAME size, VALUE "sm" )
+                                  PROP ( NAME variant, VALUE "soft" )
+                                  ON
+                                    EVENT "click"
+                                    DO
+                                      CALL
+                                        PROFILE page
+                                        NAME go
+                                        ARGS ( ARG "Endpoint|add" )
+                                  we:icon
+                                    PROP ( NAME name, VALUE "plus" )
+                                we:button
+                                  PROP ( NAME text, VALUE "Look on this machine" )
+                                  PROP ( NAME size, VALUE "sm" )
+                                  PROP ( NAME variant, VALUE "ghost" )
+                                  PROP ( NAME loading, EXPR "'detectAiEndpoints' in thing.values.settings.pending" )
+                                  ON
+                                    EVENT "click"
+                                    DO
+                                      CALL
+                                        PROFILE page
+                                        NAME go
+                                        ARGS ( ARG "AiSetup|detect" )
+                                  we:icon
+                                    PROP ( NAME name, VALUE "magnifying-glass" )
+            we:Column
+              PROP ( NAME bg, VALUE "surface" )
+              PROP ( NAME border, VALUE "1px solid border" )
+              PROP ( NAME r, VALUE "surface" )
+              PROP ( NAME p, VALUE "350" )
+              PROP ( NAME gap, VALUE "100" )
+              PROP ( NAME width, VALUE "100%" )
+              PROP ( NAME minWidth, VALUE "0" )
+              we:Row
+                PROP ( NAME gap, VALUE "250" )
+                PROP ( NAME ay, VALUE "start" )
+                PROP ( NAME width, VALUE "100%" )
+                PROP ( NAME mb, VALUE "200" )
+                we:Column
+                  PROP ( NAME gap, VALUE "lines" )
+                  PROP ( NAME flex, VALUE "1" )
+                  PROP ( NAME minWidth, VALUE "0" )
+                  we:Row
+                    PROP ( NAME gap, VALUE "related" )
+                    PROP ( NAME ay, VALUE "center" )
+                    PROP ( NAME wrap, VALUE true )
+                    we:text
+                      PROP ( NAME variant, VALUE "title" )
+                      PROP ( NAME tag, VALUE "h3" )
+                      TEXT "Prompts apps use"
+                  we:text
+                    PROP ( NAME variant, VALUE "caption" )
+                    PROP ( NAME lineHeight, VALUE "1.45" )
+                    TEXT "What each app asks the model to do."
+                we:tooltip
+                  PROP ( NAME content, VALUE "Reload prompts" )
+                  PROP ( NAME placement, VALUE "top" )
+                  we:button
+                    PROP ( NAME variant, VALUE "ghost" )
+                    PROP ( NAME size, VALUE "sm" )
+                    PROP ( NAME label, VALUE "Reload prompts" )
+                    PROP ( NAME flexShrink, VALUE "0" )
+                    ON
+                      EVENT "click"
+                      DO
+                        CALL
+                          PROFILE page
+                          NAME go
+                          ARGS ( ARG "AiSetup|refresh" )
+                    PROP ( NAME loading, EXPR "'loadAiTasks' in thing.values.settings.pending" )
+                    we:icon
+                      PROP ( NAME name, VALUE "arrows-clockwise" )
+                      PROP ( NAME size, VALUE "xs" )
+              IF
+                TEST ( EXPR "count(thing.values.settings.aiTasks)" )
+                THEN
+                  we:Column
+                    PROP ( NAME gap, VALUE "0" )
+                    PROP ( NAME width, VALUE "100%" )
+                    EACH
+                      ITEMS <thing/values/settings/aiTasks>
+                      AS task
+                      we:Row
+                        PROP ( NAME gap, VALUE "peers" )
+                        PROP ( NAME ay, VALUE "center" )
+                        PROP ( NAME width, VALUE "100%" )
+                        PROP ( NAME minWidth, VALUE "0" )
+                        PROP ( NAME py, VALUE "item" )
+                        PROP
+                          NAME borderTop
+                          EXPR "task.id != first(thing.values.settings.aiTasks).id ? '1px solid border' : '0'"
+                        we:icon-tile
+                          PROP ( NAME name, VALUE "list-checks" )
+                          PROP ( NAME size, VALUE "sm" )
+                        we:Column
+                          PROP ( NAME gap, VALUE "0" )
+                          PROP ( NAME flex, VALUE "1" )
+                          PROP ( NAME minWidth, VALUE "0" )
+                          we:text
+                            PROP ( NAME fontSize, VALUE "200" )
+                            PROP ( NAME fontWeight, VALUE "medium" )
+                            PROP ( NAME truncate, VALUE true )
+                            TEXT <task/name>
+                          we:text
+                            PROP ( NAME fontSize, VALUE "100" )
+                            PROP ( NAME color, VALUE "text-muted" )
+                            PROP ( NAME truncate, VALUE true )
+                            TEXT <task/systemPrompt>
+                        IF
+                          TEST <thing/values/settings/canConfigureAi>
+                          THEN
+                            we:tooltip
+                              PROP ( NAME content, VALUE "Remove this prompt" )
+                              PROP ( NAME placement, VALUE "top" )
+                              we:button
+                                PROP ( NAME variant, VALUE "ghost" )
+                                PROP ( NAME size, VALUE "sm" )
+                                PROP ( NAME label, VALUE "Remove this prompt" )
+                                ON
+                                  EVENT "click"
+                                  DO
+                                    CALL
+                                      PROFILE page
+                                      NAME go
+                                      ARGS ( ARG ( EXPR "`Prompt/${task.id}|remove`" ) )
+                                PROP ( NAME flexShrink, VALUE "0" )
+                                we:icon
+                                  PROP ( NAME name, VALUE "trash" )
+                                  PROP ( NAME size, VALUE "xs" )
+                ELSE
+                  we:text
+                    PROP ( NAME fontSize, VALUE "100" )
+                    PROP ( NAME color, VALUE "text-muted" )
+                    PROP ( NAME lineHeight, VALUE "1.45" )
+                    TEXT "No app has registered a prompt yet."

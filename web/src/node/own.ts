@@ -3,7 +3,11 @@
  * model, an app that asks to be let in. Each is a read or a deed the description names under `by`, and stands beside the
  * plain ones in the same trees. Like `description.json`, this file may name calls, and nothing outside the adapters does.
  */
-import { Literal } from '@coasys/ad4m';
+import { AI_SERVER_INSTALL_LINKS, Literal } from '@coasys/ad4m';
+import { toLocalHardware, toLocalPlan, toLocalProgress, toLocalStatus, toModelStatus } from '../../../.we/packages/backend-system/ad4m/src/modelAdminAdapter';
+import { describeLocalAi } from '../../../.we/packages/app-shell/src/shared/stores/runtime/localAiView';
+import { EMPTY_ENDPOINT_FORM, endpointFormFrom, endpointName, withService, apiKeyProblem, maxContextProblem, toEndpointDraft, describeDetected, describeEndpoint, describeModel } from '../../../.we/packages/app-shell/src/shared/stores/runtime/aiModelDraft';
+
 
 import { pictureFrom, profileFrom } from '../ad4m/people';
 import { RELAY_DEEDS, RELAY_READS } from './relay';
@@ -16,7 +20,7 @@ import { NAMELESS, nameIn, SCHEME, SPACE } from '../ad4m/reader';
 export interface Chooser { choices(): Promise<{ id: string; size: number; memory: number; licence: string; here: boolean; on: boolean }[]>; use(id: string, others: string[]): Promise<void>; stop(): void; now(): { phase: string; id: string; done: number; total: number; problem: string } | undefined; was(): { did: string; links: Link['data'][] } | undefined; changed(f: () => void): void }
 
 type Row = Record<string, unknown>;
-export interface Own { rpc: Rpc; /** Kept between reads, for as long as the line is there. */ kept: Map<string, unknown>; /** Reads the things of this name again. */ again(noun: string): void; /** What the program around this page measures of the node's process. */ load?(): Promise<Load>; chooser?: Chooser }
+export interface Own { rpc: Rpc; allows?(method: string): boolean; /** Kept between reads, for as long as the line is there. */ kept: Map<string, unknown>; /** Reads the things of this name again. */ again(noun: string): void; /** What the program around this page measures of the node's process. */ load?(): Promise<Load>; chooser?: Chooser }
 
 const once = async <T>(o: Own, key: string, ms: number, read: () => Promise<T>): Promise<T> => {
   const had = o.kept.get(key) as { at: number; value: Promise<T> } | undefined;
@@ -110,6 +114,112 @@ async function publish(rpc: Rpc, add: Link['data'][], goes: (l: Link['data']) =>
   const kept = ((await mine(rpc)).perspective?.links ?? []).filter((l) => !goes(l.data));
   const plain = (l: Link) => { const { key, signature, valid, invalid, anchor } = (l.proof ?? {}) as Row; return { author: l.author, timestamp: l.timestamp, data: { source: l.data.source, target: l.data.target, ...(l.data.predicate ? { predicate: l.data.predicate } : {}) }, proof: Object.fromEntries(Object.entries({ key, signature, valid, invalid, anchor }).filter(([, v]) => v !== undefined && v !== null)) }; };
   await rpc.call('agent.updateProfile', { publicPerspective: { links: [...kept, ...signed].map(plain) } });
+}
+
+// ---- public AI settings snapshot: no form drafts or secrets cross the port ----
+const aiKinds: Record<string, string> = { LLM: 'llm', EMBEDDING: 'embedding', TRANSCRIPTION: 'transcription', SPEECH: 'speech' };
+const rows = (v: unknown): Row[] => Array.isArray(v) ? v as Row[] : [];
+const object = (v: unknown): Row => v && typeof v === 'object' ? v as Row : {};
+async function aiSetup(o: Own): Promise<Row> {
+  const permits = (method: string) => o.allows?.(method) ?? true;
+  const read = async (method: string, params = {}): Promise<unknown> => permits(method) ? o.rpc.call(method, params) : null;
+  const [models_, endpoints_, tasks_, defaults_] = await Promise.all([
+    read('ai.models'), read('ai.endpoints'), read('ai.tasks'),
+    Promise.all(Object.keys(aiKinds).map(modelType => read('ai.getDefaultModel', { modelType }))),
+  ]);
+  const models = rows(models_), endpoints = rows(endpoints_);
+  const defaults = new Set(defaults_.map(v => object(v).id).filter(Boolean));
+  const canConfigureAi = permits('ai.addModel'), canManageAiEndpoints = permits('ai.endpoints');
+  const canUseLocalAi = permits('ai.localStatus'), canConfigureLocalAi = permits('ai.localInstall');
+  const pending = [...((o.kept.get('aiPending') as Map<number, string> | undefined)?.values() ?? [])];
+  let localAi: unknown = { loaded: false, installed: false, installing: false, items: [], gpus: [], runtimes: [], notes: [], planNotes: [], reasons: [], unavailable: [] };
+  if (canUseLocalAi) {
+    const [status_, hardware_, plan_] = await Promise.all([read('ai.localStatus'), read('ai.localHardware'), read('ai.localPlan')]);
+    const progress = o.kept.get('progress');
+    localAi = describeLocalAi({
+      hardware: toLocalHardware(hardware_ as Parameters<typeof toLocalHardware>[0]),
+      plan: toLocalPlan(plan_ as Parameters<typeof toLocalPlan>[0]),
+      status: toLocalStatus(status_ as Parameters<typeof toLocalStatus>[0]),
+      progress: progress ? toLocalProgress(progress as Parameters<typeof toLocalProgress>[0]) : null,
+      installingHere: pending.includes('install') || pending.includes('useModel'), operator: canConfigureLocalAi,
+    });
+  }
+  const endpointKinds: Record<string, Parameters<typeof describeEndpoint>[0]['kind']> = {
+    OLLAMA: 'ollama', LLAMA_SERVER: 'llama-server', VLLM: 'vllm', OPEN_AI: 'openai',
+    ANTHROPIC: 'anthropic', OPEN_AI_AUDIO: 'openai-audio', OPEN_AI_COMPATIBLE: 'openai-compatible',
+  };
+  const publicEndpoints = endpoints.slice(0, 100).map(e => ({
+    id: String(e.id), name: String(e.name), baseUrl: String(e.baseUrl), kind: endpointKinds[String(e.kind)] ?? 'openai-compatible',
+    hasApiKey: Boolean(e.hasApiKey), capabilities: [], managed: Boolean(e.managed),
+    health: { state: String(object(e.health).state ?? 'unknown').toLowerCase() as Parameters<typeof describeEndpoint>[0]['health']['state'],
+      detail: String(object(e.health).detail ?? ''), models: (object(e.health).servedModels ?? []) as string[] },
+  }));
+  const publicModels = models.slice(0, 100).map(m => ({
+    id: String(m.id), name: String(m.name), kind: (aiKinds[String(m.modelType)] ?? 'llm') as Parameters<typeof describeModel>[0]['kind'],
+    endpointId: String(m.endpointId), remoteModel: String(m.remoteModel), isDefault: defaults.has(m.id),
+    status: toModelStatus(m.status as Parameters<typeof toModelStatus>[0]),
+  }));
+  return {
+    canManageAi: permits('ai.models'), canConfigureAi, canManageAiEndpoints, canUseLocalAi, canConfigureLocalAi,
+    aiSetupOptions: [...(canConfigureLocalAi ? ['local'] : []), ...(canConfigureAi ? ['server', 'skip'] : [])],
+    pending, error: String(o.kept.get('aiError') ?? ''), localAi, aiDetectedEndpoints: rows(o.kept.get('detected')).map(e => describeDetected({ kind: endpointKinds[String(e.kind)] ?? 'openai-compatible', baseUrl: String(e.baseUrl), capabilities: [], models: (e.servedModels ?? []) as string[] })), aiInstallLinks: [{ label: 'Ollama', url: AI_SERVER_INSTALL_LINKS.ollama }, { label: 'speaches', url: AI_SERVER_INSTALL_LINKS.speaches }],
+    aiModels: publicModels.map(m => describeModel(m, publicEndpoints)),
+    aiEndpoints: publicEndpoints.map(e => describeEndpoint(e, publicModels)),
+    aiTasks: rows(tasks_).slice(0, 100).map(t => ({ id: String(t.taskId ?? t.id), name: String(t.name ?? t.taskId ?? t.id), systemPrompt: String(t.systemPrompt ?? '') })),
+  };
+}
+async function detectAiEndpoints(o: Own): Promise<boolean> { o.kept.set('detected', await o.rpc.call('ai.detectEndpoints')); o.again('AiSetup'); return true; }
+function refreshAi(o: Own): Promise<boolean> { o.again('AiSetup'); return Promise.resolve(true); }
+async function removeLocalAi(o: Own, values: Row): Promise<boolean> { await o.rpc.call('ai.localRemove', { deleteFiles: values.deleteFiles === true }); o.again('AiSetup'); o.again('LocalAi'); return true; }
+async function setAiDefault(o: Own, _values: Row, row?: Row): Promise<boolean> { await o.rpc.call('ai.setDefaultModel', { id: row!.id, modelType: row!.modelType }); o.again('AiSetup'); o.again('Standard'); return true; }
+async function updateAiModel(o: Own, values: Row, row?: Row): Promise<boolean> { const model = { ...object(values.model) }; model.name = String(model.name ?? '').trim() || String(model.remoteModel ?? row?.remoteModel); await o.rpc.call('ai.updateModel', { id: row!.id, model }); o.again('AiSetup'); o.again('Model'); return true; }
+async function addAiModel(o: Own, values: Row): Promise<unknown> {
+  const model = { ...object(values.model) };
+  model.name = String(model.name ?? '').trim() || String(model.remoteModel);
+  const id = await o.rpc.call('ai.addModel', { model });
+  const current = await o.rpc.call('ai.getDefaultModel', { modelType: model.modelType }).catch(() => null);
+  if (!current && (o.allows?.('ai.setDefaultModel') ?? true)) await o.rpc.call('ai.setDefaultModel', { id, modelType: model.modelType });
+  o.again('AiSetup'); o.again('Model'); o.again('Standard'); return id;
+}
+
+const endpointKinds: Record<string, Parameters<typeof endpointFormFrom>[0]['kind']> = { OLLAMA: 'ollama', LLAMA_SERVER: 'llama-server', VLLM: 'vllm', OPEN_AI: 'openai', ANTHROPIC: 'anthropic', OPEN_AI_AUDIO: 'openai-audio', OPEN_AI_COMPATIBLE: 'openai-compatible' };
+function endpointForm(row: Row) {
+  return endpointFormFrom({ id: String(row.id), name: String(row.name ?? ''), kind: endpointKinds[String(row.kind)] ?? 'openai-compatible', baseUrl: String(row.baseUrl ?? ''),
+    hasApiKey: Boolean(row.hasApiKey), capabilities: [], managed: Boolean(row.managed), health: { state: 'unknown', detail: '', models: [] },
+    ...(row.maxNumCtx ? { maxContext: Number(row.maxNumCtx) } : {}), ...(row.requestTimeoutSecs ? { requestTimeoutSecs: Number(row.requestTimeoutSecs) } : {}), ...(row.maxConcurrent ? { maxConcurrent: Number(row.maxConcurrent) } : {}) });
+}
+async function endpointSettings(o: Own): Promise<Row[]> {
+  return rows(await o.rpc.call('ai.endpoints')).map(row => {
+    const { apiKey: _key, ...safe } = row;
+    const form = endpointForm(safe);
+    return { ...safe, service: form.service, maxContext: form.maxContext };
+  });
+}
+async function saveAiEndpoint(o: Own, values: Row, row?: Row): Promise<unknown> {
+  try { return await writeAiEndpoint(o, values, row); }
+  catch (error) {
+    const e = error as RpcError;
+    const key = String(values.apiKey ?? '').trim();
+    throw { ...e, message: key ? String(e.message).split(key).join('[redacted]') : e.message } satisfies RpcError;
+  }
+}
+async function writeAiEndpoint(o: Own, values: Row, row?: Row): Promise<unknown> {
+  let form = row ? endpointForm(row) : { ...EMPTY_ENDPOINT_FORM };
+  const service = String(values.service ?? form.service);
+  if (service !== form.service || !row) form = withService(form, service);
+  if (service === 'custom') form = { ...form, service, kind: (values.protocol ?? form.kind) as typeof form.kind };
+  const changedService = row && service !== endpointForm(row).service;
+  form = { ...form, baseUrl: values.baseUrl && !(changedService && values.baseUrl === row.baseUrl) ? String(values.baseUrl) : form.baseUrl,
+    name: String(values.name ?? form.name), maxContext: String(values.maxContext ?? form.maxContext), apiKey: String(values.apiKey ?? ''), apiKeyRemoved: values.removeKey === true };
+  const problem = apiKeyProblem(form) || maxContextProblem(form);
+  if (problem) throw { code: 400, message: problem } satisfies RpcError;
+  const existing = rows(await o.rpc.call('ai.endpoints'));
+  const draft = toEndpointDraft(form, endpointName(form, existing.filter(e => e.id !== row?.id).map(e => String(e.name))));
+  const kind = Object.entries(endpointKinds).find(([, v]) => v === draft.kind)?.[0] ?? 'OPEN_AI_COMPATIBLE';
+  const input = { name: draft.name, kind, baseUrl: draft.baseUrl, ...(draft.apiKey !== undefined ? { apiKey: draft.apiKey } : {}),
+    ...(draft.maxContext ? { maxNumCtx: draft.maxContext } : {}), ...(draft.requestTimeoutSecs ? { requestTimeoutSecs: draft.requestTimeoutSecs } : {}), ...(draft.maxConcurrent ? { maxConcurrent: draft.maxConcurrent } : {}) };
+  await o.rpc.call(row ? 'ai.updateEndpoint' : 'ai.addEndpoint', row ? { id: row.id, endpoint: input } : input);
+  o.again('Endpoint'); o.again('AiSetup'); return true;
 }
 
 // ---- the AI on this machine ----
@@ -288,5 +398,5 @@ async function spaces({ rpc }: Own): Promise<Row[]> {
   }));
 }
 
-export const READS: Record<string, (o: Own) => Promise<unknown>> = { profile, ai, served, asking, spaces, ...HOST_READS, ...RELAY_READS };
-export const DEEDS: Record<string, (o: Own, values: Row, row?: Row) => Promise<unknown>> = { saveProfile, install, useModel, stopInstall, tryModel, permit, refuse, tls, ...HOST_DEEDS, ...RELAY_DEEDS };
+export const READS: Record<string, (o: Own) => Promise<unknown>> = { endpointSettings, aiSetup: async o => ({ settings: await aiSetup(o) }), profile, ai, served, asking, spaces, ...HOST_READS, ...RELAY_READS };
+export const DEEDS: Record<string, (o: Own, values: Row, row?: Row) => Promise<unknown>> = { updateAiModel, removeLocalAi, setAiDefault, detectAiEndpoints, saveAiEndpoint, refreshAi, addAiModel, saveProfile, install, useModel, stopInstall, tryModel, permit, refuse, tls, ...HOST_DEEDS, ...RELAY_DEEDS };

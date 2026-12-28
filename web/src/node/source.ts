@@ -10,10 +10,9 @@
  * action that the CAN of that address holds, open, at that moment. The executor answers later, so the
  * receipt says "sent", and the answer is the `LAST` of the address, with a change.
  */
-import { nodeAiClient } from '../ai/client';
 import { AI_BY_CONNECT, NO_AI } from './byConnect';
 import { Log } from '../log';
-import { type Change, type PageSource, part, type Tree } from '../tree';
+import { type Change, type PageSource, part, textOf, type Tree } from '../tree';
 import { may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
 import { type ActionMeta, AIR, CALLS, FIND, SPEECH, CARRIES, DNA, type FieldMeta, NODE, NOUNS, type NounMeta, PEOPLE, RENAME, SELF, SHARE, STEP, WRITE } from './description';
@@ -122,27 +121,13 @@ export class NodeSource implements PageSource {
   private own: Own;
   private over = false;
 
-  /** Trusted chrome can lend this node's line, never its credential. */
-  static readonly connected = new Map<string, NodeSource>();
-  private aiEvents = new Map<string, Set<(frame: Record<string, unknown>) => void>>();
-  private watchAi = () => {};
-  get aiClient() { return nodeAiClient(this.rpc, (event, handler) => {
-    const listeners = this.aiEvents.get(event) ?? new Set();
-    this.aiEvents.set(event, listeners);
-    listeners.add(handler);
-    this.watchAi();
-    return () => { listeners.delete(handler); if (!listeners.size) this.aiEvents.delete(event); this.watchAi(); };
-  }); }
-
   private constructor(readonly rpc: Rpc, readonly caller: Caller, private changed: () => void, private opt: NodeOptions) {
-    NodeSource.connected.set(new URL(rpc.url).host + '/node', this);
     for (const [name, meta] of Object.entries(NOUNS)) this.nouns.set(name, { name, meta, busy: false, again: false, at: 0 });
-    this.own = { rpc, kept: new Map(), load: opt.load, chooser: opt.chooser, again: (name) => { const noun = this.nouns.get(name); if (noun?.rows) this.load(noun); } };
+    this.own = { rpc, allows: this.allows, kept: new Map(), load: opt.load, chooser: opt.chooser, again: (name) => { const noun = this.nouns.get(name); if (noun?.rows) this.load(noun); } };
     let told = '';
     opt.chooser?.changed(() => { const now = JSON.stringify([opt.chooser!.now(), opt.chooser!.was()?.did]); if (now !== told && !this.over) (told = now), this.own.again('LocalAi'); });
     const live = [...new Set([...Object.values(NOUNS).flatMap((m) => m.live ?? []), ...EVENTS])].filter((e) => e in MAP.events);
     rpc.on((type, frame) => {
-      for (const listener of this.aiEvents.get(type) ?? []) listener(frame);
       if (type === SPEECH.text) return void (frame.text && this.streams.get(String(frame.streamId))?.(String(frame.text)));
       if (type === FIND.mine || type === FIND.theirs) {
         const theirs = type === FIND.theirs;
@@ -158,12 +143,12 @@ export class NodeSource implements PageSource {
         if (author) for (const f of this.air.get(String(frame.perspectiveUuid)) ?? []) f.heard(author, (data?.links ?? []).map((l) => l.data));
         return;
       }
+      if (['ai-local-progress', 'model-status', 'ai-endpoint-status'].includes(type)) this.own.again('AiSetup');
       const about = heard(this.own, type, frame);
       if (about) this.own.again(about);
       for (const noun of this.nouns.values()) if (noun.meta.live?.includes(type) && noun.name !== about && noun.rows) this.load(noun);
     });
-    const watch = () => caller.role !== 'anonymous' && void rpc.call('events.watch', Object.fromEntries([...live, AIR.heard, SPEECH.text, FIND.mine, FIND.theirs, ...this.aiEvents.keys()].map((e) => [e, null]))).catch(() => {});
-    this.watchAi = watch;
+    const watch = () => caller.role !== 'anonymous' && void rpc.call('events.watch', Object.fromEntries([...live, AIR.heard, SPEECH.text, FIND.mine, FIND.theirs].map((e) => [e, null]))).catch(() => {});
     watch();
     rpc.onBack(() => {
       watch();
@@ -290,9 +275,6 @@ export class NodeSource implements PageSource {
   };
   private allows = (method: string, uuid?: string): boolean => Boolean(MAP.methods[method]) && may(method, MAP.methods[method], this.caller, uuid).open;
   close(): void {
-    const source = new URL(this.rpc.url).host + '/node';
-    if (NodeSource.connected.get(source) === this) NodeSource.connected.delete(source);
-    this.aiEvents.clear();
     this.over = true;
     clearTimeout(this.timer);
     this.rpc.close();
@@ -365,7 +347,15 @@ export class NodeSource implements PageSource {
     const ticket = ++this.ticket;
     this.last.set(address, n('LAST', null, n('ACTION', offer.meta.label), n('TICKET', ticket), n('PENDING')));
     this.log.push({ address });
+    if (offer.meta.method.startsWith('ai.')) {
+      const pending = (this.own.kept.get('aiPending') as Map<number, string> | undefined) ?? new Map<number, string>();
+      pending.set(ticket, offer.meta.by ?? offer.name);
+      this.own.kept.set('aiPending', pending);
+      this.own.kept.set('aiError', '');
+      this.own.again('AiSetup');
+    }
     const going = offer.meta.then === 'share' ? this.share(offer.meta.method === SHARE.publish ? { uuid: this.idOf(noun!, row!), name: String(at(row, noun!.meta.title) ?? '') } : { made: this.rpc.call(offer.meta.method, params), name: String(params.name ?? '') }) : offer.meta.by ? DEEDS[offer.meta.by](this.own, params, row) : this.rpc.call(offer.meta.method, params);
+    void going.finally(() => { if (offer.meta.method.startsWith('ai.')) this.own.again('AiSetup'); }).catch(() => {});
     void going.then(
       (result) => {
         const no = (offer.meta.refusals && (at(result, offer.meta.refusals) as Row[] | undefined)?.[0]) || undefined;
@@ -406,7 +396,7 @@ export class NodeSource implements PageSource {
   /** The node, one of its lists, or one thing of a list: all of it from `description.json`, for this caller. */
   private describe(address: string): Tree {
     if (address === '') {
-      const seen = [...this.nouns.values()].filter((x) => this.readable(x));
+      const seen = [...this.nouns.values()].filter((x) => !x.meta.viewOnly && this.readable(x));
       // Who may not read what stands in front of a page finds the rest among the others.
       const front = (page: string) => [...this.nouns.values()].find((x) => x.meta.page === page);
       return n('DESCRIPTION', '', n('KIND', 'NODE'), n('NAME', NODE.name), n('WHAT_FOR', NODE.whatFor), n('KEPT_BY', NODE.keptBy, n('WHAT', NODE.keptWhat)),
@@ -439,6 +429,7 @@ export class NodeSource implements PageSource {
     if (unknown(this.caller)) tree[3].push(n('writing', UNKNOWN));
     let pending = false;
     for (const noun of this.nouns.values()) {
+      if (noun.meta.viewOnly) continue;
       if (!this.readable(noun) && !this.opt.closed) continue;
       // What costs the node something is asked for when somebody looks at it.
       if (noun.meta.lazy && !noun.rows) tree[3].push(this.head(noun));
@@ -486,7 +477,7 @@ export class NodeSource implements PageSource {
       if (value === null || value === undefined || value === '') continue;
       if (noun.meta.fields?.[key]?.secret) { tree[3].push(n(key, 'hidden')); continue; }
       if (Array.isArray(value) && value.every((v) => typeof v !== 'object')) tree[3].push(n(key, null, ...value.map((v) => n('VALUE', v as Tree[1]))));
-      else if (typeof value === 'object') tree[3].push(n(key, clip(JSON.stringify(value), 4000)));
+      else if (typeof value === 'object') tree[3].push(n(key, noun.name === 'AiSetup' ? JSON.stringify(value) : clip(JSON.stringify(value), 4000)));
       else tree[3].push(n(key, value as Tree[1]));
     }
     const can = this.can(noun, address, this.offers(noun, row), String(title ?? ''), row);
@@ -667,6 +658,10 @@ export class NodeSource implements PageSource {
   }
 
   private done(address: string, offer: Offer, ticket: number, outcome: Tree, result?: unknown): void {
+    if (offer.meta.method.startsWith('ai.')) {
+      (this.own.kept.get('aiPending') as Map<number, string> | undefined)?.delete(ticket);
+      this.own.kept.set('aiError', outcome[0] === 'REFUSAL' ? textOf(outcome, 'WHAT') ?? '' : '');
+    }
     const tree = n('LAST', null, n('ACTION', offer.meta.label), n('TICKET', ticket), outcome);
     if (result !== undefined && typeof result !== 'boolean') tree[3].push(n('RESULT', clip(typeof result === 'string' ? result : JSON.stringify(result), 2000)));
     this.last.set(address, tree);

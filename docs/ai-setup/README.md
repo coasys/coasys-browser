@@ -1,20 +1,35 @@
-# AI setup
+# Tree-based AI setup
 
-Settings > AI & connections mounts WE's aiSection through web/src/ai/mount.tsx. The schema, ModelAdminStore, defaults, validation, wording and AD4M model administration adapter remain WE source. The Connected apps card stays in the area, as WE AppSettingsPanel.schema.ts groups ai, connections and bots there.
+Nico decided on 2026-12-28: do not add the WE JSON renderer for AI; translate the view to trees.
 
-The Settings dependency is merged from feat/settings-we at 65fc28fae. Only Sheet.ai() is changed relative to that branch. It uses the sheet view lifecycle to dispose on navigation, redraw or close, including imports that finish after disposal.
+Settings > AI & connections mounts trees/node/ai-setup.tree through the existing host.mount engine path. Sheet.ai() is the only changed Settings method relative to origin/feat/settings-we. No plane, levels, map, main, world or bar tree file was edited in this round.
 
-NodeSource lends its existing authenticated RPC through the SDK AIClient and a narrow ApiClient subclass. There is no second connection and no token lookup or storage. NodeSource's event watch includes AI subscriptions alongside its original interests and restores them on reconnect. Access comes from the executor's caller role and grants. Unknown grants become an empty capability list. Local-install controls require the verified credential operator source, not a loopback URL.
+The tree follows fetched WE origin/dev 9f8a2f31a: appSettings/ai.ts determines Models, Where models run and Prompts apps use; AiSettings.schema.ts provides setup choices and local/server content. The native Connected apps card stays below it. Pure WE status-formatting and draft-validation helpers are reused in node/own.ts. No RenderSchema, ModelAdminStore, template bag, WhileDrawn or @we-ai alias remains in the AI production path.
 
-The mount is TSX and is covered by pnpm typecheck. Renderer/reactivity use published declaration outputs; schema and backend use source path mappings. we-shell.d.ts declares only the consumed ModelAdminStore and template bag factory boundary because their upstream declaration graph pulls missing generated view/seed bundles. It uses unknown, not any; no ts-ignore is used.
+## Port boundary
 
-The production ai-setup.html entry and Vite input are removed. A standalone bootstrap remains under web/test/ for reference captures only. Run scripts/check-ai.cjs for base and isolated schema screenshots; run scripts/check-ai-settings.cjs for the integrated Settings area, external form and navigation disposal. Both use a mock SDK client with empty lists and test hardware. The comparison harness renders WE's original aiSection with the same mock, operator facts, Glow theme and viewport; only its brand is WE. API-key fields remain empty.
+NodeSource exposes a view-only AiSetup singleton at AiSetup/-. Its settings JSON is a public whitelist: models, defaults, endpoint health, prompts, device/plan/progress strings, permissions, pending state and errors. The synthetic noun is not another navigation row. Endpoint keys never enter it. Deeds and executor methods belong to node/source.ts, node/own.ts and node/description.ts.
 
-## Real executor test-mode attempt
-The latest darwin arm64 executor asset was downloaded from coasys/ad4m v0.13.1-staging.33. Its published SHA-256 verified and --help ran successfully. No source build was attempted.
+The tree calls only page.go with a native deed request. Sheet.ai() resolves that request against the current CAN. Secrets and consent are handled by the existing native hands. The endpoint key parameter is SECRET with guard secret; it is not view/local state. Save returns true, not the RPC payload, and masks the submitted key across all failure paths. Empty key keeps the stored key; explicit removal clears it. Moving a bound-key URL requires a replacement key. Local removal keeps downloads unless explicitly selected.
 
-A new mktemp home was initialized with init --universe local --data-path. The release ran with --insecure-no-admin-credential --run-holochain false --localhost true, dedicated RPC/TLS ports, MCP and the dapp server disabled, --sfu-bind-addr 127.0.0.1, and isolated HOME, local-AI and log directories. Local-AI autostart was disabled. The listener was confirmed on 127.0.0.1:24671. No admin credential, account, passphrase or real AI key was supplied.
+## Reproduce the translation
 
-The test stopped at the browser entry, as requested. Opening the normal browser entry with an empty token left the button at Connect AD4M, no connected node and no executor WebSocket. The source in ad4m/door.ts guards the entry with from?.token, so the empty-token test mode never calls join. The failure screenshot is empty-token-entry.png. Do not treat the mock-backed Local AI and endpoint screenshots as real-executor evidence.
+Do not import the WE working tree: it differs from fetched dev. Fetch that checkout, then archive packages/templates/shell/src from origin/dev into a scratch directory. Add a scratch package.json containing type=module and a node_modules symlink to the existing isolated .we/packages/templates/shell/node_modules. Neither original checkout is changed.
 
-No mock endpoint server was started after this blocker. Real Local AI status, a local model entry, external endpoint/model persistence and sign-in with a real credential remain untested. The executor and preview server were stopped and the disposable executor home was moved to the trash. Keep the PR draft. Nico or Josh decides the next entry-path change.
+Run WE_AI_SOURCE=<absolute archived shell src> .we/packages/templates/cartridges/node_modules/.bin/tsx scripts/port.mts --ai.
+
+The command writes two drafts and their reports under .openclaw/ai-port, then writes the live tree. The schema source fingerprint is 8dc55cd0ccd44f303e8e918eae7d1c582a724115; the area fingerprint is 75c2f4a6649431ef2fe72be480869074b5334d24. Both match the fetched source. The raw porter reports no unsupported syntax for either input. See porting.md for the runtime bindings and guarded forms completed outside the raw translation.
+
+## Verification
+
+- cd web && pnpm typecheck
+- node scripts/test-ai.mjs
+- node scripts/units.mjs
+- cargo test -p engine -p ui-tree
+- cargo test -p ui-tree --test repository_trees -- --nocapture (all repository trees parse)
+- cd web && pnpm build
+- VITE_CHECKS=1 PORT=4188 web/node_modules/.bin/vite --config web/vite.config.ts web, then node scripts/check-ai-tree.cjs
+
+The visual check uses a mocked source through the engine, not a mocked SDK mount. It covers Local AI, External endpoint, Skip, and populated model/default/server rows. tree-*-mock.png are the current browser captures. we-area-*-reference.png are the exact WE area rendered in a scratch-only original-WE harness with identical data, viewport and theme. Older screenshots are historical, not current tree evidence.
+
+The parity inventory identifies native-form presentation differences and the inline model discovery/pull gap. The Real-node QA section of the PR remains for Marvin's packaged desktop run. The empty-token browser entry was not changed or bypassed. No real account, key or model download was used for this round.

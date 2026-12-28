@@ -1,3 +1,0 @@
-/* Standalone Settings content scrolls; the browser canvas does not. */
-html, body { height: auto; min-height: 100%; overflow: auto; }
-#ai { max-width: 1000px; margin: 0 auto; padding: 32px; }

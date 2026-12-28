@@ -39,10 +39,12 @@ const row = (label) => page.locator('.frame.current .sheet main .row', { hasText
 /** One of a list, open, and no other: the only one there is stands open by itself. */
 const unfold = async (thing) => {
   await thing.waitFor();
-  await page.evaluate(() => { for (const d of document.querySelectorAll('.frame.current .sheet details.thing')) d.open = false; });
-  await page.waitForTimeout(200);
-  await thing.locator('summary').click();
-  await page.waitForTimeout(200);
+  // The list may be drawn again just then.
+  for (let i = 0, held = 0; i < 40 && held < 3; i++) {
+    const so = await thing.evaluate((it) => { const all = [...document.querySelectorAll('.frame.current .sheet details.thing')]; const right = all.every((d) => d.open === (d === it)); for (const d of all) d.open = d === it; return right && it.childElementCount > 1; }).catch(() => false);
+    held = so ? held + 1 : 0;
+    await page.waitForTimeout(150);
+  }
 };
 const act = async (label, ...values) => {
   await page.locator(`.frame.current .sheet main [data-act="${label}"]`).first().click();

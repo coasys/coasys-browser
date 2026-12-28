@@ -1026,7 +1026,10 @@ export class Ad4mSpace implements PageSource {
       this.form = talkForm(shapes);
       void this.empty(!shapes.some((s) => !s.cls.startsWith('ad4m://'))).then(() => this.tell());
       const books = this.books();
+      // How it can carry a call does not go by its kinds: what was known stays until it is asked again, or a call pressed meanwhile would be refused.
+      const carries = this.offers?.carries ?? [];
       this.offers = new Offers(new Map(named.filter(([name]) => !books.includes(name))), this.flows);
+      this.offers.carries = carries;
       this.places.clear();
       if (this.flows.length) this.readRuns();
       this.shapesRead = read;

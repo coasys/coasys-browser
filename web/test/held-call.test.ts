@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Ad4mSpace } from '../src/ad4m/space';
+import { part, textOf, type Tree } from '../src/tree';
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const of = (cls: string, name: string) => ({ name, cls, parents: [], abstract: false, properties: [{ path: 'x#type', name: 'flag', has_value: cls }] });
+
+test('a call pressed while the kinds are read again is begun when they are there, and the button stays meanwhile', async () => {
+  const ops: { class: string }[][] = [];
+  let link: (l: { source: string; predicate: string; target: string }) => void = () => {};
+  let asked = 0;
+  const writer = { may: () => ({ open: true }), knows: () => true, renames: () => false, members: async () => [], online: async () => [], broadcast: async () => true, hear: () => () => {},
+    // What a space can carry is known a moment after its kinds.
+    carries: async () => (asked++, await wait(150), ['signals']), write: async (_: string, list: never[]) => void ops.push(list), finder: () => ({ overlays: async () => [], lacks: async () => '' }) };
+  const reader = { me: 'did:me', onGap: () => () => {}, profile: () => null, watch: (_: string, seen: typeof link) => ((link = seen), () => {}), shapes: async () => (await wait(60), [of('we://CollectionBlock', 'CollectionBlock'), of('we://TextBlock', 'TextBlock')]),
+    flows: async () => [], kinds: async () => ({ all: 2, unchecked: 0 }), query: async () => ({ rows: [], total: 0 }), links: async () => [], spaceName: async () => undefined, classesOf: async () => ({}) };
+  const space = new Ad4mSpace(reader as never, { uuid: 'u', name: 'x', sharedUrl: 'neighbourhood://x' }, () => {}, writer as never);
+  const calls = () => (part(space.open('')!, 'CAN')?.[3] ?? []).some((a) => textOf(a, 'NAME') === 'call');
+  space.open('');
+  await wait(500);
+  assert.ok(calls(), 'there is a call to begin');
+  // The node tells of the shapes once more, as it does after a space was shared.
+  link({ source: 's', predicate: 'sh://path', target: 't' });
+  const leaf = (s: string, v: string): Tree => [s, v, false, []];
+  const receipt = space.act(['EMIT', null, false, [['OP', 'act', false, [leaf('ARG', ''), leaf('ARG', 'call'), ['ARG', null, false, [['OBJECT', null, false, [['ENTRY', null, false, [leaf('NAME', 'participants'), ['LIST', null, false, [leaf('VALUE', 'did:me')]]]]]]]]]]]]);
+  assert.equal(receipt[0], 'RECEIPT');
+  for (let i = 0; i < 12; i++) { await wait(40); assert.ok(calls(), 'the button does not go away while they are read'); }
+  await wait(300);
+  assert.equal(ops.flat().filter((o) => o.class === 'we://CollectionBlock').length, 1, JSON.stringify(space.open('')![3].filter((c) => c[0] === 'LAST')));
+  assert.ok(asked >= 2);
+  space.dispose();
+});

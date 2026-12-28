@@ -14,7 +14,7 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 
-import { HOME, launch, left, rpc } from './lib.mjs';
+import { HOME, HOME_READY, launch, left, make as begin, rpc } from './lib.mjs';
 
 const { VOICES, SPEECH, LLM, BLOCK } = process.env;
 const shots = process.argv[2];
@@ -57,7 +57,7 @@ async function start(name, voice) {
     await page.locator('.guide [data-guide="next"]').first().click({ timeout: 10_000 }).catch(() => {});
     await page.waitForTimeout(900);
   }
-  ok(`${name}: at the first level`, (await page.locator('.tray [data-kind]').first().waitFor({ timeout: 60_000 }).then(() => true, () => false)) && !(await page.locator('.guide').isVisible()), await page.locator('body').innerText().then((t) => t.slice(0, 400)));
+  ok(`${name}: at the first level`, (await page.locator(HOME_READY).first().waitFor({ timeout: 60_000 }).then(() => true, () => false)) && !(await page.locator('.guide').isVisible()), await page.locator('body').innerText().then((t) => t.slice(0, 400)));
   if (SPEECH) {
     const e = await rpc(page, 'ai.addEndpoint', { name: 'speech', kind: 'OPEN_AI_AUDIO', baseUrl: SPEECH });
     const id = await rpc(page, 'ai.addModel', { model: { name: 'whisper', modelType: 'TRANSCRIPTION', endpointId: e.id, remoteModel: 'Systran/faster-whisper-small.en' } });
@@ -71,15 +71,18 @@ async function start(name, voice) {
   return { ...one, name, shot: (n) => shots && page.screenshot({ path: `${shots}/${name}-${n}.png` }) };
 }
 const [mira, yuki] = [await start('Mira', 'mira'), await start('Yuki', 'yuki')];
-const kinds = (p) => p.page.evaluate(() => [...document.querySelectorAll('.tray [data-kind]')].map((b) => b.dataset.kind));
-console.log(`     ${JSON.stringify(await kinds(mira))}`);
-
-/** Make one from the tray: its first question answered. */
-const make = async (p, kind, text) => { await p.page.click(`.tray [data-kind="${kind}"]`); await p.page.keyboard.press('ControlOrMeta+A'); await p.page.keyboard.insertText(text); await p.page.keyboard.press('Enter'); };
+/** A place is made, and joined, on the land of the first level. */
+const make = async (p, kind, text) => {
+  if (kind.startsWith('new ')) return begin(p.page, kind, text);
+  await p.page.locator('.land-words [data-make]', { hasText: /join/i }).first().click();
+  await p.page.waitForTimeout(300);
+  await p.page.keyboard.insertText(text);
+  await p.page.keyboard.press('Enter');
+};
 const spaces = (p) => rpc(p.page, 'perspective.all');
 /** Into the space with a double click, as a person does. */
 const enter = async (p, uuid) => {
-  const at = () => p.page.evaluate((u) => { const f = [...document.querySelectorAll('.frame')].find((e) => e.dataset.path.split('/').length === 3 && e.dataset.path.includes(`${u}|`)); const r = f?.querySelector('.disc')?.getBoundingClientRect(); return r && r.width ? [r.x + r.width / 2, r.y + r.height / 2] : null; }, uuid);
+  const at = () => p.page.evaluate((u) => { const f = [...document.querySelectorAll('.frame')].find((e) => e.dataset.path.split('/').length === 3 && e.dataset.path.includes(`${u}|`)); const r = (f?.querySelector(':scope > .orb') ?? f?.querySelector('.disc'))?.getBoundingClientRect(); return r && r.width ? [r.x + r.width / 2, r.y + r.height / 2] : null; }, uuid);
   const box = await until(at, 30_000);
   await p.page.waitForTimeout(800);
   await p.page.mouse.dblclick(...(await at() ?? box));
@@ -100,6 +103,8 @@ const cards = (p) => p.page.evaluate(() => { const top = Math.max(...[...documen
  * the other one has joined the space.
  */
 async function way(kind, name, before) {
+  /** In the row of a call the canvas and “Keep all” are behind one button. */
+  const more = async (p) => { if (await p.page.evaluate(() => { const c = document.querySelector('.call'); return c.dataset.size === 'small' && !c.hasAttribute('data-more'); })) await p.page.locator('.call [data-do=more]').click(); };
   console.log(`\n     ---- ${name}${before ? ', called before the other one has joined' : ''}`);
   await make(mira, kind, name);
   const made = await until(async () => (await spaces(mira)).find((s) => s.name === name && s.sharedUrl), 90_000);
@@ -149,6 +154,7 @@ async function way(kind, name, before) {
       console.log(`     ${JSON.stringify(await lines(yuki))}`);
     }
     if (SPEECH && LLM) {
+      await more(yuki);
       await yuki.page.locator('.call [data-do=canvas]').click();
       const some = await until(async () => { const [x, y] = [await cards(mira), await cards(yuki)]; return x.some((c) => c.suggested) && x.length === y.length; }, 300_000);
       ok('suggestions come onto the canvas of the call, at both', some, [await cards(mira), await cards(yuki), await call(mira)]);
@@ -159,6 +165,7 @@ async function way(kind, name, before) {
       await mira.shot(`${name}-4-found`);
       await yuki.shot(`${name}-4-found`);
       const had = (await cards(mira)).filter((c) => c.suggested).length;
+      await more(yuki);
       await yuki.page.locator('.call [data-do=keepAll]').click();
       ok('kept by one, kept for both', await until(async () => (await cards(mira)).filter((c) => c.suggested).length < had && (await cards(yuki)).filter((c) => c.suggested).length < had, 20_000), [await cards(mira), await cards(yuki)]);
       await mira.page.locator('.call [data-do=find]').click();
@@ -170,7 +177,7 @@ async function way(kind, name, before) {
   await mira.page.waitForTimeout(1500);
   for (const p of [mira, yuki]) await home(p);
 }
-const join = (await kinds(yuki)).find((k) => /join/i.test(k));
+const join = 'join';
 await way('new coasys', 'Team', !process.env.AFTER);
 if (!BLOCK) await way('new hall', 'Garden', Boolean(process.env.AFTER));
 await mira.page.waitForTimeout(1500);

@@ -1073,7 +1073,9 @@ export class Ad4mSpace implements PageSource {
     if (count !== undefined) tree[3].push(n('COUNT', count));
     // Said of the kind itself, and not of the answer to a question.
     const hangs = g.tied || a?.query.where || a?.query.list ? [] : this.hanging(g);
-    if (hangs.length) tree[3].push(n('HANGS', hangs.length, ...hangs.map((id) => ref('REF', id))), ...(g.shape.cls === this.form?.call ? [n('CALLS', hangs.length)] : []));
+    if (hangs.length) tree[3].push(n('HANGS', hangs.length, ...hangs.map((id) => ref('REF', id))), ...(g.shape.cls === this.form?.call ? [n('CALLS', hangs.length, ...this.hung.calls.map((id) => ref('REF', id)))] : []));
+    // One that is still going on hangs on nothing, and is a call all the same.
+    else if (!g.tied && g.shape.cls === this.form?.call && this.hung.calls.length) tree[3].push(n('CALLS', 0, ...this.hung.calls.map((id) => ref('REF', id))));
     return tree;
   }
 

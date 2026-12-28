@@ -1,0 +1,30 @@
+/* The people of a call on the map. What is inside a picture is as in the window (`callwin.css`). */
+.call-people { position: absolute; inset: 0; z-index: 22; overflow: hidden; pointer-events: none; contain: strict; color: var(--we-role-text); --call-round: var(--we-theme-surface-radius, 22px); }
+.call-people > figure { position: absolute; left: 0; top: 0; width: 0; height: 0; margin: 0; will-change: transform; }
+.call-people > figure > .pic { position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); margin: 0; translate: -50% -50%; aspect-ratio: auto; pointer-events: auto; border-radius: 16px; background-color: var(--we-role-surface-sunken); outline: 2px solid var(--surface); box-shadow: 0 6px 18px rgb(0 0 0 / 0.35); transition: width 0.2s, height 0.2s, border-radius 0.2s; }
+.call-people > figure:is([data-near='dot'], [data-near='face']) > .pic { border-radius: 50%; }
+.call-people > figure:is([data-near='dot'], [data-near='face']) :is(.chips, .big, .again, .along, .wait) { display: none; }
+.call-people > figure[data-near='dot'] > .pic { background: oklch(0.72 0.16 var(--who, 200)); }
+.call-people > figure[data-near='dot'] :is(video, .middle) { display: none; }
+.call-people > figure[data-speaks] > .pic { outline: 3px solid var(--we-role-sun); }
+.call-people > figure[data-near='face'][data-muted]::after { content: ''; position: absolute; left: 9px; top: 9px; width: 9px; height: 9px; border-radius: 50%; background: var(--we-role-danger); border: 2px solid var(--surface); }
+.call-people .face { width: 100%; height: 100%; font-size: 15px; }
+.call-people > figure[data-near='window'] .face { width: 40px; height: 40px; }
+.call-people .again, .call-people > figure[data-own] :is(.mini, .big) { display: none; }
+.call-people .big { top: 5px; right: 5px; }
+.call-people .chips { left: 5px; bottom: 5px; max-width: calc(100% - 36px); }
+.call-people figcaption { background: color-mix(in oklab, var(--surface) 86%, transparent); }
+.call-people .along { position: absolute; right: 5px; bottom: 5px; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--we-role-surface-raised); color: var(--we-role-text); cursor: pointer; }
+.call-people .along[data-on] { background: var(--we-role-accent); color: var(--we-role-on-accent, var(--we-role-ground)); }
+/* At the edge: a face, and an arrow to where they are. */
+.call-people > figure[data-edge]::before { content: ''; position: absolute; left: -6px; top: -7px; border: 7px solid transparent; border-left: 10px solid var(--surface); border-right: 0; transform: rotate(var(--to)) translateX(26px); }
+.call-people .stem { position: absolute; left: 0; top: 0; width: 1px; height: 2px; margin-top: -1px; transform-origin: 0 50%; background: var(--we-role-text-muted); opacity: 0.7; }
+/* In the row stands who is on the map too: a face, to go there. */
+.call .stand { position: relative; width: 46px; height: 46px; flex: none; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 700; color: #fff; background: oklch(0.45 0.12 var(--who, 200)) center / cover; cursor: pointer; }
+.call .stand[data-own] { cursor: default; }
+.call .stand[data-speaks] { box-shadow: inset 0 0 0 3px var(--we-role-sun); }
+.call .stand[data-along] { outline: 2px solid var(--we-role-accent); outline-offset: 1px; }
+.call .stand[data-muted]::after { content: ''; position: absolute; right: 1px; bottom: 1px; width: 9px; height: 9px; border-radius: 50%; background: var(--we-role-danger); border: 2px solid var(--surface); }
+.call .tiles:not([data-way='row']) > .stand { display: none; }
+@media (max-width: 699px) { .call .stand { width: 40px; height: 40px; } .call-people > figure > .pic { border-radius: 12px; } .call-people figcaption { font-size: 11px; } }
+@media (prefers-reduced-motion: reduce) { .call-people > figure > .pic { transition: none; } }

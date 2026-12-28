@@ -14,17 +14,16 @@
  */
 import './call.css';
 import { offered, type Offered } from './can';
-import { Devices, type Send } from './devices';
-import { answerTo, engine, near, mountView, open, page, part, send, textOf, type Tree, watch } from './engine';
+import { chosen, Devices, type Send } from './devices';
+import { type Around, CallWindow, type Size } from './callwin';
+import { answerTo, engine, near, open, page, part, send, textOf, type Tree, watch } from './engine';
 import { Connection, noWay } from './ice';
 import { coded } from './levels';
 import { whoIs } from './names';
 import { presentIn } from './present';
-import { provide } from './renderer';
 import type { Place } from './side';
 import { Lobby, looksFirst } from './lobby';
 import { talkAt } from './talk';
-import { Tiles } from './tiles';
 import { type Ears, Transcript } from './transcript';
 import { node } from './tree';
 import { after, type Going, together, wayWords } from './ways';
@@ -58,18 +57,27 @@ const NO_WAY = 25_000;
 const SILENT = 8000;
 
 interface Here { place: Place; action: Offered; carries: string[]; words: { started: string; ended: string; present: string }; live?: Tree }
-type In = Here & { id: string; since: number; way: string[]; own: Devices; session?: MediaSession; note: string; how: Going['how']; /** The number of the choice that is about. */ turn: number; /** Nothing came through the node. */ silent?: boolean; /** It was to go through the node, and that can not be: by my node, or by somebody else in it. */ wished?: 'mine' | 'theirs'; /** Since when somebody in the call is not on the line. */ missed?: number; /** By person: since when they are in the call and there is no line to them. */ waits: Map<string, number>; /** Nothing comes over the relay, and there is no other way. */ dead?: boolean; asked?: string; no?: string; said: Transcript; view: ReturnType<typeof mountView>; stop: () => void };
+type In = Here & { id: string; since: number; way: string[]; own: Devices; session?: MediaSession; note: string; how: Going['how']; /** The number of the choice that is about. */ turn: number; /** Nothing came through the node. */ silent?: boolean; /** It was to go through the node, and that can not be: by my node, or by somebody else in it. */ wished?: 'mine' | 'theirs'; /** Since when somebody in the call is not on the line. */ missed?: number; /** By person: since when they are in the call and there is no line to them. */ waits: Map<string, number>; /** Nothing comes over the relay, and there is no other way. */ dead?: boolean; asked?: string; no?: string; said: Transcript; /** Another call was going on here, and this one is to be another. */ apart?: boolean; view: ReturnType<CallWindow['mount']>; stop: () => void };
+
+/** What there is to choose from, as We lists it: what the system takes comes first. */
+function devices(state: Devices['state']) {
+  const of = (kind: 'audio' | 'video', all: { id: string; label: string }[]) => ({ all: all.length ? [{ value: '', label: 'System default' }, ...all.map((d) => ({ value: d.id, label: d.label }))] : [], now: all.some((d) => d.id === chosen(kind)) ? chosen(kind) : '' });
+  const [mics, cameras] = [of('audio', state.mics), of('video', state.cameras)];
+  return { mics: mics.all, micId: mics.now, cameras: cameras.all, cameraId: cameras.now };
+}
 
 export class Calls {
-  readonly el = document.createElement('div');
-  private tiles = new Tiles();
   private lobby = new Lobby();
   /** One's own servers. Another list counts when the call from person to person joins again. */
   private ice = new Connection(() => (this.in?.how !== 'mesh' ? undefined : this.joining || !(this.in.session || this.in.note) ? 'wait' : this.again()));
+  private win: CallWindow;
+  readonly el: HTMLElement;
+  /** Who is in it, for whoever shows them elsewhere. */
+  get tiles() { return this.win.tiles; }
   /** Those there was a line to: when it is gone it is being made again. */
   private had = new Set<string>();
   /** How much room the call takes: a row at the edge, a window, or the whole stage. */
-  size: 'small' | 'middle' | 'large' = 'small';
+  size: Size = 'small';
   /** Too little room for the window beside what else is open, and whether it is its strip only because of that. */
   private tight = false;
   private folded = false;
@@ -89,7 +97,7 @@ export class Calls {
   private set(size: Calls['size']): void {
     this.folded = false;
     this.size = size;
-    this.el.dataset.size = size;
+    this.win.sized(size);
     this.fill();
     this.changed();
   }
@@ -108,11 +116,9 @@ export class Calls {
   why = '';
 
   /** `refused`: a call that was not to be, with the reason. */
-  constructor(private media: Media, private ears: Ears, private changed: () => void, private refused: (why: string) => void, private go: { setup(): void; /** All that was new is kept. */ kept?(ids: string[]): void; /** The way to where a relay is set up, when this person may do that. */ relay(): (() => void) | undefined; to(source: string, address: string): void }) {
-    this.el.className = 'call';
-    this.el.hidden = true;
-    provide('CallMedia', () => this.tiles.el);
-    provide('CallConnection', () => this.ice.el);
+  constructor(private media: Media, private ears: Ears, private changed: () => void, private refused: (why: string) => void, private go: { setup(): void; /** All that was new is kept. */ kept?(ids: string[]): void; /** The way to where a relay is set up, when this person may do that. */ relay(): (() => void) | undefined; to(source: string, address: string): void }, around: Around) {
+    this.win = new CallWindow(this.ice, around, { size: (to) => this.grow(to), again: () => void this.again() });
+    this.el = this.win.el;
     navigator.mediaDevices?.addEventListener('devicechange', () => void this.in?.own.list().then(() => this.fill()));
     // Best effort: a page that is closed says so, but may not be heard. Where there are signals it is missed soon.
     addEventListener('pagehide', () => {
@@ -175,7 +181,7 @@ export class Calls {
     this.changed();
   }
 
-  private async begin(here: Here, way: string[], look = looksFirst()): Promise<void> {
+  private async begin(here: Here, way: string[], look = looksFirst(), apart = false): Promise<void> {
     const own = new Devices(navigator.mediaDevices, () => (this.lobby.look(), this.told()));
     if (look) {
       const yes = this.lobby.ask(own, here.live ? `Join the call in ${here.place.name}` : `Start a call in ${here.place.name}`, here.live ? 'Join' : 'Start the call');
@@ -198,7 +204,7 @@ export class Calls {
       return this.refused(`Call: ${how?.text ?? 'the connection is gone'}`);
     }
     const id = here.live ? String(here.live[1]) : String(answer[1]);
-    const view = mountView(this.el, 'call', source, '', '', {
+    const view = this.win.mount(source, {
       'call.leave': () => void this.leave(),
       'call.again': () => void this.again(),
       'call.find': () => void this.find(id, source, 'flip'),
@@ -207,29 +213,27 @@ export class Calls {
       'call.me': () => now.said.leaveOut(now.said.own !== 'out'),
       'call.tryModel': () => now.said.again(),
       'call.relay': () => { const to = this.go.relay(); if (to) this.grow('small'), to(); },
-      'call.servers': () => (this.el.toggleAttribute('data-more', true), this.ice.show()),
+      'call.servers': () => (this.win.settings(true), requestAnimationFrame(() => this.ice.show())),
       'call.setup': () => (this.grow('small'), this.go.setup()),
       'call.lines': () => this.go.to(source, id),
-      'call.size': (size: unknown) => this.grow(size === 'small' || size === 'large' ? size : 'middle'),
-      'call.more': () => this.el.toggleAttribute('data-more'),
+      'call.fresh': () => void this.fresh(),
       'call.via': () => this.flip(now),
       'call.mic': () => void own.mic(!['on', 'muting'].includes(own.state.mic)),
       'call.camera': () => void own.camera(own.state.camera !== 'on'),
       'call.screen': () => void own.screen(!own.state.screen),
-      'call.useMic': (id: unknown) => typeof id === 'string' && id && id !== own.state.micId && void own.choose('audio', id),
-      'call.useCamera': (id: unknown) => typeof id === 'string' && id && id !== own.state.cameraId && void own.choose('video', id),
+      'call.useMic': (id: unknown) => typeof id === 'string' && id !== chosen('audio') && (chosen('audio', id), void own.choose('audio', id)),
+      'call.useCamera': (id: unknown) => typeof id === 'string' && id !== chosen('video') && (chosen('video', id), void own.choose('video', id)),
     });
     const said = new Transcript(this.ears, (text) => this.line_(source, id, text), () => (this.fill(), this.changed()));
     const heard = near(source, () => (this.others(now), this.agree(now)));
     const looks = setInterval(() => (this.agree(now), now.waits.size && this.fill()), 2000);
     const hears = () => (heard(), clearInterval(looks));
-    const now: In = { ...here, since: Date.now(), waits: new Map(), ...this.begins(here, id), way, said, place: { ...here.place, name }, id, own, note: '', view, stop: ((off) => () => (off(), hears()))(watch(source, () => this.fill())) };
+    const now: In = { ...here, since: Date.now(), waits: new Map(), ...this.begins(here, id), way, said, place: { ...here.place, name }, id, own, note: '', apart, view, stop: ((off) => () => (off(), hears()))(watch(source, () => this.fill())) };
     this.in = now;
     this.had.clear();
     const middle = localStorage.getItem('call-size') === 'middle';
     this.set(middle && !this.tight ? 'middle' : 'small');
     this.folded = middle && this.tight;
-    this.el.toggleAttribute('data-more', false);
     view.setLive(true);
     this.el.hidden = false;
     this.others(now);
@@ -301,7 +305,7 @@ export class Calls {
   }
   /** Two pressed “Call” at the same moment: whoever is alone in the later one goes over to the other, and both decide the same. */
   private async meet(now: In): Promise<void> {
-    if (this.in !== now || this.starting || Date.now() - now.since > 30_000 || now.session?.others().length) return;
+    if (this.in !== now || now.apart || this.starting || Date.now() - now.since > 30_000 || now.session?.others().length) return;
     const way = JSON.stringify(now.way);
     const all = (open(now.place.source, AROUND)?.[3] ?? []).map((w) => part(w, 'CALL')).filter((c): c is Tree => Boolean(c));
     if (all.some((c) => c[1] === now.id)) return;
@@ -392,7 +396,7 @@ export class Calls {
     at.stop();
     at.said.end();
     at.view.dispose();
-    this.tiles.clear();
+    this.win.tiles.clear();
     this.el.hidden = true;
     at.own.stop();
     // The same person in another window or on another device stays in it.
@@ -413,6 +417,17 @@ export class Calls {
     await answerTo(source, this.say(at, 'take'));
     this.changed();
     if (at.words.ended) await this.last(at, blind);
+  }
+
+  /** Out of this one, and into a new one at the same place. The others stay where they are. */
+  private async fresh(): Promise<void> {
+    const now = this.in;
+    if (!now || this.starting) return;
+    this.starting = true;
+    const { place, action, carries, words, way } = now;
+    await this.leave();
+    await this.begin({ place, action, carries, words }, way, false, true).finally(() => (this.starting = false));
+    this.changed();
   }
 
   /**
@@ -531,7 +546,7 @@ export class Calls {
     const { state } = at.own;
     const signals = at.carries.includes('signals');
     at.said.sound(at.own.voice);
-    this.tiles.show([
+    this.win.tiles.show([
       { id: 'own', ...person(me!), stream: at.own.stream, says: { muted: ['muted', 'none'].includes(state.mic), camera: state.camera === 'on', screen: state.screen }, own: true },
       ...others.map((o) => { if (o.up) this.had.add(o.id); return { id: o.id, ...person(o.who), stream: o.stream, says: o.says, ...(o.up ? {} : { waiting: this.had.has(o.id) ? 'the line is being repaired' : 'connecting' }) }; }),
       ...present.filter((d) => d !== me && !others.some((o) => o.who === d)).map((d) => ({ id: d, ...person(d), waiting: at.session ? 'no connection yet' : 'connecting' })),
@@ -544,7 +559,7 @@ export class Calls {
       note: at.session?.over() || (at.dead ? 'You do not hear or see each other: nothing comes through your node, its address for calls can not be reached from here. This space carries no signals, so there is no direct way either.' : '') || this.unreached(at, present, new Set(others.filter((o) => o.up).map((o) => o.who)), person) || at.note || state.note || (textOf(call ?? node(''), at.words.ended) ? 'Somebody ended this call. You are still connected.' : ''),
       // By the list alone somebody can be in it who is not.
       list: signals ? (sure ? '' : 'Who is here now is not known at the moment: this is the list of who came.') : 'This space carries no signals: somebody whose machine went off stays in this list.',
-      mics: state.mics.map((d) => ({ value: d.id, label: d.label })), cameras: state.cameras.map((d) => ({ value: d.id, label: d.label })),
+      ...devices(state),
     });
     at.view.session.flush();
   }

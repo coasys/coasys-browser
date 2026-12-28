@@ -298,9 +298,11 @@ space's, then the browser's. A view from a space is never trusted; one that can 
 
 The tab "Agent" is a window on an AI session of the node (`node/sessions.ts`, `agent/`): model, history, loop and tools are the node's, and a reply
 goes on when the page is closed. The session may read this one space and write nothing. What it wants to change stands in its answer as a
-proposal; the browser checks it, sends it back up to three times, draws it beside the level, and puts it in after a yes.
+proposal; the browser checks it, sends it back up to three times, draws it beside the level, and puts it in after a yes. The preview says
+what each button writes, also when it empties a field. The model is the one the node uses by default. Without one the tab leads to where it is set up.
 
     node scripts/check-dna.mjs; AD4M_WORLD=… node scripts/check-agent.mjs       # the second with a scripted model (`fake-model.mjs`)
+    TEST_HOME=/tmp/an/empty/folder node desktop/scripts/check-agent.mjs         # in the program: the small model it can download, and the scripted one
     AD4M_WORLD=… KIND=LLAMA_SERVER MODEL=… MODEL_URL=http://127.0.0.1:… node scripts/play-agent.mjs 3 <folder>      # with a real one
 
 ## As a program, with a node of its own

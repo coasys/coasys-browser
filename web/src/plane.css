@@ -565,15 +565,15 @@ html:not([data-home]) .ad4m > .open { display: none; }
 .sheet .for, .sheet .sec .lead { font-size: 12.5px; color: var(--dim); margin-bottom: 8px; }
 .sheet .note { color: var(--we-role-warning-text, var(--we-role-sun)); font-size: 13px; }
 .sheet .rows { margin: 0 0 6px; }
-.sheet .rows .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, max-content); gap: 2px 16px; align-items: center; border: 0; border-top: 1px solid var(--line); }
+.sheet .rows .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 16px; align-items: start; border: 0; border-top: 1px solid var(--line); }
 .sheet .rows .tags { grid-column: 1; }
 .sheet .rows .tag { margin: 0 6px 0 0; }
 .about .tags { float: right; }
 .tag { display: inline-block; padding: 1px 8px; border-radius: 9px; border: 1px solid var(--we-role-sun); color: var(--we-role-sun); font-size: 11px; font-weight: 700; white-space: nowrap; }
 .sheet .rows .what { font-size: 14px; font-weight: 600; color: var(--we-role-text); }
 .sheet .rows .for, .sheet .rows .note { grid-column: 1; }
-.sheet .rows .value { grid-column: 2; grid-row: 1 / 4; max-width: 420px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--we-role-ground); font-weight: 500; font-size: 13px; justify-self: end; }
-.sheet .rows span.value { border-color: transparent; background: none; padding-right: 0; text-align: right; font-weight: 600; }
+.sheet .rows .value { grid-column: 2; grid-row: 1 / 4; max-width: none; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--we-role-ground); font-weight: 500; font-size: 13px; justify-self: stretch; text-align: start; }
+.sheet .rows span.value { border-color: transparent; background: none; padding-right: 0; text-align: start; font-weight: 600; }
 .sheet .rows .writing { grid-template-columns: 1fr; }
 .sheet .link { padding: 0; margin: 0 0 14px; border: 0; background: none; font-weight: 600; font-size: 13px; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
 .sheet .link + .link { margin-left: 14px; }

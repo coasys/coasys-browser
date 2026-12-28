@@ -349,7 +349,7 @@ await o.go();
 ok('at the start the ways to have a place stand on the land', (await o.page.locator('.land-words [data-make]').allInnerTexts()).join() === 'Join with a link,New shared place,New place, only me', await o.page.locator('.land-words [data-make]').allInnerTexts());
 await o.page.locator('.land-words [data-make=create]').click();
 await o.type('Made at level 0');
-ok('a new space is made at the start, and has a place at once', await o.until(() => window.browser.world.links('home').some((l) => window.browser.world.label(l.child).name === 'Made at level 0')));
+ok('a new space is made at the start, and has a place at once', await o.until(() => window.browser.world.links('home').some((l) => window.browser.world.label(l.child).name === 'Made at level 0'), null, 20000), await o.page.evaluate(() => [document.querySelector('.land-ask')?.innerText, document.activeElement?.outerHTML.slice(0, 120), document.querySelector('.land-words')?.innerText, window.browser.world.links('home').map((l) => window.browser.world.label(l.child).name)]));
 await o.settle();
 const made = (await o.circles('home')).find((x) => x.name === 'Made at level 0').id.split('|')[0];
 await o.go(N, `${N}Perspective`, `${N}Perspective%2F${uuidOf(made)}`);

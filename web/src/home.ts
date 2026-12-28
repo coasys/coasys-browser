@@ -94,6 +94,7 @@ export class Home {
   private up = 0;
   private timer = 0;
   private looked = '';
+  private last?: Shore;
   private wakes = 0;
 
   constructor(app: HTMLElement, stage: HTMLElement, private plane: Plane, private world: Levels, private host: HomeHost) {
@@ -105,7 +106,13 @@ export class Home {
     document.body.append(this.card, this.tag);
     (world as { scrolled?: (id: string) => number }).scrolled = (id) => (id === world.root && this.on ? this.up : 0);
     plane.listeners.camera.add(() => this.follow());
-    plane.listeners.states.add(() => this.dress());
+    // Another window is another land: the line goes with the places, and never a moment later.
+    plane.listeners.states.add(() => {
+      const shore = this.on ? world.land?.shore : undefined;
+      if (!shore || shore === this.last) return this.dress();
+      this.last = shore;
+      this.look();
+    });
     plane.listeners.moving.add((on) => on && this.light(undefined));
     // Before the plane hears of it, and only what is on the plane: the bar is beside it.
     const on = <E extends Event>(f: (e: E) => void) => (e: Event): void => { if (e.target instanceof Node && stage.contains(e.target)) f(e as E); };
@@ -600,7 +607,7 @@ export class Home {
     };
     const ask = (a: Ask): void => { box.replaceChildren(); this.host.ask(a, box, () => { box.remove(); this.look(); }); settle(); };
     if (!it.kits.length) return ask(it.ask());
-    // First what it begins with: nothing, or the kinds of things of a kit.
+    // First what it begins with: nothing, or the kinds of things of a kit. What several share is seldom begun with nothing.
     const shut = (): void => { box.remove(); removeEventListener('pointerdown', away, true); };
     const away = (e: Event): void => { if (!(e.target instanceof Node && box.contains(e.target))) shut(); };
     const row = (key: string, sign: string, label: string, why: string, a: () => Ask): HTMLButtonElement => {
@@ -612,7 +619,9 @@ export class Home {
       return b;
     };
     const kits = el('div', 'kits');
-    kits.append(row('', 'circle-dashed', 'Empty place', 'It begins with nothing.', () => it.ask()), ...it.kits.map((k) => row(k.key, k.icon, k.label, k.whatFor, () => k.ask())));
+    const empty = row('', 'circle-dashed', 'Empty place', 'It begins with nothing.', () => it.ask());
+    const more = it.kits.map((k) => row(k.key, k.icon, k.label, k.whatFor, () => k.ask()));
+    kits.append(...(it.side === 'out' ? [...more, empty] : [empty, ...more]));
     box.append(el('span', 'what', it.label), kits);
     settle();
     box.onkeydown = (e) => { if (e.key !== 'Escape' || !box.contains(kits)) return; e.preventDefault(); e.stopPropagation(); shut(); by.focus(); };

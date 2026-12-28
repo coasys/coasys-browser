@@ -32,10 +32,9 @@ await context.route('https://dev.coasys.id/**', (route) => {
     else { addEventListener('message', async (e) => opener.postMessage(await sign(e.data, e.origin), e.origin)); opener.postMessage({ type: 'ready' }, '*'); }
   </script>` });
 });
-// We's icons come from a public address, with or without a node. Everything else has to stay here.
-await context.route('https://cdn.jsdelivr.net/**', (route) => route.abort());
+// Everything has to stay here, the icons too.
 const foreign = [];
-context.on('request', (r) => { if (!/^(http:\/\/127\.0\.0\.1|https:\/\/dev\.coasys\.id\/connect|https:\/\/cdn\.jsdelivr\.net\/npm\/@phosphor-icons\/|data:|blob:)/.test(r.url())) foreign.push(r.url()); });
+context.on('request', (r) => { if (!/^(http:\/\/127\.0\.0\.1|https:\/\/dev\.coasys\.id\/connect|data:|blob:)/.test(r.url())) foreign.push(r.url()); });
 const cans = (a) => a.capabilities.map((c) => `${c.with.domain}:${c.can.join('+')}`).join(' ');
 
 const p = await person(context, { url: world.url, shots: process.argv[2] });
@@ -74,7 +73,7 @@ ok('and ends the session at the executor', await poll(() => dead(readToken)));
 await p.page.evaluate(() => document.querySelector('.ad4m dialog').open || document.querySelector('.ad4m .open').click());
 await p.page.locator('.ad4m button[name=write]').click();
 ok('to write too: connected', await inside(), await p.page.locator('.ad4m output').textContent());
-ok('it asked for writing', /perspective:READ\+SUBSCRIBE\+CREATE\+UPDATE\+DELETE neighbourhood:/.test(cans(asked.at(-1))), cans(asked.at(-1)));
+ok('it asked for writing, and for what sharing a space needs', /perspective:READ\+SUBSCRIBE\+CREATE\+UPDATE\+DELETE neighbourhood:READ\+CREATE\+UPDATE language:READ\+CREATE runtime\.known_link_languages:READ/.test(cans(asked.at(-1))), cans(asked.at(-1)));
 ok('the page signed for is this one', asked.at(-1).origin === base && asked.at(-1).app.appId === 'coasys-browser');
 await p.settle();
 await p.go(circle, `${circle}Poll`);

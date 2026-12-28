@@ -13,7 +13,7 @@ import { ABOUT, clip, hueOf, plainly, shown, TITLES, titleOf, waiting, whoIs, wo
 import { arrange, type Arrange, type Field, type Item, letDown, MODES, over, type Pin, pinOf, type Placed, readArrange, roomOf, SMALLEST, type Spot, spotOf, stepOf, tidied, WIDE, widthOf } from './arrange';
 import { iconName, NEUTRAL } from './icon';
 import { tiedTo } from './shapes';
-import { boxOf, free as freeSpot, type Side as LandSide, settle, type Shore, shoreOf, sideOf as landSide, type Spot as LandSpot, spotAt, type Stay, step as stepSpot } from './land';
+import { boxOf, fit, type Fitted, free as freeSpot, type Side as LandSide, settle, type Shore, shoreOf, sideOf as landSide, type Spot as LandSpot, spotAt, type Stay, step as stepSpot } from './land';
 import type { Back, Label, Link } from './plane';
 import type { Place } from './side';
 import { Board, ByTime, type Column, Fixed, Group, type Lens, type Section } from './things';
@@ -62,7 +62,7 @@ const KEEP = 'arrange:';
 /** The place with what is only there to be looked at. */
 export const EXAMPLES = 'examples|';
 /** What I said about a level, for me alone. `seen`: when I was there last. */
-interface Mine { /** How it stood when I was here, by the way it is arranged and the size of the window: nothing has another place when I come back. */ stood?: Record<string, Kept>; arrange?: Arrange; pins?: Record<string, Pin>; beside?: Record<string, boolean>; /** As a list or as a canvas, when I chose it. */ show?: 'list' | 'canvas'; /** The list was offered here once. */ offered?: boolean; only?: boolean; seen?: string; /** Of a space: it shows its things, and not a group for each kind. */ few?: boolean; /** Of the first level: where each place stands. */ spots?: Record<string, LandSpot> }
+interface Mine { /** How it stood when I was here, by the way it is arranged and the size of the window: nothing has another place when I come back. */ stood?: Record<string, Kept>; arrange?: Arrange; pins?: Record<string, Pin>; beside?: Record<string, boolean>; /** As a list or as a canvas, when I chose it. */ show?: 'list' | 'canvas'; /** The list was offered here once. */ offered?: boolean; only?: boolean; seen?: string; /** Of a space: it shows its things, and not a group for each kind. */ few?: boolean; /** Of the first level: where each place stands, and how windows of other sizes have them. */ spots?: Record<string, LandSpot>; fits?: Record<string, Record<string, Fitted>> }
 interface Kept { step: number; at: Record<string, Spot>; pins: Record<string, string> }
 /** For so many sizes of the window. */
 const SIZES_KEPT = 4;
@@ -996,9 +996,16 @@ export class Levels {
       had.set(come.id, freeSpot(shore, wanted.spot, come.side, others, come.state));
     }
     if (come) this.wanted = undefined;
-    const at = settle(shore, stays, had);
-    // Only when all of them are known: a name that is still on its way may be mine or not.
-    if (stays.some((s) => at.get(s.id) !== kept[s.id]) && ids.every((i) => i === EXAMPLES || trees.get(i))) this.keep('', '', (m) => { for (const s of stays) (m.spots ??= {})[s.id] = at.get(s.id)!; });
+    this.shoreKey = `${Math.round(shore.w)} ${Math.round(shore.view)} ${Math.round(shore.line)}`;
+    const fits = fit(shore, stays, had, this.fits.get(this.shoreKey) ?? new Map(Object.entries(this.mine('', '').fits?.[this.shoreKey] ?? {})));
+    const at = settle(shore, stays, new Map([...fits].map(([i, f]) => [i, f.spot])));
+    for (const s of stays) if (!fits.has(s.id)) fits.set(s.id, { spot: at.get(s.id)!, of: at.get(s.id)! });
+    // Only when all of them are known: a name that is still on its way may be mine or not. What was chosen before is not written again.
+    if (ids.every((i) => i === EXAMPLES || trees.get(i))) {
+      this.fits.set(this.shoreKey, fits);
+      const fresh = stays.filter((s) => !had.has(s.id) || had.get(s.id) !== kept[s.id]);
+      if (fresh.length) this.keep('', '', (m) => { for (const s of fresh) (m.spots ??= {})[s.id] = fits.get(s.id)!.of; });
+    }
     this.land = { shore, stays, at };
     const { px } = this.field;
     const [cx, cy] = [(v.w + v.left - v.right) / 2, (v.h + v.top - v.bottom) / 2 + shore.h - shore.view];
@@ -1006,6 +1013,20 @@ export class Levels {
       const b = boxOf(shore, this.asked?.id === child ? this.asked.spot : at.get(child)!);
       return { child, x: (b.x - cx) / px, y: (b.y - cy) / px, d: b.d / px };
     });
+  }
+  /** By window: where the places stand in it. */
+  private fits = new Map<string, Map<string, Fitted>>();
+  private shoreKey = '';
+  /** Somebody chose a spot. How this window has the others is kept too, or they would stand elsewhere the next time. */
+  private choose(id: string, spot: LandSpot): void {
+    const now = new Map(this.fits.get(this.shoreKey) ?? []).set(id, { spot, of: spot });
+    this.fits.set(this.shoreKey, now);
+    this.keep('', '', (m) => {
+      (m.spots ??= {})[id] = spot;
+      const others = Object.entries(m.fits ?? {}).filter(([k]) => k !== this.shoreKey).slice(-(SIZES_KEPT - 1));
+      m.fits = Object.fromEntries([...others, [this.shoreKey, Object.fromEntries(now)]]);
+    });
+    this.cache.delete(this.root);
   }
   private sideOf = (id: string): LandSide => (id !== EXAMPLES && this.tree(id)?.[0] === 'PERSPECTIVE' ? 'mine' : 'out');
   private stateOf = (id: string): string => { const t = id === EXAMPLES ? undefined : this.tree(id); return !t ? '' : this.sent.get(`${id}/!share`)?.refused === undefined && this.sent.has(`${id}/!share`) ? 'sharing' : ((textOf(t, 'SYNC') ?? '') === 'in-order' ? '' : (textOf(t, 'SYNC') ?? '')); };
@@ -1015,8 +1036,7 @@ export class Levels {
     const { shore, stays, at } = this.land;
     const me = stays.find((s) => s.id === id)!;
     const others = stays.filter((s) => s.id !== id).map((s) => boxOf(shore, at.get(s.id)!, s.state));
-    this.keep('', '', (m) => { (m.spots ??= {})[id] = freeSpot(shore, spot, me.side, others, me.state); });
-    this.cache.delete(this.root);
+    this.choose(id, freeSpot(shore, spot, me.side, others, me.state));
   }
   /** One step nearer or farther. Without `go` it only says whether there is one. */
   stepPlace(id: string, way: -1 | 1, go = false): boolean {
@@ -1024,7 +1044,7 @@ export class Levels {
     const { shore, stays, at } = this.land;
     const me = stays.find((s) => s.id === id);
     const to = me && stepSpot(shore, at.get(id)!, me.side, way, stays.filter((s) => s !== me).map((s) => boxOf(shore, at.get(s.id)!, s.state)), me.state);
-    if (to && go) this.keep('', '', (m) => { (m.spots ??= {})[id] = to; }), this.cache.delete(this.root);
+    if (to && go) this.choose(id, to);
     return Boolean(to);
   }
   /** A place over the line, while the question stands. */

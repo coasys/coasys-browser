@@ -296,13 +296,30 @@ await step('Nico switches the interpretation on', async () => {
   ok('a suggestion comes', some, [await text(nico, '.call'), (await text(nico, '.stage')).slice(0, 400)]);
   return some ? `(the first suggestion after ${((Date.now() - t) / 1000).toFixed(0)} s)` : '';
 });
+/** What was kept: a card like any other at the place, large enough to be read, at both. */
+let kept = '';
+const stands = (p, words) => p.page.evaluate((w) => {
+  const all = [...document.querySelectorAll('.frame')].filter((x) => x.querySelector(':scope > .disc') && !x.classList.contains('current') && !x.querySelector('.frame.current') && x.innerText.split('\n').some((l) => l.trim() === w));
+  const own = all.map((x) => ({ x, r: x.querySelector(':scope > .disc').getBoundingClientRect() })).filter(({ r }) => r.width > 90 && r.y > 40 && r.bottom < innerHeight);
+  return own.length ? { many: own.length, judged: own.some(({ x }) => x.querySelector('[data-judge]')) } : null;
+}, words);
+const atPlace = async (when) => {
+  for (const p of two) {
+    const is = await until(() => stands(p, kept), 15_000);
+    ok(`what was kept stands at the place, at ${p.name}, ${when}`, is && !is.judged && is.many === 1, [kept, is, (await text(p, '.stage')).slice(0, 400)]);
+  }
+};
 await step('Nico keeps a suggestion', async () => {
   if (AI === 'no') return 'left out';
   await wait(1500);
   const all = await keeps(nico);
   const before = all.length;
   if (!before) throw new Error('there is none to keep that can be seen and pressed');
+  kept = await nico.page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest('.frame').innerText.split('\n').map((l) => l.trim()).filter(Boolean)[1], all[0]);
+  console.log(`     it is “${kept}”`);
   await nico.page.mouse.click(...all[0]);
+  await wait(600);
+  await look('said');
   ok('it is one less to be judged', await until(async () => (await judged(nico)) !== before, 20_000), [before, await judged(nico)]);
 });
 await step('Both leave the call', async () => {
@@ -310,6 +327,8 @@ await step('Both leave the call', async () => {
   await wait(1500);
   ok('the call is over for both', await until(async () => !(await nico.page.locator('.call').isVisible()) && !(await josh.page.locator('.call').isVisible())), await text(nico, '.call'));
   for (const p of two) await home(p);
+  for (const p of two) await enter(p);
+  if (kept) await atPlace('after the call');
 });
 await step('Both quit', async () => {
   await close();
@@ -323,6 +342,7 @@ await step('Both start again', async () => {
   await look('home');
   for (const p of two) await enter(p);
   ok('and what they wrote', (await card(nico, GATE)) && (await card(josh, PLANTS)), [(await text(nico, '.stage')).slice(0, 400), (await text(josh, '.stage')).slice(0, 400)]);
+  if (kept) await atPlace('after the new start');
 });
 const errors = two.map((p) => (p.errors ?? []).filter((e) => !/WebSocket|ERR_CONNECTION/.test(e)).map((e) => e.slice(0, 250)));
 ok('no mistakes on the pages of the last start', !errors.flat().length, errors);

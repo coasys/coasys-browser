@@ -65,7 +65,8 @@ ${said}`;
 /** `parent`: where We files what it finds. In another space it stands by itself, and the call knows of it. */
 export const configOf = (call: string, parent: string | undefined, classes: string[], f: TalkForm): object => ({
   processorId: watchOf(call), sourceScopeQuery: scopeOf(call, f), basePrefix: prefixOf(call), interpretationClasses: classes,
-  debounceMs: 15_000, batchMin: 3, batchMax: 100, maxWaitMs: 120_000, claimTtlMs: 600_000, emitDebugEvents: true,
+  // Nothing is read while the last line is younger than this, however long somebody has waited: people who talk with each other pause no longer.
+  debounceMs: 3_000, batchMin: 3, batchMax: 100, maxWaitMs: 120_000, claimTtlMs: 600_000, emitDebugEvents: true,
   mintScopes: [...(parent ? [{ id: parent, predicate: CHILD }] : []), { id: call, predicate: EXTRACTED }],
 });
 

@@ -1,5 +1,6 @@
 /**
- * The page behind the gear, the way WE's Settings has it: nine areas in WE's order, and every noun
+ * The page behind the gear, the way WE's Settings has it: WE's areas in WE's order (Notifications only
+ * where the node offers it), and every noun
  * the description gives a home in one. Without a node: the example, which is only a tree, and a
  * machine that is not real. With one (AD4M_WORLD): the executor itself, for its operator and for
  * somebody with a few rights.
@@ -12,7 +13,8 @@ const { ok, end } = counter();
 const shots = process.argv[2];
 const browser = await launch();
 const fresh = () => browser.newContext({ viewport: { width: 1600, height: 900 } });
-const AREAS = 'Overview,Account,Appearance,Notifications,Spaces & data,Library & modules,AI & connections,Devices,Advanced';
+// Notifications stands in the list only where the node offers it (as in WE, which hides the area when its activity store is unavailable).
+const AREAS = 'Overview,Account,Appearance,Spaces & data,Library & modules,AI & connections,Devices,Advanced';
 const tools = (p) => {
   const main = p.page.locator('.frame.current .sheet main');
   return {
@@ -100,6 +102,9 @@ if (process.env.AD4M_WORLD) {
   await o.page.waitForTimeout(400);
   ok('settings: types, choices, sentences and restart come from the description', /How this node starts/.test(await n.text()) && /Port for MCP HTTP server/.test(await n.text()) && /Calls/i.test(await n.text()), (await n.text()).slice(0, 600));
   await o.shot('02-settings');
+  // It starts off, whatever an earlier run left: the click below turns it on.
+  await o.page.evaluate(() => window.node.rpc.call('runtime.setConfig', { set: { local_ai_autostart: false }, unset: [] }));
+  await o.until(() => [...document.querySelectorAll('.sheet main .srow')].some((r) => r.querySelector('.sname')?.textContent === 'start local AI with the node' && r.querySelector('we-switch')?.checked === false));
   await n.row('start local AI with the node').locator('we-switch').click();
   ok('one is changed in the config file of the executor', await poll(async () => config().local_ai_autostart === true), config());
   await n.main.locator('.find').fill('mcp');
@@ -153,7 +158,8 @@ if (process.env.AD4M_WORLD) {
   const few = await person(await fresh(), { ...world, token: world.token, shots, name: 'few-' });
   await few.page.locator('.bar [data-node]').click();
   await few.settle(900);
-  ok('somebody with a few rights sees what those are for', (await tools(few).nav()).join() === `${AREAS},Apps that ask,Your host ›,This machine`, await tools(few).nav());
+  // With only a few rights the front of the host's page is not said, so what may be read of it stands among the others.
+  ok('somebody with a few rights sees what those are for', (await tools(few).nav()).join() === `${AREAS},Apps that ask,What was used,This machine`, await tools(few).nav());
   await few.shot('01-start');
   errors.push(...o.errors, ...few.errors);
 }

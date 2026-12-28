@@ -35,6 +35,7 @@ import { tintOf } from './look';
 import { hueOf, plainly } from './names';
 import { Inspector } from './inspector';
 import { Outline } from './outline';
+import { display } from './display';
 import { Look } from './theme';
 import { Ties } from './ties';
 import { part, textOf, type Tree } from './tree';
@@ -55,7 +56,7 @@ import { Guide } from './guide';
 import { BEGINNINGS } from './scenario';
 import { dnaOf, makeSpace, READY } from './ad4m/dna';
 import type { Rpc } from './node/rpc';
-import { file } from './trees';
+import { file, names } from './trees';
 import { Sheet } from './sheet';
 import { Side } from './side';
 import { Tray } from './tray';
@@ -79,6 +80,8 @@ const sound = new Sound(() => machine.tell());
 addPort(MACHINES[0], machine);
 if (host) files.pick = host.file;
 const look = new Look((id) => world.theme(id));
+display.retheme = () => look.apply();
+display.setSide(look.chosen);
 const shown: World = q.get('scene') === 'hand' ? handWorld(num('copies', 7), num('nodes', 300)) : world;
 const ground = new Ground(world);
 const top = el('div', 'bar');
@@ -415,7 +418,13 @@ const wrong = el('div', 'wrong');
 wrong.setAttribute('role', 'status');
 document.body.append(preview.el, wrong);
 sheets.ask = (ask, box, over) => hands.askIn(ask, box, over);
-sheets.mode = { chosen: () => look.chosen, choose: (id) => look.choose(id as 'glow-dark' | 'glow-light' | 'system') };
+sheets.mode = { chosen: () => look.chosen, choose: (id) => (display.setSide(id), look.choose(id)) };
+sheets.themes = {
+  list: [{ id: 'system', label: 'As the system' }, ...names('themes').map((t) => ({ id: t.replace(/^themes\//, ''), label: /^\s*NAME "([^"]+)"/m.exec(file(t))?.[1] ?? t.replace(/^themes\//, '') }))],
+  chosen: () => look.chosen,
+  choose: (id) => (display.setSide(id), look.choose(id)),
+};
+sheets.door = () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click();
 world.live = (id) => { const at = world.at(id); return Boolean(at && called.at(at)?.live); };
 const keepWants = (): void => (localStorage.setItem('dock', [...asked].join()), beside(), tell());
 /** One of them is opened; nothing shuts all of them. On a phone there is room for one. */
@@ -755,6 +764,8 @@ if (shown === world)
       world.beginnings = line ? begin(line) : [];
       const before = world.links(world.root).length;
       carrier = spaces;
+      // A session the door can sign out of: not the node this page carries (the door hides Disconnect there).
+      sheets.leave = spaces && !host ? () => document.querySelector<HTMLButtonElement>('.ad4m button[name=leave]')?.click() : undefined;
       world.connect(spaces?.sources(), beside, origin);
       others.arrived();
       // The level one is in goes with the space it is of. At the start all circles are to be seen.

@@ -524,7 +524,7 @@ html:not([data-home]) .ad4m > .open { display: none; }
 .sheet .mach svg { width: 26px; height: 26px; }
 .sheet h1 { margin: 0; font-size: 26px; line-height: 1.15; letter-spacing: -0.01em; }
 .sheet .lead { margin: 0 0 18px; color: var(--dim); }
-.sheet .cols { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 22px; max-width: 1500px; }
+.sheet .cols { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 22px; max-width: 1500px; }
 .sheet nav { position: sticky; top: 0; align-self: start; display: grid; gap: 2px; }
 .sheet nav .what { margin: 12px 12px 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); }
 .sheet nav button { display: flex; justify-content: space-between; padding: 8px 12px; border: 0; border-radius: 12px; background: none; font-weight: 600; font-size: 14px; color: var(--dim); text-align: left; cursor: pointer; }
@@ -566,8 +566,9 @@ html:not([data-home]) .ad4m > .open { display: none; }
 .sheet nav button .nic { flex: none; width: 22px; height: 22px; font-size: 17px; display: grid; place-items: center; }
 .sheet nav button .nic svg { width: 100%; height: 100%; }
 .sheet nav button .sum { display: block; font-size: 11.5px; font-weight: 500; color: var(--dim); }
-.sheet nav button .num { margin-left: auto; font-weight: 500; }
-.sheet nav button .btext { flex: 1 1 auto; min-width: 0; }
+.sheet nav button .num { margin-left: auto; font-weight: 500; flex: none; }
+.sheet nav button .btext { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
+.sheet nav button .blabel, .sheet nav button .sum { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet .card { min-width: 0; width: 100%; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
 .sheet main > .card, .sheet main > .ghead, .sheet main > .toolbar, .sheet main > .fold, .sheet main > .tiles, .sheet main > .tacts { margin-bottom: 14px; }
 .sheet .ghead { margin: 18px 4px -4px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
@@ -599,10 +600,11 @@ html:not([data-home]) .ad4m > .open { display: none; }
 .sheet .yname { font-size: 21px; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
 .sheet .ysub { font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
 .sheet .yacts { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
-.sheet .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.sheet .atile { display: flex; gap: 12px; align-items: center; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.sheet .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.sheet .atile { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); text-align: left; cursor: pointer; color: inherit; font: inherit; }
 .sheet .atile:hover { border-color: var(--we-role-border-strong); }
-.sheet .atbody { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
+.sheet .atbody { min-width: 0; width: 100%; display: grid; gap: 1px; }
+.sheet .atile .sname, .sheet .atile .ssub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
 .sheet .caret { flex: none; color: var(--we-role-text-faint); width: 14px; height: 14px; }
 .sheet .caret svg { width: 100%; height: 100%; }
 .sheet .segments { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--we-role-ground); }

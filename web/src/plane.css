@@ -368,7 +368,7 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 [data-dropped] .west { bottom: auto; height: min(640px, calc(100vh - var(--bar) - 24px)); left: 12px; top: calc(var(--bar) + 8px); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 18px 50px rgb(0 0 0 / 0.35); overflow: hidden; z-index: 36; }
 [data-west] :is(.rail, .horizon b, .hints) { translate: 320px 0; }
 [data-west] .tray { left: 320px; }
-[data-strip] :is(.saybar, .hello, .rail, .sift, .whohere) { margin-top: 72px; }
+[data-strip] :is(.saybar, .saying, .hello, .rail, .sift, .whohere) { margin-top: 72px; }
 [data-picked] .tray { display: none; }
 .outline { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 10px 10px; }
 .outline input { font: inherit; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--we-role-surface-sunken); color: inherit; }

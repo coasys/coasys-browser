@@ -1244,7 +1244,8 @@ export class Levels {
       // How many there are says the count. What is known here may be some of them only.
       const total = many(a);
       const beside = mine.length > 0 && (this.mine(source, address).beside?.[a] ?? (!this.narrow && mine.some((k) => depth < k.depth)));
-      const grows = Boolean(said.size) && (total === undefined || total > 0);
+      // In a call a card grows with what is said about it: room for that is kept from the start.
+      const grows = (Boolean(said.size) && (total === undefined || total > 0)) || Boolean(part(t, 'FOUND')) || Boolean(part(this.port.open(source, a) ?? HEAD, 'SAID'));
       items.push({ id: to(a), by: over && to(over), form: 'card', size: this.sizeOf(source, a, said, total, why, to(a)), ...(grows ? { most: 1 + STEP * 4 } : {}), key: `1 ${born(a)}`, ...(depth ? { deep: depth } : {}), ...(opened ? { under: true } : {}) });
       if (opened) under.add(to(a));
       if (over) lines.push([to(over), to(a)]);

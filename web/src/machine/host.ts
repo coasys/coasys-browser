@@ -2,6 +2,7 @@
  * The program this page runs in, when it is the desktop app (`desktop/`): it carries a node of its own. What it gives is
  * in `window.coasysHost` (`desktop/electron/preload.cjs`) and nowhere else. In a web page there is none.
  */
+import { APP } from '../brand';
 import type { Deed, Fact, Machine, One, Param, Step, Thing } from './index';
 
 export interface HostState {
@@ -76,7 +77,7 @@ export class Host implements Machine {
   state(): ReturnType<Machine['state']> {
     const { facts: f, phase } = this.now;
     const facts: Fact[] = [
-      { name: 'browser', label: 'this app', whatFor: 'The version of Coasys Browser', value: f.browser },
+      { name: 'browser', label: 'this app', whatFor: `The version of ${APP}`, value: f.browser },
       { name: 'commit', label: 'made from', whatFor: 'The commit of AD4M this node was built from', value: f.commit },
       { name: 'universe', label: 'universe', whatFor: 'Which neighbourhoods it can find: development has those of the development builds of AD4M', value: f.universe },
       { name: 'key', label: 'key of the agent', whatFor: 'Where the passphrase of your agent is. It was made by itself and is never asked for', value: { keyring: 'sealed by the keyring of this system', file: 'in a file only you can read: this system has no keyring that answers', '': 'not made yet' }[f.key] },

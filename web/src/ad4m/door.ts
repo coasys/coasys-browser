@@ -12,6 +12,7 @@
 import { AI_BY_CONNECT, NO_AI } from '../node/byConnect';
 import { Ad4mConnect, PopupSigner, type SignInRequest } from '@coasys/connect';
 
+import { APP } from '../brand';
 import { addPort, dropPort, pokeAll } from '../engine';
 import { SPACES } from '../node/description';
 import { UNKNOWN, unknown } from '../node/caller';
@@ -204,7 +205,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     signer.node = near;
     const mine = new Ad4mConnect({
       appId: 'coasys-browser', signer, capabilities: ASK[kind],
-      appInfo: { name: 'Coasys Browser', description: kind === 'read' ? 'Shows your spaces. Reads only.' : 'Shows your spaces, and writes in them what you write.' },
+      appInfo: { name: APP, description: kind === 'read' ? 'Shows your spaces. Reads only.' : 'Shows your spaces, and writes in them what you write.' },
     });
     sessionStorage.setItem(ASKED, kind);
     const client = mine.connect();

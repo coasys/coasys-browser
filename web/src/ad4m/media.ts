@@ -65,6 +65,7 @@ export async function joinMedia(at: { url: string; token: string }, uuid: string
         if (failed) throw failed;
       },
       say: (now) => ((mine = now), say()),
+      relay: Boolean(sfuConfig?.iceServers?.some((s) => s.urls.some((u) => /^turns?:/i.test(u)))),
       over: () => over,
       changed: (f) => void seen.add(f),
       leave: async () => {

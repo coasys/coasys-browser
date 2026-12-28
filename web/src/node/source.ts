@@ -419,6 +419,7 @@ export class NodeSource implements PageSource {
 
   private head(noun: Noun): Tree {
     const tree = n('GROUP', null, n('NAME', noun.name), n('OF', noun.name), n('LABEL', noun.meta.label));
+    if (noun.meta.helps) tree[3].push(n('HELPS', noun.meta.helps));
     if (noun.rows) tree[3].push(n('COUNT', noun.rows.length));
     if (noun.refusal) tree[3].push(noun.refusal);
     return tree;

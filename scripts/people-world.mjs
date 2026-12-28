@@ -15,6 +15,7 @@
  *   AD4M_LINKS   the built link server, `…/link-server/dist/index.js`
  *   LINK_BUNDLE  the built server link language, `…/server-link-language/build/bundle.js`
  *   ICE          when it is given: the servers between callers the first executor names, as `--sfu-ice-servers` takes them
+ *   SETTINGS     when it is given: each executor has a file for its settings
  *   AD4M_PORT    the first of eight ports, 14580 when it is not given
  *
  *   node scripts/people-world.mjs start | stop
@@ -84,7 +85,11 @@ async function executor(name, port, more, args = []) {
   execFileSync(bin, ['init', '--data-path', data, '--universe', 'local'], { env, stdio: 'ignore' });
   share(data);
   const out = log(name);
-  const child = started(spawn(bin, ['run', '--app-data-path', data, '--port', String(port), '--language-language-only', 'false', '--run-dapp-server', 'false', '--run-holochain', 'false', '--enable-mcp', 'false', '--sfu-bind-addr', '127.0.0.1', '--sfu-udp-port', String(port + 1), ...args], { cwd: dir, env, stdio: ['ignore', out, out], detached: true }));
+  // A node with a file for its settings, as the program has one: for `check-relay.mjs`, which starts it again itself.
+  if (process.env.SETTINGS) writeFileSync(path.join(data, 'settings.json'), '{}', { mode: 0o600 }), args = [...args, '--config', path.join(data, 'settings.json')];
+  const how = ['run', '--app-data-path', data, '--port', String(port), '--language-language-only', 'false', '--run-dapp-server', 'false', '--run-holochain', 'false', '--enable-mcp', 'false', '--sfu-bind-addr', '127.0.0.1', '--sfu-udp-port', String(port + 1), ...args];
+  world.starts = { ...world.starts, [name]: { bin, args: how, env: Object.fromEntries(Object.entries(env).filter(([k]) => /^(AD4M|IDENTITY|HOME|XDG|RUST|PATH)/.test(k))), log: path.join(dir, `${name}.log`) } };
+  const child = started(spawn(bin, how, { cwd: dir, env, stdio: ['ignore', out, out], detached: true }));
   if (!(await poll(() => child.exitCode !== null || readFileSync(path.join(dir, `${name}.log`), 'utf8').includes('API server starting on'), 300_000)) || child.exitCode !== null) throw new Error(`${name} did not start, see ${dir}/${name}.log`);
   const url = `http://127.0.0.1:${port}`;
   const client = new Ad4mClient(url, admin);

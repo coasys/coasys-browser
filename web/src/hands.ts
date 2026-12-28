@@ -282,7 +282,8 @@ export class Hands {
       go.onclick = () => next(value());
       box.replaceChildren(head, field, note, go);
       field.focus({ preventScroll: true });
-      if (!long || field.value.length < 60) field.select();
+      // A long text is written on with. An address, however long, is replaced by the next one that is pasted.
+      if (!long || field.value.length < 60 || !/\s/.test(field.value)) field.select();
       return;
     }
     box.querySelector('button')?.focus({ preventScroll: true });

@@ -64,6 +64,8 @@ export function went(node: Tree): Went | undefined {
 export function outcome(last: Tree): Went {
   const label = textOf(last, 'ACTION') ?? '';
   const no = part(last, 'REFUSAL');
+  // `said`: it is a sentence for people already.
+  if (no && textOf(no, 'KIND') === 'said') return { label, state: 'refused', text: textOf(no, 'WHAT') ?? '' };
   if (no) return { label, state: 'refused', text: `${textOf(no, 'KIND') ?? ''}: ${textOf(no, 'WHAT') ?? ''}` };
   const lost = part(last, 'UNKNOWN');
   if (lost) return { label, state: 'unknown', text: textOf(lost, 'WHAT') ?? 'not known if it was saved' };

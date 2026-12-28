@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { UNKNOWN, unknown } from '../src/node/caller';
 import { NOUNS } from '../src/node/description';
-import { NodeSource } from '../src/node/source';
+import { outcome } from '../src/can';
+import { NodeSource, refused } from '../src/node/source';
 import { part, textOf, type Tree } from '../src/tree';
 import { Executor, has, settle } from './executor';
 
@@ -74,6 +75,12 @@ test('what a session may do is asked again when it is renewed and when the line 
   }
 });
 
+test('a link that leads nowhere is answered with a sentence, and other errors keep their kind', () => {
+  const said = (message: string) => outcome(['LAST', null, false, [refused({ code: 0, message } as never)]]).text;
+  assert.match(said('Could not find neighbourhood with URL neighbourhood://x'), /^No place is found at this link\./);
+  assert.match(said("Couldn't parse string as expression URL or DID: hello"), /^This is not a link to a place\./);
+  assert.equal(said('something else'), 'unavailable: something else');
+});
 test('a space whose reads are refused while the rights are not known says that, and not that it is out of reach', async () => {
   const refusalOf = async (how: 'not-known' | 'not-allowed') => {
     const x = new Executor({ blind: how });

@@ -76,20 +76,39 @@ export class Ties {
       pairs.set(pair, nth + 1);
       const [dx, dy] = [b.x - a.x, b.y - a.y];
       const far = Math.hypot(dx, dy) || 1;
-      const w = Math.min(190, 18 + t.words.length * 6.8) * px;
+      const wide = Math.min(190, 18 + t.words.length * 6.8);
       const h = 22 * px;
       const hit = (p: Box, o: Box) => Math.abs(p.x - o.x) < (p.w + o.w) / 2 && Math.abs(p.y - o.y) < (p.h + o.h) / 2;
-      const curve = (bend: number) => {
+      const curve = (bend: number, wide: number) => {
+        const w = wide * px;
         const c = { x: (a.x + b.x) / 2 - (dy / far) * bend, y: (a.y + b.y) / 2 + (dx / far) * bend };
         const [s, e] = [edge(a, c, 2 * px), edge(b, c, 7 * px)];
         const on = (q: number) => ({ x: (1 - q) ** 2 * s.x + 2 * q * (1 - q) * c.x + q * q * e.x, y: (1 - q) ** 2 * s.y + 2 * q * (1 - q) * c.y + q * q * e.y, w, h });
-        return { c, s, e, on, spot: [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74].map(on).find((p) => ![...spots, ...taken].some((o) => hit(p, o))) };
+        // Half of the line has to be seen beside its words, and its tip: else nobody sees what they are on.
+        const all = Array.from({ length: 41 }, (_, i) => on(i / 40));
+        const others = [...at].filter(([k]) => k !== t.a && k !== t.b).map(([, o]) => o);
+        const beside = (spot: Box) => {
+          let [long, free] = [0, 0];
+          for (let i = 1; i < all.length; i++) {
+            const [p, q] = [all[i - 1]!, all[i]!];
+            const far = Math.hypot(q.x - p.x, q.y - p.y);
+            long += far;
+            const [x, y] = [(p.x + q.x) / 2, (p.y + q.y) / 2];
+            if (![spot, ...others].some((o) => Math.abs(x - o.x) < o.w / 2 && Math.abs(y - o.y) < o.h / 2)) free += far;
+          }
+          const tip = Math.abs(e.x - spot.x) > w / 2 + 6 * px || Math.abs(e.y - spot.y) > h / 2 + 6 * px;
+          return long > 40 * px ? (free / long) * (tip ? 1 : 0.6) : 0;
+        };
+        const free = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74].map(on).filter((p) => ![...spots, ...taken].some((o) => hit(p, o))).map((spot) => ({ spot, seen: beside(spot) }));
+        const best = free.find((f) => f.seen > 0.55) ?? free.sort((p, q) => q.seen - p.seen)[0];
+        return { c, s, e, on, wide, spot: best?.spot, seen: best?.seen ?? -1 };
       };
       // A little bent; so much more that its words have a place, when the two stand close together.
       const first = (nth % 2 ? -1 : 1) * Math.ceil(nth / 2) * 34 * px + Math.min(26 * px, far * 0.12);
-      const tries = t.by === 'drawn' ? [first, ...[90, -90, 170, -170, 250, -250].map((v) => v * px)] : [first];
-      const all = tries.map(curve);
-      const { c, s, e, on, spot: free } = all.find((x) => x.spot) ?? all[0];
+      const tries = t.by === 'drawn' ? [first, ...[60, -60, 90, -90, 130, -130, 170, -170, 250, -250].map((v) => v * px)] : [first];
+      // Where it is that narrow, its words are cut short: they are whole when one points at them, and in the list.
+      const all = [wide, ...(t.by === 'drawn' && wide > 96 ? [96] : [])].flatMap((v) => tries.map((b) => curve(b, v)));
+      const { c, s, e, on, wide: got, spot: free } = all.find((x) => x.seen > 0.55) ?? all.reduce((p, q) => (q.seen > p.seen ? q : p));
       const spot = free ?? on(0.5);
       const path = `M${n(s.x)} ${n(s.y)}Q${n(c.x)} ${n(c.y)} ${n(e.x)} ${n(e.y)}`;
       const [ux, uy] = [(e.x - c.x), (e.y - c.y)];
@@ -104,7 +123,7 @@ export class Ties {
       b0.type = 'button';
       b0.dataset.tie = t.key;
       b0.title = `${this.name(t.a)} · ${t.words || 'connected with'} · ${this.name(t.b)}`;
-      b0.style.cssText = `left:${spot.x * d}px;top:${spot.y * d}px`;
+      b0.style.cssText = `left:${spot.x * d}px;top:${spot.y * d}px${got < wide ? `;max-width:${got}px` : ''}`;
       words.push(b0);
     }
     this.svg.style.setProperty('--px', String(px));
@@ -138,7 +157,8 @@ export class Ties {
     this.picked = key;
     this.draw();
     const may = this.all.may(level, t);
-    const box = this.card(this.plane.spot(e.clientX, e.clientY));
+    const box = this.card();
+    void e;
     box.append(el('span', 'what', t.by === 'drawn' ? `Drawn by ${t.who ? this.person(t.who) : 'somebody'}` : 'Said by the thing itself'));
     const line = el('p', 'sentence');
     line.append(el('b', '', this.name(t.a)), ` ${t.words || 'is connected with'} `, el('b', '', this.name(t.b)));
@@ -170,18 +190,37 @@ export class Ties {
     }
     if (!may.write && !may.remove) note.textContent = 'You can only read it.';
     box.append(...(row.childElementCount ? [row] : []), note);
+    const [a, b] = [this.at.get(t.a), this.at.get(t.b)];
+    if (a && b) this.lay(box, a, b);
     box.querySelector('input')?.focus({ preventScroll: true });
   }
-  /** A small card over the level, where it is not under the edge. */
-  private card(at?: [number, number]): HTMLElement {
+  /**
+   * A small card over the level. It covers neither of the two it is about, as long as there is room beside them, and as few of the
+   * others as can be. It is put there when it is known how big it is (`lay`).
+   */
+  private card(): HTMLElement {
     const box = el('div', 'edit tie-ask');
-    const d = this.plane.span;
-    const [w, h] = [this.plane.free.w / 2 - 170 / d, this.plane.free.h / 2 - 190 / d];
-    const [x, y] = at ?? [0, 0];
-    box.style.left = `${Math.max(-w, Math.min(w, x)) * d}px`;
-    box.style.top = `${Math.max(-this.plane.free.h / 2, Math.min(h, y + 14 / d)) * d}px`;
     this.box.replaceChildren(box);
     return box;
+  }
+  private lay(box: HTMLElement, a: Box, b: Box): void {
+    const d = this.plane.span;
+    const unit = 1 / (d * this.plane.rest);
+    const [w, h, g] = [box.offsetWidth * unit, box.offsetHeight * unit, 14 * unit];
+    const room = this.plane.room();
+    const [x0, x1] = [Math.min(a.x - a.w / 2, b.x - b.w / 2), Math.max(a.x + a.w / 2, b.x + b.w / 2)];
+    const [y0, y1] = [Math.min(a.y - a.h / 2, b.y - b.h / 2), Math.max(a.y + a.h / 2, b.y + b.h / 2)];
+    const [mx, my] = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+    const hold = (v: number, from: number, to: number) => (to < from ? (from + to) / 2 : Math.max(from, Math.min(to, v)));
+    const over = (p: Box, o: Box) => Math.max(0, Math.min(p.x + p.w / 2, o.x + o.w / 2) - Math.max(p.x - p.w / 2, o.x - o.w / 2)) * Math.max(0, Math.min(p.y + p.h / 2, o.y + o.h / 2) - Math.max(p.y - p.h / 2, o.y - o.h / 2));
+    const all = [...this.at.values()];
+    const under = (o: Box) => [o.x, o.y + o.h / 2 + g + h / 2];
+    const above = (o: Box) => [o.x, o.y - o.h / 2 - g - h / 2];
+    const tries = [[mx, y1 + g + h / 2], [mx, y0 - g - h / 2], [x1 + g + w / 2, my], [x0 - g - w / 2, my], [mx, my], under(a), under(b), above(a), above(b), [room.x0 + w / 2, room.y1 - h / 2], [room.x1 - w / 2, room.y1 - h / 2], [room.x0 + w / 2, room.y0 + h / 2], [room.x1 - w / 2, room.y0 + h / 2]];
+    const cost = (p: Box) => (over(p, a) + over(p, b)) * 100 + all.reduce((n, o) => n + over(p, o), 0) + Math.hypot(p.x - mx, p.y - my) * 1e-3;
+    const best = tries.map(([x, y]): Box => ({ x: hold(x, room.x0 + w / 2, room.x1 - w / 2), y: hold(y, room.y0 + h / 2, room.y1 - h / 2), w, h })).sort((p, q) => cost(p) - cost(q))[0];
+    box.style.left = `${best.x * d}px`;
+    box.style.top = `${(best.y - h / 2) * d}px`;
   }
   shut(): void {
     const had = this.picked || this.from;
@@ -256,7 +295,7 @@ export class Ties {
     if (!ways.length) return this.say(this.all.why(level) ?? 'These two can not be connected here.');
     const at = this.at;
     const [a, b] = [at.get(from)!, at.get(to)!];
-    const box = this.card([(a.x + b.x) / 2, (a.y + b.y) / 2]);
+    const box = this.card();
     box.append(el('span', 'what', 'Connect'));
     const line = el('p', 'sentence');
     line.append(el('b', '', this.name(from)), ' … ', el('b', '', this.name(to)));
@@ -290,6 +329,7 @@ export class Ties {
       box.append(field, b);
     } else note.textContent = this.all.why(level) ?? '';
     box.append(note);
+    this.lay(box, a, b);
     box.querySelector<HTMLElement>('input')?.focus({ preventScroll: true });
   }
 }

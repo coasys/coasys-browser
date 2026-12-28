@@ -446,6 +446,12 @@ export class Plane {
     const k = s.k / at.s;
     return { x: at.x + (this.vw / 2 - s.x) / k, y: at.y + (this.nav + (this.vh - this.nav) / 2 - s.y) / k, k };
   }
+  /** The part of the window where nothing of the browser stands, in parts of the level from its middle. */
+  room(): { x0: number; y0: number; x1: number; y1: number } {
+    const s = this.stage(this.current);
+    const [x, y] = [(v: number) => (v - s.x) / (s.k * this.d), (v: number) => (v - s.y) / (s.k * this.d)];
+    return { x0: x(this.left() + 12), y0: y(this.nav + this.top() + 48), x1: x(this.vw - this.side() - 12), y1: y(this.vh - 12) };
+  }
   /** How big a level is drawn at rest, of what it was worked out for. */
   rest = 1;
 

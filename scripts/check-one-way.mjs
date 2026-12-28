@@ -30,6 +30,19 @@ const cards = await page.evaluate(() => [...document.querySelectorAll('.map-near
 ok('with a few things each can be read at once', cards.length >= 3 && cards.every((c) => c.whole && c.size >= 11), cards);
 ok('what somebody drew between two of them is a line with its words', (await map()).words.includes('she asked about'), (await map()).words);
 
+// Nothing but the map is in the picture on the way in, and nothing of the map in the list.
+await p.go('hall|');
+await p.settle(400);
+const lies = page.evaluate(() => new Promise((done) => { let most = 0; let n = 0; const f = () => { const { plane } = window.browser; if (plane.moving) { n++; for (const e of document.querySelectorAll('.plane > .frame > :is(.disc, .orb, .cap)')) { const r = e.getBoundingClientRect(); if (r.width < 700) continue; const c = getComputedStyle(e); if (c.visibility !== 'hidden') most = Math.max(most, Number(c.opacity) * Number(getComputedStyle(e.parentElement).opacity)); } } if (n > 3 && !plane.moving) done({ n, most }); else requestAnimationFrame(f); }; f(); }));
+await page.evaluate(() => window.browser.plane.enter('hall|t-roof'));
+const over = await lies;
+ok('on the way in nothing lies over the map', over.n > 10 && over.most < 0.05, over);
+await page.locator('.bar [data-mode=list]').click();
+await p.settle(500);
+ok('in the list there is nothing of the map', (await page.evaluate(() => ['.map-legend', '.map-doors', '.map-near'].every((q) => document.querySelector(q).hidden) && getComputedStyle(document.querySelector('canvas.map')).opacity === '0')));
+await page.locator('.bar [data-mode=data]').click();
+await p.settle(500);
+
 // ---- a kind is no place ----
 await p.go('hall|', 'hall|Task');
 await p.settle(500);

@@ -75,6 +75,10 @@
 .call[data-size='small'] .tiles > figure[data-muted]::after { content: ''; position: absolute; right: 1px; bottom: 1px; width: 9px; height: 9px; border-radius: 50%; background: var(--we-role-danger); border: 2px solid var(--surface); }
 .call[data-size='small'] [data-status]:not(:empty) { grid-column: 1 / -1; grid-row: 2; padding: 0 16px 10px; max-width: 560px; justify-self: center; }
 
+/* A new line, for a moment under the row: it lies there and moves nothing. */
+.call [data-latest] { position: absolute; left: 50%; top: calc(100% + 4px); translate: -50% 0; width: max-content; max-width: min(480px, calc(100vw - 24px)); border-radius: 99px; background: var(--surface); box-shadow: var(--shadow); }
+:root:has(.call [data-latest]) .saying { translate: -50% 40px; }
+
 /* ---- what was said and found ---- */
 .call-said { overflow-y: auto; min-height: 0; }
 .call:not([data-more]) .call-said { display: none; }
@@ -96,6 +100,8 @@
   .call[data-size='small'] .tiles { max-width: calc(100vw - 322px); padding-left: 8px; gap: 3px; }
   .call[data-size='small'] .tiles > figure { width: 40px; height: 40px; }
   .call[data-size='small'] .tiles > figure > .pic { width: 40px; }
+  /* With the number of lines in it the row has no room for faces: the people are on the map. */
+  .call[data-size='small']:has([data-do='read-lines']) .tiles { display: none; }
 }
 
 /* ---- before a call: the same picture, the same keys, the same fields ---- */

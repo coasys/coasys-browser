@@ -51,6 +51,8 @@ const EMPTY = 6000;
 const AROUND = 'around:';
 /** So many of the last lines stand under a call. All of them are at its record. */
 const LINES = 6;
+/** So long a new line stands under the row of the call. */
+const MOMENT = 6000;
 /** So long somebody may be without a line: the client tries again four times in it. */
 const NO_WAY = 25_000;
 /** So long nothing may come over the relay of the node before all go from person to person. */
@@ -64,7 +66,7 @@ const SPOKE = 50;
 export interface Live { source: string; id: string; place: string; on: boolean; /** What is heard now and is not a line yet. */ now: string }
 
 interface Here { place: Place; action: Offered; carries: string[]; words: { started: string; ended: string; present: string }; live?: Tree }
-type In = Here & { id: string; since: number; way: string[]; own: Devices; session?: MediaSession; note: string; how: Going['how']; /** The number of the choice that is about. */ turn: number; /** Nothing came through the node. */ silent?: boolean; /** It was to go through the node, and that can not be: by my node, or by somebody else in it. */ wished?: 'mine' | 'theirs'; /** Since when somebody in the call is not on the line. */ missed?: number; /** By person: since when they are in the call and there is no line to them. */ waits: Map<string, number>; /** Nothing comes over the relay, and there is no other way. */ dead?: boolean; asked?: string; no?: string; said: Transcript; /** Another call was going on here, and this one is to be another. */ apart?: boolean; view: ReturnType<CallWindow['mount']>; stop: () => void };
+type In = Here & { id: string; since: number; way: string[]; own: Devices; session?: MediaSession; note: string; how: Going['how']; /** The number of the choice that is about. */ turn: number; /** Nothing came through the node. */ silent?: boolean; /** It was to go through the node, and that can not be: by my node, or by somebody else in it. */ wished?: 'mine' | 'theirs'; /** Since when somebody in the call is not on the line. */ missed?: number; /** By person: since when they are in the call and there is no line to them. */ waits: Map<string, number>; /** Nothing comes over the relay, and there is no other way. */ dead?: boolean; asked?: string; no?: string; said: Transcript; /** The newest line there is, and it while it is new. */ newest?: string; latest?: string; fades?: ReturnType<typeof setTimeout>; /** Another call was going on here, and this one is to be another. */ apart?: boolean; view: ReturnType<CallWindow['mount']>; stop: () => void };
 
 /** What there is to choose from, as We lists it: what the system takes comes first. */
 function devices(state: Devices['state']) {
@@ -409,11 +411,23 @@ export class Calls {
     const answer = send(source, id, line.action.name, { [line.text.name]: text, ...(how ? { [how.name]: 'spoken' } : {}) });
     return (await answerTo(source, answer))?.state === 'done';
   }
-  private lines(at: In): { id: string; who: string; text: string }[] {
+  /** The last lines, the oldest first, and how many there are. A new one stands alone for a moment. */
+  private lines(at: In): { list: { id: string; who: string; text: string }[]; count: number } {
     const { source, me } = at.place;
     const line = this.talk(source, at.id);
     const group = line && open(source, line.action.into, page(0, LINES));
-    return (group?.[3] ?? []).filter((r) => r[0] === 'RECORD').map((r) => ({ id: String(r[1]), who: whoIs(textOf(r, 'BY') ?? '', (d) => open(source, d), me), text: textOf(r, line!.text.name) ?? '' })).reverse();
+    const list = (group?.[3] ?? []).filter((r) => r[0] === 'RECORD').map((r) => ({ id: String(r[1]), who: whoIs(textOf(r, 'BY') ?? '', (d) => open(source, d), me), text: textOf(r, line!.text.name) ?? '' })).reverse();
+    const last = list.at(-1);
+    // What was there when one came is not new.
+    if (group && !part(group, 'PENDING') && (last?.id ?? '') !== at.newest) {
+      if (at.newest !== undefined && last) {
+        at.latest = `${last.who}: ${last.text}`;
+        clearTimeout(at.fades);
+        at.fades = setTimeout(() => ((at.latest = ''), this.fill()), MOMENT);
+      }
+      at.newest = last?.id ?? '';
+    }
+    return { list, count: Number((group && part(group, 'COUNT')?.[1]) ?? list.length) };
   }
   /** The line of a call for sound and pictures. */
   private async line(now: In): Promise<void> {
@@ -472,6 +486,7 @@ export class Calls {
     this.in = undefined;
     at.stop();
     at.said.end();
+    clearTimeout(at.fades);
     at.view.dispose();
     this.win.tiles.clear();
     this.el.hidden = true;
@@ -628,11 +643,12 @@ export class Calls {
     const { said, place } = at;
     const on = Boolean(said.shared?.on);
     const can = Boolean(this.talk(place.source, at.id));
+    const { list, count } = can ? this.lines(at) : { list: [], count: 0 };
     const me = { off: '', starting: 'Getting ready…', listening: said.busy ? 'Writing down what you said…' : at.own.voice ? 'You are heard' : 'You are muted: nothing of you is written', speaking: '', writing: '', muted: '', out: 'You are left out: nothing of you is written', 'no-model': '', failed: '' }[said.own];
     return {
       writes: can, writing: on, mine: said.own === 'out', me, trouble: said.why, model: said.own === 'no-model', failed: said.own === 'failed',
       switched: said.shared ? `${said.shared.by === place.me ? 'You' : person(said.shared.by).name} switched it ${on ? 'on' : 'off'}${on ? `. ${this.goes(at).replace(/\.$/, '')}` : ''}` : '',
-      lines: can ? this.lines(at) : [], now: said.heard,
+      lines: list, count, latest: at.latest ?? '', now: said.heard,
     };
   }
 

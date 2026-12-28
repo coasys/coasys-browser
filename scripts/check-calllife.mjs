@@ -2,7 +2,7 @@
  * The edges of a call: who goes while one is being set up, what the row and the chat say of one, its name, the keys in it, coming
  * back to it, and beginning one where nothing was yet. Over `people-world.mjs`, `world-coasys.mjs` and `world-talk.mjs`.
  *
- *   AD4M_WORLD=… PORT=4179 node scripts/check-calllife.mjs [folder for pictures] [gone]
+ *   AD4M_WORLD=… PORT=4179 node scripts/check-calllife.mjs [folder for pictures] [gone | row]
  */
 import { readFileSync } from 'node:fs';
 import { Ad4mClient, counter, launch, person, poll, sourceOf } from './lib.mjs';
@@ -18,8 +18,8 @@ const calls = async () => (await outside.perspective.modelQuery(team.uuid, 'we:/
  * A page of one of them that keeps what it was given of microphone and camera. `slow` holds back what the node answers, and
  * `wait` the browser's own answer for the devices, both by so many milliseconds from when the check says so.
  */
-async function calling(who, more = {}) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['camera', 'microphone'] });
+async function calling(who, { view = {}, ...more } = {}) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['camera', 'microphone'], ...view });
   const held = { slow: 0 };
   await context.routeWebSocket(/api\/v1\/ws/, (ws) => {
     const real = ws.connectToServer();
@@ -96,6 +96,42 @@ async function gone() {
   }
 }
 
-for (const [name, run] of Object.entries({ gone })) if (!only || only === name) await run();
+/** With the transcript on, the row of a call says how many lines there are and, for a moment, the last one. */
+async function row() {
+  const at = { mira: sourceOf(world.mira, team.uuid), yuki: sourceOf(world.yuki, team.yuki) };
+  for (const [name, more] of [['wide', {}], ['phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]]) {
+    const [m, y] = [await calling('mira', { strip: true, view: more }), await calling('yuki', { strip: true })];
+    await m.go(`${at.mira}|`);
+    await y.go(`${at.yuki}|`);
+    await offered(m, 'Call');
+    await m.page.locator('.bar [data-call]').click();
+    await offered(y, 'Join');
+    await y.page.locator('.bar [data-call]').click();
+    const key = m.page.locator('.call [data-do=read-lines]');
+    ok(`${name}: without the transcript the row has no number`, !(await key.count()));
+    await m.page.locator('.call [data-do=write-key]').click();
+    ok(`${name}: with it, how many lines there are`, await m.until(() => document.querySelector('.call [data-do=read-lines]')?.innerText.trim() === '0', null, 15000), await m.page.locator('.call').innerText());
+    const id = await m.page.evaluate(() => window.browser.calls.where.id);
+    const space = await outside.perspective.byUUID(team.uuid);
+    const words = `The beans are up, ${name}`;
+    const high = () => m.page.evaluate(() => document.querySelector('.call').getBoundingClientRect().height);
+    const before = await high();
+    await space.mutate([{ op: 'create', class: 'we://TextBlock', id: `t://${name}-${Date.now()}`, values: { text: words, source: 'spoken' }, parent: { id, relation: 'children', model: 'we://CollectionBlock' } }]);
+    ok(`${name}: a new one stands under the row`, await m.until((w) => { const e = document.querySelector('.call [data-latest]'); if (!e?.getClientRects().length) return false; const [r, bar] = [e.getBoundingClientRect(), document.querySelector('.call [data-bar]').getBoundingClientRect()]; return e.innerText.includes(w) && r.top >= bar.bottom - 1 && r.left >= 0 && r.right <= innerWidth; }, words, 15000), await m.page.locator('.call').innerText());
+    ok(`${name}: and nothing lies over it`, await m.page.evaluate(() => { const e = document.querySelector('.call [data-latest]'); const r = e.getBoundingClientRect(); return [0.1, 0.5, 0.9].every((x) => e.contains(document.elementFromPoint(r.x + r.width * x, r.y + r.height / 2))); }));
+    await m.shot(`row-${name}-line`);
+    ok(`${name}: and it is counted`, await m.until(() => document.querySelector('.call [data-do=read-lines]').innerText.trim() === '1'), await key.innerText());
+    ok(`${name}: the row is no higher for it`, (await high()) === before, [before, await high()]);
+    ok(`${name}: and every key of it is in the window`, await m.page.evaluate(() => [...document.querySelectorAll('.call [data-bar] we-button')].filter((b) => b.getClientRects().length).every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })));
+    ok(`${name}: for a moment only`, await m.until(() => !document.querySelector('.call [data-latest]'), null, 12000));
+    await key.click();
+    ok(`${name}: a press on the number opens the transcript`, await m.until((w) => document.querySelector('.west > .side [data-lines=said]')?.innerText.includes(w), words, 8000));
+    ok(`${name}: no mistakes on the pages`, !m.errors.length && !y.errors.length, [m.errors, y.errors]);
+    for (const p of [m, y]) await p.page.locator('.call [data-leave]').click();
+    for (const p of [m, y]) await p.page.context().close();
+  }
+}
+
+for (const [name, run] of Object.entries({ gone, row })) if (!only || only === name) await run();
 await browser.close();
 end();

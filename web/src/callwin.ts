@@ -37,7 +37,8 @@ export class CallWindow {
   private views: ReturnType<typeof mountView>[] = [];
 
   constructor(private ice: Connection, private around: Around, private does: { size(to: Size): void; again(): void }) {
-    this.tiles = new Tiles({ changed: () => this.look(), press: () => false, again: () => does.again() });
+    this.tiles = new Tiles({ again: () => does.again() });
+    this.tiles.changed.add(() => this.look());
     this.el.hidden = true;
     this.el.append(this.frame, this.said, this.tiles.sounds);
     provide('CallMedia', () => this.tiles.el);

@@ -616,8 +616,9 @@ export class Ad4mSpace implements PageSource {
       const [now, flows] = [(await this.writer!.shapesNow(uuid)) as Map<string, Json>, await this.reader.flows(uuid)];
       const it = bringing(t!, { kinds: [...now.keys()].map((cls) => ({ cls, name: cls.replace(/^.*[/#:]/, '') })), flows: flows.map((f) => f.name), means: meansOf(this.canHere()) });
       const { shapes, links } = bundleDna(it.add, it.flows, (k) => [...now.keys()].find((cls) => cls.endsWith(`/${k}`)));
-      await this.registered(async () => shapes as Json[]);
+      // What is said about a kind goes first: whoever hears of the kind has its name, its icon and its way at once.
       if (links.length) await this.writer!.state(uuid, links);
+      await this.registered(async () => shapes as Json[]);
       this.reshape();
     });
   }

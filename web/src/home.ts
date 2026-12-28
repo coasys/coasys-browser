@@ -194,9 +194,9 @@ export class Home {
     const { world, host } = this;
     const makes = world.makes();
     const kept = world.carrier();
-    const { note, busy } = world.making();
+    const { note } = world.making();
     const none = !world.land!.stays.some((p) => p.id !== EXAMPLES);
-    const now = JSON.stringify([s, makes.map((m) => [m.name, m.label, m.side]), kept, note, busy, none]);
+    const now = JSON.stringify([s, makes.map((m) => [m.name, m.label, m.side]), kept, note, none]);
     if (now === this.said) return;
     this.said = now;
     const at = fixed(s);
@@ -230,11 +230,11 @@ export class Home {
       down.append(...row('mine'));
       kids.push(up, down);
     }
-    if (busy || note) {
-      const line = put(el('div', `making${note ? ' no' : ''}`), `right:${right}px;top:${at.make.bottom + 8}px`);
+    // That something is on its way the page says (`ad4m/making.ts`). Why it did not come stands here, where it was asked for.
+    if (note) {
+      const line = put(el('div', 'refused'), `right:${right}px;top:${at.make.bottom + 8}px`);
       line.setAttribute('role', 'status');
-      line.append(el('span', '', note || 'Your node is at it. The place comes when it is there.'));
-      if (note) line.append(press('Good', () => world.forget(world.root)));
+      line.append(el('span', '', note), press('Good', () => world.forget(world.root)));
       kids.push(line);
     }
     const chip = put(press(kept ? `Your node · ${kept.here ? 'this computer' : `kept at ${kept.host}`}` : 'No node connected', () => (kept ? host.node() : host.door()), 'chip'), `left:${s.phone ? 10 : 18}px;top:${s.h - 12 - 32 * s.f}px`);

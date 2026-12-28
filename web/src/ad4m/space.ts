@@ -179,6 +179,8 @@ export class Ad4mSpace implements PageSource {
   }
   dispose(): void {
     clearTimeout(this.later);
+    clearTimeout(this.airing);
+    clearTimeout(this.bare?.timer);
     this.around?.stop();
     this.found?.stop();
     this.deaf?.();
@@ -564,8 +566,23 @@ export class Ad4mSpace implements PageSource {
     const said = this.people.has(did) ? this.said(did) : undefined;
     return n('MEMBER', did, ...(said?.name ? [n('NAME', said.name)] : []), ...(said?.picture ? [n('PICTURE', said.picture)] : []));
   }
+  /** A shared space with no kinds: why, as far as it is known, and since when. It is looked again by itself. */
+  private bare?: { since: number; why: string; timer?: ReturnType<typeof setTimeout> };
+  private async empty(none: boolean): Promise<void> {
+    clearTimeout(this.bare?.timer);
+    if (!none || !this.handle.sharedUrl) return void (this.bare = undefined);
+    const since = this.bare?.since ?? Date.now();
+    const had = await this.reader.kinds(this.handle.uuid).catch(() => ({ all: 0, unchecked: 0 }));
+    const long = Date.now() - since > 90_000;
+    const why = had.unchecked ? 'What is in this space has come, but your node can not check yet who wrote it: the service that knows the keys of people does not answer. It tries again by itself, every minute.'
+      : !had.all && !long ? 'Waiting for what is in this space. It comes from the others, and that can take a minute.'
+      : !had.all ? 'Nothing has come from the others yet. It needs somebody of this space who is online.' : 'What can be made in this space is being read.';
+    this.bare = { since, why, timer: setTimeout(() => { if (Date.now() - this.looked < REST.after) this.shapesNow++, this.loadShapes(); }, 4000) };
+    this.log.push({ address: '' });
+  }
   private space(): Tree {
     const tree = this.itself();
+    if (this.bare) tree[3].push(n('WAITS', this.bare.why));
     const problem = this.problems.get('shapes');
     if (problem) tree[3].push(problem);
     else if (!this.groups) tree[3].push(pending);
@@ -717,6 +734,8 @@ export class Ad4mSpace implements PageSource {
   private deaf?: () => void;
   /** Whether this space can tell others where one is. Not known until it was asked. */
   private airs?: boolean;
+  private airTries = 0;
+  private airing?: ReturnType<typeof setTimeout>;
   private lookers = new Set<() => void>();
   near(look: () => void): () => void {
     this.lookers.add(look);
@@ -725,12 +744,19 @@ export class Ad4mSpace implements PageSource {
   }
   private listen(): void {
     if (this.around || !this.social || !this.writer!.may(this.handle.uuid).open) return;
-    if (this.airs === undefined) return this.ask(AROUND, async () => {
-      this.airs = (await this.writer!.carries(this.handle.uuid)).includes('signals');
-      for (const f of this.lookers) f();
-      this.listen();
-    }, () => this.listen());
-    if (!this.airs) return;
+    if (!this.airs) {
+      if (this.airing || !this.lookers.size) return;
+      // The language of a space one has just joined says no until it runs: a no is asked again, and believed after some tries.
+      this.airing = setTimeout(() => (this.airing = undefined, this.listen()), Math.min(30_000, 1000 * 2 ** this.airTries));
+      return this.ask(AROUND, async () => {
+        const carries = await this.writer!.carries(this.handle.uuid);
+        const had = this.airs;
+        this.airs = carries.includes('signals') || (++this.airTries >= 5 ? false : undefined);
+        if (this.offers && carries.join() !== this.offers.carries.join()) (this.offers.carries = carries), this.log.push({ address: '' });
+        if (this.airs) clearTimeout(this.airing), (this.airing = undefined), this.listen();
+        if (this.airs !== had) for (const f of this.lookers) f();
+      });
+    }
     const { uuid } = this.handle;
     let calls = '';
     this.around = new Around({
@@ -759,7 +785,7 @@ export class Ad4mSpace implements PageSource {
       tree[3].push(this.offersAround());
       for (const s of this.around.list()) {
         tree[3].push(['WHO', s.did, true, [n('DEVICE', s.device), n('PATH', null, ...s.path.map((a) => n('VALUE', a))),
-          ...(s.call ? [n('CALL', s.call.id, n('AT', s.call.at), ...(s.call.note ? [n('NOTE', s.call.note)] : []))] : []), ...(s.point ? [n('POINT', s.point.on, n('X', s.point.x), n('Y', s.point.y))] : [])]]);
+          ...(s.call ? [n('CALL', s.call.id, n('AT', s.call.at), ...(s.call.note ? [n('NOTE', s.call.note)] : []), ...(s.call.how ? [n('HOW', s.call.how)] : []))] : []), ...(s.point ? [n('POINT', s.point.on, n('X', s.point.x), n('Y', s.point.y))] : [])]]);
       }
     }
     return tree;
@@ -770,7 +796,7 @@ export class Ad4mSpace implements PageSource {
     const given = new Map((what[3][2]?.[3][0]?.[3] ?? []).map((e) => [String(e[3][0][1]), e[3][1]?.[0] === 'LIST' ? e[3][1][3].map((v) => String(v[1])) : e[3][1]?.[1]]));
     const name = what[3][1]?.[1];
     const call = given.get('call');
-    if (name === 'be') void this.around.be({ path: (given.get('path') as string[]) ?? [], ...(call ? { call: { id: String(call), at: String(given.get('at') ?? ''), ...(given.get('note') ? { note: String(given.get('note')) } : {}) } } : {}) });
+    if (name === 'be') void this.around.be({ path: (given.get('path') as string[]) ?? [], ...(call ? { call: { id: String(call), at: String(given.get('at') ?? ''), ...(given.get('note') ? { note: String(given.get('note')) } : {}), ...(given.get('how') ? { how: String(given.get('how')) } : {}) } } : {}) });
     else if (name === 'point') void this.around.point(given.get('on') === undefined ? undefined : { on: String(given.get('on')), x: Number(given.get('x')), y: Number(given.get('y')) });
     else if (name === 'leave') void this.around.be(undefined);
     else return refusal('not-found', `${String(name)}: not an action of who is here`);
@@ -1031,6 +1057,7 @@ export class Ad4mSpace implements PageSource {
       // A flow names the classes it is for; here a kind has its name in this space.
       this.flows = flows.map((f) => ({ ...f, of: f.of.map((c) => named.find(([, s]) => s.cls === c || s.name === c)?.[0] ?? c) }));
       this.canvas = placeShape(shapes);
+      void this.empty(!shapes.some((s) => !s.cls.startsWith('ad4m://'))).then(() => this.tell());
       const books = this.books();
       this.offers = new Offers(new Map(named.filter(([name]) => !books.includes(name))), this.flows);
       this.places.clear();

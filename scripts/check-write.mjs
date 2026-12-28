@@ -352,7 +352,11 @@ ok('at the start the ways to have a place stand on the land', (await o.page.loca
 await o.page.locator('.land-words [data-make=create]').click();
 await o.page.locator('.land-ask [data-kit=""]').click();
 await o.type('Made at level 0');
-ok('a new space is made at the start, and has a place at once', await o.until(() => window.browser.world.links('home').some((l) => window.browser.world.label(l.child).name === 'Made at level 0'), null, 25000));  // A busy node takes seconds for a new space, also with no page open.
+const pressed = Date.now();
+// A node can take its time: then the page says that it is being made, all the while.
+ok('a new space that is not there yet is said to be coming', await o.until(() => window.browser.world.links('home').some((l) => window.browser.world.label(l.child).name === 'Made at level 0') || /Made at level 0/.test(document.querySelector('.making:not([hidden])')?.textContent ?? ''), undefined, 1500));
+ok('it is made, and has a place', await o.until(() => window.browser.world.links('home').some((l) => window.browser.world.label(l.child).name === 'Made at level 0'), undefined, 60000));
+console.log(`     after ${Date.now() - pressed} ms`);
 await o.settle();
 const made = (await o.circles('home')).find((x) => x.name === 'Made at level 0').id.split('|')[0];
 await o.go(N, `${N}Perspective`, `${N}Perspective%2F${uuidOf(made)}`);

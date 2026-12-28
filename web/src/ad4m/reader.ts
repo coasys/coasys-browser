@@ -24,13 +24,17 @@ export const traffic = { sent: {} as Record<string, number>, stopped: [] as stri
 /** For the check: a write by the client itself, and a line that breaks. */
 export const trial = { write: undefined as undefined | (() => Promise<unknown>), cut: () => {} };
 
+/** The line as it is now. */
+interface Line { again?: () => void }
 /** A WebSocket that sends only messages of the given types. */
-function guarded(allowed: Set<string>, opened: () => void) {
+function guarded(allowed: Set<string>, opened: () => void, line: Line) {
   return class extends WebSocket {
     constructor(url: string) {
       super(url);
       this.addEventListener('open', opened);
       trial.cut = () => this.close();
+      // What the executor says when it had to drop events of this line: the client then holds nothing for sure, and reads again.
+      line.again = () => this.dispatchEvent(new MessageEvent('message', { data: '{"type":"query-subscription-update","lagged":true}' }));
     }
     override send(data: string): void {
       const { type, id } = JSON.parse(data) as { type: string; id?: string };
@@ -80,25 +84,26 @@ export interface Reader {
   picture(at: string): Promise<string | undefined>;
   /** Statements as they are, with their words read. */
   links(uuid: string, q: { source?: string; predicate?: string; target?: string }): Promise<LinkSeen[]>;
+  /** What is there of the kinds of a space: how many statements, and how many of these the node could not check yet. Those it keeps to itself. */
+  kinds(uuid: string): Promise<{ all: number; unchecked: number }>;
   /** What a shared space is called in its own data: nothing while that has not come, or when nobody wrote it. */
   spaceName(uuid: string, url: string): Promise<string | undefined>;
   /** Links of a perspective that came or went. */
   watch(uuid: string, seen: (link: LinkSeen) => void): () => void;
   /** Changes may have been missed: the connection was lost and is back. */
   onGap(missed: () => void): () => void;
+  /** Something is missing here: what is held is read again. */
+  again(): void;
   /** The session was renewed: the next line opens with this token. */
   renew(token: string): void;
   close(): void;
 }
 
-/** A space one joined has its link for a name until somebody gives it another. */
-const called = (name: string): string => (/^neighbourhood:\/\/\w{12,}$/.test(name) ? `Shared space ${name.slice(-4)}` : name);
-
 /** So long a profile is taken as it was read. The client keeps it as long. */
 const AGAIN = 5 * 60_000 + 1000;
 
-export function client(url: string, token: string | undefined, allowed: Set<string>, opened: () => void = () => {}): Ad4mClient {
-  return new Ad4mClient(url, token, { webSocketImpl: guarded(allowed, opened) as never, fetchImpl: noFetch });
+export function client(url: string, token: string | undefined, allowed: Set<string>, opened: () => void = () => {}, line: Line = {}): Ad4mClient {
+  return new Ad4mClient(url, token, { webSocketImpl: guarded(allowed, opened, line) as never, fetchImpl: noFetch });
 }
 
 /** Only an address of this machine, or one with TLS: the token goes over this line. */
@@ -141,11 +146,12 @@ export async function connect(url: string, token: string): Promise<Reader> {
   const gaps = new Set<() => void>();
   const gap = () => gaps.forEach((f) => f());
   let before = false;
+  const line: Line = {};
   const ad4m = client(url, token, READS, () => {
     // After the client's own handler, which asks for its events again first.
     if (before) setTimeout(gap);
     before = true;
-  });
+  }, line);
   const refused = new Promise<never>((_, no) => ad4m.onAuthFailed((why) => no(new Error(why))));
   const late = new Promise<never>((_, no) => setTimeout(() => no(new Error(`No answer from ${url}`)), 8000));
   let me: string;
@@ -198,7 +204,7 @@ export async function connect(url: string, token: string): Promise<Reader> {
     },
     spaces(changed) {
       // The operator of a node is told of the spaces of its guests too. They are not his.
-      const tell = (list?: { uuid: string; name: string; sharedUrl?: string | null; state?: string | null; owners?: string[] | null }[]) => list && changed(list.filter((p) => !p.owners?.length || p.owners.includes(me)).map(({ uuid, name, sharedUrl, state }) => ({ uuid, name: called(name), sharedUrl: sharedUrl ?? undefined, state: state ?? undefined })));
+      const tell = (list?: { uuid: string; name: string; sharedUrl?: string | null; state?: string | null; owners?: string[] | null }[]) => list && changed(list.filter((p) => !p.owners?.length || p.owners.includes(me)).map(({ uuid, name, sharedUrl, state }) => ({ uuid, name, sharedUrl: sharedUrl ?? undefined, state: state ?? undefined })));
       const all = ad4m.perspective.all();
       all.subscribe((s) => tell(s.value));
       void all.then(tell, (e) => console.warn('perspectives', e));
@@ -247,6 +253,10 @@ export async function connect(url: string, token: string): Promise<Reader> {
       const plain = (t: string) => { try { return t.startsWith('literal:') ? String(Literal.fromUrl(t).get()) : t; } catch { return t; } };
       return list.map(({ data }) => ({ source: data.source, predicate: data.predicate ?? '', target: plain(data.target) }));
     },
+    async kinds(uuid) {
+      const list = (await ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate: 'ad4m://shape', includeUnverified: true }))) as unknown as { verdict?: { kind: string } }[];
+      return { all: list.length, unchecked: list.filter((l) => l.verdict?.kind === 'cantCheck').length };
+    },
     watch(uuid, seen) {
       const one = (link: { data: { source: string; predicate?: string | null; target: string } }) => seen({ source: link.data.source, predicate: link.data.predicate ?? '', target: link.data.target });
       const stop = [
@@ -257,6 +267,7 @@ export async function connect(url: string, token: string): Promise<Reader> {
       return () => stop.forEach((f) => f());
     },
     onGap: (missed) => (gaps.add(missed), () => gaps.delete(missed)),
+    again: () => line.again?.(),
     renew: (token) => ad4m.setToken(token),
     close: () => ad4m.close(),
   };

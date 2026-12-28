@@ -61,6 +61,9 @@ export class Ad4mSpaces {
   rights(): void {
     for (const space of this.spaces.values()) space.rights();
   }
+  has = (uuid: string): boolean => this.spaces.has(uuid);
+  /** One is missing: the list is read again. */
+  again = (): void => this.reader.again();
   /** The names of the sources they are. */
   sources(): string[] {
     return [...this.spaces.keys()].map((uuid) => sourceOf(this.url, uuid));

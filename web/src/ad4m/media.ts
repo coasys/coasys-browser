@@ -3,6 +3,7 @@
  * uses the client, over a line of its own that is open during a call and sends only what a call needs.
  * Nothing of it is content of a space.
  */
+import { withOwn } from '../ice';
 import type { MediaSession, Says } from '../call';
 import { renewed } from './connectClient';
 import { client } from './reader';
@@ -28,7 +29,7 @@ export async function joinMedia(at: { url: string; token: string }, uuid: string
     const space = (await ad4m.perspective.all()).find((p) => p.uuid === uuid);
     if (!space) throw new Error('this space is gone');
     const near = space.getNeighbourhoodProxy();
-    const sfuConfig = await near.sfuConfig(address).catch(() => undefined);
+    const sfuConfig = withOwn(await near.sfuConfig(address).catch(() => undefined));
     const session = await near.createSession(room, { neighbourhoodUrl: address, topology: relay ? 'sfu' : 'mesh', ...(sfuConfig ? { sfuConfig } : {}) });
     const seen = new Set<() => void>();
     for (const e of ['participant-joined', 'participant-left', 'participant-updated', 'stream-added', 'stream-removed', 'peer-state', 'ended'] as const) session.on(e, () => seen.forEach((f) => f()));

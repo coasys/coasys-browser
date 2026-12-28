@@ -1,5 +1,6 @@
 /** Before a call: how one looks and sounds, with which devices, and the way in. Nothing leaves this computer yet. */
 import type { Devices } from './devices';
+import { Connection } from './ice';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 const SKIP = 'call-check';
@@ -41,7 +42,7 @@ export class Lobby {
     feet.append(never, no, this.go);
     const face = el('div', 'self');
     face.append(this.video, el('span', '', 'Your camera is off'));
-    this.el.append(this.title, face, meter, this.rows, this.note, feet);
+    this.el.append(this.title, face, meter, this.rows, this.note, new Connection().el, feet);
     this.el.oncancel = (e) => (e.preventDefault(), this.end(false));
   }
   /** True when they want to go in. */

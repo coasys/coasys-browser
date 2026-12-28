@@ -16,6 +16,7 @@ import './call.css';
 import { offered, type Offered } from './can';
 import { Devices, type Send } from './devices';
 import { answerTo, engine, near, mountView, open, page, part, send, textOf, type Tree, watch } from './engine';
+import { Connection, noWay } from './ice';
 import { coded } from './levels';
 import { whoIs } from './names';
 import { presentIn } from './present';
@@ -62,6 +63,8 @@ export class Calls {
   readonly el = document.createElement('div');
   private tiles = new Tiles();
   private lobby = new Lobby();
+  /** One's own servers. Another list counts when the call from person to person joins again. */
+  private ice = new Connection(() => (this.in?.how !== 'mesh' ? undefined : this.joining || !(this.in.session || this.in.note) ? 'wait' : this.again()));
   /** Those there was a line to: when it is gone it is being made again. */
   private had = new Set<string>();
   /** How much room the call takes: a row at the edge, a window, or the whole stage. */
@@ -108,6 +111,7 @@ export class Calls {
     this.el.className = 'call';
     this.el.hidden = true;
     provide('CallMedia', () => this.tiles.el);
+    provide('CallConnection', () => this.ice.el);
     navigator.mediaDevices?.addEventListener('devicechange', () => void this.in?.own.list().then(() => this.fill()));
     // Best effort: a page that is closed says so, but may not be heard. Where there are signals it is missed soon.
     addEventListener('pagehide', () => {
@@ -202,6 +206,7 @@ export class Calls {
       'call.me': () => now.said.leaveOut(now.said.own !== 'out'),
       'call.tryModel': () => now.said.again(),
       'call.relay': () => { const to = this.go.relay(); if (to) this.grow('small'), to(); },
+      'call.servers': () => (this.el.toggleAttribute('data-more', true), this.ice.show()),
       'call.setup': () => (this.grow('small'), this.go.setup()),
       'call.lines': () => this.go.to(source, id),
       'call.size': (size: unknown) => this.grow(size === 'small' || size === 'large' ? size : 'middle'),
@@ -453,7 +458,7 @@ export class Calls {
     const lost = [...at.waits].filter(([, since]) => now - since > NO_WAY).map(([did]) => person(did).name);
     if (!lost.length) return '';
     const who = lost.length > 2 ? `${lost.slice(0, 2).join(', ')} and ${lost.length - 2} more` : lost.join(' and ');
-    return `No way to ${who} was found: the two networks let nothing through directly, and ${at.how === 'relay' ? 'this node could not carry the call either' : at.session.relay ? 'the relay of your node did not help' : 'your node has no relay'}. You do not hear or see each other. ${at.session.relay || at.how === 'relay' ? '' : 'A relay at one of you is enough. '}Another network, a phone's for example, can help too.`;
+    return noWay(who, at.how, at.session.relay);
   }
 
   /** The transcript, in words. */
@@ -492,6 +497,7 @@ export class Calls {
       ...present.filter((d) => d !== me && !others.some((o) => o.who === d)).map((d) => ({ id: d, ...person(d), waiting: at.session ? 'no connection yet' : 'connecting' })),
     ]);
     at.view.session.provide('call', {
+      servers: Boolean(at.session) && at.how === 'mesh' && [...at.waits.values()].some((since) => Date.now() - since > NO_WAY),
       ...state,
       ...this.written(at, person), ...this.findings(at, person),
       place: at.place.name, size: this.size, relay: at.session && [...at.waits.values()].some((since) => Date.now() - since > NO_WAY) && this.go.relay() ? (at.session.relay ? 'Look at the relay' : 'Set up a relay') : '', broken: Boolean(at.session?.over() || at.dead || [...at.waits.values()].some((since) => Date.now() - since > NO_WAY) || (at.note && !this.joining)), by: at.how === 'relay' ? 'By this node, which everybody is at' : 'From person to person', present: present.map((d) => person(d).name),

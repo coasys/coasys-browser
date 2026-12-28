@@ -356,6 +356,7 @@ await running();
 ok(`the second start takes ${((Date.now() - at) / 1000).toFixed(1)} s`, true);
 await page.waitForTimeout(1500);
 ok('nor at the next start of the app', !(await keyPage(page).isVisible()));
+ok('every space is there when the node says it runs, also the private ones', (await rpc(page, 'perspective.all')).length === 4);
 ok('the note is still there', (await notes()).some((n) => /new rope/.test(n.text)));
 ok('and the setting', (await rpc(page, 'runtime.config')).values.mcp_port === 28777);
 await page.waitForTimeout(600);

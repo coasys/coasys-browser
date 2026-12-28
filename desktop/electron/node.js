@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 import { keep } from './folder.js';
 import { ask } from './line.js';
@@ -39,6 +40,36 @@ export function cleanEnv(env = process.env) {
     }
   }
   return out;
+}
+
+/** The spaces the node has, read from its database while it is off. Nothing when it can not be read, as after a crash in the middle of a write. */
+export function spacesIn(file) {
+  if (!existsSync(file)) return [];
+  let db;
+  try {
+    db = new DatabaseSync(file, { readOnly: true });
+    return db.prepare('SELECT uuid FROM perspective_handle').all().map((r) => r.uuid);
+  } catch {
+    return undefined;
+  } finally {
+    db?.close();
+  }
+}
+/**
+ * The node answers before it has opened its spaces, and tells nobody of the private ones that come later: a page that asked
+ * too early would never show them. Answers those that did not open: when nothing more came for `quiet`, it goes on without.
+ * With `any` it is not known which there are, and it waits for that quiet.
+ */
+export async function allOpen(spaces, list, quiet = 10_000, any = false) {
+  let shut = spaces;
+  let many = 0;
+  for (let end = Date.now() + quiet; ; await new Promise((r) => setTimeout(r, 100))) {
+    const open = new Set(await list());
+    const now = spaces.filter((u) => !open.has(u));
+    if (now.length < shut.length || open.size > many) end = Date.now() + quiet;
+    [shut, many] = [now, open.size];
+    if ((!any && !shut.length) || Date.now() > end) return shut;
+  }
 }
 
 export class Node {
@@ -155,6 +186,7 @@ export class Node {
       // Once. From then on it is the node's, and written by its settings page. Nobody gets in without being asked for.
       if (!existsSync(config)) keep(config, { auto_permit_cap_requests: false, mcp_enabled: false, local_ai_dir: ai });
       // The same port as the last time, when it is free: what the browser keeps of a place goes by it.
+      const spaces = spacesIn(path.join(data, 'ad4m_db.sqlite'));
       let port = existsSync(portFile) ? Number(readFileSync(portFile, 'utf8')) : some();
       for (let i = 0; ; i++) {
         if (this.#over) throw new Error('This program ends');
@@ -175,6 +207,11 @@ export class Node {
         await ask(this.access, 'agent.unlock', { passphrase, holochain: this.holochain }, 120_000);
       }
       if (!(await ask(this.access, 'agent.status')).isUnlocked) throw new Error('Your agent could not be unlocked');
+      if (spaces?.length !== 0) {
+        this.#set('starting', 'Opening your spaces');
+        const shut = await allOpen(spaces ?? [], async () => (await ask(this.access, 'perspective.all')).map((p) => p.uuid), spaces ? 10_000 : 3000, !spaces);
+        if (shut.length) this.#log?.host('warn', `the node did not open ${shut.length} of ${spaces.length} spaces: ${shut.join(', ')}`);
+      }
       this.version = await ask(this.access, 'runtime.info').catch(() => undefined);
       this.#keep(new URL(this.access.url).port, this.keeperKey);
       this.since = Date.now();

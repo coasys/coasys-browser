@@ -756,8 +756,8 @@ export class MapView {
       if (orb && r > this.h) continue;
       // Right round the one that one is in they stand farther apart sideways: there a card is wider.
       const own = m.roomy && m.by[i] === (m.middle ? -1 : m.tops[0]);
-      const w = i === title ? clamp(r * 1.9, 180, 380) : orb ? Math.min(r * 1.5, 330) : clamp(slot * (own ? 1.3 : 0.92), 84, 290);
-      const h = i === title ? clamp(r * 1.6, 96, 260) : orb ? Math.min(r * 1.4, 260) : clamp(slot * (own ? 0.82 : 0.58), 52, 160);
+      const w = i === title ? clamp(r * 1.9, 180, 380) : orb ? Math.min(r * 1.5, 330) : clamp(slot * (own ? 1.55 : 0.92), 84, 290);
+      const h = i === title ? clamp(r * 1.6, 96, 260) : orb ? Math.min(r * 1.4, 260) : clamp(slot * (own ? 0.95 : 0.58), 52, 160);
       let [x, y] = [sx[i]!, sy[i]!];
       if (x + w / 2 < 0 || x - w / 2 > this.w || y + h / 2 < 50 || y - h / 2 > this.h) continue;
       if (!orb && !this.plane.moving) { const to = this.clearOf(x, y, w, h); if (!to) continue; [x, y] = to; }

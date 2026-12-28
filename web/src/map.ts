@@ -2,7 +2,8 @@
  * All of a level as a map: what everything hangs on is in the middle, its children stand round it, and theirs round them. A thing
  * with something on it has a circle of its own, and these stand on one ring, as even as they can; one with nothing on it is a point
  * close round what it hangs on. What is in a circle is laid out by the same rule and made to fit: so a deep branch makes nothing longer,
- * and going nearer shows the same figure again.
+ * and going nearer shows the same figure again. One alone on another stands beside it and is nearly as big: so a row of them, each on
+ * the one before, does not shrink away.
  *
  * Places are a function of the things and of the shape of the window, and of nothing else: no forces and no chance. The things come in
  * the order they were made. How much hangs on one is counted in steps, and round a body there are some places more than are taken: so
@@ -22,6 +23,9 @@ const PLACES = [1, 3, 5, 8, 12, 19, 27, 37, 48, 61, 80, 105, 140, 190, 260, 360,
 const TWO = 12;
 /** So few right round the middle that all of them can be read. */
 const FEW = 14;
+/** Up to so many in all are fitted by what one sees of them, and not by the circles round them: that much of the height there is for them, which is two thirds of the window. */
+const SMALL = 40;
+const FILL = 0.86;
 
 export interface Chart {
   /** Of each thing: where, how big its body is, and the circle round it and all that hangs on it. In diameters of the level. */
@@ -47,41 +51,53 @@ const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 /** Three values on: x, y and a radius, in a circle of radius 1. */
 type Spot3 = [number, number, number];
 /** Points close round a body of radius `own`: on one ring when there are few, and else evenly over all there is as far as `most`. */
-function corona(count: number, own: number, most: number, title = false): { points: Spot3[]; far: number; r: number } {
+function corona(count: number, own: number, most: number, title = false, big = Infinity): { points: Spot3[]; far: number; r: number } {
   const places = PLACES.find((m) => m >= count) ?? count;
   if (!count) return { points: [], far: own, r: 1 };
   if (places <= 8) {
     const room = most - own;
     const ring = own + room * (places <= 3 ? 0.5 : 0.55);
-    const r = Math.min(room * 0.3, places > 1 ? ring * Math.sin(Math.PI / places) * 0.62 : Infinity, own * 0.55);
+    const r = Math.min(room * 0.3, places > 1 ? ring * Math.sin(Math.PI / places) * 0.62 : Infinity, own * 0.55, big);
     return { points: Array.from({ length: count }, (_, k) => { const a = (TAU * k) / places; return [ring * Math.cos(a), ring * Math.sin(a), r]; }), far: ring + r * 1.45, r };
   }
   const end = (c: number) => Math.sqrt((own + c * 0.8) ** 2 + ((places - 1) * c * c) / Math.PI) + (c / ROOM) * 1.3;
   let [lo, hi] = [0, most];
   for (let k = 0; k < 40; k++) { const c = (lo + hi) / 2; if (end(c) <= most) lo = c; else hi = c; }
   // Beside a body a point is small; beside a title there is room for a card.
-  const c = title ? lo : Math.min(lo, own * 1.6);
+  const c = title ? lo : Math.min(lo, own * 1.6, big * ROOM);
   const from = own + c * 0.8;
   return { points: Array.from({ length: count }, (_, k) => { const [R, a] = [Math.sqrt(from * from + (k * c * c) / Math.PI), k * GOLDEN]; return [R * Math.cos(a), R * Math.sin(a), c / ROOM]; }), far: end(c), r: c / ROOM };
 }
-/** `title`: it is the one that one is in. One thing in a circle of radius 1: how big its body is, where the circles of its children are, and its points. */
-function inside(wide: number[], count: number, title = false): { body: number; circles: Spot3[]; points: Spot3[]; far: number } {
+interface Inside { body: number; /** How far its body is to the side in its circle: only with one alone on it. */ aside: number; circles: Spot3[]; points: Spot3[]; far: number }
+/**
+ * One thing in a circle of radius 1: how big its body is, where the circles of its children are, and its points. `bodies`: how much of its
+ * circle the body of each child is. `top`: nothing is round it. `title`: and there is room for cards.
+ */
+function inside(wide: number[], bodies: number[], count: number, top = false, title = false): Inside {
   const n = wide.length;
   if (!n) {
     // Many of them have more need of the room than the one in the middle.
     const body = title ? 0.22 : count > 8 ? 0.26 : 0.34;
     const c = corona(count, body, 1, title);
-    return { body, circles: [], points: c.points, far: Math.min(1, c.far) };
+    return { body, aside: 0, circles: [], points: c.points, far: Math.min(1, c.far) };
+  }
+  if (n === 1 && !top) {
+    const [room, part] = [count ? (count <= 8 ? 1.05 : 1.8) : 0, clamp(bodies[0]!, 0.04, 0.6)];
+    const body = Math.min(0.34, (0.98 * part) / (0.8 + part * (1 + room)));
+    const aside = 1 - body * (1 + room);
+    const e = aside - 0.02;
+    const c = corona(count, body, body * (1 + room), false, e * part * 0.5);
+    return { body, aside, circles: [[1 - e, 0, e]], points: c.points.map(([x, y, r]): Spot3 => [x - aside, y, r]), far: 1 };
   }
   const all = wide.reduce((a, b) => a + b, 0);
-  const [mean, most, few] = [all / n, Math.max(...wide), n <= 3];
+  const [mean, most, few] = [all / n, Math.max(...wide), n <= 5];
   // A few small ones beside many points leave the room to these.
-  const cap = (few ? 0.58 : 0.45) * clamp(Math.sqrt(all / (all + count)) * 1.15, 0.36, 1);
+  const cap = (few ? 0.54 : 0.45) * clamp(Math.sqrt(all / (all + count)) * 1.15, 0.36, 1);
   const size = wide.map((w) => clamp(Math.sqrt(w / most), few ? 0.8 : 0.62, 1));
   const part = wide.map((w) => clamp(Math.sqrt(w / mean), 0.78, 1.28));
   const sum = part.reduce((a, b) => a + b, 0);
   const slice = part.map((v) => (TAU * v) / sum);
-  let out: ReturnType<typeof inside> | undefined;
+  let out: Inside | undefined;
   for (let f = 1; f > 0.4; f *= 0.9) {
     // Each as big as its slice lets it be; the biggest touches the edge.
     const s = slice.map((w, i) => f * size[i]! * Math.min(cap, 0.9 * Math.sin(Math.min(w, Math.PI) / 2)));
@@ -116,9 +132,11 @@ function inside(wide: number[], count: number, title = false): { body: number; c
         free = from - 0.02;
       }
     }
-    const body = clamp(free * (!count ? 0.62 : title && count > 8 ? 0.34 : 0.5), 0.05, 0.26);
-    const c = corona(count, body, free, title);
-    out = { body, circles, points: c.points, far: 1 };
+    let body = clamp(free * (!count ? 0.62 : title && count > 8 ? 0.34 : 0.5), 0.05, 0.26);
+    // Of a few, none is much smaller than what it hangs on.
+    if (few) body = clamp(Math.max(...circles.map((c, i) => c[2] * bodies[i]!)) / 0.8, 0.08, Math.max(0.08, body));
+    const c = corona(count, body, free, title, title ? Infinity : Math.min(...circles.map((c) => c[2])) * 0.5);
+    out = { body, aside: 0, circles, points: c.points, far: 1 };
     // The points have room; else the circles get smaller, and once more.
     if (count <= 8 || c.r >= 0.016) break;
   }
@@ -137,7 +155,7 @@ export function chart(by: Int32Array | number[], f: Field): Chart {
   for (let i = 0; i < order.length; i++) order.push(...kids[order[i]!]!);
   const below = new Int32Array(n);
   for (let k = order.length - 1; k >= 0; k--) { const i = order[k]!; if (by[i]! >= 0) below[by[i]!]! += below[i]! + 1; }
-  const [x, y, r, reach, faces] = [new Float64Array(n), new Float64Array(n), new Float64Array(n), new Float64Array(n), new Float64Array(n)];
+  const [x, y, cx, cy, r, reach, faces] = [new Float64Array(n), new Float64Array(n), new Float64Array(n), new Float64Array(n), new Float64Array(n), new Float64Array(n), new Float64Array(n)];
   // One thing alone is what one is in, with something on it or not.
   const one = tops.length === 1 && (below[tops[0]!]! > 0 || n === 1);
   // With a few things there is room for all of them to be read; the more there are, the more it is the shape that counts.
@@ -149,27 +167,50 @@ export function chart(by: Int32Array | number[], f: Field): Chart {
   // The window is wider than high, or on a phone the other way round, and so is the first ring: that only makes things on it stand farther apart.
   const [wide, high] = [clamp(w / 2 / R, 1, 1.45), clamp(h / 2 / R, 1, 1.35)];
   const down = 10 / f.px;
-  /** All that hangs on one, round it. */
-  const put = (list: number[], at: [number, number], E: number, face: number, first: boolean): number => {
-    // Where there are few each has a circle of its own on the ring, with something on it or not: so big that it is a card.
-    const own = roomy && first && list.length <= FEW;
-    const [circled, points] = own ? [list, []] : [list.filter((c) => below[c]), list.filter((c) => !below[c])];
-    const it = inside(circled.map((c) => steps(below[c]!)), points.length, roomy && first);
+  /** How each looks in its own circle, those that hang on it first: how big their bodies are says how big its own is. */
+  const part = new Float64Array(n).fill(0.62);
+  const looks: Inside[] = [];
+  const split = (list: number[], first: boolean): [number[], number[]] => (roomy && first && list.length <= FEW ? [list, []] : [list.filter((c) => below[c]), list.filter((c) => !below[c])]);
+  // Where there are few each has a circle of its own on the first ring, with something on it or not: so big that it is a card.
+  const look = (list: number[], first: boolean): Inside => { const [circled, points] = split(list, first); return inside(circled.map((c) => steps(below[c]!)), circled.map((c) => part[c]!), points.length, first, roomy && first); };
+  for (let k = order.length - 1; k >= 0; k--) { const i = order[k]!; if (below[i]) { const it = (looks[i] = look(kids[i]!, one && i === tops[0])); part[i] = it.body / it.far; } }
+  /** All that hangs on one, round it; `at` is the middle of its circle. Of itself it says where its body is. */
+  const put = (it: Inside, list: number[], at: [number, number], E: number, face: number, first: boolean): [number, number, number] => {
+    const [circled, points] = split(list, first);
     const S = E / it.far;
     const [co, si, sx, sy] = [Math.cos(face), Math.sin(face), first ? wide : 1, first ? high : 1];
-    const spot = ([a, b]: Spot3): [number, number] => [(a * co - b * si) * S * sx, (a * si + b * co) * S * sy];
-    circled.forEach((c, k) => { const [dx, dy] = spot(it.circles[k]!); (x[c] = at[0] + dx), (y[c] = at[1] + dy), (reach[c] = it.circles[k]![2] * S), (faces[c] = Math.atan2(dy, dx)); if (!below[c]) r[c] = reach[c] = it.circles[k]![2] * S * 0.62; });
-    points.forEach((c, k) => { const [dx, dy] = spot(it.points[k]!); (x[c] = at[0] + dx), (y[c] = at[1] + dy), (r[c] = reach[c] = it.points[k]![2] * S); });
-    return it.body * S;
+    const spot = (a: number, b: number): [number, number] => [at[0] + (a * co - b * si) * S * sx, at[1] + (a * si + b * co) * S * sy];
+    const body = spot(-it.aside, 0);
+    circled.forEach((c, k) => { const [a, b, e] = it.circles[k]!; [cx[c], cy[c]] = [x[c], y[c]] = spot(a, b); reach[c] = e * S; faces[c] = Math.atan2(y[c]! - body[1], x[c]! - body[0]); if (!below[c]) r[c] = reach[c] = e * S * 0.62; });
+    points.forEach((c, k) => { const [a, b, e] = it.points[k]!; [cx[c], cy[c]] = [x[c], y[c]] = spot(a, b); r[c] = reach[c] = e * S; });
+    return [...body, it.body * S];
   };
   let middle: Chart['middle'];
-  if (one) (x[tops[0]!] = 0), (y[tops[0]!] = 0), (reach[tops[0]!] = R);
-  else middle = { x: 0, y: down, r: put(tops, [0, down], R, -Math.PI / 2, true) };
-  for (const i of order) if (below[i]) r[i] = put(kids[i]!, [x[i]!, y[i]!], reach[i]!, faces[i]!, one && i === tops[0]);
+  if (one) reach[tops[0]!] = R;
+  else { const [a, b, e] = put(look(tops, true), tops, [0, down], R, -Math.PI / 2, true); middle = { x: a, y: b, r: e }; }
+  const depth = new Int32Array(n);
+  for (const i of order) if (below[i]) {
+    // One on the other bends to and fro: so many of them are no long line.
+    const it = looks[i]!;
+    const face = faces[i]! + (it.aside ? (depth[i]! % 2 ? 0.95 : -0.95) : 0);
+    [x[i], y[i], r[i]] = put(it, kids[i]!, [cx[i]!, cy[i]!], reach[i]!, face, one && i === tops[0]);
+    for (const c of kids[i]!) depth[c] = depth[i]! + 1;
+  }
   if (n === 1) r[0] = R * 0.24;
+  else if (n <= SMALL) {
+    // What there is to see of them, with the cards, fills the window, and not the empty edge of the last circle.
+    let [left, right, up, low] = middle ? [middle.x - middle.r, middle.x + middle.r, middle.y - middle.r, middle.y + middle.r] : [Infinity, -Infinity, Infinity, -Infinity];
+    for (let i = 0; i < n; i++) { left = Math.min(left, x[i]! - r[i]! * 1.35); right = Math.max(right, x[i]! + r[i]! * 1.35); up = Math.min(up, y[i]! - r[i]!); low = Math.max(low, y[i]! + r[i]!); }
+    // What one is in stays in the middle.
+    if (one) [right, low] = [Math.max(-left, right), Math.max(-up, low)], [left, up] = [-right, -low];
+    const k = Math.min((f.h * FILL) / (low - up), w / (right - left));
+    const [mx, my] = [(left + right) / 2, (up + low) / 2 - (one ? 0 : down / k)];
+    for (let i = 0; i < n; i++) (x[i] = (x[i]! - mx) * k), (y[i] = (y[i]! - my) * k), (cx[i] = (cx[i]! - mx) * k), (cy[i] = (cy[i]! - my) * k), (r[i]! *= k), (reach[i]! *= k);
+    if (middle) middle = { x: (middle.x - mx) * k, y: (middle.y - my) * k, r: middle.r * k };
+  }
   let least = Infinity;
   for (const v of r) least = Math.min(least, v);
-  return { least, roomy, x, y, r, reach, cx: x, cy: y, kids, tops, below, order, ...(middle ? { middle } : {}) };
+  return { least, roomy, x, y, r, reach, cx, cy, kids, tops, below, order, ...(middle ? { middle } : {}) };
 }
 
 // ---- how far along a flow a thing is ----

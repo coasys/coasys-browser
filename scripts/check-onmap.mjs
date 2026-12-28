@@ -144,6 +144,19 @@ await look(yuki, 'yuki', bed(0));
 await mira.page.waitForTimeout(1200);
 ok('then I stay', !(await middle(mira, bed(0))) || (await middle(mira, bed(5))));
 
+// at another level than I am
+await yuki.go(`${at.yuki}|`, thing('yuki', bed(4)));
+await mira.go(`${at.mira}|`);
+ok('she goes into a thing: her picture stands at that thing', await atThing(mira, dids.yuki, bed(4)), await stands(mira, dids.yuki, bed(4)));
+await yuki.go(`${at.yuki}|`);
+await look(yuki, 'yuki', bed(9));
+await mira.go(`${at.mira}|`, thing('mira', bed(1)));
+ok('I am in a thing, and hers is not in there: she stands at the edge', await poll(async () => { const s = await stands(mira, dids.yuki, bed(9)); return s.on && (s.edge || s.at === bed(9)); }, 6000), [await mira.at(), await stands(mira, dids.yuki, bed(9))]);
+await mira.page.waitForTimeout(700);
+await mira.shot('6b-at-another-level');
+await mira.page.locator(`.call .stand[data-who="${dids.yuki}"]`).click();
+ok('and a press on her face leads out of there and to her thing', await atThing(mira, dids.yuki, bed(9), 8000), [await mira.at(), await stands(mira, dids.yuki, bed(9))]);
+
 // the window and back, and the sound all the while
 const t0 = await arrived(mira);
 const began = Date.now();
@@ -176,7 +189,8 @@ if (world.noor) {
   const more = await Promise.all(['tomas', 'lev', 'noor'].map((n) => come(n, n === 'noor' ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : {})));
   const all = { mira, yuki, tomas: more[0], lev: more[1], noor: more[2] };
   for (const p of more) await enter(p, 'Join');
-  ok('five are in it, and each has a picture of all', await poll(async () => (await Promise.all(Object.values(all).map((p) => p.page.evaluate(() => [...document.querySelectorAll(':is(.call, .call-people) figure')].filter((f) => 'seen' in f.dataset && f.querySelector('video').videoWidth).length)))).every((n) => n === 5), 25000), await Promise.all(Object.values(all).map((p) => p.page.evaluate(() => [...document.querySelectorAll(':is(.call, .call-people) figure')].map((f) => [f.dataset.did.slice(-4), 'seen' in f.dataset, f.querySelector('video').videoWidth])))));
+  // A line to somebody at another node who was in a call a moment ago can take half a minute: the client makes it again by itself.
+  ok('five are in it, and each has a picture of all', await poll(async () => (await Promise.all(Object.values(all).map((p) => p.page.evaluate(() => [...document.querySelectorAll(':is(.call, .call-people) figure')].filter((f) => 'seen' in f.dataset && f.querySelector('video').videoWidth).length)))).every((n) => n === 5), 45000), await Promise.all(Object.values(all).map((p) => p.page.evaluate(() => [...document.querySelectorAll(':is(.call, .call-people) figure')].map((f) => [f.dataset.did.slice(-4), 'seen' in f.dataset, f.querySelector('video').videoWidth])))));
   const to = { yuki: bed(2), tomas: bed(2), lev: bed(9), noor: bed(6) };
   await Promise.all(Object.entries(to).map(([n, id]) => look(all[n], n, id)));
   await mira.page.evaluate(() => { window.browser.hands?.choosing?.(); return window.browser.plane.look(undefined); });

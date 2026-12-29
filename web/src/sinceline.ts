@@ -174,7 +174,8 @@ export class SinceLine {
     const when = v ? sinceWhen(v.base!.at, Date.now()) : '';
     const now = v ? JSON.stringify([v.key, when, v.parts.map((p) => p.text)]) : '';
     const had = this.high;
-    if (now !== this.drawn) {
+    const changed = now !== this.drawn;
+    if (changed) {
       this.drawn = now;
       this.el.hidden = !v;
       if (v) {
@@ -193,7 +194,8 @@ export class SinceLine {
     const root = document.documentElement;
     root.toggleAttribute('data-since', !this.el.hidden);
     root.style.setProperty('--since-h', `${this.el.hidden ? 0 : this.el.offsetHeight}px`);
-    if (this.high !== had) this.host.changed();
+    // Also when only the numbers are others: the map shines where they say.
+    if (this.high !== had || changed) this.host.changed();
   }
   /** The next of those of a number. */
   private press(v: Visit, key: string): void {

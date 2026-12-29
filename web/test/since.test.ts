@@ -15,7 +15,9 @@ test('nothing is said the first time, after a moment, or of a text that is no re
   assert.equal(arrive(undefined, now).base, undefined);
   assert.equal(arrive(base, now + AWAY - 1000).base, undefined);
   assert.equal(arrive(base, now + AWAY).base, base);
-  assert.equal(arrive(base, now + AWAY).from, new Date(now - BACK).toISOString());
+  assert.equal(arrive(base, now + AWAY).from, new Date(Date.parse(at(10)) - BACK).toISOString());
+  // A device whose clock is days ahead of everybody still asks from before what it had seen.
+  assert.equal(arrive({ at: at(9000), by: base.by }, now + 9000 * 60_000).from, new Date(Date.parse(at(10)) - BACK).toISOString());
   assert.equal(keptOf('x'), undefined);
   assert.equal(keptOf('{"at":"never","by":{}}'), undefined);
 });
@@ -26,9 +28,11 @@ test('a clock that is behind or ahead does not hide or repeat what somebody did'
   assert.equal(isNew(base, ME, OTHER, at(10)), false);
   // One whose clock is ahead: what I had seen of theirs is after I left, by my clock, and is not new.
   assert.equal(isNew({ at: at(20), by: { [OTHER]: at(27) } }, ME, OTHER, at(27)), false);
-  // Of somebody who said nothing lately this clock decides, with room for theirs.
-  assert.equal(isNew(base, ME, 'did:third', at(8)), true);
-  assert.equal(isNew(base, ME, 'did:third', at(1)), false);
+  // Of somebody of whom nothing was seen: against the latest there was of anybody, with room for their clock.
+  assert.equal(isNew(base, ME, 'did:third', at(1)), true);
+  assert.equal(isNew(base, ME, 'did:third', at(-6)), false);
+  // Also where this device's clock is hours ahead.
+  assert.equal(isNew({ at: at(900), by: base.by }, ME, 'did:third', at(12)), true);
   assert.equal(isNew(base, ME, ME, at(30)), false);
 });
 

@@ -82,7 +82,8 @@ await space.mutate([
 await new Promise((r) => setTimeout(r, 4000));
 
 // ---- the next morning ----
-const NIGHT = 14 * 60 * MIN;
+// Under a day in all the check: what is asked for goes a day back.
+const NIGHT = 5 * 60 * MIN;
 await clock(mira, NIGHT);
 await enter(mira, 'mira');
 const WANT = ['2 new', '1 became yellow', '1 is true', '1 taken', '1 moved', '1 changed', '3 messages', 'a call of 34 min'];
@@ -166,7 +167,7 @@ await mira.page.evaluate(() => localStorage.setItem('clock-at', '1'));
 await clock(mira, 2 * NIGHT);
 await enter(mira, 'mira');
 ok('what was done just after I left is new, though my clock was ahead', await poll(async () => (await line(mira))?.slice(1).join(', ') === '1 new, 1 is true', 20000), await line(mira));
-ok('and it says which day', /^Since (yesterday |\w+day )\d\d:\d\d:$/.test((await line(mira))?.[0] ?? ''), (await line(mira))?.[0]);
+ok('and it says since when that was', /^Since (yesterday |\w+day )?\d\d:\d\d:$/.test((await line(mira))?.[0] ?? ''), (await line(mira))?.[0]);
 
 // ---- a reload, and a short absence ----
 await mira.page.reload();
@@ -205,6 +206,45 @@ await phone.page.locator('.since button.num', { hasText: '1 new' }).click();
 await phone.settle(1500);
 ok('and a press goes to it', (await shining(phone)).join() !== '' && !(await shining(phone)).includes('Seen first on the phone'), await shining(phone));
 await phone.shot('5-phone-gone-to');
+// ---- a tab left open over night ----
+await clock(mira, 2 * NIGHT + 25 * MIN);
+await enter(mira, 'mira');
+const hide = (p, yes) => p.page.evaluate((y) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => y }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (y ? 'hidden' : 'visible') }); document.dispatchEvent(new Event('visibilitychange')); }, yes);
+await hide(mira, true);
+await write(make('night', 'Written while the lid was shut', 'red'));
+await needs('goal', 'soa://night');
+await new Promise((r) => setTimeout(r, 4000));
+await clock(mira, 3 * NIGHT);
+await hide(mira, false);
+ok('a tab that lay hidden over night says it too, with no reload', await poll(async () => (await line(mira))?.slice(1).join(', ') === '1 new', 20000), [await line(mira), await shining(mira)]);
+await mira.page.locator('.since .x').click();
+
+// ---- a place of We: messages and calls are collections there ----
+if (world.blossom) {
+  const theirs = (await outside.perspective.all()).find((x) => x.uuid === world.blossom.yuki);
+  const we = `${sourceOf(world.mira, world.blossom.uuid)}|`;
+  const visit = async () => { await mira.go(we); await mira.until(() => window.browser.world.map(window.browser.plane.current)?.things.length >= 1, null, 30000); await mira.settle(2500); };
+  await visit();
+  await mira.settle(3000);
+  await home(mira);
+  const [LIST, TEXT, TASK] = ['CollectionBlock', 'TextBlock', 'TaskBlock'].map((n) => `we://${n}`);
+  const under = (id, relation = 'children', model = LIST) => ({ parent: { id, relation, model } });
+  const text = (id, words, at, source = 'typed') => ({ op: 'create', class: TEXT, id: `t://${id}`, values: { text: words, source }, ...at });
+  const ops = [
+    text('morning', 'Good morning, street.', under('t://root')),
+    text('pear2', 'The pear has set.', under('t://channel')),
+    { op: 'create', class: TASK, id: 't://ladder', values: { title: 'Bring the ladder back' }, ...under('t://root') },
+    { op: 'create', class: LIST, id: 't://call2', values: { kind: 'call', mode: 'feed' }, ...under('t://root') },
+  ];
+  for (const op of ops) await theirs.mutate([op]);
+  for (let i = 1; i <= 2; i++) await theirs.mutate([text(`heard${i}`, `Heard line ${i}.`, under('t://call2'), 'spoken')]);
+  await new Promise((r) => setTimeout(r, 5000));
+  await clock(mira, 4 * NIGHT);
+  await visit();
+  ok('in a place of We: what was typed are messages, what was heard is not, and there is the call', await poll(async () => (await line(mira))?.slice(1).join(', ') === '1 new, 2 messages, a call', 20000), await line(mira));
+  await mira.settle(1500);
+  await mira.shot('6-we');
+}
 ok('no mistakes on the pages', !mira.errors.length && !yuki.errors.length && !phone.errors.length, [mira.errors, yuki.errors, phone.errors]);
 await browser.close();
 end();

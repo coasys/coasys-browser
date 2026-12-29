@@ -119,7 +119,8 @@ export class Strip {
     if (!open) return;
     const { sift, board } = this;
     const people = world.authors(id);
-    const since = this.fresh(id);
+    // Who filters by it goes on doing so when the line is put away.
+    const since = this.fresh(id) ?? (sift.since ? { label: 'New since', value: sift.since } : undefined);
     const facets = [...(since ? [{ key: 'since', label: 'new since', any: 'Everything', options: [{ value: '1', label: since.label }] }] : []), ...facetsOf(board.kinds, sift, people, world.takeable(board.kinds.map((k) => k.description)))].slice(0, innerWidth < 700 ? 3 : 5);
     const now = JSON.stringify([id, facets, sift.kind, sift.by, sift.state, sift.who, sift.since?.key, sift.fields, board.time, board.mixed, this.asList]);
     if (now !== this.drawn) {

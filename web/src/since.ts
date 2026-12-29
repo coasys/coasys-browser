@@ -3,7 +3,7 @@
  * source); here is only kept when one left it, and how far one had seen what each person said.
  *
  * Clocks differ. A statement has the time of the clock of who made it, so it is held against the last one of the same person that was
- * there when one left, and not against this device's clock. Only of somebody who had said nothing lately this clock decides.
+ * there when one left, and not against this device's clock. Of somebody who had said nothing lately: against the latest of anybody.
  */
 import { part, textOf, type Tree } from './tree';
 
@@ -31,7 +31,9 @@ export const keptOf = (text: string | null): Kept | undefined => {
 /** One comes into a place. `base`: what new is held against, when one was away long enough for that. `from`: what to ask for. */
 export function arrive(kept: Kept | undefined, now: number): { base?: Kept; from: string } {
   const left = kept ? Date.parse(kept.at) : now;
-  return { ...(kept && now - left >= AWAY ? { base: kept } : {}), from: new Date(Math.min(left, now) - BACK).toISOString() };
+  // Also by the latest that was seen: a clock of this device that is days ahead would ask for nothing.
+  const seen = Math.max(...Object.values(kept?.by ?? {}).map((t) => Date.parse(t)).filter((t) => !Number.isNaN(t)));
+  return { ...(kept && now - left >= AWAY ? { base: kept } : {}), from: new Date(Math.min(left, now, seen > 0 ? seen : now) - BACK).toISOString() };
 }
 
 export interface Change { id: string; name: string; to?: string; by: string; at: string }
@@ -60,7 +62,10 @@ export function joined(a: Record<string, string>, b: Record<string, string>): Re
 export function isNew(base: Kept, me: string, by: string | undefined, at: string | undefined): boolean {
   if (!by || by === me || !at) return false;
   const seen = base.by[by];
-  return Date.parse(at) > (seen ? Date.parse(seen) : Date.parse(base.at) - SKEW);
+  if (seen) return Date.parse(at) > Date.parse(seen);
+  // All I had seen is at or before the latest there was of anybody. This clock can be wrong by more than that.
+  const latest = Math.max(...Object.values(base.by).map((t) => Date.parse(t)));
+  return Date.parse(at) > Math.min(Date.parse(base.at), latest > 0 ? latest : Infinity) - SKEW;
 }
 
 /** A thing of the map, as far as this needs it. */

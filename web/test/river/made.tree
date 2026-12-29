@@ -1,0 +1,154 @@
+# Sets that were made up to try the program: the two flows State of affairs does not have, and ones that are hard to draw.
+# A set that is `ON` another adds its flows to that one.
+SETS made
+  BUNDLE affairs-flows
+    NAME "State of affairs, with two made flows"
+    ON affairs
+    FLOW
+      NAME "Break down"
+      ADDRESS "coasys://dna/affairs/"
+      FOR StateOfAffair
+      WHAT_FOR "How a big wish becomes parts one can check"
+      STATE ( NAME uncertain, WHAT_FOR "nobody knows how much it is" )
+      STATE ( NAME "in parts", WHAT_FOR "it has smaller ones below" )
+      STATE ( NAME "small enough", WHAT_FOR "each is about a day" )
+      TRANSITION ( NAME divide, FROM uncertain, TO "in parts" )
+      TRANSITION ( NAME "is enough", FROM "in parts", TO "small enough" )
+    FLOW
+      NAME "Make it true"
+      ADDRESS "coasys://dna/affairs/"
+      FOR StateOfAffair
+      WHAT_FOR "How a part of it gets true"
+      STATE ( NAME "not yet", WHAT_FOR "it is not true" )
+      STATE ( NAME begun, WHAT_FOR "somebody is at a leaf" )
+      STATE ( NAME true, WHAT_FOR "all below it is true" )
+      TRANSITION ( NAME begin, FROM "not yet", TO begun )
+      TRANSITION ( NAME "is true", FROM begun, TO true )
+  BUNDLE grants
+    NAME "Made up: 9 states, 14 ways"
+    SHAPE ( NAME Application, ADDRESS "made://grants/Application", LABEL "application", COLOUR 300, PROPERTY ( NAME title, TYPE string ) )
+    SHAPE ( NAME Report, ADDRESS "made://grants/Report", LABEL "report", COLOUR 60, PROPERTY ( NAME title, TYPE string ), RELATION ( NAME about, SHAPE Application ) )
+    FLOW
+      NAME Applying
+      ADDRESS "made://grants/"
+      FOR Application
+      WHAT_FOR "From an idea for money to the money"
+      STATE ( NAME idea )
+      STATE ( NAME draft )
+      STATE ( NAME sent )
+      STATE ( NAME questions )
+      STATE ( NAME revised )
+      STATE ( NAME jury )
+      STATE ( NAME granted )
+      STATE ( NAME refused )
+      STATE ( NAME withdrawn )
+      TRANSITION ( NAME write, FROM idea, TO draft )
+      TRANSITION ( NAME send, FROM draft, TO sent )
+      TRANSITION ( NAME ask, FROM sent, TO questions )
+      TRANSITION ( NAME answer, FROM questions, TO revised )
+      TRANSITION ( NAME "send again", FROM revised, TO sent )
+      TRANSITION ( NAME "to the jury", FROM sent, TO jury )
+      TRANSITION ( NAME "on to the jury", FROM revised, TO jury )
+      TRANSITION ( NAME grant, FROM jury, TO granted )
+      TRANSITION ( NAME refuse, FROM jury, TO refused )
+      TRANSITION ( NAME "ask more", FROM jury, TO questions )
+      TRANSITION ( NAME "try again", FROM refused, TO draft )
+      TRANSITION ( NAME stop, FROM draft, TO withdrawn )
+      TRANSITION ( NAME "take back", FROM sent, TO withdrawn )
+      TRANSITION ( NAME "begin again", FROM withdrawn, TO idea )
+  BUNDLE watering
+    NAME "Made up: only round in a circle"
+    SHAPE ( NAME Turn, ADDRESS "made://watering/Turn", LABEL "watering turn", COLOUR 230, PROPERTY ( NAME bed, TYPE string ) )
+    FLOW
+      NAME Watering
+      ADDRESS "made://watering/"
+      FOR Turn
+      WHAT_FOR "Whose turn it is"
+      STATE ( NAME waiting )
+      STATE ( NAME "my turn" )
+      STATE ( NAME watered )
+      STATE ( NAME "handed on" )
+      TRANSITION ( NAME take, FROM waiting, TO "my turn" )
+      TRANSITION ( NAME water, FROM "my turn", TO watered )
+      TRANSITION ( NAME hand, FROM watered, TO "handed on" )
+      TRANSITION ( NAME wait, FROM "handed on", TO waiting )
+  BUNDLE beds
+    NAME "Made up: two flows on one kind"
+    SHAPE ( NAME Bed, ADDRESS "made://beds/Bed", LABEL "bed", COLOUR 130, PROPERTY ( NAME name, TYPE string ) )
+    SHAPE ( NAME Harvest, ADDRESS "made://beds/Harvest", LABEL "harvest", COLOUR 45, PROPERTY ( NAME what, TYPE string ), RELATION ( NAME bed, SHAPE Bed ) )
+    FLOW
+      NAME Renting
+      ADDRESS "made://beds/"
+      FOR Bed
+      WHAT_FOR "Who has the bed this year"
+      STATE ( NAME free )
+      STATE ( NAME asked )
+      STATE ( NAME taken )
+      TRANSITION ( NAME ask, FROM free, TO asked )
+      TRANSITION ( NAME agree, FROM asked, TO taken, NEEDS 3 )
+      TRANSITION ( NAME "give back", FROM taken, TO free )
+    FLOW
+      NAME Growing
+      ADDRESS "made://beds/"
+      FOR Bed
+      WHAT_FOR "What happens in the bed"
+      STATE ( NAME bare )
+      STATE ( NAME sown )
+      STATE ( NAME ripe )
+      TRANSITION ( NAME sow, FROM bare, TO sown )
+      TRANSITION ( NAME ripen, FROM sown, TO ripe )
+  BUNDLE seeds
+    NAME "Made up: two flows that feed each other"
+    SHAPE ( NAME Seed, ADDRESS "made://seeds/Seed", LABEL "seed", COLOUR 70, PROPERTY ( NAME name, TYPE string ) )
+    SHAPE ( NAME Plant, ADDRESS "made://seeds/Plant", LABEL "plant", COLOUR 145, PROPERTY ( NAME name, TYPE string ), RELATION ( NAME from, SHAPE Seed ) )
+    FLOW
+      NAME Sprouting
+      ADDRESS "made://seeds/"
+      FOR Seed
+      STATE ( NAME dry )
+      STATE ( NAME wet )
+      STATE ( NAME open )
+      TRANSITION ( NAME soak, FROM dry, TO wet )
+      TRANSITION ( NAME sprout, FROM wet, TO open )
+    FLOW
+      NAME Flowering
+      ADDRESS "made://seeds/"
+      FOR Plant
+      STATE ( NAME small )
+      STATE ( NAME "in flower" )
+      STATE ( NAME "gone to seed" )
+      TRANSITION ( NAME flower, FROM small, TO "in flower" )
+      TRANSITION ( NAME wither, FROM "in flower", TO "gone to seed" )
+  BUNDLE halves
+    NAME "Made up: a flow without ways, and one said in an odd order"
+    SHAPE ( NAME Idea, ADDRESS "made://halves/Idea", LABEL "idea", COLOUR 100, PROPERTY ( NAME name, TYPE string ) )
+    SHAPE ( NAME Trip, ADDRESS "made://halves/Trip", LABEL "trip", COLOUR 190, PROPERTY ( NAME name, TYPE string ) )
+    FLOW ( NAME Ripening, ADDRESS "made://halves/", FOR Idea, STATE ( NAME new ), STATE ( NAME old ), STATE ( NAME gone ) )
+    FLOW ( NAME Travelling, ADDRESS "made://halves/", FOR Trip, STATE ( NAME planned ), STATE ( NAME home ), STATE ( NAME "on the way" ), TRANSITION ( NAME leave, FROM planned, TO "on the way" ), TRANSITION ( NAME arrive, FROM "on the way", TO home ) )
+  BUNDLE recipes
+    NAME "Made up: kinds without a flow"
+    SHAPE ( NAME Recipe, ADDRESS "made://recipes/Recipe", LABEL "recipe", COLOUR 35, PROPERTY ( NAME title, TYPE string ), RELATION ( NAME needs, SHAPE Ingredient, MANY ) )
+    SHAPE ( NAME Ingredient, ADDRESS "made://recipes/Ingredient", LABEL "ingredient", COLOUR 120, PROPERTY ( NAME name, TYPE string ) )
+    SHAPE ( NAME Meal, ADDRESS "made://recipes/Meal", LABEL "meal", COLOUR 10, PROPERTY ( NAME day, TYPE string ), RELATION ( NAME recipe, SHAPE Recipe ) )
+  BUNDLE twelve
+    NAME "Made up: 12 modules, nothing joins"
+    SHAPE ( NAME Ticket, ADDRESS "made://twelve/Ticket", LABEL "ticket", COLOUR 20, PROPERTY ( NAME name, TYPE string ) )
+    SHAPE ( NAME Shift, ADDRESS "made://twelve/Shift", LABEL "shift", COLOUR 55, PROPERTY ( NAME name, TYPE string ) )
+    SHAPE ( NAME Bill, ADDRESS "made://twelve/Bill", LABEL "bill", COLOUR 85, PROPERTY ( NAME name, TYPE string ) )
+    SHAPE ( NAME Guest, ADDRESS "made://twelve/Guest", LABEL "guest", COLOUR 125, PROPERTY ( NAME name, TYPE string ) )
+    SHAPE ( NAME Repair, ADDRESS "made://twelve/Repair", LABEL "repair", COLOUR 160, PROPERTY ( NAME name, TYPE string ) )
+    SHAPE ( NAME Course, ADDRESS "made://twelve/Course", LABEL "course", COLOUR 200, PROPERTY ( NAME name, TYPE string ) )
+    SHAPE ( NAME Letter, ADDRESS "made://twelve/Letter", LABEL "letter", COLOUR 240, PROPERTY ( NAME name, TYPE string ) )
+    SHAPE ( NAME Vote, ADDRESS "made://twelve/Vote", LABEL "vote", COLOUR 280, PROPERTY ( NAME name, TYPE string ) )
+    SHAPE ( NAME Song, ADDRESS "made://twelve/Song", LABEL "song", COLOUR 310, PROPERTY ( NAME name, TYPE string ) )
+    SHAPE ( NAME Photo, ADDRESS "made://twelve/Photo", LABEL "photo", COLOUR 335, PROPERTY ( NAME name, TYPE string ) )
+    SHAPE ( NAME Key, ADDRESS "made://twelve/Key", LABEL "key", COLOUR 355, PROPERTY ( NAME name, TYPE string ) )
+    SHAPE ( NAME Rule, ADDRESS "made://twelve/Rule", LABEL "rule", COLOUR 5, PROPERTY ( NAME name, TYPE string ) )
+    FLOW ( NAME "The way of a ticket", ADDRESS "made://twelve/", FOR Ticket, STATE ( NAME "open" ), STATE ( NAME "answered" ), STATE ( NAME "closed" ), TRANSITION ( NAME "to answered", FROM "open", TO "answered" ), TRANSITION ( NAME "to closed", FROM "answered", TO "closed" ) )
+    FLOW ( NAME "The way of a shift", ADDRESS "made://twelve/", FOR Shift, STATE ( NAME "empty" ), STATE ( NAME "taken" ), STATE ( NAME "worked" ), TRANSITION ( NAME "to taken", FROM "empty", TO "taken" ), TRANSITION ( NAME "to worked", FROM "taken", TO "worked" ) )
+    FLOW ( NAME "The way of a bill", ADDRESS "made://twelve/", FOR Bill, STATE ( NAME "here" ), STATE ( NAME "checked" ), STATE ( NAME "paid" ), TRANSITION ( NAME "to checked", FROM "here", TO "checked" ), TRANSITION ( NAME "to paid", FROM "checked", TO "paid" ) )
+    FLOW ( NAME "The way of a guest", ADDRESS "made://twelve/", FOR Guest, STATE ( NAME "asked" ), STATE ( NAME "coming" ), STATE ( NAME "was here" ), TRANSITION ( NAME "to coming", FROM "asked", TO "coming" ), TRANSITION ( NAME "to was here", FROM "coming", TO "was here" ) )
+    FLOW ( NAME "The way of a repair", ADDRESS "made://twelve/", FOR Repair, STATE ( NAME "broken" ), STATE ( NAME "ordered" ), STATE ( NAME "whole" ), TRANSITION ( NAME "to ordered", FROM "broken", TO "ordered" ), TRANSITION ( NAME "to whole", FROM "ordered", TO "whole" ) )
+    FLOW ( NAME "The way of a course", ADDRESS "made://twelve/", FOR Course, STATE ( NAME "planned" ), STATE ( NAME "running" ), STATE ( NAME "over" ), STATE ( NAME "told" ), TRANSITION ( NAME "to running", FROM "planned", TO "running" ), TRANSITION ( NAME "to over", FROM "running", TO "over" ), TRANSITION ( NAME "to told", FROM "over", TO "told" ) )
+    FLOW ( NAME "The way of a letter", ADDRESS "made://twelve/", FOR Letter, STATE ( NAME "written" ), STATE ( NAME "sent" ), TRANSITION ( NAME "to sent", FROM "written", TO "sent" ) )
+    FLOW ( NAME "The way of a vote", ADDRESS "made://twelve/", FOR Vote, STATE ( NAME "open" ), STATE ( NAME "counted" ), TRANSITION ( NAME "to counted", FROM "open", TO "counted" ) )

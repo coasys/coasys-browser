@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { builtIn } from '../src/builtin';
 import { describe, type Open } from '../src/describe';
-import { bareOf, boardOf, factsOf, fitsOf, groupsOf, type DnaFacts } from '../src/dna-map';
+import { bareOf, factsOf, fitsOf, groupsOf } from '../src/dna-map';
 import { MemorySpace } from '../src/memory';
+import { apart, modulesOf } from '../src/modules';
 import { data, tree } from './text';
 
 const opens = (s: MemorySpace): Open => (a, ask) => s.open(a, ask);
@@ -26,7 +27,7 @@ test('what a view is for is read from its text, and the view is not installed', 
   assert.deepEqual(fitsOf('no for here'), []);
 });
 
-test('the place comes first, and a built-in kind waits in one closed card', () => {
+test('the place comes first, and built-in kinds are a module of their own at the end', () => {
   const s = space(`PERSPECTIVE garden
   NAME "Garden"
   WHAT_FOR "A bed of kinds"
@@ -61,24 +62,19 @@ test('the place comes first, and a built-in kind waits in one closed card', () =
   assert.equal(facts.title, 'Garden');
   assert.equal(facts.addKind, true);
   assert.deepEqual(facts.kinds.map((k) => k.cls), ['#Plant', 'we://Theme', 'ad4m://agent/run']);
-  const shut = boardOf(facts, false);
-  assert.deepEqual(shut.kinds.map((k) => k.label), ['Plant', 'Built in: 2']);
-  assert.equal(shut.kinds[1].pile, true);
-  assert.equal(shut.flows[0].label, 'Grow');
-  assert.deepEqual(shut.joins.filter((j) => j.how === 'moves').map((j) => [j.from, j.to]), [['flow:Grow', 'kind:Plant']]);
-  assert.deepEqual(shut.joins.filter((j) => j.how === 'links').map((j) => j.to), ['kind:built-in']);
-  const wide = boardOf(facts, true);
-  assert.deepEqual(wide.kinds.map((k) => k.id), ['kind:Plant', 'kind:Theme', 'kind:Run']);
-  assert.ok(wide.kinds.slice(1).every((k) => k.faint));
-  assert.deepEqual(wide.joins.filter((j) => j.how === 'links').map((j) => j.to), ['kind:Theme']);
+  const { modules } = modulesOf(facts, []);
+  assert.deepEqual(modules.map((m) => [m.name, m.builtIn ?? false, m.kinds.map((k) => k.name)]), [['Made here', false, ['Plant']], ['Built in', true, ['Theme', 'Run']]]);
+  assert.deepEqual(modules[0]!.dna.flows.map((f) => [f.name, f.of, f.steps]), [['Grow', 'Plant', [{ name: 'sprout', from: 'seed', to: 'leaf', needs: 1 }]]]);
+  // A line to a kind of another module is not drawn as one to nothing: it is told where one reads about the kind.
+  assert.deepEqual(modules[0]!.dna.kinds[0]!.relations, []);
+  assert.deepEqual(facts.kinds[0]!.points, [{ name: 'look', label: 'look', of: 'Theme', many: false }]);
 });
 
 test('a place with no DNA offers no new kind and no built-in pile', () => {
   const facts = factsOf(opens(new MemorySpace(tree(data('field-guide')))))!;
   assert.equal(facts.addKind, false);
   assert.equal(facts.kinds.length, 0);
-  assert.equal(boardOf(facts, false).builtIn, 0);
-  assert.equal(boardOf(facts, false).addKind, false);
+  assert.deepEqual(modulesOf(facts, []).modules, []);
 });
 
 test('forty kinds keep the space’s own in front and the built-in ones closed', () => {
@@ -86,27 +82,21 @@ test('forty kinds keep the space’s own in front and the built-in ones closed',
   const own = Array.from({ length: 26 }, (_, i) => `Kind${i}`);
   const shape = (name: string, address = '') => `    SHAPE\n      NAME ${name}\n      LABEL "${name}"\n${address ? `      ADDRESS "${address}"\n` : ''}      PROPERTY ( NAME name, TYPE string )\n`;
   const text = `PERSPECTIVE many\n  NAME "Many"\n  DNA\n    MAY ( VALUE dna )\n${own.map((n) => shape(n)).join('')}${plumbing.map((a, i) => shape(`Built${i}`, a)).join('')}`;
-  const board = boardOf(factsOf(opens(space(text)))!, false);
-  assert.equal(board.builtIn, 14);
-  assert.equal(board.kinds.filter((k) => !k.pile).length, 26);
-  assert.equal(board.kinds.at(-1)?.label, 'Built in: 14');
-  assert.equal(boardOf(factsOf(opens(space(text)))!, true).kinds.filter((k) => k.faint).length, 14);
+  const { modules } = modulesOf(factsOf(opens(space(text)))!, []);
+  assert.deepEqual(modules.map((m) => [m.name, m.kinds.length]), [['Made here', 26], ['Built in', 14]]);
 });
 
-test('a view draws the kind it is for, and a link to itself still stands', () => {
-  const facts: DnaFacts = {
-    title: 'Hall', whatFor: 'The roof', guessed: false, addKind: false,
-    kinds: [
-      { name: 'Task', label: 'task', whatFor: 'A job', cls: '#Task', icon: '', fields: [{ name: 'part_of', of: 'Task' }, { name: 'who', of: 'Person' }], flows: [{ name: 'Work', whatFor: 'How it moves' }] },
-      { name: 'Person', label: 'person', whatFor: 'One of us', cls: '#Person', icon: '', fields: [], flows: [] },
-    ],
-    views: [{ key: 'cards', name: 'Cards', whatFor: 'As cards', fits: ['Task'], gone: false }, { key: 'old', name: 'Old', whatFor: '', fits: ['Task'], gone: true }],
-  };
-  const board = boardOf(facts, false);
-  assert.deepEqual(board.views.map((v) => v.word), ['~cards']);
-  assert.ok(board.joins.some((j) => j.how === 'draws' && j.from === 'view:cards' && j.to === 'kind:Task'));
-  assert.ok(board.joins.some((j) => j.how === 'links' && j.from === 'kind:Task' && j.to === 'kind:Task'));
+test('a kind that points at itself has it in the drawing, and the hall says the address of its kinds', () => {
+  const facts = factsOf(opens(new MemorySpace(tree(`PERSPECTIVE p\n  DNA\n    SHAPE ( NAME Task, PROPERTY ( NAME title, TYPE string ), RELATION ( NAME part_of, SHAPE Task ), RELATION ( NAME on ) )`))))!;
+  assert.deepEqual(modulesOf(facts, []).modules[0]!.dna.kinds[0]!.relations, [{ name: 'part of', to: 'Task', many: false }, { name: 'on', many: false }]);
   assert.equal(describe(opens(new MemorySpace(tree(data('hall')))), 'Task')!.each!.cls, '#Task');
+});
+
+test('two waters beside each other are told apart, and a colour that is far enough stays', () => {
+  assert.equal(apart(200, [140, 285]), 200);
+  for (const had of [[140], [140, 160], [0, 90, 180, 270]]) { const now = apart(150, had); for (const h of had) { const d = Math.abs(now - h) % 360; assert.ok(Math.min(d, 360 - d) >= 38, `${now} is too near to ${h}`); } }
+  // More than the wheel has room for: as far as can be, and no endless search.
+  assert.ok(Number.isFinite(apart(10, Array.from({ length: 30 }, (_, i) => i * 12))));
 });
 
 test('Text stands with what is built in', () => {

@@ -16,8 +16,8 @@ const browser = await launch();
 const two = async () => browser.newContext({ viewport: { width: 1600, height: 900 } });
 const a = await person(await two(), { ...world, token: world.write, shots: process.argv[2] });
 const kinds = async () => (await a.page.locator('.tools:not([hidden]) [data-kind] .w').allInnerTexts()).map((s) => s.trim().toLowerCase());
-const sentences = async () => (await a.page.locator('.flipside .dna-said p').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim());
-const said = (s) => a.until((t) => [...document.querySelectorAll('.flipside .dna-said p')].some((e) => e.innerText.replace(/\s+/g, ' ').includes(t)), s);
+const sentences = async () => (await a.page.locator('.flipside :is(.dna-said p, .dna-said li, .dna-row1, .dna-about p)').allTextContents()).map((s) => s.replace(/\s+/g, ' ').trim());
+const said = (s) => a.until((t) => [...document.querySelectorAll('.flipside :is(.dna-said p, .dna-said li, .dna-row1, .dna-about p)')].some((e) => e.textContent.replace(/\s+/g, ' ').includes(t)), s);
 
 // ---- the three places ----
 await a.go(`${N}|`);
@@ -36,7 +36,7 @@ await a.shot('03-shelf');
 
 // ---- what they say of themselves ----
 await a.go(`${H}|`, `${H}|/?`, `${H}|/?Task`);
-ok('the sentences of the shapes and flows are there', (await said('Something one of us does for all of us.')) && (await said('from waiting to under way to finished')), await sentences());
+ok('the sentences of the shapes and flows are there', (await said('Something one of us does for all of us.')) && (await said('waiting → under way → finished')), await sentences());
 await a.shot('04-dna');
 await a.go(`${H}|`, `${H}|/?`, `${H}|/?Task%3EWork`.replace('%3E', '>'));
 ok('and how many have to agree to a step', await said('2 people have to say so'), await sentences());

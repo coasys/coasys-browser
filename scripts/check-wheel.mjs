@@ -61,7 +61,7 @@ async function wheel(p, name, box, over) {
 /** The last thing on the page is all in the window, and nothing of the browser lies on it. */
 const lastSeen = (page) => page.evaluate(() => {
   const box = document.querySelector('.flipside > .page');
-  const all = [...box.querySelectorAll('.dna button, .dna p, .dna summary')].filter((e) => e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }) && !e.closest('.dna-side'));
+  const all = [...box.querySelectorAll('.dna button, .dna p, .dna summary, .dna .river g[data-word]')].filter((e) => e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }) && !e.closest('.dna-side'));
   const e = all.reduce((a, b) => (b.getBoundingClientRect().bottom >= a.getBoundingClientRect().bottom ? b : a));
   const r = e.getBoundingClientRect();
   const hit = document.elementFromPoint(r.x + Math.min(r.width / 2, 60), r.y + r.height / 2);
@@ -74,7 +74,7 @@ async function big(width, height) {
   const p = await person(context, { shots, name: `${size}-`, shut: true, one: true, query: 'machine=1' });
   const { page } = p;
   await page.evaluate((t) => window.browser.world.hold('orchard', t), text);
-  const dna = async () => { await p.go('orchard|', 'orchard|/?'); await poll(async () => (await page.locator(`${DNA} .dna-card`).count()) > 10); await p.settle(200); };
+  const dna = async () => { await p.go('orchard|', 'orchard|/?@own'); await poll(async () => (await page.locator(`${DNA} .river g[data-word]`).count()) > 10); await p.settle(200); };
 
   // ---- the page that says what a place is ----
   await dna();
@@ -93,19 +93,19 @@ async function big(width, height) {
   const [a, b, c, d, e, f] = [await key('ArrowDown'), await key('PageDown'), await key('Space'), await key('End'), await key('PageUp'), await key('Home')];
   const { max } = await scrolls(page, DNA);
   ok(`${size}, the DNA page: with the keys, as any page`, a > 0 && b > a && c >= b && d >= max - 1 && e < d && f === 0, { a, b, c, d, e, f, max });
-  ok(`${size}: and the keys lead nowhere else`, (await p.at()) === 'orchard|/?', await p.at());
+  ok(`${size}: and the keys lead nowhere else`, (await p.at()) === 'orchard|/?@own', await p.at());
   await page.keyboard.down('Control');
   for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 120), await page.waitForTimeout(20);
   await page.keyboard.up('Control');
   await page.waitForTimeout(700);
-  ok(`${size}, the DNA page: two fingers on a touch pad do not lead out either`, (await p.at()) === 'orchard|/?', await p.at());
+  ok(`${size}, the DNA page: two fingers on a touch pad do not lead out either`, (await p.at()) === 'orchard|/?@own', await p.at());
   await page.keyboard.press('Escape');
   await p.settle();
   ok(`${size}, the DNA page: Esc leaves it`, (await p.at()) === 'orchard|', await p.at());
   await dna();
   await page.locator('.bar [data-went=back]').click();
   await p.settle();
-  ok(`${size}, the DNA page: back leaves it`, (await p.at()) !== 'orchard|/?', await p.at());
+  ok(`${size}, the DNA page: back leaves it`, (await p.at()) !== 'orchard|/?@own', await p.at());
   await dna();
   await page.locator('.bar').getByText('Orchard', { exact: true }).click();
   await p.settle();
@@ -203,8 +203,8 @@ async function phone() {
     const s = await scrolls(page, PAGE);
     ok(`phone, ${name}: a finger goes to its very end, and leads nowhere else`, (await where(page)) === at && s && s.top >= s.max - 1, [at, await where(page), s]);
   };
-  await p.go('orchard|', 'orchard|/?');
-  await poll(async () => (await page.locator(`${DNA} .dna-card`).count()) > 10);
+  await p.go('orchard|', 'orchard|/?@own');
+  await poll(async () => (await page.locator(`${DNA} .river g[data-word]`).count()) > 10);
   await swipe('the DNA page', DNA);
   const l = await lastSeen(page);
   ok('phone, the DNA page: at the end its last line is in the window, and nothing lies on it', l.bottom <= l.high && l.on, l);
@@ -246,8 +246,8 @@ async function bar() {
   const p = await person(context, { shots, name: 'bar-', shut: true, one: true });
   const { page } = p;
   await page.evaluate((t) => window.browser.world.hold('orchard', t), text);
-  await p.go('orchard|', 'orchard|/?');
-  await poll(async () => (await page.locator(`${DNA} .dna-card`).count()) > 10);
+  await p.go('orchard|', 'orchard|/?@own');
+  await poll(async () => (await page.locator(`${DNA} .river g[data-word]`).count()) > 10);
   const s = await scrolls(page, DNA);
   const r = await page.locator(DNA).boundingBox();
   await p.shot('dna');

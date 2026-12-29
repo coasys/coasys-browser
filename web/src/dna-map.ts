@@ -1,8 +1,7 @@
 /**
- * The social DNA of a place as three columns: flows, kinds, views, and a line for each thing
- * that joins them. Read from what the place says (`DESCRIBE`, the `CAN`, the views at `views:`).
+ * The social DNA of a place as facts: its kinds, how they move and what they point at, and its views; and which kinds came together. Read from what the place says (`DESCRIBE`, the `CAN`, the views at `views:`).
  * Nothing here knows a kind by a name of its own: a kind is built in only by its address
- * (`builtIn`). The drawing is elsewhere.
+ * (`builtIn`). What is drawn from it is in `modules.ts` and `river/`.
  */
 import { builtIn, ofTheChat } from './builtin';
 import { offered } from './can';
@@ -51,34 +50,6 @@ export interface DnaFacts {
   /** Over what it is shared, in words. */
   over?: string;
 }
-export type DnaColumn = 'flow' | 'kind' | 'view';
-export interface DnaCard {
-  id: string;
-  column: DnaColumn;
-  label: string;
-  whatFor: string;
-  icon: string;
-  /** The word whose sentences open beside the map. Empty for the closed built-in pile. */
-  word: string;
-  faint: boolean;
-  pile?: boolean;
-}
-export type DnaHow = 'moves' | 'links' | 'draws';
-export interface DnaJoin { from: string; to: string; how: DnaHow }
-export interface DnaBoard {
-  flows: DnaCard[];
-  kinds: DnaCard[];
-  views: DnaCard[];
-  joins: DnaJoin[];
-  /** How many kinds stand in the closed pile. */
-  builtIn: number;
-  open: boolean;
-  addKind: boolean;
-}
-
-const cap = (s: string): string => (s ? s.replace(/^./, (c) => c.toUpperCase()) : s);
-const kindId = (name: string): string => `kind:${name}`;
-
 /** What a view says it is for, from its text. The engine is not asked: reading must not install the view. */
 export function fitsOf(body: string): string[] {
   const out: string[] = [];
@@ -186,46 +157,3 @@ export const questionsOf = (sets: KindSet[]): Map<string, Question> => new Map(s
 export const labelsOf = (sets: KindSet[]): Map<string, Record<string, string>> => new Map(sets.flatMap((s) => (s.bundle ? ofBundle(s.bundle, 'SHAPE') : []).map((k): [string, Record<string, string>] => [textOf(k, 'ADDRESS') ?? '', Object.fromEntries(k[3].flatMap((p) => (['PROPERTY', 'RELATION'].includes(p[0]) && part(p, 'LABEL') ? [[textOf(p, 'NAME')!, textOf(p, 'LABEL')!]] : [])))])));
 /** The field that says who takes a thing, by the address of its kind, where a set says one with `WHO`. */
 export const whoOf = (sets: KindSet[]): Map<string, string> => new Map(sets.flatMap((s) => (s.bundle ? ofBundle(s.bundle, 'SHAPE') : []).flatMap((k): [string, string][] => (textOf(k, 'WHO') ? [[textOf(k, 'ADDRESS') ?? '', textOf(k, 'WHO')!]] : []))));
-
-/** The columns and the lines. Built-in kinds are one closed card until `open`. A line into one of them ends on that card. */
-export function boardOf(facts: DnaFacts, open: boolean): DnaBoard {
-  const own: DnaKind[] = [];
-  const hidden: DnaKind[] = [];
-  for (const k of facts.kinds) (under(k) ? hidden : own).push(k);
-  const flows: DnaCard[] = [];
-  const seen = new Set<string>();
-  for (const k of facts.kinds) for (const f of k.flows) {
-    if (seen.has(f.name)) continue;
-    seen.add(f.name);
-    flows.push({ id: `flow:${f.name}`, column: 'flow', label: cap(f.name), whatFor: f.whatFor, icon: 'arrows-clockwise', word: `${k.name}>${f.name}`, faint: false });
-  }
-  const card = (k: DnaKind, faint: boolean): DnaCard => ({
-    id: kindId(k.name), column: 'kind', label: cap(k.label || k.name), whatFor: k.whatFor, icon: k.icon || 'cube', word: k.name, faint,
-  });
-  const kinds = own.map((k) => card(k, false));
-  if (hidden.length && !open) kinds.push({ id: 'kind:built-in', column: 'kind', label: `Built in: ${hidden.length}`, whatFor: 'These come with the browser.', icon: 'stack', word: '', faint: true, pile: true });
-  else kinds.push(...hidden.map((k) => card(k, true)));
-  const views = facts.views.filter((v) => !v.gone).map((v): DnaCard => ({
-    id: `view:${v.key}`, column: 'view', label: v.name, whatFor: v.whatFor, icon: 'squares-four', word: `~${v.key}`, faint: false,
-  }));
-  const where = (name: string): string | undefined => {
-    const k = facts.kinds.find((x) => x.name === name);
-    if (!k) return undefined;
-    return under(k) && !open ? 'kind:built-in' : kindId(name);
-  };
-  const joins: DnaJoin[] = [];
-  const have = new Set<string>();
-  const join = (from: string, to: string | undefined, how: DnaHow): void => {
-    if (!to) return;
-    const key = `${from}|${to}|${how}`;
-    if (have.has(key)) return;
-    have.add(key);
-    joins.push({ from, to, how });
-  };
-  for (const k of facts.kinds) {
-    for (const f of k.flows) join(`flow:${f.name}`, where(k.name), 'moves');
-    for (const f of k.fields) join(kindId(k.name), where(f.of), 'links');
-  }
-  for (const v of facts.views) if (!v.gone) for (const fit of v.fits) join(`view:${v.key}`, where(fit), 'draws');
-  return { flows, kinds, views, joins, builtIn: hidden.length, open: open && hidden.length > 0, addKind: facts.addKind };
-}

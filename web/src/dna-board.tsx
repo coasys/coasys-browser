@@ -115,7 +115,7 @@ function Sentences(p: { source: string; all: Said[] }) {
 /** A module on the first view. */
 function Card(p: { module: Module }) {
   return (
-    <button type="button" class="dna-module" data-word={`@${p.module.key}`} onClick={() => go(`@${p.module.key}`)}>
+    <button type="button" class="dna-module" data-kinds={p.module.kinds.map((k) => k.name).join(' ')} data-word={`@${p.module.key}`} onClick={() => go(`@${p.module.key}`)}>
       <SignOf sign={signOf(p.module.dna)} />
       <span><b>{p.module.name}</b><small>{p.module.says}</small></span>
     </button>
@@ -125,16 +125,16 @@ function Card(p: { module: Module }) {
 /** What somebody reads for what a field holds. */
 const holds = (f: Field, called: (kind: string) => string): string => (f.type === 'ref' || f.of ? (f.of ? `${f.many ? 'any number of ' : ''}${called(f.of)}` : 'anything') : f.options.length ? f.options.map((o) => o.label.split(',')[0]).join(', ') : f.many ? `a list of ${typeName(f.type)}` : typeName(f.type));
 /** One kind: what it is for, its fields, how it moves, what shows it, and what one may do with it. */
-function KindRead(p: { source: string; kind: DnaKind; page: Page; hue: number }) {
+function KindRead(p: { source: string; kind: DnaKind; page: Page }) {
   const fields = () => describe((a, ask) => open(p.source, a, ask), p.kind.name)?.each?.fields ?? [];
   const some = (f: (s: Said) => boolean) => p.page.sentences.filter(f);
   const deed = (s: Said) => Boolean(s.pieces[0]?.to?.startsWith('!'));
   return (
     <>
-      <h2><span class="dna-glyph" style={{ '--h': `oklch(75% 0.1 ${p.hue})` }}><we-icon name={iconName(p.kind.icon)} size="sm" /></span>{upper(p.kind.label)}<Show when={p.kind.count}><i title="So many are here">{p.kind.count}</i></Show></h2>
+      <h2><span class="dna-glyph" data-tint={tint(p.kind.colour)}><we-icon name={iconName(p.kind.icon)} size="sm" /></span>{upper(p.kind.label)}<Show when={p.kind.count}><i title="So many are here">{p.kind.count}</i></Show></h2>
       <Show when={p.kind.whatFor}><p class="dna-purpose">{p.kind.whatFor.replace(/([^.!?…])$/, '$1.')}</p></Show>
       <ul class="dna-fields"><For each={fields()}>{(f) => <li><button type="button" data-word={`${p.kind.name}>${f.name}`} onClick={() => go(`${p.kind.name}>${f.name}`)}><b>{f.label}{f.required ? ' *' : ''}</b><small>{holds(f, (k) => describe((a, ask) => open(p.source, a, ask), k)?.each?.label ?? words(k).toLowerCase())}</small></button></li>}</For></ul>
-      <For each={p.kind.flows}>{(f) => <button type="button" class="dna-row1" data-word={`${p.kind.name}>${f.name}`} onClick={() => go(`${p.kind.name}>${f.name}`)}><b>{f.name}</b><small>{(f.states ?? []).join(', ')}</small></button>}</For>
+      <For each={p.kind.flows}>{(f) => <button type="button" class="dna-row1" data-word={`${p.kind.name}>${f.name}`} onClick={() => go(`${p.kind.name}>${f.name}`)}><b>{f.name}</b><small>{(f.states ?? []).join(' → ')}</small></button>}</For>
       <Sentences source={p.source} all={some((s) => s.pieces.some((x) => x.to?.startsWith('~')) || /^It is shown by/.test(s.pieces[0]?.text ?? ''))} />
       <Sentences source={p.source} all={some(deed)} />
       <Sentences source={p.source} all={some((s) => s.style === 'note')} />
@@ -148,7 +148,7 @@ function FlowRead(p: { source: string; kind: DnaKind; flow: string; may: boolean
     <Show when={f()}>{(it) => <>
       <h2>{upper(it().name)}</h2>
       <Show when={it().says || it().whatFor}><p class="dna-purpose">{(it().says ?? it().whatFor).replace(/([^.!?…])$/, '$1.')}</p></Show>
-      <ol class="dna-states"><For each={it().states}>{(s) => <li><b>{s.name}</b><Show when={s.whatFor}><small>{s.whatFor}</small></Show><For each={it().steps.filter((x) => x.from === s.name || (x.from === '*' && x.to !== s.name))}>{(x) => <span title={x.whatFor}>{x.name} → {x.to}{x.needs > 1 ? `, when ${x.needs} say so` : ''}</span>}</For></li>}</For></ol>
+      <ol class="dna-states"><For each={it().states}>{(s) => <li><b>{s.name}</b><Show when={s.whatFor}><small>{s.whatFor}</small></Show><For each={it().steps.filter((x) => x.from === s.name || (x.from === '*' && x.to !== s.name))}>{(x) => <span title={x.whatFor}>{x.name} → {x.to}{x.needs > 1 ? `: ${x.needs} people have to say so` : ''}</span>}</For></li>}</For></ol>
       <button type="button" class="dna-row1" data-word={p.kind.name} onClick={() => go(p.kind.name)}><b>{upper(p.kind.label)}</b><small>moves this way</small></button>
       <Show when={p.may}><p class="dna-deeds"><button type="button" class="dna-word" data-word={`!flow ${p.kind.name}`} onClick={() => deedOf(p.source, `flow ${p.kind.name}`)}>Add a state or a step</button></p></Show>
     </>}</Show>
@@ -258,7 +258,7 @@ export function DnaMap() {
                   <Show when={module() && !alone()}><button type="button" class="dna-x" data-word={`@${module()!.key}`} title="Close" aria-label="Close" onClick={() => go(`@${module()!.key}`)}><we-icon name="x" size="sm" /></button></Show>
                   <div class="dna-said">
                     <Show when={kind() && !where().of && (!read().includes('>') || flow())} fallback={<><p class="dna-kind">{p().kind}</p><h2>{p().title}</h2><Sentences source={source} all={p().sentences} /></>}>
-                      <Show when={flow()} fallback={<KindRead source={source} kind={kind()!} page={p()} hue={all().hues.get(kind()!.name) ?? 277} />}><FlowRead source={source} kind={kind()!} flow={flow()!} may={may()} /></Show>
+                      <Show when={flow()} fallback={<KindRead source={source} kind={kind()!} page={p()} />}><FlowRead source={source} kind={kind()!} flow={flow()!} may={may()} /></Show>
                     </Show>
                   </div>
                 </aside>
@@ -294,11 +294,11 @@ export function DnaMap() {
               <Show when={below()}><button type="button" class="dna-word dna-quiet" data-word="@built-in" onClick={() => go('@built-in')}>Built in: {below()!.kinds.length}</button></Show>
             </section>
           </Show>
+          <Show when={!may() && f().shut}><p class="dna-shut dna-quiet" role="note"><we-icon name="lock-simple" size="xs" /> You can not change what can be here. {f().shut!.replace(/[.]?$/, '.')}</p></Show>
           <details class="dna-about">
             <summary>About this perspective</summary>
             <Show when={f().whatFor}><p class="dna-purpose">{f().whatFor}</p></Show>
             <Show when={f().over}><p class="dna-over">{f().over}</p></Show>
-            <Show when={!may() && f().shut}><p class="dna-shut" role="note"><we-icon name="lock-simple" size="xs" /> You can not change what can be here. {f().shut!.replace(/[.]?$/, '.')}</p></Show>
             <Sentences source={source} all={(page()?.sentences ?? []).filter((s) => s.style !== 'big')} />
             <Show when={looks()}><p class="dna-deeds"><button type="button" class="dna-word dna-look" data-word="!look" onClick={() => deedOf(source, 'look')}>Change how it looks</button></p></Show>
           </details>

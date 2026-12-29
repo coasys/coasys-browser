@@ -240,13 +240,13 @@ function component(list: Stretch[], dna: Dna, down = false): { natural: number; 
         d.ribs.push({ from: { ...e, x: inX, is: { hue: v.hue, far: 0.2, o: 0 } }, to: { ...e, x: inX + 40, is: { hue: v.hue, far: 0.2, o } }, ...g }, { from: { ...e, x: inX + 40, is: { hue: v.hue, far: 0.2, o } }, to: { ...e, x: inE, is: { hue: v.hue, far: 0.2, o } }, ...g });
         d.dots.push({ x: inX + 54, y: y + v.y, r: Math.min(24, v.w * 0.42), hue: v.hue, look: 'full', kind: v.group.kind });
         const [label, long] = [kinds.get(v.group.kind)!.label, wide(kinds.get(v.group.kind)!.label, 14) > 96];
-        if (!seen.has(v.group)) d.words.push({ x: long ? inX + 6 : inX + 54, y: y + v.y - v.w / 2 - 7, text: label, size: 14, at: long ? 'start' : 'middle', look: 'kind', most: 170, kind: v.group.kind, spot: 'in' });
+        if (!seen.has(v.group)) d.words.push({ x: long ? inX + 6 : inX + 54, y: y + v.y - v.w / 2 - 7, text: label, size: 15, at: long ? 'start' : 'middle', look: 'kind', most: 170, kind: v.group.kind, spot: 'in' });
         seen.add(v.group);
       }
       // What comes from another stretch comes straight from its strands.
       const came = s.ins.flatMap((g) => (g.link ? shape.get(g.link)!.outs.filter((v) => v.group.link === s).map((v) => ({ ...v, y: v.y + g.link!.y - y, x: xs[g.link!.layer]! + cols[g.link!.layer]!.in + shape.get(g.link!)!.n * shape.get(g.link!)!.S + 20, far: 1 })) : []));
       d.ribs.push(...between([...came, ...ins.filter((v) => !v.group.link)].sort((a, b) => a.y - b.y), inE, 0.2, mids[0]!, X + cut, far(0), y));
-      if (changes(s)) d.words.push({ x: X + 4, y: y + Math.min(...mids[0]!.map((v) => v.y - v.w / 2)) - 7, text: kinds.get(s.flow.of)!.label, size: 14, at: 'start', look: 'kind', most: S, kind: s.flow.of, spot: 'head' });
+      if (changes(s)) d.words.push({ x: X + 4, y: y + Math.min(...mids[0]!.map((v) => v.y - v.w / 2)) - 7, text: kinds.get(s.flow.of)!.label, size: 15, at: 'start', look: 'kind', most: S, kind: s.flow.of, spot: 'head' });
       // The sections
       mids.forEach((m, i) => {
         const a = X + i * S + cut;
@@ -270,11 +270,11 @@ function component(list: Stretch[], dna: Dna, down = false): { natural: number; 
         const g = v.guess ? { guess: true } : {};
         const o = v.guess ? PALE : 1;
         if (on) {
-          if (!told.has(v.group) && !same) d.words.push({ x: outX + 14, y: y + v.y - v.w / 2 - 8, text: kinds.get(v.group.kind)!.label, size: 14, at: 'start', look: 'kind', most: col.out, kind: v.group.kind, spot: 'out' });
+          if (!told.has(v.group) && !same) d.words.push({ x: outX + 14, y: y + v.y - v.w / 2 - 8, text: kinds.get(v.group.kind)!.label, size: 15, at: 'start', look: 'kind', most: col.out, kind: v.group.kind, spot: 'out' });
         } else {
           d.ribs.push({ from: { ...e, x: outX, is: { hue: v.hue, far: 1, o } }, to: { ...e, x: end - 40, is: { hue: v.hue, far: 1, o } }, ...g }, { from: { ...e, x: end - 40, is: { hue: v.hue, far: 1, o } }, to: { ...e, x: end, is: { hue: v.hue, far: 1, o: 0 } }, ...g });
           d.dots.push({ x: outX + 26, y: y + v.y, r: Math.min(26, v.w * 0.42), hue: v.hue, look: 'full', kind: v.group.kind });
-          if (!told.has(v.group) && !same) d.words.push({ x: outX + 26, y: y + v.y - v.w / 2 - 7, text: kinds.get(v.group.kind)!.label, size: 14, at: 'middle', look: 'kind', most: col.out - 8, kind: v.group.kind, spot: 'out' });
+          if (!told.has(v.group) && !same) d.words.push({ x: outX + 26, y: y + v.y - v.w / 2 - 7, text: kinds.get(v.group.kind)!.label, size: 15, at: 'middle', look: 'kind', most: col.out - 8, kind: v.group.kind, spot: 'out' });
         }
         told.add(v.group);
       });
@@ -364,7 +364,7 @@ function ring(f: Flow, k: Kind): { natural: number; fixed: true; draw: (w: numbe
       const c = (tx - cx) / R;
       d.words.push({ x: tx, y: ty + (Math.abs(c) < 0.25 ? (ty < cy ? 0 : 10) : 5), text: s, size: 15, at: Math.abs(c) < 0.25 ? 'middle' : c > 0 ? 'start' : 'end', look: 'state', most: side });
     });
-    d.words.push({ x: cx, y: cy + 5, text: k.label, size: 14, at: 'middle', look: 'kind', most: 110, kind: k.name }, { x: 6, y: 20, text: f.name, size: 18, at: 'start', look: 'name', most: w - 40, flow: f.name });
+    d.words.push({ x: cx, y: cy + 5, text: k.label, size: 15, at: 'middle', look: 'kind', most: 110, kind: k.name }, { x: 6, y: 20, text: f.name, size: 18, at: 'start', look: 'name', most: w - 40, flow: f.name });
     if (short(f, w - 40)) d.words.push({ x: 6, y: 41, text: short(f, w - 40)!, size: 14, at: 'start', look: 'faint', most: w - 40 });
     d.pieces.push({ how: 'ring', why: wayOf(f).why, of: [f.name], guesses: [] });
     return d;
@@ -395,7 +395,7 @@ function steps(f: Flow, k: Kind, gives: Kind[] = []): { natural: number; draw: (
     f.states.forEach((s) => { d.dots.push({ x: at.get(s)!, y, r: 9, hue: k.hue, look: 'full' }); d.words.push({ x: at.get(s)!, y: y + 28, text: s, size: 15, at: 'middle', look: 'state', most: S, spot: 'state' }); });
     d.words.push({ x: 6, y: 20, text: f.name, size: 18, at: 'start', look: 'name', most: w - 40, flow: f.name, spot: 'head' });
     if (short(f, w - 40)) d.words.push({ x: 6, y: 41, text: short(f, w - 40)!, size: 14, at: 'start', look: 'faint', most: w - 40, spot: 'head' });
-    for (const [o, x, i] of [[k, 48, 0] as const, ...gives.map((g, i) => [g, w - 50, i - (gives.length - 1) / 2] as const)]) { d.dots.push({ x, y: y + i * 62, r: 19, hue: o.hue, look: 'full', kind: o.name }); d.words.push({ x, y: y + i * 62 - 27, text: o.label, size: 14, at: 'middle', look: 'kind', most: 100, kind: o.name, spot: o === k ? 'in' : 'out' }); }
+    for (const [o, x, i] of [[k, 48, 0] as const, ...gives.map((g, i) => [g, w - 50, i - (gives.length - 1) / 2] as const)]) { d.dots.push({ x, y: y + i * 62, r: 19, hue: o.hue, look: 'full', kind: o.name }); d.words.push({ x, y: y + i * 62 - 27, text: o.label, size: 15, at: 'middle', look: 'kind', most: 100, kind: o.name, spot: o === k ? 'in' : 'out' }); }
     d.pieces.push({ how: 'steps', why: wayOf(f).why, of: [f.name], guesses: [] });
     return d;
   } };
@@ -422,7 +422,7 @@ const own = k.relations.some((r) => r.to === k.name);
       k.relations.filter((r) => !r.to && !r.many).slice(0, 2).forEach((_, i) => { const s = i ? 1 : -1; d.lines.push({ x1: x + s * 24, y1: y, x2: x + s * 40, y2: y, look: 'link' }); d.dots.push({ x: x + s * 49, y, r: 8, hue: k.hue, look: 'open' }); });
       d.dots.push({ x, y, r: 21, hue: k.hue, look: 'dim', kind: k.name });
       if (own) for (const [dx, dy] of [[0, -8], [-8, 7], [8, 7]] as const) { if (dy > 0) d.lines.push({ x1: x, y1: y - 8, x2: x + dx, y2: y + dy, look: 'link' }); d.dots.push({ x: x + dx, y: y + dy, r: 4, hue: k.hue, look: 'mini' }); }
-      d.words.push({ x, y: y + 41, text: k.label, size: 14, at: 'middle', look: 'kind', most: Math.max(step, each), kind: k.name });
+      d.words.push({ x, y: y + 41, text: k.label, size: 15, at: 'middle', look: 'kind', most: Math.max(step, each), kind: k.name });
     }
     d.pieces.push({ how: 'still', why: 'no flow is about it, and it goes into none', of: list.map((k) => k.name), guesses: [] });
     return d;
@@ -457,7 +457,7 @@ function turned(d: Drawing, w: number): Drawing {
     if (o.spot === 'state') words.push({ ...o, x: right, y: Y(o.x) + 5, at: 'start', most: w - right });
     else if (o.spot === 'side') words.push({ ...o, x: Math.max(0, X(o.y - 5) - 12), y: Y(o.x - 16) + 28, at: 'start', most: w });
     else if (o.spot === 'in' || o.spot === 'out') { const at = near(o); const [x, half] = [X(at?.y ?? o.y), wide(o.text, o.size) / 2]; words.push({ ...o, x: Math.max(half, x), y: o.spot === 'in' ? start - 8 : Y(d.w) + 14, at: 'middle', most: 150 }); }
-    else if (!first.includes(o)) { if (o.look === 'faint') lines(o.text, narrow).slice(0, 2).forEach((text, i) => words.push({ ...o, text, x: right, y: Y(o.x) - 26 + i * 18, most: w - right })); else if (o.look === 'name') words.push({ ...o, x: right, y: Y(o.x) - 46, most: w - right }); }
+    else if (!first.includes(o)) { if (o.look === 'faint') lines(o.text, narrow).slice(0, 2).forEach((text, i) => words.push({ ...o, text, x: right, y: Y(o.x) - 26 + i * 18, most: w - right })); else if (o.look === 'name') words.push({ ...o, x: right, y: Y(o.x) - 46, most: w - right }); else words.push({ ...o, x: right, y: Y(o.x) - 68, most: w - right }); }
   }
   const edge = (e: Edge): Edge => ({ ...e, x: Y(e.x), y: X(e.y), w: e.w * k });
   return {

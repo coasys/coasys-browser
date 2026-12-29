@@ -1604,7 +1604,7 @@ export class Plane {
   private onWheel = (e: WheelEvent): void => {
     const pinch = e.ctrlKey || e.metaKey;
     // A plain wheel belongs to the entered frame where something under the pointer can use it.
-    if (!pinch && !this.wheel.on && this.usesWheel(e)) return;
+    if (!pinch && !this.wheel.on && !this.crossing && this.usesWheel(e)) return;
     e.preventDefault();
     e.stopPropagation();
     // On the way through the edge of a thing the wheel is not heard, nor the rest of the turn that brought one there: else the same turn
@@ -1616,6 +1616,8 @@ export class Plane {
       if (this.moving || (quiet < 160 && now < this.crossing.until)) return;
       this.crossing = undefined;
     }
+    // A page is left by Esc, by back and by the way at the top, and never by the wheel: also not at its end, and not by two fingers.
+    if (!this.wheel.on && !this.moving && this.world.hasContent(this.current)) return;
     const unit = e.deltaMode === 1 ? 16 : 1;
     const box = this.host.getBoundingClientRect();
     this.wheel.x = e.clientX - box.left;
@@ -1640,15 +1642,21 @@ export class Plane {
   private usesWheel(e: WheelEvent): boolean {
     // A view at its place is not in the frame. The wheel over it is for it, also at its end.
     if (e.composedPath().some((n) => n instanceof HTMLElement && n.matches('.map-place .live'))) return true;
-    const f = this.frames.get(this.path.join('/'));
-    if (!f?.rect || f.state !== 'live') return false;
-    for (const n of e.composedPath()) {
-      if (n === f.rect) return false;
-      if (!(n instanceof HTMLElement)) continue;
-      if (n.classList.contains('we-graph')) return true;
-      if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return true;
-    }
-    return false;
+    // One is in a page: it goes with the wheel, whatever of it is under the pointer.
+    return !this.moving && this.world.hasContent(this.current);
+  }
+  /** The page one is in goes up and down with the keys too, before anything in it was pressed. After that Chrome does it itself. */
+  private turnPage(e: KeyboardEvent): boolean {
+    const by = { ArrowDown: 60, ArrowUp: -60, PageDown: 0.9, ' ': e.shiftKey ? -0.9 : 0.9, PageUp: -0.9, End: Infinity, Home: -Infinity }[e.key];
+    const rect = by !== undefined && !this.moving && document.activeElement === document.body && !document.querySelector('dialog[open], :popover-open') && this.world.hasContent(this.current) ? this.frames.get(this.path.join('/'))?.rect : undefined;
+    if (!rect) return false;
+    const goes = (n: Element) => n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY);
+    // Some views have one box in them that goes, and stand still themselves.
+    const box = goes(rect) ? rect : [...rect.querySelectorAll('*')].filter((n) => n.clientHeight > rect.clientHeight / 2 && goes(n)).sort((a, b) => b.clientWidth - a.clientWidth)[0];
+    if (!box) return false;
+    const to = Math.abs(by!) === Infinity ? (by! > 0 ? box.scrollHeight : 0) : box.scrollTop + (Math.abs(by!) < 1 ? by! * box.clientHeight : by!);
+    box.scrollTo({ top: to, behavior: calm.matches ? 'auto' : 'smooth' });
+    return true;
   }
 
   /** The ground of a map can be tipped. Then what is under the pointer is not where the flat one has it. */
@@ -1845,6 +1853,7 @@ export class Plane {
   private onKey = (e: KeyboardEvent): void => {
     // Components tell of keys with events of their own, that have none.
     if (!e.key || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (this.turnPage(e)) return e.preventDefault();
     if (e.key !== 'Escape') {
       // A button that has the focus is pressed by Enter and Space. Where one writes every key is a letter.
       const typing = e.composedPath().some((n) => n instanceof HTMLElement && ((e.key.length > 1 || e.key === ' ' ? /^(input|textarea|select|button|summary|a)$/i : /^(input|textarea|select)$/i).test(n.tagName) || n.isContentEditable));

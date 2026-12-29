@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { actOn } from '../src/node/hostAct.ts';
+import { actOn, openHostPort } from '../src/node/hostAct.ts';
 import { buildHostPicture } from '../src/node/hostPicture.ts';
 import { hostingRequested } from '../src/node/hostMode.ts';
 
@@ -93,6 +93,30 @@ test('free access sends the switch value and the page reads the node again', asy
   await new Promise((done) => setTimeout(done, 40));
   assert.equal(enabled, true);
   assert.equal(rows.at(-1)?.[0]?.freeAccess, true);
+});
+
+test('the host layer sends no events.watch, and a config change reads again', async () => {
+  const sent: string[] = [];
+  let hear: ((type: string) => void) | undefined;
+  const call = async (type: string) => {
+    sent.push(type);
+    if (type === 'runtime.config') return { values: { public_origins: ['https://host.example:12001'] } };
+    if (type === 'user.currentSession') return { role: 'operator' };
+    if (type === 'user.multiUserEnabled') return true;
+    if (type === 'host.policy') return { signup: 'no_one' };
+    return null;
+  };
+  const seen: string[] = [];
+  const port = openHostPort(call, {
+    on(fn) { hear = fn; },
+    onRow(row) { seen.push(String((row as { address?: string }).address ?? '')); },
+  });
+  port.listen();
+  await new Promise((done) => setTimeout(done, 20));
+  assert.equal(sent.includes('events.watch'), false);
+  hear!('config-changed');
+  await new Promise((done) => setTimeout(done, 40));
+  assert.equal(seen.at(-1), 'https://host.example:12001');
 });
 
 test('?hosting=1 is only the checks build', () => {

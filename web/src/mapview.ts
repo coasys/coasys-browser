@@ -23,6 +23,8 @@ import { offerAt, PlaceViews, type Asks, type Mounted, type Offer } from './mapv
 import { el } from './panel';
 import type { Plane } from './plane';
 import { Tilt } from './tilt'; // SEAM(map-m1)
+import { branch, elbow } from './byhand';
+import { tieOfMap } from './connect';
 import { BOX } from './treeplace';
 import { cutWords, roomFor } from './who';
 
@@ -55,6 +57,14 @@ const CELL = 56;
 /** From here on a mark is a word of a field, and not of a flow. */
 const B0 = BANDS.length;
 interface Colours { bands: string[]; /** On the way, from the beginning to the end. */ ramp: string[]; tints: Map<string, string>; /** Of the words of a field that name a colour. */ says: Map<string, string>; text: string; dim: string; line: string; ground: string; flow: string; font: string }
+
+/** A thing in a hand, with all that hangs on it: where it is held, in diameters of the level. */
+export interface Held { id: string; x: number; y: number; /** Where it stood. */ x0: number; y0: number; /** What it would go below, if it were let go now. */ onto?: string; /** It was let go then: from there it goes to its place. */ over?: number; /** It is not at its place before it hangs on this one. */ until?: string; /** The hand of somebody else: where it is drawn follows what they say. */ to?: { x: number; y: number }; late?: number }
+/** So long it goes from the hand to its place, and so long it waits at most. */
+const [LETS, WAITS] = [260, 2500];
+
+/** A point of a bent line: from one end over its bend to the other. */
+const onCurve = ([a, b, c, d, e, f]: [number, number, number, number, number, number], t: number): [number, number] => [(1 - t) ** 2 * a + 2 * t * (1 - t) * c + t * t * e, (1 - t) ** 2 * b + 2 * t * (1 - t) * d + t * t * f];
 
 export class MapView {
   private canvas = document.createElement('canvas');
@@ -135,7 +145,7 @@ export class MapView {
     host.addEventListener('pointermove', this.move);
     host.addEventListener('pointerleave', () => { this.hover = -1; this.tip.hidden = true; });
     addEventListener('keydown', this.key);
-    const fresh = () => { this.blocks.clear(); this.colours = undefined; this.places.recolour(); this.soon(); };
+    const fresh = () => { this.blocks.clear(); this.wides.clear(); this.colours = undefined; this.places.recolour(); this.soon(); };
     new MutationObserver(fresh).observe(document.documentElement, { attributes: true });
     // A space may theme the window: that stands on the page and not on the document.
     new MutationObserver(fresh).observe(document.getElementById('app')!, { attributes: true, attributeFilter: ['style', 'data-themed'] });
@@ -174,11 +184,99 @@ export class MapView {
   spots(): { m: Drawing; x: Float64Array; y: Float64Array; r: Float64Array; a: Float32Array } | undefined {
     return this.level && { m: this.level.map, x: this.sx, y: this.sy, r: this.sr, a: this.al };
   }
-  /** What is drawn at a point of the window, for a press; with `near`, or so many pixels beside it. */
-  idAt(x: number, y: number, near = 0): string | undefined {
+  // ---- in the hand ----
+
+  private helds: Held[] = [];
+  /** Whether the ground is tipped: then nothing is taken with the hand. */
+  get tipped(): boolean { return this.tilt.tips; }
+  take(id: string): Held | undefined {
+    const m = this.level?.map;
+    const i = m?.at.get(id);
+    return m && i !== undefined ? { id, x: m.x[i]!, y: m.y[i]!, x0: m.x[i]!, y0: m.y[i]! } : undefined;
+  }
+  hold(h: Held): void { this.helds = [...this.helds.filter((x) => x.id !== h.id), h]; this.tip.hidden = true; this.soon(); }
+  /** It goes to where the map has it, at once or as soon as it hangs on `until`. */
+  letGo(h: Held, until?: string): void { h.onto = undefined; if (until) (h.until = until), (h.late = performance.now() + WAITS); else h.over = performance.now(); this.soon(); }
+  get inHand(): boolean { return this.helds.length > 0; }
+  /** What somebody else has in the hand, by the thing. */
+  theirs(now: Map<string, { x: number; y: number }>): void {
+    for (const [id, to] of now) {
+      const had = this.helds.find((h) => h.id === id);
+      if (had && !had.to) continue;
+      if (had) (had.to = to), (had.over = had.late = undefined);
+      else { const h = this.take(id); if (h) (h.to = to), this.hold(h); }
+    }
+    // They let it go: their word where it stands is on its way.
+    for (const h of this.helds) if (h.to && !now.has(h.id)) h.late ??= performance.now() + 900;
+    if (this.helds.length) this.soon();
+  }
+  /** All that hangs on a thing, and itself. */
+  branchOf(id: string): Set<string> { const m = this.level?.map; const i = m?.at.get(id); return new Set(m && i !== undefined ? branch(m, i).map((k) => m.things[k]!.id) : [id]); }
+  /** Whether a thing takes most of the window. */
+  fills(id: string): boolean { const i = this.level?.map.at.get(id); return i !== undefined && this.sr[i]! * 2 > Math.min(this.w, this.h) * 0.6; }
+  /** Where a thing is drawn, with its size: as a circle, or as a card or box. */
+  boxAt(id: string): { x: number; y: number; w: number; h: number; round: boolean } | undefined {
+    const m = this.level?.map;
+    const i = m?.at.get(id);
+    if (!m || i === undefined || this.al[i]! < 0.1) return undefined;
+    return this.extent(m, i);
+  }
+  /** Those that are drawn away from what they hang on: their line goes there, wherever they are. */
+  private loose = new Set<number>();
+  /** What is in a hand is drawn there. `S`: how big the level is drawn. */
+  private inHands(m: Drawing, S: number): void {
+    this.loose.clear();
+    if (!this.helds.length) return;
+    const now = performance.now();
+    const { sx, sy, ex, ey } = this;
+    this.helds = this.helds.filter((h) => {
+      const i = m.at.get(h.id);
+      if (i === undefined) return false;
+      if (h.to) {
+        // From one word of theirs to the next it goes smoothly.
+        (h.x += (h.to.x - h.x) * 0.3), (h.y += (h.to.y - h.y) * 0.3);
+        if (h.late && now > h.late) (h.to = undefined), (h.over = now);
+      } else if (h.until && (m.things[m.by[i]!]?.id === h.until || now > h.late!)) (h.until = undefined), (h.over = now);
+      const u = h.over === undefined ? 0 : soft(0, 1, (now - h.over) / LETS);
+      if (u >= 1) return false;
+      const [dx, dy] = [(h.x - m.x[i]!) * S * (1 - u), (h.y - m.y[i]!) * S * (1 - u)];
+      for (const k of branch(m, i)) (sx[k]! += dx), (sy[k]! += dy), (ex[k]! += dx), (ey[k]! += dy);
+      this.loose.add(i);
+      if (h.to || h.until || h.over !== undefined) this.soon();
+      return true;
+    });
+  }
+  /** In the tree: where a thing would stand under this one, below the last that hangs on it. The line for it lies over the boxes. */
+  slotAt(id: string, onto: string): { x: number; y: number; w: number } | undefined {
+    const m = this.level?.map;
+    const [i, t] = [m?.at.get(id), m?.at.get(onto)];
+    if (!m || i === undefined || t === undefined || !this.isBox(m, t)) return undefined;
+    const own = new Set(branch(m, i));
+    const last = m.kids[t]!.filter((k) => !own.has(k) && this.isBox(m, k)).at(-1);
+    const [w, h] = this.boxOf(m, last ?? t);
+    // Clear of the ring round the one it goes below.
+    return last === undefined ? { x: this.sx[t]! - w * 0.38, y: this.sy[t]! + h / 2 + 16, w } : { x: this.sx[last]! - w / 2, y: this.sy[last]! + h / 2 + 5, w };
+  }
+  /** Where it would hang if it were let go now: a line to that one. */
+  private aims(m: Drawing, c: Colours): void {
+    const { ctx, sx, sy } = this;
+    for (const h of this.helds) {
+      const [i, t] = [m.at.get(h.id), h.onto === undefined ? undefined : m.at.get(h.onto)];
+      if (i === undefined || t === undefined) continue;
+      ctx.save();
+      ctx.strokeStyle = ctx.fillStyle = c.bands[DONE]!;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      if (!(this.boxed && this.isBox(m, t))) { ctx.setLineDash([7, 6]); ctx.beginPath(); ctx.moveTo(sx[t]!, sy[t]!); ctx.lineTo(sx[i]!, sy[i]!); ctx.stroke(); }
+      ctx.restore();
+    }
+  }
+
+  /** What is drawn at a point of the window, for a press; with `near`, or so many pixels beside it. `but`: not one of these. */
+  idAt(x: number, y: number, near = 0, but?: ReadonlySet<string>): string | undefined {
     if (!this.on || this.plane.moving) return undefined;
-    let i = this.pick(x, y);
-    if (i < 0 && near) i = this.beside(x, y, near);
+    let i = this.pick(x, y, but);
+    if (i < 0 && near) i = this.beside(x, y, near, but);
     return i < 0 ? undefined : this.level!.map.things[i]!.id;
   }
 
@@ -371,7 +469,7 @@ export class MapView {
     if (this.world.stepLay(m)) this.soon();
     const fade = this.world.lineFade(it.path.at(-1)!);
     // Before anything is written: what is asked for after that makes the page work out all of it again.
-    if (!this.plane.moving) {
+    if (!this.plane.moving && !this.helds.length) {
       this.covers = [...document.querySelectorAll('.rail, .map-legend, .map-tilt, .dock, .west, .tools, .writer, .sift, .map-place .switch')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0); // SEAM(map-m1)
       const over = [...document.querySelectorAll(HEAD)].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0 && q.y < 160 && q.x < this.w / 2 + 110 && q.right > this.w / 2 - 110);
       this.head = Math.max(TOP, ...over.map((q) => q.bottom));
@@ -423,6 +521,7 @@ export class MapView {
         al[i] = whole;
       });
     }
+    if (here && ke === 0) this.inHands(m, S);
     const out = this.world.siftedOut(it.path.at(-1)!);
     if (out || this.lit) for (let i = 0; i < n; i++) if (out?.[i] || (this.lit && !this.lit(i, m))) al[i]! *= 0.13;
     const dpr = this.canvas.width / Math.max(1, this.w);
@@ -441,6 +540,7 @@ export class MapView {
     else if (fade > 0.03) this.lines(m, middle, whole * (1 - ke) * fade, c); // SEAM(map-m2)
     if (fade > 0.03 || this.boxed) this.ties(m, rest ? [this.hover, chosen ?? -1] : [], c);
     if (middle) this.middle(m, middle, sums, whole * (1 - ke), c);
+    this.aims(m, c);
     // Points first, many of one colour at once; then the orbs over the lines that lead to them.
     const by = new Map<string, number[]>();
     const orbs: number[] = [];
@@ -479,7 +579,7 @@ export class MapView {
     this.pieces(m, title, rest ? chosen : undefined, rest && whole === 1);
     this.whoTakes(m, title);
     this.names(m, middle, c, into, ke);
-    this.beside_(m, rest && !this.plane.moving && !this.places.whole(this.plane.current) ? chosen : undefined);
+    this.beside_(m, rest && !this.plane.moving && !this.helds.length && !this.places.whole(this.plane.current) ? chosen : undefined);
     ctx.globalAlpha = 1;
     this.people.follow(true); // SEAM(map-m4)
     this.edges = undefined;
@@ -501,13 +601,18 @@ export class MapView {
     const k = this.sr[i]! / m.r[i]!;
     return [m.box!.w[i]! * k, m.box!.h[i]! * k];
   }
+  private sides(m: Drawing, i: number): { x: number; y: number; w: number; h: number } { const [w, h] = this.boxOf(m, i); return { x: this.sx[i]!, y: this.sy[i]!, w: w / 2, h: h / 2 }; }
   private branches(m: Drawing, a: number, c: Colours): void {
     if (a < 0.02) return;
     const { ctx, sx, sy, al, w, h } = this;
     ctx.beginPath();
     m.box!.path.forEach((p, i) => {
       if (!p.length || al[i]! < 0.03) return;
-      const [x, y, S] = [sx[i]!, sy[i]!, this.sr[i]! / m.r[i]!];
+      const up = m.by[i]!;
+      const [x, y] = [sx[i]!, sy[i]!];
+      const free = this.loose.has(i) && up >= 0 && m.box!.w[up]! > 0;
+      if (free) p = elbow(this.sides(m, up), this.sides(m, i));
+      const S = free ? 1 : this.sr[i]! / m.r[i]!;
       const [x0, y0] = [x + p[0]! * S, y + p[1]! * S];
       if (Math.max(x0, x) < 0 || Math.min(x0, x) - 40 * S > w || Math.max(y0, y) < 0 || Math.min(y0, y) > h) return;
       ctx.moveTo(x0, y0);
@@ -603,36 +708,108 @@ export class MapView {
     }
     ctx.globalAlpha = 1;
   }
-  /** What a thing names without hanging on it: of the one that is pointed at or chosen, and in a small part of all of them, softly. */
+  // ---- lines between two things ----
+
+  /** The line that is open, by its key. */
+  line?: string;
+  private keyOf = (m: Drawing, k: number): string => tieOfMap(m, m.named[k]!).key;
+  /** Of each line that is drawn: its two ends and the bend, and where its words stand. */
+  private lines_: { k: number; pts: [number, number, number, number, number, number]; box?: [number, number, number, number] }[] = [];
+  /** Which line is at a point of the window: its words, or itself. */
+  lineAt(x: number, y: number): string | undefined {
+    const m = this.level?.map;
+    if (!m || !this.on || this.plane.moving) return undefined;
+    const said = this.lines_.find(({ box }) => box && x > box[0] - 3 && x < box[2] + 3 && y > box[1] - 3 && y < box[3] + 3);
+    if (said) return this.keyOf(m, said.k);
+    let [best, far] = [-1, 7];
+    for (const { k, pts } of this.lines_) for (let i = 1; i < 24; i++) { const [px, py] = onCurve(pts, i / 24); const d = Math.hypot(px - x, py - y); if (d < far) [best, far] = [k, d]; }
+    return best < 0 ? undefined : this.keyOf(m, best);
+  }
+  lineMiddle(key: string): [number, number] | undefined {
+    const m = this.level?.map;
+    const it = m && this.lines_.find((l) => this.keyOf(m, l.k) === key);
+    return it && (it.box ? [(it.box[0] + it.box[2]) / 2, (it.box[1] + it.box[3]) / 2] : onCurve(it.pts, 0.5));
+  }
+  /** What a thing names without hanging on it: of the one that is pointed at or chosen, and in a small part of all of them, softly. What somebody drew has its words near it, always. */
   private ties(m: Drawing, of: number[], c: Colours): void {
     const { ctx, sx, sy, al } = this;
+    this.lines_ = [];
+    if (!m.named.length) return;
     const few = m.inside && m.things.length < 160 && of.length;
     const mine = new Set(of.filter((i) => i >= 0 && !(m.inside && i === m.tops[0])));
-    ctx.strokeStyle = c.flow;
-    for (const { a, b, drawn, also, word } of m.named) {
-      const strong = mine.has(a) || mine.has(b);
-      if (!strong && !few && !drawn && !also) continue;
-      const [x, y] = [(sx[a]! + sx[b]!) / 2, (sy[a]! + sy[b]!) / 2];
+    /** Two between the same things lie beside each other. */
+    const pairs = new Map<string, number>();
+    const words: { text: string; at: number; box: [number, number, number, number]; a: number; strong: boolean; open: boolean }[] = [];
+    m.named.forEach(({ a, b, drawn, also, word }, k) => {
+      const pair = a < b ? `${a} ${b}` : `${b} ${a}`;
+      const nth = pairs.get(pair) ?? 0;
+      pairs.set(pair, nth + 1);
+      const open = this.line !== undefined && this.line === this.keyOf(m, k);
+      const strong = open || mine.has(a) || mine.has(b);
+      if (!strong && !few && !drawn && !also) return;
       const [dx, dy] = [sx[b]! - sx[a]!, sy[b]! - sy[a]!];
+      const bend = 0.16 * (nth % 2 ? -1 : 1) * (1 + Math.floor(nth / 2)) * (a < b ? 1 : -1);
+      const pts: [number, number, number, number, number, number] = [sx[a]!, sy[a]!, (sx[a]! + sx[b]!) / 2 - dy * bend, (sy[a]! + sy[b]!) / 2 + dx * bend, sx[b]!, sy[b]!];
+      if (Math.max(pts[0], pts[2], pts[4]) < 0 || Math.min(pts[0], pts[2], pts[4]) > this.w || Math.max(pts[1], pts[3], pts[5]) < 0 || Math.min(pts[1], pts[3], pts[5]) > this.h) return;
+      const alpha = Math.min(al[a]!, al[b]!) * (strong ? 0.95 : drawn || also ? 0.6 : 0.2);
+      ctx.strokeStyle = ctx.fillStyle = c.flow;
       ctx.beginPath();
-      ctx.moveTo(sx[a]!, sy[a]!);
-      ctx.quadraticCurveTo(x - dy * 0.16, y + dx * 0.16, sx[b]!, sy[b]!);
-      ctx.globalAlpha = Math.min(al[a]!, al[b]!) * (strong ? 0.9 : drawn || also ? 0.55 : 0.2);
-      ctx.lineWidth = strong ? 1.7 : 1;
+      ctx.moveTo(pts[0], pts[1]);
+      ctx.quadraticCurveTo(pts[2], pts[3], pts[4], pts[5]);
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = open ? 3 : strong ? 1.9 : drawn ? 1.5 : 1;
       ctx.stroke();
-      // The words of who drew it, where the line is long enough for them.
-      if ((drawn || strong) && word && Math.hypot(dx, dy) > 120) {
-        ctx.font = `600 11.5px ${c.font}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = c.text;
-        ctx.save();
-        this.halo(word, x - dy * 0.08, y + dx * 0.08, c);
-        ctx.restore();
-        ctx.strokeStyle = c.flow;
-      }
+      const it: (typeof this.lines_)[number] = { k, pts };
+      this.lines_.push(it);
+      if (!drawn && !strong) return;
+      // Which way it goes: a tip where it comes to the other one.
+      const end = this.extent(m, b);
+      let t = 0.97;
+      while (t > 0.5) { const [px, py] = onCurve(pts, t); if (end.round ? Math.hypot(px - end.x, py - end.y) > end.w / 2 + 3 : Math.abs(px - end.x) > end.w / 2 + 3 || Math.abs(py - end.y) > end.h / 2 + 3) break; t -= 0.015; }
+      const [[tx, ty], [ux, uy]] = [onCurve(pts, t), onCurve(pts, t - 0.05)];
+      const turn = Math.atan2(ty - uy, tx - ux);
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      for (const s of [1, -1]) ctx.lineTo(tx - 9 * Math.cos(turn + s * 0.42), ty - 9 * Math.sin(turn + s * 0.42));
+      ctx.closePath();
+      ctx.fill();
+      const far = Math.hypot(dx, dy);
+      if (!word || (far < 70 && !strong) || (!strong && words.length > 120)) return;
+      const text = word.length > 34 ? `${word.slice(0, 33)}…` : word;
+      ctx.font = `600 11.5px ${c.font}`;
+      const w = ctx.measureText(text).width + 14;
+      // Where neither a card nor other words are, as near to the middle as can be.
+      const spot = (q: number): [number, number, number, number] => { const [x, y] = onCurve(pts, q); return [x - w / 2, y - 10, x + w / 2, y + 10]; };
+      const hits = (p: number[]): boolean => [...this.lies, ...words.map((o) => o.box)].some((o) => p[0]! < o[2]! + 2 && p[2]! > o[0]! - 2 && p[1]! < o[3]! + 2 && p[3]! > o[1]! - 2) || [a, b].some((i) => { const e = this.extent(m, i); return Math.abs((p[0]! + p[2]!) / 2 - e.x) < (e.w + w) / 2 && Math.abs((p[1]! + p[3]!) / 2 - e.y) < e.h / 2 + 10; });
+      const box = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74].map(spot).find((p) => !hits(p)) ?? spot(0.5);
+      it.box = box;
+      words.push({ text, at: k, box, a: Math.min(al[a]!, al[b]!), strong, open });
+    });
+    ctx.font = `600 11.5px ${c.font}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const { text, box, a, strong, open } of words) {
+      const [x, y] = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+      ctx.globalAlpha = a;
+      ctx.beginPath();
+      ctx.roundRect(box[0], box[1], box[2] - box[0], box[3] - box[1], 10);
+      ctx.fillStyle = c.ground;
+      ctx.fill();
+      ctx.strokeStyle = c.flow;
+      ctx.lineWidth = open ? 2.4 : strong ? 1.6 : 1;
+      ctx.stroke();
+      ctx.fillStyle = c.text;
+      ctx.fillText(text, x, y + 0.5);
     }
     ctx.globalAlpha = 1;
+  }
+  /** What a thing covers now. */
+  private extent(m: Drawing, i: number): { x: number; y: number; w: number; h: number; round: boolean } {
+    const card = m.below[i] ? undefined : this.cardAt.get(i);
+    if (card) return { x: card[0], y: card[1], w: card[2], h: card[3], round: false };
+    if (this.isBox(m, i)) { const [w, h] = this.boxOf(m, i); return { x: this.sx[i]!, y: this.sy[i]!, w, h, round: false }; }
+    const r = Math.max(4, m.below[i] ? this.sr[i]! : Math.min(34, this.sr[i]!));
+    return { x: this.sx[i]!, y: this.sy[i]!, w: 2 * r, h: 2 * r, round: true };
   }
   /** What everything here hangs on: the level itself. */
   private middle(m: Drawing, at: { x: number; y: number; r: number }, sums: Int32Array, a: number, c: Colours): void {
@@ -869,7 +1046,7 @@ export class MapView {
     const { ctx, sx, sy, sr, ex, ey, er, al } = this;
     this.said.clear();
     // Not under what lies over the canvas, nor under a way out.
-    const taken = [...this.covers, ...(this.doors.hidden || this.plane.moving ? [] : this.boxes)].map((q): [number, number, number, number] => [q.x, q.y, q.right, q.bottom]).concat(this.lies);
+    const taken = [...this.covers, ...(this.doors.hidden || this.plane.moving ? [] : this.boxes)].map((q): [number, number, number, number] => [q.x, q.y, q.right, q.bottom]).concat(this.lies, this.lines_.flatMap((l) => (l.box ? [l.box] : [])));
     for (let i = 0; i < m.things.length; i++) { const f = this.faceAt(m, i); if (f) taken.push([f[0] - f[2] / 2, f[1] - f[2] / 2, f[0] + f[2] / 2, f[1] + f[2] / 2]); }
     const [size, line] = [12, 14.5];
     const one = m.middle ? -1 : m.tops[0]!;
@@ -996,7 +1173,7 @@ export class MapView {
     const flows = m.flows.map((_, f) => m.things.reduce((n, x) => n + (x.flow === f ? 1 : 0), 0));
     const some = m.flows.map((_, f) => f).filter((f) => flows[f]);
     const tree = this.world.asTree(this.plane.current); // SEAM(map-m2)
-    const now = JSON.stringify([m.name, m.guess, m.things.length, this.words_, m.tops.map((i) => Array.from(m.sums.subarray(i * B, (i + 1) * B))), m.loose, m.missing, tree]);
+    const now = JSON.stringify([m.name, m.guess, m.things.length, this.words_, m.tops.map((i) => Array.from(m.sums.subarray(i * B, (i + 1) * B))), m.loose, m.missing, tree, this.world.byHand(this.plane.current), this.world.places(this.plane.current)]);
     if (now === this.legendOf) return;
     this.legendOf = now;
     // Where all are in one flow there is nothing to share: its own words say more.
@@ -1049,6 +1226,14 @@ export class MapView {
     for (const why of m.missing) rows.push(el('p', 'left-out', why));
     const place = el('div', 'own place'); // SEAM(map-m2)
     for (const [word, on] of [['Round', false], ['Tree', true]] as [string, boolean][]) { const b = press(word, () => this.world.setTree(this.plane.current, on, this.plane.chosen)); if (on === tree) b.classList.add('on'); b.setAttribute('aria-pressed', String(on === tree)); place.append(b); }
+    const n = this.world.byHand(this.plane.current);
+    if (n && this.world.places(this.plane.current)) {
+      const b = press('Tidy up', () => { this.world.letBack(this.plane.current); });
+      b.append(el('small', '', ` ${n} put by hand`));
+      b.className = 'tidy';
+      b.title = `${n} ${n === 1 ? 'thing was' : 'things were'} put somewhere by hand. Press to let ${n === 1 ? 'it' : 'them all'} go back to where the map has ${n === 1 ? 'it' : 'them'}`;
+      place.append(b);
+    }
     rows.unshift(place);
     // The one that was pressed by a key is made anew: the keys stay on it, or on the one that leads back.
     const had = this.key_.contains(document.activeElement) ? document.activeElement!.textContent : undefined;
@@ -1228,8 +1413,20 @@ export class MapView {
       const a = this.al[i]! * (m.below[i] ? 1 : this.cardly(m, i));
       e.style.opacity = a > 0.99 ? '' : a.toFixed(2);
       e.toggleAttribute('data-chosen', i === chosen);
+      e.toggleAttribute('data-held', this.loose.has(i));
+      e.toggleAttribute('data-over', this.loose.has(i) && this.helds.some((h) => h.onto && m.at.get(h.id) === i));
     }
     for (const [i, e] of this.cards) if (!keep.has(i)) e.remove(), this.cards.delete(i);
+  }
+  /** How wide the longest word of a name is, for each pixel of its letters. Measured once: a card is made to fit again with every picture while one goes nearer. */
+  private wides = new Map<string, number>();
+  private widest(name: string): number {
+    let w = this.wides.get(name);
+    if (w !== undefined) return w;
+    if (this.wides.size > 4000) this.wides.clear();
+    this.ctx.font = `700 100px ${this.colours?.font ?? 'sans-serif'}`;
+    this.wides.set(name, (w = (Math.max(0, ...name.split(/[\s-]+/).map((x) => this.ctx.measureText(x).width)) * 1.04) / 100));
+    return w;
   }
   /**
    * The name on a card or in a circle: where its longest word is wider than there is room, its letters are smaller. A circle has no
@@ -1238,8 +1435,7 @@ export class MapView {
   private fit(e: HTMLElement, name: string, base: number, room: number, orb: boolean): void {
     const b = e.querySelector('b');
     if (!b) return;
-    this.ctx.font = `700 ${base}px ${this.colours?.font ?? 'sans-serif'}`;
-    const widest = Math.max(0, ...name.split(/[\s-]+/).map((x) => this.ctx.measureText(x).width)) * 1.04;
+    const widest = this.widest(name) * base;
     const size = Math.max(orb ? Math.min(base, SMALL) : SMALLEST, Math.min(base, (base * room) / (widest || 1)));
     const needs = (widest * size) / base;
     // What is wider still is no word to read: an address is one, and it is cut.
@@ -1360,12 +1556,12 @@ export class MapView {
 
   // ---- hands ----
 
-  private pick(x: number, y: number): number {
+  private pick(x: number, y: number, but?: ReadonlySet<string>): number {
     const m = this.level?.map;
     if (!m) return -1;
     let [best, far] = [-1, Infinity];
     for (let i = 0; i < m.things.length; i++) {
-      if (this.al[i]! < 0.1) continue;
+      if (this.al[i]! < 0.1 || but?.has(m.things[i]!.id)) continue;
       const d = Math.hypot(this.sx[i]! - x, this.sy[i]! - y);
       if (this.isBox(m, i)) { const [w, h] = this.boxOf(m, i); if (Math.abs(this.sx[i]! - x) < w / 2 + 2 && Math.abs(this.sy[i]! - y) < h / 2 + 2 && d < far) [best, far] = [i, d]; continue; }
       if (d < (m.below[i] ? Math.max(7, this.sr[i]! + 3) : clamp(this.sr[i]! + 3, 6, 37)) && d < far) [best, far] = [i, d];
@@ -1373,13 +1569,13 @@ export class MapView {
     return best;
   }
   /** The one whose edge is nearest, when that is not farther than `most`. */
-  private beside(x: number, y: number, most: number): number {
+  private beside(x: number, y: number, most: number, but?: ReadonlySet<string>): number {
     const m = this.level?.map;
     if (!m) return -1;
     const box = this.host.getBoundingClientRect();
     let [best, far] = [-1, most];
     for (let i = 0; i < m.things.length; i++) {
-      if (this.al[i]! < 0.1) continue;
+      if (this.al[i]! < 0.1 || but?.has(m.things[i]!.id)) continue;
       const r = m.below[i] ? this.sr[i]! : Math.min(34, this.sr[i]!);
       const [w, h] = this.isBox(m, i) ? this.boxOf(m, i) : [0, 0];
       let d = w ? Math.hypot(Math.max(0, Math.abs(this.sx[i]! - x) - w / 2), Math.max(0, Math.abs(this.sy[i]! - y) - h / 2)) : Math.max(0, Math.hypot(this.sx[i]! - x, this.sy[i]! - y) - r);
@@ -1406,6 +1602,7 @@ export class MapView {
         this.tip.dataset.tint = tintOf(it.tint);
       }
     }
+    if (i < 0) this.host.style.cursor = !over && this.lines_.length && this.lineAt(e.clientX - box.left, e.clientY - box.top) !== undefined ? 'pointer' : '';
     this.tip.hidden = i < 0;
     if (i >= 0) this.tip.style.transform = `translate(${Math.min(e.clientX - box.left + 16, this.w - 290)}px, ${Math.min(e.clientY - box.top + 14, this.h - 110)}px)`;
   };

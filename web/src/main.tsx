@@ -64,6 +64,9 @@ import { EmptyPlace } from './empty';
 import { AgentPanel, NAME, type Spot } from './agent/panel';
 import { Preview } from './preview';
 import { Others } from './around';
+import { tieOfMap } from './connect';
+import { askBelow, Drag, pinPart } from './drag';
+import { Joins } from './joins';
 import { Fly } from './fly';
 import { gate } from './machine/gate';
 import { Host } from './machine/host';
@@ -79,6 +82,7 @@ import { atOnce, Hang } from './hang';
 import { leadsToPerson, WE_WHO, WE_WORDS } from './ad4m/words';
 import { Tools } from './tools';
 import './tools.css';
+import { DELETED } from './undo';
 import { type Mode, ONE, Shown } from './world';
 
 const q = new URLSearchParams(location.search);
@@ -131,7 +135,7 @@ const say = (text: string, ...acts: { label: string; run: () => void }[]): void 
   }
   saying.hidden = !text;
   clearTimeout(quiet);
-  quiet = window.setTimeout(() => (saying.hidden = true), 9000);
+  quiet = window.setTimeout(() => (saying.hidden = true), DELETED);
 };
 
 // ---- beside a level: one panel, with Talk, About and Agent ----
@@ -305,11 +309,21 @@ others = new Others(plane, world, () => (carrier && shown === world ? carrier.so
 document.body.append(others.el, others.row);
 const ties = new Ties(plane, world.connections, (id) => world.label(id).name, (did) => world.nameFor(plane.current, did), (text) => say(text));
 world.connections.refused = (text) => say(text);
+let linking: Joins | undefined;
 /** Until then the stage stays as it is. */
 let resting = 0;
 /** The button that connects a thing with another one, where that can be. */
 function connecting(id: string): HTMLElement | undefined {
-  if (!ties.can || world.map(plane.current) || !plane.where(id) || world.label(id).form !== 'card') return undefined;
+  if (world.map(plane.current)) {
+    if (!phone() || !linking?.can) return undefined;
+    const b = el('button', '', 'Connect');
+    b.type = 'button';
+    b.dataset.connect = 'yes';
+    // The sheet gives way: the other one is pressed on the map.
+    b.onclick = () => { hands.choosing(); linking!.begin(id); };
+    return b;
+  }
+  if (!ties.can || !plane.where(id) || world.label(id).form !== 'card') return undefined;
   const b = el('button', '', 'Connect');
   b.type = 'button';
   b.dataset.connect = 'yes';
@@ -427,13 +441,19 @@ const outline = new Outline(world, plane, (id) => void showThing(id), (path) => 
 left.append(outline.el, side.el, agent.el);
 /** The kinds that can be made here, and what hangs on what. */
 const hang: Hang = new Hang(world, () => plane.current, () => [...engine.fits('chat'), ...engine.fits('call')]);
+/** Whether a thing says itself what it hangs on: then that is one of its fields, and is changed there. */
+const namesIts = (id: string): boolean => Boolean(world.allOf(split(id).source)?.rels?.some((r) => !r.down && r.kind === world.kindOf(id)));
 const inspector = new Inspector({
   world, level: () => plane.current, pick: (id) => void showThing(id), enter: (id) => void plane.go([...plane.currentPath, id]), person: (did) => void showPerson(did),
   ask: (ask, box, done) => hands.askIn(ask, box, done), shut: () => hands.choosing(), extra: (id) => [opening(id), connecting(id)].filter((e) => e !== undefined), link: copying,
   adds: (id, offered) => hang.onePerKind(id, offered),
   field: (id) => tools?.field(id),
   words: (id) => { const d = world.about(split(id).source, hang.kindOf(id) ?? ''); return fieldWords.get((d?.each ?? d)?.cls ?? ''); },
-  follows: (id, field) => hang.followed().has(`${hang.kindOf(id)}.${field}`),
+  lines: (id) => { const m = world.map(plane.current); const i = m?.at.get(id); return !m || i === undefined ? [] : m.named.filter((n) => n.a === i || n.b === i).map((n) => tieOfMap(m, n)); },
+  line: (key) => linking?.show(key),
+  up: (id) => { if (namesIts(id)) return undefined; const m = world.map(plane.current); const p = m?.by[m.at.get(id) ?? -1]; return m && p !== undefined && p >= 0 && p !== m.heap ? m.things[p]!.id : undefined; },
+  below: (id) => (ONE && !namesIts(id) ? askBelow(world, id, say) : undefined),
+  follows: (id, field) => hang.lists(hang.kindOf(id) ?? '', field),
 });
 const aboutX = el('button', 'x', '×');
 aboutX.type = 'button';
@@ -453,6 +473,7 @@ for (const kind of ['keydown', 'pointerdown']) addEventListener(kind, (e) => { i
 addEventListener('keydown', (e) => {
   // The settings of a call lie over everything: WE's sheet is no dialog that would be seen below.
   if (e.key === 'Escape' && !e.composedPath().some((n) => n instanceof Element && n.getAttribute('aria-expanded') === 'true') && calls?.escape()) return void (e.preventDefault(), e.stopImmediatePropagation());
+  if (e.key === 'Escape' && !document.querySelector('dialog[open], :popover-open') && linking?.escape()) return void (e.preventDefault(), e.stopImmediatePropagation());
   if (e.key !== 'Escape' || document.querySelector('dialog[open], :popover-open') || (e.target instanceof Element && e.target.closest('.edit'))) return;
   if (dropped) drop(false);
   // What is beside a thing that is alone on its map goes with it: one press is enough to be out.
@@ -504,6 +525,7 @@ for (const { from, label, icon, kinds } of BEGINNINGS) {
 world.questions = questionsOf(sets);
 world.takers = { said: new Map([...WE_WHO, ...whoOf(sets)]), person: leadsToPerson };
 const fieldWords = new Map([...WE_WORDS, ...labelsOf(sets)]);
+world.wordFor = (cls, field) => fieldWords.get(cls)?.[field]?.toLowerCase();
 hang.coming = { kinds: (source) => atOnce(sets, world.about(source, '')?.inside ?? []), take: (source, set) => bringIn(source, set, true) };
 /** Where one brings in more: the page that says what the place is. For the place itself, and for who may. */
 const moreKinds = (): (() => void) | undefined => {
@@ -727,8 +749,16 @@ tools = new Tools({
   hang,
   shown: () => shown === world,
   kinds: moreKinds,
+  joins: () => ({ can: Boolean(linking?.can), on: Boolean(linking?.busy), begin: () => linking!.begin() }),
 });
 tools.mount(document.body);
+/** A thing in the hand: it stays where it is let go, or goes below another one. */
+/** Two things are connected: from the dot of one to another, or with C. The kind for that comes with the first line in one's own words. */
+linking = new Joins({ world, plane, map, hands, stage, say, phone, bring: () => { const { source } = split(plane.current); const set = sets.find((s) => s.bundle?.[3].some((k) => k[0] === 'SHAPE' && part(k, 'CONNECTS'))); return set && moreKinds() && !world.connections.kindOf(source) ? () => bringIn(source, set.key, true) : undefined; } });
+linking.mount(document.body);
+const drag = new Drag({ world, plane, map, hands, stage, say, tell: (id, at) => others?.carries(split(id).address, world.asTree(plane.current) ? 'tree' : 'round', at) });
+drag.mount(document.body);
+world.onDeleted = (_, step) => say(`Deleted “${step.title.replace(/ deleted$/, '')}”.`, { label: 'Undo', run: () => void tools!.back('undo', step) });
 plane.listeners.moving.add((on) => { if (!on) tools!.look(); });
 // Whose theme is on the window goes by it.
 map.onOpen = () => tell();
@@ -759,14 +789,15 @@ maybes = new Maybes({
   clear: () => { if (phone()) shut('talk'), called.hush(); },
   stood: () => callers!.look(),
 });
-map.drawn = () => (maybes!.drawn(), callers!.drawn());
+map.drawn = () => (maybes!.drawn(), callers!.drawn(), linking!.drawn());
 // Who takes a thing: the faces of the people of the place, beside the chosen one.
 map.strip.add(takesPart((id) => world.takes(id), (refused) => { if (refused) say(refused); map.soon(); }));
+map.strip.add(pinPart(world, plane, say));
 map.skips(callers.has);
 others.skips = callers.has;
 others.looks = () => (split(plane.current).source && map.on ? map.looked() : undefined);
 others.lookAt = (source, address) => { if (!map.on) return; if (address) map.show(`${source}|${coded(address)}`); else void plane.look(undefined); };
-others.moved = () => callers!.look();
+others.moved = () => { callers!.look(); if (map.on) map.theirs(others!.carried(world.asTree(plane.current) ? 'tree' : 'round', (id, x, y) => ({ id, x: x * world.field.w, y: y * world.field.h }))); };
 // SEAM(map-m3): a press on a view at its place is not a press on the map under it.
 plane.drawnAt = (e, near) => { const on = e.target instanceof Element ? e.target.closest<HTMLElement>('.map-near button') : null; if (on) return on.dataset.id; const r = stage.getBoundingClientRect(); return e.target instanceof Element && e.target.closest('.over, .landed, .map-place, .call-people') ? undefined : map.idAt(e.clientX - r.left, e.clientY - r.top, near); };
 world.press = (path) => { plane.chosen = path[path.length - 1]; world.touch(plane.chosen); return maybes!.pressed(plane.chosen) || hands.press(path); };

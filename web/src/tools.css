@@ -43,8 +43,8 @@
 
 /* A kind in the hand: the canvas listens for where it goes, and what it would hang on lights up. */
 .aim { position: fixed; left: var(--west, 0px); right: var(--east, 0px); top: var(--bar); bottom: 0; z-index: 19; cursor: crosshair; touch-action: none; }
-.aim-tag { position: fixed; z-index: 45; display: flex; gap: 7px; align-items: baseline; max-width: 300px; padding: 6px 11px; border-radius: 13px; background: var(--surface); border: 1.5px solid var(--h); box-shadow: var(--shadow); font-size: 12px; white-space: nowrap; pointer-events: none; }
-.aim-tag span { color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
+:is(.aim-tag, .below-tag) { position: fixed; z-index: 45; display: flex; gap: 7px; align-items: baseline; max-width: 300px; padding: 6px 11px; border-radius: 13px; background: var(--surface); border: 1.5px solid var(--h); box-shadow: var(--shadow); font-size: 12px; white-space: nowrap; pointer-events: none; }
+:is(.aim-tag, .below-tag) span { color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
 .aim-lit { position: fixed; z-index: 21; translate: -50% -50%; box-sizing: border-box; border: 3px solid var(--we-role-accent); border-radius: 50%; box-shadow: 0 0 22px var(--we-role-accent); pointer-events: none; }
 
 /* The box one writes in, by what the new one will hang on. */
@@ -65,6 +65,13 @@
   .tools button[data-kind] { border-color: color-mix(in oklab, var(--h) 70%, var(--line)); background: color-mix(in oklab, var(--h) 14%, var(--surface)); }
   .tools .w { display: block; font-size: 14px; margin: 0; max-width: 170px; text-overflow: ellipsis; }
   .tools button[data-kind] .icon, .tools hr, .tools kbd { display: none; }
+  /* Where the names are long they give way, and not what stands after them. */
+  .tools button[data-tool] { flex: none; }
+  .tools button[data-kind] .w { overflow: hidden; }
+  .tools:has([data-tool='undo']) { gap: 6px; }
+  .tools:has([data-tool='undo']) button[data-kind] { max-width: 116px; }
+  /* With Undo there, More is its sign alone: rather that than a kind nobody can read. */
+  .tools:has([data-tool='undo']) button[data-tool='more'] .w { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   /* Undo is its arrow alone: the row holds two kinds by their whole names and More beside it. */
   .tools button[data-tool='undo'] { margin-left: auto; padding: 0 13px; }
   .tools button[data-tool='undo'] .w { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

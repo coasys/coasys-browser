@@ -9,7 +9,7 @@ import './maybes.css';
 import type { Calls } from './call';
 import { type Ghost, ghosts } from './ghosts';
 import { icon } from './icon';
-import type { Levels } from './levels';
+import type { Shown } from './world';
 import { split } from './levels';
 import { clip } from './names';
 import type { MapView } from './mapview';
@@ -19,7 +19,7 @@ import { type Box, boxAt, clearAt, freeAt, type Seat, seatFor, type Solid, stand
 import { asked, MOST, type Suggest, type Suggestion } from './suggest';
 
 export interface Host {
-  world: Levels; plane: Plane; map: MapView; calls: Calls; suggest: Suggest; stage: HTMLElement;
+  world: Shown; plane: Plane; map: MapView; calls: Calls; suggest: Suggest; stage: HTMLElement;
   phone(): boolean;
   say(text: string): void;
   /** To the whole of a place, as a map. */
@@ -378,7 +378,7 @@ export class Maybes {
     if (this.edit?.id === s.id) this.edit = undefined;
   }
   async keep(s: Suggestion, first: () => Promise<string> = () => Promise.resolve('')): Promise<void> {
-    if (!(await this.does(s, async () => (await first()) || this.host.suggest.keep(this.list.find((x) => x.id === s.id) ?? s)))) return;
+    if (!(await this.does(s, () => this.host.world.undo.together(`${clip(s.name, 48)} kept`, s.source, async () => (await first()) || this.host.suggest.keep(this.list.find((x) => x.id === s.id) ?? s), (way) => { if (way === 'undo') this.gone.delete(s.id); this.look(); })))) return;
     this.over_(s);
     if (this.round) this.round.kept++;
     else if (!s.change) this.host.world.onKept?.(s.id);

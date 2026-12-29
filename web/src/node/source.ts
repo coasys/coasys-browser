@@ -75,6 +75,10 @@ export interface Writer {
   state(uuid: string, links: object[]): Promise<unknown>;
   /** The note at a shape: `change` gets what stands there. */
   note(uuid: string, at: string, predicate: string, change: (had: string | undefined) => string): Promise<unknown>;
+  /** All statements a record is made of and that lead to it, as they were signed. Nothing where this caller could not write them again. */
+  around(uuid: string, id: string): Promise<Signed[] | undefined>;
+  /** Statements that were there, as they were signed then: who said them and when stays. `gone`: these go. */
+  again(uuid: string, links: Signed[], gone?: Signed[]): Promise<unknown>;
   /** A file on this node, and its address. Undefined when it has no language for files, or this caller may not. */
   file(data: object): Promise<string | undefined>;
   /** Said to everybody who is in it now, and kept by nobody. */
@@ -88,6 +92,7 @@ export interface Writer {
   /** What others say that way. `back`: the line was broken and is there again. */
   hear(uuid: string, heard: (author: string, links: Status[]) => void, back: () => void): () => void;
 }
+export interface Signed { author: string; timestamp: string; data: Status; status?: string; [proof: string]: unknown }
 export interface Status { source: string; predicate?: string | null; target: string }
 interface Offer { name: string; meta: ActionMeta; method?: Method; idParam?: string; verdict: Verdict; fields: Field[] }
 
@@ -222,6 +227,15 @@ export class NodeSource implements PageSource {
       const target = change(had.at(-1)?.data.target);
       await this.rpc.call(DNA.add, { uuid, links: [{ source: at, predicate, target }] });
       if (had.length && this.allows(DNA.remove, uuid)) await this.rpc.call(DNA.remove, { uuid, links: had });
+    },
+    around: async (uuid, id) => {
+      if (!this.allows(DNA.again, uuid) || !this.allows(DNA.links, uuid)) return undefined;
+      const [of, to] = (await Promise.all([this.rpc.call(DNA.links, { uuid, source: id }), this.rpc.call(DNA.links, { uuid, target: id })])) as [Signed[], Signed[]];
+      return [...of, ...to];
+    },
+    again: async (uuid, links, gone = []) => {
+      if (gone.length) await this.rpc.call(DNA.remove, { uuid, links: gone.map(({ status, ...link }) => link) });
+      await Promise.all(links.map(({ status, ...link }) => this.rpc.call(DNA.again, { uuid, link, status: String(status ?? 'shared').toLowerCase() })));
     },
     file: async (data) => {
       if (!this.allows(DNA.languages) || !this.allows(DNA.file)) return undefined;

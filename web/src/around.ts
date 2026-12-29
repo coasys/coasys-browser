@@ -14,6 +14,8 @@ export const AROUND = 'around:';
 /** A page nobody looks at says after this long that I am not there. A call keeps me. */
 const AWAY = 60_000;
 const POINT = 110;
+/** Before the address of a thing that somebody has in the hand, where they would point at one. */
+const CARRIED = 'carried ';
 /** So many spaces are listened to at once. */
 const SPACES = 40;
 
@@ -319,6 +321,30 @@ export class Others {
     this.pointing = false;
     const here = this.wayOf(this.plane.currentPath);
     if (here) tell(here.source, AROUND, 'point', {});
+  }
+
+  // ---- in the hand ----
+
+  private had = 0;
+  /** What I have in the hand on the map of this level, and where: the others see it go. It goes the way a pointer does, and is kept by nobody. */
+  carries(address: string, how: string, at?: { x: number; y: number }): void {
+    const here = this.wayOf(this.plane.currentPath);
+    if (!here || !this.seen) return;
+    if (at && (performance.now() - this.had < POINT || !this.everybody(here.source).who.some((w) => end(w.path) === end(here.path)))) return;
+    this.had = this.pointed = at ? performance.now() : 0;
+    this.pointing = false;
+    tell(here.source, AROUND, 'point', at ? { on: `${CARRIED}${how} ${address}`, ...at } : {});
+  }
+  /** What the others on this level have in the hand now. */
+  carried(how: string, as: (id: string, x: number, y: number) => { id: string; x: number; y: number }): Map<string, { x: number; y: number }> {
+    const here = this.wayOf(this.plane.currentPath);
+    const out = new Map<string, { x: number; y: number }>();
+    if (here) for (const w of this.everybody(here.source).who) {
+      if (!w.point?.on.startsWith(`${CARRIED}${how} `) || end(w.path) !== end(here.path) || Math.abs(w.point.x) > 2 || Math.abs(w.point.y) > 2) continue;
+      const it = as(`${here.source}|${coded(w.point.on.slice(CARRIED.length + how.length + 1))}`, w.point.x, w.point.y);
+      out.set(it.id, { x: it.x, y: it.y });
+    }
+    return out;
   }
 
   // ---- following ----

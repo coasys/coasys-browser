@@ -124,6 +124,13 @@ its words and an arrow. The relations a shape declares are drawn too, quietly. P
 Pull the dot at the lower edge of a card to another card, or choose one and press Connect: the relations their shapes have come first, then
 one's own words. Where a space has no kind for that, About says so. `connect.ts` asks the CAN for all of it.
 
+With the hand, on the map. A thing that is pulled somewhere stays there, for everybody, with all that hangs on it; nothing else moves, and
+what comes later goes round it (`byhand.ts`). Its spot is a record of a kind of our own, `coasys://browser/Spot`, which comes into a space with
+the first of them: one for each thing and each way the map can stand, as parts of the free window (`spots.ts`). Held over another thing it is
+asked whether it goes below that one (`drag.ts`, `below.ts`). From the dot of a chosen thing, or with C, two things are connected (`joins.ts`).
+Ctrl+Z takes back what I did last in a place, and with Shift does it again (`undo.ts`): a deleted thing comes back with the statements it was made
+of, as they were signed, and what somebody else changed since stays.
+
 ## Opening in place
 
 A thing that holds others is closed or open. The handle, Space, or "Open 1 2 3" under a chosen thing opens it: what is in it stands under it
@@ -514,6 +521,8 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/check-calls.mjs                     # calls in it, and by the relay
     AD4M_WORLD=… node scripts/check-onmap.mjs                     # the people of a call on the map: two, and five with FIVE=1
     AD4M_WORLD=… node scripts/check-who.mjs                       # who takes a thing: faces on the map, in the tree and the list; after world-who.mjs
+    AD4M_WORLD=… node scripts/check-undo.mjs                      # what I did last taken back, by two people at two nodes; after world-hand.mjs
+    AD4M_WORLD=… [PART=…] node scripts/check-hand.mjs             # moving, putting below, connecting; after world-hand.mjs. Parts at once need a world each
     AD4M_WORLD=… node scripts/check-link.mjs                      # a link to one thing, and where one was after a reload; after world-who.mjs
     node scripts/check-pace.mjs                                   # 60 pictures a second with 650 things and five of them
     AD4M_WORLD=… node scripts/check-ways.mjs                      # through the node, directly, and the switch between

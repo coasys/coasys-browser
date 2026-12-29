@@ -4,7 +4,7 @@
  * connections, what it belongs to, who made it and when, what can be done. A part with nothing in it is left out. It lies over the
  * canvas: nothing there moves for it.
  */
-import type { Connections } from './connect';
+import type { Connections, Tie } from './connect';
 import type { Ask } from './hands';
 import { icon } from './icon';
 import { coded, type Levels, split } from './levels';
@@ -31,6 +31,12 @@ export interface InspectorHost {
   words(id: string): Record<string, string> | undefined;
   /** Whether the map puts things round one another by this field of it. */
   follows(id: string, field: string): boolean;
+  /** The lines of a thing on the map, and to open one. */
+  lines(id: string): Tie[];
+  line(key: string): void;
+  /** What a thing hangs on here, and asks what else it is to hang on, where it can. */
+  up(id: string): string | undefined;
+  below(id: string): Ask | undefined;
   /** Where one writes at once, on a phone. */
   field(id: string): HTMLElement | undefined;
 }
@@ -61,8 +67,9 @@ export class Inspector {
     const about = world.panel(it);
     const label = world.label(it);
     const t = world.tree(it)!;
-    const ties = world.connections.list(level).filter((c) => c.a === it || c.b === it);
-    const up = world.lines(level).filter(([, k]) => k === it).map(([p]) => p);
+    const ties = [...world.connections.list(level).filter((c) => c.a === it || c.b === it), ...this.host.lines(it)];
+    const up = [...new Set([...world.lines(level).filter(([, k]) => k === it).map(([p]) => p), ...[this.host.up(it)].filter((x) => x !== undefined)])];
+    const below = this.host.below(it);
     // What hangs on it: as the lines of a level say, and as the map draws it.
     const drawn = world.map(level);
     const at = drawn?.at.get(it) ?? -1;
@@ -86,7 +93,7 @@ export class Inspector {
     const said_ = this.host.words(it);
     // Who made it and when has a part of its own; an empty field nobody can write says nothing.
     const fields = (about?.fields ?? []).filter((f) => (f.value || f.write) && !shown(f)).map((f) => ({ ...f, label: said_?.[f.name] ?? f.label }));
-    const now = JSON.stringify([it, label.name, label.word, label.state, label.icon, fields, ties, up.map((u) => world.label(u).name), inside.map((i) => world.label(i).name), adds.map((a) => a.label), rim?.acts.map((a) => a.title), rim?.note, back, world.kids(level, it), world.branch(level, it)]);
+    const now = JSON.stringify([it, Boolean(below), label.name, label.word, label.state, label.icon, fields, ties, up.map((u) => world.label(u).name), inside.map((i) => world.label(i).name), adds.map((a) => a.label), rim?.acts.map((a) => a.title), rim?.note, back, world.kids(level, it), world.branch(level, it)]);
     if (now === this.shown || this.el.querySelector('.edit')) return;
     this.shown = now;
     this.el.dataset.tint = tintOf(label.hue);
@@ -130,8 +137,8 @@ export class Inspector {
       ...part('How it stands', ...written(fields.filter((f) => choices.has(f.name))), ...(stepping.childElementCount ? [stepping] : [])),
       ...part(inside.length ? `Inside · ${inside.length}` : 'Inside', ...inside.slice(0, MOST).map((i) => link(i)), ...(inside.length > MOST ? [el('p', 'for', `and ${inside.length - MOST} more: go in to see them`)] : []), ...(adds.length ? [make] : [])),
       ...part('Fields', ...written(fields.filter((f) => !choices.has(f.name)))),
-      ...part('Connections', ...ties.filter((c) => !c.main).map(said)),
-      ...part('Belongs to', ...up.map((u) => link(u))),
+      ...part('Connections', ...ties.filter((c) => !c.main).map((c) => { const p = said(c); if (drawn) { const b = press('Change', () => this.host.line(c.key), 'link more'); b.dataset.line = c.key; b.setAttribute('aria-label', `Change the line “${c.words}”`); p.append(b); } return p; })),
+      ...part('Belongs to', ...up.map((u) => link(u)), ...(below ? [((row) => { const b = press(up.length ? 'Put it below another' : 'Put it below something', () => ask(below, row)); b.dataset.below = 'yes'; row.append(b); return row; })(el('div', 'picks'))] : [])),
       ...part('History', ...made),
       ...part('What you can do', acts, ...(rim?.note ? [el('p', 'note', rim.note)] : [])),
     );

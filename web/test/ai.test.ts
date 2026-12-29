@@ -365,7 +365,7 @@ test('who may see the models and not change them is told why', async () => {
   const why = async () => ((await READS.aiSetup(own)) as { settings: { why: string } }).settings.why;
   assert.equal(await why(), '');
   own.allows = (method) => !['ai.addModel', 'ai.endpoints', 'ai.addEndpoint', 'ai.localInstall', 'ai.localStatus'].includes(method);
-  assert.match(await why(), /not change them.*who runs this node/);
+  assert.match(await why(), /not change them.*who runs this host/);
   assert.match(readFileSync(new URL('../../../trees/node/ai-setup.tree', import.meta.url), 'utf8'), /thing\/values\/settings\/why/);
 });
 

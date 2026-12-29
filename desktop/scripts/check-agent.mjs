@@ -56,7 +56,7 @@ ok('in the program nobody has to connect: the tab is there at once', (await agen
 ok('without a model it says so in one sentence', await until(async () => /needs a language model, and your node has none yet/.test(await words())), await words());
 await shot('1-no-model');
 await agent().locator('button', { hasText: 'Set up the AI' }).click();
-const sheet = () => page.locator('.frame.current .sheet main').innerText();
+const sheet = () => page.locator('.layer[open] .sheet main').innerText();
 ok('and a press leads to where one is set up', await until(async () => /AI on this computer|local AI/i.test(await sheet())), await sheet().catch(String));
 await until(async () => /What fits here|download/i.test(await sheet()));
 await page.waitForTimeout(500);
@@ -69,8 +69,8 @@ if (process.env.TEST_AI !== 'no') {
   await until(async () => /0\.8b/.test(await sheet()), 30_000);
   const { storageDir } = await rpc(page, 'ai.localStatus');
   if (process.env.TEST_KEPT && existsSync(process.env.TEST_KEPT)) cpSync(process.env.TEST_KEPT, storageDir, { recursive: true });
-  const edit = page.locator('.frame.current .sheet .edit');
-  await page.locator('.frame.current .sheet main [data-act="Choose a model"]').click();
+  const edit = page.locator('.layer[open] .sheet .edit');
+  await page.locator('.layer[open] .sheet main [data-act="Choose a model"]').click();
   await edit.locator('.picks button', { hasText: WHICH }).click();
   await edit.locator('.go').click();
   await until(async () => /Download this now|0\.8b/.test(await edit.innerText()), 4000);

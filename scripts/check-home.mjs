@@ -241,8 +241,8 @@ await p.settle(500);
 ok('and is there again outside, with all where they were', (await p.at()) === 'home' && (await page.evaluate(() => { const l = document.querySelector('.landed'); return getComputedStyle(l).opacity === '1' && getComputedStyle(l).visibility === 'visible' && new DOMMatrix(l.style.transform).a === 1; })) && Math.hypot((await seen(page)).find((x) => x.id === elm.id).x - elm.x, 0) < 1);
 
 await toMe(page);
-ok('what is in the bar is for the bar', await page.locator('dialog.mine').isVisible());
-await page.locator('.mine .shut').click();
+ok('what is in the bar is for the bar', await page.locator('dialog.layer[open]').isVisible());
+await page.locator('.layer[open] .layer-x').click();
 
 // ---- the node, and what it offers ----
 ok('a new place is what the node offers, on its side of the line', (await page.locator('.land-words [data-make]').allInnerTexts()).join() === 'New place' && (await page.locator('.my-dev').innerText()) === 'This computer\nConnected', await page.locator('.land-words').innerText());

@@ -43,29 +43,29 @@ export async function toMe(page) {
     try { return await page.locator(at === 'line' ? '[data-my=me]' : '.my-corner').click({ timeout: 3000 }); } catch (e) { if (n > 4) throw e; }
   }
 }
-/** This app, opened: at home it stands on the land, in a perspective on my side when that is up. Nobody signed in: behind the empty ring. */
-export async function toApp(page) {
-  await page.waitForFunction(() => ['line', 'corner', 'half', 'full'].includes(document.documentElement.dataset.my));
-  const app = page.locator('[data-my=app]:visible, .my-land [data-key=app]:visible').first();
-  if (!(await app.count())) await toMe(page);
-  if (await page.locator('dialog.mine[open]').count()) return;
-  await app.click();
+/** One of the three places, opened from my side: `app` (This app) or `host` (My host). In a perspective my side comes up first. Without a host there is only This app. */
+export async function toPlace(page, place) {
+  const at = page.locator(place === 'app' ? '[data-my=app]:visible, .my-land [data-key=app]:visible' : '[data-my=device]:visible').first();
+  // On the way from one level to another I am on my way too, and right after a reload: then it is pressed again where I stand now.
+  for (let n = 0; !(await page.locator('.layer[open]').count()); n++) {
+    await page.waitForFunction(() => ['line', 'corner', 'half', 'full'].includes(document.documentElement.dataset.my));
+    if ((await page.evaluate(() => document.documentElement.dataset.my)) === 'corner') await toMe(page);
+    if (await page.locator('.layer[open]').count()) break;
+    try { await ((await at.count()) ? at.click({ timeout: 2500 }) : toMe(page)); } catch (e) { if (n > 4) throw e; }
+    await page.waitForTimeout(50);
+  }
 }
-/** The settings, or one of the ways beside them: `my profile`, `my host`, `connection`. */
-export async function toSettings(page, way = 'all settings') {
-  await toApp(page);
-  await page.locator(`dialog.mine[open] [data-way="${way}"]`).click();
+export const toApp = (page) => toPlace(page, 'app');
+/** My host, where the settings begin, or with `connection` what is said about the sign-in. */
+export async function toSettings(page, way = '') {
+  await toPlace(page, 'host');
+  if (way === 'connection') await page.locator('.layer[open] .sheet we-button', { hasText: /^\s*Connect(ion)?\s*$/ }).first().click();
 }
-/** Choose a thing in the list of the node's page. Some stand on a page of their own: then the way is over its row, or back. */
+/** To one thing of the host or of this app by its name, or to a page of the three places: it stands open. */
 export async function choose(page, name) {
-  const row = (n) => page.locator(`.frame.current .sheet nav button[data-go$="|${n}"]`).first();
-  if (!(await row(name).count())) await row('').click(), await page.waitForTimeout(150);
-  if (await row(name).count()) return void (await row(name).click());
-  // A noun an area holds: its row leads there.
-  const area = page.locator(`.frame.current .sheet nav button[data-holds~="${name}"]`).first();
-  if (await area.count()) return void (await area.click());
-  await row('Host').click(), await page.waitForTimeout(150);
-  await row(name).click();
+  await page.evaluate((n) => window.browser.toPlace(n), name);
+  await page.locator('.layer[open] .sheet').waitFor();
+  await page.waitForTimeout(150);
 }
 /** Presses what is in the row of a call, behind its “more”, or in its settings: `via` and `seen` are there. */
 export async function inCall(page, what) {

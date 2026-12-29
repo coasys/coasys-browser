@@ -169,7 +169,7 @@ async function aiSetup(o: Own): Promise<Row> {
   return {
     canManageAi: permits('ai.models'), canConfigureAi, canManageAiEndpoints, canUseLocalAi, canConfigureLocalAi,
     // What one may not do is not on the page: why it is not, is.
-    why: canConfigureAi ? '' : 'You can use these models, not change them: who runs this node adds models and servers.',
+    why: canConfigureAi ? '' : 'You can use these models, not change them: who runs this host adds models and servers.',
     aiSetupOptions: [...(canConfigureLocalAi ? ['local'] : []), ...(canConfigureAi ? ['server', 'skip'] : [])],
     pending, error: String(o.kept.get('aiError') ?? ''), localAi, aiDetectedEndpoints: rows(o.kept.get('detected')).map(e => describeDetected({ kind: endpointKinds[String(e.kind)] ?? 'openai-compatible', baseUrl: String(e.baseUrl), capabilities: [], models: (e.servedModels ?? []) as string[] })), aiInstallLinks: [{ label: 'Ollama', url: AI_SERVER_INSTALL_LINKS.ollama }, { label: 'speaches', url: AI_SERVER_INSTALL_LINKS.speaches }],
     aiModels: publicModels.map(m => describeModel(m, publicEndpoints)),
@@ -244,7 +244,7 @@ async function writeAiEndpoint(o: Own, values: Row, row?: Row): Promise<unknown>
     ...(draft.maxContext ? { maxNumCtx: draft.maxContext } : {}), ...(draft.requestTimeoutSecs ? { requestTimeoutSecs: draft.requestTimeoutSecs } : {}), ...(draft.maxConcurrent ? { maxConcurrent: draft.maxConcurrent } : {}) };
   const saved = await o.rpc.call(row ? 'ai.updateEndpoint' : 'ai.addEndpoint', row ? { id: row.id, endpoint: input } : input) as Row;
   if (remove && saved?.hasApiKey !== false) {
-    const message = saved?.hasApiKey === true ? 'The server still has an API key.' : 'The node did not confirm removal of the API key.';
+    const message = saved?.hasApiKey === true ? 'The server still has an API key.' : 'The host did not confirm removal of the API key.';
     throw { code: 409, message } satisfies RpcError;
   }
   o.again('Endpoint'); o.again('AiSetup'); return true;
@@ -322,7 +322,7 @@ async function install(o: Own, values: Row): Promise<unknown> {
   const { id, answer } = o.rpc.begin('ai.localInstall', services.length ? { services } : {});
   o.kept.set('install', id);
   const over = answer.then(() => undefined, (e: RpcError) => {
-    if (e.code !== 499) o.kept.set('problem', e.lost ? 'The node went away while it was downloading. What is here is kept: go on when you like.' : broke(e.message));
+    if (e.code !== 499) o.kept.set('problem', e.lost ? 'The host went away while it was downloading. What is here is kept: go on when you like.' : broke(e.message));
     return e;
   }).then((e) => (o.kept.delete('install'), o.again('LocalAi'), o.again('Model'), o.again('Standard'), o.again('Endpoint'), e));
   // What is refused at once is said where it was asked.
@@ -395,7 +395,7 @@ async function tls({ rpc }: Own, v: Row): Promise<unknown> {
   const config = { ...now, tls_config: { enabled: v.enabled === true, cert_file_path: v.cert, key_file_path: v.key, ...(v.port ? { tls_port: Number(v.port) } : {}) } };
   const { refused } = (await rpc.call('runtime.setConfig', { set: { multi_user_config: config } })) as { refused: { key: string; reason: string; detail?: string }[] };
   if (refused.length) throw { code: 400, message: refused[0].detail ?? refused[0].reason } satisfies RpcError;
-  return 'It counts when the node starts again';
+  return 'It counts when the host starts again';
 }
 
 /** What an event says that no call answers later. */

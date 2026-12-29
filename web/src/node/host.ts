@@ -55,7 +55,7 @@ async function reach(o: Own): Promise<Row> {
     address: address ?? null, here: o.rpc.url,
     who: !address ? 'Only programs on this computer' : near(new URL(address).hostname) ? 'People in the same network, not the internet' : 'Everybody on the internet who has the address, when the check says so',
     checked: last && last.address === address ? `${last.words} (${new Date(last.at).toLocaleTimeString()})` : address ? 'Not checked since this page was opened' : null,
-    seal: tls?.enabled ? `This node does it, on port ${tls.tls_port ?? 12001}` : address ? 'Something in front of this node: a tunnel or a server you run' : 'Not needed on this computer',
+    seal: tls?.enabled ? `This host does it, on port ${tls.tls_port ?? 12001}` : address ? 'Something in front of this host: a tunnel or a server you run' : 'Not needed on this computer',
     certificate: tls?.cert_file_path ?? null, waits: c.restartPending, _address: Boolean(address),
   };
 }
@@ -73,7 +73,7 @@ async function setAddress(o: Own, v: Row): Promise<unknown> {
   else if (sealed) await write(o, { public_origins: own });
   else await write(o, {}, ['public_origins']);
   o.kept.delete('reach');
-  return address ? 'Saved. It counts when the node starts again. Then check it.' : 'Saved. When the node starts again, only programs on this computer can sign in to it.';
+  return address ? 'Saved. It counts when the host starts again. Then check it.' : 'Saved. When the host starts again, only programs on this computer can sign in to it.';
 }
 /** The same way a guest goes, and with no key: the node has to answer there over both. */
 export async function reachable(address: string, ms = 10_000): Promise<string | undefined> {
@@ -81,17 +81,17 @@ export async function reachable(address: string, ms = 10_000): Promise<string | 
   try {
     const r = await fetch(`${address}/`, { credentials: 'omit', cache: 'no-store', redirect: 'error', signal: late });
     const said = r.ok ? ((await r.json().catch(() => null)) as { name?: string; ws?: string } | null) : null;
-    if (!said?.ws || !said.name) return `Something answers there, and it is not a node${r.ok ? '' : ` (${r.status})`}. Is the tunnel or the router pointed at the right port?`;
+    if (!said?.ws || !said.name) return `Something answers there, and it is not a host${r.ok ? '' : ` (${r.status})`}. Is the tunnel or the router pointed at the right port?`;
   } catch {
-    return late.aborted ? 'Nothing answers there. Is the port open in the router and the firewall, or the tunnel running?' : 'No answer that can be trusted. Is the name right, is the certificate valid, and does the node run there?';
+    return late.aborted ? 'Nothing answers there. Is the port open in the router and the firewall, or the tunnel running?' : 'No answer that can be trusted. Is the name right, is the certificate valid, and does the host run there?';
   }
   return new Promise((done) => {
     const ws = new WebSocket(`${address.replace(/^http/, 'ws')}/api/v1/ws`);
     const end = (words?: string) => (clearTimeout(timer), (ws.onclose = ws.onerror = null), ws.close(), done(words));
-    const timer = setTimeout(() => end('Pages are answered, and the line for live data is not. What stands in front of the node has to let WebSocket through.'), ms);
+    const timer = setTimeout(() => end('Pages are answered, and the line for live data is not. What stands in front of the host has to let WebSocket through.'), ms);
     ws.onopen = () => ws.send(JSON.stringify({ id: 'reach', type: 'host.info', params: {} }));
     ws.onmessage = (m) => String(m.data).includes('"reach"') && end();
-    ws.onerror = ws.onclose = () => end('Pages are answered, and the line for live data is not. What stands in front of the node has to let WebSocket through.');
+    ws.onerror = ws.onclose = () => end('Pages are answered, and the line for live data is not. What stands in front of the host has to let WebSocket through.');
   });
 }
 async function checkAddress(o: Own): Promise<unknown> {
@@ -113,14 +113,14 @@ async function invite(o: Own, v: Row): Promise<unknown> {
   if (!(Number.isInteger(days) && days >= 1 && days <= 30)) throw no('From 1 to 30 days');
   const address = others(await configOf(o));
   const { secret } = (await o.rpc.call('host.createInvite', { note: v.note || null, expiresInDays: days })) as { secret: string };
-  return `${inviteLink(address ?? o.rpc.url, secret)} This link is shown once, and is good for one person and ${days} ${days === 1 ? 'day' : 'days'}. ${address ? 'Give it to nobody else.' : 'It works only on this computer, because this node has no address for others yet.'}`;
+  return `${inviteLink(address ?? o.rpc.url, secret)} This link is shown once, and is good for one person and ${days} ${days === 1 ? 'day' : 'days'}. ${address ? 'Give it to nobody else.' : 'It works only on this computer, because this host has no address for others yet.'}`;
 }
 
 /** The page in a web browser gets the address and no key: its owner signs in there as anywhere, with an ID this node belongs to. */
 async function fromWeb(o: Own): Promise<unknown> {
   const [{ did }, open] = (await Promise.all([o.rpc.call('identity.status'), o.rpc.call('user.multiUserEnabled')])) as [{ did?: string | null }, boolean];
-  if (!did && !open) throw no('Nobody could sign in there: this node belongs to no ID, and it is closed for others. Bring your ID here under “Your identity”, to find your own spaces in the page. Or open the node for others and join it, with spaces of their own');
-  return `${PAGE}/#node=${o.rpc.url} Open this in a web browser on this computer and press Connect. In the window choose the address ${o.rpc.url}. The browser may ask whether the page may reach programs on this computer: allow it.${did ? '' : ' This node belongs to no ID yet, so you come in as a guest: with spaces of your own, and not those of this app.'}`;
+  if (!did && !open) throw no('Nobody could sign in there: this host belongs to no ID, and it is closed for others. Bring your ID here under “Your identity”, to find your own spaces in the page. Or open the host for others and join it, with spaces of their own');
+  return `${PAGE}/#node=${o.rpc.url} Open this in a web browser on this computer and press Connect. In the window choose the address ${o.rpc.url}. The browser may ask whether the page may reach programs on this computer: allow it.${did ? '' : ' This host belongs to no ID yet, so you come in as a guest: with spaces of your own, and not those of this app.'}`;
 }
 
 // ---- how it stands ----
@@ -181,14 +181,14 @@ async function host(o: Own): Promise<Row> {
   const named = policy.display.name === NAMELESS ? '' : policy.display.name;
   const problems: { text: string; go: string }[] = [];
   const say = (is: boolean, text: string, go: string) => is && problems.push({ text, go });
-  say(config.restartPending, 'A change waits: it counts when the node starts again.', 'Runtime');
-  say(on && !address && policy.signup !== 'no_one', 'People may join, and only programs on this computer can reach this node. Give it an address.', 'Reach');
-  say(tls && !config.values.public_origins?.length, 'The node seals its line itself and has no address set. Nobody can sign in this way, you neither.', 'Reach');
+  say(config.restartPending, 'A change waits: it counts when the host starts again.', 'Runtime');
+  say(on && !address && policy.signup !== 'no_one', 'People may join, and only programs on this computer can reach this host. Give it an address.', 'Reach');
+  say(tls && !config.values.public_origins?.length, 'The host seals its line itself and has no address set. Nobody can sign in this way, you neither.', 'Reach');
   say(Boolean(config.values.public_origins?.length) && !config.values.public_origins!.some((x) => { try { return x.startsWith('http:') && isLocal(x) && new URL(x).port === port(o); } catch { return false; } }), 'The address does not cover this computer any more: a page in your own browser can not sign in. Save the address again.', 'Reach');
   say(good === false, `The last check of the address failed. ${last?.words ?? ''}`, 'Reach');
   say(policy.maxTenants !== null && policy.maxTenants !== undefined && active.length >= policy.maxTenants, 'It is full: nobody new gets in.', 'Policy');
   say(on && free === false && !rates.length, 'Guests are to pay, and there are no prices.', 'Hosting');
-  say(on && free === false && !wallet?.joined, 'Guests are to pay, and this node has no wallet to be paid into.', 'Wallet');
+  say(on && free === false && !wallet?.joined, 'Guests are to pay, and this host has no wallet to be paid into.', 'Wallet');
   for (const u of free === false ? users.filter((u) => !u.freeAccess && Number(u.remainingCredits) <= 0) : []) say(true, `${u.email || short(u.did)} has no credits left.`, 'Account');
   say(load.free !== undefined && load.free < 2e9, `Only ${bytes(load.free ?? 0)} are free on the disk.`, 'Runtime');
   say(wrong.length > 0, `The log has ${many(wrong.length, 'error')} in its last ${tail.lines.length} lines.`, 'Log');
@@ -199,21 +199,21 @@ async function host(o: Own): Promise<Row> {
     { key: 'invites', what: 'Invitations', value: String(open.length), note: open.length ? 'still good, and used by nobody' : 'none is open', go: 'Invite' },
     { key: 'spaces', what: 'Spaces', value: String(c.ad4m_perspectives_open ?? spaces.length), note: users.length ? `${users.reduce((s, u) => s + u.perspectiveCount, 0)} of guests, ${mine.length} yours` : `${mine.filter((s) => s.sharedUrl).length} of them shared`, go: 'Perspective' },
     { key: 'load', what: 'Processor', value: load.processor === undefined ? '–' : `${load.processor} %`, note: load.processor !== undefined ? 'of one core' : load.memory === undefined ? 'only the app itself can measure it' : 'measuring', go: '' },
-    { key: 'memory', what: 'Memory', value: load.memory === undefined ? '–' : bytes(load.memory), note: load.memory === undefined ? 'only the app itself can measure it' : 'taken by the node', go: '' },
+    { key: 'memory', what: 'Memory', value: load.memory === undefined ? '–' : bytes(load.memory), note: load.memory === undefined ? 'only the app itself can measure it' : 'taken by the host', go: '' },
     { key: 'disk', what: 'Disk', value: load.data === undefined ? (c.ad4m_perspective_store_bytes === undefined ? '–' : bytes(c.ad4m_perspective_store_bytes)) : bytes(load.data), note: load.free === undefined ? 'taken by the spaces' : `${bytes(load.free)} free`, go: '' },
     { key: 'asked', what: 'Questions', value: String(c.ad4m_perspective_queries_total ?? '–'), note: `answered since it started, ${minute(rate.asked)}`, go: '' },
     { key: 'written', what: 'Written', value: String(c.ad4m_perspective_links_added_total ?? '–'), note: `statements since it started, ${minute(rate.written)}`, go: '' },
     { key: 'earned', what: 'Earned', value: free ? 'nothing' : `${cost(log)} HOT`, note: free ? 'hosting is free' : free === null ? 'it is not known if it is free' : `counted for guests, ${cost(day)} in the last day`, go: 'Used' },
   ];
   const steps = [
-    { what: 'Let people have accounts here', done: on, note: on ? 'It is on' : 'Without this nobody else can use the node', go: 'Policy' },
+    { what: 'Let people have accounts here', done: on, note: on ? 'It is on' : 'Without this nobody else can use the host', go: 'Policy' },
     { what: 'Choose who may join', done: on && !policy.choiceNeeded, note: policy.choiceNeeded ? 'Nobody, until you choose' : WHO[policy.signup], go: 'Policy' },
     { what: 'Give it a name', done: Boolean(named), note: named || 'A guest reads it before joining', go: 'Policy' },
     { what: 'Give it an address', done: Boolean(address), note: address ?? 'Not needed for programs on this computer', go: 'Reach' },
     { what: 'Check the address', done: good === true, note: last && last.address === address ? last.words : 'As a guest would come', go: 'Reach' },
   ];
   return {
-    on, state: on ? 'on' : 'off', name: named || 'No name yet', who: on ? WHO[policy.signup] : 'Nobody else can use this node', address: address ?? 'no address for others', here: rpc.url,
+    on, state: on ? 'on' : 'off', name: named || 'No name yet', who: on ? WHO[policy.signup] : 'Nobody else can use this host', address: address ?? 'no address for others', here: rpc.url,
     since: load.since ? new Date(load.since).toLocaleString() : null,
     pay: free ? 'Free for guests' : free === null ? null : `Guests pay by use, ${many(rates.length, 'price')} set`,
     numbers, problems, steps, ready: steps.every((s) => s.done),

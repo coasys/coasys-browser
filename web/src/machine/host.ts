@@ -4,6 +4,7 @@
  */
 import { APP } from '../brand';
 import type { Deed, Fact, Machine, One, Param, Step, Thing } from './index';
+import { identityGuide, NO_IDENTITY_STORE, noIdentityStore } from './store';
 
 export interface HostState {
   phase: 'off' | 'starting' | 'running' | 'stopping' | 'failed';
@@ -133,7 +134,7 @@ export class Host implements Machine {
       all: phase === 'running' && p ? [{ id: '-', title: 'Your identity', deeds, values: {
         state: p.did ? 'made' : p.blocked ? 'not possible now' : p.pending ? 'begun and not finished' : 'none yet: this computer speaks only for itself', did: p.did ?? undefined,
         master: p.did ? (master ? 'kept here, sealed with your passphrase' : 'on another device') : undefined,
-        warning: p.blocked ?? (p.encMismatch ? 'This computer lost the key that opens what your other devices send it. Lock it out from another device, and link it again' : undefined),
+        warning: noIdentityStore(p.blocked) ? NO_IDENTITY_STORE : (p.blocked ?? (p.encMismatch ? 'This computer lost the key that opens what your other devices send it. Lock it out from another device, and link it again' : undefined)),
       } }] : undefined,
     };
   }
@@ -159,7 +160,7 @@ export class Host implements Machine {
   }
   things = (): Thing[] => [this.identity(), ...(this.now.person?.did ? [this.devices()] : []), ...(this.now.person?.requests?.length ? [this.requests()] : []), this.copies()];
   steps = (): Step[] => [
-    { name: 'who', label: 'Who are you?', then: '|Profile/-', thenDone: 'name', whatFor: 'Without an identity you can begin at once: make spaces, share them with a link, join others, write and call. With one your devices are one person, and you can sign in to this node from a web page. You can make it later, behind the gear under “Your identity”: what you made before stays yours.', at: 'machine|Identity/-', deeds: ['create', 'show-code', 'restore', 'take-master'], done: 'did', skip: 'Begin without one' },
+    { name: 'who', label: 'Who are you?', then: '|Profile/-', thenDone: 'name', whatFor: identityGuide(this.now.person?.blocked, 'Without an identity you can begin at once: make spaces, share them with a link, join others, write and call. With one your devices are one person, and you can sign in to this node from a web page. You can make it later, behind the gear under “Your identity”: what you made before stays yours.'), at: 'machine|Identity/-', deeds: ['create', 'show-code', 'restore', 'take-master'], done: 'did', skip: 'Begin without one' },
     { name: 'name', label: 'What shall others call you?', whatFor: 'Your name and picture are shown beside what you write in shared spaces. Both can be changed at any time.', at: '|Profile/-', done: 'name', skip: 'Later' },
     { name: 'ai', label: 'An AI of your own?', whatFor: 'A model can run on this computer: what you write to it stays here. Nothing is downloaded before you press the button.', at: '|LocalAi/-', deeds: ['choose', 'install', 'cancel', 'start'], done: 'state', when: ['running', 'stopped', 'downloading', 'starting'], skip: 'Not now' },
   ];

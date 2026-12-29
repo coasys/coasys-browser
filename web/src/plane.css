@@ -590,11 +590,11 @@ html:not([data-home]) .ad4m > .open { display: none; }
 .sheet .sbody { flex: 1 1 12rem; min-width: 0; display: grid; gap: 1px; }
 .sheet .sname { font-size: 14px; font-weight: 600; color: var(--we-role-text); overflow-wrap: anywhere; }
 .sheet .ssub { font-size: 12px; line-height: 1.45; color: var(--dim); overflow-wrap: anywhere; }
-.sheet .send { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex: none; margin-left: auto; }
+.sheet .send { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex: none; margin-left: auto; max-width: 100%; min-width: 0; }
 .sheet .send:empty { display: none; }
 .sheet .send .value { max-width: 420px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--we-role-ground); font-weight: 500; font-size: 13px; }
 .sheet .send button.value { cursor: pointer; color: inherit; font: inherit; }
-.sheet .send span.value { border-color: transparent; background: none; padding-right: 0; text-align: right; font-weight: 600; }
+.sheet .send span.value { border-color: transparent; background: none; padding-right: 0; max-width: none; text-align: start; text-wrap: balance; overflow-wrap: anywhere; font-weight: 600; }
 .sheet .stop { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
 .sheet .srow .note { font-size: 12px; color: var(--dim); font-style: italic; }
 .sheet .note.refused { color: var(--we-role-danger-text, var(--we-role-danger)); font-style: normal; font-weight: 600; }

@@ -5,7 +5,7 @@
  *
  *   AD4M_TOOLS=… AD4M_SITE=… AD4M_WORLD=/empty/folder PORT=4179 node scripts/check-door.mjs [folder for pictures]
  */
-import { base, counter, launch, person, poll, sourceOf, toSettings } from './lib.mjs';
+import { base, counter, launch, person, poll, sourceOf, toMe, toSettings } from './lib.mjs';
 import { identityWorld } from './identity-world.mjs';
 const { ok, end } = counter();
 const id = await identityWorld();
@@ -64,6 +64,13 @@ ok('nothing can be written with it', !(await p.circles(`${circle}Poll`)).some((c
 const token = () => p.page.evaluate(() => window.node?.rpc.token);
 const readToken = await token();
 await p.go();
+// The host has said a Coasys ID and the keys of it: then a press on my face leads to all that is known of me.
+await p.page.waitForFunction(() => /did:scid/.test(document.querySelector('dialog.me-page').textContent), null, { timeout: 8000 }).catch(() => {});
+await toMe(p.page);
+const mePageSays = await p.page.evaluate(() => { const d = document.querySelector('dialog.me-page'); return { open: d.open, text: d.innerText }; });
+ok('my face leads to the page of me, with the Coasys ID, a device and the key log', mePageSays.open && /did:scid/.test(mePageSays.text) && /This host|a device/.test(mePageSays.text) && /You created your ID/.test(mePageSays.text), mePageSays);
+if (process.argv[2]) await p.page.screenshot({ path: `${process.argv[2]}/me.png` });
+await p.page.keyboard.press('Escape');
 await toSettings(p.page, 'connection');
 await p.page.getByText('Disconnect', { exact: true }).click();
 ok('disconnecting leaves the test data', await p.until(() => window.browser.world.links('home').length === 1));
@@ -75,7 +82,7 @@ ok('who was in is offered the same host again, to look only as before', /^Sign i
 await p.page.locator('.ad4m button[name=other]').click();
 await p.page.locator('.ad4m button[name=write]').click();
 ok('to write too: connected', await inside(), await p.page.locator('.ad4m output').textContent());
-ok('no name in it that the sign-in page refuses: it takes none with a space', asked.every((a) => a.capabilities.every((c) => [c.with.domain, ...c.with.pointers, ...c.can].every((t) => /^[\w.:/*-]{1,200}$/.test(t)))), asked.at(-1).capabilities);
+ok('no name in it that the sign-in page refuses: with a space it takes only that of the AI', asked.every((a) => a.capabilities.every((c) => [c.with.domain, ...c.with.pointers, ...c.can].every((t) => t === 'artificial intelligence' || /^[\w.:/*-]{1,200}$/.test(t)))), asked.at(-1).capabilities);
 ok('it asked for writing, and for what sharing a space needs', /perspective:READ\+SUBSCRIBE\+CREATE\+UPDATE\+DELETE neighbourhood:READ\+CREATE\+UPDATE language:READ\+CREATE runtime\.known_link_languages:READ/.test(cans(asked.at(-1))), cans(asked.at(-1)));
 ok('the page signed for is this one', asked.at(-1).origin === base && asked.at(-1).app.appId === 'coasys-browser');
 await p.settle();

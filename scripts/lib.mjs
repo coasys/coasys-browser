@@ -35,12 +35,18 @@ export function counter() {
 /** What is mine, opened: over my face on the line of the home, or over the corner of a place. */
 export async function toMe(page) {
   await page.waitForFunction(() => ['line', 'corner'].includes(document.documentElement.dataset.my));
-  await page.locator((await page.evaluate(() => document.documentElement.dataset.my)) === 'line' ? '[data-my=me]' : '.my-corner').click();
+  // On the way from one level to another I am on my way too: then it is pressed again where I stand now.
+  for (let n = 0; ; n++) {
+    const at = await page.evaluate(() => document.documentElement.dataset.my);
+    try { return await page.locator(at === 'line' ? '[data-my=me]' : '.my-corner').click({ timeout: 3000 }); } catch (e) { if (n > 4) throw e; }
+  }
 }
 /** The settings, or one of the ways beside them: `my profile`, `my host`, `connection`. */
 export async function toSettings(page, way = 'all settings') {
   await toMe(page);
-  await page.locator(`dialog.mine [data-way="${way}"]`).click();
+  // From the corner of a place my side came up first.
+  if (await page.evaluate(() => Boolean(document.documentElement.dataset.my.match(/half|full/)))) await page.locator('[data-my=me]').click();
+  await page.locator(`:is(dialog.mine, dialog.me-page)[open] [data-way="${way}"]`).click();
 }
 /** Choose a thing in the list of the node's page. Some stand on a page of their own: then the way is over its row, or back. */
 export async function choose(page, name) {

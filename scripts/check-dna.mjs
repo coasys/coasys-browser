@@ -11,7 +11,9 @@ const browser = await launch();
 const wide = { viewport: { width: 1440, height: 900 } };
 const text = (page, q) => page.evaluate((s) => [...document.querySelectorAll(s)].map((e) => e.innerText).join('\n'), q);
 /** Press a word on the page of a place. */
-const word = async (w, what) => { await w.page.locator(`.flipside [data-word="${what}"]`).last().click(); await w.settle(300); };
+/** What a perspective says of itself is folded away on the first view. */
+const about = async (w) => { const it = w.page.locator('.flipside .dna-about:not([open]) > summary'); if (await it.count()) await it.click(); };
+const word = async (w, what) => { await about(w); await w.page.locator(`.flipside [data-word="${what}"]`).last().click(); await w.settle(300); };
 const yes = async (w) => { await w.page.locator('dialog.trust button[name=do]').click(); await w.page.waitForTimeout(500); };
 const at = (w) => w.page.evaluate(() => { const { world, plane } = window.browser; return { mode: world.modeOf(plane.current), view: world.viewOf(plane.current) ?? '', wrong: world.wrong(plane.current) }; });
 const install = (w, source, body, more = {}) => w.page.evaluate(([s, b, m]) => window.browser.install(s, b, m, true), [source, body, more]);
@@ -21,6 +23,7 @@ const install = (w, source, body, more = {}) => w.page.evaluate(([s, b, m]) => w
   const w = await person(await browser.newContext(wide), { shots, name: 'hand-', shut: true });
   const { page } = w;
   await w.go('notes|', 'notes|/?');
+  await about(w);
   ok('the page of a place offers to add a kind, to who may', /add a kind of thing/.test(await text(page, '.flipside')));
   await word(w, '!kind');
   await page.fill('dialog.kind [name=kind]', 'plant');

@@ -23,7 +23,7 @@ const bare = `NEIGHBOURHOOD fallow\n  NAME "Fallow"\n  DNA\n${MAY}`;
 
 /** Every piece of words in `box` as big as it is on the screen: what is under its size. Small print is what says so by its place. */
 const tooSmall = (page, box) => page.evaluate((q) => {
-  const SMALL = 'small, .dna-kicker, .dna-col h2, .dna-note, .dna-legend, .dna-count, .dna-kind, .dna-group i, .dna-chips, .dna-back, dialog.kind label, dialog.kind .word';
+  const SMALL = 'small, .rv-faint, .bx text, .md-count, .md-more, .md-away, .md-words, .dna-note, .dna-kind, .dna-said h2 i, .dna-chips, .askline, dialog.kind label, dialog.kind .word';
   const out = [];
   let seen = 0;
   for (const root of document.querySelectorAll(q)) {
@@ -33,7 +33,7 @@ const tooSmall = (page, box) => page.evaluate((q) => {
       const r = e.getBoundingClientRect();
       // What is drawn smaller or bigger than it was laid out counts as it is drawn.
       // (`offsetWidth` is in whole pixels: less than that apart is the same size.)
-      const by = e.offsetWidth && Math.abs(r.width - e.offsetWidth) > 1 ? r.width / e.offsetWidth : 1;
+      const by = e.ownerSVGElement ? e.ownerSVGElement.getBoundingClientRect().width / e.ownerSVGElement.viewBox.baseVal.width : e.offsetWidth && Math.abs(r.width - e.offsetWidth) > 1 ? r.width / e.offsetWidth : 1;
       // One of We's texts draws its words inside itself, at its own size.
       const drawn = e.shadowRoot?.querySelector('slot') ?? e;
       const style = getComputedStyle(drawn);
@@ -56,8 +56,8 @@ const fits = async (p, what) => {
   const s = await p.page.evaluate((q) => {
     const box = document.querySelector(q);
     const all = [box, ...box.querySelectorAll('.dna, .dna-side')];
-    const out = [...box.querySelectorAll('.dna button, .dna p, .dna h1, .dna h3')].filter((e) => e.checkVisibility()).filter((e) => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1; }).map((e) => e.textContent.slice(0, 30));
-    const cut = [...box.querySelectorAll('.dna-card b')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent);
+    const out = [...box.querySelectorAll('.dna button, .dna p, .dna h1, .dna h2, .dna h3')].filter((e) => e.checkVisibility()).filter((e) => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1; }).map((e) => e.textContent.slice(0, 30));
+    const cut = [...box.querySelectorAll('.dna-module b')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent);
     const high = box.scrollHeight > box.clientHeight + 1;
     return { out, cut, wide: all.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className), stuck: high && !/auto|scroll/.test(getComputedStyle(box).overflowY) };
   }, PAGE);
@@ -69,7 +69,7 @@ async function size(name, how) {
   const p = await person(context, { shots, name: `${name}-`, shut: true, one: true });
   const { page } = p;
   await page.evaluate(([a, b]) => { window.browser.world.hold('orchard', a); window.browser.world.hold('fallow', b); }, [space, bare]);
-  const loaded = () => poll(async () => (await page.locator(`${PAGE} .dna`).count()) > 0 && (await page.locator(`${PAGE} .dna-card, ${PAGE} .dna-offer`).count()) > 2);
+  const loaded = () => poll(async () => (await page.locator(`${PAGE} .dna`).count()) > 0 && (await page.locator(`${PAGE} .dna-module, ${PAGE} .dna-offer`).count()) > 0);
   // On a phone the bar has no room for it: it is one press further, in "About this place".
   const press = async () => {
     if (how.isMobile) await page.locator('.bar [data-about]').click(), await page.locator('button.dna', { hasText: 'What can be here' }).click();
@@ -98,6 +98,12 @@ async function size(name, how) {
   await reads(p, `${name}, the page of a kind`);
   await fits(p, `${name}, the page of a kind`);
   await p.shot('kind');
+  for (const [word, what] of [['@own', 'an opened module'], ['@+', 'what one can add']]) {
+    await p.go('orchard|', `orchard|/?${word}`);
+    await reads(p, `${name}, ${what}`);
+    await fits(p, `${name}, ${what}`);
+    await p.shot(what.replace(/\W+/g, '-'));
+  }
   await page.evaluate(() => window.browser.world.onDeed('orchard', 'edit Tree'));
   await page.waitForSelector('dialog.kind');
   await reads(p, `${name}, the form of a kind`, 'dialog.kind');

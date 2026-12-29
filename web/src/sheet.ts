@@ -380,7 +380,7 @@ export class Sheet {
       ] }),
       ...this.sound(),
       this.ways(),
-      ...(this.host.leave ? [this.card({ name: 'leave', children: [this.srow('Log out', { icon: 'sign-out', divided: false, sub: 'Signs you out in this browser. Your key stays on your device.', end: [this.sureBtn('Log out', () => this.host.leave!(), { tone: 'danger', confirm: 'Log out of this session? Your key stays on your device.' })] })] })] : []),
+      ...(this.host.leave ? [this.card({ name: 'leave', children: [this.srow('Log out', { icon: 'sign-out', divided: false, sub: 'Signs you out in this browser. Your perspectives stay on your host.', end: [this.sureBtn('Log out', () => this.host.leave!(), { tone: 'danger', confirm: 'Log out of this session? Your perspectives stay on your host. What this browser keeps of them is removed, and you leave a call you are in.' })] })] })] : []),
     ];
   }
   private anew(): void {

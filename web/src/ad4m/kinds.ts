@@ -7,6 +7,7 @@
  * The two shapes come into a space with the first thing that needs them.
  */
 import { grown, MOST, type ShapeChange, type Version } from '../dna';
+import type { Beside } from '../dna-edit';
 import { TITLES } from '../names';
 import type { Shape } from '../shapes';
 import type { Put, Spot } from '../spots';
@@ -130,7 +131,7 @@ export function shapeJson(c: ShapeChange, space: string, had?: Json): Json {
 export const shapeNow = (c: ShapeChange, space: string): Shape => grown(c, classOf(c, space), (f) => `${classOf(c, space)}.${f}`);
 
 /** The note at a shape: ours beside whatever We says there. */
-export interface Note { icon?: string; label?: string; colour?: number; /** Of what a model finds, a kind with a low number is shown before the others. With 0 it is not looked for, till somebody switches it on. */ first?: number; /** What people read where the shape has other words for a model: by field, and for the kind itself under no name. */ say?: Record<string, string> }
+export interface Note { /** The order of its properties. At a property: what stands beside it (`dna-edit.ts`). */ order?: string[]; beside?: Beside; icon?: string; label?: string; colour?: number; /** Of what a model finds, a kind with a low number is shown before the others. With 0 it is not looked for, till somebody switches it on. */ first?: number; /** What people read where the shape has other words for a model: by field, and for the kind itself under no name. */ say?: Record<string, string> }
 export function noteOf(target: string): Record<string, unknown> {
   try {
     const it = JSON.parse(decodeURIComponent(target.replace(/^literal:(\/\/)?json:/, ''))) as unknown;
@@ -143,7 +144,9 @@ export function noteOf(target: string): Record<string, unknown> {
 }
 export const noteTarget = (note: object): string => `literal:json:${encodeURIComponent(JSON.stringify(note))}`;
 export function readNote(target: string): Note {
-  const { icon, label, colour, first, say } = noteOf(target);
+  const { icon, label, colour, first, say, order, beside } = noteOf(target);
   const words = say && typeof say === 'object' ? Object.fromEntries(Object.entries(say).filter((e): e is [string, string] => typeof e[1] === 'string').map(([k, t]) => [k, t.slice(0, 2000)])) : undefined;
-  return { ...(typeof icon === 'string' && /^[a-z0-9-]{1,40}$/.test(icon) ? { icon } : {}), ...(typeof label === 'string' && label ? { label: label.slice(0, 60) } : {}), ...(typeof colour === 'number' && colour >= 0 && colour <= 360 ? { colour } : {}), ...(typeof first === 'number' ? { first } : {}), ...(words ? { say: words } : {}) };
+  return { ...(typeof icon === 'string' && /^[a-z0-9-]{1,40}$/.test(icon) ? { icon } : {}), ...(typeof label === 'string' && label ? { label: label.slice(0, 60) } : {}), ...(typeof colour === 'number' && colour >= 0 && colour <= 360 ? { colour } : {}), ...(typeof first === 'number' ? { first } : {}), ...(words ? { say: words } : {}), ...(Array.isArray(order) ? { order: order.map(String).slice(0, 100) } : {}), ...(beside && typeof beside === 'object' ? { beside: besideIn(beside as Record<string, unknown>) } : {}) };
 }
+/** Somebody else wrote it: only what has its form counts. */
+const besideIn = (b: Record<string, unknown>): Beside => ({ ...(typeof b.label === 'string' && b.label ? { label: b.label.slice(0, 60) } : {}), ...(b.hide === true ? { hide: true } : {}), ...(typeof b.is === 'string' ? { is: b.is.slice(0, 20) } : {}), ...(b.hues && typeof b.hues === 'object' ? { hues: Object.fromEntries(Object.entries(b.hues).filter((e): e is [string, number] => typeof e[1] === 'number' && e[1] >= 0 && e[1] <= 360)) } : {}) });

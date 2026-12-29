@@ -1,5 +1,6 @@
 BUNDLE library
   NAME "Library"
+  SAYS "Books worth sharing"
   WHAT_FOR "Books and texts we know, and the lines worth keeping"
   ICON book-open
   COLOUR 245

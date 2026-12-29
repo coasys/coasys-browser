@@ -38,7 +38,7 @@ await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 85, everyNthFr
 await page.waitForTimeout(900);
 await press('.bar [data-dna]');
 await page.waitForTimeout(1900);
-await press('.flipside [data-card="kind:Task"]');
+await press('.flipside .dna-module[data-kinds~=Task]');
 await page.waitForTimeout(1500);
 await press('.bar [data-dna]');
 await page.waitForTimeout(1500);

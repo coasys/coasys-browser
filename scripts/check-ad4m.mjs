@@ -219,7 +219,8 @@ await river.mutate([{ op: 'delete', class: 'Observation', id: 'river://observati
 
 await go();
 await toSettings(page, 'connection');
-await page.getByText('Disconnect', { exact: true }).click();
+await page.locator('.ad4m button[name=leave]').click();
+await page.locator('dialog.logout button[name=go]').click();
 ok('disconnecting leaves the test data', await until(() => window.browser.world.links('home').length === 1 && window.browser.plane.current === 'home'));
 
 // ---- an address and a token in the address bar (the way in with Connect has its own check, check-door.mjs) ----

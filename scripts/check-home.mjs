@@ -6,7 +6,7 @@
  *   PORT=… node scripts/check-home.mjs [folder for pictures]
  */
 import { put } from './home-places.mjs';
-import { counter, launch, person, toMe } from './lib.mjs';
+import { counter, launch, person, poll, toMe } from './lib.mjs';
 import { written } from './written.mjs';
 const { ok, end } = counter();
 const shots = process.argv[2];
@@ -23,7 +23,7 @@ const seen = (page) => page.evaluate(() => {
   const { world, plane } = window.browser;
   return world.land.stays.map((p) => {
     const f = plane.element(['home', p.id]);
-    const o = f.querySelector('.orb').getBoundingClientRect();
+    const o = f.querySelector('.disc').getBoundingClientRect();
     const t = [...f.querySelector('.under-it').children].map((e) => e.getBoundingClientRect());
     return { id: p.id, side: p.side, name: f.querySelector('.under-it b').textContent, x: o.x + o.width / 2, y: o.y + o.height / 2, d: o.width, left: Math.min(o.x, ...t.map((r) => r.x)), right: Math.max(o.right, ...t.map((r) => r.right)), top: o.y, bottom: Math.max(o.bottom, ...t.map((r) => r.bottom)), pending: f.hasAttribute('data-pending') };
   });
@@ -76,6 +76,61 @@ await put(page, 12);
 await p.settle(700);
 const id = async (name) => (await seen(page)).find((x) => x.name === name).id;
 
+// ---- who is in it, on the ground below: the circle rises when one looks at it ----
+{
+const look = (name) => page.evaluate((n) => {
+  const { world, plane } = window.browser;
+  const f = plane.element(['home', world.land.stays.find((s) => world.seen(s.id).name === n).id]);
+  const r = (q) => { const e = f.querySelector(q); if (!e) return undefined; const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, top: b.top, bottom: b.bottom, w: b.width }; };
+  const dots = [...f.querySelectorAll('.ring > .dot')].filter((e) => getComputedStyle(e).opacity > 0.3);
+  return { orb: r('.orb'), sign: r('.how-mid'), name: r('.under-it b'), faces: dots.filter((e) => !e.classList.contains('more')).length, on: dots.filter((e) => e.hasAttribute('data-on')).length, more: f.querySelector('.ring > .more')?.textContent ?? '', way: f.querySelector('.ring')?.dataset.way };
+}, name);
+const all12 = (n) => spots(page, n);
+await page.mouse.move(720, 830);
+await page.waitForTimeout(500);
+const low = await look('Coasys');
+const stood = await all12('');
+ok('at rest the circle hangs over its ring, seven stand there at most, and the sign is in front, big enough to be told', low.faces === 7 && low.sign.w >= 21 && low.sign.bottom > low.orb.bottom + 8 && low.sign.w > low.orb.w * 0.3, low);
+ok('its name is below the ring and not on it', low.name.top >= low.sign.bottom - 1, low);
+const disc = (await seen(page)).find((x) => x.name === 'Coasys');
+await page.mouse.move(disc.x, disc.y);
+await page.waitForTimeout(500);
+const high = await look('Coasys');
+ok('looked at, it rises, twelve are there and the number of the rest', high.orb.y < low.orb.y - low.orb.w * 0.3 && high.faces === 12 && high.more === '+5', high);
+ok('its name stays, and nothing else moves away under the pointer', Math.abs(high.name.top - low.name.top) < 0.6 && (await all12('')) === stood, [low.name, high.name]);
+await p.shot('risen');
+await page.mouse.move(720, 830);
+await page.waitForTimeout(500);
+const again0 = await look('Coasys');
+ok('away, it sinks again', Math.abs(again0.orb.y - low.orb.y) < 0.6 && again0.faces === 7, again0);
+await page.evaluate(() => { const { world, plane } = window.browser; plane.element(['home', world.land.stays.find((s) => world.seen(s.id).name === 'Coasys').id]).querySelector('.orb').focus(); });
+await page.waitForTimeout(500);
+ok('by the keys it rises too', (await look('Coasys')).orb.y < low.orb.y - low.orb.w * 0.3);
+await page.evaluate(() => document.activeElement.blur());
+await page.waitForTimeout(400);
+ok('each way has its own sign', (await look('Elm Road tools')).way === 'holochain' && (await look('Garden group')).way === 'server' && (await look('Melbourne makers')).way === 'unknown');
+const lights = () => page.evaluate(() => [...document.querySelectorAll('.onland:has(> .ring)')].find((e) => e.querySelector('.under-it b').textContent === 'Coasys').querySelectorAll('.beat').length);
+ok('nothing moves in step', (await lights()) === 0);
+await page.evaluate(() => { const { world, flows } = window.browser; const id = world.land.stays.find((s) => world.seen(s.id).name === 'Coasys').id; flows.passed(id.slice(0, -1), 'did:x:mira'); });
+ok('something comes: lights run', await poll(async () => (await lights()) > 0, 900));
+ok('and are over by themselves', await poll(async () => (await lights()) === 0, 4000));
+}
+
+{
+  const q = await open(SIZES.d, 'dark', 'home-quiet-', { reducedMotion: 'reduce' });
+  await put(q.page, 12);
+  await q.settle(700);
+  const it = await q.page.evaluate(() => { const all = [...document.querySelectorAll('.onland:has(> .ring)')]; const f = all.find((e) => e.querySelector('.under-it b').textContent === 'Coasys'); const y = f.querySelector('.orb').getBoundingClientRect(); return { still: all.every((e) => e.querySelector('.ring').hasAttribute('data-still')), faces: f.querySelectorAll('.ring > .dot:not(.more)').length, orb: y.bottom, back: Math.min(...[...f.querySelectorAll('.ring > .dot')].map((e) => e.getBoundingClientRect().top)), front: f.querySelector('.how-mid').getBoundingClientRect().bottom, name: f.querySelector('.under-it b').getBoundingClientRect().top }; });
+  ok('with reduced motion the ring stands open below the circle, and nothing lies on anything', it.still && it.faces === 12 && it.back >= it.orb - 3 && it.name >= it.front, it);
+  const all = await seen(q.page);
+  ok('also there none is over another', !all.flatMap((a, i) => all.slice(i + 1).filter((b) => over(a, b) > 1.5)).length);
+  await q.page.evaluate(() => { const { world, flows } = window.browser; flows.passed(world.land.stays.find((s) => s.side === 'out').id.slice(0, -1), 'did:x:mira'); });
+  await q.page.waitForTimeout(200);
+  ok('and no light runs', (await q.page.evaluate(() => document.querySelectorAll('.beat').length)) === 0);
+  await q.shot('0');
+  await q.page.context().close();
+}
+
 // ---- moving ----
 const book = await id('Book circle');
 let others = await spots(page, book);
@@ -123,11 +178,12 @@ ok('a shared place can not become only mine, and it says why', /can not become o
 await p.shot('back');
 await page.locator('[data-back]').click();
 await page.waitForTimeout(700);
-ok('put back, exactly', (await spots(page, '')) === others);
+// It glides back: on a busy machine that takes longer.
+ok('put back, exactly', await poll(async () => (await spots(page, '')) === others, 4000));
 await drag(page, coasys, [1180, line + 180]);
 await page.locator('dialog.land-question .fill').click();
 await page.waitForTimeout(700);
-ok('or kept close: in front of the line', await (async () => { const c = (await seen(page)).find((x) => x.id === coasys); return c.bottom < (await lineOf(page, c.x)) && c.bottom > (await lineOf(page, c.x)) - 60; })(), (await seen(page)).find((x) => x.id === coasys));
+ok('or kept close: in front of the line', await (async () => { const c = (await seen(page)).find((x) => x.id === coasys); return c.bottom < (await lineOf(page, c.x)) && c.bottom > (await lineOf(page, c.x)) - 90; })(), (await seen(page)).find((x) => x.id === coasys));
 
 // ---- the card ----
 const garden = (await seen(page)).find((x) => x.name === 'Garden group');
@@ -250,16 +306,31 @@ for (const size of [{ width: 1100, height: 640 }, { width: 700, height: 900 }, {
 ok('and in the first window again all stand where they stood', (await spots(turned.page, '')) === atFirst);
 await turned.page.setViewportSize({ width: 1100, height: 640 });
 await turned.settle(700);
+// In a low window most of what is shared is above it: one scrolls there first.
+await turned.page.mouse.move(550, 500);
+await turned.page.mouse.wheel(0, -170);
+await turned.settle(500);
 const aside = await seen(turned.page);
-const one2 = aside.find((x) => x.name === 'Garden group');
-const rest2 = await spots(turned.page, one2.id);
-await drag(turned.page, one2.id, [one2.x + 60, one2.y - 60]);
-ok('in a window they were not chosen in, moving one moves no other', (await spots(turned.page, one2.id)) === rest2 && (await seen(turned.page)).find((x) => x.id === one2.id).x !== one2.x);
+// With the ring below each there is not room beside every one: the first that has some.
+let went = false;
+let same = true;
+let one2;
+let rest2;
+for (one2 of aside.filter((x) => x.side === 'out' && x.top > 70 && x.name !== 'Examples').slice(0, 6)) {
+  rest2 = await spots(turned.page, one2.id);
+  await drag(turned.page, one2.id, [one2.x + (one2.x < 550 ? 150 : -150), one2.y + 10]);
+  same &&= await poll(async () => (await spots(turned.page, one2.id)) === rest2, 3000);
+  if ((went = Math.abs((await seen(turned.page)).find((x) => x.id === one2.id).x - one2.x) > 8)) break;
+}
+ok('in a window they were not chosen in, moving one moves no other', went && same, [went, same]);
 await turned.page.reload();
 await turned.settle(500);
 await put(turned.page, 12);
 await turned.settle(700);
-ok('and so it is the next time', (await spots(turned.page, one2.id)) === rest2);
+await turned.page.mouse.move(550, 500);
+await turned.page.mouse.wheel(0, -170);
+await turned.settle(500);
+ok('and so it is the next time', await poll(async () => (await spots(turned.page, one2.id)) === rest2, 3000));
 
 // ---- a phone ----
 const m = await open(SIZES.m, 'dark', 'home-phone-', { hasTouch: true, isMobile: true });

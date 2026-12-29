@@ -542,6 +542,14 @@ dialog { color: var(--we-role-text); }
 .ad4m .ways button[name='other'] { background: none; border-color: transparent; color: var(--dim); text-align: center; padding: 8px 18px; }
 .ad4m .ways button:is([name='write'], [name='again']) { background: var(--we-role-accent); color: var(--we-role-on-accent); border-color: transparent; }
 .ad4m .ways span { font-size: 13px; font-weight: 500; }
+.ad4m .another { display: grid; gap: 10px; }
+.ad4m .another[hidden] { display: none; }
+.ad4m .another button { background: var(--we-role-accent); color: var(--we-role-on-accent); border-color: transparent; }
+.ad4m .another a { color: inherit; }
+.logout h2 { margin: 0 0 8px; font-size: 20px; }
+.logout p { margin: 0 0 16px; line-height: 1.45; overflow-wrap: anywhere; }
+.logout .row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.logout button[name=go] { background: var(--we-role-accent); color: var(--we-role-on-accent); border-color: transparent; }
 .ad4m .end { display: flex; justify-content: flex-end; gap: 8px; }
 .ad4m[data-busy] form button:not([name='stop'], [name='shut'], [name='leave']) { pointer-events: none; opacity: 0.6; }
 

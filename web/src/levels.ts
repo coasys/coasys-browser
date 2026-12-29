@@ -23,6 +23,7 @@ import { type Member, type Taker, takerOf, type WhoField, whoField, writtenFor }
 import { agreed, choiceOf, cssOf, FLOWS, type Mark, marksOf, ringOf, sumUp } from './stand';
 import { carryPlace, gliding, lineFade, movePlace, placeTree, stepPlace } from './treeplace';
 import { tiedTo } from './shapes';
+import type { Over } from './how/signs';
 import { boxOf, fit, type Fitted, free as freeSpot, type Side as LandSide, settle, type Shore, shoreOf, sideOf as landSide, type Spot as LandSpot, spotAt, type Stay, step as stepSpot } from './land';
 import type { Back, Label, Link } from './plane';
 import type { Place } from './side';
@@ -117,7 +118,9 @@ interface Kept { step: number; at: Record<string, Spot>; pins: Record<string, st
 /** For so many sizes of the window. */
 const SIZES_KEPT = 4;
 /** A place as it is known from outside. */
-export interface Seen { id: string; name: string; hue: number; side: LandSide; kind: 'private' | 'shared' | 'read' | 'examples' | 'unknown'; whatFor: string; people: number; faces: { name: string; hue: number; picture?: string }[]; /** Who is in a call there now. */ call: { name: string; hue: number; picture?: string }[]; picture?: string; /** How it stands with the others, when that is not well. */ state: string; order: boolean; address: string; note: string }
+export interface Seen { id: string; name: string; hue: number; side: LandSide; kind: 'private' | 'shared' | 'read' | 'examples' | 'unknown'; whatFor: string; people: number; faces: { did: string; name: string; hue: number; picture?: string; /** Here now. */ on?: boolean }[]; /** I, as one of them. */ me: string; /** Over what it is shared, when that is known. */ over?: Over; /** Who is in a call there now. */ call: { name: string; hue: number; picture?: string }[]; picture?: string; /** How it stands with the others, when that is not well. */ state: string; order: boolean; address: string; note: string }
+/** Over what a place says it is shared. */
+export const overIn = (t: Tree): Over | undefined => { const it = part(t, 'WAY'); return it && { way: String(it[1]) as Over['way'], name: textOf(it, 'NAME') ?? '', host: textOf(it, 'HOST') ?? '' }; };
 /** A space with so few things shows them without groups, and goes on doing so up to the second number. */
 const FEW = { first: 8, stay: 24 };
 /** So many new things at once are told in one line. */
@@ -597,7 +600,7 @@ export class Levels {
   private whoField = (d: Description | undefined): WhoField | undefined => whoField(d, this.takers.person, this.takers.said);
   /** What a person reads for a field, by the address of its kind, where its name is no word for them. Set by who knows the sets. */
   wordFor?: (cls: string, field: string) => string | undefined;
-  private called = (d: Description | undefined, field: string): string => (d?.cls ? this.wordFor?.(d.cls, field) : undefined) ?? d?.fields.find((f) => f.name === field)?.label ?? words(field).toLowerCase();
+  private called = (d: Description | undefined, field: string): string => d?.fields.find((f) => f.name === field && f.named)?.label ?? (d?.cls ? this.wordFor?.(d.cls, field) : undefined) ?? d?.fields.find((f) => f.name === field)?.label ?? words(field).toLowerCase();
   /** What a field of a thing is for, and what a value of it is called: for who says in words what was changed. */
   fieldOf(source: string, address: string, name: string): { label: string; is?: 'name' | 'who' | 'choice'; word(value: string): string } {
     const d = this.about(source, address);
@@ -2097,11 +2100,11 @@ export class Levels {
     const label = this.label(id);
     const entered = t && !this.asleep(split(id).source);
     const members = t?.[3].filter((m) => m[0] === 'MEMBER') ?? [];
-    const name = (m: Tree) => ({ name: textOf(m, 'NAME') ?? '', hue: hueOf(String(m[1])), picture: textOf(m, 'PICTURE') });
+    const name = (m: Tree) => ({ did: String(m[1]), name: textOf(m, 'NAME') ?? '', hue: hueOf(String(m[1])), picture: textOf(m, 'PICTURE'), ...(part(m, 'ONLINE') ? { on: true } : {}) });
     const call = t && part(t, 'CALL')?.[3].map(name);
     return {
       id, name: label.name, hue: label.hue, side: this.sideOf(id), kind: id === EXAMPLES ? 'examples' : !t ? 'unknown' : t[0] === 'PERSPECTIVE' && !this.isBecoming(id) ? 'private' : entered && this.readOnly(id) ? 'read' : 'shared',
-      whatFor: id === EXAMPLES ? 'Places to look at. Nothing here is real.' : ((t && textOf(t, 'WHAT_FOR')) ?? ''), people: members.length, faces: members.map(name), call: call ?? [], picture: t && textOf(t, 'PICTURE'), state: this.stateOf(id),
+      whatFor: id === EXAMPLES ? 'Places to look at. Nothing here is real.' : ((t && textOf(t, 'WHAT_FOR')) ?? ''), people: members.length, faces: members.map(name), me: (t && textOf(t, 'ME')) ?? '', over: t ? overIn(t) : undefined, call: call ?? [], picture: t && textOf(t, 'PICTURE'), state: this.stateOf(id),
       order: Boolean(t && textOf(t, 'SYNC') === 'in-order'), address: t?.[0] === 'NEIGHBOURHOOD' ? (textOf(t, 'ADDRESS') ?? '') : '', note: this.sent.get(`${id}/!share`)?.refused ?? '',
     };
   }

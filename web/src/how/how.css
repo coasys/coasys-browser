@@ -1,0 +1,60 @@
+/* The sign in the top bar, and the page “How it is shared” (`page.ts`). */
+[data-how-mark] { position: relative; display: inline-block; width: 21px; height: 21px; }
+[data-how-mark]::before { content: ''; position: absolute; inset: 0; background: var(--we-role-text-muted, var(--dim)); -webkit-mask: var(--how-unknown) center / contain no-repeat; mask: var(--how-unknown) center / contain no-repeat; }
+[data-how-mark][data-way='server']::before { -webkit-mask-image: var(--how-server); mask-image: var(--how-server); }
+[data-how-mark][data-way='holochain']::before { -webkit-mask-image: var(--how-holochain); mask-image: var(--how-holochain); }
+[data-how-mark][data-mood='busy']::before { background: var(--we-role-accent-text); }
+/* It does not answer: another colour, and a stroke through it, so that it is not told by the colour alone. */
+[data-how-mark][data-mood='off']::before { background: var(--we-role-warning-text, var(--we-role-sun)); }
+[data-how-mark][data-mood='off']::after { content: ''; position: absolute; left: -1px; right: -1px; top: 50%; height: 2px; border-radius: 1px; background: var(--we-role-warning-text, var(--we-role-sun)); box-shadow: 0 0 0 1.5px var(--surface); rotate: -45deg; }
+[data-how-mark][data-mood='busy']::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 1.5px solid transparent; border-top-color: var(--we-role-accent-text); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-how-mark][data-mood='busy']::after { animation: how-turn 2.4s linear infinite; }
+  [data-how-mark][data-mood='busy']::before { animation: how-soft 2.4s ease-in-out infinite; }
+}
+@keyframes how-turn { to { rotate: 360deg; } }
+@keyframes how-soft { 50% { opacity: 0.55; } }
+[data-how-said] { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--we-role-text-muted, var(--dim)); }
+
+.how { width: min(760px, 100%); margin: 0 auto; padding: 12px 24px 72px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.how header { display: flex; align-items: center; gap: 18px; padding: 6px 0 8px; }
+.how-big { flex: none; display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--we-role-accent-text); }
+.how-big svg { width: 42px; height: 42px; stroke-width: 1.1; }
+.how[data-mood='off'] .how-big { color: var(--we-role-warning-text, var(--we-role-sun)); }
+.how h1 { margin: 0; font-size: 27px; line-height: 1.15; letter-spacing: -0.01em; }
+.how h2 { margin: 0 0 6px; font-size: 16.5px; font-weight: 650; }
+.how h3 { margin: 18px 0 6px; font-size: 14.5px; }
+.how :is(p, ul, dl) { margin: 0; font-size: 14px; line-height: 1.5; color: var(--dim); overflow-wrap: anywhere; }
+.how-page .how-where { font-size: 15px; }
+.how section, .how-dev { min-width: 0; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
+.how .how-say { font-size: 17px; font-weight: 600; color: var(--we-role-text); }
+.how[data-mood='off'] .how-say { color: var(--we-role-warning-text, var(--we-role-sun)); }
+.how ul { padding-left: 18px; }
+.how li { margin: 3px 0; }
+.how .how-more { list-style: none; padding: 0; }
+.how .how-people { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px 16px; margin-top: 8px; }
+.how-people li { display: flex; align-items: center; gap: 9px; min-width: 0; margin: 0; }
+.how-people li > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.how-people em { margin-left: auto; font-style: normal; font-size: 12.5px; }
+.how-people li[data-on] { color: var(--we-role-text); }
+.how-people li:not([data-on]) .dot { filter: saturate(0.35); }
+.how-facts { display: grid; grid-template-columns: minmax(110px, max-content) minmax(0, 1fr); gap: 5px 18px; }
+.how-facts dd { margin: 0; color: var(--we-role-text); }
+.how summary { cursor: pointer; font-size: 15px; font-weight: 600; min-height: 28px; }
+.how-dev > summary { font-size: 16.5px; font-weight: 650; }
+.how .how-warn { padding: 9px 12px; border-left: 3px solid var(--we-role-sun); font-size: 13px; }
+.how-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+.how-tools :is(input, select, button), .how-net > button { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px; background: var(--page); color: var(--we-role-text); font: inherit; font-size: 14px; }
+.how-tools input { flex: 1 1 140px; min-width: 0; }
+.how-tools button, .how-net > button { font-weight: 600; cursor: pointer; }
+.how-told { font-size: 13px; color: var(--dim); }
+.how-log { max-height: 340px; margin: 0; padding: 10px 12px; overflow: auto; overscroll-behavior: contain; border-radius: 12px; border: 1px solid var(--line); background: var(--page); font: 12px/1.5 var(--mono, ui-monospace, monospace); color: var(--we-role-text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.how-log i { font-style: normal; color: var(--dim); }
+.how-log b { display: inline-block; width: 6ch; margin-left: 1ch; font-weight: 600; color: var(--dim); }
+.how-log [data-level='error'] b { color: var(--we-role-danger-text, var(--we-role-danger)); }
+.how-log [data-level='warn'] b { color: var(--we-role-warning-text, var(--we-role-sun)); }
+.how-net { display: grid; gap: 8px; }
+.how-net:empty { display: none; }
+.how-net > button { justify-self: start; }
+.how-page :is(summary, select, .how-log):focus-visible { outline: 2px solid var(--mint, var(--we-role-accent)); outline-offset: 2px; }
+@media (max-width: 699px) { .how { padding: 4px 14px 48px; } .how-big { width: 58px; height: 58px; } .how-big svg { width: 32px; height: 32px; } .how h1 { font-size: 22px; } .how-facts { grid-template-columns: minmax(0, 1fr); gap: 0; } .how-facts dd { margin-bottom: 7px; } }

@@ -10,13 +10,16 @@
  *       MAY ( VALUE create, VALUE edit, VALUE delete, VALUE place, VALUE dna )    without one of them it is not offered
  *       CARRIES self                                                   a call goes nowhere but here
  *       SHAPE ( NAME Task, LABEL "tasks", WHAT_FOR "…", PROPERTY ( NAME title, TYPE string, REQUIRED ), RELATION ( NAME who, SHAPE Person, MANY ) )
- *       FLOW ( NAME Delivery, FOR Task, STATE ( NAME open ), TRANSITION ( NAME start, FROM open, TO doing, NEEDS 2 ) )
+ *       FLOW ( NAME Delivery, FOR Task, GIVES Task, MANY out, SAYS "…", STATE ( NAME open ), TRANSITION ( NAME start, FROM open, TO doing, NEEDS 2 ) )
  *     GROUP ( OF Task, RECORD … )
  */
 import { arranged } from './arrange';
-import { bringCan, bringing, flowCan, flowChange, flowing, grown, keptIn, meansOf, nextVersion, NOT_YOURS, notABundle, ofBundle, shapeCan, shapeChange, shapeIn, shutFor, treeIn, type Version, versionTree, VIEWS, viewsCan } from './dna';
+import { bringCan, bringing, factsIn, flowCan, flowChange, flowing, grown, keptIn, meansOf, nextVersion, NOT_YOURS, notABundle, ofBundle, shapeCan, shapeChange, shapeIn, shutFor, treeIn, type Version, versionTree, VIEWS, viewsCan } from './dna';
+import { edited, type Edits, editsIn, type Made, whyNot } from './dna-edit';
 import { Log } from './log';
-import { titleOf } from './names';
+import { titleOf, TITLES } from './names';
+/** The field a thing is called by (`ad4m/kinds.ts` says the same of a space on AD4M). */
+const nameField = (texts: string[]): string | undefined => TITLES.filter((t) => t !== 'status').find((t) => texts.includes(t)) ?? texts[0];
 import { type Flow, groupOf, insideOf, kindOf, Offers, type PropertyShape, readInto, type Run, runTree, SELF, type Shape, valuesFor } from './shapes';
 import { latest, putOf, type Spot, SPOTS, spotsCan, spotTree } from './spots';
 import { type Change, node as n, type PageSource, part, textOf, type Tree } from './tree';
@@ -36,10 +39,14 @@ function shapeOf(t: Tree): Shape {
     const unit = textOf(p, 'UNIT');
     return { ...base, datatype: XSD[textOf(p, 'TYPE') ?? ''] ?? '#string', collection: many, writable: !part(p, 'FIXED'), restart: Boolean(part(p, 'RESTART')), secret: Boolean(part(p, 'SECRET')), section: textOf(p, 'SECTION'), in: part(p, 'ONE_OF')?.[3].map((v) => ({ value: String(v[1]), label: textOf(v, 'LABEL') })), ...(unit ? { unit } : {}) };
   });
+  const texts = properties.filter((p) => p.datatype === '#string' && !p.collection && !p.in).map((p) => p.name!);
+  const called = nameField(texts);
+  for (const p of properties) if (p.name === called) p.identity = true;
   return { name, cls: textOf(t, 'ADDRESS') ?? `#${name}`, label: textOf(t, 'LABEL'), hint: textOf(t, 'WHAT_FOR'), colour: part(t, 'COLOUR')?.[1] as number | undefined, icon: textOf(t, 'ICON'), connects: part(t, 'CONNECTS'), arrange: part(t, 'ARRANGE'), one: Boolean(part(t, 'ONE')), section: textOf(t, 'SECTION'), parents: all(t, 'IS').map((i) => String(i[1])), abstract: false, properties };
 }
 const flowOf = (t: Tree): Flow => ({
   name: textOf(t, 'NAME')!, of: all(t, 'FOR').map((f) => String(f[1])), hint: textOf(t, 'WHAT_FOR'),
+  ...factsIn(t),
   states: all(t, 'STATE').map((s) => ({ name: textOf(s, 'NAME')!, hint: textOf(s, 'WHAT_FOR') })),
   steps: all(t, 'TRANSITION').map((s) => ({ name: textOf(s, 'NAME')!, from: textOf(s, 'FROM')!, to: textOf(s, 'TO')!, needs: Number(part(s, 'NEEDS')?.[1] ?? 1), hint: textOf(s, 'WHAT_FOR') })),
 });
@@ -234,10 +241,27 @@ export class MemorySpace implements PageSource {
   }
   /** A kind that is new here, or one with more fields than before. */
   private shape(t?: Tree): Tree {
-    const change = t ? shapeChange(t, this.shapes) : 'A kind is a SHAPE';
+    const it = t && editsIn(t);
+    const name = t ? textOf(t, 'NAME') ?? '' : '';
+    if (it?.edits && it.only) return this.edit(name, it.edits);
+    const change = it ? shapeChange(it.rest, this.shapes) : 'A kind is a SHAPE';
     if (typeof change === 'string') return refusal('invalid', change);
+    const had = this.shapes.get(change.name);
     this.shapes.set(change.name, grown(change, `#${change.name}`, (f) => `#${change.name}.${f}`));
+    if (it?.edits) { const how = this.edit(name, it.edits); if (how[0] === 'REFUSAL') { if (had) this.shapes.set(name, had); else this.shapes.delete(name); } return how; }
     return this.remade(change.name, [change.name]);
+  }
+  /** Changes of the properties of a kind that is here. */
+  private edit(name: string, edits: Edits): Tree {
+    const shape = this.shapes.get(name);
+    if (!shape) return refusal('not-found', `There is no ${name} here`);
+    const things = [...this.records.values()].filter((r) => r.of === name);
+    const values = (t: Tree, field: string): unknown[] => t[3].flatMap((c): unknown[] => (c[0] === field ? (c[1] === null ? c[3].map((v) => v[1]) : [c[1]]) : c[0] === 'GROUP' && textOf(c, 'NAME') === field ? c[3].filter((r) => r[0] === 'REF').map((r) => r[1]) : [])).filter((v) => v !== null && v !== '');
+    const made: Made = { count: things.length, values: (field) => things.map((r) => values(r.tree, field)) };
+    const why = whyNot(edits, shape, made);
+    if (why) return refusal('conflict', why);
+    this.shapes.set(name, edited(edits, shape));
+    return this.remade(name, [name]);
   }
   private flow(t?: Tree): Tree {
     const change = t ? flowChange(t, this.flows, this.shapes) : 'How things move is a FLOW';

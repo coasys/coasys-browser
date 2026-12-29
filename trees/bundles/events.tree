@@ -1,5 +1,6 @@
 BUNDLE events
   NAME "Events"
+  SAYS "When and where we meet"
   WHAT_FOR "When and where we meet"
   ICON calendar-blank
   COLOUR 330

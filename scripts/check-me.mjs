@@ -20,13 +20,14 @@ const sample = {
   name: 'Ada',
   about: 'Gardens',
   picture: FACE,
-  id: 'did:scid:coasys:1:abc',
-  devices: [{ name: 'This host' }, { name: 'a device', detail: 'Signed this session in' }, { name: 'a device' }],
+  id: 'did:scid:coasys:1:QmbRug3RXVRbxDDLDLka3uk7TY42vAxqBWpkpT7776G3PQ',
+  devices: [{ name: 'This host', kind: 'host' }, { name: 'A device', detail: 'Signed this session in', kind: 'device' }, { name: 'Your bot', kind: 'bot' }],
   log: [
-    { title: 'You created your ID' },
-    { title: 'You added a device' },
-    { title: 'You added a sign-in' },
-    { title: 'You replaced your master key', detail: 'with your recovery phrase' },
+    { title: 'You created your ID', kind: 'start' },
+    { title: 'You added a device', kind: 'add', ended: true },
+    { title: 'You added a sign-in', kind: 'add', of: 'signIn' },
+    { title: 'You removed a device', kind: 'remove' },
+    { title: 'You replaced your master key', detail: 'with your recovery phrase', kind: 'words' },
   ],
 };
 
@@ -57,9 +58,12 @@ try {
 
   await page.evaluate((known) => window.browser.me.show(known), sample);
   const shown = await dialog();
-  const want = ['Ada', 'Gardens', 'Coasys ID', 'did:scid:coasys:1:abc', 'This host', 'a device', 'Signed this session in', 'You created your ID', 'You added a sign-in', 'with your recovery phrase', 'Adding a device is on your phone.', 'Removing a device is on your phone.', 'Replacing the master key is on your phone.', 'The recovery phrase is only on paper. Using it is on your phone.'];
+  const want = ['Ada', 'Gardens', 'Coasys ID', 'QmbR ug3R XVRb xDDL DLka 3uk7 TY42 vAxq BWpk pT77 76G3 PQ', 'This host', 'A device', 'Your bot', 'Signed this session in', 'You created your ID', 'You added a sign-in', 'with your recovery phrase', 'Adding a device is on your phone.', 'Removing a device is on your phone.', 'Replacing the master key is on your phone.', 'The recovery phrase is only on paper. Using it is on your phone.'];
   ok('what it was told is there, in the layer only', want.every((line) => shown.text.includes(line)) && shown.title === 'Ada', want.filter((line) => !shown.text.includes(line)));
   ok('a key, a token and the words node and executor are not', !/z6Mk|salt|proof|offer|grant-secret|store\.example|\b(node|executor)\b/i.test(`${shown.text}\n${shown.html}`) && !/\b(abandon|zoo|legal|wine)\b/.test(shown.text), shown.text.slice(0, 400));
+  const drawn = await page.evaluate(() => { const li = [...document.querySelectorAll('.me-rings li')]; const box = (e) => e.getBoundingClientRect(); const r = li.map((e) => box(e.querySelector('.ring, svg'))); return { titles: li.map((e) => e.querySelector('.sname').textContent), petals: document.querySelectorAll('.me-rings .petal').length, linked: r.slice(1).every((b, i) => Math.abs(box(li[i + 1]).top - box(li[i]).top - 58) < 1), beads: document.querySelectorAll('.me-rings .bead').length, order: [...document.querySelectorAll('.me-page main h2')].map((h) => h.textContent), lens: box(document.querySelector('.me-rings .ring')).width }; });
+  ok('the log is linked rings, the newest on top, with a petal where two meet, and twelve beads for the twelve words', drawn.titles[0] === 'You replaced your master key' && drawn.titles.at(-1) === 'You created your ID' && drawn.petals === drawn.titles.length - 1 && drawn.beads === 12 && drawn.linked && drawn.lens > 58, drawn);
+  ok('in the order of Coasys ID: the devices, what keeps it safe, the log', drawn.order.join() === 'Your devices,Keep it safe,Your key log', drawn.order);
   const ways = await page.locator('dialog.me-page [data-way] .sname').allInnerTexts();
   ok('behind it are two pages, one deep', ways.join() === 'Sign-in and recovery,Your profile, field by field', ways);
   await page.locator('dialog.me-page [data-way]').first().click();

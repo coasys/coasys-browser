@@ -620,6 +620,11 @@ export class Calls {
     send(at.place.source, at.id, 'edit', { [at.words.ended]: new Date().toISOString() });
   }
 
+  /** Whether I am in one. */
+  get joined(): boolean {
+    return Boolean(this.in);
+  }
+
   /** `on`: into another call right away, and not out of it. */
   async leave(on = false): Promise<void> {
     this.left++;

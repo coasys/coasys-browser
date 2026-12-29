@@ -1338,8 +1338,9 @@ export class MapView {
       }
       keep.add(id);
       e.style.width = e.style.height = `${size.toFixed(1)}px`;
-      e.style.fontSize = `${(size * 0.55).toFixed(1)}px`;
-      e.toggleAttribute('data-dot', size < 13);
+      // Where a letter would be too small to read there is none: the colour says who.
+      e.style.fontSize = `${Math.max(11.5, size * 0.55).toFixed(1)}px`;
+      e.toggleAttribute('data-dot', size < 17);
       e.style.transform = `translate(${(x - size / 2).toFixed(1)}px, ${(y - size / 2).toFixed(1)}px)`;
     }
     for (const [id, e] of this.taken) if (!keep.has(id)) e.remove(), this.taken.delete(id);

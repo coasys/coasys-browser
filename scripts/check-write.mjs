@@ -62,10 +62,9 @@ await a.page.keyboard.press('Enter');
 ok('what is needed is asked for in the circle, and nothing is sent', /needed/.test(await a.page.locator('.edit .note').textContent()) && a.writes() === 0, await a.page.locator('.edit').innerText());
 await a.page.keyboard.type('A shed for');
 await a.shot('04-writing-in-the-circle');
-await a.page.keyboard.press('Escape');
-ok('Esc closes it and stays on the level', (await a.at()) === `${W}|Topic` && (await a.page.locator('.edit').count()) === 0);
+// A press elsewhere takes the box away: what was typed waits for the next one.
 await a.tap(empty.id);
-ok('what was typed is still there', (await a.page.locator('.edit textarea').inputValue()) === 'A shed for');
+ok('what was typed is still there after a press elsewhere', (await a.page.locator('.edit textarea').inputValue()) === 'A shed for', await a.page.locator('.edit textarea').inputValue());
 await a.type('A shed for the bicycles');
 await a.page.keyboard.press('Escape');
 await a.page.waitForTimeout(400);

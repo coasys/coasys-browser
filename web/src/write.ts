@@ -1,6 +1,6 @@
 /**
  * Writing things with the keys. A box stands by what the new thing will hang on: Enter keeps it and opens the next beside it, Tab keeps
- * it and goes one deeper, Esc ends. What was just written may not be there yet when the next one is kept below it: then that one waits
+ * it and goes one deeper, Esc keeps what stands in the box and ends. What was just written may not be there yet when the next one is kept below it: then that one waits
  * for it. Which kind goes below which is said by the kinds themselves (`hang.ts`); nothing here knows one.
  */
 import type { Ask } from './hands';
@@ -145,7 +145,7 @@ export class Writer {
     };
     press('Enter', 'one more', 'Keep, one more', () => this.keep('beside'), 'go');
     press('Tab', 'below it', 'Below it', () => this.keep('below'));
-    press('Esc', 'done', 'Done', () => { if (this.host.phone() && this.field?.value.trim()) this.send(); this.end('esc'); });
+    press('Esc', 'done', 'Done', () => this.done());
     const said = el('span', 'note', note);
     said.setAttribute('role', 'status');
     this.el.replaceChildren(head, field, keys, said);
@@ -172,7 +172,7 @@ export class Writer {
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      return this.end('esc');
+      return this.done();
     }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -205,6 +205,12 @@ export class Writer {
       this.spec = { kind: spec.kind, up: spec.up };
     }
     this.draw();
+  }
+
+  /** Esc, and “done”: what stands in the box is kept. An empty box only ends. */
+  private done(): void {
+    if (this.field?.value.trim()) this.send();
+    this.end('esc');
   }
 
   private send(): Written {

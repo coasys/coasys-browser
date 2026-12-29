@@ -98,6 +98,28 @@ await press('0');
 await p.settle(400);
 ok('0 shows all of it again', near > 1.2 && (await page.evaluate(() => window.browser.plane.eye())) === undefined, near);
 
+// ---- Esc and “done” keep what stands in the box ----
+await p.go('hall|');
+await p.settle(500);
+for (const [words, how] of [['Sweep the yard', () => press('Escape')], ['Oil the hinges', () => page.locator('.writer [data-key=Esc]').click()]]) {
+  await page.mouse.dblclick(300, 200);
+  await p.settle(300);
+  await write(words);
+  await how();
+  await after();
+  ok(`${words === 'Sweep the yard' ? 'Esc' : 'the button “done”'} keeps the words in the box, and ends`, words in (await hang()) && (await boxes()) === 0, Object.keys(await hang()));
+  const had = Object.keys(await hang()).length;
+  await press('Escape');
+  await after();
+  ok('a second Esc keeps nothing, and stays here', (await p.at()) === 'hall|' && Object.keys(await hang()).length === had && (await boxes()) === 0, [await p.at(), had]);
+}
+const count = Object.keys(await hang()).length;
+await page.mouse.dblclick(300, 200);
+await p.settle(300);
+await press('Escape');
+await after();
+ok('with nothing in the box Esc only ends', (await p.at()) === 'hall|' && Object.keys(await hang()).length === count && (await boxes()) === 0, [count, await hang(), await p.at()]);
+
 // ---- taking back, where the place lets one delete ----
 ok('where nothing can be deleted there is no undo', (await page.locator('.tools [data-tool=undo]').count()) === 0);
 await page.evaluate(() => window.browser.world.hold('plot', `NEIGHBOURHOOD plot

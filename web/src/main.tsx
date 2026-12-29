@@ -1,3 +1,5 @@
+// First: after a log out, what starts with what is kept finds nothing.
+import './logout';
 import '@we/tokens/css';
 import '@we/tokens/css/fonts';
 import '@we/themes';
@@ -442,6 +444,7 @@ const called = new Calls(media, ears, () => {
   back: () => { const w = calls?.where; return !w || shown !== world || split(plane?.current ?? '').source === w.source ? undefined : () => void plane.go(world.wayTo(`${w.source}|`, ...w.path.map((a) => `${w.source}|${coded(a)}`))); },
 });
 calls = called;
+doorway.inCall = () => called.joined;
 /** To where the call was that the page was loaded out of, and into it. */
 async function backToCall(): Promise<void> {
   const was = called.lost;
@@ -786,7 +789,7 @@ sheets.who = () => {
 sheets.redraw = () => { plane.swap(); tell(); };
 sheets.anew = () => { layerOpen()?.close(); void doorway.anew(); };
 sheets.at = () => { const d = device(); return d && { name: d.name, says: SAYS[d.state] }; };
-sheets.kept = { list: () => remembered(localStorage), forget: () => { localStorage.clear(); sessionStorage.clear(); document.querySelector<HTMLButtonElement>('.ad4m button[name=leave]')?.click(); setTimeout(() => location.reload(), 600); } };
+sheets.kept = { list: () => remembered(localStorage), forget: () => { localStorage.clear(); sessionStorage.clear(); doorway.logOut(false, true); } };
 world.live = (id) => { const at = world.at(id); return Boolean(at && called.at(at)?.live); };
 world.unread = (id) => { const { source, address, field, make, word } = split(id); return !field && !make && word === undefined && (address ? unread.is(source, address) : plane.current === world.root && unread.places(source).size > 0); };
 world.unreadIn = unread.places;
@@ -1208,7 +1211,7 @@ const newHost = (): void => {
   if (now === layers.host || now === layers.app) inSheet(now === layers.host ? 'host' : 'app', now.page, now.body);
 };
 /** Me: my picture, my name, my Coasys ID, my devices and my key log. */
-const meLayer = mePage(() => (offline() ? [] : PAGES).filter((p) => p.place === 'me').map((p) => ({ text: p.label, sub: p.sum, icon: p.icon, run: () => toPlace(p.key) })), { save: saveMe, again: (what) => { sessionStorage.setItem(AGAIN, what); meLayer.close(); void doorway.anew().then((yes) => yes || sessionStorage.removeItem(AGAIN)); }, turn: (page, body) => (page ? inSheet('me', page, body) : noSheet()) });
+const meLayer = mePage(() => (offline() ? [] : PAGES).filter((p) => p.place === 'me').map((p) => ({ text: p.label, sub: p.sum, icon: p.icon, run: () => toPlace(p.key) })), { save: saveMe, out: () => (host || !carrier ? [] : [{ text: 'Log out', run: () => doorway.logOut() }, { text: 'Use another Coasys ID', run: () => doorway.logOut(true) }]), again: (what) => { sessionStorage.setItem(AGAIN, what); meLayer.close(); void doorway.anew().then((yes) => yes || sessionStorage.removeItem(AGAIN)); }, turn: (page, body) => (page ? inSheet('me', page, body) : noSheet()) });
 document.body.append(meLayer.el);
 let meKnown: MeKnown = {};
 let meTicket = 0;
@@ -1579,7 +1582,8 @@ if (shown === world)
       const before_ = world.links(world.root).length;
       carrier = spaces;
       // A session the door can sign out of: not the node this page carries (the door hides Disconnect there).
-      sheets.leave = spaces && !host ? () => document.querySelector<HTMLButtonElement>('.ad4m button[name=leave]')?.click() : undefined;
+      // Settings asks in its own words before it calls this.
+      sheets.leave = spaces && !host ? () => doorway.logOut(false, true) : undefined;
       sheets.change = spaces && !host ? doorway.change : undefined;
       world.connect(spaces?.sources(), beside, origin);
       // The place one was in before the page was loaded comes first, and then who is where in all the others.

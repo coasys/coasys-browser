@@ -4,7 +4,9 @@
 
 Me is the person at this host: the face, the name, a line about oneself, the Coasys ID, one line for each device, and the key log in plain words. It is a layer over the page (`web/src/me/layer.ts`, `web/src/me/page.ts`): it slides up, and goes with Esc, with Close, and with Back of the browser or the phone. The camera does not move for it. A press on your face opens it. `?me=page` opens it at once.
 
-What is not known is not shown. A device whose name is not known is "a device". Where the log marked a key as a sign-in, the line says "a sign-in".
+What is not known is not shown. A device whose name is not known is "A device", and a bot is "Your bot". Where the log marked a key as a sign-in, the line says "a sign-in".
+
+It looks as Coasys ID does, in the colours of this app: the round face, the ID in groups of four, the devices as lines, what keeps it safe, and the key log as linked rings (`web/src/me/rings.ts`). One ring is one line of the log, the newest on top, with a petal where two meet: each line holds on to the one before. Twelve beads are the twelve words. A ring is grey when what it added does not count any more.
 
 ## What you change here
 
@@ -28,6 +30,14 @@ There is no smaller right: AD4M has one for all of these. Read in `rust-executor
 | One for the host's own agent | `agent.lock` (needs the passphrase); `runtime.exportData` (writes the host's data into a file on that computer); `agent.addEntanglementProofs`, `deleteEntanglementProofs` |
 
 This page calls the first of them from Me, and the others only where their own setting stands.
+
+## Log out
+
+"Log out" stands at the end of the left column of Me (on a phone at the end), and in This app. "Use another Coasys ID" stands beside it in Me. One question comes first: it says that your perspectives stay on your host, that what this browser keeps of them is removed, and, in a call, that you leave it.
+
+Then the call is left, the session is ended at the host, every tab of this browser is logged out, and the page is loaded anew. All that is kept in the browser goes, but for what belongs to the browser itself: light or dark and the theme, how one likes to read, the camera and microphone, and how panels and the call window lie (`web/src/logout.ts`).
+
+"Use another Coasys ID" then offers the sign-in at the same host. The page of coasys.id signs in with the ID the browser already holds: to take another one, remove the old one from the browser at `coasys.id/me` first.
 
 ## What it can know
 

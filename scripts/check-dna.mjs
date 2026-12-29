@@ -28,12 +28,15 @@ const install = (w, source, body, more = {}) => w.page.evaluate(([s, b, m]) => w
     const box = page.locator('.flipside .dna-builtin');
     const edits = () => page.locator('.dna-builtin input, .dna-builtin .md-add, .dna-builtin [data-word^="!"], .dna-builtin button:not([disabled])').count();
     ok('built in: one section, closed at first', (await box.count()) === 1 && (await box.getAttribute('open')) === null);
-    const names = await page.locator('.flipside .dna-builtin [data-read] h3').allInnerTexts();
+    // Closed, the headings are not drawn, so the words are read from the text and not from what is on the screen.
+    const names = await page.evaluate(() => [...document.querySelectorAll('.flipside .dna-builtin [data-read] h3')].map((e) => e.textContent));
     ok('built in: Call, Chat message and Person', names.join(', ') === 'Call, Chat message, Person', names);
     ok('built in: nothing in it can be changed', (await edits()) === 0, await edits());
     const see = async (file) => {
       if (!shots) return;
-      await box.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      // On a phone an open section is taller than the window: the heading stays at the top of the page.
+      const phone = (await page.viewportSize()).width < 500 && (await box.getAttribute('open')) !== null;
+      await (phone ? box.locator('summary') : box).evaluate((el, block) => el.scrollIntoView({ block }), phone ? 'start' : 'center');
       await page.waitForTimeout(80);
       await page.screenshot({ path: `${shots}/${file}.png` });
     };

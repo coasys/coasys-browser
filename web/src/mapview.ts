@@ -925,13 +925,15 @@ export class MapView {
       const each = wides.length * spots.length;
       const had = this.side.get(m.things[i]!.id) ?? -1;
       let put: { box: [number, number, number, number]; x: number; y: number; align: CanvasTextAlign; lines: string[]; no: number } | undefined;
+      // Where another point is nearer than its own it would be read as that one's: taken only when there is no other place.
+      let else_: typeof put;
       // The one it had is tried first, and then all of them in their order.
       for (let t = had >= 0 && had < each * (phone ? 2 : 1) ? -1 : 0; t < each * (phone ? 2 : 1); t++) {
         const no = t < 0 ? had : t;
         const cut = no >= each;
         const most = wides[Math.floor((no % each) / spots.length)]!;
         const [x, y, u, v] = spots[(no % each) % spots.length]!;
-        const align = Math.abs(u) < 0.35 ? 'center' : u > 0 ? 'left' : 'right';
+        const align: CanvasTextAlign = Math.abs(u) < 0.35 ? 'center' : u > 0 ? 'left' : 'right';
         // SEAM(map-m4): on a phone a name stops at the edge.
         let wide = most;
         if (phone) { wide = Math.min(wide, roomFor({ x, align, screen: this.w, y0: y, y1: y, taken: [] })); if (wide < 44) continue; }
@@ -943,10 +945,14 @@ export class MapView {
         const box: [number, number, number, number] = [x0 - 3, y0 - 2, x0 + w + 3, y0 + high + 2];
         // One that is in the window has its name in there too.
         if (sx[i]! > 0 && sx[i]! < this.w && (box[0] < 2 || box[2] > this.w - 2) || sy[i]! < this.h && box[3] > this.h - 2) continue;
-        if (on(box, taken) || hits(box, i) || (!this.boxed && others(box, i))) continue;
-        put = { box, x, y: y0, align, lines, no };
+        if (on(box, taken) || hits(box, i)) continue;
+        const here = { box, x, y: y0, align, lines, no };
+        // On a phone there is no room to choose: a name moved elsewhere takes the only place of another.
+        if (!this.boxed && !phone && others(box, i)) { else_ ??= here; continue; }
+        put = here;
         break;
       }
+      put ??= else_;
       if (!put) { this.side.delete(m.things[i]!.id); continue; }
       this.side.set(m.things[i]!.id, put.no);
       taken.push(put.box);

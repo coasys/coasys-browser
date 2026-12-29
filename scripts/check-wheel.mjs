@@ -154,6 +154,8 @@ async function settings(width, height) {
   let tried = 0;
   for (const go of areas) {
     await page.evaluate((n) => window.browser.toPlace(n), go);
+    // It is looked at where it stands, and not while it slides up.
+    await page.waitForFunction(() => { const d = document.querySelector('.layer[open]'); return d && d.getAnimations().length === 0 && d.getBoundingClientRect().top < 60; });
     await page.waitForTimeout(250);
     const s = await scrolls(page, PAGE);
     if (!s) {

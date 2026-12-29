@@ -31,7 +31,7 @@ import { clip, titleOf } from '../names';
 import { BOOKS, connectsOf, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
 import type { RpcError } from '../node/rpc';
 import { type Handle, type LinkSeen, NAMELESS, type Reader, type Row, SCHEME, SPACE } from './reader';
-import { KEY_WAIT, POLL_MS, QUIET_MS, waitingForKey, type KeyWaitStatus } from '../keywait';
+import { KEY_WAIT, POLL_MS, QUIET_MS, stopAsking, waitingForKey, type KeyWaitStatus } from '../keywait';
 
 /** The most records one question is answered with. */
 export const WHOLE = 1000;
@@ -772,7 +772,7 @@ export class Ad4mSpace implements PageSource {
       if (!this.keyHold || gen !== this.keyGen) return;
       this.keyStatus = raw as KeyWaitStatus;
       this.applyKey();
-    }, () => {});
+    }, (error: unknown) => { if (this.keyHold && gen === this.keyGen && stopAsking(error)) this.stopKey(); });
   }
   private applyKey(): void {
     const line = waitingForKey(this.keyStatus, this.keyOpened, Date.now()) ? KEY_WAIT : '';

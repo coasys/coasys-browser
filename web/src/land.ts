@@ -82,6 +82,13 @@ export function spotAt(s: Shore, x: number, y: number): Spot {
   const t = y < line ? Math.min(1, (line - y) / (line - s.horizon)) : -Math.min(1, Math.max(1e-6, (y - line) / (s.h - line)));
   return { u: 0.5 + (x - s.w / 2) / (s.w * (t > 0 ? 1 - 0.07 * t : 1)), t };
 }
+/**
+ * What stands on the ground below a shared place, in parts of its diameter (`how/ring.ts`): how wide and how deep the ring is, how far its
+ * middle is below the place, how big a face is, and how much all of it takes. On my own ground there is none.
+ */
+export const GROUND = { rx: 0.62, ry: 0.17, at: 0.36, face: 0.2, takes: 0.56 };
+/** Whether it is drawn. */
+export const rings = { on: false };
 const tierOf = (s: Shore, d: number): Tier => (d >= s.d0 * 0.72 ? 'near' : d >= s.d0 * 0.5 ? 'mid' : 'far');
 
 /** What it takes there, with its name and what else is written under it at that distance. */
@@ -90,7 +97,9 @@ export function boxOf(s: Shore, spot: Spot, state = false): Box {
   const d = sizeAt(s, spot.t);
   const tier = tierOf(s, d);
   const w = tier === 'near' ? Math.max(s.phone ? 112 : 140 * s.f, d * (spot.t < 0 ? 1.18 : 1.45)) : tier === 'mid' ? Math.max(s.phone ? 90 : 108 * s.f, d * 1.6) : s.phone ? 88 : 122 * s.f;
-  const under = (tier === 'near' ? (s.phone ? 44 : 72) : tier === 'mid' ? 40 : state ? 36 : 20) * s.f + (tier === 'far' ? 4 : 7);
+  const ring = rings.on && spot.t >= 0;
+  // Below a ring the sentence is one line: who is there says some of it.
+  const under = (ring ? d * GROUND.takes : 0) + (tier === 'near' ? (s.phone ? 44 : ring ? 56 : 72) : tier === 'mid' ? 40 : state ? 36 : 20) * s.f + (tier === 'far' ? 4 : 7);
   return { x, y, d, tier, w, left: x - Math.max(w, d) / 2, right: x + Math.max(w, d) / 2, top: y - d / 2 - 4, bottom: y + d / 2 + under };
 }
 const hit = (a: Rect, b: Rect): boolean => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;

@@ -8,8 +8,9 @@
 import { dressForm, mayLook } from './dressing';
 import { APP } from './brand';
 import type { Ask } from './hands';
-import { type Box, boxOf, fixed, held, meOn, type Shore, sizeAt, type Spot, xy } from './land';
+import { type Box, boxOf, fixed, held, meOn, rings, type Shore, sizeAt, type Spot, xy } from './land';
 import { icon as icon2 } from './icon';
+import { beat, stand } from './how/ring';
 import { EXAMPLES, type Levels, type Seen, split } from './levels';
 import { tintOf } from './look';
 import { el } from './panel';
@@ -297,12 +298,13 @@ export class Home {
     const s = this.world.land!.shore;
     const pending = this.world.asked?.id === id;
     // The faces keep clear of each other, however big the ring is.
-    const faces = f.querySelector<HTMLElement>(':scope > .faces');
+    const faces = rings.on ? null : f.querySelector<HTMLElement>(':scope > .faces');
     const turn = Math.min(0.6, 45 / b.d);
     if (faces && faces.dataset.turn !== turn.toFixed(2)) {
       faces.dataset.turn = turn.toFixed(2);
       [...faces.children].forEach((e, i) => { const a = -1.05 + i * turn; (e as HTMLElement).style.setProperty('--x', (Math.cos(a) / 2).toFixed(4)); (e as HTMLElement).style.setProperty('--y', (Math.sin(a) / 2).toFixed(4)); });
     }
+    this.others(f, p, b);
     const now = JSON.stringify([p, b.tier, Math.round(b.w), spot.t < 0, pending, s.phone, this.lit === id]);
     if (f.dataset.land === now) return;
     f.dataset.land = now;
@@ -326,6 +328,7 @@ export class Home {
     const state = p.call.length ? { word: `Call · ${p.call.length}`, sign: SIGNS.call } : STATES[p.state];
     orb.setAttribute('aria-label', [p.name, kindWord(p).toLowerCase(), p.call.length ? 'a call is open' : '', STATES[p.state]?.word.toLowerCase() ?? ''].filter(Boolean).join(', '));
     orb.setAttribute('aria-expanded', String(this.lit === id));
+    const ring = f.querySelector(':scope > .ring');
     const face = p.picture ? `url(${JSON.stringify(p.picture)})` : p.name;
     if (orb.dataset.face !== face) {
       orb.dataset.face = face;
@@ -341,8 +344,25 @@ export class Home {
     const near = b.tier === 'near' && !s.phone;
     tag.replaceChildren(name,
       ...(b.tier !== 'far' && !(state && b.tier === 'mid') && !(state && s.phone) && kindWord(p) ? [line('kind', sign, kindWord(p, near))] : []),
-      ...(near && p.whatFor ? [el('span', state ? 'for one' : 'for', p.whatFor)] : []),
+      ...(near && p.whatFor && !(state && ring) ? [el('span', state || ring ? 'for one' : 'for', p.whatFor)] : []),
       ...(state ? [line('state', state.sign, state.word)] : []));
+  }
+
+  /** Who is in a shared place stands on the ground below it (`how/ring.ts`). */
+  private others(f: HTMLElement, p: Seen, b: Box): void {
+    let ring = f.querySelector<HTMLElement>(':scope > .ring');
+    if (!rings.on || p.kind === 'private' || p.kind === 'examples' || p.kind === 'unknown') return ring?.remove();
+    const it = { over: p.over ?? { way: 'unknown' as const, name: '', host: '' }, faces: p.faces.filter((x) => x.did !== p.me), state: p.state, small: b.tier === 'far', letters: b.d >= 95 };
+    const now = JSON.stringify(it);
+    if (ring?.dataset.now === now) return;
+    if (!ring) f.append((ring = el('div', 'faces ring')));
+    ring.dataset.now = now;
+    stand(ring, it);
+  }
+  /** Something came to a place from somebody, or I sent something there: seen at home and nowhere else. */
+  beat(id: string, did?: string): void {
+    const ring = this.here && !this.plane.moving ? this.frame(id)?.querySelector<HTMLElement>(':scope > .ring') : undefined;
+    if (ring) beat(ring, did);
   }
 
   /** Where the land is on the screen now: it goes with the camera, and gives way when one goes into a place. */

@@ -869,7 +869,7 @@ export class Plane {
     const now = JSON.stringify(all);
     if ((f.faces ?? '[]') === now) return;
     f.faces = now;
-    f.el.querySelector(':scope > .faces')?.remove();
+    f.el.querySelector(':scope > .faces:not(.ring)')?.remove();
     if (!all.length) return;
     const box = document.createElement('div');
     box.className = 'faces';

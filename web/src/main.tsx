@@ -31,6 +31,7 @@ import { Hints, Horizon, Mine, Rail } from './chrome';
 import { Ground } from './ground';
 import { Home } from './home';
 import './home.css';
+import './how/ring.css';
 import './me/me.css';
 import { Listing, turn } from './listing';
 import { Strip } from './sift';
@@ -94,6 +95,7 @@ import { bundleDna, type Dna, dnaOf, joined, makeSpace, READY, WE_KEPT } from '.
 import { ofBundle } from './dna';
 import type { Rpc } from './node/rpc';
 import { named, readMe } from './node/meRead';
+import { rings } from './land';
 import { layerOpen } from './me/layer';
 import { mePage, type Part, PARTS } from './me/page';
 import type { Change, MeKnown } from './me/words';
@@ -665,6 +667,7 @@ addEventListener('keydown', (e) => {
   drop(west(plane.current) !== 'outline');
 });
 addEventListener('pointerdown', (e) => { if (dropped && e.target instanceof Element && !e.target.closest('.west, .bar [data-here]')) drop(false); });
+rings.on = q.get('look') === 'shared';
 const home = new Home(document.getElementById('app')!, stage, plane, world, {
   ask: (ask, box, over) => hands.askIn(ask, box, over),
   door: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(),

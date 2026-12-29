@@ -1,0 +1,37 @@
+/* Who is in a shared perspective, on the ground below its circle (`ring.ts`). Parts of the circle's width: `--d`. */
+.onland > .faces:not(.ring) { display: none; }
+.onland[data-tier] > .faces.ring { display: block; position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.ring > svg { position: absolute; left: calc(var(--d) * -0.72); top: calc(var(--d) / 2); width: calc(var(--d) * 1.44); overflow: visible; fill: none; stroke: var(--we-role-text-muted, var(--dim)); }
+.ring > svg * { vector-effect: non-scaling-stroke; stroke-width: 1; }
+.ring .flat ellipse { fill: color-mix(in oklab, var(--mint) 7%, transparent); stroke: color-mix(in oklab, var(--mint) 38%, transparent); }
+.ring .flat path { opacity: 0.5; }
+.ring .flat .stem { opacity: 1; stroke: color-mix(in oklab, var(--mint) 60%, transparent); }
+.ring .live { stroke: var(--mint); opacity: 0.75; }
+.ring .how-mid { position: absolute; z-index: 2; left: 0; top: calc(var(--d) * 0.86); width: calc(var(--d) * 0.27); height: calc(var(--d) * 0.27); translate: -50% -56%; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(closest-side, var(--page) 62%, transparent); }
+.ring .how-sign { width: 92%; height: 92%; }
+.how-sign { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.how-sign .spray { fill: currentColor; stroke: none; }
+.how-sign[data-way='holochain'] .ring { stroke-width: 2; }
+.ring .how-sign { color: var(--we-role-accent-text); }
+.ring[data-way='holochain'] .how-mid { opacity: 0.72; }
+.frame.onland.onland > .ring .dot { width: calc(var(--d) * 0.2 * var(--k)); height: calc(var(--d) * 0.2 * var(--k)); left: var(--x); top: var(--y); translate: -50% -50%; font-size: 11px; border-width: max(1px, calc(var(--d) * 0.013)); box-shadow: 0 0 0 1.5px var(--page); pointer-events: auto; opacity: 1; filter: saturate(0.35); border-color: color-mix(in oklab, var(--h) 45%, var(--page)); color: var(--dim); }
+.frame.onland.onland > .ring .dot[data-on] { filter: none; border-color: var(--h); color: var(--we-role-text); box-shadow: 0 0 0 1.5px var(--page), 0 0 calc(var(--d) * 0.07) color-mix(in oklab, var(--h) 60%, transparent); }
+.frame.onland.onland > .ring .dot.more { filter: none; letter-spacing: -0.04em; color: var(--we-role-text); border-color: transparent; }
+.frame.onland.onland > .ring .dot.more:empty { background: radial-gradient(circle, var(--dim) 0 14%, transparent 18%) 0 50% / 33.3% 100%; }
+/* No picture, and no room for a letter: the shape of somebody. */
+.ring:not([data-small]) .dot.nobody { background: radial-gradient(circle at 50% 36%, var(--h) 0 20%, transparent 23%), radial-gradient(circle at 50% 108%, var(--h) 0 44%, transparent 47%), var(--we-role-surface-raised); }
+.ring[data-small] .dot { background: color-mix(in oklab, var(--h) 40%, var(--page)); }
+.ring[data-small] .dot[data-on] { background: var(--h); }
+.onland[data-tier='mid'] > .ring { opacity: 0.88; }
+.onland[data-tier='far'] > .ring { opacity: 0.68; }
+/* Not connected: the lines are gone, and the sign is only an outline. */
+.ring[data-state='broken'] :is(.flat path:not(.stem), .live), .ring[data-state='joining'] .live { display: none; }
+.ring:is([data-state='broken'], [data-state='joining']) .flat ellipse, .ring[data-state='broken'] .stem { stroke: var(--we-role-border-strong); stroke-dasharray: 3 3; }
+.ring[data-state='broken'] .how-sign { color: var(--we-role-text-faint, var(--dim)); }
+.ring .beat { position: absolute; z-index: 4; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: color-mix(in oklab, var(--mint) 35%, var(--we-role-text)); box-shadow: 0 0 0 2px var(--mint), 0 0 14px 5px color-mix(in oklab, var(--mint) 75%, transparent); }
+/* The lines of who is here now breathe, slowly, and only near ones: the picture is not painted anew for it. */
+@media (prefers-reduced-motion: no-preference) { .onland[data-tier='near'] > .ring .live { animation: how-breath 6s ease-in-out infinite; } }
+@keyframes how-breath { 50% { opacity: 0.42; } }
+/* What is written stands below the ring. */
+.onland:has(> .ring) > .under-it { top: calc(var(--d) * 1.06 + 5px); }
+.onland[data-tier='far']:has(> .ring) > .under-it { top: calc(var(--d) * 1.06 + 2px); }

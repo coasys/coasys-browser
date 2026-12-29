@@ -23,7 +23,7 @@ const COMES = 20_000;
 
 /** `person` is what an agent is called there. */
 export interface Place { id: string; source: string; address: string; tree: Tree | null; name: string; me?: string; person(did: string): string }
-interface Said { id: string; text: string; did: string; at: string; re: string; /** How it came to be, where a line says so. */ how: string }
+interface Said { id: string; text: string; did: string; at: string; re: string; /** How it came to be, where a line says so. */ how: string; /** It stands here and is not saved yet, for no long time. */ quick?: boolean }
 /** What the calls say of themselves. */
 export interface Spoken { live?: Live; held(place: Place | undefined, many: number): Held[]; heldAt(source: string, id: string, places: (Place | undefined)[]): Held | undefined }
 interface Which { source: string; id: string }
@@ -235,7 +235,7 @@ export class Side {
       const text = textOf(r, line.text.name) ?? (deep ? textOf(r, 'text') : titleOf(r));
       if (r[0] !== 'RECORD' || text === undefined || out.has(id)) return;
       const did = textOf(r, 'BY') ?? '';
-      out.set(id, { id, text, did, at: textOf(r, 'AT') ?? '', re, how: (how && textOf(r, how)) ?? '' });
+      out.set(id, { id, text, did, at: textOf(r, 'AT') ?? '', re, how: (how && textOf(r, how)) ?? '', ...(part(r, 'SENDING') && !textOf(r, 'SENDING') ? { quick: true } : {}) });
       const answers = line.action.answers && deep < DEEP ? r[3].find((g) => g[0] === 'GROUP' && textOf(g, 'NAME') === line.action.answers) : undefined;
       for (const a of answers?.[3] ?? []) if (a[0] === 'REF') { const one = open(source, String(a[1])); if (one) add(one, `${whoIs(did, (d) => open(source, d), me)}: ${clip(text, 60)}`, deep + 1); }
     };
@@ -306,7 +306,8 @@ export class Side {
       hint: kinds.length > 1 ? `Write a ${nameOf(line!).toLowerCase()}` : `Write to ${name}`,
       empty: waits ? 'loading' : line || may ? 'Nobody has written here yet.' : 'Nobody has written here yet, and this place has nothing to write with. Who may change what it holds can write the first message.',
       last: this.refused.get(key) ?? '', only: line && !may ? 'You can only read here.' : '',
-      sending: this.sending.get(key) ?? [],
+      // The line itself is there at once. That it is still on its way is said only when that takes long.
+      sending: (this.sending.get(key) ?? []).filter((text) => !list.some((l) => l.quick && l.text === text)),
     });
   }
   /** Calls stand in the talk itself, and not among the steps of a thing. */

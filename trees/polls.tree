@@ -51,7 +51,7 @@ VIEW
                   OP record.create
                   ARGS
                     ARG Poll
-                    ARG ( OBJECT ( ENTRY ( NAME question, EXPR "trim(local.draft)" ), ENTRY ( NAME status, VALUE open ), ENTRY ( NAME createdAt, VALUE 2026-12-24 ) ) )
+                    ARG ( OBJECT ( ENTRY ( NAME question, EXPR "trim(local.draft)" ), ENTRY ( NAME status, VALUE open ) ) )
                   THEN ( RESET_LOCAL ( NAME draft ) )
             TEXT "Ask"
         EACH

@@ -34,8 +34,8 @@
 <text x="44" y="455" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="270">ad4m/space.ts</text>
 <text x="330" y="435" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="385">records as trees, answers by</text>
 <text x="330" y="456" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="385">question, a numbered log</text>
-<text x="730" y="435" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="232">3 minutes after the last look;</text>
-<text x="730" y="456" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="232">log: the last 1,000 to 2,000</text>
+<text x="730" y="435" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="232">stays; past 20,000 in all,</text>
+<text x="730" y="456" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="232">the longest left goes</text>
 <rect x="30" y="485" width="940" height="58" rx="10" fill="#351f45" stroke="#f3a6e4" stroke-width="1.5"/>
 <text x="44" y="510" font-size="17" fill="#fff" font-weight="700" text-anchor="start" data-most="260">The tab</text>
 <text x="44" y="531" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="270">sessionStorage</text>

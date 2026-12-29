@@ -81,7 +81,7 @@ export interface Beginning { key: string; label: string; whatFor: string; hue: n
 /** So many things at once, when nothing is said. */
 export const PAGE = 18;
 /** A thing on the map, by its number: what it is called, of which kind, and where it is in its flow. */
-export interface Spotted { id: string; name: string; /** Its kind, in words. */ kind: string; tint: number; band: number; /** At which of the marks of the map it stands, by what it says itself; -1 for one that is not counted. */ mark: number; /** It is of a kind that makes a tree of itself. */ own?: boolean; /** Who takes it. */ who?: Taker; /** Which of the flows of the map, in which state, and how far that is. */ flow?: number; state?: string; value: number; /** Its flow is on its way: which steps there are, at which it is, and of how many who have to agree how many did. */ run?: { steps: string[]; at: number; agreed: number; needs: number } }
+export interface Spotted { id: string; name: string; /** Its kind, in words. */ kind: string; tint: number; band: number; /** At which of the marks of the map it stands, by what it says itself; -1 for one that is not counted. */ mark: number; /** It is of a kind that makes a tree of itself. */ own?: boolean; /** Who takes it. */ who?: Taker; /** What I did to it is not saved yet, and that takes long. */ waits?: boolean; /** Which of the flows of the map, in which state, and how far that is. */ flow?: number; state?: string; value: number; /** Its flow is on its way: which steps there are, at which it is, and of how many who have to agree how many did. */ run?: { steps: string[]; at: number; agreed: number; needs: number } }
 /** How a thing stands: at one word, or how many of those below it at each. `say`: the same in words. */
 export interface Standing { worked: boolean; parts: { word: string; css: string; n: number }[]; say: string }
 /** Something one press can say of it. `on`: that is what it says now. */
@@ -274,6 +274,7 @@ export class Levels {
     this.quiet = new Set(spaces);
     this.beside = beside;
     for (const source of this.entered) if (!this.quiet.has(source)) this.entered.delete(source);
+    for (const [source, end] of this.warming) if (!this.quiet.has(source)) end();
     for (const [source, stop] of this.watched) if (!beside.includes(source) && !this.entered.has(source)) stop(), this.watched.delete(source);
     for (const source of beside) this.follow(source);
     this.changed();
@@ -353,9 +354,37 @@ export class Levels {
   }
   /** Where somebody is on the way to: what it holds is asked for, as if they were there. */
   private ahead?: string;
+  /** Those that are asked before one is there. */
+  private warming = new Map<string, () => void>();
+  /**
+   * One is on the way to a place of a node: what its map needs is asked for already, and nothing is drawn of it. Without this the
+   * questions began when the camera stood still, and what came first was a wait.
+   */
+  warm(source: string): void {
+    if (!this.quiet.has(source) || this.entered.has(source) || this.warming.has(source)) return;
+    const asked = new Set<string>();
+    const ask = (): void => {
+      if (this.entered.has(source)) return end();
+      const t = this.port.open(source, '');
+      // Its kinds are known: how many there are of each comes beside the first of them.
+      if (!t || !part(t, 'SHAPES')) return;
+      this.port.open(source, SPOTS);
+      for (const i of describe((a, ask) => this.port.open(source, a, ask), '')?.inside ?? []) {
+        if (i.name.endsWith(':') || this.spoken(i) === true) continue;
+        const all = Math.min(READ.most, Number(part(this.port.open(source, i.name, HEAD) ?? HEAD, 'COUNT')?.[1] ?? 0));
+        for (let from = 0; from === 0 || from < all; from += READ.page) if (!asked.has(`${i.name} ${from}`)) asked.add(`${i.name} ${from}`), this.port.open(source, i.name, page(from, READ.page));
+      }
+    };
+    const stop = this.port.watch(source, ask);
+    const late = setTimeout(() => end(), 10_000);
+    const end = (): void => { stop(); clearTimeout(late); this.warming.delete(source); };
+    this.warming.set(source, end);
+    ask();
+  }
   heading(id: string | undefined): void {
     if (id && !this.path.includes(id)) this.cache.delete(id);
     this.ahead = id;
+    if (id !== undefined) this.warm(split(id).source);
   }
   /** Somebody is here. A space asks its executor for nothing before that: level 0 may hold a hundred. */
   arrived(path: string[]): void {
@@ -1148,7 +1177,7 @@ export class Levels {
         else if (f[2] && !['CAN', 'HERE'].includes(f[0])) ids.push(to(String(f[1])));
         // Who wrote it is a circle one can go into, where the source knows people.
         else if (f[0] === 'BY' && this.port.open(source, String(f[1]))?.[0] === 'RECORD') ids.push(to(String(f[1])));
-        else if (shown(f) && !['OF', 'NAME', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'RUN', 'PLACES', 'PROOF', 'PICTURE', 'ALIKE', 'MADE_WITH', 'SUGGESTED', 'SAID', 'FOUND'].includes(f[0])) ids.push(`${to(address)}/.${coded(f[0])}`);
+        else if (shown(f) && !['OF', 'NAME', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'RUN', 'SENDING', 'PLACES', 'PROOF', 'PICTURE', 'ALIKE', 'MADE_WITH', 'SUGGESTED', 'SAID', 'FOUND'].includes(f[0])) ids.push(`${to(address)}/.${coded(f[0])}`);
       }
       const acts = this.actionsOf(id);
       const params = acts.filter((a) => a.kind === 'edit').flatMap((a) => a.params);
@@ -1423,6 +1452,9 @@ export class Levels {
     const missing: string[] = [];
     const n = (x: number) => x.toLocaleString('en-GB');
     const each = (k: string) => { const d = this.about(source, k); return d?.each ?? d; };
+    // How many there are is mostly known before one of them is here: then all pages of all kinds are asked for at once.
+    const many = (k: string): number => Math.min(READ.most, Number(part(this.port.open(source, k, HEAD) ?? HEAD, 'COUNT')?.[1] ?? 0));
+    for (const k of new Set(all_)) for (let from = 0; from === 0 || from < many(k); from += READ.page) this.port.open(source, k, page(from, READ.page));
     for (const k of new Set(all_)) {
       for (let from = 0; from < READ.most; from += READ.page) {
         const g = this.port.open(source, k, page(from, READ.page));
@@ -1526,7 +1558,7 @@ export class Levels {
       const on = way && state !== undefined && way.left.get(state) !== undefined && way.steps.length > 1 && (band === WAY || band === YES);
       if (r.t[0] === 'GROUP') return { id: `${source}|${coded(r.kind)}`, name: each(r.kind)?.label ?? words(r.kind), kind: '', tint: k.tint, band: NO_WAY, mark: -1, value: 0 };
       const who = this.taken(source, k.who, r.t, everybody);
-      return { id: `${source}|${coded(String(r.t[1]))}`, name: plainly(titleOf(r.t)), kind: each(r.kind)?.label ?? words(r.kind), tint: k.tint, band, mark, ...(who ? { who } : {}), ...(own[i] ? { own: true } : {}), value: (state !== undefined && way?.value.get(state)) || 0, ...(state !== undefined && way ? { flow: k.flow!, state } : {}), ...(on ? { run: { steps: way.steps, at: Math.max(0, way.steps.length - 1 - way.left.get(state)!), agreed: next ? votes.filter((v) => textOf(v, 'TO') === next.to).length : 0, needs: next?.needs ?? 1 } } : {}) };
+      return { id: `${source}|${coded(String(r.t[1]))}`, name: plainly(titleOf(r.t)), kind: each(r.kind)?.label ?? words(r.kind), tint: k.tint, band, mark, ...(who ? { who } : {}), ...(own[i] ? { own: true } : {}), ...(textOf(r.t, 'SENDING') ? { waits: true } : {}), value: (state !== undefined && way?.value.get(state)) || 0, ...(state !== undefined && way ? { flow: k.flow!, state } : {}), ...(on ? { run: { steps: way.steps, at: Math.max(0, way.steps.length - 1 - way.left.get(state)!), agreed: next ? votes.filter((v) => textOf(v, 'TO') === next.to).length : 0, needs: next?.needs ?? 1 } } : {}) };
     });
     const { sums, worked } = sumUp(things.map((x) => x.mark), by, lay.order, marks.length);
     // What somebody drew between two things is a line, and no thing.

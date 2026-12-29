@@ -48,6 +48,8 @@ export const HEARD = ['spoken', 'typed', 'corrected'];
 export const SLOW = 3 * 60_000;
 /** After an answer of the model so long nothing comes of it, and it was no good: the node does not say so. */
 export const NO_GOOD = 6000;
+/** So long after a line of a call came the rest of it may still be on its way. */
+const LATELY = 10_000;
 const UNREAD = 'the answer of the language model could not be read';
 const SILENT = 'the language model did not answer';
 
@@ -153,17 +155,23 @@ export interface Air {
   changed(call?: string): void;
   now?(): number;
 }
-interface One { on: boolean; /** The kinds it is read for. */ seeks: string[]; lines: Said[]; behind: number; items: string[]; runs: Map<string, Set<string>>; step?: Step & { at: number }; /** So many times in a row nothing came of a reading, and why. */ bad: number; why: string; /** Another node said so of its own. */ told: boolean; watch?: ReturnType<typeof setTimeout>; /** What each line is called in a run. */ turns: Map<string, string>; /** The sentences nobody wanted. */ no: string[]; /** What is there of the kinds it is read for, suggested or not. */ all: { id: string; title: string; at?: string }[]; /** By thing: when it was last spoken of, after it was there. */ again: Map<string, string>; lacks: string; stale: boolean; busy?: Promise<void>; known: boolean }
+interface One { on: boolean; /** The kinds it is read for. */ seeks: string[]; lines: Said[]; behind: number; items: string[]; runs: Map<string, Set<string>>; step?: Step & { at: number }; /** So many times in a row nothing came of a reading, and why. */ bad: number; why: string; /** Another node said so of its own. */ told: boolean; watch?: ReturnType<typeof setTimeout>; /** What each line is called in a run. */ turns: Map<string, string>; /** The sentences nobody wanted. */ no: string[]; /** What is there of the kinds it is read for, suggested or not. */ all: { id: string; title: string; at?: string }[]; /** By thing: when it was last spoken of, after it was there. */ again: Map<string, string>; lacks: string; /** When something of it came last. */ heard?: number; stale: boolean; busy?: Promise<void>; known: boolean }
 
 export class Found {
   private calls = new Map<string, One>();
   marks = new Map<string, Mark>();
+  /** How often they were asked for, and at which of these times something was decided: an answer that was on its way then still has it. */
+  private turn = 0;
+  private judged = new Map<string, number>();
+  /** So often one after the other they could not be read. */
+  private missed = 0;
   private stale = true;
   private busy?: Promise<void>;
   private timer?: ReturnType<typeof setInterval>;
   constructor(private air: Air) {}
   private now = (): number => (this.air.now ?? Date.now)();
 
+  private again?: ReturnType<typeof setTimeout>;
   /** The mark over a record. Asked for the first time, all of the space are read. */
   mark(id: string): Mark | undefined {
     if (this.stale && !this.busy) this.read();
@@ -173,12 +181,19 @@ export class Found {
   suggested = async (): Promise<Set<string>> => new Set((await this.air.finder.overlays()).filter((m) => m.kind === 'create').map((m) => m.base));
   private read(): void {
     this.stale = false;
+    const turn = ++this.turn;
     this.busy = this.air.finder.overlays().then((list) => {
-      const now = new Map(list.map((m) => [m.base, m]));
+      this.missed = 0;
+      const now = new Map(list.filter((m) => (this.judged.get(m.base) ?? 0) < turn).map((m) => [m.base, m]));
+      this.judged.clear();
       const other = JSON.stringify([...now]) !== JSON.stringify([...this.marks]);
       this.marks = now;
       if (other) this.air.changed();
-    }, (e) => console.warn('suggestions', e)).finally(() => { this.busy = undefined; if (this.stale) this.read(); });
+    }, (e) => {
+      console.warn('suggestions', e);
+      // Without another try what is decided meanwhile, here or elsewhere, would stand there as if nobody had.
+      this.again = setTimeout(() => { this.stale = true; this.air.changed(); }, Math.min(30_000, 1000 * 2 ** this.missed++));
+    }).finally(() => { this.busy = undefined; if (this.stale) this.read(); });
   }
 
   at(call: string): { state: State; on: boolean; known: boolean; behind: number; lines: number; items: string[]; /** Things that were there and are spoken of, with the time of the last line. */ again: [string, string][]; /** What is new, and how many changes to what was there are suggested: those are never kept all at once. */ open: string[]; changes: number; by: string; detail: string; lacks: string } {
@@ -239,12 +254,21 @@ export class Found {
     if (!any) clearInterval(this.timer), (this.timer = undefined);
   };
 
-  /** Something in the space is another now. */
+  /** Something in the space is another now. Only the calls it is about are read again: a place has many, and each is eight questions. */
   heard(links: Triple[], all = false): void {
     const touches = (l: Triple) => l.predicate.startsWith('ad4m://interp');
     if (all || links.some(touches)) this.stale = true;
-    const any = all || links.some((l) => touches(l) || l.predicate === SOURCE);
-    for (const [call, one] of this.calls) if (any || links.some((l) => l.target === call || l.source === call && [CHILD, EXTRACTED, RECOGNISED, SKIPPED, NOTHING].includes(l.predicate))) one.stale = true, this.air.changed(call);
+    // Whether somebody spoke a line can be told after the line itself. Then it is one of a call that goes on.
+    const spoken = links.filter((l) => l.predicate === SOURCE);
+    for (const [call, one] of this.calls) {
+      const node = nodeOf(watchOf(call));
+      const about = (l: Triple): boolean => l.target === call || (l.source === call && [CHILD, EXTRACTED, RECOGNISED, SKIPPED, NOTHING].includes(l.predicate))
+        || (touches(l) && (l.source === node || l.target === node || one.runs.has(l.source) || one.runs.has(l.target) || one.items.includes(l.source)));
+      const last = this.now() - (one.heard ?? -Infinity) < LATELY;
+      const mine = links.some(about);
+      if (mine) one.heard = this.now();
+      if (all || mine || spoken.some((l) => one.on || last || one.lines.some((x) => x.id === l.source))) one.stale = true, this.air.changed(call);
+    }
     if (this.stale) this.air.changed();
   }
   step(s: Step): void {
@@ -330,11 +354,13 @@ export class Found {
     if (call) await this.air.skipped(call, title);
     await this.air.finder.judge(base, keep);
     this.marks.delete(base);
+    this.judged.set(base, this.turn);
     if (!keep) for (const one of this.calls.values()) one.items = one.items.filter((i) => i !== base);
     this.stale = true;
     this.air.changed();
   }
   stop(): void {
+    clearTimeout(this.again);
     for (const one of this.calls.values()) clearTimeout(one.watch);
     clearInterval(this.timer);
   }

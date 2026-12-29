@@ -213,10 +213,10 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     // The node first: records are written over its line.
     const q = new URLSearchParams(location.search);
     const itself = sourceOf(url, NODE);
-    // Beside it, where each answer may take long.
-    const line = patient ? lineTo(url, token, true) : undefined;
-    const drop = () => void line?.then((l) => l.close(), () => {});
-    line?.catch(() => {});
+    // Both lines at once: neither waits for what the other is told.
+    const line = lineTo(url, token, patient);
+    const drop = () => void line.then((l) => l.close(), () => {});
+    line.catch(() => {});
     const beside = await NodeSource.open(url, token, () => pokeAll(itself), { all: q.get('node') === 'all', closed: q.has('closed'), load: host?.load, chooser: host?.chooser }).catch((e) => {
       console.warn('node', e);
       // A line that broke says nothing about what this session may do.

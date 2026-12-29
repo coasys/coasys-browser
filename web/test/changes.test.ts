@@ -109,19 +109,39 @@ test('what nobody looks at is asked for once more at most, and shown as it was u
   assert.equal(textOf(look()[3].find((r) => r[1] === 't5')!, 'title'), 'Last');
 });
 
-test('records nobody looks at are let go, and a space nobody is in is not watched', async () => {
+test('who comes back after a while finds it as it was, and only what changed meanwhile is read', async () => {
+  const { x, look } = await watched(300);
+  for (let i = 0; i < 3; i++) (x.put('Topic', `t${i}`, { title: `Meanwhile ${i}` }), await settle(LOOK));
+  x.drop('t9');
+  x.put('Topic', 'new', { title: 'New' });
+  await settle(LOOK);
+  const [asked, sent] = [x.asked.length, x.sent];
+  assert.equal(has(look(), 'PENDING'), false, 'it is there at once');
+  await settle();
+  const t = look();
+  assert.deepEqual([ids(t).includes('t9'), ids(t)[0], textOf(t, 'COUNT'), textOf(t[3].find((r) => r[1] === 't2')!, 'title')], [false, 'new', '300', 'Meanwhile 2']);
+  assert.ok(x.sent - sent <= 8 && x.asked.length - asked <= 4, `${x.sent - sent} rows in ${x.asked.length - asked} questions`);
+});
+
+test('records nobody looks at are let go; and with too much in all the spaces, one nobody is in is not watched any more', async () => {
   const { x } = await watched(100);
   for (let i = 0; i < 60; i++) x.space.open('Topic', page(i, 2));
   await settle();
-  const was = REST.after;
+  const { after: was, most } = REST;
   REST.after = 0;
   x.put('Topic', 't1', { title: 'x' });
   await settle(LOOK);
   assert.ok(x.space.held.answers <= 40, String(x.space.held.answers));
   await settle(1100);
+  assert.equal(x.watched(), 1, 'there is room for it');
+  REST.most = 0;
+  // The page looks for that only when something changes: without a change nothing grows.
+  (x.space as unknown as { swept: number }).swept = 0;
+  x.put('Topic', 't1', { title: 'y' });
+  await settle(LOOK + 1100);
   assert.deepEqual(x.space.held, { records: 0, answers: 0, log: 0, watched: false });
   assert.equal(x.watched(), 0);
-  REST.after = was;
+  Object.assign(REST, { after: was, most });
   // The next one finds it as at the start.
   assert.deepEqual(x.space.changes(0)[1].map(([a]) => a), ['']);
   x.space.open('Topic', page(0, 3));

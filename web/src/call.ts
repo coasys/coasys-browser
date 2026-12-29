@@ -16,6 +16,7 @@ import './call.css';
 import { offered, type Offered } from './can';
 import { chosen, Devices, type Send } from './devices';
 import { type Around, CallWindow, type Size } from './callwin';
+import type { Went } from './can';
 import { answerTo, engine, near, open, page, part, send, textOf, type Tree, watch } from './engine';
 import { Connection, noWay } from './ice';
 import { coded } from './levels';
@@ -44,7 +45,8 @@ export interface MediaSession {
   over(): string;
   leave(): Promise<void>;
 }
-export type Media = (source: string, room: string, carries: string[], own: MediaStream) => Promise<MediaSession>;
+/** `own`: what is sent into it. The line is made ready meanwhile, and nobody is told or hears anything before it is there. */
+export type Media = (source: string, room: string, carries: string[], own: Promise<MediaStream>) => Promise<MediaSession>;
 /** After leaving: so long it is looked whether anybody is left, and so long it has to be nobody. */
 const LOOK = 60_000;
 const EMPTY = 6000;
@@ -58,6 +60,8 @@ const WAS = 'call-was';
 const BACK = 10 * 60_000;
 /** So long the call one is going back into may take to be read. */
 const COMES = 15_000;
+/** So long it may take till the sound is on its way before that is said. */
+const SOON = 900;
 /** So long a new line stands under the row of the call. */
 const MOMENT = 6000;
 /** So long nobody has to be heard till it is a pause, and what waits is said. */
@@ -75,7 +79,7 @@ const SPOKE = 50;
 export interface Live { source: string; id: string; place: string; on: boolean; /** What is heard now and is not a line yet. */ now: string }
 
 interface Here { place: Place; action: Offered; carries: string[]; words: { started: string; ended: string; present: string }; live?: Tree }
-type In = Here & { id: string; since: number; way: string[]; own: Devices; session?: MediaSession; note: string; how: Going['how']; /** The number of the choice that is about. */ turn: number; /** Nothing came through the node. */ silent?: boolean; /** It was to go through the node, and that can not be: by my node, or by somebody else in it. */ wished?: 'mine' | 'theirs'; /** Since when somebody in the call is not on the line. */ missed?: number; /** By person: since when they are in the call and there is no line to them. */ waits: Map<string, number>; /** Nothing comes over the relay, and there is no other way. */ dead?: boolean; asked?: string; no?: string; /** Whether it was read when it was looked at last, and whether that went wrong. */ read?: string; said: Transcript; /** The newest line there is, and it while it is new. */ newest?: string; latest?: string; fades?: ReturnType<typeof setTimeout>; /** Another call was going on here, and this one is to be another. */ apart?: boolean; view: ReturnType<CallWindow['mount']>; stop: () => void };
+type In = Here & { id: string; since: number; /** The node has the record with me in it, or has said no. Till then there is no sound. */ made?: Promise<Went | undefined>; way: string[]; own: Devices; session?: MediaSession; note: string; how: Going['how']; /** The number of the choice that is about. */ turn: number; /** Nothing came through the node. */ silent?: boolean; /** It was to go through the node, and that can not be: by my node, or by somebody else in it. */ wished?: 'mine' | 'theirs'; /** Since when somebody in the call is not on the line. */ missed?: number; /** By person: since when they are in the call and there is no line to them. */ waits: Map<string, number>; /** Nothing comes over the relay, and there is no other way. */ dead?: boolean; asked?: string; no?: string; /** Whether it was read when it was looked at last, and whether that went wrong. */ read?: string; said: Transcript; /** The newest line there is, and it while it is new. */ newest?: string; latest?: string; fades?: ReturnType<typeof setTimeout>; /** Another call was going on here, and this one is to be another. */ apart?: boolean; view: ReturnType<CallWindow['mount']>; stop: () => void };
 
 /** What there is to choose from, as We lists it: what the system takes comes first. */
 function devices(state: Devices['state']) {
@@ -323,47 +327,42 @@ export class Calls {
     this.changed();
     const left = this.left;
     await (async () => {
+      // The camera takes its time too: it is opened while the kinds are put in, when nobody looks at it first.
+      const early = first && !looksFirst() ? this.devices() : undefined;
+      const started = early?.start();
       const ready = first ? await this.kinds(place!, first) : place;
       const here = this.left === left ? this.at(ready) : undefined;
-      if (here?.place.me) await this.begin(here, way);
+      if (here?.place.me) await this.begin(here, way, looksFirst(), false, early && { own: early, started: started! });
+      else early?.stop();
     })().finally(() => (this.starting = false));
     this.changed();
   }
 
-  private begin(here: Here, way: string[], look = looksFirst(), apart = false): Promise<void> {
-    const own = new Devices(navigator.mediaDevices, () => (this.lobby.look(), this.told()));
-    const done = this.enter(own, this.left, here, way, look, apart);
+  private devices = (): Devices => new Devices(navigator.mediaDevices, () => (this.lobby.look(), this.told()));
+  private begin(here: Here, way: string[], look = looksFirst(), apart = false, early?: { own: Devices; started: Promise<void> }): Promise<void> {
+    const own = early?.own ?? this.devices();
+    const done = this.enter(own, this.left, here, way, look, apart, early?.started);
     this.coming = { own, done };
     return done;
   }
-  private async enter(own: Devices, left: number, here: Here, way: string[], look: boolean, apart: boolean): Promise<void> {
+  private async enter(own: Devices, left: number, here: Here, way: string[], look: boolean, apart: boolean, started = own.start()): Promise<void> {
     if (look) {
       const yes = this.lobby.ask(own, here.live ? `Join the call in ${here.place.name}` : `Start a call in ${here.place.name}`, here.live ? 'Join' : 'Start the call');
-      await own.start();
+      await started;
       if (!(await yes)) return own.stop();
-    } else await own.start();
+    }
     if (this.left !== left) return own.stop();
     const { source, address, me, name } = here.place;
-    const { started, present } = here.words;
+    const { started: when, present } = here.words;
     const key = `${source}|${here.action.into}`;
     const at = this.unsure.get(key) ?? new Date().toISOString();
+    // It is seen at once, and nobody is called before microphone and camera are there: the browser may still ask for them, and who
+    // goes meanwhile never was in it.
+    const until = started.then(() => this.in === now);
     const answer = here.live
-      ? this.say({ ...here, id: String(here.live[1]) }, 'put')
-      : send(source, address, here.action.name, { ...(started === 'AT' ? {} : { [started]: at }), [present]: [me] });
-    // Media only for a call that is there and has me in it: the others are offered the record, not the sound.
-    const how = await answerTo(source, answer);
-    this.unsure.delete(key);
-    // Gone while the node had not answered: what it did with it is taken back, as far as it can still be told.
-    if (this.left !== left) {
-      own.stop();
-      if (how?.state === 'done') await this.undo({ ...here, id: here.live ? String(here.live[1]) : String(answer[1]) });
-      return;
-    }
-    if (how?.state === 'unknown' && !here.live) this.unsure.set(key, at);
-    if (how?.state !== 'done') {
-      own.stop();
-      return this.refused(`Call: ${how?.text ?? 'the connection is gone'}`);
-    }
+      ? this.say({ ...here, id: String(here.live[1]) }, 'put', until)
+      : send(source, address, here.action.name, { ...(when === 'AT' ? {} : { [when]: at }), [present]: [me] }, until);
+    if (answer[0] === 'REFUSAL') return own.stop(), this.refused(`Call: ${(await answerTo(source, answer))?.text ?? 'it could not be begun'}`);
     const id = here.live ? String(here.live[1]) : String(answer[1]);
     const view = this.win.mount(source, {
       'call.leave': () => void this.leave(),
@@ -392,10 +391,9 @@ export class Calls {
     const heard = near(source, () => (this.others(now), this.agree(now)));
     const looks = setInterval(() => (this.agree(now), (now.waits.size || now.read) && this.fill()), 2000);
     const hears = () => (heard(), clearInterval(looks));
-    const now: In = { ...here, since: Date.now(), waits: new Map(), ...this.begins(here, id), way, said, place: { ...here.place, name }, id, own, note: '', apart, view, stop: ((off) => () => (off(), hears()))(watch(source, () => this.fill())) };
+    const now: In = { ...here, since: Date.now(), waits: new Map(), ...this.begins(here, id), way, said, place: { ...here.place, name }, id, own, note: '', made: answerTo(source, answer), apart, view, stop: ((off) => () => (off(), hears()))(watch(source, () => this.fill())) };
     this.in = now;
     this.coming = undefined;
-    this.remember({ source, way, id, me: me!, at: Date.now() });
     this.toldOn = undefined;
     this.had.clear();
     const middle = localStorage.getItem('call-size') === 'middle';
@@ -406,10 +404,42 @@ export class Calls {
     this.others(now);
     this.fill();
     this.changed();
-    await this.line(now);
+    setTimeout(() => this.in === now && !now.session && this.fill(), SOON);
+    // The line is made ready meanwhile. Media only for a call that is there and has me in it: the others are offered the record, not the
+    // sound. So it goes in when the node has the record.
+    const ready = (async () => {
+      const how = await now.made;
+      this.unsure.delete(key);
+      if (how?.state === 'unknown' && !here.live) this.unsure.set(key, at);
+      // Who left meanwhile takes it back there (`leave`).
+      if (this.in !== now) throw new Error('left');
+      if (how?.state !== 'done') {
+        this.away(now);
+        this.refused(`Call: ${how?.text ?? 'the connection is gone'}`);
+        this.changed();
+        throw new Error('refused');
+      }
+      now.made = undefined;
+      this.remember({ source, way, id, me: me!, at: Date.now() });
+      return own.outgoing();
+    })();
+    ready.catch(() => {});
+    await this.line(now, ready);
+    if (this.in !== now) return;
     // After the session, which writes into the same status when it begins.
-    if (this.in === now) this.be(now, 'put');
+    this.be(now, 'put');
     this.told();
+  }
+  /** Its window goes, and microphone and camera go off. */
+  private away(at: In): void {
+    if (this.in === at) this.in = undefined;
+    at.stop();
+    at.said.end();
+    clearTimeout(at.fades);
+    at.view.dispose();
+    this.win.tiles.clear();
+    this.el.hidden = true;
+    at.own.stop();
   }
 
   /**
@@ -518,9 +548,9 @@ export class Calls {
     return { list, count: Number((group && part(group, 'COUNT')?.[1]) ?? list.length) };
   }
   /** The line of a call for sound and pictures. */
-  private async line(now: In): Promise<void> {
+  private async line(now: In, own: Promise<MediaStream> = Promise.resolve(now.own.outgoing())): Promise<void> {
     try {
-      const session = await this.media(now.place.source, now.id, [...now.carries.filter((c) => c !== 'relay'), ...(now.how === 'relay' ? ['relay'] : [])], now.own.outgoing());
+      const session = await this.media(now.place.source, now.id, [...now.carries.filter((c) => c !== 'relay'), ...(now.how === 'relay' ? ['relay'] : [])], own);
       if (this.in !== now) return void session.leave();
       now.session = session;
       now.note = '';
@@ -530,7 +560,7 @@ export class Calls {
       if (this.in === now && now.how === 'relay' && now.carries.includes('signals')) {
         Object.assign(now, { how: 'mesh', silent: true });
         this.changed();
-        return this.line(now);
+        return this.line(now, own);
       }
       now.note = `No sound or picture: ${e instanceof Error ? e.message : String(e)}`;
     }
@@ -554,8 +584,8 @@ export class Calls {
   private joining = false;
 
   /** I came, or I went: one entry of the list, my own. */
-  private say(at: Here & { id: string }, how: 'put' | 'take'): Tree {
-    return send(at.place.source, at.id, `${at.words.present}.${how}`, { [at.words.present]: at.place.me });
+  private say(at: Here & { id: string }, how: 'put' | 'take', until?: Promise<boolean>): Tree {
+    return send(at.place.source, at.id, `${at.words.present}.${how}`, { [at.words.present]: at.place.me }, until);
   }
   /** I am there now, or not any more, where the space can tell the others. */
   private be(at: Here & { id: string }, how: 'put' | 'take'): Tree | undefined {
@@ -573,15 +603,14 @@ export class Calls {
     const at = this.in;
     if (!at) return this.drop();
     const open_ = !on && this.waits(at.place.source, at.id) > 0;
-    this.in = undefined;
     this.remember();
-    at.stop();
-    at.said.end();
-    clearTimeout(at.fades);
-    at.view.dispose();
-    this.win.tiles.clear();
-    this.el.hidden = true;
-    at.own.stop();
+    this.away(at);
+    // Gone while the node had not answered: what it did with it is taken back, as far as it can still be told.
+    if (at.made) {
+      this.changed();
+      if ((await at.made)?.state === 'done') await this.undo(at);
+      return this.changed();
+    }
     // The same person in another window or on another device stays in it.
     const others = at.session?.others() ?? [];
     const alsoMe = others.some((o) => o.who === at.place.me);
@@ -787,7 +816,7 @@ export class Calls {
       ...state,
       ...this.written(at, person), ...this.findings(at, person), ...wayWords(at.how, at.carries, Boolean(at.silent), at.wished),
       place: at.place.name, size: this.size, relay: at.session && [...at.waits.values()].some((since) => Date.now() - since > NO_WAY) && this.go.relay() ? (at.session.relay ? 'Look at the relay' : 'Set up a relay') : '', broken: Boolean(at.session?.over() || at.dead || [...at.waits.values()].some((since) => Date.now() - since > NO_WAY) || (at.note && !this.joining)), by: at.how === 'relay' ? 'By this node, which everybody is at' : 'From person to person', present: present.map((d) => person(d).name),
-      note: at.session?.over() || (at.dead ? 'You do not hear or see each other: nothing comes through your node, its address for calls can not be reached from here. This space carries no signals, so there is no direct way either.' : '') || this.unreached(at, present, new Set(others.filter((o) => o.up).map((o) => o.who)), person) || at.note || state.note || (textOf(call ?? node(''), at.words.ended) ? 'Somebody ended this call. You are still connected.' : ''),
+      note: at.session?.over() || (at.dead ? 'You do not hear or see each other: nothing comes through your node, its address for calls can not be reached from here. This space carries no signals, so there is no direct way either.' : '') || this.unreached(at, present, new Set(others.filter((o) => o.up).map((o) => o.who)), person) || at.note || state.note || (!at.session && !this.joining && Date.now() - at.since >= SOON ? 'Your sound is not on its way yet…' : '') || (textOf(call ?? node(''), at.words.ended) ? 'Somebody ended this call. You are still connected.' : ''),
       // By the list alone somebody can be in it who is not.
       list: signals ? (sure ? '' : 'Who is here now is not known at the moment: this is the list of who came.') : 'This space carries no signals: somebody whose machine went off stays in this list.',
       ...devices(state),

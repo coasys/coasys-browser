@@ -42,7 +42,7 @@ export function titleOf(t: Tree): string {
   return text ? clip(String(text[1]), 120) : String(t[1] ?? t[0]);
 }
 /** What a tree says about a record and is not a field of it. */
-export const ABOUT = ['OF', 'BY', 'AT', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'GROUP', 'RUN', 'PLACES', 'PROOF', 'HERE', 'PICTURE', 'ALIKE', 'ICON', 'COVER', 'MADE_WITH', 'SHOWS', 'TRANSCRIPT'];
+export const ABOUT = ['OF', 'BY', 'AT', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'SENDING', 'GROUP', 'RUN', 'PLACES', 'PROOF', 'HERE', 'PICTURE', 'ALIKE', 'ICON', 'COVER', 'MADE_WITH', 'SHOWS', 'TRANSCRIPT'];
 
 const TIME = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 /** A time and an agent as somebody reads them. */

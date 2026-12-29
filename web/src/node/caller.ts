@@ -79,27 +79,29 @@ function heldIn(refusal: string): Held[] | undefined {
   return [...have.matchAll(/domain: "([^"]*)", pointers: \[([^\]]*)\] \}, can: \[([^\]]*)\]/g)].map((m) => ({ domain: m[1], pointers: words(m[2]), can: words(m[3]) }));
 }
 
+/** So many questions about what a session may do go out together. */
+const AT_ONCE = 4;
+
 /**
  * `session` is the call that answers the caller's own session. A caller that is not the operator learns
  * what it holds from the first refusal of a read that takes no params and needs one capability.
  */
 export async function whoIs(rpc: Rpc, session: string, methods: Record<string, Method>): Promise<Caller> {
+  // One refusal is enough, and each question is a way there and back: first what is about the running of a node, which hardly anybody is let see.
+  // That one goes out beside the question who it is. Only when it is not refused are more asked, some together.
+  const own = ([, m]: [string, Method]): number => (m.guard.cap?.domain.startsWith('runtime.') ? 0 : 1);
+  const tries = Object.entries(methods).filter(([, m]) => m.read && m.params === 'Record<string, never>' && m.guard.kind === 'Cap').sort((a, b) => own(a) - own(b)).map(([name]) => name);
+  const some = (names: string[]): Promise<Caller['holds']> => Promise.all(names.map((name) => rpc.call(name).then(() => undefined, (e: RpcError) => {
+    // A line that broke says nothing about rights.
+    if (!e.code) throw e;
+    return e.code === 403 ? heldIn(e.message) : undefined;
+  }))).then((all) => all.find((x) => x));
+  const first = some(tries.slice(0, 1));
+  first.catch(() => {});
   const s = (await rpc.call(session)) as { role: string; did: string | null; operatorSource: string | null };
   const caller: Caller = { role: s.role, did: s.did, operatorSource: s.operatorSource, local: ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(rpc.url).hostname) };
   if (s.role === 'operator') return caller;
-  // One refusal is enough, and each question is a way there and back: first what is about the running of a node, which hardly anybody is let see.
-  const own = ([, m]: [string, Method]): number => (m.guard.cap?.domain.startsWith('runtime.') ? 0 : 1);
-  for (const [name, m] of Object.entries(methods).sort((a, b) => own(a) - own(b))) {
-    if (!m.read || m.params !== 'Record<string, never>' || m.guard.kind !== 'Cap') continue;
-    const refused = await rpc.call(name).then(() => undefined, (e: RpcError) => {
-      // A line that broke says nothing about rights.
-      if (!e.code) throw e;
-      return e.code === 403 ? heldIn(e.message) : undefined;
-    });
-    if (refused) {
-      caller.holds = refused;
-      break;
-    }
-  }
+  caller.holds = await first;
+  for (let from = 1; from < tries.length && !caller.holds; from += AT_ONCE) caller.holds = await some(tries.slice(from, from + AT_ONCE));
   return caller;
 }

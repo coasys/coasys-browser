@@ -33,14 +33,16 @@ VIEW
                   DO ( CALL ( PROFILE call, NAME find ) )
                 we:icon ( PROP ( NAME name, VALUE "sparkle" ) )
                 we:text ( TEXT ( EXPR "call.finding ? 'Interpret is on' : 'Interpret'" ) )
-              we:button
-                PROP ( NAME size, VALUE "sm" )
-                PROP ( NAME variant, VALUE "soft" )
-                PROP ( NAME data-do, VALUE "canvas" )
-                PROP ( NAME data-new, EXPR "call.open > 0 ? 'yes' : null" )
-                ON ( EVENT click )
-                  DO ( CALL ( PROFILE call, NAME lines ) )
-                TEXT ( EXPR "call.open > 0 ? `Show ${call.open} new` : 'Canvas'" )
+              IF
+                TEST ( EXPR "call.found > 0" )
+                THEN
+                  we:button
+                    PROP ( NAME size, VALUE "sm" )
+                    PROP ( NAME variant, VALUE "soft" )
+                    PROP ( NAME data-do, VALUE "canvas" )
+                    ON ( EVENT click )
+                      DO ( CALL ( PROFILE call, NAME lines ) )
+                    TEXT ( EXPR "`Found in this call: ${call.found}`" )
               IF
                 TEST ( EXPR "call.open > 0" )
                 THEN

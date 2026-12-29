@@ -729,7 +729,7 @@ export class Calls {
   }
   private findings(at: In, person: (did: string) => { name: string }): Record<string, unknown> {
     const f = this.found(at.place.source, at.id);
-    if (!f) return { finds: false, finding: false, findSays: '', findNo: '', brain: false, open: 0, kinds: [], wait: '', bad: '' };
+    if (!f) return { finds: false, finding: false, findSays: '', findNo: '', brain: false, open: 0, found: 0, kinds: [], wait: '', bad: '' };
     const [state, behind, by] = [textOf(f, 'STATE') ?? 'off', Number(textOf(f, 'BEHIND') ?? 0), textOf(f, 'BY')];
     const who = by ? (by === at.place.me ? 'Your node' : `The node of ${person(by).name}`) : 'A node';
     const lines = (n: number) => `${n} line${n === 1 ? '' : 's'}`;
@@ -751,7 +751,7 @@ export class Calls {
     }
     const pause = Date.now() - Math.max(this.win.tiles.spoke, at.since) > PAUSE && !at.said.heard;
     const kinds = (part(f, 'CAN')?.[3] ?? []).flatMap((a) => { const m = /^with(out)?\.(.*)$/.exec(textOf(a, 'NAME') ?? ''); return m ? [{ do: textOf(a, 'NAME'), name: m[2], label: textOf(a, 'LABEL') ?? m[2], on: Boolean(m[1]) }] : []; });
-    return { finds: true, finding: state !== 'off', findState: state, findSays: at.asked || [say[state], changes ? `${changes} suggested change${changes === 1 ? '' : 's'} to what was there: look at each.` : ''].filter(Boolean).join(' '), open: Number(textOf(f, 'OPEN') ?? 0), kinds, waits, wait: waits && pause ? `${waits} suggestion${waits === 1 ? ' waits' : 's wait'}` : '', bad: state === 'failed' ? say.failed : '',
+    return { finds: true, finding: state !== 'off', findState: state, findSays: at.asked || [say[state], changes ? `${changes} suggested change${changes === 1 ? '' : 's'} to what was there: look at each.` : ''].filter(Boolean).join(' '), open: Number(textOf(f, 'OPEN') ?? 0), found: f[3].filter((c) => c[0] === 'REF').length, kinds, waits, wait: waits && pause ? `${waits} suggestion${waits === 1 ? ' waits' : 's wait'}` : '', bad: state === 'failed' ? say.failed : '',
       // A model that is not set up can be, on the page of the node. One that does not answer is there already.
       brain: state !== 'off' && /no language model/.test(textOf(f, 'LACKS') ?? ''),
       findNo: [at.no, state !== 'off' && textOf(f, 'LACKS') ? `${textOf(f, 'LACKS')} Another one in this space can do it.` : ''].filter(Boolean).join(' ') };

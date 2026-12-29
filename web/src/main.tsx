@@ -634,7 +634,12 @@ const canvas = (): void => {
   const found = at?.tree && part(at.tree, 'FOUND');
   empty.hidden = !found || world.links(id).length > 0;
   if (!found) return fly.look('', '', [], () => null, () => undefined);
-  if (!empty.hidden) empty.replaceChildren(el('b', '', 'Nothing here yet'), called.interprets(at!.address) ? 'What is found in what you say comes here, as suggestions to keep or skip.' : 'Switch on “Interpret” in the call: what is found in what you say comes here, as suggestions to keep or skip.');
+  if (!empty.hidden) {
+    const back = el('button', '', 'Back to the place');
+    back.type = 'button';
+    back.onclick = () => void plane.out();
+    empty.replaceChildren(el('b', '', 'Nothing here yet'), called.interprets(at!.address) ? 'What is found in what you say comes here, as suggestions to keep or skip.' : 'Switch on “Interpret” in the call: what is found in what you say comes here, as suggestions to keep or skip.', back);
+  }
   const items = world.links(id).map((l) => split(l.child).address);
   const frame = (a: string) => [...document.querySelectorAll<HTMLElement>('.frame')].find((f) => f.dataset.path === `${plane.currentPath.join('/')}/${at!.source}|${coded(a)}`);
   requestAnimationFrame(() => fly.look(id, called.where?.id === at!.address ? at!.address : '', items, (a) => openAt(at!.source, a), frame));

@@ -24,8 +24,9 @@
 .cap .judge button { pointer-events: auto; height: 24px; padding: 0 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--we-role-text); font-size: 12px; font-weight: 600; cursor: pointer; }
 .cap .judge .yes { background: var(--we-role-text); color: var(--we-role-ground); }
 .frame[data-size='low'] > .cap .m > .judge { display: flex; }
-.emptycall { position: fixed; left: 50%; top: 46%; translate: -50% -50%; z-index: 19; max-width: 380px; text-align: center; color: var(--dim); font-size: 15px; line-height: 1.5; pointer-events: none; }
+.emptycall { position: fixed; left: 50%; top: 46%; translate: -50% -50%; z-index: 19; max-width: min(380px, calc(100vw - 24px)); text-align: center; color: var(--dim); font-size: 15px; line-height: 1.5; pointer-events: none; }
 .emptycall b { display: block; color: var(--we-role-text); font-size: 18px; margin-bottom: 4px; }
+.emptycall button { pointer-events: auto; margin-top: 10px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--we-role-text); font: inherit; cursor: pointer; }
 /* Beside the window of a call there is room for one of them. */
 :root:has(.call[data-size='middle']:not([hidden])) .hello { margin-left: 196px; max-width: calc(100vw - var(--west, 0px) - var(--east, 0px) - 420px); }
 :root:has(.call[data-size='middle']:not([hidden])):has(.hello:not([hidden])) .horizon b { display: none; }

@@ -104,6 +104,7 @@ something that was there before is looked at one by one, because a small model s
 
 The level of a call is a canvas that begins empty. On it stands what was found, and what was there before and is spoken of by name (half of
 the words of its name in one line, two at least). "Said in 3 lines" is counted the same way: the model does not say which line a thing came from.
+The button in the call window is there only once something was found, and says how many (`Found in this call: 3`). While the level is still empty it has a way back to the place.
 
 ## Who is where
 

@@ -4,6 +4,7 @@
  * of it knows a certain place, and no view can draw over it.
  */
 import { SHOWN } from './arrange';
+import { countWords } from './botof';
 import { EXAMPLES, type Levels, split } from './levels';
 import { tintOf } from './look';
 import { el } from './panel';
@@ -35,10 +36,13 @@ export class Horizon {
     const top = on && this.plane.current !== this.world.root && this.plane.current !== EXAMPLES && home !== this.world.node ? this.world.at(home)?.tree : undefined;
     const kind = !top || !['PERSPECTIVE', 'NEIGHBOURHOOD'].includes(top[0]) ? '' : top[0] === 'PERSPECTIVE' ? 'private' : this.world.readOnly(home) ? 'read' : 'shared';
     const label = kind ? this.world.label(home) : undefined;
-    const people = label?.faces?.length ?? 0;
+    const faces = label?.faces ?? [];
+    const bots = faces.filter((f) => f.ofName).length;
+    const people = faces.length - bots;
     // A place of my own says where it is kept: on a host it is with somebody else.
     const kept = this.world.carrier();
-    const text = { private: !kept || (!kept.here && !kept.host) ? 'Only me' : `Only me · on ${kept.here ? 'this computer' : kept.host}`, read: 'Read only', shared: people > 1 ? `Shared · ${people} people` : 'Shared', '': '' }[kind]!;
+    const shared = bots > 0 ? `Shared · ${countWords(people, bots)}` : people > 1 ? `Shared · ${people} people` : 'Shared';
+    const text = { private: !kept || (!kept.here && !kept.host) ? 'Only me' : `Only me · on ${kept.here ? 'this computer' : kept.host}`, read: 'Read only', shared, '': '' }[kind]!;
     this.el.hidden = !kind;
     // A view that fills the place has its own words at the top.
     this.el.toggleAttribute('data-view', this.world.hasContent(this.plane.current));

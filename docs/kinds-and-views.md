@@ -73,7 +73,7 @@ of the shapes, fields and flows; it has none for a space itself, and nobody who 
 A space can bring views (`dna.ts`, `views.ts`): records with a key and a version, the text as a file of the node's file language. A change is one
 more version, so an earlier one can be brought back, on the page that says what the place is. Mine come first (kept on this device), then the
 space's, then the browser's. A view from a space is never trusted; one that can not be read or drawn is left out, and the level says why.
-The page that says what a place is shows its modules; see [The DNA page](#the-dna-page). What comes with WE and the browser is folded away as "Built in" (`builtin.ts`), and a line of text (`we://TextBlock`) is among them.
+The page that says what a place is shows its modules; see [The DNA page](#the-dna-page). Kinds whose address the browser keeps are folded away behind "Built in: N" (`builtin.ts`), and a line of text (`we://TextBlock`) is among them.
 
 ## The other side of a space
 
@@ -93,7 +93,7 @@ with a word of the DNA in it (`place|/?Task`) opens the back at that word. "More
 
 First the name, the one line for the agent, and the modules that are installed (`dna-board.tsx`). The line is the one from the bottom of the window (`ask.ts`): it stands in the page while the
 first view is up, and goes back when a module is opened. AD4M has no modules yet. One is the set its kinds came with (`groupsOf` in `dna-map.ts`), and what no set brought is "Made here".
-"Add" opens the sets one can bring in. What the place says about itself is behind "About this perspective".
+"Add" opens the sets one can bring in. Above "About this perspective", "Built in" is closed at first (`builtin-models.ts`). It reads Call and Chat message from the talk set the browser brings (`trees/bundles/talk.tree`), with the same rows as any model. A person has no shape there: a space says a name, about and the DID, and each person writes those elsewhere. Nothing in the section can be renamed, taken away or given a field. What the place says about itself is behind "About this perspective".
 
 An opened module shows, from top to bottom:
 

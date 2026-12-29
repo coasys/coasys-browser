@@ -1,6 +1,7 @@
 /**
  * Views that stand in a space, and kinds that people add: on a served page, and with AD4M_WORLD also in two windows over a
- * throwaway executor.  node scripts/check-dna.mjs [folder for pictures]
+ * throwaway executor. The built-in models are read on the first view, closed at first, and nothing of them can be changed.
+ * node scripts/check-dna.mjs [folder for pictures]
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { counter, launch, person, poll, sourceOf } from './lib.mjs';
@@ -23,6 +24,54 @@ const install = (w, source, body, more = {}) => w.page.evaluate(([s, b, m]) => w
   const w = await person(await browser.newContext(wide), { shots, name: 'hand-', shut: true });
   const { page } = w;
   await w.go('notes|', 'notes|/?');
+  {
+    const box = page.locator('.flipside .dna-builtin');
+    const edits = () => page.locator('.dna-builtin input, .dna-builtin .md-add, .dna-builtin [data-word^="!"], .dna-builtin button:not([disabled])').count();
+    ok('built in: one section, closed at first', (await box.count()) === 1 && (await box.getAttribute('open')) === null);
+    const names = await page.locator('.flipside .dna-builtin [data-read] h3').allInnerTexts();
+    ok('built in: Call, Chat message and Person', names.join(', ') === 'Call, Chat message, Person', names);
+    ok('built in: nothing in it can be changed', (await edits()) === 0, await edits());
+    const see = async (file) => {
+      if (!shots) return;
+      await box.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await page.waitForTimeout(80);
+      await page.screenshot({ path: `${shots}/${file}.png` });
+    };
+    const setOpen = async (open) => {
+      if (((await box.getAttribute('open')) !== null) !== open) await box.locator('summary').click();
+      await page.waitForTimeout(60);
+    };
+    const look = (id) => page.evaluate((x) => window.browser.look.choose(x), id);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await look('glow-dark');
+    await setOpen(false);
+    await see('builtin-closed-dark-1440');
+    await setOpen(true);
+    const call = page.locator('.dna-builtin [data-read=Call]');
+    ok('built in: it opens, and a call is read as the other models are', (await box.getAttribute('open')) !== null && /Started/.test(await call.innerText()) && (await page.locator('.dna-builtin [data-read=Call] [data-row=started] .md-name').getAttribute('title')) === 'when it began' && /date/.test(await page.locator('.dna-builtin [data-read=Call] [data-row=started] .md-kind').innerText()));
+    ok('built in: still nothing to change once it is open', (await edits()) === 0);
+    const fields = await page.evaluate(() => [...document.querySelectorAll('.dna-builtin [data-read]')].map((a) => `${a.getAttribute('aria-label')}: ${[...a.querySelectorAll('.md-name')].map((e) => e.textContent).join(', ')}`));
+    ok('built in: the fields of each', fields.join(' | ') === 'Call: Started, Ended, Present, Place | Chat message: Text, On | Person: Name, About, DID', fields);
+    const present = await page.locator('.dna-builtin [data-read=Call] [data-row=present]').innerText();
+    ok('built in: who was in a call can be many and points at anything, and a message needs its text', /many/.test(present) && /anything/.test(present) && /needed/.test(await page.locator('.dna-builtin [data-read=Message] [data-row=text]').innerText()), present);
+    ok('built in: a person has no shape', /no shape/.test(await page.locator('.dna-builtin [data-read=Person]').innerText()));
+    await see('builtin-open-dark-1440');
+    await look('glow-light');
+    await see('builtin-open-light-1440');
+    await setOpen(false);
+    await see('builtin-closed-light-1440');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await see('builtin-closed-light-390');
+    await setOpen(true);
+    await see('builtin-open-light-390');
+    await look('glow-dark');
+    await see('builtin-open-dark-390');
+    await setOpen(false);
+    await see('builtin-closed-dark-390');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await look('glow-dark');
+    await setOpen(false);
+  }
   await about(w);
   ok('the page of a place offers to add a kind, to who may', /add a kind of thing/.test(await text(page, '.flipside')));
   await word(w, '!kind');

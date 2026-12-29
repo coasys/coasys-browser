@@ -2,7 +2,7 @@
 
 [README](../README.md) · [Node](node.md) · [Me](me.md) · [Checks](checks.md)
 
-A shared perspective goes over a link language. The browser knows two: one over a link server, and one over Holochain. In the top bar of a shared perspective stands the sign of it, and a press on it slides up a page that says how it goes (`web/src/how`).
+A shared perspective goes over a link language. The browser knows two: one over a link server, and one over Holochain. At the right of the top bar of a shared perspective, between the faces of its people and "Invite", stands the sign of it, and a press on it slides up a page that says how it goes (`web/src/how`).
 
 ## The sign
 

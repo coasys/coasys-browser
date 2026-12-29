@@ -53,8 +53,11 @@ the words: the dot stays neutral, and the word says which. What has others below
 when all of these agree. One press beside the chosen thing says it (`strip.ts`; another part of the page puts something there with
 `map.strip.add({ key, make })`). As a tree (`treeplace.ts`) each thing is a box with its name in it. `scripts/check-affairs.mjs`, `check-read.mjs`.
 Who takes a thing (`takes.ts`) is a field of its kind that leads to a person, else the one its set names with `WHO`: beside the chosen thing the
-faces of the people of the place take it with one press, and a name is written, as We writes it. A link to one thing (`goto.ts`) names the place
-and the thing in the fragment of the page's address and holds no token; who is not in the place is asked to join first.
+faces of the people of the place take it with one press, and a name is written, as We writes it. A link (`goto.ts`) names a place, and
+where it is about one thing also the thing, in the fragment of the page's address, and holds no token. "Copy link" gives the one to a thing,
+"Invite" and "Copy the link" at home the one to the place. Who is not in the place is asked to join first; who is in it goes there. The link
+begins with the page it was copied on, and with `https://app.coasys.app/` where others could not open that one (the desktop program, a page of
+one's own computer). "Join with a link" takes the link or the bare `neighbourhood://` address.
 
 ## Connections
 

@@ -54,6 +54,21 @@ const is = (want, ms = 30_000) => poll(async () => (await mood()) === want, ms);
 ok('at home there is no sign in the bar', !(await sign.count()));
 await y.go(at);
 ok('in a shared perspective there is one: a server, and it is quiet', (await is('ok')) && (await page.locator('.bar [data-how-mark]').getAttribute('data-way')) === 'server', await mood());
+// At the right of the bar: the faces, the sign, Invite, the chat. The sign stands there and nowhere else.
+const rightOf = () => page.evaluate(() => ({ signs: document.querySelectorAll('.bar [data-how]').length, at: ['[data-faces]', '[data-how]', '[data-invite]', '[data-talk]'].map((s) => document.querySelector(`.bar ${s}`)?.getBoundingClientRect()).map((r) => r && [Math.round(r.left), Math.round(r.right)]) }));
+ok('at the right: the people, the sign, Invite, the chat', await poll(async () => { const r = await rightOf(); return r.signs === 1 && r.at.every((x, i) => x && (!i || x[0] >= r.at[i - 1][1] - 0.5)); }, 20000), await rightOf());
+// In narrower windows nothing runs over the edge: the faces give way, whole ones, and Invite stays.
+const size = page.viewportSize();
+for (const width of [960, 720]) {
+  await page.setViewportSize({ width, height: size.height });
+  const fits = () => page.evaluate(() => ({
+    over: [...document.querySelectorAll('.bar button, .bar we-button')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5 && !e.closest('[data-faces]')).length,
+    squeezed: [...document.querySelectorAll('.bar [data-faces] button')].filter((e) => e.getBoundingClientRect().width < 27).length,
+    invite: Boolean(document.querySelector('.bar [data-invite]')?.getBoundingClientRect().width),
+  }));
+  ok(`at ${width} nothing runs over, no face is squeezed, and Invite is there`, await poll(async () => { const f = await fits(); return !f.over && !f.squeezed && f.invite; }, 10000), await fits());
+}
+await page.setViewportSize(size);
 ok('and it says so to who can not see it', /over a server/i.test(await sign.evaluate((e) => `${e.title} ${e.getAttribute('label') ?? ''} ${e.label ?? ''}`)), await sign.evaluate((e) => e.outerHTML.slice(0, 300)));
 await y.shot('1-bar');
 

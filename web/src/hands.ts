@@ -59,8 +59,8 @@ async function small(file: File, most = 512): Promise<string> {
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? '') === JSON.stringify(b ?? '');
 /** Smaller circles are gone into first: there is no room to write in them. */
 const ROOM = 130;
-/** So long one reads that it is copied, then the box is gone. */
-const COPIED = 900;
+/** So long one reads that it is copied and what it does, then the box is gone. */
+const COPIED = 3000;
 
 export class Hands {
   private open?: { ask: Ask; box: HTMLElement; step: number; values: Record<string, unknown>; fill: () => void; over?: () => void };
@@ -326,7 +326,7 @@ export class Hands {
     const row = el('div', 'picks');
     const [go, shut] = [el('button', 'go', 'Copy'), el('button', '', 'Close')];
     go.type = shut.type = 'button';
-    go.onclick = () => void navigator.clipboard.writeText(ask.copy!).then(() => { note.textContent = 'Copied'; setTimeout(() => this.open?.box === box && box.contains(note) && this.leave(), COPIED); }, () => (field.select(), (note.textContent = 'This page may not copy: it is selected, press Ctrl+C')));
+    go.onclick = () => void navigator.clipboard.writeText(ask.copy!).then(() => { note.textContent = `Copied. ${ask.hint}`; setTimeout(() => this.open?.box === box && box.contains(note) && this.leave(), COPIED); }, () => (field.select(), (note.textContent = 'This page may not copy: it is selected, press Ctrl+C')));
     shut.onclick = () => this.leave();
     row.append(go, shut);
     box.replaceChildren(el('span', 'what', ask.title), field, note, row);
@@ -401,7 +401,10 @@ export class Hands {
       return;
     }
     const chosen = here ? this.world.rim(this.picked!) : undefined;
-    const rim = here ? chosen : this.world.rim(id);
+    // Of the level itself "Invite" is in the bar, and not here too.
+    const own = here ? undefined : this.world.rim(id);
+    const acts = own?.acts.filter((a) => a.id !== `${id}/!invite`) ?? [];
+    const rim = here ? chosen : own && (acts.length || own.note) ? { ...own, acts } : undefined;
     const over = this.plane.over;
     const corner = this.plane.corner();
     const now = JSON.stringify([corner, id, here, rim?.note, rim?.acts.map((a) => [a.title, a.confirm, a.copy])]);

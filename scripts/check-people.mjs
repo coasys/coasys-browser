@@ -113,17 +113,18 @@ ok('and when one has another name again it stands alone', await mira.until((d) =
 
 // ---- a link to invite with ----
 
-await mira.page.locator('.rim button', { hasText: 'Invite' }).click();
+await mira.page.locator('.bar [data-invite]').click();
 await mira.page.waitForTimeout(200);
 await mira.shot('26-invite');
-ok('the link is shown whole', (await mira.page.locator('.over .edit input').inputValue()) === garden.url);
-await mira.page.locator('.over .edit button', { hasText: 'Copy' }).click();
-ok('and copied, and nothing is sent for it', (await poll(() => mira.page.evaluate(() => navigator.clipboard.readText()).then((t) => t === garden.url))) && /Copied/.test(await mira.page.locator('.over .note').innerText()));
-ok('then the box shuts by itself', await poll(async () => !(await mira.page.locator('.over .edit').count()), 4000));
+const invite = `https://app.coasys.app/#${new URLSearchParams({ to: garden.url })}`;
+ok('the link to the app is shown whole', (await mira.page.locator('.bar-ask input').inputValue()) === invite, await mira.page.locator('.bar-ask input').inputValue());
+await mira.page.locator('.bar-ask button', { hasText: 'Copy' }).click();
+ok('and copied, and nothing is sent for it', (await poll(() => mira.page.evaluate(() => navigator.clipboard.readText()).then((t) => t === invite))) && /Copied.*led into this place/.test(await mira.page.locator('.bar-ask .note').innerText()));
+ok('then the box shuts by itself', await poll(async () => !(await mira.page.locator('.bar-ask').count()), 4000));
 const own = await outside.mira.perspective.add('Mine alone');
 await mira.until((i) => window.browser.world.links('home').some((l) => l.child === i), `${sourceOf(world.mira, own.uuid)}|`);
 await mira.go(`${sourceOf(world.mira, own.uuid)}|`);
-ok('a space of one’s own has neither people nor an invitation', !(await mira.circles(`${sourceOf(world.mira, own.uuid)}|`)).some((c) => c.name === 'People') && (await mira.page.locator('.rim button').count()) === 0);
+ok('a space of one’s own has neither people nor an invitation', !(await mira.circles(`${sourceOf(world.mira, own.uuid)}|`)).some((c) => c.name === 'People') && (await mira.page.locator('.rim button, .bar [data-invite]').count()) === 0);
 const reader = await person(await wide(), { url: world.mira.url, token: world.mira.read });
 await reader.go(`${M}|`);
 const seen_ = await reader.until((g) => window.browser.world.map(g)?.things.some((x) => x.name === 'Plant the hedge'), `${M}|`);

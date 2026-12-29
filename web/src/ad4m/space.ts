@@ -39,7 +39,7 @@ import { type Deed, type Hand, LATE, Sent } from './sent';
 import { sinceTree } from './since';
 import { SINCE } from '../since';
 import { clip, titleOf } from '../names';
-import { BOOKS, connectsOf, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
+import { BOOKS, connectsOf, FLOW_GIVES, FLOW_MANY, FLOW_SAYS, givesTarget, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
 import type { RpcError } from '../node/rpc';
 import { type Handle, type LinkSeen, NAMELESS, type Reader, type Row, SCHEME, SPACE } from './reader';
 import { KEY_WAIT, POLL_MS, QUIET_MS, stopAsking, waitingForKey, type KeyWaitStatus } from '../keywait';
@@ -851,7 +851,14 @@ export class Ad4mSpace implements PageSource {
     return this.steps('', 'How things move', 'flow', change.name, as, async () => {
       const of = (source: string, predicate: string) => this.reader.links(uuid, { source, predicate });
       const states = uri ? await Promise.all([...new Set((await of(uri, 'ad4m://hasState')).map((l) => l.target))].map(async (at) => ({ uri: at, name: (await of(at, 'ad4m://stateName'))[0]?.target ?? '', value: Number((await of(at, 'ad4m://stateValue'))[0]?.target) }))) : [];
-      await this.writer!.state(uuid, flowMore(change, this.groups!.get(change.of)!.shape.cls, uri ? { uri, states } : undefined));
+      const cls = (kind: string) => this.groups!.get(kind)?.shape.cls ?? kind;
+      const facts = change.facts && { ...change.facts, ...(change.facts.gives ? { gives: change.facts.gives.map(cls) } : {}) };
+      const links = change.states.length || change.steps.length || !uri ? flowMore({ ...change, facts }, cls(change.of), uri ? { uri, states } : undefined) : [];
+      if (links.length) await this.writer!.state(uuid, links);
+      // Said anew of a flow that is there: one statement in place of the one before.
+      if (uri && facts?.many) await this.writer!.note(uuid, uri, FLOW_MANY, () => Literal.from(facts.many!).toUrl());
+      if (uri && facts?.says) await this.writer!.note(uuid, uri, FLOW_SAYS, () => Literal.from(facts.says!).toUrl());
+      if (uri && facts?.gives) await this.writer!.note(uuid, uri, FLOW_GIVES, () => givesTarget(facts.gives!));
       this.reshape();
     });
   }
@@ -2111,7 +2118,8 @@ export class Ad4mSpace implements PageSource {
       );
       const named = [...this.groups].map(([name, g]) => [name, g.shape] as const);
       // A flow names the classes it is for; here a kind has its name in this space.
-      this.flows = flows.map((f) => ({ ...f, of: f.of.map((c) => named.find(([, s]) => s.cls === c || s.name === c)?.[0] ?? c) }));
+      const kindOfClass = (c: string) => named.find(([, s]) => s.cls === c || s.name === c)?.[0] ?? c;
+      this.flows = flows.map((f) => ({ ...f, of: f.of.map(kindOfClass), ...(f.gives ? { gives: f.gives.map(kindOfClass) } : {}) }));
       this.canvas = placeShape(shapes);
       this.form = talkForm(shapes);
       this.askHome();
@@ -2534,7 +2542,7 @@ const newId = (): string => `ad4m://obj/${Array.from(crypto.getRandomValues(new 
 /** A shape is links too: `sh://` ones, on the shape's own address. */
 const ofShape = ({ predicate: p }: LinkSeen): boolean => p.startsWith('sh://') || p.startsWith('http://www.w3.org/ns/shacl#') || p === NOTE || p === 'ad4m://shape' || p === 'ad4m://has_shape' || FLOWS.includes(p);
 /** What a flow is made of, too. The last links of one that comes are its steps. */
-const FLOWS = ['ad4m://has_flow', 'ad4m://flow_uri', 'ad4m://hasState', 'ad4m://hasTransition', 'ad4m://stateName', 'ad4m://stateValue', 'ad4m://actionName', 'ad4m://fromState', 'ad4m://toState', 'ad4m://consensusRule'];
+const FLOWS = ['ad4m://has_flow', 'ad4m://flow_uri', 'ad4m://hasState', 'ad4m://hasTransition', 'ad4m://stateName', 'ad4m://stateValue', 'ad4m://actionName', 'ad4m://fromState', 'ad4m://toState', 'ad4m://consensusRule', FLOW_GIVES, FLOW_MANY, FLOW_SAYS];
 
 /** The same tree. */
 function equal(a: Tree | null, b: Tree | null): boolean {

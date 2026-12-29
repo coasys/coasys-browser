@@ -194,7 +194,7 @@ export class Flip {
     const path = e.composedPath();
     if (document.querySelector('dialog[open], :popover-open') || path.some((n) => n instanceof HTMLElement && (/^(input|textarea|select)$/i.test(n.tagName) || n.isContentEditable))) return;
     // A press on a button is the button's; every other key is one of the map, which is not there.
-    if (e.key === 'Tab' || ((e.key === 'Enter' || e.key === ' ') && path.some((n) => n instanceof HTMLElement && /^(button|a|summary)$/i.test(n.tagName)))) return;
+    if (e.key === 'Tab' || ((e.key === 'Enter' || e.key === ' ') && path.some((n) => n instanceof Element && (/^(button|a|summary)$/i.test(n.tagName) || n.getAttribute('role') === 'button')))) return;
     if (this.host.leaves(e.key)) return;
     if (e.key === 'Escape') {
       if (path.some((n) => n instanceof Element && n.getAttribute('aria-expanded') === 'true' && !this.el.contains(n))) return;

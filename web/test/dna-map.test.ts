@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { builtIn } from '../src/builtin';
 import { describe, type Open } from '../src/describe';
-import { bareOf, factsOf, fitsOf, groupsOf } from '../src/dna-map';
+import { bareOf, factsOf, fitsOf, groupsOf, setOf } from '../src/dna-map';
 import { MemorySpace } from '../src/memory';
-import { apart, modulesOf } from '../src/modules';
+import { apart, modulesOf, saysMore } from '../src/modules';
 import { data, tree } from './text';
 
 const opens = (s: MemorySpace): Open => (a, ask) => s.open(a, ask);
@@ -109,4 +109,24 @@ test('a place where only something was said still has nothing in it', () => {
   const facts = (said: boolean) => ({ title: '', whatFor: '', guessed: false, views: [], addKind: true, kinds: [{ name: 'Text', label: 'Text', whatFor: '', cls: 'we://TextBlock', icon: '', fields: [], flows: [], ...(said ? { said } : {}) }] });
   assert.deepEqual([bareOf(facts(true)), bareOf(facts(false))], [true, true]);
   assert.deepEqual(groupsOf(facts(true), []).map((g) => g.key), ['built-in']);
+});
+
+test('the two facts of a flow: said in a tree, read on the page, and what a set says by now is offered where it is missing', () => {
+  const text = (more: string) => `PERSPECTIVE p\n  DNA\n    MAY ( VALUE dna )\n    SHAPE ( NAME Job, ADDRESS "x://y/Job", PROPERTY ( NAME title, TYPE string ) )\n    FLOW ( NAME Doing, FOR Job, ${more}STATE ( NAME open ), STATE ( NAME done ), TRANSITION ( NAME end, FROM open, TO done ) )`;
+  const facts = (more: string) => factsOf(opens(space(text(more))))!;
+  const whole = facts('GIVES Job, MANY out, SAYS "One becomes several", ').kinds[0]!.flows[0]!.whole!;
+  assert.deepEqual([whole.gives, whole.many, whole.says], [['Job'], 'out', 'One becomes several']);
+  const wrong = facts('MANY sideways, ').kinds[0]!.flows[0]!.whole!;
+  assert.deepEqual([wrong.gives, wrong.many, wrong.says], [undefined, undefined, undefined]);
+  const set = setOf(tree(`BUNDLE y\n  NAME "Y"\n  SHAPE ( NAME Job, ADDRESS "x://y/Job", PROPERTY ( NAME title, TYPE string ) )\n  FLOW ( NAME Doing, FOR Job, MANY out, GIVES Job, SAYS "A job", STATE ( NAME open ) )`));
+  const more = (m: string) => saysMore(modulesOf(facts(m), [set]).modules[0]!).map((t) => t[3].map((c) => `${c[0]} ${c[1]}`).join(', '));
+  assert.deepEqual(more(''), ['NAME Doing, FOR Job, GIVES Job, MANY out, SAYS A job']);
+  assert.deepEqual(more('SAYS "Our own words", '), ['NAME Doing, FOR Job, GIVES Job, MANY out'], 'what somebody said here stays');
+  assert.deepEqual(more('GIVES Job, MANY in, SAYS "x", '), []);
+  // It goes in, and the states are as they were.
+  const s = space(text(''));
+  const [t] = saysMore(modulesOf(factsOf(opens(s))!, [set]).modules[0]!);
+  assert.equal(s.act(['EMIT', null, false, [['OP', 'act', false, [['ARG', '', false, []], ['ARG', 'flow', false, []], ['ARG', null, false, [t!]]]]]])[0], 'RECEIPT');
+  const now = factsOf(opens(s))!.kinds[0]!.flows[0]!.whole!;
+  assert.deepEqual([now.many, now.says, now.states.map((x) => x.name), now.steps.length], ['out', 'A job', ['open', 'done'], 1]);
 });

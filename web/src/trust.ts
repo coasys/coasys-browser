@@ -10,7 +10,7 @@
  */
 import { APP } from './brand';
 import { asAct, offered, type Offered, type Went } from './can';
-import { ofBundle, treeIn, typeName, VIEWS } from './dna';
+import { factsIn, ofBundle, treeIn, typeName, VIEWS } from './dna';
 import { clip, plainly, shown, titleOf, words } from './names';
 import { node as n, part, textOf, type Tree } from './tree';
 
@@ -130,6 +130,9 @@ export function say(action: Tree, open: Open): Said {
         if (kindTree[0] === 'FLOW') {
           const [states, steps] = ['STATE', 'TRANSITION'].map((w) => kindTree[3].filter((c) => c[0] === w));
           const about = quoted(textOf(kindTree, 'LABEL') ?? textOf(kindTree, 'FOR') ?? '');
+          // Only what is said about the flow: nothing of how a thing moves is another.
+          const facts = factsIn(kindTree);
+          if (!states.length && !steps.length) return [`This says more about how a ${about} moves in ${place}${all}: ${[facts.says && quoted(facts.says), facts.gives && `what comes out is ${facts.gives.map((g) => quoted(g)).join(', ')}`, facts.many && { in: 'many become one', out: 'one becomes many', both: 'many go in and many come out' }[facts.many]].filter(Boolean).join(', ')}. Nothing moves in another way.`, 'say more about a flow'];
           return [`This changes how a ${about} moves in ${place}${all}: ${[states.length && `it can be ${names(states)}`, steps.length && `there ${steps.length > 1 ? 'are the steps' : 'is the step'} ${names(steps)}`].filter(Boolean).join(', and ')}. States and steps can not be taken away again.`, 'change how things move'];
         }
         const fields = kindTree[3].filter((c) => c[0] === 'PROPERTY' || c[0] === 'RELATION').map((f) => `${quoted(textOf(f, 'NAME') ?? '')} (${f[0] === 'RELATION' ? 'a link' : typeName(textOf(f, 'TYPE') ?? 'string')})`);

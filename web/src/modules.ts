@@ -4,7 +4,8 @@
  */
 import { type DnaFacts, type DnaGroup, type DnaKind, groupsOf, type KindSet } from './dna-map';
 import type { Dna } from './river/river';
-import { textOf } from './tree';
+import { factsIn } from './dna';
+import { node as n, textOf, type Tree } from './tree';
 
 export interface Module extends DnaGroup { /** A few words, for its card. */ says: string; /** The whole sentence, for who opened it. */ whole?: string; /** What its set could still bring, when not all of it is here. */ set?: KindSet; dna: Dna }
 
@@ -61,6 +62,21 @@ export function modulesOf(facts: DnaFacts, sets: KindSet[]): { modules: Module[]
     const whole = set?.bundle && textOf(set.bundle, 'WHAT_FOR');
     return { ...g, set, whole, dna: dnaIn(g.kinds, hues), says: (set?.bundle && textOf(set.bundle, 'SAYS')) ?? said ?? whole ?? upper(list(g.kinds.slice(0, 4).map((k) => k.label))) };
   }) };
+}
+/**
+ * What the set of a module says of its flows by now and the place does not know: it was taken before that was written down. Only statements beside a
+ * flow that is there, so nothing that is made changes, and what somebody here said themselves stays.
+ */
+export function saysMore(m: Module): Tree[] {
+  return (m.set?.bundle?.[3] ?? []).filter((c) => c[0] === 'FLOW').flatMap((f) => {
+    const [name, of] = [textOf(f, 'NAME')!, textOf(f, 'FOR')!];
+    const here = m.kinds.find((k) => k.name === of)?.flows.find((x) => x.name === name)?.whole;
+    const said = factsIn(f);
+    if (!here) return [];
+    const gives = here.gives ? undefined : said.gives?.every((g) => m.kinds.some((k) => k.name === g)) ? said.gives : undefined;
+    const more = [...(gives ?? []).map((g) => n('GIVES', g)), ...(said.many && !here.many ? [n('MANY', said.many)] : []), ...(said.says && !here.says ? [n('SAYS', said.says)] : [])];
+    return more.length ? [n('FLOW', null, n('NAME', name), n('FOR', of), ...more)] : [];
+  });
 }
 /** The module a kind is in. */
 export const moduleOf = (modules: Module[], kind: string): Module | undefined => modules.find((m) => m.kinds.some((k) => k.name === kind));

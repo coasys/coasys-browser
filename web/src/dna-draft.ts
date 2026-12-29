@@ -17,13 +17,13 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
 export const valueOf = (f: Field): string => (f.type === 'ref' || f.of ? 'ref' : f.type);
 /** What is said of a property, as the page has read it. */
 export const nowOf = (f: Field, hidden = false): Required<Aspects> => ({ label: f.label, hide: hidden, needed: f.required, many: f.many, type: valueOf(f), is: f.is ?? '', words: f.options.map((o) => ({ value: o.value, label: o.label, ...(o.hue === undefined ? {} : { hue: o.hue }) })) });
-/** One more change of a property. What is as it was again is no change. */
-export function put(d: Draft, name: string, now: Aspects, change: Aspects): Draft {
+/** One more change of a property. What is as it was again is no change. `reads`: the word one reads for it, where a set has another than the place. */
+export function put(d: Draft, name: string, now: Aspects, change: Aspects, reads = now.label): Draft {
   const was = { ...d.was[name] };
   const to: Record<string, unknown> = { ...d.to[name] };
   for (const k of Object.keys(change) as (keyof Aspects)[]) {
     if (!(k in was)) Object.assign(was, { [k]: now[k] });
-    if (same(was[k], change[k])) delete to[k], delete (was as Record<string, unknown>)[k];
+    if (k === 'label' ? same(reads, change[k]) : same(was[k], change[k])) delete to[k], delete (was as Record<string, unknown>)[k];
     else to[k] = change[k];
   }
   const { [name]: _, ...rest } = d.to;

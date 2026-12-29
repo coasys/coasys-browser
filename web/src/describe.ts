@@ -60,6 +60,8 @@ export interface Description {
   fields: Field[];
   /** Those somebody hid here: things may have a value there, and it is kept. */
   hidden?: Field[];
+  /** Somebody gave the fields their order. */
+  ordered?: boolean;
   inside: Inside[];
   deeds: Deed[];
   flows: Flow[];
@@ -117,6 +119,7 @@ export function readDescription(t: Tree): Description {
       steps: all(f, 'STEP').map((s) => ({ name: text(s, 'NAME'), from: text(s, 'FROM'), to: text(s, 'TO'), needs: number(s, 'NEEDS') ?? 1, whatFor: text(s, 'WHAT_FOR') })),
     })),
     each: each && readDescription(each),
+    ...(part(t, 'ORDERED') ? { ordered: true } : {}),
     arrange: readArrange(part(t, 'ARRANGE')),
     kept: kept && { by: String(kept[1] ?? ''), what: text(kept, 'WHAT') },
     missing: all(t, 'MISSING').map((m) => String(m[1] ?? '')),

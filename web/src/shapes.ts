@@ -243,7 +243,7 @@ export function kindOf(name: string, shapes: Map<string, Shape>, flows: Flow[]):
   const mine = flows.filter((f) => f.of.includes(name)).map((f) => n('FLOW', null, n('NAME', f.name), ...(f.hint ? [n('WHAT_FOR', f.hint)] : []), ...(f.gives ?? []).map((g) => n('GIVES', g)), ...(f.many ? [n('MANY', f.many)] : []), ...(f.says ? [n('SAYS', f.says)] : []),
     ...f.states.map((s) => n('STATE', null, n('NAME', s.name), ...(s.hint ? [n('WHAT_FOR', s.hint)] : []))),
     ...f.steps.map((s) => n('STEP', null, n('NAME', s.name), n('FROM', s.from), n('TO', s.to), n('NEEDS', s.needs), ...(s.hint ? [n('WHAT_FOR', s.hint)] : [])))));
-  return [n('KIND', 'RECORD'), n('NAME', name), ...(shape.cls ? [n('ADDRESS', shape.cls)] : []), n('LABEL', labelOf(name, shapes)), ...(sayOf(shape) ? [n('WHAT_FOR', sayOf(shape)!)] : []), ...(shape.colour === undefined ? [] : [n('COLOUR', shape.colour)]), ...(shape.first === undefined ? [] : [n('SUGGEST', shape.first)]), ...(shape.icon ? [n('ICON', shape.icon)] : []), ...(shape.arrange ? [shape.arrange] : []), ...fields, ...mine];
+  return [n('KIND', 'RECORD'), n('NAME', name), ...(shape.order ? [n('ORDERED')] : []), ...(shape.cls ? [n('ADDRESS', shape.cls)] : []), n('LABEL', labelOf(name, shapes)), ...(sayOf(shape) ? [n('WHAT_FOR', sayOf(shape)!)] : []), ...(shape.colour === undefined ? [] : [n('COLOUR', shape.colour)]), ...(shape.first === undefined ? [] : [n('SUGGEST', shape.first)]), ...(shape.icon ? [n('ICON', shape.icon)] : []), ...(shape.arrange ? [shape.arrange] : []), ...fields, ...mine];
 }
 /** A group of records of one shape: what each of them is stands under `EACH`. */
 export const groupOf = (address: string, name: string, shapes: Map<string, Shape>, flows: Flow[]): Tree =>

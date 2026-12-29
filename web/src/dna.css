@@ -51,6 +51,7 @@
 .dna .dna-row1 { width: fit-content; display: flex; align-items: baseline; gap: 14px; padding: 4px 0; text-align: left; border: 0; background: none; }
 .dna .dna-row1:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .dna-row1 small { font-size: 14px; }
+.dna-facts { display: flex; flex-wrap: wrap; gap: 4px 26px; }
 .dna-states { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 14px 34px; }
 .dna-states li { display: flex; flex-direction: column; gap: 2px; padding-left: 14px; border-left: 3px solid var(--we-role-border-strong, var(--line)); }
 .dna-states span { font-size: 15px; }

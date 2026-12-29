@@ -155,5 +155,7 @@ export const questionsOf = (sets: KindSet[]): Map<string, Question> => new Map(s
 
 /** What a person reads for the fields of a kind, by the address of the kind: `LABEL` of a property or a relation in the tree of a set. */
 export const labelsOf = (sets: KindSet[]): Map<string, Record<string, string>> => new Map(sets.flatMap((s) => (s.bundle ? ofBundle(s.bundle, 'SHAPE') : []).map((k): [string, Record<string, string>] => [textOf(k, 'ADDRESS') ?? '', Object.fromEntries(k[3].flatMap((p) => (['PROPERTY', 'RELATION'].includes(p[0]) && part(p, 'LABEL') ? [[textOf(p, 'NAME')!, textOf(p, 'LABEL')!]] : [])))])));
+/** The properties of a kind in the order its set says them, by the address of the kind. */
+export const orderIn = (sets: KindSet[], cls: string): Record<string, true> => { const s = sets.flatMap((x) => (x.bundle ? ofBundle(x.bundle, 'SHAPE') : [])).find((k) => textOf(k, 'ADDRESS') === cls); return Object.fromEntries((s?.[3] ?? []).filter((p) => ['PROPERTY', 'RELATION'].includes(p[0])).map((p) => [textOf(p, 'NAME')!, true as const])); };
 /** The field that says who takes a thing, by the address of its kind, where a set says one with `WHO`. */
 export const whoOf = (sets: KindSet[]): Map<string, string> => new Map(sets.flatMap((s) => (s.bundle ? ofBundle(s.bundle, 'SHAPE') : []).flatMap((k): [string, string][] => (textOf(k, 'WHO') ? [[textOf(k, 'ADDRESS') ?? '', textOf(k, 'WHO')!]] : []))));

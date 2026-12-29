@@ -31,6 +31,7 @@ BUNDLE lending
     ADDRESS "coasys://dna/lending/"
     FOR Loan
     WHAT_FOR "How a thing goes out and comes back"
+    SAYS "A thing goes out and comes back"
     STATE ( NAME asked, WHAT_FOR "somebody would like it" )
     STATE ( NAME lent, WHAT_FOR "it is with them" )
     STATE ( NAME returned, WHAT_FOR "it is back" )

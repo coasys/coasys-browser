@@ -14,7 +14,7 @@
  *     GROUP ( OF Task, RECORD … )
  */
 import { arranged } from './arrange';
-import { bringCan, bringing, flowCan, flowChange, flowing, grown, keptIn, meansOf, nextVersion, NOT_YOURS, notABundle, ofBundle, shapeCan, shapeChange, shapeIn, shutFor, treeIn, type Version, versionTree, VIEWS, viewsCan } from './dna';
+import { bringCan, bringing, factsIn, flowCan, flowChange, flowing, grown, keptIn, meansOf, nextVersion, NOT_YOURS, notABundle, ofBundle, shapeCan, shapeChange, shapeIn, shutFor, treeIn, type Version, versionTree, VIEWS, viewsCan } from './dna';
 import { edited, type Edits, editsIn, type Made, whyNot } from './dna-edit';
 import { Log } from './log';
 import { titleOf, TITLES } from './names';
@@ -46,7 +46,7 @@ function shapeOf(t: Tree): Shape {
 }
 const flowOf = (t: Tree): Flow => ({
   name: textOf(t, 'NAME')!, of: all(t, 'FOR').map((f) => String(f[1])), hint: textOf(t, 'WHAT_FOR'),
-  ...(part(t, 'GIVES') ? { gives: all(t, 'GIVES').map((g) => String(g[1])) } : {}), ...(/^(in|out|both)$/.test(textOf(t, 'MANY') ?? '') ? { many: textOf(t, 'MANY') as Flow['many'] } : {}), says: textOf(t, 'SAYS'),
+  ...factsIn(t),
   states: all(t, 'STATE').map((s) => ({ name: textOf(s, 'NAME')!, hint: textOf(s, 'WHAT_FOR') })),
   steps: all(t, 'TRANSITION').map((s) => ({ name: textOf(s, 'NAME')!, from: textOf(s, 'FROM')!, to: textOf(s, 'TO')!, needs: Number(part(s, 'NEEDS')?.[1] ?? 1), hint: textOf(s, 'WHAT_FOR') })),
 });

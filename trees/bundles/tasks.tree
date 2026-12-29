@@ -24,6 +24,7 @@ BUNDLE tasks
     ADDRESS "coasys://dna/tasks/"
     FOR Task
     WHAT_FOR "How a task gets done"
+    SAYS "A task gets done"
     STATE ( NAME open, WHAT_FOR "nobody has begun" )
     STATE ( NAME doing, WHAT_FOR "somebody is at it" )
     STATE ( NAME done, WHAT_FOR "nothing is left to do" )

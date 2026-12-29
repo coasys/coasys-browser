@@ -31,6 +31,7 @@ BUNDLE decisions
     ADDRESS "coasys://dna/decisions/"
     FOR Decision
     WHAT_FOR "How something gets decided"
+    SAYS "Two of us agree, or it is dropped"
     STATE ( NAME proposed, WHAT_FOR "somebody wants it" )
     STATE ( NAME agreed, WHAT_FOR "two of us have said yes" )
     STATE ( NAME dropped, WHAT_FOR "we do not do it" )

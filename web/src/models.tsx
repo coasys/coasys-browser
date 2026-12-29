@@ -6,17 +6,24 @@ import './models.css';
 import { createMemo, createSignal, For, type JSX, onCleanup, Show } from 'solid-js';
 
 import { keptByWe } from './builtin';
-import { describe, type Field } from './describe';
+import { describe, type Description, type Field } from './describe';
 import { typeName } from './dna';
 import { back, camel, countOf, type Draft, type Fresh, meansOf, moved, none, nowOf, put, treesOf, valueOf } from './dna-draft';
 import type { Aspects, Word } from './dna-edit';
-import { type DnaFacts, type DnaKind, labelsOf, whoOf } from './dna-map';
+import { type DnaFacts, type DnaKind, labelsOf, orderIn, whoOf } from './dna-map';
 import { change, sets } from './dna-page';
 import { open } from './engine';
 import { iconName } from './icon';
 import { AT, TINTS, tintOf } from './look';
 import { marksOf } from './stand';
 
+/** Its properties in the order somebody gave them. Where nobody did AD4M has them by the alphabet: then as the set has them, and what a thing is called by first. */
+export function inOrder(d: Description | undefined, cls: string): Field[] {
+  if (!d || d.ordered) return d?.fields ?? [];
+  const l = Object.keys(orderIn(sets, cls));
+  const at = (f: Field) => (l.includes(f.name) ? l.indexOf(f.name) : f.called ? -1 : l.length);
+  return d.fields.map((f, i) => [f, at(f), i] as const).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(([f]) => f);
+}
 const upper = (s: string): string => s.replace(/^./, (c) => c.toUpperCase());
 /** So many rows a card shows before it folds. */
 const FOLD = 8;
@@ -48,7 +55,7 @@ function Holds(p: { is: string }) {
 }
 
 function Model(p: { source: string; kind: DnaKind; facts: DnaFacts; tint: (kind: string) => string | undefined; may: boolean; lit: boolean; press: (word: string) => void; children?: JSX.Element }) {
-  const said = () => (changed(), p.facts, describe((a, ask) => open(p.source, a, ask), p.kind.name)?.each);
+  const said = createMemo(() => (p.facts, describe((a, ask) => open(p.source, a, ask), p.kind.name)?.each));
   const theirs = createMemo(() => labelsOf(sets).get(p.kind.cls) ?? {});
   const who = createMemo(() => whoOf(sets).get(p.kind.cls));
   const draft = (): Draft => draftsOf(p.source)[p.kind.name] ?? none();
@@ -67,18 +74,19 @@ function Model(p: { source: string; kind: DnaKind; facts: DnaFacts; tint: (kind:
     const marks = marksOf({ ...f, options: words });
     return { name: f.name, label: to.label ?? label(f), type, is, key: type === 'ref' ? 'ref' : words.length ? 'choice' : is || type, of: f.of, many: to.many ?? now.many, needed: to.needed ?? now.needed, words, tints: words.map((w, i) => (w.hue === undefined ? marks[i]?.tint || undefined : tintOf(w.hue))), called: f.called, whatFor: f.whatFor };
   };
+  const usual = (): string[] => inOrder(said(), p.kind.cls).map((f) => f.name);
   const rows = createMemo((): Seen[] => {
-    const order = draft().order?.to;
-    const at = (n: string) => { const i = order?.indexOf(n) ?? -1; return i < 0 ? 999 : i; };
+    const order = draft().order?.to ?? usual();
+    const at = (n: string) => { const i = order.indexOf(n); return i < 0 ? 999 : i; };
     const list = fields().filter((f) => !draft().to[f.name]?.hide && !draft().gone.includes(f.name)).map(seen);
-    return order ? list.sort((a, b) => at(a.name) - at(b.name)) : list;
+    return list.sort((a, b) => at(a.name) - at(b.name));
   });
-  const names = (): string[] => fields().map((f) => f.name);
+  const names = usual;
   const away = () => [...(said()?.hidden ?? []).map((f) => ({ f, hidden: true })), ...fields().filter((f) => draft().to[f.name]?.hide || draft().gone.includes(f.name)).map((f) => ({ f, hidden: false }))].filter(({ f, hidden }) => !hidden || draft().to[f.name]?.hide !== false);
   const count = () => p.kind.count ?? 0;
   const thing = () => p.kind.label;
   const id = (name: string) => `${p.source} ${p.kind.name} ${name}`;
-  const edit = (f: string, to: Aspects) => { const had = fields().find((x) => x.name === f) ?? said()?.hidden?.find((x) => x.name === f); if (had) set(put(draft(), f, nowOf(had, !fields().includes(had)), to)); };
+  const edit = (f: string, to: Aspects) => { const had = fields().find((x) => x.name === f) ?? said()?.hidden?.find((x) => x.name === f); if (had) set(put(draft(), f, nowOf(had, !fields().some((x) => x.name === f)), to, label(had))); };
   let box: HTMLElement | undefined;
   /** At once, so that no letter is lost of who writes on. */
   const focus = (name: string) => box?.querySelector<HTMLElement>(`[data-row="${CSS.escape(name)}"] input.md-name`)?.focus();
@@ -248,7 +256,7 @@ export function Changes(p: { source: string; facts: DnaFacts }) {
       if (bad) {
         // What somebody else changed meanwhile is seen now: pressed once more it is made from that.
         const d = drafts.get(p.source)?.[name];
-        if (d) setDraft(p.source, name, { ...d, was: Object.fromEntries(Object.entries(d.to).map(([f, to]) => { const now = [...(each(name)?.fields ?? []), ...(each(name)?.hidden ?? [])].find((x) => x.name === f); const is = now && nowOf(now, !each(name)!.fields.includes(now)); return [f, is ? Object.fromEntries(Object.keys(to).map((k) => [k, is[k as keyof Aspects]])) as Aspects : d.was[f]!]; })) });
+        if (d) setDraft(p.source, name, { ...d, was: Object.fromEntries(Object.entries(d.to).map(([f, to]) => { const now = [...(each(name)?.fields ?? []), ...(each(name)?.hidden ?? [])].find((x) => x.name === f); const is = now && nowOf(now, !each(name)!.fields.some((x) => x.name === f)); return [f, is ? Object.fromEntries(Object.keys(to).map((k) => [k, is[k as keyof Aspects]])) as Aspects : d.was[f]!]; })) });
         break;
       }
       if (drafts.get(p.source)?.[name]) setDraft(p.source, name, none());

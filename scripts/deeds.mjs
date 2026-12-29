@@ -17,8 +17,10 @@ export const deedsOf = async (w, source, most = 60) => {
     for (const q of ['.dna [data-builtin=closed]', '.dna summary']) for (const b of await page.locator(q).all()) await b.click({ timeout: 1500 }).catch(() => {});
     const here = await page.evaluate(() => {
       const say = (e) => e.dataset.word ?? (e.dataset.bundle ? `!bundle ${e.dataset.bundle}` : undefined);
-      const all = [...document.querySelectorAll('.flipside .dna [data-word], .flipside .dna [data-bundle], .flipside .dna [data-kind], .flipside .dna [data-card]')];
-      return { deeds: all.map(say).filter((x) => x?.startsWith('!')), look: Boolean(document.querySelector('.flipside .dna-look, .flipside .dna-name')), links: all.flatMap((e) => (e.dataset.word !== undefined ? [e.dataset.word] : e.dataset.kind ? [e.dataset.kind] : [])), cards: all.filter((e) => e.dataset.card && !e.dataset.builtin).map((e) => e.dataset.card) };
+      const all = [...document.querySelectorAll('.flipside .dna [data-word], .flipside .dna [data-bundle], .flipside .dna [data-kind], .flipside .dna [data-card], .flipside .dna [data-model]')];
+      // A field is written in the card of the model itself: its last row is the way to one.
+      const rows = [...document.querySelectorAll('.flipside .md-add')].map((e) => `!field ${e.closest('[data-model]').dataset.model}`);
+      return { deeds: [...rows, ...all.map(say)].filter((x) => x?.startsWith('!')), look: Boolean(document.querySelector('.flipside .dna-look, .flipside .dna-name')), links: all.flatMap((e) => (e.dataset.word !== undefined ? [e.dataset.word] : e.dataset.kind ? [e.dataset.kind] : e.dataset.model ? [e.dataset.model] : [])), cards: all.filter((e) => e.dataset.card && !e.dataset.builtin).map((e) => e.dataset.card) };
     });
     for (const d of here.deeds) found.add(d);
     if (here.look) found.add('!look');

@@ -875,7 +875,7 @@ export class Ad4mSpace implements PageSource {
   }
   private space(): Tree {
     const tree = this.itself();
-    if (this.keyLine) tree[3].push(n('waiting', this.keyLine));
+    if (this.keyLine) tree[3].push(n('KEYWAIT', this.keyLine));
     // Waiting is for who joined and has nothing yet: not for who made it, nor for who has been told its name already.
     if (this.bare && (this.bare.unchecked || this.name === NAMELESS)) tree[3].push(n('WAITS', this.bare.why));
     const problem = this.problems.get('shapes');

@@ -754,7 +754,7 @@ tools = new Tools({
 tools.mount(document.body);
 /** A thing in the hand: it stays where it is let go, or goes below another one. */
 /** Two things are connected: from the dot of one to another, or with C. The kind for that comes with the first line in one's own words. */
-linking = new Joins({ world, plane, map, hands, stage, say, phone, bring: () => { const { source } = split(plane.current); return sets.some((s) => s.key === 'lines') && moreKinds() && !world.connections.kindOf(source) ? () => bringIn(source, 'lines', true) : undefined; } });
+linking = new Joins({ world, plane, map, hands, stage, say, phone, bring: () => { const { source } = split(plane.current); const set = sets.find((s) => s.bundle?.[3].some((k) => k[0] === 'SHAPE' && part(k, 'CONNECTS'))); return set && moreKinds() && !world.connections.kindOf(source) ? () => bringIn(source, set.key, true) : undefined; } });
 linking.mount(document.body);
 const drag = new Drag({ world, plane, map, hands, stage, say, tell: (id, at) => others?.carries(split(id).address, world.asTree(plane.current) ? 'tree' : 'round', at) });
 drag.mount(document.body);

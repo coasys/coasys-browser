@@ -838,11 +838,14 @@ callers = new MapCall(stage, map.ground(), {
 /** What is suggested in the call, at its place on the map. */
 maybes = new Maybes({
   world, plane, map, calls: called, stage, phone, say,
-  suggest: new Suggest({ tree: (id) => world.tree(id), about: (source, address) => world.about(source, address), allOf: (source) => world.allOf(source), open: openAt, does: (...a) => world.does(...a) }),
+  suggest: new Suggest({ tree: (id) => world.tree(id), about: (source, address) => world.about(source, address), allOf: (source) => world.allOf(source), open: openAt, does: (...a) => world.does(...a), lines: (source) => world.connections.lines(source), bring: (source) => world.bringLines?.(source) }),
   to: async (source) => { if (split(plane.current).source !== source || !world.map(plane.current) || plane.current !== `${source}|`) await plane.go(world.wayTo(`${source}|`)); if (world.modeOf(plane.current) === 'list') mode('data'); map.shut(); },
   clear: () => { if (phone()) shut('talk'), called.hush(); },
   stood: () => callers!.look(),
 });
+world.goes = maybes.goes;
+world.goesElse = maybes.goesElse;
+world.judges = maybes.judge;
 map.drawn = () => (maybes!.drawn(), callers!.drawn(), linking!.drawn());
 // Who takes a thing: the faces of the people of the place, beside the chosen one.
 map.strip.add(takesPart((id) => world.takes(id), (refused) => { if (refused) say(refused); map.soon(); }));

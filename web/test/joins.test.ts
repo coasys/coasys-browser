@@ -66,6 +66,11 @@ test('a kind for connections that has no words for it puts nothing below, and it
   assert.match(wayBelow(w, 'plot|s', 'plot|b', { ...lines, make: undefined }).no ?? '', /can not change/);
   assert.equal((wayBelow(w, 'plot|c', 'plot|a', lines) as { there?: boolean }).there, true);
 });
+test('a field nobody can write is no way to hang something: then it is a connection', () => {
+  const w = world([UP], BY);
+  const fixed = { ...w, about: (s: string, a: string) => { const d = w.about(s, a); const kind = d?.each ?? d; for (const f of kind?.fields ?? []) if (f.name === 'part_of') f.fixed = true; return d; } };
+  assert.equal(relink(fixed, 'plot|b', 'plot|c', lines)?.[0]?.address, 'Line');
+});
 test('what hangs on nothing is there already, and what hangs on something can come off it', () => {
   const w = world([DOWN, ON], BY);
   assert.equal(relink(w, 'plot|s', undefined, lines), undefined);

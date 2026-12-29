@@ -99,6 +99,12 @@ What it makes is a record with a mark over it: "Keep" takes the mark away, "Skip
 another suggestion waits after that, it is said. "Keep all" is for new things only; a change to
 something that was there before is looked at one by one, because a small model suggests wrong ones. AD4M has no rule for each kind that keeps by itself.
 
+Where one goes is seen before anybody decides (`maybes.ts`, `suggest.ts`): it stands dashed below the thing it will belong to, with the line,
+and its card says "Goes below: …" with "Change" beside it. That is what the model or somebody tied it to, else the thing that is spoken of
+by most words of its name in the suggestion or in the line it was said in; where there is none, "Goes into" the place. A press on these words asks for another
+one, by name or on the map, and Keep puts it exactly there, by a field of the kinds or by a connection ([With the hand](map.md#with-the-hand)).
+What is only guessed is written with Keep and not before. The canvas of the call and a phone say the same words. `scripts/check-goes.mjs`.
+
 The level of a call is a canvas that begins empty. On it stands what was found, and what was there before and is spoken of by name (half of
 the words of its name in one line, two at least). "Said in 3 lines" is counted the same way: the model does not say which line a thing came from.
 

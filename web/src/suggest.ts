@@ -4,7 +4,8 @@
  *
  * No kind is named here. What hangs on what is said by the kinds, as the map reads it.
  */
-import { wordsOf } from './ad4m/found';
+import { saidOf, wordsOf } from './ad4m/found';
+import type { Lines } from './below';
 import type { Description } from './describe';
 import { coded, type Drawing, split } from './levels';
 import { titleOf } from './names';
@@ -25,6 +26,8 @@ export interface Suggestion {
   by: string; said: string; line: string;
   /** The thing it would hang on, and whether it hangs there by itself and not by another suggestion. */
   up?: { id: string; name: string }; own: boolean;
+  /** Nobody said that it hangs there: it speaks of that one by its name. */
+  guess?: boolean;
   /** Whether a thing of its kind can hang on anything here. */
   hangs: boolean;
   /** It is a change of a thing that is there, in words. */
@@ -48,7 +51,10 @@ type Kind = (name: string) => Description | undefined;
 export function tieOf(rels: Drawing['rels'], kind: Kind, child: string, up: string): { field: string; down: boolean } | undefined {
   return (rels ?? []).find((r) => {
     if (r.kind !== (r.down ? up : child)) return false;
-    const to = kind(r.kind)?.fields.find((f) => f.name === r.field)?.of;
+    const f = kind(r.kind)?.fields.find((x) => x.name === r.field);
+    // What only the node writes, as out of which call a thing came, is no way to hang it somewhere.
+    if (f?.fixed) return false;
+    const to = f?.of;
     return !to || to === (r.down ? child : up);
   });
 }
@@ -67,6 +73,21 @@ export interface Asked {
   allOf(source: string): Drawing | undefined;
   open(source: string, address: string): Tree | null;
   does(source: string, address: string, action: string, values?: Record<string, unknown>): Promise<string>;
+  /** What puts one thing below another where the kinds have nothing for these two; and how a place that has none gets it. */
+  lines?(source: string): Lines | undefined;
+  bring?(source: string): (() => Promise<string>) | undefined;
+}
+/** The one that is spoken of by its name in what is suggested, or in the line it was said in: by most of its words. */
+export function meant(s: { name: string; line: string }, all: Drawing, takes: (id: string) => boolean): { id: string; name: string } | undefined {
+  const text = [{ id: '', by: '', at: '', text: `${s.name} ${s.line}` }];
+  const has = wordsOf(text[0]!.text);
+  let [best, most] = [undefined as { id: string; name: string } | undefined, 0];
+  for (const t of all.things) {
+    if (!saidOf(t.name, text).length) continue;
+    const n = [...wordsOf(t.name)].filter((w) => has.has(w)).length;
+    if (n > most && takes(t.id)) (best = { id: t.id, name: t.name }), (most = n);
+  }
+  return best;
 }
 export class Suggest {
   constructor(private world: Asked) {}
@@ -90,10 +111,12 @@ export class Suggest {
       const d = this.kind(source)(kind);
       const m = maybe.get(id);
       const no = mark[1] === 'update' ? all?.at.get(id) : m && m.up >= 0 ? m.up : undefined;
-      const up = no === undefined ? undefined : { id: all!.things[no]!.id, name: all!.things[no]!.name };
       const change = mark[1] === 'update' ? mark[3].filter((x) => x[0] === 'CHANGE').map((x) => textOf(x, 'TO') ?? '').join(' · ') : undefined;
+      const said = no === undefined ? undefined : { id: all!.things[no]!.id, name: all!.things[no]!.name };
+      const guess = said || !all || change !== undefined ? undefined : this.meant(source, all, { id, kind, name: titleOf(t), line: textOf(mark, 'LINE') ?? '' });
+      const up = said ?? guess;
       if (change === '') return [];
-      return [{ id, address, source, call, name: titleOf(t), kind, label: d?.label ?? kind, first: d?.first ?? 99, run: textOf(mark, 'RUN_OF') ?? '', made: textOf(t, 'AT') ?? '', by: textOf(mark, 'BY') ?? '', said: textOf(mark, 'SAID_AT') ?? '', line: textOf(mark, 'LINE') ?? '', up, own: Boolean(up && m?.ties.includes(split(up.id).address)), hangs: (all?.rels ?? []).some((r) => !r.down ? r.kind === kind : [kind, '', undefined].includes(this.kind(source)(r.kind)?.fields.find((f) => f.name === r.field)?.of)), ...(change ? { change } : {}) }];
+      return [{ id, address, source, call, name: titleOf(t), kind, label: d?.label ?? kind, first: d?.first ?? 99, run: textOf(mark, 'RUN_OF') ?? '', made: textOf(t, 'AT') ?? '', by: textOf(mark, 'BY') ?? '', said: textOf(mark, 'SAID_AT') ?? '', line: textOf(mark, 'LINE') ?? '', up, ...(guess ? { guess: true } : {}), own: Boolean(up && m?.ties.includes(split(up.id).address)), hangs: this.joins(source) || (all?.rels ?? []).some((r) => !r.down ? r.kind === kind : [kind, '', undefined].includes(this.kind(source)(r.kind)?.fields.find((f) => f.name === r.field)?.of)), ...(change ? { change } : {}) }];
     }));
   }
   /** What was there already and is spoken of in a call: when it was, the last time. Nothing while that is not known. */
@@ -102,31 +125,61 @@ export class Suggest {
     const found = at && this.world.open(source, String(at));
     return found && !part(found, 'PENDING') ? new Map(found[3].filter((c) => c[0] === 'AGAIN').map((c) => [`${source}|${coded(String(c[1]))}`, textOf(c, 'AT') ?? ''])) : undefined;
   }
-  private takes = (s: Suggestion) => (kind: string): boolean => Boolean(tieOf(this.world.allOf(s.source)?.rels, this.kind(s.source), s.kind, kind));
+  /** Whether anything can go below anything here, or could, once the kind for that is brought in. */
+  private joins = (source: string): boolean => Boolean(this.world.lines?.(source)?.make || this.world.bring?.(source));
+  private takes = (s: Pick<Suggestion, 'source' | 'kind'>) => (kind: string): boolean => Boolean(kind && (tieOf(this.world.allOf(s.source)?.rels, this.kind(s.source), s.kind, kind) || this.joins(s.source)));
+  /** For one map the same is not looked for twice: a place has hundreds of things, and this is asked with every change. */
+  private found = new WeakMap<Drawing, Map<string, { id: string; name: string } | undefined>>();
+  private meant(source: string, all: Drawing, s: { id: string; kind: string; name: string; line: string }): { id: string; name: string } | undefined {
+    let had = this.found.get(all);
+    if (!had) this.found.set(all, (had = new Map()));
+    const key = JSON.stringify([s.id, s.name, s.line]);
+    // Nothing is brought into a place for what is only guessed.
+    if (!had.has(key)) had.set(key, meant(s, all, (id) => { const k = this.kindOf(id); return Boolean(k && (tieOf(all.rels, this.kind(source), s.kind, k) || this.world.lines?.(source)?.make)); }));
+    return had.get(key);
+  }
   /** Where one could stand: two for one press, or all, to choose from by name. */
   places(s: Suggestion, many = 2): { id: string; name: string }[] {
     const all = this.world.allOf(s.source);
     return all ? placesFor(s, all, this.takes(s), this.kindOf, many) : [];
   }
-  /** It hangs on that one from now on, for everybody. Why it does not, or nothing. */
-  async place(s: Suggestion, up: string): Promise<string> {
+  /** It hangs on that one from now on, for everybody, or with no `up` on nothing. Why it does not, or nothing. */
+  async place(s: Suggestion, up: string | undefined): Promise<string> {
     const { source, address } = s;
     const all = this.world.allOf(source);
-    const to = split(up).address;
-    const tie = tieOf(all?.rels, this.kind(source), s.kind, this.kindOf(up));
-    if (!tie) return 'It can not stand there';
-    const before = all!.maybe?.find((m) => m.id === s.id)?.ties.filter((t) => t !== to) ?? [];
-    const no = tie.down ? await this.world.does(source, to, `${tie.field}.put`, { [tie.field]: address }) : await this.world.does(source, address, 'edit', { [tie.field]: to });
-    if (no) return no;
+    const to = up === undefined ? undefined : split(up).address;
+    const m = all?.maybe?.find((x) => x.id === s.id);
+    const before = m?.ties.filter((t) => t !== to) ?? [];
+    const kind = this.kind(source);
+    const does = this.world.does;
+    if (up !== undefined && !m?.ties.includes(to!)) {
+      const tie = tieOf(all?.rels, kind, s.kind, this.kindOf(up));
+      if (tie) { const no = tie.down ? await does(source, to!, `${tie.field}.put`, { [tie.field]: address }) : await does(source, address, 'edit', { [tie.field]: to }); if (no) return no; }
+      else {
+        const bring = this.world.lines?.(source) ? undefined : this.world.bring?.(source);
+        if (bring) {
+          const no = await bring();
+          if (no) return no;
+          for (const until = Date.now() + 20_000; !this.world.lines?.(source)?.make && Date.now() < until; ) await new Promise((r) => setTimeout(r, 120));
+        }
+        const lines = this.world.lines?.(source);
+        if (!lines?.make || !lines.how.below) return 'It can not stand there';
+        const no = await does(source, lines.name, lines.make, lines.values(to!, address, lines.how.below));
+        if (no) return no;
+      }
+    }
     // It named that one as if it were below it: now it is the other way round.
-    for (const old of all!.maybe?.find((m) => m.id === s.id)?.turned ?? []) {
-      const was = tieOf(all?.rels, this.kind(source), this.kindOf(`${source}|${coded(old)}`), s.kind);
-      if (was?.down) await this.world.does(source, address, `${was.field}.take`, { [was.field]: old });
+    for (const old of m?.turned ?? []) {
+      const was = tieOf(all?.rels, kind, this.kindOf(`${source}|${coded(old)}`), s.kind);
+      if (was?.down) await does(source, address, `${was.field}.take`, { [was.field]: old });
     }
     // Where it was before it is not any more.
     for (const old of before) {
-      const was = tieOf(all?.rels, this.kind(source), s.kind, this.kindOf(`${source}|${coded(old)}`));
-      if (was?.down) await this.world.does(source, old, `${was.field}.take`, { [was.field]: address });
+      const line = m?.hung?.get(old);
+      if (line) { const no = await does(source, line, 'delete'); if (no) return no; continue; }
+      const was = tieOf(all?.rels, kind, s.kind, this.kindOf(`${source}|${coded(old)}`));
+      if (was?.down) await does(source, old, `${was.field}.take`, { [was.field]: address });
+      else if (was && to === undefined) await does(source, address, 'edit', { [was.field]: '' });
     }
     return '';
   }
@@ -136,10 +189,17 @@ export class Suggest {
     const field = t?.[3].find((f) => typeof f[1] === 'string' && !f[2] && f[1] === s.name && !['BY', 'AT', 'OF'].includes(f[0]))?.[0];
     return field ? this.world.does(s.source, s.address, 'edit', { [field]: text }) : 'Its words can not be changed here';
   }
-  async keep(s: Suggestion): Promise<string> {
+  /** `there`: it was put where it goes just now, or is to stand by itself. */
+  async keep(s: Suggestion, there = false): Promise<string> {
     // It stands there only by another one nobody has kept: then it hangs there itself.
-    if (s.up && !s.own && !s.change) { const no = await this.place(s, s.up.id); if (no) return no; }
+    if (!there && s.up && !s.own && !s.change) { const no = await this.place(s, s.up.id); if (no) return no; }
     return this.world.does(s.source, s.address, 'keep');
   }
-  skip = (s: Suggestion): Promise<string> => this.world.does(s.source, s.address, 'skip');
+  async skip(s: Suggestion): Promise<string> {
+    const lines = [...(this.world.allOf(s.source)?.maybe?.find((m) => m.id === s.id)?.hung?.values() ?? [])];
+    const no = await this.world.does(s.source, s.address, 'skip');
+    // What said where it goes says nothing any more.
+    if (!no) for (const line of lines) await this.world.does(s.source, line, 'delete');
+    return no;
+  }
 }

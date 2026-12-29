@@ -69,6 +69,8 @@ export interface Label {
   said?: string;
   /** A model suggests it, and nobody has kept it yet; how much was said about it. */
   suggested?: boolean;
+  /** Where it goes when it is kept. */
+  goes?: string;
   talk?: string;
 }
 /** The other side of a card. */
@@ -126,6 +128,8 @@ export interface World {
   ghosts?(id: string): { child: string; from?: Link; to: Link }[];
   /** Yes or no to what a model suggests. */
   judge?(id: string, keep: boolean): void;
+  /** Another place for it, before that. */
+  goesElse?: (id: string) => void;
   /** Somebody looked at a thing: it is not new any more. */
   touch?(id: string): void;
   /** A press on a circle, or on one inside it: true when it was for the circle itself and not for going in. */
@@ -729,7 +733,7 @@ export class Plane {
       f.el.children[0].replaceChildren(...(orb === undefined ? [] : [face]));
     }
     const cap = f.el.children[1] as HTMLElement;
-    const text = JSON.stringify([label.name, label.kind, label.line, label.word, label.icon, label.state, label.when, label.by, label.body, label.said, label.glow, label.kids?.n, f.form, label.suggested, label.talk]);
+    const text = JSON.stringify([label.name, label.kind, label.line, label.word, label.icon, label.state, label.when, label.by, label.body, label.said, label.glow, label.kids?.n, f.form, label.suggested, label.goes, label.talk]);
     if (cap.dataset.text === text) return;
     cap.dataset.text = text;
     const make = (tag: string, cls: string, words = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = words; return e; };
@@ -762,7 +766,14 @@ export class Plane {
         // In the smallest cards there is no line for the kind: then it is said beside the buttons.
         m.replaceChildren(yes, make('span', 'maybe', 'Suggested'), ...(label.talk ? [make('span', 'in', label.talk)] : []));
       }
-      cap.replaceChildren(k, name, ...(label.body ? [make('span', 'body', label.body)] : []), m, ...said);
+      const goes = label.goes ? [make('button', 'goes', label.goes) as HTMLButtonElement] : [];
+      for (const b of goes) {
+        b.type = 'button';
+        b.title = 'Change where it goes';
+        for (const e of ['pointerdown', 'dblclick'] as const) b.addEventListener(e, (x) => x.stopPropagation());
+        b.onclick = (e) => { e.stopPropagation(); this.world.goesElse?.(f.id); };
+      }
+      cap.replaceChildren(k, name, ...goes, ...(label.body && !label.goes ? [make('span', 'body', label.body)] : []), m, ...said);
     } else if (f.form === 'field') cap.replaceChildren(make('span', 'k', label.tone === 'empty' ? '' : (label.kind ?? '')), name);
     else {
       const line = make('span', 'line');

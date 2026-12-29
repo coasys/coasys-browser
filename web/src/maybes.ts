@@ -96,7 +96,7 @@ export class Maybes {
   /** Something is another now. */
   look(): void {
     const { scope } = this;
-    for (const [id, until] of this.gone) if (until < Date.now()) this.gone.delete(id);
+    for (const [id, until] of this.gone) if (until < Date.now() && !this.busy.has(id)) this.gone.delete(id);
     this.list = scope ? this.waiting(scope.source, scope.call) : [];
     if (this.edit && !this.list.some((s) => s.id === this.edit!.id)) this.edit = undefined;
     if (scope) this.spoken(scope); else this.again = undefined;
@@ -377,20 +377,31 @@ export class Maybes {
     this.gone.set(s.id, Date.now() + LATE);
     if (this.edit?.id === s.id) this.edit = undefined;
   }
-  async keep(s: Suggestion, first: () => Promise<string> = () => Promise.resolve('')): Promise<void> {
-    if (!(await this.does(s, () => this.host.world.undo.together(`${clip(s.name, 48)} kept`, s.source, async () => (await first()) || this.host.suggest.keep(this.list.find((x) => x.id === s.id) ?? s), (way) => { if (way === 'undo') this.gone.delete(s.id); this.look(); })))) return;
+  /** Decided: it is out of sight at once, and counted. When it could not be done it is back, with the reason and with what was typed. */
+  private async decide(s: Suggestion, as: 'kept' | 'skipped', run: () => Promise<string>): Promise<void> {
+    if (this.busy.has(s.id)) return;
+    const { round } = this;
+    const edit = this.edit?.id === s.id ? this.edit : undefined;
+    if (round) round[as]++;
     this.over_(s);
-    if (this.round) this.round.kept++;
-    else if (!s.change) this.host.world.onKept?.(s.id);
     this.look();
-    if (!s.change) this.light(s.id);
-  }
-  async skip(s: Suggestion): Promise<void> {
-    if (!(await this.does(s, () => this.host.suggest.skip(s)))) return;
-    this.over_(s);
-    if (this.round) this.round.skipped++;
+    if (as === 'kept' && !s.change) this.light(s.id);
+    if (await this.does(s, run)) {
+      this.gone.set(s.id, Date.now() + LATE);
+      if (as === 'kept' && !round && !s.change) this.host.world.onKept?.(s.id);
+      return this.look();
+    }
+    if (round) round[as]--;
+    this.gone.delete(s.id);
+    if (edit && !this.edit) this.edit = edit;
     this.look();
+    // Where its card is not to be seen now, as when one has left the call, it is said all the same.
+    if (!this.shown.some((x) => x.id === s.id)) this.host.say(`“${clip(s.name, 60)}” is not ${as}: ${this.wrong.get(s.id) ?? 'no answer'}`);
   }
+  keep(s: Suggestion, first: () => Promise<string> = () => Promise.resolve('')): Promise<void> {
+    return this.decide(s, 'kept', () => this.host.world.undo.together(`${clip(s.name, 48)} kept`, s.source, async () => (await first()) || this.host.suggest.keep(s), (way) => { if (way === 'undo') this.gone.delete(s.id); this.look(); }));
+  }
+  skip = (s: Suggestion): Promise<void> => this.decide(s, 'skipped', () => this.host.suggest.skip(s));
   private save(s: Suggestion): void {
     const { text, up } = this.edit!;
     const words = text.trim();

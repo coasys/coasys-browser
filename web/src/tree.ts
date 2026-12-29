@@ -7,7 +7,8 @@ export type Tree = [string, string | number | boolean | null, boolean, Tree[]];
 export interface PageSource {
   /** `ask` is a question about the group at the address: `ASK`, its form is in `vocab.rs`. */
   open(address: string, ask?: Tree): Tree | null;
-  act(action: Tree): Tree;
+  /** `when`: it is seen at once, and sent when this says yes. With a no it was never sent, and is gone again. */
+  act(action: Tree, when?: { until: Promise<boolean> }): Tree;
   /** What changed since a number: `[next, [address, tree] or [address, null, shape]]`. A `LAST` as the tree is the answer to a ticket. */
   changes(since: number): [number, Change[]];
   /** A model made these for the person: they say so from now on. */

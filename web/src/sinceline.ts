@@ -21,6 +21,8 @@ export interface SinceHost {
   /** The line came, went or has another height. */
   changed(): void;
 }
+/** What is new is asked for when the map is there: it can be more than all the rest. Where none comes, after so long. */
+const FIRST = 5000;
 /** How often it is written down that one is still there. */
 const BEAT = 20_000;
 const KEY = 'since';
@@ -104,6 +106,7 @@ export class SinceLine {
   }
 
   private read(v: Visit): void {
+    if (!v.was && Date.now() - v.arrived < FIRST && !this.host.world.allOf(v.source)) return void setTimeout(() => this.look(), FIRST);
     const tree = this.host.open(v.source, SINCE + v.from);
     if (tree?.[0] !== 'GROUP' || part(tree, 'PENDING') || part(tree, 'REFUSAL')) return;
     if (v.was?.tree !== tree) {

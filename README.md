@@ -56,7 +56,7 @@ the first part of `scripts/check-names.mjs` looks for that.
 7. It compares the new result with the one on the screen, and gives out patches (`diff` in `session.rs`).
 8. The renderer changes those elements and no others (`web/src/renderer.tsx`).
 
-**When somebody else writes.** The executor tells the page of each new link. The space collects them for 200 ms and finds out which questions they touch. It asks AD4M again for the records they
+**When somebody else writes.** The executor tells the page of each new link. The space collects them, for 60 ms after a quiet time and else for 200 ms, and finds out which questions they touch. It asks AD4M again for the records they
 name, and for no others (`lookAgain` in `space.ts`). Then it goes on at step 6.
 
 **A write.** From a press to AD4M and back:
@@ -69,14 +69,17 @@ name, and for no others (`lookAgain` in `space.ts`). Then it goes on at step 6.
 6. The executor answers. The space writes `LAST ( TICKET 1, OK )`, or why not. Only then the view goes on.
 7. The new record itself comes back as links, like a change of anybody else.
 
+**What I do is seen at once.** It does not wait for step 6: what was sent lies over what the node said, until a reading that has it in
+(`web/src/ad4m/sent.ts`). On a no it goes, with the reason. → [docs/bridge.md](docs/bridge.md#what-i-do-is-seen-at-once)
+
 **[docs/bridge.md](docs/bridge.md) follows one question and one press through every layer, with the real data at each step.** Start there if you want to understand how trees and AD4M fit together.
 
 ### Who keeps what, and for how long
 
 ![Who keeps what in memory and until when](docs/state.svg)
 
-There is no store that all parts share. Each thing has one owner. The data is in AD4M, and the page can forget its copy at any time. A place in which nobody looked at anything for 3 minutes is let go when the next
-link comes, and it is not listened to any more (`rest` in `space.ts`). Lost is only what was typed and not sent.
+There is no store that all parts share. Each thing has one owner. The data is in AD4M, and the page can forget its copy at any time. A place one left stays in memory, and its news are heard, so who comes back sees it
+at once. With more than 20,000 records in all places together those left longest rest, and are not listened to any more (`rest` in `space.ts`). Lost is only what was typed and not sent.
 
 ### Views, and why the view of a space can do no harm
 

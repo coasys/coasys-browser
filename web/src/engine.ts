@@ -133,7 +133,7 @@ export class Session {
    */
   private ask(raw: Tree): string {
     if (this.only) return JSON.stringify(['REFUSAL', null, false, [['KIND', 'preview', false, []], ['WHAT', 'This is a preview: nothing was sent', false, []]]]);
-    if (trust.own(this.view) && !confirmFor(asAct(raw), (address) => open(this.source, address))) return JSON.stringify(act(this.source, raw));
+    if (trust.own(this.view) && !confirmFor(asAct(raw), (address, ask) => open(this.source, address, ask))) return JSON.stringify(act(this.source, raw));
     const ticket = `asked-${++this.asked}`;
     const label = performance.now() - pressed.at < 1500 ? pressed.text : '';
     const at = (address: string) => open(this.source, address);
@@ -272,7 +272,7 @@ export function addPort(name: string, source: PageSource): void {
     act: (action: string) => {
       const tree = asAct(JSON.parse(action) as Tree);
       // An action that says CONFIRM is asked about by the host, not by the view that sent it.
-      const ask = confirmFor(tree, (address) => source.open(address));
+      const ask = confirmFor(tree, (address, ask) => source.open(address, ask));
       if (ask && !window.confirm(ask)) return JSON.stringify(['REFUSAL', null, false, [['KIND', 'cancelled', false, []], ['WHAT', 'Not sent', false, []]]]);
       return JSON.stringify(source.act(tree));
     },
@@ -289,11 +289,11 @@ function act(source: string, raw: Tree): Tree {
  * An action the host itself was asked for, by a press on what it drew: it has asked for the confirmation
  * already. A view can not come this way; its actions go through the port above.
  */
-export function send(source: string, address: string, action: string, values: Record<string, unknown>): Tree {
+export function send(source: string, address: string, action: string, values: Record<string, unknown>, until?: Promise<boolean>): Tree {
   const leaf = (symbol: string, value: Tree[1]): Tree => [symbol, value, false, []];
   const held = (v: unknown): Tree => (Array.isArray(v) ? ['LIST', null, false, v.map((x) => leaf('VALUE', x as Tree[1]))] : leaf('VALUE', v as Tree[1]));
   const entries = Object.entries(values).map(([k, v]): Tree => ['ENTRY', null, false, [leaf('NAME', k), held(v)]]);
-  const answer = ports.get(source)?.act(['EMIT', null, false, [['OP', 'act', false, [leaf('ARG', address), leaf('ARG', action), ['ARG', null, false, [['OBJECT', null, false, entries]]]]]]]);
+  const answer = ports.get(source)?.act(['EMIT', null, false, [['OP', 'act', false, [leaf('ARG', address), leaf('ARG', action), ['ARG', null, false, [['OBJECT', null, false, entries]]]]]]], until && { until });
   pokeAll(source);
   return answer ?? ['REFUSAL', null, false, [leaf('KIND', 'not-supported'), leaf('WHAT', 'nothing here takes actions')]];
 }

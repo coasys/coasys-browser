@@ -20,13 +20,15 @@ const CALLS = new Set([
 const SAYS = 'coasys-browser/media';
 
 /** `relay`: everybody is at this executor, so it can pass the media on. Otherwise from person to person, by signals. */
-export async function joinMedia(at: { url: string; token: string }, uuid: string, address: string, room: string, relay: boolean, own: MediaStream): Promise<MediaSession> {
+export async function joinMedia(at: { url: string; token: string }, uuid: string, address: string, in_: string | Promise<string>, relay: boolean, sends: Promise<MediaStream>): Promise<MediaSession> {
   const ad4m = client(at.url, at.token, CALLS);
   // A session of an hour that goes on: the node closes a line whose token ended.
   const renew = (token: string) => ad4m.setToken(token);
   const close = () => (renewed.delete(renew), ad4m.close());
   renewed.add(renew);
+  sends.catch(() => {});
   try {
+    const room = await in_;
     const space = (await ad4m.perspective.all()).find((p) => p.uuid === uuid);
     if (!space) throw new Error('this space is gone');
     const near = space.getNeighbourhoodProxy();
@@ -76,7 +78,8 @@ export async function joinMedia(at: { url: string; token: string }, uuid: string
     /** What went wrong at one of them is told as an event, and the call to all of them does not fail. */
     let failed: unknown;
     session.on('error', (e: unknown) => (failed = e ?? true));
-    await session.join(own);
+    // Till here nobody was told anything.
+    await session.join(await sends);
     return {
       others: () => {
         // The relay itself lets go of who is gone. From person to person only the line says it.

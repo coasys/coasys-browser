@@ -28,7 +28,7 @@ await context.route('https://dev.coasys.id/**', (route) => {
   const url = new URL(route.request().url());
   route.fulfill({ contentType: 'text/html', body: `<title>Connect</title><h1>${url.searchParams.get('appId')}</h1><script>
     const back = new URLSearchParams(location.search).get('return');
-    if (back) { const q = Object.fromEntries(new URLSearchParams(location.search)); sign({ type: 'connect', app: { appId: q.appId, name: q.name, description: q.description }, capabilities: JSON.parse(q.capabilities), state: q.state, codeChallenge: q.codeChallenge }, new URL(back).origin).then((a) => location.assign(back + '#coasys-connect=' + encodeURIComponent(JSON.stringify(a)))); }
+    if (back) { const q = Object.fromEntries(new URLSearchParams(location.search)); sign({ type: 'connect', app: { appId: q.appId, name: q.name, description: q.description }, capabilities: JSON.parse(q.capabilities), host: q.host, state: q.state, codeChallenge: q.codeChallenge }, new URL(back).origin).then((a) => location.assign(back + '#coasys-connect=' + encodeURIComponent(JSON.stringify(a)))); }
     else { addEventListener('message', async (e) => opener.postMessage(await sign(e.data, e.origin), e.origin)); opener.postMessage({ type: 'ready' }, '*'); }
   </script>` });
 });
@@ -71,6 +71,8 @@ const dead = async (t) => { const ws = new WebSocket(`${world.url.replace('http'
 ok('and ends the session at the executor', await poll(() => dead(readToken)));
 
 await p.page.evaluate(() => document.querySelector('.ad4m dialog').open || document.querySelector('.ad4m .open').click());
+ok('who was in is offered the same host again, to look only as before', /^Sign in at 127\.0\.0\.1:\d+To look only/.test(await p.page.locator('.ad4m button[name=again]').innerText().then((t) => t.replace(/\n/g, ''))), await p.page.locator('.ad4m dialog').innerText());
+await p.page.locator('.ad4m button[name=other]').click();
 await p.page.locator('.ad4m button[name=write]').click();
 ok('to write too: connected', await inside(), await p.page.locator('.ad4m output').textContent());
 ok('no name in it that the sign-in page refuses: it takes none with a space', asked.every((a) => a.capabilities.every((c) => [c.with.domain, ...c.with.pointers, ...c.can].every((t) => /^[\w.:/*-]{1,200}$/.test(t)))), asked.at(-1).capabilities);
@@ -106,8 +108,9 @@ ok('until one disconnects', await p.until(() => window.browser?.world.links('hom
 // ---- no window may open: there and back in this one ----
 await p.page.evaluate(() => { window.open = () => null; });
 await p.page.evaluate(() => document.querySelector('.ad4m dialog').open || document.querySelector('.ad4m .open').click());
-await p.page.locator('.ad4m button[name=write]').click();
+await p.page.locator('.ad4m button[name=again]').click();
 ok('without a window it goes there and comes back connected', await inside(), [p.page.url(), await p.page.locator('.ad4m output').textContent().catch(() => '')]);
+ok('and the sign-in page was told which host is meant', asked.at(-1).host === world.url, asked.at(-1).host);
 ok('with nothing left in the address', !(await p.page.evaluate(() => location.href)).includes('coasys-connect'));
 ok('nothing but this machine was asked, icons aside', foreign.length === 0, foreign);
 ok('no errors in the page', p.errors.length === 0, p.errors);

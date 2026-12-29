@@ -7,6 +7,7 @@ import { Ad4mClient, LinkQuery, Literal } from '@coasys/ad4m';
 import type { Flow, PropertyShape, Shape } from '../shapes';
 
 import { NOTE, readNote, textOfFile } from './kinds';
+import { patient } from './patient';
 import { known } from './we';
 import { pictureFrom, type Profile, profileFrom, line, text } from './people';
 
@@ -29,7 +30,7 @@ export const trial = { write: undefined as undefined | (() => Promise<unknown>),
 interface Line { again?: () => void }
 /** A WebSocket that sends only messages of the given types. */
 function guarded(allowed: Set<string>, opened: () => void, line: Line) {
-  return class extends WebSocket {
+  return class extends patient(WebSocket) {
     constructor(url: string) {
       super(url);
       this.addEventListener('open', opened);
@@ -156,7 +157,8 @@ export function nameIn(links: Said[], url: string): string | undefined {
 }
 
 
-export async function connect(url: string, token: string): Promise<Reader> {
+/** `patient`: the node is known and only slow. It is waited for as long as its line holds, and not begun again from the start each time. */
+export async function connect(url: string, token: string, patient = false): Promise<Reader> {
   const gaps = new Set<() => void>();
   const gap = () => gaps.forEach((f) => f());
   let before = false;
@@ -167,10 +169,13 @@ export async function connect(url: string, token: string): Promise<Reader> {
     before = true;
   }, line);
   const refused = new Promise<never>((_, no) => ad4m.onAuthFailed((why) => no(new Error(why))));
-  const late = new Promise<never>((_, no) => setTimeout(() => no(new Error(`No answer from ${url}`)), 8000));
+  const late = new Promise<never>((_, no) => patient || setTimeout(() => no(new Error(`No answer from ${url}`)), 8000));
+  const asked = async (): Promise<{ did: string }> => {
+    for (;;) try { return await ad4m.agent.me(); } catch (e) { if (!patient || (e as { status?: number }).status !== 408) throw e; }
+  };
   let me: string;
   try {
-    me = (await Promise.race([ad4m.agent.me(), refused, late])).did;
+    me = (await Promise.race([asked(), refused, late])).did;
   } catch (e) {
     ad4m.close();
     throw e;

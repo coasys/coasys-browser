@@ -4,7 +4,7 @@
 //! and the word that something may be done without asking. The engine refuses these before a source hears of them, so
 //! neither the view nor the page around it can let one through.
 use ui_tree::vocab::data::*;
-use ui_tree::vocab::{ARG, NAME, OP};
+use ui_tree::vocab::{ARG, ASK, LIMIT, NAME, OP};
 use ui_tree::{Node, Val};
 
 use crate::source::Source;
@@ -43,7 +43,9 @@ pub fn refused(source: &dyn Source, action: &Node) -> Option<Node> {
         (DELETE, _) => (name, By::Kind("delete")),
         _ => return KINDS.iter().find(|k| name.split(['.', '_']).any(|w| w == **k)).map(|k| refusal(&name, k)),
     };
-    let here = source.open(&address, None);
+    // Only what may be done there is read, so no records are asked for. A place itself says that only when all of it is asked for.
+    let head = (!address.is_empty()).then(|| Node::new(ASK).child(Node::with(LIMIT, Val::Num(0.0))));
+    let here = source.open(&address, head.as_ref());
     let offer = here.as_ref().and_then(|t| t.get(CAN)).and_then(|can| can.all(ACTION).find(|a| match &by {
         By::Name(n) => a.text_of(NAME) == Some(n),
         By::Kind(k) => a.text_of(KIND) == Some(k) || a.text_of(NAME) == Some(k),

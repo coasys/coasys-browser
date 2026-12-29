@@ -7,7 +7,7 @@
  */
 import { offered, type Went } from './can';
 import { SPOTS } from './spots';
-import { part, textOf, type Tree } from './tree';
+import { HEAD, part, textOf, type Tree } from './tree';
 
 /** So long a delete can be taken back, and is said. */
 export const DELETED = 10_000;
@@ -17,7 +17,7 @@ const MOST = 200;
 const [READ, UNSENT, ARRIVES] = [2500, 10_000, 10_000];
 
 export interface UndoHost {
-  open(source: string, address: string): Tree | null;
+  open(source: string, address: string, ask?: Tree): Tree | null;
   send(source: string, address: string, action: string, values: Record<string, unknown>): Tree;
   answerTo(source: string, receipt: Tree): Promise<Went | undefined>;
   /** What a thing is called, the names of its fields, and what a field is for. */
@@ -120,8 +120,10 @@ export class Undo {
     this.bundle = was;
     if (no) { for (const act of [...step.acts].reverse()) await this.undone(source, act); return no; }
     if (!step.acts.length) return '';
+    // What came of it is looked at while whoever did it goes on. Only who takes it back waits for that.
+    const lands = step.acts.filter((act) => act.kind === 'judge' || this.makes(act));
+    if (lands.length) step.sure = (async () => { for (const act of lands) await this.lands(source, act); return true; })();
     this.push(step);
-    for (const act of step.acts) if (act.kind === 'judge' || this.makes(act)) await this.lands(source, act);
     return '';
   }
 
@@ -131,7 +133,8 @@ export class Undo {
     const root = this.host.open(source, '')?.[0];
     if (root !== 'NEIGHBOURHOOD' && root !== 'PERSPECTIVE') return undefined;
     const spots = address === SPOTS;
-    const t = this.host.open(source, address);
+    // What may be done there, and of a record what it says: no records of a group are asked for.
+    const t = this.host.open(source, address, address ? HEAD : undefined);
     const offer = t && offered(t).find((a) => a.name === action);
     if (!t || !offer || !KINDS.includes(offer.kind) || (offer.kind === 'place' && !spots) || (offer.kind === 'judge' && action !== 'keep')) return undefined;
     // What the place says of itself is no thing, and a secret is not to be read again. A call is not taken back by a key.
@@ -210,7 +213,8 @@ export class Undo {
   private async lands(source: string, act: Act): Promise<boolean> {
     for (const until = this.now() + ARRIVES; this.now() < until; await wait(120)) {
       const t = this.host.open(source, act.id);
-      if (!t || part(t, 'PENDING') || !offered(t).length) continue;
+      // As the node has it, and not as I see it already.
+      if (!t || part(t, 'PENDING') || part(t, 'SENDING') || !offered(t).length) continue;
       if (act.kind === 'judge' && part(t, 'SUGGESTED')) continue;
       act.as = this.look(source, act.id);
       // A yes is worked in by the node bit by bit: it is as it will be once nothing has changed for a while.

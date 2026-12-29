@@ -15,7 +15,7 @@ nodes on it.
 4. [One read, layer by layer](#one-read-layer-by-layer)
 5. [Which questions AD4M is asked](#which-questions-ad4m-is-asked)
 6. [One write: tickets and LAST](#one-write-tickets-and-last)
-7. [When somebody else writes: 200 ms](#when-somebody-else-writes-200-ms)
+7. [When somebody else writes](#when-somebody-else-writes)
 8. [Gaps, errors, and rest](#gaps-errors-and-rest)
 9. [What opening a place costs](#what-opening-a-place-costs)
 10. [What is weak](#what-is-weak)
@@ -292,18 +292,28 @@ meanwhile stays in memory until its answer is there.
 **`UNKNOWN`** means: the line broke before the answer came. Nobody knows whether it was saved. The space remembers the id it had chosen.
 If the person sends the same thing once more, it goes out with the same id. When the executor then says that it is there already, that counts as saved. So there are never two.
 
-**9. The new vote on the screen.** The write itself changes nothing on the screen. The vote comes back as links, as from anybody else. That is the next part.
+**9. The new vote on the screen.** It is there before the executor has answered, see below. The vote itself comes back as links, as from anybody else.
+That is the next part. In a shared place the links of an own write come twice, from the own node and again from the link language. The second time
+they are not looked at (`link` in `space.ts`).
 
-    + 0 ms    the first call of the port after the press
-    + 4 ms    mutate goes out
-    +10 ms    the executor answers, and four link-added events come
-    +21 ms    LAST ( TICKET 1, OK )
-    +214 ms   the 200 ms are over: modelQuery for this one id
-    +227 ms   patches: ["props",27,{"variant":"solid"}], ["text",29,"yes · 2"]
+    + 0 ms    the first call of the port after the press: what may be done with a Vote, and no records
+    + 5 ms    patches: ["props",27,{"variant":"solid"}], ["text",29,"yes · 2"]
+    + 7 ms    mutate goes out
+    +12 ms    the executor answers, and four link-added events come
+    +15 ms    LAST ( TICKET 1, OK )
+    +16 ms    modelQuery for this one id
+    +75 ms    the 60 ms are over: modelQuery for this one id once more, and how many votes there are
+    +556 ms   the same four links from the link language: nothing is asked
 
-One thing is drawn before the answer: where somebody moved a thing on a canvas that WE's `Placement` keeps (`move` in `space.ts`).
+### What I do is seen at once
 
-## When somebody else writes: 200 ms
+(`web/src/ad4m/sent.ts`) What I did is never written into what the node said, it lies on it: on the record, on the answers to questions, on the
+counts. Each reading has the turn at which it began, and so has the yes of the node; mine lies on whatever was read before its yes. So
+nothing is compared and nothing flickers, also when somebody else changes the same thing. On a no it goes, with the reason; when the line
+breaks it stays, marked, till the node can be asked. After 0.7 seconds without an answer it is paler on the map, and the chat says "sending".
+A step of a flow, a yes to one, a new kind and the deletion of what somebody else made are seen when the node has done them.
+
+## When somebody else writes
 
 Yuki is at another node. She writes a new poll. The executor of Mira tells the page of three links:
 
@@ -313,7 +323,8 @@ Yuki is at another node. She writes a new poll. The executor of Mira tells the p
 
 The space listens to links, not to queries. (`watch` in `reader.ts`, `lookAgain` in `space.ts`)
 
-1. **It collects for 200 ms** (`TOGETHER`). One record is several links, and they seldom come alone.
+1. **It collects.** One record is several links, and they seldom come alone. After a quiet time it looks 60 ms after the first one (`FIRST`), in a busy
+   time every 200 ms (`TOGETHER`).
 2. **It finds out what they touch.** `work://type` → `work://Poll` means: a new record of the kind Poll. For each question it knows which fields decide it: those in
    `WHERE` and those in `ORDER`. A link on another field does not touch the answer, only the record.
 3. **It asks for these records only**, with the same conditions as the question:
@@ -359,7 +370,10 @@ means: everything may be different (`Log` in `web/src/log.ts`).
 
 - A record that is in no answer and that nobody looked at for 3 minutes is let go.
 - Of each kind the last 40 questions are kept.
-- When nobody asked anything of a space for 3 minutes, all of it is let go, and its links are not listened to any more. The next one who looks finds it as at the start.
+- A space one has left stays in memory, and its news are heard. They only say what has to be read again, so who comes back sees it at once and
+  only what changed is read.
+- With more than 20,000 records in all spaces together, those nobody was in for the longest time rest: all of them is let go, and their links
+  are not listened to any more. The next one who looks finds such a space as at the start.
 
 This is looked at only after a link came, and at most once a minute. A space where nothing happens stays in memory: without a change nothing grows.
 
@@ -397,11 +411,11 @@ What one can read from it:
 
 ## What is weak
 
-- **A create asks once too often.** The guard opens the group of the new record without a limit, to read its `CAN` (`refused` in `guard.rs`). For a space that is a question for up to 1,000 records.
-  It is seen in the trace: a `modelQuery` for all votes goes out beside the `mutate`.
-- **Polls can not be added on AD4M.** The "Ask" button of `trees/polls.tree` sends a field `createdAt`. No shape has that field, so the space refuses: "createdAt can not be written here". Votes work. In the
-  examples, which are in memory, both work.
-- **An own write in a shared place is read twice.** The links come once from the own node and once more from the link language. The second time nothing is different, but it costs the same two questions.
-- **"What is new" is asked with every first look at a place**, and is not cut. In a place where a lot was written in the last day it is by far the largest answer.
+- **"What is new" is not cut.** It is asked for when the map is there, so nothing waits for it. In a place where a lot was written in the last
+  day it is still by far the largest answer.
+- **A thing I made can move once when the node has it.** Its time is then the node's and not mine. With clocks that differ it can change its
+  place among its neighbours.
+- **The list view has no mark** for what is still on its way. The map and the chat have.
+- **A place in memory is still watched.** With many busy places left open that is some traffic for nothing.
 - `trees/polls.tree` is a view the browser has for the example place "Polls". On the map of a space a view stands at a thing of its kind, and a poll there has none by itself. The trace mounts it by hand, with the
   function the page uses for it (`mountPlace` in `web/src/world.ts`).

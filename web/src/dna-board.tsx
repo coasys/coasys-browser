@@ -8,6 +8,7 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 
 import { bringIn, deedOf, drafted, helper, mayKinds, sets, toldOf } from './dna-page';
+import { mayLook } from './dressing';
 import { bareOf, boardOf, factsOf, groupsOf, type KindSet, offerOf, type DnaCard, type DnaFacts, type DnaGroup, type DnaHow, type DnaKind } from './dna-map';
 import { open, watch } from './engine';
 import { iconName } from './icon';
@@ -171,6 +172,7 @@ export function DnaMap() {
   /** The set that was just brought in: what one can do with it stands above the rest. */
   const [came, setCame] = createSignal<KindSet>();
   const may = () => (tick(), mayKinds(source));
+  const looks = () => (tick(), mayLook(source));
   const [writes, setWrites] = createSignal(false);
   // One that was off, or is set up meanwhile, is found while the page stays open. While somebody writes a sentence nothing of it goes away.
   const asks = () => void helper.ready(source).then((on) => (on || !root?.querySelector<HTMLTextAreaElement>('.dna-sentence textarea')?.value) && setWrites(on), () => {});
@@ -194,8 +196,10 @@ export function DnaMap() {
     <div class="dna" classList={{ compact: compact() }} data-dna="" ref={root}>
       <header class="dna-lead">
         <p class="dna-kicker">What this space is about</p>
-        <h1>{facts()?.title ?? ''}</h1>
+        <h1><Show when={looks()} fallback={facts()?.title ?? ''}><button type="button" class="dna-name" title="Change how it looks" onClick={() => deedOf(source, 'look')}>{facts()?.title ?? ''}</button></Show></h1>
         <Show when={facts()?.whatFor}><p class="dna-purpose">{facts()!.whatFor}</p></Show>
+        <Show when={facts()?.over}><p class="dna-quiet dna-over">{facts()!.over}</p></Show>
+        <Show when={looks()}><button type="button" class="dna-pill dna-look" onClick={() => deedOf(source, 'look')}>Change how it looks</button></Show>
         <Show when={facts()?.guessed}><p class="dna-quiet">This place says nothing about itself. What stands here was read from what is in it.</p></Show>
       </header>
       <Show when={facts() && !may() && facts()!.shut}><p class="dna-shut" role="note"><we-icon name="lock-simple" size="xs" /> You can not change what can be here. {facts()!.shut!.replace(/[.]?$/, '.')}</p></Show>

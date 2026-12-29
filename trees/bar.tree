@@ -75,7 +75,7 @@ VIEW
                   PROP ( NAME data-orb, VALUE true )
                   PROP ( NAME style, OBJECT ( ENTRY ( NAME display, VALUE "inline-grid" ), ENTRY ( NAME placeItems, VALUE "center" ), ENTRY ( NAME width, VALUE "26px" ), ENTRY ( NAME height, VALUE "26px" ), ENTRY ( NAME flexShrink, VALUE "0" ), ENTRY ( NAME borderRadius, VALUE "50%" ), ENTRY ( NAME background, VALUE "conic-gradient(from 210deg, var(--we-role-accent), var(--we-role-accent-text), var(--we-role-surface-sunken), var(--we-role-accent))" ) ) )
                   we:avatar
-                    PROP ( NAME src, VALUE <level/picture> )
+                    PROP ( NAME image, VALUE <level/picture> )
                     PROP ( NAME hash, VALUE <level/hash> )
                     PROP ( NAME shape, VALUE "circle" )
                     PROP ( NAME size, VALUE "22px" )
@@ -235,7 +235,7 @@ VIEW
           ON ( EVENT click )
             DO ( CALL ( PROFILE zoom, NAME me ) )
           we:avatar
-            PROP ( NAME src, VALUE <zoom/me/picture> )
+            PROP ( NAME image, VALUE <zoom/me/picture> )
             PROP ( NAME hash, EXPR "zoom.me.did ? zoom.me.did : 'me'" )
             PROP ( NAME shape, VALUE "circle" )
             PROP ( NAME size, VALUE "31px" )

@@ -59,7 +59,7 @@ The address is the identity page of this host's universe, when `runtime.info` na
 
 - On a phone, the page opens, and this one reads the key log again when you come back. A window the browser blocked leaves the address as a link.
 - On a computer, Me shows a code for that page, one sentence, and the words "or in the desktop app". How wide the window is does not decide this. What the browser says about the device does.
-- In the desktop program, the same buttons open its identity window. Removing a device asks which one first: that window needs the key's own id, and the id is not written on this page. With no device listed, no step is sent.
+- In the desktop program, the same buttons open its identity window, where this computer can do the act: it has the ID that Me shows, and for adding or removing also the master key. Otherwise the code for the phone is shown. So it is for checking the recovery phrase: the program has no step for that. Removing a device asks which one first, from the list of the program's key keeper.
 
 Coming back to this page reads the key log again. A message from the other window is not listened to.
 

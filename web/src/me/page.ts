@@ -30,6 +30,8 @@ export const PARTS: readonly Part[] = ['picture', 'name', 'about'];
 export interface KeyPlan {
   where: 'phone' | 'computer' | 'program' | 'choose';
   url: string;
+  /** The code is shown inside the desktop program: it does not send one to the desktop app. */
+  inProgram?: boolean;
   /** Device names, in the list's order, when the program must pick one to remove. */
   names?: string[];
 }
@@ -41,7 +43,8 @@ export interface MeDoes {
   /** Another page of Me, one deep: it is drawn into `body`. Without a page: the first one is there again. */
   turn?(page: string, body: HTMLElement): void;
   /** A master-key act. The caller decides the address and, in the program, opens the identity window. */
-  key?(act: KeyAct, index?: number): Promise<KeyPlan | undefined>;
+  /** Answers at once where it can: a window only opens while the press is being handled. */
+  key?(act: KeyAct, index?: number): KeyPlan | undefined | Promise<KeyPlan | undefined>;
   /** The ways out, at the end of the left column: none where nobody is signed in. */
   out?(): { text: string; run: () => void }[];
 }
@@ -158,7 +161,9 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
   /** Opens the identity page, or asks which device, and draws what came of that. */
   async function go(act: KeyAct, index?: number): Promise<void> {
     const mine = ++keyTicket;
-    const plan = await does?.key?.(act, index);
+    const said = does?.key?.(act, index);
+    // No `await` before the window opens where the answer is here already.
+    const plan = said instanceof Promise ? await said : said;
     if (mine !== keyTicket || !plan?.url) return;
     const opened = plan.where === 'phone' ? openTop(plan.url) : false;
     doing = plan.where === 'program' ? undefined : { act, plan, opened };
@@ -260,7 +265,7 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
       }
       box.append(row);
       const now = doing;
-      if (now?.plan.where === 'computer') box.append(el('p', 'me-lead', KEYS[now.act].sentence), el('p', 'me-lead', 'or in the desktop app'), code(now.plan.url));
+      if (now?.plan.where === 'computer') box.append(el('p', 'me-lead', KEYS[now.act].sentence), ...(now.plan.inProgram ? [] : [el('p', 'me-lead', 'or in the desktop app')]), code(now.plan.url));
       else if (now?.plan.where === 'phone' && !now.opened) {
         const a = el('a', 'me-key-link', now.plan.url);
         a.setAttribute('href', now.plan.url);

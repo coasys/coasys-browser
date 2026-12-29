@@ -101,13 +101,13 @@ import { known as knownLinks } from './node/links';
 import { bundleDna, type Dna, dnaOf, joined, makeSpace, READY, WE_KEPT } from './ad4m/dna';
 import { ofBundle } from './dna';
 import type { Rpc } from './node/rpc';
-import { deviceKeyAt, named, readMe } from './node/meRead';
+import { named, readMe } from './node/meRead';
 import { Flows } from './how/flow';
 import { HowShared } from './how/how';
 import type { LogLine } from './how/page';
 import type { Status as HowStatus } from './how/words';
 import { type Layer, layer, layerOpen } from './me/layer';
-import { byHand, desktopStep, identityOrigin, keyUrl, thisHand, whenSeen, type KeyAct } from './me/id';
+import { byHand, canHere, desktopStep, identityOrigin, keyUrl, thisHand, whenSeen, type Holder, type KeyAct } from './me/id';
 import { mePage, type KeyPlan, type Part, PARTS } from './me/page';
 import type { Change, MeKnown } from './me/words';
 import { file, names } from './trees';
@@ -1254,25 +1254,37 @@ const identityOf = async (): Promise<string | undefined> => {
   }
   return identityOrigin(universe, SIGN_IN);
 };
-/** A master-key act. In the program it is the identity window. Otherwise the identity page, for a phone or as a code. */
-const onKey = async (act: KeyAct, index?: number): Promise<KeyPlan | undefined> => {
-  const origin = await identityOf();
-  if (!origin) return undefined;
-  const url = keyUrl(origin, act);
-  const bridge = (window as { coasysHost?: { step?: (step: object) => Promise<unknown> } }).coasysHost;
-  if (bridge?.step) {
-    if (act === 'remove' && index === undefined) {
-      const names = (meKnown.devices ?? []).map((d) => d.name);
-      return names.length ? { where: 'choose', url, names } : { where: 'program', url };
-    }
-    const step = desktopStep(act, index === undefined ? undefined : deviceKeyAt(index));
-    if (step) {
-      try { await bridge.step(step); }
-      finally { if (joins) hearMe(joins); }
-    }
-    return { where: 'program', url };
+/** The identity page, asked for when Me is read: a press on a phone can not wait for the host. */
+let idAt: string | undefined;
+/** The devices the program listed for a removal, as the names were shown. */
+let toRemove: NonNullable<Holder['devices']> = [];
+/** The program around this page, when it has an identity window. */
+const keeper = () => {
+  const bridge = (window as { coasysHost?: { step?: (step: object) => Promise<{ no?: string } | void>; person?: () => Promise<unknown>; state?: () => Promise<{ person?: Holder | null }> } }).coasysHost;
+  return bridge?.step ? bridge : undefined;
+};
+const inProgram = async (bridge: NonNullable<ReturnType<typeof keeper>>, act: KeyAct, url: string, index?: number): Promise<KeyPlan> => {
+  await bridge.person?.();
+  const holder = (await bridge.state?.())?.person;
+  // Where this computer can not do it, the phone can: the same code as on any computer.
+  const phone: KeyPlan = { where: 'computer', url, inProgram: true };
+  if (!canHere(act, holder, meKnown.id)) return phone;
+  if (act === 'remove' && index === undefined) {
+    toRemove = holder!.devices ?? [];
+    return { where: 'choose', url, names: toRemove.map((d) => d.name || 'A device') };
   }
-  return { where: byHand(thisHand()) ? 'phone' : 'computer', url };
+  const step = desktopStep(act, index === undefined ? undefined : toRemove[index]?.keyId);
+  if (!step) return phone;
+  try { if ((await bridge.step!(step))?.no !== undefined) return phone; }
+  finally { if (joins) hearMe(joins); }
+  return { where: 'program', url };
+};
+const toPage = (origin: string, act: KeyAct): KeyPlan => ({ where: byHand(thisHand()) ? 'phone' : 'computer', url: keyUrl(origin, act) });
+/** A master-key act. In the program it is the identity window. Otherwise the identity page, for a phone or as a code. */
+const onKey = (act: KeyAct, index?: number): KeyPlan | Promise<KeyPlan | undefined> => {
+  const bridge = keeper();
+  if (!bridge && idAt) return toPage(idAt, act);
+  return identityOf().then((origin) => (!origin ? undefined : bridge ? inProgram(bridge, act, keyUrl(origin, act), index) : toPage(origin, act)));
 };
 /** Me: my picture, my name, my Coasys ID, my devices and my key log. */
 const meLayer = mePage(() => (offline() ? [] : PAGES).filter((p) => p.place === 'me').map((p) => ({ text: p.label, sub: p.sum, icon: p.icon, run: () => toPlace(p.key) })), { save: saveMe, out: () => (host || !carrier ? [] : [{ text: 'Log out', run: () => doorway.logOut() }, { text: 'Use another Coasys ID', run: () => doorway.logOut(true) }]), again: (what) => { sessionStorage.setItem(AGAIN, what); meLayer.close(); void doorway.anew().then((yes) => yes || sessionStorage.removeItem(AGAIN)); }, turn: (page, body) => (page ? inSheet('me', page, body) : noSheet()), key: onKey });
@@ -1292,7 +1304,8 @@ const backToMe = async (): Promise<void> => {
 hearMe = (line?: Rpc): void => {
   const turn = ++meTicket;
   const tell = (known: MeKnown): void => { if (turn === meTicket) (meKnown = known), meTold(); };
-  if (!line) return meLayer.close(), tell({});
+  if (!line) return (idAt = undefined), meLayer.close(), tell({});
+  void identityOf().then((origin) => { if (turn === meTicket) idAt = origin; });
   void readMe(line).then(tell, () => {});
 };
 // Coming back from the identity page, or to this one, reads the key log again. A message from that window is not a way in.

@@ -115,8 +115,8 @@ try {
   await touch.page.locator('[data-key="replace"]').click();
   await touch.page.waitForTimeout(400);
   const popup = popped.find((p) => !p.isClosed() && /dev\.coasys\.id/.test(p.url()));
-  const where = popup ? await popup.evaluate(() => ({ href: location.href, opener: window.opener, top: window.top === window })).catch(() => null) : null;
-  ok('on a phone the identity page opens at the top, with no opener', where?.href === 'https://dev.coasys.id/restore#change' && where.opener === null && where.top === true, { where, urls: popped.map((p) => p.url()) });
+  const where = popup ? await popup.evaluate(() => ({ href: location.href, opener: window.opener, top: window.top === window, referrer: document.referrer })).catch(() => null) : null;
+  ok('on a phone the identity page opens at the top, in one window, with no opener and no referrer', where?.href === 'https://dev.coasys.id/restore#change' && where.opener === null && where.top === true && where.referrer === '' && popped.length === 2, { where, urls: popped.map((p) => p.url()) });
   if (shots) await touch.page.screenshot({ path: `${shots}/id-phone-dark-390.png` });
   ok('nothing went wrong on these pages', computer.errors.length + phoneSized.errors.length + held.errors.length + touch.errors.length === 0, [...computer.errors, ...phoneSized.errors, ...held.errors, ...touch.errors]);
 
@@ -126,7 +126,7 @@ try {
     const state = {
       phase: 'running', words: '', lines: [], first: false,
       facts: { browser: 'test', executor: 'test', commit: 'abc', universe: 'development', folder: '/tmp', key: '' },
-      person: { did: 'did:scid:coasys:1:abc', holdsMaster: { index: 0 }, blocked: null, pending: null, masterWaiting: false, unsent: false, encMismatch: false, anotherCopy: false, devices: [], requests: [] },
+      person: { did: 'did:scid:coasys:1:abc', holdsMaster: { index: 0 }, blocked: null, pending: null, masterWaiting: false, unsent: false, encMismatch: false, anotherCopy: false, devices: [{ keyId: 'z6MkLaptopKey', name: 'Laptop' }, { keyId: 'z6MkOldKey', name: 'Old phone' }], requests: [] },
     };
     window.__steps = [];
     window.coasysHost = {
@@ -148,18 +148,26 @@ try {
     };
   });
   const app = await person(program, { query: 'me=page&machine=1', shut: true });
-  await show(app.page);
-  for (const [key, kind] of [['add-device', 'add-device'], ['add-bot', 'add-bot'], ['replace', 'rotate-master'], ['phrase', 'restore']]) {
+  await app.page.evaluate((known) => window.browser.me.show({ ...known, id: 'did:scid:coasys:1:abc' }), sample);
+  for (const key of ['add-device', 'add-bot', 'replace']) {
     await app.page.locator(`[data-key="${key}"]`).click();
     await app.page.waitForTimeout(80);
   }
   const steps = await app.page.evaluate(() => window.__steps);
-  ok('the desktop program opens its identity window on those four steps', JSON.stringify(steps) === JSON.stringify([{ kind: 'add-device' }, { kind: 'add-bot' }, { kind: 'rotate-master' }, { kind: 'restore' }]), steps);
+  ok('the desktop program opens its identity window on those three steps', JSON.stringify(steps) === JSON.stringify([{ kind: 'scan-device' }, { kind: 'add-bot' }, { kind: 'rotate-master' }]), steps);
+  await app.page.locator('[data-key="phrase"]').click();
+  await app.page.waitForTimeout(80);
+  const phrase = await app.page.evaluate(() => ({ steps: window.__steps.length, url: document.querySelector('dialog.me-page [data-qr]')?.getAttribute('data-qr') ?? '', text: document.querySelector('dialog.me-page')?.textContent ?? '' }));
+  ok('the program has no step for checking the phrase: the code for the phone', phrase.steps === 3 && phrase.url === 'https://dev.coasys.id/restore#list' && !phrase.text.includes('or in the desktop app'), { steps: phrase.steps, url: phrase.url });
   await app.page.locator('[data-key="remove"]').click();
   await app.page.waitForTimeout(80);
-  const after = await app.page.evaluate(() => ({ steps: window.__steps, html: document.querySelector('dialog.me-page')?.innerHTML ?? '' }));
-  ok('removing a device sends no step until a key is known, and no key is on the page', after.steps.length === 4 && !/z6Mk|unlink/.test(after.html), after.steps);
+  const picks = await app.page.evaluate(() => ({ names: [...document.querySelectorAll('dialog.me-page [data-pick]')].map((b) => b.textContent), steps: window.__steps.length, html: document.querySelector('dialog.me-page')?.innerHTML ?? '' }));
+  ok('removing a device asks which, by name, with no key on the page', JSON.stringify(picks.names) === '["Laptop","Old phone"]' && picks.steps === 3 && !/z6Mk/.test(picks.html), picks.names);
   if (shots) await app.page.screenshot({ path: `${shots}/id-program-dark-1440.png` });
+  await app.page.locator('dialog.me-page [data-pick="1"]').click();
+  await app.page.waitForTimeout(80);
+  const last = await app.page.evaluate(() => window.__steps.at(-1));
+  ok('the picked device is the one that is removed', JSON.stringify(last) === JSON.stringify({ kind: 'unlink', keyId: 'z6MkOldKey' }), last);
   ok('the program page itself stayed quiet', app.errors.length === 0, app.errors);
 
   const electron = new URL('../desktop/node_modules/electron/dist/electron', import.meta.url).pathname;

@@ -7,7 +7,7 @@
  *   PORT=… [AD4M_WORLD=…] [PART=1|2] node scripts/check-sheet.mjs [folder for pictures]
  */
 import { readFileSync } from 'node:fs';
-import { choose, counter, launch, person, poll, toMe, toSettings } from './lib.mjs';
+import { choose, counter, launch, person, poll, toApp, toMe, toSettings } from './lib.mjs';
 const { ok, end } = counter();
 const shots = process.argv[2];
 const browser = await launch();
@@ -27,7 +27,7 @@ const tools = (p) => {
 const old = JSON.parse(readFileSync(new URL('old-settings.json', import.meta.url), 'utf8'));
 /** What the old page had only to lead from one of its parts to another, or said in other words than now. */
 const LED = /^(Change picture|Account|Appearance|AI & connections|Devices|Advanced|Overview|View profile|Edit|Edit profile|Change|Open|Coasys Glow|Profile|Security|Hosting|Host other people on this computer|Space themes|Network|Your other devices|Settings|Access|Files|Copies|Your identity|Dashboard|Backup|Runtime)$/;
-const NOW = { 'Let spaces theme the whole window': 'Let perspectives theme the whole window', 'Camera & microphone': 'Camera and microphone', 'Unlocked on this computer': 'Unlocked on this host', 'New trusted agents': 'Trust somebody', 'New relay for calls': 'Add a relay', 'Relay for calls': 'A relay, for when a call finds no way' };
+const NOW = { 'Connect to your node': 'Nobody is signed in', Connect: 'Continue with Coasys ID', 'Let spaces theme the whole window': 'Let perspectives theme the whole window', 'Camera & microphone': 'Camera and microphone', 'Unlocked on this computer': 'Unlocked on this host', 'New trusted agents': 'Trust somebody', 'New relay for calls': 'Add a relay', 'Relay for calls': 'A relay, for when a call finds no way' };
 /** The words as they are read now: “host” for what was a node, or an executor. */
 const read = (t) => (NOW[t] ?? t).replace(/\b(ad4m )?executor\b/gi, 'host').replace(/\bnode\b/g, 'host').toLowerCase();
 /** Everything that stands on every page of the three places, all of it opened. */
@@ -268,16 +268,16 @@ await u.page.waitForTimeout(200);
 ok('and go when it is taken', (await refusal('level')) === '' && (await refusal('open')) === '' && (await y.row('open').locator('we-switch').evaluate((e) => e.checked)) === true, [await refusal('level'), await refusal('open')]);
 const q = await person(await fresh(), { shots, name: 'web-' });
 const w = tools(q);
-ok('the empty ring says that nobody is signed in', /^Nobody is signed in/.test(await q.page.locator('[data-my=me]').getAttribute('aria-label')), await q.page.locator('[data-my=me]').getAttribute('aria-label'));
-await q.page.locator('[data-my=me]').click();
+ok('the round of who is not signed in says what a press does', /^Continue with Coasys ID$/.test(await q.page.locator('[data-my=me]').getAttribute('aria-label')), await q.page.locator('[data-my=me]').getAttribute('aria-label'));
+await toApp(q.page);
 await q.page.locator('.layer[open] .sheet').waitFor();
-ok('behind it is This app, with the way to sign in on top', (await w.title()) === 'This app' && /Connect to your host/.test(await w.text()) && (await w.main.locator('we-button', { hasText: 'Connect' }).count()) === 1, await w.text());
+ok('This app has a sign of its own, with the way to sign in on top', (await w.title()) === 'This app' && /Nobody is signed in/.test(await w.text()) && (await w.main.locator('we-button', { hasText: 'Continue with Coasys ID' }).count()) === 1, await w.text());
 await q.shot('05-no-node');
 ok('the camera, the microphone and the look work without a host', (await w.row('camera').count()) === 1 && (await w.row('microphone').count()) === 1 && (await w.row('Your theme').locator('we-select').count()) === 1, await w.text());
 const onApp = await nothingLost('nobody', q, w);
 ok('nothing of the example stands there as one’s own', !/Example|example/.test(Object.values(onApp.pages).join()), Object.values(onApp.pages).join().match(/.{40}xample.{40}/)?.[0]);
 await w.go('host');
-ok('My host says what it needs', /Connect to your host/.test(await w.text()) && (await w.ways()).length === 0, await w.text());
+ok('My host says what it needs', /Nobody is signed in/.test(await w.text()) && (await w.ways()).length === 0, await w.text());
 await w.go('kept');
 ok('what this browser keeps is said in words, and no value of it', /How this app looks|What was open/.test(await w.text()) && !/127\.0\.0\.1|token/.test(await w.text()), await w.text());
 errors.push(...p.errors, ...u.errors, ...q.errors);
@@ -399,9 +399,9 @@ if (process.env.AD4M_WORLD && process.env.PART !== '1') {
   await nPress(n.row('Log out').locator('.send we-button'));
   await o.page.evaluate((url) => localStorage.setItem('ad4m-host', JSON.stringify({ url, kind: 'write' })), world.url);
   await nPress(n.row('Log out').locator('.send we-button').first());
-  ok('a second press signs the session out at the door', await poll(async () => /Connect AD4M/.test(await o.page.locator('.ad4m .open').innerText())), await o.page.locator('.ad4m .open').innerText());
+  ok('a second press signs the session out at the door', await poll(async () => /Continue with Coasys ID/.test(await o.page.locator('.ad4m .open').innerText())), await o.page.locator('.ad4m .open').innerText());
 
-  ok('and the host stays as a suggestion', await poll(async () => (await o.page.locator('.ad4m button[name=again] b').textContent()) === `Sign in at ${new URL(world.url).host}`), await o.page.locator('.ad4m dialog').textContent());
+  ok('and the host stays as a suggestion', await poll(async () => (await o.page.locator('.ad4m button[name=again] span').textContent()).startsWith(`At ${new URL(world.url).host}`)), await o.page.locator('.ad4m dialog').textContent());
   const other = await person(await fresh(), { ...world, token: world.token, shots, name: 'other-' });
   await other.page.evaluate((url) => localStorage.setItem('ad4m-host', JSON.stringify({ url, kind: 'write' })), world.url);
   await toSettings(other.page);

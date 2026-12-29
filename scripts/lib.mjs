@@ -45,11 +45,17 @@ export async function toMe(page) {
 }
 /** One of the three places, opened from my side: `app` (This app) or `host` (My host). In a perspective my side comes up first. Without a host there is only This app. */
 export async function toPlace(page, place) {
+  // Who is not signed in has no host: there is only This app.
+  // Right after the page came it may only not be known yet.
+  const out = () => document.documentElement.hasAttribute('data-my-begins');
+  if (place === 'host') await page.waitForFunction(() => !document.documentElement.hasAttribute('data-my-begins'), null, { timeout: 3000 }).catch(() => {});
+  if (await page.evaluate(out)) place = 'app';
   const at = page.locator(place === 'app' ? '[data-my=app]:visible, .my-land [data-key=app]:visible' : '[data-my=device]:visible').first();
   // On the way from one level to another I am on my way too, and right after a reload: then it is pressed again where I stand now.
   for (let n = 0; !(await page.locator('.layer[open]').count()); n++) {
     await page.waitForFunction(() => ['line', 'corner', 'half', 'full'].includes(document.documentElement.dataset.my));
-    if ((await page.evaluate(() => document.documentElement.dataset.my)) === 'corner') await toMe(page);
+    // Signed out This app has a sign of its own beside the way in.
+    if (!(await page.evaluate(out)) && (await page.evaluate(() => document.documentElement.dataset.my)) === 'corner') await toMe(page);
     if (await page.locator('.layer[open]').count()) break;
     try { await ((await at.count()) ? at.click({ timeout: 2500 }) : toMe(page)); } catch (e) { if (n > 4) throw e; }
     await page.waitForTimeout(50);
@@ -59,7 +65,7 @@ export const toApp = (page) => toPlace(page, 'app');
 /** My host, where the settings begin, or with `connection` what is said about the sign-in. */
 export async function toSettings(page, way = '') {
   await toPlace(page, 'host');
-  if (way === 'connection') await page.locator('.layer[open] .sheet we-button', { hasText: /^\s*Connect(ion)?\s*$/ }).first().click();
+  if (way === 'connection') await page.locator('.layer[open] .sheet we-button', { hasText: /^\s*(Connection|Continue with Coasys ID)\s*$/ }).first().click();
 }
 /** To one thing of the host or of this app by its name, or to a page of the three places: it stands open. */
 export async function choose(page, name) {

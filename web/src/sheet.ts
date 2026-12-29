@@ -7,6 +7,7 @@
  * A field or a list that is new at the host is here by itself. A kind of thing that no page is for stands under “More”. Nothing
  * stands here that can not be used: what is done elsewhere says where.
  */
+import { BEGIN } from './brand';
 import type { Inside } from './describe';
 import { display } from './display';
 import type { Ask } from './hands';
@@ -32,6 +33,8 @@ export interface SheetHost {
   leave?(): void;
   /** The door: where one signs in, and what is said about the sign-in there is. */
   door?(): void;
+  /** The way in, for who is not signed in. */
+  begin?(): void;
   /** Sign out, forget which host it was, and ask for another one. */
   change?(): void;
   /** Why the AI of the host can not be used with this connection. */
@@ -310,7 +313,7 @@ export class Sheet {
 
   private hostFirst(): Node[] {
     const off = this.host.offline?.();
-    if (off) return [this.connectCard('Your host carries your perspectives, your AI models, your calls and your backup. Connect to see and change them.', off)];
+    if (off) return [this.connectCard('Your host carries your perspectives, your AI models, your calls and your backup. Sign in to see and change them.', off)];
     const at = this.host.at?.();
     const [whose, who] = [this.host.whose?.(), this.host.who?.()];
     const card = this.card({ name: 'connection', children: [
@@ -370,7 +373,7 @@ export class Sheet {
     const off = this.host.offline?.();
     const { themes } = this.host;
     return [
-      ...(off ? [this.connectCard('Nobody is signed in. Your perspectives are there once you connect. How this app looks, the camera and the microphone work without.', off)] : []),
+      ...(off ? [this.connectCard('Your perspectives are there once you sign in. How this app looks, the camera and the microphone work without.', off)] : []),
       this.card({ name: 'look', title: 'How it looks', children: [
         this.srow('Light or dark', { divided: false, sub: 'For every theme that has both sides', end: [this.segments()] }),
         this.srow('Your theme', { sub: 'In every perspective that sets none', end: themes ? [this.selectEl(themes.list.map((t) => ({ value: t.id, label: t.label })), themes.chosen(), (v) => (themes.choose(v), this.anew()), 'Your theme')] : [this.pill('Built in')] }),
@@ -480,11 +483,11 @@ export class Sheet {
     return this.card({
       name: 'offline',
       children: [
-        this.srow(off.going ? `Connecting to ${off.going}…` : 'Connect to your host', {
+        this.srow(off.going ? `Connecting to ${off.going}…` : 'Nobody is signed in', {
           icon: 'plugs',
           divided: false,
           sub: text,
-          end: off.going || !this.host.door ? [] : [this.sbtn('Connect', () => this.host.door!(), { variant: 'solid' })],
+          end: off.going || !this.host.begin ? [] : [this.sbtn(BEGIN, () => this.host.begin!(), { variant: 'solid' })],
         }),
       ],
     });

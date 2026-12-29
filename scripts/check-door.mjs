@@ -38,7 +38,7 @@ context.on('request', (r) => { if (!/^(http:\/\/127\.0\.0\.1|https:\/\/dev\.coas
 const cans = (a) => a.capabilities.map((c) => `${c.with.domain}:${c.can.join('+')}`).join(' ');
 
 const p = await person(context, { url: world.url, shots: process.argv[2] });
-await p.page.locator('.ad4m .open').click();
+await p.page.evaluate(() => document.querySelector('.ad4m .open').click());
 await p.shot('18-door');
 ok('the door asks for no address, no code and no token', (await p.page.locator('.ad4m input').count()) === 0);
 agrees = false;
@@ -78,7 +78,7 @@ const dead = async (t) => { const ws = new WebSocket(`${world.url.replace('http'
 ok('and ends the session at the executor', await poll(() => dead(readToken)));
 
 await p.page.evaluate(() => document.querySelector('.ad4m dialog').open || document.querySelector('.ad4m .open').click());
-ok('who was in is offered the same host again, to look only as before', /^Sign in at 127\.0\.0\.1:\d+To look only/.test(await p.page.locator('.ad4m button[name=again]').innerText().then((t) => t.replace(/\n/g, ''))), await p.page.locator('.ad4m dialog').innerText());
+ok('who was in is offered the same host again, to look only as before', /^Continue with Coasys IDAt 127\.0\.0\.1:\d+, to look only/.test(await p.page.locator('.ad4m button[name=again]').innerText().then((t) => t.replace(/\n/g, ''))), await p.page.locator('.ad4m dialog').innerText());
 await p.page.locator('.ad4m button[name=other]').click();
 await p.page.locator('.ad4m button[name=write]').click();
 ok('to write too: connected', await inside(), await p.page.locator('.ad4m output').textContent());

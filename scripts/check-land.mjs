@@ -82,10 +82,10 @@ parts.out = async () => {
     const p = await open(size, 0);
     const { page } = p;
     ok(`signed out, ${size}: an empty ring, and no device`, (await page.locator('.my-me[data-empty]').count()) === 1 && !(await page.locator('.my-dev').isVisible()) && !(await page.locator('.my-me .my-words').innerText()).trim());
-    const [ring, begin] = [await boxOf(page, '[data-my=me]'), await boxOf(page, '.land-words .none:nth-of-type(2), .land-words .none:last-of-type')];
-    ok(`signed out, ${size}: it lies on nothing that is said there`, over(ring, begin) <= 0, [ring, begin]);
-    await page.locator('[data-my=me]').click();
-    ok(`signed out, ${size}: it leads to how the app looks and to signing in`, (await page.locator('.layer[open] [data-look]').count()) === 3 && (await page.locator('.layer[open]').getByRole('button', { name: 'Connect' }).isVisible()));
+    const [ring, begin] = [await boxOf(page, '[data-my=me]'), await boxOf(page, '.land-words .none .begin')];
+    ok(`signed out, ${size}: the way in hangs on it (check-begin.mjs)`, over(ring, begin) > 0 && over(ring, begin) < 14, [ring, begin]);
+    await toApp(page);
+    ok(`signed out, ${size}: This app leads to how the app looks and to signing in`, (await page.locator('.layer[open] [data-look]').count()) === 3 && (await page.locator('.layer[open]').getByRole('button', { name: 'Continue with Coasys ID' }).isVisible()));
     await p.shot('out');
     ok(`signed out, ${size}: no errors`, !p.errors.length, p.errors);
     await page.context().close();
@@ -173,7 +173,7 @@ const led = async (p, tag, signed) => {
   await toSettings(page);
   await page.waitForTimeout(500);
   const ways = await page.locator('.layer[open] .way .sname').allInnerTexts();
-  const door = await page.locator('.layer[open] we-button', { hasText: /^\s*Connect\s*$/ }).count();
+  const door = await page.locator('.layer[open] we-button', { hasText: /^\s*Continue with Coasys ID\s*$/ }).count();
   ok(`${tag}: This app and My host are reached, and all in them`, looks.join() === 'Light,Dark,System' && /Camera and microphone/.test(text) && /Themes and reading[\s\S]*Shortcuts[\s\S]*What is kept here/.test(text) && (signed ? ways.includes('Backup') && /Log out/.test(text) : door === 1), { looks, ways, text });
   await page.keyboard.press('Escape');
 };

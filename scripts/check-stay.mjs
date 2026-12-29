@@ -46,7 +46,7 @@ context.setDefaultTimeout(6000);
 const said = [];
 const listen = (page) => (page.on('console', (m) => said.push(m.text())), page.on('framenavigated', (f) => said.push(f.url())));
 const isIn = (p, ms = 8000) => p.until(() => window.node?.caller && window.browser.world.node.endsWith('/node|'), null, ms);
-const isOut = (p) => p.until(() => window.browser && !window.node && document.querySelector('.ad4m .open')?.textContent === 'Connect AD4M');
+const isOut = (p) => p.until(() => window.browser && !window.node && document.querySelector('.ad4m .open')?.textContent === 'Continue with Coasys ID');
 const token = (p) => p.page.evaluate(() => window.node?.rpc.token);
 const holds = (p, t) => p.page.evaluate((x) => [JSON.stringify({ ...sessionStorage }).includes(x), JSON.stringify({ ...localStorage }).includes(x) || document.cookie.includes(x)], t);
 const dead = (t) => new Promise((r) => { const ws = new WebSocket(`${world.url.replace('http', 'ws')}/api/v1/ws?token=${t}`); ws.onclose = ws.onerror = () => r(true); ws.onopen = () => ws.send(JSON.stringify({ id: '1', type: 'perspective.all', params: {} })); ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id === '1') r(Boolean(d.error)); }; setTimeout(() => r(false), 3000); });
@@ -112,7 +112,7 @@ if (part !== '2') {
   await poll(() => dead(third));
   ok('a session the node ended is forgotten at once, and it is said', (await isOut(a)) && !(await holds(a, third))[0] && (await a.until(() => /Your session ended/.test(document.querySelector('.ad4m output').textContent))), await a.page.locator('.ad4m output').textContent());
   await a.page.reload();
-  ok('and at the next load one press on the same host is offered', (await isOut(a)) && (await a.until((h) => document.querySelector('.land-words')?.innerText.includes(`Sign in at ${h}`), new URL(world.url).host)), await a.page.locator('.land-words').innerText());
+  ok('and at the next load one press on the same host is offered', (await isOut(a)) && (await a.until((h) => document.querySelector('.land-words')?.innerText.includes(`You were at ${h} the last time`), new URL(world.url).host)), await a.page.locator('.land-words').innerText());
   ok('connected again', await connect(a));
   const fourth = await token(a);
   tokens.push(fourth);
@@ -133,7 +133,7 @@ if (part !== '1') {
   // ---- a session that ended while its node was away: the page waits, and is told when the node is back ----
   // The host may cut the line of an ended session before its answer is through: then the client says 401, and it is ended all the same.
   const revoke = async (t) => { const client = new Ad4mClient(world.url, t); await client.agent.logout().catch((e) => { if (e.status !== 401) throw e; }); client.close(); };
-  const ended = (p, ms) => p.until(() => /Your session ended/.test(document.querySelector('.ad4m output').textContent) && document.querySelector('.ad4m .open').textContent === 'Connect AD4M', null, ms);
+  const ended = (p, ms) => p.until(() => /Your session ended/.test(document.querySelector('.ad4m output').textContent) && document.querySelector('.ad4m .open').textContent === 'Continue with Coasys ID', null, ms);
   const says = async (p) => [await p.page.locator('.ad4m .open').textContent(), await p.page.locator('.ad4m output').textContent()];
   const fifth = await token(a);
   tokens.push(fifth);

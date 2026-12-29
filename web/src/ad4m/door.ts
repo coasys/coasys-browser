@@ -16,7 +16,7 @@ import { ASK } from './asks';
 import { AI_BY_CONNECT, NO_AI } from '../node/byConnect';
 import { PopupSigner, type SignInRequest } from '@coasys/connect';
 
-import { APP } from '../brand';
+import { APP, BEGIN } from '../brand';
 import { addPort, dropPort, pokeAll } from '../engine';
 import { onHostBack } from '../hostOpen';
 import { closeHosting, mountHosting } from '../node/hostSurface';
@@ -87,18 +87,19 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     <button type="button" class="open"></button>
     <dialog>
       <form method="dialog">
-        <h2>Your spaces</h2>
-        <p>Sign in with Coasys Connect. A window opens where you choose your device and see what this browser asks for.</p>
-        <p class="asks">“Connect” also asks for this: Change your name and picture. Everybody who meets you sees them.</p>
-        <p class="asks">${AI_BY_CONNECT ? '“Connect” also asks for the AI and the files of your node: with the AI the agent at the bottom of a place can answer you, and a call can be written down. A file keeps the text of a view you put into a space. The agent itself only gets to read the space you ask it in.' : `“Connect” also asks for the files of your node: one keeps the text of a view you put into a space. ${NO_AI}`}</p>
+        <h2></h2>
+        <p class="lead"></p>
+        <details class="asks"><summary>What this app asks for</summary>
+        <p>“Connect” also asks for this: Change your name and picture. Everybody who meets you sees them.</p>
+        <p>${AI_BY_CONNECT ? 'It also asks for the AI and the files of your node: with the AI the agent at the bottom of a place can answer you, and a call can be written down. A file keeps the text of a view you put into a space. The agent itself only gets to read the space you ask it in.' : `It also asks for the files of your node: one keeps the text of a view you put into a space. ${NO_AI}`}</p></details>
         <p class="near" hidden>It is about the node on this computer, <b></b>. Choose that address in the window. Your browser may ask if the page may reach programs on this computer: allow it.</p>
         <div class="ways">
-          <button type="button" name="write"><b>Connect</b><span>See your spaces, write and talk in them</span></button>
-          <button type="button" name="read"><b>Connect to look only</b><span>Nothing can be changed from here</span></button>
+          <button type="button" name="write" autofocus><b></b><span>See your spaces, write and talk in them</span></button>
+          <button type="button" name="read"><b></b><span>Nothing can be changed from here</span></button>
         </div>
         <div class="ways last" hidden>
-          <button type="button" name="again"><b></b><span></span></button>
-          <button type="button" name="other"><b>Another host</b></button>
+          <button type="button" name="again" autofocus><b></b><span></span></button>
+          <button type="button" name="other"><b>Use a certain host</b></button>
         </div>
         <div class="link" hidden>
           <p>A link asks this page to connect to <b></b>. Its spaces would be shown here as yours, and what you write would go there. Go on only if you know who made the link.</p>
@@ -143,7 +144,13 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     // Who is signed in has the device they are connected to on the page: this button is for who is not.
     box.toggleAttribute('data-in', Boolean(spaces || session));
     doorway.way = spaces ? { now: 'in', host: nameOf(spaces.url), ...(away ? { away } : {}) } : going ? { now: 'going', host: going, slow } : looking ? { now: 'looking' } : { now: 'out', host: was && nameOf(was.url) };
-    $('.open').textContent = host ? 'Your own node' : spaces ? `AD4M · ${spaces.sources().length} spaces${node ? ` · asking as ${node.caller.role}` : ''}` : going ? `Connecting to ${going}…` : 'Connect AD4M';
+    $('.open').textContent = host ? 'Your own node' : spaces ? `AD4M · ${spaces.sources().length} spaces${node ? ` · asking as ${node.caller.role}` : ''}` : going ? `Connecting to ${going}…` : BEGIN;
+    // A host on this computer that a program named has words of its own.
+    const first = out && !near;
+    $('h2').textContent = first ? 'Your Coasys ID' : 'Your spaces';
+    if (!host) $('.lead').textContent = signing ? `Go on in the window of ${DOOR}: make a Coasys ID there, or sign in with yours. Then this page goes on by itself.` : first && choosing ? `You choose the host on the next page, ${DOOR}, or write its address there.` : first ? `You need a Coasys ID to use this app. Make one or sign in on the next page, ${DOOR}.` : 'Sign in with Coasys Connect. A window opens where you choose your device and see what this browser asks for.';
+    $('button[name=write] b').textContent = near ? 'Connect' : BEGIN;
+    $('button[name=read] b').textContent = near ? 'Connect to look only' : 'Only look';
     // Said where it is seen: otherwise a page without a way to write looks like a mistake.
     const blind = Boolean(node && unknown(node.caller));
     $('.why').hidden = !blind;
@@ -151,12 +158,12 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     if (CHECKS) Object.assign(window, { node, door: session, renewed });
     button('leave').hidden = !(spaces || session) || Boolean(host);
     button('anew').hidden = !(going && slow) || Boolean(signing);
-    $('.ways').hidden = !out || again;
-    for (const p of box.querySelectorAll<HTMLElement>('.asks')) p.hidden = !out || again;
-    $('.last').hidden = !again;
+    $('.ways').hidden = !out || again || Boolean(signing);
+    for (const p of box.querySelectorAll<HTMLElement>('.asks')) p.hidden = !out;
+    $('.last').hidden = !again || Boolean(signing);
     if (was) {
-      $('.last b').textContent = `Sign in at ${nameOf(was.url)}`;
-      $('.last span').textContent = was.kind === 'read' ? 'To look only, as the last time' : 'See your spaces, write and talk in them';
+      $('.last b').textContent = BEGIN;
+      $('.last span').textContent = `At ${nameOf(was.url)}${was.kind === 'read' ? ', to look only' : ''}, as the last time`;
     }
     doorway.heard();
   };
@@ -375,6 +382,12 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   button('write').onclick = () => void connect('write');
   button('read').onclick = () => void connect('read');
   const open = () => dialog.open || dialog.showModal();
+  doorway.begin = () => {
+    open();
+    if (host || session || signing) return;
+    const was = near ? undefined : last.get();
+    void connect(was?.kind ?? 'write', was?.url ?? near);
+  };
   doorway.signIn = () => {
     const was = last.get();
     open();
@@ -388,7 +401,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     await connect('write', at);
     return Boolean(session) && session !== was;
   };
-  doorway.other = () => ((choosing = true), show(), open());
+  doorway.other = () => ((choosing = true), say(''), show(), open());
   doorway.change = () => {
     last.forget();
     void run('', async () => (await leave(), '')).then(open);
@@ -406,7 +419,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
 
   show();
   if (host) {
-    $('dialog p').textContent = 'This browser is connected to the node it carries. How that is doing stands in My side, under This computer.';
+    $('.lead').textContent = 'This browser is connected to the node it carries. How that is doing stands in My side, under This computer.';
     let key = '';
     let who: string | undefined;
     const follow = () => {
@@ -431,7 +444,9 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     near = nodeHere(inBar.get('node'));
     history.replaceState(null, '', location.pathname + location.search);
     $('.near').hidden = !near;
+    $<HTMLDetailsElement>('.asks').open = Boolean(near);
     $('.near b').textContent = near ?? '';
+    show();
     // The box is put on the page after this. Who shuts it stays with the node they were on.
     if (near) dialog.addEventListener('close', before, { once: true }), setTimeout(() => dialog.showModal());
     else before();

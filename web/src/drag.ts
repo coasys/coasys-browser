@@ -33,11 +33,13 @@ export function askBelow(world: Shown, id: string, say: (text: string) => void):
     for (const t of m.things) { if (out.length >= most) break; if (t.name.toLowerCase().includes(words) && world.goesBelow(id, t.id)) out.push({ value: t.id, label: t.name }); }
     return out;
   };
-  if (!can('', 1).length) return undefined;
+  // Off the one it hangs on, it stands by itself in the place.
+  const alone = world.goesBelow(id) ? { value: `${split(id).source}|`, label: `${world.label(`${split(id).source}|`).name} (below nothing)` } : undefined;
+  if (!alone && !can('', 1).length) return undefined;
   return {
     id: `${id}/!below`, title: 'Put it below', params: [{ name: 'up', label: 'Below what?', type: 'ref', required: true, many: false, secret: false, hint: '', of: 'thing', anchor: '', options: [] }], now: {},
-    picks: (_, words) => { const list = can(words, 40); return { list, total: list.length }; },
-    send: (values) => void world.putBelow(id, String(values.up)).then((no) => { if (no) say(no); }),
+    picks: (_, words) => { const list = [...(alone && alone.label.toLowerCase().includes(words) ? [alone] : []), ...can(words, 40)]; return { list, total: list.length }; },
+    send: (values) => void world.putBelow(id, values.up === alone?.value ? undefined : String(values.up)).then((no) => { if (no) say(no); }),
   };
 }
 
@@ -69,7 +71,7 @@ export class Drag {
   /** In the tree: here it would stand. */
   private slot = el('div', 'below-slot');
   private tag = el('div', 'below-tag');
-  private on?: { id: string; held: Held; own: Set<string>; onto?: string; from: [number, number]; at: [number, number]; went: boolean; stop(): void };
+  private on?: { id: string; held: Held; own: Set<string>; onto?: string; /** What it is over now, and why it can not go below that. */ near?: string; no?: string; from: [number, number]; at: [number, number]; went: boolean; stop(): void };
   private waits?: { id: string; onto: string; held: Held };
 
   constructor(private host: DragHost) {
@@ -87,7 +89,7 @@ export class Drag {
   /** What a press is on, when a hand may take it. */
   private under(e: PointerEvent): string | undefined {
     const { map, plane, world, stage } = this.host;
-    if (!map.on || map.tipped || plane.moving || !(e.target instanceof Element) || e.target.closest('.over, .landed, .map-place, .map-strip, .map-doors, .map-legend, .map-tilt, .call-people, .edit, .maybes')) return undefined;
+    if (!map.on || map.tipped || plane.moving || !(e.target instanceof Element) || e.target.closest('.over, .landed, .map-place, .map-strip, .map-doors, .map-legend, .map-tilt, .call-people, .call-node, .call-pile-list, .edit, .maybes')) return undefined;
     const box = stage.getBoundingClientRect();
     const id = e.target.closest<HTMLElement>('.map-near button')?.dataset.id ?? map.idAt(e.clientX - box.left, e.clientY - box.top);
     // One that nearly fills the window is the ground of what is in it.
@@ -144,13 +146,16 @@ export class Drag {
     on.held.y = on.held.y0 + (on.at[1] - on.from[1]) / by;
     const box = stage.getBoundingClientRect();
     const near = map.idAt(on.at[0] - box.left, on.at[1] - box.top, OVER, on.own);
-    if (near !== on.onto) {
+    if (near !== on.near) {
+      on.near = near;
       const onto = near && world.goesBelow(on.id, near) ? near : undefined;
+      on.no = near && !onto ? world.whyNotBelow(on.id, near) : '';
       if (onto !== on.onto) (on.onto = onto), (on.held.onto = onto);
     }
     this.light(on.onto);
-    this.tag.hidden = !on.onto;
-    if (on.onto) this.tag.replaceChildren(el('b', '', 'Put it below?'), el('span', '', world.label(on.onto).name)), (this.tag.style.cssText = `left:${Math.min(innerWidth - 300, on.at[0] + 16)}px;top:${on.at[1] + 18}px`);
+    this.tag.hidden = !on.onto && !on.no;
+    this.tag.toggleAttribute('data-no', !on.onto);
+    if (!this.tag.hidden) this.tag.replaceChildren(...(on.onto ? [el('b', '', 'Put it below?'), el('span', '', world.label(on.onto).name)] : [el('b', '', 'Not below this one'), el('span', '', on.no)])), (this.tag.style.cssText = `left:${Math.min(innerWidth - 300, on.at[0] + 16)}px;top:${on.at[1] + 18}px`);
     map.soon();
     this.host.tell(on.id, { x: on.held.x / world.field.w, y: on.held.y / world.field.h });
   }

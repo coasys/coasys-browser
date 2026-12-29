@@ -73,6 +73,8 @@ const SILENT = 8000;
 
 /** A call as a chat tells of it. `until`: when it ended, or the last word in it; nothing where neither is known. */
 export interface Held { source: string; id: string; title: string; since: string; until: string; live: boolean; who: string[]; lines: number; /** What was found in it and nobody has decided about. */ waits: number }
+/** So many of the last calls are looked at whether they run. */
+const RUNS = 6;
 /** So many of its last lines say who was in a call, where its list names only those who are in it. */
 const SPOKE = 50;
 /** The one I am in, for who shows what is said in it. */
@@ -202,6 +204,23 @@ export class Calls {
     const { source } = place;
     const rows = open(source, action.into, page(0, many, ...(action.which ? [action.which] : []), this.late(started === 'AT' ? undefined : started)))?.[3] ?? [];
     return rows.filter((r) => r[0] === 'RECORD' && textOf(r, started)).map((r) => this.tells(source, r, { started, ended, present }));
+  }
+  /** All of them, from one question: nothing is asked of each, for a place can have hundreds. Whether one runs is looked at for the last ones. */
+  known(place: Place | undefined, many = 300): { /** The kind they are of. */ of: string; list: Omit<Held, 'lines' | 'waits'>[]; waits: boolean } | undefined {
+    const tree = place?.tree;
+    const action = tree && (offered(tree).find(this.isCall) ?? offered(tree, 'SHOWS').find(this.isCall));
+    if (!action) return undefined;
+    const { started = 'AT', ended = '', present = '' } = this.words(action);
+    const { source } = place;
+    const g = open(source, action.into, page(0, many, ...(action.which ? [action.which] : []), this.late(started === 'AT' ? undefined : started)));
+    const list = (g?.[3] ?? []).filter((r) => r[0] === 'RECORD' && textOf(r, started)).map((r, i) => {
+      const id = String(r[1]);
+      const over = textOf(r, ended) ?? '';
+      const live = !over && (this.in?.id === id || (i < RUNS && this.present(source, open(source, id) ?? r, { started, ended, present }).who.length > 0));
+      const listed = (r[3].find((x) => x[0] === 'GROUP' && textOf(x, 'NAME') === present)?.[3] ?? []).filter((x) => x[0] === 'REF').map((x) => String(x[1]));
+      return { source, id, title: textOf(r, 'title') ?? textOf(r, 'name') ?? '', since: textOf(r, started) ?? '', until: live ? '' : over, live, who: [...new Set([...listed, textOf(r, 'BY') ?? ''])].filter(Boolean) };
+    });
+    return { of: action.of || action.into, list, waits: !g || Boolean(part(g, 'PENDING')) };
   }
   /** New things nobody has kept or skipped, and changes nobody has looked at. */
   private waits(source: string, id: string): number {

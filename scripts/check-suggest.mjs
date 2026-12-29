@@ -42,7 +42,7 @@ const enter = async (who, name, { view = [1440, 900], scheme = 'dark', phone = f
   return Object.assign(p, { who, browser });
 };
 const seen = (e) => e.style.visibility !== 'hidden' && !e.hidden && e.getClientRects().length > 0;
-const cards = (p) => p.page.evaluate((s) => { const seen = eval(s); return [...document.querySelectorAll('.maybes > .maybe-card')].filter(seen).map((e) => ({ id: e.dataset.maybe.split('|')[1], say: e.querySelector('.maybe-say')?.textContent ?? '', head: e.querySelector('.maybe-head').innerText.replace(/\s+/g, ' '), pale: e.hasAttribute('data-pale'), ghost: seen([...document.querySelectorAll('.maybe-ghost')].find((g) => g.dataset.ghost === e.dataset.maybe)), under: window.browser.maybes.shown.find((x) => x.id === e.dataset.maybe)?.up?.name ?? '' })); }, String(seen));
+const cards = (p) => p.page.evaluate((s) => { const seen = eval(s); return [...document.querySelectorAll('.maybes > .maybe-card')].filter(seen).map((e) => ({ id: e.dataset.maybe.split('|')[1], say: e.querySelector('.maybe-say')?.textContent ?? '', goes: e.querySelector('.maybe-goes')?.firstChild.textContent ?? '', head: e.querySelector('.maybe-head').innerText.replace(/\s+/g, ' '), pale: e.hasAttribute('data-pale'), ghost: seen([...document.querySelectorAll('.maybe-ghost')].find((g) => g.dataset.ghost === e.dataset.maybe)), under: window.browser.maybes.shown.find((x) => x.id === e.dataset.maybe)?.up?.name ?? '' })); }, String(seen));
 const say = (p) => cards(p).then((l) => l.map((c) => c.say).sort().join('|'));
 const has = (p, name) => cards(p).then((l) => l.find((c) => c.say === name));
 const press = async (p, name, what) => { await p.page.evaluate(([n, w]) => { const e = [...document.querySelectorAll('.maybe-card, .maybe-round')].find((x) => !x.hidden && x.getClientRects().length && x.querySelector('.maybe-say')?.textContent === n); e.querySelector(`[data-judge=${w}]`).click(); }, [name, what]); };
@@ -171,7 +171,7 @@ if (does('map')) {
   const bees = 'Bees find flowers from March on';
   const others = (await cards(mira)).filter((x) => x.say !== bees && x.under).map((x) => x.say);
   const card = await has(mira, bees);
-  ok('one without a place says so, and stands at the edge', /No place yet/.test(card?.head) && !card.ghost, card);
+  ok('one that belongs to nothing says that it goes into the place, and stands at the edge', card?.goes === 'Goes into Garden plan' && !card.ghost, card);
   const two_ = await mira.page.evaluate(() => [...document.querySelectorAll('.maybes > .maybe-card .maybe-place')].map((b) => b.title));
   ok('with two places to press', two_.length === 2, two_);
   await mira.shot('5-no-place');

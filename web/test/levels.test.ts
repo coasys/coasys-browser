@@ -202,3 +202,30 @@ ${Array.from({ length: 1200 }, (_, i) => `    RECORD t${i} ( source <a>, target 
   assert.equal(m.named.length, 1000);
   assert.deepEqual(m.missing, ['Only the first 1,000 of 1,200 lines of “thread” are here']);
 });
+
+test('what somebody drew with the words for it puts one thing below another, of whatever kind, and is no line then', () => {
+  const space = new MemorySpace(tree(`NEIGHBOURHOOD s
+  NAME "Beds"
+  ADDRESS "neighbourhood://s"
+  DNA
+    SHAPE ( NAME Plant, PROPERTY ( NAME title, TYPE string ) )
+    SHAPE ( NAME Job, PROPERTY ( NAME title, TYPE string ) )
+    SHAPE
+      NAME Thread
+      CONNECTS ( FROM source, TO target, WORDS label, BELOW includes )
+      RELATION ( NAME source, REQUIRED )
+      RELATION ( NAME target, REQUIRED )
+      PROPERTY ( NAME label, TYPE string )
+  GROUP ( OF Plant, RECORD a ( title "Fern" ), RECORD b ( title "Basil" ) )
+  GROUP ( OF Job, RECORD j ( title "Water it" ) )
+  GROUP ( OF Thread, RECORD t1 ( source <a>, target <j>, label "Includes" ), RECORD t2 ( source <a>, target <b>, label "likes" ), RECORD t3 ( source <j>, target <a>, label "includes" ) )
+`));
+  const levels = new Levels({ open: (source, address, ask) => (source === 's' ? space.open(address, ask) : null), send: () => n('RECEIPT', 'new'), answerTo: () => Promise.resolve(undefined), watch: () => () => {} }, { start: [{ id: 's|', name: 'Beds', note: 'test' }], sources: ['s'], copies: 0, forSpaces: [], fits: () => undefined, asks: () => [], one: true });
+  levels.arrived(['home', 's|']);
+  const m = levels.map('s|')!;
+  const up = (id: string) => m.things[m.by[m.at.get(`s|${id}`)!]!]?.id;
+  // Two that name each other go round in a circle: one of the two is opened, and is a line.
+  assert.equal([up('j') === 's|a', up('a') === 's|j'].filter(Boolean).length, 1);
+  assert.equal(m.hung!.size, 1);
+  assert.deepEqual(m.named.map((x) => x.word).sort().length, 2);
+});

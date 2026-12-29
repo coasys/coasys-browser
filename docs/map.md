@@ -44,7 +44,7 @@ tree it is: About, "Show it as a tree".
 The map of a space goes by the links its kinds have, from either end and to one or many (`hanging.ts`): a task that names what it is part of, or a
 goal that names all it requires. Where a kind is linked to itself that is the tree, and things of other kinds hang on it by a field that leads into
 it. What hangs on several stands at the first, and has a line to the others; a circle is opened. Only the tree is laid out (`place.ts`): a note
-beside a thing is a slip at it, and what hangs on nothing waits in a heap at the right edge, so none of them moves anything. A call is no thing here.
+beside a thing is a slip at it, and what hangs on nothing waits in a heap at the right edge, so none of them moves anything. A call is no thing here: it stands beside the tree ([calls.md](calls.md#calls-on-the-map)).
 
 How a thing stands is said by its flow, or by a field with a few words (`stand.ts`). A word that names a colour is drawn in it; besides red, yellow
 and green another colour is not counted. What has others below it that say how they stand takes it from them, as a ring, and is asked itself only
@@ -67,7 +67,12 @@ one's own words. Where a space has no kind for that, About says so. `connect.ts`
 A thing that is pulled somewhere stays there, for everybody, with all that hangs on it; nothing else moves, and
 what comes later goes round it (`byhand.ts`). Its spot is a record of a kind of our own, `coasys://browser/Spot`, which comes into a space with
 the first of them: one for each thing and each way the map can stand, as parts of the free window (`spots.ts`). Held over another thing it is
-asked whether it goes below that one (`drag.ts`, `below.ts`). From the dot of a chosen thing, or with C, two things are connected (`joins.ts`).
+asked whether it goes below that one (`drag.ts`, `below.ts`). Any thing can go below any other: by a field of their kinds where one says it,
+and else by a connection with the words its kind has for that, `CONNECTS ( …, BELOW includes )`. That is how We says it: its canvas read as
+a tree goes from the source of a `Relationship` to the target, and "includes" is the word it gives a model for a part. Its `children` are only
+for collections. So We draws the same tree under "Any connection"; a connection with other words is a line here, and part of the tree there.
+A place without a kind for connections gets one with the first of them. "Put it below" in the panel does it by name, and takes it off again;
+the List nests the same (`scripts/check-below.mjs`). From the dot of a chosen thing, or with C, two things are connected (`joins.ts`).
 Ctrl+Z takes back what I did last in a place, and with Shift does it again (`undo.ts`): a deleted thing comes back with the statements it was made
 of, as they were signed, and what somebody else changed since stays.
 

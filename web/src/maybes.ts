@@ -10,13 +10,14 @@ import type { Calls } from './call';
 import { type Ghost, ghosts } from './ghosts';
 import { icon } from './icon';
 import type { Shown } from './world';
-import { split } from './levels';
+import { coded, split } from './levels';
 import { clip } from './names';
 import type { MapView } from './mapview';
 import { el } from './panel';
 import type { Plane } from './plane';
 import { type Box, boxAt, clearAt, freeAt, type Seat, seatFor, type Solid, standAt } from './seats';
 import { asked, MOST, type Suggest, type Suggestion } from './suggest';
+import { part } from './tree';
 
 export interface Host {
   world: Shown; plane: Plane; map: MapView; calls: Calls; suggest: Suggest; stage: HTMLElement;
@@ -55,7 +56,7 @@ export class Maybes {
   private wrong = new Map<string, string>();
   private round?: Round;
   /** The one whose words or place somebody is changing here. */
-  private edit?: { id: string; text: string; up?: string; pick?: boolean };
+  private edit?: { id: string; text: string; /** Nothing: into the place itself. */ up?: string; pick?: boolean; /** It is about where it goes. */ where?: boolean };
   private open = false;
   private rest?: ReturnType<typeof setTimeout>;
   private lights = new Map<string, { e: HTMLElement; until: number }>();
@@ -93,6 +94,38 @@ export class Maybes {
     return held ? [...first.slice(0, MOST - 1), held] : first;
   }
 
+  /** Where it goes: as it is said, or as it is chosen here just now. */
+  private up(s: Suggestion): { id: string; name: string } | undefined {
+    const to = this.edit?.id === s.id ? this.edit.up : undefined;
+    return to === undefined ? s.up : to ? { id: to, name: this.host.world.label(to).name } : undefined;
+  }
+  /** The same words wherever one meets it. */
+  private words(s: Suggestion): string {
+    const up = this.up(s);
+    return s.change ? '' : up ? `Goes below: ${clip(up.name, 60)}` : `Goes into ${clip(this.host.world.label(`${s.source}|`).name, 60)}`;
+  }
+  /** One of the call whose canvas one is at, or else of the one this is about. */
+  private known = (id: string): Suggestion | undefined => {
+    const { world, plane, suggest } = this.host;
+    const here = split(plane.current);
+    const t = world.tree(plane.current);
+    const at = t && part(t, 'FOUND') ? { source: here.source, call: here.address } : this.scope;
+    return at?.source === split(id).source ? suggest.list(at.source, at.call).find((s) => s.id === id) : undefined;
+  };
+  goes = (id: string): string => { const s = this.known(id); return s ? this.words(s) : ''; };
+  /** Its place is changed at the map, where it can be seen. */
+  goesElse = (id: string): void => {
+    const s = this.known(id);
+    if (!s) return;
+    this.begin(s.source, s.call);
+    if (!this.round) return;
+    this.round.now = id;
+    this.over.dataset.key = '';
+    this.change(s, true);
+    void this.fly(s);
+  };
+  judge = (id: string, keep: boolean): boolean => { const s = this.known(id); if (s) void (keep ? this.keep(s) : this.skip(s)); return Boolean(s); };
+
   /** Something is another now. */
   look(): void {
     const { scope } = this;
@@ -126,7 +159,7 @@ export class Maybes {
         this.pieces.set(s.id, p);
         this.box.append(p.line, p.tie, p.ghost, p.card);
       }
-      p.ghost.setAttribute('aria-label', `Suggested${s.up ? ` under ${s.up.name}` : ''}: ${s.name}`);
+      p.ghost.setAttribute('aria-label', `Suggested: ${s.name}. ${this.words(s)}`);
       p.card.hidden = Boolean(this.round) || phone;
       if (!p.card.hidden) p.key = this.fill(p.card, s, p.key);
     }
@@ -158,12 +191,19 @@ export class Maybes {
     if (!at || !this.here()) { for (const p of this.pieces.values()) for (const e of [p.ghost, p.card, p.line, p.tie]) e.style.visibility = 'hidden'; this.more.style.visibility = 'hidden'; return; }
     const { m } = at;
     // Those that hang on something of this map, each with its spot there.
-    const there = all.flatMap((s) => { const up = s.up && m.at.get(s.up.id); return up === undefined ? [] : [{ s, up }]; });
+    // What goes into the place itself stands where it will: at its kind, where things stand by that, or else beside the middle.
+    const mid = m.middle && !m.box ? map.ground().whole() : undefined;
+    const no_ = (s: Suggestion): number | undefined => { const up = this.up(s); return up ? m.at.get(up.id) : m.at.get(`${s.source}|${coded(s.kind)}`) ?? (mid ? -1 : undefined); };
+    const px = (i: number): number => (i < 0 ? mid!.x : at.x[i]!);
+    const py = (i: number): number => (i < 0 ? mid!.y : at.y[i]!);
+    const pr = (i: number): number => (i < 0 ? mid!.r : at.r[i]!);
+    const [mx, my, mr] = [(i: number): number => (i < 0 ? m.middle!.x : m.x[i]!), (i: number): number => (i < 0 ? m.middle!.y : m.y[i]!), (i: number): number => (i < 0 ? m.middle!.r : m.r[i]!)];
+    const there = all.flatMap((s) => { const up = no_(s); return up === undefined ? [] : [{ s, up }]; });
     const key = there.map(({ s, up }) => `${s.change ? '=' : ''}${up}`).join();
     if (this.spots?.map !== m || this.spots.key !== key) {
       const o = there[0]?.up;
-      const k = o === undefined ? 1 : at.r[o]! / m.r[o]!;
-      const words = o === undefined ? [] : [...map.said.values()].map((q) => [(q[0] - at.x[o]!) / k + m.x[o]!, (q[1] - at.y[o]!) / k + m.y[o]!, (q[2] - at.x[o]!) / k + m.x[o]!, (q[3] - at.y[o]!) / k + m.y[o]!] as const);
+      const k = o === undefined ? 1 : pr(o) / mr(o);
+      const words = o === undefined ? [] : [...map.said.values()].map((q) => [(q[0] - px(o)) / k + mx(o), (q[1] - py(o)) / k + my(o), (q[2] - px(o)) / k + mx(o), (q[3] - py(o)) / k + my(o)] as const);
       this.spots = { map: m, key, at: ghosts(m, there.filter(({ s }) => !s.change).map((t) => t.up), world.field, words) };
     }
     const rest = settled && !plane.moving;
@@ -172,7 +212,7 @@ export class Maybes {
     const free: Box = [fl, ft + 26, fr, fb];
     // What one of these lies on can not be read: rather it stands further off.
     const solids: Solid[] = rest ? map.ground().solids('.maybe-card').map((s) => ({ ...s, heavy: s.heavy * 3 })) : [];
-    for (const s of rest ? all : []) { const up = s.up && m.at.get(s.up.id); if (up !== undefined) solids.push({ box: boxAt(at.x[up]!, at.y[up]!, [at.r[up]! * 2, at.r[up]! * 2]), heavy: 30 }); }
+    for (const { up } of rest ? there : []) solids.push({ box: boxAt(px(up), py(up), [pr(up) * 2, pr(up) * 2]), heavy: 30 });
     const taken: Solid[] = [];
     const show = (e: HTMLElement, on: boolean): void => { e.style.visibility = on ? '' : 'hidden'; };
     let no = 0;
@@ -184,8 +224,8 @@ export class Maybes {
       if (!it) {
         // With a place that is not on this map it waits in the row of the call. Without one it stands at the edge.
         show(p.ghost, false); show(p.line, false); show(p.tie, false);
-        show(p.card, !s.up);
-        if (!s.up && !p.card.hidden && (rest || !p.seat)) {
+        show(p.card, !this.up(s));
+        if (!this.up(s) && !p.card.hidden && (rest || !p.seat)) {
           const [x, y] = [free[2] - size[0] / 2 - 4, free[3] - size[1] / 2 - 4];
           const to = freeAt(free, { x, y }, size, [...solids.filter((q) => q.heavy >= 18), ...taken].map((q) => q.box), solids.filter((q) => q.heavy >= 9 && q.heavy < 18).map((q) => q.box));
           p.seat = { side: 0, ring: 0 };
@@ -194,12 +234,17 @@ export class Maybes {
         }
         continue;
       }
-      const g = s.change ? { dx: 0, dy: 0, r: m.r[it.up]! } : this.spots.at[no++]!;
-      const k = at.r[it.up]! / m.r[it.up]!;
-      const [ux, uy] = [at.x[it.up]!, at.y[it.up]!];
-      const [x, y] = [ux + g.dx * k, uy + g.dy * k];
+      const g = s.change ? { dx: 0, dy: 0, r: mr(it.up) } : this.spots.at[no++]!;
+      const k = pr(it.up) / mr(it.up);
+      const [ux, uy] = [px(it.up), py(it.up)];
       const [w, h] = [Math.max(14, (g.w ?? g.r * 2) * k), Math.max(14, (g.h ?? g.r * 2) * k)];
-      const seen = at.a[it.up]! > 0.3 && x > free[0] - 20 && x < free[2] + 20 && y > free[1] - 40 && y < free[3] + 30;
+      // Where the thing is drawn as a card, that is bigger than its circle: then it stands below the card, one beside the other.
+      const big = it.up < 0 || m.box || s.change ? undefined : map.boxAt(m.things[it.up]!.id);
+      const onto = big && !big.round && Math.abs(g.dx * k) < big.w / 2 + w / 2 && Math.abs(g.dy * k) < big.h / 2 + h / 2 ? big : undefined;
+      const nth = onto ? all.slice(0, all.indexOf(s)).filter((o) => there.find((t) => t.s === o)?.up === it.up).length : 0;
+      const low = onto && uy + onto.h / 2 + h * 1.5 > free[3] ? -1 : 1;
+      const [x, y] = onto ? [ux - onto.w / 2 + w * (0.7 + nth * 1.25), uy + low * (onto.h / 2 + h * 0.75)] : [ux + g.dx * k, uy + g.dy * k];
+      const seen = (it.up < 0 || at.a[it.up]! > 0.3) && x > free[0] - 20 && x < free[2] + 20 && y > free[1] - 40 && y < free[3] + 30;
       show(p.ghost, seen && !s.change); show(p.card, seen); show(p.line, seen); show(p.tie, seen && !s.change);
       if (!seen) continue;
       p.ghost.toggleAttribute('data-box', g.w !== undefined);
@@ -210,7 +255,8 @@ export class Maybes {
         Object.assign(p.tie.style, { width: `${Math.max(0, x - w / 2 - fx)}px`, height: `${Math.max(0, y - fy)}px`, transform: `translate(${fx.toFixed(1)}px, ${fy.toFixed(1)}px)` });
       } else {
         p.tie.style.height = '';
-        this.stretch(p.tie, ux, uy, x, y, g.w === undefined ? at.r[it.up]! : (m.box!.w[it.up]! * k) / 2, (g.w === undefined ? Math.min(w, h) : w) / 2);
+        if (onto) this.stretch(p.tie, x, uy + low * (onto.h / 2), x, y, 0, h / 2);
+        else this.stretch(p.tie, ux, uy, x, y, g.w === undefined ? pr(it.up) : (m.box!.w[it.up]! * k) / 2, (g.w === undefined ? Math.min(w, h) : w) / 2);
       }
       if (p.card.hidden) { show(p.line, false); continue; }
       const body: Box = boxAt(x, y, [w, h]);
@@ -294,12 +340,13 @@ export class Maybes {
     const edit = this.edit?.id === s.id ? this.edit : undefined;
     const no = this.wrong.get(s.id) ?? '';
     const places = s.up || !s.hangs || edit ? [] : this.host.suggest.places(s);
-    const key = JSON.stringify([s.name, s.change, this.who(s), s.up?.name, places, mine, edit && [edit.up, edit.pick], this.busy.has(s.id), no, more]);
+    const goes = this.words(s);
+    const key = JSON.stringify([s.name, s.change, this.who(s), goes, s.up?.name, places, mine, edit && [edit.up, edit.pick], this.busy.has(s.id), no, more]);
     if (key === had) return had;
     e.toggleAttribute('data-pale', !mine);
     e.setAttribute('aria-busy', String(this.busy.has(s.id)));
     const head = el('p', 'maybe-head');
-    head.append(el('b', '', more.head ?? (s.change ? 'Suggested change' : s.up || !s.hangs ? 'Suggested' : 'No place yet')), el('span', '', this.who(s)));
+    head.append(el('b', '', more.head ?? (s.change ? 'Suggested change' : 'Suggested')), el('span', '', this.who(s)));
     if (s.line) head.title = `“${s.line}”`;
     const acts = el('div', 'maybe-acts');
     const act = (cls: string, text: string, what: string, run: () => void) => { const b = button(cls, text, run); b.dataset.judge = what; b.disabled = this.busy.has(s.id); acts.append(b); return b; };
@@ -314,15 +361,16 @@ export class Maybes {
       act('yes', 'Keep', 'keep', () => this.save(s));
       act('', 'Back', 'back', () => this.change());
       e.replaceChildren(head, text, ...(s.hangs ? [this.choose(s, edit)] : []), ...note, acts);
-      requestAnimationFrame(() => { if (!e.contains(document.activeElement)) text.focus({ preventScroll: true }); });
+      requestAnimationFrame(() => { if (!e.contains(document.activeElement)) ((edit.where && e.querySelector('select')) || text).focus({ preventScroll: true }); });
       return key;
     }
     act('yes', 'Keep', 'keep', () => void this.keep(s));
-    if (!s.change) act('', 'Change', 'change', () => this.change(s));
+    if (!s.change) act('', 'Edit', 'change', () => this.change(s));
     act('', 'Skip', 'skip', () => void this.skip(s));
     if (more.later) act('later', 'Later', 'later', () => this.later(s));
-    const under = more.under && (s.up || s.hangs) ? [el('p', 'maybe-under', s.up ? `${s.change ? 'At' : 'Under'} “${s.up.name}”` : 'No place yet')] : [];
-    const press = places.map((p) => { const b = button('maybe-place', `Under “${clip(p.name, 46)}”`, () => void this.does(s, () => this.host.suggest.place(s, p.id))); b.title = p.name; b.disabled = this.busy.has(s.id); return b; });
+    const under = s.change ? (more.under && s.up ? [el('p', 'maybe-under', `At “${s.up.name}”`)] : []) : s.hangs ? [button('maybe-goes', goes, () => this.change(s, true))] : [el('p', 'maybe-under', goes)];
+    for (const b of under) { b.append(...(b instanceof HTMLButtonElement ? [el('span', '', 'Change')] : [])); if (b instanceof HTMLButtonElement) (b.title = s.guess ? 'By the words of it. Change where it goes' : 'Change where it goes'), (b.disabled = this.busy.has(s.id)); }
+    const press = places.map((p) => { const b = button('maybe-place', `Below “${clip(p.name, 46)}”`, () => void this.does(s, () => this.host.suggest.place(s, p.id))); b.title = p.name; b.disabled = this.busy.has(s.id); return b; });
     e.replaceChildren(head, el('p', 'maybe-say', s.change ? `“${s.name}” becomes “${s.change}”` : s.name), ...under, ...press, ...note, acts);
     return key;
   }
@@ -332,11 +380,11 @@ export class Maybes {
     const list = el('select') as HTMLSelectElement;
     const all = this.host.suggest.places(s, 300);
     const now = edit.up ?? s.up?.id ?? '';
-    if (!now) list.append(new Option('No place yet', ''));
+    list.append(new Option(`Nothing: into ${clip(this.host.world.label(`${s.source}|`).name, 50)}`, ''));
     for (const p of now && !all.some((x) => x.id === now) ? [{ id: now, name: this.host.world.label(now).name }, ...all] : all) list.append(new Option(clip(p.name, 70), p.id, false, p.id === now));
     list.value = now;
-    list.onchange = () => (edit.up = list.value || undefined);
-    row.append(el('span', '', 'Under'), list);
+    list.onchange = () => { edit.up = list.value; this.look(); };
+    row.append(el('span', '', 'Goes below'), list);
     if (!this.here()) return row;
     const pick = button('maybe-pick', edit.pick ? 'Now press it on the map' : 'Press it on the map', () => { edit.pick = !edit.pick; this.look(); });
     pick.setAttribute('aria-pressed', String(Boolean(edit.pick)));
@@ -349,15 +397,15 @@ export class Maybes {
     const s = this.edit?.pick && this.list.find((x) => x.id === this.edit!.id);
     if (!s) return false;
     if (this.host.suggest.places(s, 100_000).some((p) => p.id === id)) (this.edit!.up = id), (this.edit!.pick = false), this.wrong.delete(s.id);
-    else this.wrong.set(s.id, `It can not stand under “${this.host.world.label(id).name}”`);
+    else this.wrong.set(s.id, `It can not go below “${this.host.world.label(id).name}”`);
     this.look();
     return true;
   }
 
   // ---- what one does with it ----
 
-  private change(s?: Suggestion): void {
-    this.edit = s && { id: s.id, text: s.name };
+  private change(s?: Suggestion, where = false): void {
+    this.edit = s && { id: s.id, text: s.name, ...(where ? { where } : {}) };
     this.wrong.clear();
     this.look();
   }
@@ -398,18 +446,20 @@ export class Maybes {
     // Where its card is not to be seen now, as when one has left the call, it is said all the same.
     if (!this.shown.some((x) => x.id === s.id)) this.host.say(`“${clip(s.name, 60)}” is not ${as}: ${this.wrong.get(s.id) ?? 'no answer'}`);
   }
-  keep(s: Suggestion, first: () => Promise<string> = () => Promise.resolve('')): Promise<void> {
-    return this.decide(s, 'kept', () => this.host.world.undo.together(`${clip(s.name, 48)} kept`, s.source, async () => (await first()) || this.host.suggest.keep(s), (way) => { if (way === 'undo') this.gone.delete(s.id); this.look(); }));
+  keep(s: Suggestion, first: () => Promise<string> = () => Promise.resolve(''), there = false): Promise<void> {
+    return this.decide(s, 'kept', () => this.host.world.undo.together(`${clip(s.name, 48)} kept`, s.source, async () => (await first()) || this.host.suggest.keep(s, there), (way) => { if (way === 'undo') this.gone.delete(s.id); this.look(); }));
   }
   skip = (s: Suggestion): Promise<void> => this.decide(s, 'skipped', () => this.host.suggest.skip(s));
   private save(s: Suggestion): void {
     const { text, up } = this.edit!;
     const words = text.trim();
     if (!words) return void (this.wrong.set(s.id, 'It needs some words'), this.look());
+    // Chosen here, it goes there and nowhere else.
+    const other = up !== undefined && up !== (s.up?.id ?? '');
     void this.keep(s, async () => {
-      if (up && up !== s.up?.id) { const no = await this.host.suggest.place(s, up); if (no) return no; }
+      if (other) { const no = await this.host.suggest.place(s, up || undefined); if (no) return no; }
       return words === s.name ? '' : this.host.suggest.word(s, words);
-    });
+    }, other);
   }
 
   // ---- in the list, and on a phone ----

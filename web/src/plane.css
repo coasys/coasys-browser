@@ -438,22 +438,22 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 .o-row .arrow svg { width: 16px; height: 16px; display: block; transition: transform 0.16s; }
 .o-row[aria-expanded='true'] .arrow svg { transform: rotate(90deg); }
 .dock > .x { position: absolute; right: 10px; top: 10px; z-index: 1; }
-.inspector { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px 24px; }
-.inspector .head { display: flex; align-items: center; margin: 0; }
-.inspector h2 { margin: 6px 0; font-size: 20px; line-height: 1.22; letter-spacing: -0.01em; overflow-wrap: anywhere; }
-.inspector h3 { margin: 18px 0 6px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
-.inspector p { margin: 0 0 6px; line-height: 1.4; font-size: 13.5px; }
-.inspector .for { color: var(--dim); font-size: 12.5px; }
-.inspector .note { color: var(--we-role-danger); }
-.inspector .to { color: var(--dim); }
-.inspector .to .icon { display: inline-flex; vertical-align: -2px; margin: 0 4px 0 2px; }
-.inspector .link { display: inline; padding: 0; border: 0; background: none; color: var(--we-role-text); font-weight: 600; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
-.inspector .by img { width: 20px; height: 20px; margin: 0 5px 0 2px; border-radius: 50%; object-fit: cover; vertical-align: -5px; }
-.inspector .link:hover { text-decoration: underline; }
-.inspector .picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.inspector .picks button { min-height: 30px; padding: 0 13px; border-radius: 15px; border: 1px solid var(--line); background: var(--surface); color: var(--we-role-text); font-weight: 600; font-size: 12.5px; cursor: pointer; }
-.inspector .picks .go { background: var(--we-role-accent); border-color: var(--we-role-accent); color: var(--we-role-on-accent); }
-.inspector .edit { position: static; width: auto; translate: none; box-shadow: none; margin-top: 8px; }
+:is(.inspector, .call-page) { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px 24px; }
+:is(.inspector, .call-page) .head { display: flex; align-items: center; margin: 0; }
+:is(.inspector, .call-page) h2 { margin: 6px 0; font-size: 20px; line-height: 1.22; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+:is(.inspector, .call-page) h3 { margin: 18px 0 6px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+:is(.inspector, .call-page) p { margin: 0 0 6px; line-height: 1.4; font-size: 13.5px; }
+:is(.inspector, .call-page) .for { color: var(--dim); font-size: 12.5px; }
+:is(.inspector, .call-page) .note { color: var(--we-role-danger); }
+:is(.inspector, .call-page) .to { color: var(--dim); }
+:is(.inspector, .call-page) .to .icon { display: inline-flex; vertical-align: -2px; margin: 0 4px 0 2px; }
+:is(.inspector, .call-page) .link { display: inline; padding: 0; border: 0; background: none; color: var(--we-role-text); font-weight: 600; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+:is(.inspector, .call-page) .by img { width: 20px; height: 20px; margin: 0 5px 0 2px; border-radius: 50%; object-fit: cover; vertical-align: -5px; }
+:is(.inspector, .call-page) .link:hover { text-decoration: underline; }
+:is(.inspector, .call-page) .picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+:is(.inspector, .call-page) .picks button { min-height: 30px; padding: 0 13px; border-radius: 15px; border: 1px solid var(--line); background: var(--surface); color: var(--we-role-text); font-weight: 600; font-size: 12.5px; cursor: pointer; }
+:is(.inspector, .call-page) .picks .go { background: var(--we-role-accent); border-color: var(--we-role-accent); color: var(--we-role-on-accent); }
+:is(.inspector, .call-page) .edit { position: static; width: auto; translate: none; box-shadow: none; margin-top: 8px; }
 .cap .m .by { margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
 .tabs { display: flex; gap: 4px; padding: 10px 12px 4px; }
 .west .tab { height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: none; font-weight: 600; color: var(--dim); cursor: pointer; }

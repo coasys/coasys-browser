@@ -21,6 +21,8 @@ export interface Lens {
   hangs?(source: string, d: Description): Rel[];
   /** Those of a group that are not of the place: suggested in a call and not kept. They stand in no list of it. */
   off?(source: string, address: string): Set<string>;
+  /** What somebody put below another thing by a connection, and no field says it: by its address, what it stands below. */
+  tied?(source: string): ReadonlyMap<string, { up: string }> | undefined;
 }
 /** So many rows are asked for at once, and so many at most when a part of the question is worked out here. */
 export const PAGE = 60;
@@ -232,7 +234,9 @@ export class Group implements Section {
     const had = this.pages.get(no);
     if (had) return had;
     const off = this.off;
-    const here = !this.s.state && !this.s.who && this.sort?.key !== 'state' && !off.size;
+    // Below another one of this list it stands there, and not at the top too.
+    const tied = isOn(this.s) || this.address !== this.description?.name ? undefined : this.lens.tied?.(this.source);
+    const here = !tied?.size && !this.s.state && !this.s.who && this.sort?.key !== 'state' && !off.size;
     const rooted = this.rooted;
     const parts = question(this.s, this.sort, this.description, rooted ? [node('ENTRY', null, node('NAME', rooted.field), node('OBJECT', null, node('ENTRY', null, node('NAME', 'exists'), node('VALUE', false))))] : []);
     const g = this.lens.open(this.source, this.address, node('ASK', null, ...parts, node('FROM', here ? no * PAGE : 0), node('LIMIT', here ? PAGE : WHOLE)));
@@ -250,6 +254,7 @@ export class Group implements Section {
     const up = rooted?.field;
     const ids = new Set(rows.map((r) => String(r[1])));
     let list = rows.map(this.s.state || this.sort?.key === 'state' ? this.withState : (t: Tree) => t).filter((t) => !off.has(String(t[1])) && fits(t, { ...this.s, kind: '' }, this.whose) && !(up && textOf(t, up) && ids.has(textOf(t, up)!)));
+    if (tied?.size) list = list.filter((t) => { const up = tied.get(String(t[1]))?.up; return up === undefined || !ids.has(up); });
     if (this.sort) list = [...list].sort((a, b) => compare(a, b, this.sort!, this.named));
     const of = Number(part(g, 'PARTIAL')?.[1] ?? 0) || (total ?? 0);
     this.limited = of > rows.length ? rows.length : undefined;
@@ -278,22 +283,33 @@ export class Group implements Section {
   }
   /** What hangs on the things of one page is asked for in one question for each relation. */
   private hang(no: number): void {
-    if (this.asked.has(no) || !this.rels.length) return;
+    if (this.asked.has(no) || (!this.rels.length && !this.lens.tied?.(this.source)?.size)) return;
     const rows = this.page(no);
     if (!rows?.length) return;
     this.look(rows.map((r) => String(r[1]))) && this.asked.add(no);
   }
   private look(ids: string[]): boolean {
     let done = true;
+    const tied = this.lens.tied?.(this.source);
     for (const rel of this.rels) {
       const mine = new Set(ids);
       const g = this.lens.open(this.source, rel.kind, node('ASK', null, node('WHERE', null, node('OBJECT', null, node('ENTRY', null, node('NAME', rel.field), node('LIST', null, ...ids.map((i) => node('VALUE', i)))))), node('LIMIT', WHOLE)));
       if (!g || part(g, 'PENDING')) { done = false; continue; }
       const by = new Map<string, Tree[]>();
-      for (const r of g[3]) if (r[0] === 'RECORD' && !(this.lens.off?.(this.source, rel.kind) ?? NOBODY).has(String(r[1]))) { const up = textOf(r, rel.field); if (up && mine.has(up)) by.set(up, [...(by.get(up) ?? []), r]); }
+      for (const r of g[3]) if (r[0] === 'RECORD' && !(this.lens.off?.(this.source, rel.kind) ?? NOBODY).has(String(r[1]))) { const up = textOf(r, rel.field); if (up && mine.has(up) && (tied?.get(String(r[1]))?.up ?? up) === up) by.set(up, [...(by.get(up) ?? []), r]); }
       for (const [up, list] of by) {
         const had = (this.kids.get(up) ?? []).filter((x) => !list.some((y) => y[1] === x[1]));
         this.kids.set(up, [...had, ...list].sort(this.sort ? (a, b) => compare(a, b, this.sort!, this.named) : () => 0));
+      }
+      for (const i of ids) if (!this.kids.has(i)) this.kids.set(i, []);
+    }
+    if (tied?.size) {
+      const mine = new Set(ids);
+      for (const [child, { up }] of tied) {
+        if (!mine.has(up) || this.kids.get(up)?.some((x) => x[1] === child)) continue;
+        const t = this.lens.open(this.source, child);
+        if (!t || part(t, 'PENDING')) { done = false; continue; }
+        this.kids.set(up, [...(this.kids.get(up) ?? []), t]);
       }
       for (const i of ids) if (!this.kids.has(i)) this.kids.set(i, []);
     }

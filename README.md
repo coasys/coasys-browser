@@ -1,6 +1,6 @@
 # Coasys Browser
 
-A browser for spaces on [AD4M](https://github.com/coasys/ad4m). A space is a place that people share: its things, its chat and its calls. In this browser places lie on a map.
+A browser for spaces on [AD4M](https://github.com/coasys/ad4m). A space is a place that people share: its things, its chat and its calls. In this browser places lie on a map: those I share beyond a line, those only I am in below it, and I stand on the line.
 You go nearer and you are in one. There its things stand on a map too, and each thing can be opened like a place. The browser does not know what kinds of things there are: the space says that, and the browser makes the map, the lists and
 the forms from it. It is a prototype. It runs in a web page, and as a desktop program with its own AD4M node.
 
@@ -12,8 +12,8 @@ the forms from it. It is a prototype. It runs in a web page, and as a desktop pr
 | **A plan on the map.** Each state has a colour. A ring sums up what is below. Left: the tool bar. Right: the thing that is chosen. | **The same plan as a tree.** Same data, same place. The faces say who takes what. |
 | ![Five people in a call, on the map](docs/img/call.jpg) | ![What was said, over the line at the bottom](docs/img/talk.jpg) |
 | **A call.** Each person stands at the thing they look at. | **Chat and transcript.** One line at the bottom, to the people or to the agent. What was said comes up over it. |
-| ![An empty place with four sets to begin with](docs/img/empty.jpg) | |
-| **An empty place.** It asks what you want to work with. A set brings the kinds for that. | |
+| ![An empty place with four sets to begin with](docs/img/empty.jpg) | ![The other side of a place: its DNA](docs/img/dna.jpg) |
+| **An empty place.** It asks what you want to work with. A set brings the kinds for that. | **The other side.** "DNA" turns the place around: there stands what can be in it, and how it moves. |
 
 All places and people in the pictures are made up (`scripts/pictures.mjs`).
 
@@ -27,7 +27,7 @@ You need Rust with the target `wasm32-unknown-unknown`, `wasm-bindgen` 0.2.127, 
 The first time this takes a while: it builds parts of WE. After that `./start.sh` is enough, and `./start.sh --build` after a change.
 
 - **Without a node:** open "Examples" on the home. These places are in the page and need no AD4M.
-- **With your node:** press "Connect AD4M". You sign in on the page of Coasys Connect. The browser gets a session, and never your key. → [docs/node.md](docs/node.md)
+- **With your node:** press "Connect your host" at home. You sign in on the page of Coasys Connect. The browser gets a session, and never your key. → [docs/node.md](docs/node.md)
 
 ## Architecture
 

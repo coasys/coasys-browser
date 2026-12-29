@@ -67,7 +67,7 @@ ok('and in the list, when one was in the list', await poll(async () => { const s
 await yuki.settle(500);
 await yuki.page.locator('.viewswitch [data-way=map]').click();
 await yuki.settle(500);
-await yuki.page.evaluate((id) => window.browser.plane.enter(id), ONE);
+await yuki.page.evaluate((n) => { const { plane, world } = window.browser; return plane.enter(world.map(plane.current).things.find((x) => x.name === n).id); }, ONE);
 await yuki.settle(1300);
 await yuki.page.locator('.viewswitch [data-way="view:record"]').click();
 await yuki.settle(700);

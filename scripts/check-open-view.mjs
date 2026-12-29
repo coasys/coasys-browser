@@ -162,6 +162,12 @@ for (const inside of [true, false]) if (part(inside ? 'in' : 'near')) {
   await page.waitForTimeout(300);
   ok('and while the map is read once more', (await words(p, id)).join() === WORDS, await words(p, id));
   await still(p, id, 'the map was read once more');
+  // Whatever is told meanwhile, the switch is the same one.
+  if (inside) {
+    const had = (await waysOf(page)).map((w) => w.key).join();
+    const gone = await page.evaluate(async () => { const { world, map } = window.browser; const was = world.map; world.map = () => undefined; window.browser.hands.choosing(); window.browser.open('about'); window.browser.open(''); await new Promise((r) => setTimeout(r, 200)); const l = [...document.querySelectorAll('.viewswitch [data-way]')].map((b) => b.dataset.way).join(); world.map = was; map.soon(); return l; });
+    ok('and the switch is the same while the map is read', gone === had, [had, gone]);
+  }
   await p.shot('after');
   if (inside) ok('no way out lies over it', (await page.locator('.map-doors .way:visible').count()) === 0);
   // Closed by hand, or left: then it goes, as anywhere.

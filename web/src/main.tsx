@@ -603,13 +603,16 @@ const lookAt = (tree: boolean, view?: string): void => {
   tell();
 };
 /** How the level one is at can be looked at, in the order they stand: map, tree, its record, the list, and what other views there are. */
+let stood = '';
 const waysHere = (): Way[] => {
   const id = plane.current;
   if (shown !== world || flip.at || id === world.node) return [];
   const modes = world.modes(id);
   if (!modes.length) return [];
   const now = world.modeOf(id);
-  const mapped = world.standsOnMap(id);
+  // On a node the map can be gone for a moment while it is read once more: the switch stays what it was, and so does what it does.
+  const mapped = world.standsOnMap(id) || (ONE && stood === id);
+  stood = mapped ? id : '';
   const open = now === 'data' ? map.viewing : undefined;
   const tree = mapped && world.asTree(id);
   const views: Way[] = (mapped || modes.includes('view') ? map.offers(id) : []).map((o) => ({

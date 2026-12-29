@@ -192,7 +192,7 @@ export class NodeSource implements PageSource {
       return new NodeSource(rpc, await whoIs(rpc, NOUNS.Session.read, MAP.methods), changed, opt);
     } catch (e) {
       rpc.close();
-      throw new Error((e as RpcError).message ?? String(e));
+      throw Object.assign(new Error((e as RpcError).message ?? String(e)), { code: (e as RpcError).code });
     }
   }
   /** Conversations with the agent of this node. */

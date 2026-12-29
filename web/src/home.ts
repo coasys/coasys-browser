@@ -13,6 +13,7 @@ import { EXAMPLES, type Levels, type Seen } from './levels';
 import { tintOf } from './look';
 import { el } from './panel';
 import type { Plane } from './plane';
+import type { Way } from './way';
 
 const icon = (d: string): string => `<svg viewBox="0 0 18 18" aria-hidden="true">${d}</svg>`;
 export const SIGNS = {
@@ -74,6 +75,8 @@ export interface HomeHost {
   /** Draws what is asked for into a box. */
   ask(ask: Ask, box: HTMLElement, over: () => void): void;
   door(): void;
+  /** How far the way to a node is, and what one can press on it. */
+  way: { way: Way; signIn(): void; other(): void };
   node(): void;
   call(id: string): void;
   say(text: string): void;
@@ -205,7 +208,8 @@ export class Home {
     const kept = world.carrier();
     const { note } = world.making();
     const none = !world.land!.stays.some((p) => p.id !== EXAMPLES);
-    const now = JSON.stringify([s, makes.map((m) => [m.name, m.label, m.side]), kept, note, none]);
+    const { way } = host.way;
+    const now = JSON.stringify([s, makes.map((m) => [m.name, m.label, m.side]), kept, note, none, way]);
     if (now === this.said) return;
     this.said = now;
     const at = fixed(s);
@@ -232,7 +236,12 @@ export class Home {
         kids.push(box);
       };
       say('out', 'With others', kept ? 'Were you sent a link? Join with it. Or make a place and invite people to it.' : 'Places you share or join stand on this side of the line.', row('out'), s.horizon + (s.line - s.horizon) * 0.26);
-      say('mine', 'Begin here.', !kept ? 'Connect your node, and your places stand here.' : `Make a place for your notes and tasks. ${kept.here ? 'Nobody else sees it' : `It is not shared with anybody. Your node is kept at ${kept.host}`}. You can share it later.`, kept ? row('mine').map((b) => (b.classList.add('fill'), b)) : [press('Connect your node', () => host.door(), 'fill')], s.line + s.ground * 0.16);
+      const low = s.line + s.ground * 0.16;
+      const anew = press('Sign in anew', () => host.way.signIn(), 'quiet');
+      if (!kept && way.now === 'going') say('mine', `Connecting to ${way.host}…`, way.slow ? 'It is slow to answer. You are still signed in, and this page goes on trying.' : 'You are signed in. Your places stand here in a moment.', way.slow ? [anew] : [], low);
+      else if (!kept && way.now === 'looking') say('mine', 'One moment…', 'Looking whether you are signed in.', [], low);
+      else if (!kept && way.host) say('mine', 'Begin here.', 'Sign in where you were last, and your places stand here.', [press(`Sign in at ${way.host}`, () => host.way.signIn(), 'fill'), press('Another host', () => host.way.other(), 'quiet')], low);
+      else say('mine', 'Begin here.', !kept ? 'Connect your node, and your places stand here.' : `Make a place for your notes and tasks. ${kept.here ? 'Nobody else sees it' : `It is not shared with anybody. Your node is kept at ${kept.host}`}. You can share it later.`, kept ? row('mine').map((b) => (b.classList.add('fill'), b)) : [press('Connect your node', () => host.door(), 'fill')], low);
     } else {
       const [up, down] = [put(el('div', 'acts'), `right:${right}px;top:${at.join.top}px`), put(el('div', 'acts'), `right:${right}px;top:${at.make.top}px`)];
       up.append(...row('out'));
@@ -246,7 +255,7 @@ export class Home {
       line.append(el('span', '', note), press('Good', () => world.forget(world.root)));
       kids.push(line);
     }
-    const chip = put(press(kept ? `Your node · ${kept.here ? 'this computer' : `kept at ${kept.host}`}` : 'No node connected', () => (kept ? host.node() : host.door()), 'chip'), `left:${s.phone ? 10 : 18}px;top:${s.h - 12 - 32 * s.f}px`);
+    const chip = put(press(kept ? `Your node · ${kept.here ? 'this computer' : `kept at ${kept.host}`}` : way.now === 'going' ? `Connecting to ${way.host}…` : 'No node connected', () => (kept ? host.node() : host.door()), 'chip'), `left:${s.phone ? 10 : 18}px;top:${s.h - 12 - 32 * s.f}px`);
     chip.classList.toggle('host', !kept?.here);
     // Without a node, and with nothing here, the one button in the middle says what to do.
     if (kept || !none) kids.push(chip);

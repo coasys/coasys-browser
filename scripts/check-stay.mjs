@@ -51,7 +51,7 @@ const token = (p) => p.page.evaluate(() => window.node?.rpc.token);
 const holds = (p, t) => p.page.evaluate((x) => [JSON.stringify({ ...sessionStorage }).includes(x), JSON.stringify({ ...localStorage }).includes(x) || document.cookie.includes(x)], t);
 const dead = (t) => new Promise((r) => { const ws = new WebSocket(`${world.url.replace('http', 'ws')}/api/v1/ws?token=${t}`); ws.onclose = ws.onerror = () => r(true); ws.onopen = () => ws.send(JSON.stringify({ id: '1', type: 'perspective.all', params: {} })); ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id === '1') r(Boolean(d.error)); }; setTimeout(() => r(false), 3000); });
 const dialog = (p) => p.page.evaluate(() => document.querySelector('.ad4m dialog').open || document.querySelector('.ad4m .open').click());
-const connect = async (p) => { await dialog(p); await p.page.locator('.ad4m button[name=write]').click(); return isIn(p); };
+const connect = async (p) => { await dialog(p); await p.page.locator('.ad4m button:is([name=write], [name=again]):visible').click(); return isIn(p); };
 const leave = async (p) => { await dialog(p); await p.page.locator('.ad4m button[name=leave]').click(); };
 
 const a = await person(context, { url: world.url, shots: process.argv[2] });
@@ -84,7 +84,7 @@ if (part !== '2') {
   // ---- the node is away for a moment ----
   await away();
   await a.page.reload();
-  ok('with the node away it says that it waits', await a.until(() => /Waiting for your node/.test(document.querySelector('.ad4m .open')?.textContent), null, 10000), await a.page.locator('.ad4m .open').textContent());
+  ok('with the node away it says that it waits', await a.until(() => /Connecting to /.test(document.querySelector('.ad4m .open')?.textContent), null, 10000), await a.page.locator('.ad4m .open').textContent());
   await dialog(a);
   ok('which node, and that one can leave', await a.until((h) => document.querySelector('.ad4m output').textContent.includes(h) && !document.querySelector('.ad4m button[name=leave]').hidden, new URL(world.url).host, 10000), await a.page.locator('.ad4m output').textContent());
   await a.shot('stay-away');
@@ -110,14 +110,15 @@ if (part !== '2') {
   tokens.push(third);
   await a.page.evaluate(() => void window.node.rpc.call('user.logout', {}).catch(() => {}));
   await poll(() => dead(third));
+  ok('a session the node ended is forgotten at once, and it is said', (await isOut(a)) && !(await holds(a, third))[0] && (await a.until(() => /Your session ended/.test(document.querySelector('.ad4m output').textContent))), await a.page.locator('.ad4m output').textContent());
   await a.page.reload();
-  ok('a session the node ended is forgotten at the next load, and it is said', (await isOut(a)) && !(await holds(a, third))[0] && (await a.until(() => /Your session ended/.test(document.querySelector('.ad4m output').textContent))), await a.page.locator('.ad4m output').textContent());
+  ok('and at the next load one press on the same host is offered', (await isOut(a)) && (await a.until((h) => document.querySelector('.land-words')?.innerText.includes(`Sign in at ${h}`), new URL(world.url).host)), await a.page.locator('.land-words').innerText());
   ok('connected again', await connect(a));
   const fourth = await token(a);
   tokens.push(fourth);
   await away();
   await a.page.reload();
-  await a.until(() => /Waiting for your node/.test(document.querySelector('.ad4m .open')?.textContent), null, 10000);
+  await a.until(() => /Connecting to /.test(document.querySelector('.ad4m .open')?.textContent), null, 10000);
   await leave(a);
   ok('one can log out while the node is away', (await isOut(a)) && !(await holds(a, fourth))[0]);
   ok('and is told that the node does not know yet', await a.until(() => /did not answer/.test(document.querySelector('.ad4m output').textContent), null, 10000), await a.page.locator('.ad4m output').textContent());
@@ -140,7 +141,7 @@ if (part !== '1') {
   await revoke(fifth);
   await away();
   await a.page.goto(at);
-  ok('it waits, and does not know yet', await a.until(() => /Waiting for your node/.test(document.querySelector('.ad4m .open')?.textContent), null, 10000));
+  ok('it waits, and does not know yet', await a.until(() => /Connecting to /.test(document.querySelector('.ad4m .open')?.textContent), null, 10000));
   await back();
   ok('when the node is back it says that the session ended, and forgets it', (await ended(a, 40000)) && !(await holds(a, fifth))[0], await says(a));
 
@@ -159,7 +160,7 @@ if (part !== '1') {
   ok('connected for a line that breaks', await connect(a), await says(a));
   const sixth = await token(a);
   tokens.push(sixth);
-  ok('the node is there and its spaces do not open: it goes on trying', (await load('none')) && (await a.until(() => /Waiting for your node/.test(document.querySelector('.ad4m .open')?.textContent))), await says(a));
+  ok('the node is there and its spaces do not open: it goes on trying', (await load('none')) && (await a.until(() => /Connecting to /.test(document.querySelector('.ad4m .open')?.textContent))), await says(a));
   await lines[0].close({ code: 4000, reason: 'the check cuts it' });
   await a.page.waitForTimeout(500);
   await revoke(sixth);

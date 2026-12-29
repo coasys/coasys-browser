@@ -87,7 +87,9 @@ export async function whoIs(rpc: Rpc, session: string, methods: Record<string, M
   const s = (await rpc.call(session)) as { role: string; did: string | null; operatorSource: string | null };
   const caller: Caller = { role: s.role, did: s.did, operatorSource: s.operatorSource, local: ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(rpc.url).hostname) };
   if (s.role === 'operator') return caller;
-  for (const [name, m] of Object.entries(methods)) {
+  // One refusal is enough, and each question is a way there and back: first what is about the running of a node, which hardly anybody is let see.
+  const own = ([, m]: [string, Method]): number => (m.guard.cap?.domain.startsWith('runtime.') ? 0 : 1);
+  for (const [name, m] of Object.entries(methods).sort((a, b) => own(a) - own(b))) {
     if (!m.read || m.params !== 'Record<string, never>' || m.guard.kind !== 'Cap') continue;
     const refused = await rpc.call(name).then(() => undefined, (e: RpcError) => {
       // A line that broke says nothing about rights.

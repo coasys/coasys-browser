@@ -21,6 +21,7 @@ import { Calls, type Media, type MediaSession } from './call';
 import { files, Hands } from './hands';
 import { icon } from './icon';
 import { door } from './ad4m/door';
+import { doorway } from './way';
 import type { Ad4mSpaces } from './ad4m/spaces';
 import { traffic, trial } from './ad4m/reader';
 import { calibrate, motions, screenInterval, stats } from './meter';
@@ -501,10 +502,12 @@ addEventListener('pointerdown', (e) => { if (dropped && e.target instanceof Elem
 const home = new Home(document.getElementById('app')!, stage, plane, world, {
   ask: (ask, box, over) => hands.askIn(ask, box, over),
   door: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(),
+  way: doorway,
   node: () => void plane.go([world.root, world.node]),
   call: (id) => void plane.enter(id).then(() => called.press(callPlace(), [])),
   say, nav,
 });
+doorway.heard = () => home.look();
 const strip = new Strip(world, plane, mode);
 document.body.append(strip.el);
 lists.mount = (id, el) => new Listing(id, el, {
@@ -1115,7 +1118,8 @@ addEventListener('hashchange', () => { if (takeLink(sessionStorage)) void follow
 // A link that waits for a sign-in says so, where one signs in.
 if (wanted(sessionStorage)) setTimeout(() => {
   const box = document.querySelector('.ad4m');
-  if (carrier || !box || box.hasAttribute('data-busy')) return;
+  // Who is signed in only waits for the node, and is taken there then.
+  if (carrier || !box || box.hasAttribute('data-busy') || doorway.way.now === 'going') return;
   const line = el('p', 'waiting', 'A link to one thing was opened. Connect, and you are taken there.');
   box.querySelector('dialog')?.prepend(line);
   box.querySelector<HTMLButtonElement>('.open')?.click();
@@ -1140,6 +1144,7 @@ if (shown === world)
       carrier = spaces;
       // A session the door can sign out of: not the node this page carries (the door hides Disconnect there).
       sheets.leave = spaces && !host ? () => document.querySelector<HTMLButtonElement>('.ad4m button[name=leave]')?.click() : undefined;
+      sheets.change = spaces && !host ? doorway.change : undefined;
       world.connect(spaces?.sources(), beside, origin);
       others.arrived();
       // The level one is in goes with the space it is of. At the start all circles are to be seen.

@@ -9,7 +9,7 @@ export async function atMap(browser, world, who, place, { shots, name = `${who}-
   const level = `${sourceOf(world[who], who === 'yuki' ? place.yuki : place.uuid)}|`;
   const self = {
     ...p, level,
-    open: async (least) => { await p.go(level); await p.until((n) => window.browser.world.map(window.browser.plane.current)?.things.length >= n, least, 25000); await p.settle(900); },
+    open: async (least) => { if (light) await page.evaluate(() => window.browser.look.choose('glow-light')); await p.go(level); await p.until((n) => window.browser.world.map(window.browser.plane.current)?.things.length >= n, least, 25000); await p.settle(900); },
     id: (n) => page.evaluate((x) => { const { world, plane } = window.browser; return world.map(plane.current)?.things.find((t) => t.name === x)?.id; }, n),
     names: () => page.evaluate(() => { const { world, plane } = window.browser; return (world.map(plane.current)?.things ?? []).map((t) => t.name); }),
     /** What a thing hangs on, by name; and the map's own word for where it stands: its middle, as parts of the free window. */

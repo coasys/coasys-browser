@@ -137,9 +137,11 @@ ok('the chat is still the chat, with what was said', (await reads(mira, 'Yes, in
 await mira.settle();
 await mira.shot('1-goal');
 // The goal is the chosen one now, near and alone: the map is switched where one sees all of it.
+await mira.until((n) => { const { world, plane } = window.browser; return plane.chosen && world.label(plane.chosen).name === n; }, GOAL, 8000);
 await mira.page.keyboard.press('Escape');
 await mira.settle();
-ok('beside the chat one reaches what the map is switched with', await mira.page.locator('.map-legend .place button').evaluateAll((l) => l.length === 2 && l.every((b) => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })));
+// While the camera moves it is away.
+ok('beside the chat one reaches what the map is switched with', await poll(async () => mira.page.locator('.map-legend .place button').evaluateAll((l) => l.length === 2 && l.every((b) => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })), 5000));
 await Promise.all(both.map(([, w]) => talks(w, false)));
 
 // ---- what has to be true first, by both ----

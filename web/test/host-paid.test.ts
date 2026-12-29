@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { actOn, openHostPort } from '../src/node/hostAct.ts';
 import { buildHostPicture } from '../src/node/hostPicture.ts';
 import { HELD } from '../src/node/hostMode.ts';
+import { resetHostingDraft } from '../src/node/hostIndex.ts';
 
 type Tree = [string, string | number | boolean | null, boolean, Tree[]];
 const leaf = (symbol: string, value: Tree[1] = null): Tree => [symbol, value, false, []];
@@ -38,7 +39,7 @@ function pictureCall(extra: Record<string, unknown> = {}) {
 }
 
 afterEach(() => {
-  /* The draft's memory is reset once that function exists. A missing reset must not hide a failure. */
+  resetHostingDraft();
 });
 
 test('before a choice, the setup step is Free or Paid', async () => {

@@ -100,7 +100,7 @@ How this is checked: [checks.md](checks.md#the-node-and-the-door).
 
 What is about other people on this node stands on a page of its own, one row in the list ("Your host"): a group of the description
 that has a `PAGE`. `web/src/node/host.ts` puts several calls together: how it stands (`trees/node/host.tree` draws it), the address
-and its check, the link of an invitation. Money is read there and never sent. Memory, processor and disk are measured by the
+and its check, the link of an invitation. Money is read there. What would send it stays held. Memory, processor and disk are measured by the
 program (`desktop/electron/load.js`); a page in a web browser says that it can not.
 
 - **The address for others** is written to `public_origins` together with the addresses of this computer. As soon as one is named
@@ -109,6 +109,7 @@ program (`desktop/electron/load.js`); a page in a web browser says that it can n
   prove that people elsewhere get through.
 - **An invitation** is a link to `/invite` of the sign-in page (`VITE_CONNECT`), host and secret behind the `#`.
 - **Spaces of guests** are in the executor's list for its operator, with their names. The browser leaves them out.
+- **Free or paid** is sent as whether hosting is free. Sign-up and the email check go to the development hosting index only. The password and the session stay in memory. Sending HoloFuel, credits and joining HoloFuel stay held for review.
 
 ## From a web browser to the node of the program
 

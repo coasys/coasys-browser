@@ -255,7 +255,7 @@ const askedFake = fake({ enabled: false, role: 'operator', free: null, status: {
 const askedMount = await mountHosting(document.body, askedFake.rpc, { ...mountOpts, search: '?hosting=1', checks: true });
 const askedLayer = document.body.querySelector('[data-host-layer]');
 ok('?hosting=1 turns it on and opens the Node page in the checks build', askedFake.state.enabled === true && askedMount.page() === 'node' && askedLayer?.textContent.includes(COPY.how) && askedLayer?.textContent.includes(COPY.account) === false, { page: askedMount.page(), text: askedLayer?.textContent?.slice(0, 400) });
-ok('the Node page says how hosting is chosen', askedLayer.textContent.includes(COPY.switchLabel) && askedLayer.textContent.includes(COPY.freeEveryone) && askedLayer.textContent.includes(HELD));
+ok('the Node page says how hosting is chosen', askedLayer.textContent.includes(COPY.switchLabel) && askedLayer.textContent.includes(COPY.freeEveryone) && !askedLayer.textContent.includes(HELD));
 askedMount.close();
 
 const tenant = fresh('tenant home');
@@ -298,9 +298,12 @@ ok('the door mounts the node this browser carries, or a local one', /carried:/.t
 ok('the mark is served from /mark.svg', indexHtml.includes('href="/mark.svg"') && treeFiles['rail.tree'].includes('VALUE "/mark.svg"') && !indexHtml.includes('/src/mark.svg') && !treeFiles['rail.tree'].includes('/src/mark.svg'));
 ok('set credits does not look live', treeFiles['users.tree'].includes('VALUE "credits"') && !/ARG "credits"/.test(treeFiles['users.tree']));
 ok('prices Edit does not look live', beforeLabel(treeFiles['prices.tree'], 'Edit').includes('data-held'));
-ok('the mode choices do not look live', beforeLabel(treeFiles['node.tree'], 'Free for everyone').includes('data-held') && beforeLabel(treeFiles['node.tree'], 'Paid with HoloFuel').includes('data-held'));
+ok('Free or Paid is sent', beforeLabel(treeFiles['node.tree'], 'Free for everyone').includes('ARG "freeMode"') && beforeLabel(treeFiles['node.tree'], 'Paid with HoloFuel').includes('ARG "freeMode"') && !beforeLabel(treeFiles['node.tree'], 'Free for everyone').includes('aria-disabled') && !beforeLabel(treeFiles['node.tree'], 'Paid with HoloFuel').includes('aria-disabled'));
 const continueTails = treeFiles['node.tree'].split('TEXT "Continue"').slice(0, -1).map((chunk) => chunk.slice(-400));
-ok('a Continue with no handler does not look live', continueTails.filter((tail) => tail.includes('data-held')).length === 3, continueTails.map((tail) => tail.includes('data-held')));
+ok('Join stays a held Continue', continueTails.length === 1 && continueTails.every((tail) => tail.includes('data-held')), continueTails.map((tail) => tail.includes('data-held')));
+const joinAt = treeFiles['node.tree'].indexOf('Join HoloFuel');
+const pricesAt = treeFiles['node.tree'].indexOf('Set your prices');
+ok('Join HoloFuel keeps the held sentence', joinAt >= 0 && pricesAt > joinAt && treeFiles['node.tree'].slice(joinAt, pricesAt).includes(HELD));
 
 const told = fresh('policy');
 const toldFake = fake({ ...paidState, enabled: true });

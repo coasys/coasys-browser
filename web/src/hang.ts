@@ -130,7 +130,15 @@ export class Hang {
   /** What is followed: by these the map puts one thing below another. */
   followed(): Set<string> {
     const names = this.world.about(this.source, '')?.inside.map((i) => i.name) ?? [];
+    // Where no kind says it, it is what the map found and goes by: of several links of a kind to itself only that one puts a thing below.
+    const drawn = this.world.allOf(this.source)?.rels;
+    if (drawn?.length) return new Set(drawn.map((r) => `${r.kind}.${r.field}`));
     return new Set(names.flatMap((n) => { const k = this.kind(n); return k?.arrange.follow?.length ? hangsOn(k, [], () => undefined).map((r) => `${r.kind}.${r.field}`) : []; }));
+  }
+
+  /** Whether what hangs on a thing is listed in this field of it. One that names what the thing itself hangs on is no list. */
+  lists(kind: string, field: string): boolean {
+    return this.followed().has(`${kind}.${field}`) && Boolean(this.kind(kind)?.fields.find((f) => f.name === field)?.many);
   }
 
   /** The kind of a thing. */

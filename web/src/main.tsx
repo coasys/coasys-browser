@@ -1,3 +1,5 @@
+// First: after a log out, what starts with what is kept finds nothing.
+import './logout';
 import '@we/tokens/css';
 import '@we/tokens/css/fonts';
 import '@we/themes';
@@ -438,6 +440,7 @@ const called = new Calls(media, ears, () => {
   back: () => { const w = calls?.where; return !w || shown !== world || split(plane?.current ?? '').source === w.source ? undefined : () => void plane.go(world.wayTo(`${w.source}|`, ...w.path.map((a) => `${w.source}|${coded(a)}`))); },
 });
 calls = called;
+doorway.inCall = () => called.joined;
 /** To where the call was that the page was loaded out of, and into it. */
 async function backToCall(): Promise<void> {
   const was = called.lost;
@@ -1120,12 +1123,13 @@ const toProfile = (then?: 'picture'): void => {
 const mine = new Mine(look, () => { const { name, did, picture } = me(); return { name: name === 'Me' ? 'You' : name, did, picture, canPicture: canPicture(), node: did ? split(world.node).source.split('/')[0] : '' }; }, [
   { text: 'My host', run: () => opens('device') }, { text: 'Camera and microphone', run: () => settings('advanced') }, { text: 'All settings', run: () => settings() },
   { text: 'Connection', run: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click() },
+  { text: 'Log out', run: () => doorway.logOut(), when: () => !host && ['in', 'going'].includes(doorway.way.now) },
 ], toProfile);
 document.body.append(mine.el);
 /** Me: my Coasys ID, my devices and my key log. It opens where the host said enough of that, and `mine` where it did not. */
 const meLayer = mePage(() => [
   { text: 'Connection', run: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click() }, { text: 'This app', run: () => opens('app') },
-], { save: saveMe, again: (what) => { sessionStorage.setItem(AGAIN, what); meLayer.close(); void doorway.anew().then((yes) => yes || sessionStorage.removeItem(AGAIN)); } });
+], { save: saveMe, out: () => (host || !carrier ? [] : [{ text: 'Log out', run: () => doorway.logOut() }, { text: 'Use another Coasys ID', run: () => doorway.logOut(true) }]), again: (what) => { sessionStorage.setItem(AGAIN, what); meLayer.close(); void doorway.anew().then((yes) => yes || sessionStorage.removeItem(AGAIN)); } });
 document.body.append(meLayer.el);
 let meKnown: MeKnown = {};
 let meTicket = 0;
@@ -1505,7 +1509,8 @@ if (shown === world)
       const before_ = world.links(world.root).length;
       carrier = spaces;
       // A session the door can sign out of: not the node this page carries (the door hides Disconnect there).
-      sheets.leave = spaces && !host ? () => document.querySelector<HTMLButtonElement>('.ad4m button[name=leave]')?.click() : undefined;
+      // Settings asks in its own words before it calls this.
+      sheets.leave = spaces && !host ? () => doorway.logOut(false, true) : undefined;
       sheets.change = spaces && !host ? doorway.change : undefined;
       world.connect(spaces?.sources(), beside, origin);
       // The place one was in before the page was loaded comes first, and then who is where in all the others.

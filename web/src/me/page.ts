@@ -23,6 +23,8 @@ export interface MeDoes {
   save(change: Change): Promise<string>;
   /** This sign-in may not: a new one is asked for that may, and it comes back to that part. */
   again(what: Part): void;
+  /** The ways out, at the end of the left column: none where nobody is signed in. */
+  out?(): { text: string; run: () => void }[];
 }
 
 const PICTURE = /^data:image\//i;
@@ -222,6 +224,12 @@ export function mePage(ways: () => { text: string; run: () => void }[] = () => [
     const had = cols.contains(at) ? (['data-way', 'data-change'] as const).map((k) => [k, at?.getAttribute(k)] as const).find(([, v]) => v) : undefined;
     cols.replaceChildren();
     cols.append(head, main);
+    const out = does?.out?.() ?? [];
+    if (out.length) {
+      const row = el('div', 'me-out');
+      for (const way of out) row.append(press(way.text, () => { it.close(); way.run(); }, 'me-way'));
+      cols.append(row);
+    }
     if (had) cols.querySelector<HTMLElement>(`[${had[0]}="${had[1]}"]`)?.focus();
   }
 

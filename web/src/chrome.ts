@@ -160,7 +160,7 @@ export class Hints {
 /** Behind my face: who I am here, how the browser looks, and the ways to my profile, my host, all settings and the connection. */
 export class Mine {
   readonly el = el('dialog', 'mine');
-  constructor(private look: Look, private who: () => { name: string; did: string; node: string; picture?: string; canPicture?: boolean }, private ways: { text: string; run: () => void }[], private profile: (then?: 'picture') => void) {
+  constructor(private look: Look, private who: () => { name: string; did: string; node: string; picture?: string; canPicture?: boolean }, private ways: { text: string; run: () => void; /** Shown only then. */ when?: () => boolean }[], private profile: (then?: 'picture') => void) {
     this.el.setAttribute('aria-label', 'Me and this app');
     this.el.onclick = (e) => e.target === this.el && this.el.close();
     look.heard.add(() => this.el.open && this.draw());
@@ -195,7 +195,7 @@ export class Mine {
     const top = el('div', 'who');
     top.append(face, mine);
     const about = [top, id, el('p', 'for', node ? `Signed in at ${node}` : 'Not connected to a host. Your perspectives are there once you connect.')];
-    const ways = this.ways.filter((w) => (node && !this.app) || !w.text.startsWith('My ')).map((w) => { const b = press(node || w.text !== 'Connection' ? w.text : 'Connect', () => (this.el.close(), w.run())); b.dataset.way = w.text.toLowerCase(); return b; });
+    const ways = this.ways.filter((w) => (w.when?.() ?? true) && ((node && !this.app) || !w.text.startsWith('My '))).map((w) => { const b = press(node || w.text !== 'Connection' ? w.text : 'Connect', () => (this.el.close(), w.run())); b.dataset.way = w.text.toLowerCase(); return b; });
     this.el.replaceChildren(...(this.app ? [el('h2', '', 'This app')] : about), el('h3', '', 'How the browser looks'), seg, ...ways, press('Close', () => this.el.close(), 'shut'));
   }
 }

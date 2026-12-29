@@ -854,7 +854,7 @@ export class Sheet {
           icon: 'arrows-left-right',
           divided: false,
           sub: 'Signs you out of this host. Then pick another, or add one by its address. Your spaces stay on this host.',
-          end: [this.sureBtn('Change host', () => this.host.change!(), { confirm: 'Change host? You are signed out of this host — your spaces stay on it.' })],
+          end: [this.sureBtn('Change host', () => this.host.change!(), { confirm: 'Change host? You are signed out of this host — your spaces stay on it. What this browser keeps of you is removed.' })],
         }),
       );
     if (this.host.leave)
@@ -863,7 +863,7 @@ export class Sheet {
           icon: 'sign-out',
           divided: foot.length > 0,
           sub: 'Signs you out of this session. Your key stays on this computer.',
-          end: [this.sureBtn('Log out', () => this.host.leave!(), { tone: 'danger', confirm: 'Log out of this session? Your key stays on this computer.' })],
+          end: [this.sureBtn('Log out', () => this.host.leave!(), { tone: 'danger', confirm: 'Log out of this session? Your key stays on this computer. What this browser keeps of you is removed.' })],
         }),
       );
     if (foot.length) out.push(this.card({ children: foot }));

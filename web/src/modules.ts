@@ -3,10 +3,14 @@
  * (`groupsOf`), and what nobody brought is made here. All of it is read from what the perspective says; nothing here knows one by name.
  */
 import { type DnaFacts, type DnaGroup, type DnaKind, groupsOf, type KindSet } from './dna-map';
-import type { Dna } from './river/river';
+import type { Dna, Real } from './river/river';
 import { factsIn } from './dna';
 import { node as n, textOf, type Tree } from './tree';
 
+/** What is really there in each flow, by its name and the state (`living` in `dna-page.ts`). */
+export type Living = Map<string, Record<string, { n: number; some: Real[] }>>;
+/** The flows with some of what is in them. */
+export const withLife = (dna: Dna, life: Living, few: number): Dna => ({ ...dna, flows: dna.flows.map((f) => { const h = life.get(f.name); return h ? { ...f, here: Object.fromEntries(Object.entries(h).map(([s, x]) => [s, { n: x.n, some: x.some.slice(0, few) }])) } : f; }) });
 export interface Module extends DnaGroup { /** A few words, for its card. */ says: string; /** The whole sentence, for who opened it. */ whole?: string; /** What its set could still bring, when not all of it is here. */ set?: KindSet; dna: Dna }
 
 /** So far apart two colours have to be on the wheel, for two rivers beside each other to be two. */

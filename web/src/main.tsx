@@ -73,7 +73,8 @@ import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
 import { offered } from './can';
-import { bindDeed, bindTold, change, DnaPages, drafted, helper, install, line as askSeat, showing, sets, bringIn } from './dna-page';
+import { cssOf } from './stand';
+import { bindDeed, bindTold, change, DnaPages, drafted, helper, install, line as askSeat, living, showing, sets, bringIn } from './dna-page';
 import { draftIn, sketch } from './agent/sketch';
 import { kindShapes } from './agent/use';
 import { treeOf } from './preview';
@@ -615,6 +616,22 @@ left.append(outline.el);
 document.body.append(ask.el);
 askSeat.sit = (seat) => { const to = seat ?? document.body; if (ask.el.parentElement !== to) to.append(ask.el); };
 askSeat.ask = (text) => { ask.focus('agent'); if (!ask.field.hidden && !ask.field.value) ask.field.value = text, ask.field.dispatchEvent(new Event('input')); };
+living.lead = (source, id) => void lead(source, split(id).address);
+living.of = (source) => {
+  const out: ReturnType<typeof living.of> = new Map();
+  const m = world.allOf(source);
+  // The newest first: these are what one knows.
+  for (const t of [...(m?.things ?? [])].sort((a, b) => (b.made ?? '').localeCompare(a.made ?? ''))) {
+    if (t.flow === undefined || !t.state) continue;
+    const flow = m!.flows[t.flow]!.name;
+    const at = out.get(flow) ?? {};
+    const here = (at[t.state] ??= { n: 0, some: [] });
+    here.n++;
+    if (here.some.length < 3) here.some.push({ id: t.id, name: t.name, css: cssOf(m!.marks[t.mark], t.mark) });
+    out.set(flow, at);
+  }
+  return out;
+};
 showing.of = (source) => {
   const map = (m: 'data' | 'list') => () => void plane.go(world.wayTo(`${source}|`)).then(() => mode(m));
   return [

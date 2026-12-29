@@ -193,14 +193,17 @@ export class CallNodes {
     // What is drawn as a card is wider than its circle. That can be seen when nobody has gone nearer, and is kept till then.
     if (!plane.eye() && !plane.moving) this.cards = m.things.length > CARDS ? [] : m.things.flatMap((t, i) => { const b = map.boxAt(t.id); const q = map.project(m.x[i]!, m.y[i]!); return b && !b.round && q ? [[m.x[i]! - b.w / 2 / q.k, m.y[i]! - b.h / 2 / q.k, m.x[i]! + b.w / 2 / q.k, m.y[i]! + b.h / 2 / q.k] as const] : []; });
     const key = JSON.stringify([this.cards.map((q) => q.map((v) => v.toFixed(2))), f, phone(), [...this.nodes.keys()], px('--west'), px('--east'), document.documentElement.hasAttribute('data-strip')]);
-    if (this.from === m && this.laid === key) return;
-    (this.from = m), (this.laid = key);
     const size = phone() ? SMALL : SIZE;
     // The whole of the map as it stands when nobody has gone nearer.
     const whole = plane.eye() ? undefined : map.project(0, 0);
     const box = this.host.stage.getBoundingClientRect();
     const [cx, cy, k] = whole ? [whole.x + box.x, whole.y + box.y, whole.k] : [px('--west') + (f.w * f.px) / 2, px('--bar') + (f.h * f.px) / 2, f.px];
     const kept = [...document.querySelectorAll('.ask-row, .ask-where, .my-corner, .tools, .map-legend, .map-tilt, .zoomer, .whohere, .rim, .call[data-size=small], .map-place, .sift, .maybe-title, .bar')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0).map((q) => [(q.x - cx) / k, (q.y - cy) / k, (q.right - cx) / k, (q.bottom - cy) / k] as const);
+    // What the browser has over the map can come later than the calls. They move for it only when one lies under it.
+    const [hw, hh] = [size[0] / k / 2, size[1] / k / 2];
+    const under = this.at.some((s) => kept.some((q) => s.x - hw < q[2] && s.x + hw > q[0] && s.y - hh < q[3] && s.y + hh > q[1]));
+    if (this.from === m && this.laid === key && !under) return;
+    (this.from = m), (this.laid = key);
     this.at = spotsFor(m, f, this.nodes.size, [size[0] / k, size[1] / k], [...kept, ...this.cards]);
   }
   private place(): void {

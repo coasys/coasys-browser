@@ -15,7 +15,7 @@ import { clip } from './names';
 import type { MapView } from './mapview';
 import { el } from './panel';
 import type { Plane } from './plane';
-import { type Box, boxAt, clearAt, freeAt, type Seat, seatFor, type Solid, standAt } from './seats';
+import { type Box, boxAt, clearAt, freeAt, leastAt, type Seat, seatFor, type Solid, standAt } from './seats';
 import { asked, MOST, type Suggest, type Suggestion } from './suggest';
 import { part } from './tree';
 
@@ -37,7 +37,7 @@ const LIT = 4500;
 /** So long after the map came to rest a card may look for another spot. */
 const QUIET = 140;
 /** So far from its thing a card stands at most to lie on no words. */
-const FAR = 420;
+const FAR = 620;
 const meet = (a: Box, b: Box): boolean => Math.min(a[2], b[2]) > Math.max(a[0], b[0]) && Math.min(a[3], b[3]) > Math.max(a[1], b[1]);
 /** What was decided here is out of sight at once; so long the node may take to say so too. */
 const LATE = 12_000;
@@ -94,6 +94,12 @@ export class Maybes {
     return held ? [...first.slice(0, MOST - 1), held] : first;
   }
 
+  /** Where it goes, in one row: a card that is higher has less room on the map. All of it is said when the pointer rests there. */
+  private goesRow(goes: string, run: () => void): HTMLElement {
+    const b = button('maybe-goes', '', run);
+    b.prepend(el('em', '', goes));
+    return b;
+  }
   /** Where it goes: as it is said, or as it is chosen here just now. */
   private up(s: Suggestion): { id: string; name: string } | undefined {
     const to = this.edit?.id === s.id ? this.edit.up : undefined;
@@ -265,7 +271,10 @@ export class Maybes {
         p.seat = seatFor(body, size, all_, free, p.seat);
         // Beside it every seat lies on words: a little further off one may be free.
         const words = all_.filter((q) => q.heavy >= 9).map((q) => q.box);
-        p.far = words.some((q) => meet(boxAt(...standAt(body, p!.seat!, size, free), size), q)) ? clearAt(free, body, size, [...words, body], FAR) : undefined;
+        const lies = (on: Box[]): boolean => on.some((q) => meet(boxAt(...standAt(body, p!.seat!, size, free), size), q));
+        // Where words are everywhere it lies on some, but on no other card and on nothing the browser has there.
+        const firm = [...solids.filter((q) => q.heavy >= 20), ...taken].map((q) => q.box);
+        p.far = lies(words) ? clearAt(free, body, size, [...words, body], FAR) ?? leastAt(free, body, size, [...firm, body], words, FAR) : undefined;
       }
       const [cx, cy] = p.far ?? standAt(body, p.seat, size, free);
       p.card.style.transform = `translate(${Math.round(cx - size[0] / 2)}px, ${Math.round(cy - size[1] / 2)}px)`;
@@ -368,8 +377,8 @@ export class Maybes {
     if (!s.change) act('', 'Edit', 'change', () => this.change(s));
     act('', 'Skip', 'skip', () => void this.skip(s));
     if (more.later) act('later', 'Later', 'later', () => this.later(s));
-    const under = s.change ? (more.under && s.up ? [el('p', 'maybe-under', `At “${s.up.name}”`)] : []) : s.hangs ? [button('maybe-goes', goes, () => this.change(s, true))] : [el('p', 'maybe-under', goes)];
-    for (const b of under) { b.append(...(b instanceof HTMLButtonElement ? [el('span', '', 'Change')] : [])); if (b instanceof HTMLButtonElement) (b.title = s.guess ? 'By the words of it. Change where it goes' : 'Change where it goes'), (b.disabled = this.busy.has(s.id)); }
+    const under = s.change ? (more.under && s.up ? [el('p', 'maybe-under', `At “${s.up.name}”`)] : []) : s.hangs ? [this.goesRow(goes, () => this.change(s, true))] : [el('p', 'maybe-under', goes)];
+    for (const b of under) { b.append(...(b instanceof HTMLButtonElement ? [el('span', '', 'Change')] : [])); if (b instanceof HTMLButtonElement) (b.title = `${goes}. ${s.guess ? 'By the words of it. ' : ''}Change where it goes`), (b.disabled = this.busy.has(s.id)); }
     const press = places.map((p) => { const b = button('maybe-place', `Below “${clip(p.name, 46)}”`, () => void this.does(s, () => this.host.suggest.place(s, p.id))); b.title = p.name; b.disabled = this.busy.has(s.id); return b; });
     e.replaceChildren(head, el('p', 'maybe-say', s.change ? `“${s.name}” becomes “${s.change}”` : s.name), ...under, ...press, ...note, acts);
     return key;

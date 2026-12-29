@@ -27,22 +27,31 @@ const arm = () => page.evaluate(() => {
     const dpr = canvas.width / Math.max(1, box.width);
     const fade = Number(getComputedStyle(canvas).opacity) || 0;
     // The place's own circle, at rest, is about a third of the window. The one that slides through grows to fill it.
-    const spanOf = (wide, along, at) => {
+    // A line of the map is thin: the picture is a filled circle, so the run has to be wide as well as long.
+    const bits = (wide, along, at) => {
       const step = Math.max(1, Math.round(dpr));
       let data;
       try {
         data = wide
           ? ctx.getImageData(0, Math.max(0, Math.min(canvas.height - 1, Math.round(at * dpr))), canvas.width, 1).data
           : ctx.getImageData(Math.max(0, Math.min(canvas.width - 1, Math.round(at * dpr))), 0, 1, canvas.height).data;
-      } catch { return 0; }
+      } catch { return []; }
+      const on = [];
+      for (let i = 0; i < along; i += step) on.push(data[i * 4 + 3] * fade > 24);
+      return on;
+    };
+    const thick = (wide, along, at) => {
+      const a = bits(wide, along, at);
+      const b = bits(wide, along, at + 16);
+      const n = Math.min(a.length, b.length);
       let run = 0, most = 0;
-      for (let i = 0; i < along; i += step) {
-        if (data[i * 4 + 3] * fade > 24) { run += step; if (run > most) most = run; }
+      for (let i = 0; i < n; i++) {
+        if (a[i] && b[i]) { run++; if (run > most) most = run; }
         else run = 0;
       }
-      return most / dpr;
+      return most * Math.max(1, Math.round(dpr)) / dpr;
     };
-    const span = Math.round(Math.max(spanOf(true, canvas.width, box.height * 0.35), spanOf(true, canvas.width, box.height * 0.5), spanOf(true, canvas.width, box.height * 0.65), spanOf(false, canvas.height, box.width * 0.4), spanOf(false, canvas.height, box.width * 0.5), spanOf(false, canvas.height, box.width * 0.6)));
+    const span = Math.round(Math.max(thick(true, canvas.width, box.height * 0.35), thick(true, canvas.width, box.height * 0.5), thick(true, canvas.width, box.height * 0.65), thick(false, canvas.height, box.width * 0.4), thick(false, canvas.height, box.width * 0.5), thick(false, canvas.height, box.width * 0.6)));
     const bound = plane.bound;
     const here = plane.currentPath.join('/');
     const dest = (bound ?? plane.currentPath).join('/');
@@ -80,10 +89,12 @@ const film = async (act, ms = 1100) => {
 };
 
 const call = () => page.evaluate(() => document.querySelector('.call-node .call-go').click());
+const report = (name, seen) => console.log(`     ${name}: ${seen.n} frames, ${seen.flew} flying, ${seen.old} with the old picture  ${seen.tape}`);
 
 await p.go('hall|');
 await p.settle(300);
 let seen = await film(call);
+report('call', seen);
 ok('a call at the side: on the way in, the picture of the place is never a wall', seen.n > 12 && seen.flew > 5 && !seen.old && seen.at === 'hall|c-1', seen);
 
 await p.go('hall|');
@@ -93,11 +104,13 @@ await page.locator('.outline input').fill('tiles');
 await page.waitForTimeout(250);
 await page.locator('.outline [role=treeitem]', { hasText: 'tiles' }).first().click();
 seen = await film(() => page.keyboard.press('Enter'), 1400);
+report('search', seen);
 ok('a search: into the thing it finds, the picture of the place is never a wall', seen.n > 12 && seen.flew > 5 && !seen.old && seen.at === 'hall|t-tiles', seen);
 
 await p.go('hall|', 'hall|t-roof', 'hall|t-tiles');
 await p.settle(400);
 seen = await film(() => page.locator('.bar [data-trail] button', { hasText: /^The roof before winter$/ }).click());
+report('link', seen);
 ok('a link to a thing: the picture of where one was is never a wall', seen.n > 12 && seen.flew > 5 && !seen.old && seen.at === 'hall|t-roof', seen);
 
 await p.go('hall|');
@@ -105,13 +118,16 @@ await p.settle(300);
 await page.locator('.bar [data-mode=list]').click();
 await p.settle(500);
 seen = await film(() => page.locator('.bar [data-mode=data]').click(), 900);
+report('list', seen);
 ok('from the list to the map: the picture of the place is never a wall', seen.n > 8 && !seen.old && seen.at === 'hall|', seen);
 
 await call();
 await p.settle(500);
 seen = await film(() => page.locator('.bar [data-went=back]').click());
+report('back', seen);
 ok('back: the picture of the place one leaves is never a wall', seen.n > 12 && seen.flew > 5 && !seen.old && seen.at === 'hall|', seen);
 seen = await film(() => page.locator('.bar [data-went=forward]').click());
+report('forward', seen);
 ok('forward: the picture of the place one left is never a wall', seen.n > 12 && seen.flew > 5 && !seen.old && seen.at === 'hall|c-1', seen);
 
 ok('no errors', !p.errors.length, p.errors);

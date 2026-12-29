@@ -47,14 +47,14 @@ await a.until(() => document.querySelectorAll('.tools [data-kind]').length === 5
 const allKinds = async () => { await a.page.locator('.tools [data-tool=more]').click(); const all = (await a.page.locator('.kinds-all [data-kind] .w').allInnerTexts()).map((s) => s.trim().toLowerCase()).sort().join(); await a.page.locator('.tools [data-tool=more]').click(); return all; };
 // The tray is there before it is known how many things there are.
 await a.until((i) => window.browser.world.links(i).length > 1, `${W}|`);
-ok('a space shows what is in it, and its shapes in the tray, the unused ones too, where one can write', (await allKinds()) === 'call,comment,message,person,step,topic' && (await a.circles(`${W}|`)).some((c) => c.name === 'People') && (await a.circles(`${W}|`)).some((c) => c.form === 'card'), await a.circles(`${W}|`));
+ok('a space shows what is in it, and its shapes in the tray, the unused ones too, where one can write', (await allKinds()) === 'call,comment,message,note,person,step,topic' && (await a.circles(`${W}|`)).some((c) => c.name === 'People') && (await a.circles(`${W}|`)).some((c) => c.form === 'card'), await a.circles(`${W}|`));
 ok('and they are drawn', await a.until(() => document.querySelectorAll('.frame.current ~ .frame.near').length === window.browser.world.links(window.browser.plane.current).length));
 await a.settle();
 await a.shot('02-space-with-chat');
 await a.go(`${W}|`, `${W}|Topic`);
 // Where a place says what can be in it the tray makes it, and there is no second way in the group.
 const empty = { id: `${W}|Topic/+create` };
-ok('something new comes from the tray', (await a.page.locator('.tools [data-kind] .w').allInnerTexts()).map((s) => s.trim().toLowerCase()).join() === 'topic' && !(await a.circles(`${W}|Topic`)).some((c) => c.tone), await a.circles(`${W}|Topic`));
+ok('something new comes from the tray, and a note is offered beside it', (await a.page.locator('.tools [data-kind] .w').allInnerTexts()).map((s) => s.trim().toLowerCase()).join() === 'topic,note' && !(await a.circles(`${W}|Topic`)).some((c) => c.tone), await a.circles(`${W}|Topic`));
 await a.shot('03-group-empty-circle');
 await a.tap(empty.id);
 ok('a press opens it for writing, with no form', (await a.page.locator('.edit textarea').count()) === 1 && (await a.page.locator('form:visible').count()) === 0);

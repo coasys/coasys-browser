@@ -70,7 +70,7 @@ import type { Rpc } from './node/rpc';
 import { file, names } from './trees';
 import { Sheet } from './sheet';
 import { Side } from './side';
-import { Hang } from './hang';
+import { atOnce, Hang } from './hang';
 import { Tools } from './tools';
 import './tools.css';
 import { type Mode, ONE, Shown } from './world';
@@ -487,6 +487,7 @@ for (const { from, label, icon, kinds } of BEGINNINGS) {
   sets.push({ key: `from-${from}`, name: label, icon, hue: Number(part(t, 'COLOUR')?.[1] ?? 90), kinds: kinds ? READY[from].shapes.map((s) => (s as { target_class: string }).target_class) : (part(t, 'DNA')?.[3] ?? []).filter((s) => s[0] === 'SHAPE').map((s) => `${from}://${textOf(s, 'NAME')}`) });
 }
 world.questions = questionsOf(sets);
+hang.coming = { kinds: (source) => atOnce(sets, world.about(source, '')?.inside ?? []), take: (source, set) => bringIn(source, set, true) };
 /** Where one brings in more: the page that says what the place is. For the place itself, and for who may. */
 const moreKinds = (): (() => void) | undefined => {
   const at = shown === world && plane.current ? world.at(plane.current) : undefined;

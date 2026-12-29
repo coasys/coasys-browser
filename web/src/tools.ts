@@ -6,7 +6,7 @@
  */
 import { offered } from './can';
 import type { Ask, Hands } from './hands';
-import type { BarKind, Hang } from './hang';
+import { type BarKind, type Hang, shownOf } from './hang';
 import { icon } from './icon';
 import { type Levels, split } from './levels';
 import { tintOf } from './look';
@@ -178,7 +178,7 @@ export class Tools {
       b.onclick = run;
       return b;
     };
-    const shown = kinds.slice(0, phone ? MOST_PHONE : MOST);
+    const shown = shownOf(kinds, phone ? MOST_PHONE : MOST);
     const out: HTMLElement[] = shown.map((k, i) => {
       const b = tool(`kind:${k.key}`, k.label, k.icon, phone ? '' : String(i + 1), (e) => this.choose(k, e.detail === 0));
       b.dataset.kind = k.key;
@@ -236,7 +236,9 @@ export class Tools {
   private choose(kind: BarKind, keys: boolean): void {
     if (this.held?.key === kind.key) return this.put();
     const on = this.chosen();
-    if (keys || this.host.phone() || !this.onMap() || (on && this.host.hang.takes(on, kind.key))) return this.write(kind, on);
+    // On a map with nothing on it there is nothing to choose between.
+    const bare = !this.host.world.map(this.host.plane.current)?.things.length;
+    if (keys || this.host.phone() || bare || (on && this.host.hang.takes(on, kind.key))) return this.write(kind, on);
     this.held = kind;
     this.writer.end('away');
     this.aim.hidden = this.tag.hidden = false;
@@ -438,7 +440,7 @@ export class Tools {
     if (this.el.hidden || this.host.plane.moving) return;
     const kinds = this.host.hang.bar()?.kinds ?? [];
     const n = /^[1-9]$/.test(e.key) ? Number(e.key) : 0;
-    const kind = n && n <= MOST ? kinds[n - 1] : undefined;
+    const kind = n ? shownOf(kinds, MOST)[n - 1] : undefined;
     if (kind) e.preventDefault(), this.put(), this.write(kind, this.chosen());
   };
 

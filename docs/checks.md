@@ -75,6 +75,7 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/check-who.mjs                       # who takes a thing: faces on the map, in the tree and the list; after world-who.mjs
     AD4M_WORLD=… node scripts/check-undo.mjs                      # what I did last taken back, by two people at two nodes; after world-hand.mjs
     AD4M_WORLD=… [PART=…] node scripts/check-hand.mjs             # moving, putting below, connecting; after world-hand.mjs. Parts at once need a world each
+    AD4M_WORLD=… [CASE=we,bare] node scripts/check-below.mjs      # any thing below any other, with the older kinds of We too; the List and the tree follow
     AD4M_WORLD=… node scripts/check-link.mjs                      # a link to one thing, and where one was after a reload; after world-who.mjs
     node scripts/check-pace.mjs                                   # 60 pictures a second with 650 things and five of them
     AD4M_WORLD=… node scripts/check-ways.mjs                      # through the node, directly, and the switch between

@@ -1207,7 +1207,7 @@ export class MapView {
     const flows = m.flows.map((_, f) => m.things.reduce((n, x) => n + (x.flow === f ? 1 : 0), 0));
     const some = m.flows.map((_, f) => f).filter((f) => flows[f]);
     const tree = this.world.asTree(this.plane.current); // SEAM(map-m2)
-    const now = JSON.stringify([m.name, m.guess, m.things.length, this.words_, m.flows.map((f) => f.name), m.tops.map((i) => Array.from(m.sums.subarray(i * B, (i + 1) * B))), m.loose, m.missing, tree, this.world.byHand(this.plane.current), this.world.places(this.plane.current)]);
+    const now = JSON.stringify([m.name, m.guess, Boolean(m.hung), m.things.length, this.words_, m.flows.map((f) => f.name), m.tops.map((i) => Array.from(m.sums.subarray(i * B, (i + 1) * B))), m.loose, m.missing, tree, this.world.byHand(this.plane.current), this.world.places(this.plane.current)]);
     if (now === this.legendOf) return;
     this.legendOf = now;
     // Where all are in one flow there is nothing to share: its own words say more.
@@ -1255,7 +1255,7 @@ export class MapView {
     }
     const above = m.things.filter((x, i) => m.worked[i] && (f === undefined || x.flow === f)).length;
     if (above) rows.push(el('p', '', `${above} more take${above === 1 ? 's' : ''} it from what is below`));
-    if (m.guess) rows.push(el('p', '', `Nothing here says what belongs to what. It stands by: ${m.guess}.`));
+    if (m.guess) rows.push(el('p', '', m.hung ? `What nobody put below another stands by: ${m.guess}.` : `Nothing here says what belongs to what. It stands by: ${m.guess}.`));
     if (m.loose) rows.push(el('p', '', `${m.loose} hang on nothing here`));
     for (const why of m.missing) rows.push(el('p', 'left-out', why));
     const place = el('div', 'own place'); // SEAM(map-m2)

@@ -11,7 +11,7 @@ import { disturb, EXAMPLE, HELD, SOURCES, START } from './scenario';
 import { part, textOf, type Tree } from './tree';
 import { file, names } from './trees';
 import { coded, split } from './levels';
-import { relink } from './below';
+import { type Way as Below, wayBelow } from './below';
 import { offered } from './can';
 import { branch } from './byhand';
 import { SPOTS } from './spots';
@@ -106,17 +106,31 @@ export class Shown extends Levels implements World {
     const kinds = new Set(this.about(source, '')?.inside.map((i) => i.name));
     return this.places(level) && [...kinds].some((k) => { const d = this.about(source, k); return (d?.each ?? d)?.fields.some((f) => f.type === 'ref' && f.of && kinds.has(f.of) && !f.fixed); });
   }
-  /** Whether a thing can be put below another one: what is sent for it. */
-  goesBelow = (id: string, up: string): boolean => Boolean(relink(this, id, up));
-  /** It hangs on that one from now on, for everybody. Where people had put it, or what hangs on it, says nothing any more: it stands by the new one. */
-  async putBelow(id: string, up: string): Promise<string> {
-    const acts = relink(this, id, up);
+  /** Brings the kind for connections into a place that has none, where one may: why not, or nothing. Said by the page. */
+  bringLines?: (source: string) => (() => Promise<string>) | undefined;
+  private below = (id: string, up: string | undefined): Below => wayBelow(this, id, up, this.connections.lines(split(id).source));
+  /** Whether a thing can be put below another one, or below none: what is sent for it. */
+  goesBelow = (id: string, up?: string): boolean => { const way = this.below(id, up); return Boolean(way.acts || (way.kind && this.bringLines?.(split(id).source))); };
+  /** Why it can not, in a sentence. Nothing where it can, and where it hangs there already. */
+  whyNotBelow = (id: string, up: string): string => { const way = this.below(id, up); return way.acts || way.there || this.goesBelow(id, up) ? '' : way.no; };
+  /** It hangs on that one from now on, for everybody, or with no `up` on nothing. Where people had put it, or what hangs on it, says nothing any more: it stands by the new one. */
+  async putBelow(id: string, up?: string): Promise<string> {
+    let way = this.below(id, up);
+    const bring = way.acts || !way.kind ? undefined : this.bringLines?.(split(id).source);
+    if (bring) {
+      const no = await bring();
+      if (no) return no;
+      for (const until = Date.now() + 20_000; !(way = this.below(id, up)).acts && Date.now() < until; ) await new Promise((r) => setTimeout(r, 120));
+      if (!way.acts) return 'It is not ready here yet. Once more in a moment.';
+    }
+    const { acts } = way;
+    if (!acts) return way.no;
     const { source } = split(id);
     const all = this.allOf(source);
-    if (!acts || !all) return 'It can not be put below that one.';
+    if (!all) return 'It can not be put below that one.';
     const name = (x: string): string => clip(this.label(x).name, 40);
     const own = new Set(branch(all, all.at.get(id)!).map((i) => split(all.things[i]!.id).address));
-    return this.undo.together(`${name(id)} put below ${name(up)}`, source, async () => {
+    return this.undo.together(up === undefined ? `${name(id)} put by itself` : `${name(id)} put below ${name(up)}`, source, async () => {
       for (const a of acts) { const no = await this.undo.does(source, a.address, a.action, a.values); if (no) return no; }
       for (const s of this.spotsOf(source, own)) { const no = await this.undo.does(source, SPOTS, 'spots', { in: s.how, ...(s.inside ? { inside: s.inside } : {}), node: s.node }); if (no) return no; }
       return '';

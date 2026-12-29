@@ -70,7 +70,7 @@ NEIGHBOURHOOD hall
       WHAT_FOR "What connects two things, in the words of who saw it"
       COLOUR 200
       ICON arrows-left-right
-      CONNECTS ( FROM source, TO target, WORDS label, KEY connection )
+      CONNECTS ( FROM source, TO target, WORDS label, KEY connection, BELOW includes )
       RELATION ( NAME source, REQUIRED, ANCHOR "we://relationship_source", WHAT_FOR "where it begins" )
       RELATION ( NAME target, REQUIRED, ANCHOR "we://relationship_target", WHAT_FOR "where it leads" )
       PROPERTY ( NAME label, TYPE string, ANCHOR "we://title", WHAT_FOR "what connects them" )

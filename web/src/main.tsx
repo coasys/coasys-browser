@@ -459,6 +459,8 @@ left.append(outline.el, side.el, agent.el);
 const hang: Hang = new Hang(world, () => plane.current, () => [...engine.fits('chat'), ...engine.fits('call')]);
 /** Whether a thing says itself what it hangs on: then that is one of its fields, and is changed there. */
 const namesIts = (id: string): boolean => Boolean(world.allOf(split(id).source)?.rels?.some((r) => !r.down && r.kind === world.kindOf(id)));
+/** Whether it stands where it does by what somebody drew. */
+const drawnBelow = (id: string): boolean => Boolean(world.allOf(split(id).source)?.hung?.has(split(id).address));
 const inspector = new Inspector({
   world, level: () => plane.current, pick: (id) => void showThing(id), enter: (id) => void plane.go([...plane.currentPath, id]), person: (did) => void showPerson(did),
   ask: (ask, box, done) => hands.askIn(ask, box, done), shut: () => hands.choosing(), extra: (id) => [opening(id), connecting(id)].filter((e) => e !== undefined), link: copying,
@@ -467,8 +469,8 @@ const inspector = new Inspector({
   words: (id) => { const d = world.about(split(id).source, hang.kindOf(id) ?? ''); return fieldWords.get((d?.each ?? d)?.cls ?? ''); },
   lines: (id) => { const m = world.map(plane.current); const i = m?.at.get(id); return !m || i === undefined ? [] : m.named.filter((n) => n.a === i || n.b === i).map((n) => tieOfMap(m, n)); },
   line: (key) => linking?.show(key),
-  up: (id) => { if (namesIts(id)) return undefined; const m = world.map(plane.current); const p = m?.by[m.at.get(id) ?? -1]; return m && p !== undefined && p >= 0 && p !== m.heap ? m.things[p]!.id : undefined; },
-  below: (id) => (ONE && !namesIts(id) ? askBelow(world, id, say) : undefined),
+  up: (id) => { if (namesIts(id) && !drawnBelow(id)) return undefined; const m = world.map(plane.current); const p = m?.by[m.at.get(id) ?? -1]; return m && p !== undefined && p >= 0 && p !== m.heap ? m.things[p]!.id : undefined; },
+  below: (id) => (ONE ? askBelow(world, id, say) : undefined),
   follows: (id, field) => hang.lists(hang.kindOf(id) ?? '', field),
 });
 const aboutX = el('button', 'x', '×');
@@ -800,7 +802,8 @@ map.shines = () => sinceLine!.shines();
 strip.fresh = (level) => sinceLine!.filter(level);
 /** A thing in the hand: it stays where it is let go, or goes below another one. */
 /** Two things are connected: from the dot of one to another, or with C. The kind for that comes with the first line in one's own words. */
-linking = new Joins({ world, plane, map, hands, stage, say, phone, bring: () => { const { source } = split(plane.current); const set = sets.find((s) => s.bundle?.[3].some((k) => k[0] === 'SHAPE' && part(k, 'CONNECTS'))); return set && moreKinds() && !world.connections.kindOf(source) ? () => bringIn(source, set.key, true) : undefined; } });
+world.bringLines = (source) => { const set = sets.find((s) => s.bundle?.[3].some((k) => k[0] === 'SHAPE' && part(k, 'CONNECTS'))); const space = world.tree(`${source}|`); return set && space && offered(space).some((a) => a.name === 'bring') && !world.connections.kindOf(source) ? () => bringIn(source, set.key, true) : undefined; };
+linking = new Joins({ world, plane, map, hands, stage, say, phone, bring: () => (moreKinds() ? world.bringLines?.(split(plane.current).source) : undefined) });
 linking.mount(document.body);
 const drag = new Drag({ world, plane, map, hands, stage, say, tell: (id, at) => others?.carries(split(id).address, world.asTree(plane.current) ? 'tree' : 'round', at) });
 drag.mount(document.body);

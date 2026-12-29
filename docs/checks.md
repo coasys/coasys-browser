@@ -32,6 +32,7 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     node scripts/check-harm.mjs                                   # content of others that means harm, with the content policy and without
     WAYS=one node scripts/check-harm.mjs                          # the same in what people get: the one map for all
     node scripts/check-open-view.mjs                              # a view at its place on the map: its box, what is typed in it, a phone, the keys
+    node scripts/check-wheel.mjs                                  # every page and panel goes with the wheel to its end, and is not left by it
     node scripts/measure.mjs --rounds=2 "--case=5 live=live=5&tick=250"
     node scripts/treecost.mjs
     PORT=4179 node scripts/check-theme.mjs                        # any theme after any other, against a fresh page, and a space as a map

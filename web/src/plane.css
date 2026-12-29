@@ -655,7 +655,8 @@ html:not([data-home]) .ad4m > .open { display: none; }
 
 ::selection { background: var(--we-role-text-selection); color: var(--we-role-text-selection-text); }
 ::-webkit-scrollbar { width: var(--we-scrollbar-width); height: var(--we-scrollbar-width); }
-::-webkit-scrollbar-thumb { border-radius: 9px; background-color: var(--we-scrollbar-thumb-background); border: 3px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb { border-radius: 9px; background-color: color-mix(in oklab, var(--we-role-text) 38%, transparent); border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in oklab, var(--we-role-text) 62%, transparent); }
 
 @media (min-width: 2000px) { .dock { width: 440px; } .west { width: 400px; } [data-west] :is(.rail, .horizon b, .hints) { translate: 400px 0; } }
 

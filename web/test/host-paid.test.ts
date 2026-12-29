@@ -4,7 +4,7 @@
  * Send, saving a price, credits and Join HoloFuel stay held.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,8 +22,15 @@ function emit(name: string, values: Record<string, string | boolean> = {}): Tree
   return ['EMIT', null, false, [['OP', 'act', false, [leaf('ARG', 'HostScreen/-'), leaf('ARG', name), ['ARG', null, false, [['OBJECT', null, false, entries]]]]]]];
 }
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const nodeTree = () => readFileSync(join(root, 'trees/host/node.tree'), 'utf8');
+function nodeTree(): string {
+  let dir = dirname(fileURLToPath(import.meta.url));
+  for (let i = 0; i < 8; i++) {
+    const path = join(dir, 'trees/host/node.tree');
+    if (existsSync(path)) return readFileSync(path, 'utf8');
+    dir = dirname(dir);
+  }
+  throw new Error('missing trees/host/node.tree');
+}
 const wait = () => new Promise((done) => setTimeout(done, 30));
 
 function pictureCall(extra: Record<string, unknown> = {}) {

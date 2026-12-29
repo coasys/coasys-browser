@@ -730,7 +730,7 @@ export class Plane {
       const face = document.createElement('we-avatar');
       face.setAttribute('shape', 'circle');
       face.setAttribute('hash', from);
-      if (orb) face.setAttribute('src', orb);
+      if (orb) face.setAttribute('image', orb);
       f.el.children[0].replaceChildren(...(orb === undefined ? [] : [face]));
     }
     const cap = f.el.children[1] as HTMLElement;

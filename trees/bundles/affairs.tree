@@ -7,7 +7,7 @@ BUNDLE affairs
   WHAT_FOR "The world as we want it, one sentence at a time: true already, or broken down into smaller ones"
   ICON flag
   COLOUR 140
-  ORDER 5
+  ORDER 0.75
   AT_HAND 2
   SHAPE
     NAME StateOfAffair

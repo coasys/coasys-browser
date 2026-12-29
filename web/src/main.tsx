@@ -81,6 +81,10 @@ import { Host } from './machine/host';
 import { Sound } from './machine/sound';
 import { Guide } from './guide';
 import { EXAMPLE, BEGINNINGS } from './scenario';
+import { linkLine } from './linkpick';
+import { lookLine } from './looking';
+import { dressNext } from './ad4m/dress';
+import { known as knownLinks } from './node/links';
 import { bundleDna, type Dna, dnaOf, joined, makeSpace, READY, WE_KEPT } from './ad4m/dna';
 import { ofBundle } from './dna';
 import type { Rpc } from './node/rpc';
@@ -1364,6 +1368,8 @@ if (shown === world)
       // Who logs out is heard and seen no more: the microphone stops at once, and the call is left while there is still a line to say so.
       if (!spaces) await Promise.race([called.leave(), new Promise((ok) => setTimeout(ok, 3000))]).catch((e) => console.warn('leaving the call', e));
       world.beginnings = line ? begin(line) : [];
+      world.linking = line ? () => linkLine(() => knownLinks(line)) : undefined;
+      world.dressing = line ? (name) => { const it = lookLine(name); return { el: it.el, take: () => dressNext(it.change()) }; } : undefined;
       joins = line;
       hearMe(line);
       // Who logs out leaves no trace of where they were.

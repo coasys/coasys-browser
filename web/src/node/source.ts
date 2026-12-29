@@ -15,11 +15,12 @@ import { Log } from '../log';
 import { type Change, type PageSource, part, textOf, type Tree } from '../tree';
 import { may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
+import { linkLanguage } from './links';
 import { type ActionMeta, AIR, CALLS, FIND, SPEECH, CARRIES, DNA, type FieldMeta, NODE, NOUNS, type NounMeta, PASSES, PEOPLE, RENAME, SELF, SHARE, STEP, WRITE } from './description';
 import { DEEDS, EVENTS, heard, type Own, READS } from './own';
 import type { Finder, Step } from '../ad4m/found';
 import type { Agents } from '../agent/port';
-import { sayName } from '../ad4m/dna';
+import { sayName, dressNew } from '../ad4m/dna';
 import { type Passing, shut } from './passes';
 import { Rpc, type RpcError } from './rpc';
 import { sessions } from './sessions';
@@ -224,7 +225,8 @@ export class NodeSource implements PageSource {
     note: async (uuid, at, predicate, change) => {
       const had = ((await this.rpc.call(DNA.links, { uuid, source: at, predicate })) as { timestamp?: string; data: Status }[]).sort((a, b) => String(a.timestamp ?? '').localeCompare(String(b.timestamp ?? '')));
       const target = change(had.at(-1)?.data.target);
-      await this.rpc.call(DNA.add, { uuid, links: [{ source: at, predicate, target }] });
+      // An empty one only takes away what was there.
+      if (target) await this.rpc.call(DNA.add, { uuid, links: [{ source: at, predicate, target }] });
       if (had.length && this.allows(DNA.remove, uuid)) await this.rpc.call(DNA.remove, { uuid, links: had });
     },
     around: async (uuid, id) => {
@@ -399,27 +401,20 @@ export class NodeSource implements PageSource {
     return this.log.since(since, (address) => this.open(address));
   }
   /**
-   * A space gets a link language of its own and is published with it. The template is the first one this node knows of which it
-   * can give every value. A new space whose sharing fails is there all the same, only mine, and the answer says why.
+   * A space gets a link language of its own, made from the one that was chosen (`links.ts`), and is published with it. A new space whose sharing fails is there all the same, only mine, and the answer says why.
    */
   private async share(of: { uuid: string; name: string } | { made: Promise<unknown>; name: string }): Promise<unknown> {
     const uuid = 'uuid' in of ? of.uuid : String(((await of.made) as Row).uuid);
     let url: string;
     try {
-      const known = (await this.rpc.call(SHARE.templates)) as { address: string; possibleTemplateParams?: string[] | null }[];
-      // Without a link server there is no value for one, so a template that needs it does not fit.
-      const info = (await this.rpc.call(SHARE.info).catch(() => undefined)) as { universe?: { linkServer?: string | null } | null } | undefined;
-      const server = info?.universe?.linkServer?.trim().replace(/\/+$/, '');
-      const values: Record<string, string> = { uid: crypto.randomUUID(), UID: crypto.randomUUID(), name: `${of.name} links`, description: `The links of ${of.name}`, ...(server && /^https?:\/\/[^/]/i.test(server) ? { SERVER_URL: server } : {}) };
-      const template = known.find((t) => (t.possibleTemplateParams ?? []).every((p) => p in values));
-      if (!template) throw { code: 501, message: 'this node knows no language to share a space with' };
-      const { address } = (await this.rpc.call(SHARE.language, { sourceLanguageHash: template.address, templateData: JSON.stringify(values) })) as { address: string };
+      const address = await linkLanguage(this.rpc, `${of.name} links`);
       url = (await this.rpc.call(SHARE.publish, { perspectiveUuid: uuid, linkLanguage: address, meta: { links: [] } })) as string;
     } catch (e) {
       if ('uuid' in of || (e as RpcError).lost) throw e;
       throw { ...(e as RpcError), message: `“${of.name}” is made, and it is only yours: it could not be shared. ${(e as RpcError).message}` };
     }
     await sayName(this.rpc, uuid, url, of.name, 'made' in of);
+    if ('made' in of) await dressNew(this.rpc, uuid, url, of.name);
     return url;
   }
 

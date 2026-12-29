@@ -7,6 +7,7 @@ import { answerTo, open, send, sendTree, sure, treeAct, valuesAct } from './engi
 import { keptByWe } from './builtin';
 import { draftsIn, keptIn, VIEWS, WE_KEEPS, type Version } from './dna';
 import { type Draft, flowForm, kindForm } from './dna-form';
+import { dressForm } from './dressing';
 import { factsOf, type KindSet, offerOf } from './dna-map';
 import { describe, type Page, type Piece, type Sentence } from './describe';
 import { offered } from './can';
@@ -127,6 +128,7 @@ export class DnaPages {
     const k = this.views.kept(source).find((x) => x.now.key === key);
     const v = k?.before.find((x) => x.id === id);
     const out = async (work: Promise<string>, good: string) => this.tell((await work) || good);
+    if (verb === 'look') return dressForm(source, this.tell);
     if (verb === 'kind' || verb === 'field' || verb === 'edit') return kindForm(source, verb === 'kind' ? '' : key, this.tell, change, verb === 'field');
     if (verb === 'flow') return flowForm(source, key, this.tell, change);
     if (verb === 'make') return this.make(source, key);

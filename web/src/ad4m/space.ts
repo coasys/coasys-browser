@@ -31,6 +31,8 @@ import { CHILD, EXTRACTED, Found, HEARD, NOTHING, ownKind, ONLY, QUIET, RECOGNIS
 import coasys from './coasys.json';
 import { ANSWERED, answersOf, BEGIN, beginOf, callOf, callValues, CHANNEL, COLLECTION, COMMENT, commentOf, commentOps, HOME, homeValues, isFeed, LINE, MESSAGE, onlySaid, ROOT, SAY, type TalkForm, talkForm, talkOf, TYPED, unheard } from './we';
 import { EVERY, Glimpse, Presence } from './presence';
+import { sinceTree } from './since';
+import { SINCE } from '../since';
 import { clip, titleOf } from '../names';
 import { BOOKS, connectsOf, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
 import type { RpcError } from '../node/rpc';
@@ -275,6 +277,7 @@ export class Ad4mSpace implements PageSource {
     if (address.startsWith(HERE) && this.signals) return this.here(address.slice(HERE.length));
     if (address === VIEWS) return this.brings();
     if (address === SPOTS) return this.spotted();
+    if (address.startsWith(SINCE)) return this.since(address.slice(SINCE.length));
     if (address.startsWith(FOUND) && this.finds) return this.finding(address.slice(FOUND.length));
     const group = this.groups?.get(address) ?? this.into(address);
     if (group) {
@@ -699,6 +702,47 @@ export class Ad4mSpace implements PageSource {
       if (this.spots) this.spots.stale = true;
       this.log.push({ address: SPOTS });
     });
+  }
+
+  // ---- what was said since a time ----
+
+  /** The statements made from `from` on: asked for once, and from then on kept as they come. */
+  private lately?: { from: string; links: Map<string, LinkSeen>; ready: boolean; spots: Map<string, string> };
+  private since(from: string): Tree {
+    const address = SINCE + from;
+    if (this.groups && this.lately?.from !== from) {
+      const held = { from, links: new Map<string, LinkSeen>(), ready: false as boolean, spots: new Map<string, string>() };
+      this.lately = held;
+      const read = (): void => this.ask(address, async () => {
+        const list = await this.reader.since(this.handle.uuid, from);
+        // What came as news while this was asked for is kept too.
+        for (const l of list) held.links.set(keyOf(l), l);
+        if (this.ofClass(SPOT)) for (const s of await spotsOf(this.reader, this.handle.uuid)) held.spots.set(s.row, s.id);
+        held.ready = true;
+        this.log.push({ address });
+      }, read);
+      read();
+    }
+    const tree = n('GROUP', null, n('NAME', SINCE));
+    const problem = this.problems.get(address);
+    if (problem) tree[3].push(problem);
+    else if (!this.lately?.ready || this.lately.from !== from) tree[3].push(pending);
+    if (this.lately?.ready && this.lately.from === from) {
+      const shapes = [...this.groups!.values()].map((g) => g.shape);
+      const runs = new Map([...this.runs.of].flatMap(([id, list]) => list.map((r): [string, string] => [r.instance, id])));
+      tree[3].push(...sinceTree(this.lately.links.values(), { me: this.reader.me, shapes, form: this.form, messages: this.offers!.talks([MESSAGE]).map((t) => t.shape), runs, spots: this.lately.spots }));
+    }
+    return tree;
+  }
+  /** One that came, or went, while the statements of a time are held. */
+  private heard(l: LinkSeen): void {
+    const held = this.lately;
+    if (!held || !l.author || !l.at) return;
+    if (l.gone) held.links.delete(keyOf(l));
+    else if (l.at >= held.from) held.links.set(keyOf(l), l);
+    else return;
+    // A thing that somebody put somewhere for the first time: its spot says which thing it is of.
+    if (!l.gone && l.predicate === `${SPOT_FIELD}thing`) held.spots.set(l.source, l.target);
   }
 
   // ---- what was deleted or kept, as it was before ----
@@ -1950,6 +1994,7 @@ export class Ad4mSpace implements PageSource {
   // ---- others write ----
 
   private link = (link: LinkSeen): void => {
+    this.heard(link);
     this.seen.links.push(link);
     this.seen.timer ||= setTimeout(this.lookAgain, TOGETHER);
   };
@@ -1985,6 +2030,9 @@ export class Ad4mSpace implements PageSource {
     }
     if (this.spots && (all || links.some((l) => l.predicate.startsWith(SPOT_FIELD) || l.target === SPOT))) (this.spots.stale = true), this.log.push({ address: SPOTS });
     this.found?.heard(links, all);
+    // What was missed is asked for again, all of it.
+    if (this.lately && all) this.lately = undefined;
+    if (this.lately) this.log.push({ address: SINCE + this.lately.from });
     if (this.quietRead && (all || links.some((l) => l.predicate === QUIET))) void this.readQuiet();
     if (this.groups && (all || links.some((l) => l.predicate === SPACE.type || l.predicate === this.form?.type[0] || this.talkFlags.has(l.predicate)))) this.askNews();
     const { form } = this;
@@ -1994,7 +2042,7 @@ export class Ad4mSpace implements PageSource {
     const of = (field: string) => all || links.some((l) => l.predicate.startsWith(field));
     if (of(VIEW_FIELD)) (this.viewsStale = true), this.log.push({ address: VIEWS });
     if (of(MARK_FIELD) && this.groups) this.readMarks();
-    let tell = all || this.viewsStale || this.staleShapes || failed || Boolean(this.spots?.stale) || [...this.places.values()].some((p) => p.stale);
+    let tell = all || Boolean(this.lately) || this.viewsStale || this.staleShapes || failed || Boolean(this.spots?.stale) || [...this.places.values()].some((p) => p.stale);
     /** Records that are read with an answer they are in. */
     const asked = new Set<string>();
     for (const g of all ? [] : [...(this.groups?.values() ?? []), ...this.tied.values()]) {
@@ -2106,6 +2154,7 @@ export class Ad4mSpace implements PageSource {
     this.viewsStale = true;
     this.files.clear();
     this.made.clear();
+    this.lately = undefined;
     this.tied.clear();
     this.records.clear();
     this.dropped.clear();
@@ -2118,6 +2167,7 @@ export class Ad4mSpace implements PageSource {
   }
 }
 
+const keyOf = (l: LinkSeen): string => `${l.author} ${l.at} ${l.source} ${l.predicate} ${l.target}`;
 const action = (name: string, kind: string, label: string): Tree => n('ACTION', null, n('NAME', name), n('KIND', kind), n('LABEL', label), n('PARAMS'));
 /** The question is for some of a kind, and not for all there is of it. */
 const isPart = (q: Query): boolean => Boolean(q.where && !q.whole || q.list);

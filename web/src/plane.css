@@ -355,6 +355,13 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 
 .hello { position: fixed; left: 50%; top: calc(var(--bar) + 10px); translate: -50% 0; z-index: 24; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(760px, calc(100vw - 24px)); padding: 9px 10px 9px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--h); box-shadow: var(--shadow); }
 .hello b { font-size: 15px; white-space: nowrap; }
+/* What is new since one was last here: one line where the greeting stands, its numbers pressed one by one. It breaks before it lies on the bar at a side. */
+.since { position: fixed; left: calc((100vw + var(--west, 0px) - var(--east, 0px)) / 2); top: calc(var(--bar) + 10px); translate: -50% 0; z-index: 24; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; width: max-content; max-width: calc(100vw - var(--west, 0px) - var(--east, 0px) - 24px); padding: 7px 8px 7px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--we-role-place-lilac); box-shadow: var(--shadow); font-size: 13px; }
+.since b { font-size: 14px; white-space: nowrap; margin-right: 2px; }
+.since button { min-height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid var(--line); background: transparent; color: var(--we-role-text); font-weight: 600; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.since button:hover { border-color: var(--we-role-border-strong); background: var(--we-role-surface-raised); }
+.since .x { width: 30px; padding: 0; font-size: 17px; font-weight: 500; }
+[data-strip] .since { margin-top: 72px; }
 
 /* Below a place: what can be made here. */
 

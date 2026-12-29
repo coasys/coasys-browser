@@ -1,6 +1,6 @@
 /**
- * The node behind the gear, the way WE's Settings has it: eight areas — Overview, Account,
- * Appearance, Spaces & data, Library & modules, AI & connections, Devices, Advanced — in WE's
+ * The node behind the gear, the way WE's Settings has it: six areas — Overview, Account,
+ * Appearance, AI & connections, Devices, Advanced — in WE's
  * order and words, as WE's cards of rows, drawn from the description and the CAN of the node and
  * from nothing else, so a field or a list that is new there is here. Nothing stands here that
  * cannot be used: what is done on another computer or node says where. A noun no area holds, or a source
@@ -37,6 +37,8 @@ export interface SheetHost {
   change?(): void;
   /** Why the AI of the node can not be used with this connection. */
   noAi?: string;
+  /** Set where no node is connected: what there is then is an example, and none of it is shown as one's own. */
+  offline?(): { going?: string } | undefined;
 }
 /** Asked again this often while it is looked at, for what grows. */
 const AGAIN = 1500;
@@ -52,21 +54,22 @@ const AREAS: Area[] = [
   { key: '', label: 'Overview', icon: 'house', sum: 'You, your theme, every area' },
   { key: 'account', label: 'Account', icon: 'user-circle', sum: 'Profile and sign-in' },
   { key: 'appearance', label: 'Appearance', icon: 'palette', sum: 'Light or dark, your theme, reading' },
-  { key: 'spaces', label: 'Spaces & data', icon: 'database', sum: 'Every space you are in' },
-  { key: 'library', label: 'Library & modules', icon: 'puzzle-piece', sum: 'The app around every space' },
   { key: 'ai', label: 'AI & connections', icon: 'sparkle', sum: 'Models and connected apps' },
   { key: 'devices', label: 'Devices', icon: 'devices', sum: 'Where you are signed in' },
-  { key: 'advanced', label: 'Advanced', icon: 'wrench', sum: 'Hosting, camera, developer' },
+  { key: 'advanced', label: 'Advanced', icon: 'wrench', sum: 'Camera, backup, network, hosting' },
 ];
 const AREA_KEYS = new Set(AREAS.map((a) => a.key).filter(Boolean));
 /** Where a noun of the node or the machine goes when it has a home in an area. */
 const AREA_OF: Record<string, string> = {
   Profile: 'account', Agent: 'account', Session: 'account',
-  Perspective: 'spaces', Data: 'spaces',
+  Data: 'advanced',
   App: 'ai', Standard: 'ai', Model: 'ai', Endpoint: 'ai', LocalAi: 'ai', Task: 'ai',
   Person: 'devices', Identity: 'devices', Device: 'devices', Request: 'devices', Copy: 'devices',
   Settings: 'advanced', Runtime: 'advanced', Network: 'advanced', Log: 'advanced', Trusted: 'advanced', Relay: 'advanced', Language: 'advanced', Sound: 'advanced',
 };
+
+/** What the node says that this page does not set: places are made, shared and left at home, where they are. */
+const ELSEWHERE = new Set(['Perspective']);
 
 type Noun = { source: string; name: string; inside: Inside };
 
@@ -99,7 +102,18 @@ export class Sheet {
   private static left = new Map<string, { at: { source: string; name: string }; when: number }>();
 
   /** Somebody wants to come to one thing of a place: whichever page of it is drawn next goes there. */
-  static wish?: { source: string; name: string };
+  static wish?: { source: string; name: string; then?: 'picture' };
+  /** The pages there are now: a wish from outside reaches the one that is looked at without waiting. */
+  private static here = new Set<Sheet>();
+  static seek(wish: NonNullable<typeof Sheet.wish>): void {
+    Sheet.wish = wish;
+    Sheet.lookAll();
+  }
+  static lookAll(): void {
+    for (const s of Sheet.here) s.look();
+  }
+  /** What is to be opened once the page somebody was led to is drawn. */
+  private then?: 'picture';
 
   /** `sources` are drawn below each other in the list: the place itself, and what belongs to it but is another source. */
   constructor(private world: Levels, private host: SheetHost, private sources: string[], el_: HTMLElement) {
@@ -114,6 +128,7 @@ export class Sheet {
     box.addEventListener('pointerdown', () => (this.held = true));
     el_.ownerDocument.addEventListener('pointerup', this.up);
     el_.append(box);
+    Sheet.here.add(this);
     this.look();
     world.heard.add(this.look);
   }
@@ -127,6 +142,7 @@ export class Sheet {
     Sheet.left.set(this.sources.join(), { at: this.at, when: Date.now() });
     clearInterval(this.timer);
     this.world.heard.delete(this.look);
+    Sheet.here.delete(this);
     this.box.ownerDocument.removeEventListener('pointerup', this.up);
     this.view?.it.dispose();
   }
@@ -146,10 +162,13 @@ export class Sheet {
   look = (): void => {
     if (this.held) return;
     const { wish } = Sheet;
-    if (wish && this.sources.includes(wish.source) && (AREA_KEYS.has(wish.name) || this.world.about(wish.source, wish.name))) return (Sheet.wish = undefined), this.go(wish.source, wish.name);
+    if (wish && this.sources.includes(wish.source) && (AREA_KEYS.has(wish.name) || this.world.about(wish.source, wish.name))) return (Sheet.wish = undefined), (this.then = wish.then), this.go(wish.source, wish.name);
     this.list();
     // What somebody writes in stays until that is over.
     if (this.main.querySelector('.edit')) return;
+    const off = this.host.offline?.();
+    // Without a node there are the areas and nothing beside them.
+    if (off && (this.at.source !== this.sources[0] || (this.at.name && !AREA_KEYS.has(this.at.name)))) this.at = { source: this.sources[0], name: '' };
     const { source, name } = this.at;
     const page = this.page();
     const area = !page && (name ? AREA_KEYS.has(name) : source === this.sources[0]);
@@ -158,12 +177,12 @@ export class Sheet {
     const trees = marks.map((m) => this.host.open(m.source, m.name));
     const d = area ? this.world.about(this.sources[0], '') : this.world.about(source, name);
     if (!d || (!area && !trees[0])) return;
-    const now = JSON.stringify([name, trees, [...this.plain], this.words, this.world.pending, this.host.mode?.chosen()]);
+    const now = JSON.stringify([name, trees, [...this.plain], this.words, this.world.pending, this.host.mode?.chosen(), off]);
     // Only the lines are others: nothing else is drawn again.
     if (now !== this.drawn) {
       // A view of its own follows by itself: only what can be done under it, and how that went, is drawn again.
       const flat = (tree: Tree | null) => (tree && this.view?.key === name ? tree[3].map((r) => (r[0] === 'RECORD' ? [part(r, 'CAN'), part(r, 'LAST')] : 0)) : tree && strip(tree));
-      const growing = JSON.stringify([name, trees.map(flat), [...this.plain], this.words, this.world.pending, this.host.mode?.chosen()]);
+      const growing = JSON.stringify([name, trees.map(flat), [...this.plain], this.words, this.world.pending, this.host.mode?.chosen(), off]);
       if (growing !== this.last) this.draw(source, name, trees), this.unsaid();
       this.last = growing;
       this.drawn = now;
@@ -176,6 +195,7 @@ export class Sheet {
       if (v) l.set(v[3].map((x) => String(x[1])));
     }
     this.view?.it.look();
+    if (this.then === 'picture' && this.pictureField()) (this.then = undefined), this.changePicture();
   };
   private last = '';
 
@@ -202,7 +222,7 @@ export class Sheet {
   }
   /** Nouns of a source that no area holds and that stand on no page: a row each, at the end. */
   private extra(source: string): Inside[] {
-    return (this.world.about(source, '')?.inside ?? []).filter((i) => !i.page && !AREA_OF[i.name]);
+    return (this.world.about(source, '')?.inside ?? []).filter((i) => !i.page && !AREA_OF[i.name] && !ELSEWHERE.has(i.name));
   }
   /** The records a group has said already. */
   private records(source: string, name: string): Tree[] {
@@ -241,13 +261,13 @@ export class Sheet {
         b.dataset.holds = this.nouns(a.key).map((n) => n.name).join(' ');
         parts.push(b);
       }
-      // What no area holds, and what belongs to another source, keep a row each.
+      // What no area holds, and what belongs to another source, keep a row each. Without a node none of it is one's own.
       const count = (source: string, i: Inside) => {
         if (i.one) return '';
         const g = this.host.open(source, '')?.[3].find((x) => x[0] === 'GROUP' && textOf(x, 'NAME') === i.name);
         return g && part(g, 'COUNT') ? String(part(g, 'COUNT')![1]) : '';
       };
-      for (const source of this.sources) {
+      for (const source of this.host.offline?.() ? [] : this.sources) {
         const d = this.world.about(source, '');
         if (!d) continue;
         const own: Node[] = [];
@@ -299,7 +319,8 @@ export class Sheet {
     // The areas belong to the node: a page of another source (the machine) is named by itself.
     const area = this.at.source === this.sources[0] ? AREAS.find((a) => a.key === this.at.name) : undefined;
     const [name, whatFor] = page ? [page.name, page.inside[0].whatFor] : area ? [area.label, area.sum] : [own.name, own.whatFor];
-    const now = JSON.stringify([name, whatFor, kept]);
+    const off = this.host.offline?.();
+    const now = JSON.stringify([name, whatFor, kept, Boolean(off)]);
     if (now === this.headed) return;
     this.headed = now;
     const row = el('div', 'head');
@@ -308,7 +329,7 @@ export class Sheet {
     const words = el('div');
     words.append(el('h1', '', name), el('span', 'for', `${whatFor}.`.replace(/\.\.$/, '.')));
     row.append(mach, words);
-    this.head.replaceChildren(row, page ? el('span') : el('p', 'lead', `Everything on this page comes from what it says about itself. A new setting there appears here by itself.${kept ? ` The rules are kept by ${this.world.panel(`${this.at.source}|`)?.kept?.who ?? kept.by}. ${kept.what}` : ''}`));
+    this.head.replaceChildren(row, page ? el('span') : off ? el('p', 'lead', 'Not connected to a node.') : el('p', 'lead', `Everything on this page comes from what it says about itself. A new setting there appears here by itself.${kept ? ` The rules are kept by ${this.world.panel(`${this.at.source}|`)?.kept?.who ?? kept.by}. ${kept.what}` : ''}`));
   }
   private headed = '';
 
@@ -571,12 +592,11 @@ export class Sheet {
 
   // ─── The areas ─────────────────────────────────────────────────────────────
   private area(key: string): void {
-    const out: Node[] = (
+    const off = this.host.offline?.();
+    const out: Node[] = off && key !== 'appearance' ? this.without(key, off) : (
       {
         account: () => this.account(),
         appearance: () => this.appearance(),
-        spaces: () => this.spacesArea(),
-        library: () => this.library(),
         ai: () => this.ai(),
         devices: () => this.devices(),
         advanced: () => this.advanced(),
@@ -589,6 +609,54 @@ export class Sheet {
     }
   }
 
+  /** An area without a node: what it would show, and the way to one. Camera and microphone are this computer's own. */
+  private without(key: string, off: { going?: string }): Node[] {
+    const say: Record<string, string> = {
+      account: 'Your picture and name, how you sign in, and your account on a host are kept by your node. Connect to see and change them.',
+      ai: 'The models and the connected apps are your node’s. Connect to see them.',
+      devices: 'Your devices are listed by your node. Connect to see them.',
+      advanced: 'Backup, network, logs and hosting are your node’s. Connect to see them.',
+    };
+    return [...(key === 'advanced' ? this.sound() : []), this.connectCard(say[key] ?? '', off)];
+  }
+  private connectCard(text: string, off: { going?: string }): HTMLElement {
+    return this.card({
+      name: 'offline',
+      children: [
+        this.srow(off.going ? `Connecting to ${off.going}…` : 'Connect to your node', {
+          icon: 'plugs',
+          divided: false,
+          sub: text,
+          end: off.going || !this.host.door ? [] : [this.sbtn('Connect', () => this.host.door!(), { variant: 'solid' })],
+        }),
+      ],
+    });
+  }
+
+  /** The field of the profile that holds the picture, where it may be written. */
+  private pictureField(): About['fields'][0] | undefined {
+    return this.host.offline?.() ? undefined : this.panelOf('Profile')?.fields.find((f) => f.name === 'picture' && f.write);
+  }
+  /** The choice of a picture, under the card of who one is. */
+  private changePicture(): void {
+    const f = this.pictureField();
+    const card = this.main.querySelector<HTMLElement>('[data-card="Profile"]');
+    if (!f || !card || this.main.querySelector('.edit')) return;
+    this.write(f.id, card);
+    this.main.querySelector('.edit')?.scrollIntoView({ block: 'nearest' });
+  }
+  /** One's picture, large, and the way to another one under it. */
+  private face(name: string, picture: string | undefined, did: string | undefined, change: () => void): HTMLElement {
+    const box = el('div', 'myface');
+    const av = document.createElement('we-avatar');
+    if (picture && picture !== '—') av.setAttribute('image', picture);
+    av.setAttribute('initials', name);
+    if (did && did !== '—') av.setAttribute('hash', did);
+    box.append(av);
+    if (this.pictureField()) box.append(this.sbtn('Change picture', change, { icon: 'camera' }));
+    return box;
+  }
+
   /** Overview: you, your theme, and a tile to every area, as WE's first page has them. */
   private overview(): void {
     const out: Node[] = [];
@@ -596,14 +664,9 @@ export class Sheet {
     // You, as other people see you: your picture, your name and what you say.
     const card = el('section', 'card youcard');
     const who = el('div', 'yrow');
-    const av = document.createElement('we-avatar');
     const picture = profile?.fields.find((f) => f.name === 'picture')?.value;
-    if (picture && picture !== '—') av.setAttribute('image', picture);
-    av.setAttribute('initials', profile?.fields.find((f) => f.name === 'name')?.value || 'You');
     const did = profile?.fields.find((f) => f.name === 'did')?.value;
-    if (did && did !== '—') av.setAttribute('hash', did);
-    av.setAttribute('size', 'lg');
-    who.append(av);
+    who.append(this.face(profile?.fields.find((f) => f.name === 'name')?.value || 'You', picture, did, () => (this.go(this.sources[0], 'Profile'), this.changePicture())));
     const w = el('div', 'ywords');
     w.append(el('span', 'yname', profile?.fields.find((f) => f.name === 'name')?.value || 'You'));
     const handle = profile?.fields.find((f) => f.name === 'handle')?.value;
@@ -618,7 +681,8 @@ export class Sheet {
     card.append(who);
     const about = profile?.fields.find((f) => f.name === 'about')?.value;
     if (about && about !== '—') card.append(el('p', 'for', about));
-    out.push(card);
+    const off = this.host.offline?.();
+    out.push(off ? this.connectCard('Your picture and name are kept by your node. Appearance and camera work without one.', off) : card);
     // Your theme, small: its name, a way to change it, and light or dark.
     out.push(this.themeCard());
     // A tile to every other area: the glyph over the name and the line under it, as WE's hub has it.
@@ -700,13 +764,7 @@ export class Sheet {
     const did = p?.fields.find((f) => f.name === 'did')?.value;
     const card = this.card({ name: 'Profile', children: [] });
     const head = el('div', 'yrow');
-    const av = document.createElement('we-avatar');
-    const picture = p?.fields.find((f) => f.name === 'picture')?.value;
-    if (picture && picture !== '—') av.setAttribute('image', picture);
-    av.setAttribute('initials', name);
-    av.setAttribute('size', 'lg');
-    if (did && did !== '—') av.setAttribute('hash', did);
-    head.append(av);
+    head.append(this.face(name, p?.fields.find((f) => f.name === 'picture')?.value, did, () => this.changePicture()));
     const w = el('div', 'ywords');
     w.append(el('span', 'yname', name), el('span', 'ysub', handle && handle !== '—' ? `@${handle}` : ''));
     head.append(w);
@@ -716,7 +774,8 @@ export class Sheet {
     card.append(head);
     const bio = p?.fields.find((f) => f.name === 'about')?.value;
     if (bio && bio !== '—') card.append(el('p', 'for', bio));
-    if (p && n) card.append(...this.fields(this.idOf(n.source, 'Profile'), ['did']));
+    // The picture stands large above, with its own way to change it: no row says it again.
+    if (p && n) card.append(...this.fields(this.idOf(n.source, 'Profile'), ['did', 'picture']));
     // What the editor sent and the node refused has no row of its own.
     const no = n && this.world.noteOf(this.idOf(n.source, 'Profile'));
     if (no) card.append(this.refusal(`${this.idOf(n.source, 'Profile')}/!edit`, no));
@@ -955,38 +1014,12 @@ export class Sheet {
     ];
   }
 
-  /** Spaces & data: every space you are in, and a backup of everything. */
-  private spacesArea(): Node[] {
+  /** Backup: two different files, each named for what it holds. */
+  private backup(): Node[] {
     const out: Node[] = [];
-    const n = this.noun('Perspective');
-    // The two ways a space gets into the list, and a way to find one.
-    const toolbar = el('div', 'toolbar');
-    const find = el('input', 'find');
-    find.placeholder = 'Find a space';
-    find.value = this.words;
-    find.setAttribute('aria-label', 'Find a space');
-    find.oninput = () => { this.words = find.value; this.last = this.drawn = ''; this.look(); this.main.querySelector<HTMLInputElement>('.find')?.focus(); };
-    toolbar.append(find);
-    const makes = n ? this.deedsOf(n.source, 'Perspective').filter((d) => d.makes) : [];
-    const join = makes.find((d) => /join|shared/i.test(d.title));
-    const create = makes.find((d) => /creat|new|add|personal/i.test(d.title)) ?? makes[0];
-    if (join) toolbar.append(this.sbtn('Join', () => this.ask(join, toolbar), { icon: 'sign-in' }));
-    if (create) toolbar.append(this.sbtn('Create space', () => this.ask(create, toolbar), { icon: 'plus', variant: 'solid' }));
-    out.push(toolbar);
-    // Your spaces.
-    const records = n ? this.records(n.source, 'Perspective').filter((r) => titleOf(r).toLowerCase().includes(this.words.toLowerCase())) : [];
-    out.push(
-      this.card({
-        name: 'Perspective',
-        title: 'Your spaces',
-        sub: `${records.length === 1 ? '1 space' : `${records.length} spaces`}`,
-        children: records.length ? records.map((r) => this.spaceRow(n!.source, r)) : [el('p', 'for', this.words ? 'No space matches.' : 'No spaces yet.')],
-      }),
-    );
-    // Backup: two different files, each named for what it holds. The data layer writes your data and
-    // nothing else — no keys, no recovery phrase; the machine writes a sealed copy of everything,
-    // keys and all, for a restore or a move. Its deeds are found by name, so the row can not bind
-    // to a file that holds more than it says.
+    // The data layer writes your data and nothing else — no keys, no recovery phrase; the machine writes a sealed copy
+    // of everything, keys and all, for a restore or a move. Its deeds are found by name, so the row can not bind to a
+    // file that holds more than it says.
     const data = this.noun('Data');
     const ddeeds = data ? this.deedsOf(data.source, 'Data') : [];
     const copies = this.noun('Copy');
@@ -1030,44 +1063,6 @@ export class Sheet {
     );
     return out;
   }
-  /** One space held: its tile, name and what it is, opening to its fields and deeds. */
-  private spaceRow(source: string, r: Tree): HTMLElement {
-    const box = el('details', 'thing');
-    const sum = el('summary');
-    const name = clip(titleOf(r), 80);
-    const av = document.createElement('we-avatar');
-    av.setAttribute('initials', name);
-    av.setAttribute('hash', String(r[1]));
-    av.setAttribute('size', '800');
-    av.setAttribute('shape', 'tile');
-    sum.append(av, el('span', 'sname', name));
-    const shared = String(part(r, 'shared')?.[1] ?? part(r, 'type')?.[1] ?? '');
-    if (shared) sum.append(el('span', 'ssub', /shared|neighbour|true/i.test(shared) ? 'Shared' : 'Personal'));
-    sum.append(icon('caret-right', 'caret'));
-    box.append(sum);
-    box.open = this.opened.has(String(r[1]));
-    box.addEventListener('toggle', () => (box.open ? this.opened.add(String(r[1])) : box.isConnected && this.opened.delete(String(r[1])), box.open && box.childElementCount === 1) && box.append(...this.thing(`${source}|${coded(String(r[1]))}`)));
-    return box;
-  }
-
-  /** Library & modules: the app one is in. */
-  private library(): Node[] {
-    return [
-      this.card({
-        title: 'The app around every space',
-        sub: 'The rail, inbox and search you see in every space. Spaces choose their own template inside it.',
-        children: [
-          this.srow('The app you are in', {
-            icon: 'squares-four',
-            divided: false,
-            sub: 'Coasys Browser · Built in · yours alone, the same in every space',
-            end: [this.pill('Built in')],
-          }),
-        ],
-      }),
-    ];
-  }
-
   /** AI & connections: the models this node's apps use, where they run, and the apps that act as you. */
   private ai(): Node[] {
     const out: Node[] = [];
@@ -1202,7 +1197,30 @@ export class Sheet {
     return out;
   }
 
-  /** Advanced: hosting other people, camera and microphone, the network underneath. */
+  /** Camera & microphone: what calls capture with on this computer. */
+  private sound(): Node[] {
+    const out: Node[] = [];
+    const sound = this.noun('Sound');
+    if (sound) {
+      const w = this.words.toLowerCase();
+      const all = this.records(sound.source, 'Sound');
+      const rows: Node[] = [];
+      // Microphone and camera stand open: there is no list of them to choose from first.
+      if (all.length) for (const r of all.filter((r) => !w || titleOf(r).toLowerCase().includes(w))) rows.push(...this.thing(`${sound.source}|${coded(String(r[1]))}`));
+      else {
+        const id = this.idOf(sound.source, 'Sound');
+        rows.push(...this.fields(id, [], this.words));
+        if (!w) rows.push(...this.deedButtons(id));
+      }
+      if (rows.length || !w) {
+        out.push(this.ghead('Camera & microphone'));
+        out.push(this.card({ name: 'Sound', sub: 'What calls capture with on this computer. Remembered here, and not carried to your other devices.', children: rows }));
+      }
+    }
+    return out;
+  }
+
+  /** Advanced: hosting other people, camera and microphone, backup, the network underneath. */
   private advanced(): Node[] {
     const out: Node[] = [];
     // Hosting: where the node says who may keep their agent on it, its page carries the real
@@ -1219,23 +1237,9 @@ export class Sheet {
         }),
       );
     }
-    // Camera & microphone: what calls capture with on this computer.
-    const sound = this.noun('Sound');
-    if (sound) {
-      const w = this.words.toLowerCase();
-      const all = this.records(sound.source, 'Sound');
-      const rows: Node[] = [];
-      if (all.length) for (const r of all.filter((r) => !w || titleOf(r).toLowerCase().includes(w))) rows.push(this.recordRow(sound.source, r));
-      else {
-        const id = this.idOf(sound.source, 'Sound');
-        rows.push(...this.fields(id, [], this.words));
-        if (!w) rows.push(...this.deedButtons(id));
-      }
-      if (rows.length || !w) {
-        out.push(this.ghead('Camera & microphone'));
-        out.push(this.card({ name: 'Sound', sub: 'What calls capture with on this computer. Remembered here, and not carried to your other devices.', children: rows }));
-      }
-    }
+    out.push(...this.sound());
+    if (!this.words) out.push(...this.backup());
+
     // The network underneath: peers, trust and logs, for when something is wrong.
     const inner: Node[] = [];
     const many = ['Runtime', 'Trusted', 'Network', 'Log', 'Settings', 'Language', 'Relay']

@@ -55,6 +55,11 @@ export interface Writer {
   carries(uuid: string): Promise<string[]>;
   /** Whether this caller may know who is in it. */
   knows(uuid: string): boolean;
+  /**
+   * What the executor holds of one space (`perspective.status`): its sync, the outbound queue
+   * and the link language's report. Absent when this caller may not read it.
+   */
+  status?(uuid: string): Promise<unknown>;
   /** The DIDs of the others in it, as far as this executor knows them. */
   members(uuid: string): Promise<string[]>;
   /** The online status of its agents, as links. */
@@ -66,8 +71,14 @@ export interface Writer {
   /** The shapes as the node has them, whole, by their class. */
   shapesNow(uuid: string): Promise<Map<string, unknown>>;
   register(uuid: string, shapes: object[]): Promise<unknown>;
+  /** Statements as they are, beside the shapes: a flow is made of them. */
+  state(uuid: string, links: object[]): Promise<unknown>;
   /** The note at a shape: `change` gets what stands there. */
   note(uuid: string, at: string, predicate: string, change: (had: string | undefined) => string): Promise<unknown>;
+  /** All statements a record is made of and that lead to it, as they were signed. Nothing where this caller could not write them again. */
+  around(uuid: string, id: string): Promise<Signed[] | undefined>;
+  /** Statements that were there, as they were signed then: who said them and when stays. `gone`: these go. */
+  again(uuid: string, links: Signed[], gone?: Signed[]): Promise<unknown>;
   /** A file on this node, and its address. Undefined when it has no language for files, or this caller may not. */
   file(data: object): Promise<string | undefined>;
   /** Said to everybody who is in it now, and kept by nobody. */
@@ -81,6 +92,7 @@ export interface Writer {
   /** What others say that way. `back`: the line was broken and is there again. */
   hear(uuid: string, heard: (author: string, links: Status[]) => void, back: () => void): () => void;
 }
+export interface Signed { author: string; timestamp: string; data: Status; status?: string; [proof: string]: unknown }
 export interface Status { source: string; predicate?: string | null; target: string }
 interface Offer { name: string; meta: ActionMeta; method?: Method; idParam?: string; verdict: Verdict; fields: Field[] }
 
@@ -135,7 +147,7 @@ export class NodeSource implements PageSource {
         // Of my own work the finer steps are told.
         if (theirs && frame.claimantDid === caller.did) return;
         const step = theirs ? (frame.phase === 'finished' ? 'processedThere' : String(frame.phase)) : String(frame.step);
-        this.finders.get(String(frame.perspectiveUuid))?.({ processor: String(frame.processorId), step, by: String((theirs ? frame.claimantDid : frame.agentDid) ?? ''), bases: ((frame.bases ?? []) as unknown[]).map(String), detail: String(frame.detail ?? '') });
+        this.finders.get(String(frame.perspectiveUuid))?.({ processor: String(frame.processorId), step, by: String((theirs ? frame.claimantDid : frame.agentDid) ?? ''), bases: ((frame.bases ?? []) as unknown[]).map(String), items: ((frame.itemIds ?? []) as unknown[]).map(String), detail: String(frame.detail ?? '') });
         return;
       }
       if (type === AIR.heard) {
@@ -210,11 +222,21 @@ export class NodeSource implements PageSource {
     shapes: (uuid) => [DNA.register, DNA.add].every((m) => this.allows(m, uuid)),
     shapesNow: async (uuid) => new Map(((await this.rpc.call(DNA.shapes, { uuid })) as { shape: { target_class: string } }[]).map((s) => [s.shape.target_class, s.shape])),
     register: (uuid, shapes) => this.rpc.call(DNA.register, { uuid, shapes }),
+    state: (uuid, links) => this.rpc.call(DNA.add, { uuid, links }),
     note: async (uuid, at, predicate, change) => {
       const had = ((await this.rpc.call(DNA.links, { uuid, source: at, predicate })) as { timestamp?: string; data: Status }[]).sort((a, b) => String(a.timestamp ?? '').localeCompare(String(b.timestamp ?? '')));
       const target = change(had.at(-1)?.data.target);
       await this.rpc.call(DNA.add, { uuid, links: [{ source: at, predicate, target }] });
       if (had.length && this.allows(DNA.remove, uuid)) await this.rpc.call(DNA.remove, { uuid, links: had });
+    },
+    around: async (uuid, id) => {
+      if (!this.allows(DNA.again, uuid) || !this.allows(DNA.links, uuid)) return undefined;
+      const [of, to] = (await Promise.all([this.rpc.call(DNA.links, { uuid, source: id }), this.rpc.call(DNA.links, { uuid, target: id })])) as [Signed[], Signed[]];
+      return [...of, ...to];
+    },
+    again: async (uuid, links, gone = []) => {
+      if (gone.length) await this.rpc.call(DNA.remove, { uuid, links: gone.map(({ status, ...link }) => link) });
+      await Promise.all(links.map(({ status, ...link }) => this.rpc.call(DNA.again, { uuid, link, status: String(status ?? 'shared').toLowerCase() })));
     },
     file: async (data) => {
       if (!this.allows(DNA.languages) || !this.allows(DNA.file)) return undefined;
@@ -222,6 +244,7 @@ export class NodeSource implements PageSource {
       return files && String(await this.rpc.call(DNA.file, { content: JSON.stringify(data), languageAddress: files.address }));
     },
     knows: (uuid) => [PEOPLE.members, PEOPLE.online].every((name) => Boolean(MAP.methods[name]) && may(name, MAP.methods[name], this.caller, uuid).open),
+    status: (uuid) => (this.allows('perspective.status', uuid) ? this.rpc.call('perspective.status', { uuid }) : Promise.resolve(undefined)),
     members: async (uuid) => {
       // Who is online belongs to it too: the list of members holds one agent of each other executor only.
       const [list, online] = await Promise.all([this.rpc.call(PEOPLE.members, { uuid }) as Promise<string[]>, this.records.online(uuid).catch(() => [])]);
@@ -236,9 +259,9 @@ export class NodeSource implements PageSource {
       const text = (v: unknown): string => String(v ?? '');
       return {
         overlays: async () => ((await this.rpc.call(FIND.list, { uuid })) as Row[]).map((o) => ({ base: text(o.base), kind: o.kind === 'update' ? 'update' : 'create', run: o.run ? text(o.run) : undefined, values: (o.inferred ?? []) as [string, unknown][] })),
-        judge: async (base, keep) => {
+        judge: async (base, keep, path) => {
           // Somebody else was faster: then it is decided.
-          await this.rpc.call(keep ? FIND.keep : FIND.skip, { uuid, base }).catch((e: RpcError) => { if (!/no overlay on/.test(e.message)) throw e; });
+          await this.rpc.call(keep ? FIND.keep : FIND.skip, { uuid, base, ...(path ? { property: path } : {}) }).catch((e: RpcError) => { if (!/no overlay on/.test(e.message)) throw e; });
         },
         start: (config) => this.rpc.call(FIND.start, { uuid, ...config }),
         stop: (processorId) => this.rpc.call(FIND.stop, { uuid, processorId }),

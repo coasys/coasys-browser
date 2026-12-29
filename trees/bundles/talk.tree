@@ -1,0 +1,30 @@
+# A bundle of social DNA: kinds and flows that make sense together. It is only a tree: no code knows it. `ADDRESS` is what a
+# kind is known by, so that whoever takes the same bundle gets the same kind.
+BUNDLE talk
+  NAME "Talk"
+  WHAT_FOR "Write to each other here, and call each other"
+  ICON chat-circle
+  COLOUR 215
+  ORDER 1
+  SHAPE
+    NAME Message
+    ADDRESS "coasys://dna/talk/Message"
+    LABEL "message"
+    WHAT_FOR "Something said to all of us, or about one thing"
+    ICON chat-circle
+    COLOUR 215
+    IS "https://coasys.org/sdna/talk#MessageShape"
+    PROPERTY ( NAME text, TYPE string, REQUIRED, ANCHOR "https://coasys.org/sdna/talk#Message.text", WHAT_FOR "what was said" )
+    RELATION ( NAME on, WHAT_FOR "what it is about" )
+  SHAPE
+    NAME Call
+    ADDRESS "coasys://dna/talk/Call"
+    LABEL "call"
+    WHAT_FOR "When we talked, and who was there"
+    ICON phone
+    COLOUR 330
+    IS "https://coasys.org/sdna/talk#CallShape"
+    PROPERTY ( NAME started, TYPE time, ANCHOR "https://coasys.org/sdna/talk#Call.started", WHAT_FOR "when it began" )
+    PROPERTY ( NAME ended, TYPE time, ANCHOR "https://coasys.org/sdna/talk#Call.ended", WHAT_FOR "when it was over" )
+    RELATION ( NAME present, MANY, ANCHOR "https://coasys.org/sdna/talk#Call.present", WHAT_FOR "who was in it" )
+    RELATION ( NAME place, WHAT_FOR "where it was" )

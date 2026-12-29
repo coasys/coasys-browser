@@ -12,11 +12,15 @@ import { HEAD, node, part, textOf, type Tree } from './tree';
 
 /** What is needed of the levels, for one source. */
 export interface Lens {
+  /** Whose a thing is to do, for a filter. */
+  whose?(source: string, t: Tree): string | undefined;
   open(source: string, address: string, ask?: Tree): Tree | null;
   person(source: string, did: string): string;
   idOf(source: string, address: string): string;
   /** What hangs on things of this kind, of whatever kind it is. */
   hangs?(source: string, d: Description): Rel[];
+  /** Those of a group that are not of the place: suggested in a call and not kept. They stand in no list of it. */
+  off?(source: string, address: string): Set<string>;
 }
 /** So many rows are asked for at once, and so many at most when a part of the question is worked out here. */
 export const PAGE = 60;
@@ -25,9 +29,11 @@ export const WHOLE = 1000;
 export const NEWEST = 200;
 
 /** What somebody filters by. Empty parts ask for nothing. */
-export interface Sift { text: string; kind: string; by: string; state: string; fields: Record<string, string> }
+export interface Sift { text: string; kind: string; by: string; state: string; fields: Record<string, string>; /** Whose it is to do: `mine`, or `nobody`. */ who?: string }
+/** Whose a thing is, as who filters asks: nothing for a kind that nobody can take. */
+export type Whose = (t: Tree) => string | undefined;
 export const NONE: Sift = { text: '', kind: '', by: '', state: '', fields: {} };
-export const isOn = (s: Sift): boolean => Boolean(s.text.trim() || s.kind || s.by || s.state || Object.values(s.fields).some(Boolean));
+export const isOn = (s: Sift): boolean => Boolean(s.text.trim() || s.kind || s.by || s.state || s.who || Object.values(s.fields).some(Boolean));
 /** By what a section is sorted: `name`, `at`, `state`, or a field. Without one it is as the source has it. */
 export interface Sort { key: string; down: boolean }
 export interface Column { key: string; label: string; type: string; field?: Field }
@@ -105,7 +111,8 @@ export function compare(a: Tree, b: Tree, s: Sort, named?: (address: string) => 
 }
 const NOT_TEXT = ['OF', 'BY', 'AT', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'RUN', 'PLACES', 'PROOF', 'HERE', 'PICTURE', 'ALIKE'];
 /** Whether a thing fits, as far as it can be told from the thing itself. */
-export function fits(t: Tree, s: Sift): boolean {
+export function fits(t: Tree, s: Sift, whose?: Whose): boolean {
+  if (s.who && whose?.(t) !== s.who) return false;
   if (s.kind && textOf(t, 'OF') !== s.kind) return false;
   if (s.by && textOf(t, 'BY') !== s.by) return false;
   if (s.state && stateOf(t) !== s.state) return false;
@@ -130,6 +137,8 @@ export function question(s: Sift, sort: Sort | undefined, d: Description | undef
     ...(s.text.trim() ? [n('TEXT', s.text.trim())] : []),
   ];
 }
+
+const NOBODY: Set<string> = new Set();
 
 // ---- a section ----
 
@@ -206,6 +215,7 @@ export class Group implements Section {
     this.asked.clear();
     this.n = this.whole = this.limited = this.every = undefined;
   }
+  private whose = (t: Tree): string | undefined => this.lens.whose?.(this.source, t);
   /** The kind that is picked is this one, or none is. */
   private get out(): boolean {
     return Boolean(this.s.kind && this.s.kind !== (this.description?.name ?? this.address));
@@ -218,7 +228,8 @@ export class Group implements Section {
     if (this.whole) return this.whole.slice(no * PAGE, (no + 1) * PAGE);
     const had = this.pages.get(no);
     if (had) return had;
-    const here = !this.s.state && this.sort?.key !== 'state';
+    const off = this.off;
+    const here = !this.s.state && !this.s.who && this.sort?.key !== 'state' && !off.size;
     const rooted = this.rooted;
     const parts = question(this.s, this.sort, this.description, rooted ? [node('ENTRY', null, node('NAME', rooted.field), node('OBJECT', null, node('ENTRY', null, node('NAME', 'exists'), node('VALUE', false))))] : []);
     const g = this.lens.open(this.source, this.address, node('ASK', null, ...parts, node('FROM', here ? no * PAGE : 0), node('LIMIT', here ? PAGE : WHOLE)));
@@ -235,7 +246,7 @@ export class Group implements Section {
     // A part of it is worked out here, over what came.
     const up = rooted?.field;
     const ids = new Set(rows.map((r) => String(r[1])));
-    let list = rows.map(this.s.state || this.sort?.key === 'state' ? this.withState : (t: Tree) => t).filter((t) => fits(t, { ...this.s, kind: '' }) && !(up && textOf(t, up) && ids.has(textOf(t, up)!)));
+    let list = rows.map(this.s.state || this.sort?.key === 'state' ? this.withState : (t: Tree) => t).filter((t) => !off.has(String(t[1])) && fits(t, { ...this.s, kind: '' }, this.whose) && !(up && textOf(t, up) && ids.has(textOf(t, up)!)));
     if (this.sort) list = [...list].sort((a, b) => compare(a, b, this.sort!, this.named));
     const of = Number(part(g, 'PARTIAL')?.[1] ?? 0) || (total ?? 0);
     this.limited = of > rows.length ? rows.length : undefined;
@@ -252,9 +263,12 @@ export class Group implements Section {
     if (this.every !== undefined) return this.every;
     const g = this.lens.open(this.source, this.address, HEAD);
     const n = g && part(g, 'COUNT')?.[1];
-    return (this.every = n === undefined || n === null ? undefined : Number(n));
+    return (this.every = n === undefined || n === null ? undefined : Math.max(0, Number(n) - this.off.size));
   }
   private every?: number;
+  private get off(): Set<string> {
+    return this.lens.off?.(this.source, this.address) ?? NOBODY;
+  }
   within = (): number | undefined => (this.count(), this.limited);
   private at(i: number): Tree | undefined {
     return this.page(Math.floor(i / PAGE))?.[i % PAGE];
@@ -273,7 +287,7 @@ export class Group implements Section {
       const g = this.lens.open(this.source, rel.kind, node('ASK', null, node('WHERE', null, node('OBJECT', null, node('ENTRY', null, node('NAME', rel.field), node('LIST', null, ...ids.map((i) => node('VALUE', i)))))), node('LIMIT', WHOLE)));
       if (!g || part(g, 'PENDING')) { done = false; continue; }
       const by = new Map<string, Tree[]>();
-      for (const r of g[3]) if (r[0] === 'RECORD') { const up = textOf(r, rel.field); if (up && mine.has(up)) by.set(up, [...(by.get(up) ?? []), r]); }
+      for (const r of g[3]) if (r[0] === 'RECORD' && !(this.lens.off?.(this.source, rel.kind) ?? NOBODY).has(String(r[1]))) { const up = textOf(r, rel.field); if (up && mine.has(up)) by.set(up, [...(by.get(up) ?? []), r]); }
       for (const [up, list] of by) {
         const had = (this.kids.get(up) ?? []).filter((x) => !list.some((y) => y[1] === x[1]));
         this.kids.set(up, [...had, ...list].sort(this.sort ? (a, b) => compare(a, b, this.sort!, this.named) : () => 0));
@@ -354,10 +368,12 @@ export class ByTime implements Section {
     for (const g of this.groups) {
       const t = this.lens.open(this.source, g.address, node('ASK', null, ...question({ ...this.s, state: '', fields: {} }, { key: 'at', down: true }, g.description), node('FROM', 0), node('LIMIT', NEWEST)));
       if (!t || part(t, 'PENDING')) { waits ||= Boolean(t); continue; }
-      const rows = t[3].filter((r) => r[0] === 'RECORD');
+      const off = this.lens.off?.(this.source, g.address) ?? NOBODY;
+      const rows = t[3].filter((r) => r[0] === 'RECORD' && !off.has(String(r[1])));
       const left = Boolean(part(t, 'LEFT'));
-      const all = left ? rows.filter((r) => fits(r, { ...this.s, state: '', fields: {} })).sort((a, b) => compare(a, b, { key: 'at', down: true })).slice(0, NEWEST) : rows;
-      out.push(...all.map((r) => (this.s.state && g.description?.flows.length ? (this.lens.open(this.source, String(r[1])) ?? r) : r)).filter((r) => fits(r, this.s)));
+      const whose = (r: Tree): string | undefined => this.lens.whose?.(this.source, r);
+      const all = left ? rows.filter((r) => fits(r, { ...this.s, state: '', fields: {} }, whose)).sort((a, b) => compare(a, b, { key: 'at', down: true })).slice(0, NEWEST) : rows;
+      out.push(...all.map((r) => (this.s.state && g.description?.flows.length ? (this.lens.open(this.source, String(r[1])) ?? r) : r)).filter((r) => fits(r, this.s, whose)));
     }
     out.sort((a, b) => compare(a, b, this.sort!));
     if (!waits) this.list = out;
@@ -441,12 +457,13 @@ export class Board {
 
 // ---- what one can filter by ----
 
-export interface Facet { key: string; label: string; options: { value: string; label: string }[] }
+export interface Facet { key: string; label: string; /** What the choice says when nothing is chosen, if not “Any …”. */ any?: string; options: { value: string; label: string }[] }
 /** Kind, person, state, and the choices and yes-or-no fields of the kind one looks at: from the descriptions, and no code for any of them. */
-export function facetsOf(sections: Section[], s: Sift, people: { value: string; label: string }[]): Facet[] {
+export function facetsOf(sections: Section[], s: Sift, people: { value: string; label: string }[], /** Things here can be taken. */ taken = false): Facet[] {
   const out: Facet[] = [];
   const kinds = sections.filter((x): x is Section & { description: Description } => Boolean(x.description));
   if (kinds.length > 1) out.push({ key: 'kind', label: 'kind', options: kinds.map((k) => ({ value: k.description.name, label: k.label })) });
+  if (taken) out.push({ key: 'who', label: 'who takes it', any: 'Whoever has it', options: [{ value: 'mine', label: 'Mine' }, { value: 'nobody', label: 'Nobody has it' }] });
   if (people.length > 1) out.push({ key: 'by', label: 'person', options: people });
   const one = kinds.length === 1 ? kinds : kinds.filter((k) => k.description.name === s.kind);
   const states = [...new Set((one.length ? one : kinds).flatMap((k) => k.description.flows.flatMap((f) => f.states.map((x) => x.name))))];

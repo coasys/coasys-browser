@@ -2,9 +2,9 @@
  * The node of this app: its own executor, on its own folder and port, from start to stop. Only a process that was started
  * here is ever stopped. We's `executorProcess.js` says how an executor ends and how it is asked to.
  */
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -18,6 +18,11 @@ import { executorSpawnEnv } from './we/ipcSender.js';
 import { opened, room } from './care.js';
 import { meter } from './load.js';
 import { pageOpener } from './pageOpener.js';
+
+/** How long a first start may spend making the node's folder. The same order as the wait for that first start to answer. */
+export const INIT_TIMEOUT_MS = 600_000;
+/** The most one pipe of that init may hold, as `spawnSync`'s `maxBuffer` did. */
+const INIT_MAX_BUFFER = 1 << 24;
 
 const free = (port) => new Promise((ok) => {
   const s = net.createServer();
@@ -76,6 +81,8 @@ export class Node {
   /** `off` | `starting` | `running` | `stopping` | `failed`. `lines` are its last words when it ended by itself. */
   state = { phase: 'off', words: '', lines: [], first: false };
   #proc;
+  /** The `init` child, while a first start is making the folder. Separate from the running node. */
+  #initProc;
   #log;
   #tail = outputTail(40);
   #backoff = crashBackoff({ limit: 3 });
@@ -87,8 +94,8 @@ export class Node {
   #pages;
 
   /** `secret()` answers the passphrase, `tell` is called with every new state. */
-  constructor({ folder, bin, empty, keeper, version, universe, secret, tell, holochain = true, extra = {}, browse = () => {} }) {
-    Object.assign(this, { folder, bin, empty, keeper, executor: version, universe, secret, tell, holochain, extra, browse });
+  constructor({ folder, bin, empty, keeper, version, universe, secret, tell, holochain = true, extra = {}, browse = () => {}, initTimeout = INIT_TIMEOUT_MS }) {
+    Object.assign(this, { folder, bin, empty, keeper, executor: version, universe, secret, tell, holochain, extra, browse, initTimeout });
   }
   #set(phase, words = '', lines = []) {
     this.state = { ...this.state, phase, words, lines };
@@ -102,24 +109,29 @@ export class Node {
     return now;
   }
   start = () => this.#turn(() => (this.#proc || this.#over ? undefined : this.#start()));
-  stop = () => this.#turn(async () => {
-    clearTimeout(this.#timer);
-    const proc = this.#proc;
-    this.#proc = undefined;
-    await this.#letGo();
-    if (proc) {
-      this.#set('stopping');
-      await stopChild(proc);
-    }
-    this.#set('off');
-    this.#log?.close();
-    this.#log = undefined;
-  });
+  stop = () => {
+    // The turn waits for a start that is already under way. An init can take ten minutes, so kill it before that wait.
+    this.#killInit();
+    return this.#turn(async () => {
+      clearTimeout(this.#timer);
+      const proc = this.#proc;
+      this.#proc = undefined;
+      await this.#letGo();
+      if (proc) {
+        this.#set('stopping');
+        await stopChild(proc);
+      }
+      this.#set('off');
+      this.#log?.close();
+      this.#log = undefined;
+    });
+  };
   restart = () => this.stop().then(this.start);
   /** The program ends. A start that is under way is not waited for. */
   async end() {
     this.#over = true;
     clearTimeout(this.#timer);
+    this.#killInit();
     const proc = this.#proc;
     this.#proc = undefined;
     await this.#letGo();
@@ -167,7 +179,7 @@ export class Node {
     this.#log = openExecutorLog(logs);
     this.#tail = outputTail(40);
     this.state.first = !existsSync(path.join(data, 'mainnet_seed.seed'));
-    this.#set('starting', this.state.first ? 'Making a place for your node' : 'Starting your node');
+    this.#set('starting', this.state.first ? 'Making a place for your node. This can take a few minutes on a slow computer.' : 'Starting your node');
     try {
       room(this.folder.root);
       const over = opened(this.folder, this.executor);
@@ -175,7 +187,7 @@ export class Node {
       const env = { ...cleanEnv(), ...this.extra };
       if (over) this.#log?.host('info', over);
       if (this.state.first) {
-        const init = spawnSync(this.bin, ['init', '--data-path', data, '--universe', this.universe], { env, encoding: 'utf8', maxBuffer: 1 << 24 });
+        const init = await this.#init(data, env);
         for (const out of [init.stdout, init.stderr]) if (out) this.#log?.write(out), this.#tail.push(out);
         if (init.status !== 0) throw new Error(`Its folder could not be made: ${init.error?.message ?? `it ended with ${init.status ?? init.signal}`}`);
         // Its tables, with nothing in them, as this same executor makes them (`scripts/empty.mjs`): that is most of a first start.
@@ -217,6 +229,7 @@ export class Node {
       this.since = Date.now();
       this.#set('running');
     } catch (e) {
+      this.#killInit();
       const proc = this.#proc;
       this.#proc = undefined;
       await this.#letGo();
@@ -224,6 +237,62 @@ export class Node {
       this.#set('failed', e.message, this.#tail.lines());
       throw e;
     }
+  }
+
+  /** Stop an `init` that is still making the folder. It is its own process group, so its children go with it. */
+  #killInit(proc = this.#initProc) {
+    if (!proc || proc.exitCode !== null || proc.signalCode !== null) return;
+    try { process.kill(-proc.pid, 'SIGKILL'); } catch { try { proc.kill('SIGKILL'); } catch { /* already gone */ } }
+  }
+  /**
+   * Make the folder. Async, so the window keeps answering while it runs. The same arguments and environment as before,
+   * and the same cap on each pipe. Past {@link INIT_TIMEOUT_MS} the child is killed and the start ends in `failed`,
+   * with the last of what it printed.
+   */
+  #init(data, env) {
+    const proc = spawn(this.bin, ['init', '--data-path', data, '--universe', this.universe], { env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    this.#initProc = proc;
+    const bags = { stdout: [], stderr: [] };
+    const size = { stdout: 0, stderr: 0 };
+    let overflow = false;
+    const take = (name) => (chunk) => {
+      if (overflow) return;
+      const buf = Buffer.from(chunk);
+      const room = INIT_MAX_BUFFER - size[name];
+      if (room <= 0) { overflow = true; this.#killInit(proc); return; }
+      const slice = buf.length > room ? buf.subarray(0, room) : buf;
+      bags[name].push(slice);
+      size[name] += slice.length;
+      if (slice.length < buf.length) { overflow = true; this.#killInit(proc); }
+    };
+    proc.stdout?.on('data', take('stdout'));
+    proc.stderr?.on('data', take('stderr'));
+    let timedOut = false;
+    let timer;
+    let late;
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (status, error, signal) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        clearTimeout(late);
+        if (this.#initProc === proc) this.#initProc = undefined;
+        // A killed init may already have written the seed. Left there, the next start skips init and the folder stays half made.
+        if (signal || timedOut) rmSync(path.join(data, 'mainnet_seed.seed'), { force: true });
+        resolve({ status, signal, error, stdout: Buffer.concat(bags.stdout).toString('utf8'), stderr: Buffer.concat(bags.stderr).toString('utf8') });
+      };
+      proc.on('error', (error) => finish(null, error, null));
+      proc.on('close', (code, signal) => {
+        const error = timedOut ? new Error('it took too long') : overflow ? Object.assign(new Error('stdout maxBuffer length exceeded'), { code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' }) : null;
+        finish(timedOut ? null : code, error, signal);
+      });
+      timer = setTimeout(() => {
+        timedOut = true;
+        this.#killInit(proc);
+        late = setTimeout(() => finish(null, new Error('it took too long'), 'SIGKILL'), 2_000);
+      }, this.initTimeout);
+    });
   }
 
   /** Nothing when it answers, or the code it ended with before. */

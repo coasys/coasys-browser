@@ -5,7 +5,7 @@
  *
  *   PORT=… node scripts/check-map.mjs [folder for pictures]
  */
-import { counter, launch, person } from './lib.mjs';
+import { counter, launch, misread, person } from './lib.mjs';
 const { ok, end } = counter();
 const browser = await launch();
 const flow = (name, of) => `    FLOW\n      NAME "${name}"\n      FOR ${of}\n      STATE ( NAME bare )\n      STATE ( NAME sown )\n      STATE ( NAME "coming up" )\n      STATE ( NAME ripe )\n      TRANSITION ( NAME sow, FROM bare, TO sown )\n      TRANSITION ( NAME water, FROM sown, TO "coming up" )\n      TRANSITION ( NAME harvest, FROM "coming up", TO ripe, NEEDS 2 )\n`;
@@ -68,6 +68,8 @@ for (const [name, plants, width, height] of [['some', 600, 1440, 900], ['small',
   const card = await page.evaluate((id) => { const e = document.querySelector(`.map-near [data-id="${id}"]`); const r = e?.getBoundingClientRect(); return e && { text: e.innerText.replace(/\s+/g, ' '), w: Math.round(r.width), size: parseFloat(getComputedStyle(e.querySelector('b')).fontSize) }; }, plant);
   ok(`${name}: near by a point is a card that can be read (${turns} turns of the wheel)`, card && /Plant 7/.test(card.text) && card.size >= 11, [card, await p.at()]);
   await p.shot('cards');
+  const read = await misread(page);
+  ok(`${name}: no word of a name is cut in its middle, and each drawn name is nearest to its own point`, !read.cut.length && !read.strange.length, read);
   await page.evaluate(COUNT);
   await wheel('', async () => (await p.at()) === L && (await page.evaluate(() => window.browser.plane.seen(window.browser.plane.currentPath).k)) < 1.2, 120);
   const back = await page.evaluate(() => window.stopCount());
@@ -132,7 +134,7 @@ for (const [name, plants, width, height] of [['some', 600, 1440, 900], ['small',
   const two = await inside();
   ok(`${name}: and deeper: a bed in a garden is a map again`, two.at === bed && two.first === bed && two.n === two.below + 1, two);
   await p.shot('deeper');
-  const cards = await page.evaluate(() => [...document.querySelectorAll('.map-near .map-card')].map((e) => { const b = e.querySelector('b'); const r = b.getBoundingClientRect(); const o = e.getBoundingClientRect(); const cover = [...document.querySelectorAll('.rail, .map-legend, .tray .kinds, .dock')].map((x) => x.getBoundingClientRect()).filter((x) => x.width); return { cut: r.bottom > o.bottom + 1 || r.y < o.y - 1, whole: b.scrollHeight <= b.clientHeight + 1, under: cover.some((c) => o.x < c.right && o.right > c.x && o.y < c.bottom && o.bottom > c.y) }; }));
+  const cards = await page.evaluate(() => [...document.querySelectorAll('.map-near .map-card')].map((e) => { const b = e.querySelector('b'); const r = b.getBoundingClientRect(); const o = e.getBoundingClientRect(); const cover = [...document.querySelectorAll('.rail, .map-legend, .tools, .dock')].map((x) => x.getBoundingClientRect()).filter((x) => x.width); return { cut: r.bottom > o.bottom + 1 || r.y < o.y - 1, whole: b.scrollHeight <= b.clientHeight + 1, under: cover.some((c) => o.x < c.right && o.right > c.x && o.y < c.bottom && o.bottom > c.y) }; }));
   ok(`${name}: its plants are cards with their whole titles, and none lies under anything`, cards.length > 3 && cards.every((c) => !c.cut && c.whole && !c.under), cards);
   const leaf = await page.evaluate(() => { const m = window.browser.world.map(window.browser.plane.current); return m.things[m.kids[0][0]].id; });
   await page.locator(`.map-near [data-id="${leaf}"]`).dblclick();

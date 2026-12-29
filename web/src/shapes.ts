@@ -47,7 +47,7 @@ export interface PropertyShape {
   unit?: string;
 }
 /** `uri` is the shape's own address, `parents` those of the shapes it says it is one of. */
-export interface Shape { name: string; cls: string; uri?: string; hint?: string; label?: string; colour?: number; icon?: string; /** It is for connecting two things: `CONNECTS ( FROM, TO, WORDS )`, by the names of its fields. */ connects?: Tree; /** How they stand on a level, as a tree. */ arrange?: Tree; /** There is one of it, and not a list. */ one?: boolean; section?: string; parents: string[]; abstract: boolean; properties: PropertyShape[] }
+export interface Shape { name: string; cls: string; uri?: string; hint?: string; label?: string; colour?: number; icon?: string; /** Of what is suggested in a call it is shown before the others: the lowest first. */ first?: number; /** What people read, where the hints are for a model: by field, and for the kind itself under no name. */ say?: Record<string, string>; /** It is for connecting two things: `CONNECTS ( FROM, TO, WORDS )`, by the names of its fields. */ connects?: Tree; /** How they stand on a level, as a tree. */ arrange?: Tree; /** There is one of it, and not a list. */ one?: boolean; section?: string; parents: string[]; /** Those of `parents` it does not say itself: they are said for it. */ assumed?: string[]; abstract: boolean; properties: PropertyShape[] }
 /** How a record of some shapes goes from state to state. `needs`: so many people have to say so. */
 export interface Flow { name: string; of: string[]; hint?: string; states: { name: string; hint?: string }[]; steps: Step[] }
 export interface Step { name: string; from: string; to: string; needs: number; hint?: string }
@@ -106,7 +106,7 @@ export class Offers {
       }
       this.ties.set(on, ties);
     }
-    this.known = [...new Set([...shapes.values()].flatMap((s) => s.parents))];
+    this.known = [...new Set([...shapes.values()].flatMap((s) => s.parents.filter((p) => !s.assumed?.includes(p))))];
   }
   /** How a call can go through this space: `signals` between people, `relay` by the executor. */
   carries: string[] = [];
@@ -124,13 +124,20 @@ export class Offers {
     return undefined;
   }
 
+  /** The kinds that are said in a talk and name what they are about: those that say so, or, where none does, those with one text and nothing else. */
+  talks(interfaces: string[]): Tie[] {
+    const all = [...new Map([...this.ties.values()].flat().filter((t) => !t.held).map((t) => [t.name, t])).values()];
+    const said = this.known.some((i) => interfaces.includes(i));
+    return all.filter((t) => { const rest = t.shape.properties.filter((p) => isWritable(p) && p !== t.field); return said ? t.shape.parents.some((i) => interfaces.includes(i)) : rest.length === 1 && typeOf(rest[0]) === 'string' && !rest[0].in?.length && !isMany(rest[0]); });
+  }
+
+  /** The sentence of a field is for a model, and stands in the description: whoever writes is asked in other words (`KindSet.asks`). */
   private params(shape: Shape, but?: PropertyShape): Tree[] {
     return shape.properties.filter((p) => isWritable(p) && p !== but).map((p) => {
       const tree = n('PARAM', null, n('NAME', p.name!), n('TYPE', typeOf(p)), n('LABEL', words(p.name!)), n('ANCHOR', p.anchor ?? p.path));
       if (p.min_count) tree[3].push(n('REQUIRED'));
       if (p.secret) tree[3].push(n('SECRET'));
       if (isMany(p)) tree[3].push(n('MANY'));
-      if (p.interpretation_hint) tree[3].push(n('HINT', p.interpretation_hint));
       const to = isReference(p) ? this.target(p) : undefined;
       if (to) tree[3].push(n('OF', [...this.shapes].find(([, s]) => s === to)![0]));
       if (p.in?.length) tree[3].push(n('ONE_OF', null, ...p.in.map((o) => n('VALUE', o.value, ...(o.label ? [n('LABEL', o.label)] : [])))));
@@ -198,6 +205,8 @@ export const runTree = (r: Run): Tree => n('RUN', null, n('FLOW', r.flow), ...(r
 // ---- the same shapes and flows, as a description: what there can be, and what it means ----
 
 /** A shape as a kind of record: what it is for, its fields, how it moves. */
+/** The sentence of a kind, as people read it. */
+export const sayOf = (s: Shape): string | undefined => s.say?.[''] ?? s.hint;
 export function kindOf(name: string, shapes: Map<string, Shape>, flows: Flow[]): Tree[] {
   const shape = shapes.get(name)!;
   const target = (p: PropertyShape) => [...shapes].find(([, s]) => s.name === p.target_class_name || s.cls === p.class || (p.class && s.uri === p.class))?.[0];
@@ -205,7 +214,8 @@ export function kindOf(name: string, shapes: Map<string, Shape>, flows: Flow[]):
     const field = n('FIELD', null, n('NAME', p.name!), n('LABEL', words(p.name!)), n('TYPE', typeOf(p)));
     const to = isReference(p) ? target(p) : undefined;
     if (to) field[3].push(n('OF', to));
-    if (p.interpretation_hint) field[3].push(n('WHAT_FOR', p.interpretation_hint));
+    const why = shape.say?.[p.name!] ?? p.interpretation_hint;
+    if (why) field[3].push(n('WHAT_FOR', why));
     if (p.min_count) field[3].push(n('REQUIRED'));
     if (isMany(p)) field[3].push(n('MANY'));
     if (!isWritable(p)) field[3].push(n('FIXED'));
@@ -220,14 +230,14 @@ export function kindOf(name: string, shapes: Map<string, Shape>, flows: Flow[]):
   const mine = flows.filter((f) => f.of.includes(name)).map((f) => n('FLOW', null, n('NAME', f.name), ...(f.hint ? [n('WHAT_FOR', f.hint)] : []),
     ...f.states.map((s) => n('STATE', null, n('NAME', s.name), ...(s.hint ? [n('WHAT_FOR', s.hint)] : []))),
     ...f.steps.map((s) => n('STEP', null, n('NAME', s.name), n('FROM', s.from), n('TO', s.to), n('NEEDS', s.needs), ...(s.hint ? [n('WHAT_FOR', s.hint)] : [])))));
-  return [n('KIND', 'RECORD'), n('NAME', name), ...(shape.cls ? [n('ADDRESS', shape.cls)] : []), n('LABEL', labelOf(name, shapes)), ...(shape.hint ? [n('WHAT_FOR', shape.hint)] : []), ...(shape.colour === undefined ? [] : [n('COLOUR', shape.colour)]), ...(shape.icon ? [n('ICON', shape.icon)] : []), ...(shape.arrange ? [shape.arrange] : []), ...fields, ...mine];
+  return [n('KIND', 'RECORD'), n('NAME', name), ...(shape.cls ? [n('ADDRESS', shape.cls)] : []), n('LABEL', labelOf(name, shapes)), ...(sayOf(shape) ? [n('WHAT_FOR', sayOf(shape)!)] : []), ...(shape.colour === undefined ? [] : [n('COLOUR', shape.colour)]), ...(shape.first === undefined ? [] : [n('SUGGEST', shape.first)]), ...(shape.icon ? [n('ICON', shape.icon)] : []), ...(shape.arrange ? [shape.arrange] : []), ...fields, ...mine];
 }
 /** A group of records of one shape: what each of them is stands under `EACH`. */
 export const groupOf = (address: string, name: string, shapes: Map<string, Shape>, flows: Flow[]): Tree =>
-  n('DESCRIPTION', address, n('KIND', 'GROUP'), n('NAME', name), ...(shapes.get(name)!.label ? [n('LABEL', shapes.get(name)!.label!)] : []), ...(shapes.get(name)!.hint ? [n('WHAT_FOR', shapes.get(name)!.hint!)] : []), n('EACH', null, ...kindOf(name, shapes, flows)));
+  n('DESCRIPTION', address, n('KIND', 'GROUP'), n('NAME', name), ...(shapes.get(name)!.label ? [n('LABEL', shapes.get(name)!.label!)] : []), ...(sayOf(shapes.get(name)!) ? [n('WHAT_FOR', sayOf(shapes.get(name)!)!)] : []), n('EACH', null, ...kindOf(name, shapes, flows)));
 /** What can be inside a space: a group for each of its shapes. Shapes for bookkeeping are left out by `but`. */
 export const insideOf = (shapes: Map<string, Shape>, but: string[] = []): Tree[] =>
-  [...shapes].filter(([name]) => !but.includes(name)).map(([name, s]) => n('INSIDE', null, n('NAME', name), ...(s.cls ? [n('ADDRESS', s.cls)] : []), n('KIND', 'GROUP'), n('LABEL', labelOf(name, shapes)), ...(s.hint ? [n('WHAT_FOR', s.hint)] : []), ...(s.colour === undefined ? [] : [n('COLOUR', s.colour)]), ...(s.icon ? [n('ICON', s.icon)] : []), ...(s.connects ? [s.connects] : []), ...(s.one ? [n('ONE')] : []), ...(s.section ? [n('SECTION', s.section)] : []), ...s.parents.map((i) => { const f = s.properties.find((p) => p.anchor === `${i.replace(/Shape$/, '')}.source`)?.name; return n('IS', i, ...(f ? [n('FIELD', f)] : [])); })));
+  [...shapes].filter(([name]) => !but.includes(name)).map(([name, s]) => n('INSIDE', null, n('NAME', name), ...(s.cls ? [n('ADDRESS', s.cls)] : []), n('KIND', 'GROUP'), n('LABEL', labelOf(name, shapes)), ...(sayOf(s) ? [n('WHAT_FOR', sayOf(s)!)] : []), ...(s.colour === undefined ? [] : [n('COLOUR', s.colour)]), ...(s.icon ? [n('ICON', s.icon)] : []), ...(s.connects ? [s.connects] : []), ...(s.one ? [n('ONE')] : []), ...(s.section ? [n('SECTION', s.section)] : []), ...s.parents.map((i) => { const f = s.properties.find((p) => p.anchor === `${i.replace(/Shape$/, '')}.source`)?.name; return n('IS', i, ...(f ? [n('FIELD', f)] : [])); })));
 
 /** The address of the records tied to one node: by `<kind>.<field>`. */
 export const tiedTo = (name: string, id: string): string => `${INTO}${name}=${id}`;

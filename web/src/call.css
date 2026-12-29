@@ -1,46 +1,6 @@
-.lobby { width: min(480px, calc(100vw - 24px)); padding: 18px; border: 1px solid var(--line); border-radius: 22px 22px 22px 6px; background: var(--surface); color: var(--we-role-text); box-shadow: var(--shadow); }
-.lobby::backdrop { background: var(--we-role-scrim); }
-.lobby h3 { margin: 0 0 12px; font-size: 18px; }
-.lobby .self { position: relative; aspect-ratio: 16 / 10; display: grid; place-items: center; border-radius: 14px; overflow: hidden; background: var(--we-role-ground); color: var(--dim); }
-.lobby video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: 0; }
-.lobby .self[data-on] video { opacity: 1; }
-.lobby .level { height: 6px; margin: 10px 0 12px; border-radius: 3px; overflow: hidden; background: var(--we-role-surface-raised); }
-.lobby .level i { display: block; height: 100%; background: var(--we-role-accent); transform-origin: left; scale: 0 1; transition: scale 0.08s linear; }
-.lobby .rows { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 8px; }
-.lobby button, .lobby select { height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--we-role-surface-raised); color: var(--we-role-text); font: inherit; font-size: 13.5px; }
-.lobby button { font-weight: 600; cursor: pointer; }
-.lobby .rows button:not(.is) { color: var(--dim); text-decoration: line-through; }
-.lobby .go { background: var(--we-role-text); color: var(--we-role-ground); }
-.lobby .note { min-height: 18px; margin: 8px 0; font-size: 13px; color: var(--we-role-danger-text, var(--dim)); }
-.lobby .feet { display: flex; align-items: center; gap: 8px; }
-.lobby .never { margin-right: auto; font-size: 12.5px; color: var(--dim); }
-/* A row under the bar: small faces, what I send, what is written and read, and the way out. Everything else is behind one button. */
-.call[data-size='small'] { top: calc(var(--bar) + 6px); bottom: auto; translate: -50% 0; width: max-content; max-width: calc(100vw - var(--west, 0px) - var(--east, 0px) - 16px); max-height: calc(100vh - 160px); border-radius: 22px; }
-.call[data-size='small'] we-button { align-self: center; }
-.call[data-size='small'] [data-head] { order: 9; }
-.call[data-size='small'] [data-place] { display: none !important; }
-.call[data-size='small'] [data-do='more'] { display: inline-flex; }
-.call[data-size='small'] .tiles { display: flex; gap: 6px; max-width: 210px; overflow-x: auto; scrollbar-width: none; }
-.call[data-size='small'] figure { width: 46px; height: 46px; aspect-ratio: auto; border-radius: 50%; flex: none; margin: 1px 0; }
-.call[data-size='small'] figure :is(figcaption, .big) { display: none; }
-.call[data-size='small'] figure[data-muted]::after { content: ''; position: absolute; right: 5px; bottom: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--we-role-danger); border: 2px solid var(--surface); }
-.call[data-size='small'] .face { width: 100%; top: 50%; font-size: 17px; }
-.call[data-size='small'] :is([data-do='mic'], [data-do='camera'], [data-do='screen']) we-text { display: none !important; }
-.call[data-size='small']:not([data-more]) :is([data-who], [data-choose], [data-list], [data-lines], [data-switched], [data-says], [data-do='me'], [data-do='lines'], [data-do='canvas']:not([data-new]), [data-do='keepAll']) { display: none !important; }
-.call[data-size='small']:not([data-more]) [data-via] { display: none !important; }
-.call[data-size='small'][data-more] { width: 620px; }
-/* The last two lines, and no more: all of them are at the call. */
-.call[data-size='small'] [data-lines] > [data-line]:nth-last-of-type(n + 3) { display: none; }
-.call[data-size='small'] [data-line] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-@media (max-height: 800px) { .call[data-size='middle'] [data-lines] > [data-line]:nth-last-of-type(n + 3) { display: none; } }
-.call[data-size='large'] { left: 12px; right: 12px; top: calc(var(--bar) + 12px); bottom: 14px; width: auto; max-height: none; }
-.call[data-size='large'] { left: calc(var(--west, 0px) + 12px); right: calc(var(--east, 0px) + 12px); }
-.call[data-size='large'] .tiles { grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); max-height: calc(100vh - 270px); overflow: auto; }
-.call[data-size='large'] figure { aspect-ratio: 16 / 9; }
 /* The things to make stand beside the call, not behind it. */
-:root:has(.call[data-size='middle']:not([hidden])) .tray { left: calc(var(--west, 0px) + 404px); }
+:root:has(.call[data-size='middle']:not([hidden])) .tools { left: calc(var(--west, 0px) + 404px); }
 :root:has(.call[data-size='middle']:not([hidden])) :is(.rail, .horizon b, .hints) { translate: calc(var(--west, 0px) + 392px) 0; }
-@media (max-width: 1100px) { :root:has(.call[data-size='middle']:not([hidden])) .tray { left: 0; bottom: auto; top: calc(var(--bar) + 54px); } }
 .flies { position: fixed; z-index: 28; display: grid; place-items: center; padding: 8px; box-sizing: border-box; border-radius: 14px 14px 14px 5px; border: 2px dashed var(--h, var(--we-role-accent)); background: var(--surface); color: var(--we-role-text); font-weight: 600; font-size: 14px; text-align: center; overflow: hidden; pointer-events: none; box-shadow: var(--shadow); }
 .frame[data-suggested] > .disc { border-style: dashed !important; border-width: 2px !important; background: color-mix(in oklab, var(--h) 5%, var(--surface)) !important; }
 .cap .judge { display: flex; gap: 5px; }
@@ -66,12 +26,6 @@
 .frame[data-size='low'] > .cap .m > .judge { display: flex; }
 .emptycall { position: fixed; left: 50%; top: 46%; translate: -50% -50%; z-index: 19; max-width: 380px; text-align: center; color: var(--dim); font-size: 15px; line-height: 1.5; pointer-events: none; }
 .emptycall b { display: block; color: var(--we-role-text); font-size: 18px; margin-bottom: 4px; }
-.call[data-size='small'] [data-found] > :not(:first-child) { display: none !important; }
-.call figure .big { position: absolute; right: 6px; top: 6px; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 9px; background: color-mix(in oklab, var(--surface) 82%, transparent); color: var(--we-role-text); cursor: pointer; opacity: 0; }
-.call figure:is(:hover, :focus-within, [data-screen]) .big { opacity: 1; }
-.call figure:fullscreen { border-radius: 0; background: #000; }
-.call figure:fullscreen video { object-fit: contain; }
-.call[data-size='small'] :is([data-do='mic'], [data-do='camera'], [data-do='screen']) we-text { display: none !important; }
 /* Beside the window of a call there is room for one of them. */
 :root:has(.call[data-size='middle']:not([hidden])) .hello { margin-left: 196px; max-width: calc(100vw - var(--west, 0px) - var(--east, 0px) - 420px); }
 :root:has(.call[data-size='middle']:not([hidden])):has(.hello:not([hidden])) .horizon b { display: none; }

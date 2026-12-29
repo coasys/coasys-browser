@@ -1,10 +1,10 @@
 /**
- * What stands around the canvas: the outline at the left with a tree of its own, what is chosen at the right, the tray only when nothing
- * is, the call under the bar. And that nothing on the canvas moves for any of it, but the camera.
+ * What stands around the canvas: the outline at the left with a tree of its own, what is chosen at the right, the tools at the left,
+ * the call under the bar. And that nothing on the canvas moves for any of it, but the camera.
  *
  *   PORT=… node scripts/check-hud.mjs [folder for pictures]
  */
-import { counter, covered, launch, person } from './lib.mjs';
+import { counter, covered, inCall, launch, person } from './lib.mjs';
 import { written } from './written.mjs';
 const { ok, end } = counter();
 const browser = await launch();
@@ -75,13 +75,13 @@ await p.settle(500);
 ok('without the pin everything is where it was', (await stands()) === before);
 
 // ---- what is chosen ----
-ok('nothing chosen: the tray is there and no panel', (await page.locator('.tray').isVisible()) && (await page.locator('.dock').isHidden()));
+ok('nothing chosen: the tools are there and no panel', (await page.locator('.tools').isVisible()) && (await page.locator('.dock').isHidden()));
 await page.mouse.click(...(await corner('hall|t-tiles')));
 await p.settle(500);
 const text = (await page.locator('.inspector').innerText()).replace(/\s+/g, ' ');
 ok('chosen: its fields, what it belongs to, what it is connected with, who made it, what can be done', /TASK/i.test(text) && /Fetch forty tiles/.test(text) && /Tomas/.test(text) && /is needed first for this/.test(text) && /BELONGS TO/i.test(text) && /The roof before winter/.test(text) && /Made by Tomas/.test(text) && /put back/.test(text), text);
-ok('the parts in one order, and an empty one is left out', (await page.locator('.inspector h3').allInnerTexts()).map((s) => s.replace(/ ·.*/, '').toLowerCase()).join() === 'connections,belongs to,inside,history,what you can do', await page.locator('.inspector h3').allInnerTexts());
-ok('the tray goes, and nothing moves', (await page.locator('.tray').isHidden()) && (await stands()) === before);
+ok('the parts in one order, and an empty one is left out', (await page.locator('.inspector h3').allInnerTexts()).map((s) => s.replace(/ ·.*/, '').toLowerCase()).join() === 'how it stands,inside,fields,connections,belongs to,history,what you can do', await page.locator('.inspector h3').allInnerTexts());
+ok('the tools stay, and nothing moves', (await page.locator('.tools').isVisible()) && (await stands()) === before);
 await page.waitForTimeout(500);
 ok('nor is anything under the panel, and no buttons lie on the canvas', !(await covered(page)).length && !(await page.locator('.over .rim').count()), await covered(page));
 await p.shot('03-chosen');
@@ -120,9 +120,13 @@ ok('nothing of the browser lies over the call', !(await page.locator('.horizon b
 ok('the call is a strip under the bar, and covers no panel', call && call.y >= 60 && call.y < 80 && call.height <= 66, call);
 ok('small faces, what one sends and the way out are in it, and the devices are not', (await page.locator('.call :is([data-do=mic], [data-do=camera], [data-do=screen], [data-leave], [data-do=more])').evaluateAll((l) => l.filter((e) => e.getClientRects().length).length)) === 5 && !(await page.locator('.call [data-choose]').evaluateAll((l) => l.some((e) => e.getClientRects().length))));
 await page.locator('.call [data-do=more]').click();
-ok('they are behind one button', await page.locator('.call [data-who]').isVisible() && await page.locator('.call [data-choose]').first().isVisible());
+await page.locator('.call [data-do=devices]').click();
+ok('they are behind one button', await page.locator('.call [data-choose]').first().isVisible() && await page.locator('.call .ice').isVisible());
 await p.shot('04b-more');
-await page.locator('.call [data-do=more]').click();
+await page.locator('.call [data-do=done]').click();
+await inCall(page, 'said');
+ok('and so is who is there and what was said', await page.locator('.call [data-who]').isVisible());
+await inCall(page, 'said');
 ok('the call moves nothing, and covers no card', (await stands()) === free && !(await covered(page)).length, await covered(page));
 await page.mouse.click(...(await corner('hall|t-roof')));
 await p.settle(700);

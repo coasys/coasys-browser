@@ -14,10 +14,12 @@ export const AROUND = 'around:';
 /** A page nobody looks at says after this long that I am not there. A call keeps me. */
 const AWAY = 60_000;
 const POINT = 110;
+/** Before the address of a thing that somebody has in the hand, where they would point at one. */
+const CARRIED = 'carried ';
 /** So many spaces are listened to at once. */
 const SPACES = 40;
 
-interface Who { source: string; did: string; path: string[]; call?: { id: string; at: string[] }; point?: { on: string; x: number; y: number } }
+interface Who { source: string; did: string; path: string[]; /** The thing they look at. */ on?: string; /** In a call, and where is not said. */ hidden?: boolean; call?: { id: string; at: string[] }; point?: { on: string; x: number; y: number } }
 const el = (tag: string, cls = '', text = ''): HTMLElement => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 /** The level somebody is at. The way there may be another one: what a small group holds can stand on the level above it. */
 const end = (path: string[]): string => path.at(-1) ?? '';
@@ -30,7 +32,12 @@ export class Others {
   private shown = new Map<string, HTMLElement>();
   private pointed = 0;
   private pointing = false;
-  private following?: { source: string; did: string; path: string; name: string };
+  private following?: { source: string; did: string; path: string; on?: string; name: string };
+  /** What I look at here, when the map is at rest; and to look at something. */
+  looks: () => string | undefined = () => undefined;
+  lookAt: (source: string, address?: string) => void = () => {};
+  /** Who is shown another way, and is no face here. */
+  skips: (did: string) => boolean = () => false;
   private going = false;
   private hiding?: ReturnType<typeof setTimeout>;
   private away = false;
@@ -43,7 +50,7 @@ export class Others {
     document.addEventListener('pointermove', this.move, { passive: true });
     document.documentElement.addEventListener('pointerleave', () => this.unpoint());
     // My own first move ends following, and nothing else has to be done for it.
-    for (const e of ['pointerdown', 'wheel', 'keydown'] as const) document.addEventListener(e, (x) => { if (this.following && x.isTrusted && !this.row.contains(x.target as Node)) this.unfollow(); }, { capture: true, passive: true });
+    for (const e of ['pointerdown', 'wheel', 'keydown'] as const) document.addEventListener(e, (x) => { if (this.following && x.isTrusted && !this.row.contains(x.target as Node) && !(x.target as Element).closest?.('.call, .call-people')) this.unfollow(); }, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => {
       clearTimeout(this.hiding);
       if (document.hidden) this.hiding = setTimeout(() => { if (!this.call) (this.away = true), this.be(); }, AWAY);
@@ -80,9 +87,9 @@ export class Others {
   private be(): void {
     const here = this.wayOf(this.plane.currentPath);
     const say = new Map<string, Record<string, unknown>>();
-    if (here && this.seen && !this.away) say.set(here.source, { path: here.path });
+    if (here && this.seen && !this.away) say.set(here.source, { path: here.path, ...(this.looking(here.path) ? { on: this.last!.on } : {}) });
     // Whoever is in a call is known to be there by all who are in it.
-    if (this.call) say.set(this.call.source, { path: (say.get(this.call.source)?.path as string[]) ?? this.call.path, call: this.call.id, at: JSON.stringify(this.call.path), ...(this.call.note ? { note: this.call.note } : {}), ...(this.call.how ? { how: this.call.how } : {}), ...(this.call.turn ? { turn: this.call.turn } : {}) });
+    if (this.call) say.set(this.call.source, { ...(say.get(this.call.source) ?? { path: this.call.path, ...(this.seen ? {} : { hidden: true }) }), call: this.call.id, at: JSON.stringify(this.call.path), ...(this.call.note ? { note: this.call.note } : {}), ...(this.call.how ? { how: this.call.how } : {}), ...(this.call.turn ? { turn: this.call.turn } : {}) });
     const now = JSON.stringify([...say]);
     // A space that was not ready to be told is told as soon as it is.
     const ready = [...say.keys()].filter((s) => part(open(s, AROUND) ?? ['', null, false, []], 'CAN')).join();
@@ -90,6 +97,16 @@ export class Others {
     for (const s of this.heard.keys()) if (!say.has(s) && this.told.includes(s)) tell(s, AROUND, 'leave', {});
     for (const [s, values] of say) tell(s, AROUND, 'be', values);
     this.told = now + ready;
+  }
+
+  private last?: { at: string; on: string; since: number };
+  /** What I look at is said when it has been so for a moment: not everything the map goes over. */
+  private looking(path: string[]): boolean {
+    const on = this.looks();
+    const at = path.join('/');
+    if (!on || on === end(path)) { this.last = undefined; return false; }
+    if (this.last?.on !== on || this.last.at !== at) this.last = { at, on, since: Date.now() };
+    return Date.now() - this.last.since > 250;
   }
 
   // ---- who there is ----
@@ -103,11 +120,13 @@ export class Others {
       if (w[0] !== 'WHO' || w[1] === me) continue;
       const [call, point] = [part(w, 'CALL'), part(w, 'POINT')];
       const at = ((): string[] => { try { const v = JSON.parse(call ? (textOf(call, 'AT') ?? '[]') : '[]') as unknown; return Array.isArray(v) ? v.map(String) : []; } catch { return []; } })();
-      const one: Who = { source, did: String(w[1]), path: (part(w, 'PATH')?.[3] ?? []).map((v) => String(v[1])), ...(call ? { call: { id: String(call[1]), at } } : {}), ...(point ? { point: { on: String(point[1]), x: Number(part(point, 'X')?.[1]), y: Number(part(point, 'Y')?.[1]) } } : {}) };
+      const one: Who = { source, did: String(w[1]), path: (part(w, 'PATH')?.[3] ?? []).map((v) => String(v[1])), ...(part(w, 'ON') ? { on: String(part(w, 'ON')![1]) } : {}), ...(part(w, 'HIDDEN') ? { hidden: true } : {}), ...(call ? { call: { id: String(call[1]), at } } : {}), ...(point ? { point: { on: String(point[1]), x: Number(part(point, 'X')?.[1]), y: Number(part(point, 'Y')?.[1]) } } : {}) };
       if (!all.get(one.did)?.call) all.set(one.did, one);
     }
     return { who: [...all.values()].sort((a, b) => (a.did < b.did ? -1 : 1)), missing: (tree && textOf(tree, 'MISSING')) ?? '' };
   }
+  /** Where somebody is in a space, as far as it is said. */
+  of = (source: string, did: string): { path: string[]; on?: string; hidden?: boolean } | undefined => this.everybody(source).who.find((w) => w.did === did);
   private person(w: { source: string; did: string }): { name: string; picture?: string } {
     const t: Tree | null = open(w.source, w.did);
     return { name: (t && textOf(t, 'NAME')) || plainly(w.did), picture: (t && textOf(t, 'PICTURE')) || undefined };
@@ -116,11 +135,13 @@ export class Others {
 
   // ---- drawing ----
 
+  /** Somebody came, went, or looks elsewhere. */
+  moved: () => void = () => {};
   private due = false;
   private changed(): void {
     if (this.due) return;
     this.due = true;
-    requestAnimationFrame(() => { this.due = false; this.look(); });
+    requestAnimationFrame(() => { this.due = false; this.look(); this.moved(); });
   }
   private look(): void {
     this.be();
@@ -158,8 +179,9 @@ export class Others {
     const calls = new Map<string, { box: DOMRect; names: string[] }>();
     for (const source of this.heard.keys()) {
       for (const w of this.everybody(source).who) {
+        if (w.hidden) continue;
         const into = through(source, w.path);
-        if (into !== undefined) at.set(`${source}|${into}`, [...(at.get(`${source}|${into}`) ?? []), w]);
+        if (into !== undefined && !this.skips(w.did)) at.set(`${source}|${into}`, [...(at.get(`${source}|${into}`) ?? []), w]);
         const sits = w.call && through(source, w.call.at);
         const box = sits === undefined ? undefined : boxOf(source, sits);
         if (box) { const key = `${source}|${sits}`; const c = calls.get(key) ?? calls.set(key, { box, names: [] }).get(key)!; c.names.push(this.person(w).name); }
@@ -213,22 +235,35 @@ export class Others {
     const { who, missing } = here ? this.everybody(here.source) : { who: [], missing: '' };
     const shared = Boolean(here && missing !== 'Only you are in this space.');
     const places = who.map((w) => (w.path.length ? w.path.slice(-2).map((a) => this.nameOf(w.source, a)).join(' › ') : 'the space itself'));
-    const now = JSON.stringify([shared, here?.source, missing, this.seen, this.following?.did, who.map((w, i) => [w.did, this.person(w), places[i], Boolean(w.call), here && end(w.path) === end(here.path)])]);
+    // In a call of this space: how many of those who are in it are here, and who of them is not in the call.
+    const call = here && this.call?.source === here.source ? this.call.id : undefined;
+    const members = call ? new Set((open(here!.source, '')?.[3] ?? []).filter((m) => m[0] === 'MEMBER').map((m) => String(m[1]))) : undefined;
+    const of = members ? Math.max(members.size, who.length + 1) : 0;
+    const without = (w: Who): boolean => Boolean(call) && w.call?.id !== call;
+    const now = JSON.stringify([call, of, who.map(without), shared, here?.source, missing, this.seen, this.following?.did, who.map((w, i) => [w.did, this.person(w), places[i], Boolean(w.call), here && end(w.path) === end(here.path)])]);
     if (now === this.drawnRow) return;
     this.drawnRow = now;
     this.row.hidden = !shared;
     if (!shared) return;
     const kids: HTMLElement[] = [];
     if (missing) kids.push(el('span', 'none', missing));
-    who.slice(0, 8).forEach((w, i) => {
+    else if (call) {
+      const tally = el('span', 'tally', `${who.length + 1} of ${of} here`);
+      const out = who.filter(without).map((w) => this.person(w).name);
+      tally.title = `${of} are in this space, ${who.length + 1} of them are here now, and ${who.length + 1 - out.length} of those are in the call.${out.length ? ` Not in it: ${out.join(', ')}.` : ''}`;
+      kids.push(tally);
+    }
+    // Who is here and not in the call comes first: those are the ones one looks for.
+    [...who].sort((a, b) => Number(without(b)) - Number(without(a))).slice(0, 8).forEach((w) => {
       const p = this.person(w);
       const b = el('button', end(w.path) === end(here!.path) ? 'here' : '') as HTMLButtonElement;
       const name = this.following?.did === w.did ? `Following ${p.name}` : p.name;
       b.type = 'button';
       b.dataset.who = w.did;
       b.setAttribute('aria-pressed', String(this.following?.did === w.did));
-      b.append(this.face(w), el('span', '', name));
-      b.title = `${p.name} is ${w.call ? 'in a call, and ' : ''}in ${places[i]}.\n${this.following?.did === w.did ? 'Press to stop following. So does your own first move.' : 'Press to go there and follow.'}\n${w.did}`;
+      b.append(this.face(w), el('span', '', name), ...(without(w) ? [el('em', '', 'not in the call')] : []));
+      if (without(w)) b.dataset.without = 'yes';
+      b.title = `${p.name} is ${without(w) ? 'not in the call, and ' : w.call ? 'in a call, and ' : ''}in ${places[who.indexOf(w)]}.\n${this.following?.did === w.did ? 'Press to stop following. So does your own first move.' : 'Press to go there and follow.'}\n${w.did}`;
       if (w.call) b.dataset.call = 'yes';
       b.onclick = () => (this.following?.did === w.did ? this.unfollow() : this.startFollowing(w));
       kids.push(b);
@@ -241,10 +276,20 @@ export class Others {
       eye.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${this.seen ? '' : '<path d="M4 4l16 16"/>'}</svg>`);
       eye.title = this.seen ? 'The people of this space see where you are, and where you point. Nobody else does, and it is not kept. Press to not be seen.' : 'Nobody sees where you are. In a call the others still know that you are in it. Press to be seen.';
       eye.setAttribute('aria-label', eye.title);
-      eye.onclick = () => { this.seen = !this.seen; localStorage.setItem('unseen', this.seen ? 'no' : 'yes'); if (!this.seen) this.unpoint(); this.be(); this.look(); };
+      eye.onclick = () => this.see(!this.seen);
       kids.push(eye);
     }
     this.row.replaceChildren(...kids);
+  }
+
+  /** Whether the others see where I am. */
+  see(on: boolean): void {
+    this.seen = on;
+    localStorage.setItem('unseen', on ? 'no' : 'yes');
+    if (!on) this.unpoint();
+    this.be();
+    this.look();
+    this.moved();
   }
 
   // ---- pointing ----
@@ -256,7 +301,7 @@ export class Others {
     if (!this.everybody(here.source).who.some((w) => end(w.path) === end(here.path))) return;
     this.pointed = performance.now();
     // Over a panel I point at nothing the others see.
-    if ((e.target as Element).closest?.('.bar, .dock, .call, .tray, .rail, .saybar, .whohere, .hello, .edit, dialog')) return this.unpoint();
+    if ((e.target as Element).closest?.('.bar, .dock, .call, .tools, .zoomer, .writer, .kinds-all, .aim, .rail, .saybar, .whohere, .hello, .edit, dialog')) return this.unpoint();
     const base = `${this.plane.currentPath.join('/')}/`;
     let best: { on: string; box: DOMRect; d: number } | undefined;
     for (const f of document.querySelectorAll<HTMLElement>('.frame')) {
@@ -278,8 +323,47 @@ export class Others {
     if (here) tell(here.source, AROUND, 'point', {});
   }
 
+  // ---- in the hand ----
+
+  private had = 0;
+  /** What I have in the hand on the map of this level, and where: the others see it go. It goes the way a pointer does, and is kept by nobody. */
+  carries(address: string, how: string, at?: { x: number; y: number }): void {
+    const here = this.wayOf(this.plane.currentPath);
+    if (!here || !this.seen) return;
+    if (at && (performance.now() - this.had < POINT || !this.everybody(here.source).who.some((w) => end(w.path) === end(here.path)))) return;
+    this.had = this.pointed = at ? performance.now() : 0;
+    this.pointing = false;
+    tell(here.source, AROUND, 'point', at ? { on: `${CARRIED}${how} ${address}`, ...at } : {});
+  }
+  /** What the others on this level have in the hand now. */
+  carried(how: string, as: (id: string, x: number, y: number) => { id: string; x: number; y: number }): Map<string, { x: number; y: number }> {
+    const here = this.wayOf(this.plane.currentPath);
+    const out = new Map<string, { x: number; y: number }>();
+    if (here) for (const w of this.everybody(here.source).who) {
+      if (!w.point?.on.startsWith(`${CARRIED}${how} `) || end(w.path) !== end(here.path) || Math.abs(w.point.x) > 2 || Math.abs(w.point.y) > 2) continue;
+      const it = as(`${here.source}|${coded(w.point.on.slice(CARRIED.length + how.length + 1))}`, w.point.x, w.point.y);
+      out.set(it.id, { x: it.x, y: it.y });
+    }
+    return out;
+  }
+
   // ---- following ----
 
+  get follows(): string | undefined { return this.following?.did; }
+  /** To where somebody is, once. */
+  async goTo(source: string, did: string): Promise<boolean> {
+    const w = this.everybody(source).who.find((x) => x.did === did);
+    if (!w || w.hidden) return false;
+    this.unfollow();
+    await this.goes(w);
+    return true;
+  }
+  /** Along with somebody until I move myself; asked again, not any more. */
+  along(source: string, did: string): void {
+    if (this.following?.did === did) return this.unfollow();
+    const w = this.everybody(source).who.find((x) => x.did === did);
+    if (w && !w.hidden) this.startFollowing(w);
+  }
   private startFollowing(w: Who): void {
     this.following = { source: w.source, did: w.did, path: '?', name: this.person(w).name };
     this.follow();
@@ -297,13 +381,17 @@ export class Others {
     const w = this.everybody(f.source).who.find((x) => x.did === f.did);
     if (!w) return this.unfollow(`${f.name} is not here any more. You do not follow anybody now.`);
     const path = JSON.stringify(w.path);
-    if (path === f.path) return;
-    f.path = path;
-    const ids = this.plane.currentPath;
-    const at = ids.findIndex((id) => split(id).source === f.source && split(id).address === '');
-    const to = [...(at < 0 ? this.world.wayTo(`${f.source}|`) : ids.slice(0, at + 1)), ...w.path.map((a) => `${f.source}|${coded(a)}`)];
-    if (to.join('/') === ids.join('/')) return;
+    if (path === f.path && w.on === f.on) return;
+    [f.path, f.on] = [path, w.on];
     this.going = true;
-    void Promise.resolve(this.plane.go(to)).catch(() => {}).finally(() => (this.going = false));
+    void this.goes(w).finally(() => (this.going = false));
+  }
+  /** The place somebody is at, and on its map the thing they look at. */
+  private async goes(w: Who): Promise<void> {
+    const ids = this.plane.currentPath;
+    const at = ids.findIndex((id) => split(id).source === w.source && split(id).address === '');
+    const to = [...(at < 0 ? this.world.wayTo(`${w.source}|`) : ids.slice(0, at + 1)), ...w.path.map((a) => `${w.source}|${coded(a)}`)];
+    if (to.join('/') !== ids.join('/')) await Promise.resolve(this.plane.go(to)).catch(() => {});
+    this.lookAt(w.source, w.on);
   }
 }

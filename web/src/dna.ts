@@ -15,14 +15,21 @@
  * A kind is changed by the action `shape` of the space, which takes a `SHAPE` as the spec writes it. A kind that is there
  * already gets the fields it does not have. No field is changed or taken away: there may be things that have it.
  *
- * Both are `GUARD`ed: no view can ask for them (`guard.rs`), only the browser's own hands, and the person is asked each time.
+ * How things of a kind move is changed by the action `flow`, which takes a `FLOW` in the same way: states and steps are
+ * added, and none is taken away, for a thing may be in it.
+ *
+ * Several kinds that make sense together come with the action `bring`, which takes a `BUNDLE` (`trees/bundles`). A kind of it has an
+ * `ADDRESS`, and that is what it is known by: whoever takes the same bundle, twice or at the same moment as somebody else,
+ * gets the same kinds. What is there already stays as it is.
+ *
+ * All are `GUARD`ed: no view can ask for them (`guard.rs`), only the browser's own hands, and the person is asked each time.
  */
-import type { PropertyShape, Shape } from './shapes';
+import type { Flow, PropertyShape, Shape } from './shapes';
 import { node as n, part, textOf, type Tree } from './tree';
 
 export const VIEWS = 'views:';
 /** A view is a page of text and not a program: more than this is refused, here and when it is read. */
-export const MOST = { text: 100_000, views: 60, name: 80, whatFor: 300, fields: 40 };
+export const MOST = { text: 100_000, views: 60, name: 80, whatFor: 300, /** The sentence of a kind, which a model reads. */ hint: 2000, fields: 40, states: 20 };
 
 export interface Version { id: string; key: string; name: string; whatFor: string; version: number; /** Not there yet: undefined. */ body?: string; gone: boolean; /** A proposal: nothing shows it before somebody takes it. */ draft?: boolean; madeWith: string; by: string; at: string }
 export interface Kept { now: Version; /** Latest first. */ before: Version[] }
@@ -35,6 +42,15 @@ export const viewsCan = (): Tree => ['CAN', VIEWS, true, [
 ]];
 /** The action of a space that adds a kind, or fields to one. */
 export const shapeCan = (): Tree => n('ACTION', null, n('NAME', 'shape'), n('KIND', 'rules'), n('GUARD', 'rules'), n('LABEL', 'New kind of thing'), n('TAKES', 'SHAPE'), n('HINT', 'Adds a kind of thing, or fields to one that is here'), n('PARAMS'));
+
+/** The other two: how things of a kind move, and several kinds together. */
+export const flowCan = (): Tree => n('ACTION', null, n('NAME', 'flow'), n('KIND', 'rules'), n('GUARD', 'rules'), n('LABEL', 'How things move'), n('TAKES', 'FLOW'), n('HINT', 'Adds a flow for a kind, or states and steps to one that is here'), n('PARAMS'));
+export const bringCan = (): Tree => n('ACTION', null, n('NAME', 'bring'), n('KIND', 'rules'), n('GUARD', 'rules'), n('LABEL', 'Bring in a set of kinds'), n('TAKES', 'BUNDLE'), n('HINT', 'Adds the kinds and flows of a bundle that are not here yet'), n('PARAMS'));
+/** Why nothing of this can be done here, for who looks at the page and finds no button. */
+export const shutFor = (what: string): Tree => n('REASON', null, n('WHAT', what));
+/** Said of a kind that a field can not be added to. */
+export const WE_KEEPS = 'is one of WE’s own kinds. WE puts it back as it was whenever somebody opens this place there, and a new field would be gone. Make a kind of your own beside it';
+export const NOT_YOURS = 'Who keeps the rules of this place did not let you change what can be here';
 
 export const versionTree = (v: Version): Tree => n('RECORD', v.id, n('OF', 'view'), n('KEY', v.key), n('NAME', v.name), ...(v.whatFor ? [n('WHAT_FOR', v.whatFor)] : []), n('VERSION', v.version), ...(v.gone ? [n('GONE')] : []), ...(v.draft ? [n('DRAFT')] : []),
   ...(v.madeWith ? [n('MADE_WITH', v.madeWith)] : []), v.body === undefined ? n('PENDING') : n('BODY', v.body), n('BY', v.by), n('AT', v.at));
@@ -76,7 +92,9 @@ const TYPE: Record<string, string> = { string: 'text', number: 'number', boolean
 export const typeName = (type: string): string => TYPE[type] ?? type;
 
 /** Whether an action takes a tree of its own, and the tree: `EMIT ( OP act ( ARG at, ARG shape, ARG ( SHAPE … ) ) )`. */
-export const shapeIn = (act: Tree): Tree | undefined => act[3][0]?.[3][2]?.[3].find((t) => t[0] === 'SHAPE');
+export const shapeIn = (act: Tree): Tree | undefined => treeIn(act, 'SHAPE');
+const TAKEN = ['SHAPE', 'FLOW', 'BUNDLE'];
+export const treeIn = (act: Tree, ...what: string[]): Tree | undefined => act[3][0]?.[3][2]?.[3].find((t) => (what.length ? what : TAKEN).includes(t[0]));
 
 export interface NewField { name: string; type: string; many: boolean; required: boolean; whatFor: string; of: string; options: string[] }
 export interface ShapeChange {
@@ -133,7 +151,10 @@ export function shapeChange(t: Tree, shapes: Map<string, Shape>, reserved: strin
   const label = (textOf(t, 'LABEL') ?? had?.label ?? '').slice(0, 60);
   const icon = textOf(t, 'ICON') ?? had?.icon ?? '';
   if (icon && !/^[a-z0-9-]{1,40}$/.test(icon)) return 'ICON is the name of an icon, like plant or book-open';
-  const whatFor = (textOf(t, 'WHAT_FOR') ?? had?.hint ?? '').slice(0, 300);
+  // Who changes something else leaves the words for the model as they are: what they read may be other ones.
+  const read = had?.say?.[''] ?? had?.hint ?? '';
+  const said = textOf(t, 'WHAT_FOR')?.slice(0, MOST.hint) ?? read;
+  const whatFor = said === read ? had?.hint ?? '' : said;
   if (!had && !add.length) return 'A new kind needs at least one PROPERTY';
   if (had && !add.length && label === (had.label ?? '') && icon === (had.icon ?? '') && whatFor === (had.hint ?? '') && (colour === undefined || colour === had.colour)) return `${name} is like that already: there is nothing to add`;
   return { name, label, icon, colour: (colour as number | undefined) ?? had?.colour, whatFor, add, had };
@@ -148,3 +169,119 @@ export function grown(c: ShapeChange, cls: string, path: (field: string) => stri
   }));
   return { name: c.name, cls, parents: [], abstract: false, ...c.had, label: c.label || undefined, icon: c.icon || undefined, colour: c.colour, hint: c.whatFor || undefined, properties: [...(c.had?.properties ?? []), ...fields] };
 }
+
+// ---- how things of a kind move ----
+
+export interface NewState { name: string; whatFor: string; needs: number }
+export interface NewStep { name: string; from: string; to: string }
+export interface FlowChange { name: string; of: string; whatFor: string; states: NewState[]; steps: NewStep[]; /** The one that is there already. */ had?: Flow }
+/** What a state or a step can be called: it is a part of an address too. */
+const CALLED = /^[\p{L}\p{N}][\p{L}\p{N} '’-]{0,39}$/u;
+
+/** What a `FLOW` asks for, against what is there. A text is the reason why it can not be. */
+export function flowChange(t: Tree, flows: Flow[], shapes: Map<string, Shape>): FlowChange | string {
+  const name = textOf(t, 'NAME') ?? '';
+  const had = flows.find((f) => f.name === name);
+  if (!had && !/^[A-Z][A-Za-z0-9]{0,39}$/.test(name)) return `A flow needs a NAME: one word that begins with a big letter, like Doing. This one is “${name}”`;
+  const of = textOf(t, 'FOR') ?? had?.of[0] ?? '';
+  if (!shapes.has(of)) return `There is no kind ${of} here for the flow to be about`;
+  if (had && !had.of.includes(of)) return `“${name}” is already how ${had.of.join(', ')} moves. Take another name`;
+  if (!had && flows.some((f) => f.of.includes(of))) return `${shapes.get(of)!.label ?? of} moves by “${flows.find((f) => f.of.includes(of))!.name}” already. Add states and steps to that one`;
+  const known = new Set(had?.states.map((s) => s.name) ?? []);
+  const states: NewState[] = [];
+  const needs = new Map<string, number>();
+  for (const s of t[3].filter((c) => c[0] === 'TRANSITION')) { const k = Number(part(s, 'NEEDS')?.[1] ?? 1); if (!Number.isInteger(k) || k < 1 || k > 50) return 'NEEDS is how many people have to say so, from 1 to 50'; const to = textOf(s, 'TO') ?? ''; needs.set(to, Math.max(needs.get(to) ?? 1, k)); }
+  for (const s of t[3].filter((c) => c[0] === 'STATE')) {
+    const state = (textOf(s, 'NAME') ?? '').trim();
+    if (!CALLED.test(state)) return `“${state}” can not be the name of a state: letters, numbers and spaces, 40 at most`;
+    if (known.has(state) || states.some((x) => x.name === state)) continue;
+    states.push({ name: state, whatFor: (textOf(s, 'WHAT_FOR') ?? '').slice(0, MOST.whatFor), needs: needs.get(state) ?? 1 });
+  }
+  const steps: NewStep[] = [];
+  for (const s of t[3].filter((c) => c[0] === 'TRANSITION')) {
+    const [step, from, to] = ['NAME', 'FROM', 'TO'].map((w) => (textOf(s, w) ?? '').trim());
+    if (!CALLED.test(step)) return `“${step}” can not be the name of a step: letters, numbers and spaces, 40 at most`;
+    for (const end of [from, to]) if (!known.has(end) && !states.some((x) => x.name === end)) return `The step “${step}” needs the state “${end}”, which is not there`;
+    if (from === to) return `The step “${step}” leads from “${from}” to where it is already`;
+    if (had?.steps.some((x) => x.name === step && x.from === from && x.to === to) || steps.some((x) => x.name === step && x.from === from && x.to === to)) continue;
+    if ([...(had?.steps ?? []), ...steps].some((x) => x.name === step && x.from === from)) return `From “${from}” there is a step “${step}” already. Take another name`;
+    const now = known.has(to) ? (had!.steps.find((x) => x.to === to)?.needs ?? 1) : undefined;
+    if (now !== undefined && (needs.get(to) ?? 1) !== now) return `${now === 1 ? 'One person is' : `${now} people are`} enough to get to “${to}”, and that can not be changed: a vote may be going on`;
+    steps.push({ name: step, from, to });
+  }
+  if (known.size + states.length > MOST.states) return `A flow can have ${MOST.states} states`;
+  if (!had && states.length < 2) return 'A flow needs two states at least: where a thing begins, and where it gets to';
+  const lost = states.find((s, i) => (had || i > 0) && !steps.some((x) => x.to === s.name));
+  if (lost) return `Nothing leads to “${lost.name}”. Add a step to it`;
+  if (!states.length && !steps.length) return `${name} is like that already: there is nothing to add`;
+  return { name, of, whatFor: (textOf(t, 'WHAT_FOR') ?? had?.hint ?? '').slice(0, MOST.hint), states, steps, had };
+}
+/**
+ * The number of each new state among those that are there. It stands after the state one comes from, so that the way reads in the
+ * order one goes it. None comes before the first: that is where a thing begins, and it stays so.
+ */
+export function numbered(c: FlowChange, there: { name: string; value: number }[]): Map<string, number> {
+  const all = there.filter((s) => Number.isFinite(s.value));
+  const out = new Map<string, number>();
+  for (const s of c.states) {
+    const from = all.find((x) => c.steps.some((t) => t.to === s.name && t.from === x.name))?.value ?? Math.max(-1, ...all.map((x) => x.value));
+    const next = Math.min(...all.map((x) => x.value).filter((v) => v > from));
+    const value = Number.isFinite(next) ? (from + next) / 2 : from + 1;
+    out.set(s.name, value);
+    all.push({ name: s.name, value });
+  }
+  return out;
+}
+/** The flow with what is new in it. */
+export function flowing(c: FlowChange): Flow {
+  const needs = (to: string) => c.states.find((s) => s.name === to)?.needs ?? c.had?.steps.find((s) => s.to === to)?.needs ?? 1;
+  const had = c.had?.states.map((s, i) => ({ ...s, value: i })) ?? [];
+  const at = numbered(c, had);
+  const states = [...had, ...c.states.map((s) => ({ name: s.name, hint: s.whatFor || undefined, value: at.get(s.name)! }))].sort((a, b) => a.value - b.value).map(({ value: _, ...s }) => s);
+  return { name: c.name, of: c.had?.of ?? [c.of], hint: c.whatFor || undefined, states, steps: [...(c.had?.steps ?? []), ...c.steps.map((s) => ({ ...s, needs: needs(s.to) }))] };
+}
+
+// ---- several kinds together ----
+
+/** What is in a place, as far as a bundle has to know: its kinds, its flows, and the interfaces something here has already. */
+export interface Have { kinds: { name: string; cls: string }[]; flows: string[]; means: string[] }
+export interface Bringing {
+  /** The bundle with only what is new. Nothing when all of it is here. */
+  tree?: Tree;
+  add: Tree[]; flows: Tree[];
+  /** The kinds of it that are here. */
+  here: Tree[];
+  /** What is here under this name, or for this, and is another one: it stays, and the bundle's own is left out. */
+  other: { kind: Tree; why: string }[];
+}
+export const ofBundle = (b: Tree, what: 'SHAPE' | 'FLOW'): Tree[] => b[3].filter((c) => c[0] === what);
+const called = (t: Tree): string => textOf(t, 'LABEL') ?? textOf(t, 'NAME') ?? '';
+/** What of a bundle comes into a place. */
+export function bringing(b: Tree, have: Have): Bringing {
+  const out: Bringing = { add: [], flows: [], here: [], other: [] };
+  for (const kind of ofBundle(b, 'SHAPE')) {
+    const [name, cls] = [textOf(kind, 'NAME') ?? '', textOf(kind, 'ADDRESS') ?? ''];
+    const is = kind[3].filter((c) => c[0] === 'IS').map((c) => String(c[1]));
+    if (have.kinds.some((k) => k.cls === cls)) out.here.push(kind);
+    else if (have.kinds.some((k) => k.name === name)) out.other.push({ kind, why: `There is another kind called ${name} here: it stays as it is` });
+    else if (is.some((i) => have.means.includes(i))) out.other.push({ kind, why: `Something here is a ${called(kind)} already` });
+    else out.add.push(kind);
+  }
+  const mine = new Set([...out.add, ...out.here].map((k) => textOf(k, 'NAME')));
+  for (const flow of ofBundle(b, 'FLOW')) if (!have.flows.includes(textOf(flow, 'NAME') ?? '') && flow[3].filter((c) => c[0] === 'FOR').every((f) => mine.has(String(f[1])))) out.flows.push(flow);
+  if (out.add.length || out.flows.length) out.tree = [b[0], b[1], false, [...b[3].filter((c) => !['SHAPE', 'FLOW'].includes(c[0])), ...out.add, ...out.flows]];
+  return out;
+}
+/** Why a tree is no bundle: a kind without an address of its own would be another one for each who takes it. */
+export function notABundle(b: Tree | undefined): string {
+  if (b?.[0] !== 'BUNDLE') return 'A set of kinds is a BUNDLE';
+  const kinds = ofBundle(b, 'SHAPE');
+  if (kinds.length > 12) return 'A bundle can bring 12 kinds';
+  for (const k of kinds) {
+    const [name, at] = [textOf(k, 'NAME') ?? '', textOf(k, 'ADDRESS') ?? ''];
+    if (!/^[A-Z][A-Za-z0-9]{0,39}$/.test(name) || !/^[a-z][a-z0-9+.-]*:\/\/[^\s<>"{}|\\^`]+$/.test(at) || !at.endsWith(`/${name}`)) return `The kind “${name}” of this bundle has no ADDRESS that ends with its name`;
+  }
+  return '';
+}
+/** The interfaces that something in a place has: of its kinds, and of what can be added. */
+export const meansOf = (can: Tree | undefined): string[] => [...new Set((can?.[3] ?? []).flatMap((a) => (a[0] === 'KNOWS' ? [String(a[1])] : a[3].filter((c) => c[0] === 'IS').map((c) => String(c[1])))))];

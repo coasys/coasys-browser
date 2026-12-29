@@ -7,18 +7,24 @@
  * The two shapes come into a space with the first thing that needs them.
  */
 import { grown, MOST, type ShapeChange, type Version } from '../dna';
+import { TITLES } from '../names';
 import type { Shape } from '../shapes';
+import type { Put, Spot } from '../spots';
 import type { Reader, Row } from './reader';
 
 const NS = 'coasys://browser/';
 export const VIEW = `${NS}View`;
 export const MARK = `${NS}Mark`;
+/** Where somebody put a thing on the map. */
+export const SPOT = `${NS}Spot`;
 /** How the predicates of their fields begin. */
 export const VIEW_FIELD = `${NS}view_`;
 export const MARK_FIELD = `${NS}mark_`;
+export const SPOT_FIELD = `${NS}spot_`;
 /** We's note at the node of a shape (`packages/backend-system/ad4m/src/shapeCodec.ts`). */
 export const NOTE = 'https://we.example/ns/records#annotations';
 const XSD = 'http://www.w3.org/2001/XMLSchema#';
+const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
 
 export interface Json { node_shape_uri?: string; target_class: string; interpretation_hint?: string; properties: object[]; constructor_actions?: object[]; destructor_actions?: object[]; [more: string]: unknown }
 const plain = (path: string, name: string, type: string, hint: string, need = false) => ({ path, name, datatype: XSD + type, interpretation_hint: hint, max_count: 1, ...(need ? { min_count: 1 } : {}), writable: true, setter: [{ action: 'setSingleTarget', source: 'this', predicate: path, target: 'value' }] });
@@ -32,6 +38,37 @@ export const VIEW_SHAPE = own(VIEW, 'How things of one kind are drawn in the Coa
   v('key', 'string', 'The same for all versions of one view'), v('version', 'decimal', 'Its number among them, from 1'), v('draft', 'boolean', 'True for a proposal'), v('gone', 'boolean', 'True when the view was taken away with this version'), v('madeWith', 'string', 'The model that wrote it, when one did'),
 ]);
 export const MARK_SHAPE = own(MARK, 'Says that a record was made by a model for the person who signed it. The browser writes it; nobody has to.', [plain(`${MARK_FIELD}record`, 'record', 'string', 'The address of the record', true), plain(`${MARK_FIELD}with`, 'with', 'string', 'The model', true)]);
+
+/** The thing is a link and no text: so a thing that is deleted takes its spot along. Both numbers are one text: of two who move a thing at once one is whole. */
+export const SPOT_SHAPE = own(SPOT, 'Where somebody put a thing on the map of this space by hand. The browser writes it; nobody has to.', [
+  { path: `${SPOT_FIELD}thing`, name: 'thing', node_kind: 'IRI', relation_kind: 'hasOne', max_count: 1, adder: [{ action: 'addLink', source: 'this', predicate: `${SPOT_FIELD}thing`, target: 'value' }], remover: [{ action: 'removeLink', source: 'this', predicate: `${SPOT_FIELD}thing`, target: 'value' }] },
+  plain(`${SPOT_FIELD}in`, 'in', 'string', 'On which map: round or tree'), plain(`${SPOT_FIELD}inside`, 'inside', 'string', 'Inside which thing, when it is not the map of the space'), plain(`${SPOT_FIELD}at`, 'at', 'string', 'How far from the middle, to the right and down, as parts of its width and height'),
+]);
+const place = (x: number, y: number): string => `${Math.round(x * 1e5) / 1e5} ${Math.round(y * 1e5) / 1e5}`;
+interface SpotRow extends Spot { row: string }
+export async function spotsOf(reader: Reader, uuid: string): Promise<SpotRow[]> {
+  const out: SpotRow[] = [];
+  for (let offset = 0; offset < 10_000; offset += 1000) {
+    const { rows } = await reader.query(uuid, SPOT, { limit: 1000, ...(offset ? { offset } : {}), order: [['timestamp', 'ASC']] });
+    for (const r of rows) {
+      const [x, y] = String(r.at ?? '').split(' ').map(Number);
+      // Its thing is gone.
+      if (r.thing && Number.isFinite(x) && Number.isFinite(y)) out.push({ row: r.id, id: String(r.thing), how: String(r.in ?? ''), inside: String(r.inside ?? ''), x: x!, y: y!, by: !r.updatedAt || r.updatedAt === r.createdAt ? String(r.author ?? '') : '', at: String(r.updatedAt ?? r.createdAt ?? '') });
+    }
+    if (rows.length < 1000) break;
+  }
+  return out;
+}
+/** What is written so that these stand there, or nowhere. Two people may have put one thing somewhere at the same moment: one spot stays. */
+export function spotOps(had: SpotRow[], put: Put, id: () => string): object[] {
+  return put.to.flatMap((to): object[] => {
+    const mine = had.filter((s) => s.id === to.id && s.how === put.how && s.inside === put.inside).sort((a, b) => (a.at < b.at ? 1 : -1));
+    const gone = (list: SpotRow[]) => list.map((s) => ({ op: 'delete', class: SPOT, id: s.row }));
+    if (to.x === undefined) return gone(mine);
+    const at = place(to.x, to.y!);
+    return mine.length ? [{ op: 'update', class: SPOT, id: mine[0]!.row, set: { at } }, ...gone(mine.slice(1))] : [{ op: 'create', class: SPOT, id: id(), values: { thing: to.id, in: put.how, ...(put.inside ? { inside: put.inside } : {}), at } }];
+  });
+}
 
 const yes = (x: unknown): boolean => x === true || x === 'true';
 /** A row as a version. Its file is read apart: `file` says where it is. */
@@ -59,8 +96,19 @@ export function textOfFile(data: unknown): string {
 }
 export const fileOf = (name: string, text: string): object => ({ name: `${name.replace(/[^\w-]+/g, '-').slice(0, 40) || 'view'}.tree`, file_type: 'text/plain', data_base64: btoa(Array.from(new TextEncoder().encode(text), (b) => String.fromCharCode(b)).join('')) });
 
-/** Where the fields of a space's own kinds live. A kind that is there keeps its class, and so do its fields. */
+/** With this at a shape We leaves the sentences of it as the space has them (`HINTS_CUSTOMIZED_PREDICATE` in its `sdnaEntities.ts`). */
+export const TUNED = 'we://interpretation_customized';
+
+/** Where the fields of a space's own kinds live. A kind that is there keeps its class, and so do its fields. `space`: what everybody in it knows it by. */
 const classOf = (c: ShapeChange, space: string): string => c.had?.cls ?? `coasys://kind/${space}/${c.name}`;
+/**
+ * The field that is the name of a thing: the one the page calls it by (`TITLES`), else its first text. AD4M marks it
+ * `identity`. A call that is interpreted is shown the things that are there by that field, and does not make a second one
+ * of the same name. Nothing else reads it: by hand two of one name stay two.
+ */
+export function nameField(texts: string[]): string | undefined {
+  return TITLES.filter((t) => t !== 'status').find((t) => texts.includes(t)) ?? texts[0];
+}
 /** The shape for the executor: what it had, untouched, and the new fields after it. */
 export function shapeJson(c: ShapeChange, space: string, had?: Json): Json {
   const cls = classOf(c, space);
@@ -72,15 +120,17 @@ export function shapeJson(c: ShapeChange, space: string, had?: Json): Json {
     const datatype = XSD + ({ number: 'decimal', boolean: 'boolean', time: 'dateTime' }[f.type] ?? 'string');
     return { ...base, datatype, writable: true, ...(f.options.length ? { in: f.options.map((value) => ({ value })) } : {}), ...(f.many ? { collection: true, adder: link('addLink', path(f.name)), remover: link('removeLink', path(f.name)) } : { setter: link('setSingleTarget', path(f.name)) }) };
   });
-  if (had) return { ...had, ...(c.whatFor ? { interpretation_hint: c.whatFor } : {}), properties: [...had.properties, ...fields] };
-  const flag = { source: 'this', predicate: `${cls}.type`, target: cls };
-  return { target_class: cls, ...(c.whatFor ? { interpretation_hint: c.whatFor } : {}), properties: [{ path: `${cls}.type`, name: 'type', has_value: cls, min_count: 1, max_count: 1 }, ...fields], constructor_actions: [{ action: 'addLink', ...flag }], destructor_actions: [{ action: 'removeLink', ...flag }] };
+  if (had) return { ...had, interpretation_hint: c.whatFor || undefined, properties: [...had.properties, ...fields] };
+  const flag = { source: 'this', predicate: RDF_TYPE, target: cls };
+  const named = nameField(c.add.filter((f) => f.type === 'string' && !f.many && !f.options.length).map((f) => f.name));
+  for (const f of fields) if (f.name === named) Object.assign(f, { identity: true });
+  return { target_class: cls, ...(c.whatFor ? { interpretation_hint: c.whatFor } : {}), properties: [{ path: RDF_TYPE, name: 'type', has_value: cls, min_count: 1, max_count: 1 }, ...fields], constructor_actions: [{ action: 'addLink', ...flag }], destructor_actions: [{ action: 'removeLink', ...flag }] };
 }
 /** The kind as the page reads it before the space has told it back. */
 export const shapeNow = (c: ShapeChange, space: string): Shape => grown(c, classOf(c, space), (f) => `${classOf(c, space)}.${f}`);
 
 /** The note at a shape: ours beside whatever We says there. */
-export interface Note { icon?: string; label?: string; colour?: number }
+export interface Note { icon?: string; label?: string; colour?: number; /** Of what a model finds, a kind with a low number is shown before the others. With 0 it is not looked for, till somebody switches it on. */ first?: number; /** What people read where the shape has other words for a model: by field, and for the kind itself under no name. */ say?: Record<string, string> }
 export function noteOf(target: string): Record<string, unknown> {
   try {
     const it = JSON.parse(decodeURIComponent(target.replace(/^literal:(\/\/)?json:/, ''))) as unknown;
@@ -93,6 +143,7 @@ export function noteOf(target: string): Record<string, unknown> {
 }
 export const noteTarget = (note: object): string => `literal:json:${encodeURIComponent(JSON.stringify(note))}`;
 export function readNote(target: string): Note {
-  const { icon, label, colour } = noteOf(target);
-  return { ...(typeof icon === 'string' && /^[a-z0-9-]{1,40}$/.test(icon) ? { icon } : {}), ...(typeof label === 'string' && label ? { label: label.slice(0, 60) } : {}), ...(typeof colour === 'number' && colour >= 0 && colour <= 360 ? { colour } : {}) };
+  const { icon, label, colour, first, say } = noteOf(target);
+  const words = say && typeof say === 'object' ? Object.fromEntries(Object.entries(say).filter((e): e is [string, string] => typeof e[1] === 'string').map(([k, t]) => [k, t.slice(0, 2000)])) : undefined;
+  return { ...(typeof icon === 'string' && /^[a-z0-9-]{1,40}$/.test(icon) ? { icon } : {}), ...(typeof label === 'string' && label ? { label: label.slice(0, 60) } : {}), ...(typeof colour === 'number' && colour >= 0 && colour <= 360 ? { colour } : {}), ...(typeof first === 'number' ? { first } : {}), ...(words ? { say: words } : {}) };
 }

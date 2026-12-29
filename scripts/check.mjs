@@ -1,4 +1,5 @@
 /** Uses the page as a person would, and checks what it shows. The page has to be served: `scripts/serve.sh`. */
+import { port } from './lib.mjs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(new URL('../web/package.json', import.meta.url))('playwright');
 const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist'] });
@@ -24,7 +25,7 @@ const into = async (id) => { const [x, y] = await middle(id); await page.mouse.d
 const raw = async () => { await page.evaluate(() => window.browser.open('about')); await page.locator('.about [data-raw]').click(); await page.evaluate(() => window.browser.open('')); };
 const bar = (label) => page.locator('.bar').getByText(label, { exact: true }).first();
 
-await page.goto(`http://127.0.0.1:${process.env.PORT ?? 4177}/`);
+await page.goto(`http://127.0.0.1:${port()}/`);
 await settle(800);
 ok('starts at level 0, where only what is mine is, and a place with nine examples', (await page.evaluate(() => [window.browser.world.links('home').map((l) => l.child).join(), window.browser.world.links('examples|').length].join())) === 'examples|,9');
 await into('examples|');
@@ -121,7 +122,7 @@ ok('changes that can not be read: all is read again, and it is said once', JSON.
 ok('no view here comes to a limit of the engine', !(await page.evaluate(() => window.limits.length)), await page.evaluate(() => window.limits.join()));
 
 // ---- a view that means harm ----
-await page.goto(`http://127.0.0.1:${process.env.PORT ?? 4177}/`);
+await page.goto(`http://127.0.0.1:${port()}/`);
 await settle(800);
 await page.evaluate(() => {
   const prop = (name, value) => `PROP ( NAME ${name}, VALUE ${JSON.stringify(value)} )`;

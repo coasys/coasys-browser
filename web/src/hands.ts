@@ -57,6 +57,8 @@ async function small(file: File, most = 512): Promise<string> {
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? '') === JSON.stringify(b ?? '');
 /** Smaller circles are gone into first: there is no room to write in them. */
 const ROOM = 130;
+/** So long one reads that it is copied, then the box is gone. */
+const COPIED = 900;
 
 export class Hands {
   private open?: { ask: Ask; box: HTMLElement; step: number; values: Record<string, unknown>; fill: () => void; over?: () => void };
@@ -267,6 +269,13 @@ export class Hands {
         note.textContent = !list ? 'loading' : more > 0 ? `${more} more: write to find them` : list.length ? '' : text ? 'none has these words' : 'there is none yet';
       };
       find.oninput = at.fill;
+      // Enter takes the one that the words leave.
+      find.onkeydown = (e) => {
+        if (e.key !== 'Enter' || e.isComposing) return;
+        e.preventDefault();
+        const left = [...row.querySelectorAll('button')].filter((b) => b.textContent !== '–');
+        if (find.value.trim() && left.length === 1) left[0]!.click();
+      };
       at.fill();
       box.replaceChildren(head, find, row, ...(p.many ? [done] : []), note);
       find.focus({ preventScroll: true });
@@ -315,7 +324,7 @@ export class Hands {
     const row = el('div', 'picks');
     const [go, shut] = [el('button', 'go', 'Copy'), el('button', '', 'Close')];
     go.type = shut.type = 'button';
-    go.onclick = () => void navigator.clipboard.writeText(ask.copy!).then(() => (note.textContent = 'Copied'), () => (field.select(), (note.textContent = 'This page may not copy: it is selected, press Ctrl+C')));
+    go.onclick = () => void navigator.clipboard.writeText(ask.copy!).then(() => { note.textContent = 'Copied'; setTimeout(() => this.open?.box === box && box.contains(note) && this.leave(), COPIED); }, () => (field.select(), (note.textContent = 'This page may not copy: it is selected, press Ctrl+C')));
     shut.onclick = () => this.leave();
     row.append(go, shut);
     box.replaceChildren(el('span', 'what', ask.title), field, note, row);

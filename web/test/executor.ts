@@ -1,5 +1,7 @@
 /** An executor for the tests: rows in memory, behind the two things a space is given. It counts what it is asked. */
-import { readNote } from '../src/ad4m/kinds';
+import { Literal, SHACLFlow } from '@coasys/ad4m';
+
+import { NOTE, readNote } from '../src/ad4m/kinds';
 import { Ad4mSpace } from '../src/ad4m/space';
 import type { Profile } from '../src/ad4m/people';
 import type { LinkSeen, Reader, Row } from '../src/ad4m/reader';
@@ -69,6 +71,7 @@ export class Executor {
         return undefined;
       },
       picture: async () => undefined,
+      links: async (_, q) => this.stated.filter((l) => (!q.source || l.source === q.source) && (!q.predicate || l.predicate === q.predicate)).map((l) => ({ ...l, target: l.target.startsWith('literal:') ? String(Literal.fromUrl(l.target).get()) : l.target })),
       spaces: () => {},
       shapes: async () => (await this.shapesWait, this.shapes.map((x) => ({ ...x, ...readNote(this.notes.get(x.uri ?? '') ?? '') }))),
       query: async (_, cls, query) => {
@@ -82,7 +85,8 @@ export class Executor {
       },
       spaceName: async () => (this.nameAsks++, this.named),
       spaceLook: async () => this.looks,
-      flows: async () => this.flows,
+      kinds: async () => ({ all: 0, unchecked: 0 }),
+      flows: async () => [...this.flows, ...this.said()],
       flowStates: async () => ({}),
       file: async (at) => { const f = this.files.get(at); if (f === undefined) throw new Error('no such file'); return f; },
       proof: async (_, id) => (this.rows.has(id) ? 'valid' : 'unknown'),
@@ -108,8 +112,10 @@ export class Executor {
       shapes: () => !how.blind,
       shapesNow: async () => new Map(this.shapes.map((s) => [s.cls, { target_class: s.cls, node_shape_uri: `${s.cls}Shape`, properties: s.properties }])),
       register: async (_, list) => { for (const j of list as { target_class: string; interpretation_hint?: string; properties: Shape['properties'] }[]) { const name = j.target_class.replace(/^.*[/:]/, ''); this.shapes = [...this.shapes.filter((s) => s.cls !== j.target_class), { name, cls: j.target_class, uri: `${j.target_class}Shape`, hint: j.interpretation_hint, parents: [], abstract: false, properties: j.properties }]; } this.shape(); },
+      state: async (_, links) => { this.stated.push(...(links as LinkSeen[])); for (const l of links as LinkSeen[]) { if (l.predicate === NOTE) this.notes.set(l.source, l.target); this.link(l); } },
       note: async (_, at, __, change) => { this.notes.set(at, change(this.notes.get(at))); this.shape(); },
       file: async (data) => { if (!this.takesFiles) return undefined; const at = `file://${this.files.size}`; this.files.set(at, atob((data as { data_base64: string }).data_base64)); return at; },
+      finder: () => ({ overlays: async () => [], judge: async () => {}, lacks: async () => '', stop: async () => {} }) as never,
       write: async (_, ops) => {
         this.writes.push(...(ops as Record<string, unknown>[]));
         const no = this.fails;
@@ -126,6 +132,12 @@ export class Executor {
     this.space = new Ad4mSpace(reader, { uuid: 'u', name: how.name ?? 'Test', sharedUrl: how.shared ? 'neighbourhood://test' : undefined }, () => this.told++, writer, () => this.renamed++);
   }
 
+  /** Statements that were added as they are, and the flows they make. */
+  stated: LinkSeen[] = [];
+  private said = (): Awaited<ReturnType<Reader['flows']>> => [...new Set(this.stated.filter((l) => l.predicate === 'ad4m://flow_uri').map((l) => l.target))].map((uri) => {
+    const f = SHACLFlow.fromLinks(this.stated as never, uri);
+    return { uri, name: f.name, of: f.inputTypes, hint: f.interpretationHint, states: f.states.map((s) => ({ name: s.name })), steps: f.transitions.map((t) => ({ name: t.actionName, from: t.fromState, to: t.toState, needs: f.states.find((s) => s.name === t.toState)?.consensusRule?.n ?? 1 })) };
+  });
   private fits(r: Row, where: Record<string, unknown>): boolean {
     return Object.entries(where).every(([k, c]) => {
       if (k === 'OR') return (c as object[]).some((w) => this.fits(r, w as never));

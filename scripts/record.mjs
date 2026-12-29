@@ -1,4 +1,5 @@
 /** A recording of zooming in and out: node scripts/record.mjs <out.webm> */
+import { port } from './lib.mjs';
 import { createRequire } from 'node:module';
 import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 const { chromium } = createRequire(new URL('../web/package.json', import.meta.url))('playwright');
@@ -6,7 +7,7 @@ const dir = mkdtempSync('/tmp/cb-video-');
 const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist'] });
 const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, recordVideo: { dir, size: { width: 1600, height: 900 } } });
 const page = await context.newPage();
-await page.goto(`http://127.0.0.1:${process.env.PORT ?? 4177}/`);
+await page.goto(`http://127.0.0.1:${port()}/`);
 const settle = async (ms = 700) => { await page.waitForFunction(() => window.browser?.plane.settled(), null, { timeout: 60000 }); await page.waitForTimeout(ms); };
 const into = async (id, ms) => {
   const [x, y] = await page.evaluate((i) => { const f = [...document.querySelectorAll('.frame')].find((e) => e.dataset.path.endsWith(`/${i}`)); const b = f.querySelector('.disc').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }, id);

@@ -20,7 +20,7 @@ const at = { mira: sourceOf(world.mira, team.uuid), yuki: sourceOf(world.yuki, t
 const outside = new Ad4mClient(world.mira.url, world.mira.admin);
 const offered = (p, what, ms = 20000) => p.until((w) => document.querySelector('.bar [data-call]')?.textContent.trim().startsWith(w), what, ms);
 const says = (p) => p.page.evaluate(() => ({ state: document.querySelector('.call [data-found]')?.dataset.found, text: document.querySelector('.call [data-found]')?.innerText.replace(/\s+/g, ' ') }));
-const cards = (p) => p.page.evaluate(() => { const { plane, world } = window.browser; return world.links(plane.current).map((l) => ({ id: l.child, ...world.label(l.child) })).map(({ id, name, word, suggested, talk, body, state }) => ({ id, name, word, suggested, talk, body, state })); });
+const cards = (p) => p.page.evaluate(() => { const { plane, world } = window.browser; const m = world.map(plane.current); return (m ? m.things.map((t) => t.id) : world.links(plane.current).map((l) => l.child)).map((id) => ({ id, ...world.label(id) })).map(({ id, name, word, suggested, talk, body, state }) => ({ id, name, word, suggested, talk, body, state })); });
 // One thing that was there before, and is spoken of; and one that nobody mentions.
 const space = (await outside.perspective.all()).find((p) => p.uuid === team.uuid);
 await space.mutate([{ op: 'create', class: 'we://TaskBlock', id: 'work://old', values: { title: 'Paint the garden gate' } }, { op: 'create', class: 'we://TaskBlock', id: 'work://other', values: { title: 'Sharpen all chisels' } }]);
@@ -33,10 +33,12 @@ await offered(yuki, 'Join');
 await yuki.page.locator('.bar [data-call]').click();
 await yuki.until(() => document.querySelectorAll('.call figure').length === 2);
 await mira.page.locator('.call [data-do=find]').click();
+// Reading takes nobody anywhere: to the canvas of the call by its key.
+await mira.page.locator('.call [data-do=canvas]').click();
 ok('switched on, and one is on the canvas of the call', await poll(async () => (await mira.at()).includes(encodeURIComponent('/').slice(0, 3)) && (await says(mira)).state !== 'off', 10000), [await mira.at(), await says(mira)]);
 ok('it begins empty, and says so', await mira.until(() => { const e = document.querySelector('.emptycall'); return !e.hidden && /Nothing here yet/.test(e.innerText); }), await cards(mira));
 await mira.shot('70-empty-canvas');
-ok('the transcript is on with it, and the other one sees both', await yuki.until(() => /Transcript on/.test(document.querySelector('.call').innerText) && /Interpreting/.test(document.querySelector('.call').innerText), null, 10000), await says(yuki));
+ok('the transcript is on with it, and the other one sees both', await yuki.until(() => /Transcript on/.test(document.querySelector('.call').innerText) && /Interpret is on/.test(document.querySelector('.call').innerText), null, 10000), await says(yuki));
 await yuki.page.locator('.call [data-do=canvas]').click();
 await yuki.settle();
 ok('it says how much is not read yet', await mira.until(() => /\d+ lines? (not read yet|to go)/.test(document.querySelector('.call [data-says]')?.innerText ?? ''), null, 60000), await says(mira));
@@ -51,7 +53,8 @@ ok('suggestions come onto the canvas', some, [await cards(mira), await says(mira
 await mira.page.waitForTimeout(1500);
 ok('what was there before and is spoken of comes too; what nobody mentions only when a change of it is suggested', await poll(async () => { const all = await cards(mira); return all.some((c) => c.name === 'Paint the garden gate') && all.every((c) => c.name !== 'Sharpen all chisels' || /^Change:/.test(c.body)); }, 10000), await cards(mira));
 await mira.shot('72-suggestions');
-ok('and nothing is left to read', await poll(async () => /Nothing is left/.test((await says(mira)).text), 10000), await says(mira));
+// One line alone is read after two minutes, and then the model takes its time.
+ok('and nothing is left to read', await poll(async () => /Nothing is left/.test((await says(mira)).text), 220000), await says(mira));
 ok('none behind the call', await mira.page.evaluate(() => { const c = document.querySelector('.call').getBoundingClientRect(); return [...document.querySelectorAll('.frame[data-suggested] > .disc')].filter((d) => d.parentElement.dataset.path.startsWith(`${window.browser.plane.currentPath.join('/')}/`)).every((d) => d.getBoundingClientRect().x >= c.right); }));
 ok('at the other node the same ones', await poll(async () => JSON.stringify((await cards(yuki)).map((c) => c.name).sort()) === JSON.stringify((await cards(mira)).map((c) => c.name).sort()), 15000), await cards(yuki));
 await yuki.shot('72-suggestions');
@@ -103,13 +106,13 @@ ok('switched off, for the other one too', await yuki.until(() => document.queryS
 ok('no mistakes on the pages', !mira.errors.length && !yuki.errors.length, [mira.errors, yuki.errors]);
 for (const p of [mira, yuki]) { await p.page.locator('.call [data-leave]').click(); }
 await mira.page.waitForTimeout(1500);
-// They start again: what was kept is where everybody sees it, and the call is one quiet circle.
+// They start again: what was kept is where everybody sees it, and the call is in the chat.
 for (const [p, n] of [[mira, 'mira'], [yuki, 'yuki']]) {
   await p.page.reload();
   await p.until(() => window.browser?.world.node.endsWith('/node|'), null, 20000);
   await p.settle(700);
   await p.go(`${at[n]}|`);
-  ok(`after the call and a new start ${n} has the kept one on the place, and the call as “Calls”`, await poll(async () => { const all = await cards(p); return all.some((c) => c.id === first.id.replace(at.mira, at[n]) && !c.suggested) && all.every((c) => !open.some((o) => o.split('|')[1] === c.id.split('|')[1])) && all.some((c) => /^Calls · 1$/.test(c.name)) && !all.some((c) => c.word === 'Call'); }, 40000), await cards(p));
+  ok(`after the call and a new start ${n} has the kept one on the place, and no call among the things`, await poll(async () => { const all = await cards(p); return all.some((c) => c.id === first.id.replace(at.mira, at[n]) && !c.suggested) && all.every((c) => !open.some((o) => o.split('|')[1] === c.id.split('|')[1])) && !all.some((c) => /^Calls? ·|^Call, /.test(c.name) || c.word === 'Call'); }, 40000), await cards(p));
   await p.shot('76-after');
 }
 for (const p of [mira, yuki]) await p.page.context().browser().close();

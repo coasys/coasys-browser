@@ -75,3 +75,19 @@ test('what is not in this form is not listened to', async () => {
   assert.equal(a.list().length, 0);
   a.stop();
 });
+test('what somebody looks at goes along, and is another thing without being another place; hidden is said and nothing else', async () => {
+  const s = space();
+  const [a, b] = [s.one('did:a', 'x'), s.one('did:b', 'y')];
+  await a.a.be({ path: ['t'] });
+  await b.a.be({ path: ['t'], on: 'work://1' });
+  await b.a.point({ on: 'work://1', x: 0.5, y: 0.5 });
+  const told = a.told();
+  await b.a.be({ path: ['t'], on: 'work://2' });
+  assert.equal(a.a.list()[0]!.on, 'work://2');
+  assert.ok(a.told() > told, 'whoever draws it is told');
+  assert.ok(a.a.list()[0]!.point, 'the pointer is of the same place still');
+  await b.a.be({ path: [], hidden: true, call: { id: 'c1', at: '' } });
+  const now = a.a.list()[0]!;
+  assert.deepEqual([now.hidden, now.on, now.call?.id], [true, undefined, 'c1']);
+  a.a.stop(); b.a.stop();
+});

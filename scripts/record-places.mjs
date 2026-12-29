@@ -27,7 +27,7 @@ await press(page.locator(`${near('hall|t-roof')} > .kids`), 1100);
 await press(page.locator(`${near('hall|t-roof')} > .kids`), 1100);
 await press(page.locator(`${near('hall|t-tiles')} > .turn`), 1500);
 await press(page.locator(`${near('hall|t-tiles')} > .turn`), 700);
-const chip = await page.locator('.tray button').first().boundingBox();
+const chip = await page.locator('.tools [data-kind]').first().boundingBox();
 await page.mouse.move(chip.x + 30, chip.y + 14, { steps: 10 }); await page.mouse.down(); await page.mouse.move(1010, 560, { steps: 25 }); await page.mouse.up();
 await page.waitForTimeout(400); await page.keyboard.type('Sweep the attic', { delay: 45 }); await page.keyboard.press('Enter'); await me.settle(1200);
 await into('hall|t-tiles', 1100);

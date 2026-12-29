@@ -3,6 +3,7 @@
  * Needs the throwaway world of `scripts/ad4m-world.mjs` (AD4M_WORLD) and the served page. A second
  * client, with the world's own credential, plays the other person.
  */
+import { port } from './lib.mjs';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(new URL('../web/package.json', import.meta.url));
@@ -57,7 +58,7 @@ const go = async (...ids) => { await page.evaluate((p) => { const { plane, world
 
 const sources = async () => new Set([...(await river.get({})), ...(await tools.get({}))].map((l) => `${l.data.source} ${l.data.predicate} ${l.data.target}`));
 const links0 = await sources();
-await page.goto(`http://127.0.0.1:${process.env.PORT ?? 4177}/#ad4m=${world.url}&token=${world.token}`);
+await page.goto(`http://127.0.0.1:${port()}/#ad4m=${world.url}&token=${world.token}`);
 await until(() => window.browser?.world.links('home').length > 1);
 await settle(600);
 
@@ -222,7 +223,7 @@ await page.getByText('Disconnect', { exact: true }).click();
 ok('disconnecting leaves the test data', await until(() => window.browser.world.links('home').length === 1 && window.browser.plane.current === 'home'));
 
 // ---- an address and a token in the address bar (the way in with Connect has its own check, check-door.mjs) ----
-const fragment = async (url, token) => { await page.goto('about:blank'); await page.goto(`http://127.0.0.1:${process.env.PORT ?? 4177}/#ad4m=${url}&token=${token}`); };
+const fragment = async (url, token) => { await page.goto('about:blank'); await page.goto(`http://127.0.0.1:${port()}/#ad4m=${url}&token=${token}`); };
 const told = () => page.locator('.ad4m output').textContent();
 await fragment('http://192.168.1.5:12000', world.token);
 ok('no token over an open line', await until(() => /https/.test(document.querySelector('.ad4m output')?.textContent)), await told());

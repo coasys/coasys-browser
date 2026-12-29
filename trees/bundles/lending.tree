@@ -1,0 +1,37 @@
+BUNDLE lending
+  NAME "Things to lend"
+  WHAT_FOR "What each of us can lend, and who has it now"
+  ICON wrench
+  COLOUR 25
+  ORDER 8
+  SHAPE
+    NAME Item
+    ADDRESS "coasys://dna/lending/Item"
+    LABEL "thing to lend"
+    WHAT_FOR "Something somebody has and would lend to others"
+    ICON wrench
+    COLOUR 25
+    PROPERTY ( NAME name, TYPE string, REQUIRED, WHAT_FOR "what it is", ASKS "What is it?" )
+    PROPERTY ( NAME owner, LABEL "Whose it is", TYPE string, WHAT_FOR "whose it is" )
+    PROPERTY ( NAME description, TYPE string, WHAT_FOR "what one has to know about it" )
+  SHAPE
+    NAME Loan
+    ADDRESS "coasys://dna/lending/Loan"
+    UNNAMED
+    LABEL "loan"
+    WHAT_FOR "Who borrowed a thing, and until when"
+    ICON hand-arrow-down
+    COLOUR 55
+    PROPERTY ( NAME borrower, LABEL "Who has it", TYPE string, REQUIRED, WHAT_FOR "who has it", ASKS "Who has it?" )
+    PROPERTY ( NAME until, LABEL "Until when", TYPE time, WHAT_FOR "when it comes back" )
+    RELATION ( NAME item, LABEL "What was lent", SHAPE Item, WHAT_FOR "the thing" )
+  FLOW
+    NAME Lending
+    ADDRESS "coasys://dna/lending/"
+    FOR Loan
+    WHAT_FOR "How a thing goes out and comes back"
+    STATE ( NAME asked, WHAT_FOR "somebody would like it" )
+    STATE ( NAME lent, WHAT_FOR "it is with them" )
+    STATE ( NAME returned, WHAT_FOR "it is back" )
+    TRANSITION ( NAME lend, FROM asked, TO lent )
+    TRANSITION ( NAME return, FROM lent, TO returned )

@@ -47,6 +47,8 @@ export interface Label {
   faces?: { did?: string; name: string; hue: number; picture?: string }[];
   /** Something goes on in it now. */
   glow?: boolean;
+  /** Something new was said there. */
+  news?: boolean;
   /** So many things belong to it (when that is known), whether they stand beside it on this level, and how many of them had no room there. */
   kids?: { n?: number; beside: boolean; more: number };
   /** What it is drawn as. */
@@ -689,6 +691,7 @@ export class Plane {
     set('look', label.look);
     set('form', (f.form = label.form ?? 'disc'));
     set('fresh', label.fresh ? 'yes' : undefined);
+    set('news', label.news ? 'yes' : undefined);
     set('waits', label.waits ? 'yes' : undefined);
     set('suggested', label.suggested ? 'yes' : undefined);
     set('pinned', label.pinned ? 'yes' : undefined);
@@ -1785,6 +1788,7 @@ export class Plane {
     e.stopPropagation();
     // On empty ground, or on what is in the middle, one stays. Out is Esc, the wheel and the way at the top.
     if (first.id) void this.enter(first.id);
+    else this.onGround?.(e);
   };
 
   private onPress = (e: MouseEvent): void => {
@@ -1802,6 +1806,8 @@ export class Plane {
     return undefined;
   }
 
+  /** A double press on the ground of a map, where no thing is. */
+  onGround?: (e: MouseEvent) => void;
   private onDouble = (e: MouseEvent): void => {
     if (this.moving || this.inHands(e)) return;
     const map = this.world.extent?.(this.current);
@@ -1885,6 +1891,13 @@ export class Plane {
   }
   /** What is in the hand now, and how far: its lines go with it. */
   private shift?: { own: Set<string>; x: number; y: number };
+  /** Whoever draws a map says whether a press is for a thing on it: then the hand has that, and not the map. */
+  grab?: (e: PointerEvent) => boolean;
+  /** Something was taken with the hand: the press that ends it is none on a thing. */
+  dragged(): void { this.panned = true; }
+  get wasDragged(): boolean { return this.panned; }
+  /** The map goes with a finger now; or, said by who took a thing with it, no more. */
+  panning = false;
   /** Drag the background to pan. */
   private onPan = (e: PointerEvent): void => {
     this.panned = false;
@@ -1894,13 +1907,17 @@ export class Plane {
     if (this.world.hasContent(this.current)) return;
     const f = this.frameAt(e);
     if (f && f.path.length === this.path.length + 1 && this.world.movable?.(this.current, f.id)) return this.drag(e, f);
+    this.panning = false;
+    if (this.grab?.(e)) return;
     const start = { x: e.clientX, y: e.clientY, cx: this.cam.x, cy: this.cam.y };
     let moved = false;
     const move = (m: PointerEvent) => {
+      // A finger that rested has taken a thing meanwhile.
+      if (this.panning && !moved) return;
       const dx = m.clientX - start.x;
       const dy = m.clientY - start.y;
       if (!moved && Math.hypot(dx, dy) < 4) return;
-      moved = this.panned = true;
+      moved = this.panned = this.panning = true;
       this.cam.x = start.cx - dx / this.cam.k;
       this.cam.y = start.cy - dy / this.cam.k;
       this.write();

@@ -18,7 +18,7 @@ export class Fly {
       this.seen.add(address);
       const tree = saidBy(address);
       const by = tree && part(part(tree, 'SAID') ?? tree, 'BY')?.[1];
-      const tile = [...document.querySelectorAll<HTMLElement>('.call figure')].find((f) => f.dataset.did === String(by ?? ''));
+      const tile = [...document.querySelectorAll<HTMLElement>(':is(.call, .call-people) figure')].find((f) => f.dataset.did === String(by ?? ''));
       if (tile) this.one(tile.getBoundingClientRect(), frame);
     }
   }

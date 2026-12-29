@@ -1,6 +1,7 @@
 /** Before a call: how one looks and sounds, with which devices, and the way in. Nothing leaves this computer yet. */
-import type { Devices } from './devices';
+import { chosen, type Devices } from './devices';
 import { Connection } from './ice';
+import { we } from './tiles';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 const SKIP = 'call-check';
@@ -15,7 +16,8 @@ export class Lobby {
   private rows = el('div', 'rows');
   private note = el('p', 'note');
   private title = el('h3');
-  private go = el('button', 'go');
+  private go = we('button', { variant: 'solid' });
+  private keys = { mic: we('button'), camera: we('button') };
   private shown = '';
   private sound?: AudioContext;
   private heard?: { track: MediaStreamTrack; node: AnalyserNode };
@@ -32,8 +34,8 @@ export class Lobby {
     box.type = 'checkbox';
     box.onchange = () => localStorage.setItem(SKIP, box.checked ? 'no' : 'yes');
     never.append(box, ' Join at once the next time');
-    const no = el('button', '', 'Not now');
-    no.type = this.go.type = 'button';
+    const no = we('button', { variant: 'ghost' });
+    no.textContent = 'Not now';
     no.dataset.lobby = 'no';
     this.go.dataset.lobby = 'yes';
     no.onclick = () => this.end(false);
@@ -41,8 +43,19 @@ export class Lobby {
     const feet = el('div', 'feet');
     feet.append(never, no, this.go);
     const face = el('div', 'self');
-    face.append(this.video, el('span', '', 'Your camera is off'));
-    this.el.append(this.title, face, meter, this.rows, this.note, new Connection().el, feet);
+    face.append(this.video, el('span', '', 'Your camera is off'), el('span', 'me', 'You'));
+    // The keys of the call itself.
+    const keys = el('div', 'keys');
+    for (const [what, key] of Object.entries(this.keys)) {
+      Object.assign(key, { square: true, height: '46px' });
+      key.dataset.flip = what;
+      key.append(we('icon', { size: '24px' }));
+      keys.append(key);
+    }
+    this.keys.mic.onclick = () => void this.devices?.mic(this.devices.state.mic !== 'on');
+    this.keys.camera.onclick = () => void this.devices?.camera(this.devices.state.camera !== 'on');
+    this.keys.mic.after(meter);
+    this.el.append(this.title, face, keys, this.rows, this.note, new Connection().el, feet);
     this.el.oncancel = (e) => (e.preventDefault(), this.end(false));
   }
   /** True when they want to go in. */
@@ -56,6 +69,10 @@ export class Lobby {
     this.look();
     this.timer = setInterval(this.listen, 80);
     return new Promise((ok) => (this.done = ok));
+  }
+  /** Nobody is going in any more. */
+  cancel(): void {
+    if (this.el.open) this.end(false);
   }
   private end(go: boolean): void {
     clearInterval(this.timer);
@@ -79,19 +96,19 @@ export class Lobby {
     const now = JSON.stringify(state);
     if (now === this.shown) return;
     this.shown = now;
-    const pick = (label: string, list: { id: string; label: string }[], id: string, choose: (id: string) => void) => {
+    const pick = (label: string, kind: 'audio' | 'video', list: { id: string; label: string }[]) => {
+      const row = el('label', '', label);
       const s = el('select');
-      s.setAttribute('aria-label', label);
-      s.append(...list.map((x) => { const o = el('option', '', x.label); o.value = x.id; o.selected = x.id === id; return o; }));
-      if (!list.length) s.append(el('option', '', `No ${label.toLowerCase()} found`)), (s.disabled = true);
-      s.onchange = () => choose(s.value);
-      return s;
+      s.append(...(list.length ? [{ id: '', label: 'System default' }, ...list] : [{ id: '', label: `No ${label.toLowerCase()} found on this computer` }]).map((x) => { const o = el('option', '', x.label); o.value = x.id; o.selected = x.id === chosen(kind); return o; }));
+      s.disabled = !list.length;
+      s.onchange = () => (chosen(kind, s.value), void d.choose(kind, s.value));
+      row.append(s);
+      return row;
     };
-    const flip = (text: string, is: boolean, what: string, run: () => void) => { const b = el('button', is ? 'is' : '', text); b.type = 'button'; b.dataset.flip = what; b.setAttribute('aria-pressed', String(is)); b.onclick = run; return b; };
-    const mic = state.mic === 'on';
-    this.rows.replaceChildren(
-      flip(mic ? 'Microphone on' : 'Microphone off', mic, 'mic', () => void d.mic(!mic)), pick('Microphone', state.mics, state.micId, (id) => void d.choose('audio', id)),
-      flip(on ? 'Camera on' : 'Camera off', on, 'camera', () => void d.camera(!on)), pick('Camera', state.cameras, state.cameraId, (id) => void d.choose('video', id)));
+    const key = (b: HTMLElement, is: boolean, icon: string, label: string) => { Object.assign(b, { variant: is ? 'soft' : 'ghost', label }); b.title = label; Object.assign(b.firstElementChild!, { name: is ? icon : `${icon}-slash` }); };
+    key(this.keys.mic, state.mic === 'on', 'microphone', state.mic === 'on' ? 'Mute' : 'Unmute');
+    key(this.keys.camera, on, 'video-camera', on ? 'Turn camera off' : 'Turn camera on');
+    this.rows.replaceChildren(pick('Microphone', 'audio', state.mics), pick('Camera', 'video', state.cameras));
     this.note.textContent = state.note;
   }
   private listen = (): void => {

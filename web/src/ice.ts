@@ -1,7 +1,7 @@
 /**
  * Somebody's own servers between callers (STUN and TURN), for calls from person to person. They stand on this device alone, in
- * one key of its storage: no space, no node and no other person gets them, and nothing here prints them. A call uses them
- * beside those of the node. How a relay is tried is the node's page's own way (`node/relay.ts`).
+ * one key of its storage: no space, no host and no other person gets them, and nothing here prints them. A call uses them
+ * beside those of the host. How a relay is tried is that host's own way (`node/relay.ts`).
  */
 import './ice.css';
 import { overRelay, relayUrls, relayWords } from './node/relay';
@@ -54,7 +54,7 @@ export function keepServers(all: Own[]): void {
 }
 const ownTurn = (): boolean => ownServers().some((s) => serverOf(s).urls.some(isTurn));
 
-/** The setting of a call with one's own servers beside those of the node. Without own ones it is the node's, unchanged. */
+/** The setting of a call with one's own servers beside those of the host. Without own ones it is the host's, unchanged. */
 export function withOwn<C extends { iceServers?: Server[] }>(node: C | undefined) {
   const own = ownServers().map(serverOf);
   if (!own.length) return node;
@@ -62,11 +62,11 @@ export function withOwn<C extends { iceServers?: Server[] }>(node: C | undefined
   return { mode: 'mesh' as const, fallback: 'mesh' as const, maxMeshParticipants: 8, ...node, iceServers: [...own, ...near] };
 }
 
-/** Said when somebody in the call is not reached. `relay`: one could be used, of the node or one's own. */
+/** Said when somebody in the call is not reached. `relay`: one could be used, of the host or one's own. */
 export function noWay(who: string, how: 'relay' | 'mesh', relay: boolean): string {
   const mine = how === 'mesh' && ownTurn();
-  const why = how === 'relay' ? 'this node could not carry the call either' : mine ? 'your own TURN server did not help' : relay ? 'the relay of your node did not help' : 'your node has no relay';
-  const next = how === 'relay' ? '' : mine ? 'Try it under “Connection”. ' : relay ? 'Under “Connection” you can give a TURN server of your own. ' : 'A relay at one of you is enough: give a TURN server under “Connection”. ';
+  const why = how === 'relay' ? 'this host could not carry the call either' : mine ? 'your own TURN server did not help' : relay ? 'the relay of your host did not help' : 'your host has no relay';
+  const next = how === 'relay' ? '' : mine ? 'Try it under “STUN and TURN servers”. ' : relay ? 'Under “STUN and TURN servers” you can give a TURN server of your own. ' : 'A relay at one of you is enough: give a TURN server under “STUN and TURN servers”. ';
   return `No way to ${who} was found: the two networks let nothing through directly, and ${why}. You do not hear or see each other. ${next}Another network, a phone's for example, can help too.`;
 }
 
@@ -80,7 +80,7 @@ const same = (a: Own, b?: Own): boolean => a.address === b?.address && a.name ==
 /** `wait`: the call is not ready to join again. Nothing: there is no call that would use them. */
 export type Again = () => Promise<void> | 'wait' | undefined;
 
-/** The part “Connection”: before a call, and in it. */
+/** The part “STUN and TURN servers”: before a call, in it, and under This app. */
 export class Connection {
   readonly el = el('details', 'ice');
   private head = el('summary');
@@ -93,6 +93,8 @@ export class Connection {
   /** The one that is being changed. */
   private had?: Own;
   private taking = false;
+  private redraw = (): void => this.draw();
+  private onStore = (e: StorageEvent): void => { if (e.key === KEY || e.key === null) this.draw(); };
 
   constructor(private again: Again = () => undefined) {
     this.note.setAttribute('role', 'status');
@@ -117,12 +119,17 @@ export class Connection {
     this.el.onkeydown = (e) => e.stopPropagation();
     this.el.ontoggle = () => this.el.open && !this.form.contains(document.activeElement) && this.draw();
     this.el.append(this.head,
-      el('p', 'why', 'Your own servers for calls from person to person, beside those of your node. A TURN server passes sound and picture on when two networks let nothing through directly: one, at one of the two, is enough. Several addresses of one server go with a space between them.'),
+      el('p', 'why', 'Your own servers for calls from person to person, beside those of your host. A TURN server passes sound and picture on when two networks let nothing through directly: one, at one of the two, is enough. Several addresses of one server go with a space between them.'),
       this.list, this.form, this.note,
-      el('p', 'kept', 'Kept on this device only, for every node you use: never written into a space, or sent to a node or to another person.'));
+      el('p', 'kept', 'Kept on this device only, for every host you use: never written into a space, or sent to a host or to another person.'));
     this.edit(null);
-    shown.add(() => this.draw());
-    addEventListener('storage', (e) => (e.key === KEY || e.key === null) && this.draw());
+    shown.add(this.redraw);
+    addEventListener('storage', this.onStore);
+  }
+  /** Drop the listeners. A settings page makes one of these each time it opens. */
+  stop(): void {
+    shown.delete(this.redraw);
+    removeEventListener('storage', this.onStore);
   }
   /** From the sentence that says there is no way. */
   show(): void {
@@ -149,7 +156,7 @@ export class Connection {
   }
   private draw(): void {
     const all = ownServers();
-    this.head.textContent = all.length ? `Connection · ${all.length} server${all.length === 1 ? '' : 's'} of your own` : 'Connection';
+    this.head.textContent = all.length ? `STUN and TURN servers · ${all.length} server${all.length === 1 ? '' : 's'} of your own` : 'STUN and TURN servers';
     this.list.replaceChildren(...all.map((s) => {
       const row = el('div', 'server');
       const what = el('span');

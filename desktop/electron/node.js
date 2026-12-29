@@ -4,7 +4,7 @@
  */
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -278,6 +278,8 @@ export class Node {
         clearTimeout(timer);
         clearTimeout(late);
         if (this.#initProc === proc) this.#initProc = undefined;
+        // A killed init may already have written the seed. Left there, the next start skips init and the folder stays half made.
+        if (signal || timedOut) rmSync(path.join(data, 'mainnet_seed.seed'), { force: true });
         resolve({ status, signal, error, stdout: Buffer.concat(bags.stdout).toString('utf8'), stderr: Buffer.concat(bags.stderr).toString('utf8') });
       };
       proc.on('error', (error) => finish(null, error, null));

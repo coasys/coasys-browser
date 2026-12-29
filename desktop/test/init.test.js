@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chmodSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -137,6 +137,28 @@ test('stop kills an init that is still making the folder, and the processes it s
   const err = await pending;
   assert.ok(err instanceof Error);
   assert.equal(states.at(-1).phase, 'off');
+});
+
+test('an init killed after it wrote the seed is run again', { timeout: 8_000 }, async () => {
+  const runs = path.join(tmpdir(), `cb-init-runs-${process.pid}-${Date.now()}`);
+  const { root, bin } = place(`
+    import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+    import path from 'node:path';
+    if (process.argv[2] !== 'init') process.exit(1);
+    const n = (existsSync(${JSON.stringify(runs)}) ? Number(readFileSync(${JSON.stringify(runs)}, 'utf8')) : 0) + 1;
+    writeFileSync(${JSON.stringify(runs)}, String(n));
+    const data = process.argv[process.argv.indexOf('--data-path') + 1];
+    writeFileSync(path.join(data, 'mainnet_seed.seed'), 'seed');
+    if (n === 1) setInterval(() => {}, 1000);
+    else process.exit(0);
+  `);
+  const { node } = nodeFor(root, bin, 400);
+  const seed = path.join(root, 'node', 'mainnet_seed.seed');
+  const err = await node.start().catch((e) => e);
+  assert.ok(err instanceof Error);
+  assert.equal(existsSync(seed), false, 'the seed of a killed init is removed');
+  await node.start().catch((e) => e);
+  assert.equal(readFileSync(runs, 'utf8'), '2', 'the next start makes the folder again');
 });
 
 /** The text of `file` once `ready` returns a non-empty string, or a throw when `ms` has passed. */

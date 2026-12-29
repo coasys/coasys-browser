@@ -1,9 +1,14 @@
 /**
  * A place can be renamed from its page, and the other person sees it.
- * Two hosts and a link server, all thrown away, on 127.0.0.1 only: 19010, 19020 and 19030.
- * The page is the one `scripts/serve.sh` is serving (`PORT`).
+ * Two hosts and a link server, all thrown away, on 127.0.0.1 only. The page is the one `scripts/serve.sh` is serving (`PORT`).
  *
- *   PORT=… node scripts/check-rename.mjs [folder for pictures]
+ *   AD4M_TOOLS  folder of the built `ad4m-executor`
+ *   AD4M_LINKS  the built link server, `…/link-server/dist/index.js`
+ *   LINK_BUNDLE the built server link language, `…/server-link-language/build/bundle.js`
+ *   AD4M_WORLD  a folder outside the repo
+ *   AD4M_PORT   the first of five ports, 14570 when it is not given
+ *
+ *   PORT=… AD4M_TOOLS=… AD4M_LINKS=… LINK_BUNDLE=… AD4M_WORLD=… node scripts/check-rename.mjs [folder for pictures]
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -14,13 +19,14 @@ import { Ad4mClient, counter, launch, person, poll, sourceOf } from './lib.mjs';
 import { shape, TALK } from './shapes.mjs';
 
 const { Literal, Perspective } = createRequire(new URL('../web/package.json', import.meta.url))('@coasys/ad4m');
-const BIN = '/tmp/ids25-app/squashfs-root/resources/ad4m-executor';
-const LINKS = '/home/marvin/ci-light-8/link-server/dist/index.js';
-const BUNDLE = '/home/marvin/ci-light-8/bootstrap-languages/server-link-language/build/bundle.js';
-const A_PORT = 19010;
-const B_PORT = 19020;
-const LINK_PORT = 19030;
-const dir = `/tmp/rename-worlds/run-${process.pid}`;
+const { AD4M_TOOLS: tools, AD4M_LINKS: LINKS, LINK_BUNDLE: BUNDLE, AD4M_WORLD: worlds } = process.env;
+if (!tools || !LINKS || !BUNDLE || !worlds) throw new Error('AD4M_TOOLS, AD4M_LINKS, LINK_BUNDLE and AD4M_WORLD are needed, see the head of this file');
+const BIN = `${tools}/ad4m-executor`;
+// Five ports: two for each host, one for the link server.
+const A_PORT = Number(process.env.AD4M_PORT ?? 14570);
+const B_PORT = A_PORT + 2;
+const LINK_PORT = A_PORT + 4;
+const dir = `${worlds}/run-${process.pid}`;
 const shots = process.argv[2];
 const { ok, end } = counter();
 const quiet = (v) => String(v ?? '').replace(/token=[^\s&"']+/gi, 'token=…').replace(/eyJ[A-Za-z0-9._-]{20,}/g, '…').slice(0, 500);

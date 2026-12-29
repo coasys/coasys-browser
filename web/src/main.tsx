@@ -52,6 +52,7 @@ import { Unread } from './unread';
 import { SinceLine } from './sinceline';
 import { Plane, type World } from './plane';
 import { coverWindow, lists, MACHINES, sheets } from './mount';
+import { AI_BY_CONNECT, NO_AI } from './node/byConnect';
 import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
@@ -183,13 +184,18 @@ const west = (id: string): '' | Left => {
   if (asked.has('talk') && id !== world.root && side.offers(id)) return 'talk';
   return asked.has('outline') ? 'outline' : '';
 };
+/** The page of the node, at the part where this is set up. */
+const toSetup = (name: string): void => {
+  Sheet.wish = { source: split(world.node).source, name };
+  void plane.go([world.root, world.node]);
+};
 const preview = new Preview();
 const agentsOf = (source: string) => (carrier?.spaceOf(source) ? carrier.agents : undefined);
 helper.ready = async (source) => (await agentsOf(source)?.ready())?.open ?? false;
 helper.propose = async (source, text, stop) => { const [port, space] = [agentsOf(source), carrier?.spaceOf(source)]; return port && space ? sketch(port, space, text, treeOf, kindShapes(source), stop) : 'This place is on no node one is connected to'; };
 /** The agent of the node, for the space a level is in. */
 const agent = new AgentPanel(agentsOf, world.brings, preview, {
-  setup: (at) => { Sheet.wish = { source: split(world.node).source, name: at }; void plane.go([world.root, world.node]); },
+  setup: toSetup,
   show: (source, kind) => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(kind)}`)),
   connect: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(),
 });
@@ -263,7 +269,7 @@ const called = new Calls(media, ears, () => {
   document.documentElement.toggleAttribute('data-strip', underCall() > 0);
   if (!plane.moving) plane.settle();
 }, (why) => (say(why), tell()), {
-  setup: () => void plane.go([world.root, world.node]),
+  setup: () => toSetup('ai'),
   read: () => void toTranscript(),
   has: (source) => Boolean(carrier?.sources().includes(source)),
   place: (source, way) => world.at(way.length ? `${source}|${coded(way.at(-1)!)}` : `${source}|`),
@@ -556,6 +562,7 @@ const wrong = el('div', 'wrong');
 wrong.setAttribute('role', 'status');
 document.body.append(preview.el, wrong);
 sheets.ask = (ask, box, over) => hands.askIn(ask, box, over);
+sheets.noAi = AI_BY_CONNECT ? 'When you connected, this page was not allowed to use the AI of your node: connect again and allow it.' : NO_AI;
 // The boxes it draws are the browser's own questions: they keep the person's theme also when a space themes the window.
 hands.chrome = (box) => look.scope(box);
 // Chosen elsewhere, under the round sign or in another window: an open Appearance says so too.

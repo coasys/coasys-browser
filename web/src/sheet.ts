@@ -32,6 +32,8 @@ export interface SheetHost {
   leave?(): void;
   /** The door: where one signs in again, or at another node. */
   door?(): void;
+  /** Why the AI of the node can not be used with this connection. */
+  noAi?: string;
 }
 /** Asked again this often while it is looked at, for what grows. */
 const AGAIN = 1500;
@@ -555,6 +557,8 @@ export class Sheet {
     const box = el('div', 'edit');
     near.after(box);
     this.host.ask(act, box, () => (box.remove(), (this.last = this.drawn = ''), this.look()));
+    // What asks may stand far from what was pressed, under a whole view: it is brought to where one looks.
+    box.scrollIntoView({ block: 'nearest' });
   }
   /** A small button that opens an action's question right under itself. */
   private askBtn(label: string, act: Ask, opts: { icon?: string; variant?: string; tone?: string } = {}): HTMLElement {
@@ -1064,83 +1068,49 @@ export class Sheet {
   /** AI & connections: the models this node's apps use, where they run, and the apps that act as you. */
   private ai(): Node[] {
     const out: Node[] = [];
-    const models = this.noun('Model');
-    const modelRecords = models ? this.records(models.source, 'Model') : [];
-    const standard = this.panelOf('Standard');
-    const current = standard?.fields.find((f) => f.name === 'llm')?.value;
-    const llms = modelRecords.filter((r) => /llm|language/i.test(String(part(r, 'modelType')?.[1] ?? part(r, 'kind')?.[1] ?? '')));
-    const chat = llms.length ? llms : modelRecords;
-    // The model every app gets unless it asks for another, chosen from the list.
-    const newModel = models && this.deedsOf(models.source, 'Model').find((d) => d.makes || /add|new|creat/i.test(d.title));
-    const children: Node[] = [];
-    if (modelRecords.length) {
-      children.push(
-        this.srow('Default for writing and search', {
-          divided: false,
-          sub: 'The chat model an app gets when it asks for one.',
-          end: [
-            this.selectEl(
-              chat.map((r) => ({ value: String(r[1]), label: titleOf(r) })),
-              String(chat.find((r) => titleOf(r) === current || String(r[1]) === current)?.[1] ?? ''),
-              (v) => {
-                const deed = this.world.deeds(`${models!.source}|${coded(v)}`).find((d) => /standard|default/i.test(d.title));
-                if (deed) this.send(deed, {});
-              },
-              'Default model',
-            ),
-          ],
-        }),
-      );
-      for (const r of modelRecords) children.push(this.modelRow(models!.source, r, String(r[1]) === current || titleOf(r) === current));
-    } else children.push(el('p', 'for', 'No models are set up, so apps that ask for one have nothing to use. Set up where models run below, then add one.'));
-    out.push(
-      this.card({
-        name: 'Model',
-        title: 'Models',
-        sub: 'The models your apps use, and the server each runs on. Change the default and every app that asks follows.',
-        action: newModel ? this.askBtn('Add a model', newModel, { icon: 'plus' }) : undefined,
-        children,
-      }),
-    );
-    // Where models run: this computer's own server, or others by their address or key.
-    const where: Node[] = [];
-    for (const name of ['LocalAi', 'Endpoint']) {
-      const nn = this.noun(name);
-      if (!nn) continue;
-      where.push(el('h4', 'subhead', nn.inside.label));
-      if (nn.inside.one) {
-        const id = this.idOf(nn.source, name);
-        where.push(...this.fields(id), ...this.deedButtons(id));
-      } else {
-        const rs = this.records(nn.source, name);
-        if (rs.length) for (const r of rs) where.push(this.recordRow(nn.source, r));
-        else where.push(el('p', 'for', 'There is none.'));
-      }
-      const make = this.deedsOf(nn.source, name).find((d) => d.makes || /add|new|creat/i.test(d.title));
-      if (make) where.push(this.askBtn(`New ${nn.inside.label.toLowerCase()}`, make, { icon: 'plus' }));
-    }
-    out.push(
-      this.card({
-        name: 'LocalAi',
-        title: 'Where models run',
-        sub: 'A server on this computer keeps your words here. A server elsewhere, or a service with your own key, is the fallback when a model cannot run here.',
-        children: where.length ? where : [el('p', 'for', 'Setting up your own server lands here.')],
-      }),
-    );
-    // The prompts apps have registered against the models.
-    if (this.noun('Task')) out.push(this.nounCard('Task', { title: 'Prompts apps use', sub: 'What each app asks the model to do.' }));
-    // Apps and agents that do things in your name.
+    const host = el('div', 'we-ai-setup');
+    out.push(host);
+    const source = this.sources.find(source => this.host.open(source, 'AiSetup'));
+    const settings = source ? { source } : undefined;
+    if (settings) {
+      // The prompts are read when somebody looks: here one does, and “remove” is on the one that is read.
+      this.host.open(settings.source, 'Prompt');
+      const address = this.records(settings.source, 'AiSetup')[0]?.[1] ?? 'AiSetup/-';
+      if (address) this.view = { key: 'ai', el: host, it: this.host.mount('node/ai-setup', settings.source, String(address), host, route => {
+        const [address_, action, detectedUrl, detectedKind] = route.split('|');
+        const noun = address_.split('/')[0];
+        if (!['AiSetup', 'Model', 'Endpoint', 'LocalAi', 'Prompt'].includes(noun) || !action) return;
+        const at = ['LocalAi', 'AiSetup'].includes(noun) ? this.idOf(settings.source, noun) : `${settings.source}|${coded(address_)}`;
+        const deeds = this.world.deeds(at);
+        const deed = deeds.find(d => d.id.endsWith(`/!${action}`)) ?? (noun === 'LocalAi' && action === 'install' ? deeds.find(d => d.id.endsWith('/!choose')) : undefined);
+        if (!deed) { host.after(el('p', 'note', 'This action is not available for this connection.')); return; }
+        if (noun === 'Endpoint' && action === 'add' && detectedUrl) {
+          const service = ['ollama', 'llama-server', 'vllm', 'anthropic', 'openai'].includes(detectedKind) ? detectedKind : 'custom';
+          this.ask({ ...deed, now: { ...deed.now, baseUrl: detectedUrl, service, protocol: detectedKind } }, host);
+          return;
+        }
+        if (!deed.params.length && !deed.confirm && !deed.secret) this.send(deed, {});
+        else this.ask(action === 'settingsEdit' ? { ...deed, fresh: true } : deed, host);
+      }) };
+      else host.textContent = 'Loading AI settings…';
+    } else host.textContent = !this.noun('App') && !this.noun('Profile') ? 'Connect to your node to set up AI.' : this.host.noAi ?? 'This connection may not use the AI of your node.';
     const apps = this.noun('App');
     if (apps) {
-      const rs = this.records(apps.source, 'App');
-      out.push(
-        this.card({
-          name: 'App',
-          title: 'Connected apps',
-          sub: 'Apps and agents that do things in your name. Each can do only what you allowed, and you can cut it off at any time.',
-          children: rs.length ? rs.map((r) => this.appRow(apps.source, r)) : [el('p', 'for', 'No apps have been given access to your account.')],
-        }),
-      );
+      const box = el('div', 'we-connected-apps');
+      box.dataset.card = 'App';
+      out.push(box);
+      const connections = this.host.mount('node/connected-apps', apps.source, 'ConnectedApps/-', box, route => {
+        const split = route.lastIndexOf('|');
+        if (!route.startsWith('App/') || split < 5) return;
+        const id = `${apps.source}|${coded(route.slice(0, split))}`;
+        const deed = this.world.deeds(id).find(d => d.id === `${id}/!${route.slice(split + 1)}`);
+        if (deed) this.ask(deed, box);
+      });
+      const ai = this.view?.it;
+      this.view = { key: 'ai', el: host, it: {
+        look: () => { ai?.look(); connections.look(); },
+        dispose: () => { ai?.dispose(); connections.dispose(); },
+      } };
     }
     return out;
   }
@@ -1172,28 +1142,6 @@ export class Sheet {
     row.append(end);
     return row;
   }
-  /** One app holding credentials as you: who it is and cutting it off. */
-  private appRow(source: string, r: Tree): HTMLElement {
-    const row = el('div', 'srow');
-    row.classList.add('divided');
-    row.append(this.tile('plugs-connected', 'purple'));
-    const body = el('div', 'sbody');
-    const top = el('div', 'stop');
-    top.append(el('span', 'sname', titleOf(r)));
-    if (/revoked|revoke/i.test(String(part(r, 'revoked')?.[1] ?? ''))) top.append(this.pill('Revoked', { tone: 'danger' }));
-    body.append(top);
-    const sub = [part(r, 'description')?.[1], part(r, 'url')?.[1]].filter(Boolean).map(String).join(' · ');
-    if (sub) body.append(el('span', 'ssub', sub));
-    row.append(body);
-    const end = el('div', 'send');
-    for (const d of this.world.deeds(`${source}|${coded(String(r[1]))}`)) {
-      if (/revoke|access/i.test(d.title)) end.append(this.sbtn(d.title, () => this.ask(d, row), { tone: 'danger' }));
-      else end.append(this.iconBtn('trash', d.title, () => this.ask(d, row)));
-    }
-    row.append(end);
-    return row;
-  }
-
   /** Devices: this computer, and the other devices that act as you. */
   private devices(): Node[] {
     const out: Node[] = [];

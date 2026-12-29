@@ -1,9 +1,9 @@
 /**
  * With the hand: a thing on the map stays where it is put, with all that hangs on it, for everybody and after a reload, round and as a tree
- * each by itself; held over another one it goes below that, when one says so; both people move the same thing; with a finger; and how smooth
- * it goes with many. Over `people-world.mjs` and `world-hand.mjs`, but for the pace, which needs no node.
+ * each by itself; held over another one it goes below that, when one says so; both people move the same thing; two things are connected, in
+ * the words of the kinds or in one's own; with a finger; and how smooth it goes with many. Over `people-world.mjs` and `world-hand.mjs`, but for `words` and `pace`, which need no node.
  *
- *   PORT=… AD4M_WORLD=… [PART=round|tree|phone|pace] node scripts/check-hand.mjs [folder for pictures]
+ *   PORT=… AD4M_WORLD=… [PART=round|tree|connect|words|phone|pace] node scripts/check-hand.mjs [folder for pictures]
  *
  * Each part needs a world of its own when they run at the same time. `pace` counts time: alone.
  */
@@ -189,6 +189,96 @@ if (does('tree')) {
   await mira.shot('6-placed');
 }
 
+if (does('connect')) {
+  const [mira, yuki] = await two();
+  const { page } = mira;
+  /** The lines of the map: between which, with which word, and whether somebody drew it. */
+  const lines = (p) => p.page.evaluate(() => { const { world, plane } = window.browser; const m = world.map(plane.current); return m.named.map((n) => `${m.things[n.a].name} · ${n.word} · ${m.things[n.b].name}${n.drawn ? ' (drawn)' : ''}`).sort(); });
+  const box = (p) => p.page.evaluate(() => { const e = document.querySelector('.line-ask'); return e && !e.hidden ? { say: e.querySelector('.sentence').textContent, ways: [...e.querySelectorAll('[data-way]')].map((b) => b.textContent), own: Boolean(e.querySelector('input[name=words]')) } : undefined; });
+  const kinds = async () => (await new Ad4mClient(world.mira.url, world.mira.admin).perspective.all()).find((x) => x.uuid === world.hand.uuid).shapes().then((l) => l.map((x) => x.name ?? x.shape?.name ?? '').join(), () => '');
+  const has = (p, line, ms = 10000) => poll(async () => (await lines(p)).includes(line), ms);
+  const none = (p, line, ms = 10000) => poll(async () => !(await lines(p)).includes(line), ms);
+  ok('Connect stands in the bar', await page.locator('.tools [data-tool=connect]').isVisible());
+
+  // ---- no kind has a word for these two: one's own, and its set comes with the first ----
+  await mira.choose(SLIP);
+  const dot = await page.evaluate(() => { const e = document.querySelector('.map-dot'); if (e.hidden) return null; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  ok('the chosen one has a dot at its edge', dot && off(dot, await mira.at(SLIP)) < 60, [dot, await mira.at(SLIP)]);
+  await mira.shot('1-dot');
+  await page.mouse.move(...dot);
+  await page.mouse.down();
+  await page.mouse.move(...(await mira.at(SONGS)), { steps: 12 });
+  ok('pulled over another one, that lights up', await page.evaluate(() => [...document.querySelectorAll('.below-lit')].some((e) => !e.hidden)));
+  await mira.shot('2-pulled');
+  await page.mouse.up();
+  const first = await box(mira);
+  ok('no kind has a word for them: it asks for one', first?.own && !first.ways.length, first);
+  await page.keyboard.type('hangs over');
+  await mira.shot('3-word');
+  await page.keyboard.press('Enter');
+  const drawn = `${SLIP} · hangs over · ${SONGS} (drawn)`;
+  ok('a line with that word stands between them, for both; the set for it came along', (await has(mira, drawn, 20000)) && (await has(yuki, drawn, 15000)), [await lines(mira), await lines(yuki), await page.evaluate(() => document.querySelector('.line-ask .note')?.textContent), await mira.says()]);
+  await poll(async () => !(await box(mira)), 3000);
+  ok('a line is no thing: nothing new stands on the map or in the bar', (await mira.names()).length === (await mira.page.evaluate(() => window.browser.world.map(window.browser.plane.current).things.length)) && !(await mira.names()).some((n) => /hangs over/.test(n)) && !(await page.locator('.tools').innerText()).includes('onnection'), [await mira.names(), await kinds()]);
+  await mira.clear();
+  await mira.settle(400);
+  await mira.shot('4-line');
+  ok('its word is seen near it', await page.evaluate(() => window.browser.map.lines_.some((l) => l.box)));
+
+  // ---- chosen, changed, taken back, deleted ----
+  const press = async (p) => { const at = await p.page.evaluate(() => { const { map } = window.browser; const l = map.lines_.find((x) => x.box); const r = document.querySelector('.stage').getBoundingClientRect(); return [(l.box[0] + l.box[2]) / 2 + r.x, (l.box[1] + l.box[3]) / 2 + r.y]; }); await p.page.mouse.click(...at); await p.page.waitForTimeout(200); };
+  await press(mira);
+  ok('a press on its word opens it', (await box(mira))?.say === `${SLIP} hangs over ${SONGS}`, await box(mira));
+  await mira.shot('5-open');
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('feeds');
+  await page.keyboard.press('Enter');
+  const fed = `${SLIP} · feeds · ${SONGS} (drawn)`;
+  ok('other words for it, for both', (await has(mira, fed)) && (await has(yuki, fed)), [await lines(mira), await lines(yuki)]);
+  await mira.back();
+  ok('and taken back', (await has(yuki, drawn)) && (await none(mira, fed)), [await lines(yuki), await mira.says()]);
+  await mira.again();
+  await has(yuki, fed);
+  await yuki.settle(500);
+  await press(yuki);
+  await yuki.page.locator('.line-ask [data-remove]').click();
+  ok('the other one deletes it, for both', (await none(yuki, fed)) && (await none(mira, fed)), [await lines(mira)]);
+  await yuki.back();
+  ok('and brings it back', await has(mira, fed), [await lines(mira), await yuki.says()]);
+
+  // ---- C and two presses; the kind has one word for it: made at once ----
+  await mira.clear();
+  await page.keyboard.press('c');
+  await page.mouse.click(...(await mira.still(BENCHES)));
+  await page.mouse.click(...(await mira.still(LIGHT)));
+  await page.waitForTimeout(400);
+  const second = await box(mira);
+  await mira.shot('6-asked');
+  if (second?.ways.length) {
+    ok('it asks what connects them: a word of the kinds, or ones own', second.ways.length >= 1 && second.own, second);
+    await page.locator('.line-ask [data-way$=".requires"]').click();
+  } else ok('it asks what connects them: a word of the kinds, or ones own', false, second);
+  ok('it is a link of the kind, from the first to the second', await poll(async () => (await node.needs('soa://benches')).join() === 'soa://light'), await node.needs('soa://benches'));
+  if (await box(mira)) await page.keyboard.press('Escape');
+  await mira.settle(500);
+  ok('and stays below what it was below: to the other one there is a line', (await poll(async () => (await lines(yuki)).some((l) => l.includes(LIGHT) && (l.includes(BENCHES) || l.includes(GOAL))), 8000)), [await lines(yuki), await yuki.up(LIGHT)]);
+  await mira.shot('7-made');
+  await mira.back();
+  ok('taken back, the link is gone', await poll(async () => (await node.needs('soa://benches')).join() === ''), [await node.needs('soa://benches'), await mira.says()]);
+
+  // ---- the keys alone, and the panel ----
+  await mira.choose(SLIP);
+  ok('the panel has the line, with a way to change it', await page.locator('.inspector [data-line]').isVisible());
+  await page.locator('.inspector [data-line]').focus();
+  await page.keyboard.press('Enter');
+  ok('which opens it without a mouse', /feeds/.test((await box(mira))?.say ?? ''), await box(mira));
+  await page.keyboard.press('Escape');
+  ok('Esc closes it, and one is still there', !(await box(mira)) && (await mira.at(SLIP)) !== undefined && (await page.evaluate(() => window.browser.plane.current)) === mira.level);
+  await page.keyboard.press('c');
+  await page.keyboard.press('Escape');
+  ok('Esc after C leaves it, and nothing else', await page.evaluate(() => !document.documentElement.hasAttribute('data-joining')) && (await page.evaluate(() => window.browser.plane.current)) === mira.level);
+}
+
 if (does('phone')) {
   const p = await atMap(browser, world, 'mira', world.hand, { shots, name: 'phone-', phone: true, light: true });
   errors.push(p.errors);
@@ -222,6 +312,72 @@ if (does('phone')) {
   ok('and one press does it', await poll(async () => (await p.up(LAMP)) === BENCHES, 8000), await p.up(LAMP));
   await p.page.locator('.tools [data-tool=undo]').tap();
   ok('and Undo in the row takes it back', await poll(async () => (await p.up(LAMP)) === LIGHT, 8000), await p.up(LAMP));
+}
+
+if (does('words')) {
+  // A place in the page whose kinds have one word for two things: a job and who leads it.
+  const p = await person(await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' }), { one: true, shut: true, strip: true, shots, name: 'words-' });
+  errors.push(p.errors);
+  const { page } = p;
+  await page.evaluate(() => window.browser.look.choose('glow-light'));
+  await page.evaluate((t) => window.browser.world.hold('barn', t), `NEIGHBOURHOOD barn
+  NAME "Barn"
+  DNA
+    MAY ( VALUE create, VALUE edit, VALUE delete, VALUE place, VALUE dna )
+    SHAPE ( NAME Job, LABEL "job", PROPERTY ( NAME title, TYPE string, REQUIRED ), RELATION ( NAME part_of, SHAPE Job ), RELATION ( NAME led_by, SHAPE Helper ) )
+    SHAPE ( NAME Helper, LABEL "helper", PROPERTY ( NAME name, TYPE string, REQUIRED ) )
+  GROUP ( OF Job, RECORD a ( title "The barn is painted", AT "2026-12-01" ), RECORD b ( title "The doors hang", part_of <a>, AT "2026-12-02" ), RECORD c ( title "The roof is swept", part_of <a>, AT "2026-12-03" ), RECORD e ( title "The floor is dry", part_of <a>, AT "2026-12-03" ) )
+  GROUP ( OF Helper, RECORD t ( name "Ines Moor", AT "2026-12-04" ) )
+`);
+  await p.go('barn|');
+  await p.settle(1000);
+  const at = (n) => page.evaluate((x) => { const { world, map } = window.browser; const i = world.map('barn|').things.findIndex((t) => t.name === x); const s = map.spots(); const r = document.querySelector('.stage').getBoundingClientRect(); return [s.x[i] + r.x, s.y[i] + r.y]; }, n);
+  const lines = () => page.evaluate(() => { const m = window.browser.world.map('barn|'); return m.named.map((n) => `${m.things[n.a].name} · ${n.word} · ${m.things[n.b].name}`); });
+  const pair = async (a, b) => { await page.keyboard.press('c'); await page.mouse.click(...(await at(a))); await page.mouse.click(...(await at(b))); await page.waitForTimeout(300); };
+  await pair('The roof is swept', 'Ines Moor');
+  ok('the kinds have one word for these two: the line is made at once', (await lines()).join() === 'The roof is swept · led by · Ines Moor', await lines());
+  ok('and it says so, with room for other words', (await page.locator('.line-ask .sentence').textContent()) === 'The roof is swept led by Ines Moor' && (await page.locator('.line-ask input').isVisible()));
+  await p.shot('1-at-once');
+  await page.locator('.line-ask input').fill('is good for');
+  await page.locator('.line-ask input').press('Enter');
+  ok('other words take its place', await poll(async () => (await lines()).join() === 'The roof is swept · is good for · Ines Moor', 6000), await lines());
+  await p.settle(500);
+  await page.keyboard.press('Control+z');
+  ok('which is one step to take back', await poll(async () => (await lines()).join() === 'The roof is swept · led by · Ines Moor', 6000), await lines());
+  await page.keyboard.press('Control+Shift+z');
+  await poll(async () => /good for/.test((await lines()).join()), 6000);
+  await p.settle(400);
+  await pair('The doors hang', 'Ines Moor');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+z');
+  ok('one that was made at once is taken back', await poll(async () => (await lines()).length === 1, 4000), await lines());
+  await p.shot('2-lines');
+  // Several lines between the same two, and the tree.
+  await pair('The roof is swept', 'The doors hang');
+  ok('for two that could hang on each other it asks, and moves nothing', (await page.evaluate(() => document.querySelector('.line-ask .what')?.textContent)) === 'Connect' && (await lines()).length === 1, await lines());
+  await page.locator('.line-ask input').fill('waits for');
+  await page.locator('.line-ask input').press('Enter');
+  await poll(async () => (await lines()).length === 2);
+  await page.locator('.map-legend .place button', { hasText: 'Tree' }).click();
+  await p.settle(1300);
+  await p.shot('3-tree');
+  ok('in the tree the lines have their words too', (await page.evaluate(() => window.browser.map.lines_.filter((l) => l.box).length)) === 2, await page.evaluate(() => window.browser.map.lines_));
+  // With a finger.
+  const f = await person(await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), { one: true, shut: true, strip: true, shots, name: 'words-phone-' });
+  errors.push(f.errors);
+  await f.go('hall|');
+  await f.settle(1200);
+  const seat = (n) => f.page.evaluate((k) => { const { world, map } = window.browser; const m = world.map('hall|'); const i = m.kids.find((l) => l.length > 1)[k]; const s = map.spots(); const r = document.querySelector('.stage').getBoundingClientRect(); return [s.x[i] + r.x, s.y[i] + r.y]; }, n);
+  await f.page.touchscreen.tap(...(await seat(0)));
+  await f.settle(900);
+  const button = f.page.locator('.inspector [data-connect]');
+  ok('on a phone Connect is in the sheet of the chosen one', await button.isVisible());
+  await button.tap();
+  await f.settle(900);
+  await f.page.touchscreen.tap(...(await seat(1)));
+  await f.page.waitForTimeout(400);
+  ok('then the other one is pressed, and it asks inside of the window', await f.page.evaluate(() => { const e = document.querySelector('.line-ask'); const r = e.getBoundingClientRect(); return !e.hidden && r.x >= 0 && r.right <= innerWidth && r.y >= 0 && r.bottom <= innerHeight; }), await f.page.evaluate(() => [document.querySelector('.line-ask').outerHTML.slice(0, 200), document.querySelector('.saying').textContent]));
+  await f.shot('4-asks');
 }
 
 if (does('pace')) {

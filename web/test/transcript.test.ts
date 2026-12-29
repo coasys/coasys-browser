@@ -45,3 +45,33 @@ test('when my sound stops arriving it is woken, then listened to anew, and said 
     for (const [k, was] of had) was ? Object.defineProperty(globalThis, k, was) : delete (globalThis as Record<string, unknown>)[k];
   }
 });
+
+test('a feed the node no longer has is sent again on a new stream, and the old one is closed', async () => {
+  const audio = new Float32Array([0.1, 0.2, 0.3]);
+  const streams: { fed: Float32Array[]; closed: number }[] = [];
+  const port: { onmessage?: (e: { data: { kind: string; audio?: Float32Array } }) => void; postMessage(): void } = { postMessage() {} };
+  class Context { destination = {}; audioWorklet = { addModule: async () => {} }; async resume() {} async close() {} createMediaStreamSource() { return { connect() {}, disconnect() {} }; } }
+  class Worklet { port = port; connect() {} disconnect() {} }
+  const had = Object.entries({ AudioContext: Context, AudioWorkletNode: Worklet, MediaStream: class {}, document: { baseURI: 'http://x/' } }).map(([k, v]) => { const was = Object.getOwnPropertyDescriptor(globalThis, k); Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true }); return [k, was] as const; });
+  const t = new Transcript({
+    hears: async () => ({ model: 'm' }),
+    transcribe: async () => {
+      const s = { fed: [] as Float32Array[], closed: 0, async feed(a: Float32Array) { s.fed.push(a); if (streams.length === 1) throw { code: 404, message: 'Transcription stream not found' }; }, async close() { s.closed++; } };
+      streams.push(s);
+      return s;
+    },
+  }, async () => true, () => {});
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  try {
+    t.flip(true, 'me');
+    for (let i = 0; i < 50 && !port.onmessage; i++) await pause(10);
+    assert.equal(typeof port.onmessage, 'function');
+    port.onmessage!({ data: { kind: 'utterance', audio } });
+    for (let i = 0; i < 50 && (streams.length < 2 || streams[1].fed.length < 1); i++) await pause(10);
+    assert.equal(streams[1].fed[0], audio, 'the new stream got the sound');
+    assert.equal(streams[0].closed, 1, 'the old stream is closed');
+  } finally {
+    t.end();
+    for (const [k, was] of had) was ? Object.defineProperty(globalThis, k, was) : delete (globalThis as Record<string, unknown>)[k];
+  }
+});

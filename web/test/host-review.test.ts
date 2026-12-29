@@ -189,6 +189,21 @@ test('hosting off asks the role and whether it is open before any other read', a
   assert.deepEqual(started, ['user.currentSession', 'user.multiUserEnabled']);
 });
 
+test('somebody who is not the operator is asked for their role and nothing more', async () => {
+  installDom();
+  closeHosting();
+  const started: string[] = [];
+  const rpc = {
+    async call(type: string) {
+      started.push(type);
+      return type === 'user.currentSession' ? { role: 'user' } : true;
+    },
+  };
+  const handle = await mountHosting(document.body, rpc, { carried: true, search: '', paint, trees: [] });
+  assert.equal(handle.mounted, false);
+  assert.deepEqual(started, ['user.currentSession']);
+});
+
 test('a slow wallet does not block the page, and the role is asked first', async () => {
   installDom();
   closeHosting();

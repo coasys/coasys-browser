@@ -92,7 +92,13 @@ export async function mountHosting(parent: HTMLElement, rpc: HostRpc & { url?: s
   const search = searchOf(opts.search);
   const session = await rpc.call('user.currentSession').then((v) => v as { role?: string } | null, () => null);
   if (mine !== generation || !session) return absent();
-  if (hostingRequested(search, opts.checks) && session.role === 'operator') await setHostingFromSettings(true, rpc);
+  // Nobody but the operator hosts: nothing more is asked for anybody else.
+  if (session.role !== 'operator') {
+    current?.close();
+    current = null;
+    return absent();
+  }
+  if (hostingRequested(search, opts.checks)) await setHostingFromSettings(true, rpc);
   if (mine !== generation) return absent();
   const enabledRaw = await rpc.call('user.multiUserEnabled').then((v) => (typeof v === 'boolean' ? v : null), () => null);
   if (mine !== generation) return absent();

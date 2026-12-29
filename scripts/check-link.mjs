@@ -1,0 +1,112 @@
+/**
+ * A link to one thing: copied at a chosen thing, it leads somebody in the place there with that thing chosen; somebody who is not in
+ * it is asked to join first; without a sign-in it is remembered through it. And after a reload one stands where one was, with the
+ * same thing chosen. Over `people-world.mjs` and `world-who.mjs`.
+ *
+ *   PORT=… AD4M_WORLD=… node scripts/check-link.mjs [folder for pictures]
+ */
+import { readFileSync } from 'node:fs';
+import { Ad4mClient, base, counter, launch, person, poll, sourceOf } from './lib.mjs';
+const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
+const { ok, end } = counter();
+const browser = await launch();
+const shots = process.argv[2];
+const open = async (n) => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark', permissions: ['clipboard-read', 'clipboard-write'] });
+  return person(context, { ...world[n], one: true, shut: true, strip: true, shots, name: `${n}-` });
+};
+const [ONE, TWO] = ['The map can be read', 'The tree has lines'];
+const at = (n) => `${sourceOf(world[n], n === 'mira' ? world.who.uuid : world.who.yuki)}|`;
+/** Where one is, and what is chosen: in words. */
+const stands = (p) => p.page.evaluate(() => { const b = window.browser; if (!b) return null; const { world, plane, hands } = b; return { level: plane.current, home: plane.current === world.root, mode: world.modeOf(plane.current), chosen: hands.chosen ? world.label(hands.chosen).name : '', panel: document.querySelector('.inspector:not([hidden]) h2')?.textContent ?? '' }; });
+const there = (p, chosen, ms = 40000) => poll(async () => { const s = await stands(p); return s && !s.home && s.chosen === chosen && s.panel === chosen; }, ms);
+/** A new load of the page in the same tab. */
+// The empty page between two loads has no store, and the script of the checks that writes into it says so.
+const own = (errors) => errors.filter((e) => !/Access is denied for this document/.test(e));
+const load = async (p, url) => { await p.page.goto('about:blank'); await p.page.goto(url); await p.page.waitForFunction(() => window.browser, null, { timeout: 30000 }); };
+const things = (p) => p.until(() => window.browser.world.map(window.browser.plane.current)?.things.length >= 4, null, 30000);
+
+const mira = await open('mira');
+await mira.go(at('mira'));
+await things(mira);
+await mira.settle(1500);
+const choose = async (p, name) => { await p.page.evaluate((n) => { const { world, plane, map, hands } = window.browser; const t = world.map(plane.current).things.find((x) => x.name === n); map.show(t.id); hands.choosing(t.id); }, name); await p.settle(900); };
+await choose(mira, TWO);
+const copy = mira.page.locator('.inspector button[data-link]');
+ok('beside a chosen thing: “Copy link”', await copy.isVisible().catch(() => false) && (await copy.innerText()) === 'Copy link');
+await copy.click().catch(() => {});
+const link = await mira.page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
+const url = (() => { try { return new URL(link); } catch { return undefined; } })();
+const held = new URLSearchParams(url?.hash.slice(1) ?? '');
+ok('it is a link to this page, with the place and the thing and no token', url?.origin === base && !url.search && [...held.keys()].sort().join() === 'thing,to' && held.get('to').startsWith('neighbourhood://') && held.get('thing') === 'soa://two' && ![world.mira.token, world.mira.admin].some((t) => t && link.includes(t)), link);
+ok('and it says who can use it', await mira.until(() => /copied.*can join/i.test(document.querySelector('.saying:not([hidden])')?.innerText ?? '')), await mira.page.locator('.saying').innerText());
+
+// Somebody who is in the place, at another node.
+const yuki = await open('yuki');
+await load(yuki, link || base);
+ok('opened by somebody in the place, it leads there with the thing chosen', await there(yuki, TWO), await stands(yuki));
+ok('and the link is gone from the address bar', !(await yuki.page.evaluate(() => location.hash.includes('thing='))));
+await yuki.shot('1-led');
+await load(mira, `${base}/`);
+await poll(async () => (await stands(mira))?.home, 10000);
+await mira.page.evaluate((h) => { location.hash = h; }, url?.hash ?? '');
+ok('put into the address bar of the open page, it leads there too', await there(mira, TWO), await stands(mira));
+
+// After a reload one stands where one was.
+await things(yuki);
+await choose(yuki, ONE);
+const place = (await stands(yuki)).level;
+await yuki.page.reload();
+await yuki.page.waitForFunction(() => window.browser, null, { timeout: 30000 });
+ok('after a reload one is in the same place, with the same thing chosen', await there(yuki, ONE) && (await stands(yuki)).level === place, await stands(yuki));
+await yuki.page.locator('.bar [data-mode=list]').click();
+await yuki.settle(900);
+await yuki.page.reload();
+await yuki.page.waitForFunction(() => window.browser, null, { timeout: 30000 });
+ok('and in the list, when one was in the list', await poll(async () => { const s = await stands(yuki); return s && !s.home && s.mode === 'list'; }, 30000), await stands(yuki));
+await load(yuki, `${base}/`);
+await yuki.page.waitForTimeout(4000);
+ok('a page that is opened anew, and not reloaded, begins at home', (await stands(yuki))?.home, await stands(yuki));
+
+// Somebody who is not in it.
+const tomas = await open('tomas');
+const outside = new Ad4mClient(world.tomas.url, world.tomas.token);
+const shared = held.get('to');
+const inIt = async () => (await outside.perspective.all()).some((x) => x.sharedUrl === shared);
+ok('who is not in the place is not in it', !(await inIt()));
+await load(tomas, link || base);
+const asked = () => tomas.page.locator('dialog.goto[open]');
+ok('the link asks to join first', await asked().waitFor({ timeout: 30000 }).then(() => true, () => false));
+await tomas.shot('2-asked');
+await asked().locator('button.no').click().catch(() => {});
+await tomas.page.waitForTimeout(2000);
+ok('“Not now” joins nothing', !(await inIt()) && (await stands(tomas))?.home, await stands(tomas));
+await load(tomas, `${base}/`);
+await tomas.page.waitForTimeout(3000);
+ok('and it is not asked again', !(await asked().count()));
+await load(tomas, link || base);
+await asked().waitFor({ timeout: 30000 }).catch(() => {});
+await asked().locator('button.yes').click().catch(() => {});
+ok('“Join” joins and leads there, chosen', await there(tomas, TWO, 120000), [await stands(tomas), await tomas.page.locator('.saying').innerText().catch(() => '')]);
+ok('and now they are in it', await inIt());
+await tomas.shot('3-joined');
+
+// Without a sign-in.
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const page = await context.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+await page.goto(link || base);
+ok('without a sign-in the sign-in opens, and says that the link is waiting', await page.waitForFunction(() => /link/i.test(document.querySelector('.ad4m dialog[open] .waiting')?.innerText ?? ''), null, { timeout: 20000 }).then(() => true, () => false), await page.evaluate(() => document.querySelector('.saying')?.innerText));
+await page.screenshot({ path: shots ? `${shots}/anon-4.png` : undefined });
+ok('the link is out of the address bar and kept for the tab', await page.evaluate(() => !location.hash && JSON.parse(sessionStorage.getItem('goto') ?? 'null')?.thing === 'soa://two'));
+// The sign-in: in the build of the checks by an address and a token.
+await page.goto('about:blank');
+await page.goto(`${base}/#ad4m=${world.yuki.url}&token=${world.yuki.token}`);
+await page.waitForFunction(() => window.browser, null, { timeout: 30000 });
+ok('after the sign-in it leads there', await there({ page }, TWO), await stands({ page }));
+await load({ page }, `${base}/#${new URLSearchParams({ to: shared ?? '', thing: 'soa://nothing' })}`);
+ok('a thing that is not there: it says so, in the place', await page.waitForFunction(() => /not here/.test(document.querySelector('.saying:not([hidden])')?.innerText ?? ''), null, { timeout: 60000 }).then(() => true, () => false) && !(await stands({ page }))?.home, [await stands({ page }), await page.evaluate(() => document.querySelector('.saying')?.innerText)]);
+ok('no mistakes on the pages', ![mira, yuki, tomas].some((p) => own(p.errors).length) && !own(errors).length, [mira.errors, yuki.errors, tomas.errors, errors]);
+await browser.close();
+end();

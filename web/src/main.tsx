@@ -35,6 +35,8 @@ import './map.css';
 import './dna.css';
 import { MapCall } from './mapcall';
 import { MapView } from './mapview';
+import { askToJoin, followed, forgetWhere, keepWhere, linkFor, takeLink, wanted, whereWas } from './goto';
+import { JOIN } from './node/description';
 import { takesPart } from './takes';
 import { Maybes } from './maybes';
 import { Suggest } from './suggest';
@@ -135,9 +137,11 @@ const say = (text: string, ...acts: { label: string; run: () => void }[]): void 
 // ---- beside a level: one panel, with Talk, About and Agent ----
 
 /** The connection that is there: what carries the sound and pictures of a call, and the agent. */
-let carrier: Pick<Ad4mSpaces, 'media' | 'sources' | 'hears' | 'transcribe' | 'agents' | 'spaceOf'> | undefined;
+let carrier: Pick<Ad4mSpaces, 'media' | 'sources' | 'hears' | 'transcribe' | 'agents' | 'spaceOf' | 'addressOf' | 'placeAt'> | undefined;
 
 const phone = (): boolean => innerWidth < 700;
+// A link to one thing is taken out of the address bar before anything else reads it, and kept till it was followed.
+takeLink(sessionStorage);
 /** What somebody wants beside a level: at the right the place itself (`about`), at the left one of the outline, the talk and the agent. Shut at first, and kept. */
 const asked = new Set((localStorage.getItem('dock') ?? '').split(',').filter(Boolean));
 /** The outline dropped down over the canvas, until one has found something. With a pin it is a column (`outline` in `asked`). */
@@ -425,7 +429,7 @@ left.append(outline.el, side.el, agent.el);
 const hang: Hang = new Hang(world, () => plane.current, () => [...engine.fits('chat'), ...engine.fits('call')]);
 const inspector = new Inspector({
   world, level: () => plane.current, pick: (id) => void showThing(id), enter: (id) => void plane.go([...plane.currentPath, id]), person: (did) => void showPerson(did),
-  ask: (ask, box, done) => hands.askIn(ask, box, done), shut: () => hands.choosing(), extra: (id) => [opening(id), connecting(id)].filter((e) => e !== undefined),
+  ask: (ask, box, done) => hands.askIn(ask, box, done), shut: () => hands.choosing(), extra: (id) => [opening(id), connecting(id)].filter((e) => e !== undefined), link: copying,
   adds: (id, offered) => hang.onePerKind(id, offered),
   field: (id) => tools?.field(id),
   words: (id) => { const d = world.about(split(id).source, hang.kindOf(id) ?? ''); return fieldWords.get((d?.each ?? d)?.cls ?? ''); },
@@ -801,6 +805,14 @@ const callPlace = () => {
   const here = world.at(plane.current);
   return !here || !here.address || called.at(here) ? here : (world.at(`${here.source}|`) ?? here);
 };
+/** “Copy link” at a thing of a shared place: whoever opens it is led there. */
+function copying(id: string): (() => void) | undefined {
+  const { source, address } = split(id);
+  const to = carrier?.addressOf(source);
+  if (!to || !address) return undefined;
+  const url = linkFor(location.origin + location.pathname, { to, thing: address });
+  return () => void navigator.clipboard.writeText(url).then(() => say('The link is copied. Whoever has it can join this place.'), () => say(url));
+}
 /** Where somebody was: the place, as a map or a list, from where they looked at it, and what was chosen. */
 interface Was { path: string[]; mode: Mode; eye?: { x: number; y: number; k: number }; chosen?: string }
 const now = (): Was => { const had = plane.eye(); const eye = had && had.k >= 0.95 ? had : undefined; return { path: plane.currentPath, mode: world.modeOf(plane.current), ...(eye ? { eye } : {}), ...(hands.chosen ? { chosen: hands.chosen } : {}) }; };
@@ -964,6 +976,84 @@ plane.listeners.path.add((path) => {
   const alone = plane.current;
   if (ONE && !moving && !phone() && map.on && world.map(alone)!.things.length === 1) void Promise.resolve().then(rest).then(() => { if (plane.current === alone && map.on && !(hands.chosen && plane.where(hands.chosen))) hands.choosing(alone); });
 });
+// ---- to where a link leads, and back to where one was ----
+
+/** The node's line, over which a place is joined: there is one where this sign-in may write. */
+let joins: Rpc | undefined;
+/** After a reload, and after nothing else: where one stood when the page was left. */
+let before = performance.getEntriesByType('navigation').some((e) => (e as PerformanceNavigationTiming).type === 'reload') && !wanted(sessionStorage) ? whereWas<Was>(sessionStorage) : undefined;
+/** Whoever does something meanwhile is left where they are. */
+for (const e of ['pointerdown', 'keydown'] as const) addEventListener(e, () => (before = undefined), { capture: true });
+addEventListener('pagehide', () => { if (carrier && shown === world && !before) keepWhere(sessionStorage, now()); });
+/** Asks again and again for something that takes a moment to be there. */
+const soon = async <T,>(get: () => T | undefined | false, ms: number): Promise<T | undefined> => {
+  for (const until = performance.now() + ms; performance.now() < until; await new Promise((ok) => setTimeout(ok, 120))) { const it = get(); if (it) return it; }
+  return undefined;
+};
+/** A thing of the level one is in comes a moment after the level: then it is chosen. */
+const choose = async (id: string, ms: number, still: () => boolean): Promise<boolean> => {
+  const there = await soon(() => still() && !plane.moving && Boolean(plane.where(id)), ms);
+  if (!there) return false;
+  if (map.on) map.show(id);
+  hands.choosing(id);
+  return true;
+};
+let following = false;
+const follow = async (): Promise<void> => {
+  const link = wanted(sessionStorage);
+  if (!link || following || !carrier || shown !== world) return;
+  following = true;
+  before = undefined;
+  try {
+    let source = await soon(() => carrier?.placeAt(link.to), 8000);
+    if (!source) {
+      if (!joins) return say('This link leads into a place you are not in, and this sign-in may only read. Sign in so that it may write as well: then it can join.');
+      if (!(await askToJoin(link.to))) return followed(sessionStorage);
+      try {
+        await joins.call(JOIN, { url: link.to });
+      } catch (e) {
+        followed(sessionStorage);
+        return say(`That place could not be joined: ${(e as { message?: string }).message ?? String(e)}`);
+      }
+      source = await soon(() => carrier?.placeAt(link.to), 120_000);
+    }
+    if (!source) return say('The place the link leads to has not arrived yet. Open the link again later.');
+    followed(sessionStorage);
+    const level = `${source}|`;
+    const id = `${source}|${coded(link.thing)}`;
+    if (!(await soon(() => world.has(level), 30_000))) return;
+    await plane.go(world.wayTo(level));
+    await rest();
+    if (await choose(id, 30_000, () => plane.current === level)) return;
+    // Not everything stands on the map of a place: then one goes to the thing itself.
+    if (plane.current !== level) return;
+    // Of an address nothing is known of there is a record too, of no kind.
+    const t = world.tree(id);
+    if (t?.[0] === 'RECORD' && textOf(t, 'OF')) await plane.go(world.wayTo(level, id));
+    else say('The thing the link leads to is not here: it may have been deleted, or it has not arrived yet.');
+  } finally {
+    following = false;
+  }
+};
+/** After a reload: the level, as a map or a list, seen from where it was, with what was chosen. */
+const restore = async (): Promise<void> => {
+  const was = before;
+  if (!was || was.path.length < 2 || shown !== world) return void (before = undefined);
+  if (!(await soon(() => before === was && world.has(was.path[1]!), 30_000))) return;
+  await visit({ ...was, chosen: undefined });
+  if (was.chosen && before === was) await choose(was.chosen, 20_000, () => before === was);
+  if (before === was) before = undefined;
+};
+addEventListener('hashchange', () => { if (takeLink(sessionStorage)) void follow(); });
+// A link that waits for a sign-in says so, where one signs in.
+if (wanted(sessionStorage)) setTimeout(() => {
+  const box = document.querySelector('.ad4m');
+  if (carrier || !box || box.hasAttribute('data-busy')) return;
+  const line = el('p', 'waiting', 'A link to one thing was opened. Connect, and you are taken there.');
+  box.querySelector('dialog')?.prepend(line);
+  box.querySelector<HTMLButtonElement>('.open')?.click();
+}, 3000);
+
 /** What a new space can begin with, once there is a node that lets one make it. */
 const begin = (line: Rpc) => BEGINNINGS.map(({ from, label, icon, share, kinds: known }) => {
   const tree = JSON.parse(engine.tree(file(`data/${from}`))) as Tree;
@@ -976,7 +1066,10 @@ if (shown === world)
       // Who logs out is heard and seen no more: the microphone stops at once, and the call is left while there is still a line to say so.
       if (!spaces) await Promise.race([called.leave(), new Promise((ok) => setTimeout(ok, 3000))]).catch((e) => console.warn('leaving the call', e));
       world.beginnings = line ? begin(line) : [];
-      const before = world.links(world.root).length;
+      joins = line;
+      // Who logs out leaves no trace of where they were.
+      if (!spaces && carrier) forgetWhere(sessionStorage), (before = undefined);
+      const before_ = world.links(world.root).length;
       carrier = spaces;
       // A session the door can sign out of: not the node this page carries (the door hides Disconnect there).
       sheets.leave = spaces && !host ? () => document.querySelector<HTMLButtonElement>('.ad4m button[name=leave]')?.click() : undefined;
@@ -984,8 +1077,12 @@ if (shown === world)
       others.arrived();
       // The level one is in goes with the space it is of. At the start all circles are to be seen.
       if (!world.has(plane.current)) await plane.go([world.root]);
-      else if (plane.current === world.root && before !== world.links(world.root).length) plane.ease(() => {});
+      else if (plane.current === world.root && before_ !== world.links(world.root).length) plane.ease(() => {});
       tell();
+      if (spaces) {
+        document.querySelector('.ad4m dialog .waiting')?.remove();
+        void (wanted(sessionStorage) ? follow() : restore());
+      }
     }, host),
   );
 setInterval(() => plane.moving || world.leave(plane.currentPath), 30_000);

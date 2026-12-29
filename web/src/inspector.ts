@@ -23,6 +23,8 @@ export interface InspectorHost {
   shut(): void;
   /** What the browser itself can do with it on the canvas: open it there, connect it. */
   extra(id: string): HTMLElement[];
+  /** Copies a link that leads to this thing, where there can be one. */
+  link(id: string): (() => void) | undefined;
   /** What can be put in it, each kind once. */
   adds(id: string, offered: Offered[]): Offered[];
   /** What a person reads for the fields of this one, where the name of a field is no word for them. */
@@ -108,6 +110,8 @@ export class Inspector {
     const stepping = el('div', 'picks');
     stepping.append(...(rim?.acts ?? []).filter((a) => steps.has(a.id)).map(act(stepping)));
     acts.append(into, ...(rim?.acts ?? []).filter((a) => !steps.has(a.id)).map(act(acts)));
+    const copy = this.host.link(it);
+    if (copy) { const b = press('Copy link', copy); b.dataset.link = 'yes'; into.after(b); }
     const written = (list: typeof fields): HTMLElement[] => (list.length ? [rows(list, (field, box) => { const e = el('div', 'edit'); box.append(e); box.classList.add('writing'); this.host.ask(world.ask([field]), e, () => { e.remove(); box.classList.remove('writing'); this.shown = ''; this.look(this.id); }); })] : []);
     const said = (c: (typeof ties)[number]): HTMLElement => (c.a === it ? link(c.b, c.words || 'connected with') : ((p) => (p.append(` ${c.words || 'is connected with'} this`), p))(link(c.a)));
     const maker = (did: string, who: string, when: string): HTMLElement => {

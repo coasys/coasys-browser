@@ -143,6 +143,9 @@ How a thing stands is said by its flow, or by a field with a few words (`stand.t
 and green another colour is not counted. What has others below it that say how they stand takes it from them, as a ring, and is asked itself only
 when all of these agree. One press beside the chosen thing says it (`strip.ts`; another part of the page puts something there with
 `map.strip.add({ key, make })`). As a tree (`treeplace.ts`) each thing is a box with its name in it. `scripts/check-affairs.mjs`, `check-read.mjs`.
+Who takes a thing (`takes.ts`) is a field of its kind that leads to a person, else the one its set names with `WHO`: beside the chosen thing the
+faces of the people of the place take it with one press, and a name is written, as We writes it. A link to one thing (`goto.ts`) names the place
+and the thing in the fragment of the page's address and holds no token; who is not in the place is asked to join first.
 
 ## What stands around the canvas
 
@@ -510,6 +513,8 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/check-bare.mjs                      # a joined space whose kinds the node holds back
     AD4M_WORLD=… node scripts/check-calls.mjs                     # calls in it, and by the relay
     AD4M_WORLD=… node scripts/check-onmap.mjs                     # the people of a call on the map: two, and five with FIVE=1
+    AD4M_WORLD=… node scripts/check-who.mjs                       # who takes a thing: faces on the map, in the tree and the list; after world-who.mjs
+    AD4M_WORLD=… node scripts/check-link.mjs                      # a link to one thing, and where one was after a reload; after world-who.mjs
     node scripts/check-pace.mjs                                   # 60 pictures a second with 650 things and five of them
     AD4M_WORLD=… node scripts/check-ways.mjs                      # through the node, directly, and the switch between
     AD4M_WORLD=… node scripts/world-talk.mjs                      # a space as We makes it, and one with nothing in it: new for each run

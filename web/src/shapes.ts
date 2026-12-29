@@ -49,7 +49,8 @@ export interface PropertyShape {
 /** `uri` is the shape's own address, `parents` those of the shapes it says it is one of. */
 export interface Shape { name: string; cls: string; uri?: string; hint?: string; label?: string; colour?: number; icon?: string; /** Of what is suggested in a call it is shown before the others: the lowest first. */ first?: number; /** What people read, where the hints are for a model: by field, and for the kind itself under no name. */ say?: Record<string, string>; /** It is for connecting two things: `CONNECTS ( FROM, TO, WORDS )`, by the names of its fields. */ connects?: Tree; /** How they stand on a level, as a tree. */ arrange?: Tree; /** There is one of it, and not a list. */ one?: boolean; section?: string; parents: string[]; /** Those of `parents` it does not say itself: they are said for it. */ assumed?: string[]; abstract: boolean; properties: PropertyShape[] }
 /** How a record of some shapes goes from state to state. `needs`: so many people have to say so. */
-export interface Flow { name: string; of: string[]; hint?: string; states: { name: string; hint?: string }[]; steps: Step[] }
+/** `entry`: it begins at a state nobody sees, from which it is put where it stands (a flow We installed). */
+export interface Flow { name: string; of: string[]; hint?: string; states: { name: string; hint?: string }[]; steps: Step[]; entry?: boolean }
 export interface Step { name: string; from: string; to: string; needs: number; hint?: string }
 /** Where a record is in a flow. Without a state it has not begun. `votes` are those for a step that needs more. */
 export interface Run { flow: string; state?: string; votes?: { to: string; by: string }[] }

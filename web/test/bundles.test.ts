@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { bringing, flowChange, meansOf, shapeChange, type ShapeChange, notABundle, ofBundle } from '../src/dna';
-import { bundleDna } from '../src/ad4m/dna';
+import { bundleDna, readyDna } from '../src/ad4m/dna';
 import { shapeJson } from '../src/ad4m/kinds';
 import { labelsOf, questionsOf, setOf } from '../src/dna-map';
 import { offered, outcome } from '../src/can';
@@ -34,8 +34,9 @@ test('every bundle is whole: addresses of its own, words for people, links that 
     const own = names(ofBundle(b, 'SHAPE'));
     for (const k of ofBundle(b, 'SHAPE')) {
       assert.ok(textOf(k, 'WHAT_FOR') && textOf(k, 'LABEL') && textOf(k, 'ICON'), `${key}: ${textOf(k, 'NAME')}`);
-      // Two bundles with a kind of the same name would stand in each other's way.
-      assert.ok(!all.has(textOf(k, 'NAME')!), textOf(k, 'NAME'));
+      // Two bundles with a kind of the same name would stand in each other's way. The one that does: the Coasys app's
+      // “Question” is what We calls it, and our set of topics has one of its own.
+      assert.ok(!all.has(textOf(k, 'NAME')!) || textOf(k, 'NAME') === 'Question', textOf(k, 'NAME'));
       all.add(textOf(k, 'NAME')!);
       for (const r of k[3].filter((c) => c[0] === 'RELATION' && part(c, 'SHAPE'))) assert.ok(own.includes(textOf(r, 'SHAPE')), `${key}: ${textOf(r, 'NAME')}`);
     }
@@ -181,8 +182,9 @@ const named = (dna: { shapes: object[] }) => dna.shapes.map((s) => {
 });
 
 test('every kind of every set says which field is its name, but what has none: a line, a loan and what is said', () => {
-  const all = [...bundles.values()].flatMap((b) => named(bundleDna(ofBundle(b, 'SHAPE'), [], () => undefined)));
-  assert.deepEqual(all.sort(), ['Answer:text', 'Book:title', 'Call:', 'Connection:', 'Decision:title', 'Event:title', 'Item:name', 'Loan:', 'Message:', 'Note:text', 'Option:title', 'Question:question', 'Quote:text', 'StateOfAffair:title', 'Task:title', 'Topic:name']);
+  // A set that is written from what We makes (`READY`) is asked as it is written, and not as its tree says it.
+  const all = [...bundles.values()].flatMap((b) => named(textOf(b, 'READY') ? readyDna(textOf(b, 'READY')!, ofBundle(b, 'SHAPE'), [], () => true) : bundleDna(ofBundle(b, 'SHAPE'), [], () => undefined)));
+  assert.deepEqual(all.sort(), ['ActionItem:title', 'AgendaItem:title', 'Answer:text', 'Book:title', 'Call:', 'Connection:', 'Decision:title', 'DiscussionTopic:title', 'Event:title', 'Item:name', 'Loan:', 'Message:', 'Note:text', 'Option:title', 'Position:statement', 'Question:question', 'Question:text', 'Quote:text', 'StateOfAffair:title', 'Task:title', 'Topic:name']);
 });
 
 test('a kind made by hand says it too: the field the page calls a thing by, else its first text, and never a choice', () => {
@@ -205,12 +207,12 @@ test('a note hangs on anything and is nothing that is said: it does not become t
 });
 
 test('the sets say themselves which of them stand in the empty place', () => {
-  assert.deepEqual(atHand([...bundles.values()].map(setOf)).map((s) => s.key), ['affairs', 'tasks', 'notes', 'decisions']);
+  assert.deepEqual(atHand([...bundles.values()].map(setOf)).map((s) => s.key), ['coasys', 'affairs', 'tasks', 'notes']);
 });
 
 test('a set asks a person for the first field in words of its own, and the sentence for the model is offered to nobody who writes', () => {
   const asks = questionsOf([...bundles.values()].map(setOf));
-  for (const key of ['affairs', 'tasks', 'notes', 'decisions']) for (const k of ofBundle(bundles.get(key)!, 'SHAPE')) {
+  for (const key of ['coasys', 'affairs', 'tasks', 'notes', 'decisions']) for (const k of ofBundle(bundles.get(key)!, 'SHAPE')) {
     const q = asks.get(textOf(k, 'ADDRESS')!);
     assert.ok(q && k[3].some((p) => p[0] === 'PROPERTY' && textOf(p, 'NAME') === q.field && part(p, 'REQUIRED')), textOf(k, 'NAME'));
     assert.match(q!.text, /^[A-Z].*\?$/);

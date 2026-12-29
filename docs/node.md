@@ -107,7 +107,7 @@ AppImage. The executor is the one AD4M's CI built for the commit in `desktop/exe
 - Universe `development`; `COASYS_BROWSER_UNIVERSE=local` for checks.
 
 A new space can begin with the shapes and flows of a tree (`BEGINNINGS` in `scenario.ts`, written by `ad4m/dna.ts`), or with those of the Coasys app
-as We makes them (`scripts/coasys-shapes.mjs`).
+as We makes them (`scripts/coasys-shapes.mjs`): that one is offered first, and "State of affairs" can be taken beside it with one press.
 
 How it is packed and checked: [checks.md](checks.md#the-program).
 

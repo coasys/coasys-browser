@@ -120,8 +120,10 @@ export class Undo {
     this.bundle = was;
     if (no) { for (const act of [...step.acts].reverse()) await this.undone(source, act); return no; }
     if (!step.acts.length) return '';
+    // What came of it is looked at while whoever did it goes on. Only who takes it back waits for that.
+    const lands = step.acts.filter((act) => act.kind === 'judge' || this.makes(act));
+    if (lands.length) step.sure = (async () => { for (const act of lands) await this.lands(source, act); return true; })();
     this.push(step);
-    for (const act of step.acts) if (act.kind === 'judge' || this.makes(act)) await this.lands(source, act);
     return '';
   }
 
@@ -210,7 +212,8 @@ export class Undo {
   private async lands(source: string, act: Act): Promise<boolean> {
     for (const until = this.now() + ARRIVES; this.now() < until; await wait(120)) {
       const t = this.host.open(source, act.id);
-      if (!t || part(t, 'PENDING') || !offered(t).length) continue;
+      // As the node has it, and not as I see it already.
+      if (!t || part(t, 'PENDING') || part(t, 'SENDING') || !offered(t).length) continue;
       if (act.kind === 'judge' && part(t, 'SUGGESTED')) continue;
       act.as = this.look(source, act.id);
       // A yes is worked in by the node bit by bit: it is as it will be once nothing has changed for a while.

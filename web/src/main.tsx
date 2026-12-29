@@ -620,7 +620,7 @@ const canvas = (): void => {
   requestAnimationFrame(() => fly.look(id, called.where?.id === at!.address ? at!.address : '', items, (a) => openAt(at!.source, a), frame));
 };
 world.trouble = (why) => say(why);
-world.onKept = (id) => say('Kept. It is on the place now, and in this call.', { label: 'Only in the call', run: () => world.onlyInCall(id) });
+world.onKept = (id) => { const at = called.where; const n = at && maybes ? maybes.waiting(at.source, at.id).length : 0; say(`Kept. It is on the place now, and in this call.${n ? ` ${n} other suggestion${n === 1 ? ' waits' : 's wait'}.` : ''}`, { label: 'Only in the call', run: () => world.onlyInCall(id) }); };
 /** Somebody waits for an answer: said wherever one is, with the way there. */
 const urgent = el('div', 'urgent');
 urgent.setAttribute('role', 'status');

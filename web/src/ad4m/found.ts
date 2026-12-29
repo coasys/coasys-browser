@@ -158,12 +158,18 @@ interface One { on: boolean; /** The kinds it is read for. */ seeks: string[]; l
 export class Found {
   private calls = new Map<string, One>();
   marks = new Map<string, Mark>();
+  /** How often they were asked for, and at which of these times something was decided: an answer that was on its way then still has it. */
+  private turn = 0;
+  private judged = new Map<string, number>();
+  /** So often one after the other they could not be read. */
+  private missed = 0;
   private stale = true;
   private busy?: Promise<void>;
   private timer?: ReturnType<typeof setInterval>;
   constructor(private air: Air) {}
   private now = (): number => (this.air.now ?? Date.now)();
 
+  private again?: ReturnType<typeof setTimeout>;
   /** The mark over a record. Asked for the first time, all of the space are read. */
   mark(id: string): Mark | undefined {
     if (this.stale && !this.busy) this.read();
@@ -173,12 +179,19 @@ export class Found {
   suggested = async (): Promise<Set<string>> => new Set((await this.air.finder.overlays()).filter((m) => m.kind === 'create').map((m) => m.base));
   private read(): void {
     this.stale = false;
+    const turn = ++this.turn;
     this.busy = this.air.finder.overlays().then((list) => {
-      const now = new Map(list.map((m) => [m.base, m]));
+      this.missed = 0;
+      const now = new Map(list.filter((m) => (this.judged.get(m.base) ?? 0) < turn).map((m) => [m.base, m]));
+      this.judged.clear();
       const other = JSON.stringify([...now]) !== JSON.stringify([...this.marks]);
       this.marks = now;
       if (other) this.air.changed();
-    }, (e) => console.warn('suggestions', e)).finally(() => { this.busy = undefined; if (this.stale) this.read(); });
+    }, (e) => {
+      console.warn('suggestions', e);
+      // Without another try what is decided meanwhile, here or elsewhere, would stand there as if nobody had.
+      this.again = setTimeout(() => { this.stale = true; this.air.changed(); }, Math.min(30_000, 1000 * 2 ** this.missed++));
+    }).finally(() => { this.busy = undefined; if (this.stale) this.read(); });
   }
 
   at(call: string): { state: State; on: boolean; known: boolean; behind: number; lines: number; items: string[]; /** Things that were there and are spoken of, with the time of the last line. */ again: [string, string][]; /** What is new, and how many changes to what was there are suggested: those are never kept all at once. */ open: string[]; changes: number; by: string; detail: string; lacks: string } {
@@ -330,11 +343,13 @@ export class Found {
     if (call) await this.air.skipped(call, title);
     await this.air.finder.judge(base, keep);
     this.marks.delete(base);
+    this.judged.set(base, this.turn);
     if (!keep) for (const one of this.calls.values()) one.items = one.items.filter((i) => i !== base);
     this.stale = true;
     this.air.changed();
   }
   stop(): void {
+    clearTimeout(this.again);
     for (const one of this.calls.values()) clearTimeout(one.watch);
     clearInterval(this.timer);
   }

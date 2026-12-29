@@ -262,7 +262,7 @@ export class Ask {
     if (!makes) this.more(false);
     this.back.hidden = !undo;
     // On a phone the talk of the bar at the top does that: the row has no room for another.
-    this.show.hidden = this.host.pinned() || phone;
+    this.show.hidden = this.host.pinned() || phone || !tabs.length;
     this.show.setAttribute('aria-expanded', String(open));
     this.show.setAttribute('aria-label', (this.show.title = open ? 'Put away what was said' : 'Show what was said'));
     const room = this.field.clientWidth;

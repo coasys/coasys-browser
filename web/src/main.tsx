@@ -253,6 +253,8 @@ const spotOf = (id: string): Spot | undefined => {
   const space = carrier?.spaceOf(source);
   return space ? { source, space, place: world.label(`${source}|`).name, at: world.label(id).name } : undefined;
 };
+/** Whether something can be read over the line there: what the people said, or the agent. In a private example there is neither. */
+const readsAt = (id: string): boolean => Boolean(writesAt(id)) && (side.offers(talksAt(id)) || agent.offers(spotOf(id)));
 /** The one line at the bottom: to the people here, or to the agent. */
 const ask: Ask = new Ask({
   place: () => writesAt(plane.current),
@@ -269,7 +271,7 @@ const ask: Ask = new Ask({
   tabs: () => [...(side.line ? ['chat' as const] : []), ...(agent.offers(spotOf(plane.current)) ? ['agent' as const] : []), ...(called.live || (side.reads && !side.line) ? ['transcript' as const] : [])],
   tab: () => (ask.target === 'agent' ? 'agent' : side.reads ? 'transcript' : 'chat'),
   turn: (tab: Tab) => { if (tab !== 'agent') side.turn(tab); ask.choose(tab === 'agent' ? 'agent' : 'chat'); },
-  open: () => asked.has('talk'),
+  open: () => asked.has('talk') && readsAt(plane.current),
   setOpen: (on) => (on ? asked.has('talk') || raise() : shut('talk')),
   pinned,
   pin: (on) => { localStorage.setItem(PIN, on ? 'yes' : 'no'); raise(); },
@@ -578,7 +580,7 @@ addEventListener('keydown', (e) => {
   e.stopImmediatePropagation();
 }, true);
 // What was said goes before the level does, and after whatever takes the key for itself.
-plane.before = () => { const on = asked.has('talk') && !pinned() && Boolean(writesAt(plane.current)); if (on) shut('talk'); return on; };
+plane.before = () => { const on = asked.has('talk') && !pinned() && readsAt(plane.current); if (on) shut('talk'); return on; };
 addEventListener('keydown', (e) => {
   if (e.key?.toLowerCase() !== 'o' || e.ctrlKey || e.metaKey || e.altKey || e.composedPath().some((n) => n instanceof HTMLElement && (/^(input|textarea|select)$/i.test(n.tagName) || n.isContentEditable))) return;
   e.preventDefault();
@@ -792,7 +794,7 @@ const beside = (): void => {
   const other = picked !== pickedNow;
   pickedNow = picked;
   if (other) (resting = Date.now() + 380), setTimeout(() => !plane.moving && plane.settle(), 400);
-  const over = !pinned() && asked.has('talk') && Boolean(writesAt(id));
+  const over = !pinned() && asked.has('talk') && readsAt(id);
   const agents = ask.target === 'agent';
   // They stand in the sheet over the line, or pinned in the column. Moved only when that changes: a list that is moved loses where it was.
   const into = pinned() ? left : ask.body;
@@ -1084,8 +1086,8 @@ function tell(): void {
     about: docked(id),
     outline: west(id) === 'outline',
     hasOutline: shown === world && world.modeOf(id) !== 'raw' && outline.here,
-    talk: Boolean(writesAt(id)),
-    talking: asked.has('talk') && Boolean(writesAt(id)),
+    talk: readsAt(id),
+    talking: asked.has('talk') && readsAt(id),
     news: shown === world && Boolean(world.at(id)) && !side.shows(talksAt(id)) && unread.is(split(id).source, split(talksAt(id)).address),
     faces: shown === world ? (world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []) : []).slice(0, 4).map((f) => ({ name: plainly(f.name), did: f.did ?? '', initial: f.picture ? '' : ([...f.name][0] ?? '?').toUpperCase(), tint: tintOf(f.hue), picture: f.picture ?? '' })) : [],
     more: Math.max(0, (shown === world && world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []).length : 0) - 4),

@@ -44,7 +44,7 @@ export function ofSet(set) {
     const base = { path, name, interpretation_hint: said(rest, 'MODEL') ?? said(rest, 'WHAT_FOR'), ...(/, REQUIRED\b/.test(rest) ? { min_count: 1 } : {}), ...(many ? {} : { max_count: 1 }) };
     const to = /SHAPE (\w+)/.exec(rest)?.[1];
     if (kind === 'RELATION') return { ...base, node_kind: 'IRI', relation_kind: many ? 'hasMany' : 'hasOne', ...(to ? { target_class_name: to } : {}), adder: link('addLink', path), remover: link('removeLink', path) };
-    const options = [...rest.matchAll(/VALUE (\w+) \( LABEL "([^"]+)" \)/g)].map(([, value, label]) => ({ value, label }));
+    const options = [...rest.matchAll(/VALUE (\w+) \( LABEL "([^"]+)"[^)]*\)/g)].map(([, value, label]) => ({ value, label }));
     const first = !named && !options.length;
     named ||= first;
     return { ...base, ...(first ? { identity: true } : {}), datatype: `${XSD}string`, writable: true, ...(options.length ? { in: options } : {}), setter: link('setSingleTarget', path) };

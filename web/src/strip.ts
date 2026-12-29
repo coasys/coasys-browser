@@ -2,7 +2,7 @@
  * What stands beside the thing one has chosen on the map: how it stands, to be said with one press, and room for what else is done with a
  * thing most often. Four things at most: all the others are in the panel at the side. A part that has nothing to say is not there.
  */
-import type { Sayings } from './levels';
+import type { Sayings, Staged } from './levels';
 import { el } from './panel';
 
 /** So many parts, with how it stands. */
@@ -19,6 +19,8 @@ export class Strip {
   private more: Part[] = [];
   private refused = '';
   private id?: string;
+  /** The step that waits for its words, and what is written so far. */
+  private asks?: { key: string; text: string };
   /** `say`: what one press can say of a thing. `sent`: something was, or could not be. */
   constructor(private say: (id: string) => Sayings | undefined, private sent: () => void) {
     this.el.hidden = true;
@@ -32,14 +34,15 @@ export class Strip {
     this.shown = '';
   }
   look(id: string | undefined, name = ''): boolean {
-    if (id !== this.id) (this.id = id), (this.refused = '');
+    if (id !== this.id) (this.id = id), (this.refused = ''), (this.asks = undefined);
     const said = id === undefined ? undefined : this.say(id);
-    const parts = id === undefined ? [] : this.more.flatMap((p) => { const e = p.make(id); return e ? [e] : []; }).slice(0, MOST - (said?.list.length ? 1 : 0));
-    const on = Boolean(said?.list.length || parts.length);
+    const parts = id === undefined ? [] : this.more.flatMap((p) => { const e = p.make(id); return e ? [e] : []; }).slice(0, MOST - (said?.list.length || said?.stage ? 1 : 0));
+    const { stage } = said ?? {};
+    const on = Boolean(said?.list.length || stage || parts.length);
     this.el.hidden = !on;
     if (!on || !id) return (this.shown = ''), false;
     const note = this.refused || (said?.note === 'saving' ? '' : (said?.note ?? ''));
-    const now = JSON.stringify([id, said?.of, said?.dots, said?.worked, said?.list.map((s) => [s.key, s.word, s.css, s.on]), note, parts.map((p) => p.dataset.now ?? '')]);
+    const now = JSON.stringify([id, said?.of, said?.dots, said?.worked, said?.list.map((s) => [s.key, s.word, s.css, s.on]), stage && [stage.word, stage.css, stage.shown, stage.steps.map((s) => [s.key, s.word])], this.asks?.key, note, parts.map((p) => p.dataset.now ?? '')]);
     if (now === this.shown) return true;
     this.shown = now;
     this.el.setAttribute('aria-label', `${name}: what is done with it`);
@@ -53,15 +56,59 @@ export class Strip {
       b.dataset.say = s.key;
       b.title = s.word;
       b.style.setProperty('--mark', s.css);
-      b.append(el('i'));
+      b.append(((i) => (s.sign && (i.dataset.sign = s.sign), i))(el('i')));
       if (said!.dots) b.setAttribute('role', 'radio'), b.setAttribute('aria-checked', String(s.on)), b.setAttribute('aria-label', s.word);
       else b.append(el('span', '', said!.worked ? (s.on ? s.word : `${s.word}?`) : s.word)), said!.worked && b.setAttribute('aria-pressed', String(s.on));
       b.onclick = () => { this.refused = s.press() ?? ''; this.sent(); };
       group.append(b);
     }
-    this.el.replaceChildren(...(said?.list.length ? [group] : []), ...parts, ...(note ? [((p) => (p.setAttribute('role', 'status'), p))(el('p', 'note', note))] : []));
+    this.el.toggleAttribute('data-staged', Boolean(stage));
+    this.el.replaceChildren(...(stage ? this.staged(stage) : []), ...(said?.list.length ? [group] : []), ...parts, ...(note ? [((p) => (p.setAttribute('role', 'status'), p))(el('p', 'note', note))] : []));
     if (had !== undefined) [...this.el.querySelectorAll<HTMLElement>('[data-say]')].find((b) => b.dataset.say === had)?.focus({ preventScroll: true });
     return true;
+  }
+  /** Where it is in its flow, what somebody showed, and the steps from there: the one that leads on first. */
+  private staged({ word, css, steps, shown }: Staged): HTMLElement[] {
+    const at = el('span', 'stands', word);
+    at.style.setProperty('--mark', css);
+    const out: HTMLElement[] = word ? [at] : [];
+    if (shown) {
+      // What somebody wrote is words. Only an address that is one, and nothing else, can be pressed.
+      const link = /^https?:\/\/[^\s<>"]+$/.test(shown.text) ? shown.text : '';
+      const e = el(link ? 'a' : 'span', 'shown', shown.text ? `${shown.by}: ${link ? link.replace(/^https?:\/\//, '') : shown.text}` : `by ${shown.by}`);
+      e.title = shown.text || shown.by;
+      if (link) Object.assign(e, { href: link, target: '_blank', rel: 'noopener noreferrer' });
+      out.push(e);
+    }
+    const ask = steps.find((s) => s.key === this.asks?.key);
+    if (this.asks && ask) {
+      const form = el('form', 'words');
+      const field = el('input');
+      field.placeholder = ask.asks!;
+      field.setAttribute('aria-label', ask.asks!);
+      field.maxLength = 300;
+      field.value = this.asks.text;
+      field.oninput = () => { if (this.asks) this.asks.text = field.value; };
+      field.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') (this.asks = undefined), this.sent(); };
+      const go = el('button', 'go', ask.word);
+      go.type = 'submit';
+      form.onsubmit = (e) => { e.preventDefault(); const text = field.value.trim(); if (!text) return field.focus(); this.asks = undefined; this.refused = ask.press(text) ?? ''; this.sent(); };
+      form.append(field, go);
+      requestAnimationFrame(() => field.isConnected && field.focus({ preventScroll: true }));
+      return [...out, form];
+    }
+    const group = el('div', 'steps');
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', 'What comes next');
+    for (const s of steps.slice(0, STEPS)) {
+      const b = el('button', s.back ? 'returns' : '', s.word);
+      b.type = 'button';
+      b.dataset.step = s.key;
+      b.style.setProperty('--mark', s.css);
+      b.onclick = () => { if (s.asks) this.asks = { key: s.key, text: '' }; else this.refused = s.press() ?? ''; this.sent(); };
+      group.append(b);
+    }
+    return steps.length ? [...out, group] : out;
   }
   /** Under the thing, or over it where there is no room; never outside, and not over what lies on the map. */
   put(at: Box, w: number, h: number, top: number, covers: DOMRect[], /** What it rather stands on none of: cards, names and other things. */ words: [number, number, number, number][] = []): void {

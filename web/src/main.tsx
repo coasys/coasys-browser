@@ -624,10 +624,10 @@ living.of = (source) => {
   const m = world.allOf(source);
   // The newest first: these are what one knows.
   for (const t of [...(m?.things ?? [])].sort((a, b) => (b.made ?? '').localeCompare(a.made ?? ''))) {
-    if (t.flow === undefined || !t.state) continue;
-    const flow = m!.flows[t.flow]!.name;
+    const [flow, state] = t.stage ? [t.stage.flow, t.stage.state] : [t.flow === undefined ? undefined : m!.flows[t.flow]!.name, t.state];
+    if (flow === undefined || !state) continue;
     const at = out.get(flow) ?? {};
-    const here = (at[t.state] ??= { n: 0, some: [] });
+    const here = (at[state] ??= { n: 0, some: [] });
     here.n++;
     if (here.some.length < 3) here.some.push({ id: t.id, name: t.name, css: cssOf(m!.marks[t.mark], t.mark) });
     out.set(flow, at);

@@ -96,7 +96,7 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… [CASE=we,bare] node scripts/check-below.mjs      # any thing below any other, with the older kinds of We too; the List and the tree follow
     AD4M_WORLD=… node scripts/check-link.mjs                      # a link to one thing, and where one was after a reload; after world-who.mjs
     node scripts/check-pace.mjs                                   # 60 pictures a second with 650 things and five of them
-    AD4M_WORLD=… node scripts/check-ways.mjs                      # through the node, directly, and the switch between
+    AD4M_WORLD=… node scripts/check-ways.mjs                      # through the host, directly, and the switch between
     AD4M_WORLD=… node scripts/world-talk.mjs                      # a space as We makes it, and one with nothing in it: new for each run
     AD4M_WORLD=… node scripts/check-talk.mjs                      # the chat of every shared place
     AD4M_WORLD=… MODEL_PORT=… node scripts/check-ask.mjs          # the line at the bottom: two people, and the agent with a scripted model; after a new world-talk.mjs

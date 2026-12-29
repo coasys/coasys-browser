@@ -85,7 +85,7 @@ parts.out = async () => {
     const [ring, begin] = [await boxOf(page, '[data-my=me]'), await boxOf(page, '.land-words .none:nth-of-type(2), .land-words .none:last-of-type')];
     ok(`signed out, ${size}: it lies on nothing that is said there`, over(ring, begin) <= 0, [ring, begin]);
     await page.locator('[data-my=me]').click();
-    ok(`signed out, ${size}: it leads to how the app looks and to signing in`, (await page.locator('dialog.mine [data-look]').count()) === 3 && (await page.locator('dialog.mine').getByRole('button', { name: 'Connect' }).isVisible()));
+    ok(`signed out, ${size}: it leads to how the app looks and to signing in`, (await page.locator('.layer[open] [data-look]').count()) === 3 && (await page.locator('.layer[open]').getByRole('button', { name: 'Connect' }).isVisible()));
     await p.shot('out');
     ok(`signed out, ${size}: no errors`, !p.errors.length, p.errors);
     await page.context().close();
@@ -163,19 +163,19 @@ parts.panel = async () => {
   ok('phone: then I am there again', await m.page.locator('.my-me .my-ring').isVisible());
   await m.page.context().close();
 };
-/** All that the round sign and the gear led to, counted before they went. */
-const LED = { looks: ['Light', 'Dark', 'As the system'], areas: ['Overview', 'Account', 'Appearance', 'AI & connections', 'Devices', 'Advanced'] };
-const led = async (p, tag) => {
+/** This app is one press from here, with the looks and, where nobody is signed in, the way in; My host is the device beside me (`check-sheet.mjs` has what is on them). */
+const led = async (p, tag, signed) => {
   const { page } = p;
   await toApp(page);
-  const looks = await page.locator('dialog.mine [data-look]').allInnerTexts();
-  const ways = await page.locator('dialog.mine [data-way]').allInnerTexts();
-  await page.locator('dialog.mine .shut').click();
+  const looks = (await page.locator('.layer[open] [data-look]').allInnerTexts()).map((t) => t.trim());
+  const text = await page.locator('.layer[open]').innerText();
+  await page.keyboard.press('Escape');
   await toSettings(page);
-  await p.settle(900);
-  const nav = (await page.locator('.frame.current .sheet nav button[data-go]').allInnerTexts()).map((t) => t.split('\n')[0]);
-  const missing = [...LED.looks.filter((l) => !looks.includes(l)), ...LED.areas.filter((a) => !nav.includes(a))];
-  ok(`${tag}: all that the round sign and the gear led to is reached`, !missing.length && ways.length >= 2, { missing, looks, ways, nav });
+  await page.waitForTimeout(500);
+  const ways = await page.locator('.layer[open] .way .sname').allInnerTexts();
+  const door = await page.locator('.layer[open] we-button', { hasText: /^\s*Connect\s*$/ }).count();
+  ok(`${tag}: This app and My host are reached, and all in them`, looks.join() === 'Light,Dark,System' && /Camera and microphone/.test(text) && /Themes and reading[\s\S]*Shortcuts[\s\S]*What is kept here/.test(text) && (signed ? ways.includes('Backup') && /Log out/.test(text) : door === 1), { looks, ways, text });
+  await page.keyboard.press('Escape');
 };
 parts.reach = async () => {
   const p = await open('d', 0);
@@ -195,18 +195,11 @@ parts.reach = async () => {
   const q = await person(await browser.newContext({ viewport: SIZES.d }), { url: mira.url, token: mira.token, shut: true, query: 'machine=1' });
   await q.until(() => window.browser?.world.links('home').length > 1, null, 20000);
   await q.settle(700);
-  await led(q, 'signed in, at home');
-  await q.page.locator('.frame.current .sheet nav button[data-go$="|account"]').click();
-  await q.page.waitForTimeout(500);
-  ok('signing out is in Account', /Log out/.test(await q.page.locator('.frame.current .sheet main').innerText()) || /Disconnect/.test(await q.page.locator('.frame.current .sheet main').innerText()));
-  await q.page.locator('.frame.current .sheet nav button[data-go$="|advanced"]').click();
-  await q.page.waitForTimeout(500);
-  ok('the backup is in Advanced', /Backup/.test(await q.page.locator('.frame.current .sheet main').innerText()));
-  ok('camera and microphone are in Advanced', /Camera & microphone/i.test(await q.page.locator('.frame.current .sheet main').innerText()));
-  await q.go();
+  await led(q, 'signed in, at home', true);
   await q.page.locator('[data-my=device]').click();
-  await q.settle(900);
-  ok('my device leads to its page', /This computer|Host|Devices/.test(await q.page.locator('.frame.current .sheet nav [aria-current]').innerText()), await q.page.locator('.frame.current .sheet nav').innerText());
+  await q.page.waitForTimeout(600);
+  ok('my device leads to My host, and the camera stays', (await q.page.locator('.layer[open] h1').innerText()) === 'My host' && (await q.at()) === 'home', await q.page.locator('.layer[open]').innerText());
+  await q.page.keyboard.press('Escape');
   await q.go();
   const place = (await places(q.page)).out;
   await q.go(place);
@@ -317,11 +310,11 @@ parts.ways = async () => {
   await still(page);
   ok('from all my places Esc goes back one step', (await state(page)).my === 'half');
   await page.locator('[data-my=me]').click();
-  ok('a press on my face opens me', await page.locator('dialog.mine').isVisible());
-  await page.locator('dialog.mine .shut').click();
+  ok('a press on my face opens me', await page.locator('.layer[open]').isVisible());
+  await page.locator('.layer[open] .layer-x').click();
   await page.locator('.my-app').click();
-  ok('“This app” has how it looks', (await page.locator('dialog.mine h2').innerText()) === 'This app' && (await page.locator('dialog.mine [data-look]').count()) === 3);
-  await page.locator('dialog.mine .shut').click();
+  ok('“This app” has how it looks', (await page.locator('.layer[open] h1').innerText()) === 'This app' && (await page.locator('.layer[open] [data-look]').count()) === 3);
+  await page.locator('.layer[open] .layer-x').click();
   await page.locator('.my-land [data-make]').click();
   ok('a new place is asked for from there, as at home', await page.locator('.land-ask').isVisible());
   await page.keyboard.press('Escape');

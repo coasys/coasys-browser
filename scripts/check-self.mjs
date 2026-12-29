@@ -41,7 +41,7 @@ const before = await said(mira);
 const m = await open('mira', await grant(mira, NOW));
 await toSelf(m);
 const ways = await m.page.locator('.me-page [data-way]').allInnerTexts();
-ok('from Me no way leads into the zooming settings', !ways.some((w) => /all settings|your profile|camera and mic/i.test(w)), ways);
+ok('from Me one goes one deeper in the same layer, and nowhere else', ways.map((w) => w.split('\n')[0]).join() === 'Sign-in and recovery,Your profile, field by field' && (await m.at()) === 'home', ways);
 await m.shot('1-me');
 await change(m, 'name');
 ok('a press on “Change” beside the name, and it is written there, with what it was', (await m.page.locator('.me-field').inputValue()) === 'Mira Okafor' && (await m.page.evaluate(() => document.activeElement?.className)) === 'me-field', await m.page.locator('.me-field').inputValue());

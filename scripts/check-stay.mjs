@@ -52,7 +52,7 @@ const holds = (p, t) => p.page.evaluate((x) => [JSON.stringify({ ...sessionStora
 const dead = (t) => new Promise((r) => { const ws = new WebSocket(`${world.url.replace('http', 'ws')}/api/v1/ws?token=${t}`); ws.onclose = ws.onerror = () => r(true); ws.onopen = () => ws.send(JSON.stringify({ id: '1', type: 'perspective.all', params: {} })); ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id === '1') r(Boolean(d.error)); }; setTimeout(() => r(false), 3000); });
 const dialog = (p) => p.page.evaluate(() => document.querySelector('.ad4m dialog').open || document.querySelector('.ad4m .open').click());
 const connect = async (p) => { await dialog(p); await p.page.locator('.ad4m button:is([name=write], [name=again]):visible').click(); return isIn(p); };
-const leave = async (p) => { await dialog(p); await p.page.locator('.ad4m button[name=leave]').click(); };
+const leave = async (p) => { await dialog(p); await p.page.locator('.ad4m button[name=leave]').click(); await p.page.evaluate(() => (window.before = true)); await p.page.locator('dialog.logout button[name=go]').click(); await p.page.waitForFunction(() => !window.before && document.querySelector('.ad4m output'), null, { timeout: 30000 }); };
 
 const a = await person(context, { url: world.url, shots: process.argv[2] });
 listen(a.page);
@@ -131,7 +131,8 @@ if (part !== '2') {
 if (part !== '1') {
   if (await a.page.evaluate(() => !window.node)) ok('connected for the second half', await connect(a), await a.page.locator('.ad4m output').textContent());
   // ---- a session that ended while its node was away: the page waits, and is told when the node is back ----
-  const revoke = async (t) => { const client = new Ad4mClient(world.url, t); await client.agent.logout(); client.close(); };
+  // The host may cut the line of an ended session before its answer is through: then the client says 401, and it is ended all the same.
+  const revoke = async (t) => { const client = new Ad4mClient(world.url, t); await client.agent.logout().catch((e) => { if (e.status !== 401) throw e; }); client.close(); };
   const ended = (p, ms) => p.until(() => /Your session ended/.test(document.querySelector('.ad4m output').textContent) && document.querySelector('.ad4m .open').textContent === 'Connect AD4M', null, ms);
   const says = async (p) => [await p.page.locator('.ad4m .open').textContent(), await p.page.locator('.ad4m output').textContent()];
   const fifth = await token(a);

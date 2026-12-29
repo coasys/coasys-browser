@@ -755,7 +755,7 @@ VIEW
                                   we:text
                                     PROP ( NAME variant, VALUE "footnote" )
                                     PROP ( NAME color, VALUE "text-muted" )
-                                    TEXT "Set up local AI in the ADAM launcher on this node, or ask its operator."
+                                    TEXT "Set up local AI in the ADAM launcher on this host, or ask its operator."
                           ELSE
                             we:text
                               PROP ( NAME variant, VALUE "footnote" )

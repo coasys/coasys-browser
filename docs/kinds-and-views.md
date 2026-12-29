@@ -194,6 +194,6 @@ of the place with their ids. The rest it finds with its tools. It can not write 
 away: it is told so, and what is guarded is refused when it proposes it all the same (`agent/use.ts`).
 
 The model is the one the node uses by default, or else its first for words. Without one the line says so in a sentence, with the way to set one up
-for who may. Signed in from the web it works too, see [node.md](node.md#the-node-in-the-settings).
+for who may. Signed in from the web it works too, see [node.md](node.md#my-host-and-the-other-two-places).
 
 How this is checked: [checks.md](checks.md#kinds-views-and-the-agent).

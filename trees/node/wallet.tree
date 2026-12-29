@@ -14,12 +14,12 @@ VIEW
         PROP ( NAME r, VALUE "surface" )
         we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "In it now" )
         we:text ( PROP ( NAME variant, VALUE "heading-lg" ), PROP ( NAME data-balance, VALUE true ), TEXT ( EXPR "thing.fields.joined == 'true' ? thing.fields.balance : 'No wallet yet'" ) )
-        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "thing.fields.joined == 'true' ? 'Kept in the network of Unyt' : 'This node has not joined the payment network'" ) )
+        we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "thing.fields.joined == 'true' ? 'Kept in the network of Unyt' : 'This host has not joined the payment network'" ) )
       we:Row
         PROP ( NAME gap, VALUE "500" )
         we:Column
           we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "Payment program" )
-          we:text ( TEXT ( EXPR "thing.fields.installed ? `runs ${thing.fields.installed}` : `not installed, this node brings ${thing.fields.bundled}`" ) )
+          we:text ( TEXT ( EXPR "thing.fields.installed ? `runs ${thing.fields.installed}` : `not installed, this host brings ${thing.fields.bundled}`" ) )
         we:Column
           we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "Others in the network" )
           we:text ( TEXT ( EXPR "thing.fields.peers ? thing.fields.peers : 'none seen'" ) )

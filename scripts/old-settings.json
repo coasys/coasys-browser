@@ -1,0 +1,1287 @@
+{
+ "example": {
+  "nouns": [
+   {
+    "source": "node",
+    "name": "Setup",
+    "label": "Settings",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Diary",
+    "label": "Log",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Tongue",
+    "label": "Languages",
+    "page": ""
+   },
+   {
+    "source": "machine",
+    "name": "Identity",
+    "label": "Your identity",
+    "page": ""
+   },
+   {
+    "source": "machine",
+    "name": "Person",
+    "label": "You",
+    "page": ""
+   },
+   {
+    "source": "machine",
+    "name": "Copy",
+    "label": "Copies",
+    "page": ""
+   },
+   {
+    "source": "machine",
+    "name": "Sound",
+    "label": "Microphone and camera",
+    "page": ""
+   }
+  ],
+  "pages": {
+   "node|": {
+    "heads": [],
+    "rows": [
+     "Coasys Glow",
+     "Light or dark",
+     "Account",
+     "Appearance",
+     "AI & connections",
+     "Devices",
+     "Advanced"
+    ],
+    "presses": [
+     "Account",
+     "Change",
+     "Light",
+     "Dark",
+     "System",
+     "AccountProfile and sign-in",
+     "AppearanceLight or dark, your theme, reading",
+     "AI & connectionsModels and connected apps",
+     "DevicesWhere you are signed in",
+     "AdvancedCamera, backup, network, hosting"
+    ],
+    "cards": [],
+    "logs": 0
+   },
+   "node|account": {
+    "heads": [
+     "Profile",
+     "Security",
+     "Sign-in and recovery"
+    ],
+    "rows": [
+     "Sign-in key",
+     "Master key",
+     "Recovery phrase"
+    ],
+    "presses": [
+     "Replace master key",
+     "Restore with recovery phrase"
+    ],
+    "cards": [
+     "Profile"
+    ],
+    "logs": 0
+   },
+   "node|appearance": {
+    "heads": [
+     "Space themes",
+     "Display"
+    ],
+    "rows": [
+     "Light or dark",
+     "Your theme",
+     "Let spaces theme the whole window",
+     "Let templates bring their own theme",
+     "Contrast",
+     "Recommended accessibility",
+     "Text size",
+     "Density",
+     "Motion"
+    ],
+    "presses": [
+     "Light",
+     "Dark",
+     "System"
+    ],
+    "cards": [],
+    "logs": 0
+   },
+   "node|ai": {
+    "heads": [],
+    "rows": [],
+    "presses": [],
+    "cards": [],
+    "logs": 0
+   },
+   "node|devices": {
+    "heads": [
+     "Your identity",
+     "Copies",
+     "Your other devices"
+    ],
+    "rows": [
+     "Advanced",
+     "Remove this computer",
+     "state",
+     "address",
+     "master key",
+     "what it is",
+     "address",
+     "master key"
+    ],
+    "presses": [
+     "Open",
+     "Remove",
+     "Replace the master key",
+     "Bring one back",
+     "Save a copy of everything",
+     "Bring a copy back",
+     "Save the logs",
+     "Remove this computer from your identity"
+    ],
+    "cards": [
+     "Identity",
+     "Copy",
+     "Person"
+    ],
+    "logs": 0
+   },
+   "node|advanced": {
+    "heads": [
+     "Hosting",
+     "Host other people on this computer",
+     "Camera & microphone",
+     "Backup"
+    ],
+    "rows": [
+     "microphone",
+     "camera",
+     "Your data as a file",
+     "Read a data file back in",
+     "A sealed copy of everything",
+     "Put a sealed copy back"
+    ],
+    "presses": [
+     "Choose the microphone",
+     "Choose the camera",
+     "Save a copy…",
+     "Choose file…"
+    ],
+    "cards": [
+     "Sound",
+     "Data"
+    ],
+    "logs": 0
+   },
+   "node|Setup": {
+    "heads": [
+     "Settings",
+     "Access",
+     "Files",
+     "Network"
+    ],
+    "rows": [
+     "key",
+     "level",
+     "port",
+     "open"
+    ],
+    "presses": [],
+    "cards": [],
+    "logs": 0
+   },
+   "node|Diary": {
+    "heads": [
+     "Log"
+    ],
+    "rows": [
+     "lines"
+    ],
+    "presses": [
+     "Copy"
+    ],
+    "cards": [],
+    "logs": 1
+   },
+   "node|Tongue": {
+    "heads": [
+     "Languages"
+    ],
+    "rows": [
+     "name",
+     "name"
+    ],
+    "presses": [],
+    "cards": [],
+    "logs": 0
+   },
+   "machine|": {
+    "heads": [
+     "This machine"
+    ],
+    "rows": [
+     "running",
+     "version",
+     "data folder",
+     "log file"
+    ],
+    "presses": [
+     "Copy",
+     "Stop the node"
+    ],
+    "cards": [],
+    "logs": 1
+   }
+  }
+ },
+ "nobody": {
+  "nouns": [
+   {
+    "source": "node",
+    "name": "Setup",
+    "label": "Settings",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Diary",
+    "label": "Log",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Tongue",
+    "label": "Languages",
+    "page": ""
+   },
+   {
+    "source": "machine",
+    "name": "Sound",
+    "label": "Microphone and camera",
+    "page": ""
+   }
+  ],
+  "pages": {
+   "node|": {
+    "heads": [],
+    "rows": [
+     "Connect to your node",
+     "Coasys Glow",
+     "Light or dark",
+     "Account",
+     "Appearance",
+     "AI & connections",
+     "Devices",
+     "Advanced"
+    ],
+    "presses": [
+     "Connect",
+     "Change",
+     "Light",
+     "Dark",
+     "System",
+     "AccountProfile and sign-in",
+     "AppearanceLight or dark, your theme, reading",
+     "AI & connectionsModels and connected apps",
+     "DevicesWhere you are signed in",
+     "AdvancedCamera, backup, network, hosting"
+    ],
+    "cards": [
+     "offline"
+    ],
+    "logs": 0
+   },
+   "node|account": {
+    "heads": [],
+    "rows": [
+     "Connect to your node"
+    ],
+    "presses": [
+     "Connect"
+    ],
+    "cards": [
+     "offline"
+    ],
+    "logs": 0
+   },
+   "node|appearance": {
+    "heads": [
+     "Space themes",
+     "Display"
+    ],
+    "rows": [
+     "Light or dark",
+     "Your theme",
+     "Let spaces theme the whole window",
+     "Let templates bring their own theme",
+     "Contrast",
+     "Recommended accessibility",
+     "Text size",
+     "Density",
+     "Motion"
+    ],
+    "presses": [
+     "Light",
+     "Dark",
+     "System"
+    ],
+    "cards": [],
+    "logs": 0
+   },
+   "node|ai": {
+    "heads": [],
+    "rows": [
+     "Connect to your node"
+    ],
+    "presses": [
+     "Connect"
+    ],
+    "cards": [
+     "offline"
+    ],
+    "logs": 0
+   },
+   "node|devices": {
+    "heads": [],
+    "rows": [
+     "Connect to your node"
+    ],
+    "presses": [
+     "Connect"
+    ],
+    "cards": [
+     "offline"
+    ],
+    "logs": 0
+   },
+   "node|advanced": {
+    "heads": [
+     "Camera & microphone"
+    ],
+    "rows": [
+     "microphone",
+     "camera",
+     "Connect to your node"
+    ],
+    "presses": [
+     "Choose the microphone",
+     "Choose the camera",
+     "Connect"
+    ],
+    "cards": [
+     "Sound",
+     "offline"
+    ],
+    "logs": 0
+   }
+  }
+ },
+ "operator": {
+  "nouns": [
+   {
+    "source": "node",
+    "name": "Profile",
+    "label": "Your name and picture",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Asking",
+    "label": "Apps that ask",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Perspective",
+    "label": "Perspectives",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Language",
+    "label": "Languages",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "App",
+    "label": "Apps with access",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Trusted",
+    "label": "Trusted agents",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Model",
+    "label": "AI models",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Standard",
+    "label": "Models used by default",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Endpoint",
+    "label": "AI endpoints",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Offered",
+    "label": "Models your servers have",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Found",
+    "label": "Servers found here",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "LocalAi",
+    "label": "AI on this computer",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Prompt",
+    "label": "Prompts of apps",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Agent",
+    "label": "Agent",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Settings",
+    "label": "Settings",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Relay",
+    "label": "Relay for calls",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Log",
+    "label": "Log",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Runtime",
+    "label": "Runtime",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Data",
+    "label": "Your data as a file",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Person",
+    "label": "Identity in the network",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Network",
+    "label": "Network",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Session",
+    "label": "Who is asking",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Host",
+    "label": "Dashboard",
+    "page": "Your host"
+   },
+   {
+    "source": "node",
+    "name": "Policy",
+    "label": "Who may join",
+    "page": "Your host"
+   },
+   {
+    "source": "node",
+    "name": "Invite",
+    "label": "Invitations",
+    "page": "Your host"
+   },
+   {
+    "source": "node",
+    "name": "Tenant",
+    "label": "Guests",
+    "page": "Your host"
+   },
+   {
+    "source": "node",
+    "name": "Account",
+    "label": "Accounts",
+    "page": "Your host"
+   },
+   {
+    "source": "node",
+    "name": "Reach",
+    "label": "Address",
+    "page": "Your host"
+   },
+   {
+    "source": "node",
+    "name": "Hosting",
+    "label": "Hosting",
+    "page": "Your host"
+   },
+   {
+    "source": "node",
+    "name": "Wallet",
+    "label": "Wallet",
+    "page": "Your host"
+   },
+   {
+    "source": "node",
+    "name": "Used",
+    "label": "What was used",
+    "page": "Your host"
+   },
+   {
+    "source": "machine",
+    "name": "Sound",
+    "label": "Microphone and camera",
+    "page": ""
+   }
+  ],
+  "pages": {
+   "node|": {
+    "heads": [],
+    "rows": [
+     "Coasys Glow",
+     "Light or dark",
+     "Account",
+     "Appearance",
+     "AI & connections",
+     "Devices",
+     "Advanced"
+    ],
+    "presses": [
+     "Change picture",
+     "View profile",
+     "Edit",
+     "Change",
+     "Light",
+     "Dark",
+     "System",
+     "AccountProfile and sign-in",
+     "AppearanceLight or dark, your theme, reading",
+     "AI & connectionsModels and connected apps",
+     "DevicesWhere you are signed in",
+     "AdvancedCamera, backup, network, hosting"
+    ],
+    "cards": [],
+    "logs": 0
+   },
+   "node|account": {
+    "heads": [
+     "Profile",
+     "Security",
+     "Sign-in and recovery",
+     "Who is asking"
+    ],
+    "rows": [
+     "name",
+     "last name",
+     "short name",
+     "about you",
+     "Sign-in key",
+     "Master key",
+     "Unlocked on this computer",
+     "Recovery phrase",
+     "did document",
+     "error",
+     "is initialized",
+     "is unlocked",
+     "identity",
+     "Change host",
+     "Log out",
+     "role",
+     "did",
+     "scid",
+     "key id",
+     "grant id",
+     "expires at",
+     "operator source"
+    ],
+    "presses": [
+     "Change picture",
+     "Edit profile",
+     "Copy",
+     "Lock",
+     "Unlock",
+     "Change host",
+     "Log out"
+    ],
+    "cards": [
+     "Profile",
+     "Session"
+    ],
+    "logs": 0
+   },
+   "node|appearance": {
+    "heads": [
+     "Space themes",
+     "Display"
+    ],
+    "rows": [
+     "Light or dark",
+     "Your theme",
+     "Let spaces theme the whole window",
+     "Let templates bring their own theme",
+     "Contrast",
+     "Recommended accessibility",
+     "Text size",
+     "Density",
+     "Motion"
+    ],
+    "presses": [
+     "Light",
+     "Dark",
+     "System"
+    ],
+    "cards": [],
+    "logs": 0
+   },
+   "node|ai": {
+    "heads": [],
+    "rows": [],
+    "presses": [
+     "Add a model",
+     "Local (recommended)Sets up a private AI server on this computer. Nothing leaves it.",
+     "External endpointUse a model server by its address, or a service such as OpenAI with your key.",
+     "SkipNo AI for now. Come back here when you want it."
+    ],
+    "cards": [
+     "App"
+    ],
+    "logs": 0
+   },
+   "node|devices": {
+    "heads": [
+     "Your other devices"
+    ],
+    "rows": [
+     "Advanced",
+     "did",
+     "device key",
+     "device enc",
+     "key id",
+     "revoked",
+     "unlinked",
+     "head",
+     "fork",
+     "store behind",
+     "newer format",
+     "store"
+    ],
+    "presses": [
+     "Open"
+    ],
+    "cards": [
+     "Person"
+    ],
+    "logs": 0
+   },
+   "node|advanced": {
+    "heads": [
+     "Hosting",
+     "Host other people on this computer",
+     "Camera & microphone",
+     "Backup",
+     "Network",
+     "Runtime",
+     "Trusted agents",
+     "Network",
+     "Log",
+     "Settings",
+     "Languages",
+     "Relay for calls"
+    ],
+    "rows": [
+     "microphone",
+     "camera",
+     "Your data as a file",
+     "Read a data file back in",
+     "A sealed copy of everything",
+     "Put a sealed copy back",
+     "ad4m executor version",
+     "ad4m executor commit",
+     "is initialized",
+     "is unlocked",
+     "universe",
+     "did",
+     "lines",
+     "filter",
+     "default models at the start",
+     "models at the start",
+     "let apps in without asking",
+     "start local AI with the node",
+     "tools for AI agents (MCP)",
+     "port of these tools",
+     "endpoints at the start",
+     "data folder",
+     "Holochain, port for tools",
+     "Holochain, port for the node",
+     "as a host",
+     "identity store",
+     "what local AI runs on",
+     "where local AI is kept",
+     "only from this machine",
+     "log folder",
+     "accounts, mail and TLS",
+     "port",
+     "addresses it is reached at",
+     "serve a page",
+     "calls, address",
+     "calls, public address",
+     "calls, STUN server",
+     "calls, port",
+     "the node writes",
+     "Holochain writes",
+     "the network writes",
+     "address",
+     "constructor icon",
+     "icon",
+     "name",
+     "settings",
+     "settings icon",
+     "address",
+     "constructor icon",
+     "icon",
+     "name",
+     "settings",
+     "settings icon",
+     "address",
+     "constructor icon",
+     "icon",
+     "name",
+     "settings",
+     "settings icon",
+     "address",
+     "constructor icon",
+     "icon",
+     "name",
+     "settings",
+     "settings icon",
+     "address",
+     "constructor icon",
+     "icon",
+     "name",
+     "settings",
+     "settings icon",
+     "address",
+     "constructor icon",
+     "icon",
+     "name",
+     "settings",
+     "settings icon"
+    ],
+    "presses": [
+     "Open",
+     "Choose the microphone",
+     "Choose the camera",
+     "Export…",
+     "Choose file…",
+     "Restart",
+     "Trust no longer",
+     "New trusted agents",
+     "Copy",
+     "Write down more of something",
+     "Start the node again",
+     "Remove",
+     "Remove",
+     "Remove",
+     "Remove",
+     "Remove",
+     "Remove",
+     "New relay for calls"
+    ],
+    "cards": [
+     "Sound",
+     "Data",
+     "Runtime",
+     "Runtime",
+     "Trusted",
+     "Network",
+     "Log",
+     "Settings",
+     "Language",
+     "Relay"
+    ],
+    "logs": 1
+   },
+   "node|Asking": {
+    "heads": [
+     "Apps that ask"
+    ],
+    "rows": [],
+    "presses": [],
+    "cards": [],
+    "logs": 0
+   },
+   "node|Offered": {
+    "heads": [
+     "Models your servers have"
+    ],
+    "rows": [],
+    "presses": [],
+    "cards": [],
+    "logs": 0
+   },
+   "node|Found": {
+    "heads": [
+     "Servers found here"
+    ],
+    "rows": [],
+    "presses": [],
+    "cards": [],
+    "logs": 0
+   },
+   "node|Prompt": {
+    "heads": [
+     "Prompts of apps"
+    ],
+    "rows": [],
+    "presses": [],
+    "cards": [],
+    "logs": 0
+   },
+   "node|Host": {
+    "heads": [
+     "Dashboard"
+    ],
+    "rows": [],
+    "presses": [
+     "As a plain list",
+     "People00 here now, no limit",
+     "Invitations0none is open",
+     "Spaces41 of them shared",
+     "Processor–only the app itself can measure it",
+     "Memory–only the app itself can measure it",
+     "Disk25 MBtaken by the spaces",
+     "Questions36answered since it started, measuring",
+     "Written5625statements since it started, measuring",
+     "Earnednothinghosting is free",
+     "○Let people have accounts hereWithout this nobody else can use the node",
+     "○Choose who may joinNobody, until you choose",
+     "○Give it a nameA guest reads it before joining",
+     "○Give it an addressNot needed for programs on this computer",
+     "○Check the addressAs a guest would come",
+     "Open it for others",
+     "Use it from a web browser"
+    ],
+    "cards": [],
+    "logs": 0
+   },
+   "node|Policy": {
+    "heads": [
+     "Who may join"
+    ],
+    "rows": [
+     "who may join",
+     "at most",
+     "choice needed",
+     "accounts of others",
+     "name of this node"
+    ],
+    "presses": [],
+    "cards": [],
+    "logs": 0
+   },
+   "node|Invite": {
+    "heads": [
+     "Invitations"
+    ],
+    "rows": [],
+    "presses": [
+     "New invitation"
+    ],
+    "cards": [],
+    "logs": 0
+   },
+   "node|Tenant": {
+    "heads": [
+     "Guests"
+    ],
+    "rows": [],
+    "presses": [],
+    "cards": [],
+    "logs": 0
+   },
+   "node|Account": {
+    "heads": [
+     "Accounts"
+    ],
+    "rows": [],
+    "presses": [],
+    "cards": [],
+    "logs": 0
+   },
+   "node|Reach": {
+    "heads": [
+     "Address"
+    ],
+    "rows": [
+     "address for others",
+     "who gets there",
+     "last check",
+     "address on this computer",
+     "who seals the line",
+     "certificate",
+     "waits for a new start"
+    ],
+    "presses": [
+     "Use it from a web browser",
+     "Reach it from outside, with TLS",
+     "Start the node again"
+    ],
+    "cards": [],
+    "logs": 0
+   },
+   "node|Hosting": {
+    "heads": [
+     "Hosting"
+    ],
+    "rows": [],
+    "presses": [
+     "As a plain list",
+     "Ask for a payment",
+     "Change the prices",
+     "Free for everybody"
+    ],
+    "cards": [],
+    "logs": 0
+   },
+   "node|Wallet": {
+    "heads": [
+     "Wallet"
+    ],
+    "rows": [],
+    "presses": [
+     "As a plain list",
+     "Send HOT",
+     "Accept a payment",
+     "Join the network",
+     "Begin again",
+     "Install again"
+    ],
+    "cards": [],
+    "logs": 0
+   },
+   "node|Used": {
+    "heads": [
+     "What was used"
+    ],
+    "rows": [],
+    "presses": [],
+    "cards": [],
+    "logs": 0
+   },
+   "machine|": {
+    "heads": [
+     "This machine"
+    ],
+    "rows": [],
+    "presses": [],
+    "cards": [],
+    "logs": 0
+   }
+  }
+ },
+ "guest": {
+  "nouns": [
+   {
+    "source": "node",
+    "name": "Profile",
+    "label": "Your name and picture",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Asking",
+    "label": "Apps that ask",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Perspective",
+    "label": "Perspectives",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "App",
+    "label": "Apps with access",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Agent",
+    "label": "Agent",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Runtime",
+    "label": "Runtime",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Data",
+    "label": "Your data as a file",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Person",
+    "label": "Identity in the network",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Session",
+    "label": "Who is asking",
+    "page": ""
+   },
+   {
+    "source": "node",
+    "name": "Used",
+    "label": "What was used",
+    "page": ""
+   },
+   {
+    "source": "machine",
+    "name": "Sound",
+    "label": "Microphone and camera",
+    "page": ""
+   }
+  ],
+  "pages": {
+   "node|": {
+    "heads": [],
+    "rows": [
+     "Coasys Glow",
+     "Light or dark",
+     "Account",
+     "Appearance",
+     "AI & connections",
+     "Devices",
+     "Advanced"
+    ],
+    "presses": [
+     "View profile",
+     "Change",
+     "Light",
+     "Dark",
+     "System",
+     "AccountProfile and sign-in",
+     "AppearanceLight or dark, your theme, reading",
+     "AI & connectionsModels and connected apps",
+     "DevicesWhere you are signed in",
+     "AdvancedCamera, backup, network, hosting"
+    ],
+    "cards": [],
+    "logs": 0
+   },
+   "node|account": {
+    "heads": [
+     "Profile",
+     "Security",
+     "Sign-in and recovery",
+     "Who is asking"
+    ],
+    "rows": [
+     "name",
+     "last name",
+     "short name",
+     "about you",
+     "Sign-in key",
+     "Master key",
+     "Recovery phrase",
+     "did document",
+     "error",
+     "is initialized",
+     "is unlocked",
+     "identity",
+     "Change host",
+     "Log out",
+     "role",
+     "did",
+     "scid",
+     "key id",
+     "grant id",
+     "expires at",
+     "operator source"
+    ],
+    "presses": [
+     "Copy",
+     "Change host",
+     "Log out"
+    ],
+    "cards": [
+     "Profile",
+     "Session"
+    ],
+    "logs": 0
+   },
+   "node|appearance": {
+    "heads": [
+     "Space themes",
+     "Display"
+    ],
+    "rows": [
+     "Light or dark",
+     "Your theme",
+     "Let spaces theme the whole window",
+     "Let templates bring their own theme",
+     "Contrast",
+     "Recommended accessibility",
+     "Text size",
+     "Density",
+     "Motion"
+    ],
+    "presses": [
+     "Light",
+     "Dark",
+     "System"
+    ],
+    "cards": [],
+    "logs": 0
+   },
+   "node|ai": {
+    "heads": [],
+    "rows": [],
+    "presses": [],
+    "cards": [
+     "App"
+    ],
+    "logs": 0
+   },
+   "node|devices": {
+    "heads": [
+     "Your other devices"
+    ],
+    "rows": [
+     "Advanced",
+     "did",
+     "device key",
+     "device enc",
+     "key id",
+     "revoked",
+     "unlinked",
+     "head",
+     "fork",
+     "store behind",
+     "newer format",
+     "store"
+    ],
+    "presses": [
+     "Open"
+    ],
+    "cards": [
+     "Person"
+    ],
+    "logs": 0
+   },
+   "node|advanced": {
+    "heads": [
+     "Hosting",
+     "Host other people on this computer",
+     "Camera & microphone",
+     "Backup",
+     "Network",
+     "Runtime"
+    ],
+    "rows": [
+     "microphone",
+     "camera",
+     "Your data as a file",
+     "Read a data file back in",
+     "A sealed copy of everything",
+     "Put a sealed copy back",
+     "ad4m executor version",
+     "ad4m executor commit",
+     "is initialized",
+     "is unlocked",
+     "universe"
+    ],
+    "presses": [
+     "Choose the microphone",
+     "Choose the camera"
+    ],
+    "cards": [
+     "Sound",
+     "Data",
+     "Runtime",
+     "Runtime"
+    ],
+    "logs": 0
+   },
+   "node|Asking": {
+    "heads": [
+     "Apps that ask"
+    ],
+    "rows": [],
+    "presses": [],
+    "cards": [],
+    "logs": 0
+   },
+   "node|Used": {
+    "heads": [
+     "What was used"
+    ],
+    "rows": [],
+    "presses": [],
+    "cards": [],
+    "logs": 0
+   },
+   "machine|": {
+    "heads": [
+     "This machine"
+    ],
+    "rows": [],
+    "presses": [],
+    "cards": [],
+    "logs": 0
+   }
+  }
+ }
+}

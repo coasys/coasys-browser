@@ -233,22 +233,35 @@ export class Others {
     const { who, missing } = here ? this.everybody(here.source) : { who: [], missing: '' };
     const shared = Boolean(here && missing !== 'Only you are in this space.');
     const places = who.map((w) => (w.path.length ? w.path.slice(-2).map((a) => this.nameOf(w.source, a)).join(' › ') : 'the space itself'));
-    const now = JSON.stringify([shared, here?.source, missing, this.seen, this.following?.did, who.map((w, i) => [w.did, this.person(w), places[i], Boolean(w.call), here && end(w.path) === end(here.path)])]);
+    // In a call of this space: how many of those who are in it are here, and who of them is not in the call.
+    const call = here && this.call?.source === here.source ? this.call.id : undefined;
+    const members = call ? new Set((open(here!.source, '')?.[3] ?? []).filter((m) => m[0] === 'MEMBER').map((m) => String(m[1]))) : undefined;
+    const of = members ? Math.max(members.size, who.length + 1) : 0;
+    const without = (w: Who): boolean => Boolean(call) && w.call?.id !== call;
+    const now = JSON.stringify([call, of, who.map(without), shared, here?.source, missing, this.seen, this.following?.did, who.map((w, i) => [w.did, this.person(w), places[i], Boolean(w.call), here && end(w.path) === end(here.path)])]);
     if (now === this.drawnRow) return;
     this.drawnRow = now;
     this.row.hidden = !shared;
     if (!shared) return;
     const kids: HTMLElement[] = [];
     if (missing) kids.push(el('span', 'none', missing));
-    who.slice(0, 8).forEach((w, i) => {
+    else if (call) {
+      const tally = el('span', 'tally', `${who.length + 1} of ${of} here`);
+      const out = who.filter(without).map((w) => this.person(w).name);
+      tally.title = `${of} are in this space, ${who.length + 1} of them are here now, and ${who.length + 1 - out.length} of those are in the call.${out.length ? ` Not in it: ${out.join(', ')}.` : ''}`;
+      kids.push(tally);
+    }
+    // Who is here and not in the call comes first: those are the ones one looks for.
+    [...who].sort((a, b) => Number(without(b)) - Number(without(a))).slice(0, 8).forEach((w) => {
       const p = this.person(w);
       const b = el('button', end(w.path) === end(here!.path) ? 'here' : '') as HTMLButtonElement;
       const name = this.following?.did === w.did ? `Following ${p.name}` : p.name;
       b.type = 'button';
       b.dataset.who = w.did;
       b.setAttribute('aria-pressed', String(this.following?.did === w.did));
-      b.append(this.face(w), el('span', '', name));
-      b.title = `${p.name} is ${w.call ? 'in a call, and ' : ''}in ${places[i]}.\n${this.following?.did === w.did ? 'Press to stop following. So does your own first move.' : 'Press to go there and follow.'}\n${w.did}`;
+      b.append(this.face(w), el('span', '', name), ...(without(w) ? [el('em', '', 'not in the call')] : []));
+      if (without(w)) b.dataset.without = 'yes';
+      b.title = `${p.name} is ${without(w) ? 'not in the call, and ' : w.call ? 'in a call, and ' : ''}in ${places[who.indexOf(w)]}.\n${this.following?.did === w.did ? 'Press to stop following. So does your own first move.' : 'Press to go there and follow.'}\n${w.did}`;
       if (w.call) b.dataset.call = 'yes';
       b.onclick = () => (this.following?.did === w.did ? this.unfollow() : this.startFollowing(w));
       kids.push(b);

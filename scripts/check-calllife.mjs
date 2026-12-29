@@ -2,7 +2,7 @@
  * The edges of a call: who goes while one is being set up, what the row and the chat say of one, its name, the keys in it, coming
  * back to it, and beginning one where nothing was yet. Over `people-world.mjs`, `world-coasys.mjs` and `world-talk.mjs`.
  *
- *   AD4M_WORLD=… PORT=4179 node scripts/check-calllife.mjs [folder for pictures] [gone | row | waits | named | keys | first | again]
+ *   AD4M_WORLD=… PORT=4179 node scripts/check-calllife.mjs [folder for pictures] [gone | row | waits | named | keys | first | tally | again]
  */
 import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -244,6 +244,27 @@ async function bare() {
   return { space, there: (await yukiOutside.neighbourhood.joinFromUrl(url)).uuid };
 }
 
+/** In a call one sees how many of the space are here, and who is here and not in the call. */
+async function tally() {
+  const at = { mira: sourceOf(world.mira, team.uuid), yuki: sourceOf(world.yuki, team.yuki) };
+  const [m, y] = [await calling('mira', { strip: true }), await calling('yuki', { strip: true })];
+  await m.go(`${at.mira}|`);
+  await y.go(`${at.yuki}|`);
+  await offered(m, 'Call');
+  await m.page.locator('.bar [data-call]').click();
+  const row = () => m.page.evaluate(() => ({ tally: document.querySelector('.whohere .tally')?.textContent ?? '', without: [...document.querySelectorAll('.whohere [data-without]')].map((e) => e.innerText.replace(/\s+/g, ' ')), all: document.querySelectorAll('.whohere [data-who]').length }));
+  ok('in a call: how many of the space are here', await poll(async () => /^2 of [2-9] here$/.test((await row()).tally), 30000), await row());
+  ok('and who is here and not in the call', await poll(async () => /not in the call/.test((await row()).without.join()) && (await row()).without.length === 1, 15000), await row());
+  await m.shot('tally');
+  await offered(y, 'Join', 30000);
+  await y.page.locator('.bar [data-call]').click();
+  ok('who joins is not said to be outside of it any more', await poll(async () => (await row()).without.length === 0 && (await row()).all === 1, 30000), await row());
+  for (const p of [m, y]) await p.page.locator('.call [data-leave]').click({ timeout: 4000 }).catch(() => {});
+  ok('and after the call the row is as it was', await poll(async () => (await row()).tally === '', 10000), await row());
+  ok('no mistakes on the pages', !m.errors.length && !y.errors.length, [m.errors, y.errors]);
+  for (const p of [m, y]) await p.page.context().close();
+}
+
 /** A shared space with nothing in it offers a call from the start, and the kinds it needs come with the first one. */
 async function first() {
   const { space, there } = await bare();
@@ -335,6 +356,6 @@ async function again() {
   for (const p of [m, y]) await p.page.context().close();
 }
 
-for (const [name, run] of Object.entries({ gone, row, waits, named, keys, first, again })) if (!only || only === name) await run();
+for (const [name, run] of Object.entries({ gone, row, waits, named, keys, first, tally, again })) if (!only || only === name) await run();
 await browser.close();
 end();

@@ -150,6 +150,13 @@ another stands aside, for that window only: the spot that was chosen stays the o
 - **From outside** a space is asked three small questions, and none for its content: its own record (We's `Space`: a sentence, a hue, a picture, a cover),
   who is in it, and whether somebody is in a call. What it does not say is not there.
 - I stand in the middle of the line, with the device I am connected to beside me: its name, and how it is doing (`myside.ts`). Places keep clear of us. Before one is signed in the ring is empty and leads to signing in.
+- **In a place** the land has gone down but for a small hill at the lower right, and there I stand with my device. Minus, plus and "All of it"
+  are above me. The panel of a chosen thing moves all of that to its left. On a phone I am in the row with the tools and the field, and away while one writes.
+- **My side**: a press there, or M, brings it up to less than half: I in the middle, my device, one row of my private places, "New place, only me",
+  "This app". With more places than fit in the row "My private places" goes on to all of them. The place stays above it. The same corner, Esc, or a
+  press on the place lets it sink. What was being written there waits and is there again. What lies under it is `inert`, and the keys go with it and come back.
+- **While I share my screen** in a call of this page my places are a number and my device has no name, till "Show them".
+- **Where a press leads** is one function, `opens` in `main.tsx`: my face, my device, this app. The bar has neither a round sign nor a gear.
 - Where my places are kept is said by that device, on the cards, and in a private place: “Only me · on …”.
 - What is only there to be looked at is in "Examples", far away.
 

@@ -165,12 +165,16 @@ export class Mine {
     this.el.onclick = (e) => e.target === this.el && this.el.close();
     look.heard.add(() => this.el.open && this.draw());
   }
-  open(): void {
+  private app = false;
+  /** `app`: only how it looks and works, and nothing of me. */
+  open(app = false): void {
+    this.app = app;
     this.draw();
     this.el.showModal();
   }
   private draw(): void {
-    const { name, did, node } = this.who();
+    const { did, node } = this.who();
+    const name = this.app ? 'This app' : this.who().name;
     const seg = el('div', 'seg');
     for (const l of LOOKS) {
       const b = press(l.label, () => this.look.choose(l.id));
@@ -179,7 +183,7 @@ export class Mine {
       seg.append(b);
     }
     const id = el('p', 'mono', did || 'Nobody is signed in');
-    this.el.replaceChildren(el('h2', '', name), id, el('p', 'for', node ? `Signed in at ${node}` : 'Not connected to a host. Your places are there once you connect.'), el('h3', '', 'How the browser looks'), seg, ...this.ways.filter((w) => node || !w.text.startsWith('My ')).map((w) => { const b = press(node || w.text !== 'Connection' ? w.text : 'Connect', () => (this.el.close(), w.run())); b.dataset.way = w.text.toLowerCase(); return b; }), press('Close', () => this.el.close(), 'shut'));
+    this.el.replaceChildren(el('h2', '', name), ...(this.app && node ? [] : [id]), ...(this.app && node ? [] : [el('p', 'for', node ? `Signed in at ${node}` : 'Not connected to a host. Your places are there once you connect.')]), el('h3', '', 'How the browser looks'), seg, ...this.ways.filter((w) => (node && !this.app) || !w.text.startsWith('My ')).map((w) => { const b = press(node || w.text !== 'Connection' ? w.text : 'Connect', () => (this.el.close(), w.run())); b.dataset.way = w.text.toLowerCase(); return b; }), press('Close', () => this.el.close(), 'shut'));
   }
 }
 

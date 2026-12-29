@@ -1,12 +1,14 @@
 /**
  * What is mine: I with the device I am connected to. At home we stand on the line, in the middle: below it is my own ground, beyond
  * it are the places I share. In a place the land has gone down but for a small hill at the lower right, and there we stand, smaller.
+ * A press there brings it up: I in the middle, my device, my private places. The place one is in stays open above it. The same spot, Esc
+ * or a press on that place lets it sink. While others see my screen my places are a number, and no device has a name, till I say so.
  * Drawn is only what is known: without a name there is none, and no device that this page has not heard of.
  *
  * Where we stand on the land is worked out in `land.ts`. Where a press on us leads is said by the page (`MyHost.open`).
  */
 import './myside.css';
-import type { Home } from './home';
+import { type Home, sigil } from './home';
 import { icon } from './icon';
 import { meOn } from './land';
 import { type Levels, split } from './levels';
@@ -30,6 +32,12 @@ export interface MyHost {
   east(): number;
   /** Others see my screen: then no name of mine is said without a press. */
   shares(): boolean;
+  /** Into one of my places. */
+  enter(id: string): void;
+  /** To the line one writes in here. */
+  write(): void;
+  /** My side came up, or sank. */
+  changed(): void;
 }
 const SAYS: Record<Device['state'], string> = { on: 'Connected', going: 'Connecting…', slow: 'Slow to answer', away: 'Doesn’t answer' };
 /** So big the rings are made. They are only ever drawn smaller. */
@@ -38,8 +46,13 @@ const FULL = 104;
 const HILL = { desk: { right: 70, up: 52, r: 200 }, phone: { right: 46, up: 50, r: 74 } };
 /** So long we need from one place to the other. */
 const GLIDE = 520;
+/** Who is one's own is not said: how many there are is enough to know that they are there. */
+const HID = 'My host';
+const typing = (e: Event): boolean => e.composedPath().some((n) => n instanceof HTMLElement && (/^(input|textarea|select)$/i.test(n.tagName) || n.isContentEditable));
 
-type Where = 'line' | 'corner' | 'none';
+/** How far my side is up: as high as one row of my places needs, or nearly all of the window. */
+type Up = '' | 'half' | 'full';
+type Where = 'line' | 'corner' | 'none' | 'half' | 'full';
 interface Seat { x: number; y: number; d: number; words: boolean }
 
 export class MySide {
@@ -59,6 +72,17 @@ export class MySide {
   /** Where one is on the way to. */
   private bound?: string[];
   private timer = 0;
+  private up: Up = '';
+  private shown = false;
+  private land = el('section', 'my-land');
+  private ground = el('div', 'my-ground');
+  private inside = el('div', 'my-inside');
+  /** What of the place one is in is still seen when my side is all the way up. */
+  private back = el('button', 'my-back');
+  private filled = '';
+  /** What had the keys before my side came up, and gets them back. */
+  private had?: HTMLElement;
+  private still: Element[] = [];
 
   constructor(private plane: Plane, private world: Levels, private home: Home, private host: MyHost) {
     for (const [box, ring, words] of [[this.me, this.ring, this.words], [this.dev, this.devRing, this.devWords]]) {
@@ -71,21 +95,56 @@ export class MySide {
     this.devRing.onclick = () => host.open('device');
     this.corner.type = 'button';
     this.corner.onclick = () => this.press();
+    this.corner.setAttribute('aria-controls', 'my-land');
+    this.corner.addEventListener('pointerdown', () => { if (!this.up) this.had = document.activeElement instanceof HTMLTextAreaElement ? document.activeElement : undefined; }, true);
+    this.corner.append(icon('caret-down', 'my-down'));
+    this.land.id = 'my-land';
+    this.land.setAttribute('aria-label', 'My side');
+    this.ground.setAttribute('aria-hidden', 'true');
+    this.land.append(this.ground, this.inside);
+    this.back.type = 'button';
+    this.back.onclick = () => this.lift('');
     this.hill.setAttribute('class', 'my-hill');
     this.hill.setAttribute('aria-hidden', 'true');
     this.tip.setAttribute('role', 'status');
-    document.body.append(this.hill, this.me, this.dev, this.corner, this.tip);
-    plane.listeners.bound.add((path) => { this.bound = path; this.stand(); });
+    document.body.append(this.hill, this.back, this.me, this.dev, this.land, this.corner, this.tip);
+    plane.listeners.bound.add((path) => { this.bound = path; if (this.up) this.lift(''); this.stand(); });
     plane.listeners.moving.add((on) => { if (!on) (this.bound = undefined), this.stand(); });
-    plane.listeners.camera.add(() => this.stand());
+    // With the camera we go only where we stand on the land. In a place it moves nothing of us, and there it must cost nothing.
+    plane.listeners.camera.add(() => { if (!this.bound && this.plane.current === this.world.root) this.stand(); });
     plane.listeners.states.add(() => this.stand());
-    addEventListener('resize', () => this.stand());
+    addEventListener('resize', () => (this.stand(), this.fill()));
+    // A press on the place above lets my side sink, and does nothing else there.
+    let swallow = 0;
+    addEventListener('pointerdown', (e) => {
+      if (this.up !== 'half' || e.button || !(e.target instanceof Element) || e.target.closest('.my-land, .my-me, .my-dev, .my-corner, .bar, .call, .call-people, .saying, .sayings, .edit, dialog')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      swallow = Date.now() + 600;
+      this.lift('');
+    }, true);
+    addEventListener('click', (e) => { if (Date.now() < swallow) e.preventDefault(), e.stopPropagation(), (swallow = 0); }, true);
+    addEventListener('keydown', (e) => this.key(e), true);
+  }
+  private key(e: KeyboardEvent): void {
+    if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open], :popover-open, .edit')) return;
+    const stop = (): void => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (e.key === 'Escape' && this.up) return stop(), this.lift(this.up === 'full' ? 'half' : '');
+    if (typing(e)) return;
+    // Who begins to write means the place: my side gives way, and the line there takes it.
+    if (e.key === '/' && this.up) return stop(), this.lift(''), this.host.write();
+    // In a list a letter begins to filter.
+    if (e.key === 'm' && this.where() !== 'none' && this.world.modeOf(this.plane.current) !== 'list') stop(), this.up || this.where() === 'corner' ? this.press() : this.host.open(this.host.me() ? 'me' : 'app');
   }
 
   /** Who I am, or how my device is doing, may be another now. */
   look(): void {
-    const [me, device, shares] = [this.host.me(), this.host.device(), this.host.shares()];
-    const now = JSON.stringify([me, device, shares]);
+    const [me, known, shares] = [this.host.me(), this.host.device(), this.host.shares()];
+    if (!shares) this.shown = false;
+    const hides = shares && !this.shown;
+    // Others see it: then neither its name nor whose it is.
+    const device = known && hides ? { ...known, name: HID } : known;
+    const now = JSON.stringify([me, device, shares, this.up]);
     if (now !== this.drawn) {
       this.drawn = now;
       this.me.toggleAttribute('data-empty', !me);
@@ -111,15 +170,153 @@ export class MySide {
       this.tip.toggleAttribute('data-says', Boolean(bad) && !shares);
       const state = device && el('span', '', `${device.name} · ${SAYS[device.state].toLowerCase()}`);
       this.tip.replaceChildren(...(!me ? [el('b', '', 'Sign in, or change how this app looks')] : shares ? [el('b', '', 'My side')] : [...(bad ? [] : [el('b', '', me.name || 'Me')]), ...(state ? [state] : [])]));
-      this.corner.setAttribute('aria-label', !me ? 'Sign in, and how this app looks' : shares ? 'My side' : `My side: ${[me.name || 'me', device && `${device.name}, ${SAYS[device.state].toLowerCase()}`].filter(Boolean).join(', ')}`);
+      this.corner.setAttribute('aria-expanded', String(Boolean(this.up)));
+      this.corner.setAttribute('aria-label', this.up ? 'Let my side sink' : !me ? 'Sign in, and how this app looks' : shares ? 'My side' : `My side: ${[me.name || 'me', device && `${device.name}, ${SAYS[device.state].toLowerCase()}`].filter(Boolean).join(', ')}`);
       this.stood = '';
     }
     this.stand();
+    this.fill();
   }
   private press(): void {
+    if (this.up) return this.lift('');
     // At home the line may be out of the window, and I with it: then this leads back to it.
     if (this.plane.current === this.world.root && this.world.modeOf(this.world.root) === 'data') return this.home.toLine();
-    this.host.open(this.host.me() ? 'me' : 'app');
+    if (!this.host.me()) return this.host.open('app');
+    this.lift('half');
+  }
+
+  /** The land as it lies at the home, from its line down. */
+  private earth(id: string): string {
+    const [w, b, h] = [innerWidth, this.bow(), innerHeight];
+    const arc = (y: number, k = 1): string => `M0 ${y}Q${w / 2} ${y - 2 * b * k} ${w} ${y}`;
+    return `<svg viewBox="0 0 ${w} ${h}" style="height:${h}px"><defs><linearGradient id="${id}-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="g1"/><stop offset=".55" class="g2"/></linearGradient><radialGradient id="${id}-l" cx=".5" cy="0" r=".9" gradientTransform="scale(1 .45)"><stop offset="0" class="lit"/><stop offset="1" class="none"/></radialGradient><filter id="${id}-s" x="-10%" y="-300%" width="120%" height="700%"><feGaussianBlur stdDeviation="5"/></filter></defs><path class="mass" fill="url(#${id}-g)" d="${arc(0)}V${h + 60}H0Z"/><path class="mass" fill="url(#${id}-l)" d="${arc(0)}V${h}H0Z"/>${[110, 230, 380, 560].map((y, i) => `<path class="far" d="${arc(y, 1.5 + i * 0.5)}"/>`).join('')}<path class="glow" d="${arc(0)}" filter="url(#${id}-s)"/><path class="line" d="${arc(0)}"/></svg>`;
+  }
+  // ---- my side comes up, and sinks ----
+
+  get lifted(): boolean {
+    return Boolean(this.up);
+  }
+  lift(to: Up): void {
+    if (to === this.up || (to && (!this.host.me() || this.bound))) return;
+    const was = this.up;
+    this.up = to;
+    if (!to) this.shown = false;
+    this.glide();
+    if (!was) {
+      this.had ??= document.activeElement instanceof HTMLElement && document.activeElement !== document.body && document.activeElement !== this.corner ? document.activeElement : undefined;
+      // What lies under it can not be reached with the keys, and nobody hears of it. The bar and a call stay.
+      this.still = [...document.querySelectorAll('body > :not(#app, script, .my-land, .my-me, .my-dev, .my-corner, .my-back, .call, .ad4m, .saying, .sayings, dialog, .edit), #app > :not(.bar)')].filter((e) => !e.hasAttribute('inert'));
+      for (const e of this.still) e.toggleAttribute('inert', true);
+    } else if (!to) {
+      for (const e of this.still) e.toggleAttribute('inert', false);
+      this.still = [];
+    }
+    this.drawn = '';
+    this.look();
+    this.host.changed();
+    // The keys go with it, and come back to where they were.
+    if (!was) this.ring.focus({ preventScroll: true });
+    else if (!to) {
+      const { had } = this;
+      this.had = undefined;
+      if (had?.isConnected && had.checkVisibility({ visibilityProperty: true })) had.focus({ preventScroll: true });
+      else this.corner.focus({ preventScroll: true });
+    } else this.inside.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+  }
+  /** What it takes from its line to the lower edge: no more than one row of my places. */
+  private high(): number {
+    const [small, low] = [this.host.phone(), innerHeight < 700];
+    const row = this.mine().length || this.host.shares() ? (small ? 88 : low ? 96 : 126) : 44;
+    return Math.min(innerHeight / 2, (small ? 124 : low ? 122 : 142) + 10 + row + (small ? 102 : 22));
+  }
+  /** Where its line is, at the edges of the window. */
+  private edge(): number {
+    if (this.up === 'full') return this.host.nav() + (document.documentElement.hasAttribute('data-strip') ? 72 : 0) + (this.host.phone() ? 66 : 92);
+    return this.up ? innerHeight - this.high() : innerHeight + 80;
+  }
+  private mine() {
+    if (!this.world.land) this.world.links(this.world.root);
+    return (this.world.land?.stays ?? []).filter((p) => p.side === 'mine').map((p) => this.world.seen(p.id));
+  }
+  private bow = (): number => this.world.land?.shore.bow ?? 20;
+  private button(cls: string, text: string, sign: string, run: (b: HTMLButtonElement) => void): HTMLButtonElement {
+    const b = el('button', cls);
+    b.type = 'button';
+    if (sign) b.append(icon(sign));
+    b.append(el('span', '', text));
+    b.onclick = () => run(b);
+    return b;
+  }
+  /** What stands on it. */
+  private fill(): void {
+    if (!this.up) return;
+    const small = this.host.phone();
+    const full = this.up === 'full';
+    const all = this.mine();
+    const hides = this.host.shares() && !this.shown;
+    // As many as stand in one row, clear of the way down at the right.
+    const cols = small ? 4 : Math.max(3, Math.floor(Math.min(innerWidth - 340, 1080) / 150));
+    const more = !full && all.length > cols;
+    const here = split(this.plane.current).source;
+    const now = JSON.stringify([this.up, small, cols, hides, all.map((p) => [p.id, p.name, p.hue, p.picture, p.state]), here, this.world.makes().map((m) => m.name), innerWidth, innerHeight, this.bow(), this.edge()]);
+    if (now === this.filled) return;
+    this.filled = now;
+    this.ground.innerHTML = this.earth('my-l');
+    const focus = this.inside.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.key : undefined;
+    const head = el('div', 'my-head');
+    const title = all.length > cols || full
+      ? this.button('my-title', 'My private places', full ? 'caret-left' : '', () => { this.lift(full ? 'half' : 'full'); })
+      : el('h2', 'my-title', 'My private places');
+    if (title instanceof HTMLButtonElement) {
+      if (!full) title.append(icon('caret-right'));
+      title.setAttribute('aria-expanded', String(full));
+      title.dataset.key = 'title';
+    }
+    const acts = el('div', 'my-acts');
+    for (const m of this.world.makes().filter((x) => x.side === 'mine')) {
+      const add = this.button('pill own', small ? 'New place' : 'New place, only me', 'plus', (by) => this.home.make(m.name, by));
+      add.setAttribute('aria-label', 'New place, only me');
+      add.dataset.key = add.dataset.make = m.name;
+      acts.append(add);
+    }
+    const app = this.button('pill quiet my-app', 'This app', 'gear', () => this.host.open('app'));
+    app.dataset.key = 'app';
+    acts.append(app);
+    head.append(title, acts);
+    let what: HTMLElement;
+    if (hides && all.length) {
+      what = el('div', 'my-hid');
+      what.append(icon('monitor-arrow-up'), el('p', '', `${all.length} place${all.length === 1 ? '' : 's'}. You share your screen, so ${all.length === 1 ? 'its name stays' : 'their names stay'} hidden.`), this.button('pill', 'Show them', '', () => { this.shown = true; this.look(); this.inside.querySelector<HTMLElement>('.my-place')?.focus({ preventScroll: true }); }));
+    } else if (!all.length) what = el('p', 'my-none', 'You have no private place yet. What you make here nobody else sees.');
+    else {
+      what = el('div', 'my-places');
+      what.style.setProperty('--cols', String(full ? Math.max(small ? 3 : 1, cols - (small ? 1 : 0)) : cols));
+      for (const p of all.slice(0, more ? cols - 1 : undefined)) {
+        const e = this.button('my-place onland', p.name, '', () => (split(p.id).source === here ? this.lift('') : this.host.enter(p.id)));
+        Object.assign(e.dataset, { kind: 'private', tint: tintOf(p.hue), key: p.id });
+        e.toggleAttribute('data-off', p.state === 'broken' || p.state === 'joining');
+        if (split(p.id).source === here) e.setAttribute('aria-current', 'page');
+        e.title = p.name;
+        const [orb, inner] = [el('i', 'orb'), el('i', 'inner')];
+        if (p.picture) inner.style.backgroundImage = `url(${JSON.stringify(p.picture)})`;
+        else inner.innerHTML = sigil(p.name);
+        orb.append(inner);
+        e.prepend(orb);
+        what.append(e);
+      }
+      if (more) {
+        const rest = this.button('my-place my-more', `+${all.length - cols + 1}`, '', () => this.lift('full'));
+        rest.setAttribute('aria-label', `${all.length - cols + 1} more of my private places`);
+        rest.dataset.key = 'more';
+        what.append(rest);
+      }
+    }
+    this.inside.replaceChildren(head, what);
+    this.inside.style.height = `${innerHeight - this.edge()}px`;
+    const place = this.world.label(this.plane.current).name;
+    this.back.replaceChildren(icon('arrow-up'), el('span', '', small ? 'Back' : `Back to ${place}`));
+    this.back.setAttribute('aria-label', `Back to ${place}`);
+    if (focus) this.inside.querySelector<HTMLElement>(`[data-key="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
   }
 
   /** How far down the window the line of the home is, where I stand on it. */
@@ -132,6 +329,7 @@ export class MySide {
     const { root, node } = this.world;
     const id = (this.bound ?? this.plane.currentPath).at(-1)!;
     if (id === node) return 'none';
+    if (this.up) return this.up;
     if (id !== root) return 'corner';
     if (!this.world.land) this.world.links(root);
     return this.world.modeOf(root) === 'data' && this.world.land && this.line() < innerHeight - 24 ? 'line' : 'corner';
@@ -146,6 +344,13 @@ export class MySide {
       return { me: { ...at.me, y: y0 + at.me.y, words }, dev: { ...at.device, y: y0 + at.device.y, words: words && !s.phone } };
     }
     const small = this.host.phone();
+    if (where === 'half' || where === 'full') {
+      const [f, mid, y0] = [this.world.land?.shore.f ?? 1, innerWidth / 2, this.edge()];
+      const on = (dx: number): number => y0 - this.bow() * (1 - (dx / mid) ** 2);
+      const d = small ? 62 : where === 'full' || innerHeight < 700 ? 74 : 92;
+      if (small) return { me: { x: mid, y: on(0), d, words: true }, dev: { x: mid + 28, y: on(0) + 20, d: 30, words: false } };
+      return { me: { x: mid, y: on(0), d, words: true }, dev: { x: mid + 130 * f, y: on(130 * f), d: 46, words: true } };
+    }
     const h = small ? HILL.phone : HILL.desk;
     const [x, y] = [innerWidth - this.host.east() - h.right, innerHeight - h.up];
     const on = (dx: number): number => y + h.r - Math.sqrt(h.r ** 2 - dx ** 2);
@@ -171,16 +376,21 @@ export class MySide {
     const east = this.host.east();
     const { me, dev } = where === 'none' ? { me: undefined, dev: undefined } : this.seats(where);
     const place = split((this.bound ?? this.plane.currentPath).at(-1)!).source;
-    const own = where === 'corner' && Boolean(place) && this.world.seen(`${place}|`).kind === 'private';
-    const now = JSON.stringify([where, me, dev, east, own]);
+    const base = where === 'corner' || Boolean(this.up);
+    const own = base && Boolean(place) && this.world.seen(`${place}|`).kind === 'private';
+    const now = JSON.stringify([where, me, dev, east, own, this.up && this.edge()]);
     if (now === this.stood) return;
     this.stood = now;
     const at = `${where} ${east}`;
+    const root = document.documentElement;
     if (this.was && this.was !== at && !this.was.startsWith('none') && where !== 'none') this.glide();
     this.was = at;
-    const root = document.documentElement;
     root.dataset.my = where;
     root.toggleAttribute('data-my-own', own);
+    root.toggleAttribute('data-my-place', base);
+    root.toggleAttribute('data-my-up', Boolean(this.up));
+    this.land.style.translate = `0 ${this.edge()}px`;
+    this.back.style.height = `${this.up === 'full' ? this.edge() - this.host.nav() : 0}px`;
     this.mound(this.host.phone());
     this.hill.style.right = `${east}px`;
     for (const [e, p, ring] of [[this.me, me, this.ring], [this.dev, dev, this.devRing]] as const) {
@@ -194,7 +404,7 @@ export class MySide {
     // On a phone there is no room beside me: how my device is doing stands under my name.
     const small = this.words.querySelector('span');
     const device = this.host.device();
-    const line = this.host.phone() && device ? `${device.name} · ${SAYS[device.state].toLowerCase()}` : '';
+    const line = this.host.phone() && device ? `${this.host.shares() && !this.shown ? HID : device.name} · ${SAYS[device.state].toLowerCase()}` : '';
     if ((small?.textContent ?? '') !== line) { small?.remove(); if (line) this.words.append(el('span', '', line)); }
   }
   private glide(): void {

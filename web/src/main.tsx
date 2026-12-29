@@ -812,8 +812,8 @@ const beside = (): void => {
   dock.hidden = !about && !picked;
   left.hidden = !at;
   // Beside the window of a call and these the things would be too small to be read: then the call is its strip.
-  if (phone()) calls?.fold(Boolean((at && !dropped) || over || about || picked), true);
-  else calls?.fold(level && innerWidth - 392 - (at && !dropped ? column() : 0) - (about || picked ? wide() : 0) < 620);
+  if (phone()) calls?.fold(Boolean((at && !dropped) || over || about || picked || mySide?.lifted), true);
+  else calls?.fold(Boolean(mySide?.lifted) || (level && innerWidth - 392 - (at && !dropped ? column() : 0) - (about || picked ? wide() : 0) < 620));
   const root = document.documentElement;
   // How much of the window is under them: the call and what is said stand between.
   root.style.setProperty('--west', at && !dropped && !phone() ? `${column()}px` : '0px');
@@ -964,7 +964,7 @@ others.moved = () => { callers!.look(); if (map.on) map.theirs(others!.carried(w
 plane.drawnAt = (e, near) => { const on = e.target instanceof Element ? e.target.closest<HTMLElement>('.map-near button') : null; if (on) return on.dataset.id; const r = stage.getBoundingClientRect(); return e.target instanceof Element && e.target.closest('.over, .landed, .map-place, .call-people') ? undefined : map.idAt(e.clientX - r.left, e.clientY - r.top, near); };
 world.press = (path) => { plane.chosen = path[path.length - 1]; world.touch(plane.chosen); return maybes!.pressed(plane.chosen) || hands.press(path); };
 // Who made a place for others or joined one stands in it, if nothing else was begun meanwhile.
-world.onCome = (id) => void setTimeout(() => { if (shown === world && plane.current === world.root && !document.querySelector('dialog[open], .edit')) void plane.enter(id); });
+world.onCome = (id) => void setTimeout(() => { if (shown === world && (plane.current === world.root || mySide?.lifted) && !document.querySelector('dialog[open], .edit')) void plane.go(world.wayTo(id)); });
 world.onGone = (id) => void (plane.current === id && plane.out());
 world.onRefused = (id, values, params) => hands.keep(id, values, params);
 addEventListener('pagehide', () => world.close());
@@ -986,13 +986,13 @@ const me = (): { name: string; did: string; hue: number; picture?: string } => {
   return { name: known?.name || 'Me', did, hue: hueOf(did || 'me'), picture: known?.picture };
 };
 const mine = new Mine(look, () => { const { name, did } = me(); return { name: name === 'Me' ? 'You' : name, did, node: did ? split(world.node).source.split('/')[0] : '' }; }, [
-  { text: 'My profile', run: () => settings('account') }, { text: 'My host', run: () => opens('device') }, { text: 'All settings', run: () => settings() },
+  { text: 'My profile', run: () => settings('account') }, { text: 'My host', run: () => opens('device') }, { text: 'Camera and microphone', run: () => settings('advanced') }, { text: 'All settings', run: () => settings() },
   { text: 'Connection', run: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click() },
 ]);
 document.body.append(mine.el);
 /** Where I, my device and this app are opened. All ways there lead over this, so that they can lead to other pages. */
 const opens = (what: Opens): void => {
-  if (what !== 'device' || !carrier) return mine.open();
+  if (what !== 'device' || !carrier) return mine.open(what === 'app');
   const host = hostWish(split(world.node).source);
   // Not every node has a row for that: then it is among the devices.
   Sheet.wish = world.about(host.source, host.name) ? host : { source: host.source, name: 'devices' };
@@ -1009,7 +1009,7 @@ const device = (): Device | undefined => {
   if (kept) return { name: kept.here ? 'This computer' : kept.host || way.host || 'My host', here: kept.here, state: way.away ? 'away' : 'on' };
   return way.now === 'going' ? { name: way.host ?? 'My host', here: false, state: way.slow ? 'slow' : 'going' } : undefined;
 };
-mySide = new MySide(plane, world, home, { me: () => { if (!device()) return undefined; const { name, hue, picture } = me(); return { name: name === 'Me' ? '' : name, hue, picture }; }, device, open: opens, nav, phone, east: () => (phone() ? 0 : parseFloat(document.documentElement.style.getPropertyValue('--east')) || 0), shares: () => called.shares });
+mySide = new MySide(plane, world, home, { me: () => { if (!device()) return undefined; const { name, hue, picture } = me(); return { name: name === 'Me' ? '' : name, hue, picture }; }, device, open: opens, nav, phone, east: () => (phone() ? 0 : parseFloat(document.documentElement.style.getPropertyValue('--east')) || 0), shares: () => called.shares, enter: (id) => void plane.go(world.wayTo(id)), write: () => ask.focus(), changed: () => beside() });
 mySide.givesWay(ask.el);
 
 // ---- the bar: a tree like any other view, with the way through the levels as its host value ----

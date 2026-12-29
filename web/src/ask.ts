@@ -103,7 +103,7 @@ export class Ask {
     // So high it is now: what stands over it goes by that.
     new ResizeObserver(() => document.documentElement.style.setProperty('--line-high', `${this.el.offsetHeight}px`)).observe(this.el);
     addEventListener('keydown', (e) => {
-      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || typing(e) || this.el.hidden || document.querySelector('dialog[open], :popover-open')) return;
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || typing(e) || this.el.hidden || this.el.hasAttribute('inert') || document.querySelector('dialog[open], :popover-open')) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       this.focus();

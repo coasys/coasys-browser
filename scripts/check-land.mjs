@@ -27,6 +27,11 @@ const open = async (size, n, { look = 'dark', at = HOST, ...more } = {}) => {
   return p;
 };
 const boxOf = (page, q) => page.locator(q).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { left: r.x, right: r.right, top: r.y, bottom: r.bottom, x: r.x + r.width / 2, y: r.y + r.height / 2, d: r.width }; });
+/** All that is mine stands where it goes to: however slow the computer is, nothing is looked at on its way. */
+const still = async (page) => {
+  await page.waitForTimeout(120);
+  await page.waitForFunction(() => { const at = [...document.querySelectorAll('.my-ring, .my-land, .my-hill, .dock, .askline')].map((e) => { const r = e.getBoundingClientRect(); return `${r.x} ${r.y} ${r.width}`; }).join(); const same = at === window.stoodAt; window.stoodAt = at; return same && !window.browser.plane.moving && !document.documentElement.hasAttribute('data-my-glide') && !document.documentElement.dataset.mySail; }, null, { polling: 90, timeout: 15000 });
+};
 const over = (a, b) => Math.min(a.right - b.left, b.right - a.left, a.bottom - b.top, b.bottom - a.top);
 const parts = {};
 
@@ -103,7 +108,7 @@ parts.corner = async () => {
     ok(`${size}: the bar has no gear and no round sign`, !(await page.locator('.bar [data-node], .bar [data-me]').count()));
     for (const [kind, id] of Object.entries(at)) {
       await p.go(id);
-      await page.waitForTimeout(650);
+      await still(page);
       const [me, dev, hill] = [await boxOf(page, '.my-me .my-ring'), await boxOf(page, '.my-dev .my-ring'), await boxOf(page, '.my-hill')];
       ok(`${size}, ${kind}: I stand at the lower right with my device, on the hill`, me.right > v.width - 130 && dev.right <= v.width && me.bottom < v.height && me.top > v.height - 110 && hill.right >= v.width - 1 && dev.x > me.x, [me, dev, hill]);
       const lies = await clash(page);
@@ -117,7 +122,7 @@ parts.corner = async () => {
     await page.waitForTimeout(900);
     ok(`${size}: a pointer that rests there opens nothing`, !(await page.locator('dialog[open]').count()) && !(await page.evaluate(() => document.documentElement.dataset.myLift)));
     await p.go();
-    await page.waitForTimeout(650);
+    await still(page);
     ok(`${size}: at home I am on the line again`, Math.abs((await boxOf(page, '.my-me .my-ring')).x - v.width / 2) < 2);
     ok(`${size}: corner: no errors`, !p.errors.length, p.errors);
     await page.context().close();
@@ -129,10 +134,10 @@ parts.panel = async () => {
   const { page } = p;
   const at = await places(page);
   await p.go(at.out);
-  await page.waitForTimeout(650);
+  await still(page);
   const before = { me: await boxOf(page, '.my-me .my-ring'), zoom: await boxOf(page, '.zoomer'), ask: await boxOf(page, '.askline') };
   await page.evaluate((id) => { const { hands, world, plane } = window.browser; const l = world.links(plane.current)[0]; hands.choosing(l.child); }, at.out);
-  await page.waitForTimeout(1100);
+  await still(page);
   const [dock, me, ask] = [await boxOf(page, '.dock'), await boxOf(page, '.my-me .my-ring'), await boxOf(page, '.askline')];
   ok('the panel of a chosen thing moves me and the line to its left', dock.d > 300 && me.right < dock.left && ask.right < me.left && Math.abs(before.me.x - me.x - dock.d) < 2, [dock, me, ask]);
   const zoom = await page.locator('.zoomer').isVisible() ? await boxOf(page, '.zoomer') : undefined;
@@ -141,13 +146,13 @@ parts.panel = async () => {
   ok('with the panel nothing lies on another', !lies.length, lies);
   await p.shot('panel');
   await page.evaluate(() => window.browser.hands.choosing());
-  await page.waitForTimeout(1100);
+  await still(page);
   ok('shut, all is where it was', Math.abs((await boxOf(page, '.my-me .my-ring')).x - before.me.x) < 2);
   ok('panel: no errors', !p.errors.length, p.errors);
   await page.context().close();
   const m = await open('m', 12, { hasTouch: true });
   await m.go('examples|', 'hall|');
-  await m.page.waitForTimeout(650);
+  await still(m.page);
   await m.page.locator('.askline textarea').focus();
   await m.page.waitForTimeout(200);
   const row = await boxOf(m.page, '.askline textarea');
@@ -175,11 +180,11 @@ parts.reach = async () => {
   const p = await open('d', 0);
   await led(p, 'signed out, at home');
   await p.go('examples|', 'coasys|');
-  await p.page.waitForTimeout(650);
+  await still(p.page);
   ok('signed out, in a place: an empty ring in the corner', (await p.page.locator('.my-me[data-empty]').count()) === 1 && (await p.page.locator('.my-corner').isVisible()));
   await led(p, 'signed out, in a place');
   await p.go('examples|', 'coasys|');
-  await p.page.waitForTimeout(650);
+  await still(p.page);
   await toSettings(p.page, 'connection');
   ok('and it leads to signing in', await p.page.locator('.ad4m dialog').isVisible());
   await p.page.context().close();
@@ -206,7 +211,7 @@ parts.reach = async () => {
   await q.go();
   const place = (await places(q.page)).out;
   await q.go(place);
-  await q.page.waitForTimeout(650);
+  await still(q.page);
   await q.page.evaluate(() => { const { rpc } = window.node; for (const f of rpc.turns) f(false); });
   ok('a host that does not answer is said without a press', await q.until(() => /doesn’t answer/.test(document.querySelector('.my-tip[data-says]')?.textContent ?? ''), null, 6000));
   await q.page.waitForTimeout(300);
@@ -215,6 +220,153 @@ parts.reach = async () => {
   ok('and is gone when it is back', await q.until(() => !document.querySelector('.my-tip[data-says]'), null, 3000));
   ok('signed in: no errors', !q.errors.length, q.errors);
   await q.page.context().close();
+};
+
+// ---- 3: a press brings my side up ----
+const state = (page) => page.evaluate(() => ({ my: document.documentElement.dataset.my, up: document.documentElement.hasAttribute('data-my-up'), at: window.browser.plane.current, focus: document.activeElement?.getAttribute('aria-label') || document.activeElement?.textContent || document.activeElement?.tagName }));
+const lift = async (page) => { await page.locator('.my-corner').click(); await still(page); };
+/** What of my side is drawn, whether it is in the window, and what of it lies on another. */
+const mineClash = (page) => page.evaluate(() => {
+  const words = [...document.querySelectorAll('.my-me .my-words > *, .my-dev:not([data-quiet]) .my-words > *, .my-title, .my-acts > *, .my-place, .my-hid, .my-none, .my-down, .my-me > .my-ring, .my-dev > .my-ring')].map((e) => [e.getAttribute('aria-label') || e.textContent || e.className, e.getBoundingClientRect(), e]).filter(([, r]) => r.width);
+  const lies = words.flatMap(([a, x, e], i) => words.slice(i + 1).filter(([, y, f]) => !(e.matches('.my-ring') && f.matches('.my-ring')) && Math.min(x.right - y.left, y.right - x.left, x.bottom - y.top, y.bottom - x.top) > 1).map(([b]) => `${a} / ${b}`));
+  const out = words.filter(([, r]) => r.left < 0 || r.right > innerWidth || r.bottom > innerHeight + 1).map(([a]) => a);
+  const low = Math.max(...words.filter(([, , e]) => e.matches('.my-place, .my-hid, .my-none, .my-app')).map(([, r]) => r.bottom));
+  return { lies, out, top: document.querySelector('.my-land').getBoundingClientRect().top, below: innerHeight - low };
+});
+parts.side = async () => {
+  await Promise.all([['d', 12, 'dark'], ['xl', 12, 'light'], ['low', 12, 'dark'], ['m', 12, 'dark'], ['d', 40, 'light'], ['m', 40, 'light'], ['low', 40, 'dark']].map(async ([size, n, look]) => {
+    const p = await open(size, n, { look });
+    const { page } = p;
+    const tag = `${size}, ${n} places`;
+    const v = SIZES[size];
+    const at = await places(page);
+    await p.go(at.out);
+    await still(page);
+    await lift(page);
+    const [s, c, me] = [await state(page), await mineClash(page), await boxOf(page, '.my-me .my-ring')];
+    ok(`${tag}: a press brings my side up, with me in the middle`, s.my === 'half' && Math.abs(me.x - v.width / 2) < 2, [s, me]);
+    ok(`${tag}: it is less than half, and nothing is empty below`, c.top > v.height * 0.5 - 1 && c.below < 70, c);
+    ok(`${tag}: nothing on it lies on another or is out of the window`, !c.lies.length && !c.out.length, c);
+    ok(`${tag}: one stays in the place, and the line one writes in is put away`, s.at === at.out && !(await page.locator('.askline').isVisible()));
+    const w = (await written(page)).filter((t) => t.size < 10.9 || (!t.off && t.contrast < (t.size >= 24 ? 3 : 4.5)));
+    ok(`${tag}: all of it is to be read`, !w.length, w.slice(0, 3));
+    await p.shot('side');
+    const mine = await page.evaluate(() => window.browser.world.land.stays.filter((x) => x.side === 'mine').length);
+    const shown = await page.locator('.my-place:not(.my-more)').count();
+    if (mine > shown) {
+      await page.locator('button.my-title').click();
+      await still(page);
+      const f = await state(page);
+      ok(`${tag}: “My private places” goes on, and has all of them`, f.my === 'full' && (await page.locator('.my-place').count()) === mine, [f, mine]);
+      const z = await mineClash(page);
+      ok(`${tag}: nothing lies on another there`, !z.lies.length, z.lies);
+      await p.shot('all');
+      await page.locator('.my-back').click({ position: { x: 60, y: 30 } });
+      await still(page);
+      ok(`${tag}: what is seen of the place leads back to it`, (await state(page)).my === 'corner');
+      await lift(page);
+    } else ok(`${tag}: all of my places are there, so there is nothing to go on to`, shown === mine && !(await page.locator('button.my-title').count()), [shown, mine]);
+    await page.locator('.my-place').first().click();
+    await p.settle(700);
+    const own = await page.evaluate(() => { const { world, plane } = window.browser; return world.seen(`${plane.current.split('|')[0]}|`).kind; });
+    ok(`${tag}: one of my places is gone into from there`, own === 'private' && (await state(page)).my === 'corner', [own, await state(page)]);
+    ok(`${tag}: side: no errors`, !p.errors.length, p.errors);
+    await page.context().close();
+  }));
+};
+/** All ways up and down, with the mouse and with the keys. */
+parts.ways = async () => {
+  const p = await open('d', 40);
+  const { page } = p;
+  const at = await places(page);
+  await p.go('examples|', 'hall|');
+  await still(page);
+  const field = page.locator('.askline textarea');
+  await field.fill('Who has the');
+  await field.focus();
+  await lift(page);
+  ok('while my side is up what was being written waits', !(await page.locator('.askline').isVisible()) && (await field.inputValue()) === 'Who has the');
+  ok('the keys go with it', /my profile/.test((await state(page)).focus), await state(page));
+  const reach = [];
+  for (let i = 0; i < 30; i++) { reach.push(await page.evaluate(() => { const e = document.activeElement; return e === document.body ? 'body' : e.closest('.my-land, .my-me, .my-dev, .my-corner, .bar, .my-back') ? 'mine' : e.className || e.tagName; })); await page.keyboard.press('Tab'); }
+  ok('with Tab one stays on my side and the bar', reach.every((r) => r === 'mine' || r === 'body'), [...new Set(reach)]);
+  await page.keyboard.press('Escape');
+  await still(page);
+  ok('Esc lets it sink, one is still in the place, and goes on writing', (await state(page)).at === 'hall|' && !(await state(page)).up && (await field.inputValue()) === 'Who has the' && (await field.evaluate((e) => e === document.activeElement)), await state(page));
+  await field.fill('');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('m');
+  await still(page);
+  ok('M brings it up', (await state(page)).up);
+  await page.locator('.my-corner').click();
+  await still(page);
+  ok('the same corner lets it sink, and has the keys', !(await state(page)).up && /^My side/.test((await state(page)).focus), await state(page));
+  await lift(page);
+  const chosen = await page.evaluate(() => window.browser.hands.chosen);
+  await page.mouse.click(700, 200);
+  await still(page);
+  ok('a press on the place above lets it sink, and does nothing else there', !(await state(page)).up && (await state(page)).at === 'hall|' && (await page.evaluate(() => window.browser.hands.chosen)) === chosen);
+  await lift(page);
+  await page.keyboard.press('/');
+  await page.waitForTimeout(700);
+  ok('/ is for the place: my side sinks and one writes', !(await state(page)).up && (await field.evaluate((e) => e === document.activeElement)), await state(page));
+  await page.keyboard.press('Escape');
+  await lift(page);
+  await page.locator('button.my-title').click();
+  await still(page);
+  await page.keyboard.press('Escape');
+  await still(page);
+  ok('from all my places Esc goes back one step', (await state(page)).my === 'half');
+  await page.locator('[data-my=me]').click();
+  ok('a press on my face opens me', await page.locator('dialog.mine').isVisible());
+  await page.locator('dialog.mine .shut').click();
+  await page.locator('.my-app').click();
+  ok('“This app” has how it looks', (await page.locator('dialog.mine h2').innerText()) === 'This app' && (await page.locator('dialog.mine [data-look]').count()) === 3);
+  await page.locator('dialog.mine .shut').click();
+  await page.locator('.my-land [data-make]').click();
+  ok('a new place is asked for from there, as at home', await page.locator('.land-ask').isVisible());
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  ok('Esc shuts that and not my side', !(await page.locator('.land-ask').count()) && (await state(page)).my === 'half', await state(page));
+  await page.locator('.bar we-button[data-home], .bar [data-home]').first().click();
+  await p.settle(700);
+  ok('Home leads home, and my side is not up there', (await state(page)).my === 'line' && !(await state(page)).up, await state(page));
+  ok('nothing is left that can not be reached', !(await page.locator('body > [inert]:not(.my-me, .my-dev), #app > [inert]').count()));
+  await p.go(at.mine);
+  await still(page);
+  await lift(page);
+  ok('in a private place it is the same, and says where one is', (await page.locator('.my-place[aria-current]').count()) === 1 && (await state(page)).my === 'half');
+  await page.locator('.my-place[aria-current]').click();
+  await still(page);
+  ok('the place one is in already: my side sinks', !(await state(page)).up && (await state(page)).at === at.mine);
+  ok('ways: no errors', !p.errors.length, p.errors);
+  await page.context().close();
+};
+/** While others see my screen. That it is shared is only said here: the call itself is another check. */
+parts.shared = async () => {
+  for (const size of ['d', 'm']) {
+    const p = await open(size, 12);
+    const { page } = p;
+    await p.go((await places(page)).out);
+    await still(page);
+    await page.evaluate(() => { Object.defineProperty(window.browser.calls, 'shares', { get: () => window.sharing, configurable: true }); window.sharing = true; window.browser.open('outline'); window.browser.world.onChange(); });
+    await page.waitForTimeout(300);
+    ok(`sharing, ${size}: the corner says no name`, (await page.locator('.my-corner').getAttribute('aria-label')) === 'My side' && !/host\.example/.test(await page.locator('.my-tip').textContent()), await page.locator('.my-corner').getAttribute('aria-label'));
+    await lift(page);
+    const text = await page.locator('body').evaluate(() => [...document.querySelectorAll('.my-land, .my-me, .my-dev')].map((e) => e.innerText + [...e.querySelectorAll('[aria-label], [title]')].map((x) => `${x.ariaLabel} ${x.title}`).join()).join(' '));
+    ok(`sharing, ${size}: my places are a number, and no device has a name`, /3 places\. You share your screen/.test(text) && !/Notebook|Drafts|Reading list|host\.example/.test(text), text);
+    const c = await mineClash(page);
+    ok(`sharing, ${size}: nothing lies on another`, !c.lies.length && !c.out.length, c);
+    await p.shot('shared');
+    await page.locator('.my-hid button').click();
+    await page.waitForTimeout(200);
+    ok(`sharing, ${size}: “Show them” shows both`, (await page.locator('.my-place').count()) === 3 && /host\.example/.test(await page.locator('.my-dev, .my-me').allInnerTexts().then((t) => t.join())));
+    await page.locator('.my-corner').click();
+    await still(page);
+    await lift(page);
+    ok(`sharing, ${size}: the next time they are a number again`, await page.locator('.my-hid').isVisible());
+    await page.context().close();
+  }
 };
 
 const run = Object.entries(parts).filter(([k]) => !only || only.includes(k));

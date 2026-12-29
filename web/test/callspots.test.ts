@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fieldOf } from '../src/arrange';
-import { type Rung, spotsFor, stand } from '../src/callspots';
+import { linesOf, NEW_FOR, type Rung, spotsFor, stand } from '../src/callspots';
 import { chart } from '../src/map';
 import { placeTree } from '../src/treeplace';
 
@@ -38,3 +38,18 @@ test('none lies on a thing of the map, nor on another one, and the map does not 
     });
   }
 });
+
+test('a call has lines only while it is pointed at or chosen, and the chosen thing keeps its line back', () => {
+  const none = new Map<string, number>();
+  const xs = (l: { x: string }[]) => l.map((q) => q.x).join();
+  assert.deepEqual(linesOf(['a', 'b'], false, undefined, none, 0, 24), []);
+  assert.equal(xs(linesOf(['a', 'b', 'c'], true, undefined, none, 0, 2)), 'a,b', 'so many at once');
+  assert.deepEqual(linesOf(['a', 'b', 'c'], false, 'c', none, 0, 2), [{ x: 'c', lit: true }], 'also past that number');
+});
+test('what has just come out of a running call has its line for a moment', () => {
+  const since = new Map([['b', 1000]]);
+  assert.deepEqual(linesOf(['a', 'b'], false, undefined, since, 1500, 24), [{ x: 'b', lit: false, age: 500 }]);
+  assert.deepEqual(linesOf(['a', 'b'], false, undefined, since, 1000 + NEW_FOR, 24), []);
+  assert.deepEqual(linesOf(['b'], true, undefined, since, 1500, 24), [{ x: 'b', lit: true }], 'pointed at, it stands whole');
+});
+

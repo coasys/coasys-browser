@@ -361,13 +361,16 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 .since button { min-height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid var(--line); background: transparent; color: var(--we-role-text); font-weight: 600; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
 .since button:hover { border-color: var(--we-role-border-strong); background: var(--we-role-surface-raised); }
 .since .x { width: 30px; padding: 0; font-size: 17px; font-weight: 500; }
-[data-strip] .since { margin-top: 72px; }
+/* Under the strip of a call what stands at the sides is lower, and by more than it takes: the line takes the row below. */
+[data-strip] .since { margin-top: 72px; top: calc(var(--bar) + 58px); }
 /* Over a list the filter is a bar across the upper edge. */
 [data-list] .since { top: calc(var(--bar) + 58px); }
 /* And the rows begin below the line. */
 [data-since] .listing { margin-top: calc(var(--since-h) + 8px); }
 /* In a narrower window it has a row of its own, under what stands at the two sides of the upper edge. */
 @media (max-width: 1100px) { .since { top: calc(var(--bar) + 58px); max-width: calc(100vw - var(--west, 0px) - var(--east, 0px) - 24px); } }
+/* Beside the window of a call. */
+@media (min-width: 701px) { :root:has(.call[data-size='middle']:not([hidden])) .since { top: calc(var(--bar) + 58px); margin-left: 150px; max-width: max(300px, calc(100vw - var(--west, 0px) - var(--east, 0px) - 680px)); } }
 /* On a phone that row is taken too, by who else is here and by how the map stands: it is the one below. */
 @media (max-width: 700px) { .since { top: calc(var(--bar) + 102px); width: calc(100vw - 16px); max-width: none; justify-content: flex-start; padding-left: 10px; } .since b { flex-basis: 100%; } .since .x { margin-left: auto; }
   /* What stands at the corner of the place itself goes below it. */

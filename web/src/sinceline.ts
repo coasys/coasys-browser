@@ -165,8 +165,8 @@ export class SinceLine {
   /** How much room it takes above the things of a level. */
   get high(): number {
     // In a narrow window it stands a row or two lower, and those rows are room too.
-    const list = document.documentElement.hasAttribute('data-list');
-    return this.el.hidden ? 0 : this.el.offsetHeight + (innerWidth <= 700 ? 102 : innerWidth <= 1100 || list ? 58 : 16);
+    const below = document.documentElement.hasAttribute('data-list') || document.documentElement.hasAttribute('data-strip') || Boolean(document.querySelector(".call[data-size='middle']:not([hidden])"));
+    return this.el.hidden ? 0 : this.el.offsetHeight + (innerWidth <= 700 ? 102 : innerWidth <= 1100 || below ? 58 : 16);
   }
 
   private draw(): void {

@@ -147,6 +147,20 @@ ok('and the line covers nothing beside it', await clear(mira), await covers(mira
 await mira.page.evaluate(() => window.browser.open(''));
 await mira.settle(900);
 
+// In a call, with its window at the left and as a strip under the bar.
+await mira.page.locator('.bar button[aria-label*="all"]').first().click();
+await mira.page.waitForSelector('.call:not([hidden])', { timeout: 15000 });
+await mira.settle(2500);
+ok('in a call the line is still there and covers nothing of it', Boolean(await line(mira)) && await clear(mira), [await line(mira), await covers(mira), await mira.page.evaluate(() => document.querySelector('.call')?.dataset.size)]);
+await mira.shot('2b-call');
+await mira.page.evaluate(() => { window.browser.calls.grow('middle'); });
+await mira.settle(2500);
+ok('nor with the call as a window', await mira.page.evaluate(() => document.querySelector('.call')?.dataset.size === 'middle') && await clear(mira), [await covers(mira), await mira.page.evaluate(() => document.querySelector('.call')?.dataset.size)]);
+await mira.shot('2c-call-window');
+await mira.page.evaluate(() => { window.browser.calls.grow('small'); });
+await mira.settle(900);
+await mira.page.evaluate(() => window.browser.calls.leave());
+await mira.settle(2500);
 await mira.page.locator('.since .x').click();
 await mira.settle(900);
 ok('put away, the line is gone and nothing shines', (await line(mira)) === null && !(await shining(mira)).length, [await line(mira), await shining(mira)]);

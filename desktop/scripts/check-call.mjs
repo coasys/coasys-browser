@@ -112,10 +112,10 @@ async function way(kind, name, before) {
   await enter(mira, made.uuid);
   ok('there is a Call button', await button(mira, 'Call', 40_000), await mira.page.locator('.bar').innerText());
   await mira.shot(`${name}-0-space`);
-  await mira.page.locator('.rim button', { hasText: 'Invite' }).click();
-  const link = await until(() => mira.page.locator('.over .edit input').first().inputValue());
-  ok('“Invite” has the link', /^neighbourhood:\/\//.test(link ?? ''), link);
-  await mira.page.locator('.over .edit button', { hasText: 'Close' }).click().catch(() => {});
+  await mira.page.locator('.bar [data-invite]').click();
+  const link = await until(() => mira.page.locator('.bar-ask input').first().inputValue());
+  ok('“Invite” has a link of the app', /^https:\/\/app\.coasys\.app\/#to=neighbourhood/.test(link ?? ''), link);
+  await mira.page.locator('.bar-ask button', { hasText: 'Close' }).click().catch(() => {});
   const start = async () => {
     ok('the camera and the microphone open for the page', await go(mira), await mira.page.locator('.lobby').innerText());
     await enterCall(mira);

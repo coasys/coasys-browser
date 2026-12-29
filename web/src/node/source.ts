@@ -10,6 +10,7 @@
  * action that the CAN of that address holds, open, at that moment. The executor answers later, so the
  * receipt says "sent", and the answer is the `LAST` of the address, with a change.
  */
+import { addressIn } from '../goto';
 import { AI_BY_CONNECT, ASK_AI, NO_AI } from './byConnect';
 import { Log } from '../log';
 import { type Change, type PageSource, part, textOf, type Tree } from '../tree';
@@ -17,7 +18,7 @@ import { ASK } from '../ad4m/asks';
 import { type Because, may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
 import { linkLanguage } from './links';
-import { type ActionMeta, AIR, CALLS, FIND, SPEECH, CARRIES, DNA, type FieldMeta, NODE, asHost, NOUNS, type NounMeta, PASSES, PEOPLE, RENAME, SELF, SHARE, STEP, WRITE } from './description';
+import { type ActionMeta, AIR, CALLS, FIND, SPEECH, CARRIES, DNA, type FieldMeta, NODE, asHost, NOUNS, type NounMeta, PASSES, PEOPLE, RENAME, SELF, SHARE, STEP, WRITE, JOIN } from './description';
 import { DEEDS, EVENTS, heard, type Own, READS } from './own';
 import type { Finder, Step } from '../ad4m/found';
 import type { Agents } from '../agent/port';
@@ -112,7 +113,7 @@ export const LOST = 'The connection broke: it is not known if this was saved';
 /** What the node says of a link, in words for who was sent one. */
 const PLAIN: [RegExp, string][] = [
   [/^Could not find neighbourhood with URL/, 'No place is found at this link. Perhaps a part of it is missing: ask to be sent it once more.'],
-  [/^Couldn't parse string as expression URL or DID/, 'This is not a link to a place. One begins with neighbourhood://'],
+  [/^Couldn't parse string as expression URL or DID/, 'This is not a link to a place. Paste the whole link you were sent.'],
 ];
 /** An error as the outcome of an action. */
 export const refused = (e: RpcError): Tree => {
@@ -402,6 +403,8 @@ export class NodeSource implements PageSource {
       this.own.kept.set('aiError', '');
       this.own.again('AiSetup');
     }
+    // What was pasted may be a link of the app: the node takes the address in it.
+    if (offer.meta.method === JOIN && typeof params.url === 'string') params.url = addressIn(params.url);
     const going = offer.meta.then === 'share' ? this.share(offer.meta.method === SHARE.publish ? { uuid: this.idOf(noun!, row!), name: String(at(row, noun!.meta.title) ?? '') } : { made: this.rpc.call(offer.meta.method, params), name: String(params.name ?? '') }) : offer.meta.by ? DEEDS[offer.meta.by](this.own, params, row) : this.rpc.call(offer.meta.method, params);
     void going.finally(() => { if (offer.meta.method.startsWith('ai.')) this.own.again('AiSetup'); }).catch(() => {});
     void going.then(

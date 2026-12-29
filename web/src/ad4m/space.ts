@@ -41,6 +41,7 @@ import { SINCE } from '../since';
 import { clip, titleOf } from '../names';
 import { BOOKS, connectsOf, FLOW_GIVES, FLOW_MANY, FLOW_SAYS, givesTarget, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
 import type { RpcError } from '../node/rpc';
+import { appLink } from '../goto';
 import { type Handle, type LinkSeen, NAMELESS, type Reader, type Row, SCHEME, SPACE } from './reader';
 import { KEY_WAIT, POLL_MS, QUIET_MS, stopAsking, waitingForKey, type KeyWaitStatus } from '../keywait';
 
@@ -1305,7 +1306,7 @@ export class Ad4mSpace implements PageSource {
   }
   private invite(): Tree[] {
     const url = this.handle.sharedUrl;
-    return url ? [copies('invite', 'Invite', url, 'Whoever has this link can join, or ask to join.')] : [];
+    return url ? [copies('invite', 'Invite', appLink({ to: url }), 'Whoever opens this link is led into this place, and asked first whether to join.')] : [];
   }
   /** Of the space: what can be added, when one may write, and the link when it is shared. */
   private canHere(): Tree | undefined {

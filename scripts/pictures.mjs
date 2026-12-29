@@ -3,7 +3,7 @@
  * the call are drawn, and what is “said” is written by this script: no speech model runs for it.
  *
  *   FIVE=1 AD4M_WORLD=… node scripts/people-world.mjs start; AD4M_WORLD=… node scripts/world-readme.mjs spring ground questions own
- *   AD4M_WORLD=… PORT=… node scripts/pictures.mjs [folder] [home map tree call talk empty]       a new world each time
+ *   AD4M_WORLD=… PORT=… node scripts/pictures.mjs [folder] [home map tree dna call talk empty]       a new world each time
  */
 import { mkdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -75,7 +75,7 @@ if (wants('empty')) {
   await mira.settle(900);
   await take(mira, 'empty');
 }
-if (wants('map', 'tree', 'call', 'talk')) {
+if (wants('map', 'tree', 'dna', 'call', 'talk')) {
   await mira.go(level('mira'));
   await all(mira, 21);
   await mira.settle(1500);
@@ -93,6 +93,14 @@ if (wants('tree')) {
   await take(mira, 'tree');
   await mira.page.locator('.map-legend .place button', { hasText: 'Round' }).click();
   await mira.settle(1500);
+}
+if (wants('dna')) {
+  await mira.page.locator('.bar [data-dna]').click();
+  await mira.settle(1500);
+  await mira.page.evaluate(() => document.activeElement?.blur());
+  await take(mira, 'dna');
+  await mira.page.keyboard.press('Escape');
+  await mira.settle(1200);
 }
 if (wants('call', 'talk')) {
   const others = await Promise.all(NAMES.slice(1).map(async (n) => { const p = await come(n); await p.go(level(n)); return [n, p]; }));

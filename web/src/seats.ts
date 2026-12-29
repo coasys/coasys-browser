@@ -94,6 +94,21 @@ export function seatFor(body: Box, size: Size, solids: Solid[], free: Box, was?:
   return best;
 }
 
+/** Where that too is nowhere: a spot on none of `firm` that hides the least of `words`, and of those the nearest. */
+export function leastAt(free: Box, body: Box, size: Size, firm: Box[], words: Box[], most: number): [number, number] | undefined {
+  const [w, h] = size;
+  const [bx, by] = [(body[0] + body[2]) / 2, (body[1] + body[3]) / 2];
+  let [found, least]: [[number, number] | undefined, number] = [undefined, Infinity];
+  for (let y = free[1] + h / 2; y <= free[3] - h / 2; y += 8) for (let x = free[0] + w / 2; x <= free[2] - w / 2; x += 8) {
+    const box = boxAt(x, y, size);
+    const d = Math.hypot(x - bx, y - by);
+    if (d > most || firm.some((t) => over(box, t) > 0)) continue;
+    const cost = words.reduce((n, t) => n + over(box, t), 0) * 4 + d;
+    if (cost < least) [found, least] = [[x, y], cost];
+  }
+  return found;
+}
+
 /** Where no seat beside a thing is free: the spot nearest to it that lies on none of `taken`, when there is one not farther than `most`. */
 export function clearAt(free: Box, body: Box, size: Size, taken: Box[], most: number): [number, number] | undefined {
   const [w, h] = size;

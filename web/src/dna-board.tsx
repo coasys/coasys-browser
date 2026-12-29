@@ -265,11 +265,11 @@ export function DnaMap() {
       <header class="dna-lead">
         <p class="dna-kicker">What this space is about</p>
         <h1><Show when={looks()} fallback={facts()?.title ?? ''}><button type="button" class="dna-name" title="Change how it looks" onClick={() => deedOf(source, 'look')}>{facts()?.title ?? ''}</button></Show></h1>
+        <Show when={mayRename()}><Rename source={source} title={facts()?.title ?? ''} /></Show>
+        <Show when={looker()}><p class="dna-quiet">{PLACE.looker}</p></Show>
         <Show when={facts()?.whatFor}><p class="dna-purpose">{facts()!.whatFor}</p></Show>
         <Show when={facts()?.over}><p class="dna-quiet dna-over">{facts()!.over}</p></Show>
         <Show when={looks()}><button type="button" class="dna-pill dna-look" onClick={() => deedOf(source, 'look')}>Change how it looks</button></Show>
-        <Show when={mayRename()}><Rename source={source} title={facts()?.title ?? ''} /></Show>
-        <Show when={looker()}><p class="dna-quiet">{PLACE.looker}</p></Show>
         <Show when={facts()?.guessed}><p class="dna-quiet">This place says nothing about itself. What stands here was read from what is in it.</p></Show>
       </header>
       <Show when={facts() && !may() && facts()!.shut}><p class="dna-shut" role="note"><we-icon name="lock-simple" size="xs" /> You can not change what can be here. {facts()!.shut!.replace(/[.]?$/, '.')}</p></Show>

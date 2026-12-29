@@ -159,7 +159,8 @@ try {
   const line = await ada.until(() => /Write to Tool shed/.test(document.querySelector('.askline textarea')?.placeholder ?? '') || [...document.querySelectorAll('.askline button')].some((b) => /Write to Tool shed/.test(b.title)), null, 8000);
   ok('the line says Write to the new name', line);
   await ada.page.evaluate(() => window.browser.mode('list'));
-  ok('the list says the new name', await ada.until(() => document.querySelector('.list-box')?.getAttribute('aria-label') === 'Tool shed, as a list', null, 8000));
+  const shedList = await ada.until((n) => document.querySelector('.frame.current .listing')?.getAttribute('aria-label') === `${n}, as a list`, 'Tool shed', 12000);
+  ok('the list says the new name', shedList, shedList ? '' : await ada.page.evaluate(() => document.querySelector('.frame.current .listing')?.getAttribute('aria-label') ?? 'no list'));
   await ada.go();
   ok('home says the new name', await ada.until(() => [...document.querySelectorAll('.onland b')].some((el) => el.textContent === 'Tool shed'), null, 8000));
   const records = await a.client.perspective.queryLinks(shed.uuid, { predicate: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', target: 'we://Space' });
@@ -191,7 +192,8 @@ try {
   const yukiSaw = await yuki.until((s) => window.browser.world.label(`${s}|`).name === 'Lantern commons', there, 15000);
   ok(`who joined sees it without a reload (${Date.now() - began} ms)`, yukiSaw && (await names(yuki, there)).bar.includes('Lantern commons'), await names(yuki, there));
   await yuki.page.evaluate(() => window.browser.mode('list'));
-  ok('and in their list', await yuki.until(() => document.querySelector('.list-box')?.getAttribute('aria-label') === 'Lantern commons, as a list', null, 8000));
+  const yukiList = await yuki.until((n) => document.querySelector('.frame.current .listing')?.getAttribute('aria-label') === `${n}, as a list`, 'Lantern commons', 12000);
+  ok('and in their list', yukiList, yukiList ? '' : await yuki.page.evaluate(() => document.querySelector('.frame.current .listing')?.getAttribute('aria-label') ?? 'no list'));
   await yuki.go();
   ok('and at their home', await yuki.until(() => [...document.querySelectorAll('.onland b')].some((el) => el.textContent === 'Lantern commons'), null, 8000));
   const said = (await a.client.perspective.queryLinks(garden.uuid, { predicate: 'we://name' })).map((l) => String(Literal.fromUrl(l.data.target).get()));

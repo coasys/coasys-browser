@@ -118,6 +118,8 @@
 .map-who { position: absolute; inset: 0; z-index: 19; pointer-events: none; }
 .map-who .face, .map-who .more { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 22px; height: 22px; margin: -11px 0 0 -11px; display: grid; place-items: center; border-radius: 50%; font: 700 11px/1 inherit; color: #fff; background: oklch(0.52 0.13 var(--h, 200)) center / cover no-repeat; box-shadow: 0 0 0 2px var(--surface); pointer-events: auto; }
 .map-who .face { cursor: pointer; }
+.map-tip[data-who] { border-color: var(--line); }
+.map-tip[data-who] b { margin: 0; }
 .map-who .more { font-size: 10px; letter-spacing: -0.03em; background: color-mix(in oklab, var(--we-role-text) 70%, var(--surface)); }
 .map-who .news { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 20px; height: 20px; margin: -10px 0 0 -10px; display: grid; place-items: center; border-radius: 50%; color: var(--we-role-ground); background: var(--we-role-place-lilac); box-shadow: 0 0 0 2.5px var(--we-role-ground); }
 .map-who .news .icon { width: 13px; height: 13px; color: inherit; }
@@ -148,7 +150,7 @@
 .map-takes > .taker[data-dot] { font-size: 0 !important; }
 .map-strip .takes { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; max-width: min(300px, 80vw); }
 .map-strip .takes .ask { padding: 0 6px 0 4px; font-size: 13px; font-weight: 650; }
-.map-strip .takes button { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0; border: 2px solid transparent; border-radius: 16px; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.map-strip .takes button { -webkit-touch-callout: none; user-select: none; display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0; border: 2px solid transparent; border-radius: 16px; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
 .map-strip .takes button[aria-pressed='true'] { border-color: var(--we-role-text); }
 .map-strip .takes button:hover { background: var(--we-role-surface-raised); }
 .map-strip .takes button:focus-visible { outline: 2px solid var(--we-role-focus); }

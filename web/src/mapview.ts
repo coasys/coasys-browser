@@ -140,7 +140,7 @@ export class MapView {
     this.near.tabIndex = 0;
     this.tip.hidden = this.near.hidden = true;
     // SEAM(map-m4)
-    this.people = new MapWho(host, plane, world, (address) => this.spot(address), () => this.tilt.around());
+    this.people = new MapWho(host, plane, world, (address) => this.spot(address), () => { this.tilt.around(); this.onPeople?.(); });
     new ResizeObserver(() => { this.size(); this.draw(); }).observe(host);
     this.size();
     plane.listeners.camera.add(() => this.draw());
@@ -149,7 +149,9 @@ export class MapView {
     plane.listeners.bound.add(() => { this.tip.hidden = true; });
     plane.listeners.moving.add((on) => { if (!on) this.soon(); });
     host.addEventListener('pointermove', this.move);
-    host.addEventListener('pointerleave', () => { this.hover = -1; this.tip.hidden = true; });
+    host.addEventListener('click', this.pressed);
+    // A finger is gone as soon as it lifts: what it asked for by a press stays its moment.
+    host.addEventListener('pointerleave', () => { this.hover = -1; if (!this.fading) this.tip.hidden = true; });
     addEventListener('keydown', this.key);
     const fresh = () => { this.blocks.clear(); this.wides.clear(); this.colours = undefined; this.places.recolour(); this.soon(); };
     new MutationObserver(fresh).observe(document.documentElement, { attributes: true });
@@ -164,8 +166,39 @@ export class MapView {
     return this.places.opened;
   }
   onOpen?: () => void;
-  /** A face on the map was pressed. */
-  set onPerson(open: (did: string) => void) { this.people.open = open; }
+  /** Somebody came to a thing, or went. */
+  onPeople?: () => void;
+  /** Who looks at this thing, of the level one is in. */
+  lookers(id: string): { did: string; name: string }[] { return this.people.lookers(split(id).address); }
+  /**
+   * The face under the pointer, that stands at a thing: of who looks at it, or of who takes it. It belongs to the thing, so a press
+   * there is one on the thing, and who it is stands at the pointer.
+   */
+  faceUnder(e: MouseEvent): { id: string; name: string } | undefined {
+    const on = e.target instanceof Element ? e.target : null;
+    let face = on?.closest<HTMLElement>('.map-who [data-of]') ?? undefined;
+    // The face of who takes a thing lets the pointer through: it is found by where it stands.
+    if (!face && on && (on === this.host || on === this.canvas || on.closest('.map-near') === this.near)) face = [...this.taken.values()].find((t) => { const q = t.getBoundingClientRect(); return e.clientX >= q.x && e.clientX <= q.right && e.clientY >= q.y && e.clientY <= q.bottom; });
+    return face?.dataset.of ? { id: face.dataset.of, name: face.dataset.name ?? '' } : undefined;
+  }
+  private fading = 0;
+  private tipWho(name: string, e: MouseEvent): void {
+    const box = this.host.getBoundingClientRect();
+    this.tip.replaceChildren(el('b', '', name));
+    this.tip.dataset.who = 'yes';
+    delete this.tip.dataset.tint;
+    this.tip.hidden = false;
+    this.tip.style.transform = `translate(${Math.max(8, Math.min(e.clientX - box.left + 16, this.w - this.tip.offsetWidth - 8))}px, ${Math.min(e.clientY - box.top + 14, this.h - 110)}px)`;
+  }
+  /** A finger has nothing to rest with: the press says who it is, for a moment. */
+  private pressed = (e: MouseEvent): void => {
+    const face = this.on ? this.faceUnder(e) : undefined;
+    if (!face?.name) return;
+    this.tipWho(face.name, e);
+    clearTimeout(this.fading);
+    this.fading = 0;
+    if ((e as PointerEvent).pointerType === 'touch') this.fading = window.setTimeout(() => { this.fading = 0; this.tip.hidden = true; }, 2500);
+  };
   /** Whatever view lies over the map is closed. */
   shut(): void {
     if (this.opened) this.places.clear(), this.soon();
@@ -376,11 +409,11 @@ export class MapView {
   /** SEAM(map-m4): where a thing stands now, so a face can follow it without drawing the map. */
   /** The upper right corner of a thing that is a card now. */
   private corners = new Map<number, { x: number; y: number }>();
-  private spot(address: string): { x: number; y: number; r: number; corner?: { x: number; y: number } } | undefined {
+  private spot(address: string): { x: number; y: number; r: number; /** Of a box, from its middle to its upper edge. */ half?: number; corner?: { x: number; y: number } } | undefined {
     const m = this.level?.map;
     const i = m?.at.get(thingId(split(this.plane.current).source, address));
     if (i === undefined || this.al[i]! < 0.2) return;
-    return { x: this.sx[i]!, y: this.sy[i]!, r: this.sr[i]!, ...(this.cards.has(i) ? { corner: this.corners.get(i) } : {}) };
+    return { x: this.sx[i]!, y: this.sy[i]!, r: this.sr[i]!, ...(this.isBox(m!, i) ? { half: this.boxOf(m!, i)[1] / 2 } : {}), ...(this.cards.has(i) ? { corner: this.corners.get(i) } : {}) };
   }
   /** SEAM(call): what the map says to who puts the people of a call on it; `drawn` after every picture. */
   drawn?: () => void;
@@ -1651,6 +1684,16 @@ export class MapView {
   private move = (e: PointerEvent): void => {
     if (!this.on || this.plane.moving || e.buttons) return void (this.tip.hidden = true);
     const box = this.host.getBoundingClientRect();
+    clearTimeout(this.fading);
+    this.fading = 0;
+    const face = this.faceUnder(e);
+    if (face?.name) {
+      if (this.hover >= 0) (this.hover = -1), this.soon();
+      this.host.style.cursor = 'pointer';
+      return this.tipWho(face.name, e);
+    }
+    // Back from a face, the thing under the pointer is told of anew.
+    if (this.tip.dataset.who) delete this.tip.dataset.who, (this.hover = -1);
     const over = (e.target as Element).closest?.('.map-near button, .map-doors button, .map-legend, .map-strip, .map-tilt, .map-place') || !(e.target as Element).closest?.('.stage'); // SEAM(map-m1), SEAM(map-m3)
     const i = over ? -1 : this.pick(e.clientX - box.left, e.clientY - box.top);
     if (i !== this.hover) {

@@ -65,4 +65,22 @@ Coming back to this page reads the key log again. A message from the other windo
 
 Adding a bot opens `/me#bot`. dev.coasys.id does not open on that act yet: the hash is ignored and `/me` is shown. The other addresses are `/d`, `/me`, `/restore#change` and `/restore#list`. `/me#remove` is not used: on the identity page that hash removes the id from the phone that opened it.
 
-How it is checked: `scripts/check-id-window.mjs` and `scripts/check-me.mjs`, with the page served and no host, and `scripts/check-self.mjs`, by two people at two hosts and a guest with the right and without. [Checks](checks.md#without-a-node).
+## What everybody can read
+
+Under “What everybody can read about me”, Me lists the links of the public profile in plain words: the name, the picture, the line, and anything else as it is. The picture is “A picture”, never its bytes and never the address it was stored at. The line under the heading says “Everybody can read this.” When the host has answered and nothing is written, it says so. When the host has not answered, the section is not there.
+
+“Edit as a place” loads that public profile into one private place, made once and marked `ad4m://public-draft`. It is a place like any other, and it is not among “My private perspectives”. Its name on the page is the heading above. A bar at the top says “This is a draft. Others see: the version of …”, with the time of the newest public link, or “nothing yet”.
+
+Publish shows what is added and what goes, then sets the public profile with `agent.updateProfile`. Only the links of the draft are sent. A signature the host can already check is sent as it is, so a link that did not change keeps who signed it and when. The caller’s own valid or invalid is not sent: the host works that out. The language for direct messages is not sent, so the one the host has stays. A link with no signature is named, and is still sent if you publish. A profile a host would refuse for its size (over 64 KiB, with a little room for the rest of the record) is not sent.
+
+Throw away changes puts the draft back to what others see now.
+
+If the public profile changed while the draft was open, the new links are taken in one by one. Nothing you changed is overwritten, and nothing is published until you have seen that. The bar says so.
+
+A link the host needs, `ad4m://agent_kind`, is not thrown away without a clear word: “Throw them away and publish”, or “Throw them away” when that is what throwing the draft away would do. Cancel leaves it.
+
+The words of this part are the one list `SAYS` in `web/src/me/public.ts`. The page says “place” today.
+
+A host keeps the profiles of people at other hosts for five minutes. The host you published from has the new one at once. Another host, asked for the first time, reads the new one. Asked again while it still holds the old one, it can keep giving that for those five minutes. `scripts/check-me-public.mjs` times both.
+
+How it is checked: `scripts/check-id-window.mjs` and `scripts/check-me.mjs`, with the page served and no host, `scripts/check-self.mjs`, by two people at two hosts and a guest with the right and without, and `scripts/check-me-public.mjs`, which starts two hosts of its own. [Checks](checks.md#without-a-node).

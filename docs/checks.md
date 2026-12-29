@@ -44,6 +44,7 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     PORT=4179 node scripts/check-theme.mjs                        # any theme after any other, against a fresh page, and a space as a map
     node scripts/check-names.mjs                                  # no file outside the adapters names a call of the executor
     node scripts/check-me.mjs                                     # Me over the page, with nothing invented
+    node scripts/check-me-public.mjs                              # the words of the public draft, and then two hosts of its own: publish, and what the other host reads
     node scripts/check-id-window.mjs                              # master-key acts open the identity page, or a code for the phone
     node scripts/check-one-watch.mjs                              # one events.watch on a line: only web/src/node/rpc.ts calls it
 
@@ -90,6 +91,7 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/check-full.mjs                      # their pictures in full screen, and their names at the pointer
     AD4M_WORLD=… node scripts/check-who.mjs                       # who takes a thing: faces on the map, in the tree and the list; after world-who.mjs
     AD4M_WORLD=… [LONG=1] node scripts/check-self.mjs             # my picture, my name and my line, changed by me: what is written, what stays, who sees it
+    PORT=… node scripts/check-me-public.mjs                       # what everybody can read, edited as a place and published: two hosts, started by the check, and how long the other one keeps the old profile
     AD4M_WORLD=… node scripts/check-undo.mjs                      # what I did last taken back, by two people at two nodes; after world-hand.mjs
     AD4M_WORLD=… [PART=…] node scripts/check-hand.mjs             # moving, putting below, connecting; after world-hand.mjs. Parts at once need a world each
     AD4M_WORLD=… [CASE=we,bare] node scripts/check-below.mjs      # any thing below any other, with the older kinds of We too; the List and the tree follow

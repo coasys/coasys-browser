@@ -130,6 +130,7 @@ CI runs the first ones and two checks (`.github/workflows/checks.yml`). The page
 | [docs/calls.md](docs/calls.md) | chat, calls, transcript, who is where, people |
 | [docs/kinds-and-views.md](docs/kinds-and-views.md) | what a place is made of, views in a space, what a view may do, the agent |
 | [docs/node.md](docs/node.md) | sign-in, the page of the node, hosting, the desktop program |
+| [docs/me.md](docs/me.md) | Me: the face, the name, what everybody can read, and the draft place |
 | [docs/checks.md](docs/checks.md) | every check and measurement, and what it needs |
 | `crates/ui-tree/src/vocab.rs` | every word a tree can have |
 

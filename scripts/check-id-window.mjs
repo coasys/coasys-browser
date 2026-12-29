@@ -17,8 +17,8 @@ const browser = await launch();
 const sample = {
   name: 'Ada',
   id: 'did:scid:coasys:1:abc',
-  devices: [{ name: 'This host' }, { name: 'a device' }],
-  log: [{ title: 'You created your ID' }, { title: 'You replaced your master key', detail: 'with your recovery phrase' }],
+  devices: [{ name: 'This host', kind: 'host' }, { name: 'a device', kind: 'device' }],
+  log: [{ title: 'You created your ID', kind: 'start' }, { title: 'You replaced your master key', detail: 'with your recovery phrase', kind: 'words' }],
 };
 
 /** The identity page is this answer, so nothing is asked of dev.coasys.id. */

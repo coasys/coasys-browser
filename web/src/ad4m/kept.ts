@@ -9,6 +9,8 @@
  * A new tab asks the open ones of this same address over a `BroadcastChannel`, which writes nothing down. By it the tabs also
  * tell each other of a new token, and that somebody logged out: that holds for all that share the session. When the open tabs are at
  * different nodes the new one takes none of them: it would be chance where one is, and what one writes would go there.
+ *
+ * Which node somebody was at last stays on this device when the session is over (`LastHost`): then one press signs in there again.
  */
 import { readAddress } from './reader';
 
@@ -24,6 +26,28 @@ const KEY = 'ad4m-session';
 const ANSWER = 400;
 /** After the first answer the other tabs have so long: they may be at another node. */
 const OTHERS = 100;
+
+/** The node somebody signed in at last, and what for. No token, and nothing else that lets anybody in: it is a name, as in the history of the browser. */
+export interface Last { url: string; kind: 'read' | 'write' }
+const LAST = 'ad4m-host';
+export class LastHost {
+  constructor(private store: () => Store) {}
+  get(): Last | undefined {
+    try {
+      const { url, kind } = JSON.parse(this.store().getItem(LAST) ?? 'null') as Last;
+      return { url: readAddress(url), kind: kind === 'read' ? 'read' : 'write' };
+    } catch {
+      return undefined;
+    }
+  }
+  /** A browser that keeps nothing for this page asks for the node each time. */
+  save({ url, kind }: Last): void {
+    try { this.store().setItem(LAST, JSON.stringify({ url, kind })); } catch { /* the same */ }
+  }
+  forget(): void {
+    try { this.store().removeItem(LAST); } catch { /* the same */ }
+  }
+}
 
 /** A session that is whole, has not ended, and is at an address a token may go to; or nothing. */
 export function whole(it: unknown, now = Date.now()): Session | undefined {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Kept, type Line, type Session, whole } from '../src/ad4m/kept';
+import { Kept, LastHost, type Line, type Session, whole } from '../src/ad4m/kept';
 
 const session = (over: Partial<Session> = {}): Session => ({ url: 'http://127.0.0.1:1', token: 't1', grantId: 'g', state: 's', expiresAt: Date.now() / 1000 + 3600, ...over });
 const store = () => { const all = new Map<string, string>(); return { all, getItem: (k: string) => all.get(k) ?? null, setItem: (k: string, v: string) => void all.set(k, v), removeItem: (k: string) => void all.delete(k) }; };
@@ -88,4 +88,24 @@ test('beside tabs at different nodes a new tab does not pick one by chance', asy
   assert.equal((await fresh.ask())?.token, 't1', 'two at the same node');
   c.save(session({ url: 'https://node.example.org', grantId: 'other' }));
   assert.equal(await fresh.ask(), undefined);
+});
+
+test('the host of last time is an address and a kind, and nothing that is no address a token may go to', () => {
+  const s = store();
+  const last = new LastHost(() => s);
+  assert.equal(last.get(), undefined);
+  last.save({ ...session(), url: 'https://dev.ad4m.dev', kind: 'read' } as never);
+  assert.equal(s.all.get('ad4m-host'), '{"url":"https://dev.ad4m.dev","kind":"read"}', 'nothing more is written down');
+  assert.deepEqual(last.get(), { url: 'https://dev.ad4m.dev', kind: 'read' });
+  for (const bad of ['{', 'null', '{"url":"http://example.org"}', '{"url":"javascript:1"}', '{}']) {
+    s.all.set('ad4m-host', bad);
+    assert.equal(last.get(), undefined, bad);
+  }
+  last.save({ url: 'https://dev.ad4m.dev', kind: 'write' });
+  last.forget();
+  assert.equal(s.all.size, 0);
+  const shut = new LastHost(() => { throw new Error('no storage here'); });
+  shut.save({ url: 'https://dev.ad4m.dev', kind: 'write' });
+  shut.forget();
+  assert.equal(shut.get(), undefined);
 });

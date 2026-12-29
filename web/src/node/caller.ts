@@ -87,22 +87,21 @@ const AT_ONCE = 4;
  * what it holds from the first refusal of a read that takes no params and needs one capability.
  */
 export async function whoIs(rpc: Rpc, session: string, methods: Record<string, Method>): Promise<Caller> {
-  // What this session holds is found by what it is refused. Some of these are asked at once, and beside who it is: over a slow line each
-  // one after the other was a round of its own.
-  const tries = Object.entries(methods).filter(([, m]) => m.read && m.params === 'Record<string, never>' && m.guard.kind === 'Cap').map(([name]) => name);
-  const some = (from: number): Promise<Caller['holds']> => Promise.all(tries.slice(from, from + AT_ONCE).map((name) => rpc.call(name).then(() => undefined, (e: RpcError) => {
+  // One refusal is enough, and each question is a way there and back: first what is about the running of a node, which hardly anybody is let see.
+  // That one goes out beside the question who it is. Only when it is not refused are more asked, some together.
+  const own = ([, m]: [string, Method]): number => (m.guard.cap?.domain.startsWith('runtime.') ? 0 : 1);
+  const tries = Object.entries(methods).filter(([, m]) => m.read && m.params === 'Record<string, never>' && m.guard.kind === 'Cap').sort((a, b) => own(a) - own(b)).map(([name]) => name);
+  const some = (names: string[]): Promise<Caller['holds']> => Promise.all(names.map((name) => rpc.call(name).then(() => undefined, (e: RpcError) => {
     // A line that broke says nothing about rights.
     if (!e.code) throw e;
     return e.code === 403 ? heldIn(e.message) : undefined;
   }))).then((all) => all.find((x) => x));
-  const first = some(0);
+  const first = some(tries.slice(0, 1));
   first.catch(() => {});
   const s = (await rpc.call(session)) as { role: string; did: string | null; operatorSource: string | null };
   const caller: Caller = { role: s.role, did: s.did, operatorSource: s.operatorSource, local: ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(rpc.url).hostname) };
   if (s.role === 'operator') return caller;
-  for (let from = 0; from < tries.length && !caller.holds; from += AT_ONCE) {
-    const refused = await (from ? some(from) : first);
-    if (refused) caller.holds = refused;
-  }
+  caller.holds = await first;
+  for (let from = 1; from < tries.length && !caller.holds; from += AT_ONCE) caller.holds = await some(tries.slice(from, from + AT_ONCE));
   return caller;
 }

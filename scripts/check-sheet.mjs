@@ -418,8 +418,21 @@ if (process.env.AD4M_WORLD) {
   await nPress(n.main.locator('.send we-button', { hasText: 'Stay' }));
   ok('and nothing is left while the question stands unanswered', /AD4M · /.test(await o.page.locator('.ad4m .open').innerText()), await o.page.locator('.ad4m .open').innerText());
   await nPress(n.row('Log out').locator('.send we-button'));
+  await o.page.evaluate((url) => localStorage.setItem('ad4m-host', JSON.stringify({ url, kind: 'write' })), world.url);
   await nPress(n.row('Log out').locator('.send we-button').first());
   ok('a second press signs the session out at the door', await poll(async () => /Connect AD4M/.test(await o.page.locator('.ad4m .open').innerText())), await o.page.locator('.ad4m .open').innerText());
+
+  ok('and the host stays as a suggestion', await poll(async () => (await o.page.locator('.ad4m button[name=again] b').textContent()) === `Sign in at ${new URL(world.url).host}`), await o.page.locator('.ad4m dialog').textContent());
+  const other = await person(await fresh(), { ...world, token: world.token, shots, name: 'other-' });
+  await other.page.evaluate((url) => localStorage.setItem('ad4m-host', JSON.stringify({ url, kind: 'write' })), world.url);
+  await other.page.locator('.bar [data-node]').click();
+  await other.settle(900);
+  await tools(other).go('account');
+  const change = tools(other).row('Change host').locator('.send we-button');
+  await nPress(change);
+  await nPress(change.first());
+  ok('who changes the host is out, asked for another one, and the old one is forgotten', await poll(() => other.page.evaluate(() => !window.node && !localStorage.getItem('ad4m-host') && document.querySelector('.ad4m dialog').open && !document.querySelector('.ad4m .ways').hidden)), await other.page.locator('.ad4m dialog').textContent());
+  await other.page.context().close();
 
   const few = await person(await fresh(), { ...world, token: world.token, shots, name: 'few-' });
   await few.page.locator('.bar [data-node]').click();

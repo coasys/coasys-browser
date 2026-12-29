@@ -13,6 +13,7 @@ declare module '@coasys/connect' {
   export class PopupSigner {
     constructor(authDomain: string, appId: string);
     connect(request: SignInRequest): Promise<{ executor: string; code: string; did: string }>;
+    redirectUrl(request: Omit<SignInRequest, 'signal'>, returnUrl: string): string;
   }
 }
 declare module '@we/tokens/css';

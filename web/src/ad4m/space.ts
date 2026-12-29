@@ -51,6 +51,8 @@ const FIRST = 60;
  * those nobody was in for the longest time first.
  */
 export const REST = { after: 3 * 60_000, most: 20_000 };
+/** Of so many statements it is remembered what was told last. */
+const ECHOES = 2000;
 /** So many that changed meanwhile are asked for by their names. With more all of the answer is. */
 const NAMED = 200;
 /** A question that failed is asked again when somebody still looks: after the first rest, and each time after twice as long. */
@@ -2140,7 +2142,17 @@ export class Ad4mSpace implements PageSource {
 
   // ---- others write ----
 
+  /** The last word about each of the latest statements: whether it went. */
+  private echoed = new Map<string, boolean>();
   private link = (link: LinkSeen): void => {
+    // What I write in a shared space is told twice, by my node and again by the link language. The second time nothing is new.
+    if (link.author && link.at) {
+      const key = keyOf(link);
+      if (this.echoed.get(key) === Boolean(link.gone)) return;
+      this.echoed.delete(key);
+      this.echoed.set(key, Boolean(link.gone));
+      if (this.echoed.size > ECHOES) this.echoed.delete(this.echoed.keys().next().value!);
+    }
     this.heard(link);
     this.seen.links.push(link);
     this.seen.timer ||= setTimeout(this.lookAgain, this.pace());

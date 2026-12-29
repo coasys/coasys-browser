@@ -152,7 +152,7 @@ export class Joins {
     if (from !== id) this.offer(from!, id);
   }
   private press = (e: MouseEvent): void => {
-    if (!this.host.map.on || this.host.plane.moving || !(e.target instanceof Element) || e.target.closest('.edit, .map-strip, .map-legend, .map-tilt, .map-doors, .map-place, .maybes, .call-people')) return;
+    if (!this.host.map.on || this.host.plane.moving || !(e.target instanceof Element) || e.target.closest('.edit, .map-strip, .map-legend, .map-tilt, .map-doors, .map-place, .maybes, .call-people, .call-node, .call-pile-list')) return;
     if (this.from) {
       const id = this.under(e.clientX, e.clientY);
       e.preventDefault();

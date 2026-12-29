@@ -15,6 +15,10 @@
 .maybe-head b { color: color-mix(in oklab, var(--maybe-ink) 72%, var(--we-role-text)); font-weight: 700; }
 .maybe-say { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
 .maybe-under { margin: 3px 0 0; font-size: 12.5px; color: var(--dim); overflow-wrap: anywhere; }
+.maybe-goes { display: flex; align-items: baseline; gap: 8px; box-sizing: border-box; width: 100%; margin-top: 4px; padding: 3px 0; border: 0; background: none; color: var(--dim); font: inherit; font-size: 12.5px; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.maybe-goes span { flex: none; white-space: nowrap; margin-left: auto; color: var(--we-role-text); text-decoration: underline; text-underline-offset: 2px; }
+.maybe-goes em { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; }
+.maybe-goes:focus-visible { outline: 2px solid var(--we-role-focus); outline-offset: 2px; border-radius: 6px; }
 .maybe-no { margin: 6px 0 0; font-size: 12.5px; color: var(--we-role-danger-text, var(--we-role-danger)); }
 .maybe-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 :is(.maybe-acts, .maybe-wheres) button, .maybe-place, .maybe-rest, .maybe-more { min-height: 30px; padding: 0 13px; border: 1px solid var(--line); border-radius: 16px; background: var(--we-role-surface-raised); color: var(--we-role-text); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
@@ -66,7 +70,7 @@
   .maybe-group[data-list] { top: calc(var(--bar) + 98px); }
   [data-strip] .maybe-group[data-list] { top: calc(var(--bar) + var(--strip, 66px) + 98px); }
   .maybe-group > .maybe-card { margin-top: 7px; background: var(--we-role-surface); }
-  :is(.maybe-acts, .maybe-wheres) button, .maybe-place, .maybe-rest { min-height: 40px; }
+  :is(.maybe-acts, .maybe-wheres) button, .maybe-place, .maybe-rest, .maybe-goes { min-height: 40px; align-items: center; }
   .maybe-round { bottom: 0; width: 100vw; border-radius: 18px 18px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) { .maybe-ghost, .maybe-line, .maybes > .maybe-card { animation: none; } .maybe-lit { animation: none; opacity: 0.9; } }

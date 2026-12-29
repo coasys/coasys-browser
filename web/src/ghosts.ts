@@ -13,25 +13,26 @@ const middle = (of: number[]): number => [...of].sort((a, b) => a - b)[of.length
 /** From the left upper corner to the right lower one. */
 export type Words = readonly [number, number, number, number];
 /**
- * `ups`: what each of them hangs on, by its number. Those that come first have the better spots. `words`: where names stand on the map now,
+ * `ups`: what each of them hangs on, by its number; -1 is the place itself, in the middle. Those that come first have the better spots. `words`: where names stand on the map now,
  * which nothing should lie on when there is another spot.
  */
 export function ghosts(m: Chart, ups: number[], f: Field, words: Words[] = []): Ghost[] {
   const done: { x: number; y: number; w: number; h: number }[] = [];
   return ups.map((up) => {
-    const g = m.box && m.box.w[up]! > 0 ? boxed(m, up, done) : round(m, up, f, done, words);
-    done.push({ x: m.x[up]! + g.dx, y: m.y[up]! + g.dy, w: g.w ?? g.r * 2, h: g.h ?? g.r * 2 });
+    const g = m.box && up >= 0 && m.box.w[up]! > 0 ? boxed(m, up, done) : round(m, up, f, done, words);
+    const [x, y] = up < 0 ? [m.middle?.x ?? 0, m.middle?.y ?? 0] : [m.x[up]!, m.y[up]!];
+    done.push({ x: x + g.dx, y: y + g.dy, w: g.w ?? g.r * 2, h: g.h ?? g.r * 2 });
     return g;
   });
 }
 
 function round(m: Chart, up: number, f: Field, done: { x: number; y: number; w: number; h: number }[], words: Words[]): Ghost {
-  const [x, y, R] = [m.x[up]!, m.y[up]!, m.r[up]!];
-  const kids = m.kids[up]!.filter((k) => !m.slip?.[k]);
+  const [x, y, R] = up < 0 ? [m.middle?.x ?? 0, m.middle?.y ?? 0, m.middle?.r ?? 0.05] : [m.x[up]!, m.y[up]!, m.r[up]!];
+  const kids = (up < 0 ? m.tops : m.kids[up]!).filter((k) => !m.slip?.[k]);
   const r = Math.max(R * 0.2, Math.min(R * 0.5, kids.length ? middle(kids.map((k) => m.r[k]!)) : R * 0.42));
   const base = Math.max(R + r * 1.7, kids.length ? middle(kids.map((k) => Math.hypot(m.x[k]! - x, m.y[k]! - y))) : 0);
   // Away from what the thing itself hangs on.
-  const from = [m.x, m.y].map((a, i) => (a[up]! - (m.middle ? [m.middle.x, m.middle.y][i]! : 0)));
+  const from = [x, y].map((a, i) => a - (m.middle ? [m.middle.x, m.middle.y][i]! : 0));
   const away = Math.hypot(from[0]!, from[1]!) > 1e-9 ? Math.atan2(from[1]!, from[0]!) : -Math.PI / 2;
   const far = base * 2 + r;
   const near = [...m.x.keys()].filter((i) => i !== up && Math.hypot(m.x[i]! - x, m.y[i]! - y) < far + m.r[i]! * 2.2);

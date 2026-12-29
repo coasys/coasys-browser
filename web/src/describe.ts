@@ -31,7 +31,9 @@ export interface Field {
   unit?: string;
 }
 /** A kind that is for connecting two things: which of its fields name them, and which holds the words. Some keep more: the kinds of both ends, and a line a program can read. */
-export interface Connects { from: string; to: string; words: string; fromKind?: string; toKind?: string; key?: string }
+export interface Connects { from: string; to: string; words: string; fromKind?: string; toKind?: string; key?: string; /** With these words the second one is a part of the first: it stands below it. */ below?: string }
+/** Whether one with these words puts the second thing below the first. */
+export const putsBelow = (how: Connects, words: string | undefined): boolean => Boolean(how.below) && (words ?? '').trim().toLowerCase() === how.below!.toLowerCase();
 export interface Inside { name: string; label: string; kind: string; whatFor: string; colour?: number; icon?: string; section: string; /** There is one, and not a list. */ one: boolean; connects?: Connects; /** Somebody waits while there is something in it: what to say then. */ urgent?: string; /** It stands with others of this name on a page of their own. */ page?: string; /** Which interfaces it says it is one of. With `field`, only those of them that have a value there are. */ is?: { what: string; field?: string }[]; /** The address of the kind, when the place says one. */ at?: string }
 export interface Deed { name: string; label: string; whatFor: string; confirm: string; held: string }
 /** `gives`: the kinds that come out of it, said only where they are something new. `many`: many become one (`in`), one becomes many (`out`), or both. `says`: one sentence for people. */
@@ -68,7 +70,7 @@ export interface Description {
 function connectsOf(t: Tree): Connects | undefined {
   const c = part(t, 'CONNECTS');
   const [from, to, words] = c ? ['FROM', 'TO', 'WORDS'].map((w) => textOf(c, w)) : [];
-  return c && from && to && words ? { from, to, words, fromKind: textOf(c, 'FROM_KIND'), toKind: textOf(c, 'TO_KIND'), key: textOf(c, 'KEY') } : undefined;
+  return c && from && to && words ? { from, to, words, fromKind: textOf(c, 'FROM_KIND'), toKind: textOf(c, 'TO_KIND'), key: textOf(c, 'KEY'), below: textOf(c, 'BELOW') } : undefined;
 }
 export const DESCRIBE = node('DESCRIBE');
 

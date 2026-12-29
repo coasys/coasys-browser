@@ -152,7 +152,7 @@ pub const TOUCH: &str = "TOUCH";
 ///   NAME Task, LABEL "tasks"
 ///   WHAT_FOR "What we said we would do."  one sentence
 ///   COLOUR 150                            of its kind, as a hue
-///   CONNECTS ( FROM source, TO target, WORDS label )     of a kind whose records connect two others: the names of its fields.
+///   CONNECTS ( FROM source, TO target, WORDS label )     of a kind whose records connect two others: the names of its fields. `BELOW includes`: with these words TO is a part of FROM, and stands below it.
 ///                                         Such records are lines between things and stand nowhere themselves
 ///   ICON hammer                           of its kind: the name of an icon (Phosphor's names, as We has them)
 ///   FIELD ( NAME port, TYPE number, WHAT_FOR "…", REQUIRED, MANY, SECRET, RESTART, FIXED, ONE_OF ( VALUE a ), OF Person, SECTION "Calls" )

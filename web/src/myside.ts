@@ -99,6 +99,7 @@ export class MySide {
       (ring as HTMLButtonElement).type = 'button';
       box.append(ring, words);
     }
+    for (const e of [this.me, this.dev, this.corner] as HTMLElement[]) e.addEventListener('wheel', home.wheel, { passive: false });
     this.ring.dataset.my = 'me';
     this.devRing.dataset.my = 'device';
     this.ring.onclick = () => host.open(host.me() ? 'me' : 'app');

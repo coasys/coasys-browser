@@ -7,6 +7,7 @@ const PEOPLE = ['Mira', 'Tomas', 'Jo', 'Asha', 'Lev', 'Kofi', 'Yuki'];
 /** A small picture of somebody who is made up. Not everybody has one. */
 const face = (name) => { const i = PEOPLE.indexOf(name); const [a, b, c] = [['#d98a5b', '#38456b', '#f3e2c7'], ['#6b8f71', '#2b2118', '#c98f62'], ['#8f7ac0', '#6a3b22', '#e8bd96'], ['#4f8fa8', '#15131a', '#8a5a3c']][i % 4]; return i % 7 > 4 ? '' : `, PICTURE "data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="${a}"/><path d="M6 42c0-10 6-15 14-15s14 5 14 15" fill="${b}"/><circle cx="20" cy="17" r="8.5" fill="${c}"/><path d="M11 16c0-7 4-10 9-10s9 3 9 10c-3-4-5-5-9-5s-6 1-9 5" fill="${b}"/></svg>`).toString('base64')}"`; };
 export function placesFor(n) {
+  if (!n) return [];
   const mine = Math.min(NAMES.mine.length, Math.max(1, Math.round(n / 4)));
   const one = (name, i, side) => {
     const id = `at${side}${i}`;

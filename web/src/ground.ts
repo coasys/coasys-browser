@@ -4,9 +4,11 @@
  * dimmer. It changes together with the camera, so that one sees oneself going in.
  */
 import { EXAMPLES, type Levels, split } from './levels';
-import { tintOf } from './look';
+import { AT, tintOf } from './look';
+import { isGround } from './grounds';
+import './looking.css';
 import { hueOf } from './names';
-import { textOf } from './tree';
+import { part, textOf } from './tree';
 
 /** All but the frames, where the views are: each of these has a colour of its own. */
 const AROUND = 'body > :not(#app, script), #app > :not(.stage), .stage > :not(.plane), .plane > :not(.frame)';
@@ -46,7 +48,10 @@ export class Ground {
     const cover = t ? textOf(t, 'COVER') : undefined;
     const hue = space ? this.world.label(space).hue : undefined;
     const from = space ? this.world.sameId(space) : '';
-    const key = space ? `${space} ${from} ${hue} ${cover?.length ?? 0}` : '';
+    const calm = t && !cover ? textOf(t, 'GROUND') : undefined;
+    // A colour that was chosen for the place is behind the map as it is, also where it is none of the theme's six.
+    const chosen = t && !cover ? Number(part(t, 'COLOUR')?.[1] ?? NaN) : NaN;
+    const key = space ? `${space} ${from} ${hue} ${calm} ${cover?.length ?? 0} ${cover?.slice(-24) ?? ''}` : '';
     this.colour(hue === undefined ? 'sun' : tintOf(hue));
     const tint = this.tint;
     this.el.toggleAttribute('data-in-space', Boolean(space));
@@ -62,6 +67,8 @@ export class Ground {
         el.className = 'of-space';
         el.dataset.tint = tint;
         el.dataset.space = space;
+        if (isGround(calm)) el.dataset.calm = calm;
+        else if (Number.isFinite(chosen) && chosen !== AT[tint as keyof typeof AT]) el.style.setProperty('--h', `oklch(0.7 0.13 ${chosen})`);
         if (cover) {
           el.toggleAttribute('data-cover', true);
           el.style.setProperty('--cover', `url(${JSON.stringify(cover)})`);

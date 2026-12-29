@@ -46,6 +46,8 @@ export interface DnaFacts {
   means?: string[];
   /** What is known to be on its way into this place, in words. */
   waits?: string;
+  /** Over what it is shared, in words. */
+  over?: string;
 }
 export type DnaColumn = 'flow' | 'kind' | 'view';
 export interface DnaCard {
@@ -139,6 +141,7 @@ export function factsOf(open: Open): DnaFacts | undefined {
     shut: (made && textOf(part(made, 'REASON') ?? ['', null, false, []], 'WHAT')) ?? '',
     means: meansOf(can ? part(can, 'CAN') : undefined),
     waits: can ? textOf(can, 'WAITS') : undefined,
+    over: can ? textOf(can, 'OVER') : undefined,
   };
 }
 

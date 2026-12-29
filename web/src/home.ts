@@ -630,6 +630,9 @@ export class Home {
       const y = (it.side === 'mine' ? [under, over] : [over, under]).find(fits) ?? Math.max(top, Math.min(innerHeight - 8 - h, over));
       box.style.top = `${y}px`;
     };
+    // Also when the window changes: a phone that is turned has no room where the box stood.
+    const turned = (): void => (box.isConnected ? settle() : removeEventListener('resize', turned));
+    addEventListener('resize', turned);
     // What stands beside the name grows when it is opened: the box is put where it is whole again.
     const ask = (a: Ask): void => { box.replaceChildren(); this.host.ask(a, box, () => { box.remove(); this.look(); }); settle(); if (a.extra) new ResizeObserver(() => box.isConnected && settle()).observe(a.extra); };
     if (!it.kits.length) return ask(it.ask());

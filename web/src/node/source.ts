@@ -55,6 +55,11 @@ export interface Writer {
   carries(uuid: string): Promise<string[]>;
   /** Whether this caller may know who is in it. */
   knows(uuid: string): boolean;
+  /**
+   * What the executor holds of one space (`perspective.status`): its sync, the outbound queue
+   * and the link language's report. Absent when this caller may not read it.
+   */
+  status?(uuid: string): Promise<unknown>;
   /** The DIDs of the others in it, as far as this executor knows them. */
   members(uuid: string): Promise<string[]>;
   /** The online status of its agents, as links. */
@@ -224,6 +229,7 @@ export class NodeSource implements PageSource {
       return files && String(await this.rpc.call(DNA.file, { content: JSON.stringify(data), languageAddress: files.address }));
     },
     knows: (uuid) => [PEOPLE.members, PEOPLE.online].every((name) => Boolean(MAP.methods[name]) && may(name, MAP.methods[name], this.caller, uuid).open),
+    status: (uuid) => (this.allows('perspective.status', uuid) ? this.rpc.call('perspective.status', { uuid }) : Promise.resolve(undefined)),
     members: async (uuid) => {
       // Who is online belongs to it too: the list of members holds one agent of each other executor only.
       const [list, online] = await Promise.all([this.rpc.call(PEOPLE.members, { uuid }) as Promise<string[]>, this.records.online(uuid).catch(() => [])]);

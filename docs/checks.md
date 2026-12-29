@@ -29,6 +29,7 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     (cd web && pnpm exec tsc --noEmit)
     cargo test; node scripts/units.mjs
     export PORT=4200; scripts/serve.sh; for c in '' -places -look -icons -home -list; do node scripts/check$c.mjs; done; scripts/serve.sh stop      # serves the build for the checks
+    node scripts/check-land.mjs                                   # me and my device: on the line, in the corner, my side
     node scripts/check-harm.mjs                                   # content of others that means harm, with the content policy and without
     WAYS=one node scripts/check-harm.mjs                          # the same in what people get: the one map for all
     node scripts/check-open-view.mjs                              # a view at its place on the map: its box, what is typed in it, a phone, the keys

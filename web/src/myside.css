@@ -1,0 +1,23 @@
+/* What is mine (`myside.ts`): I and my device, on the line of the home. Only roles of the theme, as in `home.css`. */
+.my-me, .my-dev { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 23; }
+.my-me { z-index: 24; }
+:is(.my-me, .my-dev):is([hidden], [data-gone]) { display: none; }
+/* Made as big as it ever is, and drawn smaller: so only the picture of it moves. */
+.my-ring { position: absolute; left: -52px; top: -52px; width: 104px; height: 104px; box-sizing: border-box; padding: 0; border-radius: 50%; border: 4px solid var(--mint); background: var(--we-role-surface-raised); color: var(--we-role-text); display: grid; place-items: center; scale: var(--k, 1); cursor: pointer; box-shadow: 0 0 0 6px var(--page), 0 0 26px 4px color-mix(in oklab, var(--mint) 45%, transparent); }
+.my-ring:hover { filter: brightness(1.12); }
+.my-ring:focus-visible { outline: 4px solid var(--we-role-accent); outline-offset: 8px; }
+.my-face { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; background: color-mix(in oklab, var(--h, var(--mint)) 26%, var(--we-role-surface-raised)) center / cover; font-size: 42px; font-weight: 700; line-height: 1; }
+.my-ring we-icon { font-size: 44px; color: inherit; }
+/* Before one is signed in: a place that is kept free. */
+.my-me[data-empty] > .my-ring { border-style: dashed; border-color: var(--we-role-border-strong); box-shadow: 0 0 0 6px var(--page); color: var(--dim); }
+.my-me[data-empty] .my-face { background: none; }
+.my-dev > .my-ring { border-style: dashed; border-width: 4.500px; background: var(--we-role-surface-sunken); box-shadow: 0 0 0 7px var(--page); }
+.my-dev:not([data-state='on']) > .my-ring { border-color: var(--we-role-sun); }
+.my-words { position: absolute; top: calc(var(--d) / 2 + 9px); left: calc(-62px * var(--land)); width: calc(124px * var(--land)); display: grid; justify-items: center; gap: 1px; text-align: center; pointer-events: none; }
+.my-words > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.my-words b { font-size: calc(14px * var(--land)); font-weight: 700; line-height: 1.25; }
+.my-words span { font-size: calc(12px * var(--land)); line-height: 1.3; color: var(--dim); }
+.my-dev[data-state='on'] .my-words span { color: var(--we-role-accent-text); }
+.my-dev:not([data-state='on']) .my-words span { color: var(--we-role-warning-text, var(--we-role-text)); }
+[data-quiet] > .my-words { visibility: hidden; }
+@media (max-width: 699px) { .my-me { z-index: 23; } .my-dev { z-index: 24; } .my-me .my-words { left: -90px; width: 180px; } }

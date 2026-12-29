@@ -30,10 +30,21 @@ export interface Shore {
 }
 
 const PHONE = 700;
-/** So many stand in one row on my ground, clear of the button at its right end. */
-const rowOf = (w: number, phone: boolean, mine: number, d0: number, f: number): number => (phone ? (mine <= 4 ? 2 : 3) : Math.max(3, Math.floor((w - 220 * f - 12) / (Math.max(140 * f, d0 * 1.22) + 2))));
+/** I stand in the middle of the line. So far to each side of me nothing else stands in the first row, and so far below the line is what is written under me. */
+const GAP = 178;
+const WORDS = 74;
+/** The rows on my ground. The first is beside me, at the left and at the right, clear of the words at one end of the line and the button at the other. The others are as wide as they can be. On a phone I have the middle, and all of them are below me. */
+function rowsOn(w: number, phone: boolean, mine: number, d0: number, f: number): { first: number[]; wide: number; one: number; rows: number; lower: number } {
+  if (phone) { const wide = mine <= 4 ? 2 : 3; return { first: [], wide, one: w / wide, rows: Math.ceil(mine / wide), lower: 0 }; }
+  const one = Math.max(140 * f, d0 * 1.22) + 6;
+  const [low, high, mid] = [24 + 114 * f + one / 2, w - 214 * f - one / 2, w / 2];
+  const at = (far: number, way: number): number[] => Array.from({ length: Math.max(0, Math.floor(far / one) + 1) }, (_, i) => mid + way * (GAP * f + one / 2 + i * one));
+  const first = [...at(mid - GAP * f - one / 2 - low, -1), ...at(high - mid - GAP * f - one / 2, 1)].sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid)).slice(0, mine).sort((a, b) => a - b);
+  const wide = Math.max(1, Math.floor((w - 20) / one));
+  return { first, wide, one, rows: (first.length ? 1 : 0) + Math.ceil((mine - first.length) / wide), lower: first.length ? 0 : WORDS * f };
+}
 /** How far below the line the first of these rows is, and how far the next one is below that. */
-const firstRow = (d0: number, phone: boolean): number => (phone ? 102 : 14 + d0 * 0.54);
+const firstRow = (d0: number, phone: boolean): number => (phone ? 126 : 14 + d0 * 0.54);
 const nextRow = (d0: number, phone: boolean, f: number): number => (phone ? 158 : 1.12 * d0 + 96 * f);
 
 /** `mine` and `out`: how many there are. With more of them the land goes on, and one scrolls: nothing gets smaller. */
@@ -47,8 +58,9 @@ function shape(v: Window, mine: number, out: number, less: number): Shore {
   const k = phone ? 1 : Math.min(v.w / 1440, v.h / 840) ** 0.8;
   const d0 = phone ? 84 : Math.max(76, 118 * k * less);
   const f = phone ? 1 : Math.min(1.3, Math.max(1, Math.sqrt(k)));
-  const rows = Math.max(phone && v.h >= 600 ? 2 : 1, Math.ceil(mine / rowOf(v.w, phone, mine, d0, f)));
-  const need = firstRow(d0, phone) + (rows - 1) * nextRow(d0, phone, f) + d0 * 0.54 + (phone ? 55 : 86 * f) + 44 * f + (phone ? 7 : v.h * 0.024);
+  const on = rowsOn(v.w, phone, mine, d0, f);
+  const rows = Math.max(phone && v.h >= 600 ? 2 : 1, on.rows);
+  const need = firstRow(d0, phone) + on.lower + (rows - 1) * nextRow(d0, phone, f) + d0 * 0.54 + (phone ? 55 : 86 * f) + 44 * f + (phone ? 7 : v.h * 0.024);
   const ground = Math.max(v.h * (phone ? 0.44 : 0.34), need);
   const at = (beyond: number): Shore => ({ w: v.w, h: ground + beyond, view: v.h, phone, f, d0, horizon: phone ? 44 : Math.max(44, v.h * 0.057), line: beyond, bow: phone ? 7 : v.h * 0.024, ground });
   let beyond = Math.max(160, v.h - ground);
@@ -85,11 +97,23 @@ const hit = (a: Rect, b: Rect): boolean => a.left < b.right && b.left < a.right 
 /** How much of the one is under the other, in px on the smaller side: 0 when they do not touch. */
 export const overlap = (a: Rect, b: Rect): number => (hit(a, b) ? Math.min(a.right - b.left, b.right - a.left, a.bottom - b.top, b.bottom - a.top) : 0);
 
-/** What stands in the land and is no place: the two words at the left end of the line, the buttons at its right end, the node. */
-export function fixed(s: Shore): Record<'out' | 'mine' | 'make' | 'join' | 'node' | 'door', Rect> {
+/** Where I stand on the line, and the device I am connected to beside me: the middle, and how big. */
+export function meOn(s: Shore): Record<'me' | 'device', { x: number; y: number; d: number }> {
+  const mid = s.w / 2;
+  const y = lineAt(s, mid);
+  if (s.phone) return { me: { x: mid, y, d: 62 }, device: { x: mid + 28, y: y + 20, d: 30 } };
+  return { me: { x: mid, y, d: Math.min(104, Math.max(56, s.d0 * 0.66)) }, device: { x: mid + 108 * s.f, y: lineAt(s, mid + 108 * s.f), d: 42 * s.f } };
+}
+
+/** What stands in the land and is no place: the two words at the left end of the line, the buttons at its right end, me with my device, and what is said at the lower edge. */
+export function fixed(s: Shore): Record<'out' | 'mine' | 'make' | 'join' | 'node' | 'door' | 'me' | 'device', Rect> {
   const [l, r] = [lineAt(s, 24), lineAt(s, s.w - 24)];
   const right = s.w - (s.phone ? 10 : 20);
+  const { me, device } = meOn(s);
+  const around = (at: { x: number; y: number; d: number }, half: number, below: number): Rect => ({ left: at.x - half, right: at.x + half, top: at.y - at.d / 2 - 6, bottom: at.y + below });
   return {
+    me: around(me, s.phone ? 40 : 62 * s.f, me.d / 2 + 26 * s.f),
+    device: s.phone ? { left: me.x - 92, right: me.x + 92, top: me.y, bottom: me.y + WORDS } : around(device, 64 * s.f, 62 * s.f),
     out: { left: 16, right: 24 + 170 * s.f, top: l - 34, bottom: l - 6 },
     mine: { left: 16, right: 24 + 110 * s.f, top: l + 6, bottom: l + 32 },
     join: { left: right - (s.phone ? 190 : 340 * s.f), right, top: r - 14 - 38 * s.f, bottom: r - 4 },
@@ -134,13 +158,19 @@ function rowsOf(s: Shore, n: number): Spot[] {
   return out;
 }
 function groundRows(s: Shore, n: number): Spot[] {
-  const per = rowOf(s.w, s.phone, n, s.d0, s.f);
-  const [from, to] = s.phone ? (per === 2 ? [0.27, 0.73] : [0.18, 0.82]) : n <= 4 ? [0.15, 0.7] : [(Math.max(140 * s.f, s.d0 * 1.22) / 2 + 12) / s.w, 1 - (232 * s.f + Math.max(140 * s.f, s.d0 * 1.22) / 2) / s.w];
-  const full = s.phone ? per : n <= 4 && per > 3 ? 4 : per;
-  return Array.from({ length: n }, (_, i) => {
-    const x = s.w * (from + ((to - from) * (i % full)) / Math.max(1, full - 1));
-    return spotAt(s, x, lineAt(s, x) + firstRow(s.d0, s.phone) + Math.floor(i / full) * nextRow(s.d0, s.phone, s.f));
-  });
+  const { first, wide, one, lower } = rowsOn(s.w, s.phone, n, s.d0, s.f);
+  const at = (x: number, k: number): Spot => spotAt(s, x, lineAt(s, x) + firstRow(s.d0, s.phone) + lower + k * nextRow(s.d0, s.phone, s.f));
+  if (s.phone) {
+    const [from, to] = wide === 2 ? [0.27, 0.73] : [0.18, 0.82];
+    return Array.from({ length: n }, (_, i) => at(s.w * (from + ((to - from) * (i % wide)) / Math.max(1, wide - 1)), Math.floor(i / wide)));
+  }
+  const rest = n - first.length;
+  const rows = Math.ceil(rest / wide);
+  return [...first.map((x) => at(x, 0)), ...Array.from({ length: rest }, (_, i) => {
+    const k = Math.floor(i / wide);
+    const many = k === rows - 1 ? rest - k * wide : wide;
+    return at(s.w / 2 + ((i % wide) - (many - 1) / 2) * one, k + (first.length ? 1 : 0));
+  })];
 }
 
 /**

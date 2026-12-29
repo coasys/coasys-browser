@@ -37,6 +37,7 @@ import './list.css';
 import './map.css';
 import './dna.css';
 import { MapCall } from './mapcall';
+import { type Device, MySide, type Opens } from './myside';
 import { MapView } from './mapview';
 import { askToJoin, followed, forgetWhere, keepWhere, linkFor, takeLink, wanted, whereWas } from './goto';
 import { JOIN } from './node/description';
@@ -591,11 +592,10 @@ const home = new Home(document.getElementById('app')!, stage, plane, world, {
   ask: (ask, box, over) => hands.askIn(ask, box, over),
   door: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(),
   way: doorway,
-  node: () => void plane.go([world.root, world.node]),
   call: (id) => void plane.enter(id).then(() => called.press(callPlace(), [])),
   say, nav,
 });
-doorway.heard = () => home.look();
+doorway.heard = () => (home.look(), mySide?.look());
 const strip = new Strip(world, plane, mode);
 document.body.append(strip.el);
 lists.mount = (id, el) => new Listing(id, el, {
@@ -984,6 +984,20 @@ const me = (): { name: string; did: string; hue: number; picture?: string } => {
 };
 const mine = new Mine(look, () => { const { name, did } = me(); return { name: name === 'Me' ? 'You' : name, did, node: did ? split(world.node).source.split('/')[0] : '' }; }, () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click());
 document.body.append(mine.el);
+/** Where I, my device and this app are opened. All ways there lead over this, so that they can lead to other pages. */
+const opens = (what: Opens): void => {
+  if (what === 'app' || !carrier) return mine.open();
+  const { source } = split(world.node);
+  Sheet.wish = what === 'me' ? { source, name: 'account' } : hostWish(source);
+  void plane.go([world.root, world.node]);
+};
+/** The device I am connected to, or on the way to. */
+const device = (): Device | undefined => {
+  const [kept, { way }] = [shown === world ? world.carrier() : undefined, doorway];
+  if (kept) return { name: kept.here ? 'This computer' : kept.host || way.host || 'My host', here: kept.here, state: way.away ? 'away' : 'on' };
+  return way.now === 'going' ? { name: way.host ?? 'My host', here: false, state: way.slow ? 'slow' : 'going' } : undefined;
+};
+const mySide = new MySide(plane, world, home, { me: () => { if (!device()) return undefined; const { name, hue, picture } = me(); return { name: name === 'Me' ? '' : name, hue, picture }; }, device, open: opens, nav });
 
 // ---- the bar: a tree like any other view, with the way through the levels as its host value ----
 
@@ -1101,6 +1115,7 @@ function tell(): void {
     // SEAM(map-m3): on a map View is not in the bar. It stands at the place, as Map | the view. Where there is no map it is here.
     modes: shown === world && id !== world.node ? world.modes(id).filter((m) => (m !== 'view' || !world.map(id)) && (m !== 'raw' || world.modeOf(id) === 'raw')).map((m) => ({ id: m, ...MODES[m] })) : [],
   });
+  mySide.look();
   if (!meter.hidden) meter.textContent = `${lastMotion} · ${c.live} live, ${c.preview} preview, ${c.label} label · ${(1000 / screenInterval()).toFixed(0)} Hz`;
 }
 plane.listeners.path.add((path) => {

@@ -149,7 +149,8 @@ another stands aside, for that window only: the spot that was chosen stays the o
 - **The card** of a place that is lit has what is known of it, "Nearer" and "Further" for who can not drag, the link, and what the node offers.
 - **From outside** a space is asked three small questions, and none for its content: its own record (We's `Space`: a sentence, a hue, a picture, a cover),
   who is in it, and whether somebody is in a call. What it does not say is not there.
-- A node on another machine is named on the chip, by a dashed line under the shore and on the cards.
+- I stand in the middle of the line, with the device I am connected to beside me: its name, and how it is doing (`myside.ts`). Places keep clear of us. Before one is signed in the ring is empty and leads to signing in.
+- Where my places are kept is said by that device, on the cards, and in a private place: “Only me · on …”.
 - What is only there to be looked at is in "Examples", far away.
 
 ## Levels from before the one map

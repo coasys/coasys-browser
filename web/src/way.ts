@@ -5,6 +5,8 @@ export interface Way {
   /** The node it goes to. `out`: the one it was last. */
   host?: string;
   slow?: boolean;
+  /** `in`: the node was there and does not answer now. */
+  away?: boolean;
 }
 export const doorway = {
   way: { now: 'looking' } as Way,

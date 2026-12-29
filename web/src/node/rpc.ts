@@ -15,6 +15,8 @@ export class Rpc {
   private ready!: Promise<void>;
   private heard = new Set<(type: string, payload: Record<string, unknown>) => void>();
   private back = new Set<() => void>();
+  /** Whether the line is up, told when that changes. */
+  private turns = new Set<(up: boolean) => void>();
   /** Told of every call and its answer, whoever makes it. */
   asked?: (type: string, params: Record<string, unknown>, answer: Promise<unknown>) => void;
   private over = false;
@@ -33,6 +35,7 @@ export class Rpc {
         ok();
         if (this.tries) for (const f of this.back) f();
         this.tries = 0;
+        for (const f of this.turns) f(true);
       };
       ws.onerror = () => no({ code: 0, message: `No connection to ${this.url}` });
     });
@@ -49,6 +52,7 @@ export class Rpc {
     ws.onclose = () => {
       for (const call of this.waiting.values()) call.no({ code: 0, message: 'The connection closed before an answer came', lost: true });
       this.waiting.clear();
+      if (up && !this.over) for (const f of this.turns) f(false);
       // One that never opened is refused, not lost: only a line that worked is worth another try.
       if (this.over || (!up && !this.tries)) return;
       setTimeout(() => this.over || this.open(), Math.min(15_000, 500 * 2 ** this.tries++));
@@ -95,6 +99,9 @@ export class Rpc {
   /** The line is another: what was watched has to be asked for again. */
   onBack(again: () => void): void {
     this.back.add(again);
+  }
+  onLine(turns: (up: boolean) => void): void {
+    this.turns.add(turns);
   }
   /** The next line opens with this token. */
   renew(token: string): void {

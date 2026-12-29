@@ -7,7 +7,7 @@
  */
 import { APP } from './brand';
 import type { Ask } from './hands';
-import { type Box, boxOf, fixed, held, type Shore, sizeAt, type Spot, xy } from './land';
+import { type Box, boxOf, fixed, held, meOn, type Shore, sizeAt, type Spot, xy } from './land';
 import { icon as icon2 } from './icon';
 import { EXAMPLES, type Levels, type Seen } from './levels';
 import { tintOf } from './look';
@@ -77,7 +77,6 @@ export interface HomeHost {
   door(): void;
   /** How far the way to a node is, and what one can press on it. */
   way: { way: Way; signIn(): void; other(): void };
-  node(): void;
   call(id: string): void;
   say(text: string): void;
   nav(): number;
@@ -138,6 +137,10 @@ export class Home {
     if (!this.world.land) this.world.links(this.world.root);
     return this.world.land?.shore;
   }
+  /** How far one has scrolled, for who stands on the land. */
+  get scrolled(): number {
+    return this.up;
+  }
   private frame = (id: string): HTMLElement | undefined => this.plane.element([this.world.root, id]);
   private orb = (id: string): HTMLElement | undefined => this.frame(id)?.querySelector<HTMLElement>(':scope > .orb') ?? undefined;
 
@@ -180,8 +183,7 @@ export class Home {
   // ---- the ground ----
 
   private ground(s: Shore): void {
-    const kept = this.world.carrier();
-    const now = JSON.stringify([s, kept, this.host.nav()]);
+    const now = JSON.stringify([s, this.host.nav()]);
     if (now === this.drawn) return;
     this.drawn = now;
     const { w, h, line, bow, horizon } = s;
@@ -198,8 +200,7 @@ export class Home {
       ${Array.from({ length: 7 }, (_, i) => { const q = i ? 0.6 ** i : 0; return `<path class="far" d="${arc(horizon + span * q, bow * (0.2 + 0.8 * q))}" opacity="${i ? (0.22 + 0.6 * q).toFixed(2) : 0.9}"/>`; }).join('')}
       <path d="${mine}" fill="url(#land-mine)"/><path d="${mine}" fill="url(#land-lit)"/>
       ${[0.36, 0.7].map((q) => `<path class="far" d="${arc(line + s.ground * q, bow * (1 + q * 1.4))}" opacity=".45"/>`).join('')}
-      <path class="glow" d="${arc(line, bow)}" filter="url(#land-soft)"/><path class="line" d="${arc(line, bow)}"/>
-      ${kept && !kept.here ? `<path class="host" d="${arc(line + 9, bow)}"/>` : ''}`;
+      <path class="glow" d="${arc(line, bow)}" filter="url(#land-soft)"/><path class="line" d="${arc(line, bow)}"/>`;
   }
   /** The words and the buttons on the land, each on the side of the line it is about. */
   private write(s: Shore): void {
@@ -236,7 +237,7 @@ export class Home {
         kids.push(box);
       };
       say('out', 'With others', kept ? 'Were you sent a link? Join with it. Or make a place and invite people to it.' : 'Places you share or join stand on this side of the line.', row('out'), s.horizon + (s.line - s.horizon) * 0.26);
-      const low = s.line + s.ground * 0.16;
+      const low = s.line + Math.max(s.ground * 0.16, meOn(s).me.d / 2 + 10);
       const anew = press('Sign in anew', () => host.way.signIn(), 'quiet');
       if (!kept && way.now === 'going') say('mine', `Connecting to ${way.host}…`, way.slow ? 'It is slow to answer. You are still signed in, and this page goes on trying.' : 'You are signed in. Your places stand here in a moment.', way.slow ? [anew] : [], low);
       else if (!kept && way.now === 'looking') say('mine', 'One moment…', 'Looking whether you are signed in.', [], low);
@@ -255,10 +256,6 @@ export class Home {
       line.append(el('span', '', note), press('Good', () => world.forget(world.root)));
       kids.push(line);
     }
-    const chip = put(press(kept ? `Your node · ${kept.here ? 'this computer' : `kept at ${kept.host}`}` : way.now === 'going' ? `Connecting to ${way.host}…` : 'No node connected', () => (kept ? host.node() : host.door()), 'chip'), `left:${s.phone ? 10 : 18}px;top:${s.h - 12 - 32 * s.f}px`);
-    chip.classList.toggle('host', !kept?.here);
-    // Without a node, and with nothing here, the one button in the middle says what to do.
-    if (kept || !none) kids.push(chip);
     this.words.replaceChildren(...kids);
   }
 

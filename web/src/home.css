@@ -14,7 +14,6 @@
 .landed > svg .far { stroke: var(--we-role-border); stroke-width: 1; }
 .landed > svg .line { stroke: var(--mint); stroke-width: 2; transition: stroke-width 0.15s; }
 .landed > svg .glow { stroke: var(--mint); stroke-width: 5; opacity: 0.5; }
-.landed > svg .host { stroke: var(--dim); stroke-width: 1.5; stroke-dasharray: 3 7; }
 .landed.crossing > svg .line { stroke-width: 5; }
 [data-home] .ground { opacity: 0; }
 .ground { transition: opacity 0.3s; }
@@ -34,9 +33,6 @@
 .pill.danger { border-color: var(--we-role-danger); }
 .pill.quiet { border-color: transparent; background: none; color: var(--dim); }
 .pill:disabled { opacity: 0.45; cursor: default; border-color: var(--line); }
-.pill.chip { position: absolute; height: calc(32px * var(--land)); border: 1px solid var(--line); font-size: calc(12.5px * var(--land)); color: var(--dim); }
-.pill.chip::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--we-role-accent-text); }
-.pill.chip.host::before { background: none; border: 1.5px solid var(--dim); }
 /* Why a place did not come. */
 .land-words .refused { position: absolute; display: flex; align-items: center; gap: 10px; max-width: min(420px, calc(100vw - 24px)); padding: 7px 8px 7px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--we-role-danger); font-size: 13px; pointer-events: auto; overflow-wrap: anywhere; }
 .land-words .none { position: absolute; left: 50%; translate: -50% 0; width: min(560px, calc(100% - 40px)); display: grid; justify-items: center; gap: 8px; text-align: center; }
@@ -152,7 +148,7 @@
   .land-card { left: 8px; right: 8px; bottom: 8px; width: auto; }
   .onland > .faces { display: block; }
   .land-question .end { flex-direction: column; align-items: stretch; }
-  .land-words .side { font-size: 11px; }
+  .land-words .side { font-size: 11px; letter-spacing: 0.02em; }
   /* The node stands on the land: one way to it is enough here. */
   [data-home] .ad4m > .open { display: none; }
 }

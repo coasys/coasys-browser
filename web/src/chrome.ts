@@ -37,7 +37,9 @@ export class Horizon {
     const kind = !top || !['PERSPECTIVE', 'NEIGHBOURHOOD'].includes(top[0]) ? '' : top[0] === 'PERSPECTIVE' ? 'private' : this.world.readOnly(home) ? 'read' : 'shared';
     const label = kind ? this.world.label(home) : undefined;
     const people = label?.faces?.length ?? 0;
-    const text = { private: 'Only me', read: 'Read only', shared: people > 1 ? `Shared · ${people} people` : 'Shared', '': '' }[kind]!;
+    // A place of my own says where it is kept: on a host it is with somebody else.
+    const kept = this.world.carrier();
+    const text = { private: !kept || (!kept.here && !kept.host) ? 'Only me' : `Only me · on ${kept.here ? 'this computer' : kept.host}`, read: 'Read only', shared: people > 1 ? `Shared · ${people} people` : 'Shared', '': '' }[kind]!;
     this.el.hidden = !kind;
     // A view that fills the place has its own words at the top.
     this.el.toggleAttribute('data-view', this.world.hasContent(this.plane.current));

@@ -128,6 +128,9 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   let session: Staying | undefined;
   /** That node has let one wait. */
   let slow = false;
+  /** It was there, and its line has been down for a while. */
+  let away = false;
+  let gone = 0;
   /** A sign-in on its way, beside the session there may be. */
   let signing: Staying | undefined;
   /** Another node is asked for than the last one. */
@@ -147,7 +150,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     const going = session && !spaces ? nameOf(session.baseUrl) : undefined;
     const out = !(spaces || session || host);
     const again = Boolean(out && was && !near && !choosing);
-    doorway.way = spaces ? { now: 'in' } : going ? { now: 'going', host: going, slow } : looking ? { now: 'looking' } : { now: 'out', host: was && nameOf(was.url) };
+    doorway.way = spaces ? { now: 'in', host: nameOf(spaces.url), ...(away ? { away } : {}) } : going ? { now: 'going', host: going, slow } : looking ? { now: 'looking' } : { now: 'out', host: was && nameOf(was.url) };
     $('.open').textContent = host ? 'Your own node' : spaces ? `AD4M · ${spaces.sources().length} spaces${node ? ` · asking as ${node.caller.role}` : ''}` : going ? `Connecting to ${going}…` : 'Connect AD4M';
     // Said where it is seen: otherwise a page without a way to write looks like a mistake.
     const blind = Boolean(node && unknown(node.caller));
@@ -254,6 +257,11 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     node = beside;
     now.agents = beside?.agents;
     if (node) {
+      const { rpc } = node;
+      away = false;
+      clearTimeout(gone);
+      // A line that breaks is opened again, often at once: only a longer silence is said.
+      rpc.onLine((up) => { if (node?.rpc !== rpc) return; clearTimeout(gone); if (up) (away = false), show(); else gone = window.setTimeout(() => node?.rpc === rpc && ((away = true), show()), SLOW); });
       if (!back) addPort(itself, node);
       node.onRights = () => (show(), now.rights());
     }

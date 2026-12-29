@@ -44,8 +44,14 @@ import { KEY_WAIT, POLL_MS, QUIET_MS, stopAsking, waitingForKey, type KeyWaitSta
 export const WHOLE = 1000;
 /** Changes of this long are looked at together. */
 const TOGETHER = 200;
-/** What nobody looked at for so long is let go, and after that the whole space rests: it is not watched any more. */
-export const REST = { after: 3 * 60_000 };
+/**
+ * What nobody looked at for so long is let go. A space nobody is in stays as it is, and its news are heard: they only say what has to be
+ * read again when somebody comes back. It rests, and is not watched any more, when all spaces together hold more than `most` records:
+ * those nobody was in for the longest time first.
+ */
+export const REST = { after: 3 * 60_000, most: 20_000 };
+/** So many that changed meanwhile are asked for by their names. With more all of the answer is. */
+const NAMED = 200;
 /** A question that failed is asked again when somebody still looks: after the first rest, and each time after twice as long. */
 export const RETRY = { first: 2000, most: 60_000 };
 /** Questions and tied groups that are kept, the last ones that were asked. */
@@ -127,6 +133,8 @@ interface Answer {
 interface Held { tree?: Tree | null; stale: boolean; told: boolean; at: number; read?: number }
 
 export class Ad4mSpace implements PageSource {
+  /** Those of this page that hold something: together only so much. */
+  private static all = new Set<Ad4mSpace>();
   private groups?: Map<string, Group>;
   private offers?: Offers;
   /** The records tied to a node, by the address its CAN gives for them. */
@@ -251,6 +259,7 @@ export class Ad4mSpace implements PageSource {
     return this.handle.sharedUrl ?? `ad4m://perspective/${this.handle.uuid}`;
   }
   dispose(): void {
+    Ad4mSpace.all.delete(this);
     clearTimeout(this.later);
     clearTimeout(this.tending);
     clearTimeout(this.newsTimer);
@@ -1771,7 +1780,8 @@ export class Ad4mSpace implements PageSource {
     }
     a.told = false;
     a.at = Date.now();
-    if (a.stale) this.load(g, key, a);
+    // What changed while nobody looked is known by name: only that is asked for.
+    if (a.stale) this.load(g, key, a, !a.named.size || a.named.size > NAMED);
     // With mine on top. What the node was not asked for, because it can not be, is left as it was.
     const now = a.ids && this.sent.any ? this.sent.answer(this.nameOf(g.shape), a.query, { ids: a.ids, total: a.total }, (id) => Math.max(a.read ?? 0, a.again.get(id) ?? 0), (id) => { const t = this.shown(id); if (t === undefined) this.want(id); return t; }, before) : { ids: a.ids, total: a.total };
     const tree = this.head(g, a, now.total);
@@ -1903,6 +1913,7 @@ export class Ad4mSpace implements PageSource {
     if (this.problems.has('shapes') || (this.busy.has('shapes') && this.shapesAsked === this.shapesNow)) return;
     this.shapesAsked = this.shapesNow;
     this.unwatch ??= this.reader.watch(this.handle.uuid, this.link);
+    Ad4mSpace.all.add(this);
     this.ask('shapes', async () => {
       const read = this.shapesNow;
       const [every, flows] = await Promise.all([this.reader.shapes(this.handle.uuid), this.reader.flows(this.handle.uuid)]);
@@ -2199,10 +2210,15 @@ export class Ad4mSpace implements PageSource {
         const tied = a.list ? links.filter((l) => l.predicate === a.list && l.source === a.query.list?.id) : [];
         for (const l of tied) named.add(l.target);
         if (!named.size) continue;
-        if (a.stale) continue;
+        a.recount ||= came.size > 0 || inOrOut.length > 0 || tied.length > 0;
+        if (a.stale) {
+          for (const id of named) a.named.add(id);
+          continue;
+        }
         if (a.told && !this.busy.has(`${g.name} ${key}`)) {
           // It changed before, and nobody came to see. Whoever comes back has to ask.
           a.stale = tell = true;
+          for (const id of named) a.named.add(id);
           this.log.push({ address: this.nameOf(g.shape) });
           continue;
         }
@@ -2210,7 +2226,6 @@ export class Ad4mSpace implements PageSource {
           a.named.add(id);
           if (a.ids?.includes(id)) asked.add(id);
         }
-        a.recount ||= came.size > 0 || inOrOut.length > 0 || tied.length > 0;
         this.load(g, key, a, false);
       }
     }
@@ -2268,13 +2283,22 @@ export class Ad4mSpace implements PageSource {
     // Those who show something of it ask for the changes when they are told of one. Nobody did, for long.
     if (now - this.looked < REST.after) return;
     this.changed();
-    setTimeout(() => this.looked < now && this.rest(), 1000);
+    setTimeout(() => {
+      if (this.looked >= now) return;
+      let held = [...Ad4mSpace.all].reduce((n, s) => n + s.records.size, 0);
+      for (const s of [...Ad4mSpace.all].filter((s) => Date.now() - s.looked >= REST.after).sort((a, b) => a.looked - b.looked)) {
+        if (held <= REST.most) break;
+        held -= s.records.size;
+        s.rest();
+      }
+    }, 1000);
   }
   /** Nobody is here. The next one who asks finds it as at the start. */
   private rest(): void {
     this.relieve();
     this.unwatch?.();
     this.unwatch = undefined;
+    Ad4mSpace.all.delete(this);
     this.groups = this.offers = undefined;
     this.shapesRead = 0;
     this.flows = [];

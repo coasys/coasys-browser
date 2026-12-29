@@ -11,10 +11,10 @@
 import { words } from './names';
 import { icon } from './icon';
 import { split, type Door, type Drawing, type Levels } from './levels';
-import { TINTS, tintOf } from './look';
+import { tintOf } from './look';
 import { BANDS, DONE, flowSaid, HELD, NONE, NOT, ROOM, WAY, YES } from './map';
 import type { Ground } from './mapcall';
-import { agreed, cssOf, ringOf, sumUp } from './stand';
+import { HUES, agreed, cssOf, ringOf, sumUp } from './stand';
 import { lamp } from './lamp';
 import { Strip } from './strip';
 import { faceOf } from './takes';
@@ -55,6 +55,8 @@ const DOORS = 6;
 const ALL = 64;
 /** So wide, in pixels, is a field of what is looked up by its place. */
 const CELL = 56;
+/** A leaf, in a square of 24. */
+const LEAF = new Path2D('M20.5 3.5C10 3.5 4 8.6 4 15.6c0 1.3.2 2.4.6 3.4C7.200 13.600 11 10.600 15.200 9.300 11 11.700 7.400 15.300 5.700 20.700c.9.6 2 .8 3.1.8C17 21.500 20.500 14 20.500 3.500Z');
 /** From here on a mark is a word of a field, and not of a flow. */
 const B0 = BANDS.length;
 interface Colours { bands: string[]; /** On the way, from the beginning to the end. */ ramp: string[]; tints: Map<string, string>; /** Of the words of a field that name a colour. */ says: Map<string, string>; text: string; dim: string; line: string; ground: string; flow: string; font: string }
@@ -375,7 +377,7 @@ export class MapView {
     const of = (value: string, tint?: string) => { if (tint) probe.dataset.tint = tint; probe.style.color = value; return getComputedStyle(probe).color; };
     const tints = new Map(['moss', 'gold', 'clay', 'water', 'lilac', 'rose'].map((t) => [t, of('var(--h)', t)]));
     delete probe.dataset.tint;
-    const says = new Map(TINTS.map((t) => [t as string, of(`var(--is-${t})`)]));
+    const says = new Map(HUES.map((t) => [t as string, of(`var(--is-${t})`)]));
     const ground = of('var(--we-role-ground)');
     const colours = {
       tints, says, ground, text: of('var(--we-role-text)'), dim: of('var(--dim)'), line: of('var(--we-role-text-faint)'), flow: of('var(--we-role-place-lilac)'), font: getComputedStyle(this.host).fontFamily,
@@ -517,6 +519,41 @@ export class MapView {
     const { mark } = m.things[i]!;
     return mark >= BANDS.length && agreed(m.sums.subarray(i * B, (i + 1) * B), m.marks) === mark;
   }
+  /** Where a flow follows the word of a thing, that word is its own also when others are below it: that it is broken down, or not yet. That it is true counts only with them. */
+  private ownSays(m: Drawing, i: number): boolean {
+    const it = m.things[i]!;
+    return this.settled(m, i) || Boolean(it.stage && it.mark >= BANDS.length && m.marks[it.mark]!.value && it.stage.state !== m.ends?.get(it.stage.flow));
+  }
+  /** What it says of its parts is not so: a broken line of the colour it would have. */
+  private unsure(x: number, y: number, r: number, c: Colours, a: number): void {
+    const { ctx } = this;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = c.says.get('rose')!;
+    ctx.lineWidth = clamp(r * 0.12, 1.5, 4);
+    ctx.setLineDash([clamp(r * 0.3, 3, 9), clamp(r * 0.24, 3, 7)]);
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.8, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
+  }
+  /** The sign of a word, in the middle of a point: a colour alone does not say it to everybody. */
+  private signs(m: Drawing, n: number, seen: (i: number, r: number) => boolean, c: Colours): void {
+    const { ctx } = this;
+    for (let i = 0; i < n; i++) {
+      const it = m.things[i]!;
+      const r = this.sr[i]!;
+      if (m.marks[it.mark]?.sign !== 'leaf' || m.below[i] || r < 5 || this.al[i]! < 0.05 || !seen(i, r) || this.cardAt.has(i) || this.isBox(m, i)) continue;
+      const k = (Math.min(r, 34) * 1.25) / 24;
+      ctx.save();
+      ctx.translate(this.sx[i]! - 12 * k, this.sy[i]! - 12 * k);
+      ctx.scale(k, k);
+      ctx.globalAlpha = this.al[i]!;
+      ctx.fillStyle = c.ground;
+      ctx.fill(LEAF);
+      ctx.restore();
+    }
+  }
   /** What hangs below each, of the one flow whose words are said. */
   private summed?: { map: Drawing; flow: number; sums: Int32Array };
   private sumsOf(m: Drawing): Int32Array {
@@ -654,6 +691,7 @@ export class MapView {
       // Nearer one sees of which kind it is.
       for (const i of list) if (sr[i]! > 4.5 && m.things[i]!.mark < B0) { ctx.beginPath(); ctx.arc(sx[i]!, sy[i]!, Math.min(34, sr[i]!) + 1.6, 0, TAU); ctx.strokeStyle = c.tints.get(tintOf(m.things[i]!.tint))!; ctx.lineWidth = 1.4; ctx.globalAlpha = Number(a) * soft(4.5, 9, sr[i]!); ctx.stroke(); }
     }
+    this.signs(m, n, inside, c);
     if (this.boxed) this.boxes_(m, c, rest);
     // The one that one is in: its edge is that of the window.
     const title = m.inside && ke === 0 ? m.tops[0]! : -1;
@@ -726,7 +764,7 @@ export class MapView {
       if (sx[i]! + w / 2 < 0 || sx[i]! - w / 2 > this.w || sy[i]! + h / 2 < 0 || sy[i]! - h / 2 > this.h) continue;
       // What much hangs on says what it is as long as there is any room for that.
       if (w / BOX.w > 0.6 || (m.below[i] && w > 60 && h > 15)) { near.push(i); continue; }
-      const key = `${m.worked[i] && !this.settled(m, i) ? c.bands[NOT]! : this.colourOf(m, i, c)}|${al[i]!.toFixed(2)}`;
+      const key = `${m.worked[i] && !this.ownSays(m, i) ? c.bands[NOT]! : this.colourOf(m, i, c)}|${al[i]!.toFixed(2)}`;
       const had = far.get(key);
       if (had) had.push(i); else far.set(key, [i]);
     }
@@ -749,7 +787,7 @@ export class MapView {
     const k = w / BOX.w;
     const [left, top] = [x - w / 2, y - h / 2];
     const ring = Boolean(m.worked[i]) && !this.settled(m, i);
-    const colour = ring ? c.tints.get(tintOf(m.things[i]!.tint))! : this.colourOf(m, i, c);
+    const colour = ring && !this.ownSays(m, i) ? c.tints.get(tintOf(m.things[i]!.tint))! : this.colourOf(m, i, c);
     ctx.beginPath();
     ctx.roundRect(left, top, w, h, 8 * Math.min(2, k));
     ctx.globalAlpha = a;
@@ -954,7 +992,8 @@ export class MapView {
     // In a map it stays, as the title in the middle; into anything else it goes away in front of it.
     const body = map ? 1 : 1 - ke;
     ctx.globalAlpha = a * body;
-    this.ball(x, y, r, c, this.settled(m, i) ? this.markOf(m, it.mark, c) : c.tints.get(tintOf(it.tint))!);
+    this.ball(x, y, r, c, this.ownSays(m, i) ? this.markOf(m, it.mark, c) : c.tints.get(tintOf(it.tint))!);
+    if (it.off && r > 5) this.unsure(x, y, r, c, a * body);
     this.share(m, x, y, r, sums.subarray(i * m.marks.length, (i + 1) * m.marks.length), c, a * (map ? 1 : 1 - soft(130, 240, r)) * body);
     // The edge of all that hangs on it: the ring of its flow, or a plain line. Close round it from far, round everything from near, and
     // the edge of the window when one is in.
@@ -1264,7 +1303,7 @@ export class MapView {
     const flows = m.flows.map((_, f) => m.things.reduce((n, x) => n + (x.flow === f ? 1 : 0), 0));
     const some = m.flows.map((_, f) => f).filter((f) => flows[f]);
     const tree = this.world.asTree(this.plane.current); // SEAM(map-m2)
-    const now = JSON.stringify([m.name, m.guess, Boolean(m.hung), m.things.length, this.words_, m.flows.map((f) => f.name), m.tops.map((i) => Array.from(m.sums.subarray(i * B, (i + 1) * B))), m.loose, m.missing, tree, this.world.byHand(this.plane.current), this.world.places(this.plane.current)]);
+    const now = JSON.stringify([m.name, m.guess, Boolean(m.hung), m.things.length, this.words_, m.flows.map((f) => f.name), m.tops.map((i) => Array.from(m.sums.subarray(i * B, (i + 1) * B))), m.loose, m.missing, m.things.reduce((k, x) => k + (x.off ? 1 : 0), 0), tree, this.world.byHand(this.plane.current), this.world.places(this.plane.current)]);
     if (now === this.legendOf) return;
     this.legendOf = now;
     // Where all are in one flow there is nothing to share: its own words say more.
@@ -1293,7 +1332,8 @@ export class MapView {
       if (plain) for (const kind of new Set(m.things.map((x) => x.kind).filter(Boolean))) { const of = m.things.filter((x) => x.kind === kind); const e = row('var(--h)', kind, of.length, (i, d) => d.things[i]!.kind === kind); e.dataset.tint = tintOf(of[0]!.tint); rows.push(e); }
       else for (const b of field && !some.length ? round(m).filter((b) => b !== NONE).concat(NONE) : m.marks.keys()) {
         const n = count((x) => x.mark === b);
-        if (n) rows.push(row(b < B0 ? colour(b) : cssOf(m.marks[b], b), b === NONE && field && !some.length ? 'other things' : m.marks[b]!.word, n, (i, d) => own(i, d) && d.things[i]!.mark === b));
+        const sign = m.marks[b]!.sign;
+        if (n) rows.push(row(b < B0 ? colour(b) : cssOf(m.marks[b], b), b === NONE && field && !some.length ? 'other things' : m.marks[b]!.word, n, (i, d) => own(i, d) && d.things[i]!.mark === b)), sign && (rows.at(-1)!.querySelector('i')!.dataset.sign = sign);
       }
       if (some.length) { const own = el('div', 'own'); own.append(el('span', '', 'In its own words'), ...some.map((k) => press(words(m.flows[k]!.name), () => { this.saying = { name: m.flows[k]!.name, at: k }; }))); rows.push(own); }
     } else {
@@ -1315,6 +1355,8 @@ export class MapView {
     if (m.guess) rows.push(el('p', '', m.hung ? `What nobody put below another stands by: ${m.guess}.` : `Nothing here says what belongs to what. It stands by: ${m.guess}.`));
     if (m.loose) rows.push(el('p', '', `${m.loose} hang on nothing here`));
     for (const why of m.missing) rows.push(el('p', 'left-out', why));
+    const stray = this.world.strays?.(split(this.plane.current).source);
+    if (stray) { const box = el('div', 'own'); const b = press(`Make ${stray.ids.length === 1 ? 'it' : `all ${stray.ids.length}`} ${stray.to}`, () => stray.send()); b.dataset.say = 'strays'; box.append(el('span', '', `${stray.ids.length} ${stray.ids.length === 1 ? 'says' : 'say'} that they are broken down, and nothing is below them.`.replace('1 says that they are broken down, and nothing is below them.', '1 says that it is broken down, and nothing is below it.')), b); rows.push(box); }
     const place = el('div', 'own place'); // SEAM(map-m2)
     for (const [word, on] of [['Round', false], ['Tree', true]] as [string, boolean][]) { const b = press(word, () => this.world.setTree(this.plane.current, on, this.plane.chosen)); if (on === tree) b.classList.add('on'); b.setAttribute('aria-pressed', String(on === tree)); place.append(b); }
     const n = this.world.byHand(this.plane.current);
@@ -1539,7 +1581,7 @@ export class MapView {
   /** What a card was made of: with something else in it it is made anew. */
   private saidAt = (m: Drawing, i: number): string => { if (this.told_.map !== m || this.told_.boxed !== this.boxed) this.told_ = { map: m, boxed: this.boxed, of: new Map() }; let it = this.told_.of.get(i); if (it === undefined) this.told_.of.set(i, (it = this.makes(m, i))); return it; };
   private told_: { map?: Drawing; boxed: boolean; of: Map<number, string> } = { boxed: false, of: new Map() };
-  private makes = (m: Drawing, i: number): string => { const it = m.things[i]!; const B = m.marks.length; return JSON.stringify([this.isBox(m, i), it.id, it.name, it.mark, it.state, m.worked[i], m.below[i], m.worked[i] ? Array.from(m.sums.subarray(i * B, (i + 1) * B)) : 0]); };
+  private makes = (m: Drawing, i: number): string => { const it = m.things[i]!; const B = m.marks.length; return JSON.stringify([this.isBox(m, i), it.id, it.name, it.mark, it.state, it.stage?.state, it.off?.say, m.worked[i], m.below[i], m.worked[i] ? Array.from(m.sums.subarray(i * B, (i + 1) * B)) : 0]); };
   private make(m: Drawing, i: number): HTMLElement {
     const it = m.things[i]!;
     const label = this.world.label(it.id);
@@ -1551,7 +1593,9 @@ export class MapView {
     e.dataset.of = this.saidAt(m, i);
     e.dataset.tint = tintOf(it.tint);
     e.dataset.band = String(it.band);
-    if (it.mark >= B0 && (!m.worked[i] || this.settled(m, i))) (e.dataset.mark = String(it.mark)), e.style.setProperty('--mark', cssOf(m.marks[it.mark], it.mark));
+    if (m.marks[it.mark]?.sign && !m.below[i]) e.dataset.sign = m.marks[it.mark]!.sign;
+    if (it.off) e.dataset.off = '';
+    if (it.mark >= B0 && (!m.worked[i] || this.ownSays(m, i))) (e.dataset.mark = String(it.mark)), e.style.setProperty('--mark', cssOf(m.marks[it.mark], it.mark));
     const kind = el('span', 'k');
     kind.append(icon(label.icon), el('em', '', label.word ?? ''));
     const foot = el('span', 'm');

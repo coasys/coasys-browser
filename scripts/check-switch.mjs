@@ -37,6 +37,7 @@ const one = async (width, height, more = {}) => {
     await lookAs(page, way);
     if (way === 'view:record') ok(`${p.name}: what is written of it is there at once`, await p.until(() => /roof before winter/i.test(document.querySelector('.map-place[data-held] .live')?.innerText ?? ''), null, 700));
     await p.settle(500);
+    if (way === 'view:record') { const [row, live] = [await box(page, '.viewswitch'), await box(page, '.map-place[data-held] .live')]; ok(`${p.name}: and it begins right under the switch`, live[1] - row[3] >= 4 && live[1] - row[3] <= 20, [row, live]); }
     ok(`${p.name}: a press on ${way} shows it`, (await on(page)) === is && (await waysOf(page)).filter((w) => w.on).map((w) => w.key).join() === way, [await on(page), await waysOf(page)]);
     await clear(p, way.replace(':', ' '));
   }

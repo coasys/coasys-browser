@@ -60,8 +60,11 @@ export class MapSide {
     this.changed();
   }
   hide(): void {
+    if (this.el.hidden) return;
     this.el.hidden = true;
     this.open(false);
+    // What made room for it has that room again.
+    this.changed();
   }
   /** Its name, the colours it speaks of, and what is not given here. */
   look(name: string, colours: string[], said: string): void {

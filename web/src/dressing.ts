@@ -19,6 +19,8 @@ export function lookNow(source: string): Now {
 }
 /** Sends a change. The person chose it just now, so they are not asked once more. */
 export const redress = (source: string, what: Change): Promise<string> => change(source, '', 'look', what as Record<string, unknown>, true);
+/** A new name, chosen just now: one press, and it is saved. */
+export const renamePlace = (source: string, name: string): Promise<string> => change(source, '', 'rename', { NAME: name }, true);
 export function dressForm(source: string, tell: (text: string) => void): void {
   if (mayLook(source)) lookForm(lookNow(source), (what) => redress(source, what), tell);
 }

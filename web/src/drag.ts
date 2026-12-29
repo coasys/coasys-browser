@@ -15,6 +15,12 @@ import type { Shown } from './world';
 const [SLIP, REST] = [5, 380];
 /** So near to a thing is over it. */
 const OVER = 8;
+/** What `putBelow` already says when one cannot go below the other. Said once per thing the hand rests on. */
+export function whyBelow(near: string | undefined, can: boolean, told?: string): { onto?: string; say?: string; told?: string } {
+  if (!near || can) return near && can ? { onto: near } : {};
+  if (near === told) return { told };
+  return { say: 'It can not be put below that one.', told: near };
+}
 
 export interface DragHost {
   world: Shown; plane: Plane; map: MapView; hands: Hands; stage: HTMLElement;
@@ -69,7 +75,7 @@ export class Drag {
   /** In the tree: here it would stand. */
   private slot = el('div', 'below-slot');
   private tag = el('div', 'below-tag');
-  private on?: { id: string; held: Held; own: Set<string>; onto?: string; from: [number, number]; at: [number, number]; went: boolean; stop(): void };
+  private on?: { id: string; held: Held; own: Set<string>; onto?: string; over?: string; told?: string; from: [number, number]; at: [number, number]; went: boolean; stop(): void };
   private waits?: { id: string; onto: string; held: Held };
 
   constructor(private host: DragHost) {
@@ -143,10 +149,13 @@ export class Drag {
     on.held.x = on.held.x0 + (on.at[0] - on.from[0]) / by;
     on.held.y = on.held.y0 + (on.at[1] - on.from[1]) / by;
     const box = stage.getBoundingClientRect();
-    const near = map.idAt(on.at[0] - box.left, on.at[1] - box.top, OVER, on.own);
-    if (near !== on.onto) {
-      const onto = near && world.goesBelow(on.id, near) ? near : undefined;
-      if (onto !== on.onto) (on.onto = onto), (on.held.onto = onto);
+    const near = map.idAt(on.at[0] - box.left, on.at[1] - box.top, OVER, on.own) || undefined;
+    if (near !== on.over) {
+      on.over = near;
+      const land = whyBelow(near, Boolean(near && world.goesBelow(on.id, near)), on.told);
+      if (land.onto !== on.onto) (on.onto = land.onto), (on.held.onto = land.onto);
+      on.told = land.told;
+      if (land.say) this.host.say(land.say);
     }
     this.light(on.onto);
     this.tag.hidden = !on.onto;

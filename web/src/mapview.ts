@@ -163,6 +163,8 @@ export class MapView {
     return this.places.opened;
   }
   onOpen?: () => void;
+  /** A face on the map was pressed. */
+  set onPerson(open: (did: string) => void) { this.people.open = open; }
   /** Whatever view lies over the map is closed. */
   shut(): void {
     if (this.opened) this.places.clear(), this.soon();

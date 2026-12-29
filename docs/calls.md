@@ -47,7 +47,7 @@ A call (`call.ts`, `trees/call.tree`) needs a shape with the interface `call.tre
 signals, or by the executor when everybody is at it. The call is a record. The media is the client's own session (`ad4m/media.ts`), over a line of its own that is
 open during a call only.
 
-- **The press:** the window is there at once. Microphone and camera open, and meanwhile the record is written and the line made ready.
+- **The press:** the window is there at once, under the tool bar. The tool bar stays at the left of the map, also when the side panel is open, and none of the three lies on another. Microphone and camera open, and meanwhile the record is written and the line made ready.
   Nobody is called before the devices are there: the browser may still ask for them, and who goes meanwhile never was in it.
 - **What is sent** (`devices.ts`): "Muted" is said when the call was told to send nothing and has done it. If that is not sure, it says
   so. A camera that is off is let go. The screen takes the place of the camera: a call has one picture of each person.
@@ -56,7 +56,8 @@ open during a call only.
   of the record, and the call says that this list can be wrong.
 - **The end:** the last one out writes it. Whoever leaves looks on for up to a minute, so two that leave at once end it too. When
   every page died nobody writes an end: the record stays open, and the call is not offered any more.
-- **A picture** says who it is when the pointer rests on it: the name, or a short form of the key. In full screen it takes the whole
+- **A picture** says who it is when the pointer rests on it: the name, or a short form of the key. A press on the face opens the
+  same profile card as everywhere else (`profile.ts`): picture, name, bio, links, and whether it is a bot. What is not there is left out, and the key is never the heading. In full screen it takes the whole
   screen with all of the video in it, wherever it was: on the map or in the window.
 - **Before it** (`lobby.ts`) one sees oneself, picks the devices and hears whether one is heard. It can be left out from then on.
 - **A line that breaks** is made again by the client. "Join again" makes a new one by hand; the call stays the same.
@@ -104,6 +105,7 @@ something that was there before is looked at one by one, because a small model s
 
 The level of a call is a canvas that begins empty. On it stands what was found, and what was there before and is spoken of by name (half of
 the words of its name in one line, two at least). "Said in 3 lines" is counted the same way: the model does not say which line a thing came from.
+The button in the call window is there only once something was found, and says how many (`Found in this call: 3`). While the level is still empty it has a way back to the place.
 
 ## Who is where
 
@@ -117,7 +119,7 @@ None of it is a record.
 A person is a node at their DID: `RECORD <did> ( OF person, NAME, PICTURE, about, DID )`. The source reads it from the public
 perspective of that agent, in the words of WE, Flux or the launcher (`ad4m/people.ts`), once, and again after five minutes when somebody
 looks. A name is what somebody says about themselves. So the DID is in the title of every name (not of a picture) and on the person's page, and it stands
-beside the name (`ALIKE`) where two people of a space have the same one, and where somebody is called "You". Letters of other alphabets
+beside the name (`ALIKE`) where two people of a space have the same one, and where somebody is called "You". A press on a face, in a call, on the map or in the chat, opens one card (`profile.ts`) with the picture, the name, the bio, the links and whether it is a bot. What was not written is left out. With no name the heading is "Somebody", never the key. Letters of other alphabets
 that look alike are not noticed. A picture comes from a language the executor has already, never from an address on the web.
 
 A shared space has a group `People`, for a session that may ask who is in it (`neighbourhood:READ`), and "Invite" on its rim: an action of

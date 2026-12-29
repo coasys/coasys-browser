@@ -57,7 +57,8 @@ ok('for somebody else it is the name', await yuki.until((d) => { const b = docum
 await yuki.shot('21-by-in-a-record');
 await yuki.page.locator('.inspector [data-by]').click();
 await yuki.settle();
-ok('and a press on it leads to that person', (await yuki.at()) === `${at.yuki}|${enc(dids.mira)}`, await yuki.at());
+const cardOf = (p) => p.page.evaluate(() => { const c = document.querySelector('.who-card'); const title = c?.querySelector('h2')?.textContent ?? ''; return { title, key: /did:/.test(c?.textContent ?? '') }; });
+ok('and a press on it shows their profile', (await cardOf(yuki)).title === 'Mira Okafor' && !(await cardOf(yuki)).key && (await yuki.at()) !== `${at.yuki}|${enc(dids.mira)}`, await cardOf(yuki));
 
 // ---- the group, and one of them ----
 
@@ -86,7 +87,7 @@ ok('it can be copied', await poll(() => mira.page.evaluate(() => navigator.clipb
 await mira.go(`${M}|`);
 await mira.page.locator('.side [data-by]', { hasText: 'Tomas' }).first().click();
 await mira.settle();
-ok('a press on a name in the chat leads there', (await mira.at()) === person_(dids.tomas), await mira.at());
+ok('a press on a name in the chat shows their profile', (await cardOf(mira)).title === 'Tomas' && !(await cardOf(mira)).key, await cardOf(mira));
 
 // ---- the same name ----
 

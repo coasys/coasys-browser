@@ -218,7 +218,7 @@ export async function connect(url: string, token: string, patient = false): Prom
       };
       const read = (agent?: { perspective?: { links: { data: never }[] } | null } | null) => {
         const said = profileFrom(did, (agent?.perspective?.links ?? []).map((l) => l.data));
-        if (!said.name && !said.about && !said.picture && !said.bot) return now(null);
+        if (!said.name && !said.about && !said.picture && !said.bot && !said.links?.length) return now(null);
         const { picture: at } = said;
         // The name does not wait for the picture.
         if (!at || at.startsWith('data:')) return now(said);

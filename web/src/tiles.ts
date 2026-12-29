@@ -58,6 +58,8 @@ export class Tiles {
   readonly changed = new Set<() => void>();
   /** Somebody is pressed: true when that was all there is to do. */
   press: (id: string) => boolean = () => false;
+  /** A face or a name: their profile, and nothing else. */
+  who: (did: string) => void = () => {};
   private way: 'flow' | 'fill' | 'row' = 'row';
   private most = 0;
   private audio?: AudioContext;
@@ -204,8 +206,16 @@ export class Tiles {
       again.append(we('icon', { name: 'arrows-clockwise', size: '14px' }));
       again.onclick = () => this.told.again();
       middle.append(face);
+      const did = t.did;
+      const openWho = (ev: Event) => { ev.preventDefault(); ev.stopPropagation(); this.who(did); };
+      face.setAttribute('role', 'button');
+      face.tabIndex = 0;
+      face.setAttribute('aria-label', 'Who this is');
+      face.onclick = openWho;
+      face.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') openWho(ev); };
       const chips = el('div', 'chips');
       chips.append(name, badges);
+      name.onclick = openWho;
       pic.append(video, middle, front, chips, big);
       if (!t.own) pic.append(again);
       fig.append(pic);

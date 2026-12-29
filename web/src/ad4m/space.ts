@@ -22,7 +22,7 @@ import { latest, putOf, SPOTS, spotsCan, spotTree } from '../spots';
 import { Literal } from '@coasys/ad4m';
 import { readDescription } from '../describe';
 import { choiceOf } from '../stand';
-import { copies, type Flow, groupOf, insideOf, intoOf, isReference, kindOf, Offers, readInto, type Run, runTree, SELF, type Shape, type Tie, tiedTo, valuesFor } from '../shapes';
+import { copies, type Flow, groupOf, insideOf, intoOf, isReference, kindLabel, kindOf, Offers, readInto, type Run, runTree, SELF, type Shape, type Tie, tiedTo, valuesFor } from '../shapes';
 import { fileOf, type Json, MARK, MARK_FIELD, MARK_SHAPE, marksOf, SPOT, SPOT_FIELD, SPOT_SHAPE, spotOps, spotsOf, NOTE, noteOf, noteTarget, shapeJson, TUNED, VIEW, VIEW_FIELD, VIEW_SHAPE, viewsOf } from './kinds';
 import { bundleDna, flowMore, READY, readyDna } from './dna';
 import { type Change as Redress, type Dress, DRESSED, dressOf, recordOf, targets } from './dress';
@@ -1479,6 +1479,7 @@ export class Ad4mSpace implements PageSource {
     if (said?.picture) tree[3].push(n('PICTURE', said.picture));
     if (said?.about) tree[3].push(n('about', said.about));
     if (said?.bot) tree[3].push(n('kind', 'a program'));
+    for (const href of said?.links ?? []) tree[3].push(n('LINK', href));
     tree[3].push(n('DID', did));
     if (said === undefined) tree[3].push(pending);
     tree[3].push(this.canPerson(did));
@@ -1709,6 +1710,7 @@ export class Ad4mSpace implements PageSource {
     for (const call of this.hung.calls) this.log.push({ address: FOUND + call });
     this.tell();
   }
+  private kindNames = (): Map<string, Shape> => new Map([...this.groups!.values()].map((g) => [g.name, g.shape]));
   private findable = (call: string): string[] => {
     const set = String(part(this.records.get(call)?.tree ?? n(''), 'extractionTargets')?.[1] ?? '');
     const names = ((): string[] | undefined => { try { const v = JSON.parse(set) as unknown; return Array.isArray(v) ? v.map(String) : undefined; } catch { return undefined; } })();
@@ -1716,7 +1718,7 @@ export class Ad4mSpace implements PageSource {
   };
   private canFind(call: string): Tree {
     const { on, open } = this.found!.at(call);
-    return ['CAN', FOUND + call, true, [on ? action('off', 'find', 'Stop interpreting') : action('on', 'find', 'Interpret'), ...(open.length ? [action('all', 'find', 'Keep all new ones')] : []), ...this.findable(call).map((c) => { const { name, shape } = [...this.groups!.values()].find((g) => g.shape.cls === c)!; return action(`${this.allowed(c) ? 'without' : 'with'}.${name}`, 'find', shape.label ?? name); })]];
+    return ['CAN', FOUND + call, true, [on ? action('off', 'find', 'Stop interpreting') : action('on', 'find', 'Interpret'), ...(open.length ? [action('all', 'find', 'Keep all new ones')] : []), ...this.findable(call).map((c) => { const { name } = [...this.groups!.values()].find((g) => g.shape.cls === c)!; return action(`${this.allowed(c) ? 'without' : 'with'}.${name}`, 'find', kindLabel(name, this.kindNames())); })]];
   }
   private finding(call: string): Tree {
     const f = this.found!.at(call);
@@ -1729,7 +1731,7 @@ export class Ad4mSpace implements PageSource {
     const open = f.open.filter((id) => !out.has(id) && !kept.includes(id)).length;
     const changes = f.changes - done.filter((id) => this.found!.mark(id)?.kind === 'update').length;
     return n('GROUP', null, n('NAME', FOUND + call), n('STATE', f.state), ...(f.known ? [] : [pending]), n('BEHIND', f.behind), n('LINES', f.lines), n('OPEN', open), n('CHANGES', changes), ...(f.by ? [n('BY', f.by)] : []),
-      ...(f.detail ? [n('WHAT', clip(f.detail, 200))] : []), ...(f.lacks ? [n('LACKS', f.lacks)] : []), ...kinds.map((k) => n('SEEKS', this.groups!.get(k)!.shape.label ?? k)),
+      ...(f.detail ? [n('WHAT', clip(f.detail, 200))] : []), ...(f.lacks ? [n('LACKS', f.lacks)] : []), ...kinds.map((k) => n('SEEKS', kindLabel(k, this.kindNames()))),
       ...f.items.filter((i) => !out.has(i)).map((i) => ref('REF', i)), ...f.again.map(([id, at]) => n('AGAIN', id, n('AT', at))), this.canFind(call), ...(this.last.get(FOUND + call) ?? []));
   }
   private async reads(call: string, on: boolean, classes: string[]): Promise<void> {

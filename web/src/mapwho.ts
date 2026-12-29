@@ -35,6 +35,8 @@ export class MapWho {
 
   /** Who is shown another way. */
   skips: (did: string) => boolean = () => false;
+  /** A face was pressed. */
+  open: (did: string) => void = () => {};
 
   constructor(host: HTMLElement, private plane: Plane, private world: Levels, private spot: (address: string) => { x: number; y: number; r: number; corner?: { x: number; y: number } } | undefined, /** Somebody came, moved or went. */ private moved: () => void = () => {}) {
     this.layer.hidden = true;
@@ -172,7 +174,15 @@ export class MapWho {
   }
   private face(did: string): HTMLElement {
     let e = this.faces.get(did);
-    if (!e) this.faces.set(did, (e = el('span', 'face'))), this.said.delete(did), this.layer.append(e);
+    if (!e) {
+      this.faces.set(did, (e = el('span', 'face')));
+      e.setAttribute('role', 'button');
+      e.tabIndex = 0;
+      e.onclick = (ev) => { ev.stopPropagation(); this.open(did); };
+      e.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); this.open(did); } };
+      this.said.delete(did);
+      this.layer.append(e);
+    }
     const p = this.named.get(did);
     // The picture may come after the name.
     const say = p && `${p.name}\n${p.picture ?? ''}`;
@@ -180,6 +190,7 @@ export class MapWho {
       this.said.set(did, say!);
       e.style.setProperty('--h', String(hueOf(did)));
       e.title = p.name;
+      e.setAttribute('aria-label', p.name || 'Somebody');
       e.textContent = p.picture ? '' : ([...p.name][0] ?? '?').toUpperCase();
       e.style.backgroundImage = p.picture ? `url(${JSON.stringify(p.picture)})` : '';
     }

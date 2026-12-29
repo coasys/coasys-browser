@@ -63,6 +63,7 @@ export class MapCall {
       const s = tiles.shown.get(id);
       if (!s || calls.size !== 'small') return false;
       if (!s.own) this.who.go(s.did);
+      tiles.who(s.did);
       return true;
     };
   }

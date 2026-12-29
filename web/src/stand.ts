@@ -5,7 +5,7 @@
  * No word of any kind is known here. The only words read are those for colours: a field that says “red” is drawn red.
  */
 import type { Description, Field } from './describe';
-import { TINTS, type Tint } from './look';
+import { type Tint } from './look';
 import { BANDS, NONE } from './map';
 
 /** One of the words a thing can stand at. `counts`: it says how far something is, and what is above it goes by it. */
@@ -34,8 +34,9 @@ export function choiceOf(d: Description | undefined): Field | undefined {
 export function marksOf(f: Field): Mark[] {
   const own = coloured(f);
   const light = own && f.options.filter((o) => LIGHT.includes(colourOf(o)!)).length > 1;
-  return [...f.options.map((o, i): Mark => {
-    const tint = own ? colourOf(o) ?? '' : TINTS[(i * 2 + 3) % TINTS.length]!;
+  return [...f.options.map((o): Mark => {
+    // No colour word: a neutral dot. Red, yellow and green are never handed out by the order of the words.
+    const tint = own ? colourOf(o) ?? '' : '';
     return { word: o.label, value: o.value, tint, counts: !light || LIGHT.includes(tint as Tint) };
   }), { word: `${f.label} not set`, value: '', tint: '', counts: true }];
 }

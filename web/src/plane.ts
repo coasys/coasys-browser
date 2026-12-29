@@ -776,10 +776,11 @@ export class Plane {
       cap.replaceChildren(name, line, ...(label.glow ? [make('span', 'callw', 'Call')] : []), ...said);
     }
   }
-  private dot(p: { name: string; hue: number; picture?: string }): HTMLElement {
+  private dot(p: { did?: string; name: string; hue: number; picture?: string }): HTMLElement {
     const e = document.createElement('span');
     e.className = 'dot';
     e.title = p.name || 'a member';
+    if (p.did) e.dataset.person = p.did;
     e.dataset.tint = tintOf(p.hue);
     if (p.picture) e.style.backgroundImage = `url(${JSON.stringify(p.picture)})`;
     else e.textContent = [...p.name.replace(/^did:\w+:/, '')][0]?.toUpperCase() ?? '?';
@@ -864,7 +865,7 @@ export class Plane {
   }
 
   /** The people of a place, on its ring. As many as there is room for. */
-  private faces(f: Frame, all: { name: string; hue: number; picture?: string }[]): void {
+  private faces(f: Frame, all: { did?: string; name: string; hue: number; picture?: string }[]): void {
     const now = JSON.stringify(all);
     if ((f.faces ?? '[]') === now) return;
     f.faces = now;

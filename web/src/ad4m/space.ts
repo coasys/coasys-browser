@@ -1146,6 +1146,7 @@ export class Ad4mSpace implements PageSource {
     const { uuid, sharedUrl, state } = this.handle;
     const tree = n(sharedUrl ? 'NEIGHBOURHOOD' : 'PERSPECTIVE', uuid, n('NAME', this.name), n('ADDRESS', this.address), n('LOOK', this.look), n('ME', this.reader.me));
     if (state) tree[3].push(n('STATE', state));
+    if (!this.madeByMe) tree[3].push(n('THEIRS'));
     if (sharedUrl && this.over) tree[3].push(...(this.over.say ? [n('OVER', this.over.say)] : []), n('WAY', this.over.way, n('NAME', this.over.name), n('HOST', this.over.host)));
     else if (sharedUrl && this.over === undefined && this.reader.over) this.askOver();
     // How it stands with the others, in one word for whoever draws it. Nothing when all is well, or not known.
@@ -1219,6 +1220,8 @@ export class Ad4mSpace implements PageSource {
     const { uuid, sharedUrl, name: had } = this.handle;
     const shown = had.startsWith(SCHEME) ? (this.called ?? NAMELESS) : had;
     if (said.name === shown) return {};
+    // Also for an action that did not come from the field.
+    if (!this.madeByMe) throw { code: 0, message: PLACE.theirs } satisfies RpcError;
     // Before anything is written: a record with a new name and the old one here is half a rename.
     if (!this.mayCall) throw { code: 0, message: PLACE.looker } satisfies RpcError;
     if (sharedUrl) await this.writeCalled(said.name);
@@ -1230,9 +1233,13 @@ export class Ad4mSpace implements PageSource {
     this.renamed();
     return {};
   }
-  /** Who reads their own name on this host has to be let change that one. */
+  /** Made by me: not shared, or shared by me. Where who shared it is not known, it is not taken to be me. */
+  private get madeByMe(): boolean {
+    return !this.handle.sharedUrl || this.handle.author === this.reader.me;
+  }
+  /** Only who made a place renames it, and who reads their own name on this host has to be let change that one. */
   private get mayCall(): boolean {
-    return this.handle.name.startsWith(SCHEME) || Boolean(this.writer?.renames(this.handle.uuid));
+    return this.madeByMe && (this.handle.name.startsWith(SCHEME) || Boolean(this.writer?.renames(this.handle.uuid)));
   }
   /** The newest `we://name` on the place's own record. A place without one gets a record, as when it is first shared. */
   private async writeCalled(name: string): Promise<void> {
@@ -1631,8 +1638,9 @@ export class Ad4mSpace implements PageSource {
   private lookers = new Set<() => void>();
   /** The node calls it another thing now, or it is shared since a moment: whoever wanted to know who is here is told from then on. */
   now(handle: Handle): void {
-    const had = this.handle.name;
+    const { name: had, author } = this.handle;
     this.handle = handle;
+    if (handle.author !== author) this.log.push({ address: '' }), this.tell();
     // A name one gave it oneself is what the page reads. The list says it changed: the open place is told.
     if (handle.name !== had && !handle.name.startsWith(SCHEME)) {
       this.log.push({ address: '' });

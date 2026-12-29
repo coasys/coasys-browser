@@ -1,5 +1,5 @@
 /**
- * A place can be renamed from its page, and the other person sees it.
+ * Who made a place renames it from its page, and the other person sees it. Who joined has no field.
  * Two hosts and a link server, all thrown away, on 127.0.0.1 only. The page is the one `scripts/serve.sh` is serving (`PORT`).
  *
  *   AD4M_TOOLS  folder of the built `ad4m-executor`
@@ -186,6 +186,17 @@ try {
   const there = sourceOf(b, joined.uuid);
   const yuki = await open(b, bWrite);
   ok('who joins finds the name', await yuki.until((s) => window.browser.world.has(`${s}|`) && window.browser.world.label(`${s}|`).name === 'Garden', there, 40000));
+  await dna(yuki, there);
+  await yuki.until(() => (document.querySelector('.dna-lead')?.innerText ?? '').includes('Only who made this place'), null, 20000);
+  const theirs = await yuki.page.evaluate(() => ({ field: document.querySelectorAll('.dna-rename input').length, text: document.querySelector('.dna-lead')?.innerText ?? '' }));
+  ok('who joined has no field, and one sentence', theirs.field === 0 && theirs.text.includes('Only who made this place can rename it.') && !theirs.text.includes('You can look at this place'), quiet(theirs.text));
+  if (shots) {
+    mkdirSync(shots, { recursive: true });
+    await yuki.page.screenshot({ path: path.join(shots, 'joiner-dark-1440.png') });
+    await yuki.page.evaluate(() => window.browser.look.choose('glow-light'));
+    await yuki.settle(300);
+    await yuki.page.screenshot({ path: path.join(shots, 'joiner-light-1440.png') });
+  }
   await yuki.go(`${there}|`);
   await ada.until((s) => window.browser.world.has(`${s}|`), gardenAt, 20000);
   await dna(ada, gardenAt);

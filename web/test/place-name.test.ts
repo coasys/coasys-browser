@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { PLACE, placeName } from '../src/place-name';
 
 test('the words a person reads for a name stand in one place', () => {
-  for (const s of [PLACE.label, PLACE.save, PLACE.empty, PLACE.long, PLACE.controls, PLACE.looker]) {
+  for (const s of [PLACE.label, PLACE.save, PLACE.empty, PLACE.long, PLACE.controls, PLACE.looker, PLACE.theirs]) {
     assert.equal(typeof s, 'string');
     assert.ok(s.length > 0);
     assert.doesNotMatch(s, /node|executor/i);

@@ -146,9 +146,11 @@ scrim, so words stay readable. Code: `ad4m/dress.ts`, `looking.ts`.
 
 ## The name of a place
 
-On the page of a place, who may write there can rename it: one field, and Rename. Enter saves. Esc puts the name back. A name is trimmed, from 1 to 60 characters, and has no control characters. Who may only look sees one sentence and no field (`place-name.ts`, `dna-board.tsx`).
+On the page of a place, who made it can rename it: one field, and Rename. Enter saves. Esc puts the name back. A name is trimmed, from 1 to 60 characters, and has no control characters. Others see one sentence: only who made this place can rename it. Who only looks at a place of their own sees that they can not change its name (`place-name.ts`, `dna-board.tsx`).
 
-The page reads one name. On this host it is the perspective's own name, unless that name is the neighbourhood address: then it is the newest `we://name` on the place's `we://Space` record. A rename by who made the place writes both, so who joined sees it. Who joined is left with the address as their local name, so later names on the record still arrive. The neighbourhood expression's meta is written once, when the place is shared. This host has no call to change that meta afterwards.
+Who made it is who shared it: the author of the neighbourhood's own signed expression. A place that is not shared is one's own. The same holds in the write (`callBy` in `ad4m/space.ts`), not only on the page. This is the rule of this browser: the space itself takes a `we://name` from any member, and another program can write one.
+
+The page reads one name. On this host it is the perspective's own name, unless that name is the neighbourhood address: then it is the newest `we://name` on the place's `we://Space` record. A rename writes both, so who joined sees it. Who joined is left with the address as their local name, so later names on the record still arrive. The neighbourhood expression's meta is written once, when the place is shared. This host has no call to change that meta afterwards.
 
 ## Kinds in a space
 

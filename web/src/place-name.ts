@@ -6,6 +6,7 @@ export const PLACE = {
   empty: 'A place needs a name.',
   long: 'A name is at most 60 characters.',
   controls: 'A name can not include control characters.',
+  theirs: 'Only who made this place can rename it.',
   looker: 'You can look at this place. You can not change its name.',
 } as const;
 

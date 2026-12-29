@@ -253,8 +253,9 @@ export function DnaMap() {
   const place = () => (tick(), open(source, ''));
   const ready = () => { const t = place(); return Boolean(t && (t[0] === 'PERSPECTIVE' || t[0] === 'NEIGHBOURHOOD') && !part(t, 'PENDING')); };
   const mayRename = () => ready() && offered(place()!).some((a) => a.name === 'rename');
+  const theirs = () => ready() && Boolean(part(place()!, 'THEIRS'));
   // A looker has nothing to send. A place that can still be written another way is not told it can not be renamed.
-  const looker = () => ready() && !mayRename() && offered(place()!).every((a) => a.kind === 'copy');
+  const looker = () => ready() && !theirs() && !mayRename() && offered(place()!).every((a) => a.kind === 'copy');
   /** The set that was just brought in: what one can do with it stands above the rest. */
   const [came, setCame] = createSignal<KindSet>();
   const [writes, setWrites] = createSignal(false);
@@ -356,6 +357,7 @@ export function DnaMap() {
           <header class="dna-lead">
             <h1><Show when={looks()} fallback={f().title}><button type="button" class="dna-name" title="Change how it looks" onClick={() => deedOf(source, 'look')}>{f().title}</button></Show></h1>
             <Show when={mayRename()}><Rename source={source} title={f().title} /></Show>
+            <Show when={theirs()}><p class="dna-quiet">{PLACE.theirs}</p></Show>
             <Show when={looker()}><p class="dna-quiet">{PLACE.looker}</p></Show>
             <div class="dna-ask" ref={setSeat} />
           </header>

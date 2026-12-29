@@ -280,7 +280,10 @@ export class Maybes {
         const lies = (on: Box[]): boolean => on.some((q) => meet(boxAt(...standAt(body, p!.seat!, size, free), size), q));
         // Where words are everywhere it lies on some, but on no other card and on nothing the browser has there.
         const firm = [...solids.filter((q) => q.heavy >= 20), ...taken].map((q) => q.box);
-        p.far = lies(words) ? clearAt(free, body, size, [...words, body], FAR) ?? leastAt(free, body, size, [...firm, body], words, FAR * 1.6) : undefined;
+        const clear = clearAt(free, body, size, [...words, body], FAR);
+        // A seat may be free and yet far out, where a spot much nearer to the place is free too: then it stands there.
+        const way = (at: [number, number]): number => Math.hypot(at[0] - x, at[1] - y);
+        p.far = lies(words) ? clear ?? leastAt(free, body, size, [...firm, body], words, FAR * 1.6) : clear && way(clear) + 80 < way(standAt(body, p.seat, size, free)) ? clear : undefined;
       }
       const [cx, cy] = p.far ?? standAt(body, p.seat, size, free);
       beside.push({ p, at: [cx, cy], size, to: [x, y], wide: w, high: h, box: g.w !== undefined });

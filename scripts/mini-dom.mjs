@@ -183,6 +183,13 @@ class El {
   get id() {
     return this.attrs.id ?? '';
   }
+  get className() {
+    return this.attrs.class ?? '';
+  }
+  set className(value) {
+    if (value) this.setAttribute('class', value);
+    else this.removeAttribute('class');
+  }
 }
 
 /** Install the DOM on the global object. Call once before mounting. */

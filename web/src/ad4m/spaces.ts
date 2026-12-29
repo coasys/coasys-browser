@@ -26,9 +26,9 @@ export class Ad4mSpaces {
 
   private constructor(private reader: Reader, readonly url: string, private token: string, private writer?: Writer) {}
 
-  /** `changed`: a perspective came, went or has another name. Without a `writer` the spaces are for reading. */
-  static async open(url: string, token: string, changed: () => void, writer?: Writer): Promise<Ad4mSpaces> {
-    const all = new Ad4mSpaces(await connect(url, token), url, token, writer);
+  /** `changed`: a perspective came, went or has another name. Without a `writer` the spaces are for reading. `reader`: a line that is there or on its way. */
+  static async open(url: string, token: string, changed: () => void, writer?: Writer, reader: Promise<Reader> = connect(url, token)): Promise<Ad4mSpaces> {
+    const all = new Ad4mSpaces(await reader, url, token, writer);
     all.reader.spaces((list) => {
       const now = new Set(list.map((h) => h.uuid));
       for (const [uuid, space] of all.spaces)

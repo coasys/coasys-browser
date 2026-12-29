@@ -5,10 +5,10 @@
 import { PHONE, type MeKnown } from './words';
 
 const el = (tag: string, cls = '', text = ''): HTMLElement => {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  if (text) node.textContent = text;
-  return node;
+  const made = document.createElement(tag);
+  if (cls) made.className = cls;
+  if (text) made.textContent = text;
+  return made;
 };
 
 export interface MePage {
@@ -61,15 +61,21 @@ export function mePage(): MePage {
     opened = false;
     const there = back;
     back = undefined;
+    const leave = (): void => {
+      const stuck = document.activeElement;
+      if (stuck instanceof HTMLElement && root.contains(stuck)) stuck.blur?.();
+    };
+    leave();
     if (typeof root.close === 'function') { if (root.open) root.close(); }
     else root.removeAttribute('open');
-    there?.focus();
+    if (there) there.focus();
+    leave();
   };
   const open = (): void => {
     if (opened) return;
     opened = true;
     const active = document.activeElement;
-    back = active instanceof HTMLElement && active !== root ? active : undefined;
+    back = active instanceof HTMLElement && !root.contains(active) ? active : undefined;
     try {
       if (typeof root.showModal === 'function') root.showModal();
       else root.setAttribute('open', '');

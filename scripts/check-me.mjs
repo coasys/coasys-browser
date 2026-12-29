@@ -47,7 +47,7 @@ try {
       titleId: h?.id ?? '',
       focus: active?.getAttribute?.('aria-label') ?? '',
       inDialog: Boolean(d && active && d.contains(active)),
-      text: d?.innerText ?? '',
+      text: d?.textContent ?? '',
       html: d?.innerHTML ?? '',
     };
   });
@@ -98,7 +98,11 @@ try {
   await page.evaluate(() => window.browser.me.open());
   ok('it opens again', await page.evaluate(() => window.browser.me.opened && document.querySelector('dialog.me-page').open));
   await page.locator('dialog.me-page button').click();
-  ok('Close closes it', await page.evaluate(() => window.browser.me.opened === false && document.querySelector('dialog.me-page').open === false));
+  const closed = await page.evaluate(() => {
+    const d = document.querySelector('dialog.me-page');
+    return { opened: window.browser.me.opened, open: d.open, inside: d.contains(document.activeElement) };
+  });
+  ok('Close closes it and the focus leaves it', closed.opened === false && closed.open === false && closed.inside === false, closed);
 
   const phone = await person(await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' }), { query: 'me=page', shut: true });
   await phone.page.evaluate((known) => window.browser.me.show(known), sample);

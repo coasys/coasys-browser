@@ -251,7 +251,7 @@ export class MapView {
         const m = self.level?.map;
         const box = (q: DOMRect, heavy: number): Solid => ({ box: [q.x, q.y, q.right, q.bottom], heavy });
         const host = self.host.getBoundingClientRect();
-        const over = [...self.covers, ...[...document.querySelectorAll('.call[data-size=small], .whohere, .map-steps button, .rim, .horizon b, .hints, .saying')].map((e) => e.getBoundingClientRect()).filter((q) => q.width)];
+        const over = [...self.covers, ...[...document.querySelectorAll('.map-strip, .call[data-size=small], .whohere, .map-steps button, .rim, .horizon b, .hints, .saying')].map((e) => e.getBoundingClientRect()).filter((q) => q.width)];
         return [
           ...over.map((q) => box(q, 8)),
           ...(self.doors.hidden ? [] : self.boxes).map((q) => box(q, 4)),
@@ -466,7 +466,7 @@ export class MapView {
     this.edges = undefined;
     this.drawn?.(); // SEAM(call)
     // SEAM(map-m3)
-    this.places.look({ key: m, n, moving: this.plane.moving, held: this.plane.current, frame: { w: this.w, h: this.h, top: this.head }, read: (i, s) => { const t = m.things[i]!; s.id = t.id; s.x = sx[i]!; s.y = sy[i]!; s.r = this.isBox(m, i) ? 0 : sr[i]!; s.cx = ex[i]!; s.cy = ey[i]!; s.reach = er[i]!; s.seen = al[i]!; } });
+    this.places.look({ key: m, n, moving: this.plane.moving, held: this.plane.current, frame: { w: this.w, h: this.h, top: this.head }, read: (i, s) => { const t = m.things[i]!; s.id = t.id; s.x = sx[i]!; s.y = sy[i]!; s.r = this.isBox(m, i) ? 0 : sr[i]!; s.cx = ex[i]!; s.cy = ey[i]!; s.reach = er[i]!; s.seen = al[i]!; }, words: () => this.words_on(m, n) });
     this.heed();
     this.took.push(performance.now() - t0);
     if (this.took.length > 600) this.took.shift();
@@ -1220,6 +1220,15 @@ export class MapView {
     e.append(kind, el('b', '', it.name), ...(label.body && m.below[i] ? [el('span', 'body', label.body)] : []), foot);
     e.setAttribute('aria-label', [label.word, it.name, label.state, m.below[i] ? `${m.below[i]} inside` : ''].filter(Boolean).join(', '));
     return e;
+  }
+
+  /** Where words and cards stand on the picture that was drawn last, for what may lie on none of them. */
+  private words_on(m: Drawing, n: number): [number, number, number, number][] {
+    const host = this.host.getBoundingClientRect();
+    const out = [...this.named];
+    for (const e of this.near.hidden ? [] : this.cards.values()) { const q = e.getBoundingClientRect(); out.push([q.x - host.x, q.y - host.y, q.right - host.x, q.bottom - host.y]); }
+    for (let i = 0; i < n; i++) if (this.isBox(m, i)) { const [w, h] = this.boxOf(m, i); out.push([this.sx[i]! - w / 2, this.sy[i]! - h / 2, this.sx[i]! + w / 2, this.sy[i]! + h / 2]); }
+    return out;
   }
 
   /** The strip of the chosen one, right under it. */

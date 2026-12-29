@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type Frame, type Spot, NEAR, SOURCE, keptRect, marks, offerAt, offerFor, onScreen, placeOf, placeRect, shortOf, signAt, tidy, wantsLive } from '../src/mapviews';
+import { type Frame, type Spot, NEAR, SOURCE, clearOf, keptRect, marks, offerAt, offerFor, onScreen, placeOf, placeRect, shortOf, signAt, tidy, wantsLive } from '../src/mapviews';
 
 const frame: Frame = { w: 1000, h: 800, top: 60 };
 const short = shortOf(frame);
@@ -106,4 +106,12 @@ test('an open view keeps its place, and is pushed only into the window', () => {
   const now = keptRect(was, low);
   const all = placeOf(low);
   assert.ok(now.x >= all.x && now.y >= all.y && now.x + now.w <= all.x + all.w && now.y + now.h <= all.y + all.h, JSON.stringify(now));
+});
+
+test('a sign stands on no word: it goes over what it would lie on, or is left out', () => {
+  const sign = { id: 'a', x: 100, y: 100 };
+  assert.deepEqual(clearOf([sign], [], 0), [sign]);
+  assert.deepEqual(clearOf([sign], [[60, 92, 200, 140]], 0), [{ id: 'a', x: 100, y: 85 }], 'over the card');
+  assert.deepEqual(clearOf([sign], [[60, 92, 200, 140], [60, 70, 200, 88]], 0), [], 'a name stands there');
+  assert.deepEqual(clearOf([sign], [[60, 92, 200, 140]], 82), [], 'the edge of the window is in the way');
 });

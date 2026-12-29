@@ -87,7 +87,8 @@ export function seatFor(body: Box, size: Size, solids: Solid[], free: Box, was?:
     const far = ring * 0.3 + side * 0.015 - (was?.side === side && was.ring === ring ? 0.2 : 0);
     let on = 0;
     if (!inside) on += (over(box, body) / area) * 6;
-    for (const s of near) on += (over(box, s.box) / area) * s.heavy;
+    // Words are spoilt by any of it lying on them, so a little is much: enough that where they stood does not count.
+    for (const s of near) { const o = over(box, s.box) / area; on += o * s.heavy + (o > 0 && s.heavy >= 3 ? 1 : 0); }
     if (far + on < least) [least, best] = [far + on, { side, ring, on }];
   }
   return best;

@@ -71,3 +71,14 @@ test('what is not in the window has its people at the edge in its direction, sid
   assert.ok(!over(boxAt(...((p) => [p.x, p.y] as const)(freeAt(FREE, up, s, [], [card])), s), card));
   assert.deepEqual(freeAt(FREE, up, s, [], [FREE]), freeAt(FREE, up, s, []));
 });
+
+test('where they stand they do not stay, when a name has come to lie under them', () => {
+  const body: Box = [600, 400, 700, 480];
+  const was = seatFor(body, W, [], FREE);
+  const stood = boxAt(...standAt(body, was, W, FREE), W);
+  // Only its end: a few hundred of their points.
+  const name: Box = [stood[0] - 70, stood[3] - 12, stood[0] + 14, stood[3] + 3];
+  assert.ok(over(stood, name));
+  const now = stand(body, W, [{ box: name, heavy: 4 }], was);
+  assert.ok(!over(now, name) && !over(now, body), JSON.stringify([now, name]));
+});

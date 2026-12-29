@@ -229,8 +229,8 @@ VIEW
         html:button
           PROP ( NAME type, VALUE "button" )
           PROP ( NAME data-me, VALUE true )
-          PROP ( NAME title, VALUE "Me, and how the browser looks" )
-          PROP ( NAME aria-label, VALUE "Me, and how the browser looks" )
+          PROP ( NAME title, VALUE <zoom/me/label> )
+          PROP ( NAME aria-label, VALUE <zoom/me/label> )
           PROP ( NAME style, OBJECT ( ENTRY ( NAME width, VALUE "34px" ), ENTRY ( NAME height, VALUE "34px" ), ENTRY ( NAME marginLeft, VALUE "4px" ), ENTRY ( NAME flexShrink, VALUE "0" ), ENTRY ( NAME padding, VALUE "0" ), ENTRY ( NAME borderRadius, VALUE "50%" ), ENTRY ( NAME border, VALUE "1.5px solid var(--we-role-text-muted)" ), ENTRY ( NAME background, VALUE "var(--we-role-surface-raised)" ), ENTRY ( NAME display, VALUE "grid" ), ENTRY ( NAME placeItems, VALUE "center" ), ENTRY ( NAME color, VALUE "var(--we-role-text)" ), ENTRY ( NAME font, VALUE "700 13px var(--we-type-body-family, var(--we-font-family))" ), ENTRY ( NAME cursor, VALUE "pointer" ) ) )
           ON ( EVENT click )
             DO ( CALL ( PROFILE zoom, NAME me ) )

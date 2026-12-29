@@ -112,6 +112,18 @@ VIEW
             PROP ( NAME data-of, VALUE true )
             we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <chat/about> )
             we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT <chat/place> )
+          # Chosen a thing, one talks at it: one press leads to the chat of the place, and back.
+          IF
+            TEST ( EXPR "chat.other" )
+            THEN
+              we:Row
+                we:button
+                  PROP ( NAME size, VALUE "sm" )
+                  PROP ( NAME variant, VALUE "bare" )
+                  PROP ( NAME data-other, VALUE true )
+                  ON ( EVENT click )
+                    DO ( CALL ( PROFILE chat, NAME other ) )
+                  TEXT <chat/other>
           IF
             TEST ( EXPR "count(chat.kinds) > 1" )
             THEN

@@ -153,7 +153,7 @@ await step('Nico copies the link, Josh joins with it', async () => {
   await wait(700);
   await look('card');
   await nico.page.locator('button', { hasText: 'Copy the link' }).first().click();
-  const link = (await mine(nico)).sharedUrl;
+  const link = `https://app.coasys.app/#${new URLSearchParams({ to: (await mine(nico)).sharedUrl })}`;
   const copied = await nico.app.evaluate(({ clipboard }) => clipboard.readText()).catch(() => '');
   ok('the link is copied', copied === link, [copied, link]);
   // The two share one screen here and so one clipboard: Josh gets it typed.

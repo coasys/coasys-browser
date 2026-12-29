@@ -224,7 +224,7 @@ const parts = {
     await mira.settle(300);
     await mira.page.locator('.flipside .acts .copy').click();
     const link = await mira.page.evaluate(() => navigator.clipboard.readText());
-    ok('a link to it can be copied', /#to=neighbourhood.*&dna=Topic$/.test(link) && link.startsWith(base), [link, kind]);
+    ok('a link to it can be copied', /#to=neighbourhood.*&dna=Topic$/.test(link) && link.startsWith('https://app.coasys.app/#'), [link, kind]);
     await yuki.page.evaluate((h) => (location.hash = h), new URL(link).hash);
     ok('and leads the other one to that kind, on the back', await yuki.until(([l, w]) => { const { flip, plane } = window.browser; return plane.current === l && flip.at?.word === w && !flip.turning; }, [at.yuki, 'Topic'], 30000), await up(yuki));
     for (const p of [mira, yuki]) { ok('nothing went wrong on the page', !p.errors.length, p.errors); await p.page.evaluate(() => window.browser.calls.leave()); }

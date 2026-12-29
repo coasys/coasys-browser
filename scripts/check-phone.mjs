@@ -65,13 +65,22 @@ const name = await page.evaluate(() => { const b = document.querySelector('.bar 
 ok('the bar says the whole name of the place', name?.text === NAME && !name.cut, name);
 ok('and nothing of the bar is outside of the window', await page.evaluate(() => [...document.querySelectorAll('.bar button, .bar we-button')].filter((e) => e.getClientRects().length).every((e) => e.getBoundingClientRect().right <= innerWidth + 0.5)));
 const invite = () => page.evaluate(() => {
-  const b = [...document.querySelectorAll('.rim button')].find((e) => e.textContent.trim() === 'Invite' && e.getClientRects().length);
+  const b = document.querySelector('.bar [data-invite]');
   if (!b) return 'no button';
   const r = b.getBoundingClientRect();
   return [0.1, 0.5, 0.9].flatMap((x) => [0.15, 0.5, 0.85].map((y) => document.elementFromPoint(r.x + r.width * x, r.y + r.height * y))).filter((e) => e !== b && !b.contains(e)).map((e) => e?.closest('[class]')?.className ?? String(e));
 });
 ok('the row at the bottom shows all it has, Undo too', await page.evaluate(() => [...document.querySelectorAll('.tools button')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })), await page.evaluate(() => [...document.querySelectorAll('.tools button')].map((b) => [b.title, Math.round(b.getBoundingClientRect().right)])));
 ok('the button to invite lies under nothing', (await invite()).length === 0, await invite());
+// The sign of how it is shared, then Invite, then the chat.
+const order = () => page.evaluate(() => ['[data-how]', '[data-invite]', '[data-talk]', '[data-about]'].map((s) => { const r = document.querySelector(`.bar ${s}`)?.getBoundingClientRect(); return r ? [s, Math.round(r.left), Math.round(r.right), Math.round(r.height), innerWidth] : [s]; }));
+const row = await order();
+ok('at the right: the sign, Invite, the chat, About, one after the other in one line', row.every((x, i) => x.length === 5 && x[2] <= x[4] + 0.5 && (!i || x[1] >= row[i - 1][2] - 0.5)), row);
+await page.locator('.bar [data-invite]').click();
+ok('the link hangs under the bar, within the window', await page.evaluate(() => { const b = document.querySelector('.bar-ask'); const r = b?.getBoundingClientRect(); return Boolean(r) && r.left >= 0 && r.right <= innerWidth && r.top >= document.querySelector('.bar').getBoundingClientRect().bottom; }));
+await both('p-invite');
+await page.locator('.bar [data-invite]').click();
+ok('a second press puts it away', (await page.locator('.bar-ask').count()) === 0);
 
 await page.evaluate(() => { const { world, plane, map } = window.browser; map.choose(world.map(plane.current).things.find((t) => t.name === 'The garden is ready').id); });
 await phone.settle(1800);

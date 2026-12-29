@@ -46,7 +46,7 @@ import { MapCall } from './mapcall';
 import { MemorySpace } from './memory';
 import { type Device, MySide, type Opens, SAYS } from './myside';
 import { MapView } from './mapview';
-import { askToJoin, followed, forgetWhere, keepWhere, linkFor, takeLink, wanted, whereWas } from './goto';
+import { appLink, askToJoin, followed, forgetWhere, keepWhere, takeLink, wanted, whereWas } from './goto';
 import { JOIN } from './node/description';
 import { takesPart } from './takes';
 import { CallNodes, nameOfCall } from './callnodes';
@@ -381,7 +381,7 @@ const flip: Flip = new Flip({
   },
   // My side comes up over the back too, and sinks before the back turns; and one begins to write from here.
   leaves: (key) => key === 'm' || key === '/' || (key === 'Escape' && Boolean(mySide?.lifted)),
-  link: (source, dna) => { const to = carrier?.addressOf(source); return to ? () => copied(linkFor(location.origin + location.pathname, { to, dna })) : undefined; },
+  link: (source, dna) => { const to = carrier?.addressOf(source); return to ? () => copied(appLink({ to, dna })) : undefined; },
   button: () => document.querySelector<HTMLElement>('.bar [data-dna]'),
   room: () => ({ left: (!phone() && west(plane.current) && !dropped ? column() : 0) + besideCall(), top: underCall() }),
 });
@@ -1371,7 +1371,7 @@ function copying(id: string): (() => void) | undefined {
   const { source, address } = split(id);
   const to = carrier?.addressOf(source);
   if (!to || !address) return undefined;
-  const url = linkFor(location.origin + location.pathname, { to, thing: address });
+  const url = appLink({ to, thing: address });
   return () => copied(url);
 }
 function copied(url: string): void { void navigator.clipboard.writeText(url).then(() => say('The link is copied. Whoever has it can join this place.'), () => say(url)); }
@@ -1426,6 +1426,16 @@ const walk = async (by: number): Promise<void> => {
   }
   tell();
 };
+/** What “Invite” in the bar gives away: the link of the place one is in, where it has one. */
+const inviting = () => (shown === world && world.at(plane.current) ? world.invite(split(plane.current).source) : undefined);
+/** The box with that link hangs under the bar, so it is there over the map, the list and the other side. A second press puts it away. */
+function invite(): void {
+  const [had, ask] = [document.querySelector('.bar-ask'), inviting()];
+  if (had || !ask) return void hands.askIn(undefined, el('div'), () => {});
+  const box = el('div', 'edit bar-ask');
+  document.body.append(box);
+  hands.askIn(ask, box, () => {});
+}
 // Over a space of its own with nothing in it: a press in the bar is no change of another one, for which its map would be worked out anew.
 const BAR = 'the-bar';
 addPort(BAR, new MemorySpace(['PERSPECTIVE', BAR, false, []], () => {}));
@@ -1440,6 +1450,7 @@ const bar = mountView(top, 'bar', BAR, '', '', {
   // From the back the name of the place leads to the place.
   'zoom.outline': () => void (flip.at ? flip.close() : drop(west(plane.current) !== 'outline')),
   'zoom.how': () => how.page.open(),
+  'zoom.invite': () => invite(),
   'zoom.person': (did: string) => void showPerson(did),
   'zoom.show': mode,
 });
@@ -1493,6 +1504,7 @@ function tell(): void {
     faces: shown === world ? (world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []) : []).slice(0, 4).map((f) => ({ name: plainly(f.name), did: f.did ?? '', initial: f.picture ? '' : ([...f.name][0] ?? '?').toUpperCase(), tint: tintOf(f.hue), picture: f.picture ?? '' })) : [],
     more: Math.max(0, (shown === world && world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []).length : 0) - 4),
     how: how.bar() ?? null,
+    invite: Boolean(inviting()),
     phone: phone(),
     place: shown === world && id !== world.node && Boolean(world.at(id)),
     back: at > 0,
@@ -1599,7 +1611,7 @@ const follow = async (): Promise<void> => {
     let source = await soon(() => carrier?.placeAt(link.to), 8000);
     if (!source) {
       if (!joins) return say('This link leads into a place you are not in, and this sign-in may only read. Sign in so that it may write as well: then it can join.');
-      if (!(await askToJoin(link.to))) return followed(sessionStorage);
+      if (!(await askToJoin(link))) return followed(sessionStorage);
       try {
         await joins.call(JOIN, { url: link.to });
       } catch (e) {
@@ -1616,6 +1628,8 @@ const follow = async (): Promise<void> => {
     await plane.go(world.wayTo(level));
     await rest();
     if (link.dna !== undefined) return void (await flip.open(source, { word: link.dna }));
+    // A link to the place itself ends here.
+    if (!link.thing) return;
     if (await choose(id, 30_000, () => plane.current === level)) return;
     // Not everything stands on the map of a place: then one goes to the thing itself.
     if (plane.current !== level) return;
@@ -1650,7 +1664,7 @@ if (wanted(sessionStorage)) setTimeout(() => {
   const box = document.querySelector('.ad4m');
   // Who is signed in only waits for the node, and is taken there then.
   if (carrier || !box || box.hasAttribute('data-busy') || doorway.way.now === 'going') return;
-  const line = el('p', 'waiting', 'A link to one thing was opened. Sign in, and you are taken there.');
+  const line = el('p', 'waiting', 'A link into a shared place was opened. Sign in, and you are taken there.');
   box.querySelector('dialog')?.prepend(line);
   box.querySelector<HTMLButtonElement>('.open')?.click();
 }, 3000);

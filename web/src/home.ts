@@ -5,6 +5,7 @@
  *
  * The land lies behind the plane and goes with its camera. On the way into a place it gives way to the ground of that place.
  */
+import { appLink } from './goto';
 import { dressForm, mayLook } from './dressing';
 import { APP, BEGIN } from './brand';
 import type { Ask } from './hands';
@@ -676,7 +677,8 @@ export class Home {
     Object.assign(this.card.style, { left: `${Math.round(l)}px`, top: `${Math.round(t)}px` });
   }
   private copy(p: Seen): void {
-    void navigator.clipboard.writeText(p.address).then(() => this.host.say('The link is copied. Whoever has it can join.'), () => this.host.say(p.address));
+    const url = appLink({ to: p.address });
+    void navigator.clipboard.writeText(url).then(() => this.host.say('The link is copied. Whoever opens it is led into this place, and can join it.'), () => this.host.say(url));
   }
 
   // ---- one more place ----

@@ -113,7 +113,7 @@ await yuki.say('Yes, in the garden');
 ok('and the answer', await reads(mira, 'Yes, in the garden'), await chat(mira));
 await mira.shot('0-talk');
 const back = mira.page.locator('.emptyplace:not([hidden]) .yes');
-ok('a place where only something was said is still asked what one wants to work with', await poll(async () => (await back.count()) === 1 && (await cards(yuki).count()) === 4, 10000), await Promise.all(both.map(([, w]) => w.page.evaluate(() => [document.querySelector('.emptyplace')?.outerHTML.slice(0, 200), document.querySelector('.tray')?.innerText]))));
+ok('a place where only something was said is still asked what one wants to work with', await poll(async () => (await back.count()) === 1 && (await cards(yuki).count()) === 4, 10000), await Promise.all(both.map(([, w]) => w.page.evaluate(() => [document.querySelector('.emptyplace')?.outerHTML.slice(0, 200), document.querySelector('.tools')?.innerText]))));
 await back.click({ timeout: 3000 }).catch(() => {});
 await mira.page.locator('.emptyplace .card[data-bundle=affairs]').click();
 await yes(mira);
@@ -173,7 +173,7 @@ await mira.shot('3-colours');
 const offered = (w, word) => w.until((x) => document.querySelector('.bar [data-call]')?.textContent.trim().startsWith(x), word, 20000);
 // Notes are kept and not said: with them here too the chat is what it was.
 const no = await mira.page.evaluate(([x, t]) => window.browser.change(x, '', 'bring', t, true), [at.get(mira).slice(0, -1), await mira.page.evaluate(() => window.browser.sets.find((x) => x.key === 'notes').bundle)]);
-await poll(async () => (await mira.page.locator('.tray .kinds button[data-kind=Note]').count()) === 1, 15000);
+await poll(async () => (await mira.page.locator('.tools [data-kind=Note]').count()) === 1, 15000);
 await talks(mira, true);
 ok('with Notes in the place too the chat has one kind of line, and what was said is in it', no === '' && (await reads(mira, 'Yes, in the garden')) && (await mira.says()).kinds.length === 1, [no, await mira.says(), await chat(mira)]);
 ok('one can call here', await offered(mira, 'Call'), await mira.call());

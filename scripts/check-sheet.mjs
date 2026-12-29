@@ -451,6 +451,8 @@ if (process.env.AD4M_WORLD) {
   ok('somebody with a few rights sees what those are for', (await tools(few).nav()).join() === `${AREAS},Apps that ask,What was used,This machine`, await tools(few).nav());
   await few.shot('01-start');
   await nothingPromised('somebody with a few rights', tools(few));
+  await tools(few).go('account');
+  ok('who may not change the picture is told so, and not only left without the button', /This sign-in may not change it/.test(await tools(few).text()) && (await tools(few).main.locator('.myface we-button').count()) === 0, await tools(few).text());
   await tools(few).go('ai');
   const told = (await tools(few).text());
   ok('without the right to the AI of the node, “AI & connections” says so, and not that one is not connected', /AI of (the|your) node/.test(told) && !/Connect to your node to set up AI/.test(told), told);

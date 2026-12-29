@@ -654,6 +654,8 @@ export class Sheet {
     if (did && did !== '—') av.setAttribute('hash', did);
     box.append(av);
     if (this.pictureField()) box.append(this.sbtn('Change picture', change, { icon: 'camera' }));
+    // Where it can not be, that is said: a button that is only missing is looked for.
+    else if (!this.host.offline?.() && this.panelOf('Profile')?.fields.some((f) => f.name === 'picture')) box.append(el('span', 'note', 'This sign-in may not change it.'));
     return box;
   }
 

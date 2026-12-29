@@ -22,6 +22,7 @@
 .land-words { pointer-events: none; }
 .land-words button { pointer-events: auto; }
 .land-words .side { position: absolute; font-size: calc(11px * var(--land)); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; color: var(--dim); }
+.land-words .veil { position: absolute; }
 .land-words .side.own { color: var(--we-role-accent-text); }
 .land-words .acts { position: absolute; display: flex; gap: 8px; }
 .pill { height: calc(36px * var(--land)); padding: 0 15px 0 12px; border-radius: 99px; border: 1.5px solid var(--dim); display: inline-flex; align-items: center; gap: 7px; font-weight: 600; font-size: calc(13.5px * var(--land)); white-space: nowrap; color: var(--we-role-text); background: color-mix(in srgb, var(--page) 74%, transparent); cursor: pointer; }
@@ -152,3 +153,9 @@
   /* I stand on the land, or in the row: one way to sign in is enough here. */
   [data-home] .ad4m > .open { display: none; }
 }
+/* What else is chosen beside the name of a new place. */
+.land-ask .also { margin: 2px 0; }
+.edit.land-ask .picks.also button { border: 1px solid var(--line); background: none; color: var(--we-role-text); }
+.edit.land-ask .picks.also button::before { content: '+ '; }
+.edit.land-ask .picks.also button[aria-pressed='true'] { border-color: var(--we-role-accent); }
+.edit.land-ask .picks.also button[aria-pressed='true']::before { content: '✓ '; }

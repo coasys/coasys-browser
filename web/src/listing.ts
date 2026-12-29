@@ -302,7 +302,7 @@ export class Listing implements Content {
     const cells = cols.map((c) => (tells(c) ? stand!.say : c.type === 'kind' ? world.kindName(source, tree) : said(tree, c, named)));
     const picked = this.chosen.has(id);
     const cursor = this.cursor?.key === s.key && this.cursor.address === line.address;
-    const p = place && this.id === world.root ? world.seen(line.address) : undefined;
+    const p = place && this.id === world.root ? world.shownAs(line.address) : undefined;
     const name = f?.name ?? titleOf(tree);
     const on = isOn(this.board.sift);
     const rel = s.description && treeRel(s.description);

@@ -64,7 +64,7 @@ await Promise.all(Object.entries(SIZES).flatMap(([size, view]) => ['dark', 'ligh
   const pale = w.filter((t) => !t.off && t.contrast < (t.size >= 24 ? 3 : 4.5));
   ok(`${size}, ${scheme}, ${n} places: each on its side, none over another or over a button, all to be read`, all.length === n + 1 && !hits.length && !wrong.length && !covered.length && !small.length && !pale.length, { hits, wrong, covered, small: small.slice(0, 3), pale: pale.slice(0, 3) });
   await p.shot('0');
-  if (!n) ok(`${size}, ${scheme}: with nothing here it says what each side is for`, /Begin here\./.test(await p.page.locator('.land-words').innerText()) && (await p.page.locator('.land-words .fill').innerText()) === 'Connect your node');
+  if (!n) ok(`${size}, ${scheme}: with nothing here it says what each side is for`, /Begin here\./.test(await p.page.locator('.land-words').innerText()) && (await p.page.locator('.land-words .fill').innerText()) === 'Connect your host');
   ok(`${size}, ${scheme}, ${n}: no errors`, !p.errors.length, p.errors);
   await p.page.context().close();
 } })));
@@ -119,7 +119,7 @@ ok('"No" puts it back exactly where it was', (await spots(page, '')) === others 
 const coasys = await id('Coasys');
 others = await spots(page, '');
 await drag(page, coasys, [1180, line + 180]);
-ok('a shared place can not become only mine, and it says why', /can not become only yours/.test(await dialog.innerText()) && /people have it on their nodes/.test(await dialog.innerText()), await dialog.innerText());
+ok('a shared place can not become only mine, and it says why', /can not become only yours/.test(await dialog.innerText()) && /people have it on their hosts/.test(await dialog.innerText()), await dialog.innerText());
 await p.shot('back');
 await page.locator('[data-back]').click();
 await page.waitForTimeout(700);
@@ -201,7 +201,7 @@ const host = await open(SIZES.d, 'light', 'home-host-');
 await put(host.page, 12, 'https://host.example');
 await host.settle(600);
 await host.page.evaluate(() => window.browser.home.light(window.browser.world.land.stays.find((s) => s.side === 'mine').id));
-ok('a node at a host: the device beside me and the card say where it is kept', /^host\.example/.test(await host.page.locator('.my-dev').innerText()) && /On your node, which is kept at host\.example\. Not shared with anybody\./.test(await host.page.locator('.land-card').innerText()), await host.page.locator('.land-card').innerText());
+ok('a node at a host: the device beside me and the card say where it is kept', /^host\.example/.test(await host.page.locator('.my-dev').innerText()) && /On your host, which is kept at host\.example\. Not shared with anybody\./.test(await host.page.locator('.land-card').innerText()), await host.page.locator('.land-card').innerText());
 await host.shot('lit');
 
 // ---- how smooth ----

@@ -77,7 +77,7 @@ export interface Setting {
   store?: Pick<Storage, 'getItem' | 'setItem'>;
 }
 /** Something a new space can begin with. `make` ends when it is there. */
-export interface Beginning { key: string; label: string; whatFor: string; hue: number; icon: string; /** Others can be invited from the start. */ share?: boolean; name: string; make(name: string): Promise<void> }
+export interface Beginning { key: string; label: string; whatFor: string; hue: number; icon: string; /** Others can be invited from the start. */ share?: boolean; name: string; make(name: string): Promise<void>; /** What else is chosen as one asks, and the making with it. */ open?(): { extra: HTMLElement; make(name: string): Promise<void> } }
 /** So many things at once, when nothing is said. */
 export const PAGE = 18;
 /** A thing on the map, by its number: what it is called, of which kind, and where it is in its flow. */
@@ -527,15 +527,16 @@ export class Levels {
   private beginning(b: Beginning, spot?: LandSpot): Ask {
     const at = `${this.root}/!make new ${b.key}`;
     const params: Param[] = [{ name: 'name', label: 'Name', type: 'string', required: true, many: false, secret: false, hint: b.whatFor, of: '', anchor: '', options: [] }];
+    const more = b.open?.();
     return {
-      id: at, title: b.label, params, now: { name: b.name }, makes: true, picks: () => undefined,
+      id: at, title: b.label, params, now: { name: b.name }, makes: true, picks: () => undefined, ...(more ? { extra: more.extra } : {}),
       send: (values) => {
         this.wanted = { side: b.share ? 'out' : 'mine', spot, until: Date.now() + 180_000 };
         if (b.share) this.waitFor(at);
         const sent: { refused?: string } = {};
         this.sent.set(at, sent);
         if (b.share) this.toShare(at, values.name);
-        void b.make(String(values.name)).then(() => this.sent.delete(at), (e: { message?: string }) => { sent.refused = e.message ?? String(e); }).then(this.changed);
+        void (more?.make ?? b.make)(String(values.name)).then(() => this.sent.delete(at), (e: { message?: string }) => { sent.refused = e.message ?? String(e); }).then(this.changed);
         return undefined;
       },
     };
@@ -937,7 +938,7 @@ export class Levels {
   private homeRows(): Section[] {
     const columns: Column[] = [{ key: 'about', label: 'what it is for', type: 'string' }, { key: 'people', label: 'people', type: 'number' }, { key: 'how', label: 'how it is', type: 'string' }];
     const rows = (side: LandSide) => (): Tree[] => (this.links(this.root), this.land?.stays ?? []).filter((s) => s.side === side).map((s) => {
-      const p = this.seen(s.id);
+      const p = this.shownAs(s.id);
       const how = p.call.length ? `Call · ${p.call.length}` : { sharing: 'Sharing it…', joining: 'Joining', coming: 'Syncing', broken: 'Not connected' }[p.state] ?? (p.order ? 'In order' : '');
       return node('RECORD', s.id, node('OF', 'place'), node('NAME', p.name), ...(p.whatFor ? [node('about', p.whatFor)] : []), ...(p.people ? [node('people', p.people)] : []), ...(how ? [node('how', how)] : []));
     });
@@ -2044,6 +2045,18 @@ export class Levels {
       whatFor: id === EXAMPLES ? 'Places to look at. Nothing here is real.' : ((t && textOf(t, 'WHAT_FOR')) ?? ''), people: members.length, faces: members.map(name), call: call ?? [], picture: t && textOf(t, 'PICTURE'), state: this.stateOf(id),
       order: Boolean(t && textOf(t, 'SYNC') === 'in-order'), address: t?.[0] === 'NEIGHBOURHOOD' ? (textOf(t, 'ADDRESS') ?? '') : '', note: this.sent.get(`${id}/!share`)?.refused ?? '',
     };
+  }
+  /** Others see my screen: then my private places have no name and no picture of their own, until I ask for them. */
+  veils = (): boolean => false;
+  reveil(): void {
+    this.version++;
+    this.cache.clear();
+    this.told();
+  }
+  /** The same as it may be drawn at home now. */
+  shownAs(id: string): Seen {
+    const p = this.seen(id);
+    return p.kind === 'private' && this.veils() ? { ...p, name: 'Private place', whatFor: '', picture: undefined, hue: 155 } : p;
   }
   /** What the node offers for a place it carries, by the kind of the action: sharing it, or letting it go. */
   carried(id: string, kind: string, done?: () => void): Ask | undefined {

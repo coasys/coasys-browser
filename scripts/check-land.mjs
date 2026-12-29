@@ -364,6 +364,24 @@ parts.shared = async () => {
     await still(page);
     await lift(page);
     ok(`sharing, ${size}: the next time they are a number again`, await page.locator('.my-hid').isVisible());
+    // The same at home, as land and as a list: what is mine has no name there either, until one asks for it.
+    const h = await open(size, 12);
+    const all = () => h.page.evaluate(() => [...document.querySelectorAll('.frame.onland, .land-card, .listing')].map((e) => e.innerText + [...e.querySelectorAll('[aria-label], [title]')].filter((x) => x.getClientRects().length).map((x) => `${x.ariaLabel} ${x.title}`).join()).join(' '));
+    ok(`at home, ${size}: my places have their names`, /Notebook/.test(await all()));
+    await h.page.evaluate(() => { Object.defineProperty(window.browser.calls, 'shares', { get: () => window.sharing, configurable: true }); window.sharing = true; window.browser.world.onChange(); });
+    await h.page.waitForTimeout(400);
+    ok(`sharing at home, ${size}: they have none, and those of the shared ones stay`, !/Notebook|Drafts|Reading list/.test(await all()) && /Private place/.test(await all()), await all());
+    await h.shot('shared-home');
+    await h.page.evaluate(() => window.browser.mode('list'));
+    await h.page.waitForTimeout(500);
+    ok(`sharing at home, ${size}: nor in the list`, !/Notebook|Drafts|Reading list/.test(await all()) && /Private place/.test(await all()), await all());
+    await h.page.evaluate(() => window.browser.mode('data'));
+    await h.page.waitForTimeout(500);
+    await h.page.locator('.land-words .veil').click();
+    await h.page.waitForTimeout(400);
+    ok(`sharing at home, ${size}: “Show names” brings them back`, /Notebook/.test(await all()) && !(await h.page.locator('.land-words .veil').count()));
+    ok(`sharing at home, ${size}: no errors`, !h.errors.length, h.errors);
+    await h.page.context().close();
     await page.context().close();
   }));
 };

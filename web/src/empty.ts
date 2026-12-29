@@ -114,13 +114,17 @@ export class EmptyPlace {
       const head = el('b', '', set.name);
       head.prepend(icon(set.icon));
       const chips = el('span', 'kinds');
-      for (const k of ofBundle(set.bundle!, 'SHAPE')) {
+      const kinds = ofBundle(set.bundle!, 'SHAPE');
+      // A card shows what a set is about, and how many more are in it: five words stand under each other.
+      const shown = kinds.length > 3 ? kinds.slice(0, 2) : kinds;
+      for (const k of shown) {
         const chip = el('i', '', textOf(k, 'LABEL') ?? textOf(k, 'NAME') ?? '');
         chip.prepend(icon(textOf(k, 'ICON')));
         const hue = part(k, 'COLOUR')?.[1];
         if (typeof hue === 'number') chip.dataset.tint = tintOf(hue);
         chips.append(chip);
       }
+      if (kinds.length > shown.length) chips.append(el('i', '', `+${kinds.length - shown.length} more`));
       card.append(head, chips, el('small', '', textOf(set.bundle!, 'WHAT_FOR') ?? ''));
       cards.append(card);
     }

@@ -32,6 +32,8 @@ export interface MyHost {
   east(): number;
   /** Others see my screen: then no name of mine is said without a press. */
   shares(): boolean;
+  /** The names of my places are hidden now, or shown again: they stand at home too. */
+  veiled(): void;
   /** Into one of my places. */
   enter(id: string): void;
   /** To the line one writes in here. */
@@ -149,11 +151,22 @@ export class MySide {
     if (e.key === 'm' && this.where() !== 'none' && this.world.modeOf(this.plane.current) !== 'list') stop(), this.up || this.where() === 'corner' ? this.press() : this.host.open(this.host.me() ? 'me' : 'app');
   }
 
+  /** Whether the names of what is mine are hidden: others see my screen, and I have not asked for them. */
+  get hides(): boolean {
+    return this.host.shares() && !this.shown;
+  }
+  unveil(): void {
+    this.shown = true;
+    this.look();
+  }
+  private veil = false;
+
   /** Who I am, or how my device is doing, may be another now. */
   look(): void {
     const [me, known, shares] = [this.host.me(), this.host.device(), this.host.shares()];
     if (!shares) this.shown = false;
-    const hides = shares && !this.shown;
+    const { hides } = this;
+    if (hides !== this.veil) this.veil = hides, setTimeout(() => this.host.veiled());
     // Others see it: then neither its name nor whose it is.
     const device = known && hides ? { ...known, name: HID } : known;
     const now = JSON.stringify([me, device, shares, this.up]);
@@ -318,7 +331,7 @@ export class MySide {
     const small = this.host.phone();
     const full = this.up === 'full';
     const all = this.mine();
-    const hides = this.host.shares() && !this.shown;
+    const { hides } = this;
     // As many as stand in one row, clear of the way down at the right.
     const cols = small ? 4 : Math.max(3, Math.floor(Math.min(innerWidth - 340, 1080) / 150));
     const more = !full && all.length > cols;
@@ -351,7 +364,7 @@ export class MySide {
     let what: HTMLElement;
     if (hides && all.length) {
       what = el('div', 'my-hid');
-      what.append(icon('monitor-arrow-up'), el('p', '', `${all.length} place${all.length === 1 ? '' : 's'}. You share your screen, so ${all.length === 1 ? 'its name stays' : 'their names stay'} hidden.`), this.button('pill', 'Show them', '', () => { this.shown = true; this.look(); this.inside.querySelector<HTMLElement>('.my-place')?.focus({ preventScroll: true }); }));
+      what.append(icon('monitor-arrow-up'), el('p', '', `${all.length} place${all.length === 1 ? '' : 's'}. You share your screen, so ${all.length === 1 ? 'its name stays' : 'their names stay'} hidden.`), this.button('pill', 'Show them', '', () => { this.unveil(); this.inside.querySelector<HTMLElement>('.my-place')?.focus({ preventScroll: true }); }));
     } else if (!all.length) what = el('p', 'my-none', 'You have no private place yet. What you make here nobody else sees.');
     else {
       what = el('div', 'my-places');
@@ -471,7 +484,7 @@ export class MySide {
     // On a phone there is no room beside me: how my device is doing stands under my name.
     const small = this.words.querySelector('span');
     const device = this.host.device();
-    const line = this.host.phone() && device ? `${this.host.shares() && !this.shown ? HID : device.name} · ${SAYS[device.state].toLowerCase()}` : '';
+    const line = this.host.phone() && device ? `${this.hides ? HID : device.name} · ${SAYS[device.state].toLowerCase()}` : '';
     if ((small?.textContent ?? '') !== line) { small?.remove(); if (line) this.words.append(el('span', '', line)); }
   }
   private glide(): void {

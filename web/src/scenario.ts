@@ -20,7 +20,7 @@ export const HELD = ['notes', 'hall', 'shelf'];
  * What a new space can begin with: the shapes and flows of these, without a record of theirs. `share`: it is for several
  * from the start, and the first of these is offered first. `kinds`: what is in one that is not a tree of ours.
  */
-export const BEGINNINGS: { from: string; label: string; icon: string; share?: boolean; kinds?: string[] }[] = [{ from: 'coasys', label: 'Coasys', icon: 'circles-three', share: true, kinds: ['topics', 'collections', 'texts', 'tasks', 'events', 'links between them'] }, { from: 'notes', label: 'Notes', icon: 'note' }, { from: 'hall', label: 'Working group', icon: 'users-three', share: true }, { from: 'shelf', label: 'Library', icon: 'book-open' }];
+export const BEGINNINGS: { from: string; label: string; icon: string; share?: boolean; kinds?: string[] }[] = [{ from: 'coasys', label: 'Coasys', icon: 'circles-three', share: true, kinds: ['topics', 'action items', 'agenda items', 'questions', 'statements', 'chat', 'calls'] }, { from: 'notes', label: 'Notes', icon: 'note' }, { from: 'hall', label: 'Working group', icon: 'users-three', share: true }, { from: 'shelf', label: 'Library', icon: 'book-open' }];
 /** A node to look at while none is connected. */
 export const EXAMPLE = 'node';
 export const SOURCES = ['coasys', 'tool-library', 'field-guide', 'circle', ...HELD];

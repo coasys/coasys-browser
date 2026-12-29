@@ -4,7 +4,7 @@ BUNDLE notes
   ICON note
   COLOUR 90
   ORDER 2.5
-  AT_HAND 3
+  AT_HAND 4
   # Its first kind is in the bar of every place before the set is there, and the set comes with the first of them.
   AT_ONCE 1
   SHAPE

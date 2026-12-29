@@ -1,0 +1,79 @@
+# The social DNA of the Coasys app, as We brings it (coasys/we, packages/templates/cartridges/src/coasys): what a call is read
+# into and how a topic and an action item move. What is written into a place is not made from this tree: it is what We's own
+# code makes (`READY`, web/src/ad4m/discussion.json), with the same classes, fields, hints and flows, so that both apps read one
+# place. This says what is in it, for the cards and for the box that asks for a new thing.
+BUNDLE coasys
+  NAME "Coasys"
+  WHAT_FOR "Conversations and the work that comes out of them, with chat and calls, as in the Coasys app"
+  ICON circles-three
+  COLOUR 265
+  ORDER 0.5
+  AT_HAND 1
+  READY coasys
+  SHAPE
+    NAME DiscussionTopic
+    ADDRESS "conv://DiscussionTopic"
+    LABEL "topic"
+    WHAT_FOR "One thread a conversation goes back and forth on"
+    ICON chats-circle
+    COLOUR 265
+    PROPERTY ( NAME title, TYPE string, REQUIRED, ASKS "What is it about?" )
+  SHAPE
+    NAME ActionItem
+    ADDRESS "delivery://ActionItem"
+    LABEL "action item"
+    WHAT_FOR "Work a named person will do after the call"
+    ICON list-checks
+    COLOUR 150
+    # Which field says who takes it.
+    WHO owner
+    PROPERTY ( NAME title, TYPE string, REQUIRED, ASKS "What will be done?" )
+    PROPERTY ( NAME owner, LABEL "Who does it", TYPE string )
+    PROPERTY ( NAME dueDate, LABEL "Due", TYPE time )
+  SHAPE
+    NAME AgendaItem
+    ADDRESS "conv://AgendaItem"
+    LABEL "agenda item"
+    WHAT_FOR "One part of a call, as its agenda gave it or as it came up"
+    ICON list-numbers
+    COLOUR 320
+    PROPERTY ( NAME title, TYPE string, REQUIRED, ASKS "What is on the agenda?" )
+  SHAPE
+    NAME Position
+    ADDRESS "conv://Position"
+    LABEL "statement"
+    WHAT_FOR "A view one person states on a topic"
+    ICON hand
+    COLOUR 205
+    PROPERTY ( NAME statement, TYPE string, REQUIRED, ASKS "What is the view?" )
+  SHAPE
+    NAME Question
+    ADDRESS "conv://Question"
+    LABEL "question"
+    WHAT_FOR "A question the group leaves open"
+    ICON question
+    COLOUR 45
+    PROPERTY ( NAME text, TYPE string, REQUIRED, ASKS "What is open?" )
+  FLOW
+    NAME ConversationTopic
+    FOR DiscussionTopic
+    WHAT_FOR "How far the group has got on one topic"
+    STATE ( NAME raised )
+    STATE ( NAME discussing )
+    STATE ( NAME resonant )
+    STATE ( NAME parked )
+    TRANSITION ( NAME Engage, FROM raised, TO discussing )
+    TRANSITION ( NAME Agree, FROM raised, TO resonant )
+    TRANSITION ( NAME Agree, FROM discussing, TO resonant )
+    TRANSITION ( NAME Park, FROM raised, TO parked )
+    TRANSITION ( NAME Park, FROM discussing, TO parked )
+    TRANSITION ( NAME Resume, FROM parked, TO discussing )
+  FLOW
+    NAME Delivery
+    FOR ActionItem
+    WHAT_FOR "From the conversation to done"
+    STATE ( NAME identified )
+    STATE ( NAME committed )
+    STATE ( NAME done )
+    TRANSITION ( NAME Commit, FROM identified, TO committed )
+    TRANSITION ( NAME Finish, FROM committed, TO done )

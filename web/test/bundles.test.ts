@@ -235,3 +235,11 @@ test('a set says in words for people what a field is, where its name is none', (
   const state = words.get('we://bundle/project-management/StateOfAffair')!;
   assert.deepEqual([state.status, state.assignee, state.requires], ['How far it is', 'Who carries it', 'What has to be true first']);
 });
+
+test('a note that comes at once brings the word that it is not suggested by itself', () => {
+  const notes = bundles.get('notes')!;
+  assert.ok(part(notes, 'AT_ONCE'));
+  const { links } = bundleDna(ofBundle(notes, 'SHAPE'), [], () => undefined);
+  const said = (links as { target: string }[]).map((l) => decodeURIComponent(l.target)).join();
+  assert.match(said, /"first":0\b/);
+});

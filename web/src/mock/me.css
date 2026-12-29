@@ -147,3 +147,17 @@
 [data-mock-layout='a'][data-mock-size='small'] .me-node[data-words='none'] { z-index: 3; }
 [data-mock-layout='a'][data-mock-size='small'] .me-node[data-words='none'] > .ring { box-shadow: 0 0 0 3px var(--page); }
 @media (max-width: 699px) { .landed > .me-threads path[data-on='false'] { display: none; } }
+
+[data-mock-open]:not([data-mock-open='']) .bar [data-modes] { opacity: 0; pointer-events: none; }
+.me-news.saybar { max-width: min(1000px, calc(100vw - 20px)); font-weight: 500; }
+.under-it .where em { white-space: nowrap; }
+.me-node[data-chosen] > .ring { outline: 2px solid var(--we-role-text); outline-offset: 4px; }
+.me-window .pic.key { display: grid; place-items: center; font-size: 42px; background: var(--we-role-surface-sunken); }
+@media (max-width: 699px) {
+  /* No room for one more line of words: the sign alone, at the ring. */
+  .under-it .where { position: absolute; left: calc(50% - var(--d) / 2 - 3px); top: -26px; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--we-role-border-strong); }
+  .under-it .where em { display: none; }
+  .under-it .where we-icon { font-size: 14px; }
+  [data-mock-layout='b'] .me-news.saybar { top: auto; bottom: 74px; width: calc(100vw - 24px); border: 0; background: none; box-shadow: none; padding: 0; font-size: 12.5px; }
+}
+[data-mock-open]:not([data-mock-open='']) .bar [data-here] we-icon { display: none; }

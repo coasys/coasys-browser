@@ -95,37 +95,47 @@ export function mockMe({ stage, plane, world, home, look, say, tell, nav, phone 
   document.body.append(quay, news, card, level, win);
   const other = (): void => say('Here one writes the address of another host. It is as it is today.');
   me.onclick = () => (s.id === 'yes' ? set({ open: 'me', card: '' }) : begin());
+  /** An ID is created on a phone, and nowhere else: the window says so. */
+  let making = false;
   const begin = (): void => set({ id: 'window' });
 
   const small = (): boolean => s.link !== 'none' || back;
-  const quayHigh = (): number => (s.layout === 'a' ? 0 : small() ? (phone() ? 78 : 84) : s.id === 'yes' ? (phone() ? 452 : 300) : phone() ? 372 : 336);
+  /** On a phone what is wrong is said in the harbour itself: at the top it would lie on the places. */
+  const told = (): number => (s.layout === 'b' && phone() && s.trouble ? 92 : 0);
+  const quayHigh = (): number => (s.layout === 'a' ? 0 : small() ? (phone() ? 78 + told() : 84) : s.id === 'yes' ? (phone() ? 452 : 300) : phone() ? 372 : 316);
 
   /** Where I and my devices stand, in px of the land (a) or of the harbour (b). */
-  function spots(shore: Shore): { me: Spot; host?: Spot; laptop?: Spot; phone?: Spot; other?: Spot; note?: { x: number; y: number; w: number } } {
+  function spots(shore: Shore, low = small()): { me: Spot; host?: Spot; laptop?: Spot; phone?: Spot; other?: Spot; note?: { x: number; y: number; w: number } } {
     const { w } = shore;
     const mid = w / 2;
     if (s.layout === 'a') {
       const L = (x: number): number => lineAt(shore, x);
-      if (s.id !== 'yes') return { me: { x: mid, y: L(mid), d: phone() ? 116 : 148, words: 'none' }, note: { x: mid, y: L(mid) + (phone() ? 74 : 90), w: phone() ? 350 : 520 } };
-      if (small()) return phone()
+      if (!low && s.id !== 'yes') return { me: { x: mid, y: L(mid), d: phone() ? 116 : 148, words: 'none' }, note: { x: mid, y: L(mid) + (phone() ? 74 : 90), w: phone() ? 350 : 520 } };
+      if (low) return phone()
         ? { me: { x: mid, y: L(mid), d: 60, words: 'under', w: 200 }, host: { x: mid + 27, y: L(mid) + 20, d: 30, words: 'none' } }
         : { me: { x: mid, y: L(mid), d: 76, words: 'under', w: 150 }, host: { x: mid + 176, y: L(mid + 176), d: 44, words: 'under', w: 150 }, laptop: { x: mid - 176, y: L(mid - 176), d: 44, words: 'under', w: 150 } };
       if (phone()) return { me: { x: mid, y: L(mid), d: 92, words: 'under', w: 170 }, host: { x: 102, y: L(mid) - 206, d: 64, words: 'under', w: 176 }, other: { x: w - 82, y: L(mid) - 186, d: 46, words: 'under', w: 130 }, laptop: { x: 92, y: L(mid) + 156, d: 60, words: 'under', w: 166 }, phone: { x: w - 92, y: L(mid) + 156, d: 60, words: 'under', w: 166 }, note: { x: 152, y: 18, w: 284 } };
       return { me: { x: mid, y: L(mid), d: 132, words: 'under', w: 220 }, host: { x: mid + 250, y: L(mid) - 176, d: 84, words: 'right', w: 230 }, other: { x: mid - 250, y: L(mid) - 176, d: 52, words: 'under', w: 170 }, laptop: { x: mid - 330, y: L(mid) + 86, d: 84, words: 'under', w: 230 }, phone: { x: mid + 330, y: L(mid) + 86, d: 84, words: 'under', w: 250 }, note: { x: mid, y: 96, w: 560 } };
     }
     const H = quayHigh();
-    if (s.id !== 'yes') return { me: { x: mid, y: 0, d: phone() ? 104 : 128, words: 'none' }, note: { x: mid, y: phone() ? 66 : 78, w: phone() ? 350 : 520 } };
-    if (small()) return phone()
-      ? { me: { x: 40, y: 39, d: 50, words: 'none' }, host: { x: 116, y: 39, d: 38, words: 'right', w: 150 }, laptop: { x: w - 36, y: 39, d: 34, words: 'none' } }
+    if (!low && s.id !== 'yes') return { me: { x: mid, y: 0, d: phone() ? 104 : 128, words: 'none' }, note: { x: mid, y: phone() ? 66 : 78, w: phone() ? 350 : 520 } };
+    if (low) return phone()
+      ? { me: { x: 40, y: 39 + told(), d: 50, words: 'none' }, host: { x: 116, y: 39 + told(), d: 38, words: 'right', w: 150 }, laptop: { x: w - 36, y: 39 + told(), d: 34, words: 'none' } }
       : { me: { x: mid - 300, y: 43, d: 58, words: 'right', w: 96 }, host: { x: mid - 20, y: 43, d: 44, words: 'right', w: 160 }, laptop: { x: mid + 236, y: 43, d: 44, words: 'right', w: 160 } };
     if (phone()) return { me: { x: 60, y: 62, d: 76, words: 'right', w: 230 }, host: { x: 60, y: 152, d: 54, words: 'right', w: 270 }, laptop: { x: 60, y: 248, d: 54, words: 'right', w: 270 }, phone: { x: 60, y: 330, d: 54, words: 'right', w: 270 }, other: { x: 60, y: 404, d: 38, words: 'right', w: 270 }, note: { x: mid, y: -(shore.view + 62 - H) + 146, w: 340 } };
     return { me: { x: mid - 440, y: 108, d: 116, words: 'under', w: 220 }, host: { x: mid - 170, y: 96, d: 80, words: 'under', w: 220 }, laptop: { x: mid + 70, y: 96, d: 80, words: 'under', w: 220 }, phone: { x: mid + 310, y: 96, d: 80, words: 'under', w: 230 }, other: { x: mid + 505, y: 96, d: 48, words: 'under', w: 130 }, note: { x: mid, y: -(shore.view + 68 - H) + 190, w: 560 } };
   }
   reserved.rects = (shore) => {
-    if (s.layout !== 'a' || !small()) return [];
-    const sp = spots(shore);
+    // Also while I am large: or a place would stand elsewhere once I am small.
+    if (s.layout !== 'a') return [];
+    const sp = spots(shore, true);
     return [sp.me, sp.host, sp.laptop].filter((x): x is Spot => Boolean(x)).map((x) => { const half = Math.max(x.d, x.w ?? 0) / 2 + 2; return { left: x.x - half, right: x.x + half, top: x.y - x.d / 2 - 6, bottom: x.y + x.d / 2 + (x.words === 'none' ? 6 : 42) }; });
   };
+
+  world.harbour = s.layout === 'b' ? (phone() ? 78 : 84) - 16 : 0;
+  // Those that are always there get their spots first, so that a place stands at the same spot in every scene.
+  world.connect(all.map((p) => p.id), ['mock-host'], '');
+  world.links(world.root);
 
   function put(e: HTMLElement, at: Spot | undefined): void {
     e.hidden = !at;
@@ -152,8 +162,8 @@ export function mockMe({ stage, plane, world, home, look, say, tell, nav, phone 
       return { name: NAMES[which], line: s.two ? `Connected · ${n(count, 'place')}` : 'Connected', tone: 'lit' };
     }
     if (which === 'host') return { name: NAMES.host, line: big ? 'A host: somebody else’s computer, where you have an account.' : 'Not connected', act: big ? pill('Connect', () => go('host'), 'fill') : undefined };
-    if (s.two) return { name: 'Laptop', line: big ? 'Yours, and awake.' : `Awake · ${n([...PLACES, ...LAPTOP].filter((p) => p.at.includes('laptop')).length, 'place')}`, act: big ? pill('Connect', () => go('laptop')) : undefined };
-    return { name: 'Laptop', line: big ? 'Yours. Asleep since yesterday evening. Wake it up to connect.' : 'Asleep' };
+    if (s.two) return { name: 'Laptop', line: big ? 'Yours, and it answers.' : `Awake · ${n([...PLACES, ...LAPTOP].filter((p) => p.at.includes('laptop')).length, 'place')}`, act: big ? pill('Connect', () => go('laptop')) : undefined };
+    return { name: 'Laptop', line: big ? 'Yours. It does not answer: it is asleep or off. Wake it up to connect.' : 'Asleep or off' };
   }
   function write(): void {
     const ring = me.querySelector<HTMLElement>('.ring')!;
@@ -173,6 +183,7 @@ export function mockMe({ stage, plane, world, home, look, say, tell, nav, phone 
       const it = saying(k);
       e.dataset.tone = it.tone ?? '';
       e.dataset.can = k === 'other' ? 'other' : k === 'phone' ? 'never' : k === 'laptop' && !s.two ? 'asleep' : 'yes';
+      e.toggleAttribute('data-chosen', s.card === k);
       e.toggleAttribute('data-linked', k === s.node && s.link !== 'none');
       e.querySelector('.ring')!.setAttribute('aria-label', `${it.name}. ${it.line}`);
       e.querySelector('.words')!.replaceChildren(el('b', '', it.name), ...(it.line ? [el('span', '', it.line)] : []), ...(it.act ? [it.act] : []));
@@ -180,7 +191,7 @@ export function mockMe({ stage, plane, world, home, look, say, tell, nav, phone 
     // One thing is said at a time, and only while there is something to do.
     const p = (t: string): HTMLElement => el('p', '', t);
     const acts = (...b: HTMLElement[]): HTMLElement => { const r = el('div', 'row'); r.append(...b); return r; };
-    words.replaceChildren(...(s.id !== 'yes' ? [el('h2', '', 'Begin with yourself.'), p('A Coasys ID is your name and your keys, the same in every place and on every device.'), acts(pill('Create your Coasys ID', begin, 'fill'), pill('I have one', begin)), el('small', '', 'Only looking? The examples are open to everybody.')]
+    words.replaceChildren(...(s.id !== 'yes' ? [el('h2', '', 'Begin with yourself.'), p('A Coasys ID is your name and your keys, the same in every place and on every device.'), acts(pill('Create your Coasys ID', () => { making = true; begin(); }, 'fill'), pill('I have one', begin)), el('small', '', 'Only looking? The examples are open to everybody.')]
       : !small() ? [el('h2', '', 'Where are your places?'), p('They are kept by a node: a program on a computer of yours, or at a host. Connect to one, and they stand here.')] : []));
     const tell = { away: ['dev.ad4m.dev does not answer. Your places stand here as you left them. This page tries again by itself.', 'Try now'], ended: ['Your session at dev.ad4m.dev has ended. You are still signed in with your Coasys ID.', 'Go on there'], slow: ['dev.ad4m.dev is slow. What has come can be opened.', 'Wait less: Laptop'] } as const;
     news.hidden = !s.trouble || Boolean(s.open);
@@ -269,7 +280,8 @@ export function mockMe({ stage, plane, world, home, look, say, tell, nav, phone 
       const text = !s.two || !under ? '' : p.at.length === 2 ? 'Also on Laptop' : p.at[0] !== s.node ? `On ${NAMES[p.at[0]]}` : '';
       const had = under?.querySelector<HTMLElement>('.where');
       if (!text) had?.remove();
-      else if (had?.textContent !== text || under!.lastElementChild !== had) { had?.remove(); const e = el('span', 'where'); e.append(icon(ICONS.laptop), text); under!.append(e); }
+      else if (had?.textContent !== text || under!.lastElementChild !== had) { had?.remove(); const e = el('span', 'where'); e.title = text;
+        e.append(icon(ICONS.laptop), el('em', '', text)); under!.append(e); }
     }
   }
   new MutationObserver(() => mark()).observe(stage, { childList: true, subtree: true });
@@ -304,7 +316,7 @@ export function mockMe({ stage, plane, world, home, look, say, tell, nav, phone 
       line('hard-drives', n(known().filter((p) => p.at.includes(k)).length, 'place'), ' are kept there.');
       bt.append(pill('Open', () => set({ open: 'node', into: k as At, card: '' }), 'fill'), pill('Disconnect', () => set({ link: 'none', far: 0, card: '' })), pill('Close', close, 'quiet'));
     } else if (k === 'laptop' && !s.two) {
-      line('moon', 'Asleep', ' since yesterday evening. Its places are there, and can be opened when it is awake.');
+      line('moon', 'No answer.', ' It is asleep or off. The places on it can be opened when it is awake.');
       line('info', 'Wake it up', ' to connect. This page can not do that.');
       bt.append(pill('Open', () => set({ open: 'node', into: 'laptop', card: '' })), pill('Close', close, 'quiet'));
     } else if (k === 'laptop') {
@@ -322,7 +334,8 @@ export function mockMe({ stage, plane, world, home, look, say, tell, nav, phone 
     if (phone()) return void (card.style.left = card.style.top = '');
     const r = nodes[k].querySelector('.ring')!.getBoundingClientRect();
     const [cw, ch] = [card.offsetWidth, card.offsetHeight];
-    const x = Math.max(8, Math.min(innerWidth - cw - 8, r.x + r.width / 2 - cw / 2));
+    // At the right of the one that was pressed, where it covers the fewest places.
+    const x = Math.max(8, Math.min(innerWidth - cw - 8, k === 'laptop' && small() ? innerWidth : r.x + r.width / 2 - cw / 2));
     const over = r.y - ch - 14;
     card.style.left = `${Math.round(x)}px`;
     card.style.top = `${Math.round(over > nav() + 6 ? over : Math.min(innerHeight - ch - 8, r.bottom + 60))}px`;
@@ -353,8 +366,15 @@ export function mockMe({ stage, plane, world, home, look, say, tell, nav, phone 
     bar.append(icon('lock-simple'), 'coasys.id');
     const pic = el('span', 'pic');
     pic.style.backgroundImage = `url("${ME.picture}")`;
+    const no = pill('Not now', () => { making = false; win.replaceChildren(); set({ id: 'no' }); }, 'quiet');
+    if (making) {
+      const sign = el('span', 'pic key');
+      sign.append(icon('device-mobile'));
+      win.append(bar, sign, el('h3', '', phone() ? 'Create it on this phone' : 'Take your phone'), el('p', '', 'An ID begins on a phone, because the master key stays there. You check your e-mail and write down 12 words. Then this browser is added.'), pill('Go on as if that were done', () => { making = false; win.replaceChildren(); set({ id: 'yes' }); }, 'fill'), no);
+      return;
+    }
     const yes = pill('Yes, it is me', () => { win.replaceChildren(); set({ id: 'yes' }); }, 'fill');
-    win.append(bar, pic, el('h3', '', 'Go on as Mira Okafor?'), el('p', '', 'Coasys Browser wants to know who you are and which devices and hosts you have. It gets no key.'), yes, pill('Not now', () => { win.replaceChildren(); set({ id: 'no' }); }, 'quiet'));
+    win.append(bar, pic, el('h3', '', 'Go on as Mira Okafor?'), el('p', '', 'Coasys Browser wants to know who you are and where your nodes are. It gets no key.'), yes, no);
   }
 
   // ---- all of it ----
@@ -405,7 +425,7 @@ export function mockMe({ stage, plane, world, home, look, say, tell, nav, phone 
     s = { ...s, ...next };
     if (s.link === 'on') back = true;
     // The land goes on a little under the bent edge of the harbour.
-    const high = s.layout === 'b' ? (phone() ? 78 : 84) - 16 : 0;
+    const high = s.layout === 'b' ? (phone() ? 78 + told() : 84) - 16 : 0;
     const other = world.harbour !== high || layout !== s.layout;
     world.harbour = high;
     connect();
@@ -446,7 +466,6 @@ export function mockMe({ stage, plane, world, home, look, say, tell, nav, phone 
     sw.replaceChildren(el('i', '', 'Mock-up'), b('A', 'Me on the shore', s.layout === 'a', () => set({ layout: 'a' })), b('B', 'Me at the bottom', s.layout === 'b', () => set({ layout: 'b' })), el('i', '', '·'),
       ...Object.entries(SCENES).map(([k, x]) => b(k, x.label, same(x.s), () => { void plane.go([world.root]); cancelAnimationFrame(ticking); back = x.s.link === 'on'; if (x.s.link === 'going') { set({ ...first, layout: s.layout, ...x.s, far: 0 }); return run(); } set({ ...first, layout: s.layout, ...x.s }); })));
   }
-  if (q.has('two')) s.two = true;
   set({});
   void EXAMPLES;
   Object.assign(window, { mock: { set, go, get state() { return s; }, SCENES } });

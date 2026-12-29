@@ -30,7 +30,9 @@ const card = (title: string, sub: string, ...kids: HTMLElement[]): HTMLElement =
   const c = el('section', 'card');
   const h = el('div', 'chead');
   const w = el('div', 'cwords');
-  w.append(el('h3', '', title), el('p', 'csub', sub));
+  const t = el('div', 'ctitle');
+  t.append(el('h3', '', title));
+  w.append(t, el('p', 'csub', sub));
   h.append(w);
   c.append(h, ...kids);
   return c;
@@ -68,27 +70,28 @@ export function inside(s: State, does: Does): HTMLElement {
     orb.append(pill('Change picture', no, 'on-orb', 'camera'));
     box.append(side(orb, ME.name, 'Gardens, letters, and a workshop that is never tidy.', pill('Edit name and about', no, '', 'pencil-simple')), main);
     main.append(
-      card('Devices and keys', 'Each device has a key of its own. To add or remove one takes the master key, so it is done in Coasys ID, on your phone.',
+      card('Devices and keys', 'Whoever has one of these keys counts as you. Adding or removing one takes the master key, so it is done in Coasys ID, on your phone.',
         row('device-mobile', 'Phone', 'Keeps the master key, which adds and removes the others. No node runs on it.', tag('Master key', 'lit')),
         row('laptop', 'Laptop', 'Has a key since 3 November. A node of yours runs on it.', pill('Open its node', () => does.set({ open: 'node', into: 'laptop' }), 'small')),
-        row('browser', 'This browser', 'Has a key since 12 December.', tag('You are here')),
-        end('The names of devices are notes only you can read. Others see keys and dates.', pill('Add or remove in Coasys ID', later, 'small', 'arrow-square-out'))),
+        row('browser', 'This browser', 'Has a key since 12 December. It only signs you in.', tag('You are here')),
+        row('hard-drives', 'dev.ad4m.dev', 'A host, not a device of yours. It has a key since 12 December, to write in your name.', pill('Open it', () => does.set({ open: 'node', into: 'host' }), 'small')),
+        end('The names are a list only you can read. Others see keys and dates.', pill('Add or remove in Coasys ID', later, 'small', 'arrow-square-out'))),
       history(),
-      card('If you lose your phone', 'Nobody can reset your ID, also we can not.',
-        row('lock-key', 'Recovery words', 'You saw them once, when you made your ID. With them you make a new master key on another phone.', pill('Recover in Coasys ID', later, 'small', 'arrow-square-out'))),
+      card('If you lose your phone', 'Nobody can reset your ID, not even we.',
+        row('lock-key', 'Recovery phrase', 'You wrote down 12 words when you created your ID. With them you make a new master key on another phone.', pill('Recover in Coasys ID', later, 'small', 'arrow-square-out'))),
       card('Name, picture and about', 'They are kept on the node you are connected to, dev.ad4m.dev. This browser remembers them, so your face is here before a node is.',
         row('sign-out', 'Sign out', 'This browser forgets who you are. Your places stay where they are.', pill('Sign out here', does.signOut, 'small'))));
   } else if (s.open === 'node') {
     const own = s.into === 'laptop';
     const here = s.link === 'on' && s.node === s.into;
     const sign = icon(ICONS[s.into]);
-    box.append(side(orbOf(own ? 'own' : 'host', sign), NAMES[s.into], own ? `Your own computer. ${here ? 'You are connected.' : s.two ? 'Awake, and not connected.' : 'Asleep.'}` : `A host: somebody else’s computer, where you have an account. ${here ? 'You are connected.' : 'Not connected.'}`,
+    box.append(side(orbOf(own ? 'own' : 'host', sign), NAMES[s.into], own ? `A node on your own computer. ${here ? 'You are connected.' : s.two ? 'It answers. You are not connected.' : 'It does not answer.'}` : `A host: somebody else’s computer, where you have an account. ${here ? 'You are connected.' : 'Not connected.'}`,
       ...(here ? [pill('Disconnect', () => does.set({ link: 'none', far: 0, open: '' }), '', 'plugs')] : own && !s.two ? [] : [pill(own ? 'Change to Laptop' : 'Connect', () => does.connect(s.into), 'fill', 'plugs-connected')]),
       ...(here ? [pill('Connect to another', () => does.set({ link: 'none', far: 0, open: '' }), 'quiet')] : [])), main);
     main.append(
       card('How it is', own ? 'Your node: the program on this laptop that keeps places.' : 'The node: the program at the host that keeps your places.',
-        row('heartbeat', here ? 'It answers' : 'It is awake', here ? 'In a fifth of a second. AD4M 0.13.1.' : 'AD4M 0.13.1.', tag(here ? 'Connected' : 'Not connected', here ? 'lit' : '')),
-        ...(here ? [row('key', 'Your session', 'Since 9:12 today, in this browser. You may read and write. It ends an hour after you close the page.', pill('End it', () => does.set({ link: 'none', far: 0, open: '' }), 'small'))] : [])),
+        row('heartbeat', here || !own || s.two ? 'It answers' : 'It does not answer', here || !own || s.two ? 'In a fifth of a second. AD4M 0.13.1.' : 'The laptop is asleep or off, or the program is not running.', tag(here ? 'Connected' : 'Not connected', here ? 'lit' : '')),
+        ...(here ? [row('key', 'Your session', 'In this browser, since 9:12. You may read and write. It lasts an hour, then one press goes on.', pill('End it', () => does.set({ link: 'none', far: 0, open: '' }), 'small'))] : [])),
       card('AI', own ? 'What thinks for you when you are connected here.' : 'What the host lets you use.',
         row('sparkle', own ? 'Writes and proposes' : 'Writes and proposes', own ? 'A model on this laptop. Nothing leaves it.' : 'A model of the host. What you ask it goes to the host.', pill('Change', no, 'small')),
         row('microphone', 'Hears calls', own ? 'A small model on this laptop.' : 'The host has none.', ...(own ? [pill('Change', no, 'small')] : [tag('None')]))),
@@ -125,7 +128,7 @@ export function inside(s: State, does: Does): HTMLElement {
   function end(text: string, ...acts: HTMLElement[]): HTMLElement { const e = el('div', 'me-end'); e.append(el('p', '', text), ...acts); return e; }
   function history(): HTMLElement {
     const list = el('ol', 'me-log');
-    for (const [when, what] of [['12 December', 'This browser was given a key.'], ['3 November', 'Laptop was given a key.'], ['1 November', 'The key of Old tablet was taken back. It can not sign for you any more.'], ['30 October', 'You made your Coasys ID on Phone.']]) { const li = el('li'); li.append(el('b', '', when), el('span', '', what)); list.append(li); }
+    for (const [when, what] of [['12 December', 'You added dev.ad4m.dev.'], ['12 December', 'You added this browser.'], ['3 November', 'You added Laptop.'], ['1 November', 'You removed Old tablet. Its key counts no more.'], ['30 October', 'You created your ID, on Phone.']]) { const li = el('li'); li.append(el('b', '', when), el('span', '', what)); list.append(li); }
     return card('What happened with your keys', 'The key log. Everybody can check it, nobody can change what is in it.', list);
   }
 }

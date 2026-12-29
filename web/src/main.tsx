@@ -748,7 +748,7 @@ const beside = (): void => {
   horizon.look(shown === world);
   // One way for all to stand: there is nothing to choose.
   rail.look(level && !(ONE && map.on));
-  hints.look(id === world.root, shown === world && (level || id === world.root) && !phone() && !at && !picked);
+  hints.look(id === world.root, shown === world && ((level && !world.hasContent(id)) || id === world.root) && !phone() && !at && !picked);
   if (!plane.moving && Date.now() > resting) plane.settle();
 };
 /** The first time somebody comes into a place: one line that says what it is for. */

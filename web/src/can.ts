@@ -2,7 +2,7 @@
  * What a node offers, read from its `CAN`: each `ACTION` with the fields its form needs, each `CLOSED`
  * with its reason, and how the last one sent went. Knows the words of the tree and nothing of any source.
  */
-import { node, part, textOf, type Tree } from './tree';
+import { HEAD, node, part, textOf, type Tree } from './tree';
 
 export interface Param { name: string; label: string; type: string; required: boolean; many: boolean; secret: boolean; hint: string; of: string; /** What the field means outside this shape. */ anchor: string; options: { value: string; label: string }[]; /** What it begins with. */ now?: string | number | boolean; /** Of a file: `open`, or what one that is written is called. */ file?: string }
 export interface Offered { name: string; label: string; kind: string; params: Param[]; confirm: string; /** It is shown and asked about, and not sent: why. */ held: string; long: boolean; into: string; field: string; is: string[]; /** What the host copies instead of sending something. */ copy: string; hint: string; /** The kind of thing it makes. */ of: string; /** No view may ask for it: why, in a word. */ guard: string; /** The action of the new thing that takes it away again. */ undo: string; /** Which records of its group are of this sort. */ which?: Tree; /** Of a line of a talk: its list of what was answered to it, and where older lines of the same talk are. */ answers: string; also: string; /** So many people have to say so, and so many have. */ needs: number; have: number }
@@ -93,9 +93,11 @@ export function asAct(action: Tree): Tree {
 }
 
 /** The confirmation a host owes before it sends `EMIT ( OP act ( ARG address, ARG action, … ) )`: the action's `CONFIRM`, if it has one. */
-export function confirmFor(action: Tree, open: (address: string) => Tree | null): string {
+export function confirmFor(action: Tree, open: (address: string, ask?: Tree) => Tree | null): string {
   const op = action[3][0];
   if (action[0] !== 'EMIT' || op?.[0] !== 'OP' || op[1] !== 'act') return '';
-  const node = open(String(op[3][0]?.[1] ?? ''));
+  // Only what may be done there: a press asks for no records.
+  const address = String(op[3][0]?.[1] ?? '');
+  const node = open(address, address ? HEAD : undefined);
   return (node && offered(node).find((a) => a.name === String(op[3][1]?.[1] ?? ''))?.confirm) || '';
 }

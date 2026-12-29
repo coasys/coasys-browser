@@ -24,6 +24,7 @@
 .land-words .side { position: absolute; font-size: calc(11px * var(--land)); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; color: var(--dim); }
 .land-words .veil { position: absolute; }
 .land-words .side.own { color: var(--we-role-accent-text); }
+.land-words[data-begins] .side { color: var(--dim); font-weight: 500; }
 .land-words .acts { position: absolute; display: flex; gap: 8px; }
 .pill { height: calc(36px * var(--land)); padding: 0 15px 0 12px; border-radius: 99px; border: 1.5px solid var(--dim); display: inline-flex; align-items: center; gap: 7px; font-weight: 600; font-size: calc(13.5px * var(--land)); white-space: nowrap; color: var(--we-role-text); background: color-mix(in srgb, var(--page) 74%, transparent); cursor: pointer; }
 .pill svg { width: calc(17px * var(--land)); height: calc(17px * var(--land)); flex: none; }
@@ -43,12 +44,18 @@
 .land-words .none .pill span { overflow: hidden; text-overflow: ellipsis; }
 .land-words .none .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
 
+/* The way in: it hangs on the round on the line, and is one with it. */
+.land-words .none .begin { height: calc(56px * var(--land)); padding: 0 calc(30px * var(--land)); font-size: calc(18px * var(--land)); font-weight: 700; }
+.land-words .none .begin + p { max-width: 64ch; margin-top: 6px; color: var(--we-role-text); }
+.land-words[data-begins] .none .row { gap: 0 4px; margin-top: 0; }
+.land-words[data-begins] .none .pill.quiet { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
+.land-words[data-begins] .none .pill.quiet:hover { color: var(--we-role-text); }
+:root:has(.begin:hover) .my-me[data-begins] > .my-ring, :root:has(.my-me[data-begins] > .my-ring:hover) .begin { filter: brightness(1.07); }
+
 /* That something is on its way stands on its own side of the line, where no button is: under the bar, or at the lower edge. */
 [data-home] .ad4m.ad4m > .making { top: calc(var(--bar) + 14px); bottom: auto; }
 [data-home][data-making='mine'] .ad4m.ad4m > .making { top: auto; bottom: 14px; }
 [data-home]:has(.ad4m > .making:not([hidden]))[data-making='mine'] .hints { display: none; }
-/* Who is connected has their device beside them on the line. */
-[data-home] .ad4m:is([data-own], [data-in]) > .open { display: none; }
 
 /* Where nothing is there is nothing to filter. */
 [data-home]:not([data-list]):has(.land-words .none) .sift .show { display: none; }
@@ -150,8 +157,8 @@
   .onland > .faces { display: block; }
   .land-question .end { flex-direction: column; align-items: stretch; }
   .land-words .side { font-size: 11px; letter-spacing: 0.02em; }
-  /* I stand on the land, or in the row: one way to sign in is enough here. */
-  [data-home] .ad4m > .open { display: none; }
+  /* The way in is as wide as the window. */
+  .land-words[data-begins] .side.own { display: none; }
 }
 /* What else is chosen beside the name of a new place. */
 .land-ask .also { margin: 2px 0; }

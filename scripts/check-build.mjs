@@ -52,7 +52,7 @@ ok('the token is out of the address bar', !(await page.evaluate(() => location.h
 ok('nothing of the page is on the window', (await page.evaluate(() => ['browser', 'node', 'door'].filter((k) => k in window && window[k]).join())) === '');
 await page.locator('.ad4m button[name=no]').click();
 await page.waitForTimeout(300);
-ok('"no" leaves it so', lines.length === 0 && (await says()) === 'Connect AD4M', [lines, await says()]);
+ok('"no" leaves it so', lines.length === 0 && (await says()) === 'Continue with Coasys ID', [lines, await says()]);
 await link();
 await page.locator('.ad4m button[name=yes]').click();
 ok('"yes" connects', await poll(async () => /spaces/.test(await says()), 10000), await says());
@@ -60,7 +60,7 @@ ok('the token is kept nowhere, nor on the window', !(await kept()).includes(worl
 await page.reload();
 await page.waitForSelector('.frame .cap b', { state: 'attached' });
 await page.waitForTimeout(500);
-ok('after a reload one connects again', (await says()) === 'Connect AD4M');
+ok('after a reload one connects again', (await says()) === 'Continue with Coasys ID');
 await page.goto('about:blank');
 await page.goto(`${base}/#ad4m=http://192.168.1.5:12000&token=x`);
 await page.waitForSelector('.ad4m .link:visible');

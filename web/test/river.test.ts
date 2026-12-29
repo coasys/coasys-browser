@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { type Dna, type Flow, riverOf, signOf, wayOf } from '../src/river/river';
+import { type Dna, type Flow, riverOf, signOf, wayOf, wide } from '../src/river/river';
 import { sets } from './river-sets';
 
 const flow = (states: string, steps: string): Flow => ({ name: 'F', of: 'K', states: states.split(' '), steps: steps.split(' ').filter(Boolean).map((s) => ({ name: s, from: s.split('>')[0]!, to: s.split('>')[1]!, needs: 1 })) });
@@ -81,4 +81,22 @@ test('a small picture of a set: what divides, what joins, what goes round, and w
   assert.deepEqual(plain, { how: 'river', cols: [1, 1, 1], hues: [10, 10, 10] });
   assert.equal(signOf({ kinds: [{ name: 'K', label: 'k', hue: 10, relations: [] }], flows: [flow('a b c', 'a>b b>c c>a')] }).how, 'ring');
   assert.deepEqual(signOf({ kinds: [{ name: 'K', label: 'k', hue: 10, relations: [{ name: 'on', to: 'L', many: false }] }, { name: 'L', label: 'l', hue: 90, relations: [] }], flows: [] }), { how: 'still', hues: [10, 90], ties: [[0, 1]] });
+});
+
+test('things of the space stand over the stretch they are in, and how many more there are is said', () => {
+  const real = (n: number, some: string[]) => ({ n, some: some.map((name) => ({ id: name, name, css: 'red' })) });
+  const f = { ...flow('a b c d', 'a>b b>c a>d'), here: { a: real(40, ['one', 'two']), c: real(1, ['three']), d: real(5, ['four']) } };
+  const dna: Dna = { kinds: [{ name: 'K', label: 'k', hue: 10, relations: [] }], flows: [f] };
+  for (const down of [false, true]) {
+    const d = riverOf(dna, down ? 358 : 900, down);
+    assert.deepEqual(d.things.map((t) => t.text), ['one', 'two', '+38', 'three']);
+    assert.deepEqual(d.things.map((t) => t.id), ['one', 'two', undefined, 'three']);
+    assert.ok(d.words.some((w) => w.text === 'd  5'), 'a state beside the way says its number');
+    const seen = new Set(d.things.map((t) => `${Math.round(t.x)} ${Math.round(t.y)}`));
+    assert.equal(seen.size, 4, 'none stands on another');
+    assert.ok(d.things.every((t) => t.y > 0 && t.y < d.h && t.x + t.most <= d.w + 1));
+    // Not on a word either.
+    for (const t of d.things) for (const w of d.words) if (w.at === 'start') assert.ok(Math.abs(t.y - w.y) >= 14 || t.x + 17 + wide(t.text, 14) < w.x || w.x + wide(w.text, w.size) < t.x, `${t.text} on ${w.text}`);
+  }
+  assert.ok(riverOf({ ...dna, flows: [{ ...f, steps: [{ name: 'x', from: '*', to: 'c', needs: 1 }] }] }, 900).words.some((w) => w.text === 'a  40'), 'plain steps say how many');
 });

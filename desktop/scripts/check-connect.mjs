@@ -125,7 +125,7 @@ async function linked(popup) {
 async function door(c, address = '') {
   const page = await c.newPage();
   await page.goto(`${base}/${address}`);
-  if (!address) await page.locator('.ad4m .open').click();
+  if (!address) await page.evaluate(() => document.querySelector('.ad4m .open').click());
   await page.locator('.ad4m dialog[open]').waitFor();
   await page.waitForTimeout(400);
   const [popup] = await Promise.all([page.waitForEvent('popup'), page.locator('.ad4m button[name=write]').click()]);

@@ -47,6 +47,45 @@ const name = async (w, r, to) => { await row(w, r).locator('.md-name').click(); 
 const take = (w) => w.page.locator('.md-bar .dna-yes').click();
 const done = (w) => poll(async () => !(await w.page.locator('.md-bar').count()), 25_000);
 
+// ---- real things on the river: one moves a thing on, the other sees it go to the next stretch ----
+/** The stretch of its river a thing stands over, counted from the left by the seams; undefined while it is not there. */
+const stretch = (w, title) => w.page.evaluate((t) => {
+  const thing = [...document.querySelectorAll('.dna-water .rv-thing')].find((e) => e.querySelector('text').textContent === t);
+  if (!thing) return undefined;
+  const x = thing.querySelector('circle').getBoundingClientRect().x;
+  return { at: [...document.querySelectorAll('.dna-water .rv-seam')].filter((e) => e.getBoundingClientRect().x < x).length, colour: getComputedStyle(thing.querySelector('circle')).fill };
+}, title);
+const stands = (w, title, at) => poll(async () => (await stretch(w, title))?.at === at, 30_000);
+const step = async (w, source, title, action) => {
+  const address = await w.page.evaluate(([s, t]) => { const id = window.browser.world.allOf(s).things.find((x) => x.name === t).id; return decodeURIComponent(id.slice(s.length + 1)); }, [source, title]);
+  // What can be done with it is known when it has been read.
+  await poll(async () => (await w.tree(source, address)).includes(action), 20_000);
+  return w.page.evaluate(([s, id, a]) => window.browser.send(s, id, a, {})[0], [source, address, action]);
+};
+ok('tasks of the real space stand where their flow begins, for both', (await stands(mira, 'Rake the leaves', 0)) && (await stands(yuki, 'Rake the leaves', 0)) && (await stands(yuki, 'Fix the tap', 0)), [await stretch(mira, 'Rake the leaves'), await stretch(yuki, 'Rake the leaves')]);
+const before_ = await stretch(yuki, 'Rake the leaves');
+await yuki.shot('0-task-open');
+const sent = await step(mira, at.mira, 'Rake the leaves', 'Doing.begin');
+ok('one moves a task on: the other one sees it go to the next stretch, on the open page', await stands(yuki, 'Rake the leaves', 1), [sent, await stretch(yuki, 'Rake the leaves')]);
+ok('with another colour, and the other task has not moved', (await stretch(yuki, 'Rake the leaves'))?.colour !== before_?.colour && (await stretch(yuki, 'Fix the tap'))?.at === 0, [before_, await stretch(yuki, 'Rake the leaves')]);
+ok('and who moved it sees it there too', await stands(mira, 'Rake the leaves', 1), await stretch(mira, 'Rake the leaves'));
+await yuki.shot('0-task-doing');
+
+await mira.page.evaluate(([s, t]) => window.browser.change(s, '', 'bring', t, true), [at.mira, await mira.page.evaluate(() => window.browser.sets.find((x) => x.key === 'decisions').bundle)]);
+const DECISION = 'coasys://dna/decisions/Decision';
+await poll(async () => (await (await proxy(yc, theirs.uuid)).shapes([DECISION])).length === 1, 30_000);
+await (await proxy(mc, own.uuid)).mutate([{ op: 'create', class: DECISION, id: 'decision://shed', values: { title: 'One shed for all' } }], { returns: { kind: 'none' } });
+await Promise.all([on(mira, at.mira, '@decisions'), on(yuki, at.yuki, '@decisions')]);
+ok('a decision stands where it is proposed, for both', (await stands(mira, 'One shed for all', 0)) && (await stands(yuki, 'One shed for all', 0)), [await stretch(mira, 'One shed for all'), await stretch(yuki, 'One shed for all')]);
+await step(mira, at.mira, 'One shed for all', 'Deciding.agree');
+await yuki.page.waitForTimeout(6000);
+ok('one of two has said yes: it has not moved', (await stretch(yuki, 'One shed for all'))?.at === 0 && (await stretch(mira, 'One shed for all'))?.at === 0, [await stretch(mira, 'One shed for all'), await stretch(yuki, 'One shed for all')]);
+await step(yuki, at.yuki, 'One shed for all', 'Deciding.agree');
+ok('the second says yes: it goes on to agreed, for both', (await stands(yuki, 'One shed for all', 1)) && (await stands(mira, 'One shed for all', 1)), [await stretch(mira, 'One shed for all'), await stretch(yuki, 'One shed for all')]);
+await mira.shot('0-decision-agreed');
+await Promise.all([on(mira, at.mira, '@tasks'), on(yuki, at.yuki, '@tasks')]);
+ok('turned to the tasks again, the moved one is where it was', await stands(yuki, 'Rake the leaves', 1), await stretch(yuki, 'Rake the leaves'));
+
 // ---- another word ----
 await name(mira, 'due', 'ready by');
 await take(mira);

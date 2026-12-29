@@ -12,7 +12,7 @@ const dim = (hue: number) => `oklch(var(--rv-dim) 0.08 ${r(hue)})`;
 const cut = (w: Word) => (wide(w.text, w.size) <= w.most * 1.08 ? w.text : `${w.text.slice(0, Math.max(3, Math.floor(w.most / (w.size * 0.52)) - 1)).trimEnd()}…`);
 
 /** `press`: a kind, or a flow as `Kind>Flow`. `lit`: the one that is read about. */
-export function River(p: { d: Drawing; label: string; flowOf: (flow: string) => string; lit?: string; press: (word: string) => void }) {
+export function River(p: { d: Drawing; label: string; flowOf: (flow: string) => string; lit?: string; press: (word: string) => void; /** To a thing of the space. */ lead?: (id: string) => void }) {
   const id = createUniqueId();
   const stops = createMemo(() => {
     const all: { a: Edge; b: Edge }[] = [];
@@ -54,6 +54,10 @@ export function River(p: { d: Drawing; label: string; flowOf: (flow: string) => 
       <For each={p.d.lines}>{(l) => <path class={`rv-${l.look}`} d={`M${r(l.x1)},${r(l.y1)}L${r(l.x2)},${r(l.y2)}`} />}</For>
       <For each={p.d.dots}>{(o) => <circle class={`rv-dot rv-${o.look}${o.kind ? ' rv-press' : ''}`} cx={r(o.x)} cy={r(o.y)} r={r(o.r)} data-lit={o.kind && p.lit === o.kind ? '' : undefined} style={o.look === 'dim' ? { fill: water({ hue: o.hue, far: 0.9 }), stroke: bright(o.hue) } : o.look === 'full' || o.look === 'mini' ? { fill: bright(o.hue) } : {}} onClick={() => o.kind && p.press(o.kind)} />}</For>
       <For each={p.d.words}>{(w) => <Say w={w} />}</For>
+      <For each={p.d.things}>{(t) => <Show when={t.id} fallback={<text class="rv-faint rv-more" x={r(t.x)} y={r(t.y)} font-size="14">{t.text}</text>}>
+        <g class="rv-press rv-thing" role="button" tabindex="0" data-thing={t.id} onClick={() => p.lead?.(t.id!)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') e.preventDefault(), e.stopPropagation(), p.lead?.(t.id!); }}>
+          <title>{t.text}</title><circle cx={r(t.x + 5)} cy={r(t.y - 5)} r="5" style={{ fill: t.css }} /><text x={r(t.x + 17)} y={r(t.y)} font-size="14">{cut({ text: t.text, size: 14, most: t.most } as Word)}</text>
+        </g></Show>}</For>
     </svg>
   );
 }

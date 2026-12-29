@@ -11,6 +11,7 @@ import { dressForm } from './dressing';
 import { factsOf, groupsOf, type KindSet, offerOf } from './dna-map';
 import { describe, type Page, type Piece, type Sentence } from './describe';
 import { offered } from './can';
+import type { Living } from './modules';
 import { plainly, words } from './names';
 import { el } from './panel';
 import type { Preview } from './preview';
@@ -39,6 +40,8 @@ export const aim: { now: { word: string; of?: string }; heard: Set<() => void>; 
 export const line: { sit(seat: HTMLElement | undefined): void; /** Begins to write to the agent. */ ask(text: string): void } = { sit: () => {}, ask: () => {} };
 /** A view that shows things of a kind here. `tree`: what it is made of, where it is a text somebody brought. `key`: its page, with its versions. */
 export interface Shows { name: string; from: 'browser' | 'space' | 'mine'; how: 'map' | 'list' | 'view'; fits: string[]; tree?: Tree; bad?: string; key?: string; open(): void }
+/** What is in each flow of a place now, as the map has it, the newest first; and the way to one of them. Set by the page. */
+export const living: { of(source: string): Living; lead(source: string, id: string): void } = { of: () => new Map(), lead: () => {} };
 /** The views of a place. Set by the page. */
 export const showing: { of(source: string): Shows[] } = { of: () => [] };
 

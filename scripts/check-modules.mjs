@@ -57,6 +57,11 @@ async function wide() {
   ok('a press opens one: the river of its flow', (await word()) === '@tasks' && (await page.locator('.dna-water .rv-water').count()) > 3, await word());
   const said = await page.locator('.dna-water .river text').allTextContents();
   ok('its words are the names of the DNA', ['Doing', 'open', 'doing', 'done', 'task'].every((t) => said.includes(t)), said);
+  await poll(async () => (await page.locator('.rv-thing').count()) > 0, 5000);
+  const real = await page.evaluate(() => { const all = window.browser.world.allOf('garden|'.slice(0, -1)).things.filter((t) => t.kind === 'task' || t.state); const n = {}; for (const t of all) if (t.state) n[t.state] = (n[t.state] ?? 0) + 1; return { n, shown: [...document.querySelectorAll('.rv-thing')].map((e) => [e.dataset.thing, e.querySelector('text').textContent, e.querySelector('circle').getBoundingClientRect().x]), more: [...document.querySelectorAll('.rv-more')].map((e) => e.textContent), seams: [...document.querySelectorAll('.rv-seam')].map((e) => e.getBoundingClientRect().x) }; });
+  const inState = await page.evaluate((ids) => ids.map((id) => window.browser.world.allOf('garden').things.find((t) => t.id === id)?.state), real.shown.map((x) => x[0]));
+  const stretch = (x) => ['open', 'doing', 'done'][real.seams.filter((s) => s < x).length];
+  ok('tasks of the space stand over the stretch they are in', real.shown.length === 9 && real.shown.every((x, i) => stretch(x[2]) === inState[i]), [real, inState]);
   ok('the line is at the bottom again, and there is one', await page.evaluate(() => { const l = document.querySelectorAll('.askline'); return l.length === 1 && l[0].parentElement === document.body && l[0].getBoundingClientRect().bottom > innerHeight - 40; }));
   await shot(page, '2-module');
   await press('.river g[data-word=Task]');
@@ -79,7 +84,13 @@ async function wide() {
   ok('two people have to agree: said at the flow, and two dots on the line', (await page.locator('.rv-who').count()) === 2);
   await to('Decision>Deciding');
   ok('in words too', /2 people have to say so/.test(await text(page, '.dna-side')), await text(page, '.dna-side'));
-  await to('@affairs');
+  await to('@tasks');
+  const thing = page.locator('.rv-thing').first();
+  const id = await thing.getAttribute('data-thing');
+  await thing.click();
+  ok('a press on one turns the page, and it is chosen on the map', await poll(() => page.evaluate((i) => !window.browser.flip.at && !window.browser.flip.turning && window.browser.hands.chosen === i, id), 8000), [id, await page.evaluate(() => window.browser.hands.chosen)]);
+  await shot(page, '11-on-the-map');
+  await w.go('garden|', 'garden|/?@affairs');
   ok('a set without a flow has none on the page, and its model tells itself', (await page.locator('.dna-water .rv-water').count()) === 0 && /How far it is/.test(await text(page, '[data-model=StateOfAffair]')) && /green/.test(await text(page, '[data-model=StateOfAffair]')), await text(page));
   await to('@');
   const all = await page.locator('.dna-water .river text').allTextContents();

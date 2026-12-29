@@ -8,7 +8,7 @@
  */
 import { createEffect, createMemo, createSignal, For, type JSX, onCleanup, onMount, Show } from 'solid-js';
 
-import { aim, bringIn, change, deedOf, drafted, helper, line, mayKinds, sets, showing, toldOf } from './dna-page';
+import { aim, bringIn, change, deedOf, drafted, helper, line, living, mayKinds, sets, showing, toldOf } from './dna-page';
 import { mayLook } from './dressing';
 import { bareOf, factsOf, type KindSet, labelsOf, offerOf, whoOf, type DnaFacts, type DnaKind } from './dna-map';
 import { describe, type Field, type Page, type Sentence as Said } from './describe';
@@ -17,7 +17,7 @@ import { open, watch } from './engine';
 import { iconName } from './icon';
 import { tintOf } from './look';
 import { Changes, inOrder, Models } from './models';
-import { type Module, moduleOf, modulesOf, saysMore } from './modules';
+import { type Module, moduleOf, modulesOf, saysMore, withLife } from './modules';
 import { words } from './names';
 import { useSource } from './renderer';
 import { chartOf } from './river/boxes';
@@ -227,13 +227,16 @@ export function DnaMap() {
 
   const drawn = createMemo(() => {
     const m = module();
-    const dna: Dna | undefined = m ? m.dna : word() === '@' ? { kinds: own().flatMap((x) => x.dna.kinds), flows: own().flatMap((x) => x.dna.flows) } : undefined;
+    const bare: Dna | undefined = m ? m.dna : word() === '@' ? { kinds: own().flatMap((x) => x.dna.kinds), flows: own().flatMap((x) => x.dna.flows) } : undefined;
     const w = room().river;
+    const life = (tick(), living.of(source));
+    const dna = bare && withLife(bare, life, m ? 3 : 2);
+    const lives = Boolean(dna?.flows.some((f) => f.here));
     // Where nothing moves the models below say all of it: discs alone would say it twice.
     if (!dna || w < 50 || (m && !dna.flows.length)) return undefined;
     // What is little is drawn larger, as far as it has room.
     if (compact()) return riverOf(dna, w, true);
-    const big = !m ? 1 : Math.min(1.5, Math.max(1, w / 900));
+    const big = !m ? 1 : Math.min(lives ? 1.2 : 1.5, Math.max(1, w / 900));
     return riverOf(dna, Math.max(600, w / big));
   });
   const flowOf = (name: string): string => facts()?.kinds.find((k) => k.flows.some((f) => f.name === name))?.name ?? '';
@@ -266,7 +269,7 @@ export function DnaMap() {
             </header>
             <Show when={module() || word() === '@'}>
               <div class="dna-water" classList={{ none: !drawn() }} ref={setBox}>
-                <Show when={drawn()}>{(d) => <River d={d()} label={module()?.name ?? 'All together'} flowOf={flowOf} lit={flow() ? `${kind()!.name}>${flow()}` : kind()?.name} press={go} />}</Show>
+                <Show when={drawn()}>{(d) => <River d={d()} label={module()?.name ?? 'All together'} flowOf={flowOf} lit={flow() ? `${kind()!.name}>${flow()}` : kind()?.name} press={go} lead={(id) => living.lead(source, id)} />}</Show>
               </div>
             </Show>
             <Show when={inWords()}>{(p) => (

@@ -3,6 +3,9 @@
  * its own: what is unfolded or filtered here opens and hides nothing on the canvas. Press a row and the canvas goes to that thing,
  * press it twice and one is in it. It drops down from the bar, and a pin makes it a column.
  */
+import { LINE, MESSAGE } from './ad4m/we';
+import { leadsToPerson } from './ad4m/words';
+import { ofTheChat } from './builtin';
 import { icon } from './icon';
 import { EXAMPLES, type Levels, split } from './levels';
 import { tintOf } from './look';
@@ -13,6 +16,52 @@ import { type Board, fits, isOn, type Line, NONE, type Section } from './things'
 import type { Tree } from './tree';
 
 const HIGH = 32;
+
+/** How far down is open at first. What is deeper than this is folded, and says how many are inside. */
+export const OPEN_THROUGH = 2;
+
+/** One thing the map already placed. `by` in {@link rowsOf} is the parent the map uses. */
+export interface Spot { id: string; name: string; /** A kind, a person, or a message the browser brings: not a row. */ skip?: boolean }
+
+/** One row of the outline. `i` and `up` are places in the map's list, the same numbers as `by`. */
+export interface TreeRow { i: number; id: string; name: string; deep: number; /** The one it stands under, or -1. Never a second parent. */ up: number; /** How many kept things are inside it. */ under: number; open: boolean; apart: boolean }
+
+export interface RowOpt { shut?: ReadonlySet<number>; opened?: ReadonlySet<number>; /** The chosen thing: what it stands under is opened so it can be seen. */ show?: string; /** When set, a thing is a row when it fits, or it is open under one that fits. */ fits?: (i: number) => boolean }
+
+/**
+ * Whether the outline leaves this out. A kind and the heap have no kind-name. A person is not a thing one made.
+ * A message the browser brings (`MessageShape`, `we://TextBlock`, the chat's own kinds) is not either.
+ * A task, and a call, stay.
+ */
+export function leftOut(thing: { id: string; kind: string }, of = '', about?: { at?: string; is?: { what?: string; field?: string }[] } | null): boolean {
+  if (!thing.kind || thing.id.endsWith('|heap:')) return true;
+  if (leadsToPerson(thing.kind) || leadsToPerson(of)) return true;
+  if (!about) return false;
+  if (ofTheChat(about) || about.at === LINE) return true;
+  return Boolean(about.is?.some((x) => !x.field && (x.what === MESSAGE || x.what === LINE)));
+}
+
+/**
+ * The rows of the outline. Today every thing stands on one level: `by` is the parent the map uses
+ * (`standing` chose it) and it is not read yet.
+ */
+export function rowsOf(things: readonly Spot[], _by: ArrayLike<number>, _opt: RowOpt = {}): TreeRow[] {
+  const out: TreeRow[] = [];
+  for (let i = 0; i < things.length; i++) {
+    const t = things[i];
+    if (!t || t.skip) continue;
+    out.push({ i, id: t.id, name: t.name, deep: 0, up: -1, under: 0, open: false, apart: false });
+  }
+  return out;
+}
+
+/** Which rows a window draws. A few past what is in sight, and never the whole list when the list is long. */
+export function windowOf(count: number, top: number, view: number, high = HIGH, pad = 4): { first: number; last: number } {
+  if (count <= 0) return { first: 0, last: -1 };
+  const first = Math.max(0, Math.floor(top / high) - pad);
+  const last = Math.min(count - 1, Math.ceil((top + Math.max(0, view)) / high) + pad);
+  return { first, last };
+}
 interface Row { key: string; section: Section; line?: Line; id?: string }
 
 export class Outline {

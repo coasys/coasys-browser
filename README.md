@@ -73,9 +73,17 @@ of the shapes, fields and flows; it has none for a space itself, and nobody who 
 ### When others write
 
 A source tells what changed by number, and keeps the latest only: who asks from before that is told that everything may be different.
-An AD4M space looks at the links that came, 200 ms at a time. It reads the records they name, if somebody looks at them, and asks each
+An AD4M space looks at the links that came: 60 ms after the first one when it was quiet before, else 200 ms at a time. It reads the records they name, if somebody looks at them, and asks each
 question again for those records only. A whole answer is read again after a gap in the line, for a changed shape, or when a place at
-its end falls empty. What nobody looked at for three minutes is let go. A space nobody is in is not watched.
+its end falls empty. What nobody looked at for three minutes is let go. A space one
+has left stays in memory and its news are heard, so who comes back sees it at once and only what changed is read. With more than 20,000
+records in all spaces together the one that was left longest rests, and is not watched any more.
+
+**What I do is seen at once** (`ad4m/sent.ts`). It is never written into what the node said, it lies on it: on the record, on the answers to
+questions, on the counts. Each reading has the turn at which it began, and so has the yes of the node; mine lies on whatever was read before
+its yes. So nothing is compared and nothing flickers, also when somebody else changes the same thing. On a no it goes, with the reason; when
+the line breaks it stays, marked, till the node can be asked. After 0.7 seconds without an answer it is paler on the map. Votes, steps, kinds
+and the deletion of what somebody else made are seen when the node has done them.
 
 1,000 records of one shape, 20 link events a second for 30 seconds, one page looking (`scripts/measure-live.mjs`, headless Chromium,
 local executor, idle priority, 27 Dec 2026):
@@ -540,6 +548,9 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/check-talk.mjs                      # the chat of every shared place
     AD4M_WORLD=… VOICES=… node scripts/check-said.mjs             # the transcript at the side, in and after a call, needs the same
     AD4M_WORLD=… VOICES=… node scripts/check-transcript.mjs       # needs a speech model at both nodes, and two spoken wav files
+    AD4M_WORLD=… MODEL_PORT=… node scripts/check-keep.mjs         # Keep on a slow node, one that refuses, and one that does not answer; after world-suggest.mjs
+    AD4M_WORLD=… LINE_PORT=… node scripts/measure-bridge.mjs --slow          # to work over a line that takes its time (`line.mjs`): open, come back, write; alone
+    AD4M_WORLD=… LINE_PORT=… MODEL_PORT=… node scripts/measure-call.mjs --steps  # from the press on Call to the picture, from Keep to the map; `--camera=1200 --write=700` as on a real evening
     AD4M_WORLD=… VOICES=… MODEL_PORT=… node scripts/check-suggest.mjs   # what is said stands dashed on the map; after world-suggest.mjs, anew each time
     AD4M_WORLD=… MODEL_URL=… MODEL=… node scripts/count-suggest.mjs      # the same with a real model on this computer: how much of it is right
     AD4M_WORLD=… VOICES=… node scripts/check-found.mjs            # needs a language model too, and a new world-coasys each time

@@ -4,9 +4,9 @@
 .call .sounds { display: none; }
 .call-frame, .call [data-frame] { min-width: 0; min-height: 0; }
 .call[data-size='middle'], .call[data-size='large'] { border: 1px solid var(--line); border-radius: var(--call-round); background: var(--we-role-haze, none), var(--we-role-page, var(--surface)); box-shadow: 0 10px 34px rgb(0 0 0 / 0.28); }
-.call[data-size='middle'] { left: calc(var(--west, 0px) + 92px); bottom: 14px; width: 380px; max-width: calc(100vw - 24px); max-height: calc(100vh - var(--bar) - 28px); display: flex; flex-direction: column; }
-/* The four ways to arrange stand at the left, and the tool bar beside them: the window starts after both. */
-@media (min-width: 700px) { :root:has(.rail:not([hidden])) .call[data-size='middle'] { left: calc(var(--west, 0px) + 216px); } }
+.call[data-size='middle'] { left: calc(var(--west, 0px) + 12px); bottom: 14px; width: 380px; max-width: calc(100vw - 24px); max-height: calc(100vh - var(--bar) - 28px); display: flex; flex-direction: column; }
+/* A tall window stops under the tool bar, which stays at the left of the map. */
+@media (min-width: 700px) { :root:has(.tools) .call[data-size='middle'] { max-height: calc(100vh - var(--bar) - var(--tools-h, 220px) - 70px); } }
 .call[data-size='large'] { z-index: 30; inset: calc(var(--bar) + 12px) calc(var(--east, 0px) + 12px) 14px calc(var(--west, 0px) + 12px); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .call[data-size='large'][data-more] { grid-template-columns: minmax(0, 1fr) 340px; }
 .call[hidden] { display: none; }

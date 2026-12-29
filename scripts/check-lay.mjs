@@ -1,6 +1,6 @@
 /**
  * The tool bar stays at the left of the map when a call window is open together with the side panel.
- * The call stands beside it. None of the three lies on another. Over the examples, at three window sizes.
+ * The call stands beside it or below it. None of the three lies on another. Over the examples, at three window sizes.
  *
  *   PORT=… node scripts/check-lay.mjs [folder for pictures]
  */
@@ -45,13 +45,15 @@ for (const [width, height] of [[1440, 900], [2000, 1050], [1440, 600]]) {
     if (!c) return;
     c.hidden = false;
     c.dataset.size = 'middle';
-    // Empty, it would be a line at the bottom and could miss the tool bar. Tall, a wrong place overlaps it.
-    c.style.minHeight = '70vh';
+    // Empty, it would be a line at the bottom and could miss the tool bar. A tall window asks for
+    // 70vh; the page's max-height is what stops it under the tool bar. A min-height would be kept instead.
+    c.style.height = '70vh';
   });
   const seen = await measure(p.page);
   const name = `${width}×${height}`;
   ok(`${name}: the tool bar stays at the left of the map`, seen.edge !== null && seen.edge <= 16, { edge: seen.edge, tools: seen.tools?.x, map: seen.map });
-  ok(`${name}: the call stands beside the tool bar`, Boolean(seen.call && seen.tools) && seen.call.x >= seen.tools.right - 1, { call: seen.call?.x, tools: seen.tools?.right });
+  const clear = Boolean(seen.call && seen.tools) && (seen.call.x >= seen.tools.right - 1 || seen.call.y >= seen.tools.bottom - 1);
+  ok(`${name}: the call stands beside or below the tool bar`, clear, { call: seen.call, tools: seen.tools });
   ok(`${name}: the tool bar, the call and the side panel do not overlap`, Boolean(seen.tools && seen.call && seen.west) && !seen.over.toolsCall && !seen.over.toolsWest && !seen.over.callWest, seen.over);
   if (process.argv[2]) await p.page.screenshot({ path: `${process.argv[2]}/4-${width}x${height}.png` });
   errors.push(...p.errors);

@@ -14,10 +14,12 @@ A node is an AD4M executor: the program that keeps the spaces. This page is abou
 ## Your own AD4M spaces
 
 "Connect AD4M", bottom right. Coasys Connect does the rest: a window opens, the person chooses a device and sees what is asked.
-"Connect" may read and write, "Connect to look only" may read. The session is kept for the tab (`sessionStorage`, `web/src/ad4m/kept.ts`),
-so a reload stays connected, and a node that is away is waited for. A new tab gets it from an open one, by a `BroadcastChannel`. "Disconnect"
-forgets it in every tab and ends it at the node. Nothing is in `localStorage`: it goes with the
-tab, and a session that is not renewed ends within an hour. The page people sign in on is `dev.coasys.id` while coasys.id is not up; `VITE_CONNECT` sets
+"Connect" may read and write, "Connect to look only" may read. The session is kept for the tab (`sessionStorage`, `web/src/ad4m/kept.ts`)
+as soon as the sign-in page gave it, so a reload stays connected, and a node that is slow or away is waited for: the home then says which node it goes to, never to connect one. A new tab gets it from an open one, by a `BroadcastChannel`. "Disconnect"
+forgets it in every tab and ends it at the node. Nothing of it is in `localStorage`: it goes with the
+tab, and a session that is not renewed ends within an hour. What stays on the device is the address of the last host and the kind of access (`ad4m-host`):
+then one press on "Sign in at …" is enough, since the sign-in page is told the host and asks nothing the person has approved before in this browser. "Log out" leaves
+that suggestion, "Change host" in the settings forgets it. The page people sign in on is `dev.coasys.id` while coasys.id is not up; `VITE_CONNECT` sets
 another one when the page is built. It has to allow the address this page is served from. For a node without an identity: `#ad4m=http://127.0.0.1:12000&token=…` after the address. It is taken out of the address
 bar at once, and the page asks before it connects: whoever made the link chose the node.
 A node takes the token of its socket in the address only. So where a connection fails, the browser's own line about it in its console

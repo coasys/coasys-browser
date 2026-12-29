@@ -106,6 +106,11 @@ The door, with AD4M's own test identity store and key holder, on this machine on
     AD4M_TOOLS=… AD4M_SITE=… AD4M_WORLD=/empty/folder node scripts/check-door.mjs
     AD4M_TOOLS=… AD4M_SITE=… AD4M_WORLD=/empty/folder node scripts/check-stay.mjs   # a reload, a new tab, a node that is away, log out, a session that ended
 
+In these two the script plays the page of coasys.id. With the real one, from a checkout of `coasys/identity-services` with its packages installed, a phone that holds
+the key and a computer that was linked (`signin-world.mjs`), and a node that is slow, away or new:
+
+    IDENTITY_SERVICES=… AD4M_TOOLS=… AD4M_WORLD=/empty/folder node scripts/check-real-signin.mjs     # PART=1, 2 or 3 for a third of it
+
 ## The program
 
     desktop/pack.sh

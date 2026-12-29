@@ -556,6 +556,8 @@ export class Sheet {
     const box = el('div', 'edit');
     near.after(box);
     this.host.ask(act, box, () => (box.remove(), (this.last = this.drawn = ''), this.look()));
+    // What asks may stand far from what was pressed, under a whole view: it is brought to where one looks.
+    box.scrollIntoView({ block: 'nearest' });
   }
   /** A small button that opens an action's question right under itself. */
   private askBtn(label: string, act: Ask, opts: { icon?: string; variant?: string; tone?: string } = {}): HTMLElement {

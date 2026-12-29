@@ -337,6 +337,9 @@ if (process.env.AD4M_WORLD) {
   await n.go('Model');
   await n.main.locator(':is(button, we-button)', { hasText: 'Add a model' }).first().click();
   ok('a model is made by its fields: what it is for is a choice', /Add a model: Used for · 1 of 5.*Chat.*Search.*Transcription.*Speech/is.test(await n.text()), await n.text());
+  await o.page.waitForTimeout(600);
+  const at = await o.page.locator('.frame.current .sheet .edit').first().evaluate((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), innerHeight]; });
+  ok('and the question stands where it is seen', at[0] >= 0 && at[1] <= at[2], at);
   await o.shot('06-models');
   await o.page.keyboard.press('Escape');
 

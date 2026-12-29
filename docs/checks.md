@@ -117,7 +117,8 @@ Separate people, two executors and a link server that carries signals between th
 ## The node and the door
 
     AD4M_WORLD=… PORT=4179 node scripts/check-node.mjs      # two callers, create, rename, remove, lock, unlock
-    AD4M_WORLD=… PORT=4179 node scripts/check-sheet.mjs     # the page, with and without a node
+    AD4M_WORLD=… PORT=4179 [PART=1|2] node scripts/check-sheet.mjs     # the three places, with and without a node, and that nothing of the old settings is lost
+    AD4M_WORLD=… SINGLE=… node scripts/check-host.mjs        # My host for a guest, for one's own host over the web, and in the program: what is grey, and why
     AD4M_WORLD=… node scripts/check-can.mjs                 # the forecast of every guard against the executor
     node scripts/node-sort.mjs                              # every method, sorted by what it is to an interface
 
@@ -165,5 +166,5 @@ What [bridge.md](bridge.md) says is taken from these two. They need the world of
 With `?meter=1` the page shows the frame times of the last zoom at the bottom. Other address options: `live=N` (keep N frames live),
 `cap=N`, `copies=N`, `tick=ms` (data changes that often), `hold=0` (views change while the camera moves),
 `scene=hand` (frames mounted by hand, without the engine). `?why=1` says why there is a
-chat at a place, or why not. `?closed=1` and `?node=all` are about [the node](node.md#the-node-in-the-settings).
+chat at a place, or why not. `?closed=1` and `?node=all` are about [the node](node.md#my-host-and-the-other-two-places).
 `?me=page` opens [Me](me.md) at once, also where nothing is known.

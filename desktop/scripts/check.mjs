@@ -30,27 +30,26 @@ let { app, page, errors, at } = await launch();
 const shot = async (name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
 const running = () => until(() => page.evaluate(() => window.coasysHost.state().then((s) => s.phase === 'running')), 60_000);
 const node = async (name) => {
-  if (!(await page.locator('.frame.current .sheet').count())) await toSettings(page), await page.waitForSelector('.frame.current .sheet nav');
-  if (name.startsWith('|')) await choose(page, name.slice(1));
-  else await page.locator(`.frame.current .sheet nav button[data-go$="${name}"]`).first().click();
+  if (!(await page.locator('.layer[open] .sheet').count())) await toSettings(page), await page.waitForSelector('.layer[open] .sheet main');
+  await choose(page, name.replace(/^.*\|/, '') || 'machine');
   await page.waitForTimeout(700);
 };
-const row = (label) => page.locator('.frame.current .sheet main .row', { hasText: label }).first();
+const row = (label) => page.locator('.layer[open] .sheet main .srow', { hasText: label }).first();
 /** One of a list, open, and no other: the only one there is stands open by itself. */
 const unfold = async (thing) => {
   await thing.waitFor();
   // The list may be drawn again just then.
   for (let i = 0, held = 0; i < 40 && held < 3; i++) {
-    const so = await thing.evaluate((it) => { const all = [...document.querySelectorAll('.frame.current .sheet details.thing')]; const right = all.every((d) => d.open === (d === it)); for (const d of all) d.open = d === it; return right && it.childElementCount > 1; }).catch(() => false);
+    const so = await thing.evaluate((it) => { const all = [...document.querySelectorAll('.layer[open] .sheet details.thing')]; const right = all.every((d) => d.open === (d === it)); for (const d of all) d.open = d === it; return right && it.childElementCount > 1; }).catch(() => false);
     held = so ? held + 1 : 0;
     await page.waitForTimeout(150);
   }
 };
 const act = async (label, ...values) => {
   // One that is seen: an entry that was open keeps its buttons when it is shut, and can stand first.
-  await page.locator(`.frame.current .sheet main [data-act="${label}"]`).filter({ visible: true }).first().click();
+  await page.locator(`.layer[open] .sheet main [data-act="${label}"]`).filter({ visible: true }).first().click();
   for (const v of values) {
-    const pick = page.locator('.frame.current .sheet .edit button', { hasText: v });
+    const pick = page.locator('.layer[open] .sheet .edit button', { hasText: v });
     if (await pick.count()) await pick.first().click();
     else await page.keyboard.press('ControlOrMeta+A'), await page.keyboard.type(v), await page.keyboard.press('Enter');
     await page.waitForTimeout(80);
@@ -72,7 +71,7 @@ const readKeyPage = async () => { const there = await until(() => keyPage(page).
 const clear = () => page.evaluate(() => {
   const box = (e) => e.getBoundingClientRect();
   const said = [...document.querySelectorAll('.sayings > *')].filter((e) => box(e).height).map(box);
-  const sheet = document.querySelector('.frame.current .sheet');
+  const sheet = document.querySelector('.layer[open] .sheet');
   const apart = said.every((a, i) => said.every((b, j) => i >= j || a.bottom <= b.top) && (!sheet || a.bottom <= box(sheet).top + 1));
   const hit = [...document.querySelectorAll('.sayings button')].filter((b) => box(b).height).every((b) => { const r = box(b); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b; });
   return said.length && apart && hit;
@@ -199,7 +198,7 @@ ok('the node starts again when its page asks for it', await until(() => executor
 await until(async () => (await page.evaluate(() => window.coasysHost.state())).access.token !== first.access.token);
 await running();
 ok('what was read about the keyring does not come back', !(await keyPage(page).isVisible()));
-ok('and nobody has to come back in: the page has the new key', await until(async () => (await page.locator('.gate').isHidden()) && (await page.locator('.frame.current .sheet').count()) === 1) && (await page.evaluate(() => window.coasysHost.state())).access.token !== first.access.token);
+ok('and nobody has to come back in: the page has the new key', await until(async () => (await page.locator('.gate').isHidden()) && (await page.locator('.layer[open] .sheet').count()) === 1) && (await page.evaluate(() => window.coasysHost.state())).access.token !== first.access.token);
 const later = await rpc(page, 'runtime.config');
 ok('the setting is in force now', !later.restartPending && later.values.mcp_port === 28777, later);
 
@@ -209,15 +208,15 @@ await node('|Trusted');
 await act('Trust somebody', did);
 ok('somebody trusted is in the list of the node', await until(async () => (await rpc(page, 'agent.getTrustedAgents')).includes(did)));
 await page.waitForTimeout(500);
-await unfold(page.locator('.frame.current .sheet details.thing', { hasText: did }).first());
+await unfold(page.locator('.layer[open] .sheet details.thing', { hasText: did }).first());
 // In which order the node names them is another each time: the button is that of the one it is about.
-await page.locator('.frame.current .sheet details.thing', { has: page.locator('summary', { hasText: did }) }).locator('[data-act="Trust no longer"]').click();
-ok('the question names whom it is about', (await page.locator('.frame.current .sheet .edit').innerText()).includes(did));
-await page.locator('.frame.current .sheet .edit button.danger').click();
+await page.locator('.layer[open] .sheet details.thing', { has: page.locator('summary', { hasText: did }) }).locator('[data-act="Trust no longer"]').click();
+ok('the question names whom it is about', (await page.locator('.layer[open] .sheet .edit').innerText()).includes(did));
+await page.locator('.layer[open] .sheet .edit button.danger').click();
 ok('and gone again when it is taken back', await until(async () => !(await rpc(page, 'agent.getTrustedAgents')).includes(did)));
 await node('|Endpoint');
-await until(() => page.locator('.frame.current .sheet details.thing', { hasText: 'Test endpoint' }).count());
-await unfold(page.locator('.frame.current .sheet details.thing', { hasText: 'Test endpoint' }).first());
+await until(() => page.locator('.layer[open] .sheet details.thing', { hasText: 'Test endpoint' }).count());
+await unfold(page.locator('.layer[open] .sheet details.thing', { hasText: 'Test endpoint' }).first());
 await row('Name').locator('button').first().click();
 await page.keyboard.press('ControlOrMeta+A');
 await page.keyboard.type('Another name');
@@ -235,7 +234,7 @@ await shot('06-who-may-join');
 for (const [i, name] of ['Trusted', 'Standard', 'Found', 'Prompt', 'Network', 'Used', 'Tenant', 'Account', 'Invite', 'Hosting', 'Wallet'].entries()) {
   await node(`|${name}`);
   await page.waitForTimeout(name === 'Found' ? 2500 : 900);
-  const text = await page.locator('.frame.current .sheet main').innerText();
+  const text = await page.locator('.layer[open] .sheet main').innerText();
   ok(`the page ${name} has an answer of the node`, text.length > 40 && !/\b(loading|unavailable|not-supported|no such call|Unknown method)\b/i.test(text), text);
   await shot(`07-${String(i).padStart(2, '0')}-${name}`);
 }
@@ -244,26 +243,26 @@ for (const [i, name] of ['Trusted', 'Standard', 'Found', 'Prompt', 'Network', 'U
 if (process.env.TEST_AI !== 'no') {
   await node('|Settings');
   await row('what local AI runs on').locator('button').first().click();
-  await page.locator('.frame.current .sheet .edit .picks button', { hasText: 'cpu' }).click();
+  await page.locator('.layer[open] .sheet .edit .picks button', { hasText: 'cpu' }).click();
   await until(() => settings().local_ai_device === 'cpu');
-  await until(async () => !(await page.locator('.frame.current .sheet .edit').count()));
-  await act('Start the node again', 'Start the node again');
+  await until(async () => !(await page.locator('.layer[open] .sheet .edit').count()));
+  await act('Start the host again', 'Start the host again');
   // How often its page goes away while the node starts: once.
-  await page.evaluate(() => { let was = Boolean(document.querySelector('.frame.current .sheet')); window.went = 0; new MutationObserver(() => { const is = Boolean(document.querySelector('.frame.current .sheet')); if (was && !is) window.went++; was = is; }).observe(document.body, { subtree: true, childList: true }); });
+  await page.evaluate(() => { let was = Boolean(document.querySelector('.layer[open] .sheet')); window.went = 0; new MutationObserver(() => { const is = Boolean(document.querySelector('.layer[open] .sheet')); if (was && !is) window.went++; was = is; }).observe(document.body, { subtree: true, childList: true }); });
   await until(async () => !(await rpc(page, 'runtime.config')).restartPending, 60_000);
   await running();
-  await until(() => page.locator('.frame.current .sheet main h2', { hasText: 'Settings' }).count());
-  ok('the node starts again from its settings, and one is where one was', await page.locator('.frame.current .sheet main h2', { hasText: 'Settings' }).count() === 1);
+  await until(() => page.locator('.layer[open] .sheet main h2', { hasText: 'Settings' }).count());
+  ok('the node starts again from its settings, and one is where one was', await page.locator('.layer[open] .sheet main h2', { hasText: 'Settings' }).count() === 1);
   await page.waitForTimeout(2500);
   const went = await page.evaluate(() => window.went);
-  ok('its page goes away once at most, and not again when the identity answers', went <= 1 && (await page.locator('.frame.current .sheet nav').count()) === 1, went);
+  ok('its page goes away once at most, and not again when the identity answers', went <= 1 && (await page.locator('.layer[open] .sheet main').count()) === 1, went);
   await node('|LocalAi');
-  const view = () => page.locator('.frame.current .sheet main').innerText();
+  const view = () => page.locator('.layer[open] .sheet main').innerText();
   await until(async () => /0\.8b/.test(await view()));
-  const edit = page.locator('.frame.current .sheet .edit');
+  const edit = page.locator('.layer[open] .sheet .edit');
   let offered, question;
   const begin = async (which = '0.8b') => {
-    await page.locator('.frame.current .sheet main [data-act="Choose a model"]').click();
+    await page.locator('.layer[open] .sheet main [data-act="Choose a model"]').click();
     offered = await edit.locator('.picks button').allInnerTexts();
     await edit.locator('.picks button', { hasText: which }).click();
     await edit.locator('.go').click();
@@ -294,11 +293,11 @@ if (process.env.TEST_AI !== 'no') {
   await page.waitForTimeout(800);
   await shot('12-ai-larger');
   await node('|Model');
-  const chosen = page.locator('.frame.current .sheet details.thing', { hasText: '2b' }).first();
+  const chosen = page.locator('.layer[open] .sheet details.thing', { hasText: '2b' }).first();
   await chosen.locator('summary').click();
   await chosen.locator('[data-act="Try it"]').click();
   await page.keyboard.press('Enter');
-  const said = await until(() => page.locator('.frame.current .sheet .result').innerText(), 120_000);
+  const said = await until(() => page.locator('.layer[open] .sheet .result').innerText(), 120_000);
   ok(`it answers: ${String(said).slice(0, 160)}`, said?.length > 5 && !/among meanings/.test(said));
   await shot('12-ai-answers');
   await node('|Standard');
@@ -311,9 +310,9 @@ await shot('13-an-app-asks');
 ok('with nothing under or over it', await until(clear, 3000));
 await page.locator('.urgent button').click();
 await page.waitForTimeout(600);
-await unfold(page.locator('.frame.current .sheet details.thing').first());
+await unfold(page.locator('.layer[open] .sheet details.thing').first());
 await act('Let it in', 'Let it in');
-const code = await until(() => page.locator('.frame.current .sheet .result').innerText(), 8000);
+const code = await until(() => page.locator('.layer[open] .sheet .result').innerText(), 8000);
 ok('it is let in after a question, and there is a code to give it', /Give this code to A small calendar: \d+/.test(code ?? ''), code);
 await shot('13-let-in');
 
@@ -329,7 +328,7 @@ ok('and the logs', await until(() => existsSync(path.join(HOME, 'logs.tar.gz')) 
 const PASS = 'a password for the copy';
 await answers(app, { save: path.join(HOME, 'all.copy'), button: 0 });
 await act('Save a copy of everything', 'Choose where');
-await page.locator('.frame.current .sheet .edit input[type=password]').fill(PASS);
+await page.locator('.layer[open] .sheet .edit input[type=password]').fill(PASS);
 await page.keyboard.press('Enter');
 ok('a copy of everything is saved, and the node runs again', await until(() => existsSync(path.join(HOME, 'all.copy')), 60_000) && (await until(() => executors().length === 1)) && (await running()));
 ok('it is sealed', !readFileSync(path.join(HOME, 'all.copy')).includes('coasys-browser.json'));
@@ -341,16 +340,16 @@ await shot('14-sound');
 // ---- the machine, and a node that is off ----
 await node('machine|');
 await page.waitForTimeout(1500);
-const lines = await page.locator('.frame.current .sheet main .lines').innerText();
+const lines = await page.locator('.layer[open] .sheet main .lines').innerText();
 ok('the log lines are those of the node', /rust_executor|holochain/i.test(lines) && lines.split('\n').some((l) => l.length > 40 && readFileSync(path.join(FOLDER, 'logs/node/executor-0.log'), 'utf8').includes(l.trim().slice(30, 80))), lines);
 await shot('08-this-machine');
-await act('Stop the node', 'Stop the node');
+await act('Stop the host', 'Stop the host');
 ok('stopped from its page: no process', await until(() => executors().length === 0));
 await page.waitForTimeout(1200);
 ok('it says that it is off, and what was read is still there', /is off/.test(await page.locator('.gate').innerText()) && /off|no/.test(await row('running').innerText()));
 ok('beside the page, and not on it', await until(clear, 3000));
 await shot('09-off');
-await act('Start the node');
+await act('Start the host');
 ok('and started from there', await until(() => executors().length === 1) && (await running()));
 await page.waitForTimeout(800);
 process.kill(executors()[0], 'SIGKILL');
@@ -427,13 +426,13 @@ const second = spawn(process.env.APP ?? path.join(path.resolve(import.meta.dirna
 ok('a second start ends by itself, and the first one stays the only one', await Promise.race([new Promise((r) => second.on('exit', () => r(true))), new Promise((r) => setTimeout(() => r(false), 20_000))]) && executors().length === 1);
 await node('|LocalAi');
 await page.waitForTimeout(2500);
-await page.locator('.frame.current .sheet main [data-act="Choose a model"]').click();
+await page.locator('.layer[open] .sheet main [data-act="Choose a model"]').click();
 // The larger of the two in the middle, or the smaller one where only that has room.
-await page.locator('.frame.current .sheet .edit .picks button', { hasText: /\b(2b|4b)\b/ }).last().click();
-await page.locator('.frame.current .sheet .edit .go').click();
-await page.locator('.frame.current .sheet .edit button', { hasText: 'Choose a model' }).last().click();
-const broke = await until(async () => { const x = await page.locator('.frame.current .sheet main').innerText(); return /to go on/.test(x) && x; }, 90_000);
-ok('a download that breaks says so, and how to go on', Boolean(broke), await page.locator('.frame.current .sheet main').innerText());
+await page.locator('.layer[open] .sheet .edit .picks button', { hasText: /\b(2b|4b)\b/ }).last().click();
+await page.locator('.layer[open] .sheet .edit .go').click();
+await page.locator('.layer[open] .sheet .edit button', { hasText: 'Choose a model' }).last().click();
+const broke = await until(async () => { const x = await page.locator('.layer[open] .sheet main').innerText(); return /to go on/.test(x) && x; }, 90_000);
+ok('a download that breaks says so, and how to go on', Boolean(broke), await page.locator('.layer[open] .sheet main').innerText());
 await shot('15-broken-download');
 await answers(app, { button: 0 });
 await app.close();
@@ -472,17 +471,17 @@ if (words) {
   await answers(app, { open: path.join(HOME, 'all.copy'), button: 0 });
   await app.evaluate(({ app }) => { app.relaunch = () => { globalThis.again = true; }; });
   await act('Bring a copy back', 'Choose the file');
-  await page.locator('.frame.current .sheet .edit input[type=password]').fill('not the password at all');
+  await page.locator('.layer[open] .sheet .edit input[type=password]').fill('not the password at all');
   await page.keyboard.press('Enter');
-  await page.locator('.frame.current .sheet .edit button.danger').click();
-  ok('a copy with a wrong password changes nothing', await until(async () => /password is another one/.test(await page.locator('.frame.current .sheet main').innerText()), 60_000), await page.locator('.frame.current .sheet main').innerText());
+  await page.locator('.layer[open] .sheet .edit button.danger').click();
+  ok('a copy with a wrong password changes nothing', await until(async () => /password is another one/.test(await page.locator('.layer[open] .sheet main').innerText()), 60_000), await page.locator('.layer[open] .sheet main').innerText());
   await until(async () => page.evaluate(() => window.coasysHost.state().then((s) => s.phase === 'running')), 60_000);
   await page.waitForTimeout(1500);
   await act('Bring a copy back', 'Choose the file');
-  await page.locator('.frame.current .sheet .edit input[type=password]').fill(PASS);
+  await page.locator('.layer[open] .sheet .edit input[type=password]').fill(PASS);
   await page.keyboard.press('Enter');
   const gone = new Promise((r) => app.on('close', r));
-  await page.locator('.frame.current .sheet .edit button.danger').click();
+  await page.locator('.layer[open] .sheet .edit button.danger').click();
   await Promise.race([gone, new Promise((r) => setTimeout(r, 60_000))]);
   await until(() => left().length === 0, 15_000);
   ({ app, page } = await launch({ HOME: there }));

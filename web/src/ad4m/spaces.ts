@@ -5,7 +5,7 @@
  */
 import { addPort, dropPort, pokeAll } from '../engine';
 import type { Agents } from '../agent/port';
-import type { Writer } from '../node/source';
+import type { NodeSource, Writer } from '../node/source';
 import type { MediaSession } from '../call';
 import { joinMedia } from './media';
 import { roomOf } from './we';
@@ -72,6 +72,8 @@ export class Ad4mSpaces {
   addressOf = (source: string): string | undefined => { const uuid = this.spaceOf(source); return uuid === undefined ? undefined : this.spaces.get(uuid)?.handle.sharedUrl; };
   /** The source of the shared place with this address, when it is here. */
   placeAt = (address: string): string | undefined => { const uuid = [...this.spaces].find(([, s]) => s.handle.sharedUrl === address)?.[0]; return uuid === undefined ? undefined : sourceOf(this.url, uuid); };
+  /** The host itself: what this sign-in may do there, and what anybody may know of it. */
+  host?: Pick<NodeSource, 'verdictOn' | 'who' | 'caller'>;
   /** I have another name or picture: read anew here, and said to who is in a space with me. */
   faceNow = async (): Promise<void> => {
     await this.reader.anew(this.reader.me);

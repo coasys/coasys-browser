@@ -32,7 +32,7 @@ const sample = {
 
 const browser = await launch();
 try {
-  const desk = await person(await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark' }), { query: 'me=page', shut: true });
+  const desk = await person(await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark' }), { query: 'me=page&machine=1', shut: true });
   const { page } = desk;
   const dialog = () => page.evaluate(() => {
     const d = document.querySelector('dialog.me-page');
@@ -60,11 +60,12 @@ try {
   const want = ['Ada', 'Gardens', 'Coasys ID', 'did:scid:coasys:1:abc', 'This host', 'a device', 'Signed this session in', 'You created your ID', 'You added a sign-in', 'with your recovery phrase', 'Adding a device is on your phone.', 'Removing a device is on your phone.', 'Replacing the master key is on your phone.', 'The recovery phrase is only on paper. Using it is on your phone.'];
   ok('what it was told is there, in the layer only', want.every((line) => shown.text.includes(line)) && shown.title === 'Ada', want.filter((line) => !shown.text.includes(line)));
   ok('a key, a token and the words node and executor are not', !/z6Mk|salt|proof|offer|grant-secret|store\.example|\b(node|executor)\b/i.test(`${shown.text}\n${shown.html}`) && !/\b(abandon|zoo|legal|wine)\b/.test(shown.text), shown.text.slice(0, 400));
-  const ways = await page.locator('dialog.me-page [data-way]').allInnerTexts();
-  ok('from here one goes to the connection and to this app, and not into the settings', ways.join() === 'Connection,This app', ways);
-  await page.locator('dialog.me-page [data-way="this app"]').click();
-  ok('one of them closes it and opens the looks', await page.evaluate(() => !window.browser.me.opened && document.querySelector('dialog.mine').open && Boolean(document.querySelector('dialog.mine [data-look]'))));
-  await page.evaluate(() => { document.querySelector('dialog.mine').close(); window.browser.me.open(); });
+  const ways = await page.locator('dialog.me-page [data-way] .sname').allInnerTexts();
+  ok('behind it are two pages, one deep', ways.join() === 'Sign-in and recovery,Your profile, field by field', ways);
+  await page.locator('dialog.me-page [data-way]').first().click();
+  ok('one of them opens in the same layer, with a way back', await page.evaluate(() => window.browser.me.page === 'keys' && document.querySelector('dialog.me-page').open && !document.querySelector('dialog.me-page .layer-back').hidden));
+  await page.locator('dialog.me-page .layer-back').click();
+  ok('and Back is Me again', await page.evaluate(() => window.browser.me.page === '' && Boolean(document.querySelector('dialog.me-page .me-cols')) && !document.querySelector('dialog.me-page .sheet')));
   const face = await page.evaluate(() => {
     const img = document.querySelector('dialog.me-page img');
     const ring = document.querySelector('dialog.me-page .me-face')?.getBoundingClientRect();
@@ -109,7 +110,7 @@ try {
   });
   ok('Close closes it and the focus leaves it', closed.opened === false && closed.open === false && closed.inside === false, closed);
 
-  const phone = await person(await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' }), { query: 'me=page', shut: true });
+  const phone = await person(await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' }), { query: 'me=page&machine=1', shut: true });
   await phone.page.evaluate((known) => window.browser.me.show(known), sample);
   const narrow = await phone.page.evaluate(() => {
     const d = document.querySelector('dialog.me-page');

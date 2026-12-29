@@ -48,7 +48,8 @@ await page.addInitScript(() => { try { localStorage.setItem('ways', 'old'); } ca
   await settle(800);
   return {
     page, errors, wire, asked, settle,
-    go: async (...ids) => { await page.evaluate((p) => { const { plane, world } = window.browser; return plane.go(p.length ? world.wayTo(...p) : ['home']); }, ids); await settle(); },
+    // The host has no level of its own on the map any more. What a view does over its things is looked at past that, by the camera itself.
+    go: async (...ids) => { await page.keyboard.press('Escape'); await page.evaluate((p) => { const { fly, world } = window.browser; document.querySelectorAll('dialog.layer[open]').forEach((d) => d.querySelector('.layer-x').click()); return fly(p.length ? world.wayTo(...p) : ['home']); }, ids); await settle(); },
     mode: async (m) => { await page.evaluate((m) => { const { world, plane } = window.browser; world.setMode(plane.current, m); plane.refresh(); }, m); await settle(700); },
     tree: (address) => page.evaluate(([n, a]) => window.browser.engine.open(n, a) ?? '', [N, address]),
     links: (id) => page.evaluate((i) => window.browser.world.links(i).map((l) => l.child), id),
@@ -66,19 +67,18 @@ await page.addInitScript(() => { try { localStorage.setItem('ways', 'old'); } ca
 }
 /** What no view may do stands on the browser's own page of the node: a list on the left, the thing, its button, what it needs, and yes. */
 const host = async (p, noun, title, act, { value, yes = true } = {}) => {
-  await p.go(`${N}|`);
-  await p.mode('view');
+  await p.go();
   await choose(p.page, noun);
   await p.page.waitForTimeout(300);
-  if (title) await p.page.locator('.frame.current .sheet .thing summary', { hasText: title }).first().click();
-  await p.page.locator(`.frame.current .sheet .deeds button[data-act="${act}"]`).first().click();
-  if (value !== undefined) { await p.page.locator('.frame.current .sheet .edit input').fill(value); await p.page.keyboard.press('Enter'); }
+  if (title) await p.page.locator('.layer[open] .sheet .thing summary', { hasText: title }).first().click();
+  await p.page.locator(`.layer[open] .sheet .deeds [data-act="${act}"]`).first().click();
+  if (value !== undefined) { await p.page.locator('.layer[open] .sheet .edit input').fill(value); await p.page.keyboard.press('Enter'); }
   // What else it could be told is left as it is.
-  const none = p.page.locator('.frame.current .sheet .edit .picks button', { hasText: '–' });
+  const none = p.page.locator('.layer[open] .sheet .edit .picks button', { hasText: '–' });
   if (await none.count()) await none.first().click();
-  const ask = p.page.locator('.frame.current .sheet .edit .ask');
+  const ask = p.page.locator('.layer[open] .sheet .edit .ask');
   const question = await ask.textContent({ timeout: 800 }).catch(() => '');
-  if (question) await p.page.locator('.frame.current .sheet .edit button', { hasText: yes ? act : 'No' }).first().click();
+  if (question) await p.page.locator('.layer[open] .sheet .edit button', { hasText: yes ? act : 'No' }).first().click();
   await p.page.waitForTimeout(300);
   return question;
 };
@@ -93,7 +93,8 @@ const op = await open(world.admin);
 ok('the node is no circle beside the spaces, it is behind my face', !(await op.links('home')).includes(`${N}|`) && (await op.page.evaluate(() => window.browser.world.node)) === `${N}|`);
 await toSettings(op.page);
 await op.settle();
-ok('and that opens it', (await op.page.evaluate(() => window.browser.plane.current)) === `${N}|` && /What is here/i.test(await op.text()), await op.text());
+ok('and that opens it, in a layer over the home', (await op.page.evaluate(() => window.browser.plane.current)) === 'home' && /AI models[\s\S]*Backup/.test(await op.page.locator('.layer[open]').innerText()), await op.page.locator('.layer[open]').innerText());
+await op.page.keyboard.press('Escape');
 await op.go();
 await op.shot('01-level-0');
 await op.go(`${N}|`);
@@ -160,7 +161,7 @@ ok('a passphrase is never typed into a view', (await op.page.locator('.frame.cur
 await host(op, 'Agent', '', LOCK, { value: 'throwaway' });
 ok('lock: the executor says it is locked', await (async () => { for (let i = 0; i < 40; i++) { if ((await outside.call('agent.isLocked')) === true) return true; await new Promise((r) => setTimeout(r, 100)); } return false; })());
 ok('lock: the agent\'s record follows, by the event', await op.until((s) => /isUnlocked false/.test(window.browser.engine.open(s, 'Agent/-')), N));
-ok('lock: the passphrase is not kept in the form', (await (async () => { await op.page.locator(`.frame.current .sheet .deeds button[data-act="${LOCK}"]`).click(); const v = await op.page.locator('.frame.current .sheet .edit input').inputValue(); await op.page.keyboard.press('Escape'); return v; })()) === '');
+ok('lock: the passphrase is not kept in the form', (await (async () => { await op.page.locator(`.layer[open] .sheet .deeds [data-act="${LOCK}"]`).click(); const v = await op.page.locator('.layer[open] .sheet .edit input').inputValue(); await op.page.keyboard.press('Escape'); return v; })()) === '');
 const whileLocked = await op.page.evaluate(() => window.node.rpc.call('perspective.all').then((l) => `${l.length} perspectives`, (e) => `refused ${e.code}`));
 console.log(`     while locked, the page's open socket still reads: ${whileLocked}`);
 await op.settle();
@@ -199,7 +200,7 @@ await few.page.close();
 const shown = await open(world.token, 'closed=1');
 await shown.go(`${N}|`);
 const withClosed = await shown.tree('');
-ok('asked for, the closed groups come with their reason', /NAME Settings[\s\S]*?WHAT "only the operator of this node"/.test(withClosed) && /NAME Language[\s\S]*?WHAT "needs language:READ"/.test(withClosed), withClosed.slice(0, 900));
+ok('asked for, the closed groups come with their reason', /NAME Settings[\s\S]*?WHAT "only the operator of this host"/.test(withClosed) && /NAME Language[\s\S]*?WHAT "needs language:READ"/.test(withClosed), withClosed.slice(0, 900));
 await shown.settle(1500);
 await shown.shot('13-node-data-grant-closed');
 await shown.go(`${N}|`, `${N}|Perspective`);

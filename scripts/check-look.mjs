@@ -100,15 +100,15 @@ await p.settle(400);
 
 // ---- a choice of the look ----
 await toApp(page);
-await page.locator('.mine [data-look=glow-light]').click();
+await page.locator('.layer[open] [data-look=glow-light]').click();
 ok('the light side can be chosen', (await page.evaluate(() => document.documentElement.dataset.look)) === 'glow-light');
-await page.locator('.mine .shut').click();
+await page.locator('.layer[open] .layer-x').click();
 await page.reload();
 await p.settle(800);
 ok('and it is so the next time', (await page.evaluate(() => document.documentElement.dataset.look)) === 'glow-light');
 await toApp(page);
-await page.locator('.mine [data-look=system]').click();
-await page.locator('.mine .shut').click();
+await page.locator('.layer[open] [data-look=system]').click();
+await page.locator('.layer[open] .layer-x').click();
 
 const press = async (id) => { const r = await page.evaluate((i) => { const b = [...document.querySelectorAll('.frame.near')].find((e) => e.dataset.path.endsWith(`/${i}`)).querySelector('.disc').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height * 0.3, b.width]; }, id); await page.mouse.click(r[0], r[1]); await page.waitForTimeout(250); return r[2]; };
 

@@ -46,14 +46,14 @@ export function gate(host: Host): HTMLElement {
     else if (note) box.replaceChildren(el('h1', '', 'Where your key is'), el('p', '', NOTE), el('p', 'for', 'Whoever can read your files can use your agent. With a keyring, such as the one of GNOME or KDE, this app seals it by itself at its next start.'), press('Got it', () => (localStorage.setItem(READ, 'yes'), (shown = ''), look())));
     else if (phase === 'failed') {
       const log = el('pre', '', lines.join('\n'));
-      box.replaceChildren(el('h1', '', been ? 'Your node stopped' : 'Your node did not start'), el('p', '', words), ...(lines.length ? [el('p', 'for', 'The last it said:'), log] : []), press('Try again', quietly(host.start)), press('Open its folder', host.openFolder));
+      box.replaceChildren(el('h1', '', been ? 'Your host stopped' : 'Your host did not start'), el('p', '', words), ...(lines.length ? [el('p', 'for', 'The last it said:'), log] : []), press('Try again', quietly(host.start)), press('Open its folder', host.openFolder));
       log.scrollTop = log.scrollHeight;
     } else if (whole) {
-      box.replaceChildren(el('i'), el('h1', '', phase === 'off' ? 'Your node is off' : first ? 'One moment, the first time' : 'One moment'), el('p', '', `${words || 'Starting'}…`),
-        el('p', 'for', first ? 'This app has a node of its own, with an agent of its own. Both are being made now. After that you say who you are.' : ''), clock,
+      box.replaceChildren(el('i'), el('h1', '', phase === 'off' ? 'Your host is off' : first ? 'One moment, the first time' : 'One moment'), el('p', '', `${words || 'Starting'}…`),
+        el('p', 'for', first ? 'This app has a host of its own, with an agent of its own. Both are being made now. After that you say who you are.' : ''), clock,
         ...(facts.key === 'file' ? [el('p', 'note', NOTE)] : []), ...(phase === 'off' ? [press('Start', quietly(host.start))] : []));
     } else {
-      const text = phase === 'off' ? 'Your node is off: nothing new comes, and nothing can be written.' : phase === 'stopping' ? 'Your node stops…' : `${words || 'Your node starts'}…`;
+      const text = phase === 'off' ? 'Your host is off: nothing new comes, and nothing can be written.' : phase === 'stopping' ? 'Your host stops…' : `${words || 'Your host starts'}…`;
       box.replaceChildren(el('span', '', text), ...(lines.length ? [el('code', '', lines.at(-1))] : []), ...(phase === 'off' ? [press('Start', quietly(host.start))] : []));
     }
   };

@@ -115,7 +115,7 @@ export function templateData({ template, values }: Choice, name: string): Record
 /** A link language for one new place, from the one that was chosen: its address. */
 export async function linkLanguage(rpc: Rpc, name: string): Promise<string> {
   const it = chosen(await known(rpc));
-  if (!it || (!it.own && !fits(it))) throw { code: 501, message: 'this node knows no language to share a space with' };
+  if (!it || (!it.own && !fits(it))) throw { code: 501, message: 'this host knows no language to share a space with' };
   const no = missing(it);
   if (no) throw Object.assign(new Error(no), { code: 422 });
   const { address } = (await rpc.call(LINKS.apply, { sourceLanguageHash: it.template.address, templateData: JSON.stringify(templateData(it, name)) })) as { address: string };

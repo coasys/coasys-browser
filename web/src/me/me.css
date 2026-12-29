@@ -132,7 +132,6 @@ video.me-cut { scale: -1 1; }
   width: 1px;
   background: var(--line);
 }
-.me-ways { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 800px) {
   .me-cols { grid-template-columns: minmax(0, 1fr); gap: 26px; padding: 8px 16px 48px; }
   .me-face { width: 156px; height: 156px; padding: 10px; }

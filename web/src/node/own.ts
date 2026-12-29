@@ -161,6 +161,8 @@ async function aiSetup(o: Own): Promise<Row> {
   }));
   return {
     canManageAi: permits('ai.models'), canConfigureAi, canManageAiEndpoints, canUseLocalAi, canConfigureLocalAi,
+    // What one may not do is not on the page: why it is not, is.
+    why: canConfigureAi ? '' : 'You can use these models, not change them: who runs this node adds models and servers.',
     aiSetupOptions: [...(canConfigureLocalAi ? ['local'] : []), ...(canConfigureAi ? ['server', 'skip'] : [])],
     pending, error: String(o.kept.get('aiError') ?? ''), localAi, aiDetectedEndpoints: rows(o.kept.get('detected')).map(e => describeDetected({ kind: endpointKinds[String(e.kind)] ?? 'openai-compatible', baseUrl: String(e.baseUrl), capabilities: [], models: (e.servedModels ?? []) as string[] })), aiInstallLinks: [{ label: 'Ollama', url: AI_SERVER_INSTALL_LINKS.ollama }, { label: 'speaches', url: AI_SERVER_INSTALL_LINKS.speaches }],
     aiModels: publicModels.map(m => describeModel(m, publicEndpoints)),

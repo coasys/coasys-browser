@@ -359,3 +359,12 @@ test('a choice left open is not sent to the node as an empty word', async () => 
   for (const call of calls.filter((c) => c.method === 'ai.addModel' || c.method === 'ai.updateModel'))
     assert.deepEqual(call.params.model, { modelType: 'LLM', endpointId: 'e', remoteModel: 'm1', name: 'm1' });
 });
+
+test('who may see the models and not change them is told why', async () => {
+  const { own } = fixture();
+  const why = async () => ((await READS.aiSetup(own)) as { settings: { why: string } }).settings.why;
+  assert.equal(await why(), '');
+  own.allows = (method) => !['ai.addModel', 'ai.endpoints', 'ai.addEndpoint', 'ai.localInstall', 'ai.localStatus'].includes(method);
+  assert.match(await why(), /not change them.*who runs this node/);
+  assert.match(readFileSync(new URL('../../../trees/node/ai-setup.tree', import.meta.url), 'utf8'), /thing\/values\/settings\/why/);
+});

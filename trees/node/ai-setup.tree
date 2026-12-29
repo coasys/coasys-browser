@@ -23,6 +23,12 @@ VIEW
                 we:alert
                   PROP ( NAME tone, VALUE "danger" )
                   TEXT <thing/values/settings/error>
+            IF
+              TEST <thing/values/settings/why>
+              THEN
+                we:text
+                  PROP ( NAME color, VALUE "text-muted" )
+                  TEXT <thing/values/settings/why>
             we:Column
               PROP ( NAME bg, VALUE "surface" )
               PROP ( NAME border, VALUE "1px solid border" )

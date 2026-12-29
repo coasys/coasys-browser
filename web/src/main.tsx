@@ -29,6 +29,7 @@ import { Hints, Horizon, Mine, Rail } from './chrome';
 import { Ground } from './ground';
 import { Home } from './home';
 import './home.css';
+import './me/me.css';
 import { Listing, turn } from './listing';
 import { Strip } from './sift';
 import './list.css';
@@ -78,6 +79,8 @@ import { Guide } from './guide';
 import { EXAMPLE, BEGINNINGS } from './scenario';
 import { dnaOf, makeSpace, READY } from './ad4m/dna';
 import type { Rpc } from './node/rpc';
+import { readMe } from './node/meRead';
+import { mePage } from './me/page';
 import { file, names } from './trees';
 import { onHostSettings } from './hostOpen';
 import { hostWish } from './node/hostWish';
@@ -1166,6 +1169,16 @@ const begin = (line: Rpc) => BEGINNINGS.map(({ from, label, icon, share, kinds: 
   const kinds = known ?? (part(tree, 'DNA')?.[3] ?? []).filter((s) => s[0] === 'SHAPE').map((s) => textOf(s, 'LABEL') ?? textOf(s, 'NAME'));
   return { key: from, label, icon, share, hue: Number(part(tree, 'COLOUR')?.[1] ?? 90), name: label, whatFor: `It begins with ${kinds.slice(0, -1).join(', ')} and ${kinds.at(-1)}.`, make: (name: string) => makeSpace(line, known ? READY[from] : dnaOf(tree), name, Boolean(share)) };
 });
+/** Me, until it hangs in the corner. `?me=page` opens the layer. It asks nothing until a line is handed to it. */
+const me = q.get('me') === 'page' ? mePage() : undefined;
+if (me) document.body.append(me.el);
+let meTicket = 0;
+const hearMe = (line?: Rpc): void => {
+  if (!me) return;
+  const mine = ++meTicket;
+  if (!line) return void me.show({});
+  void readMe(line).then((known) => { if (mine === meTicket) me.show(known); }, () => { if (mine === meTicket) me.show({}); });
+};
 if (shown === world)
   document.body.append(
     door(async (spaces, beside, origin, line) => {
@@ -1173,6 +1186,7 @@ if (shown === world)
       if (!spaces) await Promise.race([called.leave(), new Promise((ok) => setTimeout(ok, 3000))]).catch((e) => console.warn('leaving the call', e));
       world.beginnings = line ? begin(line) : [];
       joins = line;
+      hearMe(line);
       // Who logs out leaves no trace of where they were.
       if (!spaces && carrier) forgetWhere(sessionStorage), (before = undefined);
       const before_ = world.links(world.root).length;
@@ -1220,4 +1234,5 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, sets, map, outline, maybes, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, side, tools, panel, since: () => sinceLine, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });
+if (CHECKS) Object.assign(window, { browser: { look, sets, map, outline, maybes, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, side, tools, panel, since: () => sinceLine, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands, me } });
+if (me) me.open();

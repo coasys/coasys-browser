@@ -771,8 +771,14 @@ const greet = (): void => {
   hello.replaceChildren(el('b', '', world.label(plane.current).name), el('span', 'say', it.text), got);
   hello.hidden = false;
 };
-// A letter alone is no name: a finger has nothing to rest with, so a press says it.
-stage.addEventListener('click', (e) => { const d = e.target instanceof Element && e.target.closest<HTMLElement>('.faces .dot'); if (d && d.title) say(d.title); });
+// A letter alone is no name: a finger has nothing to rest with, so a press says it, and opens the same card as any other face.
+stage.addEventListener('click', (e) => {
+  const d = e.target instanceof Element ? e.target.closest<HTMLElement>('.faces .dot') : null;
+  if (!d?.title || d.classList.contains('more')) return;
+  say(d.title);
+  const id = d.closest<HTMLElement>('.frame')?.dataset.path?.split('/').pop();
+  if (d.dataset.person && id) openWho(id, d.dataset.person);
+});
 const map = new MapView(stage, plane, world, (id) => hands.choosing(id), () => { keepHere(); step(); });
 tools = new Tools({
   world, plane, hands, map, stage, say, nav, phone,
@@ -978,13 +984,24 @@ bar.setLive(true);
 
 /** A person of this space: the same card, wherever their face was pressed. */
 let faceOpen = '';
-showPerson = (did: string): void => {
-  const { source } = split(plane.current);
+const openWho = (space: string, did: string): void => {
+  const { source } = split(space);
   const tree = did && source ? world.tree(`${source}|${coded(did)}`) : null;
-  if (!tree || tree[0] !== 'RECORD') return say('Nothing more is known about them here.');
-  faceOpen = did;
-  showCard(whoFrom(tree), () => { faceOpen = ''; });
+  if (tree?.[0] === 'RECORD') {
+    faceOpen = did;
+    showCard(whoFrom(tree), () => { faceOpen = ''; });
+    return;
+  }
+  // The place already says their name. What the agent language did not write is left out, and a key is never the heading.
+  const known = source ? world.label(`${source}|`).faces?.find((f) => f.did === did) : undefined;
+  if (known?.name || known?.picture) {
+    faceOpen = did;
+    showCard({ name: known.name, picture: known.picture }, () => { faceOpen = ''; });
+    return;
+  }
+  say('Nothing more is known about them here.');
 };
+showPerson = (did: string): void => openWho(plane.current, did);
 called.tiles.who = (did) => showPerson(did);
 map.onPerson = (did) => showPerson(did);
 let lastMotion = '';

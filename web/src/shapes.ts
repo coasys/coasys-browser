@@ -15,6 +15,7 @@
  * The executor checks a write against the shape and the caller's capability. It knows no rule about
  * whose record it is, and neither does this.
  */
+import { ordered } from './dna-edit';
 import type { Tree } from './tree';
 
 /** A field of a shape, as SHACL says it. `interpretation_hint` is the sentence that says what it is for. */
@@ -36,7 +37,13 @@ export interface PropertyShape {
   max_count?: number;
   setter?: object[];
   adder?: object[];
-  in?: { value: string; label?: string }[];
+  in?: { value: string; label?: string; /** The colour somebody gave the word. */ hue?: number }[];
+  /** What stands beside the shape (`dna-edit.ts`): the word people read, that it is not shown, and what a text is. */
+  label?: string;
+  hide?: boolean;
+  is?: string;
+  /** A thing is called by it. */
+  identity?: boolean;
   /** What a space in the page may say beyond SHACL: a change counts after a restart, it is a secret, where it belongs. */
   restart?: boolean;
   secret?: boolean;
@@ -47,7 +54,7 @@ export interface PropertyShape {
   unit?: string;
 }
 /** `uri` is the shape's own address, `parents` those of the shapes it says it is one of. */
-export interface Shape { name: string; cls: string; uri?: string; hint?: string; label?: string; colour?: number; icon?: string; /** Of what is suggested in a call it is shown before the others: the lowest first. */ first?: number; /** What people read, where the hints are for a model: by field, and for the kind itself under no name. */ say?: Record<string, string>; /** It is for connecting two things: `CONNECTS ( FROM, TO, WORDS )`, by the names of its fields. */ connects?: Tree; /** How they stand on a level, as a tree. */ arrange?: Tree; /** There is one of it, and not a list. */ one?: boolean; section?: string; parents: string[]; /** Those of `parents` it does not say itself: they are said for it. */ assumed?: string[]; abstract: boolean; properties: PropertyShape[] }
+export interface Shape { /** The names of its properties in the order somebody gave them. */ order?: string[]; name: string; cls: string; uri?: string; hint?: string; label?: string; colour?: number; icon?: string; /** Of what is suggested in a call it is shown before the others: the lowest first. */ first?: number; /** What people read, where the hints are for a model: by field, and for the kind itself under no name. */ say?: Record<string, string>; /** It is for connecting two things: `CONNECTS ( FROM, TO, WORDS )`, by the names of its fields. */ connects?: Tree; /** How they stand on a level, as a tree. */ arrange?: Tree; /** There is one of it, and not a list. */ one?: boolean; section?: string; parents: string[]; /** Those of `parents` it does not say itself: they are said for it. */ assumed?: string[]; abstract: boolean; properties: PropertyShape[] }
 /** How a record of some shapes goes from state to state. `needs`: so many people have to say so. */
 /** `entry`: it begins at a state nobody sees, from which it is put where it stands (a flow We installed). */
 /** `gives`: the kinds that come out, where they are something new. `many`: many become one, one becomes many, or both. `says`: one sentence for people. */
@@ -139,8 +146,8 @@ export class Offers {
 
   /** The sentence of a field is for a model, and stands in the description: whoever writes is asked in other words (`KindSet.asks`). */
   private params(shape: Shape, but?: PropertyShape): Tree[] {
-    return shape.properties.filter((p) => isWritable(p) && p !== but).map((p) => {
-      const tree = n('PARAM', null, n('NAME', p.name!), n('TYPE', typeOf(p)), n('LABEL', words(p.name!)), n('ANCHOR', p.anchor ?? p.path));
+    return ordered(shape).filter((p) => isWritable(p) && p !== but && !p.hide).map((p) => {
+      const tree = n('PARAM', null, n('NAME', p.name!), n('TYPE', typeOf(p)), n('LABEL', p.label ?? words(p.name!)), n('ANCHOR', p.anchor ?? p.path));
       if (p.min_count) tree[3].push(n('REQUIRED'));
       if (p.secret) tree[3].push(n('SECRET'));
       if (isMany(p)) tree[3].push(n('MANY'));
@@ -216,8 +223,8 @@ export const sayOf = (s: Shape): string | undefined => s.say?.[''] ?? s.hint;
 export function kindOf(name: string, shapes: Map<string, Shape>, flows: Flow[]): Tree[] {
   const shape = shapes.get(name)!;
   const target = (p: PropertyShape) => [...shapes].find(([, s]) => s.name === p.target_class_name || s.cls === p.class || (p.class && s.uri === p.class))?.[0];
-  const fields = shape.properties.filter((p) => p.name && p.has_value === undefined).map((p) => {
-    const field = n('FIELD', null, n('NAME', p.name!), n('LABEL', words(p.name!)), n('TYPE', typeOf(p)));
+  const fields = ordered(shape).filter((p) => p.name && p.has_value === undefined).map((p) => {
+    const field = n('FIELD', null, n('NAME', p.name!), n('LABEL', p.label ?? words(p.name!)), n('TYPE', typeOf(p)), ...(p.label ? [n('NAMED')] : []), ...(p.hide ? [n('HIDDEN')] : []), ...(p.is ? [n('SHOWS', p.is)] : []), ...(p.identity ? [n('CALLED')] : []));
     const to = isReference(p) ? target(p) : undefined;
     if (to) field[3].push(n('OF', to));
     const why = shape.say?.[p.name!] ?? p.interpretation_hint;
@@ -230,7 +237,7 @@ export function kindOf(name: string, shapes: Map<string, Shape>, flows: Flow[]):
     if (p.section) field[3].push(n('SECTION', p.section));
     if (p.column) field[3].push(n('COLUMN', p.column));
     if (p.unit) field[3].push(n('UNIT', p.unit));
-    if (p.in?.length) field[3].push(n('ONE_OF', null, ...p.in.map((o) => n('VALUE', o.value, ...(o.label ? [n('LABEL', o.label)] : [])))));
+    if (p.in?.length) field[3].push(n('ONE_OF', null, ...p.in.map((o) => n('VALUE', o.value, ...(o.label ? [n('LABEL', o.label)] : []), ...(o.hue === undefined ? [] : [n('COLOUR', o.hue)])))));
     return field;
   });
   const mine = flows.filter((f) => f.of.includes(name)).map((f) => n('FLOW', null, n('NAME', f.name), ...(f.hint ? [n('WHAT_FOR', f.hint)] : []), ...(f.gives ?? []).map((g) => n('GIVES', g)), ...(f.many ? [n('MANY', f.many)] : []), ...(f.says ? [n('SAYS', f.says)] : []),

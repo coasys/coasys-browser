@@ -8,6 +8,7 @@ import type { Flow, PropertyShape, Shape } from '../shapes';
 
 import { ENTRY } from './flows';
 import { overOf } from '../node/links';
+import { withBeside } from '../dna-edit';
 import { NOTE, readNote, textOfFile } from './kinds';
 import { patient } from './patient';
 import { known } from './we';
@@ -296,7 +297,7 @@ export async function connect(url: string, token: string, patient = false): Prom
       const notes = new Map([...said].sort((x, y) => String(x.timestamp ?? '').localeCompare(String(y.timestamp ?? ''))).map(({ data }) => [data.source, readNote(data.target)]));
       return shapes.map(({ name, shape }) => {
         const json = shape.toJSON() as { node_shape_uri?: string; target_class: string; interpretation_hint?: string; parent_shapes?: string[]; abstract?: boolean; properties: PropertyShape[] };
-        return known({ name, cls: json.target_class, uri: json.node_shape_uri, parents: json.parent_shapes ?? [], abstract: Boolean(json.abstract), properties: json.properties, hint: json.interpretation_hint, ...notes.get(json.node_shape_uri ?? '') });
+        return known({ name, cls: json.target_class, uri: json.node_shape_uri, parents: json.parent_shapes ?? [], abstract: Boolean(json.abstract), properties: json.properties.map((p) => withBeside(p, notes.get(`${json.target_class}.${p.name}`)?.beside)), hint: json.interpretation_hint, ...notes.get(json.node_shape_uri ?? '') });
       });
     },
     async query(uuid, cls, query) {

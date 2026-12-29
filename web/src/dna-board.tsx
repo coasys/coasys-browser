@@ -8,17 +8,21 @@
  */
 import { createEffect, createMemo, createSignal, For, type JSX, onCleanup, onMount, Show } from 'solid-js';
 
-import { aim, bringIn, deedOf, drafted, helper, line, mayKinds, sets, toldOf } from './dna-page';
+import { aim, bringIn, deedOf, drafted, helper, line, mayKinds, sets, showing, toldOf } from './dna-page';
 import { mayLook } from './dressing';
-import { bareOf, factsOf, type KindSet, offerOf, type DnaFacts, type DnaKind } from './dna-map';
+import { bareOf, factsOf, type KindSet, labelsOf, offerOf, whoOf, type DnaFacts, type DnaKind } from './dna-map';
 import { describe, type Field, type Page, type Sentence as Said } from './describe';
 import { typeName } from './dna';
 import { open, watch } from './engine';
 import { iconName } from './icon';
 import { tintOf } from './look';
+import { Changes, Models } from './models';
 import { type Module, moduleOf, modulesOf } from './modules';
 import { words } from './names';
 import { useSource } from './renderer';
+import { chartOf } from './river/boxes';
+import { Boxes } from './river/boxes-paint';
+import { Likeness } from './river/likeness';
 import { River, SignOf } from './river/paint';
 import { type Dna, riverOf, signOf } from './river/river';
 import { part, textOf, type Tree } from './tree';
@@ -122,25 +126,23 @@ function Card(p: { module: Module }) {
   );
 }
 
-/** What somebody reads for what a field holds. */
-const holds = (f: Field, called: (kind: string) => string): string => (f.type === 'ref' || f.of ? (f.of ? `${f.many ? 'any number of ' : ''}${called(f.of)}` : 'anything') : f.options.length ? f.options.map((o) => o.label.split(',')[0]).join(', ') : f.many ? `a list of ${typeName(f.type)}` : typeName(f.type));
-/** One kind: what it is for, its fields, how it moves, what shows it, and what one may do with it. */
-function KindRead(p: { source: string; kind: DnaKind; page: Page }) {
-  const fields = () => describe((a, ask) => open(p.source, a, ask), p.kind.name)?.each?.fields ?? [];
-  const some = (f: (s: Said) => boolean) => p.page.sentences.filter(f);
-  const deed = (s: Said) => Boolean(s.pieces[0]?.to?.startsWith('!'));
-  return (
-    <>
-      <h2><span class="dna-glyph" data-tint={tint(p.kind.colour)}><we-icon name={iconName(p.kind.icon)} size="sm" /></span>{upper(p.kind.label)}<Show when={p.kind.count}><i title="So many are here">{p.kind.count}</i></Show></h2>
-      <Show when={p.kind.whatFor}><p class="dna-purpose">{p.kind.whatFor.replace(/([^.!?…])$/, '$1.')}</p></Show>
-      <ul class="dna-fields"><For each={fields()}>{(f) => <li><button type="button" data-word={`${p.kind.name}>${f.name}`} onClick={() => go(`${p.kind.name}>${f.name}`)}><b>{f.label}{f.required ? ' *' : ''}</b><small>{holds(f, (k) => describe((a, ask) => open(p.source, a, ask), k)?.each?.label ?? words(k).toLowerCase())}</small></button></li>}</For></ul>
-      <For each={p.kind.flows}>{(f) => <button type="button" class="dna-row1" data-word={`${p.kind.name}>${f.name}`} onClick={() => go(`${p.kind.name}>${f.name}`)}><b>{f.name}</b><small>{(f.states ?? []).join(' → ')}</small></button>}</For>
-      <Sentences source={p.source} all={some((s) => s.pieces.some((x) => x.to?.startsWith('~')) || /^It is shown by/.test(s.pieces[0]?.text ?? ''))} />
-      <Sentences source={p.source} all={some(deed)} />
-      <Sentences source={p.source} all={some((s) => s.style === 'note')} />
-    </>
-  );
+/** What one may do with a model beside its properties: what the perspective says, without a field, which is written in the card. */
+function Deeds(p: { source: string; page?: Page }) {
+  const all = () => (p.page?.sentences ?? []).filter((s) => s.pieces[0]?.to?.startsWith('!')).map((s) => ({ ...s, pieces: s.pieces.filter((x) => !x.to?.startsWith('!field')).map((x) => (x.to?.startsWith('!edit') ? { ...x, text: 'Name, sign and colour' } : x)) }));
+  return <Sentences source={p.source} all={all()} />;
 }
+/** The boxes of the diagram: a few properties of each, the relations as lines. */
+function chartFor(source: string, kinds: DnaKind[], hues: Map<string, number>) {
+  const fields = (k: string) => describe((a, ask) => open(source, a, ask), k)?.each?.fields ?? [];
+  const theirs = labelsOf(sets);
+  const label = (k: DnaKind, f: Field) => (f.named ? f.label : theirs.get(k.cls)?.[f.name] ?? f.label);
+  const here = new Set(kinds.map((k) => k.name));
+  const entities = kinds.map((k) => { const all = fields(k.name).map((f) => ({ name: f.name, label: upper(label(k, f)), holds: f.type === 'ref' || f.of ? (f.of && here.has(f.of) ? '' : f.of ? words(f.of).toLowerCase() : 'anything') : f.options.length ? 'choice' : f.is || (whoOf(sets).get(k.cls) === f.name ? 'person' : f.type === 'time' ? 'date' : typeName(f.type)) })); return { name: k.name, label: upper(k.label), hue: hues.get(k.name) ?? 277, rows: all.slice(0, FOLD), more: Math.max(0, all.length - FOLD) }; });
+  return chartOf(entities, kinds.flatMap((k) => fields(k.name).filter((f) => f.of && here.has(f.of)).map((f) => ({ from: k.name, name: f.name, label: label(k, f), to: f.of, many: f.many }))));
+}
+/** So many properties a box shows. */
+const FOLD = 8;
+
 /** One flow: its states, and the steps between them. */
 function FlowRead(p: { source: string; kind: DnaKind; flow: string; may: boolean }) {
   const f = () => p.kind.flows.find((x) => x.name === p.flow)?.whole;
@@ -154,6 +156,9 @@ function FlowRead(p: { source: string; kind: DnaKind; flow: string; may: boolean
     </>}</Show>
   );
 }
+
+/** Whether the models stand as a diagram: kept on this device. */
+const CHART = 'dna-chart';
 
 export function DnaMap() {
   const source = useSource();
@@ -183,9 +188,7 @@ export function DnaMap() {
   const below = () => all().modules.find((m) => m.builtIn);
   const word = () => where().word;
   /** What is read about: a word that is no page of its own. Come from a thing, it is the kind of that. */
-  const read = (): string => (word().startsWith('@') ? alone() : word() || (where().of ? kindOf(source, where().of!) : ''));
-  /** In a module of one kind that does not move there is nothing else to see: it is read about at once. */
-  const alone = (): string => { const m = all().modules.find((x) => `@${x.key}` === word()); return m && !m.dna.flows.length && m.kinds.length === 1 ? m.kinds[0]!.name : ''; };
+  const read = (): string => (word().startsWith('@') ? '' : word() || (where().of ? kindOf(source, where().of!) : ''));
   let last = '';
   /** The module that is open: the one named, or the one of what is read about. A word of none stays beside the last. */
   const module = createMemo((): Module | undefined => {
@@ -197,7 +200,7 @@ export function DnaMap() {
     return it;
   });
   const first = (): boolean => !read() && (word() === '' || word() === '@+' || (word() !== '@' && !module()));
-  const page = createMemo(() => (tick(), read() || first() ? toldOf(source, word().startsWith('@') ? read() : word(), where().of) : undefined), undefined, { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
+  const page = createMemo(() => (tick(), read() || first() ? toldOf(source, word().startsWith('@') ? '' : word(), where().of) : undefined), undefined, { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
   const kind = () => facts()?.kinds.find((k) => k.name === read().split('>')[0]);
   const flow = () => kind()?.flows.find((f) => f.name === read().split('>')[1])?.name;
 
@@ -219,20 +222,31 @@ export function DnaMap() {
   createEffect(() => { line.sit(first() && !bare() ? seat() : undefined); });
   onCleanup(() => line.sit(undefined));
   // Below the river, where there is no room beside it, one is led to what was asked for.
-  createEffect(() => { if (read()) requestAnimationFrame(() => compact() && root?.querySelector('.dna-side')?.scrollIntoView({ block: 'nearest' })); });
+  createEffect(() => { if (read()) requestAnimationFrame(() => root?.querySelector('.dna-side')?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })); });
 
   const drawn = createMemo(() => {
     const m = module();
     const dna: Dna | undefined = m ? m.dna : word() === '@' ? { kinds: own().flatMap((x) => x.dna.kinds), flows: own().flatMap((x) => x.dna.flows) } : undefined;
     const w = room().river;
-    if (!dna || w < 50) return undefined;
+    // Where nothing moves the models below say all of it: discs alone would say it twice.
+    if (!dna || w < 50 || (m && !dna.flows.length)) return undefined;
     // What is little is drawn larger, as far as it has room.
     if (compact()) return riverOf(dna, w, true);
     const big = !m ? 1 : Math.min(1.5, Math.max(1, w / 900));
     return riverOf(dna, Math.max(600, w / big));
   });
   const flowOf = (name: string): string => facts()?.kinds.find((k) => k.flows.some((f) => f.name === name))?.name ?? '';
-  const shows = () => { const m = module(); return m ? (facts()?.views ?? []).filter((v) => !v.gone && v.fits.some((k) => m.kinds.some((x) => x.name === k))) : []; };
+  /** The models that are up: those of the module, or of all of them. */
+  const models = (): DnaKind[] => module()?.kinds ?? (word() === '@' ? own().flatMap((m) => m.kinds) : []);
+  const called = (k: string): string => facts()?.kinds.find((x) => x.name === k)?.label ?? words(k).toLowerCase();
+  const shows = createMemo(() => (tick(), models().length ? showing.of(source).filter((v) => !v.fits.length || v.fits.some((k) => models().some((x) => x.name === k))) : []));
+  const [chart, setChart] = createSignal(localStorage.getItem(CHART) === 'yes');
+  const turn = (on: boolean) => { localStorage.setItem(CHART, on ? 'yes' : 'no'); setChart(on); };
+  const diagram = createMemo(() => (chart() && models().length ? (tick(), chartFor(source, models(), all().hues)) : undefined));
+  /** Read about in words of its own, and not in the card of a model: a flow, a property, a view, a word every place uses. */
+  const inWords = () => (read() && (!kind() || read().includes('>') || where().of) ? page() : undefined);
+  /** A press on a model leads to its card, also from the diagram. */
+  const press = (w: string): void => go(w || (module() ? `@${module()!.key}` : '@'));
   const Offers = () => <><div class="dna-offers"><For each={offers()}>{(set) => <Offer set={set} facts={facts()!} source={source} came={(x) => { setCame(x); go(''); }} />}</For></div><Show when={may() && writes()}><Sentence source={source} /></Show></>;
   const Back = (q: { to: string; children: JSX.Element }) => <button type="button" class="dna-back" data-word={q.to} title="Back to all modules" aria-label="Back to all modules" onClick={() => go(q.to)}><we-icon name="arrow-left" size="sm" />{q.children}</button>;
 
@@ -243,27 +257,45 @@ export function DnaMap() {
           <>
             <header class="dna-head">
               <Back to="">{''}</Back>
-              <div><h1>{module()?.name ?? (word() === '@' ? 'All together' : page()?.title ?? f().title)}</h1><Show when={module()?.builtIn}><p class="dna-quiet">They come with the browser, and carry the rest.</p></Show></div>
-              <Show when={module()?.key === 'own' && may()}><button type="button" class="dna-pill" data-word="!kind" onClick={() => deedOf(source, 'kind')}>New kind</button></Show>
+              <div><h1>{module()?.name ?? (word() === '@' ? 'All together' : page()?.title ?? f().title)}</h1><Show when={module()?.builtIn ? 'They come with the browser, and carry the rest.' : module()?.whole}>{(t) => <p class="dna-quiet">{t()}</p>}</Show></div>
+              <Show when={module()?.key === 'own' && may()}><button type="button" class="dna-pill" data-word="!kind" onClick={() => deedOf(source, 'kind')}>New model</button></Show>
             </header>
-            <div class="dna-open">
-              <Show when={module() || word() === '@'}>
-                <div class="dna-water" ref={setBox}>
-                  <Show when={drawn()}>{(d) => <River d={d()} label={module()?.name ?? 'All together'} flowOf={flowOf} lit={flow() ? `${kind()!.name}>${flow()}` : kind()?.name} press={go} />}</Show>
-                  <Show when={shows().length}><p class="dna-shows"><span>Shown by</span><For each={shows()}>{(v) => <button type="button" class="dna-pill" data-word={`~${v.key}`} title={v.whatFor} onClick={() => go(`~${v.key}`)}>{v.name}</button>}</For></p></Show>
+            <Show when={module() || word() === '@'}>
+              <div class="dna-water" classList={{ none: !drawn() }} ref={setBox}>
+                <Show when={drawn()}>{(d) => <River d={d()} label={module()?.name ?? 'All together'} flowOf={flowOf} lit={flow() ? `${kind()!.name}>${flow()}` : kind()?.name} press={go} />}</Show>
+              </div>
+            </Show>
+            <Show when={inWords()}>{(p) => (
+              <aside class="dna-side dna-words">
+                <Show when={module()}><button type="button" class="dna-x" data-word={`@${module()!.key}`} title="Close" aria-label="Close" onClick={() => go(`@${module()!.key}`)}><we-icon name="x" size="sm" /></button></Show>
+                <div class="dna-said">
+                  <Show when={flow()} fallback={<><p class="dna-kind">{p().kind}</p><h2>{p().title}</h2><Sentences source={source} all={p().sentences} /></>}><FlowRead source={source} kind={kind()!} flow={flow()!} may={may()} /></Show>
                 </div>
-              </Show>
-              <Show when={read() ? page() : undefined}>{(p) => (
-                <aside class="dna-side">
-                  <Show when={module() && !alone()}><button type="button" class="dna-x" data-word={`@${module()!.key}`} title="Close" aria-label="Close" onClick={() => go(`@${module()!.key}`)}><we-icon name="x" size="sm" /></button></Show>
-                  <div class="dna-said">
-                    <Show when={kind() && !where().of && (!read().includes('>') || flow())} fallback={<><p class="dna-kind">{p().kind}</p><h2>{p().title}</h2><Sentences source={source} all={p().sentences} /></>}>
-                      <Show when={flow()} fallback={<KindRead source={source} kind={kind()!} page={p()} />}><FlowRead source={source} kind={kind()!} flow={flow()!} may={may()} /></Show>
-                    </Show>
-                  </div>
-                </aside>
-              )}</Show>
-            </div>
+              </aside>
+            )}</Show>
+            <Show when={models().length}>
+              <section class="dna-part dna-models">
+                <header><h2>Models</h2>
+                  <Show when={models().length > 1 || diagram()?.lines.length || chart()}><div class="dna-switch" role="group" aria-label="How the models are shown"><button type="button" aria-pressed={!chart()} onClick={() => turn(false)}>Cards</button><button type="button" aria-pressed={chart()} onClick={() => turn(true)}>Diagram</button></div></Show>
+                </header>
+                <Show when={diagram()} fallback={<Models source={source} kinds={models()} facts={f()} may={may()} lit={inWords() ? undefined : kind()?.name} press={press} more={() => <Deeds source={source} page={page()} />} />}>{(d) => <>
+                  <Boxes chart={d()} label={module()?.name ?? 'All together'} lit={kind()?.name} press={go} />
+                  <Show when={!inWords() && kind()}>{(k) => <Models source={source} kinds={[k()]} facts={f()} may={may()} lit={k().name} press={press} more={() => <Deeds source={source} page={page()} />} />}</Show>
+                </>}</Show>
+              </section>
+              <Changes source={source} facts={f()} />
+              <section class="dna-part">
+                <header><h2>Views</h2></header>
+                <div class="vw">
+                  <For each={shows()}>{(v) => <div class="vw-one">
+                    <button type="button" class="vw-open" title={v.bad ? `It does not work: ${v.bad}` : 'Open it'} aria-label={`Open ${v.name}`} disabled={Boolean(v.bad)} onClick={() => v.open()}><Likeness how={v.how} tree={v.tree} /></button>
+                    <Show when={v.key} fallback={<span class="vw-name">{v.name}</span>}><button type="button" class="vw-name" data-word={`~${v.key}`} onClick={() => go(`~${v.key}`)}>{v.name}</button></Show>
+                    <small>{v.fits.length ? v.fits.map(called).join(', ') : 'everything'}{v.from === 'mine' ? ', only for you' : v.from === 'space' ? ', made here' : ''}</small>
+                  </div>}</For>
+                  <div class="vw-later"><button type="button" class="dna-word" onClick={() => line.ask(`A view for ${called(models()[0]!.name)}: `)}>Ask the agent for a view</button><p>An editor for views comes later.</p></div>
+                </div>
+              </section>
+            </Show>
           </>
         }>
           <header class="dna-lead">

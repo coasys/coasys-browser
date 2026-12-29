@@ -114,6 +114,8 @@ export class Views {
     }
     return c;
   }
+  /** What one of these is made of. */
+  treeOf = (b: Brought): Tree | undefined => this.look(b.body).tree;
   /** All that somebody brought to a source, in the order they count. */
   list(source: string): Brought[] {
     let list = this.bySource.get(source);

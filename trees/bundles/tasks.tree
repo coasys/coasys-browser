@@ -1,5 +1,6 @@
 BUNDLE tasks
   NAME "Tasks"
+  SAYS "From open to done"
   WHAT_FOR "What has to be done, who does it, and how far it is"
   ICON check-square
   COLOUR 160

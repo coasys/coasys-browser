@@ -22,7 +22,8 @@ import { latest, putOf, SPOTS, spotsCan, spotTree } from '../spots';
 import { Literal } from '@coasys/ad4m';
 import { readDescription } from '../describe';
 import { choiceOf } from '../stand';
-import { copies, type Flow, groupOf, insideOf, intoOf, isReference, kindLabel, kindOf, Offers, readInto, type Run, runTree, SELF, type Shape, type Tie, tiedTo, valuesFor } from '../shapes';
+import { aspectsOf, type Beside, besideOf, type Edit, type Edits, editsIn, type Made, ofNote, ofShape as inShape, reshaped, whyNot, type Word } from '../dna-edit';
+import { copies, type Flow, groupOf, insideOf, intoOf, isReference, kindLabel, kindOf, Offers, type PropertyShape, readInto, type Run, runTree, SELF, type Shape, type Tie, tiedTo, valuesFor } from '../shapes';
 import { fileOf, type Json, MARK, MARK_FIELD, MARK_SHAPE, marksOf, SPOT, SPOT_FIELD, SPOT_SHAPE, spotOps, spotsOf, NOTE, noteOf, noteTarget, shapeJson, TUNED, VIEW, VIEW_FIELD, VIEW_SHAPE, viewsOf } from './kinds';
 import { bundleDna, flowMore, READY, readyDna } from './dna';
 import { type Change as Redress, type Dress, DRESSED, dressOf, recordOf, targets } from './dress';
@@ -742,7 +743,11 @@ export class Ad4mSpace implements PageSource {
   }
   /** A new kind, or more fields for one. What was there stays as the node has it. */
   private kind(t?: Tree, as?: { ticket?: number }): Tree {
-    const change = t ? shapeChange(t, this.kindsNow(), this.books()) : 'A kind is a SHAPE';
+    const it = t && editsIn(t);
+    const edits = it?.edits;
+    const name = t ? textOf(t, 'NAME') ?? '' : '';
+    if (edits && it.only) return this.steps('', 'Change a model', 'shape', name, as, async () => { await this.edit(name, edits); this.reshape(); });
+    const change = it ? shapeChange(it.rest, this.kindsNow(), this.books()) : 'A kind is a SHAPE';
     if (typeof change === 'string') return refusal('invalid', change);
     const ofWe = change.had && keptByWe(change.had.cls);
     if (ofWe && change.add.length) return refusal('invalid', `“${change.label || change.name}” ${WE_KEEPS}`);
@@ -763,8 +768,62 @@ export class Ad4mSpace implements PageSource {
         ...(change.had?.say?.[''] && change.whatFor !== (change.had.hint ?? '') ? { say: Object.fromEntries(Object.entries(change.had.say).filter(([k]) => k)) } : {}) };
       if (at && Object.keys(note).length) await this.writer!.note(uuid, at, NOTE, (was) => noteTarget({ ...(was ? noteOf(was) : {}), ...note }));
       if (at && ofWe && other) await this.writer!.note(uuid, at, TUNED, () => 'literal:string:true');
+      if (edits) await this.edit(name, edits, cls ?? shapeJson(change, this.known).target_class);
       this.reshape();
     });
+  }
+  /**
+   * Changes of the properties of a kind that is here. They are looked at with what is there at this moment, and looked for again when they are
+   * written: somebody else may write the whole shape between our reading and our writing.
+   */
+  private async edit(name: string, edits: Edits, cls = this.groups?.get(name)?.shape.cls): Promise<void> {
+    const { uuid } = this.handle;
+    const no = (message: string) => { throw { code: 409, message }; };
+    if (!cls) return no(`There is no ${name} here`);
+    const read = async (): Promise<Shape> => (await this.reader.shapes(uuid)).find((s) => s.cls === cls) ?? no(`${name} is not here any more`);
+    let made: Made | undefined;
+    const structural = edits.gone.length > 0 || edits.fields.some((f) => inShape(f.to));
+    for (let left = 4; ; left--) {
+      const now = await read();
+      made ??= await this.madeOf(cls);
+      const why = whyNot(edits, now, made);
+      if (why) return no(why);
+      if (!structural) break;
+      if (keptByWe(cls)) return no(`“${now.label ?? name}” ${WE_KEEPS}`);
+      const had = ((await this.writer!.shapesNow(uuid)).get(cls) as Json | undefined) ?? no(`${name} is not here any more`);
+      const properties = (had.properties as PropertyShape[]).filter((p) => !edits.gone.includes(p.name ?? '')).map((p) => { const f = edits.fields.find((x) => x.name === p.name); return f ? reshaped(p, f.to) : p; });
+      await this.writer!.register(uuid, [{ ...had, properties }]);
+      await new Promise((r) => setTimeout(r, 250 + Math.random() * 150));
+      const after = await read();
+      const holds = (f: Edit) => { const p = after.properties.find((x) => x.name === f.name); const is = p && aspectsOf(p); const bare = (l?: Word[]) => JSON.stringify(l?.map(({ value, label }) => [value, label])); return Boolean(is) && (['needed', 'many', 'type'] as const).every((k) => f.to[k] === undefined || is![k] === f.to[k]) && (!f.to.words || bare(is!.words) === bare(f.to.words)); };
+      if (edits.fields.every(holds) && !after.properties.some((p) => edits.gone.includes(p.name ?? ''))) break;
+      if (!left) return no('Somebody else changes the same model at this moment. Look what is there now, and try once more');
+    }
+    const at = (await read()).uri;
+    // Each property has a note of its own, so that two who change two of them do not meet. Written again when somebody wrote over it at the same moment.
+    for (const f of edits.fields.filter((x) => ofNote(x.to))) for (let left = 3; left; left--) {
+      const node = `${cls}.${f.name}`;
+      await this.writer!.note(uuid, node, NOTE, (was) => { const all = was ? noteOf(was) : {}; return noteTarget({ ...all, beside: besideOf((all.beside ?? {}) as Beside, f.to) }); });
+      await new Promise((r) => setTimeout(r, 150));
+      const p = (await read()).properties.find((x) => x.name === f.name);
+      const is = p && aspectsOf(p);
+      if (is && (['label', 'hide', 'is'] as const).every((k) => f.to[k] === undefined || is[k] === (typeof f.to[k] === 'string' ? (f.to[k] as string).trim() : f.to[k]))) break;
+    }
+    if (edits.order && at) await this.writer!.note(uuid, at, NOTE, (was) => noteTarget({ ...(was ? noteOf(was) : {}), order: edits.order!.to }));
+  }
+  /** What is made of a kind, as far as it can be looked at: what each of them has in a field. */
+  private async madeOf(cls: string): Promise<Made> {
+    const [MOST_ROWS, PAGE] = [5000, 1000];
+    const rows: Row[] = [];
+    let total: number | undefined;
+    for (let offset = 0; offset < MOST_ROWS; offset += PAGE) {
+      const got = await this.reader.query(this.handle.uuid, cls, { limit: PAGE, ...(offset ? { offset } : {}), count: true });
+      rows.push(...got.rows);
+      total ??= got.total;
+      if (got.rows.length < PAGE) { total = rows.length; break; }
+    }
+    const all = total !== undefined && rows.length >= total;
+    return { count: total ?? rows.length, values: (field) => (all ? rows.map((r) => [r[field] ?? []].flat().filter((v) => v !== null && v !== '')) : undefined) };
   }
   /** What of a bundle is not here yet. The same for everybody, so two who bring it at once bring one of each. */
   private bring(t?: Tree, as?: { ticket?: number }): Tree {

@@ -1,5 +1,6 @@
 BUNDLE lending
   NAME "Things to lend"
+  SAYS "Things go out and return"
   WHAT_FOR "What each of us can lend, and who has it now"
   ICON wrench
   COLOUR 25

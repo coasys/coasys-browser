@@ -6,7 +6,7 @@ import { type DnaFacts, type DnaGroup, type DnaKind, groupsOf, type KindSet } fr
 import type { Dna } from './river/river';
 import { textOf } from './tree';
 
-export interface Module extends DnaGroup { /** One sentence. */ says: string; /** What its set could still bring, when not all of it is here. */ set?: KindSet; dna: Dna }
+export interface Module extends DnaGroup { /** A few words, for its card. */ says: string; /** The whole sentence, for who opened it. */ whole?: string; /** What its set could still bring, when not all of it is here. */ set?: KindSet; dna: Dna }
 
 /** So far apart two colours have to be on the wheel, for two rivers beside each other to be two. */
 const APART = 38;
@@ -58,7 +58,8 @@ export function modulesOf(facts: DnaFacts, sets: KindSet[]): { modules: Module[]
   return { hues, modules: groups.map((g) => {
     const set = sets.find((s) => s.key === g.key);
     const said = g.kinds.flatMap((k) => k.flows).find((f) => f.whole?.says)?.whole?.says;
-    return { ...g, set, dna: dnaIn(g.kinds, hues), says: said ?? (set?.bundle && textOf(set.bundle, 'WHAT_FOR')) ?? upper(list(g.kinds.slice(0, 4).map((k) => k.label))) };
+    const whole = set?.bundle && textOf(set.bundle, 'WHAT_FOR');
+    return { ...g, set, whole, dna: dnaIn(g.kinds, hues), says: (set?.bundle && textOf(set.bundle, 'SAYS')) ?? said ?? whole ?? upper(list(g.kinds.slice(0, 4).map((k) => k.label))) };
   }) };
 }
 /** The module a kind is in. */

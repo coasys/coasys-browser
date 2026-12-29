@@ -1,5 +1,6 @@
 BUNDLE decisions
   NAME "Decisions"
+  SAYS "Many ways become one"
   WHAT_FOR "What we want to decide, the ways there are, and what two of us agreed to"
   ICON gavel
   COLOUR 285

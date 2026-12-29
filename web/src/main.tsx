@@ -69,7 +69,7 @@ import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
 import { offered } from './can';
-import { bindDeed, bindTold, change, DnaPages, drafted, helper, install, line as askSeat, sets, bringIn } from './dna-page';
+import { bindDeed, bindTold, change, DnaPages, drafted, helper, install, line as askSeat, showing, sets, bringIn } from './dna-page';
 import { draftIn, sketch } from './agent/sketch';
 import { kindShapes } from './agent/use';
 import { treeOf } from './preview';
@@ -609,6 +609,14 @@ const outline = new Outline(world, plane, (id) => void showThing(id), (path) => 
 left.append(outline.el);
 document.body.append(ask.el);
 askSeat.sit = (seat) => { const to = seat ?? document.body; if (ask.el.parentElement !== to) to.append(ask.el); };
+askSeat.ask = (text) => { ask.focus('agent'); if (!ask.field.hidden && !ask.field.value) ask.field.value = text, ask.field.dispatchEvent(new Event('input')); };
+showing.of = (source) => {
+  const map = (m: 'data' | 'list') => () => void plane.go(world.wayTo(`${source}|`)).then(() => mode(m));
+  return [
+    { name: 'Map', from: 'browser', how: 'map', fits: [], open: map('data') }, { name: 'List', from: 'browser', how: 'list', fits: [], open: map('list') },
+    ...world.brings.list(source).map((b) => ({ name: b.name, from: b.from, how: 'view' as const, fits: b.fits, tree: world.brings.treeOf(b), bad: b.bad, key: b.version?.key, open: () => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(b.fits[0] ?? '')}`)) })),
+  ];
+};
 side.told = agent.told = () => ask.look();
 side.news = (source) => [...unread.places(source)].filter(Boolean).sort((a, b) => (unread.last(source, a) < unread.last(source, b) ? 1 : -1)).map((address) => ({ address, many: unread.many(source, address) }));
 side.leads = (source, address) => void (async () => {

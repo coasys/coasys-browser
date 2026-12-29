@@ -24,7 +24,13 @@ export interface Field {
   fixed: boolean;
   /** What belongs together is shown together. */
   section: string;
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; hue?: number }[];
+  /** Somebody gave it this name here. */
+  named?: boolean;
+  /** What a text is, where it is more than one: `picture`, `person`. */
+  is?: string;
+  /** A thing is called by it. */
+  called?: boolean;
   /** The kind puts it into a row of its own accord: 1 is the first. */
   column?: number;
   /** The unit a number is counted in, when the shape says one. */
@@ -52,6 +58,8 @@ export interface Description {
   /** Of what is suggested in a call, those with the lowest number come first. */
   first?: number;
   fields: Field[];
+  /** Those somebody hid here: things may have a value there, and it is kept. */
+  hidden?: Field[];
   inside: Inside[];
   deeds: Deed[];
   flows: Flow[];
@@ -85,7 +93,8 @@ export function fieldOf(f: Tree): Field {
   return {
     name, label: textOf(f, 'LABEL') ?? words(name).toLowerCase(), type: textOf(f, 'TYPE') ?? 'string', whatFor: textOf(f, 'WHAT_FOR') ?? text(f, 'HINT'), of: text(f, 'OF'),
     required: has('REQUIRED'), many: has('MANY'), secret: has('SECRET'), restart: has('RESTART'), fixed: has('FIXED'), section: text(f, 'SECTION'),
-    options: (part(f, 'ONE_OF')?.[3] ?? []).map((v) => ({ value: String(v[1]), label: textOf(v, 'LABEL') ?? String(v[1]) })),
+    options: (part(f, 'ONE_OF')?.[3] ?? []).map((v) => ({ value: String(v[1]), label: textOf(v, 'LABEL') ?? String(v[1]), ...(number(v, 'COLOUR') === undefined ? {} : { hue: number(v, 'COLOUR') }) })),
+    ...(has('NAMED') ? { named: true } : {}), ...(textOf(f, 'SHOWS') ? { is: textOf(f, 'SHOWS') } : {}), ...(has('CALLED') ? { called: true } : {}),
     ...(number(f, 'COLUMN') ? { column: number(f, 'COLUMN') } : {}),
     ...(unit ? { unit } : {}),
   };
@@ -97,7 +106,8 @@ export function readDescription(t: Tree): Description {
   const name = text(t, 'NAME');
   const it: Description = {
     address: String(t[1] ?? ''), kind: text(t, 'KIND'), name, label: textOf(t, 'LABEL') ?? words(name), whatFor: text(t, 'WHAT_FOR'), colour: number(t, 'COLOUR'), icon: textOf(t, 'ICON'), ...(number(t, 'SUGGEST') === undefined ? {} : { first: number(t, 'SUGGEST') }),
-    fields: all(t, 'FIELD').map(fieldOf),
+    fields: all(t, 'FIELD').filter((f) => !part(f, 'HIDDEN')).map(fieldOf),
+    ...(all(t, 'FIELD').some((f) => part(f, 'HIDDEN')) ? { hidden: all(t, 'FIELD').filter((f) => part(f, 'HIDDEN')).map(fieldOf) } : {}),
     inside: all(t, 'INSIDE').map((i) => ({ name: text(i, 'NAME'), label: textOf(i, 'LABEL') ?? words(text(i, 'NAME')), kind: textOf(i, 'KIND') ?? 'GROUP', whatFor: text(i, 'WHAT_FOR'), colour: number(i, 'COLOUR'), icon: textOf(i, 'ICON'), section: text(i, 'SECTION'), one: Boolean(part(i, 'ONE')), urgent: textOf(i, 'URGENT'), page: textOf(i, 'PAGE'), connects: connectsOf(i), is: all(i, 'IS').map((x) => ({ what: String(x[1]), field: textOf(x, 'FIELD') })), ...(textOf(i, 'ADDRESS') ? { at: textOf(i, 'ADDRESS') } : {}) })),
     deeds: all(t, 'ACTION').map((a) => ({ name: text(a, 'NAME'), label: textOf(a, 'LABEL') ?? text(a, 'NAME'), whatFor: text(a, 'WHAT_FOR'), confirm: text(a, 'CONFIRM'), held: text(a, 'HELD') })),
     flows: all(t, 'FLOW').map((f) => ({

@@ -67,3 +67,18 @@ ${[
   own && rows('Plant', [['p0', 'Quince'], ['p1', 'Mint'], ['p2', 'Fern']].map(([id, name], i) => ({ id, is: `name "${name}", bed <b${i % 2}>` }))),
 ].filter(Boolean).join('\n')}
 `;
+/** A kitchen a neighbourhood cooks in: six models that lead to each other. Made up. */
+const model = (name, label, icon, colour, what, props) => `    SHAPE\n      NAME ${name}\n      ADDRESS "kitchen://${name}"\n      LABEL "${label}"\n      WHAT_FOR "${what}"\n      ICON ${icon}\n      COLOUR ${colour}\n${props.map((p) => `      ${p}`).join('\n')}\n`;
+export const kitchen = () => `NEIGHBOURHOOD kitchen
+  NAME "Kitchen on the corner"
+  WHAT_FOR "We cook for the street every Thursday"
+  ME did:x:me
+  MEMBER did:x:mira ( NAME "Mira" )
+  DNA
+    MAY ( VALUE create, VALUE edit, VALUE place, VALUE delete, VALUE dna )
+${model('Evening', 'evening', 'calendar-blank', 330, 'One Thursday: what is cooked, and who is there', ['PROPERTY ( NAME title, TYPE string, REQUIRED )', 'PROPERTY ( NAME day, TYPE time )', 'PROPERTY ( NAME guests, TYPE number )', 'RELATION ( NAME menu, SHAPE Dish, MANY )', 'RELATION ( NAME shifts, SHAPE Shift, MANY )'])}${model('Dish', 'dish', 'bowl-food', 45, 'Something we know how to cook', ['PROPERTY ( NAME name, TYPE string, REQUIRED )', 'PROPERTY ( NAME diet, TYPE string, ONE_OF ( VALUE vegan, VALUE vegetarian, VALUE fish ) )', 'PROPERTY ( NAME photo, TYPE string )', 'RELATION ( NAME needs, SHAPE Ingredient, MANY )'])}${model('Ingredient', 'ingredient', 'carrot', 90, 'What a dish is made of', ['PROPERTY ( NAME name, TYPE string, REQUIRED )', 'PROPERTY ( NAME season, TYPE string )', 'PROPERTY ( NAME inHouse, TYPE boolean )', 'RELATION ( NAME from, SHAPE Supplier )'])}${model('Supplier', 'supplier', 'truck', 155, 'Where we get things from', ['PROPERTY ( NAME name, TYPE string, REQUIRED )', 'PROPERTY ( NAME phone, TYPE string )'])}${model('Shift', 'shift', 'clock', 228, 'Two hours somebody helps', ['PROPERTY ( NAME title, TYPE string, REQUIRED )', 'PROPERTY ( NAME begins, TYPE time )', 'RELATION ( NAME helper, SHAPE Helper )'])}${model('Helper', 'helper', 'user', 296, 'Somebody who comes to cook', ['PROPERTY ( NAME name, TYPE string, REQUIRED )', 'PROPERTY ( NAME since, TYPE time )', 'RELATION ( NAME cooks, SHAPE Dish, MANY )'])}  GROUP
+    OF Dish
+${['Lentil soup', 'Bread with herbs', 'Apple cake'].map((t, i) => `    RECORD d${i} ( name "${t}", BY did:x:mira, AT ${at(i)} )`).join('\n')}
+`;
+/** A small view somebody brought: tasks as cards. */
+export const VIEW = 'VIEW\n  FORMAT 1\n  NAME "Tasks as cards"\n  WHAT_FOR "Each task with who does it"\n  USES ( PREFIX we, ADDRESS builtin:we )\n  FOR Task\n  BODY\n    we:Column\n      we:text ( PROP ( NAME variant, VALUE "heading-lg" ), TEXT "To do" )\n      we:Row\n        we:Column\n          we:text ( TEXT "Open" )\n          we:text ( TEXT "Who" )\n          we:button ( TEXT "Take it" )\n        we:Column\n          we:text ( TEXT "Doing" )\n          we:text ( TEXT "Who" )\n          we:button ( TEXT "Done" )\n';

@@ -408,15 +408,17 @@ function still(list: Kind[]): { natural: number; draw: (w: number) => Drawing } 
   const most = Math.max(...list.map((k) => deep(k)));
   const cols = Array.from({ length: most + 1 }, (_, i) => list.filter((k) => deep(k) === most - i));
   const rows = Math.max(...cols.map((c) => c.length));
+  /** Room for lines that go over a disc. */
+  const LIFT = cols.length > 2 ? 26 : 0;
   const each = Math.max(132, ...list.map((k) => wide(k.label, 14) + 26));
   return { natural: cols.length * each + 20, draw: (w) => {
-    const d = { ...empty(), w, h: rows * 92 + 24 };
+    const d = { ...empty(), w, h: rows * 92 + 24 + LIFT };
     const step = Math.min(210, (w - 20) / cols.length);
     const at = new Map<string, [number, number]>();
-    cols.forEach((c, i) => c.forEach((k, j) => at.set(k.name, [(w - step * cols.length) / 2 + (i + 0.5) * step, 12 + (j + 0.5 + (rows - c.length) / 2) * 92 - 8])));
+    cols.forEach((c, i) => c.forEach((k, j) => at.set(k.name, [(w - step * cols.length) / 2 + (i + 0.5) * step, 12 + LIFT + (j + 0.5 + (rows - c.length) / 2) * 92 - 8])));
     for (const k of list) {
       const [x, y] = at.get(k.name)!;
-      for (const o of new Set(next(k))) { const [ox, oy] = at.get(o.name)!; const l = Math.hypot(ox - x, oy - y); const [ux, uy] = [(ox - x) / l, (oy - y) / l]; d.lines.push({ x1: x + ux * 28, y1: y + uy * 28, x2: ox - ux * 30, y2: oy - uy * 30, look: 'link' }); }
+      for (const o of new Set(next(k))) { const [ox, oy] = at.get(o.name)!; const l = Math.hypot(ox - x, oy - y); if (Math.abs(oy - y) < 4 && l > step * 1.5) { d.arms.push({ d: `M${r1(x + 16)},${r1(y - 20)} C${r1(x + 50)},${r1(y - 52)} ${r1(ox - 50)},${r1(y - 52)} ${r1(ox - 16)},${r1(y - 20)}`, hue: k.hue, wide: 1.8, arrow: false }); continue; } const [ux, uy] = [(ox - x) / l, (oy - y) / l]; d.lines.push({ x1: x + ux * 28, y1: y + uy * 28, x2: ox - ux * 30, y2: oy - uy * 30, look: 'link' }); }
       // It has some of its own kind below it (small ones in it), or it points at anything at all.
 const own = k.relations.some((r) => r.to === k.name);
       k.relations.filter((r) => !r.to && !r.many).slice(0, 2).forEach((_, i) => { const s = i ? 1 : -1; d.lines.push({ x1: x + s * 24, y1: y, x2: x + s * 40, y2: y, look: 'link' }); d.dots.push({ x: x + s * 49, y, r: 8, hue: k.hue, look: 'open' }); });

@@ -36,7 +36,11 @@ export const aim: { now: { word: string; of?: string }; heard: Set<() => void>; 
 };
 
 /** The one line at the bottom of the window (`ask.ts`). While the first view of the page is up it stands in it, at `seat`. Set by the page. */
-export const line: { sit(seat: HTMLElement | undefined): void } = { sit: () => {} };
+export const line: { sit(seat: HTMLElement | undefined): void; /** Begins to write to the agent. */ ask(text: string): void } = { sit: () => {}, ask: () => {} };
+/** A view that shows things of a kind here. `tree`: what it is made of, where it is a text somebody brought. `key`: its page, with its versions. */
+export interface Shows { name: string; from: 'browser' | 'space' | 'mine'; how: 'map' | 'list' | 'view'; fits: string[]; tree?: Tree; bad?: string; key?: string; open(): void }
+/** The views of a place. Set by the page. */
+export const showing: { of(source: string): Shows[] } = { of: () => [] };
 
 /** The sets of kinds that are known: the bundles one can bring in, and what a place can begin with. Set by the page. */
 export const sets: KindSet[] = [];

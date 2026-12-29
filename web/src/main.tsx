@@ -478,6 +478,7 @@ dock.append(aboutX, panel.el, inspector.el);
 hands.told = (id) => !phone() && shown === world && world.modeOf(plane.current) === 'data' && inspector.fits(id);
 hands.onPick = (id) => {
   tools?.picked(id);
+  side.look(plane.current, id);
   beside();
   tell();
   map.soon();
@@ -1020,7 +1021,7 @@ world.onChange = () => {
   else {
     draw();
     hands.look();
-    side.look(plane.current);
+    side.look(plane.current, hands.chosen);
     beside();
     canvas();
     tell();
@@ -1033,7 +1034,7 @@ plane.listeners.moving.add((on) => {
     late = false;
     draw();
     hands.look();
-    side.look(plane.current);
+    side.look(plane.current, hands.chosen);
     beside();
     canvas();
     tell();
@@ -1042,7 +1043,7 @@ plane.listeners.moving.add((on) => {
 plane.listeners.path.add((path) => {
   world.arrived(path);
   others.arrived();
-  side.look(plane.current);
+  side.look(plane.current, hands.chosen);
   hello.hidden = true;
   if (greeted !== plane.current) greeted = undefined;
   beside();

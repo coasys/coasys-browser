@@ -1,7 +1,7 @@
 /* The second mock-up: the shore that moves (`shore.ts`). It comes after `me.css`, which has the rings, the cards and the levels. */
 [data-shore] { --ease-way: cubic-bezier(0.62, 0.02, 0.3, 1); --move: var(--way, 820ms) var(--ease-way); }
-[data-shore][data-sh-haste='yes'] { --move: 360ms cubic-bezier(0.25, 0.8, 0.3, 1); }
-[data-sh-now] :is(.sh-slab, .sh-under, .sh-place, .sh-place *, .sh-head, .me-orb, .me-node, .me-orb > .ring, .me-node > .ring, .sh-strip, .sh-corner *, .sh-ask) { transition: none !important; }
+[data-shore][data-sh-haste='yes'] { --move: var(--rise, 560ms) cubic-bezier(0.4, 0.1, 0.2, 1); }
+[data-sh-now] :is(.sh-slab, .sh-under, .sh-place, .sh-place *, .sh-head, .me-orb, .me-node, .me-orb > .ring, .me-node > .ring, .sh-strip, .sh-corner *, .sh-hill, .sh-ask) { transition: none !important; }
 
 /* ---- the land ---- */
 .sh-land { position: fixed; left: 0; right: 0; top: var(--bar); bottom: 0; z-index: 27; overflow: hidden; pointer-events: none; visibility: hidden; }
@@ -9,9 +9,8 @@
 /* Only the ground itself is pressed: what is above its bent edge is the place. */
 .sh-slab .sh-ground :is(.top, .deep), .sh-slab :is(.sh-head, .pill) { pointer-events: auto; }
 .sh-under { position: absolute; left: 0; right: 0; top: 0; transition: translate var(--move); visibility: hidden; pointer-events: none; }
-:is([data-sh-lift='glance'], [data-sh-lift='full'], [data-sh-sail='out'], [data-sh-sail='down'], [data-sh-sail='through']) .sh-land { visibility: visible; }
+:is([data-sh-lift='half'], [data-sh-lift='full'], [data-sh-sail='out'], [data-sh-sail='down'], [data-sh-sail='through']) .sh-land { visibility: visible; }
 :is([data-sh-base='mine'], [data-sh-sail='mine']) .sh-under { visibility: visible; }
-[data-sh-lift='glance'] .sh-slab { cursor: pointer; }
 .sh-ground { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; }
 .sh-ground .g1 { stop-color: var(--we-role-surface-raised); }
 .sh-ground .g2 { stop-color: var(--we-role-surface-sunken); }
@@ -41,9 +40,9 @@
 .sh-place[data-gone], .sh-head[data-gone], .sh-new[data-gone], .sh-this[data-gone] { visibility: hidden; opacity: 0; }
 .sh-place[data-faint] > .orb { opacity: 0.35; filter: saturate(0.3); }
 .sh-place[data-faint] > .under-it { opacity: 0.65; }
-:is([data-sh-lift='glance'], [data-sh-lift='full'], [data-sh-sail='down']) .sh-place :is(.kind, .for) { display: none; }
-[data-sh-lift='full'][data-sh-focus='mine'] .sh-place .for { display: -webkit-box; }
-:is([data-sh-lift='glance'], [data-sh-lift='full']) .sh-place > .under-it b { font-size: 13.5px; }
+:is([data-sh-lift='half'], [data-sh-lift='full'], [data-sh-sail='down']) .sh-place :is(.kind, .for) { display: none; }
+[data-sh-lift='full'] .sh-place .for { display: -webkit-box; }
+:is([data-sh-lift='half'], [data-sh-lift='full']) .sh-place > .under-it b { font-size: 13.5px; }
 .sh-head { position: absolute; display: flex; align-items: center; gap: 7px; translate: 0 -50%; font-size: 13px; font-weight: 600; color: var(--dim); white-space: nowrap; cursor: default; transition: opacity 0.3s; }
 .sh-head we-icon { font-size: 16px; color: inherit; }
 button.sh-head { border: 0; background: none; font: inherit; cursor: pointer; }
@@ -51,11 +50,19 @@ button.sh-head.title { padding: 6px 10px 6px 0; font-size: 21px; font-weight: 60
 button.sh-head.title:hover we-icon { translate: 3px 0; }
 button.sh-head.more { translate: -50% -50%; width: 52px; height: 52px; justify-content: center; border-radius: 50%; border: 1.5px solid var(--we-role-border-strong); font-weight: 700; color: var(--we-role-text); background: var(--we-role-surface-raised); }
 .pill.sh-new, .pill.sh-this { position: absolute; translate: -100% -50%; }
+.pill.sh-this { translate: 0 -50%; }
+/* While I share my screen: how many there are, and not which. */
+.sh-hid { position: absolute; left: 50%; translate: -50% 0; box-sizing: border-box; width: min(430px, calc(100vw - 28px)); display: none; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 18px; border: 1px dashed var(--we-role-border-strong); font-size: 13.5px; line-height: 1.4; pointer-events: auto; }
+.sh-hid p { flex: 1; margin: 0; }
+.sh-hid we-icon { font-size: 20px; }
+[data-sh-share='yes']:is([data-sh-lift='half'], [data-sh-lift='full'], [data-sh-sail='down']) .sh-hid { display: flex; }
+[data-sh-share='yes']:is([data-sh-lift='half'], [data-sh-lift='full'], [data-sh-sail='down']) .sh-slab :is(.sh-place, .sh-head:not(.title), .sh-new) { visibility: hidden !important; }
+.sh-call > button[data-share] { position: relative; }
+[data-sh-sharing='yes'] .sh-call > button[data-share] { background: var(--we-role-accent); color: var(--we-role-on-accent); }
+.sh-crowd { position: fixed; left: 0; top: 0; z-index: 22; pointer-events: none; }
+.sh-crowd i { position: absolute; width: 44px; height: 44px; margin: -54px 0 0 -58px; border-radius: 50%; background-size: cover; box-shadow: 0 0 0 2px var(--mint); }
+.sh-crowd i[hidden] { display: none; }
 .pill.sh-this { color: var(--dim); }
-.sh-wires { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; opacity: 0; }
-[data-sh-lift='full'][data-sh-focus=''] .sh-wires { opacity: 1; transition: opacity 0.3s 0.6s; }
-.sh-wires path { stroke: var(--we-role-border-strong); stroke-width: 1.5; stroke-dasharray: 2 6; fill: none; }
-.sh-wires .lit { stroke: var(--mint); stroke-width: 2.5; stroke-dasharray: none; filter: drop-shadow(0 0 5px var(--mint)); }
 
 /* ---- the strip of the world above it ---- */
 .sh-strip { position: fixed; left: 0; right: 0; z-index: 26; display: flex; align-items: center; justify-content: flex-start; gap: 8px; box-sizing: border-box; padding: var(--row, 0px) 24px 0; border: 0; background: color-mix(in srgb, var(--page) 74%, transparent); color: var(--we-role-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; opacity: 0; visibility: hidden; transition: opacity 0.3s; }
@@ -71,42 +78,60 @@ button.sh-head.more { translate: -50% -50%; width: 52px; height: 52px; justify-c
 .sh-dev .ring { box-sizing: border-box; }
 .me-orb.sh-me > .ring { box-sizing: border-box; }
 .sh-me .words, .sh-dev .words { animation: come 0.35s; pointer-events: none; }
-[data-sh-lift='full'][data-sh-focus=''] .sh-me b { font-size: 21px; }
+[data-sh-lift='half'] .sh-me b { font-size: 17px; }
 .sh-dev .state { display: none; }
 .sh-dev[data-words='none'] > .ring { box-shadow: 0 0 0 2.5px var(--page); background: var(--surface); }
-/* Small, in the bar: the face, the device as a sign at it. */
-[data-sh-small='yes'] :is(.sh-me, .sh-dev), :is([data-sh-sail='out'], [data-sh-sail='mine'], [data-sh-sail='through']) :is(.sh-me, .sh-dev) { z-index: 33; }
-[data-sh-small='yes'] .me-orb.sh-me { z-index: 32; }
-[data-sh-small='yes'] .sh-dev[data-n='host'] { z-index: 33; }
-[data-sh-small='yes'] .sh-dev[data-n='host'] > .ring { border-width: 1.5px; border-style: solid; }
-[data-sh-small='yes'] :is(.sh-me, .sh-dev) { pointer-events: none; }
-[data-sh-small='yes'] :is(.sh-me, .sh-dev) .ring { pointer-events: none; }
-[data-sh-small='yes'] .me-orb.sh-me > .ring { border-width: 2px; box-shadow: none; }
+/* Small, in the corner of a place: on the hill that stays of my land, my device beside me. */
+[data-sh-small='yes'] :is(.sh-me, .sh-dev), [data-sh-small='yes'] :is(.sh-me, .sh-dev) .ring { pointer-events: none; }
+[data-sh-small='yes'] .me-orb.sh-me > .ring { box-shadow: 0 0 0 3px var(--we-role-surface-raised), 0 6px 18px rgb(0 0 0 / 0.35); }
+[data-sh-small='yes'] .sh-dev[data-n='host'] > .ring { border-width: 1.5px; box-shadow: 0 0 0 2.5px var(--we-role-surface-raised); }
+[data-sh-small='yes'] .sh-dev[data-n='host'] .state { display: block; position: absolute; right: -2px; top: -2px; width: 9px; height: 9px; border-radius: 50%; background: var(--mint); border: 2px solid var(--we-role-surface-raised); }
+[data-sh-away][data-sh-small='yes'] .sh-dev[data-n='host'] .state { background: var(--we-role-sun); }
 [data-sh-open]:not([data-sh-open='']) :is(.sh-me, .sh-dev) { opacity: 0; pointer-events: none; visibility: hidden; }
 
-.sh-corner { position: fixed; right: 0; top: 0; height: var(--bar); width: 176px; z-index: 34; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; visibility: hidden; }
-.sh-corner:focus-visible { outline-offset: -4px; border-radius: 14px; }
-:is([data-sh-small='yes'], [data-sh-lift='glance'], [data-sh-lift='full']) .sh-corner { visibility: visible; }
-.sh-label { position: absolute; right: 66px; top: 50%; translate: 0 -50%; display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--dim); white-space: nowrap; opacity: 0; transition: opacity 0.3s; }
-[data-sh-small='yes'] .sh-label { opacity: 1; transition: opacity 0.35s 0.45s; }
-.sh-corner:hover .sh-label { color: var(--we-role-text); }
-.sh-label .state { width: 8px; height: 8px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 6px var(--mint); }
-[data-sh-away] .sh-label .state { background: var(--we-role-sun); box-shadow: none; }
-.socket { position: absolute; right: 15px; top: 50%; translate: 0 -50%; width: 38px; height: 38px; box-sizing: border-box; border-radius: 50%; border: 1.5px dashed var(--we-role-border-strong); opacity: 0; transition: opacity 0.2s; }
-:is([data-sh-lift='glance'], [data-sh-lift='full'], [data-sh-sail='down']) .socket { opacity: 1; }
+.sh-hill { position: fixed; bottom: -14px; z-index: 27; pointer-events: none; opacity: 0; visibility: hidden; overflow: visible; }
+.sh-hill .g1 { stop-color: var(--we-role-surface-raised); }
+.sh-hill .g2 { stop-color: var(--we-role-surface-sunken); }
+.sh-hill .mass { stroke: none; }
+.sh-hill .line { fill: none; stroke: var(--mint); stroke-width: 2; }
+.sh-hill .glow { fill: none; stroke: var(--mint); stroke-width: 4; opacity: 0.4; }
+:is([data-sh-base='out'], [data-sh-base='mine'], [data-sh-small='yes'], [data-sh-sail='out']) .sh-hill { opacity: 1; visibility: visible; }
+/* In a place of my own it is all my land: no line is there that something could be beyond. */
+[data-sh-base='mine'] :is(.sh-hill, .sh-slab) .line { stroke: var(--we-role-border-strong); stroke-width: 1.5; }
+[data-sh-base='mine'] :is(.sh-hill, .sh-slab) .glow { opacity: 0; }
+[data-sh-base='mine'][data-sh-sail='mine'] .sh-hill { opacity: 1; transition: opacity 0.3s 0.5s; }
+/* A pointer on it lifts the edge a little, and says the name. */
+.sh-hill, .sh-me, .sh-dev { translate: 0 0; }
+.sh-hill { transition: translate 0.18s ease-out, right var(--move); }
+.sh-me, .sh-dev { transition: left var(--move), top var(--move), opacity 0.35s, translate 0.18s ease-out; }
+[data-sh-peek='yes'] :is(.sh-hill, .sh-me, .sh-dev) { translate: 0 -9px; }
+.sh-corner { position: fixed; right: var(--east, 0px); bottom: 0; width: 168px; height: 88px; z-index: 34; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; visibility: hidden; }
+.sh-corner:focus-visible { outline-offset: -4px; border-radius: 20px; }
+:is([data-sh-small='yes'], [data-sh-lift='half'], [data-sh-lift='full']) .sh-corner { visibility: visible; }
+[data-sh-open]:not([data-sh-open='']) .sh-corner { visibility: hidden; }
+/* The same spot lets it sink again. */
+.socket { position: absolute; right: 70px; bottom: 28px; width: 44px; height: 44px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--we-role-border-strong); background: var(--we-role-surface-raised); display: grid; place-items: center; font-size: 20px; opacity: 0; transition: opacity 0.2s; }
+.socket we-icon { color: inherit; }
+:is([data-sh-lift='half'], [data-sh-lift='full']) .socket { opacity: 1; animation: come 0.25s 0.32s both; }
+.sh-corner:hover .socket { border-color: var(--we-role-text); }
+.sh-tip { position: fixed; right: calc(var(--east, 0px) + 76px); bottom: 98px; z-index: 34; display: grid; gap: 3px; padding: 8px 14px 9px; border-radius: 14px; background: var(--we-role-surface-raised); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 12.5px; color: var(--dim); white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.18s; }
+.sh-tip b { font-size: 14px; color: var(--we-role-text); }
+.sh-tip span { display: flex; align-items: center; gap: 7px; }
+.sh-tip .state { width: 8px; height: 8px; border-radius: 50%; background: var(--mint); }
+[data-sh-away] .sh-tip .state { background: var(--we-role-sun); }
+[data-sh-peek='yes'] .sh-tip, [data-sh-away]:not([data-sh-sharing='yes'])[data-sh-small='yes'][data-sh-sail=''][data-sh-open=''] .sh-tip { opacity: 1; visibility: visible; }
+[data-sh-away]:not([data-sh-peek='yes']) .sh-tip b { display: none; }
 
-/* The gear and the round sign are gone; their room is kept for me when I am small. */
+/* The gear and the round sign are gone: the bar has only what belongs to the place. */
 [data-shore] .bar [data-node] { display: none !important; }
-[data-shore] .bar [data-me] { visibility: hidden; width: 0 !important; margin: 0 !important; transition: width 0.4s; }
-:is([data-sh-small='yes'], [data-sh-lift='glance'], [data-sh-lift='full']) .bar [data-me] { width: 160px !important; }
+[data-shore] .bar [data-me] { display: none !important; }
 [data-shore] .hello { display: none !important; }
 
 /* ---- the line at the bottom, and a call ---- */
-.sh-ask { position: fixed; z-index: 28; left: 50%; bottom: 12px; translate: -50% 0; width: min(680px, calc(100vw - 560px)); box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 4px; border-radius: 24px; border: 1px solid var(--line); background: color-mix(in oklab, var(--surface) 96%, transparent); box-shadow: var(--shadow); opacity: 0; visibility: hidden; transition: opacity 0.25s, translate 0.35s; }
+.sh-ask { position: fixed; z-index: 26; left: calc((100vw - var(--east, 0px)) / 2); bottom: 12px; translate: -50% 0; width: min(680px, calc(100vw - var(--east, 0px) - 424px)); box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 4px; border-radius: 24px; border: 1px solid var(--line); background: color-mix(in oklab, var(--surface) 96%, transparent); box-shadow: var(--shadow); opacity: 0; visibility: hidden; transition: opacity 0.25s, bottom var(--move); }
 [data-sh-ask='yes'] .sh-ask { opacity: 1; visibility: visible; }
-/* On the way in it waits till the land has gone. */
-[data-sh-ask='yes'][data-sh-sail='out'] .sh-ask, [data-sh-ask='yes'][data-sh-sail='mine'] .sh-ask { transition: opacity 0.25s 0.55s, visibility 0s 0.55s; }
-[data-sh-lift='full'] .sh-ask { translate: -50% 90px; }
+/* Into a place of my own it waits till the place is there. */
+[data-sh-base='mine'][data-sh-sail='mine'] .sh-ask { transition: opacity 0.25s 0.6s, visibility 0s 0.6s; }
 .sh-ask:focus-within { border-color: color-mix(in oklab, var(--we-role-accent) 65%, var(--line)); }
 .ask-to { flex: none; display: flex; gap: 2px; padding: 2px; border-radius: 18px; background: var(--we-role-surface-sunken); }
 .ask-to button { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 10px; border: 0; border-radius: 16px; background: none; color: var(--dim); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
@@ -118,7 +143,13 @@ button.sh-head.more { translate: -50% -50%; width: 52px; height: 52px; justify-c
 .sh-ask .plus { display: none; }
 [data-sh-base]:not([data-sh-base='home']) { --line-room: 66px; }
 @media (min-width: 641px) {
-  [data-shore] :is(.map-legend, .map-tilt, .zoomer) { bottom: var(--line-room); }
+  [data-shore] :is(.map-legend, .map-tilt) { bottom: var(--line-room); }
+  /* Minus, plus and all of it: up at the right edge, over me. */
+  [data-shore] .zoomer { flex-direction: column-reverse; bottom: 96px; padding: 4px; gap: 4px; border-radius: 26px; }
+  [data-shore] .zoomer button { width: 50px; min-height: 36px; padding: 0; font-size: 12px; border-radius: 18px; }
+  [data-shore] .zoomer kbd { display: none; }
+  [data-shore][data-sh-zoom='left'] .zoomer { flex-direction: row; right: calc(var(--east, 0px) + 212px); bottom: 14px; }
+  [data-sh-zoom='left'] .sh-ask { width: min(680px, calc(100vw - var(--east, 0px) - 820px)); }
 }
 .sh-call { position: fixed; z-index: 31; left: 50%; top: calc(var(--bar) + 5px); translate: -50% 0; display: none; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 34px; background: color-mix(in oklab, var(--we-role-accent) 16%, var(--we-role-surface-raised)); border: 1px solid var(--line); box-shadow: var(--shadow); }
 [data-sh-call='yes'][data-sh-open=''] .sh-call { display: flex; }
@@ -165,16 +196,19 @@ button.sh-head.more { translate: -50% -50%; width: 52px; height: 52px; justify-c
 .sh-phone > :is(.yes, .bad) { margin-top: auto; border: 0; background: #4fd6a0; color: #0d0f26; }
 .sh-phone > .bad { background: #ff9a9a; }
 
-@media (max-width: 999px) { .sh-ask { width: calc(100vw - 40px); } .sh-level .me-cols { padding-top: 66px !important; } }
+@media (max-width: 999px) { .sh-level .me-cols { padding-top: 66px !important; } }
 @media (max-width: 699px) {
-  .sh-corner { width: 56px; }
-  .sh-label { display: none; }
-  .socket { right: 9px; width: 36px; height: 36px; }
-  :is([data-sh-small='yes'], [data-sh-lift='glance'], [data-sh-lift='full']) .bar [data-me] { width: 42px !important; }
-  /* The dot of its state stands at the sign itself. */
-  [data-sh-small='yes'] .sh-dev[data-n='host'] .state { display: block; position: absolute; right: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--mint); border: 1.5px solid var(--surface); }
-  [data-sh-away][data-sh-small='yes'] .sh-dev[data-n='host'] .state { background: var(--we-role-sun); }
-  .sh-ask, [data-sh-lift='full'] .sh-ask { left: 0; right: 0; bottom: 0; translate: none; width: auto; border-width: 1px 0 0; border-radius: 0; padding: 10px 8px; box-shadow: none; background: var(--surface); }
+  .sh-crowd i { width: 32px; height: 32px; margin: -36px 0 0 -40px; }
+  .sh-corner { width: 104px; height: 80px; }
+  .socket { right: 31px; bottom: 28px; width: 42px; height: 42px; }
+  .sh-tip { right: 10px; bottom: 112px; }
+  [data-sh-writes='yes']:not([data-sh-lift='half']) :is(.sh-hill, .sh-me, .sh-dev, .sh-corner, .sh-tip) { translate: 0 130px; }
+  .sh-ask { left: 0; right: 0; bottom: 0; translate: none; width: auto; border-width: 1px 0 0; border-radius: 0; padding: 10px 116px 10px 8px; box-shadow: none; background: var(--surface); }
+  .sh-ask .send { display: none; }
+  .sh-ask:focus-within, [data-sh-lift='half'] .sh-ask { padding-right: 8px; }
+  .sh-ask:focus-within .send { display: grid; }
+  /* Up there it reaches down to my land: no rag of the place is left between. */
+  :is([data-sh-lift='half'], [data-sh-sail='down']) .sh-ask::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 70px; background: var(--surface); }
   .sh-ask .plus { display: grid; width: 44px; height: 44px; border: 1px solid var(--line); color: var(--we-role-text); }
   .sh-ask .ask-to button { width: 38px; height: 40px; padding: 0; justify-content: center; }
   .sh-ask .ask-to span, .sh-ask kbd { display: none; }
@@ -189,7 +223,8 @@ button.sh-head.more { translate: -50% -50%; width: 52px; height: 52px; justify-c
   .pill.sh-new, .pill.sh-this { height: 32px; font-size: 12.5px; }
   button.sh-head.more { width: 44px; height: 44px; }
   .sh-dev .words { font-size: 11px; }
-  [data-sh-lift='full'][data-sh-focus=''] .sh-dev b { font-size: 12.5px; }
+  [data-sh-lift='half'] .sh-dev b { font-size: 12.5px; }
+  [data-sh-lift='half'] .sh-head:not(.title) { font-size: 12px; gap: 5px; }
   .sh-box.two { grid-template-columns: 1fr; gap: 18px; }
   .sh-phone { min-height: 0; }
   .sh-phone > :is(.yes, .bad) { margin-top: 6px; }
@@ -211,6 +246,5 @@ button.sh-head.more { translate: -50% -50%; width: 52px; height: 52px; justify-c
 /* One sees the ring of the place grow round oneself, and its ground come, while the land goes. */
 [data-shore] .moving > .frame.onland.bound.near > .orb { opacity: 0; transition: opacity 0.26s 0.34s; }
 [data-sh-base='out'][data-sh-sail='out'] .ground { opacity: 1; transition: opacity 0.4s 0.3s; }
-[data-sh-lift='full'] :is(.sh-me, .sh-dev) .words { animation: come 0.35s 0.45s both; }
-[data-shore] .socket { border-color: var(--we-role-text-muted, var(--dim)); }
+:is([data-sh-lift='half'], [data-sh-lift='full']) :is(.sh-me, .sh-dev) .words { animation: come 0.3s 0.3s both; }
 @media (max-width: 699px) { [data-shore] .land-words .side { letter-spacing: 0.02em; } }

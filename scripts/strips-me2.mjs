@@ -10,8 +10,9 @@ const G = ['home', 'garden|'], R = ['home', 'recipes|'];
 const MOVES = [
   ['2-into-shared', [], ['go', G], [0, 260, 430, 600, 980]],
   ['3-into-private', [], ['go', R], [0, 260, 430, 600, 980]],
-  ['4-glance', [['go', G]], ['setLift', 'glance'], [0, 70, 130, 220, 500]],
-  ['5-press', [['go', G]], ['setLift', 'full'], [0, 260, 430, 600, 980]],
+  ['4-press', [['go', G]], ['setLift', 'half'], [0, 120, 230, 340, 720]],
+  ['4-sinks', [['go', G], ['setLift', 'half']], ['setLift', ''], [0, 120, 230, 340, 720]],
+  ['5-my-places', [['go', G], ['setLift', 'half']], ['setLift', 'full'], [0, 120, 230, 340, 720]],
 ];
 const dir = mkdtempSync('/tmp/me2-strip-');
 const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--disable-gpu'] });

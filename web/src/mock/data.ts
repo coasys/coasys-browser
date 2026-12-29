@@ -9,6 +9,8 @@ export function face(skin: string, hair: string, coat: string, back: string, lon
 export const ME = { name: 'Mira Okafor', did: 'did:coasys:mock-mira', hue: 285, picture: face('#8d5a3c', '#241a26', '#7be0b0', '#3b3a78', true) };
 const PEOPLE: [string, string?][] = [['Mira Okafor', ME.picture], ['Tomas', face('#e8b48c', '#6b3f22', '#c96f3b', '#2f5d57')], ['Yuki'], ['Lev', face('#f0c9a8', '#9a9aa8', '#5b79c9', '#4a3a66')], ['Noor', face('#b97b52', '#2b2230', '#d58fb0', '#3f6a4c', true)]];
 
+export const faceOf = (name: string): string => PEOPLE.find((p) => p[0] === name)?.[1] ?? '';
+
 export type At = 'host' | 'laptop';
 export interface Place { id: string; name: string; at: At[]; people: number; hue: number; what: string; rows: string[] }
 /** Which place is on which node. Only shared ones can be on both: a place only I am in is on the node it was made on. */
@@ -28,7 +30,7 @@ export const LAPTOP: Place[] = [
   { id: 'choir', name: 'Choir', at: ['laptop'], people: 4, hue: 285, what: 'Songs for the summer.', rows: ['The round in four voices'] },
 ];
 const MORE = ['Seed library', 'Book circle', 'School run', 'Repair café', 'Flat 4', 'Bike kitchen', 'Food co-op', 'Night sky', 'Street party', 'Swim club', 'Makers market', 'Allotment 12', 'Board game night', 'Parents council', 'Solar roof', 'Language tandem', 'Open library', 'Town notices', 'Bus times', 'Harbour choir', 'Hall roof', 'River watch', 'Elm Road', 'Trip to Porto', 'Journal', 'Money', 'Ideas', 'Reading list', 'Notebook', 'Winter coats', 'Old photos', 'Dance floor'];
-export const many = (n: number): Place[] => MORE.slice(0, n).map((name, i): Place => ({ id: `more${i}`, name, at: i % 5 === 0 ? ['host', 'laptop'] : ['host'], people: i >= 23 && i < 30 ? 0 : 2 + (i % 4), hue: (i * 67 + 20) % 360, what: 'We plan things together.', rows: ['First thing'] }));
+export const many = (n: number): Place[] => MORE.slice(0, n).map((name, i): Place => ({ id: `more${i}`, name, at: i % 5 === 0 ? ['host', 'laptop'] : ['host'], people: i >= 23 && i < 30 ? 0 : 2 + (i % 4), hue: (i * 67 + 20) % 360, what: i >= 23 && i < 30 ? 'What I keep for myself.' : 'We plan things together.', rows: ['First thing'] }));
 
 const GARDEN: [string, string, [string, string, [string, string][]][]] = ['The garden is ready for spring', 'red', [
   ['The hedge is thick and green', 'red', [['There are enough young plants', 'red'], ['The soil along the wall is loose', 'yellow'], ['Birds can nest in it', 'green']]],

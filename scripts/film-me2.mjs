@@ -4,9 +4,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { chromium } from './lib.mjs';
 import { begin, FPS } from './play-me2.mjs';
 const [at, out] = process.argv.slice(2);
-const DT = 1000 / FPS, PARTS = 6;
+const DT = 1000 / FPS, PARTS = 10;
 /** So many pictures the way below has. It says so itself when that is another number now. */
-const TOTAL = Number(process.env.TOTAL ?? 1659);
+const TOTAL = Number(process.env.TOTAL ?? 1458);
 const dir = mkdtempSync('/tmp/me2-film-');
 async function play(part) {
   const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--disable-gpu'] });
@@ -40,16 +40,15 @@ async function play(part) {
     async () => { say('Home. I stand on the line, my device beside me.'); await rest(3.4); },
     async () => { say('Above it is what I share, below it what is only mine.'); await go(470, 640, 1.2); await rest(2); },
     async () => { say('Into a shared place: my land goes down.'); await to(orb('garden'), 1); await press(); await rest(0.9); await press(); await rest(1.6); await state('base', 'out'); },
-    async () => { say('I am at the upper right now, with my device.'); await rest(1.4); await go(1230, 120, 1.1); await rest(1.6); },
-    async () => { say('Resting there brings my side up, as a glance.'); await go(1400, 34, 0.8); await rest(2); await state('lift', 'glance'); await go(1000, 700, 1.1); await rest(1); await state('lift', 'glance'); await go(720, 750, 0.7); await rest(1.2); },
-    async () => { say('Away from it, and it goes.'); await go(640, 330, 0.8); await rest(1.6); await state('lift', ''); },
-    async () => { say('Pressing opens all of it: me, my devices, my private places.'); await go(1400, 30, 1); await press(); await rest(3.4); await state('lift', 'full'); },
+    async () => { say('I slid along the line into the corner, and my device with me.'); await rest(1.2); await go(1180, 700, 1); await rest(1.6); },
+    async () => { say('A pointer there only says who I am and where.'); await go(1348, 858, 0.8); await rest(2.2); await state('lift', ''); },
+    async () => { say('A press brings my side up: me, my devices, my private places.'); await press(); await rest(3.6); await state('lift', 'half'); },
     async () => { say('Pressing me: my Coasys ID.'); await to(page.locator('.sh-me > .ring'), 0.9); await press(); await rest(2.8); await state('open', 'me'); },
     async () => { say('What needs the master key is done on the phone.'); await to(page.locator('.srow', { hasText: 'Laptop' }).getByRole('button', { name: 'Remove on your phone' }), 0.9); await press(); await rest(3); await to(button('Close'), 0.8); await press(); await rest(0.4); },
-    async () => { say('And back to where I was.'); await to(page.locator('.sh-out .pill'), 0.9); await press(); await rest(1.2); await go(110, 100, 0.6); await press(); await rest(1.8); await state('lift', ''); await state('base', 'out'); },
-    async () => { say('Home again: my land comes back, and I with it.'); await go(31, 30, 0.9); await press(); await rest(2.4); await state('base', 'home'); },
+    async () => { say('And back to where I was.'); await to(page.locator('.sh-out .pill'), 0.9); await press(); await rest(1.2); await go(1348, 850, 0.8); await press(); await rest(1.8); await state('lift', ''); await state('base', 'out'); },
+    async () => { say('Home again: my land comes back, and I with it, to the middle.'); await go(31, 30, 0.9); await press(); await rest(2.4); await state('base', 'home'); },
     async () => { say('Into a place of my own: my land comes up and fills the picture.'); await to(orb('recipes'), 1); await press(); await rest(0.8); await press(); await rest(2); await state('base', 'mine'); },
-    async () => { say('It says whose it is, and where it lies.'); await go(190, 92, 0.9); await rest(1.8); },
+    async () => { say('It says whose it is, and where it lies. I stand in the same corner.'); await go(190, 92, 0.9); await rest(2.2); },
     async () => { say('And out.'); await go(31, 30, 0.8); await press(); await rest(2.8); await state('base', 'home'); },
   ];
   for (const f of way) await f();
@@ -57,6 +56,8 @@ async function play(part) {
   if (wrong.length) throw new Error(wrong[0]);
   return n;
 }
+// Only how many there are, without a picture.
+if (process.env.COUNT) { console.log(await play(-1)); process.exit(); }
 const counts = await Promise.all(Array.from({ length: PARTS }, (_, i) => play(i)));
 if (counts.some((c) => c !== TOTAL)) { rmSync(dir, { recursive: true }); throw new Error(`it has ${counts} pictures: run it again with TOTAL=${counts[0]}, and write that number here`); }
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(FPS), '-i', `${dir}/%05d.jpg`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '19', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out]);

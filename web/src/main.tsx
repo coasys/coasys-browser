@@ -75,7 +75,7 @@ import { gate } from './machine/gate';
 import { Host } from './machine/host';
 import { Sound } from './machine/sound';
 import { Guide } from './guide';
-import { BEGINNINGS } from './scenario';
+import { EXAMPLE, BEGINNINGS } from './scenario';
 import { dnaOf, makeSpace, READY } from './ad4m/dna';
 import type { Rpc } from './node/rpc';
 import { file, names } from './trees';
@@ -513,7 +513,7 @@ const home = new Home(document.getElementById('app')!, stage, plane, world, {
   call: (id) => void plane.enter(id).then(() => called.press(callPlace(), [])),
   say, nav,
 });
-doorway.heard = () => home.look();
+doorway.heard = () => (home.look(), Sheet.lookAll());
 const strip = new Strip(world, plane, mode);
 document.body.append(strip.el);
 lists.mount = (id, el) => new Listing(id, el, {
@@ -868,7 +868,22 @@ const me = (): { name: string; did: string; hue: number; picture?: string } => {
   const known = did ? world.known(did) : undefined;
   return { name: known?.name || 'Me', did, hue: hueOf(did || 'me'), picture: known?.picture };
 };
-const mine = new Mine(look, () => { const { name, did } = me(); return { name: name === 'Me' ? 'You' : name, did, node: did ? split(world.node).source.split('/')[0] : '' }; }, () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click());
+/** Whether the picture can be chosen from here. */
+const canPicture = (): boolean => {
+  if (offline()) return false;
+  const { source } = split(world.node);
+  const one = sheets.open(source, 'Profile')?.[3].find((r) => r[0] === 'RECORD');
+  return Boolean(one && world.panel(`${source}|${coded(String(one[1]))}`)?.fields.some((f) => f.name === 'picture' && f.write));
+};
+/** No node is connected, and there is no machine under the page: what stands for a node then is an example. */
+const offline = (): boolean => !host && !(CHECKS && q.has('machine')) && split(world.node).source === EXAMPLE;
+sheets.offline = () => (offline() ? { going: doorway.way.now === 'going' ? doorway.way.host : undefined } : undefined);
+/** One's own profile: in Settings, under Account. */
+const toProfile = (then?: 'picture'): void => {
+  Sheet.seek({ source: split(world.node).source, name: 'account', ...(then ? { then } : {}) });
+  if (plane.current !== world.node) void plane.go([world.root, world.node]);
+};
+const mine = new Mine(look, () => { const { name, did, picture } = me(); return { name: name === 'Me' ? 'You' : name, did, picture, canPicture: canPicture(), node: did ? split(world.node).source.split('/')[0] : '' }; }, () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(), toProfile);
 document.body.append(mine.el);
 
 // ---- the bar: a tree like any other view, with the way through the levels as its host value ----
@@ -965,7 +980,7 @@ function tell(): void {
   if (shown === world) coverWindow(world, (t) => world.theme(t), plane.currentPath, map.opened);
   const c = plane.counts();
   bar.session.provide('zoom', {
-    path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()), orb: shown === world && world.isSpace(level), picture: shown === world ? (world.label(level).picture ?? '') : '', hash: shown.label(level).face ?? level })),
+    path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: level === world.node && offline() ? 'Settings' : shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()), orb: shown === world && world.isSpace(level), picture: shown === world ? (world.label(level).picture ?? '') : '', hash: shown.label(level).face ?? level })),
     call: shown === world ? called.button(callPlace()) : null,
     callWhy: called.why,
     dna: shown === world && id !== world.node && world.wordOf(id) !== undefined && !world.page(id),
@@ -977,7 +992,7 @@ function tell(): void {
     news: shown === world && Boolean(world.at(id)) && !side.shows(id) && unread.is(split(id).source, split(id).address),
     faces: shown === world ? (world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []) : []).slice(0, 4).map((f) => ({ name: plainly(f.name), did: f.did ?? '', initial: f.picture ? '' : ([...f.name][0] ?? '?').toUpperCase(), tint: tintOf(f.hue), picture: f.picture ?? '' })) : [],
     more: Math.max(0, (shown === world && world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []).length : 0) - 4),
-    me: { ...me(), initial: me().picture ? '' : ([...me().name][0] ?? '').toUpperCase() },
+    me: { ...me(), initial: me().picture ? '' : ([...me().name][0] ?? '').toUpperCase(), label: offline() ? 'You: not connected' : `${me().name === 'Me' ? 'You' : me().name} · your profile` },
     phone: phone(),
     node: id === world.node,
     place: shown === world && id !== world.node && Boolean(world.at(id)),

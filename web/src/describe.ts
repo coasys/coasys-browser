@@ -24,7 +24,13 @@ export interface Field {
   fixed: boolean;
   /** What belongs together is shown together. */
   section: string;
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; hue?: number }[];
+  /** Somebody gave it this name here. */
+  named?: boolean;
+  /** What a text is, where it is more than one: `picture`, `person`. */
+  is?: string;
+  /** A thing is called by it. */
+  called?: boolean;
   /** The kind puts it into a row of its own accord: 1 is the first. */
   column?: number;
   /** The unit a number is counted in, when the shape says one. */
@@ -36,7 +42,8 @@ export interface Connects { from: string; to: string; words: string; fromKind?: 
 export const putsBelow = (how: Connects, words: string | undefined): boolean => Boolean(how.below) && (words ?? '').trim().toLowerCase() === how.below!.toLowerCase();
 export interface Inside { name: string; label: string; kind: string; whatFor: string; colour?: number; icon?: string; section: string; /** There is one, and not a list. */ one: boolean; connects?: Connects; /** Somebody waits while there is something in it: what to say then. */ urgent?: string; /** It stands with others of this name on a page of their own. */ page?: string; /** Which interfaces it says it is one of. With `field`, only those of them that have a value there are. */ is?: { what: string; field?: string }[]; /** The address of the kind, when the place says one. */ at?: string }
 export interface Deed { name: string; label: string; whatFor: string; confirm: string; held: string }
-export interface Flow { name: string; whatFor: string; states: { name: string; whatFor: string }[]; steps: { name: string; from: string; to: string; needs: number; whatFor: string }[] }
+/** `gives`: the kinds that come out of it, said only where they are something new. `many`: many become one (`in`), one becomes many (`out`), or both. `says`: one sentence for people. */
+export interface Flow { name: string; gives?: string[]; many?: 'in' | 'out' | 'both'; says?: string; whatFor: string; states: { name: string; whatFor: string }[]; steps: { name: string; from: string; to: string; needs: number; whatFor: string }[] }
 export interface Kept { by: string; what: string }
 export interface Description {
   address: string;
@@ -51,6 +58,10 @@ export interface Description {
   /** Of what is suggested in a call, those with the lowest number come first. */
   first?: number;
   fields: Field[];
+  /** Those somebody hid here: things may have a value there, and it is kept. */
+  hidden?: Field[];
+  /** Somebody gave the fields their order. */
+  ordered?: boolean;
   inside: Inside[];
   deeds: Deed[];
   flows: Flow[];
@@ -84,7 +95,8 @@ export function fieldOf(f: Tree): Field {
   return {
     name, label: textOf(f, 'LABEL') ?? words(name).toLowerCase(), type: textOf(f, 'TYPE') ?? 'string', whatFor: textOf(f, 'WHAT_FOR') ?? text(f, 'HINT'), of: text(f, 'OF'),
     required: has('REQUIRED'), many: has('MANY'), secret: has('SECRET'), restart: has('RESTART'), fixed: has('FIXED'), section: text(f, 'SECTION'),
-    options: (part(f, 'ONE_OF')?.[3] ?? []).map((v) => ({ value: String(v[1]), label: textOf(v, 'LABEL') ?? String(v[1]) })),
+    options: (part(f, 'ONE_OF')?.[3] ?? []).map((v) => ({ value: String(v[1]), label: textOf(v, 'LABEL') ?? String(v[1]), ...(number(v, 'COLOUR') === undefined ? {} : { hue: number(v, 'COLOUR') }) })),
+    ...(has('NAMED') ? { named: true } : {}), ...(textOf(f, 'SHOWS') ? { is: textOf(f, 'SHOWS') } : {}), ...(has('CALLED') ? { called: true } : {}),
     ...(number(f, 'COLUMN') ? { column: number(f, 'COLUMN') } : {}),
     ...(unit ? { unit } : {}),
   };
@@ -96,15 +108,18 @@ export function readDescription(t: Tree): Description {
   const name = text(t, 'NAME');
   const it: Description = {
     address: String(t[1] ?? ''), kind: text(t, 'KIND'), name, label: textOf(t, 'LABEL') ?? words(name), whatFor: text(t, 'WHAT_FOR'), colour: number(t, 'COLOUR'), icon: textOf(t, 'ICON'), ...(number(t, 'SUGGEST') === undefined ? {} : { first: number(t, 'SUGGEST') }),
-    fields: all(t, 'FIELD').map(fieldOf),
+    fields: all(t, 'FIELD').filter((f) => !part(f, 'HIDDEN')).map(fieldOf),
+    ...(all(t, 'FIELD').some((f) => part(f, 'HIDDEN')) ? { hidden: all(t, 'FIELD').filter((f) => part(f, 'HIDDEN')).map(fieldOf) } : {}),
     inside: all(t, 'INSIDE').map((i) => ({ name: text(i, 'NAME'), label: textOf(i, 'LABEL') ?? words(text(i, 'NAME')), kind: textOf(i, 'KIND') ?? 'GROUP', whatFor: text(i, 'WHAT_FOR'), colour: number(i, 'COLOUR'), icon: textOf(i, 'ICON'), section: text(i, 'SECTION'), one: Boolean(part(i, 'ONE')), urgent: textOf(i, 'URGENT'), page: textOf(i, 'PAGE'), connects: connectsOf(i), is: all(i, 'IS').map((x) => ({ what: String(x[1]), field: textOf(x, 'FIELD') })), ...(textOf(i, 'ADDRESS') ? { at: textOf(i, 'ADDRESS') } : {}) })),
     deeds: all(t, 'ACTION').map((a) => ({ name: text(a, 'NAME'), label: textOf(a, 'LABEL') ?? text(a, 'NAME'), whatFor: text(a, 'WHAT_FOR'), confirm: text(a, 'CONFIRM'), held: text(a, 'HELD') })),
     flows: all(t, 'FLOW').map((f) => ({
       name: text(f, 'NAME'), whatFor: text(f, 'WHAT_FOR'),
+      ...(all(f, 'GIVES').length ? { gives: all(f, 'GIVES').map((g) => String(g[1])) } : {}), ...(/^(in|out|both)$/.test(text(f, 'MANY')) ? { many: text(f, 'MANY') as Flow['many'] } : {}), ...(textOf(f, 'SAYS') ? { says: textOf(f, 'SAYS') } : {}),
       states: all(f, 'STATE').map((s) => ({ name: text(s, 'NAME'), whatFor: text(s, 'WHAT_FOR') })),
       steps: all(f, 'STEP').map((s) => ({ name: text(s, 'NAME'), from: text(s, 'FROM'), to: text(s, 'TO'), needs: number(s, 'NEEDS') ?? 1, whatFor: text(s, 'WHAT_FOR') })),
     })),
     each: each && readDescription(each),
+    ...(part(t, 'ORDERED') ? { ordered: true } : {}),
     arrange: readArrange(part(t, 'ARRANGE')),
     kept: kept && { by: String(kept[1] ?? ''), what: text(kept, 'WHAT') },
     missing: all(t, 'MISSING').map((m) => String(m[1] ?? '')),
@@ -152,13 +167,13 @@ export function describe(open: Open, address: string): Description | undefined {
 // ---- words that every place uses. They are explained here, down to text and number, which are made of nothing else ----
 
 export const CORE: Record<string, { name: string; is: string }> = {
-  PERSPECTIVE: { name: 'private space', is: 'A place only you are in. What is in it is kept on your own node, and nobody else can see it.' },
+  PERSPECTIVE: { name: 'private space', is: 'A place only you are in. What is in it is kept on your own host, and nobody else can see it.' },
   NEIGHBOURHOOD: { name: 'neighbourhood', is: 'A place shared by its members. Each of them holds a copy, and everything in it is signed by who said it.' },
   GROUP: { name: 'group', is: 'All things of one kind in a place.' },
   RECORD: { name: 'record', is: 'One thing somebody wrote down: a few fields, with an author and a time. Turn it around to see who wrote it.' },
   EXPRESSION: { name: 'expression', is: 'Something somebody said, with an author, a time and a signature. A language knows how to read it.' },
   NODE: { name: 'node', is: 'The program that carries your spaces and speaks for you. It runs on a machine you chose.' },
-  LANGUAGE: { name: 'language', is: 'A way to say and read things, which nodes can learn. An address tells which language it belongs to.' },
+  LANGUAGE: { name: 'language', is: 'A way to say and read things, which hosts can learn. An address tells which language it belongs to.' },
   string: { name: 'text', is: 'Letters and words, as many as you like. It is made of nothing else.' },
   number: { name: 'number', is: 'A count or a measure. It is made of nothing else.' },
   boolean: { name: 'yes or no', is: 'One of two answers. It is made of nothing else.' },
@@ -244,7 +259,7 @@ export function page(open: Open, address: string, path: string, now: (address: s
         say('It is ', ...type, '.'),
         ...(f.options.length ? [say(`It is one of these: ${f.options.map((o) => o.label).join(', ')}.`)] : []),
         ...(f.required ? [say('It is always needed.')] : []),
-        ...(f.restart ? [say('A change counts when the node starts again.')] : []),
+        ...(f.restart ? [say('A change counts when the host starts again.')] : []),
         ...(f.fixed ? [say('It can not be written here.')] : []),
         ...(f.whatFor ? [] : [note(`Not said here: what ${f.label} is for.`)]),
       ] };

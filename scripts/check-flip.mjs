@@ -49,11 +49,13 @@ const parts = {
     ok('“DNA” turns it: the back is up, and one is no level further', await isUp(p, true, ''), await up(p));
     ok('the button says which side is up', side !== (await page.locator(BUTTON).evaluate((e) => e.label)) && /this side is up/.test(await page.locator(BUTTON).evaluate((e) => e.label)), [side, await page.locator(BUTTON).evaluate((e) => e.label)]);
     ok('the bar is as it was', (await bar()) === stood, [stood, await bar()]);
-    ok('all of the DNA page is there', /Garden street/.test(await page.locator('.flipside').innerText()) && (await page.locator('.flipside .dna-card').count()) >= 5 && (await page.locator('.flipside .dna-offer').count()) > 2);
+    ok('all of the DNA page is there', /Garden street/.test(await page.locator('.flipside').innerText()) && (await page.locator('.flipside .dna-module').count()) >= 1 && (await page.locator('.flipside .dna-add').count()) === 1);
     await p.shot('back');
     const foot = () => page.evaluate(() => [document.querySelector('.flipside > .page').getBoundingClientRect().bottom, document.querySelector('.askline').getBoundingClientRect().top, document.querySelector('.askline').hidden]);
     const [low, line, none] = await foot();
-    ok('the line at the bottom stands on the back too, and the page ends above it', !none && low <= line + 1, [low, line, none]);
+    ok('the line stands in the page, under the name, and the page goes down to the end of the window', !none && line < 400 && low >= 899 && (await page.locator('.askline').count()) === 1, [low, line, none]);
+    // It is higher than the window here: what the wheel does is asked, and not how long the page is.
+    await page.evaluate(() => { document.querySelector('.flipside .dna').style.minHeight = '1700px'; });
     await page.mouse.move(100, 870);
     await page.mouse.wheel(0, 200);
     ok('the wheel goes with the page from the edge below it too', await poll(async () => (await page.evaluate(() => document.querySelector('.flipside > .page').scrollTop)) > 0, 2000));
@@ -118,9 +120,9 @@ const parts = {
     const was = await spot(p);
     await page.locator('.inspector [data-kind-of]').click();
     await p.settle(200);
-    ok('from a chosen thing “Its kind” opens the back at that kind', (await isUp(p, true, 'Task')) && /Something one of us does/.test(await page.locator('.flipside .dna-side').innerText()) && (await page.locator('.flipside [data-card="kind:Task"][aria-pressed=true]').count()) === 1, await up(p));
+    ok('from a chosen thing “Its kind” opens the back at that kind', (await isUp(p, true, 'Task')) && /Something one of us does/.test(await page.locator('.flipside .dna-side').innerText()) && (await page.locator('.flipside .river g[data-word=Task][data-lit]').count()) === 1, await up(p));
     await p.shot('kind');
-    await page.locator('.flipside [data-card="kind:Plant"]').click();
+    await page.locator('.flipside .river g[data-word=Plant]').click();
     ok('another kind there', (await isUp(p, true, 'Plant')) && /needs water/.test(await page.locator('.flipside .dna-side').innerText()), await up(p));
     await page.keyboard.press('Alt+ArrowLeft');
     await p.settle(200);
@@ -131,11 +133,13 @@ const parts = {
     await page.locator('.bar [data-went=forward]').click();
     await p.settle(200);
     ok('forward turns it again, at that kind', await isUp(p, true, 'Task'), await up(p));
-    await page.locator('.flipside [data-word="!field Task"]').click();
+    await page.locator('.flipside [data-word="!edit Task"]').click();
     ok('the form opens on the back', await page.waitForSelector('dialog.kind', { timeout: 3000 }).then(() => true, () => false));
     await page.keyboard.press('Escape');
     await page.waitForTimeout(200);
     ok('and Esc closes the form first', !(await page.locator('dialog.kind[open]').count()) && (await isUp(p, true)), await up(p));
+    await page.locator('.flipside .dna-back').click();
+    await page.locator('.flipside .dna-add').click();
     await page.locator('.flipside [data-bundle] .dna-yes').first().click();
     ok('a set is asked about there too', await page.waitForSelector('dialog.trust', { timeout: 3000 }).then(() => true, () => false));
     await page.keyboard.press('Escape');

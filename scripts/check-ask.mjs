@@ -75,7 +75,7 @@ ok('Tab turns the switch, and the cursor stays', (await line(mira)).to === 'agen
 await mira.shot('2-no-model');
 ok('without a model it is one sentence in the line, with the way to set one up', (await line(mira)).why.split('\n').length <= 2 && !(await line(mira)).field && (await mira.page.locator('.ask-why button', { hasText: 'Set up the AI' }).count()) === 1, await line(mira));
 await mira.page.locator('.ask-why button').click();
-ok('and a press leads there', await poll(async () => /Where models run/.test(await text(mira, '.frame.current .sheet main')), 10000));
+ok('and a press leads there', await poll(async () => /Where models run/.test(await text(mira, '.layer[open] .sheet main')), 10000));
 ok('at the node there is no line', !(await line(mira)).there);
 const server = await rpc('ai.addEndpoint', { name: 'scripted', kind: 'OPEN_AI_COMPATIBLE', baseUrl: `http://127.0.0.1:${MODEL}`, capabilities: ['chat'] });
 const one = await rpc('ai.addModel', { model: { name: 'scripted', modelType: 'LLM', endpointId: server.id ?? server, remoteModel: 'scripted', nativeTools: true } });
@@ -173,7 +173,8 @@ ok('the agent is told that one looks at the DNA, and at which kind', /sees the D
 await mira.shot('back-proposal');
 await put().click();
 await yes();
-ok('what it proposes comes, and the back shows it', await poll(() => mira.page.locator('.flipside [data-card="kind:Pet"]').count(), 20000), await text(mira, '.flipside'));
+await mira.page.evaluate(() => window.browser.flip.open(window.browser.flip.at.source, { word: '' }));
+ok('what it proposes comes, and the back shows it', await poll(() => mira.page.locator('.flipside .dna-module[data-kinds~=Pet]').count(), 20000), await text(mira, '.flipside'));
 ok('and one is on the back still', await mira.page.evaluate(() => Boolean(window.browser.flip.at)));
 await mira.shot('back-new-kind');
 await mira.page.locator('.askline [data-do=close]').click();
@@ -236,7 +237,7 @@ await phone.shot('9-row');
 await phone.page.evaluate((s) => window.browser.flip.open(s), at.mira(empty).slice(0, -1));
 await phone.settle(700);
 const low = await phone.page.evaluate(() => [document.querySelector('.flipside > .page').getBoundingClientRect().bottom, document.querySelector('.askline').getBoundingClientRect().top]);
-ok('phone: on the back the page ends above the row', low[0] <= low[1] + 1 && !(await onEachOther(phone.page)).length, [low, await onEachOther(phone.page)]);
+ok('phone: on the back the line stands in the page, near its head', low[0] >= 843 && low[1] > 60 && low[1] < 300 && (await phone.page.locator('.dna-ask .askline').count()) === 1 && !(await onEachOther(phone.page)).length, [low, await onEachOther(phone.page)]);
 await phone.shot('back');
 await phone.page.locator('.ask-to [data-to=agent]').tap();
 await phone.page.evaluate(() => window.browser.ask.host.setOpen(true));

@@ -344,7 +344,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 
 /* What can be pressed is a pill. */
 .saybar button, .hello button, .sizes button, .rim button, .edit button, .trust button, .grant button, .choice button, .deeds button, .lines button, .mine button, .ran button { min-height: 30px; padding: 0 13px; border-radius: 15px; border: 1px solid var(--line); background: var(--surface); color: var(--we-role-text); font-weight: 600; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
-:is(.saybar, .hello, .sizes, .rim, .edit, .trust, .grant, .choice, .deeds, .lines, .mine) button:hover { border-color: var(--we-role-border-strong); background: var(--we-role-surface-raised); }
+:is(.saybar, .hello, .sizes, .rim, .edit, .trust, .grant, .choice, .deeds, .lines) button:hover { border-color: var(--we-role-border-strong); background: var(--we-role-surface-raised); }
 .saybar .pri, .edit .go, .trust [name='do'], .edit button[aria-pressed='true'] { background: var(--we-role-accent); border-color: var(--we-role-accent); color: var(--we-role-on-accent); }
 :is(.saybar .pri, .edit .go, .trust [name='do'], .edit button[aria-pressed='true']):hover { background: var(--we-role-accent); filter: brightness(1.06); }
 .choice button[aria-pressed='true'], .sizes button[aria-pressed='true'], .seg button[aria-pressed='true'] { background: var(--we-role-text); border-color: var(--we-role-text); color: var(--we-role-ground); }
@@ -497,9 +497,9 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 
 /* ---- the browser asks: in the top layer, with a rim no view has ---- */
 dialog { color: var(--we-role-text); }
-.trust, .mine, .ad4m dialog { width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 40px); overflow: auto; padding: 16px 20px 18px; border: 2px solid var(--we-role-text); border-radius: 20px; background: var(--surface); box-shadow: 0 20px 60px rgb(0 0 0 / 0.5); }
+.trust, .ad4m dialog { width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 40px); overflow: auto; padding: 16px 20px 18px; border: 2px solid var(--we-role-text); border-radius: 20px; background: var(--surface); box-shadow: 0 20px 60px rgb(0 0 0 / 0.5); }
 .trust { margin-bottom: 92px; }
-.trust::backdrop, .mine::backdrop, .ad4m dialog::backdrop { background: color-mix(in oklab, var(--we-role-ground) 55%, transparent); }
+.trust::backdrop, .ad4m dialog::backdrop { background: color-mix(in oklab, var(--we-role-ground) 55%, transparent); }
 .trust p { margin: 0 0 10px; line-height: 1.45; }
 .trust .who { font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
 .trust .sentence { font-size: 17px; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
@@ -515,25 +515,14 @@ dialog { color: var(--we-role-text); }
 .trust .end button { min-height: 38px; padding: 0 17px; border-radius: 19px; font-size: 14px; }
 .ran { position: fixed; left: 50%; bottom: 92px; translate: -50% 0; z-index: 41; padding: 5px 6px 5px 16px; border-radius: 20px; background: var(--surface); border: 2px solid var(--we-role-text); box-shadow: var(--shadow); font-weight: 600; }
 .tells { position: fixed; z-index: 60; max-width: 340px; padding: 8px 12px; border-radius: 10px; font-size: 13px; line-height: 1.4; pointer-events: none; background: var(--surface); border: 1.5px solid var(--we-role-text); }
-.mine { width: min(420px, calc(100vw - 24px)); border-width: 1px; border-color: var(--line); }
-.mine h2 { margin: 0; font-size: 20px; }
-.mine h3 { margin: 18px 0 8px; line-height: 1.2; font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
-.mine p { margin: 4px 0; }
-.mine .mono { font: 11.5px/1.5 var(--mono); color: var(--dim); overflow-wrap: anywhere; }
-.mine .for { font-size: 13px; color: var(--dim); }
-.mine .shut { display: block; margin-top: 20px; }
 /* The ways stand clear of each other, also in two rows. */
-.mine > button:not(.shut) { margin: 8px 6px 0 0; }
-.mine .who { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
-.mine .who we-avatar { --we-avatar-size: 80px !important; flex: none; }
-.mine .who .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-.mine .who div { min-width: 0; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 17px; overflow: hidden; }
 .seg button { border: 0 !important; border-radius: 0 !important; min-height: 34px !important; }
 
 /* ---- the door ---- */
 .ad4m { position: fixed; right: 16px; bottom: 14px; z-index: 24; font-size: 14px; }
-html:not([data-home]) .ad4m > .open { display: none; }
+/* Pressed by the page itself: who is out has the round with the Coasys ID, who is in their host. */
+.ad4m > .open { display: none; }
 /* At the bottom, in the middle: where somebody looks who made something. */
 .ad4m > .making { position: fixed; left: 50%; bottom: 96px; translate: -50% 0; max-width: min(80vw, 420px); padding: 7px 16px; border-radius: 16px; background: var(--we-role-surface-raised); border: 1px solid var(--line); color: var(--we-role-text); font-size: 13px; font-weight: 600; text-align: center; pointer-events: none; }
 .ad4m > .making[hidden] { display: none; }
@@ -545,70 +534,63 @@ html:not([data-home]) .ad4m > .open { display: none; }
 .ad4m form { display: grid; gap: 14px; }
 .ad4m h2, .ad4m p { margin: 0; }
 .ad4m p, .ad4m output { color: var(--dim); line-height: 1.45; overflow-wrap: anywhere; }
+.ad4m .asks summary { cursor: pointer; color: var(--dim); }
+.ad4m .asks p { margin-top: 8px; font-size: 13px; }
 .ad4m .ways { display: grid; gap: 10px; }
 .ad4m .ways button { display: grid; gap: 3px; text-align: left; padding: 12px 18px; border-radius: 18px; }
 .ad4m .ways[hidden] { display: none; }
 .ad4m .ways button[name='other'] { background: none; border-color: transparent; color: var(--dim); text-align: center; padding: 8px 18px; }
 .ad4m .ways button:is([name='write'], [name='again']) { background: var(--we-role-accent); color: var(--we-role-on-accent); border-color: transparent; }
 .ad4m .ways span { font-size: 13px; font-weight: 500; }
+.ad4m .another { display: grid; gap: 10px; }
+.ad4m .another[hidden] { display: none; }
+.ad4m .another button { background: var(--we-role-accent); color: var(--we-role-on-accent); border-color: transparent; }
+.ad4m .another a { color: inherit; }
+.logout h2 { margin: 0 0 8px; font-size: 20px; }
+.logout p { margin: 0 0 16px; line-height: 1.45; overflow-wrap: anywhere; }
+.logout .row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.logout button[name=go] { background: var(--we-role-accent); color: var(--we-role-on-accent); border-color: transparent; }
 .ad4m .end { display: flex; justify-content: flex-end; gap: 8px; }
 .ad4m[data-busy] form button:not([name='stop'], [name='shut'], [name='leave']) { pointer-events: none; opacity: 0.6; }
 
-/* ---- the node: a page, and not a circle ---- */
-.sheet { height: 100%; overflow: auto; padding: 22px clamp(14px, 4vw, 56px) 60px; }
-.sheet .head { display: flex; gap: 14px; align-items: center; margin: 0 0 6px; }
-.sheet .mach { width: 52px; height: 52px; flex: none; border-radius: 14px; border: 2px solid var(--we-role-text); display: grid; place-items: center; }
-.sheet .mach svg { width: 26px; height: 26px; }
-.sheet h1 { margin: 0; font-size: 26px; line-height: 1.15; letter-spacing: -0.01em; }
+/* ---- My host and This app, and the pages one deep of Me: in a layer (`me/layer.ts`) ---- */
+.sheet { width: min(820px, 100%); margin: 0 auto; padding: 4px 20px 60px; }
+.sheet .ways, .me-ways { display: grid; gap: 0; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+/* A line that leads one deeper, as one in Coasys ID. */
+.layer .way, .layer .me-way { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 62px; padding: 10px 6px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.layer :is(.way, .me-way):hover { background: color-mix(in oklab, var(--we-role-surface-raised) 60%, transparent); }
+.layer :is(.way, .me-way) .nic { flex: none; width: 26px; height: 26px; font-size: 24px; display: grid; place-items: center; color: var(--dim); }
+.layer .btext { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
+.layer .btext .sname { font-size: 16px; font-weight: 650; }
+.layer .btext .ssub { font-size: 13px; line-height: 1.4; color: var(--dim); }
+.layer .caret { flex: none; width: 20px; height: 20px; font-size: 18px; color: var(--dim); }
+/* What can not be done here: it is there to be read, and nothing of it looks as if it could be pressed. */
+.layer .greyed { list-style: none; margin: 0 0 4px; padding: 0; }
+.layer .greyed > li { display: grid; gap: 1px; padding: 9px 0; border-top: 1px solid var(--line); }
+.layer .greyed :is(.sname, .ssub) { color: var(--dim); }
+.layer .greyed .sname { font-weight: 500; }
+.sheet .lacks :is(.sname, .ssub) { color: var(--dim); }
+.sheet .greyed + we-button { margin: 10px 0 4px; }
+.sheet kbd { padding: 3px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--we-role-surface-raised); font: 600 13px/1.4 var(--mono); }
+.sheet h1 { margin: 0 0 4px; font-size: 30px; line-height: 1.15; letter-spacing: -0.01em; }
 .sheet .lead { margin: 0 0 18px; color: var(--dim); }
-.sheet .cols { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 22px; max-width: 1500px; }
-.sheet nav { position: sticky; top: 0; align-self: start; display: grid; gap: 2px; }
-.sheet nav .what { margin: 12px 12px 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--dim); }
-.sheet nav button { display: flex; justify-content: space-between; padding: 8px 12px; border: 0; border-radius: 12px; background: none; font-weight: 600; font-size: 14px; color: var(--dim); text-align: left; cursor: pointer; }
-.sheet nav button:hover { color: var(--we-role-text); }
-.sheet nav button[aria-current] { background: var(--we-role-surface-raised); color: var(--we-role-text); }
-.sheet nav button span { font-weight: 500; }
-.sheet .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; align-items: start; }
-.sec { min-width: 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; }
-.grid > .sec { cursor: pointer; }
-.grid > .sec:hover { border-color: var(--we-role-border-strong); }
-.sec h2 { margin: 0 0 2px; font-size: 17px; line-height: 1.25; }
-.sec h3 { margin: 20px 0 2px; font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
 .sheet p { line-height: 1.45; margin: 0 0 10px; }
 .sheet .for, .sheet .sec .lead { font-size: 12.5px; color: var(--dim); margin-bottom: 8px; }
 .sheet .note { color: var(--we-role-warning-text, var(--we-role-sun)); font-size: 13px; }
-.sheet .rows { margin: 0 0 6px; }
-.sheet .rows .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, max-content); gap: 2px 16px; align-items: center; border: 0; border-top: 1px solid var(--line); }
-.sheet .rows .tags { grid-column: 1; }
-.sheet .rows .tag { margin: 0 6px 0 0; }
 .about .tags { float: right; }
 .tag { display: inline-block; padding: 1px 8px; border-radius: 9px; border: 1px solid var(--we-role-sun); color: var(--we-role-sun); font-size: 11px; font-weight: 700; white-space: nowrap; }
-.sheet .rows .what { font-size: 14px; font-weight: 600; color: var(--we-role-text); }
-.sheet .rows .for, .sheet .rows .note { grid-column: 1; }
-.sheet .rows .value { grid-column: 2; grid-row: 1 / 4; max-width: 420px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--we-role-ground); font-weight: 500; font-size: 13px; justify-self: end; }
-.sheet .rows span.value { border-color: transparent; background: none; padding-right: 0; text-align: right; font-weight: 600; }
-.sheet .rows .writing { grid-template-columns: 1fr; }
 .sheet .link { padding: 0; margin: 0 0 14px; border: 0; background: none; font-weight: 600; font-size: 13px; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
 .sheet .link + .link { margin-left: 14px; }
 .sheet .find, .lines input[aria-label] { font: inherit; font-size: 14px; padding: 7px 12px; width: 260px; margin: 4px 0 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--we-role-ground); color: inherit; }
 .deeds { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
 .deeds:empty { display: none; }
-.sheet .offer { margin: 10px 0 0; padding: 9px 11px; border: 1.5px dashed var(--line); border-radius: 12px; font-size: 12.5px; color: var(--dim); }
 .sheet .edit { position: static; translate: none; width: min(420px, 100%); margin: 8px 0; box-shadow: none; }
 .sheet .thing { border-top: 1px solid var(--line); padding: 10px 0; }
 .sheet .thing summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; display: flex; gap: 10px; align-items: center; }
 .sheet .thing[open] summary { margin-bottom: 10px; }
 /* ---- the settings of the node, the way WE's Settings has them: cards of rows ---- */
-.sheet nav button.arearow { align-items: center; gap: 10px; }
-.sheet nav button .nic { flex: none; width: 22px; height: 22px; font-size: 17px; display: grid; place-items: center; }
-.sheet nav button .nic svg { width: 100%; height: 100%; }
-.sheet nav button .sum { display: block; font-size: 11.5px; font-weight: 500; color: var(--dim); }
-.sheet nav button .num { margin-left: auto; font-weight: 500; flex: none; }
-.sheet nav button .btext { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
-.sheet nav button .blabel, .sheet nav button .sum { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet .card { min-width: 0; width: 100%; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
-.sheet main > .card, .sheet main > .ghead, .sheet main > .toolbar, .sheet main > .fold, .sheet main > .we-ai-setup:not(:empty), .sheet main > .we-connected-apps, .sheet main > .tiles, .sheet main > .tacts { margin-bottom: 14px; }
-.sheet .ghead { margin: 18px 4px -4px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.sheet main > .card, .sheet main > .ghead, .sheet main > .toolbar, .sheet main > .folded, .sheet main > .we-ai-setup:not(:empty), .sheet main > .we-connected-apps, .sheet main > .tiles, .sheet main > .tacts { margin-bottom: 14px; }
 .sheet .subhead { margin: 14px 0 2px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
 .sheet .chead { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; margin-bottom: 8px; }
 .sheet .cwords { flex: 1 1 auto; min-width: 0; }
@@ -632,29 +614,14 @@ html:not([data-home]) .ad4m > .open { display: none; }
 .sheet .pic { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; display: block; }
 .sheet .send .value.none { color: var(--dim); font-weight: 500; }
 .sheet .didline { font: 12px/1.5 var(--mono); color: var(--dim); overflow-wrap: anywhere; padding: 0 0 4px; }
-.sheet .youcard { padding: 18px; }
-.sheet .myface { display: grid; justify-items: center; gap: 8px; }
-.sheet .myface we-avatar { --we-avatar-size: 112px !important; }
-.sheet .youcard .yrow + .for, .sheet [data-card=Profile] .yrow + .for { margin-top: 12px; }
-.sheet .yrow { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
-.sheet .ywords { flex: 1 1 10rem; min-width: 0; display: grid; gap: 1px; }
-.sheet .yname { font-size: 21px; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
-.sheet .ysub { font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
-.sheet .yacts { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
-.sheet .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
-.sheet .atile { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); text-align: left; cursor: pointer; color: inherit; font: inherit; }
-.sheet .atile:hover { border-color: var(--we-role-border-strong); }
-.sheet .atbody { min-width: 0; width: 100%; display: grid; gap: 1px; }
-.sheet .atile .sname, .sheet .atile .ssub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
 .sheet .caret { flex: none; color: var(--we-role-text-faint); width: 14px; height: 14px; }
 .sheet .caret svg { width: 100%; height: 100%; }
 .sheet .segments { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--we-role-ground); }
-.sheet .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.sheet .toolbar .find { flex: 1 1 16rem; margin: 0; }
-.sheet .tacts { display: flex; gap: 8px; }
-.sheet .fold { border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; }
-.sheet .fold > summary { display: flex; gap: 10px; align-items: center; cursor: pointer; padding: 4px 0; }
-.sheet .fold .foldin { display: grid; gap: 12px; padding: 8px 0 10px; }
+.sheet .folded { padding: 8px 18px; }
+.sheet .folded > summary { display: flex; gap: 10px; align-items: center; min-height: 48px; cursor: pointer; padding: 4px 0; }
+.sheet .folded > summary::after { content: ''; flex: none; width: 9px; height: 9px; margin: 0 5px; border: solid var(--dim); border-width: 0 2px 2px 0; rotate: 45deg; translate: 0 -2px; }
+.sheet .folded[open] > summary::after { rotate: 225deg; translate: 0 3px; }
+.sheet .folded .foldin { display: grid; gap: 12px; padding: 8px 0 10px; }
 .sheet we-icon-tile { flex: none; }
 .sheet we-badge { white-space: nowrap; }
 .lines { display: grid; gap: 8px; margin: 8px 0 14px; }
@@ -680,15 +647,7 @@ html:not([data-home]) .ad4m > .open { display: none; }
   .hello { top: auto; bottom: 76px; width: calc(100vw - 24px); flex-wrap: wrap; }
   .hello .say { flex: 1 1 200px; }
   .ad4m { right: 12px; top: calc(var(--bar) + 10px); bottom: auto; }
-  .ad4m > .open { padding: 6px 12px; font-size: 12.5px; }
   .turn, .kids { opacity: 1; }
-  .sheet .cols { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .sheet nav { position: static; display: flex; overflow-x: auto; }
-  .sheet nav button { white-space: nowrap; gap: 6px; }
-  .sheet nav .what { display: none; }
-  .sheet nav button.arearow { flex: none; }
-  .sheet nav button .sum { display: none; }
-  .sheet .grid { grid-template-columns: minmax(0, 1fr); }
   .trust { margin-bottom: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition-duration: 0.01ms !important; } }

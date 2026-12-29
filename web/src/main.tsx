@@ -1,3 +1,5 @@
+// First: after a log out, what starts with what is kept finds nothing.
+import './logout';
 import '@we/tokens/css';
 import '@we/tokens/css/fonts';
 import '@we/themes';
@@ -24,13 +26,16 @@ import { files, Hands } from './hands';
 import { icon } from './icon';
 import { door } from './ad4m/door';
 import { doorway } from './way';
+import { BEGIN } from './brand';
 import type { Ad4mSpaces } from './ad4m/spaces';
 import { traffic, trial } from './ad4m/reader';
 import { calibrate, motions, screenInterval, stats } from './meter';
-import { Hints, Horizon, Mine, Rail } from './chrome';
+import { Hints, Horizon, Rail } from './chrome';
 import { Ground } from './ground';
 import { Home } from './home';
 import './home.css';
+import './how/ring.css';
+import './how/how.css';
 import './me/me.css';
 import { Listing, turn } from './listing';
 import { Strip } from './sift';
@@ -39,7 +44,7 @@ import './map.css';
 import './dna.css';
 import { MapCall } from './mapcall';
 import { MemorySpace } from './memory';
-import { type Device, MySide, type Opens } from './myside';
+import { type Device, MySide, type Opens, SAYS } from './myside';
 import { MapView } from './mapview';
 import { askToJoin, followed, forgetWhere, keepWhere, linkFor, takeLink, wanted, whereWas } from './goto';
 import { JOIN } from './node/description';
@@ -69,7 +74,8 @@ import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
 import { offered } from './can';
-import { bindDeed, bindTold, change, DnaPages, drafted, helper, install, sets, bringIn } from './dna-page';
+import { cssOf } from './stand';
+import { bindDeed, bindTold, change, DnaPages, drafted, helper, install, line as askSeat, living, showing, sets, bringIn } from './dna-page';
 import { draftIn, sketch } from './agent/sketch';
 import { kindShapes } from './agent/use';
 import { treeOf } from './preview';
@@ -96,13 +102,17 @@ import { bundleDna, type Dna, dnaOf, joined, makeSpace, READY, WE_KEPT } from '.
 import { ofBundle } from './dna';
 import type { Rpc } from './node/rpc';
 import { named, readMe } from './node/meRead';
-import { layerOpen } from './me/layer';
+import { Flows } from './how/flow';
+import { HowShared } from './how/how';
+import type { LogLine } from './how/page';
+import type { Status as HowStatus } from './how/words';
+import { type Layer, layer, layerOpen } from './me/layer';
 import { mePage, type Part, PARTS } from './me/page';
 import type { Change, MeKnown } from './me/words';
 import { file, names } from './trees';
-import { onHostSettings } from './hostOpen';
-import { hostWish } from './node/hostWish';
-import { Sheet } from './sheet';
+import { onHostSettings, openHostPages } from './hostOpen';
+import { homeOf, PAGES, type Place, Sheet } from './sheet';
+import { remembered } from './remembered';
 import { peopleIn, Side } from './side';
 import { atOnce, Hang } from './hang';
 import { leadsToPerson, WE_WHO, WE_WORDS } from './ad4m/words';
@@ -167,7 +177,7 @@ const say = (text: string, ...acts: { label: string; run: () => void }[]): void 
 // ---- beside a level: one panel, with Talk, About and Agent ----
 
 /** The connection that is there: what carries the sound and pictures of a call, and the agent. */
-let carrier: Pick<Ad4mSpaces, 'media' | 'sources' | 'hears' | 'transcribe' | 'agents' | 'spaceOf' | 'addressOf' | 'placeAt' | 'faceNow'> | undefined;
+let carrier: Pick<Ad4mSpaces, 'media' | 'sources' | 'hears' | 'transcribe' | 'agents' | 'spaceOf' | 'addressOf' | 'placeAt' | 'faceNow' | 'how' | 'host' | 'url'> | undefined;
 
 const phone = (): boolean => innerWidth < 700;
 // A link to one thing is taken out of the address bar before anything else reads it, and kept till it was followed.
@@ -214,15 +224,12 @@ const west = (id: string): '' | Left => {
   }
   return asked.has('outline') ? 'outline' : '';
 };
-/** The page of the node, at the part where this is set up. */
-const toSetup = (name: string): void => {
-  Sheet.wish = { source: split(world.node).source, name };
-  void plane.go([world.root, world.node]);
-};
+/** To where this is set up: a kind of thing of the host, or a page of one of the three places. */
+const toSetup = (name: string): void => toPlace(name);
 const preview = new Preview();
 const agentsOf = (source: string) => (carrier?.spaceOf(source) ? carrier.agents : undefined);
 helper.ready = async (source) => (await agentsOf(source)?.ready())?.open ?? false;
-helper.propose = async (source, text, stop) => { const [port, space] = [agentsOf(source), carrier?.spaceOf(source)]; return port && space ? sketch(port, space, text, treeOf, kindShapes(source), stop) : 'This place is on no node one is connected to'; };
+helper.propose = async (source, text, stop) => { const [port, space] = [agentsOf(source), carrier?.spaceOf(source)]; return port && space ? sketch(port, space, text, treeOf, kindShapes(source), stop) : 'This place is on no host one is connected to'; };
 /** The space one can write to at a level: there the line at the bottom is. Not at home, at the examples or at the node. */
 const writesAt = (id: string): string | undefined => {
   if (shown !== world || id === world.root || id === world.node) return undefined;
@@ -251,7 +258,7 @@ const agent = new AgentPanel(agentsOf, world.brings, preview, {
     const all = m ? m.things.map((_, k) => k).filter((k) => k !== m.heap) : [];
     return {
       // On the back one looks at what the place is made of, all of it or one word of it.
-      as: flip.at ? `the DNA of the place (its other side, not the map)${flip.at.word ? `, at the kind ${JSON.stringify(flip.at.word)}` : ''}` : world.modeOf(plane.current) === 'list' ? 'a list' : 'a map',
+      as: flip.at ? `the DNA of the place (its other side, not the map)${flip.at.word ? `, at ${/^@/.test(flip.at.word) ? 'the module' : 'the kind'} ${JSON.stringify(flip.at.word.replace(/^@/, ''))}` : ''}` : world.modeOf(plane.current) === 'list' ? 'a list' : 'a map',
       ...(chosen ? { chosen: { ...chosen, fields } } : {}), ...(m ? { things: all.slice(0, 200).map(known), many: all.length } : {}),
     };
   },
@@ -292,7 +299,7 @@ const ask: Ask = new Ask({
     const [hint, brief] = ['Ask the agent: what is here, a new kind, a view …', 'Ask the agent'];
     if (agent.offers(spotOf(plane.current))) return { ...agent.state, hint, brief };
     // In a place of the page itself there is nobody who could answer. Where one can talk there, nothing more is said about it.
-    return side.line?.may ? undefined : { ready: false, busy: false, hint, brief, why: 'The agent works in the places of a node, and this one is an example.', way: carrier ? undefined : { text: 'Connect', go: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click() } };
+    return side.line?.may ? undefined : { ready: false, busy: false, hint, brief, why: 'The agent works in the places of a host, and this one is an example.', way: carrier ? undefined : offline() ? { text: BEGIN, go: () => doorway.begin() } : { text: 'Connect', go: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click() } };
   },
   type: (text) => side.type(text),
   send: (to, text) => (to === 'chat' ? (side.turn('chat'), side.send()) : void agent.say(text)),
@@ -383,6 +390,8 @@ const dnaHere = async (word = ''): Promise<void> => { if (plane.moving) await re
 // Whatever leads somewhere on the map turns it up first. A word of the DNA is no place on it: it is on the back.
 const flies = plane.go.bind(plane);
 plane.go = async (path) => {
+  // The host has no level of its own: it is one of the three places. A way to it can be kept from before.
+  if (path.includes(world.node)) return toPlace('host');
   const aside = asideOf(path);
   if (aside) {
     if (aside.path.join('/') !== plane.currentPath.join('/')) await plane.go(aside.path);
@@ -391,10 +400,7 @@ plane.go = async (path) => {
   if (flip.at) await flip.close(path.join('/') !== plane.currentPath.join('/'));
   return flies(path);
 };
-onHostSettings(() => {
-  Sheet.wish = hostWish(split(world.node).source);
-  void plane.go([world.root, world.node]);
-});
+onHostSettings(() => toPlace('hosting'));
 const dock = el('aside', 'dock');
 const left = el('aside', 'west');
 const tabs = el('div', 'tabs');
@@ -405,7 +411,7 @@ const alone: MediaSession = { relay: false, unheard: () => [], others: () => [],
 const media: Media = (source, room, carries, own) => (carries.includes('self') ? Promise.resolve(alone) : (carrier?.media(source, room, carries, own) ?? Promise.reject(new Error('nothing here carries a call'))));
 let others: Others | undefined;
 let callers: MapCall | undefined;
-const ears = { hears: () => carrier?.hears() ?? Promise.resolve({ why: 'No node is connected.' }), transcribe: (...a: Parameters<Ad4mSpaces['transcribe']>) => carrier!.transcribe(...a) };
+const ears = { hears: () => carrier?.hears() ?? Promise.resolve({ why: 'No host is connected.' }), transcribe: (...a: Parameters<Ad4mSpaces['transcribe']>) => carrier!.transcribe(...a) };
 const called = new Calls(media, ears, () => {
   others?.inCall(called.where);
   side.heard();
@@ -436,7 +442,7 @@ const called = new Calls(media, ears, () => {
     const thing = (at ? openAt(at, '') : null)?.[3].find((g) => textOf(g, 'HELPS') === 'calls');
     if (!thing) return undefined;
     const name = textOf(thing, 'NAME')!;
-    return (part(openAt(at, name) ?? thing, 'CAN')?.[3] ?? []).some((a) => a[0] === 'ACTION') ? () => void toThing(name) : undefined;
+    return (part(openAt(at, name) ?? thing, 'CAN')?.[3] ?? []).some((a) => a[0] === 'ACTION') ? () => toPlace(name) : undefined;
   },
   to: (source, address) => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(address)}`)),
 }, {
@@ -446,6 +452,7 @@ const called = new Calls(media, ears, () => {
   back: () => { const w = calls?.where; return !w || shown !== world || split(plane?.current ?? '').source === w.source ? undefined : () => void plane.go(world.wayTo(`${w.source}|`, ...w.path.map((a) => `${w.source}|${coded(a)}`))); },
 });
 calls = called;
+doorway.inCall = () => called.joined;
 /** To where the call was that the page was loaded out of, and into it. */
 async function backToCall(): Promise<void> {
   const was = called.lost;
@@ -608,6 +615,31 @@ const over = () => ({ right: phone() ? 0 : wide() });
 const outline = new Outline(world, plane, (id) => void showThing(id), (path) => { dropped = false; void plane.go(path).then(beside); });
 left.append(outline.el);
 document.body.append(ask.el);
+askSeat.sit = (seat) => { const to = seat ?? document.body; if (ask.el.parentElement !== to) to.append(ask.el); };
+askSeat.ask = (text) => { ask.focus('agent'); if (!ask.field.hidden && !ask.field.value) ask.field.value = text, ask.field.dispatchEvent(new Event('input')); };
+living.lead = (source, id) => void lead(source, split(id).address);
+living.of = (source) => {
+  const out: ReturnType<typeof living.of> = new Map();
+  const m = world.allOf(source);
+  // The newest first: these are what one knows.
+  for (const t of [...(m?.things ?? [])].sort((a, b) => (b.made ?? '').localeCompare(a.made ?? ''))) {
+    if (t.flow === undefined || !t.state) continue;
+    const flow = m!.flows[t.flow]!.name;
+    const at = out.get(flow) ?? {};
+    const here = (at[t.state] ??= { n: 0, some: [] });
+    here.n++;
+    if (here.some.length < 3) here.some.push({ id: t.id, name: t.name, css: cssOf(m!.marks[t.mark], t.mark) });
+    out.set(flow, at);
+  }
+  return out;
+};
+showing.of = (source) => {
+  const map = (m: 'data' | 'list') => () => void plane.go(world.wayTo(`${source}|`)).then(() => mode(m));
+  return [
+    { name: 'Map', from: 'browser', how: 'map', fits: [], open: map('data') }, { name: 'List', from: 'browser', how: 'list', fits: [], open: map('list') },
+    ...world.brings.list(source).map((b) => ({ name: b.name, from: b.from, how: 'view' as const, fits: b.fits, tree: world.brings.treeOf(b), bad: b.bad, key: b.version?.key, open: () => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(b.fits[0] ?? '')}`)) })),
+  ];
+};
 side.told = agent.told = () => ask.look();
 side.news = (source) => [...unread.places(source)].filter(Boolean).sort((a, b) => (unread.last(source, a) < unread.last(source, b) ? 1 : -1)).map((address) => ({ address, many: unread.many(source, address) }));
 side.leads = (source, address) => void (async () => {
@@ -693,12 +725,13 @@ const home = new Home(document.getElementById('app')!, stage, plane, world, {
   ask: (ask, box, over) => hands.askIn(ask, box, over),
   door: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(),
   way: doorway,
+  begins: () => offline(),
   call: (id) => void plane.enter(id).then(() => called.press(callPlace(), [])),
   say, nav,
   unveil: () => mySide?.unveil(),
   app: () => opens('app'),
 });
-doorway.heard = () => (home.look(), mySide?.look(), Sheet.lookAll());
+doorway.heard = () => (home.look(), mySide?.look(), newHost(), Sheet.lookAll());
 const strip = new Strip(world, plane, mode);
 document.body.append(strip.el);
 /** What is chosen in the list, which keeps that itself. */
@@ -736,16 +769,8 @@ hang.coming = { kinds: (source) => atOnce(sets, world.about(source, '')?.inside 
 const moreKinds = (): (() => void) | undefined => {
   const at = shown === world && plane.current ? world.at(plane.current) : undefined;
   // Read from the tree that is here already: this is asked with every change of a level, and a place can hold thousands of things.
-  return at?.tree && !at.address && offered(at.tree).some((a) => a.name === 'bring') ? () => {
-    // Who comes for more gets there, and not to what is here already.
-    const show = (left: number): void => {
-      const box = flip.el.querySelector('.dna');
-      const more = box && !box.querySelector('.dna-begin') && box.querySelector('.dna-more');
-      if (more) more.scrollIntoView({ block: 'start' });
-      else if (left && !box?.querySelector('.dna-begin')) setTimeout(show, 100, left - 1);
-    };
-    void dnaHere().then(() => show(15));
-  } : undefined;
+  // Who comes for more gets there, and not to what is here already.
+  return at?.tree && !at.address && offered(at.tree).some((a) => a.name === 'bring') ? () => void dnaHere('@+') : undefined;
 };
 // The first thing of a place is written in the middle, any other one at the tool bar.
 dna.make = (source, kind) => void plane.go(world.wayTo(`${source}|`)).then(() => (!world.links(plane.current).length && begins.write({ source, level: plane.current }, kind)) || tools?.start(kind));
@@ -761,7 +786,7 @@ sheets.ask = (ask, box, over) => hands.askIn(ask, box, over);
 sheets.noAi = () => {
   if (!AI_BY_CONNECT) return NO_AI;
   if (!carrier?.agents?.allowed?.()) return ASK_AI;
-  return 'You are a guest on this node: its models are set up by whoever runs it. What it has you can use, for the agent and to have a call written down.';
+  return 'You are a guest on this host: its models are set up by whoever runs it. What it has you can use, for the agent and to have a call written down.';
 };
 // The boxes it draws are the browser's own questions: they keep the person's theme also when a space themes the window.
 hands.chrome = (box) => look.scope(box);
@@ -773,7 +798,25 @@ sheets.themes = {
   chosen: () => look.chosen,
   choose: (id) => look.choose(id),
 };
-sheets.door = () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click();
+sheets.begin = () => { layerOpen()?.close(); doorway.begin(); };
+sheets.door = () => { layerOpen()?.close(); document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(); };
+// The program around this page runs its host itself. Else a guest has an agent of their own at somebody's host, and all others act for the host's own.
+sheets.whose = () => (offline() || !carrier?.host ? undefined : host || (CHECKS && q.has('machine')) ? 'program' : carrier.host.caller.role === 'tenant' ? 'guest' : 'own');
+sheets.can = (noun, deed) => carrier?.host?.verdictOn(noun, deed);
+let hostIs: { of: string; name?: string; byCoasys: boolean; url: string } | undefined;
+sheets.who = () => {
+  const url = carrier?.url;
+  if (!url || !carrier?.host) return undefined;
+  if (hostIs?.of !== url) {
+    hostIs = { of: url, url, byCoasys: false };
+    void carrier.host.who().then((it) => { if (hostIs?.of === url) hostIs = { of: url, url, ...it }, Sheet.lookAll(); }, () => {});
+  }
+  return hostIs;
+};
+sheets.redraw = () => { plane.swap(); tell(); };
+sheets.anew = () => { layerOpen()?.close(); void doorway.anew(); };
+sheets.at = () => { const d = device(); return d && { name: d.name, says: SAYS[d.state] }; };
+sheets.kept = { list: () => remembered(localStorage), forget: () => { localStorage.clear(); sessionStorage.clear(); doorway.logOut(false, true); } };
 world.live = (id) => { const at = world.at(id); return Boolean(at && called.at(at)?.live); };
 world.unread = (id) => { const { source, address, field, make, word } = split(id); return !field && !make && word === undefined && (address ? unread.is(source, address) : plane.current === world.root && unread.places(source).size > 0); };
 world.unreadIn = unread.places;
@@ -851,26 +894,16 @@ const urgent = el('div', 'urgent');
 urgent.setAttribute('role', 'status');
 urgent.hidden = true;
 sayings.append(urgent);
-/** The page of one thing of the node: its own, or the area that holds it. */
-async function toThing(name: string): Promise<void> {
-  if (plane.current !== world.node) await plane.go([world.root, world.node]);
-  // Its page is drawn a moment after one is there.
-  for (let i = 0; i < 40 && !document.querySelector('.frame.current .sheet nav button[data-go]'); i++) await new Promise((r) => setTimeout(r, 50));
-  const row = () => document.querySelector<HTMLButtonElement>(`.frame.current .sheet nav button[data-go$="|${name}"], .frame.current .sheet nav button[data-holds~="${name}"]`);
-  // On a page of its own in the list the others are one step back.
-  if (!row()) document.querySelector<HTMLButtonElement>('.frame.current .sheet nav button')?.click();
-  row()?.click();
-}
 const attend = (): void => {
   const [w] = shown === world && !guide?.open ? world.waits() : [];
-  urgent.hidden = !w || Boolean(document.querySelector(`.frame.current .sheet nav button[data-go$="|${w.name}"][aria-current], .frame.current .sheet nav button[data-holds~="${w.name}"][aria-current]`));
+  urgent.hidden = !w || Boolean(sheetNow()?.shows(w.name));
   if (!w || urgent.dataset.for === w.name) return;
   urgent.dataset.for = w.name;
   const go = el('button', '', 'Look');
   go.type = 'button';
-  go.onclick = async () => {
+  go.onclick = () => {
     urgent.dataset.for = '';
-    await toThing(w.name);
+    toPlace(w.name);
     attend();
   };
   urgent.replaceChildren(el('span', '', w.say), go);
@@ -1162,20 +1195,50 @@ const saveMe = async (change: Change): Promise<string> => {
 /** A part of me that waits for a sign-in that may change it: one comes back to it, and to the place one was in. */
 const AGAIN = 'me-again';
 const waitsFor = (): Part | undefined => PARTS.find((p) => p === sessionStorage.getItem(AGAIN));
-/** One's own profile: in Settings, under Account. */
-const toProfile = (then?: 'picture'): void => {
-  Sheet.seek({ source: split(world.node).source, name: 'account', ...(then ? { then } : {}) });
-  if (plane.current !== world.node) void plane.go([world.root, world.node]);
+// ---- three places, one press each from my side: Me, My host, This app ----
+
+/** What stands in a layer is made when it opens, and let go when it closes. `body`: where the pages one deep of Me go. */
+let sheet: { it: Sheet; of: string; stop: () => void } | undefined;
+const sheetNow = (): Sheet | undefined => sheet?.it;
+/** What of a page somebody was sent to. */
+let aim = '';
+const noSheet = (): void => { sheet?.stop(); sheet?.it.dispose(); sheet = undefined; };
+const inSheet = (place: Place, page: string, body: HTMLElement): void => {
+  const sources = [...new Set([split(world.node).source, ...MACHINES])];
+  const of = `${place} ${sources.join()}`;
+  if (sheet?.of !== of) {
+    noSheet();
+    const it = new Sheet(world, sheets, sources, place, body, toPlace);
+    const stops = sources.map((x) => watch(x, () => it.look()));
+    sheet = { it, of, stop: () => stops.forEach((f) => f()) };
+  }
+  sheet!.it.go(page, aim);
+  aim = '';
 };
-const mine = new Mine(look, () => { const { name, did, picture } = me(); return { name: name === 'Me' ? 'You' : name, did, picture, canPicture: canPicture(), node: did ? split(world.node).source.split('/')[0] : '' }; }, [
-  { text: 'My host', run: () => opens('device') }, { text: 'Camera and microphone', run: () => settings('advanced') }, { text: 'All settings', run: () => settings() },
-  { text: 'Connection', run: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click() },
-], toProfile);
-document.body.append(mine.el);
-/** Me: my Coasys ID, my devices and my key log. It opens where the host said enough of that, and `mine` where it did not. */
-const meLayer = mePage(() => [
-  { text: 'Connection', run: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click() }, { text: 'This app', run: () => opens('app') },
-], { save: saveMe, again: (what) => { sessionStorage.setItem(AGAIN, what); meLayer.close(); void doorway.anew().then((yes) => yes || sessionStorage.removeItem(AGAIN)); } });
+const layers = Object.fromEntries((['host', 'app'] as const).map((place) => {
+  const it: Layer = layer(place, `${place}-title`, (page) => inSheet(place, page, it.body), noSheet);
+  document.body.append(it.el);
+  return [place, it];
+})) as Record<'host' | 'app', Layer>;
+/** To one thing of the host or of this app, by its name, or to a place itself. */
+function toPlace(name: string): void {
+  // The pages of who hosts others lie over all of the window.
+  if (name === 'host-pages') return layerOpen()?.close(), openHostPages();
+  const { place, page, focus = '' } = homeOf(name);
+  aim = focus;
+  if (place === 'me' && offline()) return layers.app.open();
+  const it = place === 'me' ? meLayer : layers[place];
+  if (it.opened && it.page === page) sheet?.it.go(page, focus), (aim = '');
+  else it.open(page);
+}
+/** The host is another, or none is there any more: what is open is drawn of that one. */
+const newHost = (): void => {
+  const now = layerOpen();
+  if (!now || !sheet) return;
+  if (now === layers.host || now === layers.app) inSheet(now === layers.host ? 'host' : 'app', now.page, now.body);
+};
+/** Me: my picture, my name, my Coasys ID, my devices and my key log. */
+const meLayer = mePage(() => (offline() ? [] : PAGES).filter((p) => p.place === 'me').map((p) => ({ text: p.label, sub: p.sum, icon: p.icon, run: () => toPlace(p.key) })), { save: saveMe, out: () => (host || !carrier ? [] : [{ text: 'Log out', run: () => doorway.logOut() }, { text: 'Use another Coasys ID', run: () => doorway.logOut(true) }]), again: (what) => { sessionStorage.setItem(AGAIN, what); meLayer.close(); void doorway.anew().then((yes) => yes || sessionStorage.removeItem(AGAIN)); }, turn: (page, body) => (page ? inSheet('me', page, body) : noSheet()) });
 document.body.append(meLayer.el);
 let meKnown: MeKnown = {};
 let meTicket = 0;
@@ -1200,27 +1263,36 @@ const hearMe = (line?: Rpc): void => {
 /** Where I, my device and this app are opened. All ways there lead over this, so that they can lead to other pages. */
 const opens = (what: Opens): void => {
   // What was read of me at the sign-in is shown at once, and asked for again.
-  if (what === 'me' && carrier) return meTold(), meLayer.open(), hearMe(joins);
-  if (what !== 'device' || !carrier) return mine.open(what === 'app');
-  const host = hostWish(split(world.node).source);
-  // Not every node has a row for that: then it is among the devices.
-  Sheet.seek(world.about(host.source, host.name) ? host : { source: host.source, name: 'devices' });
-  void plane.go([world.root, world.node]);
+  if (what === 'me' && !offline()) return meTold(), meLayer.open(), void (joins && hearMe(joins));
+  toPlace(what === 'device' ? 'host' : 'app');
 };
-/** The settings as they are, at one of their areas or at the first page. */
-function settings(area = ''): void {
-  if (area) Sheet.seek({ source: split(world.node).source, name: area });
-  void plane.go([world.root, world.node]);
-}
 /** The device I am connected to, or on the way to. */
 const device = (): Device | undefined => {
   const [kept, { way }] = [shown === world ? world.carrier() : undefined, doorway];
   if (kept) return { name: kept.here ? 'This computer' : kept.host || way.host || 'My host', here: kept.here, state: way.away ? 'away' : 'on' };
   return way.now === 'going' ? { name: way.host ?? 'My host', here: false, state: way.slow ? 'slow' : 'going' } : undefined;
 };
-mySide = new MySide(stage, plane, world, home, { me: () => { if (!device()) return undefined; const { name, hue, picture } = me(); return { name: name === 'Me' ? '' : name, hue, picture }; }, device, open: opens, nav, phone, east: () => (phone() || flip.at ? 0 : parseFloat(document.documentElement.style.getPropertyValue('--east')) || 0), shares: () => called.shares, veiled: () => world.reveil(), enter: (id) => void plane.go(world.wayTo(id)), write: () => ask.focus(), changed: () => beside() });
+mySide = new MySide(stage, plane, world, home, { me: () => { if (!device()) return undefined; const { name, hue, picture } = me(); return { name: name === 'Me' ? '' : name, hue, picture }; }, device, open: opens, begins: offline, begin: () => doorway.begin(), nav, phone, east: () => (phone() || flip.at ? 0 : parseFloat(document.documentElement.style.getPropertyValue('--east')) || 0), shares: () => called.shares, veiled: () => world.reveil(), enter: (id) => void plane.go(world.wayTo(id)), write: () => ask.focus(), changed: () => beside() });
 mySide.givesWay(ask.el);
 world.veils = () => Boolean(mySide?.hides);
+
+// ---- how the perspective one is in is shared: the sign in the bar, and the page behind it ----
+const flows = new Flows(async (id) => (await carrier?.how(id)?.status()) as HowStatus | undefined, (id) => home.sees(id) || split(plane.current).source === id);
+home.flows = flows;
+flows.on((id) => (home.stirs(id), split(plane.current).source === id && tell()));
+const how = new HowShared({
+  flows,
+  now: () => {
+    const { source } = split(plane.current);
+    const p = shown === world && source && world.at(plane.current) ? world.seen(`${source}|`) : undefined;
+    return p && p.address ? { id: source, name: p.name, over: p.over, sync: p.state || (p.order ? 'in-order' : ''), me: p.me, people: p.faces } : undefined;
+  },
+  status: async (id) => (await carrier?.how(id)?.status()) as HowStatus | undefined,
+  online: async (id) => carrier?.how(id)?.online(),
+  log: async (id, after) => (await carrier?.how(id)?.wrote(after)) as { lines: LogLine[]; next: number; dropped: boolean } | undefined,
+  holochain: async (id) => (await carrier?.how(id)?.holochain()) ?? { no: 'Your host does not answer.' },
+  changed: () => tell(),
+});
 
 // ---- the bar: a tree like any other view, with the way through the levels as its host value ----
 
@@ -1305,6 +1377,7 @@ const bar = mountView(top, 'bar', BAR, '', '', {
   'zoom.talk': () => (asked.has('talk') ? shut('talk') : (raise(), phone() || ask.focus())),
   // From the back the name of the place leads to the place.
   'zoom.outline': () => void (flip.at ? flip.close() : drop(west(plane.current) !== 'outline')),
+  'zoom.how': () => how.page.open(),
   'zoom.person': (did: string) => void showPerson(did),
   'zoom.show': mode,
 });
@@ -1344,7 +1417,7 @@ function tell(): void {
   if (shown === world) coverWindow(world, (t) => world.theme(t), plane.currentPath, map.opened);
   const c = plane.counts();
   bar.session.provide('zoom', {
-    path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: level === world.node && offline() ? 'Settings' : shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()), orb: shown === world && world.isSpace(level), picture: shown === world ? (world.label(level).picture ?? '') : '', hash: shown.label(level).face ?? level })),
+    path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()), orb: shown === world && world.isSpace(level), picture: shown === world ? (world.label(level).picture ?? '') : '', hash: shown.label(level).face ?? level })),
     call: shown === world ? called.button(callPlace()) : null,
     callWhy: called.why,
     dna: shown === world && id !== world.node && world.wordOf(id) !== undefined,
@@ -1357,6 +1430,7 @@ function tell(): void {
     news: shown === world && Boolean(world.at(id)) && !side.shows(talksAt(id)) && unread.is(split(id).source, split(talksAt(id)).address),
     faces: shown === world ? (world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []) : []).slice(0, 4).map((f) => ({ name: plainly(f.name), did: f.did ?? '', initial: f.picture ? '' : ([...f.name][0] ?? '?').toUpperCase(), tint: tintOf(f.hue), picture: f.picture ?? '' })) : [],
     more: Math.max(0, (shown === world && world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []).length : 0) - 4),
+    how: how.bar() ?? null,
     phone: phone(),
     place: shown === world && id !== world.node && Boolean(world.at(id)),
     back: at > 0,
@@ -1514,7 +1588,7 @@ if (wanted(sessionStorage)) setTimeout(() => {
   const box = document.querySelector('.ad4m');
   // Who is signed in only waits for the node, and is taken there then.
   if (carrier || !box || box.hasAttribute('data-busy') || doorway.way.now === 'going') return;
-  const line = el('p', 'waiting', 'A link to one thing was opened. Connect, and you are taken there.');
+  const line = el('p', 'waiting', 'A link to one thing was opened. Sign in, and you are taken there.');
   box.querySelector('dialog')?.prepend(line);
   box.querySelector<HTMLButtonElement>('.open')?.click();
 }, 3000);
@@ -1554,8 +1628,12 @@ if (shown === world)
       if (!spaces && carrier) waitsFor() ? (before = now()) : (forgetWhere(sessionStorage), (before = undefined));
       const before_ = world.links(world.root).length;
       carrier = spaces;
+      if (spaces) spaces.stated = (source, said) => how.stated(source, said as HowStatus);
+      flows.keep(new Set(spaces?.sources()));
+      if (spaces) spaces.passed = (source, author) => { const mine = author === world.seen(`${source}|`).me; flows.passed(source, mine ? undefined : author); how.passed(source, mine); };
       // A session the door can sign out of: not the node this page carries (the door hides Disconnect there).
-      sheets.leave = spaces && !host ? () => document.querySelector<HTMLButtonElement>('.ad4m button[name=leave]')?.click() : undefined;
+      // Settings asks in its own words before it calls this.
+      sheets.leave = spaces && !host ? () => doorway.logOut(false, true) : undefined;
       sheets.change = spaces && !host ? doorway.change : undefined;
       world.connect(spaces?.sources(), beside, origin);
       // The place one was in before the page was loaded comes first, and then who is where in all the others.
@@ -1598,5 +1676,5 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { ask, mySide, look, sets, map, outline, maybes, callNodes, callPage, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, flip, side, tools, panel, since: () => sinceLine, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands, me: meLayer } });
+if (CHECKS) Object.assign(window, { browser: { ask, mySide, look, sets, map, outline, maybes, callNodes, callPage, inspector, home, flows, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, flip, side, tools, panel, since: () => sinceLine, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands, me: meLayer, layers, toPlace, sheet: sheetNow, fly: flies } });
 if (q.get('me') === 'page') meLayer.open();

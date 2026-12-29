@@ -38,16 +38,16 @@ ok('and who may not, is not', !/relay$/m.test(await yuki.page.locator('.call [da
 await mira.shot('95-no-way');
 await mira.page.locator('.call [data-do=relay]').click();
 await mira.settle(900);
-const sheet = () => mira.page.locator('.frame.current .sheet main').innerText();
+const sheet = () => mira.page.locator('.layer[open] .sheet main').innerText();
 ok('that leads to the page of it', /Relay for calls/i.test(await sheet()) && /Add a relay/.test(await sheet()), await sheet());
 await leave(mira, yuki);
 
 // ---- the form ----
 const secrets = [TURN_PASSWORD, TURN_SHARED, 'a-wrong-one'];
-const field = '.frame.current .sheet .edit :is(input, textarea)';
+const field = '.layer[open] .sheet .edit :is(input, textarea)';
 /** One field after the other, as the form asks them. */
 const add = async (address, name, password) => {
-  await mira.page.locator('.frame.current .sheet main [data-act="Add a relay"]').first().click();
+  await mira.page.locator('.layer[open] .sheet main [data-act="Add a relay"]').first().click();
   await mira.page.waitForSelector(field);
   const kinds = [];
   for (const value of [address, name, password]) {
@@ -60,8 +60,8 @@ const add = async (address, name, password) => {
   if (await mira.page.locator(field).count()) await mira.page.keyboard.press('Enter');
   return kinds;
 };
-const says = (what, ms = 15000) => mira.until((w) => new RegExp(w).test(document.querySelector('.frame.current .sheet main').innerText), what, ms);
-const act = async (label, yes) => { await mira.page.locator(`.frame.current .sheet main [data-act="${label}"]`).first().click(); if (yes) await mira.page.locator('.frame.current .sheet .edit button, .edit button').filter({ hasText: yes }).first().click(); };
+const says = (what, ms = 15000) => mira.until((w) => new RegExp(w).test(document.querySelector('.layer[open] .sheet main').innerText), what, ms);
+const act = async (label, yes) => { await mira.page.locator(`.layer[open] .sheet main [data-act="${label}"]`).first().click(); if (yes) await mira.page.locator('.layer[open] .sheet .edit button, .edit button').filter({ hasText: yes }).first().click(); };
 const kinds = await add(TURN, TURN_NAME, 'a-wrong-one');
 ok('address, name and password are asked for, the password as a secret', /^(text|textarea),(text|textarea),password$/.test(kinds.join()), kinds);
 ok('it is saved, and says that the node has to start again', await says('When the node starts again'), await sheet());

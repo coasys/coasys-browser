@@ -33,7 +33,7 @@ export interface Machine {
   changed(look: () => void): void;
 }
 const no = (what: string): Tree => n('REFUSAL', null, n('KIND', 'not-supported'), n('WHAT', what));
-export const NONE = 'Not available in a web page: only a program on this machine can see and start the node while it is off';
+export const NONE = 'Not available in a web page: only a program on this machine can see and start the host while it is off';
 
 const field = (name: string, label: string, type: string, whatFor: string) => n('FIELD', null, n('NAME', name), n('LABEL', label), n('TYPE', type), n('WHAT_FOR', whatFor), n('FIXED'));
 
@@ -60,9 +60,9 @@ export class MachineSource implements PageSource {
     const { running, busy } = m.state();
     const free = !this.busy && !busy;
     const all: [Deed | undefined, boolean][] = [
-      [{ name: 'start', label: 'Start the node', run: () => m.start() }, !running && free],
-      [{ name: 'stop', label: 'Stop the node', confirm: 'Stop the node? Your spaces do not answer until it runs again.', run: () => m.stop() }, running && free],
-      [m.restart && { name: 'restart', label: 'Start the node again', confirm: 'Start the node again? It is away for some seconds.', run: () => m.restart!() }, running && free],
+      [{ name: 'start', label: 'Start the host', run: () => m.start() }, !running && free],
+      [{ name: 'stop', label: 'Stop the host', confirm: 'Stop the host? Your spaces do not answer until it runs again.', run: () => m.stop() }, running && free],
+      [m.restart && { name: 'restart', label: 'Start the host again', confirm: 'Start the host again? It is away for some seconds.', run: () => m.restart!() }, running && free],
       [m.openFolder && { name: 'folder', label: 'Open its folder', run: async () => m.openFolder!() }, true],
     ];
     return all.filter(([d, may]) => d && (may || !now)).map(([d]) => d!);
@@ -95,8 +95,8 @@ export class MachineSource implements PageSource {
       if (address.includes('/')) return one ? this.record(thing, one) : null;
       return n('GROUP', null, ...this.head(thing)[3], ...(thing.all ?? []).map((o) => this.record(thing, o)));
     }
-    if (ask?.[0] === 'DESCRIBE') return n('DESCRIPTION', '', n('KIND', 'NODE'), n('NAME', 'This machine'), n('WHAT_FOR', 'What carries the node: it is here also when the node is off'), n('KEPT_BY', 'me'), ...(m ? [
-      field('running', 'running', 'boolean', 'Whether the node runs now'), field('version', 'version', 'string', 'The version that is installed here'), field('folder', 'data folder', 'string', 'Where the node keeps everything'), ...(m.state().facts ?? []).map((f) => field(f.name, f.label, 'string', f.whatFor)), field('lines', 'log file', 'lines', 'The last lines the node wrote'),
+    if (ask?.[0] === 'DESCRIBE') return n('DESCRIPTION', '', n('KIND', 'NODE'), n('NAME', 'This machine'), n('WHAT_FOR', 'What carries the host: it is here also when the host is off'), n('KEPT_BY', 'me'), ...(m ? [
+      field('running', 'running', 'boolean', 'Whether the host runs now'), field('version', 'version', 'string', 'The version that is installed here'), field('folder', 'data folder', 'string', 'Where the host keeps everything'), ...(m.state().facts ?? []).map((f) => field(f.name, f.label, 'string', f.whatFor)), field('lines', 'log file', 'lines', 'The last lines the host wrote'),
       ...this.own(false).map((d) => n('ACTION', null, n('NAME', d.name), n('LABEL', d.label), ...(d.confirm ? [n('CONFIRM', d.confirm)] : [])))] : [n('MISSING', NONE.replace(/^N/, 'n'))]),
       ...this.things().map((t) => n('INSIDE', null, n('NAME', t.name), n('KIND', 'GROUP'), n('LABEL', t.label), n('WHAT_FOR', t.whatFor), n('SECTION', t.section ?? ''), ...(t.urgent ? [n('URGENT', t.urgent)] : []), ...(t.one ? [n('ONE')] : []))));
     if (!m) return n('NODE', 'machine', n('NAME', 'This machine'), no(NONE), ...this.things().map(this.head));

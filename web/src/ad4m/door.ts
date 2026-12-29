@@ -12,10 +12,11 @@
  * as it is there, before the node is asked for anything: a slow node is waited for, and is no reason to sign in again.
  * Which node it was stays on this device: then one press is enough, and the sign-in page asks nothing it was told before.
  */
+import { ASK } from './asks';
 import { AI_BY_CONNECT, NO_AI } from '../node/byConnect';
 import { PopupSigner, type SignInRequest } from '@coasys/connect';
 
-import { APP } from '../brand';
+import { APP, BEGIN } from '../brand';
 import { addPort, dropPort, pokeAll } from '../engine';
 import { onHostBack } from '../hostOpen';
 import { closeHosting, mountHosting } from '../node/hostSurface';
@@ -26,6 +27,7 @@ import { NodeSource } from '../node/source';
 import { JOIN, MAKE, PASSING } from '../node/description';
 import { Making } from './making';
 import { CHECKS } from '../build';
+import { askLogOut, left, startAnew } from '../logout';
 import { doorway } from '../way';
 import type { Host } from '../machine/host';
 import { renewed } from './connectClient';
@@ -46,19 +48,6 @@ const QUIET = 15_000;
 /** After so long it is said that the node does not answer. */
 const SLOW = 3000;
 
-const may = (domain: string, can: string[]) => ({ with: { domain, pointers: ['*'] }, can });
-/**
- * `expression` is for the pictures of people, which are files of a language, and to keep the text of a view as one; `language` to
- * find which. `artificial intelligence` is for the agent of the node: to begin a conversation and read it,
- * and to write down what is said in a call.
- */
-const ASK = {
-  read: [may('agent', ['READ']), may('expression', ['READ']), may('perspective', ['READ', 'SUBSCRIBE'])],
-  // `agent` UPDATE is the only right by which one's own public profile is written. It opens more than that: docs/me.md has the list.
-  write: [may('agent', ['READ', 'UPDATE']), may('expression', ['READ', 'CREATE']), may('perspective', ['READ', 'SUBSCRIBE', 'CREATE', 'UPDATE', 'DELETE']), may('neighbourhood', ['READ', 'CREATE', 'UPDATE']),
-    // To share a space the node makes a link language for it, from a template it knows.
-    may('language', ['READ', 'CREATE']), may('runtime.known_link_languages', ['READ']), ...(AI_BY_CONNECT ? [may('artificial intelligence', ['READ', 'CREATE', 'PROMPT', 'TRANSCRIBE'])] : [])],
-};
 type Kind = keyof typeof ASK;
 
 /**
@@ -77,13 +66,15 @@ function nodeHere(text: string | null): string | undefined {
 /** The window of Connect, told which node is meant. The person approves each node once for this page: one they have approved is taken without a question. */
 class Proposing extends PopupSigner {
   node?: string;
+  /** Another ID is wanted: the sign-in page is to ask which, also where it would sign in by itself. An older page does not read this. */
+  chooseId?: boolean;
   override redirectUrl(request: Omit<SignInRequest, 'signal'>, back: string) {
     const url = new URL(super.redirectUrl(request, back));
     if (this.node) url.searchParams.set('host', this.node);
     return url.href;
   }
   override connect(request: SignInRequest) {
-    return super.connect(this.node ? Object.assign({}, request, { host: this.node }) : request);
+    return super.connect(Object.assign({}, request, this.node ? { host: this.node } : {}, this.chooseId ? { chooseId: true } : {}));
   }
 }
 
@@ -99,25 +90,30 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     <button type="button" class="open"></button>
     <dialog>
       <form method="dialog">
-        <h2>Your spaces</h2>
-        <p>Sign in with Coasys Connect. A window opens where you choose your device and see what this browser asks for.</p>
-        <p class="asks">“Connect” also asks for this: Change your name and picture. Everybody who meets you sees them.</p>
-        <p class="asks">${AI_BY_CONNECT ? '“Connect” also asks for the AI and the files of your node: with the AI the agent at the bottom of a place can answer you, and a call can be written down. A file keeps the text of a view you put into a space. The agent itself only gets to read the space you ask it in.' : `“Connect” also asks for the files of your node: one keeps the text of a view you put into a space. ${NO_AI}`}</p>
+        <h2></h2>
+        <p class="lead"></p>
+        <details class="asks"><summary>What this app asks for</summary>
+        <p>“Connect” also asks for this: Change your name and picture. Everybody who meets you sees them.</p>
+        <p>${AI_BY_CONNECT ? 'It also asks for the AI and the files of your node: with the AI the agent at the bottom of a place can answer you, and a call can be written down. A file keeps the text of a view you put into a space. The agent itself only gets to read the space you ask it in.' : `It also asks for the files of your node: one keeps the text of a view you put into a space. ${NO_AI}`}</p></details>
         <p class="near" hidden>It is about the node on this computer, <b></b>. Choose that address in the window. Your browser may ask if the page may reach programs on this computer: allow it.</p>
         <div class="ways">
-          <button type="button" name="write"><b>Connect</b><span>See your spaces, write and talk in them</span></button>
-          <button type="button" name="read"><b>Connect to look only</b><span>Nothing can be changed from here</span></button>
+          <button type="button" name="write" autofocus><b></b><span>See your spaces, write and talk in them</span></button>
+          <button type="button" name="read"><b></b><span>Nothing can be changed from here</span></button>
         </div>
         <div class="ways last" hidden>
-          <button type="button" name="again"><b></b><span></span></button>
-          <button type="button" name="other"><b>Another host</b></button>
+          <button type="button" name="again" autofocus><b></b><span></span></button>
+          <button type="button" name="other"><b>Use a certain host</b></button>
         </div>
         <div class="link" hidden>
           <p>A link asks this page to connect to <b></b>. Its spaces would be shown here as yours, and what you write would go there. Go on only if you know who made the link.</p>
           <button type="button" name="yes">Connect to it</button><button type="button" name="no">No</button>
         </div>
+        <div class="another" hidden>
+          <p>If coasys.id signs you in with the old ID again, first remove it from this browser at <a target="_blank" rel="noopener"></a>, then sign in here.</p>
+          <div class="ways"><button type="button" name="signother" autofocus><b>${BEGIN}</b><span></span></button></div>
+        </div>
         <output role="status"></output>
-        <div class="end"><button type="button" name="stop" hidden>Stop waiting</button><button type="button" name="anew" hidden>Sign in anew</button><button type="button" name="renew" hidden>Stay connected</button><button type="button" name="leave" hidden>Disconnect</button><button name="shut">Close</button></div>
+        <div class="end"><button type="button" name="stop" hidden>Stop waiting</button><button type="button" name="anew" hidden>Sign in anew</button><button type="button" name="renew" hidden>Stay connected</button><button type="button" name="leave" hidden>Log out</button><button name="shut">Close</button></div>
       </form>
     </dialog>`;
   const $ = <T extends HTMLElement>(q: string) => box.querySelector(q) as T;
@@ -155,7 +151,13 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     // Who is signed in has the device they are connected to on the page: this button is for who is not.
     box.toggleAttribute('data-in', Boolean(spaces || session));
     doorway.way = spaces ? { now: 'in', host: nameOf(spaces.url), ...(away ? { away } : {}) } : going ? { now: 'going', host: going, slow } : looking ? { now: 'looking' } : { now: 'out', host: was && nameOf(was.url) };
-    $('.open').textContent = host ? 'Your own node' : spaces ? `AD4M · ${spaces.sources().length} spaces${node ? ` · asking as ${node.caller.role}` : ''}` : going ? `Connecting to ${going}…` : 'Connect AD4M';
+    $('.open').textContent = host ? 'Your own node' : spaces ? `AD4M · ${spaces.sources().length} spaces${node ? ` · asking as ${node.caller.role}` : ''}` : going ? `Connecting to ${going}…` : BEGIN;
+    // A host on this computer that a program named has words of its own.
+    const first = out && !near;
+    $('h2').textContent = first ? 'Your Coasys ID' : 'Your spaces';
+    if (!host) $('.lead').textContent = signing ? `Go on in the window of ${DOOR}: make a Coasys ID there, or sign in with yours. Then this page goes on by itself.` : first && choosing ? `You choose the host on the next page, ${DOOR}, or write its address there.` : first ? `You need a Coasys ID to use this app. Make one or sign in on the next page, ${DOOR}.` : 'Sign in with Coasys Connect. A window opens where you choose your device and see what this browser asks for.';
+    $('button[name=write] b').textContent = near ? 'Connect' : BEGIN;
+    $('button[name=read] b').textContent = near ? 'Connect to look only' : 'Only look';
     // Said where it is seen: otherwise a page without a way to write looks like a mistake.
     const blind = Boolean(node && unknown(node.caller));
     $('.why').hidden = !blind;
@@ -163,12 +165,12 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     if (CHECKS) Object.assign(window, { node, door: session, renewed });
     button('leave').hidden = !(spaces || session) || Boolean(host);
     button('anew').hidden = !(going && slow) || Boolean(signing);
-    $('.ways').hidden = !out || again;
-    for (const p of box.querySelectorAll<HTMLElement>('.asks')) p.hidden = !out || again;
-    $('.last').hidden = !again;
+    $('.ways').hidden = !out || again || Boolean(signing) || !$('.another').hidden;
+    for (const p of box.querySelectorAll<HTMLElement>('.asks')) p.hidden = !out;
+    $('.last').hidden = !again || Boolean(signing);
     if (was) {
-      $('.last b').textContent = `Sign in at ${nameOf(was.url)}`;
-      $('.last span').textContent = was.kind === 'read' ? 'To look only, as the last time' : 'See your spaces, write and talk in them';
+      $('.last b').textContent = BEGIN;
+      $('.last span').textContent = `At ${nameOf(was.url)}${was.kind === 'read' ? ', to look only' : ''}, as the last time`;
     }
     doorway.heard();
   };
@@ -214,7 +216,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   onHostBack(() => {
     const live = node;
     if (!live) return;
-    void mountHosting(document.body, live.rpc, { url: live.rpc.url, carried: Boolean(host), onLeave: () => { void leave(); } });
+    void mountHosting(document.body, live.rpc, { url: live.rpc.url, carried: Boolean(host), onLeave: () => doorway.logOut() });
   });
   /**
    * `wanted`: somebody can leave while it is on its way. Then what comes is closed, and nothing of the page is touched.
@@ -261,6 +263,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     if (!wanted()) throw (now.close(), beside?.close(), over());
     node = beside;
     now.agents = beside?.agents;
+    now.host = beside;
     if (node) {
       const { rpc } = node;
       away = false;
@@ -270,7 +273,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       if (!back) addPort(itself, node);
       node.onRights = () => (show(), now.rights());
     }
-    if (node) void mountHosting(document.body, node.rpc, { url: node.rpc.url, carried: Boolean(host), onLeave: () => { void leave(); } });
+    if (node) void mountHosting(document.body, node.rpc, { url: node.rpc.url, carried: Boolean(host), onLeave: () => doorway.logOut() });
     ready = true;
     spaces = now;
     if (node) node.rpc.asked = (type, params, answer) => { if (type === JOIN || (type === MAKE.space && params.name !== PASSING)) making.asked(type === JOIN ? 'join' : 'make', params, answer); };
@@ -283,9 +286,12 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   };
 
   let near: string | undefined;
+  /** From “Use another Coasys ID” until somebody is signed in: whichever way is taken, the page of the ID is to ask. */
+  let chooseId = false;
   const asking = (kind: Kind, at?: string) => {
     const signer = new Proposing(DOOR, 'coasys-browser');
     signer.node = at;
+    signer.chooseId = chooseId;
     return new Staying({
       appId: 'coasys-browser', signer, capabilities: ASK[kind],
       appInfo: { name: APP, description: kind === 'read' ? 'Shows your spaces. Reads only.' : 'Shows your spaces, and writes in them what you write.' },
@@ -362,6 +368,8 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       // Kept before the node is asked for anything: a reload while it is slow is still signed in.
       session?.let();
       session = mine;
+      $('.another').hidden = true;
+      chooseId = false;
       follow(mine);
       kept.save(held);
       last.save({ url: held.url, kind });
@@ -380,12 +388,44 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     if (held) kept.save(held);
   });
   kept.renewed = (now) => session?.renewedElsewhere(now);
-  kept.left = () => void run('', async () => (await leave(), 'Disconnected in another tab.'));
+  kept.left = () => void run('', async () => (await leave(), 'Logged out in another tab.'));
+
+  /**
+   * Out of this browser, in all its tabs: the call is left, the session is ended at the host, and the page starts anew with
+   * nothing of the person. `told`: another tab said so, and it is not said back.
+   */
+  const tabs = host ? undefined : new BroadcastChannel('ad4m-out');
+  let ending = false;
+  const logOut = async (then?: 'another' | 'host', told = false) => {
+    if (ending) return;
+    ending = true;
+    const url = session?.baseUrl ?? spaces?.url ?? last.get()?.url;
+    const kind = last.get()?.kind ?? 'write';
+    // Said first: the other tabs are not to take this for a session that only ended.
+    if (!told) tabs?.postMessage('out');
+    void signing?.disconnect();
+    box.toggleAttribute('data-busy', true);
+    say('Logging out…');
+    const heard = await leave().catch((e) => (console.warn('log out', e), false));
+    const said = told ? 'Logged out in another tab.' : heard ? 'Logged out.' : 'Logged out here. Your host did not answer, so it may not know: there the session ends by itself within the hour.';
+    startAnew({ said, then: then === 'another' ? (url ? { another: { url, kind } } : undefined) : then });
+  };
+  if (tabs) tabs.onmessage = () => void logOut(undefined, true);
+  doorway.logOut = (another = false, asked = false) => {
+    const url = session?.baseUrl ?? spaces?.url;
+    void (asked ? Promise.resolve(true) : askLogOut(url && nameOf(url), doorway.inCall(), another)).then((yes) => { if (yes) void logOut(another ? 'another' : undefined); });
+  };
 
   $('.open').onclick = () => dialog.showModal();
   button('write').onclick = () => void connect('write');
   button('read').onclick = () => void connect('read');
   const open = () => dialog.open || dialog.showModal();
+  doorway.begin = () => {
+    open();
+    if (host || session || signing) return;
+    const was = near ? undefined : last.get();
+    void connect(was?.kind ?? 'write', was?.url ?? near);
+  };
   doorway.signIn = () => {
     const was = last.get();
     open();
@@ -399,25 +439,17 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     await connect('write', at);
     return Boolean(session) && session !== was;
   };
-  doorway.other = () => ((choosing = true), show(), open());
-  doorway.change = () => {
-    last.forget();
-    void run('', async () => (await leave(), '')).then(open);
-  };
+  doorway.other = () => ((choosing = true), say(''), show(), open());
+  doorway.change = () => void logOut('host');
   button('again').onclick = button('anew').onclick = doorway.signIn;
   button('other').onclick = doorway.other;
   dialog.addEventListener('close', () => choosing && ((choosing = false), show()));
   button('renew').onclick = () => void session?.renewNow().then(() => dialog.close(), (e: Error) => say(e.message));
-  button('leave').onclick = () =>
-    void run('', async () => {
-      void signing?.disconnect();
-      sessionStorage.removeItem(KEEP);
-      return (await leave()) ? 'Disconnected' : 'Disconnected here. Your node did not answer, so it may not know: there the session ends by itself within the hour.';
-    });
+  button('leave').onclick = () => doorway.logOut();
 
   show();
   if (host) {
-    $('dialog p').textContent = 'This browser is connected to the node it carries. How that is doing stands in My side, under This computer.';
+    $('.lead').textContent = 'This browser is connected to the node it carries. How that is doing stands in My side, under This computer.';
     let key = '';
     let who: string | undefined;
     const follow = () => {
@@ -436,13 +468,32 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   }
   const inBar = new URLSearchParams(location.hash.slice(1));
   const before = () => { const from = kept.get(); if (from && !session && !spaces && !box.hasAttribute('data-busy')) void resume(from); };
+  if (left) {
+    say(left.said);
+    const then = left.then;
+    if (then && then !== 'host') {
+      const { url, kind } = then.another;
+      const page = new URL('/me', /^https?:/.test(DOOR) ? DOOR : `https://${DOOR}`);
+      Object.assign($<HTMLAnchorElement>('.another a'), { href: page.href, textContent: `${page.host}${page.pathname}` });
+      $('.another span').textContent = `At ${nameOf(url)}`;
+      $('.another').hidden = false;
+      chooseId = true;
+      button('signother').onclick = () => void connect(kind, url);
+      show();
+    }
+    if (then === 'host') (choosing = true), show();
+    // The box is put on the page after this.
+    if (then) setTimeout(() => dialog.showModal());
+  }
   // Back from the sign-in, when the browser did not let a window open.
-  if (inBar.has('coasys-connect')) void connect(sessionStorage.getItem(ASKED) === 'write' ? 'write' : 'read').then(before);
+  else if (inBar.has('coasys-connect')) void connect(sessionStorage.getItem(ASKED) === 'write' ? 'write' : 'read').then(before);
   else if (inBar.has('node')) {
     near = nodeHere(inBar.get('node'));
     history.replaceState(null, '', location.pathname + location.search);
     $('.near').hidden = !near;
+    $<HTMLDetailsElement>('.asks').open = Boolean(near);
     $('.near b').textContent = near ?? '';
+    show();
     // The box is put on the page after this. Who shuts it stays with the node they were on.
     if (near) dialog.addEventListener('close', before, { once: true }), setTimeout(() => dialog.showModal());
     else before();

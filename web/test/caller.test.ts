@@ -19,14 +19,14 @@ test('what a session holds decides what is offered', async () => {
   const c = await asked('app', said('"READ", "CREATE"'));
   assert.equal(unknown(c), false);
   assert.equal(may('a.write', METHODS['a.write'], c).open, true);
-  assert.deepEqual(may('a.write', METHODS['a.write'], await asked('app', said('"READ"'))), { open: false, kind: 'not-allowed', what: 'needs a:CREATE' });
+  assert.deepEqual(may('a.write', METHODS['a.write'], await asked('app', said('"READ"'))), { open: false, kind: 'not-allowed', what: 'needs a:CREATE', because: 'right' });
 });
 
 test('not known: nothing that writes, and why; reading may be tried', async () => {
   // The text of the refusal is another one day, or no read was refused at all.
   for (const c of [await asked('app', 'forbidden: a:READ'), await asked('tenant')]) {
     assert.equal(unknown(c), true);
-    assert.deepEqual(may('a.write', METHODS['a.write'], c), { open: false, kind: 'not-known', what: UNKNOWN });
+    assert.deepEqual(may('a.write', METHODS['a.write'], c), { open: false, kind: 'not-known', what: UNKNOWN, because: 'unknown' });
     assert.equal(may('a.read', METHODS['a.read'], c).open, true);
   }
   const operator = await asked('operator');

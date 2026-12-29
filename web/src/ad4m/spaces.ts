@@ -5,7 +5,7 @@
  */
 import { addPort, dropPort, pokeAll } from '../engine';
 import type { Agents } from '../agent/port';
-import type { Writer } from '../node/source';
+import type { NodeSource, Writer } from '../node/source';
 import type { MediaSession } from '../call';
 import { joinMedia } from './media';
 import { roomOf } from './we';
@@ -42,6 +42,8 @@ export class Ad4mSpaces {
         if (had) had.now(handle);
         else {
           const space = new Ad4mSpace(all.reader, handle, () => pokeAll(sourceOf(url, handle.uuid)), writer, changed);
+          space.passed = (author) => all.passed?.(sourceOf(url, handle.uuid), author);
+          space.stated = (status) => all.stated?.(sourceOf(url, handle.uuid), status);
           all.spaces.set(handle.uuid, space);
           addPort(sourceOf(url, handle.uuid), space);
         }
@@ -49,6 +51,16 @@ export class Ad4mSpaces {
       changed();
     });
     return all;
+  }
+
+  /** Something was written in one of them, or taken away, and by whom. */
+  passed?: (source: string, author: string) => void;
+  /** What the node said of how one of them stands. */
+  stated?: (source: string, status: unknown) => void;
+  /** What the node knows of how one of them is shared (`how/how.ts`). */
+  how(source: string) {
+    const [uuid, w] = [this.spaceOf(source), this.writer];
+    return uuid === undefined || !w ? undefined : { status: () => w.status!(uuid), wrote: (after?: number) => w.wrote!(uuid, after), online: async () => (w.knows(uuid) ? (await w.online(uuid)).map((a) => a.did) : undefined), holochain: () => w.holochain!() };
   }
 
   /** The sound and pictures of a call in one of them. */
@@ -72,6 +84,8 @@ export class Ad4mSpaces {
   addressOf = (source: string): string | undefined => { const uuid = this.spaceOf(source); return uuid === undefined ? undefined : this.spaces.get(uuid)?.handle.sharedUrl; };
   /** The source of the shared place with this address, when it is here. */
   placeAt = (address: string): string | undefined => { const uuid = [...this.spaces].find(([, s]) => s.handle.sharedUrl === address)?.[0]; return uuid === undefined ? undefined : sourceOf(this.url, uuid); };
+  /** The host itself: what this sign-in may do there, and what anybody may know of it. */
+  host?: Pick<NodeSource, 'verdictOn' | 'who' | 'caller'>;
   /** I have another name or picture: read anew here, and said to who is in a space with me. */
   faceNow = async (): Promise<void> => {
     await this.reader.anew(this.reader.me);

@@ -18,6 +18,20 @@ export interface Runs { of: Map<string, (Run & { instance: string; unplaced?: bo
  */
 export const ENTRY = '_entry';
 
+/**
+ * AD4M has a word for what comes out of a flow (`outputTypes`), and none for whether one becomes many, nor for a sentence for people. These are links of
+ * our own at the address of the flow: whoever does not know them passes over them. `in`: many become one. `out`: one becomes many. `both`.
+ */
+export const FLOW_MANY = 'coasys://browser/flow_many';
+export const FLOW_SAYS = 'coasys://browser/flow_says';
+/** AD4M's own: what comes out, as one statement for all of it. */
+export const FLOW_GIVES = 'ad4m://outputTypes';
+export const givesTarget = (classes: string[]): string => `literal:string:${encodeURIComponent(JSON.stringify(classes))}`;
+/** These as the page has them. Somebody else may have written anything there. */
+export const saidOf = (gives: string[] | undefined, many?: string, says?: string): Pick<Flow, 'gives' | 'many' | 'says'> => ({
+  ...(gives?.length ? { gives } : {}), ...(many === 'in' || many === 'out' || many === 'both' ? { many } : {}), ...(says?.trim() ? { says: says.trim().slice(0, 120) } : {}),
+});
+
 /** AD4M gives a thousand at once at most: a place can have more things on their way. */
 const PAGE = 1000;
 async function all(reader: Reader, uuid: string, cls: string): Promise<Row[]> {

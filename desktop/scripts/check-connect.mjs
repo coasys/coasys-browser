@@ -125,7 +125,7 @@ async function linked(popup) {
 async function door(c, address = '') {
   const page = await c.newPage();
   await page.goto(`${base}/${address}`);
-  if (!address) await page.locator('.ad4m .open').click();
+  if (!address) await page.evaluate(() => document.querySelector('.ad4m .open').click());
   await page.locator('.ad4m dialog[open]').waitFor();
   await page.waitForTimeout(400);
   const [popup] = await Promise.all([page.waitForEvent('popup'), page.locator('.ad4m button[name=write]').click()]);
@@ -137,16 +137,14 @@ const known = async (popup) => { await popup.getByRole('checkbox').check(); awai
 const d = desk.page;
 const shot = async (name) => see(d, name);
 const go = async (name) => {
-  if (!(await d.locator('.frame.current .sheet').count())) await toSettings(d), await d.waitForSelector('.frame.current .sheet nav');
-  const at = d.locator(`.frame.current .sheet nav button[data-go$="|${name}"]`);
-  if (!(await at.count())) await d.locator('.frame.current .sheet nav button[data-go$="|Host"]').click();
-  await at.first().click();
+  if (!(await d.locator('.layer[open] .sheet').count())) await toSettings(d), await d.waitForSelector('.layer[open] .sheet main');
+  await choose(d, name);
   await d.waitForTimeout(900);
 };
 /** Presses what can be done, fills what it asks for, one after the other, and says yes. */
 const act = async (label, ...values) => {
-  await d.locator(`.frame.current .sheet main [data-act="${label}"]`).first().click();
-  const edit = d.locator('.frame.current .sheet .edit');
+  await d.locator(`.layer[open] .sheet main [data-act="${label}"]`).first().click();
+  const edit = d.locator('.layer[open] .sheet .edit');
   for (const v of values) {
     const pick = edit.locator('.picks button', { hasText: v });
     if (await pick.count()) await pick.first().click();
@@ -156,8 +154,8 @@ const act = async (label, ...values) => {
   if (await edit.locator('.ask').count()) await edit.locator('button', { hasText: label }).first().click();
   await d.waitForTimeout(900);
 };
-const main = () => d.locator('.frame.current .sheet main').innerText();
-const number = async (key) => { await go('Host'); return d.locator(`.frame.current .sheet [data-number="${key}"]`).innerText(); };
+const main = () => d.locator('.layer[open] .sheet main').innerText();
+const number = async (key) => { await go('Host'); return d.locator(`.layer[open] .sheet [data-number="${key}"]`).innerText(); };
 
 {
   // ---- the page, sent by the program with its address ----
@@ -165,7 +163,7 @@ const number = async (key) => { await go('Host'); return d.locator(`.frame.curre
   await go('Host');
   await act('Use it from a web browser');
   const way = await until(() => desk.page.locator('[data-copy]').getAttribute('data-copy'));
-  ok('the program gives a link to the page, with the address of the node and no key', way === `${base}/#node=${node}` && !/as a guest/.test(await desk.page.locator('.frame.current .sheet .result').innerText()) && !way.includes(now.access.token), way);
+  ok('the program gives a link to the page, with the address of the node and no key', way === `${base}/#node=${node}` && !/as a guest/.test(await desk.page.locator('.layer[open] .sheet .result').innerText()) && !way.includes(now.access.token), way);
   await see(desk.page, '02-link-from-the-program');
   const { page, popup } = await door(computer, way.slice(base.length + 1));
   ok('the page says which node it is about', (await page.locator('.ad4m .near').innerText()).includes(node));
@@ -219,7 +217,7 @@ await until(async () => /The boat house/.test(await main()));
 await shot('12-who-may-join');
 await go('Reach');
 await shot('13-address');
-await d.locator('.frame.current .sheet main .row', { hasText: 'address for others' }).locator('button').first().click();
+await d.locator('.layer[open] .sheet main .srow', { hasText: 'address for others' }).locator('button').first().click();
 await d.keyboard.type('http://example.org');
 await d.keyboard.press('Enter');
 await d.waitForTimeout(800);
@@ -286,7 +284,7 @@ if (existsSync(`${dist}/invite/index.html`)) {
   await see(page, '18-mira-inside');
   await toSettings(page);
   await page.waitForTimeout(1200);
-  const nav = await page.locator('.frame.current .sheet nav').innerText();
+  const nav = await page.locator('.layer[open] .sheet main').innerText();
   ok('of the node she sees no page of the host, no settings and no log', !/Your host|Settings|Log/.test(nav), nav);
   await see(page, '19-the-node-for-mira');
 }
@@ -316,7 +314,7 @@ await go('Host');
   await go('Host');
   ok('sealed and with no address: it says that nobody could sign in', await until(async () => /Nobody can sign in this way/.test(await main()), 15_000), await main());
   await go('Reach');
-  await d.locator('.frame.current .sheet main .row', { hasText: 'address for others' }).locator('button').first().click();
+  await d.locator('.layer[open] .sheet main .srow', { hasText: 'address for others' }).locator('button').first().click();
   await d.keyboard.type(`https://localhost:${sealed}`);
   await d.keyboard.press('Enter');
   const kept = await until(async () => { const o = (await rpc(d, 'runtime.config')).values.public_origins; return o?.length && o; });
@@ -325,7 +323,7 @@ await go('Host');
   await act('Check it now');
   ok('before the new start nothing answers there, and it says so', await until(async () => /Nothing answers|No answer/.test(await main()), 15_000), await main());
   await shot('30-check-failed');
-  await act('Start the node again');
+  await act('Start the host again');
   await until(() => d.evaluate(() => window.coasysHost.state().then((s) => s.phase !== 'running')), 8000);
   await until(() => d.evaluate(() => window.coasysHost.state().then((s) => s.phase === 'running')), 60_000);
   await d.waitForTimeout(1500);

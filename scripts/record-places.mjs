@@ -33,8 +33,9 @@ await page.waitForTimeout(400); await page.keyboard.type('Sweep the attic', { de
 await into('hall|t-tiles', 1100);
 await press(page.locator('.frame.current [data-step]', { hasText: 'say it is done' }), 1500);
 await toSettings(page).then(() => page.waitForTimeout(1200));
-await press(page.locator('.sheet nav button', { hasText: 'Settings' }), 1300);
-await press(page.locator('.sheet nav button', { hasText: 'This machine' }), 1400);
+await press(page.locator('.sheet .way', { hasText: 'How it starts' }), 1300);
+await press(page.locator('.layer[open] .layer-back'), 700);
+await press(page.locator('.sheet .way', { hasText: 'The program on this computer' }), 1400);
 const video = page.video();
 await context.close();
 copyFileSync(await video.path(), process.argv[2]);

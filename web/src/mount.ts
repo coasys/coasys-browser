@@ -6,7 +6,7 @@ import { clip, whoIs } from './names';
 import type { Content } from './plane';
 import { recordOf, thingOf } from './record';
 import { HELD, PRESENCE, SOURCES, START } from './scenario';
-import { Sheet, type SheetHost } from './sheet';
+import type { SheetHost } from './sheet';
 import { takeOff, wear } from './theme';
 import { file } from './trees';
 
@@ -97,11 +97,6 @@ export function coverWindow(levels: Levels, themes: (id: string) => unknown, pat
 export function mount(levels: Levels, themes: Map<string, unknown>, id: string, el: HTMLElement, broke: (why: string) => void = () => {}, mode = levels.modeOf(id)): Content {
   const { source, address, from } = split(id);
   if (mode === 'list') return lists.mount(id, el);
-  if (mode === 'view' && levels.viewOf(id) === 'sheet') {
-    const s = new Sheet(levels, sheets, address ? [source] : [...new Set([source, ...MACHINES])], el);
-    const stops = [...new Set([source, ...MACHINES])].map((x) => watch(x, () => s.look()));
-    return { setLive: (on) => s.setLive(on), dispose: () => (stops.forEach((f) => f()), s.dispose()) };
-  }
   // A template has its own look on what it draws, where it may bring one: the Space themes choices of Appearance.
   // Everything else is in the browser's.
   const theme = themeOf(levels, id, mode);

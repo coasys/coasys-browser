@@ -8,6 +8,7 @@
  * Where we stand on the land is worked out in `land.ts`. Where a press on us leads is said by the page (`MyHost.open`).
  */
 import './myside.css';
+import { BEGIN, ID_SIGN } from './brand';
 import { type Home, sigil } from './home';
 import { icon } from './icon';
 import { boxOf, meOn } from './land';
@@ -26,6 +27,9 @@ export interface MyHost {
   me(): Who | undefined;
   device(): Device | undefined;
   open(what: Opens): void;
+  /** Nobody is signed in, and a press on the round is the way in. */
+  begins(): boolean;
+  begin(): void;
   nav(): number;
   phone(): boolean;
   /** What the panel of a chosen thing takes at the right: we stand beside it. */
@@ -41,7 +45,7 @@ export interface MyHost {
   /** My side came up, or sank. */
   changed(): void;
 }
-const SAYS: Record<Device['state'], string> = { on: 'Connected', going: 'Connecting…', slow: 'Slow to answer', away: 'Doesn’t answer' };
+export const SAYS: Record<Device['state'], string> = { on: 'Connected', going: 'Connecting…', slow: 'Slow to answer', away: 'Doesn’t answer' };
 /** So big the rings are made. They are only ever drawn smaller. */
 const FULL = 104;
 /** The hill: how far its top is from the lower right corner, and how round it is. */
@@ -71,6 +75,8 @@ export class MySide {
   private hill = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   /** The one thing to press there: our rings are only its picture. */
   private corner = el('button', 'my-corner');
+  /** This app, beside the way in: who is signed in has it on their side. */
+  private app = el('button', 'my-app-sign');
   private tip = el('div', 'my-tip');
   private drawn = '';
   private stood = '';
@@ -99,9 +105,15 @@ export class MySide {
       (ring as HTMLButtonElement).type = 'button';
       box.append(ring, words);
     }
+    for (const e of [this.me, this.dev, this.corner] as HTMLElement[]) e.addEventListener('wheel', home.wheel, { passive: false });
     this.ring.dataset.my = 'me';
     this.devRing.dataset.my = 'device';
-    this.ring.onclick = () => host.open(host.me() ? 'me' : 'app');
+    this.ring.onclick = () => (host.begins() && !host.me() ? host.begin() : host.open(host.me() ? 'me' : 'app'));
+    this.app.type = 'button';
+    this.app.dataset.my = 'app';
+    this.app.setAttribute('aria-label', (this.app.title = 'This app'));
+    this.app.append(icon('gear'));
+    this.app.onclick = () => host.open('app');
     this.devRing.onclick = () => host.open('device');
     this.corner.type = 'button';
     this.corner.onclick = () => this.press();
@@ -121,7 +133,7 @@ export class MySide {
     this.under.setAttribute('aria-hidden', 'true');
     stage.prepend(this.under);
     plane.pace = (path) => (this.farAway(path) ? WAY : undefined);
-    document.body.append(this.slab, this.hill, this.back, this.me, this.dev, this.land, this.corner, this.tip);
+    document.body.append(this.slab, this.hill, this.back, this.me, this.dev, this.land, this.corner, this.tip, this.app);
     plane.listeners.bound.add((path) => { this.bound = path; if (this.up) this.through(path); this.stand(); });
     plane.listeners.moving.add((on) => { if (!on) (this.bound = undefined), this.stand(); });
     // With the camera we go only where we stand on the land. In a place it moves nothing of us, and there it must cost nothing.
@@ -148,7 +160,7 @@ export class MySide {
     // Who begins to write means the place: my side gives way, and the line there takes it.
     if (e.key === '/' && this.up) return stop(), this.lift(''), this.host.write();
     // In a list a letter begins to filter.
-    if (e.key === 'm' && this.where() !== 'none' && this.world.modeOf(this.plane.current) !== 'list') stop(), this.up || this.where() === 'corner' ? this.press() : this.host.open(this.host.me() ? 'me' : 'app');
+    if (e.key === 'm' && this.where() !== 'none' && this.world.modeOf(this.plane.current) !== 'list') stop(), this.up || (this.host.me() && this.where() === 'corner') ? this.press() : this.host.open(this.host.me() ? 'me' : 'app');
   }
 
   /** Whether the names of what is mine are hidden: others see my screen, and I have not asked for them. */
@@ -169,17 +181,23 @@ export class MySide {
     if (hides !== this.veil) this.veil = hides, setTimeout(() => this.host.veiled());
     // Others see it: then neither its name nor whose it is.
     const device = known && hides ? { ...known, name: HID } : known;
-    const now = JSON.stringify([me, device, shares, this.up]);
+    const begins = !me && this.host.begins();
+    const now = JSON.stringify([me, device, shares, this.up, begins]);
     if (now !== this.drawn) {
       this.drawn = now;
       this.me.toggleAttribute('data-empty', !me);
+      this.me.toggleAttribute('data-begins', begins);
+      document.documentElement.toggleAttribute('data-my-begins', begins);
       const face = el('span', 'my-face');
       if (me?.picture) face.style.backgroundImage = `url(${JSON.stringify(me.picture)})`;
       else if (me?.name) face.append([...me.name][0]!.toUpperCase());
+      else if (begins) face.innerHTML = ID_SIGN;
       else face.append(icon(me ? 'user' : 'sign-in'));
       if (me) face.dataset.tint = tintOf(me.hue);
       this.ring.replaceChildren(face);
-      this.ring.setAttribute('aria-label', me ? `${me.name || 'Me'}: my profile, my host and this app` : 'Nobody is signed in: sign in, and how this app looks');
+      this.ring.setAttribute('aria-label', me ? `${me.name || 'Me'}: my profile, my host and this app` : begins ? BEGIN : 'Nobody is signed in: sign in, and how this app looks');
+      // The button that hangs on it says the same: one stop for the keys.
+      this.ring.tabIndex = begins ? -1 : 0;
       this.words.replaceChildren(...(me ? [el('b', '', me.name || 'Me')] : []));
       this.dev.hidden = !device;
       if (device) {
@@ -194,9 +212,9 @@ export class MySide {
       const bad = device && device.state !== 'on';
       this.tip.toggleAttribute('data-says', Boolean(bad) && !shares);
       const state = device && el('span', '', `${device.name} · ${SAYS[device.state].toLowerCase()}`);
-      this.tip.replaceChildren(...(!me ? [el('b', '', 'Sign in, or change how this app looks')] : shares ? [el('b', '', 'My side')] : [...(bad ? [] : [el('b', '', me.name || 'Me')]), ...(state ? [state] : [])]));
+      this.tip.replaceChildren(...(!me ? [el('b', '', begins ? BEGIN : 'Sign in, or change how this app looks')] : shares ? [el('b', '', 'My side')] : [...(bad ? [] : [el('b', '', me.name || 'Me')]), ...(state ? [state] : [])]));
       this.corner.setAttribute('aria-expanded', String(Boolean(this.up)));
-      this.corner.setAttribute('aria-label', this.up ? 'Let my side sink' : !me ? 'Sign in, and how this app looks' : shares ? 'My side' : `My side: ${[me.name || 'me', device && `${device.name}, ${SAYS[device.state].toLowerCase()}`].filter(Boolean).join(', ')}`);
+      this.corner.setAttribute('aria-label', this.up ? 'Let my side sink' : begins ? BEGIN : !me ? 'Sign in, and how this app looks' : shares ? 'My side' : `My side: ${[me.name || 'me', device && `${device.name}, ${SAYS[device.state].toLowerCase()}`].filter(Boolean).join(', ')}`);
       this.stood = '';
     }
     this.stand();
@@ -206,7 +224,7 @@ export class MySide {
     if (this.up) return this.lift('');
     // At home the line may be out of the window, and I with it: then this leads back to it.
     if (this.plane.current === this.world.root && this.world.modeOf(this.world.root) === 'data') return this.home.toLine();
-    if (!this.host.me()) return this.host.open('app');
+    if (!this.host.me()) return this.host.begins() ? this.host.begin() : this.host.open('app');
     this.lift('half');
   }
 
@@ -432,6 +450,8 @@ export class MySide {
     const h = small ? HILL.phone : HILL.desk;
     const [x, y] = [innerWidth - this.host.east() - h.right, innerHeight - h.up];
     const on = (dx: number): number => y + h.r - Math.sqrt(h.r ** 2 - dx ** 2);
+    // Beside the way in there is This app, which a finger has to meet.
+    if (small && !this.host.me() && this.host.begins()) return { me: { x: x - 26, y, d: 46, words: false }, dev: { x: x + 20, y, d: 24, words: false } };
     if (small) return { me: { x: x - 6, y, d: 46, words: false }, dev: { x: x + 20, y: on(20) + 10, d: 24, words: false } };
     return { me: { x: x - 22, y: on(-22), d: 56, words: false }, dev: { x: x + 34, y: on(34), d: 32, words: false } };
   }

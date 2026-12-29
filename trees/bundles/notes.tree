@@ -1,5 +1,6 @@
 BUNDLE notes
   NAME "Notes"
+  SAYS "Keep what matters"
   WHAT_FOR "Anything worth keeping, on its own or on any other thing"
   ICON note
   COLOUR 90

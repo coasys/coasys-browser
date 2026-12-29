@@ -22,15 +22,20 @@ export interface Caller {
   /** The address is this machine's. */
   local: boolean;
 }
-export type Verdict = { open: true } | { open: false; kind: string; what: string };
+/**
+ * Why not, for a person: `local`: only on the computer the host runs on. `runs`: they are a guest, and it is for who runs the host. `page`:
+ * they are at their own host, and a sign-in in a browser does not give it. `right`: this sign-in has not got the right, and another may.
+ */
+export type Because = 'local' | 'runs' | 'page' | 'right' | 'unknown' | 'none';
+export type Verdict = { open: true } | { open: false; kind: string; what: string; because?: Because };
 
-const no = (kind: string, what: string): Verdict => ({ open: false, kind, what });
+const no = (kind: string, what: string, because?: Because): Verdict => ({ open: false, kind, what, ...(because ? { because } : {}) });
 const said = (cap: Cap): string => `${cap.domain}:${cap.action}`;
 
 /** Why nothing that writes is offered to a caller whose rights could not be found out. */
 export const UNKNOWN = 'it could not be found out what this session may do, so nothing is offered that writes';
 /** The same for a read that was tried all the same, and refused. */
-export const UNREAD = 'it could not be found out what this session may do, and the node does not let it read this';
+export const UNREAD = 'it could not be found out what this session may do, and the host does not let it read this';
 export const unknown = (caller: Caller): boolean => caller.role !== 'operator' && !caller.holds;
 
 function holds(caller: Caller, cap: Cap, pointer?: string): boolean {
@@ -45,24 +50,24 @@ function holds(caller: Caller, cap: Cap, pointer?: string): boolean {
 export function may(name: string, method: Method, caller: Caller, id?: string): Verdict {
   const g = method.guard;
   const operator = caller.role === 'operator';
-  if (g.localOnly && !(operator && caller.local && ['credential', 'loopback'].includes(caller.operatorSource ?? ''))) return no('local-only', 'only the operator, on the machine the node runs on');
+  if (g.localOnly && !(operator && caller.local && ['credential', 'loopback'].includes(caller.operatorSource ?? ''))) return no('local-only', 'only the operator, on the machine the host runs on', 'local');
   if (g.kind === 'Open' || g.kind === 'Inline' || operator) return { open: true };
-  if (g.kind === 'Operator') return no('not-allowed', 'only the operator of this node');
-  if (caller.role === 'anonymous' && g.kind !== 'Cap') return no('not-allowed', 'sign in first');
-  if (unknown(caller) && !method.read) return no('not-known', UNKNOWN);
+  if (g.kind === 'Operator') return no('not-allowed', 'only the operator of this host', caller.role === 'tenant' ? 'runs' : 'page');
+  if (caller.role === 'anonymous' && g.kind !== 'Cap') return no('not-allowed', 'sign in first', 'right');
+  if (unknown(caller) && !method.read) return no('not-known', UNKNOWN, 'unknown');
   const cap = g.cap!;
-  const lacks = no('not-allowed', `needs ${said(cap)}`);
+  const lacks = no('not-allowed', `needs ${said(cap)}`, 'right');
   switch (g.kind) {
     case 'Cap':
       return holds(caller, cap, cap.pointer ?? '*') ? { open: true } : lacks;
     case 'CapAnyPointer':
       return holds(caller, cap) ? { open: true } : lacks;
     case 'Executor':
-      if (caller.role !== 'app') return no('not-allowed', 'only the operator, or an app the operator approved');
+      if (caller.role !== 'app') return no('not-allowed', 'only the operator, or an app the operator approved', caller.role === 'tenant' ? 'runs' : 'right');
       return holds(caller, cap, '*') ? { open: true } : lacks;
     case 'UserOrOperator':
     case 'UserLoginOrOperator':
-      if (caller.role !== 'tenant') return no('not-allowed', `only a user of this node, for their own agent (${name})`);
+      if (caller.role !== 'tenant') return no('not-allowed', `only a user of this host, for their own agent (${name})`, 'page');
       return holds(caller, cap, '*') ? { open: true } : lacks;
     case 'Owns':
       return holds(caller, cap, g.owner === 'Perspective' ? id : '*') ? { open: true } : lacks;

@@ -61,7 +61,7 @@ async function wheel(p, name, box, over) {
 /** The last thing on the page is all in the window, and nothing of the browser lies on it. */
 const lastSeen = (page) => page.evaluate(() => {
   const box = document.querySelector('.flipside > .page');
-  const all = [...box.querySelectorAll('.dna button, .dna p, .dna summary')].filter((e) => e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }) && !e.closest('.dna-side'));
+  const all = [...box.querySelectorAll('.dna button, .dna p, .dna summary, .dna .river g[data-word]')].filter((e) => e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }) && !e.closest('.dna-side'));
   const e = all.reduce((a, b) => (b.getBoundingClientRect().bottom >= a.getBoundingClientRect().bottom ? b : a));
   const r = e.getBoundingClientRect();
   const hit = document.elementFromPoint(r.x + Math.min(r.width / 2, 60), r.y + r.height / 2);
@@ -74,7 +74,7 @@ async function big(width, height) {
   const p = await person(context, { shots, name: `${size}-`, shut: true, one: true, query: 'machine=1' });
   const { page } = p;
   await page.evaluate((t) => window.browser.world.hold('orchard', t), text);
-  const dna = async () => { await p.go('orchard|', 'orchard|/?'); await poll(async () => (await page.locator(`${DNA} .dna-card`).count()) > 10); await p.settle(200); };
+  const dna = async () => { await p.go('orchard|', 'orchard|/?@own'); await poll(async () => (await page.locator(`${DNA} .river g[data-word]`).count()) > 10); await p.settle(200); };
 
   // ---- the page that says what a place is ----
   await dna();
@@ -93,19 +93,19 @@ async function big(width, height) {
   const [a, b, c, d, e, f] = [await key('ArrowDown'), await key('PageDown'), await key('Space'), await key('End'), await key('PageUp'), await key('Home')];
   const { max } = await scrolls(page, DNA);
   ok(`${size}, the DNA page: with the keys, as any page`, a > 0 && b > a && c >= b && d >= max - 1 && e < d && f === 0, { a, b, c, d, e, f, max });
-  ok(`${size}: and the keys lead nowhere else`, (await p.at()) === 'orchard|/?', await p.at());
+  ok(`${size}: and the keys lead nowhere else`, (await p.at()) === 'orchard|/?@own', await p.at());
   await page.keyboard.down('Control');
   for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 120), await page.waitForTimeout(20);
   await page.keyboard.up('Control');
   await page.waitForTimeout(700);
-  ok(`${size}, the DNA page: two fingers on a touch pad do not lead out either`, (await p.at()) === 'orchard|/?', await p.at());
+  ok(`${size}, the DNA page: two fingers on a touch pad do not lead out either`, (await p.at()) === 'orchard|/?@own', await p.at());
   await page.keyboard.press('Escape');
   await p.settle();
   ok(`${size}, the DNA page: Esc leaves it`, (await p.at()) === 'orchard|', await p.at());
   await dna();
   await page.locator('.bar [data-went=back]').click();
   await p.settle();
-  ok(`${size}, the DNA page: back leaves it`, (await p.at()) !== 'orchard|/?', await p.at());
+  ok(`${size}, the DNA page: back leaves it`, (await p.at()) !== 'orchard|/?@own', await p.at());
   await dna();
   await page.locator('.bar').getByText('Orchard', { exact: true }).click();
   await p.settle();
@@ -149,12 +149,13 @@ async function settings(width, height) {
   const context = await browser.newContext({ viewport: { width, height } });
   const p = await person(context, { shots, name: `${size}-`, shut: true, one: true, query: 'machine=1' });
   const { page } = p;
-  await page.evaluate(() => window.browser.plane.go(['home', window.browser.world.node]));
-  await p.settle(700);
-  const areas = await page.locator(`${PAGE} .sheet nav button`).evaluateAll((l) => l.map((x) => x.dataset.go));
+  const PAGE = '.layer[open]';
+  const areas = ['host', 'app', 'keys', 'ai', 'backup', 'start', 'log', 'machine', 'look', 'shortcuts', 'kept'];
   let tried = 0;
   for (const go of areas) {
-    await page.locator(`${PAGE} .sheet nav button[data-go="${go}"]`).click({ timeout: 2000 }).catch(() => {});
+    await page.evaluate((n) => window.browser.toPlace(n), go);
+    // It is looked at where it stands, and not while it slides up.
+    await page.waitForFunction(() => { const d = document.querySelector('.layer[open]'); return d && d.getAnimations().length === 0 && d.getBoundingClientRect().top < 60; });
     await page.waitForTimeout(250);
     const s = await scrolls(page, PAGE);
     if (!s) {
@@ -203,8 +204,8 @@ async function phone() {
     const s = await scrolls(page, PAGE);
     ok(`phone, ${name}: a finger goes to its very end, and leads nowhere else`, (await where(page)) === at && s && s.top >= s.max - 1, [at, await where(page), s]);
   };
-  await p.go('orchard|', 'orchard|/?');
-  await poll(async () => (await page.locator(`${DNA} .dna-card`).count()) > 10);
+  await p.go('orchard|', 'orchard|/?@own');
+  await poll(async () => (await page.locator(`${DNA} .river g[data-word]`).count()) > 10);
   await swipe('the DNA page', DNA);
   const l = await lastSeen(page);
   ok('phone, the DNA page: at the end its last line is in the window, and nothing lies on it', l.bottom <= l.high && l.on, l);
@@ -246,8 +247,8 @@ async function bar() {
   const p = await person(context, { shots, name: 'bar-', shut: true, one: true });
   const { page } = p;
   await page.evaluate((t) => window.browser.world.hold('orchard', t), text);
-  await p.go('orchard|', 'orchard|/?');
-  await poll(async () => (await page.locator(`${DNA} .dna-card`).count()) > 10);
+  await p.go('orchard|', 'orchard|/?@own');
+  await poll(async () => (await page.locator(`${DNA} .river g[data-word]`).count()) > 10);
   const s = await scrolls(page, DNA);
   const r = await page.locator(DNA).boundingBox();
   await p.shot('dna');
@@ -258,7 +259,7 @@ async function bar() {
   await page.mouse.up();
   await page.waitForTimeout(300);
   const now = await scrolls(page, DNA);
-  ok('the DNA page has a bar, and pulled down it goes to the very end', s.bar >= 6 && now.top >= now.max - 1 && (await p.at()) === 'orchard|/?', [s, now, await p.at()]);
+  ok('the DNA page has a bar, and pulled down it goes to the very end', s.bar >= 6 && now.top >= now.max - 1 && (await p.at()) === 'orchard|/?@own', [s, now, await p.at()]);
   await own.close();
 }
 await Promise.all([big(1440, 900), big(1280, 720), settings(1440, 900), settings(1280, 720), hosting(1280, 720), phone(), bar()]);

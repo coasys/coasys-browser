@@ -43,16 +43,15 @@ const listen = (context) => context.addInitScript(() => {
   look();
 });
 const told = (p) => p.page.evaluate(() => window.told);
-const never = async (p) => !(await told(p)).some((t) => /Connect your host|Sign in at/.test(t));
+const never = async (p) => !(await told(p)).some((t) => /Continue with Coasys ID/.test(t));
 const windows = (p) => { const all = []; p.page.on('popup', (x) => all.push(x)); return all; };
 const reload = async (p) => { await p.page.reload(); await p.page.waitForFunction(() => window.browser, null, { timeout: 30_000 }); };
-const leave = (p) => p.page.evaluate(() => document.querySelector('.ad4m button[name=leave]').click());
+const leave = (p) => p.page.evaluate(() => { document.querySelector('.ad4m button[name=leave]').click(); document.querySelector('dialog.logout button[name=go]').click(); });
 const errors = [];
 const visit = async (context, name) => { const p = await person(context, { url: w.url, shots, name }); errors.push(p.errors); return p; };
 /** Signs in where nothing is known yet: in the window the host is named, or picked. */
 const first = async (p, named) => {
-  await home(p, 'Connect your host').click();
-  const [popup] = await Promise.all([p.page.waitForEvent('popup'), p.page.locator('.ad4m button[name=write]').click()]);
+  const [popup] = await Promise.all([p.page.waitForEvent('popup'), home(p, 'Continue with Coasys ID').click()]);
   if (named) {
     const [field, other] = [popup.getByLabel('Host address'), popup.getByRole('button', { name: 'Use another address' })];
     await field.or(other).first().waitFor();
@@ -80,7 +79,7 @@ try {
   await listen(computer);
   let p = await visit(computer, 'signin-');
   let opened = windows(p);
-  ok('on a computer that was linked: nothing is known of a node, so it says to connect one', /Connect your host/.test(await words(p)), await words(p));
+  ok('on a computer that was linked: nothing is known of a node, so it says that a Coasys ID is needed', /You need a Coasys ID/.test(await words(p)), await words(p));
 
   if (!part || part === '1') {
     await first(p);
@@ -99,9 +98,9 @@ try {
     await p.page.close();
     p = await visit(computer, 'again-');
     opened = windows(p);
-    ok('a tab of another day: it names the host one was at', (await home(p, `Sign in at ${at}`).count()) === 1 && (await home(p, 'Another host').count()) === 1, await words(p));
+    ok('a tab of another day: it names the host one was at', (await words(p)).includes(`You were at ${at} the last time`) && (await home(p, 'Use a certain host').count()) === 1, await words(p));
     await p.shot('1');
-    await home(p, `Sign in at ${at}`).click();
+    await home(p, 'Continue with Coasys ID').click();
     ok('one press and one is in: the window asks nothing', (await isIn(p)) && opened.length === 1 && opened[0].isClosed(), [await box(p), await opened[0]?.locator('main').innerText().catch(() => 'closed')]);
 
     // ---- the session ended at the node ----
@@ -114,23 +113,23 @@ try {
     // ---- its hour is over: the tab slept, or was left alone ----
     await p.page.evaluate(() => sessionStorage.setItem('ad4m-session', JSON.stringify({ ...JSON.parse(sessionStorage.getItem('ad4m-session')), expiresAt: Date.now() / 1000 - 1 })));
     await reload(p);
-    ok('an hour later: the same one button', await p.until((h) => document.querySelector('.land-words')?.innerText.includes(`Sign in at ${h}`), at), await words(p));
-    await home(p, `Sign in at ${at}`).click();
+    ok('an hour later: the same one button', await p.until((h) => document.querySelector('.land-words')?.innerText.includes(`You were at ${h} the last time`), at), await words(p));
+    await home(p, 'Continue with Coasys ID').click();
     ok('and one press', (await isIn(p)) && opened.length === 3, await box(p));
 
     // ---- log out, and another host ----
     await leave(p);
-    ok('who logs out is out, and the host stays as a suggestion', await p.until((h) => document.querySelector('.land-words').innerText.includes(`Sign in at ${h}`) && !window.node, at), await words(p));
-    await home(p, 'Another host').click();
+    ok('who logs out is out, and the host stays as a suggestion', await p.until((h) => document.querySelector('.land-words').innerText.includes(`You were at ${h} the last time`) && !window.node, at), await words(p));
+    await home(p, 'Use a certain host').click();
     const [popup] = await Promise.all([p.page.waitForEvent('popup'), p.page.locator('.ad4m button[name=write]').click()]);
-    ok('“Another host” lets one choose in the window', await popup.getByRole('button', { name: 'Use another address' }).waitFor({ timeout: 10_000 }).then(() => true, () => false));
+    ok('“Use a certain host” lets one choose in the window', await popup.getByRole('button', { name: 'Use another address' }).waitFor({ timeout: 10_000 }).then(() => true, () => false));
     await popup.close();
     ok('and a window that was shut changes nothing', await p.until(() => /closed before/.test(document.querySelector('.ad4m output').textContent)), await box(p));
     await p.page.locator('.ad4m button[name=shut]').click();
 
     // ---- no window may open ----
     await p.page.evaluate(() => { window.open = () => null; });
-    await home(p, `Sign in at ${at}`).click();
+    await home(p, 'Continue with Coasys ID').click();
     ok('without a window it goes there and comes back signed in, and is asked nothing', (await isIn(p, 20_000)) && !p.page.url().includes('coasys-connect'), [p.page.url().split('#')[0], await box(p).catch(() => '')]);
   }
 

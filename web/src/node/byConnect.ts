@@ -5,6 +5,6 @@ import { APP } from '../brand';
  * older sign-in page of one's own says `VITE_CONNECT_AI=no`: that page would refuse the whole request.
  */
 export const AI_BY_CONNECT = import.meta.env?.VITE_CONNECT_AI !== 'no';
-export const NO_AI = `This page was built without asking for the AI of your node. In the ${APP} program it can be used.`;
+export const NO_AI = `This page was built without asking for the AI of your host. In the ${APP} program it can be used.`;
 /** This sign-in has not got it: it is from before the page asked, or it is one to look only. */
-export const ASK_AI = 'This sign-in may not use the AI of the node. Connect again to allow it, and not “to look only”.';
+export const ASK_AI = 'This sign-in may not use the AI of the host. Connect again to allow it, and not “to look only”.';

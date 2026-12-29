@@ -1,6 +1,6 @@
 # Run, check, measure
 
-[README](../README.md) · [Bridge](bridge.md) · [Map](map.md) · [Calls](calls.md) · [Kinds and views](kinds-and-views.md) · [Node](node.md) · [Me](me.md) · **Checks**
+[README](../README.md) · [Bridge](bridge.md) · [Map](map.md) · [Calls](calls.md) · [Kinds and views](kinds-and-views.md) · [Node](node.md) · [Me](me.md) · [How it is shared](how-shared.md) · **Checks**
 
 Every script says in its head what it needs. The checks and `scripts/serve.sh` have no port of their own: `PORT` names it, so that no check looks at the page of somebody else.
 
@@ -36,6 +36,8 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     node scripts/check-open-view.mjs                              # a view at its place on the map: its box, what is typed in it, a phone, the keys
     node scripts/check-lay.mjs                                    # the tool bar stays at the left of the map beside a call and the side panel
     node scripts/check-ask-room.mjs                               # the line at the bottom: its three heights, in a call, on a phone, and nothing on anything
+    node scripts/check-begin.mjs                                 # signed out: one green way in with the Coasys ID, the same at home and in the examples
+    node scripts/check-home-wheel.mjs                             # at home the camera stays: the wheel only scrolls the land, and leads out of no place
     node scripts/check-wheel.mjs                                  # every page and panel goes with the wheel to its end, and is not left by it
     node scripts/measure.mjs --rounds=2 "--case=5 live=live=5&tick=250"
     node scripts/treecost.mjs
@@ -74,6 +76,8 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/check-newplace.mjs                  # the set of the Coasys app, read back with We's own code; two people at two nodes
     AD4M_WORLD=… node scripts/check-stays.mjs                     # what two people made stays on the map of both: after a call, a set, a kind, a flow, a broken line
     AD4M_WORLD=… LINK_BUNDLE=… node scripts/check-linklang.mjs     # over what a place is shared: the cards, a made-up language, the server's address, sealed links
+    AD4M_WORLD=… AD4M_LINKS=… node scripts/check-shared.mjs        # how a perspective is shared: the sign, its page, the log without secrets; the link server is stopped and comes back; the lights at home
+    AD4M_WORLD=… AD4M_TOOLS=… PDIFF=… AD4M_PORT=… node scripts/holo-world.mjs start    # two executors with Holochain and nothing outside this computer: a perspective over it, to look at
     AD4M_WORLD=… LINK_BUNDLE=… node scripts/check-placelook.mjs    # how a place looks, by two people at two nodes, read back with We's Space
     AD4M_WORLD=… node scripts/check-plan.mjs                      # an empty place, a set, a goal and what is below it, how it stands, a call: by two people at two nodes
     AD4M_WORLD=… node scripts/check-around.mjs                    # who is where, pointers, follow
@@ -108,6 +112,8 @@ Separate people, two executors and a link server that carries signals between th
 
 ## Kinds, views and the agent
 
+    node scripts/check-modules.mjs                                              # the DNA page: modules, rivers, models changed in the row, the diagram; with AD4M_WORLD also a real space
+    AD4M_WORLD=… node scripts/check-models.mjs                                  # two people at two nodes change one model; what AD4M does with what is there
     node scripts/check-dna.mjs; AD4M_WORLD=… node scripts/check-agent.mjs       # the second with a scripted model (`fake-model.mjs`)
     node scripts/check-flip.mjs                                                 # the space turns over to its DNA and back to the same spot; with AD4M_WORLD also in a call, and a link
     ONLY=time node scripts/check-flip.mjs                                       # the frames of a turn with 2,000 things: alone, on a quiet machine
@@ -120,7 +126,8 @@ Separate people, two executors and a link server that carries signals between th
 ## The node and the door
 
     AD4M_WORLD=… PORT=4179 node scripts/check-node.mjs      # two callers, create, rename, remove, lock, unlock
-    AD4M_WORLD=… PORT=4179 node scripts/check-sheet.mjs     # the page, with and without a node
+    AD4M_WORLD=… PORT=4179 [PART=1|2] node scripts/check-sheet.mjs     # the three places, with and without a node, and that nothing of the old settings is lost
+    AD4M_WORLD=… SINGLE=… node scripts/check-host.mjs        # My host for a guest, for one's own host over the web, and in the program: what is grey, and why
     AD4M_WORLD=… node scripts/check-can.mjs                 # the forecast of every guard against the executor
     node scripts/node-sort.mjs                              # every method, sorted by what it is to an interface
 
@@ -168,5 +175,5 @@ What [bridge.md](bridge.md) says is taken from these two. They need the world of
 With `?meter=1` the page shows the frame times of the last zoom at the bottom. Other address options: `live=N` (keep N frames live),
 `cap=N`, `copies=N`, `tick=ms` (data changes that often), `hold=0` (views change while the camera moves),
 `scene=hand` (frames mounted by hand, without the engine). `?why=1` says why there is a
-chat at a place, or why not. `?closed=1` and `?node=all` are about [the node](node.md#the-node-in-the-settings).
+chat at a place, or why not. `?closed=1` and `?node=all` are about [the node](node.md#my-host-and-the-other-two-places).
 `?me=page` opens [Me](me.md) at once, also where nothing is known.

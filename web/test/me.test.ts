@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { installDom } from '../../scripts/mini-dom.mjs';
 import { readMe } from '../src/node/meRead';
+import { mePage } from '../src/me/page';
 import { deviceLines, linesOf, PHONE, scidOf } from '../src/me/words';
 
 const SECRET = {
@@ -180,4 +182,142 @@ test('a host with no Coasys ID says so, and a refusal is not shown and is not th
   }));
   assert.deepEqual(refused, {});
   buried(refused);
+});
+
+test('a session id is used when the status does not answer, and the log is still read', async () => {
+  const calls: { type: string; params: Record<string, unknown> }[] = [];
+  const known = await readMe({
+    async call(type: string, params: Record<string, unknown> = {}) {
+      calls.push({ type, params });
+      if (type === 'identity.status') throw new Error(`no: ${SECRET.master}`);
+      if (type === 'user.currentSession') return { scid: 'did:scid:coasys:1:from-session', keyId: null, did: 'did:key:z6MkAgentSecret' };
+      if (type === 'identity.devices') return [];
+      if (type === 'identity.log') return { events: [{ op: 'incept', master: SECRET.master }] };
+      if (type === 'agent.get') return { did: 'did:key:z6MkAgentSecret', perspective: { links: [] } };
+      throw new Error(type);
+    },
+  });
+  assert.equal(known.id, 'did:scid:coasys:1:from-session');
+  assert.equal(known.noId, undefined);
+  assert.deepEqual(known.log, [{ title: 'You created your ID' }]);
+  assert.deepEqual(calls.map((one) => one.type).sort(), ['agent.get', 'identity.devices', 'identity.log', 'identity.status', 'user.currentSession']);
+  assert.deepEqual(calls.find((one) => one.type === 'identity.log')?.params, { did: 'did:scid:coasys:1:from-session' });
+  buried(known);
+});
+
+test('without a Coasys ID the log is not asked for, and nothing is published', async () => {
+  const calls: string[] = [];
+  const known = await readMe({
+    async call(type: string) {
+      calls.push(type);
+      if (type === 'identity.status') return { did: null, deviceKey: SECRET.sign };
+      if (type === 'user.currentSession') return { scid: null, keyId: null };
+      if (type === 'identity.devices') return [];
+      if (type === 'agent.get') return { did: 'did:key:zAgent', perspective: { links: [] } };
+      return { events: [{ op: 'incept', master: SECRET.master }] };
+    },
+  });
+  assert.equal(known.noId, true);
+  assert.equal(known.log, undefined);
+  assert.deepEqual(calls.sort(), ['agent.get', 'identity.devices', 'identity.status', 'user.currentSession']);
+  buried(known);
+});
+
+const paint = () => {
+  installDom();
+  const page = mePage();
+  document.body.append(page.el);
+  return page;
+};
+
+test('the layer opens on its close button, and Escape and the button give the focus back', () => {
+  const page = paint();
+  const before = document.createElement('button');
+  document.body.append(before);
+  before.focus();
+  assert.equal(page.opened, false);
+  page.open();
+  const close = page.el.querySelector('button');
+  assert.equal(page.opened, true);
+  assert.equal(page.el.getAttribute('open'), '');
+  assert.equal(page.el.getAttribute('role'), 'dialog');
+  assert.equal(page.el.getAttribute('aria-modal'), 'true');
+  assert.equal(page.el.getAttribute('aria-labelledby'), 'me-title');
+  assert.equal(close?.getAttribute('aria-label'), 'Close');
+  assert.equal(close?.textContent, 'Close');
+  assert.equal(document.activeElement, close);
+  page.el.dispatchEvent({ type: 'keydown', key: 'Tab' });
+  assert.equal(document.activeElement, close);
+  page.el.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.equal(page.opened, false);
+  assert.equal(page.el.getAttribute('open'), null);
+  assert.equal(document.activeElement, before);
+  page.open();
+  close?.dispatchEvent({ type: 'click' });
+  assert.equal(page.opened, false);
+  assert.equal(document.activeElement, before);
+  page.open();
+  page.close();
+  page.close();
+  assert.equal(page.opened, false);
+});
+
+test('Escape is also the dialog cancel, and it does not stay open', () => {
+  const page = paint();
+  page.open();
+  page.el.dispatchEvent({ type: 'cancel' });
+  assert.equal(page.opened, false);
+  assert.equal(page.el.getAttribute('open'), null);
+});
+
+test('what was given is drawn, and what was not is left out', () => {
+  const page = paint();
+  assert.equal(page.el.querySelector('h1')?.textContent, 'Me');
+  assert.match(page.el.textContent ?? '', /Nothing of you is known from this host/);
+  assert.equal((page.el.textContent ?? '').includes('on your phone'), false);
+  assert.equal(page.el.querySelector('img'), null);
+
+  page.show({
+    name: 'Ada',
+    about: 'Gardens',
+    picture: 'data:image/png;base64,AAAA',
+    id: 'did:scid:coasys:1:abc',
+    devices: [{ name: 'This host' }, { name: 'a device', detail: 'Signed this session in' }],
+    log: [{ title: 'You created your ID' }, { title: 'You replaced your master key', detail: 'with your recovery phrase' }],
+  });
+  const text = page.el.textContent ?? '';
+  assert.equal(page.el.querySelector('h1')?.textContent, 'Ada');
+  assert.equal(page.el.querySelector('h1')?.getAttribute('id'), 'me-title');
+  assert.match(text, /Gardens/);
+  assert.match(text, /Coasys ID/);
+  assert.match(text, /did:scid:coasys:1:abc/);
+  assert.match(text, /This host/);
+  assert.match(text, /Signed this session in/);
+  assert.match(text, /You created your ID/);
+  assert.match(text, /with your recovery phrase/);
+  assert.match(text, /Adding a device is on your phone/);
+  assert.match(text, /The recovery phrase is only on paper/);
+  const img = page.el.querySelector('img');
+  assert.equal(img?.getAttribute('src'), 'data:image/png;base64,AAAA');
+  assert.equal(img?.getAttribute('alt'), 'Ada');
+  assert.doesNotMatch(text, /\b(node|executor)\b/i);
+  buried(text);
+
+  page.show({ picture: 'https://tracker.example/me.png', name: 'Ada' });
+  assert.equal(page.el.querySelector('img'), null);
+  assert.equal((page.el.textContent ?? '').includes('tracker.example'), false);
+  assert.equal((page.el.textContent ?? '').includes('on your phone'), false);
+
+  page.show({ noId: true, devices: [], log: [] });
+  const none = page.el.textContent ?? '';
+  assert.match(none, /This host has no Coasys ID/);
+  assert.match(none, /No device is listed/);
+  assert.match(none, /The key log has no line/);
+  assert.equal(none.includes('on your phone'), false);
+  assert.equal(none.includes('Nothing of you is known'), false);
+
+  page.show({ id: 'did:scid:coasys:1:only' });
+  assert.match(page.el.textContent ?? '', /On your phone/);
+  assert.equal(page.el.querySelector('img'), null);
+  assert.equal(page.el.querySelector('h1')?.textContent, 'Me');
 });

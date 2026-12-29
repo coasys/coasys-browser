@@ -42,8 +42,9 @@ import { KEY_WAIT, POLL_MS, QUIET_MS, stopAsking, waitingForKey, type KeyWaitSta
 
 /** The most records one question is answered with. */
 export const WHOLE = 1000;
-/** Changes of this long are looked at together. */
+/** Changes of this long are looked at together. After a quiet time the first ones are looked at sooner: one write comes within a few milliseconds. */
 const TOGETHER = 200;
+const FIRST = 60;
 /**
  * What nobody looked at for so long is let go. A space nobody is in stays as it is, and its news are heard: they only say what has to be
  * read again when somebody comes back. It rests, and is not watched any more, when all spaces together hold more than `most` records:
@@ -2140,11 +2141,13 @@ export class Ad4mSpace implements PageSource {
   private link = (link: LinkSeen): void => {
     this.heard(link);
     this.seen.links.push(link);
-    this.seen.timer ||= setTimeout(this.lookAgain, TOGETHER);
+    this.seen.timer ||= setTimeout(this.lookAgain, this.pace());
   };
+  private lookedAgain = 0;
+  private pace = (): number => (Date.now() - this.lookedAgain > 5 * TOGETHER ? FIRST : TOGETHER);
   private missed(): void {
     this.seen.all = true;
-    this.seen.timer ||= setTimeout(this.lookAgain, TOGETHER);
+    this.seen.timer ||= setTimeout(this.lookAgain, this.pace());
   }
 
   /**
@@ -2154,6 +2157,7 @@ export class Ad4mSpace implements PageSource {
   private lookAgain = (): void => {
     const { links, all } = this.seen;
     this.seen = { links: [], all: false, timer: 0 };
+    this.lookedAgain = Date.now();
     const failed = all && this.problems.size > 0;
     // Otherwise each problem has its own time: a busy space would ask for it again with every change.
     if (all) this.relieve();

@@ -6,7 +6,7 @@
  *   PORT=… node scripts/check-home.mjs [folder for pictures]
  */
 import { put } from './home-places.mjs';
-import { counter, launch, person } from './lib.mjs';
+import { counter, launch, person, toMe } from './lib.mjs';
 import { written } from './written.mjs';
 const { ok, end } = counter();
 const shots = process.argv[2];
@@ -47,7 +47,8 @@ const drag = async (page, id, to, steps = 12, hold) => {
 
 // ---- the first look: 3, 12 and 40 places, three windows, both looks ----
 let texts = 0;
-for (const [size, view] of Object.entries(SIZES)) for (const scheme of ['dark', 'light']) for (const n of [0, 3, 12, 40]) {
+// The six windows beside each other: nothing here counts time.
+await Promise.all(Object.entries(SIZES).flatMap(([size, view]) => ['dark', 'light'].map(async (scheme) => { for (const n of [0, 3, 12, 40]) {
   const p = await open(view, scheme, `home-${size}-${n}-${scheme}-`);
   if (n) await put(p.page, n);
   await p.settle(700);
@@ -63,10 +64,10 @@ for (const [size, view] of Object.entries(SIZES)) for (const scheme of ['dark', 
   const pale = w.filter((t) => !t.off && t.contrast < (t.size >= 24 ? 3 : 4.5));
   ok(`${size}, ${scheme}, ${n} places: each on its side, none over another or over a button, all to be read`, all.length === n + 1 && !hits.length && !wrong.length && !covered.length && !small.length && !pale.length, { hits, wrong, covered, small: small.slice(0, 3), pale: pale.slice(0, 3) });
   await p.shot('0');
-  if (!n) ok(`${size}, ${scheme}: with nothing here it says what each side is for`, /Begin here\./.test(await p.page.locator('.land-words').innerText()) && (await p.page.locator('.land-words .fill').innerText()) === 'Connect your node');
+  if (!n) ok(`${size}, ${scheme}: with nothing here it says what each side is for`, /Begin here\./.test(await p.page.locator('.land-words').innerText()) && (await p.page.locator('.land-words .fill').innerText()) === 'Connect your host');
   ok(`${size}, ${scheme}, ${n}: no errors`, !p.errors.length, p.errors);
   await p.page.context().close();
-}
+} })));
 console.log(`     ${texts} texts measured`);
 
 const p = await open(SIZES.d, 'dark', 'home-use-');
@@ -117,13 +118,13 @@ await page.waitForTimeout(700);
 ok('"No" puts it back exactly where it was', (await spots(page, '')) === others && (await dialog.count()) === 0, [others.slice(0, 200), (await spots(page, '')).slice(0, 200)]);
 const coasys = await id('Coasys');
 others = await spots(page, '');
-await drag(page, coasys, [700, line + 180]);
-ok('a shared place can not become only mine, and it says why', /can not become only yours/.test(await dialog.innerText()) && /people have it on their nodes/.test(await dialog.innerText()), await dialog.innerText());
+await drag(page, coasys, [1180, line + 180]);
+ok('a shared place can not become only mine, and it says why', /can not become only yours/.test(await dialog.innerText()) && /people have it on their hosts/.test(await dialog.innerText()), await dialog.innerText());
 await p.shot('back');
 await page.locator('[data-back]').click();
 await page.waitForTimeout(700);
 ok('put back, exactly', (await spots(page, '')) === others);
-await drag(page, coasys, [700, line + 180]);
+await drag(page, coasys, [1180, line + 180]);
 await page.locator('dialog.land-question .fill').click();
 await page.waitForTimeout(700);
 ok('or kept close: in front of the line', await (async () => { const c = (await seen(page)).find((x) => x.id === coasys); return c.bottom < (await lineOf(page, c.x)) && c.bottom > (await lineOf(page, c.x)) - 60; })(), (await seen(page)).find((x) => x.id === coasys));
@@ -183,12 +184,12 @@ await page.keyboard.press('Escape');
 await p.settle(500);
 ok('and is there again outside, with all where they were', (await p.at()) === 'home' && (await page.evaluate(() => { const l = document.querySelector('.landed'); return getComputedStyle(l).opacity === '1' && getComputedStyle(l).visibility === 'visible' && new DOMMatrix(l.style.transform).a === 1; })) && Math.hypot((await seen(page)).find((x) => x.id === elm.id).x - elm.x, 0) < 1);
 
-await page.locator('.bar [data-me]').click();
+await toMe(page);
 ok('what is in the bar is for the bar', await page.locator('dialog.mine').isVisible());
 await page.locator('.mine .shut').click();
 
 // ---- the node, and what it offers ----
-ok('a new place is what the node offers, on its side of the line', (await page.locator('.land-words [data-make]').allInnerTexts()).join() === 'New place' && (await page.locator('.land-words .chip').innerText()) === 'Your node · this computer', await page.locator('.land-words').innerText());
+ok('a new place is what the node offers, on its side of the line', (await page.locator('.land-words [data-make]').allInnerTexts()).join() === 'New place' && (await page.locator('.my-dev').innerText()) === 'This computer\nConnected', await page.locator('.land-words').innerText());
 await page.locator('.land-words [data-make]').click();
 await page.locator('.land-ask textarea').fill('Made here');
 await p.shot('making');
@@ -200,7 +201,7 @@ const host = await open(SIZES.d, 'light', 'home-host-');
 await put(host.page, 12, 'https://host.example');
 await host.settle(600);
 await host.page.evaluate(() => window.browser.home.light(window.browser.world.land.stays.find((s) => s.side === 'mine').id));
-ok('a node at a host: the chip, the line and the card say where it is kept', /kept at host\.example/.test(await host.page.locator('.chip').innerText()) && (await host.page.locator('.landed .host').count()) >= 1 && /On your node, which is kept at host\.example\. Not shared with anybody\./.test(await host.page.locator('.land-card').innerText()), await host.page.locator('.land-card').innerText());
+ok('a node at a host: the device beside me and the card say where it is kept', /^host\.example/.test(await host.page.locator('.my-dev').innerText()) && /On your host, which is kept at host\.example\. Not shared with anybody\./.test(await host.page.locator('.land-card').innerText()), await host.page.locator('.land-card').innerText());
 await host.shot('lit');
 
 // ---- how smooth ----

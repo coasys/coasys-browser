@@ -127,6 +127,13 @@ export class Tiles {
       s.stand = undefined;
     }
   }
+  /** Somebody looks at the other side of the space: said at the picture, wherever it stands. */
+  behind(id: string, on: boolean): void {
+    const s = this.shown.get(id);
+    if (!s || s.el.hasAttribute('data-back') === on) return;
+    s.el.toggleAttribute('data-back', on);
+    s.stand?.toggleAttribute('data-back', on);
+  }
   /** A stand-in looks like the face, and says what the picture says. */
   private like({ stand: b, el: e, face, name, own }: Shown): void {
     if (!b) return;
@@ -134,7 +141,7 @@ export class Tiles {
     b.style.backgroundImage = face.style.backgroundImage;
     b.style.setProperty('--who', e.style.getPropertyValue('--who'));
     b.dataset.who = e.dataset.did;
-    for (const what of ['data-own', 'data-muted', 'data-speaks']) b.toggleAttribute(what, e.hasAttribute(what));
+    for (const what of ['data-own', 'data-muted', 'data-speaks', 'data-back']) b.toggleAttribute(what, e.hasAttribute(what));
     b.title = own ? 'You' : `Go to ${name.textContent}`;
     b.setAttribute('aria-label', b.title);
   }

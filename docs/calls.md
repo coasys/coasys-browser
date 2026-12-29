@@ -15,7 +15,8 @@ Who is there, what they write, and what they say. File names without a folder ar
 
 ## Chat
 
-Every shared place has a chat (`side.ts`, `talk.ts`, `trees/chat.tree`), with what the space already has for messages:
+Every shared place has a chat (`side.ts`, `talk.ts`, `trees/chat.tree`), with what the space already has for messages. One writes in the line at the bottom of the place (`ask.ts`,
+[map.md](map.md#what-stands-around-the-map)); what was said is read over it, or at the side:
 
 - **At the space:** what its shapes offer as one text tied to it. When a shape says it is one of the interfaces `chat.tree` is
   `FOR`, only those count. In a space of We it is We's own talk (`ad4m/we.ts`): typed texts in the collection its record names as `root`.
@@ -24,20 +25,20 @@ Every shared place has a chat (`side.ts`, `talk.ts`, `trees/chat.tree`), with wh
   `we://response`, and `we://thread`. A kind of We has a list for that; for any other kind it is the same two statements, which are
   no field of the kind and change no shape. We reads a comment on whatever it is from. A line written at a thing never stands in the
   chat of the place. Not at a message, a call or a connection.
-- **A chosen thing** (on the map, in the tree or in the list) has its chat shown at once, and the field says "Write at …". One press
-  leads to the chat of the place, and back.
+- **A chosen thing** (on the map, in the tree or in the list) has its chat shown at once, and the line at the bottom says "Write at …". Over it stand the thing and the
+  place around it, the one the line goes to filled (`where` in `side.ts`): one press leads to the other. What was typed for one stays with it.
 - **Where nothing can be a line,** the first message puts We's two kinds in (`begin-talk`, of the kind `rules`: the browser's own panel asks
   for it, and the engine refuses it to every view). Not before all of the space is here. Its collection has the same address at everybody.
   In a space with talk and calls of its own, these two come for what is said at things and take nothing over (`talkForm`).
-- **Who may only read** gets what others wrote (`SHOWS` in the tree, beside `CAN`) and no field.
+- **Who may only read** gets what others wrote (`SHOWS` in the tree, beside `CAN`) and no field, only that they can read here.
 
 `?why=1` says why there is a chat here, or why not.
 
 A thing that is deleted takes its chat from sight: the comments stay in the space and are not shown, and are there again when
 the delete is taken back. Somebody who may only read sees no chat at a thing before the first message of the space brought its kinds.
 
-Something new that somebody else said while one was elsewhere is a small lilac sign at its thing on the map, at the space at home, and at the
-Talk button for the place one is in (`unread.ts`). The space says who said something last and where (`NEWS`, from the last 60 lines of each
+Something new that somebody else said while one was elsewhere is a small lilac sign at its thing on the map, at the space at home, at the
+Talk button and at the switch of the line for the place one is in (`unread.ts`). The chat of the place names these things, "2 new at …", and a press leads there. The space says who said something last and where (`NEWS`, from the last 60 lines of each
 kind); how far one has read is kept on this device alone. At home that is asked of spaces with We's kinds; of others it is known once one was in.
 
 ## Calls
@@ -79,7 +80,7 @@ A relay is set up on the page of the node (`web/src/node/relay.ts`): an address,
 node makes a name for each person. The password goes from the field into the setting and is in no tree one can read, no answer and no log. "Try the relay" lets
 two ends in the page meet over it. One relay is enough when either side has it. It counts when the node starts again.
 
-![What was said in a call, beside the map](img/talk.jpg)
+![What was said in a call, over the line at the bottom](img/talk.jpg)
 
 ## What is said
 

@@ -121,6 +121,7 @@ await line.locator('input[name=TIDE_TABLE]').fill('neap');
 await page.setViewportSize({ width: 390, height: 844 });
 await maker.settle(800);
 ok('on a phone it is whole on the screen too', await poll(inside, 3000), await box.evaluate((e) => e.getBoundingClientRect().toJSON()));
+ok('and its button is in sight without scrolling', await box.evaluate((e) => { const [b, r] = [e.getBoundingClientRect(), e.querySelector(':scope > .go').getBoundingClientRect()]; return r.top >= b.top && r.bottom <= b.bottom; }));
 await maker.shot('5-phone');
 await page.setViewportSize({ width: 1440, height: 900 });
 await maker.settle(500);

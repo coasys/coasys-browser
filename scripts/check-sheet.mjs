@@ -1,5 +1,5 @@
 /**
- * The page behind the gear, the way WE's Settings has it: WE's areas in WE's order (those that hold
+ * The settings, the way WE's Settings has it: WE's areas in WE's order (those that hold
  * something to use), and every noun
  * the description gives a home in one. Without a node: the example, which is only a tree, and a
  * machine that is not real. With one (AD4M_WORLD): the executor itself, for its operator and for
@@ -8,7 +8,7 @@
  *   PORT=… [AD4M_WORLD=…] node scripts/check-sheet.mjs [folder for pictures]
  */
 import { readFileSync } from 'node:fs';
-import { choose, counter, launch, person, poll } from './lib.mjs';
+import { choose, counter, launch, person, poll, toMe, toSettings } from './lib.mjs';
 const { ok, end } = counter();
 const shots = process.argv[2];
 const browser = await launch();
@@ -39,10 +39,10 @@ const nothingPromised = async (who, t) => {
 
 // ---- no node: the example ----
 const p = await person(await fresh(), { query: 'machine=1', shots });
-await p.page.locator('.bar [data-node]').click();
+await toSettings(p.page);
 await p.settle(500);
 const t = tools(p);
-ok('the gear opens a page over the example and its machine: WE’s areas, and what no area holds as rows of its own', (await t.nav()).join() === `${AREAS},Settings,Log,Languages,This machine`, await t.nav());
+ok('the settings open over the example and its machine: WE’s areas, and what no area holds as rows of its own', (await t.nav()).join() === `${AREAS},Settings,Log,Languages,This machine`, await t.nav());
 await p.shot('01-example');
 await nothingPromised('the example', t);
 await t.go('appearance');
@@ -132,7 +132,7 @@ await p.go();
 await p.settle(300);
 ok('and leaving the space leaves the window clean again', (await appAccent()) === own, await appAccent());
 await p.page.evaluate(() => localStorage.removeItem('theme-scope'));
-await p.page.locator('.bar [data-node]').click();
+await toSettings(p.page);
 await p.settle(500);
 await t.go('Setup');
 
@@ -178,7 +178,7 @@ await u.page.evaluate(() => {
 });
 const say = (fields, fixed) => u.page.evaluate((s) => window.browser.world.hold('node', s), who(fields, fixed));
 await say('');
-await u.page.locator('.bar [data-node]').click();
+await toSettings(u.page);
 await u.settle(500);
 const yname = () => y.main.locator('.youcard .yname').innerText();
 ok('before the node said who one is, the overview does not know it', (await yname()) === 'You', await yname());
@@ -272,14 +272,16 @@ await y.row('open').locator('we-switch').click();
 await u.page.waitForTimeout(200);
 ok('and go when it is taken', (await refusal('level')) === '' && (await refusal('open')) === '' && (await y.row('open').locator('we-switch').evaluate((e) => e.checked)) === true, [await refusal('level'), await refusal('open')]);
 const q = await person(await fresh(), { shots, name: 'web-' });
-await q.page.locator('.bar [data-me]').click();
-await q.page.locator('.mine button', { hasText: 'Your profile' }).click();
+await toSettings(q.page, 'your profile');
 await q.settle(500);
 const w = tools(q);
 const current = () => q.page.locator('.frame.current .sheet nav [aria-current=true] .blabel').innerText();
 ok('without a node “Your profile” opens Account, which says what it needs', (await current()) === 'Account' && /Connect to your node/.test(await w.text()) && (await w.main.locator('we-button', { hasText: 'Connect' }).count()) === 1, await w.text());
 ok('nothing of the example stands there as one’s own', (await w.nav()).join() === AREAS && !/Example|example/.test(await q.page.locator('.frame.current .sheet').innerText()) && !/Example/.test(await q.page.locator('.bar').innerText()), await w.nav());
-ok('the round sign says who one is', (await q.page.locator('.bar [data-me]').getAttribute('aria-label')) === 'You: not connected', await q.page.locator('.bar [data-me]').getAttribute('aria-label'));
+await q.go();
+ok('the empty ring says that nobody is signed in', /^Nobody is signed in/.test(await q.page.locator('[data-my=me]').getAttribute('aria-label')), await q.page.locator('[data-my=me]').getAttribute('aria-label'));
+await toSettings(q.page, 'all settings');
+await q.settle(500);
 await q.shot('05-no-node');
 await nothingPromised('a web page without a node', w);
 await w.go('appearance');
@@ -296,7 +298,7 @@ if (process.env.AD4M_WORLD) {
   const config = () => JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/config.json`, 'utf8'));
   const o = await person(await fresh(), { ...world, token: world.admin, shots, name: 'node-' });
   const n = tools(o);
-  await o.page.locator('.bar [data-node]').click();
+  await toSettings(o.page);
   await o.settle(900);
   ok('the operator sees WE’s areas, the nouns no area holds, and its host’s page', (await n.nav()).join() === `${AREAS},Apps that ask,Models your servers have,Servers found here,Prompts of apps,Your host ›,This machine`, await n.nav());
   await n.go('Host');
@@ -414,12 +416,13 @@ if (process.env.AD4M_WORLD) {
   ok('and a new picture alone, by “Change picture”, leaves the name', await poll(async () => (await faceImage()) !== before8 && (await faceName()) === 'Mira', 30000), [await faceName(), await n.text()]);
   await o.shot('11-account');
   await nav('', 'Light or dark');
-  await o.page.locator('.bar [data-me]').click();
-  ok('the menu of the round sign has the profile and the picture', (await o.page.locator('.mine button', { hasText: 'Your profile' }).count()) === 1 && (await o.page.locator('.mine button', { hasText: 'Change picture' }).count()) === 1, await o.page.locator('.mine').innerText());
+  await o.go();
+  await toMe(o.page);
+  ok('what my face opens has the profile and the picture', (await o.page.locator('.mine button', { hasText: 'Your profile' }).count()) === 1 && (await o.page.locator('.mine button', { hasText: 'Change picture' }).count()) === 1, await o.page.locator('.mine').innerText());
   await o.shot('11-menu');
   await o.page.locator('.mine button', { hasText: 'Change picture' }).click();
   ok('“Change picture” there leads to the choice of one', await o.until(() => Boolean(document.querySelector('.frame.current .sheet main .edit input[type=file]')), null, 9000), await n.text());
-  ok('and the round sign says who one is', (await o.page.locator('.bar [data-me]').getAttribute('aria-label')) === 'Mira · your profile', await o.page.locator('.bar [data-me]').getAttribute('aria-label'));
+  ok('and my face says who one is', /^Mira: /.test(await o.page.locator('[data-my=me]').getAttribute('aria-label')), await o.page.locator('[data-my=me]').getAttribute('aria-label'));
   await o.page.keyboard.press('Escape');
   await nav('account', 'Sign-in and recovery');
   ok('a web session offers to change the host and to log out', (await n.row('Change host').locator('.send we-button').count()) === 1 && (await n.row('Log out').locator('.send we-button').count()) === 1, await n.text());
@@ -435,7 +438,7 @@ if (process.env.AD4M_WORLD) {
   ok('and the host stays as a suggestion', await poll(async () => (await o.page.locator('.ad4m button[name=again] b').textContent()) === `Sign in at ${new URL(world.url).host}`), await o.page.locator('.ad4m dialog').textContent());
   const other = await person(await fresh(), { ...world, token: world.token, shots, name: 'other-' });
   await other.page.evaluate((url) => localStorage.setItem('ad4m-host', JSON.stringify({ url, kind: 'write' })), world.url);
-  await other.page.locator('.bar [data-node]').click();
+  await toSettings(other.page);
   await other.settle(900);
   await tools(other).go('account');
   const change = tools(other).row('Change host').locator('.send we-button');
@@ -445,7 +448,7 @@ if (process.env.AD4M_WORLD) {
   await other.page.context().close();
 
   const few = await person(await fresh(), { ...world, token: world.token, shots, name: 'few-' });
-  await few.page.locator('.bar [data-node]').click();
+  await toSettings(few.page);
   await few.settle(900);
   // With only a few rights the front of the host's page is not said, so what may be read of it stands among the others.
   ok('somebody with a few rights sees what those are for', (await tools(few).nav()).join() === `${AREAS},Apps that ask,What was used,This machine`, await tools(few).nav());

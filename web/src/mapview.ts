@@ -48,7 +48,7 @@ const ROUND = [DONE, WAY, YES, HELD, NOT, NONE];
 const round = (m: Drawing): number[] => [...ROUND, ...m.marks.keys()].filter((b, k) => k < ROUND.length || b >= ROUND.length);
 /** The bar, and what may lie under it at the upper edge. */
 const TOP = 64;
-const HEAD = '.sift, .whohere, .map-legend, .hello, .saybar, .since';
+const HEAD = '.sift, .whohere, .map-legend, .hello, .saybar, .since, .horizon b, .call[data-size=small]';
 /** So many ways out are named at the edge. */
 const DOORS = 6;
 /** Where no more than so many are in the window each has its name, as far as there is room. */
@@ -103,6 +103,8 @@ export class MapView {
   private lit?: (i: number, m: Drawing) => boolean;
   /** What lies over the canvas, and hides what is under it. */
   private covers: DOMRect[] = [];
+  /** What stands at the sides of the map and at its lower edge. */
+  private free = { left: 0, right: 0, low: 0 };
   private legendOf = '';
   private doorsOf = '';
   /** How long the last pictures took to draw, for who measures it. */
@@ -201,6 +203,14 @@ export class MapView {
     if (this.opened === this.had) return;
     this.had = this.opened;
     this.onOpen?.();
+  }
+  /** The ground turns, or its back is up: what is drawn stays, and nothing is drawn meanwhile. */
+  private stands = false;
+  /** Something was to be drawn meanwhile. */
+  private missed = false;
+  still(on: boolean): void {
+    this.stands = on;
+    if (!on && this.missed) this.draw();
   }
   /** Something else is chosen, or filtered: once, with the next picture. */
   soon(): void {
@@ -399,7 +409,7 @@ export class MapView {
         const m = self.level?.map;
         const box = (q: DOMRect, heavy: number): Solid => ({ box: [q.x, q.y, q.right, q.bottom], heavy });
         const host = self.host.getBoundingClientRect();
-        const over = [...self.covers, ...[...document.querySelectorAll('.map-strip, .call[data-size=small], .whohere, .map-steps button, .rim, .horizon b, .hints, .saying, .zoomer, .since, .maybe-ghost, .maybe-card, .maybe-round, .maybe-more:not([hidden]), .map-takes > .taker')].filter((e) => !but || !e.matches(but)).map((e) => e.getBoundingClientRect()).filter((q) => q.width)];
+        const over = [...self.covers, ...[...document.querySelectorAll('.map-strip, .call[data-size=small], .whohere, .map-steps button, .rim, .horizon b, .hints, .saying, .zoomer, .my-corner, .since, .maybe-ghost, .maybe-card, .maybe-round, .maybe-more:not([hidden]), .map-takes > .taker')].filter((e) => !but || !e.matches(but)).map((e) => e.getBoundingClientRect()).filter((q) => q.width)];
         return [
           ...over.map((q) => box(q, 8)),
           ...(self.doors.hidden ? [] : self.boxes).map((q) => box(q, 4)),
@@ -479,6 +489,8 @@ export class MapView {
     return this.summed!.sums;
   }
   private draw(): void {
+    this.missed = this.stands;
+    if (this.stands) return;
     const t0 = performance.now();
     const { ctx } = this;
     const it = this.find();
@@ -503,8 +515,12 @@ export class MapView {
     const fade = this.world.lineFade(it.path.at(-1)!);
     // Before anything is written: what is asked for after that makes the page work out all of it again.
     if (!this.plane.moving && !this.helds.length) {
-      this.covers = [...document.querySelectorAll('.rail, .map-legend, .map-tilt, .dock, .west, .tools, .writer, .sift, .since, .map-place .switch')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0); // SEAM(map-m1)
-      const over = [...document.querySelectorAll(HEAD)].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0 && q.y < 160 && q.x < this.w / 2 + 110 && q.right > this.w / 2 - 110);
+      this.covers = [...document.querySelectorAll('.rail, .map-legend, .map-tilt, .dock, .west, .tools, .askline, .writer, .sift, .since, .map-place .switch')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0); // SEAM(map-m1)
+      const css = getComputedStyle(document.documentElement);
+      const [west, call, right, low] = ['--west', '--beside-call', '--east', '--line-room'].map((n) => parseFloat(css.getPropertyValue(n)) || 0) as [number, number, number, number];
+      this.free = { left: west + call, right, low };
+      const mid = (this.w + west + call - right) / 2;
+      const over = [...document.querySelectorAll(HEAD)].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0 && q.y < 160 && q.x < mid + 110 && q.right > mid - 110);
       this.head = Math.max(TOP, ...over.map((q) => q.bottom));
     }
     const n = m.things.length;
@@ -621,7 +637,7 @@ export class MapView {
     this.edges = undefined;
     this.drawn?.(); // SEAM(call)
     // SEAM(map-m3)
-    this.places.look({ key: m, n, moving: this.plane.moving, held: this.plane.current, frame: { w: this.w, h: this.h, top: this.head }, read: (i, s) => { const t = m.things[i]!; s.id = t.id; s.x = sx[i]!; s.y = sy[i]!; s.r = this.isBox(m, i) ? 0 : sr[i]!; s.cx = ex[i]!; s.cy = ey[i]!; s.reach = er[i]!; s.seen = al[i]!; }, words: () => this.words_on(m, n) });
+    this.places.look({ key: m, n, moving: this.plane.moving, held: this.plane.current, frame: { w: this.w, h: this.h, top: this.head, ...this.free }, read: (i, s) => { const t = m.things[i]!; s.id = t.id; s.x = sx[i]!; s.y = sy[i]!; s.r = this.isBox(m, i) ? 0 : sr[i]!; s.cx = ex[i]!; s.cy = ey[i]!; s.reach = er[i]!; s.seen = al[i]!; }, words: () => this.words_on(m, n) });
     this.heed();
     this.took.push(performance.now() - t0);
     if (this.took.length > 600) this.took.shift();

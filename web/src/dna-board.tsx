@@ -7,7 +7,7 @@
  */
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 
-import { bringIn, deedOf, drafted, helper, mayKinds, sets, toldOf } from './dna-page';
+import { aim, bringIn, deedOf, drafted, helper, mayKinds, sets, toldOf } from './dna-page';
 import { mayLook } from './dressing';
 import { bareOf, boardOf, factsOf, groupsOf, type KindSet, offerOf, type DnaCard, type DnaFacts, type DnaGroup, type DnaHow, type DnaKind } from './dna-map';
 import { open, watch } from './engine';
@@ -82,17 +82,24 @@ function Offer(p: { set: KindSet; facts: DnaFacts; source: string; came: (set: K
   );
 }
 
-const curve = (a: DOMRect, b: DOMRect, box: DOMRect): string => {
-  const x1 = a.right - box.left;
-  const y1 = a.top - box.top + a.height / 2;
-  const y2 = b.top - box.top + b.height / 2;
+/** Where a card stands on the board, as it is laid out: the page may be on its way round, and on the screen it is slanted then. */
+interface At { left: number; right: number; top: number; height: number }
+const placeIn = (e: HTMLElement, board: HTMLElement): At => {
+  let [left, top] = [0, 0];
+  for (let n: Element | null = e; n instanceof HTMLElement && n !== board; n = n.offsetParent) (left += n.offsetLeft), (top += n.offsetTop);
+  return { left, right: left + e.offsetWidth, top, height: e.offsetHeight };
+};
+const curve = (a: At, b: At): string => {
+  const x1 = a.right;
+  const y1 = a.top + a.height / 2;
+  const y2 = b.top + b.height / 2;
   if (b.left > a.right + 8) {
-    const x2 = b.left - box.left;
+    const x2 = b.left;
     const c = Math.max(24, (x2 - x1) / 2);
     return `M ${x1} ${y1} C ${x1 + c} ${y1}, ${x2 - c} ${y2}, ${x2} ${y2}`;
   }
-  const x = Math.max(a.right, b.right) - box.left + 28;
-  const x2 = b.right - box.left;
+  const x = Math.max(a.right, b.right) + 28;
+  const x2 = b.right;
   return `M ${x1} ${y1} C ${x} ${y1}, ${x} ${y2}, ${x2} ${y2}`;
 };
 
@@ -129,6 +136,9 @@ function Sentence(p: { source: string }) {
   );
 }
 
+/** Of which kind a thing is. */
+const kindOf = (source: string, address: string): string => { const t = open(source, address); return (t && textOf(t, 'OF')) ?? ''; };
+
 /** One column of the map, and the closed pile of kinds that come with the browser. */
 export function DnaMap() {
   const source = useSource();
@@ -137,7 +147,16 @@ export function DnaMap() {
   const [tick, setTick] = createSignal(0);
   const facts = (): DnaFacts | undefined => (tick(), had);
   const [opened, setOpened] = createSignal(false);
-  const [word, setWord] = createSignal('');
+  // Which word is shown is kept outside: back and forward lead through them, and a link to one of them.
+  const [where, setWhere] = createSignal(aim.now);
+  const heard = (): void => void setWhere(aim.now);
+  aim.heard.add(heard);
+  onCleanup(() => aim.heard.delete(heard));
+  const word = (): string => where().word;
+  const whole = (): boolean => !word() && !where().of;
+  const setWord = (to: string): void => aim.go(to);
+  /** The kind that is lit on the map: the one that is read about, also of the thing one came from. */
+  const lit = (): string => word() || (where().of && page() ? kindOf(source, where().of!) : '');
   const [compact, setCompact] = createSignal(false);
   const [ink, setInk] = createSignal<{ d: string; how: DnaHow }[]>([]);
   let root: HTMLDivElement | undefined;
@@ -148,11 +167,10 @@ export function DnaMap() {
     const el = boardEl;
     const now = board();
     if (!el || !now) return;
-    const box = el.getBoundingClientRect();
-    const at = (id: string) => el.querySelector<HTMLElement>(`[data-card="${CSS.escape(id)}"]`)?.getBoundingClientRect();
+    const at = (id: string): At | undefined => { const card = el.querySelector<HTMLElement>(`[data-card="${CSS.escape(id)}"]`); return card ? placeIn(card, el) : undefined; };
     setInk(now.joins.flatMap((j) => {
       const [a, b] = [at(j.from), at(j.to)];
-      return a && b ? [{ d: curve(a, b, box), how: j.how }] : [];
+      return a && b ? [{ d: curve(a, b), how: j.how }] : [];
     }));
   };
   let watchSize: ResizeObserver | undefined;
@@ -181,13 +199,15 @@ export function DnaMap() {
   const offers = createMemo(() => { const f = facts(); return f && may() ? sets.filter((s) => s.bundle && offerOf(f, s.bundle).tree) : []; });
   const groups = () => { const f = facts(); return f ? groupsOf(f, sets) : []; };
   const first = () => came()?.bundle?.[3].filter((c) => c[0] === 'SHAPE').filter((k) => facts()?.kinds.some((x) => x.name === textOf(k, 'NAME') && x.count !== undefined)) ?? [];
-  const sentences = () => (bare() && word() === '' ? [] : (page()?.sentences ?? []));
+  const sentences = () => (bare() && whole() ? [] : (page()?.sentences ?? []));
+  // Below the map, where there is no room beside it, one is led to what was asked for.
+  createEffect(() => { if (where() && !whole()) requestAnimationFrame(() => compact() && root?.querySelector('.dna-side')?.scrollIntoView({ block: 'start' })); });
   const press = (card: DnaCard): void => {
     if (card.pile) { setOpened((on) => !on); return; }
     setWord(card.word);
   };
   // As new as the map beside it. Written again only when it says something else: a button there may have the keys.
-  const page = createMemo(() => (tick(), toldOf(source, word())), undefined, { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
+  const page = createMemo(() => (tick(), toldOf(source, word(), where().of)), undefined, { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
   const columns = () => {
     const b = board();
     return b ? [{ name: 'Flows', cards: b.flows, add: false }, { name: 'Kinds', cards: b.kinds, add: b.addKind }, { name: 'Views', cards: b.views, add: false }] : [];
@@ -229,7 +249,7 @@ export function DnaMap() {
                   <h2>{col.name}</h2>
                   <Show when={col.add}><button type="button" class="dna-pill" data-word="!kind" onClick={() => deedOf(source, 'kind')}>New kind</button></Show>
                   <For each={col.cards}>{(card) => (
-                    <button type="button" class="dna-card" data-card={card.id} data-faint={card.faint ? '' : undefined} data-builtin={card.pile ? (opened() ? 'open' : 'closed') : undefined} aria-pressed={!card.pile && word() === card.word} aria-expanded={card.pile ? opened() : undefined} onClick={() => press(card)}>
+                    <button type="button" class="dna-card" data-card={card.id} data-faint={card.faint ? '' : undefined} data-builtin={card.pile ? (opened() ? 'open' : 'closed') : undefined} aria-pressed={!card.pile && lit() === card.word} aria-expanded={card.pile ? opened() : undefined} onClick={() => press(card)}>
                       <span class="dna-glyph"><we-icon name={card.icon || 'cube'} size="sm" /></span>
                       <b>{card.label}</b>
                     </button>
@@ -245,8 +265,8 @@ export function DnaMap() {
           </div>
           </Show>
           <aside class="dna-side">
-            <Show when={word()}><button type="button" class="dna-back" onClick={() => setWord('')}><we-icon name="arrow-left" size="xs" /> All that is installed</button></Show>
-            <Show when={!word() && groups().length}>
+            <Show when={!whole()}><button type="button" class="dna-back" onClick={() => setWord('')}><we-icon name="arrow-left" size="xs" /> All that is installed</button></Show>
+            <Show when={whole() && groups().length}>
               <div class="dna-list">
                 <h3>What is installed</h3>
                 <For each={groups()}>{(g) => <Group group={g} press={(kind) => setWord(kind)} />}</For>
@@ -261,7 +281,7 @@ export function DnaMap() {
                     <For each={sentences()}>{(s) => (
                       <p class={s.style === 'note' ? 'dna-note' : s.style === 'big' ? 'dna-purpose' : s.pieces[0]?.to?.startsWith('!') ? 'dna-deeds' : ''}>
                         <For each={s.pieces}>{(bit) => bit.to !== undefined
-                          ? <button type="button" class="dna-word" data-word={bit.to} onClick={() => (bit.to!.startsWith('!') ? deedOf(source, bit.to!.slice(1)) : setWord(bit.to!))}>{bit.text}</button>
+                          ? <button type="button" class="dna-word" data-word={bit.to} onClick={() => (bit.to!.startsWith('!') ? deedOf(source, bit.to!.slice(1)) : aim.go(bit.to!, where().of))}>{bit.text}</button>
                           : <>{bit.text}</>}</For>
                       </p>
                     )}</For>
@@ -274,7 +294,7 @@ export function DnaMap() {
         <Show when={offers().length || (may() && writes())}>
           <section class="dna-more">
             <Show when={!bare()}><h2>What else do you want to work with?</h2></Show>
-            <div class="dna-offers"><For each={offers()}>{(set) => <Offer set={set} facts={facts()!} source={source} came={(x) => { setCame(x); setWord(''); root?.closest('.frame')?.querySelector('.dna')?.scrollIntoView({ block: 'start' }); }} />}</For></div>
+            <div class="dna-offers"><For each={offers()}>{(set) => <Offer set={set} facts={facts()!} source={source} came={(x) => { setCame(x); setWord(''); root?.scrollIntoView({ block: 'start' }); }} />}</For></div>
             <Show when={may() && writes()}><Sentence source={source} /></Show>
           </section>
         </Show>

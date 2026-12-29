@@ -3,13 +3,15 @@
  * With the right to write there the executor would let it change records, and the links shapes are made of, and ask nobody
  * (tried on 0.13.1-staging.31): so it has none, and what it wants to change goes through the page as a proposal.
  */
-import { AI_BY_CONNECT, NO_AI } from './byConnect';
+import { AI_BY_CONNECT, ASK_AI, NO_AI } from './byConnect';
 import type { Agents, Talk, Turn } from '../agent/port';
 import type { Caller, Method, Verdict } from './caller';
 import { may } from './caller';
 import type { Rpc, RpcError } from './rpc';
 
-const AI = { create: 'ai.sessionCreate', list: 'ai.sessionList', send: 'ai.sessionSend', messages: 'ai.sessionMessages', cancel: 'ai.sessionCancel', remove: 'ai.sessionDelete', model: 'ai.getDefaultModel', status: 'ai.modelStatus' };
+const AI = { create: 'ai.sessionCreate', list: 'ai.sessionList', send: 'ai.sessionSend', messages: 'ai.sessionMessages', cancel: 'ai.sessionCancel', remove: 'ai.sessionDelete', model: 'ai.getDefaultModel', models: 'ai.models', status: 'ai.modelStatus' };
+/** What sets one up. A guest of a node may not: that is for whoever runs it. */
+const ADD = 'ai.addModel';
 /** Where on the page of the node a model is chosen: an AI of its own, or for who may not see that the models. */
 const SETUP = { own: 'LocalAi', read: 'ai.localStatus', models: 'Model' };
 const TOLD = 'ai-session-changed';
@@ -34,21 +36,31 @@ export function sessions(rpc: Rpc, caller: Caller, methods: Record<string, Metho
   rpc.onBack(() => { if (heard.size) for (const f of heard) f(''); });
   const can = (name: string): Verdict => (methods[name] ? may(name, methods[name], caller) : { open: false, kind: 'not-supported', what: 'this node has no agent: it needs a newer AD4M' });
   const call = <T>(name: string, params: Record<string, unknown> = {}): Promise<T> => rpc.call(name, params).catch((e: RpcError) => { throw new Error(e.message); }) as Promise<T>;
+  /** The model that answers: the one the node uses by default, else the first for words it has. Only who may change the node can say which is the default. */
+  const model = async (): Promise<{ id: string; name: string; named?: true } | undefined> => {
+    const one = await call<{ id: string; name: string } | null>(AI.model, { modelType: 'LLM' }).catch(() => null);
+    if (one || !can(AI.models).open) return one ?? undefined;
+    const all = await call<{ id: string; name: string; modelType: string }[]>(AI.models).catch(() => []);
+    const first = all.find((m) => m.modelType === 'LLM');
+    return first && { id: first.id, name: first.name, named: true };
+  };
   const talk = (r: Row): Talk => ({ id: r.id, title: r.title.replace(TITLE, ''), at: r.updatedAt });
   return {
     async ready() {
       for (const name of [AI.create, AI.messages]) {
         const v = can(name);
-        if (!v.open) return v.kind === 'not-allowed' && !AI_BY_CONNECT ? { open: false, why: NO_AI } : v.kind === 'not-allowed' ? { open: false, rights: true, why: 'When you connected, this page was not allowed to use the AI of your node: connect again and allow it.' } : { open: false, why: v.what };
+        if (!v.open) return v.kind === 'not-allowed' && !AI_BY_CONNECT ? { open: false, why: NO_AI } : v.kind === 'not-allowed' ? { open: false, rights: true, why: ASK_AI } : { open: false, why: v.what };
       }
-      const model = await call<{ id: string; name: string } | null>(AI.model, { modelType: 'LLM' }).catch(() => null);
-      const setup = can(SETUP.read).open ? SETUP.own : SETUP.models;
-      if (!model) return { open: false, at: setup, why: 'The agent needs a language model, and your node has none yet.' };
-      const at = await call<{ state?: string } | null>(AI.status, { id: model.id }).catch(() => null);
-      return at?.state === 'ENDPOINT_DOWN' ? { open: false, at: setup, why: `The model “${model.name}” does not answer at the moment.` } : { open: true, model: model.name };
+      const own = can(ADD).open;
+      const setup = own ? { at: can(SETUP.read).open ? SETUP.own : SETUP.models } : {};
+      const one = await model();
+      if (!one) return { open: false, ...setup, why: `The agent needs a language model, and ${own ? 'your node has none yet.' : 'this node has none yet. Whoever runs it can set one up.'}` };
+      const at = await call<{ state?: string } | null>(AI.status, { id: one.id }).catch(() => null);
+      return at?.state === 'ENDPOINT_DOWN' ? { open: false, ...setup, why: `The model “${one.name}” does not answer at the moment.` } : { open: true, model: one.name };
     },
+    allowed: () => can(AI.create).open && can(AI.messages).open,
     list: async (space) => (await call<Row[]>(AI.list)).filter((r) => r.defaultPerspective === space && r.title.startsWith(TITLE)).map(talk).sort((a, b) => b.at.localeCompare(a.at)),
-    start: async (space, title) => talk(await call<Row>(AI.create, { title: TITLE + title.slice(0, 60), defaultPerspective: space, capabilities: rightsFor(space) })),
+    start: async (space, title) => { const one = await model(); return talk(await call<Row>(AI.create, { title: TITLE + title.slice(0, 60), defaultPerspective: space, ...(one?.named ? { model: one.id } : {}), capabilities: rightsFor(space) })); },
     turns: async (sessionId) => (await call<Message[]>(AI.messages, { sessionId, limit: 200 })).sort((a, b) => a.seq - b.seq).map(turnOf),
     send: async (sessionId, text) => void (await call(AI.send, { sessionId, text })),
     stop: async (sessionId) => void (await call(AI.cancel, { sessionId })),

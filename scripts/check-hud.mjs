@@ -112,6 +112,9 @@ await p.settle(500);
 await page.locator('.bar [data-talk]').isVisible().then(() => p.go('hall|'));
 await p.settle(500);
 await page.locator('.bar [data-talk]').click();
+// Over the line it covers the lower part of the map. At the side it covers nothing.
+await page.locator('.askline [data-do=pin]').click();
+await p.settle(500);
 const free = await stands();
 await page.locator('.bar [data-call]').click();
 await p.settle(900);
@@ -141,13 +144,14 @@ ok('and all of it can be read', !pale.length, pale.slice(0, 5));
 await page.locator('.call [data-leave]').click();
 await page.locator('.bar [data-person]').nth(1).click();
 await p.settle(800);
-ok('a face in the bar is that person', /Mira|not|known/i.test(`${await p.at()} ${await page.locator('.saying').innerText().catch(() => '')}`), [await p.at(), await page.locator('.saying').innerText().catch(() => '')]);
+const card = await page.locator('.who-card').innerText().catch(() => '');
+ok('a face in the bar is that person', /Mira|not|known/i.test(`${await p.at()} ${await page.locator('.saying').innerText().catch(() => '')} ${card}`), [await p.at(), await page.locator('.saying').innerText().catch(() => ''), card]);
 
 const m = await person(await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), { shots: process.argv[2], name: 'phone-', shut: true });
 await m.go('hall|', 'hall|Task');
 await m.page.locator('.bar [data-here]').tap();
 await m.settle(400);
-ok('phone: the outline is a sheet', await m.page.evaluate(() => { const r = document.querySelector('.west').getBoundingClientRect(); return r.width >= 380 && r.bottom >= 840; }));
+ok('phone: the outline is a sheet, over the line at the bottom', await m.page.evaluate(() => { const [r, l] = ['.west', '.askline'].map((q) => document.querySelector(q).getBoundingClientRect()); return r.width >= 380 && Math.abs(r.bottom - l.top) <= 2 && l.bottom >= 843; }));
 await m.shot('05-outline');
 await m.page.locator('.o-row', { hasText: 'Soup for Saturday' }).tap();
 await m.settle(500);

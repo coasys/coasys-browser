@@ -5,7 +5,7 @@
  *   PORT=… node scripts/check-look.mjs [folder for pictures]
  */
 import { readFileSync } from 'node:fs';
-import { counter, launch, person } from './lib.mjs';
+import { counter, launch, person, toMe } from './lib.mjs';
 import { written } from './written.mjs';
 const { ok, end } = counter();
 const shots = process.argv[2];
@@ -87,7 +87,10 @@ ok('the panel is shut at first', await page.locator('.dock').isHidden());
 await p.go('hall|');
 await page.locator('.bar [data-talk]').click();
 await p.settle(400);
-ok('Talk opens in it, and the things keep clear of it', (await page.locator('.west .side').isVisible()) && (await page.evaluate(() => { const x = document.querySelector('.west').getBoundingClientRect().right; return [...document.querySelectorAll('.frame.near .disc')].every((d) => d.getBoundingClientRect().x >= x); })));
+ok('Talk opens over the line at the bottom', await page.locator('.askline .side').isVisible());
+await page.locator('.askline [data-do=pin]').click();
+await p.settle(400);
+ok('pinned it stands at the side, and the things keep clear of it', (await page.locator('.west .side').isVisible()) && (await page.evaluate(() => { const x = document.querySelector('.west').getBoundingClientRect().right; return [...document.querySelectorAll('.frame.near .disc')].every((d) => d.getBoundingClientRect().x >= x); })));
 await page.locator('.bar [data-about]').click();
 await p.settle(400);
 ok('About is at the other side, and both can be there', (await page.locator('.dock .about').isVisible()) && (await page.locator('.side .panel').isVisible()));
@@ -96,14 +99,14 @@ await page.locator('.west .x').click();
 await p.settle(400);
 
 // ---- a choice of the look ----
-await page.locator('.bar [data-me]').click();
+await toMe(page);
 await page.locator('.mine [data-look=glow-light]').click();
 ok('the light side can be chosen', (await page.evaluate(() => document.documentElement.dataset.look)) === 'glow-light');
 await page.locator('.mine .shut').click();
 await page.reload();
 await p.settle(800);
 ok('and it is so the next time', (await page.evaluate(() => document.documentElement.dataset.look)) === 'glow-light');
-await page.locator('.bar [data-me]').click();
+await toMe(page);
 await page.locator('.mine [data-look=system]').click();
 await page.locator('.mine .shut').click();
 
@@ -187,12 +190,13 @@ ok('phone: every group can be reached', (await m.circles('hall|')).filter((c) =>
 ok('phone: nothing is wider than the screen', await m.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.frame.near .disc')].every((d) => { const r = d.getBoundingClientRect(); return r.x >= 0 && r.right <= innerWidth; })));
 await m.page.locator('.bar [data-talk]').tap();
 await m.settle(400);
-await m.page.locator('.side we-input input').fill('Is anybody there?');
-await m.page.locator('.side we-button').last().tap();
+await m.page.locator('.askline textarea').fill('Is anybody there?');
+await m.page.locator('.askline [data-do=send]').tap();
 ok('phone: one can read and talk', await m.until(() => document.querySelector('.side [data-lines]')?.innerText.includes('Is anybody there?')));
 await m.shot('talk');
-await m.page.locator('.west .x').tap();
+await m.page.locator('.askline [data-do=close]').tap();
 await m.settle(300);
+await m.page.locator('.askline [data-do=plus]').tap();
 await m.page.locator('.tools [data-kind]').first().tap();
 await m.page.locator('.writer textarea').fill('From the phone');
 await m.shot('adding');

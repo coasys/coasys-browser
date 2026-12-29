@@ -55,7 +55,15 @@ async function over(space, width, height) {
   const has = (what) => page.locator(BUTTON[what]).count();
   await alone('the outline', () => press('outline'));
   await alone('the outline goes', () => press('outline'));
-  if (await has('talk')) await alone('the talk', () => press('talk')), await alone('the talk goes', () => press('talk'));
+  if (await has('talk')) {
+    // Over the line at the bottom it takes no room from the map. Pinned at the side it does.
+    await alone('the talk', () => press('talk'), false);
+    await alone('the talk goes', () => press('talk'), false);
+    await page.evaluate(() => localStorage.setItem('ask-pin', 'yes'));
+    await alone('the talk at the side', () => press('talk'));
+    await alone('and that goes too', () => press('talk'));
+    await page.evaluate(() => localStorage.setItem('ask-pin', 'no'));
+  }
   await alone('what there is to know about the place', () => press('about'));
   await alone('and the outline too', () => press('outline'));
   await alone('and that goes', () => press('outline'));

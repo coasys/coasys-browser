@@ -1,5 +1,5 @@
 /**
- * The node behind the gear, the way WE's Settings has it: six areas — Overview, Account,
+ * The settings, the way WE's Settings has it: six areas — Overview, Account,
  * Appearance, AI & connections, Devices, Advanced — in WE's
  * order and words, as WE's cards of rows, drawn from the description and the CAN of the node and
  * from nothing else, so a field or a list that is new there is here. Nothing stands here that
@@ -36,7 +36,7 @@ export interface SheetHost {
   /** Sign out, forget which node it was, and ask for another one. */
   change?(): void;
   /** Why the AI of the node can not be used with this connection. */
-  noAi?: string;
+  noAi?: () => string;
   /** Set where no node is connected: what there is then is an example, and none of it is shown as one's own. */
   offline?(): { going?: string } | undefined;
 }
@@ -1093,7 +1093,7 @@ export class Sheet {
         else this.ask(action === 'settingsEdit' ? { ...deed, fresh: true } : deed, host);
       }) };
       else host.textContent = 'Loading AI settings…';
-    } else host.textContent = !this.noun('App') && !this.noun('Profile') ? 'Connect to your node to set up AI.' : this.host.noAi ?? 'This connection may not use the AI of your node.';
+    } else host.textContent = !this.noun('App') && !this.noun('Profile') ? 'Connect to your node to set up AI.' : this.host.noAi?.() ?? 'This connection may not use the AI of your node.';
     const apps = this.noun('App');
     if (apps) {
       const box = el('div', 'we-connected-apps');

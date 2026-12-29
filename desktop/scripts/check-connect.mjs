@@ -18,6 +18,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 
 import { ceremony, FOLDER, HOME, HOME_READY, launch, left, rpc } from './lib.mjs';
+import { toSettings } from '../../scripts/lib.mjs';
 
 const { AD4M_TOOLS: tools, SITE_REPO: repo } = process.env;
 if (!tools || !repo) throw new Error('AD4M_TOOLS and SITE_REPO are needed, see the head of this file');
@@ -78,7 +79,7 @@ if (!person?.did) { console.log((await desk.page.evaluate(() => window.coasysHos
 await rpc(desk.page, 'perspective.create', { name: 'Only at home' });
 await desk.page.evaluate(() => localStorage.setItem('guide', 'over'));
 await desk.page.reload();
-await desk.page.locator('.bar we-button[data-node]').waitFor();
+await desk.page.locator('.my-ring').first().waitFor();
 
 // ---- a phone with that ID, and a browser on the computer that is linked from it ----
 const browser = await chromium.launch({ executablePath: '/usr/bin/chromium' });
@@ -136,7 +137,7 @@ const known = async (popup) => { await popup.getByRole('checkbox').check(); awai
 const d = desk.page;
 const shot = async (name) => see(d, name);
 const go = async (name) => {
-  if (!(await d.locator('.frame.current .sheet').count())) await d.locator('.bar we-button[data-node]').click(), await d.waitForSelector('.frame.current .sheet nav');
+  if (!(await d.locator('.frame.current .sheet').count())) await toSettings(d), await d.waitForSelector('.frame.current .sheet nav');
   const at = d.locator(`.frame.current .sheet nav button[data-go$="|${name}"]`);
   if (!(await at.count())) await d.locator('.frame.current .sheet nav button[data-go$="|Host"]').click();
   await at.first().click();
@@ -283,7 +284,7 @@ if (existsSync(`${dist}/invite/index.html`)) {
   ok('she makes a space of her own', await until(async () => /Only Mira/.test(await page.locator('.stage').innerText())), await page.locator('.stage').innerText());
   await page.waitForTimeout(1500);
   await see(page, '18-mira-inside');
-  await page.locator('.bar we-button[data-node]').click();
+  await toSettings(page);
   await page.waitForTimeout(1200);
   const nav = await page.locator('.frame.current .sheet nav').innerText();
   ok('of the node she sees no page of the host, no settings and no log', !/Your host|Settings|Log/.test(nav), nav);

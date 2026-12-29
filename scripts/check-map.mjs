@@ -34,7 +34,7 @@ ${many(plants, (i) => `    RECORD p${i} ( title "Plant ${i}, a climbing one", gr
 ${more}`;
 };
 const COUNT = `(() => { const d = []; let last = 0, on = true; const f = (t) => { if (last) d.push(t - last); last = t; if (on) requestAnimationFrame(f); }; requestAnimationFrame(f); window.stopCount = () => { on = false; d.shift(); const s = [...d].sort((a, b) => a - b); return { n: s.length, mid: s[s.length >> 1], p95: s[Math.floor(s.length * 0.95)], max: s.at(-1), late: s.filter((x) => x > 20).length }; }; })()`;
-for (const [name, plants, width, height] of [['some', 600, 1440, 900], ['small', 600, 1280, 720], ['lots', 4550, 1440, 900]]) {
+for (const [name, plants, width, height] of [['some', 600, 1440, 900], ['small', 600, 1280, 720], ['lots', 4550, 1440, 900]].filter(([n]) => !process.env.ONLY || process.env.ONLY.split(',').includes(n))) {
   const p = await person(await browser.newContext({ viewport: { width, height } }), { shots: process.argv[2], name: `${name}-`, shut: true });
   const { page } = p;
   const L = `${name}|Garden`;

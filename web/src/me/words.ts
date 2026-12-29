@@ -30,6 +30,9 @@ export interface MeKnown {
   log?: MeLine[];
 }
 
+/** Whether that is more than who is signed in here: an ID, and what belongs to it. */
+export const enough = (known: MeKnown): boolean => Boolean(known.id && (known.devices?.length || known.log?.length));
+
 /** One device key, as the host lists it. `sign` is a key and is not a field here. */
 export interface DeviceRow {
   keyId: string;

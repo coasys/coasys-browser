@@ -45,7 +45,7 @@ const tooSmall = (page, box) => page.evaluate((q) => {
   }
   return { seen, out: [...new Set(out)] };
 }, box);
-const PAGE = '.frame.current > .rect';
+const PAGE = '.flipside > .page';
 const reads = async (p, what, box = PAGE) => {
   await p.settle(300);
   const s = await tooSmall(p.page, box);

@@ -302,7 +302,7 @@ export class Listing implements Content {
     const cells = cols.map((c) => (tells(c) ? stand!.say : c.type === 'kind' ? world.kindName(source, tree) : said(tree, c, named)));
     const picked = this.chosen.has(id);
     const cursor = this.cursor?.key === s.key && this.cursor.address === line.address;
-    const p = place && this.id === world.root ? world.seen(line.address) : undefined;
+    const p = place && this.id === world.root ? world.shownAs(line.address) : undefined;
     const name = f?.name ?? titleOf(tree);
     const on = isOn(this.board.sift);
     const rel = s.description && treeRel(s.description);
@@ -497,7 +497,7 @@ export class Listing implements Content {
     else if (e.key === 'F2' && r) this.edit(r);
     else if (e.key === ' ' && line) { const id = this.idOf(s!, line.address); this.chosen.has(id) ? this.chosen.delete(id) : this.chosen.set(id, { line, id, section: s!, at: i }); this.draw(); this.act(); }
     else if (e.key === 'Escape') { if (isOn(this.board.sift)) this.board.set(NONE); else if (this.chosen.size) this.pick(undefined), this.draw(); else return; }
-    else if (e.key.length === 1 && e.key !== ' ') this.host.type(e.key === '/' ? '' : e.key);
+    else if (e.key.length === 1 && e.key !== ' ') this.host.type(e.key);
     else return;
     e.preventDefault();
     e.stopPropagation();

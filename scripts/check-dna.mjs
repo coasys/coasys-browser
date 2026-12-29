@@ -11,7 +11,7 @@ const browser = await launch();
 const wide = { viewport: { width: 1440, height: 900 } };
 const text = (page, q) => page.evaluate((s) => [...document.querySelectorAll(s)].map((e) => e.innerText).join('\n'), q);
 /** Press a word on the page of a place. */
-const word = async (w, what) => { await w.page.locator(`.frame [data-word="${what}"]`).last().click(); await w.settle(300); };
+const word = async (w, what) => { await w.page.locator(`.flipside [data-word="${what}"]`).last().click(); await w.settle(300); };
 const yes = async (w) => { await w.page.locator('dialog.trust button[name=do]').click(); await w.page.waitForTimeout(500); };
 const at = (w) => w.page.evaluate(() => { const { world, plane } = window.browser; return { mode: world.modeOf(plane.current), view: world.viewOf(plane.current) ?? '', wrong: world.wrong(plane.current) }; });
 const install = (w, source, body, more = {}) => w.page.evaluate(([s, b, m]) => window.browser.install(s, b, m, true), [source, body, more]);
@@ -21,7 +21,7 @@ const install = (w, source, body, more = {}) => w.page.evaluate(([s, b, m]) => w
   const w = await person(await browser.newContext(wide), { shots, name: 'hand-', shut: true });
   const { page } = w;
   await w.go('notes|', 'notes|/?');
-  ok('the page of a place offers to add a kind, to who may', /add a kind of thing/.test(await text(page, '.frame')));
+  ok('the page of a place offers to add a kind, to who may', /add a kind of thing/.test(await text(page, '.flipside')));
   await word(w, '!kind');
   await page.fill('dialog.kind [name=kind]', 'plant');
   await page.fill('dialog.kind [name=whatFor]', 'Something green that needs water');
@@ -66,10 +66,10 @@ const install = (w, source, body, more = {}) => w.page.evaluate(([s, b, m]) => w
   ok('and the level is not blank', (await w.circles('notes|Plant')).length >= 3);
   await w.shot('5-broken');
   await w.go('notes|', `notes|/?~${key}`);
-  const one = await text(page, '.frame[data-shape=content] .rect');
+  const one = await text(page, '.flipside');
   ok('the page of the view: who, when, which version, and that it does not work', /version 2/i.test(one) && /does not work/.test(one) && /bring it back/.test(one) && /by you/.test(one), one);
   await w.shot('6-view-page');
-  await page.locator('.frame [data-word^="!back"]').first().click();
+  await page.locator('.flipside [data-word^="!back"]').first().click();
   await page.waitForSelector('dialog.trust');
   await yes(w);
   await w.go('notes|', 'notes|Plant');

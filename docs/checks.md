@@ -29,10 +29,13 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     (cd web && pnpm exec tsc --noEmit)
     cargo test; node scripts/units.mjs
     export PORT=4200; scripts/serve.sh; for c in '' -places -look -icons -home -list; do node scripts/check$c.mjs; done; scripts/serve.sh stop      # serves the build for the checks
+    node scripts/check-land.mjs                                   # me and my device: on the line, in the corner, my side, the way in and out; with AD4M_WORLD also signed in
+    node scripts/measure-way.mjs                                  # how long the way in and out takes, and how full its pictures are; alone
     node scripts/check-harm.mjs                                   # content of others that means harm, with the content policy and without
     WAYS=one node scripts/check-harm.mjs                          # the same in what people get: the one map for all
     node scripts/check-open-view.mjs                              # a view at its place on the map: its box, what is typed in it, a phone, the keys
     node scripts/check-lay.mjs                                    # the tool bar stays at the left of the map beside a call and the side panel
+    node scripts/check-ask-room.mjs                               # the line at the bottom: its three heights, in a call, on a phone, and nothing on anything
     node scripts/check-wheel.mjs                                  # every page and panel goes with the wheel to its end, and is not left by it
     node scripts/measure.mjs --rounds=2 "--case=5 live=live=5&tick=250"
     node scripts/treecost.mjs
@@ -87,6 +90,7 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/check-ways.mjs                      # through the node, directly, and the switch between
     AD4M_WORLD=… node scripts/world-talk.mjs                      # a space as We makes it, and one with nothing in it: new for each run
     AD4M_WORLD=… node scripts/check-talk.mjs                      # the chat of every shared place
+    AD4M_WORLD=… MODEL_PORT=… node scripts/check-ask.mjs          # the line at the bottom: two people, and the agent with a scripted model; after a new world-talk.mjs
     AD4M_WORLD=… VOICES=… node scripts/check-said.mjs             # the transcript at the side, in and after a call, needs the same
     AD4M_WORLD=… VOICES=… node scripts/check-transcript.mjs       # needs a speech model at both nodes, and two spoken wav files
     AD4M_WORLD=… MODEL_PORT=… node scripts/check-keep.mjs         # Keep on a slow node, one that refuses, and one that does not answer; after world-suggest.mjs
@@ -101,6 +105,8 @@ Separate people, two executors and a link server that carries signals between th
 ## Kinds, views and the agent
 
     node scripts/check-dna.mjs; AD4M_WORLD=… node scripts/check-agent.mjs       # the second with a scripted model (`fake-model.mjs`)
+    node scripts/check-flip.mjs                                                 # the space turns over to its DNA and back to the same spot; with AD4M_WORLD also in a call, and a link
+    ONLY=time node scripts/check-flip.mjs                                       # the frames of a turn with 2,000 things: alone, on a quiet machine
     node scripts/check-dna-size.mjs                                             # the page of a place can be read: 15 px, small print 13, in large windows and on a phone
     AD4M_WORLD=… node scripts/check-bundles.mjs                                 # two people at two nodes (`people-world.mjs`): an empty place, together, also in a call, what a model is given
     AD4M_WORLD=… node scripts/check-sentence.mjs                                # a kind from a sentence, with a scripted model
@@ -158,5 +164,5 @@ What [bridge.md](bridge.md) says is taken from these two. They need the world of
 With `?meter=1` the page shows the frame times of the last zoom at the bottom. Other address options: `live=N` (keep N frames live),
 `cap=N`, `copies=N`, `tick=ms` (data changes that often), `hold=0` (views change while the camera moves),
 `scene=hand` (frames mounted by hand, without the engine). `?why=1` says why there is a
-chat at a place, or why not. `?closed=1` and `?node=all` are about [the node](node.md#the-node-behind-the-gear).
-`?me=page` opens [Me](me.md) over the page, until it hangs in the corner.
+chat at a place, or why not. `?closed=1` and `?node=all` are about [the node](node.md#the-node-in-the-settings).
+`?me=page` opens [Me](me.md) at once, also where nothing is known.

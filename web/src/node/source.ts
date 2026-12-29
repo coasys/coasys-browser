@@ -10,7 +10,7 @@
  * action that the CAN of that address holds, open, at that moment. The executor answers later, so the
  * receipt says "sent", and the answer is the `LAST` of the address, with a change.
  */
-import { AI_BY_CONNECT, NO_AI } from './byConnect';
+import { AI_BY_CONNECT, ASK_AI, NO_AI } from './byConnect';
 import { Log } from '../log';
 import { type Change, type PageSource, part, textOf, type Tree } from '../tree';
 import { may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
@@ -275,7 +275,7 @@ export class NodeSource implements PageSource {
     },
     hears: async () => {
       const can = (name: string) => Boolean(MAP.methods[name]) && may(name, MAP.methods[name], this.caller, '').open;
-      if (!can(SPEECH.models) || !can(SPEECH.open)) return { why: AI_BY_CONNECT ? 'This connection may not use the speech model of this node. Connect again to allow it.' : NO_AI };
+      if (!can(SPEECH.models) || !can(SPEECH.open)) return { why: AI_BY_CONNECT ? ASK_AI : NO_AI };
       const list = ((await this.rpc.call(SPEECH.models)) as Row[]).filter((m) => m.modelType === SPEECH.kind);
       if (!list.length) return { why: 'This node has no speech model yet.' };
       const wish = (await this.rpc.call(SPEECH.preferred, { modelType: SPEECH.kind }).catch(() => null)) as Row | null;

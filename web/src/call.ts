@@ -185,6 +185,10 @@ export class Calls {
   private isCall = (a: Offered): boolean => a.kind === 'add' && a.is.some((i) => engine.fits('call').includes(i));
 
   /** The one I am in. */
+  /** Others see my screen. */
+  get shares(): boolean {
+    return Boolean(this.in?.own.state.screen);
+  }
   get live(): Live | undefined {
     const at = this.in;
     return at && { source: at.place.source, id: at.id, place: at.place.id, on: Boolean(at.said.shared?.on), now: at.said.heard };

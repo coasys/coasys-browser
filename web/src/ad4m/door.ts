@@ -100,7 +100,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       <form method="dialog">
         <h2>Your spaces</h2>
         <p>Sign in with Coasys Connect. A window opens where you choose your device and see what this browser asks for.</p>
-        <p class="asks">${AI_BY_CONNECT ? '“Connect” also asks for the AI and the files of your node: with the AI the tab Agent can answer you, and a call can be written down. A file keeps the text of a view you put into a space. The agent itself only gets to read the space you ask it in.' : `“Connect” also asks for the files of your node: one keeps the text of a view you put into a space. ${NO_AI}`}</p>
+        <p class="asks">${AI_BY_CONNECT ? '“Connect” also asks for the AI and the files of your node: with the AI the agent at the bottom of a place can answer you, and a call can be written down. A file keeps the text of a view you put into a space. The agent itself only gets to read the space you ask it in.' : `“Connect” also asks for the files of your node: one keeps the text of a view you put into a space. ${NO_AI}`}</p>
         <p class="near" hidden>It is about the node on this computer, <b></b>. Choose that address in the window. Your browser may ask if the page may reach programs on this computer: allow it.</p>
         <div class="ways">
           <button type="button" name="write"><b>Connect</b><span>See your spaces, write and talk in them</span></button>
@@ -128,6 +128,9 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   let session: Staying | undefined;
   /** That node has let one wait. */
   let slow = false;
+  /** It was there, and its line has been down for a while. */
+  let away = false;
+  let gone = 0;
   /** A sign-in on its way, beside the session there may be. */
   let signing: Staying | undefined;
   /** Another node is asked for than the last one. */
@@ -147,7 +150,9 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     const going = session && !spaces ? nameOf(session.baseUrl) : undefined;
     const out = !(spaces || session || host);
     const again = Boolean(out && was && !near && !choosing);
-    doorway.way = spaces ? { now: 'in' } : going ? { now: 'going', host: going, slow } : looking ? { now: 'looking' } : { now: 'out', host: was && nameOf(was.url) };
+    // Who is signed in has the device they are connected to on the page: this button is for who is not.
+    box.toggleAttribute('data-in', Boolean(spaces || session));
+    doorway.way = spaces ? { now: 'in', host: nameOf(spaces.url), ...(away ? { away } : {}) } : going ? { now: 'going', host: going, slow } : looking ? { now: 'looking' } : { now: 'out', host: was && nameOf(was.url) };
     $('.open').textContent = host ? 'Your own node' : spaces ? `AD4M · ${spaces.sources().length} spaces${node ? ` · asking as ${node.caller.role}` : ''}` : going ? `Connecting to ${going}…` : 'Connect AD4M';
     // Said where it is seen: otherwise a page without a way to write looks like a mistake.
     const blind = Boolean(node && unknown(node.caller));
@@ -254,6 +259,11 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     node = beside;
     now.agents = beside?.agents;
     if (node) {
+      const { rpc } = node;
+      away = false;
+      clearTimeout(gone);
+      // A line that breaks is opened again, often at once: only a longer silence is said.
+      rpc.onLine((up) => { if (node?.rpc !== rpc) return; clearTimeout(gone); if (up) (away = false), show(); else gone = window.setTimeout(() => node?.rpc === rpc && ((away = true), show()), SLOW); });
       if (!back) addPort(itself, node);
       node.onRights = () => (show(), now.rights());
     }
@@ -396,7 +406,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
 
   show();
   if (host) {
-    $('dialog p').textContent = 'This browser is connected to the node it carries. How that is doing stands behind the gear, under This machine.';
+    $('dialog p').textContent = 'This browser is connected to the node it carries. How that is doing stands in My side, under This computer.';
     let key = '';
     let who: string | undefined;
     const follow = () => {

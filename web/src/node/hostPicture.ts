@@ -335,7 +335,7 @@ export async function buildHostPicture(call: Call, now = Date.now(), opts?: { kn
   const attention: { kind: string; name: string; page: string }[] = [];
   if (!address) attention.push({ kind: 'address', name: '', page: 'node' });
   if (!free) {
-    for (const u of rows) if (u.metered && Number(u.credits) <= 0) attention.push({ kind: 'credits', name: u.name, page: 'users' });
+    for (const u of rows) if (u.metered && Number(u.credits.replace(/,/g, '')) <= 0) attention.push({ kind: 'credits', name: u.name, page: 'users' });
     for (const r of rates) if (r.saved === 'false') attention.push({ kind: 'rate', name: r.label, page: 'prices' });
   }
 

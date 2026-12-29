@@ -272,3 +272,8 @@ test('wallet entries that can not be read show no sum of nothing', async () => {
   assert.equal(row.outSummary, '—');
   assert.equal(row.earnedTotal, '—');
 });
+
+test('a debt of a thousand or more is still out of credits', async () => {
+  const row = await buildHostPicture(async (type) => (type === 'user.list' ? [{ did: 'did:key:debt', remainingCredits: '-1234.5' }] : type === 'runtime.freeHostingEnabled' ? false : null));
+  assert.ok((row.attention as { kind: string }[]).some((a) => a.kind === 'credits'));
+});

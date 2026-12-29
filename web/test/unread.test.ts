@@ -26,6 +26,19 @@ test('what was there before this device knew the space is not new, what comes af
   later.look('s');
   assert.deepEqual([...later.places('s')], ['t://1'], 'it is kept on the device');
 });
+test('how many lines are new at a place, and since one read there', () => {
+  let when = ['2026-01-03T12:00:00.000Z', '2026-01-03T11:00:00.000Z', '2026-01-01T10:00:00.000Z'];
+  const news = (): Tree => n('NEIGHBOURHOOD', 'x', n('NEWS', null, n('PLACE', 't://1', n('AT', when[0]), n('BY', 'did:other'), ...when.map((w) => n('WHEN', w)))));
+  const u = new Unread(store(), news, () => '2026-01-02T00:00:00.000Z');
+  u.look('s');
+  assert.equal(u.many('s', 't://1'), '2');
+  u.saw('s', 't://1', when[0]);
+  when = ['2026-01-04T10:00:00.000Z', ...when];
+  u.look('s');
+  assert.equal(u.many('s', 't://1'), '1');
+  when = Array.from({ length: 21 }, (_, i) => `2026-01-05T10:00:${59 - i}.000Z`);
+  assert.equal(u.many('s', 't://1'), '20+');
+});
 test('a store that is broken or full is no reason to stop', () => {
   const u = new Unread({ getItem: () => '{', setItem: () => { throw new Error('full'); } }, () => space(['', '2030-01-01T00:00:00.000Z']), () => '2026-01-01T00:00:00.000Z');
   u.look('s');

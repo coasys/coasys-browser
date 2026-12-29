@@ -16,7 +16,9 @@ export interface AskHost {
   /** What the choice is kept by, where there is something to write to. */
   place(): string | undefined;
   /** The chat here. `why` says why nobody can write in it, where that is so. */
-  chat(): { may: boolean; hint: string; why: string; draft: string; news: boolean } | undefined;
+  chat(): { may: boolean; hint: string; why: string; draft: string; news: boolean; /** The thing and the place around it, where a line can go to either. */ where: { name: string; at: boolean; on: boolean; news: boolean }[] } | undefined;
+  /** To the place around the thing, or to the thing. */
+  aim(whole: boolean): void;
   /** The agent here. Without `ready` it says why not, and what one can do about it. */
   agent(): { ready: boolean; busy: boolean; hint: string; /** The same where there is little room. */ brief: string; why: string; way?: { text: string; go: () => void } } | undefined;
   type(text: string): void;
@@ -58,6 +60,8 @@ export class Ask {
   private tabs = el('div', 'ask-tabs');
   private head = el('header');
   private row = el('form', 'ask-row');
+  /** Where a line of the chat goes, while there are two places it could go to. */
+  private where = el('div', 'ask-where');
   private to = el('div', 'ask-to');
   private why = el('p', 'ask-why');
   private plus = this.button('plus', 'New: what can be made here', 'plus', () => this.more(!document.documentElement.hasAttribute('data-plus')));
@@ -91,7 +95,9 @@ export class Ask {
     this.head.append(this.tabs, this.bigger, this.hold, x);
     this.sheet.append(this.head, this.body);
     this.row.append(this.plus, this.back, this.to, this.field, this.why, this.kbd, this.halt, this.show, this.go);
-    this.el.append(this.sheet, this.row);
+    this.where.setAttribute('role', 'group');
+    this.where.setAttribute('aria-label', 'Where it is said');
+    this.el.append(this.sheet, this.where, this.row);
     this.row.onsubmit = (e) => { e.preventDefault(); this.send(); };
     this.field.oninput = () => { this.keep(this.field.value); this.fit(); this.look(); };
     this.field.onfocus = this.field.onblur = () => this.el.toggleAttribute('data-writes', document.activeElement === this.field);
@@ -101,7 +107,12 @@ export class Ask {
     this.pulls();
     new ResizeObserver(() => { if (!this.el.hidden) this.fit(), this.look(); }).observe(this.row);
     // So high it is now: what stands over it goes by that.
-    new ResizeObserver(() => document.documentElement.style.setProperty('--line-high', `${this.el.offsetHeight}px`)).observe(this.el);
+    const high = new ResizeObserver(() => {
+      const { style } = document.documentElement;
+      style.setProperty('--line-high', `${this.el.offsetHeight}px`);
+      style.setProperty('--row-high', `${this.el.offsetHeight - this.sheet.offsetHeight}px`);
+    });
+    for (const e of [this.el, this.sheet]) high.observe(e);
     addEventListener('keydown', (e) => {
       if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || typing(e) || this.el.hidden || document.querySelector('dialog[open], :popover-open')) return;
       e.preventDefault();
@@ -232,7 +243,7 @@ export class Ask {
     const place = this.host.place();
     this.el.hidden = !place;
     document.documentElement.toggleAttribute('data-ask', Boolean(place));
-    if (!place) return this.more(false);
+    if (!place) return document.documentElement.removeAttribute('data-where'), this.more(false);
     const [chat, agent, phone, open] = [this.host.chat(), this.host.agent(), this.host.phone(), this.host.open() && !this.host.pinned()];
     const to = this.target;
     this.sheet.hidden = !open;
@@ -246,6 +257,9 @@ export class Ask {
     if (this.field.value !== draft) (this.field.value = draft), this.fit();
     else if (at !== this.at) this.fit();
     this.at = at;
+    const where = to === 'chat' ? (chat?.where ?? []) : [];
+    this.where.hidden = !where.length;
+    document.documentElement.toggleAttribute('data-where', Boolean(where.length));
     const why = to === 'chat' ? (chat?.may ? '' : (chat?.why ?? '')) : agent?.ready ? '' : (agent?.why ?? '');
     const way = to === 'agent' && !agent?.ready ? agent?.way : undefined;
     const busy = to === 'agent' && Boolean(agent?.busy);
@@ -268,7 +282,7 @@ export class Ask {
     const room = this.field.clientWidth;
     const hint = (to === 'chat' ? chat?.hint : room && room < ROOM ? agent?.brief : agent?.hint) ?? '';
     if (this.field.placeholder !== hint) (this.field.placeholder = hint), this.field.setAttribute('aria-label', hint);
-    const now = JSON.stringify([to, Boolean(chat), Boolean(agent), chat?.news, why, way?.text, tabs, tab, this.size, this.host.pinned(), phone]);
+    const now = JSON.stringify([to, Boolean(chat), Boolean(agent), chat?.news, where, why, way?.text, tabs, tab, this.size, this.host.pinned(), phone]);
     if (now === this.drawn) return;
     this.drawn = now;
     const had = this.el.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset : undefined;
@@ -284,6 +298,17 @@ export class Ask {
       return b;
     };
     this.to.replaceChildren(...(chat ? [pick('chat', to === 'chat')] : []), ...(agent ? [pick('agent', to === 'agent')] : []));
+    this.where.replaceChildren(...where.map((w, i) => {
+      const b = el('button');
+      b.type = 'button';
+      b.dataset.where = i ? 'place' : 'thing';
+      b.title = w.on ? `What you write is said ${w.at ? 'at' : 'to'} ${w.name}` : `Write ${w.at ? 'at' : 'to'} ${w.name}${w.news ? '. Something new was said there' : ''}`;
+      b.setAttribute('aria-pressed', String(w.on));
+      if (w.news) b.dataset.news = 'yes';
+      b.append(el('span', '', `${w.at ? 'At' : 'To'} ${w.name}`));
+      b.onclick = () => (this.host.aim(i > 0), this.field.hidden || phone || this.field.focus({ preventScroll: true }));
+      return b;
+    }));
     this.why.hidden = !why;
     this.why.replaceChildren(el('span', '', why));
     if (way) {
@@ -307,6 +332,7 @@ export class Ask {
     this.hold.hidden = phone;
     // Drawn anew, a button that had the keys has them still.
     if (had?.to) this.to.querySelector<HTMLElement>(`[data-to=${to}]`)?.focus({ preventScroll: true });
+    else if (had?.where) this.where.querySelector<HTMLElement>(`[data-where=${had.where}]`)?.focus({ preventScroll: true });
     else if (had?.tab) this.tabs.querySelector<HTMLElement>(`[data-tab=${tab}]`)?.focus({ preventScroll: true });
   }
 }

@@ -4,12 +4,16 @@
  *
  *   AD4M_WORLD=… PORT=4179 node scripts/check-talk.mjs [folder for pictures]
  */
+import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { SOA } from './affairs.mjs';
+import { atMap } from './hands.mjs';
 import { Ad4mClient, counter, launch, person, poll, sourceOf } from './lib.mjs';
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
 const shots = process.argv[2];
 const { ok, end } = counter();
-const { blossom, empty, garden } = world;
+const { blossom, empty, garden, states } = world;
+const { SHACLShape } = createRequire(new URL('../web/package.json', import.meta.url))('@coasys/ad4m');
 const outside = { mira: new Ad4mClient(world.mira.url, world.mira.admin), yuki: new Ad4mClient(world.yuki.url, world.yuki.admin) };
 const rows = async (n, uuid, cls, q = {}) => (await outside[n].perspective.modelQuery(uuid, cls, JSON.stringify(q))).instances;
 const [LIST, TEXT] = ['we://CollectionBlock', 'we://TextBlock'];
@@ -45,7 +49,7 @@ await mira.shot('1-we');
 
 const TASK = `|${enc('t://task')}`;
 await mira.go(`${at.mira(blossom)}|`, `${at.mira(blossom)}${TASK}`);
-ok('We: at a thing the chat is that thing’s: what was commented in We', await reads(mira, 'Commented in We: I have a ladder.') && !/hello street/.test(await said(mira)) && /Write to Hang the lamps/.test(await mira.page.locator('.askline textarea').getAttribute('placeholder')), await said(mira));
+ok('We: at a thing the chat is that thing’s: what was commented in We', await reads(mira, 'Commented in We: I have a ladder.') && !/hello street/.test(await said(mira)) && /Write at Hang the lamps/.test(await mira.page.locator('.askline textarea').getAttribute('placeholder')), await said(mira));
 await mira.say(`About the lamps only ${now}`);
 ok('We: a line at a thing hangs on that thing, as a comment of We', await poll(async () => { const all = await rows('yuki', blossom.yuki, LIST, inside('t://task', 'we://response')); const c = all.find((r) => r.textContent === `About the lamps only ${now}`); return c?.kind === 'reply' && c.mode === 'document' && (await rows('yuki', blossom.yuki, LIST, inside('t://task', 'we://thread'))).some((r) => r.id === c.id) && (await rows('yuki', blossom.yuki, TEXT, inside(c.id)))[0]?.text === c.textContent; }, 15000), await rows('mira', blossom.uuid, LIST, inside('t://task', 'we://response')));
 ok('We: with the document We draws it from', JSON.parse(Buffer.from((await rows('mira', blossom.uuid, LIST, inside('t://task', 'we://response'))).find((r) => r.textContent.includes(now))?.editorState.split(',')[1] ?? 'W10=', 'base64').toString())[0]?.text === `About the lamps only ${now}`);
@@ -146,6 +150,117 @@ await yuki.go(G[1], `${G[1]}${enc('work://hedge')}`);
 await yuki.say(`New about the hedge ${now}`);
 ok('new: the same in a space with kinds of its own', await poll(async () => (await signs()).join() === 'work://hedge', 10000), await signs());
 
+// ---- every thing is a place to talk ----
+
+const links = async (n, uuid, q) => outside[n].perspective.queryLinks(uuid, q);
+const comments = async (uuid, id) => (await links('mira', uuid, { source: id, predicate: 'we://response' })).map((l) => l.data.target);
+const placeholder = (p) => p.page.locator('.askline textarea').getAttribute('placeholder', { timeout: 3000 }).catch(() => '');
+const hint = (p, name) => p.until((t) => document.querySelector('.askline textarea').placeholder === t && document.querySelector('.ask-where [aria-pressed=true]')?.textContent === t.replace('Write at', 'At'), `Write at ${name}`, 15000);
+const talk = async (p) => { if (!(await p.page.locator('.ask-body > .side:not([hidden]) [data-lines]').count())) await p.page.locator('.bar [data-talk]').click(); await p.settle(700); };
+const other = (p) => p.page.locator('.ask-where [aria-pressed=false]').click();
+/** What the chat offers at a record: nothing to say there with, when it is a message or a call. */
+const offers = async (p, source, id) => /NAME (comment|begin-talk)/.test(await p.tree(source, id));
+
+const sm = await atMap(browser, world, 'mira', states, { shots, name: 'states-' });
+const sy = await atMap(browser, world, 'yuki', states, { shots, name: 'states-yuki-' });
+await sm.open(3); await sy.open(3);
+const shapesOf = async () => (await (await outside.mira.perspective.byUUID(states.uuid)).shapes()).map((s) => s.name).sort().join();
+const shape = async () => JSON.stringify((await (await outside.mira.perspective.byUUID(states.uuid)).shapes()).find((s) => s.targetClass === SOA || s.name === 'StateOfAffair'));
+const soa = await shape();
+await talk(sm);
+await sm.choose('Payment works');
+ok('a state: choosing it shows its talk at once, with a field to write at it', await hint(sm, 'Payment works'), [await said(sm), await placeholder(sm)]);
+ok('a state: and nothing is put into the space by looking', (await shapesOf()) === 'StateOfAffair', await shapesOf());
+await sm.shot('1-chosen');
+await sm.say(`Does the till take cards ${now}`);
+ok('a state: the first message is kept and read there', await reads(sm, `Does the till take cards ${now}`, 30000), await said(sm));
+ok('a state: the kinds a message needs came with it, and the kind of the thing is as it was', (await shapesOf()).split(',').length === 3 && (await shape()) === soa, await shapesOf());
+const hung = await comments(states.uuid, 'soa://works');
+ok('a state: it hangs on the thing as a comment of We, in its thread too', hung.length === 1 && (await rows('mira', states.uuid, LIST, inside('soa://works', 'we://response')))[0]?.kind === 'reply' && (await links('mira', states.uuid, { source: 'soa://works', predicate: 'we://thread' }))[0]?.data.target === hung[0], hung);
+await talk(sy);
+await sy.choose('Payment works');
+ok('a state: the other one, at the other node, reads it there', await reads(sy, `Does the till take cards ${now}`, 30000), await said(sy));
+await sy.say(`Yes, since Monday ${now}`);
+ok('a state: and answers', await reads(sm, `Yes, since Monday ${now}`), await said(sm));
+await sm.choose('The door opens');
+ok('a state: another one has its own, with nothing of the first', await hint(sm, 'The door opens') && !(await said(sm)).includes('till'), await said(sm));
+await other(sm);
+ok('one press leads to the chat of the place, without what was said at things', await poll(async () => (await placeholder(sm)) === 'Write to Week to come') && !/till|Monday/.test(await said(sm)), [await said(sm), await placeholder(sm)]);
+await sm.say(`For all of us ${now}`);
+ok('the chat of the place takes its line', await reads(sm, `For all of us ${now}`), await said(sm));
+await other(sm);
+ok('and one press leads back', await hint(sm, 'The door opens') && !(await said(sm)).includes('For all of us'), await said(sm));
+const onMap = await sm.names();
+ok('neither what was said nor what it is kept in is a thing on the map', onMap.length === 3, onMap);
+
+// The sign for something new stands at the thing.
+const signsOf = (p) => p.page.evaluate(() => [...document.querySelectorAll('.map-who .news')].filter((e) => e.getClientRects().length).map((e) => e.dataset.news));
+await sm.clear();
+await sm.page.waitForTimeout(500);
+await sy.choose('The door opens');
+await sy.say(`The key is under the mat ${now}`);
+ok('new: the sign stands at the thing', await poll(async () => (await signsOf(sm)).join() === 'soa://door', 10000), await signsOf(sm));
+await sy.say(`And the lamp is on ${now}`);
+const newAt = (p) => p.page.locator('.ask-body [data-new-at]').allInnerTexts();
+ok('new: the chat of the place says how many, and where', await poll(async () => (await newAt(sm)).join() === '2 new at The door opens', 10000), await newAt(sm));
+await sm.shot('2-new-at-thing');
+await sm.page.locator('.ask-body [data-new-at]').click();
+ok('new: one press leads there, and one writes at it', await hint(sm, 'The door opens') && (await sm.chosen()) === 'The door opens', [await sm.chosen(), await placeholder(sm)]);
+ok('new: and goes when it is read', await reads(sm, 'under the mat') && await poll(async () => !(await signsOf(sm)).length, 6000), await signsOf(sm));
+
+// The tree and the list.
+await sm.tree(true);
+await sm.choose('Payment works');
+ok('tree: the chosen thing’s talk', await reads(sm, 'till take cards') && await hint(sm, 'Payment works'), await said(sm));
+await sm.tree(false);
+await sm.clear();
+await sm.page.locator('.bar [data-mode=list]').click();
+await sm.settle(900);
+await sm.page.locator('.frame.current [data-id$="door"], .frame.current .row', { hasText: 'The door opens' }).first().click();
+ok('list: the chosen thing’s talk', await reads(sm, 'under the mat') && await hint(sm, 'The door opens'), await said(sm));
+await sm.shot('3-list');
+await sm.page.locator('.bar [data-mode=data]').click();
+await sm.settle(900);
+
+// Deleted, its talk goes with it; taken back, both are there.
+await sm.clear();
+await sm.choose('Payment works');
+await sm.page.locator('.inspector button[data-act=Delete]').click();
+await sm.page.locator('.inspector .edit button.danger').click();
+ok('deleted: the thing is gone, and its talk with it', await poll(async () => !(await sm.names()).includes('Payment works') && !(await said(sm)).includes('till'), 10000), await said(sm));
+await sm.page.locator('.saying button', { hasText: 'Undo' }).click();
+await poll(async () => (await sm.names()).includes('Payment works'), 10000);
+await sm.choose('Payment works');
+ok('deleted and taken back: the thing and what was said at it', await reads(sm, 'till take cards') && await reads(sm, 'since Monday'), await said(sm));
+
+// A kind somebody makes by hand, while the place is open.
+await (await outside.mira.perspective.byUUID(states.uuid)).registerShapes([SHACLShape.fromJSON({ target_class: 'work://Wish', properties: [{ path: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', name: 'type', has_value: 'work://Wish', min_count: 1, max_count: 1 }, { path: 'work://title', name: 'title', datatype: 'http://www.w3.org/2001/XMLSchema#string', min_count: 1, max_count: 1, writable: true, setter: [{ action: 'setSingleTarget', source: 'this', predicate: 'work://title', target: 'value' }] }], constructor_actions: [{ action: 'addLink', source: 'this', predicate: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', target: 'work://Wish' }], destructor_actions: [{ action: 'removeLink', source: 'this', predicate: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', target: 'work://Wish' }] })]);
+await (await outside.mira.perspective.byUUID(states.uuid)).mutate([{ op: 'create', class: 'work://Wish', id: 'work://bench', values: { title: 'A bench at the door' } }]);
+await poll(async () => (await sm.names()).includes('A bench at the door'), 20000);
+await sm.choose('A bench at the door');
+await sm.say(`Of oak ${now}`);
+ok('a kind made by hand: it has a talk of its own too', await reads(sm, `Of oak ${now}`) && await poll(async () => (await comments(states.uuid, 'work://bench')).length === 1, 10000), await said(sm));
+ok('not at a message', !(await offers(sm, at.mira(states), hung[0])) && !(await offers(mira, at.mira(blossom), 't://hello')));
+ok('not at a call', !(await offers(mira, at.mira(blossom), 't://call')));
+
+// Who may only read, and a phone, at a thing that has a talk.
+const worlds = { ...world, reader: { ...world.mira, token: world.mira.read } };
+const sr = await atMap(browser, worlds, 'reader', states, { name: 'states-reader-', shots });
+await sr.open(3); await talk(sr);
+await sr.choose('Payment works');
+ok('a reader reads what was said at a thing, and has no field', await reads(sr, 'till take cards') && !(await field(sr)) && /You can only read here/.test(await sr.page.locator('.ask-why').innerText()) && !sr.writes(), await said(sr));
+const sp = await atMap(browser, world, 'mira', states, { name: 'states-phone-', shots, phone: true });
+await sp.open(3);
+await sp.choose('The door opens');
+ok('phone: chosen, the line says so before anything is opened', await hint(sp, 'The door opens'), await placeholder(sp));
+await talk(sp);
+ok('phone: choose a thing, open the talk, and it is that thing’s', await reads(sp, 'under the mat') && await hint(sp, 'The door opens'), await said(sp));
+await sp.shot('4-phone');
+await sp.say(`Seen from the phone ${now}`);
+ok('phone: what is written goes to the thing, and one stays in its talk', await reads(sp, `Seen from the phone ${now}`) && await hint(sp, 'The door opens') && await poll(async () => (await comments(states.uuid, 'soa://door')).length === 3, 10000), await said(sp));
+await other(sp);
+ok('phone: one press to the chat of the place there too', await poll(async () => (await placeholder(sp)) === 'Write to Week to come') && !/from the phone/.test(await said(sp)), await said(sp));
+
 // ---- who may only read, and a phone ----
 
 const reader = await open('reader', { token: world.mira.read });
@@ -164,6 +279,6 @@ ok('phone: one reads and writes', await reads(phone, `From the phone ${now}`), a
 const small = await phone.page.evaluate(() => [...document.querySelectorAll('.bar we-button, .bar button')].filter((b) => b.getClientRects().length).map((b) => Math.round(b.getBoundingClientRect().width)));
 ok('phone: nothing in the bar is too small to press', Math.min(...small) >= 30, small);
 await phone.shot('6-phone');
-ok('no mistakes on the pages', ![mira, yuki, reader, phone, away].some((p) => p.errors.length), [mira, yuki, reader, phone, away].map((p) => p.errors));
+ok('no mistakes on the pages', ![mira, yuki, reader, phone, away, sm, sy, sr, sp].some((p) => p.errors.length), [mira, yuki, reader, phone, away, sm, sy, sr, sp].map((p) => p.errors));
 await browser.close();
 end();

@@ -78,7 +78,7 @@ import { gate } from './machine/gate';
 import { Host } from './machine/host';
 import { Sound } from './machine/sound';
 import { Guide } from './guide';
-import { BEGINNINGS } from './scenario';
+import { EXAMPLE, BEGINNINGS } from './scenario';
 import { dnaOf, makeSpace, READY } from './ad4m/dna';
 import type { Rpc } from './node/rpc';
 import { file, names } from './trees';
@@ -165,7 +165,7 @@ type Left = 'outline' | 'talk' | 'agent';
 let panel: Panel | undefined;
 /** Where something was said while I was elsewhere. The head of a space says it, and nobody is asked for more. */
 const unread = new Unread(localStorage, (source) => openAt(source, '', HEAD));
-const newsChanged = (): void => void queueMicrotask(() => { if (!plane.moving) plane.sync(), tell(); });
+const newsChanged = (): void => void queueMicrotask(() => { side.heard(); if (!plane.moving) plane.sync(), tell(); ask.look(); });
 /** The space one is in, and those at home. */
 const lookForNews = (): void => { let other = false; for (const s of new Set([split(plane.current).source, ...(carrier?.sources() ?? [])])) if (carrier?.spaceOf(s)) other = unread.look(s) || other; if (other) newsChanged(); };
 addEventListener('storage', (e) => { if (e.key === 'talk-read') unread.again(), lookForNews(); });
@@ -241,6 +241,8 @@ const lead = async (source: string, address: string): Promise<void> => {
   const level = `${source}|`;
   const id = `${source}|${coded(address)}`;
   if (phone()) shut('talk');
+  // It is shown on the map: a row of the list is not where one is led.
+  if (world.modeOf(plane.current) === 'list') mode('data'), await rest();
   if (split(plane.current).source !== source || split(plane.current).word !== undefined) await plane.go(world.wayTo(level)), await rest();
   if (plane.where(id) || !ONE) return void showThing(id);
   if (await choose(id, 4000, () => split(plane.current).source === source)) return;
@@ -258,7 +260,12 @@ const readsAt = (id: string): boolean => Boolean(writesAt(id)) && (side.offers(t
 /** The one line at the bottom: to the people here, or to the agent. */
 const ask: Ask = new Ask({
   place: () => writesAt(plane.current),
-  chat: () => side.line && { ...side.line, news: unread.is(split(plane.current).source, split(talksAt(plane.current)).address) },
+  chat: () => {
+    if (!side.line) return undefined;
+    const where = side.where.map((w) => ({ name: w.name, at: w.at, on: w.on, news: unread.is(w.source, w.address) }));
+    return { ...side.line, where, news: where.some((w) => w.news) || unread.is(split(plane.current).source, split(talksAt(plane.current)).address) };
+  },
+  aim: (whole) => side.aim(whole),
   agent: () => {
     const [hint, brief] = ['Ask the agent: what is here, a new kind, a view …', 'Ask the agent'];
     if (agent.offers(spotOf(plane.current))) return { ...agent.state, hint, brief };
@@ -533,6 +540,13 @@ const outline = new Outline(world, plane, (id) => void showThing(id), (path) => 
 left.append(outline.el);
 document.body.append(ask.el);
 side.told = agent.told = () => ask.look();
+side.news = (source) => [...unread.places(source)].filter(Boolean).sort((a, b) => (unread.last(source, a) < unread.last(source, b) ? 1 : -1)).map((address) => ({ address, many: unread.many(source, address) }));
+side.leads = (source, address) => void (async () => {
+  await lead(source, address);
+  if (hands.chosen !== `${source}|${coded(address)}`) return;
+  side.aim(false);
+  if (!asked.has('talk')) raise();
+})();
 agent.back = (text) => ask.again(text);
 /** The kinds that can be made here, and what hangs on what. */
 const hang: Hang = new Hang(world, () => plane.current, () => [...engine.fits('chat'), ...engine.fits('call')]);
@@ -559,6 +573,7 @@ hands.told = (id) => !phone() && shown === world && world.modeOf(plane.current) 
 hands.onPick = (id) => {
   if (id && phone() && asked.delete('talk')) localStorage.setItem('dock', [...asked].join());
   tools?.picked(id);
+  side.look(talksAt(plane.current), chosenThing());
   beside();
   tell();
   map.soon();
@@ -596,11 +611,15 @@ const home = new Home(document.getElementById('app')!, stage, plane, world, {
   call: (id) => void plane.enter(id).then(() => called.press(callPlace(), [])),
   say, nav,
 });
-doorway.heard = () => home.look();
+doorway.heard = () => (home.look(), Sheet.lookAll());
 const strip = new Strip(world, plane, mode);
 document.body.append(strip.el);
+/** What is chosen in the list, which keeps that itself. */
+let listed: string | undefined;
+const chosenThing = (): string | undefined => (world.modeOf(plane.current) === 'list' ? listed : hands.chosen);
 lists.mount = (id, el) => new Listing(id, el, {
   world, current: () => plane.current, out: () => void plane.out(), watch, say,
+  chose: (row) => ((listed = row), side.look(talksAt(plane.current), chosenThing()), ask.look()),
   enter: (to, box) => { plane.comesFrom(to, box); void plane.go([...plane.currentPath, to]); },
   ask: (ask, box, over) => hands.askIn(ask, box, over),
   type: (letter) => strip.open(letter),
@@ -685,8 +704,8 @@ const open = (which: '' | 'about' | Left): void => {
 };
 /** What was said comes up, that of the people or that of the agent: whichever one writes to here. */
 const raise = (): void => {
-  // On a phone one sheet at a time.
-  if (phone()) asked.clear(), hands.chosen && hands.choosing();
+  // On a phone one sheet at a time: what is beside the chosen thing waits, and it stays the chosen one.
+  if (phone()) asked.clear();
   if (pinned()) asked.delete('outline');
   asked.add('talk');
   dropped = false;
@@ -789,13 +808,14 @@ const beside = (): void => {
   const [about, at] = [docked(id), west(id)];
   const list = shown === world && ['data', 'list'].includes(world.modeOf(id));
   const level = shown === world && world.modeOf(id) === 'data';
-  inspector.look(list && level ? hands.chosen : undefined);
+  const over = !pinned() && asked.has('talk') && readsAt(id);
+  // On a phone one sheet at a time: under what was said, or under the outline, what is chosen waits.
+  inspector.look(list && level && !(phone() && (at || over)) ? hands.chosen : undefined);
   const picked = Boolean(inspector.id);
   // The stage gets its new room a moment later: a second press goes in, and must find the thing where it was.
   const other = picked !== pickedNow;
   pickedNow = picked;
   if (other) (resting = Date.now() + 380), setTimeout(() => !plane.moving && plane.settle(), 400);
-  const over = !pinned() && asked.has('talk') && readsAt(id);
   const agents = ask.target === 'agent';
   // They stand in the sheet over the line, or pinned in the column. Moved only when that changes: a list that is moved loses where it was.
   const into = pinned() ? left : ask.body;
@@ -983,7 +1003,22 @@ const me = (): { name: string; did: string; hue: number; picture?: string } => {
   const known = did ? world.known(did) : undefined;
   return { name: known?.name || 'Me', did, hue: hueOf(did || 'me'), picture: known?.picture };
 };
-const mine = new Mine(look, () => { const { name, did } = me(); return { name: name === 'Me' ? 'You' : name, did, node: did ? split(world.node).source.split('/')[0] : '' }; }, () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click());
+/** Whether the picture can be chosen from here. */
+const canPicture = (): boolean => {
+  if (offline()) return false;
+  const { source } = split(world.node);
+  const one = sheets.open(source, 'Profile')?.[3].find((r) => r[0] === 'RECORD');
+  return Boolean(one && world.panel(`${source}|${coded(String(one[1]))}`)?.fields.some((f) => f.name === 'picture' && f.write));
+};
+/** No node is connected, and there is no machine under the page: what stands for a node then is an example. */
+const offline = (): boolean => !host && !(CHECKS && q.has('machine')) && split(world.node).source === EXAMPLE;
+sheets.offline = () => (offline() ? { going: doorway.way.now === 'going' ? doorway.way.host : undefined } : undefined);
+/** One's own profile: in Settings, under Account. */
+const toProfile = (then?: 'picture'): void => {
+  Sheet.seek({ source: split(world.node).source, name: 'account', ...(then ? { then } : {}) });
+  if (plane.current !== world.node) void plane.go([world.root, world.node]);
+};
+const mine = new Mine(look, () => { const { name, did, picture } = me(); return { name: name === 'Me' ? 'You' : name, did, picture, canPicture: canPicture(), node: did ? split(world.node).source.split('/')[0] : '' }; }, () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(), toProfile);
 document.body.append(mine.el);
 
 // ---- the bar: a tree like any other view, with the way through the levels as its host value ----
@@ -1080,7 +1115,7 @@ function tell(): void {
   if (shown === world) coverWindow(world, (t) => world.theme(t), plane.currentPath, map.opened);
   const c = plane.counts();
   bar.session.provide('zoom', {
-    path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()), orb: shown === world && world.isSpace(level), picture: shown === world ? (world.label(level).picture ?? '') : '', hash: shown.label(level).face ?? level })),
+    path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: level === world.node && offline() ? 'Settings' : shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()), orb: shown === world && world.isSpace(level), picture: shown === world ? (world.label(level).picture ?? '') : '', hash: shown.label(level).face ?? level })),
     call: shown === world ? called.button(callPlace()) : null,
     callWhy: called.why,
     dna: shown === world && id !== world.node && world.wordOf(id) !== undefined && !world.page(id),
@@ -1092,7 +1127,7 @@ function tell(): void {
     news: shown === world && Boolean(world.at(id)) && !side.shows(talksAt(id)) && unread.is(split(id).source, split(talksAt(id)).address),
     faces: shown === world ? (world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []) : []).slice(0, 4).map((f) => ({ name: plainly(f.name), did: f.did ?? '', initial: f.picture ? '' : ([...f.name][0] ?? '?').toUpperCase(), tint: tintOf(f.hue), picture: f.picture ?? '' })) : [],
     more: Math.max(0, (shown === world && world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []).length : 0) - 4),
-    me: { ...me(), initial: me().picture ? '' : ([...me().name][0] ?? '').toUpperCase() },
+    me: { ...me(), initial: me().picture ? '' : ([...me().name][0] ?? '').toUpperCase(), label: offline() ? 'You: not connected' : `${me().name === 'Me' ? 'You' : me().name} · your profile` },
     phone: phone(),
     node: id === world.node,
     place: shown === world && id !== world.node && Boolean(world.at(id)),
@@ -1135,7 +1170,7 @@ world.onChange = () => {
   else {
     draw();
     hands.look();
-    side.look(talksAt(plane.current));
+    side.look(talksAt(plane.current), chosenThing());
     beside();
     canvas();
     tell();
@@ -1148,7 +1183,7 @@ plane.listeners.moving.add((on) => {
     late = false;
     draw();
     hands.look();
-    side.look(talksAt(plane.current));
+    side.look(talksAt(plane.current), chosenThing());
     beside();
     canvas();
     tell();
@@ -1156,8 +1191,9 @@ plane.listeners.moving.add((on) => {
 });
 plane.listeners.path.add((path) => {
   world.arrived(path);
+  listed = undefined;
   others.arrived();
-  side.look(talksAt(plane.current));
+  side.look(talksAt(plane.current), chosenThing());
   hello.hidden = true;
   if (greeted !== plane.current) greeted = undefined;
   beside();

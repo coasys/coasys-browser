@@ -70,6 +70,23 @@ async function desk(width, height) {
   await page.waitForTimeout(500);
   await page.evaluate(() => window.browser.hands.choosing());
   await p.settle(400);
+  // ---- a thing is chosen: at it, or to the place ----
+  await page.evaluate(() => window.browser.hands.choosing('hall|t-roof'));
+  await p.settle(500);
+  const both = () => page.evaluate(() => [...document.querySelectorAll('.ask-where button')].filter((b) => b.checkVisibility()).map((b) => [b.textContent, b.getAttribute('aria-pressed')].join(' ')));
+  ok(`${p.size}: with a thing chosen the line says at what one writes, and what else there is`, (await ask(page)).hint === 'Write at The roof before winter' && (await both()).join() === 'At The roof before winter true,To Hall roof group false', [await ask(page), await both()]);
+  await page.locator('.askline textarea').fill('Only of the roof');
+  await page.locator('.ask-where [data-where=place]').click();
+  ok(`${p.size}: one press goes to the place, and what was written for the thing stays with it`, (await ask(page)).hint === 'Write to Hall roof group' && (await ask(page)).text === '' && (await both()).join() === 'At The roof before winter false,To Hall roof group true', [await ask(page), await both()]);
+  await page.locator('.ask-where [data-where=thing]').click();
+  ok(`${p.size}: and one goes back to it`, (await ask(page)).text === 'Only of the roof' && (await ask(page)).hint === 'Write at The roof before winter', await ask(page));
+  await page.locator('.askline textarea').fill('');
+  await open(true);
+  await clear(p, 'chosen and what was said');
+  await open(false);
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.evaluate(() => window.browser.hands.choosing());
+  await p.settle(400);
   // ---- beside the outline, and in a call ----
   await page.evaluate(() => window.browser.open('outline'));
   await p.settle(400);
@@ -127,7 +144,7 @@ async function desk(width, height) {
   await p.settle(400);
   ok(`${p.size}: and loose again it is over the line`, (await ask(page)).open && !(await page.locator('.west').isVisible()), await ask(page));
   await p.go('hall|', 'hall|t-roof');
-  ok(`${p.size}: in a thing it says to which one writes`, /^Write to (The roof before winter|Hall roof group)$/.test((await ask(page)).hint), await ask(page));
+  ok(`${p.size}: in a thing it says to which one writes`, /^Write (at The roof before winter|to Hall roof group)$/.test((await ask(page)).hint), await ask(page));
   await p.go('shelf|');
   await p.settle(300);
   ok(`${p.size}: who may only read gets no field, and is told`, await page.evaluate(() => document.querySelector('.askline textarea').hidden && /only read|an example/.test(document.querySelector('.ask-why').innerText)), await page.locator('.askline').innerText());

@@ -11,6 +11,7 @@
  */
 import type { Held, Live } from './call';
 import { answerTo, engine, mountView, open, page, part, send, textOf, type Tree, watch } from './engine';
+import { coded } from './levels';
 import { clip, plainly, titleOf, whoIs } from './names';
 import { beginsAt, type Line, nameOf, type Talk, talkAt } from './talk';
 
@@ -18,6 +19,8 @@ import { beginsAt, type Line, nameOf, type Talk, talkAt } from './talk';
 const LINES = 50;
 /** So many of its calls are looked at for each fifty lines. */
 const CALLS = 12;
+/** So many things with something new are named under the chat of their place. */
+const NEW = 4;
 /** So deep an answer to an answer is followed. */
 const DEEP = 4;
 /** So long the first line waits for the kinds it needs to be there. */
@@ -69,7 +72,7 @@ export class Side {
 
   private talkOf = (p: Place | undefined): Talk => talkAt(p?.tree ?? null, engine.fits('chat'));
   /** A shared space has a chat whatever is in it. A thing has one where something can hang on it. */
-  private has = (p: Place | undefined): boolean => Boolean(p?.tree && (this.talkOf(p).lines.length || (!p.address && part(p.tree, 'SHOWS'))));
+  private has = (p: Place | undefined): boolean => Boolean(p?.tree && (this.talkOf(p).lines.length || beginsAt(p.tree, engine.fits('chat')) || (!p.address && part(p.tree, 'SHOWS'))));
   /** Whether one can talk at a level, before one is there. */
   offers = (id: string): boolean => { const p = this.place(id); return this.has(p) || this.isCall(p) || Boolean(p && this.spoken()?.live); };
   /** Whether something is said about this very thing, and not only in the place it is in. */
@@ -84,19 +87,49 @@ export class Side {
     this.show();
   }
 
-  /** One is at a level now, or what is known of it changed. */
-  look(id: string): void {
+  /** The thing somebody chose, and whether they asked for the chat of the place instead. */
+  private thing?: string;
+  private whole = false;
+  /** What one can write at here: the thing, and the place around it. Nothing where there is only one of them. */
+  private both?: { thing: Place; place: Place };
+  private get chosenThing(): Place | undefined { const p = this.thing ? this.place(this.thing) : undefined; return p?.tree?.[0] === 'RECORD' && this.has(p) ? p : undefined; }
+  /** One is at a level now, or has chosen a thing there, or what is known of it changed. */
+  look(id: string, chosen?: string): void {
+    if (chosen !== this.thing || id !== this.level) (this.thing = chosen), (this.whole = false);
     const here = this.place(id);
     const { live } = this.spoken() ?? {};
     this.atCall = this.isCall(here) ? here : undefined;
     // Who goes to a call wants to know what is said in it.
     if (this.level !== id) (this.level = id), (this.opened = undefined), this.atCall && live && (this.tab = 'transcript');
+    const thing = this.chosenThing ?? here;
+    // In a thing the place around it is the space, on the map of a place it is that.
+    const place = thing?.id !== id ? here : here?.address ? this.place(`${here.source}|`) : undefined;
+    this.both = !this.atCall && thing && place && place.id !== thing.id && this.has(thing) && this.has(place) ? { thing, place } : undefined;
     // What is typed at the call one is in goes into the chat of its place, and not between the spoken lines.
-    this.at = !this.atCall ? here : live && live.id === here!.address && live.source === here!.source ? this.place(live.place) : undefined;
+    this.at = !this.atCall ? (this.both && this.whole ? this.both.place : this.chosenThing) ?? here : live && live.id === here!.address && live.source === here!.source ? this.place(live.place) : undefined;
     this.talk = this.talkOf(this.at);
     this.show();
   }
   private level = '';
+  /** Where a line can go from here, and where it goes now. */
+  get where(): { source: string; address: string; name: string; at: boolean; on: boolean }[] {
+    return this.both ? [this.both.thing, this.both.place].map((p) => ({ source: p.source, address: p.address, name: p.name, at: Boolean(p.address), on: p.id === this.at?.id })) : [];
+  }
+  /** To the thing, or to the place around it. */
+  aim(whole: boolean): void {
+    this.whole = whole;
+    // Who reads a call goes back to what is said here.
+    (this.tab = 'chat'), (this.opened = undefined);
+    this.look(this.level, this.thing);
+    this.told();
+  }
+  /** The things of a place where something new was said, the last first, and the way to one of them. */
+  news: (source: string) => { address: string; many: string }[] = () => [];
+  leads: (source: string, address: string) => void = () => {};
+  private newsHere(source: string, address: string): { news: { id: string; text: string }[]; newsMore: string } {
+    const all = address ? [] : this.news(source).flatMap(({ address: id, many }) => { const name = this.place(`${source}|${coded(id)}`)?.name; return name ? [{ id, text: `${many} new at ${clip(name, 40)}` }] : []; });
+    return { news: all.slice(0, NEW), newsMore: all.length > NEW ? `and at ${all.length - NEW} more` : '' };
+  }
   /** Something of the call I am in is another now. */
   heard(): void {
     const { live } = this.spoken() ?? {};
@@ -105,7 +138,7 @@ export class Side {
       if (!live && this.tab === 'transcript' && this.last) this.opened = { source: this.last.source, id: this.last.id };
       this.tab = live && this.tab === 'transcript' ? 'transcript' : 'chat';
       this.last = live;
-      if (this.level) return this.look(this.level);
+      if (this.level) return this.look(this.level, this.thing);
     }
     this.last = live;
     this.fill();
@@ -124,7 +157,7 @@ export class Side {
     const may = Boolean(line ? line.may : beginsAt(at.tree, engine.fits('chat')));
     const kinds = this.talk.lines.filter((l) => l.may);
     return {
-      may, hint: kinds.length > 1 ? `Write a ${nameOf(line!).toLowerCase()} to ${at.name}` : `Write to ${at.name}`, draft: this.drafts.get(this.key()) ?? '',
+      may, hint: kinds.length > 1 ? `Write a ${nameOf(line!).toLowerCase()} ${at.address ? 'at' : 'to'} ${at.name}` : `Write ${at.address ? 'at' : 'to'} ${at.name}`, draft: this.drafts.get(this.key()) ?? '',
       why: line ? 'You can only read here.' : 'This place has nothing to write with yet. Who may change what it holds can write the first message.',
     };
   }
@@ -159,6 +192,7 @@ export class Side {
       const calls = {
         'chat.choose': (name: string) => (this.chosen.set(this.at!.id, name), this.fill(), this.told()),
         'chat.person': (did: string) => this.visit(did),
+        'chat.there': (address: string) => this.leads(this.at!.source, address),
         'chat.earlier': () => this.earlier(),
         'chat.tab': (tab: unknown) => this.turn(tab === 'transcript' ? 'transcript' : 'chat'),
         'chat.read': (id: string) => this.read({ source: this.at!.source, id }),
@@ -219,14 +253,14 @@ export class Side {
     if (begin) {
       const how = await answerTo(source, send(source, '', begin, {}));
       if (how?.state !== 'done') return how?.text ?? 'The connection is gone';
-      line = await this.comes(source);
+      line = await this.comes(source, address);
       if (!line) return 'This place is not ready for messages yet. Send it once more in a moment.';
     }
     const how = await answerTo(source, send(source, address, line!.action.name, { [line!.text.name]: text }));
     return how?.state === 'done' ? undefined : (how?.text ?? 'The connection is gone');
   }
-  private comes = (source: string): Promise<Line | undefined> => new Promise((done) => {
-    const look = () => { const line = talkAt(open(source, ''), engine.fits('chat')).lines.find((l) => l.may); if (line) end(line); };
+  private comes = (source: string, address: string): Promise<Line | undefined> => new Promise((done) => {
+    const look = () => { const line = talkAt(open(source, address), engine.fits('chat')).lines.find((l) => l.may); if (line) end(line); };
     const end = (line?: Line) => (stop(), clearTimeout(late), clearInterval(again), done(line));
     const stop = watch(source, look);
     const again = setInterval(look, 300);
@@ -318,7 +352,7 @@ export class Side {
     const lines = [...list.map((l) => ({ when: l.at, ...this.dress(source, me, person, l) })), ...calls.map((c) => ({ when: c.since, id: c.id, call: c.id, text: this.entry(c, person), live: c.live, waits: c.waits ? `${c.waits} suggestion${c.waits === 1 ? ' waits' : 's wait'}` : '' }))].sort((a, b) => (a.when < b.when ? 1 : a.when > b.when ? -1 : 0));
     const kinds = this.talk.lines.filter((l) => l.may);
     this.view!.session.provide('chat', {
-      action: line?.action.name ?? '', place: name, about: address ? 'Chat about' : 'Chat of this place', lines,
+      action: line?.action.name ?? '', place: name, ...this.newsHere(source, address), about: address ? 'Chat about' : 'Chat of this place', lines,
       kinds: kinds.length > 1 ? kinds.map((l) => ({ name: l.action.name, label: nameOf(l) })) : [],
       more: total > many ? `Show earlier ones: ${many} of ${total.toLocaleString('en-GB')} are here` : '',
       empty: waits ? 'loading' : line || may ? 'Nobody has written here yet.' : 'Nobody has written here yet, and this place has nothing to write with. Who may change what it holds can write the first message.',

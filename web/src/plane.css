@@ -522,6 +522,10 @@ dialog { color: var(--we-role-text); }
 .mine .mono { font: 11.5px/1.5 var(--mono); color: var(--dim); overflow-wrap: anywhere; }
 .mine .for { font-size: 13px; color: var(--dim); }
 .mine .shut { display: block; margin-top: 20px; }
+.mine .who { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
+.mine .who we-avatar { --we-avatar-size: 80px !important; flex: none; }
+.mine .who .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.mine .who div { min-width: 0; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 17px; overflow: hidden; }
 .seg button { border: 0 !important; border-radius: 0 !important; min-height: 34px !important; }
 
@@ -627,6 +631,9 @@ html:not([data-home]) .ad4m > .open { display: none; }
 .sheet .send .value.none { color: var(--dim); font-weight: 500; }
 .sheet .didline { font: 12px/1.5 var(--mono); color: var(--dim); overflow-wrap: anywhere; padding: 0 0 4px; }
 .sheet .youcard { padding: 18px; }
+.sheet .myface { display: grid; justify-items: center; gap: 8px; }
+.sheet .myface we-avatar { --we-avatar-size: 112px !important; }
+.sheet .youcard .yrow + .for, .sheet [data-card=Profile] .yrow + .for { margin-top: 12px; }
 .sheet .yrow { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .sheet .ywords { flex: 1 1 10rem; min-width: 0; display: grid; gap: 1px; }
 .sheet .yname { font-size: 21px; font-weight: 650; line-height: 1.2; overflow-wrap: anywhere; }
@@ -677,6 +684,8 @@ html:not([data-home]) .ad4m > .open { display: none; }
   .sheet nav { position: static; display: flex; overflow-x: auto; }
   .sheet nav button { white-space: nowrap; gap: 6px; }
   .sheet nav .what { display: none; }
+  .sheet nav button.arearow { flex: none; }
+  .sheet nav button .sum { display: none; }
   .sheet .grid { grid-template-columns: minmax(0, 1fr); }
   .trust { margin-bottom: 12px; }
 }

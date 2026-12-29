@@ -213,6 +213,30 @@ VIEW
               TEST ( EXPR "count(chat.lines) == 0" )
               THEN
                 we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT <chat/empty> )
+          # Something new was said at a thing of this place: one press leads there.
+          IF
+            TEST ( EXPR "count(chat.news) > 0" )
+            THEN
+              we:Row
+                PROP ( NAME gap, VALUE "100" )
+                PROP ( NAME wrap, VALUE true )
+                PROP ( NAME flexShrink, VALUE "0" )
+                PROP ( NAME data-news-at, VALUE true )
+                EACH
+                  ITEMS <chat/news>
+                  AS one
+                  KEY <one/id>
+                  we:button
+                    PROP ( NAME size, VALUE "sm" )
+                    PROP ( NAME variant, VALUE "soft" )
+                    PROP ( NAME data-new-at, VALUE <one/id> )
+                    ON ( EVENT click )
+                      DO ( CALL ( PROFILE chat, NAME there, ARGS ( ARG <one/id> ) ) )
+                    TEXT <one/text>
+                IF
+                  TEST ( EXPR "chat.newsMore" )
+                  THEN
+                    we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <chat/newsMore> )
           IF
             TEST ( EXPR "count(chat.sending) > 0" )
             THEN

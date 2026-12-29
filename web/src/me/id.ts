@@ -37,11 +37,21 @@ export interface DeskStep { kind: string; keyId?: string }
 /** What the program's key keeper says of this computer, as far as it matters here. */
 export interface Holder { did?: string | null; holdsMaster?: unknown; devices?: { keyId: string; name?: string }[] }
 
+/**
+ * The identity pages there are: the `authDomain` of each build of `identity-services` (`apps/identity-site/config`).
+ * A host says which page it uses, and anybody can run a host. So what a host names is opened at once only when it is
+ * one of these, or the page this browser was built to sign in on. Compared as a whole origin, never as a part of one.
+ */
+export const IDENTITY_PAGES: readonly string[] = ['https://coasys.id', 'https://dev.coasys.id', 'https://staging.coasys.id'];
+
+/** `known`: the acts may open it at once. Otherwise the person reads its domain first, and presses a second time. */
+export interface IdentityPage { origin: string; known: boolean }
+
 const LOOP = new Set(['127.0.0.1', 'localhost']);
 const HAND = /iPhone|iPad|iPod|Android|Windows Phone|Mobile|BlackBerry|Opera Mini/i;
 
-/** An origin we may open: https, or http on this machine only. A path is dropped. Anything else is refused. */
-function asOrigin(raw: string | null | undefined): string | undefined {
+/** An origin we may open: https, or http on this machine in a dev build. A path is dropped. Anything else is refused. */
+function asOrigin(raw: string | null | undefined, dev: boolean): string | undefined {
   const text = raw?.trim();
   if (!text) return undefined;
   let url: URL;
@@ -51,14 +61,20 @@ function asOrigin(raw: string | null | undefined): string | undefined {
     return undefined;
   }
   if (url.username || url.password) return undefined;
-  const loop = url.protocol === 'http:' && LOOP.has(url.hostname);
+  const loop = dev && url.protocol === 'http:' && LOOP.has(url.hostname);
   if (url.protocol !== 'https:' && !loop) return undefined;
   return url.origin;
 }
 
-/** The identity page the universe named, else the sign-in host. Never the address of this page. */
-export function identityOrigin(universe: { identityServices?: string | null } | null | undefined, signIn: string): string | undefined {
-  return asOrigin(universe?.identityServices) ?? asOrigin(signIn);
+/**
+ * The identity page the host named, else the sign-in page. Never the address of this page. `signIn` is set when the
+ * browser is built (`VITE_CONNECT`), so no host chose it.
+ */
+export function identityPage(universe: { identityServices?: string | null } | null | undefined, signIn: string, dev = false): IdentityPage | undefined {
+  const own = asOrigin(signIn, dev);
+  const origin = asOrigin(universe?.identityServices, dev) ?? own;
+  if (!origin) return undefined;
+  return { origin, known: origin === own || IDENTITY_PAGES.includes(origin) || (dev && LOOP.has(new URL(origin).hostname)) };
 }
 
 export function keyUrl(origin: string, act: KeyAct): string {

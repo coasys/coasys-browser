@@ -30,6 +30,8 @@ export const PARTS: readonly Part[] = ['picture', 'name', 'about'];
 export interface KeyPlan {
   where: 'phone' | 'computer' | 'program' | 'choose';
   url: string;
+  /** The domain, when this browser does not know the page: it is shown, and pressed once more, before anything opens. */
+  unknown?: string;
   /** The code is shown inside the desktop program: it does not send one to the desktop app. */
   inProgram?: boolean;
   /** Device names, in the list's order, when the program must pick one to remove. */
@@ -80,7 +82,7 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
   let editing: Part | undefined;
   let stop = (): void => {};
   /** What a master-key act is showing. A new read of the log does not take it down. */
-  let doing: { act: KeyAct; plan: KeyPlan; opened: boolean } | undefined;
+  let doing: { act: KeyAct; plan: KeyPlan; opened: boolean; asked?: boolean } | undefined;
   let keyTicket = 0;
   const it = layer('me', 'me-title', (page) => turned(page), () => { over(false); does?.turn?.('', deep); });
   it.el.className = 'layer me-page';
@@ -165,9 +167,16 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
     // No `await` before the window opens where the answer is here already.
     const plan = said instanceof Promise ? await said : said;
     if (mine !== keyTicket || !plan?.url) return;
-    const opened = plan.where === 'phone' ? openTop(plan.url) : false;
-    doing = plan.where === 'program' ? undefined : { act, plan, opened };
+    const asked = Boolean(plan.unknown);
+    const opened = plan.where === 'phone' && !asked ? openTop(plan.url) : false;
+    doing = plan.where === 'program' ? undefined : { act, plan, opened, asked };
     if (!editing) draw();
+  }
+  /** The second press, for a page this browser does not know. A phone's window opens in it. */
+  function goOn(): void {
+    if (!doing) return;
+    doing = { ...doing, asked: false, opened: doing.plan.where === 'phone' && openTop(doing.plan.url) };
+    draw();
   }
   const change = (what: Part, text: string, says = text): HTMLElement => {
     const b = press(text, () => edit(what), 'me-change');
@@ -258,14 +267,30 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
     if (known.id) {
       const box = section('Keep it safe', 'me-phone', 'The master key stays on your phone. This page does not hold it.');
       const row = el('div', 'me-keys');
-      for (const act of KEY_ACTS) {
+      // The recovery phrase is the whole ID: no way from here leads to a page that is not known with it.
+      if (known.otherPage && doing?.act === 'phrase') doing = undefined;
+      for (const act of KEY_ACTS.filter((a) => a !== 'phrase' || !known.otherPage)) {
         const b = press(KEYS[act].label, () => { void go(act); }, 'me-key');
         b.setAttribute('data-key', act);
         row.append(b);
       }
       box.append(row);
+      if (known.otherPage) box.append(el('p', 'me-none', 'The recovery phrase can not be checked from here: this host names another identity page.'));
       const now = doing;
-      if (now?.plan.where === 'computer') box.append(el('p', 'me-lead', KEYS[now.act].sentence), ...(now.plan.inProgram ? [] : [el('p', 'me-lead', 'or in the desktop app')]), code(now.plan.url));
+      const other = now?.plan.unknown;
+      if (other) {
+        const warn = el('div', 'me-other');
+        warn.setAttribute('role', 'alert');
+        warn.append(el('p', '', 'This host names another identity page:'), el('p', 'me-domain', other), el('p', '', 'Never type your 12 words there unless you know this page.'));
+        if (now.asked) {
+          const b = press(`Open ${other}`, goOn, 'me-key');
+          b.setAttribute('data-open', other);
+          warn.append(b);
+        }
+        box.append(warn);
+      }
+      if (now?.asked) { /* Nothing of the address before the second press. */ }
+      else if (now?.plan.where === 'computer') box.append(el('p', 'me-lead', KEYS[now.act].sentence), ...(now.plan.inProgram ? [] : [el('p', 'me-lead', 'or in the desktop app')]), code(now.plan.url));
       else if (now?.plan.where === 'phone' && !now.opened) {
         const a = el('a', 'me-key-link', now.plan.url);
         a.setAttribute('href', now.plan.url);
@@ -307,7 +332,7 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
     }
     // What had the focus is made anew.
     const at = document.activeElement;
-    const had = cols.contains(at) ? (['data-way', 'data-change', 'data-key', 'data-pick'] as const).map((k) => [k, at?.getAttribute(k)] as const).find(([, v]) => v) : undefined;
+    const had = cols.contains(at) ? (['data-way', 'data-change', 'data-key', 'data-pick', 'data-open'] as const).map((k) => [k, at?.getAttribute(k)] as const).find(([, v]) => v) : undefined;
     cols.replaceChildren();
     cols.append(head, main);
     const out = does?.out?.() ?? [];
@@ -317,7 +342,7 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
       cols.append(row);
     }
     if (had) cols.querySelector<HTMLElement>(`[${had[0]}="${had[1]}"]`)?.focus({ preventScroll: true });
-    cols.querySelector<HTMLElement>('[data-qr], .me-key-link, [data-pick]')?.scrollIntoView?.({ block: 'nearest' });
+    cols.querySelector<HTMLElement>('[data-qr], .me-key-link, [data-pick], [data-open]')?.scrollIntoView?.({ block: 'nearest' });
   }
 
   draw();

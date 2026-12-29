@@ -1,7 +1,8 @@
 /* The one line at the bottom of a place, and the sheet over it with what was said. What else stands at the lower edge stands above the line. */
 :root { --line-room: 0px; }
 :root[data-ask] { --line-room: 66px; }
-:root[data-ask][data-where] { --line-room: 102px; }
+/* On those that go by it, and not on the page: there every element of a map would be styled anew each time something is chosen. */
+[data-ask][data-where] :is(.map-legend, .map-tilt, .zoomer, .tools, .tools-note, .map-doors .more, .maybe-round, .maybe-more, .call, .emptyplace, .preview) { --line-room: 102px; }
 .askline { position: fixed; z-index: 28; box-sizing: border-box; left: calc((100vw + var(--west, 0px) + var(--beside-call, 0px) - var(--east, 0px)) / 2); bottom: 12px; translate: -50% 0; width: clamp(240px, calc(100vw - var(--west, 0px) - var(--beside-call, 0px) - var(--east, 0px) - 200px), 680px); display: flex; flex-direction: column; border-radius: 24px; border: 1px solid var(--line); background: color-mix(in oklab, var(--surface) 96%, transparent); box-shadow: var(--shadow); color: var(--we-role-text); }
 .askline[hidden], .askline [hidden] { display: none !important; }
 .askline[data-writes] { border-color: color-mix(in oklab, var(--we-role-accent) 65%, var(--line)); }

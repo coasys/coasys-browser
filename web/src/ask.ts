@@ -78,6 +78,9 @@ export class Ask {
   private drafts = new Map<string, string>();
   private at = '';
   private drawn = '';
+  /** How wide the words have it, and how high the line and its sheet were last. */
+  private room = 0;
+  private high = '';
   size: Size = localStorage.getItem(SIZE) === 'large' ? 'large' : 'some';
 
   constructor(private host: AskHost) {
@@ -105,12 +108,23 @@ export class Ask {
     // A press beside the words is for them too.
     this.row.onpointerdown = (e) => { if (e.target === this.row) e.preventDefault(), this.field.focus(); };
     this.pulls();
-    new ResizeObserver(() => { if (!this.el.hidden) this.fit(), this.look(); }).observe(this.row);
+    // How wide it is comes from here, and is never asked for in `look`: the browser would lay the whole page out for the answer.
+    new ResizeObserver((all) => {
+      const wide = Math.round(all[0].borderBoxSize[0].inlineSize);
+      if (wide === this.room) return;
+      this.room = wide;
+      if (!this.el.hidden) this.fit(), this.look();
+    }).observe(this.field);
     // So high it is now: what stands over it goes by that.
     const high = new ResizeObserver(() => {
+      // First all that is read, then what is another now: each of these styles the whole page anew.
+      const [all, sheet] = [this.el.offsetHeight, this.sheet.offsetHeight];
+      // In a wide window only what stands over an open sheet goes by them.
+      if (`${all} ${sheet}` === this.high || (!sheet && !this.host.phone())) return;
+      this.high = `${all} ${sheet}`;
       const { style } = document.documentElement;
-      style.setProperty('--line-high', `${this.el.offsetHeight}px`);
-      style.setProperty('--row-high', `${this.el.offsetHeight - this.sheet.offsetHeight}px`);
+      style.setProperty('--line-high', `${all}px`);
+      style.setProperty('--row-high', `${all - sheet}px`);
     });
     for (const e of [this.el, this.sheet]) high.observe(e);
     addEventListener('keydown', (e) => {
@@ -279,7 +293,7 @@ export class Ask {
     this.show.hidden = this.host.pinned() || phone || !tabs.length;
     this.show.setAttribute('aria-expanded', String(open));
     this.show.setAttribute('aria-label', (this.show.title = open ? 'Put away what was said' : 'Show what was said'));
-    const room = this.field.clientWidth;
+    const { room } = this;
     const hint = (to === 'chat' ? chat?.hint : room && room < ROOM ? agent?.brief : agent?.hint) ?? '';
     if (this.field.placeholder !== hint) (this.field.placeholder = hint), this.field.setAttribute('aria-label', hint);
     const now = JSON.stringify([to, Boolean(chat), Boolean(agent), chat?.news, where, why, way?.text, tabs, tab, this.size, this.host.pinned(), phone]);

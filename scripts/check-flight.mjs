@@ -115,9 +115,9 @@ ok('a link to a thing: the picture of where one was is never a wall', seen.n > 1
 
 await p.go('hall|');
 await p.settle(300);
-await page.locator('.bar [data-mode=list]').click();
+await page.locator('.viewswitch [data-way=list]').click();
 await p.settle(500);
-seen = await film(() => page.locator('.bar [data-mode=data]').click(), 900);
+seen = await film(() => page.locator('.viewswitch [data-way=map]').click(), 900);
 report('list', seen);
 ok('from the list to the map: the picture of the place is never a wall', seen.n > 8 && !seen.old && seen.at === 'hall|', seen);
 

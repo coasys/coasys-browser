@@ -59,8 +59,9 @@
 :is(.call, .call-people) .big { top: 8px; opacity: 0; }
 :is(.call, .call-people) .again { bottom: 8px; }
 :is(.call, .call-people) figure:is(:hover, :focus-within, [data-screen]) .big, :is(.call, .call-people) figure:is(:hover, :focus-within, [data-waits]) .again { opacity: 1; }
-:is(.call, .call-people) .pic:fullscreen { width: 100%; border-radius: 0; background: #000; }
-:is(.call, .call-people) .pic:fullscreen video { object-fit: contain; }
+/* In full screen nothing holds of how it lies on the map or in the window: not about which point, how round, or how far off. */
+:root :is(.call, .call-people) figure > .pic:fullscreen { translate: none; width: 100%; height: 100%; border-radius: 0; outline: 0; box-shadow: none; transition: none; background: #000; }
+:root :is(.call, .call-people) figure > .pic:fullscreen video { display: block; object-fit: contain; }
 
 /* ---- the row alone ---- */
 .call[data-size='small'] { left: calc((100vw + var(--west, 0px) - var(--east, 0px)) / 2); top: calc(var(--bar) + 4px); translate: -50% 0; width: max-content; max-width: calc(100vw - var(--west, 0px) - var(--east, 0px) - 16px); }

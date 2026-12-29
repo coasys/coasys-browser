@@ -214,8 +214,13 @@ const nav = (): number => (phone() ? 52 : innerWidth >= 2000 ? 72 : 60);
 /** What is kept free around the things of a level, the same on every one: so that nothing changes its size on the way. */
 const edges = () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : innerWidth < 1100 ? { left: 96, right: 24, top: 46, bottom: 86 } : { left: 136, right: 136, top: 46, bottom: 86 });
 world.window = () => ({ w: innerWidth, h: innerHeight - nav(), ...edges() });
-/** The window of a call stands at the left, its strip under the bar: the things of a level stand beside it, and not behind. */
-const besideCall = (): number => (!phone() && calls?.where && calls.size === 'middle' ? 392 : 0);
+/** The window of a call stands to the right of the tool bar, its strip under the bar: the things of a level stand beside it, and not behind. */
+const besideCall = (): number => {
+  if (phone() || !calls?.where || calls.size !== 'middle') return 0;
+  const rail = document.querySelector('.rail');
+  const on = Boolean(rail && !rail.hasAttribute('hidden') && getComputedStyle(rail).display !== 'none');
+  return (on ? 216 : 92) + 380;
+};
 const STRIP = 72;
 const underCall = (): number => (calls?.where && calls.size === 'small' ? STRIP : 0);
 let calls: Calls | undefined;
@@ -715,7 +720,7 @@ const beside = (): void => {
   left.hidden = !at;
   // Beside the window of a call and these the things would be too small to be read: then the call is its strip.
   if (phone()) calls?.fold(Boolean((at && !dropped) || about || picked), true);
-  else calls?.fold(level && innerWidth - 392 - (at && !dropped ? column() : 0) - (about || picked ? wide() : 0) < 620);
+  else calls?.fold(level && innerWidth - (besideCall() || 392) - (at && !dropped ? column() : 0) - (about || picked ? wide() : 0) < 620);
   const root = document.documentElement;
   // How much of the window is under them: the call and what is said stand between.
   root.style.setProperty('--west', at && !dropped && !phone() ? `${column()}px` : '0px');

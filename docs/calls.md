@@ -46,7 +46,7 @@ A call (`call.ts`, `trees/call.tree`) needs a shape with the interface `call.tre
 signals, or by the executor when everybody is at it. The call is a record. The media is the client's own session (`ad4m/media.ts`), over a line of its own that is
 open during a call only.
 
-- **The press:** the window is there at once. Microphone and camera open, and meanwhile the record is written and the line made ready.
+- **The press:** the window is there at once, beside the tool bar. The tool bar stays at the left of the map, also when the side panel is open, and none of the three lies on another. Microphone and camera open, and meanwhile the record is written and the line made ready.
   Nobody is called before the devices are there: the browser may still ask for them, and who goes meanwhile never was in it.
 - **What is sent** (`devices.ts`): "Muted" is said when the call was told to send nothing and has done it. If that is not sure, it says
   so. A camera that is off is let go. The screen takes the place of the camera: a call has one picture of each person.

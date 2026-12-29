@@ -117,7 +117,7 @@ ok('and has its kinds', kinds.includes('Note') && kinds.includes('Subject'), kin
 await watched('Hall crew');
 await make('shared', 'Hall crew', 'hall');
 ok('one for several is shared, and stands beyond the line', await p.until(() => { const { world } = window.browser; return world.land.stays.map((x) => world.seen(x.id)).some((x) => x.name === 'Hall crew' && x.kind === 'shared' && x.side === 'out'); }, null, 60000), await page.evaluate(() => window.browser.world.making()));
-ok('and who made that one stands in it too, when all it begins with is there', await standsIn('Hall crew') && (await page.evaluate(() => window.browser.world.tray(window.browser.plane.current).make.length)) > 0, await p.at());
+ok('and who made that one stands in it too, when all it begins with is there', (await standsIn('Hall crew')) && (await p.until(() => window.browser.world.tray(window.browser.plane.current)?.make.length, null, 10000)), await p.at());
 await p.go();
 await p.settle(500);
 const kit = await saw();

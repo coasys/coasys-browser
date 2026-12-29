@@ -550,6 +550,8 @@ export class MapView {
     }
     if (here && ke === 0) this.inHands(m, S);
     const out = this.world.siftedOut(it.path.at(-1)!);
+    // Not saved yet: paler, till the node has it.
+    for (let i = 0; i < n; i++) if (m.things[i]!.waits) al[i]! *= 0.5;
     if (out || this.lit) for (let i = 0; i < n; i++) if (out?.[i] || (this.lit && !this.lit(i, m))) al[i]! *= 0.13;
     const dpr = this.canvas.width / Math.max(1, this.w);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

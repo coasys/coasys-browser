@@ -31,7 +31,7 @@ import { CHILD, EXTRACTED, Found, HEARD, NOTHING, ownKind, ONLY, QUIET, RECOGNIS
 import coasys from './coasys.json';
 import { ANSWERED, answersOf, BEGIN, beginOf, callOf, callValues, CHANNEL, COLLECTION, COMMENT, commentOf, commentOps, HOME, homeValues, isFeed, LINE, MESSAGE, onlySaid, ROOT, SAY, type TalkForm, talkForm, talkOf, TYPED, unheard } from './we';
 import { EVERY, Glimpse, Presence } from './presence';
-import { type Deed, type Hand, Sent } from './sent';
+import { type Deed, type Hand, LATE, Sent } from './sent';
 import { sinceTree } from './since';
 import { SINCE } from '../since';
 import { clip, titleOf } from '../names';
@@ -596,6 +596,8 @@ export class Ad4mSpace implements PageSource {
     };
     const said = (how: { yes?: number; lost?: boolean } | undefined) => { for (const id of judged) { const j = this.judged.get(id); if (!j) continue; if (how) Object.assign(j, how); else this.judged.delete(id); } if (judged.length) this.hung.stale = true; tell(); };
     tell();
+    // Then it is said that it is still on its way.
+    if (deeds.length) setTimeout(() => hand.mine.some((d) => d.yes === undefined && this.sent.all.includes(d)) && tell(), LATE + 20);
     return { yes: () => (this.sent.yes(hand), said({ yes: this.sent.begins() })), no: () => (this.sent.no(hand), said(undefined)), lost: () => (this.sent.lost(hand), said({ lost: true }), this.askAfter()) };
   }
   /** A line broke: what became of mine is asked by its name, once there is a line again. */

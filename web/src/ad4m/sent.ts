@@ -12,8 +12,12 @@ import { part, textOf, type Tree } from '../tree';
 import type { Query } from './ask';
 
 const n = (symbol: string, value: Tree[1] = null, ...children: Tree[]): Tree => [symbol, value, false, children];
-/** The mark at what is on its way. Its value is `unsure` when the line broke before an answer came. */
+/**
+ * The mark at what is on its way. Its value is `late` when that takes long enough to be said, and `unsure` when the line broke before an
+ * answer came. With a node that is near all is over before anybody could read a word about it.
+ */
 export const SENDING = 'SENDING';
+export const LATE = 700;
 
 export interface Deed {
   id: string;
@@ -27,7 +31,7 @@ export interface Deed {
   /** It only follows from another one, and is not marked: the list of a thing in which something was made. */
   quiet?: boolean;
 }
-export interface Lies extends Deed { at: string; /** The turn of the yes. */ yes?: number; /** When that was, by the clock. */ since?: number; lost?: boolean }
+export interface Lies extends Deed { at: string; /** When I did it, by the clock. */ begun: number; /** The turn of the yes. */ yes?: number; /** When that was, by the clock. */ since?: number; lost?: boolean }
 export interface Hand { mine: Lies[] }
 
 /** Each that lies on something longer than this after the yes is let go: what was not read again by then is read when somebody looks. */
@@ -47,7 +51,7 @@ export class Sent {
 
   begin(deeds: Deed[]): Hand {
     const at = new Date().toISOString();
-    const mine = deeds.map((d): Lies => ({ ...d, at }));
+    const mine = deeds.map((d): Lies => ({ ...d, at, begun: Date.now() }));
     this.list.push(...mine);
     return { mine };
   }
@@ -85,15 +89,15 @@ export class Sent {
   /** A record with mine on top. `read`: when the reading of it began, 0 when there was none. */
   over(id: string, tree: Tree | null | undefined, read: number): Tree | null | undefined {
     let now = tree;
-    let mark: 'yes' | 'unsure' | undefined;
+    let mark: 'yes' | 'late' | 'unsure' | undefined;
     for (const d of this.list) {
       if (d.id !== id || !this.lies(d, read)) continue;
       if (d.made && !now) now = this.how.row(d.kind, { ...d.made.values, id, author: this.how.me, createdAt: d.at });
       else if (d.gone) now = now === undefined ? undefined : null;
       if (now && !d.made && !d.gone) now = this.change(d, now);
-      if (!d.quiet && d.yes === undefined) mark = d.lost ? 'unsure' : (mark ?? 'yes');
+      if (!d.quiet && d.yes === undefined) mark = d.lost ? 'unsure' : mark === 'unsure' ? mark : Date.now() - d.begun >= LATE ? 'late' : (mark ?? 'yes');
     }
-    return now && mark ? [now[0], now[1], now[2], [...now[3], n(SENDING, mark === 'unsure' ? mark : null)]] : now;
+    return now && mark ? [now[0], now[1], now[2], [...now[3], n(SENDING, mark === 'yes' ? null : mark)]] : now;
   }
   private change(d: Lies, tree: Tree): Tree {
     const now = { ...d.set };
@@ -125,7 +129,7 @@ export class Sent {
       for (const x of d.add?.[list.name] ?? []) if (this.lies(d, read(String(x)))) lists.set(String(x), true);
       for (const x of d.remove?.[list.name] ?? []) if (this.lies(d, read(String(x)))) lists.set(String(x), false);
     }
-    for (const d of [...this.list, ...[...lists.keys()].map((id): Lies => ({ id, kind, at: '' }))]) {
+    for (const d of [...this.list, ...[...lists.keys()].map((id): Lies => ({ id, kind, at: '', begun: 0 }))]) {
       const { id } = d;
       if (seen.has(id) || d.kind !== kind || !(lists.has(id) || this.lies(d, read(id)))) continue;
       seen.add(id);

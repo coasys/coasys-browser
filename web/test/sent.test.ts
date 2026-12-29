@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fits, SENDING } from '../src/ad4m/sent';
+import { fits, LATE, SENDING } from '../src/ad4m/sent';
 import { outcome } from '../src/can';
 import { node as n, page, part, textOf, type Tree } from '../src/tree';
 import { Executor, ids, LOOK, settle } from './executor';
@@ -121,6 +121,18 @@ test('what hangs in a list of a thing: seen at both ends', async () => {
   assert.deepEqual([of(), ids(x.space.open('Person', ask)!)], [['mira'], ['mira']]);
   await answer(0);
   assert.deepEqual([of(), ids(x.space.open('Person', ask)!)], [['mira'], ['mira']]);
+});
+
+test('when it takes long that is said, and not before', async () => {
+  const { x, row, answer } = await slow();
+  const told = x.told;
+  x.space.act(act('a', 'edit', { title: 'New' }));
+  assert.equal(part(row('a')!, SENDING)?.[1], null);
+  await settle(LATE + 60);
+  assert.equal(part(row('a')!, SENDING)?.[1], 'late');
+  assert.ok(x.told > told + 1, 'and who shows it is told so');
+  await answer(20);
+  assert.equal(part(row('a')!, SENDING), undefined);
 });
 
 test('a line that breaks: it stays and says that nobody knows, and then the node is asked by its name', async () => {

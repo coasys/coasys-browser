@@ -600,7 +600,7 @@ export class Levels {
   private whoField = (d: Description | undefined): WhoField | undefined => whoField(d, this.takers.person, this.takers.said);
   /** What a person reads for a field, by the address of its kind, where its name is no word for them. Set by who knows the sets. */
   wordFor?: (cls: string, field: string) => string | undefined;
-  private called = (d: Description | undefined, field: string): string => (d?.cls ? this.wordFor?.(d.cls, field) : undefined) ?? d?.fields.find((f) => f.name === field)?.label ?? words(field).toLowerCase();
+  private called = (d: Description | undefined, field: string): string => d?.fields.find((f) => f.name === field && f.named)?.label ?? (d?.cls ? this.wordFor?.(d.cls, field) : undefined) ?? d?.fields.find((f) => f.name === field)?.label ?? words(field).toLowerCase();
   /** What a field of a thing is for, and what a value of it is called: for who says in words what was changed. */
   fieldOf(source: string, address: string, name: string): { label: string; is?: 'name' | 'who' | 'choice'; word(value: string): string } {
     const d = this.about(source, address);

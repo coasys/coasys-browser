@@ -6,8 +6,9 @@ import { Ad4mClient, LinkQuery, Literal } from '@coasys/ad4m';
 
 import type { Flow, PropertyShape, Shape } from '../shapes';
 
-import { ENTRY } from './flows';
+import { ENTRY, FLOW_MANY, FLOW_SAYS, saidOf } from './flows';
 import { overOf, overParts } from '../node/links';
+import { withBeside } from '../dna-edit';
 import { NOTE, readNote, textOfFile } from './kinds';
 import { patient } from './patient';
 import { known } from './we';
@@ -296,7 +297,7 @@ export async function connect(url: string, token: string, patient = false): Prom
       const notes = new Map([...said].sort((x, y) => String(x.timestamp ?? '').localeCompare(String(y.timestamp ?? ''))).map(({ data }) => [data.source, readNote(data.target)]));
       return shapes.map(({ name, shape }) => {
         const json = shape.toJSON() as { node_shape_uri?: string; target_class: string; interpretation_hint?: string; parent_shapes?: string[]; abstract?: boolean; properties: PropertyShape[] };
-        return known({ name, cls: json.target_class, uri: json.node_shape_uri, parents: json.parent_shapes ?? [], abstract: Boolean(json.abstract), properties: json.properties, hint: json.interpretation_hint, ...notes.get(json.node_shape_uri ?? '') });
+        return known({ name, cls: json.target_class, uri: json.node_shape_uri, parents: json.parent_shapes ?? [], abstract: Boolean(json.abstract), properties: json.properties.map((p) => withBeside(p, notes.get(`${json.target_class}.${p.name}`)?.beside)), hint: json.interpretation_hint, ...notes.get(json.node_shape_uri ?? '') });
       });
     },
     async query(uuid, cls, query) {
@@ -309,7 +310,10 @@ export async function connect(url: string, token: string, patient = false): Prom
       // Two who brought the same flow at the same moment both said so: it is one.
       const flows = await Promise.all([...new Set(await p.sdnaFlows())].map((name) => p.getFlow(name)));
       const once = <T>(list: T[], key: (x: T) => string): T[] => [...new Map(list.map((x) => [key(x), x])).values()];
+      // What is said of a flow beside what AD4M has a word for. The latest counts.
+      const beside = Object.fromEntries(await Promise.all([FLOW_MANY, FLOW_SAYS].map(async (predicate) => [predicate, new Map((await ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate })).then((l) => l as unknown as Said[], () => [])).sort((x, y) => String(x.timestamp ?? '').localeCompare(String(y.timestamp ?? ''))).map(({ data }) => [data.source, String(Literal.fromUrl(data.target).get())]))]))) as Record<string, Map<string, string>>;
       return flows.filter((f) => f !== null).map((f) => ({
+        ...saidOf(f.outputTypes, beside[FLOW_MANY]!.get(f.flowUri), beside[FLOW_SAYS]!.get(f.flowUri)),
         uri: f.flowUri, name: f.name, of: f.inputTypes, hint: f.interpretationHint,
         entry: f.states.some((s) => s.name === ENTRY),
         states: once(f.states, (s) => s.name).filter((s) => s.name !== ENTRY).map((s) => ({ name: s.name, hint: s.interpretationHint })),

@@ -37,7 +37,7 @@ const text = (w, q) => w.page.evaluate((s) => [...document.querySelectorAll(s)].
 const yes = async (w) => { await w.page.waitForSelector('dialog.trust'); await w.page.locator('dialog.trust button[name=do]').click(); };
 const dna = (w, s) => w.go(`${s}|`, `${s}|/?`);
 const offer = (key) => `.dna-offer[data-bundle=${key}]`;
-const installed = (w, key, kind) => poll(async () => (await w.page.locator(`.dna-group[data-group=${key}] [data-kind=${kind}]`).count()) === 1, 20000);
+const installed = (w, key, kind) => poll(async () => (await w.page.locator(`.dna-module[data-word="@${key}"][data-kinds~=${kind}]`).count()) === 1, 20000);
 /** What a node holds: its kinds by their addresses, and each flow with how often its states and steps are there. */
 const holds = async (client, uuid) => {
   const p = (await client.perspective.all()).find((x) => x.uuid === uuid);
@@ -77,7 +77,8 @@ ok('it is there for who took it', await installed(mira, 'tasks', 'Task'), await 
 ok('the other one has it on the open page, without a reload', await installed(yuki, 'tasks', 'Task'), await text(yuki, '.dna'));
 console.log(`     ${Date.now() - t0} ms after the yes`);
 ok('and so has who only looks', await installed(reader, 'tasks', 'Task'));
-ok('with its icon, its colour and how it moves', (await yuki.page.locator('.flipside [data-kind=Task]').getAttribute('data-tint')) === 'moss' && /open → doing → done/.test(await text(yuki, '.flipside [data-kind=Task]')), await text(yuki, '.flipside [data-kind=Task]'));
+await yuki.page.locator('.dna-module[data-kinds~=Task]').click();
+ok('with its icon, its colour and how it moves', (await poll(async () => (await yuki.page.locator('[data-model=Task] .dna-glyph').getAttribute('data-tint')) === 'moss', 8000)) && (await yuki.page.locator('.river text').allTextContents()).join().includes('open,doing,done'), await yuki.page.locator('.river text').allTextContents());
 await Promise.all([mira.shot('2-taken'), yuki.shot('2-taken')]);
 /** The box that asks for a new thing: in the middle of a place that has none, else at the tool bar. */
 const ASKING = '.writer:not([hidden]), .emptyplace .asking';
@@ -87,7 +88,9 @@ const make = async (w, title) => {
   await w.page.locator(ASKING).locator('textarea, input').first().fill(title);
   await w.page.locator(ASKING).locator('.go').click();
 };
-const kindPage = async (w, kind) => { if (await w.page.locator('.dna-back').count()) await w.page.locator('.dna-back').click(); await w.page.locator(`.dna-list [data-kind=${kind}]`).click(); };
+const kindPage = async (w, kind) => { if (await w.page.locator('.dna-back').count()) await w.page.locator('.dna-back').click(); await w.page.locator(`.dna-module[data-kinds~=${kind}]`).click(); await w.page.locator(`[data-model=${kind}] h3 button`).click(); };
+/** What one can bring in is behind “Add”. */
+const add = async (w) => { if (await w.page.locator('.dna-back').count()) await w.page.locator('.dna-back').click(); await w.page.locator('.dna-add').click(); };
 await kindPage(yuki, 'Task');
 await Promise.all([yuki.page.locator('.dna-side [data-word="!make Task"]').click(), mira.page.locator('.dna-came [data-word="!make Task"]').click()]);
 await Promise.all([make(yuki, 'Sweep the kitchen'), make(mira, 'Buy soap')]);
@@ -96,7 +99,7 @@ ok('both make the first thing right away, and each sees both', (await both(mira,
 
 // ---- both take the same at once, and one takes it twice ----
 await Promise.all([dna(mira, at.mira), dna(yuki, at.yuki)]);
-await Promise.all([mira, yuki].map(async (w) => { await w.page.locator(`${offer('decisions')} .dna-yes`).click(); await w.page.waitForSelector('dialog.trust'); }));
+await Promise.all([mira, yuki].map(async (w) => { await add(w); await w.page.locator(`${offer('decisions')} .dna-yes`).click(); await w.page.waitForSelector('dialog.trust'); }));
 await Promise.all([yes(mira), yes(yuki)]);
 ok('two take the same at the same moment: both have it', (await installed(mira, 'decisions', 'Decision')) && (await installed(yuki, 'decisions', 'Decision')), [await text(mira, '.dna'), await text(yuki, '.dna')]);
 await poll(async () => { const [a, b] = await Promise.all([holds(mc, own.uuid), holds(yc, theirs.uuid)]); return JSON.stringify([a.kinds, new Set(a.flows).size]) === JSON.stringify([b.kinds, new Set(b.flows).size]); }, 20000);
@@ -121,10 +124,10 @@ const again = await mira.page.evaluate(([s, t]) => window.browser.change(s, '', 
 ok('taken once more nothing is there twice', again === '' && (await holds(mc, own.uuid)).kinds.length === 3, again);
 
 // ---- a kind changed: a field by each at the same moment, and how it looks ----
-const field = async (w, name) => { await kindPage(w, 'Task'); await w.page.locator('.dna-side [data-word="!field Task"]').click(); await w.page.locator('dialog.kind [name=field]').fill(name); await w.page.locator('dialog.kind button[type=submit]').click(); await w.page.waitForSelector('dialog.trust'); };
+const field = async (w, name) => { await kindPage(w, 'Task'); await w.page.locator('[data-model=Task] .md-add button').first().click(); await w.page.keyboard.type(name); };
 await Promise.all([field(mira, 'cost'), field(yuki, 'tools')]);
-await Promise.all([yes(mira), yes(yuki)]);
-const has = async (w, ...names) => poll(async () => { const t = await text(w, '.dna-side'); return names.every((n) => t.includes(n)); }, 20000);
+await Promise.all([mira, yuki].map((w) => w.page.locator('.md-bar .dna-yes').click()));
+const has = async (w, ...names) => poll(async () => { const t = await text(w, '.dna-side'); return names.every((n) => t.toLowerCase().includes(n)); }, 20000);
 ok('each adds a field at the same moment, and none is lost', (await has(mira, 'cost', 'tools')) && (await has(yuki, 'cost', 'tools')), [await text(mira, '.dna-side'), await text(yuki, '.dna-side')]);
 await poll(async () => !(await mira.page.locator('dialog.kind').count()), 5000);
 await kindPage(mira, 'Task');
@@ -136,8 +139,7 @@ await mira.page.locator('dialog.kind .colours button[data-tint=rose]').click();
 await mira.shot('3-edit');
 await mira.page.locator('dialog.kind button[type=submit]').click();
 await yes(mira);
-if (await yuki.page.locator('.dna-back').count()) await yuki.page.locator('.dna-back').click();
-ok('another name, icon, colour and sentence: the other one sees it', await poll(async () => /chore/i.test(await text(yuki, '.flipside [data-kind=Task]')) && (await yuki.page.locator('.flipside [data-kind=Task]').getAttribute('data-tint')) === 'rose', 20000), await text(yuki, '.dna-list'));
+ok('another name, icon, colour and sentence: the other one sees it', await poll(async () => /chore/i.test(await text(yuki, '.dna-side h3')) && (await yuki.page.locator('.dna-side .dna-glyph').getAttribute('data-tint')) === 'rose', 20000), await text(yuki, '.dna-side'));
 ok('and the sentence is where a call that is interpreted looks', await poll(async () => (await (await holds(yc, theirs.uuid)).p.shapes(['coasys://dna/tasks/Task']))[0].shape.interpretationHint === 'Something in the house that somebody has to do', 15000));
 ok('what was made is still there', /Buy soap/.test(await mira.tree(at.mira, 'Task')));
 
@@ -149,7 +151,7 @@ for (const [n, v] of [['step', 'ask for a look'], ['from', 'doing'], ['to', 'in 
 await mira.shot('4-state');
 await mira.page.locator('dialog.kind button[type=submit]').click();
 await yes(mira);
-ok('a state is added, and the other one sees it where it belongs on the way', await poll(async () => /open → doing → in review → done/.test(await text(yuki, '.flipside [data-kind=Task]')), 20000), await text(yuki, '.flipside [data-kind=Task]'));
+ok('a state is added, and the other one sees it where it belongs on the way', await poll(async () => (await yuki.page.locator('.river text').allTextContents()).join().includes('open,doing,in review,done'), 20000), await yuki.page.locator('.river text').allTextContents());
 const soap = await idOf(yuki, at.yuki, 'Task', 'Buy soap');
 for (const step of ['Doing.begin', 'Doing.ask for a look']) {
   await poll(async () => (await yuki.tree(at.yuki, soap)).includes(step), 20000);
@@ -159,6 +161,7 @@ ok('and a thing goes there', await poll(async () => /STATE "in review"/.test(awa
 
 // ---- in the middle of a call ----
 await dna(mira, at.mira);
+await add(mira);
 ok('kinds were taken and one can still call here, so “Talk” is not offered', (await poll(async () => (await sets(mira)).includes('topics'), 15000)) && !(await sets(mira)).includes('talk'), await sets(mira));
 await Promise.all([mira.go(`${at.mira}|`), yuki.go(`${at.yuki}|`)]);
 const callable = await poll(async () => (await mira.call()).button?.offer !== undefined || (await mira.page.locator('.bar [data-call]').count()) > 0, 15000);

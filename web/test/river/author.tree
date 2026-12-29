@@ -1,0 +1,17 @@
+# Two small facts, written by whoever makes a set, who knows only this set. Nothing is written where a flow only changes
+# the thing it is about: then what goes in comes out. In a set of `trees/bundles` they would stand in its FLOW.
+#   GIVES <kind>          what comes out, when it is something new (AD4M has `outputTypes` for it)
+#   MANY in | out | both  of many it makes one, or of one many (AD4M has nothing for it)
+SAID author
+  BUNDLE affairs-flows
+    FLOW ( NAME "Break down", GIVES StateOfAffair, MANY out )
+    FLOW ( NAME "Make it true", GIVES StateOfAffair, MANY in )
+  BUNDLE we-coasys
+    FLOW ( NAME ConversationTopic, GIVES ActionItem, GIVES Question, MANY out )
+  BUNDLE grants
+    FLOW ( NAME Applying, GIVES Report )
+  BUNDLE beds
+    FLOW ( NAME Growing, GIVES Harvest, MANY out )
+  BUNDLE seeds
+    FLOW ( NAME Sprouting, GIVES Plant )
+    FLOW ( NAME Flowering, GIVES Seed, MANY out )

@@ -4,6 +4,7 @@
 # place. This says what is in it, for the cards and for the box that asks for a new thing.
 BUNDLE coasys
   NAME "Coasys"
+  SAYS "Talk becomes topics and work"
   WHAT_FOR "Conversations and the work that comes out of them, with chat and calls, as in the Coasys app"
   ICON circles-three
   COLOUR 265

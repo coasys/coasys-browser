@@ -1,5 +1,6 @@
 BUNDLE lines
   NAME "Connections"
+  SAYS "Draw what hangs together"
   WHAT_FOR "A line between any two things, in the words of who drew it"
   ICON arrows-left-right
   COLOUR 200

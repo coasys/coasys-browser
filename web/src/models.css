@@ -1,0 +1,97 @@
+/* The models of a module (`models.tsx`): cards that show themselves whole, changed in the row. */
+.md-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(430px, 100%), 1fr)); gap: 18px; align-items: start; }
+.md { position: relative; box-sizing: border-box; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 18px 20px 14px; border: 1px solid transparent; border-radius: 20px; background: color-mix(in oklab, var(--we-role-surface-raised) 72%, transparent); }
+.md[data-lit] { border-color: var(--we-role-border-strong, var(--line)); background: var(--we-role-surface-raised); }
+.md > header { display: flex; align-items: center; gap: 11px; }
+.dna .md h3 { flex: 1; min-width: 0; font-size: 18px; }
+.md h3 button { background: none; border: 0; padding: 0; font-weight: inherit; text-align: left; overflow-wrap: anywhere; }
+.md h3 button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.md-count { flex: none; padding: 1px 10px; font-size: 14px; font-weight: 600; border-radius: 11px; background: var(--we-role-surface-sunken, var(--we-role-surface)); }
+.dna .md-for { font-size: 15px; line-height: 1.35; color: var(--we-role-text-faint, var(--we-role-text)); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.md > ul { list-style: none; margin: 2px 0 0; padding: 0; }
+.md-row { border-top: 1px solid var(--we-role-border, var(--line)); }
+.md-row[data-draft] { margin: 0 -10px; padding: 0 10px; background: color-mix(in oklab, var(--we-role-accent) 11%, transparent); box-shadow: inset 3px 0 var(--we-role-accent); }
+.md-line { display: flex; align-items: center; gap: 10px; min-height: 38px; }
+.md-line > .md-name { flex: 1 1 40%; }
+.md-side { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-right: -8px; }
+.md button { border: 0; background: none; padding: 0; }
+.md .md-name { box-sizing: border-box; width: 100%; min-width: 0; min-height: 34px; text-align: left; font: inherit; font-size: 16px; font-weight: 600; color: inherit; overflow-wrap: anywhere; }
+.md input { box-sizing: border-box; min-width: 0; font: inherit; font-size: 15px; color: inherit; padding: 4px 9px; border: 1px solid var(--we-role-border-strong, var(--line)); border-radius: 9px; outline: none; background: var(--we-role-surface-sunken, transparent); }
+.md input:focus { border-color: var(--we-role-accent); }
+.md input::placeholder { color: var(--we-role-text-faint, inherit); opacity: 1; font-weight: 450; }
+.md-line input.md-name { margin-left: -10px; }
+.md .md-kind { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; min-height: 30px; padding: 0 8px; border-radius: 9px; font-size: 15px; text-align: right; color: var(--we-role-text-faint, var(--we-role-text)); }
+.md .md-kind:disabled { cursor: default; }
+.md .md-kind:not(:disabled):hover { color: var(--we-role-text); background: var(--we-role-surface-sunken, transparent); }
+.md .md-to { color: var(--we-role-text); }
+.md-glyph { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; color: var(--h, inherit); background: color-mix(in oklab, var(--h, var(--we-role-text)) 18%, transparent); }
+.md-words { padding: 5px 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.md-words i, .md .md-chip { font-style: normal; font-size: 14px; line-height: 1.3; padding: 2px 9px; border-radius: 11px; color: var(--we-role-text); background: color-mix(in oklab, var(--h, var(--we-role-text)) 26%, transparent); }
+.md-more { flex: none; display: flex; gap: 6px; justify-content: flex-end; }
+.md-more:empty { display: none; }
+:is(.md-words i, .md-chip):not([data-tint]) { --h: var(--we-role-text); }
+.md-more em { font-style: normal; font-size: 13px; color: var(--we-role-text-faint, var(--we-role-text)); }
+.md .md-more button { min-height: 28px; padding: 0 9px 0 26px; position: relative; font-size: 13px; border-radius: 14px; color: var(--we-role-text-faint, var(--we-role-text)); }
+.md-more button::before { content: ''; position: absolute; left: 8px; top: 50%; translate: 0 -50%; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; }
+.md-more button[aria-checked='true'] { color: var(--we-role-text); }
+.md-more button[aria-checked='true']::before { background: var(--we-role-accent); border-color: var(--we-role-accent); }
+.md-open { padding: 2px 0 10px; display: flex; flex-direction: column; gap: 9px; }
+.md-pick, .md-choice, .md-word { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.md .md-pick button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 11px; font-size: 15px; border-radius: 16px; background: var(--we-role-surface-sunken, transparent); }
+.md .md-pick button[aria-pressed='true'] { box-shadow: inset 0 0 0 1.5px var(--we-role-accent); }
+.md .md-pick button:disabled { opacity: 0.4; cursor: default; }
+.md-pick input { width: 128px; }
+.md .md-chip { min-height: 30px; padding: 0 12px; font-size: 15px; border-radius: 15px; }
+.md .md-chip[aria-pressed='true'] { box-shadow: inset 0 0 0 1.5px var(--we-role-text); }
+.md-choice > input { width: 96px; }
+.md-word { flex-basis: 100%; gap: 7px; }
+.md-word input { width: 118px; }
+.md-word span { display: flex; gap: 5px; }
+.md .md-dot { width: 22px; height: 22px; border-radius: 50%; background: var(--h); }
+.md .md-dot[aria-checked='true'] { box-shadow: 0 0 0 2px var(--we-role-surface-raised), 0 0 0 4px var(--we-role-text); }
+.md-word > button:not(.md-dot), .md .md-acts button { min-height: 30px; min-width: 30px; padding: 0 8px; font-size: 15px; border-radius: 15px; }
+.md :is(.md-word > button, .md-acts button):not(:disabled):hover { background: var(--we-role-surface-sunken, transparent); }
+.md-acts { display: flex; align-items: center; gap: 4px; padding: 0 0 8px; margin-left: -8px; }
+.md-acts small { flex: 1; min-width: 0; font-size: 14px; line-height: 1.3; }
+.md-acts button:disabled { opacity: 0.4; cursor: default; }
+.md .md-acts .md-done { margin-left: auto; font-weight: 600; }
+.md .md-unfold { align-self: flex-start; min-height: 30px; font-size: 15px; color: var(--we-role-text-faint, var(--we-role-text)); }
+.md .md-unfold:hover, .md-add button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.md-add { display: flex; gap: 18px; padding-top: 8px; border-top: 1px solid var(--we-role-border, var(--line)); }
+.md .md-add button { min-height: 30px; font-size: 15px; color: var(--we-role-text-faint, var(--we-role-text)); }
+.md-away { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 14px; color: var(--we-role-text-faint, var(--we-role-text)); }
+.md-away button { font-size: 14px; text-decoration: underline dotted; text-underline-offset: 3px; }
+.md-bar { position: sticky; bottom: 12px; z-index: 3; align-self: center; box-sizing: border-box; width: min(760px, 100%); display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 20px; border-radius: 24px; border: 1px solid var(--we-role-accent); background: var(--we-role-surface-raised, var(--we-role-surface)); box-shadow: var(--shadow); }
+.md-bar > div { flex: 1; min-width: 0; }
+.md-bar b { display: block; font-size: 16px; }
+.md-bar small { display: block; font-size: 14px; line-height: 1.35; }
+.md-bar button { flex: none; }
+.dna.compact .md-bar { flex-wrap: wrap; justify-content: flex-end; }
+.dna.compact .md-bar > div { flex-basis: 100%; }
+.dna.compact .md { padding: 16px 16px 12px; }
+.dna.compact .md-row[data-on] .md-line { flex-wrap: wrap; padding-bottom: 6px; }
+.dna.compact .md-row[data-on] .md-line > .md-name { flex: 0 0 100%; margin: 0; }
+.dna.compact .md-row[data-on] .md-side { flex: 0 0 calc(100% + 16px); justify-content: space-between; margin: 0 -8px; }
+
+.dna-part { display: flex; flex-direction: column; gap: 16px; margin-top: 26px; }
+.dna-part > header { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 36px; }
+.dna-part h2 { font-size: 21px; }
+.dna-switch { display: flex; gap: 2px; padding: 3px; border-radius: 18px; background: var(--we-role-surface-sunken, transparent); }
+.dna .dna-switch button { min-height: 30px; padding: 0 15px; font-size: 15px; font-weight: 600; border: 0; border-radius: 15px; background: none; color: var(--we-role-text-faint, var(--we-role-text)); }
+.dna .dna-switch button[aria-pressed='true'] { color: var(--we-role-text); background: var(--we-role-surface-raised); }
+/* The views: a small likeness of each. */
+.vw { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px; }
+.vw-one { width: 156px; display: flex; flex-direction: column; gap: 5px; }
+.dna .vw-open { padding: 10px; border: 1px solid transparent; border-radius: 16px; background: color-mix(in oklab, var(--we-role-surface-raised) 72%, transparent); }
+.dna .vw-open:hover { border-color: var(--we-role-border-strong, var(--line)); }
+.vw-look { display: block; width: 100%; }
+.vw-look rect, .vw-look circle { fill: var(--we-role-text); fill-opacity: 0.3; stroke: none; }
+.vw-look .vw-head, .vw-look circle:first-of-type { fill-opacity: 0.65; }
+.vw-look .vw-card { fill-opacity: 0.1; }
+.vw-look .vw-picture { fill: var(--we-role-place-water); fill-opacity: 0.55; }
+.vw-look .vw-button { fill: var(--we-role-accent); fill-opacity: 0.7; }
+.vw-look path { stroke: var(--we-role-text); stroke-opacity: 0.3; stroke-width: 1.5; }
+.dna .vw-name { padding: 0 4px; border: 0; background: none; text-align: left; font-size: 15px; font-weight: 600; }
+.vw-one small { padding: 0 4px; font-size: 14px; line-height: 1.3; }
+.vw-later { align-self: center; max-width: 230px; font-size: 15px; color: var(--we-role-text-faint, var(--we-role-text)); }
+.dna-head .dna-quiet { font-size: 16px; }

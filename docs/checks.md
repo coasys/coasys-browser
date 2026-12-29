@@ -111,6 +111,8 @@ Separate people, two executors and a link server that carries signals between th
 
 ## Kinds, views and the agent
 
+    node scripts/check-modules.mjs                                              # the DNA page: modules, rivers, models changed in the row, the diagram; with AD4M_WORLD also a real space
+    AD4M_WORLD=… node scripts/check-models.mjs                                  # two people at two nodes change one model; what AD4M does with what is there
     node scripts/check-dna.mjs; AD4M_WORLD=… node scripts/check-agent.mjs       # the second with a scripted model (`fake-model.mjs`)
     node scripts/check-flip.mjs                                                 # the space turns over to its DNA and back to the same spot; with AD4M_WORLD also in a call, and a link
     ONLY=time node scripts/check-flip.mjs                                       # the frames of a turn with 2,000 things: alone, on a quiet machine

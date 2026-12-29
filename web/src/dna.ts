@@ -174,7 +174,15 @@ export function grown(c: ShapeChange, cls: string, path: (field: string) => stri
 
 export interface NewState { name: string; whatFor: string; needs: number }
 export interface NewStep { name: string; from: string; to: string }
-export interface FlowChange { name: string; of: string; whatFor: string; states: NewState[]; steps: NewStep[]; /** The one that is there already. */ had?: Flow }
+/** What the maker of a flow, or a person here, says of it beside its states: what comes out, whether one becomes many or many one, and a sentence. */
+export interface Facts { gives?: string[]; many?: 'in' | 'out' | 'both'; says?: string }
+export const factsIn = (t: Tree): Facts => {
+  const gives = t[3].filter((c) => c[0] === 'GIVES').map((c) => String(c[1]));
+  const many = textOf(t, 'MANY');
+  const says = textOf(t, 'SAYS')?.trim().slice(0, 120);
+  return { ...(gives.length ? { gives } : {}), ...(many === 'in' || many === 'out' || many === 'both' ? { many } : {}), ...(says ? { says } : {}) };
+};
+export interface FlowChange { /** Only what is said anew. */ facts?: Facts; name: string; of: string; whatFor: string; states: NewState[]; steps: NewStep[]; /** The one that is there already. */ had?: Flow }
 /** What a state or a step can be called: it is a part of an address too. */
 const CALLED = /^[\p{L}\p{N}][\p{L}\p{N} '’-]{0,39}$/u;
 
@@ -213,8 +221,12 @@ export function flowChange(t: Tree, flows: Flow[], shapes: Map<string, Shape>): 
   if (!had && states.length < 2) return 'A flow needs two states at least: where a thing begins, and where it gets to';
   const lost = states.find((s, i) => (had || i > 0) && !steps.some((x) => x.to === s.name));
   if (lost) return `Nothing leads to “${lost.name}”. Add a step to it`;
-  if (!states.length && !steps.length) return `${name} is like that already: there is nothing to add`;
-  return { name, of, whatFor: (textOf(t, 'WHAT_FOR') ?? had?.hint ?? '').slice(0, MOST.hint), states, steps, had };
+  const said = factsIn(t);
+  const strange = said.gives?.find((g) => !shapes.has(g));
+  if (strange) return `There is no kind ${strange} here that could come out of “${name}”`;
+  const facts = Object.fromEntries(Object.entries(said).filter(([k, v]) => JSON.stringify(had?.[k as keyof Facts]) !== JSON.stringify(v))) as Facts;
+  if (!states.length && !steps.length && !Object.keys(facts).length) return `${name} is like that already: there is nothing to add`;
+  return { ...(Object.keys(facts).length ? { facts } : {}), name, of, whatFor: (textOf(t, 'WHAT_FOR') ?? had?.hint ?? '').slice(0, MOST.hint), states, steps, had };
 }
 /**
  * The number of each new state among those that are there. It stands after the state one comes from, so that the way reads in the
@@ -238,7 +250,8 @@ export function flowing(c: FlowChange): Flow {
   const had = c.had?.states.map((s, i) => ({ ...s, value: i })) ?? [];
   const at = numbered(c, had);
   const states = [...had, ...c.states.map((s) => ({ name: s.name, hint: s.whatFor || undefined, value: at.get(s.name)! }))].sort((a, b) => a.value - b.value).map(({ value: _, ...s }) => s);
-  return { name: c.name, of: c.had?.of ?? [c.of], hint: c.whatFor || undefined, states, steps: [...(c.had?.steps ?? []), ...c.steps.map((s) => ({ ...s, needs: needs(s.to) }))] };
+  const { gives, many, says } = { ...c.had, ...c.facts };
+  return { ...(gives ? { gives } : {}), ...(many ? { many } : {}), ...(says ? { says } : {}), name: c.name, of: c.had?.of ?? [c.of], hint: c.whatFor || undefined, states, steps: [...(c.had?.steps ?? []), ...c.steps.map((s) => ({ ...s, needs: needs(s.to) }))] };
 }
 
 // ---- several kinds together ----

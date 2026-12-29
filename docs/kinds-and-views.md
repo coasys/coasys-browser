@@ -1,0 +1,109 @@
+# Kinds, views, and what a view may do
+
+[README](../README.md) · [Bridge](bridge.md) · [Map](map.md) · [Calls](calls.md) · **Kinds and views** · [Node](node.md) · [Checks](checks.md)
+
+What a place is made of, who may change it, and why a view from a space can do no harm. File names without a folder are in `web/src`.
+
+1. [What a view is](#what-a-view-is)
+2. [What a view can not do](#what-a-view-can-not-do)
+3. [What a button does](#what-a-button-does)
+4. [What a place is](#what-a-place-is)
+5. [Views in a space](#views-in-a-space)
+6. [Kinds in a space](#kinds-in-a-space)
+7. [The agent](#the-agent)
+
+## What a view is
+
+A view is a tree (`VIEW`). It says what is on the screen: components, loops, conditions, expressions, local state, questions (`ASK`) and what a press sends (`SEND`). It is
+text, and there is no code in it. `trees/examples/books.tree` is a short one.
+
+- `crates/ui-tree`: the tree, its text form, and every word of it (`vocab.rs`, `FORMAT 1`).
+- `crates/engine`: reads a `VIEW`, resolves loops, conditions, state, routes and expressions, and answers what changed.
+- `crates/we-expr`: WE's expression language, copied (MIT, see its `NOTICE.md`).
+- `trees/`: the views of the browser. `ported/` is made from WE's templates by `scripts/port.sh` (`LEFT-OUT.md` says what is missing). The others are written by hand.
+
+A view can come from three places: from this browser, from a space, or from me alone (kept on this device). Only the first is trusted.
+
+## What a view can not do
+
+Each wall stands by itself.
+
+| Wall | File |
+|---|---|
+| It has no code. An event names steps of the engine, and nothing else | `crates/engine/src/view.rs` |
+| It has no way to AD4M and none to the web: it can only ask the port of its own place, and call the few functions the page lends it | `crates/engine/src/session.rs` |
+| Some actions the engine refuses to every view, also to the browser's own | `crates/engine/src/guard.rs` |
+| For the others the browser asks the person, in its own words, when the view is not from the browser | `trust.ts`, `ask` in `engine.ts` |
+| It can not use an element that runs or loads something, and it can not give one an address that is code, or a style that lies over the browser | `NATIVE` in `renderer.tsx`, `safe.ts` |
+| What somebody wrote with WE's editor is read before WE's components get it | `blocks.ts` |
+| It may use up only so many steps: 20 million for one expression, 60 million in one go. Then that part is left out, and the page says so | `STEPS` in `session.rs` |
+| One from a space has 4,000 nodes at most, and may not be for a whole space, a person or the bar | `views.ts` |
+| Code comes from the page alone, by the content policy of the page | `web/index.html` |
+
+The preview server sends that policy as a header too, with `frame-ancestors 'none'`: whoever serves the page elsewhere has to do the same (`web/vite.config.ts`; `netlify.toml` does).
+
+One thing is left: pictures may come from any address with TLS. So a view, or a record with a picture, tells the server of that picture that somebody looks. And a text
+written with WE's editor can show a player of YouTube or Vimeo: the policy allows frames from these two.
+
+## What a button does
+
+A view may come from anybody. One that did not come with this browser sends nothing by itself: the browser says in one sentence, made
+from the action, what it will do (`trust.ts`). Every text of others in it is marked and has its address, and every argument is shown whole. The
+question is a dialog in the top layer, outside of every view, and no view changes while it is open. "Always" can be had only for adding something
+that can be taken away again, for that text of the view and that space; each time it says "Added a task · Undo".
+
+Some things no view may ask for at all, not even one of this repo: money, the wallet, taking data out, signing, secrets, rights, deleting a
+space, installing something, and answering for the person. The engine refuses them (`crates/engine/src/guard.rs`), by `GUARD` on an action, by a
+field that is a `SECRET`, or by its kind. They stand on the pages the browser draws itself.
+
+## What a place is
+
+Every address also answers `DESCRIBE`: a space, a group, a record, a language and the node, all in one form (`vocab.rs`). One sentence
+that says what it is for, its own fields with type, choices and sentence, what can be in it, its actions, its flows as steps, and who
+keeps the rules. `describe.ts` reads it and makes pages of sentences from it, in which every word can be opened, down to text and
+number. The browser tells seven kinds apart (private space, neighbourhood, group, record, expression, node, language) and no others.
+What a place does not say is named as missing. One that says nothing is read from what is in it, and the page says that too.
+
+`shapes.ts` makes the `CAN` and the description of a space from its shapes and flows. `memory.ts` is a space in the page with a DNA of
+its own: `trees/data/notes.tree`, `hall.tree` and `shelf.tree` differ in nothing but their trees. For AD4M the sentences are the hints
+of the shapes, fields and flows; it has none for a space itself, and nobody who keeps its rules.
+
+## Views in a space
+
+A space can bring views (`dna.ts`, `views.ts`): records with a key and a version, the text as a file of the node's file language. A change is one
+more version, so an earlier one can be brought back, on the page that says what the place is. Mine come first (kept on this device), then the
+space's, then the browser's. A view from a space is never trusted; one that can not be read or drawn is left out, and the level says why.
+The page that says what a place is ("DNA" in the bar, "More kinds …" in the tool bar) shows the map of its kinds and, beside it, what is installed by what
+brought it (`dna-map.ts`, `dna-board.tsx`). What comes with WE and the browser is folded away as "Built in" (`builtin.ts`).
+
+## Kinds in a space
+
+![An empty place asks what one wants to work with](img/empty.jpg)
+
+- **A set of kinds** is a tree in `trees/bundles`: kinds and flows that make sense together, each kind with an `ADDRESS`. That is what it is known by, so whoever
+  takes the same set, twice or at the same moment as somebody else, gets the same kinds. What is here already stays as it is, also another kind of the same
+  name. "State of affairs" has the address of WE's own.
+- **An empty place** asks in its middle what one wants to work with (`empty.ts`): State of affairs, Tasks, Notes, Decisions, then all sets, and "Only talk
+  for now", which only puts the cards away and opens the talk where there is one. Who takes a set writes the first thing right there. Only who joined and
+  has nothing yet is told to wait for the others.
+- **The name of a thing.** Each new kind marks one field as `identity` (`nameField`): AD4M then shows the model of an interpreted call the things that are
+  there, and does not make a second one of the same name. By hand two of one name stay two. A line, a loan and what is said have no such field.
+- **A kind** can get another name, icon, colour and sentence at any time, and more fields. The sentence is what the interpretation of a call goes by; a call
+  that is being read is read for new kinds from then on. A shape is written whole, so whoever added a field looks a moment later whether it is still there.
+- **A flow** gets more states and steps (`flowChange`). A new state stands after the one one comes from, and none before the first.
+- **Not offered**, because it would lose what somebody wrote or stop a vote: taking away or changing a field, a state, a step or a kind, and how many have to
+  agree to a state that is there. A field for one of WE's own kinds (`we://Topic`) neither: WE writes these anew whenever somebody opens the place there.
+
+- **A kind from a sentence**, where the node has a model for writing (`agent/sketch.ts`): a session that may only read writes a `SHAPE`, the page checks it, and it
+  opens as the form for a new kind. Only the person adds it. Without a model nothing of this is shown.
+
+All of it is asked each time, and only the page of the browser can ask for it (`GUARD`). Who may not change it sees the page without a button, and why.
+
+## The agent
+
+The tab "Agent" is a window on an AI session of the node (`node/sessions.ts`, `agent/`): model, history, loop and tools are the node's, and a reply
+goes on when the page is closed. The session may read this one space and write nothing. What it wants to change stands in its answer as a
+proposal; the browser checks it, sends it back up to three times, draws it beside the level, and puts it in after a yes. The preview says
+what each button writes, also when it empties a field. The model is the one the node uses by default. Without one the tab leads to where it is set up.
+
+How this is checked: [checks.md](checks.md#kinds-views-and-the-agent).

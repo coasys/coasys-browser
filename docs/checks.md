@@ -1,0 +1,143 @@
+# Run, check, measure
+
+[README](../README.md) · [Bridge](bridge.md) · [Map](map.md) · [Calls](calls.md) · [Kinds and views](kinds-and-views.md) · [Node](node.md) · **Checks**
+
+Every script says in its head what it needs. The checks and `scripts/serve.sh` have no port of their own: `PORT` names it, so that no check looks at the page of somebody else.
+
+1. [Two builds](#two-builds)
+2. [Without a node](#without-a-node)
+3. [With a throwaway node](#with-a-throwaway-node)
+4. [With several people](#with-several-people)
+5. [Kinds, views and the agent](#kinds-views-and-the-agent)
+6. [The node and the door](#the-node-and-the-door)
+7. [The program](#the-program)
+8. [Look into the bridge](#look-into-the-bridge)
+9. [Pictures, diagrams, and these pages](#pictures-diagrams-and-these-pages)
+10. [Address options](#address-options)
+
+## Two builds
+
+`start.sh` serves the build for people, from `web/dist`.
+
+The build for the checks (`scripts/serve.sh`, `VITE_CHECKS=1`, in `web/dist-checks`) is another one: it does not ask, keeps the token
+for the tab, and can be looked into from outside (`window.browser`).
+
+## Without a node
+
+What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts/units.mjs`, the build, `check.mjs` and `check-harm.mjs`.
+
+    (cd web && pnpm exec tsc --noEmit)
+    cargo test; node scripts/units.mjs
+    export PORT=4200; scripts/serve.sh; for c in '' -places -look -icons -home -list; do node scripts/check$c.mjs; done; scripts/serve.sh stop      # serves the build for the checks
+    node scripts/check-harm.mjs                                   # content of others that means harm, with the content policy and without
+    WAYS=one node scripts/check-harm.mjs                          # the same in what people get: the one map for all
+    node scripts/check-open-view.mjs                              # a view at its place on the map: its box, what is typed in it, a phone, the keys
+    node scripts/measure.mjs --rounds=2 "--case=5 live=live=5&tick=250"
+    node scripts/treecost.mjs
+    PORT=4179 node scripts/check-theme.mjs                        # any theme after any other, against a fresh page, and a space as a map
+    node scripts/check-names.mjs                                  # no file outside the adapters names a call of the executor
+
+`check-names.mjs` is not in CI, and four of its eight parts are red (29 Dec 2026): `sheet.ts` names lists of the node and three kinds, `main.tsx` has the word “waiting”,
+and `ice.ts` and `suggest.ts` import from an adapter. That no file names a call of the executor holds.
+
+## With a throwaway node
+
+A real executor with its own data (`AD4M_WORLD` is an empty folder, outside the repo):
+
+    export AD4M_WORLD=/tmp/ad4m-world
+    AD4M_EXECUTOR=/path/to/ad4m-executor node scripts/ad4m-world.mjs start    # 688 records in three spaces, AD4M_BIG=n for more
+    node scripts/check-ad4m.mjs
+    node scripts/check-share.mjs                                  # sharing a space from the home, joining, leaving
+    node scripts/world-write.mjs                                  # once: spaces for writing and talking
+    node scripts/world-places.mjs                                 # once: the three test spaces, as far as AD4M can hold them
+    node scripts/check-ad4m-places.mjs                            # these, and places moved by two people
+    node scripts/check-ad4m-list.mjs                              # the list and the filter over 400 records
+    node scripts/check-write.mjs                                  # records, chat, calls, two windows
+    node scripts/check-build.mjs                                  # the build for people: closed, and a link is asked about
+    node scripts/measure-live.mjs                                 # a busy space of 1,000 records
+    node scripts/measure.mjs --write "--case=a group=river|Observation;"
+    node scripts/ad4m-world.mjs stop
+
+## With several people
+
+Separate people, two executors and a link server that carries signals between them (what is needed stands in the head of the script):
+
+    AD4M_WORLD=… AD4M_TOOLS=… AD4M_LINKS=… LINK_BUNDLE=… node scripts/people-world.mjs start
+    AD4M_WORLD=… node scripts/check-people.mjs                    # names, invitations, calls between four people
+    AD4M_WORLD=… node scripts/check-plan.mjs                      # an empty place, a set, a goal and what is below it, how it stands, a call: by two people at two nodes
+    AD4M_WORLD=… node scripts/check-around.mjs                    # who is where, pointers, follow
+    AD4M_WORLD=… node scripts/world-coasys.mjs                    # one more space, with the shapes of the Coasys app
+    AD4M_WORLD=… node scripts/check-bare.mjs                      # a joined space whose kinds the node holds back
+    AD4M_WORLD=… node scripts/check-calls.mjs                     # calls in it, and by the relay
+    AD4M_WORLD=… node scripts/check-onmap.mjs                     # the people of a call on the map: two, and five with FIVE=1
+    AD4M_WORLD=… node scripts/check-who.mjs                       # who takes a thing: faces on the map, in the tree and the list; after world-who.mjs
+    AD4M_WORLD=… node scripts/check-undo.mjs                      # what I did last taken back, by two people at two nodes; after world-hand.mjs
+    AD4M_WORLD=… [PART=…] node scripts/check-hand.mjs             # moving, putting below, connecting; after world-hand.mjs. Parts at once need a world each
+    AD4M_WORLD=… node scripts/check-link.mjs                      # a link to one thing, and where one was after a reload; after world-who.mjs
+    node scripts/check-pace.mjs                                   # 60 pictures a second with 650 things and five of them
+    AD4M_WORLD=… node scripts/check-ways.mjs                      # through the node, directly, and the switch between
+    AD4M_WORLD=… node scripts/world-talk.mjs                      # a space as We makes it, and one with nothing in it: new for each run
+    AD4M_WORLD=… node scripts/check-talk.mjs                      # the chat of every shared place
+    AD4M_WORLD=… VOICES=… node scripts/check-said.mjs             # the transcript at the side, in and after a call, needs the same
+    AD4M_WORLD=… VOICES=… node scripts/check-transcript.mjs       # needs a speech model at both nodes, and two spoken wav files
+    AD4M_WORLD=… VOICES=… MODEL_PORT=… node scripts/check-suggest.mjs   # what is said stands dashed on the map; after world-suggest.mjs, anew each time
+    AD4M_WORLD=… MODEL_URL=… MODEL=… node scripts/count-suggest.mjs      # the same with a real model on this computer: how much of it is right
+    AD4M_WORLD=… VOICES=… node scripts/check-found.mjs            # needs a language model too, and a new world-coasys each time
+    SETTINGS=1 … node scripts/check-relay.mjs                     # a relay for calls, over a throwaway one: see its head
+    AD4M_WORLD=… node scripts/people-world.mjs stop
+
+## Kinds, views and the agent
+
+    node scripts/check-dna.mjs; AD4M_WORLD=… node scripts/check-agent.mjs       # the second with a scripted model (`fake-model.mjs`)
+    AD4M_WORLD=… node scripts/check-bundles.mjs                                 # two people at two nodes (`people-world.mjs`): an empty place, together, also in a call, what a model is given
+    AD4M_WORLD=… node scripts/check-sentence.mjs                                # a kind from a sentence, with a scripted model
+    TEST_HOME=/tmp/an/empty/folder node desktop/scripts/check-agent.mjs         # in the program: the small model it can download, and the scripted one
+    AD4M_WORLD=… KIND=LLAMA_SERVER MODEL=… MODEL_URL=http://127.0.0.1:… node scripts/play-agent.mjs 3 <folder>      # with a real one
+
+## The node and the door
+
+    AD4M_WORLD=… PORT=4179 node scripts/check-node.mjs      # two callers, create, rename, remove, lock, unlock
+    AD4M_WORLD=… PORT=4179 node scripts/check-sheet.mjs     # the page, with and without a node
+    AD4M_WORLD=… node scripts/check-can.mjs                 # the forecast of every guard against the executor
+    node scripts/node-sort.mjs                              # every method, sorted by what it is to an interface
+
+The door, with AD4M's own test identity store and key holder, on this machine only (see the head of `identity-world.mjs`):
+
+    AD4M_TOOLS=… AD4M_SITE=… AD4M_WORLD=/empty/folder node scripts/check-door.mjs
+    AD4M_TOOLS=… AD4M_SITE=… AD4M_WORLD=/empty/folder node scripts/check-stay.mjs   # a reload, a new tab, a node that is away, log out, a session that ended
+
+## The program
+
+    desktop/pack.sh
+    (cd desktop && node --test test/*.test.js)
+    TEST_HOME=/tmp/an/empty/folder node desktop/scripts/check.mjs                 # needs a display; APP=….AppImage for the packed one
+    TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-newid.mjs [pictures]       # a new identity
+    TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-connect.mjs [pictures]     the whole way, with a second person
+    TEST_HOME=… AD4M_TOOLS=… SITE_REPO=… node desktop/scripts/check-ways.mjs [pictures]        with an ID that was made on the site
+
+`check-connect.mjs` needs a site that has the page `/invite`; without it everybody may join instead.
+
+## Look into the bridge
+
+What [bridge.md](bridge.md) says is taken from these two. They need the world of several people, and more places in it:
+
+    FIVE=1 AD4M_WORLD=… AD4M_TOOLS=… AD4M_LINKS=… LINK_BUNDLE=… node scripts/people-world.mjs start
+    AD4M_WORLD=… node scripts/world-readme.mjs questions forty many
+    AD4M_WORLD=… PORT=… node scripts/trace-bridge.mjs             # one view and one press, through every layer
+    AD4M_WORLD=… PORT=… [DAYS=3] [SAY=1] node scripts/count-open.mjs     # what is asked when one opens a place. Counts and times: run it alone
+
+`SAY=1` prints every message with its params.
+
+## Pictures, diagrams, and these pages
+
+    AD4M_WORLD=… node scripts/world-readme.mjs spring ground questions own       # in a new world
+    AD4M_WORLD=… PORT=… node scripts/pictures.mjs                 # docs/img
+    node scripts/diagrams.mjs                                     # docs/*.svg
+    node scripts/check-docs.mjs                                   # every link leads somewhere, and every file that is named is there
+
+## Address options
+
+With `?meter=1` the page shows the frame times of the last zoom at the bottom. Other address options: `live=N` (keep N frames live),
+`cap=N`, `copies=N`, `tick=ms` (data changes that often), `hold=0` (views change while the camera moves),
+`scene=hand` (frames mounted by hand, without the engine). `?why=1` says why there is a
+chat at a place, or why not. `?closed=1` and `?node=all` are about [the node](node.md#the-node-behind-the-gear).

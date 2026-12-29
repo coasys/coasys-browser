@@ -1170,14 +1170,14 @@ const begin = (line: Rpc) => BEGINNINGS.map(({ from, label, icon, share, kinds: 
   return { key: from, label, icon, share, hue: Number(part(tree, 'COLOUR')?.[1] ?? 90), name: label, whatFor: `It begins with ${kinds.slice(0, -1).join(', ')} and ${kinds.at(-1)}.`, make: (name: string) => makeSpace(line, known ? READY[from] : dnaOf(tree), name, Boolean(share)) };
 });
 /** Me, until it hangs in the corner. `?me=page` opens the layer. It asks nothing until a line is handed to it. */
-const me = q.get('me') === 'page' ? mePage() : undefined;
-if (me) document.body.append(me.el);
+const meLayer = q.get('me') === 'page' ? mePage() : undefined;
+if (meLayer) document.body.append(meLayer.el);
 let meTicket = 0;
 const hearMe = (line?: Rpc): void => {
-  if (!me) return;
+  if (!meLayer) return;
   const mine = ++meTicket;
-  if (!line) return void me.show({});
-  void readMe(line).then((known) => { if (mine === meTicket) me.show(known); }, () => { if (mine === meTicket) me.show({}); });
+  if (!line) return void meLayer.show({});
+  void readMe(line).then((known) => { if (mine === meTicket) meLayer.show(known); }, () => { if (mine === meTicket) meLayer.show({}); });
 };
 if (shown === world)
   document.body.append(
@@ -1234,5 +1234,5 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, sets, map, outline, maybes, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, side, tools, panel, since: () => sinceLine, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands, me } });
-if (me) me.open();
+if (CHECKS) Object.assign(window, { browser: { look, sets, map, outline, maybes, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, side, tools, panel, since: () => sinceLine, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands, me: meLayer } });
+if (meLayer) meLayer.open();

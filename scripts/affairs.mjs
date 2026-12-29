@@ -95,13 +95,13 @@ const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
 const link = (action, predicate) => [{ action, source: 'this', predicate, target: 'value' }];
 const text = (path, name, more = {}) => ({ path, name, datatype: `${XSD}string`, max_count: 1, writable: true, setter: link('setSingleTarget', path), ...more });
 const refs = (path, name, target, many) => ({ path, name, node_kind: 'IRI', relation_kind: many ? 'hasMany' : 'hasOne', ...(many ? {} : { max_count: 1 }), ...(target ? { target_class_name: target } : {}), adder: link('addLink', path), remover: link('removeLink', path) });
-const made = (cls, properties) => { const flag = { source: 'this', predicate: RDF, target: cls }; return SHACLShape.fromJSON({ target_class: cls, properties: [{ path: RDF, name: 'type', has_value: cls, min_count: 1, max_count: 1 }, ...properties], constructor_actions: [{ action: 'addLink', ...flag }], destructor_actions: [{ action: 'removeLink', ...flag }] }); };
+const made = (cls, properties, hint) => { const flag = { source: 'this', predicate: RDF, target: cls }; return SHACLShape.fromJSON({ target_class: cls, ...(hint ? { interpretation_hint: hint } : {}), properties: [{ path: RDF, name: 'type', has_value: cls, min_count: 1, max_count: 1 }, ...properties], constructor_actions: [{ action: 'addLink', ...flag }], destructor_actions: [{ action: 'removeLink', ...flag }] }); };
 export const SOA = 'we://bundle/project-management/StateOfAffair';
 export const SLIP = 'soa://Slip';
 /** The kinds as a node has them. We's state has more links to its own kind than the one that makes the tree. */
-export const shapes = () => [
-  made(SOA, [text('soa://title', 'title', { min_count: 1, identity: true }), text('soa://status', 'status', { in: COLOURS.map(([value, label]) => ({ value, label })) }), text('soa://description', 'description'), refs('soa://rel_blocks', 'blocks', 'StateOfAffair', true), refs('soa://rel_requires', 'requires', 'StateOfAffair', true), refs('soa://rel_similar', 'similar', 'StateOfAffair', true)]),
-  made(SLIP, [text('soa://text', 'text', { min_count: 1, identity: true }), refs('soa://about', 'about')]),
+export const shapes = (hints = {}) => [
+  made(SOA, [text('soa://title', 'title', { min_count: 1, identity: true }), text('soa://status', 'status', { in: COLOURS.map(([value, label]) => ({ value, label })) }), text('soa://description', 'description'), refs('soa://rel_blocks', 'blocks', 'StateOfAffair', true), refs('soa://rel_requires', 'requires', 'StateOfAffair', true), refs('soa://rel_similar', 'similar', 'StateOfAffair', true)], hints.state),
+  made(SLIP, [text('soa://text', 'text', { min_count: 1, identity: true }), refs('soa://about', 'about')], hints.note),
 ];
 /** All of it as writes for a node: the lowest first, so that each names what is there. */
 export const writes = (states = STATES) => [...states].reverse().map((s) => ({ op: 'create', class: SOA, id: `soa://${s.id}`, values: { title: s.title, status: s.status, ...(s.needs.length ? { requires: s.needs.map((n) => `soa://${n}`) } : {}) } }));

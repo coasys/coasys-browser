@@ -18,12 +18,15 @@ import { type Change, type PageSource, part, textOf, type Tree } from '../tree';
 import { before, both, type Query, queryOf } from './ask';
 import { UNREAD } from '../node/caller';
 import { refused, type Writer } from '../node/source';
+import { Literal } from '@coasys/ad4m';
+import { readDescription } from '../describe';
+import { choiceOf } from '../stand';
 import { copies, type Flow, groupOf, insideOf, intoOf, isReference, kindOf, Offers, readInto, type Run, runTree, SELF, type Shape, type Tie, tiedTo, valuesFor } from '../shapes';
 import { fileOf, type Json, MARK, MARK_FIELD, MARK_SHAPE, marksOf, NOTE, noteOf, noteTarget, shapeJson, TUNED, VIEW, VIEW_FIELD, VIEW_SHAPE, viewsOf } from './kinds';
 import { bundleDna, flowMore } from './dna';
 import { sameName } from './people';
 import { Around } from './around';
-import { CHILD, EXTRACTED, Found, HEARD, ownKind, ONLY, RECOGNISED } from './found';
+import { CHILD, EXTRACTED, Found, HEARD, NOTHING, ownKind, ONLY, QUIET, RECOGNISED, SKIPPED } from './found';
 import coasys from './coasys.json';
 import { ANSWERED, answersOf, BEGIN, beginOf, callOf, callValues, CHANNEL, COLLECTION, COMMENT, commentOf, commentOps, HOME, homeValues, isFeed, LINE, MESSAGE, onlySaid, ROOT, SAY, type TalkForm, talkForm, talkOf, TYPED, unheard } from './we';
 import { EVERY, Glimpse, Presence } from './presence';
@@ -470,7 +473,7 @@ export class Ad4mSpace implements PageSource {
           if (root) Object.assign(op, { parent: { id: root, relation: 'children', model: COLLECTION } });
         }
         if (name === SAY && does === 'say') await this.makeHome();
-        return await (op || ops.length ? this.writer!.write(uuid, op ? [op] : ops) : does === 'judge' ? (name === 'only' ? this.writer!.note(uuid, address, ONLY, () => 'coasys://yes') : this.found!.judge(address, name === 'keep')) : does === 'find' ? this.find(address.slice(FOUND.length), name!) : does === 'step' ? this.step(address, offer) : this.writer!.rename(uuid, String(values.NAME)));
+        return await (op || ops.length ? this.writer!.write(uuid, op ? [op] : ops).then((done) => (name === 'edit' ? this.owned(address, Object.keys(values)).then(() => done) : done)) : does === 'judge' ? (name === 'only' ? this.writer!.note(uuid, address, ONLY, () => 'coasys://yes') : this.judge(address, name === 'keep')) : does === 'find' ? this.find(address.slice(FOUND.length), name!) : does === 'step' ? this.step(address, offer) : this.writer!.rename(uuid, String(values.NAME)));
       } catch (e) {
         if (!twice || !left || (e as RpcError).code !== 409) throw e;
         await new Promise((r) => setTimeout(r, 40 + Math.random() * 120));
@@ -1206,15 +1209,14 @@ export class Ad4mSpace implements PageSource {
         const { rows } = await this.reader.query(uuid, f.line, { ...at, order: [['timestamp', 'ASC']], limit: WHOLE });
         return rows.filter((r) => !f.source || HEARD.includes(String(r.source))).map((r) => ({ id: r.id, by: String(r.author ?? ''), text: String(r[f.text.name] ?? ''), at: String(r.createdAt ?? '') }));
       },
-      others: async (call) => (await Promise.all(this.sought(call).map((cls) => this.reader.query(uuid, cls, { order: [['timestamp', 'DESC']], limit: 200 })))).flatMap(({ rows }) => rows.map((r) => ({ id: r.id, title: String(r.title ?? r.name ?? '') }))),
+      tells: (call, bad) => this.writer!.note(uuid, call, NOTHING, () => Literal.from(bad ? 'yes' : 'no').toUrl()),
+      worth: (mark) => { const t = mark.kind === 'update' && this.records.get(mark.base)?.tree; const how = t && this.saysHow(String(part(t, 'OF')?.[1] ?? ''))?.path; return !how || mark.values.some(([path]) => path !== how); },
+      titles: async (ids) => new Map(await Promise.all(ids.map(async (id) => [id, await this.titled(id)] as const))),
+      skipped: (call, title) => this.writer!.state(uuid, [{ source: call, predicate: SKIPPED, target: Literal.from(title).toUrl() }]),
+      others: async (call) => (await Promise.all(this.sought(call).map((cls) => this.reader.query(uuid, cls, { order: [['timestamp', 'DESC']], limit: 200 }).then(({ rows }) => ({ cls, rows }))))).flatMap(({ cls, rows }) => rows.map((r) => ({ id: r.id, title: titleOf(this.toTree(this.groups!.get(this.nameOf([...this.groups!.values()].find((g) => g.shape.cls === cls)!.shape))!, r)), at: String(r.createdAt ?? '') }))),
       keysOnly: async (ids) => {
-        const of = await this.reader.classesOf(uuid, ids);
         const out: string[] = [];
-        for (const id of ids) {
-          const shape = ownKind([...this.groups!.values()].map((g) => g.shape), of[id]);
-          const name = shape && titleOf(this.toTree(this.groups!.get(this.nameOf(shape))!, (await this.reader.query(uuid, shape.cls, { where: { id: [id] } })).rows[0] ?? { id }));
-          if (name && isDid(name)) out.push(id);
-        }
+        for (const id of ids) if (isDid(await this.titled(id))) out.push(id);
         return out;
       },
       recognise: (call, base) => !this.form!.we ? Promise.resolve() : this.writer!.write(uuid, [{ op: 'update', class: COLLECTION, id: call, add: { recognised: [base] } }]),
@@ -1225,6 +1227,43 @@ export class Ad4mSpace implements PageSource {
       },
     });
     return true;
+  }
+  /** What a record is called, asked of the node. */
+  private async titled(id: string): Promise<string> {
+    const { uuid } = this.handle;
+    const shape = ownKind([...this.groups!.values()].map((g) => g.shape), (await this.reader.classesOf(uuid, [id]))[id]);
+    const row = shape && (await this.reader.query(uuid, shape.cls, { where: { id: [id] } })).rows[0];
+    return row ? titleOf(this.toTree(this.groups!.get(this.nameOf(shape))!, row)) : '';
+  }
+  /** Somebody gave a suggestion other words: what the model said there is not to come back when it is kept. */
+  private async owned(id: string, fields: string[]): Promise<void> {
+    const mark = this.finds ? this.found?.mark(id) : undefined;
+    const of = mark && this.groups?.get(String(part(this.records.get(id)?.tree ?? n(''), 'OF')?.[1] ?? ''))?.shape;
+    if (mark?.kind === 'create') for (const p of of?.properties ?? []) if (p.name && fields.includes(p.name) && mark.values.some(([path]) => path === p.path)) await this.found!.drop(id, p.path);
+  }
+  /** The field that says how far a thing of a kind is, where one does. */
+  private saysHow(kind: string): { cls: string; name: string; path: string } | undefined {
+    const shape = this.groups?.get(kind)?.shape;
+    const field = shape && choiceOf(readDescription(n('DESCRIPTION', '', ...kindOf(kind, new Map([...this.groups!].map(([name, g]) => [name, g.shape])), this.flows))));
+    const path = field && shape!.properties.find((p) => p.name === field.name)?.path;
+    return path ? { cls: shape!.cls, name: field.name, path } : undefined;
+  }
+  /**
+   * Somebody keeps a suggestion or does not want it. How far a thing is no model says: what it wrote there is taken out before the thing is
+   * kept, and of a change to a thing that was there only the rest is.
+   */
+  private async judge(id: string, keep: boolean): Promise<void> {
+    const mark = this.found!.mark(id);
+    const record = this.records.get(id)?.tree;
+    const title = record ? titleOf(record) : '';
+    const { uuid } = this.handle;
+    const says = keep && record ? this.saysHow(String(part(record, 'OF')?.[1] ?? '')) : undefined;
+    if (says && mark?.values.some(([p]) => p === says.path)) {
+      // To accept it writes what the model said once more: so that goes first.
+      await this.found!.drop(id, says.path);
+      if (mark.kind === 'create') await this.writer!.write(uuid, [{ op: 'update', class: says.cls, id, set: { [says.name]: '' } }]);
+    }
+    await this.found!.judge(id, keep, keep || mark?.kind === 'update' ? '' : title);
   }
   /**
    * A call nobody gave a name is named by when it began. Where the map says that itself it is left to it: of a call that is
@@ -1247,32 +1286,50 @@ export class Ad4mSpace implements PageSource {
     const name = of && (call.length || of.parents.some((i) => i.endsWith('#CallShape'))) ? this.byTime(of, record) : [];
     if (!this.finds) return [...name, ...call];
     const mark = this.found!.mark(id);
-    const said = this.found!.said(id, titleOf(record));
+    const said = this.found!.said(id, titleOf(record), textOf(record, 'AT'));
     const shape = of;
+    const how = mark?.kind === 'update' && of ? this.saysHow(String(part(record, 'OF')![1]))?.path : undefined;
     const changes = mark?.kind === 'update' ? mark.values.flatMap(([path, value]) => {
+      if (path === how) return [];
       const p = shape?.properties.find((x) => x.path === path);
       const now = p?.name ? part(record, p.name)?.[1] : undefined;
       const text = (v: unknown): string => { const plain = v && typeof v === 'object' && 'data' in v ? (v as { data: unknown }).data : v; return typeof plain === 'object' ? JSON.stringify(plain) : String(plain ?? ''); };
       return p?.name && text(value) !== String(now ?? '') ? [n('CHANGE', null, n('NAME', p.name), n('TO', text(value)))] : [];
     }) : [];
-    return [...name, ...call, ...(mark ? [n('SUGGESTED', mark.kind, ...changes)] : []), ...(said ? [n('SAID', said.n, n('BY', said.by))] : []), ...(call.length ? [ref('FOUND', FOUND + id)] : [])];
+    return [...name, ...call, ...(mark && (mark.kind === 'create' || changes.length) ? [n('SUGGESTED', mark.kind, ...changes, ...(said?.by ? [n('BY', said.by), n('SAID_AT', said.at), n('LINE', clip(said.line, 200))] : []), ...(mark.run ? [n('RUN_OF', mark.run)] : []))] : []), ...(said?.n ? [n('SAID', said.n, n('BY', said.by))] : []), ...(call.length ? [ref('FOUND', FOUND + id)] : [])];
   }
   /** The kinds a call is read for: those whose shape says in a sentence when one is meant. Lines between things are not drawn from here yet. */
-  private sought = (call: string): string[] => {
+  private sought = (call: string): string[] => this.findable(call).filter((c) => !this.quiet.includes(c));
+  /** The kinds nobody wants to have suggested here: said for everybody in the place. */
+  private quiet: string[] = [];
+  private quietRead = false;
+  private async readQuiet(): Promise<void> {
+    this.quietRead = true;
+    const list = (await this.reader.links(this.handle.uuid, { source: SELF, predicate: QUIET })).at(-1)?.target;
+    const now = ((): string[] => { try { return (JSON.parse(list ?? '[]') as unknown[]).map(String); } catch { return []; } })();
+    if (JSON.stringify(now) === JSON.stringify(this.quiet)) return;
+    this.quiet = now;
+    for (const call of this.hung.calls) this.log.push({ address: FOUND + call });
+    this.tell();
+  }
+  private findable = (call: string): string[] => {
     const set = String(part(this.records.get(call)?.tree ?? n(''), 'extractionTargets')?.[1] ?? '');
     const names = ((): string[] | undefined => { try { const v = JSON.parse(set) as unknown; return Array.isArray(v) ? v.map(String) : undefined; } catch { return undefined; } })();
-    return [...this.groups!.values()].map((g) => g.shape).filter((s) => s.hint && !s.cls.startsWith('ad4m://') && !s.connects && ![this.form?.call, this.form?.line].includes(s.cls) && s.cls !== 'we://Relationship' && (!names || names.includes(s.name))).map((s) => s.cls);
+    return [...this.groups!.values()].map((g) => g.shape).filter((s) => s.hint && !s.cls.startsWith('ad4m://') && !s.connects && !this.onlySaid(this.nameOf(s)) && !s.parents.some((i) => i.endsWith('#CallShape')) && ![this.form?.call, this.form?.line].includes(s.cls) && s.cls !== 'we://Relationship' && (!names || names.includes(s.name))).map((s) => s.cls);
   };
   private canFind(call: string): Tree {
     const { on, open } = this.found!.at(call);
-    return ['CAN', FOUND + call, true, [on ? action('off', 'find', 'Stop interpreting') : action('on', 'find', 'Interpret'), ...(open.length ? [action('all', 'find', 'Keep all new ones')] : [])]];
+    return ['CAN', FOUND + call, true, [on ? action('off', 'find', 'Stop interpreting') : action('on', 'find', 'Interpret'), ...(open.length ? [action('all', 'find', 'Keep all new ones')] : []), ...this.findable(call).map((c) => { const { name, shape } = [...this.groups!.values()].find((g) => g.shape.cls === c)!; return action(`${this.quiet.includes(c) ? 'with' : 'without'}.${name}`, 'find', shape.label ?? name); })]];
   }
   private finding(call: string): Tree {
     const f = this.found!.at(call);
+    if (!this.quietRead) void this.readQuiet();
     const kinds = this.sought(call).map((c) => [...this.groups!].find(([, g]) => g.shape.cls === c)![0]);
-    return n('GROUP', null, n('NAME', FOUND + call), n('STATE', f.state), ...(f.known ? [] : [pending]), n('BEHIND', f.behind), n('LINES', f.lines), n('OPEN', f.open.length), n('CHANGES', f.changes), ...(f.by ? [n('BY', f.by)] : []),
+    // What nobody wanted and was found once more is on its way out: it is shown to nobody.
+    const out = new Set(f.open.filter((id) => { const t = this.records.get(id)?.tree; return t && this.found!.said(id, titleOf(t), textOf(t, 'AT'))?.no; }));
+    return n('GROUP', null, n('NAME', FOUND + call), n('STATE', f.state), ...(f.known ? [] : [pending]), n('BEHIND', f.behind), n('LINES', f.lines), n('OPEN', f.open.length - out.size), n('CHANGES', f.changes), ...(f.by ? [n('BY', f.by)] : []),
       ...(f.detail ? [n('WHAT', clip(f.detail, 200))] : []), ...(f.lacks ? [n('LACKS', f.lacks)] : []), ...kinds.map((k) => n('SEEKS', this.groups!.get(k)!.shape.label ?? k)),
-      ...f.items.map((i) => ref('REF', i)), this.canFind(call), ...(this.last.get(FOUND + call) ?? []));
+      ...f.items.filter((i) => !out.has(i)).map((i) => ref('REF', i)), ...f.again.map(([id, at]) => n('AGAIN', id, n('AT', at))), this.canFind(call), ...(this.last.get(FOUND + call) ?? []));
   }
   private async reads(call: string, on: boolean, classes: string[]): Promise<void> {
     const parent = on ? await this.root().catch(() => undefined) : undefined;
@@ -1280,8 +1337,17 @@ export class Ad4mSpace implements PageSource {
   }
   private async find(call: string, what: string): Promise<unknown> {
     if (what === 'all') {
-      for (const id of this.found!.at(call).open) await this.found!.judge(id, true);
+      for (const id of this.found!.at(call).open) await this.judge(id, true);
       return undefined;
+    }
+    const kind = /^with(out)?\.(.*)$/.exec(what);
+    if (kind) {
+      const cls = this.groups!.get(kind[2]!)!.shape.cls;
+      await this.readQuiet();
+      const now = [...this.quiet.filter((c) => c !== cls), ...(kind[1] ? [cls] : [])];
+      await this.writer!.note(this.handle.uuid, SELF, QUIET, () => Literal.from(JSON.stringify(now)).toUrl());
+      this.quiet = now;
+      return this.found!.follow(this.sought, (c, classes) => this.reads(c, true, classes));
     }
     const on = what === 'on';
     const classes = this.sought(call);
@@ -1783,6 +1849,7 @@ export class Ad4mSpace implements PageSource {
       if (all || links.some((l) => mine.has(l.predicate) && l.predicate.startsWith('we://'))) for (const [level, p] of this.places) (p.stale = true), this.log.push({ address: level === SELF ? '' : level });
     }
     this.found?.heard(links, all);
+    if (this.quietRead && (all || links.some((l) => l.predicate === QUIET))) void this.readQuiet();
     if (this.groups && (all || links.some((l) => l.predicate === SPACE.type || l.predicate === this.form?.type[0] || this.talkFlags.has(l.predicate)))) this.askNews();
     const { form } = this;
     if (form && (all || links.some((l) => l.predicate === EXTRACTED || l.predicate === ONLY || l.predicate.startsWith('ad4m://interp') || l.predicate === form.type[0] || !form.to.held && l.predicate === form.to.path || this.hung.calls.includes(l.source) || this.hung.kinds.has(l.source)))) this.hung.stale = true, this.guess(links, form), this.log.push({ address: '' });

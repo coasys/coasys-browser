@@ -190,7 +190,7 @@ VIEW
                   DO ( CALL ( PROFILE call, NAME write ) )
                 we:icon ( PROP ( NAME name, VALUE "text-aa" ), PROP ( NAME size, VALUE "var(--call-icon, 24px)" ) )
         IF
-          TEST ( EXPR "call.writing" )
+          TEST ( EXPR "call.writing && (win.wide || !call.finding)" )
           THEN
             we:tooltip
               PROP ( NAME content, VALUE "Read the transcript" )
@@ -205,22 +205,43 @@ VIEW
                   DO ( CALL ( PROFILE call, NAME read ) )
                 we:icon ( PROP ( NAME name, VALUE "article" ) )
                 we:text ( TEXT ( EXPR "`${call.count}`" ) )
+        # What a model makes of it: one switch for everybody in the call, and everybody sees that it is on.
         IF
-          TEST ( EXPR "call.open > 0" )
+          TEST ( EXPR "call.finds && (win.wide || call.finding)" )
           THEN
             we:tooltip
-              PROP ( NAME content, VALUE "What was found in this call, and nobody has looked at" )
+              PROP ( NAME content, EXPR "call.bad ? call.bad : (call.finding ? 'Interpret is on, for everybody in this call' : 'Interpret: a language model suggests what could stand on the map. For everybody in this call')" )
               PROP ( NAME placement, VALUE "bottom" )
               we:button
-                PROP ( NAME variant, VALUE "soft" )
+                PROP ( NAME square, VALUE true )
+                PROP ( NAME height, VALUE "var(--call-key, 46px)" )
+                PROP ( NAME data-key, VALUE true )
+                PROP ( NAME variant, EXPR "call.finding ? (call.bad ? 'soft' : 'solid') : 'ghost'" )
+                PROP ( NAME pressed, EXPR "call.finding" )
+                PROP ( NAME label, EXPR "call.finding ? (call.bad ? 'Interpret: it went wrong' : 'Stop interpreting') : 'Interpret'" )
+                PROP ( NAME data-do, VALUE "find-key" )
+                PROP ( NAME data-bad, EXPR "call.bad ? 'yes' : null" )
+                PROP ( NAME tone, EXPR "call.bad ? 'danger' : ''" )
+                ON ( EVENT click )
+                  DO ( CALL ( PROFILE call, NAME find ) )
+                we:icon ( PROP ( NAME name, EXPR "call.bad ? 'warning' : 'sparkle'" ), PROP ( NAME size, VALUE "var(--call-icon, 24px)" ) )
+        # How many wait. On a phone the map says it.
+        IF
+          TEST ( EXPR "call.waits > 0 && win.wide" )
+          THEN
+            we:tooltip
+              PROP ( NAME content, VALUE "Go through them, one after the other" )
+              PROP ( NAME placement, VALUE "bottom" )
+              we:button
+                PROP ( NAME variant, VALUE "ghost" )
                 PROP ( NAME gap, VALUE "tight" )
                 PROP ( NAME height, VALUE "var(--call-key, 46px)" )
-                PROP ( NAME data-do, VALUE "new" )
-                PROP ( NAME label, EXPR "`Show ${call.open} new`" )
+                PROP ( NAME data-do, VALUE "round" )
+                PROP ( NAME label, EXPR "`${call.waits} ${call.waits == 1 ? 'suggestion waits' : 'suggestions wait'}: go through them`" )
                 ON ( EVENT click )
-                  DO ( CALL ( PROFILE call, NAME lines ) )
-                we:icon ( PROP ( NAME name, VALUE "sparkle" ) )
-                we:text ( TEXT ( EXPR "`${call.open}`" ) )
+                  DO ( CALL ( PROFILE call, NAME round ) )
+                we:icon ( PROP ( NAME name, VALUE "chat-circle-dots" ) )
+                we:text ( TEXT ( EXPR "`${call.waits}`" ) )
         we:popover
           PROP ( NAME placement, EXPR "call.size == 'small' ? 'bottom' : 'top'" )
           we:tooltip
@@ -269,6 +290,24 @@ VIEW
                   we:text ( PROP ( NAME fontSize, VALUE "200" ), TEXT "Screen share" )
                   IF
                     TEST ( EXPR "call.screen" )
+                    THEN
+                      we:icon ( PROP ( NAME name, VALUE "check" ), PROP ( NAME size, VALUE "xs" ), PROP ( NAME weight, VALUE "bold" ), PROP ( NAME color, VALUE "accent" ) )
+            IF
+              TEST ( EXPR "!win.wide && call.finds" )
+              THEN
+                we:menu-item
+                  PROP ( NAME data-do, VALUE "find-line" )
+                  PROP ( NAME selected, EXPR "call.finding" )
+                  PROP ( NAME px, VALUE "item" )
+                  PROP ( NAME py, VALUE "100" )
+                  PROP ( NAME gap, VALUE "related" )
+                  PROP ( NAME fontSize, VALUE "200" )
+                  ON ( EVENT select )
+                    DO ( CALL ( PROFILE call, NAME find ) )
+                  we:icon ( PROP ( NAME name, VALUE "sparkle" ), PROP ( NAME size, VALUE "sm" ) )
+                  we:text ( PROP ( NAME fontSize, VALUE "200" ), TEXT "Interpret" )
+                  IF
+                    TEST ( EXPR "call.finding" )
                     THEN
                       we:icon ( PROP ( NAME name, VALUE "check" ), PROP ( NAME size, VALUE "xs" ), PROP ( NAME weight, VALUE "bold" ), PROP ( NAME color, VALUE "accent" ) )
             IF
@@ -387,6 +426,18 @@ VIEW
             ON ( EVENT click )
               DO ( CALL ( PROFILE call, NAME read ) )
             we:text ( PROP ( NAME truncate, VALUE true ), TEXT <call/latest> )
+      # At a pause, in the same spot: that something waits. Nothing in the row moves for it.
+      IF
+        TEST ( EXPR "call.wait && !call.latest && call.size == 'small' && win.wide && !win.said" )
+        THEN
+          we:button
+            PROP ( NAME size, VALUE "sm" )
+            PROP ( NAME variant, VALUE "soft" )
+            PROP ( NAME data-latest, VALUE true )
+            PROP ( NAME data-pause, VALUE true )
+            ON ( EVENT click )
+              DO ( CALL ( PROFILE call, NAME round ) )
+            we:text ( TEXT <call/wait> )
       IF
         TEST ( EXPR "win.sheet" )
         THEN

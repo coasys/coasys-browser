@@ -21,7 +21,7 @@ export interface Ground {
   /** The one in the middle, which everything here hangs on. */
   whole(): { x: number; y: number; r: number; w: number; h: number } | undefined;
   /** What nobody may stand on: words, cards, and what the browser has over the map. */
-  solids(): Solid[];
+  solids(but?: string): Solid[];
   free(): Box;
   /** What I look at myself. */
   looked(): string | undefined;

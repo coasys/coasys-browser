@@ -67,9 +67,9 @@ function shapesOf(list: Tree[], ns: string): object[] {
 }
 /** What SHACL has no word for: the name, the icon and the colour of each, as the notes at their shapes. */
 const notesOf = (list: Tree[], shapes: object[]): object[] => list.flatMap((s, i) => {
-  const [label, icon, colour] = [textOf(s, 'LABEL'), textOf(s, 'ICON'), part(s, 'COLOUR')?.[1]];
+  const [label, icon, colour, first] = [textOf(s, 'LABEL'), textOf(s, 'ICON'), part(s, 'COLOUR')?.[1], part(s, 'SUGGEST')?.[1]];
   const at = (shapes[i] as { node_shape_uri?: string }).node_shape_uri;
-  return at && (label || icon || colour !== undefined) ? [{ source: at, predicate: NOTE, target: noteTarget({ ...(icon ? { icon } : {}), ...(label ? { label } : {}), ...(typeof colour === 'number' ? { colour } : {}) }) }] : [];
+  return at && (label || icon || colour !== undefined || first !== undefined) ? [{ source: at, predicate: NOTE, target: noteTarget({ ...(icon ? { icon } : {}), ...(label ? { label } : {}), ...(typeof colour === 'number' ? { colour } : {}), ...(typeof first === 'number' ? { first } : {}) }) }] : [];
 });
 interface Way { name: string; ns: string; of: string[]; hint?: string; states: { name: string; hint?: string; needs: number }[]; steps: { name: string; from: string; to: string }[] }
 /** `at`: the number of a state, when it is not its place among them. The one with the lowest is where a thing begins. */

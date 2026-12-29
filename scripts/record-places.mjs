@@ -1,6 +1,6 @@
-/** A recording of three places that are only trees, and of the page behind the gear: node scripts/record-places.mjs <out.webm> */
+/** A recording of three places that are only trees, and of the settings: node scripts/record-places.mjs <out.webm> */
 import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
-import { launch, person } from './lib.mjs';
+import { launch, person, toSettings } from './lib.mjs';
 const dir = mkdtempSync('/tmp/cb-video-');
 const browser = await launch();
 const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, recordVideo: { dir, size: { width: 1600, height: 900 } } });
@@ -32,7 +32,7 @@ await page.mouse.move(chip.x + 30, chip.y + 14, { steps: 10 }); await page.mouse
 await page.waitForTimeout(400); await page.keyboard.type('Sweep the attic', { delay: 45 }); await page.keyboard.press('Enter'); await me.settle(1200);
 await into('hall|t-tiles', 1100);
 await press(page.locator('.frame.current [data-step]', { hasText: 'say it is done' }), 1500);
-await press(page.locator('.bar [data-node]'), 1200);
+await toSettings(page).then(() => page.waitForTimeout(1200));
 await press(page.locator('.sheet nav button', { hasText: 'Settings' }), 1300);
 await press(page.locator('.sheet nav button', { hasText: 'This machine' }), 1400);
 const video = page.video();

@@ -6,7 +6,7 @@
  *   PORT=… node scripts/check-home.mjs [folder for pictures]
  */
 import { put } from './home-places.mjs';
-import { counter, launch, person } from './lib.mjs';
+import { counter, launch, person, toMe } from './lib.mjs';
 import { written } from './written.mjs';
 const { ok, end } = counter();
 const shots = process.argv[2];
@@ -184,7 +184,7 @@ await page.keyboard.press('Escape');
 await p.settle(500);
 ok('and is there again outside, with all where they were', (await p.at()) === 'home' && (await page.evaluate(() => { const l = document.querySelector('.landed'); return getComputedStyle(l).opacity === '1' && getComputedStyle(l).visibility === 'visible' && new DOMMatrix(l.style.transform).a === 1; })) && Math.hypot((await seen(page)).find((x) => x.id === elm.id).x - elm.x, 0) < 1);
 
-await page.locator('.bar [data-me]').click();
+await toMe(page);
 ok('what is in the bar is for the bar', await page.locator('dialog.mine').isVisible());
 await page.locator('.mine .shut').click();
 

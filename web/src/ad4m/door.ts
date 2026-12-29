@@ -150,6 +150,8 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     const going = session && !spaces ? nameOf(session.baseUrl) : undefined;
     const out = !(spaces || session || host);
     const again = Boolean(out && was && !near && !choosing);
+    // Who is signed in has the device they are connected to on the page: this button is for who is not.
+    box.toggleAttribute('data-in', Boolean(spaces || session));
     doorway.way = spaces ? { now: 'in', host: nameOf(spaces.url), ...(away ? { away } : {}) } : going ? { now: 'going', host: going, slow } : looking ? { now: 'looking' } : { now: 'out', host: was && nameOf(was.url) };
     $('.open').textContent = host ? 'Your own node' : spaces ? `AD4M · ${spaces.sources().length} spaces${node ? ` · asking as ${node.caller.role}` : ''}` : going ? `Connecting to ${going}…` : 'Connect AD4M';
     // Said where it is seen: otherwise a page without a way to write looks like a mistake.
@@ -404,7 +406,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
 
   show();
   if (host) {
-    $('dialog p').textContent = 'This browser is connected to the node it carries. How that is doing stands behind the gear, under This machine.';
+    $('dialog p').textContent = 'This browser is connected to the node it carries. How that is doing stands in My side, under This computer.';
     let key = '';
     let who: string | undefined;
     const follow = () => {

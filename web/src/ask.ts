@@ -254,6 +254,8 @@ export class Ask {
     const makes = phone && this.host.makes();
     const undo = phone && Boolean(this.host.undo());
     this.field.hidden = Boolean(why);
+    // On a phone that is a line more, and what stands above the row goes by it.
+    document.documentElement.toggleAttribute('data-why', Boolean(why));
     this.go.hidden = Boolean(why) || busy;
     this.go.disabled = !draft.trim();
     this.halt.hidden = !busy;

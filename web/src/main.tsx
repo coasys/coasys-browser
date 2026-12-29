@@ -295,6 +295,7 @@ const besideCall = (): number => (!phone() && calls?.where && calls.size === 'mi
 const STRIP = 72;
 const underCall = (): number => (calls?.where && calls.size === 'small' ? STRIP : 0);
 let calls: Calls | undefined;
+let mySide: MySide | undefined;
 let sinceLine: SinceLine | undefined;
 /** The line that says what a place is for has its own room above the things of the level, until it is read. */
 const GREETING = 58;
@@ -320,7 +321,8 @@ const plane: Plane = new Plane(stage, shown, {
   // What only drops down for a moment takes no room from a view or a list: these would be laid out again for it.
   left: (id) => (id === world.root ? 0 : (!phone() && west(id) && (!dropped || world.modeOf(id) === 'data') ? column() + (dropped ? 12 : 0) : 0) + besideCall()),
   top: (id) => (id === world.root ? 0 : underCall()),
-  foot: (id) => (writesAt(id) ? LINE : 0),
+  // On a phone why one can not write takes a line more, beside me there is no room for it.
+  foot: (id) => (!writesAt(id) ? 0 : phone() && document.documentElement.hasAttribute('data-why') ? 134 : LINE),
   said: (id) => (greets(id) ? GREETING : id === plane?.current ? (sinceLine?.high ?? 0) : 0),
   edges,
 });
@@ -847,6 +849,7 @@ const beside = (): void => {
   tools?.look();
   ask.look();
   maybes?.look();
+  mySide?.look();
   home.look();
   strip.look(shown === world);
   sinceLine?.saw(hands.chosen);
@@ -982,22 +985,32 @@ const me = (): { name: string; did: string; hue: number; picture?: string } => {
   const known = did ? world.known(did) : undefined;
   return { name: known?.name || 'Me', did, hue: hueOf(did || 'me'), picture: known?.picture };
 };
-const mine = new Mine(look, () => { const { name, did } = me(); return { name: name === 'Me' ? 'You' : name, did, node: did ? split(world.node).source.split('/')[0] : '' }; }, () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click());
+const mine = new Mine(look, () => { const { name, did } = me(); return { name: name === 'Me' ? 'You' : name, did, node: did ? split(world.node).source.split('/')[0] : '' }; }, [
+  { text: 'My profile', run: () => settings('account') }, { text: 'My host', run: () => opens('device') }, { text: 'All settings', run: () => settings() },
+  { text: 'Connection', run: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click() },
+]);
 document.body.append(mine.el);
 /** Where I, my device and this app are opened. All ways there lead over this, so that they can lead to other pages. */
 const opens = (what: Opens): void => {
-  if (what === 'app' || !carrier) return mine.open();
-  const { source } = split(world.node);
-  Sheet.wish = what === 'me' ? { source, name: 'account' } : hostWish(source);
+  if (what !== 'device' || !carrier) return mine.open();
+  const host = hostWish(split(world.node).source);
+  // Not every node has a row for that: then it is among the devices.
+  Sheet.wish = world.about(host.source, host.name) ? host : { source: host.source, name: 'devices' };
   void plane.go([world.root, world.node]);
 };
+/** The settings as they are, at one of their areas or at the first page. */
+function settings(area = ''): void {
+  if (area) Sheet.wish = { source: split(world.node).source, name: area };
+  void plane.go([world.root, world.node]);
+}
 /** The device I am connected to, or on the way to. */
 const device = (): Device | undefined => {
   const [kept, { way }] = [shown === world ? world.carrier() : undefined, doorway];
   if (kept) return { name: kept.here ? 'This computer' : kept.host || way.host || 'My host', here: kept.here, state: way.away ? 'away' : 'on' };
   return way.now === 'going' ? { name: way.host ?? 'My host', here: false, state: way.slow ? 'slow' : 'going' } : undefined;
 };
-const mySide = new MySide(plane, world, home, { me: () => { if (!device()) return undefined; const { name, hue, picture } = me(); return { name: name === 'Me' ? '' : name, hue, picture }; }, device, open: opens, nav });
+mySide = new MySide(plane, world, home, { me: () => { if (!device()) return undefined; const { name, hue, picture } = me(); return { name: name === 'Me' ? '' : name, hue, picture }; }, device, open: opens, nav, phone, east: () => (phone() ? 0 : parseFloat(document.documentElement.style.getPropertyValue('--east')) || 0), shares: () => called.shares });
+mySide.givesWay(ask.el);
 
 // ---- the bar: a tree like any other view, with the way through the levels as its host value ----
 
@@ -1068,13 +1081,10 @@ const bar = mountView(top, 'bar', 'circle', '', '', {
   'zoom.forward': () => void walk(1),
   'zoom.call': () => void (called.button(callPlace())?.back ? backToCall() : called.press(callPlace(), callPlace()?.address ? wayIn() : [])),
   'zoom.dna': () => word(world.wordOf(plane.current)),
-  // Pressed while its page is on its way, as after a start of the node, one stays: only a page that is there is left.
-  'zoom.node': () => void (plane.current !== world.node ? plane.go([world.root, world.node]) : document.querySelector('.frame.current .sheet') && plane.out()),
   'zoom.about': () => (docked(plane.current) ? shut('about') : open('about')),
   'zoom.talk': () => (asked.has('talk') ? shut('talk') : (raise(), phone() || ask.focus())),
   'zoom.outline': () => drop(west(plane.current) !== 'outline'),
   'zoom.person': (did: string) => void showPerson(did),
-  'zoom.me': () => mine.open(),
   'zoom.show': mode,
 });
 bar.session.provide('brand', { mark: `data:image/svg+xml,${encodeURIComponent(mark)}` });
@@ -1105,9 +1115,7 @@ function tell(): void {
     news: shown === world && Boolean(world.at(id)) && !side.shows(talksAt(id)) && unread.is(split(id).source, split(talksAt(id)).address),
     faces: shown === world ? (world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []) : []).slice(0, 4).map((f) => ({ name: plainly(f.name), did: f.did ?? '', initial: f.picture ? '' : ([...f.name][0] ?? '?').toUpperCase(), tint: tintOf(f.hue), picture: f.picture ?? '' })) : [],
     more: Math.max(0, (shown === world && world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []).length : 0) - 4),
-    me: { ...me(), initial: me().picture ? '' : ([...me().name][0] ?? '').toUpperCase() },
     phone: phone(),
-    node: id === world.node,
     place: shown === world && id !== world.node && Boolean(world.at(id)),
     back: at > 0,
     forward: at < went.length - 1,
@@ -1115,7 +1123,7 @@ function tell(): void {
     // SEAM(map-m3): on a map View is not in the bar. It stands at the place, as Map | the view. Where there is no map it is here.
     modes: shown === world && id !== world.node ? world.modes(id).filter((m) => (m !== 'view' || !world.map(id)) && (m !== 'raw' || world.modeOf(id) === 'raw')).map((m) => ({ id: m, ...MODES[m] })) : [],
   });
-  mySide.look();
+  mySide?.look();
   if (!meter.hidden) meter.textContent = `${lastMotion} · ${c.live} live, ${c.preview} preview, ${c.label} label · ${(1000 / screenInterval()).toFixed(0)} Hz`;
 }
 plane.listeners.path.add((path) => {

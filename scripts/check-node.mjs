@@ -7,7 +7,7 @@
  */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { choose, port } from './lib.mjs';
+import { choose, port, toSettings } from './lib.mjs';
 const require = createRequire(new URL('../web/package.json', import.meta.url));
 const { chromium } = require('playwright');
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
@@ -90,10 +90,10 @@ const actions = (tree, word = 'ACTION') => [...tree.matchAll(new RegExp(`^ {4}${
 // ---- the operator ----
 
 const op = await open(world.admin);
-ok('the node is no circle beside the spaces, it is behind the gear', !(await op.links('home')).includes(`${N}|`) && (await op.page.evaluate(() => window.browser.world.node)) === `${N}|`);
-await op.page.locator('.bar [data-node]').click();
+ok('the node is no circle beside the spaces, it is behind my face', !(await op.links('home')).includes(`${N}|`) && (await op.page.evaluate(() => window.browser.world.node)) === `${N}|`);
+await toSettings(op.page);
 await op.settle();
-ok('and the gear opens it', (await op.page.evaluate(() => window.browser.plane.current)) === `${N}|` && /What is here/i.test(await op.text()), await op.text());
+ok('and that opens it', (await op.page.evaluate(() => window.browser.plane.current)) === `${N}|` && /What is here/i.test(await op.text()), await op.text());
 await op.go();
 await op.shot('01-level-0');
 await op.go(`${N}|`);

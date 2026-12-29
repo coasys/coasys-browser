@@ -32,6 +32,16 @@ export function counter() {
   const ok = (what, yes, seen = '') => { console.log(`${yes ? 'ok  ' : 'FAIL'} ${what}${yes ? '' : `  saw: ${JSON.stringify(seen)?.slice(0, 600)}`}`); yes ? good++ : bad++; };
   return { ok, end: () => { console.log(bad ? `\n${bad} FAILED, ${good} passed` : `\nall ${good} passed`); process.exit(bad ? 1 : 0); } };
 }
+/** What is mine, opened: over my face on the line of the home, or over the corner of a place. */
+export async function toMe(page) {
+  await page.waitForFunction(() => ['line', 'corner'].includes(document.documentElement.dataset.my));
+  await page.locator((await page.evaluate(() => document.documentElement.dataset.my)) === 'line' ? '[data-my=me]' : '.my-corner').click();
+}
+/** The settings, or one of the ways beside them: `my profile`, `my host`, `connection`. */
+export async function toSettings(page, way = 'all settings') {
+  await toMe(page);
+  await page.locator(`dialog.mine [data-way="${way}"]`).click();
+}
 /** Choose a thing in the list of the node's page. Some stand on a page of their own: then the way is over its row, or back. */
 export async function choose(page, name) {
   const row = (n) => page.locator(`.frame.current .sheet nav button[data-go$="|${n}"]`).first();

@@ -13,6 +13,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 
 import { FOLDER, HOME, launch, left, rpc } from './lib.mjs';
+import { toSettings } from '../../scripts/lib.mjs';
 
 const { AD4M_TOOLS: tools, SITE_REPO: repo } = process.env;
 if (!tools || !repo) throw new Error('AD4M_TOOLS and SITE_REPO are needed, see the head of this file');
@@ -102,7 +103,7 @@ const status = () => rpc(page, 'identity.status');
 // ---- before there is one: what somebody makes without ----
 const first = page.locator('.guide [data-step="who"]');
 const asked = await first.innerText();
-ok('the first question says what goes without an identity, and where one is made later', /Without an identity you can begin at once/.test(asked) && /behind the gear/.test(asked) && /checks your email/.test(asked), asked);
+ok('the first question says what goes without an identity, and where one is made later', /Without an identity you can begin at once/.test(asked) && /behind your picture/.test(asked) && /checks your email/.test(asked), asked);
 await see(page, '0-the-first-question');
 const agent = (await rpc(page, 'agent.get')).did;
 const space = await rpc(page, 'perspective.create', { name: 'Before' });
@@ -128,10 +129,10 @@ await tab.close();
 await page.locator('.guide [data-guide="next"]').click();
 await page.evaluate(() => localStorage.setItem('guide', 'over'));
 await page.reload();
-await page.locator('.bar we-button[data-node]').click();
+await toSettings(page);
 await page.locator('.frame.current .sheet nav button', { hasText: 'Your identity' }).click();
 await page.waitForTimeout(800);
-ok('behind the gear, under “Your identity”, one can be made', (await page.locator('.frame.current .sheet main [data-act="Make a new identity"]').count()) === 1, await page.locator('.frame.current .sheet main').innerText());
+ok('in the settings, under “Your identity”, one can be made', (await page.locator('.frame.current .sheet main [data-act="Make a new identity"]').count()) === 1, await page.locator('.frame.current .sheet main').innerText());
 await see(page, '1-later');
 
 // ---- the whole way ----

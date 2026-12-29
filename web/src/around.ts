@@ -301,7 +301,7 @@ export class Others {
     if (!this.everybody(here.source).who.some((w) => end(w.path) === end(here.path))) return;
     this.pointed = performance.now();
     // Over a panel I point at nothing the others see.
-    if ((e.target as Element).closest?.('.bar, .dock, .call, .tools, .zoomer, .writer, .kinds-all, .aim, .rail, .saybar, .whohere, .hello, .edit, dialog')) return this.unpoint();
+    if ((e.target as Element).closest?.('.bar, .dock, .call, .tools, .zoomer, .my-corner, .writer, .kinds-all, .aim, .rail, .saybar, .whohere, .hello, .edit, dialog')) return this.unpoint();
     const base = `${this.plane.currentPath.join('/')}/`;
     let best: { on: string; box: DOMRect; d: number } | undefined;
     for (const f of document.querySelectorAll<HTMLElement>('.frame')) {

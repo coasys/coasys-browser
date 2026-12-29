@@ -46,8 +46,8 @@
 [data-home] .ad4m.ad4m > .making { top: calc(var(--bar) + 14px); bottom: auto; }
 [data-home][data-making='mine'] .ad4m.ad4m > .making { top: auto; bottom: 14px; }
 [data-home]:has(.ad4m > .making:not([hidden]))[data-making='mine'] .hints { display: none; }
-/* A page with a node of its own has one way to it here: the one at the left. */
-[data-home] .ad4m[data-own] > .open { display: none; }
+/* Who is connected has their device beside them on the line. */
+[data-home] .ad4m:is([data-own], [data-in]) > .open { display: none; }
 
 /* Where nothing is there is nothing to filter. */
 [data-home]:not([data-list]):has(.land-words .none) .sift .show { display: none; }
@@ -149,6 +149,6 @@
   .onland > .faces { display: block; }
   .land-question .end { flex-direction: column; align-items: stretch; }
   .land-words .side { font-size: 11px; letter-spacing: 0.02em; }
-  /* The node stands on the land: one way to it is enough here. */
+  /* I stand on the land, or in the row: one way to sign in is enough here. */
   [data-home] .ad4m > .open { display: none; }
 }

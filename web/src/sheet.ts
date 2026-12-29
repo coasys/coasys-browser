@@ -1,5 +1,5 @@
 /**
- * The node behind the gear, the way WE's Settings has it: eight areas — Overview, Account,
+ * The settings, the way WE's Settings has it: eight areas — Overview, Account,
  * Appearance, Spaces & data, Library & modules, AI & connections, Devices, Advanced — in WE's
  * order and words, as WE's cards of rows, drawn from the description and the CAN of the node and
  * from nothing else, so a field or a list that is new there is here. Nothing stands here that

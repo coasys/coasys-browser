@@ -1,5 +1,5 @@
 /**
- * The page behind the gear, the way WE's Settings has it: WE's areas in WE's order (those that hold
+ * The settings, the way WE's Settings has it: WE's areas in WE's order (those that hold
  * something to use), and every noun
  * the description gives a home in one. Without a node: the example, which is only a tree, and a
  * machine that is not real. With one (AD4M_WORLD): the executor itself, for its operator and for
@@ -8,7 +8,7 @@
  *   PORT=… [AD4M_WORLD=…] node scripts/check-sheet.mjs [folder for pictures]
  */
 import { readFileSync } from 'node:fs';
-import { choose, counter, launch, person, poll } from './lib.mjs';
+import { choose, counter, launch, person, poll, toSettings } from './lib.mjs';
 const { ok, end } = counter();
 const shots = process.argv[2];
 const browser = await launch();
@@ -39,10 +39,10 @@ const nothingPromised = async (who, t) => {
 
 // ---- no node: the example ----
 const p = await person(await fresh(), { query: 'machine=1', shots });
-await p.page.locator('.bar [data-node]').click();
+await toSettings(p.page);
 await p.settle(500);
 const t = tools(p);
-ok('the gear opens a page, also without a node: WE’s areas, and what no area holds as rows of its own', (await t.nav()).join() === `${AREAS},Settings,Log,Languages,This machine`, await t.nav());
+ok('the settings open, also without a node: WE’s areas, and what no area holds as rows of its own', (await t.nav()).join() === `${AREAS},Settings,Log,Languages,This machine`, await t.nav());
 await p.shot('01-example');
 await nothingPromised('the example', t);
 await t.go('appearance');
@@ -134,7 +134,7 @@ await p.go();
 await p.settle(300);
 ok('and leaving the space leaves the window clean again', (await appAccent()) === own, await appAccent());
 await p.page.evaluate(() => localStorage.removeItem('theme-scope'));
-await p.page.locator('.bar [data-node]').click();
+await toSettings(p.page);
 await p.settle(500);
 await t.go('Setup');
 
@@ -180,7 +180,7 @@ await u.page.evaluate(() => {
 });
 const say = (fields, fixed) => u.page.evaluate((s) => window.browser.world.hold('node', s), who(fields, fixed));
 await say('');
-await u.page.locator('.bar [data-node]').click();
+await toSettings(u.page);
 await u.settle(500);
 const yname = () => y.main.locator('.youcard .yname').innerText();
 ok('before the node said who one is, the overview does not know it', (await yname()) === 'You', await yname());
@@ -274,7 +274,7 @@ await y.row('open').locator('we-switch').click();
 await u.page.waitForTimeout(200);
 ok('and go when it is taken', (await refusal('level')) === '' && (await refusal('open')) === '' && (await y.row('open').locator('we-switch').evaluate((e) => e.checked)) === true, [await refusal('level'), await refusal('open')]);
 const q = await person(await fresh(), { shots, name: 'web-' });
-await q.page.locator('.bar [data-node]').click();
+await toSettings(q.page);
 await q.settle(500);
 await q.page.locator('.frame.current .sheet nav button', { hasText: 'This machine' }).click();
 await q.page.waitForTimeout(300);
@@ -295,7 +295,7 @@ if (process.env.AD4M_WORLD) {
   const config = () => JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/config.json`, 'utf8'));
   const o = await person(await fresh(), { ...world, token: world.admin, shots, name: 'node-' });
   const n = tools(o);
-  await o.page.locator('.bar [data-node]').click();
+  await toSettings(o.page);
   await o.settle(900);
   ok('the operator sees WE’s areas, the nouns no area holds, and its host’s page', (await n.nav()).join() === `${AREAS},Apps that ask,Models your servers have,Servers found here,Prompts of apps,Your host ›,This machine`, await n.nav());
   await n.go('Host');
@@ -425,7 +425,7 @@ if (process.env.AD4M_WORLD) {
   ok('and the host stays as a suggestion', await poll(async () => (await o.page.locator('.ad4m button[name=again] b').textContent()) === `Sign in at ${new URL(world.url).host}`), await o.page.locator('.ad4m dialog').textContent());
   const other = await person(await fresh(), { ...world, token: world.token, shots, name: 'other-' });
   await other.page.evaluate((url) => localStorage.setItem('ad4m-host', JSON.stringify({ url, kind: 'write' })), world.url);
-  await other.page.locator('.bar [data-node]').click();
+  await toSettings(other.page);
   await other.settle(900);
   await tools(other).go('account');
   const change = tools(other).row('Change host').locator('.send we-button');
@@ -435,7 +435,7 @@ if (process.env.AD4M_WORLD) {
   await other.page.context().close();
 
   const few = await person(await fresh(), { ...world, token: world.token, shots, name: 'few-' });
-  await few.page.locator('.bar [data-node]').click();
+  await toSettings(few.page);
   await few.settle(900);
   // With only a few rights the front of the host's page is not said, so what may be read of it stands among the others.
   ok('somebody with a few rights sees what those are for', (await tools(few).nav()).join() === `${AREAS},Apps that ask,What was used,This machine`, await tools(few).nav());

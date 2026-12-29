@@ -5,7 +5,7 @@
  *
  *   AD4M_TOOLS=… AD4M_SITE=… AD4M_WORLD=/empty/folder PORT=4179 node scripts/check-door.mjs [folder for pictures]
  */
-import { base, counter, launch, person, poll, sourceOf } from './lib.mjs';
+import { base, counter, launch, person, poll, sourceOf, toSettings } from './lib.mjs';
 import { identityWorld } from './identity-world.mjs';
 const { ok, end } = counter();
 const id = await identityWorld();
@@ -64,7 +64,7 @@ ok('nothing can be written with it', !(await p.circles(`${circle}Poll`)).some((c
 const token = () => p.page.evaluate(() => window.node?.rpc.token);
 const readToken = await token();
 await p.go();
-await p.page.locator('.ad4m .open').click();
+await toSettings(p.page, 'connection');
 await p.page.getByText('Disconnect', { exact: true }).click();
 ok('disconnecting leaves the test data', await p.until(() => window.browser.world.links('home').length === 1));
 const dead = async (t) => { const ws = new WebSocket(`${world.url.replace('http', 'ws')}/api/v1/ws?token=${t}`); return new Promise((r) => { ws.onclose = ws.onerror = () => r(true); ws.onopen = () => ws.send(JSON.stringify({ id: '1', type: 'perspective.all', params: {} })); ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id === '1') r(Boolean(d.error)); }; setTimeout(() => r(false), 3000); }); };
@@ -101,7 +101,7 @@ await p.type('And after a break?');
 ok('a line that broke comes back with it', await p.until((g) => window.browser.world.links(g).some((l) => window.browser.world.label(l.child).name === 'And after a break?'), `${circle}Poll`));
 await p.page.reload();
 ok('after a reload one is still connected (`check-stay.mjs` has the rest)', await inside());
-await p.page.locator('.ad4m .open').click();
+await toSettings(p.page, 'connection');
 await p.page.locator('.ad4m button[name=leave]').click();
 ok('until one disconnects', await p.until(() => window.browser?.world.links('home').length === 1 && !document.querySelector('.ad4m').hasAttribute('data-busy')));
 

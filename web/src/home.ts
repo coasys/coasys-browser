@@ -141,6 +141,12 @@ export class Home {
   get scrolled(): number {
     return this.up;
   }
+  /** Back to where the line is in the window, and I on it. */
+  toLine(): void {
+    const [from, t0] = [this.up, performance.now()];
+    const step = (): void => { const p = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : Math.min(1, (performance.now() - t0) / 420); this.scroll(from * (1 - p) ** 3); if (p < 1) requestAnimationFrame(step); };
+    step();
+  }
   private frame = (id: string): HTMLElement | undefined => this.plane.element([this.world.root, id]);
   private orb = (id: string): HTMLElement | undefined => this.frame(id)?.querySelector<HTMLElement>(':scope > .orb') ?? undefined;
 

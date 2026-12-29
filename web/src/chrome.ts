@@ -157,11 +157,11 @@ export class Hints {
   }
 }
 
-/** Under the round sign at the right end of the bar: who I am here, and how the browser looks. */
+/** Behind my face: who I am here, how the browser looks, and the ways to my profile, my host, all settings and the connection. */
 export class Mine {
   readonly el = el('dialog', 'mine');
-  constructor(private look: Look, private who: () => { name: string; did: string; node: string }, private door: () => void) {
-    this.el.setAttribute('aria-label', 'This browser');
+  constructor(private look: Look, private who: () => { name: string; did: string; node: string }, private ways: { text: string; run: () => void }[]) {
+    this.el.setAttribute('aria-label', 'Me and this app');
     this.el.onclick = (e) => e.target === this.el && this.el.close();
     look.heard.add(() => this.el.open && this.draw());
   }
@@ -179,7 +179,7 @@ export class Mine {
       seg.append(b);
     }
     const id = el('p', 'mono', did || 'Nobody is signed in');
-    this.el.replaceChildren(el('h2', '', name), id, el('p', 'for', node ? `Signed in at ${node}` : 'Not connected to a node. Your places are there once you connect.'), el('h3', '', 'How the browser looks'), seg, press(node ? 'Connection' : 'Connect', () => (this.el.close(), this.door())), press('Close', () => this.el.close(), 'shut'));
+    this.el.replaceChildren(el('h2', '', name), id, el('p', 'for', node ? `Signed in at ${node}` : 'Not connected to a host. Your places are there once you connect.'), el('h3', '', 'How the browser looks'), seg, ...this.ways.filter((w) => node || !w.text.startsWith('My ')).map((w) => { const b = press(node || w.text !== 'Connection' ? w.text : 'Connect', () => (this.el.close(), w.run())); b.dataset.way = w.text.toLowerCase(); return b; }), press('Close', () => this.el.close(), 'shut'));
   }
 }
 

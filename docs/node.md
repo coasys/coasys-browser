@@ -5,7 +5,7 @@
 A node is an AD4M executor: the program that keeps the spaces. This page is about how the browser gets to one, what it shows of it, and the desktop program that brings its own.
 
 1. [Your own AD4M spaces](#your-own-ad4m-spaces)
-2. [The node, behind the gear](#the-node-behind-the-gear)
+2. [The node, in the settings](#the-node-in-the-settings)
 3. [Your host](#your-host)
 4. [From a web browser to the node of the program](#from-a-web-browser-to-the-node-of-the-program)
 5. [As a program, with a node of its own](#as-a-program-with-a-node-of-its-own)
@@ -36,7 +36,7 @@ What a session may do is decided by its token, at the executor: one that looks o
 reads go over a socket that lets nothing else through (`reader.ts`), and writes over the node's own line, only from `act`. That
 keeps the page's own code honest, and binds nobody else.
 
-## The node, behind the gear
+## The node, in the settings
 
 The gear opens the page of the node one is connected to, or of an example. It is no circle: it is what carries them. The page
 (`sheet.ts`) is made from the node's description and its `CAN`. It knows the names of some lists, to put them in the order WE's Settings has. All else comes from the description: so a setting that is new there is here, with the

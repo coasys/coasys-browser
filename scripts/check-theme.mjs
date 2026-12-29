@@ -6,7 +6,7 @@
  *
  *   PORT=… node scripts/check-theme.mjs [folder for pictures]
  */
-import { counter, launch, person } from './lib.mjs';
+import { counter, launch, person, toMe, toSettings } from './lib.mjs';
 const { ok, end } = counter();
 const shots = process.argv[2];
 const browser = await launch();
@@ -28,14 +28,14 @@ const seen = (page) => page.evaluate(() => {
   for (const [k, e] of Object.entries(all)) {
     const s = getComputedStyle(e);
     for (const n of names) out[`${k} ${n}`] = s.getPropertyValue(n).trim();
-    if (['html', 'body', 'app'].includes(k)) for (const a of e.attributes) if (a.name.startsWith('data-')) out[`${k} [${a.name}]`] = a.value;
+    if (['html', 'body', 'app'].includes(k)) for (const a of e.attributes) if (a.name.startsWith('data-') && a.name !== 'data-my-glide') out[`${k} [${a.name}]`] = a.value;
   }
   return out;
 });
 const apart = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => (a[k] ?? '') !== (b[k] ?? '')).map((k) => `${k}: ${String(a[k]).slice(0, 60)} | fresh: ${String(b[k]).slice(0, 60)}`);
 
 const PLACES = {
-  settings: async (p) => { await p.page.locator('.bar [data-node]').click(); await p.settle(300); await p.page.locator('.frame.current .sheet nav button[data-go$="|appearance"]').click(); await p.settle(200); },
+  settings: async (p) => { await toSettings(p.page); await p.settle(300); await p.page.locator('.frame.current .sheet nav button[data-go$="|appearance"]').click(); await p.settle(200); },
   workshop: (p) => p.go('examples|', 'tool-library|'),
   moss: (p) => p.go('examples|', 'field-guide|'),
   glow: (p) => p.go('examples|', 'coasys|'),
@@ -64,7 +64,9 @@ const fresh = async (scheme, store, place) => {
 const pick = async (page, id, by) => {
   const three = { 'glow-light': 'Light', 'glow-dark': 'Dark', system: 'System' };
   if (by === 'segments' && three[id]) return page.locator('.frame.current .sheet .segments we-button', { hasText: three[id] }).click();
-  if (by === 'mine' && three[id]) { await page.locator('.bar [data-me]').click(); await page.locator(`.mine [data-look=${id}]`).click(); return page.locator('.mine .shut').click(); }
+  // On the settings themselves I do not stand: there it is chosen as another window would.
+  if (by === 'mine' && three[id] && (await page.evaluate(() => document.documentElement.dataset.my)) === 'none') return page.evaluate((i) => window.browser.look.choose(i), id);
+  if (by === 'mine' && three[id]) { await toMe(page); await page.locator(`.mine [data-look=${id}]`).click(); return page.locator('.mine .shut').click(); }
   await page.locator('.frame.current .sheet main we-select').first().evaluate((s, v) => s.dispatchEvent(new CustomEvent('change', { detail: v })), id);
 };
 const compare = async (p, scheme, place, what, bad) => {

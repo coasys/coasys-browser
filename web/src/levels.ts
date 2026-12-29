@@ -29,6 +29,7 @@ import type { Back, Label, Link } from './plane';
 import type { Place } from './side';
 import { nameField, Board, ByTime, type Column, Fixed, Group, hangsOn, type Lens, type Rel, type Section, type Sift, isOn, fits as fitsSift, treeRel, WHOLE } from './things';
 import { HEAD, node, page, part, textOf, type Tree } from './tree';
+import { DRAFT_NAME } from './me/public';
 
 /** `data` is the canvas, `list` the same things as rows. */
 export type Mode = 'view' | 'data' | 'list' | 'raw';
@@ -2818,7 +2819,12 @@ export class Levels {
 
   /** The spaces, those that are shared first, then by name. */
   private sorted(): string[] {
-    const known = [...this.quiet].map((source) => { const t = this.tree(`${source}|`); return { id: `${source}|`, alone: t?.[0] !== 'NEIGHBOURHOOD', name: (t && textOf(t, 'NAME')) ?? '' }; });
+    // The draft of what everybody can read is a place, and it is not one of the private places.
+    const known = [...this.quiet].flatMap((source) => {
+      const t = this.tree(`${source}|`);
+      if (t && (part(t, 'DRAFT') || textOf(t, 'NAME') === DRAFT_NAME)) return [];
+      return [{ id: `${source}|`, alone: t?.[0] !== 'NEIGHBOURHOOD', name: (t && textOf(t, 'NAME')) ?? '' }];
+    });
     return known.sort((a, b) => Number(a.alone) - Number(b.alone) || a.name.localeCompare(b.name)).map((s) => s.id);
   }
   private empties(id: string): string[] {

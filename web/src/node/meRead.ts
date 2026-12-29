@@ -3,6 +3,7 @@
  * every key, token, offer and store address taken off: the layer is given names, the Coasys ID, and sentences.
  */
 import { pictureFrom, profileFrom, type Said } from '../ad4m/people';
+import { plainLines } from '../me/public';
 import { deviceLines, linesOf, scidOf, type MeKnown } from '../me/words';
 
 interface Ask { call(type: string, params?: Record<string, unknown>): Promise<unknown> }
@@ -38,18 +39,19 @@ const ask = async <T>(rpc: Ask, type: string, params: Record<string, unknown> = 
 };
 
 /** The public profile, when this host has one. A picture is kept only as a `data:image` the page can draw. */
-async function face(rpc: Ask): Promise<Pick<MeKnown, 'name' | 'about' | 'picture'>> {
+async function face(rpc: Ask): Promise<Pick<MeKnown, 'name' | 'about' | 'picture' | 'public'>> {
   const me = await ask<{ did?: string; perspective?: { links?: { data?: Said }[] } | null }>(rpc, 'agent.get');
   if (!me?.did) return {};
   const links = (me.perspective?.links ?? []).flatMap((link) => (link.data?.source ? [link.data] : []));
   const said = profileFrom(me.did, links);
+  const pub = plainLines(links.map((data) => ({ data: { source: data.source, predicate: data.predicate ?? '', target: data.target } })));
   let picture = said.picture;
   if (picture && !picture.startsWith('data:')) {
     const got = await ask<{ data?: unknown }>(rpc, 'expression.get', { url: picture });
     picture = pictureFrom(got?.data);
   }
   if (!picture || !/^data:image\//i.test(picture)) picture = undefined;
-  return { ...(said.name ? { name: said.name } : {}), ...(said.about ? { about: said.about } : {}), ...(picture ? { picture } : {}) };
+  return { ...(said.name ? { name: said.name } : {}), ...(said.about ? { about: said.about } : {}), ...(picture ? { picture } : {}), public: pub };
 }
 
 /** What is written of a name: a last name stays one, where there was one. */

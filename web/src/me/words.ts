@@ -36,6 +36,8 @@ export interface MeKnown {
   devices?: MeDevice[];
   /** The same, for the key log. */
   log?: MeLine[];
+  /** What everybody can read, in plain words. Absent when it was not read. An empty list was read and is empty. */
+  public?: { title: string; detail?: string }[];
 }
 
 /** What one changes of oneself. Only what is named here is written, and an empty one is taken away. */

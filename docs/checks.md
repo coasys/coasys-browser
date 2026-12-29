@@ -34,6 +34,7 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     node scripts/check-harm.mjs                                   # content of others that means harm, with the content policy and without
     WAYS=one node scripts/check-harm.mjs                          # the same in what people get: the one map for all
     node scripts/check-open-view.mjs                              # a view at its place on the map: its box, what is typed in it, a phone, the keys
+    node scripts/check-switch.mjs                                 # the switch at the top, the column under the tools, the last line of a call: nothing lies on anything, in four sizes
     node scripts/check-lay.mjs                                    # the tool bar stays at the left of the map beside a call and the side panel
     node scripts/check-ask-room.mjs                               # the line at the bottom: its three heights, in a call, on a phone, and nothing on anything
     node scripts/check-begin.mjs                                 # signed out: one green way in with the Coasys ID, the same at home and in the examples

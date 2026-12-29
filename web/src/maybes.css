@@ -9,10 +9,6 @@
 .maybe-card, .maybe-round { --maybe-ink: var(--is-gold, var(--we-role-sun)); box-sizing: border-box; border: 1.5px dashed var(--maybe-ink); border-radius: 14px; background: color-mix(in srgb, var(--we-role-surface) 93%, transparent); color: var(--we-role-text); font-size: 14px; line-height: 1.35; }
 .maybes > .maybe-card { position: absolute; left: 0; top: 0; width: 252px; padding: 9px 12px 11px; box-shadow: 0 6px 22px color-mix(in srgb, #000 24%, transparent); pointer-events: auto; animation: maybe-comes 0.5s; }
 .maybes > .maybe-card[hidden] { display: none; }
-/* The colours of the legend come back when one goes to it. */
-:root[data-many-maybes] .map-legend:not(:hover, :focus-within) { width: auto; }
-:root[data-many-maybes] .map-legend:not(:hover, :focus-within) > :not(.place, .left-out) { display: none; }
-:root[data-many-maybes] .map-legend:not(:hover, :focus-within) .place { margin: 0; padding: 0; border: 0; }
 .maybes[data-many] > .maybe-card { width: 216px; padding: 6px 9px 8px; border-radius: 12px; font-size: 13px; line-height: 1.3; }
 .maybes[data-many] .maybe-head { flex-wrap: nowrap; margin-bottom: 1px; font-size: 11px; white-space: nowrap; }
 .maybes[data-many] .maybe-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -58,11 +54,10 @@
 .maybe-round .maybe-acts button { min-height: 38px; padding: 0 18px; border-radius: 20px; font-size: 14.5px; }
 .maybe-round > .x { position: absolute; right: 9px; top: 8px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--dim); font-size: 21px; cursor: pointer; }
 /* At the top of a list, and on a phone. */
-.maybe-group { position: fixed; left: calc(var(--west, 0px) + clamp(12px, 5vw, 96px)); right: calc(var(--east, 0px) + clamp(12px, 5vw, 96px)); top: calc(var(--bar) + 60px); z-index: 24; box-sizing: border-box; }
+.maybe-group { position: fixed; left: calc(var(--west, 0px) + clamp(12px, 5vw, 96px)); right: calc(var(--east, 0px) + clamp(12px, 5vw, 96px)); top: calc(var(--row2) + 56px); z-index: 24; box-sizing: border-box; }
 /* Beside the tools. */
 @media (min-width: 700px) { .maybe-group { left: calc(var(--west, 0px) + max(96px, 5vw)); } }
 .maybe-group[hidden] { display: none; }
-[data-strip] .maybe-group { top: calc(var(--bar) + 60px + 72px); }
 .maybe-group[data-list] { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 8px; align-items: start; }
 .maybe-title { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; min-height: 30px; padding: 0; border: 0; background: none; color: var(--we-role-text); font: inherit; font-size: 15px; text-align: left; }
 .maybe-title svg { width: 17px; height: 17px; color: var(--is-gold, var(--we-role-sun)); }
@@ -72,13 +67,11 @@
 .list-box .listing { top: var(--maybe, 0px); }
 @media (max-width: 699px) {
   .maybe-group { left: 10px; right: 10px; max-height: calc(100dvh - var(--bar) - 250px); overflow: auto; overscroll-behavior: contain; }
-  /* Under the switch of the map, where nothing else is. */
-  .maybe-group:not([data-list]) { top: calc(var(--bar) + 54px); z-index: 33; width: max-content; }
-  [data-strip] .maybe-group:not([data-list]) { top: calc(var(--bar) + var(--strip, 66px) + 54px); }
-  .maybe-group:not([data-list]):has(.maybe-card) { width: auto; }
+  /* In the second row, beside what the colours say. Open, under both. */
+  .maybe-group:not([data-list]) { left: 104px; top: calc(var(--row2) - 2px); z-index: 33; width: max-content; }
+  .maybe-group:not([data-list]):has(.maybe-card) { left: 10px; top: calc(var(--row2) + 44px); width: auto; }
   .maybe-title { width: max-content; min-height: 40px; padding: 0 16px; border: 1.5px dashed var(--is-gold, var(--we-role-sun)); border-radius: 20px; background: var(--we-role-surface); cursor: pointer; }
-  .maybe-group[data-list] { top: calc(var(--bar) + 98px); }
-  [data-strip] .maybe-group[data-list] { top: calc(var(--bar) + var(--strip, 66px) + 98px); }
+  .maybe-group[data-list] { top: calc(var(--row2) + 94px); }
   .maybe-group > .maybe-card { margin-top: 7px; background: var(--we-role-surface); }
   :is(.maybe-acts, .maybe-wheres) button, .maybe-place, .maybe-rest, .maybe-goes { min-height: 40px; align-items: center; }
   .maybe-round { bottom: 0; width: 100vw; border-radius: 18px 18px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }

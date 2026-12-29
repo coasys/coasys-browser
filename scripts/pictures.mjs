@@ -88,10 +88,10 @@ if (wants('map')) {
   await mira.settle(600);
 }
 if (wants('tree')) {
-  await mira.page.locator('.map-legend .place button', { hasText: 'Tree' }).click();
+  await mira.page.locator('.viewswitch [data-way=tree]').click();
   await mira.settle(1800);
   await take(mira, 'tree');
-  await mira.page.locator('.map-legend .place button', { hasText: 'Round' }).click();
+  await mira.page.locator('.viewswitch [data-way=map]').click();
   await mira.settle(1500);
 }
 if (wants('dna')) {

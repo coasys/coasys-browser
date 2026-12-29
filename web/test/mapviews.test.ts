@@ -83,7 +83,7 @@ test('where a view comes from, in the words the browser already uses', () => {
   assert.equal(offerAt(world, 's|1')?.card, false);
   assert.equal(offerAt(world, 's|2')?.view, 'plants-small');
   assert.equal(offerAt(world, 's|2')?.card, true);
-  assert.equal(offerAt(world, 's|2')?.name, 'Plants small');
+  assert.equal(offerAt(world, 's|2')?.name, 'Card');
   assert.equal(offerAt(world, 's|3')?.source, 'space');
   assert.equal(offerAt(world, 's|3')?.name, 'Beds');
   assert.equal(offerAt(world, 's|9'), undefined);

@@ -191,11 +191,11 @@ ok('small and big and back, three times: the sound comes all the while', heard >
 ok('each picture and each sound is the same one, and none ever stopped', await same(mira, 2), await mira.page.evaluate(() => [window.stops, document.querySelectorAll('figure video').length]));
 
 // the list, the settings
-await mira.page.locator('.bar [data-mode=list]').click();
+await mira.page.locator('.viewswitch [data-way=list]').click();
 ok('on the list they are in the row', await poll(async () => (await mira.page.locator('.call[data-size=small] .tiles figure').count()) === 2 && (await mira.page.locator('.call-people figure').count()) === 0, 4000));
 await mira.page.waitForTimeout(700);
 await mira.shot('8-on-the-list');
-await mira.page.locator('.bar [data-mode=data], .bar [data-mode=map]').first().click();
+await mira.page.locator('.viewswitch [data-way=map]').first().click();
 ok('and back on the map', await poll(async () => (await mira.page.locator('.call-people figure').count()) === 2, 5000));
 
 // hidden

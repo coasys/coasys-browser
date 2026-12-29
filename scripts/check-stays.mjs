@@ -8,7 +8,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { Ad4mClient, counter, launch, person, poll, sourceOf } from './lib.mjs';
+import { Ad4mClient, counter, launch, openKey, person, poll, sourceOf } from './lib.mjs';
 const { Literal, Perspective, SHACLShape } = await import(new URL('../web/node_modules/@coasys/ad4m/lib/index.js', import.meta.url));
 
 const shots = process.argv[2];
@@ -57,6 +57,7 @@ const CASES = {
   gap: { says: 'the line of one breaks and is back', then: async (m, y) => { await y.page.evaluate(() => { window.browser.cutLine(); window.node.rpc.cut(); }); await y.page.waitForTimeout(3500); return true; } },
   gone: { says: 'one of them is taken away, whose flow the legend speaks of', then: async (m, y) => {
     // It began with the one flow there was; from the words all share one goes to those of the other.
+    await openKey(m.page);
     const press = (word) => m.page.locator('.map-legend .own button', { hasText: word }).first().click({ timeout: 5000 });
     if (await m.page.locator('.map-legend .own button', { hasText: 'All 2 flows' }).count()) await press('All 2 flows');
     await press('Delivery');
@@ -93,7 +94,7 @@ async function run(key) {
   const want = [...all.filter((x) => !less.includes(x)), ...more];
   const [stays, now] = await both(want, [2, less.includes(ITEM) ? 0 : 1], 1500);
   ok(`${key}: then all of it is on the map of both, and counted${less.length ? ', but for what was taken away' : ''}`, stays, now);
-  if (key === 'gone') { const says = (await m.page.locator('.map-legend').innerText()).toLowerCase(); ok('gone: the legend speaks of what is there, and not of the flow that went', !says.includes('delivery') && /raised|how it stands/.test(says), says); }
+  if (key === 'gone') { const says = (await m.page.locator('.map-side').innerText()).toLowerCase(); ok('gone: the legend speaks of what is there, and not of the flow that went', !says.includes('delivery') && /raised|how it stands/.test(says), says); }
   for (const [who, w] of [['mira', m], ['yuki', y]]) { await w.shot('after'); ok(`${key}: ${who}: no error on the page`, !w.errors.length, w.errors.slice(0, 3)); }
   await Promise.all([m, y].map((w) => w.page.context().close()));
 }

@@ -1,5 +1,5 @@
 /* A level as a list, and the field to filter with. Only roles of the theme, as in `home.css`. */
-.rect.list-box { overflow: hidden; background: color-mix(in srgb, var(--we-role-ground) 93%, transparent); }
+.rect.list-box { --under-row: color-mix(in srgb, var(--we-role-ground) 93%, transparent); overflow: hidden; background: var(--under-row); box-shadow: 0 -46px 0 var(--under-row); }
 [data-home] .rect.list-box { background: var(--we-role-ground); }
 .listing { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; padding: 60px clamp(12px, 5vw, 96px) 0; outline: none; overflow-anchor: none; font-size: 14px; line-height: 1.3; user-select: none; }
 .list-foot { height: 110px; }
@@ -85,12 +85,14 @@
 /* ---- the field ---- */
 /* What can be done with the level itself stands under it. */
 .rim.rim:not(.next, .of-sheet) { top: calc(var(--cy) + 86px / var(--rest, 1)); }
-.sift { position: fixed; right: 14px; top: calc(var(--bar) + 10px); z-index: 25; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; font-size: 13px; }
+/* Open, it takes the row below: it is as wide as what there is to choose from. */
+.sift[data-open] { top: var(--row2); }
+.sift:not([data-open]) { top: var(--row); }
+.sift { position: fixed; right: 14px; z-index: 25; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; font-size: 13px; }
 .sift[data-open] .offer { display: none; }
 .sift { right: calc(14px + var(--east, 0px)); }
 .sift .show, .sift .box { height: 34px; border-radius: 17px; border: 1px solid var(--line); background: var(--surface); }
 .sift .line { display: flex; justify-content: flex-end; gap: 8px; min-width: 0; }
-.sift .other { display: none; }
 .sift .show { display: flex; align-items: center; gap: 6px; padding: 0 13px 0 10px; font-weight: 600; cursor: pointer; }
 .sift .show:hover { border-color: var(--we-role-border-strong); }
 .sift[data-open] .show, .sift:not([data-open]) .box { display: none; }
@@ -114,8 +116,7 @@
 .sifting > .strings { opacity: 0.25; }
 .frame[data-hits]::after { content: attr(data-hits) ' fit'; position: absolute; top: calc(var(--d) * 0.2); translate: -50% 0; padding: 2px 9px; border-radius: 99px; background: var(--we-role-accent); color: var(--we-role-on-accent); font-size: 12px; font-weight: 700; white-space: nowrap; }
 
-/* Who is here stands left of the button, and under the field when that is open. */
-:root:has(.sift[data-open]:not([hidden])) .whohere { top: calc(var(--bar) + 52px); right: 14px; }
+/* Who is here stands left of the button, and in its place when the field is open. */
 :root:has(.sift[data-open]:not([hidden])) .whohere { right: calc(14px + var(--east, 0px)); }
 /* On the land a place says itself that there is a call, and who is in it. */
 [data-home] .others .ringing { opacity: 0; }
@@ -132,9 +133,9 @@
 
 @media (max-width: 699px) {
   .sift { left: 10px; right: 10px; align-items: stretch; }
-  .whohere.whohere { top: calc(var(--bar) + 52px); right: 10px; }
-  :root:has(.sift[data-open]:not([hidden])) .whohere.whohere { top: calc(var(--bar) + 84px); }
-  .sift .other { display: grid; place-items: center; width: 40px; height: 34px; flex: none; padding: 0; border-radius: 17px; border: 1px solid var(--line); background: var(--surface); font-size: 18px; }
+  .sift:not([data-open]) { left: auto; }
+  .whohere.whohere { top: var(--row2); right: 10px; }
+  :root:has(.sift[data-open]:not([hidden])) .whohere.whohere { top: calc(var(--row2) + 72px); }
   /* How many of how many, and the way to clear it, are always seen: what one can choose has a line of its own. */
   .sift .box { flex: 1; min-width: 0; height: auto; min-height: 34px; flex-wrap: wrap; row-gap: 0; padding: 1px 8px 1px 11px; }
   .sift .facets { order: 5; flex: 1 0 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; padding-bottom: 5px; }

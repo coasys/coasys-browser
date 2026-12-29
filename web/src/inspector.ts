@@ -60,11 +60,10 @@ export class Inspector {
     const label = world.label(it);
     const t = world.tree(it)!;
     const ties = world.connections.list(level).filter((c) => c.a === it || c.b === it);
-    // What it hangs on and what hangs on it: as the lines of a level say, and as the map draws it.
+    const up = world.lines(level).filter(([, k]) => k === it).map(([p]) => p);
+    // What hangs on it: as the lines of a level say, and as the map draws it.
     const drawn = world.map(level);
     const at = drawn?.at.get(it) ?? -1;
-    const by = at < 0 ? -1 : drawn!.by[at]!;
-    const up = [...new Set([...world.lines(level).filter(([, k]) => k === it).map(([p]) => p), ...(by < 0 ? [] : [drawn!.things[by]!.id])])];
     const inside = [...new Set([...world.inBranch(level, it), ...(at < 0 ? [] : drawn!.things.filter((_, i) => drawn!.by[i] === at).map((x) => x.id))])];
     const can = offered(t);
     const adds = this.host.adds(it, can.filter((a) => a.kind === 'add'));
@@ -72,9 +71,9 @@ export class Inspector {
     const choices = new Set(can.filter((a) => a.kind === 'edit').flatMap((a) => a.params).filter((p) => p.options.length).map((p) => p.name));
     const rim = world.rim(it);
     const back = world.back(it);
-    // What the map shows already, under “Inside” or “Belongs to”, is not listed a second time.
+    // What the map shows already under “Inside” is not listed a second time. What it hangs on stays a field: there it is changed.
     const { source } = split(it);
-    const there = new Set([...inside, ...up]);
+    const there = new Set(inside);
     const shown = (f: { name: string; type: string }): boolean => {
       if (f.type !== 'ref') return false;
       const held = t[3].find((c) => c[0] === f.name);

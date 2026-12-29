@@ -346,7 +346,7 @@ ok('a field is asked in words for a person, an empty one is a quiet “add …�
 ok('what stands inside is not listed as a field too, and nothing reads “not set”', !/requires|has to be true/i.test(stated.fields) && !/not set/i.test(`${stated.values} ${stated.head}`), stated);
 await mira.shot('9-panel');
 const note = await panel('Tiles are in the yard');
-ok('what a note is about is said once, under “Belongs to”', !/\bAbout\b|\bOn\b/.test(note.fields) && /The roof holds/.test(await text(mira, '.inspector')), note);
+ok('what a note is about is said once, and can be changed there', /About/.test(note.fields) && (await text(mira, '.inspector')).split('The roof holds').length === 2, note);
 
 for (const [n, w] of Object.entries({ mira, yuki, reader, phone })) ok(`${n}: nothing went wrong on the page`, w.errors.length === 0, w.errors);
 await browser.close();

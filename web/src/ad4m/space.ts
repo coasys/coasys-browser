@@ -1532,16 +1532,37 @@ export class Ad4mSpace implements PageSource {
     this.people.add(did);
     return this.reader.profile(did, this.named);
   }
+  /** The device key whose profile carries this person's name. The verdict names the did:scid. */
+  private deviceFor(did: string): string | undefined {
+    if (this.reader.identity && did === this.reader.identity) return this.reader.me;
+    return this.deviceOf.get(did);
+  }
+  /**
+   * The profile a name is read from. Me and the faces read the device key. A did:scid has no such profile,
+   * so the name is taken from the key that speaks for it, and a profile still on its way stays pending.
+   */
+  private voice(did: string): ReturnType<Reader['profile']> {
+    const own = this.said(did);
+    const device = this.deviceFor(did);
+    if (!device || device === did) return own;
+    const theirs = this.said(device);
+    if (theirs?.name || own?.name) return theirs?.name ? theirs : own;
+    if (theirs === undefined) return undefined;
+    return theirs ?? own;
+  }
   /** Somebody's name came, or is another. It can be the name of somebody else too. */
   private named = (did: string): void => {
     const name = sameName(this.reader.profile(did, this.named)?.name ?? '');
-    for (const other of this.people) if (other === did || (name && sameName(this.reader.profile(other, this.named)?.name ?? '') === name)) this.log.push({ address: other });
+    for (const other of this.people) {
+      const via = this.deviceFor(other);
+      if (other === did || via === did || (name && sameName(this.reader.profile(other, this.named)?.name ?? '') === name)) this.log.push({ address: other });
+    }
     this.tell();
   };
   private person(did: string): Tree {
     // Somebody else may have the same name, and nobody has looked at them.
     this.askMembers();
-    const said = this.said(did);
+    const said = this.voice(did);
     const tree = n('RECORD', did, n('OF', 'person'));
     if (said?.name) {
       tree[3].push(n('NAME', said.name));
@@ -2360,14 +2381,32 @@ export class Ad4mSpace implements PageSource {
    */
   private botOf = new Map<string, string>();
   private botAt = new Map<string, string>();
+  /** A person's did:scid, and a device did:key that speaks for them. Their name is on that key. */
+  private deviceOf = new Map<string, string>();
   private itemBot = new Map<string, Map<string, { bot?: string; saw: boolean }>>();
   private judgedOnce = false;
   /** The person, when the helper says this link is a bot. */
   private botPerson(link: LinkSeen): string | undefined {
     return authorOf(link, () => 'named').kind === 'bot' ? link.person!.trim() : undefined;
   }
+  /** A valid link by a person records which device key speaks for that did:scid. A bot's key is not that. */
+  private noteDevice(link: LinkSeen): boolean {
+    if (link.verdict?.kind !== 'valid' || this.botPerson(link)) return false;
+    const person = link.person?.trim() ?? '';
+    const author = link.author;
+    if (!person || !author || person === author) return false;
+    const had = this.deviceOf.get(person);
+    if (had === author || (had && author !== this.reader.me)) {
+      this.said(had ?? author);
+      return false;
+    }
+    this.deviceOf.set(person, author);
+    this.said(author);
+    return true;
+  }
   private noteVerdict(link: LinkSeen): boolean {
     if (!link.author || !link.verdict?.kind || link.gone) return false;
+    const deviceChanged = this.noteDevice(link);
     const author = link.author;
     const items = this.itemBot.get(link.source) ?? new Map();
     this.itemBot.set(link.source, items);
@@ -2391,7 +2430,7 @@ export class Ad4mSpace implements PageSource {
         }
       }
     }
-    return authorChanged || before?.saw !== true || before?.bot !== next.bot;
+    return authorChanged || deviceChanged || before?.saw !== true || before?.bot !== next.bot;
   }
   /** The person an item was written by a bot of, once a verdict for that item was seen. No verdict: nothing is invented. */
   private ofRecord(id: string, author: string | undefined): string | undefined {

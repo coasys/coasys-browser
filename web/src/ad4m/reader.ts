@@ -93,6 +93,8 @@ export interface LinkSeen { source: string; predicate: string; target: string; a
 /** Everything the source can ask of an executor. There is no write in it. */
 export interface Reader {
   me: string;
+  /** The did:scid this host's key speaks for, when it speaks for one. `me` stays the device key. */
+  identity?: string;
   /** The perspectives now, and again whenever one comes, goes or is renamed. */
   spaces(changed: (list: Handle[]) => void): void;
   shapes(uuid: string): Promise<Shape[]>;
@@ -213,12 +215,15 @@ export async function connect(url: string, token: string, patient = false): Prom
   }, line);
   const refused = new Promise<never>((_, no) => ad4m.onAuthFailed((why) => no(new Error(why))));
   const late = new Promise<never>((_, no) => patient || setTimeout(() => no(new Error(`No answer from ${url}`)), 8000));
-  const asked = async (): Promise<{ did: string }> => {
+  const asked = async (): Promise<{ did: string; identity?: string | null }> => {
     for (;;) try { return await ad4m.agent.me(); } catch (e) { if (!patient || (e as { status?: number }).status !== 408) throw e; }
   };
   let me: string;
+  let identity: string | undefined;
   try {
-    me = (await Promise.race([asked(), refused, late])).did;
+    const who = await Promise.race([asked(), refused, late]);
+    me = who.did;
+    if (typeof who.identity === 'string' && who.identity.startsWith('did:')) identity = who.identity;
   } catch (e) {
     ad4m.close();
     throw e;
@@ -277,7 +282,7 @@ export async function connect(url: string, token: string, patient = false): Prom
     if (now !== undefined) take(did, now);
   };
   return {
-    me, profile, anew,
+    me, ...(identity ? { identity } : {}), profile, anew,
     picture: (at) => (at.startsWith('data:') ? Promise.resolve(at) : picture(at)),
     face: (did, changed) => (profile(did, changed), people.get(did)?.face),
     faced(did, face, changed) {

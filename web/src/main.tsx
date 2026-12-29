@@ -596,7 +596,8 @@ const lookAt = (tree: boolean, view?: string): void => {
   if (other) mode('data');
   else keepHere();
   if (view === undefined) world.setTree(plane.current, tree, plane.chosen);
-  if (map.viewing !== view) map.view(view);
+  // Also the one that was open last: it is there at once then, and does not wait for the camera.
+  map.view(view);
   map.soon();
   if (!other && !moving && was !== [world.asTree(plane.current), map.viewing].join()) step();
   tell();
@@ -1451,7 +1452,7 @@ const visit = async (to: Was, still = () => true): Promise<void> => {
   // What was there may be gone since: then one is where the way there ended.
   if (plane.currentPath.join('/') !== to.path.join('/') || !still()) return;
   if ((['data', 'list'].includes(to.mode) || (to.mode === 'view' && world.modes(plane.current).includes('view'))) && world.modeOf(plane.current) !== to.mode) mode(to.mode), await rest();
-  if (to.mode === 'data' && map.viewing !== to.view) map.view(to.view);
+  if (to.mode === 'data' && (to.view || map.viewing)) map.view(to.view);
   if (to.mode !== 'list') await plane.look(to.eye);
   if (to.chosen && plane.where(to.chosen)) hands.choosing(to.chosen);
   await rest();

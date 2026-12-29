@@ -356,9 +356,12 @@ export class Calls {
     const { started: when, present } = here.words;
     const key = `${source}|${here.action.into}`;
     const at = this.unsure.get(key) ?? new Date().toISOString();
+    // It is seen at once, and nobody is called before microphone and camera are there: the browser may still ask for them, and who
+    // goes meanwhile never was in it.
+    const until = started.then(() => this.in === now);
     const answer = here.live
-      ? this.say({ ...here, id: String(here.live[1]) }, 'put')
-      : send(source, address, here.action.name, { ...(when === 'AT' ? {} : { [when]: at }), [present]: [me] });
+      ? this.say({ ...here, id: String(here.live[1]) }, 'put', until)
+      : send(source, address, here.action.name, { ...(when === 'AT' ? {} : { [when]: at }), [present]: [me] }, until);
     if (answer[0] === 'REFUSAL') return own.stop(), this.refused(`Call: ${(await answerTo(source, answer))?.text ?? 'it could not be begun'}`);
     const id = here.live ? String(here.live[1]) : String(answer[1]);
     const view = this.win.mount(source, {
@@ -402,8 +405,8 @@ export class Calls {
     this.fill();
     this.changed();
     setTimeout(() => this.in === now && !now.session && this.fill(), SOON);
-    // Side by side: the camera, the record, and the line. Media only for a call that is there and has me in it: the others are offered
-    // the record, not the sound. So the line is made ready, and goes in when both are there.
+    // The line is made ready meanwhile. Media only for a call that is there and has me in it: the others are offered the record, not the
+    // sound. So it goes in when the node has the record.
     const ready = (async () => {
       const how = await now.made;
       this.unsure.delete(key);
@@ -418,7 +421,6 @@ export class Calls {
       }
       now.made = undefined;
       this.remember({ source, way, id, me: me!, at: Date.now() });
-      await started;
       return own.outgoing();
     })();
     ready.catch(() => {});
@@ -582,8 +584,8 @@ export class Calls {
   private joining = false;
 
   /** I came, or I went: one entry of the list, my own. */
-  private say(at: Here & { id: string }, how: 'put' | 'take'): Tree {
-    return send(at.place.source, at.id, `${at.words.present}.${how}`, { [at.words.present]: at.place.me });
+  private say(at: Here & { id: string }, how: 'put' | 'take', until?: Promise<boolean>): Tree {
+    return send(at.place.source, at.id, `${at.words.present}.${how}`, { [at.words.present]: at.place.me }, until);
   }
   /** I am there now, or not any more, where the space can tell the others. */
   private be(at: Here & { id: string }, how: 'put' | 'take'): Tree | undefined {

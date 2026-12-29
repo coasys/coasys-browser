@@ -166,6 +166,19 @@ test('what is written at a thing that is still being saved goes after it', async
   assert.equal(x.rows.get(id)!.title, 'F');
 });
 
+test('what is to be sent later is seen at once; it goes when that is so, and is gone as if it never was when it is not', async () => {
+  const { x, look, answer } = await slow();
+  await answer(0);
+  const begin = (title: string) => { let say = (_: boolean): void => {}; const until = new Promise<boolean>((ok) => (say = ok)); return { id: String(x.space.act(act('Topic', 'create', { title }), { until })[1]), say }; };
+  const [yes, no] = [begin('Yes'), begin('No')];
+  await settle(LOOK);
+  assert.deepEqual([[yes.id, no.id].every((id) => ids(look()).includes(id)), x.writes.length], [true, 0], 'nobody was told');
+  yes.say(true);
+  no.say(false);
+  await settle(LOOK);
+  assert.deepEqual([ids(look()).includes(yes.id), ids(look()).includes(no.id), x.writes.map((w) => w.id)], [true, false, [yes.id]]);
+});
+
 test('whether a record fits is said as the node says it', () => {
   const t = n('RECORD', 'x', n('OF', 'T'), n('title', 'The Shed'), n('weight', 3), n('BY', 'did:me'), n('AT', '2026-12-01T10:00:00Z'), n('GROUP', null, n('NAME', 'needs'), ['REF', 'y', true, []]));
   for (const [w, yes] of [[{ title: { contains: 'shed' } }, true], [{ title: { contains: '' } }, true], [{ other: { contains: '' } }, false], [{ NOT: { other: { contains: '' } } }, true], [{ title: ['a', 'The Shed'] }, true], [{ weight: { gte: 3, lt: 4 } }, true], [{ weight: { gt: 3 } }, false], [{ OR: [{ title: 'x' }, { author: 'did:me' }] }, true], [{ createdAt: { gt: Date.parse('2026-11-01') } }, true], [{ AND: [{ title: 'The Shed' }, { weight: 4 }] }, false], [{ needs: 'y' }, true]] as const) assert.equal(fits(t, w as never), yes, JSON.stringify(w));

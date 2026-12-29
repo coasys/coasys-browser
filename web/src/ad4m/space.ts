@@ -92,6 +92,8 @@ const refusal = (kind: string, what: string): Tree => n('REFUSAL', null, n('KIND
 const PERSON = [n('KIND', 'RECORD'), n('NAME', 'person'), n('LABEL', 'Person'), n('WHAT_FOR', 'Somebody who is in this space, known by their DID'),
   ...[['NAME', 'name', 'What they call themselves. Anybody can take any name.'], ['about', 'about', 'What they say about themselves.'], ['DID', 'DID', 'What they are known by. Nobody else can have it.']].map(([name, label, why]) => n('FIELD', null, n('NAME', name), n('LABEL', label), n('TYPE', 'string'), n('FIXED'), n('WHAT_FOR', why)))];
 
+/** What was promised for something that could not be sent at once, and what it still waits for. */
+interface Promised { id?: string; ticket?: number; until?: Promise<boolean> }
 interface Group {
   /** Its name in the space: the shape's, or the whole class address when two shapes share a name. */
   name: string;
@@ -411,12 +413,12 @@ export class Ad4mSpace implements PageSource {
     return this.staleShapes || this.seen.all || this.seen.links.some(ofShape);
   }
   /** What was asked for meanwhile, in turn, with the id and the ticket it was promised. */
-  private waiting: { action: Tree; id: string; ticket: number }[] = [];
+  private waiting: { action: Tree; id: string; ticket: number; until?: Promise<boolean> }[] = [];
   /**
    * What may be done here is being read again. That is common right after a space was shared: the node then tells of every
    * link of its shapes once more. Nothing is sent by the old offers: it is looked at again once the new ones are there.
    */
-  private hold(action: Tree, as?: { id: string; ticket: number }): Tree {
+  private hold(action: Tree, as?: Promised): Tree {
     if (this.staleShapes) this.loadShapes();
     const problem = this.problems.get('shapes');
     if (problem) return problem;
@@ -425,10 +427,10 @@ export class Ad4mSpace implements PageSource {
     const same = JSON.stringify(action);
     const does = this.canOf(address)?.[3].find((a) => a[0] === 'ACTION' && a[3][0][1] === name)?.[3][1][1];
     // One that waited before it could be sent waits on, with what it was promised.
-    if (as) return this.waiting.push({ action, ...as }), n('RECEIPT', as.id, n('TICKET', as.ticket));
+    if (as?.id !== undefined) return this.waiting.push({ action, id: as.id, ticket: as.ticket!, until: as.until }), n('RECEIPT', as.id, n('TICKET', as.ticket!));
     const id = OWN.includes(String(does)) ? address : (this.waiting.find((w) => JSON.stringify(w.action) === same)?.id ?? newId());
     const ticket = ++this.ticket;
-    this.waiting.push({ action, id, ticket });
+    this.waiting.push({ action, id, ticket, until: as?.until });
     this.told(address, name, ticket, pending);
     return n('RECEIPT', id, n('TICKET', ticket));
   }
@@ -438,8 +440,8 @@ export class Ad4mSpace implements PageSource {
     const problem = this.problems.get('shapes');
     // What came and was not looked at yet is looked at soon, and this is called again then.
     if (!problem && this.unsettled) return void (this.staleShapes && this.loadShapes());
-    for (const { action, id, ticket } of this.waiting.splice(0)) {
-      const out = problem ?? this.act(action, { id, ticket });
+    for (const { action, id, ticket, until } of this.waiting.splice(0)) {
+      const out = problem ?? this.act(action, { id, ticket, until });
       if (out[0] !== 'REFUSAL') continue;
       const [op] = action[3];
       this.told(op[1] === 'act' ? String(op[3][0]?.[1] ?? '') : '', op[3][1]?.[1], ticket, out);
@@ -453,7 +455,7 @@ export class Ad4mSpace implements PageSource {
   }
 
   /** `as`: it waited, and this was promised for it. */
-  act(action: Tree, as?: { id: string; ticket: number }): Tree {
+  act(action: Tree, as?: Promised): Tree {
     const what = action[3][0];
     const may = this.writer?.may(this.handle.uuid);
     if (!may?.open) return refusal('read-only', `${what ? `${what[0]} ${String(what[1] ?? '')}` : 'This'}: ${may ? `${may.what}, ` : ''}“${this.name}” is open for reading only`);
@@ -530,7 +532,7 @@ export class Ad4mSpace implements PageSource {
     // Pressed twice before an answer came: it is sent once, and both are told how that went.
     // What is done to a thing that is still being saved waits for that, and so does what is done to the same thing right after.
     const first = [own ? address : this.sent.makes(to) ? to : ''].flatMap((at) => this.line.get(at) ?? []);
-    const going = again?.going ?? (been !== undefined ? this.there[name as 'put' | 'take'](been) : first.length ? Promise.allSettled(first).then(() => write()) : write());
+    const going = again?.going ?? (been !== undefined ? this.there[name as 'put' | 'take'](been) : first.length || as?.until ? Promise.allSettled(first).then(() => as?.until ?? true).then((yes) => (yes ? write() : Promise.reject({ code: 0, message: 'It was not sent' } satisfies RpcError))) : write());
     if (!again?.going && (op || ops.length)) {
       const mine = going.catch(() => {});
       this.line.set(id, mine);
@@ -656,7 +658,7 @@ export class Ad4mSpace implements PageSource {
     });
   }
   /** Something that is sent in more than one step: a receipt now, and the answer to its ticket when all of it is done. */
-  private steps(address: string, label: string, name: string, id: string, as: { ticket: number } | undefined, work: () => Promise<unknown>): Tree {
+  private steps(address: string, label: string, name: string, id: string, as: { ticket?: number } | undefined, work: () => Promise<unknown>): Tree {
     const ticket = as?.ticket ?? ++this.ticket;
     const say = (outcome: Tree) => this.told(address, name, ticket, outcome, label);
     say(pending);
@@ -669,7 +671,7 @@ export class Ad4mSpace implements PageSource {
     await this.writer!.register(this.handle.uuid, [shape]);
     this.shapesNow++;
   }
-  private install(name: string, values: Record<string, unknown>, as?: { id: string; ticket: number }): Tree {
+  private install(name: string, values: Record<string, unknown>, as?: Promised): Tree {
     const id = as?.id ?? newId();
     const v = nextVersion(keptIn(this.brings()), name, values, { id, key: id, by: this.reader.me, at: new Date().toISOString() });
     if (typeof v === 'string') return refusal('invalid', v);
@@ -721,7 +723,7 @@ export class Ad4mSpace implements PageSource {
     this.loadShapes();
   }
   /** A new kind, or more fields for one. What was there stays as the node has it. */
-  private kind(t?: Tree, as?: { ticket: number }): Tree {
+  private kind(t?: Tree, as?: { ticket?: number }): Tree {
     const change = t ? shapeChange(t, this.kindsNow(), this.books()) : 'A kind is a SHAPE';
     if (typeof change === 'string') return refusal('invalid', change);
     const ofWe = change.had && keptByWe(change.had.cls);
@@ -747,7 +749,7 @@ export class Ad4mSpace implements PageSource {
     });
   }
   /** What of a bundle is not here yet. The same for everybody, so two who bring it at once bring one of each. */
-  private bring(t?: Tree, as?: { ticket: number }): Tree {
+  private bring(t?: Tree, as?: { ticket?: number }): Tree {
     const no = notABundle(t);
     if (no) return refusal('invalid', no);
     const { uuid } = this.handle;
@@ -763,7 +765,7 @@ export class Ad4mSpace implements PageSource {
     });
   }
   /** A new way for things of a kind to move, or more states and steps. */
-  private flow(t?: Tree, as?: { ticket: number }): Tree {
+  private flow(t?: Tree, as?: { ticket?: number }): Tree {
     const change = t ? flowChange(t, this.flows, this.kindsNow()) : 'How things move is a FLOW';
     if (typeof change === 'string') return refusal('invalid', change);
     const { uuid } = this.handle;
@@ -803,7 +805,7 @@ export class Ad4mSpace implements PageSource {
     tree[3].push(...latest(this.spots?.list ?? []).map(spotTree), ...(this.last.get(SPOTS) ?? []));
     return tree;
   }
-  private putSpots(values: Record<string, unknown>, as?: { ticket: number }): Tree {
+  private putSpots(values: Record<string, unknown>, as?: { ticket?: number }): Tree {
     const put = putOf(values);
     if (typeof put === 'string') return refusal('invalid', put);
     return this.steps(SPOTS, 'Move', 'spots', SPOTS, as, async () => {
@@ -1273,7 +1275,7 @@ export class Ad4mSpace implements PageSource {
     return this.handle.state !== 'SYNCED' || Boolean(this.bare?.unchecked);
   }
   /** What a chat is made of comes into the space, for everybody in it. What is there stays as it is. */
-  private beginTalk(as?: { ticket: number }): Tree {
+  private beginTalk(as?: { ticket?: number }): Tree {
     return this.steps('', 'Begin a chat', BEGIN, '', as, async () => {
       const lack = coasys.shapes.filter((s) => [COLLECTION, LINE].includes(s.target_class) && !this.ofClass(s.target_class));
       if (lack.length) await this.writer!.register(this.handle.uuid, lack);

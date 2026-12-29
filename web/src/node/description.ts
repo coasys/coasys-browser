@@ -197,6 +197,9 @@ const modelParams: NonNullable<ActionMeta['params']> = [
   { name: 'nativeTools', type: 'boolean', label: 'Tools as definitions', optional: true },
 ];
 NOUNS.Model.make!.add.params = modelParams;
+// The page's own words, not the ones the plain list of the node has for the same fields.
+NOUNS.Model.make!.add.labels = undefined;
+NOUNS.Model.item!.settingsEdit.labels = undefined;
 NOUNS.Model.item!.settingsEdit.params = modelParams.map(({ now, ...field }) => field);
 NOUNS.Model.item!.settingsEdit.same = modelParams.map(p => p.name);
 NOUNS.Model.item!.settingsEdit.idParam = 'id';

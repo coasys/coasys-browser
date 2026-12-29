@@ -102,3 +102,24 @@ export const covered = (page) => page.evaluate(() => {
   const over = [...document.querySelectorAll('.rail, .dock, .west, .call, .tools, .horizon b, .saybar, .sift, .whohere')].filter((e) => { const s = getComputedStyle(e); return !e.hidden && s.display !== 'none' && s.visibility !== 'hidden' && e.getClientRects().length && e.childElementCount; }).map((e) => [e.className, e.getBoundingClientRect()]);
   return [...document.querySelectorAll('.frame.near > .disc')].flatMap((d) => { const r = d.getBoundingClientRect(); return over.filter(([, o]) => r.x < o.right - 2 && r.right > o.x + 2 && r.y < o.bottom - 2 && r.bottom > o.y + 2).map(([c]) => `${d.parentElement.dataset.path.split('/').at(-1)} under ${c}`); });
 });
+
+/** The words of the names on circles and cards of the map that are cut in their middle, and the drawn names that another point is nearer to than their own. */
+export const misread = (page) => page.evaluate(() => {
+  const cut = [...document.querySelectorAll('.map-near b')].filter((b) => b.getClientRects().length && b.firstChild?.nodeType === 3).flatMap((b) => {
+    const text = b.firstChild;
+    return [...text.data.matchAll(/[^\s-]+/g)].filter((m) => { const r = document.createRange(); r.setStart(text, m.index); r.setEnd(text, m.index + m[0].length); const parts = [...r.getClientRects()].filter((q) => q.width > 1);
+      // Broken over two lines, or with an end of it outside of what cuts there.
+      const by = getComputedStyle(b.parentElement).overflowX === 'visible' ? undefined : b.parentElement.getBoundingClientRect();
+      return new Set(parts.map((q) => Math.round(q.y))).size > 1 || (by !== undefined && parts.some((q) => q.left < by.left - 0.5 || q.right > by.right + 0.5)); }).map((m) => `${m[0]} in “${text.data}”`);
+  });
+  const { map, world, plane } = window.browser;
+  const m = world.map(plane.current);
+  const off = (b, i) => Math.hypot(Math.max(b[0] - map.sx[i], 0, map.sx[i] - b[2]), Math.max(b[1] - map.sy[i], 0, map.sy[i] - b[3])) - map.sr[i];
+  const strange = !m || map.boxed ? [] : [...map.said].flatMap(([id, b]) => {
+    const i = m.at.get(id);
+    if (i === undefined || (!m.middle && i === m.tops[0])) return [];
+    const j = m.things.findIndex((_, k) => k !== i && map.al[k] > 0.3 && map.sr[k] > 3.5 && off(b, k) < off(b, i) - 0.5);
+    return j < 0 ? [] : [`“${m.things[i].name}” by “${m.things[j].name}”`];
+  });
+  return { cut, strange, named: map.said.size };
+});

@@ -23,7 +23,7 @@ import { el } from './panel';
 import type { Plane } from './plane';
 import { Tilt } from './tilt'; // SEAM(map-m1)
 import { BOX } from './treeplace';
-import { cutLine, roomFor } from './who';
+import { cutWords, roomFor } from './who';
 
 const TAU = Math.PI * 2;
 /** From so many pixels between two of them a point is a card, and an orb of this radius has its words in it. */
@@ -36,6 +36,10 @@ const soft = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** The ring of what hangs below begins with what is done, and goes on with the words of a field, in their order. */
+/** So small may the letters of a name become, so that no word of it is cut. */
+const SMALLEST = 8.5;
+/** In a circle they stay this large, and the name may be this wide. */
+const [SMALL, WIDEST] = [11, 190];
 const ROUND = [DONE, WAY, YES, HELD, NOT, NONE];
 const round = (m: Drawing): number[] => [...ROUND, ...m.marks.keys()].filter((b, k) => k < ROUND.length || b >= ROUND.length);
 /** The bar, and what may lie under it at the upper edge. */
@@ -797,7 +801,12 @@ export class MapView {
       else out.push(line), (line = word);
     }
     out.push(line);
-    if (out.length > most) (out = out.slice(0, most)), (out[most - 1] = `${out[most - 1]!.replace(/\s*\S{0,3}$/, '')}…`);
+    if (out.length > most) {
+      out = out.slice(0, most);
+      const last = out[most - 1]!;
+      // Said that there is more. Where there is no room for that, the last whole word makes way.
+      out[most - 1] = cutWords(`${last}…`, (z) => this.ctx.measureText(z).width, w) || last;
+    }
     this.wrapped.set(key, out);
     return out;
   }
@@ -818,7 +827,8 @@ export class MapView {
     if (a < 0.02) return;
     const size = clamp(r * 0.2, 11, 20);
     const font = `700 ${size}px ${c.font}`;
-    const lines = this.wrap(text, font, Math.max(74, r * 1.55), 3);
+    // A fourth line where the circle is high enough for it: rather the whole name than three lines of it.
+    const lines = this.wrap(text, font, Math.max(74, r * 1.55), size * 4.8 <= r * 1.6 ? 4 : 3);
     const { ctx } = this;
     ctx.globalAlpha = a;
     ctx.fillStyle = c.text;
@@ -885,6 +895,13 @@ export class MapView {
       for (let u = cell(b[0]!, across); u <= cell(b[2]!, across); u++) for (let v = cell(b[1]!, down); v <= cell(b[3]!, down); v++) for (let k = this.first_[u * down + v]!; k >= 0; k = this.next_[k]!) if (near(this.of_[k]!, i, b)) return true;
       return false;
     };
+    const off = (b: number[], j: number): number => Math.hypot(Math.max(b[0]! - sx[j]!, 0, sx[j]! - b[2]!), Math.max(b[1]! - sy[j]!, 0, sy[j]! - b[3]!)) - sr[j]!;
+    /** Another point is nearer to it than its own: it would be read as that one's. */
+    const others = (b: number[], i: number): boolean => {
+      const own = off(b, i);
+      for (let u = cell(b[0]! - own, across); u <= cell(b[2]! + own, across); u++) for (let v = cell(b[1]! - own, down); v <= cell(b[3]! + own, down); v++) for (let k = this.first_[u * down + v]!; k >= 0; k = this.next_[k]!) { const j = this.of_[k]!; if (j !== i && off(b, j) < own) return true; }
+      return false;
+    };
     const phone = this.w < 700;
     // What one is in, or what all hangs on, has its name in it: also where it is too small to be a piece of the page.
     if (one >= 0 && !this.isBox(m, one) && !this.cards.has(one) && into !== one && ke < 0.1 && sr[one]! > 14) this.words(m.things[one]!.name, sx[one]!, sy[one]!, sr[one]!, c, al[one]!), this.said.set(m.things[one]!.id, [sx[one]! - 37, sy[one]! - 20, sx[one]! + 37, sy[one]! + 20]);
@@ -920,13 +937,13 @@ export class MapView {
         if (phone) { wide = Math.min(wide, roomFor({ x, align, screen: this.w, y0: y, y1: y, taken: [] })); if (wide < 44) continue; }
         let { lines, w } = this.block(m.things[i]!.name, font, wide, phone ? 5 : 4);
         if (phone && !cut && (w > wide || lines.at(-1)!.endsWith('…'))) continue;
-        if (phone && w > wide) { ctx.font = font; lines = lines.flatMap((l) => { const t = cutLine(l, (z) => ctx.measureText(z).width, wide); return t ? [t] : []; }); if (!lines.length) continue; w = Math.max(...lines.map((l) => ctx.measureText(l).width)); }
+        if (phone && w > wide) { ctx.font = font; lines = lines.flatMap((l) => { const t = cutWords(l, (z) => ctx.measureText(z).width, wide); return t ? [t] : []; }); if (!lines.length) continue; w = Math.max(...lines.map((l) => ctx.measureText(l).width)); }
         const high = lines.length * line;
         const [x0, y0] = [align === 'center' ? x - w / 2 : align === 'left' ? x : x - w, Math.abs(v) < 0.5 ? y - high / 2 : v > 0 ? y : y - high];
         const box: [number, number, number, number] = [x0 - 3, y0 - 2, x0 + w + 3, y0 + high + 2];
         // One that is in the window has its name in there too.
         if (sx[i]! > 0 && sx[i]! < this.w && (box[0] < 2 || box[2] > this.w - 2) || sy[i]! < this.h && box[3] > this.h - 2) continue;
-        if (on(box, taken) || hits(box, i)) continue;
+        if (on(box, taken) || hits(box, i) || (!this.boxed && others(box, i))) continue;
         put = { box, x, y: y0, align, lines, no };
         break;
       }
@@ -1180,6 +1197,8 @@ export class MapView {
         e.toggleAttribute('data-small', small);
         e.toggleAttribute('data-title', i === title);
         e.toggleAttribute('data-narrow', orb && w < 170);
+        const base = box ? 12 * k : orb && i === title ? 19 : small ? 11.5 : orb ? 14 : 13;
+        this.fit(e, m.things[i]!.name, base, w - (box ? (e.querySelector('.lamp') ? 36 : 17) * k : orb ? 14 : small ? 20 : 25), orb && !box);
       }
       e.style.transform = `translate(${(x - w / 2).toFixed(1)}px, ${(y - h / 2).toFixed(1)}px)`;
       const a = this.al[i]! * (m.below[i] ? 1 : this.cardly(m, i));
@@ -1187,6 +1206,24 @@ export class MapView {
       e.toggleAttribute('data-chosen', i === chosen);
     }
     for (const [i, e] of this.cards) if (!keep.has(i)) e.remove(), this.cards.delete(i);
+  }
+  /**
+   * The name on a card or in a circle: where its longest word is wider than there is room, its letters are smaller. A circle has no
+   * edge that cuts: there the name is wider than the circle before its letters are too small to read.
+   */
+  private fit(e: HTMLElement, name: string, base: number, room: number, orb: boolean): void {
+    const b = e.querySelector('b');
+    if (!b) return;
+    this.ctx.font = `700 ${base}px ${this.colours?.font ?? 'sans-serif'}`;
+    const widest = Math.max(0, ...name.split(/[\s-]+/).map((x) => this.ctx.measureText(x).width)) * 1.04;
+    const size = Math.max(orb ? Math.min(base, SMALL) : SMALLEST, Math.min(base, (base * room) / (widest || 1)));
+    const needs = (widest * size) / base;
+    // What is wider still is no word to read: an address is one, and it is cut.
+    const whole = needs <= (orb ? Math.max(room, WIDEST) : room + 0.5);
+    b.style.fontSize = whole && size < base ? `${size.toFixed(1)}px` : '';
+    b.style.overflowWrap = whole ? 'normal' : '';
+    b.style.minWidth = whole && orb && needs > room ? `${Math.ceil(needs)}px` : '';
+    e.toggleAttribute('data-wide', Boolean(b.style.minWidth));
   }
   /** What a card was made of: with something else in it it is made anew. */
   private saidAt = (m: Drawing, i: number): string => { if (this.told_.map !== m || this.told_.boxed !== this.boxed) this.told_ = { map: m, boxed: this.boxed, of: new Map() }; let it = this.told_.of.get(i); if (it === undefined) this.told_.of.set(i, (it = this.makes(m, i))); return it; };

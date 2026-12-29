@@ -23,6 +23,8 @@
 .map-card[data-band='5']::before { display: none; }
 /* One of the few words of a field says how it stands: the card has the colour of that, and not of its kind. */
 .map-near > button[data-mark] { --h: var(--mark); }
+/* A circle whose name is wider than it is: nothing cuts it. */
+.map-near > button[data-wide] { overflow: visible; contain: size layout style; }
 .map-card[data-mark]::before { display: block; width: 5px; background: var(--mark); }
 .map-card[data-small] { padding: 5px 9px; justify-content: center; }
 .map-card[data-small] :is(.k, .m) { display: none; }

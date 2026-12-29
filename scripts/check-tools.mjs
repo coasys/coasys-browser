@@ -4,7 +4,7 @@
  *
  *   PORT=… node scripts/check-tools.mjs [folder for pictures]
  */
-import { counter, launch, person } from './lib.mjs';
+import { counter, launch, misread, person } from './lib.mjs';
 const { ok, end } = counter();
 const browser = await launch();
 const open = async (width, height, more = {}) => person(await browser.newContext({ viewport: { width, height }, ...more }), { one: true, shut: true, strip: true, shots: process.argv[2], name: `${width}-` });
@@ -119,6 +119,34 @@ await p.settle(300);
 await press('Escape');
 await after();
 ok('with nothing in the box Esc only ends', (await p.at()) === 'hall|' && Object.keys(await hang()).length === count && (await boxes()) === 0, [count, await hang(), await p.at()]);
+
+// ---- long words in circles ----
+await page.evaluate(() => window.browser.world.hold('long', `NEIGHBOURHOOD long
+  NAME "Long words"
+  DNA
+    MAY ( VALUE create, VALUE edit )
+    SHAPE
+      NAME Aim
+      LABEL "aim"
+      ARRANGE ( MODE tree, FOLLOW ( REL Aim.under, DEPTH 1 ) )
+      PROPERTY ( NAME title, TYPE string, REQUIRED )
+      RELATION ( NAME under, SHAPE Aim )
+  GROUP
+    OF Aim
+    RECORD top ( title "Neighbourhoodwide celebrations", AT 2026-12-28T04:00 )
+    RECORD a ( title "Responsibilities acknowledged", under <top>, AT 2026-12-28T04:01 )
+    RECORD b ( title "Accommodation", under <a>, AT 2026-12-28T04:02 )
+    RECORD c ( title "Refreshments", under <a>, AT 2026-12-28T04:03 )
+    RECORD d ( title "Entertainment", under <top>, AT 2026-12-28T04:04 )
+`));
+await p.go('long|');
+await p.settle(900);
+for (const nearer of [false, true]) {
+  if (nearer) { await page.locator('.zoomer button[aria-label=Nearer]').click(); await p.settle(900); }
+  const read = await misread(page);
+  ok(`long words${nearer ? ', nearer' : ''}: none is cut in its middle, on a circle, a card or beside a point`, !read.cut.length && !read.strange.length, read);
+  await p.shot(`long-${nearer ? 'near' : 'far'}`);
+}
 
 // ---- taking back, where the place lets one delete ----
 ok('where nothing can be deleted there is no undo', (await page.locator('.tools [data-tool=undo]').count()) === 0);

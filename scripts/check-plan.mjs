@@ -11,7 +11,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { Ad4mClient, ARGS, chromium, counter, person, poll, sourceOf } from './lib.mjs';
+import { Ad4mClient, ARGS, chromium, counter, misread, person, poll, sourceOf } from './lib.mjs';
 const { Literal, Perspective } = await import(new URL('../web/node_modules/@coasys/ad4m/lib/index.js', import.meta.url));
 
 const shots = process.argv[2];
@@ -306,6 +306,10 @@ await write(SWEPT, 'Enter');
 await key('Escape');
 console.log(`     nine states below a goal in ${((Date.now() - began) / 1000).toFixed(1)} s`);
 for (const [n, w] of both) ok(`${n}: nine states in two levels stand below the goal, each where it was written`, await holds(w, TEN), await map(w));
+await mira.settle(1500);
+const read = await misread(mira.page);
+ok('in the round map no word of a name is cut in its middle, and each name is nearest to its own point', !read.cut.length && !read.strange.length, read);
+await mira.shot('k-round');
 ok('without one press of the mouse', (await mira.page.evaluate(() => window.pressed)) === 0, await mira.page.evaluate(() => window.pressed));
 ok('and both are still in the call', (await calling()).every(Boolean), await calling());
 await Promise.all(both.map(([, w]) => w.settle(700).then(() => w.shot('7-nine-in-a-call'))));

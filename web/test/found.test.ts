@@ -154,6 +154,18 @@ test('an answer nothing comes of is said, by my node and by another one', async 
   assert.notEqual(f.at(CALL).state, 'failed');
   f.stop();
 });
+test('a model that can not be reached is said too: the node begins with the same lines anew', async () => {
+  const { at, f } = world();
+  await f.flip(CALL, true, CALL, ['x']); f.at(CALL); await settle();
+  const step = (s: string, items: string[]) => f.step({ processor: watchOf(CALL), step: s, by: 'did:a', bases: [], detail: '', items });
+  step('claimed', ['1', '2']); step('llmRequestSent', ['1', '2']);
+  step('batchReady', ['3']);
+  assert.equal(f.at(CALL).state, 'working', 'other lines wait meanwhile');
+  step('batchReady', ['1', '2', '3']);
+  assert.deepEqual([f.at(CALL).state, f.at(CALL).detail], ['failed', 'the language model did not answer']);
+  assert.equal(at.links.find((l) => l.predicate === NOTHING)?.target, 'yes');
+  f.stop();
+});
 test('what is only said again is told with the time of the last line about it', async () => {
   const { at, f } = world();
   at.lines = [{ id: 'l1', by: 'did:a', text: 'order the plants', at: '10:00' }]; at.others = [{ id: 'old', title: 'Order the plants', at: '09:00' }, { id: 'new', title: 'Order the plants', at: '11:00' }];

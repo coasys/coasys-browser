@@ -10,7 +10,7 @@ export interface Said { id: string; by: string; text: string; at: string }
 export interface Mark { base: string; kind: 'create' | 'update'; run?: string; /** By predicate. */ values: [string, unknown][] }
 export interface Triple { source: string; predicate: string; target: string }
 /** One thing the executor tells while it works, of its own work or of another node's. */
-export interface Step { processor: string; step: string; by: string; bases: string[]; detail: string }
+export interface Step { processor: string; step: string; by: string; bases: string[]; detail: string; /** The lines it is about, by their sums. */ items?: string[] }
 export type State = 'off' | 'waiting' | 'working' | 'slow' | 'found' | 'nothing' | 'failed';
 export interface Finder {
   overlays(): Promise<Mark[]>;
@@ -49,6 +49,7 @@ export const SLOW = 3 * 60_000;
 /** After an answer of the model so long nothing comes of it, and it was no good: the node does not say so. */
 export const NO_GOOD = 6000;
 const UNREAD = 'the answer of the language model could not be read';
+const SILENT = 'the language model did not answer';
 
 /** The names We gives them (`runtime.ts`, `interpretationAdapter.ts`): another name would be a second one for the same call. */
 export const watchOf = (call: string): string => `we-call-${call.replace(/[^a-zA-Z0-9]+/g, '-')}`;
@@ -152,7 +153,7 @@ export interface Air {
   changed(call?: string): void;
   now?(): number;
 }
-interface One { on: boolean; /** The kinds it is read for. */ seeks: string[]; lines: Said[]; behind: number; items: string[]; runs: Map<string, Set<string>>; step?: Step & { at: number }; /** So many times in a row nothing came of an answer. */ bad: number; /** Another node said so of its own. */ told: boolean; watch?: ReturnType<typeof setTimeout>; /** What each line is called in a run. */ turns: Map<string, string>; /** The sentences nobody wanted. */ no: string[]; /** What is there of the kinds it is read for, suggested or not. */ all: { id: string; title: string; at?: string }[]; /** By thing: when it was last spoken of, after it was there. */ again: Map<string, string>; lacks: string; stale: boolean; busy?: Promise<void>; known: boolean }
+interface One { on: boolean; /** The kinds it is read for. */ seeks: string[]; lines: Said[]; behind: number; items: string[]; runs: Map<string, Set<string>>; step?: Step & { at: number }; /** So many times in a row nothing came of a reading, and why. */ bad: number; why: string; /** Another node said so of its own. */ told: boolean; watch?: ReturnType<typeof setTimeout>; /** What each line is called in a run. */ turns: Map<string, string>; /** The sentences nobody wanted. */ no: string[]; /** What is there of the kinds it is read for, suggested or not. */ all: { id: string; title: string; at?: string }[]; /** By thing: when it was last spoken of, after it was there. */ again: Map<string, string>; lacks: string; stale: boolean; busy?: Promise<void>; known: boolean }
 
 export class Found {
   private calls = new Map<string, One>();
@@ -182,7 +183,7 @@ export class Found {
 
   at(call: string): { state: State; on: boolean; known: boolean; behind: number; lines: number; items: string[]; /** Things that were there and are spoken of, with the time of the last line. */ again: [string, string][]; /** What is new, and how many changes to what was there are suggested: those are never kept all at once. */ open: string[]; changes: number; by: string; detail: string; lacks: string } {
     let one = this.calls.get(call);
-    if (!one) this.calls.set(call, (one = { on: false, seeks: [], lines: [], behind: 0, items: [], runs: new Map(), bad: 0, told: false, turns: new Map(), no: [], all: [], again: new Map(), lacks: '', stale: true, known: false }));
+    if (!one) this.calls.set(call, (one = { on: false, seeks: [], lines: [], behind: 0, items: [], runs: new Map(), bad: 0, why: '', told: false, turns: new Map(), no: [], all: [], again: new Map(), lacks: '', stale: true, known: false }));
     if (one.stale && !one.busy) this.look(call, one);
     if (this.stale && !this.busy) this.read();
     const { step } = one;
@@ -191,7 +192,7 @@ export class Found {
     // Updates of records that were there before belong to this call by the run that made them.
     const updates = [...this.marks.values()].filter((m) => m.run && one!.runs.has(m.run) && this.air.worth?.(m) !== false).map((m) => m.base);
     const items = [...new Set([...one.items, ...updates])];
-    return { state: how, on: one.on, known: one.known, behind: one.behind, lines: one.lines.length, items, again: [...one.again], open: items.filter((i) => this.marks.get(i)?.kind === 'create'), changes: items.filter((i) => this.marks.get(i)?.kind === 'update').length, by: step?.by ?? '', detail: one.bad || one.told ? UNREAD : step?.detail ?? '', lacks: one.on ? one.lacks : '' };
+    return { state: how, on: one.on, known: one.known, behind: one.behind, lines: one.lines.length, items, again: [...one.again], open: items.filter((i) => this.marks.get(i)?.kind === 'create'), changes: items.filter((i) => this.marks.get(i)?.kind === 'update').length, by: step?.by ?? '', detail: one.bad || one.told ? one.why || UNREAD : step?.detail ?? '', lacks: one.on ? one.lacks : '' };
   }
   /** How much was said about a thing in the calls that are known here, and who said it most likely and when. `at`: when it was made. */
   said(id: string, title: string, at = ''): { n: number; by: string; at: string; line: string; no: boolean } | undefined {
@@ -251,7 +252,8 @@ export class Found {
       if (watchOf(call) !== s.processor) continue;
       // It asks once more, or begins anew, and had an answer already: that one was no good. It says so to nobody.
       const mine = s.by === this.air.me;
-      if (mine ? s.step === 'batchReady' && one.step?.step === 'llmResponseReceived' : s.step === 'claimed' && one.step?.step === 'claimed' && one.step.by === s.by && this.now() - one.step.at > NO_GOOD) this.noGood(call, one);
+      const same = Boolean(one.step?.items?.some((i) => s.items?.includes(i)));
+      if (mine ? s.step === 'batchReady' && (one.step?.step === 'llmResponseReceived' || same && ['runningInterpretation', 'llmRequestSent'].includes(one.step!.step)) : s.step === 'claimed' && one.step?.step === 'claimed' && one.step.by === s.by && this.now() - one.step.at > NO_GOOD) this.noGood(call, one);
       clearTimeout(one.watch);
       if (['processed', 'processedThere'].includes(s.step)) {
         if (mine && (one.bad || one.told)) void this.air.tells(call, false).catch((e) => console.warn('interpret', e));
@@ -271,6 +273,7 @@ export class Found {
     }
   }
   private noGood(call: string, one: One): void {
+    one.why = one.step?.step === 'llmResponseReceived' ? UNREAD : one.step?.by === this.air.me ? SILENT : '';
     if (!one.bad++ && one.step?.by === this.air.me) void this.air.tells(call, true).catch((e) => console.warn('interpret', e));
     this.air.changed(call);
   }

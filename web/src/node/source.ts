@@ -137,7 +137,7 @@ export class NodeSource implements PageSource {
         // Of my own work the finer steps are told.
         if (theirs && frame.claimantDid === caller.did) return;
         const step = theirs ? (frame.phase === 'finished' ? 'processedThere' : String(frame.phase)) : String(frame.step);
-        this.finders.get(String(frame.perspectiveUuid))?.({ processor: String(frame.processorId), step, by: String((theirs ? frame.claimantDid : frame.agentDid) ?? ''), bases: ((frame.bases ?? []) as unknown[]).map(String), detail: String(frame.detail ?? '') });
+        this.finders.get(String(frame.perspectiveUuid))?.({ processor: String(frame.processorId), step, by: String((theirs ? frame.claimantDid : frame.agentDid) ?? ''), bases: ((frame.bases ?? []) as unknown[]).map(String), items: ((frame.itemIds ?? []) as unknown[]).map(String), detail: String(frame.detail ?? '') });
         return;
       }
       if (type === AIR.heard) {

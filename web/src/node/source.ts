@@ -161,10 +161,8 @@ export class NodeSource implements PageSource {
       if (about) this.own.again(about);
       for (const noun of this.nouns.values()) if (noun.meta.live?.includes(type) && noun.name !== about && noun.rows) this.load(noun);
     });
-    const watch = () => caller.role !== 'anonymous' && void rpc.call('events.watch', Object.fromEntries([...live, AIR.heard, SPEECH.text, FIND.mine, FIND.theirs].map((e) => [e, null]))).catch(() => {});
-    watch();
+    if (caller.role !== 'anonymous') rpc.watch('source', [...live, AIR.heard, SPEECH.text, FIND.mine, FIND.theirs]);
     rpc.onBack(() => {
-      watch();
       for (const of of this.air.values()) for (const f of of) f.back();
       for (const noun of this.nouns.values()) if (noun.rows) this.load(noun);
       void this.askRights();

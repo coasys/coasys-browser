@@ -50,7 +50,7 @@ const cards = (w) => w.page.locator('.emptyplace:not([hidden]) .card');
 const waits = (w) => w.page.evaluate(() => [...document.querySelectorAll('.wants:not([hidden])')].map((e) => e.innerText).join(' '));
 await Promise.all([mira.go(`${at.mira}|`), yuki.go(`${at.yuki}|`), reader.go(`${at.mira}|`)]);
 ok('the sets stand in the empty place itself, under its name', await poll(async () => (await cards(mira).count()) === 4, 15000), await text(mira, '.emptyplace'));
-ok('State of affairs, Tasks, Notes, Decisions, then all sets and only talk', (await cards(mira).evaluateAll((l) => l.map((e) => e.dataset.bundle).join())) === 'affairs,tasks,notes,decisions' && /All sets\s+Only talk for now/.test(await text(mira, '.emptyplace .more')), await text(mira, '.emptyplace'));
+ok('Coasys, State of affairs, Tasks, Notes, then all sets and only talk', (await cards(mira).evaluateAll((l) => l.map((e) => e.dataset.bundle).join())) === 'coasys,affairs,tasks,notes' && /All sets\s+Only talk for now/.test(await text(mira, '.emptyplace .more')), await text(mira, '.emptyplace'));
 ok('who joined and has nothing yet is told that it waits', await poll(async () => /Waiting for what|Nothing has come/.test(await waits(yuki)), 15000), await waits(yuki));
 ok('who made the place is not', (await waits(mira)) === '', await waits(mira));
 await named();

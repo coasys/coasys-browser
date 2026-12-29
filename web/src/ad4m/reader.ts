@@ -6,6 +6,7 @@ import { Ad4mClient, LinkQuery, Literal } from '@coasys/ad4m';
 
 import type { Flow, PropertyShape, Shape } from '../shapes';
 
+import { ENTRY } from './flows';
 import { NOTE, readNote, textOfFile } from './kinds';
 import { patient } from './patient';
 import { known } from './we';
@@ -253,8 +254,9 @@ export async function connect(url: string, token: string, patient = false): Prom
       const once = <T>(list: T[], key: (x: T) => string): T[] => [...new Map(list.map((x) => [key(x), x])).values()];
       return flows.filter((f) => f !== null).map((f) => ({
         uri: f.flowUri, name: f.name, of: f.inputTypes, hint: f.interpretationHint,
-        states: once(f.states, (s) => s.name).map((s) => ({ name: s.name, hint: s.interpretationHint })),
-        steps: once(f.transitions, (t) => JSON.stringify([t.actionName, t.fromState, t.toState])).map((t) => ({ name: t.actionName, from: t.fromState, to: t.toState, needs: (f.states.find((s) => s.name === t.toState)?.consensusRule ?? f.consensusRule)?.n ?? 1 })),
+        entry: f.states.some((s) => s.name === ENTRY),
+        states: once(f.states, (s) => s.name).filter((s) => s.name !== ENTRY).map((s) => ({ name: s.name, hint: s.interpretationHint })),
+        steps: once(f.transitions, (t) => JSON.stringify([t.actionName, t.fromState, t.toState])).filter((t) => t.fromState !== ENTRY).map((t) => ({ name: t.actionName, from: t.fromState, to: t.toState, needs: (f.states.find((s) => s.name === t.toState)?.consensusRule ?? f.consensusRule)?.n ?? 1 })),
       }));
     },
     async spaceName(uuid, url) {

@@ -258,3 +258,13 @@ export function bandOf(w: Way, state: string | undefined, asked = false): number
   const v = w.value.get(state)!;
   return v === 1 ? DONE : asked ? YES : v === 0 ? NOT : WAY;
 }
+
+/**
+ * Which of the flows of a map is the one whose words are said, by its name: the flows of a place come and go, and stand in another order
+ * when its things do. Two kinds can have a flow of one name each: then it is the one at the same place as before. Nothing when it is gone.
+ */
+export function flowSaid(flows: readonly { name: string }[], said?: { name: string; at: number }): number | undefined {
+  if (!said) return undefined;
+  const at = flows[said.at]?.name === said.name ? said.at : flows.findIndex((f) => f.name === said.name);
+  return at < 0 ? undefined : at;
+}

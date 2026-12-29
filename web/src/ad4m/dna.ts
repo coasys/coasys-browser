@@ -12,6 +12,8 @@ import { MAKE } from '../node/description';
 import type { Rpc } from '../node/rpc';
 import { part, textOf, type Tree } from '../tree';
 import coasys from './coasys.json';
+import discussion from './discussion.json';
+import { ENTRY } from './flows';
 import { nameField, NOTE, noteTarget } from './kinds';
 import { SCHEME, SPACE } from './reader';
 
@@ -37,8 +39,33 @@ const placement = (): Json => {
 };
 
 export interface Dna { shapes: object[]; links: object[] }
-/** Shapes that are not one of our trees: those of the Coasys app, as We makes them (`scripts/coasys-shapes.mjs`). */
-export const READY: Record<string, Dna> = { coasys: { shapes: coasys.shapes, links: [] } };
+/**
+ * Sets that are not one of our trees: the social DNA of the Coasys app, as We makes it (`scripts/coasys-shapes.mjs`), with
+ * We's texts and collections, which chat and calls are written in. A place made with it also gets We's shape for where things stand.
+ */
+const WITH = ['we://CollectionBlock', 'we://TextBlock'];
+const base = (classes: string[]) => coasys.shapes.filter((s) => classes.includes(s.target_class));
+export const READY: Record<string, Dna> = { coasys: { shapes: [...discussion.shapes, ...base([...WITH, 'we://Placement'])], links: discussion.links } };
+
+/** The kinds of We that the Coasys app keeps, as far as this browser knows them: where a kind of one of these came from is known by its address. */
+export const WE_KEPT = coasys.shapes.map((s) => s.target_class);
+/** Two sets as one. */
+export const joined = (a: Dna, b: Dna): Dna => ({ shapes: [...a.shapes, ...b.shapes], links: [...a.links, ...b.links] });
+
+/**
+ * What of such a set is brought into a place that is there. `add`, `flows`: what of its tree is new there. `has`: the kinds
+ * that are there. The chat's two come along where they are missing.
+ */
+export function readyDna(key: string, add: Tree[], flows: Tree[], has: (cls: string) => boolean): Dna {
+  const all = READY[key]!;
+  const classes = new Set(add.map((s) => textOf(s, 'ADDRESS')!));
+  const shapes = (all.shapes as { target_class: string; node_shape_uri?: string }[]).filter((s) => classes.has(s.target_class) || (WITH.includes(s.target_class) && !has(s.target_class)));
+  // A note stands at the shape (`…Shape`) or at one of its fields (`class.field`).
+  const noted = (at: string) => [...classes].some((c) => at === `${c}Shape` || at.startsWith(`${c}.`));
+  const names = flows.map((f) => textOf(f, 'NAME')!);
+  const flowing = (l: Said) => names.some((n) => { const word = Literal.from(n).toUrl(); return l.source === word || l.target === word || l.source.endsWith(`/${n}Flow`) || l.source.includes(`/${n}.`); });
+  return { shapes, links: (all.links as Said[]).filter((l) => noted(l.source) || flowing(l)) };
+}
 
 /** The shapes of a tree. A record is one of a kind by its type (`rdf:type`), as We's are. `ns`: where a kind without an `ADDRESS` lives. */
 function shapesOf(list: Tree[], ns: string): object[] {
@@ -131,6 +158,8 @@ export function flowMore(c: FlowChange, cls: string, there?: FlowThere): object[
   const flow = flowOf({ name: c.name, ns: there.uri.slice(0, -`${c.name}Flow`.length), of: [], states, steps: c.steps }, numbered(c, there.states));
   // A state that is there may have been written under another form of address: the steps lead to where it is.
   const real = new Map(there.states.map((s) => [flow.stateUri(s.name), s.uri]));
+  // A flow We installed is begun at a state nobody sees, with a step from there into each: a new one needs its step too.
+  if (there.states.some((s) => s.name === ENTRY)) for (const s of c.states) flow.addTransition({ actionName: s.name, fromState: ENTRY, toState: s.name, actions: [] });
   return (flow.toLinks() as Said[]).filter((l) => l.source !== flow.flowUri || ['ad4m://hasState', 'ad4m://hasTransition'].includes(l.predicate)).map((l) => (['ad4m://fromState', 'ad4m://toState'].includes(l.predicate) ? { ...l, target: real.get(l.target) ?? l.target } : l));
 }
 

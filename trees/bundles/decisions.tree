@@ -4,7 +4,6 @@ BUNDLE decisions
   ICON gavel
   COLOUR 285
   ORDER 3
-  AT_HAND 4
   SHAPE
     NAME Decision
     ADDRESS "coasys://dna/decisions/Decision"

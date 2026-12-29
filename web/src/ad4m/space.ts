@@ -1983,7 +1983,7 @@ export class Ad4mSpace implements PageSource {
       const mine = new Set(this.canvas.shape.properties.map((p) => p.path));
       if (all || links.some((l) => mine.has(l.predicate) && l.predicate.startsWith('we://'))) for (const [level, p] of this.places) (p.stale = true), this.log.push({ address: level === SELF ? '' : level });
     }
-    if (this.spots && (all || links.some((l) => l.predicate.startsWith(SPOT_FIELD)))) (this.spots.stale = true), this.log.push({ address: SPOTS });
+    if (this.spots && (all || links.some((l) => l.predicate.startsWith(SPOT_FIELD) || l.target === SPOT))) (this.spots.stale = true), this.log.push({ address: SPOTS });
     this.found?.heard(links, all);
     if (this.quietRead && (all || links.some((l) => l.predicate === QUIET))) void this.readQuiet();
     if (this.groups && (all || links.some((l) => l.predicate === SPACE.type || l.predicate === this.form?.type[0] || this.talkFlags.has(l.predicate)))) this.askNews();

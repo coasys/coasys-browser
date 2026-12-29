@@ -15,11 +15,13 @@ import { arrange, type Arrange, type Field, type Item, letDown, MODES, over, typ
 import { forest } from './forest';
 import { hanging, type Row, standing } from './hanging';
 import { iconName, NEUTRAL } from './icon';
+import { branch, byHand, type Hand, landing } from './byhand';
 import { placed } from './place';
+import { spotOf as readSpot, SPOTS } from './spots';
 import { bandOf, chart, type Chart, NONE as NO_WAY, WAY, type Way, wayOf, YES } from './map';
 import { type Member, type Taker, takerOf, type WhoField, whoField, writtenFor } from './takes';
 import { agreed, choiceOf, cssOf, FLOWS, type Mark, marksOf, ringOf, sumUp } from './stand';
-import { lineFade, movePlace, placeTree, stepPlace } from './treeplace';
+import { carryPlace, gliding, lineFade, movePlace, placeTree, stepPlace } from './treeplace';
 import { tiedTo } from './shapes';
 import { boxOf, fit, type Fitted, free as freeSpot, type Side as LandSide, settle, type Shore, shoreOf, sideOf as landSide, type Spot as LandSpot, spotAt, type Stay, step as stepSpot } from './land';
 import type { Back, Label, Link } from './plane';
@@ -1219,13 +1221,127 @@ export class Levels {
   map(level: string): Drawing | undefined {
     if (level === this.root || level === EXAMPLES || this.asleep(split(level).source) || split(level).from || this.modeOf(level) !== 'data') return undefined;
     this.links(level);
-    return this.drawn.get(level)?.map;
+    const map = this.drawn.get(level)?.map;
+    this.glides(level, map);
+    return map;
   }
   /** SEAM(map-m2): the map of a space, round or as a tree, as it was left. */
   private lay = (source: string, by: Int32Array, names: string[]): Chart => (this.mine(source, '').tree ? placeTree(by, this.field, names.map(linesOf)) : chart(by, this.field));
   /** The same where some kinds make a tree: what is loose hangs on the heap then, which may be one more at the end. */
-  private laid(source: string, by: Int32Array, names: string[], own: ArrayLike<number | boolean>, tied?: ArrayLike<number | boolean>): { by: Int32Array; lay: Chart } | undefined {
-    return placed(by, own, this.field, Boolean(this.mine(source, '').tree), names.map(linesOf), tied);
+  private laid(source: string, by: Int32Array, names: string[], own: ArrayLike<number | boolean>, tied?: ArrayLike<number | boolean>, hands?: ReadonlyMap<number, unknown>): { by: Int32Array; lay: Chart } | undefined {
+    return placed(by, own, this.field, Boolean(this.mine(source, '').tree), names.map(linesOf), tied, hands);
+  }
+
+  // ---- where somebody put things by hand ----
+
+  private how = (source: string): 'round' | 'tree' => (this.mine(source, '').tree ? 'tree' : 'round');
+  /** What I put somewhere, or let go, until the place says so too. */
+  private put = new Map<string, { x?: number; y?: number; had: string; until: number }>();
+  private putKey = (source: string, how: string, inside: string, address: string): string => JSON.stringify([source, how, inside, address]);
+  /** Those with a spot of their own on a map, by address. `inside`: the thing it is the map of, or nothing for the place. */
+  private spotsAt(source: string, inside: string): Map<string, Hand> {
+    const how = this.how(source);
+    const out = new Map<string, Hand>();
+    for (const t of this.port.open(source, SPOTS)?.[3] ?? []) { if (t[0] !== 'SPOT') continue; const s = readSpot(t); if (s.how === how && s.inside === inside) out.set(s.id, { x: s.x, y: s.y, at: s.at }); }
+    for (const [key, p] of this.put) {
+      const [src, w, ins, id] = JSON.parse(key) as string[];
+      if (src !== source || w !== how || ins !== inside) continue;
+      const now = out.get(id!);
+      const said = now ? `${now.x} ${now.y}` : '';
+      // The place says it too, or somebody put it elsewhere since, or nobody answered.
+      if (Date.now() > p.until || (p.x === undefined ? !now : now && Math.hypot(now.x - p.x, now.y - p.y!) < 1e-4) || said !== p.had) this.put.delete(key);
+      else if (p.x === undefined) out.delete(id!);
+      else out.set(id!, { x: p.x, y: p.y!, at: new Date().toISOString() });
+    }
+    return out;
+  }
+  /** The same by their number on a map, in diameters of the level. */
+  private hands(source: string, inside: string, at: ReadonlyMap<string, number>): Map<number, Hand> {
+    const { w, h } = this.field;
+    return new Map([...this.spotsAt(source, inside)].flatMap(([id, s]): [number, Hand][] => { const i = at.get(id); return i === undefined ? [] : [[i, { x: s.x * w, y: s.y * h, at: s.at }]]; }));
+  }
+  /** Whether things can be put somewhere here, for everybody. */
+  places = (level: string): boolean => { const { source } = split(level); const t = this.asleep(source) ? null : this.port.open(source, SPOTS); return Boolean(t && offered(t).some((a) => a.name === 'spots')) && this.isWholeOrIn(level); };
+  private isWholeOrIn = (level: string): boolean => Boolean(this.setting.one) && Boolean(this.map(level));
+  /** Whether a hand may take this one: not the heap, and not the one everything here hangs on. */
+  takesHand(level: string, id: string): boolean {
+    const m = this.map(level);
+    const i = m?.at.get(id);
+    return m !== undefined && i !== undefined && i !== m.heap && !(m.tops[0] === i && !m.middle) && split(id).address !== '' && this.places(level);
+  }
+  /** Whether somebody put it where it is; and how many here have a spot. */
+  byHand(level: string, id?: string): number {
+    const m = this.map(level);
+    if (!m?.hand) return 0;
+    return id === undefined ? m.hand.reduce((a, b) => a + b, 0) : (m.hand[m.at.get(id) ?? -1] ?? 0);
+  }
+  /** On all maps where one of these has a spot, for who takes them away: how, inside which thing, and which. */
+  spotsOf(source: string, ids: ReadonlySet<string>): { how: string; inside: string; node: string[] }[] {
+    const out = new Map<string, { how: string; inside: string; node: string[] }>();
+    for (const t of this.port.open(source, SPOTS)?.[3] ?? []) { if (t[0] !== 'SPOT' || !ids.has(String(t[1]))) continue; const s = readSpot(t); const key = `${s.how} ${s.inside}`; (out.get(key) ?? out.set(key, { how: s.how, inside: s.inside, node: [] }).get(key)!).node.push(s.id); }
+    return [...out.values()];
+  }
+  private spot_(level: string, title: string, nodes: string[], to?: [number, number][]): string | undefined {
+    const { source, address: inside } = split(level);
+    const how = this.how(source);
+    const now = this.spotsAt(source, inside);
+    const r = (v: number): number => Math.round(v * 1e5) / 1e5;
+    const at = to?.map(([x, y]) => [r(x / this.field.w), r(y / this.field.h)] as const);
+    const answer = this.sending(title, () => this.port.send(source, SPOTS, 'spots', { in: how, ...(inside ? { inside } : {}), node: nodes, ...(at ? { x: at.map((p) => p[0]), y: at.map((p) => p[1]) } : {}) }));
+    if (answer[0] !== 'RECEIPT') return refusalText(answer);
+    nodes.forEach((id, k) => { const had = now.get(id); this.put.set(this.putKey(source, how, inside, id), { ...(at ? { x: at[k]![0], y: at[k]![1] } : {}), had: had ? `${had.x} ${had.y}` : '', until: Date.now() + ANSWER }); });
+    void this.port.answerTo(source, answer).then((went) => {
+      if (went?.state === 'done') return;
+      for (const id of nodes) this.put.delete(this.putKey(source, how, inside, id));
+      this.trouble?.(`It could not be put there: ${went?.text ?? 'no answer'}`);
+      this.changed();
+    });
+    this.changed();
+    return undefined;
+  }
+  /** What is sent in here is one step with a name, for who takes it back. */
+  sending = <T>(_title: string, run: () => T): T => run();
+  /** Somebody let a thing go so far from where it stood, in diameters of the level: there it stays, for everybody, with all that hangs on it. */
+  putThere(level: string, id: string, dx: number, dy: number): string | undefined {
+    const m = this.map(level);
+    const i = m?.at.get(id);
+    if (!m || i === undefined) return undefined;
+    // Where all of it will be, when something is still on its way.
+    const to = gliding(m) ?? m;
+    const [a, b] = landing(to, i, dx + m.x[i]! - to.x[i]!, dy + m.y[i]! - to.y[i]!, this.field);
+    const { source, address } = split(level);
+    const has = this.spotsAt(source, address);
+    // Those of its own that were put somewhere go along, too.
+    const all = branch(m, i).filter((k) => k === i || has.has(split(m.things[k]!.id).address));
+    return this.spot_(level, `${clip(m.things[i]!.name, 48)} moved`, all.map((k) => split(m.things[k]!.id).address), all.map((k) => [to.x[k]! + a, to.y[k]! + b]));
+  }
+  /** One goes back to where the map puts it, or all. */
+  letBack(level: string, id?: string): string | undefined {
+    const m = this.map(level);
+    if (!m?.hand) return undefined;
+    const all = id === undefined ? m.things.map((_, i) => i).filter((i) => m.hand![i]) : [m.at.get(id) ?? -1].filter((i) => m.hand![i]);
+    if (!all.length) return undefined;
+    return this.spot_(level, id === undefined ? `${all.length} ${all.length === 1 ? 'thing' : 'things'} tidied up` : `${clip(m.things[all[0]!]!.name, 48)} tidied up`, all.map((i) => split(m.things[i]!.id).address));
+  }
+
+  /** From where to where: when a map is another than the one that was drawn last, those that stand elsewhere go there in one movement. */
+  private last?: { level: string; field: Field; tree: boolean; map: Drawing; x: Map<string, [number, number, number, number, number, number]> };
+  private glides(level: string, map: Drawing | undefined): void {
+    if (!map || !this.setting.one || level !== this.path[this.path.length - 1]) return;
+    const { last } = this;
+    if (last?.map === map) return;
+    const tree = this.asTree(level);
+    const seen = (m: Drawing): NonNullable<typeof last>['x'] => new Map(m.things.map((t, i) => [t.id, [m.x[i]!, m.y[i]!, m.r[i]!, m.cx[i]!, m.cy[i]!, m.reach[i]!]]));
+    const to = seen(map);
+    this.last = { level, field: this.field, tree, map, x: to };
+    if (!last || last.level !== level || last.field !== this.field || last.tree !== tree) return;
+    if (last.map.things.length === map.things.length && last.map.things.every((t, i) => t.id === map.things[i]!.id) && carryPlace(last.map, map, 0.5 / this.field.px)) return;
+    // Something was still on its way: it goes on from where it is.
+    const at = gliding(last.map) ? seen(last.map) : last.x;
+    if (![...to].some(([id, p]) => { const q = at.get(id); return q && Math.hypot(p[0] - q[0], p[1] - q[1]) > 1.5 / this.field.px; })) return;
+    const from: Chart = { ...map, x: map.x.slice(), y: map.y.slice(), r: map.r.slice(), cx: map.cx.slice(), cy: map.cy.slice(), reach: map.reach.slice() };
+    map.things.forEach((t, i) => { const q = at.get(t.id); if (q) [from.x[i], from.y[i], from.r[i], from.cx[i], from.cy[i], from.reach[i]] = q; });
+    movePlace(from, map, -1, tree, undefined, GLIDE);
   }
   asTree = (id: string): boolean => Boolean(this.mine(split(id).source, '').tree);
   setTree(id: string, on: boolean, hold?: string): void {
@@ -1234,6 +1350,7 @@ export class Levels {
     this.keep(split(id).source, '', (m) => { if (on) m.tree = true; else delete m.tree; });
     this.version++;
     this.cache.clear();
+    this.last = undefined;
     movePlace(had, this.map(id), hold === undefined ? -1 : had?.at.get(hold) ?? -1, on);
   }
   stepLay = (m: Chart): boolean => stepPlace(m);
@@ -1264,6 +1381,8 @@ export class Levels {
    * most of them have, and where there is none, a thing hangs on its kind; then that is said.
    */
   private whole = (source: string): Drawing | undefined => this.once(`${source}|`, () => {
+    // Asked for with the first question: without them things would stand elsewhere for a moment.
+    const waits = Boolean(part(this.port.open(source, SPOTS) ?? HEAD, 'PENDING'));
     const inside = (this.about(source, '')?.inside ?? []).filter((i) => !i.name.endsWith(':') && this.spoken(i) !== true);
     const things = inside.filter((i) => !i.connects).map((i) => i.name);
     const each = (k: string) => { const d = this.about(source, k); return d?.each ?? d; };
@@ -1280,6 +1399,7 @@ export class Levels {
     }
     const t = this.tree(`${source}|`);
     const map = this.readMap(source, things, rels, { name: this.plainLabel(`${source}|`).name, byKind: guess === 'kind', trees, lines: inside.filter((i) => i.connects), heap: true, said: new Map(inside.flatMap((i) => ((f) => (typeof f === 'string' ? [[i.name, f] as const] : []))(this.spoken(i)))), without: new Set((t?.[3] ?? []).filter((g) => g[0] === 'GROUP').flatMap((g) => [...hangsOf(g)])) });
+    if (waits) return undefined;
     return map && (guess ? { ...map, guess } : map);
   });
   private mapped = (source: string, address: string): Drawing | undefined => this.once(`${source}|${address}`, () => { const rels = this.hangsOn(source, this.about(source, address)!.each!); return this.readMap(source, [address, ...rels.map((r) => r.kind)], rels, { name: this.about(source, address)?.label ?? words(address), top: address }); });
@@ -1336,13 +1456,15 @@ export class Levels {
     const own = here.map((r) => Boolean(how.trees?.has(r.kind)));
     const tied = new Uint8Array(here.length);
     kept.forEach((i, k) => { for (const { at: up } of ups[i]!) { const b = now.get(up); if (b !== undefined && b !== by[k]) tied[b] = 1; } });
-    const it = how.trees ? this.laid(source, by, here.map(called), own, tied) : undefined;
+    // Those that somebody put somewhere, on the map of the place.
+    const hands = how.heap ? this.hands(source, '', at) : new Map<number, Hand>();
+    const it = how.trees ? this.laid(source, by, here.map(called), own, tied, hands) : undefined;
     if (it) {
       by = it.by;
       if (it.lay.heap !== undefined) here.push({ t: ['RECORD', HEAP, false, []], kind: '', at: '' }), at.set(HEAP, it.lay.heap);
     } else if (how.heap) {
       const has = new Set(by);
-      const alone = here.map((_, i) => i).filter((i) => by[i] === -1 && !has.has(i));
+      const alone = here.map((_, i) => i).filter((i) => by[i] === -1 && !has.has(i) && !hands.has(i));
       if (alone.length > ALONE) {
         by = Int32Array.from([...by, -1]);
         for (const i of alone) by[i] = here.length;
@@ -1350,7 +1472,7 @@ export class Levels {
         at.set(HEAP, here.length - 1);
       }
     }
-    const lay = it?.lay ?? this.lay(source, by, here.map(called)); // SEAM(map-m2)
+    const lay = byHand(it?.lay ?? this.lay(source, by, here.map(called)), by, hands, this.field, (i) => here[i]?.at ?? ''); // SEAM(map-m2)
     let people: Member[] | undefined;
     const everybody = (): Member[] => (people ??= this.people(source));
     const follow = rels.map((r) => ({ kind: r.kind, field: r.field, down: r.down ?? Boolean(each(r.kind)?.fields.find((f) => f.name === r.field)?.many) }));
@@ -1465,7 +1587,9 @@ export class Levels {
     const things = list.map((i) => all.things[i]!);
     // In here nothing is loose: all of it hangs on the one that is in the middle.
     const names = things.map((x) => x.name);
-    const lay = (things[0]!.own ? this.laid(split(id).source, by, names, things.map((x) => Boolean(x.own)))?.lay : undefined) ?? this.lay(split(id).source, by, names); // SEAM(map-m2)
+    const { source, address } = split(id);
+    const flat = (things[0]!.own ? this.laid(source, by, names, things.map((x) => Boolean(x.own)))?.lay : undefined) ?? this.lay(source, by, names); // SEAM(map-m2)
+    const lay = byHand(flat, by, this.hands(source, address, new Map(things.map((x, i) => [split(x.id).address, i]))), this.field, (i) => textOf(this.port.open(source, split(things[i]?.id ?? '').address) ?? HEAD, 'AT') ?? '');
     const { sums, worked } = sumUp(things.map((x) => x.mark), by, lay.order, all.marks.length);
     const doors = new Map<string, Door>();
     const named: Named[] = [];
@@ -2586,6 +2710,8 @@ const landAt = (s: Shore, at: Spot, v: ReturnType<Levels['window']>, f: Field): 
 /** Made once: a list asks for hundreds of days. */
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const DAY_OF = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+/** So long a thing takes to where it stands from now on. */
+const GLIDE = 320;
 /** One step bigger is so much. */
 const STEP = 0.08;
 const later = (a: string | undefined, b: string): boolean => Boolean(a) && new Date(a!).getTime() > new Date(b).getTime();

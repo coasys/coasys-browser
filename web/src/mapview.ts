@@ -24,6 +24,7 @@ import { el } from './panel';
 import type { Plane } from './plane';
 import { Tilt } from './tilt'; // SEAM(map-m1)
 import { branch, elbow } from './byhand';
+import { tieOfMap } from './connect';
 import { BOX } from './treeplace';
 import { cutWords, roomFor } from './who';
 
@@ -61,6 +62,9 @@ interface Colours { bands: string[]; /** On the way, from the beginning to the e
 export interface Held { id: string; x: number; y: number; /** Where it stood. */ x0: number; y0: number; /** What it would go below, if it were let go now. */ onto?: string; /** It was let go then: from there it goes to its place. */ over?: number; /** It is not at its place before it hangs on this one. */ until?: string; /** The hand of somebody else: where it is drawn follows what they say. */ to?: { x: number; y: number }; late?: number }
 /** So long it goes from the hand to its place, and so long it waits at most. */
 const [LETS, WAITS] = [260, 2500];
+
+/** A point of a bent line: from one end over its bend to the other. */
+const onCurve = ([a, b, c, d, e, f]: [number, number, number, number, number, number], t: number): [number, number] => [(1 - t) ** 2 * a + 2 * t * (1 - t) * c + t * t * e, (1 - t) ** 2 * b + 2 * t * (1 - t) * d + t * t * f];
 
 export class MapView {
   private canvas = document.createElement('canvas');
@@ -193,6 +197,7 @@ export class MapView {
   hold(h: Held): void { this.helds = [...this.helds.filter((x) => x.id !== h.id), h]; this.tip.hidden = true; this.soon(); }
   /** It goes to where the map has it, at once or as soon as it hangs on `until`. */
   letGo(h: Held, until?: string): void { h.onto = undefined; if (until) (h.until = until), (h.late = performance.now() + WAITS); else h.over = performance.now(); this.soon(); }
+  get inHand(): boolean { return this.helds.length > 0; }
   /** What somebody else has in the hand, by the thing. */
   theirs(now: Map<string, { x: number; y: number }>): void {
     for (const [id, to] of now) {
@@ -214,11 +219,7 @@ export class MapView {
     const m = this.level?.map;
     const i = m?.at.get(id);
     if (!m || i === undefined || this.al[i]! < 0.1) return undefined;
-    const card = m.below[i] ? undefined : this.cardAt.get(i);
-    if (card) return { x: card[0], y: card[1], w: card[2], h: card[3], round: false };
-    if (this.isBox(m, i)) { const [w, h] = this.boxOf(m, i); return { x: this.sx[i]!, y: this.sy[i]!, w, h, round: false }; }
-    const r = Math.max(4, m.below[i] ? this.sr[i]! : Math.min(34, this.sr[i]!));
-    return { x: this.sx[i]!, y: this.sy[i]!, w: 2 * r, h: 2 * r, round: true };
+    return this.extent(m, i);
   }
   /** Those that are drawn away from what they hang on: their line goes there, wherever they are. */
   private loose = new Set<number>();
@@ -707,36 +708,108 @@ export class MapView {
     }
     ctx.globalAlpha = 1;
   }
-  /** What a thing names without hanging on it: of the one that is pointed at or chosen, and in a small part of all of them, softly. */
+  // ---- lines between two things ----
+
+  /** The line that is open, by its key. */
+  line?: string;
+  private keyOf = (m: Drawing, k: number): string => tieOfMap(m, m.named[k]!).key;
+  /** Of each line that is drawn: its two ends and the bend, and where its words stand. */
+  private lines_: { k: number; pts: [number, number, number, number, number, number]; box?: [number, number, number, number] }[] = [];
+  /** Which line is at a point of the window: its words, or itself. */
+  lineAt(x: number, y: number): string | undefined {
+    const m = this.level?.map;
+    if (!m || !this.on || this.plane.moving) return undefined;
+    const said = this.lines_.find(({ box }) => box && x > box[0] - 3 && x < box[2] + 3 && y > box[1] - 3 && y < box[3] + 3);
+    if (said) return this.keyOf(m, said.k);
+    let [best, far] = [-1, 7];
+    for (const { k, pts } of this.lines_) for (let i = 1; i < 24; i++) { const [px, py] = onCurve(pts, i / 24); const d = Math.hypot(px - x, py - y); if (d < far) [best, far] = [k, d]; }
+    return best < 0 ? undefined : this.keyOf(m, best);
+  }
+  lineMiddle(key: string): [number, number] | undefined {
+    const m = this.level?.map;
+    const it = m && this.lines_.find((l) => this.keyOf(m, l.k) === key);
+    return it && (it.box ? [(it.box[0] + it.box[2]) / 2, (it.box[1] + it.box[3]) / 2] : onCurve(it.pts, 0.5));
+  }
+  /** What a thing names without hanging on it: of the one that is pointed at or chosen, and in a small part of all of them, softly. What somebody drew has its words near it, always. */
   private ties(m: Drawing, of: number[], c: Colours): void {
     const { ctx, sx, sy, al } = this;
+    this.lines_ = [];
+    if (!m.named.length) return;
     const few = m.inside && m.things.length < 160 && of.length;
     const mine = new Set(of.filter((i) => i >= 0 && !(m.inside && i === m.tops[0])));
-    ctx.strokeStyle = c.flow;
-    for (const { a, b, drawn, also, word } of m.named) {
-      const strong = mine.has(a) || mine.has(b);
-      if (!strong && !few && !drawn && !also) continue;
-      const [x, y] = [(sx[a]! + sx[b]!) / 2, (sy[a]! + sy[b]!) / 2];
+    /** Two between the same things lie beside each other. */
+    const pairs = new Map<string, number>();
+    const words: { text: string; at: number; box: [number, number, number, number]; a: number; strong: boolean; open: boolean }[] = [];
+    m.named.forEach(({ a, b, drawn, also, word }, k) => {
+      const pair = a < b ? `${a} ${b}` : `${b} ${a}`;
+      const nth = pairs.get(pair) ?? 0;
+      pairs.set(pair, nth + 1);
+      const open = this.line !== undefined && this.line === this.keyOf(m, k);
+      const strong = open || mine.has(a) || mine.has(b);
+      if (!strong && !few && !drawn && !also) return;
       const [dx, dy] = [sx[b]! - sx[a]!, sy[b]! - sy[a]!];
+      const bend = 0.16 * (nth % 2 ? -1 : 1) * (1 + Math.floor(nth / 2)) * (a < b ? 1 : -1);
+      const pts: [number, number, number, number, number, number] = [sx[a]!, sy[a]!, (sx[a]! + sx[b]!) / 2 - dy * bend, (sy[a]! + sy[b]!) / 2 + dx * bend, sx[b]!, sy[b]!];
+      if (Math.max(pts[0], pts[2], pts[4]) < 0 || Math.min(pts[0], pts[2], pts[4]) > this.w || Math.max(pts[1], pts[3], pts[5]) < 0 || Math.min(pts[1], pts[3], pts[5]) > this.h) return;
+      const alpha = Math.min(al[a]!, al[b]!) * (strong ? 0.95 : drawn || also ? 0.6 : 0.2);
+      ctx.strokeStyle = ctx.fillStyle = c.flow;
       ctx.beginPath();
-      ctx.moveTo(sx[a]!, sy[a]!);
-      ctx.quadraticCurveTo(x - dy * 0.16, y + dx * 0.16, sx[b]!, sy[b]!);
-      ctx.globalAlpha = Math.min(al[a]!, al[b]!) * (strong ? 0.9 : drawn || also ? 0.55 : 0.2);
-      ctx.lineWidth = strong ? 1.7 : 1;
+      ctx.moveTo(pts[0], pts[1]);
+      ctx.quadraticCurveTo(pts[2], pts[3], pts[4], pts[5]);
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = open ? 3 : strong ? 1.9 : drawn ? 1.5 : 1;
       ctx.stroke();
-      // The words of who drew it, where the line is long enough for them.
-      if ((drawn || strong) && word && Math.hypot(dx, dy) > 120) {
-        ctx.font = `600 11.5px ${c.font}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = c.text;
-        ctx.save();
-        this.halo(word, x - dy * 0.08, y + dx * 0.08, c);
-        ctx.restore();
-        ctx.strokeStyle = c.flow;
-      }
+      const it: (typeof this.lines_)[number] = { k, pts };
+      this.lines_.push(it);
+      if (!drawn && !strong) return;
+      // Which way it goes: a tip where it comes to the other one.
+      const end = this.extent(m, b);
+      let t = 0.97;
+      while (t > 0.5) { const [px, py] = onCurve(pts, t); if (end.round ? Math.hypot(px - end.x, py - end.y) > end.w / 2 + 3 : Math.abs(px - end.x) > end.w / 2 + 3 || Math.abs(py - end.y) > end.h / 2 + 3) break; t -= 0.015; }
+      const [[tx, ty], [ux, uy]] = [onCurve(pts, t), onCurve(pts, t - 0.05)];
+      const turn = Math.atan2(ty - uy, tx - ux);
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      for (const s of [1, -1]) ctx.lineTo(tx - 9 * Math.cos(turn + s * 0.42), ty - 9 * Math.sin(turn + s * 0.42));
+      ctx.closePath();
+      ctx.fill();
+      const far = Math.hypot(dx, dy);
+      if (!word || (far < 70 && !strong) || (!strong && words.length > 120)) return;
+      const text = word.length > 34 ? `${word.slice(0, 33)}…` : word;
+      ctx.font = `600 11.5px ${c.font}`;
+      const w = ctx.measureText(text).width + 14;
+      // Where neither a card nor other words are, as near to the middle as can be.
+      const spot = (q: number): [number, number, number, number] => { const [x, y] = onCurve(pts, q); return [x - w / 2, y - 10, x + w / 2, y + 10]; };
+      const hits = (p: number[]): boolean => [...this.lies, ...words.map((o) => o.box)].some((o) => p[0]! < o[2]! + 2 && p[2]! > o[0]! - 2 && p[1]! < o[3]! + 2 && p[3]! > o[1]! - 2) || [a, b].some((i) => { const e = this.extent(m, i); return Math.abs((p[0]! + p[2]!) / 2 - e.x) < (e.w + w) / 2 && Math.abs((p[1]! + p[3]!) / 2 - e.y) < e.h / 2 + 10; });
+      const box = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74].map(spot).find((p) => !hits(p)) ?? spot(0.5);
+      it.box = box;
+      words.push({ text, at: k, box, a: Math.min(al[a]!, al[b]!), strong, open });
+    });
+    ctx.font = `600 11.5px ${c.font}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const { text, box, a, strong, open } of words) {
+      const [x, y] = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+      ctx.globalAlpha = a;
+      ctx.beginPath();
+      ctx.roundRect(box[0], box[1], box[2] - box[0], box[3] - box[1], 10);
+      ctx.fillStyle = c.ground;
+      ctx.fill();
+      ctx.strokeStyle = c.flow;
+      ctx.lineWidth = open ? 2.4 : strong ? 1.6 : 1;
+      ctx.stroke();
+      ctx.fillStyle = c.text;
+      ctx.fillText(text, x, y + 0.5);
     }
     ctx.globalAlpha = 1;
+  }
+  /** What a thing covers now. */
+  private extent(m: Drawing, i: number): { x: number; y: number; w: number; h: number; round: boolean } {
+    const card = m.below[i] ? undefined : this.cardAt.get(i);
+    if (card) return { x: card[0], y: card[1], w: card[2], h: card[3], round: false };
+    if (this.isBox(m, i)) { const [w, h] = this.boxOf(m, i); return { x: this.sx[i]!, y: this.sy[i]!, w, h, round: false }; }
+    const r = Math.max(4, m.below[i] ? this.sr[i]! : Math.min(34, this.sr[i]!));
+    return { x: this.sx[i]!, y: this.sy[i]!, w: 2 * r, h: 2 * r, round: true };
   }
   /** What everything here hangs on: the level itself. */
   private middle(m: Drawing, at: { x: number; y: number; r: number }, sums: Int32Array, a: number, c: Colours): void {
@@ -973,7 +1046,7 @@ export class MapView {
     const { ctx, sx, sy, sr, ex, ey, er, al } = this;
     this.said.clear();
     // Not under what lies over the canvas, nor under a way out.
-    const taken = [...this.covers, ...(this.doors.hidden || this.plane.moving ? [] : this.boxes)].map((q): [number, number, number, number] => [q.x, q.y, q.right, q.bottom]).concat(this.lies);
+    const taken = [...this.covers, ...(this.doors.hidden || this.plane.moving ? [] : this.boxes)].map((q): [number, number, number, number] => [q.x, q.y, q.right, q.bottom]).concat(this.lies, this.lines_.flatMap((l) => (l.box ? [l.box] : [])));
     for (let i = 0; i < m.things.length; i++) { const f = this.faceAt(m, i); if (f) taken.push([f[0] - f[2] / 2, f[1] - f[2] / 2, f[0] + f[2] / 2, f[1] + f[2] / 2]); }
     const [size, line] = [12, 14.5];
     const one = m.middle ? -1 : m.tops[0]!;
@@ -1520,6 +1593,7 @@ export class MapView {
         this.tip.dataset.tint = tintOf(it.tint);
       }
     }
+    if (i < 0) this.host.style.cursor = !over && this.lines_.length && this.lineAt(e.clientX - box.left, e.clientY - box.top) !== undefined ? 'pointer' : '';
     this.tip.hidden = i < 0;
     if (i >= 0) this.tip.style.transform = `translate(${Math.min(e.clientX - box.left + 16, this.w - 290)}px, ${Math.min(e.clientY - box.top + 14, this.h - 110)}px)`;
   };

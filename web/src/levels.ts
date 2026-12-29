@@ -88,7 +88,7 @@ export interface Standing { worked: boolean; parts: { word: string; css: string;
 export interface Saying { key: string; word: string; css: string; on: boolean; /** Sends it. The answer is a refusal that is known at once, or nothing. */ press(): string | undefined }
 export interface Sayings { /** What is said: the name of the field or of the flow. */ of: string; list: Saying[]; /** Each is known by its colour, and needs no words beside it. */ dots: boolean; worked: boolean; note: string }
 /** One thing names another one, and does not hang on it. */
-export interface Named { a: number; b: number; word: string; /** Somebody drew it. */ drawn?: boolean; /** It hangs on that one too, and stands at another. */ also?: boolean }
+export interface Named { a: number; b: number; word: string; /** Somebody drew it. */ drawn?: boolean; /** It hangs on that one too, and stands at another. */ also?: boolean; /** The record it is, and who drew it; or the field that says it, and whether that is a field of `b`. */ record?: string; by?: string; field?: string; back?: boolean }
 /** Names one thing outside of the map one is in: where the line leads, by whom of those in here, and in which direction that is. */
 export interface Door { id: string; name: string; word: string; /** It is the other one that names one in here. */ from: boolean; by: number[]; angle: number }
 /** What is no thing of the map yet, and what it would hang on: by its number here, and by the addresses of what names it or is named by it. `turned`: it names what
@@ -554,12 +554,15 @@ export class Levels {
   // ---- who takes a thing ----
 
   private whoField = (d: Description | undefined): WhoField | undefined => whoField(d, this.takers.person, this.takers.said);
+  /** What a person reads for a field, by the address of its kind, where its name is no word for them. Set by who knows the sets. */
+  wordFor?: (cls: string, field: string) => string | undefined;
+  private called = (d: Description | undefined, field: string): string => (d?.cls ? this.wordFor?.(d.cls, field) : undefined) ?? d?.fields.find((f) => f.name === field)?.label ?? words(field).toLowerCase();
   /** What a field of a thing is for, and what a value of it is called: for who says in words what was changed. */
   fieldOf(source: string, address: string, name: string): { label: string; is?: 'name' | 'who' | 'choice'; word(value: string): string } {
     const d = this.about(source, address);
     const f = d?.fields.find((x) => x.name === name);
     const is = !d || !f ? undefined : nameField(d) === name ? 'name' as const : this.whoField(d)?.name === name ? 'who' as const : f.options.length ? 'choice' as const : undefined;
-    return { label: f?.label ?? words(name).toLowerCase(), ...(is ? { is } : {}), word: (v) => (v.startsWith('did:') ? this.person(source, v) : f?.type === 'ref' ? this.nameOf(source, v) : v) };
+    return { label: this.called(d, name), ...(is ? { is } : {}), word: (v) => (v.startsWith('did:') ? this.person(source, v) : f?.type === 'ref' ? this.nameOf(source, v) : v) };
   }
   /** The people of a place with what they are called: who one is first, then by name. */
   private people(source: string): Member[] {
@@ -1487,7 +1490,7 @@ export class Levels {
         const d = each(k);
         const flow = d?.flows[0];
         // What it is tied to and does not hang on: with the words the kind has for that.
-        const words = new Map((d?.fields ?? []).filter((f) => f.type === 'ref' && !follows.has(`${k}.${f.name}`)).map((f) => [f.name, f.label]));
+        const words = new Map((d?.fields ?? []).filter((f) => f.type === 'ref' && !follows.has(`${k}.${f.name}`)).map((f) => [f.name, this.called(d, f.name)]));
         const choice = choiceOf(d);
         const of = choice && marksOf(choice);
         const who = this.whoField(d);
@@ -1497,7 +1500,7 @@ export class Levels {
     };
     const named: Named[] = [];
     // What hangs on several stands at one of them. To the others there is a line.
-    kept.forEach((i, k) => { for (const { at: up, rel } of ups[i]!) { const b = now.get(up); if (b !== undefined && b !== by[k] && rel) named.push({ a: k, b, word: each(rel.kind)?.fields.find((f) => f.name === rel.field)?.label ?? words(rel.field), also: true }); } });
+    kept.forEach((i, k) => { for (const { at: up, rel } of ups[i]!) { const b = now.get(up); if (b !== undefined && b !== by[k] && rel) named.push({ a: k, b, word: this.called(each(rel.kind), rel.field), also: true, field: rel.field, ...(follow.find((f) => f.kind === rel.kind && f.field === rel.field)?.down ? { back: true } : {}) }); } });
     const things = here.map((r, i): Spotted => {
       if (r.t[1] === HEAP) return { id: `${source}|${HEAP}`, name: 'Not placed yet', kind: '', tint: 262, band: NO_WAY, mark: -1, value: 0 };
       const k = kindOf(r.kind);
@@ -1510,7 +1513,7 @@ export class Levels {
       // Where a field says it: at one of its words, or that it says nothing yet.
       const says = k.choice && k.choice.of.findIndex((m) => m.value === (textOf(r.t, k.choice!.field) ?? ''));
       const mark = k.choice ? k.choice.from + (says! < 0 ? k.choice.of.length - 1 : says!) : band;
-      for (const [field, word] of k.words) for (const to of refsOf(r.t, field)) { const b = at.get(to); if (b !== undefined && b !== i) named.push({ a: i, b, word }); }
+      for (const [field, word] of k.words) for (const to of refsOf(r.t, field)) { const b = at.get(to); if (b !== undefined && b !== i) named.push({ a: i, b, word, field }); }
       const on = way && state !== undefined && way.left.get(state) !== undefined && way.steps.length > 1 && (band === WAY || band === YES);
       if (r.t[0] === 'GROUP') return { id: `${source}|${coded(r.kind)}`, name: each(r.kind)?.label ?? words(r.kind), kind: '', tint: k.tint, band: NO_WAY, mark: -1, value: 0 };
       const who = this.taken(source, k.who, r.t, everybody);
@@ -1526,7 +1529,7 @@ export class Levels {
       else if (got.length && all > got.length) missing.push(`Only the first ${n(got.length)} of ${n(all)} lines of “${what}” are here`);
       for (const r of got) {
         const [a, b] = [at.get(textOf(r, connects!.from) ?? ''), at.get(textOf(r, connects!.to) ?? '')];
-        if (a !== undefined && b !== undefined && a !== b) named.push({ a, b, word: textOf(r, connects!.words) ?? '', drawn: true });
+        if (a !== undefined && b !== undefined && a !== b) named.push({ a, b, word: textOf(r, connects!.words) ?? '', drawn: true, record: String(r[1]), by: textOf(r, 'BY') ?? '' });
       }
     }
     return { ...lay, things, by, marks, sums, worked, flows, named, maybe, rels: follow, at: new Map(things.map((x, i) => [x.id, i])), name: how.name, loose: how.heap ? 0 : rows.length - here.length, missing };

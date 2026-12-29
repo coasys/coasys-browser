@@ -13,8 +13,8 @@ import { part, textOf, type Tree } from './tree';
 export const DELETED = 10_000;
 /** So many steps are kept of each place. */
 const MOST = 200;
-/** What was just sent is not to be read at once: so long it is waited for, and for a new thing. */
-const [READ, ARRIVES] = [2500, 10_000];
+/** What was just sent is not to be read at once: so long it is waited for, as long as all is as if it had not been sent; and for a new thing. */
+const [READ, UNSENT, ARRIVES] = [2500, 10_000, 10_000];
 
 export interface UndoHost {
   open(source: string, address: string): Tree | null;
@@ -62,13 +62,13 @@ const KINDS = ['edit', 'create', 'add', 'put', 'take', 'delete', 'step', 'place'
 export class Undo {
   private done = new Map<string, Step[]>();
   private back = new Map<string, Step[]>();
-  /** Several sendings that are one step. */
-  private bundle?: Step;
+  /** Several sendings that are one step. `waits`: all that is sent while it is there belongs to it, and is waited for. */
+  private bundle?: Step & { waits?: Promise<unknown>[] };
   private title?: string;
   private turn: Promise<unknown> = Promise.resolve();
   /** When I sent something last: only so long after that it can still be on its way here. */
   private sent = new Map<string, number>();
-  private late = (source: string): boolean => this.now() < (this.sent.get(source) ?? -Infinity) + READ;
+  private late = (source: string, ms = READ): boolean => this.now() < (this.sent.get(source) ?? -Infinity) + ms;
   constructor(private host: UndoHost) {}
   private now = (): number => (this.host.now ?? Date.now)();
   private of = (all: Map<string, Step[]>, source: string): Step[] => all.get(source) ?? all.set(source, []).get(source)!;
@@ -83,6 +83,12 @@ export class Undo {
     const answer = this.host.send(source, address, action, values);
     if (!act || !title || answer[0] !== 'RECEIPT') return answer;
     this.sent.set(source, this.now());
+    const into = this.bundle?.source === source ? this.bundle : undefined;
+    if (into?.waits) {
+      act.id = String(answer[1] ?? act.address);
+      into.waits.push(this.host.answerTo(source, answer).then((how) => { if (how?.state === 'done') into.acts.push(act); }));
+      return answer;
+    }
     this.settle(source, title, act, answer);
     return answer;
   };
@@ -105,11 +111,13 @@ export class Undo {
     return '';
   }
   /** All that `does` sends while this runs is one step. When a part of it can not be done, what was done of it is taken back at once. */
-  async together(title: string, source: string, run: () => Promise<string>, heard?: Step['heard']): Promise<string> {
-    const step: Step = { title, source, acts: [], sure: Promise.resolve(true), ...(heard ? { heard } : {}) };
+  async together(title: string, source: string, run: () => Promise<string>, heard?: Step['heard'], /** Also what is sent by a hand while it runs. */ all = false): Promise<string> {
+    const step: Step & { waits?: Promise<unknown>[] } = { ...(all ? { waits: [] } : {}), title, source, acts: [], sure: Promise.resolve(true), ...(heard ? { heard } : {}) };
     const was = this.bundle;
     this.bundle = step;
-    const no = await run().catch((e: unknown) => String((e as Error)?.message ?? e)).finally(() => (this.bundle = was));
+    const no = await run().catch((e: unknown) => String((e as Error)?.message ?? e));
+    await Promise.all(step.waits ?? []);
+    this.bundle = was;
     if (no) { for (const act of [...step.acts].reverse()) await this.undone(source, act); return no; }
     if (!step.acts.length) return '';
     this.push(step);
@@ -283,7 +291,7 @@ export class Undo {
     if (act.kind === 'delete') return way === 'redo' && !host.open(source, act.id) ? 'It is not there any more.' : '';
     if (act.kind === 'step') return way === 'undo' && !this.backwards(source, act) ? `Nothing leads back from there: “${name}” stays where it is.` : '';
     let how = this.stands(source, act, way);
-    for (; how === 'not yet' && this.late(source); how = this.stands(source, act, way)) await wait(80);
+    for (; how === 'not yet' && this.late(source, UNSENT); how = this.stands(source, act, way)) await wait(80);
     return how === 'yes' ? '' : !host.open(source, act.address) ? 'It is not there any more.' : other;
   }
   /** The step of the flow that leads back to where a thing was, when one alone can take it. */

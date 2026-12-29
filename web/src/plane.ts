@@ -1895,6 +1895,7 @@ export class Plane {
   grab?: (e: PointerEvent) => boolean;
   /** Something was taken with the hand: the press that ends it is none on a thing. */
   dragged(): void { this.panned = true; }
+  get wasDragged(): boolean { return this.panned; }
   /** The map goes with a finger now; or, said by who took a thing with it, no more. */
   panning = false;
   /** Drag the background to pan. */

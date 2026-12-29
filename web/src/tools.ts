@@ -27,6 +27,8 @@ export interface ToolsHost {
   /** The height of the bar at the top. */
   nav(): number;
   say(text: string, ...acts: { label: string; run: () => void }[]): void;
+  /** Whether two things can be connected here, whether that is going on, and to begin. */
+  joins(): { can: boolean; on: boolean; begin(): void };
   /** To the page where kinds are made and taken. */
   kinds(): (() => void) | undefined;
 }
@@ -150,7 +152,7 @@ export class Tools {
     const undo = this.host.world.undo.top(this.host.hang.source)?.title;
     const phone = this.host.phone();
     // A kind makes its things at the level it was offered at: at another level the buttons are others.
-    const now = JSON.stringify([this.host.plane.current, kinds.map((k) => [k.key, k.label, k.hue, k.icon]), undo, phone, this.held?.key]);
+    const now = JSON.stringify([this.host.plane.current, kinds.map((k) => [k.key, k.label, k.hue, k.icon]), undo, phone, this.held?.key, this.host.joins().can, this.host.joins().on]);
     if (now !== this.shown) {
       this.shown = now;
       const had = this.el.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.tool : undefined;
@@ -183,6 +185,9 @@ export class Tools {
       return b;
     });
     out.push(tool('more', 'More', 'plus', '', () => this.all(kinds)));
+    const { can, on, begin } = this.host.joins();
+    // On a phone it stands at the chosen thing: the row has no room for it.
+    if (can && !phone) { const b = tool('connect', 'Connect', 'arrows-left-right', 'C', () => { this.put(); begin(); }); b.title = 'Connect two things (C)'; b.setAttribute('aria-pressed', String(on)); out.push(b); }
     if (undo !== undefined) { const b = tool('undo', 'Undo', 'arrow-counter-clockwise', '', () => void this.back('undo')); b.title = `Undo: ${undo}`; b.setAttribute('aria-label', b.title); out.push(el('hr'), b); }
     return out;
   }

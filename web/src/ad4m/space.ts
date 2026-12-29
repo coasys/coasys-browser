@@ -615,7 +615,9 @@ export class Ad4mSpace implements PageSource {
         return [shapeJson({ ...change, add: change.add.filter((f) => !there.has(f.name)) }, this.known, had)];
       });
       const at = now.get(cls ?? shapeJson(change, this.known).target_class)?.node_shape_uri;
-      const note = { ...(change.icon ? { icon: change.icon } : {}), ...(change.label ? { label: change.label } : {}), ...(change.colour === undefined ? {} : { colour: change.colour }) };
+      const note = { ...(change.icon ? { icon: change.icon } : {}), ...(change.label ? { label: change.label } : {}), ...(change.colour === undefined ? {} : { colour: change.colour }),
+        // Other words for the kind are for both, people and model.
+        ...(change.had?.say?.[''] && change.whatFor !== (change.had.hint ?? '') ? { say: Object.fromEntries(Object.entries(change.had.say).filter(([k]) => k)) } : {}) };
       if (at && Object.keys(note).length) await this.writer!.note(uuid, at, NOTE, (was) => noteTarget({ ...(was ? noteOf(was) : {}), ...note }));
       if (at && ofWe && other) await this.writer!.note(uuid, at, TUNED, () => 'literal:string:true');
       this.reshape();
@@ -1299,8 +1301,9 @@ export class Ad4mSpace implements PageSource {
     return [...name, ...call, ...(mark && (mark.kind === 'create' || changes.length) ? [n('SUGGESTED', mark.kind, ...changes, ...(said?.by ? [n('BY', said.by), n('SAID_AT', said.at), n('LINE', clip(said.line, 200))] : []), ...(mark.run ? [n('RUN_OF', mark.run)] : []))] : []), ...(said?.n ? [n('SAID', said.n, n('BY', said.by))] : []), ...(call.length ? [ref('FOUND', FOUND + id)] : [])];
   }
   /** The kinds a call is read for: those whose shape says in a sentence when one is meant. Lines between things are not drawn from here yet. */
-  private sought = (call: string): string[] => this.findable(call).filter((c) => !this.quiet.includes(c));
-  /** The kinds nobody wants to have suggested here: said for everybody in the place. */
+  private sought = (call: string): string[] => this.findable(call).filter(this.allowed);
+  /** Said for everybody in the place: a kind nobody wants to have suggested here, or with a `+` one that is wanted. Without that the kind says it: `SUGGEST 0` is not by itself. */
+  private allowed = (cls: string): boolean => this.quiet.includes(`+${cls}`) || !this.quiet.includes(cls) && [...this.groups!.values()].find((g) => g.shape.cls === cls)?.shape.first !== 0;
   private quiet: string[] = [];
   private quietRead = false;
   private async readQuiet(): Promise<void> {
@@ -1319,7 +1322,7 @@ export class Ad4mSpace implements PageSource {
   };
   private canFind(call: string): Tree {
     const { on, open } = this.found!.at(call);
-    return ['CAN', FOUND + call, true, [on ? action('off', 'find', 'Stop interpreting') : action('on', 'find', 'Interpret'), ...(open.length ? [action('all', 'find', 'Keep all new ones')] : []), ...this.findable(call).map((c) => { const { name, shape } = [...this.groups!.values()].find((g) => g.shape.cls === c)!; return action(`${this.quiet.includes(c) ? 'with' : 'without'}.${name}`, 'find', shape.label ?? name); })]];
+    return ['CAN', FOUND + call, true, [on ? action('off', 'find', 'Stop interpreting') : action('on', 'find', 'Interpret'), ...(open.length ? [action('all', 'find', 'Keep all new ones')] : []), ...this.findable(call).map((c) => { const { name, shape } = [...this.groups!.values()].find((g) => g.shape.cls === c)!; return action(`${this.allowed(c) ? 'without' : 'with'}.${name}`, 'find', shape.label ?? name); })]];
   }
   private finding(call: string): Tree {
     const f = this.found!.at(call);
@@ -1344,7 +1347,7 @@ export class Ad4mSpace implements PageSource {
     if (kind) {
       const cls = this.groups!.get(kind[2]!)!.shape.cls;
       await this.readQuiet();
-      const now = [...this.quiet.filter((c) => c !== cls), ...(kind[1] ? [cls] : [])];
+      const now = [...this.quiet.filter((c) => c !== cls && c !== `+${cls}`), kind[1] ? cls : `+${cls}`];
       await this.writer!.note(this.handle.uuid, SELF, QUIET, () => Literal.from(JSON.stringify(now)).toUrl());
       this.quiet = now;
       return this.found!.follow(this.sought, (c, classes) => this.reads(c, true, classes));

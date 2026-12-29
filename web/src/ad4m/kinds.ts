@@ -95,7 +95,7 @@ export function shapeJson(c: ShapeChange, space: string, had?: Json): Json {
 export const shapeNow = (c: ShapeChange, space: string): Shape => grown(c, classOf(c, space), (f) => `${classOf(c, space)}.${f}`);
 
 /** The note at a shape: ours beside whatever We says there. */
-export interface Note { icon?: string; label?: string; colour?: number; /** Of what a model finds, a kind with a low number is shown before the others. */ first?: number }
+export interface Note { icon?: string; label?: string; colour?: number; /** Of what a model finds, a kind with a low number is shown before the others. With 0 it is not looked for, till somebody switches it on. */ first?: number; /** What people read where the shape has other words for a model: by field, and for the kind itself under no name. */ say?: Record<string, string> }
 export function noteOf(target: string): Record<string, unknown> {
   try {
     const it = JSON.parse(decodeURIComponent(target.replace(/^literal:(\/\/)?json:/, ''))) as unknown;
@@ -108,6 +108,7 @@ export function noteOf(target: string): Record<string, unknown> {
 }
 export const noteTarget = (note: object): string => `literal:json:${encodeURIComponent(JSON.stringify(note))}`;
 export function readNote(target: string): Note {
-  const { icon, label, colour, first } = noteOf(target);
-  return { ...(typeof icon === 'string' && /^[a-z0-9-]{1,40}$/.test(icon) ? { icon } : {}), ...(typeof label === 'string' && label ? { label: label.slice(0, 60) } : {}), ...(typeof colour === 'number' && colour >= 0 && colour <= 360 ? { colour } : {}), ...(typeof first === 'number' ? { first } : {}) };
+  const { icon, label, colour, first, say } = noteOf(target);
+  const words = say && typeof say === 'object' ? Object.fromEntries(Object.entries(say).filter((e): e is [string, string] => typeof e[1] === 'string').map(([k, t]) => [k, t.slice(0, 2000)])) : undefined;
+  return { ...(typeof icon === 'string' && /^[a-z0-9-]{1,40}$/.test(icon) ? { icon } : {}), ...(typeof label === 'string' && label ? { label: label.slice(0, 60) } : {}), ...(typeof colour === 'number' && colour >= 0 && colour <= 360 ? { colour } : {}), ...(typeof first === 'number' ? { first } : {}), ...(words ? { say: words } : {}) };
 }

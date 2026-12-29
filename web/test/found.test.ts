@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { alike, Found, lineOf, NO_GOOD, NOTHING, ownKind, type Mark, saidOf, scopeOf, SKIPPED, SLOW, type Triple, watchOf } from '../src/ad4m/found';
+import { alike, copied, Found, lineOf, NO_GOOD, NOTHING, ownKind, type Mark, saidOf, scopeOf, SKIPPED, SLOW, type Triple, watchOf } from '../src/ad4m/found';
 import { talkForm } from '../src/ad4m/we';
 import { settle } from './executor';
 
@@ -103,6 +103,10 @@ test('the same sentence in other words is the same, and one more word that matte
   assert.ok(!alike('The map can be read', 'The map can be read on a phone'));
   assert.ok(alike('Gate', 'gate') && !alike('Gate', 'Garden gate'));
 });
+test('what a model only copied from the talk is no name of a thing: that is one sentence', () => {
+  assert.ok(copied('Thursday is good. Say hello at home.') && copied('Yes! With carrots.'));
+  assert.ok(!copied('The gate has a light') && !copied('The gate has a light.') && !copied('Version 2.0 is out') && !copied('Who has a ladder?'));
+});
 test('what somebody skipped does not come again in that call, and what is there already is no suggestion', async () => {
   const { at, f } = world();
   const id = (n: string) => `we://interpreted/${encodeURIComponent(CALL)}/${n}`;
@@ -119,6 +123,14 @@ test('what somebody skipped does not come again in that call, and what is there 
   assert.deepEqual(at.judged, [[id('two'), false], [id('three'), false]]);
   f.at(CALL); await settle();
   assert.equal(f.said(id('two'), 'A feedback section is there')?.no, true, 'where it is still seen it is known for what it is');
+  f.stop();
+});
+test('where nobody has the page open whose node read it, the others hide what nobody is to be asked about', async () => {
+  const { at, f } = world();
+  at.others = [{ id: 'old', title: 'The gate is painted', at: '09:00' }, { id: 'a', title: 'The painted gate', at: '10:00' }, { id: 'b', title: 'The shed has a lamp', at: '10:00' }, { id: 'c', title: 'A lamp in the shed', at: '10:00' }, { id: 'd', title: 'Terrible. Good night', at: '10:00' }];
+  for (const id of ['a', 'b', 'c', 'd']) at.links.push({ source: CALL, predicate: 'we://extracted', target: id }), at.marks.push({ base: id, kind: 'create', values: [] });
+  f.at(CALL); await settle(); f.mark('a'); await settle(); f.at(CALL); await settle();
+  assert.deepEqual(['a', 'b', 'c', 'd'].map((id) => f.said(id, at.others.find((o) => o.id === id)!.title)?.no), [true, false, true, true]);
   f.stop();
 });
 test('an answer nothing comes of is said, by my node and by another one', async () => {

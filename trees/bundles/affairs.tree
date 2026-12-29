@@ -1,5 +1,7 @@
 # The goal of WE's bundle "Project management" (coasys/we, packages/templates/cartridges/src/project-management/model.ts), under the
 # address and the predicates WE gives it, so that both programs read the same goals. WE's fields that a person never fills in are left out.
+# WHAT_FOR is for people. MODEL is for the model that reads a call, where it needs other words: a small one does it only when it is shown what an
+# answer looks like (`scripts/count-suggest.mjs` counts how often it is right).
 BUNDLE affairs
   NAME "State of affairs"
   WHAT_FOR "The world as we want it, one sentence at a time: true already, or broken down into smaller ones"
@@ -12,11 +14,12 @@ BUNDLE affairs
     ADDRESS "we://bundle/project-management/StateOfAffair"
     LABEL "state of affairs"
     WHAT_FOR "A present-tense sentence describing the world as the group wants it to be. If it is true it is green; if not, it is broken down into smaller ones. A single task to do is not one"
+    MODEL "Something the group wants to be true, said in this transcript with words like \"should\", \"has to\", \"must\", \"we need\". Write it as one present-tense sentence, as if it were already true, and return after it the existing state it belongs below. Example: \"We need a second window in the kitchen\" gives [{\"class\":\"StateOfAffair\",\"title\":\"The kitchen has a second window\"},{\"class\":\"StateOfAffair\",\"id\":\"P4\",\"title\":\"The kitchen is bright\",\"requires\":[\"new:StateOfAffair:1\"]}]. Never return a state that is not about something said here, and never one with a status. Return [] when nobody said what should be"
     ICON flag
     COLOUR 140
     SUGGEST 1
     PROPERTY ( NAME title, TYPE string, REQUIRED, ANCHOR "soa://title", WHAT_FOR "one present-tense sentence, written as if already true", ASKS "What should be true?" )
-    PROPERTY ( NAME status, TYPE string, ANCHOR "soa://status", ONE_OF ( VALUE green ( LABEL "green, it is true" ), VALUE yellow ( LABEL "yellow, about a day of work" ), VALUE red ( LABEL "red, not true yet" ), VALUE purple ( LABEL "purple, it goes on" ) ), WHAT_FOR "how far it is" )
-    PROPERTY ( NAME description, TYPE string, ANCHOR "soa://description", WHAT_FOR "why it matters, and how we will know it is true" )
-    PROPERTY ( NAME assignee, TYPE string, ANCHOR "soa://assignee", WHAT_FOR "who carries it" )
-    RELATION ( NAME requires, SHAPE StateOfAffair, MANY, ANCHOR "soa://rel_requires", WHAT_FOR "what has to be true first" )
+    PROPERTY ( NAME status, TYPE string, ANCHOR "soa://status", ONE_OF ( VALUE green ( LABEL "green, it is true" ), VALUE yellow ( LABEL "yellow, about a day of work" ), VALUE red ( LABEL "red, not true yet" ), VALUE purple ( LABEL "purple, it goes on" ) ), WHAT_FOR "how far it is", MODEL "leave this out: only people say how far it is" )
+    PROPERTY ( NAME description, TYPE string, ANCHOR "soa://description", WHAT_FOR "why it matters, and how we will know it is true", MODEL "leave this out" )
+    PROPERTY ( NAME assignee, TYPE string, ANCHOR "soa://assignee", WHAT_FOR "who carries it", MODEL "leave this out" )
+    RELATION ( NAME requires, SHAPE StateOfAffair, MANY, ANCHOR "soa://rel_requires", WHAT_FOR "what has to be true first", MODEL "only on an existing state: the new one of this answer that belongs below it" )

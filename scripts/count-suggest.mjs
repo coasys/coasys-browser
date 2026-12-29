@@ -43,7 +43,7 @@ await mira.page.locator('.call [data-do=mic]').click();
 await mira.page.locator('.call [data-do=find-key]').click();
 await mira.until(() => { const { calls, engine } = window.browser; return /STATE waiting/.test(engine.open(calls.where.source, `found:${calls.where.id}`)); }, null, 15000);
 const id = await mira.page.evaluate(() => window.browser.calls.where.id);
-const state = () => mira.page.evaluate(() => { const { calls, engine, maybes } = window.browser; const { source, id } = calls.where; const t = engine.open(source, `found:${id}`); return { behind: Number(/BEHIND (\d+)/.exec(t)?.[1]), lines: Number(/LINES (\d+)/.exec(t)?.[1]), state: /STATE (\S+)/.exec(t)?.[1], list: maybes.waiting(source, id).map((s) => ({ name: s.name, kind: s.kind, up: s.up?.name ?? '', change: s.change })) }; });
+const state = () => mira.page.evaluate(() => { const { calls, engine, maybes } = window.browser; const { source, id } = calls.where; const t = engine.open(source, `found:${id}`); return { behind: Number(/BEHIND (\d+)/.exec(t)?.[1]), lines: Number(/LINES (\d+)/.exec(t)?.[1]), state: /STATE (\S+)/.exec(t)?.[1], list: maybes.waiting(source, id).map((s) => ({ name: s.name, kind: s.kind, up: s.up?.name ?? '', change: s.change, offers: maybes.host.suggest.places(s).map((p) => p.name) })) }; });
 let n = 0;
 const seconds = [];
 const failed = [];
@@ -60,9 +60,9 @@ const { list } = await state();
 await mira.shot('all');
 
 // ---- what came ----
-const { out, missed, say } = tally(list);
+const { out, missed, offered, say } = tally(list);
 console.log(say);
-const sum = { model: MODEL, right: out.right.length, 'wrong place': out.wrong.length, 'no place': out.none.length, twice: out.twice.length, 'not wanted': out.nonsense.length, changes: out.changes.length, missed: missed.length, seconds: seconds.join(' '), 'not read': failed.length };
+const sum = { model: MODEL, right: out.right.length, 'wrong place': out.wrong.length, 'no place': out.none.length, 'of these a right one offered': offered, twice: out.twice.length, 'not wanted': out.nonsense.length, changes: out.changes.length, missed: missed.length, seconds: seconds.join(' '), 'not read': failed.length };
 console.log(JSON.stringify(sum));
 if (process.argv[2]) writeFileSync(`${process.argv[2]}/count-${MODEL}.json`, JSON.stringify({ sum, out, missed }, null, 1));
 if (!mira.errors.length) console.log('no mistakes on the page'); else console.log(mira.errors);

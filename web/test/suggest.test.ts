@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { bundleDna } from '../src/ad4m/dna';
+import { readNote } from '../src/ad4m/kinds';
 import { fieldOf } from '../src/arrange';
 import type { Description } from '../src/describe';
 import { ghosts } from '../src/ghosts';
 import type { Drawing } from '../src/levels';
 import { chart } from '../src/map';
+import { kindOf, type Shape } from '../src/shapes';
 import { asked, ordered, placesFor, type Suggestion, tieOf } from '../src/suggest';
+import { node, part, textOf } from '../src/tree';
 import { placeTree } from '../src/treeplace';
 
 const one = (name: string, more: Partial<Suggestion> = {}): Suggestion => ({ id: `s|${name}`, address: name, source: 's', call: 'c', name, kind: 'State', label: 'state', first: 99, run: 'r1', made: '10:00', by: '', said: '', line: '', own: true, hangs: true, up: { id: 's|up', name: 'up' }, ...more });
@@ -59,4 +63,17 @@ test('it stands beside what it would hang on, on nothing else, and nothing moves
     });
     for (let i = 0; i < 3; i++) for (let k = 0; k < i; k++) assert.ok(tree ? Math.abs(spot[i]!.x - spot[k]!.x) + 1e-9 >= spot[i]!.w || Math.abs(spot[i]!.y - spot[k]!.y) + 1e-9 >= spot[i]!.h : Math.hypot(spot[i]!.x - spot[k]!.x, spot[i]!.y - spot[k]!.y) >= spot[i]!.r + spot[k]!.r, 'and not on each other');
   }
+});
+
+test('a set can have other words for the model than for people, and each gets their own', () => {
+  const n = node;
+  const shape = n('SHAPE', null, n('NAME', 'State'), n('ADDRESS', 'x://State'), n('WHAT_FOR', 'What we want'), n('MODEL', 'Return []'), n('SUGGEST', 1), n('PROPERTY', null, n('NAME', 'title'), n('TYPE', 'string'), n('WHAT_FOR', 'in one sentence')), n('PROPERTY', null, n('NAME', 'status'), n('TYPE', 'string'), n('WHAT_FOR', 'how far it is'), n('MODEL', 'leave this out')));
+  const { shapes, links } = bundleDna([shape], [], () => undefined);
+  const json = shapes[0] as { target_class: string; interpretation_hint: string; properties: { name?: string; interpretation_hint?: string }[] };
+  assert.deepEqual([json.interpretation_hint, json.properties.find((p) => p.name === 'status')?.interpretation_hint, json.properties.find((p) => p.name === 'title')?.interpretation_hint], ['Return []', 'leave this out', 'in one sentence']);
+  const note = readNote((links[0] as { target: string }).target);
+  assert.equal(note.first, 1);
+  const read = n('DESCRIPTION', '', ...kindOf('State', new Map([['State', { name: 'State', cls: 'x://State', parents: [], abstract: false, hint: json.interpretation_hint, properties: json.properties, ...note } as unknown as Shape]]), []));
+  assert.equal(textOf(read, 'WHAT_FOR'), 'What we want');
+  assert.deepEqual(read[3].filter((f) => f[0] === 'FIELD').map((f) => part(f, 'WHAT_FOR')?.[1]), ['in one sentence', 'how far it is']);
 });

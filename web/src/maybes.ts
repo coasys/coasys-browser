@@ -95,6 +95,8 @@ export class Maybes {
     this.list = scope ? this.waiting(scope.source, scope.call) : [];
     if (this.edit && !this.list.some((s) => s.id === this.edit!.id)) this.edit = undefined;
     if (scope) this.spoken(scope); else this.again = undefined;
+    // The place itself is gone, as when somebody logs out: there is nobody to ask.
+    if (this.round && !this.host.world.has(`${this.round.source}|`)) (this.round = undefined), (this.over.hidden = true);
     if (this.round) this.next();
     this.draw();
   }

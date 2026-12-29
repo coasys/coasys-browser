@@ -41,7 +41,7 @@ const SOURCES = 'ad4m://interp/sources';
 export const SKIPPED = 'coasys://skipped_in_call';
 /** At a call: whether nothing comes of what the model answers. Only the node that asks it knows, and it tells nobody. */
 export const NOTHING = 'coasys://no_good_answer';
-/** At the space: the kinds nobody wants to have suggested here, as a list. */
+/** At the space: the kinds nobody wants to have suggested here, and with a `+` those that are wanted, as a list. */
 export const QUIET = 'coasys://not_suggested';
 export const HEARD = ['spoken', 'typed', 'corrected'];
 /** So long without an answer is said. */
@@ -100,6 +100,8 @@ export function alike(a: string, b: string): boolean {
   const both = [...x].filter((w) => y.has(w)).length;
   return both / (x.size + y.size - both) >= 0.75;
 }
+/** What a small model gives when it only writes down what it heard: more than one sentence. The name of a thing is one. */
+export const copied = (title: string): boolean => /[.!?…]\s+\p{Lu}/u.test(title.trim());
 /**
  * The line a sentence was most likely taken from: the one that has most of its words, of those that were read. What somebody said in two
  * lines, one right after the other, counts together. Of two that have as many the later one. It is a guess, and shown as one.
@@ -150,7 +152,7 @@ export interface Air {
   changed(call?: string): void;
   now?(): number;
 }
-interface One { on: boolean; /** The kinds it is read for. */ seeks: string[]; lines: Said[]; behind: number; items: string[]; runs: Map<string, Set<string>>; step?: Step & { at: number }; /** So many times in a row nothing came of an answer. */ bad: number; /** Another node said so of its own. */ told: boolean; watch?: ReturnType<typeof setTimeout>; /** What each line is called in a run. */ turns: Map<string, string>; /** The sentences nobody wanted. */ no: string[]; /** By thing: when it was last spoken of, after it was there. */ again: Map<string, string>; lacks: string; stale: boolean; busy?: Promise<void>; known: boolean }
+interface One { on: boolean; /** The kinds it is read for. */ seeks: string[]; lines: Said[]; behind: number; items: string[]; runs: Map<string, Set<string>>; step?: Step & { at: number }; /** So many times in a row nothing came of an answer. */ bad: number; /** Another node said so of its own. */ told: boolean; watch?: ReturnType<typeof setTimeout>; /** What each line is called in a run. */ turns: Map<string, string>; /** The sentences nobody wanted. */ no: string[]; /** What is there of the kinds it is read for, suggested or not. */ all: { id: string; title: string; at?: string }[]; /** By thing: when it was last spoken of, after it was there. */ again: Map<string, string>; lacks: string; stale: boolean; busy?: Promise<void>; known: boolean }
 
 export class Found {
   private calls = new Map<string, One>();
@@ -180,7 +182,7 @@ export class Found {
 
   at(call: string): { state: State; on: boolean; known: boolean; behind: number; lines: number; items: string[]; /** Things that were there and are spoken of, with the time of the last line. */ again: [string, string][]; /** What is new, and how many changes to what was there are suggested: those are never kept all at once. */ open: string[]; changes: number; by: string; detail: string; lacks: string } {
     let one = this.calls.get(call);
-    if (!one) this.calls.set(call, (one = { on: false, seeks: [], lines: [], behind: 0, items: [], runs: new Map(), bad: 0, told: false, turns: new Map(), no: [], again: new Map(), lacks: '', stale: true, known: false }));
+    if (!one) this.calls.set(call, (one = { on: false, seeks: [], lines: [], behind: 0, items: [], runs: new Map(), bad: 0, told: false, turns: new Map(), no: [], all: [], again: new Map(), lacks: '', stale: true, known: false }));
     if (one.stale && !one.busy) this.look(call, one);
     if (this.stale && !this.busy) this.read();
     const { step } = one;
@@ -201,7 +203,7 @@ export class Found {
       const read = one.runs.get(run);
       const its = read ? one.lines.filter((l) => read.has(one.turns.get(l.id) ?? '')) : [];
       const line = lineOf(title, its.length ? its : at ? one.lines.filter((l) => l.at <= at) : one.lines) ?? about[0];
-      if (line || this.marks.has(id)) return { n: about.length, by: line?.by ?? '', at: line?.at ?? '', line: line?.text ?? '', no: one.no.some((t) => alike(t, title)) };
+      if (line || this.marks.has(id)) return { n: about.length, by: line?.by ?? '', at: line?.at ?? '', line: line?.text ?? '', no: this.idle(one, id, title) };
     }
     return undefined;
   }
@@ -217,14 +219,15 @@ export class Found {
       ]);
       const read = new Map<string, Set<string>>();
       await Promise.all(runs.map(async ({ source }) => read.set(source, one.runs.get(source)?.size ? one.runs.get(source)! : new Set((await this.air.links({ source, predicate: SOURCES })).map((l) => l.target)))));
-      const turns = new Map(await Promise.all(lines.map(async (l) => [l.id, one.turns.get(l.id) ?? (await turnOf(l))] as const)));
+      const turns = !read.size ? one.turns : new Map(await Promise.all(lines.map(async (l) => [l.id, one.turns.get(l.id) ?? (await turnOf(l))] as const)));
       // The model tells what it made or changed. What was only spoken of is there already, and comes to the call too.
-      const there = classes.length && lines.length ? (await this.air.others(call)).filter((o) => named(o.title, lines)) : [];
+      const all = classes.length && lines.length || found.length ? await this.air.others(call) : [];
+      const there = classes.length ? all.filter((o) => named(o.title, lines)) : [];
       const spoken = there.map((o) => o.id);
       const again = new Map(there.flatMap((o) => { const last = saidOf(o.title, lines).filter((l) => !o.at || l.at > o.at).at(-1); return last ? [[o.id, last.at] as const] : []; }));
       // A run names a line by a sum of who said what and when, and not by its record: so they are counted.
       const done = new Set([...read.values()].flatMap((s) => [...s]));
-      Object.assign(one, { on: classes.length > 0, seeks: classes.map((c) => c.target), runs: read, lines, turns, again, told: told.at(-1)?.target === 'yes', no: no.map((l) => l.target), behind: Math.max(0, lines.length - done.size), items: [...new Set([...[...found, ...seen].map((l) => l.target), ...spoken])], lacks, known: true });
+      Object.assign(one, { on: classes.length > 0, seeks: classes.map((c) => c.target), runs: read, lines, turns, again, all, told: told.at(-1)?.target === 'yes', no: no.map((l) => l.target), behind: Math.max(0, lines.length - done.size), items: [...new Set([...[...found, ...seen].map((l) => l.target), ...spoken])], lacks, known: true });
       if (one.on) this.timer ??= setInterval(this.tick, 10_000);
     })().catch((e) => { console.warn('what was found', e); setTimeout(() => (one.stale = true, this.air.changed(call)), 5000); }).finally(() => { one.busy = undefined; this.air.changed(call); });
   }
@@ -271,6 +274,15 @@ export class Found {
     if (!one.bad++ && one.step?.by === this.air.me) void this.air.tells(call, true).catch((e) => console.warn('interpret', e));
     this.air.changed(call);
   }
+  /**
+   * Nobody is to be asked about it: it was skipped, is only copied, or is there already, at least as long. The node that made it takes it
+   * away when there is a page open at it (`tidy`); everybody else only does not show it.
+   */
+  private idle(one: One, id: string, title: string): boolean {
+    const me = one.all.find((o) => o.id === id);
+    const older = (o: { id: string; at?: string }): boolean => (o.at ?? '') < (me?.at ?? '') || ((o.at ?? '') === (me?.at ?? '') && o.id < id);
+    return copied(title) || one.no.some((t) => alike(t, title)) || Boolean(me) && one.all.some((o) => o.id !== id && alike(o.title, title) && older(o));
+  }
   /** The people of a call are known. As a new thing, with a key for a name, nobody can want them: whose node made them takes them away. */
   private async tidy(call: string, made: string[]): Promise<void> {
     if (!made.length) return;
@@ -281,7 +293,7 @@ export class Found {
     for (const id of made) {
       const title = names.get(id) ?? '';
       const twice = Boolean(title) && old.some((t) => alike(t, title));
-      if (keys.includes(id) || twice) await this.judge(id, false).catch((e) => console.warn('a suggestion', e));
+      if (keys.includes(id) || twice || copied(title)) await this.judge(id, false).catch((e) => console.warn('a suggestion', e));
       else old.push(title);
     }
   }

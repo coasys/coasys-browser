@@ -29,8 +29,10 @@ async function garden(name, kinds) {
   const p = await mira.perspective.add(name);
   await p.registerShapes(kinds);
   await p.mutate(OPS, { returns: { kind: 'none' } });
-  const state = (await p.shapes()).find((s) => s.name === 'StateOfAffair').shape.toJSON();
+  const shapes_ = await p.shapes();
+  const [state, remark] = ['StateOfAffair', 'Note'].map((k) => shapes_.find((s) => s.name === k)?.shape.toJSON());
   const note = (is) => Literal.from(is).toUrl();
+  if (remark) await p.addLinks([{ source: remark.node_shape_uri, predicate: 'https://we.example/ns/records#annotations', target: note({ label: 'note', icon: 'note', colour: 90, first: 0 }) }]);
   await p.addLinks([{ source: state.node_shape_uri, predicate: 'https://we.example/ns/records#annotations', target: note({ label: 'state of affairs', icon: 'flag', colour: 140, first: 1 }) }]);
   const server = (await mira.perspective.all()).find((x) => x.uuid === world.garden.uuid).neighbourhood.data.linkLanguage;
   const lang = await mira.languages.applyTemplateAndPublish(server, JSON.stringify({ SERVER_URL: world.linkUrl, UID: randomBytes(8).toString('hex'), name }));

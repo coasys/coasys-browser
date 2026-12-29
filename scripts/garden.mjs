@@ -34,14 +34,14 @@ const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
 /** The kind of a set as it is in `trees/bundles`, with its words for the model: what somebody has who takes that set (`web/src/ad4m/dna.ts`). */
 export function ofSet(set) {
   const text = readFileSync(new URL(`../trees/bundles/${set}.tree`, import.meta.url), 'utf8');
-  const said = (line, word) => new RegExp(`\\b${word} "((?:[^"\\\\]|\\\\.)*)"`).exec(line)?.[1];
+  const said = (line, word) => new RegExp(`\\b${word} "((?:[^"\\\\]|\\\\.)*)"`).exec(line)?.slice(1).map((t) => JSON.parse(`"${t}"`))[0];
   const cls = /\n    ADDRESS "([^"]+)"/.exec(text)[1];
   const link = (action, predicate) => [{ action, source: 'this', predicate, target: 'value' }];
   let named = false;
   const properties = [...text.matchAll(/\n    (PROPERTY|RELATION) \( NAME (\w+)([^\n]*)/g)].map(([, kind, name, rest]) => {
     const path = said(rest, 'ANCHOR') ?? `${cls}.${name}`;
     const many = /, MANY\b/.test(rest);
-    const base = { path, name, interpretation_hint: said(rest, 'WHAT_FOR'), ...(/, REQUIRED\b/.test(rest) ? { min_count: 1 } : {}), ...(many ? {} : { max_count: 1 }) };
+    const base = { path, name, interpretation_hint: said(rest, 'MODEL') ?? said(rest, 'WHAT_FOR'), ...(/, REQUIRED\b/.test(rest) ? { min_count: 1 } : {}), ...(many ? {} : { max_count: 1 }) };
     const to = /SHAPE (\w+)/.exec(rest)?.[1];
     if (kind === 'RELATION') return { ...base, node_kind: 'IRI', relation_kind: many ? 'hasMany' : 'hasOne', ...(to ? { target_class_name: to } : {}), adder: link('addLink', path), remover: link('removeLink', path) };
     const options = [...rest.matchAll(/VALUE (\w+) \( LABEL "([^"]+)" \)/g)].map(([, value, label]) => ({ value, label }));
@@ -50,5 +50,5 @@ export function ofSet(set) {
     return { ...base, ...(first ? { identity: true } : {}), datatype: `${XSD}string`, writable: true, ...(options.length ? { in: options } : {}), setter: link('setSingleTarget', path) };
   });
   const flag = { source: 'this', predicate: RDF, target: cls };
-  return SHACLShape.fromJSON({ target_class: cls, interpretation_hint: said(/\n    WHAT_FOR [^\n]*/.exec(text)[0], 'WHAT_FOR'), properties: [{ path: RDF, name: 'type', has_value: cls, min_count: 1, max_count: 1 }, ...properties], constructor_actions: [{ action: 'addLink', ...flag }], destructor_actions: [{ action: 'removeLink', ...flag }] });
+  return SHACLShape.fromJSON({ target_class: cls, interpretation_hint: said(/\n    MODEL [^\n]*/.exec(text)?.[0] ?? '', 'MODEL') ?? said(/\n    WHAT_FOR [^\n]*/.exec(text)[0], 'WHAT_FOR'), properties: [{ path: RDF, name: 'type', has_value: cls, min_count: 1, max_count: 1 }, ...properties], constructor_actions: [{ action: 'addLink', ...flag }], destructor_actions: [{ action: 'removeLink', ...flag }] });
 }

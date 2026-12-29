@@ -78,9 +78,10 @@ const WANTED = [
   ['one sees what is to be done', /(board|what (there )?is to (be done|do)|what to do|work of the day)/i, [WHEN, 'There is a list for the Saturdays']],
 ];
 
-/** Of what waits: what is at its place, and what is not. `list`: `{ name, kind, up, change }`. */
+/** Of what waits: what is at its place, and what is not. `list`: `{ name, kind, up, change, offers }`. */
 export function tally(list) {
   const got = new Map();
+  let offered = 0;
   const out = { right: [], wrong: [], none: [], twice: [], nonsense: [], changes: [] };
   for (const s of list) {
     if (s.change) { out.changes.push(`${s.name} → ${s.change}`); continue; }
@@ -88,8 +89,8 @@ export function tally(list) {
     const line = `[${s.kind}] ${s.name}  (${s.up || 'no place'})`;
     if (!it) out.nonsense.push(line);
     else if (got.has(it[0])) out.twice.push(line);
-    else (got.set(it[0], s), (s.up ? (it[2].includes(s.up) ? out.right : out.wrong) : out.none).push(line));
+    else (offered += Number(!s.up && Boolean(s.offers?.some((o) => it[2].includes(o)))), got.set(it[0], s), (s.up ? (it[2].includes(s.up) ? out.right : out.wrong) : out.none).push(line));
   }
   const missed = WANTED.filter(([w]) => !got.has(w)).map(([w]) => w);
-  return { out, missed, say: Object.entries({ ...out, missed }).map(([k, l]) => `${k}: ${l.length}${l.map((x) => `\n     ${x}`).join('')}`).join('\n') };
+  return { out, missed, offered, say: Object.entries({ ...out, missed }).map(([k, l]) => `${k}: ${l.length}${l.map((x) => `\n     ${x}`).join('')}`).join('\n') };
 }

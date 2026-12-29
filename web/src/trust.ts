@@ -51,6 +51,21 @@ export const spaceOf = (home: Tree | null): string => (home && textOf(home, 'ADD
 
 /** It takes away what a field has. */
 const empties = (v: Tree): boolean => (v[0] === 'LIST' ? !v[3].length : (v[1] === null && !v[3].length) || v[1] === '');
+/** From so many on, new things of one kind are asked about in one sentence. What each of them says stands below it all the same. */
+const MANY = 4;
+/** One question for several actions, in the order they are done. */
+export function together(all: Said[], raws: Tree[], open: Open): Pick<Said, 'sentence' | 'parts' | 'args'> {
+  const args = all.flatMap((a) => a.args);
+  const kinds = new Set(raws.map((r) => { const op = asAct(r)[3][0]; return op?.[3][1]?.[1] === 'create' ? String(op[3][0]?.[1]) : ''; }));
+  const [kind] = kinds;
+  if (all.length < MANY || kinds.size !== 1 || !kind) return { sentence: all.map((a) => a.sentence).join(' '), parts: all.flatMap((a, i) => [...(i ? [{ text: ' ' }] : []), ...a.parts]), args };
+  const home = open('');
+  const space = spaceOf(home);
+  const at = open(kind);
+  const offer = at ? offered(at).find((a) => a.name === 'create') : undefined;
+  const text = `This adds ${all.length} new things to ${quoted((home && textOf(home, 'NAME')) ?? space, space)}, each a ${quoted((offer?.label ?? words(kind)).replace(/^New /i, '').toLowerCase())}.`;
+  return { sentence: plain(text), parts: pieces(text), args };
+}
 /** What an action writes, in a few words: for a list of buttons. */
 export function briefly(action: Tree, open: Open): { text: string; empties: boolean } {
   const op = asAct(action)[3][0];

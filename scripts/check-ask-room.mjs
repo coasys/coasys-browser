@@ -173,7 +173,7 @@ async function phone() {
   await page.locator('.bar [data-call]').tap();
   await p.settle(900);
   await clear(p, 'call');
-  await page.locator('.askline [data-do=show]').tap();
+  await page.locator('.bar [data-talk]').tap();
   await p.settle(400);
   await clear(p, 'call and what was said');
   await page.locator('.askline [data-do=close]').tap();

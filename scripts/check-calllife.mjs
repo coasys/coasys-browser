@@ -128,7 +128,7 @@ async function row() {
     ok(`${name}: and every key of it is in the window`, await m.page.evaluate(() => [...document.querySelectorAll('.call [data-bar] we-button')].filter((b) => b.getClientRects().length).every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })));
     ok(`${name}: for a moment only`, await m.until(() => !document.querySelector('.call [data-latest]'), null, 12000));
     await key.click();
-    ok(`${name}: a press on the number opens the transcript`, await m.until((w) => document.querySelector('.side [data-lines=said]')?.innerText.includes(w), words, 8000));
+    ok(`${name}: a press on the number opens the transcript`, await m.until((w) => document.querySelector(':is(.west, .ask-body) > .side [data-lines=said]')?.innerText.includes(w), words, 8000));
     ok(`${name}: no mistakes on the pages`, !m.errors.length && !y.errors.length, [m.errors, y.errors]);
     for (const p of [m, y]) await p.page.locator('.call [data-leave]').click();
     for (const p of [m, y]) await p.page.context().close();
@@ -157,8 +157,8 @@ async function waits() {
   }
   await p.page.locator('.call [data-leave]').click();
   await p.page.locator('.bar [data-talk]').click();
-  const entry = p.page.locator(`.side [data-call-entry="${id}"]`);
-  const says = p.page.locator(`.side [data-waits="${id}"]`);
+  const entry = p.page.locator(`:is(.west, .ask-body) > .side [data-call-entry="${id}"]`);
+  const says = p.page.locator(`:is(.west, .ask-body) > .side [data-waits="${id}"]`);
   ok('the entry of the call says that two suggestions wait', await poll(async () => (await says.innerText().catch(() => '')).includes('2 suggestions wait'), 30000), [await entry.innerText().catch(() => ''), await says.innerText().catch(() => '')]);
   await p.shot('waits');
   await says.click({ timeout: 4000 }).catch(() => {});
@@ -188,7 +188,7 @@ async function named() {
     ok(`${what}: also up in the bar`, await poll(async () => /Call, \d{1,2} \w{3,4},? \d\d:\d\d/.test(await p.page.locator('.bar').innerText()), 8000), await p.page.locator('.bar').innerText());
     await p.go(`${at}|`);
     await p.page.locator('.bar [data-talk]').click();
-    const entry = p.page.locator(`.side [data-call-entry="${id}"]`);
+    const entry = p.page.locator(`:is(.west, .ask-body) > .side [data-call-entry="${id}"]`);
     await entry.waitFor({ timeout: 20000 }).catch(() => {});
     const says = await entry.innerText().catch(() => '');
     ok(`${what}: in the chat the time is said once`, says.startsWith('Call, ') && (says.match(/\d\d:\d\d/g) ?? []).length === 1, says);
@@ -297,7 +297,7 @@ async function setFirst() {
   ok('a set is taken first', no === '' && (await poll(async () => (await space.shapes()).length === 1, 30000)), [no, (await space.shapes()).length]);
   await m.settle(1500);
   ok('and one can still call here', (await offered(m, 'Call', 8000)), await m.page.locator('.bar').innerText());
-  ok('and write', await m.page.locator('.saybar, .askline textarea').count() > 0 || (await m.says()).kinds.length > 0, await m.says());
+  ok('and write', await m.page.locator('.saybar, .askline[data-to=chat] textarea:not([hidden])').count() > 0 || (await m.says()).kinds.length > 0, await m.says());
   await m.page.locator('.bar [data-call]').click({ timeout: 4000 }).catch(() => {});
   ok('one press, and one is in a call', await m.until(() => window.browser.calls.where && !document.querySelector('.call').hidden, null, 40000), await m.call());
   ok('and the call brought what it needs', (await space.shapes()).length === 3, (await space.shapes()).length);

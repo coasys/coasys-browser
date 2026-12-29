@@ -112,6 +112,9 @@ await p.settle(500);
 await page.locator('.bar [data-talk]').isVisible().then(() => p.go('hall|'));
 await p.settle(500);
 await page.locator('.bar [data-talk]').click();
+// Over the line it covers the lower part of the map. At the side it covers nothing.
+await page.locator('.askline [data-do=pin]').click();
+await p.settle(500);
 const free = await stands();
 await page.locator('.bar [data-call]').click();
 await p.settle(900);
@@ -130,7 +133,7 @@ await inCall(page, 'said');
 ok('the call moves nothing, and covers no card', (await stands()) === free && !(await covered(page)).length, await covered(page));
 await page.mouse.click(...(await corner('hall|t-roof')));
 await p.settle(700);
-ok('talk, call and what is chosen, all three at once', (await page.locator('.askline .side').isVisible()) && (await page.locator('.call').isVisible()) && (await page.locator('.inspector').isVisible()));
+ok('talk, call and what is chosen, all three at once', (await page.locator('.west .side').isVisible()) && (await page.locator('.call').isVisible()) && (await page.locator('.inspector').isVisible()));
 await page.waitForTimeout(500);
 ok('with all three open every card is still to be seen, at its place', !(await covered(page)).length && (await stands()) === free, await covered(page));
 await p.shot('04-all');

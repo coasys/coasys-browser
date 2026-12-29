@@ -116,8 +116,9 @@ if (wants('call', 'talk')) {
       await mira.page.waitForTimeout(150);
     }
     await mira.page.locator('.bar [data-talk]').click();
-    await mira.page.locator('.side [data-tab-of=transcript]').click();
-    await mira.until((k) => document.querySelectorAll('.side [data-lines=said] [data-line]').length >= k, says.length, 15000);
+    await mira.page.locator('.ask-tabs [data-tab=transcript]').click();
+    await mira.page.evaluate(() => { window.browser.ask.grow('large'); document.activeElement?.blur(); });
+    await mira.until((k) => document.querySelectorAll(':is(.west, .ask-body) > .side [data-lines=said] [data-line]').length >= k, says.length, 15000);
     await mira.settle(1800);
     await take(mira, 'talk');
   }

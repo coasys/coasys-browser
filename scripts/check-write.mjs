@@ -57,7 +57,7 @@ const empty = { id: `${W}|Topic/+create` };
 ok('something new comes from the tray, and a note is offered beside it', (await a.page.locator('.tools [data-kind] .w').allInnerTexts()).map((s) => s.trim().toLowerCase()).join() === 'topic,note' && !(await a.circles(`${W}|Topic`)).some((c) => c.tone), await a.circles(`${W}|Topic`));
 await a.shot('03-group-empty-circle');
 await a.tap(empty.id);
-ok('a press opens it for writing, with no form', (await a.page.locator('.edit textarea').count()) === 1 && (await a.page.locator('form:visible').count()) === 0);
+ok('a press opens it for writing, with no form', (await a.page.locator('.edit textarea').count()) === 1 && (await a.page.locator('form:visible:not(.ask-row)').count()) === 0);
 await a.page.keyboard.press('Enter');
 ok('what is needed is asked for in the circle, and nothing is sent', /needed/.test(await a.page.locator('.edit .note').textContent()) && a.writes() === 0, await a.page.locator('.edit').innerText());
 await a.page.keyboard.type('A shed for');
@@ -222,10 +222,13 @@ ok('and none of it reached the socket', a.writes() === sent, a.wire.slice(-3));
 
 // ---- 3: talking ----
 // Straight to a record of a space nobody was in: what comes while the camera moves may move the circles.
+// Nothing stands at the side: a level beside a column is moved only as far as it has to be.
+await a.page.evaluate(() => window.browser.open(''));
 await a.go(`${Q}|`, `${Q}|Topic`, `${Q}|${ROOF}`);
 await a.settle(900);
 const off = await a.page.evaluate(() => { const r = document.querySelector('.frame.current .disc').getBoundingClientRect(); const [west, dock] = ['.west', '.dock'].map((s) => document.querySelector(`${s}:not([hidden])`)?.offsetWidth ?? 0); return Math.round(Math.abs(r.x + r.width / 2 - (innerWidth + west - dock) / 2)); });
 ok('the camera is on the circle one is in', off < 4, off);
+await a.page.evaluate(() => window.browser.open('talk'));
 const seen = {};
 for (const [name, path] of Object.entries({
   'level 0': [], 'the node': [N], 'the list of perspectives': [N, `${N}Perspective`], 'one perspective of the list': [N, `${N}Perspective`, `${N}Perspective%2F${uuidOf(W)}`],
@@ -241,9 +244,10 @@ for (const [name, path] of Object.entries({
 console.log(Object.entries(seen).map(([k, v]) => `     ${k.padEnd(30)} ${v.shown ? v.kinds.join(', ') : '-'}   (${v.why})`).join('\n'));
 const kinds = (n) => (seen[n].shown ? seen[n].kinds.join() : '');
 ok('a chat in the space and on its records, by the form of the shapes', kinds('workshop') === 'Message' && kinds('workshop, a topic').startsWith('Comment,Message') && kinds('workshop, a message') === 'Message', seen);
+ok('on a group one writes to the place it is in', seen['workshop, the topics'].shown && seen['workshop, the topics'].of === '' && seen['workshop, a topic'].of !== '', [seen['workshop, the topics'], seen['workshop, a topic']]);
 ok('the form alone can not tell a step from a comment', kinds('workshop, a topic') === 'Comment,Message,Step');
 ok('where the shapes say which are messages, only those are', kinds('declared') === 'Message' && kinds('declared, a topic') === 'Comment,Message');
-ok('none on the node, on the list of perspectives, on a group, or where no shape takes a line', ['level 0', 'the node', 'the list of perspectives', 'one perspective of the list', 'workshop, the topics', 'quiet', 'quiet, a topic'].every((n) => !seen[n].shown), Object.entries(seen).filter(([, v]) => v.shown).map(([k]) => k));
+ok('none on the node, on the list of perspectives, or where no shape takes a line', ['level 0', 'the node', 'the list of perspectives', 'one perspective of the list', 'quiet', 'quiet, a topic'].every((n) => !seen[n].shown), Object.entries(seen).filter(([, v]) => v.shown).map(([k]) => k));
 // A shared place has a chat always. What it needs for that comes in with the first message, and nothing before it (`check-talk.mjs`).
 ok('a shared space whose kinds take no line has a chat all the same, and no kind for it yet', seen.river.shown && !seen.river.kinds.length, seen.river);
 
@@ -324,7 +328,7 @@ ok('a ported template writes: a tool is borrowed', await poll(async () => (await
 const c = await person(one, { ...world, token: world.token, query: 'why=1' });
 await c.go(`${D}|`, `${D}|Topic`, `${D}|${ROOF}`);
 // They read what the others say, and there is nothing to write with.
-ok('a reader is offered nothing: no empty circle, no rim, no field in the chat, no call', !(await c.circles(`${D}|${ROOF}`)).some((x) => x.tone) && (await c.page.locator('.rim').count()) === 0 && !(await c.says()).kinds.length && (await c.page.locator('.askline textarea').count()) === 0 && (await c.call()).button === null, [await c.says(), await c.circles(`${D}|${ROOF}`)]);
+ok('a reader is offered nothing: no empty circle, no rim, no field in the chat, no call', !(await c.circles(`${D}|${ROOF}`)).some((x) => x.tone) && (await c.page.locator('.rim').count()) === 0 && !(await c.says()).kinds.length && (await c.page.locator('.askline[data-to=chat] textarea:not([hidden])').count()) === 0 && (await c.call()).button === null, [await c.says(), await c.circles(`${D}|${ROOF}`)]);
 const no = await c.act(D, 'EMIT ( OP act ( ARG "work://roof", ARG delete, ARG ( OBJECT ) ) )');
 ok('and a write forced past the tree is refused before the socket', /read-only.*needs perspective:UPDATE/.test(no) && c.writes() === 0, no);
 

@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import grammar from '../../crates/ui-tree/src/vocab.rs?raw';
 import { type Fields, lint } from '../src/agent/lint';
 import type { Agents } from '../src/agent/port';
-import { correction, instructions, message, proposals, said, wordsOf } from '../src/agent/words';
+import { bits, correction, type Here, instructions, message, now, proposals, said, wordsOf } from '../src/agent/words';
+import { gone, only, type Plan } from '../src/agent/pieces';
+import { draftIn } from '../src/agent/sketch';
 import { rightsFor, sessions, turnOf } from '../src/node/sessions';
 import type { Caller } from '../src/node/caller';
 import { node as n, type Tree } from '../src/tree';
@@ -21,6 +23,47 @@ test('a reply is words and proposals, whatever the model calls its fences', () =
   // Cut off in the middle: what came is a proposal, and the check says what is wrong with it.
   assert.equal(proposals('```view\nVIEW\n  FORMAT').list.length, 1);
   assert.equal(proposals('No fences here').list.length, 0);
+});
+
+test('sets, flows and things come in the order they can be done', () => {
+  const { list } = proposals('Yes.\n\n```do\nCREATE Task ( title "a" )\n```\n```flow\nFLOW\n  NAME Doing\nFLOW\n  NAME Lending\n```\n```set\nSET tasks\nSET affairs\n```\n```set\ntalk\n```');
+  assert.deepEqual(list.map((p) => p.kind), ['set', 'set', 'flow', 'flow', 'do']);
+  assert.equal(list[0].text, 'SET tasks\nSET affairs');
+});
+
+test('the things an answer names are pieces of it, and its other words stay as they are', () => {
+  assert.deepEqual(bits('Two are left: [Order the tiles](work://t1) and [the hall](<ad4m://obj/a(1)>). **Now.** [x] (y) 2*3*4'), [
+    { text: 'Two are left: ' }, { text: 'Order the tiles', to: 'work://t1' }, { text: ' and ' }, { text: 'the hall', to: 'ad4m://obj/a(1)' }, { text: '. ' }, { text: 'Now.', strong: true }, { text: ' [x] (y) 2*3*4' },
+  ]);
+  assert.deepEqual(bits(''), []);
+});
+
+test('it is told what is chosen, what is here and which sets are ready, and not without end', () => {
+  const things = Array.from({ length: 500 }, (_, i) => ({ id: `work://t${i}`, name: `Tile ${i} ${'x'.repeat(200)}`, kind: 'task', state: 'open', ...(i ? { up: 'work://t0' } : {}) }));
+  const here: Here = { place: 'P', at: 'P', kinds: [], views: [], as: 'a list', things, many: 500, chosen: { id: 'work://t3', name: 'Tile 3', kind: 'task', fields: 'title: "Tile 3"' }, sets: [{ key: 'tasks', name: 'Tasks', whatFor: 'What has to be done', kinds: ['task'] }] };
+  const text = now(here);
+  assert.match(text, /sees a list\. Chosen is, and “this” means: "Tile 3" \(work:\/\/t3\): task\. title: "Tile 3"/);
+  assert.match(text, /- tasks: Tasks\. What has to be done\. Kinds: task/);
+  assert.match(text, /, \d+ of 500, the others are found with your tools/);
+  assert.ok(text.length < 12_000, String(text.length));
+  assert.match(now({ ...here, things: [], many: 0, chosen: undefined }), /no things in it yet/);
+});
+
+test('who wants only some of it gets that, and nothing that can not be without the rest', () => {
+  const act = (kind: string, below?: number) => ({ address: kind, name: 'create', values: {}, raw: n('EMIT'), kind, ...(below === undefined ? {} : { below }) });
+  const it: Plan = { sets: [], shapes: [n('SHAPE')], flows: [], views: [], errors: [], acts: [act('Task'), act('Task', 0), act('Herb'), act('Task'), act('Task', 3)], pieces: [
+    { of: 'shape', at: 0, say: 'herb' }, { of: 'do', at: 0, say: 'a' }, { of: 'do', at: 1, say: 'b', needs: ['do:0'] }, { of: 'do', at: 2, say: 'c', needs: ['shape:0'] }, { of: 'do', at: 3, say: 'd' }, { of: 'do', at: 4, say: 'e', needs: ['do:3'] },
+  ] };
+  assert.deepEqual([...gone(it, new Set(['do:0', 'shape:0']))].sort(), ['do:0', 'do:1', 'do:2', 'shape:0']);
+  const some = only(it, new Set(['do:0', 'shape:0']));
+  assert.deepEqual([some.shapes.length, some.acts.length, some.acts[1]!.below], [0, 2, 0]);
+  assert.equal(only(it, new Set()).acts[4]!.below, 3);
+});
+
+test('a proposed kind is the beginning of the form for it', () => {
+  const shape = n('SHAPE', null, n('NAME', 'RoofWork'), n('COLOUR', 40), n('PROPERTY', null, n('NAME', 'title')), n('RELATION', null, n('NAME', 'who'), n('SHAPE', 'Person')));
+  assert.deepEqual(draftIn(shape), { kind: 'roof work', whatFor: '', icon: '', colour: 40, fields: [{ name: 'title', type: 'string', why: '' }, { name: 'who', type: '>Person', why: '' }] });
+  assert.equal(draftIn(n('SHAPE', null, n('NAME', 'x'))), undefined);
 });
 
 test('a shape without its first word is a shape: its fence said so', () => {
@@ -76,7 +119,30 @@ test('a session may read one space, and nothing else', async () => {
   await mine.start('u', 'plants');
   assert.deepEqual(sent.at(-1)![1].capabilities, rightsFor('u'));
   assert.match(((await mine.ready()) as { why: string }).why, /has none yet/);
-  assert.match(((await agents({ holds: [] }).ready()) as { why: string }).why, /sign-in page does not take that right/);
+  // One that has not the right is told how to get it, and never that it can not be from the web.
+  const bare = agents({ holds: [] });
+  assert.deepEqual([bare.allowed!(), mine.allowed!()], [false, true]);
+  const no = (await bare.ready()) as { why: string; rights?: true };
+  assert.match(no.why, /may not use the AI of the node\. Connect again to allow it/);
+  assert.equal(no.rights, true);
+});
+
+test('without a default the first model for words answers, and a guest is not sent to set one up', async () => {
+  const cap = (action: string, kind = 'Cap') => ({ params: '', result: '', read: true, guard: { kind, cap: { domain: 'artificial intelligence', action } } });
+  const methods = { 'ai.sessionCreate': cap('CREATE'), 'ai.sessionMessages': cap('READ'), 'ai.models': cap('READ'), 'ai.addModel': cap('CREATE', 'Executor'), 'ai.localStatus': cap('READ', 'Executor') };
+  let list: object[] = [{ id: 's', name: 'ears', modelType: 'TRANSCRIPTION' }, { id: 'm', name: 'small', modelType: 'LLM' }];
+  const sent: [string, Record<string, unknown>][] = [];
+  const rpc = { on: () => {}, onBack: () => {}, call: async (name: string, params: Record<string, unknown>) => (sent.push([name, params]), name === 'ai.models' ? list : name === 'ai.sessionCreate' ? { id: '1', title: '', updatedAt: '' } : null) };
+  const holds = [{ domain: 'artificial intelligence', pointers: ['*'], can: ['READ', 'CREATE'] }];
+  const as = (role: string) => sessions(rpc as never, { role, did: null, operatorSource: null, local: true, holds } as Caller, methods as never);
+  assert.deepEqual(await as('tenant').ready(), { open: true, model: 'small' });
+  await as('tenant').start('u', 'x');
+  assert.equal(sent.at(-1)![1].model, 'm');
+  list = [];
+  const guest = (await as('tenant').ready()) as { why: string; at?: string };
+  assert.match(guest.why, /Whoever runs it can set one up/);
+  assert.equal(guest.at, undefined);
+  assert.equal(((await as('app').ready()) as { at?: string }).at, 'LocalAi');
 });
 
 test('what the node keeps as a message, as a turn', () => {

@@ -36,7 +36,7 @@ export interface SheetHost {
   /** Sign out, forget which node it was, and ask for another one. */
   change?(): void;
   /** Why the AI of the node can not be used with this connection. */
-  noAi?: string;
+  noAi?: () => string;
 }
 /** Asked again this often while it is looked at, for what grows. */
 const AGAIN = 1500;
@@ -1096,7 +1096,7 @@ export class Sheet {
         else this.ask(action === 'settingsEdit' ? { ...deed, fresh: true } : deed, host);
       }) };
       else host.textContent = 'Loading AI settings…';
-    } else host.textContent = !this.noun('App') && !this.noun('Profile') ? 'Connect to your node to set up AI.' : this.host.noAi ?? 'This connection may not use the AI of your node.';
+    } else host.textContent = !this.noun('App') && !this.noun('Profile') ? 'Connect to your node to set up AI.' : this.host.noAi?.() ?? 'This connection may not use the AI of your node.';
     const apps = this.noun('App');
     if (apps) {
       const box = el('div', 'we-connected-apps');

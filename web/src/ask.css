@@ -58,7 +58,6 @@
   [data-ask][data-tools] .map-legend { max-height: calc(100vh - var(--bar) - var(--tools-h, 0px) - 136px); }
   [data-ask][data-strip][data-tools] .map-legend { max-height: calc(100vh - var(--bar) - var(--tools-h, 0px) - 200px); }
   [data-ask] .map-doors .more { bottom: calc(var(--line-room) + 50px); }
-  [data-ask] .preview { bottom: calc(var(--line-room) + 8px); }
   [data-ask] .maybe-round { bottom: calc(var(--line-room) + 8px); }
   [data-ask] .maybes > .maybe-more { bottom: calc(var(--line-room) + 8px); }
   [data-ask] .call[data-size='large'] { bottom: var(--line-room); }
@@ -72,6 +71,15 @@
 @media (max-height: 760px) and (min-width: 700px) { [data-ask][data-strip] .map-legend { display: none; } }
 @media (max-width: 1340px) { [data-ask] .hints { display: none; } }
 @media (max-width: 900px) and (min-width: 700px) { .ask-to button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .ask-to button { padding: 0 9px; } }
+
+/* A view that is tried stands over the sheet, which is as small as it can be then. */
+[data-ask] .preview { bottom: calc(var(--line-room) + 8px); }
+[data-over] .preview { bottom: calc(var(--line-high, 330px) + 24px); }
+:root:has(.preview:not([hidden])) .askline[data-size] .ask-sheet { height: min(270px, calc(100vh - var(--bar) - 250px)); }
+
+/* What an empty place offers to begin with stands where the sheet opens: it is there again when that is shut. */
+[data-over] .emptyplace:has(.card) { visibility: hidden; }
+@media (max-height: 840px) { [data-over] .emptyplace:not(:has(.edit)) { visibility: hidden; } }
 
 /* A phone: the row at the bottom is the line, with the plus for what one can make at its left. */
 @media (max-width: 699px) {

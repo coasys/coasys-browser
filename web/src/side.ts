@@ -138,8 +138,8 @@ export class Side {
   get reads(): boolean { return Boolean(this.shown); }
   turn(tab: 'chat' | 'transcript'): void { (this.tab = tab), (this.opened = undefined), this.show(), this.told(); }
   /** For the check: what is offered here, and why. */
-  get says(): { shown: boolean; kinds: string[]; why: string } {
-    return { shown: Boolean(this.view) && this.has(this.at), kinds: this.talk.lines.filter((l) => l.may).map(nameOf), why: this.talk.why };
+  get says(): { shown: boolean; of: string; kinds: string[]; why: string } {
+    return { shown: Boolean(this.view) && this.has(this.at), of: this.at?.address ?? '', kinds: this.talk.lines.filter((l) => l.may).map(nameOf), why: this.talk.why };
   }
 
   private show(): void {

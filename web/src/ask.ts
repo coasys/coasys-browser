@@ -18,7 +18,7 @@ export interface AskHost {
   /** The chat here. `why` says why nobody can write in it, where that is so. */
   chat(): { may: boolean; hint: string; why: string; draft: string; news: boolean } | undefined;
   /** The agent here. Without `ready` it says why not, and what one can do about it. */
-  agent(): { ready: boolean; busy: boolean; hint: string; why: string; way?: { text: string; go: () => void } } | undefined;
+  agent(): { ready: boolean; busy: boolean; hint: string; /** The same where there is little room. */ brief: string; why: string; way?: { text: string; go: () => void } } | undefined;
   type(text: string): void;
   send(to: To, text: string): void;
   stop(): void;
@@ -44,6 +44,8 @@ const SIZE = 'ask-size';
 const MOST = 300;
 const NAMES: Record<Tab, string> = { chat: 'Chat', agent: 'Agent', transcript: 'Transcript' };
 const SIGNS: Record<To, string> = { chat: 'chat-circle', agent: 'sparkle' };
+/** So wide the line has to be for the longer hint. */
+const ROOM = 345;
 /** So far a finger pulls the edge of the sheet until it is of another height. */
 const PULL = 36;
 const typing = (e: Event): boolean => e.composedPath().some((n) => n instanceof HTMLElement && (/^(input|textarea|select)$/i.test(n.tagName) || n.isContentEditable));
@@ -97,6 +99,9 @@ export class Ask {
     // A press beside the words is for them too.
     this.row.onpointerdown = (e) => { if (e.target === this.row) e.preventDefault(), this.field.focus(); };
     this.pulls();
+    new ResizeObserver(() => { if (!this.el.hidden) this.fit(), this.look(); }).observe(this.row);
+    // So high it is now: what stands over it goes by that.
+    new ResizeObserver(() => document.documentElement.style.setProperty('--line-high', `${this.el.offsetHeight}px`)).observe(this.el);
     addEventListener('keydown', (e) => {
       if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || typing(e) || this.el.hidden || document.querySelector('dialog[open], :popover-open')) return;
       e.preventDefault();
@@ -123,12 +128,12 @@ export class Ask {
 
   // ---- to whom ----
 
-  /** Whom one writes to here: what was chosen last, else the people, and where one may only read the agent. */
+  /** Whom one writes to here: what was chosen last, else the people. Who may only read is told so there, with the agent beside it. */
   get target(): To {
     const [chat, agent, place] = [this.host.chat(), this.host.agent(), this.host.place()];
     const chosen = place ? this.kept[place] : undefined;
     if (chosen === 'agent' ? agent : chosen === 'chat' ? chat : undefined) return chosen!;
-    return chat?.may || !agent ? 'chat' : 'agent';
+    return chat || !agent ? 'chat' : 'agent';
   }
   choose(to: To): void {
     const place = this.host.place();
@@ -256,10 +261,12 @@ export class Ask {
     this.plus.hidden = !makes;
     if (!makes) this.more(false);
     this.back.hidden = !undo;
-    this.show.hidden = this.host.pinned();
+    // On a phone the talk of the bar at the top does that: the row has no room for another.
+    this.show.hidden = this.host.pinned() || phone;
     this.show.setAttribute('aria-expanded', String(open));
     this.show.setAttribute('aria-label', (this.show.title = open ? 'Put away what was said' : 'Show what was said'));
-    const hint = (to === 'chat' ? chat?.hint : agent?.hint) ?? '';
+    const room = this.field.clientWidth;
+    const hint = (to === 'chat' ? chat?.hint : room && room < ROOM ? agent?.brief : agent?.hint) ?? '';
     if (this.field.placeholder !== hint) (this.field.placeholder = hint), this.field.setAttribute('aria-label', hint);
     const now = JSON.stringify([to, Boolean(chat), Boolean(agent), chat?.news, why, way?.text, tabs, tab, this.size, this.host.pinned(), phone]);
     if (now === this.drawn) return;

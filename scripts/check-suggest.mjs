@@ -274,15 +274,15 @@ if (does('round')) {
   const tomas = await enter('tomas', 'round');
   await tomas.go(`${c.at.tomas}|`);
   await tomas.page.locator('.bar [data-talk], .bar button[aria-label*="alk"], .bar we-button[label*="hat"]').first().click().catch(() => {});
-  const entry = tomas.page.locator('.side', { hasText: '2 suggestions wait' });
+  const entry = tomas.page.locator(':is(.west, .ask-body) > .side', { hasText: '2 suggestions wait' });
   ok('what is left stands at the entry of the call in the chat', await entry.waitFor({ timeout: 25000 }).then(() => true, () => false), await tomas.page.locator('.west').innerText().catch(() => ''));
   await tomas.shot('3-chat');
-  await tomas.page.locator('.side').getByText('2 suggestions wait').click();
+  await tomas.page.locator(':is(.west, .ask-body) > .side').getByText('2 suggestions wait').click();
   ok('anybody in the place goes through it from there', await poll(async () => /1 of 2/.test((await round(tomas)).head), 8000), await round(tomas));
   await tomas.page.waitForTimeout(1200);
   await tomas.shot('4-later');
   for (let i = 0; i < 2; i++) { const now = await round(tomas); await press(tomas, now.say, 'skip'); await poll(async () => { const r = await round(tomas); return !r.on || r.say !== now.say; }, 8000); }
-  ok('then nothing waits any more', await poll(async () => !/suggestions? waits?/.test(await tomas.page.locator('.side').innerText()), 15000), await tomas.page.locator('.side').innerText());
+  ok('then nothing waits any more', await poll(async () => !/suggestions? waits?/.test(await tomas.page.locator(':is(.west, .ask-body) > .side').innerText()), 15000), await tomas.page.locator(':is(.west, .ask-body) > .side').innerText());
   const people = [mira, yuki, tomas];
   ok('no mistakes on the pages', people.every((p) => !p.errors.length), people.map((p) => p.errors));
   await tomas.browser.close();

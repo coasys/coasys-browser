@@ -101,9 +101,25 @@ All of it is asked each time, and only the page of the browser can ask for it (`
 
 ## The agent
 
-The tab "Agent" is a window on an AI session of the node (`node/sessions.ts`, `agent/`): model, history, loop and tools are the node's, and a reply
-goes on when the page is closed. The session may read this one space and write nothing. What it wants to change stands in its answer as a
-proposal; the browser checks it, sends it back up to three times, draws it beside the level, and puts it in after a yes. The preview says
-what each button writes, also when it empties a field. The model is the one the node uses by default. Without one the tab leads to where it is set up.
+In the line at the bottom of a place one writes to the people or to the agent (`ask.ts`). What it answers is a window on an AI session of the node
+(`node/sessions.ts`, `agent/`): model, history, loop and tools are the node's, and a reply goes on when the page is closed. The session may read
+this one space and write nothing. What it wants to change stands in its answer as a proposal; the browser checks it, sends it back up to
+three times, and shows it piece by piece. The person takes all of it or leaves some out, and is then asked in the browser's own words.
+
+| One can ask for | It answers with (`agent/words.ts`) | What one sees first |
+|---|---|---|
+| what is here | words, with each thing it names as a link; one that is not here is no link | |
+| something to work with, "we want to plan the roof" | sets that are ready (`SET`) | what each set brings |
+| a kind, or a field more | `SHAPE` | the kind and its fields; "Change it first" opens it as the form |
+| how a kind moves on, or a step more | `FLOW` | the states and steps that are new |
+| how a kind is drawn | `VIEW` | the view, drawn beside the level, and what each button in it writes |
+| things out of a text, or a change | `CREATE`, `UPDATE`, `DELETE`, one a line; `BELOW` hangs one on another | each thing, below what it hangs on |
+
+With each message it is told what the person looks at, what is chosen, the kinds and their flows, the sets that are ready, the views, and up to 80 things
+of the place with their ids. The rest it finds with its tools. It can not write to others, call, invite, change rights, or take a kind, a field or a step
+away: it is told so, and what is guarded is refused when it proposes it all the same (`agent/use.ts`).
+
+The model is the one the node uses by default, or else its first for words. Without one the line says so in a sentence, with the way to set one up
+for who may. Signed in from the web it works too, see [node.md](node.md#the-node-behind-the-gear).
 
 How this is checked: [checks.md](checks.md#kinds-views-and-the-agent).

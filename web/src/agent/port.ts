@@ -16,6 +16,8 @@ export interface Talk { id: string; title: string; at: string }
 export interface Agents {
   /** Whether there can be one here, and why not. */
   ready(): Promise<{ open: true; model: string } | { open: false; why: string; /** Where on the page of the node that is set up. */ at?: string; /** It needs rights this session was not given. */ rights?: true }>;
+  /** Whether this session has the right to it at all, whatever the node has. */
+  allowed?(): boolean;
   /** The conversations about one space, the latest first. */
   list(space: string): Promise<Talk[]>;
   /** A new one. Its tools can read this space and nothing else. */

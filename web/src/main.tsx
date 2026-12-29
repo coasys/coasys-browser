@@ -45,7 +45,7 @@ import { Maybes } from './maybes';
 import { Suggest } from './suggest';
 import { allowed, arranging, el, Panel } from './panel';
 import { tintOf } from './look';
-import { hueOf, plainly } from './names';
+import { hueOf, plainly, titleOf } from './names';
 import { Inspector } from './inspector';
 import { Outline } from './outline';
 import { Look } from './theme';
@@ -55,18 +55,19 @@ import { Unread } from './unread';
 import { SinceLine } from './sinceline';
 import { Plane, type World } from './plane';
 import { coverWindow, lists, MACHINES, sheets } from './mount';
-import { AI_BY_CONNECT, NO_AI } from './node/byConnect';
+import { AI_BY_CONNECT, ASK_AI, NO_AI } from './node/byConnect';
 import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
 import { offered } from './can';
-import { bindDeed, bindTold, change, DnaPages, helper, install, sets, bringIn } from './dna-page';
-import { sketch } from './agent/sketch';
+import { bindDeed, bindTold, change, DnaPages, drafted, helper, install, sets, bringIn } from './dna-page';
+import { draftIn, sketch } from './agent/sketch';
 import { kindShapes } from './agent/use';
 import { treeOf } from './preview';
 import { factsOf, labelsOf, whoOf, questionsOf, setOf } from './dna-map';
 import { EmptyPlace } from './empty';
 import { AgentPanel, NAME, type Spot } from './agent/panel';
+import type { Known } from './agent/words';
 import { Preview } from './preview';
 import { Others } from './around';
 import { tieOfMap } from './connect';
@@ -187,7 +188,10 @@ const docked = (id: string): boolean => asked.has('about') && shown === world &&
 const west = (id: string): '' | Left => {
   if (shown !== world || id === world.node || world.modeOf(id) === 'raw') return '';
   if (dropped) return 'outline';
-  if (asked.has('talk') && pinned() && writesAt(id)) return ask.target === 'agent' ? 'agent' : 'talk';
+  if (asked.has('talk') && pinned() && writesAt(id)) {
+    if (ask.target === 'agent' && agent.offers(spotOf(id))) return 'agent';
+    if (side.offers(talksAt(id))) return 'talk';
+  }
   return asked.has('outline') ? 'outline' : '';
 };
 /** The page of the node, at the part where this is set up. */
@@ -212,7 +216,37 @@ const agent = new AgentPanel(agentsOf, world.brings, preview, {
   setup: toSetup,
   show: (source, kind) => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(kind)}`)),
   connect: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(),
+  thing: (source, address) => void lead(source, address),
+  hangs: (parent, kind) => hang.way(hang.idOf(parent), kind),
+  sees: (source) => {
+    const m = world.allOf(source);
+    const address = (id: string) => split(id).address;
+    const known = (i: number): Known => { const t = m!.things[i]!; const up = m!.by[i]!; return { id: address(t.id), name: t.name, kind: t.kind, ...(t.state ? { state: t.state } : {}), ...(up >= 0 && up !== m!.heap ? { up: address(m!.things[up]!.id) } : {}) }; };
+    const id = hands.chosen && split(hands.chosen).source === source ? hands.chosen : split(plane.current).address && split(plane.current).word === undefined ? plane.current : undefined;
+    const i = id ? m?.at.get(id) : undefined;
+    const t = id ? world.tree(id) : undefined;
+    const chosen = i !== undefined ? known(i) : t?.[0] === 'RECORD' ? { id: address(id!), name: titleOf(t), kind: textOf(t, 'OF') ?? '' } : undefined;
+    const fields = t ? t[3].filter((c) => /^[a-z]/.test(c[0]) && typeof c[1] !== 'object' && !/^data:/.test(String(c[1]))).map((c) => `${c[0]}: ${JSON.stringify(String(c[1]).slice(0, 200))}`).join(', ') : '';
+    // The newest first is what one asks about most; what hangs on them says so.
+    const all = m ? m.things.map((_, k) => k).filter((k) => k !== m.heap) : [];
+    return {
+      as: split(plane.current).word !== undefined ? 'the page that says what the place is' : world.modeOf(plane.current) === 'list' ? 'a list' : 'a map',
+      ...(chosen ? { chosen: { ...chosen, fields } } : {}), ...(m ? { things: all.slice(0, 200).map(known), many: all.length } : {}),
+    };
+  },
+  form: (source, shape) => { const d = draftIn(shape); if (d) drafted(source, d); },
 });
+/** To a thing that was named: it is chosen where it stands. On a phone the sheet gives way. */
+const lead = async (source: string, address: string): Promise<void> => {
+  const level = `${source}|`;
+  const id = `${source}|${coded(address)}`;
+  if (phone()) shut('talk');
+  if (split(plane.current).source !== source || split(plane.current).word !== undefined) await plane.go(world.wayTo(level)), await rest();
+  if (plane.where(id) || !ONE) return void showThing(id);
+  if (await choose(id, 4000, () => split(plane.current).source === source)) return;
+  await plane.go(world.wayTo(level)), await rest();
+  if (!(await choose(id, 6000, () => plane.current === level))) say('It is not among those that have room here.');
+};
 const spotOf = (id: string): Spot | undefined => {
   if (shown !== world || id === world.root || id === world.node || !world.has(id)) return undefined;
   const { source } = split(id);
@@ -224,10 +258,10 @@ const ask: Ask = new Ask({
   place: () => writesAt(plane.current),
   chat: () => side.line && { ...side.line, news: unread.is(split(plane.current).source, split(talksAt(plane.current)).address) },
   agent: () => {
-    const hint = phone() ? 'Ask the agent' : 'Ask the agent: what can be done here, a new kind, a view …';
-    if (agent.offers(spotOf(plane.current))) return { ...agent.state, hint };
+    const [hint, brief] = ['Ask the agent: what is here, a new kind, a view …', 'Ask the agent'];
+    if (agent.offers(spotOf(plane.current))) return { ...agent.state, hint, brief };
     // In a place of the page itself there is nobody who could answer. Where one can talk there, nothing more is said about it.
-    return side.line?.may ? undefined : { ready: false, busy: false, hint, why: 'The agent works in the places of a node, and this one is an example.', way: carrier ? undefined : { text: 'Connect', go: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click() } };
+    return side.line?.may ? undefined : { ready: false, busy: false, hint, brief, why: 'The agent works in the places of a node, and this one is an example.', way: carrier ? undefined : { text: 'Connect', go: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click() } };
   },
   type: (text) => side.type(text),
   send: (to, text) => (to === 'chat' ? (side.turn('chat'), side.send()) : void agent.say(text)),
@@ -617,7 +651,11 @@ const wrong = el('div', 'wrong');
 wrong.setAttribute('role', 'status');
 document.body.append(preview.el, wrong);
 sheets.ask = (ask, box, over) => hands.askIn(ask, box, over);
-sheets.noAi = AI_BY_CONNECT ? 'When you connected, this page was not allowed to use the AI of your node: connect again and allow it.' : NO_AI;
+sheets.noAi = () => {
+  if (!AI_BY_CONNECT) return NO_AI;
+  if (!carrier?.agents?.allowed?.()) return ASK_AI;
+  return 'You are a guest on this node: its models are set up by whoever runs it. What it has you can use, for the agent and to have a call written down.';
+};
 // The boxes it draws are the browser's own questions: they keep the person's theme also when a space themes the window.
 hands.chrome = (box) => look.scope(box);
 // Chosen elsewhere, under the round sign or in another window: an open Appearance says so too.
@@ -678,6 +716,8 @@ const begins = new EmptyPlace({
   talk: (level) => (level !== world.root && side.offers(level) ? () => (open('talk'), ask.focus('chat')) : undefined),
   ask: (ask, box, over) => hands.askIn(ask, box, over),
   made: (address) => tools?.goOn(hang.idOf(address)),
+  // What one can begin with stands where the sheet with the talk is.
+  asks: () => { if (!pinned()) shut('talk'); },
 });
 document.body.append(begins.el);
 const canvas = (): void => {

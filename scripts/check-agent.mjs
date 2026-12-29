@@ -51,8 +51,8 @@ const count = (what) => page.evaluate(([x, k]) => window.browser.engine.open(x, 
 
 await w.go(`${s}|`);
 await page.evaluate(() => window.browser.open('agent'));
-ok('without a model on the node it is said in one sentence', await poll(async () => /needs a language model, and your node has none yet/.test(await text('.agent')), 6000), await text('.agent'));
-await page.locator('.agent button', { hasText: 'Set up the AI' }).click();
+ok('without a model on the node it is said in one sentence', await poll(async () => /needs a language model, and your node has none yet/.test(await text('.ask-why')), 6000), await text('.askline'));
+await page.locator('.ask-why button', { hasText: 'Set up the AI' }).click();
 ok('and a press leads to where one is set up', await poll(async () => /Where models run/.test(await text('.frame.current .sheet main')) && (await text('.frame.current .sheet nav [aria-current=true] .blabel')) === 'AI & connections', 8000), await text('.frame.current .sheet main'));
 await w.settle();
 const at = await rpc('ai.addEndpoint', { name: 'scripted', kind: 'OPEN_AI_COMPATIBLE', baseUrl: `http://127.0.0.1:${PORT}`, capabilities: ['chat'] });
@@ -76,7 +76,7 @@ await page.locator('.preview we-button', { hasText: 'Watered' }).first().click()
 await page.waitForTimeout(300);
 ok('it says what its button writes', /“Watered” sets water next to \d{4}-\d\d-\d\d/.test(await text('.preview .writes')), await text('.preview .writes'));
 ok('nothing in it asks or sends', !(await page.locator('dialog.trust').count()));
-await press('Put it in');
+await press(/Put (it|all of it) in/);
 const first = await yes();
 ok('one question says the kind and the view, and whose wish it is', /adds a new kind of thing/.test(first) && /puts the view/.test(first) && /agent of your node proposes this/.test(first), first);
 await poll(async () => (await page.locator('dialog.trust').count()) || !/Working on it/.test(await text('.agent .proposal')), 12000);
@@ -96,8 +96,8 @@ ok('what it made is by the person, and says that a model made it', herb.includes
 await write('Smaller');
 await answered();
 await w.settle(500);
-ok('a kind that it says again, as it is, is no proposal', !/look for|kind/.test(await text('.agent .proposal ul')), await text('.agent .proposal ul'));
-await press('Put it in');
+ok('a kind that it says again, as it is, is no proposal', !/look for|kind/.test(await text('.agent .proposal .pieces')), await text('.agent .proposal .pieces'));
+await press(/Put (it|all of it) in/);
 ok('a change is asked as a change', /in place of the one that is there/.test(await yes()));
 const version = () => page.evaluate((x) => window.browser.world.brings.kept(x).find((k) => /Herbs/.test(k.now.name))?.now.version, s);
 ok('and is the next version of the same view', await poll(async () => (await version()) === 2, 8000), await version());
@@ -113,7 +113,7 @@ ok('it is sent back three times and no more', await poll(async () => { const x =
 await page.waitForTimeout(1500);
 const asked = (await (await fetch(`http://127.0.0.1:${PORT}/seen`)).json()).length - before;
 ok('four calls of the model in all', asked === 4, asked);
-ok('and nothing of it can be put in', !(await page.locator('.agent .proposal button', { hasText: 'Put it in' }).count()));
+ok('and nothing of it can be put in', !(await page.locator('.agent .proposal button', { hasText: /^Put / }).count()));
 await w.shot('3-not-right');
 answers(world.spaces.empty.uuid);
 
@@ -134,7 +134,7 @@ ok('what is for the person alone it can not even propose', /for the person alone
 await page.evaluate(() => window.browser.agent.stop());
 await write('Take long');
 await page.waitForTimeout(1200);
-await page.locator('.agent button', { hasText: 'Stop' }).click();
+await page.locator('.askline [data-do=stop]').click();
 ok('it can be stopped', await poll(async () => /Stopped/.test(await text('.agent')) && !(await says()).busy, 5000), await says());
 
 // The page closes in the middle: the node goes on.
@@ -151,7 +151,7 @@ await again.go(`${sourceOf(world, world.spaces.circle.uuid)}|`);
 await page.waitForTimeout(800);
 ok('another space has a conversation of its own', !/That took a while/.test(await text('.agent')) && /scripted/.test(await text('.agent')), await text('.agent'));
 await again.go('notes|');
-ok('a place that is not on the node has no agent', !(await page.locator('.dock [data-tab=agent]').count()));
+ok('a place that is not on the node has no agent, and says so', await poll(async () => /works in the places of a node/.test(await page.locator('.ask-why').innerText()) && !(await page.locator('.askline textarea').isVisible()), 4000), await page.locator('.askline').innerText());
 
 // What the node itself lets it do.
 const session = (await rpc('ai.sessionList')).find((x) => x.defaultPerspective === world.spaces.empty.uuid);

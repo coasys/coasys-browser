@@ -73,9 +73,14 @@ of, as they were signed, and what somebody else changed since stays.
 
 ## What stands around the map
 
+- **At the lower edge, the line** (`ask.ts`, `ask.css`): in every place, on the map, in the list and on the page that says what the place is. A switch at its left
+  says to whom one writes, the people here or the agent of the node; Tab turns it, and what was chosen is kept for each place on this device. "/" brings the
+  cursor there, Enter sends, Shift+Enter begins a new line, Esc gives the keys back to the map. What was said opens over it as a sheet: closed, the last
+  lines, or large, with the transcript of a call as a third tab. A pin puts it into the column at the left instead. Where a thing has no chat of its own
+  one writes to the place it is in, and the line says which. What else stands at the lower edge of the map stands above it.
 - **Left, the outline** (`outline.ts`): press the last name in the bar, or O. The things of the space as a tree, on the rows of the list
   (`things.ts`) with folds and a filter of its own: nothing opens or hides on the canvas. A press shows the thing where it stands, two go in. A
-  pin makes it a column. The talk is the other tab of that column.
+  pin makes it a column.
 - **Right, what is chosen** (`inspector.ts`): made from the description of its kind, always in the same order. What the browser can do with it
   on the canvas (open it there, connect it) is there too. About the place itself opens at the same side.
 - **Under the bar, the call** ([calls.md](calls.md)), as one row: faces, what one sends, the transcript, “more”, the window, leave. The row, the menu behind “more”
@@ -90,7 +95,7 @@ of, as they were signed, and what somebody else changed since stays.
 Whatever opens takes room from the stage, and moves nothing on it: a level is worked out for the window, and `Plane.stage` puts all of it into the
 part that is free, smaller when it has to be. No card is under a panel at rest.
 
-Esc puts these away one after the other, and then leaves the level.
+Esc puts these away one after the other, and then leaves the level. What was said over the line comes last before that.
 
 A page that fills a level, like the list, a view or the page that says what a place is, goes up and down with the wheel, a finger and the keys. The wheel
 never leaves it, also not at its end: out is Esc, back, and the way at the top. On the map the wheel goes nearer and further, as before.
@@ -101,7 +106,7 @@ What can be done comes from the `CAN` of the node, made from the space's shapes 
 `can.ts` reads it. Nothing counts as done before the executor has answered: also a call takes no sound before it. How that goes, with the ticket and `UNKNOWN`:
 [bridge.md](bridge.md#one-write-tickets-and-last).
 
-- What makes something new stands in the tool bar at the left, on a phone in a row at the bottom (`tools.ts`): choose a kind, then press the ground or a thing. What
+- What makes something new stands in the tool bar at the left, on a phone behind the plus in the row at the bottom (`tools.ts`): choose a kind, then press the ground or a thing. What
   can take it lights up. With the keys it is written at once, under what is chosen (`write.ts`). It asks for what is
   needed, one after the other. What goes wrong later is said there too, and what was typed is kept.
 - A field is written where it stands on the sheet of its record: press it. Enter keeps it, Esc leaves it. An empty one has a plus.
@@ -126,7 +131,7 @@ Every level with things in it can be a list too (`things.ts` for what is in it, 
 and when. What hangs on a thing (`FOLLOW`, or a field that names one of the same kind) opens under it. Only rows that can be seen are drawn, and 60 at
 a time are asked for.
 
-The filter (`sift.ts`, or `/`) is one for both. On the canvas what does not fit fades and nothing moves, in the list it is left out; "12 of 340" is
+The filter (`sift.ts`, or F; in a list any letter) is one for both. On the canvas what does not fit fades and nothing moves, in the list it is left out; "12 of 340" is
 always said, and nobody finds it still on when they come back. It goes to the source as a question. What a source does not answer (`LEFT`), and the state of a flow,
 is worked out here over 1,000 records at most, and then it says "in the 1,000 newest".
 

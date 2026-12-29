@@ -54,7 +54,7 @@ for (let run = 1; run <= runs; run++) {
     it.errors = turns.filter((t) => t.who === 'person' && t.text.startsWith('--- from the browser')).map((t) => t.text.split('\n').filter((l) => l.startsWith('- ')).join(' | ')).concat(turns.filter((t) => t.state === 'failed').map((t) => `failed: ${t.why}`));
     writeFileSync(`${out}/run${run}-${i + 1}.txt`, turns.map((t) => `## ${t.who} ${t.state}\n${t.text}`).join('\n\n'));
     await w.shot(`${i + 1}a-proposal`);
-    const put = page.locator('.agent .proposal button', { hasText: 'Put it in' });
+    const put = page.locator('.agent .proposal button', { hasText: /^Put / });
     it.valid = (await put.count()) > 0 && turns.some((t) => t.who === 'agent' && /^\s*VIEW/m.test(t.text));
     if (!(await put.count())) { console.log(JSON.stringify(it)); continue; }
     await page.waitForTimeout(film ? 2500 : 0);

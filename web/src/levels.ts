@@ -1148,7 +1148,7 @@ export class Levels {
         else if (f[2] && !['CAN', 'HERE'].includes(f[0])) ids.push(to(String(f[1])));
         // Who wrote it is a circle one can go into, where the source knows people.
         else if (f[0] === 'BY' && this.port.open(source, String(f[1]))?.[0] === 'RECORD') ids.push(to(String(f[1])));
-        else if (shown(f) && !['OF', 'NAME', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'RUN', 'PLACES', 'PROOF', 'PICTURE', 'ALIKE', 'MADE_WITH', 'SUGGESTED', 'SAID', 'FOUND'].includes(f[0])) ids.push(`${to(address)}/.${coded(f[0])}`);
+        else if (shown(f) && !['OF', 'NAME', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'RUN', 'SENDING', 'PLACES', 'PROOF', 'PICTURE', 'ALIKE', 'MADE_WITH', 'SUGGESTED', 'SAID', 'FOUND'].includes(f[0])) ids.push(`${to(address)}/.${coded(f[0])}`);
       }
       const acts = this.actionsOf(id);
       const params = acts.filter((a) => a.kind === 'edit').flatMap((a) => a.params);
@@ -1423,6 +1423,9 @@ export class Levels {
     const missing: string[] = [];
     const n = (x: number) => x.toLocaleString('en-GB');
     const each = (k: string) => { const d = this.about(source, k); return d?.each ?? d; };
+    // How many there are is mostly known before one of them is here: then all pages of all kinds are asked for at once.
+    const many = (k: string): number => Math.min(READ.most, Number(part(this.port.open(source, k, HEAD) ?? HEAD, 'COUNT')?.[1] ?? 0));
+    for (const k of new Set(all_)) for (let from = 0; from === 0 || from < many(k); from += READ.page) this.port.open(source, k, page(from, READ.page));
     for (const k of new Set(all_)) {
       for (let from = 0; from < READ.most; from += READ.page) {
         const g = this.port.open(source, k, page(from, READ.page));

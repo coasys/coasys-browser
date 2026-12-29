@@ -541,7 +541,9 @@ html:not([data-home]) .ad4m > .open { display: none; }
 .ad4m p, .ad4m output { color: var(--dim); line-height: 1.45; overflow-wrap: anywhere; }
 .ad4m .ways { display: grid; gap: 10px; }
 .ad4m .ways button { display: grid; gap: 3px; text-align: left; padding: 12px 18px; border-radius: 18px; }
-.ad4m .ways button[name='write'] { background: var(--we-role-accent); color: var(--we-role-on-accent); border-color: transparent; }
+.ad4m .ways[hidden] { display: none; }
+.ad4m .ways button[name='other'] { background: none; border-color: transparent; color: var(--dim); text-align: center; padding: 8px 18px; }
+.ad4m .ways button:is([name='write'], [name='again']) { background: var(--we-role-accent); color: var(--we-role-on-accent); border-color: transparent; }
 .ad4m .ways span { font-size: 13px; font-weight: 500; }
 .ad4m .end { display: flex; justify-content: flex-end; gap: 8px; }
 .ad4m[data-busy] form button:not([name='stop'], [name='shut'], [name='leave']) { pointer-events: none; opacity: 0.6; }

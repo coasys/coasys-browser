@@ -30,8 +30,10 @@ export interface SheetHost {
   themes?: { list: { id: string; label: string }[]; chosen(): string; choose(id: string): void };
   /** Sign out of the session this page is on: set only where there is one to leave. */
   leave?(): void;
-  /** The door: where one signs in again, or at another node. */
+  /** The door: where one signs in again. */
   door?(): void;
+  /** Sign out, forget which node it was, and ask for another one. */
+  change?(): void;
   /** Why the AI of the node can not be used with this connection. */
   noAi?: string;
 }
@@ -784,13 +786,13 @@ export class Sheet {
     // stand only where there is one. On the machine there is none to leave: the app opens its own node by itself. To take
     // this computer out of the identity is a different thing, and stands under that name in Devices.
     const foot: Node[] = [];
-    if (this.host.leave && this.host.door)
+    if (this.host.leave && this.host.change)
       foot.push(
         this.srow('Change host', {
           icon: 'arrows-left-right',
           divided: false,
           sub: 'Signs you out of this host. Then pick another, or add one by its address. Your spaces stay on this host.',
-          end: [this.sureBtn('Change host', () => (this.host.leave!(), this.host.door!()), { confirm: 'Change host? You are signed out of this host — your spaces stay on it.' })],
+          end: [this.sureBtn('Change host', () => this.host.change!(), { confirm: 'Change host? You are signed out of this host — your spaces stay on it.' })],
         }),
       );
     if (this.host.leave)

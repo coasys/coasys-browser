@@ -1,6 +1,6 @@
 /**
  * Connect, with a session that can be put down and taken up again. The library holds it in memory only and has no way in for
- * one that is there already, so this reaches for four of its parts by name. They are those of the commit `scripts/setup.sh`
+ * one that is there already, so this reaches for five of its parts by name. They are those of the commit `scripts/setup.sh`
  * pins; `scripts/check-stay.mjs` says when they are others. When the library can do it itself, this file goes.
  */
 import { Ad4mConnect } from '@coasys/connect';
@@ -13,6 +13,7 @@ interface Parts {
   adopt(client: Ad4mClient): void;
   scheduleRenewal(): void;
   setAuth(state: 'authenticated'): void;
+  endSession(announce: boolean): void;
 }
 
 export class Staying extends Ad4mConnect {
@@ -30,6 +31,10 @@ export class Staying extends Ad4mConnect {
     this.parts.adopt(new Ad4mClient(url, token));
     this.parts.scheduleRenewal();
     this.parts.setAuth('authenticated');
+  }
+  /** Another one takes its place in this tab. It is not ended at the node: another tab may be in it. */
+  let(): void {
+    this.parts.endSession(false);
   }
   /** Another tab renewed it. */
   renewedElsewhere({ token, expiresAt }: Session): void {

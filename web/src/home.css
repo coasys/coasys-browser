@@ -42,6 +42,8 @@
 .land-words .none { position: absolute; left: 50%; translate: -50% 0; width: min(560px, calc(100% - 40px)); display: grid; justify-items: center; gap: 8px; text-align: center; }
 .land-words .none h2 { margin: 0; font-weight: 400; font-size: calc(28px * var(--land)); line-height: 1.15; letter-spacing: -0.01em; }
 .land-words .none p { margin: 0; max-width: 46ch; color: var(--dim); font-size: calc(14px * var(--land)); }
+.land-words .none .pill { max-width: 100%; }
+.land-words .none .pill span { overflow: hidden; text-overflow: ellipsis; }
 .land-words .none .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
 
 /* That something is on its way stands on its own side of the line, where no button is: under the bar, or at the lower edge. */

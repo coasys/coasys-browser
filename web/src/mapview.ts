@@ -145,7 +145,7 @@ export class MapView {
     host.addEventListener('pointermove', this.move);
     host.addEventListener('pointerleave', () => { this.hover = -1; this.tip.hidden = true; });
     addEventListener('keydown', this.key);
-    const fresh = () => { this.blocks.clear(); this.colours = undefined; this.places.recolour(); this.soon(); };
+    const fresh = () => { this.blocks.clear(); this.wides.clear(); this.colours = undefined; this.places.recolour(); this.soon(); };
     new MutationObserver(fresh).observe(document.documentElement, { attributes: true });
     // A space may theme the window: that stands on the page and not on the document.
     new MutationObserver(fresh).observe(document.getElementById('app')!, { attributes: true, attributeFilter: ['style', 'data-themed'] });
@@ -1418,6 +1418,16 @@ export class MapView {
     }
     for (const [i, e] of this.cards) if (!keep.has(i)) e.remove(), this.cards.delete(i);
   }
+  /** How wide the longest word of a name is, for each pixel of its letters. Measured once: a card is made to fit again with every picture while one goes nearer. */
+  private wides = new Map<string, number>();
+  private widest(name: string): number {
+    let w = this.wides.get(name);
+    if (w !== undefined) return w;
+    if (this.wides.size > 4000) this.wides.clear();
+    this.ctx.font = `700 100px ${this.colours?.font ?? 'sans-serif'}`;
+    this.wides.set(name, (w = (Math.max(0, ...name.split(/[\s-]+/).map((x) => this.ctx.measureText(x).width)) * 1.04) / 100));
+    return w;
+  }
   /**
    * The name on a card or in a circle: where its longest word is wider than there is room, its letters are smaller. A circle has no
    * edge that cuts: there the name is wider than the circle before its letters are too small to read.
@@ -1425,8 +1435,7 @@ export class MapView {
   private fit(e: HTMLElement, name: string, base: number, room: number, orb: boolean): void {
     const b = e.querySelector('b');
     if (!b) return;
-    this.ctx.font = `700 ${base}px ${this.colours?.font ?? 'sans-serif'}`;
-    const widest = Math.max(0, ...name.split(/[\s-]+/).map((x) => this.ctx.measureText(x).width)) * 1.04;
+    const widest = this.widest(name) * base;
     const size = Math.max(orb ? Math.min(base, SMALL) : SMALLEST, Math.min(base, (base * room) / (widest || 1)));
     const needs = (widest * size) / base;
     // What is wider still is no word to read: an address is one, and it is cut.

@@ -1328,20 +1328,23 @@ export class Levels {
   }
 
   /** From where to where: when a map is another than the one that was drawn last, those that stand elsewhere go there in one movement. */
-  private last?: { level: string; field: Field; tree: boolean; map: Drawing; x: Map<string, [number, number, number, number, number, number]> };
+  private last?: { level: string; field: Field; tree: boolean; map: Drawing };
   private glides(level: string, map: Drawing | undefined): void {
     if (!map || !this.setting.one || level !== this.path[this.path.length - 1]) return;
     const { last } = this;
     if (last?.map === map) return;
     const tree = this.asTree(level);
-    const seen = (m: Drawing): NonNullable<typeof last>['x'] => new Map(m.things.map((t, i) => [t.id, [m.x[i]!, m.y[i]!, m.r[i]!, m.cx[i]!, m.cy[i]!, m.reach[i]!]]));
-    const to = seen(map);
-    this.last = { level, field: this.field, tree, map, x: to };
+    this.last = { level, field: this.field, tree, map };
     if (!last || last.level !== level || last.field !== this.field || last.tree !== tree) return;
-    if (last.map.things.length === map.things.length && last.map.things.every((t, i) => t.id === map.things[i]!.id) && carryPlace(last.map, map, 0.5 / this.field.px)) return;
-    // Something was still on its way: it goes on from where it is.
-    const at = gliding(last.map) ? seen(last.map) : last.x;
-    if (![...to].some(([id, p]) => { const q = at.get(id); return q && Math.hypot(p[0] - q[0], p[1] - q[1]) > 1.5 / this.field.px; })) return;
+    const far = 1.5 / this.field.px;
+    // Most often the same things stand where they stood: then nothing is made for it.
+    const same = last.map.things.length === map.things.length && last.map.things.every((t, i) => t.id === map.things[i]!.id);
+    if (same && carryPlace(last.map, map, 0.5 / this.field.px)) return;
+    if (same && !map.x.some((v, i) => Math.abs(v - last.map.x[i]!) + Math.abs(map.y[i]! - last.map.y[i]!) > far)) return;
+    // What was still on its way goes on from where it is.
+    const m = last.map;
+    const at = new Map(m.things.map((t, i) => [t.id, [m.x[i]!, m.y[i]!, m.r[i]!, m.cx[i]!, m.cy[i]!, m.reach[i]!] as const]));
+    if (!map.things.some((t, i) => { const q = at.get(t.id); return q && Math.hypot(map.x[i]! - q[0], map.y[i]! - q[1]) > far; })) return;
     const from: Chart = { ...map, x: map.x.slice(), y: map.y.slice(), r: map.r.slice(), cx: map.cx.slice(), cy: map.cy.slice(), reach: map.reach.slice() };
     map.things.forEach((t, i) => { const q = at.get(t.id); if (q) [from.x[i], from.y[i], from.r[i], from.cx[i], from.cy[i], from.reach[i]] = q; });
     movePlace(from, map, -1, tree, undefined, GLIDE);

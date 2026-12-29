@@ -33,6 +33,7 @@ export class Joins {
   private lit = el('div', 'join-lit');
   /** The first of two, or that the first is still to be pressed. */
   private from?: { id?: string; onto?: string };
+  private asked?: { m: object; can: boolean };
   /** The line that is open. */
   private open_?: { key: string; at: [number, number] };
 
@@ -61,8 +62,12 @@ export class Joins {
   private name = (id: string): string => this.host.world.label(id).name;
   /** Whether anything can be connected here. */
   get can(): boolean {
-    const m = this.host.map.on ? this.host.world.map(this.level) : undefined;
-    return Boolean(m && m.things.length - Number(m.heap !== undefined) > 1 && this.host.world.canJoin(this.level, Boolean(this.host.bring())));
+    const m = this.host.world.map(this.level);
+    // The same map: nothing is another since it was asked.
+    if (m && this.asked?.m === m) return this.asked.can;
+    const can = Boolean(m && m.things.length - Number(m.heap !== undefined) > 1 && this.host.world.canJoin(this.level, Boolean(this.host.bring())));
+    this.asked = m && { m, can };
+    return can;
   }
 
   /** After each picture: the dot stands at the edge of the chosen one. */

@@ -5,3 +5,8 @@ export const WE_WORDS: [string, Record<string, string>][] = [
   ['we://LinkBlock', { url: 'Address', thumbnail: 'Picture', description: 'More about it' }],
   ['we://Topic', { description: 'More about it' }],
 ];
+
+/** The field of We's own kinds that says who takes a thing. A set says it of its kinds in its tree, with `WHO`. */
+export const WE_WHO: [string, string][] = [['we://TaskBlock', 'assignee']];
+/** Whether a reference to a kind of this name is one to a person. */
+export const leadsToPerson = (of: string): boolean => /^(person|agent|member)$/i.test(of);

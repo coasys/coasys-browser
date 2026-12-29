@@ -35,6 +35,7 @@ import './map.css';
 import './dna.css';
 import { MapCall } from './mapcall';
 import { MapView } from './mapview';
+import { takesPart } from './takes';
 import { Maybes } from './maybes';
 import { Suggest } from './suggest';
 import { allowed, arranging, el, Panel } from './panel';
@@ -56,7 +57,7 @@ import { bindDeed, bindTold, change, DnaPages, helper, install, sets, bringIn } 
 import { sketch } from './agent/sketch';
 import { kindShapes } from './agent/use';
 import { treeOf } from './preview';
-import { factsOf, labelsOf, questionsOf, setOf } from './dna-map';
+import { factsOf, labelsOf, whoOf, questionsOf, setOf } from './dna-map';
 import { EmptyPlace } from './empty';
 import { AgentPanel, NAME, type Spot } from './agent/panel';
 import { Preview } from './preview';
@@ -73,7 +74,7 @@ import { file, names } from './trees';
 import { Sheet } from './sheet';
 import { Side } from './side';
 import { atOnce, Hang } from './hang';
-import { WE_WORDS } from './ad4m/words';
+import { leadsToPerson, WE_WHO, WE_WORDS } from './ad4m/words';
 import { Tools } from './tools';
 import './tools.css';
 import { type Mode, ONE, Shown } from './world';
@@ -497,6 +498,7 @@ for (const { from, label, icon, kinds } of BEGINNINGS) {
   sets.push({ key: `from-${from}`, name: label, icon, hue: Number(part(t, 'COLOUR')?.[1] ?? 90), kinds: kinds ? READY[from].shapes.map((s) => (s as { target_class: string }).target_class) : (part(t, 'DNA')?.[3] ?? []).filter((s) => s[0] === 'SHAPE').map((s) => `${from}://${textOf(s, 'NAME')}`) });
 }
 world.questions = questionsOf(sets);
+world.takers = { said: new Map([...WE_WHO, ...whoOf(sets)]), person: leadsToPerson };
 const fieldWords = new Map([...WE_WORDS, ...labelsOf(sets)]);
 hang.coming = { kinds: (source) => atOnce(sets, world.about(source, '')?.inside ?? []), take: (source, set) => bringIn(source, set, true) };
 /** Where one brings in more: the page that says what the place is. For the place itself, and for who may. */
@@ -754,6 +756,8 @@ maybes = new Maybes({
   stood: () => callers!.look(),
 });
 map.drawn = () => (maybes!.drawn(), callers!.drawn());
+// Who takes a thing: the faces of the people of the place, beside the chosen one.
+map.strip.add(takesPart((id) => world.takes(id), (refused) => { if (refused) say(refused); map.soon(); }));
 map.skips(callers.has);
 others.skips = callers.has;
 others.looks = () => (split(plane.current).source && map.on ? map.looked() : undefined);

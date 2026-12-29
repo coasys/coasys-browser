@@ -12,6 +12,7 @@ BUNDLE tasks
     WHAT_FOR "A piece of work somebody says needs doing and that is not done yet"
     ICON check-square
     COLOUR 160
+    WHO who
     PROPERTY ( NAME title, TYPE string, REQUIRED, WHAT_FOR "what has to be done, in a few words", ASKS "What has to be done?" )
     PROPERTY ( NAME notes, TYPE string, WHAT_FOR "what one has to know to do it" )
     PROPERTY ( NAME who, LABEL "Who does it", TYPE string, WHAT_FOR "who does it, by name" )

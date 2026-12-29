@@ -143,3 +143,4 @@
   [data-list] :is(.hello, .saybar) { left: 50%; translate: -50% 0; max-width: calc(100vw - 24px); }
   .list-acts { bottom: 74px; overflow-x: auto; }
 }
+.list-row .w .taker { width: 18px; height: 18px; margin-left: 8px; font-size: 10px; vertical-align: middle; }

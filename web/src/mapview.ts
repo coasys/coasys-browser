@@ -16,6 +16,7 @@ import type { Ground } from './mapcall';
 import { agreed, cssOf, ringOf, sumUp } from './stand';
 import { lamp } from './lamp';
 import { Strip } from './strip';
+import { faceOf } from './takes';
 import { MapWho, thingId } from './mapwho';
 import type { Solid } from './seats';
 import { offerAt, PlaceViews, type Asks, type Mounted, type Offer } from './mapviews';
@@ -59,6 +60,11 @@ export class MapView {
   private canvas = document.createElement('canvas');
   private ctx = this.canvas.getContext('2d')!;
   private near = el('div', 'map-near');
+  /** The faces of those who take things, each at its thing. */
+  private faces = el('div', 'map-takes');
+  private taken = new Map<string, HTMLElement>();
+  /** Where the card of a thing was put last, by its number. */
+  private cardAt = new Map<number, [x: number, y: number, w: number, h: number]>();
   private tip = el('div', 'map-tip');
   /** What moves by the keys is said here. */
   private told = el('div', 'map-told');
@@ -105,7 +111,7 @@ export class MapView {
     this.canvas.className = 'map';
     this.canvas.setAttribute('aria-hidden', 'true');
     host.prepend(this.canvas);
-    host.append(this.near, this.doors, this.key_, this.strip.el, this.tip, this.told);
+    host.append(this.near, this.faces, this.doors, this.key_, this.strip.el, this.tip, this.told);
     // SEAM(map-m1): the tilt of the ground, kept while the map is open.
     this.tilt = new Tilt(host, plane, world, () => this.soon());
     plane.tipped = this.tilt;
@@ -263,7 +269,7 @@ export class MapView {
         const m = self.level?.map;
         const box = (q: DOMRect, heavy: number): Solid => ({ box: [q.x, q.y, q.right, q.bottom], heavy });
         const host = self.host.getBoundingClientRect();
-        const over = [...self.covers, ...[...document.querySelectorAll('.map-strip, .call[data-size=small], .whohere, .map-steps button, .rim, .horizon b, .hints, .saying, .zoomer, .maybe-ghost, .maybe-card, .maybe-round, .maybe-more:not([hidden])')].filter((e) => !but || !e.matches(but)).map((e) => e.getBoundingClientRect()).filter((q) => q.width)];
+        const over = [...self.covers, ...[...document.querySelectorAll('.map-strip, .call[data-size=small], .whohere, .map-steps button, .rim, .horizon b, .hints, .saying, .zoomer, .maybe-ghost, .maybe-card, .maybe-round, .maybe-more:not([hidden]), .map-takes > .taker')].filter((e) => !but || !e.matches(but)).map((e) => e.getBoundingClientRect()).filter((q) => q.width)];
         return [
           ...over.map((q) => box(q, 8)),
           ...(self.doors.hidden ? [] : self.boxes).map((q) => box(q, 4)),
@@ -471,6 +477,7 @@ export class MapView {
     this.legend(m, here && !this.plane.moving);
     this.ways(m, title, here && !this.plane.moving && ke === 0, c);
     this.pieces(m, title, rest ? chosen : undefined, rest && whole === 1);
+    this.whoTakes(m, title);
     this.names(m, middle, c, into, ke);
     this.beside_(m, rest && !this.plane.moving && !this.places.whole(this.plane.current) ? chosen : undefined);
     ctx.globalAlpha = 1;
@@ -863,6 +870,7 @@ export class MapView {
     this.said.clear();
     // Not under what lies over the canvas, nor under a way out.
     const taken = [...this.covers, ...(this.doors.hidden || this.plane.moving ? [] : this.boxes)].map((q): [number, number, number, number] => [q.x, q.y, q.right, q.bottom]).concat(this.lies);
+    for (let i = 0; i < m.things.length; i++) { const f = this.faceAt(m, i); if (f) taken.push([f[0] - f[2] / 2, f[1] - f[2] / 2, f[0] + f[2] / 2, f[1] + f[2] / 2]); }
     const [size, line] = [12, 14.5];
     const one = m.middle ? -1 : m.tops[0]!;
     const ring = m.middle ? m.tops : m.kids[one]!;
@@ -1128,7 +1136,7 @@ export class MapView {
   private clear(): void {
     for (const e of this.cards.values()) e.remove();
     this.cards.clear();
-    this.near.hidden = this.tip.hidden = this.key_.hidden = this.doors.hidden = this.strip.el.hidden = true;
+    this.near.hidden = this.tip.hidden = this.key_.hidden = this.doors.hidden = this.strip.el.hidden = this.faces.hidden = true;
     this.tilt.hide(); // SEAM(map-m1)
   }
   /** Where a card can stand so that nothing lies over it: beside what does, when that is near. */
@@ -1155,7 +1163,7 @@ export class MapView {
   }
   private pieces(m: Drawing, title: number, chosen: number | undefined, on: boolean): void {
     this.near.hidden = !on;
-    if (!on) this.lies = [];
+    if (!on) this.lies = [], this.cardAt.clear();
     if (!on) { for (const e of this.cards.values()) e.remove(); return this.cards.clear(); }
     this.near.setAttribute('aria-label', `A map of ${m.things.length} thing${m.things.length === 1 ? '' : 's'}${m.inside ? ` in ${m.name}` : ''}. The arrow keys go from one to the next, Enter goes in, Escape goes out. The outline (O) has all of them as a tree.`);
     const { sx, sy, sr } = this;
@@ -1186,8 +1194,10 @@ export class MapView {
     list.sort((p, q) => p.far - q.far || p.i - q.i);
     const keep = new Set<number>();
     this.lies = [];
+    this.cardAt.clear();
     for (const { i, x, y, w, h } of list.slice(0, this.boxed ? NEAR * 2 : NEAR)) {
       this.lies.push([x - w / 2, y - h / 2, x + w / 2, y + h / 2]);
+      this.cardAt.set(i, [x, y, w, h]);
       keep.add(i);
       if (m.below[i]) this.corners.delete(i);
       else this.corners.set(i, { x: x + w / 2 - 8, y: y - h / 2 + 2 });
@@ -1287,6 +1297,53 @@ export class MapView {
     const out: [number, number, number, number][] = [];
     for (let i = 0; i < m.things.length && out.length < 300; i++) { const r = this.sr[i]!; if (i !== but && this.al[i]! > 0.3 && r > 3.5 && r < 90 && this.sx[i]! + r > 0 && this.sx[i]! - r < this.w) out.push([this.sx[i]! - r, this.sy[i]! - r, this.sx[i]! + r, this.sy[i]! + r]); }
     return out;
+  }
+
+  /** Where the face stands of one that somebody takes: at the lower right of its circle or box, and how big. */
+  private faceAt(m: Drawing, i: number): [x: number, y: number, size: number] | undefined {
+    if (!m.things[i]!.who || this.al[i]! < 0.3) return undefined;
+    const [x, y, r] = [this.sx[i]!, this.sy[i]!, this.sr[i]!];
+    if (this.isBox(m, i)) {
+      const [w, h] = this.boxOf(m, i);
+      return w < 24 ? undefined : [x + w / 2 - 3, y + h / 2 - 3, clamp(w * 0.11, 12, 24)];
+    }
+    // Near by it is a card, and no circle: in its corner, where no word stands. A small card keeps them outside of it.
+    const card = m.below[i] ? undefined : this.cardAt.get(i);
+    if (card) {
+      const [cx, cy, w, h] = card;
+      const size = clamp(h * 0.22, 14, 24);
+      return h < 80 ? [cx + w / 2 - 2, cy - h / 2 + 2, size] : [cx + w / 2 - size / 2 - 6, cy - h / 2 + size / 2 + 6, size];
+    }
+    // Far off it is a dot of the person's colour; much nearer than the window it is nowhere.
+    if (r < 3.5 || r > this.h) return undefined;
+    return [x + r * 0.72, y + r * 0.72, clamp(r * 0.9, 9, 24)];
+  }
+  private whoTakes(m: Drawing, title: number): void {
+    const keep = new Set<string>();
+    for (let i = 0; i < m.things.length && keep.size < 300; i++) {
+      const at = i === title ? undefined : this.faceAt(m, i);
+      if (!at) continue;
+      const [x, y, size] = at;
+      if (x < 0 || x > this.w || y < this.head || y > this.h) continue;
+      const { id, who } = m.things[i]!;
+      const now = JSON.stringify(who);
+      let e = this.taken.get(id);
+      if (!e || e.dataset.who !== now) {
+        e?.remove();
+        e = faceOf(who!);
+        e.dataset.of = id;
+        e.dataset.who = now;
+        this.taken.set(id, e);
+        this.faces.append(e);
+      }
+      keep.add(id);
+      e.style.width = e.style.height = `${size.toFixed(1)}px`;
+      e.style.fontSize = `${(size * 0.55).toFixed(1)}px`;
+      e.toggleAttribute('data-dot', size < 13);
+      e.style.transform = `translate(${(x - size / 2).toFixed(1)}px, ${(y - size / 2).toFixed(1)}px)`;
+    }
+    for (const [id, e] of this.taken) if (!keep.has(id)) e.remove(), this.taken.delete(id);
+    this.faces.hidden = false;
   }
 
   /** The strip of the chosen one, right under it. */

@@ -39,7 +39,7 @@ export class Strip {
     this.el.hidden = !on;
     if (!on || !id) return (this.shown = ''), false;
     const note = this.refused || (said?.note === 'saving' ? '' : (said?.note ?? ''));
-    const now = JSON.stringify([id, said?.of, said?.dots, said?.worked, said?.list.map((s) => [s.key, s.word, s.css, s.on]), note, parts.length]);
+    const now = JSON.stringify([id, said?.of, said?.dots, said?.worked, said?.list.map((s) => [s.key, s.word, s.css, s.on]), note, parts.map((p) => p.dataset.now ?? '')]);
     if (now === this.shown) return true;
     this.shown = now;
     this.el.setAttribute('aria-label', `${name}: what is done with it`);

@@ -117,6 +117,7 @@
 /* Faces at the thing people look at. They move by themselves; the map is not drawn for them. */
 .map-who { position: absolute; inset: 0; z-index: 19; pointer-events: none; }
 .map-who .face, .map-who .more { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 22px; height: 22px; margin: -11px 0 0 -11px; display: grid; place-items: center; border-radius: 50%; font: 700 11px/1 inherit; color: #fff; background: oklch(0.52 0.13 var(--h, 200)) center / cover no-repeat; box-shadow: 0 0 0 2px var(--surface); pointer-events: auto; }
+.map-who .face { cursor: pointer; }
 .map-who .more { font-size: 10px; letter-spacing: -0.03em; background: color-mix(in oklab, var(--we-role-text) 70%, var(--surface)); }
 .map-who .news { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 20px; height: 20px; margin: -10px 0 0 -10px; display: grid; place-items: center; border-radius: 50%; color: var(--we-role-ground); background: var(--we-role-place-lilac); box-shadow: 0 0 0 2.5px var(--we-role-ground); }
 .map-who .news .icon { width: 13px; height: 13px; color: inherit; }

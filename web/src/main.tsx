@@ -42,6 +42,8 @@ import { takesPart } from './takes';
 import { Maybes } from './maybes';
 import { Suggest } from './suggest';
 import { allowed, arranging, el, Panel } from './panel';
+import { showCard, whoFrom } from './profile';
+import './profile.css';
 import { tintOf } from './look';
 import { hueOf, plainly } from './names';
 import { Inspector } from './inspector';
@@ -167,12 +169,8 @@ const lookForNews = (): void => { let other = false; for (const s of new Set([sp
 addEventListener('storage', (e) => { if (e.key === 'talk-read') unread.again(), lookForNews(); });
 let tools: Tools | undefined;
 let maybes: Maybes | undefined;
-const side = new Side((id) => (shown === world ? world.at(id) : undefined), q.has('why'), (did) => {
-  // A person's page is in the space it is of, wherever one is in it.
-  const [source] = plane.current.split('|');
-  const at = plane.currentPath.findIndex((id) => id === `${source}|`);
-  if (at >= 0) void plane.go([...plane.currentPath.slice(0, at + 1), `${source}|${coded(did)}`]);
-}, () => calls, (source, address, at) => { if (unread.saw(source, address, at)) newsChanged(); }, (source, id) => {
+let showPerson = (_did: string): void => {};
+const side = new Side((id) => (shown === world ? world.at(id) : undefined), q.has('why'), (did) => showPerson(did), () => calls, (source, address, at) => { if (unread.saw(source, address, at)) newsChanged(); }, (source, id) => {
   // On a phone the talk lies over the map: it gives way to what one goes to.
   if (phone()) shut('talk');
   if (world.allOf(source)) return maybes?.begin(source, id);
@@ -973,15 +971,24 @@ const bar = mountView(top, 'bar', 'circle', '', '', {
 bar.session.provide('brand', { mark: `data:image/svg+xml,${encodeURIComponent(mark)}` });
 bar.setLive(true);
 
-/** A person of this space: their page, as far as the space knows one. */
-const showPerson = async (did: string): Promise<void> => {
+/** A person of this space: the same card, wherever their face was pressed. */
+let faceOpen = '';
+showPerson = (did: string): void => {
   const { source } = split(plane.current);
-  const at = plane.currentPath.indexOf(`${source}|`);
-  if (!did || at < 0 || world.tree(`${source}|${coded(did)}`)?.[0] !== 'RECORD') return say('Nothing more is known about them here.');
-  await plane.go([...plane.currentPath.slice(0, at + 1), `${source}|${coded(did)}`]);
+  const tree = did && source ? world.tree(`${source}|${coded(did)}`) : null;
+  if (!tree || tree[0] !== 'RECORD') return say('Nothing more is known about them here.');
+  faceOpen = did;
+  showCard(whoFrom(tree), () => { faceOpen = ''; });
 };
+called.tiles.who = (did) => showPerson(did);
+map.onPerson = (did) => showPerson(did);
 let lastMotion = '';
 function tell(): void {
+  if (faceOpen) {
+    const { source } = split(plane.current);
+    const tree = source ? world.tree(`${source}|${coded(faceOpen)}`) : null;
+    if (tree?.[0] === 'RECORD') showCard(whoFrom(tree));
+  }
   const id = plane.current;
   if (shown === world) coverWindow(world, (t) => world.theme(t), plane.currentPath, map.opened);
   const c = plane.counts();

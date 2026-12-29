@@ -5,7 +5,7 @@
  */
 import { Literal } from '@coasys/ad4m';
 
-export interface Profile { name: string; about: string; /** An address of the file language, or a picture itself. */ picture?: string; bot: boolean }
+export interface Profile { name: string; about: string; /** An address of the file language, or a picture itself. */ picture?: string; bot: boolean; /** Pages they point at. Left out when there are none. */ links?: string[] }
 export interface Said { source: string; predicate?: string | null; target: string }
 
 /** Which links are a name, by where they start: the first of these that has one is taken. */
@@ -15,6 +15,8 @@ const FORMATS: { from: (did: string) => string[]; first: string; last: string; h
   { from: (did) => [did, 'ad4m://profile'], first: 'sioc://has_firstname', last: 'sioc://has_lastname', handle: 'sioc://has_username' },
 ];
 const BOT = ['ad4m://agent_kind', 'ad4m://bot'];
+/** A page they point at, by the last word of the predicate. */
+const LINK = /(?:^|[/#])(?:links?|urls?|websites?|homepages?)$/i;
 /** A picture is kept in the page and drawn many times. */
 const LARGEST = 4_000_000;
 
@@ -39,7 +41,8 @@ export const line = (s: string, most: number): string => {
 export const sameName = (name: string): string => name.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
 
 export function profileFrom(did: string, links: Said[]): Profile {
-  const out: Profile = { name: '', about: '', picture: undefined, bot: links.some((l) => l.source === did && l.predicate === BOT[0] && l.target === BOT[1]) };
+  const out: Profile = { name: '', about: '', picture: undefined, bot: links.some((l) => l.source === did && l.predicate === BOT[0] && l.target === BOT[1]), links: [] };
+  const pages = new Set<string>();
   for (const f of FORMATS) {
     const from = f.from(did);
     const say = (predicate?: string) => links.filter((l) => predicate && from.includes(l.source) && l.predicate === predicate).at(-1)?.target ?? '';
@@ -48,7 +51,14 @@ export function profileFrom(did: string, links: Said[]): Profile {
     const picture = say(f.picture);
     // An address on the web would tell its server who looks at this person, and when.
     if (!out.picture && picture.length < LARGEST && (/^data:image\//i.test(picture) || /^(?!https?:|literal:|javascript:)[\w-]+:\/\/[\w-]+$/i.test(picture))) out.picture = picture;
+    for (const l of links) {
+      if (!from.includes(l.source) || !l.predicate || !LINK.test(l.predicate)) continue;
+      const href = line(text(l.target), 500);
+      if (/^https?:\/\//i.test(href)) pages.add(href);
+    }
   }
+  if (pages.size) out.links = [...pages];
+  else delete out.links;
   return out;
 }
 

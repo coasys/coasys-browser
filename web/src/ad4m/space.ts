@@ -1413,6 +1413,7 @@ export class Ad4mSpace implements PageSource {
     if (said?.picture) tree[3].push(n('PICTURE', said.picture));
     if (said?.about) tree[3].push(n('about', said.about));
     if (said?.bot) tree[3].push(n('kind', 'a program'));
+    for (const href of said?.links ?? []) tree[3].push(n('LINK', href));
     tree[3].push(n('DID', did));
     if (said === undefined) tree[3].push(pending);
     tree[3].push(this.canPerson(did));

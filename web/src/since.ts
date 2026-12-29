@@ -36,7 +36,7 @@ export function arrive(kept: Kept | undefined, now: number): { base?: Kept; from
 
 export interface Change { id: string; name: string; to?: string; by: string; at: string }
 export interface Done { id: string; by: string; at: string }
-export interface Reading { marks: Record<string, string>; changes: Change[]; steps: Done[]; moves: Done[]; said: Done[]; calls: (Done & { end: string })[] }
+export interface Reading { marks: Record<string, string>; changes: Change[]; steps: Done[]; moves: Done[]; said: Done[]; calls: (Done & { start: string; end: string })[] }
 export function readingOf(t: Tree): Reading {
   const out: Reading = { marks: {}, changes: [], steps: [], moves: [], said: [], calls: [] };
   for (const c of t[3]) {
@@ -46,7 +46,7 @@ export function readingOf(t: Tree): Reading {
     else if (c[0] === 'STEP') out.steps.push({ id, by, at });
     else if (c[0] === 'MOVE') out.moves.push({ id, by, at });
     else if (c[0] === 'SAID') out.said.push({ id, by, at });
-    else if (c[0] === 'CALL') out.calls.push({ id, by, at, end: textOf(c, 'END') ?? at });
+    else if (c[0] === 'CALL') out.calls.push({ id, by, at, start: textOf(c, 'START') ?? at, end: textOf(c, 'END') ?? at });
   }
   return out;
 }
@@ -114,7 +114,7 @@ export function tally(r: Reading, base: Kept, me: string, things: Thing[], follo
   if (said) out.push({ key: 'said', things: [], talk: true, text: many(said, 'message') });
   const calls = r.calls.filter((c) => news(c.by, c.at));
   if (calls.length) {
-    const minutes = calls.reduce((n, c) => n + Math.max(0, Math.round((Date.parse(c.end) - Date.parse(c.at)) / 60_000)), 0);
+    const minutes = calls.reduce((n, c) => n + Math.max(0, Math.round((Date.parse(c.end) - Date.parse(c.start)) / 60_000)), 0);
     out.push({ key: 'calls', things: [], talk: true, text: `${calls.length === 1 ? 'a call' : `${calls.length} calls`}${minutes ? ` of ${minutes} min` : ''}` });
   }
   return out;

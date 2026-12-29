@@ -155,7 +155,9 @@ export class SinceLine {
   }
   /** How much room it takes above the things of a level. */
   get high(): number {
-    return this.el.hidden ? 0 : this.el.offsetHeight + 16;
+    // In a narrow window it stands a row or two lower, and those rows are room too.
+    const list = document.documentElement.hasAttribute('data-list');
+    return this.el.hidden ? 0 : this.el.offsetHeight + (innerWidth <= 700 ? 102 : innerWidth <= 1100 || list ? 58 : 16);
   }
 
   private draw(): void {
@@ -179,6 +181,9 @@ export class SinceLine {
         this.el.replaceChildren(el('b', '', `${when}:`), ...numbers, x);
       }
     }
+    const root = document.documentElement;
+    root.toggleAttribute('data-since', !this.el.hidden);
+    root.style.setProperty('--since-h', `${this.el.hidden ? 0 : this.el.offsetHeight}px`);
     if (this.high !== had) this.host.changed();
   }
   /** The next of those of a number. */

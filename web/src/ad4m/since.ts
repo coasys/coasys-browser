@@ -39,7 +39,8 @@ export function sinceTree(links: Iterable<LinkSeen>, how: Stated): Tree[] {
   const about = new Map<string, Said[]>();
   for (const l of all) (about.get(l.source) ?? about.set(l.source, []).get(l.source)!).push(l);
   const value = (id: string, path: string): string | undefined => about.get(id)?.find((x) => x.predicate === path)?.target;
-  const callShape = how.shapes.find((s) => s.cls === how.form?.call);
+  // A kind that says it is a call, also where nothing here can be a line of it.
+  const callShape = how.shapes.find((s) => s.cls === how.form?.call || s.parents.some((i) => i.endsWith('#CallShape')));
   const source = how.form?.source;
   const calls = new Map<string, Said>();
   for (const l of all) {
@@ -50,7 +51,7 @@ export function sinceTree(links: Iterable<LinkSeen>, how: Stated): Tree[] {
     if (run) put(`s ${run}`, l, () => n('STEP', run, ...by(l)));
     const thing = how.spots.get(l.source);
     if (thing) put(`m ${thing}`, l, () => n('MOVE', thing, ...by(l)));
-    if (callShape && flagged(callShape, l) && (!how.form!.we || word(value(l.source, 'we://kind')) === 'call')) calls.set(l.source, l);
+    if (callShape && flagged(callShape, l) && (callShape.cls !== COLLECTION || word(value(l.source, 'we://kind')) === 'call')) calls.set(l.source, l);
     // In We's shapes a text is a message when it says that it was typed: what was spoken in a call is none.
     else if (how.form?.we && l.predicate === source && word(l.target) === 'typed' && how.shapes.some((s) => s.cls === LINE && (about.get(l.source) ?? []).some((x) => flagged(s, x)))) put(`t ${l.source}`, l, () => n('SAID', l.source, ...by(l)));
     else if (how.messages.some((s) => s.cls !== LINE && s.cls !== COLLECTION && flagged(s, l))) {
@@ -62,8 +63,14 @@ export function sinceTree(links: Iterable<LinkSeen>, how: Stated): Tree[] {
     // A call goes on as long as something is said about it, or in it: its lines name it, or it names them.
     const ends = new Map([...calls].map(([id, l]) => [id, l.at]));
     for (const l of all) for (const id of [l.source, l.target]) if (ends.has(id) && l.at > ends.get(id)!) ends.set(id, l.at);
-    for (const l of all) for (const line of how.form?.we ? [] : (ends.has(l.target) ? about.get(l.source) ?? [] : [])) if (line.at > ends.get(l.target)!) ends.set(l.target, line.at);
-    for (const [id, l] of calls) out.set(`k ${id}`, [l.at, n('CALL', id, ...by(l), n('END', ends.get(id)!))]);
+    for (const l of all) for (const line of callShape!.cls === COLLECTION ? [] : (ends.has(l.target) ? about.get(l.source) ?? [] : [])) if (line.at > ends.get(l.target)!) ends.set(l.target, line.at);
+    // A kind of call that says itself when it began and ended is taken at its word.
+    const told = (id: string, what: 'started' | 'ended'): string | undefined => {
+      const p = callShape!.properties.find((x) => (x.anchor ?? x.path).endsWith(`Call.${what}`));
+      const t = word(p && value(id, p.path));
+      return Number.isNaN(Date.parse(t)) ? undefined : new Date(t).toISOString();
+    };
+    for (const [id, l] of calls) out.set(`k ${id}`, [l.at, n('CALL', id, ...by(l), n('START', told(id, 'started') ?? l.at), n('END', told(id, 'ended') ?? ends.get(id)!))]);
   }
   return [...[...marks].map(([who, at]) => n('MARK', who, n('AT', at))), ...[...out.values()].map(([, t]) => t)];
 }

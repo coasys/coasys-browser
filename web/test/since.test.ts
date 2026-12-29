@@ -54,7 +54,7 @@ const reading = (): Tree => node('GROUP', null, ...[
   node('MOVE', 'spot', node('BY', OTHER), node('AT', at(31))),
   node('SAID', 'line1', node('BY', OTHER), node('AT', at(31))),
   node('SAID', 'line2', node('BY', ME), node('AT', at(31))),
-  node('CALL', 'call', node('BY', OTHER), node('AT', at(31)), node('END', at(65))),
+  node('CALL', 'call', node('BY', OTHER), node('AT', at(31)), node('START', at(31)), node('END', at(65))),
 );
 
 test('each thing is counted once, as the line says it', () => {

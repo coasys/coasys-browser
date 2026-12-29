@@ -58,8 +58,7 @@ test('a first start keeps the window answering while the folder is made', async 
   `);
   const { node, states } = nodeFor(root, bin, 10_000);
   const pending = node.start().catch((e) => e);
-  await new Promise((r) => setTimeout(r, 120));
-  assert.equal(readFileSync(mark, 'utf8'), 'start', 'init is still running, so the event loop was not held');
+  assert.equal(await untilText(mark, (t) => (t === 'start' ? t : ''), 2_000), 'start', 'init is still running, so the event loop was not held');
   let fired = false;
   await new Promise((r) => setTimeout(() => { fired = true; r(); }, 20));
   assert.equal(fired, true);

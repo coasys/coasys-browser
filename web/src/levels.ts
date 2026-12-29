@@ -86,7 +86,10 @@ export interface Sayings { /** What is said: the name of the field or of the flo
 export interface Named { a: number; b: number; word: string; /** Somebody drew it. */ drawn?: boolean; /** It hangs on that one too, and stands at another. */ also?: boolean }
 /** Names one thing outside of the map one is in: where the line leads, by whom of those in here, and in which direction that is. */
 export interface Door { id: string; name: string; word: string; /** It is the other one that names one in here. */ from: boolean; by: number[]; angle: number }
-export interface Drawing extends Chart { things: Spotted[]; by: Int32Array; at: Map<string, number>; /** The words things stand at here, each with its colour: the six of all flows, and then those a field has. */ marks: Mark[]; /** Of each: how many at it and below it stand at each of these. */ sums: Int32Array; /** It has others below it, and takes how it stands from them. */ worked: Uint8Array; name: string; /** By what they stand, in words, when nothing here says what belongs to what. */ guess?: string; /** Those of other kinds that hang on nothing that is here. */ loose: number; /** What there is and does not stand here, and why, in words. */ missing: string[]; flows: { name: string; way: Way }[]; named: Named[]; /** Of a map of what hangs on one thing: the level all of it is on, and the ways that lead out. */ inside?: { of: string; doors: Door[] } }
+/** What is no thing of the map yet, and what it would hang on: by its number here, and by the addresses of what names it or is named by it. `turned`: it names what
+ * it belongs to as if that were below it, as a model does that takes the word the wrong way round. */
+export interface Maybe { id: string; kind: string; up: number; ties: string[]; turned?: string[] }
+export interface Drawing extends Chart { /** Found in calls, and not decided about. */ maybe?: Maybe[]; /** By what a thing hangs on another here. `down`: the one above names those below. */ rels?: { kind: string; field: string; down: boolean }[]; things: Spotted[]; by: Int32Array; at: Map<string, number>; /** The words things stand at here, each with its colour: the six of all flows, and then those a field has. */ marks: Mark[]; /** Of each: how many at it and below it stand at each of these. */ sums: Int32Array; /** It has others below it, and takes how it stands from them. */ worked: Uint8Array; name: string; /** By what they stand, in words, when nothing here says what belongs to what. */ guess?: string; /** Those of other kinds that hang on nothing that is here. */ loose: number; /** What there is and does not stand here, and why, in words. */ missing: string[]; flows: { name: string; way: Way }[]; named: Named[]; /** Of a map of what hangs on one thing: the level all of it is on, and the ways that lead out. */ inside?: { of: string; doors: Door[] } }
 /** So many are read at once, and so many in all. */
 const READ = { page: 1000, most: 20000 };
 /** So many of those that hang on one thing come at once. */
@@ -759,7 +762,12 @@ export class Levels {
 
   // ---- the things of a level as rows ----
 
-  private lens: Lens = { open: (source, address, ask) => this.port.open(source, address, ask), person: (source, did) => this.person(source, did), idOf: (source, address) => `${source}|${coded(address)}`, hangs: (source, d) => this.hangsOn(source, d) };
+  private lens: Lens = { open: (source, address, ask) => this.port.open(source, address, ask), person: (source, did) => this.person(source, did), idOf: (source, address) => `${source}|${coded(address)}`, hangs: (source, d) => this.hangsOn(source, d), off: (source, address) => this.offPlace(source, address) };
+  private offPlace(source: string, address: string): Set<string> {
+    const g = this.setting.one && !address.includes(':') ? this.port.open(source, address, HEAD) : null;
+    const calls = new Set(((g && part(g, 'CALLS')?.[3]) ?? []).map((r) => String(r[1])));
+    return new Set(g ? [...hangsOf(g)].filter((a) => !calls.has(a)) : []);
+  }
   /** Whether there are things on a level that can stand in a list. */
   private listed(id: string): boolean {
     const { source } = split(id);
@@ -1205,6 +1213,8 @@ export class Levels {
   /** `top`: only what hangs on something of that kind. `lines`: kinds whose records connect two others. */
   private readMap(source: string, all_: string[], rels: (Rel & { down?: boolean })[], how: { name: string; top?: string; byKind?: boolean; /** The kinds that make a tree of themselves. */ trees?: Set<string>; heap?: boolean; lines?: Inside[]; without?: Set<string>; said?: Map<string, string> }): Drawing | undefined {
     const rows: { t: Tree; kind: string; at: string }[] = [];
+    /** What hangs on a call and not here. */
+    const aside: { t: Tree; kind: string }[] = [];
     const missing: string[] = [];
     const n = (x: number) => x.toLocaleString('en-GB');
     const each = (k: string) => { const d = this.about(source, k); return d?.each ?? d; };
@@ -1216,6 +1226,7 @@ export class Levels {
         // A call can be one among others of its kind: then the group says which.
         const calls = new Set((part(g, 'CALLS')?.[3] ?? []).map((r) => String(r[1])));
         for (const t of got) {
+          if (how.without?.has(String(t[1]))) aside.push({ t, kind: k });
           if (calls.has(String(t[1])) || how.without?.has(String(t[1])) || part(t, 'SUGGESTED') || (how.said?.has(k) && textOf(t, how.said.get(k)!))) continue;
           rows.push({ t, kind: k, at: textOf(t, 'AT') ?? '' });
         }
@@ -1267,6 +1278,8 @@ export class Levels {
       }
     }
     const lay = it?.lay ?? this.lay(source, by, here.map(called)); // SEAM(map-m2)
+    const follow = rels.map((r) => ({ kind: r.kind, field: r.field, down: r.down ?? Boolean(each(r.kind)?.fields.find((f) => f.name === r.field)?.many) }));
+    const maybe = this.maybes(source, aside, rows, follow, at);
     const flows: Drawing['flows'] = [];
     const marks: Mark[] = [...FLOWS];
     const kinds = new Map<string, { tint: number; choice?: { field: string; from: number; of: Mark[] }; flow?: number; steps?: { from: string; to: string; needs: number }[]; words: Map<string, string> }>();
@@ -1317,12 +1330,39 @@ export class Levels {
         if (a !== undefined && b !== undefined && a !== b) named.push({ a, b, word: textOf(r, connects!.words) ?? '', drawn: true });
       }
     }
-    return { ...lay, things, by, marks, sums, worked, flows, named, at: new Map(things.map((x, i) => [x.id, i])), name: how.name, loose: how.heap ? 0 : rows.length - here.length, missing };
+    return { ...lay, things, by, marks, sums, worked, flows, named, maybe, rels: follow, at: new Map(things.map((x, i) => [x.id, i])), name: how.name, loose: how.heap ? 0 : rows.length - here.length, missing };
+  }
+  /** Those that hang on a call, each with the thing of the map it would hang on. One that hangs on another of these is where that one is. */
+  private maybes(source: string, aside: { t: Tree; kind: string }[], rows: { t: Tree; kind: string }[], rels: { kind: string; field: string; down: boolean }[], at: Map<string, number>): Maybe[] {
+    const ups = new Map(aside.map((a) => [String(a.t[1]), new Set<string>()]));
+    if (!ups.size) return [];
+    for (const r of rels) for (const x of [...aside, ...(r.down ? rows : [])]) {
+      if (x.kind !== r.kind) continue;
+      for (const id of refsOf(x.t, r.field)) r.down ? ups.get(id)?.add(String(x.t[1])) : ups.get(String(x.t[1]))!.add(id);
+    }
+    const stands = (id: string, seen: Set<string>): number => {
+      const no = at.get(id);
+      if (no !== undefined) return no;
+      if (seen.has(id)) return -1;
+      seen.add(id);
+      for (const up of ups.get(id) ?? []) { const n = stands(up, seen); if (n >= 0) return n; }
+      return -1;
+    };
+    return aside.map(({ t, kind }) => {
+      const address = String(t[1]);
+      const it = { id: `${source}|${coded(address)}`, kind, up: stands(address, new Set()), ties: [...ups.get(address)!] };
+      if (it.up >= 0) return it;
+      // Nobody has kept it: so nothing that is here hangs on it, and what it names is what it was said about.
+      const turned = rels.flatMap((r) => (r.down && r.kind === kind ? refsOf(t, r.field).filter((id) => at.has(id)) : []));
+      return turned.length ? { ...it, up: at.get(turned[0]!)!, turned } : it;
+    });
   }
   private asMap(id: string, map: Drawing | undefined): Link[] {
     this.drawn.set(id, { lines: [], kids: new Map(), why: new Map(), folded: 0, waits: 0, items: [], pins: new Map(), all: 0, ways: new Map(), map });
     return [];
   }
+  /** All of a space as one map, also while it is looked at in another way. */
+  allOf = (source: string): Drawing | undefined => (this.setting.one && !this.asleep(source) ? this.whole(source) : undefined);
   /** One went into a thing of a map: then what hangs on it is a map again, with the thing itself in the middle. */
   private within(id: string): Drawing | undefined {
     if ((!this.path.includes(id) && this.ahead !== id) || this.hasContent(id)) return undefined;
@@ -1365,7 +1405,7 @@ export class Levels {
         else doors.set(key, { id: all.things[out]!.id, name: all.things[out]!.name, word, from: x === undefined, by: [who], angle: Math.atan2(all.y[out]! - all.y[top]!, all.x[out]! - all.x[top]!) });
       }
     }
-    return { ...lay, things, by, marks: all.marks, sums, worked, flows: all.flows, named, at: new Map(things.map((x, i) => [x.id, i])), name: things[0]!.name, loose: 0, missing: all.missing, inside: { of, doors: [...doors.values()].sort((a, b) => b.by.length - a.by.length || a.angle - b.angle) } };
+    return { ...lay, things, by, marks: all.marks, sums, worked, flows: all.flows, named, at: new Map(things.map((x, i) => [x.id, i])), name: things[0]!.name, ...(all.rels ? { rels: all.rels } : {}), maybe: (all.maybe ?? []).flatMap((x) => (no.has(x.up) ? [{ ...x, up: no.get(x.up)! }] : [])), loose: 0, missing: all.missing, inside: { of, doors: [...doors.values()].sort((a, b) => b.by.length - a.by.length || a.angle - b.angle) } };
   }
   /** How a thing stands, for whoever says it beside the map: at one word, or, where it takes it from what is below it, how many there are at each. */
   standing(id: string): Standing | undefined {
@@ -2395,6 +2435,11 @@ export class Levels {
   trouble?: (why: string) => void;
   /** Something found in a call was kept: it stands on the place too, and can be taken back into the call. */
   onKept?: (id: string) => void;
+  /** One thing after the other that is asked of a place: why it could not be done, or nothing. */
+  async does(source: string, address: string, action: string, values: Record<string, unknown> = {}): Promise<string> {
+    const how = await this.port.answerTo(source, this.port.send(source, address, action, values));
+    return how?.state === 'done' ? '' : (how?.text ?? 'No answer');
+  }
   /** Not on the place: it is in its call alone. */
   onlyInCall(id: string): void {
     const { source, address } = split(id);

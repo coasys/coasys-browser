@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Found, ownKind, type Mark, saidOf, scopeOf, SLOW, type Triple, watchOf } from '../src/ad4m/found';
+import { alike, copied, Found, lineOf, NO_GOOD, NOTHING, ownKind, type Mark, saidOf, scopeOf, SKIPPED, SLOW, type Triple, watchOf } from '../src/ad4m/found';
 import { talkForm } from '../src/ad4m/we';
 import { settle } from './executor';
 
@@ -13,9 +13,9 @@ test('a line speaks of a thing when it has half of the words of its name', () =>
 });
 const CALL = 'ad4m://obj/abc';
 function world() {
-  const at = { now: 1_000_000, links: [] as Triple[], marks: [] as Mark[], lines: [line('l1', 'did:a', 'order the plants'), line('l2', 'did:b', 'yes')], judged: [] as unknown[], recognised: [] as string[] };
+  const at = { now: 1_000_000, links: [] as Triple[], marks: [] as Mark[], lines: [line('l1', 'did:a', 'order the plants'), line('l2', 'did:b', 'yes')], judged: [] as unknown[], recognised: [] as string[], titles: new Map<string, string>(), others: [{ id: 'old', title: 'order the plants', at: '' }] as { id: string; title: string; at?: string }[] };
   const node = `ad4m://autoprocessor/${watchOf(CALL)}`;
-  const f = new Found({ me: 'did:a', now: () => at.now, changed: () => {}, lines: async () => at.lines, form: () => ({ we: true, call: 'c', line: 'l', type: ['t', 'l'], text: { name: 'text', path: 'we://text' }, to: { name: 'children', path: 'ad4m://has_child', held: true }, source: 'we://text_source' }), others: async () => [{ id: 'old', title: 'Plants to order' }, { id: 'not', title: 'Plants' }], keysOnly: async (ids) => ids.filter((i) => i.endsWith('person')), recognise: async (_, b) => void at.recognised.push(b),
+  const f = new Found({ me: 'did:a', now: () => at.now, changed: () => {}, lines: async () => at.lines, form: () => ({ we: true, call: 'c', line: 'l', type: ['t', 'l'], text: { name: 'text', path: 'we://text' }, to: { name: 'children', path: 'ad4m://has_child', held: true }, source: 'we://text_source' }), others: async () => at.others, tells: async (c, bad) => void (at.links = [...at.links.filter((l) => l.predicate !== NOTHING), { source: c, predicate: NOTHING, target: bad ? 'yes' : 'no' }]), titles: async (ids) => new Map(ids.map((i) => [i, at.titles.get(i) ?? ''])), skipped: async (c, t) => void at.links.push({ source: c, predicate: SKIPPED, target: t }), keysOnly: async (ids) => ids.filter((i) => i.endsWith('person')), recognise: async (_, b) => void at.recognised.push(b),
     links: async (q) => at.links.filter((l) => (!q.source || l.source === q.source) && (!q.predicate || l.predicate === q.predicate) && (!q.target || l.target === q.target)),
     finder: { overlays: async () => at.marks, judge: async (b, k) => void at.judged.push([b, k]), lacks: async () => '', stop: async () => void (at.links = at.links.filter((l) => l.source !== node)),
       start: async (c) => void at.links.push(...(c as { interpretationClasses: string[] }).interpretationClasses.map((target) => ({ source: node, predicate: 'ad4m://interpretation_class', target }))) } });
@@ -87,5 +87,89 @@ test('kinds that come during a call are looked for in it too, and nothing is swi
   await f.follow(() => ['a', 'b'], flip);
   await f.follow(() => ['b', 'a'], flip);
   assert.deepEqual(told, [['a'], ['a', 'b']]);
+  f.stop();
+});
+
+test('who most likely said a sentence is who said most of its words, also over two lines, and later before earlier', () => {
+  const at = (id: string, by: string, text: string, when: string) => ({ id, by, text, at: when });
+  const lines = [at('1', 'a', 'For the beta we need a feedback section.', '10:00'), at('2', 'b', 'Yes, feedback.', '10:01'), at('3', 'b', 'Every page has', '10:02'), at('4', 'b', 'a button for help.', '10:03'), at('5', 'a', 'Lunch?', '10:04')];
+  assert.equal(lineOf('There is a feedback section in the app', lines)?.id, '1');
+  assert.equal(lineOf('Every page has a help button', lines)?.id, '3', 'one sentence in two lines begins with the first');
+  assert.equal(lineOf('The servers are backed up at night', lines), undefined, 'nobody is named for what nobody said');
+  assert.equal(lineOf('A feedback section', [...lines, at('6', 'b', 'So a feedback section it is.', '10:05')])?.by, 'b');
+});
+test('the same sentence in other words is the same, and one more word that matters makes another one', () => {
+  assert.ok(alike('There is a feedback section in the app', 'The app has a feedback section'));
+  assert.ok(!alike('The map can be read', 'The map can be read on a phone'));
+  assert.ok(alike('Gate', 'gate') && !alike('Gate', 'Garden gate'));
+});
+test('what a model only copied from the talk is no name of a thing: that is one sentence', () => {
+  assert.ok(copied('Thursday is good. Say hello at home.') && copied('Yes! With carrots.'));
+  assert.ok(!copied('The gate has a light') && !copied('The gate has a light.') && !copied('Version 2.0 is out') && !copied('Who has a ladder?'));
+});
+test('what somebody skipped does not come again in that call, and what is there already is no suggestion', async () => {
+  const { at, f } = world();
+  const id = (n: string) => `we://interpreted/${encodeURIComponent(CALL)}/${n}`;
+  const found = (n: string, title: string) => { at.titles.set(id(n), title); at.links.push({ source: CALL, predicate: 'we://extracted', target: id(n) }); at.marks.push({ base: id(n), kind: 'create', values: [] }); };
+  await f.flip(CALL, true, CALL, ['x']);
+  found('one', 'There is a feedback section');
+  f.at(CALL); await settle();
+  await f.judge(id('one'), false, 'There is a feedback section');
+  assert.deepEqual(at.links.filter((l) => l.predicate === SKIPPED).map((l) => l.target), ['There is a feedback section'], 'said at the call, for everybody');
+  at.judged.length = 0;
+  found('two', 'A feedback section is there'); found('three', 'Order the plants'); found('four', 'The gate is painted');
+  f.step({ processor: watchOf(CALL), step: 'processed', by: 'did:a', bases: ['two', 'three', 'four'].map(id), detail: '' });
+  await settle();
+  assert.deepEqual(at.judged, [[id('two'), false], [id('three'), false]]);
+  f.at(CALL); await settle();
+  assert.equal(f.said(id('two'), 'A feedback section is there')?.no, true, 'where it is still seen it is known for what it is');
+  f.stop();
+});
+test('where nobody has the page open whose node read it, the others hide what nobody is to be asked about', async () => {
+  const { at, f } = world();
+  at.others = [{ id: 'old', title: 'The gate is painted', at: '09:00' }, { id: 'a', title: 'The painted gate', at: '10:00' }, { id: 'b', title: 'The shed has a lamp', at: '10:00' }, { id: 'c', title: 'A lamp in the shed', at: '10:00' }, { id: 'd', title: 'Terrible. Good night', at: '10:00' }];
+  for (const id of ['a', 'b', 'c', 'd']) at.links.push({ source: CALL, predicate: 'we://extracted', target: id }), at.marks.push({ base: id, kind: 'create', values: [] });
+  f.at(CALL); await settle(); f.mark('a'); await settle(); f.at(CALL); await settle();
+  assert.deepEqual(['a', 'b', 'c', 'd'].map((id) => f.said(id, at.others.find((o) => o.id === id)!.title)?.no), [true, false, true, true]);
+  f.stop();
+});
+test('an answer nothing comes of is said, by my node and by another one', async () => {
+  const { at, f } = world();
+  await f.flip(CALL, true, CALL, ['x']); f.at(CALL); await settle();
+  const step = (s: string, by = 'did:a') => f.step({ processor: watchOf(CALL), step: s, by, bases: [], detail: '' });
+  step('claimed'); step('llmRequestSent'); step('llmResponseReceived');
+  assert.equal(f.at(CALL).state, 'working');
+  step('batchReady');
+  assert.deepEqual([f.at(CALL).state, /could not be read/.test(f.at(CALL).detail)], ['failed', true]);
+  assert.equal(at.links.find((l) => l.predicate === NOTHING)?.target, 'yes', 'and everybody can read it at the call');
+  step('claimed'); step('llmRequestSent');
+  assert.equal(f.at(CALL).state, 'failed', 'as long as none was good');
+  step('processed');
+  assert.equal(f.at(CALL).state, 'nothing');
+  assert.equal(at.links.find((l) => l.predicate === NOTHING)?.target, 'no');
+  f.at(CALL); await settle();
+  step('claimed', 'did:b'); at.now += NO_GOOD + 1; step('claimed', 'did:b');
+  assert.equal(f.at(CALL).state, 'failed', 'the other node begins once more');
+  step('processedThere', 'did:b');
+  assert.notEqual(f.at(CALL).state, 'failed');
+  f.stop();
+});
+test('a model that can not be reached is said too: the node begins with the same lines anew', async () => {
+  const { at, f } = world();
+  await f.flip(CALL, true, CALL, ['x']); f.at(CALL); await settle();
+  const step = (s: string, items: string[]) => f.step({ processor: watchOf(CALL), step: s, by: 'did:a', bases: [], detail: '', items });
+  step('claimed', ['1', '2']); step('llmRequestSent', ['1', '2']);
+  step('batchReady', ['3']);
+  assert.equal(f.at(CALL).state, 'working', 'other lines wait meanwhile');
+  step('batchReady', ['1', '2', '3']);
+  assert.deepEqual([f.at(CALL).state, f.at(CALL).detail], ['failed', 'the language model did not answer']);
+  assert.equal(at.links.find((l) => l.predicate === NOTHING)?.target, 'yes');
+  f.stop();
+});
+test('what is only said again is told with the time of the last line about it', async () => {
+  const { at, f } = world();
+  at.lines = [{ id: 'l1', by: 'did:a', text: 'order the plants', at: '10:00' }]; at.others = [{ id: 'old', title: 'Order the plants', at: '09:00' }, { id: 'new', title: 'Order the plants', at: '11:00' }];
+  await f.flip(CALL, true, CALL, ['x']); f.at(CALL); await settle();
+  assert.deepEqual(f.at(CALL).again, [['old', '10:00']], 'what was made after the line was not spoken of');
   f.stop();
 });

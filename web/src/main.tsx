@@ -35,6 +35,8 @@ import './map.css';
 import './dna.css';
 import { MapCall } from './mapcall';
 import { MapView } from './mapview';
+import { Maybes } from './maybes';
+import { Suggest } from './suggest';
 import { allowed, arranging, el, Panel } from './panel';
 import { tintOf } from './look';
 import { hueOf, plainly } from './names';
@@ -148,6 +150,7 @@ const newsChanged = (): void => void queueMicrotask(() => { if (!plane.moving) p
 const lookForNews = (): void => { let other = false; for (const s of new Set([split(plane.current).source, ...(carrier?.sources() ?? [])])) if (carrier?.spaceOf(s)) other = unread.look(s) || other; if (other) newsChanged(); };
 addEventListener('storage', (e) => { if (e.key === 'talk-read') unread.again(), lookForNews(); });
 let tools: Tools | undefined;
+let maybes: Maybes | undefined;
 const side = new Side((id) => (shown === world ? world.at(id) : undefined), q.has('why'), (did) => {
   // A person's page is in the space it is of, wherever one is in it.
   const [source] = plane.current.split('|');
@@ -156,6 +159,7 @@ const side = new Side((id) => (shown === world ? world.at(id) : undefined), q.ha
 }, () => calls, (source, address, at) => { if (unread.saw(source, address, at)) newsChanged(); }, (source, id) => {
   // On a phone the talk lies over the map: it gives way to what one goes to.
   if (phone()) shut('talk');
+  if (world.allOf(source)) return maybes?.begin(source, id);
   void plane.go(world.wayTo(`${source}|`, `${source}|${coded(id)}`));
 });
 /** Whether the place itself is shown at the right of a level. */
@@ -238,6 +242,7 @@ const called = new Calls(media, ears, () => {
   others?.inCall(called.where);
   side.heard();
   callers?.look();
+  maybes?.look();
   tell();
   const now = `${besideCall()} ${underCall()}`;
   if (besideNow === now) return;
@@ -254,6 +259,8 @@ const called = new Calls(media, ears, () => {
   grown: () => { if (phone() && asked.size) asked.clear(), keepWants(); },
   writes: (why) => say(why, { label: 'Read it', run: () => void toTranscript() }),
   kept: (ids) => say('Kept. They are on the place now, and in this call.', { label: 'Only in the call', run: () => { for (const i of ids) world.onlyInCall(i); } }),
+  round: (source, id) => maybes?.begin(source, id),
+  reads: (why) => say(why),
   // The node says which of its things helps a call. Who may not change it is not sent there.
   relay: () => {
     const at = shown === world && world.node ? split(world.node).source : '';
@@ -674,6 +681,7 @@ const beside = (): void => {
   wrong.textContent = shown === world ? world.wrong(id) || map.wrong : '';
   wrong.hidden = !wrong.textContent;
   tools?.look();
+  maybes?.look();
   home.look();
   strip.look(shown === world);
   ground.look(plane.currentPath, shown === world);
@@ -732,7 +740,14 @@ callers = new MapCall(stage, map.ground(), {
   along: (did) => { const at = called.where; if (at) others!.along(at.source, did), callers?.look(); },
   follows: () => others?.follows,
 }, called);
-map.drawn = () => callers!.drawn();
+/** What is suggested in the call, at its place on the map. */
+maybes = new Maybes({
+  world, plane, map, calls: called, stage, phone, say,
+  suggest: new Suggest({ tree: (id) => world.tree(id), about: (source, address) => world.about(source, address), allOf: (source) => world.allOf(source), open: openAt, does: (...a) => world.does(...a) }),
+  to: async (source) => { if (split(plane.current).source !== source || !world.map(plane.current) || plane.current !== `${source}|`) await plane.go(world.wayTo(`${source}|`)); if (world.modeOf(plane.current) === 'list') mode('data'); map.shut(); },
+  clear: () => { if (phone()) shut('talk'), called.hush(); },
+});
+map.drawn = () => (maybes!.drawn(), callers!.drawn());
 map.skips(callers.has);
 others.skips = callers.has;
 others.looks = () => (split(plane.current).source && map.on ? map.looked() : undefined);
@@ -740,7 +755,7 @@ others.lookAt = (source, address) => { if (!map.on) return; if (address) map.sho
 others.moved = () => callers!.look();
 // SEAM(map-m3): a press on a view at its place is not a press on the map under it.
 plane.drawnAt = (e, near) => { const on = e.target instanceof Element ? e.target.closest<HTMLElement>('.map-near button') : null; if (on) return on.dataset.id; const r = stage.getBoundingClientRect(); return e.target instanceof Element && e.target.closest('.over, .landed, .map-place, .call-people') ? undefined : map.idAt(e.clientX - r.left, e.clientY - r.top, near); };
-world.press = (path) => { plane.chosen = path[path.length - 1]; world.touch(plane.chosen); return hands.press(path); };
+world.press = (path) => { plane.chosen = path[path.length - 1]; world.touch(plane.chosen); return maybes!.pressed(plane.chosen) || hands.press(path); };
 // Who made a place for others or joined one stands in it, if nothing else was begun meanwhile.
 world.onCome = (id) => void setTimeout(() => { if (shown === world && plane.current === world.root && !document.querySelector('dialog[open], .edit')) void plane.enter(id); });
 world.onGone = (id) => void (plane.current === id && plane.out());
@@ -989,4 +1004,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, sets, map, outline, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, side, tools, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });
+if (CHECKS) Object.assign(window, { browser: { look, sets, map, outline, maybes, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, side, tools, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });

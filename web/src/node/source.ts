@@ -137,7 +137,7 @@ export class NodeSource implements PageSource {
         // Of my own work the finer steps are told.
         if (theirs && frame.claimantDid === caller.did) return;
         const step = theirs ? (frame.phase === 'finished' ? 'processedThere' : String(frame.phase)) : String(frame.step);
-        this.finders.get(String(frame.perspectiveUuid))?.({ processor: String(frame.processorId), step, by: String((theirs ? frame.claimantDid : frame.agentDid) ?? ''), bases: ((frame.bases ?? []) as unknown[]).map(String), detail: String(frame.detail ?? '') });
+        this.finders.get(String(frame.perspectiveUuid))?.({ processor: String(frame.processorId), step, by: String((theirs ? frame.claimantDid : frame.agentDid) ?? ''), bases: ((frame.bases ?? []) as unknown[]).map(String), items: ((frame.itemIds ?? []) as unknown[]).map(String), detail: String(frame.detail ?? '') });
         return;
       }
       if (type === AIR.heard) {
@@ -238,9 +238,9 @@ export class NodeSource implements PageSource {
       const text = (v: unknown): string => String(v ?? '');
       return {
         overlays: async () => ((await this.rpc.call(FIND.list, { uuid })) as Row[]).map((o) => ({ base: text(o.base), kind: o.kind === 'update' ? 'update' : 'create', run: o.run ? text(o.run) : undefined, values: (o.inferred ?? []) as [string, unknown][] })),
-        judge: async (base, keep) => {
+        judge: async (base, keep, path) => {
           // Somebody else was faster: then it is decided.
-          await this.rpc.call(keep ? FIND.keep : FIND.skip, { uuid, base }).catch((e: RpcError) => { if (!/no overlay on/.test(e.message)) throw e; });
+          await this.rpc.call(keep ? FIND.keep : FIND.skip, { uuid, base, ...(path ? { property: path } : {}) }).catch((e: RpcError) => { if (!/no overlay on/.test(e.message)) throw e; });
         },
         start: (config) => this.rpc.call(FIND.start, { uuid, ...config }),
         stop: (processorId) => this.rpc.call(FIND.stop, { uuid, processorId }),

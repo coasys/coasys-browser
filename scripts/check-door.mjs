@@ -38,7 +38,7 @@ context.on('request', (r) => { if (!/^(http:\/\/127\.0\.0\.1|https:\/\/dev\.coas
 const cans = (a) => a.capabilities.map((c) => `${c.with.domain}:${c.can.join('+')}`).join(' ');
 
 const p = await person(context, { url: world.url, shots: process.argv[2] });
-await p.page.locator('.ad4m .open').click();
+await p.page.evaluate(() => document.querySelector('.ad4m .open').click());
 await p.shot('18-door');
 ok('the door asks for no address, no code and no token', (await p.page.locator('.ad4m input').count()) === 0);
 agrees = false;

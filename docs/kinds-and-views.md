@@ -99,7 +99,8 @@ An opened module shows, from top to bottom:
 
 - **Its flows as a river** (`river/river.ts`: numbers only, `river/paint.tsx` draws them). The states are the stretches of the water, and the way back is an arm below it. A flow that only goes
   round is a ring, and one with many ways across is plain steps. A kind that no flow is about is a still disc. A module without any flow has no river. What is only worked out from the relations has a dotted edge. On
-  a phone the river runs downwards. Two modules whose colours are near each other are moved apart (`apart` in `modules.ts`), so a colour here can be another one than on the map.
+  a phone the river runs downwards. Over each stretch stand up to three of the space's own things that are in that state, the newest first, with their colour on the map, and how many more there
+  are (`living` in `dna-page.ts`). A press on one leads to it on the map. Counted is what the map has. Rings, plain steps and states beside the way only say how many. Two modules whose colours are near each other are moved apart (`apart` in `modules.ts`), so a colour here can be another one than on the map.
 - **Its models** as cards, or as an entity relationship diagram (`river/boxes.ts`, in layers, with few lines that cross; it can be saved as SVG).
 - **Its views**, each with a small likeness. That is sketched from the tree of the view (`river/likeness.tsx`), and is no picture of it.
 

@@ -31,19 +31,22 @@ const hostOf = (who) => new URL(who.world.url).host;
 
 const browser = await launch();
 let who = ada;
+/** What the page of the ID was told, the last message. */
+let told;
+const answers = (route) => route.fulfill({ contentType: 'text/html', body: `<script>
+  addEventListener('message', async (e) => opener.postMessage(await sign(e.data, e.origin), e.origin)); opener.postMessage({ type: 'ready' }, '*');
+</script>` });
 const browserOf = async (view) => {
   const context = await browser.newContext(view);
   context.setDefaultTimeout(6000);
-  await context.exposeBinding('sign', (_, m, origin) => who.answer(m, origin));
-  await context.route('https://dev.coasys.id/**', (route) => route.fulfill({ contentType: 'text/html', body: `<script>
-    addEventListener('message', async (e) => opener.postMessage(await sign(e.data, e.origin), e.origin)); opener.postMessage({ type: 'ready' }, '*');
-  </script>` }));
+  await context.exposeBinding('sign', (_, m, origin) => ((told = m), who.answer(m, origin)));
+  await context.route('https://dev.coasys.id/**', answers);
   return context;
 };
 const context = await browserOf({ viewport: { width: 1440, height: 900 } });
 
 const isIn = (p) => p.until(() => window.node?.caller && window.browser.world.node.endsWith('/node|'), null, 20000);
-const isOut = (p) => p.until(() => window.browser && !window.node && document.querySelector('.ad4m .open')?.textContent === 'Connect AD4M', null, 20000);
+const isOut = (p) => p.until(() => window.browser && !window.node && document.querySelector('.ad4m .open')?.textContent === 'Continue with Coasys ID', null, 20000);
 const dialog = (p) => p.page.evaluate(() => document.querySelector('.ad4m dialog').open || document.querySelector('.ad4m .open').click());
 const connect = async (p) => { await dialog(p); await p.page.locator('.ad4m button:is([name=write], [name=again]):visible').click(); return isIn(p); };
 const token = (p) => p.page.evaluate(() => window.node?.rpc.token);
@@ -118,7 +121,9 @@ ok('Log out', await tried(async () => {
   await asked(a);
 }));
 ok('the page stands there with nobody', await isOut(a));
-ok('home says “Connect your host”', await a.until(() => [...document.querySelectorAll('button')].some((x) => x.checkVisibility() && x.textContent.trim() === 'Connect your host'), null, 10000), await a.page.locator('body').innerText());
+/** The first page of who is not signed in: the one green way in, and nothing that says where somebody was. */
+const atFirst = (p) => p.until(() => window.browser?.plane.current === 'home' && document.querySelector('.begin')?.checkVisibility() && document.querySelector('[data-my=me] svg.id-sign') && !/You were at/.test(document.querySelector('.land-words').innerText), null, 10000);
+ok('one is on the first page: “Continue with Coasys ID”', await atFirst(a), await a.page.locator('body').innerText());
 await a.shot('out');
 ok('the other tab is out as well', await isOut(b));
 await a.page.waitForTimeout(1500);
@@ -161,13 +166,29 @@ ok('“Use another Coasys ID” logs out and offers the sign-in at the same host
   await a.shot('another');
   const shown = await a.page.locator('.ad4m dialog').innerText();
   const link = await a.page.locator('.another a').getAttribute('href');
-  if (!shown.includes(`Sign in at ${hostOf(bo)}`) || !shown.includes('first remove it from this browser') || link !== 'https://dev.coasys.id/me') throw new Error(`${shown} ${link}`);
+  if (!shown.includes('Continue with Coasys ID') || !shown.includes(`At ${hostOf(bo)}`) || !shown.includes('first remove it from this browser') || link !== 'https://dev.coasys.id/me') throw new Error(`${shown} ${link}`);
+}));
+ok('behind it is the first page', await atFirst(a), await a.page.locator('.land-words').innerText());
+ok('the big button asks the page of the ID to let one choose too', await tried(async () => {
+  await a.page.locator('.ad4m button[name=shut]').click();
+  told = undefined;
+  await context.unroute('https://dev.coasys.id/**');
+  await context.route('https://dev.coasys.id/**', (route) => route.fulfill({ contentType: 'text/html', body: `<script>addEventListener('message', (e) => void sign(e.data, e.origin)); opener.postMessage({ type: 'ready' }, '*');</script>` }));
+  const [popup] = await Promise.all([a.page.waitForEvent('popup'), a.page.locator('.begin').click()]);
+  const heard = await poll(() => Boolean(told));
+  await popup.close();
+  await context.unroute('https://dev.coasys.id/**');
+  await context.route('https://dev.coasys.id/**', answers);
+  await a.until(() => !document.querySelector('.ad4m').hasAttribute('data-busy'));
+  if (!heard || told.chooseId !== true || told.host) throw new Error(JSON.stringify(told));
 }));
 ok('Bo is out meanwhile', (await isOut(a)) && !(await traces(a, bo)).filter((t) => !t.startsWith(`${hostOf(bo)} in page`)).length && (await poll(() => dead(bo.world, second))), await traces(a, bo));
 who = ada;
 ok('one press there signs the other ID in', await tried(async () => {
+  await dialog(a);
   await a.page.locator('.ad4m button[name=signother]').click();
   if (!(await isIn(a))) throw new Error(await a.page.locator('.ad4m output').textContent());
+  if (told.chooseId !== true || told.host !== bo.world.url) throw new Error(`told ${JSON.stringify(told)}`);
 }));
 
 // ---- the other ways out ----

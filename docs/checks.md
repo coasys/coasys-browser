@@ -36,6 +36,7 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     node scripts/check-open-view.mjs                              # a view at its place on the map: its box, what is typed in it, a phone, the keys
     node scripts/check-lay.mjs                                    # the tool bar stays at the left of the map beside a call and the side panel
     node scripts/check-ask-room.mjs                               # the line at the bottom: its three heights, in a call, on a phone, and nothing on anything
+    node scripts/check-begin.mjs                                 # signed out: one green way in with the Coasys ID, the same at home and in the examples
     node scripts/check-home-wheel.mjs                             # at home the camera stays: the wheel only scrolls the land, and leads out of no place
     node scripts/check-wheel.mjs                                  # every page and panel goes with the wheel to its end, and is not left by it
     node scripts/measure.mjs --rounds=2 "--case=5 live=live=5&tick=250"

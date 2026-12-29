@@ -27,7 +27,7 @@ You need Rust with the target `wasm32-unknown-unknown`, `wasm-bindgen` 0.2.127, 
 The first time this takes a while: it builds parts of WE. After that `./start.sh` is enough, and `./start.sh --build` after a change.
 
 - **Without a node:** open "Examples" on the home. These places are in the page and need no AD4M.
-- **With your node:** press "Connect your host" at home. You sign in on the page of Coasys Connect. The browser gets a session, and never your key. → [docs/node.md](docs/node.md)
+- **With your node:** press "Continue with Coasys ID" at home. You make an ID or sign in on the page of Coasys Connect. The browser gets a session, and never your key. → [docs/node.md](docs/node.md)
 
 ## Architecture
 

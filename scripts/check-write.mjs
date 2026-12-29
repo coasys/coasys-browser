@@ -282,9 +282,9 @@ ok('the line for writing comes back by itself', await shows(b, 'After the line b
 // ---- 4: calling ----
 await a.go(`${W}|`);
 await a.settle(300);
-ok('no call where no shape says it is one', (await a.call()).button === null && /says it is a call/.test((await a.call()).why), await a.call());
+ok('a call in a shared space also where no shape says it is one', await a.until(() => { const { calls, world, plane } = window.browser; return calls.button(world.at(plane.current))?.label === 'Call'; }), await a.call());
 await a.go(`${Q}|`);
-ok('nor in a space of one\'s own', (await a.call()).button === null);
+ok('none in a space of one\'s own', (await a.call()).button === null);
 await a.go(`${D}|`);
 ok('a call where the shape is one and the space can carry it', await a.until(() => { const { calls, world, plane } = window.browser; return calls.button(world.at(plane.current))?.label === 'Call'; }), await a.call());
 await a.page.evaluate(() => { const { rpc } = window.node; const call = rpc.call.bind(rpc); window.asked = []; rpc.call = (t, p) => { if (t !== 'perspective.mutate') return call(t, p); window.asked.push(t); rpc.call = call; return new Promise((_, no) => setTimeout(() => no({ code: 403, message: 'no calls today' }), 300)); }; });

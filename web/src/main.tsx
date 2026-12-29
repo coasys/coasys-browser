@@ -52,6 +52,7 @@ import { HEAD, part, textOf, type Tree } from './tree';
 import { Unread } from './unread';
 import { SinceLine } from './sinceline';
 import { Plane, type World } from './plane';
+import { mocked } from './mock/hook';
 import { coverWindow, lists, MACHINES, sheets } from './mount';
 import { AI_BY_CONNECT, NO_AI } from './node/byConnect';
 import { provide } from './renderer';
@@ -861,6 +862,7 @@ addEventListener('mouseup', (e) => { if (e.button === 3 || e.button === 4) e.pre
 
 /** Who I am: as a space that knows me says it, or as the node does. */
 const me = (): { name: string; did: string; hue: number; picture?: string } => {
+  if (mocked.me) return mocked.me();
   const did = (carrier && shown === world && world.me(split(world.node).source)) || '';
   // What the node says of its own agent, then what a space knows.
   const own = carrier && shown === world ? sheets.open(split(world.node).source, '') : null;
@@ -935,18 +937,18 @@ const walk = async (by: number): Promise<void> => {
   tell();
 };
 const bar = mountView(top, 'bar', 'circle', '', '', {
-  'zoom.go': (i: number) => void plane.go(plane.currentPath.slice(0, i + 1)),
+  'zoom.go': (i: number) => void (mocked.press?.out(), plane.go(plane.currentPath.slice(0, i + 1))),
   'zoom.back': () => void walk(-1),
   'zoom.forward': () => void walk(1),
   'zoom.call': () => void (called.button(callPlace())?.back ? backToCall() : called.press(callPlace(), callPlace()?.address ? wayIn() : [])),
   'zoom.dna': () => word(world.wordOf(plane.current)),
   // Pressed while its page is on its way, as after a start of the node, one stays: only a page that is there is left.
-  'zoom.node': () => void (plane.current !== world.node ? plane.go([world.root, world.node]) : document.querySelector('.frame.current .sheet') && plane.out()),
+  'zoom.node': () => mocked.press ? mocked.press.gear() : void (plane.current !== world.node ? plane.go([world.root, world.node]) : document.querySelector('.frame.current .sheet') && plane.out()),
   'zoom.about': () => (docked(plane.current) ? shut('about') : open('about')),
   'zoom.talk': () => (west(plane.current) === 'talk' ? shut('talk') : open('talk')),
   'zoom.outline': () => drop(west(plane.current) !== 'outline'),
   'zoom.person': (did: string) => void showPerson(did),
-  'zoom.me': () => mine.open(),
+  'zoom.me': () => (mocked.press ? mocked.press.me() : mine.open()),
   'zoom.show': mode,
 });
 bar.session.provide('brand', { mark: `data:image/svg+xml,${encodeURIComponent(mark)}` });
@@ -965,7 +967,7 @@ function tell(): void {
   if (shown === world) coverWindow(world, (t) => world.theme(t), plane.currentPath, map.opened);
   const c = plane.counts();
   bar.session.provide('zoom', {
-    path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()), orb: shown === world && world.isSpace(level), picture: shown === world ? (world.label(level).picture ?? '') : '', hash: shown.label(level).face ?? level })),
+    path: [...plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()), orb: shown === world && world.isSpace(level), picture: shown === world ? (world.label(level).picture ?? '') : '', hash: shown.label(level).face ?? level })), ...(mocked.crumb?.() ? [{ key: 'mock', id: 'mock', name: mocked.crumb(), orb: false, picture: '', hash: 'mock' }] : [])],
     call: shown === world ? called.button(callPlace()) : null,
     callWhy: called.why,
     dna: shown === world && id !== world.node && world.wordOf(id) !== undefined && !world.page(id),
@@ -1198,5 +1200,8 @@ if (q.has('at')) {
   await plane.go(world.wayTo(...q.get('at')!.split(' > ')));
   motions.length = 0;
 }
+
+// A mock-up of the home that begins with me: only in this build, only when it is asked for, and with invented data.
+if (CHECKS && q.get('mock') === 'me') (await import('./mock/me')).mockMe({ app: document.getElementById('app')!, stage, plane, world, home, look, say, tell, nav, phone });
 
 if (CHECKS) Object.assign(window, { browser: { look, sets, map, outline, maybes, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, side, tools, panel, since: () => sinceLine, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });

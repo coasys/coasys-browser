@@ -100,6 +100,9 @@ export function fixed(s: Shore): Record<'out' | 'mine' | 'make' | 'join' | 'node
   };
 }
 
+/** Mock-up only (`mock/me.ts`): what else keeps its room on the land. */
+export const reserved: { rects(s: Shore): Rect[] } = { rects: () => [] };
+
 /** Whether a place fits there: on its side of the line with all that belongs to it, in the window, and clear of what is fixed. */
 function rests(s: Shore, b: Box, side: Side, still: Rect[]): boolean {
   if (b.left < 6 || b.right > s.w - 6) return false;
@@ -148,7 +151,7 @@ function groundRows(s: Shore, n: number): Spot[] {
  * was chosen. Without a free one it stays where it was let go: then the nearer one is on top.
  */
 export function free(s: Shore, wish: Spot, side: Side, others: Box[], state = false): Spot {
-  const still = Object.values(fixed(s));
+  const still = [...Object.values(fixed(s)), ...reserved.rects(s)];
   const good = (c: Spot): boolean => { const b = boxOf(s, c, state); return rests(s, b, side, still) && !others.some((o) => overlap(b, o) > 1); };
   const start = rest(s, wish, side, state);
   if (good(start)) return start;
@@ -242,7 +245,7 @@ export function fit(s: Shore, stays: Stay[], chosen: Map<string, Spot>, was: Map
   const mine = stays.filter((p) => chosen.has(p.id));
   const known = (p: Stay): Fitted | undefined => { const f = was.get(p.id); const c = chosen.get(p.id)!; return f && f.of.u === c.u && f.of.t === c.t ? f : undefined; };
   for (const p of mine) if (known(p)) put(p, known(p)!.spot);
-  const still = Object.values(fixed(s));
+  const still = [...Object.values(fixed(s)), ...reserved.rects(s)];
   const late: Stay[] = [];
   for (const p of mine) {
     if (known(p)) continue;

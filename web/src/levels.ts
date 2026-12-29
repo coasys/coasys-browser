@@ -1888,6 +1888,8 @@ export class Levels {
 
   /** How the window is, and how much of it is beside the free part a level is worked out in. Set by who knows the window. */
   window: () => { w: number; h: number; left: number; right: number; top: number; bottom: number } = () => ({ w: 1440, h: 852, left: 0, right: 0, top: 0, bottom: 0 });
+  /** Mock-up only (`mock/me.ts`): so much at the lower edge is not land. */
+  harbour = 0;
   /** The land as it was worked out last, and the places on it. */
   land?: { shore: Shore; stays: Stay[]; at: Map<string, LandSpot> };
   /** One that was pulled over the line, as long as nobody answered: it is shown there, and is still what it was. */
@@ -1915,7 +1917,8 @@ export class Levels {
     const ids = [EXAMPLES, ...this.sorted()];
     const trees = new Map(ids.map((i) => [i, i === EXAMPLES ? undefined : this.tree(i)]));
     const stays = ids.map((i): Stay => ({ id: i, side: this.sideOf(i), state: Boolean(this.stateOf(i)), ...(i === EXAMPLES ? { far: true } : {}) }));
-    const v = this.window();
+    const all = this.window();
+    const v = { ...all, h: all.h - this.harbour, top: all.top + this.harbour };
     const shore = shoreOf(v, stays.filter((s) => s.side === 'mine').length, stays.filter((s) => s.side === 'out').length);
     const kept = this.mine('', '').spots ?? {};
     // One that is on the other side now, because it was shared, stands at the front there.

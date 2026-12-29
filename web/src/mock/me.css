@@ -1,0 +1,149 @@
+/* The mock-up of the home that begins with me (`me.ts`). Roles of the theme only, as in home.css. */
+[data-mock] { --move: 0.7s cubic-bezier(0.3, 0.7, 0.2, 1); }
+[data-mock] .ad4m, [data-mock] .hints, [data-mock] .pill.chip:not(.me-acts *), [data-mock] .land-words .none { display: none !important; }
+[data-mock-link='none'] .bar [data-modes], [data-mock-id='no'] .land-words .side, [data-mock-size='big'] .land-words .side { opacity: 0.35; pointer-events: none; }
+[data-mock-link='none'][data-mock-size='big'] .sift { display: none; }
+[data-mock-id='no'] .bar [data-me], [data-mock-id='window'] .bar [data-me] { opacity: 0.35; }
+
+/* The line of the land is dim until one is connected, and lights up from the middle. */
+[data-mock] .landed > svg .line { stroke-dasharray: 0 var(--gap, 0) var(--reach, 0) 99999; }
+[data-mock] .landed > svg .glow { stroke-dasharray: 0 var(--gap, 0) var(--reach, 0) 99999; }
+[data-mock] .landed[data-lit='no'] > svg :is(.line, .glow) { opacity: 0; }
+[data-mock] .landed > svg .host { display: none; }
+[data-mock] .landed[data-lit='no'] > svg { border: 0; }
+
+/* A place whose node is not there: it stands where it stood, and is only its outline. */
+.frame.onland { --wake: 0.6s; }
+.frame.onland > .orb, .frame.onland > .under-it, .frame.onland > .faces { transition: opacity var(--wake), filter var(--wake); }
+.frame.onland[data-faint] > .orb { opacity: 0.26; filter: saturate(0.25); }
+.frame.onland[data-faint] > .under-it { opacity: 0.55; }
+.frame.onland[data-faint] > .faces { opacity: 0.12; }
+.under-it .where { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 11.5px; font-weight: 600; color: var(--we-role-text-muted); }
+.under-it .where we-icon { font-size: 13px; }
+
+.me-land { position: absolute; left: 0; top: var(--top); width: 100%; pointer-events: none; }
+.me-land > *, .me-quay > * { pointer-events: auto; }
+.me-quay { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; transition: height var(--move), translate var(--move), opacity 0.25s; }
+.me-quay::before { content: ''; position: absolute; inset: 0 -4% -20px; border-radius: 50% 50% 0 0 / 26px 26px 0 0; background: linear-gradient(var(--we-role-surface-raised), var(--surface) 60%); border-top: 1.5px solid var(--we-role-border-strong); box-shadow: 0 -6px 22px rgb(0 0 0 / 0.1); pointer-events: none; }
+[data-mock-away] .me-quay, [data-mock-open]:not([data-mock-open='']) .me-quay { translate: 0 110%; opacity: 0; pointer-events: none; }
+.me-wires { position: absolute; left: 0; top: 0; pointer-events: none !important; overflow: visible; }
+.me-wires path { fill: none; stroke-width: 2; }
+.me-wires .shore { stroke: var(--we-role-border-strong); stroke-width: 1.5; opacity: 0.8; }
+.me-wires .way { stroke: var(--we-role-border-strong); stroke-width: 1.5; stroke-dasharray: 2 6; }
+.me-wires .lit { stroke: var(--mint); stroke-width: 2.5; filter: drop-shadow(0 0 5px var(--mint)); }
+.me-wires .lit.bad { stroke: var(--we-role-sun); stroke-dasharray: 2 6 !important; filter: none; }
+.landed[data-lit='yes'] .me-wires .shore { opacity: 0.4; }
+.landed > .me-threads { width: 100%; }
+.landed > .me-threads path { fill: none; stroke: var(--we-role-border-strong); stroke-width: 1.2; stroke-dasharray: 0.012 0.018; opacity: 0.55; }
+.landed > .me-threads path[data-on='true'] { stroke: var(--mint); stroke-width: 1.7; stroke-dasharray: none; opacity: 0.6; }
+
+/* ---- me, and each device: a ring with its words ---- */
+.me-orb, .me-node { position: absolute; width: 0; height: 0; padding: 0; border: 0; background: none; transition: left var(--move), top var(--move); color: inherit; }
+.me-orb { z-index: 2; cursor: pointer; }
+:is(.me-orb, .me-node) > .ring { position: absolute; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); border-radius: 50%; display: grid; place-items: center; padding: 0; background: var(--we-role-surface-sunken) center / cover; color: var(--we-role-text); cursor: pointer; transition: width var(--move), height var(--move), left var(--move), top var(--move), border-color 0.4s, box-shadow 0.4s, opacity 0.4s; }
+.me-orb > .ring { border: max(2.5px, calc(var(--d) * 0.035)) solid var(--mint); box-shadow: 0 0 0 max(3px, calc(var(--d) * 0.05)) var(--page), 0 0 34px -4px color-mix(in oklab, var(--mint) 55%, transparent); }
+.me-orb[data-who='no'] > .ring { border-style: dashed; border-width: 2px; border-color: var(--mint-deep); box-shadow: 0 0 0 8px var(--page), 0 0 70px 6px color-mix(in oklab, var(--mint) 22%, transparent); color: var(--dim); }
+.me-orb[data-who='no'] we-icon { font-size: calc(var(--d) * 0.42); }
+.me-node > .ring { border: 2px solid var(--we-role-border-strong); }
+.me-node > .ring we-icon { font-size: calc(var(--d) * 0.42); }
+.me-node > .ring:hover { border-color: var(--we-role-text); }
+/* A host is not mine: its ring is not closed. What is asleep or no place to go is dim. */
+.me-node[data-n='host'] > .ring { border-style: dashed; }
+.me-node[data-can='yes']:not([data-linked]) > .ring { border-color: var(--mint-deep); }
+.me-node[data-can='asleep'] > .ring, .me-node[data-can='never'] > .ring { color: var(--we-role-text-faint); }
+.me-node[data-can='other'] > .ring { border: 1.5px dashed var(--we-role-border-strong); background: none; color: var(--dim); }
+.me-node[data-linked] > .ring { border-color: var(--mint); color: var(--we-role-accent-text); box-shadow: 0 0 18px -2px color-mix(in oklab, var(--mint) 60%, transparent); }
+.me-node[data-tone='bad'] > .ring { border-color: var(--we-role-sun); color: var(--we-role-warning-text, var(--we-role-sun)); box-shadow: none; }
+:is(.me-orb, .me-node) > .words { position: absolute; width: var(--w); display: grid; gap: 2px; font-size: 12.5px; line-height: 1.35; color: var(--dim); cursor: default; }
+:is(.me-orb, .me-node) b { font-size: 14px; font-weight: 700; line-height: 1.25; color: var(--we-role-text); }
+[data-words='under'] > .words { left: calc(var(--w) / -2); top: calc(var(--d) / 2 + 9px); justify-items: center; text-align: center; }
+[data-words='right'] > .words { left: calc(var(--d) / 2 + 12px); top: 0; translate: 0 -50%; justify-items: start; text-align: left; }
+[data-words='none'] > .words { display: none; }
+.me-node .words .pill { margin-top: 6px; height: 32px; }
+.me-node[data-tone='lit'] .words span { color: var(--we-role-accent-text); }
+.me-node[data-tone='bad'] .words > span { color: var(--we-role-warning-text, var(--we-role-sun)); font-weight: 600; }
+[data-mock-size='big'] .me-orb b { font-size: 19px; }
+[data-mock-size='big'] .me-node b { font-size: 15px; }
+
+.me-note { position: absolute; translate: -50% 0; display: grid; justify-items: center; gap: 9px; text-align: center; }
+.me-note h2 { margin: 0; font-weight: 400; font-size: 28px; line-height: 1.15; letter-spacing: -0.01em; }
+.me-note p { margin: 0; max-width: 50ch; color: var(--dim); font-size: 14px; }
+.me-note small { font-size: 12.5px; color: var(--dim); }
+.me-note .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 6px 0 2px; }
+.me-news { z-index: 24; }
+.me-card we-icon { font-size: 16px; margin-top: 1px; flex: none; }
+.me-card { z-index: 29; }
+
+/* ---- gone into ---- */
+.me-level { position: fixed; left: 0; right: 0; bottom: 0; z-index: 26; background: radial-gradient(60% 70% at 18% 20%, color-mix(in oklab, var(--mint) 9%, transparent), transparent), var(--page); clip-path: circle(0 at var(--x) var(--y)); visibility: hidden; transition: clip-path 0.55s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s 0.55s; }
+.me-level.on { clip-path: circle(150% at var(--x) var(--y)); visibility: visible; transition: clip-path 0.75s cubic-bezier(0.4, 0, 0.2, 1); }
+.me-cols { display: grid; grid-template-columns: 300px minmax(0, 760px); justify-content: center; gap: 56px; padding-top: 40px !important; align-items: start; }
+.me-side { position: sticky; top: 0; display: grid; justify-items: center; gap: 10px; text-align: center; }
+.me-side h1 { font-size: 27px !important; margin-top: 12px !important; }
+.me-side p { margin: 0 !important; color: var(--dim); max-width: 30ch; }
+.me-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
+.me-big { position: relative; width: 224px; height: 224px; padding: 14px; border-radius: 50%; background: conic-gradient(from 210deg, var(--mint), var(--mint-deep), var(--we-role-surface-sunken), var(--mint)); }
+.me-big .in { width: 100%; height: 100%; border-radius: 50%; border: 5px solid var(--page); background: var(--we-role-surface-sunken) center / cover; display: grid; place-items: center; overflow: hidden; }
+.me-big we-icon { font-size: 84px; }
+.me-big .on-orb we-icon { font-size: 17px; }
+.me-big[data-kind='host'] { background: none; border: 2.5px dashed var(--mint); }
+.me-big[data-kind='app'] { background: none; border: 1.5px solid var(--we-role-border-strong); }
+.me-mark, .me-mark svg { width: 96px; height: 96px; }
+.me-big .on-orb { position: absolute; left: 50%; bottom: -8px; translate: -50% 0; background: var(--surface); height: 34px; font-size: 13px; }
+.pill we-icon { font-size: 17px; }
+.pill.small { height: 30px; font-size: 12.5px; background: none; border-width: 1px; }
+.pill.small we-icon { font-size: 15px; }
+.me-tile { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 18px; background: var(--we-role-surface-raised); color: var(--we-role-text); }
+.me-tag { padding: 3px 10px; border-radius: 99px; background: var(--we-role-surface-raised); font-size: 12px; font-weight: 600; color: var(--dim); }
+.me-tag.lit { color: var(--we-role-accent-text); }
+.me-end { display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; }
+.me-end p { margin: 0 !important; font-size: 12.5px; color: var(--dim); }
+.me-log { list-style: none; margin: 6px 0 2px; padding: 0; }
+.me-log li { position: relative; display: grid; grid-template-columns: 110px 1fr; gap: 10px; padding: 6px 0 6px 20px; font-size: 13.5px; }
+.me-log li::before { content: ''; position: absolute; left: 3px; top: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--mint); }
+.me-log li:not(:last-child)::after { content: ''; position: absolute; left: 6.5px; top: 22px; bottom: -10px; width: 1px; background: var(--we-role-border-strong); }
+.me-log b { font-weight: 600; color: var(--dim); }
+.me-seg button { border: 0; background: none; padding: 5px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--dim); cursor: pointer; }
+.me-seg button[aria-pressed='true'] { background: var(--we-role-surface-raised); color: var(--we-role-text); }
+
+/* ---- the window of coasys.id, as it could look: a drawing ---- */
+.me-window { position: fixed; z-index: 50; left: 50%; top: 50%; translate: -50% -56%; width: min(400px, calc(100vw - 32px)); padding: 0 28px 24px; display: grid; justify-items: center; gap: 10px; text-align: center; border-radius: 16px; border: 1px solid var(--we-role-border-strong); background: var(--surface); box-shadow: 0 30px 80px rgb(0 0 0 / 0.5); overflow: hidden; }
+.me-winbar { justify-self: stretch; margin: 0 -28px 14px; padding: 9px 14px; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--dim); background: var(--we-role-surface-sunken); border-bottom: 1px solid var(--line); }
+.me-window .pic { width: 88px; height: 88px; border-radius: 50%; background: center / cover; border: 3px solid var(--mint); }
+.me-window h3 { margin: 6px 0 0; font-size: 20px; }
+.me-window p { margin: 0 0 6px; font-size: 13.5px; color: var(--dim); }
+.me-window .pill { width: 100%; justify-content: center; }
+
+/* ---- the switch of the mock-up: in the bar, and no part of what is shown ---- */
+.me-switch { position: fixed; z-index: 60; left: 50%; top: 16px; translate: -50% 0; display: flex; align-items: center; gap: 1px; padding: 2px 6px; border-radius: 9px; border: 1px dashed var(--we-role-border-strong); font-size: 11.5px; color: var(--dim); background: var(--surface); }
+.me-switch i { font-style: normal; padding: 0 5px; }
+.me-switch button { min-width: 23px; height: 23px; padding: 0 5px; border: 0; border-radius: 6px; background: none; font-weight: 700; color: var(--dim); cursor: pointer; }
+.me-switch button:hover { color: var(--we-role-text); }
+.me-switch button.on { background: var(--we-role-accent); color: var(--we-role-on-accent); }
+
+[data-still] *, [data-still] *::before, [data-still] *::after { transition: none !important; animation: none !important; }
+@media (max-width: 999px) { .me-cols { grid-template-columns: minmax(0, 1fr); gap: 26px; justify-content: stretch; } .me-side { position: static; } }
+@media (max-width: 699px) {
+  .me-big { width: 156px; height: 156px; padding: 10px; }
+  .me-big we-icon { font-size: 58px; }
+  .me-log li { grid-template-columns: 92px 1fr; }
+  .me-switch { top: 54px; left: 0; right: 0; translate: none; border-radius: 0; justify-content: center; padding: 1px 0; border-width: 0 0 1px; }
+  .me-switch button { min-width: 0; padding: 0 5px; }
+  .me-switch i:first-child { display: none; }
+  .me-news { max-width: calc(100vw - 20px); }
+}
+
+:is(.me-orb, .me-node, .me-level, .me-window, .me-card, .under-it .where, .pill) we-icon { color: inherit; }
+/* The round sign of the page shows no drawn picture: here it is put behind it. */
+.bar [data-me] { background: var(--me-pic, none) center / cover !important; }
+[data-mock-id='yes'] .bar [data-me] we-avatar { opacity: 0; }
+.frame.onland.onland > .faces .dot { z-index: 1; }
+@media (max-width: 699px) {
+  .me-note h2 { font-size: 24px; }
+  .me-note p { font-size: 13.5px; }
+  [data-mock-layout='a'][data-mock-size='big'] .land-words .side { display: none; }
+  [data-mock-layout='a'] .land-words .side { letter-spacing: 0.03em; }
+}
+[data-mock-layout='a'][data-mock-size='small'] .me-node[data-words='none'] { z-index: 3; }
+[data-mock-layout='a'][data-mock-size='small'] .me-node[data-words='none'] > .ring { box-shadow: 0 0 0 3px var(--page); }
+@media (max-width: 699px) { .landed > .me-threads path[data-on='false'] { display: none; } }

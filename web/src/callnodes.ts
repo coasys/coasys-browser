@@ -198,7 +198,7 @@ export class CallNodes {
     const whole = plane.eye() ? undefined : map.project(0, 0);
     const box = this.host.stage.getBoundingClientRect();
     const [cx, cy, k] = whole ? [whole.x + box.x, whole.y + box.y, whole.k] : [px('--west') + (f.w * f.px) / 2, px('--bar') + (f.h * f.px) / 2, f.px];
-    const kept = [...document.querySelectorAll('.ask-row, .ask-where, .my-corner, .tools, .map-legend, .map-tilt, .zoomer, .whohere, .rim, .call[data-size=small], .map-place, .sift, .maybe-title, .bar')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0).map((q) => [(q.x - cx) / k, (q.y - cy) / k, (q.right - cx) / k, (q.bottom - cy) / k] as const);
+    const kept = [...document.querySelectorAll('.ask-row, .ask-where, .my-corner, .tools, .ways, .map-side, .zoomer, .whohere, .rim, .call[data-size=small], .map-place, .sift, .maybe-title, .bar')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0).map((q) => [(q.x - cx) / k, (q.y - cy) / k, (q.right - cx) / k, (q.bottom - cy) / k] as const);
     // What the browser has over the map can come later than the calls. They move for it only when one lies under it.
     const [hw, hh] = [size[0] / k / 2, size[1] / k / 2];
     const under = this.at.some((s) => kept.some((q) => s.x - hw < q[2] && s.x + hw > q[0] && s.y - hh < q[3] && s.y + hh > q[1]));

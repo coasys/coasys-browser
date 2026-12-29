@@ -2,7 +2,7 @@
 :root { --line-room: 0px; }
 :root[data-ask] { --line-room: 66px; }
 /* On those that go by it, and not on the page: there every element of a map would be styled anew each time something is chosen. */
-[data-ask][data-where] :is(.map-legend, .map-tilt, .zoomer, .tools, .tools-note, .map-doors .more, .maybe-round, .maybe-more, .call, .emptyplace, .preview) { --line-room: 102px; }
+[data-ask][data-where] :is(.zoomer, .tools, .tools-note, .map-doors .more, .maybe-round, .maybe-more, .call, .emptyplace, .preview) { --line-room: 102px; }
 /* The back of a space ends above the line. What is beside the map is not to be seen there, and takes no room from it. */
 :root[data-ask] { --foot: var(--line-room); }
 @media (min-width: 700px) { [data-ask][data-where] .flipside { --foot: 102px; } }
@@ -63,31 +63,23 @@ body.flip-back .askline { --east: 0px; }
 
 /* What stands at the lower edge of a map, a list or a page stands above the line. */
 @media (min-width: 700px) {
-  [data-ask] :is(.map-legend, .map-tilt) { bottom: var(--line-room); }
-  [data-ask] .map-legend { left: calc(var(--west, 0px) + var(--beside-call, 0px) + 12px); }
-  [data-ask] .map-tilt { left: calc(var(--west, 0px) + var(--beside-call, 0px) + 214px); }
   [data-ask] .zoomer { bottom: var(--line-room); }
   [data-ask] .hints { bottom: 22px; max-width: calc((100vw - 680px) / 2 - 28px); }
-  [data-ask] .tools { max-height: calc(100vh - var(--bar) - 60px - var(--line-room)); }
-  [data-ask][data-strip] .tools { max-height: calc(100vh - var(--bar) - 124px - var(--line-room)); }
+  [data-ask] .tools { max-height: calc(100vh - var(--row2) - 8px - var(--line-room)); }
   [data-ask] .tools-note:not([data-why='read']) { bottom: calc(var(--line-room) + 8px); }
-  :root[data-ask][data-tools] .map-legend { max-height: calc(100vh - var(--bar) - var(--tools-h, 0px) - 70px - var(--line-room)); }
-  :root[data-ask][data-strip][data-tools] .map-legend { max-height: calc(100vh - var(--bar) - var(--tools-h, 0px) - 134px - var(--line-room)); }
   [data-ask] .map-doors .more { bottom: calc(var(--line-room) + 50px); }
   [data-ask] .maybe-round { bottom: calc(var(--line-room) + 8px); }
   [data-ask] .maybes > .maybe-more { bottom: calc(var(--line-room) + 8px); }
   [data-ask] .call[data-size='large'] { bottom: var(--line-room); }
   [data-ask] .emptyplace { max-height: calc(50% - 62px - var(--line-room) - 6px); }
   /* The sheet has the room beside it only in a wide window: in a smaller one what stands in the corners waits till it is shut. */
-  [data-ask][data-tight] :is(.map-tilt, .hints) { visibility: hidden; }
-  [data-ask][data-tight='very'] :is(.map-legend, .zoomer) { visibility: hidden; }
-  /* Between the legend and the buttons of the camera, which one still wants while one talks. */
+  [data-ask][data-tight] .hints { visibility: hidden; }
+  [data-ask][data-tight='very'] .zoomer { visibility: hidden; }
+  /* Beside the buttons of the camera, which one still wants while one talks. */
   [data-ask][data-tight='some'] .askline { width: min(680px, calc(100vw - var(--west, 0px) - var(--beside-call, 0px) - var(--east, 0px) - 428px)); }
   /* Between two panels there is room for one of them. */
-  [data-ask][data-narrow] :is(.map-legend, .map-tilt) { visibility: hidden; }
+  [data-ask][data-narrow] .map-side { visibility: hidden; }
 }
-/* So low a window has no room for both under the strip of a call. */
-@media (max-height: 760px) and (min-width: 700px) { [data-ask][data-strip] .map-legend { display: none; } }
 @media (max-width: 1340px) { [data-ask] .hints { display: none; } }
 @media (max-width: 900px) and (min-width: 700px) { .ask-to button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .ask-to button { padding: 0 9px; } }
 
@@ -132,12 +124,12 @@ body.flip-back .askline { --east: 0px; }
   .ask-where button { flex: 1 1 0; height: 36px; }
   [data-ask] .tools { bottom: calc(var(--row-high, 64px) + 1px); z-index: 30; border-radius: 18px 18px 0 0; padding-bottom: 10px; }
   [data-ask]:not([data-plus]) .tools { display: none; }
-  [data-plus] :is(.map-steps.on, .map-tilt) { display: none; }
+  [data-plus] .map-steps.on { display: none; }
   [data-ask] :is(.dock, .west), [data-ask][data-dropped] .west { bottom: var(--row-high, 64px); height: calc(58vh - 40px); z-index: 27; }
   [data-ask] .kinds-all { bottom: calc(var(--row-high, 64px) + 8px); }
   /* What lies over the map hides its buttons, and does not stand on them. */
-  :is([data-over], [data-dock], [data-picked], [data-west], [data-dropped]) :is(.map-tilt, .map-steps.on) { display: none; }
-  [data-over]:has(.askline[data-size='large']) :is(.map-legend, .horizon b, .sift, .whohere, .map-place .switch, .map-strip) { visibility: hidden; }
+  :is([data-over], [data-dock], [data-picked], [data-west], [data-dropped]) .map-steps.on { display: none; }
+  [data-over]:has(.askline[data-size='large']) :is(.ways, .map-side, .horizon b, .sift, .whohere, .map-place .switch, .map-strip) { visibility: hidden; }
 }
 
 /* While the first view of the DNA page is up the line stands in it, under the name: what was said opens below. */

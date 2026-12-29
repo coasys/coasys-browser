@@ -1,7 +1,9 @@
 /* The browser's own look: Coasys Glow over We's roles (`trees/themes/glow-dark.tree`, `glow-light.tree`), and nothing here says a
    colour. Places are orbs with a ring, things are cards, what can be pressed is a pill. Nothing is written smaller than 11 px:
    what has no room for words is a shape and a number. */
-:root { --bar: 60px; --ease: cubic-bezier(0.2, 0.7, 0.2, 1); }
+/* Under the bar are two rows: `--row` is how far down the first begins, with the switch in its middle, and `--row2` the one below it.
+   `--under` is what the row of a call and its last line take over them. */
+:root { --bar: 60px; --under: 0px; --row: calc(var(--bar) + var(--under) + 8px); --row2: calc(var(--bar) + var(--under) + 50px); --ease: cubic-bezier(0.2, 0.7, 0.2, 1); }
 /* Short names for roles. They stand wherever a theme does, or they would be those of the theme around it. */
 :root, [data-themed] { --ground-tint: var(--we-role-sun); --line: var(--we-role-border); --dim: var(--we-role-text-muted); --surface: var(--we-role-surface); --shadow: var(--we-role-shadow); --mono: var(--we-font-mono, ui-monospace, monospace); }
 [data-tint='moss'], :where([data-ground='moss']) { --h: var(--we-role-place-moss); }
@@ -321,11 +323,26 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .bar { position: fixed; left: 0; right: 0; top: 0; height: var(--bar); z-index: 30; background: var(--surface); border-bottom: 1px solid var(--line); contain: layout style; }
 .horizon { position: fixed; left: 0; right: 0; top: var(--bar); z-index: 29; pointer-events: none; }
 .horizon i { display: block; height: 2px; background: var(--h); opacity: 0.75; }
-.horizon b { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; align-items: center; padding: 4px 11px; border-radius: 13px; background: var(--surface); border: 1px solid var(--line); font-size: 12px; font-weight: 600; }
-.horizon[data-view] b, [data-strip] .horizon b { display: none; }
+.horizon b { position: absolute; left: 12px; top: calc(var(--under) + 8px); box-sizing: border-box; height: 34px; display: flex; gap: 6px; align-items: center; padding: 0 12px; border-radius: 17px; background: var(--surface); border: 1px solid var(--line); font-size: 12px; font-weight: 600; }
+.horizon b span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* How one looks at it: one switch, in the middle of the first row. Its parts and what it opens look alike. */
+.ways { position: fixed; top: var(--row); z-index: 27; box-sizing: border-box; height: 34px; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 17px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.ways-all { position: fixed; inset: auto; margin: 0; box-sizing: border-box; min-width: 150px; max-width: calc(100vw - 16px); display: flex; flex-direction: column; gap: 2px; padding: 5px; border-radius: 17px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--we-role-text); }
+:is(.ways, .ways-all)[hidden] { display: none; }
+:is(.ways, .ways-all) button { display: flex; align-items: center; gap: 6px; height: 26px; max-width: 220px; padding: 0 11px; border: 0; border-radius: 13px; background: none; color: var(--dim); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+:is(.ways, .ways-all) button:hover { color: var(--we-role-text); background: color-mix(in oklab, var(--we-role-surface-raised) 60%, transparent); }
+:is(.ways, .ways-all) :is(button[aria-pressed='true'], [data-on]), .ways[data-folded] button { color: var(--we-role-text); }
+:is(.ways, .ways-all) :is(button[aria-pressed='true'], [data-on]) { background: var(--we-role-surface-raised); }
+:is(.ways, .ways-all) button:focus-visible { outline: 2px solid var(--we-role-focus); outline-offset: 1px; }
+:is(.ways, .ways-all) button span { overflow: hidden; text-overflow: ellipsis; }
+:is(.ways, .ways-all) .icon { flex: none; --icon-size: 15px; width: 15px; height: 15px; font-size: 15px; color: inherit; }
+.ways .caret { --icon-size: 11px; width: 11px; height: 11px; font-size: 11px; }
+:is(.ways, .ways-all) small { font-size: 11px; font-weight: 500; color: var(--dim); }
+.ways-all button { height: 36px; }
+.ways-all small { margin-left: auto; padding-left: 10px; }
 .horizon svg { width: 15px; height: 15px; }
 .meter { position: fixed; left: 50%; bottom: 0; translate: -50% 0; z-index: 11; pointer-events: none; font: 11px/1.4 var(--mono); white-space: pre; padding: 3px 10px; border-radius: 8px 8px 0 0; background: var(--surface); color: var(--dim); }
-:is(.saying, .wants) { position: fixed; left: 50%; top: calc(var(--bar) + 14px); translate: -50% 0; z-index: 40; max-width: min(640px, calc(100vw - 24px)); padding: 8px 16px; border-radius: 16px; background: var(--we-role-text); color: var(--we-role-ground); font-weight: 600; font-size: 13px; }
+:is(.saying, .wants) { position: fixed; left: 50%; top: var(--row2); translate: -50% 0; z-index: 40; max-width: min(640px, calc(100vw - 24px)); padding: 8px 16px; border-radius: 16px; background: var(--we-role-text); color: var(--we-role-ground); font-weight: 600; font-size: 13px; }
 
 .saying button { margin-left: 12px; padding: 4px 12px; border-radius: 13px; border: 1px solid currentColor; background: none; font-weight: 700; cursor: pointer; }
 .rail { position: fixed; left: 12px; top: calc(var(--bar) + 58px); z-index: 22; width: 116px; display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 22px; background: color-mix(in oklab, var(--surface) 94%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); }
@@ -337,7 +354,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .rail hr { border: 0; border-top: 1px solid var(--line); margin: 5px 2px; width: auto; }
 .rail .v { font-size: 11.5px; line-height: 1.35; color: var(--dim); padding: 0 8px 3px; }
 .rail .v b { display: block; color: var(--we-role-text); }
-.saybar { position: fixed; left: 50%; top: calc(var(--bar) + 12px); translate: -50% 0; z-index: 23; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; max-width: calc(100vw - 300px); padding: 6px 8px 6px 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); font-weight: 600; font-size: 13px; }
+.saybar { position: fixed; left: 50%; top: var(--row2); translate: -50% 0; z-index: 23; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; max-width: calc(100vw - 300px); padding: 6px 8px 6px 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); font-weight: 600; font-size: 13px; }
 .saybar.plan { border: 2px solid var(--we-role-focus); }
 .saybar:has(.quiet) { padding: 4px 14px; border: 0; box-shadow: none; background: none; color: var(--dim); font-size: 12px; font-weight: 500; }
 .saybar, .hello, .saying { left: calc((100vw + var(--west, 0px) - var(--east, 0px)) / 2) !important; }
@@ -353,26 +370,25 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .hints { position: fixed; left: 14px; bottom: 16px; z-index: 20; display: flex; gap: 12px; flex-wrap: wrap; max-width: 330px; font-size: 12px; color: var(--dim); }
 kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--we-role-text); }
 
-.hello { position: fixed; left: 50%; top: calc(var(--bar) + 10px); translate: -50% 0; z-index: 24; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(760px, calc(100vw - 24px)); padding: 9px 10px 9px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--h); box-shadow: var(--shadow); }
+.hello { position: fixed; left: 50%; top: var(--row2); translate: -50% 0; z-index: 24; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(760px, calc(100vw - 24px)); padding: 9px 10px 9px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--h); box-shadow: var(--shadow); }
 .hello b { font-size: 15px; white-space: nowrap; }
 /* What is new since one was last here: one line where the greeting stands, its numbers pressed one by one. It breaks before it lies on the bar at a side. */
-.since { position: fixed; left: calc((100vw + var(--west, 0px) - var(--east, 0px)) / 2); top: calc(var(--bar) + 10px); translate: -50% 0; z-index: 24; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; width: max-content; max-width: max(360px, calc(100vw - var(--west, 0px) - var(--east, 0px) - 600px)); padding: 7px 8px 7px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--we-role-place-lilac); box-shadow: var(--shadow); font-size: 13px; }
+.since { position: fixed; left: calc((100vw + var(--west, 0px) - var(--east, 0px)) / 2); top: var(--row2); translate: -50% 0; z-index: 24; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; width: max-content; max-width: max(360px, calc(100vw - var(--west, 0px) - var(--east, 0px) - 600px)); padding: 7px 8px 7px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--we-role-place-lilac); box-shadow: var(--shadow); font-size: 13px; }
 .since b { font-size: 14px; white-space: nowrap; margin-right: 2px; }
 .since button { min-height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid var(--line); background: transparent; color: var(--we-role-text); font-weight: 600; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
 .since button:hover { border-color: var(--we-role-border-strong); background: var(--we-role-surface-raised); }
 .since .x { width: 30px; padding: 0; font-size: 17px; font-weight: 500; }
-/* Under the strip of a call what stands at the sides is lower, and by more than it takes: the line takes the row below. */
-[data-strip] .since { margin-top: 72px; top: calc(var(--bar) + 58px); }
-/* Over a list the filter is a bar across the upper edge. */
-[data-list] .since { top: calc(var(--bar) + 58px); }
+/* Over a list the filter has that row, and the line is below it. */
+[data-list] .since { top: calc(var(--row2) + 42px); }
+/* And a greeting is for the map: it is there again with it. */
+@media (min-width: 700px) { [data-list] .hello { display: none; } }
 /* And the rows begin below the line. */
 [data-since] .listing { margin-top: calc(var(--since-h) + 8px); }
-/* In a narrower window it has a row of its own, under what stands at the two sides of the upper edge. */
-@media (max-width: 1100px) { .since { top: calc(var(--bar) + 58px); max-width: calc(100vw - var(--west, 0px) - var(--east, 0px) - 24px); } }
+@media (max-width: 1100px) { .since { max-width: calc(100vw - var(--west, 0px) - var(--east, 0px) - 24px); } }
 /* Beside the window of a call. */
-@media (min-width: 701px) { :root:has(.call[data-size='middle']:not([hidden])) .since { top: calc(var(--bar) + 58px); margin-left: 150px; max-width: max(300px, calc(100vw - var(--west, 0px) - var(--east, 0px) - 680px)); } }
+@media (min-width: 701px) { :root:has(.call[data-size='middle']:not([hidden])) .since { margin-left: 150px; max-width: max(300px, calc(100vw - var(--west, 0px) - var(--east, 0px) - 680px)); } }
 /* On a phone that row is taken too, by who else is here and by how the map stands: it is the one below. */
-@media (max-width: 700px) { .since { top: calc(var(--bar) + 102px); width: calc(100vw - 16px); max-width: none; justify-content: flex-start; padding-left: 10px; } .since b { flex-basis: 100%; } .since .x { margin-left: auto; }
+@media (max-width: 700px) { .since { top: calc(var(--row2) + 44px); width: calc(100vw - 16px); max-width: none; justify-content: flex-start; padding-left: 10px; } .since b { flex-basis: 100%; } .since .x { margin-left: auto; }
   /* What stands at the corner of the place itself goes below it. */
   [data-since] .rim:not(.next, .of-sheet) { margin-top: calc(var(--since-h) + 56px); } }
 
@@ -413,9 +429,9 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 .west { position: fixed; left: 0; top: var(--bar); bottom: 0; width: 320px; z-index: 26; display: flex; flex-direction: column; background: var(--surface); border-right: 1px solid var(--line); contain: layout style; }
 [data-dropped] .west { bottom: auto; height: min(640px, calc(100vh - var(--bar) - 24px)); left: 12px; top: calc(var(--bar) + 8px); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 18px 50px rgb(0 0 0 / 0.35); overflow: hidden; z-index: 36; }
 [data-west] :is(.rail, .horizon b, .hints) { translate: 320px 0; }
-[data-strip] :is(.saybar, .saying, .hello, .rail, .sift, .whohere) { margin-top: 72px; }
-/* On a phone the call takes more than one row, and what is said stands below all of it: its buttons are to be pressed. */
-@media (max-width: 699px) { .saying { width: max-content; } [data-strip] .saying { margin-top: calc(var(--strip, 66px) - 4px); } }
+[data-strip] { --under: max(78px, calc(var(--strip, 60px) + 18px)); }
+[data-strip] .rail { margin-top: var(--under); }
+@media (max-width: 699px) { .saying { width: max-content; } }
 .outline { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 10px 10px; }
 .outline input { font: inherit; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--we-role-surface-sunken); color: inherit; }
 .outline .found { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 0; }
@@ -642,8 +658,13 @@ dialog { color: var(--we-role-text); }
   .dock, .west, [data-dropped] .west { bottom: 0; left: 0; right: 0; width: auto; top: auto; height: 58vh; border-left: 0; border-top: 1px solid var(--line); border-radius: 20px 20px 0 0; box-shadow: 0 -12px 40px rgb(0 0 0 / 0.4); }
   [data-west] :is(.rail, .horizon b, .hints) { translate: none; }
   .rail, .faces { display: none; }
+  .horizon b { left: 10px; max-width: calc(100vw - 232px); }
+  .ways { height: 36px; border-radius: 18px; top: calc(var(--row) - 1px); }
+  .ways button { height: 28px; }
+  .ways-all button { height: 44px; border-radius: 13px; font-size: 14px; }
+  [data-list] .since { top: calc(var(--row2) + 74px); }
   .icon { --icon-size: 1.15em; }
-  .saybar { max-width: calc(100vw - 16px); top: calc(var(--bar) + 44px); width: max-content; }
+  .saybar { max-width: calc(100vw - 16px); top: var(--row2); width: max-content; }
   .hello { top: auto; bottom: 76px; width: calc(100vw - 24px); flex-wrap: wrap; }
   .hello .say { flex: 1 1 200px; }
   .ad4m { right: 12px; top: calc(var(--bar) + 10px); bottom: auto; }

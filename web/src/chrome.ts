@@ -49,7 +49,8 @@ export class Horizon {
     this.el.dataset.tint = label ? tintOf(label.hue) : '';
     const b = this.el.querySelector('b')!;
     b.innerHTML = kind ? ICONS[kind as 'private'] : '';
-    b.append(text);
+    b.append(el('span', '', text));
+    b.title = text;
   }
 }
 

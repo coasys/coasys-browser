@@ -124,8 +124,8 @@ button.my-title { cursor: pointer; }
 .my-back we-icon { font-size: 17px; color: inherit; }
 [data-my='full'] .my-back { opacity: 1; visibility: visible; }
 /* So little is seen of the place then that its own words would only stand under these. */
-[data-my='full'] :is(.horizon b, .sift, .tools, .hello, .since, .saybar, .rail, .map-legend, .map-tilt, .map-steps, .zoomer) { visibility: hidden; }
-[data-strip][data-my='full'] .my-back { top: calc(var(--bar) + 72px); height: 92px !important; }
+[data-my='full'] :is(.horizon b, .sift, .tools, .hello, .since, .saybar, .rail, .ways, .map-side, .map-steps, .zoomer) { visibility: hidden; }
+[data-strip][data-my='full'] .my-back { top: calc(var(--bar) + var(--under)); height: 92px !important; }
 @media (max-height: 699px) and (min-width: 700px) {
   .my-inside { padding-top: 104px; }
   .my-place { --d: 62px; }

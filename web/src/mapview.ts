@@ -20,9 +20,10 @@ import { Strip } from './strip';
 import { faceOf } from './takes';
 import { MapWho, thingId } from './mapwho';
 import type { Solid } from './seats';
-import { offerAt, PlaceViews, type Asks, type Mounted, type Offer } from './mapviews';
+import { offerAt, offersAt, PlaceViews, type Asks, type Mounted, type Offer } from './mapviews';
 import { el } from './panel';
 import type { Plane } from './plane';
+import { MapSide } from './mapside';
 import { Tilt } from './tilt'; // SEAM(map-m1)
 import { branch, elbow } from './byhand';
 import { tieOfMap } from './connect';
@@ -48,7 +49,7 @@ const ROUND = [DONE, WAY, YES, HELD, NOT, NONE];
 const round = (m: Drawing): number[] => [...ROUND, ...m.marks.keys()].filter((b, k) => k < ROUND.length || b >= ROUND.length);
 /** The bar, and what may lie under it at the upper edge. */
 const TOP = 64;
-const HEAD = '.sift, .whohere, .map-legend, .hello, .saybar, .since, .horizon b, .call[data-size=small]';
+const HEAD = '.ways, .sift, .whohere, .map-side, .hello, .saybar, .since, .horizon b, .call[data-size=small]';
 /** So many ways out are named at the edge. */
 const DOORS = 6;
 /** Where no more than so many are in the window each has its name, as far as there is room. */
@@ -95,6 +96,8 @@ export class MapView {
   private er = new Float64Array(0);
   private al = new Float32Array(0);
   private key_ = el('div', 'map-legend');
+  /** Where the legend and the tilt stand. */
+  readonly column: MapSide;
   private doors = el('div', 'map-doors');
   /** The flow whose own words are said, by its number; and which things a word is pointed at for. */
   private words_?: number;
@@ -105,6 +108,8 @@ export class MapView {
   private covers: DOMRect[] = [];
   /** What stands at the sides of the map and at its lower edge. */
   private free = { left: 0, right: 0, low: 0 };
+  /** How much of that the tools take. */
+  private aside = 0;
   private legendOf = '';
   private doorsOf = '';
   /** How long the last pictures took to draw, for who measures it. */
@@ -126,12 +131,14 @@ export class MapView {
     this.canvas.className = 'map';
     this.canvas.setAttribute('aria-hidden', 'true');
     host.prepend(this.canvas);
-    host.append(this.near, this.faces, this.doors, this.key_, this.strip.el, this.tip, this.told);
+    host.append(this.near, this.faces, this.doors, this.strip.el, this.tip, this.told);
     // SEAM(map-m1): the tilt of the ground, kept while the map is open.
-    this.tilt = new Tilt(host, plane, world, () => this.soon());
+    this.column = new MapSide(host, () => this.soon());
+    this.column.body.append(this.key_);
+    this.tilt = new Tilt(this.column.body, plane, world, () => this.soon());
     plane.tipped = this.tilt;
     // SEAM(map-m3): a view sits at the place of a thing. The one of the place one is in is at the upper edge.
-    this.places = new PlaceViews(host, (id) => offerAt(this.world as unknown as Asks, id), (offer, el, broke) => this.mountAt(offer, el, broke), () => this.soon());
+    this.places = new PlaceViews(host, (id, view) => (view === undefined ? undefined : this.offers(id).find((o) => o.view === view)) ?? offerAt(this.world as unknown as Asks, id), (offer, el, broke) => this.mountAt(offer, el, broke), () => this.soon());
     plane.holds = () => this.places.open;
     this.key_.hidden = this.doors.hidden = true;
     this.told.setAttribute('role', 'status');
@@ -164,6 +171,11 @@ export class MapView {
   get opened(): string | undefined {
     return this.places.opened;
   }
+  /** The views of a thing, and which of them is open over the map of the place one is in. */
+  offers = (id: string): Offer[] => offersAt(this.world as unknown as Asks, id);
+  get viewing(): string | undefined { return this.on ? this.places.viewing(this.plane.current) : undefined; }
+  /** One of these views is opened there, or the map is to be seen again. */
+  view(name?: string): void { this.places.choose(this.plane.current, name); }
   onOpen?: () => void;
   /** Somebody came to a thing, or went. */
   onPeople?: () => void;
@@ -448,7 +460,7 @@ export class MapView {
         const m = self.level?.map;
         const box = (q: DOMRect, heavy: number): Solid => ({ box: [q.x, q.y, q.right, q.bottom], heavy });
         const host = self.host.getBoundingClientRect();
-        const over = [...self.covers, ...[...document.querySelectorAll('.map-legend, .map-strip, .call[data-size=small], .whohere, .map-steps button, .rim, .horizon b, .hints, .saying, .zoomer, .my-corner, .since, .call-node, .maybe-ghost, .maybe-card, .maybe-round, .maybe-more:not([hidden]), .map-takes > .taker')].filter((e) => !but || !e.matches(but)).map((e) => e.getBoundingClientRect()).filter((q) => q.width)];
+        const over = [...self.covers, ...[...document.querySelectorAll('.ways, .map-side, .map-strip, .call[data-size=small], .whohere, .map-steps button, .rim, .horizon b, .hints, .saying, .zoomer, .my-corner, .since, .call-node, .maybe-ghost, .maybe-card, .maybe-round, .maybe-more:not([hidden]), .map-takes > .taker')].filter((e) => !but || !e.matches(but)).map((e) => e.getBoundingClientRect()).filter((q) => q.width)];
         return [
           ...over.map((q) => box(q, 8)),
           ...(self.doors.hidden ? [] : self.boxes).map((q) => box(q, 4)),
@@ -554,10 +566,13 @@ export class MapView {
     const fade = this.world.lineFade(it.path.at(-1)!);
     // Before anything is written: what is asked for after that makes the page work out all of it again.
     if (!this.plane.moving && !this.helds.length) {
-      this.covers = [...document.querySelectorAll('.rail, .map-legend, .map-tilt, .dock, .west, .tools, .askline, .writer, .sift, .since, .map-place .switch')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0); // SEAM(map-m1)
+      this.covers = [...document.querySelectorAll('.ways, .rail, .map-side, .side-in, .dock, .west, .tools, .askline, .writer, .sift, .since, .map-place .switch')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0); // SEAM(map-m1)
       const css = getComputedStyle(document.documentElement);
       const [west, call, right, low] = ['--west', '--beside-call', '--east', '--line-room'].map((n) => parseFloat(css.getPropertyValue(n)) || 0) as [number, number, number, number];
       this.free = { left: west + call, right, low };
+      this.column.lay(low, this.w < 700);
+      const tools = this.w < 700 ? undefined : document.querySelector('.tools')?.getBoundingClientRect();
+      this.aside = tools?.width ? Math.max(0, tools.right - (west + call)) : 0;
       const mid = (this.w + west + call - right) / 2;
       const over = [...document.querySelectorAll(HEAD)].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0 && q.y < 160 && q.x < mid + 110 && q.right > mid - 110);
       this.head = Math.max(TOP, ...over.map((q) => q.bottom));
@@ -676,7 +691,7 @@ export class MapView {
     this.edges = undefined;
     this.drawn?.(); // SEAM(call)
     // SEAM(map-m3)
-    this.places.look({ key: m, n, moving: this.plane.moving, held: this.plane.current, frame: { w: this.w, h: this.h, top: this.head, ...this.free }, read: (i, s) => { const t = m.things[i]!; s.id = t.id; s.x = sx[i]!; s.y = sy[i]!; s.r = this.isBox(m, i) ? 0 : sr[i]!; s.cx = ex[i]!; s.cy = ey[i]!; s.reach = er[i]!; s.seen = al[i]!; }, words: () => this.words_on(m, n) });
+    this.places.look({ key: m, n, moving: this.plane.moving, held: this.plane.current, aside: this.aside, frame: { w: this.w, h: this.h, top: this.head, ...this.free }, read: (i, s) => { const t = m.things[i]!; s.id = t.id; s.x = sx[i]!; s.y = sy[i]!; s.r = this.isBox(m, i) ? 0 : sr[i]!; s.cx = ex[i]!; s.cy = ey[i]!; s.reach = er[i]!; s.seen = al[i]!; }, words: () => this.words_on(m, n) });
     this.heed();
     this.took.push(performance.now() - t0);
     if (this.took.length > 600) this.took.shift();
@@ -1258,13 +1273,13 @@ export class MapView {
   /** In the words every flow shares, or in those of one: of all that hangs below where one is. */
   private legend(m: Drawing, on: boolean): void {
     // Of a place with nothing in it there is nothing to say yet.
-    this.key_.hidden = !on || !m.things.length;
-    if (this.key_.hidden) return;
+    // Nor beside a view that is open: it is of the map.
+    if (!on || !m.things.length || this.places.whole(this.plane.current)) return this.column.hide();
+    this.column.el.hidden = this.key_.hidden = false;
     const B = m.marks.length;
     const flows = m.flows.map((_, f) => m.things.reduce((n, x) => n + (x.flow === f ? 1 : 0), 0));
     const some = m.flows.map((_, f) => f).filter((f) => flows[f]);
-    const tree = this.world.asTree(this.plane.current); // SEAM(map-m2)
-    const now = JSON.stringify([m.name, m.guess, Boolean(m.hung), m.things.length, this.words_, m.flows.map((f) => f.name), m.tops.map((i) => Array.from(m.sums.subarray(i * B, (i + 1) * B))), m.loose, m.missing, tree, this.world.byHand(this.plane.current), this.world.places(this.plane.current)]);
+    const now = JSON.stringify([m.name, m.guess, Boolean(m.hung), m.things.length, this.words_, m.flows.map((f) => f.name), m.tops.map((i) => Array.from(m.sums.subarray(i * B, (i + 1) * B))), m.loose, m.missing, this.world.byHand(this.plane.current), this.world.places(this.plane.current)]);
     if (now === this.legendOf) return;
     this.legendOf = now;
     // Where all are in one flow there is nothing to share: its own words say more.
@@ -1274,6 +1289,7 @@ export class MapView {
       const dot = el('i');
       dot.style.background = colour;
       e.append(dot, el('span', '', word), el('b', '', n.toLocaleString('en-GB')));
+      e.title = `${word}: ${n}`;
       e.onpointerenter = () => { this.lit = fits; this.soon(); };
       e.onpointerleave = () => { this.lit = undefined; this.soon(); };
       return e;
@@ -1315,21 +1331,21 @@ export class MapView {
     if (m.guess) rows.push(el('p', '', m.hung ? `What nobody put below another stands by: ${m.guess}.` : `Nothing here says what belongs to what. It stands by: ${m.guess}.`));
     if (m.loose) rows.push(el('p', '', `${m.loose} hang on nothing here`));
     for (const why of m.missing) rows.push(el('p', 'left-out', why));
-    const place = el('div', 'own place'); // SEAM(map-m2)
-    for (const [word, on] of [['Round', false], ['Tree', true]] as [string, boolean][]) { const b = press(word, () => this.world.setTree(this.plane.current, on, this.plane.chosen)); if (on === tree) b.classList.add('on'); b.setAttribute('aria-pressed', String(on === tree)); place.append(b); }
     const n = this.world.byHand(this.plane.current);
     if (n && this.world.places(this.plane.current)) {
       const b = press('Tidy up', () => { this.world.letBack(this.plane.current); });
       b.append(el('small', '', ` ${n} put by hand`));
       b.className = 'tidy';
       b.title = `${n} ${n === 1 ? 'thing was' : 'things were'} put somewhere by hand. Press to let ${n === 1 ? 'it' : 'them all'} go back to where the map has ${n === 1 ? 'it' : 'them'}`;
+      const place = el('div', 'own place'); // SEAM(map-m2)
       place.append(b);
+      rows.push(place);
     }
-    rows.unshift(place);
     // The one that was pressed by a key is made anew: the keys stay on it, or on the one that leads back.
     const had = this.key_.contains(document.activeElement) ? document.activeElement!.textContent : undefined;
     this.key_.replaceChildren(...rows);
     if (had !== undefined) { const all = [...this.key_.querySelectorAll('button')]; (all.find((b) => b.textContent === had) ?? all.at(-1))?.focus({ preventScroll: true }); }
+    this.column.look(rows[0]!.textContent!, [...this.key_.querySelectorAll<HTMLElement>('.row > i')].map((i) => i.style.background), m.missing.join(' '));
   }
 
   // ---- the ways out of a thing one is in ----
@@ -1412,7 +1428,8 @@ export class MapView {
   private clear(): void {
     for (const e of this.cards.values()) e.remove();
     this.cards.clear();
-    this.near.hidden = this.tip.hidden = this.key_.hidden = this.doors.hidden = this.strip.el.hidden = this.faces.hidden = true;
+    this.column.hide();
+    this.near.hidden = this.tip.hidden = this.doors.hidden = this.strip.el.hidden = this.faces.hidden = true;
     this.tilt.hide(); // SEAM(map-m1)
   }
   /** Where a card can stand so that nothing lies over it: beside what does, when that is near. */
@@ -1689,7 +1706,7 @@ export class MapView {
     }
     // Back from a face, the thing under the pointer is told of anew.
     if (this.tip.dataset.who) delete this.tip.dataset.who, (this.hover = -1);
-    const over = (e.target as Element).closest?.('.map-near button, .map-doors button, .map-legend, .map-strip, .map-tilt, .map-place') || !(e.target as Element).closest?.('.stage'); // SEAM(map-m1), SEAM(map-m3)
+    const over = (e.target as Element).closest?.('.map-near button, .map-doors button, .map-side, .map-strip, .map-place') || !(e.target as Element).closest?.('.stage'); // SEAM(map-m1), SEAM(map-m3)
     const i = over ? -1 : this.pick(e.clientX - box.left, e.clientY - box.top);
     if (i !== this.hover) {
       this.hover = i;

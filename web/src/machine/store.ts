@@ -6,7 +6,9 @@ export function noIdentityStore(blocked: string | null | undefined): boolean {
   return /no identity store|no-store-keys/i.test(blocked ?? '');
 }
 
-/** The first step of the guide. When no identity can be made, that is the first thing it says. */
+/** The first step of the guide. When no identity can be made, that is the first thing it says, and the line about making one later is left out. */
 export function identityGuide(blocked: string | null | undefined, usual: string): string {
-  return noIdentityStore(blocked) ? `${NO_IDENTITY_STORE} ${usual}` : usual;
+  if (!noIdentityStore(blocked)) return usual;
+  const rest = usual.replace(/\s*You can make it later\b[\s\S]*$/, '').trim();
+  return rest ? `${NO_IDENTITY_STORE} ${rest}` : NO_IDENTITY_STORE;
 }

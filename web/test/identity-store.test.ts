@@ -16,4 +16,9 @@ test('no identity store is said in the guide, and a lost key is not that', () =>
   assert.equal(said.includes(USUAL), true);
   assert.equal(identityGuide(LOST, USUAL), USUAL);
   assert.match(NO_IDENTITY_STORE, /You can go on without one/);
+  const later = `${USUAL} You can make it later, behind the gear under “Your identity”: what you made before stays yours.`;
+  const fixed = identityGuide('This universe has no identity store.', later);
+  assert.match(fixed, /can not be made here/);
+  assert.doesNotMatch(fixed, /make it later/i);
+  assert.match(fixed, /begin at once/);
 });

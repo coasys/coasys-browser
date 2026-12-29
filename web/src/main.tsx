@@ -886,8 +886,8 @@ dock.append(callPage.el);
 world.callRows = (source, listed) => {
   const known = () => called.known(world.at(`${source}|`));
   const first = known();
-  if (!first?.list.length || listed.includes(first.group)) return undefined;
-  return { hue: 295, columns: [{ key: 'who', label: 'who was there', type: 'string' }, { key: 'out', label: 'kept of it', type: 'number' }, { key: 'now', label: 'how it is', type: 'string' }], rows: () => { const out = world.cameOut(source); return (known()?.list ?? []).map((c) => node('RECORD', c.id, node('OF', first.group), node('NAME', nameOfCall(c)), node('who', peopleIn(c, (did) => personOf(source, did).name)), ...(out.get(c.id)?.length ? [node('out', out.get(c.id)!.length)] : []), ...(c.live ? [node('now', 'runs now')] : []), node('BY', c.who[0] ?? ''), node('AT', c.since))); } };
+  if (!first?.list.length || listed.includes(first.of)) return undefined;
+  return { hue: 295, columns: [{ key: 'who', label: 'who was there', type: 'string' }, { key: 'out', label: 'kept of it', type: 'number' }, { key: 'now', label: 'how it is', type: 'string' }], rows: () => { const out = world.cameOut(source); return (known()?.list ?? []).map((c) => node('RECORD', c.id, node('OF', first.of), node('NAME', nameOfCall(c)), node('who', peopleIn(c, (did) => personOf(source, did).name)), ...(out.get(c.id)?.length ? [node('out', out.get(c.id)!.length)] : []), ...(c.live ? [node('now', 'runs now')] : []), node('BY', c.who[0] ?? ''), node('AT', c.since))); } };
 };
 map.drawn = () => (callNodes!.drawn(), maybes!.drawn(), callers!.drawn(), linking!.drawn());
 // Who takes a thing: the faces of the people of the place, beside the chosen one.

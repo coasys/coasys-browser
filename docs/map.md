@@ -44,7 +44,7 @@ tree it is: About, "Show it as a tree".
 The map of a space goes by the links its kinds have, from either end and to one or many (`hanging.ts`): a task that names what it is part of, or a
 goal that names all it requires. Where a kind is linked to itself that is the tree, and things of other kinds hang on it by a field that leads into
 it. What hangs on several stands at the first, and has a line to the others; a circle is opened. Only the tree is laid out (`place.ts`): a note
-beside a thing is a slip at it, and what hangs on nothing waits in a heap at the right edge, so none of them moves anything. A call is no thing here.
+beside a thing is a slip at it, and what hangs on nothing waits in a heap at the right edge, so none of them moves anything. A call is no thing here: it stands beside the tree ([calls.md](calls.md#calls-on-the-map)).
 
 How a thing stands is said by its flow, or by a field with a few words (`stand.ts`). A word that names a colour is drawn in it; besides red, yellow
 and green another colour is not counted. What has others below it that say how they stand takes it from them, as a ring, and is asked itself only

@@ -202,7 +202,7 @@ export class Calls {
     return rows.filter((r) => r[0] === 'RECORD' && textOf(r, started)).map((r) => this.tells(source, r, { started, ended, present }));
   }
   /** All of them, from one question: nothing is asked of each, for a place can have hundreds. Whether one runs is looked at for the last ones. */
-  known(place: Place | undefined, many = 300): { group: string; list: Omit<Held, 'lines' | 'waits'>[]; waits: boolean } | undefined {
+  known(place: Place | undefined, many = 300): { /** The kind they are of. */ of: string; list: Omit<Held, 'lines' | 'waits'>[]; waits: boolean } | undefined {
     const tree = place?.tree;
     const action = tree && (offered(tree).find(this.isCall) ?? offered(tree, 'SHOWS').find(this.isCall));
     if (!action) return undefined;
@@ -216,7 +216,7 @@ export class Calls {
       const listed = (r[3].find((x) => x[0] === 'GROUP' && textOf(x, 'NAME') === present)?.[3] ?? []).filter((x) => x[0] === 'REF').map((x) => String(x[1]));
       return { source, id, title: textOf(r, 'title') ?? textOf(r, 'name') ?? '', since: textOf(r, started) ?? '', until: live ? '' : over, live, who: [...new Set([...listed, textOf(r, 'BY') ?? ''])].filter(Boolean) };
     });
-    return { group: action.into, list, waits: !g || Boolean(part(g, 'PENDING')) };
+    return { of: action.of || action.into, list, waits: !g || Boolean(part(g, 'PENDING')) };
   }
   /** New things nobody has kept or skipped, and changes nobody has looked at. */
   private waits(source: string, id: string): number {

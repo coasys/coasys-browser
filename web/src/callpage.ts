@@ -26,7 +26,7 @@ export interface PageHost {
 const [SAID, MORE, SHOWN] = [40, 100, 30];
 
 export class CallPage {
-  readonly el = el('div', 'inspector call-page');
+  readonly el = el('div', 'call-page');
   private key = '';
   private id = '';
   private many = SAID;

@@ -1,7 +1,8 @@
 /**
  * What is picked, in full, at the right: made from the description of its kind, so there is nothing here for any one kind. The parts are
- * always in this order: what it is and its name, its fields, its connections, what it belongs to, what is in it, who made it
- * and when, what can be done. A part with nothing in it is left out. It lies over the canvas: nothing there moves for it.
+ * always in this order: what it is and its name, how it stands (what has a few choices, and the steps), what is in it, its fields, its
+ * connections, what it belongs to, who made it and when, what can be done. A part with nothing in it is left out. It lies over the
+ * canvas: nothing there moves for it.
  */
 import type { Connections } from './connect';
 import type { Ask } from './hands';
@@ -9,7 +10,7 @@ import { icon } from './icon';
 import { type Levels, split } from './levels';
 import { tintOf } from './look';
 import { el, rows } from './panel';
-import { offered } from './can';
+import { offered, type Offered } from './can';
 
 export interface InspectorHost {
   world: Levels & { connections: Connections };
@@ -22,6 +23,10 @@ export interface InspectorHost {
   shut(): void;
   /** What the browser itself can do with it on the canvas: open it there, connect it. */
   extra(id: string): HTMLElement[];
+  /** What can be put in it, each kind once. */
+  adds(id: string, offered: Offered[]): Offered[];
+  /** Where one writes at once, on a phone. */
+  field(id: string): HTMLElement | undefined;
 }
 const MOST = 12;
 const upper = (s: string): string => s.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
@@ -53,7 +58,10 @@ export class Inspector {
     const ties = world.connections.list(level).filter((c) => c.a === it || c.b === it);
     const up = world.lines(level).filter(([, k]) => k === it).map(([p]) => p);
     const inside = world.inBranch(level, it);
-    const adds = offered(t).filter((a) => a.kind === 'add');
+    const can = offered(t);
+    const adds = this.host.adds(it, can.filter((a) => a.kind === 'add'));
+    const steps = new Set(can.filter((a) => a.kind === 'step').map((a) => `${it}/!${a.name}`));
+    const choices = new Set(can.filter((a) => a.kind === 'edit').flatMap((a) => a.params).filter((p) => p.options.length).map((p) => p.name));
     const rim = world.rim(it);
     const back = world.back(it);
     // Who made it and when has a part of its own; an empty field nobody can write says nothing.
@@ -78,7 +86,11 @@ export class Inspector {
     const acts = el('div', 'picks');
     const into = press('Go in', () => this.host.enter(it), 'go');
     into.dataset.enter = 'yes';
-    acts.append(into, ...(rim?.acts ?? []).map((a) => { const b = press(a.title, () => ask(a, acts), a.danger ? 'danger' : ''); b.dataset.act = a.title; return b; }));
+    const act = (by: HTMLElement) => (a: NonNullable<typeof rim>['acts'][number]) => { const b = press(a.title, () => ask(a, by), a.danger ? 'danger' : ''); b.dataset.act = a.title; return b; };
+    const stepping = el('div', 'picks');
+    stepping.append(...(rim?.acts ?? []).filter((a) => steps.has(a.id)).map(act(stepping)));
+    acts.append(into, ...(rim?.acts ?? []).filter((a) => !steps.has(a.id)).map(act(acts)));
+    const written = (list: typeof fields): HTMLElement[] => (list.length ? [rows(list, (field, box) => { const e = el('div', 'edit'); box.append(e); box.classList.add('writing'); this.host.ask(world.ask([field]), e, () => { e.remove(); box.classList.remove('writing'); this.shown = ''; this.look(this.id); }); })] : []);
     const said = (c: (typeof ties)[number]): HTMLElement => (c.a === it ? link(c.b, c.words || 'connected with') : ((p) => (p.append(` ${c.words || 'is connected with'} this`), p))(link(c.a)));
     const maker = (did: string, who: string, when: string): HTMLElement => {
       if (!did) return el('p', '', `Made by ${who}, ${when}`);
@@ -92,11 +104,12 @@ export class Inspector {
     };
     const made = [...(back ? [maker(back.did, back.who, back.when), el('p', back.tone === 'invalid' ? 'note' : 'for', `Signature: ${back.signed}`)] : [])];
     this.el.replaceChildren(
-      head, el('h2', '', label.name), ...(about?.whatFor ? [el('p', 'for', about.whatFor)] : []), ...((x) => (x.length ? [((d) => (d.append(...x), d))(el('div', 'picks here'))] : []))(this.host.extra(it)),
-      ...(fields.length ? [rows(fields, (field, box) => { const e = el('div', 'edit'); box.append(e); box.classList.add('writing'); this.host.ask(world.ask([field]), e, () => { e.remove(); box.classList.remove('writing'); this.shown = ''; this.look(this.id); }); })] : []),
+      head, el('h2', '', label.name), ...((f) => (f ? [f] : []))(this.host.field(it)), ...(about?.whatFor ? [el('p', 'for', about.whatFor)] : []), ...((x) => (x.length ? [((d) => (d.append(...x), d))(el('div', 'picks here'))] : []))(this.host.extra(it)),
+      ...part('How it stands', ...written(fields.filter((f) => choices.has(f.name))), ...(stepping.childElementCount ? [stepping] : [])),
+      ...part(inside.length ? `Inside · ${inside.length}` : 'Inside', ...inside.slice(0, MOST).map((i) => link(i)), ...(inside.length > MOST ? [el('p', 'for', `and ${inside.length - MOST} more: go in to see them`)] : []), ...(adds.length ? [make] : [])),
+      ...part('Fields', ...written(fields.filter((f) => !choices.has(f.name)))),
       ...part('Connections', ...ties.filter((c) => !c.main).map(said)),
       ...part('Belongs to', ...up.map((u) => link(u))),
-      ...part(inside.length ? `Inside · ${inside.length}` : 'Inside', ...inside.slice(0, MOST).map((i) => link(i)), ...(inside.length > MOST ? [el('p', 'for', `and ${inside.length - MOST} more: go in to see them`)] : []), ...(adds.length ? [make] : [])),
       ...part('History', ...made),
       ...part('What you can do', acts, ...(rim?.note ? [el('p', 'note', rim.note)] : [])),
     );

@@ -131,13 +131,13 @@ export class Offers {
     return all.filter((t) => { const rest = t.shape.properties.filter((p) => isWritable(p) && p !== t.field); return said ? t.shape.parents.some((i) => interfaces.includes(i)) : rest.length === 1 && typeOf(rest[0]) === 'string' && !rest[0].in?.length && !isMany(rest[0]); });
   }
 
+  /** The sentence of a field is for a model, and stands in the description: whoever writes is asked in other words (`KindSet.asks`). */
   private params(shape: Shape, but?: PropertyShape): Tree[] {
     return shape.properties.filter((p) => isWritable(p) && p !== but).map((p) => {
       const tree = n('PARAM', null, n('NAME', p.name!), n('TYPE', typeOf(p)), n('LABEL', words(p.name!)), n('ANCHOR', p.anchor ?? p.path));
       if (p.min_count) tree[3].push(n('REQUIRED'));
       if (p.secret) tree[3].push(n('SECRET'));
       if (isMany(p)) tree[3].push(n('MANY'));
-      if (p.interpretation_hint) tree[3].push(n('HINT', p.interpretation_hint));
       const to = isReference(p) ? this.target(p) : undefined;
       if (to) tree[3].push(n('OF', [...this.shapes].find(([, s]) => s === to)![0]));
       if (p.in?.length) tree[3].push(n('ONE_OF', null, ...p.in.map((o) => n('VALUE', o.value, ...(o.label ? [n('LABEL', o.label)] : [])))));

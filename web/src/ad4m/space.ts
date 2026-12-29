@@ -238,6 +238,7 @@ export class Ad4mSpace implements PageSource {
     clearTimeout(this.seen.timer);
     clearTimeout(this.telling);
     clearInterval(this.membersTimer);
+    clearInterval(this.joining);
     this.relieve();
     this.presence?.stop();
   }
@@ -866,7 +867,7 @@ export class Ad4mSpace implements PageSource {
   private canHere(): Tree | undefined {
     const [invite, can] = [this.invite(), this.canWrite ? this.withPlaces(this.renames(this.offers!.space())) : undefined];
     if (can && this.writer!.shapes(this.handle.uuid)) can[3].push(shapeCan(), flowCan(), bringCan());
-    if (can && this.handle.sharedUrl && !this.form?.we && !this.onItsWay && this.writer!.shapes(this.handle.uuid)) can[3].push(beginOf());
+    if (can && this.handle.sharedUrl && !this.form?.we && !this.onItsWay && this.writer!.shapes(this.handle.uuid)) can[3].push(beginOf(!this.groups?.size));
     return can ? [can[0], can[1], can[2], [...invite, ...this.weCall(), ...this.weTalk(), ...can[3]]] : invite.length ? ['CAN', '', true, invite] : undefined;
   }
   /** In a space with We's shapes a call is one of its collections. */
@@ -1051,6 +1052,8 @@ export class Ad4mSpace implements PageSource {
       this.members = { list, at: Date.now() };
       for (const did of list.slice(0, NAMES)) this.said(did);
       this.log.push({ address: PEOPLE });
+      // The space says how many it has.
+      if (again) this.log.push({ address: '' });
     });
   }
 
@@ -1116,8 +1119,11 @@ export class Ad4mSpace implements PageSource {
   near(look: () => void): () => void {
     this.lookers.add(look);
     this.listen();
+    // Who joins and is not here now says nothing: while somebody is in the space its members are asked for again.
+    this.joining ??= setInterval(() => (this.lookers.size ? this.askMembers(true) : (clearInterval(this.joining), (this.joining = undefined))), 3 * MEMBERS);
     return () => void this.lookers.delete(look);
   }
+  private joining?: ReturnType<typeof setInterval>;
   private listen(): void {
     if (this.around || !this.social || !this.writer!.may(this.handle.uuid).open) return;
     if (!this.airs) {
@@ -1140,6 +1146,8 @@ export class Ad4mSpace implements PageSource {
       tell: (links) => this.writer!.broadcast(uuid, links),
       changed: () => {
         for (const s of this.around!.list()) this.said(s.did);
+        // Somebody nobody knew of is here: they joined since the list was read.
+        if (this.members && this.around!.list().some((s) => !this.members!.list.includes(s.did))) this.askMembers(true);
         for (const f of this.lookers) f();
         // Who is in a call is a part of the page. Where somebody is or points is not.
         const now = `${this.around!.knows} ` + this.around!.list().map((s) => `${s.did} ${s.call?.id ?? ''}`).sort().join();
@@ -1218,11 +1226,26 @@ export class Ad4mSpace implements PageSource {
     });
     return true;
   }
+  /**
+   * A call nobody gave a name is named by when it began. Where the map says that itself it is left to it: of a call that is
+   * called “call”, has somebody on its list and can be read for suggestions it also says how many came.
+   */
+  private byTime(shape: Shape, record: Tree): Tree[] {
+    if (['NAME', 'title', 'name'].some((f) => textOf(record, f))) return [];
+    const came = record[3].some((g) => g[0] === 'GROUP' && g[3].some((r) => r[0] === 'REF' && isDid(String(r[1]))));
+    if (this.finds && came && titleOf(record).toLowerCase() === 'call') return [];
+    const started = shape.properties.find((p) => p.anchor?.endsWith('Call.started'))?.name;
+    const at = new Date((started && textOf(record, started)) || textOf(record, 'AT') || '');
+    if (Number.isNaN(at.getTime())) return [];
+    return [n('NAME', `Call, ${at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`)];
+  }
   /** What stands beside the fields of a record: that it is a suggestion, how much was said about it, and of a call what was found in it. */
   private marked(id: string, record: Tree): Tree[] {
     const of = this.groups!.get(String(part(record, 'OF')![1]))?.shape;
     const call = of && of.cls === this.form?.call && (!this.form.we || part(record, 'kind')?.[1] === 'call') ? [n('TRANSCRIPT')] : [];
-    if (!this.finds) return call;
+    // A call of a kind with its own shape may have no lines anybody could write: it is a call all the same.
+    const name = of && (call.length || of.parents.some((i) => i.endsWith('#CallShape'))) ? this.byTime(of, record) : [];
+    if (!this.finds) return [...name, ...call];
     const mark = this.found!.mark(id);
     const said = this.found!.said(id, titleOf(record));
     const shape = of;
@@ -1232,7 +1255,7 @@ export class Ad4mSpace implements PageSource {
       const text = (v: unknown): string => { const plain = v && typeof v === 'object' && 'data' in v ? (v as { data: unknown }).data : v; return typeof plain === 'object' ? JSON.stringify(plain) : String(plain ?? ''); };
       return p?.name && text(value) !== String(now ?? '') ? [n('CHANGE', null, n('NAME', p.name), n('TO', text(value)))] : [];
     }) : [];
-    return [...call, ...(mark ? [n('SUGGESTED', mark.kind, ...changes)] : []), ...(said ? [n('SAID', said.n, n('BY', said.by))] : []), ...(call.length ? [ref('FOUND', FOUND + id)] : [])];
+    return [...name, ...call, ...(mark ? [n('SUGGESTED', mark.kind, ...changes)] : []), ...(said ? [n('SAID', said.n, n('BY', said.by))] : []), ...(call.length ? [ref('FOUND', FOUND + id)] : [])];
   }
   /** The kinds a call is read for: those whose shape says in a sentence when one is meant. Lines between things are not drawn from here yet. */
   private sought = (call: string): string[] => {

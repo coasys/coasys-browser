@@ -61,7 +61,10 @@ export async function joinMedia(at: { url: string; token: string }, uuid: string
     });
     // Who comes later has heard nothing. The first ones get lost while the line to them is made, and from person to person they
     // listen only once they have seen me on the list, which they read every three seconds.
-    const again = () => { for (const ms of [0, 2000, 5000]) setTimeout(say, ms); };
+    // Somebody comes and their line connects in one breath: it is said once for both. From person to person every saying is a
+    // message to the link server, which drops what a node sends beyond so many a minute, offers of a next call among them.
+    let due: ReturnType<typeof setTimeout>[] = [];
+    const again = () => { due.forEach(clearTimeout); due = [300, 2500, 5500].map((ms) => setTimeout(say, ms)); };
     session.on('participant-joined', again);
     session.on('peer-state', (_: string, state: string) => state === 'connected' && again());
     // This call goes on in another window, or it could not be kept up.

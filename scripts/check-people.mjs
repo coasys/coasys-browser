@@ -118,7 +118,7 @@ await mira.shot('26-invite');
 ok('the link is shown whole', (await mira.page.locator('.over .edit input').inputValue()) === garden.url);
 await mira.page.locator('.over .edit button', { hasText: 'Copy' }).click();
 ok('and copied, and nothing is sent for it', (await poll(() => mira.page.evaluate(() => navigator.clipboard.readText()).then((t) => t === garden.url))) && /Copied/.test(await mira.page.locator('.over .note').innerText()));
-await mira.page.locator('.over .edit button', { hasText: 'Close' }).click();
+ok('then the box shuts by itself', await poll(async () => !(await mira.page.locator('.over .edit').count()), 4000));
 const own = await outside.mira.perspective.add('Mine alone');
 await mira.until((i) => window.browser.world.links('home').some((l) => l.child === i), `${sourceOf(world.mira, own.uuid)}|`);
 await mira.go(`${sourceOf(world.mira, own.uuid)}|`);

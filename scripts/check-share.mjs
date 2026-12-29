@@ -90,6 +90,9 @@ await watched('Street party');
 await make('shared', 'Street party');
 ok('a new shared place is made, shared, and stands beyond the line', await p.until(() => { const { world } = window.browser; return world.land.stays.map((x) => world.seen(x.id)).some((x) => x.name === 'Street party' && x.kind === 'shared'); }, null, 60000), await page.evaluate(() => window.browser.world.making()));
 ok('from its first moment it stands there, and never says “Only me”', never(await saw()), await saw());
+const standsIn = (name) => p.until((n) => { const { world, plane } = window.browser; return plane.current !== world.root && !plane.moving && world.label(plane.current).name === n; }, name, 20000);
+ok('and who made it stands in it', await standsIn('Street party'), await p.at());
+await p.go();
 const inside = async (name) => { const all = await outside.perspective.all(); const x = all.find((y) => y.name === name); return (await outside.perspective.queryLinks(x.uuid, { predicate: 'we://name' })).map((l) => decodeURIComponent(l.data.target)).join(); };
 ok('who joins finds its name in it', await poll(async () => /Street party/.test(await inside('Street party'))), await inside('Street party'));
 await p.settle(500);
@@ -114,6 +117,8 @@ ok('and has its kinds', kinds.includes('Note') && kinds.includes('Subject'), kin
 await watched('Hall crew');
 await make('shared', 'Hall crew', 'hall');
 ok('one for several is shared, and stands beyond the line', await p.until(() => { const { world } = window.browser; return world.land.stays.map((x) => world.seen(x.id)).some((x) => x.name === 'Hall crew' && x.kind === 'shared' && x.side === 'out'); }, null, 60000), await page.evaluate(() => window.browser.world.making()));
+ok('and who made that one stands in it too, when all it begins with is there', (await standsIn('Hall crew')) && (await p.until(() => window.browser.world.tray(window.browser.plane.current)?.make.length, null, 10000)), await p.at());
+await p.go();
 await p.settle(500);
 const kit = await saw();
 ok('one with a kit too, and all the while it says “Sharing it…”', never(kit) && /Sharing it…/.test(kit[0]), kit);
@@ -121,7 +126,7 @@ await make('join', 'neighbourhood://nothing-is-there');
 const line = await page.evaluate(() => { const m = document.querySelector('.ad4m > .making'); if (m.hidden) return null; const r = m.getBoundingClientRect(); const s = window.browser.world.land.shore; const top = document.querySelector('.landed > svg').getBoundingClientRect().y; return { text: m.textContent, over: [...document.querySelectorAll('button')].filter((b) => { const x = b.getBoundingClientRect(); return x.width && b.checkVisibility() && x.x < r.right && x.right > r.x && x.y < r.bottom && x.bottom > r.y; }).map((b) => b.textContent), side: r.bottom < top + s.line - s.bow ? 'out' : 'mine' }; });
 ok('“Joining the space…” stands on the shared side and over no button', !line || (line.side === 'out' && !line.over.length && /Joining/.test(line.text)), line);
 
-ok('a link that leads nowhere says so where it was asked', await p.until(() => document.querySelector('.land-words .refused'), null, 60000), await page.locator('.land-words').innerText());
+ok('a link that leads nowhere says so where it was asked, and one stays at home', await p.until(() => document.querySelector('.land-words .refused'), null, 60000) && (await p.at()) === 'home', await page.locator('.land-words').innerText());
 await p.shot('refused');
 await page.locator('.land-words .refused button').click();
 

@@ -1,6 +1,6 @@
 # Me
 
-[README](../README.md) · [Node](node.md) · [Checks](checks.md)
+[README](../README.md) · [Node](node.md) · [How it is shared](how-shared.md) · [Checks](checks.md)
 
 Me is the person at this host: the face, the name, a line about oneself, the Coasys ID, one line for each device, and the key log in plain words. It is a layer over the page (`web/src/me/layer.ts`, `web/src/me/page.ts`): it slides up, and goes with Esc, with Close, and with Back of the browser or the phone. The camera does not move for it. A press on your face opens it. `?me=page` opens it at once.
 

@@ -7,7 +7,7 @@ import { Ad4mClient, LinkQuery, Literal } from '@coasys/ad4m';
 import type { Flow, PropertyShape, Shape } from '../shapes';
 
 import { ENTRY } from './flows';
-import { overOf } from '../node/links';
+import { overOf, overParts } from '../node/links';
 import { NOTE, readNote, textOfFile } from './kinds';
 import { patient } from './patient';
 import { known } from './we';
@@ -123,7 +123,7 @@ export interface Reader {
   /** What is there of the kinds of a space: how many statements, and how many of these the node could not check yet. Those it keeps to itself. */
   kinds(uuid: string): Promise<{ all: number; unchecked: number }>;
   /** Over what a shared space is shared, in one sentence: from what the node says of its link language. */
-  over?(uuid: string): Promise<string>;
+  over?(uuid: string): Promise<{ say: string } & ReturnType<typeof overParts> | undefined>;
   /** What a shared space is called in its own data: nothing while that has not come, or when nobody wrote it. */
   spaceName(uuid: string, url: string): Promise<string | undefined>;
   /** What its record says its look is worked out from: the same for everybody in it. */
@@ -318,9 +318,10 @@ export async function connect(url: string, token: string, patient = false): Prom
     },
     async over(uuid) {
       const address = (await proxy(uuid)).neighbourhood?.data.linkLanguage;
-      if (!address) return '';
+      if (!address) return undefined;
       const meta = await ad4m.languages.meta(address);
-      return overOf(meta, meta.templateSourceLanguageAddress ? await ad4m.languages.meta(meta.templateSourceLanguageAddress).catch(() => undefined) : undefined);
+      const from = meta.templateSourceLanguageAddress ? await ad4m.languages.meta(meta.templateSourceLanguageAddress).catch(() => undefined) : undefined;
+      return { say: overOf(meta, from), ...overParts(meta, from) };
     },
     async spaceName(uuid, url) {
       const [urls, names] = await Promise.all([SPACE.url, SPACE.name].map((predicate) => ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate })) as unknown as Promise<Said[]>));

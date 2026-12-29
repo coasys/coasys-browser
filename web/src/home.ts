@@ -10,6 +10,8 @@ import { APP } from './brand';
 import type { Ask } from './hands';
 import { type Box, boxOf, fixed, held, meOn, type Shore, sizeAt, type Spot, xy } from './land';
 import { icon as icon2 } from './icon';
+import type { Flows } from './how/flow';
+import { flow, openRing, stand } from './how/ring';
 import { EXAMPLES, type Levels, type Seen, split } from './levels';
 import { tintOf } from './look';
 import { el } from './panel';
@@ -34,6 +36,7 @@ export const STATES: Record<string, { word: string; say: string; sign: string }>
   sharing: { word: 'Sharing it…', say: 'Your host is making a language for it and publishing it. This can take a minute.', sign: SIGNS.sync },
   joining: { word: 'Joining', say: 'Your host is joining. Nothing of it is here yet.', sign: SIGNS.sync },
   coming: { word: 'Syncing', say: 'Not all of it has come from the others yet.', sign: SIGNS.sync },
+  away: { word: 'No answer', say: 'What connects it with the others does not answer. Your host tries again by itself, and what you write waits.', sign: SIGNS.off },
   broken: { word: 'Not connected', say: 'What connects it with the others could not be installed on your host. What you write here stays here.', sign: SIGNS.off },
 };
 /** While it is being shared neither word is true yet. */
@@ -293,16 +296,11 @@ export class Home {
     }
   }
   private paint(f: HTMLElement, id: string, b: Box, spot: Spot): void {
-    const p = this.world.shownAs(id);
+    const p = this.stands(this.world.shownAs(id));
+    if (p.kind === 'shared' || p.kind === 'read') { const word = this.world.seen(id); queueMicrotask(() => this.flows?.sync(split(id).source, word.order ? 'in-order' : word.state)); }
     const s = this.world.land!.shore;
     const pending = this.world.asked?.id === id;
-    // The faces keep clear of each other, however big the ring is.
-    const faces = f.querySelector<HTMLElement>(':scope > .faces');
-    const turn = Math.min(0.6, 45 / b.d);
-    if (faces && faces.dataset.turn !== turn.toFixed(2)) {
-      faces.dataset.turn = turn.toFixed(2);
-      [...faces.children].forEach((e, i) => { const a = -1.05 + i * turn; (e as HTMLElement).style.setProperty('--x', (Math.cos(a) / 2).toFixed(4)); (e as HTMLElement).style.setProperty('--y', (Math.sin(a) / 2).toFixed(4)); });
-    }
+    this.others(f, p, b);
     const now = JSON.stringify([p, b.tier, Math.round(b.w), spot.t < 0, pending, s.phone, this.lit === id]);
     if (f.dataset.land === now) return;
     f.dataset.land = now;
@@ -326,6 +324,7 @@ export class Home {
     const state = p.call.length ? { word: `Call · ${p.call.length}`, sign: SIGNS.call } : STATES[p.state];
     orb.setAttribute('aria-label', [p.name, kindWord(p).toLowerCase(), p.call.length ? 'a call is open' : '', STATES[p.state]?.word.toLowerCase() ?? ''].filter(Boolean).join(', '));
     orb.setAttribute('aria-expanded', String(this.lit === id));
+    const ring = f.querySelector(':scope > .ring');
     const face = p.picture ? `url(${JSON.stringify(p.picture)})` : p.name;
     if (orb.dataset.face !== face) {
       orb.dataset.face = face;
@@ -341,8 +340,51 @@ export class Home {
     const near = b.tier === 'near' && !s.phone;
     tag.replaceChildren(name,
       ...(b.tier !== 'far' && !(state && b.tier === 'mid') && !(state && s.phone) && kindWord(p) ? [line('kind', sign, kindWord(p, near))] : []),
-      ...(near && p.whatFor ? [el('span', state ? 'for one' : 'for', p.whatFor)] : []),
+      ...(near && p.whatFor && !(state && ring) ? [el('span', state || ring ? 'for one' : 'for', p.whatFor)] : []),
       ...(state ? [line('state', state.sign, state.word)] : []));
+  }
+
+  /** One that is behind because nobody answers is told apart from one that is getting something. */
+  private stands = (p: Seen): Seen => (p.state === 'coming' && this.flows?.of(split(p.id).source).off ? { ...p, state: 'away' } : p);
+  /** What moves between the places and the others (`how/flow.ts`). */
+  flows?: Flows;
+  /** Who is in a shared place stands on the ground below it (`how/ring.ts`). */
+  private others(f: HTMLElement, p: Seen, b: Box): void {
+    let ring = f.querySelector<HTMLElement>(':scope > .ring');
+    if (p.kind === 'private' || p.kind === 'examples' || p.kind === 'unknown') return ring?.remove();
+    const it = { over: p.over ?? { way: 'unknown' as const, name: '', host: '' }, faces: p.faces.filter((x) => x.did !== p.me).map((x) => (['away', 'broken'].includes(p.state) ? { ...x, on: false } : x)), state: p.state, small: b.tier === 'far', letters: b.d >= 95, phone: this.shore?.phone };
+    const now = JSON.stringify(it);
+    if (ring?.dataset.now !== now) {
+      if (!ring) {
+        f.append((ring = el('div', 'faces ring')));
+        f.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') this.open(p.id, f, true); });
+        f.addEventListener('pointerleave', () => this.open(p.id, f, false));
+        f.addEventListener('focusin', () => this.open(p.id, f, true));
+        f.addEventListener('focusout', () => this.open(p.id, f, false));
+      }
+      ring.dataset.now = now;
+      stand(ring, it);
+    }
+    this.moves(p.id);
+  }
+  /** Somebody looks at a place, with the pointer, by the keys, or because it is lit: it rises over its ring. */
+  private open(id: string, f: HTMLElement, yes: boolean): void {
+    if (yes ? this.here && !this.plane.moving : this.lit !== id && !f.matches(':hover') && !f.contains(document.activeElement)) openRing(f, yes);
+  }
+  /** Lights run there as long as something comes or goes. */
+  private moves(id: string): void {
+    const ring = this.here ? this.frame(id)?.querySelector<HTMLElement>(':scope > .ring') : undefined;
+    if (ring && this.flows) flow(ring, this.flows.of(split(id).source));
+  }
+  /** Something moves in a place, or no more; or it stopped answering. */
+  stirs(source: string): void {
+    this.moves(`${source}|`);
+    if (this.here) this.dress();
+  }
+  /** Whether somebody can see it at home now. */
+  sees(source: string): boolean {
+    const r = this.here ? this.frame(`${source}|`)?.getBoundingClientRect() : undefined;
+    return Boolean(r && !document.hidden && r.bottom > -80 && r.top < innerHeight + 80);
   }
 
   /** Where the land is on the screen now: it goes with the camera, and gives way when one goes into a place. */
@@ -516,7 +558,9 @@ export class Home {
 
   light(id: string | undefined): void {
     if (id === this.lit) return;
+    const was = this.lit;
     this.lit = id;
+    for (const one of [was, id]) { const f = one && this.frame(one); if (f) this.open(one, f, one === id); }
     this.plane.chosen = id;
     this.dress();
     this.card.hidden = !id;
@@ -530,7 +574,7 @@ export class Home {
   private tell(): void {
     const id = this.lit!;
     const { world } = this;
-    const p = world.shownAs(id);
+    const p = this.stands(world.shownAs(id));
     const land = world.land;
     const spot = land?.at.get(id);
     if (!land || !spot) return this.light(undefined);

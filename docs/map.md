@@ -155,6 +155,9 @@ another stands aside, for that window only: the spot that was chosen stays the o
 - **My side**: a press there, or M, brings it up to less than half: I in the middle, my device, one row of my private places, "New place, only me",
   "This app". With more places than fit in the row "My private places" goes on to all of them. The place stays above it. The same corner, Esc, or a
   press on the place lets it sink. What was being written there waits and is there again. What lies under it is `inert`, and the keys go with it and come back.
+- **On the way** into a place I share the land goes down, with my places on it, and I slide along to the corner; into one of my own it comes up behind the
+  things. It is one picture that is moved. The ring one goes into and the ground of the place are there meanwhile, so nothing is empty. That way takes
+  540 ms, any other 460. Who wants less movement gets none of it.
 - **While I share my screen** in a call of this page my places are a number and my device has no name, till "Show them".
 - **Where a press leads** is one function, `opens` in `main.tsx`: my face, my device, this app. The bar has neither a round sign nor a gear.
 - Where my places are kept is said by that device, on the cards, and in a private place: “Only me · on …”.

@@ -10,7 +10,7 @@
 import './myside.css';
 import { type Home, sigil } from './home';
 import { icon } from './icon';
-import { meOn } from './land';
+import { boxOf, meOn } from './land';
 import { type Levels, split } from './levels';
 import { tintOf } from './look';
 import { el } from './panel';
@@ -46,6 +46,10 @@ const FULL = 104;
 const HILL = { desk: { right: 70, up: 52, r: 200 }, phone: { right: 46, up: 50, r: 74 } };
 /** So long we need from one place to the other. */
 const GLIDE = 520;
+/** So long the way between the home and a place takes: a little more than any other, for there is more to be followed. */
+const WAY = 540;
+const EASE = 'cubic-bezier(0.55, 0.03, 0.3, 1)';
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 /** Who is one's own is not said: how many there are is enough to know that they are there. */
 const HID = 'My host';
 const typing = (e: Event): boolean => e.composedPath().some((n) => n instanceof HTMLElement && (/^(input|textarea|select)$/i.test(n.tagName) || n.isContentEditable));
@@ -83,8 +87,12 @@ export class MySide {
   /** What had the keys before my side came up, and gets them back. */
   private had?: HTMLElement;
   private still: Element[] = [];
+  /** The land on its way: over the place where it goes down, and behind it where it comes up. */
+  private slab = el('div', 'my-slab');
+  private under = el('div', 'my-slab my-under');
+  private sails: Animation[] = [];
 
-  constructor(private plane: Plane, private world: Levels, private home: Home, private host: MyHost) {
+  constructor(stage: HTMLElement, private plane: Plane, private world: Levels, private home: Home, private host: MyHost) {
     for (const [box, ring, words] of [[this.me, this.ring, this.words], [this.dev, this.devRing, this.devWords]]) {
       (ring as HTMLButtonElement).type = 'button';
       box.append(ring, words);
@@ -107,8 +115,12 @@ export class MySide {
     this.hill.setAttribute('class', 'my-hill');
     this.hill.setAttribute('aria-hidden', 'true');
     this.tip.setAttribute('role', 'status');
-    document.body.append(this.hill, this.back, this.me, this.dev, this.land, this.corner, this.tip);
-    plane.listeners.bound.add((path) => { this.bound = path; if (this.up) this.lift(''); this.stand(); });
+    this.slab.setAttribute('aria-hidden', 'true');
+    this.under.setAttribute('aria-hidden', 'true');
+    stage.prepend(this.under);
+    plane.pace = (path) => (this.farAway(path) ? WAY : undefined);
+    document.body.append(this.slab, this.hill, this.back, this.me, this.dev, this.land, this.corner, this.tip);
+    plane.listeners.bound.add((path) => { this.bound = path; if (this.up) this.through(path); this.stand(); });
     plane.listeners.moving.add((on) => { if (!on) (this.bound = undefined), this.stand(); });
     // With the camera we go only where we stand on the land. In a place it moves nothing of us, and there it must cost nothing.
     plane.listeners.camera.add(() => { if (!this.bound && this.plane.current === this.world.root) this.stand(); });
@@ -185,12 +197,65 @@ export class MySide {
     this.lift('half');
   }
 
+  // ---- the way in and out ----
+
+  /** Between the home as it is drawn as land, and a place. */
+  private farAway(path: string[]): boolean {
+    const { root, node } = this.world;
+    const [from, to] = [this.plane.current, path.at(-1)!];
+    return (from === root) !== (to === root) && from !== node && to !== node && this.world.modeOf(root) === 'data';
+  }
   /** The land as it lies at the home, from its line down. */
   private earth(id: string): string {
     const [w, b, h] = [innerWidth, this.bow(), innerHeight];
     const arc = (y: number, k = 1): string => `M0 ${y}Q${w / 2} ${y - 2 * b * k} ${w} ${y}`;
     return `<svg viewBox="0 0 ${w} ${h}" style="height:${h}px"><defs><linearGradient id="${id}-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="g1"/><stop offset=".55" class="g2"/></linearGradient><radialGradient id="${id}-l" cx=".5" cy="0" r=".9" gradientTransform="scale(1 .45)"><stop offset="0" class="lit"/><stop offset="1" class="none"/></radialGradient><filter id="${id}-s" x="-10%" y="-300%" width="120%" height="700%"><feGaussianBlur stdDeviation="5"/></filter></defs><path class="mass" fill="url(#${id}-g)" d="${arc(0)}V${h + 60}H0Z"/><path class="mass" fill="url(#${id}-l)" d="${arc(0)}V${h}H0Z"/>${[110, 230, 380, 560].map((y, i) => `<path class="far" d="${arc(y, 1.5 + i * 0.5)}"/>`).join('')}<path class="glow" d="${arc(0)}" filter="url(#${id}-s)"/><path class="line" d="${arc(0)}"/></svg>`;
   }
+  /**
+   * Into a place I share my land goes down, with my places on it, and the place is uncovered. Into one of my own it comes up and is all
+   * there is, till the ground of that place is there. Out again the other way round. It is one picture that is moved: nothing is laid out for it.
+   */
+  private sail(own: boolean, out: boolean): void {
+    const { shore: s, stays, at } = this.world.land!;
+    for (const a of this.sails) a.cancel();
+    const line = this.line() + s.bow;
+    const box = own ? this.under : this.slab;
+    box.innerHTML = this.earth(own ? 'my-u' : 'my-d');
+    if (!own) for (const p of stays) {
+      const spot = p.side === 'mine' ? at.get(p.id) : undefined;
+      const from = spot && this.plane.element([this.world.root, p.id]);
+      const orb = from && from.querySelector(':scope > .orb');
+      if (!spot || !orb) continue;
+      const b = boxOf(s, spot, p.state);
+      if (line - s.line + b.top > innerHeight) continue;
+      const e = el('div', 'onland');
+      for (const k of ['kind', 'tint', 'tier', 'side'] as const) if (from.dataset[k]) e.dataset[k] = from.dataset[k];
+      e.toggleAttribute('data-off', from.hasAttribute('data-off'));
+      e.style.cssText = `position:absolute;left:${b.x}px;top:${b.y - s.line}px;--d:${b.d}px;--wide:${Math.round(b.w)}px`;
+      e.append(orb.cloneNode(true), ...[from.querySelector(':scope > .under-it')?.cloneNode(true)].filter((n) => n !== undefined));
+      box.append(e);
+    }
+    const far = own ? this.host.nav() - 24 : innerHeight + s.bow + 24;
+    const root = document.documentElement;
+    root.dataset.mySail = own ? 'mine' : 'out';
+    const way = [{ translate: `0 ${line}px`, opacity: 1 }, ...(own ? [{ opacity: 1, offset: 0.62 }] : []), { translate: `0 ${far}px`, opacity: own ? 0 : 1 }];
+    const go = box.animate(way, { duration: WAY, easing: own ? 'linear' : EASE, direction: out ? 'reverse' : 'normal', fill: 'both' });
+    this.sails = [go];
+    go.onfinish = () => { go.cancel(); if (root.dataset.mySail) delete root.dataset.mySail; this.sails = []; box.replaceChildren(); };
+  }
+  /** From my side into a place. Into one of my own the land goes on up over all of the window and gives way there, else it sinks. */
+  private through(path: string[]): void {
+    const place = split(path.at(-1)!).source;
+    const own = Boolean(place) && path.at(-1) !== this.world.node && this.world.seen(`${place}|`).kind === 'private' && split(this.plane.current).source !== place;
+    const from = this.edge();
+    this.lift('');
+    if (!own || calm.matches) return;
+    document.documentElement.dataset.mySail = 'through';
+    const go = this.land.animate([{ translate: `0 ${from}px`, opacity: 1 }, { opacity: 1, offset: 0.6 }, { translate: `0 ${this.host.nav() - 24}px`, opacity: 0 }], { duration: WAY, easing: EASE });
+    this.sails = [go];
+    go.onfinish = go.oncancel = () => { delete document.documentElement.dataset.mySail; };
+  }
+
   // ---- my side comes up, and sinks ----
 
   get lifted(): boolean {
@@ -383,6 +448,8 @@ export class MySide {
     this.stood = now;
     const at = `${where} ${east}`;
     const root = document.documentElement;
+    // Between the home and a place the land moves too, when one is on the way and not only looks from another window.
+    if (this.bound && !calm.matches && ((this.was.startsWith('line') && where === 'corner') || (this.was.startsWith('corner') && where === 'line'))) this.sail(where === 'line' ? root.hasAttribute('data-my-own') : own, where === 'line');
     if (this.was && this.was !== at && !this.was.startsWith('none') && where !== 'none') this.glide();
     this.was = at;
     root.dataset.my = where;

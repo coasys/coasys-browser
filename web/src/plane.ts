@@ -1450,6 +1450,8 @@ export class Plane {
     return this.path.length > 1 ? this.go(this.path.slice(0, -1)) : this.go(this.path);
   }
 
+  /** How long the way there takes, where it is another time than the usual one. */
+  pace?: (path: string[]) => number | undefined;
   /** Fly to a frame, then make it the root of the world. */
   go(path: string[]): Promise<void> {
     path = this.world.along?.(path) ?? path;
@@ -1482,7 +1484,7 @@ export class Plane {
         this.world.heading?.(undefined);
         setTimeout(() => !this.moving && this.el.classList.remove('grown', 'outward'), 320);
         resolve();
-      }, ENTER_MS, path);
+      }, this.pace?.(path) ?? ENTER_MS, path);
     });
   }
   /** Somebody took the camera out of a flight to another level: nothing is on its way any more. */

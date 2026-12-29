@@ -55,6 +55,18 @@
 .my-tip:empty { display: none; }
 [data-my='corner']:not([data-my-away]) :is(.my-tip[data-says], .my-corner:hover + .my-tip, .my-corner:focus-visible + .my-tip) { opacity: 1; visibility: visible; }
 
+/* ---- on the way in and out: the land as one piece ---- */
+.my-slab { position: fixed; left: 0; right: 0; top: 0; height: 0; z-index: 27; pointer-events: none; will-change: transform; }
+.my-slab:empty { display: none; }
+.my-under { position: absolute; z-index: auto; }
+/* The one of the home only grows with the camera: it is not to be seen beside this one. */
+:is([data-my-sail='mine'], [data-my-sail='out']) .landed > svg path:not(.far) { visibility: hidden; }
+[data-my-sail='out'] .frame.onland[data-side='mine'] > * { visibility: hidden; }
+/* Nothing is empty on the way: the ring one goes into grows round oneself till it is wider than the window, and the ground of the place comes meanwhile. */
+[data-my-sail] .moving > .frame.onland.bound.near > .orb { transition: opacity 0.2s 0.36s; }
+[data-my-sail='out'] .ground { opacity: 1; transition: opacity 0.3s 0.12s; }
+[data-my-sail='mine'] .ground { opacity: 1; transition: opacity 0.1s; }
+
 /* ---- my side, when it has come up ---- */
 .my-land { position: fixed; left: 0; right: 0; top: 0; z-index: 35; visibility: hidden; color: var(--we-role-text); }
 [data-my-up] .my-land, [data-my-glide] .my-land { visibility: visible; }

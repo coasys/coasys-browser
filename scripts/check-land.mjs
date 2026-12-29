@@ -10,6 +10,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { put } from './home-places.mjs';
 import { counter, launch, person, toMe, toSettings } from './lib.mjs';
+import { measureWay } from './measure-way.mjs';
 import { written } from './written.mjs';
 const { ok, end } = counter();
 const shots = process.argv[2];
@@ -30,7 +31,7 @@ const boxOf = (page, q) => page.locator(q).first().evaluate((e) => { const r = e
 /** All that is mine stands where it goes to: however slow the computer is, nothing is looked at on its way. */
 const still = async (page) => {
   await page.waitForTimeout(120);
-  await page.waitForFunction(() => { const at = [...document.querySelectorAll('.my-ring, .my-land, .my-hill, .dock, .askline')].map((e) => { const r = e.getBoundingClientRect(); return `${r.x} ${r.y} ${r.width}`; }).join(); const same = at === window.stoodAt; window.stoodAt = at; return same && !window.browser.plane.moving && !document.documentElement.hasAttribute('data-my-glide') && !document.documentElement.dataset.mySail; }, null, { polling: 90, timeout: 15000 });
+  await page.waitForFunction(() => { const at = [...document.querySelectorAll('.my-ring, .my-land, .my-hill, .dock, .askline')].map((e) => { const r = e.getBoundingClientRect(); return `${r.x} ${r.y} ${r.width}`; }).join(); const same = at === window.stoodAt; window.stoodAt = at; const runs = document.getAnimations().some((a) => a.playState === 'running' && a.effect?.target?.closest?.('.my-me, .my-dev, .my-land, .my-slab, .my-hill, .dock')); return same && !runs && !window.browser.plane.moving && !document.documentElement.hasAttribute('data-my-glide') && !document.documentElement.dataset.mySail; }, null, { polling: 90, timeout: 15000 });
 };
 const over = (a, b) => Math.min(a.right - b.left, b.right - a.left, a.bottom - b.top, b.bottom - a.top);
 const parts = {};
@@ -77,7 +78,7 @@ parts.known = async () => {
   await page.context().close();
 };
 parts.out = async () => {
-  for (const size of ['d', 'm']) {
+  await Promise.all(['d', 'm'].map(async (size) => {
     const p = await open(size, 0);
     const { page } = p;
     ok(`signed out, ${size}: an empty ring, and no device`, (await page.locator('.my-me[data-empty]').count()) === 1 && !(await page.locator('.my-dev').isVisible()) && !(await page.locator('.my-me .my-words').innerText()).trim());
@@ -88,7 +89,7 @@ parts.out = async () => {
     await p.shot('out');
     ok(`signed out, ${size}: no errors`, !p.errors.length, p.errors);
     await page.context().close();
-  }
+  }));
 };
 
 // ---- 2: in the corner of a place ----
@@ -344,7 +345,7 @@ parts.ways = async () => {
 };
 /** While others see my screen. That it is shared is only said here: the call itself is another check. */
 parts.shared = async () => {
-  for (const size of ['d', 'm']) {
+  await Promise.all(['d', 'm'].map(async (size) => {
     const p = await open(size, 12);
     const { page } = p;
     await p.go((await places(page)).out);
@@ -366,10 +367,64 @@ parts.shared = async () => {
     await lift(page);
     ok(`sharing, ${size}: the next time they are a number again`, await page.locator('.my-hid').isVisible());
     await page.context().close();
-  }
+  }));
+};
+
+// ---- 4: the way in and out ----
+parts.way = async () => {
+  await Promise.all([['shared', 'out'], ['private', 'mine']].map(async ([kind, side]) => {
+    const p = await open('d', 12);
+    const { page } = p;
+    const id = (await places(page))[side];
+    const track = (path) => page.evaluate((to) => new Promise((done) => {
+      const seen = [];
+      const f = () => { const me = document.querySelector('.my-me .my-ring').getBoundingClientRect(); const slab = document.querySelector('.my-slab:not(:empty)'); seen.push({ x: me.x + me.width / 2, y: me.y + me.height / 2, slab: slab ? slab.getBoundingClientRect().y : null, behind: Boolean(slab?.classList.contains('my-under')), moving: window.browser.plane.moving }); if (seen.length < 6 || window.browser.plane.moving || document.documentElement.hasAttribute('data-my-glide')) requestAnimationFrame(f); else done(seen); };
+      void window.browser.plane.go(to);
+      requestAnimationFrame(f);
+    }), path);
+    const one = (list, way) => list.every((v, i) => !i || (v - list[i - 1]) * way >= -1.5);
+    for (const [name, path, way] of [['in', ['home', id], 1], ['out', ['home'], -1]]) {
+      const seen = await track(path);
+      const land = seen.filter((s) => s.slab !== null);
+      ok(`the way ${name}, ${kind}: I slide along to the ${way > 0 ? 'corner' : 'line'}, in one movement`, one(seen.map((s) => s.x), way) && one(seen.map((s) => s.y), way) && new Set(seen.map((s) => Math.round(s.x))).size > 5, seen.map((s) => Math.round(s.x)).join());
+      ok(`the way ${name}, ${kind}: my land goes ${(kind === 'shared') === (way > 0) ? 'down' : 'up'}, ${kind === 'shared' ? 'over the place' : 'behind the things'}`, land.length > 5 && one(land.map((s) => s.slab), kind === 'shared' ? way : -way) && land.every((s) => s.behind === (kind === 'private')), land.map((s) => Math.round(s.slab)).join());
+      await still(page);
+      ok(`the way ${name}, ${kind}: nothing of it is left`, (await page.locator('.my-slab:not(:empty)').count()) === 0 && !(await page.evaluate(() => document.documentElement.dataset.mySail)));
+    }
+    ok(`the way, ${kind}: at home my places are where they were`, (await page.locator('.frame.onland[data-side=mine] > .orb').first().isVisible()) && (await page.evaluate(() => getComputedStyle(document.querySelector('.landed > svg .line')).visibility)) === 'visible');
+    // Turned round in the middle of it.
+    await page.evaluate((i) => { const { plane } = window.browser; void plane.go(['home', i]); setTimeout(() => void plane.go(['home']), 200); }, id);
+    await p.settle(600);
+    await still(page);
+    ok(`the way, ${kind}: turned round on it nothing is left behind`, (await page.locator('.my-slab:not(:empty)').count()) === 0 && (await state(page)).my === (await page.evaluate(() => (window.browser.plane.current === 'home' ? 'line' : 'corner'))), await state(page));
+    // From my side straight into a place of mine.
+    await p.go((await places(page)).out);
+    await still(page);
+    await lift(page);
+    await page.locator('.my-place').first().click();
+    await p.settle(600);
+    await still(page);
+    ok(`from my side into a place of mine (${kind}): one is there, and my side is away`, (await state(page)).my === 'corner' && !(await state(page)).up && (await page.evaluate(() => document.querySelector('.my-land').checkVisibility({ visibilityProperty: true }))) === false, await state(page));
+    ok(`the way, ${kind}: no errors`, !p.errors.length, p.errors);
+    await page.context().close();
+  }));
+  const q = await open('d', 12, { reducedMotion: 'reduce' });
+  const id = (await places(q.page)).out;
+  const calm = await q.page.evaluate((i) => new Promise((done) => { let slab = 0; let n = 0; const xs = new Set(); const t0 = performance.now(); void window.browser.plane.go(['home', i]); const f = () => { slab += document.querySelector('.my-slab:not(:empty)') ? 1 : 0; const r = document.querySelector('.my-me .my-ring').getBoundingClientRect(); xs.add(Math.round(r.x)); if (++n < 30) requestAnimationFrame(f); else done({ slab, xs: [...xs], ms: performance.now() - t0 }); }; requestAnimationFrame(f); }), id);
+  ok('who wants less movement gets none: no land on its way, and I am there at once', calm.slab === 0 && calm.xs.length <= 2, calm);
+  await lift(q.page);
+  ok('and my side is there at once', (await mineClash(q.page)).out.length === 0);
+  await q.page.context().close();
 };
 
 const run = Object.entries(parts).filter(([k]) => !only || only.includes(k));
 await Promise.all(run.map(([k, f]) => f().catch((e) => ok(`${k}: broke off`, false, String(e.stack).slice(0, 500)))));
+// Alone, for it counts time: the way as it was before my land moved, and as it is, one after the other on the same page.
+if (!only || only.includes('time')) for (const [name, w] of Object.entries(await measureWay(browser, undefined, { tries: 3, places: ['shared', 'big shared', 'big private'], beside: true }))) {
+  const more = { in: w.in.ms - w.in.was, out: w.out.ms - w.out.was };
+  console.log(`     ${name}: in ${w.in.ms} ms (${more.in} more), out ${w.out.ms} ms (${more.out} more), ${w.in.late + w.out.late} of ${w.in.frames + w.out.frames} pictures late, the emptiest ${w.in.thin}`);
+  ok(`${name}: the way takes no more than 0.15 s longer than before`, more.in <= 150 && more.out <= 150, w);
+  ok(`${name}: no picture on the way is nearly empty`, w.in.thin >= 0.5 && w.out.thin >= 0.5, [w.in.thin, w.out.thin]);
+}
 await browser.close();
 end();

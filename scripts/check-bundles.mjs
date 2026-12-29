@@ -341,6 +341,18 @@ await mira.shot('9-note-below');
 const chosen = () => mira.page.evaluate(() => { const { world, hands } = window.browser; return hands.chosen ? world.label(hands.chosen).name : ''; });
 ok('and it is the chosen one then', await poll(async () => (await chosen()) === 'Tiles are in the yard', 15000), await chosen());
 
+// ---- what somebody else made of a kind behind “More” ----
+await mira.page.evaluate((s) => window.browser.change(s, '', 'bring', window.browser.sets.find((x) => x.key === 'coasys').bundle, true), sixth.at.mira);
+await mira.page.mouse.move(720, 450); // Nothing moves in the bar while the pointer is on it.
+const barred = () => mira.page.locator('.tools [data-kind]').evaluateAll((l) => l.map((e) => e.dataset.kind));
+await poll(async () => (await barred()).length === 5, 20000);
+const [before, hidden] = [await barred(), ['Question', 'Position', 'AgendaItem', 'ActionItem', 'DiscussionTopic']];
+const away = hidden.find((k) => !before.includes(k));
+await yuki.go(`${sixth.at.yuki}|`);
+await poll(async () => (await yuki.tree(sixth.at.yuki, away)).includes('create'), 30000);
+await yuki.page.evaluate(([s, k]) => void window.browser.send(s, k, 'create', { [{ Question: 'text', Position: 'statement' }[k] ?? 'title']: 'Who brings the ladder?' }), [sixth.at.yuki, away]);
+ok('a set was added and somebody else made a thing of a kind behind “More”: it gets a place in the bar, without a reload, and State of affairs keeps one', before[0] === 'StateOfAffair' && await poll(async () => { const now = await barred(); return now.includes(away) && now.includes('StateOfAffair'); }, 30000), [before, away, await barred()]);
+
 // ---- the panel speaks to a person ----
 const panel = async (name) => {
   await mira.page.evaluate((n) => { const { world, plane, hands } = window.browser; window.browser.map.choose(world.map(plane.current).things.find((x) => x.name === n).id); }, name);

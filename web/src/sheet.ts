@@ -7,7 +7,6 @@
  * that is not the node, stands as a page of its own below, as before; a page of a noun's own leads
  * from its area.
  */
-import { AI_BY_CONNECT, NO_AI } from './node/byConnect';
 import type { Inside } from './describe';
 import { display } from './display';
 import type { Ask } from './hands';
@@ -33,6 +32,8 @@ export interface SheetHost {
   leave?(): void;
   /** The door: where one signs in again, or at another node. */
   door?(): void;
+  /** Why the AI of the node can not be used with this connection. */
+  noAi?: string;
 }
 /** Asked again this often while it is looked at, for what grows. */
 const AGAIN = 1500;
@@ -1092,7 +1093,7 @@ export class Sheet {
         else this.ask(action === 'settingsEdit' ? { ...deed, fresh: true } : deed, host);
       }) };
       else host.textContent = 'Loading AI settings…';
-    } else host.textContent = !this.noun('App') && !this.noun('Profile') ? 'Connect to your node to set up AI.' : AI_BY_CONNECT ? 'When you connected, this page was not allowed to use the AI of your node: connect again and allow it.' : NO_AI;
+    } else host.textContent = !this.noun('App') && !this.noun('Profile') ? 'Connect to your node to set up AI.' : this.host.noAi ?? 'This connection may not use the AI of your node.';
     const apps = this.noun('App');
     if (apps) {
       const box = el('div', 'we-connected-apps');

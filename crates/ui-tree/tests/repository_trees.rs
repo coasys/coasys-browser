@@ -26,7 +26,7 @@ fn ai_view_contains_no_secret_form_or_executor_method() {
     let text = include_str!("../../../trees/node/ai-setup.tree");
     assert!(!text.contains("apiKey"));
     assert!(!text.contains("weApp"));
-    assert!(!text.contains("ai.addModel"));
-    assert!(!text.contains("ai.localInstall"));
+    // No call of the executor by its name: a view emits what was pressed, and the host looks the deed up.
+    assert!(!text.contains("\"ai."));
     assert!(text.contains("PROFILE page"));
 }

@@ -51,6 +51,7 @@ import { HEAD, part, textOf, type Tree } from './tree';
 import { Unread } from './unread';
 import { Plane, type World } from './plane';
 import { coverWindow, lists, MACHINES, sheets } from './mount';
+import { AI_BY_CONNECT, NO_AI } from './node/byConnect';
 import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
@@ -559,6 +560,7 @@ const wrong = el('div', 'wrong');
 wrong.setAttribute('role', 'status');
 document.body.append(preview.el, wrong);
 sheets.ask = (ask, box, over) => hands.askIn(ask, box, over);
+sheets.noAi = AI_BY_CONNECT ? 'When you connected, this page was not allowed to use the AI of your node: connect again and allow it.' : NO_AI;
 // The boxes it draws are the browser's own questions: they keep the person's theme also when a space themes the window.
 hands.chrome = (box) => look.scope(box);
 // Chosen elsewhere, under the round sign or in another window: an open Appearance says so too.

@@ -5,7 +5,7 @@
  *
  *   PORT=… node scripts/check-map.mjs [folder for pictures]
  */
-import { counter, launch, person } from './lib.mjs';
+import { counter, launch, misread, person } from './lib.mjs';
 const { ok, end } = counter();
 const browser = await launch();
 const flow = (name, of) => `    FLOW\n      NAME "${name}"\n      FOR ${of}\n      STATE ( NAME bare )\n      STATE ( NAME sown )\n      STATE ( NAME "coming up" )\n      STATE ( NAME ripe )\n      TRANSITION ( NAME sow, FROM bare, TO sown )\n      TRANSITION ( NAME water, FROM sown, TO "coming up" )\n      TRANSITION ( NAME harvest, FROM "coming up", TO ripe, NEEDS 2 )\n`;
@@ -68,6 +68,8 @@ for (const [name, plants, width, height] of [['some', 600, 1440, 900], ['small',
   const card = await page.evaluate((id) => { const e = document.querySelector(`.map-near [data-id="${id}"]`); const r = e?.getBoundingClientRect(); return e && { text: e.innerText.replace(/\s+/g, ' '), w: Math.round(r.width), size: parseFloat(getComputedStyle(e.querySelector('b')).fontSize) }; }, plant);
   ok(`${name}: near by a point is a card that can be read (${turns} turns of the wheel)`, card && /Plant 7/.test(card.text) && card.size >= 11, [card, await p.at()]);
   await p.shot('cards');
+  const read = await misread(page);
+  ok(`${name}: no word of a name is cut in its middle, and each drawn name is nearest to its own point`, !read.cut.length && !read.strange.length, read);
   await page.evaluate(COUNT);
   await wheel('', async () => (await p.at()) === L && (await page.evaluate(() => window.browser.plane.seen(window.browser.plane.currentPath).k)) < 1.2, 120);
   const back = await page.evaluate(() => window.stopCount());

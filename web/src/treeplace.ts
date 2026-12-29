@@ -194,7 +194,7 @@ export function mixPlace(from: Chart, to: Chart, t: number, hold = -1): Chart {
   return { least, roomy: to.roomy, x, y, r, reach, cx, cy, kids: to.kids, tops: to.tops, below: to.below, order: to.order, ...(to.slip ? { slip: to.slip } : {}), ...(to.heap === undefined ? {} : { heap: to.heap }), ...(middle ? { middle } : {}) };
 }
 
-interface Glide { t0: number; ms: number; from: Chart; to: Chart; live: Chart; hold: number; tree: boolean }
+interface Glide { t0: number; ms: number; from: Chart; to: Chart; live: Chart; hold: number; tree: boolean; /** It stands the same way as before, and only some go elsewhere. */ same: boolean }
 let glide: Glide | undefined;
 
 const shot = (c: Chart): Chart => ({ ...c, x: c.x.slice(), y: c.y.slice(), r: c.r.slice(), reach: c.reach.slice(), cx: c.cx.slice(), cy: c.cy.slice(), ...(c.middle ? { middle: { ...c.middle } } : {}) });
@@ -208,11 +208,23 @@ const into = (live: Chart, m: Chart): void => {
  * Begin the movement from `from` onto `live`, which already holds where things are going. `hold` is the one that stays.
  * `tree`: where they are going is the tree, and then the lines fade. The same `live` is stepped until it arrives.
  */
-export function movePlace(from: Chart | undefined, live: Chart | undefined, hold: number, tree: boolean, t0 = clock()): void {
+export function movePlace(from: Chart | undefined, live: Chart | undefined, hold: number, tree: boolean, t0 = clock(), /** So long it takes, when it stands the same way as before. */ same = 0): void {
   glide = undefined;
   if (!from || !live || !live.x.length || from.x.length !== live.x.length) return;
-  glide = { t0, ms: Math.max(1, span()), from: shot(from), to: shot(live), live, hold, tree };
+  glide = { t0, ms: Math.max(1, same ? Math.min(same, span()) : span()), from: shot(from), to: shot(live), live, hold, tree, same: same > 0 };
   into(live, mixPlace(glide.from, glide.to, 0, hold));
+}
+/** Whether something is on its way there now, on this chart: where it stands is not where it will be. */
+export const gliding = (live: Chart): Chart | undefined => (glide?.live === live ? glide.to : undefined);
+/** The same things were laid out once more, and go to the same places: the movement goes on with the new chart, and does not begin again. */
+export function carryPlace(had: Chart, live: Chart, slack: number, now = clock()): boolean {
+  const g = glide;
+  if (!g || g.live !== had || had.x.length !== live.x.length || Boolean(had.box) !== Boolean(live.box)) return false;
+  for (let i = 0; i < live.x.length; i++) if (Math.abs(g.to.x[i]! - live.x[i]!) > slack || Math.abs(g.to.y[i]! - live.y[i]!) > slack) return false;
+  g.to = shot(live);
+  g.live = live;
+  into(live, mixPlace(g.from, g.to, ease(Math.min(1, (now - g.t0) / g.ms)), g.hold));
+  return true;
 }
 /** One step, at `now`. True while it is still going. A different chart from the one that started it is left as it is. */
 export function stepPlace(live: Chart, now = clock()): boolean {
@@ -226,7 +238,7 @@ export function stepPlace(live: Chart, now = clock()): boolean {
 /** How much of the lines of the round map is drawn: none on the tree, which has its own once it stands, and a part while it moves. */
 export function lineFade(tree: boolean, now = clock()): number {
   const g = glide;
-  if (!g) return tree ? 0 : 1;
+  if (!g || g.same) return tree ? 0 : 1;
   const u = ease(Math.min(1, (now - g.t0) / g.ms));
   return g.tree ? 1 - u : u;
 }

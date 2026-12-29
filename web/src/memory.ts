@@ -18,6 +18,7 @@ import { bringCan, bringing, flowCan, flowChange, flowing, grown, keptIn, meansO
 import { Log } from './log';
 import { titleOf } from './names';
 import { type Flow, groupOf, insideOf, kindOf, Offers, type PropertyShape, readInto, type Run, runTree, SELF, type Shape, valuesFor } from './shapes';
+import { latest, putOf, type Spot, SPOTS, spotsCan, spotTree } from './spots';
 import { type Change, node as n, type PageSource, part, textOf, type Tree } from './tree';
 
 interface Held { of: string; tree: Tree; runs: Run[] }
@@ -50,6 +51,9 @@ export class MemorySpace implements PageSource {
   private records = new Map<string, Held>();
   /** By level: how its items stand, and where those are that somebody moved. */
   private places = new Map<string, { arrange?: Tree; at: Map<string, Tree[]> }>();
+  private spots: Spot[] = [];
+  /** What was deleted, as it was, and who named it. */
+  private gone = new Map<string, { held: Held; at: number }>();
   private log = new Log();
   /** The views of this place, all versions, and which records a model made. */
   private views: Version[] = [];
@@ -83,6 +87,7 @@ export class MemorySpace implements PageSource {
 
   open(address: string, ask?: Tree): Tree | null {
     if (address === 'around:') return this.aroundTree();
+    if (address === SPOTS) return n('GROUP', null, n('NAME', SPOTS), n('OF', 'spot'), ...(this.may.has('place') ? [spotsCan()] : []), ...this.spots.map(spotTree));
     if (address === VIEWS) return n('GROUP', null, n('NAME', VIEWS), n('OF', 'view'), n('COUNT', this.views.length), ...(this.may.has('dna') ? [viewsCan()] : [shutFor(this.why())]), ...this.views.map(versionTree));
     if (ask?.[0] === 'DESCRIBE') return this.describe(address);
     const group = this.groupAt(address);
@@ -186,6 +191,7 @@ export class MemorySpace implements PageSource {
     const given = new Map<string, unknown>();
     for (const e of treeIn(action) ? [] : (op[3][2]?.[3][0]?.[3] ?? [])) given.set(String(e[3][0][1]), e[3][1]?.[0] === 'LIST' ? e[3][1][3].map((v) => v[1]) : e[3][1]?.[1]);
     if (address === 'around:') return this.aroundAct(name, given);
+    if (name === 'back' && this.gone.has(address)) return this.putBack(address);
     const at = this.open(address);
     const offer = (at && part(at, 'CAN'))?.[3].find((a) => a[0] === 'ACTION' && textOf(a, 'NAME') === name);
     if (!offer) return refusal('not-found', `${name || 'This'}: not an action of ${address || 'this space'}`);
@@ -202,7 +208,27 @@ export class MemorySpace implements PageSource {
       this.changed();
       return n('RECEIPT', id);
     }
+    if (address === SPOTS) return this.putSpots(values);
     const id = this.do(address, name, kind!, values, offer);
+    this.changed();
+    return n('RECEIPT', id);
+  }
+  private putSpots(values: Record<string, unknown>): Tree {
+    const put = putOf(values);
+    if (typeof put === 'string') return refusal('invalid', put);
+    const ids = new Set(put.to.map((t) => t.id));
+    this.spots = latest([...this.spots.filter((s) => !(ids.has(s.id) && s.how === put.how && s.inside === put.inside)), ...put.to.flatMap((t): Spot[] => (t.x === undefined ? [] : [{ id: t.id, how: put.how, inside: put.inside, x: t.x, y: t.y!, by: this.me, at: new Date().toISOString() }]))]);
+    this.log.push({ address: SPOTS });
+    this.changed();
+    return n('RECEIPT', SPOTS);
+  }
+  private putBack(id: string): Tree {
+    const { held, at } = this.gone.get(id)!;
+    this.gone.delete(id);
+    const all = [...this.records];
+    all.splice(at, 0, [id, held]);
+    this.records = new Map(all);
+    this.tell(id);
     this.changed();
     return n('RECEIPT', id);
   }
@@ -261,6 +287,7 @@ export class MemorySpace implements PageSource {
       return this.set(address, { [field]: kind === 'put' ? [...had, value] : had });
     }
     if (kind === 'delete') {
+      this.gone.set(address, { held: held!, at: [...this.records.keys()].indexOf(address) });
       this.records.delete(address);
       this.log.push({ address, gone: held!.of });
       return address;

@@ -4,12 +4,18 @@ import { createRequire } from 'node:module';
 const require = createRequire(new URL('../web/package.json', import.meta.url));
 export const { chromium } = require('playwright');
 export const { Ad4mClient } = require('@coasys/ad4m');
-export const base = `http://127.0.0.1:${process.env.PORT ?? 4177}`;
+/** The port of the page the checks are about. There is none by itself: on any one port somebody else's page may be served. */
+export function port() {
+  if (!Number(process.env.PORT)) throw new Error('PORT is not set: the port of the page the checks are about, as `scripts/serve.sh` serves it');
+  return Number(process.env.PORT);
+}
+export const base = `http://127.0.0.1:${process.env.PORT}`;
 export const ARGS = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream=device-count=2', '--use-fake-ui-for-media-stream'];
 // The four arrangements and the levels for kinds from before, which most of the checks are about. The one map for all is `check-one-way.mjs`.
 export const OLD = () => { try { localStorage.setItem('ways', 'old'); } catch { /* A frame without a store of its own. */ } };
 const chrome = [process.env.CHROME, '/usr/bin/chromium', '/opt/google/chrome/google-chrome'].find((p) => p && existsSync(p));
 export const launch = async () => {
+  port();
   const browser = await chromium.launch({ executablePath: chrome, args: ARGS });
   const make = browser.newContext.bind(browser);
   if (process.env.WAYS !== 'one') browser.newContext = async (how) => { const c = await make(how); await c.addInitScript(OLD); return c; };
@@ -51,6 +57,7 @@ export const poll = async (f, ms = 6000) => { for (const t = Date.now(); Date.no
 
 /** A page over `url`, as somebody sees it: `tap` presses a circle where it is on the screen. */
 export async function person(context, { url, token, query = '', shots, name = '', shut = false, lobby = false, strip = false, one = process.env.WAYS === 'one' }) {
+  port();
   const page = await context.newPage();
   // The talk is shut at first, as for everybody (`check-look.mjs`). Most checks are about somebody who has it open.
   if (!shut) await page.addInitScript(() => localStorage.getItem('dock') === null && localStorage.setItem('dock', 'talk'));
@@ -101,4 +108,25 @@ export async function person(context, { url, token, query = '', shots, name = ''
 export const covered = (page) => page.evaluate(() => {
   const over = [...document.querySelectorAll('.rail, .dock, .west, .call, .tools, .horizon b, .saybar, .sift, .whohere')].filter((e) => { const s = getComputedStyle(e); return !e.hidden && s.display !== 'none' && s.visibility !== 'hidden' && e.getClientRects().length && e.childElementCount; }).map((e) => [e.className, e.getBoundingClientRect()]);
   return [...document.querySelectorAll('.frame.near > .disc')].flatMap((d) => { const r = d.getBoundingClientRect(); return over.filter(([, o]) => r.x < o.right - 2 && r.right > o.x + 2 && r.y < o.bottom - 2 && r.bottom > o.y + 2).map(([c]) => `${d.parentElement.dataset.path.split('/').at(-1)} under ${c}`); });
+});
+
+/** The words of the names on circles and cards of the map that are cut in their middle, and the drawn names that another point is nearer to than their own. */
+export const misread = (page) => page.evaluate(() => {
+  const cut = [...document.querySelectorAll('.map-near b')].filter((b) => b.getClientRects().length && b.firstChild?.nodeType === 3).flatMap((b) => {
+    const text = b.firstChild;
+    return [...text.data.matchAll(/[^\s-]+/g)].filter((m) => { const r = document.createRange(); r.setStart(text, m.index); r.setEnd(text, m.index + m[0].length); const parts = [...r.getClientRects()].filter((q) => q.width > 1);
+      // Broken over two lines, or with an end of it outside of what cuts there.
+      const by = getComputedStyle(b.parentElement).overflowX === 'visible' ? undefined : b.parentElement.getBoundingClientRect();
+      return new Set(parts.map((q) => Math.round(q.y))).size > 1 || (by !== undefined && parts.some((q) => q.left < by.left - 0.5 || q.right > by.right + 0.5)); }).map((m) => `${m[0]} in “${text.data}”`);
+  });
+  const { map, world, plane } = window.browser;
+  const m = world.map(plane.current);
+  const off = (b, i) => Math.hypot(Math.max(b[0] - map.sx[i], 0, map.sx[i] - b[2]), Math.max(b[1] - map.sy[i], 0, map.sy[i] - b[3])) - map.sr[i];
+  const strange = !m || map.boxed ? [] : [...map.said].flatMap(([id, b]) => {
+    const i = m.at.get(id);
+    if (i === undefined || (!m.middle && i === m.tops[0])) return [];
+    const j = m.things.findIndex((_, k) => k !== i && map.al[k] > 0.3 && map.sr[k] > 3.5 && off(b, k) < off(b, i) - 0.5);
+    return j < 0 ? [] : [`“${m.things[i].name}” by “${m.things[j].name}”`];
+  });
+  return { cut, strange, named: map.said.size };
 });

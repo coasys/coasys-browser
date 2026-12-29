@@ -22,6 +22,8 @@ export class Strip {
   private id = '';
   private drawn = '';
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** What is new since one was in the place of a level, when something is. */
+  fresh: (level: string) => { label: string; value: NonNullable<Sift['since']> } | undefined = () => undefined;
 
   constructor(private world: Levels, private plane: Plane, private show: (as: 'data' | 'list') => void) {
     this.el.setAttribute('role', 'search');
@@ -117,8 +119,10 @@ export class Strip {
     if (!open) return;
     const { sift, board } = this;
     const people = world.authors(id);
-    const facets = facetsOf(board.kinds, sift, people).slice(0, innerWidth < 700 ? 3 : 5);
-    const now = JSON.stringify([id, facets, sift.kind, sift.by, sift.state, sift.fields, board.time, board.mixed, this.asList]);
+    // Who filters by it goes on doing so when the line is put away.
+    const since = this.fresh(id) ?? (sift.since ? { label: 'New since', value: sift.since } : undefined);
+    const facets = [...(since ? [{ key: 'since', label: 'new since', any: 'Everything', options: [{ value: '1', label: since.label }] }] : []), ...facetsOf(board.kinds, sift, people, world.takeable(board.kinds.map((k) => k.description)))].slice(0, innerWidth < 700 ? 3 : 5);
+    const now = JSON.stringify([id, facets, sift.kind, sift.by, sift.state, sift.who, sift.since?.key, sift.fields, board.time, board.mixed, this.asList]);
     if (now !== this.drawn) {
       this.drawn = now;
       const had = document.activeElement instanceof HTMLSelectElement ? document.activeElement.name : '';
@@ -126,11 +130,11 @@ export class Strip {
         const s = el('select');
         s.name = f.key;
         s.setAttribute('aria-label', f.label);
-        const mine = f.key.startsWith('.') ? (sift.fields[f.key.slice(1)] ?? '') : (sift[f.key as 'kind' | 'by' | 'state'] ?? '');
-        s.append(new Option(`Any ${f.label}`, ''), ...f.options.map((o) => new Option(o.label, o.value)));
+        const mine = f.key === 'since' ? (sift.since ? '1' : '') : f.key.startsWith('.') ? (sift.fields[f.key.slice(1)] ?? '') : (sift[f.key as 'kind' | 'by' | 'state' | 'who'] ?? '');
+        s.append(new Option(f.any ?? `Any ${f.label}`, ''), ...f.options.map((o) => new Option(o.label, o.value)));
         s.value = mine;
         s.toggleAttribute('data-set', Boolean(mine));
-        s.onchange = () => this.set(f.key.startsWith('.') ? { ...this.sift, fields: { ...this.sift.fields, [f.key.slice(1)]: s.value } } : f.key === 'kind' ? { ...this.sift, kind: s.value, state: '', fields: {} } : { ...this.sift, [f.key]: s.value });
+        s.onchange = () => this.set(f.key === 'since' ? { ...this.sift, since: s.value ? since!.value : undefined } : f.key.startsWith('.') ? { ...this.sift, fields: { ...this.sift.fields, [f.key.slice(1)]: s.value } } : f.key === 'kind' ? { ...this.sift, kind: s.value, state: '', fields: {} } : { ...this.sift, [f.key]: s.value });
         return s;
       });
       if (this.asList && board.mixed) {
@@ -167,7 +171,7 @@ export class Strip {
         const { address, from, source } = split(l.child);
         const t = id === world.root || id === EXAMPLES ? undefined : world.tree(l.child);
         if (from) out = false;
-        else if (t?.[0] === 'RECORD') out = !fits(t, this.sift);
+        else if (t?.[0] === 'RECORD') out = !fits(t, this.sift, (r) => world.whose(split(l.child).source, r));
         else if (t?.[0] === 'GROUP') { const n = kinds.find((k) => k.key === `${source}|${address}`)?.count(); out = n === 0; hits = n ? `${n}` : ''; }
         else out = !kinds.some((k) => k.indexOf(l.child) >= 0);
       }

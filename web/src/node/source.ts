@@ -12,7 +12,7 @@
  */
 import { AI_BY_CONNECT, NO_AI } from './byConnect';
 import { Log } from '../log';
-import { type Change, type PageSource, part, type Tree } from '../tree';
+import { type Change, type PageSource, part, textOf, type Tree } from '../tree';
 import { may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
 import { type ActionMeta, AIR, CALLS, FIND, SPEECH, CARRIES, DNA, type FieldMeta, NODE, NOUNS, type NounMeta, PASSES, PEOPLE, RENAME, SELF, SHARE, STEP, WRITE } from './description';
@@ -55,6 +55,11 @@ export interface Writer {
   carries(uuid: string): Promise<string[]>;
   /** Whether this caller may know who is in it. */
   knows(uuid: string): boolean;
+  /**
+   * What the executor holds of one space (`perspective.status`): its sync, the outbound queue
+   * and the link language's report. Absent when this caller may not read it.
+   */
+  status?(uuid: string): Promise<unknown>;
   /** The DIDs of the others in it, as far as this executor knows them. */
   members(uuid: string): Promise<string[]>;
   /** The online status of its agents, as links. */
@@ -70,6 +75,10 @@ export interface Writer {
   state(uuid: string, links: object[]): Promise<unknown>;
   /** The note at a shape: `change` gets what stands there. */
   note(uuid: string, at: string, predicate: string, change: (had: string | undefined) => string): Promise<unknown>;
+  /** All statements a record is made of and that lead to it, as they were signed. Nothing where this caller could not write them again. */
+  around(uuid: string, id: string): Promise<Signed[] | undefined>;
+  /** Statements that were there, as they were signed then: who said them and when stays. `gone`: these go. */
+  again(uuid: string, links: Signed[], gone?: Signed[]): Promise<unknown>;
   /** A file on this node, and its address. Undefined when it has no language for files, or this caller may not. */
   file(data: object): Promise<string | undefined>;
   /** Said to everybody who is in it now, and kept by nobody. */
@@ -83,6 +92,7 @@ export interface Writer {
   /** What others say that way. `back`: the line was broken and is there again. */
   hear(uuid: string, heard: (author: string, links: Status[]) => void, back: () => void): () => void;
 }
+export interface Signed { author: string; timestamp: string; data: Status; status?: string; [proof: string]: unknown }
 export interface Status { source: string; predicate?: string | null; target: string }
 interface Offer { name: string; meta: ActionMeta; method?: Method; idParam?: string; verdict: Verdict; fields: Field[] }
 
@@ -126,7 +136,7 @@ export class NodeSource implements PageSource {
 
   private constructor(readonly rpc: Rpc, readonly caller: Caller, private changed: () => void, private opt: NodeOptions) {
     for (const [name, meta] of Object.entries(NOUNS)) this.nouns.set(name, { name, meta, busy: false, again: false, at: 0 });
-    this.own = { rpc, kept: new Map(), load: opt.load, chooser: opt.chooser, again: (name) => { const noun = this.nouns.get(name); if (noun?.rows) this.load(noun); } };
+    this.own = { rpc, allows: this.allows, kept: new Map(), load: opt.load, chooser: opt.chooser, again: (name) => { const noun = this.nouns.get(name); if (noun?.rows) this.load(noun); } };
     let told = '';
     opt.chooser?.changed(() => { const now = JSON.stringify([opt.chooser!.now(), opt.chooser!.was()?.did]); if (now !== told && !this.over) (told = now), this.own.again('LocalAi'); });
     const live = [...new Set([...Object.values(NOUNS).flatMap((m) => m.live ?? []), ...EVENTS])].filter((e) => e in MAP.events);
@@ -137,7 +147,7 @@ export class NodeSource implements PageSource {
         // Of my own work the finer steps are told.
         if (theirs && frame.claimantDid === caller.did) return;
         const step = theirs ? (frame.phase === 'finished' ? 'processedThere' : String(frame.phase)) : String(frame.step);
-        this.finders.get(String(frame.perspectiveUuid))?.({ processor: String(frame.processorId), step, by: String((theirs ? frame.claimantDid : frame.agentDid) ?? ''), bases: ((frame.bases ?? []) as unknown[]).map(String), detail: String(frame.detail ?? '') });
+        this.finders.get(String(frame.perspectiveUuid))?.({ processor: String(frame.processorId), step, by: String((theirs ? frame.claimantDid : frame.agentDid) ?? ''), bases: ((frame.bases ?? []) as unknown[]).map(String), items: ((frame.itemIds ?? []) as unknown[]).map(String), detail: String(frame.detail ?? '') });
         return;
       }
       if (type === AIR.heard) {
@@ -146,6 +156,7 @@ export class NodeSource implements PageSource {
         if (author) for (const f of this.air.get(String(frame.perspectiveUuid)) ?? []) f.heard(author, (data?.links ?? []).map((l) => l.data));
         return;
       }
+      if (['ai-local-progress', 'model-status', 'ai-endpoint-status'].includes(type)) this.own.again('AiSetup');
       const about = heard(this.own, type, frame);
       if (about) this.own.again(about);
       for (const noun of this.nouns.values()) if (noun.meta.live?.includes(type) && noun.name !== about && noun.rows) this.load(noun);
@@ -218,12 +229,22 @@ export class NodeSource implements PageSource {
       await this.rpc.call(DNA.add, { uuid, links: [{ source: at, predicate, target }] });
       if (had.length && this.allows(DNA.remove, uuid)) await this.rpc.call(DNA.remove, { uuid, links: had });
     },
+    around: async (uuid, id) => {
+      if (!this.allows(DNA.again, uuid) || !this.allows(DNA.links, uuid)) return undefined;
+      const [of, to] = (await Promise.all([this.rpc.call(DNA.links, { uuid, source: id }), this.rpc.call(DNA.links, { uuid, target: id })])) as [Signed[], Signed[]];
+      return [...of, ...to];
+    },
+    again: async (uuid, links, gone = []) => {
+      if (gone.length) await this.rpc.call(DNA.remove, { uuid, links: gone.map(({ status, ...link }) => link) });
+      await Promise.all(links.map(({ status, ...link }) => this.rpc.call(DNA.again, { uuid, link, status: String(status ?? 'shared').toLowerCase() })));
+    },
     file: async (data) => {
       if (!this.allows(DNA.languages) || !this.allows(DNA.file)) return undefined;
       const files = ((await this.rpc.call(DNA.languages, {})) as { name: string; address: string }[]).find((l) => /file-?_?stor/i.test(l.name));
       return files && String(await this.rpc.call(DNA.file, { content: JSON.stringify(data), languageAddress: files.address }));
     },
     knows: (uuid) => [PEOPLE.members, PEOPLE.online].every((name) => Boolean(MAP.methods[name]) && may(name, MAP.methods[name], this.caller, uuid).open),
+    status: (uuid) => (this.allows('perspective.status', uuid) ? this.rpc.call('perspective.status', { uuid }) : Promise.resolve(undefined)),
     members: async (uuid) => {
       // Who is online belongs to it too: the list of members holds one agent of each other executor only.
       const [list, online] = await Promise.all([this.rpc.call(PEOPLE.members, { uuid }) as Promise<string[]>, this.records.online(uuid).catch(() => [])]);
@@ -238,9 +259,9 @@ export class NodeSource implements PageSource {
       const text = (v: unknown): string => String(v ?? '');
       return {
         overlays: async () => ((await this.rpc.call(FIND.list, { uuid })) as Row[]).map((o) => ({ base: text(o.base), kind: o.kind === 'update' ? 'update' : 'create', run: o.run ? text(o.run) : undefined, values: (o.inferred ?? []) as [string, unknown][] })),
-        judge: async (base, keep) => {
+        judge: async (base, keep, path) => {
           // Somebody else was faster: then it is decided.
-          await this.rpc.call(keep ? FIND.keep : FIND.skip, { uuid, base }).catch((e: RpcError) => { if (!/no overlay on/.test(e.message)) throw e; });
+          await this.rpc.call(keep ? FIND.keep : FIND.skip, { uuid, base, ...(path ? { property: path } : {}) }).catch((e: RpcError) => { if (!/no overlay on/.test(e.message)) throw e; });
         },
         start: (config) => this.rpc.call(FIND.start, { uuid, ...config }),
         stop: (processorId) => this.rpc.call(FIND.stop, { uuid, processorId }),
@@ -293,6 +314,11 @@ export class NodeSource implements PageSource {
     if (ask?.[0] === 'DESCRIBE') return this.describe(address);
     if (address === '') return this.node();
     const [name, id] = address.split(/\/(.*)/s);
+    // A view over the same live grants as App, independent of AI read permission.
+    if (address === 'ConnectedApps/-') {
+      const apps = this.nouns.get('App')!;
+      return this.readable(apps) ? this.connectedApps(apps) : null;
+    }
     const noun = this.nouns.get(name);
     if (!noun || (!this.readable(noun) && !this.opt.closed)) return null;
     if (id === undefined) return this.group(noun, ask);
@@ -352,7 +378,15 @@ export class NodeSource implements PageSource {
     const ticket = ++this.ticket;
     this.last.set(address, n('LAST', null, n('ACTION', offer.meta.label), n('TICKET', ticket), n('PENDING')));
     this.log.push({ address });
+    if (offer.meta.method.startsWith('ai.')) {
+      const pending = (this.own.kept.get('aiPending') as Map<number, string> | undefined) ?? new Map<number, string>();
+      pending.set(ticket, offer.meta.by ?? offer.name);
+      this.own.kept.set('aiPending', pending);
+      this.own.kept.set('aiError', '');
+      this.own.again('AiSetup');
+    }
     const going = offer.meta.then === 'share' ? this.share(offer.meta.method === SHARE.publish ? { uuid: this.idOf(noun!, row!), name: String(at(row, noun!.meta.title) ?? '') } : { made: this.rpc.call(offer.meta.method, params), name: String(params.name ?? '') }) : offer.meta.by ? DEEDS[offer.meta.by](this.own, params, row) : this.rpc.call(offer.meta.method, params);
+    void going.finally(() => { if (offer.meta.method.startsWith('ai.')) this.own.again('AiSetup'); }).catch(() => {});
     void going.then(
       (result) => {
         const no = (offer.meta.refusals && (at(result, offer.meta.refusals) as Row[] | undefined)?.[0]) || undefined;
@@ -396,7 +430,7 @@ export class NodeSource implements PageSource {
   /** The node, one of its lists, or one thing of a list: all of it from `description.json`, for this caller. */
   private describe(address: string): Tree {
     if (address === '') {
-      const seen = [...this.nouns.values()].filter((x) => this.readable(x) && x.meta.shown !== false);
+      const seen = [...this.nouns.values()].filter((x) => !x.meta.viewOnly && this.readable(x));
       // Who may not read what stands in front of a page finds the rest among the others.
       const front = (page: string) => [...this.nouns.values()].find((x) => x.meta.page === page);
       return n('DESCRIPTION', '', n('KIND', 'NODE'), n('NAME', NODE.name), n('WHAT_FOR', NODE.whatFor), n('KEPT_BY', NODE.keptBy, n('WHAT', NODE.keptWhat)),
@@ -429,7 +463,7 @@ export class NodeSource implements PageSource {
     if (unknown(this.caller)) tree[3].push(n('writing', UNKNOWN));
     let pending = false;
     for (const noun of this.nouns.values()) {
-      if (noun.meta.shown === false) continue;
+      if (noun.meta.viewOnly) continue;
       if (!this.readable(noun) && !this.opt.closed) continue;
       // What costs the node something is asked for when somebody looks at it.
       if (noun.meta.lazy && !noun.rows) tree[3].push(this.head(noun));
@@ -446,6 +480,19 @@ export class NodeSource implements PageSource {
     if (noun.rows) tree[3].push(n('COUNT', noun.rows.length));
     if (noun.refusal) tree[3].push(noun.refusal);
     return tree;
+  }
+
+  private connectedApps(noun: Noun): Tree {
+    const rows = noun.busy ? noun.rows : this.rows(noun);
+    const apps = rows?.map(row => ({
+      address: `App/${this.idOf(noun, row)}`,
+      name: at(row, noun.meta.title) || plainId(this.idOf(noun, row)),
+      detail: [at(row, 'auth.appDesc') || row.description, at(row, 'auth.appUrl') || row.url].filter(Boolean).join(' · '),
+      revoked: row.revoked === true,
+      actions: this.offers(noun, row).filter(o => o.verdict.open).map(o => ({ name: o.name, label: o.meta.label })),
+    }));
+    return n('RECORD', 'ConnectedApps/-', n('OF', 'ConnectedApps'),
+      n('settings', JSON.stringify({ apps: apps ?? [], loading: !rows && !noun.refusal, failed: Boolean(noun.refusal) })));
   }
 
   private group(noun: Noun, ask?: Tree): Tree {
@@ -477,7 +524,7 @@ export class NodeSource implements PageSource {
       if (value === null || value === undefined || value === '') continue;
       if (noun.meta.fields?.[key]?.secret) { tree[3].push(n(key, 'hidden')); continue; }
       if (Array.isArray(value) && value.every((v) => typeof v !== 'object')) tree[3].push(n(key, null, ...value.map((v) => n('VALUE', v as Tree[1]))));
-      else if (typeof value === 'object') tree[3].push(n(key, clip(JSON.stringify(value), 4000)));
+      else if (typeof value === 'object') tree[3].push(n(key, noun.name === 'AiSetup' ? JSON.stringify(value) : clip(JSON.stringify(value), 4000)));
       else tree[3].push(n(key, value as Tree[1]));
     }
     const can = this.can(noun, address, this.offers(noun, row), String(title ?? ''), row);
@@ -570,7 +617,10 @@ export class NodeSource implements PageSource {
         if (!f.optional) p[3].push(n('REQUIRED'));
         if (f.secret || o.meta.secret?.includes(f.name) || SECRET.test(f.name)) p[3].push(n('SECRET'));
         if (f.now !== undefined) p[3].push(n('NOW', f.now));
-        if (o.meta.same?.includes(f.name) && row && typeof row[f.name] !== 'object' && row[f.name] !== undefined) p[3].push(n('NOW', row[f.name] as Tree[1]));
+        if (o.meta.same?.includes(f.name) && row && typeof row[f.name] !== 'object' && row[f.name] !== undefined) {
+          const saved = row[f.name] as Tree[1];
+          p[3].push(n('NOW', list === 'Endpoint' && saved ? `Endpoint/${saved}` : saved));
+        }
         if (f.doc) p[3].push(n('HINT', clip(f.doc, 200)));
         if (f.options) p[3].push(n('ONE_OF', null, ...f.options.map((v) => n('VALUE', v.value, n('LABEL', v.label)))));
         else if (type === 'choice') p[3].push(n('ONE_OF', null, ...(f.oneOf ?? MAP.types[f.type.replace(/ \| null$/, '')].oneOf!).map((v) => { const word = noun.meta.fields?.[f.name]?.words?.[v]; return n('VALUE', v, ...(word ? [n('LABEL', word)] : [])); })));
@@ -658,6 +708,10 @@ export class NodeSource implements PageSource {
   }
 
   private done(address: string, offer: Offer, ticket: number, outcome: Tree, result?: unknown): void {
+    if (offer.meta.method.startsWith('ai.')) {
+      (this.own.kept.get('aiPending') as Map<number, string> | undefined)?.delete(ticket);
+      this.own.kept.set('aiError', outcome[0] === 'REFUSAL' ? textOf(outcome, 'WHAT') ?? '' : '');
+    }
     const tree = n('LAST', null, n('ACTION', offer.meta.label), n('TICKET', ticket), outcome);
     if (result !== undefined && typeof result !== 'boolean') tree[3].push(n('RESULT', clip(typeof result === 'string' ? result : JSON.stringify(result), 2000)));
     this.last.set(address, tree);

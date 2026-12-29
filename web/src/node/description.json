@@ -3000,7 +3000,7 @@
   },
   "HostScreen": {
    "label": "Host mode",
-   "shown": false,
+   "viewOnly": true,
    "one_label": "host",
    "whatFor": "This computer as a host: the pages the operator sees while hosting is on",
    "section": "Now",

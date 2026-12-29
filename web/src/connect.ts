@@ -5,7 +5,7 @@
  */
 import { offered, refusalText } from './can';
 import type { Connects } from './describe';
-import type { Levels, Port } from './levels';
+import type { Drawing, Levels, Named, Port } from './levels';
 import { split } from './levels';
 import { clip, titleOf } from './names';
 import { page, part, textOf, type Tree } from './tree';
@@ -24,8 +24,14 @@ export interface Tie {
   field?: string;
   who?: string;
 }
+/** A line of a map, as a connection between two things. The one that has the field is `a`. */
+export function tieOfMap(m: Drawing, n: Named): Tie {
+  const [a, b] = [m.things[n.a]!.id, m.things[n.b]!.id];
+  const [x, y] = n.back ? [b, a] : [a, b];
+  return { key: n.record ?? `${x}.${n.field}>${y}`, a: x, b: y, words: n.word, by: n.drawn ? 'drawn' : 'said', ...(n.record ? { record: n.record, who: n.by } : { field: n.field }) };
+}
 /** A way to connect two things. Without `words` the person writes them. */
-export interface Way { key: string; label: string; hint: string; free?: boolean; go(words?: string): string | undefined }
+export interface Way { key: string; label: string; hint: string; free?: boolean; /** The one that names the other. */ of?: string; /** What that field is called. */ words?: string; go(words?: string): string | undefined }
 /** So many drawn ones are asked for at a level. */
 const MOST = 400;
 
@@ -82,12 +88,22 @@ export class Connections {
     return out;
   }
 
+  /** The same on a map: as it is drawn there. What stands at another one and hangs on this one too is one of them. */
+  onMap(level: string): Tie[] {
+    const m = this.levels.map(level);
+    return (m?.named ?? []).map((n) => tieOfMap(m!, n));
+  }
+
   private send = (source: string, address: string, action: string, values: Record<string, unknown>): string | undefined => {
-    const answer = this.port.send(source, address, action, values);
+    const answer = this.levels.sending(this.title, () => this.port.send(source, address, action, values));
     if (answer[0] !== 'RECEIPT') return refusalText(answer);
     void this.port.answerTo(source, answer).then((how) => how && how.state !== 'done' && this.refused?.(how.text));
     return undefined;
   };
+  /** What the next thing that is sent is called, for who takes it back. */
+  private title = 'A connection changed';
+  /** `run` with its name. */
+  as<T>(title: string, run: () => T): T { const was = this.title; this.title = title; try { return run(); } finally { this.title = was; } }
   /** It was sent, and did not go well. */
   refused?: (text: string) => void;
 
@@ -122,7 +138,7 @@ export class Connections {
         const put = acts.find((c) => c.kind === 'put' && c.field === f.name);
         if (!(f.many ? put : edit?.params.some((p) => p.name === f.name))) continue;
         const names = `${clip(titleOf(t), 24)} · ${f.label} → ${clip(titleOf(other!), 24)}`;
-        out.push({ key: `${x}.${f.name}`, label: names, hint: f.whatFor, go: () => (f.many ? this.send(source, x, put!.name, { [f.name]: y }) : this.send(source, x, edit!.name, { [f.name]: y })) });
+        out.push({ key: `${x}.${f.name}`, label: names, hint: f.whatFor, of: x, words: f.label, go: () => (f.many ? this.send(source, x, put!.name, { [f.name]: y }) : this.send(source, x, edit!.name, { [f.name]: y })) });
       }
     };
     fits(a, b);

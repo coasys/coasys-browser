@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MemorySpace } from '../src/memory';
 import { node as n, type Tree } from '../src/tree';
-import { cutLine, ease, FACE, fan, gathered, glide, lookedAt, MOST, peopleIn, roomFor } from '../src/who';
+import { cutWords, ease, FACE, fan, gathered, glide, lookedAt, MOST, peopleIn, roomFor } from '../src/who';
 
 const who = (did: string, path: string[], point?: string, call = false): Tree => n('WHO', did, n('PATH', null, ...path.map((a) => n('VALUE', a))), ...(point ? [n('POINT', point, n('X', 0.2), n('Y', 0.4))] : []), ...(call ? [n('CALL', 'c')] : []));
 const tree = (...rows: Tree[]): Tree => n('GROUP', null, ...rows);
@@ -66,17 +66,18 @@ test('on a phone a name stops at the edge, and short of the next one', () => {
   const screen = 390;
   const edge = roomFor({ x: 360, align: 'left', screen, y0: 0, y1: 20, taken: [] });
   assert.ok(edge < 40 && edge > 0);
-  const cut = cutLine('Plant 7, a climbing one', width, edge);
-  assert.ok(cut.endsWith('…'));
-  assert.ok(width(cut) <= edge);
-  assert.equal(cutLine('Bed', width, 80), 'Bed');
+  const cut = cutWords('A climbing plant, number 7', width, 70);
+  assert.ok(cut.endsWith('…') && 'A climbing plant, number 7'.startsWith(`${cut.slice(0, -1)} `), `whole words: ${cut}`);
+  assert.ok(width(cut) <= 70);
+  assert.equal(cutWords('Bed', width, 80), 'Bed');
+  assert.equal(cutWords('Plant 7, a climbing one', width, edge), '', 'where not even one word fits there is none');
   const beside = roomFor({ x: 100, align: 'left', screen, y0: 10, y1: 30, taken: [[140, 0, 200, 40]] });
   assert.ok(beside <= 36);
-  const line = cutLine('The garden of number 3', width, beside);
+  const line = cutWords('The garden of number 3', width, beside);
   assert.ok(width(line) <= beside);
   // A name above this one does not take its room.
   assert.ok(roomFor({ x: 100, align: 'left', screen, y0: 80, y1: 100, taken: [[140, 0, 200, 40]] }) > 200);
-  assert.equal(cutLine('long', width, 5), '');
+  assert.equal(cutWords('long', width, 5), '');
 });
 
 const emit = (address: string, name: string, values: Record<string, unknown>): Tree => {

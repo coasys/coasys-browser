@@ -65,7 +65,7 @@ await mira.page.locator('.emptyplace .more button', { hasText: 'All sets' }).cli
 await mira.settle();
 ok('“All sets” leads to all of them', /What do you want to work with/.test(await text(mira, '.dna-begin')) && (await sets(mira)).length >= 9, await sets(mira));
 ok('but the one for talking: an empty shared place has a chat and a call without it', !(await sets(mira)).includes('talk'), await sets(mira));
-ok('and shows what is in one before it is taken', /title, notes, who, due/.test(await mira.page.locator(offer('tasks')).evaluate((e) => { e.querySelector('details').open = true; return e.innerText; })));
+ok('and shows what is in one before it is taken', /title, notes, who does it, due by/i.test(await mira.page.locator(offer('tasks')).evaluate((e) => { e.querySelector('details').open = true; return e.innerText; })), await mira.page.locator(offer('tasks')).innerText());
 
 // ---- one takes a set, the other uses it ----
 await mira.page.locator(`${offer('tasks')} .dna-yes`).click();
@@ -159,9 +159,7 @@ ok('and a thing goes there', await poll(async () => /STATE "in review"/.test(awa
 
 // ---- in the middle of a call ----
 await dna(mira, at.mira);
-await mira.page.locator(`${offer('talk')} .dna-yes`).click();
-await yes(mira);
-ok('with “Talk” one can call here', await poll(async () => (await installed(yuki, 'talk', 'Call')), 20000));
+ok('kinds were taken and one can still call here, so “Talk” is not offered', (await poll(async () => (await sets(mira)).includes('topics'), 15000)) && !(await sets(mira)).includes('talk'), await sets(mira));
 await Promise.all([mira.go(`${at.mira}|`), yuki.go(`${at.yuki}|`)]);
 const callable = await poll(async () => (await mira.call()).button?.offer !== undefined || (await mira.page.locator('.bar [data-call]').count()) > 0, 15000);
 if (callable) {
@@ -297,6 +295,62 @@ const titles = () => mc.perspective.modelQuery(second.own.uuid, state, '{}').the
 ok('what it hears that is new comes', await poll(async () => (await titles()).includes('We know who brings the soup'), 20000), await titles());
 ok('and what is there already does not come a second time', (await titles()).length === 3, await titles());
 model.kill();
+
+// ---- a note at once: it is offered before its set is there, and the set comes with the first one ----
+const fifth = await hall('Fifth hall');
+await fifth.named();
+await mira.go(`${fifth.at.mira}|`);
+await yuki.go(`${fifth.at.yuki}|`);
+const chips = (w) => w.page.locator('.tools [data-kind] .w').allInnerTexts().then((l) => l.map((s) => s.trim()).join());
+const inside = (client, uuid) => client.perspective.all().then((all) => all.find((x) => x.uuid === uuid).shapes()).then((s) => s.length);
+ok('an empty place has Note in the bar, and no kind', await poll(async () => (await chips(mira)) === 'Note', 20000) && (await inside(mc, fifth.own.uuid)) === 0, [await chips(mira), await inside(mc, fifth.own.uuid)]);
+await mira.shot('9-note-offered');
+await mira.page.locator('.tools [data-kind=Note]').click();
+await mira.page.locator('.writer textarea').fill('The ladder is in the shed');
+ok('pressed, one writes, and nothing is brought yet', (await inside(mc, fifth.own.uuid)) === 0);
+await mira.page.keyboard.press('Enter');
+await mira.page.keyboard.press('Escape');
+const noted = (w, s, t) => w.tree(s, 'Note').then((x) => x.includes(t));
+ok('the note is there, for both, without a question', await poll(async () => (await noted(mira, fifth.at.mira, 'The ladder is in the shed')) && (await noted(yuki, fifth.at.yuki, 'The ladder is in the shed')), 30000) && !(await mira.page.locator('dialog.trust').count()), [await mira.tree(fifth.at.mira, 'Note'), await text(mira, '.saying')]);
+ok('and the bar has the one Note', await poll(async () => (await chips(mira)) === 'Note' && (await chips(yuki)) === 'Note', 15000) && (await inside(mc, fifth.own.uuid)) === 1, [await chips(mira), await chips(yuki), await inside(mc, fifth.own.uuid)]);
+
+// At a thing that is there already, where only another set was taken.
+const sixth = await hall('Sixth hall');
+await sixth.named();
+await mira.go(`${sixth.at.mira}|`);
+await poll(async () => (await cards(mira).count()) === 4, 20000);
+await press(mira, 'affairs');
+await asked(mira).locator('textarea').fill('The roof holds');
+await asked(mira).locator('textarea').press('Enter');
+ok('another set is taken: Note is offered beside it', await poll(async () => (await chips(mira)) === 'State of affairs,Note', 20000), await chips(mira));
+const goal = () => mira.page.evaluate(() => { const { world, plane, hands } = window.browser; const t = world.map(plane.current)?.things.find((x) => x.name === 'The roof holds'); if (t) hands.choosing(t.id); return Boolean(t); });
+await poll(goal, 15000);
+await mira.page.locator('.tools [data-kind=Note]').click();
+ok('with a thing chosen, the note is written below it', await poll(async () => /below “The roof holds”/.test(await text(mira, '.writer .what')), 8000), await text(mira, '.writer'));
+await mira.page.locator('.writer textarea').fill('Tiles are in the yard');
+await mira.page.keyboard.press('Enter');
+await mira.page.keyboard.press('Escape');
+const up = () => mira.page.evaluate(() => { const { world, plane } = window.browser; const m = world.map(plane.current); const i = m?.things.findIndex((x) => x.name === 'Tiles are in the yard') ?? -1; return i < 0 || m.by[i] < 0 ? '' : m.things[m.by[i]].name; });
+ok('and it hangs there', await poll(async () => (await up()) === 'The roof holds', 30000), [await up(), await text(mira, '.saying'), await mira.tree(sixth.at.mira, 'Note')]);
+await mira.shot('9-note-below');
+// What was written last is the chosen one once it is here, unless the person presses something else first. The panel is asked for by a call of
+// the page, which is no press: so only when that has happened, or the late one takes the panel back.
+const chosen = () => mira.page.evaluate(() => { const { world, hands } = window.browser; return hands.chosen ? world.label(hands.chosen).name : ''; });
+ok('and it is the chosen one then', await poll(async () => (await chosen()) === 'Tiles are in the yard', 15000), await chosen());
+
+// ---- the panel speaks to a person ----
+const panel = async (name) => {
+  await mira.page.evaluate((n) => { const { world, plane, hands } = window.browser; window.browser.map.choose(world.map(plane.current).things.find((x) => x.name === n).id); }, name);
+  await poll(async () => (await text(mira, '.inspector h2')) === name, 8000);
+  await mira.settle(700);
+  return mira.page.evaluate(() => ({ fields: [...document.querySelectorAll('.inspector .row .what')].map((e) => e.textContent).join(' | '), values: [...document.querySelectorAll('.inspector .row .value')].map((e) => e.textContent).join(' | '), head: document.querySelector('.inspector .head').innerText }));
+};
+const stated = await panel('The roof holds');
+ok('a field is asked in words for a person, an empty one is a quiet “add …”', stated.fields === 'How far it is | Who carries it | Why it matters | title' && stated.values === 'add … | add … | add … | The roof holds', stated);
+ok('what stands inside is not listed as a field too, and nothing reads “not set”', !/requires|has to be true/i.test(stated.fields) && !/not set/i.test(`${stated.values} ${stated.head}`), stated);
+await mira.shot('9-panel');
+const note = await panel('Tiles are in the yard');
+ok('what a note is about is said once, and can be changed there', /About/.test(note.fields) && (await text(mira, '.inspector')).split('The roof holds').length === 2, note);
 
 for (const [n, w] of Object.entries({ mira, yuki, reader, phone })) ok(`${n}: nothing went wrong on the page`, w.errors.length === 0, w.errors);
 await browser.close();

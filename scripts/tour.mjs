@@ -1,4 +1,5 @@
 /** Pictures of the prototype: node scripts/tour.mjs <out dir> [what …] */
+import { port } from './lib.mjs';
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 const { chromium } = createRequire(new URL('../web/package.json', import.meta.url))('playwright');
@@ -8,7 +9,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', arg
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
 page.on('console', (m) => /error|warn|info/.test(m.type()) && console.log(m.type(), m.text().slice(0, 300)));
 page.on('pageerror', (e) => console.log('PAGEERROR', String(e.stack ?? e).slice(0, 700)));
-await page.goto(`http://127.0.0.1:${process.env.PORT ?? 4177}/`);
+await page.goto(`http://127.0.0.1:${port()}/`);
 const settle = async (ms = 500) => { await page.waitForFunction(() => window.browser?.plane.settled(), null, { timeout: 60000 }); await page.waitForTimeout(ms); };
 const shot = async (name) => { if (!only.length || only.includes(name)) { await settle(900); await page.screenshot({ path: `${dir}/${name}.png` }); } };
 const enter = async (id) => { await page.evaluate((i) => window.browser.plane.enter(i), id); await settle(); };

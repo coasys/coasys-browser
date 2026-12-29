@@ -259,6 +259,8 @@ export class Tiles {
     from.connect(node);
     s.ears = { track, node, from };
   }
+  /** When somebody was heard last, whoever it was. */
+  spoke = 0;
   /** Who speaks, by what is heard here, and not by what anybody says. */
   private listen = (): void => {
     const now = Date.now();
@@ -267,7 +269,7 @@ export class Tiles {
         s.ears.node.getFloatTimeDomainData(this.data);
         let sum = 0;
         for (const v of this.data) sum += v * v;
-        if (Math.sqrt(sum / this.data.length) > LOUD) s.heard = now;
+        if (Math.sqrt(sum / this.data.length) > LOUD) s.heard = this.spoke = now;
       }
       const on = now - s.heard < GAP;
       if (on === s.el.hasAttribute('data-speaks')) continue;

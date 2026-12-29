@@ -356,6 +356,10 @@ export const tell = (source: string, address: string, action: string, values: Re
   const entries = Object.entries(values).map(([k, v]): Tree => ['ENTRY', null, false, [leaf('NAME', k), Array.isArray(v) ? ['LIST', null, false, v.map((x) => leaf('VALUE', x as Tree[1]))] : leaf('VALUE', v as Tree[1])]]);
   ports.get(source)?.act(['EMIT', null, false, [['OP', 'act', false, [leaf('ARG', address), leaf('ARG', action), ['ARG', null, false, [['OBJECT', null, false, entries]]]]]]]);
 };
+/** SEAM(key-wait): the open place, and no other, is told to watch its key. */
+export function watchKey(source: string, open: boolean): void {
+  ports.get(source)?.watchKey?.(open);
+}
 export function dropPort(name: string): void {
   ports.delete(name);
   engine.dropSource(name);

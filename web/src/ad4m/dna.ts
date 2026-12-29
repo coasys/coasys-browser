@@ -51,11 +51,11 @@ function shapesOf(list: Tree[], ns: string): object[] {
     const named = talk || part(s, 'CONNECTS') || part(s, 'UNNAMED') ? undefined
       : nameField(all(s, 'PROPERTY').filter((p) => (textOf(p, 'TYPE') ?? 'string') === 'string' && !part(p, 'MANY') && !part(p, 'ONE_OF')).map((p) => textOf(p, 'NAME')!));
     return {
-      target_class: cls, interpretation_hint: textOf(s, 'WHAT_FOR'), parent_shapes: all(s, 'IS').map((i) => String(i[1])),
+      target_class: cls, interpretation_hint: textOf(s, 'MODEL') ?? textOf(s, 'WHAT_FOR'), parent_shapes: all(s, 'IS').map((i) => String(i[1])),
       properties: [{ path: by, name: 'type', has_value: cls, min_count: 1, max_count: 1 }, ...s[3].filter((p) => ['PROPERTY', 'RELATION'].includes(p[0])).map((p) => {
         const [name, many] = [textOf(p, 'NAME')!, Boolean(part(p, 'MANY'))];
         const path = textOf(p, 'ANCHOR') ?? `${cls}.${name}`;
-        const base = { path, name, interpretation_hint: textOf(p, 'WHAT_FOR'), ...(part(p, 'REQUIRED') ? { min_count: 1 } : {}), ...(many ? {} : { max_count: 1 }) };
+        const base = { path, name, interpretation_hint: textOf(p, 'MODEL') ?? textOf(p, 'WHAT_FOR'), ...(part(p, 'REQUIRED') ? { min_count: 1 } : {}), ...(many ? {} : { max_count: 1 }) };
         const shape = textOf(p, 'SHAPE');
         if (p[0] === 'RELATION') return { ...base, node_kind: 'IRI', relation_kind: many ? 'hasMany' : 'hasOne', ...(shape ? { target_class_name: shape } : {}), adder: link('addLink', path), remover: link('removeLink', path) };
         const options = part(p, 'ONE_OF')?.[3].map((v) => ({ value: String(v[1]), ...(textOf(v, 'LABEL') ? { label: textOf(v, 'LABEL') } : {}) }));
@@ -65,11 +65,17 @@ function shapesOf(list: Tree[], ns: string): object[] {
     } as unknown as Json;
   }).map((s) => SHACLShape.fromJSON(s).toJSON());
 }
+/** The words for people, where a model gets others: by the name of the field, and those of the kind itself under no name. */
+const sayOf = (s: Tree): Record<string, string> | undefined => {
+  const all_ = [['', s] as const, ...s[3].filter((p) => ['PROPERTY', 'RELATION'].includes(p[0])).map((p) => [textOf(p, 'NAME')!, p] as const)].flatMap(([name, t]) => (part(t, 'MODEL') && textOf(t, 'WHAT_FOR') ? [[name, textOf(t, 'WHAT_FOR')!] as const] : []));
+  return all_.length ? Object.fromEntries(all_) : undefined;
+};
 /** What SHACL has no word for: the name, the icon and the colour of each, as the notes at their shapes. */
 const notesOf = (list: Tree[], shapes: object[]): object[] => list.flatMap((s, i) => {
-  const [label, icon, colour] = [textOf(s, 'LABEL'), textOf(s, 'ICON'), part(s, 'COLOUR')?.[1]];
+  const [label, icon, colour, first] = [textOf(s, 'LABEL'), textOf(s, 'ICON'), part(s, 'COLOUR')?.[1], part(s, 'SUGGEST')?.[1]];
   const at = (shapes[i] as { node_shape_uri?: string }).node_shape_uri;
-  return at && (label || icon || colour !== undefined) ? [{ source: at, predicate: NOTE, target: noteTarget({ ...(icon ? { icon } : {}), ...(label ? { label } : {}), ...(typeof colour === 'number' ? { colour } : {}) }) }] : [];
+  const say = sayOf(s);
+  return at && (label || icon || colour !== undefined || first !== undefined || say) ? [{ source: at, predicate: NOTE, target: noteTarget({ ...(icon ? { icon } : {}), ...(label ? { label } : {}), ...(typeof colour === 'number' ? { colour } : {}), ...(typeof first === 'number' ? { first } : {}), ...(say ? { say } : {}) }) }] : [];
 });
 interface Way { name: string; ns: string; of: string[]; hint?: string; states: { name: string; hint?: string; needs: number }[]; steps: { name: string; from: string; to: string }[] }
 /** `at`: the number of a state, when it is not its place among them. The one with the lowest is where a thing begins. */

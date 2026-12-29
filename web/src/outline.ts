@@ -141,7 +141,7 @@ export class Outline {
     const name = !line ? s.label.replace(/^\p{Ll}/u, (c) => c.toUpperCase()) : line.tree ? this.name(line.tree) : '…';
     const n = !line ? s.count() : line.kids;
     // What is open under one that fits need not fit itself.
-    const apart = Boolean(line?.tree && line.deep && isOn(this.board!.sift) && !fits(line.tree, this.board!.sift));
+    const apart = Boolean(line?.tree && line.deep && isOn(this.board!.sift) && !fits(line.tree, this.board!.sift, (t) => this.world.whose(split(this.id).source, t)));
     const now = JSON.stringify([apart, name, n, line?.deep, line?.open, shut, here, this.cursor === row.key, this.plane.chosen === row.id && Boolean(row.id), face?.icon, face?.hue]);
     if (e.dataset.now === now) return;
     e.dataset.now = now;

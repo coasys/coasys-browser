@@ -4,9 +4,10 @@ import { test } from 'node:test';
 import { bringing, flowChange, meansOf, shapeChange, type ShapeChange, notABundle, ofBundle } from '../src/dna';
 import { bundleDna } from '../src/ad4m/dna';
 import { shapeJson } from '../src/ad4m/kinds';
-import { questionsOf, setOf } from '../src/dna-map';
+import { labelsOf, questionsOf, setOf } from '../src/dna-map';
 import { offered, outcome } from '../src/can';
 import { atHand } from '../src/empty';
+import { atOnce, shownOf, type BarKind } from '../src/hang';
 import { MemorySpace } from '../src/memory';
 import { say } from '../src/trust';
 import { talkAt } from '../src/talk';
@@ -217,4 +218,28 @@ test('a set asks a person for the first field in words of its own, and the sente
   const s = place(...ofBundle(bundles.get('tasks')!, 'SHAPE'), n('GROUP', null, n('OF', 'Task')));
   const make = offered(s.open('Task')!).find((a) => a.kind === 'create')!;
   assert.ok(make.params.length && make.params.every((p) => p.hint === ''), JSON.stringify(make.params));
+});
+
+test('a set that says AT_ONCE offers its first kind before it is there, and not where one of that sort is', () => {
+  const sets = [...bundles.values()].map(setOf);
+  const [note, ...rest] = atOnce(sets, [{ name: 'Goal', at: 'w://Goal' }]);
+  assert.deepEqual([note?.set, note?.name, note?.label, note?.field, note?.asks, rest.length], ['notes', 'Note', 'note', 'text', 'What is worth keeping?', 0]);
+  for (const here of [{ name: 'Note', at: 'w://other' }, { name: 'Remark', at: 'coasys://dna/notes/Note' }, { name: 'Remark', is: [{ what: 'coasys://dna/notes/NoteShape' }] }]) assert.equal(atOnce(sets, [here])[0]?.here, here.name);
+  const bar = ['a', 'b', 'c', 'd', 'e', 'f', 'note'].map((key) => ({ key, stays: key === 'note' }) as BarKind);
+  assert.deepEqual(shownOf(bar, 5).map((k) => k.key), ['a', 'b', 'c', 'd', 'e', 'note'], 'it takes no place from another');
+  assert.deepEqual(shownOf(bar.slice(4), 5).map((k) => k.key), ['e', 'f', 'note'], 'and stands once');
+});
+
+test('a set says in words for people what a field is, where its name is none', () => {
+  const words = labelsOf([...bundles.values()].map(setOf));
+  const state = words.get('we://bundle/project-management/StateOfAffair')!;
+  assert.deepEqual([state.status, state.assignee, state.requires], ['How far it is', 'Who carries it', 'What has to be true first']);
+});
+
+test('a note that comes at once brings the word that it is not suggested by itself', () => {
+  const notes = bundles.get('notes')!;
+  assert.ok(part(notes, 'AT_ONCE'));
+  const { links } = bundleDna(ofBundle(notes, 'SHAPE'), [], () => undefined);
+  const said = (links as { target: string }[]).map((l) => decodeURIComponent(l.target)).join();
+  assert.match(said, /"first":0\b/);
 });

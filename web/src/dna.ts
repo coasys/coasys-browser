@@ -151,7 +151,10 @@ export function shapeChange(t: Tree, shapes: Map<string, Shape>, reserved: strin
   const label = (textOf(t, 'LABEL') ?? had?.label ?? '').slice(0, 60);
   const icon = textOf(t, 'ICON') ?? had?.icon ?? '';
   if (icon && !/^[a-z0-9-]{1,40}$/.test(icon)) return 'ICON is the name of an icon, like plant or book-open';
-  const whatFor = textOf(t, 'WHAT_FOR')?.slice(0, MOST.hint) ?? had?.hint ?? '';
+  // Who changes something else leaves the words for the model as they are: what they read may be other ones.
+  const read = had?.say?.[''] ?? had?.hint ?? '';
+  const said = textOf(t, 'WHAT_FOR')?.slice(0, MOST.hint) ?? read;
+  const whatFor = said === read ? had?.hint ?? '' : said;
   if (!had && !add.length) return 'A new kind needs at least one PROPERTY';
   if (had && !add.length && label === (had.label ?? '') && icon === (had.icon ?? '') && whatFor === (had.hint ?? '') && (colour === undefined || colour === had.colour)) return `${name} is like that already: there is nothing to add`;
   return { name, label, icon, colour: (colour as number | undefined) ?? had?.colour, whatFor, add, had };

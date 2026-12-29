@@ -39,7 +39,7 @@ export class Strip {
     this.el.hidden = !on;
     if (!on || !id) return (this.shown = ''), false;
     const note = this.refused || (said?.note === 'saving' ? '' : (said?.note ?? ''));
-    const now = JSON.stringify([id, said?.of, said?.dots, said?.worked, said?.list.map((s) => [s.key, s.word, s.css, s.on]), note, parts.length]);
+    const now = JSON.stringify([id, said?.of, said?.dots, said?.worked, said?.list.map((s) => [s.key, s.word, s.css, s.on]), note, parts.map((p) => p.dataset.now ?? '')]);
     if (now === this.shown) return true;
     this.shown = now;
     this.el.setAttribute('aria-label', `${name}: what is done with it`);
@@ -64,14 +64,21 @@ export class Strip {
     return true;
   }
   /** Under the thing, or over it where there is no room; never outside, and not over what lies on the map. */
-  put(at: Box, w: number, h: number, top: number, covers: DOMRect[]): void {
+  put(at: Box, w: number, h: number, top: number, covers: DOMRect[], /** What it rather stands on none of: cards, names and other things. */ words: [number, number, number, number][] = []): void {
     const [bw, bh] = [this.el.offsetWidth, this.el.offsetHeight];
     const x = Math.max(8, Math.min(w - bw - 8, at.x - bw / 2));
-    const free = (y: number): boolean => y >= top + 4 && y + bh <= h - 8 && !covers.some((q) => x < q.right + 4 && x + bw > q.x - 4 && y < q.bottom + 4 && y + bh > q.y - 4);
+    const open = (l: number, y: number): boolean => l >= 8 && l + bw <= w - 8 && y >= top + 4 && y + bh <= h - 8 && !covers.some((q) => l < q.right + 4 && l + bw > q.x - 4 && y < q.bottom + 4 && y + bh > q.y - 4);
+    const free = (y: number): boolean => open(x, y);
     const ways = [at.y + at.h / 2 + 12, at.y - at.h / 2 - bh - 12, at.y + at.h / 2 - bh - 12];
     // A sheet from below hides the thing itself: then it stands on the edge of that.
     const sheet = covers.find((q) => q.width > w * 0.9 && q.bottom >= h - 2);
-    const y = ways.find(free) ?? (sheet ? Math.max(top + 4, sheet.y - bh - 8) : Math.max(top + 4, Math.min(h - bh - 8, ways[0]!)));
-    this.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    // Where nothing stands behind it: under, over, at either side, and then farther under and over. With a sheet, above its edge too.
+    const sides = [at.x - at.w / 2 - bw - 10, at.x + at.w / 2 + 10];
+    const far = [1, 2, 3].flatMap((k) => [at.y + at.h / 2 + 12 + k * (bh + 6), at.y - at.h / 2 - bh - 12 - k * (bh + 6)]);
+    const edge = sheet ? [0, 1, 2, 3, 4, 5].flatMap((k) => [(w - bw) / 2, 8, w - bw - 8].map((l): [number, number] => [l, sheet.y - bh - 8 - k * (bh + 6)])) : [];
+    const spots: [number, number][] = [...ways.map((y): [number, number] => [x, y]), ...sides.map((l): [number, number] => [l, at.y - bh / 2]), ...far.map((y): [number, number] => [x, y]), ...edge];
+    const clear = spots.find(([l, y]) => open(l, y) && !words.some((q) => l < q[2] && l + bw > q[0] && y < q[3] && y + bh > q[1]));
+    const [left, y] = clear ?? [x, ways.find(free) ?? (sheet ? Math.max(top + 4, sheet.y - bh - 8) : Math.max(top + 4, Math.min(h - bh - 8, ways[0]!)))];
+    this.el.style.transform = `translate(${Math.round(left)}px, ${Math.round(y)}px)`;
   }
 }

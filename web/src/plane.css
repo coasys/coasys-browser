@@ -355,6 +355,26 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 
 .hello { position: fixed; left: 50%; top: calc(var(--bar) + 10px); translate: -50% 0; z-index: 24; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(760px, calc(100vw - 24px)); padding: 9px 10px 9px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--h); box-shadow: var(--shadow); }
 .hello b { font-size: 15px; white-space: nowrap; }
+/* What is new since one was last here: one line where the greeting stands, its numbers pressed one by one. It breaks before it lies on the bar at a side. */
+.since { position: fixed; left: calc((100vw + var(--west, 0px) - var(--east, 0px)) / 2); top: calc(var(--bar) + 10px); translate: -50% 0; z-index: 24; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; width: max-content; max-width: max(360px, calc(100vw - var(--west, 0px) - var(--east, 0px) - 600px)); padding: 7px 8px 7px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--we-role-place-lilac); box-shadow: var(--shadow); font-size: 13px; }
+.since b { font-size: 14px; white-space: nowrap; margin-right: 2px; }
+.since button { min-height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid var(--line); background: transparent; color: var(--we-role-text); font-weight: 600; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.since button:hover { border-color: var(--we-role-border-strong); background: var(--we-role-surface-raised); }
+.since .x { width: 30px; padding: 0; font-size: 17px; font-weight: 500; }
+/* Under the strip of a call what stands at the sides is lower, and by more than it takes: the line takes the row below. */
+[data-strip] .since { margin-top: 72px; top: calc(var(--bar) + 58px); }
+/* Over a list the filter is a bar across the upper edge. */
+[data-list] .since { top: calc(var(--bar) + 58px); }
+/* And the rows begin below the line. */
+[data-since] .listing { margin-top: calc(var(--since-h) + 8px); }
+/* In a narrower window it has a row of its own, under what stands at the two sides of the upper edge. */
+@media (max-width: 1100px) { .since { top: calc(var(--bar) + 58px); max-width: calc(100vw - var(--west, 0px) - var(--east, 0px) - 24px); } }
+/* Beside the window of a call. */
+@media (min-width: 701px) { :root:has(.call[data-size='middle']:not([hidden])) .since { top: calc(var(--bar) + 58px); margin-left: 150px; max-width: max(300px, calc(100vw - var(--west, 0px) - var(--east, 0px) - 680px)); } }
+/* On a phone that row is taken too, by who else is here and by how the map stands: it is the one below. */
+@media (max-width: 700px) { .since { top: calc(var(--bar) + 102px); width: calc(100vw - 16px); max-width: none; justify-content: flex-start; padding-left: 10px; } .since b { flex-basis: 100%; } .since .x { margin-left: auto; }
+  /* What stands at the corner of the place itself goes below it. */
+  [data-since] .rim:not(.next, .of-sheet) { margin-top: calc(var(--since-h) + 56px); } }
 
 /* Below a place: what can be made here. */
 
@@ -373,6 +393,8 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 .rim:not(.next, .of-sheet) { left: var(--cx); top: calc(var(--cy) + 42px / var(--rest, 1)); translate: -100% 0; }
 .rim.of-sheet { margin-top: 10px; }
 .rim.above { translate: -50% -100%; margin-top: 9px; }
+/* On a phone the people who are here stand above the corner: the buttons of the place keep below them. */
+@media (max-width: 699px) { .rim:not(.next, .of-sheet) { margin-top: 5px; } }
 .rim, .over > .edit { scale: calc(1 / (var(--nearer, 1) * var(--rest, 1))); transform-origin: 50% 0; }
 .rim.above { transform-origin: 50% 100%; }
 .rim:not(.next, .of-sheet) { transform-origin: 100% 0; }
@@ -457,6 +479,7 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 .rows { display: grid; margin: 6px 0 14px; }
 .rows .row { padding: 9px 0; border-bottom: 1px solid var(--line); }
 .rows .value { font: inherit; font-weight: 600; display: block; max-width: 100%; overflow-wrap: anywhere; text-align: left; color: inherit; background: none; border: 0; padding: 2px 0; }
+.rows .value.none { font-weight: 400; color: var(--dim); }
 .rows button.value { cursor: text; border-bottom: 1px dashed var(--we-role-border-strong); }
 .rows button.value:hover, .rows button.value:focus-visible { border-color: var(--we-role-accent); outline: none; }
 .rows .none { color: var(--dim); font-weight: 500; }
@@ -576,7 +599,7 @@ html:not([data-home]) .ad4m > .open { display: none; }
 .sheet nav button .btext { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
 .sheet nav button .blabel, .sheet nav button .sum { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet .card { min-width: 0; width: 100%; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
-.sheet main > .card, .sheet main > .ghead, .sheet main > .toolbar, .sheet main > .fold, .sheet main > .tiles, .sheet main > .tacts { margin-bottom: 14px; }
+.sheet main > .card, .sheet main > .ghead, .sheet main > .toolbar, .sheet main > .fold, .sheet main > .we-ai-setup:not(:empty), .sheet main > .we-connected-apps, .sheet main > .tiles, .sheet main > .tacts { margin-bottom: 14px; }
 .sheet .ghead { margin: 18px 4px -4px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
 .sheet .subhead { margin: 14px 0 2px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
 .sheet .chead { display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; margin-bottom: 8px; }
@@ -590,11 +613,11 @@ html:not([data-home]) .ad4m > .open { display: none; }
 .sheet .sbody { flex: 1 1 12rem; min-width: 0; display: grid; gap: 1px; }
 .sheet .sname { font-size: 14px; font-weight: 600; color: var(--we-role-text); overflow-wrap: anywhere; }
 .sheet .ssub { font-size: 12px; line-height: 1.45; color: var(--dim); overflow-wrap: anywhere; }
-.sheet .send { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex: none; margin-left: auto; }
+.sheet .send { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex: none; margin-left: auto; max-width: 100%; min-width: 0; }
 .sheet .send:empty { display: none; }
 .sheet .send .value { max-width: 420px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--we-role-ground); font-weight: 500; font-size: 13px; }
 .sheet .send button.value { cursor: pointer; color: inherit; font: inherit; }
-.sheet .send span.value { border-color: transparent; background: none; padding-right: 0; text-align: right; font-weight: 600; }
+.sheet .send span.value { border-color: transparent; background: none; padding-right: 0; max-width: none; text-align: start; text-wrap: balance; overflow-wrap: anywhere; font-weight: 600; }
 .sheet .stop { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
 .sheet .srow .note { font-size: 12px; color: var(--dim); font-style: italic; }
 .sheet .note.refused { color: var(--we-role-danger-text, var(--we-role-danger)); font-style: normal; font-weight: 600; }

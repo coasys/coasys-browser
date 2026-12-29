@@ -51,6 +51,8 @@ export interface Chart {
   slip?: Uint8Array;
   /** The number of the heap at the edge, where what has no place yet waits. */
   heap?: number;
+  /** Those that somebody put where they are. */
+  hand?: Uint8Array;
 }
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);

@@ -28,11 +28,11 @@ VIEW
                 PROP ( NAME variant, EXPR "call.finding ? 'solid' : 'soft'" )
                 PROP ( NAME pressed, EXPR "call.finding" )
                 PROP ( NAME data-do, VALUE "find" )
-                PROP ( NAME title, VALUE "For everybody in this call. A language model reads what is said and suggests tasks and events. Nothing counts before somebody keeps it." )
+                PROP ( NAME title, VALUE "For everybody in this call. A language model reads what is said and suggests what could stand on the map. Nothing counts before somebody keeps it." )
                 ON ( EVENT click )
                   DO ( CALL ( PROFILE call, NAME find ) )
                 we:icon ( PROP ( NAME name, VALUE "sparkle" ) )
-                we:text ( TEXT ( EXPR "call.finding ? 'Interpreting' : 'Interpret'" ) )
+                we:text ( TEXT ( EXPR "call.finding ? 'Interpret is on' : 'Interpret'" ) )
               we:button
                 PROP ( NAME size, VALUE "sm" )
                 PROP ( NAME variant, VALUE "soft" )
@@ -50,6 +50,33 @@ VIEW
                     ON ( EVENT click )
                       DO ( CALL ( PROFILE call, NAME keepAll ) )
                     TEXT ( EXPR "`Keep all ${call.open} new`" )
+            # What may be suggested in this place, for everybody in it.
+            IF
+              TEST ( EXPR "count(call.kinds) > 0" )
+              THEN
+                we:Row
+                  PROP ( NAME gap, VALUE "100" )
+                  PROP ( NAME wrap, VALUE true )
+                  PROP ( NAME ay, VALUE "center" )
+                  PROP ( NAME data-kinds, VALUE true )
+                  we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "May suggest here:" )
+                  EACH
+                    ITEMS <call/kinds>
+                    AS kind
+                    KEY <kind/name>
+                    we:button
+                      PROP ( NAME size, VALUE "xs" )
+                      PROP ( NAME variant, EXPR "kind.on ? 'soft' : 'ghost'" )
+                      PROP ( NAME pressed, EXPR "kind.on" )
+                      PROP ( NAME data-kind, VALUE <kind/name> )
+                      PROP ( NAME label, EXPR "kind.on ? `${kind.label}: do not suggest it here` : `${kind.label}: suggest it here`" )
+                      ON ( EVENT click )
+                        DO ( CALL ( PROFILE call, NAME kind, ARGS ( ARG <kind/do> ) ) )
+                      IF
+                        TEST ( EXPR "kind.on" )
+                        THEN
+                          we:icon ( PROP ( NAME name, VALUE "check" ), PROP ( NAME size, VALUE "xs" ) )
+                      we:text ( TEXT <kind/label> )
             IF
               TEST ( EXPR "call.findSays" )
               THEN

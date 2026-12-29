@@ -4,19 +4,18 @@
  * in order by itself. With the keys it is written at once, under what is chosen. On a phone the same stands in a row at the bottom.
  * `write.ts` is the writing, `hang.ts` what can hang on what.
  */
-import { offered } from './can';
-import type { Ask, Hands } from './hands';
-import type { BarKind, Hang } from './hang';
+import type { Hands } from './hands';
+import { type BarKind, type Hang, shownOf } from './hang';
 import { icon } from './icon';
-import { type Levels, split } from './levels';
 import { tintOf } from './look';
 import type { MapView } from './mapview';
 import type { Plane } from './plane';
-import { part } from './tree';
+import type { Step } from './undo';
+import type { Shown } from './world';
 import { Writer, type Written } from './write';
 
 export interface ToolsHost {
-  world: Levels;
+  world: Shown;
   plane: Plane;
   hands: Hands;
   map: MapView;
@@ -27,7 +26,9 @@ export interface ToolsHost {
   phone(): boolean;
   /** The height of the bar at the top. */
   nav(): number;
-  say(text: string): void;
+  say(text: string, ...acts: { label: string; run: () => void }[]): void;
+  /** Whether two things can be connected here, whether that is going on, and to begin. */
+  joins(): { can: boolean; on: boolean; begin(): void };
   /** To the page where kinds are made and taken. */
   kinds(): (() => void) | undefined;
 }
@@ -62,8 +63,6 @@ export class Tools {
   private held?: BarKind;
   private over?: string;
   private shown = '';
-  /** What was made here, the last at the end. */
-  private undos: { id: string; name: string }[] = [];
   /** Tab writes below what is chosen. After Esc it goes from button to button again, until a thing is chosen anew. */
   private armed = false;
 
@@ -80,7 +79,6 @@ export class Tools {
       ask: (ask, box, over) => host.hands.askIn(ask, box, over),
       place: (id) => this.place(id),
       room: () => this.room(),
-      made: (id, name) => this.made(id, name),
       say: host.say,
       phone: host.phone,
       ended: (last, how) => this.ended(last, how),
@@ -109,6 +107,8 @@ export class Tools {
     this.aim.oncontextmenu = (e) => { e.preventDefault(); this.put(); };
     addEventListener('keydown', this.first, true);
     addEventListener('keydown', this.key);
+    addEventListener('keydown', this.backwards);
+    host.world.onUndo = () => queueMicrotask(() => this.look());
     // Somebody is at a button or a field: the keys are for that.
     addEventListener('focusin', (e) => { if (e.target instanceof Element && !host.stage.contains(e.target) && e.target !== document.body) this.armed = false; });
     addEventListener('pointerdown', (e) => { if (!this.more.hidden && e.target instanceof Node && !this.more.contains(e.target) && !this.el.contains(e.target)) this.more.hidden = true; }, true);
@@ -116,11 +116,6 @@ export class Tools {
     host.plane.listeners.path.add(() => { this.put(); this.writer.end('away'); this.more.hidden = true; });
     host.plane.listeners.camera.add(() => this.writer.tie());
     host.plane.listeners.drawn.add(() => this.writer.tie());
-  }
-  /** Something was made here. It can be taken back as soon as it has arrived, and the bar is looked at again for that. */
-  private made(id: string, name: string): void {
-    this.undos = [...this.undos.slice(-49), { id, name }];
-    for (const ms of [200, 700, 2000]) setTimeout(() => this.look(), ms);
   }
   /** Somebody wants to make one of a kind, from elsewhere on the page. */
   start(kind: string): void {
@@ -154,20 +149,20 @@ export class Tools {
     const root = document.documentElement;
     root.toggleAttribute('data-tools', kinds.length > 0);
     if (!on) return;
-    const undo = this.undoable();
+    const undo = this.host.world.undo.top(this.host.hang.source)?.title;
     const phone = this.host.phone();
     // A kind makes its things at the level it was offered at: at another level the buttons are others.
-    const now = JSON.stringify([this.host.plane.current, kinds.map((k) => [k.key, k.label, k.hue, k.icon]), Boolean(undo), phone, this.held?.key]);
+    const now = JSON.stringify([this.host.plane.current, kinds.map((k) => [k.key, k.label, k.hue, k.icon]), undo, phone, this.held?.key, this.host.joins().can, this.host.joins().on]);
     if (now !== this.shown) {
       this.shown = now;
       const had = this.el.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.tool : undefined;
-      this.el.replaceChildren(...this.rows(kinds, phone, Boolean(undo)));
+      this.el.replaceChildren(...this.rows(kinds, phone, undo));
       if (had) this.el.querySelector<HTMLElement>(`[data-tool="${CSS.escape(had)}"]`)?.focus({ preventScroll: true });
       if (this.held && !kinds.some((k) => k.key === this.held!.key)) this.put();
     }
     if (kinds.length) root.style.setProperty('--tools-h', `${this.el.offsetHeight}px`);
   }
-  private rows(kinds: BarKind[], phone: boolean, undo: boolean): HTMLElement[] {
+  private rows(kinds: BarKind[], phone: boolean, undo: string | undefined): HTMLElement[] {
     const tool = (name: string, label: string, glyph: string, kbd: string, run: (e: MouseEvent) => void) => {
       const b = el('button');
       b.type = 'button';
@@ -178,7 +173,7 @@ export class Tools {
       b.onclick = run;
       return b;
     };
-    const shown = kinds.slice(0, phone ? MOST_PHONE : MOST);
+    const shown = shownOf(kinds, phone ? MOST_PHONE : MOST);
     const out: HTMLElement[] = shown.map((k, i) => {
       const b = tool(`kind:${k.key}`, k.label, k.icon, phone ? '' : String(i + 1), (e) => this.choose(k, e.detail === 0));
       b.dataset.kind = k.key;
@@ -190,7 +185,10 @@ export class Tools {
       return b;
     });
     out.push(tool('more', 'More', 'plus', '', () => this.all(kinds)));
-    if (undo) out.push(el('hr'), tool('undo', 'Undo', 'arrow-counter-clockwise', '', () => this.undo()));
+    const { can, on, begin } = this.host.joins();
+    // On a phone it stands at the chosen thing: the row has no room for it.
+    if (can && !phone) { const b = tool('connect', 'Connect', 'arrows-left-right', 'C', () => { this.put(); begin(); }); b.title = 'Connect two things (C)'; b.setAttribute('aria-pressed', String(on)); out.push(b); }
+    if (undo !== undefined) { const b = tool('undo', 'Undo', 'arrow-counter-clockwise', '', () => void this.back('undo')); b.title = `Undo: ${undo}`; b.setAttribute('aria-label', b.title); out.push(el('hr'), b); }
     return out;
   }
   private all(kinds: BarKind[]): void {
@@ -236,7 +234,9 @@ export class Tools {
   private choose(kind: BarKind, keys: boolean): void {
     if (this.held?.key === kind.key) return this.put();
     const on = this.chosen();
-    if (keys || this.host.phone() || !this.onMap() || (on && this.host.hang.takes(on, kind.key))) return this.write(kind, on);
+    // On a map with nothing on it there is nothing to choose between.
+    const bare = !this.host.world.map(this.host.plane.current)?.things.length;
+    if (keys || this.host.phone() || bare || (on && this.host.hang.takes(on, kind.key))) return this.write(kind, on);
     this.held = kind;
     this.writer.end('away');
     this.aim.hidden = this.tag.hidden = false;
@@ -438,40 +438,29 @@ export class Tools {
     if (this.el.hidden || this.host.plane.moving) return;
     const kinds = this.host.hang.bar()?.kinds ?? [];
     const n = /^[1-9]$/.test(e.key) ? Number(e.key) : 0;
-    const kind = n && n <= MOST ? kinds[n - 1] : undefined;
+    const kind = n ? shownOf(kinds, MOST)[n - 1] : undefined;
     if (kind) e.preventDefault(), this.put(), this.write(kind, this.chosen());
   };
 
   // ---- taking back ----
 
-  /** The last thing made here that is still as it was made and has nothing on it, with what takes it away. */
-  private undoable(): Ask | undefined {
-    const { world } = this.host;
-    const map = world.map(this.host.plane.current);
-    while (this.undos.length) {
-      const { id, name } = this.undos[this.undos.length - 1]!;
-      if (split(id).source !== this.host.hang.source) return undefined;
-      const t = world.tree(id);
-      if (!t || t[0] !== 'RECORD' || part(t, 'PENDING') || !offered(t).length) return undefined;
-      const i = map?.at.get(id);
-      const kept = !name || world.label(id).name === name || world.label(id).name === '';
-      const act = offered(t).find((a) => a.kind === 'delete');
-      if (!kept || !act || (i !== undefined && map!.below[i])) {
-        this.undos.pop();
-        continue;
-      }
-      return world.deeds(id).find((d) => d.id === `${id}/!${act.name}`);
-    }
-    return undefined;
-  }
-  private undo(): void {
-    const act = this.undoable();
-    if (!act) return;
-    const no = act.send({});
-    if (no) return this.host.say(no);
-    this.undos.pop();
-    this.shown = '';
-    this.look();
+  /** Ctrl+Z takes back what I did last here, and with Shift it is done again. Where somebody writes the keys are for the text. */
+  private backwards = (e: KeyboardEvent): void => {
+    const key = e.key?.toLowerCase();
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || (key !== 'z' && key !== 'y') || typing(e) || !this.host.shown() || document.querySelector('dialog[open], :popover-open')) return;
+    const { source } = this.host.hang;
+    if (!this.host.world.undo.top(source) && !this.host.world.undo.next(source)) return;
+    e.preventDefault();
+    void this.back(key === 'y' || e.shiftKey ? 'redo' : 'undo');
+  };
+  async back(way: 'undo' | 'redo', step?: Step): Promise<void> {
+    const { world, say, hang } = this.host;
+    const { source } = hang;
+    const how = await (way === 'undo' ? world.undo.undo(source, step) : world.undo.redo(source));
+    if (!how) return;
+    if (how.no) say(`${how.title}: ${how.no}`);
+    else if (way === 'undo') say(`Taken back: ${how.title}.`, { label: 'Do it again', run: () => void this.back('redo') });
+    else say(`Done again: ${how.title}.`, { label: 'Undo', run: () => void this.back('undo') });
   }
   /** Where a thing stands in the window. */
   private place(id: string): { x: number; y: number; r: number } | undefined {

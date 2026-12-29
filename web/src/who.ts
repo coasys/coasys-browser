@@ -102,20 +102,12 @@ export function roomFor(p: Band): number {
   return Math.min(left, right) * 2;
 }
 
-/** The end of a line, with an ellipsis, so that it is no wider than `room`. */
-export function cutLine(text: string, widthOf: (s: string) => number, room: number): string {
+/** A line no wider than `room`, with no word cut in its middle: whole words and an ellipsis, or nothing when not even the first one fits. */
+export function cutWords(text: string, widthOf: (s: string) => number, room: number): string {
   if (widthOf(text) <= room) return text;
-  const mark = '…';
-  if (room < widthOf(mark)) return '';
-  let lo = 0;
-  let hi = [...text].length;
-  const chars = [...text];
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if (widthOf(`${chars.slice(0, mid).join('').replace(/\s+$/, '')}${mark}`) <= room) lo = mid;
-    else hi = mid - 1;
-  }
-  return lo ? `${chars.slice(0, lo).join('').replace(/\s+$/, '')}${mark}` : '';
+  const words = text.replace(/\s*…$/, '').split(/\s+/);
+  while (words.length && widthOf(`${words.join(' ')}…`) > room) words.pop();
+  return words.length ? `${words.join(' ')}…` : '';
 }
 
 /** A colour for a face, the same one the rest of the page uses for this person. */

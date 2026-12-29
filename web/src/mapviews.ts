@@ -119,6 +119,19 @@ export function signAt(spot: Spot, frame: Frame): { x: number; y: number } {
   return { x: Math.max(10, Math.min(frame.w - 10, spot.x)), y: Math.max(frame.top + 10, Math.min(frame.h - 10, spot.y - spot.r - 8)) };
 }
 
+/** A sign is this far round its middle. */
+const SIGN = 5;
+/** Where words and cards stand, as left, top, right, bottom. A sign stands on none of them: over what it would lie on, or nowhere. */
+export function clearOf(signs: Mark[], words: readonly (readonly [number, number, number, number])[], top: number): Mark[] {
+  const on = (x: number, y: number) => words.find((q) => x + SIGN > q[0] && x - SIGN < q[2] && y + SIGN > q[1] && y - SIGN < q[3]);
+  return signs.flatMap((s) => {
+    const under = on(s.x, s.y);
+    if (!under) return [s];
+    const y = under[1] - SIGN - 2;
+    return y - SIGN < top || on(s.x, y) ? [] : [{ ...s, y }];
+  });
+}
+
 /**
  * Signs for what has a view and is on the screen, and the live view for what one is inside.
  * `was` is what was live last picture. `held` is the place one is in: it has its own switch, and is not also a sign.
@@ -229,7 +242,7 @@ export class PlaceViews {
    * One picture. `held` is the place one is in. `read` fills the same spot each time: nothing is kept of it here
    * until the thing is on the screen and large enough to be asked about.
    */
-  look(opt: { key: object; n: number; read: (i: number, into: Spot) => void; frame: Frame; moving: boolean; held?: string }): void {
+  look(opt: { key: object; n: number; read: (i: number, into: Spot) => void; frame: Frame; moving: boolean; held?: string; /** What no sign stands on. */ words?: () => [number, number, number, number][] }): void {
     if (opt.key !== this.key) { this.known.clear(); this.was.clear(); this.key = opt.key; }
     // One is at another place: what was open is closed at once, as the view of any level one leaves. One that is gone into stays.
     if (opt.held !== this.here) {
@@ -276,7 +289,7 @@ export class PlaceViews {
     this.was = new Set(of.live.map((l) => l.id));
     const waiting: Mark[] = [];
     if (opt.moving) for (const item of of.live) if (!this.mounted.has(item.id)) waiting.push({ id: item.id, x: item.rect.x + 16, y: item.rect.y + 16 });
-    this.paint([...of.signs, ...waiting]);
+    this.paint([...clearOf(of.signs, opt.words?.() ?? [], opt.frame.top), ...waiting]);
     this.lay(of.live, opt.moving, opt.held);
     // Nearer to a thing the switch is that of the thing: both would stand at the same place.
     const offer = opt.held && (whole || !of.live.length) && (this.knows(opt.held, true) || whole) ? (this.known.get(opt.held) ?? this.mounted.get(opt.held)?.offer) : undefined;

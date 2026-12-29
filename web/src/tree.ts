@@ -14,6 +14,8 @@ export interface PageSource {
   mark?(ids: string[], by: string): Promise<void> | void;
   /** Who is around changes many times a second, and no page is laid out for it: whoever draws it is told here, and by nothing else. */
   near?(look: () => void): () => void;
+  /** SEAM(key-wait): the place is the one open on the page, or it has been left. */
+  watchKey?(open: boolean): void;
 }
 export type Change = [string, Tree] | [string, null, string];
 

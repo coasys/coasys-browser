@@ -60,6 +60,8 @@ const BACK = 10 * 60_000;
 const COMES = 15_000;
 /** So long a new line stands under the row of the call. */
 const MOMENT = 6000;
+/** So long nobody has to be heard till it is a pause, and what waits is said. */
+const PAUSE = 4000;
 /** So long somebody may be without a line: the client tries again four times in it. */
 const NO_WAY = 25_000;
 /** So long nothing may come over the relay of the node before all go from person to person. */
@@ -73,7 +75,7 @@ const SPOKE = 50;
 export interface Live { source: string; id: string; place: string; on: boolean; /** What is heard now and is not a line yet. */ now: string }
 
 interface Here { place: Place; action: Offered; carries: string[]; words: { started: string; ended: string; present: string }; live?: Tree }
-type In = Here & { id: string; since: number; way: string[]; own: Devices; session?: MediaSession; note: string; how: Going['how']; /** The number of the choice that is about. */ turn: number; /** Nothing came through the node. */ silent?: boolean; /** It was to go through the node, and that can not be: by my node, or by somebody else in it. */ wished?: 'mine' | 'theirs'; /** Since when somebody in the call is not on the line. */ missed?: number; /** By person: since when they are in the call and there is no line to them. */ waits: Map<string, number>; /** Nothing comes over the relay, and there is no other way. */ dead?: boolean; asked?: string; no?: string; said: Transcript; /** The newest line there is, and it while it is new. */ newest?: string; latest?: string; fades?: ReturnType<typeof setTimeout>; /** Another call was going on here, and this one is to be another. */ apart?: boolean; view: ReturnType<CallWindow['mount']>; stop: () => void };
+type In = Here & { id: string; since: number; way: string[]; own: Devices; session?: MediaSession; note: string; how: Going['how']; /** The number of the choice that is about. */ turn: number; /** Nothing came through the node. */ silent?: boolean; /** It was to go through the node, and that can not be: by my node, or by somebody else in it. */ wished?: 'mine' | 'theirs'; /** Since when somebody in the call is not on the line. */ missed?: number; /** By person: since when they are in the call and there is no line to them. */ waits: Map<string, number>; /** Nothing comes over the relay, and there is no other way. */ dead?: boolean; asked?: string; no?: string; /** Whether it was read when it was looked at last, and whether that went wrong. */ read?: string; said: Transcript; /** The newest line there is, and it while it is new. */ newest?: string; latest?: string; fades?: ReturnType<typeof setTimeout>; /** Another call was going on here, and this one is to be another. */ apart?: boolean; view: ReturnType<CallWindow['mount']>; stop: () => void };
 
 /** What there is to choose from, as We lists it: what the system takes comes first. */
 function devices(state: Devices['state']) {
@@ -153,7 +155,7 @@ export class Calls {
   }
 
   /** `refused`: a call that was not to be, with the reason. */
-  constructor(private media: Media, private ears: Ears, private changed: () => void, private refused: (why: string) => void, private go: { setup(): void; /** What is said, where one reads it. */ read(): void; /** The transcript was switched on, by me or by somebody else. */ writes(why: string): void; /** Somebody made the call big. */ grown?(): void; /** All that was new is kept. */ kept?(ids: string[]): void; /** The place at the end of a way from a space, as far as it is known. */ place?(source: string, way: string[]): Place | undefined; /** Whether a space is one that is connected. */ has?(source: string): boolean; /** The way to where a relay is set up, when this person may do that. */ relay(): (() => void) | undefined; to(source: string, address: string): void }, around: Around) {
+  constructor(private media: Media, private ears: Ears, private changed: () => void, private refused: (why: string) => void, private go: { setup(): void; /** What is said, where one reads it. */ read(): void; /** The transcript was switched on, by me or by somebody else. */ writes(why: string): void; /** Somebody made the call big. */ grown?(): void; /** All that was new is kept. */ kept?(ids: string[]): void; /** One is going through what was found in a call, one after the other. */ round?(source: string, id: string): void; /** What is said is being read now, or no more, or it can not be. */ reads?(why: string): void; /** The place at the end of a way from a space, as far as it is known. */ place?(source: string, way: string[]): Place | undefined; /** Whether a space is one that is connected. */ has?(source: string): boolean; /** The way to where a relay is set up, when this person may do that. */ relay(): (() => void) | undefined; to(source: string, address: string): void }, around: Around) {
     this.win = new CallWindow(this.ice, around, { size: (to) => this.grow(to), again: () => void this.again() });
     this.el = this.win.el;
     navigator.mediaDevices?.addEventListener('devicechange', () => void this.in?.own.list().then(() => this.fill()));
@@ -294,7 +296,7 @@ export class Calls {
     this.changed();
   }
 
-  /** In a space with no kinds a call needs them put in first: the action that does it, which only the browser asks for. */
+  /** Where no kind is a call yet its kinds are put in first: the action that does it, which only the browser asks for. */
   private kindsFirst(place: Place | undefined): string | undefined {
     const can = place?.tree && part(place.tree, 'CAN');
     if (!can || offered(place.tree!).some(this.isCall) || !can[3].some((c) => c[0] === 'CARRIES')) return undefined;
@@ -374,6 +376,8 @@ export class Calls {
       'call.relay': () => { const to = this.go.relay(); if (to) this.grow('small'), to(); },
       'call.servers': () => (this.win.settings(true), requestAnimationFrame(() => this.ice.show())),
       'call.setup': () => (this.grow('small'), this.go.setup()),
+      'call.round': () => this.go.round?.(source, id),
+      'call.kind': (name: unknown) => void this.find(id, source, String(name)),
       'call.lines': () => this.go.to(source, id),
       'call.read': () => this.go.read(),
       'call.fresh': () => void this.fresh(),
@@ -386,7 +390,7 @@ export class Calls {
     });
     const said = new Transcript(this.ears, (text) => this.line_(source, id, text), () => (this.fill(), this.changed()));
     const heard = near(source, () => (this.others(now), this.agree(now)));
-    const looks = setInterval(() => (this.agree(now), now.waits.size && this.fill()), 2000);
+    const looks = setInterval(() => (this.agree(now), (now.waits.size || now.read) && this.fill()), 2000);
     const hears = () => (heard(), clearInterval(looks));
     const now: In = { ...here, since: Date.now(), waits: new Map(), ...this.begins(here, id), way, said, place: { ...here.place, name }, id, own, note: '', apart, view, stop: ((off) => () => (off(), hears()))(watch(source, () => this.fill())) };
     this.in = now;
@@ -563,10 +567,12 @@ export class Calls {
     send(at.place.source, at.id, 'edit', { [at.words.ended]: new Date().toISOString() });
   }
 
-  async leave(): Promise<void> {
+  /** `on`: into another call right away, and not out of it. */
+  async leave(on = false): Promise<void> {
     this.left++;
     const at = this.in;
     if (!at) return this.drop();
+    const open_ = !on && this.waits(at.place.source, at.id) > 0;
     this.in = undefined;
     this.remember();
     at.stop();
@@ -586,6 +592,8 @@ export class Calls {
     const blind = others.some((o) => o.up && !there.includes(o.who));
     const gone = this.be(at, 'take');
     this.changed();
+    // Before everybody goes: what nobody has decided about.
+    if (open_) this.go.round?.(source, at.id);
     // One after the other: both take something out of the same status. A line that is broken does not keep the media.
     if (gone) await Promise.race([answerTo(source, gone), new Promise((r) => setTimeout(r, 2000))]);
     await at.session?.leave();
@@ -620,7 +628,7 @@ export class Calls {
 
   /** Out of this one to go into another: not so when somebody left for good in the meantime. */
   private async out(): Promise<boolean> {
-    const leaving = this.leave();
+    const leaving = this.leave(true);
     const left = this.left;
     await leaving;
     return this.left === left;
@@ -666,15 +674,15 @@ export class Calls {
   }
 
   /** Reading what is said switched on or off for the call, or all that it found kept. */
-  private async find(id: string, source: string, what: 'flip' | 'all'): Promise<void> {
+  private async find(id: string, source: string, what: string): Promise<void> {
     const now = this.in;
     const at = this.found(source, id);
     if (!now || !at || now.asked) return;
     const on = textOf(at, 'STATE') === 'off';
     const fresh = what !== 'all' ? [] : at[3].filter((r) => r[0] === 'REF').map((r) => String(r[1])).filter((a) => { const r = open(source, a); return r && part(r, 'SUGGESTED')?.[1] === 'create'; }).map((a) => `${source}|${coded(a)}`);
-    now.asked = what === 'all' ? 'Keeping them…' : on ? 'Switching it on…' : 'Switching it off…';
+    now.asked = what === 'all' ? 'Keeping them…' : what !== 'flip' ? 'A moment…' : on ? 'Switching it on…' : 'Switching it off…';
     this.fill();
-    const how = await answerTo(source, send(source, String(part(at, 'CAN')![1]), what === 'all' ? 'all' : on ? 'on' : 'off', {}));
+    const how = await answerTo(source, send(source, String(part(at, 'CAN')![1]), what !== 'flip' ? what : on ? 'on' : 'off', {}));
     now.asked = '';
     now.no = how?.state === 'done' ? '' : (how?.text ?? 'No answer');
     if (!now.no && what === 'all') this.go.kept?.(fresh);
@@ -692,7 +700,7 @@ export class Calls {
   }
   private findings(at: In, person: (did: string) => { name: string }): Record<string, unknown> {
     const f = this.found(at.place.source, at.id);
-    if (!f) return { finds: false, finding: false, findSays: '', findNo: '', brain: false, open: 0 };
+    if (!f) return { finds: false, finding: false, findSays: '', findNo: '', brain: false, open: 0, kinds: [], wait: '', bad: '' };
     const [state, behind, by] = [textOf(f, 'STATE') ?? 'off', Number(textOf(f, 'BEHIND') ?? 0), textOf(f, 'BY')];
     const who = by ? (by === at.place.me ? 'Your node' : `The node of ${person(by).name}`) : 'A node';
     const lines = (n: number) => `${n} line${n === 1 ? '' : 's'}`;
@@ -703,7 +711,18 @@ export class Calls {
       found: `Read. ${behind ? `${lines(behind)} to go.` : 'Nothing is left to read.'}`, nothing: `${who} read it and found nothing. ${behind ? `${lines(behind)} to go.` : ''}`, failed: `It went wrong: ${textOf(f, 'WHAT') || 'the node does not say why'}. ${lines(behind)} not read.`,
     };
     const changes = Number(textOf(f, 'CHANGES') ?? 0);
-    return { finds: true, finding: state !== 'off', findState: state, findSays: at.asked || [say[state], changes ? `${changes} suggested change${changes === 1 ? '' : 's'} to what was there: look at each.` : ''].filter(Boolean).join(' '), open: Number(textOf(f, 'OPEN') ?? 0),
+    const waits = this.waits(at.place.source, at.id);
+    // Whether it is on is everybody's: who did not press it is told too. And so is that nothing comes of it.
+    const now = state === 'off' ? 'off' : state === 'failed' ? 'bad' : 'on';
+    if (!part(f, 'PENDING') && at.read !== now) {
+      if (now === 'bad') this.go.reads?.(`Interpret: ${textOf(f, 'WHAT') || 'it went wrong'}. It is tried again. ${lines(behind)} not read.`);
+      else if (now === 'on' && at.read !== 'bad') this.go.reads?.('Interpret is on, for everybody in this call. What it suggests stands dashed on the map, and nothing counts before somebody keeps it.');
+      else if (now === 'off' && at.read) this.go.reads?.('Interpret is off, for everybody in this call.');
+      at.read = now;
+    }
+    const pause = Date.now() - Math.max(this.win.tiles.spoke, at.since) > PAUSE && !at.said.heard;
+    const kinds = (part(f, 'CAN')?.[3] ?? []).flatMap((a) => { const m = /^with(out)?\.(.*)$/.exec(textOf(a, 'NAME') ?? ''); return m ? [{ do: textOf(a, 'NAME'), name: m[2], label: textOf(a, 'LABEL') ?? m[2], on: Boolean(m[1]) }] : []; });
+    return { finds: true, finding: state !== 'off', findState: state, findSays: at.asked || [say[state], changes ? `${changes} suggested change${changes === 1 ? '' : 's'} to what was there: look at each.` : ''].filter(Boolean).join(' '), open: Number(textOf(f, 'OPEN') ?? 0), kinds, waits, wait: waits && pause ? `${waits} suggestion${waits === 1 ? ' waits' : 's wait'}` : '', bad: state === 'failed' ? say.failed : '',
       // A model that is not set up can be, on the page of the node. One that does not answer is there already.
       brain: state !== 'off' && /no language model/.test(textOf(f, 'LACKS') ?? ''),
       findNo: [at.no, state !== 'off' && textOf(f, 'LACKS') ? `${textOf(f, 'LACKS')} Another one in this space can do it.` : ''].filter(Boolean).join(' ') };

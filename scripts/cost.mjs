@@ -2,11 +2,12 @@
  * What a frame of a zoom costs, by Chrome's own trace: script, style, layout, paint and so on, in ms of processor time for
  * each 60th of a second a zoom lasts. Dropped frames say how busy the machine was; this says how much the page asks for.
  *
- *   PORT=4177 node scripts/cost.mjs [--rounds=2] [--top=0] [--long] [--css=…] [--js=…] "name=level > level;child,child" …
+ *   PORT=… node scripts/cost.mjs [--rounds=2] [--top=0] [--long] [--css=…] [--js=…] "name=level > level;child,child" …
  *
  * A case is the way to a level by ids, and the children to go into and out of (all of them when there is none).
  * `--top=20` adds the dearest single events. `--css` and `--js` are put into the page first: to switch a suspect off.
  */
+import { port } from './lib.mjs';
 import { createRequire } from 'node:module';
 import { loadavg } from 'node:os';
 const { chromium } = createRequire(new URL('../web/package.json', import.meta.url))('playwright');
@@ -23,7 +24,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', arg
 console.log(`${'per frame, ms'.padEnd(26)} ${[...PARTS, 'MAIN', 'compositor', 'raster', 'gpu'].map((p) => p.padStart(8)).join('')}   >16ms  dropped  layers  load`);
 for (const { name, way, kids } of cases) {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
-  await page.goto(`http://127.0.0.1:${process.env.PORT ?? 4177}/?${opt('query', '')}`);
+  await page.goto(`http://127.0.0.1:${port()}/?${opt('query', '')}`);
   const settle = () => page.waitForFunction(() => window.browser?.plane.settled(), null, { timeout: 60000 });
   await settle();
   if (opt('css')) await page.addStyleTag({ content: opt('css') });

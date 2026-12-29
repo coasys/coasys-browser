@@ -1,6 +1,6 @@
 /**
  * Writing things with the keys. A box stands by what the new thing will hang on: Enter keeps it and opens the next beside it, Tab keeps
- * it and goes one deeper, Esc ends. What was just written may not be there yet when the next one is kept below it: then that one waits
+ * it and goes one deeper, Esc keeps what stands in the box and ends. What was just written may not be there yet when the next one is kept below it: then that one waits
  * for it. Which kind goes below which is said by the kinds themselves (`hang.ts`); nothing here knows one.
  */
 import type { Ask } from './hands';
@@ -25,8 +25,6 @@ export interface WriterHost {
   /** Where on the screen a thing stands, and the part of the window where a box may stand. */
   place(id: string): { x: number; y: number; r: number } | undefined;
   room(): { left: number; top: number; right: number; bottom: number };
-  /** Something new was made here: it can be taken back. */
-  made(id: string, name: string): void;
   say(text: string): void;
   /** It is over. `last` is what was written last, when something was. */
   ended(last: Written | undefined, how: 'esc' | 'away'): void;
@@ -145,7 +143,7 @@ export class Writer {
     };
     press('Enter', 'one more', 'Keep, one more', () => this.keep('beside'), 'go');
     press('Tab', 'below it', 'Below it', () => this.keep('below'));
-    press('Esc', 'done', 'Done', () => { if (this.host.phone() && this.field?.value.trim()) this.send(); this.end('esc'); });
+    press('Esc', 'done', 'Done', () => this.done());
     const said = el('span', 'note', note);
     said.setAttribute('role', 'status');
     this.el.replaceChildren(head, field, keys, said);
@@ -172,7 +170,7 @@ export class Writer {
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      return this.end('esc');
+      return this.done();
     }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -207,6 +205,12 @@ export class Writer {
     this.draw();
   }
 
+  /** Esc, and “done”: what stands in the box is kept. An empty box only ends. */
+  private done(): void {
+    if (this.field?.value.trim()) this.send();
+    this.end('esc');
+  }
+
   private send(): Written {
     const spec = this.spec!;
     const words = this.field!.value.trim();
@@ -233,7 +237,6 @@ export class Writer {
     const made = (address: string) => {
       it.known = this.host.hang.idOf(address);
       done(it.known);
-      this.host.made(it.known, words);
     };
     const up = spec.up;
     const go = (to: string): void => {

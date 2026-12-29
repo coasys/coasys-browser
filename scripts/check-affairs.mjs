@@ -138,6 +138,8 @@ if (process.env.AD4M_WORLD && does('nodes')) {
   ok('one press takes it, and the map shows the step', await poll(() => moved(mira), 10000), (await map(mira)).state);
   ok('for the other person too', await poll(() => moved(yuki), 15000), (await map(yuki)).state);
   console.log(`     a step at the other one after ${Date.now() - t1} ms`);
+  // The legend is drawn with the next picture.
+  await poll(async () => (await legend(yuki)).small === 1, 2000);
   const [ls, stepsRows] = [await legend(yuki), await list(yuki, ['The tree has lines', 'The map can be read', 'A small team plans its week in the browser'])];
   ok('legend and list say the same', ls.small === 1 && ls.unclear === 1 && stepsRows['The tree has lines'] === 'small' && stepsRows['The map can be read'] === 'unclear' && stepsRows['A small team plans its week in the browser'] === '1 small, 1 unclear', [ls, stepsRows]);
   for (const [p, n] of both) ok(`${n}: no errors`, !p.errors.length, p.errors);

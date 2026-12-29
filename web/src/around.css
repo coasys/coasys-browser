@@ -12,11 +12,15 @@
 .whohere { position: fixed; right: calc(126px + var(--east, 0px)); top: calc(var(--bar) + 12px); z-index: 24; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 5px; max-width: 300px; }
 .whohere[hidden] { display: none; }
 .whohere button { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px 0 3px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--we-role-text); font-size: 13px; font-weight: 600; cursor: pointer; opacity: 0.85; }
-.whohere button > span:last-child { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.whohere button > span:not(.who) { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .whohere button.here { opacity: 1; border-color: var(--we-role-text); }
 .whohere button[aria-pressed='true'] { background: var(--we-role-text); color: var(--we-role-ground); opacity: 1; }
 .whohere button[data-call] .who { box-shadow: 0 0 0 3px var(--we-role-sun); }
 .whohere .eye { padding: 0 9px; color: var(--dim); }
+.whohere .tally { padding: 6px 11px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.whohere em { font-style: normal; font-weight: 400; font-size: 11.5px; color: var(--dim); white-space: nowrap; }
+/* In no call: the face alone would not say it. */
+.whohere button[data-without] { border-style: dashed; }
 .whohere .none { padding: 6px 11px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); color: var(--dim); font-size: 12.5px; line-height: 1.35; }
-@media (max-width: 699px) { .whohere { max-width: 60vw; } .whohere button > span:last-child { display: none; } .whohere button { padding-right: 3px; } .whohere { right: 14px; } }
+@media (max-width: 699px) { .whohere { max-width: 60vw; } .whohere button > span:not(.who), .whohere em { display: none; } .whohere button { padding-right: 3px; } .whohere { right: 14px; } }
 @media (min-width: 1100px) { .whohere:has(.none) { max-width: 460px; } .whohere .none { white-space: nowrap; } }

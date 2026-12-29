@@ -1,7 +1,7 @@
 /**
  * Zoom in and out of every circle and report frame times.
  *
- *   node scripts/measure.mjs [--url=http://127.0.0.1:4177/] [--case=name=query ...] [--rounds=2] [--soft] [--headed]
+ *   node scripts/measure.mjs [--url=http://127.0.0.1:PORT/] [--case=name=query ...] [--rounds=2] [--soft] [--headed]
  *
  * With AD4M_WORLD (see `ad4m-world.mjs`) the page is connected to that executor. A case is then
  * `--case=name=river|Observation;query`: the level to be at, by the name of the space; `level 0` is `;`.
@@ -13,12 +13,12 @@
  */
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { sourceOf } from './lib.mjs';
+import { sourceOf, port } from './lib.mjs';
 const { chromium } = createRequire(new URL('../web/package.json', import.meta.url))('playwright');
 
 const args = process.argv.slice(2);
 const opt = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d;
-const url = opt('url', `http://127.0.0.1:${process.env.PORT ?? 4177}/`);
+const url = opt('url', `http://127.0.0.1:${port()}/`);
 const rounds = Number(opt('rounds', 2));
 const soft = args.includes('--soft');
 const size = opt('size', '1600x900').split('x').map(Number);

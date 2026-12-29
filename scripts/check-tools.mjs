@@ -4,7 +4,7 @@
  *
  *   PORT=… node scripts/check-tools.mjs [folder for pictures]
  */
-import { counter, launch, person } from './lib.mjs';
+import { counter, launch, misread, person } from './lib.mjs';
 const { ok, end } = counter();
 const browser = await launch();
 const open = async (width, height, more = {}) => person(await browser.newContext({ viewport: { width, height }, ...more }), { one: true, shut: true, strip: true, shots: process.argv[2], name: `${width}-` });
@@ -98,6 +98,56 @@ await press('0');
 await p.settle(400);
 ok('0 shows all of it again', near > 1.2 && (await page.evaluate(() => window.browser.plane.eye())) === undefined, near);
 
+// ---- Esc and “done” keep what stands in the box ----
+await p.go('hall|');
+await p.settle(500);
+for (const [words, how] of [['Sweep the yard', () => press('Escape')], ['Oil the hinges', () => page.locator('.writer [data-key=Esc]').click()]]) {
+  await page.mouse.dblclick(300, 200);
+  await p.settle(300);
+  await write(words);
+  await how();
+  await after();
+  ok(`${words === 'Sweep the yard' ? 'Esc' : 'the button “done”'} keeps the words in the box, and ends`, words in (await hang()) && (await boxes()) === 0, Object.keys(await hang()));
+  const had = Object.keys(await hang()).length;
+  await press('Escape');
+  await after();
+  ok('a second Esc keeps nothing, and stays here', (await p.at()) === 'hall|' && Object.keys(await hang()).length === had && (await boxes()) === 0, [await p.at(), had]);
+}
+const count = Object.keys(await hang()).length;
+await page.mouse.dblclick(300, 200);
+await p.settle(300);
+await press('Escape');
+await after();
+ok('with nothing in the box Esc only ends', (await p.at()) === 'hall|' && Object.keys(await hang()).length === count && (await boxes()) === 0, [count, await hang(), await p.at()]);
+
+// ---- long words in circles ----
+await page.evaluate(() => window.browser.world.hold('long', `NEIGHBOURHOOD long
+  NAME "Long words"
+  DNA
+    MAY ( VALUE create, VALUE edit )
+    SHAPE
+      NAME Aim
+      LABEL "aim"
+      ARRANGE ( MODE tree, FOLLOW ( REL Aim.under, DEPTH 1 ) )
+      PROPERTY ( NAME title, TYPE string, REQUIRED )
+      RELATION ( NAME under, SHAPE Aim )
+  GROUP
+    OF Aim
+    RECORD top ( title "Neighbourhoodwide celebrations", AT 2026-12-28T04:00 )
+    RECORD a ( title "Responsibilities acknowledged", under <top>, AT 2026-12-28T04:01 )
+    RECORD b ( title "Accommodation", under <a>, AT 2026-12-28T04:02 )
+    RECORD c ( title "Refreshments", under <a>, AT 2026-12-28T04:03 )
+    RECORD d ( title "Entertainment", under <top>, AT 2026-12-28T04:04 )
+`));
+await p.go('long|');
+await p.settle(900);
+for (const nearer of [false, true]) {
+  if (nearer) { await page.locator('.zoomer button[aria-label=Nearer]').click(); await p.settle(900); }
+  const read = await misread(page);
+  ok(`long words${nearer ? ', nearer' : ''}: none is cut in its middle, on a circle, a card or beside a point`, !read.cut.length && !read.strange.length, read);
+  await p.shot(`long-${nearer ? 'near' : 'far'}`);
+}
+
 // ---- taking back, where the place lets one delete ----
 ok('where nothing can be deleted there is no undo', (await page.locator('.tools [data-tool=undo]').count()) === 0);
 await page.evaluate(() => window.browser.world.hold('plot', `NEIGHBOURHOOD plot
@@ -108,6 +158,7 @@ await page.evaluate(() => window.browser.world.hold('plot', `NEIGHBOURHOOD plot
       NAME Bed
       LABEL "bed"
       PROPERTY ( NAME title, TYPE string, REQUIRED )
+      RELATION ( NAME beside, SHAPE Bed )
   GROUP
     OF Bed
     RECORD a ( title "Beans", AT 2026-12-28T04:00 )
@@ -122,6 +173,21 @@ ok('something was made: undo stands there', (await page.locator('.tools [data-to
 await page.locator('.tools [data-tool=undo]').click();
 await after();
 ok('it takes away what was made last, and is gone when there is nothing more', !('Leeks' in (await hang())) && 'Beans' in (await hang()) && (await page.locator('.tools [data-tool=undo]').count()) === 0, await hang());
+
+// ---- another thing is found by writing, and taken with Enter ----
+await press('1');
+await write('Onions');
+await press('Enter', 'Escape');
+await after();
+await page.evaluate(() => { const { world, plane, map } = window.browser; map.choose(world.map(plane.current).things.find((t) => t.name === 'Beans').id); });
+await p.settle(900);
+await page.locator('.inspector .row', { hasText: /beside/i }).locator('.value').click();
+await p.settle(400);
+await write('Onio');
+await press('Enter');
+await p.settle(700);
+const beside = await page.locator('.inspector .row', { hasText: /beside/i }).innerText();
+ok('Enter takes the one that is left', /Onions/.test(beside) && !(await page.locator('.inspector .edit').count()), beside);
 
 // ---- who may only read ----
 await p.go('shelf|');

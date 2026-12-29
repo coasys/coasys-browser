@@ -177,8 +177,10 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     // The node first: records are written over its line.
     const q = new URLSearchParams(location.search);
     const itself = sourceOf(url, NODE);
+    // Both lines at once: neither waits for what the other is told.
+    const line = Ad4mSpaces.line(url, token);
     const beside = await NodeSource.open(url, token, () => pokeAll(itself), { all: q.get('node') === 'all', closed: q.has('closed'), load: host?.load, chooser: host?.chooser }).catch((e) => (console.warn('node', e), undefined));
-    if (!wanted()) throw (beside?.close(), over());
+    if (!wanted()) throw (beside?.close(), void line.then((l) => l.close(), () => {}), over());
     // The new one is there before the old one goes: its page stays while this is on its way.
     if (back) {
       again();
@@ -191,7 +193,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       making.look();
       show();
       void here();
-    }, beside?.records).catch((e) => {
+    }, beside?.records, line).catch((e) => {
       beside?.close();
       if (back && node) dropPort(itself), (node = undefined);
       throw e;

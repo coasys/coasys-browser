@@ -107,6 +107,79 @@ await choose(phone, ONE);
 const inside = () => phone.page.evaluate(() => { const b = [...document.querySelectorAll('.map-strip .takes button[data-who]')].map((e) => e.getBoundingClientRect()); return b.length >= 2 && b.every((q) => q.x >= 0 && q.right <= innerWidth && q.y >= 0 && q.bottom <= innerHeight && document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2)?.closest('.takes')); });
 ok('on a phone the faces are in the window and lie under nothing', await poll(inside), await offered(phone));
 await phone.shot('7-phone');
+// ---- a face at a thing belongs to the thing ----
+
+/** Where the face of somebody who looks at a thing stands, once it rests. */
+const looker = async (p, name) => { let was = ''; for (let i = 0; i < 60; i++) { const q = await p.page.evaluate((n) => { const e = document.querySelector(`.map-who .face[aria-label="${n}"]`); if (!e) return null; const q = e.getBoundingClientRect(); return [Math.round(q.x + q.width / 2), Math.round(q.y + q.height / 2)]; }, name); if (q && JSON.stringify(q) === was) return q; was = JSON.stringify(q); await p.page.waitForTimeout(250); } return null; };
+const chosen = (p) => p.page.evaluate(() => { const { hands, world } = window.browser; return hands.chosen ? world.label(hands.chosen).name : ''; });
+const tip = (p) => p.page.evaluate(() => { const e = document.querySelector('.map-tip'); return e && !e.hidden ? e.innerText : ''; });
+const card = (p) => p.page.evaluate(() => document.querySelector('.who-card h2')?.textContent ?? '');
+const shut = async (p) => { if (await card(p)) await p.page.locator('.who-card button').click(); };
+const none = async (p) => { if (await chosen(p)) await p.page.keyboard.press('Escape'), await p.settle(500); };
+/** Choose it, whatever is chosen by now: a press on the chosen one lets it go. */
+const pick = async (p, name) => { await choose(p, name); if ((await chosen(p)) !== name) await choose(p, name); };
+await pick(yuki, TWO);
+for (const tree of [false, true]) {
+  const how = tree ? 'tree' : 'round';
+  if (tree) await mira.page.locator('.map-legend .place button', { hasText: 'Tree' }).click(), await mira.settle(1500);
+  await none(mira);
+  const xy = await looker(mira, 'Yuki Tanaka');
+  if (xy) await mira.page.mouse.move(...xy), await mira.page.waitForTimeout(300);
+  ok(`${how}: at the face of who looks there, their name stands at the pointer`, (await tip(mira)) === 'Yuki Tanaka', [xy, await tip(mira)]);
+  if (xy) await mira.page.mouse.click(...xy);
+  await mira.settle(900);
+  ok(`${how}: and a press there chooses the thing, and opens no card`, (await chosen(mira)) === TWO && (await card(mira)) === '', [await chosen(mira), await card(mira)]);
+}
+await mira.page.locator('.map-legend .place button', { hasText: 'Round' }).click();
+await mira.settle(1500);
+await pick(mira, TWO);
+const link = mira.page.locator('.inspector [data-person]', { hasText: 'Yuki Tanaka' });
+ok('the panel of the chosen thing names who looks at it', await poll(async () => (await link.count()) === 1), await mira.page.locator('.inspector').innerText());
+await link.click({ timeout: 3000 }).catch(() => {});
+ok('and there the profile opens', await poll(async () => (await card(mira)) === 'Yuki Tanaka'), await card(mira));
+await shut(mira);
+const who = mira.page.locator('.map-strip .takes button[data-who][aria-label="Yuki Tanaka"]');
+await who.click({ delay: 900 });
+await mira.page.waitForTimeout(800);
+ok('“Who?”: a face held shows the profile, and gives the thing to nobody', (await card(mira)) === 'Yuki Tanaka' && (await faces(mira, TWO, null)), [await card(mira), await face(mira, TWO)]);
+await shut(mira);
+await who.click({ button: 'right' });
+await mira.page.waitForTimeout(600);
+ok('“Who?”: the other button does the same', (await card(mira)) === 'Yuki Tanaka' && (await faces(mira, TWO, null)), await card(mira));
+await shut(mira);
+await who.click();
+ok('“Who?”: a short press gives it to them, as before', await poll(() => faces(mira, TWO, 'Yuki Tanaka'), 15000) && (await card(mira)) === '', await face(mira, TWO));
+await pick(mira, TWO);
+ok('the panel names who takes it', await poll(async () => /Taken by Yuki Tanaka/.test(await mira.page.locator('.inspector').innerText())), await mira.page.locator('.inspector').innerText());
+await none(mira);
+await mira.settle(1200);
+const taker = await mira.page.evaluate((i) => { const q = [...document.querySelectorAll('.map-takes .taker')].find((e) => e.dataset.of === i)?.getBoundingClientRect(); return q && [q.x + q.width / 2, q.y + q.height / 2]; }, await id(mira, TWO));
+if (taker) await mira.page.mouse.move(...taker), await mira.page.waitForTimeout(300);
+ok('at the face of who takes it, their name stands at the pointer', (await tip(mira)) === 'Yuki Tanaka', [taker, await tip(mira)]);
+if (taker) await mira.page.mouse.click(...taker);
+await mira.settle(900);
+ok('and a press there chooses the thing', (await chosen(mira)) === TWO && (await card(mira)) === '', [await chosen(mira), await card(mira)]);
+
+// The same by finger.
+await none(phone);
+const finger = await looker(phone, 'Yuki Tanaka');
+if (finger) await phone.page.touchscreen.tap(...finger);
+await phone.page.waitForTimeout(400);
+ok('phone: a tap on the face says who it is', (await tip(phone)) === 'Yuki Tanaka', [finger, await tip(phone)]);
+await phone.settle(900);
+ok('phone: and chooses the thing, with no card', (await chosen(phone)) === TWO && (await card(phone)) === '', [await chosen(phone), await card(phone)]);
+await phone.shot('8-phone-face');
+const touch = await phone.page.context().newCDPSession(phone.page);
+const own = phone.page.locator('.map-strip .takes button[data-who][aria-label="Mira Okafor"]');
+const box = await own.boundingBox({ timeout: 3000 }).catch(() => null);
+if (box) {
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
+  await phone.page.waitForTimeout(900);
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+await phone.page.waitForTimeout(900);
+ok('phone: a face in “Who?” held by a finger shows the profile, and takes nothing', (await card(phone)) === 'Mira Okafor' && (await faces(phone, TWO, 'Yuki Tanaka')), [box, await card(phone), await face(phone, TWO)]);
+await shut(phone);
 ok('no mistakes on the pages', !mira.errors.length && !yuki.errors.length && !phone.errors.length, [mira.errors, yuki.errors, phone.errors]);
 await browser.close();
 end();

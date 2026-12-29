@@ -19,6 +19,8 @@ export interface InspectorHost {
   enter(id: string): void;
   /** To the page of somebody. */
   person(did: string): void;
+  /** Who looks at it now. */
+  lookers(id: string): { did: string; name: string }[];
   ask(ask: Ask | undefined, box: HTMLElement, over: () => void): void;
   shut(): void;
   /** What the browser itself can do with it on the canvas: open it there, connect it. */
@@ -93,9 +95,12 @@ export class Inspector {
       return values.length ? values.every((v) => there.has(`${source}|${coded(v)}`)) : filled;
     };
     const said_ = this.host.words(it);
+    // The faces at the thing on the map are its own: who they are is opened from here.
+    const taker = drawn?.things[at]?.who;
+    const lookers = this.host.lookers(it);
     // Who made it and when has a part of its own; an empty field nobody can write says nothing.
     const fields = (about?.fields ?? []).filter((f) => (f.value || f.write) && !shown(f)).map((f) => ({ ...f, label: said_?.[f.name] ?? f.label }));
-    const now = JSON.stringify([it, Boolean(below), label.name, label.word, label.state, label.icon, fields, ties, up.map((u) => world.label(u).name), inside.map((i) => world.label(i).name), adds.map((a) => a.label), rim?.acts.map((a) => a.title), rim?.note, back, world.kids(level, it), world.branch(level, it)]);
+    const now = JSON.stringify([it, Boolean(below), label.name, label.word, label.state, label.icon, fields, ties, up.map((u) => world.label(u).name), inside.map((i) => world.label(i).name), adds.map((a) => a.label), rim?.acts.map((a) => a.title), rim?.note, back, world.kids(level, it), world.branch(level, it), taker?.name, taker?.did, lookers]);
     if (now === this.shown || this.el.querySelector('.edit')) return;
     this.shown = now;
     this.el.dataset.tint = tintOf(label.hue);
@@ -135,10 +140,17 @@ export class Inspector {
       p.append('Made by ', ...(face ? [face] : []), b, `, ${when}`);
       return p;
     };
+    const who = (word: string, list: { did?: string; name: string }[]): HTMLElement[] => {
+      if (!list.length) return [];
+      const p = el('p', 'by');
+      p.append(`${word} `, ...list.flatMap((o, i) => { const to = o.did ? press(o.name, () => this.host.person(o.did!), 'link') : el('span', '', o.name); if (o.did) to.dataset.person = o.did; return i ? [', ', to] : [to]; }));
+      return [p];
+    };
     const made = [...(back ? [maker(back.did, back.who, back.when), el('p', back.tone === 'invalid' ? 'note' : 'for', `Signature: ${back.signed}`)] : [])];
     this.el.replaceChildren(
       head, el('h2', '', label.name), ...((f) => (f ? [f] : []))(this.host.field(it)), ...(about?.whatFor ? [el('p', 'for', about.whatFor)] : []), ...((x) => (x.length ? [((d) => (d.append(...x), d))(el('div', 'picks here'))] : []))(this.host.extra(it)),
       ...part('How it stands', ...written(fields.filter((f) => choices.has(f.name))), ...(stepping.childElementCount ? [stepping] : [])),
+      ...part('Who', ...who('Taken by', taker ? [taker] : []), ...who('Looking at it:', lookers)),
       ...part(inside.length ? `Inside · ${inside.length}` : 'Inside', ...inside.slice(0, MOST).map((i) => link(i)), ...(inside.length > MOST ? [el('p', 'for', `and ${inside.length - MOST} more: go in to see them`)] : []), ...(adds.length ? [make] : [])),
       ...part('Fields', ...written(fields.filter((f) => !choices.has(f.name)))),
       ...part('Connections', ...ties.filter((c) => !c.main).map((c) => { const p = said(c); if (drawn) { const b = press('Change', () => this.host.line(c.key), 'link more'); b.dataset.line = c.key; b.setAttribute('aria-label', `Change the line “${c.words}”`); p.append(b); } return p; })),

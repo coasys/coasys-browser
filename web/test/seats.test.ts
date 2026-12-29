@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type Box, boxAt, edgeAt, freeAt, nearOf, seatFor, type Size, sizeOf, type Solid, standAt, together, clearAt, leastAt } from '../src/seats';
+import { type Box, boxAt, edgeAt, freeAt, nearOf, seatFor, type Size, sizeOf, type Solid, standAt, together, clearAt, leastAt, untangle } from '../src/seats';
 
 const FREE: Box = [0, 70, 1440, 820];
 const over = (a: Box, b: Box) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0;
@@ -97,4 +97,17 @@ test('where every spot lies on words, the one that hides the least is taken, and
   const at = leastAt([0, 0, 200, 200], [90, 90, 100, 100], [100, 180], [], words, 500)!;
   assert.ok(at[0] === 150 || at[0] >= 146);
   assert.equal(leastAt([0, 0, 200, 200], [90, 90, 100, 100], [100, 180], [[0, 0, 200, 200]], words, 500), undefined);
+});
+
+test('two that stand in each other’s way change places, and not onto anything', () => {
+  const free: Box = [0, 0, 1000, 800];
+  const two = () => [{ at: [100, 600] as [number, number], size: [200, 100] as Size, to: [300, 200] as const }, { at: [100, 200] as [number, number], size: [200, 100] as Size, to: [300, 600] as const }];
+  const freed = two();
+  untangle(freed, free, []);
+  assert.deepEqual(freed.map((c) => c.at), [[100, 200], [100, 600]]);
+  // Where the other place has a word under it for the taller one, both stay.
+  const kept = two();
+  kept[0]!.size = [200, 140];
+  untangle(kept, free, [[0, 262, 200, 290]]);
+  assert.deepEqual(kept.map((c) => c.at), [[100, 600], [100, 200]]);
 });

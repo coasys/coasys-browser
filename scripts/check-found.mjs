@@ -33,6 +33,8 @@ await offered(yuki, 'Join');
 await yuki.page.locator('.bar [data-call]').click();
 await yuki.until(() => document.querySelectorAll('.call figure').length === 2);
 await mira.page.locator('.call [data-do=find]').click();
+// Reading takes nobody anywhere: to the canvas of the call by its key.
+await mira.page.locator('.call [data-do=canvas]').click();
 ok('switched on, and one is on the canvas of the call', await poll(async () => (await mira.at()).includes(encodeURIComponent('/').slice(0, 3)) && (await says(mira)).state !== 'off', 10000), [await mira.at(), await says(mira)]);
 ok('it begins empty, and says so', await mira.until(() => { const e = document.querySelector('.emptycall'); return !e.hidden && /Nothing here yet/.test(e.innerText); }), await cards(mira));
 await mira.shot('70-empty-canvas');

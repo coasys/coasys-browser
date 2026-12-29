@@ -66,4 +66,8 @@ test('what is not in the window has its people at the edge in its direction, sid
   assert.ok(Math.abs(up.y - (70 + s[1] / 2)) < 1);
   const next = freeAt(FREE, up, s, [boxAt(up.x, up.y, s)]);
   assert.ok(!over(boxAt(next.x, next.y, s), boxAt(up.x, up.y, s)) && next.y === up.y);
+  // A card at the edge is gone round too, when that is not far; where all is cards they stand on one.
+  const card: Box = [up.x - 60, FREE[1], up.x + 60, FREE[1] + 90];
+  assert.ok(!over(boxAt(...((p) => [p.x, p.y] as const)(freeAt(FREE, up, s, [], [card])), s), card));
+  assert.deepEqual(freeAt(FREE, up, s, [], [FREE]), freeAt(FREE, up, s, []));
 });

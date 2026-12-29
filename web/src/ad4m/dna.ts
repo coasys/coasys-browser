@@ -1,14 +1,18 @@
 /**
  * A new space that is not empty: the shapes and flows a tree says (`trees/data`, or any other in that form), written into a
  * perspective as AD4M holds them. Its records are left where they are: they are test data. What AD4M has no place for
- * (the purpose of a space, colours, how things stand, a field that is written once and not changed) is not carried, as `scripts/world-places.mjs` lists.
+ * (the purpose of a space, how things stand, a field that is written once and not changed) is not carried, as `scripts/world-places.mjs` lists.
+ *
+ * Also what a bundle brings into a space that is there, and what is added to a flow.
  */
 import { Literal, SHACLFlow, SHACLShape } from '@coasys/ad4m';
 
+import { type FlowChange, numbered } from '../dna';
 import { MAKE } from '../node/description';
 import type { Rpc } from '../node/rpc';
 import { part, textOf, type Tree } from '../tree';
 import coasys from './coasys.json';
+import { nameField, NOTE, noteTarget } from './kinds';
 import { SCHEME, SPACE } from './reader';
 
 const XSD = 'http://www.w3.org/2001/XMLSchema#';
@@ -36,42 +40,92 @@ export interface Dna { shapes: object[]; links: object[] }
 /** Shapes that are not one of our trees: those of the Coasys app, as We makes them (`scripts/coasys-shapes.mjs`). */
 export const READY: Record<string, Dna> = { coasys: { shapes: coasys.shapes, links: [] } };
 
-export function dnaOf(tree: Tree): Dna {
-  const ns = `${tree[1]}://`;
-  const dna = part(tree, 'DNA');
-  const shapes = all(dna, 'SHAPE').map((s) => {
-    const cls = ns + textOf(s, 'NAME');
-    const flag = { source: 'this', predicate: `${ns}type`, target: cls };
+/** The shapes of a tree. A record is one of a kind by its type (`rdf:type`), as We's are. `ns`: where a kind without an `ADDRESS` lives. */
+function shapesOf(list: Tree[], ns: string): object[] {
+  return list.map((s) => {
+    const cls = textOf(s, 'ADDRESS') ?? ns + textOf(s, 'NAME');
+    const by = textOf(s, 'ADDRESS') ? RDF : `${ns}type`;
+    const flag = { source: 'this', predicate: by, target: cls };
+    // A line and what was said have no name: two of the same words are two.
+    const talk = all(s, 'IS').some((i) => /talk#(Message|Call)Shape$/.test(String(i[1])));
+    const named = talk || part(s, 'CONNECTS') || part(s, 'UNNAMED') ? undefined
+      : nameField(all(s, 'PROPERTY').filter((p) => (textOf(p, 'TYPE') ?? 'string') === 'string' && !part(p, 'MANY') && !part(p, 'ONE_OF')).map((p) => textOf(p, 'NAME')!));
     return {
       target_class: cls, interpretation_hint: textOf(s, 'WHAT_FOR'), parent_shapes: all(s, 'IS').map((i) => String(i[1])),
-      properties: [{ path: `${ns}type`, name: 'type', has_value: cls, min_count: 1, max_count: 1 }, ...s[3].filter((p) => ['PROPERTY', 'RELATION'].includes(p[0])).map((p) => {
+      properties: [{ path: by, name: 'type', has_value: cls, min_count: 1, max_count: 1 }, ...s[3].filter((p) => ['PROPERTY', 'RELATION'].includes(p[0])).map((p) => {
         const [name, many] = [textOf(p, 'NAME')!, Boolean(part(p, 'MANY'))];
         const path = textOf(p, 'ANCHOR') ?? `${cls}.${name}`;
         const base = { path, name, interpretation_hint: textOf(p, 'WHAT_FOR'), ...(part(p, 'REQUIRED') ? { min_count: 1 } : {}), ...(many ? {} : { max_count: 1 }) };
         const shape = textOf(p, 'SHAPE');
         if (p[0] === 'RELATION') return { ...base, node_kind: 'IRI', relation_kind: many ? 'hasMany' : 'hasOne', ...(shape ? { target_class_name: shape } : {}), adder: link('addLink', path), remover: link('removeLink', path) };
-        return { ...base, datatype: `${XSD}${TYPES[textOf(p, 'TYPE') ?? ''] ?? 'string'}`, writable: true, setter: link('setSingleTarget', path) };
+        const options = part(p, 'ONE_OF')?.[3].map((v) => ({ value: String(v[1]), ...(textOf(v, 'LABEL') ? { label: textOf(v, 'LABEL') } : {}) }));
+        return { ...base, ...(name === named ? { identity: true } : {}), datatype: `${XSD}${TYPES[textOf(p, 'TYPE') ?? ''] ?? 'string'}`, writable: true, ...(options ? { in: options } : {}), setter: link('setSingleTarget', path) };
       })],
       constructor_actions: [{ action: 'addLink', ...flag }], destructor_actions: [{ action: 'removeLink', ...flag }],
     } as unknown as Json;
-  });
-  const links = all(dna, 'FLOW').flatMap((f) => {
-    const name = textOf(f, 'NAME')!;
-    const flow = new SHACLFlow(name, ns);
-    flow.interpretationHint = textOf(f, 'WHAT_FOR');
-    flow.inputTypes = all(f, 'FOR').map((k) => ns + String(k[1]));
-    const steps = all(f, 'TRANSITION');
-    all(f, 'STATE').forEach((s, i, list) => {
-      const state = textOf(s, 'NAME')!;
-      const needs = Math.max(1, ...steps.filter((t) => textOf(t, 'TO') === state).map((t) => Number(textOf(t, 'NEEDS') ?? 1)));
-      flow.addState({ name: state, value: i / (list.length - 1), interpretationHint: textOf(s, 'WHAT_FOR'), ...(needs > 1 ? { consensusRule: { n: needs } } : {}) });
-    });
-    for (const t of steps) flow.addTransition({ actionName: textOf(t, 'NAME')!, fromState: textOf(t, 'FROM')!, toState: textOf(t, 'TO')!, actions: [] });
-    const at = Literal.from(name).toUrl();
-    return [...flow.toLinks(), { source: 'ad4m://self', predicate: 'ad4m://has_flow', target: at }, { source: at, predicate: 'ad4m://flow_uri', target: flow.flowUri }];
-  });
-  const shared = tree[0] === 'NEIGHBOURHOOD' ? [placement()] : [];
-  return { shapes: [...shapes, ...shared].map((s) => SHACLShape.fromJSON(s).toJSON()), links };
+  }).map((s) => SHACLShape.fromJSON(s).toJSON());
+}
+/** What SHACL has no word for: the name, the icon and the colour of each, as the notes at their shapes. */
+const notesOf = (list: Tree[], shapes: object[]): object[] => list.flatMap((s, i) => {
+  const [label, icon, colour] = [textOf(s, 'LABEL'), textOf(s, 'ICON'), part(s, 'COLOUR')?.[1]];
+  const at = (shapes[i] as { node_shape_uri?: string }).node_shape_uri;
+  return at && (label || icon || colour !== undefined) ? [{ source: at, predicate: NOTE, target: noteTarget({ ...(icon ? { icon } : {}), ...(label ? { label } : {}), ...(typeof colour === 'number' ? { colour } : {}) }) }] : [];
+});
+interface Way { name: string; ns: string; of: string[]; hint?: string; states: { name: string; hint?: string; needs: number }[]; steps: { name: string; from: string; to: string }[] }
+/** `at`: the number of a state, when it is not its place among them. The one with the lowest is where a thing begins. */
+function flowOf({ name, ns, of, hint, states, steps }: Way, at?: Map<string, number>): SHACLFlow {
+  const flow = new SHACLFlow(name, ns);
+  flow.interpretationHint = hint;
+  flow.inputTypes = of;
+  states.forEach((s, i) => flow.addState({ name: s.name, value: at?.get(s.name) ?? i, interpretationHint: s.hint, ...(s.needs > 1 ? { consensusRule: { n: s.needs } } : {}) }));
+  for (const t of steps) flow.addTransition({ actionName: t.name, fromState: t.from, toState: t.to, actions: [] });
+  return flow;
+}
+const flowLinks = (way: Way): object[] => {
+  const flow = flowOf(way);
+  const at = Literal.from(way.name).toUrl();
+  return [...flow.toLinks(), { source: 'ad4m://self', predicate: 'ad4m://has_flow', target: at }, { source: at, predicate: 'ad4m://flow_uri', target: flow.flowUri }];
+};
+/** The flow of a tree. `cls`: the address of a kind by its name. */
+function wayOf(f: Tree, ns: string, cls: (kind: string) => string): Way {
+  const steps = all(f, 'TRANSITION');
+  return {
+    name: textOf(f, 'NAME')!, ns: textOf(f, 'ADDRESS') ?? ns, of: all(f, 'FOR').map((k) => cls(String(k[1]))), hint: textOf(f, 'WHAT_FOR'),
+    states: all(f, 'STATE').map((s) => ({ name: textOf(s, 'NAME')!, hint: textOf(s, 'WHAT_FOR'), needs: Math.max(1, ...steps.filter((t) => textOf(t, 'TO') === textOf(s, 'NAME')).map((t) => Number(textOf(t, 'NEEDS') ?? 1))) })),
+    steps: steps.map((t) => ({ name: textOf(t, 'NAME')!, from: textOf(t, 'FROM')!, to: textOf(t, 'TO')! })),
+  };
+}
+
+export function dnaOf(tree: Tree): Dna {
+  const ns = `${tree[1]}://`;
+  const dna = part(tree, 'DNA');
+  const kinds = all(dna, 'SHAPE');
+  const shapes = shapesOf(kinds, ns);
+  const links = [...notesOf(kinds, shapes), ...all(dna, 'FLOW').flatMap((f) => flowLinks(wayOf(f, ns, (k) => ns + k)))];
+  return { shapes: [...shapes, ...(tree[0] === 'NEIGHBOURHOOD' ? [SHACLShape.fromJSON(placement()).toJSON()] : [])], links };
+}
+/** What of a bundle is written: the kinds that are new, what is said about them, and the flows. `cls`: the address of a kind that is here, by its name. */
+export function bundleDna(add: Tree[], flows: Tree[], cls: (kind: string) => string | undefined): Dna {
+  const shapes = shapesOf(add, '');
+  const at = (k: string) => (add.find((s) => textOf(s, 'NAME') === k) && textOf(add.find((s) => textOf(s, 'NAME') === k)!, 'ADDRESS')) ?? cls(k) ?? k;
+  return { shapes, links: [...notesOf(add, shapes), ...flows.flatMap((f) => flowLinks(wayOf(f, 'coasys://dna/', at)))] };
+}
+
+type Said = { source: string; predicate: string; target: string };
+/** A flow as the node has it now: its address, and the address and the number of each state. */
+export interface FlowThere { uri: string; states: { uri: string; name: string; value: number }[] }
+/**
+ * What is written for a change of a flow. Only new statements: what is there stays, for a thing may be on its way in it. `cls` is the
+ * address of the kind it is about; a new flow lives beside that. No new state gets a lower number than the first, so
+ * things go on beginning where they did.
+ */
+export function flowMore(c: FlowChange, cls: string, there?: FlowThere): object[] {
+  const states = c.states.map((s) => ({ name: s.name, hint: s.whatFor || undefined, needs: s.needs }));
+  if (!there) return flowLinks({ name: c.name, ns: cls.slice(0, Math.max(cls.lastIndexOf('/'), cls.lastIndexOf(':')) + 1), of: [cls], hint: c.whatFor || undefined, states, steps: c.steps });
+  const flow = flowOf({ name: c.name, ns: there.uri.slice(0, -`${c.name}Flow`.length), of: [], states, steps: c.steps }, numbered(c, there.states));
+  // A state that is there may have been written under another form of address: the steps lead to where it is.
+  const real = new Map(there.states.map((s) => [flow.stateUri(s.name), s.uri]));
+  return (flow.toLinks() as Said[]).filter((l) => l.source !== flow.flowUri || ['ad4m://hasState', 'ad4m://hasTransition'].includes(l.predicate)).map((l) => (['ad4m://fromState', 'ad4m://toState'].includes(l.predicate) ? { ...l, target: real.get(l.target) ?? l.target } : l));
 }
 
 /**

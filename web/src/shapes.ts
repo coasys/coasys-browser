@@ -47,7 +47,7 @@ export interface PropertyShape {
   unit?: string;
 }
 /** `uri` is the shape's own address, `parents` those of the shapes it says it is one of. */
-export interface Shape { name: string; cls: string; uri?: string; hint?: string; label?: string; colour?: number; icon?: string; /** It is for connecting two things: `CONNECTS ( FROM, TO, WORDS )`, by the names of its fields. */ connects?: Tree; /** How they stand on a level, as a tree. */ arrange?: Tree; /** There is one of it, and not a list. */ one?: boolean; section?: string; parents: string[]; abstract: boolean; properties: PropertyShape[] }
+export interface Shape { name: string; cls: string; uri?: string; hint?: string; label?: string; colour?: number; icon?: string; /** It is for connecting two things: `CONNECTS ( FROM, TO, WORDS )`, by the names of its fields. */ connects?: Tree; /** How they stand on a level, as a tree. */ arrange?: Tree; /** There is one of it, and not a list. */ one?: boolean; section?: string; parents: string[]; /** Those of `parents` it does not say itself: they are said for it. */ assumed?: string[]; abstract: boolean; properties: PropertyShape[] }
 /** How a record of some shapes goes from state to state. `needs`: so many people have to say so. */
 export interface Flow { name: string; of: string[]; hint?: string; states: { name: string; hint?: string }[]; steps: Step[] }
 export interface Step { name: string; from: string; to: string; needs: number; hint?: string }
@@ -106,7 +106,7 @@ export class Offers {
       }
       this.ties.set(on, ties);
     }
-    this.known = [...new Set([...shapes.values()].flatMap((s) => s.parents))];
+    this.known = [...new Set([...shapes.values()].flatMap((s) => s.parents.filter((p) => !s.assumed?.includes(p))))];
   }
   /** How a call can go through this space: `signals` between people, `relay` by the executor. */
   carries: string[] = [];
@@ -124,13 +124,20 @@ export class Offers {
     return undefined;
   }
 
+  /** The kinds that are said in a talk and name what they are about: those that say so, or, where none does, those with one text and nothing else. */
+  talks(interfaces: string[]): Tie[] {
+    const all = [...new Map([...this.ties.values()].flat().filter((t) => !t.held).map((t) => [t.name, t])).values()];
+    const said = this.known.some((i) => interfaces.includes(i));
+    return all.filter((t) => { const rest = t.shape.properties.filter((p) => isWritable(p) && p !== t.field); return said ? t.shape.parents.some((i) => interfaces.includes(i)) : rest.length === 1 && typeOf(rest[0]) === 'string' && !rest[0].in?.length && !isMany(rest[0]); });
+  }
+
+  /** The sentence of a field is for a model, and stands in the description: whoever writes is asked in other words (`KindSet.asks`). */
   private params(shape: Shape, but?: PropertyShape): Tree[] {
     return shape.properties.filter((p) => isWritable(p) && p !== but).map((p) => {
       const tree = n('PARAM', null, n('NAME', p.name!), n('TYPE', typeOf(p)), n('LABEL', words(p.name!)), n('ANCHOR', p.anchor ?? p.path));
       if (p.min_count) tree[3].push(n('REQUIRED'));
       if (p.secret) tree[3].push(n('SECRET'));
       if (isMany(p)) tree[3].push(n('MANY'));
-      if (p.interpretation_hint) tree[3].push(n('HINT', p.interpretation_hint));
       const to = isReference(p) ? this.target(p) : undefined;
       if (to) tree[3].push(n('OF', [...this.shapes].find(([, s]) => s === to)![0]));
       if (p.in?.length) tree[3].push(n('ONE_OF', null, ...p.in.map((o) => n('VALUE', o.value, ...(o.label ? [n('LABEL', o.label)] : [])))));

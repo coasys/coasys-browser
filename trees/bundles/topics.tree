@@ -1,0 +1,34 @@
+BUNDLE topics
+  NAME "Topics and questions"
+  WHAT_FOR "What we talk about, what is not clear yet, and the answers"
+  ICON tag
+  COLOUR 40
+  ORDER 4
+  SHAPE
+    NAME Topic
+    ADDRESS "coasys://dna/topics/Topic"
+    LABEL "topic"
+    WHAT_FOR "A subject the group comes back to, with a name of its own"
+    ICON tag
+    COLOUR 40
+    PROPERTY ( NAME name, TYPE string, REQUIRED, WHAT_FOR "what you call it", ASKS "What do you call it?" )
+    PROPERTY ( NAME about, TYPE string, WHAT_FOR "what it is about, in a sentence or two" )
+    RELATION ( NAME partOf, SHAPE Topic, WHAT_FOR "the wider topic it belongs to" )
+  SHAPE
+    NAME Question
+    ADDRESS "coasys://dna/topics/Question"
+    LABEL "question"
+    WHAT_FOR "Something somebody asks and nobody could answer yet"
+    ICON question
+    COLOUR 20
+    PROPERTY ( NAME question, TYPE string, REQUIRED, WHAT_FOR "what one wants to know", ASKS "What do you want to know?" )
+    RELATION ( NAME topic, SHAPE Topic, WHAT_FOR "the topic it belongs to" )
+  SHAPE
+    NAME Answer
+    ADDRESS "coasys://dna/topics/Answer"
+    LABEL "answer"
+    WHAT_FOR "What somebody says to a question that was asked"
+    ICON lightbulb
+    COLOUR 90
+    PROPERTY ( NAME text, TYPE string, REQUIRED, WHAT_FOR "the answer", ASKS "What is the answer?" )
+    RELATION ( NAME question, SHAPE Question, WHAT_FOR "the question it answers" )

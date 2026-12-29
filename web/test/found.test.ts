@@ -74,3 +74,18 @@ test('a suggestion is of the kind it will be, and not of the kind that says that
   for (const known of [[mark, task], [task, mark]]) assert.equal(ownKind(known, ['TaskBlock', 'InterpretationOverlay']), task);
   assert.equal(ownKind([mark, task], undefined), undefined);
 });
+
+test('kinds that come during a call are looked for in it too, and nothing is switched when they are the same', async () => {
+  const { f } = world();
+  f.at(CALL); await settle();
+  const told: string[][] = [];
+  const flip = async (call: string, classes: string[]) => { told.push(classes); await f.flip(call, true, call, classes); f.at(call); await settle(); };
+  await f.follow(() => ['a'], flip);
+  assert.deepEqual(told, [], 'nobody reads it, so nothing is begun');
+  await flip(CALL, ['a']);
+  await f.follow(() => ['a'], flip);
+  await f.follow(() => ['a', 'b'], flip);
+  await f.follow(() => ['b', 'a'], flip);
+  assert.deepEqual(told, [['a'], ['a', 'b']]);
+  f.stop();
+});

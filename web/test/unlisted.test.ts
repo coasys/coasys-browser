@@ -22,3 +22,23 @@ test('who speaks for the call and is not on the list is put on it, and nobody el
   now = 200_000;
   assert.deepEqual(u.add([], () => false), []);
 });
+
+test('who is online and was never listed for this call is put into it when heard in it, and one who was listed is taken at the list’s word', () => {
+  let now = 0;
+  const u = new Unlisted('room', () => 'did:me', () => now);
+  type Agent = { did: string; status?: { data: { links: { data: { source: string; predicate: string; target: string } }[] } } };
+  const link = (target: string) => ({ data: { source: 'did:a#d1', predicate: 'ad4m://session/in-call', target } });
+  const old: Agent = { did: 'did:a', status: { data: { links: [link('the call before')] } } };
+  const rooms = (all: Agent[]) => all.flatMap((a) => (a.status?.data.links ?? []).filter((l) => l.data.predicate === 'ad4m://session/in-call').map((l) => `${a.did} ${l.data.target}`));
+  u.hear(said('did:a', 'room'));
+  // The list is behind: it still says the call before.
+  assert.deepEqual(rooms(u.add([old], () => false)), ['did:a the call before', 'did:a room']);
+  assert.equal(old.status!.data.links.length, 1, 'what the list gave is not written into');
+  // Now it says this one, and later that they left: that holds, whatever was heard.
+  assert.deepEqual(rooms(u.add([{ did: 'did:a', status: { data: { links: [link('room')] } } }], () => false)), ['did:a room']);
+  assert.deepEqual(rooms(u.add([old], () => false)), ['did:a the call before']);
+  // Heard long ago and never listed: the list is behind no longer.
+  u.hear(said('did:b', 'room'));
+  now = 40_000;
+  assert.deepEqual(rooms(u.add([{ did: 'did:b' } as Agent], () => false)).filter((r) => r.startsWith('did:b')), []);
+});

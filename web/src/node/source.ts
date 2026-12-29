@@ -66,6 +66,8 @@ export interface Writer {
   /** The shapes as the node has them, whole, by their class. */
   shapesNow(uuid: string): Promise<Map<string, unknown>>;
   register(uuid: string, shapes: object[]): Promise<unknown>;
+  /** Statements as they are, beside the shapes: a flow is made of them. */
+  state(uuid: string, links: object[]): Promise<unknown>;
   /** The note at a shape: `change` gets what stands there. */
   note(uuid: string, at: string, predicate: string, change: (had: string | undefined) => string): Promise<unknown>;
   /** A file on this node, and its address. Undefined when it has no language for files, or this caller may not. */
@@ -209,6 +211,7 @@ export class NodeSource implements PageSource {
     shapes: (uuid) => [DNA.register, DNA.add].every((m) => this.allows(m, uuid)),
     shapesNow: async (uuid) => new Map(((await this.rpc.call(DNA.shapes, { uuid })) as { shape: { target_class: string } }[]).map((s) => [s.shape.target_class, s.shape])),
     register: (uuid, shapes) => this.rpc.call(DNA.register, { uuid, shapes }),
+    state: (uuid, links) => this.rpc.call(DNA.add, { uuid, links }),
     note: async (uuid, at, predicate, change) => {
       const had = ((await this.rpc.call(DNA.links, { uuid, source: at, predicate })) as { timestamp?: string; data: Status }[]).sort((a, b) => String(a.timestamp ?? '').localeCompare(String(b.timestamp ?? '')));
       const target = change(had.at(-1)?.data.target);

@@ -47,6 +47,8 @@ export interface Label {
   faces?: { did?: string; name: string; hue: number; picture?: string }[];
   /** Something goes on in it now. */
   glow?: boolean;
+  /** Something new was said there. */
+  news?: boolean;
   /** So many things belong to it (when that is known), whether they stand beside it on this level, and how many of them had no room there. */
   kids?: { n?: number; beside: boolean; more: number };
   /** What it is drawn as. */
@@ -689,6 +691,7 @@ export class Plane {
     set('look', label.look);
     set('form', (f.form = label.form ?? 'disc'));
     set('fresh', label.fresh ? 'yes' : undefined);
+    set('news', label.news ? 'yes' : undefined);
     set('waits', label.waits ? 'yes' : undefined);
     set('suggested', label.suggested ? 'yes' : undefined);
     set('pinned', label.pinned ? 'yes' : undefined);
@@ -1785,6 +1788,7 @@ export class Plane {
     e.stopPropagation();
     // On empty ground, or on what is in the middle, one stays. Out is Esc, the wheel and the way at the top.
     if (first.id) void this.enter(first.id);
+    else this.onGround?.(e);
   };
 
   private onPress = (e: MouseEvent): void => {
@@ -1802,6 +1806,8 @@ export class Plane {
     return undefined;
   }
 
+  /** A double press on the ground of a map, where no thing is. */
+  onGround?: (e: MouseEvent) => void;
   private onDouble = (e: MouseEvent): void => {
     if (this.moving || this.inHands(e)) return;
     const map = this.world.extent?.(this.current);

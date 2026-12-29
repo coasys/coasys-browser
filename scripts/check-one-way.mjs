@@ -16,7 +16,7 @@ const map = () => page.evaluate(() => { const { world, plane } = window.browser;
 const modes = () => page.locator('.bar [data-modes] [data-mode]').evaluateAll((l) => l.map((b) => b.textContent.trim()));
 
 // ---- every space opens as its map ----
-for (const [id, name, n, guess] of [['hall|', 'the hall', 12, undefined], ['notes|', 'notes', 6, undefined], ['shelf|', 'a shelf', 7, undefined], ['field-guide|', 'one that says nothing of itself', 37, 'place'], ['coasys|', 'a big one', 910, 'source']]) {
+for (const [id, name, n, guess] of [['hall|', 'the hall', 11, undefined], ['notes|', 'notes', 6, undefined], ['shelf|', 'a shelf', 7, undefined], ['field-guide|', 'one that says nothing of itself', 37, 'place'], ['coasys|', 'a big one', 910, 'source']]) {
   await p.go(id);
   await p.settle(500);
   const m = await map();
@@ -187,7 +187,8 @@ for (const [id, near, by] of [['birds', true, 'place'], ['birds-2', false, 'kind
 }
 
 // ---- things are made and changed on it ----
-const make = async (q, kind, text) => { await q.page.locator('.tray button', { hasText: kind }).first().click(); await q.page.locator('.tray .asking textarea, .tray .asking input').first().fill(text); await q.page.keyboard.press('Enter'); };
+// With the mouse a kind is chosen and then the ground pressed; Enter in place of the press writes it by itself.
+const make = async (q, kind, text) => { await q.page.locator('.tools [data-kind]', { hasText: kind }).first().click(); await q.page.keyboard.press('Enter'); await q.page.locator('.writer textarea').fill(text); await q.page.keyboard.press('Enter'); };
 await p.go('hall|');
 await p.settle(500);
 const had = (await map()).n;
@@ -230,7 +231,7 @@ const small = await open({}, [1280, 720]);
 await small.go('hall|');
 await small.settle(500);
 await small.shot('small-window');
-ok('in a small window too it is one map', await small.page.evaluate(() => window.browser.world.map('hall|')?.things.length === 12));
+ok('in a small window too it is one map', await small.page.evaluate(() => { const m = window.browser.world.map('hall|'); return m?.things.length === 11 && !m.things.some((t) => t.id === 'hall|c-1'); }));
 await small.page.context().close();
 const tall = await open({}, [390, 844]);
 await tall.go('hall|');

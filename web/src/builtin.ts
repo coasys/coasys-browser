@@ -40,3 +40,11 @@ const PLUMBING = new Set([
 export function builtIn(address: string): boolean {
   return address.startsWith('ad4m://') || PLUMBING.has(address);
 }
+
+/**
+ * Whether We writes this kind itself, and puts it back to how it wrote it whenever somebody opens the place there: a field that was
+ * added to it would be gone. What a bundle of We's or a person there made has a longer address.
+ */
+export const keptByWe = (address: string): boolean => /^we:\/\/[^/]+$/.test(address);
+/** Of We's own, and all of it is something said: such a kind came with the chat of a place. It stands in that, and is no thing one makes or looks through. */
+export const ofTheChat = (i: { at?: string; is?: { field?: string }[] }): boolean => Boolean(i.at && keptByWe(i.at) && i.is?.length && i.is.every((x) => !x.field));

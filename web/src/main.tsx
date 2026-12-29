@@ -96,7 +96,7 @@ import { bundleDna, type Dna, dnaOf, joined, makeSpace, READY, WE_KEPT } from '.
 import { ofBundle } from './dna';
 import type { Rpc } from './node/rpc';
 import { named, readMe } from './node/meRead';
-import { rings } from './land';
+import { Flows } from './how/flow';
 import { HowShared } from './how/how';
 import type { LogLine } from './how/page';
 import type { Status as HowStatus } from './how/words';
@@ -671,7 +671,6 @@ addEventListener('keydown', (e) => {
   drop(west(plane.current) !== 'outline');
 });
 addEventListener('pointerdown', (e) => { if (dropped && e.target instanceof Element && !e.target.closest('.west, .bar [data-here]')) drop(false); });
-rings.on = q.get('look') === 'shared';
 const home = new Home(document.getElementById('app')!, stage, plane, world, {
   ask: (ask, box, over) => hands.askIn(ask, box, over),
   door: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(),
@@ -1180,7 +1179,11 @@ mySide.givesWay(ask.el);
 world.veils = () => Boolean(mySide?.hides);
 
 // ---- how the perspective one is in is shared: the sign in the bar, and the page behind it ----
+const flows = new Flows(async (id) => (await carrier?.how(id)?.status()) as HowStatus | undefined, (id) => home.sees(id) || split(plane.current).source === id);
+home.flows = flows;
+flows.on((id) => (home.stirs(id), split(plane.current).source === id && tell()));
 const how = new HowShared({
+  flows,
   now: () => {
     const { source } = split(plane.current);
     const p = shown === world && source && world.at(plane.current) ? world.seen(`${source}|`) : undefined;
@@ -1528,7 +1531,8 @@ if (shown === world)
       const before_ = world.links(world.root).length;
       carrier = spaces;
       if (spaces) spaces.stated = (source, said) => how.stated(source, said as HowStatus);
-      if (spaces) spaces.passed = (source, author) => how.passed(source, author === world.seen(`${source}|`).me);
+      flows.keep(new Set(spaces?.sources()));
+      if (spaces) spaces.passed = (source, author) => { const mine = author === world.seen(`${source}|`).me; flows.passed(source, mine ? undefined : author); how.passed(source, mine); };
       // A session the door can sign out of: not the node this page carries (the door hides Disconnect there).
       sheets.leave = spaces && !host ? () => document.querySelector<HTMLButtonElement>('.ad4m button[name=leave]')?.click() : undefined;
       sheets.change = spaces && !host ? doorway.change : undefined;
@@ -1573,5 +1577,5 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { ask, mySide, look, sets, map, outline, maybes, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, flip, side, tools, panel, since: () => sinceLine, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands, me: meLayer } });
+if (CHECKS) Object.assign(window, { browser: { ask, mySide, look, sets, map, outline, maybes, inspector, home, flows, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, flip, side, tools, panel, since: () => sinceLine, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands, me: meLayer } });
 if (q.get('me') === 'page') meLayer.open();

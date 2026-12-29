@@ -4,6 +4,7 @@
  * again as long as something waits, and else seldom. At home nothing is asked here.
  */
 import { type HowAsks, howPage, type HowNow } from './page';
+import type { Flows } from './flow';
 import { signOf, wordsOf } from './signs';
 import { howOf, type Status } from './words';
 
@@ -13,6 +14,8 @@ export interface HowHost extends Omit<HowAsks, 'status' | 'again' | 'now'> {
   /** Undefined: this sign-in may not read it. */
   status(id: string): Promise<Status | undefined>;
   changed(): void;
+  /** What moves, for the bar as at home. */
+  flows: Flows;
 }
 const [SOON, SELDOM, MOST] = [900, 45_000, 20_000];
 
@@ -46,6 +49,7 @@ export class HowShared {
       this.asking = undefined;
       if (id !== this.id) return;
       [this.said, this.may] = [got.s, got.may];
+      if (got.s) this.host.flows.said(id, got.s, this.host.now()?.over);
       const busy = this.mood() !== 'ok';
       // Something waits, or it does not answer: sooner, and each time a little later.
       this.wait = busy ? Math.min(MOST, this.wait * 1.6) : SOON;
@@ -58,6 +62,7 @@ export class HowShared {
     if (id !== this.id) return;
     const was = this.mood();
     [this.said, this.may] = [said, true];
+    this.host.flows.said(id, said, this.host.now()?.over);
     if (this.mood() === 'ok') this.again(SELDOM);
     if (was !== this.mood()) this.host.changed();
   }
@@ -75,10 +80,14 @@ export class HowShared {
       if (this.id) this.again(300);
       else if (this.page.opened) this.page.close();
     } else if (n && n.sync !== this.sync) this.again(0);
+    if (n && n.sync !== this.sync) queueMicrotask(() => this.host.flows.sync(n.id, n.sync));
     this.sync = n?.sync ?? '';
     if (this.page.opened) this.page.draw();
     if (!n) return undefined;
     const how = howOf(this.said, n.over, n.sync);
+    const { in: comes, out: goes } = this.host.flows.of(n.id);
+    // Something that came or went a moment ago is shown for a moment: the host counts it as done already.
+    if (how.mood === 'ok' && (comes || goes)) (how.mood = 'busy'), (how.say = comes ? 'Something is coming in.' : 'Something of yours is going out.');
     const way = !n.over ? 'unknown' : n.over.way === 'other-server' ? 'server' : n.over.way;
     return { way, mood: how.mood, name: way === 'unknown' ? (n.over?.name ?? '') : '', label: `Shared ${n.over ? wordsOf(n.over) : ''}. ${how.say}`.replace(' .', '.') };
   }

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hide, HIDDEN } from '../src/how/hide';
 import { howOf, openOf, runs } from '../src/how/words';
+import { Flows, SHOWN } from '../src/how/flow';
 import { MOST, shown, spots } from '../src/how/ring';
 import { overParts } from '../src/node/links';
 
@@ -72,10 +73,58 @@ test('what helps stays: sentences, times, addresses of languages and people', ()
 
 test('who stands on the ring: those here now, no more than fit, and each at a spot of their own', () => {
   const all = Array.from({ length: 19 }, (_, i) => ({ did: `d${String(i).padStart(2, '0')}`, name: 'x', hue: 0, on: i > 15 }));
-  const s = shown(all);
-  assert.equal(s.faces.length, MOST);
-  assert.equal(s.more, 19 - MOST);
-  assert.equal(s.faces.filter((f) => f.on).length, 3);
-  const at = spots(8);
-  for (const [i, a] of at.entries()) for (const b of at.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 0.17, JSON.stringify([a, b]));
+  assert.deepEqual(shown(all, MOST.rest).faces.slice(0, 3).map((f) => f.did), ['d16', 'd17', 'd18']);
+  assert.deepEqual([shown(all, MOST.open).faces.length, shown(all, MOST.open).more], [12, 7]);
+  for (const [n, how] of [[7, 'rest'], [13, 'open']] as const) {
+    const at = spots(n, how);
+    for (const [i, a] of at.entries()) for (const b of at.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 0.19, JSON.stringify([n, a, b]));
+    // Those here now are in front, where they are seen, and leave the sign free.
+    assert.ok(at[0]!.y > at[n - 1]!.y && at[0]!.x * at[1]!.x < 0 && Math.abs(at[0]!.x) > 0.25);
+  }
+});
+
+// ---- what counts as movement ----
+const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+test('a sync that finds nothing new moves nothing, and nobody is asked for a place where nothing happens', async () => {
+  let asks = 0;
+  const f = new Flows(async () => (asks++, {}), () => true);
+  f.sync('a', 'in-order');
+  for (let i = 0; i < 5; i++) f.said('a', { sync: { lastAt: i, nextAt: i + 5000 }, language: { inFlight: 1 } });
+  assert.deepEqual(f.of('a'), { in: false, out: false, off: false });
+  await wait(900);
+  assert.equal(asks, 0);
+});
+test('what comes from somebody is shown so long that one sees it, and is over by itself', async () => {
+  const f = new Flows(async () => ({}), () => true);
+  const told: string[] = [];
+  f.on(() => told.push(JSON.stringify(f.of('a'))));
+  f.passed('a', 'did:x:mira');
+  assert.deepEqual(f.of('a'), { in: true, out: false, off: false, from: 'did:x:mira' });
+  await wait(SHOWN - 100);
+  assert.equal(f.of('a').in, true);
+  await wait(200);
+  assert.equal(f.of('a').in, false);
+  assert.equal(told.length, 2);
+});
+test('what I wrote goes out as long as something waits', async () => {
+  let queued = 1;
+  const f = new Flows(async () => ({ outbound: { queuedDiffs: queued } }), () => true);
+  f.passed('a');
+  await wait(SHOWN + 200);
+  assert.equal(f.of('a').out, true);
+  queued = 0;
+  await wait(1300);
+  assert.equal(f.of('a').out, false);
+});
+test('behind: it moves, unless nobody answers; and one out of sight is not asked for', async () => {
+  let asks = 0;
+  const f = new Flows(async () => (asks++, { sync: { lastErrorAt: 5, lastError: 'connection refused' }, outbound: { queuedDiffs: 2 } }), (id) => id === 'a');
+  f.sync('a', 'coming');
+  f.sync('b', 'coming');
+  assert.equal(f.of('a').in, true);
+  await wait(300);
+  assert.deepEqual(f.of('a'), { in: false, out: false, off: true });
+  assert.equal(asks, 1);
+  f.sync('a', 'in-order');
+  assert.equal(f.of('a').off, false);
 });

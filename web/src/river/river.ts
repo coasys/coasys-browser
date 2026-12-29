@@ -9,7 +9,9 @@ export interface Relation { name: string; to?: string; many: boolean }
 export interface Kind { name: string; label: string; hue: number; relations: Relation[] }
 export interface Step { name: string; from: string; to: string; needs: number }
 /** `gives` and `many` are the two facts that are said nowhere today. `says`: one sentence for people. */
-export interface Flow { name: string; of: string; whatFor?: string; states: string[]; steps: Step[]; gives?: string[]; many?: 'in' | 'out' | 'both'; says?: string }
+export interface Flow { name: string; of: string; whatFor?: string; states: string[]; steps: Step[]; gives?: string[]; many?: 'in' | 'out' | 'both'; says?: string; /** What is really there, by the state it is in: how many, and some of them. */ here?: Record<string, { n: number; some: Real[] }> }
+/** A thing of the space: what it is called, and the colour it has on the map. */
+export interface Real { id: string; name: string; css: string }
 export interface Dna { kinds: Kind[]; flows: Flow[] }
 
 export interface Water { hue: number; /** How far along: further is brighter. */ far: number; /** 0 where it fades out. */ o: number }
@@ -21,15 +23,17 @@ export interface Dot { kind?: string; x: number; y: number; r: number; hue: numb
 /** `spot`: what it stands at, for a river that runs downwards. */
 export interface Word { spot?: 'in' | 'out' | 'side' | 'state' | 'head'; kind?: string; flow?: string; x: number; y: number; text: string; size: number; at: 'start' | 'middle' | 'end'; look: 'name' | 'state' | 'kind' | 'faint'; most: number }
 export interface Line { x1: number; y1: number; x2: number; y2: number; look: 'seam' | 'link' | 'step' }
+/** A thing over the stretch it is in; without an `id` it says how many more there are. `at`: the middle of the stretch, `row`: which of them it is. */
+export interface Thing { x: number; y: number; at: number; row: number; most: number; text: string; id?: string; css?: string }
 export type How = 'river' | 'ring' | 'steps' | 'still';
 export interface Piece { how: How; why: string; of: string[]; guesses: string[] }
 /** `down`: it runs downwards. What is said of water is still from left to right then, and whoever paints it turns it. */
-export interface Drawing { down?: boolean; w: number; h: number; ribs: Rib[]; arms: Arm[]; dots: Dot[]; words: Word[]; lines: Line[]; pieces: Piece[] }
+export interface Drawing { down?: boolean; w: number; h: number; ribs: Rib[]; arms: Arm[]; dots: Dot[]; words: Word[]; things: Thing[]; lines: Line[]; pieces: Piece[] }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 export const wide = (text: string, size: number): number => text.length * size * 0.56;
 const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
-const empty = (): Drawing => ({ w: 0, h: 0, ribs: [], arms: [], dots: [], words: [], lines: [], pieces: [] });
+const empty = (): Drawing => ({ w: 0, h: 0, ribs: [], arms: [], dots: [], words: [], things: [], lines: [], pieces: [] });
 
 // ---- one flow: its main way, and what leaves it ----
 export interface Way {
@@ -122,6 +126,8 @@ function stretches(dna: Dna): Stretch[] {
 /** `x` and `far`: where it does not begin with the others. */
 interface Strand { y: number; w: number; hue: number; guess?: boolean; x?: number; far?: number }
 const TITLE = 44;
+/** How high one of the things over a stretch is. */
+const ROW = 21;
 /** How much is seen of what is only guessed. */
 const PALE = 0.45;
 const PITCH: Record<number, [pitch: number, w: number]> = { 1: [0, 76], 2: [96, 42], 3: [64, 32], 4: [66, 27] };
@@ -177,11 +183,14 @@ function component(list: Stretch[], dna: Dna, down = false): { natural: number; 
   /** A flow without a state is one section without a name. */
   const names = (s: Stretch) => (s.way.main.length ? s.way.main : ['']);
   const wordy = (s: Stretch) => Math.max(...names(s).map((n) => wide(n, 15))) + 20;
+  /** The rows over a stretch: some things, and how many more. */
+  const rowsOf = (s: Stretch, name: string): number => { const h = s.flow.here?.[name]; return h ? h.some.length + (h.n > h.some.length ? 1 : 0) : 0; };
+  const most = (s: Stretch) => Math.max(0, ...names(s).map((n) => rowsOf(s, n)));
   const IN = 118;
   const OUT = 104;
   /** Its water comes from another kind, and nothing before it has said the name of its own. */
   const changes = (s: Stretch) => { const up = s.ins[0]!.link; return Boolean(up && !up.outs.some((o) => o.link === s && o.kind === s.flow.of)); };
-  const cols = layers.map((l) => ({ in: l.some((s) => s.ins.some((i) => !i.link)) ? IN : 40, body: Math.max(...l.map((s) => names(s).length * Math.max(84, wordy(s)))), out: l.some((s) => s.outs.some((o) => !o.link)) ? OUT : 60 }));
+  const cols = layers.map((l) => ({ in: l.some((s) => s.ins.some((i) => !i.link)) ? IN : 40, body: Math.max(...l.map((s) => names(s).length * Math.max(84, wordy(s), most(s) ? (down ? 34 + most(s) * 20 : 118) : 0))), out: l.some((s) => s.outs.some((o) => !o.link)) ? OUT : 60 }));
   const natural = sum(cols.map((c) => c.in + c.body + c.out));
   const draw = (w: number): Drawing => {
     const d = { ...empty(), w };
@@ -208,9 +217,12 @@ function component(list: Stretch[], dna: Dna, down = false): { natural: number; 
       const sides = calm ? 0 : s.way.sides.length;
       // Above: the arms that jump, the names of the states where they do not stand in the water, the name of the flow.
       const hasIn = s.ins.some((i) => !i.link || changes(s)) || s.outs.some((o) => !o.link);
-      s.up = Math.max(top + (hasIn ? 20 : 0), (inside ? 38 : top) + rise + (inside || !fits ? 0 : 22)) + TITLE + 14;
+      const lift = calm || down || !most(s) ? 0 : most(s) * ROW + 6;
+      // Over what is fed in too: it comes to the water from above.
+      const over = Math.max(s.ins.length > 1 ? top : 0, inside ? 38 : top) + rise + (inside || !fits ? 0 : 22);
+      s.up = Math.max(top + (hasIn ? 20 : 0), over + lift) + TITLE + 14;
       s.down = Math.max(bottom, 38) + fall + (sides ? 62 : 0) + 14;
-      return [s, { n, ins, outs, mids, S, top, bottom, inside, fits, calm, rise, fall }] as const;
+      return [s, { n, ins, outs, mids, S, top, bottom, inside, fits, calm, rise, fall, lift, over }] as const;
     }));
     // Each stands where its water comes from, as far as there is room.
     const comes = (s: Stretch) => { const l = s.ins.flatMap((g) => (g.link ? shape.get(g.link)!.outs.filter((v) => v.group.link === s).map((v) => g.link!.y + v.y) : [])); return l.length ? sum(l) / l.length : undefined; };
@@ -222,7 +234,7 @@ function component(list: Stretch[], dna: Dna, down = false): { natural: number; 
     for (const s of list) s.y -= top;
     d.h = Math.max(...list.map((s) => s.y + s.down));
     for (const s of list) {
-      const { n, ins, outs, mids, S, inside, fits, calm, top, rise } = shape.get(s)!;
+      const { n, ins, outs, mids, S, inside, fits, calm, top, rise, lift, over } = shape.get(s)!;
       const col = cols[s.layer]!;
       const X = xs[s.layer]! + col.in;
       const E = X + n * S;
@@ -253,7 +265,12 @@ function component(list: Stretch[], dna: Dna, down = false): { natural: number; 
         const b = X + (i + 1) * S - cut;
         d.ribs.push(...between(m, a, far(i), m, b, far(i), y));
         if (i < n - 1) d.ribs.push(...between(m, b, far(i), mids[i + 1]!, b + 2 * cut, far(i + 1), y));
-        if (i) d.lines.push({ x1: X + i * S, x2: X + i * S, y1: y - (inside ? 38 : top + rise + 24), y2: y + (inside ? 38 : shape.get(s)!.bottom + 6), look: 'seam' });
+        if (i) d.lines.push({ x1: X + i * S, x2: X + i * S, y1: y - (inside ? 38 : top + rise + 24) - (lift ? over - (inside ? 38 : top + rise + 24) + lift : 0), y2: y + (inside ? 38 : shape.get(s)!.bottom + 6), look: 'seam' });
+        const real = calm ? undefined : s.flow.here?.[names(s)[i]!];
+        if (real) {
+          const list = [...real.some.map((t) => ({ text: t.name, id: t.id, css: t.css })), ...(real.n > real.some.length ? [{ text: real.some.length ? `+${real.n - real.some.length}` : String(real.n) }] : [])];
+          list.forEach((t, j) => d.things.push({ ...t, x: X + i * S + 10, y: y - over - 9 - (list.length - 1 - j) * ROW, at: X + (i + 0.5) * S, row: j, most: S - 34 }));
+        }
         const needs = i ? Math.max(1, ...s.flow.steps.filter((t) => t.to === names(s)[i] && t.from === names(s)[i - 1]).map((t) => t.needs)) : 1;
         if (needs > 1) for (let k = 0; k < Math.min(needs, 5); k++) d.dots.push({ x: X + i * S, y: y + (k - (Math.min(needs, 5) - 1) / 2) * 15, r: 5, hue: 0, look: 'who' });
         if (fits || down) d.words.push({ x: X + (i + 0.5) * S, y: inside ? y + 5 : y - top - rise - 12, text: names(s)[i]!, size: 15, at: 'middle', look: 'state', most: S, spot: 'state' });
@@ -299,7 +316,7 @@ function component(list: Stretch[], dna: Dna, down = false): { natural: number; 
           for (const i of side.from) d.arms.push({ d: `M${r1(mid(i) + S * 0.14)},${r1(edge(i, 1))} C${r1(mid(i) + S * 0.14)},${r1(low)} ${r1(mid(i) + S * 0.3)},${r1(low)} ${r1(px)},${r1(low)}`, hue: h, wide: 9, arrow: false });
           for (const i of side.back) d.arms.push({ d: `M${r1(px)},${r1(low)} C${r1(px - S * 0.5)},${r1(low + 26)} ${r1(mid(i) - S * 0.2)},${r1(low + 14)} ${r1(mid(i) - S * 0.2)},${r1(edge(i, 1) + 5)}`, hue: h, wide: 4, arrow: true });
           d.dots.push({ x: px, y: low, r: 9, hue: h, look: 'dim' });
-          d.words.push({ x: px + 16, y: low + 5, text: side.name, size: 15, at: 'start', look: 'state', most: S, spot: 'side' });
+          d.words.push({ x: px + 16, y: low + 5, text: `${side.name}${s.flow.here?.[side.name]?.n ? `  ${s.flow.here[side.name]!.n}` : ''}`, size: 15, at: 'start', look: 'state', most: S, spot: 'side' });
         });
       }
       for (const b of s.again) {
@@ -349,6 +366,8 @@ export function signOf(dna: Dna): Sign {
 }
 
 // ---- what is no river ----
+/** Where there is no room for the things themselves: how many are in a state. */
+const withN = (f: Flow, state: string): string => { const n = f.here?.[state]?.n; return n ? `${state}  ${n}` : state; };
 function ring(f: Flow, k: Kind): { natural: number; fixed: true; draw: (w: number) => Drawing } {
   const side = Math.max(...f.states.map((s) => wide(s, 15))) + 26;
   return { natural: 2 * (side + 100), fixed: true, draw: (w) => {
@@ -362,7 +381,7 @@ function ring(f: Flow, k: Kind): { natural: number; fixed: true; draw: (w: numbe
       d.dots.push({ x, y, r: i ? 11 : 15, hue: k.hue, look: 'full' });
       const [tx, ty] = on(i, R + 26);
       const c = (tx - cx) / R;
-      d.words.push({ x: tx, y: ty + (Math.abs(c) < 0.25 ? (ty < cy ? 0 : 10) : 5), text: s, size: 15, at: Math.abs(c) < 0.25 ? 'middle' : c > 0 ? 'start' : 'end', look: 'state', most: side });
+      d.words.push({ x: tx, y: ty + (Math.abs(c) < 0.25 ? (ty < cy ? 0 : 10) : 5), text: withN(f, s), size: 15, at: Math.abs(c) < 0.25 ? 'middle' : c > 0 ? 'start' : 'end', look: 'state', most: side });
     });
     d.words.push({ x: cx, y: cy + 5, text: k.label, size: 15, at: 'middle', look: 'kind', most: 110, kind: k.name }, { x: 6, y: 20, text: f.name, size: 18, at: 'start', look: 'name', most: w - 40, flow: f.name });
     if (short(f, w - 40)) d.words.push({ x: 6, y: 41, text: short(f, w - 40)!, size: 14, at: 'start', look: 'faint', most: w - 40 });
@@ -392,7 +411,7 @@ function steps(f: Flow, k: Kind, gives: Kind[] = []): { natural: number; draw: (
       const c = side * dip(Math.abs(a - b));
       d.arms.push({ d: `M${r1(xa)},${r1(y0)} C${r1(xa)},${r1(y0 + c)} ${r1(xb)},${r1(y0 + c)} ${r1(xb)},${r1(y0)}`, hue: k.hue, wide: 2.5, arrow: true });
     }
-    f.states.forEach((s) => { d.dots.push({ x: at.get(s)!, y, r: 9, hue: k.hue, look: 'full' }); d.words.push({ x: at.get(s)!, y: y + 28, text: s, size: 15, at: 'middle', look: 'state', most: S, spot: 'state' }); });
+    f.states.forEach((s) => { d.dots.push({ x: at.get(s)!, y, r: 9, hue: k.hue, look: 'full' }); d.words.push({ x: at.get(s)!, y: y + 28, text: withN(f, s), size: 15, at: 'middle', look: 'state', most: S, spot: 'state' }); });
     d.words.push({ x: 6, y: 20, text: f.name, size: 18, at: 'start', look: 'name', most: w - 40, flow: f.name, spot: 'head' });
     if (short(f, w - 40)) d.words.push({ x: 6, y: 41, text: short(f, w - 40)!, size: 14, at: 'start', look: 'faint', most: w - 40, spot: 'head' });
     for (const [o, x, i] of [[k, 48, 0] as const, ...gives.map((g, i) => [g, w - 50, i - (gives.length - 1) / 2] as const)]) { d.dots.push({ x, y: y + i * 62, r: 19, hue: o.hue, look: 'full', kind: o.name }); d.words.push({ x, y: y + i * 62 - 27, text: o.label, size: 15, at: 'middle', look: 'kind', most: 100, kind: o.name, spot: o === k ? 'in' : 'out' }); }
@@ -453,16 +472,19 @@ function turned(d: Drawing, w: number): Drawing {
   // The names of what goes in stand over the beginning of each, those of what comes out under its end.
   const start = y0 + (d.words.some((o) => o.spot === 'in') ? 34 : 12);
   const Y = (x: number) => start + x;
+  /** The name of a stretch and the things in it stand around its middle. */
+  const rowsAt = (x: number) => d.things.filter((t) => Math.abs(t.at - x) < 1).length;
   const near = (o: Word) => d.dots.filter((q) => q.kind === o.kind).sort((a, b) => Math.abs(a.x - o.x) + Math.abs(a.y - o.y) - Math.abs(b.x - o.x) - Math.abs(b.y - o.y))[0];
   const narrow = Math.floor((w - right) / 7.6);
   for (const o of d.words) {
-    if (o.spot === 'state') words.push({ ...o, x: right, y: Y(o.x) + 5, at: 'start', most: w - right });
+    if (o.spot === 'state') words.push({ ...o, x: right, y: Y(o.x) + 5 - rowsAt(o.x) * 10, at: 'start', most: w - right });
     else if (o.spot === 'side') words.push({ ...o, x: Math.max(0, X(o.y - 5) - 12), y: Y(o.x - 16) + 28, at: 'start', most: w });
     else if (o.spot === 'in' || o.spot === 'out') { const at = near(o); const [x, half] = [X(at?.y ?? o.y), wide(o.text, o.size) / 2]; words.push({ ...o, x: Math.max(half, x), y: o.spot === 'in' ? start - 8 : Y(d.w) + 14, at: 'middle', most: 150 }); }
     else if (!first.includes(o)) { if (o.look === 'faint') lines(o.text, narrow).slice(0, 2).forEach((text, i) => words.push({ ...o, text, x: right, y: Y(o.x) - 26 + i * 18, most: w - right })); else if (o.look === 'name') words.push({ ...o, x: right, y: Y(o.x) - 46, most: w - right }); else words.push({ ...o, x: right, y: Y(o.x) - 68, most: w - right }); }
   }
   const edge = (e: Edge): Edge => ({ ...e, x: Y(e.x), y: X(e.y), w: e.w * k });
   return {
+    things: d.things.map((t) => ({ ...t, x: right, y: Y(t.at) + 5 + 20 * (t.row + 1) - rowsAt(t.at) * 10, most: w - right - 22 })),
     down: true, w, h: Y(d.w) + (d.words.some((o) => o.spot === 'out') ? 24 : 4), pieces: d.pieces, words,
     ribs: d.ribs.map((r) => ({ ...r, from: edge(r.from), to: edge(r.to) })),
     dots: d.dots.map((o) => ({ ...o, x: X(o.y), y: Y(o.x), r: o.look === 'full' ? Math.max(8, o.r * 0.8) : o.r })),
@@ -479,6 +501,7 @@ function put(all: Drawing, d: Drawing, dx: number, dy: number): void {
   all.arms.push(...d.arms.map((a) => ({ ...a, d: a.d.replace(/([MLC ])(-?[\d.]+),(-?[\d.]+)/g, (_, c: string, x: string, y: string) => `${c}${r1(+x + dx)},${r1(+y + dy)}`) })));
   all.dots.push(...d.dots.map((o) => ({ ...o, x: o.x + dx, y: o.y + dy })));
   all.words.push(...d.words.map((o) => ({ ...o, x: o.x + dx, y: o.y + dy })));
+  all.things.push(...d.things.map((o) => ({ ...o, x: o.x + dx, y: o.y + dy, at: o.at + dx })));
   all.lines.push(...d.lines.map((l) => ({ ...l, x1: l.x1 + dx, x2: l.x2 + dx, y1: l.y1 + dy, y2: l.y2 + dy })));
   all.pieces.push(...d.pieces);
 }

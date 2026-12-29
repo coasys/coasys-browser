@@ -117,6 +117,14 @@ test('a place that took the set before gets a leaf, the flows and the new words,
   assert.deepEqual([it.add.length, it.flows.length, it.more.length, Boolean(it.tree)], [0, 2, 1, true]);
 });
 
+test('where only the flows are missing they come all the same, and the kind stays', () => {
+  const s = new MemorySpace(n('PERSPECTIVE', 'p', n('NAME', 'P'), n('DNA', null, n('MAY', null, ...['create', 'edit', 'dna'].map((m) => n('VALUE', m))), ...ofBundle(set, 'SHAPE'))));
+  const it = bringing(set, { kinds: [{ name: 'StateOfAffair', cls: textOf(ofBundle(set, 'SHAPE')[0]!, 'ADDRESS')! }], flows: [], means: [] });
+  assert.deepEqual([it.add.length, it.more.length, it.flows.length], [0, 0, 2]);
+  assert.equal(s.act(n('EMIT', null, n('OP', 'act', n('ARG', ''), n('ARG', 'bring'), n('ARG', null, it.tree!))))[0], 'RECEIPT');
+  assert.equal(part(s.open('StateOfAffair', n('DESCRIBE'))!, 'EACH')![3].filter((c) => c[0] === 'FLOW').length, 2);
+});
+
 test('one goes through both flows in a place on the page, and a colour by hand is where it says', () => {
   const s = new MemorySpace(n('PERSPECTIVE', 'p', n('NAME', 'P'), n('ME', 'did:x:me'), n('DNA', null, n('MAY', null, ...['create', 'edit', 'delete'].map((m) => n('VALUE', m))), ...ofBundle(set, 'SHAPE'), ...ofBundle(set, 'FLOW'))));
   const make = (title: string, status?: string) => String(s.act(act('StateOfAffair', 'create', { title, ...(status ? { status } : {}) }))[1]);

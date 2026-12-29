@@ -5,7 +5,7 @@
 import { type DnaFacts, type DnaGroup, type DnaKind, groupsOf, type KindSet } from './dna-map';
 import type { Dna, Real } from './river/river';
 import { type Bringing, factsIn } from './dna';
-import { words } from './names';
+import { flowWords } from './names';
 import { node as n, textOf, type Tree } from './tree';
 
 /** What is really there in each flow, by its name and the state (`living` in `dna-page.ts`). */
@@ -87,7 +87,7 @@ export function saysMore(m: Module): Tree[] {
 }
 /** What the set of a module has by now and the place does not: in words, for the button that brings it. */
 export function newIn(m: Module, b: Bringing): string {
-  const list_ = [...b.flows.map((f) => words(textOf(f, 'NAME') ?? '')), ...b.more.flatMap((x) => x.fields.flatMap((f) => f.add.map((a) => a.label.replace(/[,:(].*$/, '')))), ...b.add.map((k) => textOf(k, 'LABEL') ?? textOf(k, 'NAME') ?? '')];
+  const list_ = [...b.flows.map((f) => flowWords(textOf(f, 'NAME') ?? '').toLowerCase()), ...b.more.flatMap((x) => x.fields.flatMap((f) => f.add.map((a) => a.label.replace(/[,:(].*$/, '')))), ...b.add.map((k) => textOf(k, 'LABEL') ?? textOf(k, 'NAME') ?? '')];
   return m.set && list_.length ? list(list_.map((x) => `“${x}”`)) : '';
 }
 /** The module a kind is in. */

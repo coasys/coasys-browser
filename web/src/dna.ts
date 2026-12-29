@@ -309,7 +309,7 @@ export function bringing(b: Tree, have: Have): Bringing {
   }
   const mine = new Set([...out.add, ...out.here].map((k) => textOf(k, 'NAME')));
   for (const flow of ofBundle(b, 'FLOW')) if (!have.flows.includes(textOf(flow, 'NAME') ?? '') && flow[3].filter((c) => c[0] === 'FOR').every((f) => mine.has(String(f[1])))) out.flows.push(flow);
-  if (out.add.length || out.flows.length || out.more.length) out.tree = [b[0], b[1], false, [...b[3].filter((c) => !['SHAPE', 'FLOW'].includes(c[0])), ...out.add, ...out.more.map(({ kind: [w, v, l, c], fields }): Tree => [w, v, l, [...c, n('ADDS', null, ...fields.flatMap((f) => f.add.map((a) => n('VALUE', a.label))))]]), ...out.flows]];
+  if (out.add.length || out.flows.length || out.more.length) out.tree = [b[0], b[1], false, [...b[3].filter((c) => !['SHAPE', 'FLOW'].includes(c[0])), ...out.add, ...out.more.map(({ kind: [w, v, l, c], fields }): Tree => [w, v, l, [...c, n('ADDS', null, ...fields.flatMap((f) => f.add.map((a) => n('VALUE', a.label))))]]), ...(out.flows.length ? out.here.filter((k) => !out.more.some((m) => m.kind === k)).map(([w, v, l, c]): Tree => [w, v, l, [...c, n('STAYS')]]) : []), ...out.flows]];
   return out;
 }
 /** Why a tree is no bundle: a kind without an address of its own would be another one for each who takes it. */

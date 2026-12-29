@@ -3,10 +3,13 @@
  * In the page with a made-up street (`soa-street.mjs`); with AD4M_WORLD (`people-world.mjs` with MCP=1) also by two people at two nodes: a place that took
  * the set before there were flows, with 28 things in it, somebody who writes nothing but colours, as WE does, and a bot that has only the MCP tools.
  *
- *   PORT=… [AD4M_WORLD=…] [PART=dark|light|old|nodes] node scripts/check-stages.mjs [folder for pictures]
+ * With MODEL_PORT, after `world-suggest.mjs`, also what a call suggests about a state that is there (`fake-model.mjs`).
+ *
+ *   PORT=… [AD4M_WORLD=…] [MODEL_PORT=…] [PART=dark|light|old|nodes|talk] node scripts/check-stages.mjs [folder for pictures]
  */
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { proposal } from './flow-by-mcp.mjs';
 import { Ad4mClient, counter, launch, person, poll, sourceOf } from './lib.mjs';
@@ -241,6 +244,46 @@ async function nodes() {
   if (shots) await Promise.all([shot(m, 'nodes-mira'), shot(y, 'nodes-yuki')]);
   ok('nodes: no error on either page', !m.errors.length && !y.errors.length, [m.errors, y.errors]);
 }
+/** What a call suggests about states that are there: a leaf and a part more are kept by a person; that something is true is not even shown. */
+async function talk() {
+  const { ask } = await import('./ask-node.mjs');
+  const { answer, idOf, under } = await import('./garden.mjs');
+  const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
+  const S = 'StateOfAffair';
+  const [LEAF, DONE, UP] = ['The sand is clean', 'The hinges are new', 'The hedge is thick and green'];
+  const word = `maple${Date.now() % 1e6}`;
+  const file = `${process.env.AD4M_WORLD}/answers-stages.json`;
+  const NEW = `The young plants of ${word} are in the ground`;
+  writeFileSync(file, JSON.stringify([{ when: word, say: answer([{ class: S, id: idOf(LEAF), title: LEAF, status: 'leaf' }, { class: S, id: idOf(DONE), title: DONE, status: 'green' }], under(UP, NEW)) }]));
+  const model = spawn(process.execPath, [new URL('./fake-model.mjs', import.meta.url).pathname, process.env.MODEL_PORT, file], { stdio: 'ignore' });
+  process.on('exit', () => model.kill());
+  const p = quick(await person(await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['camera', 'microphone'] }), { ...world.mira, one: true, shut: true, strip: true }));
+  const at = sourceOf(world.mira, world.count.uuid);
+  await p.go(`${at}|`, `${at}|/?@affairs`);
+  if (await poll(async () => (await p.page.locator('.dna-fresh').count()) === 1, 6000)) { await p.page.locator('.dna-fresh').click(); await p.page.locator('dialog.trust button[name=do]').click(); }
+  await poll(async () => (await thing(p, at, LEAF))?.at, 20_000);
+  const was = (await thing(p, at, LEAF)).colour;
+  await p.go(`${at}|`);
+  await p.until(() => document.querySelector('.bar [data-call]')?.textContent.trim().startsWith('Call'), null, 20000);
+  await p.page.locator('.bar [data-call]').click();
+  await p.until(() => window.browser.calls.in?.session, null, 20000);
+  const id = await p.page.evaluate(() => window.browser.calls.where.id);
+  await p.page.locator('.call [data-do=mic]').click();
+  await p.page.locator('.call [data-do=find-key]').click();
+  await p.until(() => /STATE waiting/.test(window.browser.engine.open(window.browser.calls.where.source, `found:${window.browser.calls.where.id}`)), null, 20000);
+  const node = await ask(world.mira);
+  await node('perspective.mutate', { uuid: world.count.uuid, ops: [`So ${word} it is.`, 'The sand is small enough now, one of us does it in a day.', 'Then we write it down.'].map((text, i) => ({ op: 'create', class: 'Word', id: `w://${word}-${i}`, values: { text, on: id } })) });
+  const waits = () => p.page.evaluate(() => { const c = window.browser.calls.where; return window.browser.maybes.waiting(c.source, c.id).map((s) => [s.name, s.change ?? '', s.up?.name ?? '']); });
+  const come = await poll(async () => (await waits()).length >= 2, 45_000);
+  const list = await waits();
+  ok('talk: “this is a leaf” is suggested at the state it is about, and a new part below its state', come && list.some(([n, c]) => n === LEAF && /leaf/.test(c)) && list.some(([n, c, up]) => n === NEW && !c && up === UP), list);
+  ok('talk: that something is true no model suggests', !list.some(([n]) => n === DONE), list);
+  ok('talk: until somebody keeps it the colour is as it was', (await thing(p, at, LEAF)).colour === was);
+  await shot(p, 'talk-suggests');
+  await p.page.evaluate(async (name) => { const { calls, maybes, world: w } = window.browser; const s = maybes.waiting(calls.where.source, calls.where.id).find((x) => x.name === name); await w.port?.answerTo?.(s.source, window.browser.send(s.source, s.address, 'keep', {})) ?? window.browser.send(s.source, s.address, 'keep', {}); }, LEAF);
+  ok('talk: kept, it is a leaf', await stands(p, at, LEAF, 'Build: ready', 15_000) && await poll(async () => (await thing(p, at, LEAF)).colour === 'leaf', 8000), await thing(p, at, LEAF));
+  ok('talk: and the other one is no greener', (await thing(p, at, DONE)).colour === 'yellow', await thing(p, at, DONE));
+}
 /** The MCP server of a node: one tool after the other. */
 async function mcp({ admin }, port) {
   let [session, id] = [undefined, 0];
@@ -254,6 +297,6 @@ async function mcp({ admin }, port) {
   await call('notifications/initialized', {});
   return async (name, args) => { const text = (await call('tools/call', { name, arguments: args }))?.result?.content?.[0]?.text; let out; try { out = JSON.parse(text); } catch { out = /^Error|^Expression/.test(text ?? 'Error') ? { error: text } : text; } if (out.error) throw new Error(`${name}: ${JSON.stringify(out.error)}`); return out; };
 }
-await Promise.all([...['dark', 'light'].filter(does).map(page), ...(does('old') ? [old()] : []), ...(does('nodes') && process.env.AD4M_WORLD ? [nodes()] : [])]).catch((e) => ok(`it went through: ${e.stack?.slice(0, 700)}`, false));
+await Promise.all([...['dark', 'light'].filter(does).map(page), ...(does('old') ? [old()] : []), ...(does('nodes') && process.env.AD4M_WORLD && !process.env.MODEL_PORT ? [nodes()] : []), ...(does('talk') && process.env.AD4M_WORLD && process.env.MODEL_PORT ? [talk()] : [])]).catch((e) => ok(`it went through: ${e.stack?.slice(0, 700)}`, false));
 await browser.close();
 end();

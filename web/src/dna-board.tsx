@@ -18,7 +18,7 @@ import { iconName } from './icon';
 import { tintOf } from './look';
 import { Changes, inOrder, Models } from './models';
 import { type Module, moduleOf, modulesOf, newIn, saysMore, withLife } from './modules';
-import { words } from './names';
+import { flowWords, words } from './names';
 import { useSource } from './renderer';
 import { chartOf } from './river/boxes';
 import { Boxes } from './river/boxes-paint';
@@ -148,7 +148,7 @@ function FlowRead(p: { source: string; kind: DnaKind; flow: string; may: boolean
   const f = () => p.kind.flows.find((x) => x.name === p.flow)?.whole;
   return (
     <Show when={f()}>{(it) => <>
-      <h2>{upper(it().name)}</h2>
+      <h2>{upper(flowWords(it().name))}</h2>
       <Show when={it().says || it().whatFor}><p class="dna-purpose">{(it().says ?? it().whatFor).replace(/([^.!?…])$/, '$1.')}</p></Show>
       <ol class="dna-states"><For each={it().states}>{(s) => <li><b>{s.name}</b><Show when={s.whatFor}><small>{s.whatFor}</small></Show><For each={it().steps.filter((x) => x.from === s.name || (x.from === '*' && x.to !== s.name))}>{(x) => <span title={x.whatFor}>{x.name} → {x.to}{x.needs > 1 ? `: ${x.needs} people have to say so` : ''}</span>}</For></li>}</For></ol>
       <Show when={it().gives?.length || it().many}><p class="dna-facts"><Show when={it().many}><span>{{ in: 'Many become one', out: 'One becomes many', both: 'Many go in, many come out' }[it().many!]}</span></Show><Show when={it().gives?.length}><span>What comes out: <For each={it().gives}>{(g, i) => <>{i() ? ', ' : ''}<button type="button" class="dna-word" data-word={g} onClick={() => go(g)}>{p.called(g)}</button></>}</For></span></Show></p></Show>

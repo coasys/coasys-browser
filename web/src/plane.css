@@ -403,6 +403,8 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 .over { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 900; }
 .over > .edit { translate: -50% 0; left: 0; top: calc(var(--d) * 0.12); width: 340px; margin-top: 6px; }
 .over > .edit.copying { width: 420px; }
+/* What “Invite” in the bar gives: under the bar, at its right end. */
+.edit.bar-ask { position: fixed; z-index: 44; left: auto; right: 10px; top: calc(var(--bar) + 8px); translate: none; box-sizing: border-box; width: min(420px, calc(100vw - 20px)); }
 .moving > .over { visibility: hidden; }
 .opens { display: contents; }
 .opens > button { background: var(--we-role-accent) !important; border-color: var(--we-role-accent) !important; color: var(--we-role-on-accent) !important; }

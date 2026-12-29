@@ -1364,6 +1364,16 @@ const walk = async (by: number): Promise<void> => {
   }
   tell();
 };
+/** What “Invite” in the bar gives away: the link of the place one is in, where it has one. */
+const inviting = () => (shown === world && world.at(plane.current) ? world.invite(split(plane.current).source) : undefined);
+/** The box with that link hangs under the bar, so it is there over the map, the list and the other side. A second press puts it away. */
+function invite(): void {
+  const [had, ask] = [document.querySelector('.bar-ask'), inviting()];
+  if (had || !ask) return void hands.askIn(undefined, el('div'), () => {});
+  const box = el('div', 'edit bar-ask');
+  document.body.append(box);
+  hands.askIn(ask, box, () => {});
+}
 // Over a space of its own with nothing in it: a press in the bar is no change of another one, for which its map would be worked out anew.
 const BAR = 'the-bar';
 addPort(BAR, new MemorySpace(['PERSPECTIVE', BAR, false, []], () => {}));
@@ -1378,6 +1388,7 @@ const bar = mountView(top, 'bar', BAR, '', '', {
   // From the back the name of the place leads to the place.
   'zoom.outline': () => void (flip.at ? flip.close() : drop(west(plane.current) !== 'outline')),
   'zoom.how': () => how.page.open(),
+  'zoom.invite': () => invite(),
   'zoom.person': (did: string) => void showPerson(did),
   'zoom.show': mode,
 });
@@ -1431,6 +1442,7 @@ function tell(): void {
     faces: shown === world ? (world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []) : []).slice(0, 4).map((f) => ({ name: plainly(f.name), did: f.did ?? '', initial: f.picture ? '' : ([...f.name][0] ?? '?').toUpperCase(), tint: tintOf(f.hue), picture: f.picture ?? '' })) : [],
     more: Math.max(0, (shown === world && world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []).length : 0) - 4),
     how: how.bar() ?? null,
+    invite: Boolean(inviting()),
     phone: phone(),
     place: shown === world && id !== world.node && Boolean(world.at(id)),
     back: at > 0,

@@ -144,5 +144,5 @@ looks. A name is what somebody says about themselves. So the DID is in the title
 beside the name (`ALIKE`) where two people of a space have the same one, and where somebody is called "You". A press on a face, in a call, on the map or in the chat, opens one card (`profile.ts`) with the picture, the name, the bio, the links and whether it is a bot. What was not written is left out. With no name the heading is "Somebody", never the key. Letters of other alphabets
 that look alike are not noticed. A picture comes from a language the executor has already, never from an address on the web.
 
-A shared space has a group `People`, for a session that may ask who is in it (`neighbourhood:READ`), and "Invite" on its rim: an action of
-kind `copy`, which the host copies and sends nowhere.
+A shared space has a group `People`, for a session that may ask who is in it (`neighbourhood:READ`). A shared space has "Invite": an action of kind `copy`, which the host copies and sends nowhere. It is a button at
+the right of the top bar (and stands on "About this place"), and a press hangs the link under the bar.

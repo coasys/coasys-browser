@@ -401,7 +401,10 @@ export class Hands {
       return;
     }
     const chosen = here ? this.world.rim(this.picked!) : undefined;
-    const rim = here ? chosen : this.world.rim(id);
+    // Of the level itself "Invite" is in the bar, and not here too.
+    const own = here ? undefined : this.world.rim(id);
+    const acts = own?.acts.filter((a) => a.id !== `${id}/!invite`) ?? [];
+    const rim = here ? chosen : own && (acts.length || own.note) ? { ...own, acts } : undefined;
     const over = this.plane.over;
     const corner = this.plane.corner();
     const now = JSON.stringify([corner, id, here, rim?.note, rim?.acts.map((a) => [a.title, a.confirm, a.copy])]);

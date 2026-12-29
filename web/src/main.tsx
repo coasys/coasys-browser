@@ -883,6 +883,7 @@ callPage = new CallPage({
   join: (id) => (called.where?.id === split(id).address ? undefined : () => void plane.go(world.wayTo(`${split(id).source}|`)).then(toCall)),
 });
 dock.append(callPage.el);
+world.heard.add(() => (callNodes?.soon(), callPage?.soon()));
 world.callRows = (source, listed) => {
   const known = () => called.known(world.at(`${source}|`));
   const first = known();

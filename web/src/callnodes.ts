@@ -172,7 +172,10 @@ export class CallNodes {
   /** The map was drawn: these go along with it. */
   drawn(): void {
     if (this.nodes.size) this.place();
-    // What the place says of its calls may be another too: looked at once it is quiet.
+    this.soon();
+  }
+  /** What the place says of its calls may be another: looked at once it is quiet, also when the map itself is as it was. */
+  soon(): void {
     clearTimeout(this.rest);
     this.rest = setTimeout(() => this.look(), 160);
   }

@@ -34,6 +34,9 @@ export class CallPage {
   /** Whether a level is a call: then this stands beside it. */
   is(id: string): boolean { const t = this.host.world.tree(id); return t?.[0] === 'RECORD' && Boolean(part(t, 'FOUND')); }
 
+  private rest?: ReturnType<typeof setTimeout>;
+  /** The place says something else: a line more, a thing that was kept. */
+  soon(): void { if (this.el.hidden) return; clearTimeout(this.rest); this.rest = setTimeout(() => !this.el.hidden && this.look(this.id), 200); }
   look(id: string | undefined): void {
     this.el.hidden = !id;
     if (!id) return void (this.key = '');

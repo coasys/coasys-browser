@@ -22,16 +22,18 @@ const [CALL, TEXT, TASK, TOPIC] = ['CollectionBlock', 'TextBlock', 'TaskBlock', 
 const [FAIR, FOOD, OLDONE, SPOKEN] = ['The summer fair', 'Food and drink', 'Ask for the big tent', 'We should ask for the big tent again.'];
 const me = (await mc.agent.me()).did;
 
-async function place(name, things, calls) {
+async function place(name, things, calls, more = async () => {}) {
   const own = await mc.perspective.add(name);
   await own.registerShapes(shapes.map((s) => SHACLShape.fromJSON(s)));
+  // All of it before it is shared: a node that joins has what was there, and may lack for a while what came just then.
+  for (let i = 0; i < things.length; i += 100) await own.mutate(things.slice(i, i + 100));
+  // One after the other: a call is as old as its record.
+  for (let i = 0; i < calls; i++) await own.mutate([{ op: 'create', class: CALL, id: `work://call${i}`, values: { kind: 'call', mode: 'feed', title: `Meeting ${i + 1}`, participants: [me] } }]);
+  await more(own);
   const lang = await mc.languages.applyTemplateAndPublish(world.template, JSON.stringify({ SERVER_URL: world.linkUrl, UID: randomBytes(8).toString('hex'), name }));
   const url = await mc.neighbourhood.publishFromPerspective(own.uuid, lang.address, new Perspective([]));
   const said = (predicate, word) => ({ source: `ad4m://obj/${own.uuid}`, predicate, target: Literal.from(word).toUrl() });
   await mc.perspective.addLinks(own.uuid, [{ source: `ad4m://obj/${own.uuid}`, predicate: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', target: 'we://Space' }, said('we://name', name), said('we://uuid', own.uuid), said('we://url', url.replace('neighbourhood://', ''))]);
-  for (let i = 0; i < things.length; i += 100) await own.mutate(things.slice(i, i + 100));
-  // One after the other: a call is as old as its record.
-  for (let i = 0; i < calls; i++) await own.mutate([{ op: 'create', class: CALL, id: `work://call${i}`, values: { kind: 'call', mode: 'feed', title: `Meeting ${i + 1}`, participants: [me] } }]);
   return { own, url };
 }
 const things = [[TOPIC, 'fair', { name: FAIR }], [TOPIC, 'food', { name: FOOD }], [TASK, 'old', { title: OLDONE }], [TASK, 'a', { title: 'Count the chairs' }], [TASK, 'b', { title: 'Find a cook' }]].map(([cls, id, values]) => ({ op: 'create', class: cls, id: `work://${id}`, values }));
@@ -51,11 +53,13 @@ const enter = async (who, uuid, name, phone = false) => {
 const both = async (ps, f, ms = 20000) => poll(async () => (await Promise.all(ps.map(f))).every(Boolean), ms);
 
 if (does('two')) {
-  const { own, url } = await place('Calls on the map', things, 9);
-  await mc.perspective.addLinks(own.uuid, [{ source: 'work://call1', predicate: 'we://extracted', target: 'work://old' }]);
-  await own.mutate([{ op: 'create', class: TEXT, id: 'work://line', values: { text: SPOKEN, source: 'spoken' }, parent: { id: 'work://call1', relation: 'children', model: CALL } }]);
+  const { own, url } = await place('Calls on the map', things, 9, async (p) => {
+    await mc.perspective.addLinks(p.uuid, [{ source: 'work://call1', predicate: 'we://extracted', target: 'work://old' }]);
+    await p.mutate([{ op: 'create', class: TEXT, id: 'work://line', values: { text: SPOKEN, source: 'spoken' }, parent: { id: 'work://call1', relation: 'children', model: CALL } }]);
+  });
   const hers = (await yc.neighbourhood.joinFromUrl(url)).uuid;
-  await poll(async () => (await (await yc.perspective.all()).find((p) => p.uuid === hers)?.shapes())?.length >= shapes.length && (await yc.perspective.queryLinks(hers, { source: 'work://line' })).length > 0, 30_000);
+  const has = async (cls, n) => (await yc.perspective.modelQuery(hers, cls, '{}').then((r) => r.instances.length, () => 0)) >= n;
+  if (!await poll(async () => (await has(TASK, 3)) && (await has(CALL, 9)) && (await has(TEXT, 1)), 30_000)) ok('all of it is at the second node', false);
   const [mira, yuki] = await Promise.all([enter('mira', own.uuid, 'two'), enter('yuki', hers, 'two')]);
   await Promise.all([mira, yuki].map((p) => p.go(p.level)));
   const names = async (p) => (await p.nodes()).map((n) => n.says).join();

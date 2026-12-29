@@ -6,6 +6,7 @@
  * This file, `description.json` and `map.json` are the only places where a method of the executor is named.
  */
 import said from './description.json';
+import { AI_SERVICES } from '../../../.we/packages/app-shell/src/shared/stores/runtime/aiModelDraft';
 
 export interface ActionMeta {
   /** Whose guard says who may do it: the call itself, or the one that counts of several (`by`). */
@@ -59,6 +60,8 @@ export interface ActionMeta {
 /** A setting that is a part of one the executor has whole is called by its way in it, `log_config.rust_executor`; `base` is what is around it when there is nothing. */
 export interface FieldMeta { base?: Record<string, unknown>;  type?: string; oneOf?: string[]; /** What its choices are called. */ words?: Record<string, string>; /** It stands in another field already. */ hide?: boolean; whatFor?: string; label?: string; restart?: boolean; machine?: boolean; secret?: boolean; section?: string; hand?: string[] }
 export interface NounMeta {
+  /** Aggregate used by a node view, not another navigation row. */
+  viewOnly?: boolean;
   label: string;
   /** One of them. */
   one_label?: string;
@@ -147,3 +150,69 @@ export const SELF = 'Profile';
 
 export const NODE = said as unknown as { name: string; whatFor: string; keptBy: string; keptWhat: string; inside: Record<string, NounMeta> };
 export const NOUNS = NODE.inside;
+
+/** AI settings is a public aggregate of source-owned reads; keys stay in native secret forms. */
+NOUNS.AiSetup = {
+  label: 'AI & connections', one_label: 'AI settings', whatFor: 'Models and connected apps',
+  section: 'AI', read: 'ai.models', by: 'aiSetup', viewOnly: true, one: true, lazy: true, fresh: 1500,
+  live: ['model-status', 'ai-endpoint-status', 'ai-local-progress'],
+  item: { refresh: { method: 'ai.models', by: 'refreshAi', kind: 'start', label: 'Reload AI settings', params: [] } },
+};
+for (const name of ['Model', 'Endpoint']) {
+  const noun = NOUNS[name];
+  noun.item!.settingsEdit = { ...noun.item!.edit, kind: 'start' };
+}
+NOUNS.Model.make!.add.by = 'addAiModel';
+NOUNS.Model.make!.add.label = 'Add a model';
+NOUNS.Model.item!.settingsEdit.label = 'Edit model';
+NOUNS.Model.item!.standard.label = 'Make default';
+NOUNS.Endpoint.make!.add.label = 'Add a server';
+NOUNS.Endpoint.make!.add.labels = { baseUrl: 'Address', apiKey: 'API key', kind: 'Server', maxNumCtx: 'Context limit', name: 'Name' };
+NOUNS.Endpoint.item!.settingsEdit.label = 'Edit model server';
+NOUNS.Endpoint.item!.settingsEdit.labels = NOUNS.Endpoint.make!.add.labels;
+
+const endpointParams: NonNullable<ActionMeta['params']> = [
+  { name: 'service', type: 'choice', label: 'Server', oneOf: [...AI_SERVICES.map(s => ({ value: s.id, label: s.label })), { value: 'custom', label: 'Custom' }] },
+  { name: 'protocol', type: 'choice', label: 'Protocol (custom server)', optional: true, oneOf: [{ value: 'ollama', label: 'Ollama' }, { value: 'llama-server', label: 'llama-server' }, { value: 'vllm', label: 'vLLM' }, { value: 'openai', label: 'OpenAI' }, { value: 'anthropic', label: 'Anthropic' }, { value: 'openai-audio', label: 'OpenAI audio' }, { value: 'openai-compatible', label: 'OpenAI-compatible' }] },
+  { name: 'baseUrl', type: 'string', label: 'Address', optional: true, whatFor: 'Leave empty to use the selected service address' },
+  { name: 'apiKey', type: 'string', label: 'API key', optional: true, secret: true, whatFor: 'Leave empty to keep the key that is set' },
+  { name: 'removeKey', type: 'boolean', label: 'Remove key', optional: true },
+  { name: 'maxContext', type: 'number', label: 'Context limit', optional: true },
+  { name: 'name', type: 'string', label: 'Name', optional: true, whatFor: 'Named after the server when left empty' },
+];
+NOUNS.Endpoint.by = 'endpointSettings';
+NOUNS.Endpoint.fields!.apiKey = { secret: true, hide: true };
+NOUNS.Endpoint.make!.add = { ...NOUNS.Endpoint.make!.add, by: 'saveAiEndpoint', params: endpointParams.map(p => p.name === 'service' ? { ...p, now: 'ollama' } : p) };
+NOUNS.Endpoint.item!.settingsEdit = { ...NOUNS.Endpoint.item!.settingsEdit, by: 'saveAiEndpoint', params: endpointParams,
+  same: ['service', 'protocol', 'baseUrl', 'maxContext', 'name'], nest: undefined, idParam: 'id', whole: true, unless: { field: 'managed', why: 'Start, stop or remove it under Local AI.' } };
+NOUNS.Endpoint.item!.remove.unless = { field: 'managed', why: 'Start, stop or remove it under Local AI.' };
+
+NOUNS.AiSetup.item!.detect = { method: 'ai.detectEndpoints', by: 'detectAiEndpoints', kind: 'start', label: 'Look on this machine', params: [] };
+
+const modelParams: NonNullable<ActionMeta['params']> = [
+  { name: 'modelType', type: 'choice', label: 'Used for', now: 'LLM', oneOf: [{ value: 'LLM', label: 'Chat' }, { value: 'EMBEDDING', label: 'Search' }, { value: 'TRANSCRIPTION', label: 'Transcription' }, { value: 'SPEECH', label: 'Speech' }] },
+  { name: 'endpointId', type: 'string', label: 'Server' },
+  { name: 'remoteModel', type: 'string', label: 'Model' },
+  { name: 'name', type: 'string', label: 'Name', optional: true, whatFor: 'Named after the model when left empty' },
+  { name: 'nativeTools', type: 'boolean', label: 'Tools as definitions', optional: true },
+];
+NOUNS.Model.make!.add.params = modelParams;
+// The page's own words, not the ones the plain list of the node has for the same fields.
+NOUNS.Model.make!.add.labels = undefined;
+NOUNS.Model.item!.settingsEdit.labels = undefined;
+NOUNS.Model.item!.settingsEdit.params = modelParams.map(({ now, ...field }) => field);
+NOUNS.Model.item!.settingsEdit.same = modelParams.map(p => p.name);
+NOUNS.Model.item!.settingsEdit.idParam = 'id';
+
+NOUNS.Model.item!.standard = { ...NOUNS.Model.item!.standard, by: 'setAiDefault', params: [], idParam: 'id' };
+
+NOUNS.LocalAi.item!.remove = {
+  ...NOUNS.LocalAi.item!.remove, by: 'removeLocalAi', fixed: undefined,
+  params: [{ name: 'deleteFiles', type: 'boolean', label: 'Also delete the downloaded models and programs', optional: true, whatFor: 'Kept, they are not downloaded again if you install local AI later. Other agents on this computer can use the same files: deleted, they download them again.' }],
+  confirm: 'Remove local AI? Its model servers stop, and its models are no longer the defaults. Apps asking for a model will use another one if there is one.',
+};
+
+NOUNS.Endpoint.item!.edit = { ...NOUNS.Endpoint.item!.settingsEdit, kind: 'edit' };
+
+NOUNS.Model.item!.settingsEdit.by = 'updateAiModel';
+NOUNS.Model.item!.edit = { ...NOUNS.Model.item!.settingsEdit, kind: 'edit' };

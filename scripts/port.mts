@@ -3,6 +3,7 @@
  * Everything it leaves out is counted and listed in `trees/ported/LEFT-OUT.md`.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 import { callFeedView, feedView } from '../.we/packages/module-system/feed/src/Feed.schema.ts';
 import { count, entries, hole, n, n0, print, value, word } from './tree.mjs';
@@ -14,6 +15,7 @@ const bundle = (id: string): J => JSON.parse(readFileSync(`${root}.we/bundles/${
 /** Module parts that are templates themselves: drawn in place. The rest stay a PART. */
 const PARTS: Record<string, J> = { 'feed.feedView': feedView, 'feed.callFeed': callFeedView };
 
+const report: string[] = ['# What the port left out\n\nWritten by `scripts/port.mts`.'];
 let left: Map<string, number>;
 const out = (what: string) => void left.set(what, (left.get(what) ?? 0) + 1);
 
@@ -208,7 +210,67 @@ function theme(id: string, t: J) {
   writeFileSync(`${root}trees/themes/${id}.tree`, print(n('THEME', word(id), n('NAME', t.name), entries(t.overrides))));
 }
 
-const report: string[] = ['# What the port left out\n\nWritten by `scripts/port.mts`.'];
+// AI-only draft: no writes to the other ported templates or themes.
+if (process.argv.includes('--ai')) {
+  const aiSource = process.env.WE_AI_SOURCE ?? `${root}.we/packages/templates/shell/src`;
+  const { aiSection } = await import(pathToFileURL(`${aiSource}/AiSettings.schema.ts`).href);
+  const { aiArea } = await import(pathToFileURL(`${aiSource}/appSettings/ai.ts`).href);
+  mkdirSync(`${root}.openclaw/ai-port`, { recursive: true });
+  for (const [id, schema] of [['ai-section', aiSection], ['ai-area', aiArea]] as const) {
+    left = new Map();
+    const tree = n0('VIEW', n('FORMAT', 1), n('NAME', 'AI & connections'), USES, n('FOR', word('AiSetup')), n0('BODY', node(schema)));
+    writeFileSync(`${root}.openclaw/ai-port/${id}.tree`, print(tree));
+    writeFileSync(`${root}.openclaw/ai-port/${id}-left-out.md`, [...left].map(([key, count]) => `- ${key}: ${count}`).join('\n') || '- nothing');
+  }
+  writeFileSync(`${root}.openclaw/ai-port/area.json`, JSON.stringify(aiArea));
+  // Guarded forms belong to native chrome, never tree state.
+  const deeds: Record<string, [string, string, string?]> = {
+    newAiEndpoint: ['Endpoint', 'add'], editAiEndpoint: ['Endpoint', 'settingsEdit', 'endpoint.id'],
+    removeAiEndpoint: ['Endpoint', 'remove', 'endpoint.id'], newAiModel: ['Model', 'add'],
+    editAiModel: ['Model', 'settingsEdit', 'model.id'], removeAiModel: ['Model', 'remove', 'model.id'],
+    setDefaultAiModel: ['Model', 'standard', 'event.detail'], removeAiTask: ['Prompt', 'remove', 'task.id'],
+    installLocalAi: ['LocalAi', 'install'], startLocalAi: ['LocalAi', 'start'],
+    stopLocalAi: ['LocalAi', 'stop'], removeLocalAi: ['LocalAi', 'remove'],
+    addDetectedEndpoint: ['Endpoint', 'add'], detectAiEndpoints: ['AiSetup', 'detect'],
+  };
+  const hostDeed = (name: string, args?: J[]): J => {
+    if (name.endsWith('.addDetectedEndpoint')) return { $invoke: 'page.go', args: [{ $: '`Endpoint|add|${found.baseUrl}|${found.kind}`' }] };
+    const target = deeds[name.split('.').at(-1)!];
+    if (!target) return { $invoke: 'page.go', args: ['AiSetup|refresh'] };
+    const id = target[2] ? (args?.[0]?.$ ?? target[2]) : undefined;
+    return { $invoke: 'page.go', args: [id
+      ? { $: '`' + target[0] + '/${' + id + '}|' + target[1] + '`' }
+      : target[0] + '|' + target[1]] };
+  };
+  const adapt = (x: J): J => {
+    if (Array.isArray(x)) return x.map(adapt).filter(x => x !== null);
+    if (!x || typeof x !== 'object') return x;
+    if (x.type === 'we-modal' || x.type === 'WhileDrawn') return null;
+    if (x.$setLocal === 'removeLocalFiles') return null;
+    if (x.type === '$if' && x.props?.condition?.$ === 'local.confirmRemoveLocal') return null;
+    if (x.type === '$if' && /weApp\.runtime|weApp\.ai\.ai(EndpointForm|Form)/.test(x.props?.condition?.$ ?? '')) return null;
+    if (x.type === 'Column' && x.children?.[1]?.props?.condition?.$ === 'item.detail')
+      x = { ...x, children: [x.children[0], { type: 'we-text', props: { variant: 'body' }, children: [{ $: 'item.name' }] }, ...x.children.slice(1)] };
+    if (typeof x.$ === 'string' && x.$.includes("plural(endpoint.modelCount, 'model', 'models')"))
+      x = { $: x.$.replace("plural(endpoint.modelCount, 'model', 'models')} use it", "plural(endpoint.modelCount, 'model uses it', 'models use it')}") };
+    if (x.type === 'we-button' && x.props?.onClick?.$invoke === 'weApp.ai.editAiEndpoint')
+      x = { ...x, props: { ...x.props, label: 'Edit this server' } };
+    // Setup remains available after the first server or local install.
+    if (x.$?.startsWith('!(') && x.$.endsWith(' && count(weApp.ai.aiSetupOptions) > 1'))
+      return { $: 'count(thing.values.settings.aiSetupOptions) > 1' };
+    if (x.$invoke) return hostDeed(x.$invoke, x.args);
+    if (x.$setLocal === 'confirmRemoveLocal') return hostDeed('removeLocalAi');
+    if (x.$ !== undefined) return { $: String(x.$).replaceAll('weApp.ai.', 'thing.values.settings.').replaceAll('appearance.brand.name', JSON.stringify('Coasys Browser')) };
+    return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === '$localState' ? Object.fromEntries(Object.entries(v as J).filter(([name]) => !['confirmRemoveLocal', 'removeLocalFiles'].includes(name))) : adapt(v)]));
+  };
+  left = new Map();
+  const live = n0('VIEW', n('FORMAT', 1), n('NAME', 'AI & connections'), USES, n('FOR', word('AiSetup')), n0('BODY', node(adapt(aiArea))));
+  const liveText = print(live);
+  if (/apiKey|weApp\/|PROFILE weApp|WhileDrawn/.test(liveText)) throw new Error('Untranslated store or secret binding in AI tree');
+  writeFileSync(`${root}trees/node/ai-setup.tree`, '# WE appSettings/ai.ts and AiSettings.schema.ts at origin/dev 9f8a2f31a. Native port deeds own guarded forms.\n' + liveText);
+  console.log('AI drafts and omission reports: .openclaw/ai-port');
+} else {
+
 mkdirSync(`${root}trees/ported`, { recursive: true });
 mkdirSync(`${root}trees/themes`, { recursive: true });
 const coasys = bundle('coasys');
@@ -221,3 +283,5 @@ for (const id of ['tool-library', 'field-guide']) {
   theme(b.theme.id, b.theme);
 }
 writeFileSync(`${root}trees/ported/LEFT-OUT.md`, report.join('\n'));
+
+}

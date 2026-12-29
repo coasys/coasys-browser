@@ -1,0 +1,57 @@
+# The App grants of this connection. The sheet rechecks each deed and asks for confirmation.
+VIEW
+  FORMAT 1
+  NAME "Connected apps"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  FOR ConnectedApps
+  BODY
+    we:Column
+      PROP ( NAME bg, VALUE "surface" )
+      PROP ( NAME border, VALUE "1px solid border" )
+      PROP ( NAME r, VALUE "surface" )
+      PROP ( NAME p, VALUE "350" )
+      PROP ( NAME gap, VALUE "peers" )
+      PROP ( NAME width, VALUE "100%" )
+      we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Connected apps" )
+      we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT "Apps and agents that do things in your name. Each can do only what you allowed, and you can cut it off at any time." )
+      IF
+        TEST ( EXPR "count(thing.values.settings.apps)" )
+        THEN
+          EACH
+            ITEMS <thing/values/settings/apps>
+            AS app
+            we:Row
+              PROP ( NAME gap, VALUE "peers" )
+              PROP ( NAME ay, VALUE "center" )
+              PROP ( NAME ax, VALUE "between" )
+              PROP ( NAME wrap, VALUE true )
+              we:Column
+                PROP ( NAME minWidth, VALUE "0" )
+                we:text ( PROP ( NAME variant, VALUE "label" ), TEXT <app/name> )
+                IF
+                  TEST <app/revoked>
+                  THEN
+                    we:text ( PROP ( NAME color, VALUE "danger-text" ), TEXT "Revoked" )
+                IF
+                  TEST <app/detail>
+                  THEN
+                    we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT <app/detail> )
+              EACH
+                ITEMS <app/actions>
+                AS action
+                we:button
+                  PROP ( NAME text, VALUE <action/label> )
+                  PROP ( NAME tone, VALUE "danger" )
+                  PROP ( NAME variant, VALUE "outline" )
+                  PROP ( NAME size, VALUE "sm" )
+                  ON
+                    EVENT "click"
+                    DO
+                      CALL
+                        PROFILE page
+                        NAME go
+                        ARGS ( ARG ( EXPR "`${app.address}|${action.name}`" ) )
+        ELSE
+          we:text
+            PROP ( NAME color, VALUE "text-muted" )
+            TEXT ( EXPR "thing.values.settings.failed ? 'Could not load connected apps.' : thing.values.settings.loading ? 'Loading connected apps…' : 'No apps have been given access to your account.'" )

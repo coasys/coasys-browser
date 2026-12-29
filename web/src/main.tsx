@@ -968,7 +968,7 @@ function tell(): void {
   const c = plane.counts();
   bar.session.provide('zoom', {
     path: [...plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()), orb: shown === world && world.isSpace(level), picture: shown === world ? (world.label(level).picture ?? '') : '', hash: shown.label(level).face ?? level })), ...(mocked.crumb?.() ? [{ key: 'mock', id: 'mock', name: mocked.crumb(), orb: false, picture: '', hash: 'mock' }] : [])],
-    call: shown === world ? called.button(callPlace()) : null,
+    call: mocked.call ? mocked.call() : shown === world ? called.button(callPlace()) : null,
     callWhy: called.why,
     dna: shown === world && id !== world.node && world.wordOf(id) !== undefined && !world.page(id),
     about: docked(id),
@@ -1202,6 +1202,11 @@ if (q.has('at')) {
 }
 
 // A mock-up of the home that begins with me: only in this build, only when it is asked for, and with invented data.
-if (CHECKS && q.get('mock') === 'me') (await import('./mock/me')).mockMe({ app: document.getElementById('app')!, stage, plane, world, home, look, say, tell, nav, phone });
+if (CHECKS && q.get('mock') === 'me') {
+  const page = { app: document.getElementById('app')!, stage, plane, world, home, look, say, tell, nav, phone };
+  // The first round, with both layouts, is still there; without a layout in the address it is the second one, the shore that moves.
+  if (q.has('layout')) (await import('./mock/me')).mockMe(page);
+  else (await import('./mock/shore')).mockShore(page);
+}
 
 if (CHECKS) Object.assign(window, { browser: { look, sets, map, outline, maybes, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, side, tools, panel, since: () => sinceLine, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });

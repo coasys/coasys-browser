@@ -1,0 +1,212 @@
+/* The second mock-up: the shore that moves (`shore.ts`). It comes after `me.css`, which has the rings, the cards and the levels. */
+[data-shore] { --ease-way: cubic-bezier(0.62, 0.02, 0.3, 1); --move: var(--way, 820ms) var(--ease-way); }
+[data-shore][data-sh-haste='yes'] { --move: 360ms cubic-bezier(0.25, 0.8, 0.3, 1); }
+[data-sh-now] :is(.sh-slab, .sh-under, .sh-place, .sh-place *, .sh-head, .me-orb, .me-node, .me-orb > .ring, .me-node > .ring, .sh-strip, .sh-corner *, .sh-ask) { transition: none !important; }
+
+/* ---- the land ---- */
+.sh-land { position: fixed; left: 0; right: 0; top: var(--bar); bottom: 0; z-index: 27; overflow: hidden; pointer-events: none; visibility: hidden; }
+.sh-slab { position: absolute; left: 0; right: 0; top: calc(var(--bar) * -1); height: 100%; transition: translate var(--move), opacity 0.3s; pointer-events: auto; }
+.sh-under { position: absolute; left: 0; right: 0; top: 0; transition: translate var(--move); visibility: hidden; pointer-events: none; }
+:is([data-sh-lift='glance'], [data-sh-lift='full'], [data-sh-sail='out'], [data-sh-sail='down'], [data-sh-sail='through']) .sh-land { visibility: visible; }
+:is([data-sh-base='mine'], [data-sh-sail='mine']) .sh-under { visibility: visible; }
+[data-sh-lift='glance'] .sh-slab { cursor: pointer; }
+.sh-ground { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; }
+.sh-ground .g1 { stop-color: var(--we-role-surface-raised); }
+.sh-ground .g2 { stop-color: var(--we-role-surface-sunken); }
+.sh-ground .g3 { stop-color: color-mix(in oklab, var(--we-role-surface-raised) 62%, var(--we-role-surface-sunken)); }
+.sh-ground :is(.deep, .top) { stroke: none; }
+.sh-ground .lit { stop-color: var(--mint); stop-opacity: 0.1; }
+.sh-ground .none { stop-color: var(--mint); stop-opacity: 0; }
+.sh-ground .far { fill: none; stroke: var(--we-role-border); stroke-width: 1; }
+.sh-ground .line { fill: none; stroke: var(--mint); stroke-width: 2; }
+.sh-ground .glow { fill: none; stroke: var(--mint); stroke-width: 5; opacity: 0.5; }
+/* On the way the page's own land, which only grows with the camera, is not to be seen beside this one. */
+[data-sh-sail='mine'] .landed > svg path:not(.far) { visibility: hidden; }
+[data-sh-sail='mine'] .landed .land-words { opacity: 0 !important; }
+[data-sh-sail='out'] .frame.onland[data-side='mine'] { visibility: hidden; }
+[data-sh-sail='mine'] .frame.onland[data-side='out'] { opacity: 0; transition: opacity 0.25s; }
+[data-sh-sail='through'] .sh-slab { opacity: 0; transition: translate var(--move), opacity 0.3s 0.5s; }
+[data-sh-sail='through'] .sh-slab > :not(svg) { opacity: 0; }
+/* My own place has my own ground, and no rings of a colour. */
+[data-sh-base='mine'] .ground { opacity: 0; }
+[data-sh-base='mine'] .horizon b::after { content: '· on dev.ad4m.dev'; }
+
+/* ---- my places on it ---- */
+.sh-place { position: absolute; width: 0; height: 0; transition: left var(--move), top var(--move), opacity 0.3s; }
+.sh-place > .orb { border: 0; pointer-events: auto; cursor: pointer; transition: width var(--move), height var(--move), left var(--move), top var(--move); }
+.sh-place > .under-it { transition: top var(--move), left var(--move); }
+.sh-place > .orb:hover { filter: brightness(1.12); }
+.sh-place[data-gone], .sh-head[data-gone], .sh-new[data-gone], .sh-this[data-gone] { visibility: hidden; opacity: 0; }
+.sh-place[data-faint] > .orb { opacity: 0.35; filter: saturate(0.3); }
+.sh-place[data-faint] > .under-it { opacity: 0.65; }
+:is([data-sh-lift='glance'], [data-sh-lift='full'], [data-sh-sail='down']) .sh-place :is(.kind, .for) { display: none; }
+[data-sh-lift='full'][data-sh-focus='mine'] .sh-place .for { display: -webkit-box; }
+:is([data-sh-lift='glance'], [data-sh-lift='full']) .sh-place > .under-it b { font-size: 13.5px; }
+.sh-head { position: absolute; display: flex; align-items: center; gap: 7px; translate: 0 -50%; font-size: 13px; font-weight: 600; color: var(--dim); white-space: nowrap; cursor: default; transition: opacity 0.3s; }
+.sh-head we-icon { font-size: 16px; color: inherit; }
+button.sh-head { border: 0; background: none; font: inherit; cursor: pointer; }
+button.sh-head.title { padding: 6px 10px 6px 0; font-size: 21px; font-weight: 600; color: var(--we-role-text); }
+button.sh-head.title:hover we-icon { translate: 3px 0; }
+button.sh-head.more { translate: -50% -50%; width: 52px; height: 52px; justify-content: center; border-radius: 50%; border: 1.5px solid var(--we-role-border-strong); font-weight: 700; color: var(--we-role-text); background: var(--we-role-surface-raised); }
+.pill.sh-new, .pill.sh-this { position: absolute; translate: -100% -50%; }
+.pill.sh-this { color: var(--dim); }
+.sh-wires { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; opacity: 0; }
+[data-sh-lift='full'][data-sh-focus=''] .sh-wires { opacity: 1; transition: opacity 0.3s 0.6s; }
+.sh-wires path { stroke: var(--we-role-border-strong); stroke-width: 1.5; stroke-dasharray: 2 6; fill: none; }
+.sh-wires .lit { stroke: var(--mint); stroke-width: 2.5; stroke-dasharray: none; filter: drop-shadow(0 0 5px var(--mint)); }
+
+/* ---- the strip of the world above it ---- */
+.sh-strip { position: fixed; left: 0; right: 0; z-index: 26; display: flex; align-items: center; justify-content: flex-start; gap: 8px; box-sizing: border-box; padding: var(--row, 0px) 24px 0; border: 0; background: color-mix(in srgb, var(--page) 74%, transparent); color: var(--we-role-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; opacity: 0; visibility: hidden; transition: opacity 0.3s; }
+.sh-strip we-icon { font-size: 17px; color: inherit; }
+.sh-strip:hover { background: color-mix(in srgb, var(--page) 58%, transparent); }
+[data-sh-lift='full'] .sh-strip { opacity: 1; visibility: visible; transition: opacity 0.35s 0.45s; }
+
+/* ---- me and my devices ---- */
+.sh-me, .sh-dev { position: fixed; z-index: 28; }
+.me-orb.sh-me { z-index: 29; }
+.sh-dev { transition: left var(--move), top var(--move), opacity 0.35s; }
+.sh-dev[data-off] { opacity: 0; pointer-events: none; visibility: hidden; transition: left var(--move), top var(--move), opacity 0.35s, visibility 0s 0.35s; }
+.sh-dev .ring { box-sizing: border-box; }
+.me-orb.sh-me > .ring { box-sizing: border-box; }
+.sh-me .words, .sh-dev .words { animation: come 0.35s; pointer-events: none; }
+[data-sh-lift='full'][data-sh-focus=''] .sh-me b { font-size: 21px; }
+.sh-dev .state { display: none; }
+.sh-dev[data-words='none'] > .ring { box-shadow: 0 0 0 2.5px var(--page); background: var(--surface); }
+/* Small, in the bar: the face, the device as a sign at it. */
+[data-sh-small='yes'] :is(.sh-me, .sh-dev), :is([data-sh-sail='out'], [data-sh-sail='mine'], [data-sh-sail='through']) :is(.sh-me, .sh-dev) { z-index: 33; }
+[data-sh-small='yes'] .me-orb.sh-me { z-index: 32; }
+[data-sh-small='yes'] .sh-dev[data-n='host'] { z-index: 33; }
+[data-sh-small='yes'] .sh-dev[data-n='host'] > .ring { border-width: 1.5px; }
+[data-sh-small='yes'] :is(.sh-me, .sh-dev) { pointer-events: none; }
+[data-sh-small='yes'] :is(.sh-me, .sh-dev) .ring { pointer-events: none; }
+[data-sh-small='yes'] .me-orb.sh-me > .ring { border-width: 2px; box-shadow: none; }
+[data-sh-open]:not([data-sh-open='']) :is(.sh-me, .sh-dev) { opacity: 0; pointer-events: none; visibility: hidden; }
+
+.sh-corner { position: fixed; right: 0; top: 0; height: var(--bar); width: 176px; z-index: 34; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; visibility: hidden; }
+.sh-corner:focus-visible { outline-offset: -4px; border-radius: 14px; }
+:is([data-sh-small='yes'], [data-sh-lift='glance'], [data-sh-lift='full']) .sh-corner { visibility: visible; }
+.sh-label { position: absolute; right: 66px; top: 50%; translate: 0 -50%; display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--dim); white-space: nowrap; opacity: 0; transition: opacity 0.3s; }
+[data-sh-small='yes'] .sh-label { opacity: 1; transition: opacity 0.35s 0.45s; }
+.sh-corner:hover .sh-label { color: var(--we-role-text); }
+.sh-label .state { width: 8px; height: 8px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 6px var(--mint); }
+[data-sh-away] .sh-label .state { background: var(--we-role-sun); box-shadow: none; }
+.socket { position: absolute; right: 15px; top: 50%; translate: 0 -50%; width: 38px; height: 38px; box-sizing: border-box; border-radius: 50%; border: 1.5px dashed var(--we-role-border-strong); opacity: 0; transition: opacity 0.2s; }
+:is([data-sh-lift='glance'], [data-sh-lift='full'], [data-sh-sail='down']) .socket { opacity: 1; }
+
+/* The gear and the round sign are gone; their room is kept for me when I am small. */
+[data-shore] .bar [data-node] { display: none !important; }
+[data-shore] .bar [data-me] { visibility: hidden; width: 0 !important; margin: 0 !important; transition: width 0.4s; }
+:is([data-sh-small='yes'], [data-sh-lift='glance'], [data-sh-lift='full']) .bar [data-me] { width: 160px !important; }
+[data-shore] .hello { display: none !important; }
+
+/* ---- the line at the bottom, and a call ---- */
+.sh-ask { position: fixed; z-index: 28; left: 50%; bottom: 12px; translate: -50% 0; width: min(680px, calc(100vw - 560px)); box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 4px; border-radius: 24px; border: 1px solid var(--line); background: color-mix(in oklab, var(--surface) 96%, transparent); box-shadow: var(--shadow); opacity: 0; visibility: hidden; transition: opacity 0.25s, translate 0.35s; }
+[data-sh-ask='yes'] .sh-ask { opacity: 1; visibility: visible; }
+/* On the way in it waits till the land has gone. */
+[data-sh-ask='yes'][data-sh-sail='out'] .sh-ask, [data-sh-ask='yes'][data-sh-sail='mine'] .sh-ask { transition: opacity 0.25s 0.55s, visibility 0s 0.55s; }
+[data-sh-lift='full'] .sh-ask { translate: -50% 90px; }
+.sh-ask:focus-within { border-color: color-mix(in oklab, var(--we-role-accent) 65%, var(--line)); }
+.ask-to { flex: none; display: flex; gap: 2px; padding: 2px; border-radius: 18px; background: var(--we-role-surface-sunken); }
+.ask-to button { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 10px; border: 0; border-radius: 16px; background: none; color: var(--dim); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ask-to button[aria-pressed='true'] { background: var(--we-role-surface-raised); color: var(--we-role-text); }
+.sh-ask we-icon, .sh-call we-icon { font-size: 18px; color: inherit; }
+.sh-ask input { flex: 1; min-width: 0; height: 36px; padding: 0 8px; border: 0; outline: none; background: none; color: var(--we-role-text); font: inherit; font-size: 14.5px; }
+.sh-ask input::placeholder { color: var(--dim); opacity: 1; }
+.sh-ask .send, .sh-ask .plus { flex: none; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--dim); cursor: pointer; }
+.sh-ask .plus { display: none; }
+[data-sh-base]:not([data-sh-base='home']) { --line-room: 66px; }
+@media (min-width: 641px) {
+  [data-shore] :is(.map-legend, .map-tilt, .zoomer) { bottom: var(--line-room); }
+}
+.sh-call { position: fixed; z-index: 31; left: 50%; top: calc(var(--bar) + 5px); translate: -50% 0; display: none; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 34px; background: color-mix(in oklab, var(--we-role-accent) 16%, var(--we-role-surface-raised)); border: 1px solid var(--line); box-shadow: var(--shadow); }
+[data-sh-call='yes'][data-sh-open=''] .sh-call { display: flex; }
+.sh-call > * { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: color-mix(in oklab, var(--page) 45%, transparent); color: var(--we-role-text); cursor: pointer; }
+.sh-call .who { background-size: cover; box-shadow: inset 0 0 0 2px var(--mint); }
+.sh-call .end { width: 60px; border-radius: 24px; background: #e5163d; color: #fff; margin-left: 6px; }
+
+/* ---- gone into ---- */
+.sh-level { z-index: 35; }
+.sh-level .me-cols { position: absolute; inset: 0; overflow: auto; padding-top: 72px !important; padding-bottom: 60px; }
+.sh-out { position: absolute; z-index: 2; left: 20px; top: 16px; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--dim); }
+.sh-out .pill { background: var(--surface); }
+.me-side .sh-id { font-size: 12.5px; font-family: ui-monospace, monospace; }
+.sh-app { margin-top: 10px; height: auto !important; min-height: 44px; border-radius: 16px !important; display: grid !important; grid-template-columns: auto 1fr; column-gap: 9px !important; padding: 8px 16px 9px 13px !important; border-width: 1px !important; text-align: left; }
+.sh-app we-icon { grid-row: span 2; }
+.sh-app small { grid-column: 2; font-size: 11.5px; font-weight: 500; color: var(--dim); }
+.sh-group { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
+.sh-group h4 { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.sh-group .srow { border-top: 0 !important; }
+.sh-log li { grid-template-columns: 24px 1fr auto !important; padding-left: 0 !important; align-items: center; }
+.sh-log li::before, .sh-log li::after { display: none; }
+.sh-log li + li { border-top: 1px solid var(--line); }
+.sh-log we-icon { font-size: 17px; color: var(--we-role-accent-text); }
+.sh-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.sh-over { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / 0.5); overflow: auto; }
+.sh-box { box-sizing: border-box; width: min(440px, 100%); padding: 22px 24px; border-radius: 20px; background: var(--surface); border: 1px solid var(--we-role-border-strong); box-shadow: 0 30px 80px rgb(0 0 0 / 0.5); }
+.sh-box.two { width: min(720px, 100%); display: grid; grid-template-columns: 1fr 268px; gap: 30px; align-items: center; }
+.sh-box h3 { margin: 0 0 8px; font-size: 22px; line-height: 1.2; }
+.sh-box p { margin: 0 0 8px; font-size: 14px; }
+.sh-box .dim { color: var(--dim); }
+.sh-box .careful { padding: 9px 12px; border-radius: 10px; background: color-mix(in oklab, var(--we-role-sun) 14%, transparent); }
+.sh-box .good { padding: 9px 12px; border-radius: 10px; background: color-mix(in oklab, var(--mint) 16%, transparent); }
+.sh-words h3 { margin-top: 12px; }
+.sh-words ol { margin: 0 0 14px; padding-left: 20px; font-size: 14.5px; line-height: 1.7; }
+.pill.danger { background: var(--we-role-danger); color: #fff; }
+/* The page of Coasys ID, in its own colours: it is another app. */
+.sh-phone { box-sizing: border-box; min-height: 430px; padding: 18px 18px 20px; border-radius: 30px; border: 7px solid #2c2f55; background: #0d0f26; color: #fff; display: flex; flex-direction: column; gap: 9px; font-size: 13px; line-height: 1.45; }
+.sh-phone i { font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #4fd6a0; }
+.sh-phone h4 { margin: 2px 0 0; font-size: 19px; font-weight: 500; line-height: 1.22; }
+.sh-phone p { margin: 0; font-size: 13px; color: #c9cbe6; }
+.sh-phone .careful { background: rgb(255 154 154 / 0.14); color: #fff; }
+.sh-phone .sh-field { padding: 10px 12px 34px; border-radius: 10px; border: 1px solid #4b4f86; color: #9da0c8; }
+.sh-phone > b { padding: 10px; border-radius: 99px; text-align: center; font-size: 13.5px; border: 1px solid #4b4f86; }
+.sh-phone > :is(.yes, .bad) { margin-top: auto; border: 0; background: #4fd6a0; color: #0d0f26; }
+.sh-phone > .bad { background: #ff9a9a; }
+
+@media (max-width: 999px) { .sh-ask { width: calc(100vw - 40px); } .sh-level .me-cols { padding-top: 66px !important; } }
+@media (max-width: 699px) {
+  .sh-corner { width: 56px; }
+  .sh-label { display: none; }
+  .socket { right: 9px; width: 36px; height: 36px; }
+  :is([data-sh-small='yes'], [data-sh-lift='glance'], [data-sh-lift='full']) .bar [data-me] { width: 42px !important; }
+  /* The dot of its state stands at the sign itself. */
+  [data-sh-small='yes'] .sh-dev[data-n='host'] .state { display: block; position: absolute; right: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--mint); border: 1.5px solid var(--surface); }
+  [data-sh-away][data-sh-small='yes'] .sh-dev[data-n='host'] .state { background: var(--we-role-sun); }
+  .sh-ask, [data-sh-lift='full'] .sh-ask { left: 0; right: 0; bottom: 0; translate: none; width: auto; border-width: 1px 0 0; border-radius: 0; padding: 10px 8px; box-shadow: none; background: var(--surface); }
+  .sh-ask .plus { display: grid; width: 44px; height: 44px; border: 1px solid var(--line); color: var(--we-role-text); }
+  .sh-ask .ask-to button { width: 38px; height: 40px; padding: 0; justify-content: center; }
+  .sh-ask .ask-to span, .sh-ask kbd { display: none; }
+  .sh-ask input { height: 44px; font-size: 16px; }
+  .ask-to { border-radius: 22px; }
+  [data-shore] .tools { display: none !important; }
+  [data-shore] .map-tilt { bottom: 76px; }
+  .sh-call { gap: 5px; padding: 5px 8px; }
+  .sh-call > * { width: 40px; height: 40px; }
+  .sh-call .end { width: 50px; }
+  button.sh-head.title { font-size: 17px; }
+  .pill.sh-new, .pill.sh-this { height: 32px; font-size: 12.5px; }
+  button.sh-head.more { width: 44px; height: 44px; }
+  .sh-dev .words { font-size: 11px; }
+  [data-sh-lift='full'][data-sh-focus=''] .sh-dev b { font-size: 12.5px; }
+  .sh-box.two { grid-template-columns: 1fr; gap: 18px; }
+  .sh-phone { min-height: 0; }
+  .sh-phone > :is(.yes, .bad) { margin-top: 6px; }
+  .sh-level .srow { flex-wrap: wrap; }
+}
+
+/* My side is open: what belongs to the place is not to be pressed through the strip. */
+[data-sh-lift='full'] :is(.horizon b, .sift, .tools, .map-legend, .map-tilt, .zoomer, .map-steps) { visibility: hidden; }
+[data-sh-lift='full'] .bar [data-modes] { opacity: 0; pointer-events: none; }
+.me-side .sh-id { width: 100%; max-width: none; }
+.sh-me.me-orb .words b { white-space: nowrap; }
+@media (max-width: 699px) {
+  .sh-out { left: 0; right: 0; top: 0; padding: 10px 14px; background: color-mix(in srgb, var(--page) 94%, transparent); border-bottom: 1px solid var(--line); }
+  .sh-dev[data-n='host'][data-words='none'] { z-index: 30; }
+  .sh-strip { padding-left: 14px; font-size: 14px; }
+  [data-sh-lift='full'][data-sh-focus='mine'] .sh-place .for { display: none; }
+}
+
+/* One sees the ring of the place grow round oneself, and its ground come, while the land goes. */
+[data-shore] .moving > .frame.onland.bound.near > .orb { opacity: 0; transition: opacity 0.26s 0.34s; }
+[data-sh-base='out'][data-sh-sail='out'] .ground { opacity: 1; transition: opacity 0.4s 0.3s; }
+[data-sh-lift='full'] :is(.sh-me, .sh-dev) .words { animation: come 0.35s 0.45s both; }

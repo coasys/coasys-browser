@@ -15,7 +15,7 @@ const pill = (text: string, run: () => void, cls = '', sign = ''): HTMLButtonEle
   b.onclick = run;
   return b;
 };
-const row = (sign: string, name: string, sub: string, ...end: HTMLElement[]): HTMLElement => {
+export const row = (sign: string, name: string, sub: string, ...end: HTMLElement[]): HTMLElement => {
   const r = el('div', 'srow divided');
   const t = el('span', 'me-tile');
   t.append(icon(sign));
@@ -26,7 +26,7 @@ const row = (sign: string, name: string, sub: string, ...end: HTMLElement[]): HT
   r.append(t, b, e);
   return r;
 };
-const card = (title: string, sub: string, ...kids: HTMLElement[]): HTMLElement => {
+export const card = (title: string, sub: string, ...kids: HTMLElement[]): HTMLElement => {
   const c = el('section', 'card');
   const h = el('div', 'chead');
   const w = el('div', 'cwords');
@@ -37,20 +37,20 @@ const card = (title: string, sub: string, ...kids: HTMLElement[]): HTMLElement =
   c.append(h, ...kids);
   return c;
 };
-const tag = (t: string, cls = ''): HTMLElement => el('span', `me-tag ${cls}`.trim(), t);
-const segments = (all: { label: string; on: boolean; run(): void }[]): HTMLElement => {
+export const tag = (t: string, cls = ''): HTMLElement => el('span', `me-tag ${cls}`.trim(), t);
+export const segments = (all: { label: string; on: boolean; run(): void }[]): HTMLElement => {
   const s = el('div', 'segments me-seg');
   for (const a of all) { const b = el('button', '', a.label); b.type = 'button'; b.setAttribute('aria-pressed', String(a.on)); b.onclick = a.run; s.append(b); }
   return s;
 };
-const side = (orb: HTMLElement, name: string, line: string, ...acts: HTMLElement[]): HTMLElement => {
+export const side = (orb: HTMLElement, name: string, line: string, ...acts: HTMLElement[]): HTMLElement => {
   const s = el('header', 'me-side');
   const bt = el('div', 'me-acts');
   bt.append(...acts);
   s.append(orb, el('h1', '', name), el('p', '', line), bt);
   return s;
 };
-const orbOf = (kind: string, fill: HTMLElement | string): HTMLElement => {
+export const orbOf = (kind: string, fill: HTMLElement | string): HTMLElement => {
   const o = el('div', 'me-big');
   o.dataset.kind = kind;
   const i = el('div', 'in');

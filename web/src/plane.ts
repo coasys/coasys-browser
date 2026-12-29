@@ -14,6 +14,7 @@
  * - A frame is a label, a preview (content drawn, session paused) or live. Mounting happens only while
  *   the camera is still.
  */
+import { mocked } from './mock/hook';
 import type { Grip } from './tilt';
 import { type Field, fieldOf, WORDS_FROM } from './arrange';
 import { icon } from './icon';
@@ -1477,7 +1478,7 @@ export class Plane {
         this.world.heading?.(undefined);
         setTimeout(() => !this.moving && this.el.classList.remove('grown', 'outward'), 320);
         resolve();
-      }, ENTER_MS, path);
+      }, mocked.enter ?? ENTER_MS, path);
     });
   }
   /** Somebody took the camera out of a flight to another level: nothing is on its way any more. */

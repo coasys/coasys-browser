@@ -101,7 +101,7 @@ export function fixed(s: Shore): Record<'out' | 'mine' | 'make' | 'join' | 'node
 }
 
 /** Mock-up only (`mock/me.ts`): what else keeps its room on the land. */
-export const reserved: { rects(s: Shore): Rect[] } = { rects: () => [] };
+export const reserved: { rects(s: Shore): Rect[]; /** What is in the middle of the first row on my ground: so far to each side. */ gap?: number } = { rects: () => [] };
 
 /** Whether a place fits there: on its side of the line with all that belongs to it, in the window, and clear of what is fixed. */
 function rests(s: Shore, b: Box, side: Side, still: Rect[]): boolean {
@@ -140,6 +140,21 @@ function groundRows(s: Shore, n: number): Spot[] {
   const per = rowOf(s.w, s.phone, n, s.d0, s.f);
   const [from, to] = s.phone ? (per === 2 ? [0.27, 0.73] : [0.18, 0.82]) : n <= 4 ? [0.15, 0.7] : [(Math.max(140 * s.f, s.d0 * 1.22) / 2 + 12) / s.w, 1 - (232 * s.f + Math.max(140 * s.f, s.d0 * 1.22) / 2) / s.w];
   const full = s.phone ? per : n <= 4 && per > 3 ? 4 : per;
+  const { gap } = reserved;
+  if (gap && !s.phone) {
+    // Beside me first, at the left and at the right, and then rows below as wide as they can be.
+    const one = Math.max(140 * s.f, s.d0 * 1.22) + 6;
+    // Clear of the word at the left end of the line and of the button at its right.
+    const [low, high, mid] = [24 + 114 * s.f + one / 2, s.w - 214 * s.f - one / 2, s.w / 2];
+    const left = Array.from({ length: Math.max(0, Math.floor((mid - gap - one / 2 - low) / one) + 1) }, (_, i) => mid - gap - one / 2 - i * one);
+    const right = Array.from({ length: Math.max(0, Math.floor((high - mid - gap - one / 2) / one) + 1) }, (_, i) => mid + gap + one / 2 + i * one);
+    const first = [...left, ...right].sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid)).slice(0, n).sort((a, b) => a - b);
+    const rest = n - first.length;
+    const wide = Math.max(1, Math.floor((s.w - 20) / one));
+    const rows = Math.ceil(rest / wide);
+    const at = (x: number, k: number): Spot => spotAt(s, x, lineAt(s, x) + firstRow(s.d0, s.phone) + k * nextRow(s.d0, s.phone, s.f));
+    return [...first.map((x) => at(x, 0)), ...Array.from({ length: rest }, (_, i) => { const k = Math.floor(i / wide); const many = k === rows - 1 ? rest - k * wide : wide; return at(mid + ((i % wide) - (many - 1) / 2) * one, k + 1); })];
+  }
   return Array.from({ length: n }, (_, i) => {
     const x = s.w * (from + ((to - from) * (i % full)) / Math.max(1, full - 1));
     return spotAt(s, x, lineAt(s, x) + firstRow(s.d0, s.phone) + Math.floor(i / full) * nextRow(s.d0, s.phone, s.f));

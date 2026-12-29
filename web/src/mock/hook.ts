@@ -4,4 +4,8 @@ export const mocked: {
   /** One more name in the bar, behind Home: what is opened of me. */
   crumb?: () => string;
   press?: { me(): void; gear(): void; out(): boolean };
+  /** How long the way into a place takes, in ms. */
+  enter?: number;
+  /** What the bar says of a call. */
+  call?: () => { label: string; live: boolean; mine: boolean; back?: boolean } | null;
 } = {};

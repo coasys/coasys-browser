@@ -203,7 +203,7 @@ try {
   await yuki.go();
   ok('and at their home', await yuki.until(() => [...document.querySelectorAll('.onland b')].some((el) => el.textContent === 'Lantern commons'), null, 8000));
   const said = (await a.client.perspective.queryLinks(garden.uuid, { predicate: 'we://name' })).map((l) => String(Literal.fromUrl(l.data.target).get()));
-  ok('the record holds the new name', said.includes('Lantern commons'), said);
+  ok('the record holds the new name, and no older one', said.length === 1 && said[0] === 'Lantern commons', said);
 
   if (shots) {
     mkdirSync(shots, { recursive: true });

@@ -1219,15 +1219,20 @@ export class Ad4mSpace implements PageSource {
     const { uuid, sharedUrl, name: had } = this.handle;
     const shown = had.startsWith(SCHEME) ? (this.called ?? NAMELESS) : had;
     if (said.name === shown) return {};
+    // Before anything is written: a record with a new name and the old one here is half a rename.
+    if (!this.mayCall) throw { code: 0, message: PLACE.looker } satisfies RpcError;
     if (sharedUrl) await this.writeCalled(said.name);
     if (!had.startsWith(SCHEME)) {
-      if (!this.writer?.renames(uuid)) throw { code: 0, message: PLACE.looker } satisfies RpcError;
-      await this.writer.rename(uuid, said.name);
+      await this.writer!.rename(uuid, said.name);
       this.handle = { ...this.handle, name: said.name };
     } else this.called = said.name;
     this.log.push({ address: '' });
     this.renamed();
     return {};
+  }
+  /** Who reads their own name on this host has to be let change that one. */
+  private get mayCall(): boolean {
+    return this.handle.name.startsWith(SCHEME) || Boolean(this.writer?.renames(this.handle.uuid));
   }
   /** The newest `we://name` on the place's own record. A place without one gets a record, as when it is first shared. */
   private async writeCalled(name: string): Promise<void> {
@@ -1245,7 +1250,8 @@ export class Ad4mSpace implements PageSource {
       ]);
       return;
     }
-    await this.writer!.state(uuid, [said(record, SPACE.name, name)]);
+    // The one before goes, as with its look: another program may read the first it finds.
+    await this.writer!.note(uuid, record, SPACE.name, () => said(record!, SPACE.name, name).target);
   }
 
   // ---- what it looks like from outside ----
@@ -1352,7 +1358,7 @@ export class Ad4mSpace implements PageSource {
   private canHere(): Tree | undefined {
     const [invite, can] = [this.invite(), this.canWrite ? this.withPlaces(this.renames(this.offers!.space())) : undefined];
     // Who may write in it may say how it looks; there is no other rule the node checks.
-    if (can) can[3].push(this.looking(), this.naming());
+    if (can) can[3].push(this.looking(), ...(this.mayCall ? [this.naming()] : []));
     if (can && this.writer!.shapes(this.handle.uuid)) can[3].push(shapeCan(), flowCan(), bringCan());
     if (can && this.handle.sharedUrl && !this.form?.we && !this.onItsWay && this.writer!.shapes(this.handle.uuid)) can[3].push(beginOf());
     return can ? [can[0], can[1], can[2], [...invite, ...this.weCall(), ...this.weTalk(), ...can[3]]] : invite.length ? ['CAN', '', true, invite] : undefined;

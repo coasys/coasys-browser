@@ -15,7 +15,7 @@ import { clip } from './names';
 import type { MapView } from './mapview';
 import { el } from './panel';
 import type { Plane } from './plane';
-import { type Box, boxAt, clearAt, freeAt, leastAt, type Seat, seatFor, type Solid, standAt } from './seats';
+import { type Box, boxAt, clearAt, freeAt, leastAt, type Seat, seatFor, type Solid, standAt, untangle } from './seats';
 import { asked, MOST, type Suggest, type Suggestion } from './suggest';
 import { part } from './tree';
 
@@ -172,6 +172,10 @@ export class Maybes {
     const wait = this.round || !on || phone ? 0 : this.list.length - shown.length;
     this.more.hidden = !wait;
     this.more.textContent = `${wait} more wait${wait === 1 ? 's' : ''}`;
+    // With more than two the cards are smaller and the legend folds: the map under them is still to be read.
+    const many = !phone && !this.round && shown.length > 2;
+    this.box.toggleAttribute('data-many', many);
+    document.documentElement.toggleAttribute('data-many-maybes', many);
     this.grouped();
     this.place(true);
   }
@@ -222,6 +226,8 @@ export class Maybes {
     const taken: Solid[] = [];
     const show = (e: HTMLElement, on: boolean): void => { e.style.visibility = on ? '' : 'hidden'; };
     let no = 0;
+    /** The cards beside their places, with where each of those is. */
+    const beside: { p: Piece; at: [number, number]; size: readonly [number, number]; to: [number, number]; wide: number; high: number; box: boolean }[] = [];
     for (const s of all) {
       const p = this.pieces.get(s.id);
       if (!p) continue;
@@ -274,15 +280,27 @@ export class Maybes {
         const lies = (on: Box[]): boolean => on.some((q) => meet(boxAt(...standAt(body, p!.seat!, size, free), size), q));
         // Where words are everywhere it lies on some, but on no other card and on nothing the browser has there.
         const firm = [...solids.filter((q) => q.heavy >= 20), ...taken].map((q) => q.box);
-        p.far = lies(words) ? clearAt(free, body, size, [...words, body], FAR) ?? leastAt(free, body, size, [...firm, body], words, FAR * 1.6) : undefined;
+        const clear = clearAt(free, body, size, [...words, body], FAR);
+        // A seat may be free and yet far out, where a spot much nearer to the place is free too: then it stands there.
+        const way = (at: [number, number]): number => Math.hypot(at[0] - x, at[1] - y);
+        p.far = lies(words) ? clear ?? leastAt(free, body, size, [...firm, body], words, FAR * 1.6) : clear && way(clear) + 80 < way(standAt(body, p.seat, size, free)) ? clear : undefined;
       }
       const [cx, cy] = p.far ?? standAt(body, p.seat, size, free);
-      p.card.style.transform = `translate(${Math.round(cx - size[0] / 2)}px, ${Math.round(cy - size[1] / 2)}px)`;
+      beside.push({ p, at: [cx, cy], size, to: [x, y], wide: w, high: h, box: g.w !== undefined });
       taken.push({ box: boxAt(cx, cy, [size[0] + 10, size[1] + 10]), heavy: 9 });
+    }
+    if (rest) {
+      const had = beside.map((c) => c.at);
+      untangle(beside, free, solids.filter((q) => q.heavy >= 9).map((q) => q.box));
+      // While the map moves it stays where it was put now.
+      beside.forEach((c, i) => { if (c.at !== had[i]) c.p.far = c.at; });
+    }
+    for (const { p, at: [cx, cy], size, to: [x, y], wide: w, high: h, box } of beside) {
+      p.card.style.transform = `translate(${Math.round(cx - size[0] / 2)}px, ${Math.round(cy - size[1] / 2)}px)`;
       const [tx, ty] = [Math.max(cx - size[0] / 2, Math.min(cx + size[0] / 2, x)), Math.max(cy - size[1] / 2, Math.min(cy + size[1] / 2, y))];
       // To the edge of it: a box is wider than high.
-      const [ex, ey] = g.w === undefined ? [x, y] : [Math.max(x - w / 2, Math.min(x + w / 2, tx)), Math.max(y - h / 2, Math.min(y + h / 2, ty))];
-      this.stretch(p.line, tx, ty, ex, ey, 0, g.w === undefined ? Math.min(w, h) / 2 : 0);
+      const [ex, ey] = box ? [Math.max(x - w / 2, Math.min(x + w / 2, tx)), Math.max(y - h / 2, Math.min(y + h / 2, ty))] : [x, y];
+      this.stretch(p.line, tx, ty, ex, ey, 0, box ? 0 : Math.min(w, h) / 2);
       p.line.toggleAttribute('data-long', Math.hypot(ex - tx, ey - ty) > 180);
     }
     show(this.more, true);

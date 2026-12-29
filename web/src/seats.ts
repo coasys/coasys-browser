@@ -121,6 +121,25 @@ export function clearAt(free: Box, body: Box, size: Size, taken: Box[], most: nu
   return found;
 }
 
+/**
+ * Placed one after another, one may take the spot beside the thing of the next, which then stands far off with its line across. Two
+ * change places where the longer of their two ways gets clearly shorter and nothing more lies on anything. `at` is changed.
+ */
+export function untangle(all: { at: [number, number]; size: Size; to: readonly [number, number] }[], free: Box, firm: Box[]): void {
+  const way = (p: readonly [number, number], to: readonly [number, number]): number => Math.hypot(p[0] - to[0], p[1] - to[1]);
+  const hidden = (box: Box, others: Box[]): number => others.reduce((n, t) => n + over(box, t), 0);
+  for (let turn = 0; turn < all.length; turn++) for (const a of all) for (const b of all) {
+    if (a === b) continue;
+    const rest = [...firm, ...all.filter((o) => o !== a && o !== b).map((o) => boxAt(...o.at, o.size))];
+    const into = (size: Size, at: [number, number]): [number, number] => [clamp(at[0], free[0] + size[0] / 2, free[2] - size[0] / 2), clamp(at[1], free[1] + size[1] / 2, free[3] - size[1] / 2)];
+    const [na, nb] = [into(a.size, b.at), into(b.size, a.at)];
+    if (Math.max(way(na, a.to), way(nb, b.to)) > Math.max(way(a.at, a.to), way(b.at, b.to)) - 30) continue;
+    const [x, y] = [boxAt(...na, a.size), boxAt(...nb, b.size)];
+    if (over(x, y) > 0 || hidden(x, rest) + hidden(y, rest) > hidden(boxAt(...a.at, a.size), rest) + hidden(boxAt(...b.at, b.size), rest)) continue;
+    [a.at, b.at] = [na, nb];
+  }
+}
+
 /** From the middle of the window towards something outside of it, as far as the edge. `to`: a point, or an angle. */
 export function edgeAt(free: Box, to: { x: number; y: number } | number, size: Size): { x: number; y: number; angle: number } {
   const [cx, cy] = [(free[0] + free[2]) / 2, (free[1] + free[3]) / 2];

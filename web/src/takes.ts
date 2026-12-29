@@ -44,6 +44,7 @@ export function faceOf(t: Taker | Member, tag: 'span' | 'i' = 'span'): HTMLEleme
   e.style.setProperty('--h', String(t.hue));
   if (t.picture) e.style.backgroundImage = `url(${JSON.stringify(t.picture)})`;
   e.title = t.name;
+  e.dataset.name = t.name;
   return e;
 }
 
@@ -53,8 +54,29 @@ export interface Offer { people: Member[]; now?: Taker; me?: string; note: strin
 /** So many faces stand beside a thing at once; the others are behind one press. */
 const FACES = 7;
 
+/** So long a finger or a button rests on a face before it says who that is. */
+const HOLD = 500;
+/** A press does what the button does. Held, or with the other button, it shows the person instead: a longer way, not by accident. */
+function holds(b: HTMLElement, show: () => void, press: () => void): void {
+  let wait = 0;
+  let held = false;
+  let from = [0, 0];
+  const stop = (): void => clearTimeout(wait);
+  b.onpointerdown = (e) => {
+    stop();
+    held = false;
+    from = [e.clientX, e.clientY];
+    if (e.button === 0) wait = window.setTimeout(() => { held = true; show(); }, HOLD);
+  };
+  b.onpointermove = (e) => { if (Math.hypot(e.clientX - from[0]!, e.clientY - from[1]!) > 8) stop(); };
+  b.onpointerup = b.onpointerleave = b.onpointercancel = stop;
+  b.oncontextmenu = (e) => { e.preventDefault(); stop(); if (!held) show(); held = true; };
+  // A key has no press before it: only the click that ends a hold is left out.
+  b.onclick = (e) => { if (held && e.detail) return void (held = false); held = false; press(); };
+}
+
 /** “Who?” and the faces of the people of the place: one press takes it for that one, one on whose it is takes it off. */
-export function takesPart(of: (id: string) => Offer | undefined, done: (refused: string | undefined) => void): { key: string; make(id: string): HTMLElement | undefined } {
+export function takesPart(of: (id: string) => Offer | undefined, done: (refused: string | undefined) => void, person: (did: string) => void): { key: string; make(id: string): HTMLElement | undefined } {
   let all = '';
   return {
     key: 'takes',
@@ -78,11 +100,13 @@ export function takesPart(of: (id: string) => Offer | undefined, done: (refused:
         b.dataset.who = p.did || p.name;
         b.setAttribute('aria-label', p.name || p.did);
         b.setAttribute('aria-pressed', String(on));
-        b.title = `${p.name || p.did}${p.did && p.did === o.me ? ' (you)' : ''}${on ? ': press to take it off' : ''}`;
+        b.title = `${p.name || p.did}${p.did && p.did === o.me ? ' (you)' : ''}${on ? ': press to take it off' : ''}${p.did ? '. Hold to see who they are' : ''}`;
         const face = faceOf(p);
         face.title = '';
         b.append(face);
-        b.onclick = () => done(o.take(on ? undefined : p));
+        const take = (): void => done(o.take(on ? undefined : p));
+        if (p.did) holds(b, () => person(p.did), take);
+        else b.onclick = take;
         box.append(b);
       }
       if (more) {

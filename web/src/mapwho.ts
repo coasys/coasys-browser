@@ -8,7 +8,7 @@ import { hueOf } from './names';
 import { el } from './panel';
 import type { Plane } from './plane';
 import { icon } from './icon';
-import { EASE, fan, gathered, glide, peopleIn, type Person } from './who';
+import { EASE, FACE, fan, gathered, glide, lookedAt, peopleIn, type Person } from './who';
 
 const AROUND = 'around:';
 
@@ -35,10 +35,7 @@ export class MapWho {
 
   /** Who is shown another way. */
   skips: (did: string) => boolean = () => false;
-  /** A face was pressed. */
-  open: (did: string) => void = () => {};
-
-  constructor(host: HTMLElement, private plane: Plane, private world: Levels, private spot: (address: string) => { x: number; y: number; r: number; corner?: { x: number; y: number } } | undefined, /** Somebody came, moved or went. */ private moved: () => void = () => {}) {
+  constructor(host: HTMLElement, private plane: Plane, private world: Levels, private spot: (address: string) => { x: number; y: number; r: number; half?: number; corner?: { x: number; y: number } } | undefined, /** Somebody came, moved or went. */ private moved: () => void = () => {}) {
     this.layer.hidden = true;
     const go = (by: -1 | 1, label: string) => {
       const b = el('button', '', by < 0 ? '‹' : '›');
@@ -86,6 +83,11 @@ export class MapWho {
     const picture = known?.picture || (t && textOf(t, 'PICTURE')) || (member && textOf(member, 'PICTURE')) || undefined;
     return { name, picture };
   }
+  /** Who looks at this thing of the level one is in. */
+  lookers(address: string): { did: string; name: string }[] {
+    const here = this.here();
+    return this.people.filter((p) => lookedAt(p.path, here, p.point, (a) => a === address)).map((p) => ({ did: p.did, name: this.named.get(p.did)?.name || 'Somebody' }));
+  }
   /** The way from the space to this level, the same one a presence word carries. */
   private here(): string[] {
     const path = this.plane.currentPath;
@@ -106,7 +108,9 @@ export class MapWho {
     for (const g of groups) {
       const anchor = this.spot(g.address);
       if (!anchor) continue;
-      const spots = fan(anchor.x, anchor.y, anchor.r, g.people.length, anchor.y - anchor.r > 78);
+      // On a box they sit on its own upper edge: higher or lower they would lie on another one, or on its name.
+      const r = anchor.half === undefined ? anchor.r : anchor.half - FACE;
+      const spots = fan(anchor.x, anchor.y, r, g.people.length, anchor.y - r > 78);
       const faces = spots.filter((s) => !s.more);
       g.people.slice(0, faces.length).forEach((p, i) => {
         const to = faces[i]!;
@@ -129,6 +133,7 @@ export class MapWho {
         }
         this.drawn.set(p.did, { x, y });
         const e = this.face(p.did);
+        e.dataset.of = thingId(this.source, g.address);
         e.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
       });
       const more = spots.find((s) => s.more);
@@ -138,6 +143,8 @@ export class MapWho {
         if (!e) this.more.set(g.address, (e = el('span', 'more'))), this.layer.append(e);
         const say = `+${more.more}`;
         if (e.textContent !== say) e.textContent = say;
+        e.dataset.of = thingId(this.source, g.address);
+        e.dataset.name = g.people.slice(faces.length).map((p) => this.named.get(p.did)?.name ?? '').filter(Boolean).join(', ');
         e.style.translate = `${more.x.toFixed(1)}px ${more.y.toFixed(1)}px`;
       }
     }
@@ -174,22 +181,14 @@ export class MapWho {
   }
   private face(did: string): HTMLElement {
     let e = this.faces.get(did);
-    if (!e) {
-      this.faces.set(did, (e = el('span', 'face')));
-      e.setAttribute('role', 'button');
-      e.tabIndex = 0;
-      e.onclick = (ev) => { ev.stopPropagation(); this.open(did); };
-      e.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); this.open(did); } };
-      this.said.delete(did);
-      this.layer.append(e);
-    }
+    if (!e) this.faces.set(did, (e = el('span', 'face'))), e.setAttribute('role', 'img'), this.said.delete(did), this.layer.append(e);
     const p = this.named.get(did);
     // The picture may come after the name.
     const say = p && `${p.name}\n${p.picture ?? ''}`;
     if (p && this.said.get(did) !== say) {
       this.said.set(did, say!);
       e.style.setProperty('--h', String(hueOf(did)));
-      e.title = p.name;
+      e.dataset.name = p.name;
       e.setAttribute('aria-label', p.name || 'Somebody');
       e.textContent = p.picture ? '' : ([...p.name][0] ?? '?').toUpperCase();
       e.style.backgroundImage = p.picture ? `url(${JSON.stringify(p.picture)})` : '';

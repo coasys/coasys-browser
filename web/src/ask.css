@@ -129,7 +129,7 @@ body.flip-back .askline { --east: 0px; }
   [data-ask] .kinds-all { bottom: calc(var(--row-high, 64px) + 8px); }
   /* What lies over the map hides its buttons, and does not stand on them. */
   :is([data-over], [data-dock], [data-picked], [data-west], [data-dropped]) .map-steps.on { display: none; }
-  [data-over]:has(.askline[data-size='large']) :is(.ways, .map-side, .horizon b, .sift, .whohere, .map-place .switch, .map-strip) { visibility: hidden; }
+  [data-over]:has(.askline[data-size='large']) :is(.viewswitch, .map-side, .horizon b, .sift, .whohere, .map-place .switch, .map-strip) { visibility: hidden; }
 }
 
 /* While the first view of the DNA page is up the line stands in it, under the name: what was said opens below. */

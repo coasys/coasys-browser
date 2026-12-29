@@ -326,20 +326,20 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .horizon b { position: absolute; left: 12px; top: calc(var(--under) + 8px); box-sizing: border-box; height: 34px; display: flex; gap: 6px; align-items: center; padding: 0 12px; border-radius: 17px; background: var(--surface); border: 1px solid var(--line); font-size: 12px; font-weight: 600; }
 .horizon b span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* How one looks at it: one switch, in the middle of the first row. Its parts and what it opens look alike. */
-.ways { position: fixed; top: var(--row); z-index: 27; box-sizing: border-box; height: 34px; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 17px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
-.ways-all { position: fixed; inset: auto; margin: 0; box-sizing: border-box; min-width: 150px; max-width: calc(100vw - 16px); display: flex; flex-direction: column; gap: 2px; padding: 5px; border-radius: 17px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--we-role-text); }
-:is(.ways, .ways-all)[hidden] { display: none; }
-:is(.ways, .ways-all) button { display: flex; align-items: center; gap: 6px; height: 26px; max-width: 220px; padding: 0 11px; border: 0; border-radius: 13px; background: none; color: var(--dim); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
-:is(.ways, .ways-all) button:hover { color: var(--we-role-text); background: color-mix(in oklab, var(--we-role-surface-raised) 60%, transparent); }
-:is(.ways, .ways-all) :is(button[aria-pressed='true'], [data-on]), .ways[data-folded] button { color: var(--we-role-text); }
-:is(.ways, .ways-all) :is(button[aria-pressed='true'], [data-on]) { background: var(--we-role-surface-raised); }
-:is(.ways, .ways-all) button:focus-visible { outline: 2px solid var(--we-role-focus); outline-offset: 1px; }
-:is(.ways, .ways-all) button span { overflow: hidden; text-overflow: ellipsis; }
-:is(.ways, .ways-all) .icon { flex: none; --icon-size: 15px; width: 15px; height: 15px; font-size: 15px; color: inherit; }
-.ways .caret { --icon-size: 11px; width: 11px; height: 11px; font-size: 11px; }
-:is(.ways, .ways-all) small { font-size: 11px; font-weight: 500; color: var(--dim); }
-.ways-all button { height: 36px; }
-.ways-all small { margin-left: auto; padding-left: 10px; }
+.viewswitch { position: fixed; top: var(--row); z-index: 27; box-sizing: border-box; height: 34px; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 17px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.viewswitch-all { position: fixed; inset: auto; margin: 0; box-sizing: border-box; min-width: 150px; max-width: calc(100vw - 16px); display: flex; flex-direction: column; gap: 2px; padding: 5px; border-radius: 17px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--we-role-text); }
+:is(.viewswitch, .viewswitch-all)[hidden] { display: none; }
+:is(.viewswitch, .viewswitch-all) button { display: flex; align-items: center; gap: 6px; height: 26px; max-width: 220px; padding: 0 11px; border: 0; border-radius: 13px; background: none; color: var(--dim); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+:is(.viewswitch, .viewswitch-all) button:hover { color: var(--we-role-text); background: color-mix(in oklab, var(--we-role-surface-raised) 60%, transparent); }
+:is(.viewswitch, .viewswitch-all) :is(button[aria-pressed='true'], [data-on]), .viewswitch[data-folded] button { color: var(--we-role-text); }
+:is(.viewswitch, .viewswitch-all) :is(button[aria-pressed='true'], [data-on]) { background: var(--we-role-surface-raised); }
+:is(.viewswitch, .viewswitch-all) button:focus-visible { outline: 2px solid var(--we-role-focus); outline-offset: 1px; }
+:is(.viewswitch, .viewswitch-all) button span { overflow: hidden; text-overflow: ellipsis; }
+:is(.viewswitch, .viewswitch-all) .icon { flex: none; --icon-size: 15px; width: 15px; height: 15px; font-size: 15px; color: inherit; }
+.viewswitch .caret { --icon-size: 11px; width: 11px; height: 11px; font-size: 11px; }
+:is(.viewswitch, .viewswitch-all) small { font-size: 11px; font-weight: 500; color: var(--dim); }
+.viewswitch-all button { height: 36px; }
+.viewswitch-all small { margin-left: auto; padding-left: 10px; }
 .horizon svg { width: 15px; height: 15px; }
 .meter { position: fixed; left: 50%; bottom: 0; translate: -50% 0; z-index: 11; pointer-events: none; font: 11px/1.4 var(--mono); white-space: pre; padding: 3px 10px; border-radius: 8px 8px 0 0; background: var(--surface); color: var(--dim); }
 :is(.saying, .wants) { position: fixed; left: 50%; top: var(--row2); translate: -50% 0; z-index: 40; max-width: min(640px, calc(100vw - 24px)); padding: 8px 16px; border-radius: 16px; background: var(--we-role-text); color: var(--we-role-ground); font-weight: 600; font-size: 13px; }
@@ -429,7 +429,7 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 .west { position: fixed; left: 0; top: var(--bar); bottom: 0; width: 320px; z-index: 26; display: flex; flex-direction: column; background: var(--surface); border-right: 1px solid var(--line); contain: layout style; }
 [data-dropped] .west { bottom: auto; height: min(640px, calc(100vh - var(--bar) - 24px)); left: 12px; top: calc(var(--bar) + 8px); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 18px 50px rgb(0 0 0 / 0.35); overflow: hidden; z-index: 36; }
 [data-west] :is(.rail, .horizon b, .hints) { translate: 320px 0; }
-[data-strip] { --under: max(78px, calc(var(--strip, 60px) + 18px)); }
+[data-strip] { --under: min(260px, calc(var(--strip, 66px) + 18px)); }
 [data-strip] .rail { margin-top: var(--under); }
 @media (max-width: 699px) { .saying { width: max-content; } }
 .outline { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 10px 10px; }
@@ -659,9 +659,9 @@ dialog { color: var(--we-role-text); }
   [data-west] :is(.rail, .horizon b, .hints) { translate: none; }
   .rail, .faces { display: none; }
   .horizon b { left: 10px; max-width: calc(100vw - 232px); }
-  .ways { height: 36px; border-radius: 18px; top: calc(var(--row) - 1px); }
-  .ways button { height: 28px; }
-  .ways-all button { height: 44px; border-radius: 13px; font-size: 14px; }
+  .viewswitch { height: 36px; border-radius: 18px; top: calc(var(--row) - 1px); }
+  .viewswitch button { height: 28px; }
+  .viewswitch-all button { height: 44px; border-radius: 13px; font-size: 14px; }
   [data-list] .since { top: calc(var(--row2) + 74px); }
   .icon { --icon-size: 1.15em; }
   .saybar { max-width: calc(100vw - 16px); top: var(--row2); width: max-content; }

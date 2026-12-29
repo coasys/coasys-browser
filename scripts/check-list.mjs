@@ -7,7 +7,7 @@
  */
 import { crowd } from './crowd.mjs';
 import { put } from './home-places.mjs';
-import { counter, launch, person } from './lib.mjs';
+import { counter, launch, lookAs, person } from './lib.mjs';
 import { written } from './written.mjs';
 const { ok, end } = counter();
 const shots = process.argv[2];
@@ -21,7 +21,7 @@ const tools = (p) => {
   const { page } = p;
   const now = '.frame.current .listing';
   return {
-    mode: async (m) => { await page.locator(`.bar [data-mode="${m}"]`).click(); await p.settle(650); },
+    mode: async (m) => { await lookAs(page, m === 'data' ? 'map' : m); await p.settle(650); },
     rows: () => page.locator(`${now} .list-row[data-address]`).evaluateAll((l) => l.map((r) => ({ a: r.dataset.address, at: Number(r.dataset.at), y: r.getBoundingClientRect().y, deep: Number(r.getAttribute('aria-level')), name: r.querySelector('b').textContent, text: r.innerText.replace(/\s+/g, ' ') })).sort((x, y) => x.y - y.y)),
     row: (a) => page.locator(`${now} .list-row[data-address="${a}"]`),
     arrow: async (a) => { await page.locator(`${now} .list-row[data-address="${a}"] button.arrow`).click(); await page.waitForTimeout(120); },
@@ -44,13 +44,13 @@ await put(page, 12);
 await p.settle(500);
 for (const path of [[], ['examples|'], ['hall|'], ['hall|', 'hall|Task'], ['notes|']]) {
   await p.go(...path);
-  where.push(await page.locator('.bar [data-mode=list]').evaluate((b) => Math.round(b.getBoundingClientRect().x)).catch(() => 'none'));
+  where.push(await page.locator('.viewswitch').evaluate((b) => { const r = b.getBoundingClientRect(); return Math.round((r.x + r.width / 2) / 2); }).catch(() => 'none'));
 }
 ok('the switch is on every level that has things, at the same place', new Set(where).size === 1 && where[0] !== 'none', where);
 await p.go('hall|', 'hall|Task');
 await p.settle(500);
 const before = await t.places();
-await page.locator('.bar [data-mode=list]').click();
+await page.locator('.viewswitch [data-way=list]').click();
 await page.waitForTimeout(170);
 const flying = await page.locator('.turning div').count();
 await p.shot('turning');
@@ -260,7 +260,7 @@ for (const [size, name] of [[BIG, 'd'], [{ width: 390, height: 844 }, 'm']]) for
   const bad = [];
   for (const path of [[], ['hall|'], ['hall|', 'hall|Task'], ['crowd|', 'crowd|Job']]) {
     await q.go(...path);
-    if (name === 'm') await q.page.locator('.sift .other').tap(), await q.settle(600);
+    if (name === 'm') await lookAs(q.page, 'list'), await q.settle(600);
     else await u.mode('list');
     if (path.length === 2) await u.row(path[0] === 'hall|' ? 't-roof' : 'j0').click(), await q.page.waitForTimeout(350);
     if (path[0] === 'crowd|') await q.page.evaluate(() => window.browser.strip.open('rope')), await q.page.waitForTimeout(400);

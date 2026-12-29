@@ -49,7 +49,7 @@ const ROUND = [DONE, WAY, YES, HELD, NOT, NONE];
 const round = (m: Drawing): number[] => [...ROUND, ...m.marks.keys()].filter((b, k) => k < ROUND.length || b >= ROUND.length);
 /** The bar, and what may lie under it at the upper edge. */
 const TOP = 64;
-const HEAD = '.ways, .sift, .whohere, .map-side, .hello, .saybar, .since, .horizon b, .call[data-size=small]';
+const HEAD = '.viewswitch, .sift, .whohere, .map-side, .hello, .saybar, .since, .horizon b, .call[data-size=small]';
 /** So many ways out are named at the edge. */
 const DOORS = 6;
 /** Where no more than so many are in the window each has its name, as far as there is room. */
@@ -460,7 +460,7 @@ export class MapView {
         const m = self.level?.map;
         const box = (q: DOMRect, heavy: number): Solid => ({ box: [q.x, q.y, q.right, q.bottom], heavy });
         const host = self.host.getBoundingClientRect();
-        const over = [...self.covers, ...[...document.querySelectorAll('.ways, .map-side, .map-strip, .call[data-size=small], .whohere, .map-steps button, .rim, .horizon b, .hints, .saying, .zoomer, .my-corner, .since, .call-node, .maybe-ghost, .maybe-card, .maybe-round, .maybe-more:not([hidden]), .map-takes > .taker')].filter((e) => !but || !e.matches(but)).map((e) => e.getBoundingClientRect()).filter((q) => q.width)];
+        const over = [...self.covers, ...[...document.querySelectorAll('.viewswitch, .map-side, .map-strip, .call[data-size=small], .whohere, .map-steps button, .rim, .horizon b, .hints, .saying, .zoomer, .my-corner, .since, .call-node, .maybe-ghost, .maybe-card, .maybe-round, .maybe-more:not([hidden]), .map-takes > .taker')].filter((e) => !but || !e.matches(but)).map((e) => e.getBoundingClientRect()).filter((q) => q.width)];
         return [
           ...over.map((q) => box(q, 8)),
           ...(self.doors.hidden ? [] : self.boxes).map((q) => box(q, 4)),
@@ -566,7 +566,7 @@ export class MapView {
     const fade = this.world.lineFade(it.path.at(-1)!);
     // Before anything is written: what is asked for after that makes the page work out all of it again.
     if (!this.plane.moving && !this.helds.length) {
-      this.covers = [...document.querySelectorAll('.ways, .rail, .map-side, .side-in, .dock, .west, .tools, .askline, .writer, .sift, .since, .map-place .switch')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0); // SEAM(map-m1)
+      this.covers = [...document.querySelectorAll('.viewswitch, .rail, .map-side, .side-in, .dock, .west, .tools, .askline, .writer, .sift, .since, .map-place .switch')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0); // SEAM(map-m1)
       const css = getComputedStyle(document.documentElement);
       const [west, call, right, low] = ['--west', '--beside-call', '--east', '--line-room'].map((n) => parseFloat(css.getPropertyValue(n)) || 0) as [number, number, number, number];
       this.free = { left: west + call, right, low };

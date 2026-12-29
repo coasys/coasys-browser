@@ -6,7 +6,7 @@
  *   PORT=… node scripts/check-open-view.mjs [folder for pictures]
  *   PARTS=wall,in,near,phone,bar,switch,nothing,refused,page,people,keys: only these, each on its own
  */
-import { counter, launch, person } from './lib.mjs';
+import { counter, launch, lookAs, person, waysOf } from './lib.mjs';
 const { ok, end } = counter();
 const part = (name) => !process.env.PARTS || process.env.PARTS.split(',').includes(name);
 const browser = await launch();
@@ -17,7 +17,8 @@ const REST = 1350;
 const near = async (p, id) => { await p.page.evaluate((i) => window.browser.map.show(i), id); await p.settle(200); for (let i = 0; i < 4 && !(await box(p, id).count()); i++) { await p.page.evaluate(() => window.browser.plane.zoomBy(1.4)); await p.settle(REST); } };
 const box = (p, id) => p.page.locator(`.map-place[data-id="${id}"]`);
 /** Whether it can be reached by a hand is asked where that is the question. */
-const press = async (p, id, to = 'view') => { await box(p, id).locator(`.switch button[data-to=${to}]`).evaluate((e) => e.click()); await p.until(([i, m]) => (document.querySelector(`.map-place[data-id="${i}"]`)?.dataset.mode ?? 'map') === m, [id, to], 3000); await p.page.waitForTimeout(250); };
+/** For the place one is in it is chosen at the top, for a thing near by at the thing. */
+const press = async (p, id, to = 'view') => { if ((await p.at()) === id) await lookAs(p.page, to === 'map' ? 'map' : 'view:'); else await box(p, id).locator(`.switch button[data-to=${to}]`).evaluate((e) => e.click()); await p.until(([i, m]) => (document.querySelector(`.map-place[data-id="${i}"]`)?.dataset.mode ?? 'map') === m, [id, to], 3000); await p.page.waitForTimeout(250); };
 const middle = (r) => [r.x + r.width / 2, r.y + r.height / 2];
 
 const PLACE = `NEIGHBOURHOOD beds
@@ -196,16 +197,16 @@ if (part('phone')) {
   await p.go('hall|');
   await page.evaluate(() => window.browser.plane.enter('hall|t-roof'));
   await p.settle(REST);
-  const hits = () => page.evaluate(() => [...document.querySelectorAll('.map-place .switch button')].map((b) => { const r = b.getBoundingClientRect(); return [0.15, 0.5, 0.85].every((f) => { const on = document.elementFromPoint(r.x + r.width * f, r.y + r.height / 2); return on === b; }) && r.x >= 0 && r.right <= innerWidth; }).concat([...document.querySelectorAll('.map-place .from')].map((b) => { const r = b.getBoundingClientRect(); return [...document.querySelectorAll('.map-doors:not([hidden]) .way')].every((w) => { const q = w.getBoundingClientRect(); return q.right < r.x || q.x > r.right || q.bottom < r.y || q.y > r.bottom; }); })));
-  ok('on a phone nothing lies over Map, the view and whose it is', (await hits()).join() === 'true,true,true', await hits());
+  const hits = () => page.evaluate(() => [...document.querySelectorAll('.viewswitch button')].map((b) => { const r = b.getBoundingClientRect(); return [0.15, 0.5, 0.85].every((f) => { const on = document.elementFromPoint(r.x + r.width * f, r.y + r.height / 2); return on === b; }) && r.x >= 0 && r.right <= innerWidth; }).concat([...document.querySelectorAll('.viewswitch')].map((b) => { const r = b.getBoundingClientRect(); return [...document.querySelectorAll('.map-doors:not([hidden]) .way')].every((w) => { const q = w.getBoundingClientRect(); return q.right < r.x || q.x > r.right || q.bottom < r.y || q.y > r.bottom; }); })));
+  ok('on a phone the switch is one button, and nothing lies over it', (await hits()).join() === 'true,true', await hits());
   await p.shot('switch');
-  const tap = async (to) => { const r = await page.locator(`.map-place .switch button[data-to=${to}]`).boundingBox(); await page.touchscreen.tap(...middle(r)); await page.waitForTimeout(600); };
-  await tap('view');
+  const tap = async (to) => { for (const q of ['.viewswitch button', `.viewswitch-all [data-way^="${to}"]`]) { await page.touchscreen.tap(...middle(await page.locator(q).boundingBox())); await page.waitForTimeout(150); } await page.waitForTimeout(600); };
+  await tap('view:');
   ok('a tap on the view opens it', (await page.locator('.map-place').getAttribute('data-mode')) === 'view');
-  ok('and nothing lies over them then', (await hits()).join() === 'true,true,true', await hits());
+  ok('and nothing lies over it then', (await hits()).join() === 'true,true', await hits());
   await p.shot('open');
   await tap('map');
-  ok('and a tap on Map closes it', (await page.locator('.map-place').getAttribute('data-mode')) === 'map');
+  ok('and a tap on Map closes it', (await page.locator('.map-place[data-mode=view]').count()) === 0);
   await p.go('hall|');
   await page.evaluate(() => window.browser.mode('list'));
   await p.settle(700);
@@ -218,19 +219,19 @@ if (part('phone')) {
 if (part('bar')) {
   const p = await open();
   const { page } = p;
-  const bar = () => page.locator('.bar [data-mode]').evaluateAll((l) => l.map((b) => b.dataset.mode).join());
+  const bar = () => waysOf(page).then((l) => l.map((w) => w.key).join());
   const mode = () => page.evaluate(() => window.browser.world.modeOf(window.browser.plane.current));
   await p.go('circle|Habit');
   ok('a place that opens as its view has a button for it', (await mode()) === 'view' && /view/.test(await bar()), [await mode(), await bar()]);
-  await page.locator('.bar [data-mode=data]').first().click();
+  await page.locator('.viewswitch [data-way=map]').first().click();
   await p.settle(REST);
-  ok('and after Map a way back to it: the button, or Map | the view', (await mode()) === 'data' && (/view/.test(await bar()) || (await page.locator('.map-place .switch').count()) === 1), [await mode(), await bar()]);
+  ok('and after Map a way back to it', (await mode()) === 'data' && (/view/.test(await bar()) || false), [await mode(), await bar()]);
   await page.keyboard.press('Alt+ArrowLeft');
   await page.waitForTimeout(100);
   await p.settle(900);
   ok('back brings the view back', (await mode()) === 'view', await mode());
   await p.go('hall|');
-  ok('on a map there is none in the bar: it stands at its place', !/view/.test(await bar()), await bar());
+  ok('on a map the same switch has it, between the tree and the list', (await bar()) === 'map,tree,view:record,list', await bar());
   await page.context().close();
 }
 
@@ -267,7 +268,7 @@ if (part('refused')) for (const width of [1440, 390]) {
   await p.page.evaluate(() => { const { world } = window.browser; const was = world.port.open; world.port = { ...world.port, open: (s, a, ask) => { const t = was(s, a, ask); return s === 'hall' && a === 'Poll' ? [t[0], t[1], t[2], [...t[3].filter((c) => c[0] !== 'RECORD'), ['REFUSAL', null, false, [['KIND', 'not-allowed', false, []], ['WHAT', 'You may not read these', false, []]]]]] : t; } }; });
   await p.go('hall|');
   await p.settle(500);
-  const said = await p.page.locator('.map-legend').innerText();
+  const said = await p.page.locator('.map-side').innerText();
   ok(`at ${width} px a kind that is not given is said beside the map, with the reason`, /poll.* is here: You may not read these/i.test(said), said);
   await p.shot('said');
   await p.page.context().close();
@@ -330,7 +331,7 @@ if (part('keys')) {
   const { page } = p;
   await p.go('hall|');
   const focus = () => page.evaluate(() => document.activeElement.textContent.trim());
-  for (const [what, q] of [['Tilt', '.map-tilt button.tilt'], ['how much is there', '.map-tilt [data-measure=much]'], ['Tree', '.map-legend .place button:nth-child(2)'], ['Round', '.map-legend .place button:nth-child(1)']]) {
+  for (const [what, q] of [['Tilt', '.map-tilt button.tilt'], ['how much is there', '.map-tilt [data-measure=much]'], ['Tree', '.viewswitch [data-way=tree]'], ['Map', '.viewswitch [data-way=map]']]) {
     await page.locator(q).focus();
     await page.keyboard.press('Enter');
     await page.waitForTimeout(1000);

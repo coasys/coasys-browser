@@ -143,7 +143,7 @@ const parts = {
     await page.locator('.flipside [data-bundle] .dna-yes').first().click();
     ok('a set is asked about there too', await page.waitForSelector('dialog.trust', { timeout: 3000 }).then(() => true, () => false));
     await page.keyboard.press('Escape');
-    await page.locator('.bar').getByText('List', { exact: true }).click();
+    await page.locator('.viewswitch').getByText('List', { exact: true }).click();
     await p.settle(700);
     ok('“List” in the bar turns it back and shows the list', (await page.evaluate(() => window.browser.world.modeOf('street|'))) === 'list' && (await up(p)).back === false, await up(p));
     await page.evaluate(() => window.browser.mode('data'));

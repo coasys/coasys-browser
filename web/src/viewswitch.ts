@@ -38,8 +38,8 @@ export function seat(wide: number, from: number, to: number, mid: number): numbe
 const GAP = 8;
 
 export class Ways {
-  readonly el = el('div', 'ways');
-  private list = el('div', 'ways-all');
+  readonly el = el('div', 'viewswitch');
+  private list = el('div', 'viewswitch-all');
   private ways: Way[] = [];
   private drawn = '';
   private folded = false;

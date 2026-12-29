@@ -59,7 +59,7 @@ const place = (await stands(yuki)).level;
 await yuki.page.reload();
 await yuki.page.waitForFunction(() => window.browser, null, { timeout: 30000 });
 ok('after a reload one is in the same place, with the same thing chosen', await there(yuki, ONE) && (await stands(yuki)).level === place, await stands(yuki));
-await yuki.page.locator('.bar [data-mode=list]').click();
+await yuki.page.locator('.viewswitch [data-way=list]').click();
 await yuki.settle(900);
 await yuki.page.reload();
 await yuki.page.waitForFunction(() => window.browser, null, { timeout: 30000 });

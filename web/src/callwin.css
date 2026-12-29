@@ -80,7 +80,7 @@
 .call[data-size='small'] [data-status]:not(:empty) { grid-column: 1 / -1; grid-row: 2; padding: 0 16px 10px; max-width: 560px; justify-self: center; }
 
 /* A new line, for a moment under the row. That much is kept free between the row and what stands under it (`--under`), so it lies on nothing. */
-.call [data-latest] { --we-button-height: 22px; height: 22px; overflow: hidden; font-size: 12px; position: absolute; left: 50%; top: calc(100% + 1px); translate: -50% 0; width: max-content; max-width: min(480px, calc(100vw - 24px)); border-radius: 99px; background: var(--surface); box-shadow: var(--shadow); }
+.call [data-latest] { --we-button-height: 20px; height: 20px; overflow: hidden; font-size: 12px; position: absolute; left: 50%; top: calc(100% + 1px); translate: -50% 0; width: max-content; max-width: min(480px, calc(100vw - 24px)); border-radius: 99px; background: var(--surface); box-shadow: var(--shadow); }
 
 /* ---- what was said and found ---- */
 .call-said { overflow-y: auto; min-height: 0; }

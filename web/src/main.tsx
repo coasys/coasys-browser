@@ -331,7 +331,7 @@ const edges = () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : in
 world.window = () => ({ w: innerWidth, h: innerHeight - nav(), ...edges() });
 /** The window of a call stands at the left, under the tool bar, and its strip under the bar: the things of a level stand beside it, and not behind. */
 const besideCall = (): number => (!phone() && calls?.where && calls.size === 'middle' ? 392 : 0);
-const STRIP = 78;
+const STRIP = 84;
 /** The row under the bar, with the switch in its middle: a page that fills a level begins below it. */
 const ROW = 46;
 const underRow = (id: string): number => (id !== world.node && split(id).word === undefined && world.hasContent(id) ? ROW : 0);
@@ -340,7 +340,7 @@ let calls: Calls | undefined;
 let mySide: MySide | undefined;
 let sinceLine: SinceLine | undefined;
 /** The line that says what a place is for has its own room above the things of the level, until it is read. */
-const GREETING = 58;
+const GREETING = 100;
 const KNOWN = 'been-in';
 const been = new Set(JSON.parse(localStorage.getItem(KNOWN) ?? '[]') as string[]);
 let greeted: string | undefined;
@@ -590,13 +590,15 @@ const mode = (m: Mode) => {
 
 /** One view, or the map, round or as a tree. What is shown now is kept for back and forward, as with every other way. */
 const lookAt = (tree: boolean, view?: string): void => {
-  const was = [world.modeOf(plane.current), world.asTree(plane.current), map.viewing].join();
-  if (world.modeOf(plane.current) !== 'data') mode('data');
+  // Another way than the list was is one step already.
+  const other = world.modeOf(plane.current) !== 'data';
+  const was = [world.asTree(plane.current), map.viewing].join();
+  if (other) mode('data');
   else keepHere();
   if (view === undefined) world.setTree(plane.current, tree, plane.chosen);
   if (map.viewing !== view) map.view(view);
   map.soon();
-  if (was !== [world.modeOf(plane.current), world.asTree(plane.current), map.viewing].join() && !moving) step();
+  if (!other && !moving && was !== [world.asTree(plane.current), map.viewing].join()) step();
   tell();
 };
 /** How the level one is at can be looked at, in the order they stand: map, tree, its record, the list, and what other views there are. */

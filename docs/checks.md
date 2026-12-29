@@ -65,6 +65,7 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… AD4M_TOOLS=… AD4M_LINKS=… LINK_BUNDLE=… node scripts/people-world.mjs start
     AD4M_WORLD=… node scripts/check-people.mjs                    # names, invitations, calls between four people
     AD4M_WORLD=… node scripts/check-newplace.mjs                  # the set of the Coasys app, read back with We's own code; two people at two nodes
+    AD4M_WORLD=… LINK_BUNDLE=… node scripts/check-linklang.mjs     # over what a place is shared: the cards, a made-up language, the server's address, sealed links
     AD4M_WORLD=… node scripts/check-plan.mjs                      # an empty place, a set, a goal and what is below it, how it stands, a call: by two people at two nodes
     AD4M_WORLD=… node scripts/check-around.mjs                    # who is where, pointers, follow
     AD4M_WORLD=… node scripts/world-coasys.mjs                    # one more space, with the shapes of the Coasys app

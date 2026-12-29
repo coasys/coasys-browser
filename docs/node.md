@@ -27,6 +27,24 @@ shows the token; the page itself writes it nowhere.
 The AI of the node is asked for only in a build with `VITE_CONNECT_AI=yes` (`web/src/node/byConnect.ts`), as the one on the web is (`netlify.toml`). Without it the sign-in page
 gets no right whose name has a space in it: an older one refused that.
 
+### Over what a place is shared
+
+A new shared place has one line beside its name: "Shared over: …", and "change". Opened, it shows the link languages this node knows
+(`runtime.linkLanguageTemplates`), each with its name, its description, its author, what it means, and a field for every parameter the page does not fill by
+itself (`UID`, `uid`, `name`, `description`). `SERVER_URL` is the address of a link server: it begins with the node's own (`runtime.info`), and the page asks
+`/health` whether it answers. Another parameter is asked for under its name. What was chosen is kept on the device for the next place, and the question before
+an existing place is shared shows the same line. Code: `node/links.ts`, `linkpick.ts`.
+
+AD4M says of a language only its name, description, author and the names of its parameters. So what one does is said only of two the browser knows:
+
+- **The server link language** (`server-link-language`, with a `SERVER_URL`). Links are sealed before they leave the node and the server has no key
+  (`link-server`, `server-link-language`). Who is here, pointers, and what sets up a call go through the server unsealed. It sees who is in a place and when.
+- **Holochain** (`perspective-diff-sync`): no server. Who was away gets things when somebody who has them is online. It carries signals
+  (`neighbourhood.hasTelepresence` said so in a test place), so calls and "who is here" work over it.
+
+Where nothing was chosen, a language that needs no answer from anybody is taken: one over a server if the node names a server, else Holochain. The page of a
+place (DNA) says over what it is shared; a session that may not read about languages is not told.
+
 A source is called `<executor>/<uuid>`, and the executor itself `<executor>/node`, where the executor is its address: `127.0.0.1:12000`.
 These are names for this page. What is kept or sent to others has to go by the `ADDRESS` of the space.
 

@@ -84,9 +84,10 @@ of, as they were signed, and what somebody else changed since stays.
   cursor there, Enter sends, Shift+Enter begins a new line, Esc gives the keys back to the map. What was said opens over it as a sheet: closed, the last
   lines, or large, with the transcript of a call as a third tab. A pin puts it into the column at the left instead. Where a thing has no chat of its own
   one writes to the place it is in, and the line says which. What else stands at the lower edge of the map stands above it.
-- **Left, the outline** (`outline.ts`): press the last name in the bar, or O. The things of the space as a tree, on the rows of the list
-  (`things.ts`) with folds and a filter of its own: nothing opens or hides on the canvas. A press shows the thing where it stands, two go in. A
-  pin makes it a column.
+- **Left, the outline** (`outline.ts`): press the last name in the bar, or O. On the one map it is the tree the map has. A thing stands
+  under the parent the map uses, and nowhere else. Levels 0, 1 and 2 are open; what is deeper is folded, with a count of what is inside.
+  A kind, a person, and a message the browser brings are not rows. Where the one map is off, it is the rows of the list (`things.ts`).
+  Folds and the filter are its own: nothing opens or hides on the canvas. A press shows the thing where it stands, two go in. A pin makes it a column.
 - **Right, what is chosen** (`inspector.ts`): made from the description of its kind, always in the same order. What the browser can do with it
   on the canvas (open it there, connect it) is there too. About the place itself opens at the same side.
 - **Under the bar, the call** ([calls.md](calls.md)), as one row: faces, what one sends, the transcript, “more”, the window, leave. The row, the menu behind “more”

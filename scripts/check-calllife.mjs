@@ -46,7 +46,7 @@ const offered = (p, what, ms = 20000) => p.until((w) => document.querySelector('
 const live = (p) => p.page.evaluate(() => window.tracks.filter((t) => t.readyState === 'live').length);
 const window_ = (p) => p.page.evaluate(() => ({ call: !document.querySelector('.call').hidden, lobby: Boolean(document.querySelector('.lobby[open]')), live: window.tracks.filter((t) => t.readyState === 'live').length, in: window.browser.calls.on }));
 /** As the button of the door does it: also while the lobby is over everything. */
-const logOut = (p) => p.page.evaluate(() => document.querySelector('.ad4m button[name=leave]').click());
+const logOut = (p) => p.page.evaluate(() => { document.querySelector('.ad4m button[name=leave]').click(); document.querySelector('dialog.logout button[name=go]').click(); });
 
 /** Who logs out while the call is only being set up: the microphone and camera go off, and no call comes up later. */
 async function gone() {

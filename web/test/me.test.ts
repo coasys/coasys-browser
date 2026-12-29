@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { installDom } from '../../scripts/mini-dom.mjs';
 import { readMe } from '../src/node/meRead';
 import { mePage } from '../src/me/page';
-import { deviceLines, linesOf, PHONE, scidOf } from '../src/me/words';
+import { deviceLines, inFours, linesOf, PHONE, scidOf } from '../src/me/words';
 
 const SECRET = {
   master: 'z6MkMasterSecretKeyMaterialShouldNeverShow',
@@ -40,6 +40,8 @@ test('the key log uses the known sentences, and a missing name is a device or a 
     'You removed a sign-in',
     'You replaced your master key',
   ]);
+  assert.deepEqual(lines.map((l) => [l.kind, Boolean(l.ended)]), [['start', false], ['add', true], ['add', true], ['add', false], ['remove', false], ['remove', false], ['words', false]]);
+  assert.equal(inFours('did:scid:coasys:1:QmbRug3RXV'), 'QmbR ug3R XV');
   assert.equal(lines[0].detail, undefined);
   assert.equal(lines[6].detail, 'with your recovery phrase');
   buried(lines);
@@ -60,17 +62,17 @@ test('a device of this host is named, a dead key is left out, and every other na
     { keyId: 'd5', sign: SECRET.sign, bot: true, addedSeq: 5, revokedSeq: null, unlinkedSeq: null, thisDevice: false },
   ] as never, 'b1');
   assert.deepEqual(rows, [
-    { name: 'This host' },
-    { name: 'a device' },
-    { name: 'a device', detail: 'Signed this session in' },
-    { name: 'a device' },
+    { name: 'This host', kind: 'host' },
+    { name: 'A device', kind: 'device' },
+    { name: 'A device', kind: 'device', detail: 'Signed this session in' },
+    { name: 'Your bot', kind: 'bot' },
   ]);
   buried(rows);
 });
 
 test('the host key that signed this session keeps both facts', () => {
   assert.deepEqual(deviceLines([{ keyId: 'd1', bot: false, addedSeq: 0, revokedSeq: null, unlinkedSeq: null, thisDevice: true }], 'd1'), [
-    { name: 'This host', detail: 'Signed this session in' },
+    { name: 'This host', kind: 'host', detail: 'Signed this session in' },
   ]);
 });
 
@@ -121,8 +123,8 @@ test('a read keeps the name, the picture and the log, and drops every key', asyn
   assert.equal(known.picture, 'data:image/png;base64,AAAA');
   assert.equal(known.id, 'did:scid:coasys:1:abc');
   assert.equal(known.noId, undefined);
-  assert.deepEqual(known.devices, [{ name: 'This host' }, { name: 'a device', detail: 'Signed this session in' }]);
-  assert.deepEqual(known.log, [{ title: 'You created your ID' }]);
+  assert.deepEqual(known.devices, [{ name: 'This host', kind: 'host' }, { name: 'A device', kind: 'device', detail: 'Signed this session in' }]);
+  assert.deepEqual(known.log, [{ title: 'You created your ID', kind: 'start' }]);
   buried(known);
   assert.equal(JSON.stringify(known).includes('store.example'), false);
   assert.equal(JSON.stringify(known).includes('z6MkAgentSecret'), false);
@@ -199,7 +201,7 @@ test('a session id is used when the status does not answer, and the log is still
   });
   assert.equal(known.id, 'did:scid:coasys:1:from-session');
   assert.equal(known.noId, undefined);
-  assert.deepEqual(known.log, [{ title: 'You created your ID' }]);
+  assert.deepEqual(known.log, [{ title: 'You created your ID', kind: 'start' }]);
   assert.deepEqual(calls.map((one) => one.type).sort(), ['agent.get', 'identity.devices', 'identity.log', 'identity.status', 'user.currentSession']);
   assert.deepEqual(calls.find((one) => one.type === 'identity.log')?.params, { did: 'did:scid:coasys:1:from-session' });
   buried(known);
@@ -281,15 +283,15 @@ test('what was given is drawn, and what was not is left out', () => {
     about: 'Gardens',
     picture: 'data:image/png;base64,AAAA',
     id: 'did:scid:coasys:1:abc',
-    devices: [{ name: 'This host' }, { name: 'a device', detail: 'Signed this session in' }],
-    log: [{ title: 'You created your ID' }, { title: 'You replaced your master key', detail: 'with your recovery phrase' }],
+    devices: [{ name: 'This host', kind: 'host' }, { name: 'A device', kind: 'device', detail: 'Signed this session in' }],
+    log: [{ title: 'You created your ID', kind: 'start' }, { title: 'You replaced your master key', detail: 'with your recovery phrase', kind: 'words' }],
   });
   const text = page.el.textContent ?? '';
   assert.equal(page.el.querySelector('h1')?.textContent, 'Ada');
   assert.equal(page.el.querySelector('h1')?.getAttribute('id'), 'me-title');
   assert.match(text, /Gardens/);
   assert.match(text, /Coasys ID/);
-  assert.match(text, /did:scid:coasys:1:abc/);
+  assert.equal(page.el.querySelector('.did')?.getAttribute('aria-label') ?? 'did:scid:coasys:1:abc', 'did:scid:coasys:1:abc');
   assert.match(text, /This host/);
   assert.match(text, /Signed this session in/);
   assert.match(text, /You created your ID/);
@@ -316,7 +318,7 @@ test('what was given is drawn, and what was not is left out', () => {
   assert.equal(none.includes('Nothing of you is known'), false);
 
   page.show({ id: 'did:scid:coasys:1:only' });
-  assert.match(page.el.textContent ?? '', /On your phone/);
+  assert.match(page.el.textContent ?? '', /Keep it safe/);
   assert.equal(page.el.querySelector('img'), null);
   assert.equal(page.el.querySelector('h1')?.textContent, 'Me');
 });

@@ -1,5 +1,6 @@
 BUNDLE topics
   NAME "Topics and questions"
+  SAYS "Questions find answers"
   WHAT_FOR "What we talk about, what is not clear yet, and the answers"
   ICON tag
   COLOUR 40

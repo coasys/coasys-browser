@@ -1,5 +1,6 @@
 BUNDLE tasks
   NAME "Tasks"
+  SAYS "From open to done"
   WHAT_FOR "What has to be done, who does it, and how far it is"
   ICON check-square
   COLOUR 160
@@ -23,6 +24,7 @@ BUNDLE tasks
     ADDRESS "coasys://dna/tasks/"
     FOR Task
     WHAT_FOR "How a task gets done"
+    SAYS "A task gets done"
     STATE ( NAME open, WHAT_FOR "nobody has begun" )
     STATE ( NAME doing, WHAT_FOR "somebody is at it" )
     STATE ( NAME done, WHAT_FOR "nothing is left to do" )

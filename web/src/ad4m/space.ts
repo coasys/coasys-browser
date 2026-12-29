@@ -22,7 +22,8 @@ import { latest, putOf, SPOTS, spotsCan, spotTree } from '../spots';
 import { Literal } from '@coasys/ad4m';
 import { readDescription } from '../describe';
 import { choiceOf } from '../stand';
-import { copies, type Flow, groupOf, insideOf, intoOf, isReference, kindLabel, kindOf, Offers, readInto, type Run, runTree, SELF, type Shape, type Tie, tiedTo, valuesFor } from '../shapes';
+import { aspectsOf, type Beside, besideOf, type Edit, type Edits, editsIn, type Made, ofNote, ofShape as inShape, reshaped, whyNot, type Word } from '../dna-edit';
+import { copies, type Flow, groupOf, insideOf, intoOf, isReference, kindLabel, kindOf, Offers, type PropertyShape, readInto, type Run, runTree, SELF, type Shape, type Tie, tiedTo, valuesFor } from '../shapes';
 import { fileOf, type Json, MARK, MARK_FIELD, MARK_SHAPE, marksOf, SPOT, SPOT_FIELD, SPOT_SHAPE, spotOps, spotsOf, NOTE, noteOf, noteTarget, shapeJson, TUNED, VIEW, VIEW_FIELD, VIEW_SHAPE, viewsOf } from './kinds';
 import { bundleDna, flowMore, READY, readyDna } from './dna';
 import { type Change as Redress, type Dress, DRESSED, dressOf, recordOf, targets } from './dress';
@@ -39,7 +40,7 @@ import { sinceTree } from './since';
 import { SINCE } from '../since';
 import { clip, titleOf } from '../names';
 import { PLACE, placeName } from '../place-name';
-import { BOOKS, connectsOf, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
+import { BOOKS, connectsOf, FLOW_GIVES, FLOW_MANY, FLOW_SAYS, givesTarget, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
 import type { RpcError } from '../node/rpc';
 import { type Handle, type LinkSeen, NAMELESS, type Reader, type Row, SCHEME, SPACE } from './reader';
 import { KEY_WAIT, POLL_MS, QUIET_MS, stopAsking, waitingForKey, type KeyWaitStatus } from '../keywait';
@@ -243,17 +244,21 @@ export class Ad4mSpace implements PageSource {
     const { uuid, sharedUrl, name } = this.handle;
     if (!sharedUrl) return (this.begun = true), uuid;
     if (!this.unwatchLook) {
-      this.unwatchLook = this.reader.watch(uuid, (l) => { if (!this.looks && (l.predicate === SPACE.uuid || l.predicate === SPACE.url)) this.lookTimer ||= setTimeout(() => ((this.lookTimer = 0), this.askLook()), TOGETHER); });
+      this.unwatchLook = this.reader.watch(uuid, (l) => { if (l.author) this.passed?.(l.author); if (!this.looks && (l.predicate === SPACE.uuid || l.predicate === SPACE.url)) this.lookTimer ||= setTimeout(() => ((this.lookTimer = 0), this.askLook()), TOGETHER); });
       this.askLook();
     }
     return this.looks ?? (this.begun || (this.looks === undefined && !name.startsWith(SCHEME)) ? uuid : sharedUrl);
   }
   /** Over what it is shared, in words. Empty: the node did not say. */
-  private over?: string;
+  private over?: Awaited<ReturnType<NonNullable<Reader['over']>>> | null;
+  /** A statement came or went, and who made it. For who shows that something moves. */
+  passed?: (author: string) => void;
+  /** What the executor said of how it stands (`perspective.status`), when that was asked for here. */
+  stated?: (status: unknown) => void;
   private askOver(): void {
     this.ask('over', async () => {
       // A node that may not say it leaves the line out: nothing is asked again.
-      this.over = await this.reader.over!(this.handle.uuid).catch(() => '');
+      this.over = (await this.reader.over!(this.handle.uuid).catch(() => undefined)) ?? null;
       if (this.over) this.log.push({ address: '' });
     });
   }
@@ -743,7 +748,11 @@ export class Ad4mSpace implements PageSource {
   }
   /** A new kind, or more fields for one. What was there stays as the node has it. */
   private kind(t?: Tree, as?: { ticket?: number }): Tree {
-    const change = t ? shapeChange(t, this.kindsNow(), this.books()) : 'A kind is a SHAPE';
+    const it = t && editsIn(t);
+    const edits = it?.edits;
+    const name = t ? textOf(t, 'NAME') ?? '' : '';
+    if (edits && it.only) return this.steps('', 'Change a model', 'shape', name, as, async () => { await this.edit(name, edits); this.reshape(); });
+    const change = it ? shapeChange(it.rest, this.kindsNow(), this.books()) : 'A kind is a SHAPE';
     if (typeof change === 'string') return refusal('invalid', change);
     const ofWe = change.had && keptByWe(change.had.cls);
     if (ofWe && change.add.length) return refusal('invalid', `“${change.label || change.name}” ${WE_KEEPS}`);
@@ -764,8 +773,62 @@ export class Ad4mSpace implements PageSource {
         ...(change.had?.say?.[''] && change.whatFor !== (change.had.hint ?? '') ? { say: Object.fromEntries(Object.entries(change.had.say).filter(([k]) => k)) } : {}) };
       if (at && Object.keys(note).length) await this.writer!.note(uuid, at, NOTE, (was) => noteTarget({ ...(was ? noteOf(was) : {}), ...note }));
       if (at && ofWe && other) await this.writer!.note(uuid, at, TUNED, () => 'literal:string:true');
+      if (edits) await this.edit(name, edits, cls ?? shapeJson(change, this.known).target_class);
       this.reshape();
     });
+  }
+  /**
+   * Changes of the properties of a kind that is here. They are looked at with what is there at this moment, and looked for again when they are
+   * written: somebody else may write the whole shape between our reading and our writing.
+   */
+  private async edit(name: string, edits: Edits, cls = this.groups?.get(name)?.shape.cls): Promise<void> {
+    const { uuid } = this.handle;
+    const no = (message: string) => { throw { code: 409, message }; };
+    if (!cls) return no(`There is no ${name} here`);
+    const read = async (): Promise<Shape> => (await this.reader.shapes(uuid)).find((s) => s.cls === cls) ?? no(`${name} is not here any more`);
+    let made: Made | undefined;
+    const structural = edits.gone.length > 0 || edits.fields.some((f) => inShape(f.to));
+    for (let left = 4; ; left--) {
+      const now = await read();
+      made ??= await this.madeOf(cls);
+      const why = whyNot(edits, now, made);
+      if (why) return no(why);
+      if (!structural) break;
+      if (keptByWe(cls)) return no(`“${now.label ?? name}” ${WE_KEEPS}`);
+      const had = ((await this.writer!.shapesNow(uuid)).get(cls) as Json | undefined) ?? no(`${name} is not here any more`);
+      const properties = (had.properties as PropertyShape[]).filter((p) => !edits.gone.includes(p.name ?? '')).map((p) => { const f = edits.fields.find((x) => x.name === p.name); return f ? reshaped(p, f.to) : p; });
+      await this.writer!.register(uuid, [{ ...had, properties }]);
+      await new Promise((r) => setTimeout(r, 250 + Math.random() * 150));
+      const after = await read();
+      const holds = (f: Edit) => { const p = after.properties.find((x) => x.name === f.name); const is = p && aspectsOf(p); const bare = (l?: Word[]) => JSON.stringify(l?.map(({ value, label }) => [value, label])); return Boolean(is) && (['needed', 'many', 'type'] as const).every((k) => f.to[k] === undefined || is![k] === f.to[k]) && (!f.to.words || bare(is!.words) === bare(f.to.words)); };
+      if (edits.fields.every(holds) && !after.properties.some((p) => edits.gone.includes(p.name ?? ''))) break;
+      if (!left) return no('Somebody else changes the same model at this moment. Look what is there now, and try once more');
+    }
+    const at = (await read()).uri;
+    // Each property has a note of its own, so that two who change two of them do not meet. Written again when somebody wrote over it at the same moment.
+    for (const f of edits.fields.filter((x) => ofNote(x.to))) for (let left = 3; left; left--) {
+      const node = `${cls}.${f.name}`;
+      await this.writer!.note(uuid, node, NOTE, (was) => { const all = was ? noteOf(was) : {}; return noteTarget({ ...all, beside: besideOf((all.beside ?? {}) as Beside, f.to) }); });
+      await new Promise((r) => setTimeout(r, 150));
+      const p = (await read()).properties.find((x) => x.name === f.name);
+      const is = p && aspectsOf(p);
+      if (is && (['label', 'hide', 'is'] as const).every((k) => f.to[k] === undefined || is[k] === (typeof f.to[k] === 'string' ? (f.to[k] as string).trim() : f.to[k]))) break;
+    }
+    if (edits.order && at) await this.writer!.note(uuid, at, NOTE, (was) => noteTarget({ ...(was ? noteOf(was) : {}), order: edits.order!.to }));
+  }
+  /** What is made of a kind, as far as it can be looked at: what each of them has in a field. */
+  private async madeOf(cls: string): Promise<Made> {
+    const [MOST_ROWS, PAGE] = [5000, 1000];
+    const rows: Row[] = [];
+    let total: number | undefined;
+    for (let offset = 0; offset < MOST_ROWS; offset += PAGE) {
+      const got = await this.reader.query(this.handle.uuid, cls, { limit: PAGE, ...(offset ? { offset } : {}), count: true });
+      rows.push(...got.rows);
+      total ??= got.total;
+      if (got.rows.length < PAGE) { total = rows.length; break; }
+    }
+    const all = total !== undefined && rows.length >= total;
+    return { count: total ?? rows.length, values: (field) => (all ? rows.map((r) => [r[field] ?? []].flat().filter((v) => v !== null && v !== '')) : undefined) };
   }
   /** What of a bundle is not here yet. The same for everybody, so two who bring it at once bring one of each. */
   private bring(t?: Tree, as?: { ticket?: number }): Tree {
@@ -793,7 +856,14 @@ export class Ad4mSpace implements PageSource {
     return this.steps('', 'How things move', 'flow', change.name, as, async () => {
       const of = (source: string, predicate: string) => this.reader.links(uuid, { source, predicate });
       const states = uri ? await Promise.all([...new Set((await of(uri, 'ad4m://hasState')).map((l) => l.target))].map(async (at) => ({ uri: at, name: (await of(at, 'ad4m://stateName'))[0]?.target ?? '', value: Number((await of(at, 'ad4m://stateValue'))[0]?.target) }))) : [];
-      await this.writer!.state(uuid, flowMore(change, this.groups!.get(change.of)!.shape.cls, uri ? { uri, states } : undefined));
+      const cls = (kind: string) => this.groups!.get(kind)?.shape.cls ?? kind;
+      const facts = change.facts && { ...change.facts, ...(change.facts.gives ? { gives: change.facts.gives.map(cls) } : {}) };
+      const links = change.states.length || change.steps.length || !uri ? flowMore({ ...change, facts }, cls(change.of), uri ? { uri, states } : undefined) : [];
+      if (links.length) await this.writer!.state(uuid, links);
+      // Said anew of a flow that is there: one statement in place of the one before.
+      if (uri && facts?.many) await this.writer!.note(uuid, uri, FLOW_MANY, () => Literal.from(facts.many!).toUrl());
+      if (uri && facts?.says) await this.writer!.note(uuid, uri, FLOW_SAYS, () => Literal.from(facts.says!).toUrl());
+      if (uri && facts?.gives) await this.writer!.note(uuid, uri, FLOW_GIVES, () => givesTarget(facts.gives!));
       this.reshape();
     });
   }
@@ -1042,6 +1112,7 @@ export class Ad4mSpace implements PageSource {
     void this.writer!.status!(this.handle.uuid).then((raw) => {
       if (!this.keyHold || gen !== this.keyGen) return;
       this.keyStatus = raw as KeyWaitStatus;
+      if (raw) this.stated?.(raw);
       this.applyKey();
     }, (error: unknown) => { if (this.keyHold && gen === this.keyGen && stopAsking(error)) this.stopKey(); });
   }
@@ -1075,7 +1146,7 @@ export class Ad4mSpace implements PageSource {
     const { uuid, sharedUrl, state } = this.handle;
     const tree = n(sharedUrl ? 'NEIGHBOURHOOD' : 'PERSPECTIVE', uuid, n('NAME', this.name), n('ADDRESS', this.address), n('LOOK', this.look), n('ME', this.reader.me));
     if (state) tree[3].push(n('STATE', state));
-    if (sharedUrl && this.over) tree[3].push(n('OVER', this.over));
+    if (sharedUrl && this.over) tree[3].push(...(this.over.say ? [n('OVER', this.over.say)] : []), n('WAY', this.over.way, n('NAME', this.over.name), n('HOST', this.over.host)));
     else if (sharedUrl && this.over === undefined && this.reader.over) this.askOver();
     // How it stands with the others, in one word for whoever draws it. Nothing when all is well, or not known.
     const how = sharedUrl || state !== 'PRIVATE' ? HOW[state ?? ''] : undefined;
@@ -1179,7 +1250,7 @@ export class Ad4mSpace implements PageSource {
 
   // ---- what it looks like from outside ----
 
-  private face: { at: number; busy: boolean; about?: { whatFor?: string; hue?: number; picture?: string; cover?: string }; there: string[]; seen: Glimpse; seenTwice?: boolean } = { at: 0, busy: false, there: [], seen: new Glimpse() };
+  private face: { at: number; busy: boolean; about?: { whatFor?: string; hue?: number; picture?: string; cover?: string }; there: string[]; /** Who is online there, as far as the language says. */ on?: string[]; seen: Glimpse; seenTwice?: boolean } = { at: 0, busy: false, there: [], seen: new Glimpse() };
   /**
    * Somebody sees it from outside: its own record (`FACE`: a sentence, a colour, a picture), who is in it, and whether some of
    * them are in a call now. Three small questions, again when somebody still looks after a while. None of its content.
@@ -1191,7 +1262,7 @@ export class Ad4mSpace implements PageSource {
     const again = face.at > 0;
     face.busy = true;
     const { uuid, sharedUrl } = this.handle;
-    const before = JSON.stringify([face.about, face.there]);
+    const before = JSON.stringify([face.about, face.there, face.on]);
     const own = async () => {
       // For a kind it does not have a node waits 20 seconds, and with eight such questions on one line it answers nothing else.
       const [row] = (await this.reader.links(uuid, { source: FACE, predicate: 'ad4m://shape' })).length ? (await this.reader.query(uuid, FACE, { limit: 1, order: [['timestamp', 'ASC']] })).rows : [];
@@ -1201,13 +1272,13 @@ export class Ad4mSpace implements PageSource {
       const [picture, cover] = await Promise.all([row.avatar, row.coverImage].map((at) => (text(at) ? this.reader.picture(text(at)!) : undefined)));
       face.about = { whatFor: text(row.description) && clip(text(row.description)!, 300), hue: row.hue === undefined || row.hue === null || row.hue === '' || Number.isNaN(hue) ? undefined : hue, picture, cover };
     };
-    const calls = async () => void (face.there = this.writer!.knows(uuid) ? face.seen.read(await this.writer!.online(uuid)) : []);
+    const calls = async () => { const all = this.writer!.knows(uuid) ? await this.writer!.online(uuid) : []; face.on = all.map((a) => a.did).sort(); face.there = face.seen.read(all); };
     if (this.social) this.askMembers(again);
     if (!this.groups) this.askNews();
     // A space without such a record says no: then it is known by its name alone.
     void Promise.allSettled([own(), ...(sharedUrl && this.writer ? [calls()] : [])]).then(() => {
       Object.assign(face, { at: Date.now(), busy: false, seenTwice: again });
-      if (before === JSON.stringify([face.about, face.there])) return;
+      if (before === JSON.stringify([face.about, face.there, face.on])) return;
       this.log.push({ address: '' });
       this.tell();
     });
@@ -1215,7 +1286,7 @@ export class Ad4mSpace implements PageSource {
   /** Somebody who is in it, with the name and the picture they gave themselves. */
   private member(did: string): Tree {
     const said = this.people.has(did) ? this.said(did) : undefined;
-    return n('MEMBER', did, ...(said?.name ? [n('NAME', said.name)] : []), ...(said?.picture ? [n('PICTURE', said.picture)] : []));
+    return n('MEMBER', did, ...(said?.name ? [n('NAME', said.name)] : []), ...(said?.picture ? [n('PICTURE', said.picture)] : []), ...(this.face.on?.includes(did) ? [n('ONLINE')] : []));
   }
   /** A shared space with no kinds: why, as far as it is known, and since when. It is looked again by itself. */
   private bare?: { since: number; why: string; unchecked: number; timer?: ReturnType<typeof setTimeout> };
@@ -2100,7 +2171,8 @@ export class Ad4mSpace implements PageSource {
       );
       const named = [...this.groups].map(([name, g]) => [name, g.shape] as const);
       // A flow names the classes it is for; here a kind has its name in this space.
-      this.flows = flows.map((f) => ({ ...f, of: f.of.map((c) => named.find(([, s]) => s.cls === c || s.name === c)?.[0] ?? c) }));
+      const kindOfClass = (c: string) => named.find(([, s]) => s.cls === c || s.name === c)?.[0] ?? c;
+      this.flows = flows.map((f) => ({ ...f, of: f.of.map(kindOfClass), ...(f.gives ? { gives: f.gives.map(kindOfClass) } : {}) }));
       this.canvas = placeShape(shapes);
       this.form = talkForm(shapes);
       this.askHome();
@@ -2523,7 +2595,7 @@ const newId = (): string => `ad4m://obj/${Array.from(crypto.getRandomValues(new 
 /** A shape is links too: `sh://` ones, on the shape's own address. */
 const ofShape = ({ predicate: p }: LinkSeen): boolean => p.startsWith('sh://') || p.startsWith('http://www.w3.org/ns/shacl#') || p === NOTE || p === 'ad4m://shape' || p === 'ad4m://has_shape' || FLOWS.includes(p);
 /** What a flow is made of, too. The last links of one that comes are its steps. */
-const FLOWS = ['ad4m://has_flow', 'ad4m://flow_uri', 'ad4m://hasState', 'ad4m://hasTransition', 'ad4m://stateName', 'ad4m://stateValue', 'ad4m://actionName', 'ad4m://fromState', 'ad4m://toState', 'ad4m://consensusRule'];
+const FLOWS = ['ad4m://has_flow', 'ad4m://flow_uri', 'ad4m://hasState', 'ad4m://hasTransition', 'ad4m://stateName', 'ad4m://stateValue', 'ad4m://actionName', 'ad4m://fromState', 'ad4m://toState', 'ad4m://consensusRule', FLOW_GIVES, FLOW_MANY, FLOW_SAYS];
 
 /** The same tree. */
 function equal(a: Tree | null, b: Tree | null): boolean {

@@ -13,7 +13,7 @@ const p = await person(context, { shots: process.argv[2] });
 const { page } = p;
 const kinds = async () => (await page.locator('.tools:not([hidden]) [data-kind] .w').allInnerTexts()).map((s) => s.trim().toLowerCase());
 const look = (id) => page.evaluate((i) => { const f = document.querySelector(`.frame[data-path="${[...window.browser.plane.currentPath, i].join('/')}"]`); return { look: f?.dataset.look, faces: f?.querySelectorAll('.faces span').length ?? 0, glow: f?.hasAttribute('data-glow') }; }, id);
-const sentences = async () => (await page.locator('.flipside .dna-said p').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim());
+const sentences = async () => (await page.locator('.flipside :is(.dna-said p, .dna-said li, .dna-row1, .dna-about p)').allTextContents()).map((s) => s.replace(/\s+/g, ' ').trim());
 const bar = (l) => page.locator('.bar').getByText(l, { exact: true }).first();
 const data = (name) => readFileSync(new URL(`../trees/data/${name}.tree`, import.meta.url), 'utf8');
 
@@ -191,7 +191,8 @@ await p.settle(500);
 ok('DNA is on the other side, and one is where one was', (await p.at()) === 'hall|/?' && (await page.evaluate(() => window.browser.plane.current)) === 'hall|', await p.at());
 ok('in sentences', (await sentences()).includes('In it there can be a task, a poll, a person, a message, a call and a connection.') && (await sentences()).some((s) => /^The rules are kept by the group\./.test(s)), await sentences());
 await p.shot('10-dna');
-for (const w of ['a task', 'title', 'text']) { await page.locator('.flipside .dna-side [data-word]', { hasText: w }).first().click(); await p.settle(400); }
+await page.locator('.dna-about > summary').click();
+for (const w of ['a task', 'title', 'text']) { await page.locator('.flipside :is(.dna-side, .dna-about) [data-word]', { hasText: w }).first().click(); await p.settle(400); }
 ok('each word opens its own, down to text', /It is made of nothing else/.test((await sentences()).join()), await sentences());
 await p.shot('11-down-to-text');
 await page.keyboard.press('Alt+ArrowLeft');

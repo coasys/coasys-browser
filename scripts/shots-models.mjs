@@ -1,0 +1,78 @@
+/** Pictures of the models, the row that is changed and the diagram, of made-up perspectives: `PORT=… node scripts/shots-models.mjs <folder> [light]`. */
+import { mkdirSync } from 'node:fs';
+import { launch, person } from './lib.mjs';
+import { garden, kitchen, VIEW } from './modules-street.mjs';
+const [out, look] = process.argv.slice(2);
+mkdirSync(out, { recursive: true });
+setTimeout(() => { console.error('It took more than a minute'); process.exit(1); }, 60_000).unref();
+const browser = await launch();
+const make = async (size) => {
+  const w = await person(await browser.newContext({ viewport: size }), { shut: true, one: true });
+  const { page } = w;
+  if (look === 'light') await page.evaluate(() => window.browser.look.choose('glow-light'));
+  await page.evaluate(([a, b]) => { window.browser.world.hold('garden', a); window.browser.world.hold('kitchen', b); }, [garden(), kitchen()]);
+  await w.go('garden|');
+  await page.evaluate((v) => window.browser.install('garden', v, {}, true), VIEW);
+  const to = async (source, word) => { await page.evaluate(([s, x]) => window.browser.flip.open(s, { word: x }), [source, word]); await w.settle(400); };
+  /** The whole page, however long it is. */
+  const whole = async (name) => {
+    await page.evaluate(() => document.activeElement?.blur());
+    const h = await page.evaluate(() => { const p = document.querySelector('.flipside > .page'); return p.scrollHeight + innerHeight - p.clientHeight; });
+    await page.setViewportSize({ width: size.width, height: Math.min(2600, Math.max(size.height, h)) });
+    await w.settle(400);
+    await page.screenshot({ path: `${out}/${name}.png` });
+    await page.setViewportSize(size);
+    await w.settle(200);
+  };
+  const shot = async (name) => { await w.settle(300); await page.screenshot({ path: `${out}/${name}.png` }); };
+  return { w, page, to, whole, shot };
+};
+const { w, page, to, whole, shot } = await make({ width: 1440, height: 900 });
+await to('garden', '');
+await shot('A0-first');
+await to('garden', '@tasks');
+await whole('A1-tasks');
+await to('garden', '@affairs');
+await whole('A2-state-of-affairs');
+await to('kitchen', '@own');
+await whole('A3-six-models');
+// In the middle of a change.
+await to('garden', '@tasks');
+const row = (name) => page.locator(`[data-model=Task] [data-row="${name}"]`);
+await row('due').locator('.md-name').click();
+await row('due').locator('input.md-name').fill('ready by');
+await page.locator('[data-model=Task] .md-add button').first().click();
+await page.keyboard.type('Cost');
+await page.locator('[data-model=Task] [data-row^="+"] .md-kind').click();
+await page.locator('[data-model=Task] [data-row^="+"] .md-pick button', { hasText: 'number' }).click();
+await page.locator('[data-model=Task] [data-row^="+"] input.md-name').focus();
+await page.keyboard.press('Enter');
+await page.keyboard.type('Weather');
+await page.locator('[data-model=Task] [data-row^="+"]').last().locator('.md-kind').click();
+await page.locator('[data-model=Task] [data-row^="+"]').last().locator('.md-pick button', { hasText: 'choice' }).click();
+for (const t of ['dry', 'rain', 'any']) { await page.locator('[data-model=Task] input[name=word]').fill(t); await page.keyboard.press('Enter'); }
+await page.locator('[data-model=Task] .md-chip', { hasText: 'rain' }).click();
+await page.locator('.md-word [data-tint=water]').click();
+await page.locator('.dna-models').evaluate((e) => e.scrollIntoView({ block: 'start' }));
+await shot('B-editing');
+await page.locator('.md-bar .dna-pill').click();
+await page.evaluate(() => localStorage.setItem('dna-chart', 'yes'));
+await to('garden', '');
+await page.evaluate(() => window.browser.flip.close());
+await w.settle(300);
+await w.go('kitchen|');
+await to('kitchen', '@own');
+await whole('C1-diagram');
+await w.go('garden|');
+await to('garden', '@');
+await whole('C2-diagram-all');
+if (w.errors.length) console.log(w.errors);
+await page.context().close();
+const p = await make({ width: 390, height: 844 });
+await p.to('garden', '@tasks');
+await p.whole('P1-phone-tasks');
+await p.page.locator('[data-model=Task] [data-row=due] .md-name').click();
+await p.page.locator('[data-model=Task] [data-row=due] .md-kind').click();
+await p.shot('P2-phone-editing');
+if (p.w.errors.length) console.log(p.w.errors);
+await browser.close();

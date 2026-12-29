@@ -113,6 +113,7 @@ ok('We’s own Space reads the picture as a picture, and the colour', space?.nam
 /** A bright, busy picture: the worst there is to read on. */
 const busy = Buffer.from((await mira.page.evaluate(() => { const c = document.createElement('canvas'); c.width = 3000; c.height = 2000; const x = c.getContext('2d'); for (let i = 0; i < 600; i++) { x.fillStyle = `hsl(${(i * 47) % 360} 95% ${55 + (i % 4) * 12}%)`; x.fillRect((i * 331) % 3000, (i * 197) % 2000, 420, 260); } return c.toDataURL('image/png'); })).split(',')[1], 'base64');
 await mira.go(`${at.mira}|`, `${at.mira}|/?`);
+await mira.page.locator('.dna-about > summary').click();
 await mira.page.locator('.dna-look').click();
 const form = mira.page.locator('dialog.looks-of');
 ok('the form opens with what is there', (await form.locator('[data-sign="icon:boat"]').getAttribute('aria-pressed')) === 'true' && (await form.locator('[data-ground=sea]').getAttribute('aria-pressed')) === 'true');

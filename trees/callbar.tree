@@ -190,6 +190,22 @@ VIEW
                   DO ( CALL ( PROFILE call, NAME write ) )
                 we:icon ( PROP ( NAME name, VALUE "text-aa" ), PROP ( NAME size, VALUE "var(--call-icon, 24px)" ) )
         IF
+          TEST ( EXPR "call.writing" )
+          THEN
+            we:tooltip
+              PROP ( NAME content, VALUE "Read the transcript" )
+              PROP ( NAME placement, VALUE "bottom" )
+              we:button
+                PROP ( NAME variant, VALUE "ghost" )
+                PROP ( NAME gap, VALUE "tight" )
+                PROP ( NAME height, VALUE "var(--call-key, 46px)" )
+                PROP ( NAME data-do, VALUE "read-lines" )
+                PROP ( NAME label, EXPR "`${call.count} lines: read the transcript`" )
+                ON ( EVENT click )
+                  DO ( CALL ( PROFILE call, NAME read ) )
+                we:icon ( PROP ( NAME name, VALUE "article" ) )
+                we:text ( TEXT ( EXPR "`${call.count}`" ) )
+        IF
           TEST ( EXPR "call.open > 0" )
           THEN
             we:tooltip
@@ -360,6 +376,17 @@ VIEW
             ON ( EVENT click )
               DO ( CALL ( PROFILE call, NAME leave ) )
             we:icon ( PROP ( NAME name, VALUE "phone-x" ), PROP ( NAME size, VALUE "var(--call-icon, 24px)" ) )
+      # The last line, for a moment, under the row: where all of them are not to be seen anyway.
+      IF
+        TEST ( EXPR "call.latest && call.size == 'small' && !win.said" )
+        THEN
+          we:button
+            PROP ( NAME size, VALUE "sm" )
+            PROP ( NAME variant, VALUE "soft" )
+            PROP ( NAME data-latest, VALUE true )
+            ON ( EVENT click )
+              DO ( CALL ( PROFILE call, NAME read ) )
+            we:text ( PROP ( NAME truncate, VALUE true ), TEXT <call/latest> )
       IF
         TEST ( EXPR "win.sheet" )
         THEN

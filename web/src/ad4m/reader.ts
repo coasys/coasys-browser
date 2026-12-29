@@ -84,7 +84,8 @@ const noFetch = ((what: unknown) => {
   return Promise.reject(new Error('Read only: no HTTP calls'));
 }) as typeof fetch;
 
-export interface Handle { uuid: string; name: string; sharedUrl?: string; state?: string }
+/** `author`: who shared it, as the neighbourhood's own signed expression says. */
+export interface Handle { uuid: string; name: string; sharedUrl?: string; state?: string; author?: string }
 export type Row = Record<string, unknown> & { id: string };
 export interface Rows { rows: Row[]; total?: number }
 /** `author` and `at`: who said it and when, where that is told. `gone`: it was taken away. `verdict`, `person` and `byBot`: what the host judged, when it said. */
@@ -297,7 +298,7 @@ export async function connect(url: string, token: string, patient = false): Prom
     },
     spaces(changed) {
       // The operator of a node is told of the spaces of its guests too. They are not his.
-      const tell = (list?: { uuid: string; name: string; sharedUrl?: string | null; state?: string | null; owners?: string[] | null }[]) => list && changed(list.filter((p) => !p.owners?.length || p.owners.includes(me)).map(({ uuid, name, sharedUrl, state }) => ({ uuid, name, sharedUrl: sharedUrl ?? undefined, state: state ?? undefined })));
+      const tell = (list?: { uuid: string; name: string; sharedUrl?: string | null; state?: string | null; owners?: string[] | null; neighbourhood?: { author?: string } | null }[]) => list && changed(list.filter((p) => !p.owners?.length || p.owners.includes(me)).map(({ uuid, name, sharedUrl, state, neighbourhood }) => ({ uuid, name, sharedUrl: sharedUrl ?? undefined, state: state ?? undefined, author: neighbourhood?.author })));
       const all = ad4m.perspective.all();
       all.subscribe((s) => tell(s.value));
       void all.then(tell, (e) => console.warn('perspectives', e));

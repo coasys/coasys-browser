@@ -94,6 +94,18 @@ export function seatFor(body: Box, size: Size, solids: Solid[], free: Box, was?:
   return best;
 }
 
+/** Where no seat beside a thing is free: the spot nearest to it that lies on none of `taken`, when there is one not farther than `most`. */
+export function clearAt(free: Box, body: Box, size: Size, taken: Box[], most: number): [number, number] | undefined {
+  const [w, h] = size;
+  const [bx, by] = [(body[0] + body[2]) / 2, (body[1] + body[3]) / 2];
+  let [found, least]: [[number, number] | undefined, number] = [undefined, most];
+  for (let y = free[1] + h / 2; y <= free[3] - h / 2; y += 8) for (let x = free[0] + w / 2; x <= free[2] - w / 2; x += 8) {
+    const d = Math.hypot(x - bx, y - by);
+    if (d < least && !taken.some((t) => over(boxAt(x, y, size), t) > 0)) [found, least] = [[x, y], d];
+  }
+  return found;
+}
+
 /** From the middle of the window towards something outside of it, as far as the edge. `to`: a point, or an angle. */
 export function edgeAt(free: Box, to: { x: number; y: number } | number, size: Size): { x: number; y: number; angle: number } {
   const [cx, cy] = [(free[0] + free[2]) / 2, (free[1] + free[3]) / 2];

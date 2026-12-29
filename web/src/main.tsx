@@ -751,6 +751,7 @@ maybes = new Maybes({
   suggest: new Suggest({ tree: (id) => world.tree(id), about: (source, address) => world.about(source, address), allOf: (source) => world.allOf(source), open: openAt, does: (...a) => world.does(...a) }),
   to: async (source) => { if (split(plane.current).source !== source || !world.map(plane.current) || plane.current !== `${source}|`) await plane.go(world.wayTo(`${source}|`)); if (world.modeOf(plane.current) === 'list') mode('data'); map.shut(); },
   clear: () => { if (phone()) shut('talk'), called.hush(); },
+  stood: () => callers!.look(),
 });
 map.drawn = () => (maybes!.drawn(), callers!.drawn());
 map.skips(callers.has);

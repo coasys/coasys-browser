@@ -68,7 +68,7 @@ await p.go();
 await p.page.waitForFunction(() => /did:scid/.test(document.querySelector('dialog.me-page').textContent), null, { timeout: 8000 }).catch(() => {});
 await toMe(p.page);
 const mePageSays = await p.page.evaluate(() => { const d = document.querySelector('dialog.me-page'); return { open: d.open, text: d.innerText }; });
-ok('my face leads to the page of me, with the Coasys ID, a device and the key log', mePageSays.open && /did:scid/.test(mePageSays.text) && /This host|a device/.test(mePageSays.text) && /You created your ID/.test(mePageSays.text), mePageSays);
+ok('my face leads to the page of me, with the Coasys ID, a device and the key log', mePageSays.open && /did:scid/.test(mePageSays.text) && /This host|A device/.test(mePageSays.text) && /You created your ID/.test(mePageSays.text), mePageSays);
 if (process.argv[2]) await p.page.screenshot({ path: `${process.argv[2]}/me.png` });
 await p.page.keyboard.press('Escape');
 await toSettings(p.page, 'connection');

@@ -6,7 +6,8 @@
 import { el, layer, press } from './layer';
 import { icon } from '../icon';
 import { chooser } from './picture';
-import { type Change, PHONE, type MeKnown } from './words';
+import { rings } from './rings';
+import { type Change, inFours, PHONE, type MeDevice, type MeKnown } from './words';
 
 export interface MePage {
   readonly el: HTMLDialogElement;
@@ -44,10 +45,14 @@ const section = (title: string, id: string, lead: string): HTMLElement => {
   return box;
 };
 
-const line = (name: string, detail?: string): HTMLElement => {
+const SIGNS: Record<MeDevice['kind'], string> = { host: 'hard-drives', bot: 'robot', device: 'device-mobile' };
+/** A device, as Coasys ID has them: its sign in the colour of what counts as you, its name, and what is known of it. */
+const line = (device: MeDevice): HTMLElement => {
   const row = el('li');
-  row.append(el('span', 'sname', name));
-  if (detail) row.append(el('span', 'ssub', detail));
+  const words = el('span', 'btext');
+  words.append(el('span', 'sname', device.name));
+  if (device.detail) words.append(el('span', 'ssub', device.detail));
+  row.append(icon(SIGNS[device.kind], 'nic'), words);
   return row;
 };
 
@@ -186,8 +191,14 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
       head.append(no);
     }
     if (known.id) {
-      const id = el('p', 'me-id');
-      id.append(el('span', 'what', 'Coasys ID'), el('span', 'did', known.id));
+      const id = el('div', 'me-id');
+      const did = known.id;
+      const whole = el('p', 'did', inFours(did));
+      // Read letter by letter in fours by nobody: a screen reader gets it whole.
+      whole.setAttribute('aria-label', did);
+      const copy = press('Copy', () => void navigator.clipboard?.writeText(did).then(() => { copy.textContent = 'Copied'; }), 'me-change');
+      copy.setAttribute('aria-label', 'Copy your Coasys ID');
+      id.append(el('h2', '', 'Your Coasys ID'), whole, copy);
       head.append(id);
     } else if (known.noId) head.append(el('p', 'me-none', 'This host has no Coasys ID.'));
 
@@ -199,25 +210,16 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
       main.append(none);
     }
     if (known.devices) {
-      const box = section('Devices', 'me-devices', 'Whoever has one of these keys counts as you.');
+      const box = section('Your devices', 'me-devices', 'Whoever has one of these keys counts as you.');
       if (known.devices.length) {
         const list = el('ul', 'me-devs');
-        for (const device of known.devices) list.append(line(device.name, device.detail));
+        for (const device of known.devices) list.append(line(device));
         box.append(list);
       } else box.append(el('p', 'me-none', 'No device is listed.'));
       main.append(box);
     }
-    if (known.log) {
-      const box = section('What happened with your keys', 'me-log-title', 'The key log. Everybody can check it, and nobody can change what is in it. A date is not known here.');
-      if (known.log.length) {
-        const list = el('ol', 'me-log');
-        for (const entry of known.log) list.append(line(entry.title, entry.detail));
-        box.append(list);
-      } else box.append(el('p', 'me-none', 'The key log has no line.'));
-      main.append(box);
-    }
     if (known.id) {
-      const box = section('On your phone', 'me-phone', 'The master key stays on your phone. This page does not hold it.');
+      const box = section('Keep it safe', 'me-phone', 'The master key stays on your phone. This page does not hold it.');
       const list = el('ul', 'me-phone-list greyed');
       for (const text of PHONE) { const row = el('li'); row.append(el('span', 'unseen', 'Not available here. '), el('span', 'sname', text)); list.append(row); }
       box.append(list);
@@ -233,6 +235,13 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
         row.append(b);
       }
       main.append(row);
+    }
+    if (known.log) {
+      const box = section('Your key log', 'me-log-title', 'Everybody can check it, and nobody can change what is in it. Your host does not say the dates.');
+      if (known.log.length) {
+        box.append(rings(known.log));
+      } else box.append(el('p', 'me-none', 'The key log has no line.'));
+      main.append(box);
     }
     // What had the focus is made anew.
     const at = document.activeElement;

@@ -114,7 +114,7 @@ export class SinceLine {
     if (!v.base || v.put) return;
     const me = this.host.me(v.source)!;
     // Nor are thousands of things gone through again with every look: only when the map or what was said is another.
-    const map = this.host.world.map(`${v.source}|`);
+    const map = this.host.world.allOf(v.source);
     const settled = Date.now() >= v.arrived + SETTLE;
     if (!map || (v.was.map === map && v.was.settled === settled)) return;
     const things = this.things(v.source, map);
@@ -126,7 +126,7 @@ export class SinceLine {
   }
 
   /** The things of the map of a space, with what of each can be new. */
-  private things(source: string, m: NonNullable<ReturnType<Levels['map']>>): { list: Thing[]; follows: Set<string>; whole: boolean } {
+  private things(source: string, m: NonNullable<ReturnType<Levels['allOf']>>): { list: Thing[]; follows: Set<string>; whole: boolean } {
     let whole = true;
     const list = m.things.flatMap((x): Thing[] => {
       const { address } = split(x.id);

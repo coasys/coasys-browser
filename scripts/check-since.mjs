@@ -233,6 +233,23 @@ await hide(mira, false);
 ok('a tab that lay hidden over night says it too, with no reload', await poll(async () => (await line(mira))?.slice(1).join(', ') === '1 new', 20000), [await line(mira), await shining(mira)]);
 await mira.page.locator('.since .x').click();
 
+// ---- a place that was left as a list ----
+await clock(mira, 3 * NIGHT + 20 * MIN);
+await enter(mira, 'mira');
+await mira.page.locator('.bar [data-mode=list]').click();
+await mira.settle(1500);
+await home(mira);
+await write(make('listed', 'Written while the place was left as a list', 'red'));
+await needs('goal', 'soa://listed');
+await new Promise((r) => setTimeout(r, 4000));
+await clock(mira, 4 * NIGHT);
+await mira.go(at('mira'));
+ok('also in a place that was left as a list', await poll(async () => (await line(mira))?.slice(1).join(', ') === '1 new', 20000), [await line(mira), await mira.page.evaluate(() => window.browser.world.modeOf(window.browser.plane.current))]);
+await mira.page.locator('.since .x').click();
+await mira.page.locator('.bar [data-mode=data]').click();
+await mira.settle(1500);
+await home(mira);
+
 // ---- a place of We: messages and calls are collections there ----
 if (world.blossom) {
   const theirs = (await outside.perspective.all()).find((x) => x.uuid === world.blossom.yuki);
@@ -253,7 +270,7 @@ if (world.blossom) {
   for (const op of ops) await theirs.mutate([op]);
   for (let i = 1; i <= 2; i++) await theirs.mutate([text(`heard${i}`, `Heard line ${i}.`, under('t://call2'), 'spoken')]);
   await new Promise((r) => setTimeout(r, 5000));
-  await clock(mira, 4 * NIGHT);
+  await clock(mira, 4 * NIGHT + 40 * MIN);
   await visit();
   ok('in a place of We: what was typed are messages, what was heard is not, and there is the call', await poll(async () => (await line(mira))?.slice(1).join(', ') === '1 new, 2 messages, a call', 20000), await line(mira));
   await mira.settle(1500);

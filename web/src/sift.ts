@@ -17,7 +17,6 @@ export class Strip {
   private clear = el('button', 'clear', 'Clear');
   private toggle = el('button', 'show');
   private offer = el('div', 'offer');
-  private other = el('button', 'other');
   private wide = false;
   private id = '';
   private drawn = '';
@@ -47,11 +46,8 @@ export class Strip {
     };
     const box = el('div', 'box');
     box.append(icon('funnel'), this.field, this.facets, this.count, this.clear);
-    // On a phone the bar has no room for the switch: it stands here.
-    this.other.type = 'button';
-    this.other.onclick = () => this.show(this.asList ? 'data' : 'list');
     const row = el('div', 'line');
-    row.append(this.toggle, box, this.other);
+    row.append(this.toggle, box);
     this.el.append(row, this.offer);
     plane.listeners.states.add(() => this.fade());
     addEventListener('keydown', (e) => {
@@ -102,8 +98,6 @@ export class Strip {
     const open = this.wide || this.asList || isOn(this.sift);
     this.el.toggleAttribute('data-open', open);
     this.el.toggleAttribute('data-on', isOn(this.sift));
-    const other = this.asList ? 'Canvas' : 'List';
-    if (this.other.title !== other) (this.other.title = other), this.other.setAttribute('aria-label', `Show as ${other.toLowerCase()}`), this.other.replaceChildren(icon(this.asList ? 'circles-three' : 'list-bullets'));
     const more = world.offersList(id);
     const offer = more && `${more.shown.toLocaleString('en-GB')} of ${more.of.toLocaleString('en-GB')} stand here.`;
     if (this.offer.dataset.now !== (offer ?? '')) {

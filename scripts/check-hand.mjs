@@ -9,7 +9,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { atMap, outside, poll } from './hands.mjs';
-import { Ad4mClient, counter, launch, person } from './lib.mjs';
+import { Ad4mClient, counter, launch, openKey, person } from './lib.mjs';
 const { ok, end } = counter();
 const { PART, AD4M_WORLD } = process.env;
 const does = (part) => (PART ? PART === part : true);
@@ -99,7 +99,9 @@ if (does('round')) {
   // ---- all of it ----
   await mira.clear();
   const before = await mira.spots();
+  await openKey(mira.page);
   await mira.page.locator('.map-legend .tidy').click();
+  await mira.page.keyboard.press('Escape');
   ok('Tidy up for all: nothing has a pin any more', await poll(async () => (await mira.page.evaluate(() => window.browser.world.byHand(window.browser.plane.current))) === 0 && (await yuki.page.evaluate(() => window.browser.world.byHand(window.browser.plane.current))) === 0, 8000));
   await mira.settle(500);
   await mira.back();
@@ -373,7 +375,7 @@ if (does('words')) {
   await page.locator('.line-ask input').fill('waits for');
   await page.locator('.line-ask input').press('Enter');
   await poll(async () => (await lines()).length === 2);
-  await page.locator('.map-legend .place button', { hasText: 'Tree' }).click();
+  await page.locator('.viewswitch [data-way=tree]').click();
   await p.settle(1300);
   await p.shot('3-tree');
   ok('in the tree the lines have their words too', (await page.evaluate(() => window.browser.map.lines_.filter((l) => l.box).length)) === 2, await page.evaluate(() => window.browser.map.lines_));
@@ -412,7 +414,7 @@ ${Array.from({ length: n }, (_, i) => `    RECORD a${i} ( title "State number ${
   await p.until(() => window.browser.world.map('many|')?.things.length >= 650, null, 20000);
   await p.settle(1500);
   for (const tree of [false, true]) {
-    if (tree) { await page.locator('.map-legend .place button', { hasText: 'Tree' }).click(); await p.settle(1500); }
+    if (tree) { await page.locator('.viewswitch [data-way=tree]').click(); await p.settle(1500); }
     const at = await page.evaluate(() => { const { map } = window.browser; const s = map.spots(); const r = document.querySelector('.stage').getBoundingClientRect(); return [s.x[3] + r.x, s.y[3] + r.y]; });
     await page.mouse.move(...at);
     await page.mouse.down();

@@ -108,7 +108,7 @@ const CASES = {
     ok('in the tree it stands the same', (await m.up(PLAN)) === FAIR && (await m.up(BREAD)) === SOUP);
     await m.shot('5-tree');
     await m.tree(false);
-    await m.page.locator('.bar [data-mode=list]').click();
+    await m.page.locator('.viewswitch [data-way=list]').click();
     await m.settle(900);
     const rows = () => m.page.evaluate(() => { const { world, plane } = window.browser; return world.board(plane.current).sections.map((s) => [s.label.toLowerCase(), ...Array.from({ length: s.lines() }, (_, i) => { const l = s.line(i); return l ? `${'>'.repeat(l.deep)}${world.label(world.idAt(plane.current, l.address)).name}` : '…'; })]); });
     const openAll = () => m.page.evaluate(() => { const { world, plane } = window.browser; const b = world.board(plane.current); for (const s of b.sections) for (let i = 0; i < s.lines(); i++) { const l = s.line(i); if (l?.kids && !l.open) s.toggle(l.address); } b.tell(); });
@@ -119,7 +119,7 @@ const CASES = {
     ok('in the List it opens below its topic, as deep as it goes', topics.includes(`${FAIR}\n>${PLAN}`) && topics.includes(`${FOOD}\n>${SOUP}\n>>${BREAD}`), list);
     ok('and one below another of its kind stands there and not at the top too', tasks.includes(`${SOUP}\n>${BREAD}`) && !tasks.includes(`\n${BREAD}`), tasks);
     await m.shot('6-list');
-    await m.page.locator('.bar [data-mode=data]').click();
+    await m.page.locator('.viewswitch [data-way=map]').click();
     await m.settle(900);
     // ---- off again ----
     await m.choose(SOUP);

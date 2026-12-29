@@ -105,6 +105,9 @@ stands, and what was said. The List has the calls as a part of their own. `scrip
 said a line is who signed it. The lines are texts of the call with `source: spoken`. "Not me" leaves one out, muted writes nothing. Speech
 is told from silence by We's code, in the page.
 
+When the call is its row alone, the last line said stands under it for a moment. That much is always free between the row and what is below (`--under` in `plane.css`):
+the line covers nothing one presses, and nothing moves for it.
+
 It is read in the panel of the chat (`side.ts`). While one is in a call that has a tab "Transcript": all lines, who said each and when, the
 newest in sight unless one reads further up, and faint below them what is heard of oneself and is not a line yet. When somebody switches it on,
 everybody in the call is told in one line that it goes into the chat of the place. What is typed meanwhile goes into that chat, also at the
@@ -145,5 +148,5 @@ looks. A name is what somebody says about themselves. So the DID is in the title
 beside the name (`ALIKE`) where two people of a space have the same one, and where somebody is called "You". A press on a face, in a call, on the map or in the chat, opens one card (`profile.ts`) with the picture, the name, the bio, the links and whether it is a bot. What was not written is left out. With no name the heading is "Somebody", never the key. Letters of other alphabets
 that look alike are not noticed. A picture comes from a language the executor has already, never from an address on the web.
 
-A shared space has a group `People`, for a session that may ask who is in it (`neighbourhood:READ`), and "Invite" on its rim: an action of
-kind `copy`, which the host copies and sends nowhere.
+A shared space has a group `People`, for a session that may ask who is in it (`neighbourhood:READ`). A shared space has "Invite": an action of kind `copy`, which the host copies and sends nowhere: a link of the app into the place ([map](map.md)). It is a button at
+the right of the top bar (and stands on "About this place"), and a press hangs the link under the bar.

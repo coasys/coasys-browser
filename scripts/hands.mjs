@@ -27,7 +27,7 @@ export async function atMap(browser, world, who, place, { shots, name = `${who}-
     undoTitle: () => page.evaluate(() => document.querySelector('.tools [data-tool=undo]')?.title ?? ''),
     back: async (times = 1) => { for (let i = 0; i < times; i++) await page.keyboard.press('Control+z'); },
     again: async (times = 1) => { for (let i = 0; i < times; i++) await page.keyboard.press('Control+Shift+z'); },
-    tree: async (on = true) => { await page.locator('.map-legend .place button', { hasText: on ? 'Tree' : 'Round' }).click(); await p.settle(1300); },
+    tree: async (on = true) => { await page.locator(on ? '.viewswitch [data-way=tree]' : '.viewswitch [data-way=map]').click(); await p.settle(1300); },
     /** Take a thing and pull it to a point of the window, in steps, and let it go there unless `hold`. */
     drag: async (from, to, { hold = false, steps = 12 } = {}) => {
       const a = typeof from === 'string' ? await self.still(from) : from;

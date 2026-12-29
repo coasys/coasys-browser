@@ -68,6 +68,8 @@ export interface Setting {
   forget?(): void;
   /** Whether the view for a kind is one that somebody chose or a place brought: then it is what one sees first. */
   brought?(what: string, source: string): boolean;
+  /** All the views somebody brought for a kind, by name. */
+  others?(what: string, size: '' | 'large', source: string): string[];
   asks(view: string): string[];
   /** The interfaces of what is said in a talk. */
   talk?(): string[];
@@ -818,6 +820,12 @@ export class Levels {
     return this.actionsOf(id).filter((a) => !['edit', 'place', 'put', 'take'].includes(a.kind)).map((a) => ({ ...this.asking(`${id}/!${a.name}`, source, address, a, a.params, Object.fromEntries(a.params.filter((p) => p.now !== undefined).map((p) => [p.name, p.now]))), danger: a.kind === 'delete' || Boolean(a.confirm) }));
   }
   noteOf = (id: string): string => this.rimNote(id);
+  /** The link a shared place is joined with, as something to ask: nothing where the place is mine alone. */
+  invite(source: string): Ask | undefined {
+    const id = `${source}|`;
+    const action = this.actionsOf(id).find((a) => a.kind === 'copy' && a.name === 'invite');
+    return action && this.asking(`${id}/!${action.name}`, source, '', action, []);
+  }
   /** What else is offered at the level one is in: on its rim, not as circles. */
   rim(id: string): Rim | undefined {
     const { source, address, field, make } = split(id);
@@ -864,6 +872,22 @@ export class Levels {
     const fit = t[0] === 'GROUP' ? this.setting.fits(textOf(t, 'OF') ?? '', source) : this.setting.fits(t[0], source);
     // Whatever offers actions, or is a node, can be shown by the view for any record: fields, then what can be done.
     return fit ?? (part(t, 'CAN')?.[3].length ? 'record' : undefined);
+  }
+
+  /** What else shows a level, beside the view above: what somebody brought for its kind, and what is made to show one of them whole. */
+  otherViews(id: string): { view: string; card: boolean }[] {
+    const { source, address, field, make, word } = split(id);
+    const t = !address || field || make || word !== undefined || this.asleep(source) ? undefined : this.tree(id);
+    if (!t || !['GROUP', 'RECORD'].includes(t[0])) return [];
+    const [kind, one] = [textOf(t, 'OF') ?? '', t[0] === 'RECORD'];
+    const large = one ? this.setting.card?.(kind, 'large', source) : undefined;
+    return [...(large ? [{ view: large, card: true }] : []), ...(this.setting.others?.(kind, one ? 'large' : '', source) ?? []).map((view) => ({ view, card: one }))];
+  }
+  /** Whether the things of a level stand on a map, round or as a tree, when it is not shown as something else. */
+  standsOnMap(id: string): boolean {
+    if (id === this.root || id === EXAMPLES || id === this.node) return false;
+    if (this.modeOf(id) === 'data') return Boolean(this.map(id));
+    return Boolean(this.setting.one) && this.modes(id).includes('data') && (id === `${split(id).source}|` || this.holds(id));
   }
 
   /** The fragment a thing is drawn with, if there is one for its kind: by its size on the screen, and whether one is in it. */

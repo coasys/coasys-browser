@@ -61,7 +61,7 @@ for (const [size, button] of [['large', 'larger'], ['middle', 'smaller'], ['smal
   await mira.shot(`51-call-${size}`);
 }
 ok('it can be a small row', await mira.page.evaluate(() => { const r = document.querySelector('.call').getBoundingClientRect(); return document.querySelector('.call').dataset.size === 'small' && r.height <= 72; }), await mira.page.evaluate(() => document.querySelector('.call').getBoundingClientRect().height));
-ok('under the row nothing of the space is hidden: “Invite” can be pressed', await mira.page.evaluate(() => { const b = [...document.querySelectorAll('.rim button')].find((e) => e.textContent === 'Invite'); if (!b) return false; const r = b.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b; }));
+ok('beside the row of the call “Invite” in the bar can be pressed', await mira.page.evaluate(() => { const b = document.querySelector('.bar [data-invite]'); if (!b) return false; const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }));
 await mira.go(`${at.mira}|`, `${at.mira}|Topic`);
 ok('it goes on while one moves around', (await comes(mira)) > 50 && (await mira.page.locator('.call').isVisible()));
 await mira.go();

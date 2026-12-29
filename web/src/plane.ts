@@ -495,7 +495,7 @@ export class Plane {
     const all = [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...boxes.map((b) => b[i])));
     // With the handles at their corners. Above and below there is room for these already.
     const [x0, y0, x1, y1] = [all[0] - 8, all[1], all[2] + 24, all[3]];
-    const [west, east, north, south] = [left + e.left, this.vw - (side ? side + 16 : e.right), under + (top ? 16 : e.top), this.vh - e.bottom];
+    const [west, east, north, south] = [left + e.left, this.vw - (side ? side + 16 : e.right), under + (said ? 16 : e.top), this.vh - e.bottom];
     // What comes or goes while somebody looks does not move the picture, as long as all of it can be seen.
     const key = `${this.sides()} ${said} ${d}`;
     const had = this.stages.get(id);
@@ -1428,8 +1428,16 @@ export class Plane {
     if (Math.abs(to.x - this.cam.x) * to.k > 1 || Math.abs(to.y - this.cam.y) * to.k > 1 || Math.abs(to.k / this.cam.k - 1) > 0.002) this.fly(to, this.current, this.current, undefined, ASIDE_MS);
   }
 
+  /** A page has another room than a map: that is taken at once with the change, or the next press would still be for the room before. Where somebody looks at a map stays. */
+  private roomed(): void {
+    if (this.sides() === this.aside) return;
+    const [was, away] = [{ ...this.cam }, this.away];
+    this.measure();
+    if (away === 'moved' && this.world.extent?.(this.current)) (this.cam = was), (this.away = away), this.write();
+  }
   /** The world changed: a frame switched between its template and its data. */
   refresh(): void {
+    this.roomed();
     const now = this.frames.get(this.path.join('/'));
     if (now?.content) this.unmount(now);
     this.layout();
@@ -1439,6 +1447,7 @@ export class Plane {
 
   /** The same level drawn another way, at once and without a flight. */
   swap(): void {
+    this.roomed();
     const key = this.path.join('/');
     const was = this.frames.get(key);
     if (was?.content) this.unmount(was);

@@ -136,15 +136,37 @@ export async function person(context, { url, token, query = '', shots, name = ''
   await self.settle(700);
   return self;
 }
+/** How one looks at a level, at the switch in the middle under the bar: `map`, `tree`, `list`, or the beginning of a name, `view:`. Also where it is one button that opens. */
+export const lookAs = async (page, way) => {
+  const one = page.locator('.viewswitch [data-way=all]');
+  const more = page.locator('.viewswitch [data-way=more]');
+  const there = page.locator(`.viewswitch [data-way^="${way}"]`);
+  if (await there.count()) return there.first().click();
+  await ((await one.count()) ? one : more).click();
+  await page.locator(`.viewswitch-all [data-way^="${way}"]`).first().click();
+};
+/** The ways there are, by what they say, and which one is on. */
+export const waysOf = async (page) => {
+  const read = (q) => page.locator(`${q} [data-way]`).evaluateAll((l) => l.map((b) => ({ key: b.dataset.way, says: b.querySelector('span').textContent, on: b.getAttribute('aria-pressed') === 'true' })));
+  const one = page.locator('.viewswitch [data-way=all]');
+  if (!(await one.count())) return read('.viewswitch');
+  await one.click();
+  const all = await read('.viewswitch-all');
+  await page.keyboard.press('Escape');
+  return all;
+};
+/** What the colours say, wide: all its words and what can be pressed there. */
+export const openKey = async (page) => { if ((await page.locator('.side-key').getAttribute('aria-expanded')) !== 'true') await page.locator('.side-key').click(); };
+
 /** Cards and circles of the level that lie under something the browser has fixed on the window, at rest. */
 export const covered = (page) => page.evaluate(() => {
-  const over = [...document.querySelectorAll('.rail, .dock, .west, .call, .tools, .askline, .horizon b, .saybar, .sift, .whohere')].filter((e) => { const s = getComputedStyle(e); return !e.hidden && s.display !== 'none' && s.visibility !== 'hidden' && e.getClientRects().length && e.childElementCount; }).map((e) => [e.className, e.getBoundingClientRect()]);
+  const over = [...document.querySelectorAll('.rail, .dock, .west, .call, .tools, .askline, .horizon b, .saybar, .viewswitch, .map-side, .sift, .whohere')].filter((e) => { const s = getComputedStyle(e); return !e.hidden && s.display !== 'none' && s.visibility !== 'hidden' && e.getClientRects().length && e.childElementCount; }).map((e) => [e.className, e.getBoundingClientRect()]);
   return [...document.querySelectorAll('.frame.near > .disc')].flatMap((d) => { const r = d.getBoundingClientRect(); return over.filter(([, o]) => r.x < o.right - 2 && r.right > o.x + 2 && r.y < o.bottom - 2 && r.bottom > o.y + 2).map(([c]) => `${d.parentElement.dataset.path.split('/').at(-1)} under ${c}`); });
 });
 
 /** What the browser has fixed on the window and lies on something else of it. Boxes that open for a moment are not asked about. */
 export const onEachOther = (page) => page.evaluate(() => {
-  const each = ['.bar', '.tools', '.zoomer', '.map-legend', '.map-tilt', '.hints', '.askline', '.dock', '.west', '.call', '.whohere', '.horizon b', '.sift :is(.line > button, .box)', '.hello', '.since', '.tools-note', '.map-place .switch', '.map-steps button', '.map-doors .way', '.emptyplace .card', '.emptyplace .edit', '.emptyplace .more', '.list-acts', '.maybe-round', '.preview'];
+  const each = ['.bar', '.tools', '.zoomer', '.viewswitch', '.map-side', '.hints', '.askline', '.dock', '.west', '.call', '.whohere', '.horizon b', '.sift :is(.line > button, .box)', '.hello', '.since', '.tools-note', '.map-place .switch', '.map-steps button', '.map-doors .way', '.emptyplace .card', '.emptyplace .edit', '.emptyplace .more', '.list-acts', '.maybe-round', '.preview'];
   const all = each.flatMap((q) => [...document.querySelectorAll(q)].filter((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.childNodes.length).map((e) => { const r = e.getBoundingClientRect(); return { q, x: r.x, y: r.y, r: r.right, b: r.bottom }; })).filter((r) => r.r - r.x > 2 && r.b - r.y > 2);
   const out = all.filter((r) => r.x < -1 || r.r > innerWidth + 1 || r.b > innerHeight + 1).map((r) => `${r.q} is out of the window`);
   all.forEach((a, i) => { for (const b of all.slice(i + 1)) if (a.q !== b.q && a.x < b.r - 1 && b.x < a.r - 1 && a.y < b.b - 1 && b.y < a.b - 1) out.push(`${a.q} on ${b.q}: ${Math.round(Math.min(a.r, b.r) - Math.max(a.x, b.x))} x ${Math.round(Math.min(a.b, b.b) - Math.max(a.y, b.y))}`); });
@@ -171,3 +193,6 @@ export const misread = (page) => page.evaluate(() => {
   });
   return { cut, strange, named: map.said.size };
 });
+
+/** A copied link begins with the app's public page. A check opens it on its own page, never out there. */
+export const onThisPage = (link) => (link.startsWith('https://app.coasys.app/#') ? `${base}/${new URL(link).hash}` : '');

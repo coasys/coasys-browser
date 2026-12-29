@@ -52,7 +52,7 @@ export class Shown extends Levels implements World {
       changed: () => self!.onUndo?.(),
       deleted: (source, step) => self!.onDeleted?.(source, step),
     });
-    super({ open, send: undo.send, answerTo, watch, watchKey }, { examples: true, start: START, sources: SOURCES, node, beneath: MACHINES, copies, forSpaces: ['ported/tool-library', 'ported/field-guide'], fits: brings.view, card: brings.card, brought: brings.brought, forget: brings.forget, asks: (view) => engine.asks(view), talk: () => engine.fits('chat'), calls: () => engine.fits('call'), store: localStorage, one: ONE });
+    super({ open, send: undo.send, answerTo, watch, watchKey }, { examples: true, start: START, sources: SOURCES, node, beneath: MACHINES, copies, forSpaces: ['ported/tool-library', 'ported/field-guide'], fits: brings.view, card: brings.card, brought: brings.brought, others: brings.all, forget: brings.forget, asks: (view) => engine.asks(view), talk: () => engine.fits('chat'), calls: () => engine.fits('call'), store: localStorage, one: ONE });
     this.brings = brings;
     this.undo = undo;
     this.connections = new Connections(this, { open, send: undo.send, answerTo, watch });

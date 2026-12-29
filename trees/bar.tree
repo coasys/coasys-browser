@@ -1,5 +1,6 @@
 # The bar at the top of every place, as Coasys Core has it (coasys/we#880, coasys-core/app.ts): the mark, the way here with the
-# orb of the space, what can be opened of it as outlined pills, and at the right who is here and the panel. What is mine is not in it: I
+# orb of the space, what can be opened of it as outlined pills, and at the right who is here and the panel. How one looks at it
+# stands under it, in the middle (`viewswitch.ts`). What is mine is not in it: I
 # stand in the corner (`myside.ts`). Ours is one crumb for each level. It never changes its places, and no view draws it.
 VIEW
   FORMAT 1
@@ -109,23 +110,6 @@ VIEW
                     TEST ( EXPR "zoom.hasOutline && !zoom.phone" )
                     THEN
                       we:icon ( PROP ( NAME name, VALUE "caret-down" ), PROP ( NAME size, VALUE "xs" ) )
-      # Over what it is shared, and how that goes (`web/src/how`). In step it only stands there.
-      IF
-        TEST ( EXPR "zoom.how" )
-        THEN
-          we:button
-            PROP ( NAME variant, VALUE "ghost" )
-            PROP ( NAME square, EXPR "!zoom.how.name || zoom.phone" )
-            PROP ( NAME data-how, EXPR "zoom.how.mood" )
-            PROP ( NAME label, EXPR "`How it is shared. ${zoom.how.label}`" )
-            PROP ( NAME title, EXPR "zoom.how.label" )
-            ON ( EVENT click )
-              DO ( CALL ( PROFILE zoom, NAME how ) )
-            html:span ( PROP ( NAME data-how-mark, VALUE true ), PROP ( NAME data-way, EXPR "zoom.how.way" ), PROP ( NAME data-mood, EXPR "zoom.how.mood" ) )
-            IF
-              TEST ( EXPR "zoom.how.name && !zoom.phone" )
-              THEN
-                html:span ( PROP ( NAME data-how-said, VALUE true ), TEXT ( EXPR "zoom.how.name" ) )
       # On a phone the name of the place needs the room: what can be here is one press further, in “About this place”.
       IF
         TEST ( EXPR "zoom.dna && !zoom.phone" )
@@ -164,9 +148,9 @@ VIEW
       IF
         TEST ( EXPR "!zoom.phone && count(zoom.faces) > 0" )
         THEN
-          we:Row
+          # A plain box and not a row of We: where room is short it wraps (`plane.css`).
+          html:div
             PROP ( NAME data-faces, VALUE true )
-            PROP ( NAME ay, VALUE "center" )
             EACH
               ITEMS <zoom/faces>
               AS who
@@ -182,6 +166,36 @@ VIEW
               TEST ( EXPR "zoom.more > 0" )
               THEN
                 we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME styles, OBJECT ( ENTRY ( NAME marginLeft, VALUE "6px" ), ENTRY ( NAME alignSelf, VALUE "center" ) ) ), TEXT ( EXPR "`+${zoom.more}`" ) )
+      # Over what it is shared, and how that goes (`web/src/how`). In step it only stands there.
+      IF
+        TEST ( EXPR "zoom.how" )
+        THEN
+          we:button
+            PROP ( NAME variant, VALUE "ghost" )
+            PROP ( NAME square, EXPR "!zoom.how.name || zoom.phone" )
+            PROP ( NAME data-how, EXPR "zoom.how.mood" )
+            PROP ( NAME label, EXPR "`How it is shared. ${zoom.how.label}`" )
+            PROP ( NAME title, EXPR "zoom.how.label" )
+            ON ( EVENT click )
+              DO ( CALL ( PROFILE zoom, NAME how ) )
+            html:span ( PROP ( NAME data-how-mark, VALUE true ), PROP ( NAME data-way, EXPR "zoom.how.way" ), PROP ( NAME data-mood, EXPR "zoom.how.mood" ) )
+            IF
+              TEST ( EXPR "zoom.how.name && !zoom.phone" )
+              THEN
+                html:span ( PROP ( NAME data-how-said, VALUE true ), TEXT ( EXPR "zoom.how.name" ) )
+      # The link to invite with, where the place has one: the same action as in "About this place".
+      IF
+        TEST ( EXPR "zoom.invite" )
+        THEN
+          we:button
+            PROP ( NAME variant, VALUE "ghost" )
+            PROP ( NAME square, VALUE true )
+            PROP ( NAME label, VALUE "Invite" )
+            PROP ( NAME title, VALUE "Invite" )
+            PROP ( NAME data-invite, VALUE true )
+            ON ( EVENT click )
+              DO ( CALL ( PROFILE zoom, NAME invite ) )
+            we:icon ( PROP ( NAME name, VALUE "user-plus" ) )
       we:Row
         PROP ( NAME gap, VALUE "50" )
         PROP ( NAME ay, VALUE "center" )
@@ -212,23 +226,3 @@ VIEW
               ON ( EVENT click )
                 DO ( CALL ( PROFILE zoom, NAME about ) )
               we:icon ( PROP ( NAME name, VALUE "sidebar-simple" ) )
-        IF
-          TEST ( EXPR "!zoom.phone && count(zoom.modes) > 1" )
-          THEN
-            we:Row
-              PROP ( NAME data-modes, VALUE true )
-              PROP ( NAME gap, VALUE "50" )
-              PROP ( NAME ay, VALUE "center" )
-              EACH
-                ITEMS <zoom/modes>
-                AS mode
-                KEY <mode/id>
-                we:button
-                  PROP ( NAME variant, EXPR "mode.id == zoom.mode && !zoom.behind ? 'soft' : 'outline'" )
-                  PROP ( NAME tone, VALUE "neutral" )
-                  PROP ( NAME pressed, EXPR "mode.id == zoom.mode && !zoom.behind" )
-                  PROP ( NAME data-mode, VALUE <mode/id> )
-                  ON ( EVENT click )
-                    DO ( CALL ( PROFILE zoom, NAME show, ARGS ( ARG <mode/id> ) ) )
-                  we:icon ( PROP ( NAME name, VALUE <mode/icon> ) )
-                  we:text ( TEXT <mode/label> )

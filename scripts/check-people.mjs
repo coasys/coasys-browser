@@ -67,11 +67,11 @@ await mira.go(`${M}|`);
 await mira.settle();
 await mira.shot('22-space-with-people');
 /** The parts of the list of a space, as they are drawn. */
-const parts = async (p) => { await p.page.locator('.bar [data-mode=list]').click(); await p.until(() => document.querySelectorAll('.list-part .list-row').length > 0); await p.settle(500); return p.page.locator('.list-part').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label'))); };
+const parts = async (p) => { await p.page.locator('.viewswitch [data-way=list]').click(); await p.until(() => document.querySelectorAll('.list-part .list-row').length > 0); await p.settle(500); return p.page.locator('.list-part').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label'))); };
 const listed = await parts(mira);
 ok('a shared space has a part “People” in its list, with everybody in it', listed.includes('People') && (await mira.page.locator('.list-part[aria-label="People"] .list-row').count()) === 4, listed);
 await mira.shot('22-people-in-the-list');
-await mira.page.locator('.bar [data-mode=data]').click();
+await mira.page.locator('.viewswitch [data-way=map]').click();
 await mira.settle();
 await mira.go(`${M}|`, group);
 ok('everybody in it, me first', (await mira.circles(group)).map((c) => c.name).join() === 'You,Lev,Tomas,Yuki Tanaka', await mira.circles(group).then((l) => l.map((c) => c.name)));
@@ -113,23 +113,24 @@ ok('and when one has another name again it stands alone', await mira.until((d) =
 
 // ---- a link to invite with ----
 
-await mira.page.locator('.rim button', { hasText: 'Invite' }).click();
+await mira.page.locator('.bar [data-invite]').click();
 await mira.page.waitForTimeout(200);
 await mira.shot('26-invite');
-ok('the link is shown whole', (await mira.page.locator('.over .edit input').inputValue()) === garden.url);
-await mira.page.locator('.over .edit button', { hasText: 'Copy' }).click();
-ok('and copied, and nothing is sent for it', (await poll(() => mira.page.evaluate(() => navigator.clipboard.readText()).then((t) => t === garden.url))) && /Copied/.test(await mira.page.locator('.over .note').innerText()));
-ok('then the box shuts by itself', await poll(async () => !(await mira.page.locator('.over .edit').count()), 4000));
+const invite = `https://app.coasys.app/#${new URLSearchParams({ to: garden.url })}`;
+ok('the link to the app is shown whole', (await mira.page.locator('.bar-ask input').inputValue()) === invite, await mira.page.locator('.bar-ask input').inputValue());
+await mira.page.locator('.bar-ask button', { hasText: 'Copy' }).click();
+ok('and copied, and nothing is sent for it', (await poll(() => mira.page.evaluate(() => navigator.clipboard.readText()).then((t) => t === invite))) && /Copied.*led into this place/.test(await mira.page.locator('.bar-ask .note').innerText()));
+ok('then the box shuts by itself', await poll(async () => !(await mira.page.locator('.bar-ask').count()), 4000));
 const own = await outside.mira.perspective.add('Mine alone');
 await mira.until((i) => window.browser.world.links('home').some((l) => l.child === i), `${sourceOf(world.mira, own.uuid)}|`);
 await mira.go(`${sourceOf(world.mira, own.uuid)}|`);
-ok('a space of one’s own has neither people nor an invitation', !(await mira.circles(`${sourceOf(world.mira, own.uuid)}|`)).some((c) => c.name === 'People') && (await mira.page.locator('.rim button').count()) === 0);
+ok('a space of one’s own has neither people nor an invitation', !(await mira.circles(`${sourceOf(world.mira, own.uuid)}|`)).some((c) => c.name === 'People') && (await mira.page.locator('.rim button, .bar [data-invite]').count()) === 0);
 const reader = await person(await wide(), { url: world.mira.url, token: world.mira.read });
 await reader.go(`${M}|`);
 const seen_ = await reader.until((g) => window.browser.world.map(g)?.things.some((x) => x.name === 'Plant the hedge'), `${M}|`);
 const forReader = await parts(reader);
 ok('who may only look sees the names, and no list of the people: that session may not ask who is in it', seen_ && forReader.length > 0 && !forReader.includes('People'), [seen_, forReader]);
-await reader.page.locator('.bar [data-mode=data]').click();
+await reader.page.locator('.viewswitch [data-way=map]').click();
 await reader.settle();
 await reader.go(`${M}|`, `${M}|Topic`, `${M}|${enc('work://hedge')}`);
 ok('and nothing it sends is a write', reader.wire.every((w) => !/mutate|setOnline|send/.test(w.type)), reader.wire.map((w) => w.type));

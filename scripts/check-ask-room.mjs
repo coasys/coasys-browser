@@ -83,7 +83,7 @@ async function desk(width, height) {
   await page.locator('.askline textarea').fill('');
   await open(true);
   await clear(p, 'chosen and what was said');
-  if (width >= 1280) ok(`${p.size}: and the map can still be turned to the tree, and gone nearer`, await page.evaluate(() => ['.map-legend .place button', '.zoomer button'].every((q) => document.querySelector(q)?.checkVisibility({ visibilityProperty: true }))));
+  if (width >= 1280) ok(`${p.size}: and the map can still be turned to the tree, and gone nearer`, await page.evaluate(() => ['.viewswitch [data-way=tree]', '.zoomer button'].every((q) => document.querySelector(q)?.checkVisibility({ visibilityProperty: true }))));
   await open(false);
   await page.evaluate(() => document.activeElement?.blur());
   await page.evaluate(() => window.browser.hands.choosing());

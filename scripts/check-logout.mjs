@@ -1,18 +1,16 @@
 /**
  * Logging out, by two made-up people one after the other in the same browser, each with an ID and a host of their own: from
- * Me, in a call, with a second tab; nothing of the first is left, also after a reload and by Back; another ID afterwards; on a
+ * Me, with a second tab; nothing of the first is left, also after a reload and by Back; another ID afterwards; on a
  * phone. The page of coasys.id is answered by this script, as in `check-door.mjs`; hosts, sessions and their ends are real.
  *
  *   AD4M_TOOLS=… AD4M_SITE=… AD4M_WORLD=/empty/folder AD4M_PORT=… AD4M_PORT_2=… PORT=… node scripts/check-logout.mjs [folder for pictures]
  *
- * AD4M_PORT and AD4M_PORT_2 each take the port after it too.
+ * AD4M_PORT and AD4M_PORT_2 each take the port after it too. Logging out in a call is not in here (`check-calllife.mjs gone`
+ * logs out while one is set up).
  */
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { base, counter, launch, person, poll, toApp, toMe } from './lib.mjs';
 import { identityWorld } from './identity-world.mjs';
 
-const { Perspective, SHACLShape } = createRequire(new URL('../web/package.json', import.meta.url))('@coasys/ad4m');
 process.env.WAYS = 'one';
 const { ok, end } = counter();
 const dir = process.env.AD4M_WORLD;
@@ -25,32 +23,21 @@ for (const [i, port] of ports.entries()) {
 const [ada, bo] = worlds;
 const made = async (who, first, last, place) => {
   await who.client.agent.mutatePublicPerspective({ additions: [['first_name', first], ['last_name', last]].map(([k, v]) => ({ source: 'we://profile', predicate: `we://${k}`, target: `literal:string:${v}` })), removals: [] });
-  return who.client.perspective.add(place);
+  await who.client.perspective.add(place);
 };
-const drawer = await made(ada, 'Ada', 'Quince', 'Quince seed drawer');
+await made(ada, 'Ada', 'Quince', 'Quince seed drawer');
 await made(bo, 'Bo', 'Marlowe', 'Marlowe kiln notes');
-// With the kinds of the Coasys app, so that a call is one press.
-await drawer.registerShapes(JSON.parse(readFileSync(new URL('../web/src/ad4m/coasys.json', import.meta.url), 'utf8')).shapes.map((x) => SHACLShape.fromJSON(x)));
-// Shared, over a link language of its own on this host alone: a call is for a shared perspective.
-const templates = await ada.client.runtime.knownLinkLanguageTemplates();
-const language = await ada.client.languages.applyTemplateAndPublish(templates[0].address, JSON.stringify({ uid: `quince-${Date.now()}`, name: 'quince' }));
-await ada.client.neighbourhood.publishFromPerspective(drawer.uuid, language.address, new Perspective([]));
 const hostOf = (who) => new URL(who.world.url).host;
 
 const browser = await launch();
 let who = ada;
 const browserOf = async (view) => {
-  const context = await browser.newContext({ permissions: ['camera', 'microphone'], ...view });
+  const context = await browser.newContext(view);
   context.setDefaultTimeout(6000);
   await context.exposeBinding('sign', (_, m, origin) => who.answer(m, origin));
   await context.route('https://dev.coasys.id/**', (route) => route.fulfill({ contentType: 'text/html', body: `<script>
     addEventListener('message', async (e) => opener.postMessage(await sign(e.data, e.origin), e.origin)); opener.postMessage({ type: 'ready' }, '*');
   </script>` }));
-  await context.addInitScript(() => {
-    window.tracks = [];
-    const real = navigator.mediaDevices?.getUserMedia.bind(navigator.mediaDevices);
-    if (real) navigator.mediaDevices.getUserMedia = async (what) => { const s = await real(what); window.tracks.push(...s.getTracks()); return s; };
-  });
   return context;
 };
 const context = await browserOf({ viewport: { width: 1440, height: 900 } });
@@ -111,35 +98,26 @@ ok('“This app” has “Log out”', await tried(async () => {
   await a.page.keyboard.press('Escape');
 }));
 
-// ---- a second tab, and a call ----
+// ---- a second tab ----
 const b = await person(context, { url: ada.world.url, shut: true, one: true });
 ok('a second tab is signed in too', await isIn(b));
-const room = `${hostOf(ada)}/${drawer.uuid}|`;
-ok('Ada is in a call', await tried(async () => {
-  await a.go(room);
-  await a.until(() => document.querySelector('.bar [data-call]')?.textContent.trim().startsWith('Call'), null, 40000);
-  await a.page.locator('.bar [data-call]').click().catch(async (e) => { await a.shot('debug-call'); throw new Error(JSON.stringify(await a.page.evaluate(() => [window.browser.plane.current, window.browser.calls.why, document.querySelector('.bar')?.innerText, document.querySelector('.bar [data-call]')?.getBoundingClientRect().toJSON(), [...document.querySelectorAll('dialog[open]')].map((d) => d.className)]))); });
-  if (!(await a.until(() => window.browser.calls.joined && window.tracks.some((t) => t.readyState === 'live'), null, 60000))) throw new Error(`no call: ${await a.page.evaluate(() => window.browser.calls.why)}`);
-}));
-await a.page.evaluate((r) => sessionStorage.setItem('a draft', `Quince says hello in ${r}`), room);
+await a.page.evaluate(() => sessionStorage.setItem('a draft', 'Quince says hello'));
 let question = '';
-ok('the question says that the call is left, and what stays where; “Stay” changes nothing', await tried(async () => {
+ok('the question says what stays where; “Stay” changes nothing', await tried(async () => {
   await a.page.evaluate(() => window.browser.me.open());
   await a.page.locator('.me-out button', { hasText: 'Log out' }).click();
   await a.page.waitForSelector('dialog.logout[open]');
   await a.shot('question');
   question = await asked(a, 'stay');
-  if (!question.includes('You leave the call.') || !question.includes(`Your perspectives stay on ${hostOf(ada)}. What this browser keeps of them is removed.`)) throw new Error(question);
-  if ((await token(a)) !== first || !(await a.page.evaluate(() => window.browser.calls.joined))) throw new Error('something changed');
+  if (question.includes('call') || !question.includes(`Your perspectives stay on ${hostOf(ada)}. What this browser keeps of them is removed.`)) throw new Error(question);
+  if ((await token(a)) !== first) throw new Error('something changed');
 }), question);
-const writes = a.writes();
 ok('Log out', await tried(async () => {
   await a.page.evaluate(() => window.browser.me.open());
   await a.page.locator('.me-out button', { hasText: 'Log out' }).click();
   await asked(a);
 }));
 ok('the page stands there with nobody', await isOut(a));
-ok('the call was left, with a word to the host, and microphone and camera are off', a.writes() > writes && (await a.page.evaluate(() => !window.browser.calls.joined && window.tracks.every((t) => t.readyState !== 'live'))), a.writes() - writes);
 ok('home says “Connect your host”', await a.until(() => [...document.querySelectorAll('button')].some((x) => x.checkVisibility() && x.textContent.trim() === 'Connect your host'), null, 10000), await a.page.locator('body').innerText());
 await a.shot('out');
 ok('the other tab is out as well', await isOut(b));

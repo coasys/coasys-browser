@@ -118,7 +118,7 @@ await p.page.evaluate(() => { window.open = () => null; });
 await p.page.evaluate(() => document.querySelector('.ad4m dialog').open || document.querySelector('.ad4m .open').click());
 await p.page.locator('.ad4m button[name=write]').click();
 ok('without a window it goes there and comes back connected', await inside(), [p.page.url(), await p.page.locator('.ad4m output').textContent().catch(() => '')]);
-ok('and the sign-in page was told which host is meant', asked.at(-1).host === world.url, asked.at(-1).host);
+ok('and the sign-in page was told no host: who logged out chooses it anew', !asked.at(-1).host, asked.at(-1).host);
 // ---- a sign-in that may not change who I am, and one that may: back at the same spot ----
 await p.page.reload();
 await inside();

@@ -24,7 +24,7 @@ const pick = (p, name) => p.page.evaluate((n) => { const { world, plane, map } =
 const press = async (p, word) => { await p.page.locator(`.map-strip [data-say="${word}"]`).click(); await p.page.waitForTimeout(80); };
 /** What the list says of these: only the rows in the window are drawn, so it is gone through. */
 const list = async (p, names) => {
-  await p.page.locator('.bar [data-mode=list]').click();
+  await p.page.locator('.viewswitch [data-way=list]').click();
   await p.settle(300);
   // A tree is folded at first.
   for (const e of await p.page.locator('.list-row[aria-expanded=false] .arrow').all()) await e.click();
@@ -35,7 +35,7 @@ const list = async (p, names) => {
     return void (await p.page.evaluate(() => { const l = document.querySelector('.listing'); l.scrollTop = l.scrollTop + l.clientHeight * 0.7 >= l.scrollHeight - l.clientHeight + 200 ? 0 : l.scrollTop + l.clientHeight * 0.7; }));
   }, 5000);
   await p.shot('list');
-  await p.page.locator('.bar [data-mode=data]').click();
+  await p.page.locator('.viewswitch [data-way=map]').click();
   await p.settle(400);
   return Object.fromEntries(names.map((n) => [n, out[n]]));
 };

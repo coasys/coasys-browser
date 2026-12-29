@@ -4,7 +4,7 @@
  *
  *   PORT=… node scripts/check-hud.mjs [folder for pictures]
  */
-import { counter, covered, inCall, launch, person } from './lib.mjs';
+import { counter, covered, inCall, launch, onEachOther, person } from './lib.mjs';
 import { written } from './written.mjs';
 const { ok, end } = counter();
 const browser = await launch();
@@ -119,7 +119,7 @@ const free = await stands();
 await page.locator('.bar [data-call]').click();
 await p.settle(900);
 const call = await page.locator('.call').boundingBox();
-ok('nothing of the browser lies over the call', !(await page.locator('.horizon b').isVisible()));
+ok('nothing of the browser lies over the call', (await onEachOther(page)).every((l) => !/\.call/.test(l)), await onEachOther(page));
 ok('the call is a strip under the bar, and covers no panel', call && call.y >= 60 && call.y < 80 && call.height <= 66, call);
 ok('small faces, what one sends and the way out are in it, and the devices are not', (await page.locator('.call :is([data-do=mic], [data-do=camera], [data-do=screen], [data-leave], [data-do=more])').evaluateAll((l) => l.filter((e) => e.getClientRects().length).length)) === 5 && !(await page.locator('.call [data-choose]').evaluateAll((l) => l.some((e) => e.getClientRects().length))));
 await page.locator('.call [data-do=more]').click();

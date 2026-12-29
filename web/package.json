@@ -19,6 +19,7 @@
     "@we/schema-shared": "link:../.we/packages/schema-system/shared",
     "@we/themes": "link:../.we/packages/design-system/2-themes",
     "@we/tokens": "link:../.we/packages/design-system/1-tokens",
+    "qr": "0.7.2",
     "solid-js": "^1.9.18"
   },
   "devDependencies": {

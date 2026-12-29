@@ -203,6 +203,8 @@ pub mod data {
     pub const MEMBER: &str = "MEMBER";
     // Of a space: who is looking, as this source knows them, and the names of all its shapes.
     pub const ME: &str = "ME";
+    /// Of a neighbourhood: somebody else shared it. Its name is theirs to change.
+    pub const THEIRS: &str = "THEIRS";
     pub const SHAPES: &str = "SHAPES";
     // Inside a node
     pub const OF: &str = "OF";

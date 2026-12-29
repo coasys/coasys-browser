@@ -9,7 +9,9 @@
 import { createEffect, createMemo, createSignal, For, type JSX, onCleanup, onMount, Show } from 'solid-js';
 
 import { aim, bringIn, change, deedOf, drafted, helper, line, living, mayKinds, sets, showing, toldOf } from './dna-page';
-import { mayLook } from './dressing';
+import { offered } from './can';
+import { mayLook, renamePlace } from './dressing';
+import { PLACE, placeName } from './place-name';
 import { bareOf, factsOf, type KindSet, labelsOf, offerOf, whoOf, type DnaFacts, type DnaKind } from './dna-map';
 import { describe, type Field, type Page, type Sentence as Said } from './describe';
 import { typeName } from './dna';
@@ -161,6 +163,47 @@ function FlowRead(p: { source: string; kind: DnaKind; flow: string; may: boolean
 /** Whether the models stand as a diagram: kept on this device. */
 const CHART = 'dna-chart';
 
+/** One field. Enter saves, Esc puts the name back. The words are text, never HTML. */
+function Rename(p: { source: string; title: string }) {
+  let input: HTMLInputElement | undefined;
+  const [busy, setBusy] = createSignal(false);
+  const [why, setWhy] = createSignal('');
+  createEffect(() => {
+    const title = p.title;
+    if (input && document.activeElement !== input) input.value = title;
+  });
+  const go = async (e: Event): Promise<void> => {
+    e.preventDefault();
+    if (busy()) return;
+    const said = placeName(input?.value ?? '');
+    if (!said.ok) { setWhy(said.why); return; }
+    if (input) input.value = said.name;
+    if (said.name === p.title) { setWhy(''); return; }
+    setBusy(true);
+    setWhy('');
+    const err = await renamePlace(p.source, said.name);
+    setBusy(false);
+    setWhy(err);
+  };
+  return (
+    <form class="dna-rename" onSubmit={(e) => void go(e)}>
+      <label>
+        {PLACE.label}
+        <input ref={input} name="name" type="text" autocomplete="off" disabled={busy()} onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key !== 'Escape') return;
+          e.preventDefault();
+          if (input) input.value = p.title;
+          setWhy('');
+          input?.blur();
+        }} />
+      </label>
+      <button type="submit" class="dna-yes" disabled={busy()}>{busy() ? PLACE.saving : PLACE.save}</button>
+      <output role="status">{why()}</output>
+    </form>
+  );
+}
+
 export function DnaMap() {
   const source = useSource();
   let had: DnaFacts | undefined;
@@ -207,6 +250,12 @@ export function DnaMap() {
 
   const may = () => (tick(), mayKinds(source));
   const looks = () => (tick(), mayLook(source));
+  const place = () => (tick(), open(source, ''));
+  const ready = () => { const t = place(); return Boolean(t && (t[0] === 'PERSPECTIVE' || t[0] === 'NEIGHBOURHOOD') && !part(t, 'PENDING')); };
+  const mayRename = () => ready() && offered(place()!).some((a) => a.name === 'rename');
+  const theirs = () => ready() && Boolean(part(place()!, 'THEIRS'));
+  // A looker has nothing to send. A place that can still be written another way is not told it can not be renamed.
+  const looker = () => ready() && !theirs() && !mayRename() && offered(place()!).every((a) => a.kind === 'copy');
   /** The set that was just brought in: what one can do with it stands above the rest. */
   const [came, setCame] = createSignal<KindSet>();
   const [writes, setWrites] = createSignal(false);
@@ -307,6 +356,9 @@ export function DnaMap() {
         }>
           <header class="dna-lead">
             <h1><Show when={looks()} fallback={f().title}><button type="button" class="dna-name" title="Change how it looks" onClick={() => deedOf(source, 'look')}>{f().title}</button></Show></h1>
+            <Show when={mayRename()}><Rename source={source} title={f().title} /></Show>
+            <Show when={theirs()}><p class="dna-quiet">{PLACE.theirs}</p></Show>
+            <Show when={looker()}><p class="dna-quiet">{PLACE.looker}</p></Show>
             <div class="dna-ask" ref={setSeat} />
           </header>
           <Show when={firsts().length}>

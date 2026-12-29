@@ -128,7 +128,7 @@ export class Hang {
     return [...make].sort((a, b) => order!.indexOf(a.key) - order!.indexOf(b.key));
   }
   /** What is followed: by these the map puts one thing below another. */
-  private followed(): Set<string> {
+  followed(): Set<string> {
     const names = this.world.about(this.source, '')?.inside.map((i) => i.name) ?? [];
     return new Set(names.flatMap((n) => { const k = this.kind(n); return k?.arrange.follow?.length ? hangsOn(k, [], () => undefined).map((r) => `${r.kind}.${r.field}`) : []; }));
   }

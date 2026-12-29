@@ -54,7 +54,7 @@ import { bindDeed, bindTold, change, DnaPages, helper, install, sets, bringIn } 
 import { sketch } from './agent/sketch';
 import { kindShapes } from './agent/use';
 import { treeOf } from './preview';
-import { factsOf, questionsOf, setOf } from './dna-map';
+import { factsOf, labelsOf, questionsOf, setOf } from './dna-map';
 import { EmptyPlace } from './empty';
 import { AgentPanel, NAME, type Spot } from './agent/panel';
 import { Preview } from './preview';
@@ -71,6 +71,7 @@ import { file, names } from './trees';
 import { Sheet } from './sheet';
 import { Side } from './side';
 import { atOnce, Hang } from './hang';
+import { WE_WORDS } from './ad4m/words';
 import { Tools } from './tools';
 import './tools.css';
 import { type Mode, ONE, Shown } from './world';
@@ -419,6 +420,8 @@ const inspector = new Inspector({
   ask: (ask, box, done) => hands.askIn(ask, box, done), shut: () => hands.choosing(), extra: (id) => [opening(id), connecting(id)].filter((e) => e !== undefined),
   adds: (id, offered) => hang.onePerKind(id, offered),
   field: (id) => tools?.field(id),
+  words: (id) => { const d = world.about(split(id).source, hang.kindOf(id) ?? ''); return fieldWords.get((d?.each ?? d)?.cls ?? ''); },
+  follows: (id, field) => hang.followed().has(`${hang.kindOf(id)}.${field}`),
 });
 const aboutX = el('button', 'x', '×');
 aboutX.type = 'button';
@@ -487,6 +490,7 @@ for (const { from, label, icon, kinds } of BEGINNINGS) {
   sets.push({ key: `from-${from}`, name: label, icon, hue: Number(part(t, 'COLOUR')?.[1] ?? 90), kinds: kinds ? READY[from].shapes.map((s) => (s as { target_class: string }).target_class) : (part(t, 'DNA')?.[3] ?? []).filter((s) => s[0] === 'SHAPE').map((s) => `${from}://${textOf(s, 'NAME')}`) });
 }
 world.questions = questionsOf(sets);
+const fieldWords = new Map([...WE_WORDS, ...labelsOf(sets)]);
 hang.coming = { kinds: (source) => atOnce(sets, world.about(source, '')?.inside ?? []), take: (source, set) => bringIn(source, set, true) };
 /** Where one brings in more: the page that says what the place is. For the place itself, and for who may. */
 const moreKinds = (): (() => void) | undefined => {

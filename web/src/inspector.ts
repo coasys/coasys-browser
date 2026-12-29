@@ -7,7 +7,7 @@
 import type { Connections } from './connect';
 import type { Ask } from './hands';
 import { icon } from './icon';
-import { type Levels, split } from './levels';
+import { coded, type Levels, split } from './levels';
 import { tintOf } from './look';
 import { el, rows } from './panel';
 import { offered, type Offered } from './can';
@@ -25,6 +25,10 @@ export interface InspectorHost {
   extra(id: string): HTMLElement[];
   /** What can be put in it, each kind once. */
   adds(id: string, offered: Offered[]): Offered[];
+  /** What a person reads for the fields of this one, where the name of a field is no word for them. */
+  words(id: string): Record<string, string> | undefined;
+  /** Whether the map puts things round one another by this field of it. */
+  follows(id: string, field: string): boolean;
   /** Where one writes at once, on a phone. */
   field(id: string): HTMLElement | undefined;
 }
@@ -56,16 +60,31 @@ export class Inspector {
     const label = world.label(it);
     const t = world.tree(it)!;
     const ties = world.connections.list(level).filter((c) => c.a === it || c.b === it);
-    const up = world.lines(level).filter(([, k]) => k === it).map(([p]) => p);
-    const inside = world.inBranch(level, it);
+    // What it hangs on and what hangs on it: as the lines of a level say, and as the map draws it.
+    const drawn = world.map(level);
+    const at = drawn?.at.get(it) ?? -1;
+    const by = at < 0 ? -1 : drawn!.by[at]!;
+    const up = [...new Set([...world.lines(level).filter(([, k]) => k === it).map(([p]) => p), ...(by < 0 ? [] : [drawn!.things[by]!.id])])];
+    const inside = [...new Set([...world.inBranch(level, it), ...(at < 0 ? [] : drawn!.things.filter((_, i) => drawn!.by[i] === at).map((x) => x.id))])];
     const can = offered(t);
     const adds = this.host.adds(it, can.filter((a) => a.kind === 'add'));
     const steps = new Set(can.filter((a) => a.kind === 'step').map((a) => `${it}/!${a.name}`));
     const choices = new Set(can.filter((a) => a.kind === 'edit').flatMap((a) => a.params).filter((p) => p.options.length).map((p) => p.name));
     const rim = world.rim(it);
     const back = world.back(it);
+    // What the map shows already, under “Inside” or “Belongs to”, is not listed a second time.
+    const { source } = split(it);
+    const there = new Set([...inside, ...up]);
+    const shown = (f: { name: string; type: string }): boolean => {
+      if (f.type !== 'ref') return false;
+      const held = t[3].find((c) => c[0] === f.name);
+      const values = !held ? [] : held[1] === null ? held[3].map((v) => String(v[1])) : [String(held[1])];
+      const filled = can.some((a) => a.kind === 'add' && a.field === f.name) || this.host.follows(it, f.name);
+      return values.length ? values.every((v) => there.has(`${source}|${coded(v)}`)) : filled;
+    };
+    const said_ = this.host.words(it);
     // Who made it and when has a part of its own; an empty field nobody can write says nothing.
-    const fields = (about?.fields ?? []).filter((f) => f.value || f.write);
+    const fields = (about?.fields ?? []).filter((f) => (f.value || f.write) && !shown(f)).map((f) => ({ ...f, label: said_?.[f.name] ?? f.label }));
     const now = JSON.stringify([it, label.name, label.word, label.state, label.icon, fields, ties, up.map((u) => world.label(u).name), inside.map((i) => world.label(i).name), adds.map((a) => a.label), rim?.acts.map((a) => a.title), rim?.note, back, world.kids(level, it), world.branch(level, it)]);
     if (now === this.shown || this.el.querySelector('.edit')) return;
     this.shown = now;
@@ -77,7 +96,7 @@ export class Inspector {
 
     const head = el('div', 'head');
     const k = el('span', 'k');
-    k.append(icon(label.icon), el('em', '', label.word ?? label.kind ?? ''), ...(label.state ? [el('span', 'st', label.state)] : []));
+    k.append(icon(label.icon), el('em', '', label.word ?? label.kind ?? ''), ...(label.state && !label.state.endsWith(' not set') ? [el('span', 'st', label.state)] : []));
     const x = press('×', () => this.host.shut(), 'x');
     x.setAttribute('aria-label', 'Close');
     head.append(k, x);

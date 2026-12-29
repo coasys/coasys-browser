@@ -13,8 +13,8 @@ BUNDLE decisions
     ICON gavel
     COLOUR 285
     PROPERTY ( NAME title, TYPE string, REQUIRED, WHAT_FOR "what is proposed, in one sentence", ASKS "What is proposed?" )
-    PROPERTY ( NAME why, TYPE string, WHAT_FOR "the reason for it" )
-    PROPERTY ( NAME until, TYPE time, WHAT_FOR "when it has to be decided" )
+    PROPERTY ( NAME why, LABEL "Why", TYPE string, WHAT_FOR "the reason for it" )
+    PROPERTY ( NAME until, LABEL "Until when", TYPE time, WHAT_FOR "when it has to be decided" )
   SHAPE
     NAME Option
     ADDRESS "coasys://dna/decisions/Option"
@@ -23,9 +23,9 @@ BUNDLE decisions
     ICON git-branch
     COLOUR 262
     PROPERTY ( NAME title, TYPE string, REQUIRED, WHAT_FOR "the way it could go", ASKS "Which way could it go?" )
-    PROPERTY ( NAME pro, TYPE string, WHAT_FOR "what speaks for it" )
-    PROPERTY ( NAME against, TYPE string, WHAT_FOR "what speaks against it" )
-    RELATION ( NAME decision, SHAPE Decision, WHAT_FOR "the decision it is a way for" )
+    PROPERTY ( NAME pro, LABEL "What speaks for it", TYPE string, WHAT_FOR "what speaks for it" )
+    PROPERTY ( NAME against, LABEL "What speaks against it", TYPE string, WHAT_FOR "what speaks against it" )
+    RELATION ( NAME decision, LABEL "About which decision", SHAPE Decision, WHAT_FOR "the decision it is a way for" )
   FLOW
     NAME Deciding
     ADDRESS "coasys://dna/decisions/"

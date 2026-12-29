@@ -14,9 +14,9 @@ BUNDLE tasks
     COLOUR 160
     PROPERTY ( NAME title, TYPE string, REQUIRED, WHAT_FOR "what has to be done, in a few words", ASKS "What has to be done?" )
     PROPERTY ( NAME notes, TYPE string, WHAT_FOR "what one has to know to do it" )
-    PROPERTY ( NAME who, TYPE string, WHAT_FOR "who does it, by name" )
-    PROPERTY ( NAME due, TYPE time, WHAT_FOR "when it has to be ready" )
-    RELATION ( NAME partOf, SHAPE Task, WHAT_FOR "the bigger task this belongs to" )
+    PROPERTY ( NAME who, LABEL "Who does it", TYPE string, WHAT_FOR "who does it, by name" )
+    PROPERTY ( NAME due, LABEL "Due by", TYPE time, WHAT_FOR "when it has to be ready" )
+    RELATION ( NAME partOf, LABEL "Part of", SHAPE Task, WHAT_FOR "the bigger task this belongs to" )
   FLOW
     NAME Doing
     ADDRESS "coasys://dna/tasks/"

@@ -457,6 +457,7 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 .rows { display: grid; margin: 6px 0 14px; }
 .rows .row { padding: 9px 0; border-bottom: 1px solid var(--line); }
 .rows .value { font: inherit; font-weight: 600; display: block; max-width: 100%; overflow-wrap: anywhere; text-align: left; color: inherit; background: none; border: 0; padding: 2px 0; }
+.rows .value.none { font-weight: 400; color: var(--dim); }
 .rows button.value { cursor: text; border-bottom: 1px dashed var(--we-role-border-strong); }
 .rows button.value:hover, .rows button.value:focus-visible { border-color: var(--we-role-accent); outline: none; }
 .rows .none { color: var(--dim); font-weight: 500; }

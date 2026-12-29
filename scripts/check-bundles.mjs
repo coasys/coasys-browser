@@ -65,7 +65,7 @@ await mira.page.locator('.emptyplace .more button', { hasText: 'All sets' }).cli
 await mira.settle();
 ok('“All sets” leads to all of them', /What do you want to work with/.test(await text(mira, '.dna-begin')) && (await sets(mira)).length >= 9, await sets(mira));
 ok('but the one for talking: an empty shared place has a chat and a call without it', !(await sets(mira)).includes('talk'), await sets(mira));
-ok('and shows what is in one before it is taken', /title, notes, who, due/.test(await mira.page.locator(offer('tasks')).evaluate((e) => { e.querySelector('details').open = true; return e.innerText; })));
+ok('and shows what is in one before it is taken', /title, notes, who does it, due by/i.test(await mira.page.locator(offer('tasks')).evaluate((e) => { e.querySelector('details').open = true; return e.innerText; })), await mira.page.locator(offer('tasks')).innerText());
 
 // ---- one takes a set, the other uses it ----
 await mira.page.locator(`${offer('tasks')} .dna-yes`).click();
@@ -333,6 +333,20 @@ await mira.page.keyboard.press('Escape');
 const up = () => mira.page.evaluate(() => { const { world, plane } = window.browser; const m = world.map(plane.current); const i = m?.things.findIndex((x) => x.name === 'Tiles are in the yard') ?? -1; return i < 0 || m.by[i] < 0 ? '' : m.things[m.by[i]].name; });
 ok('and it hangs there', await poll(async () => (await up()) === 'The roof holds', 30000), [await up(), await text(mira, '.saying'), await mira.tree(sixth.at.mira, 'Note')]);
 await mira.shot('9-note-below');
+
+// ---- the panel speaks to a person ----
+const panel = async (name) => {
+  await mira.page.evaluate((n) => { const { world, plane, hands } = window.browser; window.browser.map.choose(world.map(plane.current).things.find((x) => x.name === n).id); }, name);
+  await poll(async () => (await text(mira, '.inspector h2')) === name, 8000);
+  await mira.settle(700);
+  return mira.page.evaluate(() => ({ fields: [...document.querySelectorAll('.inspector .row .what')].map((e) => e.textContent).join(' | '), values: [...document.querySelectorAll('.inspector .row .value')].map((e) => e.textContent).join(' | '), head: document.querySelector('.inspector .head').innerText }));
+};
+const stated = await panel('The roof holds');
+ok('a field is asked in words for a person, an empty one is a quiet “add …”', stated.fields === 'How far it is | Who carries it | Why it matters | title' && stated.values === 'add … | add … | add … | The roof holds', stated);
+ok('what stands inside is not listed as a field too, and nothing reads “not set”', !/requires|has to be true/i.test(stated.fields) && !/not set/i.test(`${stated.values} ${stated.head}`), stated);
+await mira.shot('9-panel');
+const note = await panel('Tiles are in the yard');
+ok('what a note is about is said once, under “Belongs to”', !/\bAbout\b|\bOn\b/.test(note.fields) && /The roof holds/.test(await text(mira, '.inspector')), note);
 
 for (const [n, w] of Object.entries({ mira, yuki, reader, phone })) ok(`${n}: nothing went wrong on the page`, w.errors.length === 0, w.errors);
 await browser.close();

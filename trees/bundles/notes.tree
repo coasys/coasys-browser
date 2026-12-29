@@ -15,5 +15,5 @@ BUNDLE notes
     ICON note
     COLOUR 90
     IS "coasys://dna/notes/NoteShape"
-    PROPERTY ( NAME text, TYPE string, REQUIRED, WHAT_FOR "what is worth keeping", ASKS "What is worth keeping?" )
-    RELATION ( NAME on, WHAT_FOR "what it is about" )
+    PROPERTY ( NAME text, LABEL "Note", TYPE string, REQUIRED, WHAT_FOR "what is worth keeping", ASKS "What is worth keeping?" )
+    RELATION ( NAME on, LABEL "About", WHAT_FOR "what it is about" )

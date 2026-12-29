@@ -131,7 +131,8 @@ if (part !== '2') {
 if (part !== '1') {
   if (await a.page.evaluate(() => !window.node)) ok('connected for the second half', await connect(a), await a.page.locator('.ad4m output').textContent());
   // ---- a session that ended while its node was away: the page waits, and is told when the node is back ----
-  const revoke = async (t) => { const client = new Ad4mClient(world.url, t); await client.agent.logout(); client.close(); };
+  // The host may cut the line of an ended session before its answer is through: then the client says 401, and it is ended all the same.
+  const revoke = async (t) => { const client = new Ad4mClient(world.url, t); await client.agent.logout().catch((e) => { if (e.status !== 401) throw e; }); client.close(); };
   const ended = (p, ms) => p.until(() => /Your session ended/.test(document.querySelector('.ad4m output').textContent) && document.querySelector('.ad4m .open').textContent === 'Connect AD4M', null, ms);
   const says = async (p) => [await p.page.locator('.ad4m .open').textContent(), await p.page.locator('.ad4m output').textContent()];
   const fifth = await token(a);

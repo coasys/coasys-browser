@@ -216,3 +216,21 @@ NOUNS.Endpoint.item!.edit = { ...NOUNS.Endpoint.item!.settingsEdit, kind: 'edit'
 
 NOUNS.Model.item!.settingsEdit.by = 'updateAiModel';
 NOUNS.Model.item!.edit = { ...NOUNS.Model.item!.settingsEdit, kind: 'edit' };
+
+/**
+ * A person reads “host” for what AD4M calls a node or an executor. The words come from AD4M's own description and from ours, and a
+ * field that is new there comes with its own: so they are put into the person's words here, all of them and in one place.
+ */
+export const asHost = (text: string): string => text.replace(/\b(ad4m )?executor\b/gi, (w) => (/^[A-Z]/.test(w) ? 'Host' : 'host')).replace(/\bnode(s?)\b/g, 'host$1').replace(/\bNode(s?)\b/g, 'Host$1')
+  .replace(/\bThis host as a host for\b/, 'This host, for');
+/** What a person reads, by the name it has in the description. All else are names of calls and fields. */
+const READ = new Set(['name', 'label', 'one_label', 'whatFor', 'keptWhat', 'confirm', 'why', 'hint', 'held', 'section', 'title']);
+const LISTS = new Set(['labels', 'words', 'missing', 'hints']);
+const hostly = (it: unknown, all = false): void => {
+  if (!it || typeof it !== 'object') return;
+  const o = it as Record<string, unknown>;
+  for (const [k, v] of Object.entries(o)) {
+    if (typeof v === 'string') { if (all || (READ.has(k) && /\s|^[A-Z]/.test(v))) o[k] = asHost(v); } else hostly(v, all || LISTS.has(k));
+  }
+};
+hostly(NODE);

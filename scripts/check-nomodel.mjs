@@ -27,13 +27,15 @@ ok('and how to get a language model is offered, as for speech', await yuki.until
 await yuki.shot('80-no-models');
 await yuki.page.locator('.call [data-do=setup]').click();
 await yuki.settle();
-const area = () => yuki.page.locator('.frame.current .sheet nav [aria-current=true] .blabel').innerText().catch(() => '');
-ok('and leads to “AI & connections”, where models are set up', (await yuki.at()).endsWith('/node|') && (await yuki.until(() => /Where models run/.test(document.querySelector('.frame.current .sheet main')?.innerText ?? ''), null, 8000)) && (await area()) === 'AI & connections', [await yuki.at(), await area()]);
+const area = () => yuki.page.locator('.layer[open] .sheet h1').innerText().catch(() => '');
+ok('and leads to “AI models”, where models are set up', (await yuki.at()) === where && (await yuki.until(() => /Where models run/.test(document.querySelector('.layer[open] .sheet main')?.innerText ?? ''), null, 8000)) && (await area()) === 'AI models', [await yuki.at(), await area()]);
 await yuki.shot('81-setup');
 // Already on that page, at another part of it: the same press brings the part.
-await yuki.page.locator('.frame.current .sheet nav button', { hasText: 'Overview' }).click();
+await yuki.page.locator('.layer[open] .layer-back').click();
 await yuki.page.locator('.call [data-do=setupModel]').dispatchEvent('click');
-ok('also when one is on the page of the node already', await yuki.until(() => document.querySelector('.frame.current .sheet nav [aria-current=true] .blabel')?.textContent === 'AI & connections', null, 5000), await area());
+ok('also when one is on the page of the node already', await yuki.until(() => document.querySelector('.layer[open] .sheet h1')?.textContent === 'AI models', null, 5000), await area());
+await yuki.page.keyboard.press('Escape');
+await yuki.page.keyboard.press('Escape');
 await yuki.page.locator('.call [data-leave]').click();
 await yuki.page.waitForTimeout(1000);
 await browser.close();

@@ -130,9 +130,9 @@ await page.locator('.guide [data-guide="next"]').click();
 await page.evaluate(() => localStorage.setItem('guide', 'over'));
 await page.reload();
 await toSettings(page);
-await page.locator('.frame.current .sheet nav button', { hasText: 'Your identity' }).click();
+await choose(page, 'Identity');
 await page.waitForTimeout(800);
-ok('in the settings, under “Your identity”, one can be made', (await page.locator('.frame.current .sheet main [data-act="Make a new identity"]').count()) === 1, await page.locator('.frame.current .sheet main').innerText());
+ok('in the settings, under “Your identity”, one can be made', (await page.locator('.layer[open] .sheet main [data-act="Make a new identity"]').count()) === 1, await page.locator('.layer[open] .sheet main').innerText());
 await see(page, '1-later');
 
 // ---- the whole way ----

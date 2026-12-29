@@ -152,13 +152,13 @@ export function describe(open: Open, address: string): Description | undefined {
 // ---- words that every place uses. They are explained here, down to text and number, which are made of nothing else ----
 
 export const CORE: Record<string, { name: string; is: string }> = {
-  PERSPECTIVE: { name: 'private space', is: 'A place only you are in. What is in it is kept on your own node, and nobody else can see it.' },
+  PERSPECTIVE: { name: 'private space', is: 'A place only you are in. What is in it is kept on your own host, and nobody else can see it.' },
   NEIGHBOURHOOD: { name: 'neighbourhood', is: 'A place shared by its members. Each of them holds a copy, and everything in it is signed by who said it.' },
   GROUP: { name: 'group', is: 'All things of one kind in a place.' },
   RECORD: { name: 'record', is: 'One thing somebody wrote down: a few fields, with an author and a time. Turn it around to see who wrote it.' },
   EXPRESSION: { name: 'expression', is: 'Something somebody said, with an author, a time and a signature. A language knows how to read it.' },
   NODE: { name: 'node', is: 'The program that carries your spaces and speaks for you. It runs on a machine you chose.' },
-  LANGUAGE: { name: 'language', is: 'A way to say and read things, which nodes can learn. An address tells which language it belongs to.' },
+  LANGUAGE: { name: 'language', is: 'A way to say and read things, which hosts can learn. An address tells which language it belongs to.' },
   string: { name: 'text', is: 'Letters and words, as many as you like. It is made of nothing else.' },
   number: { name: 'number', is: 'A count or a measure. It is made of nothing else.' },
   boolean: { name: 'yes or no', is: 'One of two answers. It is made of nothing else.' },
@@ -244,7 +244,7 @@ export function page(open: Open, address: string, path: string, now: (address: s
         say('It is ', ...type, '.'),
         ...(f.options.length ? [say(`It is one of these: ${f.options.map((o) => o.label).join(', ')}.`)] : []),
         ...(f.required ? [say('It is always needed.')] : []),
-        ...(f.restart ? [say('A change counts when the node starts again.')] : []),
+        ...(f.restart ? [say('A change counts when the host starts again.')] : []),
         ...(f.fixed ? [say('It can not be written here.')] : []),
         ...(f.whatFor ? [] : [note(`Not said here: what ${f.label} is for.`)]),
       ] };

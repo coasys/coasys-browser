@@ -5,7 +5,7 @@
 A node is an AD4M executor: the program that keeps the spaces. This page is about how the browser gets to one, what it shows of it, and the desktop program that brings its own.
 
 1. [Your own AD4M spaces](#your-own-ad4m-spaces)
-2. [The node, in the settings](#the-node-in-the-settings)
+2. [My host, and the other two places](#my-host-and-the-other-two-places)
 3. [Your host](#your-host)
 4. [From a web browser to the node of the program](#from-a-web-browser-to-the-node-of-the-program)
 5. [As a program, with a node of its own](#as-a-program-with-a-node-of-its-own)
@@ -19,7 +19,7 @@ as soon as the sign-in page gave it, so a reload stays connected, and a node tha
 forgets it in every tab and ends it at the node. Nothing of it is in `localStorage`: it goes with the
 tab, and a session that is not renewed ends within an hour. What stays on the device is the address of the last host and the kind of access (`ad4m-host`):
 then one press on "Sign in at …" is enough, since the sign-in page is told the host and asks nothing the person has approved before in this browser. "Log out" leaves
-that suggestion, "Change host" in the settings forgets it. The page people sign in on is `dev.coasys.id` while coasys.id is not up; `VITE_CONNECT` sets
+that suggestion, "Change host" on My host forgets it. The page people sign in on is `dev.coasys.id` while coasys.id is not up; `VITE_CONNECT` sets
 another one when the page is built. It has to allow the address this page is served from. For a node without an identity: `#ad4m=http://127.0.0.1:12000&token=…` after the address. It is taken out of the address
 bar at once, and the page asks before it connects: whoever made the link chose the node.
 A node takes the token of its socket in the address only. So where a connection fails, the browser's own line about it in its console
@@ -54,12 +54,23 @@ What a session may do is decided by its token, at the executor: one that looks o
 reads go over a socket that lets nothing else through (`reader.ts`), and writes over the node's own line, only from `act`. That
 keeps the page's own code honest, and binds nobody else.
 
-## The node, in the settings
+## My host, and the other two places
 
-A press on the device beside me, or "My host" and "All settings" behind my face, opens the page of the node one is connected to, or of an example. It is no circle: it is what carries them. The page
-(`sheet.ts`) is made from the node's description and its `CAN`. It knows the names of some lists, to put them in the order WE's Settings has. All else comes from the description: so a setting that is new there is here, with the
-control for its type. What takes several calls (the profile, the AI on this computer, trying a model, an app that asks) is in `web/src/node/own.ts`, named under `by` in the
-description; for who reads the trees it is like the rest. `scripts/check-sheet.mjs` adds three settings to a description and looks for them.
+A person reads "host" for a node, and "device" for a computer or a phone. There is no settings page. What the node and the program around this page say of themselves stands in three places, one press each from my side: **Me**, **My host** and **This app**. Each is a layer that slides up over the perspective (`web/src/me/layer.ts`), with a first page and pages one deep. The camera does not move for it.
+
+`web/src/sheet.ts` draws My host, This app and the pages behind Me from the node's description and its `CAN`. `PAGES` there says what stands where. A kind of thing that no page holds stands under "More", so what is new at a node is here by itself. `asHost` in `web/src/node/description.ts` puts the words of the description into a person's. `scripts/check-sheet.mjs` adds three settings to a description and looks for them, and holds the three places against `scripts/old-settings.json`: all that the one page had, written down the day before it went.
+
+What takes several calls (the profile, the AI on this computer, trying a model, an app that asks) is in `web/src/node/own.ts`, named under `by` in the description. For who reads the trees it is like the rest.
+
+**What can not be done here is there too, in grey, with the reason.** First comes all that can be done, then "With a new sign-in", "With a host of your own" and "In the desktop app". The reason is the guard's own (`because` in `web/src/node/caller.ts`), never a guess:
+
+| Who | What the executor calls them | What is grey |
+|---|---|---|
+| A guest on somebody's host | `tenant` | what only the operator does. Of that, what a sign-in like this one could do at a host of one's own is in a group of its own |
+| One's own host, over the web | `app` | what only the operator does. **A sign-in in a browser is never the operator, at one's own host neither:** the log, the settings and hosting are not there |
+| The desktop program | `operator`, and the program is around the page | nothing |
+
+"Sign in again to use this" stands only where a new sign-in would have the right. `scripts/check-host.mjs` makes the same calls with the same sign-ins, and the executor refuses each that is grey.
 
 The executor sets up the model for writing it picks itself and has no call to name another. So the program (`desktop/electron/models.js`) lets the person choose from
 `desktop/models.json` (the list of AD4M at the pinned commit: `node scripts/desktop-models.mjs ../ad4m` writes it anew), fetches that file, checks its sum, and enters it in the
@@ -111,7 +122,7 @@ AppImage. The executor is the one AD4M's CI built for the commit in `desktop/exe
 
 - **One folder**, `~/.coasys-browser-dev`, with a mark in it. A folder without that mark, or for another universe, is refused (`folder.js`).
 - **The first time** a person is led through a few steps (`guide.ts`): who they are, their name and picture, an AI of their own. The steps are a tree of the
-  machine (`GUIDE` at `machine|Setup`), and what is on a step is a place like any other. Each can be skipped, and is in the settings later.
+  machine (`GUIDE` at `machine|Setup`), and what is on a step is a place like any other. Each can be skipped, and is in Me or My host later.
 - **The identity** is made, brought back or linked in a window of its own (`desktop/identity`, We's `identity-portal`), with its own session, scheme and preload.
   The keeper of the master key is AD4M's `ad4m-custody`, a process beside the node (`scripts/keeper.mjs` builds it). It has a folder of its own here and is not
   let near the keyring: We's development app has its keys there under the same names. The page hears how a step ended, and what is public.

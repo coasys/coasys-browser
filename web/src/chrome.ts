@@ -8,7 +8,6 @@ import { EXAMPLES, type Levels, split } from './levels';
 import { tintOf } from './look';
 import { el } from './panel';
 import type { Plane } from './plane';
-import { type Look, LOOKS } from './theme';
 import { textOf } from './tree';
 
 const svg = (d: string): string => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -154,49 +153,6 @@ export class Hints {
     const list = on ? all.filter(([k]) => !this.used.has(k)) : [];
     this.el.hidden = !list.length;
     this.el.replaceChildren(...list.map(([, key, what]) => { const s = el('span'); s.append(el('kbd', '', key), ` ${what}`); return s; }));
-  }
-}
-
-/** Behind my face: who I am here, how the browser looks, and the ways to my profile, my host, all settings and the connection. */
-export class Mine {
-  readonly el = el('dialog', 'mine');
-  constructor(private look: Look, private who: () => { name: string; did: string; node: string; picture?: string; canPicture?: boolean }, private ways: { text: string; run: () => void }[], private profile: (then?: 'picture') => void) {
-    this.el.setAttribute('aria-label', 'Me and this app');
-    this.el.onclick = (e) => e.target === this.el && this.el.close();
-    look.heard.add(() => this.el.open && this.draw());
-  }
-  private app = false;
-  /** `app`: only how it looks and works, and nothing of me. */
-  open(app = false): void {
-    this.app = app;
-    this.draw();
-    this.el.showModal();
-  }
-  private draw(): void {
-    const { name, did, node, picture, canPicture } = this.who();
-    const seg = el('div', 'seg');
-    for (const l of LOOKS) {
-      const b = press(l.label, () => this.look.choose(l.id));
-      b.dataset.look = l.id;
-      b.setAttribute('aria-pressed', String(this.look.chosen === l.id));
-      seg.append(b);
-    }
-    const id = el('p', 'mono', did || 'Nobody is signed in');
-    // Who one is here, with the picture large, and the ways to that.
-    const face = document.createElement('we-avatar');
-    if (picture) face.setAttribute('image', picture);
-    face.setAttribute('initials', name);
-    face.setAttribute('hash', did || 'me');
-    const acts = el('div', 'acts');
-    const to = (label: string, then?: 'picture') => { const b = press(label, () => (this.el.close(), this.profile(then))); b.dataset.way = label.toLowerCase(); return b; };
-    acts.append(to('Your profile'), ...(canPicture ? [to('Change picture', 'picture')] : []));
-    const mine = el('div');
-    mine.append(el('h2', '', name), acts);
-    const top = el('div', 'who');
-    top.append(face, mine);
-    const about = [top, id, el('p', 'for', node ? `Signed in at ${node}` : 'Not connected to a host. Your perspectives are there once you connect.')];
-    const ways = this.ways.filter((w) => (node && !this.app) || !w.text.startsWith('My ')).map((w) => { const b = press(node || w.text !== 'Connection' ? w.text : 'Connect', () => (this.el.close(), w.run())); b.dataset.way = w.text.toLowerCase(); return b; });
-    this.el.replaceChildren(...(this.app ? [el('h2', '', 'This app')] : about), el('h3', '', 'How the browser looks'), seg, ...ways, press('Close', () => this.el.close(), 'shut'));
   }
 }
 

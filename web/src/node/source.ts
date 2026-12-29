@@ -13,10 +13,11 @@
 import { AI_BY_CONNECT, ASK_AI, NO_AI } from './byConnect';
 import { Log } from '../log';
 import { type Change, type PageSource, part, textOf, type Tree } from '../tree';
-import { may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
+import { ASK } from '../ad4m/asks';
+import { type Because, may, UNKNOWN, unknown, UNREAD, whoIs, type Caller, type Method, type Verdict } from './caller';
 import generated from './map.json';
 import { linkLanguage } from './links';
-import { type ActionMeta, AIR, CALLS, FIND, SPEECH, CARRIES, DNA, type FieldMeta, NODE, NOUNS, type NounMeta, PASSES, PEOPLE, RENAME, SELF, SHARE, STEP, WRITE } from './description';
+import { type ActionMeta, AIR, CALLS, FIND, SPEECH, CARRIES, DNA, type FieldMeta, NODE, asHost, NOUNS, type NounMeta, PASSES, PEOPLE, RENAME, SELF, SHARE, STEP, WRITE } from './description';
 import { DEEDS, EVENTS, heard, type Own, READS } from './own';
 import type { Finder, Step } from '../ad4m/found';
 import type { Agents } from '../agent/port';
@@ -112,7 +113,7 @@ const PLAIN: [RegExp, string][] = [
 /** An error as the outcome of an action. */
 export const refused = (e: RpcError): Tree => {
   const plain = PLAIN.find(([p]) => p.test(e.message ?? ''))?.[1];
-  return e.lost ? n('UNKNOWN', null, n('WHAT', LOST)) : plain ? refusal('said', plain) : refusal(KINDS[e.code] ?? 'unavailable', clip(e.message, 240));
+  return e.lost ? n('UNKNOWN', null, n('WHAT', LOST)) : plain ? refusal('said', plain) : refusal(KINDS[e.code] ?? 'unavailable', clip(asHost(e.message), 240));
 };
 const plainId = (id: string): string => (id.length > 48 ? `${id.slice(0, 24)}…${id.slice(-8)}` : id);
 const linksOf = (status?: Row | null): Status[] => ((at(status, 'data.links') ?? []) as { data: Status }[]).map((l) => l.data);
@@ -200,7 +201,7 @@ export class NodeSource implements PageSource {
   }
   private talks?: Agents;
   readonly records: Writer = {
-    may: (uuid) => (MAP.methods[WRITE] ? may(WRITE, MAP.methods[WRITE], this.caller, uuid) : { open: false, kind: 'not-supported', what: 'this node has no such call' }),
+    may: (uuid) => (MAP.methods[WRITE] ? may(WRITE, MAP.methods[WRITE], this.caller, uuid) : { open: false, kind: 'not-supported', what: 'this host has no such call' }),
     carries: async (uuid) => {
       const can = (name: string) => Boolean(MAP.methods[name]) && may(name, MAP.methods[name], this.caller, uuid).open;
       if (!can(CALLS)) return [];
@@ -268,8 +269,8 @@ export class NodeSource implements PageSource {
         lacks: async () => {
           if (!may(SPEECH.models, MAP.methods[SPEECH.models], this.caller, '').open) return '';
           const list = ((await this.rpc.call(SPEECH.models)) as Row[]).filter((m) => m.modelType === FIND.kind);
-          if (!list.length) return 'This node has no language model.';
-          return at(list[0], 'status.state') === 'ENDPOINT_DOWN' ? 'The language model of this node does not answer.' : '';
+          if (!list.length) return 'This host has no language model.';
+          return at(list[0], 'status.state') === 'ENDPOINT_DOWN' ? 'The language model of this host does not answer.' : '';
         },
       };
     },
@@ -277,11 +278,11 @@ export class NodeSource implements PageSource {
       const can = (name: string) => Boolean(MAP.methods[name]) && may(name, MAP.methods[name], this.caller, '').open;
       if (!can(SPEECH.models) || !can(SPEECH.open)) return { why: AI_BY_CONNECT ? ASK_AI : NO_AI };
       const list = ((await this.rpc.call(SPEECH.models)) as Row[]).filter((m) => m.modelType === SPEECH.kind);
-      if (!list.length) return { why: 'This node has no speech model yet.' };
+      if (!list.length) return { why: 'This host has no speech model yet.' };
       const wish = (await this.rpc.call(SPEECH.preferred, { modelType: SPEECH.kind }).catch(() => null)) as Row | null;
       const one = list.find((m) => m.id === wish?.id) ?? list[0];
       const state = at(one, 'status.state');
-      const said: Record<string, string> = { PULLING: 'The speech model is still being fetched.', MISSING: 'The speech server does not have the model it was set up with.', ENDPOINT_DOWN: 'The speech server of this node does not answer.' };
+      const said: Record<string, string> = { PULLING: 'The speech model is still being fetched.', MISSING: 'The speech server does not have the model it was set up with.', ENDPOINT_DOWN: 'The speech server of this host does not answer.' };
       return { model: String(one.id), name: String(one.name ?? ''), ...(said[String(state)] ? { why: said[String(state)] } : {}) };
     },
     transcribe: async (model, text) => {
@@ -329,7 +330,7 @@ export class NodeSource implements PageSource {
 
   act(action: Tree): Tree {
     const op = action[3][0];
-    if (action[0] !== 'EMIT' || op?.[0] !== 'OP' || op[1] !== 'act') return refusal('not-supported', 'this node takes EMIT ( OP act ( ARG address, ARG action, ARG values ) )');
+    if (action[0] !== 'EMIT' || op?.[0] !== 'OP' || op[1] !== 'act') return refusal('not-supported', 'this host takes EMIT ( OP act ( ARG address, ARG action, ARG values ) )');
     const [address, name] = [String(op[3][0]?.[1] ?? ''), String(op[3][1]?.[1] ?? '')];
     const values: Row = {};
     for (const entry of op[3][2]?.[3][0]?.[3] ?? []) values[String(entry[3][0][1])] = entry[3][1]?.[0] === 'LIST' ? entry[3][1][3].map((v) => v[1]) : entry[3][1]?.[1];
@@ -338,7 +339,7 @@ export class NodeSource implements PageSource {
     const row = id === undefined ? undefined : noun && this.rows(noun)?.find((r) => this.idOf(noun, r) === id);
     const offer = noun && (id === undefined || row) ? this.offers(noun, row).find((o) => o.name === name) : undefined;
     // A host may hide actions; it may not add one. Neither may a view.
-    if (!offer) return refusal('not-found', `${name}: not an action of ${address || 'this node'}`);
+    if (!offer) return refusal('not-found', `${name}: not an action of ${address || 'this host'}`);
     if (!offer.verdict.open) return refusal(offer.verdict.kind, `${offer.meta.label}: ${offer.verdict.what}`);
     // Money and the wallet: shown and asked about, and never sent from here.
     if (offer.meta.held) return refusal('not-supported', `${offer.meta.label}: ${offer.meta.held}`);
@@ -439,7 +440,7 @@ export class NodeSource implements PageSource {
     // The executor may know a setting that this description does not: it is there too, with what is known of it.
     for (const k of known) if (!noun.meta.fields?.[k] && !fields.some(([f]) => f.startsWith(`${k}.`))) fields.push([k, { type: 'json', restart: true }]);
     const kids = [n('KIND', noun.meta.core ?? 'RECORD'), n('NAME', name), n('LABEL', noun.meta.one_label ?? noun.meta.label), n('WHAT_FOR', noun.meta.whatFor),
-      ...fields.map(([k, f]) => n('FIELD', null, n('NAME', k), n('LABEL', f.label ?? words(k).toLowerCase()), n('TYPE', f.type ?? 'json'), ...(f.whatFor ? [n('WHAT_FOR', f.whatFor)] : []), ...(f.section ? [n('SECTION', f.section)] : []),
+      ...fields.map(([k, f]) => n('FIELD', null, n('NAME', k), n('LABEL', f.label ?? asHost(words(k).toLowerCase())), n('TYPE', f.type ?? 'json'), ...(f.whatFor ? [n('WHAT_FOR', f.whatFor)] : []), ...(f.section ? [n('SECTION', f.section)] : []),
         ...(f.oneOf ? [n('ONE_OF', null, ...f.oneOf.map((v) => n('VALUE', v, ...(f.words?.[v] ? [n('LABEL', f.words[v])] : []))))] : []), ...(f.restart ? [n('RESTART')] : []), ...(f.secret ? [n('SECRET')] : []), ...(pinned.has(k.split('.')[0]) ? [n('FIXED')] : []))),
       ...Object.entries({ ...noun.meta.make, ...noun.meta.item }).map(([k, a]) => n('ACTION', null, n('NAME', k), n('LABEL', a.label), ...(a.confirm ? [n('CONFIRM', a.confirm)] : []), ...(a.held ? [n('HELD', a.held)] : []))),
       ...(noun.meta.missing ?? []).map((m) => n('MISSING', m))];
@@ -540,7 +541,7 @@ export class NodeSource implements PageSource {
     return listed.map(([name, meta]) => {
       const method = MAP.methods[meta.method];
       // The node may be older or newer than the description.
-      if (!method) return { name, meta, verdict: { open: false, kind: 'not-supported', what: 'this node has no such call' }, fields: [] };
+      if (!method) return { name, meta, verdict: { open: false, kind: 'not-supported', what: 'this host has no such call' }, fields: [] };
       const outer = MAP.types[method.params]?.fields ?? [];
       const all = meta.params ? meta.params.map((p): Field => ({ name: p.name, type: p.type, optional: p.optional, doc: p.whatFor, label: p.label, options: p.from ? ((row?.[p.from] as { value: string; label: string }[] | undefined) ?? []) : p.oneOf, many: p.many, secret: p.secret, now: p.now, file: p.file })) : meta.nest ? [...outer.filter((f) => f.name !== meta.nest), ...(MAP.types[outer.find((f) => f.name === meta.nest)?.type ?? '']?.fields ?? [])] : outer;
       const named = method.guard.kind === 'Owns' ? method.guard.id! : noun.meta.id;
@@ -552,7 +553,7 @@ export class NodeSource implements PageSource {
       if (verdict.open && meta.unless && row?.[meta.unless.field]) verdict = { open: false, kind: 'wrong-state', what: meta.unless.why };
       if (meta.then) {
         // Every call it needs has to be allowed. The space it is about is its own, and there is nothing to fill in for it.
-        for (const m of Object.values(SHARE)) if (verdict.open) verdict = MAP.methods[m] ? may(m, MAP.methods[m], this.caller, row && m === SHARE.publish ? this.idOf(noun, row) : undefined) : { open: false, kind: 'not-supported', what: 'this node has no such call' };
+        for (const m of Object.values(SHARE)) if (verdict.open) verdict = MAP.methods[m] ? may(m, MAP.methods[m], this.caller, row && m === SHARE.publish ? this.idOf(noun, row) : undefined) : { open: false, kind: 'not-supported', what: 'this host has no such call' };
         return { name, meta, method, idParam: undefined, verdict, fields: row ? [] : fields };
       }
       if (verdict.open && row && !noun.meta.one && !idParam && !meta.same && !meta.by) verdict = { open: false, kind: 'not-supported', what: `where its address goes is not a plain field (${named})` };
@@ -633,6 +634,25 @@ export class NodeSource implements PageSource {
 
   // ---- asking ----
 
+  /**
+   * Whether this sign-in may read a kind of thing, or do one thing with it, and else why not: from the guard of the call it takes, and from
+   * nothing else. `own`: with a sign-in of this page at a host of one's own it could be done.
+   */
+  verdictOn(name: string, action?: string): { open: boolean; because?: Because; own: boolean } {
+    const meta = this.nouns.get(name)?.meta;
+    const call = action ? ({ ...meta?.make, ...meta?.item }[action]?.method) : meta?.read;
+    const method = call ? MAP.methods[call] : undefined;
+    if (!call || !method) return { open: false, because: 'none', own: false };
+    const asks = ASK.write.map((c) => ({ domain: c.with.domain, pointers: c.with.pointers, can: c.can }));
+    const own = may(call, method, { role: 'app', did: null, operatorSource: null, holds: asks, local: false }).open;
+    const v = may(call, method, this.caller);
+    if (v.open) return { open: true, own };
+    // A right this page does not ask for is not had by signing in again.
+    const again = may(call, method, { ...this.caller, holds: asks }).open;
+    return { open: false, because: v.because === 'right' && !again ? (this.caller.role === 'tenant' && method.guard.kind === 'Executor' ? 'runs' : 'page') : (v.because ?? 'none'), own };
+  }
+  /** What anybody may know of a host. */
+  who = async (): Promise<{ name?: string; byCoasys: boolean }> => { const it = (await this.rpc.call('host.info')) as { name?: string; runByCoasys?: boolean }; return { ...(it.name && it.name !== 'This executor' ? { name: it.name } : {}), byCoasys: Boolean(it.runByCoasys) }; };
   private readable(noun: Noun): boolean {
     const method = MAP.methods[noun.meta.read];
     return Boolean(method) && may(noun.meta.read, method, this.caller).open;
@@ -661,14 +681,14 @@ export class NodeSource implements PageSource {
     // It may be refused while the others are still asked: that is heard below.
     main.catch(() => {});
     const rest = Object.entries(also).map(([k, m]) => [k, typeof m === 'string' ? { method: m, params: undefined, at: undefined } : m] as const).filter(([, m]) => MAP.methods[m.method] && may(m.method, MAP.methods[m.method], this.caller).open);
-    const got = await Promise.all(rest.map(async ([k, m]) => [k, await this.rpc.call(m.method, m.params).then((v) => (m.at ? at(v, m.at) : v), (e: RpcError) => `not known: ${clip(e.message, 160)}`)]));
+    const got = await Promise.all(rest.map(async ([k, m]) => [k, await this.rpc.call(m.method, m.params).then((v) => (m.at ? at(v, m.at) : v)).then((v) => (v === 'This executor' ? 'This host' : v), (e: RpcError) => `not known: ${clip(asHost(e.message), 160)}`)]));
     return { ...((await main) as Row), ...Object.fromEntries(got) };
   }
 
   private load(noun: Noun): void {
     if (noun.busy) return void (noun.again = true);
     const method = MAP.methods[noun.meta.read];
-    const verdict: Verdict = method ? may(noun.meta.read, method, this.caller) : { open: false, kind: 'not-supported', what: 'this node has no such call' };
+    const verdict: Verdict = method ? may(noun.meta.read, method, this.caller) : { open: false, kind: 'not-supported', what: 'this host has no such call' };
     if (!verdict.open) {
       noun.refusal = refusal(verdict.kind, verdict.what);
       return;

@@ -123,7 +123,7 @@ test('a session may read one space, and nothing else', async () => {
   const bare = agents({ holds: [] });
   assert.deepEqual([bare.allowed!(), mine.allowed!()], [false, true]);
   const no = (await bare.ready()) as { why: string; rights?: true };
-  assert.match(no.why, /may not use the AI of the node\. Connect again to allow it/);
+  assert.match(no.why, /may not use the AI of the host\. Connect again to allow it/);
   assert.equal(no.rights, true);
 });
 

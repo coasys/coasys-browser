@@ -38,6 +38,8 @@ The host is asked from `web/src/node/meRead.ts`, and the words are decided in `w
 
 The log the host gives has no dates, so none are shown. A key, a salt, a proof and an offer are not copied out. A key that has ended is not listed as a device. It can still be a line of the log. The host's own key is "This host". The key that signed this session says so.
 
+Behind it are two pages, one deep: signing in and recovery, and the profile field by field ([node.md](node.md#my-host-and-the-other-two-places)).
+
 ## On your phone
 
 Adding a device, removing one, replacing the master key, and using the recovery phrase need the master key. When a Coasys ID is known, each of those is said to be on your phone. The phrase itself is never on this page.

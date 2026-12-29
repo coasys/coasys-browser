@@ -149,12 +149,13 @@ async function settings(width, height) {
   const context = await browser.newContext({ viewport: { width, height } });
   const p = await person(context, { shots, name: `${size}-`, shut: true, one: true, query: 'machine=1' });
   const { page } = p;
-  await page.evaluate(() => window.browser.plane.go(['home', window.browser.world.node]));
-  await p.settle(700);
-  const areas = await page.locator(`${PAGE} .sheet nav button`).evaluateAll((l) => l.map((x) => x.dataset.go));
+  const PAGE = '.layer[open]';
+  const areas = ['host', 'app', 'keys', 'ai', 'backup', 'start', 'log', 'machine', 'look', 'shortcuts', 'kept'];
   let tried = 0;
   for (const go of areas) {
-    await page.locator(`${PAGE} .sheet nav button[data-go="${go}"]`).click({ timeout: 2000 }).catch(() => {});
+    await page.evaluate((n) => window.browser.toPlace(n), go);
+    // It is looked at where it stands, and not while it slides up.
+    await page.waitForFunction(() => { const d = document.querySelector('.layer[open]'); return d && d.getAnimations().length === 0 && d.getBoundingClientRect().top < 60; });
     await page.waitForTimeout(250);
     const s = await scrolls(page, PAGE);
     if (!s) {

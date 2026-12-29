@@ -811,7 +811,7 @@ export class Levels {
     // A shape's view is for the whole group of it; one record gets the view for records.
     const fit = t[0] === 'GROUP' ? this.setting.fits(textOf(t, 'OF') ?? '', source) : this.setting.fits(t[0], source);
     // Whatever offers actions, or is a node, can be shown by the view for any record: fields, then what can be done.
-    return t[0] === 'NODE' ? 'sheet' : fit ?? (part(t, 'CAN')?.[3].length ? 'record' : undefined);
+    return fit ?? (part(t, 'CAN')?.[3].length ? 'record' : undefined);
   }
 
   /** The fragment a thing is drawn with, if there is one for its kind: by its size on the screen, and whether one is in it. */
@@ -843,7 +843,7 @@ export class Levels {
     // A list because I chose it, or because the kind says so and nobody brought a view for it.
     if (this.shows(id) === 'list' && (this.shows(id, true) !== 'list' || !this.showsBrought(id))) return 'list';
     if (this.setting.one && (id === `${split(id).source}|` ? id !== this.node : this.holds(id))) return 'data';
-    return this.start(id)?.view || this.hasLarge(id) || this.showsBrought(id) || (id === this.node && this.tree(id)?.[0] === 'NODE') ? 'view' : 'data';
+    return this.start(id)?.view || this.hasLarge(id) || this.showsBrought(id) ? 'view' : 'data';
   }
   /** Whether a thing is on the map of all of its space: then what one is in is a map too, with something on it or not. */
   private holds(id: string): boolean {

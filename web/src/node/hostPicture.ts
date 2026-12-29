@@ -297,6 +297,9 @@ export async function buildHostPicture(call: Call, now = Date.now(), opts?: { kn
     }
   }
 
+  // Entries came and none of them could be read: that is not a sum of nothing.
+  const summed = historyKnown && (entries.length === 0 || inCount + outCount > 0);
+
   const rows = users.map((u) => {
     const at = u.lastSeen ? Date.parse(u.lastSeen) : NaN;
     const online = Number.isFinite(at) && now - at <= ONLINE_WINDOW_MS;
@@ -346,10 +349,10 @@ export async function buildHostPicture(call: Call, now = Date.now(), opts?: { kn
     balanceAmount: balanceAmount === null || Number.isNaN(balanceAmount) ? '' : String(balanceAmount),
     earned: inCount ? money(inSum, unit) : '',
     entries: historyKnown ? String(entries.length) : '—',
-    earnedCount: historyKnown ? String(inCount) : '',
-    earnedTotal: !historyKnown ? '—' : inCount ? money(inSum, unit) : `0.00 ${unit}`,
-    inSummary: !historyKnown ? '—' : `${inCount ? money(inSum, unit) : `0.00 ${unit}`} (${inCount})`,
-    outSummary: !historyKnown ? '—' : `${outCount ? money(outSum, unit) : `0.00 ${unit}`} (${outCount})`,
+    earnedCount: summed ? String(inCount) : '',
+    earnedTotal: !summed ? '—' : inCount ? money(inSum, unit) : `0.00 ${unit}`,
+    inSummary: !summed ? '—' : `${inCount ? money(inSum, unit) : `0.00 ${unit}`} (${inCount})`,
+    outSummary: !summed ? '—' : `${outCount ? money(outSum, unit) : `0.00 ${unit}`} (${outCount})`,
     usersRead,
     userCount: String(rows.length),
     onlineCount: String(rows.filter((u) => u.online).length),

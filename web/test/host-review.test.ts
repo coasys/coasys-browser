@@ -265,3 +265,10 @@ test('?hosting=1 is only the checks build', () => {
   assert.equal(hostingRequested('?hosting=1', true), true);
   assert.equal(hostingRequested('', true), false);
 });
+
+test('wallet entries that can not be read show no sum of nothing', async () => {
+  const row = await buildHostPicture(async (type) => (type === 'runtime.unytWalletHistory' ? { items: [{ id: 'z' }] } : null));
+  assert.equal(row.inSummary, '—');
+  assert.equal(row.outSummary, '—');
+  assert.equal(row.earnedTotal, '—');
+});

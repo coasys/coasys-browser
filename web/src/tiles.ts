@@ -203,7 +203,7 @@ export class Tiles {
       const openWho = (ev: Event) => { ev.preventDefault(); ev.stopPropagation(); this.who(did); };
       face.setAttribute('role', 'button');
       face.tabIndex = 0;
-      face.setAttribute('aria-label', 'Profile');
+      face.setAttribute('aria-label', 'Who this is');
       face.onclick = openWho;
       face.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') openWho(ev); };
       const chips = el('div', 'chips');

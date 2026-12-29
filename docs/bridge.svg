@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 942" width="1000" height="942" role="img" aria-label="One question of a view, in each form it takes on its way to AD4M and back" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"><style>.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}</style><defs><marker id="a8fc4ff" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8fc4ff"/></marker><marker id="affab73" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffab73"/></marker><marker id="a86e3b6" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#86e3b6"/></marker><marker id="ab9a2ff" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b9a2ff"/></marker><marker id="af3a6e4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f3a6e4"/></marker></defs><rect width="1000" height="942" rx="16" fill="#0f1130"/>
+<text x="30" y="42" font-size="24" fill="#fff" font-weight="700" text-anchor="start" data-most="950">One question, in each form it takes</text>
+<text x="30" y="68" font-size="15" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="950">trees/polls.tree over a place with two polls. Real values, shortened.</text>
+<circle cx="48" cy="112" r="13" fill="#8fc4ff"/><text x="48" y="117" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">1</text>
+<text x="72" y="111" font-size="17" fill="#fff" font-weight="700" text-anchor="start" data-most="165">The view</text>
+<text x="72" y="132" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="165">trees/polls.tree</text>
+<rect x="240" y="92" width="730" height="58" rx="10" fill="#0a0c26" stroke="#8fc4ff" stroke-width="1.5"/>
+<text x="254" y="116" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="start" data-most="706" class="m" xml:space="preserve">ASK ( NAME polls, OF ( VALUE Poll ),</text>
+<text x="254" y="136" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="start" data-most="706" class="m" xml:space="preserve">      ORDER ( OBJECT ( ENTRY ( NAME createdAt, VALUE desc ) ) ) )</text>
+<path d="M600,154 L600,190" fill="none" stroke="#ffab73" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#affab73)"/>
+<text x="616" y="177" font-size="14" fill="#ffab73" font-weight="400" text-anchor="start" data-most="350">the engine reads the view</text>
+<circle cx="48" cy="216" r="13" fill="#ffab73"/><text x="48" y="221" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">2</text>
+<text x="72" y="215" font-size="17" fill="#fff" font-weight="700" text-anchor="start" data-most="165">The question</text>
+<text x="72" y="236" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="165">session.rs</text>
+<rect x="240" y="196" width="730" height="58" rx="10" fill="#0a0c26" stroke="#ffab73" stroke-width="1.5"/>
+<text x="254" y="220" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="start" data-most="706" class="m" xml:space="preserve">open("Poll",</text>
+<text x="254" y="240" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="start" data-most="706" class="m" xml:space="preserve">  ASK ( ORDER ( OBJECT ( ENTRY ( NAME createdAt, VALUE desc ) ) ) ))</text>
+<path d="M600,258 L600,294" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
+<text x="616" y="281" font-size="14" fill="#86e3b6" font-weight="400" text-anchor="start" data-most="350">the port: at once</text>
+<circle cx="48" cy="320" r="13" fill="#86e3b6"/><text x="48" y="325" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">3</text>
+<text x="72" y="319" font-size="17" fill="#fff" font-weight="700" text-anchor="start" data-most="165">The first answer</text>
+<text x="72" y="340" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="165">space.ts</text>
+<rect x="240" y="300" width="730" height="38" rx="10" fill="#0a0c26" stroke="#86e3b6" stroke-width="1.5"/>
+<text x="254" y="324" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="start" data-most="706" class="m" xml:space="preserve">GROUP ( NAME Poll, OF Poll, CAN &lt;Poll&gt; ( … ), COUNT 2, PENDING )</text>
+<path d="M600,362 L600,398" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
+<text x="616" y="385" font-size="14" fill="#86e3b6" font-weight="400" text-anchor="start" data-most="350">the space asks AD4M, once for each question</text>
+<circle cx="48" cy="424" r="13" fill="#86e3b6"/><text x="48" y="429" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">4</text>
+<text x="72" y="423" font-size="17" fill="#fff" font-weight="700" text-anchor="start" data-most="165">The model query</text>
+<text x="72" y="444" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="165">ask.ts, reader.ts</text>
+<rect x="240" y="404" width="730" height="58" rx="10" fill="#0a0c26" stroke="#86e3b6" stroke-width="1.5"/>
+<text x="254" y="428" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="start" data-most="706" class="m" xml:space="preserve">perspective.modelQuery  class_name: work://Poll</text>
+<text x="254" y="448" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="start" data-most="706" class="m" xml:space="preserve">{ "order": [["timestamp","DESC"]], "limit": 1000, …, "count": true }</text>
+<path d="M600,466 L600,502" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
+<text x="616" y="489" font-size="14" fill="#86e3b6" font-weight="400" text-anchor="start" data-most="350">over the reading line</text>
+<circle cx="48" cy="528" r="13" fill="#86e3b6"/><text x="48" y="533" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">5</text>
+<text x="72" y="527" font-size="17" fill="#fff" font-weight="700" text-anchor="start" data-most="165">The rows</text>
+<text x="72" y="548" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="165">the executor</text>
+<rect x="240" y="508" width="730" height="58" rx="10" fill="#0a0c26" stroke="#86e3b6" stroke-width="1.5"/>
+<text x="254" y="532" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="start" data-most="706" class="m" xml:space="preserve">{ "instances": [ { "id": "work://bench", "status": "open",</text>
+<text x="254" y="552" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="start" data-most="706" class="m" xml:space="preserve">    "question": "A bench under the lime tree?", … }, … ], "totalCount": 2 }</text>
+<path d="M600,570 L600,606" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
+<text x="616" y="593" font-size="14" fill="#86e3b6" font-weight="400" text-anchor="start" data-most="350">each row becomes a tree</text>
+<circle cx="48" cy="632" r="13" fill="#86e3b6"/><text x="48" y="637" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">6</text>
+<text x="72" y="631" font-size="17" fill="#fff" font-weight="700" text-anchor="start" data-most="165">The records</text>
+<text x="72" y="652" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="165">space.ts, toTree</text>
+<rect x="240" y="612" width="730" height="78" rx="10" fill="#0a0c26" stroke="#86e3b6" stroke-width="1.5"/>
+<text x="254" y="636" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="start" data-most="706" class="m" xml:space="preserve">GROUP ( NAME Poll, …, COUNT 2,</text>
+<text x="254" y="656" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="start" data-most="706" class="m" xml:space="preserve">  RECORD work://bench ( OF Poll, status open,</text>
+<text x="254" y="676" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="start" data-most="706" class="m" xml:space="preserve">    question "A bench under the lime tree?", CAN &lt;work://bench&gt; ), … )</text>
+<path d="M600,694 L600,730" fill="none" stroke="#ffab73" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#affab73)"/>
+<text x="616" y="717" font-size="14" fill="#ffab73" font-weight="400" text-anchor="start" data-most="350">a poke, changes(11), the same open again</text>
+<circle cx="48" cy="756" r="13" fill="#ffab73"/><text x="48" y="761" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">7</text>
+<text x="72" y="755" font-size="17" fill="#fff" font-weight="700" text-anchor="start" data-most="165">The patches</text>
+<text x="72" y="776" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="165">session.rs, diff</text>
+<rect x="240" y="736" width="730" height="78" rx="10" fill="#0a0c26" stroke="#ffab73" stroke-width="1.5"/>
+<text x="254" y="760" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="start" data-most="706" class="m" xml:space="preserve">["new", 20, { "type": "builtin:we#text", "props": { … }, "kids": [21] }]</text>
+<text x="254" y="780" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="start" data-most="706" class="m" xml:space="preserve">["new", 21, { "text": "A bench under the lime tree?" }]</text>
+<text x="254" y="800" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="start" data-most="706" class="m" xml:space="preserve">["kids", 3, [4, 9, 18]]</text>
+<path d="M600,818 L600,854" fill="none" stroke="#8fc4ff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a8fc4ff)"/>
+<text x="616" y="841" font-size="14" fill="#8fc4ff" font-weight="400" text-anchor="start" data-most="350">one cell for each element</text>
+<circle cx="48" cy="880" r="13" fill="#8fc4ff"/><text x="48" y="885" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">8</text>
+<text x="72" y="879" font-size="17" fill="#fff" font-weight="700" text-anchor="start" data-most="165">The page</text>
+<text x="72" y="900" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="165">renderer.tsx</text>
+<rect x="240" y="860" width="730" height="38" rx="10" fill="#0a0c26" stroke="#8fc4ff" stroke-width="1.5"/>
+<text x="254" y="884" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="start" data-most="706" class="m" xml:space="preserve">&lt;we-text variant="heading-sm"&gt;A bench under the lime tree?&lt;/we-text&gt;</text>
+</svg>

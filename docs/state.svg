@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 741" width="1000" height="741" role="img" aria-label="Who keeps what in memory, and until when" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"><style>.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}</style><defs><marker id="a8fc4ff" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8fc4ff"/></marker><marker id="affab73" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffab73"/></marker><marker id="a86e3b6" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#86e3b6"/></marker><marker id="ab9a2ff" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b9a2ff"/></marker><marker id="af3a6e4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f3a6e4"/></marker></defs><rect width="1000" height="741" rx="16" fill="#0f1130"/>
+<text x="30" y="42" font-size="24" fill="#fff" font-weight="700" text-anchor="start" data-most="950">Who keeps what, and until when</text>
+<text x="44" y="78" font-size="14" fill="#aeb4e8" font-weight="700" text-anchor="start" data-most="200">WHO</text>
+<text x="330" y="78" font-size="14" fill="#aeb4e8" font-weight="700" text-anchor="start" data-most="200">KEEPS</text>
+<text x="730" y="78" font-size="14" fill="#aeb4e8" font-weight="700" text-anchor="start" data-most="200">UNTIL</text>
+<rect x="30" y="92" width="940" height="58" rx="10" fill="#1c2a55" stroke="#8fc4ff" stroke-width="1.5"/>
+<text x="44" y="117" font-size="17" fill="#fff" font-weight="700" text-anchor="start" data-most="260">The camera</text>
+<text x="44" y="138" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="270">plane.ts</text>
+<text x="330" y="118" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="385">where I am, what is mounted</text>
+<text x="730" y="118" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="232">the page is closed</text>
+<rect x="30" y="160" width="940" height="66" rx="10" fill="#1c2a55" stroke="#8fc4ff" stroke-width="1.5"/>
+<text x="44" y="185" font-size="17" fill="#fff" font-weight="700" text-anchor="start" data-most="260">The levels</text>
+<text x="44" y="206" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="270">levels.ts</text>
+<text x="330" y="186" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="385">how each place is shown,</text>
+<text x="330" y="207" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="385">the map worked out from its trees</text>
+<text x="730" y="186" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="232">the trees change;</text>
+<text x="730" y="207" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="232">my choices: on the device</text>
+<rect x="30" y="236" width="940" height="66" rx="10" fill="#1c2a55" stroke="#8fc4ff" stroke-width="1.5"/>
+<text x="44" y="261" font-size="17" fill="#fff" font-weight="700" text-anchor="start" data-most="260">The renderer</text>
+<text x="44" y="282" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="270">renderer.tsx</text>
+<text x="330" y="262" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="385">one small cell for each</text>
+<text x="330" y="283" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="385">element on the screen</text>
+<text x="730" y="262" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="232">the element is gone</text>
+<rect x="30" y="312" width="940" height="87" rx="10" fill="#33253f" stroke="#ffab73" stroke-width="1.5"/>
+<text x="44" y="337" font-size="17" fill="#fff" font-weight="700" text-anchor="start" data-most="260">The engine</text>
+<text x="44" y="358" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="270">session.rs, one for each view</text>
+<text x="330" y="338" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="385">the state of the view (LOCAL),</text>
+<text x="330" y="359" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="385">the rows of its questions,</text>
+<text x="330" y="380" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="385">what was sent and has no answer</text>
+<text x="730" y="338" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="232">the view is closed;</text>
+<text x="730" y="359" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="232">rows: not asked for any more</text>
+<rect x="30" y="409" width="940" height="66" rx="10" fill="#18343f" stroke="#86e3b6" stroke-width="1.5"/>
+<text x="44" y="434" font-size="17" fill="#fff" font-weight="700" text-anchor="start" data-most="260">The space</text>
+<text x="44" y="455" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="270">ad4m/space.ts</text>
+<text x="330" y="435" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="385">records as trees, answers by</text>
+<text x="330" y="456" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="385">question, a numbered log</text>
+<text x="730" y="435" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="232">3 minutes after the last look;</text>
+<text x="730" y="456" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="232">log: the last 1,000 to 2,000</text>
+<rect x="30" y="485" width="940" height="58" rx="10" fill="#351f45" stroke="#f3a6e4" stroke-width="1.5"/>
+<text x="44" y="510" font-size="17" fill="#fff" font-weight="700" text-anchor="start" data-most="260">The tab</text>
+<text x="44" y="531" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="270">sessionStorage</text>
+<text x="330" y="511" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="385">the session of the sign-in</text>
+<text x="730" y="511" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="232">the tab is closed, or it ends</text>
+<rect x="30" y="553" width="940" height="66" rx="10" fill="#262357" stroke="#b9a2ff" stroke-width="1.5"/>
+<text x="44" y="578" font-size="17" fill="#fff" font-weight="700" text-anchor="start" data-most="260">This device</text>
+<text x="44" y="599" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="270">localStorage</text>
+<text x="330" y="579" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="385">look, panels, my own views, what</text>
+<text x="330" y="600" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="385">I allowed, when I was where</text>
+<text x="730" y="579" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="232">I clear it</text>
+<rect x="30" y="629" width="940" height="58" rx="10" fill="#18343f" stroke="#86e3b6" stroke-width="1.5"/>
+<text x="44" y="654" font-size="17" fill="#fff" font-weight="700" text-anchor="start" data-most="260">AD4M</text>
+<text x="44" y="675" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="270">the executor</text>
+<text x="330" y="655" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="385">everything else: this is the data</text>
+<text x="730" y="655" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="232">somebody deletes it</text>
+<text x="30" y="719" font-size="15" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="950">There is no store that all share. What the page forgets it can read again; what is typed and not sent is lost.</text>
+</svg>

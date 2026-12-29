@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1230" width="1000" height="1230" role="img" aria-label="In time: a view is opened, somebody else writes, a button is pressed" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"><style>.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}</style><defs><marker id="a8fc4ff" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8fc4ff"/></marker><marker id="affab73" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffab73"/></marker><marker id="a86e3b6" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#86e3b6"/></marker><marker id="ab9a2ff" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b9a2ff"/></marker><marker id="af3a6e4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f3a6e4"/></marker></defs><rect width="1000" height="1230" rx="16" fill="#0f1130"/>
+<text x="30" y="42" font-size="24" fill="#fff" font-weight="700" text-anchor="start" data-most="950">A read, a change from elsewhere, a write</text>
+<rect x="30" y="62" width="160" height="54" rx="10" fill="#1c2a55" stroke="#8fc4ff" stroke-width="2"/>
+<text x="110" y="84" font-size="17" fill="#fff" font-weight="700" text-anchor="middle" data-most="150">The page</text>
+<text x="110" y="105" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="middle" data-most="150">renderer.tsx</text>
+<line x1="110" x2="110" y1="116" y2="1210" stroke="#8fc4ff" stroke-width="1.5" stroke-dasharray="3 6" opacity=".55"/>
+<rect x="290" y="62" width="160" height="54" rx="10" fill="#33253f" stroke="#ffab73" stroke-width="2"/>
+<text x="370" y="84" font-size="17" fill="#fff" font-weight="700" text-anchor="middle" data-most="150">The engine</text>
+<text x="370" y="105" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="middle" data-most="150">session.rs</text>
+<line x1="370" x2="370" y1="116" y2="1210" stroke="#ffab73" stroke-width="1.5" stroke-dasharray="3 6" opacity=".55"/>
+<rect x="560" y="62" width="160" height="54" rx="10" fill="#18343f" stroke="#86e3b6" stroke-width="2"/>
+<text x="640" y="84" font-size="17" fill="#fff" font-weight="700" text-anchor="middle" data-most="150">The space</text>
+<text x="640" y="105" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="middle" data-most="150">ad4m/space.ts</text>
+<line x1="640" x2="640" y1="116" y2="1210" stroke="#86e3b6" stroke-width="1.5" stroke-dasharray="3 6" opacity=".55"/>
+<rect x="810" y="62" width="160" height="54" rx="10" fill="#18343f" stroke="#86e3b6" stroke-width="2"/>
+<text x="890" y="84" font-size="17" fill="#fff" font-weight="700" text-anchor="middle" data-most="150">AD4M</text>
+<text x="890" y="105" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="middle" data-most="150">the executor</text>
+<line x1="890" x2="890" y1="116" y2="1210" stroke="#86e3b6" stroke-width="1.5" stroke-dasharray="3 6" opacity=".55"/>
+<rect x="20" y="130" width="960" height="30" rx="8" fill="#20255c"/>
+<text x="34" y="151" font-size="16" fill="#fff" font-weight="700" text-anchor="start" data-most="946">A view is opened</text>
+<path d="M374,200 L634,200" fill="none" stroke="#ffab73" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#affab73)"/>
+<circle cx="390" cy="200" r="13" fill="#ffab73"/><text x="390" y="205" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">1</text>
+<text x="516" y="191" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="234">open("Poll", ASK …)</text>
+<path d="M636,242 L376,242" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
+<circle cx="620" cy="242" r="13" fill="#86e3b6"/><text x="620" y="247" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">2</text>
+<text x="494" y="233" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="234">GROUP ( …, PENDING )</text>
+<text x="384" y="272" font-size="14" fill="#ffab73" font-weight="400" text-anchor="start" data-most="330">draws what does not depend on it</text>
+<path d="M644,310 L884,310" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
+<circle cx="660" cy="310" r="13" fill="#86e3b6"/><text x="660" y="315" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">3</text>
+<text x="776" y="301" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="214">perspective.modelQuery</text>
+<path d="M886,352 L646,352" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
+<circle cx="870" cy="352" r="13" fill="#86e3b6"/><text x="870" y="357" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">4</text>
+<text x="754" y="343" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="214">rows</text>
+<path d="M636,394 L376,394" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
+<circle cx="620" cy="394" r="13" fill="#86e3b6"/><text x="620" y="399" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">5</text>
+<text x="494" y="385" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="234">poke: look again</text>
+<path d="M374,436 L634,436" fill="none" stroke="#ffab73" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#affab73)"/>
+<circle cx="390" cy="436" r="13" fill="#ffab73"/><text x="390" y="441" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">6</text>
+<text x="516" y="427" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="234">changes(11)</text>
+<path d="M636,478 L376,478" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
+<circle cx="620" cy="478" r="13" fill="#86e3b6"/><text x="620" y="483" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">7</text>
+<text x="494" y="469" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="234">something at "Poll"</text>
+<path d="M374,520 L634,520" fill="none" stroke="#ffab73" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#affab73)"/>
+<circle cx="390" cy="520" r="13" fill="#ffab73"/><text x="390" y="525" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">8</text>
+<text x="516" y="511" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="234">open("Poll", ASK …)</text>
+<path d="M636,562 L376,562" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
+<circle cx="620" cy="562" r="13" fill="#86e3b6"/><text x="620" y="567" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">9</text>
+<text x="494" y="553" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="234">GROUP ( RECORD … )</text>
+<path d="M366,604 L116,604" fill="none" stroke="#ffab73" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#affab73)"/>
+<circle cx="350" cy="604" r="13" fill="#ffab73"/><text x="350" y="609" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">10</text>
+<text x="229" y="595" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="224">patches</text>
+<rect x="20" y="634" width="960" height="30" rx="8" fill="#20255c"/>
+<text x="34" y="655" font-size="16" fill="#fff" font-weight="700" text-anchor="start" data-most="946">Somebody else writes</text>
+<path d="M886,704 L646,704" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
+<circle cx="870" cy="704" r="13" fill="#86e3b6"/><text x="870" y="709" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">11</text>
+<text x="754" y="695" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="214">link-added, some</text>
+<text x="626" y="734" font-size="14" fill="#86e3b6" font-weight="400" text-anchor="end" data-most="330">waits 200 ms, takes what comes together</text>
+<path d="M644,772 L884,772" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
+<circle cx="660" cy="772" r="13" fill="#86e3b6"/><text x="660" y="777" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">12</text>
+<text x="776" y="763" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="214">modelQuery, these ids only</text>
+<path d="M886,814 L646,814" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
+<circle cx="870" cy="814" r="13" fill="#86e3b6"/><text x="870" y="819" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">13</text>
+<text x="754" y="805" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="214">rows</text>
+<text x="626" y="844" font-size="14" fill="#86e3b6" font-weight="400" text-anchor="end" data-most="330">then on as from step 5</text>
+<rect x="20" y="870" width="960" height="30" rx="8" fill="#20255c"/>
+<text x="34" y="891" font-size="16" fill="#fff" font-weight="700" text-anchor="start" data-most="946">A button is pressed</text>
+<path d="M114,940 L364,940" fill="none" stroke="#8fc4ff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a8fc4ff)"/>
+<circle cx="130" cy="940" r="13" fill="#8fc4ff"/><text x="130" y="945" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">14</text>
+<text x="251" y="931" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="224">fire(handler)</text>
+<path d="M374,982 L634,982" fill="none" stroke="#ffab73" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#affab73)"/>
+<circle cx="390" cy="982" r="13" fill="#ffab73"/><text x="390" y="987" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">15</text>
+<text x="516" y="973" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="234">act( EMIT … )</text>
+<path d="M636,1024 L376,1024" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
+<circle cx="620" cy="1024" r="13" fill="#86e3b6"/><text x="620" y="1029" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">16</text>
+<text x="494" y="1015" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="234">RECEIPT ( TICKET 1 )</text>
+<path d="M644,1066 L884,1066" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
+<circle cx="660" cy="1066" r="13" fill="#86e3b6"/><text x="660" y="1071" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">17</text>
+<text x="776" y="1057" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="214">perspective.mutate</text>
+<path d="M886,1108 L646,1108" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
+<circle cx="870" cy="1108" r="13" fill="#86e3b6"/><text x="870" y="1113" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">18</text>
+<text x="754" y="1099" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="214">done, or why not</text>
+<path d="M636,1150 L376,1150" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
+<circle cx="620" cy="1150" r="13" fill="#86e3b6"/><text x="620" y="1155" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">19</text>
+<text x="494" y="1141" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="234">LAST ( TICKET 1, OK )</text>
+<text x="384" y="1180" font-size="14" fill="#ffab73" font-weight="400" text-anchor="start" data-most="330">now it runs THEN, or ELSE</text>
+</svg>

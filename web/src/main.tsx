@@ -49,6 +49,7 @@ import { Look } from './theme';
 import { Ties } from './ties';
 import { HEAD, part, textOf, type Tree } from './tree';
 import { Unread } from './unread';
+import { SinceLine } from './sinceline';
 import { Plane, type World } from './plane';
 import { coverWindow, lists, MACHINES, sheets } from './mount';
 import { AI_BY_CONNECT, NO_AI } from './node/byConnect';
@@ -216,6 +217,7 @@ const besideCall = (): number => (!phone() && calls?.where && calls.size === 'mi
 const STRIP = 72;
 const underCall = (): number => (calls?.where && calls.size === 'small' ? STRIP : 0);
 let calls: Calls | undefined;
+let sinceLine: SinceLine | undefined;
 /** The line that says what a place is for has its own room above the things of the level, until it is read. */
 const GREETING = 58;
 const KNOWN = 'been-in';
@@ -240,7 +242,7 @@ const plane: Plane = new Plane(stage, shown, {
   // What only drops down for a moment takes no room from a view or a list: these would be laid out again for it.
   left: (id) => (id === world.root ? 0 : (!phone() && west(id) && (!dropped || world.modeOf(id) === 'data') ? column() + (dropped ? 12 : 0) : 0) + besideCall()),
   top: (id) => (id === world.root ? 0 : underCall()),
-  said: (id) => (greets(id) ? GREETING : 0),
+  said: (id) => (greets(id) ? GREETING : id === plane?.current ? (sinceLine?.high ?? 0) : 0),
   edges,
 });
 const dock = el('aside', 'dock');
@@ -724,6 +726,9 @@ const beside = (): void => {
   maybes?.look();
   home.look();
   strip.look(shown === world);
+  sinceLine?.saw(hands.chosen);
+  if (plane.current !== `${split(plane.current).source}|`) sinceLine?.saw(plane.current);
+  sinceLine?.look();
   ground.look(plane.currentPath, shown === world);
   horizon.look(shown === world);
   // One way for all to stand: there is nothing to choose.
@@ -759,6 +764,30 @@ tools = new Tools({
   joins: () => ({ can: Boolean(linking?.can), on: Boolean(linking?.busy), begin: () => linking!.begin() }),
 });
 tools.mount(document.body);
+/** What is new in a place since one was last in it. */
+sinceLine = new SinceLine({
+  world,
+  at: () => {
+    if (shown !== world || plane.current === world.root || plane.current === world.node) return undefined;
+    const { source } = split(plane.current);
+    return carrier?.spaceOf(source) ? { source, level: plane.current } : undefined;
+  },
+  open: openAt,
+  me: (source) => world.me(source),
+  go: async (source, id) => {
+    const level = `${source}|`;
+    if (plane.current !== level) await plane.go(world.wayTo(level));
+    await rest();
+    if (world.modeOf(level) !== 'data') mode('data'), await rest();
+    map.shut();
+    await choose(id, 5000, () => plane.current === level);
+  },
+  talk: (source) => { if (side.offers(`${source}|`)) void (plane.current === `${source}|` ? Promise.resolve() : plane.go(world.wayTo(`${source}|`))).then(() => open('talk')); },
+  changed: () => { map.soon(); if (!plane.moving) plane.settle(); },
+});
+document.body.append(sinceLine.el);
+map.shines = () => sinceLine!.shines();
+strip.fresh = (level) => sinceLine!.filter(level);
 /** A thing in the hand: it stays where it is let go, or goes below another one. */
 /** Two things are connected: from the dot of one to another, or with C. The kind for that comes with the first line in one's own words. */
 linking = new Joins({ world, plane, map, hands, stage, say, phone, bring: () => { const { source } = split(plane.current); const set = sets.find((s) => s.bundle?.[3].some((k) => k[0] === 'SHAPE' && part(k, 'CONNECTS'))); return set && moreKinds() && !world.connections.kindOf(source) ? () => bringIn(source, set.key, true) : undefined; } });
@@ -1149,4 +1178,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, sets, map, outline, maybes, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, side, tools, panel, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });
+if (CHECKS) Object.assign(window, { browser: { look, sets, map, outline, maybes, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, side, tools, panel, since: () => sinceLine, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });

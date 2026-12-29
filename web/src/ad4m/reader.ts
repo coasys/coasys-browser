@@ -67,7 +67,8 @@ const noFetch = ((what: unknown) => {
 export interface Handle { uuid: string; name: string; sharedUrl?: string; state?: string }
 export type Row = Record<string, unknown> & { id: string };
 export interface Rows { rows: Row[]; total?: number }
-export interface LinkSeen { source: string; predicate: string; target: string }
+/** `author` and `at`: who said it and when, where that is told. `gone`: it was taken away. */
+export interface LinkSeen { source: string; predicate: string; target: string; author?: string; at?: string; gone?: boolean }
 
 /** Everything the source can ask of an executor. There is no write in it. */
 export interface Reader {
@@ -100,6 +101,8 @@ export interface Reader {
   spaceName(uuid: string, url: string): Promise<string | undefined>;
   /** What its record says its look is worked out from: the same for everybody in it. */
   spaceLook(uuid: string, url: string): Promise<string | undefined>;
+  /** Every statement of a space that was made from a time on, with who made it. */
+  since(uuid: string, from: string): Promise<LinkSeen[]>;
   /** Links of a perspective that came or went. */
   watch(uuid: string, seen: (link: LinkSeen) => void): () => void;
   /** Changes may have been missed: the connection was lost and is back. */
@@ -110,6 +113,10 @@ export interface Reader {
   renew(token: string): void;
   close(): void;
 }
+
+type Signed = { author?: string; timestamp?: string; data: { source: string; predicate?: string | null; target: string } };
+/** A statement, as it is, with who made it and when. */
+const seenOf = (l: Signed): LinkSeen => ({ source: l.data.source, predicate: l.data.predicate ?? '', target: l.data.target, ...(l.author && l.timestamp ? { author: l.author, at: new Date(l.timestamp).toISOString() } : {}) });
 
 /** So long a profile is taken as it was read. The client keeps it as long. */
 const AGAIN = 5 * 60_000 + 1000;
@@ -272,16 +279,20 @@ export async function connect(url: string, token: string): Promise<Reader> {
       const plain = (t: string) => { try { return t.startsWith('literal:') ? String(Literal.fromUrl(t).get()) : t; } catch { return t; } };
       return list.map(({ data }) => ({ source: data.source, predicate: data.predicate ?? '', target: plain(data.target) }));
     },
+    async since(uuid, from) {
+      const list = (await ad4m.perspective.queryLinks(uuid, new LinkQuery({ fromDate: new Date(from) }))) as unknown as Signed[];
+      return list.map((l) => seenOf(l));
+    },
     async kinds(uuid) {
       const list = (await ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate: 'ad4m://shape', includeUnverified: true }))) as unknown as { verdict?: { kind: string } }[];
       return { all: list.length, unchecked: list.filter((l) => l.verdict?.kind === 'cantCheck').length };
     },
     watch(uuid, seen) {
-      const one = (link: { data: { source: string; predicate?: string | null; target: string } }) => seen({ source: link.data.source, predicate: link.data.predicate ?? '', target: link.data.target });
+      const one = (link: Signed, gone?: boolean) => seen({ ...seenOf(link), ...(gone ? { gone } : {}) });
       const stop = [
         ad4m.on('link-added', (e) => one(e.link as never), { perspective: uuid }),
-        ad4m.on('link-removed', (e) => one(e.link as never), { perspective: uuid }),
-        ad4m.on('link-updated', (e) => (one(e.oldLink as never), one(e.newLink as never)), { perspective: uuid }),
+        ad4m.on('link-removed', (e) => one(e.link as never, true), { perspective: uuid }),
+        ad4m.on('link-updated', (e) => (one(e.oldLink as never, true), one(e.newLink as never)), { perspective: uuid }),
       ];
       return () => stop.forEach((f) => f());
     },

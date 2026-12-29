@@ -52,7 +52,7 @@ export class Side {
   /** The record of a call is the level one is at: what is said in it is all there is to read. */
   private atCall?: Place;
 
-  constructor(private place: (id: string) => Place | undefined, tellWhy: boolean, private visit: (address: string) => void = () => {}, private spoken: () => Spoken | undefined = () => undefined, /** Somebody has seen the last line of a place. */ private saw: (source: string, address: string, at: string) => void = () => {}) {
+  constructor(private place: (id: string) => Place | undefined, tellWhy: boolean, private visit: (address: string) => void = () => {}, private spoken: () => Spoken | undefined = () => undefined, /** Somebody has seen the last line of a place. */ private saw: (source: string, address: string, at: string) => void = () => {}, /** To a call as a level, where what was found in it lies. */ private lead: (source: string, id: string) => void = () => {}) {
     this.el.className = 'side';
     this.body.className = 'panel';
     this.why.className = 'why';
@@ -146,6 +146,7 @@ export class Side {
         'chat.earlier': () => this.earlier(),
         'chat.tab': (tab: unknown) => ((this.tab = tab === 'transcript' ? 'transcript' : 'chat'), (this.opened = undefined), this.fill()),
         'chat.read': (id: string) => this.read({ source: this.at!.source, id }),
+        'chat.decide': (id: string) => this.lead(this.at!.source, id),
         'chat.back': () => ((this.opened = undefined), (this.tab = 'chat'), this.fill()),
       };
       this.view = { ...mountView(this.body, 'chat', source, '', '', calls), source };
@@ -296,7 +297,7 @@ export class Side {
     // The calls of the place stand between the lines by when they began. Those from before the first line that is here come with it.
     const from = total > many ? list.at(-1)?.at ?? '' : '';
     const calls = this.first(line) ? (this.spoken()?.held(this.at, Math.ceil(many / LINES) * CALLS) ?? []).filter((c) => c.since >= from) : [];
-    const lines = [...list.map((l) => ({ when: l.at, ...this.dress(source, me, person, l) })), ...calls.map((c) => ({ when: c.since, id: c.id, call: c.id, text: this.entry(c, person), live: c.live }))].sort((a, b) => (a.when < b.when ? 1 : a.when > b.when ? -1 : 0));
+    const lines = [...list.map((l) => ({ when: l.at, ...this.dress(source, me, person, l) })), ...calls.map((c) => ({ when: c.since, id: c.id, call: c.id, text: this.entry(c, person), live: c.live, waits: c.waits ? `${c.waits} suggestion${c.waits === 1 ? ' waits' : 's wait'}` : '' }))].sort((a, b) => (a.when < b.when ? 1 : a.when > b.when ? -1 : 0));
     const kinds = this.talk.lines.filter((l) => l.may);
     this.view!.session.provide('chat', {
       action: line?.action.name ?? '', place: name, about: address ? 'Chat about' : 'Chat of this place', lines, draft: this.drafts.get(key) ?? '', may,

@@ -143,16 +143,32 @@ VIEW
               IF
                 TEST ( EXPR "line.call" )
                 THEN
-                  html:button
-                    PROP ( NAME type, VALUE "button" )
-                    PROP ( NAME data-line, VALUE <line/id> )
-                    PROP ( NAME data-call-entry, VALUE <line/call> )
-                    PROP ( NAME title, VALUE "What was said in it" )
-                    PROP ( NAME style, OBJECT ( ENTRY ( NAME display, VALUE "flex" ), ENTRY ( NAME gap, VALUE "10px" ), ENTRY ( NAME alignItems, VALUE "center" ), ENTRY ( NAME flexShrink, VALUE "0" ), ENTRY ( NAME width, VALUE "100%" ), ENTRY ( NAME boxSizing, VALUE "border-box" ), ENTRY ( NAME padding, VALUE "9px 12px" ), ENTRY ( NAME font, VALUE "inherit" ), ENTRY ( NAME fontSize, VALUE "13px" ), ENTRY ( NAME fontWeight, VALUE "600" ), ENTRY ( NAME lineHeight, VALUE "1.4" ), ENTRY ( NAME textAlign, VALUE "left" ), ENTRY ( NAME overflowWrap, VALUE "anywhere" ), ENTRY ( NAME color, VALUE "var(--we-role-text)" ), ENTRY ( NAME background, VALUE "none" ), ENTRY ( NAME border, EXPR "line.live ? '1.5px solid var(--we-role-accent)' : '1px solid var(--line)'" ), ENTRY ( NAME borderRadius, VALUE "16px" ), ENTRY ( NAME cursor, VALUE "pointer" ) ) )
-                    ON ( EVENT click )
-                      DO ( CALL ( PROFILE chat, NAME read, ARGS ( ARG <line/call> ) ) )
-                    we:icon ( PROP ( NAME name, VALUE "phone" ), PROP ( NAME size, VALUE "sm" ) )
-                    html:span ( TEXT <line/text> )
+                  we:Column
+                    PROP ( NAME gap, VALUE "100" )
+                    PROP ( NAME flexShrink, VALUE "0" )
+                    PROP ( NAME ax, VALUE "start" )
+                    html:button
+                      PROP ( NAME type, VALUE "button" )
+                      PROP ( NAME data-line, VALUE <line/id> )
+                      PROP ( NAME data-call-entry, VALUE <line/call> )
+                      PROP ( NAME title, VALUE "What was said in it" )
+                      PROP ( NAME style, OBJECT ( ENTRY ( NAME display, VALUE "flex" ), ENTRY ( NAME gap, VALUE "10px" ), ENTRY ( NAME alignItems, VALUE "center" ), ENTRY ( NAME flexShrink, VALUE "0" ), ENTRY ( NAME width, VALUE "100%" ), ENTRY ( NAME boxSizing, VALUE "border-box" ), ENTRY ( NAME padding, VALUE "9px 12px" ), ENTRY ( NAME font, VALUE "inherit" ), ENTRY ( NAME fontSize, VALUE "13px" ), ENTRY ( NAME fontWeight, VALUE "600" ), ENTRY ( NAME lineHeight, VALUE "1.4" ), ENTRY ( NAME textAlign, VALUE "left" ), ENTRY ( NAME overflowWrap, VALUE "anywhere" ), ENTRY ( NAME color, VALUE "var(--we-role-text)" ), ENTRY ( NAME background, VALUE "none" ), ENTRY ( NAME border, EXPR "line.live ? '1.5px solid var(--we-role-accent)' : '1px solid var(--line)'" ), ENTRY ( NAME borderRadius, VALUE "16px" ), ENTRY ( NAME cursor, VALUE "pointer" ) ) )
+                      ON ( EVENT click )
+                        DO ( CALL ( PROFILE chat, NAME read, ARGS ( ARG <line/call> ) ) )
+                      we:icon ( PROP ( NAME name, VALUE "phone" ), PROP ( NAME size, VALUE "sm" ) )
+                      html:span ( TEXT <line/text> )
+                    IF
+                      TEST ( EXPR "line.waits" )
+                      THEN
+                        we:button
+                          PROP ( NAME size, VALUE "sm" )
+                          PROP ( NAME variant, VALUE "soft" )
+                          PROP ( NAME data-waits, VALUE <line/call> )
+                          PROP ( NAME title, VALUE "To the canvas of the call, where they are kept or skipped" )
+                          ON ( EVENT click )
+                            DO ( CALL ( PROFILE chat, NAME decide, ARGS ( ARG <line/call> ) ) )
+                          we:text ( TEXT <line/waits> )
+                          we:icon ( PROP ( NAME name, VALUE "arrow-right" ) )
                 ELSE
                   we:Column
                     PROP ( NAME gap, VALUE "50" )

@@ -14,7 +14,7 @@ BUNDLE affairs
     WHAT_FOR "A present-tense sentence describing the world as the group wants it to be. If it is true it is green; if not, it is broken down into smaller ones. A single task to do is not one"
     ICON flag
     COLOUR 140
-    PROPERTY ( NAME title, TYPE string, REQUIRED, ANCHOR "soa://title", WHAT_FOR "one present-tense sentence, written as if already true" )
+    PROPERTY ( NAME title, TYPE string, REQUIRED, ANCHOR "soa://title", WHAT_FOR "one present-tense sentence, written as if already true", ASKS "What should be true?" )
     PROPERTY ( NAME status, TYPE string, ANCHOR "soa://status", ONE_OF ( VALUE green ( LABEL "green, it is true" ), VALUE yellow ( LABEL "yellow, about a day of work" ), VALUE red ( LABEL "red, not true yet" ), VALUE purple ( LABEL "purple, it goes on" ) ), WHAT_FOR "how far it is" )
     PROPERTY ( NAME description, TYPE string, ANCHOR "soa://description", WHAT_FOR "why it matters, and how we will know it is true" )
     PROPERTY ( NAME assignee, TYPE string, ANCHOR "soa://assignee", WHAT_FOR "who carries it" )

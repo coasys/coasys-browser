@@ -11,7 +11,7 @@ const browser = await launch();
 const context = await browser.newContext({ viewport: { width: 1600, height: 900 } });
 const p = await person(context, { shots: process.argv[2] });
 const { page } = p;
-const kinds = async () => (await page.locator('.tray:not([hidden]) .kinds button').allInnerTexts()).map((s) => s.trim().toLowerCase());
+const kinds = async () => (await page.locator('.tools:not([hidden]) [data-kind] .w').allInnerTexts()).map((s) => s.trim().toLowerCase());
 const look = (id) => page.evaluate((i) => { const f = document.querySelector(`.frame[data-path="${[...window.browser.plane.currentPath, i].join('/')}"]`); return { look: f?.dataset.look, faces: f?.querySelectorAll('.faces span').length ?? 0, glow: f?.hasAttribute('data-glow') }; }, id);
 const sentences = async () => (await page.locator('.frame.current [data-sentence]').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim());
 const bar = (l) => page.locator('.bar').getByText(l, { exact: true }).first();
@@ -30,15 +30,15 @@ ok('the first time one comes in: one line, what the place is for', (await hello(
 ok('notes: two kinds to make, no call, no chat', (await kinds()).join() === 'note,subject' && (await page.locator('.bar [data-call]').count()) === 0 && !(await p.says()).shown, await kinds());
 await p.shot('02-notes');
 await p.go('hall|');
-ok('a working group: five kinds, a call, a chat', (await kinds()).join() === 'task,poll,person,message,call' && (await page.locator('.bar [data-call]').count()) === 1 && (await p.says()).shown, [await kinds(), await p.says()]);
+ok('a working group: its three kinds, and not the call nor the message the browser makes itself, a call, a chat', (await kinds()).sort().join() === 'person,poll,task' && (await page.locator('.bar [data-call]').count()) === 1 && (await p.says()).shown, [await kinds(), await p.says()]);
 await p.shot('03-hall');
 await p.go('shelf|');
-ok('a library to read: the tray is empty and says so', (await kinds()).length === 0 && (await page.locator('.tray .say').innerText()) === 'You can only read here' && (await page.locator('.bar [data-call]').count()) === 0);
+ok('a library to read: there are no tools and it is said', (await kinds()).length === 0 && (await page.locator('.tools-note').innerText()) === 'You can only read here' && (await page.locator('.bar [data-call]').count()) === 0);
 await p.shot('04-shelf');
 await p.go('notes|');
 ok('the second time nothing is said', (await hello()) === '');
 await p.go('coasys|');
-ok('a space that says nothing of itself promises nothing: no tray', (await page.locator('.tray').isHidden()));
+ok('a space that says nothing of itself promises nothing: no tools', (await page.locator('.tools').isHidden()));
 
 // ---- a card, and its other side ----
 await p.go('hall|', 'hall|Task');
@@ -68,19 +68,19 @@ ok('now there are two others, one of which needs a second person', (await next()
 
 // ---- making something ----
 await p.go('hall|');
-await page.locator('.tray button', { hasText: 'person' }).click();
-await page.locator('.tray .asking textarea').fill('Noor');
+await page.locator('.tools [data-kind]', { hasText: 'person' }).click();
+await page.locator('.writer textarea').fill('Noor');
 await page.keyboard.press('Enter');
 await p.settle(300);
 ok('press a kind, say what is needed, and it is there', (await p.circles('hall|Person')).some((c) => c.name === 'Noor'), await p.circles('hall|Person'));
 await p.go('hall|', 'hall|Task');
-const chip = await page.locator('.tray button', { hasText: 'task' }).boundingBox();
+const chip = await page.locator('.tools [data-kind]', { hasText: 'task' }).boundingBox();
 await page.mouse.move(chip.x + 20, chip.y + 12);
 await page.mouse.down();
 await page.mouse.move(500, 520, { steps: 8 });
 await p.shot('07-dragging-a-kind');
 await page.mouse.up();
-await page.locator('.tray .asking textarea').fill('Sweep the attic');
+await page.locator('.writer textarea').fill('Sweep the attic');
 await p.shot('08-let-go');
 await page.keyboard.press('Enter');
 await p.settle(400);

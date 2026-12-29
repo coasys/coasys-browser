@@ -146,6 +146,7 @@ export function factsOf(open: Open): DnaFacts | undefined {
 
 /** Kinds that belong together, by their addresses: a bundle, or what a place can begin with. */
 export interface KindSet { key: string; name: string; icon: string; hue: number; kinds: string[]; /** It can be brought in. */ bundle?: Tree }
+export interface Question { field: string; text: string }
 export interface DnaGroup { key: string; name: string; icon: string; hue?: number; kinds: DnaKind[]; /** They come with the browser and stand there closed. */ builtIn?: boolean }
 /** What is there for the browser and for the chat, and not for a person to make things of. */
 const under = (k: DnaKind): boolean => builtIn(k.cls) || Boolean(k.said);
@@ -168,6 +169,12 @@ export const offerOf = (facts: DnaFacts, bundle: Tree): Bringing => bringing(bun
 /** Nothing is here that somebody could make something of. */
 export const bareOf = (facts: DnaFacts): boolean => !facts.kinds.some((k) => !under(k));
 export const setOf = (bundle: Tree): KindSet => ({ key: String(bundle[1]), name: textOf(bundle, 'NAME') ?? String(bundle[1]), icon: textOf(bundle, 'ICON') ?? 'stack', hue: Number(part(bundle, 'COLOUR')?.[1] ?? 90), kinds: ofBundle(bundle, 'SHAPE').map((s) => textOf(s, 'ADDRESS') ?? ''), bundle });
+
+/** What a person is asked for a field, by the address of the kind: `ASKS` of a property in the tree of a set. */
+export const questionsOf = (sets: KindSet[]): Map<string, Question> => new Map(sets.flatMap((s) => (s.bundle ? ofBundle(s.bundle, 'SHAPE') : []).flatMap((k): [string, Question][] => {
+  const asks = k[3].find((p) => p[0] === 'PROPERTY' && part(p, 'ASKS'));
+  return asks ? [[textOf(k, 'ADDRESS') ?? '', { field: textOf(asks, 'NAME') ?? '', text: textOf(asks, 'ASKS')! }]] : [];
+})));
 
 /** The columns and the lines. Built-in kinds are one closed card until `open`. A line into one of them ends on that card. */
 export function boardOf(facts: DnaFacts, open: boolean): DnaBoard {

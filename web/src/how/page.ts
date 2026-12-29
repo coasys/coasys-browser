@@ -184,6 +184,7 @@ export function howPage(asks: HowAsks): { el: HTMLDialogElement; readonly opened
     }
     const { said, may } = asks.status();
     const how: How = howOf(said, n.over, n.sync);
+    if (n.over?.way === 'holochain' && how.mood === 'ok' && online && !online.some((d) => d !== n.me)) how.more.unshift('That is as far as your host can see: nobody else is here now who could have more.');
     if (!may && how.mood !== 'off') how.more.push('More than that this sign-in may not read.');
     main.dataset.mood = how.mood;
     const drawn = signOf(n.over?.way ?? 'unknown');

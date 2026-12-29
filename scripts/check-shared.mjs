@@ -118,9 +118,30 @@ await page.waitForTimeout(8000);
 // The page asks every five seconds already whether a key is missing (`watchKey`). The sign takes that answer and adds none.
 ok('in step the state is not asked for more often than before', (await asked()) - n0 <= 2, (await asked()) - n0);
 
-// ---- what only one of us has ----
+// ---- at home: who is in it, on the ground below it ----
 await y.go();
 ok('at home again the sign is gone from the bar', !(await sign.count()));
+const ring = page.locator('.frame.onland > .ring').first();
+const lights = () => page.evaluate(() => ({ on: Boolean(document.querySelector('.onland > .ring[data-moving]')), n: document.querySelectorAll('.onland > .ring > .beat').length, state: document.querySelector('.onland > .ring')?.dataset.state, word: document.querySelector('.onland:has(> .ring) .state')?.textContent ?? '' }));
+ok('below its circle stands the other one, here now, and the sign of the server', await poll(async () => (await ring.getAttribute('data-way').catch(() => '')) === 'server' && (await ring.locator('.dot[data-on]').count()) === 1, 60_000), await page.evaluate(() => document.querySelector('.onland > .ring')?.outerHTML.slice(0, 600)));
+await y.settle(1500);
+ok('nothing moves while nothing comes or goes, though the host looks for news every few seconds', await (async () => { for (let i = 0; i < 28; i++) { const l = await lights(); if (l.on || l.n) return false; await page.waitForTimeout(150); } return true; })(), await lights());
+const n1 = await asked();
+let t2 = Date.now();
+await write(mc, hers, 'a-light-comes-in');
+ok('Mira writes: lights run', await poll(async () => { const l = await lights(); return l.on && l.n > 0; }, 15_000), await lights());
+console.log(`     seen ${((Date.now() - t2) / 1000).toFixed(1)} s after it was written at the other node`);
+await y.shot('8-home-light');
+t2 = Date.now();
+ok('and stop again by themselves', await poll(async () => { const l = await lights(); return !l.on && !l.n; }, 8000), await lights());
+ok('they are shown so long that one sees them', Date.now() - t2 > 400, Date.now() - t2);
+ok('for that nobody was asked for the state', (await asked()) === n1, (await asked()) - n1);
+await stopLinks();
+ok('the server is stopped: at home it says so, and nothing moves', await poll(async () => { const l = await lights(); return l.state === 'away' && !l.on && /No answer/.test(l.word); }, 30_000), await lights());
+await page.waitForTimeout(500);
+await y.shot('9-home-away');
+await startLinks();
+ok('it is back: in step again', await poll(async () => (await lights()).state === '', 60_000), await lights());
 
 // ---- a phone, light, and somebody who may only read ----
 const may = (domain, can) => ({ with: { domain, pointers: ['*'] }, can });

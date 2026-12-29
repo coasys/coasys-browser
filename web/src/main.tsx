@@ -1298,7 +1298,9 @@ const meLayer = mePage(() => (offline() ? [] : PAGES).filter((p) => p.place === 
 document.body.append(meLayer.el);
 /** What is known of me, with whether this sign-in may change it: the host says that a moment later. */
 let mayNow: boolean | undefined;
-const meTold = (): void => { mayNow = mayMe(); meLayer.show({ ...meKnown, ...(mayNow === undefined ? {} : { may: mayNow }), ...(idAt && !idAt.known ? { otherPage: new URL(idAt.origin).host } : {}) }); };
+/** The domain of an identity page that is not known. */
+const otherPage = (): string | undefined => (idAt && !idAt.known ? new URL(idAt.origin).host : undefined);
+const meTold = (): void => { mayNow = mayMe(); meLayer.show({ ...meKnown, ...(mayNow === undefined ? {} : { may: mayNow }), ...(otherPage() ? { otherPage: otherPage() } : {}) }); };
 /** Here again with a new sign-in: the part one wanted to change is open. */
 const backToMe = async (): Promise<void> => {
   const what = waitsFor();
@@ -1314,7 +1316,8 @@ hearMe = (line?: Rpc): void => {
   // What one host named says nothing of another.
   if (line !== idLine) (idLine = line), (idAt = undefined);
   if (!line) return meLayer.close(), tell({});
-  void identityOf().then((page) => { if (turn === meTicket) (idAt = page), meTold(); });
+  // Drawn anew only where that changes what Me shows: what was read before could stand over a change just made.
+  void identityOf().then((page) => { if (turn !== meTicket) return; const was = otherPage(); idAt = page; if (otherPage() !== was) meTold(); });
   void readMe(line).then(tell, () => {});
 };
 // Coming back from the identity page, or to this one, reads the key log again. A message from that window is not a way in.

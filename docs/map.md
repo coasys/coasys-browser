@@ -24,8 +24,8 @@ What one sees and does in a place, and which file does it. File names without a 
 - `web/src/plane.ts`: the zoom plane. One transform on one element, written per frame, outside any UI framework.
 - `web/src/chrome.ts`: what the browser says around a level, the same everywhere: whose place it is, how things stand, what came.
 - `web/src/theme.ts`, `trees/themes/glow-dark.tree` and `glow-light.tree`: the look, Coasys Glow and its light side, as themes over We's
-  roles, written from coasys/we#880 by `scripts/port-themes.mts`. Dark unless somebody chose under the round sign at the right end of
-  the bar. No size or colour of a component is set by hand.
+  roles, written from coasys/we#880 by `scripts/port-themes.mts`. Dark unless somebody chose behind my face, or under
+  “This app”. No size or colour of a component is set by hand.
 - `web/src/ground.ts`: what is behind a level. It is the space's: its `COVER`, or light in its colour, a little dimmer with each level.
 - `web/src/levels.ts`: which level is where, what can be done there and which view it gets. Trees in, no DOM. `scenario.ts`: the test
   data and what is at the start. `mount.ts`: a view in a circle, and what the host lends it. `world.ts` puts the three together.
@@ -96,6 +96,9 @@ Whatever opens takes room from the stage, and moves nothing on it: a level is wo
 part that is free, smaller when it has to be. No card is under a panel at rest.
 
 Esc puts these away one after the other, and then leaves the level. What was said over the line comes last before that.
+
+A page that fills a level, like the list, a view or the page that says what a place is, goes up and down with the wheel, a finger and the keys. The wheel
+never leaves it, also not at its end: out is Esc, back, and the way at the top. On the map the wheel goes nearer and further, as before.
 
 A page that fills a level, like the list, a view or the page that says what a place is, goes up and down with the wheel, a finger and the keys. The wheel
 never leaves it, also not at its end: out is Esc, back, and the way at the top. On the map the wheel goes nearer and further, as before.

@@ -217,7 +217,7 @@ export class Tiles {
     const seen = !t.waiting && Boolean(track) && (t.says ? t.says.camera || t.says.screen : !track!.muted);
     const { el: e, face, name } = s;
     e.dataset.did = t.did;
-    e.title = t.did;
+    e.title = t.name || plainly(t.did);
     e.toggleAttribute('data-seen', seen);
     e.toggleAttribute('data-screen', Boolean(t.says?.screen));
     e.toggleAttribute('data-own', Boolean(t.own));

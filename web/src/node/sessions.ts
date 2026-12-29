@@ -32,8 +32,8 @@ export const rightsFor = (uuid: string): object[] => [{ with: { domain: 'perspec
 export function sessions(rpc: Rpc, caller: Caller, methods: Record<string, Method>): Agents {
   const heard = new Set<(id: string) => void>();
   rpc.on((type, frame) => { if (type === TOLD) for (const f of heard) f(String((frame as { sessionId?: string }).sessionId ?? (frame.payload as { sessionId?: string } | undefined)?.sessionId ?? '')); });
-  const listen = () => void rpc.call('events.watch', { [TOLD]: null }).catch(() => {});
-  rpc.onBack(() => { if (heard.size) { listen(); for (const f of heard) f(''); } });
+  let end: (() => void) | undefined;
+  rpc.onBack(() => { if (heard.size) for (const f of heard) f(''); });
   const can = (name: string): Verdict => (methods[name] ? may(name, methods[name], caller) : { open: false, kind: 'not-supported', what: 'this node has no agent: it needs a newer AD4M' });
   const call = <T>(name: string, params: Record<string, unknown> = {}): Promise<T> => rpc.call(name, params).catch((e: RpcError) => { throw new Error(e.message); }) as Promise<T>;
   /** The model that answers: the one the node uses by default, else the first for words it has. Only who may change the node can say which is the default. */
@@ -67,8 +67,13 @@ export function sessions(rpc: Rpc, caller: Caller, methods: Record<string, Metho
     remove: async (id) => void (await call(AI.remove, { id })),
     watch(f) {
       heard.add(f);
-      listen();
-      return () => void heard.delete(f);
+      end ??= rpc.watch('sessions', [TOLD]);
+      return () => {
+        heard.delete(f);
+        if (heard.size) return;
+        end?.();
+        end = undefined;
+      };
     },
   };
 }

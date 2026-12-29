@@ -40,6 +40,7 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     node scripts/treecost.mjs
     PORT=4179 node scripts/check-theme.mjs                        # any theme after any other, against a fresh page, and a space as a map
     node scripts/check-names.mjs                                  # no file outside the adapters names a call of the executor
+    node scripts/check-one-watch.mjs                              # one events.watch on a line: only web/src/node/rpc.ts calls it
 
 `check-names.mjs` is not in CI, and four of its eight parts are red (29 Dec 2026): `sheet.ts` names lists of the node and three kinds, `main.tsx` has the word “waiting”,
 and `ice.ts` and `suggest.ts` import from an adapter. That no file names a call of the executor holds.
@@ -74,6 +75,7 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/check-bare.mjs                      # a joined space whose kinds the node holds back
     AD4M_WORLD=… node scripts/check-calls.mjs                     # calls in it, and by the relay
     AD4M_WORLD=… node scripts/check-onmap.mjs                     # the people of a call on the map: two, and five with FIVE=1
+    AD4M_WORLD=… node scripts/check-full.mjs                      # their pictures in full screen, and their names at the pointer
     AD4M_WORLD=… node scripts/check-who.mjs                       # who takes a thing: faces on the map, in the tree and the list; after world-who.mjs
     AD4M_WORLD=… node scripts/check-undo.mjs                      # what I did last taken back, by two people at two nodes; after world-hand.mjs
     AD4M_WORLD=… [PART=…] node scripts/check-hand.mjs             # moving, putting below, connecting; after world-hand.mjs. Parts at once need a world each
@@ -97,6 +99,7 @@ Separate people, two executors and a link server that carries signals between th
 ## Kinds, views and the agent
 
     node scripts/check-dna.mjs; AD4M_WORLD=… node scripts/check-agent.mjs       # the second with a scripted model (`fake-model.mjs`)
+    node scripts/check-dna-size.mjs                                             # the page of a place can be read: 15 px, small print 13, in large windows and on a phone
     AD4M_WORLD=… node scripts/check-bundles.mjs                                 # two people at two nodes (`people-world.mjs`): an empty place, together, also in a call, what a model is given
     AD4M_WORLD=… node scripts/check-sentence.mjs                                # a kind from a sentence, with a scripted model
     TEST_HOME=/tmp/an/empty/folder node desktop/scripts/check-agent.mjs         # in the program: the small model it can download, and the scripted one

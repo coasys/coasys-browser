@@ -20,16 +20,25 @@ Every shared place has a chat (`side.ts`, `talk.ts`, `trees/chat.tree`), with wh
 
 - **At the space:** what its shapes offer as one text tied to it. When a shape says it is one of the interfaces `chat.tree` is
   `FOR`, only those count. In a space of We it is We's own talk (`ad4m/we.ts`): typed texts in the collection its record names as `root`.
-- **At a thing:** a text that hangs on that thing; in a space of We a comment (a `reply` in its `responses`). A thing nothing can
-  hang on has no chat: there one writes to the place it is in, and the line says so. A line written at a thing that has one never goes to the whole space.
+- **At a thing:** every thing has a chat of its own, whatever its kind. Where its kind already takes a line (a text of the space's
+  own message kind that hangs on it), that is the chat. Any other gets We's comment: a `reply` that the thing points at with
+  `we://response`, and `we://thread`. A kind of We has a list for that; for any other kind it is the same two statements, which are
+  no field of the kind and change no shape. We reads a comment on whatever it is from. A line written at a thing never stands in the
+  chat of the place. Not at a message, a call or a connection.
+- **A chosen thing** (on the map, in the tree or in the list) has its chat shown at once, and the line at the bottom says "Write at …". Over it stand the thing and the
+  place around it, the one the line goes to filled (`where` in `side.ts`): one press leads to the other. What was typed for one stays with it.
 - **Where nothing can be a line,** the first message puts We's two kinds in (`begin-talk`, of the kind `rules`: the browser's own panel asks
   for it, and the engine refuses it to every view). Not before all of the space is here. Its collection has the same address at everybody.
+  In a space with talk and calls of its own, these two come for what is said at things and take nothing over (`talkForm`).
 - **Who may only read** gets what others wrote (`SHOWS` in the tree, beside `CAN`) and no field, only that they can read here.
 
 `?why=1` says why there is a chat here, or why not.
 
+A thing that is deleted takes its chat from sight: the comments stay in the space and are not shown, and are there again when
+the delete is taken back. Somebody who may only read sees no chat at a thing before the first message of the space brought its kinds.
+
 Something new that somebody else said while one was elsewhere is a small lilac sign at its thing on the map, at the space at home, at the
-Talk button and at the switch of the line for the place one is in (`unread.ts`). The space says who said something last and where (`NEWS`, from the last 60 lines of each
+Talk button and at the switch of the line for the place one is in (`unread.ts`). The chat of the place names these things, "2 new at …", and a press leads there. The space says who said something last and where (`NEWS`, from the last 60 lines of each
 kind); how far one has read is kept on this device alone. At home that is asked of spaces with We's kinds; of others it is known once one was in.
 
 ## Calls
@@ -47,6 +56,8 @@ open during a call only.
   of the record, and the call says that this list can be wrong.
 - **The end:** the last one out writes it. Whoever leaves looks on for up to a minute, so two that leave at once end it too. When
   every page died nobody writes an end: the record stays open, and the call is not offered any more.
+- **A picture** says who it is when the pointer rests on it: the name, or a short form of the key. In full screen it takes the whole
+  screen with all of the video in it, wherever it was: on the map or in the window.
 - **Before it** (`lobby.ts`) one sees oneself, picks the devices and hears whether one is heard. It can be left out from then on.
 - **A line that breaks** is made again by the client. "Join again" makes a new one by hand; the call stays the same.
 - **One way for all:** by the relay of a node only when everybody is at it. Each says which way they go, and from person to person wins.
@@ -105,7 +116,7 @@ None of it is a record.
 
 A person is a node at their DID: `RECORD <did> ( OF person, NAME, PICTURE, about, DID )`. The source reads it from the public
 perspective of that agent, in the words of WE, Flux or the launcher (`ad4m/people.ts`), once, and again after five minutes when somebody
-looks. A name is what somebody says about themselves. So the DID is in the title of every name and on the person's page, and it stands
+looks. A name is what somebody says about themselves. So the DID is in the title of every name (not of a picture) and on the person's page, and it stands
 beside the name (`ALIKE`) where two people of a space have the same one, and where somebody is called "You". Letters of other alphabets
 that look alike are not noticed. A picture comes from a language the executor has already, never from an address on the web.
 

@@ -25,6 +25,8 @@ export interface ListHost {
   current(): string;
   /** Goes into a thing, out of its row. */
   enter(id: string, row: DOMRect): void;
+  /** One thing alone is chosen in the list, or not any more. */
+  chose?(id?: string): void;
   out(): void;
   ask(ask: Ask, box: HTMLElement, over: () => void): void;
   watch(source: string, look: () => void): () => void;
@@ -420,6 +422,7 @@ export class Listing implements Content {
     if (this.acting) return;
     const { world } = this.host;
     const all = [...this.chosen.values()];
+    this.host.chose?.(all.length === 1 && this.id !== world.root ? all[0].id : undefined);
     this.acts.hidden = !all.length || this.id === EXAMPLES || (this.id === world.root);
     if (this.acts.hidden) return;
     const rims = all.map((x) => world.rim(x.id)).filter((x): x is Rim => Boolean(x));

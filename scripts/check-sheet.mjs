@@ -8,13 +8,13 @@
  *   PORT=… [AD4M_WORLD=…] node scripts/check-sheet.mjs [folder for pictures]
  */
 import { readFileSync } from 'node:fs';
-import { choose, counter, launch, person, poll, toSettings } from './lib.mjs';
+import { choose, counter, launch, person, poll, toMe, toSettings } from './lib.mjs';
 const { ok, end } = counter();
 const shots = process.argv[2];
 const browser = await launch();
 const fresh = () => browser.newContext({ viewport: { width: 1600, height: 900 } });
 // Notifications is not among them: nothing here can be heard about yet.
-const AREAS = 'Overview,Account,Appearance,Spaces & data,Library & modules,AI & connections,Devices,Advanced';
+const AREAS = 'Overview,Account,Appearance,AI & connections,Devices,Advanced';
 const tools = (p) => {
   const main = p.page.locator('.frame.current .sheet main');
   return {
@@ -29,7 +29,7 @@ const tools = (p) => {
 /** Every area, one after another: nothing in any of them only says that it will come. */
 const nothingPromised = async (who, t) => {
   const found = [];
-  for (const area of ['', 'account', 'appearance', 'spaces', 'library', 'ai', 'devices', 'advanced']) {
+  for (const area of ['', 'account', 'appearance', 'ai', 'devices', 'advanced']) {
     await t.go(area);
     const said = `${await t.text()} ${(await t.nav()).join()}`;
     if (/coming soon/i.test(said)) found.push([area || 'overview', said.slice(Math.max(0, said.search(/coming soon/i) - 60), said.search(/coming soon/i) + 20)]);
@@ -42,14 +42,12 @@ const p = await person(await fresh(), { query: 'machine=1', shots });
 await toSettings(p.page);
 await p.settle(500);
 const t = tools(p);
-ok('the settings open, also without a node: WE’s areas, and what no area holds as rows of its own', (await t.nav()).join() === `${AREAS},Settings,Log,Languages,This machine`, await t.nav());
+ok('the settings open over the example and its machine: WE’s areas, and what no area holds as rows of its own', (await t.nav()).join() === `${AREAS},Settings,Log,Languages,This machine`, await t.nav());
 await p.shot('01-example');
 await nothingPromised('the example', t);
 await t.go('appearance');
 const themes = await t.row('Your theme').locator('we-select').evaluate((e) => e.options.map((o) => o.label));
 ok('every theme in the list has a name of its own', themes.length > 1 && new Set(themes).size === themes.length, themes);
-await t.go('library');
-ok('the library holds the app one is in and nothing that cannot be opened', (await t.main.locator('.card').count()) === 1 && (await t.row('The app you are in').count()) === 1, await t.text());
 await t.go('Setup');
 ok('its settings by section, each with its sentence, and what needs a restart', /Access.*Files.*Network.*Port needs restart.*Where it listens/is.test(await t.text()), await t.text());
 await t.row('port').locator('button.value').click();
@@ -91,7 +89,7 @@ ok('no 12 words, no master key, no password is ever drawn into the page', !/sekr
 await p.shot('02-example-account');
 
 // ---- the backup card: what is in the file and what is not ----
-await t.go('spaces');
+await t.go('advanced');
 ok('it says plainly what each file holds — keys and the recovery phrase are named', /does not hold your keys|without your keys/i.test(await t.text()) && /sealed/i.test(await t.text()), await t.text());
 ok('a file the node cannot write is not offered, and the row says where it is', /Not on this node/.test(await rowText('Your data as a file')) && (await t.row('Your data as a file').locator('.send we-button').count()) === 0, await rowText('Your data as a file'));
 await press(t.row('A sealed copy of everything').locator('.send we-button', { hasText: 'Save' }));
@@ -222,8 +220,8 @@ ok('and it is on the overview, picture and name', (await yname()) === 'Mira of t
 
 // ---- Account shows name and picture, and each is changed by itself ----
 await y.go('account');
-ok('Account has the picture with a row of its own beside the name’s', (await y.row('name').locator('button.value').count()) === 1 && (await y.row('picture').locator('button.value img').count()) === 1, await card.innerText());
-await y.row('picture').locator('button.value').click({ timeout: 1000 }).catch(() => {});
+ok('Account has the picture large, with “Change picture” on it, beside the name’s row', (await y.row('name').locator('button.value').count()) === 1 && (await card.locator('.myface we-button', { hasText: 'Change picture' }).count()) === 1, await card.innerText());
+await card.locator('.myface we-button').click({ timeout: 1000 }).catch(() => {});
 await chooseFile('orange');
 const second = await image();
 ok('changing the picture there keeps the name', /^data:image\/jpeg/.test(second ?? '') && second !== first && (await named()) === 'Mira of the roof', [await named(), second?.slice(0, 30)]);
@@ -241,7 +239,7 @@ await u.page.waitForTimeout(300);
 ok('somebody who goes through the editor can keep the picture there is', (await box.count()) === 0 && Boolean(second) && (await image()) === second && (await named()) === 'Mira', [await asked(), await named()]);
 await say('did "did:key:zMira", name "Mira", about "Roofs", picture "data:image/png;base64,iVBORw0KGgo="', ', FIXED');
 await u.page.waitForTimeout(500);
-ok('a picture the node does not let one write is shown and not offered', (await y.row('picture').locator('.value img').count()) === 1 && (await y.row('picture').locator('button.value').count()) === 0 && /^data:image/.test((await image()) ?? ''), await card.innerText());
+ok('a picture the node does not let one write is shown and not offered', (await card.locator('.myface we-button').count()) === 0 && /^data:image/.test((await image()) ?? ''), await card.innerText());
 await card.locator('we-button', { hasText: 'Edit profile' }).click();
 ok('and the editor does not ask for it', /· 1 of 2$/.test(await asked()), await asked());
 await u.page.keyboard.press('Escape');
@@ -274,19 +272,24 @@ await y.row('open').locator('we-switch').click();
 await u.page.waitForTimeout(200);
 ok('and go when it is taken', (await refusal('level')) === '' && (await refusal('open')) === '' && (await y.row('open').locator('we-switch').evaluate((e) => e.checked)) === true, [await refusal('level'), await refusal('open')]);
 const q = await person(await fresh(), { shots, name: 'web-' });
-await toSettings(q.page);
+await toSettings(q.page, 'your profile');
 await q.settle(500);
-await q.page.locator('.frame.current .sheet nav button', { hasText: 'This machine' }).click();
-await q.page.waitForTimeout(300);
-ok('in a web page there is no machine, and it says why', /Not available in a web page/.test(await tools(q).text()) && (await tools(q).main.locator('.deeds :is(button, we-button)').count()) === 0, await tools(q).text());
-await q.shot('05-no-machine');
 const w = tools(q);
-await nothingPromised('a web page', w);
-await w.go('account');
-const elsewhere = async (label, where) => (await w.row(label).locator('.send we-button').count()) === 0 && where.test(await w.row(label).innerText());
-ok('what only the app does says so: the master key and the recovery phrase', (await elsewhere('Master key', /in the Coasys Browser app/)) && (await elsewhere('Recovery phrase', /in the Coasys Browser app/)), await w.text());
-await w.go('spaces');
-ok('and the sealed copy', (await elsewhere('A sealed copy of everything', /in the Coasys Browser app/)) && (await elsewhere('Put a sealed copy back', /in the Coasys Browser app/)), await w.text());
+const current = () => q.page.locator('.frame.current .sheet nav [aria-current=true] .blabel').innerText();
+ok('without a node “Your profile” opens Account, which says what it needs', (await current()) === 'Account' && /Connect to your node/.test(await w.text()) && (await w.main.locator('we-button', { hasText: 'Connect' }).count()) === 1, await w.text());
+ok('nothing of the example stands there as one’s own', (await w.nav()).join() === AREAS && !/Example|example/.test(await q.page.locator('.frame.current .sheet').innerText()) && !/Example/.test(await q.page.locator('.bar').innerText()), await w.nav());
+await q.go();
+ok('the empty ring says that nobody is signed in', /^Nobody is signed in/.test(await q.page.locator('[data-my=me]').getAttribute('aria-label')), await q.page.locator('[data-my=me]').getAttribute('aria-label'));
+await toSettings(q.page, 'all settings');
+await q.settle(500);
+await q.shot('05-no-node');
+await nothingPromised('a web page without a node', w);
+await w.go('appearance');
+ok('appearance works without one', (await w.row('Your theme').locator('we-select').count()) === 1 && (await w.row('Text size').count()) === 1, await w.text());
+await w.go('advanced');
+ok('and so does the camera', (await w.row('camera').count()) === 1 && (await w.row('microphone').count()) === 1 && /hosting are your node’s/.test(await w.text()), await w.text());
+await w.go('');
+ok('and the overview', /Connect to your node/.test(await w.text()) && /Coasys Glow/.test(await w.text()), await w.text());
 const errors = [...p.errors, ...u.errors, ...q.errors];
 
 // ---- a real node ----
@@ -382,7 +385,7 @@ if (process.env.AD4M_WORLD) {
     await o.until((h) => new RegExp(h).test(document.querySelector('.frame.current .sheet main')?.innerText ?? ''), has, 9000);
     await o.page.waitForTimeout(300);
   };
-  await nav('spaces', 'Backup');
+  await nav('advanced', 'Backup');
   ok('the export that exists is bound, not “Coming soon”', (await n.row('Your data as a file').locator('.send we-button').count()) === 1 && (await n.row('Read a data file back in').locator('.send we-button').count()) === 1, await n.text());
   await press(n.row('Your data as a file').locator('.send we-button'));
   ok('and it asks where, in the deed’s own words', /Where/.test(await nText(n.main.locator('.edit'))), await n.text());
@@ -408,10 +411,20 @@ if (process.env.AD4M_WORLD) {
   await chosen('teal');
   ok('the node takes name and picture from the editor', await poll(async () => (await faceName()) === 'Mira' && /^data:image\/jpeg/.test((await faceImage()) ?? ''), 30000), [await faceName(), await n.text()]);
   const before8 = await faceImage();
-  await n.row('picture').locator('button.value').click();
+  await face.locator('.myface we-button').click();
   await chosen('orange');
-  ok('and a new picture alone leaves the name', await poll(async () => (await faceImage()) !== before8 && (await faceName()) === 'Mira', 30000), [await faceName(), await n.text()]);
+  ok('and a new picture alone, by “Change picture”, leaves the name', await poll(async () => (await faceImage()) !== before8 && (await faceName()) === 'Mira', 30000), [await faceName(), await n.text()]);
   await o.shot('11-account');
+  await nav('', 'Light or dark');
+  await o.go();
+  await toMe(o.page);
+  ok('what my face opens has the profile and the picture', (await o.page.locator('.mine button', { hasText: 'Your profile' }).count()) === 1 && (await o.page.locator('.mine button', { hasText: 'Change picture' }).count()) === 1, await o.page.locator('.mine').innerText());
+  await o.shot('11-menu');
+  await o.page.locator('.mine button', { hasText: 'Change picture' }).click();
+  ok('“Change picture” there leads to the choice of one', await o.until(() => Boolean(document.querySelector('.frame.current .sheet main .edit input[type=file]')), null, 9000), await n.text());
+  ok('and my face says who one is', /^Mira: /.test(await o.page.locator('[data-my=me]').getAttribute('aria-label')), await o.page.locator('[data-my=me]').getAttribute('aria-label'));
+  await o.page.keyboard.press('Escape');
+  await nav('account', 'Sign-in and recovery');
   ok('a web session offers to change the host and to log out', (await n.row('Change host').locator('.send we-button').count()) === 1 && (await n.row('Log out').locator('.send we-button').count()) === 1, await n.text());
   await nPress(n.row('Log out').locator('.send we-button'));
   ok('it is asked about first, with what it does in the question', /Log out of this session\?/.test(await n.text()), await n.text());
@@ -441,6 +454,8 @@ if (process.env.AD4M_WORLD) {
   ok('somebody with a few rights sees what those are for', (await tools(few).nav()).join() === `${AREAS},Apps that ask,What was used,This machine`, await tools(few).nav());
   await few.shot('01-start');
   await nothingPromised('somebody with a few rights', tools(few));
+  await tools(few).go('account');
+  ok('who may not change the picture is told so, and not only left without the button', /This sign-in may not change it/.test(await tools(few).text()) && (await tools(few).main.locator('.myface we-button').count()) === 0, await tools(few).text());
   await tools(few).go('ai');
   const told = (await tools(few).text());
   ok('without the right to the AI of the node, “AI & connections” says so, and not that one is not connected', /AI of (the|your) node/.test(told) && !/Connect to your node to set up AI/.test(told), told);

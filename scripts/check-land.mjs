@@ -164,7 +164,7 @@ parts.panel = async () => {
   await m.page.context().close();
 };
 /** All that the round sign and the gear led to, counted before they went. */
-const LED = { looks: ['Light', 'Dark', 'As the system'], areas: ['Overview', 'Account', 'Appearance', 'Spaces & data', 'Library & modules', 'AI & connections', 'Devices', 'Advanced'] };
+const LED = { looks: ['Light', 'Dark', 'As the system'], areas: ['Overview', 'Account', 'Appearance', 'AI & connections', 'Devices', 'Advanced'] };
 const led = async (p, tag) => {
   const { page } = p;
   await toMe(page);
@@ -199,11 +199,9 @@ parts.reach = async () => {
   await q.page.locator('.frame.current .sheet nav button[data-go$="|account"]').click();
   await q.page.waitForTimeout(500);
   ok('signing out is in Account', /Log out/.test(await q.page.locator('.frame.current .sheet main').innerText()) || /Disconnect/.test(await q.page.locator('.frame.current .sheet main').innerText()));
-  await q.page.locator('.frame.current .sheet nav button[data-go$="|spaces"]').click();
-  await q.page.waitForTimeout(500);
-  ok('the backup is in Spaces & data', /Backup/.test(await q.page.locator('.frame.current .sheet main').innerText()));
   await q.page.locator('.frame.current .sheet nav button[data-go$="|advanced"]').click();
   await q.page.waitForTimeout(500);
+  ok('the backup is in Advanced', /Backup/.test(await q.page.locator('.frame.current .sheet main').innerText()));
   ok('camera and microphone are in Advanced', /Camera & microphone/i.test(await q.page.locator('.frame.current .sheet main').innerText()));
   await q.go();
   await q.page.locator('[data-my=device]').click();

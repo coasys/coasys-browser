@@ -142,7 +142,7 @@ await mira.page.locator('.bar [data-mode=data]').click();
 await mira.settle(1500);
 await press('3 messages');
 await mira.settle(1500);
-ok('the messages are in the talk, which one press opens', await mira.page.locator('.side .west, .west .side, aside.west:not([hidden])').count() > 0 && (await mira.says()) !== undefined && (await mira.page.locator('aside.west:not([hidden])').textContent()).includes('Then I write the check'), await mira.page.locator('aside.west').textContent().catch(() => null));
+ok('the messages are in the talk, which one press opens', (await mira.page.locator('.askline .side').isVisible()) && (await mira.page.locator('.askline .side').textContent()).includes('Then I write the check'), await mira.page.locator('.askline').textContent().catch(() => null));
 ok('and the line covers nothing beside it', await clear(mira), await covers(mira));
 await mira.page.evaluate(() => window.browser.open(''));
 await mira.settle(900);

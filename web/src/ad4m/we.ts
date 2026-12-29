@@ -5,7 +5,7 @@
  * space for it, and what is written into a call is what We writes, so that both read the same.
  */
 import { keptByWe } from '../builtin';
-import { isMany, isReference, type Shape } from '../shapes';
+import { isMany, isReference, type PropertyShape, type Shape } from '../shapes';
 import type { Tree } from '../tree';
 
 const TALK = 'https://coasys.org/sdna/talk#';
@@ -60,6 +60,15 @@ export const BEGIN = 'begin-talk';
 export const beginOf = (): Tree => n('ACTION', null, n('NAME', BEGIN), n('KIND', 'rules'), n('GUARD', 'rules'), n('LABEL', 'Begin a chat'), n('IS', MESSAGE), n('IS', `${TALK}CallShape`), n('PARAMS'));
 /** The list of a thing that takes what others say about it. */
 export const answersOf = (shape: Shape) => shape.properties.find((p) => p.path === RESPONSE && isMany(p));
+/**
+ * A thing of a kind that has no such list gets what is said at it all the same, by the same statement from the thing to the comment: it
+ * is no field of its kind and changes no shape, and We reads a comment on whatever it is from. Nothing of the two is all a kind is.
+ */
+export const RESPONDS: PropertyShape = { name: 'we:response', path: RESPONSE, collection: true };
+/** The kinds a comment is made of. Where one is missing, the first message brings them. */
+export const HOLDS_TALK = [COLLECTION, LINE];
+/** What is said at is no thing one talks about: a message, a call, a connection. */
+export const talkedAbout = (shape: Shape): boolean => !shape.connects && shape.cls !== LINE && !shape.parents.includes(MESSAGE) && !shape.parents.includes(`${TALK}CallShape`);
 /** Which of the collections there are what somebody wrote at a thing: a call about it hangs there too. */
 export const ANSWERED = { kind: ANSWER };
 export const CHANNEL = 'channel';
@@ -75,16 +84,18 @@ export const onlySaid = (shapes: Shape[]): string[] => {
 /** Whether everybody adds to this collection on their own. Any other one is a text of whoever wrote it, and nobody writes into it. */
 export const isFeed = (record: Tree): boolean => record[3].find((c) => c[0] === 'mode')?.[1] !== 'document';
 /** What somebody wrote at a thing, as We keeps it: a document of one paragraph, hanging on the thing and on its thread. */
-export function commentOps(id: string, line: string, text: string, at: string, of: string, list: string): object[] {
+export function commentOps(id: string, line: string, text: string, at: string, of: string, list?: string): object[] {
   const document = JSON.stringify([{ _type: 'block', _key: line, style: 'normal', text, children: [{ _type: 'span', _key: 's1', text, marks: [] }], markDefs: [] }]);
   const data_base64 = btoa(Array.from(new TextEncoder().encode(document), (b) => String.fromCharCode(b)).join(''));
   return [
-    { op: 'create', class: COLLECTION, id, values: { kind: ANSWER, mode: 'document', textContent: text, editorState: { data_base64, name: 'editor-state.json', file_type: 'application/json' } }, parent: { id: at, relation: list, model: of } },
+    { op: 'create', class: COLLECTION, id, values: { kind: ANSWER, mode: 'document', textContent: text, editorState: { data_base64, name: 'editor-state.json', file_type: 'application/json' } }, parent: list ? { id: at, relation: list, model: of } : { id: at, predicate: RESPONSE } },
     // Typed at a thing, and no thing of its own.
     { op: 'create', class: LINE, id: line, values: { text, source: 'typed' }, parent: { id, relation: 'children', model: COLLECTION } },
-    { op: 'update', class: of, id: at, add: { thread: [id] } },
+    // A kind without the list has no thread either: that statement is made beside these (`threadOf`).
+    ...(list ? [{ op: 'update', class: of, id: at, add: { thread: [id] } }] : []),
   ];
 }
+export const threadOf = (at: string, id: string) => ({ source: at, predicate: 'we://thread', target: id });
 /** The sound of a call goes by this name in We, so that its people and ours meet. */
 export const roomOf = (kind: string | undefined, id: string): string => (kind === COLLECTION ? `call:${id}` : id);
 
@@ -93,7 +104,12 @@ const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
 export interface TalkForm { we: boolean; call: string; line: string; type: [string, string]; text: { name: string; path: string }; to: { name: string; path: string; held: boolean }; source?: string }
 /** We's own, or what the shapes of a space say of themselves by the interfaces of talk. Nothing where one of the two is missing. */
 export function talkForm(shapes: Shape[]): TalkForm | undefined {
-  if (shapes.some((s) => s.cls === COLLECTION) && shapes.some((s) => s.cls === LINE)) return { we: true, call: COLLECTION, line: LINE, type: [RDF, LINE], text: { name: 'text', path: 'we://text' }, to: { name: 'children', path: 'ad4m://has_child', held: true }, source: 'we://text_source' };
+  const own = ownForm(shapes);
+  // We's two kinds that came for what is said at a thing do not take the place of the space's own talk and calls.
+  if (HOLDS_TALK.every((c) => shapes.some((s) => s.cls === c)) && !(own && onlySaid(shapes).length)) return { we: true, call: COLLECTION, line: LINE, type: [RDF, LINE], text: { name: 'text', path: 'we://text' }, to: { name: 'children', path: 'ad4m://has_child', held: true }, source: 'we://text_source' };
+  return own;
+}
+function ownForm(shapes: Shape[]): TalkForm | undefined {
   const call = shapes.find((s) => s.parents.includes(`${TALK}CallShape`));
   for (const s of call ? shapes.filter((x) => x.parents.includes(MESSAGE)) : []) {
     const type = s.properties.find((p) => p.has_value !== undefined);

@@ -1,5 +1,5 @@
 /**
- * The executor's socket, with no knowledge of any method: a frame `{ id, type, params }` out, an answer
+ * The executor's socket, with no knowledge of any method but the line's one interest: a frame `{ id, type, params }` out, an answer
  * `{ id, result }` or `{ id, error }` back, and frames without an id are events. A line that breaks is
  * opened again. What was asked on the old one is answered as lost, never sent twice.
  */
@@ -17,6 +17,10 @@ export class Rpc {
   private back = new Set<() => void>();
   /** Whether the line is up, told when that changes. */
   private turns = new Set<(up: boolean) => void>();
+  /** What each owner wants told. The executor keeps one interest per line and replaces it on every watch. */
+  private interest = new Map<string, readonly string[]>();
+  private interestSent = '[]';
+  private told = false;
   /** Told of every call and its answer, whoever makes it. */
   asked?: (type: string, params: Record<string, unknown>, answer: Promise<unknown>) => void;
   private over = false;
@@ -33,7 +37,10 @@ export class Rpc {
       ws.onopen = () => {
         up = true;
         ok();
-        if (this.tries) for (const f of this.back) f();
+        if (this.tries) {
+          this.sendInterest(true);
+          for (const f of this.back) f();
+        }
         this.tries = 0;
         for (const f of this.turns) f(true);
       };
@@ -102,6 +109,38 @@ export class Rpc {
   }
   onLine(turns: (up: boolean) => void): void {
     this.turns.add(turns);
+  }
+  /**
+   * One owner names the types it wants. The line is told their union (`events.watch`, each type `null`),
+   * and the same union is not sent twice. A line that comes back is told again here. When nothing is
+   * wanted any more, `events.unwatch` (the map has it).
+   */
+  watch(owner: string, types: string[]): () => void {
+    const mine = [...new Set(types)];
+    this.interest.set(owner, mine);
+    this.sendInterest(false);
+    let on = true;
+    return () => {
+      if (!on) return;
+      on = false;
+      if (this.interest.get(owner) !== mine) return;
+      this.interest.delete(owner);
+      this.sendInterest(false);
+    };
+  }
+  private sendInterest(again: boolean): void {
+    const types = [...new Set([...this.interest.values()].flat())].sort();
+    const key = JSON.stringify(types);
+    if (!again && key === this.interestSent) return;
+    this.interestSent = key;
+    if (!types.length) {
+      if (!this.told) return;
+      this.told = false;
+      void this.call('events.unwatch').catch(() => {});
+      return;
+    }
+    this.told = true;
+    void this.call('events.watch', Object.fromEntries(types.map((t) => [t, null]))).catch(() => {});
   }
   /** The next line opens with this token. */
   renew(token: string): void {

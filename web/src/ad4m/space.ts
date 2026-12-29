@@ -27,9 +27,11 @@ import { fileOf, type Json, MARK, MARK_FIELD, MARK_SHAPE, marksOf, SPOT, SPOT_FI
 import { bundleDna, flowMore } from './dna';
 import { sameName } from './people';
 import { Around } from './around';
+import { talkAt } from '../talk';
+import { COUNTED } from '../unread';
 import { CHILD, EXTRACTED, Found, HEARD, NOTHING, ownKind, ONLY, QUIET, RECOGNISED, SKIPPED } from './found';
 import coasys from './coasys.json';
-import { ANSWERED, answersOf, BEGIN, beginOf, callOf, callValues, CHANNEL, COLLECTION, COMMENT, commentOf, commentOps, HOME, homeValues, isFeed, LINE, MESSAGE, onlySaid, ROOT, SAY, type TalkForm, talkForm, talkOf, TYPED, unheard } from './we';
+import { ANSWERED, answersOf, BEGIN, beginOf, callOf, callValues, CHANNEL, COLLECTION, COMMENT, commentOf, commentOps, HOME, homeValues, isFeed, LINE, MESSAGE, onlySaid, ROOT, SAY, type TalkForm, talkForm, talkOf, TYPED, unheard, HOLDS_TALK, RESPONDS, talkedAbout, threadOf } from './we';
 import { EVERY, Glimpse, Presence } from './presence';
 import { type Deed, type Hand, LATE, Sent } from './sent';
 import { sinceTree } from './since';
@@ -493,8 +495,9 @@ export class Ad4mSpace implements PageSource {
     const been = address.startsWith(HERE) ? address.slice(HERE.length) : undefined;
     const node = this.groups!.get(String(values.node ?? ''))?.shape.cls ?? String(values.node ?? '');
     const at = this.levelOf(address);
+    const list = name === COMMENT && does === 'say' ? answersOf(this.groups!.get(kind)!.shape)?.name : undefined;
     const ops = name === SAY && does === 'say' ? [{ op: 'create', class: LINE, id, values: { ...values, source: 'typed' }, parent: { id: this.talk!.home, relation: 'children', model: COLLECTION } }]
-      : does === 'say' ? commentOps(id, newId(), String(values.textContent), address, of(kind), answersOf(this.groups!.get(kind)!.shape)!.name!)
+      : does === 'say' ? commentOps(id, newId(), String(values.textContent), address, of(kind), list)
       : does === 'place' ? placeOps(this.canvas!, at!, this.places.get(at!)?.list.find((p) => p.node === node), node, String(this.records.get(node)?.tree?.[3][0][1] ?? ''), Number(values.x), Number(values.y), made) : [];
     if (does === 'place' && !again?.going) this.move(at!, node, Number(values.x), Number(values.y));
     const op =
@@ -524,7 +527,9 @@ export class Ad4mSpace implements PageSource {
         }
         if (name === SAY && does === 'say') await this.makeHome();
         if (name === 'delete' || (does === 'judge' && name === 'keep')) await this.remember(address, name === 'keep');
-        return await (op || ops.length ? this.writer!.write(uuid, op ? [op] : ops).then((done) => (name === 'edit' ? this.owned(address, Object.keys(values)).then(() => done) : done)) : does === 'judge' ? (name === 'only' ? this.writer!.note(uuid, address, ONLY, () => 'coasys://yes') : this.judge(address, name === 'keep')) : does === 'find' ? this.find(address.slice(FOUND.length), name!) : does === 'step' ? this.step(address, offer) : this.writer!.rename(uuid, String(values.NAME)));
+        return await (op || ops.length ? this.writer!.write(uuid, op ? [op] : ops).then((done) => (name === 'edit' ? this.owned(address, Object.keys(values)).then(() => done)
+          // The line is saved: that it counts in a thread is We's bookkeeping, and no reason to say it was not.
+          : name === COMMENT && does === 'say' && !list ? this.writer!.state(uuid, [threadOf(address, id)]).then(() => done, () => done) : done)) : does === 'judge' ? (name === 'only' ? this.writer!.note(uuid, address, ONLY, () => 'coasys://yes') : this.judge(address, name === 'keep')) : does === 'find' ? this.find(address.slice(FOUND.length), name!) : does === 'step' ? this.step(address, offer) : this.writer!.rename(uuid, String(values.NAME)));
       } catch (e) {
         if (!twice || !left || (e as RpcError).code !== 409) throw e;
         await new Promise((r) => setTimeout(r, 40 + Math.random() * 120));
@@ -569,11 +574,11 @@ export class Ad4mSpace implements PageSource {
   /** Votes and steps, what others have to say too, and what somebody else would lose are not here: these are seen when the node has done them. */
   private deeds(ops: object[]): Deed[] {
     const named = (cls: string) => [...this.groups!].find(([, g]) => g.shape.cls === cls)?.[0];
-    return (ops as { op: string; class: string; id: string; values?: Record<string, unknown>; set?: Record<string, unknown>; add?: Record<string, unknown[]>; remove?: Record<string, unknown[]>; parent?: { id: string; relation: string; model: string } }[]).flatMap(({ op, class: cls, id, values, set, add, remove, parent }): Deed[] => {
+    return (ops as { op: string; class: string; id: string; values?: Record<string, unknown>; set?: Record<string, unknown>; add?: Record<string, unknown[]>; remove?: Record<string, unknown[]>; parent?: { id: string; relation?: string; model?: string; predicate?: string } }[]).flatMap(({ op, class: cls, id, values, set, add, remove, parent }): Deed[] => {
       const kind = named(cls);
       if (!kind) return [];
-      const of = parent && named(parent.model);
-      if (op === 'create') return [{ id, kind, made: { values: values ?? {} } }, ...(of ? [{ id: parent.id, kind: of, add: { [parent.relation]: [id] }, quiet: true }] : [])];
+      const of = parent && (parent.model ? named(parent.model) : textOf(this.shown(parent.id) ?? n(''), 'OF'));
+      if (op === 'create') return [{ id, kind, made: { values: values ?? {} } }, ...(of ? [{ id: parent!.id, kind: of, add: { [parent!.relation ?? RESPONDS.name!]: [id] }, quiet: true }] : [])];
       if (op === 'delete') return [{ id, kind, ...(textOf(this.shown(id) ?? n(''), 'BY') === this.reader.me ? { gone: true } : {}) }];
       return [{ id, kind, ...(set ? { set } : {}), ...(add ? { add } : {}), ...(remove ? { remove } : {}) }];
     });
@@ -1067,7 +1072,7 @@ export class Ad4mSpace implements PageSource {
     const inCall = [...new Set([...(this.around?.list() ?? []).filter((w) => w.call).map((w) => w.did), ...there])];
     if (inCall.length) tree[3].push(n('CALL', null, ...inCall.map((did) => n('MEMBER', did, ...(this.said(did)?.name ? [n('NAME', this.said(did)!.name!)] : [])))));
     if (this.members) tree[3].push(...this.members.list.map((d) => this.member(d)));
-    if (this.news) tree[3].push(n('NEWS', null, ...[...this.news].map(([at, { at: when, by }]) => n('PLACE', at, n('AT', when), n('BY', by)))));
+    if (this.news) tree[3].push(n('NEWS', null, ...[...this.news].map(([at, { at: when, by, all }]) => n('PLACE', at, n('AT', when), n('BY', by), ...all.map((w) => n('WHEN', w))))));
     return tree;
   }
   // ---- what it looks like from outside ----
@@ -1190,7 +1195,7 @@ export class Ad4mSpace implements PageSource {
   /** Where the messages of the space itself are. `there`: that collection is made already. `space`: its own record, when that names none. */
   private talk?: { home: string; there: boolean; space?: string; /** Messages from before We made a collection of its own. */ before: boolean };
   private askHome(): void {
-    if (!this.form?.we) return void (this.talk = undefined);
+    if (!this.holdsTalk) return void (this.talk = undefined);
     this.ask('where its messages are', async () => {
       const now = await this.findHome();
       if (JSON.stringify(now) === JSON.stringify(this.talk)) return;
@@ -1213,7 +1218,7 @@ export class Ad4mSpace implements PageSource {
   /** What a link of a new line is known by. */
   private talkFlags = new Set<string>();
   /** By place, the space's own address being empty: when somebody else wrote there last. Nothing until it was looked for. */
-  private news?: Map<string, { at: string; by: string }>;
+  private news?: Map<string, { at: string; by: string; all: string[] }>;
   private newsTimer: ReturnType<typeof setTimeout> | 0 = 0;
   /** Lines come many at once: they are looked for together. */
   private askNews(): void {
@@ -1225,7 +1230,7 @@ export class Ad4mSpace implements PageSource {
     const id = (v: unknown): string => (typeof v === 'string' ? v : Array.isArray(v) ? id(v[0]) : '');
     const out: [string, Row][] = [];
     // A space nobody is in is not read whole: of We's kinds one can ask alone whether they are here.
-    const we = this.groups ? Boolean(this.form?.we) : (await Promise.all([LINE, COLLECTION].map((source) => this.reader.links(uuid, { source, predicate: 'ad4m://shape' })))).every((l) => l.length);
+    const we = this.groups ? this.holdsTalk : (await Promise.all([LINE, COLLECTION].map((source) => this.reader.links(uuid, { source, predicate: 'ad4m://shape' })))).every((l) => l.length);
     // It rests, and only who is in it knows its own kinds: what was known stays.
     if (!we && !this.groups) return;
     if (we) {
@@ -1247,8 +1252,17 @@ export class Ad4mSpace implements PageSource {
       const of = id(r[tie.field.name!]);
       if (of && !this.hung.kinds.has(r.id) && !this.hung.calls.includes(of)) out.push([of === SELF ? '' : of, r]);
     }
-    const now = new Map<string, { at: string; by: string }>();
-    for (const [place, r] of out) { const at = String(r.createdAt ?? ''); if (at > (now.get(place)?.at ?? '')) now.set(place, { at, by: String(r.author) }); }
+    const now = new Map<string, { at: string; by: string; /** When each of the last ones was said, the newest first. */ all: string[] }>();
+    for (const [place, r] of out.filter(([, r]) => r.createdAt).sort((a, b) => (String(a[1].createdAt) < String(b[1].createdAt) ? 1 : -1))) {
+      const at = String(r.createdAt);
+      const had = now.get(place);
+      if (!had) now.set(place, { at, by: String(r.author), all: [at] });
+      else if (had.all.length <= COUNTED) had.all.push(at);
+    }
+    // What was said at a thing that was deleted stays where it is: it is new to nobody.
+    const things = [...now.keys()].filter(Boolean);
+    const there = things.length && this.groups ? await this.reader.classesOf(uuid, things) : undefined;
+    for (const id of things) if (there && !there[id]?.length) now.delete(id);
     if (this.news && JSON.stringify([...now]) === JSON.stringify([...this.news])) return;
     this.news = now;
     this.log.push({ address: '' });
@@ -1258,6 +1272,8 @@ export class Ad4mSpace implements PageSource {
   private weTalk(): Tree[] {
     const [line, list] = [this.ofClass(LINE), this.ofClass(COLLECTION)];
     if (!this.handle.sharedUrl || !this.talk || !line || !list) return [];
+    // Where the space talks in kinds of its own, We's chat of the place is offered only where one was begun.
+    if (!this.form?.we && !this.talk.there) return [];
     const into = (at: string) => tiedTo(`${list.name}.children`, at);
     const talk = talkOf(line.name, into(this.talk.home));
     if (this.talk.before) talk[3].push(n('ALSO', into(HOME)));
@@ -1279,7 +1295,7 @@ export class Ad4mSpace implements PageSource {
   /** What a chat is made of comes into the space, for everybody in it. What is there stays as it is. */
   private beginTalk(as?: { ticket?: number }): Tree {
     return this.steps('', 'Begin a chat', BEGIN, '', as, async () => {
-      const lack = coasys.shapes.filter((s) => [COLLECTION, LINE].includes(s.target_class) && !this.ofClass(s.target_class));
+      const lack = coasys.shapes.filter((s) => HOLDS_TALK.includes(s.target_class) && !this.ofClass(s.target_class));
       if (lack.length) await this.writer!.register(this.handle.uuid, lack);
       this.shapesNow++;
       this.loadShapes();
@@ -1288,18 +1304,31 @@ export class Ad4mSpace implements PageSource {
   /** The comments on a thing: collections of a sort of their own, in a list of the thing that takes anything. */
   private answers(name = ''): Tie | undefined {
     const on = [...(this.groups ?? [])].find(([kind]) => name.startsWith(`${kind}.`))?.[1];
-    const field = on && this.form?.we ? answersOf(on.shape) : undefined;
+    const field = on && this.holdsTalk ? (name === `${on.name}.${RESPONDS.name}` ? RESPONDS : answersOf(on.shape)) : undefined;
     const list = this.ofClass(COLLECTION);
     return field && list && name === `${on!.name}.${field.name}` ? { name, of: list.name, shape: list.shape, field, held: true } : undefined;
   }
+  /** Whether what is said at a thing can be written here: the two kinds it is made of are there. */
+  private get holdsTalk(): boolean {
+    return HOLDS_TALK.every((c) => this.ofClass(c));
+  }
+  /**
+   * Every thing of a shared space can be talked about. One whose kind takes a line keeps to that. Any other gets We's comment, in the
+   * list its kind has for answers or, without one, by the same statement. Before there is anything to make it of, what brings that.
+   */
   private withTalk(can: Tree, record: Tree): Tree {
     const shape = this.groups?.get(String(part(record, 'OF')?.[1]))?.shape;
-    if (!shape || !this.form?.we) return can;
+    if (!shape || !this.handle.sharedUrl) return can;
     const document = shape.cls === COLLECTION && !isFeed(record);
     // Nobody writes a line into a text of somebody else.
-    const acts = document ? can[3].map((a): Tree => (textOf(a, 'KIND') === 'add' && textOf(a, 'FIELD') === 'children' ? [a[0], a[1], a[2], a[3].filter((c) => c[0] !== 'IS')] : a)) : can[3];
-    const list = shape.cls === LINE || (shape.cls === COLLECTION && !document) || !this.handle.sharedUrl ? undefined : answersOf(shape);
-    return [can[0], can[1], can[2], [...(list ? [commentOf(this.ofClass(COLLECTION)!.name, tiedTo(`${this.nameOf(shape)}.${list.name}`, String(record[1])))] : []), ...acts]];
+    const acts = document && this.form?.we ? can[3].map((a): Tree => (textOf(a, 'KIND') === 'add' && textOf(a, 'FIELD') === 'children' ? [a[0], a[1], a[2], a[3].filter((c) => c[0] !== 'IS')] : a)) : can[3];
+    const out = (...first: Tree[]): Tree => [can[0], can[1], can[2], [...first, ...acts]];
+    // A collection that is no document is a place of its own: a channel, a call.
+    if (!talkedAbout(shape) || (shape.cls === COLLECTION && !document)) return out();
+    const list = answersOf(shape);
+    if (!list && talkAt(['CAN', '', true, acts], [MESSAGE]).lines.length) return out();
+    if (this.holdsTalk) return out(commentOf(this.ofClass(COLLECTION)!.name, tiedTo(`${this.nameOf(shape)}.${(list ?? RESPONDS).name}`, String(record[1]))));
+    return this.canWrite && !this.onItsWay && this.writer!.shapes(this.handle.uuid) ? out(beginOf()) : out();
   }
   /** Who may only read sees what is said all the same: where it is, and nothing of it can be pressed. */
   private shows(all: Tree[], can?: Tree, here = false): Tree[] {

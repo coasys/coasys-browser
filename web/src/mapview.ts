@@ -47,7 +47,7 @@ const ROUND = [DONE, WAY, YES, HELD, NOT, NONE];
 const round = (m: Drawing): number[] => [...ROUND, ...m.marks.keys()].filter((b, k) => k < ROUND.length || b >= ROUND.length);
 /** The bar, and what may lie under it at the upper edge. */
 const TOP = 64;
-const HEAD = '.sift, .whohere, .map-legend, .hello, .saybar';
+const HEAD = '.sift, .whohere, .map-legend, .hello, .saybar, .since';
 /** So many ways out are named at the edge. */
 const DOORS = 6;
 /** Where no more than so many are in the window each has its name, as far as there is room. */
@@ -161,6 +161,33 @@ export class MapView {
   /** Whatever view lies over the map is closed. */
   shut(): void {
     if (this.opened) this.places.clear(), this.soon();
+  }
+  /** What shines: new since one was here. */
+  shines: () => ReadonlySet<string> | undefined = () => undefined;
+  private shine(m: Drawing, c: Colours): void {
+    const list = this.shines();
+    if (!list?.size) return;
+    const { ctx, al } = this;
+    ctx.save();
+    ctx.strokeStyle = c.tints.get('lilac')!;
+    for (const id of list) {
+      const i = m.at.get(id);
+      if (i === undefined || al[i]! < 0.2) continue;
+      const e = this.extent(m, i);
+      // Also a point that is hardly seen has a ring that is.
+      const [w, h] = [Math.max(e.w, 12) + 9, Math.max(e.h, 12) + 9];
+      if (e.x + w < 0 || e.x - w > this.w || e.y + h < 0 || e.y - h > this.h) continue;
+      ctx.beginPath();
+      if (e.round) ctx.arc(e.x, e.y, w / 2, 0, TAU);
+      else ctx.roundRect(e.x - w / 2, e.y - h / 2, w, h, 11);
+      ctx.globalAlpha = al[i]! * 0.28;
+      ctx.lineWidth = 9;
+      ctx.stroke();
+      ctx.globalAlpha = al[i]! * 0.95;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.restore();
   }
   /** What stands beside the chosen thing. Others may put a part of theirs in it (`Strip.add`). */
   readonly strip = new Strip((id) => this.world.sayings(id), () => this.soon());
@@ -367,7 +394,7 @@ export class MapView {
         const m = self.level?.map;
         const box = (q: DOMRect, heavy: number): Solid => ({ box: [q.x, q.y, q.right, q.bottom], heavy });
         const host = self.host.getBoundingClientRect();
-        const over = [...self.covers, ...[...document.querySelectorAll('.map-strip, .call[data-size=small], .whohere, .map-steps button, .rim, .horizon b, .hints, .saying, .zoomer, .maybe-ghost, .maybe-card, .maybe-round, .maybe-more:not([hidden]), .map-takes > .taker')].filter((e) => !but || !e.matches(but)).map((e) => e.getBoundingClientRect()).filter((q) => q.width)];
+        const over = [...self.covers, ...[...document.querySelectorAll('.map-strip, .call[data-size=small], .whohere, .map-steps button, .rim, .horizon b, .hints, .saying, .zoomer, .since, .maybe-ghost, .maybe-card, .maybe-round, .maybe-more:not([hidden]), .map-takes > .taker')].filter((e) => !but || !e.matches(but)).map((e) => e.getBoundingClientRect()).filter((q) => q.width)];
         return [
           ...over.map((q) => box(q, 8)),
           ...(self.doors.hidden ? [] : self.boxes).map((q) => box(q, 4)),
@@ -470,7 +497,7 @@ export class MapView {
     const fade = this.world.lineFade(it.path.at(-1)!);
     // Before anything is written: what is asked for after that makes the page work out all of it again.
     if (!this.plane.moving && !this.helds.length) {
-      this.covers = [...document.querySelectorAll('.rail, .map-legend, .map-tilt, .dock, .west, .tools, .writer, .sift, .map-place .switch')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0); // SEAM(map-m1)
+      this.covers = [...document.querySelectorAll('.rail, .map-legend, .map-tilt, .dock, .west, .tools, .writer, .sift, .since, .map-place .switch')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0); // SEAM(map-m1)
       const over = [...document.querySelectorAll(HEAD)].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0 && q.y < 160 && q.x < this.w / 2 + 110 && q.right > this.w / 2 - 110);
       this.head = Math.max(TOP, ...over.map((q) => q.bottom));
     }
@@ -579,6 +606,7 @@ export class MapView {
     this.pieces(m, title, rest ? chosen : undefined, rest && whole === 1);
     this.whoTakes(m, title);
     this.names(m, middle, c, into, ke);
+    if (ke === 0) this.shine(m, c);
     this.beside_(m, rest && !this.plane.moving && !this.helds.length && !this.places.whole(this.plane.current) ? chosen : undefined);
     ctx.globalAlpha = 1;
     this.people.follow(true); // SEAM(map-m4)

@@ -29,11 +29,11 @@ export const WHOLE = 1000;
 export const NEWEST = 200;
 
 /** What somebody filters by. Empty parts ask for nothing. */
-export interface Sift { text: string; kind: string; by: string; state: string; fields: Record<string, string>; /** Whose it is to do: `mine`, or `nobody`. */ who?: string }
+export interface Sift { text: string; kind: string; by: string; state: string; fields: Record<string, string>; /** Whose it is to do: `mine`, or `nobody`. */ who?: string; /** Only these: what is new since one was here. `key` says which they are. */ since?: { key: string; ids: ReadonlySet<string> } }
 /** Whose a thing is, as who filters asks: nothing for a kind that nobody can take. */
 export type Whose = (t: Tree) => string | undefined;
 export const NONE: Sift = { text: '', kind: '', by: '', state: '', fields: {} };
-export const isOn = (s: Sift): boolean => Boolean(s.text.trim() || s.kind || s.by || s.state || s.who || Object.values(s.fields).some(Boolean));
+export const isOn = (s: Sift): boolean => Boolean(s.text.trim() || s.kind || s.by || s.state || s.who || s.since || Object.values(s.fields).some(Boolean));
 /** By what a section is sorted: `name`, `at`, `state`, or a field. Without one it is as the source has it. */
 export interface Sort { key: string; down: boolean }
 export interface Column { key: string; label: string; type: string; field?: Field }
@@ -113,6 +113,7 @@ const NOT_TEXT = ['OF', 'BY', 'AT', 'CAN', 'LAST', 'REFUSAL', 'PENDING', 'RUN', 
 /** Whether a thing fits, as far as it can be told from the thing itself. */
 export function fits(t: Tree, s: Sift, whose?: Whose): boolean {
   if (s.who && whose?.(t) !== s.who) return false;
+  if (s.since && !s.since.ids.has(String(t[1]))) return false;
   if (s.kind && textOf(t, 'OF') !== s.kind) return false;
   if (s.by && textOf(t, 'BY') !== s.by) return false;
   if (s.state && stateOf(t) !== s.state) return false;
@@ -127,6 +128,8 @@ export function question(s: Sift, sort: Sort | undefined, d: Description | undef
   const where = [
     ...(s.by ? [n('ENTRY', null, n('NAME', 'author'), n('VALUE', s.by))] : []),
     ...Object.entries(s.fields).filter(([, v]) => v).map(([k, v]) => n('ENTRY', null, n('NAME', k), n('VALUE', d?.fields.find((f) => f.name === k)?.type === 'boolean' ? v === 'true' : v))),
+    // The source is asked for just these.
+    ...(s.since ? [n('ENTRY', null, n('NAME', 'id'), n('LIST', null, ...[...s.since.ids].map((i) => n('VALUE', i))))] : []),
     ...more,
   ];
   const name = d && isName(d);

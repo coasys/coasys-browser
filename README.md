@@ -195,6 +195,16 @@ When the line breaks in between, the answer is `UNKNOWN`. The same record of a s
 - `web/src/hands.ts` draws this, not a view. A secret goes from there to the source and through no view.
 - `trees/record.tree` ("View" on a record) is the fallback: forms made from the same CAN.
 
+## Since I was here
+
+Who comes back to a place after half an hour or more reads one line (`sinceline.ts`): what is new, what became yellow or true, what was
+taken, moved or changed, the messages and the calls since then. A number goes through its things one by one; they shine on the map until
+looked at or the line is put away, and the list filters by them. What one did oneself is not counted, and the first time there is no line.
+
+It is made from the statements of the space, each with its author and time (`ad4m/since.ts`): nothing is written for it. On this device is
+kept when one left, and of each person the latest of what they had said: so clocks that differ do not hide or repeat anything (`since.ts`).
+A statement that was taken away is gone: so deleted things are not counted, and how it stood before can not be shown.
+
 ## Talking and calling
 
 Every shared place has a chat (`side.ts`, `talk.ts`, `trees/chat.tree`), with what the space already has for messages:

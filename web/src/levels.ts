@@ -576,6 +576,12 @@ export class Levels {
       return { did, name: (m && textOf(m, 'NAME')) || (known && textOf(known, 'NAME')) || '', hue: hueOf(did), ...(picture ? { picture } : {}) };
     }).sort((a, b) => Number(b.did === me) - Number(a.did === me) || a.name.localeCompare(b.name));
   }
+  /** By which field a thing says how it stands, and by which who has it. */
+  saidBy(source: string, t: Tree): { choice?: string; who?: string } {
+    const d = this.kindAt(source, t);
+    const [choice, who] = [choiceOf(d)?.name, this.whoField(d)?.name];
+    return { ...(choice ? { choice } : {}), ...(who ? { who } : {}) };
+  }
   /** Who takes a thing, from its tree. Nothing for one that nobody takes, or whose kind has no field for it. */
   private taken(source: string, f: WhoField | undefined, t: Tree, people: () => Member[]): Taker | undefined {
     const value = f && textOf(t, f.name);

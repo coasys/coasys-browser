@@ -86,8 +86,9 @@ export interface Sayings { /** What is said: the name of the field or of the flo
 export interface Named { a: number; b: number; word: string; /** Somebody drew it. */ drawn?: boolean; /** It hangs on that one too, and stands at another. */ also?: boolean }
 /** Names one thing outside of the map one is in: where the line leads, by whom of those in here, and in which direction that is. */
 export interface Door { id: string; name: string; word: string; /** It is the other one that names one in here. */ from: boolean; by: number[]; angle: number }
-/** What is no thing of the map yet, and what it would hang on: by its number here, and by the addresses of what names it or is named by it. */
-export interface Maybe { id: string; kind: string; up: number; ties: string[] }
+/** What is no thing of the map yet, and what it would hang on: by its number here, and by the addresses of what names it or is named by it. `turned`: it names what
+ * it belongs to as if that were below it, as a model does that takes the word the wrong way round. */
+export interface Maybe { id: string; kind: string; up: number; ties: string[]; turned?: string[] }
 export interface Drawing extends Chart { /** Found in calls, and not decided about. */ maybe?: Maybe[]; /** By what a thing hangs on another here. `down`: the one above names those below. */ rels?: { kind: string; field: string; down: boolean }[]; things: Spotted[]; by: Int32Array; at: Map<string, number>; /** The words things stand at here, each with its colour: the six of all flows, and then those a field has. */ marks: Mark[]; /** Of each: how many at it and below it stand at each of these. */ sums: Int32Array; /** It has others below it, and takes how it stands from them. */ worked: Uint8Array; name: string; /** By what they stand, in words, when nothing here says what belongs to what. */ guess?: string; /** Those of other kinds that hang on nothing that is here. */ loose: number; /** What there is and does not stand here, and why, in words. */ missing: string[]; flows: { name: string; way: Way }[]; named: Named[]; /** Of a map of what hangs on one thing: the level all of it is on, and the ways that lead out. */ inside?: { of: string; doors: Door[] } }
 /** So many are read at once, and so many in all. */
 const READ = { page: 1000, most: 20000 };
@@ -761,7 +762,12 @@ export class Levels {
 
   // ---- the things of a level as rows ----
 
-  private lens: Lens = { open: (source, address, ask) => this.port.open(source, address, ask), person: (source, did) => this.person(source, did), idOf: (source, address) => `${source}|${coded(address)}`, hangs: (source, d) => this.hangsOn(source, d) };
+  private lens: Lens = { open: (source, address, ask) => this.port.open(source, address, ask), person: (source, did) => this.person(source, did), idOf: (source, address) => `${source}|${coded(address)}`, hangs: (source, d) => this.hangsOn(source, d), off: (source, address) => this.offPlace(source, address) };
+  private offPlace(source: string, address: string): Set<string> {
+    const g = this.setting.one && !address.includes(':') ? this.port.open(source, address, HEAD) : null;
+    const calls = new Set(((g && part(g, 'CALLS')?.[3]) ?? []).map((r) => String(r[1])));
+    return new Set(g ? [...hangsOf(g)].filter((a) => !calls.has(a)) : []);
+  }
   /** Whether there are things on a level that can stand in a list. */
   private listed(id: string): boolean {
     const { source } = split(id);
@@ -1342,7 +1348,14 @@ export class Levels {
       for (const up of ups.get(id) ?? []) { const n = stands(up, seen); if (n >= 0) return n; }
       return -1;
     };
-    return aside.map(({ t, kind }) => ({ id: `${source}|${coded(String(t[1]))}`, kind, up: stands(String(t[1]), new Set()), ties: [...ups.get(String(t[1]))!] }));
+    return aside.map(({ t, kind }) => {
+      const address = String(t[1]);
+      const it = { id: `${source}|${coded(address)}`, kind, up: stands(address, new Set()), ties: [...ups.get(address)!] };
+      if (it.up >= 0) return it;
+      // Nobody has kept it: so nothing that is here hangs on it, and what it names is what it was said about.
+      const turned = rels.flatMap((r) => (r.down && r.kind === kind ? refsOf(t, r.field).filter((id) => at.has(id)) : []));
+      return turned.length ? { ...it, up: at.get(turned[0]!)!, turned } : it;
+    });
   }
   private asMap(id: string, map: Drawing | undefined): Link[] {
     this.drawn.set(id, { lines: [], kids: new Map(), why: new Map(), folded: 0, waits: 0, items: [], pins: new Map(), all: 0, ways: new Map(), map });

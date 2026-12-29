@@ -106,7 +106,9 @@ export class Maybes {
     return Boolean(this.scope && map.on && !map.opened && split(plane.current).source === this.scope.source && world.modeOf(plane.current) === 'data');
   }
   private draw(): void {
-    const on = this.here() && !this.host.phone();
+    const on = this.here();
+    // On a phone there is no room for a card on the map: there it is in the group, and here its place.
+    const phone = this.host.phone();
     const shown = on ? this.shown : [];
     for (const [id, p] of this.pieces) if (!shown.some((s) => s.id === id)) p.ghost.remove(), p.card.remove(), p.line.remove(), p.tie.remove(), this.pieces.delete(id);
     for (const s of shown) {
@@ -118,16 +120,17 @@ export class Maybes {
         this.box.append(p.line, p.tie, p.ghost, p.card);
       }
       p.ghost.setAttribute('aria-label', `Suggested${s.up ? ` under ${s.up.name}` : ''}: ${s.name}`);
-      p.card.hidden = Boolean(this.round);
-      p.key = this.fill(p.card, s, p.key);
+      p.card.hidden = Boolean(this.round) || phone;
+      if (!p.card.hidden) p.key = this.fill(p.card, s, p.key);
     }
-    const wait = this.round || !on ? 0 : this.list.length - shown.length;
+    const wait = this.round || !on || phone ? 0 : this.list.length - shown.length;
     this.more.hidden = !wait;
     this.more.textContent = `${wait} more wait${wait === 1 ? 's' : ''}`;
     this.grouped();
     this.place(true);
   }
   private front(id: string): void {
+    if (this.host.phone()) return void ((this.open = true), this.look());
     for (const [k, p] of this.pieces) p.card.toggleAttribute('data-front', k === id);
     this.pieces.get(id)?.card.querySelector('button')?.focus({ preventScroll: true });
   }
@@ -174,7 +177,7 @@ export class Maybes {
         // With a place that is not on this map it waits in the row of the call. Without one it stands at the edge.
         show(p.ghost, false); show(p.line, false); show(p.tie, false);
         show(p.card, !s.up);
-        if (!s.up && (rest || !p.seat)) {
+        if (!s.up && !p.card.hidden && (rest || !p.seat)) {
           const [x, y] = [free[2] - size[0] / 2 - 4, free[3] - size[1] / 2 - 4];
           const to = freeAt(free, { x, y }, size, [...solids.filter((q) => q.heavy >= 18), ...taken].map((q) => q.box), solids.filter((q) => q.heavy >= 9 && q.heavy < 18).map((q) => q.box));
           p.seat = { side: 0, ring: 0 };
@@ -208,7 +211,10 @@ export class Maybes {
       p.card.style.transform = `translate(${Math.round(cx - size[0] / 2)}px, ${Math.round(cy - size[1] / 2)}px)`;
       taken.push({ box: boxAt(cx, cy, [size[0] + 10, size[1] + 10]), heavy: 9 });
       const [tx, ty] = [Math.max(cx - size[0] / 2, Math.min(cx + size[0] / 2, x)), Math.max(cy - size[1] / 2, Math.min(cy + size[1] / 2, y))];
-      this.stretch(p.line, tx, ty, x, y, 0, Math.min(w, h) / 2);
+      // To the edge of it: a box is wider than high.
+      const [ex, ey] = g.w === undefined ? [x, y] : [Math.max(x - w / 2, Math.min(x + w / 2, tx)), Math.max(y - h / 2, Math.min(y + h / 2, ty))];
+      this.stretch(p.line, tx, ty, ex, ey, 0, g.w === undefined ? Math.min(w, h) / 2 : 0);
+      p.line.toggleAttribute('data-long', Math.hypot(ex - tx, ey - ty) > 180);
     }
     show(this.more, true);
     this.more.style.left = `${(free[0] + free[2]) / 2}px`;

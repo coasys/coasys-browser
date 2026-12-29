@@ -118,6 +118,11 @@ export class Suggest {
     const before = all!.maybe?.find((m) => m.id === s.id)?.ties.filter((t) => t !== to) ?? [];
     const no = tie.down ? await this.world.does(source, to, `${tie.field}.put`, { [tie.field]: address }) : await this.world.does(source, address, 'edit', { [tie.field]: to });
     if (no) return no;
+    // It named that one as if it were below it: now it is the other way round.
+    for (const old of all!.maybe?.find((m) => m.id === s.id)?.turned ?? []) {
+      const was = tieOf(all?.rels, this.kind(source), this.kindOf(`${source}|${coded(old)}`), s.kind);
+      if (was?.down) await this.world.does(source, address, `${was.field}.take`, { [was.field]: old });
+    }
     // Where it was before it is not any more.
     for (const old of before) {
       const was = tieOf(all?.rels, this.kind(source), s.kind, this.kindOf(`${source}|${coded(old)}`));

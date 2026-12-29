@@ -9,7 +9,7 @@
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { ask } from './ask-node.mjs';
-import { alone, answer, under } from './garden.mjs';
+import { alone, answer, idOf, turned, under } from './garden.mjs';
 import { ARGS, chromium, counter, person, poll, sourceOf } from './lib.mjs';
 const { AD4M_WORLD, MODEL_PORT, VOICES, PART } = process.env;
 const shots = process.argv[2];
@@ -24,7 +24,7 @@ const PLANTS = 'The young plants are in the ground before Friday';
 const rules = {
   nursery: answer(under(HEDGE, PLANTS)),
   quince: answer(under(SHED, 'The shed has a lamp', 'The shed door locks'), alone('Bees find flowers from March on'), under(WATER, 'A second tap stands by the roses', 'Rain runs into the pond')),
-  medlar: answer(alone('A lamp is in the shed', 'The rain barrel has a lid')),
+  medlar: answer(alone('A lamp is in the shed'), turned(WATER, 'The rain barrel has a lid')),
   walnut: 'I am sorry, I can not do that.',
   almond: answer(under(GATE, 'The gate has a bell')),
   cherry: answer(under(GATE, 'The gate has a bell', 'The path to the gate is lit'), under(KIDS, 'There is a hut in the willow'), under(WHEN, 'Saturdays begin with coffee'), alone('The neighbours know our names')),
@@ -107,7 +107,7 @@ if (does('map')) {
   ok('of five the three with a place are shown, the same for both', await all(both, (p) => poll(async () => { const l = await cards(p); return l.length === 3 && l.every((x) => x.under && x.ghost); }, COMES)) && (await say(mira)) === (await say(yuki)), [await cards(mira), await cards(yuki)]);
   ok('and it says how many wait', await mira.page.evaluate(() => /^2 more wait$/.test(document.querySelector('.maybe-more').textContent) && !document.querySelector('.maybe-more').hidden));
   await mira.settle(500);
-  const over = await mira.page.evaluate(() => { const b = [...document.querySelectorAll('.maybes > .maybe-card')].map((e) => e.getBoundingClientRect()); const hit = (a, q) => Math.min(a.right, q.right) - Math.max(a.x, q.x) > 1 && Math.min(a.bottom, q.bottom) - Math.max(a.y, q.y) > 1; return [b.some((a, i) => b.some((q, k) => k < i && hit(a, q))), b.some((a) => [...document.querySelectorAll('.tools, .map-legend, .call, .bar')].some((e) => hit(a, e.getBoundingClientRect())))]; });
+  const over = await mira.page.evaluate(() => { const b = [...document.querySelectorAll('.maybes > .maybe-card')].map((e) => e.getBoundingClientRect()); const hit = (a, q) => Math.min(a.right, q.right) - Math.max(a.x, q.x) > 1 && Math.min(a.bottom, q.bottom) - Math.max(a.y, q.y) > 1; return [b.some((a, i) => b.some((q, k) => k < i && hit(a, q))), b.some((a) => [...document.querySelectorAll('.tools, .map-legend, .zoomer, .call, .bar')].some((e) => hit(a, e.getBoundingClientRect())))]; });
   ok('no card lies on another one or on what the browser has there', !over[0] && !over[1], over);
   await Promise.all([mira.shot('2-five'), yuki.shot('2-five')]);
   const [one, two] = (await cards(mira)).map((x) => x.say);
@@ -164,6 +164,11 @@ if (does('map')) {
   const lamp = /lamp/;
   ok('and what was skipped or is there already is not asked again', one !== 'The shed has a lamp' ? (await wait(mira)).filter((x) => lamp.test(x)).length <= 1 : !(await wait(mira)).some((x) => lamp.test(x)), [one, await wait(mira), n]);
 
+  // One the model hung the wrong way round.
+  const tied = async () => { const at = c.raw((await map(mira))[lid]?.by.split('|')[1] ?? 'x'); return [(await c.links({ source: idOf(WATER), predicate: 'soa://rel_requires' })).some((l) => l.data.target === at), (await c.links({ source: at, predicate: 'soa://rel_requires' })).length]; };
+  const at_ = await mira.page.evaluate((x) => { const m = window.browser.maybes; const { source, id } = window.browser.calls.where; const s = m.waiting(source, id).find((y) => y.name === x); void m.keep(s); return s.up?.name; }, lid);
+  ok('what names the state it belongs to as if that were below it stands under it, and is written so when it is kept', at_ === WATER && await poll(async () => (await map(yuki))[lid]?.up === WATER && JSON.stringify(await tied()) === '[true,0]', 15000), [at_, (await map(yuki))[lid], await tied()]);
+
   // The kinds of the place, and the list.
   await mira.page.locator('.call [data-do=more]').click();
   await mira.page.locator('.call [data-do=said]').click();
@@ -175,6 +180,8 @@ if (does('map')) {
   await mira.page.locator('.bar [data-mode=list]').click();
   await mira.settle(300);
   const group = await mira.page.evaluate(() => { const g = document.querySelector('.maybe-group'); const l = document.querySelector('.listing').getBoundingClientRect(); return { on: !g.hidden, n: g.querySelectorAll('.maybe-card').length, text: g.innerText.replace(/\s+/g, ' '), above: g.getBoundingClientRect().bottom <= l.y + 62 }; });
+  const rows = () => mira.page.evaluate(() => [...document.querySelectorAll('.list-row .name b')].map((e) => e.textContent));
+  ok('and what is only suggested is no row of the list', await poll(async () => { const r = await rows(); const w = await wait(mira); return r.length > 3 && !w.some((x) => r.includes(x)); }, 5000), await rows());
   ok('in the list a group “Suggested” is at the top, with the same three', group.on && group.n === 3 && /^Suggested/.test(group.text) && group.above, group);
   await mira.shot('8-list');
   ok('no mistakes on the pages', !mira.errors.length && !yuki.errors.length, [mira.errors, yuki.errors]);
@@ -259,7 +266,7 @@ if (does('phone')) {
   const c = await call('phone', 'phone', { view: [390, 844], phone: true, scheme: 'light' });
   const { mira, yuki } = c;
   await c.quiet();
-  await mira.page.evaluate(() => window.browser.look.choose('glow-light'));
+  for (const p of [mira, yuki]) await p.page.evaluate(() => window.browser.look.choose('glow-light'));
   await mira.page.evaluate(() => { const { world, plane } = window.browser; world.setTree(plane.current, true); plane.sync(); });
   await mira.page.locator('.call [data-do=find-key]').click();
   await saying(yuki, 'Interpret is on');
@@ -267,8 +274,9 @@ if (does('phone')) {
   ok('on a map that is a tree they stand there too', await poll(async () => (await cards(mira)).length === 3, COMES), await cards(mira));
   await mira.settle(600);
   await mira.shot('tree');
-  const pill = () => yuki.page.evaluate(() => { const g = document.querySelector('.maybe-group'); const r = g.getBoundingClientRect(); return { on: !g.hidden, text: g.innerText.replace(/\s+/g, ' '), cards: g.querySelectorAll('.maybe-card').length, box: [r.x, r.y, r.right, r.bottom].map(Math.round), wide: document.documentElement.scrollWidth, loose: [...document.querySelectorAll('.maybes > .maybe-card')].length }; });
+  const pill = () => yuki.page.evaluate(() => { const g = document.querySelector('.maybe-group'); const r = g.getBoundingClientRect(); return { on: !g.hidden, text: g.innerText.replace(/\s+/g, ' '), cards: g.querySelectorAll('.maybe-card').length, box: [r.x, r.y, r.right, r.bottom].map(Math.round), wide: document.documentElement.scrollWidth, loose: [...document.querySelectorAll('.maybes > .maybe-card')].filter((e) => e.getClientRects().length).length }; });
   ok('on a phone one line at the top says how many', await poll(async () => (await pill()).on, 10000) && /^Suggested 5$/.test((await pill()).text) && !(await pill()).loose, await pill());
+  ok('and each has its dashed place on the map there', await poll(() => yuki.page.evaluate(() => [...document.querySelectorAll('.maybe-ghost')].filter((e) => e.style.visibility !== 'hidden').length === 3), 4000));
   await yuki.shot('shut');
   await yuki.page.locator('.maybe-title').click();
   const open = await pill();

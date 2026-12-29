@@ -9,7 +9,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { shapes } from './affairs.mjs';
-import { OPS } from './garden.mjs';
+import { OPS, ofSet } from './garden.mjs';
 import { Ad4mClient, poll } from './lib.mjs';
 import { ask } from './ask-node.mjs';
 import { CALL, shape, TALK } from './shapes.mjs';
@@ -22,10 +22,10 @@ const [mira, yuki, tomas] = ['mira', 'yuki', 'tomas'].map(of);
 
 // A line of a call has the anchor of the interface at its text: by that a call can be read by a model.
 const word = SHACLShape.fromJSON(JSON.parse(JSON.stringify(shape('Word', { text: 'text!', on: '>!' }, [TALK]).toJSON()).replaceAll('"work://text"', '"https://coasys.org/sdna/talk#Message.text"')));
-const kinds = [...shapes({ state: 'A present-tense sentence describing the world as the group wants it to be. A single task to do is not one', note: 'A remark worth keeping that is no state: a thought, a doubt, a piece of knowledge' }),
-  shape('Meeting', { title: 'text', place: '>!', started: 'dateTime', ended: 'dateTime', present: '[>]' }, [CALL]), word];
-/** One place for each part of the check, so that these can run side by side. */
-async function garden(name) {
+const talk = [shape('Meeting', { title: 'text', place: '>!', started: 'dateTime', ended: 'dateTime', present: '[>]' }, [CALL]), word];
+const kinds = [...shapes({ state: 'A present-tense sentence describing the world as the group wants it to be. A single task to do is not one', note: 'A remark worth keeping that is no state: a thought, a doubt, a piece of knowledge' }), ...talk];
+/** One place for each part of the check, so that these can run side by side. The one a real model is tried at has the kinds as the sets bring them. ONLY: this one alone. */
+async function garden(name, kinds) {
   const p = await mira.perspective.add(name);
   await p.registerShapes(kinds);
   await p.mutate(OPS, { returns: { kind: 'none' } });
@@ -39,7 +39,7 @@ async function garden(name) {
   place.there = await poll(async () => (await yuki.perspective.modelQuery(place.yuki, shapes()[0].targetClass, '{}').then((r) => r.instances.length, () => 0)) >= OPS.length, 60_000);
   return place;
 }
-for (const [key, name] of [['spring', 'Garden plan'], ['round', 'Garden round'], ['phone', 'Garden walk'], ['count', 'Garden talk']]) world[key] = await garden(name);
+for (const [key, name] of [['spring', 'Garden plan'], ['round', 'Garden round'], ['phone', 'Garden walk'], ['count', 'Garden talk']]) if (!process.env.ONLY || process.env.ONLY === key) world[key] = await garden(name, key === 'count' ? [ofSet('affairs'), ofSet('notes'), ...talk] : kinds);
 
 for (const n of ['mira', 'yuki']) {
   const node = await ask(world[n]);
@@ -54,6 +54,6 @@ for (const n of ['mira', 'yuki']) {
   if (SPEECH) await add('TRANSCRIPTION', { name: 'speech', kind: 'OPEN_AI_AUDIO', baseUrl: SPEECH }, { name: 'whisper small', remoteModel: 'Systran/faster-whisper-small.en' });
 }
 writeFileSync(file, JSON.stringify(world), { mode: 0o600 });
-const there = ['spring', 'round', 'phone', 'count'].every((k) => world[k].there);
+const there = ['spring', 'round', 'phone', 'count'].every((k) => world[k]?.there || process.env.ONLY);
 console.log(`Four gardens with ${OPS.length} states; the second executor has them: ${there}`);
 process.exit(there ? 0 : 1);

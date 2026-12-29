@@ -707,11 +707,11 @@ export class Ad4mSpace implements PageSource {
   // ---- what was said since a time ----
 
   /** The statements made from `from` on: asked for once, and from then on kept as they come. */
-  private lately?: { from: string; links: Map<string, LinkSeen>; ready: boolean; spots: Map<string, string> };
+  private lately?: { from: string; links: Map<string, LinkSeen>; ready: boolean; spots: Map<string, string>; /** How often the statements changed, and what was made of them last. */ turn: number; made?: [string, Tree] };
   private since(from: string): Tree {
     const address = SINCE + from;
     if (this.groups && this.lately?.from !== from) {
-      const held = { from, links: new Map<string, LinkSeen>(), ready: false as boolean, spots: new Map<string, string>() };
+      const held = { from, links: new Map<string, LinkSeen>(), ready: false as boolean, spots: new Map<string, string>(), turn: 0 };
       this.lately = held;
       const read = (): void => this.ask(address, async () => {
         const list = await this.reader.since(this.handle.uuid, from);
@@ -719,10 +719,15 @@ export class Ad4mSpace implements PageSource {
         for (const l of list) held.links.set(keyOf(l), l);
         if (this.ofClass(SPOT)) for (const s of await spotsOf(this.reader, this.handle.uuid)) held.spots.set(s.row, s.id);
         held.ready = true;
+        held.turn++;
         this.log.push({ address });
       }, read);
       read();
     }
+    // Thousands of statements are not gone through again for each who asks: only when one of them, or what they are read by, is another.
+    const of = this.lately?.from === from ? this.lately : undefined;
+    const key = `${of?.turn} ${this.shapesRead} ${[...this.runs.of.values()].reduce((n, l) => n + l.length, 0)} ${this.problems.has(address)}`;
+    if (of?.ready && of.made?.[0] === key) return of.made[1];
     const tree = n('GROUP', null, n('NAME', SINCE));
     const problem = this.problems.get(address);
     if (problem) tree[3].push(problem);
@@ -731,6 +736,7 @@ export class Ad4mSpace implements PageSource {
       const shapes = [...this.groups!.values()].map((g) => g.shape);
       const runs = new Map([...this.runs.of].flatMap(([id, list]) => list.map((r): [string, string] => [r.instance, id])));
       tree[3].push(...sinceTree(this.lately.links.values(), { me: this.reader.me, shapes, form: this.form, messages: this.offers!.talks([MESSAGE]).map((t) => t.shape), runs, spots: this.lately.spots }));
+      this.lately.made = [key, tree];
     }
     return tree;
   }
@@ -741,6 +747,7 @@ export class Ad4mSpace implements PageSource {
     if (l.gone) held.links.delete(keyOf(l));
     else if (l.at >= held.from) held.links.set(keyOf(l), l);
     else return;
+    held.turn++;
     // A thing that somebody put somewhere for the first time: its spot says which thing it is of.
     if (!l.gone && l.predicate === `${SPOT_FIELD}thing`) held.spots.set(l.source, l.target);
   }

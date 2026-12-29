@@ -6,7 +6,7 @@ import { BANDS } from './map';
 import { coded, type Levels, split } from './levels';
 import { el } from './panel';
 import type { Sift } from './things';
-import { AWAY, arrive, joined, type Kept, keptOf, type Part, readingOf, SETTLE, SINCE, sinceWhen, SKEW, tally, type Thing } from './since';
+import { AWAY, arrive, joined, type Kept, keptOf, type Part, readingOf, SETTLE, SINCE, sinceWhen, SKEW, type Reading, tally, type Thing } from './since';
 import { HEAD, part, textOf, type Tree } from './tree';
 
 export interface SinceHost {
@@ -42,6 +42,8 @@ interface Visit {
   turn: Map<string, number>;
   /** When one was last in it. */
   seen: number;
+  /** What the numbers were counted from last. */
+  was?: { tree: Tree; reading: Reading; map?: object; settled?: boolean };
 }
 
 export class SinceLine {
@@ -104,29 +106,36 @@ export class SinceLine {
   private read(v: Visit): void {
     const tree = this.host.open(v.source, SINCE + v.from);
     if (tree?.[0] !== 'GROUP' || part(tree, 'PENDING') || part(tree, 'REFUSAL')) return;
-    const reading = readingOf(tree);
-    v.marks = joined(v.marks, reading.marks);
-    if (!v.read) (v.read = true), this.write();
+    if (v.was?.tree !== tree) {
+      v.was = { tree, reading: readingOf(tree) };
+      v.marks = joined(v.marks, v.was.reading.marks);
+      if (!v.read) (v.read = true), this.write();
+    }
     if (!v.base || v.put) return;
     const me = this.host.me(v.source)!;
-    const things = this.things(v.source);
-    if (!things) return;
+    // Nor are thousands of things gone through again with every look: only when the map or what was said is another.
+    const map = this.host.world.map(`${v.source}|`);
+    const settled = Date.now() >= v.arrived + SETTLE;
+    if (!map || (v.was.map === map && v.was.settled === settled)) return;
+    const things = this.things(v.source, map);
+    // One of them is still on its way: it is counted when it is here.
+    if (things.whole) Object.assign(v.was, { map, settled });
+    const reading = v.was.reading;
     const late = (t: string): boolean => Date.now() < v.arrived + SETTLE || Date.parse(t) < v.arrived - SKEW;
     v.parts = tally(reading, v.base, me, things.list, things.follows, late);
   }
 
   /** The things of the map of a space, with what of each can be new. */
-  private things(source: string): { list: Thing[]; follows: Set<string> } | undefined {
-    const m = this.host.world.map(`${source}|`);
-    if (!m) return undefined;
+  private things(source: string, m: NonNullable<ReturnType<Levels['map']>>): { list: Thing[]; follows: Set<string>; whole: boolean } {
+    let whole = true;
     const list = m.things.flatMap((x): Thing[] => {
       const { address } = split(x.id);
       const t = address ? this.host.open(source, address) : null;
-      if (t?.[0] !== 'RECORD' || part(t, 'PENDING')) return [];
+      if (t?.[0] !== 'RECORD' || part(t, 'PENDING')) { if (address && address !== 'heap:') whole = false; return []; }
       const mark = x.mark >= BANDS.length ? m.marks[x.mark] : undefined;
       return [{ address, by: textOf(t, 'BY'), at: textOf(t, 'AT'), ...(mark?.value ? { word: { value: mark.value, label: mark.word } } : {}), ...this.host.world.saidBy(source, t), ...(x.state ? { state: x.state } : {}) }];
     });
-    return { list, follows: new Set((m.rels ?? []).filter((r) => r.down).map((r) => r.field)) };
+    return { list, follows: new Set((m.rels ?? []).filter((r) => r.down).map((r) => r.field)), whole };
   }
 
   private get shown(): Visit | undefined {

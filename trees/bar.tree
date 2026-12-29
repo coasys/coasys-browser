@@ -147,9 +147,9 @@ VIEW
       IF
         TEST ( EXPR "!zoom.phone && count(zoom.faces) > 0" )
         THEN
-          we:Row
+          # A plain box and not a row of We: where room is short it wraps (`plane.css`).
+          html:div
             PROP ( NAME data-faces, VALUE true )
-            PROP ( NAME ay, VALUE "center" )
             EACH
               ITEMS <zoom/faces>
               AS who
@@ -241,6 +241,7 @@ VIEW
                   PROP ( NAME tone, VALUE "neutral" )
                   PROP ( NAME pressed, EXPR "mode.id == zoom.mode && !zoom.behind" )
                   PROP ( NAME data-mode, VALUE <mode/id> )
+                  PROP ( NAME title, VALUE <mode/label> )
                   ON ( EVENT click )
                     DO ( CALL ( PROFILE zoom, NAME show, ARGS ( ARG <mode/id> ) ) )
                   we:icon ( PROP ( NAME name, VALUE <mode/icon> ) )

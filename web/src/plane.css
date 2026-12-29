@@ -43,6 +43,14 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 /* At home the faces of who is in it are at the right. */
 .frame.onland[data-news]::after { left: calc(var(--d) * -0.34 - 7px); }
 .frame.current[data-news]::after { display: none; }
+/* The faces have the room that nothing else needs, so they give way first, whole ones: who does not fit goes to a second line,
+   which is not shown. */
+.bar [data-faces] { display: flex; flex: 1000 1 0px; min-width: 0; height: 32px; flex-wrap: wrap; justify-content: flex-end; align-content: flex-start; row-gap: 12px; padding-left: 6px; overflow: hidden; }
+/* A face is never squeezed. The empty first item holds the first line, so that also the first face can go to the second one. */
+.bar [data-faces] > * { flex: none; }
+.bar [data-faces]::before { content: ''; height: 28px; }
+/* Then the words of the views and of DNA: their signs stay, and their names are still read out. */
+@media (min-width: 700px) and (max-width: 999px) { .bar :is([data-modes] we-button, [data-dna]) we-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 .bar [data-talk] { position: relative; }
 .bar [data-talk][data-news]::after { content: ''; position: absolute; right: 5px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--we-role-place-lilac); box-shadow: 0 0 0 2px var(--surface); pointer-events: none; }
 /* The level one is in fills the window: its own rim and what is beside it show on the way in and out, and not at rest. */

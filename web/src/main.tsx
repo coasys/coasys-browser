@@ -478,7 +478,7 @@ dock.append(aboutX, panel.el, inspector.el);
 hands.told = (id) => !phone() && shown === world && world.modeOf(plane.current) === 'data' && inspector.fits(id);
 hands.onPick = (id) => {
   tools?.picked(id);
-  side.look(plane.current, id);
+  side.look(plane.current, chosenThing());
   beside();
   tell();
   map.soon();
@@ -517,8 +517,12 @@ const home = new Home(document.getElementById('app')!, stage, plane, world, {
 doorway.heard = () => home.look();
 const strip = new Strip(world, plane, mode);
 document.body.append(strip.el);
+/** What is chosen in the list, which keeps that itself. */
+let listed: string | undefined;
+const chosenThing = (): string | undefined => (world.modeOf(plane.current) === 'list' ? listed : hands.chosen);
 lists.mount = (id, el) => new Listing(id, el, {
   world, current: () => plane.current, out: () => void plane.out(), watch, say,
+  chose: (row) => ((listed = row), side.look(plane.current, chosenThing())),
   enter: (to, box) => { plane.comesFrom(to, box); void plane.go([...plane.currentPath, to]); },
   ask: (ask, box, over) => hands.askIn(ask, box, over),
   type: (letter) => strip.open(letter),
@@ -1021,7 +1025,7 @@ world.onChange = () => {
   else {
     draw();
     hands.look();
-    side.look(plane.current, hands.chosen);
+    side.look(plane.current, chosenThing());
     beside();
     canvas();
     tell();
@@ -1034,7 +1038,7 @@ plane.listeners.moving.add((on) => {
     late = false;
     draw();
     hands.look();
-    side.look(plane.current, hands.chosen);
+    side.look(plane.current, chosenThing());
     beside();
     canvas();
     tell();
@@ -1042,8 +1046,9 @@ plane.listeners.moving.add((on) => {
 });
 plane.listeners.path.add((path) => {
   world.arrived(path);
+  listed = undefined;
   others.arrived();
-  side.look(plane.current, hands.chosen);
+  side.look(plane.current, chosenThing());
   hello.hidden = true;
   if (greeted !== plane.current) greeted = undefined;
   beside();

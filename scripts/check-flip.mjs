@@ -51,6 +51,12 @@ const parts = {
     ok('the bar is as it was', (await bar()) === stood, [stood, await bar()]);
     ok('all of the DNA page is there', /Garden street/.test(await page.locator('.flipside').innerText()) && (await page.locator('.flipside .dna-card').count()) >= 5 && (await page.locator('.flipside .dna-offer').count()) > 2);
     await p.shot('back');
+    const foot = () => page.evaluate(() => [document.querySelector('.flipside > .page').getBoundingClientRect().bottom, document.querySelector('.askline').getBoundingClientRect().top, document.querySelector('.askline').hidden]);
+    const [low, line, none] = await foot();
+    ok('the line at the bottom stands on the back too, and the page ends above it', !none && low <= line + 1, [low, line, none]);
+    await page.mouse.move(100, 870);
+    await page.mouse.wheel(0, 200);
+    ok('the wheel goes with the page from the edge below it too', await poll(async () => (await page.evaluate(() => document.querySelector('.flipside > .page').scrollTop)) > 0, 2000));
     await page.mouse.move(500, 600);
     for (let i = 0; i < 25; i++) await page.mouse.wheel(0, 400);
     await page.waitForTimeout(300);

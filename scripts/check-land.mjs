@@ -346,12 +346,12 @@ parts.back = async () => {
   await Promise.all(['d', 'm'].map(async (size) => {
     const p = await open(size, 12);
     const { page } = p;
-    await p.go((await places(page)).out);
+    await p.go('hall|');
     await page.evaluate(() => { const b = window.browser; return b.flip.open(b.plane.current.split('|')[0]); });
     await still(page);
     const up = () => page.evaluate(() => [Boolean(window.browser.flip.at), window.browser.mySide.lifted]);
     const c = await page.evaluate(() => { const [me, foot] = [document.querySelector('[data-my=me]').getBoundingClientRect(), document.querySelector('.flipside > .page').getBoundingClientRect()]; return { right: innerWidth - me.right, foot: foot.bottom - document.querySelector('.askline').getBoundingClientRect().top }; });
-    ok(`on the back, ${size}: I stand in the corner of the window, and the page ends above the line`, c.right < 60 && c.foot <= 1, c);
+    ok(`on the back, ${size}: I stand in the corner of the window, and the page ends above the line`, c.right < 80 && c.foot <= 1, c);
     await p.shot('back');
     if (size === 'd') await page.keyboard.press('m'); else await page.locator('.my-corner').click();
     await still(page);

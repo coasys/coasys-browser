@@ -23,6 +23,7 @@ const answers = () => writeFileSync(file, JSON.stringify([
   { when: 'says ---\nMake tasks out of this', say: `Four tasks are in it.\n\n${fence('do', 'CREATE Task ( title "Mend the roof" )\nCREATE Task ( title "Order the tiles", BELOW "#1" )\nCREATE Task ( title "Borrow the long ladder", BELOW "#1" )\nCREATE Task ( title "Bake a cake" )\nCREATE Task ( title "Buy butter", BELOW "#4" )')}` },
   { when: 'says ---\nWhat is left to do', say: names },
   { when: 'says ---\nA kind for plants', say: `A kind for them.\n\n${fence('shape', 'SHAPE\n  NAME Plant\n  LABEL "plant"\n  ICON plant\n  COLOUR 130\n  WHAT_FOR "Something green on the window sill"\n  PROPERTY ( NAME name, TYPE string, REQUIRED )\n  PROPERTY ( NAME waterNext, TYPE time )')}` },
+  { when: 'says ---\nA kind for pets', say: `A kind for them.\n\n${fence('shape', 'SHAPE\n  NAME Pet\n  LABEL "pet"\n  ICON paw-print\n  COLOUR 40\n  WHAT_FOR "An animal that lives here"\n  PROPERTY ( NAME name, TYPE string, REQUIRED )')}` },
   { when: 'says ---\nTasks need a cost', say: `Two things for tasks.\n\n${fence('shape', 'SHAPE\n  NAME Task\n  PROPERTY ( NAME cost, TYPE number, WHAT_FOR "what it costs" )')}\n\n${fence('flow', 'FLOW\n  NAME Doing\n  FOR Task\n  STATE ( NAME checked, WHAT_FOR "somebody else looked at it" )\n  TRANSITION ( NAME check, FROM done, TO checked )')}` },
   { when: 'says ---\nBring me the wrong', say: `Here.\n\n${fence('set', 'SET nonsense')}` },
   { when: 'Your proposal does not work yet', say: `Sorry.\n\n${fence('set', 'SET nonsense')}` },
@@ -161,6 +162,33 @@ ok('a set nobody has is not offered', /there is no set “nonsense”/.test(awai
 await asks('Invite Yuki');
 ok('what it can not do it says, and nothing is proposed', /I can not invite anybody/.test(await mira.page.locator('.askline .agent .said').last().innerText()));
 
+// ---- on the other side of the space ----
+const source = at.mira(empty).slice(0, -1);
+await mira.page.evaluate((s) => window.browser.flip.open(s, { word: 'Task' }), source);
+await mira.settle(700);
+const foot = () => mira.page.evaluate(() => [document.querySelector('.flipside > .page').getBoundingClientRect().bottom, document.querySelector('.askline .ask-row').getBoundingClientRect().top]);
+ok('on the back the line is there, with both, and the page ends above it', JSON.stringify((await line(mira)).who) === '["Chat","Agent"]' && (await foot())[0] <= (await foot())[1] + 1, [await line(mira), await foot()]);
+await asks('A kind for pets');
+ok('the agent is told that one looks at the DNA, and at which kind', /sees the DNA of the place \(its other side, not the map\), at the kind "Task"/.test(await seen()), (await seen()).match(/The person is at [^\n]*/)?.[0]);
+await mira.shot('back-proposal');
+await put().click();
+await yes();
+ok('what it proposes comes, and the back shows it', await poll(() => mira.page.locator('.flipside [data-card="kind:Pet"]').count(), 20000), await text(mira, '.flipside'));
+ok('and one is on the back still', await mira.page.evaluate(() => Boolean(window.browser.flip.at)));
+await mira.shot('back-new-kind');
+await mira.page.locator('.askline [data-do=close]').click();
+await mira.settle(300);
+await mira.shot('back-line');
+await mira.page.locator('.askline [data-do=show]').click();
+await mira.page.locator('.askline .ask-tabs [data-tab=agent]').focus();
+await mira.page.keyboard.press('Escape');
+await mira.settle(300);
+ok('Esc puts away what was said first, then turns back', !(await line(mira)).open && (await mira.page.evaluate(() => Boolean(window.browser.flip.at))), await line(mira));
+await mira.page.keyboard.press('Escape');
+await mira.settle(500);
+ok('and the second one turns to the map', await mira.page.evaluate(() => !window.browser.flip.at));
+await mira.page.locator('.askline [data-do=show]').click();
+
 // ---- in a call: the third tab ----
 await mira.page.locator('.askline [data-do=size]').click();
 await mira.page.locator('.bar [data-call]').click();
@@ -205,6 +233,18 @@ await phone.shot('8-agent');
 await phone.page.locator('.askline [data-do=close]').tap();
 await phone.page.waitForTimeout(400);
 await phone.shot('9-row');
+await phone.page.evaluate((s) => window.browser.flip.open(s), at.mira(empty).slice(0, -1));
+await phone.settle(700);
+const low = await phone.page.evaluate(() => [document.querySelector('.flipside > .page').getBoundingClientRect().bottom, document.querySelector('.askline').getBoundingClientRect().top]);
+ok('phone: on the back the page ends above the row', low[0] <= low[1] + 1 && !(await onEachOther(phone.page)).length, [low, await onEachOther(phone.page)]);
+await phone.shot('back');
+await phone.page.locator('.ask-to [data-to=agent]').tap();
+await phone.page.evaluate(() => window.browser.ask.host.setOpen(true));
+await phone.page.waitForTimeout(500);
+await phone.shot('back-agent');
+await phone.page.locator('.askline [data-do=close]').tap();
+await phone.page.evaluate(() => window.browser.flip.close());
+await phone.settle(500);
 if (shots) for (const [p, n] of [[mira, 'agent'], [phone, 'agent']]) {
   await p.page.evaluate(() => { window.browser.look.choose('glow-light'); window.browser.ask.host.setOpen(true); });
   await p.page.waitForTimeout(600);

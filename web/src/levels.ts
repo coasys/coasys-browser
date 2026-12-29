@@ -1078,6 +1078,13 @@ export class Levels {
     const d = this.about(source, of);
     return iconName((d?.each ?? d)?.icon);
   }
+  /** The home as a land does not get nearer or further: it is scrolled where not all of it fits (`home.ts`). */
+  stays(id: string): boolean {
+    return id === this.root && this.modeOf(id) === 'data';
+  }
+  apart(id: string): boolean {
+    return id === EXAMPLES || this.isSpace(id);
+  }
   /** A space, whatever is known of it: it has an orb. */
   isSpace(id: string): boolean {
     const { source, address, field, make, word } = split(id);

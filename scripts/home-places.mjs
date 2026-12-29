@@ -5,6 +5,7 @@ const NAMES = {
 };
 const PEOPLE = ['Mira', 'Tomas', 'Jo', 'Asha', 'Lev', 'Kofi', 'Yuki'];
 export function placesFor(n) {
+  if (!n) return [];
   const mine = Math.min(NAMES.mine.length, Math.max(1, Math.round(n / 4)));
   const one = (name, i, side) => {
     const id = `at${side}${i}`;

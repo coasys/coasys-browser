@@ -415,11 +415,12 @@ export class Home {
     this.light(undefined);
     this.plane.still();
   }
-  private wheel = (e: WheelEvent): void => {
-    const s = this.here && !this.plane.moving ? this.shore : undefined;
-    if (!s || s.h - s.view < 1 || e.ctrlKey || e.metaKey) return;
+  /** It scrolls the land where not all of it fits, and does nothing else: also over me and my host, who stand on it. */
+  wheel = (e: WheelEvent): void => {
+    if (!this.here) return;
     e.preventDefault();
     e.stopPropagation();
+    if (this.plane.moving || this.shore!.h - this.shore!.view < 1 || e.ctrlKey || e.metaKey) return;
     this.scroll(this.up - e.deltaY * (e.deltaMode === 1 ? 16 : 1));
   };
 

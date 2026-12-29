@@ -17,7 +17,7 @@ import { open, watch } from './engine';
 import { iconName } from './icon';
 import { tintOf } from './look';
 import { Changes, inOrder, Models } from './models';
-import { type Module, moduleOf, modulesOf, saysMore, withLife } from './modules';
+import { type Module, moduleOf, modulesOf, newIn, saysMore, withLife } from './modules';
 import { words } from './names';
 import { useSource } from './renderer';
 import { chartOf } from './river/boxes';
@@ -250,6 +250,10 @@ export function DnaMap() {
   /** Read about in words of its own, and not in the card of a model: a flow, a property, a view, a word every place uses. */
   const inWords = () => (read() && (!kind() || read().includes('>') || where().of) ? page() : undefined);
   const [updating, setUpdating] = createSignal(false);
+  /** What the set of the open module has by now that is not here: all of it comes with one press. */
+  const fresh = createMemo(() => { const [m, f] = [module(), facts()]; const b = m?.set?.bundle && f && may() ? offerOf(f, m.set.bundle) : undefined; return m && b?.tree ? newIn(m, b) : ''; });
+  const [noted, setNoted] = createSignal('');
+  const refresh = async () => { setUpdating(true); setNoted(await bringIn(source, module()!.key)); setUpdating(false); };
   const update = async (more: Tree[]) => { setUpdating(true); for (const t of more) { const no = await change(source, '', 'flow', t); if (no) break; } setUpdating(false); };
   /** A press on a model leads to its card, also from the diagram. */
   const press = (w: string): void => go(w || (module() ? `@${module()!.key}` : '@'));
@@ -264,7 +268,9 @@ export function DnaMap() {
             <header class="dna-head">
               <Back to="">{''}</Back>
               <div><h1>{module()?.name ?? (word() === '@' ? 'All together' : page()?.title ?? f().title)}</h1><Show when={module()?.builtIn ? 'They come with the browser, and carry the rest.' : module()?.whole}>{(t) => <p class="dna-quiet">{t()}</p>}</Show></div>
-              <Show when={module() && may() ? saysMore(module()!) : []}>{(more) => <Show when={more().length}><button type="button" class="dna-pill dna-update" disabled={updating()} title="It was taken before this was written down. Only words about its flows are added: nothing that is made changes" onClick={() => void update(more())}>{updating() ? 'It is on its way' : 'This module can say more: update'}</button></Show>}</Show>
+              <Show when={fresh()}>{(w) => <button type="button" class="dna-pill dna-fresh" disabled={updating()} title="The set has it by now, and this place does not. No thing that is here changes" onClick={() => void refresh()}>{updating() ? 'It is on its way' : `Add ${w()}`}</button>}</Show>
+              <Show when={noted()}><output role="status" class="dna-quiet">{noted()}</output></Show>
+              <Show when={!fresh() && module() && may() ? saysMore(module()!) : []}>{(more) => <Show when={more().length}><button type="button" class="dna-pill dna-update" disabled={updating()} title="It was taken before this was written down. Only words about its flows are added: nothing that is made changes" onClick={() => void update(more())}>{updating() ? 'It is on its way' : 'This module can say more: update'}</button></Show>}</Show>
               <Show when={module()?.key === 'own' && may()}><button type="button" class="dna-pill" data-word="!kind" onClick={() => deedOf(source, 'kind')}>New model</button></Show>
             </header>
             <Show when={module() || word() === '@'}>

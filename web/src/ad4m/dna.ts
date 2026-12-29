@@ -5,7 +5,7 @@
  *
  * Also what a bundle brings into a space that is there, and what is added to a flow.
  */
-import { Literal, SHACLFlow, SHACLShape } from '@coasys/ad4m';
+import { Literal, type ModelQuery, SHACLFlow, SHACLShape } from '@coasys/ad4m';
 
 import { type Facts, factsIn, type FlowChange, numbered } from '../dna';
 import { dressWaiting, recordOf, targets } from './dress';
@@ -13,9 +13,10 @@ import { DNA, MAKE } from '../node/description';
 import { linkLanguage } from '../node/links';
 import type { Rpc } from '../node/rpc';
 import { part, textOf, type Tree } from '../tree';
+import { readsIn, type Reads } from '../stages';
 import coasys from './coasys.json';
 import discussion from './discussion.json';
-import { ENTRY, FLOW_MANY, FLOW_SAYS } from './flows';
+import { ENTRY, FLOW_MANY, FLOW_READS, FLOW_SAYS } from './flows';
 import { nameField, NOTE, noteTarget } from './kinds';
 import { SCHEME, SPACE } from './reader';
 
@@ -95,7 +96,7 @@ function shapesOf(list: Tree[], ns: string): object[] {
   }).map((s) => SHACLShape.fromJSON(s).toJSON());
 }
 /** The words for people, where a model gets others: by the name of the field, and those of the kind itself under no name. */
-const sayOf = (s: Tree): Record<string, string> | undefined => {
+export const sayOf = (s: Tree): Record<string, string> | undefined => {
   const all_ = [['', s] as const, ...s[3].filter((p) => ['PROPERTY', 'RELATION'].includes(p[0])).map((p) => [textOf(p, 'NAME')!, p] as const)].flatMap(([name, t]) => (part(t, 'MODEL') && textOf(t, 'WHAT_FOR') ? [[name, textOf(t, 'WHAT_FOR')!] as const] : []));
   return all_.length ? Object.fromEntries(all_) : undefined;
 };
@@ -106,30 +107,47 @@ const notesOf = (list: Tree[], shapes: object[]): object[] => list.flatMap((s, i
   const say = sayOf(s);
   return at && (label || icon || colour !== undefined || first !== undefined || say) ? [{ source: at, predicate: NOTE, target: noteTarget({ ...(icon ? { icon } : {}), ...(label ? { label } : {}), ...(typeof colour === 'number' ? { colour } : {}), ...(typeof first === 'number' ? { first } : {}), ...(say ? { say } : {}) }) }] : [];
 });
-interface Way { /** What is said of it beside its states. The kinds in it by their addresses. */ facts?: Facts; name: string; ns: string; of: string[]; hint?: string; states: { name: string; hint?: string; needs: number }[]; steps: { name: string; from: string; to: string }[] }
+interface Way { /** The address of the kind it is about, and the predicate of a field of that. */ about?: string; path?: (field: string) => string | undefined; /** What is said of it beside its states. The kinds in it by their addresses. */ facts?: Facts; name: string; ns: string; of: string[]; hint?: string; states: { name: string; hint?: string; needs: number }[]; steps: { name: string; from: string; to: string }[] }
+/** The name a class has in AD4M: the end of its address. What a flow takes is compared by that (`flow_spawn.rs`, `availableFlows`), and an address fits nothing. */
+export const className = (address: string): string => address.replace(/^.*[/#:]/, '');
+/**
+ * What the parts of a thing have to be, as AD4M's own guard. It sees one step down. That a part which says nothing at all is one of those that must not be
+ * there it can not be told: it has no question for a field without a value.
+ */
+function guardOf(name: string, reads: Reads | undefined, about?: string, path?: (field: string) => string | undefined): { requires?: ModelQuery[] } {
+  const b = reads?.states[name]?.below;
+  const via = b && path?.(b.field);
+  if (!b || !via || !about) return {};
+  const some = (where: ModelQuery['where'], count: ModelQuery['count']): ModelQuery => ({ className: about, linkedTo: { via, to: 'base' }, where, count });
+  const not = b.not.filter(Boolean);
+  return { requires: [some({ [reads.by]: { in: b.is } }, { min: b.least }), ...(not.length ? [some({ [reads.by]: { in: not } }, { max: 0 })] : [])] };
+}
 /** `at`: the number of a state, when it is not its place among them. The one with the lowest is where a thing begins. */
-function flowOf({ name, ns, of, hint, states, steps, facts }: Way, at?: Map<string, number>): SHACLFlow {
+function flowOf({ name, ns, of, hint, states, steps, facts, about, path }: Way, at?: Map<string, number>): SHACLFlow {
   const flow = new SHACLFlow(name, ns);
   flow.interpretationHint = hint;
   flow.inputTypes = of;
   if (facts?.gives) flow.outputTypes = facts.gives;
-  states.forEach((s, i) => flow.addState({ name: s.name, value: at?.get(s.name) ?? i, interpretationHint: s.hint, ...(s.needs > 1 ? { consensusRule: { n: s.needs } } : {}) }));
+  states.forEach((s, i) => flow.addState({ name: s.name, ...guardOf(s.name, facts?.reads, about, path), value: at?.get(s.name) ?? i, interpretationHint: s.hint, ...(s.needs > 1 ? { consensusRule: { n: s.needs } } : {}) }));
   for (const t of steps) flow.addTransition({ actionName: t.name, fromState: t.from, toState: t.to, actions: [] });
   return flow;
 }
-const besideFlow = (uri: string, f?: Facts): Said[] => [...(f?.many ? [{ source: uri, predicate: FLOW_MANY, target: Literal.from(f.many).toUrl() }] : []), ...(f?.says ? [{ source: uri, predicate: FLOW_SAYS, target: Literal.from(f.says).toUrl() }] : [])];
+const besideFlow = (uri: string, f?: Facts): Said[] => [...(f?.many ? [{ source: uri, predicate: FLOW_MANY, target: Literal.from(f.many).toUrl() }] : []), ...(f?.says ? [{ source: uri, predicate: FLOW_SAYS, target: Literal.from(f.says).toUrl() }] : []), ...(f?.reads ? [{ source: uri, predicate: FLOW_READS, target: Literal.from(JSON.stringify(f.reads)).toUrl() }] : [])];
 const flowLinks = (way: Way): object[] => {
   const flow = flowOf(way);
   const at = Literal.from(way.name).toUrl();
   return [...flow.toLinks(), ...besideFlow(flow.flowUri, way.facts), { source: 'ad4m://self', predicate: 'ad4m://has_flow', target: at }, { source: at, predicate: 'ad4m://flow_uri', target: flow.flowUri }];
 };
 /** The flow of a tree. `cls`: the address of a kind by its name. */
-function wayOf(f: Tree, ns: string, cls: (kind: string) => string): Way {
+function wayOf(f: Tree, ns: string, cls: (kind: string) => string, kinds: Tree[] = []): Way {
   const steps = all(f, 'TRANSITION');
   const facts = factsIn(f);
+  const kind = kinds.find((k) => textOf(k, 'NAME') === textOf(f, 'FOR'));
+  const about = cls(textOf(f, 'FOR') ?? '');
   return {
+    about, path: (field) => { const p = kind?.[3].find((c) => ['PROPERTY', 'RELATION'].includes(c[0]) && textOf(c, 'NAME') === field); return p && (textOf(p, 'ANCHOR') ?? `${about}.${field}`); },
     facts: { ...facts, ...(facts.gives ? { gives: facts.gives.map(cls) } : {}) },
-    name: textOf(f, 'NAME')!, ns: textOf(f, 'ADDRESS') ?? ns, of: all(f, 'FOR').map((k) => cls(String(k[1]))), hint: textOf(f, 'WHAT_FOR'),
+    name: textOf(f, 'NAME')!, ns: textOf(f, 'ADDRESS') ?? ns, of: all(f, 'FOR').map((k) => className(String(k[1]))), hint: textOf(f, 'WHAT_FOR'),
     states: all(f, 'STATE').map((s) => ({ name: textOf(s, 'NAME')!, hint: textOf(s, 'WHAT_FOR'), needs: Math.max(1, ...steps.filter((t) => textOf(t, 'TO') === textOf(s, 'NAME')).map((t) => Number(textOf(t, 'NEEDS') ?? 1))) })),
     steps: steps.map((t) => ({ name: textOf(t, 'NAME')!, from: textOf(t, 'FROM')!, to: textOf(t, 'TO')! })),
   };
@@ -140,14 +158,14 @@ export function dnaOf(tree: Tree): Dna {
   const dna = part(tree, 'DNA');
   const kinds = all(dna, 'SHAPE');
   const shapes = shapesOf(kinds, ns);
-  const links = [...notesOf(kinds, shapes), ...all(dna, 'FLOW').flatMap((f) => flowLinks(wayOf(f, ns, (k) => ns + k)))];
+  const links = [...notesOf(kinds, shapes), ...all(dna, 'FLOW').flatMap((f) => flowLinks(wayOf(f, ns, (k) => ns + k, kinds)))];
   return { shapes: [...shapes, ...(tree[0] === 'NEIGHBOURHOOD' ? [SHACLShape.fromJSON(placement()).toJSON()] : [])], links };
 }
 /** What of a bundle is written: the kinds that are new, what is said about them, and the flows. `cls`: the address of a kind that is here, by its name. */
-export function bundleDna(add: Tree[], flows: Tree[], cls: (kind: string) => string | undefined): Dna {
+export function bundleDna(add: Tree[], flows: Tree[], cls: (kind: string) => string | undefined, here: Tree[] = []): Dna {
   const shapes = shapesOf(add, '');
   const at = (k: string) => (add.find((s) => textOf(s, 'NAME') === k) && textOf(add.find((s) => textOf(s, 'NAME') === k)!, 'ADDRESS')) ?? cls(k) ?? k;
-  return { shapes, links: [...notesOf(add, shapes), ...flows.flatMap((f) => flowLinks(wayOf(f, 'coasys://dna/', at)))] };
+  return { shapes, links: [...notesOf(add, shapes), ...flows.flatMap((f) => flowLinks(wayOf(f, 'coasys://dna/', at, [...add, ...here])))] };
 }
 
 type Said = { source: string; predicate: string; target: string };
@@ -160,7 +178,7 @@ export interface FlowThere { uri: string; states: { uri: string; name: string; v
  */
 export function flowMore(c: FlowChange, cls: string, there?: FlowThere): object[] {
   const states = c.states.map((s) => ({ name: s.name, hint: s.whatFor || undefined, needs: s.needs }));
-  if (!there) return flowLinks({ name: c.name, ns: cls.slice(0, Math.max(cls.lastIndexOf('/'), cls.lastIndexOf(':')) + 1), of: [cls], hint: c.whatFor || undefined, states, steps: c.steps, facts: c.facts });
+  if (!there) return flowLinks({ name: c.name, ns: cls.slice(0, Math.max(cls.lastIndexOf('/'), cls.lastIndexOf(':')) + 1), of: [className(cls)], hint: c.whatFor || undefined, states, steps: c.steps, facts: c.facts });
   const flow = flowOf({ name: c.name, ns: there.uri.slice(0, -`${c.name}Flow`.length), of: [], states, steps: c.steps }, numbered(c, there.states));
   // A state that is there may have been written under another form of address: the steps lead to where it is.
   const real = new Map(there.states.map((s) => [flow.stateUri(s.name), s.uri]));

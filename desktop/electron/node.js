@@ -109,19 +109,23 @@ export class Node {
     return now;
   }
   start = () => this.#turn(() => (this.#proc || this.#over ? undefined : this.#start()));
-  stop = () => this.#turn(async () => {
-    clearTimeout(this.#timer);
-    const proc = this.#proc;
-    this.#proc = undefined;
-    await this.#letGo();
-    if (proc) {
-      this.#set('stopping');
-      await stopChild(proc);
-    }
-    this.#set('off');
-    this.#log?.close();
-    this.#log = undefined;
-  });
+  stop = () => {
+    // The turn waits for a start that is already under way. An init can take ten minutes, so kill it before that wait.
+    this.#killInit();
+    return this.#turn(async () => {
+      clearTimeout(this.#timer);
+      const proc = this.#proc;
+      this.#proc = undefined;
+      await this.#letGo();
+      if (proc) {
+        this.#set('stopping');
+        await stopChild(proc);
+      }
+      this.#set('off');
+      this.#log?.close();
+      this.#log = undefined;
+    });
+  };
   restart = () => this.stop().then(this.start);
   /** The program ends. A start that is under way is not waited for. */
   async end() {

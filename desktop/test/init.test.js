@@ -112,3 +112,42 @@ test('a first start that ends on its own says so, with the last lines', async ()
 test('the first start may take ten minutes, the same order as the wait for the node', () => {
   assert.equal(INIT_TIMEOUT_MS, 600_000);
 });
+
+test('stop kills an init that is still making the folder, and the processes it started', { timeout: 12_000 }, async () => {
+  const mark = path.join(tmpdir(), `cb-init-stop-${process.pid}-${Date.now()}`);
+  const { root, bin } = place(`
+    import { spawn } from 'node:child_process';
+    import { writeFileSync } from 'node:fs';
+    if (process.argv[2] !== 'init') process.exit(1);
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+    writeFileSync(${JSON.stringify(mark)}, JSON.stringify({ pid: process.pid, child: child.pid }));
+    setInterval(() => {}, 1000);
+  `);
+  const { node, states } = nodeFor(root, bin, 8_000);
+  const pending = node.start().catch((e) => e);
+  const ids = JSON.parse(await untilText(mark, (t) => { const j = JSON.parse(t); return j.pid && j.child ? t : ''; }, 3_000));
+  const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  assert.equal(alive(ids.pid), true);
+  assert.equal(alive(ids.child), true);
+  const t0 = Date.now();
+  await node.stop();
+  const waited = Date.now() - t0;
+  assert.ok(waited < 2_000, `stop waited ${waited} ms for the init to end`);
+  await untilText(mark, () => (alive(ids.pid) || alive(ids.child) ? '' : 'dead'), 2_000);
+  const err = await pending;
+  assert.ok(err instanceof Error);
+  assert.equal(states.at(-1).phase, 'off');
+});
+
+/** The text of `file` once `ready` returns a non-empty string, or a throw when `ms` has passed. */
+async function untilText(file, ready, ms) {
+  const end = Date.now() + ms;
+  for (;;) {
+    let text = '';
+    try { text = readFileSync(file, 'utf8'); } catch (e) { if (e?.code !== 'ENOENT') throw e; }
+    const got = text ? ready(text) : '';
+    if (got) return got;
+    if (Date.now() >= end) throw new Error(`not ready within ${ms} ms: ${file}`);
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}

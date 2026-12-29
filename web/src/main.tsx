@@ -79,6 +79,7 @@ import { atOnce, Hang } from './hang';
 import { leadsToPerson, WE_WHO, WE_WORDS } from './ad4m/words';
 import { Tools } from './tools';
 import './tools.css';
+import { DELETED } from './undo';
 import { type Mode, ONE, Shown } from './world';
 
 const q = new URLSearchParams(location.search);
@@ -131,7 +132,7 @@ const say = (text: string, ...acts: { label: string; run: () => void }[]): void 
   }
   saying.hidden = !text;
   clearTimeout(quiet);
-  quiet = window.setTimeout(() => (saying.hidden = true), 9000);
+  quiet = window.setTimeout(() => (saying.hidden = true), DELETED);
 };
 
 // ---- beside a level: one panel, with Talk, About and Agent ----
@@ -433,7 +434,7 @@ const inspector = new Inspector({
   adds: (id, offered) => hang.onePerKind(id, offered),
   field: (id) => tools?.field(id),
   words: (id) => { const d = world.about(split(id).source, hang.kindOf(id) ?? ''); return fieldWords.get((d?.each ?? d)?.cls ?? ''); },
-  follows: (id, field) => hang.followed().has(`${hang.kindOf(id)}.${field}`),
+  follows: (id, field) => hang.lists(hang.kindOf(id) ?? '', field),
 });
 const aboutX = el('button', 'x', '×');
 aboutX.type = 'button';
@@ -729,6 +730,8 @@ tools = new Tools({
   kinds: moreKinds,
 });
 tools.mount(document.body);
+world.onDeleted = (_, step) => say(`Deleted “${step.title.replace(/ deleted$/, '')}”.`, { label: 'Undo', run: () => void tools!.back('undo', step) });
+world.wordFor = (source, address, field) => { const d = world.about(source, address); return fieldWords.get(d?.cls ?? '')?.[field]?.toLowerCase(); };
 plane.listeners.moving.add((on) => { if (!on) tools!.look(); });
 // Whose theme is on the window goes by it.
 map.onOpen = () => tell();

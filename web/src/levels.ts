@@ -24,7 +24,7 @@ import { tiedTo } from './shapes';
 import { boxOf, fit, type Fitted, free as freeSpot, type Side as LandSide, settle, type Shore, shoreOf, sideOf as landSide, type Spot as LandSpot, spotAt, type Stay, step as stepSpot } from './land';
 import type { Back, Label, Link } from './plane';
 import type { Place } from './side';
-import { Board, ByTime, type Column, Fixed, Group, hangsOn, type Lens, type Rel, type Section, type Sift, isOn, fits as fitsSift, treeRel, WHOLE } from './things';
+import { nameField, Board, ByTime, type Column, Fixed, Group, hangsOn, type Lens, type Rel, type Section, type Sift, isOn, fits as fitsSift, treeRel, WHOLE } from './things';
 import { HEAD, node, page, part, textOf, type Tree } from './tree';
 
 /** `data` is the canvas, `list` the same things as rows. */
@@ -140,7 +140,7 @@ const hangsOf = (g: Tree): Set<string> => new Set((part(g, 'HANGS')?.[3] ?? []).
 /** How a core kind looks. There are no other kinds, and nothing else decides it. */
 const LOOKS: Record<string, string> = { PERSPECTIVE: 'closed', NEIGHBOURHOOD: 'ring', GROUP: 'soft', RECORD: 'card', EXPRESSION: 'card', LANGUAGE: 'card' };
 /** Kinds of action that have a place of their own, and are not on the rim. */
-const PLACED = ['create', 'edit', 'add', 'put', 'take', 'place', 'be', 'leave', 'judge', 'find', 'rules', 'install', 'say'];
+const PLACED = ['create', 'edit', 'add', 'put', 'take', 'place', 'be', 'leave', 'judge', 'find', 'rules', 'install', 'say', 'back'];
 
 // ---- the id of a level: `source|address`, a page of a group as `source|address@from`, a field as `source|address/.name`, an empty circle as `source|address/+action`, a word of what a place is as `source|address/?word` ----
 
@@ -552,6 +552,13 @@ export class Levels {
   // ---- who takes a thing ----
 
   private whoField = (d: Description | undefined): WhoField | undefined => whoField(d, this.takers.person, this.takers.said);
+  /** What a field of a thing is for, and what a value of it is called: for who says in words what was changed. */
+  fieldOf(source: string, address: string, name: string): { label: string; is?: 'name' | 'who' | 'choice'; word(value: string): string } {
+    const d = this.about(source, address);
+    const f = d?.fields.find((x) => x.name === name);
+    const is = !d || !f ? undefined : nameField(d) === name ? 'name' as const : this.whoField(d)?.name === name ? 'who' as const : f.options.length ? 'choice' as const : undefined;
+    return { label: f?.label ?? words(name).toLowerCase(), ...(is ? { is } : {}), word: (v) => (v.startsWith('did:') ? this.person(source, v) : f?.type === 'ref' ? this.nameOf(source, v) : v) };
+  }
   /** The people of a place with what they are called: who one is first, then by name. */
   private people(source: string): Member[] {
     const me = this.me(source);
@@ -2506,10 +2513,10 @@ export class Levels {
   /** Something found in a call was kept: it stands on the place too, and can be taken back into the call. */
   onKept?: (id: string) => void;
   /** One thing after the other that is asked of a place: why it could not be done, or nothing. */
-  async does(source: string, address: string, action: string, values: Record<string, unknown> = {}): Promise<string> {
+  does = async (source: string, address: string, action: string, values: Record<string, unknown> = {}): Promise<string> => {
     const how = await this.port.answerTo(source, this.port.send(source, address, action, values));
     return how?.state === 'done' ? '' : (how?.text ?? 'No answer');
-  }
+  };
   /** Not on the place: it is in its call alone. */
   onlyInCall(id: string): void {
     const { source, address } = split(id);

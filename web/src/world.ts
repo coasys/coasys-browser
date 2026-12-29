@@ -1,15 +1,17 @@
 /** What the plane shows: the levels, over the engine's sources, with the test scenario at the start and views mounted in them. */
 import { addPort, addView, answerTo, engine, pokeAll, open, send, start, trust, watch, watchKey } from './engine';
 import { Connections } from './connect';
+import { clip, plainly, titleOf } from './names';
 import { Levels } from './levels';
 import { MACHINES, mount, mountCard, sheets } from './mount';
 import type { Page } from './describe';
 import type { Content, World } from './plane';
 import { MemorySpace } from './memory';
 import { disturb, EXAMPLE, HELD, SOURCES, START } from './scenario';
-import { textOf, type Tree } from './tree';
+import { part, textOf, type Tree } from './tree';
 import { file, names } from './trees';
-import { split } from './levels';
+import { coded, split } from './levels';
+import { type Step, Undo } from './undo';
 import { Views } from './views';
 
 export type { Mode } from './levels';
@@ -26,12 +28,33 @@ const THEMES = ['glow-dark', 'glow-light', 'glow', 'moss', 'workshop'];
 export class Shown extends Levels implements World {
   readonly disturb = disturb;
   readonly brings: Views;
-  readonly connections = new Connections(this, { open, send, answerTo, watch });
+  readonly connections: Connections;
+  /** What was done here by hand, to be taken back. All that a hand sends goes through it. */
+  readonly undo: Undo;
+  /** What there is to take back is another now, and that a thing was deleted. Set by who shows it. */
+  onUndo?: () => void;
+  onDeleted?: (source: string, step: Step) => void;
+  /** What a person reads for a field, where its name is no word for them. */
+  wordFor?: (source: string, address: string, field: string) => string | undefined;
 
   private constructor(copies: number, private views: Map<string, string>, private cards: Map<string, string>, private themes: Map<string, unknown>, readonly loaded: { ms: number; nodes: number }, node: string) {
     const brings = new Views({ tree: (t) => JSON.parse(engine.tree(t)) as Tree, add: (name, t) => void addView(name, t, false), fits: (v) => engine.fits(v) }, open, trust.spaceOf, { view: (w) => views.get(w), card: (w) => cards.get(w) }, typeof localStorage === 'undefined' ? undefined : localStorage);
-    super({ open, send, answerTo, watch, watchKey }, { examples: true, start: START, sources: SOURCES, node, beneath: MACHINES, copies, forSpaces: ['ported/tool-library', 'ported/field-guide'], fits: brings.view, card: brings.card, brought: brings.brought, forget: brings.forget, asks: (view) => engine.asks(view), talk: () => engine.fits('chat'), calls: () => engine.fits('call'), store: localStorage, one: ONE });
+    // It asks the levels for names, and they send through it: whoever is made second is told to the first.
+    let self: Shown | undefined;
+    const undo = new Undo({
+      open, send, answerTo,
+      name: (source, address) => { const t = open(source, address); return t?.[0] === 'RECORD' && !part(t, 'PENDING') ? clip(plainly(titleOf(t)), 48) : ''; },
+      fields: (source, address) => self!.about(source, address)?.fields.map((f) => f.name) ?? [],
+      field: (source, address, field) => { const it = self!.fieldOf(source, address, field); return { ...it, label: self!.wordFor?.(source, address, field) ?? it.label }; },
+      hangs: (source, address) => { const m = self!.allOf(source); const i = m?.at.get(`${source}|${coded(address)}`); return i === undefined ? 0 : m!.kids[i]!.length; },
+      changed: () => self!.onUndo?.(),
+      deleted: (source, step) => self!.onDeleted?.(source, step),
+    });
+    super({ open, send: undo.send, answerTo, watch, watchKey }, { examples: true, start: START, sources: SOURCES, node, beneath: MACHINES, copies, forSpaces: ['ported/tool-library', 'ported/field-guide'], fits: brings.view, card: brings.card, brought: brings.brought, forget: brings.forget, asks: (view) => engine.asks(view), talk: () => engine.fits('chat'), calls: () => engine.fits('call'), store: localStorage, one: ONE });
     this.brings = brings;
+    this.undo = undo;
+    this.connections = new Connections(this, { open, send: undo.send, answerTo, watch });
+    self = this;
   }
   /** `node`: what is behind the gear while no node is connected. */
   static async load(copies: number, withCards = true, node = EXAMPLE): Promise<Shown> {
@@ -61,6 +84,9 @@ export class Shown extends Levels implements World {
     const themes = new Map(THEMES.map((t) => [t, JSON.parse(engine.read(file(`themes/${t}`)))]));
     return new Shown(copies, fits, cards, themes, { ms: performance.now() - t0, nodes }, node);
   }
+
+  /** What is asked of a place as a part of something bigger: one step for who takes it back. */
+  override does = (...a: Parameters<Undo['does']>): Promise<string> => this.undo.does(...a);
 
   theme(id: string): unknown {
     return this.themes.get(id);

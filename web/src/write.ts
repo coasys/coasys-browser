@@ -25,8 +25,6 @@ export interface WriterHost {
   /** Where on the screen a thing stands, and the part of the window where a box may stand. */
   place(id: string): { x: number; y: number; r: number } | undefined;
   room(): { left: number; top: number; right: number; bottom: number };
-  /** Something new was made here: it can be taken back. */
-  made(id: string, name: string): void;
   say(text: string): void;
   /** It is over. `last` is what was written last, when something was. */
   ended(last: Written | undefined, how: 'esc' | 'away'): void;
@@ -239,7 +237,6 @@ export class Writer {
     const made = (address: string) => {
       it.known = this.host.hang.idOf(address);
       done(it.known);
-      this.host.made(it.known, words);
     };
     const up = spec.up;
     const go = (to: string): void => {

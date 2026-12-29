@@ -65,6 +65,10 @@
   .tools button[data-kind] { border-color: color-mix(in oklab, var(--h) 70%, var(--line)); background: color-mix(in oklab, var(--h) 14%, var(--surface)); }
   .tools .w { display: block; font-size: 14px; margin: 0; max-width: 170px; text-overflow: ellipsis; }
   .tools button[data-kind] .icon, .tools hr, .tools kbd { display: none; }
+  /* Where the names are long they give way, and not what stands after them. */
+  .tools button[data-tool] { flex: none; }
+  .tools button[data-kind] { flex: 0 1 auto; min-width: 64px; }
+  .tools button[data-kind] .w { overflow: hidden; }
   /* Undo is its arrow alone: the row holds two kinds by their whole names and More beside it. */
   .tools button[data-tool='undo'] { margin-left: auto; padding: 0 13px; }
   .tools button[data-tool='undo'] .w { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

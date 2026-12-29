@@ -7,3 +7,4 @@ web/src/wasm
 .we
 .ad4m
 .server.pid
+dist-offline

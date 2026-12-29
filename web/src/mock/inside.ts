@@ -96,14 +96,16 @@ export function inside(s: State, does: Does): HTMLElement {
         row('sparkle', own ? 'Writes and proposes' : 'Writes and proposes', own ? 'A model on this laptop. Nothing leaves it.' : 'A model of the host. What you ask it goes to the host.', pill('Change', no, 'small')),
         row('microphone', 'Hears calls', own ? 'A small model on this laptop.' : 'The host has none.', ...(own ? [pill('Change', no, 'small')] : [tag('None')]))),
       card('Connected apps', 'Other programs that may use this node in your name.',
-        row('app-window', 'Pocket notes', 'Reads Recipes. Since 14 December.', pill('Take it back', no, 'small'))),
+        row('app-window', 'Pocket notes', `Reads ${own ? 'Drafts' : 'Recipes'}. Since 14 December.`, pill('Take it back', no, 'small'))),
       card('Storage and backup', own ? '4 places, 96 MB.' : '8 places, 212 MB.',
         row('download-simple', 'Backup', own ? 'Last on 21 December.' : 'Save a copy of your places to this computer. The last was on 14 December.', pill('Make a backup', no, 'small'))),
       own ? card('Hosting', 'This node is yours, so you may let others keep places on it.',
         row('users-three', 'Host other people', 'Off. Nobody but you has an account here.', pill('Turn on', no, 'small')),
         row('power', 'Start with the computer', 'On. The node sleeps when the laptop does.', pill('Change', no, 'small')))
         : card('Hosting', 'Who runs dev.ad4m.dev decides about accounts, prices and the network. You see what is yours.',
-          row('gauge', 'What you used', '212 MB of 1 GB, and 40 questions to its AI this month.')));
+          row('gauge', 'What you used', '212 MB of 1 GB, and 40 questions to its AI this month.')),
+      card('When something is wrong', own ? 'What runs underneath your places.' : 'Most of it only who runs the host can change.',
+        row('wrench', 'Network, trust and the log', 'Peers, trusted agents, languages, version, the last lines of the log.', pill('Open', no, 'small'))));
   } else {
     const m = el('div', 'me-mark');
     m.innerHTML = mark;

@@ -12,6 +12,7 @@ add('2-signed-in-b-light', 'layout=b&scene=2', 'light');
 add('4-every-day-b-light', 'layout=b&scene=4', 'light');
 for (const [n, w] of [[1, 'first-time'], [5, 'me-opened'], [6, 'host-opened'], ['6b', 'laptop-opened'], [7, 'this-app'], [8, 'two-nodes'], [9, 'host-away'], ['9b', 'session-ended'], ['9c', 'slow-node']]) add(`${n}-${w}`, `layout=b&scene=${n}`);
 add('1-first-time-a', 'layout=a&scene=1');
+for (const n of [[8, 'two-nodes'], [9, 'host-away']]) add(`${n[0]}-${n[1]}-a`, `layout=a&scene=${n[0]}`);
 add('forty-a', 'layout=a&scene=4&many=32');
 add('forty-b', 'layout=b&scene=4&many=32');
 const list = all.filter((x) => !only.length || only.some((o) => x.name === o || x.name.startsWith(`${o}-`) || x.name.startsWith(o + '.')));

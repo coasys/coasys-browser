@@ -24,7 +24,8 @@ import { first, ICONS, NAMES, type Node, SCENES, type State } from './state';
 interface Page { app: HTMLElement; stage: HTMLElement; plane: Plane; world: Shown; home: Home; look: Look; say(t: string): void; tell(): void; nav(): number; phone(): boolean }
 /** Where something of the layer stands: its middle, how big its ring is, where its words are and how wide. */
 interface Spot { x: number; y: number; d: number; words: 'under' | 'right' | 'none'; w?: number }
-const GOING = 2600;
+/** How long the way to a node takes here; `slow` in the address: longer, for the film. */
+const GOING = new URLSearchParams(location.search).has('slow') ? 5200 : 2600;
 
 export function mockMe({ stage, plane, world, home, look, say, tell, nav, phone }: Page): void {
   const q = new URLSearchParams(location.search);
@@ -158,8 +159,8 @@ export function mockMe({ stage, plane, world, home, look, say, tell, nav, phone 
       if (s.link === 'going') return { name: NAMES[which], line: s.far < 0.3 ? 'Connecting…' : `${known().filter(awake).length} of ${count} places`, tone: 'lit' };
       if (s.trouble === 'away') return { name: NAMES[which], line: 'Does not answer', tone: 'bad' };
       if (s.trouble === 'ended') return { name: NAMES[which], line: 'Signed out there', tone: 'bad' };
-      if (s.trouble === 'slow') return { name: NAMES[which], line: `Slow · ${known().filter(awake).length} of ${count} places`, tone: 'bad' };
-      return { name: NAMES[which], line: s.two ? `Connected · ${n(count, 'place')}` : 'Connected', tone: 'lit' };
+      if (s.trouble === 'slow') return { name: NAMES[which], line: `Slow · ${known().filter(awake).length} of ${count}${s.layout === 'a' && phone() ? '' : ' places'}`, tone: 'bad' };
+      return { name: NAMES[which], line: s.two && !(s.layout === 'a' && phone()) ? `Connected · ${n(count, 'place')}` : 'Connected', tone: 'lit' };
     }
     if (which === 'host') return { name: NAMES.host, line: big ? 'A host: somebody else’s computer, where you have an account.' : 'Not connected', act: big ? pill('Connect', () => go('host'), 'fill') : undefined };
     if (s.two) return { name: 'Laptop', line: big ? 'Yours, and it answers.' : `Awake · ${n([...PLACES, ...LAPTOP].filter((p) => p.at.includes('laptop')).length, 'place')}`, act: big ? pill('Connect', () => go('laptop')) : undefined };
@@ -245,7 +246,7 @@ export function mockMe({ stage, plane, world, home, look, say, tell, nav, phone 
   /** From a node to the places it holds: while they come, and while its card is open. */
   function draw(): void {
     const show = s.link === 'going' ? s.node : s.two && s.card === 'laptop' ? 'laptop' : '';
-    const on = Boolean(show) && plane.current === world.root && !s.open;
+    const on = Boolean(show) && !nodes[(show || 'host') as At].hidden && plane.current === world.root && !s.open;
     if (!on) return void (threads.innerHTML = '');
     // In the px of the land, behind the places: from the node to the name of what stands above it, or to the rim of what is below.
     const box = home.el.getBoundingClientRect();
@@ -464,7 +465,7 @@ export function mockMe({ stage, plane, world, home, look, say, tell, nav, phone 
     const b = (text: string, title: string, on: boolean, run: () => void): HTMLElement => { const x = button(on ? 'on' : ''); x.textContent = text; x.title = title; x.onclick = run; return x; };
     const same = (x: Partial<State>): boolean => { const w: State = { ...first, ...x }; return (Object.keys(w) as (keyof State)[]).every((k) => k === 'layout' || k === 'far' || k === 'card' || (k === 'into' && s.open !== 'node') || w[k] === s[k]); };
     sw.replaceChildren(el('i', '', 'Mock-up'), b('A', 'Me on the shore', s.layout === 'a', () => set({ layout: 'a' })), b('B', 'Me at the bottom', s.layout === 'b', () => set({ layout: 'b' })), el('i', '', '·'),
-      ...Object.entries(SCENES).map(([k, x]) => b(k, x.label, same(x.s), () => { void plane.go([world.root]); cancelAnimationFrame(ticking); back = x.s.link === 'on'; if (x.s.link === 'going') { set({ ...first, layout: s.layout, ...x.s, far: 0 }); return run(); } set({ ...first, layout: s.layout, ...x.s }); })));
+      ...Object.entries(SCENES).sort(([a], [c]) => a.localeCompare(c)).map(([k, x]) => b(k, x.label, same(x.s), () => { void plane.go([world.root]); cancelAnimationFrame(ticking); back = x.s.link === 'on'; if (x.s.link === 'going') { set({ ...first, layout: s.layout, ...x.s, far: 0 }); return run(); } set({ ...first, layout: s.layout, ...x.s }); })));
   }
   set({});
   void EXAMPLES;

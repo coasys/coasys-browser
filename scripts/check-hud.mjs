@@ -130,7 +130,7 @@ await inCall(page, 'said');
 ok('the call moves nothing, and covers no card', (await stands()) === free && !(await covered(page)).length, await covered(page));
 await page.mouse.click(...(await corner('hall|t-roof')));
 await p.settle(700);
-ok('talk, call and what is chosen, all three at once', (await page.locator('.west .side').isVisible()) && (await page.locator('.call').isVisible()) && (await page.locator('.inspector').isVisible()));
+ok('talk, call and what is chosen, all three at once', (await page.locator('.askline .side').isVisible()) && (await page.locator('.call').isVisible()) && (await page.locator('.inspector').isVisible()));
 await page.waitForTimeout(500);
 ok('with all three open every card is still to be seen, at its place', !(await covered(page)).length && (await stands()) === free, await covered(page));
 await p.shot('04-all');
@@ -147,7 +147,7 @@ const m = await person(await browser.newContext({ viewport: { width: 390, height
 await m.go('hall|', 'hall|Task');
 await m.page.locator('.bar [data-here]').tap();
 await m.settle(400);
-ok('phone: the outline is a sheet', await m.page.evaluate(() => { const r = document.querySelector('.west').getBoundingClientRect(); return r.width >= 380 && r.bottom >= 840; }));
+ok('phone: the outline is a sheet, over the line at the bottom', await m.page.evaluate(() => { const [r, l] = ['.west', '.askline'].map((q) => document.querySelector(q).getBoundingClientRect()); return r.width >= 380 && Math.abs(r.bottom - l.top) <= 2 && l.bottom >= 843; }));
 await m.shot('05-outline');
 await m.page.locator('.o-row', { hasText: 'Soup for Saturday' }).tap();
 await m.settle(500);

@@ -25,7 +25,7 @@ export interface Offer {
 
 /** Where a thing stands on the screen, in pixels of the window. */
 export interface Spot { id: string; x: number; y: number; r: number; cx: number; cy: number; reach: number; seen: number }
-export interface Frame { w: number; h: number; top: number }
+export interface Frame { w: number; h: number; top: number; /** What stands at the sides and at the lower edge takes so much of it. */ left?: number; right?: number; low?: number }
 export interface Rect { x: number; y: number; w: number; h: number }
 export interface Mark { id: string; x: number; y: number }
 export interface Live { id: string; rect: Rect }
@@ -90,16 +90,17 @@ export function onScreen(spot: Spot, frame: Frame): boolean {
 
 /** The circle round the thing, cut to the window, under the bar. */
 export function placeRect(spot: Spot, frame: Frame): Rect {
-  const left = Math.max(PAD, spot.cx - spot.reach);
+  const left = Math.max((frame.left ?? 0) + PAD, spot.cx - spot.reach);
   const top = Math.max(frame.top + PAD, spot.cy - spot.reach);
-  const right = Math.min(frame.w - PAD, spot.cx + spot.reach);
-  const bottom = Math.min(frame.h - PAD, spot.cy + spot.reach);
+  const right = Math.min(frame.w - (frame.right ?? 0) - PAD, spot.cx + spot.reach);
+  const bottom = Math.min(frame.h - (frame.low ?? 0) - PAD, spot.cy + spot.reach);
   return { x: left, y: top, w: Math.max(0, right - left), h: Math.max(0, bottom - top) };
 }
 
 /** The place one is in: the free part of the window, under the bar. */
 export function placeOf(frame: Frame): Rect {
-  return { x: PAD, y: frame.top + PAD, w: Math.max(0, frame.w - PAD * 2), h: Math.max(0, frame.h - frame.top - PAD * 2) };
+  const [left, right, low] = [frame.left ?? 0, frame.right ?? 0, frame.low ?? 0];
+  return { x: left + PAD, y: frame.top + PAD, w: Math.max(0, frame.w - left - right - PAD * 2), h: Math.max(0, frame.h - frame.top - low - PAD * 2) };
 }
 
 /** The switch stands in the middle of the upper edge. */

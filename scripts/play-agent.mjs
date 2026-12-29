@@ -41,7 +41,7 @@ for (let run = 1; run <= runs; run++) {
     const says = () => page.evaluate(() => window.browser.agent.says);
     const before = (await says()).turns.length;
     const t0 = Date.now();
-    await page.fill('.agent textarea', ask);
+    await page.fill('.askline textarea', ask);
     await page.waitForTimeout(film ? 700 : 0);
     await page.keyboard.press('Enter');
     await page.waitForTimeout(1500);

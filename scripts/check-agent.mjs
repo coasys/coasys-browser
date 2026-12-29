@@ -43,7 +43,7 @@ const w = await person(await browser.newContext({ viewport: { width: 1440, heigh
 let { page } = w;
 const text = (q) => page.evaluate((x) => [...document.querySelectorAll(x)].map((e) => e.innerText).join('\n'), q);
 const says = () => page.evaluate(() => window.browser.agent.says);
-const write = async (t) => { await page.fill('.agent textarea', t); await page.keyboard.press('Enter'); };
+const write = async (t) => { await page.fill('.askline textarea', t); await page.keyboard.press('Enter'); };
 const answered = (ms = 20000) => poll(async () => { const x = await says(); return !x.busy && x.turns.length > 0; }, ms);
 const press = (name) => page.locator('.agent .proposal button', { hasText: name }).last().click();
 const yes = async () => { await page.waitForSelector('dialog.trust', { timeout: 8000 }); const t = await text('dialog.trust'); await page.click('dialog.trust button[name=do]'); return t; };

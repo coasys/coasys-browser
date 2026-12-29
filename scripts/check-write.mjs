@@ -259,15 +259,15 @@ t0 = Date.now();
 ok('and the other way', await shows(a, 'I do. Saturday?'));
 console.log(`     after ${Date.now() - t0} ms`);
 ok('it is a record of the shape, tied to the topic', (await rows(D, 'Comment', { topic: 'work://roof' })).map((r) => r.text).sort().join('|') === 'I can bring a ladder.|I do. Saturday?|Who has a long ladder?', await rows(D, 'Comment'));
-ok('the field is empty again', (await a.page.locator('.side we-input input').inputValue()) === '');
+ok('the field is empty again', (await a.page.locator('.askline textarea').inputValue()) === '');
 await a.settle();
 await a.shot('12-two-windows');
 await b.shot('12-two-windows');
 await a.page.evaluate(() => { const { rpc } = window.node; const call = rpc.call.bind(rpc); rpc.call = (t, p) => { if (t !== 'perspective.mutate') return call(t, p); rpc.call = call; return Promise.reject({ code: 403, message: 'not a member any more' }); }; });
 await a.say('Lost words');
-ok('a refused line says so and comes back into the field', (await a.until(() => /not a member any more/.test(document.querySelector('.side [data-refused]')?.textContent ?? ''))) && (await a.page.locator('.side we-input input').inputValue()) === 'Lost words');
+ok('a refused line says so and comes back into the field', (await a.until(() => /not a member any more/.test(document.querySelector('.side [data-refused]')?.textContent ?? ''))) && (await a.page.locator('.askline textarea').inputValue()) === 'Lost words');
 await a.shot('13-chat-refused');
-await a.page.locator('.side we-input input').fill('');
+await a.page.locator('.askline textarea').fill('');
 await a.page.locator('.bar [data-talk]').click();
 await a.settle();
 ok('shut, it leaves a button and gives the room back', (await a.page.locator('.bar [data-talk]').isVisible()) && !(await a.says()).shown);
@@ -324,7 +324,7 @@ ok('a ported template writes: a tool is borrowed', await poll(async () => (await
 const c = await person(one, { ...world, token: world.token, query: 'why=1' });
 await c.go(`${D}|`, `${D}|Topic`, `${D}|${ROOF}`);
 // They read what the others say, and there is nothing to write with.
-ok('a reader is offered nothing: no empty circle, no rim, no field in the chat, no call', !(await c.circles(`${D}|${ROOF}`)).some((x) => x.tone) && (await c.page.locator('.rim').count()) === 0 && !(await c.says()).kinds.length && (await c.page.locator('.west > .side we-input').count()) === 0 && (await c.call()).button === null, [await c.says(), await c.circles(`${D}|${ROOF}`)]);
+ok('a reader is offered nothing: no empty circle, no rim, no field in the chat, no call', !(await c.circles(`${D}|${ROOF}`)).some((x) => x.tone) && (await c.page.locator('.rim').count()) === 0 && !(await c.says()).kinds.length && (await c.page.locator('.askline textarea').count()) === 0 && (await c.call()).button === null, [await c.says(), await c.circles(`${D}|${ROOF}`)]);
 const no = await c.act(D, 'EMIT ( OP act ( ARG "work://roof", ARG delete, ARG ( OBJECT ) ) )');
 ok('and a write forced past the tree is refused before the socket', /read-only.*needs perspective:UPDATE/.test(no) && c.writes() === 0, no);
 

@@ -94,10 +94,10 @@ const list = async (w) => {
 // ---- what both parts need ----
 const yes = async (w) => { await w.page.waitForSelector('dialog.trust'); await w.page.locator('dialog.trust button[name=do]').click(); };
 const cards = (w) => w.page.locator('.emptyplace:not([hidden]) .card');
-const SIDE = '.west > .side';
-const chat = (w) => w.page.evaluate(() => [...document.querySelectorAll('.west > .side [data-lines=true] [data-line]')].map((e) => e.innerText.replace(/\s+/g, ' ')));
+const SIDE = '.side';
+const chat = (w) => w.page.evaluate(() => [...document.querySelectorAll('.side [data-lines=true] [data-line]')].map((e) => e.innerText.replace(/\s+/g, ' ')));
 const reads = (w, text, ms = 20000) => poll(async () => (await chat(w)).some((l) => l.includes(text)), ms);
-const talks = async (w, on) => { if (Boolean(await w.page.locator(`${SIDE} we-input`).count()) !== on) { await w.page.evaluate((o) => window.browser.open(o ? 'talk' : ''), on); await w.settle(300); } };
+const talks = async (w, on) => { if (Boolean(await w.page.locator(`.askline textarea`).count()) !== on) { await w.page.evaluate((o) => window.browser.open(o ? 'talk' : ''), on); await w.settle(300); } };
 const calling = () => Promise.all(both.map(([, w]) => w.page.evaluate(() => Boolean(window.browser.calls.where))));
 const offered = (w, word) => w.until((x) => document.querySelector('.bar [data-call]')?.textContent.trim().startsWith(x), word, 20000);
 
@@ -113,7 +113,7 @@ ok('the box with the link to invite with lies under none of the cards', await bo
 await mira.shot('0-invite');
 await box.locator('button', { hasText: 'Close' }).click();
 await mira.page.locator('.emptyplace .more button', { hasText: 'Only talk for now' }).click();
-ok('“Only talk for now” opens the chat of the place', await poll(async () => (await mira.page.locator(`${SIDE} we-input input`).count()) === 1 && !(await cards(mira).count()), 8000), await mira.page.evaluate(() => document.querySelector('.west').innerText));
+ok('“Only talk for now” opens the chat of the place', await poll(async () => (await mira.page.locator(`.askline textarea`).count()) === 1 && !(await cards(mira).count()), 8000), await mira.page.evaluate(() => document.querySelector('.west').innerText));
 await mira.page.waitForTimeout(300);
 await mira.page.keyboard.type('Shall we have a party?');
 await mira.page.keyboard.press('Enter');
@@ -209,7 +209,7 @@ ok('the call went on', (await calling()).every(Boolean), await calling());
 
 // ---- what is said is written down, and read afterwards ----
 if (VOICES) {
-  const said = (w) => w.page.evaluate(() => [...document.querySelectorAll('.west > .side [data-lines=said] [data-line]')].map((e) => e.innerText.replace(/\s+/g, ' ')));
+  const said = (w) => w.page.evaluate(() => [...document.querySelectorAll('.side [data-lines=said] [data-line]')].map((e) => e.innerText.replace(/\s+/g, ' ')));
   await mira.page.locator('.call [data-do=write-key]').click();
   await yuki.page.locator('.saying button', { hasText: 'Read it' }).click({ timeout: 15000 });
   await talks(mira, true);

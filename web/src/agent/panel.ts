@@ -25,10 +25,6 @@ export class AgentPanel {
   readonly el = el('div', 'agent');
   private list = el('div', 'turns');
   private note = el('p', 'for');
-  private form = el('form');
-  private input = el('textarea');
-  private go = el('button', 'yes', 'Send');
-  private halt = el('button', '', 'Stop');
   private spot?: Spot;
   private on = false;
   private model = '';
@@ -49,30 +45,27 @@ export class AgentPanel {
   private loading = 0;
 
   constructor(private agents: (source: string) => Agents | undefined, private views: Views, private preview: Preview, private ways: { /** To where the node is given a model. */ setup(at: string): void; /** To connect once more. */ connect(): void; /** To the things of one kind. */ show(source: string, kind: string): void }) {
-    this.input.rows = 2;
-    this.input.placeholder = 'What should be here, and how should it look?';
-    this.input.setAttribute('aria-label', 'Write to the agent');
-    this.go.type = 'submit';
-    this.halt.type = 'button';
-    this.halt.onclick = () => void this.stop();
-    this.input.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) e.preventDefault(), this.form.requestSubmit(); e.stopPropagation(); };
-    this.form.onsubmit = (e) => { e.preventDefault(); const text = this.input.value.trim(); if (text && !this.busy) (this.input.value = ''), void this.say(text); };
-    const row = el('div', 'row');
-    row.append(this.halt, this.go);
-    this.form.append(this.input, row);
     this.list.setAttribute('role', 'log');
-    this.el.append(this.note, this.list, this.form);
+    this.el.append(this.note, this.list);
     this.el.hidden = true;
   }
+  /** What the line at the bottom has to know (`ask.ts`). Until the node has answered nobody is told that it can not be. */
+  get state(): { ready: boolean; busy: boolean; why: string; way?: { text: string; go: () => void } } {
+    return { ready: Boolean(this.model) || !this.wrong, busy: this.busy, why: this.model ? '' : this.wrong, way: this.model ? undefined : this.way };
+  }
+  /** Something of that is another now. */
+  told: () => void = () => {};
+  /** What could not be sent goes back to where it was written. */
+  back: (text: string) => void = () => {};
   /** Whether there could be one at a place: a space of a node one is connected to. */
   offers = (spot: Spot | undefined): boolean => Boolean(spot && this.agents(spot.source));
 
-  /** One is at a place now, and the tab is open or not. */
-  look(spot: Spot | undefined, on: boolean): void {
+  /** One is at a place now. `on`: one writes to it here, so what it says is followed; `seen`: that is what is shown. */
+  look(spot: Spot | undefined, on: boolean, seen: boolean): void {
     const other = spot?.source !== this.spot?.source;
     this.spot = spot;
     this.on = on && this.offers(spot);
-    this.el.hidden = !this.on;
+    this.el.hidden = !seen;
     if (!this.on) return void clearTimeout(this.again);
     if (other || !this.stopHearing) {
       this.stopHearing?.();
@@ -199,13 +192,13 @@ export class AgentPanel {
     this.busy = true;
     this.show();
     try {
-      if (!(await this.ask())) return void ((this.busy = false), (this.input.value ||= text), this.show(), this.begin());
+      if (!(await this.ask())) return void ((this.busy = false), this.back(text), this.show(), this.begin());
       this.talk ??= await this.port.start(this.spot!.space, text);
       await this.send(message(text, this.here(), this.turns));
     } catch (e) {
       this.busy = false;
       this.wrong = e instanceof Error ? e.message : String(e);
-      if (!this.input.value) this.input.value = text;
+      this.back(text);
       this.show();
     }
   }
@@ -243,9 +236,7 @@ export class AgentPanel {
   }
 
   private show(): void {
-    this.go.disabled = this.busy || !this.model;
-    this.halt.hidden = !this.busy;
-    this.input.disabled = !this.model;
+    this.told();
     const now = JSON.stringify([this.turns, this.busy, this.model, this.wrong, [...this.done].map(([k, v]) => [k, v.text])]);
     if (now === this.drawn) return;
     this.drawn = now;
@@ -283,8 +274,8 @@ export class AgentPanel {
       }
     }
     steps();
-    if (this.wrong) out.push(el('p', 'bad', this.wrong));
-    if (this.wrong && this.way) out.push(this.button(this.way.text, this.way.go, true));
+    // That there is no model is said in the line at the bottom, with what one can do about it.
+    if (this.wrong && this.model) out.push(el('p', 'bad', this.wrong));
     if (this.turns.length && !this.busy) out.push(this.button('Begin anew', () => void this.forget()));
     if (!this.turns.length && this.model) out.push(el('p', 'for', 'For example: “Add plants with a photo, a place and when to water. Show them as cards, thirsty ones first.”'));
     this.list.replaceChildren(...out);

@@ -116,8 +116,8 @@ if (wants('call', 'talk')) {
       await mira.page.waitForTimeout(150);
     }
     await mira.page.locator('.bar [data-talk]').click();
-    await mira.page.locator('.west > .side [data-tab-of=transcript]').click();
-    await mira.until((k) => document.querySelectorAll('.west > .side [data-lines=said] [data-line]').length >= k, says.length, 15000);
+    await mira.page.locator('.side [data-tab-of=transcript]').click();
+    await mira.until((k) => document.querySelectorAll('.side [data-lines=said] [data-line]').length >= k, says.length, 15000);
     await mira.settle(1800);
     await take(mira, 'talk');
   }

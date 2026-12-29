@@ -6,10 +6,12 @@ import '@we/block-solid/styles';
 import '@we/primitives';
 import './plane.css';
 import './agent.css';
+import './ask.css';
 
 import { injectDSInteropStyles } from '@we-src/dsInterop';
 
 import mark from './mark.svg?raw';
+import { Ask, type Tab } from './ask';
 import { addPort, engine, engineCosts, pokeAll, send, trust, hold, missingFunctions, mountView, open as openAt, refused, watch } from './engine';
 import { packIcons } from './icons';
 import { TemplateGraph, TreeCanvas, treeCost } from './graph';
@@ -151,12 +153,14 @@ let carrier: Pick<Ad4mSpaces, 'media' | 'sources' | 'hears' | 'transcribe' | 'ag
 const phone = (): boolean => innerWidth < 700;
 // A link to one thing is taken out of the address bar before anything else reads it, and kept till it was followed.
 takeLink(sessionStorage);
-/** What somebody wants beside a level: at the right the place itself (`about`), at the left one of the outline, the talk and the agent. Shut at first, and kept. */
-const asked = new Set((localStorage.getItem('dock') ?? '').split(',').filter(Boolean));
+/** What somebody wants beside a level: at the right the place itself (`about`), at the left the outline. `talk` is what was said, over the line at the bottom or, pinned, at the left. Shut at first, and kept. */
+const asked = new Set((localStorage.getItem('dock') ?? '').split(',').filter(Boolean).map((w) => (w === 'agent' ? 'talk' : w)));
+/** The talk and the agent stand at the left instead of over the line at the bottom. A phone has no room for that. */
+const PIN = 'ask-pin';
+const pinned = (): boolean => !phone() && localStorage.getItem(PIN) === 'yes';
 /** The outline dropped down over the canvas, until one has found something. With a pin it is a column (`outline` in `asked`). */
 let dropped = false;
-const LEFT = ['outline', 'talk', 'agent'] as const;
-type Left = (typeof LEFT)[number];
+type Left = 'outline' | 'talk' | 'agent';
 let panel: Panel | undefined;
 /** Where something was said while I was elsewhere. The head of a space says it, and nobody is asked for more. */
 const unread = new Unread(localStorage, (source) => openAt(source, '', HEAD));
@@ -183,8 +187,7 @@ const docked = (id: string): boolean => asked.has('about') && shown === world &&
 const west = (id: string): '' | Left => {
   if (shown !== world || id === world.node || world.modeOf(id) === 'raw') return '';
   if (dropped) return 'outline';
-  if (asked.has('agent') && agent.offers(spotOf(id))) return 'agent';
-  if (asked.has('talk') && id !== world.root && side.offers(id)) return 'talk';
+  if (asked.has('talk') && pinned() && writesAt(id)) return ask.target === 'agent' ? 'agent' : 'talk';
   return asked.has('outline') ? 'outline' : '';
 };
 /** The page of the node, at the part where this is set up. */
@@ -196,6 +199,14 @@ const preview = new Preview();
 const agentsOf = (source: string) => (carrier?.spaceOf(source) ? carrier.agents : undefined);
 helper.ready = async (source) => (await agentsOf(source)?.ready())?.open ?? false;
 helper.propose = async (source, text, stop) => { const [port, space] = [agentsOf(source), carrier?.spaceOf(source)]; return port && space ? sketch(port, space, text, treeOf, kindShapes(source), stop) : 'This place is on no node one is connected to'; };
+/** The space one can write to at a level: there the line at the bottom is. Not at home, at the examples or at the node. */
+const writesAt = (id: string): string | undefined => {
+  if (shown !== world || id === world.root || id === world.node) return undefined;
+  const { source } = split(id);
+  return world.isSpace(`${source}|`) && world.has(`${source}|`) ? source : undefined;
+};
+/** The level whose chat one writes to: the thing one is at, or the place it is in where nothing can be said about the thing itself. */
+const talksAt = (id: string): string => (side.chats(id) || !writesAt(id) ? id : `${split(id).source}|`);
 /** The agent of the node, for the space a level is in. */
 const agent = new AgentPanel(agentsOf, world.brings, preview, {
   setup: toSetup,
@@ -208,6 +219,33 @@ const spotOf = (id: string): Spot | undefined => {
   const space = carrier?.spaceOf(source);
   return space ? { source, space, place: world.label(`${source}|`).name, at: world.label(id).name } : undefined;
 };
+/** The one line at the bottom: to the people here, or to the agent. */
+const ask: Ask = new Ask({
+  place: () => writesAt(plane.current),
+  chat: () => side.line && { ...side.line, news: unread.is(split(plane.current).source, split(talksAt(plane.current)).address) },
+  agent: () => {
+    const hint = phone() ? 'Ask the agent' : 'Ask the agent: what can be done here, a new kind, a view …';
+    if (agent.offers(spotOf(plane.current))) return { ...agent.state, hint };
+    // In a place of the page itself there is nobody who could answer. Where one can talk there, nothing more is said about it.
+    return side.line?.may ? undefined : { ready: false, busy: false, hint, why: 'The agent works in the places of a node, and this one is an example.', way: carrier ? undefined : { text: 'Connect', go: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click() } };
+  },
+  type: (text) => side.type(text),
+  send: (to, text) => (to === 'chat' ? (side.turn('chat'), side.send()) : void agent.say(text)),
+  stop: () => void agent.stop(),
+  tabs: () => [...(side.line ? ['chat' as const] : []), ...(agent.offers(spotOf(plane.current)) ? ['agent' as const] : []), ...(called.live || (side.reads && !side.line) ? ['transcript' as const] : [])],
+  tab: () => (ask.target === 'agent' ? 'agent' : side.reads ? 'transcript' : 'chat'),
+  turn: (tab: Tab) => { if (tab !== 'agent') side.turn(tab); ask.choose(tab === 'agent' ? 'agent' : 'chat'); },
+  open: () => asked.has('talk'),
+  setOpen: (on) => (on ? asked.has('talk') || raise() : shut('talk')),
+  pinned,
+  pin: (on) => { localStorage.setItem(PIN, on ? 'yes' : 'no'); raise(); },
+  phone,
+  makes: () => Boolean(tools?.makes),
+  undo: () => tools?.undo,
+  changed: () => (beside(), tell()),
+});
+/** The line at the bottom and the air around it. */
+const LINE = 66;
 const wide = (): number => (innerWidth >= 2000 ? 440 : 360);
 const column = (): number => (innerWidth >= 2000 ? 400 : 320);
 /** How high the bar is: with a big screen it is bigger, as everything the browser says is. */
@@ -245,6 +283,7 @@ const plane: Plane = new Plane(stage, shown, {
   // What only drops down for a moment takes no room from a view or a list: these would be laid out again for it.
   left: (id) => (id === world.root ? 0 : (!phone() && west(id) && (!dropped || world.modeOf(id) === 'data') ? column() + (dropped ? 12 : 0) : 0) + besideCall()),
   top: (id) => (id === world.root ? 0 : underCall()),
+  foot: (id) => (writesAt(id) ? LINE : 0),
   said: (id) => (greets(id) ? GREETING : id === plane?.current ? (sinceLine?.high ?? 0) : 0),
   edges,
 });
@@ -274,6 +313,7 @@ const called = new Calls(media, ears, () => {
   besideNow = now;
   // At once, and not when the level is drawn again: what stands at the top makes room for it.
   document.documentElement.toggleAttribute('data-strip', underCall() > 0);
+  document.documentElement.style.setProperty('--beside-call', `${besideCall()}px`);
   if (!plane.moving) plane.settle();
 }, (why) => (say(why), tell()), {
   setup: () => toSetup('ai'),
@@ -315,8 +355,8 @@ async function toTranscript(): Promise<void> {
   if (!live) return;
   if (!side.offers(plane.current) || plane.current === world.root) await plane.go(world.wayTo(...new Set([`${live.source}|`, live.place])));
   if (phone()) called.hush();
-  open('talk');
   side.read();
+  open('talk');
 }
 document.body.append(called.el);
 new ResizeObserver(() => document.documentElement.style.setProperty('--strip', `${called.el.offsetHeight}px`)).observe(called.el);
@@ -453,7 +493,10 @@ const showThing = async (id: string): Promise<void> => {
 /** What lies over the edges of the canvas now. */
 const over = () => ({ right: phone() ? 0 : wide() });
 const outline = new Outline(world, plane, (id) => void showThing(id), (path) => { dropped = false; void plane.go(path).then(beside); });
-left.append(outline.el, side.el, agent.el);
+left.append(outline.el);
+document.body.append(ask.el);
+side.told = agent.told = () => ask.look();
+agent.back = (text) => ask.again(text);
 /** The kinds that can be made here, and what hangs on what. */
 const hang: Hang = new Hang(world, () => plane.current, () => [...engine.fits('chat'), ...engine.fits('call')]);
 /** Whether a thing says itself what it hangs on: then that is one of its fields, and is changed there. */
@@ -477,6 +520,7 @@ aboutX.onclick = () => shut('about');
 dock.append(aboutX, panel.el, inspector.el);
 hands.told = (id) => !phone() && shown === world && world.modeOf(plane.current) === 'data' && inspector.fits(id);
 hands.onPick = (id) => {
+  if (id && phone() && asked.delete('talk')) localStorage.setItem('dock', [...asked].join());
   tools?.picked(id);
   beside();
   tell();
@@ -489,7 +533,7 @@ addEventListener('keydown', (e) => {
   // The settings of a call lie over everything: WE's sheet is no dialog that would be seen below.
   if (e.key === 'Escape' && !e.composedPath().some((n) => n instanceof Element && n.getAttribute('aria-expanded') === 'true') && calls?.escape()) return void (e.preventDefault(), e.stopImmediatePropagation());
   if (e.key === 'Escape' && !document.querySelector('dialog[open], :popover-open') && linking?.escape()) return void (e.preventDefault(), e.stopImmediatePropagation());
-  if (e.key !== 'Escape' || document.querySelector('dialog[open], :popover-open') || (e.target instanceof Element && e.target.closest('.edit'))) return;
+  if (e.key !== 'Escape' || document.querySelector('dialog[open], :popover-open') || (e.target instanceof Element && e.target.closest('.edit')) || e.target === ask.field) return;
   if (dropped) drop(false);
   // What is beside a thing that is alone on its map goes with it: one press is enough to be out.
   else if (hands.chosen && inspector.id && !(ONE && hands.chosen === plane.current && world.map(plane.current)?.things.length === 1)) hands.choosing();
@@ -499,6 +543,8 @@ addEventListener('keydown', (e) => {
   e.preventDefault();
   e.stopImmediatePropagation();
 }, true);
+// What was said goes before the level does, and after whatever takes the key for itself.
+plane.before = () => { const on = asked.has('talk') && !pinned() && Boolean(writesAt(plane.current)); if (on) shut('talk'); return on; };
 addEventListener('keydown', (e) => {
   if (e.key?.toLowerCase() !== 'o' || e.ctrlKey || e.metaKey || e.altKey || e.composedPath().some((n) => n instanceof HTMLElement && (/^(input|textarea|select)$/i.test(n.tagName) || n.isContentEditable))) return;
   e.preventDefault();
@@ -589,12 +635,23 @@ world.unreadIn = unread.places;
 const keepWants = (): void => (localStorage.setItem('dock', [...asked].join()), beside(), tell());
 /** One of them is opened; nothing shuts all of them. On a phone there is room for one. */
 const open = (which: '' | 'about' | Left): void => {
+  if (which === 'agent' || which === 'talk') return void (raise(), ask.choose(which === 'agent' ? 'agent' : 'chat'));
   if (!which || phone()) asked.clear();
-  if (which) which !== 'about' && LEFT.forEach((l) => asked.delete(l)), asked.add(which);
+  if (which === 'outline' && pinned()) asked.delete('talk');
+  if (which) asked.add(which);
   dropped = false;
   keepWants();
 };
-const shut = (which: 'about' | Left): void => { asked.delete(which); if (which === 'outline') dropped = false; keepWants(); };
+/** What was said comes up, that of the people or that of the agent: whichever one writes to here. */
+const raise = (): void => {
+  // On a phone one sheet at a time.
+  if (phone()) asked.clear(), hands.chosen && hands.choosing();
+  if (pinned()) asked.delete('outline');
+  asked.add('talk');
+  dropped = false;
+  keepWants();
+};
+const shut = (which: 'about' | Left): void => { asked.delete(which === 'agent' ? 'talk' : which); if (which === 'outline') dropped = false; keepWants(); };
 /** The outline, over the canvas. */
 function drop(on: boolean): void {
   if (!on && asked.has('outline')) return shut('outline');
@@ -618,7 +675,7 @@ const begins = new EmptyPlace({
   kinds: (level) => world.tray(level)?.make ?? [],
   take: bringIn,
   all: () => moreKinds()?.(),
-  talk: (level) => (level !== world.root && side.offers(level) ? () => (open('talk'), side.toWrite()) : undefined),
+  talk: (level) => (level !== world.root && side.offers(level) ? () => (open('talk'), ask.focus('chat')) : undefined),
   ask: (ask, box, over) => hands.askIn(ask, box, over),
   made: (address) => tools?.goOn(hang.idOf(address)),
 });
@@ -695,23 +752,35 @@ const beside = (): void => {
   const other = picked !== pickedNow;
   pickedNow = picked;
   if (other) (resting = Date.now() + 380), setTimeout(() => !plane.moving && plane.settle(), 400);
-  side.open(at === 'talk');
+  const over = !pinned() && asked.has('talk') && Boolean(writesAt(id));
+  const agents = ask.target === 'agent';
+  // They stand in the sheet over the line, or pinned in the column. Moved only when that changes: a list that is moved loses where it was.
+  const into = pinned() ? left : ask.body;
+  if (side.el.parentElement !== into) into.append(side.el, agent.el);
+  side.over = !pinned();
+  side.open(at === 'talk' || (over && !agents));
   panel!.toggle(about && !picked);
   outline.el.hidden = at !== 'outline';
   outline.look(at === 'outline');
-  side.el.hidden = at !== 'talk';
-  agent.look(spotOf(id), at === 'agent');
+  side.el.hidden = !(at === 'talk' || (over && !agents));
+  agent.look(spotOf(id), agents, at === 'agent' || (over && agents));
   aboutX.hidden = picked;
   dock.hidden = !about && !picked;
   left.hidden = !at;
   // Beside the window of a call and these the things would be too small to be read: then the call is its strip.
-  if (phone()) calls?.fold(Boolean((at && !dropped) || about || picked), true);
+  if (phone()) calls?.fold(Boolean((at && !dropped) || over || about || picked), true);
   else calls?.fold(level && innerWidth - 392 - (at && !dropped ? column() : 0) - (about || picked ? wide() : 0) < 620);
   const root = document.documentElement;
   // How much of the window is under them: the call and what is said stand between.
   root.style.setProperty('--west', at && !dropped && !phone() ? `${column()}px` : '0px');
   root.toggleAttribute('data-strip', underCall() > 0);
   root.style.setProperty('--east', (about || picked) && !phone() ? `${wide()}px` : '0px');
+  root.style.setProperty('--beside-call', `${besideCall()}px`);
+  // Next to an open sheet there is not always room for what stands in the corners of the map.
+  const free = innerWidth - besideCall() - (at && !dropped ? column() : 0) - (about || picked ? wide() : 0);
+  root.toggleAttribute('data-tight', over && free < 1240);
+  root.toggleAttribute('data-narrow', free < 500);
+  root.toggleAttribute('data-over', over);
   root.toggleAttribute('data-dock', about);
   root.toggleAttribute('data-picked', picked);
   root.toggleAttribute('data-west', Boolean(at) && !dropped);
@@ -725,13 +794,16 @@ const beside = (): void => {
     b.onclick = run;
     return b;
   };
-  const tab = (which: Left, text: string) => { const b = button('tab', text, text, () => { dropped = false; LEFT.forEach((l) => asked.delete(l)); asked.add(which); keepWants(); }, at === which); b.dataset.tab = which; return b; };
-  const pin = button('pin', '', asked.has('outline') ? 'Do not keep it beside the canvas' : 'Keep it beside the canvas', () => { if (asked.has('outline')) asked.delete('outline'), (dropped = true); else LEFT.forEach((l) => asked.delete(l)), asked.add('outline'), (dropped = false); keepWants(); }, asked.has('outline'));
+  const tab = (which: Left, text: string) => { const b = button('tab', text, text, () => open(which), at === which); b.dataset.tab = which; return b; };
+  const pin = button('pin', '', asked.has('outline') ? 'Do not keep it beside the canvas' : 'Keep it beside the canvas', () => { if (asked.has('outline')) asked.delete('outline'), (dropped = true), keepWants(); else open('outline'); }, asked.has('outline'));
   pin.append(icon('push-pin'));
-  tabs.replaceChildren(...(at ? [tab('outline', 'Outline')] : []), ...(side.offers(id) && id !== world.root ? [tab('talk', 'Talk')] : []), ...(agent.offers(spotOf(id)) ? [tab('agent', NAME)] : []), ...(at === 'outline' && !phone() ? [pin] : []), button('x', '×', 'Close', () => shut(at || 'outline')));
+  const loose = button('pin', '', 'Put it over the line at the bottom', () => { localStorage.setItem(PIN, 'no'); keepWants(); }, true);
+  loose.append(icon('push-pin'));
+  tabs.replaceChildren(...(at ? [tab('outline', 'Outline')] : []), ...(pinned() && side.line ? [tab('talk', 'Talk')] : []), ...(pinned() && agent.offers(spotOf(id)) ? [tab('agent', NAME)] : []), ...(at === 'outline' && !phone() ? [pin] : at && !phone() ? [loose] : []), button('x', '×', 'Close', () => shut(at || 'outline')));
   wrong.textContent = shown === world ? world.wrong(id) || map.wrong : '';
   wrong.hidden = !wrong.textContent;
   tools?.look();
+  ask.look();
   maybes?.look();
   home.look();
   strip.look(shown === world);
@@ -804,7 +876,7 @@ linking.mount(document.body);
 const drag = new Drag({ world, plane, map, hands, stage, say, tell: (id, at) => others?.carries(split(id).address, world.asTree(plane.current) ? 'tree' : 'round', at) });
 drag.mount(document.body);
 world.onDeleted = (_, step) => say(`Deleted “${step.title.replace(/ deleted$/, '')}”.`, { label: 'Undo', run: () => void tools!.back('undo', step) });
-plane.listeners.moving.add((on) => { if (!on) tools!.look(); });
+plane.listeners.moving.add((on) => { if (!on) tools!.look(), map.soon(); });
 // Whose theme is on the window goes by it.
 map.onOpen = () => tell();
 // SEAM(call): with its window away the people of a call stand on the map, at what they look at.
@@ -943,7 +1015,7 @@ const bar = mountView(top, 'bar', 'circle', '', '', {
   // Pressed while its page is on its way, as after a start of the node, one stays: only a page that is there is left.
   'zoom.node': () => void (plane.current !== world.node ? plane.go([world.root, world.node]) : document.querySelector('.frame.current .sheet') && plane.out()),
   'zoom.about': () => (docked(plane.current) ? shut('about') : open('about')),
-  'zoom.talk': () => (west(plane.current) === 'talk' ? shut('talk') : open('talk')),
+  'zoom.talk': () => (asked.has('talk') ? shut('talk') : (raise(), phone() || ask.focus())),
   'zoom.outline': () => drop(west(plane.current) !== 'outline'),
   'zoom.person': (did: string) => void showPerson(did),
   'zoom.me': () => mine.open(),
@@ -972,9 +1044,9 @@ function tell(): void {
     about: docked(id),
     outline: west(id) === 'outline',
     hasOutline: shown === world && world.modeOf(id) !== 'raw' && outline.here,
-    talk: shown === world && side.offers(id),
-    talking: west(id) === 'talk',
-    news: shown === world && Boolean(world.at(id)) && !side.shows(id) && unread.is(split(id).source, split(id).address),
+    talk: Boolean(writesAt(id)),
+    talking: asked.has('talk') && Boolean(writesAt(id)),
+    news: shown === world && Boolean(world.at(id)) && !side.shows(talksAt(id)) && unread.is(split(id).source, split(talksAt(id)).address),
     faces: shown === world ? (world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []) : []).slice(0, 4).map((f) => ({ name: plainly(f.name), did: f.did ?? '', initial: f.picture ? '' : ([...f.name][0] ?? '?').toUpperCase(), tint: tintOf(f.hue), picture: f.picture ?? '' })) : [],
     more: Math.max(0, (shown === world && world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []).length : 0) - 4),
     me: { ...me(), initial: me().picture ? '' : ([...me().name][0] ?? '').toUpperCase() },
@@ -1020,7 +1092,7 @@ world.onChange = () => {
   else {
     draw();
     hands.look();
-    side.look(plane.current);
+    side.look(talksAt(plane.current));
     beside();
     canvas();
     tell();
@@ -1033,7 +1105,7 @@ plane.listeners.moving.add((on) => {
     late = false;
     draw();
     hands.look();
-    side.look(plane.current);
+    side.look(talksAt(plane.current));
     beside();
     canvas();
     tell();
@@ -1042,7 +1114,7 @@ plane.listeners.moving.add((on) => {
 plane.listeners.path.add((path) => {
   world.arrived(path);
   others.arrived();
-  side.look(plane.current);
+  side.look(talksAt(plane.current));
   hello.hidden = true;
   if (greeted !== plane.current) greeted = undefined;
   beside();
@@ -1199,4 +1271,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, sets, map, outline, maybes, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, side, tools, panel, since: () => sinceLine, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });
+if (CHECKS) Object.assign(window, { browser: { ask, look, sets, map, outline, maybes, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, side, tools, panel, since: () => sinceLine, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });

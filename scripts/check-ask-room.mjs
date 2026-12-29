@@ -1,0 +1,194 @@
+/**
+ * The line at the bottom of every place has its room: in windows of each size, with what was said closed, small and large, in a call,
+ * beside the outline and beside what is chosen, nothing the browser has fixed on the window lies on something else of it. And how the
+ * line is used with the keys. Over the examples, no node is needed; the people and the agent are in `check-ask.mjs`.
+ *
+ *   PORT=… node scripts/check-ask-room.mjs [folder for pictures]
+ */
+import { counter, launch, onEachOther, person, poll } from './lib.mjs';
+const { ok, end } = counter();
+const shots = process.argv[2];
+const browser = await launch();
+const make = async (width, height, more = {}) => person(await browser.newContext({ viewport: { width, height }, permissions: ['camera', 'microphone'], ...more }), { shots, name: `${width}x${height}-`, shut: true, strip: true, one: true });
+const ask = (page) => page.evaluate(() => { const e = document.querySelector('.askline'); const s = e.querySelector('.ask-sheet'); const f = e.querySelector('textarea'); return { there: !e.hidden, open: !s.hidden, high: Math.round(s.getBoundingClientRect().height), text: f.value, hint: f.placeholder, on: document.activeElement === f, low: Math.round(innerHeight - e.getBoundingClientRect().bottom), row: Math.round(e.querySelector('.ask-row').getBoundingClientRect().height) }; });
+const clear = async (p, name) => { await poll(async () => !(await page_moves(p.page)), 6000); await p.page.waitForTimeout(400); let l = []; await poll(async () => !(l = await onEachOther(p.page)).length, 2500); ok(`${p.size}: ${name}: nothing lies on anything`, !l.length, l); await p.shot(name.replace(/[^a-z]+/gi, '-')); };
+const page_moves = (page) => page.evaluate(() => window.browser.plane.moving);
+const last = (page, t) => poll(() => page.evaluate((x) => [...document.querySelectorAll('.askline .side [data-lines] [data-line]')].some((l) => l.innerText.includes(x) && l.getBoundingClientRect().bottom <= document.querySelector('.ask-row').getBoundingClientRect().top + 1), t), 4000);
+
+async function desk(width, height) {
+  const p = await make(width, height);
+  p.size = `${width}x${height}`;
+  const { page } = p;
+  const s = (n) => page.evaluate((x) => window.browser.ask.grow(x), n);
+  const open = (on) => page.evaluate((x) => (x ? window.browser.open('talk') : document.querySelector('.askline [data-do=close]').click()), on);
+  ok(`${p.size}: at home there is no line`, !(await ask(page)).there);
+  await p.go('hall|');
+  await page.locator('.hello button').click().catch(() => {});
+  const a = await ask(page);
+  ok(`${p.size}: in a place it is there, shut, and says to whom one writes`, a.there && !a.open && a.hint === 'Write to Hall roof group' && a.low >= 8 && a.low < 20, a);
+  await clear(p, 'map');
+  // ---- all three heights ----
+  await page.keyboard.press('/');
+  ok(`${p.size}: / brings the cursor there`, (await ask(page)).on);
+  await page.keyboard.type(`From ${p.size}: 1 o c / f`);
+  ok(`${p.size}: what is typed there is no key of the map`, (await ask(page)).text === `From ${p.size}: 1 o c / f` && !(await page.locator('.writer, .west').evaluateAll((l) => l.some((e) => e.checkVisibility()))), await ask(page));
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.type('and a second line');
+  const two = await ask(page);
+  ok(`${p.size}: it grows with what is written`, two.row > a.row + 12 && two.text.split('\n').length === 2, [a.row, two]);
+  await page.keyboard.press('Enter');
+  ok(`${p.size}: Enter sends it, and the last lines come up over it`, (await last(page, 'and a second line')) && (await ask(page)).open && (await ask(page)).text === '' && (await ask(page)).on, await ask(page));
+  const some = await ask(page);
+  await clear(p, 'some');
+  await page.locator('.askline [data-do=size]').click();
+  await clear(p, 'large');
+  const large = await ask(page);
+  ok(`${p.size}: larger is larger, and the newest line is still over the line`, large.high > some.high + (height > 700 ? 100 : 10) && (await last(page, 'and a second line')), [some, large]);
+  await page.locator('.askline [data-do=size]').click();
+  await page.locator('.askline textarea').focus();
+  await page.keyboard.press('Escape');
+  const shut = await ask(page);
+  ok(`${p.size}: Esc in the line puts it away and gives the keys back, and one is still here`, !shut.open && !shut.on && (await p.at()) === 'hall|', [shut, await p.at()]);
+  await open(true);
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press('Escape');
+  await p.settle(300);
+  ok(`${p.size}: and Esc on the map puts it away before it leads out`, !(await ask(page)).open && (await p.at()) === 'hall|', await p.at());
+  // ---- a state on the map is written with the keys as ever ----
+  const press = (id) => page.evaluate((i) => { const { map, plane } = window.browser; const q = map.placeOf(i); const r = plane.element(plane.currentPath).closest('.stage').getBoundingClientRect(); return [q.x + r.left, q.y + r.top]; }, id);
+  await page.mouse.click(...(await press('hall|t-roof')));
+  await p.settle(500);
+  await clear(p, 'chosen');
+  await page.keyboard.press('Tab');
+  await page.waitForSelector('.writer textarea', { timeout: 4000 }).catch(() => {});
+  await page.keyboard.type('Sweep / or wash the gutter');
+  ok(`${p.size}: Tab on the map writes below what is chosen, and / in it is a letter`, (await page.locator('.writer textarea').inputValue().catch(() => '')) === 'Sweep / or wash the gutter' && (await ask(page)).text === '', await ask(page));
+  await page.keyboard.press('Enter');
+  await p.settle(400);
+  await page.keyboard.press('Escape');
+  ok(`${p.size}: and it is there`, await poll(() => page.evaluate(() => window.browser.world.map('hall|').things.some((t) => /Sweep/.test(t.name))), 5000));
+  await page.waitForTimeout(500);
+  await page.evaluate(() => window.browser.hands.choosing());
+  await p.settle(400);
+  // ---- beside the outline, and in a call ----
+  await page.evaluate(() => window.browser.open('outline'));
+  await p.settle(400);
+  await clear(p, 'outline');
+  await open(true);
+  await clear(p, 'outline and what was said');
+  ok(`${p.size}: the outline stays at the left`, await page.locator('.west .outline').isVisible());
+  await open(false);
+  await page.locator('.bar [data-call]').click();
+  await p.settle(900);
+  await clear(p, 'call and outline');
+  await open(true);
+  await clear(p, 'call, outline and what was said');
+  const tabs = await page.locator('.ask-tabs button').allInnerTexts();
+  ok(`${p.size}: in a call what is said is a tab of its own`, tabs.at(-1) === 'Transcript', tabs);
+  await page.locator('.ask-tabs [data-tab=transcript]').click();
+  await page.waitForTimeout(300);
+  ok(`${p.size}: and it opens there`, await page.locator('.askline .side [data-script]').isVisible());
+  await page.locator('.askline [data-do=close]').click();
+  await page.evaluate(() => { window.browser.open(''); window.browser.calls.grow('middle'); });
+  await p.settle(700);
+  await clear(p, 'the window of a call');
+  await page.evaluate(() => window.browser.calls.grow('large'));
+  await p.settle(500);
+  ok(`${p.size}: also the large window leaves the line free`, !(await onEachOther(page)).some((x) => /\.ask/.test(x)), await onEachOther(page));
+  await page.evaluate(() => window.browser.calls.leave());
+  await p.settle(700);
+  // ---- the other pages ----
+  await page.evaluate(() => window.browser.mode('list'));
+  await p.settle(600);
+  await clear(p, 'list');
+  await page.keyboard.press('/');
+  ok(`${p.size}: / goes there from the list too`, (await ask(page)).on);
+  await page.keyboard.press('Escape');
+  const row = await page.evaluate(() => { const b = document.querySelector('.frame.current .listing'); b.scrollTop = 1e6; const r = [...b.querySelectorAll('.list-row')].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect().bottom); return [Math.max(...r), document.querySelector('.askline').getBoundingClientRect().top]; });
+  ok(`${p.size}: the last row of the list is over the line`, row[0] <= row[1], row);
+  await page.evaluate(() => window.browser.mode('data'));
+  await p.go('hall|', 'hall|/?');
+  await p.settle(400);
+  await clear(p, 'DNA page');
+  ok(`${p.size}: on the DNA page one writes to the place`, (await ask(page)).hint === 'Write to Hall roof group', await ask(page));
+  await page.keyboard.press('/');
+  await page.keyboard.type(`From its page ${p.size}`);
+  await page.keyboard.press('Enter');
+  ok(`${p.size}: and it is read there`, await last(page, `From its page ${p.size}`));
+  await open(false);
+  // ---- pinned ----
+  await p.go('hall|');
+  await open(true);
+  await page.locator('.askline [data-do=pin]').click();
+  await p.settle(500);
+  ok(`${p.size}: pinned it is the column at the side, and the line stays`, (await page.locator('.west .side [data-lines]').isVisible()) && !(await ask(page)).open && (await ask(page)).there, await ask(page));
+  await clear(p, 'pinned');
+  await page.locator('.west .pin').click();
+  await p.settle(400);
+  ok(`${p.size}: and loose again it is over the line`, (await ask(page)).open && !(await page.locator('.west').isVisible()), await ask(page));
+  await p.go('hall|', 'hall|t-roof');
+  ok(`${p.size}: in a thing it says to which one writes`, /^Write to (The roof before winter|Hall roof group)$/.test((await ask(page)).hint), await ask(page));
+  await p.go('shelf|');
+  await p.settle(300);
+  ok(`${p.size}: who may only read gets no field, and is told`, await page.evaluate(() => document.querySelector('.askline textarea').hidden && /only read|an example/.test(document.querySelector('.ask-why').innerText)), await page.locator('.askline').innerText());
+  ok(`${p.size}: no errors`, !p.errors.length, p.errors);
+  await page.context().close();
+}
+
+async function phone() {
+  const p = await make(390, 844, { hasTouch: true, isMobile: true });
+  p.size = 'phone';
+  const { page } = p;
+  await p.go('hall|');
+  await page.locator('.hello button').tap().catch(() => {});
+  await page.waitForTimeout(300);
+  const a = await ask(page);
+  ok('phone: the line is the row at the bottom', a.there && a.low === 0 && a.row >= 60 && a.row <= 68 && a.hint === 'Write to Hall roof group', a);
+  ok('phone: with the plus at its left, and the kinds put away', (await page.locator('.askline [data-do=plus]').isVisible()) && !(await page.locator('.tools').isVisible()));
+  const small = await page.evaluate(() => [...document.querySelectorAll('.ask-row button')].filter((b) => b.checkVisibility()).map((b) => { const r = b.getBoundingClientRect(); return [b.dataset.do ?? b.dataset.to, Math.round(r.width), Math.round(r.height)]; }).filter(([, w, h]) => w < 34 || h < 40));
+  ok('phone: every button in it is big enough for a finger', !small.length, small);
+  await clear(p, 'map');
+  await page.locator('.askline [data-do=plus]').tap();
+  await clear(p, 'plus');
+  ok('phone: the plus brings up what can be made here', await page.locator('.tools [data-kind]').first().isVisible());
+  await page.locator('.tools [data-kind]').first().tap();
+  await page.locator('.writer textarea').fill('Bring the big pot');
+  await page.locator('.writer .go').tap();
+  await p.settle(500);
+  await page.locator('.writer [data-key=Esc]').tap().catch(() => {});
+  ok('phone: and it is made', await poll(() => page.evaluate(() => window.browser.world.map('hall|').things.some((t) => /big pot/.test(t.name))), 5000));
+  await clear(p, 'made');
+  await page.locator('.askline textarea').tap();
+  await page.locator('.askline textarea').fill('Who brings bread?');
+  const wide = await page.locator('.askline textarea').boundingBox();
+  ok('phone: while one writes the line has the row', wide.width > 240, wide);
+  await page.locator('.askline [data-do=send]').tap();
+  ok('phone: sent, the last lines come up over it', await last(page, 'Who brings bread?'));
+  await page.evaluate(() => document.activeElement.blur());
+  await clear(p, 'some');
+  await page.locator('.askline [data-do=size]').tap();
+  await clear(p, 'large');
+  await page.locator('.askline [data-do=close]').tap();
+  ok('phone: and closed it is the row again', !(await ask(page)).open);
+  await page.locator('.bar [data-call]').tap();
+  await p.settle(900);
+  await clear(p, 'call');
+  await page.locator('.askline [data-do=show]').tap();
+  await p.settle(400);
+  await clear(p, 'call and what was said');
+  await page.locator('.askline [data-do=close]').tap();
+  await page.evaluate(() => window.browser.calls.leave());
+  await p.settle(500);
+  await page.locator('.bar [data-here]').tap();
+  await p.settle(400);
+  await clear(p, 'outline');
+  await page.keyboard.press('Escape');
+  await p.go('hall|', 'hall|/?');
+  await clear(p, 'DNA page');
+  ok('phone: no errors', !p.errors.length, p.errors);
+  await page.context().close();
+}
+const part = process.env.PART;
+await Promise.all([...[[1440, 900], [1280, 720], [1024, 600]].filter(([w]) => !part || part === String(w)).map(([w, h]) => desk(w, h)), ...(!part || part === 'phone' ? [phone()] : [])]);
+await browser.close();
+end();

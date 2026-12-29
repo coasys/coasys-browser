@@ -21,11 +21,11 @@ const now = Date.now().toString(36);
 const browser = await launch();
 const open = async (name, more = {}, view = { width: 1440, height: 900 }) => person(await browser.newContext({ viewport: view, ...(view.width < 700 ? { hasTouch: true, isMobile: true } : {}) }), { ...world.mira, shots, name: `${name}-`, one: true, ...more });
 const [mira, yuki] = await Promise.all([open('mira'), open('yuki', world.yuki)]);
-const lines = (p) => p.page.evaluate(() => [...document.querySelectorAll('.west > .side [data-lines] [data-line]')].map((e) => e.innerText.replace(/\s+/g, ' ')));
-const reads = (p, text, ms = 20000) => p.until((t) => [...document.querySelectorAll('.west > .side [data-lines] [data-line]')].some((e) => e.innerText.includes(t)), text, ms);
-const field = (p) => p.page.locator('.west > .side we-input input').count();
+const lines = (p) => p.page.evaluate(() => [...document.querySelectorAll('.side [data-lines] [data-line]')].map((e) => e.innerText.replace(/\s+/g, ' ')));
+const reads = (p, text, ms = 20000) => p.until((t) => [...document.querySelectorAll('.side [data-lines] [data-line]')].some((e) => e.innerText.includes(t)), text, ms);
+const field = (p) => p.page.locator('.askline textarea').count();
 const cards = (p) => p.page.evaluate(() => { const { world, plane } = window.browser; return (world.map(plane.current)?.things ?? []).map((t) => world.label(t.id).name); });
-const said = (p) => p.page.locator('.west > .side').innerText();
+const said = (p) => p.page.locator('.side').innerText();
 
 // ---- a space as We makes it ----
 
@@ -45,7 +45,7 @@ await mira.shot('1-we');
 
 const TASK = `|${enc('t://task')}`;
 await mira.go(`${at.mira(blossom)}|`, `${at.mira(blossom)}${TASK}`);
-ok('We: at a thing the chat is that thing’s: what was commented in We', await reads(mira, 'Commented in We: I have a ladder.') && !/hello street/.test(await said(mira)) && /Write to Hang the lamps/.test(await mira.page.locator('.west > .side we-input input').getAttribute('placeholder')), await said(mira));
+ok('We: at a thing the chat is that thing’s: what was commented in We', await reads(mira, 'Commented in We: I have a ladder.') && !/hello street/.test(await said(mira)) && /Write to Hang the lamps/.test(await mira.page.locator('.askline textarea').getAttribute('placeholder')), await said(mira));
 await mira.say(`About the lamps only ${now}`);
 ok('We: a line at a thing hangs on that thing, as a comment of We', await poll(async () => { const all = await rows('yuki', blossom.yuki, LIST, inside('t://task', 'we://response')); const c = all.find((r) => r.textContent === `About the lamps only ${now}`); return c?.kind === 'reply' && c.mode === 'document' && (await rows('yuki', blossom.yuki, LIST, inside('t://task', 'we://thread'))).some((r) => r.id === c.id) && (await rows('yuki', blossom.yuki, TEXT, inside(c.id)))[0]?.text === c.textContent; }, 15000), await rows('mira', blossom.uuid, LIST, inside('t://task', 'we://response')));
 ok('We: with the document We draws it from', JSON.parse(Buffer.from((await rows('mira', blossom.uuid, LIST, inside('t://task', 'we://response'))).find((r) => r.textContent.includes(now))?.editorState.split(',')[1] ?? 'W10=', 'base64').toString())[0]?.text === `About the lamps only ${now}`);
@@ -101,7 +101,7 @@ ok('no view can put the kinds of a chat in: nothing is asked and nothing is sent
 
 const E = [`${at.mira(empty)}|`, `${at.yuki(empty)}|`];
 await Promise.all([mira.go(E[0]), yuki.go(E[1])]);
-ok('empty: there is a chat, and a field', await mira.until(() => /Nobody has written here yet/.test(document.querySelector('.west > .side').innerText)) && (await field(mira)) === 1, await said(mira));
+ok('empty: there is a chat, and a field', await mira.until(() => /Nobody has written here yet/.test(document.querySelector('.side').innerText)) && (await field(mira)) === 1, await said(mira));
 await mira.shot('3-empty');
 await Promise.all([mira.say(`First ${now}`), yuki.say(`Also first ${now}`)]);
 ok('empty: two write the first message at the same moment, and both read both', await Promise.all([reads(mira, `Also first ${now}`, 30000), reads(yuki, `First ${now}`, 30000), reads(mira, `First ${now}`, 30000)]).then((l) => l.every(Boolean)), [await said(mira), await said(yuki)]);

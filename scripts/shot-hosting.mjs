@@ -2,17 +2,19 @@
  * Pictures of host mode, drawn by the engine from the host trees. No executor and no wallet send.
  * A fake Rpc is injected before the page boots. Vite serves the real page.
  *
- *   PATH=/home/marvin/.nvm/versions/node/v24.24.0/bin:$PATH node scripts/shot-hosting.mjs
+ *   node scripts/shot-hosting.mjs
  *
- * Writes PNG files under /mnt/hdd/work/browser-qa/hosting-mode/shots2/.
+ * Pictures go to HOST_SHOTS, or to browser-qa/hosting-mode/shots2 beside this repo.
+ * CHROME_PATH names the browser when Playwright's own is not the one to use.
  */
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const { chromium } = createRequire(new URL('../web/package.json', import.meta.url))('playwright');
 
-const out = '/mnt/hdd/work/browser-qa/hosting-mode/shots2';
+const out = process.env.HOST_SHOTS || fileURLToPath(new URL('../../browser-qa/hosting-mode/shots2', import.meta.url));
 const port = 4188;
 const url = `http://127.0.0.1:${port}/`;
 const hour = 3600_000;
@@ -75,16 +77,17 @@ const shots = [
   { n: '16', name: 'wallet-no-payout', page: 'wallet', fx: fx({ ...ready, balance: null, history: [] }) },
 ];
 
-const chrome = ['/opt/google/chrome/google-chrome', '/home/marvin/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome'].find((p) => existsSync(p));
-if (!chrome) {
-  console.error('no Chrome binary');
+const chrome = process.env.CHROME_PATH || chromium.executablePath();
+if (!chrome || !existsSync(chrome)) {
+  console.error('no Chrome binary (set CHROME_PATH)');
   process.exit(1);
 }
+mkdirSync(out, { recursive: true });
 
 const vite = spawn('pnpm', ['exec', 'vite', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], {
   cwd: new URL('../web/', import.meta.url).pathname,
   stdio: ['ignore', 'pipe', 'pipe'],
-  env: { ...process.env, PATH: `/home/marvin/.nvm/versions/node/v24.24.0/bin:${process.env.PATH}` },
+  env: process.env,
 });
 let viteLog = '';
 vite.stdout.on('data', (b) => { viteLog += b; });

@@ -94,17 +94,18 @@ export async function mountHosting(parent: HTMLElement, rpc: HostRpc & { url?: s
   if (mine !== generation || !session) return absent();
   if (hostingRequested(search, opts.checks) && session.role === 'operator') await setHostingFromSettings(true, rpc);
   if (mine !== generation) return absent();
-  let row = await buildHostPicture((type, params) => rpc.call(type, params ?? {}), opts.now);
+  const enabledRaw = await rpc.call('user.multiUserEnabled').then((v) => (typeof v === 'boolean' ? v : null), () => null);
   if (mine !== generation) return absent();
-  const on = hostingOn({ role: String(session.role ?? row.role ?? ''), multiUserEnabled: row.enabled === 'true' });
+  const on = hostingOn({ role: String(session.role ?? ''), multiUserEnabled: enabledRaw === true });
   if (!on) {
     current?.close();
     current = null;
-    return { mounted: false, close() {}, page: () => 'personal', picture: () => row };
+    return { mounted: false, close() {}, page: () => 'personal', picture: () => null };
   }
   current?.close();
 
-  let page = shownPage(row.free === 'true', takeFromSettings() || hostingRequested(search, opts.checks) ? 'node' : 'dashboard');
+  let row: Record<string, unknown> = {};
+  let page = 'dashboard';
   const narrow = narrowNow(opts.narrow);
   const nodeAddress = here ?? '';
   const thing = () => thingFrom(row, { page, narrow: narrow ? 'true' : 'false', node: nodeAddress });
@@ -139,6 +140,7 @@ export async function mountHosting(parent: HTMLElement, rpc: HostRpc & { url?: s
 
   let painter: Painter | undefined;
   let closed = false;
+  let handle!: HostHandle;
   const close = () => {
     if (closed) return;
     closed = true;
@@ -151,6 +153,10 @@ export async function mountHosting(parent: HTMLElement, rpc: HostRpc & { url?: s
     row = next;
     painter?.update(thing());
   };
+  handle = { mounted: true, close, page: () => page, picture: () => row };
+  row = await buildHostPicture((type, params) => rpc.call(type, params ?? {}), opts.now, { known: { session: session as Record<string, unknown>, enabled: enabledRaw }, onWallet: apply });
+  if (mine !== generation || closed) return (close(), absent());
+  page = shownPage(row.free === 'true', takeFromSettings() || hostingRequested(search, opts.checks) ? 'node' : 'dashboard');
   const onPage = (next: string) => {
     if (closed) return;
     if (next === 'settings') {
@@ -166,7 +172,6 @@ export async function mountHosting(parent: HTMLElement, rpc: HostRpc & { url?: s
     page = shownPage(row.free === 'true', next);
     painter?.update(thing());
   };
-  const handle: HostHandle = { mounted: true, close, page: () => page, picture: () => row };
   const list = opts.trees ?? trees;
   const browser = typeof customElements !== 'undefined';
   if (browser) {

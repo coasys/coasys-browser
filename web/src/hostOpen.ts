@@ -8,3 +8,14 @@ export function onHostSettings(run: () => void): void {
 export function openHostSettings(): void {
   settings?.();
 }
+
+/** Put the host pages back after Settings has closed them. */
+let back: (() => void) | undefined;
+
+export function onHostBack(run: () => void): void {
+  back = run;
+}
+
+export function openHostPages(): void {
+  back?.();
+}

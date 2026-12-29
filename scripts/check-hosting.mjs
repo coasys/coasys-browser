@@ -8,7 +8,7 @@
  *
  * No executor. The Rpc is a fake. Node 24.
  *
- *   PATH=/home/marvin/.nvm/versions/node/v24.24.0/bin:$PATH node scripts/check-hosting.mjs
+ *   node scripts/check-hosting.mjs
  *
  * `hostSurface({ hosting, free, fromSettings, go })` answers:
  *   { mode: 'personal' | 'host', page: string, rail: string[], blocked: boolean }

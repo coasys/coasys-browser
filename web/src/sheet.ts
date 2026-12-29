@@ -15,6 +15,7 @@ import { type About, type Levels, split } from './levels';
 import { Lines } from './lines';
 import { clip, titleOf, waiting } from './names';
 import { el } from './panel';
+import { openHostPages } from './hostOpen';
 import { part, textOf, type Tree } from './tree';
 
 export interface SheetHost {
@@ -1357,7 +1358,7 @@ export class Sheet {
       const box = el('div', 'own');
       out.push(box, this.deeds(`${source}|${coded(String(records[0][1]))}`), ...this.said(records[0]));
       this.show(out);
-      this.view = { key: name, el: box, it: this.host.mount(view, source, String(records[0][1]), box, (to) => this.go(source, to)) };
+      this.view = { key: name, el: box, it: this.host.mount(view, source, String(records[0][1]), box, (to) => (to === 'host-pages' ? openHostPages() : this.go(source, to))) };
       this.last = '';
       return;
     }

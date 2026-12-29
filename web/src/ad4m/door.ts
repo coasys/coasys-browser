@@ -15,6 +15,7 @@ import { PopupSigner, type SignInRequest } from '@coasys/connect';
 
 import { APP } from '../brand';
 import { addPort, dropPort, pokeAll } from '../engine';
+import { onHostBack } from '../hostOpen';
 import { closeHosting, mountHosting } from '../node/hostSurface';
 import { SPACES } from '../node/description';
 import { UNKNOWN, unknown } from '../node/caller';
@@ -169,6 +170,11 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     if (node) dropPort(sourceOf(node.rpc.url, NODE));
     spaces = node = undefined;
   };
+  onHostBack(() => {
+    const live = node;
+    if (!live) return;
+    void mountHosting(document.body, live.rpc, { url: live.rpc.url, carried: Boolean(host), onLeave: () => { void leave(); } });
+  });
   /** `wanted`: somebody can leave while it is on its way. Then what comes is closed, and nothing of the page is touched. */
   const join = async (url: string, token: string, wanted = () => true) => {
     const over = () => new Error('Disconnected');

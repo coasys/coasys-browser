@@ -13,6 +13,11 @@ type Row = Record<string, unknown>;
 const ONLINE_WINDOW_MS = 600_000;
 
 const quiet = async <T>(p: Promise<unknown>, none: T): Promise<T> => p.then((v) => v as T, () => none);
+/** A throw is "not read". A value, including null, is an answer. */
+const heard = async (p: Promise<unknown>): Promise<{ ok: boolean; value: unknown }> => {
+  try { return { ok: true, value: await p }; }
+  catch { return { ok: false, value: null }; }
+};
 
 function ago(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -204,22 +209,32 @@ function readBalance(ledger: unknown): { amount: string; unit: string | null } |
   return { amount, unit: namedUnit(pick(value, ['unit', 'currency', 'symbol']), field.unitIndex) };
 }
 
-/** One `HostScreen` row. `now` is the clock the relative times use. */
-export async function buildHostPicture(call: Call, now = Date.now()): Promise<Row> {
-  const [session, enabled, freeRaw, usersRaw, ratesRaw, status, balanceRaw, historyRaw, config, policy] = await Promise.all([
-    quiet<Row | null>(call('user.currentSession'), null),
-    quiet<boolean | null>(call('user.multiUserEnabled'), null),
+/** One `HostScreen` row. `now` is the clock the relative times use. Wallet reads can finish after the row. */
+export async function buildHostPicture(call: Call, now = Date.now(), opts?: { known?: { session: Row | null; enabled: boolean | null }; onWallet?: (row: Row) => void }): Promise<Row> {
+  const known = opts?.known;
+  const balanceP = heard(call('runtime.unytWalletBalance'));
+  const historyP = heard(call('runtime.unytWalletHistory'));
+  const [session, enabled, freeRaw, usersRaw, ratesRaw, status, config, policy] = await Promise.all([
+    known ? Promise.resolve(known.session) : quiet<Row | null>(call('user.currentSession'), null),
+    known ? Promise.resolve(known.enabled) : quiet<boolean | null>(call('user.multiUserEnabled'), null),
     quiet<boolean | null>(call('runtime.freeHostingEnabled'), null),
-    quiet<User[] | null>(call('user.list'), null),
+    quiet<unknown>(call('user.list'), null),
     quiet<Row[] | null>(call('runtime.hostRates'), null),
     quiet<Row | null>(call('runtime.unytStatus'), null),
-    quiet<Row | null>(call('runtime.unytWalletBalance'), null),
-    quiet<unknown>(call('runtime.unytWalletHistory'), null),
     quiet<Row>(call('runtime.config'), { values: {} }),
     quiet<Row>(call('host.policy'), {}),
   ]);
-  const usersRead = usersRaw ? 'ok' : 'failed';
-  const users = usersRaw ?? [];
+  const settledWallet = Promise.all([balanceP, historyP]);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const walletNow = opts?.onWallet
+    ? await Promise.race([settledWallet, new Promise<null>((ok) => { timer = setTimeout(() => ok(null), 0); })])
+    : await settledWallet;
+  if (timer) clearTimeout(timer);
+  const balanceRaw = (walletNow && walletNow[0].ok ? walletNow[0].value : null) as Row | null;
+  const historyKnown = Boolean(walletNow?.[1].ok);
+  const historyRaw = historyKnown && walletNow ? walletNow[1].value : null;
+  const users = Array.isArray(usersRaw) ? usersRaw as User[] : [];
+  const usersRead = usersRaw == null ? 'failed' : 'ok';
   const free = freeRaw === true;
   const freeKnown = freeRaw === true || freeRaw === false;
   const joined = status?.joined === true;
@@ -321,7 +336,7 @@ export async function buildHostPicture(call: Call, now = Date.now()): Promise<Ro
     for (const r of rates) if (r.saved === 'false') attention.push({ kind: 'rate', name: r.label, page: 'prices' });
   }
 
-  return {
+  const row: Row = {
     free: free ? 'true' : 'false',
     freeKnown: freeKnown ? 'true' : 'false',
     step,
@@ -330,11 +345,11 @@ export async function buildHostPicture(call: Call, now = Date.now()): Promise<Ro
     balance: balanceAmount === null || Number.isNaN(balanceAmount) ? '' : money(balanceAmount, balanceUnit),
     balanceAmount: balanceAmount === null || Number.isNaN(balanceAmount) ? '' : String(balanceAmount),
     earned: inCount ? money(inSum, unit) : '',
-    entries: String(entries.length),
-    earnedCount: String(inCount),
-    earnedTotal: inCount ? money(inSum, unit) : `0.00 ${unit}`,
-    inSummary: `${inCount ? money(inSum, unit) : `0.00 ${unit}`} (${inCount})`,
-    outSummary: `${outCount ? money(outSum, unit) : `0.00 ${unit}`} (${outCount})`,
+    entries: historyKnown ? String(entries.length) : '—',
+    earnedCount: historyKnown ? String(inCount) : '',
+    earnedTotal: !historyKnown ? '—' : inCount ? money(inSum, unit) : `0.00 ${unit}`,
+    inSummary: !historyKnown ? '—' : `${inCount ? money(inSum, unit) : `0.00 ${unit}`} (${inCount})`,
+    outSummary: !historyKnown ? '—' : `${outCount ? money(outSum, unit) : `0.00 ${unit}`} (${outCount})`,
     usersRead,
     userCount: String(rows.length),
     onlineCount: String(rows.filter((u) => u.online).length),
@@ -359,6 +374,18 @@ export async function buildHostPicture(call: Call, now = Date.now()): Promise<Ro
     rates,
     recent,
   };
+  if (opts?.onWallet && !walletNow) {
+    const tell = opts.onWallet;
+    void Promise.all([balanceP, historyP]).then(([balance, history]) => {
+      const cached: Call = (type, params) => {
+        if (type === 'runtime.unytWalletBalance') return balance.ok ? Promise.resolve(balance.value) : Promise.reject(new Error('unread'));
+        if (type === 'runtime.unytWalletHistory') return history.ok ? Promise.resolve(history.value) : Promise.reject(new Error('unread'));
+        return call(type, params);
+      };
+      return buildHostPicture(cached, now, { known }).then(tell);
+    });
+  }
+  return row;
 }
 
 /** What a view is given as `thing`: scalars in `fields`, lists in `values`. */

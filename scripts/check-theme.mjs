@@ -6,7 +6,7 @@
  *
  *   PORT=… node scripts/check-theme.mjs [folder for pictures]
  */
-import { counter, launch, person, toApp, toSettings } from './lib.mjs';
+import { counter, launch, choose, person } from './lib.mjs';
 const { ok, end } = counter();
 const shots = process.argv[2];
 const browser = await launch();
@@ -35,7 +35,7 @@ const seen = (page) => page.evaluate(() => {
 const apart = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => (a[k] ?? '') !== (b[k] ?? '')).map((k) => `${k}: ${String(a[k]).slice(0, 60)} | fresh: ${String(b[k]).slice(0, 60)}`);
 
 const PLACES = {
-  settings: async (p) => { await toSettings(p.page); await p.settle(300); await p.page.locator('.frame.current .sheet nav button[data-go$="|appearance"]').click(); await p.settle(200); },
+  settings: async (p) => { await p.go(); await choose(p.page, 'app'); await p.settle(200); },
   workshop: (p) => p.go('examples|', 'tool-library|'),
   moss: (p) => p.go('examples|', 'field-guide|'),
   glow: (p) => p.go('examples|', 'coasys|'),
@@ -63,11 +63,9 @@ const fresh = async (scheme, store, place) => {
 /** Press it where it stands: the three of light and dark, or the list of “Your theme”. */
 const pick = async (page, id, by) => {
   const three = { 'glow-light': 'Light', 'glow-dark': 'Dark', system: 'System' };
-  if (by === 'segments' && three[id]) return page.locator('.frame.current .sheet .segments we-button', { hasText: three[id] }).click();
-  // On the settings themselves I do not stand: there it is chosen as another window would.
-  if (by === 'mine' && three[id] && (await page.evaluate(() => document.documentElement.dataset.my)) === 'none') return page.evaluate((i) => window.browser.look.choose(i), id);
-  if (by === 'mine' && three[id]) { await toApp(page); await page.locator(`.mine [data-look=${id}]`).click(); return page.locator('.mine .shut').click(); }
-  await page.locator('.frame.current .sheet main we-select').first().evaluate((s, v) => s.dispatchEvent(new CustomEvent('change', { detail: v })), id);
+  if (by === 'segments' && three[id]) return page.locator('.layer[open] .sheet .segments we-button', { hasText: three[id] }).click();
+  if (by === 'mine' && three[id]) { await choose(page, 'app'); await page.locator(`.layer [data-look=${id}]`).click(); }
+  await page.locator('.layer[open] .sheet main we-select').first().evaluate((s, v) => s.dispatchEvent(new CustomEvent('change', { detail: v })), id);
 };
 const compare = async (p, scheme, place, what, bad) => {
   const no = apart(await seen(p.page), await fresh(scheme, await kept(p.page), place));
@@ -86,7 +84,7 @@ const light = (p) => p.page.evaluate(() => {
 });
 
 /** Which of the three is said to be on: also when it was chosen somewhere else. */
-const said = (p) => p.page.evaluate(() => [...document.querySelectorAll('.frame.current .segments we-button')].map((b) => b.getAttribute('aria-pressed')).join());
+const said = (p) => p.page.evaluate(() => [...document.querySelectorAll('.layer[open] .segments we-button')].map((b) => b.getAttribute('aria-pressed')).join());
 const SAID = { 'glow-light': 'true,false,false', 'glow-dark': 'false,true,false', system: 'false,false,true' };
 
 const parts = [];
@@ -126,6 +124,8 @@ for (const some of [CHOICES.slice(0, 3), CHOICES.slice(3)]) parts.push(async () 
     await compare(p, scheme, 'settings', `system ${scheme}, then ${id}`, bad);
     const other = scheme === 'dark' ? 'light' : 'dark';
     await p.page.emulateMedia({ colorScheme: other });
+    // Ten pages at once: it is looked at when this one has heard of it, and not after so many ms.
+    await p.page.waitForFunction(([i, o]) => i !== 'system' || document.documentElement.dataset.look === `glow-${o}`, [id, other], { timeout: 5000 }).catch(() => {});
     await p.page.waitForTimeout(60);
     await compare(p, other, 'settings', `${id}, then system ${other}`, bad);
   }
@@ -139,7 +139,7 @@ parts.push(async () => {
   const p = await open('dark');
   await PLACES.settings(p);
   const bad = [];
-  const set = (label, v) => p.page.locator(`.frame.current .sheet main we-select[label="${label}"]`).evaluate((s, x) => s.dispatchEvent(new CustomEvent('change', { detail: x })), v);
+  const set = async (label, v) => { await choose(p.page, 'look'); await p.page.locator(`.layer[open] .sheet main we-select[label="${label}"]`).evaluate((s, x) => s.dispatchEvent(new CustomEvent('change', { detail: x })), v); await choose(p.page, 'app'); };
   for (const id of ['glow-light', 'glow', 'moss']) for (const [c, z] of [['more', '1.3'], ['standard', '1']]) {
     await set('Contrast', c);
     await pick(p.page, id, 'list');
@@ -177,8 +177,8 @@ parts.push(async () => {
   const p = await open('dark');
   const { page } = p;
   const on = () => page.evaluate(() => document.getElementById('app').dataset.themed ?? '');
-  const flip = async (label) => { await PLACES.settings(p); await page.locator(`.frame.current .sheet main we-switch[label="${label}"]`).click(); await p.settle(100); };
-  await flip('Let spaces theme the whole window');
+  const flip = async (label) => { await choose(page, 'look'); await page.locator(`.layer[open] .sheet main we-switch[label="${label}"]`).click(); await p.settle(100); };
+  await flip('Let perspectives theme the whole window');
   const was = [];
   for (const place of ['workshop', 'moss', 'glow', 'start', 'moss', 'workshop', 'settings']) { await PLACES[place](p); was.push(await on()); }
   ok('the window wears the theme of the space one is in, whatever is drawn beside it', was.join() === 'workshop,moss,glow,,moss,workshop,', was);

@@ -4,18 +4,23 @@
  * picture, the name and a line, goes to `does`, which says how that went.
  */
 import { el, layer, press } from './layer';
+import { icon } from '../icon';
 import { chooser } from './picture';
 import { type Change, PHONE, type MeKnown } from './words';
 
 export interface MePage {
   readonly el: HTMLDialogElement;
   readonly opened: boolean;
-  open(): void;
+  /** The page one deep that is open. */
+  readonly page: string;
+  open(page?: string): void;
   close(): void;
   show(known: MeKnown): void;
   /** One of the three is opened to be changed. */
   edit(what: Part): void;
 }
+/** What leads one deeper. */
+export interface Way { text: string; sub?: string; icon?: string; run: () => void }
 export type Part = 'picture' | 'name' | 'about';
 export const PARTS: readonly Part[] = ['picture', 'name', 'about'];
 export interface MeDoes {
@@ -23,6 +28,8 @@ export interface MeDoes {
   save(change: Change): Promise<string>;
   /** This sign-in may not: a new one is asked for that may, and it comes back to that part. */
   again(what: Part): void;
+  /** Another page of Me, one deep: it is drawn into `body`. Without a page: the first one is there again. */
+  turn?(page: string, body: HTMLElement): void;
   /** The ways out, at the end of the left column: none where nobody is signed in. */
   out?(): { text: string; run: () => void }[];
 }
@@ -46,16 +53,25 @@ const line = (name: string, detail?: string): HTMLElement => {
   return row;
 };
 
+const told = (name: string, sub: string): HTMLElement => { const t = el('span', 'btext'); t.append(el('span', 'sname', name), el('span', 'ssub', sub)); return t; };
+
 /** The face, the name, the Coasys ID, one line per device, the key log, and what stays on your phone. */
-export function mePage(ways: () => { text: string; run: () => void }[] = () => [], does?: MeDoes): MePage {
+export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
   let known: MeKnown = {};
   let editing: Part | undefined;
   let stop = (): void => {};
-  const it = layer('me', 'me-title', () => {}, () => over(false));
+  const it = layer('me', 'me-title', (page) => turned(page), () => { over(false); does?.turn?.('', deep); });
   it.el.className = 'layer me-page';
   it.el.setAttribute('data-me', 'page');
   const cols = el('div', 'me-cols');
+  const deep = el('div', 'me-deep');
   it.body.append(cols);
+  function turned(page: string): void {
+    if (editing) over(false);
+    // Only one of them is there: each has the heading the layer is named by.
+    if (page) cols.remove(), it.body.append(deep); else deep.remove(), it.body.append(cols);
+    does?.turn?.(page, deep);
+  }
 
   /** What was being changed is over: it is drawn as it is now, and the keys go back to where they were. */
   function over(draws = true): void {
@@ -204,8 +220,8 @@ export function mePage(ways: () => { text: string; run: () => void }[] = () => [
     }
     if (known.id) {
       const box = section('On your phone', 'me-phone', 'The master key stays on your phone. This page does not hold it.');
-      const list = el('ul', 'me-phone-list');
-      for (const text of PHONE) list.append(el('li', '', text));
+      const list = el('ul', 'me-phone-list greyed');
+      for (const text of PHONE) { const row = el('li'); row.append(el('span', 'unseen', 'Not available here. '), el('span', 'sname', text)); list.append(row); }
       box.append(list);
       main.append(box);
     }
@@ -213,8 +229,9 @@ export function mePage(ways: () => { text: string; run: () => void }[] = () => [
     if (on.length) {
       const row = el('div', 'me-ways');
       for (const way of on) {
-        const b = press(way.text, () => { it.close(); way.run(); }, 'me-way');
+        const b = press(way.text, () => way.run(), 'me-way');
         b.setAttribute('data-way', way.text.toLowerCase());
+        if (way.sub) b.replaceChildren(), b.append(...(way.icon ? [icon(way.icon, 'nic')] : []), told(way.text, way.sub), icon('caret-right', 'caret'));
         row.append(b);
       }
       main.append(row);
@@ -237,7 +254,8 @@ export function mePage(ways: () => { text: string; run: () => void }[] = () => [
   return {
     el: it.el,
     get opened() { return it.opened; },
-    open: () => it.open(),
+    get page() { return it.page; },
+    open: (page) => it.open(page),
     close: () => it.close(),
     // Who is writing something is not interrupted: what came in is drawn when that is over.
     show(now) { known = now; if (!editing) draw(); },

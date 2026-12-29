@@ -42,7 +42,7 @@ test('without a link server the next template is taken, and no address is sent',
 });
 test('when no template fits it says so, and nothing is published', async () => {
   const { sent, result } = await share(at(''), [SERVER]);
-  assert.deepEqual(result, { code: 501, message: 'this node knows no language to share a space with' });
+  assert.deepEqual(result, { code: 501, message: 'this host knows no language to share a space with' });
   assert.ok(!sent.some(([m]) => m === 'language.applyTemplate' || m === 'neighbourhood.publish'));
   const made = (await share(at(''), [SERVER], { made: Promise.resolve({ uuid: 'n' }), name: 'Lantern' })).result as { code: number; message: string };
   assert.equal(made.code, 501);

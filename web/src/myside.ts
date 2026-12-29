@@ -41,7 +41,7 @@ export interface MyHost {
   /** My side came up, or sank. */
   changed(): void;
 }
-const SAYS: Record<Device['state'], string> = { on: 'Connected', going: 'Connecting…', slow: 'Slow to answer', away: 'Doesn’t answer' };
+export const SAYS: Record<Device['state'], string> = { on: 'Connected', going: 'Connecting…', slow: 'Slow to answer', away: 'Doesn’t answer' };
 /** So big the rings are made. They are only ever drawn smaller. */
 const FULL = 104;
 /** The hill: how far its top is from the lower right corner, and how round it is. */

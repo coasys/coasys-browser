@@ -79,7 +79,7 @@ export class Host implements Machine {
     const { facts: f, phase } = this.now;
     const facts: Fact[] = [
       { name: 'browser', label: 'this app', whatFor: `The version of ${APP}`, value: f.browser },
-      { name: 'commit', label: 'made from', whatFor: 'The commit of AD4M this node was built from', value: f.commit },
+      { name: 'commit', label: 'made from', whatFor: 'The commit of AD4M this host was built from', value: f.commit },
       { name: 'universe', label: 'universe', whatFor: 'Which neighbourhoods it can find: development has those of the development builds of AD4M', value: f.universe },
       { name: 'key', label: 'key of the agent', whatFor: 'Where the passphrase of your agent is. It was made by itself and is never asked for', value: { keyring: 'sealed by the keyring of this system', file: 'in a file only you can read: this system has no keyring that answers', '': 'not made yet' }[f.key] },
     ];
@@ -130,7 +130,7 @@ export class Host implements Machine {
     return {
       name: 'Identity', label: 'Your identity', oneLabel: 'identity', section: 'You', one: true, whatFor: 'Who you are on all your devices. Its words and keys are shown and typed in a window of its own, and never on this page',
       fields: [{ name: 'state', label: 'state' }, { name: 'did', label: 'address', whatFor: 'The same on all your devices' }, { name: 'master', label: 'master key', whatFor: 'It links and removes your devices' }, { name: 'warning', label: 'to know' }],
-      why: phase !== 'running' ? 'It is known when the node runs' : undefined,
+      why: phase !== 'running' ? 'It is known when the host runs' : undefined,
       all: phase === 'running' && p ? [{ id: '-', title: 'Your identity', deeds, values: {
         state: p.did ? 'made' : p.blocked ? 'not possible now' : p.pending ? 'begun and not finished' : 'none yet: this computer speaks only for itself', did: p.did ?? undefined,
         master: p.did ? (master ? 'kept here, sealed with your passphrase' : 'on another device') : undefined,
@@ -160,7 +160,7 @@ export class Host implements Machine {
   }
   things = (): Thing[] => [this.identity(), ...(this.now.person?.did ? [this.devices()] : []), ...(this.now.person?.requests?.length ? [this.requests()] : []), this.copies()];
   steps = (): Step[] => [
-    { name: 'who', label: 'Who are you?', then: '|Profile/-', thenDone: 'name', whatFor: identityGuide(this.now.person?.blocked, 'Without an identity you can begin at once: make spaces, share them with a link, join others, write and call. With one your devices are one person, and you can sign in to this node from a web page. You can make it later, behind your picture, in the settings under “Your identity”: what you made before stays yours.'), at: 'machine|Identity/-', deeds: ['create', 'show-code', 'restore', 'take-master'], done: 'did', skip: 'Begin without one' },
+    { name: 'who', label: 'Who are you?', then: '|Profile/-', thenDone: 'name', whatFor: identityGuide(this.now.person?.blocked, 'Without an identity you can begin at once: make spaces, share them with a link, join others, write and call. With one your devices are one person, and you can sign in to this host from a web page. You can make it later, behind your picture, in the settings under “Your identity”: what you made before stays yours.'), at: 'machine|Identity/-', deeds: ['create', 'show-code', 'restore', 'take-master'], done: 'did', skip: 'Begin without one' },
     { name: 'name', label: 'What shall others call you?', whatFor: 'Your name and picture are shown beside what you write in shared spaces. Both can be changed at any time.', at: '|Profile/-', done: 'name', skip: 'Later' },
     { name: 'ai', label: 'An AI of your own?', whatFor: 'A model can run on this computer: what you write to it stays here. Nothing is downloaded before you press the button.', at: '|LocalAi/-', deeds: ['choose', 'install', 'cancel', 'start'], done: 'state', when: ['running', 'stopped', 'downloading', 'starting'], skip: 'Not now' },
   ];

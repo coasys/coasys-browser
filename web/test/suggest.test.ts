@@ -8,7 +8,7 @@ import { ghosts } from '../src/ghosts';
 import type { Drawing } from '../src/levels';
 import { chart } from '../src/map';
 import { kindOf, type Shape } from '../src/shapes';
-import { asked, ordered, placesFor, type Suggestion, tieOf } from '../src/suggest';
+import { asked, meant, ordered, placesFor, type Suggestion, tieOf } from '../src/suggest';
 import { node, part, textOf } from '../src/tree';
 import { placeTree } from '../src/treeplace';
 
@@ -76,4 +76,20 @@ test('a set can have other words for the model than for people, and each gets th
   const read = n('DESCRIPTION', '', ...kindOf('State', new Map([['State', { name: 'State', cls: 'x://State', parents: [], abstract: false, hint: json.interpretation_hint, properties: json.properties, ...note } as unknown as Shape]]), []));
   assert.equal(textOf(read, 'WHAT_FOR'), 'What we want');
   assert.deepEqual(read[3].filter((f) => f[0] === 'FIELD').map((f) => part(f, 'WHAT_FOR')?.[1]), ['in one sentence', 'how far it is']);
+});
+
+test('it goes below the one that is spoken of by its name, and where none is, below nothing', () => {
+  const all = { things: [{ id: 's|fair', name: 'The summer fair' }, { id: 's|food', name: 'Food at the fair' }, { id: 's|tents', name: 'Tents' }] } as unknown as Drawing;
+  const to = (name: string, line = '', takes = () => true) => meant({ name, line }, all, takes)?.id;
+  assert.equal(to('Paint the sign', 'for the summer fair we need a sign'), 's|fair');
+  assert.equal(to('Ask who brings food to the fair'), 's|food');
+  assert.equal(to('The fair is on Sunday'), undefined, 'one word of two is not its name');
+  assert.equal(to('Order the tents', '', () => false), undefined);
+});
+test('what goes into the place itself stands beside the middle, on nothing else', () => {
+  const m = chart([-1, -1, -1], f);
+  const [g] = ghosts(m, [-1], f);
+  const at = [m.middle!.x + g!.dx, m.middle!.y + g!.dy];
+  for (const i of [0, 1, 2]) assert.ok(Math.hypot(at[0]! - m.x[i]!, at[1]! - m.y[i]!) >= g!.r + m.r[i]!);
+  assert.ok(Math.hypot(g!.dx, g!.dy) > m.middle!.r + g!.r);
 });

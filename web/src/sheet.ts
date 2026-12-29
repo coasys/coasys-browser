@@ -1,11 +1,11 @@
 /**
- * The settings, the way WE's Settings has it: six areas — Overview, Account,
- * Appearance, AI & connections, Devices, Advanced — in WE's
- * order and words, as WE's cards of rows, drawn from the description and the CAN of the node and
- * from nothing else, so a field or a list that is new there is here. Nothing stands here that
- * cannot be used: what is done on another computer or node says where. A noun no area holds, or a source
- * that is not the node, stands as a page of its own below, as before; a page of a noun's own leads
- * from its area.
+ * Three places, one press each: Me, My host and This app. What the host and the program around this page say of themselves (their
+ * description and the CAN) is sorted here by whose it is: who I am and my keys to Me, what the host has or does to My host, and what
+ * only this browser remembers to This app. Each has a first page to read at a glance, and pages one deep. They stand in a layer over
+ * the page (`me/layer.ts`); this draws what is in it.
+ *
+ * A field or a list that is new at the host is here by itself. A kind of thing that no page is for stands under “More”. Nothing
+ * stands here that can not be used: what is done elsewhere says where.
  */
 import type { Inside } from './describe';
 import { display } from './display';
@@ -15,7 +15,6 @@ import { type About, type Levels, split } from './levels';
 import { Lines } from './lines';
 import { clip, titleOf, waiting } from './names';
 import { el } from './panel';
-import { openHostPages } from './hostOpen';
 import { part, textOf, type Tree } from './tree';
 
 export interface SheetHost {
@@ -27,67 +26,115 @@ export interface SheetHost {
   mount(view: string, source: string, address: string, el: HTMLElement, go: (name: string) => void): { look(): void; dispose(): void };
   /** The browser's own light-or-dark, when the page can offer it. */
   mode?: { chosen(): string; choose(id: string): void };
-  /** The themes this browser has, for the choice in Appearance. */
+  /** The themes this browser has, for the choice in This app. */
   themes?: { list: { id: string; label: string }[]; chosen(): string; choose(id: string): void };
   /** Sign out of the session this page is on: set only where there is one to leave. */
   leave?(): void;
-  /** The door: where one signs in again. */
+  /** The door: where one signs in, and what is said about the sign-in there is. */
   door?(): void;
-  /** Sign out, forget which node it was, and ask for another one. */
+  /** Sign out, forget which host it was, and ask for another one. */
   change?(): void;
-  /** Why the AI of the node can not be used with this connection. */
+  /** Why the AI of the host can not be used with this connection. */
   noAi?: () => string;
-  /** Set where no node is connected: what there is then is an example, and none of it is shown as one's own. */
+  /** Set where no host is connected: what there is then is an example, and none of it is shown as one's own. */
   offline?(): { going?: string } | undefined;
+  /** The host one is at, and how it is doing. */
+  at?(): { name: string; says: string } | undefined;
+  /** Whose host it is to this sign-in: somebody else's, one's own over the web, or the one the program around this page runs. */
+  whose?(): 'guest' | 'own' | 'program' | undefined;
+  /** Whether a thing of the host can be read, or one deed done with it, and else the true reason. */
+  can?(noun: string, deed?: string): Can | undefined;
+  /** What anybody may know of the host, once it said so. */
+  who?(): { name?: string; byCoasys: boolean; url: string } | undefined;
+  /** Whose theme is worn is another matter now: what lies under this is drawn anew. */
+  redraw?(): void;
+  /** A new sign-in with all that this page asks for now. */
+  anew?(): void;
+  /** What this browser keeps, in words, and how it is let go. */
+  kept?: { list(): string[]; forget(): void };
 }
+export interface Can { open: boolean; because?: 'local' | 'runs' | 'page' | 'right' | 'unknown' | 'none'; /** At a host of one's own it could be done with a sign-in like this one. */ own: boolean }
 /** Asked again this often while it is looked at, for what grows. */
 const AGAIN = 1500;
 
-// ─── WE's areas, in WE's order and words ───────────────────────────────────────
-interface Area {
-  key: string;
-  label: string;
-  icon: string;
-  sum: string;
-}
-const AREAS: Area[] = [
-  { key: '', label: 'Overview', icon: 'house', sum: 'You, your theme, every area' },
-  { key: 'account', label: 'Account', icon: 'user-circle', sum: 'Profile and sign-in' },
-  { key: 'appearance', label: 'Appearance', icon: 'palette', sum: 'Light or dark, your theme, reading' },
-  { key: 'ai', label: 'AI & connections', icon: 'sparkle', sum: 'Models and connected apps' },
-  { key: 'devices', label: 'Devices', icon: 'devices', sum: 'Where you are signed in' },
-  { key: 'advanced', label: 'Advanced', icon: 'wrench', sum: 'Camera, backup, network, hosting' },
+// ─── what stands where ───────────────────────────────────────
+export type Place = 'me' | 'host' | 'app';
+interface Page { place: Place; key: string; label: string; icon: string; sum: string; /** The nouns of the host, and of the program around this page, that stand on it. */ holds: string[] }
+export const PAGES: Page[] = [
+  { place: 'me', key: 'keys', label: 'Sign-in and recovery', icon: 'key', sum: 'Your key, your master key, your devices', holds: ['Agent', 'Identity', 'Request', 'Person', 'Device'] },
+  { place: 'me', key: 'profile', label: 'Your profile, field by field', icon: 'identification-card', sum: 'Every name you have here, and this sign-in', holds: ['Profile', 'Session'] },
+  { place: 'host', key: 'ai', label: 'AI models', icon: 'sparkle', sum: 'Which it has, where they run, what they are for', holds: ['Model', 'Standard', 'Endpoint', 'LocalAi', 'Task', 'AiSetup', 'Offered', 'Found', 'Prompt'] },
+  { place: 'host', key: 'apps', label: 'Apps that may use it', icon: 'plugs', sum: 'Who has access, and who asks for it', holds: ['App', 'Asking'] },
+  { place: 'host', key: 'calls', label: 'Calls through it', icon: 'phone', sum: 'A relay, for when a call finds no way', holds: ['Relay'] },
+  { place: 'host', key: 'backup', label: 'Backup', icon: 'archive', sum: 'Your data as a file, and a sealed copy of everything', holds: ['Data', 'Copy'] },
+  { place: 'host', key: 'hosting', label: 'Hosting, and the people on it', icon: 'users-three', sum: 'Who may have their agent here, and who has', holds: ['Host', 'Policy', 'Invite', 'Tenant', 'Account', 'Reach'] },
+  { place: 'host', key: 'credits', label: 'Credits', icon: 'lightning', sum: 'What it costs, what was used, the wallet', holds: ['Hosting', 'Used', 'Wallet'] },
+  { place: 'host', key: 'languages', label: 'Languages', icon: 'translate', sum: 'What it can read and say', holds: ['Language', 'Tongue'] },
+  { place: 'host', key: 'network', label: 'Network and trust', icon: 'globe', sum: 'How it finds others, and whom it takes at their word', holds: ['Network', 'Trusted'] },
+  { place: 'host', key: 'start', label: 'How it starts', icon: 'sliders-horizontal', sum: 'Ports, folders, and what runs from the beginning', holds: ['Settings', 'Setup'] },
+  { place: 'host', key: 'log', label: 'Version and log', icon: 'scroll', sum: 'For when something is wrong', holds: ['Runtime', 'Log', 'Diary'] },
+  { place: 'host', key: 'machine', label: 'The program on this computer', icon: 'laptop', sum: 'Whether it runs, and what it wrote down', holds: [] },
+  { place: 'host', key: 'more', label: 'More', icon: 'dots-three', sum: 'What it says beside all this', holds: [] },
+  { place: 'app', key: 'look', label: 'Themes and reading', icon: 'text-aa', sum: 'Contrast, size of the text, density, motion', holds: [] },
+  { place: 'app', key: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', sum: 'What the keys do', holds: [] },
+  { place: 'app', key: 'kept', label: 'What is kept here', icon: 'hard-drive', sum: 'What this browser remembers of you', holds: [] },
 ];
-const AREA_KEYS = new Set(AREAS.map((a) => a.key).filter(Boolean));
-/** Where a noun of the node or the machine goes when it has a home in an area. */
-const AREA_OF: Record<string, string> = {
-  Profile: 'account', Agent: 'account', Session: 'account',
-  Data: 'advanced',
-  App: 'ai', Standard: 'ai', Model: 'ai', Endpoint: 'ai', LocalAi: 'ai', Task: 'ai',
-  Person: 'devices', Identity: 'devices', Device: 'devices', Request: 'devices', Copy: 'devices',
-  Settings: 'advanced', Runtime: 'advanced', Network: 'advanced', Log: 'advanced', Trusted: 'advanced', Relay: 'advanced', Language: 'advanced', Sound: 'advanced',
+const TITLES: Record<Place, [string, string]> = {
+  me: ['Me', ''], host: ['My host', 'It carries your perspectives and speaks for you.'], app: ['This app', 'Only for this browser, and on no other device.'],
 };
+/** Where one thing stands: a noun, or a page by its key. */
+export function homeOf(name: string): { place: Place; page: string; focus?: string } {
+  if (name === 'Sound') return { place: 'app', page: '', focus: name };
+  const page = PAGES.find((p) => p.key === name) ?? PAGES.find((p) => p.holds.includes(name));
+  return page ? { place: page.place, page: page.key, ...(page.key === name ? {} : { focus: name }) } : name === 'host' || name === 'app' || name === 'me' ? { place: name, page: '' } : { place: 'host', page: 'more', focus: name };
+}
+/**
+ * What a host can do that one may not get at from here. Each is asked of the host's own guards. `runs`: the sentence for a guest. `machine`:
+ * only the program around this page has it, whatever the sign-in.
+ */
+const LACKS: { label: string; noun: string; deed?: string; runs: string; machine?: boolean }[] = [
+  { label: 'Add and change AI models', noun: 'Model', deed: 'add', runs: 'Only who runs this host chooses its models.' },
+  { label: 'A relay for calls', noun: 'Relay', runs: 'Only who runs this host sets up a relay.' },
+  { label: 'Your data as a file', noun: 'Data', deed: 'export', runs: 'Only who runs this host can write files there.' },
+  { label: 'Read a data file back in', noun: 'Data', deed: 'import', runs: 'Only who runs this host can read files there.' },
+  { label: 'Hosting, and the people on it', noun: 'Host', runs: 'Only who runs this host takes people in.' },
+  { label: 'What it costs, and what you have left', noun: 'Hosting', runs: 'Only who runs this host sees this.' },
+  { label: 'Prices', noun: 'Hosting', deed: 'prices', runs: 'Only who runs this host sets the prices.' },
+  { label: 'Wallet', noun: 'Wallet', runs: 'Only who runs this host sees its wallet.' },
+  { label: 'Network', noun: 'Network', runs: 'Only who runs this host sees how it finds others.' },
+  { label: 'How it starts', noun: 'Settings', runs: 'Only who runs this host sees its ports and folders.' },
+  { label: 'Log', noun: 'Log', runs: 'Only who runs this host sees its log.' },
+  { label: 'Start it again', noun: 'Runtime', deed: 'restart', runs: 'Only who runs this host can start it again.' },
+  { label: 'Start and stop, folder and live log', noun: '', runs: '', machine: true },
+  { label: 'A sealed copy of everything, with your keys', noun: 'Copy', deed: 'save', runs: '', machine: true },
+];
+/** The keys, as `main.tsx`, `myside.ts` and `hands.ts` read them. */
+const KEYS: [string, string][] = [
+  ['Enter', 'Open what is chosen'], ['Esc', 'One step back or out'], ['Arrows', 'From one thing to the next'], ['/', 'Write in the line at the bottom'], ['M', 'My side comes up, or sinks'],
+  ['O', 'The outline'], ['Tab', 'In the line: the people, or the agent'], ['Ctrl or ⌘ and Z', 'Take back what you did last'], ['Alt and ←, Alt and →', 'Back and forward'],
+];
 
-/** What the node says that this page does not set: places are made, shared and left at home, where they are. */
+/** Private perspectives and shared ones are made, shared and left at home, where they are. */
 const ELSEWHERE = new Set(['Perspective']);
 
 type Noun = { source: string; name: string; inside: Inside };
 
 export class Sheet {
   private head = el('header');
-  private box: HTMLElement;
-  private nav = el('nav');
+  private box = el('div', 'sheet');
   private main = el('main');
-  private at: { source: string; name: string };
-  /** A noun inside an area somebody asked for by name: its card stands in view. */
+  private at = '';
+  /** A noun somebody asked for by name: it stands open and in view. */
   private focus = '';
+  /** What one was sent to, for as long as one is on that page. */
+  private wanted = '';
   private plain = new Set<string>();
   private lines = new Map<string, Lines>();
   /** What somebody has open in a list: it stays so when the list is drawn again. */
   private opened = new Set<string>();
   private met = new Set<string>();
   private drawn = '';
-  private view?: { key: string; el: HTMLElement; it: { look(): void; dispose(): void } };
+  private views = new Map<string, { look(): void; dispose(): void }>();
   private timer = 0;
   private words = '';
   private held = false;
@@ -97,94 +144,66 @@ export class Sheet {
     this.held = false;
     setTimeout(() => this.look());
   };
-
-  /** The page somebody was on, for a moment after it went: the node may only have started again. */
-  private static left = new Map<string, { at: { source: string; name: string }; when: number }>();
-
-  /** Somebody wants to come to one thing of a place: whichever page of it is drawn next goes there. */
-  static wish?: { source: string; name: string; then?: 'picture' };
-  /** The pages there are now: a wish from outside reaches the one that is looked at without waiting. */
+  /** The pages there are now. */
   private static here = new Set<Sheet>();
-  static seek(wish: NonNullable<typeof Sheet.wish>): void {
-    Sheet.wish = wish;
-    Sheet.lookAll();
-  }
   static lookAll(): void {
     for (const s of Sheet.here) s.look();
   }
-  /** What is to be opened once the page somebody was led to is drawn. */
-  private then?: 'picture';
 
-  /** `sources` are drawn below each other in the list: the place itself, and what belongs to it but is another source. */
-  constructor(private world: Levels, private host: SheetHost, private sources: string[], el_: HTMLElement) {
-    const was = Sheet.left.get(sources.join());
-    this.at = was && Date.now() - was.when < 10_000 ? was.at : { source: sources[0], name: '' };
-    const box = el('div', 'sheet');
-    const cols = el('div', 'cols');
-    cols.append(this.nav, this.main);
-    box.append(this.head, cols);
-    this.box = box;
+  /** `sources`: the host, and the program around this page. `to`: another page of the three places. */
+  constructor(private world: Levels, private host: SheetHost, private sources: string[], private place: Place, el_: HTMLElement, private to: (name: string) => void) {
+    this.box.append(this.head, this.main);
     // While a finger or the mouse is down nothing may be drawn away under it, or the press is lost: what came in is drawn when it lets go.
-    box.addEventListener('pointerdown', () => (this.held = true));
-    el_.ownerDocument.addEventListener('pointerup', this.up);
-    el_.append(box);
+    this.box.addEventListener('pointerdown', () => (this.held = true));
+    document.addEventListener('pointerup', this.up);
+    el_.append(this.box);
     Sheet.here.add(this);
-    this.look();
     world.heard.add(this.look);
-  }
-  setLive(on: boolean): void {
-    clearInterval(this.timer);
-    if (!on) return;
-    this.look();
-    this.timer = window.setInterval(() => (this.lines.size || this.view) && this.look(), AGAIN);
+    this.timer = window.setInterval(() => (this.lines.size || this.views.size) && !document.hidden && this.look(), AGAIN);
   }
   dispose(): void {
-    Sheet.left.set(this.sources.join(), { at: this.at, when: Date.now() });
     clearInterval(this.timer);
     this.world.heard.delete(this.look);
     Sheet.here.delete(this);
-    this.box.ownerDocument.removeEventListener('pointerup', this.up);
-    this.view?.it.dispose();
+    document.removeEventListener('pointerup', this.up);
+    this.leave();
+    this.box.remove();
   }
-  /** Somebody chose something on the left. A noun that lives in an area opens its area, its card in view. */
-  go(source: string, name: string): void {
-    const area = AREA_OF[name] ?? (AREA_KEYS.has(name) ? name : undefined);
-    this.at = area ? { source: this.sources[0], name: area } : { source, name };
-    this.focus = area && !AREA_KEYS.has(name) ? name : '';
-    this.drawn = this.words = '';
+  private leave(): void {
     this.lines.clear();
-    this.opened.clear();
+    for (const v of this.views.values()) v.dispose();
+    this.views.clear();
+  }
+  /** Which nouns are asked after now: a question that waits is not said again on its own page. */
+  shows = (name: string): boolean => this.nouns(this.page()).some((n) => n.name === name);
+  go(page: string, focus = ''): void {
+    this.at = page;
+    this.focus = this.wanted = focus;
+    if (focus) this.opened.add(`fold ${focus}`);
+    this.drawn = this.last = this.words = '';
     this.refused.clear();
+    this.leave();
+    this.main.replaceChildren();
     this.look();
-    this.box.scrollTop = 0;
   }
 
   look = (): void => {
     if (this.held) return;
-    const { wish } = Sheet;
-    if (wish && this.sources.includes(wish.source) && (AREA_KEYS.has(wish.name) || this.world.about(wish.source, wish.name))) return (Sheet.wish = undefined), (this.then = wish.then), this.go(wish.source, wish.name);
-    this.list();
     // What somebody writes in stays until that is over.
     if (this.main.querySelector('.edit')) return;
     const off = this.host.offline?.();
-    // Without a node there are the areas and nothing beside them.
-    if (off && (this.at.source !== this.sources[0] || (this.at.name && !AREA_KEYS.has(this.at.name)))) this.at = { source: this.sources[0], name: '' };
-    const { source, name } = this.at;
-    const page = this.page();
-    const area = !page && (name ? AREA_KEYS.has(name) : source === this.sources[0]);
-    // What the page draws: an area's nouns, or the one noun a page of its own is for. The overview says who one is.
-    const marks = area ? (name ? this.nouns(name) : [this.noun('Profile')].filter((n) => n !== undefined)).map((n) => ({ source: n.source, name: n.name })) : [{ source, name }];
-    const trees = marks.map((m) => this.host.open(m.source, m.name));
-    const d = area ? this.world.about(this.sources[0], '') : this.world.about(source, name);
-    if (!d || (!area && !trees[0])) return;
-    const now = JSON.stringify([name, trees, [...this.plain], this.words, this.world.pending, this.host.mode?.chosen(), off]);
+    const nouns = this.nouns(this.page());
+    const trees = nouns.map((n) => this.host.open(n.source, n.name));
+    const about = [this.host.mode?.chosen(), this.host.themes?.chosen(), off, this.host.at?.(), this.host.whose?.(), this.host.who?.(), !this.at && this.place === 'host' && LACKS.map((l) => this.host.can?.(l.noun, l.deed)), [...this.opened].filter((k) => k.startsWith('fold ')), [...this.plain], this.words, this.world.pending, this.at ? '' : this.pages().map((p) => p.key), Boolean(this.host.leave), this.at === 'machine' && this.machine()];
+    const now = JSON.stringify([about, trees]);
     // Only the lines are others: nothing else is drawn again.
     if (now !== this.drawn) {
       // A view of its own follows by itself: only what can be done under it, and how that went, is drawn again.
-      const flat = (tree: Tree | null) => (tree && this.view?.key === name ? tree[3].map((r) => (r[0] === 'RECORD' ? [part(r, 'CAN'), part(r, 'LAST')] : 0)) : tree && strip(tree));
-      const growing = JSON.stringify([name, trees.map(flat), [...this.plain], this.words, this.world.pending, this.host.mode?.chosen(), off]);
-      if (growing !== this.last) this.draw(source, name, trees), this.unsaid();
-      this.last = growing;
+      const flat = (tree: Tree | null, name: string) => (tree && this.views.has(name) ? tree[3].map((r) => (r[0] === 'RECORD' ? [part(r, 'CAN'), part(r, 'LAST')] : 0)) : tree && strip(tree));
+      const growing = JSON.stringify([about, trees.map((t, i) => flat(t, nouns[i]!.name))]);
+      if (growing !== this.last) this.draw(), this.unsaid();
+      // The views that were drawn just now are known from here on.
+      this.last = JSON.stringify([about, trees.map((t, i) => flat(t, nouns[i]!.name))]);
       this.drawn = now;
     }
     for (const [key, l] of this.lines) {
@@ -194,17 +213,12 @@ export class Sheet {
       const v = t && part(t, f);
       if (v) l.set(v[3].map((x) => String(x[1])));
     }
-    this.view?.it.look();
-    if (this.then === 'picture' && this.pictureField()) (this.then = undefined), this.changePicture();
+    for (const v of this.views.values()) v.look();
   };
   private last = '';
 
-  /** What stands together on a page of its own, when somebody is on it. */
-  private page(): { name: string; inside: Inside[] } | undefined {
-    const all = this.world.about(this.at.source, '')?.inside ?? [];
-    const name = all.find((i) => i.name === this.at.name)?.page;
-    return name ? { name, inside: all.filter((i) => i.page === name) } : undefined;
-  }
+  // ─── what there is ───────────────────────────────────────
+  private page = (): Page | undefined => PAGES.find((p) => p.place === this.place && p.key === this.at);
   /** A noun by name, on whichever source says it. */
   private noun(name: string): Noun | undefined {
     for (const source of this.sources) {
@@ -212,31 +226,36 @@ export class Sheet {
       if (i) return { source, name, inside: i };
     }
   }
-  /** The nouns an area holds, as the sources say them. */
-  private nouns(area: string): Noun[] {
-    return this.sources.flatMap((source) =>
-      (this.world.about(source, '')?.inside ?? [])
-        .filter((i) => !i.page && AREA_OF[i.name] === area)
-        .map((i) => ({ source, name: i.name, inside: i })),
-    );
+  /** What a page holds that is there. On the first page of This app: the camera and the microphone. */
+  private nouns(page: Page | undefined): Noun[] {
+    if (!page) return this.place === 'app' ? [this.noun('Sound')].filter((n) => n !== undefined) : [];
+    if (page.key !== 'more') return page.holds.flatMap((name) => this.sources.flatMap((source) => (this.world.about(source, '')?.inside ?? []).filter((i) => i.name === name).map((inside) => ({ source, name, inside }))));
+    return this.sources.flatMap((source) => (this.world.about(source, '')?.inside ?? []).filter((i) => i.name !== 'Sound' && (!ELSEWHERE.has(i.name) || i.name === this.wanted) && !PAGES.some((p) => p.holds.includes(i.name))).map((inside) => ({ source, name: inside.name, inside })));
   }
-  /** Nouns of a source that no area holds and that stand on no page: a row each, at the end. */
-  private extra(source: string): Inside[] {
-    return (this.world.about(source, '')?.inside ?? []).filter((i) => !i.page && !AREA_OF[i.name] && !ELSEWHERE.has(i.name));
+  /** The program around this page, where there is one that says more than its camera. */
+  private machine(): Tree | null {
+    const source = this.sources.find((s) => s !== this.sources[0]);
+    const p = source ? this.world.panel(`${source}|`) : undefined;
+    return p?.fields.length ? this.host.open(source!, '') : null;
+  }
+  /** Whether any file can be written or read from here. */
+  private writes(): boolean {
+    const { can } = this.host;
+    return !can || Boolean(this.noun('Copy') || can('Data', 'export')?.open || can('Data', 'import')?.open);
+  }
+  private pages(): Page[] {
+    const off = Boolean(this.host.offline?.());
+    return PAGES.filter((p) => p.place === this.place && (p.place === 'app' ? p.key !== 'kept' || this.host.kept : !off && (p.key === 'machine' ? this.machine() : (p.key === 'backup' ? this.writes() : ['ai', 'keys'].includes(p.key) || this.nouns(p).length))));
   }
   /** The records a group has said already. */
   private records(source: string, name: string): Tree[] {
-    this.host.open(source, name.split('/')[0]);
+    this.host.open(source, name.split('/')[0]!);
     return this.host.open(source, name)?.[3].filter((r) => r[0] === 'RECORD') ?? [];
   }
   /** The id of a noun's only or first record, or of the noun itself for a source's own ''. */
   private idOf(source: string, name: string): string {
     const one = this.records(source, name)[0];
     return `${source}|${coded(String(one?.[1] ?? name))}`;
-  }
-  private panelOf(name: string): About | undefined {
-    const n = this.noun(name);
-    return n && this.world.panel(this.idOf(n.source, name));
   }
   /** The actions of a group's head and of its records, in one list. */
   private deedsOf(source: string, name: string): (Ask & { danger: boolean })[] {
@@ -245,93 +264,533 @@ export class Sheet {
     return [...ofGroup, ...ofRecords];
   }
 
-  private list(): void {
-    const parts: Node[] = [];
-    const page = this.page();
-    if (page) {
-      // On a page of its own the areas are one step back.
-      const back = this.row(this.sources[0], '', `‹ ${this.world.about(this.sources[0], '')?.name ?? 'Settings'}`);
-      parts.push(back);
-      for (const i of page.inside) parts.push(this.row(this.at.source, i.name, i.label, i.icon));
-    } else {
-      // The areas of the node, as WE lists them: a tile, the name and the line under it.
-      for (const a of AREAS) {
-        const b = this.row(this.sources[0], a.key, a.label, a.icon, '', a.sum);
-        b.classList.add('arearow');
-        b.dataset.holds = this.nouns(a.key).map((n) => n.name).join(' ');
-        parts.push(b);
-      }
-      // What no area holds, and what belongs to another source, keep a row each. Without a node none of it is one's own.
-      const count = (source: string, i: Inside) => {
-        if (i.one) return '';
-        const g = this.host.open(source, '')?.[3].find((x) => x[0] === 'GROUP' && textOf(x, 'NAME') === i.name);
-        return g && part(g, 'COUNT') ? String(part(g, 'COUNT')![1]) : '';
-      };
-      for (const source of this.host.offline?.() ? [] : this.sources) {
-        const d = this.world.about(source, '');
-        if (!d) continue;
-        const own: Node[] = [];
-        for (const i of this.extra(source)) own.push(this.row(source, i.name, i.label, i.icon, count(source, i)));
-        // A page of its own is one row here, and leads to the first of it.
-        for (const i of d.inside) if (i.page && d.inside.find((x) => x.page === i.page) === i) own.push(this.row(source, i.name, `${i.page} ›`, i.icon));
-        if (source !== this.sources[0]) own.unshift(this.row(source, '', d.name));
-        parts.push(...own);
-      }
-    }
-    const now = parts.map((p) => (p as HTMLElement).outerHTML).join('');
-    if (now === this.listed) return;
-    this.listed = now;
-    this.nav.replaceChildren(...parts);
-  }
-  private listed = '';
-  /** A row of the nav: the noun's tile, its name, and how many it holds or what it sums to. */
-  private row(source: string, name: string, label: string, ic = '', note = '', sub = ''): HTMLButtonElement {
-    const b = el('button');
-    b.type = 'button';
-    b.dataset.go = `${source}|${name}`;
-    if (ic) b.prepend(icon(ic, 'nic'));
-    const text = el('span', 'btext');
-    text.append(el('span', 'blabel', label));
-    if (sub) text.append(el('span', 'sum', sub));
-    b.append(text);
-    if (this.at.source === source && this.at.name === name) b.setAttribute('aria-current', 'true');
-    if (note) b.append(el('span', 'num', note));
-    b.onclick = () => this.go(source, name);
-    return b;
-  }
-
-  private draw(source: string, name: string, trees: (Tree | null)[]): void {
-    this.lines.clear();
-    this.view?.it.dispose();
-    this.view = undefined;
+  // ─── the pages ───────────────────────────────────────
+  private draw(): void {
+    // What had the focus is made anew.
+    const at = document.activeElement;
+    const key = this.main.contains(at) ? at?.closest<HTMLElement>('[data-row]')?.dataset.row : undefined;
+    this.leave();
     this.top();
-    if (this.page() || name || source !== this.sources[0]) {
-      if (this.page() || !AREA_KEYS.has(name)) return this.nounPage(source, name, trees[0]!);
-      return this.area(name);
-    }
-    return this.overview();
-  }
-  /** What it is, above everything: its name and what it is for. */
-  private top(): void {
-    const own = this.world.about(this.at.source, '')!;
-    const kept = own.kept;
     const page = this.page();
-    // The areas belong to the node: a page of another source (the machine) is named by itself.
-    const area = this.at.source === this.sources[0] ? AREAS.find((a) => a.key === this.at.name) : undefined;
-    const [name, whatFor] = page ? [page.name, page.inside[0].whatFor] : area ? [area.label, area.sum] : [own.name, own.whatFor];
-    const off = this.host.offline?.();
-    const now = JSON.stringify([name, whatFor, kept, Boolean(off)]);
+    this.main.replaceChildren(...(page ? this.second(page) : this.place === 'host' ? this.hostFirst() : this.appFirst()));
+    if (this.focus) {
+      const to = this.main.querySelector<HTMLElement>(`[data-card="${this.focus}"]`);
+      if (to) (this.focus = ''), setTimeout(() => to.scrollIntoView({ block: 'nearest' }));
+    }
+    if (key) this.main.querySelector<HTMLElement>(`[data-row="${CSS.escape(key)}"] :is(button, we-button, we-select, we-switch, summary), button[data-row="${CSS.escape(key)}"]`)?.focus();
+  }
+  private top(): void {
+    const page = this.page();
+    const [name, sum] = page ? [page.label, page.sum] : TITLES[this.place];
+    const now = `${name}|${sum}`;
     if (now === this.headed) return;
     this.headed = now;
-    const row = el('div', 'head');
-    const mach = el('span', 'mach');
-    mach.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 10h.01M7 14h.01M11 10h6M11 14h6"/></svg>';
-    const words = el('div');
-    words.append(el('h1', '', name), el('span', 'for', `${whatFor}.`.replace(/\.\.$/, '.')));
-    row.append(mach, words);
-    this.head.replaceChildren(row, page ? el('span') : off ? el('p', 'lead', 'Not connected to a node.') : el('p', 'lead', `Everything on this page comes from what it says about itself. A new setting there appears here by itself.${kept ? ` The rules are kept by ${this.world.panel(`${this.at.source}|`)?.kept?.who ?? kept.by}. ${kept.what}` : ''}`));
+    const h = el('h1', '', name);
+    h.id = `${this.place}-title`;
+    this.head.replaceChildren(h, el('p', 'lead', sum && `${sum}.`.replace(/\.\.$/, '.')));
   }
   private headed = '';
+  /** A line that leads one deeper. */
+  private way(page: Page): HTMLElement {
+    const b = el('button', 'way');
+    b.type = 'button';
+    b.dataset.go = b.dataset.row = page.key;
+    const text = el('span', 'btext');
+    text.append(el('span', 'sname', page.key === 'log' && !this.noun('Log') && !this.noun('Diary') ? 'Version' : page.label), el('span', 'ssub', page.sum));
+    b.append(icon(page.icon, 'nic'), text, icon('caret-right', 'caret'));
+    b.onclick = () => this.to(page.key);
+    return b;
+  }
+  private ways(): HTMLElement {
+    const box = el('nav', 'ways');
+    box.setAttribute('aria-label', TITLES[this.place][0]);
+    box.append(...this.pages().map((p) => this.way(p)));
+    return box;
+  }
+
+  private hostFirst(): Node[] {
+    const off = this.host.offline?.();
+    if (off) return [this.connectCard('Your host carries your perspectives, your AI models, your calls and your backup. Connect to see and change them.', off)];
+    const at = this.host.at?.();
+    const [whose, who] = [this.host.whose?.(), this.host.who?.()];
+    const card = this.card({ name: 'connection', children: [
+      this.srow(at?.name ?? 'Your host', { icon: 'hard-drives', divided: false, sub: at?.says, end: this.host.door && this.host.leave ? [this.sbtn('Connection', () => this.host.door!())] : [] }),
+      ...(who ? [this.srow('Address', { icon: 'link', end: [el('span', 'value', who.url)] })] : []),
+      ...(whose ? [this.srow('Who runs it', { icon: 'user-circle', end: [el('span', 'value', whose === 'guest' ? (who?.byCoasys ? 'Coasys' : who?.name ?? 'Somebody else: you are a guest here') : whose === 'own' ? 'You: it is your own host' : 'You: this app runs it, on this computer')] })] : []),
+      ...(this.host.change ? [this.srow('Change host', { icon: 'arrows-left-right', sub: 'Signs you out of this host. Then pick another, or add one by its address. Your perspectives stay on this one.', end: [this.sureBtn('Change host', () => this.host.change!(), { confirm: 'Change host? You are signed out of this host — your perspectives stay on it.' })] })] : []),
+    ] });
+    return [card, this.ways(), ...this.lacking()];
+  }
+  /** What can not be done here now, by when one would have it, each with the true reason. It is said to a screen reader too. */
+  private lacking(): Node[] {
+    const { can } = this.host;
+    if (!can) return [];
+    const sets: Record<'right' | 'own' | 'app', HTMLElement[]> = { right: [], own: [], app: [] };
+    const guest = this.host.whose?.() === 'guest';
+    for (const it of LACKS) {
+      if (it.machine) {
+        if (this.host.whose?.() !== 'program') sets.app.push(this.grey(it.label, 'Only on the computer the host runs on. The app runs one there.'));
+        continue;
+      }
+      const c = can(it.noun, it.deed);
+      if (!c || c.open) continue;
+      if (c.because === 'right') sets.right.push(this.grey(it.label, 'This sign-in has no right to it.'));
+      else if (c.because === 'none') sets.app.push(this.grey(it.label, 'This host is of a version that can not do it.'));
+      else if (c.because === 'unknown') sets.right.push(this.grey(it.label, 'The host did not say what this sign-in may do.'));
+      else if (c.because === 'runs') sets[c.own ? 'own' : 'app'].push(this.grey(it.label, `${it.runs} ${c.own ? 'At your own you can.' : 'In the desktop app you have your own.'}`));
+      else if (c.because === 'local') sets.app.push(this.grey(it.label, 'Only on the computer the host runs on.'));
+      else sets.app.push(this.grey(it.label, guest ? 'A sign-in in a browser does not get this from a host.' : 'A sign-in in a browser does not get this from a host, your own either.'));
+    }
+    const group = (title: string, lead: string, all: HTMLElement[], end: Node[] = []): Node[] => {
+      if (!all.length) return [];
+      const list = el('ul', 'greyed');
+      list.append(...all);
+      return [this.card({ name: `lacks ${title}`, title, sub: lead, children: [list, ...end] })];
+    };
+    return [
+      ...group('With a new sign-in', 'You signed in before this page asked for these, or to look only.', sets.right, this.host.anew ? [this.sbtn('Sign in again to use this', () => this.host.anew!(), { variant: 'solid' })] : []),
+      ...group('With a host of your own', 'Not at this one: you are a guest here.', sets.own),
+      ...group('In the desktop app', guest ? 'It runs a host of your own, on your computer.' : 'It runs the host on your computer, and may do all of it there.', sets.app),
+    ];
+  }
+  /** A row whose doing is on another device: it says where, and is grey here. */
+  private far(here: boolean, row: HTMLElement): HTMLElement {
+    if (here) return row;
+    row.classList.add('lacks');
+    row.querySelector('.sname')?.after(el('span', 'unseen', 'Not available here. '));
+    return row;
+  }
+  /** One of them. */
+  private grey(label: string, why: string): HTMLElement {
+    const row = el('li');
+    row.append(el('span', 'sname', label), el('span', 'unseen', '. Not available now. '), el('span', 'ssub', why));
+    return row;
+  }
+  private appFirst(): Node[] {
+    const off = this.host.offline?.();
+    const { themes } = this.host;
+    return [
+      ...(off ? [this.connectCard('Nobody is signed in. Your perspectives are there once you connect. How this app looks, the camera and the microphone work without.', off)] : []),
+      this.card({ name: 'look', title: 'How it looks', children: [
+        this.srow('Light or dark', { divided: false, sub: 'For every theme that has both sides', end: [this.segments()] }),
+        this.srow('Your theme', { sub: 'In every perspective that sets none', end: themes ? [this.selectEl(themes.list.map((t) => ({ value: t.id, label: t.label })), themes.chosen(), (v) => (themes.choose(v), this.anew()), 'Your theme')] : [this.pill('Built in')] }),
+      ] }),
+      ...this.sound(),
+      this.ways(),
+      ...(this.host.leave ? [this.card({ name: 'leave', children: [this.srow('Log out', { icon: 'sign-out', divided: false, sub: 'Signs you out in this browser. Your perspectives stay on your host.', end: [this.sureBtn('Log out', () => this.host.leave!(), { tone: 'danger', confirm: 'Log out of this session? Your perspectives stay on your host. What this browser keeps of them is removed, and you leave a call you are in.' })] })] })] : []),
+    ];
+  }
+  private anew(): void {
+    this.last = this.drawn = '';
+    this.look();
+  }
+
+  private second(page: Page): Node[] {
+    const off = this.host.offline?.();
+    if (off && page.place !== 'app') return [this.connectCard(TITLES.host[1], off)];
+    const nouns = this.nouns(page);
+    const rest = (skip: string[]): Node[] => this.folds(nouns.filter((n) => !skip.includes(n.name)));
+    switch (page.key) {
+      case 'keys': return [...this.security(), ...rest(['Agent'])];
+      case 'ai': return [...this.models(), ...rest(['Model', 'Standard', 'Endpoint', 'LocalAi', 'Task', 'AiSetup'])];
+      case 'apps': return [...this.connected(), ...rest(['App'])];
+      case 'backup': return [...this.backup(), ...rest(['Data'])];
+      case 'machine': return this.programme();
+      case 'look': return this.appearance();
+      case 'shortcuts': return [this.card({ children: KEYS.map(([k, what], i) => this.srow(what, { divided: i > 0, end: [el('kbd', '', k)] })) })];
+      case 'kept': return this.remembered();
+      default: return rest([]);
+    }
+  }
+  /** Each noun of a page: one or two stand open, of more the first, and the others open in place. */
+  private folds(nouns: Noun[]): Node[] {
+    return nouns.map((n, i) => {
+      const { name, inside } = n;
+      // The only one is what the page is about, and needs no name of its own.
+      if (nouns.length === 1) return this.card({ name, ...(this.nouns(this.page()).length > 1 ? { title: inside.label, sub: `${inside.whatFor}.`.replace(/\.\.$/, '.') } : {}), children: this.body(n) });
+      const box = el('details', 'card folded');
+      box.dataset.card = box.dataset.row = name;
+      const key = `fold ${name}`;
+      if (!this.met.has(key)) { this.met.add(key); if (i === 0 || nouns.length === 2) this.opened.add(key); }
+      const head = el('summary');
+      const words = el('span', 'btext');
+      const count = !inside.one && part(this.host.open(n.source, name) ?? ['', null, false, []], 'COUNT');
+      words.append(el('span', 'sname', inside.label), el('span', 'ssub', `${inside.whatFor}.`.replace(/\.\.$/, '.')));
+      head.append(words, ...(count ? [el('span', 'num', String(count[1]))] : []));
+      box.append(head);
+      box.open = this.opened.has(key);
+      if (box.open) box.append(...this.body(n));
+      box.addEventListener('toggle', () => {
+        if (!box.isConnected || box.open === this.opened.has(key)) return;
+        if (box.open) this.opened.add(key); else this.opened.delete(key);
+        this.anew();
+      });
+      return box;
+    });
+  }
+
+  /** Signing in and recovery. The master key and the recovery phrase are deeds of the program that holds them, found by name. */
+  private security(): Node[] {
+    const agent = this.noun('Agent');
+    const ap = agent && this.world.panel(this.idOf(agent.source, 'Agent'));
+    const did = this.world.me(this.sources[0]!) || '';
+    const persons = this.noun('Person');
+    const many = persons ? this.records(persons.source, 'Person').length > 1 : false;
+    const unlocked = ap?.fields.find((f) => f.name === 'isUnlocked')?.value;
+    const identity = this.noun('Identity');
+    const ideeds = identity ? this.deedsOf(identity.source, 'Identity') : [];
+    const rotate = ideeds.find((d) => /replace the master key/i.test(d.title));
+    const restore = ideeds.find((d) => /bring one back/i.test(d.title));
+    const lock = agent ? this.deedButtons(this.idOf(agent.source, 'Agent'), { keep: (a) => /lock|unlock/i.test(a.title) }) : [];
+    const leave = persons && this.deedsOf(persons.source, 'Person').find((d) => /leave|unlink|remove this/i.test(d.title));
+    const add = persons && this.deedsOf(persons.source, 'Person').find((d) => d !== leave && (d.makes || /add|link|creat/i.test(d.title)));
+    const card = this.card({
+      name: 'Agent', title: 'Sign-in and recovery', sub: 'Nobody can reset your key for you. Keep your recovery phrase somewhere safe.',
+      children: [
+        this.srow('Sign-in key', { icon: 'key', divided: false, sub: `${many ? 'The same on all your devices' : 'What you are known by at this host'}. Perspectives use it to identify you.`, end: did ? [this.sbtn('Copy', () => void navigator.clipboard?.writeText(did), { icon: 'copy' })] : [] }),
+        ...(did ? [el('div', 'didline', did)] : []),
+        this.far(Boolean(rotate), this.srow('Master key', { icon: 'shield-check', sub: `Links and removes your devices. Keep it on a device you trust.${rotate ? '' : ' It is replaced on the device that holds it: your phone, or the Coasys Browser app.'}`, end: rotate ? [this.askBtn('Replace master key', rotate)] : [] })),
+        // The lock of the host's own keys: whether they are open, and the way to change that.
+        ...(lock.length ? [this.srow(unlocked === 'yes' ? 'Unlocked on this host' : 'Unlock on this host', { icon: 'fingerprint', sub: unlocked === 'yes' ? 'The key is open while the host runs.' : 'With the passphrase it was started with', end: lock })] : []),
+        this.far(Boolean(restore), this.srow('Recovery phrase', { icon: 'lock-key', sub: `Shown once when you made your identity. Use it to restore your identity on a new device or replace your master key.${restore ? '' : ' To restore, take “Bring one back” in the Coasys Browser app, on a computer that has no identity yet.'}`, end: restore ? [this.askBtn('Restore with recovery phrase', restore)] : [] })),
+        ...(leave ? [this.srow('Remove this computer', { icon: 'trash', sub: 'It leaves your identity and is signed out. What it did before stays yours.', end: [this.sbtn('Remove', () => this.ask(leave, card), { tone: 'danger' })] })] : []),
+        ...(add ? [this.srow('Add a device', { icon: 'plus', sub: 'It gets a copy of your key.', end: [this.askBtn('Add a device', add)] })] : []),
+        ...(agent && ap ? this.fields(this.idOf(agent.source, 'Agent'), ['did']) : []),
+        ...(agent ? this.missing('Agent') : []),
+      ],
+    });
+    return [card];
+  }
+  /** The program around this page: whether the host in it runs, and its last lines. */
+  private programme(): Node[] {
+    const source = this.sources.find((s) => s !== this.sources[0]);
+    return source ? [this.card({ name: 'machine', title: this.world.about(source, '')?.name, children: this.thing(`${source}|`) })] : [];
+  }
+  private remembered(): Node[] {
+    const { kept } = this.host;
+    if (!kept) return [];
+    const all = kept.list();
+    return [this.card({ children: [
+      ...(all.length ? all.map((text, i) => this.srow(text, { divided: i > 0 })) : [el('p', 'for', 'Nothing yet.')]),
+      this.srow('Forget all of this', { icon: 'trash', sub: 'This browser begins as new. You are signed out, and nothing at your host is changed.', end: [this.sureBtn('Forget', () => kept.forget(), { tone: 'danger', confirm: 'Forget all of this in this browser?' })] }),
+    ] })];
+  }
+
+  private connectCard(text: string, off: { going?: string }): HTMLElement {
+    return this.card({
+      name: 'offline',
+      children: [
+        this.srow(off.going ? `Connecting to ${off.going}…` : 'Connect to your host', {
+          icon: 'plugs',
+          divided: false,
+          sub: text,
+          end: off.going || !this.host.door ? [] : [this.sbtn('Connect', () => this.host.door!(), { variant: 'solid' })],
+        }),
+      ],
+    });
+  }
+
+  /** Light, dark or the system's, as three segments — WE's themeModeSegments on the browser's Look. */
+  private segments(): HTMLElement {
+    const row = el('div', 'segments');
+    const now = this.host.mode?.chosen() ?? 'glow-dark';
+    for (const [id, label, glyph] of [
+      ['glow-light', 'Light', 'sun'],
+      ['glow-dark', 'Dark', 'moon'],
+      ['system', 'System', 'circle-half'],
+    ] as const) {
+      const b = document.createElement('we-button');
+      b.setAttribute('size', 'sm');
+      b.setAttribute('variant', now === id ? 'soft' : 'ghost');
+      b.setAttribute('aria-pressed', String(now === id));
+      b.dataset.look = id;
+      b.append(icon(glyph, ''));
+      b.append(document.createTextNode(label));
+      b.addEventListener('click', () => {
+        this.host.mode?.choose(id);
+        this.last = this.drawn = '';
+        this.look();
+      });
+      row.append(b);
+    }
+    return row;
+  }
+
+  /** Whose theme a perspective shows, and what one needs to read comfortably: WE's own display choices, kept on this device. */
+  private appearance(): Node[] {
+    const prefs = display.get();
+    /** A display choice is kept, then the page is drawn again. */
+    const keep = (): void => {
+      this.last = this.drawn = '';
+      this.look();
+    };
+    const displayRow = (
+      label: string,
+      icon: string,
+      hint: string,
+      options: { value: string; label: string }[],
+      now: string,
+      send: (v: string) => void,
+      divided: boolean,
+    ) =>
+      this.srow(label, {
+        icon,
+        divided,
+        sub: hint,
+        end: [this.selectEl(options, now, (v) => (send(v), keep()), label)],
+      });
+    return [
+      this.card({
+        title: 'Themes of perspectives',
+        children: [
+          this.srow('Let perspectives theme the whole window', {
+            icon: 'planet',
+            divided: false,
+            sub: 'Off, a perspective themes its own content and the window keeps your theme. On, while you are in one with a theme of its own, the whole window wears it, the bar too. Your home and these pages keep yours.',
+            end: [this.switchEl(display.themeScopeGlobal(), (v) => (display.setThemeScopeGlobal(v), this.host.redraw?.(), keep()), 'Let perspectives theme the whole window')],
+          }),
+          this.srow('Let templates bring their own theme', {
+            icon: 'swatches',
+            sub: 'On, switching to a template designed for a particular theme switches the look with it, and switching back restores what you had. Off, only you and the perspective decide the theme. A theme you pick for one always wins either way.',
+            end: [this.switchEl(display.useTemplateTheme(), (v) => (display.setUseTemplateTheme(v), this.host.redraw?.(), keep()), 'Let templates bring their own theme')],
+          }),
+        ],
+      }),
+      this.card({
+        title: 'Display',
+        sub: 'What you need to read comfortably. These apply in every perspective, whatever its theme.',
+        children: [
+          displayRow(
+            'Contrast',
+            'circle-half',
+            'More separates text, borders and controls from what is behind them.',
+            [
+              { label: 'Follow system', value: 'system' },
+              { label: 'Standard', value: 'standard' },
+              { label: 'More', value: 'more' },
+            ],
+            String(prefs.contrast ?? 'system'),
+            (v) => display.set('contrast', v as 'standard' | 'more' | 'system'),
+            false,
+          ),
+          this.srow('Recommended accessibility', {
+            icon: 'person-simple',
+            sub: 'Hold every theme to the recommended contrast, and underline links in running text, even in a theme designed otherwise.',
+            end: [
+              this.switchEl(
+                prefs.recommendedAccessibility === true || prefs.contrast === 'more',
+                (v) => (display.set('recommendedAccessibility', v), keep()),
+                'Recommended accessibility',
+                prefs.contrast === 'more',
+              ),
+            ],
+          }),
+          displayRow(
+            'Text size',
+            'text-aa',
+            'Larger or smaller than the theme sets it.',
+            [
+              { label: '90%', value: '0.9' },
+              { label: '100%', value: '1' },
+              { label: '115%', value: '1.15' },
+              { label: '130%', value: '1.3' },
+              { label: '150%', value: '1.5' },
+            ],
+            String(prefs.textSize ?? '1'),
+            (v) => display.set('textSize', Number(v)),
+            true,
+          ),
+          displayRow(
+            'Density',
+            'rows',
+            'How much room things take.',
+            [
+              { label: 'Compact', value: 'compact' },
+              { label: 'Normal', value: 'normal' },
+              { label: 'Roomy', value: 'roomy' },
+            ],
+            String(prefs.density ?? 'normal'),
+            (v) => display.set('density', v as 'compact' | 'normal' | 'roomy'),
+            true,
+          ),
+          displayRow(
+            'Motion',
+            'wind',
+            'Reduced stops transitions and animations.',
+            [
+              { label: 'Follow system', value: 'system' },
+              { label: 'Full', value: 'full' },
+              { label: 'Reduced', value: 'reduced' },
+            ],
+            String(prefs.motion ?? 'system'),
+            (v) => display.set('motion', v as 'full' | 'reduced' | 'system'),
+            true,
+          ),
+        ],
+      }),
+    ];
+  }
+
+  /** Camera & microphone: what calls capture with on this computer. */
+  private sound(): Node[] {
+    const out: Node[] = [];
+    const sound = this.noun('Sound');
+    if (sound) {
+      const w = this.words.toLowerCase();
+      const all = this.records(sound.source, 'Sound');
+      const rows: Node[] = [];
+      // Microphone and camera stand open: there is no list of them to choose from first.
+      if (all.length) for (const r of all.filter((r) => !w || titleOf(r).toLowerCase().includes(w))) rows.push(...this.thing(`${sound.source}|${coded(String(r[1]))}`));
+      else {
+        const id = this.idOf(sound.source, 'Sound');
+        rows.push(...this.fields(id, [], this.words));
+        if (!w) rows.push(...this.deedButtons(id));
+      }
+      if (rows.length || !w) {
+        out.push(this.card({ name: 'Sound', title: 'Camera and microphone', sub: 'What calls take you with, on this device.', children: rows }));
+      }
+    }
+    return out;
+  }
+
+  /** Backup: two different files, each named for what it holds. */
+  private backup(): Node[] {
+    const out: Node[] = [];
+    // The data layer writes your data and nothing else — no keys, no recovery phrase; the machine writes a sealed copy
+    // of everything, keys and all, for a restore or a move. Its deeds are found by name, so the row can not bind to a
+    // file that holds more than it says.
+    const data = this.noun('Data');
+    const ddeeds = data ? this.deedsOf(data.source, 'Data') : [];
+    const copies = this.noun('Copy');
+    const cdeeds = copies ? this.deedsOf(copies.source, 'Copy') : [];
+    const exportDeed = ddeeds.find((d) => d.id.endsWith('/!export'));
+    const importDeed = ddeeds.find((d) => d.id.endsWith('/!import'));
+    const saveCopy = cdeeds.find((d) => d.id.endsWith('/!save'));
+    const bringCopy = cdeeds.find((d) => d.id.endsWith('/!bring'));
+    // Where a row's deed is not offered here, its line says where it is.
+    const files = (deed: unknown) => (deed ? '' : ' Not on this host: it is done on one that can write files.');
+    const inApp = (deed: unknown) => (deed ? '' : ' Done in the Coasys Browser app, for the host it runs itself.');
+    out.push(
+      this.card({
+        name: 'Data',
+        title: 'Backup',
+        sub: 'Two different files, written only when you ask for them.',
+        children: [
+          this.srow('Your data as a file', {
+            icon: 'archive',
+            divided: false,
+            sub: `The data layer writes what it holds into one file, as text another host can read. It does not hold your keys or your recovery phrase.${files(exportDeed)}`,
+            end: exportDeed ? [this.askBtn('Export…', exportDeed, { icon: 'export' })] : [],
+          }),
+          this.srow('Read a data file back in', {
+            icon: 'upload-simple',
+            sub: `What is in the file comes beside what is here. Only take a file you wrote yourself.${files(importDeed)}`,
+            end: importDeed ? [this.askBtn('Choose file…', importDeed)] : [],
+          }),
+          this.srow('A sealed copy of everything', {
+            icon: 'key',
+            sub: `Written by the machine: your agent with its keys, your perspectives and your settings, in one file sealed with a password you give it. The only way to have this agent on another computer, or again after the disk broke.${inApp(saveCopy)}`,
+            end: saveCopy ? [this.askBtn('Save a copy…', saveCopy, { icon: 'export' })] : [],
+          }),
+          this.srow('Put a sealed copy back', {
+            icon: 'upload-simple',
+            sub: `The copy replaces what is here now; what is here now is kept in a folder beside.${inApp(bringCopy)}`,
+            end: bringCopy ? [this.askBtn('Choose file…', bringCopy)] : [],
+          }),
+        ],
+      }),
+    );
+    return out;
+  }
+  /** The models the host has, and where they run. */
+  private models(): Node[] {
+    const out: Node[] = [];
+    const host = el('div', 'we-ai-setup');
+    out.push(host);
+    const source = this.sources.find(source => this.host.open(source, 'AiSetup'));
+    const settings = source ? { source } : undefined;
+    if (settings) {
+      // The prompts are read when somebody looks: here one does, and “remove” is on the one that is read.
+      this.host.open(settings.source, 'Prompt');
+      const address = this.records(settings.source, 'AiSetup')[0]?.[1] ?? 'AiSetup/-';
+      if (address) this.views.set('AiSetup', this.host.mount('node/ai-setup', settings.source, String(address), host, route => {
+        const [address_, action, detectedUrl, detectedKind] = route.split('|');
+        const noun = address_.split('/')[0];
+        if (!['AiSetup', 'Model', 'Endpoint', 'LocalAi', 'Prompt'].includes(noun) || !action) return;
+        const at = ['LocalAi', 'AiSetup'].includes(noun) ? this.idOf(settings.source, noun) : `${settings.source}|${coded(address_)}`;
+        const deeds = this.world.deeds(at);
+        const deed = deeds.find(d => d.id.endsWith(`/!${action}`)) ?? (noun === 'LocalAi' && action === 'install' ? deeds.find(d => d.id.endsWith('/!choose')) : undefined);
+        if (!deed) { host.after(el('p', 'note', 'This action is not available for this connection.')); return; }
+        if (noun === 'Endpoint' && action === 'add' && detectedUrl) {
+          const service = ['ollama', 'llama-server', 'vllm', 'anthropic', 'openai'].includes(detectedKind) ? detectedKind : 'custom';
+          this.ask({ ...deed, now: { ...deed.now, baseUrl: detectedUrl, service, protocol: detectedKind } }, host);
+          return;
+        }
+        if (!deed.params.length && !deed.confirm && !deed.secret) this.send(deed, {});
+        else this.ask(action === 'settingsEdit' ? { ...deed, fresh: true } : deed, host);
+      }));
+      else host.textContent = 'Loading AI settings…';
+    } else host.textContent = !this.noun('App') && !this.noun('Profile') ? 'Connect to your host to set up AI.' : this.host.noAi?.() ?? 'This connection may not use the AI of your host.';
+    return out;
+  }
+  /** The apps that act as you, with what each may do. */
+  private connected(): Node[] {
+    const apps = this.noun('App');
+    if (!apps) return [];
+    const box = el('div', 'we-connected-apps');
+    box.dataset.card = 'App';
+    this.views.set('App', this.host.mount('node/connected-apps', apps.source, 'ConnectedApps/-', box, route => {
+      const split = route.lastIndexOf('|');
+      if (!route.startsWith('App/') || split < 5) return;
+      const id = `${apps.source}|${coded(route.slice(0, split))}`;
+      const deed = this.world.deeds(id).find(d => d.id === `${id}/!${route.slice(split + 1)}`);
+      if (deed) this.ask(deed, box);
+    }));
+    return [box];
+  }
+
+  // ─── one noun ───────────────────────────────────────
+  /** A noun: the view it has of its own, its fields, or the records it lists. */
+  private body({ source, name }: Noun): Node[] {
+    const d = this.world.about(source, name);
+    const tree = this.host.open(source, name);
+    if (!d || !tree) return [el('p', 'for', 'loading')];
+    const out: Node[] = [];
+    // The views for things of a host are those that came with this browser, and only for one's own host.
+    const foreign = this.world.foreign(source);
+    if (foreign) out.push(el('p', 'note', 'This is not your host: it can only be read here.'));
+    const why = waiting(tree);
+    const view = !foreign ? this.host.view(name) : undefined;
+    const records = tree[3].filter((r) => r[0] === 'RECORD');
+    if (view && records.length) {
+      const b = el('button', 'link', this.plain.has(name) ? 'As its own view' : 'As a plain list');
+      b.type = 'button';
+      b.dataset.plain = name;
+      b.onclick = () => (this.plain.has(name) ? this.plain.delete(name) : this.plain.add(name), this.look());
+      out.push(b);
+    }
+    if (why) out.push(el('p', why === 'loading' ? 'for' : 'note', why === 'loading' ? 'loading' : `${why}.`));
+    if (view && records.length && !this.plain.has(name)) {
+      const box = el('div', 'own');
+      this.views.set(name, this.host.mount(view, source, String(records[0]![1]), box, (to) => this.to(to)));
+      return [...out, box, ...this.deedButtons(`${source}|${coded(String(records[0]![1]))}`), ...this.said(records[0]!)];
+    }
+    const one = this.world.about(source, '')?.inside.find((i) => i.name === name)?.one;
+    if (d.kind !== 'GROUP') out.push(...this.thing(`${source}|${coded(name)}`));
+    else if (one) for (const r of records) out.push(...this.thing(`${source}|${coded(String(r[1]))}`));
+    else {
+      out.push(...this.deedButtons(`${source}|${coded(name)}`), ...this.said(tree));
+      // The only one there is stands open, until somebody shuts it.
+      const only = records.length === 1 ? String(records[0]![1]) : '';
+      if (only && !this.met.has(only)) this.met.add(only), this.opened.add(only);
+      for (const r of records) out.push(this.recordRow(source, r));
+      if (!records.length && !why) out.push(el('p', 'for', 'There is none.'));
+    }
+    if (d.kept) out.push(el('p', 'for', `The rules are kept by ${this.world.panel(`${source}|`)?.kept?.who ?? d.kept.by}. ${d.kept.what}`));
+    const missing = (d.each ?? d).missing;
+    if (missing.length) out.push(el('p', 'for', `Not said here: ${missing.join('; ')}.`));
+    return out;
+  }
 
   // ─── WE's pieces, in the browser's DOM ─────────────────────────────────────
   /** A card of an area: on the surface, bordered, with its head when it has a title. */
@@ -351,10 +810,6 @@ export class Sheet {
     }
     card.append(...(opts.children ?? []));
     return card;
-  }
-  /** A small heading over a group of cards: "PROFILE", "SECURITY". */
-  private ghead(label: string): HTMLElement {
-    return el('h3', 'ghead', label);
   }
   /** A small badge in its tone: "Built in", "Ready", "Running". */
   private pill(label: string, opts: { icon?: string; tone?: string } = {}): HTMLElement {
@@ -381,16 +836,6 @@ export class Sheet {
     if (opts.tone) b.setAttribute('tone', opts.tone);
     if (opts.icon) b.append(icon(opts.icon, ''));
     b.append(document.createTextNode(label));
-    b.addEventListener('click', onClick);
-    return b;
-  }
-  /** A ghost button holding only a glyph, named for whoever cannot see it. */
-  private iconBtn(glyph: string, label: string, onClick: () => void): HTMLElement {
-    const b = document.createElement('we-button');
-    b.setAttribute('variant', 'ghost');
-    b.setAttribute('size', 'sm');
-    b.setAttribute('label', label);
-    b.append(icon(glyph, ''));
     b.addEventListener('click', onClick);
     return b;
   }
@@ -541,32 +986,12 @@ export class Sheet {
         row.after(box);
         this.host.ask(act, box, () => (box.remove(), (this.last = this.drawn = ''), this.look()));
       }, { tone: act.danger ? 'danger' : undefined });
+      b.dataset.act = act.title;
       row.append(b);
     }
     const note = this.world.noteOf(id);
     if (note) row.append(el('span', 'note', note));
     return row.childElementCount ? [row] : [];
-  }
-  /** A noun as a card: its fields, or the records it lists, each folded open on press. */
-  private nounCard(name: string, opts: { title?: string; sub?: string; action?: Node; skip?: string[]; children?: Node[] } = {}): Node {
-    const n = this.noun(name);
-    if (!n) return el('span');
-    const tree = this.host.open(n.source, name);
-    const records = tree?.[3].filter((r) => r[0] === 'RECORD') ?? [];
-    const children: Node[] = [];
-    const why = tree && waiting(tree);
-    if (n.inside.one) {
-      const id = this.idOf(n.source, name);
-      children.push(...this.fields(id, opts.skip ?? []), ...this.deedButtons(id));
-      if (records[0]) children.push(...this.said(records[0]));
-    } else if (records.length) {
-      for (const r of records) children.push(this.recordRow(n.source, r));
-      const make = this.deedsOf(n.source, name).find((d) => d.makes);
-      if (make) children.push(this.askBtn(`New ${n.inside.label.toLowerCase()}`, make, { icon: 'plus' }));
-    } else children.push(el('p', 'for', why ? `${why}.` : 'There is none.'));
-    children.push(...this.missing(name));
-    children.push(...(opts.children ?? []));
-    return this.card({ name, title: opts.title ?? n.inside.label, sub: opts.sub ?? `${n.inside.whatFor}.`.replace(/\.\.$/, '.'), action: opts.action, children });
   }
   /** A record of a group, folded open on press: its fields and what can be done with it. */
   private recordRow(source: string, r: Tree): HTMLElement {
@@ -590,755 +1015,6 @@ export class Sheet {
     return b;
   }
 
-  // ─── The areas ─────────────────────────────────────────────────────────────
-  private area(key: string): void {
-    const off = this.host.offline?.();
-    const out: Node[] = off && key !== 'appearance' ? this.without(key, off) : (
-      {
-        account: () => this.account(),
-        appearance: () => this.appearance(),
-        ai: () => this.ai(),
-        devices: () => this.devices(),
-        advanced: () => this.advanced(),
-      } as Record<string, () => Node[]>
-    )[key]?.() ?? [];
-    this.main.replaceChildren(...out);
-    if (this.focus) {
-      this.main.querySelector(`[data-card="${this.focus}"]`)?.scrollIntoView({ block: 'nearest' });
-      this.focus = '';
-    }
-  }
-
-  /** An area without a node: what it would show, and the way to one. Camera and microphone are this computer's own. */
-  private without(key: string, off: { going?: string }): Node[] {
-    const say: Record<string, string> = {
-      account: 'Your picture and name, how you sign in, and your account on a host are kept by your node. Connect to see and change them.',
-      ai: 'The models and the connected apps are your node’s. Connect to see them.',
-      devices: 'Your devices are listed by your node. Connect to see them.',
-      advanced: 'Backup, network, logs and hosting are your node’s. Connect to see them.',
-    };
-    return [...(key === 'advanced' ? this.sound() : []), this.connectCard(say[key] ?? '', off)];
-  }
-  private connectCard(text: string, off: { going?: string }): HTMLElement {
-    return this.card({
-      name: 'offline',
-      children: [
-        this.srow(off.going ? `Connecting to ${off.going}…` : 'Connect to your node', {
-          icon: 'plugs',
-          divided: false,
-          sub: text,
-          end: off.going || !this.host.door ? [] : [this.sbtn('Connect', () => this.host.door!(), { variant: 'solid' })],
-        }),
-      ],
-    });
-  }
-
-  /** The field of the profile that holds the picture, where it may be written. */
-  private pictureField(): About['fields'][0] | undefined {
-    return this.host.offline?.() ? undefined : this.panelOf('Profile')?.fields.find((f) => f.name === 'picture' && f.write);
-  }
-  /** The choice of a picture, under the card of who one is. */
-  private changePicture(): void {
-    const f = this.pictureField();
-    const card = this.main.querySelector<HTMLElement>('[data-card="Profile"]');
-    if (!f || !card || this.main.querySelector('.edit')) return;
-    this.write(f.id, card);
-    this.main.querySelector('.edit')?.scrollIntoView({ block: 'nearest' });
-  }
-  /** One's picture, large, and the way to another one under it. */
-  private face(name: string, picture: string | undefined, did: string | undefined, change: () => void): HTMLElement {
-    const box = el('div', 'myface');
-    const av = document.createElement('we-avatar');
-    if (picture && picture !== '—') av.setAttribute('image', picture);
-    av.setAttribute('initials', name);
-    if (did && did !== '—') av.setAttribute('hash', did);
-    box.append(av);
-    if (this.pictureField()) box.append(this.sbtn('Change picture', change, { icon: 'camera' }));
-    // Where it can not be, that is said: a button that is only missing is looked for.
-    else if (!this.host.offline?.() && this.panelOf('Profile')?.fields.some((f) => f.name === 'picture')) box.append(el('span', 'note', 'This sign-in may not change it.'));
-    return box;
-  }
-
-  /** Overview: you, your theme, and a tile to every area, as WE's first page has them. */
-  private overview(): void {
-    const out: Node[] = [];
-    const profile = this.panelOf('Profile');
-    // You, as other people see you: your picture, your name and what you say.
-    const card = el('section', 'card youcard');
-    const who = el('div', 'yrow');
-    const picture = profile?.fields.find((f) => f.name === 'picture')?.value;
-    const did = profile?.fields.find((f) => f.name === 'did')?.value;
-    who.append(this.face(profile?.fields.find((f) => f.name === 'name')?.value || 'You', picture, did, () => (this.go(this.sources[0], 'Profile'), this.changePicture())));
-    const w = el('div', 'ywords');
-    w.append(el('span', 'yname', profile?.fields.find((f) => f.name === 'name')?.value || 'You'));
-    const handle = profile?.fields.find((f) => f.name === 'handle')?.value;
-    w.append(el('span', 'ysub', handle && handle !== '—' ? `@${handle}` : 'Your settings, in every space'));
-    who.append(w);
-    const acts = el('div', 'yacts');
-    // Its card in Account, or that with its editor open. Where nobody says who one is there is only the way to Account.
-    if (profile) acts.append(this.sbtn('View profile', () => this.go(this.sources[0], 'Profile'), { icon: 'eye' }));
-    else acts.append(this.sbtn('Account', () => this.go(this.sources[0], 'account'), { icon: 'user-circle' }));
-    if (profile?.fields.some((f) => f.write)) acts.append(this.sbtn('Edit', () => (this.go(this.sources[0], 'Profile'), this.editProfile()), { icon: 'pencil-simple' }));
-    who.append(acts);
-    card.append(who);
-    const about = profile?.fields.find((f) => f.name === 'about')?.value;
-    if (about && about !== '—') card.append(el('p', 'for', about));
-    const off = this.host.offline?.();
-    out.push(off ? this.connectCard('Your picture and name are kept by your node. Appearance and camera work without one.', off) : card);
-    // Your theme, small: its name, a way to change it, and light or dark.
-    out.push(this.themeCard());
-    // A tile to every other area: the glyph over the name and the line under it, as WE's hub has it.
-    const grid = el('div', 'tiles');
-    for (const a of AREAS.slice(1)) {
-      const t = el('button', 'atile');
-      t.type = 'button';
-      t.dataset.go = `${this.sources[0]}|${a.key}`;
-      const body = el('div', 'atbody');
-      body.append(el('span', 'sname', a.label), el('span', 'ssub', a.sum));
-      t.append(this.tile(a.icon, 'accent', 'md'), body);
-      t.onclick = () => this.go(this.sources[0], a.key);
-      grid.append(t);
-    }
-    out.push(grid);
-    this.main.replaceChildren(...out);
-  }
-  /** Your theme and the choice of light or dark, shared by the overview and the appearance area. */
-  private themeCard(): HTMLElement {
-    const { themes } = this.host;
-    const now = themes?.list.find((t) => t.id === themes.chosen())?.label ?? 'Coasys Glow';
-    const card = this.card({ children: [] });
-    card.append(
-      this.srow(now, {
-        icon: 'palette',
-        divided: false,
-        sub: 'Your theme, in every space that sets none',
-        end: [this.sbtn('Change', () => this.go(this.sources[0], 'appearance'))],
-      }),
-      this.srow('Light or dark', { end: [this.segments()] }),
-    );
-    return card;
-  }
-  /** Light, dark or the system's, as three segments — WE's themeModeSegments on the browser's Look. */
-  private segments(): HTMLElement {
-    const row = el('div', 'segments');
-    const now = this.host.mode?.chosen() ?? 'glow-dark';
-    for (const [id, label, glyph] of [
-      ['glow-light', 'Light', 'sun'],
-      ['glow-dark', 'Dark', 'moon'],
-      ['system', 'System', 'circle-half'],
-    ] as const) {
-      const b = document.createElement('we-button');
-      b.setAttribute('size', 'sm');
-      b.setAttribute('variant', now === id ? 'soft' : 'ghost');
-      b.setAttribute('aria-pressed', String(now === id));
-      b.append(icon(glyph, ''));
-      b.append(document.createTextNode(label));
-      b.addEventListener('click', () => {
-        this.host.mode?.choose(id);
-        this.last = this.drawn = '';
-        this.look();
-      });
-      row.append(b);
-    }
-    return row;
-  }
-
-  /** The editor of the profile, under its card in Account. */
-  private editProfile(): void {
-    const n = this.noun('Profile');
-    const card = this.main.querySelector<HTMLElement>('[data-card="Profile"]');
-    const ask = n && this.world.editor(this.idOf(n.source, 'Profile'));
-    if (!card || !ask) return;
-    const box = el('div', 'edit');
-    card.after(box);
-    this.host.ask(ask, box, () => (box.remove(), (this.last = this.drawn = ''), this.look()));
-  }
-
-  /** Account: your profile, signing in and recovery, and your account on a host. */
-  private account(): Node[] {
-    const out: Node[] = [];
-    // PROFILE
-    out.push(this.ghead('Profile'));
-    const p = this.panelOf('Profile');
-    const n = this.noun('Profile');
-    const name = p?.fields.find((f) => f.name === 'name')?.value || 'You';
-    const handle = p?.fields.find((f) => f.name === 'handle')?.value;
-    const did = p?.fields.find((f) => f.name === 'did')?.value;
-    const card = this.card({ name: 'Profile', children: [] });
-    const head = el('div', 'yrow');
-    head.append(this.face(name, p?.fields.find((f) => f.name === 'picture')?.value, did, () => this.changePicture()));
-    const w = el('div', 'ywords');
-    w.append(el('span', 'yname', name), el('span', 'ysub', handle && handle !== '—' ? `@${handle}` : ''));
-    head.append(w);
-    const acts = el('div', 'yacts');
-    if (p?.fields.some((f) => f.write)) acts.append(this.sbtn('Edit profile', () => this.editProfile(), { icon: 'pencil-simple' }));
-    head.append(acts);
-    card.append(head);
-    const bio = p?.fields.find((f) => f.name === 'about')?.value;
-    if (bio && bio !== '—') card.append(el('p', 'for', bio));
-    // The picture stands large above, with its own way to change it: no row says it again.
-    if (p && n) card.append(...this.fields(this.idOf(n.source, 'Profile'), ['did', 'picture']));
-    // What the editor sent and the node refused has no row of its own.
-    const no = n && this.world.noteOf(this.idOf(n.source, 'Profile'));
-    if (no) card.append(this.refusal(`${this.idOf(n.source, 'Profile')}/!edit`, no));
-    out.push(card);
-    // SECURITY
-    out.push(this.ghead('Security'));
-    const agent = this.noun('Agent');
-    const ap = agent && this.world.panel(this.idOf(agent.source, 'Agent'));
-    const agentDid = ap?.fields.find((f) => f.name === 'did')?.value ?? did;
-    const persons = this.noun('Person');
-    const many = persons ? this.records(persons.source, 'Person').length > 1 : false;
-    const unlocked = ap?.fields.find((f) => f.name === 'isUnlocked')?.value;
-    // The master key and the recovery phrase are the machine's deeds over the identity it holds:
-    // its Identity says them, by name ('Replace the master key', 'Bring one back').
-    const identity = this.noun('Identity');
-    const ideeds = identity ? this.deedsOf(identity.source, 'Identity') : [];
-    const rotate = ideeds.find((d) => /replace the master key/i.test(d.title));
-    const restore = ideeds.find((d) => /bring one back/i.test(d.title));
-    const lock = agent ? this.deedButtons(this.idOf(agent.source, 'Agent'), { keep: (a) => /lock|unlock/i.test(a.title) }) : [];
-    const security = this.card({
-      title: 'Sign-in and recovery',
-      sub: 'Nobody can reset your key for you. Keep your recovery phrase somewhere safe.',
-      children: [
-        this.srow('Sign-in key', {
-          icon: 'key',
-          divided: false,
-          sub: `${many ? 'The same on all your devices' : 'This computer’s identifier'}. Spaces use it to identify you.`,
-          end: [agentDid && agentDid !== '—' ? this.sbtn('Copy', () => void navigator.clipboard?.writeText(agentDid), { icon: 'copy' }) : el('span')],
-        }),
-        agentDid && agentDid !== '—' ? el('div', 'didline', agentDid) : el('span'),
-        this.srow('Master key', {
-          icon: 'shield-check',
-          sub: `Links and removes your devices. Keep it on a device you trust.${rotate ? '' : ' It is replaced in the Coasys Browser app, on the computer that holds it.'}`,
-          end: rotate ? [this.askBtn('Replace master key', rotate)] : [],
-        }),
-        // WE's unlock row stands where the device holds the master key; here the node's own lock
-        // and unlock say whether the keys it holds are open, so the row stands where they are.
-        ...(lock.length
-          ? [
-              this.srow(unlocked === 'yes' ? 'Unlocked on this computer' : 'Unlock on this computer', {
-                icon: 'fingerprint',
-                sub: unlocked === 'yes' ? 'The key is open while the node runs.' : 'With this computer’s own sign-in prompt',
-                end: lock,
-              }),
-            ]
-          : []),
-        this.srow('Recovery phrase', {
-          icon: 'lock-key',
-          sub: `Shown once when you made your identity. Use it to restore your identity on a new device or replace your master key.${restore ? '' : ' To restore, take “Bring one back” in the Coasys Browser app, on a computer that has no identity yet.'}`,
-          end: restore ? [this.askBtn('Restore with recovery phrase', restore)] : [],
-        }),
-        ...(agent && ap ? this.fields(this.idOf(agent.source, 'Agent'), ['did']) : []),
-      ],
-    });
-    out.push(security);
-    // PLAN & USAGE
-    // A guest's own account on the host, where the session says there is one.
-    const hosting = this.noun('Hosting');
-    const userInfo = hosting && this.world.panel(this.idOf(hosting.source, 'Hosting'))?.fields.find((f) => f.name === 'userInfo')?.value;
-    if (userInfo && userInfo !== '—')
-      out.push(
-        this.ghead('Plan & usage'),
-        this.card({
-          children: [this.srow('Your host account', { icon: 'lightning', divided: false, sub: 'Your balance and what this host charges.', end: [this.sbtn('Open', () => this.go(hosting!.source, 'Hosting'), { icon: 'caret-right' })] })],
-        }),
-      );
-    // What the foot of Settings' nav holds: moving to another host, and logging out. Both are over a session, so they
-    // stand only where there is one. On the machine there is none to leave: the app opens its own node by itself. To take
-    // this computer out of the identity is a different thing, and stands under that name in Devices.
-    const foot: Node[] = [];
-    if (this.host.leave && this.host.change)
-      foot.push(
-        this.srow('Change host', {
-          icon: 'arrows-left-right',
-          divided: false,
-          sub: 'Signs you out of this host. Then pick another, or add one by its address. Your spaces stay on this host.',
-          end: [this.sureBtn('Change host', () => this.host.change!(), { confirm: 'Change host? You are signed out of this host — your spaces stay on it. What this browser keeps of you is removed.' })],
-        }),
-      );
-    if (this.host.leave)
-      foot.push(
-        this.srow('Log out', {
-          icon: 'sign-out',
-          divided: foot.length > 0,
-          sub: 'Signs you out of this session. Your key stays on this computer.',
-          end: [this.sureBtn('Log out', () => this.host.leave!(), { tone: 'danger', confirm: 'Log out of this session? Your key stays on this computer. What this browser keeps of you is removed.' })],
-        }),
-      );
-    if (foot.length) out.push(this.card({ children: foot }));
-    if (this.noun('Session')) out.push(this.nounCard('Session'));
-    return out;
-  }
-
-  /**
-   * Appearance: light or dark, your theme, whose theme a space shows, and what you need to read
-   * comfortably. WE's words and order; the display axes are WE's own displayPreferences over the
-   * same @we code — everything a theme is applied to follows a change by itself.
-   */
-  private appearance(): Node[] {
-    const { themes } = this.host;
-    const prefs = display.get();
-    /** A display choice is kept, then the page is drawn again. */
-    const keep = (): void => {
-      this.last = this.drawn = '';
-      this.look();
-    };
-    const displayRow = (
-      label: string,
-      icon: string,
-      hint: string,
-      options: { value: string; label: string }[],
-      now: string,
-      send: (v: string) => void,
-      divided: boolean,
-    ) =>
-      this.srow(label, {
-        icon,
-        divided,
-        sub: hint,
-        end: [this.selectEl(options, now, (v) => (send(v), keep()), label)],
-      });
-    return [
-      this.card({
-        children: [this.srow('Light or dark', { divided: false, sub: 'For every theme that has both sides. A theme with one side always shows it.', end: [this.segments()] })],
-      }),
-      this.card({
-        children: [
-          this.srow('Your theme', {
-            icon: 'palette',
-            divided: false,
-            sub: 'Yours in every space that sets none.',
-            end: themes
-              ? [
-                  this.selectEl(
-                    themes.list.map((t) => ({ value: t.id, label: t.label })),
-                    themes.chosen(),
-                    (v) => {
-                      themes.choose(v);
-                      keep();
-                    },
-                    'Your theme',
-                  ),
-                ]
-              : [this.pill('Built in')],
-          }),
-        ],
-      }),
-      this.card({
-        title: 'Space themes',
-        children: [
-          this.srow('Let spaces theme the whole window', {
-            icon: 'planet',
-            divided: false,
-            sub: 'Off, a space themes its own content and the shell keeps your theme. On, while you are in a space with a theme of its own, the whole window wears it, the bar too. Your start page and these settings keep yours.',
-            end: [this.switchEl(display.themeScopeGlobal(), (v) => (display.setThemeScopeGlobal(v), keep()), 'Let spaces theme the whole window')],
-          }),
-          this.srow('Let templates bring their own theme', {
-            icon: 'swatches',
-            sub: 'On, switching to a template designed for a particular theme switches the look with it, and switching back restores what you had. Off, only you and the space decide the theme. A theme you pick for a space always wins either way.',
-            end: [this.switchEl(display.useTemplateTheme(), (v) => (display.setUseTemplateTheme(v), keep()), 'Let templates bring their own theme')],
-          }),
-        ],
-      }),
-      this.card({
-        title: 'Display',
-        sub: 'What you need to read comfortably. These apply in every space, whatever its theme.',
-        children: [
-          displayRow(
-            'Contrast',
-            'circle-half',
-            'More separates text, borders and controls from what is behind them.',
-            [
-              { label: 'Follow system', value: 'system' },
-              { label: 'Standard', value: 'standard' },
-              { label: 'More', value: 'more' },
-            ],
-            String(prefs.contrast ?? 'system'),
-            (v) => display.set('contrast', v as 'standard' | 'more' | 'system'),
-            false,
-          ),
-          this.srow('Recommended accessibility', {
-            icon: 'person-simple',
-            sub: 'Hold every theme to the recommended contrast, and underline links in running text, even in a theme designed otherwise.',
-            end: [
-              this.switchEl(
-                prefs.recommendedAccessibility === true || prefs.contrast === 'more',
-                (v) => (display.set('recommendedAccessibility', v), keep()),
-                'Recommended accessibility',
-                prefs.contrast === 'more',
-              ),
-            ],
-          }),
-          displayRow(
-            'Text size',
-            'text-aa',
-            'Larger or smaller than the theme sets it.',
-            [
-              { label: '90%', value: '0.9' },
-              { label: '100%', value: '1' },
-              { label: '115%', value: '1.15' },
-              { label: '130%', value: '1.3' },
-              { label: '150%', value: '1.5' },
-            ],
-            String(prefs.textSize ?? '1'),
-            (v) => display.set('textSize', Number(v)),
-            true,
-          ),
-          displayRow(
-            'Density',
-            'rows',
-            'How much room things take.',
-            [
-              { label: 'Compact', value: 'compact' },
-              { label: 'Normal', value: 'normal' },
-              { label: 'Roomy', value: 'roomy' },
-            ],
-            String(prefs.density ?? 'normal'),
-            (v) => display.set('density', v as 'compact' | 'normal' | 'roomy'),
-            true,
-          ),
-          displayRow(
-            'Motion',
-            'wind',
-            'Reduced stops transitions and animations.',
-            [
-              { label: 'Follow system', value: 'system' },
-              { label: 'Full', value: 'full' },
-              { label: 'Reduced', value: 'reduced' },
-            ],
-            String(prefs.motion ?? 'system'),
-            (v) => display.set('motion', v as 'full' | 'reduced' | 'system'),
-            true,
-          ),
-        ],
-      }),
-    ];
-  }
-
-  /** Backup: two different files, each named for what it holds. */
-  private backup(): Node[] {
-    const out: Node[] = [];
-    // The data layer writes your data and nothing else — no keys, no recovery phrase; the machine writes a sealed copy
-    // of everything, keys and all, for a restore or a move. Its deeds are found by name, so the row can not bind to a
-    // file that holds more than it says.
-    const data = this.noun('Data');
-    const ddeeds = data ? this.deedsOf(data.source, 'Data') : [];
-    const copies = this.noun('Copy');
-    const cdeeds = copies ? this.deedsOf(copies.source, 'Copy') : [];
-    const exportDeed = ddeeds.find((d) => d.id.endsWith('/!export'));
-    const importDeed = ddeeds.find((d) => d.id.endsWith('/!import'));
-    const saveCopy = cdeeds.find((d) => d.id.endsWith('/!save'));
-    const bringCopy = cdeeds.find((d) => d.id.endsWith('/!bring'));
-    // Where a row's deed is not offered here, its line says where it is.
-    const files = (deed: unknown) => (deed ? '' : ' Not on this node: it is done on one that can write files.');
-    const inApp = (deed: unknown) => (deed ? '' : ' Done in the Coasys Browser app, for the node it runs itself.');
-    out.push(
-      this.card({
-        name: 'Data',
-        title: 'Backup',
-        sub: 'Two different files, written only when you ask for them.',
-        children: [
-          this.srow('Your data as a file', {
-            icon: 'archive',
-            divided: false,
-            sub: `The data layer writes what it holds into one file, as text another node can read. It does not hold your keys or your recovery phrase.${files(exportDeed)}`,
-            end: exportDeed ? [this.askBtn('Export…', exportDeed, { icon: 'export' })] : [],
-          }),
-          this.srow('Read a data file back in', {
-            icon: 'upload-simple',
-            sub: `What is in the file comes beside what is here. Only take a file you wrote yourself.${files(importDeed)}`,
-            end: importDeed ? [this.askBtn('Choose file…', importDeed)] : [],
-          }),
-          this.srow('A sealed copy of everything', {
-            icon: 'key',
-            sub: `Written by the machine: your agent with its keys, your spaces and your settings, in one file sealed with a password you give it. The only way to have this agent on another computer, or again after the disk broke.${inApp(saveCopy)}`,
-            end: saveCopy ? [this.askBtn('Save a copy…', saveCopy, { icon: 'export' })] : [],
-          }),
-          this.srow('Put a sealed copy back', {
-            icon: 'upload-simple',
-            sub: `The copy takes the place of what is here now; what is here now is kept in a folder beside.${inApp(bringCopy)}`,
-            end: bringCopy ? [this.askBtn('Choose file…', bringCopy)] : [],
-          }),
-        ],
-      }),
-    );
-    return out;
-  }
-  /** AI & connections: the models this node's apps use, where they run, and the apps that act as you. */
-  private ai(): Node[] {
-    const out: Node[] = [];
-    const host = el('div', 'we-ai-setup');
-    out.push(host);
-    const source = this.sources.find(source => this.host.open(source, 'AiSetup'));
-    const settings = source ? { source } : undefined;
-    if (settings) {
-      // The prompts are read when somebody looks: here one does, and “remove” is on the one that is read.
-      this.host.open(settings.source, 'Prompt');
-      const address = this.records(settings.source, 'AiSetup')[0]?.[1] ?? 'AiSetup/-';
-      if (address) this.view = { key: 'ai', el: host, it: this.host.mount('node/ai-setup', settings.source, String(address), host, route => {
-        const [address_, action, detectedUrl, detectedKind] = route.split('|');
-        const noun = address_.split('/')[0];
-        if (!['AiSetup', 'Model', 'Endpoint', 'LocalAi', 'Prompt'].includes(noun) || !action) return;
-        const at = ['LocalAi', 'AiSetup'].includes(noun) ? this.idOf(settings.source, noun) : `${settings.source}|${coded(address_)}`;
-        const deeds = this.world.deeds(at);
-        const deed = deeds.find(d => d.id.endsWith(`/!${action}`)) ?? (noun === 'LocalAi' && action === 'install' ? deeds.find(d => d.id.endsWith('/!choose')) : undefined);
-        if (!deed) { host.after(el('p', 'note', 'This action is not available for this connection.')); return; }
-        if (noun === 'Endpoint' && action === 'add' && detectedUrl) {
-          const service = ['ollama', 'llama-server', 'vllm', 'anthropic', 'openai'].includes(detectedKind) ? detectedKind : 'custom';
-          this.ask({ ...deed, now: { ...deed.now, baseUrl: detectedUrl, service, protocol: detectedKind } }, host);
-          return;
-        }
-        if (!deed.params.length && !deed.confirm && !deed.secret) this.send(deed, {});
-        else this.ask(action === 'settingsEdit' ? { ...deed, fresh: true } : deed, host);
-      }) };
-      else host.textContent = 'Loading AI settings…';
-    } else host.textContent = !this.noun('App') && !this.noun('Profile') ? 'Connect to your node to set up AI.' : this.host.noAi?.() ?? 'This connection may not use the AI of your node.';
-    const apps = this.noun('App');
-    if (apps) {
-      const box = el('div', 'we-connected-apps');
-      box.dataset.card = 'App';
-      out.push(box);
-      const connections = this.host.mount('node/connected-apps', apps.source, 'ConnectedApps/-', box, route => {
-        const split = route.lastIndexOf('|');
-        if (!route.startsWith('App/') || split < 5) return;
-        const id = `${apps.source}|${coded(route.slice(0, split))}`;
-        const deed = this.world.deeds(id).find(d => d.id === `${id}/!${route.slice(split + 1)}`);
-        if (deed) this.ask(deed, box);
-      });
-      const ai = this.view?.it;
-      this.view = { key: 'ai', el: host, it: {
-        look: () => { ai?.look(); connections.look(); },
-        dispose: () => { ai?.dispose(); connections.dispose(); },
-      } };
-    }
-    return out;
-  }
-  /** One model: its name, the server serving it, and where it stands. */
-  private modelRow(source: string, r: Tree, isDefault: boolean): HTMLElement {
-    const row = el('div', 'srow');
-    row.classList.add('divided');
-    const kind = String(part(r, 'modelType')?.[1] ?? part(r, 'kind')?.[1] ?? '');
-    row.append(this.tile(/transcription|speech/.test(kind) ? 'waveform' : /embedding/.test(kind) ? 'magnifying-glass' : 'sparkle'));
-    const body = el('div', 'sbody');
-    const top = el('div', 'stop');
-    top.append(el('span', 'sname', titleOf(r)));
-    if (isDefault) top.append(this.pill('Default', { tone: 'accent' }));
-    body.append(top);
-    const bits = [part(r, 'modelType')?.[1] ?? part(r, 'kind')?.[1], part(r, 'endpointId')?.[1] ?? part(r, 'endpoint')?.[1], part(r, 'remoteModel')?.[1]].filter(Boolean).map(String);
-    if (bits.length) body.append(el('span', 'ssub', bits.join(' · ')));
-    row.append(body);
-    const end = el('div', 'send');
-    const status = String(part(r, 'status')?.[1] ?? '');
-    if (!status || /ready|true/i.test(status)) end.append(this.pill('Ready', { tone: 'success' }));
-    else end.append(el('span', 'ssub', status));
-    const deeds = this.world.deeds(`${source}|${coded(String(r[1]))}`);
-    const edit = deeds.find((d) => /edit|rename/i.test(d.title));
-    const std = deeds.find((d) => /standard|default/i.test(d.title));
-    const remove = deeds.find((d) => /remove|delete|trash/i.test(d.title));
-    if (edit) end.append(this.iconBtn('pencil-simple', 'Edit this model', () => this.ask(edit, row)));
-    if (!isDefault && std) end.append(this.sbtn('Make default', () => this.send(std, {}, end)));
-    if (remove) end.append(this.iconBtn('trash', 'Remove this model', () => this.ask(remove, row)));
-    row.append(end);
-    return row;
-  }
-  /** Devices: this computer, and the other devices that act as you. */
-  private devices(): Node[] {
-    const out: Node[] = [];
-    // This computer, as WE's "This device" card.
-    const machine = this.sources.find((s) => s !== this.sources[0]);
-    const md = machine ? this.world.about(machine, '') : undefined;
-    const mp = machine ? this.world.panel(`${machine}|`) : undefined;
-    const running = mp?.fields.find((f) => f.name === 'running')?.value;
-    const card = this.card({ children: [] });
-    const head = el('div', 'yrow');
-    head.append(this.tile('laptop', 'accent', 'lg'));
-    const w = el('div', 'ywords');
-    w.append(el('span', 'ghead', 'This computer'), el('span', 'yname', md?.name ?? 'This computer'));
-    const version = mp?.fields.find((f) => f.name === 'version')?.value;
-    if (version && version !== '—') w.append(el('span', 'ysub', version));
-    head.append(w, running ? this.pill(running === 'yes' ? 'Running' : 'Off', { tone: running === 'yes' ? 'success' : '' }) : el('span'));
-    card.append(head);
-    card.append(
-      this.srow('Advanced', {
-        sub: 'Hosting, network, languages and logs, for when something’s wrong',
-        end: [this.sbtn('Open', () => this.go(this.sources[0], 'advanced'), { icon: 'caret-right' })],
-      }),
-    );
-    // It leaves your identity and is signed out. What it did before stays yours.
-    const person = this.noun('Person');
-    const leave = person && this.deedsOf(person.source, 'Person').find((d) => /leave|unlink|remove this/i.test(d.title));
-    if (leave)
-      card.append(
-        this.srow('Remove this computer', {
-          sub: 'It leaves your identity and is signed out. What it did before stays yours.',
-          end: [this.sbtn('Remove', () => this.ask(leave, card), { tone: 'danger' })],
-        }),
-      );
-    out.push(card);
-    // What the machine says about the identity on it, and what is asked of it.
-    for (const n of ['Identity', 'Request', 'Copy', 'Device']) if (this.noun(n)) out.push(this.nounCard(n));
-    // Your other devices: each holds its own copy of your key.
-    if (person) {
-      const rs = this.records(person.source, 'Person');
-      const add = this.deedsOf(person.source, 'Person').find((d) => d.makes || /add|link|creat/i.test(d.title));
-      out.push(
-        this.card({
-          name: 'Person',
-          title: 'Your other devices',
-          sub: 'Each holds its own copy of your key. Removing one signs it out, and what it did before stays yours.',
-          children: rs.length ? rs.map((r) => this.recordRow(person.source, r)) : [el('p', 'for', 'No other devices yet.')],
-        }),
-      );
-      if (add) {
-        const tacts = el('div', 'tacts');
-        tacts.append(this.askBtn('Add a device', add, { icon: 'plus' }));
-        out.push(tacts);
-      }
-    }
-    return out;
-  }
-
-  /** Camera & microphone: what calls capture with on this computer. */
-  private sound(): Node[] {
-    const out: Node[] = [];
-    const sound = this.noun('Sound');
-    if (sound) {
-      const w = this.words.toLowerCase();
-      const all = this.records(sound.source, 'Sound');
-      const rows: Node[] = [];
-      // Microphone and camera stand open: there is no list of them to choose from first.
-      if (all.length) for (const r of all.filter((r) => !w || titleOf(r).toLowerCase().includes(w))) rows.push(...this.thing(`${sound.source}|${coded(String(r[1]))}`));
-      else {
-        const id = this.idOf(sound.source, 'Sound');
-        rows.push(...this.fields(id, [], this.words));
-        if (!w) rows.push(...this.deedButtons(id));
-      }
-      if (rows.length || !w) {
-        out.push(this.ghead('Camera & microphone'));
-        out.push(this.card({ name: 'Sound', sub: 'What calls capture with on this computer. Remembered here, and not carried to your other devices.', children: rows }));
-      }
-    }
-    return out;
-  }
-
-  /** Advanced: hosting other people, camera and microphone, backup, the network underneath. */
-  private advanced(): Node[] {
-    const out: Node[] = [];
-    // Hosting: where the node says who may keep their agent on it, its page carries the real
-    // switches and asks. Where it says nothing the card says who sets it up, and where.
-    if (!this.words) {
-      out.push(this.ghead('Hosting'));
-      const hosting = this.noun('Hosting');
-      out.push(
-        this.card({
-          title: 'Host other people on this computer',
-          sub: hosting ? 'Who may keep their agent on this node, and what that costs them, on its own page.' : 'Not from here: whoever runs a node sets this up, signed in to it as its operator.',
-          action: hosting ? this.sbtn('Open', () => this.go(hosting.source, 'Hosting'), { icon: 'caret-right' }) : undefined,
-          children: [],
-        }),
-      );
-    }
-    out.push(...this.sound());
-    if (!this.words) out.push(...this.backup());
-
-    // The network underneath: peers, trust and logs, for when something is wrong.
-    const inner: Node[] = [];
-    const many = ['Runtime', 'Trusted', 'Network', 'Log', 'Settings', 'Language', 'Relay']
-      .map((name) => this.noun(name))
-      .filter((n): n is Noun => Boolean(n))
-      .reduce((n, x) => n + (this.world.panel(this.idOf(x.source, x.name))?.fields.length ?? 0), 0) > 12;
-    if (many) {
-      const find = el('input', 'find');
-      find.placeholder = 'Find a setting';
-      find.value = this.words;
-      find.setAttribute('aria-label', 'Find');
-      find.oninput = () => { this.words = find.value; this.last = this.drawn = ''; this.look(); this.main.querySelector<HTMLInputElement>('.find')?.focus(); };
-      inner.push(find);
-    }
-    for (const name of ['Runtime', 'Trusted', 'Network', 'Log', 'Settings', 'Language', 'Relay']) {
-      const n = this.noun(name);
-      if (!n) continue;
-      const block: Node[] = [];
-      if (n.inside.one) {
-        const id = this.idOf(n.source, name);
-        block.push(...this.fields(id, [], this.words));
-        if (!this.words) {
-          block.push(...this.deedButtons(id));
-          const t = this.records(n.source, name)[0] ?? this.host.open(n.source, name);
-          if (t) block.push(...this.said(t));
-        }
-      } else {
-        const rs = this.records(n.source, name).filter((r) => !this.words || titleOf(r).toLowerCase().includes(this.words.toLowerCase()));
-        for (const r of rs) block.push(this.recordRow(n.source, r));
-        if (!rs.length && !this.words) block.push(el('p', 'for', 'There is none.'));
-        const make = this.deedsOf(n.source, name).find((d) => d.makes || /add|new|creat|trust/i.test(d.title));
-        if (make) block.push(this.askBtn(`New ${n.inside.label.toLowerCase()}`, make, { icon: 'plus' }));
-      }
-      if (this.words && !block.length) continue;
-      const subhead = el('h4', 'subhead', n.inside.label);
-      // A noun an area holds can be looked up by name: choosing it lands here, as WE's cards do.
-      subhead.dataset.card = name;
-      inner.push(subhead);
-      if (n.inside.whatFor) inner.push(el('p', 'for', `${n.inside.whatFor}.`.replace(/\.\.$/, '.')));
-      inner.push(...block);
-      if (!this.words) inner.push(...this.missing(name));
-    }
-    if (inner.length) {
-      out.push(this.ghead('Network'));
-      out.push(this.card({ name: 'Runtime', sub: 'Peers, trust and logs underneath your spaces: for when something is wrong.', children: inner }));
-    }
-    return out;
-  }
-
-  // ─── A page of its own: a noun no area holds, or the machine ────────────────
-  private nounPage(source: string, name: string, tree: Tree): void {
-    const d = this.world.about(source, name)!;
-    const out: Node[] = [el('h2', '', d.kind === 'GROUP' ? d.label : d.name)];
-    if (d.whatFor) out.push(el('p', 'lead', `${d.whatFor}.`.replace(/\.\.$/, '.')));
-    // The views for things of a node are those that came with this browser, and only for one's own node.
-    const foreign = this.world.foreign(source);
-    if (foreign) out.push(el('p', 'note', 'This is not your node: it can only be read here.'));
-    const why = waiting(tree);
-    const view = name && !foreign ? this.host.view(name) : undefined;
-    const records = tree[3].filter((r) => r[0] === 'RECORD');
-    if (view && records.length) {
-      const b = el('button', 'link', this.plain.has(name) ? 'As its own view' : 'As a plain list');
-      b.type = 'button';
-      b.dataset.plain = name;
-      b.onclick = () => (this.plain.has(name) ? this.plain.delete(name) : this.plain.add(name), this.look());
-      out.push(b);
-    }
-    if (why) out.push(el('p', why === 'loading' ? 'for' : 'note', why === 'loading' ? 'loading' : `${why}.`));
-    if (view && records.length && !this.plain.has(name)) {
-      const box = el('div', 'own');
-      out.push(box, this.deeds(`${source}|${coded(String(records[0][1]))}`), ...this.said(records[0]));
-      this.show(out);
-      this.view = { key: name, el: box, it: this.host.mount(view, source, String(records[0][1]), box, (to) => (to === 'host-pages' ? openHostPages() : this.go(source, to))) };
-      this.last = '';
-      return;
-    }
-    const one = this.world.about(source, '')?.inside.find((i) => i.name === name)?.one;
-    if (d.kind !== 'GROUP') out.push(...this.thing(`${source}|${coded(name)}`));
-    else if (one) for (const r of records) out.push(...this.thing(`${source}|${coded(String(r[1]))}`));
-    else {
-      out.push(this.deeds(`${source}|${coded(name)}`), ...this.said(tree));
-      // The only one there is stands open, until somebody shuts it.
-      const only = records.length === 1 ? String(records[0][1]) : '';
-      if (only && !this.met.has(only)) this.met.add(only), this.opened.add(only);
-      for (const r of records) out.push(this.recordRow(source, r));
-      if (!records.length && !why) out.push(el('p', 'for', 'There is none.'));
-    }
-    if (d.kept) out.push(el('p', 'for', `The rules are kept by ${this.world.panel(`${source}|`)?.kept?.who ?? d.kept.by}. ${d.kept.what}`));
-    const missing = (d.each ?? d).missing;
-    if (missing.length) out.push(el('p', 'for', `Not said here: ${missing.join('; ')}.`));
-    this.show(out);
-  }
-  private show(out: Node[]): void {
-    const box = el('section', 'sec');
-    box.append(...out);
-    this.main.replaceChildren(box);
-  }
   private write(field: string, row: HTMLElement): void {
     const box = el('div', 'edit');
     row.after(box);
@@ -1394,24 +1070,6 @@ export class Sheet {
     open.dataset.open = link;
     open.onclick = () => void window.open(link, '_blank', 'noopener');
     return [p, copy, open];
-  }
-  /** Every action as a button. What it needs is asked for under it, and what it says it wants to be asked. */
-  private deeds(id: string): HTMLElement {
-    const row = el('div', 'deeds');
-    for (const act of this.world.deeds(id)) {
-      const b = el('button', act.danger ? 'danger' : '', act.title);
-      b.type = 'button';
-      b.dataset.act = act.title;
-      b.onclick = () => {
-        const box = el('div', 'edit');
-        row.after(box);
-        this.host.ask(act, box, () => (box.remove(), (this.last = this.drawn = ''), this.look()));
-      };
-      row.append(b);
-    }
-    const note = this.world.noteOf(id);
-    if (note) row.append(el('span', 'note', note));
-    return row;
   }
 }
 const coded = (a: string): string => a.replace(/[%|@~#/]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);

@@ -31,18 +31,18 @@ const short = (s: Server): string => [...new Set(s.urls.map((u) => u.replace(/\?
 export async function relayRows(o: Own): Promise<Row[]> {
   const c = await config(o);
   return (c.values[KEY] ?? []).filter(relays).map((s) => ({
-    id: idOf(s), address: short(s), name: s.username ?? null, password: s.credential || s.secret ? 'kept by the node' : 'none',
-    for: s.secret ? 'The node makes a name and a password from it for each person, good for one day' : null,
-    counts: c.restartPending ? 'When the node starts again' : 'Now', _waits: c.restartPending,
+    id: idOf(s), address: short(s), name: s.username ?? null, password: s.credential || s.secret ? 'kept by the host' : 'none',
+    for: s.secret ? 'The host makes a name and a password from it for each person, good for one day' : null,
+    counts: c.restartPending ? 'When the host starts again' : 'Now', _waits: c.restartPending,
   }));
 }
 
 async function write(o: Own, list: Server[]): Promise<void> {
   const { refused } = (await o.rpc.call('runtime.setConfig', list.length ? { set: { [KEY]: list } } : { unset: [KEY] }).catch((e: RpcError) => {
-    throw e.code === 409 ? no('This node was started without a file for its settings, so there is nothing to write to') : e;
+    throw e.code === 409 ? no('This host was started without a file for its settings, so there is nothing to write to') : e;
   })) as { refused: { reason: string }[] };
   // Without the node's own words: they are about the value.
-  if (refused.length) throw no(({ 'local-only': 'Only at the computer the node runs on this can be changed', 'pinned-by-config': 'The way this node is started has its relay in it, and that counts' } as Record<string, string>)[refused[0].reason] ?? 'The node does not take this relay. Is the address right?');
+  if (refused.length) throw no(({ 'local-only': 'Only at the computer the host runs on this can be changed', 'pinned-by-config': 'The way this host is started has its relay in it, and that counts' } as Record<string, string>)[refused[0].reason] ?? 'The host does not take this relay. Is the address right?');
 }
 export async function addRelay(o: Own, v: Row): Promise<unknown> {
   const urls = relayUrls(String(v.address ?? ''));
@@ -51,12 +51,12 @@ export async function addRelay(o: Own, v: Row): Promise<unknown> {
   const had = (await config(o)).values[KEY] ?? [];
   const next: Server = { urls, ...(name ? { username: name, credential: password } : { secret: password }) };
   await write(o, [...had.filter((s) => idOf(s) !== idOf(next)), next]);
-  return 'Saved. Try it now. It counts for calls when the node starts again.';
+  return 'Saved. Try it now. It counts for calls when the host starts again.';
 }
 export async function removeRelay(o: Own, _v: Row, row?: Row): Promise<unknown> {
   const had = (await config(o)).values[KEY] ?? [];
   await write(o, had.filter((s) => idOf(s) !== row!.id));
-  return 'Removed. It counts when the node starts again.';
+  return 'Removed. It counts when the host starts again.';
 }
 
 /** What a relay with a shared password takes: a name with an end in it, and a word made from both, as the node makes them. */

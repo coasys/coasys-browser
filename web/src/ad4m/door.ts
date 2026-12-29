@@ -12,6 +12,7 @@
  * as it is there, before the node is asked for anything: a slow node is waited for, and is no reason to sign in again.
  * Which node it was stays on this device: then one press is enough, and the sign-in page asks nothing it was told before.
  */
+import { ASK } from './asks';
 import { AI_BY_CONNECT, NO_AI } from '../node/byConnect';
 import { PopupSigner, type SignInRequest } from '@coasys/connect';
 
@@ -47,19 +48,6 @@ const QUIET = 15_000;
 /** After so long it is said that the node does not answer. */
 const SLOW = 3000;
 
-const may = (domain: string, can: string[]) => ({ with: { domain, pointers: ['*'] }, can });
-/**
- * `expression` is for the pictures of people, which are files of a language, and to keep the text of a view as one; `language` to
- * find which. `artificial intelligence` is for the agent of the node: to begin a conversation and read it,
- * and to write down what is said in a call.
- */
-const ASK = {
-  read: [may('agent', ['READ']), may('expression', ['READ']), may('perspective', ['READ', 'SUBSCRIBE'])],
-  // `agent` UPDATE is the only right by which one's own public profile is written. It opens more than that: docs/me.md has the list.
-  write: [may('agent', ['READ', 'UPDATE']), may('expression', ['READ', 'CREATE']), may('perspective', ['READ', 'SUBSCRIBE', 'CREATE', 'UPDATE', 'DELETE']), may('neighbourhood', ['READ', 'CREATE', 'UPDATE']),
-    // To share a space the node makes a link language for it, from a template it knows.
-    may('language', ['READ', 'CREATE']), may('runtime.known_link_languages', ['READ']), ...(AI_BY_CONNECT ? [may('artificial intelligence', ['READ', 'CREATE', 'PROMPT', 'TRANSCRIBE'])] : [])],
-};
 type Kind = keyof typeof ASK;
 
 /**
@@ -266,6 +254,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     if (!wanted()) throw (now.close(), beside?.close(), over());
     node = beside;
     now.agents = beside?.agents;
+    now.host = beside;
     if (node) {
       const { rpc } = node;
       away = false;

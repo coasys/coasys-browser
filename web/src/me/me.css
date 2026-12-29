@@ -132,17 +132,16 @@ video.me-cut { scale: -1 1; }
   width: 1px;
   background: var(--line);
 }
-.me-ways { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 800px) {
+  .me-cols { grid-template-columns: minmax(0, 1fr); gap: 26px; padding: 8px 16px 48px; }
+  .me-face { width: 156px; height: 156px; padding: 10px; }
+  .me-side h1 { font-size: 22px; }
+  .me-log li { padding-left: 18px; }
+}
 /* Out of here: under what stands at the left, and on a phone at the end of all. */
 .me-out { display: flex; flex-direction: column; align-items: center; align-self: start; gap: 8px; min-width: 0; }
 @media (min-width: 801px) {
   .me-cols { grid-template-rows: auto 1fr; row-gap: 26px; }
   .me-page main { grid-area: 1 / 2 / span 2; }
   .me-out { grid-area: 2 / 1; }
-}
-@media (max-width: 800px) {
-  .me-cols { grid-template-columns: minmax(0, 1fr); gap: 26px; padding: 8px 16px 48px; }
-  .me-face { width: 156px; height: 156px; padding: 10px; }
-  .me-side h1 { font-size: 22px; }
-  .me-log li { padding-left: 18px; }
 }

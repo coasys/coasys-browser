@@ -243,7 +243,7 @@ test('a slow wallet does not block the page, and the role is asked first', async
 test('Settings can come back to the host pages', () => {
   const tree = repoFile('trees/node/host.tree');
   assert.match(tree, /TEXT "Host pages"/);
-  const sheet = repoFile('web/src/sheet.ts');
+  const sheet = repoFile('web/src/main.tsx');
   assert.match(sheet, /host-pages/);
   const door = repoFile('web/src/ad4m/door.ts');
   assert.match(door, /onHostBack/);

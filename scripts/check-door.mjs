@@ -72,14 +72,14 @@ ok('my face leads to the page of me, with the Coasys ID, a device and the key lo
 if (process.argv[2]) await p.page.screenshot({ path: `${process.argv[2]}/me.png` });
 await p.page.keyboard.press('Escape');
 await toSettings(p.page, 'connection');
-await p.page.getByText('Disconnect', { exact: true }).click();
-ok('disconnecting leaves the test data', await p.until(() => window.browser.world.links('home').length === 1));
+await p.page.locator('.ad4m button[name=leave]').click();
+await p.page.locator('dialog.logout button[name=go]').click();
+ok('logging out leaves the test data', await p.until(() => window.browser?.world.links('home').length === 1 && !document.querySelector('.ad4m').hasAttribute('data-busy') && !window.node && sessionStorage.length === 0));
 const dead = async (t) => { const ws = new WebSocket(`${world.url.replace('http', 'ws')}/api/v1/ws?token=${t}`); return new Promise((r) => { ws.onclose = ws.onerror = () => r(true); ws.onopen = () => ws.send(JSON.stringify({ id: '1', type: 'perspective.all', params: {} })); ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id === '1') r(Boolean(d.error)); }; setTimeout(() => r(false), 3000); }); };
 ok('and ends the session at the executor', await poll(() => dead(readToken)));
 
 await p.page.evaluate(() => document.querySelector('.ad4m dialog').open || document.querySelector('.ad4m .open').click());
-ok('who was in is offered the same host again, to look only as before', /^Sign in at 127\.0\.0\.1:\d+To look only/.test(await p.page.locator('.ad4m button[name=again]').innerText().then((t) => t.replace(/\n/g, ''))), await p.page.locator('.ad4m dialog').innerText());
-await p.page.locator('.ad4m button[name=other]').click();
+ok('who logged out is not offered the host again: the door asks as at first', !(await p.page.locator('.ad4m button[name=again]').isVisible()), await p.page.locator('.ad4m dialog').innerText());
 await p.page.locator('.ad4m button[name=write]').click();
 ok('to write too: connected', await inside(), await p.page.locator('.ad4m output').textContent());
 ok('no name in it that the sign-in page refuses: with a space it takes only that of the AI', asked.every((a) => a.capabilities.every((c) => [c.with.domain, ...c.with.pointers, ...c.can].every((t) => t === 'artificial intelligence' || /^[\w.:/*-]{1,200}$/.test(t)))), asked.at(-1).capabilities);
@@ -110,12 +110,13 @@ await p.page.reload();
 ok('after a reload one is still connected (`check-stay.mjs` has the rest)', await inside());
 await toSettings(p.page, 'connection');
 await p.page.locator('.ad4m button[name=leave]').click();
+await p.page.locator('dialog.logout button[name=go]').click();
 ok('until one disconnects', await p.until(() => window.browser?.world.links('home').length === 1 && !document.querySelector('.ad4m').hasAttribute('data-busy')));
 
 // ---- no window may open: there and back in this one ----
 await p.page.evaluate(() => { window.open = () => null; });
 await p.page.evaluate(() => document.querySelector('.ad4m dialog').open || document.querySelector('.ad4m .open').click());
-await p.page.locator('.ad4m button[name=again]').click();
+await p.page.locator('.ad4m button[name=write]').click();
 ok('without a window it goes there and comes back connected', await inside(), [p.page.url(), await p.page.locator('.ad4m output').textContent().catch(() => '')]);
 ok('and the sign-in page was told which host is meant', asked.at(-1).host === world.url, asked.at(-1).host);
 // ---- a sign-in that may not change who I am, and one that may: back at the same spot ----
@@ -123,10 +124,10 @@ await p.page.reload();
 await inside();
 await toSettings(p.page, 'connection');
 await p.page.locator('.ad4m button[name=leave]').click();
+await p.page.locator('dialog.logout button[name=go]').click();
 await p.until(() => window.browser?.world.links('home').length === 1 && !document.querySelector('.ad4m').hasAttribute('data-busy'));
 await p.page.evaluate(() => document.querySelector('.ad4m dialog').open || document.querySelector('.ad4m .open').click());
 ok('the door says in one sentence what it asks for beside the perspectives', /Change your name and picture/.test(await p.page.locator('.ad4m dialog').textContent()));
-await p.page.locator('.ad4m button[name=other]').click();
 await p.page.locator('.ad4m button[name=read]').click();
 await inside();
 await p.settle();

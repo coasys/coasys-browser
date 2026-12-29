@@ -46,7 +46,7 @@ const told = (p) => p.page.evaluate(() => window.told);
 const never = async (p) => !(await told(p)).some((t) => /Connect your host|Sign in at/.test(t));
 const windows = (p) => { const all = []; p.page.on('popup', (x) => all.push(x)); return all; };
 const reload = async (p) => { await p.page.reload(); await p.page.waitForFunction(() => window.browser, null, { timeout: 30_000 }); };
-const leave = (p) => p.page.evaluate(() => document.querySelector('.ad4m button[name=leave]').click());
+const leave = (p) => p.page.evaluate(() => { document.querySelector('.ad4m button[name=leave]').click(); document.querySelector('dialog.logout button[name=go]').click(); });
 const errors = [];
 const visit = async (context, name) => { const p = await person(context, { url: w.url, shots, name }); errors.push(p.errors); return p; };
 /** Signs in where nothing is known yet: in the window the host is named, or picked. */

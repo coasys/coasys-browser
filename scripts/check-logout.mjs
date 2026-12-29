@@ -102,13 +102,13 @@ ok('Me has both ways out at the end of the left column', await tried(async () =>
   });
   if (at.words.join() !== 'Log out,Use another Coasys ID' || !at.under || !at.column || !at.left) throw new Error(JSON.stringify(at));
 }));
-ok('the list behind “This app” has “Log out”', await tried(async () => {
+ok('“This app” has “Log out”', await tried(async () => {
   await a.page.keyboard.press('Escape');
   await a.go();
   await toApp(a.page);
-  await a.page.locator('dialog.mine[open] [data-way="log out"]').waitFor();
+  await a.page.locator('.layer[open] .sheet [data-card="leave"]').waitFor();
   await a.shot('this-app');
-  await a.page.locator('dialog.mine[open] .shut').click();
+  await a.page.keyboard.press('Escape');
 }));
 
 // ---- a second tab, and a call ----

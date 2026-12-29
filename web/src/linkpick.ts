@@ -35,7 +35,7 @@ export function linkLine(ask: () => Promise<Known>): { el: HTMLElement; missing(
   root.append(head, cards);
 
   const title = () => {
-    said.textContent = !known ? 'Shared over: …' : now ? `Shared over: ${titleOf(now.template, now.values)} · ` : 'This node knows no way to share a place.';
+    said.textContent = !known ? 'Shared over: …' : now ? `Shared over: ${titleOf(now.template, now.values)} · ` : 'This host knows no way to share a place.';
     change.hidden = !now;
     change.textContent = open ? 'close' : 'change';
     change.setAttribute('aria-expanded', String(open));
@@ -119,6 +119,6 @@ export function linkLine(ask: () => Promise<Known>): { el: HTMLElement; missing(
     known = k;
     now = chosen(k);
     draw();
-  }, () => (said.textContent = 'The node did not say how it can share a place.'));
+  }, () => (said.textContent = 'The host did not say how it can share a place.'));
   return { el: root, missing: () => now && missing(now) };
 }

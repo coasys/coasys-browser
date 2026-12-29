@@ -4,6 +4,7 @@
  * the CAN each time, and sent like any other action.
  */
 import { offered, refusalText } from './can';
+import type { Lines } from './below';
 import type { Connects } from './describe';
 import type { Drawing, Levels, Named, Port } from './levels';
 import { split } from './levels';
@@ -51,6 +52,11 @@ export class Connections {
     return this.maker(source, kind.name) ? undefined : 'You can read the connections here, and draw none.';
   }
   private maker = (source: string, name: string) => { const g = this.port.open(source, name, page(0, 1)); return g ? offered(g).find((a) => a.kind === 'create') : undefined; };
+  /** What puts one thing below another where their kinds have nothing for it. */
+  lines(source: string): Lines | undefined {
+    const kind = this.kindOf(source);
+    return kind && { ...kind, make: this.maker(source, kind.name)?.name, values: (from, to, words) => this.values(source, kind.how, from, to, words) };
+  }
   /** Things of a level by their address. */
   private things(level: string): Map<string, string> {
     return new Map(this.levels.links(level).filter((l) => { const s = split(l.child); return s.address && !s.from && s.field === undefined && s.make === undefined; }).map((l) => [split(l.child).address, l.child]));

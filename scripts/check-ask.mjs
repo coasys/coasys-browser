@@ -75,7 +75,7 @@ ok('Tab turns the switch, and the cursor stays', (await line(mira)).to === 'agen
 await mira.shot('2-no-model');
 ok('without a model it is one sentence in the line, with the way to set one up', (await line(mira)).why.split('\n').length <= 2 && !(await line(mira)).field && (await mira.page.locator('.ask-why button', { hasText: 'Set up the AI' }).count()) === 1, await line(mira));
 await mira.page.locator('.ask-why button').click();
-ok('and a press leads there', await poll(async () => /Where models run/.test(await text(mira, '.frame.current .sheet main')), 10000));
+ok('and a press leads there', await poll(async () => /Where models run/.test(await text(mira, '.layer[open] .sheet main')), 10000));
 ok('at the node there is no line', !(await line(mira)).there);
 const server = await rpc('ai.addEndpoint', { name: 'scripted', kind: 'OPEN_AI_COMPATIBLE', baseUrl: `http://127.0.0.1:${MODEL}`, capabilities: ['chat'] });
 const one = await rpc('ai.addModel', { model: { name: 'scripted', modelType: 'LLM', endpointId: server.id ?? server, remoteModel: 'scripted', nativeTools: true } });

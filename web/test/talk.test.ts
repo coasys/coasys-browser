@@ -111,3 +111,13 @@ test('where only a chat was begun its kinds are talk: they are offered as no thi
   await settle();
   assert.deepEqual(['TextBlock', 'CollectionBlock', 'TaskBlock'].map((k) => makes(we, k)), [true, true, true]);
 });
+
+test('whatever kinds a shared place has taken, a chat and a call can be begun in it', async () => {
+  const x = await shared([kind('Goal', [text('title')], { cls: 'we://bundle/plans/Goal' })]);
+  const begin = beginsAt(x.space.open(''), [MESSAGE]);
+  assert.ok(begin, 'a chat');
+  assert.equal(beginsAt(x.space.open(''), ['https://coasys.org/sdna/talk#CallShape'])?.name, begin.name, 'and a call, by the same action');
+  x.space.act(act('', begin.name, {}));
+  await settle(LOOK);
+  assert.deepEqual(x.shapes.map((s) => s.cls).sort(), ['we://CollectionBlock', 'we://TextBlock', 'we://bundle/plans/Goal']);
+});

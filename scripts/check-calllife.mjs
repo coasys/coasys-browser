@@ -234,14 +234,19 @@ async function keys() {
   await p.page.context().close();
 }
 
-/** A shared space with nothing in it offers a call from the start, and the kinds it needs come with the first one. */
-async function first() {
+/** A new shared space with nothing in it, over the link server: Mira's own and what Yuki joined. */
+async function bare() {
   const yukiOutside = new Ad4mClient(world.yuki.url, world.yuki.admin);
   const server = (await outside.perspective.all()).find((p) => p.uuid === world.garden.uuid).neighbourhood.data.linkLanguage;
   const space = await outside.perspective.add(`Bare ground ${Date.now() % 1e5}`);
   const lang = await outside.languages.applyTemplateAndPublish(server, JSON.stringify({ SERVER_URL: world.linkUrl, UID: randomBytes(8).toString('hex'), name: 'bare' }));
   const url = await outside.neighbourhood.publishFromPerspective(space.uuid, lang.address, new Perspective([]));
-  const there = (await yukiOutside.neighbourhood.joinFromUrl(url)).uuid;
+  return { space, there: (await yukiOutside.neighbourhood.joinFromUrl(url)).uuid };
+}
+
+/** A shared space with nothing in it offers a call from the start, and the kinds it needs come with the first one. */
+async function first() {
+  const { space, there } = await bare();
   const kinds = async () => (await space.shapes()).length;
   const [m, y] = [await calling('mira'), await calling('yuki')];
   await m.go(`${sourceOf(world.mira, space.uuid)}|`);
@@ -257,6 +262,28 @@ async function first() {
   ok('no mistakes on the pages', !m.errors.length && !y.errors.length, [m.errors, y.errors]);
   for (const p of [m, y]) await p.page.locator('.call [data-leave]').click({ timeout: 4000 }).catch(() => {});
   for (const p of [m, y]) await p.page.context().close();
+  await setFirst();
+}
+
+/** A set taken before anybody wrote or called takes neither away. */
+async function setFirst() {
+  const { space } = await bare();
+  const m = await calling('mira');
+  const at = sourceOf(world.mira, space.uuid);
+  await m.go(`${at}|`);
+  await offered(m, 'Call', 40000);
+  const no = await m.page.evaluate(async (x) => window.browser.change(x, '', 'bring', window.browser.sets.find((s) => s.key === 'affairs').bundle, true), at);
+  ok('a set is taken first', no === '' && (await poll(async () => (await space.shapes()).length === 1, 30000)), [no, (await space.shapes()).length]);
+  await m.settle(1500);
+  ok('and one can still call here', (await offered(m, 'Call', 8000)), await m.page.locator('.bar').innerText());
+  ok('and write', await m.page.locator('.saybar, .west > .side we-input').count() > 0 || (await m.says()).kinds.length > 0, await m.says());
+  await m.page.locator('.bar [data-call]').click({ timeout: 4000 }).catch(() => {});
+  ok('one press, and one is in a call', await m.until(() => window.browser.calls.where && !document.querySelector('.call').hidden, null, 40000), await m.call());
+  ok('and the call brought what it needs', (await space.shapes()).length === 3, (await space.shapes()).length);
+  ok('no mistakes on the page', !m.errors.length, m.errors);
+  await m.shot('set-first');
+  await m.page.locator('.call [data-leave]').click({ timeout: 4000 }).catch(() => {});
+  await m.page.context().close();
 }
 
 /** The node's list of who is online can be behind, right after a call before: there is sound all the same. */

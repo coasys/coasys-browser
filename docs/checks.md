@@ -1,6 +1,6 @@
 # Run, check, measure
 
-[README](../README.md) · [Bridge](bridge.md) · [Map](map.md) · [Calls](calls.md) · [Kinds and views](kinds-and-views.md) · [Node](node.md) · **Checks**
+[README](../README.md) · [Bridge](bridge.md) · [Map](map.md) · [Calls](calls.md) · [Kinds and views](kinds-and-views.md) · [Node](node.md) · [Me](me.md) · **Checks**
 
 Every script says in its head what it needs. The checks and `scripts/serve.sh` have no port of their own: `PORT` names it, so that no check looks at the page of somebody else.
 
@@ -36,6 +36,7 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     node scripts/treecost.mjs
     PORT=4179 node scripts/check-theme.mjs                        # any theme after any other, against a fresh page, and a space as a map
     node scripts/check-names.mjs                                  # no file outside the adapters names a call of the executor
+    node scripts/check-me.mjs                                     # Me over the page, with nothing invented
 
 `check-names.mjs` is not in CI, and four of its eight parts are red (29 Dec 2026): `sheet.ts` names lists of the node and three kinds, `main.tsx` has the word “waiting”,
 and `ice.ts` and `suggest.ts` import from an adapter. That no file names a call of the executor holds.
@@ -149,3 +150,4 @@ With `?meter=1` the page shows the frame times of the last zoom at the bottom. O
 `cap=N`, `copies=N`, `tick=ms` (data changes that often), `hold=0` (views change while the camera moves),
 `scene=hand` (frames mounted by hand, without the engine). `?why=1` says why there is a
 chat at a place, or why not. `?closed=1` and `?node=all` are about [the node](node.md#the-node-behind-the-gear).
+`?me=page` opens [Me](me.md) over the page, until it hangs in the corner.

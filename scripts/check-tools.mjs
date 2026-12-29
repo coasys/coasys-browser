@@ -158,6 +158,7 @@ await page.evaluate(() => window.browser.world.hold('plot', `NEIGHBOURHOOD plot
       NAME Bed
       LABEL "bed"
       PROPERTY ( NAME title, TYPE string, REQUIRED )
+      RELATION ( NAME beside, SHAPE Bed )
   GROUP
     OF Bed
     RECORD a ( title "Beans", AT 2026-12-28T04:00 )
@@ -172,6 +173,21 @@ ok('something was made: undo stands there', (await page.locator('.tools [data-to
 await page.locator('.tools [data-tool=undo]').click();
 await after();
 ok('it takes away what was made last, and is gone when there is nothing more', !('Leeks' in (await hang())) && 'Beans' in (await hang()) && (await page.locator('.tools [data-tool=undo]').count()) === 0, await hang());
+
+// ---- another thing is found by writing, and taken with Enter ----
+await press('1');
+await write('Onions');
+await press('Enter', 'Escape');
+await after();
+await page.evaluate(() => { const { world, plane, map } = window.browser; map.choose(world.map(plane.current).things.find((t) => t.name === 'Beans').id); });
+await p.settle(900);
+await page.locator('.inspector .row', { hasText: /beside/i }).locator('.value').click();
+await p.settle(400);
+await write('Onio');
+await press('Enter');
+await p.settle(700);
+const beside = await page.locator('.inspector .row', { hasText: /beside/i }).innerText();
+ok('Enter takes the one that is left', /Onions/.test(beside) && !(await page.locator('.inspector .edit').count()), beside);
 
 // ---- who may only read ----
 await p.go('shelf|');

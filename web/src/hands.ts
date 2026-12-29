@@ -266,6 +266,13 @@ export class Hands {
         note.textContent = !list ? 'loading' : more > 0 ? `${more} more: write to find them` : list.length ? '' : text ? 'none has these words' : 'there is none yet';
       };
       find.oninput = at.fill;
+      // Enter takes the one that the words leave.
+      find.onkeydown = (e) => {
+        if (e.key !== 'Enter' || e.isComposing) return;
+        e.preventDefault();
+        const left = [...row.querySelectorAll('button')].filter((b) => b.textContent !== '–');
+        if (find.value.trim() && left.length === 1) left[0]!.click();
+      };
       at.fill();
       box.replaceChildren(head, find, row, ...(p.many ? [done] : []), note);
       find.focus({ preventScroll: true });

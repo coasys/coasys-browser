@@ -352,7 +352,7 @@ export class Home {
   private others(f: HTMLElement, p: Seen, b: Box): void {
     let ring = f.querySelector<HTMLElement>(':scope > .ring');
     if (p.kind === 'private' || p.kind === 'examples' || p.kind === 'unknown') return ring?.remove();
-    const it = { over: p.over ?? { way: 'unknown' as const, name: '', host: '' }, faces: p.faces.filter((x) => x.did !== p.me), state: p.state, small: b.tier === 'far', letters: b.d >= 95, phone: this.shore?.phone };
+    const it = { over: p.over ?? { way: 'unknown' as const, name: '', host: '' }, faces: p.faces.filter((x) => x.did !== p.me).map((x) => (['away', 'broken'].includes(p.state) ? { ...x, on: false } : x)), state: p.state, small: b.tier === 'far', letters: b.d >= 95, phone: this.shore?.phone };
     const now = JSON.stringify(it);
     if (ring?.dataset.now !== now) {
       if (!ring) {

@@ -139,6 +139,7 @@ ok('for that nobody was asked for the state', (await asked()) === n1, (await ask
 await stopLinks();
 ok('the server is stopped: at home it says so, and nothing moves', await poll(async () => { const l = await lights(); return l.state === 'away' && !l.on && /No answer/.test(l.word); }, 30_000), await lights());
 await page.waitForTimeout(500);
+ok('and nobody is said to be here now, as nobody can know', !(await ring.locator('.dot[data-on]').count()));
 await y.shot('9-home-away');
 await startLinks();
 ok('it is back: in step again', await poll(async () => (await lights()).state === '', 60_000), await lights());

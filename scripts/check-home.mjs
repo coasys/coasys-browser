@@ -306,13 +306,18 @@ for (const size of [{ width: 1100, height: 640 }, { width: 700, height: 900 }, {
 ok('and in the first window again all stand where they stood', (await spots(turned.page, '')) === atFirst);
 await turned.page.setViewportSize({ width: 1100, height: 640 });
 await turned.settle(700);
+// In a low window most of what is shared is above it: one scrolls there first.
+await turned.page.mouse.move(550, 500);
+await turned.page.mouse.wheel(0, -170);
+await turned.settle(500);
 const aside = await seen(turned.page);
 // With the ring below each there is not room beside every one: the first that has some.
 let went = false;
 let same = true;
 let one2;
+let rest2;
 for (one2 of aside.filter((x) => x.side === 'out' && x.top > 70 && x.name !== 'Examples').slice(0, 6)) {
-  const rest2 = await spots(turned.page, one2.id);
+  rest2 = await spots(turned.page, one2.id);
   await drag(turned.page, one2.id, [one2.x + (one2.x < 550 ? 150 : -150), one2.y + 10]);
   same &&= await poll(async () => (await spots(turned.page, one2.id)) === rest2, 3000);
   if ((went = Math.abs((await seen(turned.page)).find((x) => x.id === one2.id).x - one2.x) > 8)) break;
@@ -322,7 +327,10 @@ await turned.page.reload();
 await turned.settle(500);
 await put(turned.page, 12);
 await turned.settle(700);
-ok('and so it is the next time', (await spots(turned.page, one2.id)) === rest2);
+await turned.page.mouse.move(550, 500);
+await turned.page.mouse.wheel(0, -170);
+await turned.settle(500);
+ok('and so it is the next time', await poll(async () => (await spots(turned.page, one2.id)) === rest2, 3000));
 
 // ---- a phone ----
 const m = await open(SIZES.m, 'dark', 'home-phone-', { hasTouch: true, isMobile: true });

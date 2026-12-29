@@ -296,7 +296,14 @@ If the person sends the same thing once more, it goes out with the same id. When
 That is the next part. In a shared place the links of an own write come twice, from the own node and again from the link language. The second time
 they are not looked at (`link` in `space.ts`).
 
-TIMELINE
+    + 0 ms    the first call of the port after the press: what may be done with a Vote, and no records
+    + 5 ms    patches: ["props",27,{"variant":"solid"}], ["text",29,"yes · 2"]
+    + 7 ms    mutate goes out
+    +12 ms    the executor answers, and four link-added events come
+    +15 ms    LAST ( TICKET 1, OK )
+    +16 ms    modelQuery for this one id
+    +75 ms    the 60 ms are over: modelQuery for this one id once more, and how many votes there are
+    +556 ms   the same four links from the link language: nothing is asked
 
 ### What I do is seen at once
 
@@ -304,7 +311,7 @@ TIMELINE
 counts. Each reading has the turn at which it began, and so has the yes of the node; mine lies on whatever was read before its yes. So
 nothing is compared and nothing flickers, also when somebody else changes the same thing. On a no it goes, with the reason; when the line
 breaks it stays, marked, till the node can be asked. After 0.7 seconds without an answer it is paler on the map, and the chat says "sending".
-Votes, steps, kinds and the deletion of what somebody else made are seen when the node has done them.
+A step of a flow, a yes to one, a new kind and the deletion of what somebody else made are seen when the node has done them.
 
 ## When somebody else writes
 

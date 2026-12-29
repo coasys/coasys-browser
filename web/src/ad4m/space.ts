@@ -350,7 +350,7 @@ export class Ad4mSpace implements PageSource {
     const of = record?.[3].find((c) => c[0] === 'OF')?.[1];
     if (record && of && ask && part(ask, 'PROOF')) return ['RECORD', address, false, [...record[3], this.proof(address)]];
     if (!record || !of) return record;
-    const runs = this.runs.of.get(address) ?? [];
+    const runs = this.standing(address, String(of), false);
     const about = [...record[3].filter((c) => c[0] !== 'CAN'), ...(this.signals ? [ref('HERE', HERE + address)] : []), ...(this.made.has(address) ? [n('MADE_WITH', this.made.get(address)!)] : []), ...runs.map(runTree), ...this.placed(address), ...this.marked(address, record)];
     if (this.books().includes(String(of))) return ['RECORD', address, false, [...about, ref('CAN', address)]];
     const can = this.withPlaces(this.withTalk(this.withoutSaid(String(of), this.offers!.record(String(of), address, clip(titleOf(record), 80), runs, this.reader.me)), record), address);
@@ -1111,7 +1111,7 @@ export class Ad4mSpace implements PageSource {
     return this.canOfRecord(address, String(of));
   }
   private canOfRecord(address: string, of: string): Tree | undefined {
-    return of && !this.books().includes(String(of)) ? this.withPlaces(this.withTalk(this.withoutSaid(String(of), this.offers!.record(String(of), address, '', this.runs.of.get(address) ?? [], this.reader.me)), this.shown(address)!), address) : undefined;
+    return of && !this.books().includes(String(of)) ? this.withPlaces(this.withTalk(this.withoutSaid(String(of), this.offers!.record(String(of), address, '', this.standing(address, String(of), false), this.reader.me)), this.shown(address)!), address) : undefined;
   }
   /** What is only talk here is not offered as something to make at a thing: it would stand nowhere. A call and a line take theirs. */
   private withoutSaid = (of: string, can: Tree): Tree => (this.onlySaid(of) ? can : [can[0], can[1], can[2], can[3].filter((a) => !(a[0] === 'ACTION' && textOf(a, 'KIND') === 'add' && this.onlySaid(textOf(a, 'OF') ?? '')))]);
@@ -2058,8 +2058,8 @@ export class Ad4mSpace implements PageSource {
     tree[3].push(runs.length ? ['RECORD', id, false, [...now[3], ...runs.map(runTree)]] : now);
   }
   /** Where a thing is in each of the flows of its kind. One that nobody has moved yet is where the flow begins. */
-  private standing(id: string, kind: string): Run[] {
-    return this.flows.length ? standingIn(this.flows, kind, this.shown(id) ?? n('RECORD', id), this.runs.of.get(id) ?? []) : [];
+  private standing(id: string, kind: string, begins = true): Run[] {
+    return this.flows.length ? standingIn(this.flows, kind, this.shown(id) ?? n('RECORD', id), this.runs.of.get(id) ?? [], begins) : [];
   }
 
   private record(id: string): Tree | null {

@@ -522,7 +522,7 @@ export class MapView {
   /** Where a flow follows the word of a thing, that word is its own also when others are below it: that it is broken down, or not yet. That it is true counts only with them. */
   private ownSays(m: Drawing, i: number): boolean {
     const it = m.things[i]!;
-    return this.settled(m, i) || Boolean(it.stage && it.mark >= BANDS.length && m.marks[it.mark]!.value && it.stage.state !== m.ends?.get(it.stage.flow));
+    return this.settled(m, i) || Boolean(it.stage && !it.stage.person && it.mark >= BANDS.length && m.marks[it.mark]!.value);
   }
   /** What it says of its parts is not so: a broken line of the colour it would have. */
   private unsure(x: number, y: number, r: number, c: Colours, a: number): void {
@@ -530,10 +530,10 @@ export class MapView {
     ctx.save();
     ctx.globalAlpha = a;
     ctx.strokeStyle = c.says.get('rose')!;
-    ctx.lineWidth = clamp(r * 0.12, 1.5, 4);
-    ctx.setLineDash([clamp(r * 0.3, 3, 9), clamp(r * 0.24, 3, 7)]);
+    ctx.lineWidth = clamp(r * 0.07, 1.4, 2.4);
+    ctx.setLineDash([clamp(r * 0.2, 3, 6), clamp(r * 0.24, 3, 8)]);
     ctx.beginPath();
-    ctx.arc(x, y, r * 0.8, 0, TAU);
+    ctx.arc(x, y, r - clamp(r * 0.12, 2, 6), 0, TAU);
     ctx.stroke();
     ctx.restore();
   }
@@ -1356,7 +1356,7 @@ export class MapView {
     if (m.loose) rows.push(el('p', '', `${m.loose} hang on nothing here`));
     for (const why of m.missing) rows.push(el('p', 'left-out', why));
     const stray = this.world.strays?.(split(this.plane.current).source);
-    if (stray) { const box = el('div', 'own'); const b = press(`Make ${stray.ids.length === 1 ? 'it' : `all ${stray.ids.length}`} ${stray.to}`, () => stray.send()); b.dataset.say = 'strays'; box.append(el('span', '', `${stray.ids.length} ${stray.ids.length === 1 ? 'says' : 'say'} that they are broken down, and nothing is below them.`.replace('1 says that they are broken down, and nothing is below them.', '1 says that it is broken down, and nothing is below it.')), b); rows.push(box); }
+    if (stray) { const box = el('div', 'own'); const b = press(stray.ids.length === 1 ? `Make it ${stray.sign ? 'a ' : ''}${stray.to}` : `Make all ${stray.ids.length} ${stray.sign ? `a ${stray.to}` : stray.to}`, () => stray.send()); b.dataset.say = 'strays'; box.append(el('span', '', stray.ids.length === 1 ? `1 is ${stray.from}, and nothing is below it.` : `${stray.ids.length} are ${stray.from}, and nothing is below them.`), b); rows.push(box); }
     const place = el('div', 'own place'); // SEAM(map-m2)
     for (const [word, on] of [['Round', false], ['Tree', true]] as [string, boolean][]) { const b = press(word, () => this.world.setTree(this.plane.current, on, this.plane.chosen)); if (on === tree) b.classList.add('on'); b.setAttribute('aria-pressed', String(on === tree)); place.append(b); }
     const n = this.world.byHand(this.plane.current);

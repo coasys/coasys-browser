@@ -77,12 +77,12 @@ i[data-sign='leaf']::after { content: ''; position: absolute; inset: 12%; backgr
 .map-near > button[data-off] { border-style: dashed; border-color: var(--is-rose); }
 /* Where it is in its flow, and the next step. */
 .map-strip[data-staged] { flex-wrap: wrap; max-width: min(620px, calc(100% - 16px)); border-radius: 22px; }
-.map-strip .stage { display: inline-flex; align-items: center; gap: 6px; padding: 0 4px 0 6px; font-weight: 650; white-space: nowrap; }
-.map-strip .stage::first-letter { text-transform: uppercase; }
-.map-strip .stage::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--mark); }
+.map-strip .stands { display: inline-flex; align-items: center; gap: 6px; padding: 0 4px 0 6px; font-weight: 650; white-space: nowrap; }
+.map-strip .stands::first-letter { text-transform: uppercase; }
+.map-strip .stands::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--mark); }
 .map-strip .steps { display: flex; flex-wrap: wrap; gap: 4px; }
 .map-strip .steps button { border-color: color-mix(in oklab, var(--mark) 60%, var(--line)); }
-.map-strip .steps .back { border-color: transparent; background: none; font-weight: 500; color: var(--dim); }
+.map-strip .steps .returns { border-color: transparent; background: none; font-weight: 500; color: var(--dim); }
 .map-strip .shown { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--we-role-text); }
 .map-strip a.shown { color: var(--we-role-accent); }
 .map-strip .words { display: flex; gap: 4px; }

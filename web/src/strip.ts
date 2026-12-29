@@ -69,7 +69,7 @@ export class Strip {
   }
   /** Where it is in its flow, what somebody showed, and the steps from there: the one that leads on first. */
   private staged({ word, css, steps, shown }: Staged): HTMLElement[] {
-    const at = el('span', 'stage', word);
+    const at = el('span', 'stands', word);
     at.style.setProperty('--mark', css);
     const out: HTMLElement[] = word ? [at] : [];
     if (shown) {
@@ -101,7 +101,7 @@ export class Strip {
     group.setAttribute('role', 'group');
     group.setAttribute('aria-label', 'What comes next');
     for (const s of steps.slice(0, STEPS)) {
-      const b = el('button', s.back ? 'back' : '', s.word);
+      const b = el('button', s.back ? 'returns' : '', s.word);
       b.type = 'button';
       b.dataset.step = s.key;
       b.style.setProperty('--mark', s.css);

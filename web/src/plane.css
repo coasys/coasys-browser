@@ -373,6 +373,8 @@ kbd { font: 600 11px var(--mono); padding: 1px 6px; border-radius: 6px; border: 
 .rim:not(.next, .of-sheet) { left: var(--cx); top: calc(var(--cy) + 42px / var(--rest, 1)); translate: -100% 0; }
 .rim.of-sheet { margin-top: 10px; }
 .rim.above { translate: -50% -100%; margin-top: 9px; }
+/* On a phone the people who are here stand above the corner: the buttons of the place keep below them. */
+@media (max-width: 699px) { .rim:not(.next, .of-sheet) { margin-top: 5px; } }
 .rim, .over > .edit { scale: calc(1 / (var(--nearer, 1) * var(--rest, 1))); transform-origin: 50% 0; }
 .rim.above { transform-origin: 50% 100%; }
 .rim:not(.next, .of-sheet) { transform-origin: 100% 0; }

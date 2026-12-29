@@ -1268,6 +1268,13 @@ export class MapView {
     return out;
   }
 
+  /** The other things that are seen on the picture, as far as they are small. */
+  private points(m: Drawing, but: number): [number, number, number, number][] {
+    const out: [number, number, number, number][] = [];
+    for (let i = 0; i < m.things.length && out.length < 300; i++) { const r = this.sr[i]!; if (i !== but && this.al[i]! > 0.3 && r > 3.5 && r < 90 && this.sx[i]! + r > 0 && this.sx[i]! - r < this.w) out.push([this.sx[i]! - r, this.sy[i]! - r, this.sx[i]! + r, this.sy[i]! + r]); }
+    return out;
+  }
+
   /** The strip of the chosen one, right under it. */
   private beside_(m: Drawing, i: number | undefined): void {
     const it = i === undefined ? undefined : m.things[i]!;
@@ -1276,7 +1283,7 @@ export class MapView {
     const r = Math.max(3, this.sr[i]!) + 5;
     const at = e && (m.below[i] === 0 || this.isBox(m, i)) ? /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(e.style.transform) : undefined;
     const [w, h] = [parseFloat(e?.style.width ?? '0'), parseFloat(e?.style.height ?? '0')];
-    this.strip.put(at ? { x: Number(at[1]) + w / 2, y: Number(at[2]) + h / 2, w, h } : { x: this.sx[i]!, y: this.sy[i]!, w: 2 * r, h: 2 * r }, this.w, this.h, this.head, this.covers);
+    this.strip.put(at ? { x: Number(at[1]) + w / 2, y: Number(at[2]) + h / 2, w, h } : { x: this.sx[i]!, y: this.sy[i]!, w: 2 * r, h: 2 * r }, this.w, this.h, this.head, this.covers, [...this.words_on(m, m.things.length), ...this.points(m, i)]);
   }
 
   // ---- hands ----

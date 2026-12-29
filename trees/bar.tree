@@ -69,7 +69,7 @@ VIEW
             PROP ( NAME minWidth, VALUE "0" )
             PROP ( NAME flexShrink, EXPR "index == count(zoom.path) - 1 ? 0.2 : 1" )
             IF
-              TEST ( EXPR "level.orb && (!zoom.phone || index == count(zoom.path) - 1)" )
+              TEST ( EXPR "level.orb && !zoom.phone" )
               THEN
                 html:span
                   PROP ( NAME data-orb, VALUE true )
@@ -99,18 +99,19 @@ VIEW
                   PROP ( NAME data-here, VALUE true )
                   PROP ( NAME title, EXPR "zoom.hasOutline ? 'What is in here, as a tree (O)' : ''" )
                   PROP ( NAME aria-expanded, EXPR "zoom.outline" )
-                  PROP ( NAME style, OBJECT ( ENTRY ( NAME font, VALUE "inherit" ), ENTRY ( NAME display, VALUE "inline-flex" ), ENTRY ( NAME alignItems, VALUE "center" ), ENTRY ( NAME gap, VALUE "5px" ), ENTRY ( NAME fontWeight, VALUE "600" ), ENTRY ( NAME fontSize, VALUE "15px" ), ENTRY ( NAME padding, VALUE "6px 6px" ), ENTRY ( NAME border, VALUE "0" ), ENTRY ( NAME background, VALUE "none" ), ENTRY ( NAME color, VALUE "var(--we-role-text)" ), ENTRY ( NAME cursor, VALUE "pointer" ), ENTRY ( NAME maxWidth, VALUE "340px" ), ENTRY ( NAME minWidth, VALUE "0" ) ) )
+                  PROP ( NAME style, OBJECT ( ENTRY ( NAME font, VALUE "inherit" ), ENTRY ( NAME display, VALUE "inline-flex" ), ENTRY ( NAME alignItems, VALUE "center" ), ENTRY ( NAME gap, VALUE "5px" ), ENTRY ( NAME fontWeight, VALUE "600" ), ENTRY ( NAME fontSize, EXPR "zoom.phone ? '14px' : '15px'" ), ENTRY ( NAME padding, EXPR "zoom.phone ? '6px 0' : '6px 6px'" ), ENTRY ( NAME border, VALUE "0" ), ENTRY ( NAME background, VALUE "none" ), ENTRY ( NAME color, VALUE "var(--we-role-text)" ), ENTRY ( NAME cursor, VALUE "pointer" ), ENTRY ( NAME maxWidth, VALUE "340px" ), ENTRY ( NAME minWidth, VALUE "0" ) ) )
                   ON ( EVENT click )
                     DO ( CALL ( PROFILE zoom, NAME outline ) )
                   html:span
                     PROP ( NAME style, OBJECT ( ENTRY ( NAME whiteSpace, VALUE "nowrap" ), ENTRY ( NAME overflow, VALUE "hidden" ), ENTRY ( NAME textOverflow, VALUE "ellipsis" ) ) )
                     TEXT <level/name>
                   IF
-                    TEST ( EXPR "zoom.hasOutline" )
+                    TEST ( EXPR "zoom.hasOutline && !zoom.phone" )
                     THEN
                       we:icon ( PROP ( NAME name, VALUE "caret-down" ), PROP ( NAME size, VALUE "xs" ) )
+      # On a phone the name of the place needs the room: what can be here is one press further, in “About this place”.
       IF
-        TEST ( EXPR "zoom.dna" )
+        TEST ( EXPR "zoom.dna && !zoom.phone" )
         THEN
           we:button
             PROP ( NAME variant, EXPR "zoom.phone ? 'ghost' : 'outline'" )

@@ -42,7 +42,7 @@ const TO = 'ask-to';
 const SIZE = 'ask-size';
 /** So many places are remembered, the last ones. */
 const MOST = 300;
-const NAMES: Record<Tab, string> = { chat: 'Chat', agent: 'Agent', transcript: 'Transcript' };
+const called = (t: Tab): string => t.replace(/^./, (c) => c.toUpperCase());
 const SIGNS: Record<To, string> = { chat: 'chat-circle', agent: 'sparkle' };
 /** So wide the line has to be for the longer hint. */
 const ROOM = 345;
@@ -278,7 +278,7 @@ export class Ask {
       b.dataset.to = t;
       b.title = t === 'chat' ? 'To the people here' : 'To the agent of your node';
       b.setAttribute('aria-pressed', String(on));
-      b.append(icon(SIGNS[t]), el('span', '', NAMES[t]));
+      b.append(icon(SIGNS[t]), el('span', '', called(t)));
       if (t === 'chat' && chat?.news) b.dataset.news = 'yes', (b.title = 'To the people here. Something new was said');
       b.onclick = () => (this.choose(t), this.field.hidden || this.field.focus({ preventScroll: true }));
       return b;
@@ -294,7 +294,7 @@ export class Ask {
     }
     this.tabs.setAttribute('role', 'group');
     this.tabs.replaceChildren(...tabs.map((t) => {
-      const b = el('button', '', NAMES[t]);
+      const b = el('button', '', called(t));
       b.type = 'button';
       b.dataset.tab = t;
       b.setAttribute('aria-pressed', String(t === tab));

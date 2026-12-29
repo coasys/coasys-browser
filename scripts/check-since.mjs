@@ -276,6 +276,20 @@ if (world.blossom) {
   await mira.settle(1500);
   await mira.shot('6-we');
 }
+// ---- a window of half a screen ----
+const half = await open('mira', { viewport: { width: 900, height: 800 } });
+await enter(half, 'mira');
+await poll(async () => (await kept(half)).length === 1, 15000);
+await home(half);
+await write(make('half1', 'Seen first in half a screen', 'red'), set('five', { status: 'red' }), set('one', { status: 'green' }), set('two', { assignee: 'Yuki Tanaka' }));
+await needs('goal', 'soa://half1');
+await new Promise((r) => setTimeout(r, 4000));
+await clock(half, NIGHT);
+await enter(half, 'mira');
+ok('in a narrower window too', await poll(async () => (await line(half))?.slice(1).join(', ') === '1 new, 1 became red, 1 is true, 1 taken', 20000), await line(half));
+await half.settle(1500);
+ok('there it covers nothing either', await clear(half), await covers(half));
+await half.shot('7-half');
 ok('no mistakes on the pages', !mira.errors.length && !yuki.errors.length && !phone.errors.length, [mira.errors, yuki.errors, phone.errors]);
 await browser.close();
 end();

@@ -33,7 +33,7 @@ await Promise.all(MOVES.flatMap((m) => [['', { width: 1440, height: 900 }], ['-p
     files.push(`${dir}/${name}${tail}-${t}.png`);
     await page.screenshot({ path: files.at(-1) });
   }
-  execFileSync('magick', ['montage', ...files, '-tile', tail ? '5x1' : '5x1', '-geometry', tail ? '390x844+8+8' : '720x450+6+6', '-background', '#3a3d66', `${out}/${name}-steps${tail}.png`]);
+  execFileSync('magick', ['montage', ...files, '-tile', tail ? '5x1' : '5x1', '-geometry', tail ? '390x844+8+8' : '720x450+6+6', '-background', '#3a3d66', `PNG24:${out}/${name}-steps${tail}.png`]);
 })));
 await browser.close();
 rmSync(dir, { recursive: true });

@@ -86,7 +86,7 @@ export function mockShore({ stage, plane, world, home, look, say, tell, nav, pho
   /** Where the line is now, at its edges. */
   function line(): number {
     if (lift === 'full') return nav() + callRow() + (phone() ? 66 : 92);
-    if (lift === 'glance') return phone() ? H() - field() - 236 : Math.round(H() * 0.66);
+    if (lift === 'glance') return phone() ? H() - field() - 236 : Math.round(Math.min(H() * 0.66, H() - field() - 232));
     return base === 'home' ? homeLine() : H() + EDGE + 40;
   }
   const bow = (): number => shoreNow().bow;
@@ -589,6 +589,8 @@ export function mockShore({ stage, plane, world, home, look, say, tell, nav, pho
   const again = (): void => { list = world.modeOf(world.root) !== 'data'; if (!plane.moving && !sail) { const now = JSON.stringify([shoreNow(), scrolled(), list, base, lift, small()]); if (now !== sure) { const was = root.dataset.shSmall; sure = now; if (was === (small() ? 'yes' : 'no')) jump(paint); else paint(); } } };
   plane.listeners.states.add(again);
   plane.listeners.camera.add(again);
+  // The page takes the room of its own call's row away, where it knows of no call.
+  new MutationObserver(() => { if (root.hasAttribute('data-strip') !== call) root.toggleAttribute('data-strip', call); }).observe(root, { attributes: true, attributeFilter: ['data-strip'] });
   addEventListener('resize', () => setTimeout(() => { drawn = ''; sure = ''; again(); }, 60));
 
   reserved.gap = 178;

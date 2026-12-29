@@ -5,7 +5,9 @@
 
 /* ---- the land ---- */
 .sh-land { position: fixed; left: 0; right: 0; top: var(--bar); bottom: 0; z-index: 27; overflow: hidden; pointer-events: none; visibility: hidden; }
-.sh-slab { position: absolute; left: 0; right: 0; top: calc(var(--bar) * -1); height: 100%; transition: translate var(--move), opacity 0.3s; pointer-events: auto; }
+.sh-slab { position: absolute; left: 0; right: 0; top: calc(var(--bar) * -1); height: 100%; transition: translate var(--move), opacity 0.3s; pointer-events: none; }
+/* Only the ground itself is pressed: what is above its bent edge is the place. */
+.sh-slab .sh-ground :is(.top, .deep), .sh-slab :is(.sh-head, .pill) { pointer-events: auto; }
 .sh-under { position: absolute; left: 0; right: 0; top: 0; transition: translate var(--move); visibility: hidden; pointer-events: none; }
 :is([data-sh-lift='glance'], [data-sh-lift='full'], [data-sh-sail='out'], [data-sh-sail='down'], [data-sh-sail='through']) .sh-land { visibility: visible; }
 :is([data-sh-base='mine'], [data-sh-sail='mine']) .sh-under { visibility: visible; }
@@ -21,7 +23,7 @@
 .sh-ground .line { fill: none; stroke: var(--mint); stroke-width: 2; }
 .sh-ground .glow { fill: none; stroke: var(--mint); stroke-width: 5; opacity: 0.5; }
 /* On the way the page's own land, which only grows with the camera, is not to be seen beside this one. */
-[data-sh-sail='mine'] .landed > svg path:not(.far) { visibility: hidden; }
+:is([data-sh-sail='mine'], [data-sh-sail='out']) .landed > svg path:not(.far) { visibility: hidden; }
 [data-sh-sail='mine'] .landed .land-words { opacity: 0 !important; }
 [data-sh-sail='out'] .frame.onland[data-side='mine'] { visibility: hidden; }
 [data-sh-sail='mine'] .frame.onland[data-side='out'] { opacity: 0; transition: opacity 0.25s; }
@@ -76,7 +78,7 @@ button.sh-head.more { translate: -50% -50%; width: 52px; height: 52px; justify-c
 [data-sh-small='yes'] :is(.sh-me, .sh-dev), :is([data-sh-sail='out'], [data-sh-sail='mine'], [data-sh-sail='through']) :is(.sh-me, .sh-dev) { z-index: 33; }
 [data-sh-small='yes'] .me-orb.sh-me { z-index: 32; }
 [data-sh-small='yes'] .sh-dev[data-n='host'] { z-index: 33; }
-[data-sh-small='yes'] .sh-dev[data-n='host'] > .ring { border-width: 1.5px; }
+[data-sh-small='yes'] .sh-dev[data-n='host'] > .ring { border-width: 1.5px; border-style: solid; }
 [data-sh-small='yes'] :is(.sh-me, .sh-dev) { pointer-events: none; }
 [data-sh-small='yes'] :is(.sh-me, .sh-dev) .ring { pointer-events: none; }
 [data-sh-small='yes'] .me-orb.sh-me > .ring { border-width: 2px; box-shadow: none; }
@@ -201,12 +203,14 @@ button.sh-head.more { translate: -50% -50%; width: 52px; height: 52px; justify-c
 .sh-me.me-orb .words b { white-space: nowrap; }
 @media (max-width: 699px) {
   .sh-out { left: 0; right: 0; top: 0; padding: 10px 14px; background: color-mix(in srgb, var(--page) 94%, transparent); border-bottom: 1px solid var(--line); }
-  .sh-dev[data-n='host'][data-words='none'] { z-index: 30; }
+  .sh-dev[data-n='host'][data-words='none'] { z-index: 33; }
   .sh-strip { padding-left: 14px; font-size: 14px; }
-  [data-sh-lift='full'][data-sh-focus='mine'] .sh-place .for { display: none; }
+  .sh-place.onland > .under-it .for { display: none !important; }
 }
 
 /* One sees the ring of the place grow round oneself, and its ground come, while the land goes. */
 [data-shore] .moving > .frame.onland.bound.near > .orb { opacity: 0; transition: opacity 0.26s 0.34s; }
 [data-sh-base='out'][data-sh-sail='out'] .ground { opacity: 1; transition: opacity 0.4s 0.3s; }
 [data-sh-lift='full'] :is(.sh-me, .sh-dev) .words { animation: come 0.35s 0.45s both; }
+[data-shore] .socket { border-color: var(--we-role-text-muted, var(--dim)); }
+@media (max-width: 699px) { [data-shore] .land-words .side { letter-spacing: 0.02em; } }

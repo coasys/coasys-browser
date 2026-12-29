@@ -25,8 +25,8 @@ const oneFile: Plugin = {
       }
     }
     if (scripts.length !== 1) throw new Error(`${scripts.length} scripts, and one was wanted`);
-    // Opened without anything in the address it shows the first scene.
-    const at = `<script>if (!location.search) history.replaceState(null, '', location.pathname + '?mock=me&layout=b&scene=1');</script>`;
+    // Opened without anything in the address it shows the mock-up that came last.
+    const at = `<script>if (!location.search) history.replaceState(null, '', location.pathname + '?mock=me');</script>`;
     html.source = text.replace('</head>', () => `${at}</head>`).replace('</body>', () => `<script type="module">${scripts[0]}</script></body>`);
   },
 };

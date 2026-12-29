@@ -12,6 +12,7 @@ add('1-home', '', []);
 add('1-home-light', '', [], 'light');
 add('1-forty', 'many=32', []);
 add('1-forty-scrolled', 'many=32', [['up', 400]]);
+add('1-forty-far-up', 'many=32', [['up', 1400]]);
 add('2-shared', '', [['go', G]]);
 add('2-shared-light', '', [['go', G]], 'light');
 add('2-shared-call', 'call', [['go', G]]);

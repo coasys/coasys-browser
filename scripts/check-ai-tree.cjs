@@ -1,12 +1,24 @@
-/** Tree-engine AI settings proof over a mocked port. No JSON renderer or credentials. */
+/**
+ * Tree-engine AI settings proof over a mocked port. No JSON renderer or credentials. It reads the page's sources, so it needs the
+ * dev server and not the built page:
+ *
+ *   (cd web && VITE_CHECKS=1 PORT=… node node_modules/vite/bin/vite.js) &   PORT=… node scripts/check-ai-tree.cjs [folder for pictures]
+ */
 const { readFileSync } = require('node:fs');
 const { chromium } = require('../web/node_modules/playwright');
+const { existsSync, mkdirSync } = require('node:fs');
 (async () => {
-  const browser = await chromium.launch({ headless: true, executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
+  const port = Number(process.env.PORT);
+  if (!port) throw new Error('PORT is not set: the port of the dev server');
+  const shots = process.argv[2];
+  if (shots) mkdirSync(shots, { recursive: true });
+  const shot = async (page, name) => shots && page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
+  const chrome = [process.env.CHROME, '/usr/bin/chromium', '/opt/google/chrome/google-chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => p && existsSync(p));
+  const browser = await chromium.launch({ headless: true, executablePath: chrome });
   try {
     const page = await browser.newPage({ viewport: { width: 1600, height: 1100 } });
     const errors = []; page.on('pageerror', e => errors.push(e.message));
-    await page.goto('http://127.0.0.1:4188/'); await page.waitForFunction(() => window.browser);
+    await page.goto(`http://127.0.0.1:${port}/`); await page.waitForFunction(() => window.browser);
     const settings = {
       canManageAi: true, canConfigureAi: true, canManageAiEndpoints: true, canUseLocalAi: true, canConfigureLocalAi: true,
       pending: [], error: '', aiSetupOptions: ['local', 'server', 'skip'], aiModels: [], aiEndpoints: [], aiTasks: [], aiDetectedEndpoints: [], aiInstallLinks: [],
@@ -37,11 +49,11 @@ const { chromium } = require('../web/node_modules/playwright');
     await page.locator('.frame.current .sheet nav button[data-go$="|ai"]').click();
     const host = page.locator('.frame.current .we-ai-setup');
     await host.getByText('Local AI', { exact: true }).waitFor();
-    await page.screenshot({ path: 'docs/screenshots/ai-setup/tree-local-mock.png', fullPage: true });
+    await shot(page, 'tree-local-mock');
     await host.getByText('External endpoint', { exact: true }).click();
     await host.getByText('Model servers', { exact: true }).waitFor();
     await host.getByText('Add a server', { exact: true }).waitFor();
-    await page.screenshot({ path: 'docs/screenshots/ai-setup/tree-external-mock.png', fullPage: true });
+    await shot(page, 'tree-external-mock');
     await host.getByText('Skip', { exact: true }).click();
     await host.getByText('No AI for now. Apps asking for a model will have nothing to use until one is set up.', { exact: true }).waitFor();
     const oldSnapshot = JSON.stringify(JSON.stringify(settings));
@@ -54,7 +66,7 @@ const { chromium } = require('../web/node_modules/playwright');
     await host.getByText('External endpoint', { exact: true }).click();
     await host.getByRole('button', { name: 'Edit this server' }).waitFor();
     await host.getByText('· 1 model uses it', { exact: true }).waitFor();
-    await page.screenshot({ path: 'docs/screenshots/ai-setup/tree-models-mock.png', fullPage: true });
+    await shot(page, 'tree-models-mock');
     await page.evaluate(async () => {
       const { Hands } = await import('/src/hands.ts');
       const hands = new Hands({ listeners: { path: new Set(), states: new Set() } }, {});

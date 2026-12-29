@@ -124,11 +124,11 @@ async function cell(kind, n, ms) {
   const [colour] = [kind === 'we' ? 'blocked' : (await m.page.evaluate(([s, a]) => /status "?red/.test(window.browser.engine.open(s, a)), [m.source, id])) ? 'green' : 'red'];
   const other = kind === 'we' ? `${colour} ${turn}` : colour;
   await both('change a colour', says, [id, 'status', other], () => send(id, 'edit', { status: other }));
-  const spot = ([s, at, was]) => { const w = window.browser.world.map(`${s}|`); const i = w?.at.get(`${s}|${at}`); return i !== undefined && Math.abs(w.x[i] - was[s]) > 1e-4; };
+  const spot = ([s, at, was]) => { const w = window.browser.world.map(`${s}|`); const i = w?.at.get(`${s}|${at}`); return i !== undefined && Math.hypot(w.x[i] - was[s][0], w.y[i] - was[s][1]) > 1e-4; };
   const coded = await m.page.evaluate(([l, name]) => window.browser.world.map(l).things.find((x) => x.name === name).id.split('|')[1], [m.at, `Now ${turn}`]);
-  const x = async (p) => p.page.evaluate(([l, a]) => { const w = window.browser.world.map(l); return w.x[w.at.get(`${l}${a}`)]; }, [p.at, coded]);
+  const x = async (p) => p.page.evaluate(([l, a]) => { const w = window.browser.world.map(l); const i = w.at.get(`${l}${a}`); return [w.x[i], w.y[i]]; }, [p.at, coded]);
   const was = { [m.source]: await x(m), [t.source]: await x(t) };
-  await both('move', spot, [coded, was], () => m.page.evaluate(([l, a, by]) => { const from = window.clock(); return { from, kind: window.browser.world.putThere(l, `${l}${a}`, by, 0.1) ? 'REFUSAL' : 'RECEIPT' }; }, [m.at, coded, 0.05 + Math.random() * 0.1]));
+  await both('move', spot, [coded, was], () => m.page.evaluate(([l, a, by]) => { const from = window.clock(); return { from, kind: window.browser.world.putThere(l, `${l}${a}`, ...by) ? 'REFUSAL' : 'RECEIPT' }; }, [m.at, coded, was[m.source].map((v) => -Math.sign(v || 1) * (0.05 + Math.random() * 0.1))]));
   const read = ([, text]) => [...document.querySelectorAll('.side [data-lines] [data-line], .side [data-lines]')].some((e) => e.innerText.includes(text));
   await both('write a message', read, [`Said ${turn}`], async () => { await m.page.locator('.side we-input input').first().fill(`Said ${turn}`); const began = now(); await m.page.keyboard.press('Enter'); return { from: began }; });
   await space.mutate([{ op: 'update', class: cls, id, set: { title } }], { returns: { kind: 'none' } });

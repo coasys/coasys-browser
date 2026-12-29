@@ -2,10 +2,11 @@
  * Two things step by step, for one person alone: from the press on Call to the window with one's own picture, and from Keep at a suggestion
  * to the real thing on the map. What the page asked meanwhile, what it waited for, and what was left on the map after it.
  *
- *   PORT=… AD4M_WORLD=… LINE_PORT=… MODEL_PORT=… node scripts/measure-call.mjs [--kinds=set | we | bare] [--many=300] [--line=0,10] [--rounds=1] [--busy=12] [--steps] [--late] [--out=file.json]
+ *   PORT=… AD4M_WORLD=… LINE_PORT=… MODEL_PORT=… node scripts/measure-call.mjs [--kinds=set | we | bare] [--many=300] [--line=0,10] [--rounds=1] [--busy=12] [--camera=1200] [--write=700] [--steps] [--late] [--out=file.json]
  *
  * Over `people-world.mjs` and `world-suggest.mjs` (it gives the node a model, which is `fake-model.mjs`). `--busy`: so many programs that do
- * nothing but work share four cores with the node, at the priority it has. It counts time: alone. `--late`: it is
+ * nothing but work share four cores with the node, at the priority it has. It counts time: alone. `--camera`: so long it
+ * takes to open it, as real ones do; `--write`: so much later comes each yes of the node. `--late`: it is
  * looked again after 13 seconds, whether something that was kept is back.
  */
 import { execFileSync, spawn } from 'node:child_process';
@@ -72,7 +73,16 @@ async function one(kind, ms) {
     window.marks = {};
     window.mark = (all) => { window.marks = {}; const left = new Map(Object.entries(all).map(([k, f]) => [k, new Function('a', `return (${f})(a)`)])); const turn = (window.turn = {}); const look = () => { if (window.turn !== turn) return; for (const [k, f] of left) { let yes = false; try { yes = f(window.markArg); } catch { /* not there yet */ } if (yes) (window.marks[k] = window.clock()), left.delete(k); } if (left.size) requestAnimationFrame(look); }; look(); };
     const media = navigator.mediaDevices; const get = media.getUserMedia.bind(media);
-    media.getUserMedia = async (w) => { (window.devices ??= []).push(['asked', window.clock()]); const s = await get(w); window.devices.push(['open', window.clock()]); return s; };
+    media.getUserMedia = async (w) => { (window.devices ??= []).push(['asked', window.clock()]); await new Promise((r) => setTimeout(r, window.cameraTakes)); const s = await get(w); window.devices.push(['open', window.clock()]); return s; };
+  });
+  await context.addInitScript((n) => { window.cameraTakes = n; }, Number(opt('camera', 0)));
+  // A node that takes its time to write: each yes comes so much later.
+  const write = Number(opt('write', 0));
+  if (write) await context.routeWebSocket(/\/api\/v1\/ws/, (ws) => {
+    const to = ws.connectToServer();
+    const waits = new Set();
+    ws.onMessage((m) => { const { id, type } = JSON.parse(m); if (['perspective.mutate', 'perspective.acceptInterpretation', 'perspective.rejectInterpretation', 'perspective.registerShapes'].includes(type)) waits.add(String(id)); to.send(m); });
+    to.onMessage((m) => { const id = waits.size ? /"id":"?([^",}]+)/.exec(String(m))?.[1] : undefined; waits.delete(id) ? setTimeout(() => ws.send(m), write) : ws.send(m); });
   });
   const p = await person(context, { url: wire.url, token: world.mira.token, one: true, strip: true });
   p.page.setDefaultTimeout(20000);
@@ -81,7 +91,7 @@ async function one(kind, ms) {
   await p.until((s) => window.browser.world.allOf(s)?.things.length > 100, at, 30000);
   await p.until(() => document.querySelector('.bar [data-call]')?.textContent.trim().startsWith('Call'), null, 20000);
   await p.page.waitForTimeout(1500);
-  console.log(`\n${kind}, ${many} things, a line of ${ms} ms${busy ? `, ${busy} programs beside the node` : ''}`);
+  console.log(`\n${kind}, ${many} things, a line of ${ms} ms${busy ? `, ${busy} programs beside the node` : ''}${opt('camera') ? `, a camera that takes ${opt('camera')} ms` : ''}${write ? `, a node that takes ${write} ms more to write` : ''}`);
 
   // ---- the call ----
   const looks = { said: () => /Calling/.test(document.querySelector('.bar [data-call]')?.textContent ?? ''), window: () => { const c = document.querySelector('.call'); return !c.hidden && c.getClientRects().length > 0; }, picture: () => (document.querySelector('.call-people video, .call video')?.videoWidth ?? 0) > 0, line: () => Boolean(window.browser.calls.in?.session) };

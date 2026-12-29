@@ -101,6 +101,10 @@ export interface World {
   spot?(id: string, child: string): Link | undefined;
   crosses?(id: string, x: number, y: number, span: number): string | undefined;
   extent?(id: string): { w: number; h: number; near: number } | undefined;
+  /** The camera never leaves its rest there: nothing gets nearer or further. */
+  stays?(id: string): boolean;
+  /** It is a place of its own: turned outwards the wheel stops at all of it, and does not lead out. */
+  apart?(id: string): boolean;
   /** What hangs on a child stands at its right, and not below it. */
   rightward?(id: string): boolean;
   /** The next of what hangs on a child, where not all of it is there. */
@@ -880,7 +884,7 @@ export class Plane {
     const now = JSON.stringify(all);
     if ((f.faces ?? '[]') === now) return;
     f.faces = now;
-    f.el.querySelector(':scope > .faces')?.remove();
+    f.el.querySelector(':scope > .faces:not(.ring)')?.remove();
     if (!all.length) return;
     const box = document.createElement('div');
     box.className = 'faces';
@@ -1611,6 +1615,8 @@ export class Plane {
 
   private onWheel = (e: WheelEvent): void => {
     const pinch = e.ctrlKey || e.metaKey;
+    // Also on the way into another level: the wheel does not stop one there.
+    if (this.world.stays?.(this.current)) return e.preventDefault(), e.stopPropagation();
     // A plain wheel belongs to the entered frame where something under the pointer can use it.
     if (!pinch && !this.wheel.on && !this.crossing && this.usesWheel(e)) return;
     e.preventDefault();
@@ -1676,6 +1682,12 @@ export class Plane {
   tipped?: { grip(x: number, y: number): Grip | undefined; keep(grip: Grip, scale: number, oy: number): { x: number; y: number } | undefined };
   /** What the wheel holds, and where the pointer was: the same all the way in. */
   private held?: { grip: Grip; x: number; y: number; at: string };
+  /** How many levels of the way the wheel does not lead out of: down to the place one is in. */
+  private get kept(): number {
+    let n = this.path.length;
+    while (n > 2 && !this.world.apart?.(this.path[n - 1]!)) n--;
+    return n;
+  }
   private applyWheel(): void {
     const { dk, x, y } = this.wheel;
     this.wheel.dk = 1;
@@ -1683,7 +1695,9 @@ export class Plane {
     const py = y - this.nav - (this.vh - this.nav) / 2;
     const k0 = this.cam.k;
     const rest = this.fit(this.path).k;
-    const k = Math.max(this.holds?.() ? Math.min(k0, rest * 0.8) : this.path.length > 1 ? rest * 0.04 : rest * 0.5, Math.min(rest * this.most(), k0 * dk));
+    // Never further than all of the place. Where one is further out than that, on the way into it, one gets no further.
+    const all = this.path.length > 1 ? Math.min(k0, this.fit(this.path.slice(0, this.kept)).k) : rest * 0.5;
+    const k = Math.max(this.holds?.() ? Math.min(k0, rest * 0.8) : rest * 0.04, all, Math.min(rest * this.most(), k0 * dk));
     const at = this.current;
     if (k <= k0 || !this.held || this.held.at !== at || Math.hypot(this.held.x - x, this.held.y - y) > 3) {
       const grip = this.tipped?.grip(x, y);
@@ -1696,7 +1710,7 @@ export class Plane {
       if (to) this.cam = { x: this.cam.x - (to.x - now.x) / k, y: this.cam.y - (to.y - now.y) / k, k };
     }
     // Out to all of a map one comes to its middle, from wherever one was.
-    if (k < k0 && k < rest * 2.2 && this.world.extent?.(this.current)) {
+    if (k < k0 && k < rest * 2.2 && (this.world.extent?.(this.current) || this.kept === this.path.length)) {
       const whole = this.fit(this.path);
       const by = Math.min(1, Math.max(0, (k0 - k) / Math.max(1e-9, k0 - rest)));
       this.cam = { x: this.cam.x + (whole.x - this.cam.x) * by, y: this.cam.y + (whole.y - this.cam.y) * by, k };
@@ -1709,7 +1723,7 @@ export class Plane {
   private cross(nearer: boolean, rest: number): void {
     if (this.holds?.()) return;
     const into = nearer ? this.world.crosses?.(this.current, this.cam.x / this.d, this.cam.y / this.d, this.d * this.cam.k) : undefined;
-    const out = !nearer && this.path.length > 1 && this.cam.k < rest * 0.72;
+    const out = !nearer && this.path.length > this.kept && this.cam.k < rest * 0.72;
     if (!into && !out) return;
     clearTimeout(this.wheel.idle);
     this.wheel.on = false;
@@ -1727,6 +1741,7 @@ export class Plane {
   }
   /** Look from there again. */
   look(from: { x: number; y: number; k: number } | undefined): Promise<void> {
+    if (this.world.stays?.(this.current)) from = undefined;
     if (!from && !this.away) return Promise.resolve();
     const rest = this.fit(this.path);
     this.away = from ? 'moved' : undefined;
@@ -1734,6 +1749,7 @@ export class Plane {
   }
   /** So many times nearer to the middle of the window. */
   zoomBy(by: number): void {
+    if (this.world.stays?.(this.current)) return;
     const rest = this.fit(this.path).k;
     this.away = 'moved';
     this.fly({ ...this.cam, k: Math.max(rest * 0.8, Math.min(rest * this.most(), this.cam.k * by)) }, this.current, this.current, undefined, ASIDE_MS);
@@ -1763,8 +1779,8 @@ export class Plane {
     }
     if (this.cam.k < rest * 0.72 && this.path.length > 1) {
       // Out as many levels as the camera has passed.
-      let path = this.path.slice(0, -1);
-      while (path.length > 1 && this.cam.k < this.fit(path).k * 0.72) path = path.slice(0, -1);
+      let path = this.path.slice(0, Math.max(this.kept, this.path.length - 1));
+      while (path.length > this.kept && this.cam.k < this.fit(path).k * 0.72) path = path.slice(0, -1);
       void this.go(path);
       return;
     }

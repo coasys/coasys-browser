@@ -4,6 +4,7 @@
 # answer looks like (`scripts/count-suggest.mjs` counts how often it is right).
 BUNDLE affairs
   NAME "State of affairs"
+  SAYS "Big wishes become true"
   WHAT_FOR "The world as we want it, one sentence at a time: true already, or broken down into smaller ones"
   ICON flag
   COLOUR 140

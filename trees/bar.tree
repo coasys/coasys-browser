@@ -109,6 +109,23 @@ VIEW
                     TEST ( EXPR "zoom.hasOutline && !zoom.phone" )
                     THEN
                       we:icon ( PROP ( NAME name, VALUE "caret-down" ), PROP ( NAME size, VALUE "xs" ) )
+      # Over what it is shared, and how that goes (`web/src/how`). In step it only stands there.
+      IF
+        TEST ( EXPR "zoom.how" )
+        THEN
+          we:button
+            PROP ( NAME variant, VALUE "ghost" )
+            PROP ( NAME square, EXPR "!zoom.how.name || zoom.phone" )
+            PROP ( NAME data-how, EXPR "zoom.how.mood" )
+            PROP ( NAME label, EXPR "`How it is shared. ${zoom.how.label}`" )
+            PROP ( NAME title, EXPR "zoom.how.label" )
+            ON ( EVENT click )
+              DO ( CALL ( PROFILE zoom, NAME how ) )
+            html:span ( PROP ( NAME data-how-mark, VALUE true ), PROP ( NAME data-way, EXPR "zoom.how.way" ), PROP ( NAME data-mood, EXPR "zoom.how.mood" ) )
+            IF
+              TEST ( EXPR "zoom.how.name && !zoom.phone" )
+              THEN
+                html:span ( PROP ( NAME data-how-said, VALUE true ), TEXT ( EXPR "zoom.how.name" ) )
       # On a phone the name of the place needs the room: what can be here is one press further, in “About this place”.
       IF
         TEST ( EXPR "zoom.dna && !zoom.phone" )

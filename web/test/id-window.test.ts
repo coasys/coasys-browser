@@ -194,7 +194,7 @@ test('with an id, the five acts are buttons and not grey sentences', () => {
     'phrase:Check the recovery phrase',
   ]);
   const text = page.el.textContent ?? '';
-  assert.match(text, /On your phone/);
+  assert.match(text, /Keep it safe/);
   assert.match(text, /The master key stays on your phone/);
   assert.equal(text.includes('Adding a device is on your phone.'), false);
   assert.equal(page.el.querySelector('iframe'), null);

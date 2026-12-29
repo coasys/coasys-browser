@@ -1,0 +1,41 @@
+/* The river of a module (`river.ts`, `paint.tsx`). How light water is, and how strong its colour, is said here for a dark and for a light window. */
+.river { --rv-l: 32%; --rv-by: 20%; --rv-c: 0.085; --rv-disc: 80%; --rv-disc-c: 0.105; --rv-dim: 58%; display: block; width: 100%; height: auto; overflow: visible; font-family: inherit; }
+:root[data-polarity='light'] .river { --rv-l: 90%; --rv-by: -14%; --rv-c: 0.085; --rv-disc: 60%; --rv-disc-c: 0.115; --rv-dim: 62%; }
+/* The drawings of We have an edge of their own in this window: these say each theirs. */
+.river :is(.rv-water, text) { stroke: none; }
+.river marker path { stroke: none; }
+.river text { fill: var(--we-role-text); font-weight: 550; }
+.river .rv-name { font-weight: 650; }
+.river .rv-faint { fill: var(--we-role-text-faint, var(--we-role-text)); font-weight: 450; }
+.river .rv-guess { fill: none; stroke-width: 1.4; stroke-dasharray: 3 6; }
+.river .rv-seam { stroke: var(--we-role-text); stroke-width: 1.6; stroke-opacity: 0.45; stroke-dasharray: 1.5 6; stroke-linecap: round; }
+.river .rv-link { fill: none; stroke: var(--we-role-text); stroke-width: 1.6; stroke-opacity: 0.45; }
+.river .rv-step { stroke: var(--we-role-text); stroke-width: 4; stroke-opacity: 0.35; }
+.river .rv-line { fill: none; stroke: var(--we-role-text); stroke-width: 2; stroke-opacity: 0.3; }
+.river .rv-dot { stroke: var(--we-role-surface-sunken); stroke-width: 3; }
+.river .rv-dim { stroke-width: 1.8; }
+.river .rv-mini { stroke: none; }
+.river .rv-who { fill: var(--we-role-text); stroke-width: 2; }
+.river .rv-open { fill: none; stroke: var(--we-role-text); stroke-opacity: 0.6; stroke-width: 1.6; stroke-dasharray: 3 3; }
+.river .rv-press { cursor: pointer; outline-offset: 4px; }
+.river g.rv-press:hover text, .river g.rv-press[data-lit] text { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.river circle.rv-press:hover, .river circle.rv-press[data-lit] { stroke: var(--we-role-text); }
+
+/* The diagram of the models (`boxes-paint.tsx`), in a frame of its own. */
+.bx { position: relative; border-radius: 20px; overflow: hidden; background: color-mix(in oklab, var(--we-role-surface-raised) 40%, transparent); touch-action: pan-x pan-y; cursor: grab; }
+.bx .river { width: 100%; height: 100%; user-select: none; }
+.bx-line path { fill: none; stroke: var(--we-role-text); stroke-opacity: 0.55; stroke-width: 1.7; }
+.bx-line .bx-hit { stroke-width: 16; stroke-opacity: 0; }
+.bx-line circle { fill: var(--we-role-text); stroke: none; }
+.bx-line text { font-size: 14px; font-weight: 550; paint-order: stroke; stroke: var(--we-role-surface-sunken); stroke-width: 5; }
+.bx-line:is(:hover, :focus-visible) path:not(.bx-hit) { stroke-opacity: 1; stroke-width: 2.4; }
+.bx g.rv-press:is(:hover, [data-lit]) text { text-decoration: none; }
+.bx-box rect { fill: var(--we-role-surface-raised, var(--we-role-surface)); stroke-width: 1.5; }
+.bx-box:is(:hover, [data-lit], :focus-visible) rect { stroke-width: 3; }
+.bx-box .bx-head { font-size: 16px; font-weight: 650; }
+.bx-box .bx-row { font-size: 14px; }
+.bx-box .bx-holds { font-size: 13px; font-weight: 450; fill: var(--we-role-text-faint, var(--we-role-text)); }
+.river .bx-rule { fill: none; stroke: var(--we-role-text); stroke-width: 1; stroke-opacity: 0.18; }
+.bx-acts { position: absolute; right: 12px; top: 12px; display: flex; gap: 2px; padding: 3px; border-radius: 19px; background: var(--we-role-surface-raised); }
+.bx-acts button { width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; }
+.bx-acts button:hover { background: var(--we-role-surface-sunken); }

@@ -172,7 +172,7 @@ export class Shown extends Levels implements World {
   pages?: { page(source: string, address: string, word: string, was: Page | undefined): Page | undefined };
   override page(id: string): Page | undefined {
     const { source, address, word } = split(id);
-    const was = word?.startsWith('~') ? undefined : super.page(id);
+    const was = /^[~@]/.test(word ?? '') ? undefined : super.page(id);
     return word === undefined || !this.pages ? was : this.pages.page(source, address, word, was);
   }
   mountCard(id: string, view: string, el: HTMLElement): Content {

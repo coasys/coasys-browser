@@ -1,3 +1,5 @@
+// First: after a log out, what starts with what is kept finds nothing.
+import './logout';
 import '@we/tokens/css';
 import '@we/tokens/css/fonts';
 import '@we/themes';
@@ -31,6 +33,8 @@ import { Hints, Horizon, Rail } from './chrome';
 import { Ground } from './ground';
 import { Home } from './home';
 import './home.css';
+import './how/ring.css';
+import './how/how.css';
 import './me/me.css';
 import { Listing, turn } from './listing';
 import { Strip } from './sift';
@@ -69,7 +73,7 @@ import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
 import { offered } from './can';
-import { bindDeed, bindTold, change, DnaPages, drafted, helper, install, sets, bringIn } from './dna-page';
+import { bindDeed, bindTold, change, DnaPages, drafted, helper, install, line as askSeat, showing, sets, bringIn } from './dna-page';
 import { draftIn, sketch } from './agent/sketch';
 import { kindShapes } from './agent/use';
 import { treeOf } from './preview';
@@ -96,6 +100,10 @@ import { bundleDna, type Dna, dnaOf, joined, makeSpace, READY, WE_KEPT } from '.
 import { ofBundle } from './dna';
 import type { Rpc } from './node/rpc';
 import { deviceKeyAt, named, readMe } from './node/meRead';
+import { Flows } from './how/flow';
+import { HowShared } from './how/how';
+import type { LogLine } from './how/page';
+import type { Status as HowStatus } from './how/words';
 import { type Layer, layer, layerOpen } from './me/layer';
 import { byHand, desktopStep, identityOrigin, keyUrl, thisHand, whenSeen, type KeyAct } from './me/id';
 import { mePage, type KeyPlan, type Part, PARTS } from './me/page';
@@ -168,7 +176,7 @@ const say = (text: string, ...acts: { label: string; run: () => void }[]): void 
 // ---- beside a level: one panel, with Talk, About and Agent ----
 
 /** The connection that is there: what carries the sound and pictures of a call, and the agent. */
-let carrier: Pick<Ad4mSpaces, 'media' | 'sources' | 'hears' | 'transcribe' | 'agents' | 'spaceOf' | 'addressOf' | 'placeAt' | 'faceNow' | 'host' | 'url'> | undefined;
+let carrier: Pick<Ad4mSpaces, 'media' | 'sources' | 'hears' | 'transcribe' | 'agents' | 'spaceOf' | 'addressOf' | 'placeAt' | 'faceNow' | 'how' | 'host' | 'url'> | undefined;
 
 const phone = (): boolean => innerWidth < 700;
 // A link to one thing is taken out of the address bar before anything else reads it, and kept till it was followed.
@@ -249,7 +257,7 @@ const agent = new AgentPanel(agentsOf, world.brings, preview, {
     const all = m ? m.things.map((_, k) => k).filter((k) => k !== m.heap) : [];
     return {
       // On the back one looks at what the place is made of, all of it or one word of it.
-      as: flip.at ? `the DNA of the place (its other side, not the map)${flip.at.word ? `, at the kind ${JSON.stringify(flip.at.word)}` : ''}` : world.modeOf(plane.current) === 'list' ? 'a list' : 'a map',
+      as: flip.at ? `the DNA of the place (its other side, not the map)${flip.at.word ? `, at ${/^@/.test(flip.at.word) ? 'the module' : 'the kind'} ${JSON.stringify(flip.at.word.replace(/^@/, ''))}` : ''}` : world.modeOf(plane.current) === 'list' ? 'a list' : 'a map',
       ...(chosen ? { chosen: { ...chosen, fields } } : {}), ...(m ? { things: all.slice(0, 200).map(known), many: all.length } : {}),
     };
   },
@@ -443,6 +451,7 @@ const called = new Calls(media, ears, () => {
   back: () => { const w = calls?.where; return !w || shown !== world || split(plane?.current ?? '').source === w.source ? undefined : () => void plane.go(world.wayTo(`${w.source}|`, ...w.path.map((a) => `${w.source}|${coded(a)}`))); },
 });
 calls = called;
+doorway.inCall = () => called.joined;
 /** To where the call was that the page was loaded out of, and into it. */
 async function backToCall(): Promise<void> {
   const was = called.lost;
@@ -605,6 +614,15 @@ const over = () => ({ right: phone() ? 0 : wide() });
 const outline = new Outline(world, plane, (id) => void showThing(id), (path) => { dropped = false; void plane.go(path).then(beside); });
 left.append(outline.el);
 document.body.append(ask.el);
+askSeat.sit = (seat) => { const to = seat ?? document.body; if (ask.el.parentElement !== to) to.append(ask.el); };
+askSeat.ask = (text) => { ask.focus('agent'); if (!ask.field.hidden && !ask.field.value) ask.field.value = text, ask.field.dispatchEvent(new Event('input')); };
+showing.of = (source) => {
+  const map = (m: 'data' | 'list') => () => void plane.go(world.wayTo(`${source}|`)).then(() => mode(m));
+  return [
+    { name: 'Map', from: 'browser', how: 'map', fits: [], open: map('data') }, { name: 'List', from: 'browser', how: 'list', fits: [], open: map('list') },
+    ...world.brings.list(source).map((b) => ({ name: b.name, from: b.from, how: 'view' as const, fits: b.fits, tree: world.brings.treeOf(b), bad: b.bad, key: b.version?.key, open: () => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(b.fits[0] ?? '')}`)) })),
+  ];
+};
 side.told = agent.told = () => ask.look();
 side.news = (source) => [...unread.places(source)].filter(Boolean).sort((a, b) => (unread.last(source, a) < unread.last(source, b) ? 1 : -1)).map((address) => ({ address, many: unread.many(source, address) }));
 side.leads = (source, address) => void (async () => {
@@ -733,16 +751,8 @@ hang.coming = { kinds: (source) => atOnce(sets, world.about(source, '')?.inside 
 const moreKinds = (): (() => void) | undefined => {
   const at = shown === world && plane.current ? world.at(plane.current) : undefined;
   // Read from the tree that is here already: this is asked with every change of a level, and a place can hold thousands of things.
-  return at?.tree && !at.address && offered(at.tree).some((a) => a.name === 'bring') ? () => {
-    // Who comes for more gets there, and not to what is here already.
-    const show = (left: number): void => {
-      const box = flip.el.querySelector('.dna');
-      const more = box && !box.querySelector('.dna-begin') && box.querySelector('.dna-more');
-      if (more) more.scrollIntoView({ block: 'start' });
-      else if (left && !box?.querySelector('.dna-begin')) setTimeout(show, 100, left - 1);
-    };
-    void dnaHere().then(() => show(15));
-  } : undefined;
+  // Who comes for more gets there, and not to what is here already.
+  return at?.tree && !at.address && offered(at.tree).some((a) => a.name === 'bring') ? () => void dnaHere('@+') : undefined;
 };
 // The first thing of a place is written in the middle, any other one at the tool bar.
 dna.make = (source, kind) => void plane.go(world.wayTo(`${source}|`)).then(() => (!world.links(plane.current).length && begins.write({ source, level: plane.current }, kind)) || tools?.start(kind));
@@ -787,7 +797,7 @@ sheets.who = () => {
 sheets.redraw = () => { plane.swap(); tell(); };
 sheets.anew = () => { layerOpen()?.close(); void doorway.anew(); };
 sheets.at = () => { const d = device(); return d && { name: d.name, says: SAYS[d.state] }; };
-sheets.kept = { list: () => remembered(localStorage), forget: () => { localStorage.clear(); sessionStorage.clear(); document.querySelector<HTMLButtonElement>('.ad4m button[name=leave]')?.click(); setTimeout(() => location.reload(), 600); } };
+sheets.kept = { list: () => remembered(localStorage), forget: () => { localStorage.clear(); sessionStorage.clear(); doorway.logOut(false, true); } };
 world.live = (id) => { const at = world.at(id); return Boolean(at && called.at(at)?.live); };
 world.unread = (id) => { const { source, address, field, make, word } = split(id); return !field && !make && word === undefined && (address ? unread.is(source, address) : plane.current === world.root && unread.places(source).size > 0); };
 world.unreadIn = unread.places;
@@ -1245,7 +1255,7 @@ const onKey = async (act: KeyAct, index?: number): Promise<KeyPlan | undefined> 
   return { where: byHand(thisHand()) ? 'phone' : 'computer', url };
 };
 /** Me: my picture, my name, my Coasys ID, my devices and my key log. */
-const meLayer = mePage(() => (offline() ? [] : PAGES).filter((p) => p.place === 'me').map((p) => ({ text: p.label, sub: p.sum, icon: p.icon, run: () => toPlace(p.key) })), { save: saveMe, again: (what) => { sessionStorage.setItem(AGAIN, what); meLayer.close(); void doorway.anew().then((yes) => yes || sessionStorage.removeItem(AGAIN)); }, turn: (page, body) => (page ? inSheet('me', page, body) : noSheet()), key: onKey });
+const meLayer = mePage(() => (offline() ? [] : PAGES).filter((p) => p.place === 'me').map((p) => ({ text: p.label, sub: p.sum, icon: p.icon, run: () => toPlace(p.key) })), { save: saveMe, out: () => (host || !carrier ? [] : [{ text: 'Log out', run: () => doorway.logOut() }, { text: 'Use another Coasys ID', run: () => doorway.logOut(true) }]), again: (what) => { sessionStorage.setItem(AGAIN, what); meLayer.close(); void doorway.anew().then((yes) => yes || sessionStorage.removeItem(AGAIN)); }, turn: (page, body) => (page ? inSheet('me', page, body) : noSheet()), key: onKey });
 document.body.append(meLayer.el);
 /** What is known of me, with whether this sign-in may change it: the host says that a moment later. */
 let mayNow: boolean | undefined;
@@ -1282,6 +1292,24 @@ const device = (): Device | undefined => {
 mySide = new MySide(stage, plane, world, home, { me: () => { if (!device()) return undefined; const { name, hue, picture } = me(); return { name: name === 'Me' ? '' : name, hue, picture }; }, device, open: opens, nav, phone, east: () => (phone() || flip.at ? 0 : parseFloat(document.documentElement.style.getPropertyValue('--east')) || 0), shares: () => called.shares, veiled: () => world.reveil(), enter: (id) => void plane.go(world.wayTo(id)), write: () => ask.focus(), changed: () => beside() });
 mySide.givesWay(ask.el);
 world.veils = () => Boolean(mySide?.hides);
+
+// ---- how the perspective one is in is shared: the sign in the bar, and the page behind it ----
+const flows = new Flows(async (id) => (await carrier?.how(id)?.status()) as HowStatus | undefined, (id) => home.sees(id) || split(plane.current).source === id);
+home.flows = flows;
+flows.on((id) => (home.stirs(id), split(plane.current).source === id && tell()));
+const how = new HowShared({
+  flows,
+  now: () => {
+    const { source } = split(plane.current);
+    const p = shown === world && source && world.at(plane.current) ? world.seen(`${source}|`) : undefined;
+    return p && p.address ? { id: source, name: p.name, over: p.over, sync: p.state || (p.order ? 'in-order' : ''), me: p.me, people: p.faces } : undefined;
+  },
+  status: async (id) => (await carrier?.how(id)?.status()) as HowStatus | undefined,
+  online: async (id) => carrier?.how(id)?.online(),
+  log: async (id, after) => (await carrier?.how(id)?.wrote(after)) as { lines: LogLine[]; next: number; dropped: boolean } | undefined,
+  holochain: async (id) => (await carrier?.how(id)?.holochain()) ?? { no: 'Your host does not answer.' },
+  changed: () => tell(),
+});
 
 // ---- the bar: a tree like any other view, with the way through the levels as its host value ----
 
@@ -1366,6 +1394,7 @@ const bar = mountView(top, 'bar', BAR, '', '', {
   'zoom.talk': () => (asked.has('talk') ? shut('talk') : (raise(), phone() || ask.focus())),
   // From the back the name of the place leads to the place.
   'zoom.outline': () => void (flip.at ? flip.close() : drop(west(plane.current) !== 'outline')),
+  'zoom.how': () => how.page.open(),
   'zoom.person': (did: string) => void showPerson(did),
   'zoom.show': mode,
 });
@@ -1418,6 +1447,7 @@ function tell(): void {
     news: shown === world && Boolean(world.at(id)) && !side.shows(talksAt(id)) && unread.is(split(id).source, split(talksAt(id)).address),
     faces: shown === world ? (world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []) : []).slice(0, 4).map((f) => ({ name: plainly(f.name), did: f.did ?? '', initial: f.picture ? '' : ([...f.name][0] ?? '?').toUpperCase(), tint: tintOf(f.hue), picture: f.picture ?? '' })) : [],
     more: Math.max(0, (shown === world && world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []).length : 0) - 4),
+    how: how.bar() ?? null,
     phone: phone(),
     place: shown === world && id !== world.node && Boolean(world.at(id)),
     back: at > 0,
@@ -1615,8 +1645,12 @@ if (shown === world)
       if (!spaces && carrier) waitsFor() ? (before = now()) : (forgetWhere(sessionStorage), (before = undefined));
       const before_ = world.links(world.root).length;
       carrier = spaces;
+      if (spaces) spaces.stated = (source, said) => how.stated(source, said as HowStatus);
+      flows.keep(new Set(spaces?.sources()));
+      if (spaces) spaces.passed = (source, author) => { const mine = author === world.seen(`${source}|`).me; flows.passed(source, mine ? undefined : author); how.passed(source, mine); };
       // A session the door can sign out of: not the node this page carries (the door hides Disconnect there).
-      sheets.leave = spaces && !host ? () => document.querySelector<HTMLButtonElement>('.ad4m button[name=leave]')?.click() : undefined;
+      // Settings asks in its own words before it calls this.
+      sheets.leave = spaces && !host ? () => doorway.logOut(false, true) : undefined;
       sheets.change = spaces && !host ? doorway.change : undefined;
       world.connect(spaces?.sources(), beside, origin);
       // The place one was in before the page was loaded comes first, and then who is where in all the others.
@@ -1659,5 +1693,5 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { ask, mySide, look, sets, map, outline, maybes, callNodes, callPage, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, flip, side, tools, panel, since: () => sinceLine, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands, me: meLayer, layers, toPlace, sheet: sheetNow, fly: flies } });
+if (CHECKS) Object.assign(window, { browser: { ask, mySide, look, sets, map, outline, maybes, callNodes, callPage, inspector, home, flows, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, flip, side, tools, panel, since: () => sinceLine, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands, me: meLayer, layers, toPlace, sheet: sheetNow, fly: flies } });
 if (q.get('me') === 'page') meLayer.open();

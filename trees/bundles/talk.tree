@@ -2,6 +2,7 @@
 # kind is known by, so that whoever takes the same bundle gets the same kind.
 BUNDLE talk
   NAME "Talk"
+  SAYS "Write and call"
   WHAT_FOR "Write to each other here, and call each other"
   ICON chat-circle
   COLOUR 215

@@ -7,11 +7,17 @@
 export interface MeDevice {
   name: string;
   detail?: string;
+  kind: 'host' | 'bot' | 'device';
 }
 
 export interface MeLine {
   title: string;
   detail?: string;
+  kind: 'start' | 'add' | 'remove' | 'words';
+  /** What was added, when it is no plain device. */
+  of?: 'signIn';
+  /** What this line added does not count any more. */
+  ended?: boolean;
 }
 
 /** What the layer was given. A field that is absent was not known. */
@@ -84,6 +90,9 @@ function read(raw: unknown): Read | undefined {
  */
 export function linesOf(events: unknown[]): MeLine[] {
   const signIn = new Set<string>();
+  // Which keys have ended: worked out here, and none of them leaves this function.
+  const over = new Set(events.flatMap((raw) => read(raw)?.ends ?? []));
+  const gone = (added: Read['add']): Pick<MeLine, 'ended'> => (added.length && added.every(({ id }) => over.has(id)) ? { ended: true } : {});
   const out: MeLine[] = [];
   for (const raw of events) {
     const event = read(raw);
@@ -91,10 +100,10 @@ export function linesOf(events: unknown[]): MeLine[] {
     for (const added of event.add) if (added.signIn) signIn.add(added.id);
     const called = (id: string) => (signIn.has(id) ? 'a sign-in' : 'a device');
     const all = (list: string[]) => (list.length === 1 ? called(list[0]) : `${list.length} devices`);
-    if (event.op === 'incept') out.push({ title: 'You created your ID' });
-    else if (event.op === 'add') { if (event.add.length) out.push({ title: `You added ${all(event.add.map((added) => added.id))}` }); }
-    else if (event.op === 'rotate') out.push({ title: 'You replaced your master key', detail: 'with your recovery phrase' });
-    else if (event.ends.length) out.push({ title: `You removed ${all(event.ends)}` });
+    if (event.op === 'incept') out.push({ title: 'You created your ID', kind: 'start' });
+    else if (event.op === 'add') { if (event.add.length) out.push({ title: `You added ${all(event.add.map((added) => added.id))}`, kind: 'add', ...(event.add.every((a) => a.signIn) ? { of: 'signIn' as const } : {}), ...gone(event.add) }); }
+    else if (event.op === 'rotate') out.push({ title: 'You replaced your master key', detail: 'with your recovery phrase', kind: 'words' });
+    else if (event.ends.length) out.push({ title: `You removed ${all(event.ends)}`, kind: 'remove' });
   }
   return out;
 }
@@ -107,7 +116,7 @@ export function deviceLines(rows: readonly unknown[], sessionKeyId: string | nul
     const row = raw as Partial<DeviceRow>;
     if (typeof row.keyId !== 'string' || !row.keyId) continue;
     if (row.revokedSeq != null || row.unlinkedSeq != null) continue;
-    const line: MeDevice = { name: row.thisDevice ? 'This host' : 'a device' };
+    const line: MeDevice = row.thisDevice ? { name: 'This host', kind: 'host' } : row.bot ? { name: 'Your bot', kind: 'bot' } : { name: 'A device', kind: 'device' };
     if (typeof sessionKeyId === 'string' && row.keyId === sessionKeyId) line.detail = 'Signed this session in';
     out.push(line);
   }
@@ -120,3 +129,6 @@ export function scidOf(statusDid: string | null | undefined, sessionScid: string
   if (typeof sessionScid === 'string' && SCID.test(sessionScid)) return sessionScid;
   return undefined;
 }
+
+/** The ID as Coasys ID shows it: without what all of them begin with, in groups of four, for whoever compares two screens. */
+export const inFours = (did: string): string => did.replace(/^did:scid:(?:[\w-]+:\d+:)?/, '').replace(/(.{4})(?=.)/g, '$1 ');

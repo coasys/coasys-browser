@@ -20,4 +20,8 @@ export const doorway = {
   other: () => {},
   /** Out, and the node is forgotten. */
   change: () => {},
+  /** Asks first, unless that was done. `another`: then the sign-in is offered again, for another ID. */
+  logOut: (_another?: boolean, _asked?: boolean): void => {},
+  /** Set by the page: whether I am in a call, which the question says. */
+  inCall: (): boolean => false,
 };

@@ -197,10 +197,10 @@ if (part('phone')) {
   await p.go('hall|');
   await page.evaluate(() => window.browser.plane.enter('hall|t-roof'));
   await p.settle(REST);
-  const hits = () => page.evaluate(() => [...document.querySelectorAll('.viewswitch button')].map((b) => { const r = b.getBoundingClientRect(); return [0.15, 0.5, 0.85].every((f) => { const on = document.elementFromPoint(r.x + r.width * f, r.y + r.height / 2); return on === b; }) && r.x >= 0 && r.right <= innerWidth; }).concat([...document.querySelectorAll('.viewswitch')].map((b) => { const r = b.getBoundingClientRect(); return [...document.querySelectorAll('.map-doors:not([hidden]) .way')].every((w) => { const q = w.getBoundingClientRect(); return q.right < r.x || q.x > r.right || q.bottom < r.y || q.y > r.bottom; }); })));
+  const hits = () => page.evaluate(() => [...document.querySelectorAll('.viewswitch button')].map((b) => { const r = b.getBoundingClientRect(); return [0.15, 0.5, 0.85].every((f) => { const on = document.elementFromPoint(r.x + r.width * f, r.y + r.height / 2); return b.contains(on); }) && r.x >= 0 && r.right <= innerWidth; }).concat([...document.querySelectorAll('.viewswitch')].map((b) => { const r = b.getBoundingClientRect(); return [...document.querySelectorAll('.map-doors:not([hidden]) .way')].every((w) => { const q = w.getBoundingClientRect(); return q.right < r.x || q.x > r.right || q.bottom < r.y || q.y > r.bottom; }); })));
   ok('on a phone the switch is one button, and nothing lies over it', (await hits()).join() === 'true,true', await hits());
   await p.shot('switch');
-  const tap = async (to) => { for (const q of ['.viewswitch button', `.viewswitch-all [data-way^="${to}"]`]) { await page.touchscreen.tap(...middle(await page.locator(q).boundingBox())); await page.waitForTimeout(150); } await page.waitForTimeout(600); };
+  const tap = async (to) => { for (const q of ['.viewswitch button', `.viewswitch-all [data-way^="${to}"]`]) { await page.touchscreen.tap(...middle(await page.locator(q).first().boundingBox())); await page.waitForTimeout(150); } await page.waitForTimeout(600); };
   await tap('view:');
   ok('a tap on the view opens it', (await page.locator('.map-place').getAttribute('data-mode')) === 'view');
   ok('and nothing lies over it then', (await hits()).join() === 'true,true', await hits());
@@ -240,7 +240,7 @@ if (part('switch')) {
   const p = await open(undefined, {}, 'two-');
   await p.go('hall|');
   await near(p, 'hall|t-roof');
-  const all = await p.page.locator('.map-place').evaluateAll((l) => l.map((e) => { const r = e.querySelector('.switch').getBoundingClientRect(); return { id: e.dataset.id, x: r.x, y: r.y, right: r.right, bottom: r.bottom, on: [...e.querySelectorAll('button')].map((b) => { const q = b.getBoundingClientRect(); const t = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2); return t === b ? '' : `${t?.className} ${t?.textContent}`; }).join('') }; }));
+  const all = await p.page.locator('.map-place').evaluateAll((l) => l.map((e) => { const r = e.querySelector('.switch').getBoundingClientRect(); return { id: e.dataset.id, x: r.x, y: r.y, right: r.right, bottom: r.bottom, on: [...e.querySelectorAll('button')].filter((b) => b.checkVisibility()).map((b) => { const q = b.getBoundingClientRect(); const t = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2); return t === b ? '' : `${t?.className} ${t?.textContent}`; }).join('') }; }));
   ok('near a thing with a view there is its switch, and that of the place does not lie under it', all.some((a) => a.id === 'hall|t-roof') && all.every((a) => !a.on) && all.every((a, i) => all.every((b, j) => i === j || a.x >= b.right || b.x >= a.right || a.y >= b.bottom || b.y >= a.bottom)), all);
   ok('what the switch is for is said', (await p.page.locator('.map-place').first().getAttribute('role')) === 'group');
   await p.shot('switch');

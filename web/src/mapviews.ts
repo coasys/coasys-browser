@@ -203,6 +203,8 @@ export class PlaceViews {
   /** Signs are wiped for a wheel, and drawn again once the camera has been still. */
   private parked = false;
   private since = 0;
+  /** Somebody chose a view, or the map: with the next picture at rest it is there. */
+  private pressed = false;
   private due = 0;
 
   constructor(host: HTMLElement, private readOffer: (id: string, /** This one, where it still is there. */ view?: string) => Offer | undefined, private mount: (offer: Offer, el: HTMLElement, /** It does not work, and there may be another one. */ broke: () => void) => Mounted, private again: () => void) {
@@ -239,7 +241,7 @@ export class PlaceViews {
   choose(place: string, view?: string): void {
     if (view === undefined) this.chosen.delete(place);
     else this.chosen.set(place, view);
-    if (this.since) this.since = -REST;
+    this.pressed = true;
     this.again();
   }
   /** Another theme: the signs are drawn in its colour. */
@@ -281,6 +283,7 @@ export class PlaceViews {
       if (!this.parked) { this.paint([]); this.parked = true; }
       return;
     }
+    if (this.pressed) this.pressed = false, this.since = -REST;
     if (!this.since) {
       this.since = performance.now();
       this.due ||= window.setTimeout(() => { this.due = 0; this.again(); }, REST);

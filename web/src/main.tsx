@@ -340,7 +340,7 @@ let calls: Calls | undefined;
 let mySide: MySide | undefined;
 let sinceLine: SinceLine | undefined;
 /** The line that says what a place is for has its own room above the things of the level, until it is read. */
-const GREETING = 100;
+const GREETING = 88;
 const KNOWN = 'been-in';
 const been = new Set(JSON.parse(localStorage.getItem(KNOWN) ?? '[]') as string[]);
 let greeted: string | undefined;

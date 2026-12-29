@@ -227,7 +227,7 @@ export class Home {
     this.said = now;
     const at = fixed(s);
     const put = (e: HTMLElement, style: string): HTMLElement => ((e.style.cssText = style), e);
-    const short = (m: (typeof makes)[number]): string => (!s.phone ? m.label : m.link ? 'Join' : m.side === 'out' ? 'Shared' : 'Only me');
+    const short = (m: (typeof makes)[number]): string => (!s.phone ? m.label : m.link ? 'Join' : m.side === 'out' ? 'Shared' : 'New');
     const button = (m: (typeof makes)[number]): HTMLButtonElement => {
       const b = press(short(m), () => this.make(m.name, b), m.side === 'mine' ? 'own' : '', m.link ? SIGNS.link : SIGNS.plus);
       b.dataset.make = m.name;

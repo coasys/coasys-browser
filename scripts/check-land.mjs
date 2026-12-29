@@ -384,7 +384,7 @@ parts.shared = async () => {
     ok(`sharing, ${size}: the corner says no name`, (await page.locator('.my-corner').getAttribute('aria-label')) === 'My side' && !/host\.example/.test(await page.locator('.my-tip').textContent()), await page.locator('.my-corner').getAttribute('aria-label'));
     await lift(page);
     const text = await page.locator('body').evaluate(() => [...document.querySelectorAll('.my-land, .my-me, .my-dev')].map((e) => e.innerText + [...e.querySelectorAll('[aria-label], [title]')].map((x) => `${x.ariaLabel} ${x.title}`).join()).join(' '));
-    ok(`sharing, ${size}: my places are a number, and no device has a name`, /3 places\. You share your screen/.test(text) && !/Notebook|Drafts|Reading list|host\.example/.test(text), text);
+    ok(`sharing, ${size}: my places are a number, and no device has a name`, /3 perspectives\. You share your screen/.test(text) && !/Notebook|Drafts|Reading list|host\.example/.test(text), text);
     const c = await mineClash(page);
     ok(`sharing, ${size}: nothing lies on another`, !c.lies.length && !c.out.length, c);
     await p.shot('shared');

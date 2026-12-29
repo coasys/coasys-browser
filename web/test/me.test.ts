@@ -237,7 +237,7 @@ test('the layer opens on its close button, and Escape and the button give the fo
   before.focus();
   assert.equal(page.opened, false);
   page.open();
-  const close = page.el.querySelector('.layer-x');
+  const close = [...page.el.querySelectorAll('button')].find((b) => b.textContent === 'Close')!;
   assert.equal(page.opened, true);
   assert.equal(page.el.getAttribute('open'), '');
   assert.equal(page.el.getAttribute('role'), 'dialog');

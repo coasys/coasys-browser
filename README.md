@@ -477,7 +477,7 @@ its place on the map stays open whatever the camera does, with what is typed in 
 ## Check and measure
 
     cargo test; node scripts/units.mjs
-    scripts/serve.sh; for c in '' -places -look -icons -home -list; do node scripts/check$c.mjs; done; scripts/serve.sh stop      # serves the build for the checks
+    export PORT=4200; scripts/serve.sh; for c in '' -places -look -icons -home -list; do node scripts/check$c.mjs; done; scripts/serve.sh stop      # serves the build for the checks
     node scripts/check-harm.mjs                                   # content of others that means harm, with the content policy and without
     WAYS=one node scripts/check-harm.mjs                          # the same in what people get: the one map for all
     node scripts/check-open-view.mjs                              # a view at its place on the map: its box, what is typed in it, a phone, the keys
@@ -525,7 +525,7 @@ The door, with AD4M's own test identity store and key holder, on this machine on
     AD4M_TOOLS=… AD4M_SITE=… AD4M_WORLD=/empty/folder node scripts/check-door.mjs
     AD4M_TOOLS=… AD4M_SITE=… AD4M_WORLD=/empty/folder node scripts/check-stay.mjs   # a reload, a new tab, a node that is away, log out, a session that ended
 
-`PORT` serves and checks the page elsewhere than on 4177.
+The checks and `scripts/serve.sh` have no port of their own: `PORT` names it.
 
 With `?meter=1` the page shows the frame times of the last zoom at the bottom. Other address options: `live=N` (keep N frames live),
 `cap=N`, `copies=N`, `tick=ms` (data changes that often), `hold=0` (views change while the camera moves),

@@ -4,12 +4,18 @@ import { createRequire } from 'node:module';
 const require = createRequire(new URL('../web/package.json', import.meta.url));
 export const { chromium } = require('playwright');
 export const { Ad4mClient } = require('@coasys/ad4m');
-export const base = `http://127.0.0.1:${process.env.PORT ?? 4177}`;
+/** The port of the page the checks are about. There is none by itself: on any one port somebody else's page may be served. */
+export function port() {
+  if (!Number(process.env.PORT)) throw new Error('PORT is not set: the port of the page the checks are about, as `scripts/serve.sh` serves it');
+  return Number(process.env.PORT);
+}
+export const base = `http://127.0.0.1:${process.env.PORT}`;
 export const ARGS = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream=device-count=2', '--use-fake-ui-for-media-stream'];
 // The four arrangements and the levels for kinds from before, which most of the checks are about. The one map for all is `check-one-way.mjs`.
 export const OLD = () => { try { localStorage.setItem('ways', 'old'); } catch { /* A frame without a store of its own. */ } };
 const chrome = [process.env.CHROME, '/usr/bin/chromium', '/opt/google/chrome/google-chrome'].find((p) => p && existsSync(p));
 export const launch = async () => {
+  port();
   const browser = await chromium.launch({ executablePath: chrome, args: ARGS });
   const make = browser.newContext.bind(browser);
   if (process.env.WAYS !== 'one') browser.newContext = async (how) => { const c = await make(how); await c.addInitScript(OLD); return c; };
@@ -51,6 +57,7 @@ export const poll = async (f, ms = 6000) => { for (const t = Date.now(); Date.no
 
 /** A page over `url`, as somebody sees it: `tap` presses a circle where it is on the screen. */
 export async function person(context, { url, token, query = '', shots, name = '', shut = false, lobby = false, strip = false, one = process.env.WAYS === 'one' }) {
+  port();
   const page = await context.newPage();
   // The talk is shut at first, as for everybody (`check-look.mjs`). Most checks are about somebody who has it open.
   if (!shut) await page.addInitScript(() => localStorage.getItem('dock') === null && localStorage.setItem('dock', 'talk'));

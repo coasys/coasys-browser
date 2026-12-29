@@ -7,7 +7,7 @@
  */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { choose } from './lib.mjs';
+import { choose, port } from './lib.mjs';
 const require = createRequire(new URL('../web/package.json', import.meta.url));
 const { chromium } = require('playwright');
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
@@ -15,7 +15,7 @@ const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 /** What the page calls this node. */
 const N = `${new URL(world.url).host}/node`;
-const base = `http://127.0.0.1:${process.env.PORT ?? 4177}`;
+const base = `http://127.0.0.1:${port()}`;
 
 /** The executor seen from outside the page. */
 const outside = (() => {

@@ -73,7 +73,7 @@ of the shapes, fields and flows; it has none for a space itself, and nobody who 
 A space can bring views (`dna.ts`, `views.ts`): records with a key and a version, the text as a file of the node's file language. A change is one
 more version, so an earlier one can be brought back, on the page that says what the place is. Mine come first (kept on this device), then the
 space's, then the browser's. A view from a space is never trusted; one that can not be read or drawn is left out, and the level says why.
-The page that says what a place is shows the map of its kinds and, beside it, what is installed by what brought it (`dna-map.ts`, `dna-board.tsx`). What comes with WE and the browser is folded away as "Built in" (`builtin.ts`), and a line of text (`we://TextBlock`) is among them.
+The page that says what a place is shows its modules; see [The DNA page](#the-dna-page). What comes with WE and the browser is folded away as "Built in" (`builtin.ts`), and a line of text (`we://TextBlock`) is among them.
 
 ## The other side of a space
 
@@ -88,6 +88,48 @@ with a word of the DNA in it (`place|/?Task`) opens the back at that word. "More
   (`dna` beside `to` in `goto.ts`).
 - **The others** see a small "DNA" at the face of who is on the back (`back` in `ad4m/around.ts`). Who follows somebody turns with them. The pictures of a call go from
   the map into the row of the call.
+
+## The DNA page
+
+First the name, the one line for the agent, and the modules that are installed (`dna-board.tsx`). The line is the one from the bottom of the window (`ask.ts`): it stands in the page while the
+first view is up, and goes back when a module is opened. AD4M has no modules yet. One is the set its kinds came with (`groupsOf` in `dna-map.ts`), and what no set brought is "Made here".
+"Add" opens the sets one can bring in. What the place says about itself is behind "About this perspective".
+
+An opened module shows, from top to bottom:
+
+- **Its flows as a river** (`river/river.ts`: numbers only, `river/paint.tsx` draws them). The states are the stretches of the water, and the way back is an arm below it. A flow that only goes
+  round is a ring, and one with many ways across is plain steps. A kind that no flow is about is a still disc. A module without any flow has no river. What is only worked out from the relations has a dotted edge. On
+  a phone the river runs downwards. Two modules whose colours are near each other are moved apart (`apart` in `modules.ts`), so a colour here can be another one than on the map.
+- **Its models** as cards, or as an entity relationship diagram (`river/boxes.ts`, in layers, with few lines that cross; it can be saved as SVG).
+- **Its views**, each with a small likeness. That is sketched from the tree of the view (`river/likeness.tsx`), and is no picture of it.
+
+A flow can say three more things, in a set or by who may change the DNA. All are optional:
+
+| In a `FLOW` | What it says | Where AD4M holds it |
+|---|---|---|
+| `GIVES <kind>` | what comes out, when it is something new | `ad4m://outputTypes` of the flow, by the address of the kind |
+| `MANY in`, `out` or `both` | many become one, one becomes many | a link of ours at the flow, `coasys://browser/flow_many` |
+| `SAYS "…"` | one sentence for people | a link of ours at the flow, `coasys://browser/flow_says` |
+
+A set in the browser can say more than the place that took it earlier. Then the module offers to add that: only these statements, and nothing that is made changes.
+
+### Changing a model in its row
+
+What somebody changes is a draft on their page (`dna-draft.ts`) until they take all of it in. It goes through the action `shape` as `CHANGE`, `ORDER` and `GONE` (`dna-edit.ts`). Each change says what it was made from.
+If somebody else changed the same thing meanwhile it is refused, with what it is now. Two who change different properties at the same moment both get theirs.
+
+| One wants to | What is written | When it is refused |
+|---|---|---|
+| give another name | a word beside the shape. The name in the DNA stays, because views, flows and other programs know it | another property is called so |
+| make it needed | `sh:minCount 1` | while a thing has no value there: AD4M would not find that thing any more |
+| change the kind of value | the shape | while a thing has a value there. A text may become a choice, a picture or a person, and back |
+| hold many instead of one | the shape | for a text that has values; back to one while a thing has several |
+| change the words of a choice | the shape; the value in the things stays, the word one reads is another. The colour stands beside the shape | |
+| hide it | a word beside the shape: this browser does not show it. Other programs do, and nothing is lost | when it is needed, or things are called by it |
+| take it away | it goes out of the shape | while a thing has a value there |
+| put them in an order | the list of names beside the shape | somebody else put them in another order meanwhile |
+
+What stands beside a shape is in the note WE keeps there (`https://we.example/ns/records#annotations`): `order` at the shape, and `beside` at each property. In kinds that WE keeps itself (`we://…`) only these can be changed.
 
 ## How a place looks
 
@@ -123,7 +165,7 @@ scrim, so words stay readable. Code: `ad4m/dress.ts`, `looking.ts`.
 - **A kind** can get another name, icon, colour and sentence at any time, and more fields. The sentence is what the interpretation of a call goes by; a call
   that is being read is read for new kinds from then on. A shape is written whole, so whoever added a field looks a moment later whether it is still there.
 - **A flow** gets more states and steps (`flowChange`). A new state stands after the one one comes from, and none before the first.
-- **Not offered**, because it would lose what somebody wrote or stop a vote: taking away or changing a field, a state, a step or a kind, and how many have to
+- **Not offered**, because it would lose what somebody wrote or stop a vote: taking away a field that has values, a state, a step or a kind, and how many have to
   agree to a state that is there. A field for one of WE's own kinds (`we://Topic`) neither: WE writes these anew whenever somebody opens the place there.
 
 - **A kind from a sentence**, where the node has a model for writing (`agent/sketch.ts`): a session that may only read writes a `SHAPE`, the page checks it, and it

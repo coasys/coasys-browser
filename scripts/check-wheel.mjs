@@ -258,7 +258,7 @@ async function bar() {
   await page.mouse.up();
   await page.waitForTimeout(300);
   const now = await scrolls(page, DNA);
-  ok('the DNA page has a bar, and pulled down it goes to the very end', s.bar >= 6 && now.top >= now.max - 1 && (await p.at()) === 'orchard|/?', [s, now, await p.at()]);
+  ok('the DNA page has a bar, and pulled down it goes to the very end', s.bar >= 6 && now.top >= now.max - 1 && (await p.at()) === 'orchard|/?@own', [s, now, await p.at()]);
   await own.close();
 }
 await Promise.all([big(1440, 900), big(1280, 720), settings(1440, 900), settings(1280, 720), hosting(1280, 720), phone(), bar()]);

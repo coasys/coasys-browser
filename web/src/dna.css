@@ -9,7 +9,7 @@
 .dna-glyph { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 9px; color: var(--h, inherit); background: color-mix(in oklab, var(--h, var(--we-role-text)) 16%, transparent); }
 .dna .dna-pill { min-height: 34px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; border-radius: 17px; border: 1px solid var(--we-role-border-strong, var(--line)); background: transparent; font-size: 15px; font-weight: 600; }
 .dna .dna-pill:hover { background: var(--we-role-surface-raised); }
-.dna .dna-word { color: var(--we-role-accent-text, var(--we-role-accent)); background: none; border: 0; padding: 0; text-align: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.dna .dna-word { color: color-mix(in oklab, var(--we-role-accent-text, var(--we-role-accent)) 72%, var(--we-role-text)); background: none; border: 0; padding: 0; text-align: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .dna .dna-word.dna-quiet { color: var(--we-role-text-faint, var(--we-role-text)); text-decoration: none; }
 .dna .dna-word.dna-quiet:hover { text-decoration: underline; }
 /* What one may do stands among the sentences, as buttons. */

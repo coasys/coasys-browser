@@ -133,11 +133,12 @@ const parts = {
     await page.locator('.bar [data-went=forward]').click();
     await p.settle(200);
     ok('forward turns it again, at that kind', await isUp(p, true, 'Task'), await up(p));
-    await page.locator('.flipside [data-word="!field Task"]').click();
+    await page.locator('.flipside [data-word="!edit Task"]').click();
     ok('the form opens on the back', await page.waitForSelector('dialog.kind', { timeout: 3000 }).then(() => true, () => false));
     await page.keyboard.press('Escape');
     await page.waitForTimeout(200);
     ok('and Esc closes the form first', !(await page.locator('dialog.kind[open]').count()) && (await isUp(p, true)), await up(p));
+    await page.locator('.flipside .dna-back').click();
     await page.locator('.flipside .dna-add').click();
     await page.locator('.flipside [data-bundle] .dna-yes').first().click();
     ok('a set is asked about there too', await page.waitForSelector('dialog.trust', { timeout: 3000 }).then(() => true, () => false));

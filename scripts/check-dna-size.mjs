@@ -23,7 +23,7 @@ const bare = `NEIGHBOURHOOD fallow\n  NAME "Fallow"\n  DNA\n${MAY}`;
 
 /** Every piece of words in `box` as big as it is on the screen: what is under its size. Small print is what says so by its place. */
 const tooSmall = (page, box) => page.evaluate((q) => {
-  const SMALL = 'small, .rv-faint, .dna-note, .dna-kind, .dna-said h2 i, .dna-chips, .askline, dialog.kind label, dialog.kind .word';
+  const SMALL = 'small, .rv-faint, .bx text, .md-count, .md-more, .md-away, .md-words, .dna-note, .dna-kind, .dna-said h2 i, .dna-chips, .askline, dialog.kind label, dialog.kind .word';
   const out = [];
   let seen = 0;
   for (const root of document.querySelectorAll(q)) {

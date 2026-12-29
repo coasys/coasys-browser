@@ -131,13 +131,12 @@ export function whyNot(e: Edits, shape: Shape, made: Made): string {
   return '';
 }
 
-const XSD = 'http://www.w3.org/2001/XMLSchema#';
 const act = (action: string, path: string) => [{ action, source: 'this', predicate: path, target: 'value' }];
 /** What the shape itself says anew of a property. What stands in the note is not in it. */
 export function reshaped<P extends PropertyShape>(p: P, to: Aspects): P {
   const out: P = { ...p };
   if (to.needed !== undefined) { if (to.needed) out.min_count = 1; else delete out.min_count; }
-  if (to.type !== undefined) { out.datatype = XSD + ({ number: 'decimal', boolean: 'boolean', time: 'dateTime' }[to.type] ?? 'string'); if (to.type !== 'string') delete out.in; }
+  if (to.type !== undefined) { out.datatype = (p.datatype?.replace(/#.*$/, '') ?? '') + '#' + ({ number: 'decimal', boolean: 'boolean', time: 'dateTime' }[to.type] ?? 'string'); if (to.type !== 'string') delete out.in; }
   if (to.words) { if (to.words.length) out.in = to.words.map(({ value, label }) => ({ value, ...(label !== value ? { label } : {}) })); else delete out.in; }
   if (to.many !== undefined) {
     if (isLink(p)) out.relation_kind = `${p.relation_kind?.startsWith('belongsTo') ? 'belongsTo' : 'has'}${to.many ? 'Many' : 'One'}`;

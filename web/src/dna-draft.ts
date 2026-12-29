@@ -50,7 +50,7 @@ export const countOf = (d: Draft): number => Object.keys(d.to).length + written(
 export const camel = (s: string, big: boolean): string => s.trim().split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w, i) => (i || big ? w[0]!.toUpperCase() : w[0]!.toLowerCase()) + w.slice(1)).join('').normalize('NFD').replace(/[^A-Za-z0-9]/g, '').slice(0, 38);
 const RESERVED = ['id', 'type', 'author', 'createdAt', 'updatedAt', 'timestamp', 'baseExpression'];
 /** A name no other has: one that is hidden has its name still, and its values. */
-export const free = (label: string, had: string[], big = false): string => { const base = camel(label, big).replace(/^[^A-Za-z]+/, '') || (big ? 'Model' : 'property'); let name = base; for (let i = 2; had.includes(name) || (!big && RESERVED.includes(name)); i++) name = `${base}${i}`; return name; };
+export const free = (label: string, had: string[], big = false): string => { const base = camel(label, big).replace(/^[^A-Za-z]+/, '') || (big ? 'Thing' : 'property'); let name = base; for (let i = 2; had.includes(name) || (!big && RESERVED.includes(name)); i++) name = `${base}${i}`; return name; };
 
 /**
  * What is sent, one `SHAPE` for each model, those that are new first. `fields`: the names a model has now, also of what is hidden; `kinds`: the models

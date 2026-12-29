@@ -64,7 +64,7 @@ ok('the person adds it, and is asked like for any other kind', /adds a new kind 
 await page.locator('dialog.trust button[name=do]').click();
 await poll(async () => (await page.locator('.dna-module[data-kinds~=RoofWork]').count()) === 1, 10000);
 await page.evaluate((x) => window.browser.flip.open(x, { word: 'RoofWork' }), s);
-ok('then it is there, with what the person changed', await poll(async () => /material/.test(await text('.dna-side')) && /cost/.test(await text('.dna-side')) && /who brings it/.test(await text('.dna-side')), 10000), await text('.dna-side'));
+ok('then it is there, with what the person changed', await poll(async () => /material/i.test(await text('.dna-side')) && /cost/i.test(await text('.dna-side')) && /who brings it/i.test(await text('.dna-side')), 10000), await text('.dna-side'));
 ok('the session is gone again', await poll(async () => !(await rpc('ai.sessionList')).length, 5000), await rpc('ai.sessionList'));
 ok('the form closes when the node has it', await poll(async () => !(await page.locator('dialog.kind').count()), 5000));
 await w.go(`${s}|`, `${s}|/?@+`);

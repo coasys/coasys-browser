@@ -202,7 +202,8 @@ export class Flip {
       e.stopImmediatePropagation();
       return void (this.host.escape() || this.close());
     }
-    if (path.some((n) => n instanceof Element && n.matches('.west, .call, .bar, .askline'))) return;
+    // The line may stand in the page: then its keys are of the back too.
+    if (path.some((n) => n instanceof Element && n.matches('.west, .call, .bar, .askline') && !this.el.contains(n))) return;
     e.stopImmediatePropagation();
     const by = { ArrowDown: 60, ArrowUp: -60, PageDown: 0.9, ' ': e.shiftKey ? -0.9 : 0.9, PageUp: -0.9, End: Infinity, Home: -Infinity }[e.key];
     if (by === undefined) return;

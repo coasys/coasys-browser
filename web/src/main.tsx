@@ -95,9 +95,10 @@ import { known as knownLinks } from './node/links';
 import { bundleDna, type Dna, dnaOf, joined, makeSpace, READY, WE_KEPT } from './ad4m/dna';
 import { ofBundle } from './dna';
 import type { Rpc } from './node/rpc';
-import { named, readMe } from './node/meRead';
+import { deviceKeyAt, named, readMe } from './node/meRead';
 import { type Layer, layer, layerOpen } from './me/layer';
-import { mePage, type Part, PARTS } from './me/page';
+import { byHand, desktopStep, identityOrigin, keyUrl, thisHand, whenSeen, type KeyAct } from './me/id';
+import { mePage, type KeyPlan, type Part, PARTS } from './me/page';
 import type { Change, MeKnown } from './me/words';
 import { file, names } from './trees';
 import { onHostSettings, openHostPages } from './hostOpen';
@@ -1207,11 +1208,45 @@ const newHost = (): void => {
   if (!now || !sheet) return;
   if (now === layers.host || now === layers.app) inSheet(now === layers.host ? 'host' : 'app', now.page, now.body);
 };
-/** Me: my picture, my name, my Coasys ID, my devices and my key log. */
-const meLayer = mePage(() => (offline() ? [] : PAGES).filter((p) => p.place === 'me').map((p) => ({ text: p.label, sub: p.sum, icon: p.icon, run: () => toPlace(p.key) })), { save: saveMe, again: (what) => { sessionStorage.setItem(AGAIN, what); meLayer.close(); void doorway.anew().then((yes) => yes || sessionStorage.removeItem(AGAIN)); }, turn: (page, body) => (page ? inSheet('me', page, body) : noSheet()) });
-document.body.append(meLayer.el);
+/** The same host the sign-in page uses. A universe that names its own identity page wins. */
+const SIGN_IN = (import.meta.env.VITE_CONNECT as string | undefined) ?? 'dev.coasys.id';
 let meKnown: MeKnown = {};
 let meTicket = 0;
+/** Filled in once Me exists. A press never lands before that. */
+let hearMe = (_line?: Rpc): void => {};
+const identityOf = async (): Promise<string | undefined> => {
+  let universe: { identityServices?: string | null } | null | undefined;
+  if (joins) {
+    try {
+      const info = await joins.call('runtime.info') as { universe?: { identityServices?: string | null } | null };
+      universe = info?.universe;
+    } catch { /* the sign-in host remains */ }
+  }
+  return identityOrigin(universe, SIGN_IN);
+};
+/** A master-key act. In the program it is the identity window. Otherwise the identity page, for a phone or as a code. */
+const onKey = async (act: KeyAct, index?: number): Promise<KeyPlan | undefined> => {
+  const origin = await identityOf();
+  if (!origin) return undefined;
+  const url = keyUrl(origin, act);
+  const bridge = (window as { coasysHost?: { step?: (step: object) => Promise<unknown> } }).coasysHost;
+  if (bridge?.step) {
+    if (act === 'remove' && index === undefined) {
+      const names = (meKnown.devices ?? []).map((d) => d.name);
+      return names.length ? { where: 'choose', url, names } : { where: 'program', url };
+    }
+    const step = desktopStep(act, index === undefined ? undefined : deviceKeyAt(index));
+    if (step) {
+      try { await bridge.step(step); }
+      finally { if (joins) hearMe(joins); }
+    }
+    return { where: 'program', url };
+  }
+  return { where: byHand(thisHand()) ? 'phone' : 'computer', url };
+};
+/** Me: my picture, my name, my Coasys ID, my devices and my key log. */
+const meLayer = mePage(() => (offline() ? [] : PAGES).filter((p) => p.place === 'me').map((p) => ({ text: p.label, sub: p.sum, icon: p.icon, run: () => toPlace(p.key) })), { save: saveMe, again: (what) => { sessionStorage.setItem(AGAIN, what); meLayer.close(); void doorway.anew().then((yes) => yes || sessionStorage.removeItem(AGAIN)); }, turn: (page, body) => (page ? inSheet('me', page, body) : noSheet()), key: onKey });
+document.body.append(meLayer.el);
 /** What is known of me, with whether this sign-in may change it: the host says that a moment later. */
 let mayNow: boolean | undefined;
 const meTold = (): void => { mayNow = mayMe(); meLayer.show({ ...meKnown, ...(mayNow === undefined ? {} : { may: mayNow }) }); };
@@ -1224,12 +1259,14 @@ const backToMe = async (): Promise<void> => {
   meTold();
   meLayer.edit(what);
 };
-const hearMe = (line?: Rpc): void => {
+hearMe = (line?: Rpc): void => {
   const turn = ++meTicket;
   const tell = (known: MeKnown): void => { if (turn === meTicket) (meKnown = known), meTold(); };
   if (!line) return meLayer.close(), tell({});
   void readMe(line).then(tell, () => {});
 };
+// Coming back from the identity page, or to this one, reads the key log again. A message from that window is not a way in.
+whenSeen(() => { if (meLayer.opened && joins) hearMe(joins); });
 /** Where I, my device and this app are opened. All ways there lead over this, so that they can lead to other pages. */
 const opens = (what: Opens): void => {
   // What was read of me at the sign-in is shown at once, and asked for again.

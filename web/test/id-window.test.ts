@@ -85,7 +85,7 @@ test('two empty answers mean the window was blocked', () => {
 });
 
 test('coming back to the page looks again, and a message is not a way in', () => {
-  mock.timers.enable({ apis: ['setTimeout', 'clearTimeout'] });
+  mock.timers.enable({ apis: ['setTimeout'] });
   const types: string[] = [];
   const target = new EventTarget();
   const add = target.addEventListener.bind(target);
@@ -122,12 +122,26 @@ test('coming back to the page looks again, and a message is not a way in', () =>
   }
 });
 
-test('the code is a drawing of the address and not a phrase', () => {
+test('the code is a drawing of the address and not a phrase', async () => {
   const url = 'https://dev.coasys.id/d';
   const svg = qrSvg(url);
   assert.match(svg, /<svg/);
   assert.equal(svg.includes('abandon'), false);
   assert.equal(svg.includes('z6Mk'), false);
+  const { default: encodeQR } = await import('qr');
+  assert.equal(svg, encodeQR(url, 'svg', { ecc: 'medium', border: 4 }));
+  const raw = encodeQR(url, 'raw', { ecc: 'medium', border: 4 });
+  const height = raw.length;
+  const width = raw[0]?.length ?? 0;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const i = (y * width + x) * 4;
+    const v = raw[y][x] ? 0 : 255;
+    data[i] = data[i + 1] = data[i + 2] = v;
+    data[i + 3] = 255;
+  }
+  const { default: decodeQR } = await import('qr/decode.js');
+  assert.equal(decodeQR({ width, height, data }), url);
 });
 
 const rpc = (answers: Record<string, unknown>) => ({

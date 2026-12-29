@@ -1,4 +1,6 @@
-/** A code for the phone. Not drawn yet: the test asks for the SVG of the address. */
-export function qrSvg(_text: string): string {
-  return '';
+import encodeQR from 'qr';
+
+/** An SVG of the address, with a quiet zone a phone can read. The address is not a secret. */
+export function qrSvg(text: string): string {
+  return encodeQR(text, 'svg', { ecc: 'medium', border: 4 });
 }

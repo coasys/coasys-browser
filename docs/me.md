@@ -42,6 +42,16 @@ Behind it are two pages, one deep: signing in and recovery, and the profile fiel
 
 ## On your phone
 
-Adding a device, removing one, replacing the master key, and using the recovery phrase need the master key. When a Coasys ID is known, each of those is said to be on your phone. The phrase itself is never on this page.
+Adding a device, adding a bot, removing a device, replacing the master key, and checking the recovery phrase need the master key. When a Coasys ID is known, each of those is a button. The master key stays on the phone. This page does not hold it, and nothing typed on the identity page comes back here.
 
-How it is checked: `scripts/check-me.mjs`, with the page served and no host, and `scripts/check-self.mjs`, by two people at two hosts and a guest with the right and without. [Checks](checks.md#without-a-node).
+The address is the identity page of this host's universe, when `runtime.info` names `universe.identityServices`. Otherwise it is the sign-in host (`VITE_CONNECT`, or dev.coasys.id). A path on that address is dropped. It is opened at the top, never in a frame. http is only for this machine.
+
+- On a phone, the page opens, and this one reads the key log again when you come back. A window the browser blocked leaves the address as a link.
+- On a computer, Me shows a code for that page, one sentence, and the words "or in the desktop app". How wide the window is does not decide this. What the browser says about the device does.
+- In the desktop program, the same buttons open its identity window. Removing a device asks which one first: that window needs the key's own id, and the id is not written on this page. With no device listed, no step is sent.
+
+Coming back to this page reads the key log again. A message from the other window is not listened to.
+
+Adding a bot opens `/me#bot`. dev.coasys.id does not open on that act yet: the hash is ignored and `/me` is shown. The other addresses are `/d`, `/me`, `/restore#change` and `/restore#list`. `/me#remove` is not used: on the identity page that hash removes the id from the phone that opened it.
+
+How it is checked: `scripts/check-id-window.mjs` and `scripts/check-me.mjs`, with the page served and no host, and `scripts/check-self.mjs`, by two people at two hosts and a guest with the right and without. [Checks](checks.md#without-a-node).

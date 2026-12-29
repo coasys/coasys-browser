@@ -45,14 +45,6 @@ export interface DeviceRow {
   thisDevice: boolean;
 }
 
-/** What needs the master key. The phrase itself is never among these words. */
-export const PHONE = [
-  'Adding a device is on your phone.',
-  'Removing a device is on your phone.',
-  'Replacing the master key is on your phone.',
-  'The recovery phrase is only on paper. Using it is on your phone.',
-] as const;
-
 const OPS = new Set(['incept', 'add', 'revoke', 'unlink', 'rotate']);
 const SCID = /^did:scid:\S+$/;
 

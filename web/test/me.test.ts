@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { installDom } from '../../scripts/mini-dom.mjs';
 import { readMe } from '../src/node/meRead';
 import { mePage } from '../src/me/page';
-import { deviceLines, linesOf, PHONE, scidOf } from '../src/me/words';
+import { KEY_ACTS, KEYS } from '../src/me/id';
+import { deviceLines, linesOf, scidOf } from '../src/me/words';
 
 const SECRET = {
   master: 'z6MkMasterSecretKeyMaterialShouldNeverShow',
@@ -83,11 +84,11 @@ test('the Coasys ID is a did:scid, and a did:key is not shown as one', () => {
   assert.equal(scidOf(undefined, undefined), undefined);
 });
 
-test('what needs the master key is said to be on your phone, and the phrase itself is not', () => {
-  assert.equal(PHONE.length >= 4, true);
-  assert.equal(PHONE.every((line) => line.includes('on your phone')), true);
-  assert.equal(PHONE.some((line) => /recovery phrase/.test(line)), true);
-  const blob = PHONE.join('\n');
+test('what needs the master key is a sentence for the phone, and the phrase itself is not', () => {
+  assert.equal(KEY_ACTS.length, 5);
+  const blob = KEY_ACTS.map((act) => `${KEYS[act].label}\n${KEYS[act].sentence}`).join('\n');
+  assert.match(blob, /phone/);
+  assert.match(blob, /recovery phrase/);
   assert.doesNotMatch(blob, /\b(node|executor)\b/i);
   assert.doesNotMatch(blob, /\b(abandon|zoo|legal|wine)\b/);
 });

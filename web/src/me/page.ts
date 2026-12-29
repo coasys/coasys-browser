@@ -6,7 +6,9 @@
 import { el, layer, press } from './layer';
 import { icon } from '../icon';
 import { chooser } from './picture';
-import { type Change, PHONE, type MeKnown } from './words';
+import { KEY_ACTS, KEYS, openTop, type KeyAct } from './id';
+import { qrSvg } from './qr';
+import { type Change, type MeKnown } from './words';
 
 export interface MePage {
   readonly el: HTMLDialogElement;
@@ -23,6 +25,13 @@ export interface MePage {
 export interface Way { text: string; sub?: string; icon?: string; run: () => void }
 export type Part = 'picture' | 'name' | 'about';
 export const PARTS: readonly Part[] = ['picture', 'name', 'about'];
+/** What to draw after a master-key act. The address is the identity page. A key is not in it. */
+export interface KeyPlan {
+  where: 'phone' | 'computer' | 'program' | 'choose';
+  url: string;
+  /** Device names, in the list's order, when the program must pick one to remove. */
+  names?: string[];
+}
 export interface MeDoes {
   /** Written where everybody reads it: why it was not, or nothing. */
   save(change: Change): Promise<string>;
@@ -30,6 +39,8 @@ export interface MeDoes {
   again(what: Part): void;
   /** Another page of Me, one deep: it is drawn into `body`. Without a page: the first one is there again. */
   turn?(page: string, body: HTMLElement): void;
+  /** A master-key act. The caller decides the address and, in the program, opens the identity window. */
+  key?(act: KeyAct, index?: number): Promise<KeyPlan | undefined>;
 }
 
 const PICTURE = /^data:image\//i;
@@ -58,6 +69,9 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
   let known: MeKnown = {};
   let editing: Part | undefined;
   let stop = (): void => {};
+  /** What a master-key act is showing. A new read of the log does not take it down. */
+  let doing: { act: KeyAct; plan: KeyPlan; opened: boolean } | undefined;
+  let keyTicket = 0;
   const it = layer('me', 'me-title', (page) => turned(page), () => { over(false); does?.turn?.('', deep); });
   it.el.className = 'layer me-page';
   it.el.setAttribute('data-me', 'page');
@@ -127,6 +141,22 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
     });
     return form;
   };
+  const code = (url: string): HTMLImageElement => {
+    const img = el('img', 'me-qr');
+    img.setAttribute('alt', 'QR code. It opens the identity page on your phone.');
+    img.setAttribute('data-qr', url);
+    img.setAttribute('src', `data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvg(url))}`);
+    return img;
+  };
+  /** Opens the identity page, or asks which device, and draws what came of that. */
+  async function go(act: KeyAct, index?: number): Promise<void> {
+    const mine = ++keyTicket;
+    const plan = await does?.key?.(act, index);
+    if (mine !== keyTicket || !plan?.url) return;
+    const opened = plan.where === 'phone' ? openTop(plan.url) : false;
+    doing = plan.where === 'program' ? undefined : { act, plan, opened };
+    if (!editing) draw();
+  }
   const change = (what: Part, text: string, says = text): HTMLElement => {
     const b = press(text, () => edit(what), 'me-change');
     b.setAttribute('data-change', what);
@@ -218,11 +248,36 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
     }
     if (known.id) {
       const box = section('On your phone', 'me-phone', 'The master key stays on your phone. This page does not hold it.');
-      const list = el('ul', 'me-phone-list greyed');
-      for (const text of PHONE) { const row = el('li'); row.append(el('span', 'unseen', 'Not available here. '), el('span', 'sname', text)); list.append(row); }
-      box.append(list);
+      const row = el('div', 'me-keys');
+      for (const act of KEY_ACTS) {
+        const b = press(KEYS[act].label, () => { void go(act); }, 'me-key');
+        b.setAttribute('data-key', act);
+        row.append(b);
+      }
+      box.append(row);
+      const now = doing;
+      if (now?.plan.where === 'computer') box.append(code(now.plan.url), el('p', 'me-lead', KEYS[now.act].sentence), el('p', 'me-lead', 'or in the desktop app'));
+      else if (now?.plan.where === 'phone' && !now.opened) {
+        const a = el('a', 'me-key-link', now.plan.url);
+        a.setAttribute('href', now.plan.url);
+        a.setAttribute('target', '_blank');
+        a.setAttribute('rel', 'noopener noreferrer');
+        box.append(a);
+      } else if (now?.plan.where === 'choose') {
+        const names = now.plan.names ?? [];
+        if (!names.length) box.append(el('p', 'me-none', 'No device is listed.'));
+        else {
+          const list = el('div', 'me-keys');
+          names.forEach((name, index) => {
+            const b = press(name, () => { void go('remove', index); }, 'me-key');
+            b.setAttribute('data-pick', String(index));
+            list.append(b);
+          });
+          box.append(el('p', 'me-lead', 'Which device?'), list);
+        }
+      }
       main.append(box);
-    }
+    } else doing = undefined;
     const on = any ? ways() : [];
     if (on.length) {
       const row = el('div', 'me-ways');
@@ -236,7 +291,7 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
     }
     // What had the focus is made anew.
     const at = document.activeElement;
-    const had = cols.contains(at) ? (['data-way', 'data-change'] as const).map((k) => [k, at?.getAttribute(k)] as const).find(([, v]) => v) : undefined;
+    const had = cols.contains(at) ? (['data-way', 'data-change', 'data-key', 'data-pick'] as const).map((k) => [k, at?.getAttribute(k)] as const).find(([, v]) => v) : undefined;
     cols.replaceChildren();
     cols.append(head, main);
     if (had) cols.querySelector<HTMLElement>(`[${had[0]}="${had[1]}"]`)?.focus();

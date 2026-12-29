@@ -11,7 +11,7 @@ const we = (field: string, value: string) => link('we://profile', `we://${field}
 
 test('a link on a profile is kept, and a word that is not a link is not', () => {
   assert.deepEqual(profileFrom(A, [we('link', 'literal:string:https://mira.example/me'), we('bio', 'literal:string:Hello'), we('first_name', 'literal:string:Mira')]).links, ['https://mira.example/me']);
-  assert.deepEqual(profileFrom(A, [we('bio', 'literal:string:https://mira.example/me')]).links, []);
+  assert.equal(profileFrom(A, [we('bio', 'literal:string:https://mira.example/me')]).links, undefined);
 });
 
 test('a face shows the profile, leaves out what is not there, and never a key as the title', () => {

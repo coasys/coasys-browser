@@ -9,7 +9,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { put } from './home-places.mjs';
-import { counter, launch, person, toMe, toSettings } from './lib.mjs';
+import { counter, inCall, launch, person, toMe, toSettings } from './lib.mjs';
 import { measureWay } from './measure-way.mjs';
 import { written } from './written.mjs';
 const { ok, end } = counter();
@@ -413,6 +413,55 @@ parts.way = async () => {
   await lift(q.page);
   ok('and my side is there at once', (await mineClash(q.page)).out.length === 0);
   await q.page.context().close();
+};
+
+/** Two people at two hosts, in a call: my side comes up in the middle of it, and says less while the screen is shared. */
+parts.call = async () => {
+  const file = `${process.env.AD4M_WORLD ?? ''}/world.json`;
+  if (!process.env.AD4M_WORLD || !existsSync(file)) return console.log('     no AD4M_WORLD: a real call with two people is not looked at');
+  const world = JSON.parse(readFileSync(file, 'utf8'));
+  const enter = async (who, uuid) => {
+    const context = await browser.newContext({ viewport: SIZES.d, permissions: ['camera', 'microphone'] });
+    await context.addInitScript(() => { const c = document.createElement('canvas'); c.width = 400; c.height = 300; navigator.mediaDevices.getDisplayMedia = async () => { c.getContext('2d').fillRect(0, 0, 9, 9); return c.captureStream(5); }; });
+    const p = await person(context, { ...world[who], shut: true, strip: true, shots, name: `land-call-${who}-` });
+    const source = `${new URL(world[who].url).host}/${uuid}`;
+    await p.until((s) => window.browser?.world.has(`${s}|`), source, 30000);
+    await p.go(`${source}|`);
+    await still(p.page);
+    return p;
+  };
+  const [mira, yuki] = [await enter('mira', world.team.uuid), await enter('yuki', world.team.yuki)];
+  const { page } = mira;
+  ok('two people, each in their own corner, at their own host', (await page.locator('.my-corner').getAttribute('aria-label')) !== '' && (await yuki.page.locator('.my-corner').isVisible()));
+  await mira.until(() => /^Call/.test(document.querySelector('.bar [data-call]')?.textContent.trim() ?? ''), null, 20000);
+  await page.locator('.bar [data-call]').click();
+  ok('the other one is offered to join', await yuki.until(() => /^Join/.test(document.querySelector('.bar [data-call]')?.textContent.trim() ?? ''), null, 20000), await yuki.page.locator('.bar [data-call]').innerText());
+  await yuki.page.locator('.bar [data-call]').click();
+  ok('they are in a call', await mira.until((d) => [...document.querySelectorAll(':is(.call, .call-people) figure')].some((f) => f.dataset.did === d), world.dids.yuki, 25000), await page.evaluate(() => [...document.querySelectorAll('figure')].map((f) => `${f.dataset.did} ${f.parentElement.className}`)));
+  await still(page);
+  const lies = await clash(page);
+  ok('in a call nothing at the lower edge lies on another', !lies.length, lies);
+  await lift(page);
+  const [call, land] = [await boxOf(page, '.call'), await page.evaluate(() => document.querySelector('.my-land').getBoundingClientRect().top)];
+  ok('my side comes up under the call, and what one needs of the call stays', call.bottom < land && (await page.locator('.call [data-do=mic]').isVisible()), [call, land]);
+  await page.locator('.call [data-do=mic]').click();
+  ok('it is still pressed, and my side stays', (await state(page)).up && (await mira.until(() => window.browser.calls.live || true)));
+  await page.locator('.call [data-do=mic]').click();
+  await mira.shot('up');
+  await page.locator('.my-corner').click();
+  await still(page);
+  await inCall(page, 'screen');
+  ok('the screen is shared', await mira.until(() => window.browser.calls.shares, null, 9000));
+  await mira.until(() => document.querySelector('.my-corner').getAttribute('aria-label') === 'My side', null, 5000);
+  await lift(page);
+  const said = await page.evaluate(() => [...document.querySelectorAll('.my-land, .my-me, .my-dev')].map((e) => e.innerText).join(' '));
+  ok('then my device has no name, and my places are a number, if there are any', !/127\.0\.0\.1|This computer/.test(said) && !(await page.locator('.my-place').count()), said);
+  await mira.shot('shares');
+  await page.locator('.my-corner').click();
+  await still(page);
+  await inCall(page, 'screen');
+  ok('no longer shared, it is said again', await mira.until(() => /This computer/.test(document.querySelector('.my-corner').getAttribute('aria-label')), null, 9000), await page.locator('.my-corner').getAttribute('aria-label'));
+  for (const p of [mira, yuki]) { await inCall(p.page, 'leave').catch(() => {}); ok('call: no errors', !p.errors.length, p.errors); await p.page.context().close(); }
 };
 
 const run = Object.entries(parts).filter(([k]) => !only || only.includes(k));

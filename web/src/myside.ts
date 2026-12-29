@@ -291,7 +291,7 @@ export class MySide {
   /** What it takes from its line to the lower edge: no more than one row of my places. */
   private high(): number {
     const [small, low] = [this.host.phone(), innerHeight < 700];
-    const row = this.mine().length || this.host.shares() ? (small ? 88 : low ? 96 : 126) : 44;
+    const row = this.mine().length ? (small ? 88 : low ? 96 : 126) : 44;
     return Math.min(innerHeight / 2, (small ? 124 : low ? 122 : 142) + 10 + row + (small ? 102 : 22));
   }
   /** Where its line is, at the edges of the window. */

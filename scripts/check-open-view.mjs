@@ -308,7 +308,7 @@ if (part('people')) {
   await page.evaluate(() => { const { world } = window.browser; const was = world.tree; world.tree = (id) => (id === 'hall|around:' ? ['GROUP', null, false, [['WHO', 'did:x:guest', true, [['PATH', null, false, [['VALUE', 't-soup', false, []]]]]]]] : was.call(world, id)); window.back = () => { world.tree = was; }; window.browser.map.soon(); });
   await page.waitForTimeout(500);
   ok('who comes while the ground is tipped can be its height', !before.includes('who') && (await heights()).includes('who'), [before, await heights()]);
-  const face = () => page.locator('.map-who .face[title=Guest]').evaluate((e) => [e.textContent, e.style.backgroundImage]);
+  const face = () => page.locator('.map-who .face[aria-label=Guest]').evaluate((e) => [e.textContent, e.style.backgroundImage]);
   await page.evaluate(() => window.back());
   await be(['t-soup']);
   await page.waitForTimeout(500);

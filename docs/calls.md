@@ -104,6 +104,9 @@ stands, and what was said. The List has the calls as a part of their own. `scrip
 said a line is who signed it. The lines are texts of the call with `source: spoken`. "Not me" leaves one out, muted writes nothing. Speech
 is told from silence by We's code, in the page.
 
+When the call is its row alone, the last line said stands under it for a moment. That much is always free between the row and what is below (`--under` in `plane.css`):
+the line covers nothing one presses, and nothing moves for it.
+
 It is read in the panel of the chat (`side.ts`). While one is in a call that has a tab "Transcript": all lines, who said each and when, the
 newest in sight unless one reads further up, and faint below them what is heard of oneself and is not a line yet. When somebody switches it on,
 everybody in the call is told in one line that it goes into the chat of the place. What is typed meanwhile goes into that chat, also at the

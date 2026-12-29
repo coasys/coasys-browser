@@ -22,6 +22,7 @@ What one sees and does in a place, and which file does it. File names without a 
 
 - `web/src/map.ts`, `treeplace.ts`: where each thing of a place stands, round or as a tree. `mapview.ts` draws it on one canvas.
 - `web/src/plane.ts`: the zoom plane. One transform on one element, written per frame, outside any UI framework.
+- `web/src/viewswitch.ts`: the switch for how one looks at a level. `mapside.ts`: what the colours of a map say, and the tilt, at the left.
 - `web/src/chrome.ts`: what the browser says around a level, the same everywhere: whose place it is, how things stand, what came.
 - `web/src/theme.ts`, `trees/themes/glow-dark.tree` and `glow-light.tree`: the look, Coasys Glow and its light side, as themes over We's
   roles, written from coasys/we#880 by `scripts/port-themes.mts`. Dark unless somebody chose behind my face, or under
@@ -79,6 +80,12 @@ of, as they were signed, and what somebody else changed since stays.
 
 ## What stands around the map
 
+- **In the middle under the bar, how one looks at it** (`viewswitch.ts`, what there is: `waysHere` in `main.tsx`): Map, Tree, Record, List, and then the other
+  views there are at this point. It is the only place for that, on every level the same. Of more than five the last are behind More. Where it has no room
+  between the place at its left and the people at its right, and on a phone, it is one button that opens. Back, forward and a reload know what was open. In
+  the row below stand what is said for a moment, the greeting, what is new, and the open filter. On the back of a place there is no switch.
+- **Left, under the tools, what the colours say** (`mapside.ts`): each state with how many there are, and Tilt, as wide as the tools. In a lower window its words
+  go first, and then all but one button. That button shows all of it wide: the words of each flow, what is worked out, Tidy up. On a phone there is only the button.
 - **At the lower edge, the line** (`ask.ts`, `ask.css`): in every place, on the map, in the list and on the page that says what the place is. A switch at its left
   says to whom one writes, the people here or the agent of the node; Tab turns it, and what was chosen is kept for each place on this device. "/" brings the
   cursor there, Enter sends, Shift+Enter begins a new line, Esc gives the keys back to the map. What was said opens over it as a sheet: closed, the last
@@ -122,7 +129,7 @@ What can be done comes from the `CAN` of the node, made from the space's shapes 
 - A field is written where it stands on the sheet of its record: press it. Enter keeps it, Esc leaves it. An empty one has a plus.
 - Other actions stand under the thing they are about. Those with a `CONFIRM` ask there. A refusal stands where it was asked.
 - `web/src/hands.ts` draws this, not a view. A secret goes from there to the source and through no view.
-- `trees/record.tree` ("View" on a record) is the fallback: forms made from the same CAN.
+- `trees/record.tree` ("Record" in the switch at the top) is the fallback: forms made from the same CAN.
 
 ## Since I was here
 

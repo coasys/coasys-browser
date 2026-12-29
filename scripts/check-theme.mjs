@@ -221,7 +221,7 @@ for (const look of ['glow-dark', 'glow-light']) for (const scope of ['', 'global
   const said = [];
   for (const [id, theme] of [['tool-library|', 'workshop'], ['field-guide|', 'moss'], ['tool-library|', 'workshop']]) {
     await p.go('examples|', id);
-    await box(id).waitFor();
+    await page.locator('.viewswitch [data-way^="view:"]').first().waitFor();
     const before = await state();
     await press(id, 'view');
     const [open, live] = [await state(), await text(id)];
@@ -237,7 +237,6 @@ for (const look of ['glow-dark', 'glow-light']) for (const scope of ['', 'global
   await p.go();
   const out = (await state()).on;
   await p.go('examples|', 'tool-library|');
-  await box('tool-library|').waitFor();
   await p.until(() => document.querySelector('.map-place')?.dataset.mode === 'view');
   await page.evaluate(() => window.browser.mode('list'));
   await p.until(() => !document.querySelector('.map-place') && !document.getElementById('app').dataset.themed);

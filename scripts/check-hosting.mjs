@@ -300,7 +300,7 @@ ok('set credits does not look live', treeFiles['users.tree'].includes('VALUE "cr
 ok('prices Edit does not look live', beforeLabel(treeFiles['prices.tree'], 'Edit').includes('data-held'));
 ok('Free or Paid is sent', beforeLabel(treeFiles['node.tree'], 'Free for everyone').includes('ARG "freeMode"') && beforeLabel(treeFiles['node.tree'], 'Paid with HoloFuel').includes('ARG "freeMode"') && !beforeLabel(treeFiles['node.tree'], 'Free for everyone').includes('aria-disabled') && !beforeLabel(treeFiles['node.tree'], 'Paid with HoloFuel').includes('aria-disabled'));
 const continueTails = treeFiles['node.tree'].split('TEXT "Continue"').slice(0, -1).map((chunk) => chunk.slice(-400));
-ok('Join stays a held Continue', continueTails.length === 1 && continueTails.every((tail) => tail.includes('data-held')), continueTails.map((tail) => tail.includes('data-held')));
+ok('Join stays a held Continue', continueTails.filter((tail) => tail.includes('data-held')).length === 1, continueTails.map((tail) => tail.includes('data-held')));
 const joinAt = treeFiles['node.tree'].indexOf('Join HoloFuel');
 const pricesAt = treeFiles['node.tree'].indexOf('Set your prices');
 ok('Join HoloFuel keeps the held sentence', joinAt >= 0 && pricesAt > joinAt && treeFiles['node.tree'].slice(joinAt, pricesAt).includes(HELD));

@@ -152,15 +152,6 @@ VIEW
                     OP act
                     ARGS ( ARG "HostScreen/-", ARG "setAddress", ARG ( OBJECT ( ENTRY ( NAME address, VALUE <local/address> ) ) ) )
               TEXT "Add public address"
-            we:button
-              PROP ( NAME variant, VALUE "soft" )
-              PROP ( NAME alignSelf, VALUE "start" )
-              ON ( EVENT click )
-                DO
-                  SEND
-                    OP act
-                    ARGS ( ARG "HostScreen/-", ARG "checkAddress" )
-              TEXT "Verify now"
       IF
         TEST ( EXPR "thing.fields.step == 'dashboard' && thing.fields.free == 'true'" )
         THEN

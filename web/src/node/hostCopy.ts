@@ -72,7 +72,6 @@ export const COPY = {
   reachBody: 'Other people’s apps need a public address and a trusted HTTPS certificate to connect to this computer. Configure them below.',
   noAddress: 'No public address is saved on this device. People outside this network can’t sign up here until you add one.',
   addAddress: 'Add public address',
-  verifyNow: 'Verify now',
   freeReady: 'Free hosting is ready',
   freeReadyBody: 'Everyone hosted here has free access. No ledger account or wallet is needed.',
   hostDash: 'Hosting dashboard',

@@ -15,12 +15,17 @@ test('the field that says how a thing stands is one with a few words, and first 
   assert.equal(choiceOf(kind([light], [{ name: 'F', whatFor: '', states: [], steps: [] }])), undefined, 'a flow says it');
 });
 
+test('a choice with no colour word is not red, yellow or green by where it stands', () => {
+  const urgent = marksOf(field('How urgent', ['low', 'medium', 'high']));
+  assert.deepEqual(urgent.slice(0, 3).map((m) => m.tint), ['', '', '']);
+});
+
 test('a colour a word names is that colour, and one that is not on a light is not counted', () => {
   const marks = marksOf(field('light', ['green fine', 'yellow so-so', 'red bad', 'purple goes on']));
   assert.deepEqual(marks.map((m) => [m.tint, m.counts]), [['moss', true], ['gold', true], ['rose', true], ['lilac', false], ['', true]]);
-  // Words that name none have a colour each, and all are counted.
+  // Words that name no colour stay neutral, and all are counted.
   const plain = marksOf(field('size', ['small', 'middle', 'large']));
-  assert.equal(new Set(plain.slice(0, 3).map((m) => m.tint)).size, 3);
+  assert.deepEqual(plain.slice(0, 3).map((m) => m.tint), ['', '', '']);
   assert.ok(plain.every((m) => m.counts));
 });
 

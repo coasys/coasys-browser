@@ -47,7 +47,8 @@ it. What hangs on several stands at the first, and has a line to the others; a c
 beside a thing is a slip at it, and what hangs on nothing waits in a heap at the right edge, so none of them moves anything. A call is no thing here.
 
 How a thing stands is said by its flow, or by a field with a few words (`stand.ts`). A word that names a colour is drawn in it; besides red, yellow
-and green another colour is not counted. What has others below it that say how they stand takes it from them, as a ring, and is asked itself only
+and green another colour is not counted. A field whose words name no colour is not painted red, yellow and green by the order of
+the words: the dot stays neutral, and the word says which. What has others below it that say how they stand takes it from them, as a ring, and is asked itself only
 when all of these agree. One press beside the chosen thing says it (`strip.ts`; another part of the page puts something there with
 `map.strip.add({ key, make })`). As a tree (`treeplace.ts`) each thing is a box with its name in it. `scripts/check-affairs.mjs`, `check-read.mjs`.
 Who takes a thing (`takes.ts`) is a field of its kind that leads to a person, else the one its set names with `WHO`: beside the chosen thing the

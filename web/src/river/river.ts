@@ -5,6 +5,7 @@
  * A flow is a stretch of water and its states are the sections of it. Where the facts do not say something it is worked out from the
  * relations, and marked `guess`. What does not make a good river is drawn in another way (`how`, and `why` says the reason).
  */
+import { flowWords } from '../names';
 export interface Relation { name: string; to?: string; many: boolean }
 export interface Kind { name: string; label: string; hue: number; relations: Relation[] }
 export interface Step { name: string; from: string; to: string; needs: number }
@@ -329,7 +330,7 @@ function component(list: Stretch[], dna: Dna, down = false): { natural: number; 
       const tx = s.layer ? X : inX + 6;
       const after = list.filter((o) => o.layer > s.layer).map((o) => xs[o.layer]! + cols[o.layer]!.in);
       const most = (after.length ? Math.min(...after) - 24 : w) - tx;
-      d.words.push({ x: tx, y: ty, text: s.flow.name, size: 18, at: 'start', look: 'name', most, flow: s.flow.name, spot: 'head' });
+      d.words.push({ x: tx, y: ty, text: flowWords(s.flow.name), size: 18, at: 'start', look: 'name', most, flow: s.flow.name, spot: 'head' });
       const line = down ? s.flow.says ?? s.flow.whatFor : short(s.flow, most);
       if (line) d.words.push({ x: tx, y: ty + 21, text: line, size: 14, at: 'start', look: 'faint', most, spot: 'head' });
     }
@@ -383,7 +384,7 @@ function ring(f: Flow, k: Kind): { natural: number; fixed: true; draw: (w: numbe
       const c = (tx - cx) / R;
       d.words.push({ x: tx, y: ty + (Math.abs(c) < 0.25 ? (ty < cy ? 0 : 10) : 5), text: withN(f, s), size: 15, at: Math.abs(c) < 0.25 ? 'middle' : c > 0 ? 'start' : 'end', look: 'state', most: side });
     });
-    d.words.push({ x: cx, y: cy + 5, text: k.label, size: 15, at: 'middle', look: 'kind', most: 110, kind: k.name }, { x: 6, y: 20, text: f.name, size: 18, at: 'start', look: 'name', most: w - 40, flow: f.name });
+    d.words.push({ x: cx, y: cy + 5, text: k.label, size: 15, at: 'middle', look: 'kind', most: 110, kind: k.name }, { x: 6, y: 20, text: flowWords(f.name), size: 18, at: 'start', look: 'name', most: w - 40, flow: f.name });
     if (short(f, w - 40)) d.words.push({ x: 6, y: 41, text: short(f, w - 40)!, size: 14, at: 'start', look: 'faint', most: w - 40 });
     d.pieces.push({ how: 'ring', why: wayOf(f).why, of: [f.name], guesses: [] });
     return d;
@@ -412,7 +413,7 @@ function steps(f: Flow, k: Kind, gives: Kind[] = []): { natural: number; draw: (
       d.arms.push({ d: `M${r1(xa)},${r1(y0)} C${r1(xa)},${r1(y0 + c)} ${r1(xb)},${r1(y0 + c)} ${r1(xb)},${r1(y0)}`, hue: k.hue, wide: 2.5, arrow: true });
     }
     f.states.forEach((s) => { d.dots.push({ x: at.get(s)!, y, r: 9, hue: k.hue, look: 'full' }); d.words.push({ x: at.get(s)!, y: y + 28, text: withN(f, s), size: 15, at: 'middle', look: 'state', most: S, spot: 'state' }); });
-    d.words.push({ x: 6, y: 20, text: f.name, size: 18, at: 'start', look: 'name', most: w - 40, flow: f.name, spot: 'head' });
+    d.words.push({ x: 6, y: 20, text: flowWords(f.name), size: 18, at: 'start', look: 'name', most: w - 40, flow: f.name, spot: 'head' });
     if (short(f, w - 40)) d.words.push({ x: 6, y: 41, text: short(f, w - 40)!, size: 14, at: 'start', look: 'faint', most: w - 40, spot: 'head' });
     for (const [o, x, i] of [[k, 48, 0] as const, ...gives.map((g, i) => [g, w - 50, i - (gives.length - 1) / 2] as const)]) { d.dots.push({ x, y: y + i * 62, r: 19, hue: o.hue, look: 'full', kind: o.name }); d.words.push({ x, y: y + i * 62 - 27, text: o.label, size: 15, at: 'middle', look: 'kind', most: 100, kind: o.name, spot: o === k ? 'in' : 'out' }); }
     d.pieces.push({ how: 'steps', why: wayOf(f).why, of: [f.name], guesses: [] });

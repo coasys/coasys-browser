@@ -105,15 +105,45 @@ An opened module shows, from top to bottom:
 - **Its models** as cards, or as an entity relationship diagram (`river/boxes.ts`, in layers, with few lines that cross; it can be saved as SVG).
 - **Its views**, each with a small likeness. That is sketched from the tree of the view (`river/likeness.tsx`), and is no picture of it.
 
-A flow can say three more things, in a set or by who may change the DNA. All are optional:
+A flow names the kinds it takes by the end of their address (`Task`), for that is what AD4M compares. Sets taken before the end of 2026 have the whole address there:
+they are read all the same, and their module offers to mend them.
+
+A flow can say four more things, in a set or by who may change the DNA. All are optional:
 
 | In a `FLOW` | What it says | Where AD4M holds it |
 |---|---|---|
 | `GIVES <kind>` | what comes out, when it is something new | `ad4m://outputTypes` of the flow, by the address of the kind |
 | `MANY in`, `out` or `both` | many become one, one becomes many | a link of ours at the flow, `coasys://browser/flow_many` |
 | `SAYS "…"` | one sentence for people | a link of ours at the flow, `coasys://browser/flow_says` |
+| `BY <field>` | it follows a field of the thing, see [below](#a-flow-that-follows-a-field) | a link of ours at the flow, `coasys://browser/flow_reads`, as JSON |
 
-A set in the browser can say more than the place that took it earlier. Then the module offers to add that: only these statements, and nothing that is made changes.
+A set in the browser can say more than the place that took it earlier. Then the module offers to add that: flows that are new, a new word of a choice, and what is said beside a
+flow. Nothing that is made changes. A word somebody here gave another name keeps it: only the one the set had before (`WAS`) is replaced (`moreOf` in `dna.ts`).
+
+### A flow that follows a field
+
+In “State of affairs” the colour is the only answer to whether something is true. So its two flows do not keep a second one: where a thing stands is read from it (`stages.ts`).
+
+| Colour | What it means | Where it stands |
+|---|---|---|
+| red, or none | uncertain, not broken down yet | Break down: **unclear**, or **parts proposed** |
+| yellow | planned to the end, and big: at least two parts, and every branch below ends in leaves | Break down: **broken down** |
+| leaf | small enough, about a day: here one stops planning | Build: **ready**; with somebody who carries it **being built**, or **to check** |
+| green | true, and somebody else than the builder looked | Build: **true** |
+| purple | it goes on | in none |
+
+- **The colour has the last word.** “Parts proposed” and “to check” no field can say. They are kept in the run of the flow, signed by who said it, with a link or a line. They count while the
+  colour fits, and only if the colour was not written after them. So a program that writes nothing but colours moves things as well, and an old word does not come back.
+- **A step writes the thing first,** the colour or who carries it, and then the run, where only that knows it. A run that is behind is led along; when it can not be, the thing is still right.
+- **Yellow is looked after, and nothing changes by itself.** A part may be a leaf, green, or yellow and itself broken down to its end. When one is red, or has no colour, all yellow ones above
+  say so and offer to be made red. One with nothing below is offered to be a leaf, also all of them at once in the legend. A loop has no end, so it never holds (`lacks`).
+- **AD4M holds one step of that:** the guard of “broken down” asks for two parts and none that is red. It can not ask for “no colour”, so a part without one passes it, and only the page says so.
+- **Only a person makes green.** When all below is green it is offered. Whoever built it is told that somebody else looks. The page asks for that; AD4M does not hold it, for a colour is
+  a field that everybody who writes here can write.
+- **A call can suggest** a new part, “this is a leaf”, “this is broken down” and “this is not clear after all”, as a change that a person keeps. Green it can not suggest (`PERSON`).
+
+A bot needs no page. It finds the flows with `describe_perspective`, takes a leaf by writing itself into `assignee`, and says the rest in the run: `scripts/flow-by-mcp.mjs` works out what to give
+`execute_commands`, for AD4M has no tool yet that proposes a step.
 
 ### Changing a model in its row
 

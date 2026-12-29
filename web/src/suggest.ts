@@ -89,6 +89,8 @@ export function meant(s: { name: string; line: string }, all: Drawing, takes: (i
   }
   return best;
 }
+/** What a change makes of a field: of a choice the word for it. */
+const wordOf = (d: Description | undefined, change: Tree): string => { const to = textOf(change, 'TO') ?? ''; return d?.fields.find((f) => f.name === textOf(change, 'NAME'))?.options.find((o) => o.value === to)?.label ?? to; };
 export class Suggest {
   constructor(private world: Asked) {}
   private kind = (source: string): Kind => (name) => { const d = this.world.about(source, name); return d?.each ?? d; };
@@ -111,7 +113,7 @@ export class Suggest {
       const d = this.kind(source)(kind);
       const m = maybe.get(id);
       const no = mark[1] === 'update' ? all?.at.get(id) : m && m.up >= 0 ? m.up : undefined;
-      const change = mark[1] === 'update' ? mark[3].filter((x) => x[0] === 'CHANGE').map((x) => textOf(x, 'TO') ?? '').join(' · ') : undefined;
+      const change = mark[1] === 'update' ? mark[3].filter((x) => x[0] === 'CHANGE').map((x) => wordOf(d, x)).join(' · ') : undefined;
       const said = no === undefined ? undefined : { id: all!.things[no]!.id, name: all!.things[no]!.name };
       const guess = said || !all || change !== undefined ? undefined : this.meant(source, all, { id, kind, name: titleOf(t), line: textOf(mark, 'LINE') ?? '' });
       const up = said ?? guess;

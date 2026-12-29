@@ -4,7 +4,8 @@
  */
 import { type DnaFacts, type DnaGroup, type DnaKind, groupsOf, type KindSet } from './dna-map';
 import type { Dna, Real } from './river/river';
-import { factsIn } from './dna';
+import { type Bringing, factsIn } from './dna';
+import { flowWords } from './names';
 import { node as n, textOf, type Tree } from './tree';
 
 /** What is really there in each flow, by its name and the state (`living` in `dna-page.ts`). */
@@ -72,15 +73,22 @@ export function modulesOf(facts: DnaFacts, sets: KindSet[]): { modules: Module[]
  * flow that is there, so nothing that is made changes, and what somebody here said themselves stays.
  */
 export function saysMore(m: Module): Tree[] {
-  return (m.set?.bundle?.[3] ?? []).filter((c) => c[0] === 'FLOW').flatMap((f) => {
+  // AD4M does not offer a flow that names its kind in the old way for any thing, whoever brought it.
+  const old = m.kinds.flatMap((k) => k.flows.filter((f) => f.whole?.old).map((f) => n('FLOW', null, n('NAME', f.name), n('FOR', k.name), n('MEND'))));
+  return [...old, ...(m.set?.bundle?.[3] ?? []).filter((c) => c[0] === 'FLOW').flatMap((f) => {
     const [name, of] = [textOf(f, 'NAME')!, textOf(f, 'FOR')!];
     const here = m.kinds.find((k) => k.name === of)?.flows.find((x) => x.name === name)?.whole;
     const said = factsIn(f);
     if (!here) return [];
     const gives = here.gives ? undefined : said.gives?.every((g) => m.kinds.some((k) => k.name === g)) ? said.gives : undefined;
-    const more = [...(gives ?? []).map((g) => n('GIVES', g)), ...(said.many && !here.many ? [n('MANY', said.many)] : []), ...(said.says && !here.says ? [n('SAYS', said.says)] : [])];
+    const more = [...(gives ?? []).map((g) => n('GIVES', g)), ...(said.many && !here.many ? [n('MANY', said.many)] : []), ...(said.says && !here.says ? [n('SAYS', said.says)] : []), ...(said.reads && !here.reads ? [n('READS', JSON.stringify(said.reads))] : [])];
     return more.length ? [n('FLOW', null, n('NAME', name), n('FOR', of), ...more)] : [];
-  });
+  })];
+}
+/** What the set of a module has by now and the place does not: in words, for the button that brings it. */
+export function newIn(m: Module, b: Bringing): string {
+  const list_ = [...b.flows.map((f) => flowWords(textOf(f, 'NAME') ?? '').toLowerCase()), ...b.more.flatMap((x) => x.fields.flatMap((f) => f.add.map((a) => a.label.replace(/[,:(].*$/, '')))), ...b.add.map((k) => textOf(k, 'LABEL') ?? textOf(k, 'NAME') ?? '')];
+  return m.set && list_.length ? list(list_.map((x) => `“${x}”`)) : '';
 }
 /** The module a kind is in. */
 export const moduleOf = (modules: Module[], kind: string): Module | undefined => modules.find((m) => m.kinds.some((k) => k.name === kind));

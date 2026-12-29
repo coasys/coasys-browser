@@ -82,8 +82,26 @@ if (does('two')) {
   ok('and it lies on nothing either', !(await mira.on()).length, await mira.on());
   // ---- what is made meanwhile ----
   const id = await mira.page.evaluate(() => window.browser.calls.where.id);
+  const lines = (p) => p.page.evaluate(() => [...document.querySelectorAll('.call-lines path')].map((e) => (e.hasAttribute('data-new') ? 'new' : e.hasAttribute('data-lit') ? 'lit' : 'faint')).join());
+  await mira.page.mouse.move(5, 450);
+  ok('a running call that nobody points at has no line', (await lines(mira)) === '', await lines(mira));
+  const made = mira.until(() => document.querySelectorAll('.call-lines path[data-new]').length === 1, null, 20000);
   await yuki.page.evaluate(([s, t]) => void window.browser.send(s, 'TaskBlock', 'create', { title: t }), [yuki.level.slice(0, -1), 'Order the sausages']);
-  ok('what she makes in it stands on the map once, and a line leads there from the call', await both([mira], async (p) => p.page.evaluate(() => window.browser.world.map(window.browser.plane.current).things.filter((t) => t.name === 'Order the sausages').length === 1 && document.querySelectorAll('.call-lines path').length > 0)));
+  ok('what she makes in it has its line for a moment', await made, await lines(mira));
+  ok('and it stands on the map once', await mira.page.evaluate(() => window.browser.world.map(window.browser.plane.current).things.filter((t) => t.name === 'Order the sausages').length === 1));
+  ok('and then the line is gone, though the call runs', await poll(async () => (await lines(mira)) === '', 4000), await lines(mira));
+  const running = mira.page.locator('.call-node[data-live] .call-go');
+  await running.hover();
+  ok('with the pointer on the call it is there', await poll(async () => (await lines(mira)) === 'lit', 3000), await lines(mira));
+  await mira.page.mouse.move(5, 450);
+  ok('and gone with the pointer', await poll(async () => (await lines(mira)) === '', 3000), await lines(mira));
+  // The keys: from the control before it on to the call.
+  await running.focus();
+  await mira.page.keyboard.press('Shift+Tab');
+  await mira.page.keyboard.press('Tab');
+  ok('with the keys on the call it is there too', await poll(async () => (await lines(mira)) === 'lit', 3000), await lines(mira));
+  await running.evaluate((e) => e.blur());
+  ok('and gone with them', await poll(async () => (await lines(mira)) === '', 3000), await lines(mira));
   await mira.settle(700);
   await mira.shot('2-running');
   // ---- inside ----
@@ -120,13 +138,22 @@ if (does('two')) {
   for (const [n, p] of [['mira', mira], ['yuki', yuki]]) ok(`${n}: no error on the page`, !p.errors.length, p.errors.slice(0, 3));
 }
 if (does('phone')) {
-  const { own } = await place('Calls on a phone', things, 6);
+  const { own } = await place('Calls on a phone', things, 6, (s) => mc.perspective.addLinks(s.uuid, [{ source: 'work://call5', predicate: 'we://extracted', target: 'work://old' }]));
   const p = await enter('mira', own.uuid, 'phone', true);
   await p.go(p.level);
   ok('on a phone the last one and the pile stand there', await poll(async () => (await p.nodes()).map((n) => n.says).join() === 'Meeting 6,Calls: 5', 15000), await p.nodes());
   await p.settle(900);
   ok('on nothing, and in the window', !(await p.on()).length && (await p.nodes()).every((n) => n.box[0] >= -1 && n.box[2] <= 391), [await p.on(), await p.nodes()]);
   await p.shot('1-map');
+  const count = () => p.page.evaluate(() => document.querySelectorAll('.call-lines path').length);
+  const box = await p.page.locator('.call-node .call-go').first().boundingBox();
+  const finger = await p.page.context().newCDPSession(p.page);
+  const touch = (type, touchPoints) => finger.send('Input.dispatchTouchEvent', { type, touchPoints });
+  ok('untouched, no line', (await count()) === 0, await count());
+  await touch('touchStart', [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }]);
+  ok('a finger on a call shows its line', await poll(async () => (await count()) === 1, 3000), await count());
+  await touch('touchCancel', []);
+  ok('and it goes with the finger', await poll(async () => (await count()) === 0, 3000), await count());
   await p.page.locator('.call-node .call-go').first().tap();
   await p.settle(900);
   ok('a press goes in: who was there, in a sheet', await p.page.evaluate(() => { const r = document.querySelector('.call-page')?.getBoundingClientRect(); return Boolean(r && r.width > 380 && r.bottom <= innerHeight + 1 && /who was there/i.test(document.querySelector('.call-page').innerText)); }));

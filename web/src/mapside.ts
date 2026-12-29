@@ -66,6 +66,10 @@ export class MapSide {
   /** Its name, the colours it speaks of, and what is not given here. */
   look(name: string, colours: string[], said: string): void {
     this.el.hidden = false;
+    // Something is offered in it: a point at the button says so, as at whatever has something new.
+    const offers = Boolean(this.body.querySelector('[data-say]'));
+    this.key.toggleAttribute('data-offers', offers);
+    this.key.setAttribute('aria-label', `${name}${offers ? ', and something to do' : ''}`);
     const had = JSON.stringify([name, colours, said]);
     if (had === this.had) return;
     this.had = had;

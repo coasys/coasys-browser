@@ -24,6 +24,10 @@ export const ENTRY = '_entry';
  */
 export const FLOW_MANY = 'coasys://browser/flow_many';
 export const FLOW_SAYS = 'coasys://browser/flow_says';
+/** That it follows a field, and how (`stages.ts`), as one JSON text. */
+export const FLOW_READS = 'coasys://browser/flow_reads';
+/** AD4M's own: the names of the kinds it takes. An address here is the old way of this browser: AD4M compares names, and found nothing. */
+export const FLOW_TAKES = 'ad4m://inputTypes';
 /** AD4M's own: what comes out, as one statement for all of it. */
 export const FLOW_GIVES = 'ad4m://outputTypes';
 export const givesTarget = (classes: string[]): string => `literal:string:${encodeURIComponent(JSON.stringify(classes))}`;
@@ -44,16 +48,41 @@ async function all(reader: Reader, uuid: string, cls: string): Promise<Row[]> {
   return out;
 }
 /** The runs of a space, by the record each is about. A state nobody derived yet is the first one of its flow. */
+/**
+ * The run of a flow that follows a field, with who said what is last said there. Two may have begun one each: then the one that was moved last counts.
+ * When the field was written is asked only of those of which something is said that the field could be newer than.
+ */
+async function heard(reader: Reader, uuid: string, f: Flow, shape: Shape | undefined, about: string, runs: { row: Row; state?: string }[], votes: Row[]): Promise<(Run & { instance: string; unplaced?: boolean }) | undefined> {
+  const all = runs.map(({ row, state }) => ({ row, state, last: votes.filter((v) => v.flowInstance === row.id && v.toState === state).sort((a, b) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? ''))).at(-1) }));
+  const one = all.sort((a, b) => String(a.last?.createdAt ?? '').localeCompare(String(b.last?.createdAt ?? ''))).at(-1);
+  if (!one) return undefined;
+  const run = { instance: one.row.id, flow: f.name, state: one.state, ...(one.last ? { by: String(one.last.proposer ?? ''), at: String(one.last.createdAt ?? ''), says: String(one.last.rationale ?? '') } : {}) };
+  // A word that only the run knows, or one behind it: there the field has to be older.
+  const first = f.states.findIndex((s) => f.reads!.states[s.name]?.said);
+  const path = shape?.properties.find((p) => p.name === f.reads!.by)?.path;
+  if (!path || first < 0 || f.states.findIndex((s) => s.name === one.state) < first) return run;
+  const since = (await reader.links(uuid, { source: about, predicate: path })).map((l) => l.at ?? '').sort().at(-1);
+  return since ? { ...run, since } : run;
+}
 export async function runsOf(reader: Reader, { uuid }: Handle, flows: (Flow & { uri: string })[], shapes: Shape[]): Promise<Runs> {
   const of: Runs['of'] = new Map();
   if (!flows.length || !shapes.some((s) => s.cls === RUNS)) return { of };
   const rows = await all(reader, uuid, RUNS);
   const states = await reader.flowStates(uuid);
   const votes = shapes.some((s) => s.cls === VOTES) ? await all(reader, uuid, VOTES) : [];
+  const follow = new Map<string, { flow: Flow; about: string; runs: { row: Row; state?: string }[] }>();
+  for (const row of rows) {
+    const f = flows.find((x) => x.uri === row.flowUri);
+    if (!f?.reads) continue;
+    const key = `${f.uri} ${String(row.subject ?? '')}`;
+    if (!follow.has(key)) follow.set(key, { flow: f, about: String(row.subject ?? ''), runs: [] });
+    follow.get(key)!.runs.push({ row, state: states[row.id] || f.states[0]?.name });
+  }
+  for (const [about, run] of await Promise.all([...follow.values()].map(async (x) => [x.about, await heard(reader, uuid, x.flow, shapes.find((s) => s.name === x.flow.of[0] || s.cls === x.flow.of[0]), x.about, x.runs, votes)] as const))) if (run) of.set(about, [...(of.get(about) ?? []), run]);
   for (const row of rows) {
     const flow = flows.find((f) => f.uri === row.flowUri);
     const about = String(row.subject ?? '');
-    if (!flow || of.get(about)?.some((r) => r.flow === flow.name)) continue;
+    if (!flow || flow.reads || of.get(about)?.some((r) => r.flow === flow.name)) continue;
     const unplaced = !states[row.id] || states[row.id] === ENTRY;
     const state = unplaced ? flow.states[0]?.name : states[row.id];
     const open = votes.filter((v) => v.flowInstance === row.id && v.fromState === state);

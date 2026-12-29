@@ -177,6 +177,8 @@
 .linkline .param input { width: 100%; box-sizing: border-box; min-height: 32px; padding: 4px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--we-role-text); font: inherit; }
 .linkline [data-state='yes'] { color: var(--we-role-accent); }
 .linkline [data-state='no'] { color: var(--we-role-danger, #e66); }
+/* However long it is, the button at its end is in sight. */
+.edit.land-ask:has(.extras) > .go { position: sticky; bottom: 0; z-index: 1; justify-self: stretch; align-self: stretch; min-height: 36px; box-shadow: 0 0 0 8px var(--surface), 0 10px 0 8px var(--surface); }
 .land-ask .extras { flex: none; display: flex; flex-direction: column; gap: 8px; }
 .land-card h3 .named, .card h3 .named { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
 .land-card h3 .named:hover, .card h3 .named:hover { text-decoration: underline dotted; }

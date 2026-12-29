@@ -100,6 +100,9 @@ Esc puts these away one after the other, and then leaves the level. What was sai
 A page that fills a level, like the list, a view or the page that says what a place is, goes up and down with the wheel, a finger and the keys. The wheel
 never leaves it, also not at its end: out is Esc, back, and the way at the top. On the map the wheel goes nearer and further, as before.
 
+A page that fills a level, like the list, a view or the page that says what a place is, goes up and down with the wheel, a finger and the keys. The wheel
+never leaves it, also not at its end: out is Esc, back, and the way at the top. On the map the wheel goes nearer and further, as before.
+
 ## Writing, with no form
 
 What can be done comes from the `CAN` of the node, made from the space's shapes (`Offers` in `shapes.ts`) and what the caller may do (`node/caller.ts`);

@@ -1,21 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1230" width="1000" height="1230" role="img" aria-label="In time: a view is opened, somebody else writes, a button is pressed" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"><style>.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}</style><defs><marker id="a8fc4ff" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8fc4ff"/></marker><marker id="affab73" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffab73"/></marker><marker id="a86e3b6" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#86e3b6"/></marker><marker id="ab9a2ff" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b9a2ff"/></marker><marker id="af3a6e4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f3a6e4"/></marker></defs><rect width="1000" height="1230" rx="16" fill="#0f1130"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1260" width="1000" height="1260" role="img" aria-label="In time: a view is opened, somebody else writes, a button is pressed" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"><style>.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}</style><defs><marker id="a8fc4ff" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8fc4ff"/></marker><marker id="affab73" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffab73"/></marker><marker id="a86e3b6" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#86e3b6"/></marker><marker id="ab9a2ff" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b9a2ff"/></marker><marker id="af3a6e4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f3a6e4"/></marker></defs><rect width="1000" height="1260" rx="16" fill="#0f1130"/>
 <text x="30" y="42" font-size="24" fill="#fff" font-weight="700" text-anchor="start" data-most="950">A read, a change from elsewhere, a write</text>
 <rect x="30" y="62" width="160" height="54" rx="10" fill="#1c2a55" stroke="#8fc4ff" stroke-width="2"/>
 <text x="110" y="84" font-size="17" fill="#fff" font-weight="700" text-anchor="middle" data-most="150">The page</text>
 <text x="110" y="105" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="middle" data-most="150">renderer.tsx</text>
-<line x1="110" x2="110" y1="116" y2="1210" stroke="#8fc4ff" stroke-width="1.5" stroke-dasharray="3 6" opacity=".55"/>
+<line x1="110" x2="110" y1="116" y2="1240" stroke="#8fc4ff" stroke-width="1.5" stroke-dasharray="3 6" opacity=".55"/>
 <rect x="290" y="62" width="160" height="54" rx="10" fill="#33253f" stroke="#ffab73" stroke-width="2"/>
 <text x="370" y="84" font-size="17" fill="#fff" font-weight="700" text-anchor="middle" data-most="150">The engine</text>
 <text x="370" y="105" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="middle" data-most="150">session.rs</text>
-<line x1="370" x2="370" y1="116" y2="1210" stroke="#ffab73" stroke-width="1.5" stroke-dasharray="3 6" opacity=".55"/>
+<line x1="370" x2="370" y1="116" y2="1240" stroke="#ffab73" stroke-width="1.5" stroke-dasharray="3 6" opacity=".55"/>
 <rect x="560" y="62" width="160" height="54" rx="10" fill="#18343f" stroke="#86e3b6" stroke-width="2"/>
 <text x="640" y="84" font-size="17" fill="#fff" font-weight="700" text-anchor="middle" data-most="150">The space</text>
 <text x="640" y="105" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="middle" data-most="150">ad4m/space.ts</text>
-<line x1="640" x2="640" y1="116" y2="1210" stroke="#86e3b6" stroke-width="1.5" stroke-dasharray="3 6" opacity=".55"/>
+<line x1="640" x2="640" y1="116" y2="1240" stroke="#86e3b6" stroke-width="1.5" stroke-dasharray="3 6" opacity=".55"/>
 <rect x="810" y="62" width="160" height="54" rx="10" fill="#18343f" stroke="#86e3b6" stroke-width="2"/>
 <text x="890" y="84" font-size="17" fill="#fff" font-weight="700" text-anchor="middle" data-most="150">AD4M</text>
 <text x="890" y="105" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="middle" data-most="150">the executor</text>
-<line x1="890" x2="890" y1="116" y2="1210" stroke="#86e3b6" stroke-width="1.5" stroke-dasharray="3 6" opacity=".55"/>
+<line x1="890" x2="890" y1="116" y2="1240" stroke="#86e3b6" stroke-width="1.5" stroke-dasharray="3 6" opacity=".55"/>
 <rect x="20" y="130" width="960" height="30" rx="8" fill="#20255c"/>
 <text x="34" y="151" font-size="16" fill="#fff" font-weight="700" text-anchor="start" data-most="946">A view is opened</text>
 <path d="M374,200 L634,200" fill="none" stroke="#ffab73" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#affab73)"/>
@@ -54,7 +54,7 @@
 <path d="M886,704 L646,704" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
 <circle cx="870" cy="704" r="13" fill="#86e3b6"/><text x="870" y="709" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">11</text>
 <text x="754" y="695" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="214">link-added, some</text>
-<text x="626" y="734" font-size="14" fill="#86e3b6" font-weight="400" text-anchor="end" data-most="330">waits 200 ms, takes what comes together</text>
+<text x="626" y="734" font-size="14" fill="#86e3b6" font-weight="400" text-anchor="end" data-most="330">waits 60 to 200 ms, takes what comes together</text>
 <path d="M644,772 L884,772" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
 <circle cx="660" cy="772" r="13" fill="#86e3b6"/><text x="660" y="777" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">12</text>
 <text x="776" y="763" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="214">modelQuery, these ids only</text>
@@ -73,14 +73,15 @@
 <path d="M636,1024 L376,1024" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
 <circle cx="620" cy="1024" r="13" fill="#86e3b6"/><text x="620" y="1029" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">16</text>
 <text x="494" y="1015" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="234">RECEIPT ( TICKET 1 )</text>
-<path d="M644,1066 L884,1066" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
-<circle cx="660" cy="1066" r="13" fill="#86e3b6"/><text x="660" y="1071" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">17</text>
-<text x="776" y="1057" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="214">perspective.mutate</text>
-<path d="M886,1108 L646,1108" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
-<circle cx="870" cy="1108" r="13" fill="#86e3b6"/><text x="870" y="1113" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">18</text>
-<text x="754" y="1099" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="214">done, or why not</text>
-<path d="M636,1150 L376,1150" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
-<circle cx="620" cy="1150" r="13" fill="#86e3b6"/><text x="620" y="1155" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">19</text>
-<text x="494" y="1141" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="234">LAST ( TICKET 1, OK )</text>
-<text x="384" y="1180" font-size="14" fill="#ffab73" font-weight="400" text-anchor="start" data-most="330">now it runs THEN, or ELSE</text>
+<text x="626" y="1054" font-size="14" fill="#86e3b6" font-weight="400" text-anchor="end" data-most="330">and shows it at once, over what the node said</text>
+<path d="M644,1092 L884,1092" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
+<circle cx="660" cy="1092" r="13" fill="#86e3b6"/><text x="660" y="1097" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">17</text>
+<text x="776" y="1083" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="214">perspective.mutate</text>
+<path d="M886,1134 L646,1134" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
+<circle cx="870" cy="1134" r="13" fill="#86e3b6"/><text x="870" y="1139" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">18</text>
+<text x="754" y="1125" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="214">done, or why not</text>
+<path d="M636,1176 L376,1176" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
+<circle cx="620" cy="1176" r="13" fill="#86e3b6"/><text x="620" y="1181" font-size="15" font-weight="700" fill="#10122c" text-anchor="middle">19</text>
+<text x="494" y="1167" font-size="14" fill="#e6e9ff" font-weight="400" text-anchor="middle" data-most="234">LAST ( TICKET 1, OK )</text>
+<text x="384" y="1206" font-size="14" fill="#ffab73" font-weight="400" text-anchor="start" data-most="330">now it runs THEN, or ELSE</text>
 </svg>

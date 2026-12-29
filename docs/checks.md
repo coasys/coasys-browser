@@ -80,6 +80,9 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/check-talk.mjs                      # the chat of every shared place
     AD4M_WORLD=… VOICES=… node scripts/check-said.mjs             # the transcript at the side, in and after a call, needs the same
     AD4M_WORLD=… VOICES=… node scripts/check-transcript.mjs       # needs a speech model at both nodes, and two spoken wav files
+    AD4M_WORLD=… MODEL_PORT=… node scripts/check-keep.mjs         # Keep on a slow node, one that refuses, and one that does not answer; after world-suggest.mjs
+    AD4M_WORLD=… LINE_PORT=… node scripts/measure-bridge.mjs --slow          # to work over a line that takes its time (`line.mjs`): open, come back, write; alone
+    AD4M_WORLD=… LINE_PORT=… MODEL_PORT=… node scripts/measure-call.mjs --steps  # from the press on Call to the picture, from Keep to the map; `--camera=1200 --write=700` as on a real evening
     AD4M_WORLD=… VOICES=… MODEL_PORT=… node scripts/check-suggest.mjs   # what is said stands dashed on the map; after world-suggest.mjs, anew each time
     AD4M_WORLD=… MODEL_URL=… MODEL=… node scripts/count-suggest.mjs      # the same with a real model on this computer: how much of it is right
     AD4M_WORLD=… VOICES=… node scripts/check-found.mjs            # needs a language model too, and a new world-coasys each time

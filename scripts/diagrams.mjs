@@ -65,7 +65,7 @@ draw('live', 'In time: a view is opened, somebody else writes, a button is press
   text(30, 42, 'A read, a change from elsewhere, a write', { size: 24, c: '#fff', w: 700 });
   const at = [110, 370, 640, 890];
   const heads = [['The page', 'renderer.tsx', TREE], ['The engine', 'session.rs', RUST], ['The space', 'ad4m/space.ts', AD], ['AD4M', 'the executor', AD]];
-  heads.forEach(([t, f, c], i) => { out.push(`<rect x="${at[i] - 80}" y="62" width="160" height="54" rx="10" fill="${FILL[c]}" stroke="${c}" stroke-width="2"/>`); text(at[i], 84, t, { size: 17, c: '#fff', w: 700, a: 'middle', most: 150 }); text(at[i], 105, f, { size: 14, a: 'middle', most: 150 }); out.push(`<line x1="${at[i]}" x2="${at[i]}" y1="116" y2="1210" stroke="${c}" stroke-width="1.5" stroke-dasharray="3 6" opacity=".55"/>`); });
+  heads.forEach(([t, f, c], i) => { out.push(`<rect x="${at[i] - 80}" y="62" width="160" height="54" rx="10" fill="${FILL[c]}" stroke="${c}" stroke-width="2"/>`); text(at[i], 84, t, { size: 17, c: '#fff', w: 700, a: 'middle', most: 150 }); text(at[i], 105, f, { size: 14, a: 'middle', most: 150 }); out.push(`<line x1="${at[i]}" x2="${at[i]}" y1="116" y2="1240" stroke="${c}" stroke-width="1.5" stroke-dasharray="3 6" opacity=".55"/>`); });
   let y = 150;
   let n = 0;
   const part = (s) => { out.push(`<rect x="20" y="${y - 20}" width="960" height="30" rx="8" fill="#20255c"/>`); text(34, y + 1, s, { size: 16, c: '#fff', w: 700 }); y += 50; };
@@ -86,7 +86,7 @@ draw('live', 'In time: a view is opened, somebody else writes, a button is press
   y += 8;
   part('Somebody else writes');
   say(3, 2, 'link-added, some');
-  note(2, 'waits 200 ms, takes what comes together');
+  note(2, 'waits 60 to 200 ms, takes what comes together');
   say(2, 3, 'modelQuery, these ids only');
   say(3, 2, 'rows');
   note(2, 'then on as from step 5');
@@ -95,11 +95,12 @@ draw('live', 'In time: a view is opened, somebody else writes, a button is press
   say(0, 1, 'fire(handler)');
   say(1, 2, 'act( EMIT … )');
   say(2, 1, 'RECEIPT ( TICKET 1 )');
+  note(2, 'and shows it at once, over what the node said');
   say(2, 3, 'perspective.mutate');
   say(3, 2, 'done, or why not');
   say(2, 1, 'LAST ( TICKET 1, OK )');
   note(1, 'now it runs THEN, or ELSE');
-  return 1230;
+  return 1260;
 });
 
 // ---- who keeps what ----
@@ -111,7 +112,7 @@ draw('state', 'Who keeps what in memory, and until when', () => {
     [TREE, 'The levels', 'levels.ts', ['how each place is shown,', 'the map worked out from its trees'], ['the trees change;', 'my choices: on the device']],
     [TREE, 'The renderer', 'renderer.tsx', ['one small cell for each', 'element on the screen'], ['the element is gone']],
     [RUST, 'The engine', 'session.rs, one for each view', ['the state of the view (LOCAL),', 'the rows of its questions,', 'what was sent and has no answer'], ['the view is closed;', 'rows: not asked for any more']],
-    [AD, 'The space', 'ad4m/space.ts', ['records as trees, answers by', 'question, a numbered log'], ['3 minutes after the last look;', 'log: the last 1,000 to 2,000']],
+    [AD, 'The space', 'ad4m/space.ts', ['records as trees, answers by', 'question, a numbered log'], ['stays; past 20,000 in all,', 'the longest left goes']],
     [PAST, 'The tab', 'sessionStorage', ['the session of the sign-in'], ['the tab is closed, or it ends']],
     [WE, 'This device', 'localStorage', ['look, panels, my own views, what', 'I allowed, when I was where'], ['I clear it']],
     [AD, 'AD4M', 'the executor', ['everything else: this is the data'], ['somebody deletes it']],

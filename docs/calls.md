@@ -37,6 +37,8 @@ A call (`call.ts`, `trees/call.tree`) needs a shape with the interface `call.tre
 signals, or by the executor when everybody is at it. The call is a record. The media is the client's own session (`ad4m/media.ts`), over a line of its own that is
 open during a call only.
 
+- **The press:** the window is there at once. Microphone and camera open, and meanwhile the record is written and the line made ready.
+  Nobody is called before the devices are there: the browser may still ask for them, and who goes meanwhile never was in it.
 - **What is sent** (`devices.ts`): "Muted" is said when the call was told to send nothing and has done it. If that is not sure, it says
   so. A camera that is off is let go. The screen takes the place of the camera: a call has one picture of each person.
 - **Who is in it:** where the space carries signals, who is there now (`presence.ts`). Each page writes into the online status of its
@@ -84,7 +86,8 @@ what was said. A call of We has no end in its record: it is as long as till the 
 `ad4m/found.ts`: AD4M's auto-processor, with the names and the query of We, so there is one of it for a call. A space with shapes of its own
 can have it too, when one says that it is a call and one that it is a message (`talkForm` in `ad4m/we.ts`): the beginning "Working group" does. One node reads, and all see
 it. The kinds it looks for are those whose shape has a sentence that says when one is meant; `Relationship` is left out, for it can not be drawn here.
-What it makes is a record with a mark over it: "Keep" takes the mark away, "Skip" the record. "Keep all" is for new things only; a change to
+What it makes is a record with a mark over it: "Keep" takes the mark away, "Skip" the record. Both are seen at once (`ad4m/sent.ts`). When
+another suggestion waits after that, it is said. "Keep all" is for new things only; a change to
 something that was there before is looked at one by one, because a small model suggests wrong ones. AD4M has no rule for each kind that keeps by itself.
 
 The level of a call is a canvas that begins empty. On it stands what was found, and what was there before and is spoken of by name (half of

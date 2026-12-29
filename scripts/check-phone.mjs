@@ -31,10 +31,10 @@ await Promise.all([phone.go(`${at.mira}|`), other.go(`${at.yuki}|`)]);
 const both = async (name) => {
   await phone.shot(`${name}-dark`);
   if (!shots) return;
-  await page.evaluate(() => window.browser.look.choose('light'));
+  await page.evaluate(() => window.browser.look.choose('glow-light'));
   await page.waitForTimeout(500);
   await phone.shot(`${name}-light`);
-  await page.evaluate(() => window.browser.look.choose('dark'));
+  await page.evaluate(() => window.browser.look.choose('system'));
   await page.waitForTimeout(300);
 };
 

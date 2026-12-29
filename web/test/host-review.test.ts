@@ -3,7 +3,20 @@
  * The first one fails until "Add public address" keeps this computer's own addresses.
  */
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+function repoFile(name: string): string {
+  let dir = dirname(fileURLToPath(import.meta.url));
+  for (let i = 0; i < 8; i++) {
+    const path = join(dir, name);
+    if (existsSync(path)) return readFileSync(path, 'utf8');
+    dir = dirname(dir);
+  }
+  throw new Error(`missing ${name}`);
+}
 
 import { actOn, openHostPort } from '../src/node/hostAct.ts';
 import { buildHostPicture } from '../src/node/hostPicture.ts';
@@ -117,6 +130,12 @@ test('the host layer sends no events.watch, and a config change reads again', as
   hear!('config-changed');
   await new Promise((done) => setTimeout(done, 40));
   assert.equal(seen.at(-1), 'https://host.example:12001');
+});
+
+test('Verify now is not offered on a card that only shows with no address', () => {
+  const tree = repoFile('trees/host/node.tree');
+  assert.equal(tree.includes('Verify now'), false);
+  assert.equal(tree.includes('checkAddress'), false);
 });
 
 test('?hosting=1 is only the checks build', () => {

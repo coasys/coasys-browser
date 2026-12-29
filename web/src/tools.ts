@@ -232,10 +232,11 @@ export class Tools {
   private onMap(): boolean {
     return Boolean(this.host.world.map(this.host.plane.current));
   }
-  /** A tool was pressed. With the keys, or where there is no ground to press, the writing begins at once. */
+  /** A tool was pressed. With the keys, with a thing chosen that can take one, or where there is no ground to press, the writing begins at once. */
   private choose(kind: BarKind, keys: boolean): void {
     if (this.held?.key === kind.key) return this.put();
-    if (keys || this.host.phone() || !this.onMap()) return this.write(kind, this.chosen());
+    const on = this.chosen();
+    if (keys || this.host.phone() || !this.onMap() || (on && this.host.hang.takes(on, kind.key))) return this.write(kind, on);
     this.held = kind;
     this.writer.end('away');
     this.aim.hidden = this.tag.hidden = false;
@@ -360,13 +361,19 @@ export class Tools {
     for (const e of ['keydown', 'pointerdown'] as const) addEventListener(e, note, { capture: true, once: true });
     void (last?.id ?? Promise.resolve('')).then((id) => this.settle(id || was, 0, () => other || this.writer.open));
   }
-  private settle(id: string | undefined, tries: number, gone: () => boolean): void {
+  /** The first thing of a place was made: it is the chosen one, and Tab writes below it. */
+  goOn(id: string): void {
+    const level = this.host.plane.current;
+    if (!this.host.phone()) this.toMap();
+    this.settle(id, 0, () => this.writer.open || this.host.plane.current !== level || Boolean(this.host.hands.chosen), true);
+  }
+  private settle(id: string | undefined, tries: number, gone: () => boolean, armed = false): void {
     if (!id || gone()) return;
     if (this.host.plane.where(id) && !this.host.plane.moving) {
       this.host.hands.choosing(id);
       // Chosen by the writing, and not by the person: Tab still goes from button to button.
-      this.armed = false;
-    } else if (tries < 30) setTimeout(() => this.settle(id, tries + 1, gone), 100);
+      this.armed = armed;
+    } else if (tries < 30) setTimeout(() => this.settle(id, tries + 1, gone, armed), 100);
   }
   private toMap(): void {
     (this.host.stage.querySelector<HTMLElement>('.map-near:not([hidden])') ?? this.host.stage).focus({ preventScroll: true });

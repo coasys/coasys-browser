@@ -127,7 +127,8 @@ export class Writer {
     field.rows = 1;
     field.name = p.name;
     field.autocomplete = 'off';
-    field.setAttribute('aria-label', `${head.textContent}: ${p.label}`);
+    field.placeholder = p.hint;
+    field.setAttribute('aria-label', `${head.textContent}: ${p.hint || p.label}`);
     field.value = this.drafts.get(this.key()) ?? '';
     field.oninput = () => this.drafts.set(this.key(), field.value);
     field.onkeydown = (e) => this.typed(e);

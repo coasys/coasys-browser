@@ -12,7 +12,7 @@ BUNDLE decisions
     WHAT_FOR "Something the group settles or has to settle: what is proposed, and why"
     ICON gavel
     COLOUR 285
-    PROPERTY ( NAME title, TYPE string, REQUIRED, WHAT_FOR "what is proposed, in one sentence" )
+    PROPERTY ( NAME title, TYPE string, REQUIRED, WHAT_FOR "what is proposed, in one sentence", ASKS "What is proposed?" )
     PROPERTY ( NAME why, TYPE string, WHAT_FOR "the reason for it" )
     PROPERTY ( NAME until, TYPE time, WHAT_FOR "when it has to be decided" )
   SHAPE
@@ -22,7 +22,7 @@ BUNDLE decisions
     WHAT_FOR "One of the ways a decision can go, with what speaks for it and against it"
     ICON git-branch
     COLOUR 262
-    PROPERTY ( NAME title, TYPE string, REQUIRED, WHAT_FOR "the way it could go" )
+    PROPERTY ( NAME title, TYPE string, REQUIRED, WHAT_FOR "the way it could go", ASKS "Which way could it go?" )
     PROPERTY ( NAME pro, TYPE string, WHAT_FOR "what speaks for it" )
     PROPERTY ( NAME against, TYPE string, WHAT_FOR "what speaks against it" )
     RELATION ( NAME decision, SHAPE Decision, WHAT_FOR "the decision it is a way for" )

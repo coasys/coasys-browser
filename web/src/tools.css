@@ -9,7 +9,8 @@
 .tools button[data-kind] { touch-action: none; }
 .tools button[aria-pressed='true'] { background: color-mix(in oklab, var(--h) 24%, var(--surface)); border-color: var(--h); }
 .tools .icon { font-size: 19px; width: 19px; height: 19px; }
-.tools .w { max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A name of several words takes two lines. */
+.tools .w { max-width: 54px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
 .tools kbd { position: absolute; top: 3px; right: 5px; font: 600 11px/1 var(--mono); color: var(--dim); }
 .tools hr { flex: none; width: 36px; margin: 2px auto; border: 0; border-top: 1px solid var(--line); }
 /* A small window: signs without words, and keys without numbers beside them. */
@@ -62,7 +63,7 @@
   .tools, [data-strip] .tools { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: none; flex-direction: row; align-items: center; gap: 8px; overflow-x: auto; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; border-width: 1px 0 0; }
   .tools button { flex-direction: row; gap: 6px; width: auto; min-height: 44px; padding: 0 16px; border-radius: 22px; border-color: var(--line); background: var(--surface); font-size: 14px; white-space: nowrap; }
   .tools button[data-kind] { border-color: color-mix(in oklab, var(--h) 70%, var(--line)); background: color-mix(in oklab, var(--h) 14%, var(--surface)); }
-  .tools .w { max-width: 110px; }
+  .tools .w { display: block; max-width: 170px; text-overflow: ellipsis; }
   .tools button[data-kind] .icon, .tools hr, .tools kbd { display: none; }
   .tools button[data-tool='undo'] { margin-left: auto; }
   :is([data-dock], [data-west]) .tools { display: none; }

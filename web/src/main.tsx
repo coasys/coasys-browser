@@ -54,7 +54,7 @@ import { bindDeed, bindTold, change, DnaPages, helper, install, sets, bringIn } 
 import { sketch } from './agent/sketch';
 import { kindShapes } from './agent/use';
 import { treeOf } from './preview';
-import { factsOf, setOf } from './dna-map';
+import { factsOf, questionsOf, setOf } from './dna-map';
 import { EmptyPlace } from './empty';
 import { AgentPanel, NAME, type Spot } from './agent/panel';
 import { Preview } from './preview';
@@ -486,6 +486,7 @@ for (const { from, label, icon, kinds } of BEGINNINGS) {
   const t = JSON.parse(engine.tree(file(`data/${from}`))) as Tree;
   sets.push({ key: `from-${from}`, name: label, icon, hue: Number(part(t, 'COLOUR')?.[1] ?? 90), kinds: kinds ? READY[from].shapes.map((s) => (s as { target_class: string }).target_class) : (part(t, 'DNA')?.[3] ?? []).filter((s) => s[0] === 'SHAPE').map((s) => `${from}://${textOf(s, 'NAME')}`) });
 }
+world.questions = questionsOf(sets);
 /** Where one brings in more: the page that says what the place is. For the place itself, and for who may. */
 const moreKinds = (): (() => void) | undefined => {
   const at = shown === world && plane.current ? world.at(plane.current) : undefined;
@@ -561,6 +562,7 @@ const begins = new EmptyPlace({
   all: () => moreKinds()?.(),
   talk: (level) => (level !== world.root && side.offers(level) ? () => (open('talk'), side.toWrite()) : undefined),
   ask: (ask, box, over) => hands.askIn(ask, box, over),
+  made: (address) => tools?.goOn(hang.idOf(address)),
 });
 document.body.append(begins.el);
 const canvas = (): void => {
@@ -739,6 +741,8 @@ others.moved = () => callers!.look();
 // SEAM(map-m3): a press on a view at its place is not a press on the map under it.
 plane.drawnAt = (e, near) => { const on = e.target instanceof Element ? e.target.closest<HTMLElement>('.map-near button') : null; if (on) return on.dataset.id; const r = stage.getBoundingClientRect(); return e.target instanceof Element && e.target.closest('.over, .landed, .map-place, .call-people') ? undefined : map.idAt(e.clientX - r.left, e.clientY - r.top, near); };
 world.press = (path) => { plane.chosen = path[path.length - 1]; world.touch(plane.chosen); return hands.press(path); };
+// Who made a place for others or joined one stands in it, if nothing else was begun meanwhile.
+world.onCome = (id) => void setTimeout(() => { if (shown === world && plane.current === world.root && !document.querySelector('dialog[open], .edit')) void plane.enter(id); });
 world.onGone = (id) => void (plane.current === id && plane.out());
 world.onRefused = (id, values, params) => hands.keep(id, values, params);
 addEventListener('pagehide', () => world.close());

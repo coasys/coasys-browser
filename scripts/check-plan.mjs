@@ -2,9 +2,10 @@
  * A plan made together, from nothing: a new shared place with nothing in it, where one writes a message first, the set State of affairs, a
  * goal, three states below it, one of them with two more. Two people at two nodes write it, and for both it stands as a tree round the
  * goal. They say how it stands, and the ring, the legend and the List say the same; then all of that once more in the middle of a call,
- * which is written down and read afterwards. Whatever set is taken, the chat stays the chat.
+ * which is written down and read afterwards. Whatever set is taken, the chat stays the chat. Then another empty place that begins with a
+ * call: in it a goal and nine states in two levels, by the keys alone.
  *
- *   PORT=… AD4M_WORLD=… [VOICES=…] node scripts/check-plan.mjs [folder for pictures]      (the world of `people-world.mjs`)
+ *   PORT=… AD4M_WORLD=… [VOICES=…] [PART=plan | keys] node scripts/check-plan.mjs [folder for pictures]      (the world of `people-world.mjs`)
  *
  * VOICES is a folder with mira.wav and yuki.wav, as for `check-said.mjs`: without it, or a speech model at both nodes, nothing is spoken.
  */
@@ -20,12 +21,16 @@ const [mc, yc] = [world.mira, world.yuki].map((w) => new Ad4mClient(w.url, w.adm
 
 // ---- the place: made by Mira, joined by Yuki, and nothing in it but its name ----
 const NAME = 'Summer party';
-const own = await mc.perspective.add(NAME);
-const lang = await mc.languages.applyTemplateAndPublish(world.template, JSON.stringify({ SERVER_URL: world.linkUrl, UID: randomBytes(8).toString('hex'), name: NAME }));
-const url = await mc.neighbourhood.publishFromPerspective(own.uuid, lang.address, new Perspective([]));
-const theirs = await yc.neighbourhood.joinFromUrl(url);
-const said = (predicate, word) => ({ source: `ad4m://obj/${own.uuid}`, predicate, target: Literal.from(word).toUrl() });
-await mc.perspective.addLinks(own.uuid, [{ source: `ad4m://obj/${own.uuid}`, predicate: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', target: 'we://Space' }, said('we://name', NAME), said('we://uuid', own.uuid), said('we://url', url.replace('neighbourhood://', ''))]);
+async function place(name) {
+  const own = await mc.perspective.add(name);
+  const lang = await mc.languages.applyTemplateAndPublish(world.template, JSON.stringify({ SERVER_URL: world.linkUrl, UID: randomBytes(8).toString('hex'), name }));
+  const url = await mc.neighbourhood.publishFromPerspective(own.uuid, lang.address, new Perspective([]));
+  const said = (predicate, word) => ({ source: `ad4m://obj/${own.uuid}`, predicate, target: Literal.from(word).toUrl() });
+  await mc.perspective.addLinks(own.uuid, [{ source: `ad4m://obj/${own.uuid}`, predicate: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', target: 'we://Space' }, said('we://name', name), said('we://uuid', own.uuid), said('we://url', url.replace('neighbourhood://', ''))]);
+  return { own, join: () => yc.neighbourhood.joinFromUrl(url) };
+}
+const { own, join } = await place(NAME);
+const theirs = await join();
 
 const { VOICES } = process.env;
 const browsers = [];
@@ -86,15 +91,20 @@ const list = async (w) => {
   return rows;
 };
 
-// ---- from nothing to a goal ----
+// ---- what both parts need ----
 const yes = async (w) => { await w.page.waitForSelector('dialog.trust'); await w.page.locator('dialog.trust button[name=do]').click(); };
 const cards = (w) => w.page.locator('.emptyplace:not([hidden]) .card');
-ok('an empty place asks both what they want to work with', (await Promise.all(both.map(([, w]) => poll(async () => (await cards(w).count()) === 4, 30000)))).every(Boolean));
-// Before anything else: talk.
 const SIDE = '.west > .side';
 const chat = (w) => w.page.evaluate(() => [...document.querySelectorAll('.west > .side [data-lines=true] [data-line]')].map((e) => e.innerText.replace(/\s+/g, ' ')));
 const reads = (w, text, ms = 20000) => poll(async () => (await chat(w)).some((l) => l.includes(text)), ms);
 const talks = async (w, on) => { if (Boolean(await w.page.locator(`${SIDE} we-input`).count()) !== on) { await w.page.evaluate((o) => window.browser.open(o ? 'talk' : ''), on); await w.settle(300); } };
+const calling = () => Promise.all(both.map(([, w]) => w.page.evaluate(() => Boolean(window.browser.calls.where))));
+const offered = (w, word) => w.until((x) => document.querySelector('.bar [data-call]')?.textContent.trim().startsWith(x), word, 20000);
+
+async function plan() {
+// ---- from nothing to a goal ----
+ok('an empty place asks both what they want to work with', (await Promise.all(both.map(([, w]) => poll(async () => (await cards(w).count()) === 4, 30000)))).every(Boolean));
+// Before anything else: talk.
 // The link for the others is the first thing one needs: its box lies under nothing.
 await mira.page.locator('.rim button', { hasText: 'Invite' }).click();
 const box = mira.page.locator('.over > .edit.copying');
@@ -126,6 +136,9 @@ ok('the goal is there for both, and says of itself that nothing is said yet', (a
 ok('the chat is still the chat, with what was said', (await reads(mira, 'Yes, in the garden')) && (await reads(yuki, 'Shall we have a party?')), [await chat(mira), await chat(yuki)]);
 await mira.settle();
 await mira.shot('1-goal');
+// The goal is the chosen one now, near and alone: the map is switched where one sees all of it.
+await mira.page.keyboard.press('Escape');
+await mira.settle();
 ok('beside the chat one reaches what the map is switched with', await mira.page.locator('.map-legend .place button').evaluateAll((l) => l.length === 2 && l.every((b) => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })));
 await Promise.all(both.map(([, w]) => talks(w, false)));
 
@@ -170,7 +183,6 @@ await mira.settle(500);
 await mira.shot('3-colours');
 
 // ---- in a call ----
-const offered = (w, word) => w.until((x) => document.querySelector('.bar [data-call]')?.textContent.trim().startsWith(x), word, 20000);
 // Notes are kept and not said: with them here too the chat is what it was.
 const no = await mira.page.evaluate(([x, t]) => window.browser.change(x, '', 'bring', t, true), [at.get(mira).slice(0, -1), await mira.page.evaluate(() => window.browser.sets.find((x) => x.key === 'notes').bundle)]);
 await poll(async () => (await mira.page.locator('.tools [data-kind=Note]').count()) === 1, 15000);
@@ -181,7 +193,6 @@ await mira.page.locator('.bar [data-call]').click();
 await poll(() => mira.page.evaluate(() => Boolean(window.browser.calls.where)), 20000);
 await offered(yuki, 'Join');
 await yuki.page.locator('.bar [data-call]').click();
-const calling = () => Promise.all(both.map(([, w]) => w.page.evaluate(() => Boolean(window.browser.calls.where))));
 ok('both are in it', await poll(async () => (await calling()).every(Boolean), 20000), await calling());
 for (const [, w] of both) if ((await w.at()) !== at.get(w)) await w.go(at.get(w));
 for (const [n, w] of both) ok(`${n}: the plan stands as it did, and the call hangs on none of it`, await holds(w, PLAN, 10000), await map(w));
@@ -219,7 +230,93 @@ if (VOICES) {
   await yuki.shot('6-read-after');
   ok('and the plan stands as it did', await holds(yuki, MORE, 5000), await map(yuki));
 }
+}
 
+// ---- another one, that begins with a call: nine states in two levels, by the keys alone ----
+async function keys() {
+for (const [, w] of both) if (await w.page.evaluate(() => Boolean(window.browser.calls.where))) await w.page.locator('.call [data-leave]').click();
+await poll(async () => !(await calling()).some(Boolean), 10000);
+await Promise.all(both.map(([, w]) => talks(w, false)));
+const next = await place('Autumn party');
+at.set(mira, `${sourceOf(world.mira, next.own.uuid)}|`);
+await mira.go(at.get(mira));
+const top = (w) => w.page.locator('.horizon b').innerText();
+ok('who made it is alone in it at first', await poll(async () => (await top(mira)).trim() === 'Shared', 10000), await top(mira));
+at.set(yuki, `${sourceOf(world.yuki, (await next.join()).uuid)}|`);
+await yuki.go(at.get(yuki));
+ok('somebody joins, and both read “Shared · 2 people” without a reload', await poll(async () => (await Promise.all(both.map(([, w]) => top(w)))).every((t) => t.trim() === 'Shared · 2 people'), 35000), await Promise.all(both.map(([, w]) => top(w))));
+ok('an empty place offers a call from the start, beside the sets', (await offered(mira, 'Call')) && (await poll(async () => (await cards(mira).count()) === 4, 20000)), await mira.call());
+await mira.page.locator('.bar [data-call]').click();
+ok('one press, and one is in a call there', await poll(async () => (await calling())[0], 30000), await mira.call());
+ok('the other one is offered to join', await offered(yuki, 'Join'), await yuki.call());
+await yuki.page.locator('.bar [data-call]').click();
+ok('and both are in it', await poll(async () => (await calling()).every(Boolean), 20000), await calling());
+for (const [, w] of both) if ((await w.at()) !== at.get(w)) await w.go(at.get(w));
+ok('the place is still asked what one wants to work with: a call is no thing of it', await poll(async () => (await Promise.all(both.map(([, w]) => cards(w).count()))).every((n) => n === 4), 20000), await Promise.all(both.map(([, w]) => w.page.evaluate(() => document.querySelector('.emptyplace')?.outerHTML.slice(0, 200)))));
+// From here on no pointer: whatever is pressed with one is counted.
+await mira.page.evaluate(() => { window.pressed = 0; addEventListener('pointerdown', () => window.pressed++, true); });
+const key = async (...keys) => { for (const k of keys) await mira.page.keyboard.press(k), await mira.page.waitForTimeout(60); };
+const head = () => mira.page.locator('.writer:not([hidden]) .what').innerText({ timeout: 500 }).catch(() => '');
+const under = (parent) => poll(async () => (await head()).endsWith(`below “${parent}”`), 8000);
+/** Tab from where one is until it is on this one. */
+const tabTo = async (q) => { for (let i = 0; i < 60; i++) { if (await mira.page.evaluate((s) => Boolean(document.activeElement?.matches(s)), q)) return true; await key('Tab'); } return false; };
+ok('with Tab one gets to the set', await tabTo('.emptyplace .card[data-bundle=affairs]'));
+await key('Enter');
+await mira.page.waitForSelector('dialog.trust');
+ok('and to the yes', await tabTo('dialog.trust button[name=do]'));
+await key('Enter');
+const ask = mira.page.locator('.emptyplace .edit.first');
+ok('a person is asked in words for a person', await poll(async () => (await ask.locator('.what').innerText({ timeout: 500 }).catch(() => '')).trim() === 'What should be true?', 20000), await mira.page.evaluate(() => document.querySelector('.emptyplace').innerText));
+const [TOP, ...NINE] = ['We have an autumn party', 'The hall is ours', 'Everybody has eaten', 'It is warm inside', 'The stove is swept', 'There is dry wood', 'The soup is cooked', 'There is bread', 'The key is with us', 'The hall is swept'];
+const [HALL, EATEN, WARM, STOVE, WOOD, SOUP2, BREAD, KEY, SWEPT] = NINE;
+const TEN = { [TOP]: '', [HALL]: TOP, [EATEN]: TOP, [WARM]: TOP, [STOVE]: WARM, [WOOD]: WARM, [SOUP2]: EATEN, [BREAD]: EATEN, [KEY]: HALL, [SWEPT]: HALL };
+const began = Date.now();
+const write = async (text, then) => { await mira.page.keyboard.type(text); await key(then); };
+const chosen = () => mira.page.evaluate(() => { const { world, plane } = window.browser; return plane.chosen && world.label(plane.chosen).name; });
+await write(TOP, 'Enter');
+ok('the goal is the chosen one as soon as it is there', await poll(async () => (await chosen()) === TOP, 15000), await chosen());
+await key('Tab');
+ok('Tab writes below it, with the question in the field', (await under(TOP)) && (await mira.page.locator('.writer textarea').getAttribute('placeholder')) === 'What should be true?', await head());
+await write(HALL, 'Enter');
+await write(EATEN, 'Enter');
+await write(WARM, 'Tab');
+ok('Tab goes one deeper', await under(WARM), await head());
+await write(STOVE, 'Enter');
+await write(WOOD, 'Enter');
+await key('Escape');
+ok('after Esc what was written last is chosen', await poll(async () => (await chosen()) === WOOD, 15000), await chosen());
+/** With the arrows to one of the first level, and from there below it. */
+const backTo = async (name) => {
+  await key('ArrowUp');
+  for (let i = 0; i < 4 && (await chosen()) !== name; i++) { await key('ArrowLeft'); await mira.settle(400); }
+  const there = (await chosen()) === name;
+  await key('Tab');
+  return there && under(name);
+};
+ok('the arrows lead to another one, and Tab writes below that', await backTo(EATEN), [await chosen(), await head()]);
+await write(SOUP2, 'Enter');
+await write(BREAD, 'Enter');
+await key('Escape');
+await poll(async () => (await chosen()) === BREAD, 15000);
+ok('and to the third', await backTo(HALL), [await chosen(), await head()]);
+await write(KEY, 'Enter');
+await write(SWEPT, 'Enter');
+await key('Escape');
+console.log(`     nine states below a goal in ${((Date.now() - began) / 1000).toFixed(1)} s`);
+for (const [n, w] of both) ok(`${n}: nine states in two levels stand below the goal, each where it was written`, await holds(w, TEN), await map(w));
+ok('without one press of the mouse', (await mira.page.evaluate(() => window.pressed)) === 0, await mira.page.evaluate(() => window.pressed));
+ok('and both are still in the call', (await calling()).every(Boolean), await calling());
+await Promise.all(both.map(([, w]) => w.settle(700).then(() => w.shot('7-nine-in-a-call'))));
+// With one chosen a press on the kind at the left writes below that one too: nothing is made loose by mistake.
+await pick(mira, BREAD);
+await mira.page.locator('.tools [data-kind=StateOfAffair]').click();
+ok('with one chosen the kind at the left writes below it', await under(BREAD), await head());
+await key('Escape');
+ok('the sentence for the model stands nowhere on the canvas', !/present-tense/i.test(await mira.page.evaluate(() => document.body.innerText + [...document.querySelectorAll('[title]')].map((e) => e.title).join())), await mira.page.evaluate(() => document.querySelector('.inspector')?.innerText));
+}
+
+const { PART } = process.env;
+for (const [name, run] of Object.entries({ plan, keys })) if (!PART || PART === name) await run();
 for (const [n, w] of both) ok(`${n}: nothing went wrong on the page`, !w.errors.length, w.errors);
 await Promise.all(browsers.map((b) => b.close()));
 end();

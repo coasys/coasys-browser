@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { outcome } from '../src/can';
 import { bringing, flowChange, meansOf, shapeChange, type ShapeChange, notABundle, ofBundle } from '../src/dna';
 import { bundleDna } from '../src/ad4m/dna';
 import { shapeJson } from '../src/ad4m/kinds';
-import { setOf } from '../src/dna-map';
+import { questionsOf, setOf } from '../src/dna-map';
+import { offered, outcome } from '../src/can';
 import { atHand } from '../src/empty';
 import { MemorySpace } from '../src/memory';
 import { say } from '../src/trust';
@@ -205,4 +205,16 @@ test('a note hangs on anything and is nothing that is said: it does not become t
 
 test('the sets say themselves which of them stand in the empty place', () => {
   assert.deepEqual(atHand([...bundles.values()].map(setOf)).map((s) => s.key), ['affairs', 'tasks', 'notes', 'decisions']);
+});
+
+test('a set asks a person for the first field in words of its own, and the sentence for the model is offered to nobody who writes', () => {
+  const asks = questionsOf([...bundles.values()].map(setOf));
+  for (const key of ['affairs', 'tasks', 'notes', 'decisions']) for (const k of ofBundle(bundles.get(key)!, 'SHAPE')) {
+    const q = asks.get(textOf(k, 'ADDRESS')!);
+    assert.ok(q && k[3].some((p) => p[0] === 'PROPERTY' && textOf(p, 'NAME') === q.field && part(p, 'REQUIRED')), textOf(k, 'NAME'));
+    assert.match(q!.text, /^[A-Z].*\?$/);
+  }
+  const s = place(...ofBundle(bundles.get('tasks')!, 'SHAPE'), n('GROUP', null, n('OF', 'Task')));
+  const make = offered(s.open('Task')!).find((a) => a.kind === 'create')!;
+  assert.ok(make.params.length && make.params.every((p) => p.hint === ''), JSON.stringify(make.params));
 });

@@ -219,7 +219,7 @@ await both2(phone, '7-cards');
 const press = async (w, key) => { await w.page.locator(`.emptyplace .card[data-bundle=${key}]`).click(); await yes(w); };
 const asked = (w) => w.page.locator('.emptyplace .edit.first');
 await press(mira, 'affairs');
-ok('one press and a yes: the first thing is asked for in the middle, in the sentence of its first field', await poll(async () => /^One present-tense sentence, written as if already true$/.test((await asked(mira).locator('.what').innerText({ timeout: 500 })).trim()), 20000), await text(mira, '.emptyplace'));
+ok('one press and a yes: the first thing is asked for in the middle, in the words for a person', await poll(async () => /^What should be true\?$/.test((await asked(mira).locator('.what').innerText({ timeout: 500 })).trim()), 20000), await text(mira, '.emptyplace'));
 ok('and only that', (await asked(mira).locator('textarea, input').count()) === 1);
 await both2(mira, '8-first');
 await asked(mira).locator('textarea').fill('We know who comes');

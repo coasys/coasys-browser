@@ -238,6 +238,7 @@ export class Ad4mSpace implements PageSource {
     clearTimeout(this.seen.timer);
     clearTimeout(this.telling);
     clearInterval(this.membersTimer);
+    clearInterval(this.joining);
     this.relieve();
     this.presence?.stop();
   }
@@ -1051,6 +1052,8 @@ export class Ad4mSpace implements PageSource {
       this.members = { list, at: Date.now() };
       for (const did of list.slice(0, NAMES)) this.said(did);
       this.log.push({ address: PEOPLE });
+      // The space says how many it has.
+      if (again) this.log.push({ address: '' });
     });
   }
 
@@ -1116,8 +1119,11 @@ export class Ad4mSpace implements PageSource {
   near(look: () => void): () => void {
     this.lookers.add(look);
     this.listen();
+    // Who joins and is not here now says nothing: while somebody is in the space its members are asked for again.
+    this.joining ??= setInterval(() => (this.lookers.size ? this.askMembers(true) : (clearInterval(this.joining), (this.joining = undefined))), 3 * MEMBERS);
     return () => void this.lookers.delete(look);
   }
+  private joining?: ReturnType<typeof setInterval>;
   private listen(): void {
     if (this.around || !this.social || !this.writer!.may(this.handle.uuid).open) return;
     if (!this.airs) {
@@ -1140,6 +1146,8 @@ export class Ad4mSpace implements PageSource {
       tell: (links) => this.writer!.broadcast(uuid, links),
       changed: () => {
         for (const s of this.around!.list()) this.said(s.did);
+        // Somebody nobody knew of is here: they joined since the list was read.
+        if (this.members && this.around!.list().some((s) => !this.members!.list.includes(s.did))) this.askMembers(true);
         for (const f of this.lookers) f();
         // Who is in a call is a part of the page. Where somebody is or points is not.
         const now = `${this.around!.knows} ` + this.around!.list().map((s) => `${s.did} ${s.call?.id ?? ''}`).sort().join();

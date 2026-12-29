@@ -132,6 +132,18 @@ with the wheel and they are there. Closing takes the whole branch in and remembe
 it: without room it is made a bit smaller, and if one could not read it then it stays closed, and the browser offers "Make room" or "Go in".
 Only "Make room" moves others, and never what somebody placed.
 
+## What belongs to what, and how it stands
+
+The map of a space goes by the links its kinds have, from either end and to one or many (`hanging.ts`): a task that names what it is part of, or a
+goal that names all it requires. Where a kind is linked to itself that is the tree, and things of other kinds hang on it by a field that leads into
+it. What hangs on several stands at the first, and has a line to the others; a circle is opened. Only the tree is laid out (`place.ts`): a note
+beside a thing is a slip at it, and what hangs on nothing waits in a heap at the right edge, so none of them moves anything. A call is no thing here.
+
+How a thing stands is said by its flow, or by a field with a few words (`stand.ts`). A word that names a colour is drawn in it; besides red, yellow
+and green another colour is not counted. What has others below it that say how they stand takes it from them, as a ring, and is asked itself only
+when all of these agree. One press beside the chosen thing says it (`strip.ts`; another part of the page puts something there with
+`map.strip.add({ key, make })`). As a tree (`treeplace.ts`) each thing is a box with its name in it. `scripts/check-affairs.mjs`, `check-read.mjs`.
+
 ## What stands around the canvas
 
 - **Left, the outline** (`outline.ts`): press the last name in the bar, or O. The things of the space as a tree, on the rows of the list
@@ -139,8 +151,14 @@ Only "Make room" moves others, and never what somebody placed.
   pin makes it a column. The talk is the other tab of that column.
 - **Right, what is chosen** (`inspector.ts`): made from the description of its kind, always in the same order. What the browser can do with it
   on the canvas (open it there, connect it) is there too. With nothing chosen the tray is there instead. About the place itself opens at the same side.
-- **Under the bar, the call**, as one row between the two: faces, what one sends, transcript, interpreting, leave. The devices, who is in it and what was
-  said are behind one button. It can be a window or the whole stage too (`call-size`).
+- **Under the bar, the call**, as one row: faces, what one sends, the transcript, “more”, the window, leave. The row, the menu behind “more”
+  and the window are drawn as We draws them (`callwin.ts`, `tiles.ts`, `trees/callbar.tree`), with the devices, the way of the sound, one's
+  own servers and “Show where I am” in one sheet. What was said and found opens beside it (`trees/call.tree`). `call-size` keeps the size.
+- **With the window away the people of a call stand on the map** (`mapcall.ts`, `seats.ts`), each one's own live picture at the thing they
+  look at: far a dot, nearer a face, near a window with the name; at the edge in its direction when that is not in the window; in the row when
+  it is not known, or not said, and on the list. It is one video element, carried and never made again, and the sound is an element of its own.
+  A press on a face flies there, “Go along” follows until one moves. What somebody looks at is what is chosen, or else what is in the middle
+  once they are nearer than at first; it goes with the signal of where they are (`ad4m/around.ts`).
 
 Whatever opens takes room from the stage, and moves nothing on it: a level is worked out for the window, and `Plane.stage` puts all of it into the
 part that is free, smaller when it has to be. No card is under a panel at rest.
@@ -169,9 +187,21 @@ When the line breaks in between, the answer is `UNKNOWN`. The same record of a s
 
 ## Talking and calling
 
-The panel beside the plane (`side.ts`, `talk.ts`, `trees/chat.tree`) is there when the CAN has an action that adds one text tied to
-this node. When a shape of the space says it is one of the interfaces `chat.tree` is `FOR`, only those count. `?why=1` says why
-there is a chat here, or why not.
+Every shared place has a chat (`side.ts`, `talk.ts`, `trees/chat.tree`), with what the space already has for messages:
+
+- **At the space:** what its shapes offer as one text tied to it. When a shape says it is one of the interfaces `chat.tree` is
+  `FOR`, only those count. In a space of We it is We's own talk (`ad4m/we.ts`): typed texts in the collection its record names as `root`.
+- **At a thing:** a text that hangs on that thing; in a space of We a comment (a `reply` in its `responses`). A thing nothing can
+  hang on has no chat. A line written at a thing never goes to the whole space.
+- **Where nothing can be a line,** the first message puts We's two kinds in (`begin-talk`, of the kind `rules`: the browser's own panel asks
+  for it, and the engine refuses it to every view). Not before all of the space is here. Its collection has the same address at everybody.
+- **Who may only read** gets what others wrote (`SHOWS` in the tree, beside `CAN`) and no field.
+
+`?why=1` says why there is a chat here, or why not.
+
+Something new that somebody else said while one was elsewhere is a small lilac sign at its thing on the map, at the space at home, and at the
+Talk button for the place one is in (`unread.ts`). The space says who said something last and where (`NEWS`, from the last 60 lines of each
+kind); how far one has read is kept on this device alone. At home that is asked of spaces with We's kinds; of others it is known once one was in.
 
 A call (`call.ts`, `trees/call.tree`) needs a shape with the interface `call.tree` is `FOR`, and a space that can carry it: by
 signals, or by the executor when everybody is at it. The call is a record. The media is the client's own session (`media.ts`).
@@ -210,6 +240,12 @@ two ends in the page meet over it. One relay is enough when either side has it. 
 `transcript.ts`: one switch for all who are in the call. Each one's own node writes down their own microphone with its speech model, so who
 said a line is who signed it. The lines are texts of the call with `source: spoken`. "Not me" leaves one out, muted writes nothing. Speech
 is told from silence by We's code, in the page.
+
+It is read in the panel of the chat (`side.ts`). While one is in a call that has a tab "Transcript": all lines, who said each and when, the
+newest in sight unless one reads further up, and faint below them what is heard of oneself and is not a line yet. When somebody switches it on,
+everybody in the call is told in one line that it goes into the chat of the place. What is typed meanwhile goes into that chat, also at the
+level of the call itself. After it the call is an entry there ("Call, 28 Dec 21:50, 34 min, Nico and Josh, 212 lines"), and a press opens
+what was said. A call of We has no end in its record: it is as long as till the last word in it.
 
 ### What is found in it
 
@@ -370,7 +406,27 @@ field that is a `SECRET`, or by its kind. They stand on the pages the browser dr
 A space can bring views (`dna.ts`, `views.ts`): records with a key and a version, the text as a file of the node's file language. A change is one
 more version, so an earlier one can be brought back, on the page that says what the place is. Mine come first (kept on this device), then the
 space's, then the browser's. A view from a space is never trusted; one that can not be read or drawn is left out, and the level says why.
-"Add a kind of thing" on the same page makes a shape, or adds fields to one. No field is changed or taken away. All of it is asked each time.
+The page that says what a place is ("DNA" in the bar, "More kinds" beside the tray) shows the map of its kinds and, beside it, what is installed by what
+brought it (`dna-map.ts`, `dna-board.tsx`). What comes with WE and the browser is folded away as "Built in" (`builtin.ts`).
+
+- **A set of kinds** is a tree in `trees/bundles`: kinds and flows that make sense together, each kind with an `ADDRESS`. That is what it is known by, so whoever
+  takes the same set, twice or at the same moment as somebody else, gets the same kinds. What is here already stays as it is, also another kind of the same
+  name. "State of affairs" has the address of WE's own.
+- **An empty place** asks in its middle what one wants to work with (`empty.ts`): State of affairs, Tasks, Notes, Decisions, then all sets, and "Only talk
+  for now", which only puts the cards away and opens the talk where there is one. Who takes a set writes the first thing right there. Only who joined and
+  has nothing yet is told to wait for the others.
+- **The name of a thing.** Each new kind marks one field as `identity` (`nameField`): AD4M then shows the model of an interpreted call the things that are
+  there, and does not make a second one of the same name. By hand two of one name stay two. A line, a loan and what is said have no such field.
+- **A kind** can get another name, icon, colour and sentence at any time, and more fields. The sentence is what the interpretation of a call goes by; a call
+  that is being read is read for new kinds from then on. A shape is written whole, so whoever added a field looks a moment later whether it is still there.
+- **A flow** gets more states and steps (`flowChange`). A new state stands after the one one comes from, and none before the first.
+- **Not offered**, because it would lose what somebody wrote or stop a vote: taking away or changing a field, a state, a step or a kind, and how many have to
+  agree to a state that is there. A field for one of WE's own kinds (`we://Topic`) neither: WE writes these anew whenever somebody opens the place there.
+
+- **A kind from a sentence**, where the node has a model for writing (`agent/sketch.ts`): a session that may only read writes a `SHAPE`, the page checks it, and it
+  opens as the form for a new kind. Only the person adds it. Without a model nothing of this is shown.
+
+All of it is asked each time, and only the page of the browser can ask for it (`GUARD`). Who may not change it sees the page without a button, and why.
 
 The tab "Agent" is a window on an AI session of the node (`node/sessions.ts`, `agent/`): model, history, loop and tools are the node's, and a reply
 goes on when the page is closed. The session may read this one space and write nothing. What it wants to change stands in its answer as a
@@ -378,6 +434,8 @@ proposal; the browser checks it, sends it back up to three times, draws it besid
 what each button writes, also when it empties a field. The model is the one the node uses by default. Without one the tab leads to where it is set up.
 
     node scripts/check-dna.mjs; AD4M_WORLD=… node scripts/check-agent.mjs       # the second with a scripted model (`fake-model.mjs`)
+    AD4M_WORLD=… node scripts/check-bundles.mjs                                 # two people at two nodes (`people-world.mjs`): an empty place, together, also in a call, what a model is given
+    AD4M_WORLD=… node scripts/check-sentence.mjs                                # a kind from a sentence, with a scripted model
     TEST_HOME=/tmp/an/empty/folder node desktop/scripts/check-agent.mjs         # in the program: the small model it can download, and the scripted one
     AD4M_WORLD=… KIND=LLAMA_SERVER MODEL=… MODEL_URL=http://127.0.0.1:… node scripts/play-agent.mjs 3 <folder>      # with a real one
 
@@ -446,11 +504,17 @@ Separate people, two executors and a link server that carries signals between th
 
     AD4M_WORLD=… AD4M_TOOLS=… AD4M_LINKS=… LINK_BUNDLE=… node scripts/people-world.mjs start
     AD4M_WORLD=… node scripts/check-people.mjs                    # names, invitations, calls between four people
+    AD4M_WORLD=… node scripts/check-plan.mjs                      # an empty place, a set, a goal and what is below it, how it stands, a call: by two people at two nodes
     AD4M_WORLD=… node scripts/check-around.mjs                    # who is where, pointers, follow
     AD4M_WORLD=… node scripts/world-coasys.mjs                    # one more space, with the shapes of the Coasys app
     AD4M_WORLD=… node scripts/check-bare.mjs                      # a joined space whose kinds the node holds back
     AD4M_WORLD=… node scripts/check-calls.mjs                     # calls in it, and by the relay
+    AD4M_WORLD=… node scripts/check-onmap.mjs                     # the people of a call on the map: two, and five with FIVE=1
+    node scripts/check-pace.mjs                                   # 60 pictures a second with 650 things and five of them
     AD4M_WORLD=… node scripts/check-ways.mjs                      # through the node, directly, and the switch between
+    AD4M_WORLD=… node scripts/world-talk.mjs                      # a space as We makes it, and one with nothing in it: new for each run
+    AD4M_WORLD=… node scripts/check-talk.mjs                      # the chat of every shared place
+    AD4M_WORLD=… VOICES=… node scripts/check-said.mjs             # the transcript at the side, in and after a call, needs the same
     AD4M_WORLD=… VOICES=… node scripts/check-transcript.mjs       # needs a speech model at both nodes, and two spoken wav files
     AD4M_WORLD=… VOICES=… node scripts/check-found.mjs            # needs a language model too, and a new world-coasys each time
     SETTINGS=1 … node scripts/check-relay.mjs                     # a relay for calls, over a throwaway one: see its head

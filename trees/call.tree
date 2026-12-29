@@ -1,5 +1,5 @@
-# A call at one place: who is in it, what I send into it, and the way out. The pictures and the sound are a part of
-# the host: they are streams and nothing a tree holds. The call itself is a record tied to the place.
+# What was said in a call and what was found in it, and who is there. The window around it, with the people and the row of
+# controls, is `callbar.tree`. The call itself is a record tied to the place.
 VIEW
   FORMAT 1
   NAME "Call"
@@ -10,132 +10,9 @@ VIEW
     we:Row
       PROP ( NAME gap, VALUE "400" )
       PROP ( NAME px, VALUE "400" )
-      PROP ( NAME py, EXPR "call.size == 'small' ? '8px' : '300'" )
+      PROP ( NAME py, VALUE "300" )
       PROP ( NAME ay, VALUE "center" )
       PROP ( NAME wrap, VALUE true )
-      we:Row
-        PROP ( NAME gap, VALUE "300" )
-        PROP ( NAME ay, VALUE "center" )
-        PROP ( NAME data-head, VALUE true )
-        we:Column
-          PROP ( NAME flex, VALUE "1" )
-          PROP ( NAME minWidth, VALUE "0" )
-          PROP ( NAME data-place, VALUE true )
-          we:text ( PROP ( NAME variant, VALUE "overline" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "Call" )
-          we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT <call/place> )
-        we:button
-          PROP ( NAME size, VALUE "sm" )
-          PROP ( NAME variant, VALUE "bare" )
-          PROP ( NAME label, VALUE "Microphone, camera, who is here and what was said" )
-          PROP ( NAME title, VALUE "Microphone, camera, who is here and what was said" )
-          PROP ( NAME data-do, VALUE "more" )
-          ON ( EVENT click )
-            DO ( CALL ( PROFILE call, NAME more ) )
-          we:icon ( PROP ( NAME name, VALUE "sliders-horizontal" ) )
-        we:button
-          PROP ( NAME size, VALUE "sm" )
-          PROP ( NAME variant, VALUE "bare" )
-          PROP ( NAME label, EXPR "call.size == 'middle' ? 'Smaller' : 'As a window'" )
-          PROP ( NAME data-do, VALUE "smaller" )
-          PROP ( NAME data-size, EXPR "call.size == 'middle' ? 'small' : 'middle'" )
-          ON ( EVENT click )
-            DO ( CALL ( PROFILE call, NAME size, ARGS ( ARG ( EXPR "call.size == 'middle' ? 'small' : 'middle'" ) ) ) )
-          we:icon ( PROP ( NAME name, EXPR "call.size == 'small' ? 'arrows-out-simple' : 'minus'" ) )
-        we:button
-          PROP ( NAME size, VALUE "sm" )
-          PROP ( NAME variant, VALUE "bare" )
-          PROP ( NAME label, VALUE "On the whole stage" )
-          PROP ( NAME data-do, VALUE "larger" )
-          ON ( EVENT click )
-            DO ( CALL ( PROFILE call, NAME size, ARGS ( ARG "large" ) ) )
-          we:icon ( PROP ( NAME name, VALUE "corners-out" ) )
-        we:button
-          PROP ( NAME size, VALUE "sm" )
-          PROP ( NAME tone, VALUE "danger" )
-          PROP ( NAME data-leave, VALUE true )
-          ON ( EVENT click )
-            DO ( CALL ( PROFILE call, NAME leave ) )
-          TEXT "Leave"
-      browser:CallMedia
-      we:Row
-        PROP ( NAME gap, VALUE "200" )
-        PROP ( NAME wrap, VALUE true )
-        PROP ( NAME data-mic, VALUE <call/mic> )
-        PROP ( NAME data-camera, VALUE <call/camera> )
-        we:button
-          PROP ( NAME size, VALUE "sm" )
-          PROP ( NAME variant, EXPR "call.mic == 'muted' ? 'solid' : 'soft'" )
-          PROP ( NAME pressed, EXPR "call.mic == 'muted'" )
-          PROP ( NAME data-do, VALUE "mic" )
-          PROP ( NAME title, EXPR "call.mic == 'on' ? 'Mute' : 'Speak again'" )
-          PROP ( NAME label, EXPR "call.mic == 'on' ? 'Mute' : 'Speak again'" )
-          ON ( EVENT click )
-            DO ( CALL ( PROFILE call, NAME mic ) )
-          we:icon ( PROP ( NAME name, EXPR "call.mic == 'on' ? 'microphone' : 'microphone-slash'" ) )
-          we:text ( TEXT ( EXPR "call.mic == 'on' ? 'Mute' : call.mic == 'muting' ? 'Muting…' : call.mic == 'muted' ? 'Muted' : call.mic == 'unsure' ? 'Not sure' : 'No microphone'" ) )
-        we:button
-          PROP ( NAME size, VALUE "sm" )
-          PROP ( NAME variant, EXPR "call.camera == 'on' ? 'solid' : 'soft'" )
-          PROP ( NAME pressed, EXPR "call.camera == 'on'" )
-          PROP ( NAME data-do, VALUE "camera" )
-          PROP ( NAME title, EXPR "call.camera == 'on' ? 'Switch the camera off' : 'Switch the camera on'" )
-          PROP ( NAME label, EXPR "call.camera == 'on' ? 'Switch the camera off' : 'Switch the camera on'" )
-          ON ( EVENT click )
-            DO ( CALL ( PROFILE call, NAME camera ) )
-          we:icon ( PROP ( NAME name, EXPR "call.camera == 'on' ? 'video-camera' : 'video-camera-slash'" ) )
-          we:text ( TEXT ( EXPR "call.camera == 'on' ? 'Camera on' : call.camera == 'off' ? 'Camera off' : 'No camera'" ) )
-        we:button
-          PROP ( NAME size, VALUE "sm" )
-          PROP ( NAME variant, EXPR "call.screen ? 'solid' : 'soft'" )
-          PROP ( NAME pressed, EXPR "call.screen" )
-          PROP ( NAME data-do, VALUE "screen" )
-          PROP ( NAME title, EXPR "call.screen ? 'Stop sharing the screen' : 'Share the screen'" )
-          PROP ( NAME label, EXPR "call.screen ? 'Stop sharing the screen' : 'Share the screen'" )
-          ON ( EVENT click )
-            DO ( CALL ( PROFILE call, NAME screen ) )
-          we:icon ( PROP ( NAME name, EXPR "call.screen ? 'x' : 'monitor-arrow-up'" ) )
-          we:text ( TEXT ( EXPR "call.screen ? 'Stop sharing' : 'Share screen'" ) )
-      IF
-        TEST ( EXPR "count(call.mics) > 1" )
-        THEN
-          we:select
-            PROP ( NAME label, VALUE "Microphone" )
-            PROP ( NAME size, VALUE "sm" )
-            PROP ( NAME data-choose, VALUE "useMic" )
-            PROP ( NAME options, VALUE <call/mics> )
-            PROP ( NAME value, VALUE <call/micId> )
-            ON ( EVENT change )
-              DO ( CALL ( PROFILE call, NAME useMic, ARGS ( ARG <event/detail> ) ) )
-      IF
-        TEST ( EXPR "count(call.cameras) > 1" )
-        THEN
-          we:select
-            PROP ( NAME label, VALUE "Camera" )
-            PROP ( NAME size, VALUE "sm" )
-            PROP ( NAME data-choose, VALUE "useCamera" )
-            PROP ( NAME options, VALUE <call/cameras> )
-            PROP ( NAME value, VALUE <call/cameraId> )
-            ON ( EVENT change )
-              DO ( CALL ( PROFILE call, NAME useCamera, ARGS ( ARG <event/detail> ) ) )
-      # Through the node, or directly: one switch for all who are in the call.
-      we:Column
-        PROP ( NAME gap, VALUE "100" )
-        PROP ( NAME data-via, EXPR "call.via ? 'node' : 'direct'" )
-        we:Row
-          we:button
-            PROP ( NAME size, VALUE "sm" )
-            PROP ( NAME variant, EXPR "call.via ? 'solid' : 'soft'" )
-            PROP ( NAME pressed, EXPR "call.via" )
-            PROP ( NAME disabled, EXPR "call.viaFixed" )
-            PROP ( NAME data-do, VALUE "via" )
-            PROP ( NAME title, VALUE "For everybody in this call. The node passes sound and pictures on, or they go directly between you." )
-            ON ( EVENT click )
-              DO ( CALL ( PROFILE call, NAME via ) )
-            we:icon ( PROP ( NAME name, EXPR "call.via ? 'check' : 'x'" ) )
-            we:text ( TEXT "Send the call through the node (SFU)" )
-        we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-way, VALUE true ), TEXT ( EXPR "join([call.viaSays, call.viaNo], ' ')" ) )
-      # One's own servers between callers. Their passwords are nothing a tree holds, so this is a part of the host.
-      browser:CallConnection
       # What a model finds in it: suggestions, on the canvas of the call.
       IF
         TEST ( EXPR "call.finds" )
@@ -213,15 +90,15 @@ VIEW
                       DO ( CALL ( PROFILE call, NAME me ) )
                     TEXT ( EXPR "call.mine ? 'Write me down too' : 'Not me'" )
               IF
-                TEST ( EXPR "count(call.lines) > 0 && !call.finds" )
+                TEST ( EXPR "call.writing || count(call.lines) > 0" )
                 THEN
                   we:button
                     PROP ( NAME size, VALUE "sm" )
                     PROP ( NAME variant, VALUE "bare" )
-                    PROP ( NAME data-do, VALUE "lines" )
+                    PROP ( NAME data-do, VALUE "read" )
                     ON ( EVENT click )
-                      DO ( CALL ( PROFILE call, NAME lines ) )
-                    TEXT "Open it"
+                      DO ( CALL ( PROFILE call, NAME read ) )
+                    TEXT "Read it"
             IF
               TEST ( EXPR "call.switched" )
               THEN
@@ -271,35 +148,3 @@ VIEW
         TEST ( EXPR "call.list" )
         THEN
           we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-faint" ), PROP ( NAME data-list, VALUE true ), TEXT <call/list> )
-      IF
-        TEST ( EXPR "call.note" )
-        THEN
-          we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "danger-text" ), PROP ( NAME data-note, VALUE true ), TEXT <call/note> )
-      IF
-        TEST ( EXPR "call.servers" )
-        THEN
-          we:button
-            PROP ( NAME size, VALUE "sm" )
-            PROP ( NAME data-do, VALUE "servers" )
-            ON ( EVENT click )
-              DO ( CALL ( PROFILE call, NAME servers ) )
-            TEXT "Your own servers"
-      IF
-        TEST ( EXPR "call.relay" )
-        THEN
-          we:button
-            PROP ( NAME size, VALUE "sm" )
-            PROP ( NAME variant, VALUE "soft" )
-            PROP ( NAME data-do, VALUE "relay" )
-            ON ( EVENT click )
-              DO ( CALL ( PROFILE call, NAME relay ) )
-            TEXT <call/relay>
-      IF
-        TEST ( EXPR "call.broken" )
-        THEN
-          we:button
-            PROP ( NAME size, VALUE "sm" )
-            PROP ( NAME data-do, VALUE "again" )
-            ON ( EVENT click )
-              DO ( CALL ( PROFILE call, NAME again ) )
-            TEXT "Join again"

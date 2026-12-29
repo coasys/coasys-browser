@@ -4,7 +4,7 @@
  *
  *   PORT=… node scripts/check-hud.mjs [folder for pictures]
  */
-import { counter, covered, launch, person } from './lib.mjs';
+import { counter, covered, inCall, launch, person } from './lib.mjs';
 import { written } from './written.mjs';
 const { ok, end } = counter();
 const browser = await launch();
@@ -120,9 +120,13 @@ ok('nothing of the browser lies over the call', !(await page.locator('.horizon b
 ok('the call is a strip under the bar, and covers no panel', call && call.y >= 60 && call.y < 80 && call.height <= 66, call);
 ok('small faces, what one sends and the way out are in it, and the devices are not', (await page.locator('.call :is([data-do=mic], [data-do=camera], [data-do=screen], [data-leave], [data-do=more])').evaluateAll((l) => l.filter((e) => e.getClientRects().length).length)) === 5 && !(await page.locator('.call [data-choose]').evaluateAll((l) => l.some((e) => e.getClientRects().length))));
 await page.locator('.call [data-do=more]').click();
-ok('they are behind one button', await page.locator('.call [data-who]').isVisible() && await page.locator('.call [data-choose]').first().isVisible());
+await page.locator('.call [data-do=devices]').click();
+ok('they are behind one button', await page.locator('.call [data-choose]').first().isVisible() && await page.locator('.call .ice').isVisible());
 await p.shot('04b-more');
-await page.locator('.call [data-do=more]').click();
+await page.locator('.call [data-do=done]').click();
+await inCall(page, 'said');
+ok('and so is who is there and what was said', await page.locator('.call [data-who]').isVisible());
+await inCall(page, 'said');
 ok('the call moves nothing, and covers no card', (await stands()) === free && !(await covered(page)).length, await covered(page));
 await page.mouse.click(...(await corner('hall|t-roof')));
 await p.settle(700);

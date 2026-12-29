@@ -37,6 +37,16 @@ export async function choose(page, name) {
   await row('Host').click(), await page.waitForTimeout(150);
   await row(name).click();
 }
+/** Presses what is in the row of a call, behind its “more”, or in its settings: `via` and `seen` are there. */
+export async function inCall(page, what) {
+  const it = page.locator(`.call [data-do=${what}]`).first();
+  if (await it.isVisible().catch(() => false)) return it.click();
+  await page.locator('.call [data-do=more]').click();
+  if (!['via', 'seen'].includes(what)) { await it.click(); return page.keyboard.press('Escape'); }
+  await page.locator('.call [data-do=devices]').click();
+  await it.click();
+  await page.locator('.call [data-do=done]').click();
+}
 export const poll = async (f, ms = 6000) => { for (const t = Date.now(); Date.now() - t < ms; ) { if (await f()) return true; await new Promise((r) => setTimeout(r, 60)); } return false; };
 
 /** A page over `url`, as somebody sees it: `tap` presses a circle where it is on the screen. */
@@ -47,7 +57,7 @@ export async function person(context, { url, token, query = '', shots, name = ''
   // Before a call one looks at oneself first (`check-around.mjs`). Most checks go in at once.
   if (!lobby) await page.addInitScript(() => localStorage.setItem('call-check', 'no'));
   // A call as a window, with all it has at hand. What everybody gets first is the strip (`check-hud.mjs`).
-  if (!strip) await page.addInitScript(() => localStorage.getItem('call-size') === null && localStorage.setItem('call-size', 'middle'));
+  if (!strip) await page.addInitScript(() => { for (const [k, v] of [['call-size', 'middle'], ['call-said', 'yes']]) if (localStorage.getItem(k) === null) localStorage.setItem(k, v); });
   if (one) await page.addInitScript(() => { try { localStorage.setItem('ways', 'one'); } catch { /* the same */ } });
   const errors = [];
   const wire = [];

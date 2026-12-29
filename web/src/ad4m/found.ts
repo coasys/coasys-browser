@@ -65,7 +65,8 @@ ${said}`;
 /** `parent`: where We files what it finds. In another space it stands by itself, and the call knows of it. */
 export const configOf = (call: string, parent: string | undefined, classes: string[], f: TalkForm): object => ({
   processorId: watchOf(call), sourceScopeQuery: scopeOf(call, f), basePrefix: prefixOf(call), interpretationClasses: classes,
-  debounceMs: 15_000, batchMin: 3, batchMax: 100, maxWaitMs: 120_000, claimTtlMs: 600_000, emitDebugEvents: true,
+  // Nothing is read while the last line is younger than this, however long somebody has waited: people who talk with each other pause no longer.
+  debounceMs: 3_000, batchMin: 3, batchMax: 100, maxWaitMs: 120_000, claimTtlMs: 600_000, emitDebugEvents: true,
   mintScopes: [...(parent ? [{ id: parent, predicate: CHILD }] : []), { id: call, predicate: EXTRACTED }],
 });
 
@@ -100,7 +101,7 @@ export interface Air {
   changed(call?: string): void;
   now?(): number;
 }
-interface One { on: boolean; lines: Said[]; behind: number; items: string[]; runs: Map<string, Set<string>>; step?: Step & { at: number }; lacks: string; stale: boolean; busy?: Promise<void>; known: boolean }
+interface One { on: boolean; /** The kinds it is read for. */ seeks: string[]; lines: Said[]; behind: number; items: string[]; runs: Map<string, Set<string>>; step?: Step & { at: number }; lacks: string; stale: boolean; busy?: Promise<void>; known: boolean }
 
 export class Found {
   private calls = new Map<string, One>();
@@ -130,7 +131,7 @@ export class Found {
 
   at(call: string): { state: State; on: boolean; known: boolean; behind: number; lines: number; items: string[]; /** What is new, and how many changes to what was there are suggested: those are never kept all at once. */ open: string[]; changes: number; by: string; detail: string; lacks: string } {
     let one = this.calls.get(call);
-    if (!one) this.calls.set(call, (one = { on: false, lines: [], behind: 0, items: [], runs: new Map(), lacks: '', stale: true, known: false }));
+    if (!one) this.calls.set(call, (one = { on: false, seeks: [], lines: [], behind: 0, items: [], runs: new Map(), lacks: '', stale: true, known: false }));
     if (one.stale && !one.busy) this.look(call, one);
     if (this.stale && !this.busy) this.read();
     const { step } = one;
@@ -167,7 +168,7 @@ export class Found {
       const spoken = classes.length && lines.length ? (await this.air.others(call)).filter((o) => named(o.title, lines)).map((o) => o.id) : [];
       // A run names a line by a sum of who said what and when, and not by its record: so they are counted.
       const done = new Set([...read.values()].flatMap((s) => [...s]));
-      Object.assign(one, { on: classes.length > 0, runs: read, lines, behind: Math.max(0, lines.length - done.size), items: [...new Set([...[...found, ...seen].map((l) => l.target), ...spoken])], lacks, known: true });
+      Object.assign(one, { on: classes.length > 0, seeks: classes.map((c) => c.target), runs: read, lines, behind: Math.max(0, lines.length - done.size), items: [...new Set([...[...found, ...seen].map((l) => l.target), ...spoken])], lacks, known: true });
       if (one.on) this.timer ??= setInterval(this.tick, 10_000);
     })().catch((e) => { console.warn('what was found', e); setTimeout(() => (one.stale = true, this.air.changed(call)), 5000); }).finally(() => { one.busy = undefined; this.air.changed(call); });
   }
@@ -214,6 +215,16 @@ export class Found {
     const one = this.calls.get(call);
     if (one) (one.stale = true), (one.step = undefined);
     this.air.changed(call);
+  }
+  /**
+   * There are other kinds in the space now. A call that is being read goes on, and is read for these too: what was said before stays
+   * read. Only whoever changed the kinds says so, or two would switch it at the same time.
+   */
+  async follow(sought: (call: string) => string[], flip: (call: string, classes: string[]) => Promise<unknown>): Promise<void> {
+    for (const [call, one] of this.calls) {
+      const now = sought(call);
+      if (one.on && now.length && (now.length !== one.seeks.length || now.some((c) => !one.seeks.includes(c)))) await flip(call, now);
+    }
   }
   async judge(base: string, keep: boolean): Promise<void> {
     await this.air.finder.judge(base, keep);

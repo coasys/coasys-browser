@@ -8,7 +8,7 @@ import { counter, launch, person, poll, sourceOf } from './lib.mjs';
 const shots = process.argv[2];
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
 const { ok, end } = counter();
-const PORT = Number(new URL(world.url).port) + 90;
+const PORT = Number(process.env.MODEL_PORT ?? Number(new URL(world.url).port) + 90);
 
 // ---- what the model says ----
 const PLANTS = readFileSync(new URL('./plants.tree', import.meta.url), 'utf8').replace(/^#.*\n/, '').replace('NAME watered, VALUE true', 'NAME waterNext, EXPR "today({ days: 7 })"');

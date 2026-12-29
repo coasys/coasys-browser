@@ -1,0 +1,31 @@
+BUNDLE tasks
+  NAME "Tasks"
+  WHAT_FOR "What has to be done, who does it, and how far it is"
+  ICON check-square
+  COLOUR 160
+  ORDER 2
+  AT_HAND 2
+  SHAPE
+    NAME Task
+    ADDRESS "coasys://dna/tasks/Task"
+    LABEL "task"
+    WHAT_FOR "A piece of work somebody says needs doing and that is not done yet"
+    ICON check-square
+    COLOUR 160
+    PROPERTY ( NAME title, TYPE string, REQUIRED, WHAT_FOR "what has to be done, in a few words" )
+    PROPERTY ( NAME notes, TYPE string, WHAT_FOR "what one has to know to do it" )
+    PROPERTY ( NAME who, TYPE string, WHAT_FOR "who does it, by name" )
+    PROPERTY ( NAME due, TYPE time, WHAT_FOR "when it has to be ready" )
+    RELATION ( NAME partOf, SHAPE Task, WHAT_FOR "the bigger task this belongs to" )
+  FLOW
+    NAME Doing
+    ADDRESS "coasys://dna/tasks/"
+    FOR Task
+    WHAT_FOR "How a task gets done"
+    STATE ( NAME open, WHAT_FOR "nobody has begun" )
+    STATE ( NAME doing, WHAT_FOR "somebody is at it" )
+    STATE ( NAME done, WHAT_FOR "nothing is left to do" )
+    TRANSITION ( NAME begin, FROM open, TO doing )
+    TRANSITION ( NAME "put back", FROM doing, TO open )
+    TRANSITION ( NAME finish, FROM doing, TO done )
+    TRANSITION ( NAME "open again", FROM done, TO open )

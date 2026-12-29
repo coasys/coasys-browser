@@ -24,6 +24,7 @@ const shapeFrom = (d: Description): Shape => ({
   name: d.name, cls: d.name, label: d.label, hint: d.whatFor, colour: d.colour, parents: [], abstract: false,
   properties: d.fields.map((f): PropertyShape => ({ path: f.name, name: f.name, ...(f.type === 'ref' ? { relation_kind: f.many ? 'hasMany' : 'hasOne', target_class_name: f.of } : { datatype: { number: '#decimal', boolean: '#boolean', time: '#dateTime' }[f.type] ?? '#string' }) })),
 });
+export const kindShapes = (source: string): Map<string, Shape> => new Map(kindsAt(source).map((d) => [d.name, shapeFrom(d)]));
 /** A kind that is there just so. */
 const SAME = /is like that already/;
 const why = (e: unknown): string => (e instanceof Error ? e.message : String(e));

@@ -7,6 +7,7 @@ import { coded, type Levels, split } from './levels';
 import { hueOf } from './names';
 import { el } from './panel';
 import type { Plane } from './plane';
+import { icon } from './icon';
 import { EASE, fan, gathered, glide, peopleIn, type Person } from './who';
 
 const AROUND = 'around:';
@@ -18,6 +19,9 @@ export class MapWho {
   /** What each of them shows. */
   private said = new Map<string, string>();
   private more = new Map<string, HTMLElement>();
+  /** Where something new was said, by the address of the thing. */
+  private signs = new Map<string, HTMLElement>();
+  private news = (): ReadonlySet<string> => this.world.unreadIn?.(split(this.plane.current).source) ?? new Set();
   private people: Person[] = [];
   private named = new Map<string, { name: string; picture?: string }>();
   private source = '';
@@ -29,7 +33,10 @@ export class MapWho {
   private drawn = new Map<string, { x: number; y: number }>();
   private flying = false;
 
-  constructor(host: HTMLElement, private plane: Plane, private world: Levels, private spot: (address: string) => { x: number; y: number; r: number } | undefined, /** Somebody came, moved or went. */ private moved: () => void = () => {}) {
+  /** Who is shown another way. */
+  skips: (did: string) => boolean = () => false;
+
+  constructor(host: HTMLElement, private plane: Plane, private world: Levels, private spot: (address: string) => { x: number; y: number; r: number; corner?: { x: number; y: number } } | undefined, /** Somebody came, moved or went. */ private moved: () => void = () => {}) {
     this.layer.hidden = true;
     const go = (by: -1 | 1, label: string) => {
       const b = el('button', '', by < 0 ? '‹' : '›');
@@ -51,7 +58,7 @@ export class MapWho {
     if (!on) return this.clear();
     const source = split(this.plane.current).source;
     if (source && source !== this.source) this.listen(source);
-    if (this.people.length) this.paint();
+    if (this.people.length || this.signs.size || this.news().size) this.paint();
   }
 
   private listen(source: string): void {
@@ -89,7 +96,7 @@ export class MapWho {
   }
   private paint(): void {
     const here = this.here();
-    const groups = gathered(this.people, here, (address) => Boolean(this.spot(address)));
+    const groups = gathered(this.people.filter((p) => !this.skips(p.did)), here, (address) => Boolean(this.spot(address)));
     const keep = new Set<string>();
     const keptMore = new Set<string>();
     let moving = false;
@@ -134,8 +141,34 @@ export class MapWho {
     }
     for (const [did, e] of this.faces) if (!keep.has(did)) e.remove(), this.faces.delete(did), this.at.delete(did), this.from.delete(did), this.drawn.delete(did);
     for (const [id, e] of this.more) if (!keptMore.has(id)) e.remove(), this.more.delete(id);
-    this.layer.hidden = !keep.size && !keptMore.size;
+    const told = this.tellNews();
+    this.layer.hidden = !keep.size && !keptMore.size && !told;
     if (moving) this.kick();
+  }
+  /** At the thing itself, or at the one that holds it here. */
+  private tellNews(): number {
+    const { source } = split(this.plane.current);
+    const keep = new Set<string>();
+    for (const address of this.news()) {
+      let id: string | undefined = address ? thingId(source, address) : undefined;
+      for (let n = 0; id && n < 20 && !this.spot(split(id).address); n++) id = this.world.above(this.plane.current, id);
+      const at = id ? split(id).address : '';
+      const spot = at && !keep.has(at) ? this.spot(at) : undefined;
+      if (!spot) continue;
+      keep.add(at);
+      let e = this.signs.get(at);
+      if (!e) {
+        this.signs.set(at, (e = el('span', 'news')));
+        e.dataset.news = at;
+        e.title = 'Something new was said here';
+        e.append(icon('chat-circle'));
+        this.layer.append(e);
+      }
+      const { x, y } = spot.corner ?? { x: spot.x + spot.r * 0.72, y: spot.y - spot.r * 0.72 };
+      e.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
+    }
+    for (const [at, e] of this.signs) if (!keep.has(at)) e.remove(), this.signs.delete(at);
+    return keep.size;
   }
   private face(did: string): HTMLElement {
     let e = this.faces.get(did);
@@ -155,10 +188,12 @@ export class MapWho {
   private kick(): void {
     if (this.flying) return;
     this.flying = true;
-    requestAnimationFrame(() => { this.flying = false; if (this.people.length) this.paint(); });
+    requestAnimationFrame(() => { this.flying = false; if (this.people.length || this.signs.size) this.paint(); });
   }
   private clear(): void {
-    if (!this.faces.size && !this.more.size) return;
+    for (const e of this.signs.values()) e.remove();
+    this.signs.clear();
+    if (!this.faces.size && !this.more.size) return void (this.layer.hidden = true);
     for (const e of this.faces.values()) e.remove();
     for (const e of this.more.values()) e.remove();
     this.faces.clear();

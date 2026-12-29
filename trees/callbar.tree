@@ -1,0 +1,453 @@
+# The window of a call, as We has it (coasys/we, packages/module-system/call): the people, and under them one row of controls:
+# microphone, camera, screen, what is written down, more, and the way out. What is set once is behind "more". The pictures are a
+# part of the host: they are streams and nothing a tree holds. What was said and found is a view of its own (call.tree).
+VIEW
+  FORMAT 1
+  NAME "Window of a call"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  USES ( PREFIX browser, ADDRESS builtin:browser )
+  FOR CALL_WINDOW
+  BODY
+    we:Column
+      PROP ( NAME gap, VALUE "0" )
+      PROP ( NAME data-frame, VALUE true )
+      IF
+        TEST ( EXPR "call.size != 'small'" )
+        THEN
+          we:Row
+            PROP ( NAME gap, VALUE "100" )
+            PROP ( NAME ay, VALUE "center" )
+            PROP ( NAME data-head, VALUE true )
+            we:text ( PROP ( NAME variant, VALUE "label" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME truncate, VALUE true ), PROP ( NAME flex, VALUE "1" ), PROP ( NAME minWidth, VALUE "0" ), PROP ( NAME data-place, VALUE true ), TEXT <call/place> )
+            we:tooltip
+              PROP ( NAME content, EXPR "call.size == 'middle' ? 'Small: only the row, and people on the map' : 'As a window'" )
+              PROP ( NAME placement, VALUE "bottom" )
+              we:button
+                PROP ( NAME square, VALUE true )
+                PROP ( NAME size, VALUE "xs" )
+                PROP ( NAME variant, VALUE "ghost" )
+                PROP ( NAME label, EXPR "call.size == 'middle' ? 'Small: only the row, and people on the map' : 'As a window'" )
+                PROP ( NAME data-do, VALUE "smaller" )
+                PROP ( NAME data-size, EXPR "call.size == 'middle' ? 'small' : 'middle'" )
+                ON ( EVENT click )
+                  DO ( CALL ( PROFILE win, NAME smaller ) )
+                we:icon ( PROP ( NAME name, EXPR "call.size == 'middle' ? 'minus' : 'arrows-in'" ) )
+            IF
+              TEST ( EXPR "call.size != 'large'" )
+              THEN
+                we:tooltip
+                  PROP ( NAME content, VALUE "Full screen" )
+                  PROP ( NAME placement, VALUE "bottom" )
+                  we:button
+                    PROP ( NAME square, VALUE true )
+                    PROP ( NAME size, VALUE "xs" )
+                    PROP ( NAME variant, VALUE "ghost" )
+                    PROP ( NAME label, VALUE "Full screen" )
+                    PROP ( NAME data-do, VALUE "larger" )
+                    ON ( EVENT click )
+                      DO ( CALL ( PROFILE win, NAME larger ) )
+                    we:icon ( PROP ( NAME name, VALUE "arrows-out" ) )
+      browser:CallMedia
+      we:Column
+        PROP ( NAME gap, VALUE "200" )
+        PROP ( NAME data-status, VALUE true )
+        PROP ( NAME ax, VALUE "center" )
+        IF
+          TEST ( EXPR "call.note" )
+          THEN
+            we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "danger-text" ), PROP ( NAME data-note, VALUE true ), TEXT <call/note> )
+        IF
+          TEST ( EXPR "call.trouble && !win.said" )
+          THEN
+            we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "danger-text" ), TEXT <call/trouble> )
+        IF
+          TEST ( EXPR "call.servers || call.relay || call.broken" )
+          THEN
+            we:Row
+              PROP ( NAME gap, VALUE "200" )
+              PROP ( NAME wrap, VALUE true )
+              PROP ( NAME ax, VALUE "center" )
+              IF
+                TEST ( EXPR "call.servers" )
+                THEN
+                  we:button
+                    PROP ( NAME size, VALUE "sm" )
+                    PROP ( NAME variant, VALUE "solid" )
+                    PROP ( NAME data-do, VALUE "servers" )
+                    ON ( EVENT click )
+                      DO ( CALL ( PROFILE call, NAME servers ) )
+                    TEXT "Your own servers"
+              IF
+                TEST ( EXPR "call.relay" )
+                THEN
+                  we:button
+                    PROP ( NAME size, VALUE "sm" )
+                    PROP ( NAME variant, VALUE "soft" )
+                    PROP ( NAME data-do, VALUE "relay" )
+                    ON ( EVENT click )
+                      DO ( CALL ( PROFILE call, NAME relay ) )
+                    TEXT <call/relay>
+              IF
+                TEST ( EXPR "call.broken" )
+                THEN
+                  we:button
+                    PROP ( NAME size, VALUE "sm" )
+                    PROP ( NAME variant, VALUE "solid" )
+                    PROP ( NAME data-do, VALUE "again" )
+                    ON ( EVENT click )
+                      DO ( CALL ( PROFILE call, NAME again ) )
+                    TEXT "Join again"
+      we:Row
+        PROP ( NAME bg, VALUE "page" )
+        PROP ( NAME border, VALUE "1px solid border" )
+        PROP ( NAME shadow, VALUE "md" )
+        PROP ( NAME r, VALUE "var(--we-theme-control-radius, var(--we-radius-400))" )
+        PROP ( NAME p, VALUE "200" )
+        PROP ( NAME gap, VALUE "related" )
+        PROP ( NAME ay, VALUE "center" )
+        PROP ( NAME data-bar, VALUE true )
+        PROP ( NAME data-mic, VALUE <call/mic> )
+        PROP ( NAME data-camera, VALUE <call/camera> )
+        PROP ( NAME data-screen, EXPR "call.screen ? 'on' : 'off'" )
+        PROP ( NAME data-via, EXPR "call.via ? 'node' : 'direct'" )
+        PROP ( NAME data-told, EXPR "join([call.viaSays, call.viaNo], ' ')" )
+        IF
+          TEST ( EXPR "win.away" )
+          THEN
+            we:tooltip
+              PROP ( NAME content, EXPR "`Back to the call in ${call.place}`" )
+              PROP ( NAME placement, VALUE "bottom" )
+              we:button
+                PROP ( NAME variant, VALUE "soft" )
+                PROP ( NAME gap, VALUE "related" )
+                PROP ( NAME height, VALUE "var(--call-key, 46px)" )
+                PROP ( NAME label, EXPR "`Back to the call in ${call.place}`" )
+                PROP ( NAME data-do, VALUE "back" )
+                ON ( EVENT click )
+                  DO ( CALL ( PROFILE win, NAME back ) )
+                we:icon ( PROP ( NAME name, VALUE "arrow-bend-up-left" ) )
+                IF
+                  TEST ( EXPR "win.wide" )
+                  THEN
+                    we:text ( PROP ( NAME truncate, VALUE true ), PROP ( NAME maxWidth, VALUE "96px" ), TEXT <call/place> )
+        we:tooltip
+          PROP ( NAME content, EXPR "call.mic == 'on' ? 'Mute' : call.mic == 'muting' ? 'Muting…' : call.mic == 'unsure' ? 'It is not sure that you are muted' : call.mic == 'none' ? 'No microphone' : 'Unmute'" )
+          PROP ( NAME placement, VALUE "bottom" )
+          we:button
+            PROP ( NAME square, VALUE true )
+            PROP ( NAME height, VALUE "var(--call-key, 46px)" )
+            PROP ( NAME data-key, VALUE true )
+            PROP ( NAME variant, EXPR "call.mic == 'on' ? 'soft' : 'ghost'" )
+            PROP ( NAME label, EXPR "call.mic == 'on' ? 'Mute' : call.mic == 'muting' ? 'Muting…' : call.mic == 'unsure' ? 'It is not sure that you are muted' : call.mic == 'none' ? 'No microphone' : 'Unmute'" )
+            PROP ( NAME data-do, VALUE "mic" )
+            ON ( EVENT click )
+              DO ( CALL ( PROFILE call, NAME mic ) )
+            we:icon ( PROP ( NAME name, EXPR "call.mic == 'on' ? 'microphone' : 'microphone-slash'" ), PROP ( NAME size, VALUE "var(--call-icon, 24px)" ) )
+        we:tooltip
+          PROP ( NAME content, EXPR "call.camera == 'on' ? 'Turn camera off' : 'Turn camera on'" )
+          PROP ( NAME placement, VALUE "bottom" )
+          we:button
+            PROP ( NAME square, VALUE true )
+            PROP ( NAME height, VALUE "var(--call-key, 46px)" )
+            PROP ( NAME data-key, VALUE true )
+            PROP ( NAME variant, EXPR "call.camera == 'on' ? 'soft' : 'ghost'" )
+            PROP ( NAME label, EXPR "call.camera == 'on' ? 'Turn camera off' : 'Turn camera on'" )
+            PROP ( NAME data-do, VALUE "camera" )
+            ON ( EVENT click )
+              DO ( CALL ( PROFILE call, NAME camera ) )
+            we:icon ( PROP ( NAME name, EXPR "call.camera == 'on' ? 'video-camera' : 'video-camera-slash'" ), PROP ( NAME size, VALUE "var(--call-icon, 24px)" ) )
+        IF
+          TEST ( EXPR "win.wide" )
+          THEN
+            we:tooltip
+              PROP ( NAME content, EXPR "call.screen ? 'Stop sharing your screen' : 'Share your screen'" )
+              PROP ( NAME placement, VALUE "bottom" )
+              we:button
+                PROP ( NAME square, VALUE true )
+                PROP ( NAME height, VALUE "var(--call-key, 46px)" )
+                PROP ( NAME data-key, VALUE true )
+                PROP ( NAME variant, EXPR "call.screen ? 'soft' : 'ghost'" )
+                PROP ( NAME label, EXPR "call.screen ? 'Stop sharing your screen' : 'Share your screen'" )
+                PROP ( NAME data-do, VALUE "screen" )
+                ON ( EVENT click )
+                  DO ( CALL ( PROFILE call, NAME screen ) )
+                we:icon ( PROP ( NAME name, VALUE "monitor-arrow-up" ), PROP ( NAME size, VALUE "var(--call-icon, 24px)" ) )
+        IF
+          TEST ( EXPR "call.writes" )
+          THEN
+            we:tooltip
+              PROP ( NAME content, EXPR "call.writing ? 'Stop transcribing' : 'Transcribe this call'" )
+              PROP ( NAME placement, VALUE "bottom" )
+              we:button
+                PROP ( NAME square, VALUE true )
+                PROP ( NAME height, VALUE "var(--call-key, 46px)" )
+                PROP ( NAME data-key, VALUE true )
+                PROP ( NAME variant, EXPR "call.writing ? (call.trouble ? 'soft' : 'solid') : 'ghost'" )
+                PROP ( NAME label, EXPR "call.writing ? 'Stop transcribing' : 'Transcribe this call'" )
+                PROP ( NAME data-do, VALUE "write-key" )
+                PROP ( NAME tone, EXPR "call.writing && !call.trouble ? 'danger' : ''" )
+                ON ( EVENT click )
+                  DO ( CALL ( PROFILE call, NAME write ) )
+                we:icon ( PROP ( NAME name, VALUE "text-aa" ), PROP ( NAME size, VALUE "var(--call-icon, 24px)" ) )
+        IF
+          TEST ( EXPR "call.open > 0" )
+          THEN
+            we:tooltip
+              PROP ( NAME content, VALUE "What was found in this call, and nobody has looked at" )
+              PROP ( NAME placement, VALUE "bottom" )
+              we:button
+                PROP ( NAME variant, VALUE "soft" )
+                PROP ( NAME gap, VALUE "tight" )
+                PROP ( NAME height, VALUE "var(--call-key, 46px)" )
+                PROP ( NAME data-do, VALUE "new" )
+                PROP ( NAME label, EXPR "`Show ${call.open} new`" )
+                ON ( EVENT click )
+                  DO ( CALL ( PROFILE call, NAME lines ) )
+                we:icon ( PROP ( NAME name, VALUE "sparkle" ) )
+                we:text ( TEXT ( EXPR "`${call.open}`" ) )
+        we:popover
+          PROP ( NAME placement, EXPR "call.size == 'small' ? 'bottom' : 'top'" )
+          we:tooltip
+            SLOT trigger
+            PROP ( NAME content, VALUE "More controls" )
+            PROP ( NAME placement, VALUE "bottom" )
+            we:button
+              PROP ( NAME square, VALUE true )
+              PROP ( NAME height, VALUE "var(--call-key, 46px)" )
+              PROP ( NAME data-key, VALUE true )
+              PROP ( NAME variant, VALUE "ghost" )
+              PROP ( NAME label, VALUE "More controls" )
+              PROP ( NAME data-do, VALUE "more" )
+              we:icon ( PROP ( NAME name, VALUE "dots-three" ), PROP ( NAME size, VALUE "var(--call-icon, 24px)" ) )
+          we:menu
+            SLOT content
+            PROP ( NAME data-menu, VALUE true )
+            we:menu-item
+              PROP ( NAME data-do, VALUE "video" )
+              PROP ( NAME selected, EXPR "win.pictures" )
+              PROP ( NAME px, VALUE "item" )
+              PROP ( NAME py, VALUE "100" )
+              PROP ( NAME gap, VALUE "related" )
+              PROP ( NAME fontSize, VALUE "200" )
+              ON ( EVENT select )
+                DO ( CALL ( PROFILE win, NAME pictures ) )
+              we:icon ( PROP ( NAME name, VALUE "video-conference" ), PROP ( NAME size, VALUE "sm" ) )
+              we:text ( PROP ( NAME fontSize, VALUE "200" ), TEXT "Video" )
+              IF
+                TEST ( EXPR "win.pictures" )
+                THEN
+                  we:icon ( PROP ( NAME name, VALUE "check" ), PROP ( NAME size, VALUE "xs" ), PROP ( NAME weight, VALUE "bold" ), PROP ( NAME color, VALUE "accent" ) )
+            IF
+              TEST ( EXPR "!win.wide" )
+              THEN
+                we:menu-item
+                  PROP ( NAME data-do, VALUE "screen" )
+                  PROP ( NAME selected, EXPR "call.screen" )
+                  PROP ( NAME px, VALUE "item" )
+                  PROP ( NAME py, VALUE "100" )
+                  PROP ( NAME gap, VALUE "related" )
+                  PROP ( NAME fontSize, VALUE "200" )
+                  ON ( EVENT select )
+                    DO ( CALL ( PROFILE call, NAME screen ) )
+                  we:icon ( PROP ( NAME name, VALUE "monitor-arrow-up" ), PROP ( NAME size, VALUE "sm" ) )
+                  we:text ( PROP ( NAME fontSize, VALUE "200" ), TEXT "Screen share" )
+                  IF
+                    TEST ( EXPR "call.screen" )
+                    THEN
+                      we:icon ( PROP ( NAME name, VALUE "check" ), PROP ( NAME size, VALUE "xs" ), PROP ( NAME weight, VALUE "bold" ), PROP ( NAME color, VALUE "accent" ) )
+            IF
+              TEST ( EXPR "win.front" )
+              THEN
+                we:menu-item
+                  PROP ( NAME data-do, VALUE "solo" )
+                  PROP ( NAME selected, EXPR "win.solo" )
+                  PROP ( NAME px, VALUE "item" )
+                  PROP ( NAME py, VALUE "100" )
+                  PROP ( NAME gap, VALUE "related" )
+                  PROP ( NAME fontSize, VALUE "200" )
+                  ON ( EVENT select )
+                    DO ( CALL ( PROFILE win, NAME solo ) )
+                  we:icon ( PROP ( NAME name, VALUE "user" ), PROP ( NAME size, VALUE "sm" ) )
+                  we:text ( PROP ( NAME fontSize, VALUE "200" ), TEXT "Spotlight only" )
+                  IF
+                    TEST ( EXPR "win.solo" )
+                    THEN
+                      we:icon ( PROP ( NAME name, VALUE "check" ), PROP ( NAME size, VALUE "xs" ), PROP ( NAME weight, VALUE "bold" ), PROP ( NAME color, VALUE "accent" ) )
+            IF
+              TEST ( EXPR "call.writes || call.finds" )
+              THEN
+                we:menu-item
+                  PROP ( NAME data-do, VALUE "said" )
+                  PROP ( NAME selected, EXPR "win.said" )
+                  PROP ( NAME px, VALUE "item" )
+                  PROP ( NAME py, VALUE "100" )
+                  PROP ( NAME gap, VALUE "related" )
+                  PROP ( NAME fontSize, VALUE "200" )
+                  ON ( EVENT select )
+                    DO ( CALL ( PROFILE win, NAME said ) )
+                  we:icon ( PROP ( NAME name, VALUE "closed-captioning" ), PROP ( NAME size, VALUE "sm" ) )
+                  we:text ( PROP ( NAME fontSize, VALUE "200" ), TEXT "What was said and found" )
+                  IF
+                    TEST ( EXPR "win.said" )
+                    THEN
+                      we:icon ( PROP ( NAME name, VALUE "check" ), PROP ( NAME size, VALUE "xs" ), PROP ( NAME weight, VALUE "bold" ), PROP ( NAME color, VALUE "accent" ) )
+            we:divider
+            we:menu-item
+              PROP ( NAME data-do, VALUE "via-line" )
+              PROP ( NAME disabled, EXPR "call.viaFixed" )
+              PROP ( NAME dismiss, VALUE true )
+              PROP ( NAME px, VALUE "item" )
+              PROP ( NAME py, VALUE "100" )
+              PROP ( NAME gap, VALUE "related" )
+              PROP ( NAME fontSize, VALUE "200" )
+              ON ( EVENT select )
+                DO ( CALL ( PROFILE call, NAME via ) )
+              we:icon ( PROP ( NAME name, VALUE "broadcast" ), PROP ( NAME size, VALUE "sm" ) )
+              we:text ( PROP ( NAME fontSize, VALUE "200" ), TEXT ( EXPR "call.via ? 'Turn off relay' : 'Turn on relay'" ) )
+            we:menu-item
+              PROP ( NAME data-do, VALUE "devices" )
+              PROP ( NAME dismiss, VALUE true )
+              PROP ( NAME px, VALUE "item" )
+              PROP ( NAME py, VALUE "100" )
+              PROP ( NAME gap, VALUE "related" )
+              PROP ( NAME fontSize, VALUE "200" )
+              ON ( EVENT select )
+                DO ( CALL ( PROFILE win, NAME devices ) )
+              we:icon ( PROP ( NAME name, VALUE "sliders-horizontal" ), PROP ( NAME size, VALUE "sm" ) )
+              we:text ( PROP ( NAME fontSize, VALUE "200" ), TEXT "Camera and microphone…" )
+            we:menu-item
+              PROP ( NAME data-do, VALUE "fresh" )
+              PROP ( NAME dismiss, VALUE true )
+              PROP ( NAME px, VALUE "item" )
+              PROP ( NAME py, VALUE "100" )
+              PROP ( NAME gap, VALUE "related" )
+              PROP ( NAME fontSize, VALUE "200" )
+              ON ( EVENT select )
+                DO ( CALL ( PROFILE call, NAME fresh ) )
+              we:icon ( PROP ( NAME name, VALUE "plus" ), PROP ( NAME size, VALUE "sm" ) )
+              we:text ( PROP ( NAME fontSize, VALUE "200" ), TEXT "Leave and start a new call" )
+        IF
+          TEST ( EXPR "call.size == 'small'" )
+          THEN
+            we:tooltip
+              PROP ( NAME content, VALUE "Back to the window" )
+              PROP ( NAME placement, VALUE "bottom" )
+              we:button
+                PROP ( NAME square, VALUE true )
+                PROP ( NAME height, VALUE "var(--call-key, 46px)" )
+                PROP ( NAME data-key, VALUE true )
+                PROP ( NAME variant, VALUE "soft" )
+                PROP ( NAME label, VALUE "Back to the window" )
+                PROP ( NAME data-do, VALUE "smaller" )
+                PROP ( NAME data-size, VALUE "middle" )
+                ON ( EVENT click )
+                  DO ( CALL ( PROFILE win, NAME smaller ) )
+                we:icon ( PROP ( NAME name, VALUE "video-conference" ), PROP ( NAME size, VALUE "var(--call-icon, 24px)" ) )
+        we:divider ( PROP ( NAME orientation, VALUE "vertical" ), PROP ( NAME height, VALUE "26px" ) )
+        we:tooltip
+          PROP ( NAME content, VALUE "Leave the call" )
+          PROP ( NAME placement, VALUE "bottom" )
+          we:button
+            PROP ( NAME square, VALUE true )
+            PROP ( NAME height, VALUE "var(--call-key, 46px)" )
+            PROP ( NAME data-key, VALUE true )
+            PROP ( NAME width, VALUE "var(--call-leave, 64px)" )
+            PROP ( NAME variant, VALUE "solid" )
+            PROP ( NAME tone, VALUE "danger" )
+            PROP ( NAME label, VALUE "Leave the call" )
+            PROP ( NAME data-do, VALUE "leave" )
+            PROP ( NAME data-leave, VALUE true )
+            ON ( EVENT click )
+              DO ( CALL ( PROFILE call, NAME leave ) )
+            we:icon ( PROP ( NAME name, VALUE "phone-x" ), PROP ( NAME size, VALUE "var(--call-icon, 24px)" ) )
+      IF
+        TEST ( EXPR "win.sheet" )
+        THEN
+          we:modal
+            PROP ( NAME size, VALUE "sm" )
+            PROP ( NAME data-sheet, VALUE true )
+            PROP ( NAME close, DO ( CALL ( PROFILE win, NAME done ) ) )
+            we:text ( SLOT header, PROP ( NAME variant, VALUE "heading-sm" ), PROP ( NAME tag, VALUE "h2" ), TEXT "Camera and microphone" )
+            we:Column
+              PROP ( NAME gap, VALUE "group" )
+              PROP ( NAME width, VALUE "100%" )
+              IF
+                TEST ( EXPR "count(call.mics) > 1" )
+                THEN
+                  we:form-field
+                    PROP ( NAME label, VALUE "Microphone" )
+                    we:select
+                      PROP ( NAME width, VALUE "100%" )
+                      PROP ( NAME label, VALUE "Microphone" )
+                      PROP ( NAME data-choose, VALUE "useMic" )
+                      PROP ( NAME options, VALUE <call/mics> )
+                      PROP ( NAME value, VALUE <call/micId> )
+                      ON ( EVENT change )
+                        DO ( CALL ( PROFILE call, NAME useMic, ARGS ( ARG <event/detail> ) ) )
+                ELSE
+                  we:Row
+                    PROP ( NAME gap, VALUE "related" )
+                    PROP ( NAME ay, VALUE "center" )
+                    we:icon ( PROP ( NAME name, VALUE "microphone-slash" ), PROP ( NAME color, VALUE "text-faint" ) )
+                    we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "No microphone found on this computer." )
+              IF
+                TEST ( EXPR "count(call.cameras) > 1" )
+                THEN
+                  we:form-field
+                    PROP ( NAME label, VALUE "Camera" )
+                    we:select
+                      PROP ( NAME width, VALUE "100%" )
+                      PROP ( NAME label, VALUE "Camera" )
+                      PROP ( NAME data-choose, VALUE "useCamera" )
+                      PROP ( NAME options, VALUE <call/cameras> )
+                      PROP ( NAME value, VALUE <call/cameraId> )
+                      ON ( EVENT change )
+                        DO ( CALL ( PROFILE call, NAME useCamera, ARGS ( ARG <event/detail> ) ) )
+                ELSE
+                  we:Row
+                    PROP ( NAME gap, VALUE "related" )
+                    PROP ( NAME ay, VALUE "center" )
+                    we:icon ( PROP ( NAME name, VALUE "video-camera-slash" ), PROP ( NAME color, VALUE "text-faint" ) )
+                    we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "No camera found on this computer." )
+              we:divider
+              # Ours, and not in We: how the sound goes, one's own servers, and whether the others see where I look.
+              we:Column
+                PROP ( NAME gap, VALUE "100" )
+                we:Row
+                  PROP ( NAME ax, VALUE "between" )
+                  PROP ( NAME ay, VALUE "center" )
+                  PROP ( NAME gap, VALUE "300" )
+                  we:text ( PROP ( NAME variant, VALUE "label" ), TEXT "Send the call through the node (SFU)" )
+                  we:switch
+                    PROP ( NAME label, VALUE "Send the call through the node (SFU)" )
+                    PROP ( NAME checked, EXPR "call.via" )
+                    PROP ( NAME disabled, EXPR "call.viaFixed" )
+                    PROP ( NAME data-do, VALUE "via" )
+                    ON ( EVENT change )
+                      DO ( CALL ( PROFILE call, NAME via ) )
+                we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-way, VALUE true ), TEXT ( EXPR "join([call.viaSays, call.viaNo], ' ')" ) )
+              we:Column
+                PROP ( NAME gap, VALUE "100" )
+                we:Row
+                  PROP ( NAME ax, VALUE "between" )
+                  PROP ( NAME ay, VALUE "center" )
+                  PROP ( NAME gap, VALUE "300" )
+                  we:text ( PROP ( NAME variant, VALUE "label" ), TEXT "Show where I am" )
+                  we:switch
+                    PROP ( NAME label, VALUE "Show where I am" )
+                    PROP ( NAME checked, EXPR "win.seen" )
+                    PROP ( NAME data-do, VALUE "seen" )
+                    ON ( EVENT change )
+                      DO ( CALL ( PROFILE win, NAME seen ) )
+                we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "The people of this space see where you look on the map. Off: only that you are in the call." )
+              browser:CallConnection
+            we:Row
+              SLOT footer
+              PROP ( NAME ax, VALUE "end" )
+              PROP ( NAME width, VALUE "100%" )
+              we:button
+                PROP ( NAME variant, VALUE "solid" )
+                PROP ( NAME data-do, VALUE "done" )
+                ON ( EVENT click )
+                  DO ( CALL ( PROFILE win, NAME done ) )
+                TEXT "Done"

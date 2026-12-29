@@ -14,7 +14,7 @@ import { Views } from './views';
 
 export type { Mode } from './levels';
 
-const VIEWS = ['ported/coasys', 'ported/tool-library', 'ported/field-guide', 'polls', 'habits', 'canvas', 'raw', 'record', 'bar', 'chat', 'call', 'describe'];
+const VIEWS = ['ported/coasys', 'ported/tool-library', 'ported/field-guide', 'polls', 'habits', 'canvas', 'raw', 'record', 'bar', 'chat', 'call', 'callbar', 'describe'];
 /** Views for one kind of thing, as a card. Which kind and which size stands in each. */
 const FRAGMENTS = names('fragments/');
 /** Views a node could bring for things of its own. */
@@ -30,7 +30,7 @@ export class Shown extends Levels implements World {
 
   private constructor(copies: number, private views: Map<string, string>, private cards: Map<string, string>, private themes: Map<string, unknown>, readonly loaded: { ms: number; nodes: number }, node: string) {
     const brings = new Views({ tree: (t) => JSON.parse(engine.tree(t)) as Tree, add: (name, t) => void addView(name, t, false), fits: (v) => engine.fits(v) }, open, trust.spaceOf, { view: (w) => views.get(w), card: (w) => cards.get(w) }, typeof localStorage === 'undefined' ? undefined : localStorage);
-    super({ open, send, answerTo, watch }, { examples: true, start: START, sources: SOURCES, node, beneath: MACHINES, copies, forSpaces: ['ported/tool-library', 'ported/field-guide'], fits: brings.view, card: brings.card, brought: brings.brought, forget: brings.forget, asks: (view) => engine.asks(view), talk: () => engine.fits('chat'), store: localStorage, one: ONE });
+    super({ open, send, answerTo, watch }, { examples: true, start: START, sources: SOURCES, node, beneath: MACHINES, copies, forSpaces: ['ported/tool-library', 'ported/field-guide'], fits: brings.view, card: brings.card, brought: brings.brought, forget: brings.forget, asks: (view) => engine.asks(view), talk: () => engine.fits('chat'), calls: () => engine.fits('call'), store: localStorage, one: ONE });
     this.brings = brings;
   }
   /** `node`: what is behind the gear while no node is connected. */
@@ -43,7 +43,7 @@ export class Shown extends Levels implements World {
     for (const s of SOURCES.filter((s) => !HELD.includes(s))) nodes += engine.addSource(s, file(`data/${s}`));
     for (const v of VIEWS) {
       nodes += addView(v, file(v), true);
-      for (const f of engine.fits(v)) if (!['*', 'NEIGHBOURHOOD', 'BAR', 'DESCRIPTION'].includes(f)) fits.set(f, v);
+      for (const f of engine.fits(v)) if (!['*', 'NEIGHBOURHOOD', 'BAR', 'CALL_WINDOW', 'DESCRIPTION'].includes(f)) fits.set(f, v);
     }
     addPort(EXAMPLE, new MemorySpace(JSON.parse(engine.tree(file(`data/${EXAMPLE}`))) as Tree, () => pokeAll(EXAMPLE)));
     const own = new Map<string, string>();

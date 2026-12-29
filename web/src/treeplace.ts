@@ -1,12 +1,6 @@
 /**
- * The same map, laid as a tree. Those that hang on nothing stand in a row. What hangs on them stands in a row beneath,
- * and each of those is a little smaller: a child is 0.85 of what it hangs on, the same step the walkable tree uses.
- * One row, in the order they were made, so one more sibling takes a place at the end and the others keep their spacing.
- * A circle in the data is opened once and then it is a tree; nothing here walks it twice.
- *
- * Places are a function of the things and of the shape of the window, and of nothing else. The shape is the one `chart`
- * returns, so the map can be drawn from either. A thing's own circle is its body: the rows are the tree, and there is
- * no circle round all that hangs on one, and so no line has to cross a card.
+ * The same map, laid as a tree of boxes: each has its name in it, a line to what it hangs on, and lies on none. Places are a function of
+ * the things and of the shape of the window, and of nothing else. The shape is the one `chart` returns, so the map can be drawn from either.
  *
  * Changing over is one movement. The places are mixed from where they were to where they are going, and the one that
  * is held stays where it is, so the eye stays on it.
@@ -14,14 +8,8 @@
 import type { Field } from './arrange';
 import type { Chart } from './map';
 
-/** A level deeper is so much smaller. */
-export const CHILD = 0.85;
 /** How long the change from one laying to the other takes. */
 export const MOVE = 700;
-/** Along a row, in radii of the thing: far enough that two cards do not meet. */
-const GAP = 1.35;
-/** Beneath a body, in its radii, before the row that hangs on it. */
-const AIR = 0.9;
 
 /** How far a movement is along, from 0 to 1: slow at both ends. */
 export function ease(t: number): number {
@@ -53,125 +41,135 @@ function opened(by: ArrayLike<number>, n: number): Int32Array {
   return up;
 }
 
-/** So small may the smallest be in one row, of the shorter side of the level. */
-const READ = 0.01;
-/** The radius of the smallest, when all of it is fitted into the field. */
-function small(x: Float64Array, y: Float64Array, rad: Float64Array, field: Field): number {
-  let [x0, x1, y0, y1, least] = [Infinity, -Infinity, Infinity, -Infinity, Infinity];
-  for (let i = 0; i < rad.length; i++) (x0 = Math.min(x0, x[i]! - rad[i]!)), (x1 = Math.max(x1, x[i]! + rad[i]!)), (y0 = Math.min(y0, y[i]! - rad[i]!)), (y1 = Math.max(y1, y[i]! + rad[i]!)), (least = Math.min(least, rad[i]!));
-  return least * Math.min(field.w / Math.max(1e-9, x1 - x0), field.h / Math.max(1e-9, y1 - y0));
-}
-/** Boxes in rows, in their order: about as wide for their height as `shape`. Where each begins, and how much room all take. */
-function rows(w: number[], h: number[], gap: number, shape: number): { x: number[]; y: number[]; w: number; h: number } {
-  let [most, area] = [0, 0];
-  for (let i = 0; i < w.length; i++) (most = Math.max(most, w[i]!)), (area += (w[i]! + gap) * (h[i]! + gap));
-  const width = Math.max(most, Math.sqrt(area * shape) * 1.04);
-  const out = { x: [] as number[], y: [] as number[], w: 0, h: 0 };
-  let [at, top, tall, from] = [0, 0, 0, 0];
-  const lines: [number, number, number][] = [];
-  for (let i = 0; i < w.length; i++) {
-    if (at > 0 && at + w[i]! > width) lines.push([from, i, at - gap]), (top += tall + gap), (at = 0), (tall = 0), (from = i);
-    out.x.push(at); out.y.push(top);
-    at += w[i]! + gap; tall = Math.max(tall, h[i]!); out.w = Math.max(out.w, at - gap);
-  }
-  lines.push([from, w.length, at - gap]);
-  // Each row stands in the middle beneath the thing.
-  for (const [a, b, long] of lines) for (let j = a; j < b; j++) out.x[j]! += (out.w - long) / 2;
-  out.h = top + tall;
-  return out;
-}
-/** The tree in rows: first those with nothing on them, close together, then those with something, each a block of its own. */
-function packed(kids: number[][], tops: number[], order: number[], rad: Float64Array, shape: number, x: Float64Array, y: Float64Array): void {
-  const n = rad.length;
-  const [w, h] = [new Float64Array(n), new Float64Array(n)];
-  const inside: { ids: number[]; x: number[]; y: number[] }[] = [];
-  const lay = (list: number[], gapOf: number, want: number) => {
-    const [bare, full] = [list.filter((c) => !kids[c]!.length), list.filter((c) => kids[c]!.length)];
-    const put = { ids: [...bare, ...full], x: [] as number[], y: [] as number[], w: 0, h: 0 };
-    const [a, b] = [rows(bare.map((c) => w[c]!), bare.map((c) => h[c]!), bare.length ? rad[bare[0]!]! * 0.5 : 0, Math.max(want, 2)), rows(full.map((c) => w[c]!), full.map((c) => h[c]!), gapOf, want)];
-    put.w = Math.max(a.w, b.w);
-    const under = bare.length && full.length ? a.h + gapOf * 0.7 : 0;
-    for (let i = 0; i < bare.length; i++) put.x.push(a.x[i]! + (put.w - a.w) / 2), put.y.push(a.y[i]!);
-    for (let i = 0; i < full.length; i++) put.x.push(b.x[i]! + (put.w - b.w) / 2), put.y.push(b.y[i]! + under);
-    put.h = full.length ? under + b.h : a.h;
-    return put;
-  };
-  for (let k = order.length - 1; k >= 0; k--) {
-    const i = order[k]!;
-    const d = 2 * rad[i]!;
-    if (!kids[i]!.length) { w[i] = h[i] = d; continue; }
-    const put = lay(kids[i]!, d * 0.55, 1.5);
-    w[i] = Math.max(d, put.w);
-    h[i] = d * (1 + AIR / 2) + put.h;
-    for (let j = 0; j < put.ids.length; j++) (put.x[j]! += (w[i]! - put.w) / 2), (put.y[j]! += d * (1 + AIR / 2));
-    inside[i] = put;
-  }
-  const all = lay(tops, 2 * (rad[tops[0]!] ?? 1) * 1.1, shape);
-  const at = (c: number, left: number, top: number) => { x[c] = left + w[c]! / 2; y[c] = top + rad[c]!; };
-  all.ids.forEach((c, j) => at(c, all.x[j]!, all.y[j]!));
-  for (const i of order) {
-    const put = inside[i];
-    if (put) put.ids.forEach((c, j) => at(c, x[i]! - w[i]! / 2 + put.x[j]!, y[i]! - rad[i]! + put.y[j]!));
-  }
-}
+/** The box of a thing, in pixels as it is meant to be read: so wide, and so high with one line of its name and with each more. */
+export const BOX = { w: 168, h: 28, line: 14 };
+/** Between two that stand beneath each other, between two beside each other, and how far a child is moved in under the one it hangs on. */
+const GAPS = { down: 9, side: 22, in: 20, row: 26 };
+/** No bigger than this, however few there are. */
+const MOST = 1.45;
+/** So many times the height of a box a list may be long, before it stands in columns. */
+const LONG = 11;
+/** At the right there is always room for what has no place yet: so the tree is where it is with it and without. */
+export const EDGE = 104;
+/** And at the left for what the colours say. A narrow window has that somewhere else. */
+const LEGEND = 72;
+/** Letters of a name in a box, in pixels, and the smallest those have that stand at the beginning, as long as there is something below them. */
+const LETTERS = { full: 12, least: 9.5 };
+/** On a narrow window what lies over the map takes so much at the top. */
+const TOP = { narrow: 700, high: 92 };
+/** What much hangs on is bigger, so that it can be read from far. */
+const bigger = (below: number): number => Math.min(9, Math.max(1, (below / 8) ** 0.46));
 
-/** `by`: what each hangs on, by its number, or -1. The same shape `chart` returns. */
-export function placeTree(by: ArrayLike<number>, field: Field): Chart {
+/**
+ * The tree. What begins it stands above, and what hangs on it in rows of blocks beneath. In a block each stands beneath the one it hangs
+ * on, a little to the right, as in an outline: so there is room for every name. A list that would be too long stands in columns. A line
+ * goes to each through the gaps, and never behind a box. `by`: what each hangs on, by its number, or -1. `lines`: how many its name takes.
+ */
+export function placeTree(by: ArrayLike<number>, field: Field, lines?: ArrayLike<number>): Chart {
   const n = by.length;
   const up = n ? opened(by, n) : new Int32Array();
   const kids: number[][] = Array.from({ length: n }, () => []);
   const tops: number[] = [];
   for (let i = 0; i < n; i++) if (up[i]! >= 0) kids[up[i]!]!.push(i); else tops.push(i);
-  const seen = new Uint8Array(n);
-  const order: number[] = [];
-  for (const t of tops) if (!seen[t]) seen[t] = 1, order.push(t);
-  for (let i = 0; i < order.length; i++) for (const c of kids[order[i]!]!) if (!seen[c]) seen[c] = 1, order.push(c);
-  for (let i = 0; i < n; i++) if (!seen[i]) seen[i] = 1, tops.push(i), order.push(i), (up[i] = -1);
+  const order: number[] = [...tops];
+  for (let i = 0; i < order.length; i++) order.push(...kids[order[i]!]!);
   const below = new Int32Array(n);
-  for (let k = order.length - 1; k >= 0; k--) { const i = order[k]!; const p = up[i]!; if (p >= 0) below[p]! += below[i]! + 1; }
-  const depth = new Int32Array(n);
-  for (const i of order) { const p = up[i]!; if (p >= 0) depth[i] = depth[p]! + 1; }
-  const rad = new Float64Array(n);
-  for (let i = 0; i < n; i++) rad[i] = CHILD ** depth[i]!;
-  const wide = new Float64Array(n);
-  for (let k = order.length - 1; k >= 0; k--) {
+  for (let k = n - 1; k >= 0; k--) { const i = order[k]!; const p = up[i]!; if (p >= 0) below[p]! += below[i]! + 1; }
+  const [w, h, bw, bh] = [new Float64Array(n), new Float64Array(n), new Float64Array(n), new Float64Array(n)];
+  /** `least`: so many times their size those have that begin it, and what hangs right on them. */
+  const sized = (least: number): void => { for (let i = 0; i < n; i++) { const p = up[i]!; const s = Math.max(bigger(below[i]!), below[i] && (p < 0 || up[p]! < 0) ? least : 1); (w[i] = BOX.w * s), (h[i] = (BOX.h + BOX.line * ((lines?.[i] ?? 1) - 1)) * s); } };
+  /** Of what stands beneath one: where each block begins, from the left upper corner of all of them; in which row it is; and where the rows begin. */
+  interface Put { list: boolean; x: number[]; y: number[]; row: number[]; at: number[]; w: number; h: number }
+  const listed = (ids: number[]): Put => { const out: Put = { list: true, x: [], y: [], row: [], at: [], w: 0, h: 0 }; for (const c of ids) (out.x.push(0), out.y.push(out.h)), (out.h += bh[c]! + GAPS.down), (out.w = Math.max(out.w, bw[c]!)); out.h -= ids.length ? GAPS.down : 0; return out; };
+  const rowed = (ids: number[], width: number): Put => {
+    const out: Put = { list: false, x: [], y: [], row: [], at: [0], w: 0, h: 0 };
+    let [x, top, tall] = [0, 0, 0];
+    for (const c of ids) {
+      if (x > 0 && x + bw[c]! > width + 1e-6) (top += tall + GAPS.row), (x = tall = 0), out.at.push(top);
+      out.x.push(x); out.y.push(top); out.row.push(out.at.length - 1);
+      x += bw[c]! + GAPS.side; tall = Math.max(tall, bh[c]!); out.w = Math.max(out.w, x - GAPS.side);
+    }
+    out.h = top + tall;
+    return out;
+  };
+  const over = field.w * field.px < TOP.narrow ? TOP.high : 0;
+  const side = over ? 0 : LEGEND;
+  const free = { w: Math.max(1, (field.w * field.px - EDGE - side) * 0.98), h: Math.max(1, (field.h * field.px - over) * 0.98) };
+  const fits = (a: number, b: number): number => Math.min(free.w / a, free.h / b);
+  /** In as many rows as make all of it biggest: of each width that is as wide as some of them side by side. */
+  const best = (ids: number[], head: number, size: (w: number, h: number) => number): Put => {
+    const all = ids.reduce((sum, c) => sum + bw[c]! + GAPS.side, 0);
+    const widest = Math.max(...ids.map((c) => bw[c]!));
+    let out: Put | undefined;
+    let most = -1;
+    for (let k = 1; k <= Math.min(ids.length, 40); k++) { const put = rowed(ids, Math.max(widest, (all / k) * (k > 1 ? 1.06 : 1))); const s = size(put.w + (put.at.length > 1 ? GAPS.side : 0), head + put.h); if (s > most + 1e-9) (most = s), (out = put); }
+    return out!;
+  };
+  const puts: (Put | undefined)[] = [];
+  let all!: Put;
+  const layout = (least: number): number => {
+  sized(least);
+  for (let k = n - 1; k >= 0; k--) {
     const i = order[k]!;
-    let sum = 0;
-    for (const c of kids[i]!) sum += wide[c]!;
-    wide[i] = Math.max(2 * rad[i]! * GAP, sum);
+    if (!kids[i]!.length) { (bw[i] = w[i]!), (bh[i] = h[i]!); continue; }
+    const one = up[i]! < 0;
+    let put = listed(kids[i]!);
+    if (one && kids[i]!.length > 2 || put.h > LONG * BOX.h * 1.6) put = best(kids[i]!, h[i]! + GAPS.row, one && tops.length === 1 ? fits : (a, b) => 1 / Math.max(a / 1.5, b));
+    puts[i] = put;
+    const under = put.list ? GAPS.down : GAPS.row;
+    const left = put.list || put.at.length > 1 ? GAPS.in : 0;
+    bw[i] = Math.max(w[i]!, left + put.w); bh[i] = h[i]! + under + put.h;
   }
-  const [x, y] = [new Float64Array(n), new Float64Array(n)];
-  let left = 0;
-  for (const t of tops) (x[t] = left + wide[t]! / 2), (y[t] = rad[t]!), (left += wide[t]!);
+  all = tops.length > 1 ? best(tops, 0, fits) : { list: false, x: [0], y: [0], row: [0], at: [0], w: tops.length ? bw[tops[0]!]! : 1, h: tops.length ? bh[tops[0]!]! : 1 };
+  return n ? Math.min(fits(all.w, all.h), MOST) : field.px;
+  };
+  // Where all of it is too small to be read, those at the beginning are bigger: so one sees from far what is where.
+  // On a narrow window not so much: what hangs on them has to be read beside them.
+  const most = over ? 2 : 12;
+  let least = 1;
+  let k = layout(least);
+  // Bigger ones make all of it wider: past some size nothing is won by it.
+  const read = (): number => LETTERS.full * k * least;
+  for (let had = { least, k, read: read() }, again = 0; again < 12 && had.read < LETTERS.least; again++) {
+    least = Math.min(most, had.least * Math.min(1.25, (LETTERS.least / had.read) * 1.05));
+    k = layout(least);
+    if (read() < had.read * 1.02) { k = layout((least = had.least)); break; }
+    had = { least, k, read: read() };
+  }
+  k /= field.px;
+  const [x, y, r, cw, ch] = [new Float64Array(n), new Float64Array(n), new Float64Array(n), new Float64Array(n), new Float64Array(n)];
+  const path: number[][] = Array.from({ length: n }, () => []);
+  /** Where the block of each begins. */
+  const [bx, by_] = [new Float64Array(n), new Float64Array(n)];
+  tops.forEach((c, j) => { bx[c] = all.x[j]!; by_[c] = all.y[j]!; });
   for (const i of order) {
-    const list = kids[i]!;
-    if (!list.length) continue;
-    let sum = 0;
-    for (const c of list) sum += wide[c]!;
-    let at = x[i]! - sum / 2;
-    const top = y[i]! + rad[i]! * (1 + AIR);
-    for (const c of list) (x[c] = at + wide[c]! / 2), (y[c] = top + rad[c]!), (at += wide[c]!);
+    const put = puts[i];
+    // What has rows beneath it stands over the middle of them, and the head of a list over its left end.
+    x[i] = bx[i]! + (put && !put.list ? bw[i]! / 2 : w[i]! / 2); y[i] = by_[i]! + h[i]! / 2;
+    if (!put) continue;
+    const under = put.list ? GAPS.down : GAPS.row;
+    const [left, top] = [bx[i]! + (put.list ? GAPS.in : (bw[i]! - put.w + (put.at.length > 1 ? GAPS.in : 0)) / 2), by_[i]! + h[i]! + under];
+    kids[i]!.forEach((c, j) => {
+      bx[c] = left + put.x[j]!; by_[c] = top + put.y[j]!;
+      const [foot, mid] = [by_[i]! + h[i]!, by_[c]! + h[c]! / 2];
+      if (put.list) return void (path[c] = [bx[i]! + GAPS.in / 2, foot, bx[i]! + GAPS.in / 2, mid, bx[c]!, mid]);
+      const head = bx[c]! + (puts[c] && !puts[c]!.list ? bw[c]! / 2 : w[c]! / 2);
+      const bus = (row: number): number => top + put.at[row]! - GAPS.row / 2;
+      const [a, b] = [bus(0), bus(put.row[j]!)];
+      // Those in a further row are reached along the left edge.
+      path[c] = put.row[j] ? [x[i]!, foot, x[i]!, a, left - GAPS.in / 2, a, left - GAPS.in / 2, b, head, b, head, by_[c]!] : [x[i]!, foot, x[i]!, a, head, a, head, by_[c]!];
+    });
   }
-  // With many of them one row is a line that nobody can read. Then what hangs on a thing stands in rows beneath it.
-  if (n && small(x, y, rad, field) < READ * Math.min(field.w, field.h)) packed(kids, tops, order, rad, field.w / field.h, x, y);
-  let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+  // Small in the middle when there are few: they do not grow to fill the window.
+  const [mx, my] = [all.w / 2 + (EDGE - side) / 2 / (k * field.px), all.h / 2 - over / 2 / (k * field.px)];
   for (let i = 0; i < n; i++) {
-    const [a, b, c, d] = [x[i]! - rad[i]!, x[i]! + rad[i]!, y[i]! - rad[i]!, y[i]! + rad[i]!];
-    if (a < x0) x0 = a;
-    if (b > x1) x1 = b;
-    if (c < y0) y0 = c;
-    if (d > y1) y1 = d;
+    (x[i] = (x[i]! - mx) * k), (y[i] = (y[i]! - my) * k), (cw[i] = w[i]! * k), (ch[i] = h[i]! * k), (r[i] = ch[i]! / 2);
+    // From the thing itself: the line goes with it wherever it is drawn.
+    path[i] = path[i]!.map((v, j) => (v - (j % 2 ? my : mx)) * k - (j % 2 ? y[i]! : x[i]!));
   }
-  // A small tree stays a small tree: the first row does not grow to fill the window.
-  const bw = Math.max(1e-9, x1 - x0);
-  const bh = Math.max(1e-9, y1 - y0);
-  const k = n ? Math.min((field.w * 0.96) / bw, (field.h * 0.96) / bh, 0.18 * Math.min(field.w, field.h)) : 1;
-  const [mx, my] = n ? [(x0 + x1) / 2, (y0 + y1) / 2] : [0, 0];
-  const r = new Float64Array(n);
-  for (let i = 0; i < n; i++) (x[i] = (x[i]! - mx) * k), (y[i] = (y[i]! - my) * k), (r[i] = rad[i]! * k);
-  let least = n ? Infinity : 0;
-  for (const v of r) if (v < least) least = v;
-  return { least, roomy: n <= 40 && tops.length <= 14, x, y, r, reach: r.slice(), cx: x.slice(), cy: y.slice(), kids, tops, below, order };
+  let smallest = n ? Infinity : 0;
+  for (const v of r) if (v < smallest) smallest = v;
+  return { least: smallest, roomy: false, x, y, r, reach: r.slice(), cx: x.slice(), cy: y.slice(), kids, tops, below, order, box: { w: cw, h: ch, path, k: k * field.px } };
 }
 
 /** `from` and `to` mixed by `t` (0 is `from`). `hold` stays at its place in `from`, and everything else moves with it. */
@@ -193,7 +191,7 @@ export function mixPlace(from: Chart, to: Chart, t: number, hold = -1): Chart {
   for (const v of r) if (v < least) least = v;
   const [a, b] = [from.middle, to.middle];
   const middle = a && b ? { x: a.x + (b.x + dx - a.x) * u, y: a.y + (b.y + dy - a.y) * u, r: a.r + (b.r - a.r) * u } : a ? (u >= 1 ? undefined : { x: a.x, y: a.y, r: a.r * (1 - u) }) : b ? { x: b.x + dx, y: b.y + dy, r: b.r * u } : undefined;
-  return { least, roomy: to.roomy, x, y, r, reach, cx, cy, kids: to.kids, tops: to.tops, below: to.below, order: to.order, ...(middle ? { middle } : {}) };
+  return { least, roomy: to.roomy, x, y, r, reach, cx, cy, kids: to.kids, tops: to.tops, below: to.below, order: to.order, ...(to.slip ? { slip: to.slip } : {}), ...(to.heap === undefined ? {} : { heap: to.heap }), ...(middle ? { middle } : {}) };
 }
 
 interface Glide { t0: number; ms: number; from: Chart; to: Chart; live: Chart; hold: number; tree: boolean }
@@ -225,7 +223,7 @@ export function stepPlace(live: Chart, now = clock()): boolean {
   if (u >= 1) { glide = undefined; return false; }
   return true;
 }
-/** How much of the lines is drawn: all of them on the round map, none on the tree, and the rest while it moves. */
+/** How much of the lines of the round map is drawn: none on the tree, which has its own once it stands, and a part while it moves. */
 export function lineFade(tree: boolean, now = clock()): number {
   const g = glide;
   if (!g) return tree ? 0 : 1;

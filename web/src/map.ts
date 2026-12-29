@@ -45,6 +45,12 @@ export interface Chart {
   least: number;
   /** What stands right round the middle has room for cards. */
   roomy: boolean;
+  /** In a tree each has a box, so wide and so high, and a line to it: a corner after the other, seen from its middle. `k`: how big all of it is drawn, 1 as it is meant to be read. */
+  box?: { w: Float64Array; h: Float64Array; path: number[][]; k: number };
+  /** Those that move nothing when they come: they hang on something like a slip of paper, or wait in the heap. */
+  slip?: Uint8Array;
+  /** The number of the heap at the edge, where what has no place yet waits. */
+  heap?: number;
 }
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);

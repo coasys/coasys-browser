@@ -8,6 +8,7 @@
  * inside goes from its place in the whole to the one it has in there. Where it is goes by the camera alone, so there is no cut when one
  * arrives. In a thing with nothing on it the level that is in it comes, the same as from any other arrangement.
  */
+import { words } from './names';
 import { icon } from './icon';
 import { split, type Door, type Drawing, type Levels } from './levels';
 import { TINTS, tintOf } from './look';
@@ -1237,7 +1238,7 @@ export class MapView {
       if (some.length) { const own = el('div', 'own'); own.append(el('span', '', 'In its own words'), ...some.map((k) => press(m.flows[k]!.name, () => { this.words_ = k; }))); rows.push(own); }
     } else {
       const { name, way } = m.flows[f]!;
-      rows.push(el('h4', '', name));
+      rows.push(el('h4', '', words(name)));
       for (const s of way.states) {
         const v = way.value.get(s)!;
         const band = v === 1 ? DONE : v === 0 ? NOT : way.left.has(s) ? WAY : HELD;

@@ -32,6 +32,8 @@ export interface Ask {
   does?: boolean;
   /** What the button says that ends it, where “Keep” would be the wrong word. */
   go?: string;
+  /** More to choose beside what is asked, over the button that ends it. It keeps what was chosen in it. */
+  extra?: HTMLElement;
 }
 /** What can be picked, as far as it was asked for, and how many there are. */
 export interface Picks { list: { value: string; label: string }[]; total: number }
@@ -302,7 +304,7 @@ export class Hands {
       const go = el('button', 'go', at.step + 1 < at.ask.params.length ? 'Next' : at.ask.does ? at.ask.title : (at.ask.go ?? 'Keep'));
       go.type = 'button';
       go.onclick = () => next(value());
-      box.replaceChildren(head, field, note, go);
+      box.replaceChildren(head, field, note, ...(at.ask.extra && at.step + 1 === at.ask.params.length ? [at.ask.extra] : []), go);
       field.focus({ preventScroll: true });
       // A long text is written on with. An address, however long, is replaced by the next one that is pasted.
       if (!long || field.value.length < 60 || !/\s/.test(field.value)) field.select();

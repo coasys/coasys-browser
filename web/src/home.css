@@ -156,3 +156,9 @@
   /* The node stands on the land: one way to it is enough here. */
   [data-home] .ad4m > .open { display: none; }
 }
+/* What else is chosen beside the name of a new place. */
+.land-ask .also { margin: 2px 0; }
+.edit.land-ask .picks.also button { border: 1px solid var(--line); background: none; color: var(--we-role-text); }
+.edit.land-ask .picks.also button::before { content: '+ '; }
+.edit.land-ask .picks.also button[aria-pressed='true'] { border-color: var(--we-role-accent); }
+.edit.land-ask .picks.also button[aria-pressed='true']::before { content: '✓ '; }

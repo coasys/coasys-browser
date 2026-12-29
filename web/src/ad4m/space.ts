@@ -24,7 +24,7 @@ import { readDescription } from '../describe';
 import { choiceOf } from '../stand';
 import { copies, type Flow, groupOf, insideOf, intoOf, isReference, kindOf, Offers, readInto, type Run, runTree, SELF, type Shape, type Tie, tiedTo, valuesFor } from '../shapes';
 import { fileOf, type Json, MARK, MARK_FIELD, MARK_SHAPE, marksOf, SPOT, SPOT_FIELD, SPOT_SHAPE, spotOps, spotsOf, NOTE, noteOf, noteTarget, shapeJson, TUNED, VIEW, VIEW_FIELD, VIEW_SHAPE, viewsOf } from './kinds';
-import { bundleDna, flowMore } from './dna';
+import { bundleDna, flowMore, READY, readyDna } from './dna';
 import { sameName } from './people';
 import { Around } from './around';
 import { CHILD, EXTRACTED, Found, HEARD, NOTHING, ownKind, ONLY, QUIET, RECOGNISED, SKIPPED } from './found';
@@ -759,7 +759,8 @@ export class Ad4mSpace implements PageSource {
       // What is here at this moment, and not what the page read some time ago.
       const [now, flows] = [(await this.writer!.shapesNow(uuid)) as Map<string, Json>, await this.reader.flows(uuid)];
       const it = bringing(t!, { kinds: [...now.keys()].map((cls) => ({ cls, name: cls.replace(/^.*[/#:]/, '') })), flows: flows.map((f) => f.name), means: meansOf(this.canHere()) });
-      const { shapes, links } = bundleDna(it.add, it.flows, (k) => [...now.keys()].find((cls) => cls.endsWith(`/${k}`)));
+      const ready = textOf(t!, 'READY');
+      const { shapes, links } = ready && READY[ready] ? readyDna(ready, it.add, it.flows, (cls) => now.has(cls)) : bundleDna(it.add, it.flows, (k) => [...now.keys()].find((cls) => cls.endsWith(`/${k}`)));
       // What is said about a kind goes first: whoever hears of the kind has its name, its icon and its way at once.
       if (links.length) await this.writer!.state(uuid, links);
       await this.registered(async () => shapes as Json[]);
@@ -907,8 +908,10 @@ export class Ad4mSpace implements PageSource {
   /** A run is begun with its first step. Whether a step is taken or waits for others the executor works out. */
   private async step(id: string, offer: Tree): Promise<unknown> {
     const flow = this.flows.find((f) => f.name === part(offer, 'FLOW')![1])!;
-    let instance = this.runs.of.get(id)?.find((r) => r.flow === flow.name)?.instance;
-    if (!instance) instance = await this.writer!.begin(this.handle.uuid, flow.uri, id);
+    const run = this.runs.of.get(id)?.find((r) => r.flow === flow.name);
+    const instance = run?.instance ?? await this.writer!.begin(this.handle.uuid, flow.uri, id);
+    // Where We installed the flow a thing is first put where it is seen to be, and moved from there.
+    if (flow.entry && (!run || run.unplaced)) await this.writer!.step(this.handle.uuid, instance, flow.states[0]!.name).catch((e: RpcError) => console.warn('putting it into its flow', e.message));
     const out = await this.writer!.step(this.handle.uuid, instance, String(part(offer, 'TO')![1]));
     this.readRuns();
     return out;

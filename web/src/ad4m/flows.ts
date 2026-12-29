@@ -10,7 +10,13 @@ import type { Handle, Reader, Row } from './reader';
 export const RUNS = 'ad4m://FlowInstance';
 const VOTES = 'ad4m://FlowTransitionProposal';
 export const BOOKS = [RUNS, VOTES];
-export interface Runs { of: Map<string, (Run & { instance: string })[]> }
+/** `unplaced`: the run stands at the hidden beginning, or nothing is known of where it stands. */
+export interface Runs { of: Map<string, (Run & { instance: string; unplaced?: boolean })[]> }
+/**
+ * The state every run of a flow We installs begins in, before it is put anywhere (We's `flowRuns.ts`). It is never shown:
+ * a thing that stands there is where the flow begins, as one that nobody has moved.
+ */
+export const ENTRY = '_entry';
 
 /** AD4M gives a thousand at once at most: a place can have more things on their way. */
 const PAGE = 1000;
@@ -34,10 +40,11 @@ export async function runsOf(reader: Reader, { uuid }: Handle, flows: (Flow & { 
     const flow = flows.find((f) => f.uri === row.flowUri);
     const about = String(row.subject ?? '');
     if (!flow || of.get(about)?.some((r) => r.flow === flow.name)) continue;
-    const state = states[row.id] ?? flow.states[0]?.name;
+    const unplaced = !states[row.id] || states[row.id] === ENTRY;
+    const state = unplaced ? flow.states[0]?.name : states[row.id];
     const open = votes.filter((v) => v.flowInstance === row.id && v.fromState === state);
     of.set(about, [...(of.get(about) ?? []), {
-      instance: row.id, flow: flow.name, state,
+      instance: row.id, flow: flow.name, state, ...(unplaced && flow.entry ? { unplaced } : {}),
       votes: open.flatMap((v) => [...new Set([v.proposer, ...[v.acceptedBy ?? []].flat()].filter(Boolean).map(String))].map((by) => ({ to: String(v.toState), by }))),
     }]);
   }

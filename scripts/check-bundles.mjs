@@ -333,6 +333,10 @@ await mira.page.keyboard.press('Escape');
 const up = () => mira.page.evaluate(() => { const { world, plane } = window.browser; const m = world.map(plane.current); const i = m?.things.findIndex((x) => x.name === 'Tiles are in the yard') ?? -1; return i < 0 || m.by[i] < 0 ? '' : m.things[m.by[i]].name; });
 ok('and it hangs there', await poll(async () => (await up()) === 'The roof holds', 30000), [await up(), await text(mira, '.saying'), await mira.tree(sixth.at.mira, 'Note')]);
 await mira.shot('9-note-below');
+// What was written last is the chosen one once it is here, unless the person presses something else first. The panel is asked for by a call of
+// the page, which is no press: so only when that has happened, or the late one takes the panel back.
+const chosen = () => mira.page.evaluate(() => { const { world, hands } = window.browser; return hands.chosen ? world.label(hands.chosen).name : ''; });
+ok('and it is the chosen one then', await poll(async () => (await chosen()) === 'Tiles are in the yard', 15000), await chosen());
 
 // ---- the panel speaks to a person ----
 const panel = async (name) => {

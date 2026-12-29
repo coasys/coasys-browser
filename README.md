@@ -516,6 +516,8 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/check-talk.mjs                      # the chat of every shared place
     AD4M_WORLD=… VOICES=… node scripts/check-said.mjs             # the transcript at the side, in and after a call, needs the same
     AD4M_WORLD=… VOICES=… node scripts/check-transcript.mjs       # needs a speech model at both nodes, and two spoken wav files
+    AD4M_WORLD=… VOICES=… MODEL_PORT=… node scripts/check-suggest.mjs   # what is said stands dashed on the map; after world-suggest.mjs, anew each time
+    AD4M_WORLD=… MODEL_URL=… MODEL=… node scripts/count-suggest.mjs      # the same with a real model on this computer: how much of it is right
     AD4M_WORLD=… VOICES=… node scripts/check-found.mjs            # needs a language model too, and a new world-coasys each time
     SETTINGS=1 … node scripts/check-relay.mjs                     # a relay for calls, over a throwaway one: see its head
     AD4M_WORLD=… node scripts/people-world.mjs stop

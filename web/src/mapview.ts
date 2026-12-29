@@ -142,6 +142,10 @@ export class MapView {
     return this.places.opened;
   }
   onOpen?: () => void;
+  /** Whatever view lies over the map is closed. */
+  shut(): void {
+    if (this.opened) this.places.clear(), this.soon();
+  }
   /** What stands beside the chosen thing. Others may put a part of theirs in it (`Strip.add`). */
   readonly strip = new Strip((id) => this.world.sayings(id), () => this.soon());
   private had?: string;
@@ -160,6 +164,10 @@ export class MapView {
   }
   /** Where a thing of the map stands on the stage now. */
   placeOf(id: string): { x: number; y: number; r: number } | undefined { return this.on ? this.spot(split(id).address) : undefined; }
+  /** Where all of the map is drawn now: the middle of each, how big it is, and how much of it is there. */
+  spots(): { m: Drawing; x: Float64Array; y: Float64Array; r: Float64Array; a: Float32Array } | undefined {
+    return this.level && { m: this.level.map, x: this.sx, y: this.sy, r: this.sr, a: this.al };
+  }
   /** What is drawn at a point of the window, for a press; with `near`, or so many pixels beside it. */
   idAt(x: number, y: number, near = 0): string | undefined {
     if (!this.on || this.plane.moving) return undefined;
@@ -251,11 +259,11 @@ export class MapView {
         const r = m.middle.r * S * p.k;
         return { x: p.x + m.middle.x * S * p.k, y: p.y + m.middle.y * S * p.k, r, w: r * 2, h: r * 2 };
       },
-      solids: () => {
+      solids: (but = '') => {
         const m = self.level?.map;
         const box = (q: DOMRect, heavy: number): Solid => ({ box: [q.x, q.y, q.right, q.bottom], heavy });
         const host = self.host.getBoundingClientRect();
-        const over = [...self.covers, ...[...document.querySelectorAll('.map-strip, .call[data-size=small], .whohere, .map-steps button, .rim, .horizon b, .hints, .saying')].map((e) => e.getBoundingClientRect()).filter((q) => q.width)];
+        const over = [...self.covers, ...[...document.querySelectorAll('.map-strip, .call[data-size=small], .whohere, .map-steps button, .rim, .horizon b, .hints, .saying, .zoomer, .maybe-ghost, .maybe-card, .maybe-round, .maybe-more:not([hidden])')].filter((e) => !but || !e.matches(but)).map((e) => e.getBoundingClientRect()).filter((q) => q.width)];
         return [
           ...over.map((q) => box(q, 8)),
           ...(self.doors.hidden ? [] : self.boxes).map((q) => box(q, 4)),

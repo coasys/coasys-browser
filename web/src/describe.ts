@@ -46,6 +46,8 @@ export interface Description {
   colour?: number;
   /** The name of an icon of its kind. */
   icon?: string;
+  /** Of what is suggested in a call, those with the lowest number come first. */
+  first?: number;
   fields: Field[];
   inside: Inside[];
   deeds: Deed[];
@@ -91,7 +93,7 @@ export function readDescription(t: Tree): Description {
   const kept = part(t, 'KEPT_BY');
   const name = text(t, 'NAME');
   const it: Description = {
-    address: String(t[1] ?? ''), kind: text(t, 'KIND'), name, label: textOf(t, 'LABEL') ?? words(name), whatFor: text(t, 'WHAT_FOR'), colour: number(t, 'COLOUR'), icon: textOf(t, 'ICON'),
+    address: String(t[1] ?? ''), kind: text(t, 'KIND'), name, label: textOf(t, 'LABEL') ?? words(name), whatFor: text(t, 'WHAT_FOR'), colour: number(t, 'COLOUR'), icon: textOf(t, 'ICON'), ...(number(t, 'SUGGEST') === undefined ? {} : { first: number(t, 'SUGGEST') }),
     fields: all(t, 'FIELD').map(fieldOf),
     inside: all(t, 'INSIDE').map((i) => ({ name: text(i, 'NAME'), label: textOf(i, 'LABEL') ?? words(text(i, 'NAME')), kind: textOf(i, 'KIND') ?? 'GROUP', whatFor: text(i, 'WHAT_FOR'), colour: number(i, 'COLOUR'), icon: textOf(i, 'ICON'), section: text(i, 'SECTION'), one: Boolean(part(i, 'ONE')), urgent: textOf(i, 'URGENT'), page: textOf(i, 'PAGE'), connects: connectsOf(i), is: all(i, 'IS').map((x) => ({ what: String(x[1]), field: textOf(x, 'FIELD') })), ...(textOf(i, 'ADDRESS') ? { at: textOf(i, 'ADDRESS') } : {}) })),
     deeds: all(t, 'ACTION').map((a) => ({ name: text(a, 'NAME'), label: textOf(a, 'LABEL') ?? text(a, 'NAME'), whatFor: text(a, 'WHAT_FOR'), confirm: text(a, 'CONFIRM'), held: text(a, 'HELD') })),

@@ -214,12 +214,12 @@ await sm.choose('Payment works');
 ok('tree: the chosen thing’s talk', await reads(sm, 'till take cards') && await hint(sm, 'Payment works'), await said(sm));
 await sm.tree(false);
 await sm.clear();
-await sm.page.locator('.bar [data-mode=list]').click();
+await sm.page.locator('.viewswitch [data-way=list]').click();
 await sm.settle(900);
 await sm.page.locator('.frame.current [data-id$="door"], .frame.current .row', { hasText: 'The door opens' }).first().click();
 ok('list: the chosen thing’s talk', await reads(sm, 'under the mat') && await hint(sm, 'The door opens'), await said(sm));
 await sm.shot('3-list');
-await sm.page.locator('.bar [data-mode=data]').click();
+await sm.page.locator('.viewswitch [data-way=map]').click();
 await sm.settle(900);
 
 // Deleted, its talk goes with it; taken back, both are there.

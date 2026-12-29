@@ -2,7 +2,7 @@
  * Content of other people that means harm, drawn by We's block components: once with the content policy of the page and once
  * with it switched off, so that it is seen what the page itself does. Needs only the page: `scripts/serve.sh`.
  */
-import { base, counter, launch } from './lib.mjs';
+import { base, counter, launch, lookAs } from './lib.mjs';
 const { ok, end } = counter();
 const JS = 'java\tscript:top.harm=(top.harm||"")+"';
 const HTML = 'data:text/html,<script>opener&&(opener.harm=1);parent.harm=1</script>';
@@ -72,7 +72,7 @@ for (const [form, value] of Object.entries(FORMS)) for (const bypassCSP of [true
   await page.evaluate(() => window.browser.plane.go(window.browser.world.wayTo('circle|Poll')));
   await page.waitForFunction(() => window.browser.plane.settled());
   // By what they do: the same two buttons have other names in the old way.
-  for (const mode of ['data', 'view']) { await page.locator(`.bar [data-mode=${mode}]`).first().click(); await page.waitForTimeout(400); }
+  for (const way of ['map', 'view:']) { await lookAs(page, way); await page.waitForTimeout(400); }
   const frame = page.locator('.frame.current .rect');
   const name = `${form}, ${bypassCSP ? 'without' : 'with'} the policy`;
   const words = await frame.innerText();

@@ -6,7 +6,7 @@
  *   PORT=… [PART=dark|light|phone|still|some|lots] node scripts/check-read.mjs [folder for pictures]
  */
 import { many, place, STATES } from './affairs.mjs';
-import { counter, launch, person, poll } from './lib.mjs';
+import { counter, launch, lookAs, person, poll } from './lib.mjs';
 const { ok, end } = counter();
 const does = (part) => !process.env.PART || process.env.PART === part;
 const browser = await launch();
@@ -17,7 +17,7 @@ const open = async (name, look, [width, height], text) => {
   await p.settle(700);
   return p;
 };
-const way = async (p, word) => { await p.page.locator('.map-legend .place button', { hasText: word }).click(); await p.page.waitForTimeout(800); await p.settle(400); };
+const way = async (p, word) => { await lookAs(p.page, word === 'Tree' ? 'tree' : 'map'); await p.page.waitForTimeout(800); await p.settle(400); };
 /** What is in the window: of each thing whether it can be read, and what lies on what. */
 const see = (p) => p.page.evaluate(() => {
   const { world, plane, map } = window.browser;

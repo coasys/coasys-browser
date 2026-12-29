@@ -6,7 +6,7 @@
  *
  *   PORT=… node scripts/check-theme.mjs [folder for pictures]
  */
-import { counter, launch, choose, person } from './lib.mjs';
+import { choose, counter, launch, lookAs, person } from './lib.mjs';
 const { ok, end } = counter();
 const shots = process.argv[2];
 const browser = await launch();
@@ -205,7 +205,7 @@ for (const look of ['glow-dark', 'glow-light']) for (const scope of ['', 'global
   const p = await person(context, { shots, name: `theme-map-${look}${scope && '-whole'}-`, shut: true, one: true });
   const { page } = p;
   const box = (id) => page.locator(`.map-place[data-id="${id}"]`);
-  const press = async (id, to) => { await box(id).locator(`.switch button[data-to=${to}]`).evaluate((e) => e.click()); await p.until(([i, m]) => document.querySelector(`.map-place[data-id="${i}"]`)?.dataset.mode === m, [id, to]); await p.settle(200); };
+  const press = async (id, to) => { if (await page.evaluate((i) => window.browser.plane.current === i, id)) await lookAs(page, to === 'map' ? 'map' : 'view:'); else await box(id).locator(`.switch button[data-to=${to}]`).evaluate((e) => e.click()); await p.until(([i, m]) => (document.querySelector(`.map-place[data-id="${i}"]`)?.dataset.mode ?? 'map') === m, [id, to]); await p.settle(200); };
   // What the canvas is drawn with has to be what the page round it says now, and not what it said before.
   const state = () => page.evaluate(() => {
     const { map } = window.browser;
@@ -221,7 +221,7 @@ for (const look of ['glow-dark', 'glow-light']) for (const scope of ['', 'global
   const said = [];
   for (const [id, theme] of [['tool-library|', 'workshop'], ['field-guide|', 'moss'], ['tool-library|', 'workshop']]) {
     await p.go('examples|', id);
-    await box(id).waitFor();
+    await page.locator('.viewswitch [data-way^="view:"]').first().waitFor();
     const before = await state();
     await press(id, 'view');
     const [open, live] = [await state(), await text(id)];
@@ -237,7 +237,6 @@ for (const look of ['glow-dark', 'glow-light']) for (const scope of ['', 'global
   await p.go();
   const out = (await state()).on;
   await p.go('examples|', 'tool-library|');
-  await box('tool-library|').waitFor();
   await p.until(() => document.querySelector('.map-place')?.dataset.mode === 'view');
   await page.evaluate(() => window.browser.mode('list'));
   await p.until(() => !document.querySelector('.map-place') && !document.getElementById('app').dataset.themed);

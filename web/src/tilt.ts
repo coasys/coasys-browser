@@ -382,7 +382,6 @@ export class Tilt {
       if (b.dataset.tilt) this.toggle();
       else if (b.dataset.measure) { this.measure = b.dataset.measure; this.tip(true); }
     });
-    addEventListener('wheel', (e) => { if (e.target instanceof Element && e.target.closest('.map-tilt')) e.stopImmediatePropagation(); }, { capture: true });
     addEventListener('keydown', this.onKey, true);
     addEventListener('pointerover', (e) => {
       const t = e.target instanceof Element ? e.target.closest('button') : null;

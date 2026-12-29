@@ -145,6 +145,8 @@ export class Views {
   view = (what: string, source: string): string | undefined => this.find(source, what, '')?.id ?? this.own.view(what);
   /** The view for one thing. */
   card = (what: string, size: 'small' | 'large', source: string): string | undefined => this.find(source, what, size)?.id ?? this.own.card(`${what} ${size}`);
+  /** The names of all that fit: beside the one that counts there can be others, mine and those of the space. */
+  all = (what: string, size: Brought['size'], source: string): string[] => this.list(source).filter((b) => !b.bad && b.size === size && b.fits.includes(what)).map((b) => b.id);
   brought = (what: string, source: string): boolean => Boolean(this.find(source, what, ''));
   /** Whether a name of the engine's is one of these, and which. */
   which = (source: string, id: string): Brought | undefined => this.list(source).find((b) => b.id === id);

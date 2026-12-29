@@ -100,7 +100,7 @@ const covers = (p) => p.page.evaluate(() => {
   const { map } = window.browser;
   const stage = document.querySelector('.stage').getBoundingClientRect();
   const names = [...map.said.values()].filter(([x, y, r, d]) => hit(new DOMRect(x + stage.x, y + stage.y, r - x, d - y))).length;
-  const pieces = [...document.querySelectorAll('.map-near > button, .bar button, .tools button, .sift button, .map-legend button, .call, .rail button, .map-takes .taker, .rim button, .whohere button')].filter((e) => getComputedStyle(e).visibility !== 'hidden' && hit(e.getBoundingClientRect())).map((e) => `${e.className} ${e.textContent.slice(0, 20)}`);
+  const pieces = [...document.querySelectorAll('.map-near > button, .bar button, .tools button, .sift button, .viewswitch button, .map-side button, .call, .rail button, .map-takes .taker, .rim button, .whohere button')].filter((e) => getComputedStyle(e).visibility !== 'hidden' && hit(e.getBoundingClientRect())).map((e) => `${e.className} ${e.textContent.slice(0, 20)}`);
   const inside = b.x >= 0 && b.right <= innerWidth && b.y >= 0;
   return { names, pieces, inside };
 });
@@ -127,7 +127,7 @@ await mira.page.keyboard.press('Escape');
 await mira.settle(600);
 
 // The list.
-await mira.page.locator('.bar [data-mode=list]').click();
+await mira.page.locator('.viewswitch [data-way=list]').click();
 await mira.settle(900);
 const rows = () => mira.page.evaluate(() => [...document.querySelectorAll('.list-row .name b')].map((b) => b.textContent).sort());
 const select = mira.page.locator('.sift select[name=since]');
@@ -138,7 +138,7 @@ ok('and leaves in the list just what is new or changed', await poll(async () => 
 ok('over the list it covers neither the filter nor a row', await clear(mira) && await mira.page.evaluate(() => { const b = document.querySelector('.since').getBoundingClientRect(); return [...document.querySelectorAll('.sift .line > *, .list-row .name b, .list-head, .list-cols .head')].every((e) => { const q = e.getBoundingClientRect(); return !q.width || q.y >= b.bottom - 1 || q.bottom <= b.y + 1 || q.x >= b.right || q.right <= b.x; }); }), await covers(mira));
 await mira.shot('3-list');
 await mira.page.locator('.sift .clear').click();
-await mira.page.locator('.bar [data-mode=data]').click();
+await mira.page.locator('.viewswitch [data-way=map]').click();
 await mira.settle(1500);
 await press('3 messages');
 await mira.settle(1500);
@@ -236,7 +236,7 @@ await mira.page.locator('.since .x').click();
 // ---- a place that was left as a list ----
 await clock(mira, 3 * NIGHT + 20 * MIN);
 await enter(mira, 'mira');
-await mira.page.locator('.bar [data-mode=list]').click();
+await mira.page.locator('.viewswitch [data-way=list]').click();
 await mira.settle(1500);
 await home(mira);
 await write(make('listed', 'Written while the place was left as a list', 'red'));
@@ -246,7 +246,7 @@ await clock(mira, 4 * NIGHT);
 await mira.go(at('mira'));
 ok('also in a place that was left as a list', await poll(async () => (await line(mira))?.slice(1).join(', ') === '1 new', 20000), [await line(mira), await mira.page.evaluate(() => window.browser.world.modeOf(window.browser.plane.current))]);
 await mira.page.locator('.since .x').click();
-await mira.page.locator('.bar [data-mode=data]').click();
+await mira.page.locator('.viewswitch [data-way=map]').click();
 await mira.settle(1500);
 await home(mira);
 

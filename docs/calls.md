@@ -1,0 +1,109 @@
+# Chat, calls and people
+
+[README](../README.md) · [Bridge](bridge.md) · [Map](map.md) · **Calls** · [Kinds and views](kinds-and-views.md) · [Node](node.md) · [Checks](checks.md)
+
+Who is there, what they write, and what they say. File names without a folder are in `web/src`.
+
+1. [Chat](#chat)
+2. [Calls](#calls)
+3. [What is said](#what-is-said)
+4. [What is found in it](#what-is-found-in-it)
+5. [Who is where](#who-is-where)
+6. [People](#people)
+
+![A call with five people on the map](img/call.jpg)
+
+## Chat
+
+Every shared place has a chat (`side.ts`, `talk.ts`, `trees/chat.tree`), with what the space already has for messages:
+
+- **At the space:** what its shapes offer as one text tied to it. When a shape says it is one of the interfaces `chat.tree` is
+  `FOR`, only those count. In a space of We it is We's own talk (`ad4m/we.ts`): typed texts in the collection its record names as `root`.
+- **At a thing:** a text that hangs on that thing; in a space of We a comment (a `reply` in its `responses`). A thing nothing can
+  hang on has no chat. A line written at a thing never goes to the whole space.
+- **Where nothing can be a line,** the first message puts We's two kinds in (`begin-talk`, of the kind `rules`: the browser's own panel asks
+  for it, and the engine refuses it to every view). Not before all of the space is here. Its collection has the same address at everybody.
+- **Who may only read** gets what others wrote (`SHOWS` in the tree, beside `CAN`) and no field.
+
+`?why=1` says why there is a chat here, or why not.
+
+Something new that somebody else said while one was elsewhere is a small lilac sign at its thing on the map, at the space at home, and at the
+Talk button for the place one is in (`unread.ts`). The space says who said something last and where (`NEWS`, from the last 60 lines of each
+kind); how far one has read is kept on this device alone. At home that is asked of spaces with We's kinds; of others it is known once one was in.
+
+## Calls
+
+A call (`call.ts`, `trees/call.tree`) needs a shape with the interface `call.tree` is `FOR`, and a space that can carry it: by
+signals, or by the executor when everybody is at it. The call is a record. The media is the client's own session (`ad4m/media.ts`), over a line of its own that is
+open during a call only.
+
+- **What is sent** (`devices.ts`): "Muted" is said when the call was told to send nothing and has done it. If that is not sure, it says
+  so. A camera that is off is let go. The screen takes the place of the camera: a call has one picture of each person.
+- **Who is in it:** where the space carries signals, who is there now (`presence.ts`). Each page writes into the online status of its
+  agent where it is, with a number that goes up every 10 seconds, for others who read it. What counts here is who is heard (`around.ts`, below). Elsewhere it is the list
+  of the record, and the call says that this list can be wrong.
+- **The end:** the last one out writes it. Whoever leaves looks on for up to a minute, so two that leave at once end it too. When
+  every page died nobody writes an end: the record stays open, and the call is not offered any more.
+- **Before it** (`lobby.ts`) one sees oneself, picks the devices and hears whether one is heard. It can be left out from then on.
+- **A line that breaks** is made again by the client. "Join again" makes a new one by hand; the call stays the same.
+- **One way for all:** by the relay of a node only when everybody is at it. Each says which way they go, and from person to person wins.
+  A node may say that it passes calls on and nobody gets to it: that is known when it listens on its own computer alone (`sfu.status`,
+  `web/src/node/passes.ts`), and otherwise after eight seconds without a packet. Then all go from person to person.
+- **The switch** “Send the call through the node (SFU)”, behind the button with the devices, is one choice for the whole call. It goes
+  round with its number in what each says of where they are; the last one counts (`web/src/ways.ts`).
+- **No way:** who can not be reached after 25 seconds is named in a sentence. The servers in between (STUN, TURN) are those of the node's setting
+  `sfu_ice_servers`; without it there is public STUN and no relay, as in We.
+- **Servers of one's own** (`ice.ts`): the part "Connection", beside the devices in a call and before it, takes addresses (stun:, turn:, turns:)
+  with a name and a password. They are kept on the device only and used beside those of the node, in calls from person to person. A call
+  that is going on joins again by itself. Checked over a relay by `scripts/check-ice.mjs`.
+- **Two who press "Call" at once:** whoever is alone in the later call goes over to the other.
+
+In a space with the shapes of the Coasys app a call is one of its collections, and it is written as We writes it (`ad4m/we.ts`): the
+same record, the same room, so that both programs should meet in it. That was not tried with We itself.
+
+A relay is set up on the page of the node (`web/src/node/relay.ts`): an address, a name and a password, or a password alone, from which the
+node makes a name for each person. The password goes from the field into the setting and is in no tree one can read, no answer and no log. "Try the relay" lets
+two ends in the page meet over it. One relay is enough when either side has it. It counts when the node starts again.
+
+![What was said in a call, beside the map](img/talk.jpg)
+
+## What is said
+
+`transcript.ts`: one switch for all who are in the call. Each one's own node writes down their own microphone with its speech model, so who
+said a line is who signed it. The lines are texts of the call with `source: spoken`. "Not me" leaves one out, muted writes nothing. Speech
+is told from silence by We's code, in the page.
+
+It is read in the panel of the chat (`side.ts`). While one is in a call that has a tab "Transcript": all lines, who said each and when, the
+newest in sight unless one reads further up, and faint below them what is heard of oneself and is not a line yet. When somebody switches it on,
+everybody in the call is told in one line that it goes into the chat of the place. What is typed meanwhile goes into that chat, also at the
+level of the call itself. After it the call is an entry there ("Call, 28 Dec 21:50, 34 min, Mira and Yuki, 212 lines"), and a press opens
+what was said. A call of We has no end in its record: it is as long as till the last word in it.
+
+## What is found in it
+
+`ad4m/found.ts`: AD4M's auto-processor, with the names and the query of We, so there is one of it for a call. A space with shapes of its own
+can have it too, when one says that it is a call and one that it is a message (`talkForm` in `ad4m/we.ts`): the beginning "Working group" does. One node reads, and all see
+it. The kinds it looks for are those whose shape has a sentence that says when one is meant; `Relationship` is left out, for it can not be drawn here.
+What it makes is a record with a mark over it: "Keep" takes the mark away, "Skip" the record. "Keep all" is for new things only; a change to
+something that was there before is looked at one by one, because a small model suggests wrong ones. AD4M has no rule for each kind that keeps by itself.
+
+The level of a call is a canvas that begins empty. On it stands what was found, and what was there before and is spoken of by name (half of
+the words of its name in one line, two at least). "Said in 3 lines" is counted the same way: the model does not say which line a thing came from.
+
+## Who is where
+
+`around.ts`, `ad4m/around.ts`: over the signals of the link language, to everybody who is in the space, and to nobody else. Each page says which
+level it is at when that changes and every 8 seconds. Whoever is silent for 25 seconds is gone, a pointer after 4; who leaves is gone at once. A page nobody
+looks at for a minute stops, unless it is in a call. A pointer is sent as a part of the thing it is over. The eye in the row switches it off.
+None of it is a record.
+
+## People
+
+A person is a node at their DID: `RECORD <did> ( OF person, NAME, PICTURE, about, DID )`. The source reads it from the public
+perspective of that agent, in the words of WE, Flux or the launcher (`ad4m/people.ts`), once, and again after five minutes when somebody
+looks. A name is what somebody says about themselves. So the DID is in the title of every name and on the person's page, and it stands
+beside the name (`ALIKE`) where two people of a space have the same one, and where somebody is called "You". Letters of other alphabets
+that look alike are not noticed. A picture comes from a language the executor has already, never from an address on the web.
+
+A shared space has a group `People`, for a session that may ask who is in it (`neighbourhood:READ`), and "Invite" on its rim: an action of
+kind `copy`, which the host copies and sends nowhere.

@@ -13,6 +13,8 @@ export interface Ask {
   id: string;
   title: string;
   params: Param[];
+  /** Start a new edit from the record, not from a cancelled or refused draft. */
+  fresh?: boolean;
   /** What is there now, by field. */
   now: Record<string, unknown>;
   confirm?: string;
@@ -140,6 +142,7 @@ export class Hands {
     return Date.now() - this.shutAt < 1500;
   }
   private begin(ask: Ask, box: HTMLElement, over?: () => void): void {
+    if (ask.fresh) for (const p of ask.params) this.drafts.delete(`${ask.id}>${p.name}`);
     this.chrome?.(box);
     const at = (this.open = { ask, box, step: 0, values: {}, fill: () => {}, over });
     box.addEventListener('keydown', (e) => {

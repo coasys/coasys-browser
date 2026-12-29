@@ -1,0 +1,118 @@
+# Sign-in, the node, and the program
+
+[README](../README.md) · [Bridge](bridge.md) · [Map](map.md) · [Calls](calls.md) · [Kinds and views](kinds-and-views.md) · **Node** · [Checks](checks.md)
+
+A node is an AD4M executor: the program that keeps the spaces. This page is about how the browser gets to one, what it shows of it, and the desktop program that brings its own.
+
+1. [Your own AD4M spaces](#your-own-ad4m-spaces)
+2. [The node, behind the gear](#the-node-behind-the-gear)
+3. [Your host](#your-host)
+4. [From a web browser to the node of the program](#from-a-web-browser-to-the-node-of-the-program)
+5. [As a program, with a node of its own](#as-a-program-with-a-node-of-its-own)
+6. [A new identity, from the program](#a-new-identity-from-the-program)
+
+## Your own AD4M spaces
+
+"Connect AD4M", bottom right. Coasys Connect does the rest: a window opens, the person chooses a device and sees what is asked.
+"Connect" may read and write, "Connect to look only" may read. The session is kept for the tab (`sessionStorage`, `web/src/ad4m/kept.ts`),
+so a reload stays connected, and a node that is away is waited for. A new tab gets it from an open one, by a `BroadcastChannel`. "Disconnect"
+forgets it in every tab and ends it at the node. Nothing is in `localStorage`: it goes with the
+tab, and a session that is not renewed ends within an hour. The page people sign in on is `dev.coasys.id` while coasys.id is not up; `VITE_CONNECT` sets
+another one when the page is built. It has to allow the address this page is served from. For a node without an identity: `#ad4m=http://127.0.0.1:12000&token=…` after the address. It is taken out of the address
+bar at once, and the page asks before it connects: whoever made the link chose the node.
+A node takes the token of its socket in the address only. So where a connection fails, the browser's own line about it in its console
+shows the token; the page itself writes it nowhere.
+The AI of the node is asked for only in a build with `VITE_CONNECT_AI=yes` (`web/src/node/byConnect.ts`), as the one on the web is (`netlify.toml`). Without it the sign-in page
+gets no right whose name has a space in it: an older one refused that.
+
+A source is called `<executor>/<uuid>`, and the executor itself `<executor>/node`, where the executor is its address: `127.0.0.1:12000`.
+These are names for this page. What is kept or sent to others has to go by the `ADDRESS` of the space.
+
+What a session may do is decided by its token, at the executor: one that looks only was given no right to write. In the page the
+reads go over a socket that lets nothing else through (`reader.ts`), and writes over the node's own line, only from `act`. That
+keeps the page's own code honest, and binds nobody else.
+
+## The node, behind the gear
+
+The gear opens the page of the node one is connected to, or of an example. It is no circle: it is what carries them. The page
+(`sheet.ts`) is made from the node's description and its `CAN`. It knows the names of some lists, to put them in the order WE's Settings has. All else comes from the description: so a setting that is new there is here, with the
+control for its type. What takes several calls (the profile, the AI on this computer, trying a model, an app that asks) is in `web/src/node/own.ts`, named under `by` in the
+description; for who reads the trees it is like the rest. `scripts/check-sheet.mjs` adds three settings to a description and looks for them.
+
+The executor sets up the model for writing it picks itself and has no call to name another. So the program (`desktop/electron/models.js`) lets the person choose from
+`desktop/models.json` (the list of AD4M at the pinned commit: `node scripts/desktop-models.mjs ../ad4m` writes it anew), fetches that file, checks its sum, and enters it in the
+executor's selection. All else is done by the executor. Joining an identity publishes this computer's empty profile over the one that was there: the program reads that one before, and
+the page writes it again once.
+
+What a node says about itself stands in one file, `web/src/node/description.json`, in a form the executor could answer by itself.
+`scripts/node-description.mjs <ad4m checkout> <commit>` reads names, types, choices and sentences from the executor's code; what is written
+by hand stays, and is named under `hand`. Without arguments it prints which is which. The calls themselves, their params and guards come from the
+handler map (`map.json`, by `scripts/node-map.mjs`). No file outside `web/src/node`, `web/src/ad4m` and `web/src/machine` names one
+(`scripts/check-names.mjs`).
+
+A list that grows at its end (a field of `TYPE lines`) has one component, `lines.ts`. Hosting and wallet are drawn by views that are
+trees (`trees/node/`), as if the node had brought them; "As a plain list" shows the same without. What moves money, and what joins or
+resets the wallet, is offered with the node's own question and is not sent from here (`held` in the description).
+
+`web/src/machine` is what no executor can answer when it is off: is it running, start, stop, the last lines of its log file, its data
+folder, its version. The same three calls. A web page has none and says so; `?machine=1` in the build for the checks has one that is not real.
+
+`?closed=1` also shows what the caller may not do, with the reason. `?node=all` offers every write the map has for a perspective.
+
+How this is checked: [checks.md](checks.md#the-node-and-the-door).
+
+## Your host
+
+What is about other people on this node stands on a page of its own, one row in the list ("Your host"): a group of the description
+that has a `PAGE`. `web/src/node/host.ts` puts several calls together: how it stands (`trees/node/host.tree` draws it), the address
+and its check, the link of an invitation. Money is read there and never sent. Memory, processor and disk are measured by the
+program (`desktop/electron/load.js`); a page in a web browser says that it can not.
+
+- **The address for others** is written to `public_origins` together with the addresses of this computer. As soon as one is named
+  no other counts, so without them the owner would be shut out of the page on the own computer.
+- **The check** goes there as a guest does, over https and the socket, with no key. It is made from this computer: it does not
+  prove that people elsewhere get through.
+- **An invitation** is a link to `/invite` of the sign-in page (`VITE_CONNECT`), host and secret behind the `#`.
+- **Spaces of guests** are in the executor's list for its operator, with their names. The browser leaves them out.
+
+## From a web browser to the node of the program
+
+"Use it from a web browser" gives `http://127.0.0.1:4177/#node=http://127.0.0.1:<port>` (`VITE_PAGE` names another page): an address,
+and no key. The page asks for the sign-in, and the window of Connect shows the node as a proposal that nobody picked yet. Only an
+address of this computer is taken from such a link. Chrome asks once whether the sign-in page may reach programs on this computer.
+The sign-in page has to allow it in its own policy too.
+
+## As a program, with a node of its own
+
+`desktop/` is a small Electron host: the page of `web/`, and an executor that runs while the window is open. `desktop/pack.sh` makes one
+AppImage. The executor is the one AD4M's CI built for the commit in `desktop/executor.json`, taken only with the sum that stands there.
+
+- **One folder**, `~/.coasys-browser-dev`, with a mark in it. A folder without that mark, or for another universe, is refused (`folder.js`).
+- **The first time** a person is led through a few steps (`guide.ts`): who they are, their name and picture, an AI of their own. The steps are a tree of the
+  machine (`GUIDE` at `machine|Setup`), and what is on a step is a place like any other. Each can be skipped, and is in the settings later.
+- **The identity** is made, brought back or linked in a window of its own (`desktop/identity`, We's `identity-portal`), with its own session, scheme and preload.
+  The keeper of the master key is AD4M's `ad4m-custody`, a process beside the node (`scripts/keeper.mjs` builds it). It has a folder of its own here and is not
+  let near the keyring: We's development app has its keys there under the same names. The page hears how a step ended, and what is public.
+- **Copies** (`copy.js`): everything in one file, sealed with a password. **Care** (`care.js`): too little room, and data of a newer version, are said before the
+  node is started on it.
+- **The database** a new node begins with comes along empty, made by the packed executor (`scripts/empty.mjs`): that was most of a first start.
+- **The agent** is made without a question. Its passphrase is random, sealed by the keyring of the system; without one it is in a file for
+  this user only, and the app says so (`key.js`). It is never made anew when the keyring does not answer.
+- **The node** (`node.js`) has a port of its own away from 12000 to 13000, and another key for every start, in its environment. It ends when the
+  window is closed, and when the program dies. One that ends by itself is started again three times; then the page shows its last lines.
+- **The page** comes from the package at `coasys-browser://app/`, sandboxed, with the content policy of the web build. It stays where it is; links
+  to the web and to mail go to the browser of the system. It is given `window.coasysHost` and nothing else (`web/src/machine/host.ts`).
+- Universe `development`; `COASYS_BROWSER_UNIVERSE=local` for checks.
+
+A new space can begin with the shapes and flows of a tree (`BEGINNINGS` in `scenario.ts`, written by `ad4m/dna.ts`), or with those of the Coasys app
+as We makes them (`scripts/coasys-shapes.mjs`).
+
+How it is packed and checked: [checks.md](checks.md#the-program).
+
+## A new identity, from the program
+
+After the 12 words the keeper of the master key (`ad4m-custody`, AD4M #2339) wants an email address checked, where the universe has
+identity services. That happens on their page, `/email`, in the person's browser: there is the captcha, and nothing here goes around
+it. The page sends one token back to `127.0.0.1`, to the keeper, and the window goes on by itself. The address and the code never
+come to this program. `desktop/electron/pageOpener.js` opens the page in the keeper's place; `desktop/identity/email.ts` draws the
+two screens that We's window does not have yet.

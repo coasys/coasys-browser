@@ -328,11 +328,18 @@ if (process.env.AD4M_WORLD) {
   await o.shot('04-languages');
   await n.go('App');
   await o.page.waitForTimeout(300);
-  ok('an app can have its access taken away, after a question', (await n.main.locator(':is(button, we-button)', { hasText: 'Take its access away' }).count()) === 1);
+  const away = n.main.locator('we-button[text="Take its access away"], we-button', { hasText: 'Take its access away' });
+  const granted = await away.count();
+  await away.first().click();
+  ok('an app can have its access taken away, after a question', granted >= 1 && (await o.until(() => /Take the access of .* away\?/.test(document.querySelector('.sheet main .edit')?.innerText ?? ''))), [granted, await n.text()]);
   await o.shot('05-apps');
+  await o.page.keyboard.press('Escape');
   await n.go('Model');
   await n.main.locator(':is(button, we-button)', { hasText: 'Add a model' }).first().click();
-  ok('a model is made by its fields: choices, and an endpoint from the list', /New model: Name|New model: name/i.test(await n.text()), await n.text());
+  ok('a model is made by its fields: what it is for is a choice', /Add a model: Used for · 1 of 5.*Chat.*Search.*Transcription.*Speech/is.test(await n.text()), await n.text());
+  await o.page.waitForTimeout(600);
+  const at = await o.page.locator('.frame.current .sheet .edit').first().evaluate((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), innerHeight]; });
+  ok('and the question stands where it is seen', at[0] >= 0 && at[1] <= at[2], at);
   await o.shot('06-models');
   await o.page.keyboard.press('Escape');
 
@@ -421,6 +428,10 @@ if (process.env.AD4M_WORLD) {
   ok('somebody with a few rights sees what those are for', (await tools(few).nav()).join() === `${AREAS},Apps that ask,What was used,This machine`, await tools(few).nav());
   await few.shot('01-start');
   await nothingPromised('somebody with a few rights', tools(few));
+  await tools(few).go('ai');
+  const told = (await tools(few).text());
+  ok('without the right to the AI of the node, “AI & connections” says so, and not that one is not connected', /AI of (the|your) node/.test(told) && !/Connect to your node to set up AI/.test(told), told);
+  await few.shot('02-ai-without-the-right');
   errors.push(...o.errors, ...few.errors);
 }
 ok('no errors in the pages', errors.length === 0, errors);

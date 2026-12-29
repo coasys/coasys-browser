@@ -53,7 +53,7 @@ await w.go(`${s}|`);
 await page.evaluate(() => window.browser.open('agent'));
 ok('without a model on the node it is said in one sentence', await poll(async () => /needs a language model, and your node has none yet/.test(await text('.agent')), 6000), await text('.agent'));
 await page.locator('.agent button', { hasText: 'Set up the AI' }).click();
-ok('and a press leads to where one is set up', await poll(async () => /AI on this computer|local AI/i.test(await text('.frame.current .sheet main')), 8000), await text('.frame.current .sheet main'));
+ok('and a press leads to where one is set up', await poll(async () => /Where models run/.test(await text('.frame.current .sheet main')) && (await text('.frame.current .sheet nav [aria-current=true] .blabel')) === 'AI & connections', 8000), await text('.frame.current .sheet main'));
 await w.settle();
 const at = await rpc('ai.addEndpoint', { name: 'scripted', kind: 'OPEN_AI_COMPATIBLE', baseUrl: `http://127.0.0.1:${PORT}`, capabilities: ['chat'] });
 const one = await rpc('ai.addModel', { model: { name: 'scripted', modelType: 'LLM', endpointId: at.id ?? at, remoteModel: 'scripted', nativeTools: true } });

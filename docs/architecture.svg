@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 812" width="1000" height="812" role="img" aria-label="The parts of the browser: the page, the engine, the port, four sources, and AD4M below them" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"><style>.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace}</style><defs><marker id="a8fc4ff" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8fc4ff"/></marker><marker id="affab73" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffab73"/></marker><marker id="a86e3b6" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#86e3b6"/></marker><marker id="ab9a2ff" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b9a2ff"/></marker><marker id="af3a6e4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f3a6e4"/></marker></defs><rect width="1000" height="812" rx="16" fill="#0f1130"/>
+<text x="30" y="42" font-size="24" fill="#fff" font-weight="700" text-anchor="start" data-most="950">The parts, and who may talk to whom</text>
+<rect x="30" y="66" width="640" height="112" rx="12" fill="#1c2a55" stroke="#8fc4ff" stroke-width="2"/>
+<text x="44" y="93" font-size="18" fill="#fff" font-weight="700" text-anchor="start" data-most="616">The page · web/src · TypeScript</text>
+<text x="44" y="119" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="616">Map, list and camera, chat, calls, forms, questions to the person.</text>
+<text x="44" y="142" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="616">renderer.tsx draws a finished view with the components of WE.</text>
+<path d="M180,262 L180,184" fill="none" stroke="#ffab73" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#affab73)"/>
+<text x="192" y="229" font-size="16" fill="#ffab73" font-weight="600" text-anchor="start" data-most="80">patches</text>
+<path d="M330,184 L330,262" fill="none" stroke="#8fc4ff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a8fc4ff)"/>
+<text x="342" y="229" font-size="16" fill="#8fc4ff" font-weight="600" text-anchor="start" data-most="80">presses</text>
+<rect x="30" y="268" width="440" height="136" rx="12" fill="#33253f" stroke="#ffab73" stroke-width="2"/>
+<text x="44" y="295" font-size="18" fill="#fff" font-weight="700" text-anchor="start" data-most="416">The engine · crates · Rust</text>
+<text x="44" y="321" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="416">Reads a view, fills it with data,</text>
+<text x="44" y="344" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="416">keeps its state, says what changed.</text>
+<text x="44" y="367" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="416">It does not know AD4M.</text>
+<path d="M590,184 L590,446" fill="none" stroke="#8fc4ff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a8fc4ff)" marker-start="url(#a8fc4ff)"/>
+<text x="580" y="340" font-size="14" fill="#8fc4ff" font-weight="400" text-anchor="end" data-most="104">the page’s own</text>
+<text x="580" y="358" font-size="14" fill="#8fc4ff" font-weight="400" text-anchor="end" data-most="104">map and forms</text>
+<path d="M250,410 L250,446" fill="none" stroke="#ffab73" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#affab73)" marker-start="url(#affab73)"/>
+<rect x="30" y="452" width="640" height="46" rx="23" fill="#0a0c26" stroke="#8fc4ff" stroke-width="2.5"/>
+<text x="350" y="481" font-size="18" fill="#fff" font-weight="700" text-anchor="middle" data-most="600">The port: open · act · changes. Only trees pass.</text>
+<rect x="30" y="542" width="151" height="74" rx="12" fill="#18343f" stroke="#86e3b6" stroke-width="2"/>
+<text x="44" y="569" font-size="18" fill="#fff" font-weight="700" text-anchor="start" data-most="127">Spaces</text>
+<text x="44" y="595" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="127">web/src/ad4m</text>
+<path d="M105,504 L105,536" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)" marker-start="url(#a86e3b6)"/>
+<rect x="193" y="542" width="151" height="74" rx="12" fill="#18343f" stroke="#86e3b6" stroke-width="2"/>
+<text x="207" y="569" font-size="18" fill="#fff" font-weight="700" text-anchor="start" data-most="127">The node</text>
+<text x="207" y="595" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="127">web/src/node</text>
+<path d="M268,504 L268,536" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)" marker-start="url(#a86e3b6)"/>
+<rect x="356" y="542" width="151" height="74" rx="12" fill="#18343f" stroke="#86e3b6" stroke-width="2"/>
+<text x="370" y="569" font-size="18" fill="#fff" font-weight="700" text-anchor="start" data-most="127">Computer</text>
+<text x="370" y="595" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="127">web/src/machine</text>
+<path d="M431,504 L431,536" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)" marker-start="url(#a86e3b6)"/>
+<rect x="519" y="542" width="151" height="74" rx="12" fill="#1c2a55" stroke="#8fc4ff" stroke-width="2"/>
+<text x="533" y="569" font-size="18" fill="#fff" font-weight="700" text-anchor="start" data-most="127">Examples</text>
+<text x="533" y="595" font-size="14" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="127">trees/data</text>
+<path d="M594,504 L594,536" fill="none" stroke="#8fc4ff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a8fc4ff)" marker-start="url(#a8fc4ff)"/>
+<path d="M181,590 L190,590" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)"/>
+<path d="M90,622 L90,712" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)" marker-start="url(#a86e3b6)"/>
+<text x="102" y="655" font-size="14" fill="#86e3b6" font-weight="400" text-anchor="start" data-most="90">reads,</text>
+<text x="102" y="673" font-size="14" fill="#86e3b6" font-weight="400" text-anchor="start" data-most="90">link events</text>
+<path d="M268,622 L268,712" fill="none" stroke="#86e3b6" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a86e3b6)" marker-start="url(#a86e3b6)"/>
+<text x="280" y="655" font-size="14" fill="#86e3b6" font-weight="400" text-anchor="start" data-most="190">writes of the spaces,</text>
+<text x="280" y="673" font-size="14" fill="#86e3b6" font-weight="400" text-anchor="start" data-most="190">settings, signals</text>
+<rect x="30" y="718" width="940" height="70" rx="12" fill="#122b33" stroke="#86e3b6" stroke-width="2"/>
+<text x="44" y="745" font-size="18" fill="#fff" font-weight="700" text-anchor="start" data-most="916">AD4M executor (“the node”)</text>
+<text x="44" y="771" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="916">Decides what a session may do. Keeps signed links, answers model queries, shares them with other nodes.</text>
+<rect x="700" y="66" width="270" height="112" rx="12" fill="#1c2a55" stroke="#8fc4ff" stroke-width="2"/>
+<text x="714" y="93" font-size="18" fill="#fff" font-weight="700" text-anchor="start" data-most="246">Views are trees</text>
+<text x="714" y="119" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="246">trees/*.tree, or a text that</text>
+<text x="714" y="142" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="246">somebody put into a space</text>
+<path d="M835,184 L835,224 L440,224 L440,262" fill="none" stroke="#8fc4ff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#a8fc4ff)"/>
+<rect x="700" y="268" width="270" height="158" rx="12" fill="#262357" stroke="#b9a2ff" stroke-width="2"/>
+<text x="714" y="295" font-size="18" fill="#fff" font-weight="700" text-anchor="start" data-most="246">Taken from WE</text>
+<text x="714" y="321" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="246">Components, themes, icons.</text>
+<text x="714" y="344" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="246">The rules of its expressions.</text>
+<text x="714" y="367" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="246">Three templates, turned into</text>
+<text x="714" y="390" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="246">trees by a script.</text>
+<path d="M694,300 L630,300 L630,184" fill="none" stroke="#b9a2ff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#ab9a2ff)"/>
+<path d="M694,390 L476,390" fill="none" stroke="#b9a2ff" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#ab9a2ff)"/>
+<rect x="700" y="460" width="270" height="156" rx="12" fill="#351f45" stroke="#f3a6e4" stroke-width="2"/>
+<text x="714" y="487" font-size="18" fill="#fff" font-weight="700" text-anchor="start" data-most="246">Past the port</text>
+<text x="714" y="513" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="246">Not trees, on purpose:</text>
+<text x="714" y="536" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="246">· the sign-in</text>
+<text x="714" y="559" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="246">· sound and picture of a call</text>
+<text x="714" y="582" font-size="16" fill="#d5d9fb" font-weight="400" text-anchor="start" data-most="246">· sound for the speech model</text>
+<path d="M835,622 L835,712" fill="none" stroke="#f3a6e4" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#af3a6e4)" marker-start="url(#af3a6e4)"/>
+</svg>

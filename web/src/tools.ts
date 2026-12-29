@@ -73,6 +73,9 @@ export class Tools {
     this.line.setAttribute('role', 'status');
     this.more.setAttribute('role', 'dialog');
     this.more.setAttribute('aria-label', 'All kinds');
+    // What stands in the bar does not move while a hand is at it. When the hand is gone it is looked at again.
+    host.hang.seats = { most: () => (host.phone() ? MOST_PHONE : MOST), still: () => Boolean(this.held) || !this.more.hidden || (!host.phone() && this.el.matches(':hover')) };
+    this.el.onpointerleave = () => this.look();
     this.more.hidden = this.aim.hidden = this.lit.hidden = this.tag.hidden = this.el.hidden = this.zoom.hidden = this.line.hidden = true;
     this.writer = new Writer({
       hang: host.hang,
@@ -111,9 +114,9 @@ export class Tools {
     host.world.onUndo = () => queueMicrotask(() => this.look());
     // Somebody is at a button or a field: the keys are for that.
     addEventListener('focusin', (e) => { if (e.target instanceof Element && !host.stage.contains(e.target) && e.target !== document.body) this.armed = false; });
-    addEventListener('pointerdown', (e) => { if (!this.more.hidden && e.target instanceof Node && !this.more.contains(e.target) && !this.el.contains(e.target)) this.more.hidden = true; }, true);
+    addEventListener('pointerdown', (e) => { if (!this.more.hidden && e.target instanceof Node && !this.more.contains(e.target) && !this.el.contains(e.target)) this.shut(); }, true);
     host.plane.onGround = (e) => this.double(e);
-    host.plane.listeners.path.add(() => { this.put(); this.writer.end('away'); this.more.hidden = true; });
+    host.plane.listeners.path.add(() => { this.put(); this.writer.end('away'); this.shut(); });
     host.plane.listeners.camera.add(() => this.writer.tie());
     host.plane.listeners.drawn.add(() => this.writer.tie());
   }
@@ -196,7 +199,7 @@ export class Tools {
     return out;
   }
   private all(kinds: BarKind[]): void {
-    if (!this.more.hidden) return void (this.more.hidden = true);
+    if (!this.more.hidden) return this.shut();
     const find = el('input');
     find.placeholder = 'find a kind';
     find.setAttribute('aria-label', 'Find a kind');
@@ -210,23 +213,29 @@ export class Tools {
         b.dataset.tint = tintOf(k.hue);
         b.title = k.whatFor;
         b.append(icon(k.icon), el('span', 'w', k.label));
-        b.onclick = (e) => { this.more.hidden = true; this.choose(k, e.detail === 0); };
+        b.onclick = (e) => { this.shut(); this.choose(k, e.detail === 0); };
         return b;
       }));
     };
     find.oninput = fill;
     this.more.onkeydown = (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.more.hidden = true; this.el.querySelector<HTMLElement>('[data-tool="more"]')?.focus(); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.shut(); this.el.querySelector<HTMLElement>('[data-tool="more"]')?.focus(); }
       else if (e.key === 'Enter' && e.target === find) { e.preventDefault(); e.stopPropagation(); list.querySelector<HTMLButtonElement>('button')?.click(); }
     };
     fill();
     const to = this.host.kinds();
     const further = el('button', 'further', 'More kinds …');
     further.type = 'button';
-    further.onclick = () => { this.more.hidden = true; to?.(); };
+    further.onclick = () => { this.shut(); to?.(); };
     this.more.replaceChildren(find, list, ...(to ? [further] : []));
     this.more.hidden = false;
     find.focus({ preventScroll: true });
+  }
+
+  private shut(): void {
+    if (this.more.hidden) return;
+    this.more.hidden = true;
+    queueMicrotask(() => this.look());
   }
 
   // ---- a kind in the hand ----

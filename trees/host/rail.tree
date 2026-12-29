@@ -46,7 +46,7 @@ VIEW
         THEN
           we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "danger" ), PROP ( NAME data-host-error, EXPR "thing.fields.error" ), TEXT ( EXPR "thing.fields.error" ) )
       IF
-        TEST ( EXPR "thing.fields.node" )
+        TEST ( EXPR "thing.fields.node && (local.expanded || thing.fields.narrow != 'true')" )
         THEN
           we:text ( PROP ( NAME variant, VALUE "caption" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-host-node, EXPR "thing.fields.node" ), TEXT ( EXPR "thing.fields.node" ) )
       we:button
@@ -61,7 +61,10 @@ VIEW
             SET_LOCAL ( NAME expanded, EXPR "thing.fields.narrow == 'true' ? false : local.expanded" )
             CALL ( PROFILE page, NAME go, ARGS ( ARG "leave" ) )
         we:icon ( PROP ( NAME name, VALUE "sign-out" ), PROP ( NAME size, VALUE "sm" ) )
-        we:text ( PROP ( NAME fontSize, VALUE "300" ), TEXT "Disconnect" )
+        IF
+          TEST ( EXPR "local.expanded" )
+          THEN
+            we:text ( PROP ( NAME fontSize, VALUE "300" ), TEXT "Disconnect" )
       IF
         TEST ( EXPR "local.expanded || thing.fields.narrow != 'true'" )
         THEN

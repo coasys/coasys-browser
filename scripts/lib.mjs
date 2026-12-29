@@ -193,3 +193,6 @@ export const misread = (page) => page.evaluate(() => {
   });
   return { cut, strange, named: map.said.size };
 });
+
+/** A copied link begins with the app's public page. A check opens it on its own page, never out there. */
+export const onThisPage = (link) => (link.startsWith('https://app.coasys.app/#') ? `${base}/${new URL(link).hash}` : '');

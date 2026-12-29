@@ -6,7 +6,9 @@
  *   PORT=… AD4M_WORLD=… node scripts/check-link.mjs [folder for pictures]
  */
 import { readFileSync } from 'node:fs';
-import { Ad4mClient, base, counter, launch, person, poll, sourceOf } from './lib.mjs';
+import { randomBytes } from 'node:crypto';
+import { Ad4mClient, base, counter, launch, onThisPage, person, poll, sourceOf } from './lib.mjs';
+const { Perspective } = await import(new URL('../web/node_modules/@coasys/ad4m/lib/index.js', import.meta.url));
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
 const { ok, end } = counter();
 const browser = await launch();
@@ -35,10 +37,11 @@ await choose(mira, TWO);
 const copy = mira.page.locator('.inspector button[data-link]');
 ok('beside a chosen thing: “Copy link”', await copy.isVisible().catch(() => false) && (await copy.innerText()) === 'Copy link');
 await copy.click().catch(() => {});
-const link = await mira.page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
+const copied = await mira.page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
+const link = onThisPage(copied);
 const url = (() => { try { return new URL(link); } catch { return undefined; } })();
 const held = new URLSearchParams(url?.hash.slice(1) ?? '');
-ok('it is a link to this page, with the place and the thing and no token', url?.origin === base && !url.search && [...held.keys()].sort().join() === 'thing,to' && held.get('to').startsWith('neighbourhood://') && held.get('thing') === 'soa://two' && ![world.mira.token, world.mira.admin].some((t) => t && link.includes(t)), link);
+ok('it is a link to the app, with the place and the thing and no token', copied.startsWith('https://app.coasys.app/#') && !url.search && [...held.keys()].sort().join() === 'thing,to' && held.get('to').startsWith('neighbourhood://') && held.get('thing') === 'soa://two' && ![world.mira.token, world.mira.admin].some((t) => t && link.includes(t)), link);
 ok('and it says who can use it', await mira.until(() => /copied.*can join/i.test(document.querySelector('.saying:not([hidden])')?.innerText ?? '')), await mira.page.locator('.saying').innerText());
 
 // Somebody who is in the place, at another node.
@@ -119,6 +122,51 @@ await page.waitForFunction(() => window.browser, null, { timeout: 30000 });
 ok('after the sign-in it leads there', await there({ page }, TWO), await stands({ page }));
 await load({ page }, `${base}/#${new URLSearchParams({ to: shared ?? '', thing: 'soa://nothing' })}`);
 ok('a thing that is not there: it says so, in the place', await page.waitForFunction(() => /not here/.test(document.querySelector('.saying:not([hidden])')?.innerText ?? ''), null, { timeout: 60000 }).then(() => true, () => false) && !(await stands({ page }))?.home, [await stands({ page }), await page.evaluate(() => document.querySelector('.saying')?.innerText)]);
+// ---- to the place itself: what “Invite” copies ----
+
+const invited = `${base}/#${new URLSearchParams({ to: shared ?? '' })}`;
+await load(mira, `${base}/`);
+await mira.go(at('mira'));
+await mira.page.locator('.bar [data-invite]').click();
+const given = await mira.page.locator('.bar-ask input').inputValue();
+ok('“Invite” gives a link to the app, with the place alone', given.startsWith('https://app.coasys.app/#') && onThisPage(given) === invited, given);
+await load(yuki, onThisPage(given) || base);
+const inPlace = async (p) => { const s = await stands(p); return Boolean(s && !s.home && !s.chosen); };
+ok('who is in it goes there, and is not asked', await poll(() => inPlace(yuki), 40000) && !(await yuki.page.locator('dialog.goto[open]').count()), await stands(yuki));
+
+// A place nobody but Mira is in yet: by the link, and by pasting it.
+const mc = new Ad4mClient(world.mira.url, world.mira.admin);
+const fresh = async (name) => {
+  const own = await mc.perspective.add(name);
+  const lang = await mc.languages.applyTemplateAndPublish(world.template, JSON.stringify({ SERVER_URL: world.linkUrl, UID: randomBytes(8).toString('hex'), name }));
+  return mc.neighbourhood.publishFromPerspective(own.uuid, lang.address, new Perspective([]));
+};
+const isIn = async (to) => (await outside.perspective.all()).some((x) => x.sharedUrl === to);
+const toPlace = (to) => `${base}/#${new URLSearchParams({ to })}`;
+const [walk, paste] = [await fresh('Night walk'), await fresh('Tool shed')];
+await load(tomas, toPlace(walk));
+await asked().waitFor({ timeout: 30000 }).catch(() => {});
+const words = await asked().innerText().catch(() => '');
+ok('who is not in it is asked, about the place and about nothing that was sent', /leads into a place/.test(words) && /you are in it/.test(words) && !/was sent/.test(words), words);
+await tomas.shot('4-asked-place');
+await asked().locator('button.yes').click().catch(() => {});
+ok('“Join” joins and leads into the place', await poll(() => isIn(walk), 120000) && await poll(() => inPlace(tomas), 120000), [await stands(tomas), await tomas.page.locator('.saying').innerText().catch(() => '')]);
+await load(tomas, `${base}/`);
+await poll(async () => (await stands(tomas))?.home, 10000);
+await tomas.page.locator('.land-words [data-make="join"]').click();
+await tomas.page.locator('.land-ask :is(textarea, input)').first().fill(` https://app.coasys.app/#${new URLSearchParams({ to: paste })} `);
+await tomas.page.keyboard.press('Enter');
+ok('the whole link pasted into “Join with a link” joins too', await poll(() => isIn(paste), 120000), await tomas.page.locator('.land-words').innerText());
+
+// Without a sign-in a link to a place is kept as well.
+const bare = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+await bare.goto(invited);
+ok('without a sign-in it is kept for the tab', await bare.waitForFunction(() => !location.hash && JSON.parse(sessionStorage.getItem('goto') ?? 'null')?.to, null, { timeout: 20000 }).then(() => true, () => false));
+await bare.goto('about:blank');
+await bare.goto(`${base}/#ad4m=${world.yuki.url}&token=${world.yuki.token}`);
+await bare.waitForFunction(() => window.browser, null, { timeout: 30000 });
+ok('and followed after the sign-in', await poll(() => inPlace({ page: bare }), 40000), await stands({ page: bare }));
+
 ok('no mistakes on the pages', ![mira, yuki, tomas].some((p) => own(p.errors).length) && !own(errors).length, [mira.errors, yuki.errors, tomas.errors, errors]);
 await browser.close();
 end();

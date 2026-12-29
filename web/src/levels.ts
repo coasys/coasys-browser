@@ -820,6 +820,12 @@ export class Levels {
     return this.actionsOf(id).filter((a) => !['edit', 'place', 'put', 'take'].includes(a.kind)).map((a) => ({ ...this.asking(`${id}/!${a.name}`, source, address, a, a.params, Object.fromEntries(a.params.filter((p) => p.now !== undefined).map((p) => [p.name, p.now]))), danger: a.kind === 'delete' || Boolean(a.confirm) }));
   }
   noteOf = (id: string): string => this.rimNote(id);
+  /** The link a shared place is joined with, as something to ask: nothing where the place is mine alone. */
+  invite(source: string): Ask | undefined {
+    const id = `${source}|`;
+    const action = this.actionsOf(id).find((a) => a.kind === 'copy' && a.name === 'invite');
+    return action && this.asking(`${id}/!${action.name}`, source, '', action, []);
+  }
   /** What else is offered at the level one is in: on its rim, not as circles. */
   rim(id: string): Rim | undefined {
     const { source, address, field, make } = split(id);
@@ -1152,9 +1158,6 @@ export class Levels {
   /** The home as a land does not get nearer or further: it is scrolled where not all of it fits (`home.ts`). */
   stays(id: string): boolean {
     return id === this.root && this.modeOf(id) === 'data';
-  }
-  apart(id: string): boolean {
-    return id === EXAMPLES || this.isSpace(id);
   }
   /** A space, whatever is known of it: it has an orb. */
   isSpace(id: string): boolean {

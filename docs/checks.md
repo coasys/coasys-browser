@@ -39,6 +39,7 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     node scripts/check-ask-room.mjs                               # the line at the bottom: its three heights, in a call, on a phone, and nothing on anything
     node scripts/check-begin.mjs                                 # signed out: one green way in with the Coasys ID, the same at home and in the examples
     node scripts/check-home-wheel.mjs                             # at home the camera stays: the wheel only scrolls the land, and leads out of no place
+    node scripts/check-way-home.mjs                               # the wheel and a pinch lead from a thing to its place and home, and the picture of the place never flashes
     node scripts/check-wheel.mjs                                  # every page and panel goes with the wheel to its end, and is not left by it
     node scripts/measure.mjs --rounds=2 "--case=5 live=live=5&tick=250"
     node scripts/treecost.mjs
@@ -94,7 +95,7 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/check-undo.mjs                      # what I did last taken back, by two people at two nodes; after world-hand.mjs
     AD4M_WORLD=… [PART=…] node scripts/check-hand.mjs             # moving, putting below, connecting; after world-hand.mjs. Parts at once need a world each
     AD4M_WORLD=… [CASE=we,bare] node scripts/check-below.mjs      # any thing below any other, with the older kinds of We too; the List and the tree follow
-    AD4M_WORLD=… node scripts/check-link.mjs                      # a link to one thing, and where one was after a reload; after world-who.mjs
+    AD4M_WORLD=… node scripts/check-link.mjs                      # a link to one thing and to a place, joining by it, and where one was after a reload; after world-who.mjs
     node scripts/check-pace.mjs                                   # 60 pictures a second with 650 things and five of them
     AD4M_WORLD=… node scripts/check-ways.mjs                      # through the node, directly, and the switch between
     AD4M_WORLD=… node scripts/world-talk.mjs                      # a space as We makes it, and one with nothing in it: new for each run

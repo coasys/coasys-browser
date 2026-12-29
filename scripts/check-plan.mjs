@@ -109,8 +109,8 @@ async function plan() {
 ok('an empty place asks both what they want to work with', (await Promise.all(both.map(([, w]) => poll(async () => (await cards(w).count()) === 4, 30000)))).every(Boolean));
 // Before anything else: talk.
 // The link for the others is the first thing one needs: its box lies under nothing.
-await mira.page.locator('.rim button', { hasText: 'Invite' }).click();
-const box = mira.page.locator('.over > .edit.copying');
+await mira.page.locator('.bar [data-invite]').click();
+const box = mira.page.locator('.edit.bar-ask.copying');
 await box.waitFor({ timeout: 5000 });
 ok('the box with the link to invite with lies under none of the cards', await box.evaluate((e) => [...e.querySelectorAll('input, button')].every((x) => { const r = x.getBoundingClientRect(); return [0.1, 0.5, 0.9].every((f) => e.contains(document.elementFromPoint(r.x + r.width * f, r.y + r.height / 2))); })), await box.innerText());
 await mira.shot('0-invite');

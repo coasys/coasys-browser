@@ -7,7 +7,7 @@ import { counter } from './lib.mjs';
 const root = new URL('..', import.meta.url).pathname;
 const files = (dir) => readdirSync(`${root}${dir}`, { recursive: true }).filter((f) => /\.(ts|tsx|rs)$/.test(f)).map((f) => `${dir}/${f}`);
 const own = [...files('web/src').filter((f) => !/^web\/src\/(ad4m|node|machine|wasm)\//.test(f)), ...files('crates')];
-const views = ['record', 'raw', 'bar', 'chat', 'call', 'callbar', 'canvas', 'describe'].map((v) => `trees/${v}.tree`);
+const views = ['record', 'raw', 'bar', 'chat', 'call', 'callbar', 'canvas'].map((v) => `trees/${v}.tree`);
 const methods = Object.keys(JSON.parse(readFileSync(`${root}web/src/node/map.json`, 'utf8')).methods);
 // The shapes of the test spaces, and of the Coasys app.
 const shapes = ['Topic', 'Message', 'Comment', 'Step', 'Person', 'Item', 'Loan', 'Observation', 'Perspective', 'TextBlock', 'CollectionBlock', 'TaskBlock', 'Conversation'];

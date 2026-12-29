@@ -14,7 +14,6 @@
 .landed > svg .far { stroke: var(--we-role-border); stroke-width: 1; }
 .landed > svg .line { stroke: var(--mint); stroke-width: 2; transition: stroke-width 0.15s; }
 .landed > svg .glow { stroke: var(--mint); stroke-width: 5; opacity: 0.5; }
-.landed > svg .host { stroke: var(--dim); stroke-width: 1.5; stroke-dasharray: 3 7; }
 .landed.crossing > svg .line { stroke-width: 5; }
 [data-home] .ground { opacity: 0; }
 .ground { transition: opacity 0.3s; }
@@ -23,6 +22,7 @@
 .land-words { pointer-events: none; }
 .land-words button { pointer-events: auto; }
 .land-words .side { position: absolute; font-size: calc(11px * var(--land)); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; color: var(--dim); }
+.land-words .veil { position: absolute; }
 .land-words .side.own { color: var(--we-role-accent-text); }
 .land-words .acts { position: absolute; display: flex; gap: 8px; }
 .pill { height: calc(36px * var(--land)); padding: 0 15px 0 12px; border-radius: 99px; border: 1.5px solid var(--dim); display: inline-flex; align-items: center; gap: 7px; font-weight: 600; font-size: calc(13.5px * var(--land)); white-space: nowrap; color: var(--we-role-text); background: color-mix(in srgb, var(--page) 74%, transparent); cursor: pointer; }
@@ -34,9 +34,6 @@
 .pill.danger { border-color: var(--we-role-danger); }
 .pill.quiet { border-color: transparent; background: none; color: var(--dim); }
 .pill:disabled { opacity: 0.45; cursor: default; border-color: var(--line); }
-.pill.chip { position: absolute; height: calc(32px * var(--land)); border: 1px solid var(--line); font-size: calc(12.5px * var(--land)); color: var(--dim); }
-.pill.chip::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--we-role-accent-text); }
-.pill.chip.host::before { background: none; border: 1.5px solid var(--dim); }
 /* Why a place did not come. */
 .land-words .refused { position: absolute; display: flex; align-items: center; gap: 10px; max-width: min(420px, calc(100vw - 24px)); padding: 7px 8px 7px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--we-role-danger); font-size: 13px; pointer-events: auto; overflow-wrap: anywhere; }
 .land-words .none { position: absolute; left: 50%; translate: -50% 0; width: min(560px, calc(100% - 40px)); display: grid; justify-items: center; gap: 8px; text-align: center; }
@@ -50,8 +47,8 @@
 [data-home] .ad4m.ad4m > .making { top: calc(var(--bar) + 14px); bottom: auto; }
 [data-home][data-making='mine'] .ad4m.ad4m > .making { top: auto; bottom: 14px; }
 [data-home]:has(.ad4m > .making:not([hidden]))[data-making='mine'] .hints { display: none; }
-/* A page with a node of its own has one way to it here: the one at the left. */
-[data-home] .ad4m[data-own] > .open { display: none; }
+/* Who is connected has their device beside them on the line. */
+[data-home] .ad4m:is([data-own], [data-in]) > .open { display: none; }
 
 /* Where nothing is there is nothing to filter. */
 [data-home]:not([data-list]):has(.land-words .none) .sift .show { display: none; }
@@ -152,8 +149,8 @@
   .land-card { left: 8px; right: 8px; bottom: 8px; width: auto; }
   .onland > .faces { display: block; }
   .land-question .end { flex-direction: column; align-items: stretch; }
-  .land-words .side { font-size: 11px; }
-  /* The node stands on the land: one way to it is enough here. */
+  .land-words .side { font-size: 11px; letter-spacing: 0.02em; }
+  /* I stand on the land, or in the row: one way to sign in is enough here. */
   [data-home] .ad4m > .open { display: none; }
 }
 /* What else is chosen beside the name of a new place. */
@@ -180,6 +177,8 @@
 .linkline .param input { width: 100%; box-sizing: border-box; min-height: 32px; padding: 4px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--we-role-text); font: inherit; }
 .linkline [data-state='yes'] { color: var(--we-role-accent); }
 .linkline [data-state='no'] { color: var(--we-role-danger, #e66); }
+/* However long it is, the button at its end is in sight. */
+.edit.land-ask:has(.extras) > .go { position: sticky; bottom: 0; z-index: 1; justify-self: stretch; align-self: stretch; min-height: 36px; box-shadow: 0 0 0 8px var(--surface), 0 10px 0 8px var(--surface); }
 .land-ask .extras { flex: none; display: flex; flex-direction: column; gap: 8px; }
 .land-card h3 .named, .card h3 .named { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
 .land-card h3 .named:hover, .card h3 .named:hover { text-decoration: underline dotted; }

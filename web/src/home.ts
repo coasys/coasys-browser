@@ -8,7 +8,7 @@
 import { dressForm, mayLook } from './dressing';
 import { APP } from './brand';
 import type { Ask } from './hands';
-import { type Box, boxOf, fixed, held, type Shore, sizeAt, type Spot, xy } from './land';
+import { type Box, boxOf, fixed, held, meOn, type Shore, sizeAt, type Spot, xy } from './land';
 import { icon as icon2 } from './icon';
 import { EXAMPLES, type Levels, type Seen, split } from './levels';
 import { tintOf } from './look';
@@ -31,10 +31,10 @@ export const SIGNS = {
 };
 /** How it stands with the others, said short and in a sentence. Nothing is said of what is not known. */
 export const STATES: Record<string, { word: string; say: string; sign: string }> = {
-  sharing: { word: 'Sharing it…', say: 'Your node is making a language for it and publishing it. This can take a minute.', sign: SIGNS.sync },
-  joining: { word: 'Joining', say: 'Your node is joining. Nothing of it is here yet.', sign: SIGNS.sync },
+  sharing: { word: 'Sharing it…', say: 'Your host is making a language for it and publishing it. This can take a minute.', sign: SIGNS.sync },
+  joining: { word: 'Joining', say: 'Your host is joining. Nothing of it is here yet.', sign: SIGNS.sync },
   coming: { word: 'Syncing', say: 'Not all of it has come from the others yet.', sign: SIGNS.sync },
-  broken: { word: 'Not connected', say: 'What connects it with the others could not be installed on your node. What you write here stays here.', sign: SIGNS.off },
+  broken: { word: 'Not connected', say: 'What connects it with the others could not be installed on your host. What you write here stays here.', sign: SIGNS.off },
 };
 /** While it is being shared neither word is true yet. */
 export const kindWord = (p: Seen, long = true): string => (p.state === 'sharing' ? '' : p.kind === 'private' ? 'Only me' : p.kind === 'read' ? 'Read only' : p.kind === 'examples' ? 'To look at' : p.kind === 'unknown' ? '' : p.people > 1 ? (long ? `Shared · ${p.people} people` : `${p.people} people`) : 'Shared');
@@ -78,10 +78,11 @@ export interface HomeHost {
   door(): void;
   /** How far the way to a node is, and what one can press on it. */
   way: { way: Way; signIn(): void; other(): void };
-  node(): void;
   call(id: string): void;
   say(text: string): void;
   nav(): number;
+  /** Shows the names that are hidden while others see my screen. */
+  unveil(): void;
 }
 
 export class Home {
@@ -139,6 +140,16 @@ export class Home {
     if (!this.world.land) this.world.links(this.world.root);
     return this.world.land?.shore;
   }
+  /** How far one has scrolled, for who stands on the land. */
+  get scrolled(): number {
+    return this.up;
+  }
+  /** Back to where the line is in the window, and I on it. */
+  toLine(): void {
+    const [from, t0] = [this.up, performance.now()];
+    const step = (): void => { const p = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : Math.min(1, (performance.now() - t0) / 420); this.scroll(from * (1 - p) ** 3); if (p < 1) requestAnimationFrame(step); };
+    step();
+  }
   private frame = (id: string): HTMLElement | undefined => this.plane.element([this.world.root, id]);
   private orb = (id: string): HTMLElement | undefined => this.frame(id)?.querySelector<HTMLElement>(':scope > .orb') ?? undefined;
 
@@ -181,8 +192,7 @@ export class Home {
   // ---- the ground ----
 
   private ground(s: Shore): void {
-    const kept = this.world.carrier();
-    const now = JSON.stringify([s, kept, this.host.nav()]);
+    const now = JSON.stringify([s, this.host.nav()]);
     if (now === this.drawn) return;
     this.drawn = now;
     const { w, h, line, bow, horizon } = s;
@@ -199,8 +209,7 @@ export class Home {
       ${Array.from({ length: 7 }, (_, i) => { const q = i ? 0.6 ** i : 0; return `<path class="far" d="${arc(horizon + span * q, bow * (0.2 + 0.8 * q))}" opacity="${i ? (0.22 + 0.6 * q).toFixed(2) : 0.9}"/>`; }).join('')}
       <path d="${mine}" fill="url(#land-mine)"/><path d="${mine}" fill="url(#land-lit)"/>
       ${[0.36, 0.7].map((q) => `<path class="far" d="${arc(line + s.ground * q, bow * (1 + q * 1.4))}" opacity=".45"/>`).join('')}
-      <path class="glow" d="${arc(line, bow)}" filter="url(#land-soft)"/><path class="line" d="${arc(line, bow)}"/>
-      ${kept && !kept.here ? `<path class="host" d="${arc(line + 9, bow)}"/>` : ''}`;
+      <path class="glow" d="${arc(line, bow)}" filter="url(#land-soft)"/><path class="line" d="${arc(line, bow)}"/>`;
   }
   /** The words and the buttons on the land, each on the side of the line it is about. */
   private write(s: Shore): void {
@@ -210,7 +219,8 @@ export class Home {
     const { note } = world.making();
     const none = !world.land!.stays.some((p) => p.id !== EXAMPLES);
     const { way } = host.way;
-    const now = JSON.stringify([s, makes.map((m) => [m.name, m.label, m.side]), kept, note, none, way]);
+    const veils = world.veils() && world.land!.stays.some((p) => p.side === 'mine');
+    const now = JSON.stringify([s, makes.map((m) => [m.name, m.label, m.side]), kept, note, none, way, veils]);
     if (now === this.said) return;
     this.said = now;
     const at = fixed(s);
@@ -228,6 +238,11 @@ export class Home {
       put(el('span', 'side out', 'Shared with others'), `left:24px;top:${at.out.top + 6}px`),
       put(el('span', 'side own', 'Only you'), `left:24px;top:${at.mine.top + 5}px`),
     ];
+    if (veils) {
+      const shows = put(press('Show names', () => host.unveil(), 'veil'), `left:24px;top:${at.mine.top + 26}px`);
+      shows.title = 'You share your screen, so the names of your private places are hidden.';
+      kids.push(shows);
+    }
     if (none) {
       const say = (side: 'mine' | 'out', head: string, text: string, buttons: HTMLElement[], top: number): void => {
         const box = put(el('div', 'none'), `top:${top}px`);
@@ -237,12 +252,12 @@ export class Home {
         kids.push(box);
       };
       say('out', 'With others', kept ? 'Were you sent a link? Join with it. Or make a place and invite people to it.' : 'Places you share or join stand on this side of the line.', row('out'), s.horizon + (s.line - s.horizon) * 0.26);
-      const low = s.line + s.ground * 0.16;
+      const low = s.line + Math.max(s.ground * 0.16, meOn(s).me.d / 2 + 10);
       const anew = press('Sign in anew', () => host.way.signIn(), 'quiet');
       if (!kept && way.now === 'going') say('mine', `Connecting to ${way.host}…`, way.slow ? 'It is slow to answer. You are still signed in, and this page goes on trying.' : 'You are signed in. Your places stand here in a moment.', way.slow ? [anew] : [], low);
       else if (!kept && way.now === 'looking') say('mine', 'One moment…', 'Looking whether you are signed in.', [], low);
       else if (!kept && way.host) say('mine', 'Begin here.', 'Sign in where you were last, and your places stand here.', [press(`Sign in at ${way.host}`, () => host.way.signIn(), 'fill'), press('Another host', () => host.way.other(), 'quiet')], low);
-      else say('mine', 'Begin here.', !kept ? 'Connect your node, and your places stand here.' : `Make a place for your notes and tasks. ${kept.here ? 'Nobody else sees it' : `It is not shared with anybody. Your node is kept at ${kept.host}`}. You can share it later.`, kept ? row('mine').map((b) => (b.classList.add('fill'), b)) : [press('Connect your node', () => host.door(), 'fill')], low);
+      else say('mine', 'Begin here.', !kept ? 'Connect your host, and your places stand here.' : `Make a place for your notes and tasks. ${kept.here ? 'Nobody else sees it' : `It is not shared with anybody. Your host is kept at ${kept.host}`}. You can share it later.`, kept ? row('mine').map((b) => (b.classList.add('fill'), b)) : [press('Connect your host', () => host.door(), 'fill')], low);
     } else {
       const [up, down] = [put(el('div', 'acts'), `right:${right}px;top:${at.join.top}px`), put(el('div', 'acts'), `right:${right}px;top:${at.make.top}px`)];
       up.append(...row('out'));
@@ -256,10 +271,6 @@ export class Home {
       line.append(el('span', '', note), press('Good', () => world.forget(world.root)));
       kids.push(line);
     }
-    const chip = put(press(kept ? `Your node · ${kept.here ? 'this computer' : `kept at ${kept.host}`}` : way.now === 'going' ? `Connecting to ${way.host}…` : 'No node connected', () => (kept ? host.node() : host.door()), 'chip'), `left:${s.phone ? 10 : 18}px;top:${s.h - 12 - 32 * s.f}px`);
-    chip.classList.toggle('host', !kept?.here);
-    // Without a node, and with nothing here, the one button in the middle says what to do.
-    if (kept || !none) kids.push(chip);
     this.words.replaceChildren(...kids);
   }
 
@@ -279,7 +290,7 @@ export class Home {
     }
   }
   private paint(f: HTMLElement, id: string, b: Box, spot: Spot): void {
-    const p = this.world.seen(id);
+    const p = this.world.shownAs(id);
     const s = this.world.land!.shore;
     const pending = this.world.asked?.id === id;
     // The faces keep clear of each other, however big the ring is.
@@ -516,7 +527,7 @@ export class Home {
   private tell(): void {
     const id = this.lit!;
     const { world } = this;
-    const p = world.seen(id);
+    const p = world.shownAs(id);
     const land = world.land;
     const spot = land?.at.get(id);
     if (!land || !spot) return this.light(undefined);
@@ -548,10 +559,10 @@ export class Home {
       r.append(join);
       rows.push(r);
     }
-    if (p.kind === 'private' && p.state !== 'sharing') rows.push(!kept || kept.here ? row(SIGNS.node, '', 'Only on your node, ', strong('this computer'), '. It is never sent.') : row(SIGNS.node, '', 'On your node, which is kept at ', strong(kept.host), '. Not shared with anybody.'));
+    if (p.kind === 'private' && p.state !== 'sharing') rows.push(!kept || kept.here ? row(SIGNS.node, '', 'Only on your host, ', strong('this computer'), '. It is never sent.') : row(SIGNS.node, '', 'On your host, which is kept at ', strong(world.veils() ? 'a computer elsewhere' : kept.host), '. Not shared with anybody.'));
     const state = STATES[p.state];
     if (state) rows.push(row(state.sign, '', strong(state.word), ` · ${state.say}`));
-    else if (p.order) rows.push(row(SIGNS.ok, '', strong('In order'), ' · your node has what the others have.'));
+    else if (p.order) rows.push(row(SIGNS.ok, '', strong('In order'), ' · your host has what the others have.'));
     const [open, near, far] = [press('Open', () => void this.plane.enter(id), 'fill', SIGNS.open), press('Nearer', again(() => world.stepPlace(id, -1, true)), '', SIGNS.near), press('Further', again(() => world.stepPlace(id, 1, true)), '', SIGNS.far)];
     open.dataset.go = 'yes';
     for (const [b, way] of [[near, -1], [far, 1]] as const) {
@@ -668,15 +679,15 @@ export class Home {
     this.light(undefined);
     if (p.side === 'mine') {
       const it = world.carried(id, 'share');
-      if (!it) return this.ask({ head: `“${p.name}” can not be shared from here.`, say: ['This session may not do on your node what that takes: making a language for the place, and publishing it. Nothing was changed.'], options: [{ text: 'Put it back', run: back, back: true }] });
+      if (!it) return this.ask({ head: `“${p.name}” can not be shared from here.`, say: ['This session may not do on your host what that takes: making a language for the place, and publishing it. Nothing was changed.'], options: [{ text: 'Put it back', run: back, back: true }] });
       const kept = world.carrier();
       const line = world.linking?.();
       return this.ask({
         extra: line?.el,
         head: `Share “${p.name}” with other people?`,
-        say: [`Now only you can see it${kept && !kept.here ? `, and it is kept at ${kept.host}` : ', and it is only on your node'}. If you share it:`],
-        list: ['everything in it goes to each person who joins, and stays on their nodes;', 'you can not take that back later;', 'it gets a link. Whoever has the link can join, so you choose who by whom you give it to.'],
-        note: 'Your node does this in three steps: it makes a language for this place, publishes it, and then the place. That can take a minute, and until then the place is only yours.',
+        say: [`Now only you can see it${kept && !kept.here ? `, and it is kept at ${kept.host}` : ', and it is only on your host'}. If you share it:`],
+        list: ['everything in it goes to each person who joins, and stays on their hosts;', 'you can not take that back later;', 'it gets a link. Whoever has the link can join, so you choose who by whom you give it to.'],
+        note: 'Your host does this in three steps: it makes a language for this place, publishes it, and then the place. That can take a minute, and until then the place is only yours.',
         options: [{ text: 'Share it', cls: 'fill', run: () => {
           world.wantAt('out', spot);
           world.askAt(id, spot);
@@ -690,7 +701,7 @@ export class Home {
     const near: Spot = { u: spot.u, t: 0.001 };
     this.ask({
       head: p.kind === 'examples' ? 'The examples are not yours.' : `“${p.name}” can not become only yours.`,
-      say: [p.kind === 'examples' ? 'They are only there to be looked at, so they stay on the other side.' : `${p.people > 1 ? `${p.people} people have it on their nodes.` : 'It is shared, and others may have it on their nodes.'} Moving it to your side does not change that, so it stays on the shared side.`],
+      say: [p.kind === 'examples' ? 'They are only there to be looked at, so they stay on the other side.' : `${p.people > 1 ? `${p.people} people have it on their hosts.` : 'It is shared, and others may have it on their hosts.'} Moving it to your side does not change that, so it stays on the shared side.`],
       options: [{ text: 'Keep it close', why: 'It stands at the front, as near as a shared place can be.', cls: 'fill', run: () => { world.askAt(undefined); this.plane.loose([world.root, id]); this.plane.ease(() => world.putPlace(id, near)); } }, { text: 'Put it back', run: back, back: true }],
     });
   }
@@ -701,7 +712,7 @@ export class Home {
     this.light(undefined);
     this.ask({
       head: p.kind === 'private' ? `Remove “${p.name}”?` : `Leave “${p.name}”?`,
-      say: [p.kind === 'private' ? 'It is only on your node, so it is gone then, with everything in it. This can not be taken back.' : 'It is removed from your node. The others keep the place, and all you wrote in it. To come back you need its link.'],
+      say: [p.kind === 'private' ? 'It is only on your host, so it is gone then, with everything in it. This can not be taken back.' : 'It is removed from your host. The others keep the place, and all you wrote in it. To come back you need its link.'],
       options: [{ text: p.kind === 'private' ? 'Remove it' : 'Leave it', cls: 'danger', run: () => { const no = it.send({}); if (no) this.host.say(no); } }, { text: 'No', run: () => {}, back: true }],
     });
   }

@@ -99,6 +99,10 @@
   width: 1px;
   background: var(--line);
 }
+.me-ways { display: flex; flex-wrap: wrap; gap: 8px; }
+.me-way { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.me-way:hover { background: var(--we-role-surface-sunken); }
+.me-way:focus-visible { outline: 2px solid var(--mint, var(--we-role-accent)); outline-offset: 2px; }
 @media (max-width: 800px) {
   .me-cols { grid-template-columns: minmax(0, 1fr); gap: 26px; padding: 8px 16px 48px; }
   .me-face { width: 156px; height: 156px; padding: 10px; }

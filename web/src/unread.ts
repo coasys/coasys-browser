@@ -8,6 +8,8 @@ import { part, textOf, type Tree } from './tree';
 const KEEP = 'talk-read';
 /** So many places are remembered, the last ones that were read. */
 const MOST = 500;
+/** So many new lines at one thing are counted, and one more says that there are more. */
+export const COUNTED = 20;
 /** From when on a space is known here, beside its places. */
 const SINCE = '*';
 
@@ -54,6 +56,15 @@ export class Unread {
     this.keep(key, at);
     return this.look(source);
   }
+  /** How many lines of others are new there, as words: a space tells of so many of the last ones. */
+  many(source: string, address: string): string {
+    const told = this.news(source)?.[3].find((c) => c[0] === 'NEWS')?.[3].find((c) => c[1] === address);
+    const since = this.read.get(`${source}|${address}`) ?? this.read.get(`${source}|${SINCE}`) ?? '';
+    const many = told?.[3].filter((c) => c[0] === 'WHEN' && String(c[1]) > since).length ?? 0;
+    return many > COUNTED ? `${COUNTED}+` : String(Math.max(1, many));
+  }
+  /** When something was said there last. */
+  last = (source: string, address: string): string => { const told = this.news(source)?.[3].find((c) => c[0] === 'NEWS')?.[3].find((c) => c[1] === address); return (told && textOf(told, 'AT')) ?? ''; };
   is = (source: string, address: string): boolean => this.now.get(source)?.has(address) ?? false;
   places = (source: string): ReadonlySet<string> => this.now.get(source) ?? new Set();
 }

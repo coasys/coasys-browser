@@ -12,7 +12,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { answers, ceremony, command, FOLDER, HOME, HOME_READY, into, launch, left, listens, make, rpc } from './lib.mjs';
-import { choose } from '../../scripts/lib.mjs';
+import { choose, toSettings } from '../../scripts/lib.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -30,7 +30,7 @@ let { app, page, errors, at } = await launch();
 const shot = async (name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
 const running = () => until(() => page.evaluate(() => window.coasysHost.state().then((s) => s.phase === 'running')), 60_000);
 const node = async (name) => {
-  if (!(await page.locator('.frame.current .sheet').count())) await page.locator('.bar we-button[data-node]').click(), await page.waitForSelector('.frame.current .sheet nav');
+  if (!(await page.locator('.frame.current .sheet').count())) await toSettings(page), await page.waitForSelector('.frame.current .sheet nav');
   if (name.startsWith('|')) await choose(page, name.slice(1));
   else await page.locator(`.frame.current .sheet nav button[data-go$="${name}"]`).first().click();
   await page.waitForTimeout(700);
@@ -118,11 +118,11 @@ await shot('01-ai');
 await next();
 await page.waitForSelector(HOME_READY, { timeout: 90_000 });
 ok('the guide is over, and the place is mine', await page.locator('.guide').isHidden());
-ok('my picture is in the bar', await until(() => page.evaluate(() => { const a = document.querySelector('.bar [data-me] we-avatar'); return /^data:image/.test(a?.src || a?.getAttribute('src') || ''); })), await page.evaluate(() => document.querySelector('.bar [data-me]')?.outerHTML.slice(0, 300)));
+ok('my picture is on the line', await until(() => page.evaluate(() => /data:image/.test(document.querySelector('.my-face')?.style.backgroundImage ?? ''))), await page.evaluate(() => document.querySelector('.my-me')?.outerHTML.slice(0, 300)));
 await page.waitForTimeout(400);
 await shot('02-home');
 ok('the first level is mine: no example but the one place for them', !(await page.locator('.frame', { hasText: 'Lantern Commons' }).count()));
-ok('one way to the node at the lower edge, and one button that says where to begin', (await page.locator('.land-words .chip').isVisible()) && !(await page.locator('.ad4m > .open').isVisible()) && (await page.locator('.land-words .fill').allInnerTexts()).length === 1 && /Begin here/.test(await page.locator('.land-words').innerText()), await page.locator('.land-words').innerText());
+ok('this computer stands beside me on the line, and one button that says where to begin', (await page.locator('.my-dev').isVisible()) && !(await page.locator('.ad4m > .open').isVisible()) && (await page.locator('.land-words .fill').allInnerTexts()).length === 1 && /Begin here/.test(await page.locator('.land-words').innerText()), await page.locator('.land-words').innerText());
 await make(page, 'new notes', 'My notes');
 await until(async () => (await rpc(page, 'perspective.all')).length === 1);
 await page.waitForTimeout(700);

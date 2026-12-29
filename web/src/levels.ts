@@ -216,8 +216,6 @@ export class Levels {
   unread?: (id: string) => boolean;
   /** At which addresses of a source that is. */
   unreadIn?: (source: string) => ReadonlySet<string>;
-  /** Somebody pressed a word of a page: the level that explains it. */
-  onWord?: (id: string) => void;
   /** Something to do, pressed on such a page. */
   onDeed?: (source: string, what: string) => void;
   /** Sources that ask somebody else: nothing is asked of one before somebody is in it. And those somebody has been in. */
@@ -951,7 +949,7 @@ export class Levels {
   private homeRows(): Section[] {
     const columns: Column[] = [{ key: 'about', label: 'what it is for', type: 'string' }, { key: 'people', label: 'people', type: 'number' }, { key: 'how', label: 'how it is', type: 'string' }];
     const rows = (side: LandSide) => (): Tree[] => (this.links(this.root), this.land?.stays ?? []).filter((s) => s.side === side).map((s) => {
-      const p = this.seen(s.id);
+      const p = this.shownAs(s.id);
       const how = p.call.length ? `Call · ${p.call.length}` : { sharing: 'Sharing it…', joining: 'Joining', coming: 'Syncing', broken: 'Not connected' }[p.state] ?? (p.order ? 'In order' : '');
       return node('RECORD', s.id, node('OF', 'place'), node('NAME', p.name), ...(p.whatFor ? [node('about', p.whatFor)] : []), ...(p.people ? [node('people', p.people)] : []), ...(how ? [node('how', how)] : []));
     });
@@ -2058,6 +2056,18 @@ export class Levels {
       whatFor: id === EXAMPLES ? 'Places to look at. Nothing here is real.' : ((t && textOf(t, 'WHAT_FOR')) ?? ''), people: members.length, faces: members.map(name), call: call ?? [], picture: t && textOf(t, 'PICTURE'), state: this.stateOf(id),
       order: Boolean(t && textOf(t, 'SYNC') === 'in-order'), address: t?.[0] === 'NEIGHBOURHOOD' ? (textOf(t, 'ADDRESS') ?? '') : '', note: this.sent.get(`${id}/!share`)?.refused ?? '',
     };
+  }
+  /** Others see my screen: then my private places have no name and no picture of their own, until I ask for them. */
+  veils = (): boolean => false;
+  reveil(): void {
+    this.version++;
+    this.cache.clear();
+    this.told();
+  }
+  /** The same as it may be drawn at home now. */
+  shownAs(id: string): Seen {
+    const p = this.seen(id);
+    return p.kind === 'private' && this.veils() ? { ...p, name: 'Private place', whatFor: '', picture: undefined, hue: 155 } : p;
   }
   /** What the node offers for a place it carries, by the kind of the action: sharing it, or letting it go. */
   carried(id: string, kind: string, done?: () => void): Ask | undefined {

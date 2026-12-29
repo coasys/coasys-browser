@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { boxOf, fit, fixed, free, held, lineAt, overlap, type Shore, shoreOf, sideOf, type Spot, spotAt, type Stay, step, settle, xy } from '../src/land';
+import { boxOf, fit, fixed, free, held, lineAt, meOn, overlap, type Shore, shoreOf, sideOf, type Spot, spotAt, type Stay, step, settle, xy } from '../src/land';
 
 const WINDOWS = { phone: { w: 390, h: 792 }, wide: { w: 1440, h: 840 }, big: { w: 2560, h: 1392 }, laptop: { w: 1280, h: 660 }, small: { w: 380, h: 448 } };
 /** `n` places, a fifth of them mine, some with a word about their state. */
@@ -19,7 +19,19 @@ for (const [name, w] of Object.entries(WINDOWS)) for (const n of [1, 3, 12, 40, 
     for (const b of boxes.slice(i + 1)) assert.ok(overlap(a, b) <= 1, `${a.id} over ${b.id}: ${overlap(a, b)}`);
     for (const [what, r] of Object.entries(fixed(s))) assert.equal(overlap(a, r), 0, `${a.id} over ${what}`);
   }
-  assert.ok(n > 40 || w.w < 1440 || s.h - s.view < 1, 'forty fit in one window of a usual screen');
+  // Twenty places are all to be seen at once on a usual screen. With forty I am in the middle of the first row, and one scrolls a little.
+  assert.ok(n > 40 || w.w < 1440 || s.h - s.view <= (n > 20 ? s.view * 0.5 : 0.9), `${s.h - s.view} of ${s.view} is out of the window`);
+});
+
+test('I stand in the middle of the line with my device beside me, and what is mine stands on both sides of me', () => {
+  for (const w of [WINDOWS.wide, WINDOWS.big, WINDOWS.laptop]) {
+    const stays: Stay[] = ['a', 'b', 'c', 'd'].map((id) => ({ id, side: 'mine' }));
+    const s = land(w, stays);
+    const { me, device } = meOn(s);
+    assert.ok(Math.abs(me.x - s.w / 2) < 1 && Math.abs(me.y - lineAt(s, me.x)) < 1 && Math.abs(device.y - lineAt(s, device.x)) < 1, 'on the line');
+    const at = [...settle(s, stays, new Map()).values()].map((p) => xy(s, p)[0]);
+    assert.ok(at.some((x) => x < me.x) && at.some((x) => x > device.x), `on both sides: ${at}`);
+  }
 });
 
 test('a spot and its px are the same thing', () => {

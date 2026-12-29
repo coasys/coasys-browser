@@ -21,6 +21,8 @@ ${kind('Tree', fields)}${kind('Shrub').replace('What it is for,', `${'It is lowe
 ${Array.from({ length: 60 }, (_, i) => `    RECORD t${i} ( title "Tree ${i}", ${Array.from({ length: 26 }, (_, k) => `field${k} "Something about it ${k}"`).join(', ')}, AT 2026-12-28T04:${10 + (i % 50)} )`).join('\n')}
 `;
 const PAGE = '.frame.current > .rect';
+/** The DNA is no page on the map: it is on the other side of the space. */
+const DNA = '.flipside > .page';
 /** What goes up and down in a box, the box with it: how far it is, and how far it can go. */
 const scrolls = (page, box) => page.evaluate((q) => {
   const all = [...document.querySelectorAll(q)].filter((e) => e.getClientRects().length).flatMap((b) => [b, ...b.querySelectorAll('*')]).filter((n) => n.scrollHeight > n.clientHeight + 1 && n.clientHeight > 30 && /auto|scroll/.test(getComputedStyle(n).overflowY));
@@ -30,7 +32,7 @@ const scrolls = (page, box) => page.evaluate((q) => {
   const r = n.getBoundingClientRect();
   return { top: Math.ceil(n.scrollTop), max: n.scrollHeight - n.clientHeight, x: r.x + r.width / 2, y: r.y + r.height / 2, bar: n.offsetWidth - n.clientWidth, name: n.className };
 }, box);
-const where = (page) => page.evaluate(() => `${window.browser.plane.currentPath.join(' > ')} ${window.browser.plane.moving}`);
+const where = (page) => page.evaluate(() => { const { plane, flip } = window.browser; return `${plane.currentPath.join(' > ')} ${plane.moving} ${flip.at?.word}`; });
 
 /** Turn the wheel over it till it goes no further, and then as often again: at its end, and one is where one was. */
 async function wheel(p, name, box, over) {
@@ -58,7 +60,7 @@ async function wheel(p, name, box, over) {
 }
 /** The last thing on the page is all in the window, and nothing of the browser lies on it. */
 const lastSeen = (page) => page.evaluate(() => {
-  const box = document.querySelector('.frame.current > .rect');
+  const box = document.querySelector('.flipside > .page');
   const all = [...box.querySelectorAll('.dna button, .dna p, .dna summary')].filter((e) => e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }) && !e.closest('.dna-side'));
   const e = all.reduce((a, b) => (b.getBoundingClientRect().bottom >= a.getBoundingClientRect().bottom ? b : a));
   const r = e.getBoundingClientRect();
@@ -72,24 +74,24 @@ async function big(width, height) {
   const p = await person(context, { shots, name: `${size}-`, shut: true, one: true, query: 'machine=1' });
   const { page } = p;
   await page.evaluate((t) => window.browser.world.hold('orchard', t), text);
-  const dna = async () => { await p.go('orchard|', 'orchard|/?'); await poll(async () => (await page.locator(`${PAGE} .dna-card`).count()) > 10); await p.settle(200); };
+  const dna = async () => { await p.go('orchard|', 'orchard|/?'); await poll(async () => (await page.locator(`${DNA} .dna-card`).count()) > 10); await p.settle(200); };
 
   // ---- the page that says what a place is ----
   await dna();
   await p.shot('dna');
-  await wheel(p, `${size}, the DNA page`, PAGE);
-  await wheel(p, `${size}, the DNA page, from its edge`, PAGE, [6, height - 60]);
+  await wheel(p, `${size}, the DNA page`, DNA);
+  await wheel(p, `${size}, the DNA page, from its edge`, DNA, [6, height - 60]);
   for (let i = 0; i < 30; i++) await page.mouse.wheel(0, 400), await page.waitForTimeout(20);
   await page.waitForTimeout(300);
   const l = await lastSeen(page);
   ok(`${size}, the DNA page: at the end its last line is in the window, and nothing lies on it`, l.bottom <= l.high && l.on, l);
   await p.shot('dna-end');
   await dna();
-  const top = async () => (await scrolls(page, PAGE)).top;
+  const top = async () => (await scrolls(page, DNA)).top;
   const key = async (k) => { await page.keyboard.press(k); await page.waitForTimeout(900); return top(); };
   await key('Home');
   const [a, b, c, d, e, f] = [await key('ArrowDown'), await key('PageDown'), await key('Space'), await key('End'), await key('PageUp'), await key('Home')];
-  const { max } = await scrolls(page, PAGE);
+  const { max } = await scrolls(page, DNA);
   ok(`${size}, the DNA page: with the keys, as any page`, a > 0 && b > a && c >= b && d >= max - 1 && e < d && f === 0, { a, b, c, d, e, f, max });
   ok(`${size}: and the keys lead nowhere else`, (await p.at()) === 'orchard|/?', await p.at());
   await page.keyboard.down('Control');
@@ -111,7 +113,7 @@ async function big(width, height) {
 
   // ---- the others ----
   await p.go('orchard|', 'orchard|/?Shrub');
-  await wheel(p, `${size}, the page of a kind`, PAGE);
+  await wheel(p, `${size}, the page of a kind`, DNA);
   await dna();
   await page.evaluate(() => window.browser.world.onDeed('orchard', 'edit Tree'));
   await page.waitForSelector('dialog.kind');
@@ -191,7 +193,7 @@ async function phone() {
   const { page } = p;
   const cdp = await context.newCDPSession(page);
   await page.evaluate((t) => window.browser.world.hold('orchard', t), text);
-  const swipe = async (name) => {
+  const swipe = async (name, PAGE = '.frame.current > .rect') => {
     const at = await where(page);
     let last = -1;
     for (let i = 0; i < 70; i++) { await finger(cdp, page, 195, 640, 120); const s = await scrolls(page, PAGE); if (!s || s.top === last) break; last = s.top; }
@@ -202,13 +204,13 @@ async function phone() {
     ok(`phone, ${name}: a finger goes to its very end, and leads nowhere else`, (await where(page)) === at && s && s.top >= s.max - 1, [at, await where(page), s]);
   };
   await p.go('orchard|', 'orchard|/?');
-  await poll(async () => (await page.locator(`${PAGE} .dna-card`).count()) > 10);
-  await swipe('the DNA page');
+  await poll(async () => (await page.locator(`${DNA} .dna-card`).count()) > 10);
+  await swipe('the DNA page', DNA);
   const l = await lastSeen(page);
   ok('phone, the DNA page: at the end its last line is in the window, and nothing lies on it', l.bottom <= l.high && l.on, l);
   await p.shot('dna-end');
   await p.go('orchard|', 'orchard|/?Shrub');
-  await swipe('the page of a kind');
+  await swipe('the page of a kind', DNA);
   await page.evaluate(() => window.browser.plane.go(['home', window.browser.world.node]));
   await p.settle(700);
   if (await scrolls(page, PAGE)) await swipe('the settings');
@@ -245,9 +247,9 @@ async function bar() {
   const { page } = p;
   await page.evaluate((t) => window.browser.world.hold('orchard', t), text);
   await p.go('orchard|', 'orchard|/?');
-  await poll(async () => (await page.locator(`${PAGE} .dna-card`).count()) > 10);
-  const s = await scrolls(page, PAGE);
-  const r = await page.locator(PAGE).boundingBox();
+  await poll(async () => (await page.locator(`${DNA} .dna-card`).count()) > 10);
+  const s = await scrolls(page, DNA);
+  const r = await page.locator(DNA).boundingBox();
   await p.shot('dna');
   const x = r.x + r.width - s.bar / 2;
   await page.mouse.move(x, r.y + 20);
@@ -255,7 +257,7 @@ async function bar() {
   await page.mouse.move(x, r.y + r.height + 40, { steps: 12 });
   await page.mouse.up();
   await page.waitForTimeout(300);
-  const now = await scrolls(page, PAGE);
+  const now = await scrolls(page, DNA);
   ok('the DNA page has a bar, and pulled down it goes to the very end', s.bar >= 6 && now.top >= now.max - 1 && (await p.at()) === 'orchard|/?', [s, now, await p.at()]);
   await own.close();
 }

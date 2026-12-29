@@ -16,8 +16,8 @@ const browser = await launch();
 const two = async () => browser.newContext({ viewport: { width: 1600, height: 900 } });
 const a = await person(await two(), { ...world, token: world.write, shots: process.argv[2] });
 const kinds = async () => (await a.page.locator('.tools:not([hidden]) [data-kind] .w').allInnerTexts()).map((s) => s.trim().toLowerCase());
-const sentences = async () => (await a.page.locator('.frame.current [data-sentence]').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim());
-const said = (s) => a.until((t) => [...document.querySelectorAll('.frame.current [data-sentence]')].some((e) => e.innerText.replace(/\s+/g, ' ').includes(t)), s);
+const sentences = async () => (await a.page.locator('.flipside .dna-said p').allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim());
+const said = (s) => a.until((t) => [...document.querySelectorAll('.flipside .dna-said p')].some((e) => e.innerText.replace(/\s+/g, ' ').includes(t)), s);
 
 // ---- the three places ----
 await a.go(`${N}|`);

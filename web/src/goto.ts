@@ -1,23 +1,25 @@
 /**
- * A link to one thing, and where one was. The link names a shared place by its address and a thing in it, in the fragment of the
+ * A link to one thing, or to the DNA of a place, and where one was. The link names a shared place by its address and a thing in it, in the fragment of the
  * page's own address: no server sees it, and no token is in it. It is taken out of the address bar at once and kept for the tab, so
  * that it is still there after a sign-in. After a reload one stands where one was, with the same thing chosen.
  */
 import './goto.css';
 import { el } from './panel';
 
-/** `to`: the address of the place. `thing`: of the thing in it. */
-export interface Link { to: string; thing: string }
+/** `to`: the address of the place. `thing`: of the thing in it. `dna`: instead of one, the other side of the place, at this word of it. */
+export interface Link { to: string; thing?: string; dna?: string }
 
-export const linkFor = (page: string, { to, thing }: Link): string => `${page}#${new URLSearchParams({ to, thing })}`;
+export const linkFor = (page: string, { to, thing, dna }: Link): string => `${page}#${new URLSearchParams(dna === undefined ? { to, thing: thing ?? '' } : { to, dna })}`;
 /** The link in a fragment, and what else the fragment holds. Only a shared place can be led to. */
 export function readLink(fragment: string): { link?: Link; rest: string } {
   const all = new URLSearchParams(fragment.replace(/^#/, ''));
-  const [to, thing] = [all.get('to') ?? '', all.get('thing') ?? ''];
+  const [to, thing, dna] = [all.get('to') ?? '', all.get('thing') ?? '', all.get('dna') ?? undefined];
   if (!all.has('to')) return { rest: fragment };
-  all.delete('to'), all.delete('thing');
+  for (const k of ['to', 'thing', 'dna']) all.delete(k);
   const rest = all.size ? `#${all}` : '';
-  return /^neighbourhood:\/\/[\w.-]{8,200}$/.test(to) && thing && thing.length < 2000 ? { link: { to, thing }, rest } : { rest };
+  if (!/^neighbourhood:\/\/[\w.-]{8,200}$/.test(to)) return { rest };
+  if (thing && thing.length < 2000) return { link: { to, thing }, rest };
+  return dna !== undefined && dna.length < 2000 ? { link: { to, dna }, rest } : { rest };
 }
 
 const WANTED = 'goto';

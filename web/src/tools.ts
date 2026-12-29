@@ -126,6 +126,9 @@ export class Tools {
   mount(into: HTMLElement): void {
     into.append(this.aim, this.lit, this.writer.line, this.el, this.zoom, this.line, this.more, this.writer.el);
   }
+  /** For the row of a phone (`ask.ts`): whether something can be made here, and what can be taken back. */
+  get makes(): boolean { return !this.el.hidden; }
+  get undo(): (() => void) | undefined { return this.makes && this.host.world.undo.top(this.host.hang.source) ? () => void this.back('undo') : undefined; }
   /** Another thing is chosen, or none. */
   picked(id?: string): void {
     this.armed = Boolean(id);
@@ -188,7 +191,8 @@ export class Tools {
     const { can, on, begin } = this.host.joins();
     // On a phone it stands at the chosen thing: the row has no room for it.
     if (can && !phone) { const b = tool('connect', 'Connect', 'arrows-left-right', 'C', () => { this.put(); begin(); }); b.title = 'Connect two things (C)'; b.setAttribute('aria-pressed', String(on)); out.push(b); }
-    if (undo !== undefined) { const b = tool('undo', 'Undo', 'arrow-counter-clockwise', '', () => void this.back('undo')); b.title = `Undo: ${undo}`; b.setAttribute('aria-label', b.title); out.push(el('hr'), b); }
+    // On a phone it is in the row at the bottom.
+    if (undo !== undefined && !phone) { const b = tool('undo', 'Undo', 'arrow-counter-clockwise', '', () => void this.back('undo')); b.title = `Undo: ${undo}`; b.setAttribute('aria-label', b.title); out.push(el('hr'), b); }
     return out;
   }
   private all(kinds: BarKind[]): void {
@@ -232,6 +236,7 @@ export class Tools {
   }
   /** A tool was pressed. With the keys, with a thing chosen that can take one, or where there is no ground to press, the writing begins at once. */
   private choose(kind: BarKind, keys: boolean): void {
+    document.documentElement.removeAttribute('data-plus');
     if (this.held?.key === kind.key) return this.put();
     const on = this.chosen();
     // On a map with nothing on it there is nothing to choose between.

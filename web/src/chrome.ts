@@ -37,7 +37,9 @@ export class Horizon {
     const kind = !top || !['PERSPECTIVE', 'NEIGHBOURHOOD'].includes(top[0]) ? '' : top[0] === 'PERSPECTIVE' ? 'private' : this.world.readOnly(home) ? 'read' : 'shared';
     const label = kind ? this.world.label(home) : undefined;
     const people = label?.faces?.length ?? 0;
-    const text = { private: 'Only me', read: 'Read only', shared: people > 1 ? `Shared · ${people} people` : 'Shared', '': '' }[kind]!;
+    // A place of my own says where it is kept: on a host it is with somebody else.
+    const kept = this.world.carrier();
+    const text = { private: !kept || (!kept.here && !kept.host) ? 'Only me' : `Only me · on ${kept.here ? 'this computer' : kept.host}`, read: 'Read only', shared: people > 1 ? `Shared · ${people} people` : 'Shared', '': '' }[kind]!;
     this.el.hidden = !kind;
     // A view that fills the place has its own words at the top.
     this.el.toggleAttribute('data-view', this.world.hasContent(this.plane.current));
@@ -155,15 +157,18 @@ export class Hints {
   }
 }
 
-/** Under the round sign at the right end of the bar: who I am here, and how the browser looks. */
+/** Behind my face: who I am here, how the browser looks, and the ways to my profile, my host, all settings and the connection. */
 export class Mine {
   readonly el = el('dialog', 'mine');
-  constructor(private look: Look, private who: () => { name: string; did: string; node: string; picture?: string; canPicture?: boolean }, private door: () => void, private profile: (then?: 'picture') => void) {
-    this.el.setAttribute('aria-label', 'This browser');
+  constructor(private look: Look, private who: () => { name: string; did: string; node: string; picture?: string; canPicture?: boolean }, private ways: { text: string; run: () => void }[], private profile: (then?: 'picture') => void) {
+    this.el.setAttribute('aria-label', 'Me and this app');
     this.el.onclick = (e) => e.target === this.el && this.el.close();
     look.heard.add(() => this.el.open && this.draw());
   }
-  open(): void {
+  private app = false;
+  /** `app`: only how it looks and works, and nothing of me. */
+  open(app = false): void {
+    this.app = app;
     this.draw();
     this.el.showModal();
   }
@@ -183,13 +188,15 @@ export class Mine {
     face.setAttribute('initials', name);
     face.setAttribute('hash', did || 'me');
     const acts = el('div', 'acts');
-    const to = (label: string, then?: 'picture') => press(label, () => (this.el.close(), this.profile(then)));
+    const to = (label: string, then?: 'picture') => { const b = press(label, () => (this.el.close(), this.profile(then))); b.dataset.way = label.toLowerCase(); return b; };
     acts.append(to('Your profile'), ...(canPicture ? [to('Change picture', 'picture')] : []));
     const mine = el('div');
     mine.append(el('h2', '', name), acts);
     const top = el('div', 'who');
     top.append(face, mine);
-    this.el.replaceChildren(top, id, el('p', 'for', node ? `Signed in at ${node}` : 'Not connected to a node. Your places are there once you connect.'), el('h3', '', 'How the browser looks'), seg, press(node ? 'Connection' : 'Connect', () => (this.el.close(), this.door())), press('Close', () => this.el.close(), 'shut'));
+    const about = [top, id, el('p', 'for', node ? `Signed in at ${node}` : 'Not connected to a host. Your places are there once you connect.')];
+    const ways = this.ways.filter((w) => (node && !this.app) || !w.text.startsWith('My ')).map((w) => { const b = press(node || w.text !== 'Connection' ? w.text : 'Connect', () => (this.el.close(), w.run())); b.dataset.way = w.text.toLowerCase(); return b; });
+    this.el.replaceChildren(...(this.app ? [el('h2', '', 'This app')] : about), el('h3', '', 'How the browser looks'), seg, ...ways, press('Close', () => this.el.close(), 'shut'));
   }
 }
 

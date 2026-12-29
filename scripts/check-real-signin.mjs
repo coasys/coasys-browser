@@ -21,7 +21,7 @@ const { ok, end } = counter();
 const w = await signInWorld({ [base]: 'Coasys Browser' });
 const web = new URL('../web/', import.meta.url).pathname;
 const dist = `${process.env.AD4M_WORLD}/dist`;
-const env = { ...process.env, VITE_CHECKS: '1', VITE_CONNECT: w.site, VITE_CONNECT_AI: 'yes' };
+const env = { ...process.env, VITE_CHECKS: '1', VITE_CONNECT: w.site };
 execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--bypass-lock', '--outDir', dist, '--logLevel', 'error'], { cwd: web, env, stdio: 'inherit' });
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--bypass-lock', '--outDir', dist], { cwd: web, env, stdio: 'ignore' });
 process.on('exit', () => server.kill());
@@ -43,7 +43,7 @@ const listen = (context) => context.addInitScript(() => {
   look();
 });
 const told = (p) => p.page.evaluate(() => window.told);
-const never = async (p) => !(await told(p)).some((t) => /Connect your node|Sign in at/.test(t));
+const never = async (p) => !(await told(p)).some((t) => /Connect your host|Sign in at/.test(t));
 const windows = (p) => { const all = []; p.page.on('popup', (x) => all.push(x)); return all; };
 const reload = async (p) => { await p.page.reload(); await p.page.waitForFunction(() => window.browser, null, { timeout: 30_000 }); };
 const leave = (p) => p.page.evaluate(() => document.querySelector('.ad4m button[name=leave]').click());
@@ -51,7 +51,7 @@ const errors = [];
 const visit = async (context, name) => { const p = await person(context, { url: w.url, shots, name }); errors.push(p.errors); return p; };
 /** Signs in where nothing is known yet: in the window the host is named, or picked. */
 const first = async (p, named) => {
-  await home(p, 'Connect your node').click();
+  await home(p, 'Connect your host').click();
   const [popup] = await Promise.all([p.page.waitForEvent('popup'), p.page.locator('.ad4m button[name=write]').click()]);
   if (named) {
     const [field, other] = [popup.getByLabel('Host address'), popup.getByRole('button', { name: 'Use another address' })];
@@ -73,12 +73,14 @@ try {
   const m = await visit(phone, 'phone-');
   await first(m, true);
   ok('on the phone that holds the key: signed in at a new host', await isIn(m, 30_000), await box(m));
+  const holds = await m.page.evaluate(() => window.node.caller.holds?.filter((h) => h.domain === 'artificial intelligence').flatMap((h) => h.can));
+  ok('the sign-in page lets the AI of the node through: the agent and the transcript may be used from the web', ['READ', 'CREATE', 'PROMPT', 'TRANSCRIBE'].every((c) => holds?.includes(c)), holds);
   await m.page.close();
   const computer = await w.computer(browser, phone);
   await listen(computer);
   let p = await visit(computer, 'signin-');
   let opened = windows(p);
-  ok('on a computer that was linked: nothing is known of a node, so it says to connect one', /Connect your node/.test(await words(p)), await words(p));
+  ok('on a computer that was linked: nothing is known of a node, so it says to connect one', /Connect your host/.test(await words(p)), await words(p));
 
   if (!part || part === '1') {
     await first(p);

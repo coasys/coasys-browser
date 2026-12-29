@@ -169,6 +169,8 @@ export interface PlaneOptions {
   left?: (id: string) => number;
   /** And under the bar. */
   top?: (id: string) => number;
+  /** What stands at the lower edge: a page that fills the level ends above it. On a map it only lies over the ground. */
+  foot?: (id: string) => number;
   /** Something said for a while above the things of a level: they stand below it, and nothing is measured anew for it. */
   said?: (id: string) => number;
   /** What is kept free around the things of a level, the same on every one: the tray, the rail, what is said at the top. */
@@ -382,7 +384,7 @@ export class Plane {
   resting(id: string): { x: number; y: number } {
     const e = this.opts.edges();
     const [side, content] = [this.side(id), this.world.hasContent(id)];
-    return { x: this.vw / 2 - (side + (content ? 0 : e.right - e.left)) / 2, y: this.nav + (this.vh - this.nav) / 2 - (content ? 0 : e.bottom - e.top) / 2 };
+    return { x: this.vw / 2 - (side + (content ? 0 : e.right - e.left)) / 2, y: this.nav + (this.vh - this.nav) / 2 - (content ? this.foot(id) : e.bottom - e.top) / 2 };
   }
   /** The host drew a frame elsewhere: it is put where it belongs with the next change. */
   loose(path: string[]): void {
@@ -418,9 +420,12 @@ export class Plane {
     return this.opts.left?.(id) ?? 0;
   }
   /** Both sides, as one thing that can change. */
-  private sides = (): string => `${this.left()} ${this.side()} ${this.top()}`;
+  private sides = (): string => `${this.left()} ${this.side()} ${this.top()} ${this.foot()}`;
   private top(id = this.current): number {
     return this.opts.top?.(id) ?? 0;
+  }
+  private foot(id = this.current): number {
+    return this.opts.foot?.(id) ?? 0;
   }
   /** The window, or what stands beside the plane, is another. A level is worked out again in the room it has now. */
   private measure(): void {
@@ -440,7 +445,7 @@ export class Plane {
     this.aside = this.sides();
     // Even sizes, so a template at rest sits on whole pixels.
     this.w = Math.floor((this.vw - side) / 2) * 2;
-    this.h = Math.floor((this.vh - this.nav - this.top()) / 2) * 2;
+    this.h = Math.floor((this.vh - this.nav - this.top() - this.foot()) / 2) * 2;
     const e = this.opts.edges();
     // A level is worked out for the window. What opens at its sides makes the stage smaller, and moves nothing on it (`stage`).
     const field = fieldOf(Math.max(200, this.vw - e.left - e.right), Math.max(200, this.vh - this.nav - e.top - e.bottom));
@@ -459,7 +464,7 @@ export class Plane {
     this.write();
     this.plan();
   }
-  private aside = '0 0 0';
+  private aside = '0 0 0 0';
 
   /**
    * Where a level is on the screen at rest: its middle, and how big. Without a panel it is as big as it was worked out. With one all of
@@ -470,7 +475,7 @@ export class Plane {
     const said = this.opts.said?.(id) ?? 0;
     const [left, side, top] = [this.left(id), this.side(id), this.top(id) + said];
     const under = this.nav + top;
-    if (this.world.hasContent(id)) return { x: (this.vw + left - side) / 2, y: under + (this.vh - under) / 2 + (this.world.scrolled?.(id) ?? 0), k: 1 };
+    if (this.world.hasContent(id)) return { x: (this.vw + left - side) / 2, y: under + (this.vh - under - this.foot(id)) / 2 + (this.world.scrolled?.(id) ?? 0), k: 1 };
     const base = { x: (this.vw + e.left - e.right) / 2, y: (this.vh + this.nav + e.top - e.bottom) / 2 + (this.world.scrolled?.(id) ?? 0), k: 1 };
     if (!left && !side && !top) return base;
     const d = this.d;
@@ -1445,6 +1450,8 @@ export class Plane {
     return this.path.length > 1 ? this.go(this.path.slice(0, -1)) : this.go(this.path);
   }
 
+  /** How long the way there takes, where it is another time than the usual one. */
+  pace?: (path: string[]) => number | undefined;
   /** Fly to a frame, then make it the root of the world. */
   go(path: string[]): Promise<void> {
     path = this.world.along?.(path) ?? path;
@@ -1477,7 +1484,7 @@ export class Plane {
         this.world.heading?.(undefined);
         setTimeout(() => !this.moving && this.el.classList.remove('grown', 'outward'), 320);
         resolve();
-      }, ENTER_MS, path);
+      }, this.pace?.(path) ?? ENTER_MS, path);
     });
   }
   /** Somebody took the camera out of a flight to another level: nothing is on its way any more. */
@@ -1631,17 +1638,22 @@ export class Plane {
   private usesWheel(e: WheelEvent): boolean {
     // A view at its place is not in the frame. The wheel over it is for it, also at its end.
     if (e.composedPath().some((n) => n instanceof HTMLElement && n.matches('.map-place .live'))) return true;
-    // One is in a page: it goes with the wheel, whatever of it is under the pointer.
-    return !this.moving && this.world.hasContent(this.current);
+    // One is in a page: it goes with the wheel, whatever of it is under the pointer, and also from the edge below it.
+    if (this.moving || !this.world.hasContent(this.current)) return false;
+    const rect = this.frames.get(this.path.join('/'))?.rect;
+    if (rect && !e.composedPath().includes(rect)) this.goes(rect)?.scrollBy({ top: e.deltaY * (e.deltaMode === 1 ? 16 : 1) });
+    return true;
+  }
+  /** What goes up and down of a page: itself, or, where a view has one big box in it that does, that one. */
+  private goes(rect: HTMLElement): Element | undefined {
+    const can = (n: Element) => n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY);
+    return can(rect) ? rect : [...rect.querySelectorAll('*')].filter((n) => n.clientHeight > rect.clientHeight / 2 && can(n)).sort((a, b) => b.clientWidth - a.clientWidth)[0];
   }
   /** The page one is in goes up and down with the keys too, before anything in it was pressed. After that Chrome does it itself. */
   private turnPage(e: KeyboardEvent): boolean {
     const by = { ArrowDown: 60, ArrowUp: -60, PageDown: 0.9, ' ': e.shiftKey ? -0.9 : 0.9, PageUp: -0.9, End: Infinity, Home: -Infinity }[e.key];
     const rect = by !== undefined && !this.moving && document.activeElement === document.body && !document.querySelector('dialog[open], :popover-open') && this.world.hasContent(this.current) ? this.frames.get(this.path.join('/'))?.rect : undefined;
-    if (!rect) return false;
-    const goes = (n: Element) => n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY);
-    // Some views have one box in them that goes, and stand still themselves.
-    const box = goes(rect) ? rect : [...rect.querySelectorAll('*')].filter((n) => n.clientHeight > rect.clientHeight / 2 && goes(n)).sort((a, b) => b.clientWidth - a.clientWidth)[0];
+    const box = rect && this.goes(rect);
     if (!box) return false;
     const to = Math.abs(by!) === Infinity ? (by! > 0 ? box.scrollHeight : 0) : box.scrollTop + (Math.abs(by!) < 1 ? by! * box.clientHeight : by!);
     box.scrollTo({ top: to, behavior: calm.matches ? 'auto' : 'smooth' });
@@ -1855,9 +1867,11 @@ export class Plane {
     }
     // An open popover or dialog takes Esc first.
     if (document.querySelector('dialog[open], :popover-open')) return;
-    void this.out();
+    if (!this.before?.()) void this.out();
   };
 
+  /** Esc: whether the host had something of its own to put away first. */
+  before?: () => boolean;
   /** The one that was pressed last: keys are for it. */
   chosen?: string;
   /** The press that ends a drag is not one on a circle. */

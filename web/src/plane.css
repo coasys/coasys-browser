@@ -522,6 +522,8 @@ dialog { color: var(--we-role-text); }
 .mine .mono { font: 11.5px/1.5 var(--mono); color: var(--dim); overflow-wrap: anywhere; }
 .mine .for { font-size: 13px; color: var(--dim); }
 .mine .shut { display: block; margin-top: 20px; }
+/* The ways stand clear of each other, also in two rows. */
+.mine > button:not(.shut) { margin: 8px 6px 0 0; }
 .mine .who { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
 .mine .who we-avatar { --we-avatar-size: 80px !important; flex: none; }
 .mine .who .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }

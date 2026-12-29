@@ -24,8 +24,8 @@ What one sees and does in a place, and which file does it. File names without a 
 - `web/src/plane.ts`: the zoom plane. One transform on one element, written per frame, outside any UI framework.
 - `web/src/chrome.ts`: what the browser says around a level, the same everywhere: whose place it is, how things stand, what came.
 - `web/src/theme.ts`, `trees/themes/glow-dark.tree` and `glow-light.tree`: the look, Coasys Glow and its light side, as themes over We's
-  roles, written from coasys/we#880 by `scripts/port-themes.mts`. Dark unless somebody chose under the round sign at the right end of
-  the bar. No size or colour of a component is set by hand.
+  roles, written from coasys/we#880 by `scripts/port-themes.mts`. Dark unless somebody chose behind my face, or under
+  “This app”. No size or colour of a component is set by hand.
 - `web/src/ground.ts`: what is behind a level. It is the space's: its `COVER`, or light in its colour, a little dimmer with each level.
 - `web/src/levels.ts`: which level is where, what can be done there and which view it gets. Trees in, no DOM. `scenario.ts`: the test
   data and what is at the start. `mount.ts`: a view in a circle, and what the host lends it. `world.ts` puts the three together.
@@ -73,9 +73,14 @@ of, as they were signed, and what somebody else changed since stays.
 
 ## What stands around the map
 
+- **At the lower edge, the line** (`ask.ts`, `ask.css`): in every place, on the map, in the list and on the page that says what the place is. A switch at its left
+  says to whom one writes, the people here or the agent of the node; Tab turns it, and what was chosen is kept for each place on this device. "/" brings the
+  cursor there, Enter sends, Shift+Enter begins a new line, Esc gives the keys back to the map. What was said opens over it as a sheet: closed, the last
+  lines, or large, with the transcript of a call as a third tab. A pin puts it into the column at the left instead. Where a thing has no chat of its own
+  one writes to the place it is in, and the line says which. What else stands at the lower edge of the map stands above it.
 - **Left, the outline** (`outline.ts`): press the last name in the bar, or O. The things of the space as a tree, on the rows of the list
   (`things.ts`) with folds and a filter of its own: nothing opens or hides on the canvas. A press shows the thing where it stands, two go in. A
-  pin makes it a column. The talk is the other tab of that column.
+  pin makes it a column.
 - **Right, what is chosen** (`inspector.ts`): made from the description of its kind, always in the same order. What the browser can do with it
   on the canvas (open it there, connect it) is there too. About the place itself opens at the same side.
 - **Under the bar, the call** ([calls.md](calls.md)), as one row: faces, what one sends, the transcript, “more”, the window, leave. The row, the menu behind “more”
@@ -90,7 +95,10 @@ of, as they were signed, and what somebody else changed since stays.
 Whatever opens takes room from the stage, and moves nothing on it: a level is worked out for the window, and `Plane.stage` puts all of it into the
 part that is free, smaller when it has to be. No card is under a panel at rest.
 
-Esc puts these away one after the other, and then leaves the level.
+Esc puts these away one after the other, and then leaves the level. What was said over the line comes last before that.
+
+A page that fills a level, like the list, a view or the page that says what a place is, goes up and down with the wheel, a finger and the keys. The wheel
+never leaves it, also not at its end: out is Esc, back, and the way at the top. On the map the wheel goes nearer and further, as before.
 
 A page that fills a level, like the list, a view or the page that says what a place is, goes up and down with the wheel, a finger and the keys. The wheel
 never leaves it, also not at its end: out is Esc, back, and the way at the top. On the map the wheel goes nearer and further, as before.
@@ -101,7 +109,7 @@ What can be done comes from the `CAN` of the node, made from the space's shapes 
 `can.ts` reads it. Nothing counts as done before the executor has answered: also a call takes no sound before it. How that goes, with the ticket and `UNKNOWN`:
 [bridge.md](bridge.md#one-write-tickets-and-last).
 
-- What makes something new stands in the tool bar at the left, on a phone in a row at the bottom (`tools.ts`): choose a kind, then press the ground or a thing. What
+- What makes something new stands in the tool bar at the left, on a phone behind the plus in the row at the bottom (`tools.ts`): choose a kind, then press the ground or a thing. What
   can take it lights up. With the keys it is written at once, under what is chosen (`write.ts`). It asks for what is
   needed, one after the other. What goes wrong later is said there too, and what was typed is kept.
 - A field is written where it stands on the sheet of its record: press it. Enter keeps it, Esc leaves it. An empty one has a plus.
@@ -126,7 +134,7 @@ Every level with things in it can be a list too (`things.ts` for what is in it, 
 and when. What hangs on a thing (`FOLLOW`, or a field that names one of the same kind) opens under it. Only rows that can be seen are drawn, and 60 at
 a time are asked for.
 
-The filter (`sift.ts`, or `/`) is one for both. On the canvas what does not fit fades and nothing moves, in the list it is left out; "12 of 340" is
+The filter (`sift.ts`, or F; in a list any letter) is one for both. On the canvas what does not fit fades and nothing moves, in the list it is left out; "12 of 340" is
 always said, and nobody finds it still on when they come back. It goes to the source as a question. What a source does not answer (`LEFT`), and the state of a flow,
 is worked out here over 1,000 records at most, and then it says "in the 1,000 newest".
 
@@ -144,7 +152,18 @@ another stands aside, for that window only: the spot that was chosen stays the o
 - **The card** of a place that is lit has what is known of it, "Nearer" and "Further" for who can not drag, the link, and what the node offers.
 - **From outside** a space is asked three small questions, and none for its content: its own record (We's `Space`: a sentence, a hue, a picture, a cover),
   who is in it, and whether somebody is in a call. What it does not say is not there.
-- A node on another machine is named on the chip, by a dashed line under the shore and on the cards.
+- I stand in the middle of the line, with the device I am connected to beside me: its name, and how it is doing (`myside.ts`). Places keep clear of us. Before one is signed in the ring is empty and leads to signing in.
+- **In a place** the land has gone down but for a small hill at the lower right, and there I stand with my device. Minus, plus and "All of it"
+  are above me. The panel of a chosen thing moves all of that to its left. On a phone I am in the row with the tools and the field, and away while one writes.
+- **My side**: a press there, or M, brings it up to less than half: I in the middle, my device, one row of my private places, "New place, only me",
+  "This app". With more places than fit in the row "My private places" goes on to all of them. The place stays above it. The same corner, Esc, or a
+  press on the place lets it sink. What was being written there waits and is there again. What lies under it is `inert`, and the keys go with it and come back.
+- **On the way** into a place I share the land goes down, with my places on it, and I slide along to the corner; into one of my own it comes up behind the
+  things. It is one picture that is moved. The ring one goes into and the ground of the place are there meanwhile, so nothing is empty. That way takes
+  540 ms, any other 460. Who wants less movement gets none of it.
+- **While I share my screen** in a call of this page my places are a number and my device has no name, till "Show them".
+- **Where a press leads** is one function, `opens` in `main.tsx`: my face, my device, this app. The bar has neither a round sign nor a gear.
+- Where my places are kept is said by that device, on the cards, and in a private place: “Only me · on …”.
 - What is only there to be looked at is in "Examples", far away.
 
 ## Levels from before the one map

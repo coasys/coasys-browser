@@ -1,6 +1,6 @@
 /**
  * Me, as a layer of its own. It can open and close. It does not know where it hangs, and it does not ask
- * anybody: it draws what it was given (`show`), and leaves out whatever was not.
+ * anybody: it draws what it was given (`show`), and leaves out whatever was not. `ways` lead on from it, and close it.
  */
 import { PHONE, type MeKnown } from './words';
 
@@ -38,7 +38,7 @@ const line = (name: string, detail?: string): HTMLElement => {
 };
 
 /** The face, the name, the Coasys ID, one line per device, the key log, and what stays on your phone. */
-export function mePage(): MePage {
+export function mePage(ways: () => { text: string; run: () => void }[] = () => []): MePage {
   const root = document.createElement('dialog');
   root.className = 'me-page';
   root.setAttribute('role', 'dialog');
@@ -158,8 +158,25 @@ export function mePage(): MePage {
       box.append(list);
       main.append(box);
     }
+    const on = known.id ? ways() : [];
+    if (on.length) {
+      const box = section('More of you and this app', 'me-more', 'Your profile, your host, and how this app works.');
+      const row = el('div', 'me-ways');
+      for (const way of on) {
+        const b = el('button', 'me-way', way.text);
+        b.setAttribute('type', 'button');
+        b.setAttribute('data-way', way.text.toLowerCase());
+        b.addEventListener('click', () => { shut(); way.run(); });
+        row.append(b);
+      }
+      box.append(row);
+      main.append(box);
+    }
+    // What had the focus is made anew.
+    const had = cols.contains(document.activeElement) ? document.activeElement?.getAttribute('data-way') : undefined;
     cols.replaceChildren();
     cols.append(head, main);
+    if (had) (cols.querySelector<HTMLElement>(`[data-way="${had}"]`) ?? closeBtn).focus();
   };
 
   show({});

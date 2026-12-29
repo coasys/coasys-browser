@@ -20,7 +20,7 @@ export async function atMap(browser, world, who, place, { shots, name = `${who}-
     /** The same, once it does not move any more: the map makes room for a panel, or for what came. */
     still: async (n) => { let was = ''; for (let i = 0; i < 40; i++) { const now = await self.at(n); if (now && JSON.stringify(now) === was) return now; was = JSON.stringify(now); await page.waitForTimeout(120); } return self.at(n); },
     size: (n) => page.evaluate((x) => { const { world, plane, map } = window.browser; const i = world.map(plane.current).things.findIndex((t) => t.name === x); return map.spots().r[i]; }, n),
-    clear: async () => { if (await page.evaluate(() => Boolean(window.browser.hands.chosen))) await page.keyboard.press('Escape'), await p.settle(350); },
+    clear: async () => { if (await page.evaluate(() => { window.browser.ask.field.blur(); return Boolean(window.browser.hands.chosen); })) await page.keyboard.press('Escape'), await p.settle(350); },
     choose: async (n) => { await self.clear(); const xy = await self.still(n); await (phone ? page.touchscreen.tap(...xy) : page.mouse.click(...xy)); await p.settle(700); },
     chosen: () => page.evaluate(() => { const { hands, world } = window.browser; return hands.chosen && world.label(hands.chosen).name; }),
     says: () => page.evaluate(() => { const e = document.querySelector('.saying'); return e && !e.hidden ? e.textContent : ''; }),

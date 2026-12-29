@@ -34,6 +34,8 @@ export interface Around {
   ask(ask: Ask, box: HTMLElement, over: () => void): void;
   /** The first thing was made, at this address: one goes on from there. */
   made(address: string): void;
+  /** Somebody who only talked wants to begin after all. */
+  asks?(): void;
 }
 
 const upper = (s: string): string => s.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
@@ -87,7 +89,7 @@ export class EmptyPlace {
     const now = `${at!.level} ${past}`;
     if (now === this.drawn) return;
     this.drawn = now;
-    this.el.replaceChildren(...(past ? [this.button('yes', 'What do you want to work with?', () => this.turn(at!.source, false))] : this.offer(at!)));
+    this.el.replaceChildren(...(past ? [this.button('yes', 'What do you want to work with?', () => (this.around.asks?.(), this.turn(at!.source, false)))] : this.offer(at!)));
   }
 
   private turn(source: string, past: boolean): void {

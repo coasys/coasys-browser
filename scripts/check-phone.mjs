@@ -53,6 +53,9 @@ for (const words of ['There is music', 'The garden is ready', 'Everybody has eat
   await page.locator('.writer [data-key=Esc]').tap();
   await poll(async () => (await things()).includes(words), 20000);
 }
+// What was written last is chosen a moment after it came.
+await poll(() => page.evaluate(() => Boolean(window.browser.hands.chosen)), 4000);
+await page.waitForTimeout(600);
 await page.evaluate(() => window.browser.hands.choosing());
 await poll(() => page.evaluate(() => Boolean(document.querySelector('.whohere:not([hidden]) button'))), 20000);
 await phone.settle(1500);

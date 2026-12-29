@@ -32,7 +32,7 @@ await page.waitForTimeout(700);
 await page.locator('.edit button', { hasText: 'Mira' }).click();
 await me.settle(900);
 await other.go(`${D}|`, `${D}|Topic`, hedge);
-await page.locator('.side we-input input').click();
+await page.locator('.askline textarea').click();
 await slow('How many plants do we need?');
 await page.waitForTimeout(700);
 await other.say('Forty, I counted.');

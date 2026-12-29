@@ -77,7 +77,7 @@ ok('it is there for who took it', await installed(mira, 'tasks', 'Task'), await 
 ok('the other one has it on the open page, without a reload', await installed(yuki, 'tasks', 'Task'), await text(yuki, '.dna'));
 console.log(`     ${Date.now() - t0} ms after the yes`);
 ok('and so has who only looks', await installed(reader, 'tasks', 'Task'));
-ok('with its icon, its colour and how it moves', (await yuki.page.locator('[data-kind=Task]').getAttribute('data-tint')) === 'moss' && /open → doing → done/.test(await text(yuki, '[data-kind=Task]')), await text(yuki, '[data-kind=Task]'));
+ok('with its icon, its colour and how it moves', (await yuki.page.locator('.flipside [data-kind=Task]').getAttribute('data-tint')) === 'moss' && /open → doing → done/.test(await text(yuki, '.flipside [data-kind=Task]')), await text(yuki, '.flipside [data-kind=Task]'));
 await Promise.all([mira.shot('2-taken'), yuki.shot('2-taken')]);
 /** The box that asks for a new thing: in the middle of a place that has none, else at the tool bar. */
 const ASKING = '.writer:not([hidden]), .emptyplace .asking';
@@ -137,7 +137,7 @@ await mira.shot('3-edit');
 await mira.page.locator('dialog.kind button[type=submit]').click();
 await yes(mira);
 if (await yuki.page.locator('.dna-back').count()) await yuki.page.locator('.dna-back').click();
-ok('another name, icon, colour and sentence: the other one sees it', await poll(async () => /chore/i.test(await text(yuki, '[data-kind=Task]')) && (await yuki.page.locator('[data-kind=Task]').getAttribute('data-tint')) === 'rose', 20000), await text(yuki, '.dna-list'));
+ok('another name, icon, colour and sentence: the other one sees it', await poll(async () => /chore/i.test(await text(yuki, '.flipside [data-kind=Task]')) && (await yuki.page.locator('.flipside [data-kind=Task]').getAttribute('data-tint')) === 'rose', 20000), await text(yuki, '.dna-list'));
 ok('and the sentence is where a call that is interpreted looks', await poll(async () => (await (await holds(yc, theirs.uuid)).p.shapes(['coasys://dna/tasks/Task']))[0].shape.interpretationHint === 'Something in the house that somebody has to do', 15000));
 ok('what was made is still there', /Buy soap/.test(await mira.tree(at.mira, 'Task')));
 
@@ -149,7 +149,7 @@ for (const [n, v] of [['step', 'ask for a look'], ['from', 'doing'], ['to', 'in 
 await mira.shot('4-state');
 await mira.page.locator('dialog.kind button[type=submit]').click();
 await yes(mira);
-ok('a state is added, and the other one sees it where it belongs on the way', await poll(async () => /open → doing → in review → done/.test(await text(yuki, '[data-kind=Task]')), 20000), await text(yuki, '[data-kind=Task]'));
+ok('a state is added, and the other one sees it where it belongs on the way', await poll(async () => /open → doing → in review → done/.test(await text(yuki, '.flipside [data-kind=Task]')), 20000), await text(yuki, '.flipside [data-kind=Task]'));
 const soap = await idOf(yuki, at.yuki, 'Task', 'Buy soap');
 for (const step of ['Doing.begin', 'Doing.ask for a look']) {
   await poll(async () => (await yuki.tree(at.yuki, soap)).includes(step), 20000);
@@ -175,7 +175,7 @@ ok('both are in a call', (await inCall()).every(Boolean), [await inCall(), await
 await mira.page.locator('.tools [data-tool=more]').click();
 await mira.page.locator('.kinds-all .further').click();
 await mira.settle();
-ok('“More kinds” leads to the sets, not to what is here already', await poll(() => mira.page.evaluate(() => { const r = document.querySelector('.frame.current .dna-more')?.getBoundingClientRect(); return Boolean(r && r.top >= 0 && r.top < innerHeight / 2); }), 4000));
+ok('“More kinds” leads to the sets, not to what is here already', await poll(() => mira.page.evaluate(() => { const r = document.querySelector('.flipside .dna-more')?.getBoundingClientRect(); return Boolean(r && r.top >= 0 && r.top < innerHeight / 2); }), 4000));
 await mira.shot('5-in-call');
 await mira.page.locator(`${offer('topics')} .dna-yes`).click();
 await yes(mira);

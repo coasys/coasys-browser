@@ -29,7 +29,7 @@ export class Strip {
     this.el.setAttribute('role', 'search');
     this.toggle.type = this.clear.type = 'button';
     this.toggle.append(icon('funnel'), el('span', '', 'Filter'));
-    this.toggle.title = 'Filter what is here ( / )';
+    this.toggle.title = 'Filter what is here ( F )';
     this.toggle.onclick = () => this.open();
     this.field.type = 'text';
     this.field.placeholder = 'Filter';
@@ -55,7 +55,7 @@ export class Strip {
     this.el.append(row, this.offer);
     plane.listeners.states.add(() => this.fade());
     addEventListener('keydown', (e) => {
-      if (e.key !== '/' || e.defaultPrevented || e.ctrlKey || e.metaKey || this.el.hidden || e.composedPath().some((n) => n instanceof HTMLElement && (/^(input|textarea|select)$/i.test(n.tagName) || n.isContentEditable))) return;
+      if (e.key?.toLowerCase() !== 'f' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || this.el.hidden || e.composedPath().some((n) => n instanceof HTMLElement && (/^(input|textarea|select)$/i.test(n.tagName) || n.isContentEditable))) return;
       e.preventDefault();
       this.open();
     });

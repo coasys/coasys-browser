@@ -1,6 +1,6 @@
 /**
  * Which tree a rail page mounts. The layer does not draw the page.
- * Settings opens the Node tree: the gear sheet is another view, and this branch does not edit it.
+ * Settings opens the Node tree: the sheet of the settings is another view, and this branch does not edit it.
  */
 const VIEWS: Record<string, string> = {
   dashboard: 'host/dashboard',

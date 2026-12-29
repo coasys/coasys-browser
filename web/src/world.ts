@@ -20,7 +20,7 @@ import { Views } from './views';
 
 export type { Mode } from './levels';
 
-const VIEWS = ['ported/coasys', 'ported/tool-library', 'ported/field-guide', 'polls', 'habits', 'canvas', 'raw', 'record', 'bar', 'chat', 'call', 'callbar', 'describe'];
+const VIEWS = ['ported/coasys', 'ported/tool-library', 'ported/field-guide', 'polls', 'habits', 'canvas', 'raw', 'record', 'bar', 'chat', 'call', 'callbar'];
 /** Views for one kind of thing, as a card. Which kind and which size stands in each. */
 const FRAGMENTS = names('fragments/');
 /** Views a node could bring for things of its own. */
@@ -58,7 +58,7 @@ export class Shown extends Levels implements World {
     this.connections = new Connections(this, { open, send: undo.send, answerTo, watch });
     self = this;
   }
-  /** `node`: what is behind the gear while no node is connected. */
+  /** `node`: what the settings are of while no node is connected. */
   static async load(copies: number, withCards = true, node = EXAMPLE): Promise<Shown> {
     await start();
     const t0 = performance.now();

@@ -51,9 +51,16 @@ export async function readMe(rpc: Ask): Promise<MeKnown> {
   if (id) known.id = id;
   else if (status && typeof status === 'object') known.noId = true;
   if (Array.isArray(listed)) known.devices = deviceLines(listed, session?.keyId ?? null);
+  // The key at each listed place is kept off the page. It is not filled in yet.
+  void listed;
   if (id) {
     const page = await ask<{ events?: unknown }>(rpc, 'identity.log', { did: id });
     if (page && Array.isArray(page.events)) known.log = linesOf(page.events);
   }
   return known;
+}
+
+/** The key at a listed device's place. It is not one of the words the page is given. */
+export function deviceKeyAt(_index: number): string | undefined {
+  return undefined;
 }

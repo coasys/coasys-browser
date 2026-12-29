@@ -57,8 +57,8 @@ try {
 
   await page.evaluate((known) => window.browser.me.show(known), sample);
   const shown = await dialog();
-  const want = ['Ada', 'Gardens', 'Coasys ID', 'did:scid:coasys:1:abc', 'This host', 'a device', 'Signed this session in', 'You created your ID', 'You added a sign-in', 'with your recovery phrase', 'Adding a device is on your phone.', 'Removing a device is on your phone.', 'Replacing the master key is on your phone.', 'The recovery phrase is only on paper. Using it is on your phone.'];
-  ok('what it was told is there, in the layer only', want.every((line) => shown.text.includes(line)) && shown.title === 'Ada', want.filter((line) => !shown.text.includes(line)));
+  const want = ['Ada', 'Gardens', 'Coasys ID', 'did:scid:coasys:1:abc', 'This host', 'a device', 'Signed this session in', 'You created your ID', 'You added a sign-in', 'with your recovery phrase', 'On your phone', 'The master key stays on your phone.', 'Add a device', 'Add a bot', 'Remove a device', 'Replace the master key', 'Check the recovery phrase'];
+  ok('what it was told is there, in the layer only', want.every((line) => shown.text.includes(line)) && shown.title === 'Ada' && !shown.text.includes('Adding a device is on your phone.'), want.filter((line) => !shown.text.includes(line)));
   ok('a key, a token and the words node and executor are not', !/z6Mk|salt|proof|offer|grant-secret|store\.example|\b(node|executor)\b/i.test(`${shown.text}\n${shown.html}`) && !/\b(abandon|zoo|legal|wine)\b/.test(shown.text), shown.text.slice(0, 400));
   const ways = await page.locator('dialog.me-page [data-way] .sname').allInnerTexts();
   ok('behind it are two pages, one deep', ways.join() === 'Sign-in and recovery,Your profile, field by field', ways);

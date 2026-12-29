@@ -294,8 +294,9 @@ test('what was given is drawn, and what was not is left out', () => {
   assert.match(text, /Signed this session in/);
   assert.match(text, /You created your ID/);
   assert.match(text, /with your recovery phrase/);
-  assert.match(text, /Adding a device is on your phone/);
-  assert.match(text, /The recovery phrase is only on paper/);
+  assert.equal(page.el.querySelector('[data-key="add-device"]')?.textContent, 'Add a device');
+  assert.equal(page.el.querySelector('[data-key="phrase"]')?.textContent, 'Check the recovery phrase');
+  assert.equal(text.includes('Adding a device is on your phone.'), false);
   const img = page.el.querySelector('img');
   assert.equal(img?.getAttribute('src'), 'data:image/png;base64,AAAA');
   assert.equal(img?.getAttribute('alt'), 'Ada');

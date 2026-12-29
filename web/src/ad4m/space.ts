@@ -2210,11 +2210,21 @@ export class Ad4mSpace implements PageSource {
     let tell = all || Boolean(this.lately) || this.viewsStale || this.staleShapes || failed || Boolean(this.spots?.stale) || [...this.places.values()].some((p) => p.stale);
     /** Records that are read with an answer they are in. */
     const asked = new Set<string>();
+    /** Fields that were taken away, and those that got a word: one that is only in the first lost it, one that is in both has another. */
+    const at = (l: LinkSeen) => `${l.source} ${l.predicate}`;
+    const given = new Set(links.filter((l) => !l.gone).map(at));
+    const only = (l: LinkSeen) => Boolean(l.gone) && !given.has(at(l));
     for (const g of all ? [] : [...(this.groups?.values() ?? []), ...this.tied.values()]) {
       const by = new Map(g.shape.properties.map((p) => [p.path, p]));
       const hit = links.filter((l) => by.has(l.predicate));
-      /** The link says that a record is one of this shape, or is not any more. */
-      const flag = (l: LinkSeen) => { const p = by.get(l.predicate)!; return p.has_value !== undefined ? l.target.endsWith(p.has_value) : Boolean(p.min_count) && !this.records.get(l.source)?.tree; };
+      const need = hit.filter((l) => { const p = by.get(l.predicate)!; return p.min_count && p.has_value === undefined; }).map((l) => l.source);
+      /**
+       * The link says that a record is one of this shape, or is not any more. A shape without a mark of its own has only the field its things
+       * can not be without. That comes with a new one and with another word for an old one, and that its record is known does not tell which:
+       * what I made is read at once, often before its news. An old one is one that an answer to the whole question has already.
+       */
+      const listed = (id: string) => [...g.answers.values()].some((a) => !isPart(a.query) && a.ids?.includes(id));
+      const flag = (l: LinkSeen) => { const p = by.get(l.predicate)!; return p.has_value !== undefined ? l.target.endsWith(p.has_value) : Boolean(p.min_count) && (!this.records.get(l.source)?.tree || only(l) || !g.tied && !listed(l.source)); };
       const came = new Set(hit.filter(flag).map((l) => l.source));
       if (came.size) {
         for (const id of came) if (this.records.has(id)) this.unsorted.add(id);
@@ -2232,8 +2242,11 @@ export class Ad4mSpace implements PageSource {
         // In a list of a node it is the other end that comes or goes.
         const tied = a.list ? links.filter((l) => l.predicate === a.list && l.source === a.query.list?.id) : [];
         for (const l of tied) named.add(l.target);
+        // An answer that was read before one was made does not have it, though another one does.
+        const lacks = g.tied || a.query.list ? [] : need.filter((id) => !a.ids?.includes(id));
+        for (const id of lacks) named.add(id);
         if (!named.size) continue;
-        a.recount ||= came.size > 0 || inOrOut.length > 0 || tied.length > 0;
+        a.recount ||= came.size > 0 || lacks.length > 0 || inOrOut.length > 0 || tied.length > 0;
         if (a.stale) {
           for (const id of named) a.named.add(id);
           continue;

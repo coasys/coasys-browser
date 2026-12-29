@@ -82,6 +82,7 @@ test('this app has a row that opens the same form', () => {
     assert.ok(row);
     assert.match(row.textContent ?? '', /Calls: STUN and TURN servers/);
     assert.match(`${row.textContent ?? ''} ${row.getAttribute('data-find') ?? ''}`, /ICE/);
+    keepServers([turn]);
     sheet.go('servers');
     assert.ok(sheet.el.querySelector('.ice [data-ice=try]'), 'the row opens the same form');
   } finally { sheet.dispose(); }

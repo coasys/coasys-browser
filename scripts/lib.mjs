@@ -32,6 +32,8 @@ export function counter() {
   const ok = (what, yes, seen = '') => { console.log(`${yes ? 'ok  ' : 'FAIL'} ${what}${yes ? '' : `  saw: ${JSON.stringify(seen)?.slice(0, 600)}`}`); yes ? good++ : bad++; };
   return { ok, end: () => { console.log(bad ? `\n${bad} FAILED, ${good} passed` : `\nall ${good} passed`); process.exit(bad ? 1 : 0); } };
 }
+/** The words a person reads for a perspective, which more than one check looks for. */
+export const WORDS = { join: 'Join with a link', shared: 'New shared perspective', own: 'New private perspective', empty: 'Empty perspective', mine: 'My private perspectives', hidden: 'Private perspective' };
 /** What is mine, opened: over my face on the line of the home, or over the corner of a place. */
 export async function toMe(page) {
   await page.waitForFunction(() => ['line', 'corner'].includes(document.documentElement.dataset.my));
@@ -41,12 +43,18 @@ export async function toMe(page) {
     try { return await page.locator(at === 'line' ? '[data-my=me]' : '.my-corner').click({ timeout: 3000 }); } catch (e) { if (n > 4) throw e; }
   }
 }
+/** This app, opened: at home it stands on the land, in a perspective on my side when that is up. Nobody signed in: behind the empty ring. */
+export async function toApp(page) {
+  await page.waitForFunction(() => ['line', 'corner', 'half', 'full'].includes(document.documentElement.dataset.my));
+  const app = page.locator('[data-my=app]:visible, .my-land [data-key=app]:visible').first();
+  if (!(await app.count())) await toMe(page);
+  if (await page.locator('dialog.mine[open]').count()) return;
+  await app.click();
+}
 /** The settings, or one of the ways beside them: `my profile`, `my host`, `connection`. */
 export async function toSettings(page, way = 'all settings') {
-  await toMe(page);
-  // From the corner of a place my side came up first.
-  if (await page.evaluate(() => Boolean(document.documentElement.dataset.my.match(/half|full/)))) await page.locator('[data-my=me]').click();
-  await page.locator(`:is(dialog.mine, dialog.me-page)[open] [data-way="${way}"]`).click();
+  await toApp(page);
+  await page.locator(`dialog.mine[open] [data-way="${way}"]`).click();
 }
 /** Choose a thing in the list of the node's page. Some stand on a page of their own: then the way is over its row, or back. */
 export async function choose(page, name) {

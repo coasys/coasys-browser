@@ -20,6 +20,8 @@ export interface MeKnown {
   about?: string;
   /** A `data:image/…` picture, already small enough to draw. */
   picture?: string;
+  /** Whether this sign-in may change the three above. Absent when that is not known. */
+  may?: boolean;
   /** A `did:scid:…`. */
   id?: string;
   /** The host answered, and it has no Coasys ID. */
@@ -30,8 +32,8 @@ export interface MeKnown {
   log?: MeLine[];
 }
 
-/** Whether that is more than who is signed in here: an ID, and what belongs to it. */
-export const enough = (known: MeKnown): boolean => Boolean(known.id && (known.devices?.length || known.log?.length));
+/** What one changes of oneself. Only what is named here is written, and an empty one is taken away. */
+export type Change = Partial<Record<'name' | 'about' | 'picture', string>>;
 
 /** One device key, as the host lists it. `sign` is a key and is not a field here. */
 export interface DeviceRow {

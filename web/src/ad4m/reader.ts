@@ -31,7 +31,8 @@ export const traffic = { sent: {} as Record<string, number>, stopped: [] as stri
 export const trial = { write: undefined as undefined | (() => Promise<unknown>), cut: () => {} };
 
 /** The line as it is now. */
-interface Line { again?: () => void }
+interface Line { again?: () => void; /** One question past what the client keeps. */ ask?: (type: string, params: object) => Promise<unknown> }
+let asked = 0;
 /** A WebSocket that sends only messages of the given types. */
 function guarded(allowed: Set<string>, opened: () => void, line: Line) {
   return class extends patient(WebSocket) {
@@ -41,6 +42,19 @@ function guarded(allowed: Set<string>, opened: () => void, line: Line) {
       trial.cut = () => this.close();
       // What the executor says when it had to drop events of this line: the client then holds nothing for sure, and reads again.
       line.again = () => this.dispatchEvent(new MessageEvent('message', { data: '{"type":"query-subscription-update","lagged":true}' }));
+      line.ask = (type, params) => new Promise((ok, no) => {
+        const id = `past-${++asked}`;
+        const end = (): void => { clearTimeout(late); this.removeEventListener('message', heard); };
+        const heard = (e: MessageEvent): void => {
+          const m = JSON.parse(String(e.data)) as { id?: string; result?: unknown; error?: { message?: string } };
+          if (m.id !== id) return;
+          end();
+          if (m.error) no(new Error(m.error.message ?? 'refused')); else ok(m.result);
+        };
+        const late = setTimeout(() => (end(), no(new Error('No answer'))), 20_000);
+        this.addEventListener('message', heard);
+        this.send(JSON.stringify({ id, type, params }));
+      });
     }
     /**
      * The client writes the error of a line into the console, and that event leads to its socket, whose address holds the
@@ -96,6 +110,12 @@ export interface Reader {
    * `changed` is called when it is there, and when it is another.
    */
   profile(did: string, changed: (did: string) => void): Profile | null | undefined;
+  /** A few letters for what is known of somebody's profile: another when that is another. */
+  face(did: string, changed: (did: string) => void): string | undefined;
+  /** Somebody says which one they have now: read again when it is not the one that is known. */
+  faced(did: string, face: string, changed: (did: string) => void): void;
+  /** Read again now, whatever is held. */
+  anew(did: string): Promise<void>;
   /** A picture by its address, as a language this executor has gives it. */
   picture(at: string): Promise<string | undefined>;
   /** Statements as they are, with their words read. */
@@ -125,6 +145,12 @@ type Signed = { author?: string; timestamp?: string; data: { source: string; pre
 /** A statement, as it is, with who made it and when. */
 const seenOf = (l: Signed): LinkSeen => ({ source: l.data.source, predicate: l.data.predicate ?? '', target: l.data.target, ...(l.author && l.timestamp ? { author: l.author, at: new Date(l.timestamp).toISOString() } : {}) });
 
+/** The same few letters for the same profile, on every page. */
+export const faceOf = (p: Profile | null): string => { let h = 2166136261; for (const c of JSON.stringify(p && [p.name, p.about, p.picture ?? '', p.bot])) h = Math.imul(h ^ c.codePointAt(0)!, 16777619) >>> 0; return h.toString(36); };
+/** Nobody can make this page read somebody's profile more often than this. */
+const REST = 3000;
+/** So long till it is asked again for one that is known to be there. */
+const SOON = 30_000;
 /** So long a profile is taken as it was read. The client keeps it as long. */
 const AGAIN = 5 * 60_000 + 1000;
 
@@ -195,38 +221,63 @@ export async function connect(url: string, token: string, patient = false): Prom
     return p;
   };
   ad4m.on('query-subscription-update', (e) => { if ((e as { lagged?: boolean }).lagged) gap(); });
-  const people = new Map<string, { profile?: Profile | null; tell: Set<(did: string) => void>; at: number }>();
+  const people = new Map<string, { profile?: Profile | null; tell: Set<(did: string) => void>; at: number; face?: string; said?: string; read?: number }>();
   const pictures = new Map<string, Promise<string | undefined>>();
   /** Only a language the executor has loaded already is asked: a picture installs nothing. */
   // One that could not be had is asked for again after a while: its file may only be on its way.
   const picture = (at: string) => pictures.get(at) ?? pictures.set(at, ad4m.expression.get(at).then((e) => pictureFrom(e?.data), (e) => (console.warn('a picture', e), undefined)).then((found) => (found ?? void setTimeout(() => pictures.delete(at), 20_000), found))).get(at)!;
+  type Known = { perspective?: { links: { data: never }[] } | null } | null;
+  /** What came of a profile, told to whoever looks at it. */
+  const take = (did: string, agent?: Known): void => {
+    const one = people.get(did)!;
+    const now = (profile: Profile | null) => {
+      if (JSON.stringify(profile) === JSON.stringify(one.profile)) return;
+      one.profile = profile;
+      for (const f of one.tell) f(did);
+    };
+    const said = profileFrom(did, (agent?.perspective?.links ?? []).map((l) => l.data));
+    const none = !said.name && !said.about && !said.picture && !said.bot && !said.links?.length;
+    const face = (one.face = faceOf(none ? null : said));
+    if (none) return now(null);
+    const { picture: at } = said;
+    // The name does not wait for the picture.
+    if (!at || at.startsWith('data:')) return now(said);
+    now({ ...said, picture: one.profile?.picture });
+    // One that was read later has the say.
+    void picture(at).then((uri) => one.face === face && now({ ...said, picture: uri }));
+  };
+  const profile = (did: string, changed: (did: string) => void): Profile | null | undefined => {
+    const had = people.get(did);
+    had?.tell.add(changed);
+    // The executor tells of a new profile only the agent it is of. So a name that is looked at is read again now and then.
+    if (had && Date.now() - had.at < AGAIN) return had.profile;
+    const one = had ?? { tell: new Set([changed]), at: 0 };
+    one.at = Date.now();
+    people.set(did, one);
+    ad4m.agent.byDID(did).then((a) => take(did, a as never), (e) => { console.warn('a profile', e); if (one.profile === undefined) take(did, null); });
+    return one.profile;
+  };
+  /** The client keeps what it read for minutes, and can not be asked for a newer one. */
+  const anew = async (did: string): Promise<void> => {
+    const one = people.get(did);
+    if (!one) return;
+    one.at = one.read = Date.now();
+    const now = await (line.ask?.('agent.byDid', { did }) as Promise<Known> | undefined)?.catch((e) => (console.warn('a profile', e), undefined));
+    if (now !== undefined) take(did, now);
+  };
   return {
-    me,
+    me, profile, anew,
     picture: (at) => (at.startsWith('data:') ? Promise.resolve(at) : picture(at)),
-    profile(did, changed) {
-      const had = people.get(did);
-      had?.tell.add(changed);
-      // The executor tells of a new profile only the agent it is of. So a name that is looked at is read again now and then.
-      if (had && Date.now() - had.at < AGAIN) return had.profile;
-      const one = had ?? { tell: new Set([changed]), at: 0 };
-      one.at = Date.now();
-      people.set(did, one);
-      const now = (profile: Profile | null) => {
-        if (JSON.stringify(profile) === JSON.stringify(one.profile)) return;
-        one.profile = profile;
-        for (const f of one.tell) f(did);
-      };
-      const read = (agent?: { perspective?: { links: { data: never }[] } | null } | null) => {
-        const said = profileFrom(did, (agent?.perspective?.links ?? []).map((l) => l.data));
-        if (!said.name && !said.about && !said.picture && !said.bot && !said.links?.length) return now(null);
-        const { picture: at } = said;
-        // The name does not wait for the picture.
-        if (!at || at.startsWith('data:')) return now(said);
-        now({ ...said, picture: one.profile?.picture });
-        void picture(at).then((uri) => now({ ...said, picture: uri }));
-      };
-      ad4m.agent.byDID(did).then((a) => read(a as never), (e) => (console.warn('a profile', e), now(one.profile ?? null)));
-      return one.profile;
+    face: (did, changed) => (profile(did, changed), people.get(did)?.face),
+    faced(did, face, changed) {
+      profile(did, changed);
+      const one = people.get(did)!;
+      // Each is read once, also where it never comes out the same.
+      if (one.face === face || one.said === face || one.face === undefined || Date.now() - (one.read ?? 0) < REST) return;
+      one.said = face;
+      // A host keeps the profiles of other hosts for five minutes: till then it gives the old one, and is asked again.
+      const again = (left: number): void => void anew(did).then(() => { if (left && one.said === face && one.face !== face) setTimeout(again, SOON, left - 1); });
+      again(12);
     },
     spaces(changed) {
       // The operator of a node is told of the spaces of its guests too. They are not his.

@@ -161,8 +161,8 @@ another stands aside, for that window only: the spot that was chosen stays the o
 - I stand in the middle of the line, with the device I am connected to beside me: its name, and how it is doing (`myside.ts`). Places keep clear of us. Before one is signed in the ring is empty and leads to signing in.
 - **In a place** the land has gone down but for a small hill at the lower right, and there I stand with my device. Minus, plus and "All of it"
   are above me. The panel of a chosen thing moves all of that to its left. On a phone I am in the row with the tools and the field, and away while one writes.
-- **My side**: a press there, or M, brings it up to less than half: I in the middle, my device, one row of my private places, "New place, only me",
-  "This app". With more places than fit in the row "My private places" goes on to all of them. The place stays above it. The same corner, Esc, or a
+- **My side**: a press there, or M, brings it up to less than half: I in the middle, my device, one row of my private perspectives, "New private perspective",
+  "This app". With more places than fit in the row "My private perspectives" goes on to all of them. The place stays above it. The same corner, Esc, or a
   press on the place lets it sink. What was being written there waits and is there again. What lies under it is `inert`, and the keys go with it and come back.
 - **On the way** into a place I share the land goes down, with my places on it, and I slide along to the corner; into one of my own it comes up behind the
   things. It is one picture that is moved. The ring one goes into and the ground of the place are there meanwhile, so nothing is empty. That way takes

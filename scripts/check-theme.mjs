@@ -6,7 +6,7 @@
  *
  *   PORT=… node scripts/check-theme.mjs [folder for pictures]
  */
-import { counter, launch, person, toMe, toSettings } from './lib.mjs';
+import { counter, launch, person, toApp, toSettings } from './lib.mjs';
 const { ok, end } = counter();
 const shots = process.argv[2];
 const browser = await launch();
@@ -66,7 +66,7 @@ const pick = async (page, id, by) => {
   if (by === 'segments' && three[id]) return page.locator('.frame.current .sheet .segments we-button', { hasText: three[id] }).click();
   // On the settings themselves I do not stand: there it is chosen as another window would.
   if (by === 'mine' && three[id] && (await page.evaluate(() => document.documentElement.dataset.my)) === 'none') return page.evaluate((i) => window.browser.look.choose(i), id);
-  if (by === 'mine' && three[id]) { await toMe(page); await page.locator(`.mine [data-look=${id}]`).click(); return page.locator('.mine .shut').click(); }
+  if (by === 'mine' && three[id]) { await toApp(page); await page.locator(`.mine [data-look=${id}]`).click(); return page.locator('.mine .shut').click(); }
   await page.locator('.frame.current .sheet main we-select').first().evaluate((s, v) => s.dispatchEvent(new CustomEvent('change', { detail: v })), id);
 };
 const compare = async (p, scheme, place, what, bad) => {

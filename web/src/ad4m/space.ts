@@ -1544,6 +1544,8 @@ export class Ad4mSpace implements PageSource {
     this.around = new Around({
       me: this.reader.me, device: crypto.randomUUID().slice(0, 13),
       tell: (links) => this.writer!.broadcast(uuid, links),
+      face: () => this.reader.face(this.reader.me, this.named),
+      faced: (did, face) => this.reader.faced(did, face, this.named),
       changed: () => {
         for (const s of this.around!.list()) this.said(s.did);
         // Somebody nobody knew of is here: they joined since the list was read.
@@ -1575,6 +1577,8 @@ export class Ad4mSpace implements PageSource {
     }
     return tree;
   }
+  /** My name or my picture is another. */
+  faceNow = (): void => this.around?.faceNow();
   private offersAround = (): Tree => new Offers(new Map()).around(AROUND);
   private beAround(what: Tree): Tree {
     if (!this.around) return refusal('unavailable', 'who is here can not be told in this space');

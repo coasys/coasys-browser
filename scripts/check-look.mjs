@@ -5,7 +5,7 @@
  *   PORT=… node scripts/check-look.mjs [folder for pictures]
  */
 import { readFileSync } from 'node:fs';
-import { counter, launch, person, toMe } from './lib.mjs';
+import { counter, launch, person, toApp } from './lib.mjs';
 import { written } from './written.mjs';
 const { ok, end } = counter();
 const shots = process.argv[2];
@@ -99,14 +99,14 @@ await page.locator('.west .x').click();
 await p.settle(400);
 
 // ---- a choice of the look ----
-await toMe(page);
+await toApp(page);
 await page.locator('.mine [data-look=glow-light]').click();
 ok('the light side can be chosen', (await page.evaluate(() => document.documentElement.dataset.look)) === 'glow-light');
 await page.locator('.mine .shut').click();
 await page.reload();
 await p.settle(800);
 ok('and it is so the next time', (await page.evaluate(() => document.documentElement.dataset.look)) === 'glow-light');
-await toMe(page);
+await toApp(page);
 await page.locator('.mine [data-look=system]').click();
 await page.locator('.mine .shut').click();
 

@@ -5,7 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { launch, person, toMe, toSettings } from './lib.mjs';
+import { launch, person, toApp, toSettings } from './lib.mjs';
 const out = path.resolve(process.argv[2]);
 const scheme = process.argv[3] ?? 'dark';
 const frames = path.join(out, `frames-${scheme}`);
@@ -62,7 +62,7 @@ await toSettings(page);
 await p.settle(1500);
 await page.locator('.bar we-button').first().click();
 await p.settle(600);
-await toMe(page);
+await toApp(page);
 await rest(500);
 await page.locator(`.mine [data-look=${scheme === 'dark' ? 'glow-light' : 'glow-dark'}]`).click();
 await rest(900);

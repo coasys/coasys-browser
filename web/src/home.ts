@@ -476,7 +476,8 @@ export class Home {
     if (!this.here) return;
     e.preventDefault();
     e.stopPropagation();
-    if (this.plane.moving || this.shore!.h - this.shore!.view < 1 || e.ctrlKey || e.metaKey) return;
+    // The turn that led out of a place is over here: what is left of it does not move the land.
+    if (this.plane.spent(e) || this.plane.moving || this.shore!.h - this.shore!.view < 1 || e.ctrlKey || e.metaKey) return;
     this.scroll(this.up - e.deltaY * (e.deltaMode === 1 ? 16 : 1));
   };
 

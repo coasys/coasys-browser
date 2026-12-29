@@ -20,6 +20,8 @@ export interface DnaKind {
   /** Every field that points at something: at a kind, or at anything where it says none. */
   points?: { name: string; label: string; of: string; many: boolean }[];
   colour?: number;
+  /** The words of each field that is a choice. */
+  choices?: Record<string, { value: string; label: string }[]>;
   /** All that one of them has, in words. */
   has?: string[];
   /** How many there are here, as far as it is known. */
@@ -84,6 +86,7 @@ export function factsOf(open: Open): DnaFacts | undefined {
       flows: (each?.flows ?? []).map((f) => ({ name: f.name, whatFor: f.whatFor, states: f.states.map((x) => x.name), whole: f })),
       points: (each?.fields ?? []).filter((f) => f.type === 'ref' || f.of).map((f) => ({ name: f.name, label: f.label, of: f.of, many: f.many })),
       colour: each?.colour ?? had.colour,
+      choices: Object.fromEntries((each?.fields ?? []).filter((f) => f.options.length).map((f) => [f.name, f.options])),
       has: (each?.fields ?? []).map((f) => f.label),
       count: countOf(name),
       ...(had.said ? { said: true } : {}),
@@ -142,7 +145,7 @@ export function groupsOf(facts: DnaFacts, sets: KindSet[]): DnaGroup[] {
   return out;
 }
 /** What of a bundle would come in now. */
-export const offerOf = (facts: DnaFacts, bundle: Tree): Bringing => bringing(bundle, { kinds: facts.kinds.map((k) => ({ name: k.name, cls: k.cls })), flows: facts.kinds.flatMap((k) => k.flows.map((f) => f.name)), means: facts.means ?? [] });
+export const offerOf = (facts: DnaFacts, bundle: Tree): Bringing => bringing(bundle, { kinds: facts.kinds.map((k) => ({ name: k.name, cls: k.cls, choices: (field: string) => k.choices?.[field] })), flows: facts.kinds.flatMap((k) => k.flows.map((f) => f.name)), means: facts.means ?? [] });
 /** Nothing is here that somebody could make something of. */
 export const bareOf = (facts: DnaFacts): boolean => !facts.kinds.some((k) => !under(k));
 export const setOf = (bundle: Tree): KindSet => ({ key: String(bundle[1]), name: textOf(bundle, 'NAME') ?? String(bundle[1]), icon: textOf(bundle, 'ICON') ?? 'stack', hue: Number(part(bundle, 'COLOUR')?.[1] ?? 90), kinds: ofBundle(bundle, 'SHAPE').map((s) => textOf(s, 'ADDRESS') ?? ''), bundle });

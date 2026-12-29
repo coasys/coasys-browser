@@ -9,7 +9,9 @@
 import { createEffect, createMemo, createSignal, For, type JSX, onCleanup, onMount, Show } from 'solid-js';
 
 import { aim, bringIn, change, deedOf, drafted, helper, line, living, mayKinds, sets, showing, toldOf } from './dna-page';
-import { mayLook } from './dressing';
+import { offered } from './can';
+import { mayLook, renamePlace } from './dressing';
+import { PLACE, placeName } from './place-name';
 import { bareOf, factsOf, type KindSet, labelsOf, offerOf, whoOf, type DnaFacts, type DnaKind } from './dna-map';
 import { describe, type Field, type Page, type Sentence as Said } from './describe';
 import { typeName } from './dna';
@@ -17,8 +19,8 @@ import { open, watch } from './engine';
 import { iconName } from './icon';
 import { tintOf } from './look';
 import { Changes, inOrder, Models } from './models';
-import { type Module, moduleOf, modulesOf, saysMore, withLife } from './modules';
-import { words } from './names';
+import { type Module, moduleOf, modulesOf, newIn, saysMore, withLife } from './modules';
+import { flowWords, words } from './names';
 import { useSource } from './renderer';
 import { chartOf } from './river/boxes';
 import { Boxes } from './river/boxes-paint';
@@ -148,7 +150,7 @@ function FlowRead(p: { source: string; kind: DnaKind; flow: string; may: boolean
   const f = () => p.kind.flows.find((x) => x.name === p.flow)?.whole;
   return (
     <Show when={f()}>{(it) => <>
-      <h2>{upper(it().name)}</h2>
+      <h2>{upper(flowWords(it().name))}</h2>
       <Show when={it().says || it().whatFor}><p class="dna-purpose">{(it().says ?? it().whatFor).replace(/([^.!?…])$/, '$1.')}</p></Show>
       <ol class="dna-states"><For each={it().states}>{(s) => <li><b>{s.name}</b><Show when={s.whatFor}><small>{s.whatFor}</small></Show><For each={it().steps.filter((x) => x.from === s.name || (x.from === '*' && x.to !== s.name))}>{(x) => <span title={x.whatFor}>{x.name} → {x.to}{x.needs > 1 ? `: ${x.needs} people have to say so` : ''}</span>}</For></li>}</For></ol>
       <Show when={it().gives?.length || it().many}><p class="dna-facts"><Show when={it().many}><span>{{ in: 'Many become one', out: 'One becomes many', both: 'Many go in, many come out' }[it().many!]}</span></Show><Show when={it().gives?.length}><span>What comes out: <For each={it().gives}>{(g, i) => <>{i() ? ', ' : ''}<button type="button" class="dna-word" data-word={g} onClick={() => go(g)}>{p.called(g)}</button></>}</For></span></Show></p></Show>
@@ -160,6 +162,47 @@ function FlowRead(p: { source: string; kind: DnaKind; flow: string; may: boolean
 
 /** Whether the models stand as a diagram: kept on this device. */
 const CHART = 'dna-chart';
+
+/** One field. Enter saves, Esc puts the name back. The words are text, never HTML. */
+function Rename(p: { source: string; title: string }) {
+  let input: HTMLInputElement | undefined;
+  const [busy, setBusy] = createSignal(false);
+  const [why, setWhy] = createSignal('');
+  createEffect(() => {
+    const title = p.title;
+    if (input && document.activeElement !== input) input.value = title;
+  });
+  const go = async (e: Event): Promise<void> => {
+    e.preventDefault();
+    if (busy()) return;
+    const said = placeName(input?.value ?? '');
+    if (!said.ok) { setWhy(said.why); return; }
+    if (input) input.value = said.name;
+    if (said.name === p.title) { setWhy(''); return; }
+    setBusy(true);
+    setWhy('');
+    const err = await renamePlace(p.source, said.name);
+    setBusy(false);
+    setWhy(err);
+  };
+  return (
+    <form class="dna-rename" onSubmit={(e) => void go(e)}>
+      <label>
+        {PLACE.label}
+        <input ref={input} name="name" type="text" autocomplete="off" disabled={busy()} onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key !== 'Escape') return;
+          e.preventDefault();
+          if (input) input.value = p.title;
+          setWhy('');
+          input?.blur();
+        }} />
+      </label>
+      <button type="submit" class="dna-yes" disabled={busy()}>{busy() ? PLACE.saving : PLACE.save}</button>
+      <output role="status">{why()}</output>
+    </form>
+  );
+}
 
 export function DnaMap() {
   const source = useSource();
@@ -207,6 +250,12 @@ export function DnaMap() {
 
   const may = () => (tick(), mayKinds(source));
   const looks = () => (tick(), mayLook(source));
+  const place = () => (tick(), open(source, ''));
+  const ready = () => { const t = place(); return Boolean(t && (t[0] === 'PERSPECTIVE' || t[0] === 'NEIGHBOURHOOD') && !part(t, 'PENDING')); };
+  const mayRename = () => ready() && offered(place()!).some((a) => a.name === 'rename');
+  const theirs = () => ready() && Boolean(part(place()!, 'THEIRS'));
+  // A looker has nothing to send. A place that can still be written another way is not told it can not be renamed.
+  const looker = () => ready() && !theirs() && !mayRename() && offered(place()!).every((a) => a.kind === 'copy');
   /** The set that was just brought in: what one can do with it stands above the rest. */
   const [came, setCame] = createSignal<KindSet>();
   const [writes, setWrites] = createSignal(false);
@@ -250,6 +299,10 @@ export function DnaMap() {
   /** Read about in words of its own, and not in the card of a model: a flow, a property, a view, a word every place uses. */
   const inWords = () => (read() && (!kind() || read().includes('>') || where().of) ? page() : undefined);
   const [updating, setUpdating] = createSignal(false);
+  /** What the set of the open module has by now that is not here: all of it comes with one press. */
+  const fresh = createMemo(() => { const [m, f] = [module(), facts()]; const b = m?.set?.bundle && f && may() ? offerOf(f, m.set.bundle) : undefined; return m && b?.tree ? newIn(m, b) : ''; });
+  const [noted, setNoted] = createSignal('');
+  const refresh = async () => { setUpdating(true); setNoted(await bringIn(source, module()!.key)); setUpdating(false); };
   const update = async (more: Tree[]) => { setUpdating(true); for (const t of more) { const no = await change(source, '', 'flow', t); if (no) break; } setUpdating(false); };
   /** A press on a model leads to its card, also from the diagram. */
   const press = (w: string): void => go(w || (module() ? `@${module()!.key}` : '@'));
@@ -264,7 +317,9 @@ export function DnaMap() {
             <header class="dna-head">
               <Back to="">{''}</Back>
               <div><h1>{module()?.name ?? (word() === '@' ? 'All together' : page()?.title ?? f().title)}</h1><Show when={module()?.builtIn ? 'They come with the browser, and carry the rest.' : module()?.whole}>{(t) => <p class="dna-quiet">{t()}</p>}</Show></div>
-              <Show when={module() && may() ? saysMore(module()!) : []}>{(more) => <Show when={more().length}><button type="button" class="dna-pill dna-update" disabled={updating()} title="It was taken before this was written down. Only words about its flows are added: nothing that is made changes" onClick={() => void update(more())}>{updating() ? 'It is on its way' : 'This module can say more: update'}</button></Show>}</Show>
+              <Show when={fresh()}>{(w) => <button type="button" class="dna-pill dna-fresh" disabled={updating()} title="The set has it by now, and this place does not. No thing that is here changes" onClick={() => void refresh()}>{updating() ? 'It is on its way' : `Add ${w()}`}</button>}</Show>
+              <Show when={noted()}><output role="status" class="dna-quiet">{noted()}</output></Show>
+              <Show when={!fresh() && module() && may() ? saysMore(module()!) : []}>{(more) => <Show when={more().length}><button type="button" class="dna-pill dna-update" disabled={updating()} title="It was taken before this was written down. Only words about its flows are added: nothing that is made changes" onClick={() => void update(more())}>{updating() ? 'It is on its way' : 'This module can say more: update'}</button></Show>}</Show>
               <Show when={module()?.key === 'own' && may()}><button type="button" class="dna-pill" data-word="!kind" onClick={() => deedOf(source, 'kind')}>New model</button></Show>
             </header>
             <Show when={module() || word() === '@'}>
@@ -307,6 +362,9 @@ export function DnaMap() {
         }>
           <header class="dna-lead">
             <h1><Show when={looks()} fallback={f().title}><button type="button" class="dna-name" title="Change how it looks" onClick={() => deedOf(source, 'look')}>{f().title}</button></Show></h1>
+            <Show when={mayRename()}><Rename source={source} title={f().title} /></Show>
+            <Show when={theirs()}><p class="dna-quiet">{PLACE.theirs}</p></Show>
+            <Show when={looker()}><p class="dna-quiet">{PLACE.looker}</p></Show>
             <div class="dna-ask" ref={setSeat} />
           </header>
           <Show when={firsts().length}>

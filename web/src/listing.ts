@@ -172,6 +172,7 @@ export class Listing implements Content {
     // Read once and before anything is written: each time it is asked for after a change the page is laid out again.
     const { scrollTop, clientHeight, clientWidth } = this.root;
     this.width = clientWidth;
+    this.root.setAttribute('aria-label', `${this.host.world.label(this.id).name}, as a list`);
     let count = 0;
     // Where a section begins is known without asking: its head and the heads of its columns are always as high.
     let above = this.narrow ? 86 : 60;

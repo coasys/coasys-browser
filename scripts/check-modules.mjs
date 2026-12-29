@@ -91,7 +91,8 @@ async function wide() {
   ok('a press on one turns the page, and it is chosen on the map', await poll(() => page.evaluate((i) => !window.browser.flip.at && !window.browser.flip.turning && window.browser.hands.chosen === i, id), 8000), [id, await page.evaluate(() => window.browser.hands.chosen)]);
   await shot(page, '11-on-the-map');
   await w.go('garden|', 'garden|/?@affairs');
-  ok('a set without a flow has none on the page, and its model tells itself', (await page.locator('.dna-water .rv-water').count()) === 0 && /How far it is/.test(await text(page, '[data-model=StateOfAffair]')) && /green/.test(await text(page, '[data-model=StateOfAffair]')), await text(page));
+  const said2 = await page.locator('.dna-water .river text').allTextContents();
+  ok('two flows of one kind are two rivers, or one that runs on, and its model tells itself', (await page.locator('.dna-water .rv-water').count()) > 6 && ['Break down', 'Build'].every((w) => said2.includes(w)) && /How far it is/.test(await text(page, '[data-model=StateOfAffair]')) && /green/.test(await text(page, '[data-model=StateOfAffair]')), await text(page));
   await to('@');
   const all = await page.locator('.dna-water .river text').allTextContents();
   ok('all together: every kind and every flow', ['Doing', 'Deciding', 'state of affairs', 'bed', 'plant', 'option'].every((t) => all.includes(t)), all);

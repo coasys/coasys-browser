@@ -53,7 +53,7 @@ export interface Writer {
   rename(uuid: string, name: string): Promise<unknown>;
   /** A run of a flow on one record: begun, then moved. A step others have to agree to is a vote. */
   begin(uuid: string, flow: string, about: string): Promise<string>;
-  step(uuid: string, run: string, to: string): Promise<unknown>;
+  step(uuid: string, run: string, to: string, /** Words that go with it. */ says?: string): Promise<unknown>;
   /** What a call can go by in this space, for this caller. */
   carries(uuid: string): Promise<string[]>;
   /** Whether this caller may know who is in it. */
@@ -222,7 +222,7 @@ export class NodeSource implements PageSource {
       await this.rpc.call(WRITE, { uuid, ops: [{ op: 'create', class: 'FlowInstance', id, values: { flowUri, subject } }] });
       return id;
     },
-    step: (uuid, instanceUri, toState) => this.rpc.call(STEP, { uuid, instanceUri, toState }),
+    step: (uuid, instanceUri, toState, rationale) => this.rpc.call(STEP, { uuid, instanceUri, toState, ...(rationale ? { rationale } : {}) }),
     write: (uuid, ops) => this.rpc.call(WRITE, { uuid, ops }),
     shapes: (uuid) => [DNA.register, DNA.add].every((m) => this.allows(m, uuid)),
     shapesNow: async (uuid) => new Map(((await this.rpc.call(DNA.shapes, { uuid })) as { shape: { target_class: string } }[]).map((s) => [s.shape.target_class, s.shape])),

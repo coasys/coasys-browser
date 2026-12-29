@@ -107,7 +107,8 @@ import { HowShared } from './how/how';
 import type { LogLine } from './how/page';
 import type { Status as HowStatus } from './how/words';
 import { type Layer, layer, layerOpen } from './me/layer';
-import { mePage, type Part, PARTS } from './me/page';
+import { byHand, canHere, desktopStep, identityPage, keyUrl, thisHand, whenSeen, type Holder, type IdentityPage, type KeyAct } from './me/id';
+import { mePage, type KeyPlan, type Part, PARTS } from './me/page';
 import type { Change, MeKnown } from './me/words';
 import { file, names } from './trees';
 import { onHostSettings, openHostPages } from './hostOpen';
@@ -623,10 +624,10 @@ living.of = (source) => {
   const m = world.allOf(source);
   // The newest first: these are what one knows.
   for (const t of [...(m?.things ?? [])].sort((a, b) => (b.made ?? '').localeCompare(a.made ?? ''))) {
-    if (t.flow === undefined || !t.state) continue;
-    const flow = m!.flows[t.flow]!.name;
+    const [flow, state] = t.stage ? [t.stage.flow, t.stage.state] : [t.flow === undefined ? undefined : m!.flows[t.flow]!.name, t.state];
+    if (flow === undefined || !state) continue;
     const at = out.get(flow) ?? {};
-    const here = (at[t.state] ??= { n: 0, some: [] });
+    const here = (at[state] ??= { n: 0, some: [] });
     here.n++;
     if (here.some.length < 3) here.some.push({ id: t.id, name: t.name, css: cssOf(m!.marks[t.mark], t.mark) });
     out.set(flow, at);
@@ -1237,14 +1238,69 @@ const newHost = (): void => {
   if (!now || !sheet) return;
   if (now === layers.host || now === layers.app) inSheet(now === layers.host ? 'host' : 'app', now.page, now.body);
 };
-/** Me: my picture, my name, my Coasys ID, my devices and my key log. */
-const meLayer = mePage(() => (offline() ? [] : PAGES).filter((p) => p.place === 'me').map((p) => ({ text: p.label, sub: p.sum, icon: p.icon, run: () => toPlace(p.key) })), { save: saveMe, out: () => (host || !carrier ? [] : [{ text: 'Log out', run: () => doorway.logOut() }, { text: 'Use another Coasys ID', run: () => doorway.logOut(true) }]), again: (what) => { sessionStorage.setItem(AGAIN, what); meLayer.close(); void doorway.anew().then((yes) => yes || sessionStorage.removeItem(AGAIN)); }, turn: (page, body) => (page ? inSheet('me', page, body) : noSheet()) });
-document.body.append(meLayer.el);
+/** The same host the sign-in page uses. A universe can name its own identity page: see `identityPage`. */
+const SIGN_IN = (import.meta.env.VITE_CONNECT as string | undefined) ?? 'dev.coasys.id';
 let meKnown: MeKnown = {};
 let meTicket = 0;
+/** Filled in once Me exists. A press never lands before that. */
+let hearMe = (_line?: Rpc): void => {};
+const identityOf = async (): Promise<IdentityPage | undefined> => {
+  let universe: { identityServices?: string | null } | null | undefined;
+  if (joins) {
+    try {
+      const info = await joins.call('runtime.info') as { universe?: { identityServices?: string | null } | null };
+      universe = info?.universe;
+    } catch { /* the sign-in host remains */ }
+  }
+  return identityPage(universe, SIGN_IN, import.meta.env.DEV || CHECKS);
+};
+/** The identity page, asked for when Me is read: a press on a phone can not wait for the host. */
+let idAt: IdentityPage | undefined;
+/** The line it was asked over. */
+let idLine: Rpc | undefined;
+/** The devices the program listed for a removal, as the names were shown. */
+let toRemove: NonNullable<Holder['devices']> = [];
+/** The program around this page, when it has an identity window. */
+const keeper = () => {
+  const bridge = (window as { coasysHost?: { step?: (step: object) => Promise<{ no?: string } | void>; person?: () => Promise<unknown>; state?: () => Promise<{ person?: Holder | null }> } }).coasysHost;
+  return bridge?.step ? bridge : undefined;
+};
+/** The web page for an act, for a phone or as a code. A page that is not known says so, and gets no recovery phrase. */
+const toPage = (page: IdentityPage, act: KeyAct): KeyPlan | undefined => {
+  if (!page.known && act === 'phrase') return undefined;
+  return { where: byHand(thisHand()) ? 'phone' : 'computer', url: keyUrl(page.origin, act), ...(page.known ? {} : { unknown: new URL(page.origin).host }) };
+};
+const inProgram = async (bridge: NonNullable<ReturnType<typeof keeper>>, page: IdentityPage, act: KeyAct, index?: number): Promise<KeyPlan | undefined> => {
+  await bridge.person?.();
+  const holder = (await bridge.state?.())?.person;
+  // Where this computer can not do it, the phone can: the same code as on any computer.
+  const phone = (): KeyPlan | undefined => { const plan = toPage(page, act); return plan && { ...plan, where: 'computer', inProgram: true }; };
+  const url = keyUrl(page.origin, act);
+  if (!canHere(act, holder, meKnown.id)) return phone();
+  if (act === 'remove' && index === undefined) {
+    toRemove = holder!.devices ?? [];
+    return { where: 'choose', url, names: toRemove.map((d) => d.name || 'A device') };
+  }
+  const step = desktopStep(act, index === undefined ? undefined : toRemove[index]?.keyId);
+  if (!step) return phone();
+  try { if ((await bridge.step!(step))?.no !== undefined) return phone(); }
+  finally { if (joins) hearMe(joins); }
+  return { where: 'program', url };
+};
+/** A master-key act. In the program it is the identity window. Otherwise the identity page, for a phone or as a code. */
+const onKey = (act: KeyAct, index?: number): KeyPlan | undefined | Promise<KeyPlan | undefined> => {
+  const bridge = keeper();
+  if (!bridge && idAt) return toPage(idAt, act);
+  return identityOf().then((page) => (!page ? undefined : bridge ? inProgram(bridge, page, act, index) : toPage(page, act)));
+};
+/** Me: my picture, my name, my Coasys ID, my devices and my key log. */
+const meLayer = mePage(() => (offline() ? [] : PAGES).filter((p) => p.place === 'me').map((p) => ({ text: p.label, sub: p.sum, icon: p.icon, run: () => toPlace(p.key) })), { save: saveMe, out: () => (host || !carrier ? [] : [{ text: 'Log out', run: () => doorway.logOut() }, { text: 'Use another Coasys ID', run: () => doorway.logOut(true) }]), again: (what) => { sessionStorage.setItem(AGAIN, what); meLayer.close(); void doorway.anew().then((yes) => yes || sessionStorage.removeItem(AGAIN)); }, turn: (page, body) => (page ? inSheet('me', page, body) : noSheet()), key: onKey });
+document.body.append(meLayer.el);
 /** What is known of me, with whether this sign-in may change it: the host says that a moment later. */
 let mayNow: boolean | undefined;
-const meTold = (): void => { mayNow = mayMe(); meLayer.show({ ...meKnown, ...(mayNow === undefined ? {} : { may: mayNow }) }); };
+/** The domain of an identity page that is not known. */
+const otherPage = (): string | undefined => (idAt && !idAt.known ? new URL(idAt.origin).host : undefined);
+const meTold = (): void => { mayNow = mayMe(); meLayer.show({ ...meKnown, ...(mayNow === undefined ? {} : { may: mayNow }), ...(otherPage() ? { otherPage: otherPage() } : {}) }); };
 /** Here again with a new sign-in: the part one wanted to change is open. */
 const backToMe = async (): Promise<void> => {
   const what = waitsFor();
@@ -1254,12 +1310,18 @@ const backToMe = async (): Promise<void> => {
   meTold();
   meLayer.edit(what);
 };
-const hearMe = (line?: Rpc): void => {
+hearMe = (line?: Rpc): void => {
   const turn = ++meTicket;
   const tell = (known: MeKnown): void => { if (turn === meTicket) (meKnown = known), meTold(); };
+  // What one host named says nothing of another.
+  if (line !== idLine) (idLine = line), (idAt = undefined);
   if (!line) return meLayer.close(), tell({});
+  // Drawn anew only where that changes what Me shows: what was read before could stand over a change just made.
+  void identityOf().then((page) => { if (turn !== meTicket) return; const was = otherPage(); idAt = page; if (otherPage() !== was) meTold(); });
   void readMe(line).then(tell, () => {});
 };
+// Coming back from the identity page, or to this one, reads the key log again. A message from that window is not a way in.
+whenSeen(() => { if (meLayer.opened && joins) hearMe(joins); });
 /** Where I, my device and this app are opened. All ways there lead over this, so that they can lead to other pages. */
 const opens = (what: Opens): void => {
   // What was read of me at the sign-in is shown at once, and asked for again.

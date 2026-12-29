@@ -2217,14 +2217,15 @@ export class Ad4mSpace implements PageSource {
     for (const g of all ? [] : [...(this.groups?.values() ?? []), ...this.tied.values()]) {
       const by = new Map(g.shape.properties.map((p) => [p.path, p]));
       const hit = links.filter((l) => by.has(l.predicate));
-      const need = hit.filter((l) => { const p = by.get(l.predicate)!; return p.min_count && p.has_value === undefined; }).map((l) => l.source);
+      const marked = g.shape.properties.some((p) => p.has_value !== undefined);
+      const need = marked ? [] : hit.filter((l) => by.get(l.predicate)!.min_count).map((l) => l.source);
       /**
        * The link says that a record is one of this shape, or is not any more. A shape without a mark of its own has only the field its things
        * can not be without. That comes with a new one and with another word for an old one, and that its record is known does not tell which:
        * what I made is read at once, often before its news. An old one is one that an answer to the whole question has already.
        */
       const listed = (id: string) => [...g.answers.values()].some((a) => !isPart(a.query) && a.ids?.includes(id));
-      const flag = (l: LinkSeen) => { const p = by.get(l.predicate)!; return p.has_value !== undefined ? l.target.endsWith(p.has_value) : Boolean(p.min_count) && (!this.records.get(l.source)?.tree || only(l) || !g.tied && !listed(l.source)); };
+      const flag = (l: LinkSeen) => { const p = by.get(l.predicate)!; return p.has_value !== undefined ? l.target.endsWith(p.has_value) : Boolean(p.min_count) && (!this.records.get(l.source)?.tree || !marked && (only(l) || !g.tied && !listed(l.source))); };
       const came = new Set(hit.filter(flag).map((l) => l.source));
       if (came.size) {
         for (const id of came) if (this.records.has(id)) this.unsorted.add(id);

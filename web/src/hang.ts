@@ -3,6 +3,7 @@
  * here by what the place calls it, and what the browser makes itself (calls, messages, connections) by the interface it says it has.
  */
 import { builtIn } from './builtin';
+import { capital } from './shapes';
 import { offered, type Offered } from './can';
 import type { Ask } from './hands';
 import { coded, type Kind, type Levels, split } from './levels';
@@ -29,7 +30,7 @@ export function atOnce(sets: { key: string; bundle?: Tree }[], here: { name: str
   });
 }
 
-const upper = (s: string): string => s.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
+const upper = capital;
 
 export class Hang {
   /** The order of the kinds of a place, as it was when one came in: keys go by it, and it does not change under the hands. */

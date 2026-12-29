@@ -10,15 +10,19 @@
  */
 import { icon } from './icon';
 import { split, type Door, type Drawing, type Levels } from './levels';
-import { tintOf } from './look';
+import { TINTS, tintOf } from './look';
 import { BANDS, DONE, HELD, NONE, NOT, ROOM, WAY, YES } from './map';
 import type { Ground } from './mapcall';
+import { agreed, cssOf, ringOf, sumUp } from './stand';
+import { lamp } from './lamp';
+import { Strip } from './strip';
 import { MapWho, thingId } from './mapwho';
 import type { Solid } from './seats';
 import { offerAt, PlaceViews, type Asks, type Mounted, type Offer } from './mapviews';
 import { el } from './panel';
 import type { Plane } from './plane';
 import { Tilt } from './tilt'; // SEAM(map-m1)
+import { BOX } from './treeplace';
 import { cutLine, roomFor } from './who';
 
 const TAU = Math.PI * 2;
@@ -31,14 +35,21 @@ const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const soft = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
-/** The ring of what hangs below begins with what is done. */
+/** The ring of what hangs below begins with what is done, and goes on with the words of a field, in their order. */
 const ROUND = [DONE, WAY, YES, HELD, NOT, NONE];
+const round = (m: Drawing): number[] => [...ROUND, ...m.marks.keys()].filter((b, k) => k < ROUND.length || b >= ROUND.length);
 /** The bar, and what may lie under it at the upper edge. */
 const TOP = 64;
 const HEAD = '.sift, .whohere, .map-legend, .hello, .saybar';
 /** So many ways out are named at the edge. */
 const DOORS = 6;
-interface Colours { bands: string[]; /** On the way, from the beginning to the end. */ ramp: string[]; tints: Map<string, string>; text: string; dim: string; line: string; ground: string; flow: string; font: string }
+/** Where no more than so many are in the window each has its name, as far as there is room. */
+const ALL = 64;
+/** So wide, in pixels, is a field of what is looked up by its place. */
+const CELL = 56;
+/** From here on a mark is a word of a field, and not of a flow. */
+const B0 = BANDS.length;
+interface Colours { bands: string[]; /** On the way, from the beginning to the end. */ ramp: string[]; tints: Map<string, string>; /** Of the words of a field that name a colour. */ says: Map<string, string>; text: string; dim: string; line: string; ground: string; flow: string; font: string }
 
 export class MapView {
   private canvas = document.createElement('canvas');
@@ -73,6 +84,8 @@ export class MapView {
   private doorsOf = '';
   /** How long the last pictures took to draw, for who measures it. */
   readonly took: number[] = [];
+  /** And which names stand on the canvas, and where, by the thing they are of. */
+  readonly said = new Map<string, [number, number, number, number]>();
   /** SEAM(map-m1): the ground that tips. */
   private tilt: Tilt;
   /** SEAM(map-m4): faces where people look, and back and forward on a phone. */
@@ -88,7 +101,7 @@ export class MapView {
     this.canvas.className = 'map';
     this.canvas.setAttribute('aria-hidden', 'true');
     host.prepend(this.canvas);
-    host.append(this.near, this.doors, this.key_, this.tip, this.told);
+    host.append(this.near, this.doors, this.key_, this.strip.el, this.tip, this.told);
     // SEAM(map-m1): the tilt of the ground, kept while the map is open.
     this.tilt = new Tilt(host, plane, world, () => this.soon());
     plane.tipped = this.tilt;
@@ -112,7 +125,7 @@ export class MapView {
     host.addEventListener('pointermove', this.move);
     host.addEventListener('pointerleave', () => { this.hover = -1; this.tip.hidden = true; });
     addEventListener('keydown', this.key);
-    const fresh = () => { this.colours = undefined; this.places.recolour(); this.soon(); };
+    const fresh = () => { this.blocks.clear(); this.colours = undefined; this.places.recolour(); this.soon(); };
     new MutationObserver(fresh).observe(document.documentElement, { attributes: true });
     // A space may theme the window: that stands on the page and not on the document.
     new MutationObserver(fresh).observe(document.getElementById('app')!, { attributes: true, attributeFilter: ['style', 'data-themed'] });
@@ -125,6 +138,8 @@ export class MapView {
     return this.places.opened;
   }
   onOpen?: () => void;
+  /** What stands beside the chosen thing. Others may put a part of theirs in it (`Strip.add`). */
+  readonly strip = new Strip((id) => this.world.sayings(id), () => this.soon());
   private had?: string;
   private heed(): void {
     if (this.opened === this.had) return;
@@ -161,9 +176,10 @@ export class MapView {
     const of = (value: string, tint?: string) => { if (tint) probe.dataset.tint = tint; probe.style.color = value; return getComputedStyle(probe).color; };
     const tints = new Map(['moss', 'gold', 'clay', 'water', 'lilac', 'rose'].map((t) => [t, of('var(--h)', t)]));
     delete probe.dataset.tint;
+    const says = new Map(TINTS.map((t) => [t as string, of(`var(--is-${t})`)]));
     const ground = of('var(--we-role-ground)');
     const colours = {
-      tints, ground, text: of('var(--we-role-text)'), dim: of('var(--dim)'), line: of('var(--we-role-text-faint)'), flow: of('var(--we-role-place-lilac)'), font: getComputedStyle(this.host).fontFamily,
+      tints, says, ground, text: of('var(--we-role-text)'), dim: of('var(--dim)'), line: of('var(--we-role-text-faint)'), flow: of('var(--we-role-place-lilac)'), font: getComputedStyle(this.host).fontFamily,
       bands: ['not', 'way', 'yes', 'held', 'done', 'none'].map((v) => of(`var(--map-${v})`)),
       ramp: [0, 25, 50, 75, 100].map((v) => of(`color-mix(in oklab, var(--map-way-far) ${v}%, var(--map-way))`)),
     };
@@ -191,11 +207,13 @@ export class MapView {
     return undefined;
   }
   /** SEAM(map-m4): where a thing stands now, so a face can follow it without drawing the map. */
-  private spot(address: string): { x: number; y: number; r: number } | undefined {
+  /** The upper right corner of a thing that is a card now. */
+  private corners = new Map<number, { x: number; y: number }>();
+  private spot(address: string): { x: number; y: number; r: number; corner?: { x: number; y: number } } | undefined {
     const m = this.level?.map;
     const i = m?.at.get(thingId(split(this.plane.current).source, address));
     if (i === undefined || this.al[i]! < 0.2) return;
-    return { x: this.sx[i]!, y: this.sy[i]!, r: this.sr[i]! };
+    return { x: this.sx[i]!, y: this.sy[i]!, r: this.sr[i]!, ...(this.cards.has(i) ? { corner: this.corners.get(i) } : {}) };
   }
   /** SEAM(call): what the map says to who puts the people of a call on it; `drawn` after every picture. */
   drawn?: () => void;
@@ -208,6 +226,8 @@ export class MapView {
       const card = self.near.hidden ? undefined : self.cards.get(i);
       const r = Math.max(1, self.sr[i]!);
       const [x, y] = [self.sx[i]!, self.sy[i]!];
+      const box = self.isBox(self.level!.map, i) ? self.boxOf(self.level!.map, i) : undefined;
+      if (box && !card) return { x, y, r, w: box[0], h: box[1] };
       return card ? { x, y, r: Math.max(r, 40), w: Math.max(card.offsetWidth, self.level!.map.below[i] ? r * 2 : 0), h: Math.max(card.offsetHeight, self.level!.map.below[i] ? r * 2 : 0) } : { x, y, r, w: Math.min(r, self.level!.map.below[i] ? r : 34) * 2, h: Math.min(r, self.level!.map.below[i] ? r : 34) * 2 };
     };
     return {
@@ -281,19 +301,29 @@ export class MapView {
   private colourOf(m: Drawing, i: number, c: Colours): string {
     const it = m.things[i]!;
     if (this.words_ !== undefined && it.flow !== this.words_) return c.bands[NONE]!;
+    if (it.mark >= BANDS.length) return this.markOf(m, it.mark, c);
     // In no flow: then of which kind it is, for there is nothing else to say.
     if (it.band === NONE && this.words_ === undefined) return c.tints.get(tintOf(it.tint))!;
     return it.band === WAY ? c.ramp[Math.round(it.value * 4)]! : c.bands[it.band]!;
+  }
+  /** The colour of a word things stand at. */
+  private markOf(m: Drawing, b: number, c: Colours): string {
+    const { tint } = m.marks[b]!;
+    return tint ? c.says.get(tint)! : tint === '' ? c.bands[NOT]! : c.bands[b]!;
+  }
+  /** What is below a thing all says the same, and a person said it of the thing itself too: only then it has that colour. */
+  private settled(m: Drawing, i: number): boolean {
+    if (!m.worked[i]) return false;
+    const B = m.marks.length;
+    const { mark } = m.things[i]!;
+    return mark >= BANDS.length && agreed(m.sums.subarray(i * B, (i + 1) * B), m.marks) === mark;
   }
   /** What hangs below each, of the one flow whose words are said. */
   private summed?: { map: Drawing; flow: number; sums: Int32Array };
   private sumsOf(m: Drawing): Int32Array {
     if (this.words_ === undefined) return m.sums;
     if (this.summed?.map !== m || this.summed.flow !== this.words_) {
-      const B = BANDS.length;
-      const sums = new Int32Array(m.things.length * B);
-      m.things.forEach((x, i) => sums[i * B + (x.flow === this.words_ ? x.band : NONE)]!++);
-      for (let q = m.order.length - 1; q >= 0; q--) { const i = m.order[q]!; const p = m.by[i]!; if (p >= 0) for (let b = 0; b < B; b++) sums[p * B + b]! += sums[i * B + b]!; }
+      const { sums } = sumUp(m.things.map((x) => (x.flow === this.words_ ? x.band : NONE)), m.by, m.order, m.marks.length);
       this.summed = { map: m, flow: this.words_, sums };
     }
     return this.summed!.sums;
@@ -386,14 +416,16 @@ export class MapView {
     const chosen = this.plane.chosen === undefined ? undefined : m.at.get(this.plane.chosen);
     // SEAM(map-m1): the ground under the things. A thing's screen x is left as it is.
     this.tilt.lay(ctx, m, { w: this.w, h: this.h, ox: at.x, oy: at.y, scale: S, crossing: ke, ...(onward ? { next: onward } : {}), show: here && !this.plane.moving, sx, sy, ey, ...(middle ? { middle } : {}), colour: c.flow });
-    if (fade > 0.03) this.lines(m, middle, whole * (1 - ke) * fade, c); // SEAM(map-m2)
-    if (fade > 0.03) this.ties(m, rest ? [this.hover, chosen ?? -1] : [], c);
+    this.boxed = Boolean(m.box) && fade < 0.001;
+    if (this.boxed) this.branches(m, whole * (1 - ke), c);
+    else if (fade > 0.03) this.lines(m, middle, whole * (1 - ke) * fade, c); // SEAM(map-m2)
+    if (fade > 0.03 || this.boxed) this.ties(m, rest ? [this.hover, chosen ?? -1] : [], c);
     if (middle) this.middle(m, middle, sums, whole * (1 - ke), c);
     // Points first, many of one colour at once; then the orbs over the lines that lead to them.
     const by = new Map<string, number[]>();
     const orbs: number[] = [];
     for (let i = 0; i < n; i++) {
-      if (al[i]! < 0.02) continue;
+      if (al[i]! < 0.02 || this.isBox(m, i)) continue;
       if (m.below[i]) { orbs.push(i); continue; }
       const point = Math.max(0.9, sr[i]!);
       if (!inside(i, point) || (rest && this.cards.has(i) && this.cardly(m, i) === 1)) continue;
@@ -410,30 +442,120 @@ export class MapView {
       ctx.globalAlpha = Number(a);
       ctx.fill();
       // Nearer one sees of which kind it is.
-      for (const i of list) if (sr[i]! > 4.5) { ctx.beginPath(); ctx.arc(sx[i]!, sy[i]!, Math.min(34, sr[i]!) + 1.6, 0, TAU); ctx.strokeStyle = c.tints.get(tintOf(m.things[i]!.tint))!; ctx.lineWidth = 1.4; ctx.globalAlpha = Number(a) * soft(4.5, 9, sr[i]!); ctx.stroke(); }
+      for (const i of list) if (sr[i]! > 4.5 && m.things[i]!.mark < B0) { ctx.beginPath(); ctx.arc(sx[i]!, sy[i]!, Math.min(34, sr[i]!) + 1.6, 0, TAU); ctx.strokeStyle = c.tints.get(tintOf(m.things[i]!.tint))!; ctx.lineWidth = 1.4; ctx.globalAlpha = Number(a) * soft(4.5, 9, sr[i]!); ctx.stroke(); }
     }
+    if (this.boxed) this.boxes_(m, c, rest);
     // The one that one is in: its edge is that of the window.
     const title = m.inside && ke === 0 ? m.tops[0]! : -1;
     for (const i of orbs) if (inside(i, Math.max(er[i]!, sr[i]!) + 40) || i === into || i === title) this.orb(m, i, sums, c, i === into ? ke : i === title ? 1 : 0, middle, Boolean(inner) || i === title, at.k);
     ctx.globalAlpha = 1;
-    for (const [i, colour, wide] of [[this.hover, c.text, 1.4], [chosen ?? -1, c.bands[DONE]!, 2.4]] as [number, string, number][]) if (i >= 0 && i < n && al[i]! > 0.4 && rest && !this.cards.has(i)) {
+    for (const [i, colour, wide] of [[this.hover, c.text, 1.4], [chosen ?? -1, c.bands[DONE]!, 2.4]] as [number, string, number][]) if (i >= 0 && i < n && al[i]! > 0.4 && rest && (!this.cards.has(i) || (m.below[i] && i !== title && !this.isBox(m, i)))) {
       ctx.beginPath();
-      ctx.arc(sx[i]!, sy[i]!, Math.max(3, sr[i]!) + 5, 0, TAU);
+      if (this.isBox(m, i)) { const [w, h] = this.boxOf(m, i); ctx.roundRect(sx[i]! - w / 2 - 4, sy[i]! - h / 2 - 4, w + 8, h + 8, 7); } else ctx.arc(sx[i]!, sy[i]!, Math.max(3, sr[i]!) + 5, 0, TAU);
       ctx.strokeStyle = colour; ctx.lineWidth = wide; ctx.stroke();
     }
-    this.names(m, orbs, middle, c, into, ke);
     this.legend(m, here && !this.plane.moving);
     this.ways(m, title, here && !this.plane.moving && ke === 0, c);
     this.pieces(m, title, rest ? chosen : undefined, rest && whole === 1);
+    this.names(m, middle, c, into, ke);
+    this.beside_(m, rest && !this.plane.moving && !this.places.whole(this.plane.current) ? chosen : undefined);
     ctx.globalAlpha = 1;
     this.people.follow(true); // SEAM(map-m4)
     this.edges = undefined;
     this.drawn?.(); // SEAM(call)
     // SEAM(map-m3)
-    this.places.look({ key: m, n, moving: this.plane.moving, held: this.plane.current, frame: { w: this.w, h: this.h, top: this.head }, read: (i, s) => { const t = m.things[i]!; s.id = t.id; s.x = sx[i]!; s.y = sy[i]!; s.r = sr[i]!; s.cx = ex[i]!; s.cy = ey[i]!; s.reach = er[i]!; s.seen = al[i]!; } });
+    this.places.look({ key: m, n, moving: this.plane.moving, held: this.plane.current, frame: { w: this.w, h: this.h, top: this.head }, read: (i, s) => { const t = m.things[i]!; s.id = t.id; s.x = sx[i]!; s.y = sy[i]!; s.r = this.isBox(m, i) ? 0 : sr[i]!; s.cx = ex[i]!; s.cy = ey[i]!; s.reach = er[i]!; s.seen = al[i]!; } });
     this.heed();
     this.took.push(performance.now() - t0);
     if (this.took.length > 600) this.took.shift();
+  }
+  // ---- the tree: boxes with a name in each, and a line to each ----
+
+  /** Whether the map stands as a tree now, and is not on its way there. */
+  private boxed = false;
+  /** One that has a box in it: not a slip, and not the heap. */
+  private isBox = (m: Drawing, i: number): boolean => this.boxed && m.box!.w[i]! > 0;
+  /** So wide and so high is it on the screen. */
+  private boxOf(m: Drawing, i: number): [number, number] {
+    const k = this.sr[i]! / m.r[i]!;
+    return [m.box!.w[i]! * k, m.box!.h[i]! * k];
+  }
+  private branches(m: Drawing, a: number, c: Colours): void {
+    if (a < 0.02) return;
+    const { ctx, sx, sy, al, w, h } = this;
+    ctx.beginPath();
+    m.box!.path.forEach((p, i) => {
+      if (!p.length || al[i]! < 0.03) return;
+      const [x, y, S] = [sx[i]!, sy[i]!, this.sr[i]! / m.r[i]!];
+      const [x0, y0] = [x + p[0]! * S, y + p[1]! * S];
+      if (Math.max(x0, x) < 0 || Math.min(x0, x) - 40 * S > w || Math.max(y0, y) < 0 || Math.min(y0, y) > h) return;
+      ctx.moveTo(x0, y0);
+      for (let k = 2; k < p.length; k += 2) ctx.lineTo(x + p[k]! * S, y + p[k + 1]! * S);
+    });
+    ctx.strokeStyle = c.line;
+    ctx.lineWidth = 1.3;
+    ctx.globalAlpha = 0.55 * a;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  /** Those that are no pieces of the page. From far they are bars of one colour, many at once; nearer each has its name. */
+  private boxes_(m: Drawing, c: Colours, rest: boolean): void {
+    const { ctx, sx, sy, al } = this;
+    const far = new Map<string, number[]>();
+    const near: number[] = [];
+    for (let i = 0; i < m.things.length; i++) {
+      if (al[i]! < 0.02 || !this.isBox(m, i) || (rest && this.cards.has(i))) continue;
+      const [w, h] = this.boxOf(m, i);
+      if (sx[i]! + w / 2 < 0 || sx[i]! - w / 2 > this.w || sy[i]! + h / 2 < 0 || sy[i]! - h / 2 > this.h) continue;
+      // What much hangs on says what it is as long as there is any room for that.
+      if (w / BOX.w > 0.6 || (m.below[i] && w > 60 && h > 15)) { near.push(i); continue; }
+      const key = `${m.worked[i] && !this.settled(m, i) ? c.bands[NOT]! : this.colourOf(m, i, c)}|${al[i]!.toFixed(2)}`;
+      const had = far.get(key);
+      if (had) had.push(i); else far.set(key, [i]);
+    }
+    for (const [key, list] of far) {
+      const [colour, a] = key.split('|') as [string, string];
+      ctx.fillStyle = colour;
+      ctx.globalAlpha = Number(a) * 0.85;
+      ctx.beginPath();
+      for (const i of list) { const [w, h] = this.boxOf(m, i); w > 20 ? ctx.roundRect(sx[i]! - w / 2, sy[i]! - h / 2, w, h, Math.min(8, h * 0.25)) : ctx.rect(sx[i]! - w / 2, sy[i]! - h / 2, Math.max(1, w), Math.max(1, h)); }
+      ctx.fill();
+    }
+    for (const i of near) this.sheet(m, i, c);
+    ctx.globalAlpha = 1;
+  }
+  /** One of them, near enough to be read: as the piece of the page looks that it is at rest. */
+  private sheet(m: Drawing, i: number, c: Colours): void {
+    const { ctx } = this;
+    const [x, y, a] = [this.sx[i]!, this.sy[i]!, this.al[i]!];
+    const [w, h] = this.boxOf(m, i);
+    const k = w / BOX.w;
+    const [left, top] = [x - w / 2, y - h / 2];
+    const ring = Boolean(m.worked[i]) && !this.settled(m, i);
+    const colour = ring ? c.tints.get(tintOf(m.things[i]!.tint))! : this.colourOf(m, i, c);
+    ctx.beginPath();
+    ctx.roundRect(left, top, w, h, 8 * Math.min(2, k));
+    ctx.globalAlpha = a;
+    ctx.fillStyle = c.ground;
+    ctx.fill();
+    ctx.globalAlpha = a * 0.26;
+    ctx.fillStyle = colour;
+    ctx.fill();
+    ctx.globalAlpha = a;
+    if (ring) this.share(m, left + 13 * k, y, 5.5 * k, m.sums.subarray(i * m.marks.length, (i + 1) * m.marks.length), c, a);
+    else { ctx.beginPath(); ctx.roundRect(left, top, 4.5 * k, h, 2 * k); ctx.fill(); }
+    const size = Math.max(12 * k, m.below[i] ? 9 : 0);
+    if (size < 7) return;
+    const high = (size * 7) / 6;
+    const font = `650 ${size}px ${c.font}`;
+    const from = (ring ? 25 : 11) * k;
+    const lines = this.wrap(m.things[i]!.name, font, w - from - 6 * k, Math.max(1, Math.floor((h - 5 * k) / high)));
+    ctx.globalAlpha = a;
+    ctx.font = font;
+    ctx.fillStyle = c.text;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    lines.forEach((l, q) => ctx.fillText(l, left + from, y + (q - (lines.length - 1) / 2) * high));
   }
   private lines(m: Drawing, middle: { x: number; y: number } | undefined, a: number, c: Colours): void {
     const { ctx, sx, sy, sr, al } = this;
@@ -446,7 +568,7 @@ export class MapView {
       for (let i = 0; i < m.things.length; i++) {
         const p = m.by[i]!;
         // A point stands close to its own: a line to each would only make it grey. Near by one sees them.
-        if ((!m.below[i] && sr[i]! < 11) || (p < 0 && !middle)) continue;
+        if ((!m.below[i] && sr[i]! < 11) || (p < 0 && (!middle || i === m.heap))) continue;
         const less = Math.min(al[i]!, p < 0 ? a : al[p]!);
         if (less < 0.03 || less > 0.985 !== all) continue;
         const [x, y] = p < 0 ? [middle!.x, middle!.y] : [sx[p]!, sy[p]!];
@@ -466,15 +588,15 @@ export class MapView {
     const few = m.inside && m.things.length < 160 && of.length;
     const mine = new Set(of.filter((i) => i >= 0 && !(m.inside && i === m.tops[0])));
     ctx.strokeStyle = c.flow;
-    for (const { a, b, drawn, word } of m.named) {
+    for (const { a, b, drawn, also, word } of m.named) {
       const strong = mine.has(a) || mine.has(b);
-      if (!strong && !few && !drawn) continue;
+      if (!strong && !few && !drawn && !also) continue;
       const [x, y] = [(sx[a]! + sx[b]!) / 2, (sy[a]! + sy[b]!) / 2];
       const [dx, dy] = [sx[b]! - sx[a]!, sy[b]! - sy[a]!];
       ctx.beginPath();
       ctx.moveTo(sx[a]!, sy[a]!);
       ctx.quadraticCurveTo(x - dy * 0.16, y + dx * 0.16, sx[b]!, sy[b]!);
-      ctx.globalAlpha = Math.min(al[a]!, al[b]!) * (strong ? 0.9 : drawn ? 0.55 : 0.2);
+      ctx.globalAlpha = Math.min(al[a]!, al[b]!) * (strong ? 0.9 : drawn || also ? 0.55 : 0.2);
       ctx.lineWidth = strong ? 1.7 : 1;
       ctx.stroke();
       // The words of who drew it, where the line is long enough for them.
@@ -498,8 +620,8 @@ export class MapView {
     if (a < 0.02 || x + r < 0 || x - r > this.w || y + r < 0 || y - r > this.h) return;
     ctx.globalAlpha = a;
     this.ball(x, y, r, c, c.tints.get('water')!);
-    const sum = BANDS.map((_, b) => m.tops.reduce((k, i) => k + sums[i * BANDS.length + b]!, 0));
-    this.share(x, y, r, sum, c, a * (1 - soft(120, 260, r)));
+    const sum = m.marks.map((_, b) => m.tops.reduce((k, i) => k + sums[i * m.marks.length + b]!, 0));
+    this.share(m, x, y, r, sum, c, a * (1 - soft(120, 260, r)));
     this.words(`${m.name.charAt(0).toUpperCase()}${m.name.slice(1)}`, x, y, r, c, a * (r > 16 ? 1 : 0));
   }
   /** Canvas has no way to mix a colour with the ground: it is painted over it, a little. */
@@ -516,7 +638,8 @@ export class MapView {
     ctx.globalAlpha = a;
   }
   /** How all that hangs below stands: so the one above and those below never say different things. */
-  private share(x: number, y: number, r: number, sum: number[], c: Colours, a: number): void {
+  private share(m: Drawing, x: number, y: number, r: number, of: ArrayLike<number>, c: Colours, a: number): void {
+    const sum = ringOf(of, m.marks);
     const all = sum.reduce((p, q) => p + q, 0);
     if (!all || a < 0.02 || r < 3.5) return;
     const { ctx } = this;
@@ -524,13 +647,13 @@ export class MapView {
     ctx.lineWidth = wide;
     ctx.globalAlpha = a;
     let from = -Math.PI / 2;
-    for (const b of ROUND) {
+    for (const b of round(m)) {
       const k = sum[b];
       if (!k) continue;
       const turn = (TAU * k) / all;
       ctx.beginPath();
       ctx.arc(x, y, r + wide / 2, from, from + Math.max(0.02, turn - (r > 9 && turn < TAU ? 0.05 : 0)));
-      ctx.strokeStyle = c.bands[b]!;
+      ctx.strokeStyle = this.markOf(m, b, c);
       ctx.stroke();
       from += turn;
     }
@@ -542,8 +665,8 @@ export class MapView {
     // In a map it stays, as the title in the middle; into anything else it goes away in front of it.
     const body = map ? 1 : 1 - ke;
     ctx.globalAlpha = a * body;
-    this.ball(x, y, r, c, c.tints.get(tintOf(it.tint))!);
-    this.share(x, y, r, Array.from(sums.subarray(i * BANDS.length, (i + 1) * BANDS.length)), c, a * (map ? 1 : 1 - soft(130, 240, r)) * body);
+    this.ball(x, y, r, c, this.settled(m, i) ? this.markOf(m, it.mark, c) : c.tints.get(tintOf(it.tint))!);
+    this.share(m, x, y, r, sums.subarray(i * m.marks.length, (i + 1) * m.marks.length), c, a * (map ? 1 : 1 - soft(130, 240, r)) * body);
     // The edge of all that hangs on it: the ring of its flow, or a plain line. Close round it from far, round everything from near, and
     // the edge of the window when one is in.
     const reach = this.er[i]!;
@@ -676,6 +799,18 @@ export class MapView {
     this.wrapped.set(key, out);
     return out;
   }
+  private blocks = new Map<string, { lines: string[]; w: number }>();
+  /** The same, with how wide it is: to measure is what takes the time. */
+  private block(text: string, font: string, wide: number, most: number): { lines: string[]; w: number } {
+    const key = `${font} ${Math.round(wide / 12)} ${most} ${text}`;
+    let out = this.blocks.get(key);
+    if (out) return out;
+    if (this.blocks.size > 4000) this.blocks.clear();
+    const lines = this.wrap(text, font, wide, most);
+    this.ctx.font = font;
+    this.blocks.set(key, (out = { lines, w: Math.max(...lines.map((l) => this.ctx.measureText(l).width)) }));
+    return out;
+  }
   /** What stands in an orb that is no piece of the page. */
   private words(text: string, x: number, y: number, r: number, c: Colours, a: number): void {
     if (a < 0.02) return;
@@ -690,78 +825,133 @@ export class MapView {
     ctx.textBaseline = 'middle';
     lines.forEach((l, k) => this.halo(l, x, y + (k - (lines.length - 1) / 2) * size * 1.2, c));
   }
-  /** The names of those one is near enough to: outward from what they hang on, and none over another one. */
-  private names(m: Drawing, orbs: number[], middle: { x: number; y: number } | undefined, c: Colours, into: number, ke: number): void {
-    const { ctx, sx, sy, sr, ex, ey, er } = this;
+  /** Where the cards of the last picture are. */
+  private lies: [number, number, number, number][] = [];
+  /** What is looked up by its place (`names`): of each field the first in it, and of each of these the next one and which thing it is. */
+  private first_ = new Int32Array(0);
+  private next_ = new Int32Array(4096);
+  private of_ = new Int32Array(4096);
+  /** On which side of a thing its name stood last: it stays there as long as it can. */
+  private side = new Map<string, number>();
+  /**
+   * The names of those one is near enough to. Each looks for a place round its thing: beyond all that hangs on it, or right at it, first on
+   * the side away from what it hangs on. None lies on another one, on a card, on another thing or under what lies over the canvas. The
+   * great ones choose first: what something hangs on before what hangs on it. Where few are in the window all of them have theirs.
+   */
+  private names(m: Drawing, middle: { x: number; y: number } | undefined, c: Colours, into: number, ke: number): void {
+    const { ctx, sx, sy, sr, ex, ey, er, al } = this;
+    this.said.clear();
     // Not under what lies over the canvas, nor under a way out.
-    const taken = [...this.covers, ...(this.doors.hidden || this.plane.moving ? [] : this.boxes)].map((q): [number, number, number, number] => [q.x, q.y, q.right, q.bottom]);
+    const taken = [...this.covers, ...(this.doors.hidden || this.plane.moving ? [] : this.boxes)].map((q): [number, number, number, number] => [q.x, q.y, q.right, q.bottom]).concat(this.lies);
     const [size, line] = [12, 14.5];
     const one = m.middle ? -1 : m.tops[0]!;
-    // The big ones first: when there is room for one name only it is theirs.
-    // Those right round the middle have their names too, when there are not so many that one could not read them.
     const ring = m.middle ? m.tops : m.kids[one]!;
-    const alone = ring.length <= 20 ? ring.filter((i) => !m.below[i] && sr[i]! > 7 && this.al[i]! > 0.5 && (this.plane.moving || !this.cardly(m, i))) : [];
-    // Further out too, where few are in the window and they are big: a circle without a name says nothing.
-    const outer: number[] = [];
-    for (let i = 0; i < m.things.length && outer.length <= 40; i++) if (sr[i]! > 11 && i !== one && i !== into && this.al[i]! > 0.5 && sx[i]! > 0 && sx[i]! < this.w && sy[i]! > 0 && sy[i]! < this.h && (this.plane.moving || !this.cardly(m, i))) outer.push(i);
-    const far = new Set(outer.length <= 40 ? outer : []);
-    const list = [...new Set([...orbs, ...alone, ...far])].filter((i) => sr[i]! < ORB && sr[i]! > 4 && i !== one && sx[i]! > -150 && sx[i]! < this.w + 150 && sy[i]! > 40 && sy[i]! < this.h + 40).sort((a, b) => sr[b]! - sr[a]! || a - b).slice(0, 90);
-    for (const i of list) {
-      const p = m.by[i]!;
-      const first = p < 0 || p === one;
-      let seen = far.has(i) && !first ? soft(11, 15, sr[i]!) : first && ring.length > 24 ? soft(22, 34, er[i]!) : first || (p === into && ke > 0.6) ? 1 : soft(190, 270, p >= 0 ? er[p]! : this.h);
-      if (seen < 0.05) continue;
-      const [ox, oy] = p >= 0 ? [sx[p]!, sy[p]!] : middle ? [middle.x, middle.y] : [0, 0];
-      const d = Math.hypot(sx[i]! - ox, sy[i]! - oy) || 1;
-      let [dx, dy] = [(sx[i]! - ox) / d, (sy[i]! - oy) / d];
-      // From far beyond all that hangs on it. From near that is somewhere else: then right at it, on the side where nothing hangs.
-      const close = far.has(i) && !first && !m.below[i] ? 1 : first || p === into ? 1 - soft(230, 300, er[i]!) : 1 - soft(110, 170, er[i]!);
-      seen *= Math.abs(close * 2 - 1);
-      const beyond = close > 0.5;
-      const [x, y] = beyond ? [ex[i]! + dx * (er[i]! + 7), ey[i]! + dy * (er[i]! + 7)] : [sx[i]! - dx * (sr[i]! + 9), sy[i]! - dy * (sr[i]! + 9)];
-      if (!beyond) [dx, dy] = [-dx, -dy];
-      const font = `${first ? 700 : 600} ${first ? 13 : size}px ${c.font}`;
-      const align = Math.abs(dx) < 0.35 ? 'center' : dx > 0 ? 'left' : 'right';
-      // SEAM(map-m4): on a phone a name stops at the edge, short of the next one.
-      let wide = first ? 150 : 138;
-      if (this.w < 700) { wide = Math.min(wide, roomFor({ x, align, screen: this.w, y0: y - 8, y1: y + 46, taken })); if (wide < 10) continue; }
-      let lines = this.wrap(m.things[i]!.name, font, wide, 3);
-      if (this.w < 700) { lines = lines.flatMap((l) => { const t = cutLine(l, (s) => ctx.measureText(s).width, wide); return t ? [t] : []; }); if (!lines.length) continue; }
-      ctx.font = font;
-      const w = Math.max(...lines.map((l) => ctx.measureText(l).width));
-      const high = lines.length * line;
-      let [tx, along] = [x, align as CanvasTextAlign];
-      let [x0, y0] = [align === 'center' ? x - w / 2 : align === 'left' ? x : x - w, Math.abs(dy) < 0.5 ? y - high / 2 : dy > 0 ? y : y - high];
-      const boxed = (): [number, number, number, number] => [x0 - 3, y0 - 2, x0 + w + 3, y0 + high + 2];
-      const hits = (b: number[], over: number[][]) => over.some((q) => b[0]! < q[2]! && b[2]! > q[0]! && b[1]! < q[3]! && b[3]! > q[1]!);
-      let box = boxed();
-      if (hits(box, taken)) {
-        // Where few are in the window it stands on another side of the circle itself, when there is room on one.
-        if (!far.has(i)) continue;
-        const [cx, cy, g] = [sx[i]!, sy[i]!, sr[i]! + 8];
-        const others = [...far].filter((j) => j !== i).map((j) => [sx[j]! - sr[j]!, sy[j]! - sr[j]!, sx[j]! + sr[j]!, sy[j]! + sr[j]!]);
-        const side = ([['left', cx + g, cx + g, cy - high / 2], ['right', cx - g, cx - g - w, cy - high / 2], ['center', cx, cx - w / 2, cy + g], ['center', cx, cx - w / 2, cy - g - high]] as [CanvasTextAlign, number, number, number][])
-          .find(([, , a, b]) => { [x0, y0] = [a, b]; box = boxed(); return !hits(box, taken) && !hits(box, others); });
-        if (!side) continue;
-        [along, tx] = side;
-      }
-      taken.push(box);
-      ctx.globalAlpha = this.al[i]! * seen;
-      ctx.fillStyle = first ? c.text : c.dim;
-      ctx.textAlign = along;
-      ctx.textBaseline = 'top';
-      lines.forEach((l, k) => this.halo(l, tx, y0 + k * line, c));
+    // All that is in the window and has some size: a name keeps clear of it.
+    const seen: number[] = [];
+    for (let i = 0; i < m.things.length; i++) if (al[i]! > 0.3 && sr[i]! > 3.5 && !this.isBox(m, i) && sx[i]! + sr[i]! > 0 && sx[i]! - sr[i]! < this.w && sy[i]! + sr[i]! > 0 && sy[i]! - sr[i]! < this.h) seen.push(i);
+    // The boxes of the tree are drawn by themselves: those near to a name keep it off.
+    if (this.boxed && seen.length) {
+      const from = Math.min(...seen.map((i) => sx[i]!)) - 190;
+      for (let i = 0; i < m.things.length; i++) if (this.isBox(m, i)) { const [w, h] = this.boxOf(m, i); if (sx[i]! + w / 2 > from && sx[i]! - w / 2 < this.w && sy[i]! + h / 2 > 0 && sy[i]! - h / 2 < this.h) taken.push([sx[i]! - w / 2, sy[i]! - h / 2, sx[i]! + w / 2, sy[i]! + h / 2]); }
     }
-    this.named = taken.slice(this.covers.length);
+    const few = seen.length <= ALL;
+    const big = seen.length > ALL && seen.filter((i) => sr[i]! > 11).length <= 40;
+    const first = (i: number): boolean => m.by[i]! < 0 || m.by[i] === one;
+    /** How much of it is to be seen. */
+    const shows = (i: number): number => {
+      const p = m.by[i]!;
+      if (first(i)) return ring.length <= 20 || m.below[i] ? (ring.length > 24 ? soft(22, 34, er[i]!) : 1) : 0;
+      if (few) return m.slip?.[i] ? soft(5, 7, sr[i]!) : soft(3.5, 5, sr[i]!);
+      return Math.max(big ? soft(11, 15, sr[i]!) : 0, p === into && ke > 0.6 ? 1 : m.below[i] || sr[i]! > 4 ? soft(190, 270, p >= 0 ? er[p]! : this.h) * (m.below[i] || ring.length <= 20 && first(i) ? 1 : 0) : 0);
+    };
+    const list = seen.filter((i) => i !== one && i !== into && sr[i]! < (m.below[i] ? ORB : Infinity) && (m.below[i] || this.plane.moving || !this.cardly(m, i)) && sy[i]! > 40).map((i) => ({ i, a: shows(i) })).filter((x) => x.a > 0.05)
+      .sort((p, q) => Number(first(q.i)) - Number(first(p.i)) || Number(m.below[q.i]! > 0) - Number(m.below[p.i]! > 0) || Number(m.slip?.[p.i] ?? 0) - Number(m.slip?.[q.i] ?? 0) || sr[q.i]! - sr[p.i]! || p.i - q.i).slice(0, 90);
+    const on = (b: number[], over: number[][]): boolean => over.some((q) => b[0]! < q[2]! && b[2]! > q[0]! && b[1]! < q[3]! && b[3]! > q[1]!);
+    /** On another thing than its own, or on the sign that stands over each. */
+    const near = (j: number, i: number, b: number[]): boolean => { if (sr[j]! >= 5 && b[0]! < sx[j]! + 6 && b[2]! > sx[j]! - 6 && b[1]! < sy[j]! - sr[j]! - 2 && b[3]! > sy[j]! - sr[j]! - 14) return true; if (j === i) return false; const [dx, dy] = [Math.max(b[0]! - sx[j]!, 0, sx[j]! - b[2]!), Math.max(b[1]! - sy[j]!, 0, sy[j]! - b[3]!)]; return dx * dx + dy * dy < (sr[j]! + 1.5) ** 2; };
+    // Looked up by where they are: among thousands not each is asked for each name. The same room is used for every picture.
+    const [across, down] = [Math.ceil(this.w / CELL) + 1, Math.ceil(this.h / CELL) + 1];
+    const cell = (v: number, most: number): number => clamp(Math.floor(v / CELL), 0, most - 1);
+    if (this.first_.length < across * down) this.first_ = new Int32Array(across * down);
+    this.first_.fill(-1);
+    let used = 0;
+    if (list.length) for (const j of seen) for (let u = cell(sx[j]! - sr[j]! - 6, across); u <= cell(sx[j]! + sr[j]! + 6, across); u++) for (let v = cell(sy[j]! - sr[j]! - 14, down); v <= cell(sy[j]! + sr[j]! + 2, down); v++) {
+      if (used >= this.next_.length) { const [n, of] = [new Int32Array(used * 2), new Int32Array(used * 2)]; n.set(this.next_); of.set(this.of_); (this.next_ = n), (this.of_ = of); }
+      (this.of_[used] = j), (this.next_[used] = this.first_[u * down + v]!), (this.first_[u * down + v] = used++);
+    }
+    const hits = (b: number[], i: number): boolean => {
+      for (let u = cell(b[0]!, across); u <= cell(b[2]!, across); u++) for (let v = cell(b[1]!, down); v <= cell(b[3]!, down); v++) for (let k = this.first_[u * down + v]!; k >= 0; k = this.next_[k]!) if (near(this.of_[k]!, i, b)) return true;
+      return false;
+    };
+    const phone = this.w < 700;
+    // What one is in, or what all hangs on, has its name in it: also where it is too small to be a piece of the page.
+    if (one >= 0 && !this.isBox(m, one) && !this.cards.has(one) && into !== one && ke < 0.1 && sr[one]! > 14) this.words(m.things[one]!.name, sx[one]!, sy[one]!, sr[one]!, c, al[one]!), this.said.set(m.things[one]!.id, [sx[one]! - 37, sy[one]! - 20, sx[one]! + 37, sy[one]! + 20]);
+    for (const { i, a } of list) {
+      const p = m.by[i]!;
+      const [ox, oy] = p >= 0 ? [sx[p]!, sy[p]!] : middle ? [middle.x, middle.y] : one >= 0 ? [sx[one]!, sy[one]!] : [this.w / 2, this.h / 2];
+      const d = Math.hypot(sx[i]! - ox, sy[i]! - oy) || 1;
+      const [dx, dy] = [(sx[i]! - ox) / d, (sy[i]! - oy) / d];
+      const main = first(i);
+      const font = `${main ? 700 : 600} ${main ? 13 : size}px ${c.font}`;
+      const g = Math.max(3, sr[i]!) + 7;
+      /** A point, and to which side of it the name stands. */
+      const sides: [number, number, number, number][] = ([[1, 0], [-1, 0], [0, 1], [0, -1], [0.74, 0.74], [-0.74, 0.74], [0.74, -0.74], [-0.74, -0.74]] as [number, number][]).sort((u, v) => v[0] * dx + v[1] * dy - u[0] * dx - u[1] * dy).map(([u, v]) => [sx[i]! + u * g, sy[i]! + v * (v < 0 ? g + 9 : g), u, v]);
+      // Beyond all that hangs on it, as long as that is not somewhere else.
+      const beyond = m.below[i] && er[i]! < 210 && i !== m.heap ? ([[dx, dy], [dx > 0 ? 1 : -1, 0], [0, dy > 0 ? 1 : -1]] as [number, number][]).map(([u, v]): [number, number, number, number] => [ex[i]! + u * (er[i]! + 5), ey[i]! + v * (er[i]! + 5), u, v]) : [];
+      // A little farther off when there is no room right at it.
+      const off = few ? sides.map(([x, y, u, v]): [number, number, number, number] => [x + u * 13, y + v * 13, u, v]) : [];
+      const spots = [...(m.below[i] && er[i]! < 90 ? [...beyond, ...sides] : [...sides, ...beyond]), ...off];
+      const wides = phone ? [118, 84, 66] : main ? [150, 104] : [138, 96];
+      // No word is cut as long as there is a place for whole ones.
+      const each = wides.length * spots.length;
+      const had = this.side.get(m.things[i]!.id) ?? -1;
+      let put: { box: [number, number, number, number]; x: number; y: number; align: CanvasTextAlign; lines: string[]; no: number } | undefined;
+      // The one it had is tried first, and then all of them in their order.
+      for (let t = had >= 0 && had < each * (phone ? 2 : 1) ? -1 : 0; t < each * (phone ? 2 : 1); t++) {
+        const no = t < 0 ? had : t;
+        const cut = no >= each;
+        const most = wides[Math.floor((no % each) / spots.length)]!;
+        const [x, y, u, v] = spots[(no % each) % spots.length]!;
+        const align = Math.abs(u) < 0.35 ? 'center' : u > 0 ? 'left' : 'right';
+        // SEAM(map-m4): on a phone a name stops at the edge.
+        let wide = most;
+        if (phone) { wide = Math.min(wide, roomFor({ x, align, screen: this.w, y0: y, y1: y, taken: [] })); if (wide < 44) continue; }
+        let { lines, w } = this.block(m.things[i]!.name, font, wide, phone ? 5 : 4);
+        if (phone && !cut && (w > wide || lines.at(-1)!.endsWith('…'))) continue;
+        if (phone && w > wide) { ctx.font = font; lines = lines.flatMap((l) => { const t = cutLine(l, (z) => ctx.measureText(z).width, wide); return t ? [t] : []; }); if (!lines.length) continue; w = Math.max(...lines.map((l) => ctx.measureText(l).width)); }
+        const high = lines.length * line;
+        const [x0, y0] = [align === 'center' ? x - w / 2 : align === 'left' ? x : x - w, Math.abs(v) < 0.5 ? y - high / 2 : v > 0 ? y : y - high];
+        const box: [number, number, number, number] = [x0 - 3, y0 - 2, x0 + w + 3, y0 + high + 2];
+        // One that is in the window has its name in there too.
+        if (sx[i]! > 0 && sx[i]! < this.w && (box[0] < 2 || box[2] > this.w - 2) || sy[i]! < this.h && box[3] > this.h - 2) continue;
+        if (on(box, taken) || hits(box, i)) continue;
+        put = { box, x, y: y0, align, lines, no };
+        break;
+      }
+      if (!put) { this.side.delete(m.things[i]!.id); continue; }
+      this.side.set(m.things[i]!.id, put.no);
+      taken.push(put.box);
+      this.said.set(m.things[i]!.id, put.box);
+      ctx.globalAlpha = al[i]! * a;
+      ctx.font = font;
+      ctx.fillStyle = main ? c.text : c.dim;
+      ctx.textAlign = put.align;
+      ctx.textBaseline = 'top';
+      put.lines.forEach((l, k) => this.halo(l, put!.x, put!.y + k * line, c));
+    }
+    if (this.side.size > 4000) this.side.clear();
+    // For those who put something else on the map: the ways out and the cards they know themselves.
+    this.named = [...this.said.values()];
   }
 
   // ---- what the colours say ----
 
   /** In the words every flow shares, or in those of one: of all that hangs below where one is. */
   private legend(m: Drawing, on: boolean): void {
-    this.key_.hidden = !on;
-    if (!on) return;
-    const B = BANDS.length;
+    // Of a place with nothing in it there is nothing to say yet.
+    this.key_.hidden = !on || !m.things.length;
+    if (this.key_.hidden) return;
+    const B = m.marks.length;
     const flows = m.flows.map((_, f) => m.things.reduce((n, x) => n + (x.flow === f ? 1 : 0), 0));
     const some = m.flows.map((_, f) => f).filter((f) => flows[f]);
     const tree = this.world.asTree(this.plane.current); // SEAM(map-m2)
@@ -780,16 +970,22 @@ export class MapView {
       return e;
     };
     const press = (text: string, run: () => void) => { const b = el('button', '', text); b.type = 'button'; b.onclick = () => { this.lit = undefined; run(); this.soon(); }; return b; };
-    const count = (fits: (x: Drawing['things'][number]) => boolean) => m.things.reduce((n, x) => n + (fits(x) ? 1 : 0), 0);
+    // One that takes it from what is below it is not counted a second time.
+    const own = (i: number, d: Drawing): boolean => !d.worked[i];
+    const count = (fits: (x: Drawing['things'][number]) => boolean) => m.things.reduce((n, x, i) => n + (own(i, m) && fits(x) ? 1 : 0), 0);
     const f = this.words_;
     const rows: HTMLElement[] = [];
     const colour = (b: number) => (b === WAY ? 'linear-gradient(90deg, var(--map-way), var(--map-way-far))' : `var(--map-${['not', 'way', 'yes', 'held', 'done', 'none'][b]})`);
     if (f === undefined) {
-      const plain = m.things.every((x) => x.band === NONE);
+      const plain = m.things.every((x) => x.mark === NONE || x.mark < 0);
+      const field = m.things.some((x) => x.mark >= B0);
       rows.push(el('h4', '', plain ? 'What is here' : 'How it stands'));
       // Where nothing goes through a flow the colour is that of the kind.
       if (plain) for (const kind of new Set(m.things.map((x) => x.kind).filter(Boolean))) { const of = m.things.filter((x) => x.kind === kind); const e = row('var(--h)', kind, of.length, (i, d) => d.things[i]!.kind === kind); e.dataset.tint = tintOf(of[0]!.tint); rows.push(e); }
-      else BANDS.forEach((word, b) => { const n = count((x) => x.band === b); if (n) rows.push(row(colour(b), word, n, (i, d) => d.things[i]!.band === b)); });
+      else for (const b of field && !some.length ? round(m).filter((b) => b !== NONE).concat(NONE) : m.marks.keys()) {
+        const n = count((x) => x.mark === b);
+        if (n) rows.push(row(b < B0 ? colour(b) : cssOf(m.marks[b], b), b === NONE && field && !some.length ? 'other things' : m.marks[b]!.word, n, (i, d) => own(i, d) && d.things[i]!.mark === b));
+      }
       if (some.length) { const own = el('div', 'own'); own.append(el('span', '', 'In its own words'), ...some.map((k) => press(m.flows[k]!.name, () => { this.words_ = k; }))); rows.push(own); }
     } else {
       const { name, way } = m.flows[f]!;
@@ -797,7 +993,7 @@ export class MapView {
       for (const s of way.states) {
         const v = way.value.get(s)!;
         const band = v === 1 ? DONE : v === 0 ? NOT : way.left.has(s) ? WAY : HELD;
-        rows.push(row(band === WAY ? `color-mix(in oklab, var(--map-way-far) ${Math.round(Math.round(v * 4) * 25)}%, var(--map-way))` : colour(band), s, count((x) => x.flow === f && x.state === s && x.band !== YES), (i, d) => d.things[i]!.flow === f && d.things[i]!.state === s && d.things[i]!.band !== YES));
+        rows.push(row(band === WAY ? `color-mix(in oklab, var(--map-way-far) ${Math.round(Math.round(v * 4) * 25)}%, var(--map-way))` : colour(band), s, count((x) => x.flow === f && x.state === s && x.band !== YES), (i, d) => own(i, d) && d.things[i]!.flow === f && d.things[i]!.state === s && d.things[i]!.band !== YES));
       }
       const yes = count((x) => x.flow === f && x.band === YES);
       if (yes) rows.push(row(colour(YES), BANDS[YES], yes, (i, d) => d.things[i]!.flow === f && d.things[i]!.band === YES));
@@ -805,6 +1001,8 @@ export class MapView {
       if (rest) rows.push(row(colour(NONE), 'another flow, or none', rest, (i, d) => d.things[i]!.flow !== f));
       if (some.length > 1 || rest) { const own = el('div', 'own'); own.append(press(some.length > 1 ? `All ${some.length} flows` : 'The words all flows share', () => { this.words_ = undefined; this.legendOf = ' '; })); rows.push(own); }
     }
+    const above = m.things.filter((x, i) => m.worked[i] && (f === undefined || x.flow === f)).length;
+    if (above) rows.push(el('p', '', `${above} more take${above === 1 ? 's' : ''} it from what is below`));
     if (m.guess) rows.push(el('p', '', `Nothing here says what belongs to what. It stands by: ${m.guess}.`));
     if (m.loose) rows.push(el('p', '', `${m.loose} hang on nothing here`));
     for (const why of m.missing) rows.push(el('p', 'left-out', why));
@@ -897,7 +1095,7 @@ export class MapView {
   private clear(): void {
     for (const e of this.cards.values()) e.remove();
     this.cards.clear();
-    this.near.hidden = this.tip.hidden = this.key_.hidden = this.doors.hidden = true;
+    this.near.hidden = this.tip.hidden = this.key_.hidden = this.doors.hidden = this.strip.el.hidden = true;
     this.tilt.hide(); // SEAM(map-m1)
   }
   /** Where a card can stand so that nothing lies over it: beside what does, when that is near. */
@@ -912,28 +1110,39 @@ export class MapView {
     }
     return undefined;
   }
+  /** Right round the one in the middle there is more room: but not for a slip. */
+  private isOwn = (m: Drawing, i: number): boolean => m.roomy && !m.slip?.[i] && m.by[i] === (m.middle ? -1 : m.tops[0]);
   /** How much of a card a point is by now. At rest it is one or the other. */
   private cardly(m: Drawing, i: number): number {
     // Right round the one that one is in there is more room sideways.
-    const own = m.roomy && m.by[i] === (m.middle ? -1 : m.tops[0]);
+    if (this.isBox(m, i)) return 1;
+    const own = this.isOwn(m, i);
     const v = soft(CARD * 0.86, CARD * 1.1, this.sr[i]! * ROOM * (own ? 1.7 : 1));
     return this.plane.moving ? v : Math.round(v);
   }
   private pieces(m: Drawing, title: number, chosen: number | undefined, on: boolean): void {
     this.near.hidden = !on;
+    if (!on) this.lies = [];
     if (!on) { for (const e of this.cards.values()) e.remove(); return this.cards.clear(); }
     this.near.setAttribute('aria-label', `A map of ${m.things.length} thing${m.things.length === 1 ? '' : 's'}${m.inside ? ` in ${m.name}` : ''}. The arrow keys go from one to the next, Enter goes in, Escape goes out. The outline (O) has all of them as a tree.`);
     const { sx, sy, sr } = this;
     const list: { i: number; far: number; x: number; y: number; w: number; h: number }[] = [];
     const [cx, cy] = [this.w / 2, this.h / 2];
     for (let i = 0; i < m.things.length; i++) {
+      if (this.isBox(m, i)) {
+        // In the tree each is a card, so big as its box is.
+        const [w, h] = this.boxOf(m, i);
+        if (w < BOX.w * 0.72 || sx[i]! + w / 2 < 0 || sx[i]! - w / 2 > this.w || sy[i]! + h / 2 < 50 || sy[i]! - h / 2 > this.h) continue;
+        list.push({ i, far: Math.hypot(sx[i]! - cx, sy[i]! - cy), x: sx[i]!, y: sy[i]!, w, h });
+        continue;
+      }
       const orb = m.below[i]! > 0;
       const r = sr[i]!;
       const slot = r * ROOM;
       if (orb ? r < ORB && i !== title : this.cardly(m, i) === 0) continue;
       if (orb && r > this.h) continue;
       // Right round the one that one is in they stand farther apart sideways: there a card is wider.
-      const own = m.roomy && m.by[i] === (m.middle ? -1 : m.tops[0]);
+      const own = this.isOwn(m, i);
       const w = i === title ? clamp(r * 1.9, 180, 380) : orb ? Math.min(r * 1.5, 330) : clamp(slot * (own ? 1.55 : 0.92), 84, 290);
       const h = i === title ? clamp(r * 1.6, 96, 260) : orb ? Math.min(r * 1.4, 260) : clamp(slot * (own ? 0.95 : 0.58), 52, 160);
       let [x, y] = [sx[i]!, sy[i]!];
@@ -943,10 +1152,14 @@ export class MapView {
     }
     list.sort((p, q) => p.far - q.far || p.i - q.i);
     const keep = new Set<number>();
-    for (const { i, x, y, w, h } of list.slice(0, NEAR)) {
+    this.lies = [];
+    for (const { i, x, y, w, h } of list.slice(0, this.boxed ? NEAR * 2 : NEAR)) {
+      this.lies.push([x - w / 2, y - h / 2, x + w / 2, y + h / 2]);
       keep.add(i);
+      if (m.below[i]) this.corners.delete(i);
+      else this.corners.set(i, { x: x + w / 2 - 8, y: y - h / 2 + 2 });
       let e = this.cards.get(i);
-      if (!e || e.dataset.id !== m.things[i]!.id) { e?.remove(); e = this.make(m, i); this.cards.set(i, e); this.near.append(e); }
+      if (!e || e.dataset.of !== this.saidAt(m, i)) { e?.remove(); e = this.make(m, i); this.cards.set(i, e); this.near.append(e); }
       const size = `${Math.round(w)}x${Math.round(h)}`;
       if (e.dataset.size !== size) {
         // As many lines as there is room for: the last one says that there is more, and none is cut in the middle.
@@ -956,9 +1169,15 @@ export class MapView {
         e.dataset.size = size;
         e.style.width = `${Math.round(w)}px`;
         e.style.height = `${Math.round(h)}px`;
-        e.style.setProperty('--lines', String(lines));
+        const box = this.isBox(m, i);
+        // Its letters grow with it: what fits into the box fits from near and from far.
+        const k = box ? w / BOX.w : 1;
+        e.toggleAttribute('data-box', box);
+        e.style.setProperty('--k', box ? k.toFixed(3) : '1');
+        e.style.setProperty('--lines', String(box ? Math.max(1, Math.floor((h - 6 * k) / (14 * k))) : lines));
         e.toggleAttribute('data-small', small);
         e.toggleAttribute('data-title', i === title);
+        e.toggleAttribute('data-narrow', orb && w < 170);
       }
       e.style.transform = `translate(${(x - w / 2).toFixed(1)}px, ${(y - h / 2).toFixed(1)}px)`;
       const a = this.al[i]! * (m.below[i] ? 1 : this.cardly(m, i));
@@ -967,6 +1186,10 @@ export class MapView {
     }
     for (const [i, e] of this.cards) if (!keep.has(i)) e.remove(), this.cards.delete(i);
   }
+  /** What a card was made of: with something else in it it is made anew. */
+  private saidAt = (m: Drawing, i: number): string => { if (this.told_.map !== m || this.told_.boxed !== this.boxed) this.told_ = { map: m, boxed: this.boxed, of: new Map() }; let it = this.told_.of.get(i); if (it === undefined) this.told_.of.set(i, (it = this.makes(m, i))); return it; };
+  private told_: { map?: Drawing; boxed: boolean; of: Map<number, string> } = { boxed: false, of: new Map() };
+  private makes = (m: Drawing, i: number): string => { const it = m.things[i]!; const B = m.marks.length; return JSON.stringify([this.isBox(m, i), it.id, it.name, it.mark, it.state, m.worked[i], m.below[i], m.worked[i] ? Array.from(m.sums.subarray(i * B, (i + 1) * B)) : 0]); };
   private make(m: Drawing, i: number): HTMLElement {
     const it = m.things[i]!;
     const label = this.world.label(it.id);
@@ -975,17 +1198,37 @@ export class MapView {
     // The arrows go through them: one stop for the whole map is enough.
     e.tabIndex = -1;
     e.dataset.id = it.id;
+    e.dataset.of = this.saidAt(m, i);
     e.dataset.tint = tintOf(it.tint);
     e.dataset.band = String(it.band);
+    if (it.mark >= B0 && (!m.worked[i] || this.settled(m, i))) (e.dataset.mark = String(it.mark)), e.style.setProperty('--mark', cssOf(m.marks[it.mark], it.mark));
     const kind = el('span', 'k');
     kind.append(icon(label.icon), el('em', '', label.word ?? ''));
     const foot = el('span', 'm');
     if (label.state) foot.append(el('span', 'st', label.state));
     if (m.below[i]) foot.append(el('span', 'in', `${m.below[i]} inside`));
     else if (label.by) foot.append(el('span', 'in', label.by.name));
+    if (this.isBox(m, i)) {
+      const st = m.worked[i] && !this.settled(m, i) ? this.world.standing(it.id) : undefined;
+      e.append(...(st ? [lamp(st)] : []), el('b', '', it.name));
+      e.className = `map-card box${st ? ' worked' : ''}`;
+      e.setAttribute('aria-label', [label.word, it.name, label.state, m.below[i] ? `${m.below[i]} inside` : ''].filter(Boolean).join(', '));
+      return e;
+    }
     e.append(kind, el('b', '', it.name), ...(label.body && m.below[i] ? [el('span', 'body', label.body)] : []), foot);
     e.setAttribute('aria-label', [label.word, it.name, label.state, m.below[i] ? `${m.below[i]} inside` : ''].filter(Boolean).join(', '));
     return e;
+  }
+
+  /** The strip of the chosen one, right under it. */
+  private beside_(m: Drawing, i: number | undefined): void {
+    const it = i === undefined ? undefined : m.things[i]!;
+    if (!this.strip.look(it?.id, it?.name) || i === undefined) return;
+    const e = this.cards.get(i);
+    const r = Math.max(3, this.sr[i]!) + 5;
+    const at = e && (m.below[i] === 0 || this.isBox(m, i)) ? /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(e.style.transform) : undefined;
+    const [w, h] = [parseFloat(e?.style.width ?? '0'), parseFloat(e?.style.height ?? '0')];
+    this.strip.put(at ? { x: Number(at[1]) + w / 2, y: Number(at[2]) + h / 2, w, h } : { x: this.sx[i]!, y: this.sy[i]!, w: 2 * r, h: 2 * r }, this.w, this.h, this.head, this.covers);
   }
 
   // ---- hands ----
@@ -997,6 +1240,7 @@ export class MapView {
     for (let i = 0; i < m.things.length; i++) {
       if (this.al[i]! < 0.1) continue;
       const d = Math.hypot(this.sx[i]! - x, this.sy[i]! - y);
+      if (this.isBox(m, i)) { const [w, h] = this.boxOf(m, i); if (Math.abs(this.sx[i]! - x) < w / 2 + 2 && Math.abs(this.sy[i]! - y) < h / 2 + 2 && d < far) [best, far] = [i, d]; continue; }
       if (d < (m.below[i] ? Math.max(7, this.sr[i]! + 3) : clamp(this.sr[i]! + 3, 6, 37)) && d < far) [best, far] = [i, d];
     }
     return best;
@@ -1010,7 +1254,8 @@ export class MapView {
     for (let i = 0; i < m.things.length; i++) {
       if (this.al[i]! < 0.1) continue;
       const r = m.below[i] ? this.sr[i]! : Math.min(34, this.sr[i]!);
-      let d = Math.max(0, Math.hypot(this.sx[i]! - x, this.sy[i]! - y) - r);
+      const [w, h] = this.isBox(m, i) ? this.boxOf(m, i) : [0, 0];
+      let d = w ? Math.hypot(Math.max(0, Math.abs(this.sx[i]! - x) - w / 2), Math.max(0, Math.abs(this.sy[i]! - y) - h / 2)) : Math.max(0, Math.hypot(this.sx[i]! - x, this.sy[i]! - y) - r);
       const q = this.cards.get(i)?.getBoundingClientRect();
       if (q) d = Math.min(d, Math.hypot(Math.max(q.x - box.x - x, 0, x + box.x - q.right), Math.max(q.y - box.y - y, 0, y + box.y - q.bottom)));
       if (d < far) [best, far] = [i, d];
@@ -1020,7 +1265,7 @@ export class MapView {
   private move = (e: PointerEvent): void => {
     if (!this.on || this.plane.moving || e.buttons) return void (this.tip.hidden = true);
     const box = this.host.getBoundingClientRect();
-    const over = (e.target as Element).closest?.('.map-near button, .map-doors button, .map-legend, .map-tilt, .map-place') || !(e.target as Element).closest?.('.stage'); // SEAM(map-m1), SEAM(map-m3)
+    const over = (e.target as Element).closest?.('.map-near button, .map-doors button, .map-legend, .map-strip, .map-tilt, .map-place') || !(e.target as Element).closest?.('.stage'); // SEAM(map-m1), SEAM(map-m3)
     const i = over ? -1 : this.pick(e.clientX - box.left, e.clientY - box.top);
     if (i !== this.hover) {
       this.hover = i;
@@ -1081,7 +1326,9 @@ export class MapView {
     if (!m || i === undefined) return;
     const [px, h] = [this.world.field.px, this.world.short];
     // A card for a point; for an orb all that hangs on it.
-    const k = m.below[i] ? (h * 0.38) / m.reach[i]! : (CARD * 1.7) / (m.r[i]! * ROOM * px);
+    const box = m.box && m.box.w[i]! > 0;
+    // In the tree so near that what hangs on it can be read too, and that it is in the window itself.
+    const k = box ? Math.min(1.05 / m.box!.k, (this.w * 0.9) / (m.box!.w[i]! * px)) : m.below[i] ? (h * (this.w < 700 ? 0.5 : 0.38)) / m.reach[i]! : (CARD * 1.7) / (m.r[i]! * ROOM * px);
     this.plane.toward(m.below[i] ? m.cx[i]! : m.x[i]!, m.below[i] ? m.cy[i]! : m.y[i]!, Math.max(1, k));
   }
 }

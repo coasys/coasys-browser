@@ -47,6 +47,8 @@ export interface Label {
   faces?: { did?: string; name: string; hue: number; picture?: string }[];
   /** Something goes on in it now. */
   glow?: boolean;
+  /** Something new was said there. */
+  news?: boolean;
   /** So many things belong to it (when that is known), whether they stand beside it on this level, and how many of them had no room there. */
   kids?: { n?: number; beside: boolean; more: number };
   /** What it is drawn as. */
@@ -689,6 +691,7 @@ export class Plane {
     set('look', label.look);
     set('form', (f.form = label.form ?? 'disc'));
     set('fresh', label.fresh ? 'yes' : undefined);
+    set('news', label.news ? 'yes' : undefined);
     set('waits', label.waits ? 'yes' : undefined);
     set('suggested', label.suggested ? 'yes' : undefined);
     set('pinned', label.pinned ? 'yes' : undefined);

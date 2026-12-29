@@ -4,7 +4,7 @@
  */
 import type { Flow, Run, Shape } from '../shapes';
 import { node, type Tree } from '../tree';
-import type { Handle, Reader } from './reader';
+import type { Handle, Reader, Row } from './reader';
 
 /** The classes the executor keeps a run in. They are bookkeeping: their state is shown at the record they are about. */
 export const RUNS = 'ad4m://FlowInstance';
@@ -12,13 +12,24 @@ const VOTES = 'ad4m://FlowTransitionProposal';
 export const BOOKS = [RUNS, VOTES];
 export interface Runs { of: Map<string, (Run & { instance: string })[]> }
 
+/** AD4M gives a thousand at once at most: a place can have more things on their way. */
+const PAGE = 1000;
+async function all(reader: Reader, uuid: string, cls: string): Promise<Row[]> {
+  const out: Row[] = [];
+  for (let offset = 0; offset < 20 * PAGE; offset += PAGE) {
+    const { rows } = await reader.query(uuid, cls, { limit: PAGE, ...(offset ? { offset } : {}), order: [['timestamp', 'ASC']] });
+    out.push(...rows);
+    if (rows.length < PAGE) break;
+  }
+  return out;
+}
 /** The runs of a space, by the record each is about. A state nobody derived yet is the first one of its flow. */
 export async function runsOf(reader: Reader, { uuid }: Handle, flows: (Flow & { uri: string })[], shapes: Shape[]): Promise<Runs> {
   const of: Runs['of'] = new Map();
   if (!flows.length || !shapes.some((s) => s.cls === RUNS)) return { of };
-  const { rows } = await reader.query(uuid, RUNS, { limit: 1000 });
+  const rows = await all(reader, uuid, RUNS);
   const states = await reader.flowStates(uuid);
-  const votes = shapes.some((s) => s.cls === VOTES) ? (await reader.query(uuid, VOTES, { limit: 1000 })).rows : [];
+  const votes = shapes.some((s) => s.cls === VOTES) ? await all(reader, uuid, VOTES) : [];
   for (const row of rows) {
     const flow = flows.find((f) => f.uri === row.flowUri);
     const about = String(row.subject ?? '');

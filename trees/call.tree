@@ -90,15 +90,15 @@ VIEW
                       DO ( CALL ( PROFILE call, NAME me ) )
                     TEXT ( EXPR "call.mine ? 'Write me down too' : 'Not me'" )
               IF
-                TEST ( EXPR "count(call.lines) > 0 && !call.finds" )
+                TEST ( EXPR "call.writing || count(call.lines) > 0" )
                 THEN
                   we:button
                     PROP ( NAME size, VALUE "sm" )
                     PROP ( NAME variant, VALUE "bare" )
-                    PROP ( NAME data-do, VALUE "lines" )
+                    PROP ( NAME data-do, VALUE "read" )
                     ON ( EVENT click )
-                      DO ( CALL ( PROFILE call, NAME lines ) )
-                    TEXT "Open it"
+                      DO ( CALL ( PROFILE call, NAME read ) )
+                    TEXT "Read it"
             IF
               TEST ( EXPR "call.switched" )
               THEN

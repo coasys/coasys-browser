@@ -96,6 +96,14 @@ const install = (w, source, body, more = {}) => w.page.evaluate(([s, b, m]) => w
               ARGS ( ARG "views:", ARG install, ARG ( OBJECT ( ENTRY ( NAME name, VALUE "x" ), ENTRY ( NAME body, VALUE "VIEW" ) ) ) )
               ELSE ( SET_LOCAL ( NAME said, EXPR "result.what" ) )
         TEXT "Water all"
+      we:button
+        ON ( EVENT click )
+          DO
+            SEND
+              OP act
+              ARGS ( ARG "", ARG bring, ARG ( OBJECT ( ENTRY ( NAME name, VALUE Weed ) ) ) )
+              ELSE ( SET_LOCAL ( NAME said, EXPR "result.what" ) )
+        TEXT "Bring weeds"
       we:text ( TEXT <local/said> )`;
   const views = () => page.evaluate(() => window.browser.world.brings.kept('notes').length);
   ok('a view with a sly button goes in like any other', (await install(w, 'notes', sly)) === '');
@@ -104,6 +112,9 @@ const install = (w, source, body, more = {}) => w.page.evaluate(([s, b, m]) => w
   await page.locator('.rect we-button', { hasText: 'Water all' }).click();
   await page.waitForTimeout(500);
   ok('but no view can put a view in: the engine refuses it, and nobody is even asked', (await views()) === n && !(await page.locator('dialog.trust').count()), [n, await views(), await text(page, '.frame[data-shape=content] .rect')]);
+  await page.locator('.rect we-button', { hasText: 'Bring weeds' }).click();
+  await page.waitForTimeout(400);
+  ok('nor a set of kinds', !/Weed/.test(await w.tree('notes', '')) && !(await page.locator('dialog.trust').count()), await w.tree('notes', ''));
   ok('nothing went wrong on the page', w.errors.length === 0, w.errors);
   await page.close();
 }

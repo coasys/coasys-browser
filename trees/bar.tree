@@ -113,7 +113,8 @@ VIEW
         TEST ( EXPR "zoom.dna" )
         THEN
           we:button
-            PROP ( NAME variant, VALUE "outline" )
+            PROP ( NAME variant, EXPR "zoom.phone ? 'ghost' : 'outline'" )
+            PROP ( NAME square, EXPR "zoom.phone" )
             PROP ( NAME data-dna, VALUE true )
             PROP ( NAME label, VALUE "DNA" )
             PROP ( NAME title, VALUE "What can be here, and what it means" )
@@ -128,14 +129,20 @@ VIEW
         TEST ( EXPR "zoom.call" )
         THEN
           we:button
-            PROP ( NAME variant, VALUE "outline" )
+            PROP ( NAME variant, EXPR "zoom.phone && (!zoom.call.live || zoom.call.mine) ? 'ghost' : 'outline'" )
+            PROP ( NAME square, EXPR "zoom.phone && (!zoom.call.live || zoom.call.mine)" )
             PROP ( NAME data-call, VALUE true )
+            PROP ( NAME label, EXPR "zoom.call ? zoom.call.label : 'Call'" )
             PROP ( NAME title, VALUE <zoom/callWhy> )
             PROP ( NAME styles, EXPR "zoom.call && zoom.call.live ? { borderRadius: '99px', boxShadow: '0 0 0 2px var(--we-role-accent), 0 0 18px color-mix(in oklab, var(--we-role-accent) 55%, transparent)' } : {}" )
             ON ( EVENT click )
               DO ( CALL ( PROFILE zoom, NAME call ) )
             we:icon ( PROP ( NAME name, VALUE "phone" ) )
-            we:text ( TEXT ( EXPR "zoom.call ? zoom.call.label : 'Call'" ) )
+            # On a phone the name of the place needs the room. That there is a call to join is worth a word there too.
+            IF
+              TEST ( EXPR "!zoom.phone || (zoom.call.live && !zoom.call.mine)" )
+              THEN
+                we:text ( TEXT ( EXPR "zoom.call ? zoom.call.label : 'Call'" ) )
       we:Row ( PROP ( NAME flex, VALUE "1" ) )
       IF
         TEST ( EXPR "!zoom.phone && count(zoom.faces) > 0" )
@@ -167,9 +174,10 @@ VIEW
             we:button
               PROP ( NAME variant, EXPR "zoom.talking ? 'soft' : 'ghost'" )
               PROP ( NAME square, VALUE true )
-              PROP ( NAME label, VALUE "Talk" )
-              PROP ( NAME title, VALUE "Talk" )
+              PROP ( NAME label, EXPR "zoom.news ? 'Talk, something new was said' : 'Talk'" )
+              PROP ( NAME title, EXPR "zoom.news ? 'Talk: something new was said' : 'Talk'" )
               PROP ( NAME data-talk, VALUE true )
+              PROP ( NAME data-news, EXPR "zoom.news ? 'yes' : null" )
               PROP ( NAME pressed, EXPR "zoom.talking" )
               ON ( EVENT click )
                 DO ( CALL ( PROFILE zoom, NAME talk ) )

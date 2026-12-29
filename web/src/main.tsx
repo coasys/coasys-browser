@@ -1389,16 +1389,17 @@ let faceOpen = '';
 const openWho = (space: string, did: string): void => {
   const { source } = split(space);
   const tree = did && source ? world.tree(`${source}|${coded(did)}`) : null;
+  const nameOf = (of: string): string => textOf(world.tree(`${source}|${coded(of)}`) ?? node(''), 'NAME') ?? '';
   if (tree?.[0] === 'RECORD') {
     faceOpen = did;
-    showCard(whoFrom(tree), () => { faceOpen = ''; });
+    showCard(whoFrom(tree, nameOf), () => { faceOpen = ''; });
     return;
   }
   // The place already says their name. What the agent language did not write is left out, and a key is never the heading.
   const known = source ? world.label(`${source}|`).faces?.find((f) => f.did === did) : undefined;
-  if (known?.name || known?.picture) {
+  if (known?.name || known?.picture || known?.ofName) {
     faceOpen = did;
-    showCard({ name: known.name, picture: known.picture }, () => { faceOpen = ''; });
+    showCard({ name: known?.name, picture: known?.picture, ...(known?.ofName ? { ofName: known.ofName } : {}) }, () => { faceOpen = ''; });
     return;
   }
   say('Nothing more is known about them here.');
@@ -1411,7 +1412,8 @@ function tell(): void {
   if (faceOpen) {
     const { source } = split(plane.current);
     const tree = source ? world.tree(`${source}|${coded(faceOpen)}`) : null;
-    if (tree?.[0] === 'RECORD') showCard(whoFrom(tree));
+    const nameOf = (of: string): string => textOf(world.tree(`${source}|${coded(of)}`) ?? node(''), 'NAME') ?? '';
+    if (tree?.[0] === 'RECORD') showCard(whoFrom(tree, nameOf));
   }
   const id = plane.current;
   if (shown === world) coverWindow(world, (t) => world.theme(t), plane.currentPath, map.opened);

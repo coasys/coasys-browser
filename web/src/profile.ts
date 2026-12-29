@@ -1,11 +1,12 @@
 /**
- * The one card for a face: picture, name, bio, links, and whether it is a bot. What is not there is left out.
- * A raw key is never the heading.
+ * The one card for a face: picture, name, bio and links. A bot is said only when the tree carries who it is a bot of,
+ * which the space writes from the host's link verdict. What is not there is left out. A raw key is never the heading.
  */
+import { botMark, botName } from './botof';
 import { textOf, type Tree } from './tree';
 
-export interface Who { name?: string; about?: string; picture?: string; bot?: boolean; links?: string[] }
-export interface Shown { title: string; about?: string; picture?: string; bot?: boolean; links: string[]; /** Never a key. */ key: false }
+export interface Who { name?: string; about?: string; picture?: string; /** The person's name, when this face is a bot of them. */ ofName?: string; links?: string[] }
+export interface Shown { title: string; about?: string; picture?: string; ofName?: string; links: string[]; /** Never a key. */ key: false }
 
 const UNNAMED = 'Somebody';
 
@@ -17,20 +18,22 @@ export function shownOf(who: Who): Shown {
     title: !name || /^did:/i.test(name) ? UNNAMED : name,
     ...(about ? { about } : {}),
     ...(who.picture ? { picture: who.picture } : {}),
-    ...(who.bot ? { bot: true } : {}),
+    ...(who.ofName ? { ofName: who.ofName } : {}),
     links,
     key: false,
   };
 }
 
-/** The person record, as the space already wrote it. */
-export function whoFrom(tree: Tree | null | undefined): Who {
+/** The person record, as the space already wrote it. `nameOf` reads the person's profile, not the bot's. */
+export function whoFrom(tree: Tree | null | undefined, nameOf?: (did: string) => string): Who {
   if (!tree) return {};
+  const ofDid = textOf(tree, 'BOT_OF');
+  const ofName = ofDid ? botName(nameOf?.(ofDid)) : '';
   return {
     name: textOf(tree, 'NAME') ?? '',
     about: textOf(tree, 'about'),
     picture: textOf(tree, 'PICTURE'),
-    bot: textOf(tree, 'kind') === 'a program',
+    ...(ofName ? { ofName } : {}),
     links: tree[3].filter((c) => c[0] === 'LINK' && c[1]).map((c) => String(c[1])),
   };
 }
@@ -70,7 +73,7 @@ export function showCard(who: Who, closed?: () => void): HTMLElement {
     card.append(img);
   }
   if (shown.about) card.append(Object.assign(document.createElement('p'), { className: 'bio', textContent: shown.about }));
-  if (shown.bot) card.append(Object.assign(document.createElement('p'), { className: 'bot', textContent: 'a program' }));
+  if (shown.ofName) card.append(botMark(shown.ofName));
   if (shown.links.length) {
     const list = document.createElement('ul');
     for (const href of shown.links) {

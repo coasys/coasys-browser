@@ -5,6 +5,7 @@
  *
  * The land lies behind the plane and goes with its camera. On the way into a place it gives way to the ground of that place.
  */
+import { botSign, botWords, countWords } from './botof';
 import { dressForm, mayLook } from './dressing';
 import { APP, BEGIN } from './brand';
 import type { Ask } from './hands';
@@ -40,7 +41,19 @@ export const STATES: Record<string, { word: string; say: string; sign: string }>
   broken: { word: 'Not connected', say: 'What connects it with the others could not be installed on your host. What you write here stays here.', sign: SIGNS.off },
 };
 /** While it is being shared neither word is true yet. */
-export const kindWord = (p: Seen, long = true): string => (p.state === 'sharing' ? '' : p.kind === 'private' ? 'Only me' : p.kind === 'read' ? 'Read only' : p.kind === 'examples' ? 'To look at' : p.kind === 'unknown' ? '' : p.people > 1 ? (long ? `Shared · ${p.people} people` : `${p.people} people`) : 'Shared');
+export const kindWord = (p: Seen, long = true): string => {
+  if (p.state === 'sharing') return '';
+  if (p.kind === 'private') return 'Only me';
+  if (p.kind === 'read') return 'Read only';
+  if (p.kind === 'examples') return 'To look at';
+  if (p.kind === 'unknown') return '';
+  const bots = p.bots ?? 0;
+  if (bots > 0) {
+    const words = countWords(p.people, bots);
+    return long ? `Shared · ${words}` : words;
+  }
+  return p.people > 1 ? (long ? `Shared · ${p.people} people` : `${p.people} people`) : 'Shared';
+};
 
 /** A picture for a place that has none: drawn from its name, the same on four sides, in its colour. */
 export function sigil(name: string): string {
@@ -605,13 +618,15 @@ export class Home {
       for (const m of p.faces.slice(0, 5)) {
         const d = el('span', 'dot', m.picture ? '' : ([...m.name][0] ?? '?').toUpperCase());
         d.dataset.tint = tintOf(m.hue);
-        d.title = m.name || 'a member';
+        d.title = m.ofName ? `${m.name || 'Somebody'}, ${botWords(m.ofName)}` : (m.name || 'a member');
         if (m.picture) d.style.backgroundImage = `url(${JSON.stringify(m.picture)})`;
+        if (m.ofName) d.append(botSign(m.ofName));
         faces.append(d);
       }
-      const names = p.faces.map((m) => m.name).filter(Boolean);
-      const more = p.people - Math.min(3, names.length);
-      rows.push(row('', 'people', faces, names.length ? `${names.slice(0, 3).join(', ')}${more > 0 ? ` and ${more} more` : ''}` : `${p.people} ${p.people === 1 ? 'person' : 'people'}`));
+      const names = p.faces.map((m) => (m.ofName ? `${m.name || 'Somebody'}, ${botWords(m.ofName)}` : m.name)).filter(Boolean);
+      const all = p.people + (p.bots ?? 0);
+      const more = all - Math.min(3, names.length);
+      rows.push(row('', 'people', faces, names.length ? `${names.slice(0, 3).join(', ')}${more > 0 ? ` and ${more} more` : ''}` : countWords(p.people, p.bots ?? 0)));
     }
     if (p.call.length) {
       const join = press('Join call', () => this.host.call(id));

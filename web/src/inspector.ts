@@ -4,6 +4,7 @@
  * connections, what it belongs to, who made it and when, what can be done. A part with nothing in it is left out. It lies over the
  * canvas: nothing there moves for it.
  */
+import { botMark } from './botof';
 import type { Connections, Tie } from './connect';
 import type { Ask } from './hands';
 import { icon } from './icon';
@@ -133,6 +134,7 @@ export class Inspector {
       const face = label.by?.picture ? el('img') : undefined;
       if (face) (face.src = label.by!.picture!), (face.alt = '');
       p.append('Made by ', ...(face ? [face] : []), b, `, ${when}`);
+      if (back?.ofName) p.append(document.createTextNode(' '), botMark(back.ofName));
       return p;
     };
     const made = [...(back ? [maker(back.did, back.who, back.when), el('p', back.tone === 'invalid' ? 'note' : 'for', `Signature: ${back.signed}`)] : [])];

@@ -87,8 +87,8 @@ const noFetch = ((what: unknown) => {
 export interface Handle { uuid: string; name: string; sharedUrl?: string; state?: string }
 export type Row = Record<string, unknown> & { id: string };
 export interface Rows { rows: Row[]; total?: number }
-/** `author` and `at`: who said it and when, where that is told. `gone`: it was taken away. */
-export interface LinkSeen { source: string; predicate: string; target: string; author?: string; at?: string; gone?: boolean }
+/** `author` and `at`: who said it and when, where that is told. `gone`: it was taken away. `verdict`, `person` and `byBot`: what the host judged, when it said. */
+export interface LinkSeen { source: string; predicate: string; target: string; author?: string; at?: string; gone?: boolean; verdict?: { kind: string; reason?: string }; person?: string; byBot?: true }
 
 /** Everything the source can ask of an executor. There is no write in it. */
 export interface Reader {
@@ -142,9 +142,19 @@ export interface Reader {
   close(): void;
 }
 
-type Signed = { author?: string; timestamp?: string; data: { source: string; predicate?: string | null; target: string } };
-/** A statement, as it is, with who made it and when. */
-const seenOf = (l: Signed): LinkSeen => ({ source: l.data.source, predicate: l.data.predicate ?? '', target: l.data.target, ...(l.author && l.timestamp ? { author: l.author, at: new Date(l.timestamp).toISOString() } : {}) });
+type Signed = { author?: string; timestamp?: string; data: { source: string; predicate?: string | null; target: string }; verdict?: { kind?: string; reason?: string } | null; person?: string | null; byBot?: boolean | null };
+/** A statement, as it is, with who made it and when, and the host's verdict when that came with it. */
+const seenOf = (l: Signed): LinkSeen => {
+  const kind = l.verdict?.kind;
+  const person = typeof l.person === 'string' ? l.person.trim() : '';
+  return {
+    source: l.data.source, predicate: l.data.predicate ?? '', target: l.data.target,
+    ...(l.author && l.timestamp ? { author: l.author, at: new Date(l.timestamp).toISOString() } : {}),
+    ...(kind ? { verdict: { kind, ...(l.verdict?.reason ? { reason: l.verdict.reason } : {}) } } : {}),
+    ...(person ? { person } : {}),
+    ...(l.byBot === true ? { byBot: true as const } : {}),
+  };
+};
 
 /** The same few letters for the same profile, on every page. */
 export const faceOf = (p: Profile | null): string => { let h = 2166136261; for (const c of JSON.stringify(p && [p.name, p.about, p.picture ?? '', p.bot])) h = Math.imul(h ^ c.codePointAt(0)!, 16777619) >>> 0; return h.toString(36); };

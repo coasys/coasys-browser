@@ -10,6 +10,7 @@ import { type Offered, offered, type Param, refusalText, type Went } from './can
 import { ofTheChat } from './builtin';
 import { type Connects, CORE, describe, type Description, type Inside, type Now, type Page, page as pageOf, putsBelow } from './describe';
 import type { Ask, Picks, Rim } from './hands';
+import { botName, countWords } from './botof';
 import { ABOUT, clip, hueOf, plainly, shown, TITLES, titleOf, waiting, whoIs, words } from './names';
 import { arrange, type Arrange, type Field, type Item, letDown, MODES, over, type Pin, pinOf, type Placed, readArrange, roomOf, SMALLEST, type Spot, spotOf, stepOf, tidied, WIDE, widthOf } from './arrange';
 import { forest } from './forest';
@@ -118,7 +119,7 @@ interface Kept { step: number; at: Record<string, Spot>; pins: Record<string, st
 /** For so many sizes of the window. */
 const SIZES_KEPT = 4;
 /** A place as it is known from outside. */
-export interface Seen { id: string; name: string; hue: number; side: LandSide; kind: 'private' | 'shared' | 'read' | 'examples' | 'unknown'; whatFor: string; people: number; faces: { did: string; name: string; hue: number; picture?: string; /** Here now. */ on?: boolean }[]; /** I, as one of them. */ me: string; /** Over what it is shared, when that is known. */ over?: Over; /** Who is in a call there now. */ call: { name: string; hue: number; picture?: string }[]; picture?: string; /** How it stands with the others, when that is not well. */ state: string; order: boolean; address: string; note: string }
+export interface Seen { id: string; name: string; hue: number; side: LandSide; kind: 'private' | 'shared' | 'read' | 'examples' | 'unknown'; whatFor: string; /** People, without the bots. */ people: number; /** Bots, counted apart. */ bots: number; faces: { did: string; name: string; hue: number; picture?: string; /** Here now. */ on?: boolean; /** Whose bot, when the host said so. */ ofName?: string }[]; /** I, as one of them. */ me: string; /** Over what it is shared, when that is known. */ over?: Over; /** Who is in a call there now. */ call: { name: string; hue: number; picture?: string }[]; picture?: string; /** How it stands with the others, when that is not well. */ state: string; order: boolean; address: string; note: string }
 /** Over what a place says it is shared. */
 export const overIn = (t: Tree): Over | undefined => { const it = part(t, 'WAY'); return it && { way: String(it[1]) as Over['way'], name: textOf(it, 'NAME') ?? '', host: textOf(it, 'HOST') ?? '' }; };
 /** A space with so few things shows them without groups, and goes on doing so up to the second number. */
@@ -587,6 +588,22 @@ export class Levels {
   }
   private nameOf = (source: string, address: string): string => { const t = this.port.open(source, address); return t && !part(t, 'PENDING') ? plainly(titleOf(t)) : middle(address); };
 
+  /** The person's own name, never "You" and never the bot's profile. Blank until it has been read. */
+  private ownerName(source: string, did: string): string {
+    const known = /^did:/.test(did) ? this.port.open(source, did) : null;
+    const fromRecord = known && textOf(known, 'NAME');
+    if (fromRecord && !/^did:/i.test(fromRecord)) return fromRecord;
+    const member = this.tree(`${source}|`)?.[3].find((m) => m[0] === 'MEMBER' && String(m[1]) === did);
+    const theirs = member && textOf(member, 'NAME');
+    return theirs && !/^did:/i.test(theirs) ? theirs : '';
+  }
+  /** Who wrote a thing, and whose bot they are when the host said so. */
+  private byOf(source: string, t: Tree): { name: string; hue: number; picture?: string; ofName?: string } | undefined {
+    const by = textOf(t, 'BY');
+    if (!by) return undefined;
+    const ofDid = textOf(t, 'BOT_OF');
+    return { name: this.person(source, by), hue: hueOf(by), picture: this.picture(source, by), ...(ofDid ? { ofName: botName(this.ownerName(source, ofDid)) } : {}) };
+  }
   /** A name for an agent, when the place knows one. */
   private person(source: string, did: string): string {
     const known = /^did:/.test(did) ? this.port.open(source, did) : null;
@@ -664,6 +681,7 @@ export class Levels {
     const proof = part(t, 'PROOF');
     return {
       who: by === undefined ? 'not known' : by === this.me(source) ? 'you' : this.person(source, by), did: by ?? '',
+      ...((of) => (of ? { ofName: of } : {}))(textOf(t, 'BOT_OF') ? botName(this.ownerName(source, textOf(t, 'BOT_OF')!)) : ''),
       when: part(t, 'AT') ? plainly(textOf(t, 'AT')!) : 'not known', address,
       signed: proof && part(proof, 'PENDING') ? 'looking' : ({ valid: 'signed, and checked', invalid: 'the signature is wrong' }[String(proof?.[1])] ?? 'not known'), tone: String(proof?.[1] ?? ''),
       kind: this.about(source, address)?.label ?? words(textOf(t, 'OF') ?? t[0]),
@@ -969,13 +987,13 @@ export class Levels {
     return [new Fixed('mine', 'Only you', 155, columns.filter((c) => c.key === 'about'), rows('mine')), new Fixed('out', 'Shared with others', 155, columns, rows('out'))];
   }
   /** What a row shows beside its columns: the same words as a card has. */
-  face(source: string, t: Tree): { name: string; icon: string; hue: number; by?: { name: string; hue: number; picture?: string }; when: string; pending: boolean; taker?: Taker } {
+  face(source: string, t: Tree): { name: string; icon: string; hue: number; by?: { name: string; hue: number; picture?: string; ofName?: string }; when: string; pending: boolean; taker?: Taker } {
     const address = String(t[1]);
     const of = textOf(t, 'OF') ?? '';
-    const by = textOf(t, 'BY');
     const about = this.kindAt(source, t);
     const name = address.startsWith('did:') ? whoIs(address, () => t, this.me(source)) : plainly(titleOf(t));
-    return { name: name === address ? middle(address) : name, icon: this.iconOf(source, of), hue: about?.colour ?? hueOf(of), ...(by ? { by: { name: this.person(source, by), hue: hueOf(by), picture: this.picture(source, by) } } : {}), when: part(t, 'AT') ? this.day(textOf(t, 'AT')!) : '', pending: Boolean(part(t, 'PENDING')), ...((w) => (w ? { taker: w } : {}))(this.takerAt(source, t)) };
+    const wrote = this.byOf(source, t);
+    return { name: name === address ? middle(address) : name, icon: this.iconOf(source, of), hue: about?.colour ?? hueOf(of), ...(wrote ? { by: wrote } : {}), when: part(t, 'AT') ? this.day(textOf(t, 'AT')!) : '', pending: Boolean(part(t, 'PENDING')), ...((w) => (w ? { taker: w } : {}))(this.takerAt(source, t)) };
   }
   /** What a thing is called by its kind. */
   kindName = (source: string, t: Tree): string => this.kindAt(source, t)?.label ?? words(textOf(t, 'OF') ?? '');
@@ -1031,12 +1049,12 @@ export class Levels {
     const moved = this.moved.get(id);
     return {
       ...plain, look, ...(this.sameId(id) === id ? {} : { face: this.sameId(id) }), form: look === 'card' ? 'card' : 'disc', ...(kids ? { kids } : {}), ...(typeof colour === 'number' ? { hue: colour } : {}),
-      ...(members.length ? { faces: members.map((m) => ({ did: String(m[1]), name: textOf(m, 'NAME') ?? '', hue: hueOf(String(m[1])), picture: textOf(m, 'PICTURE') })) } : {}),
+      ...(members.length ? { faces: members.map((m) => { const ofDid = textOf(m, 'BOT_OF'); return { did: String(m[1]), name: textOf(m, 'NAME') ?? '', hue: hueOf(String(m[1])), picture: textOf(m, 'PICTURE'), ...(ofDid ? { ofName: botName(this.ownerName(source, ofDid)) } : {}) }; }) } : {}),
       ...(look === 'ring' && !this.asleep(source) && this.live?.(id) ? { glow: true } : {}),
       ...(this.fresh.has(id) ? { fresh: true } : {}), ...(this.unread?.(id) ? { news: true } : {}),
       ...(moved && moved.until > Date.now() ? { said: `${moved.who} moved this` } : {}),
       ...(level !== this.root && drawn?.pins.has(id) ? { pinned: true } : {}),
-      ...(address ? this.word(source, t, about, id) : { line: this.sayPlace(source, t, members.length) }),
+      ...(address ? this.word(source, t, about, id) : { line: this.sayPlace(source, t, members) }),
     };
   }
   /** What stands on a card beside its name: its kind as shape and word, how far it is, who and when. */
@@ -1049,7 +1067,6 @@ export class Levels {
     if (over && (!total || this.mine(source, '').few)) return { icon, name: `Calls · ${over}`, line: '' };
     if (t[0] === 'GROUP') return { icon, ...(this.pageOf(t) ? { line: `of ${total}` } : {}), ...(this.pageOf(t) ? {} : { line: waiting(t) ?? (Number.isNaN(total) ? '' : total ? `${total} ${total === 1 ? textOf(t, 'UNIT') ?? 'thing' : textOf(t, 'UNITS') ?? 'things'}` : hangs ? `${hangs} in calls` : 'Empty') }) };
     if (t[0] !== 'RECORD') return {};
-    const by = textOf(t, 'BY');
     const title = titleOf(t);
     // A change that is suggested to what was there is looked at in the call. On the place the card is what it is.
     const suggested = this.path[this.path.length - 1] === `${source}|` ? undefined : part(t, 'SUGGESTED');
@@ -1068,7 +1085,7 @@ export class Levels {
     return {
       icon, word: about?.label ?? words(of), state: (choice ? stands : part(t, 'RUN') ? textOf(part(t, 'RUN')!, 'STATE') : suggested ? undefined : about?.flows[0]?.states[0]?.name) ?? undefined, body: change ? clip(`Change: ${change}`, 160) : body && clip(plainly(shown(body)), 160),
       ...(suggested ? { suggested: true, ...((g) => (g ? { goes: g } : {}))(id === undefined ? '' : this.goes?.(id) ?? '') } : {}), ...(said ? { talk: `said in ${said} line${said === 1 ? '' : 's'}` } : {}),
-      ...(by ? { by: { name: this.person(source, by), hue: hueOf(by), picture: this.picture(source, by) } } : {}), when: part(t, 'AT') ? this.day(textOf(t, 'AT')!) : undefined,
+      ...((wrote) => (wrote ? { by: wrote } : {}))(this.byOf(source, t)), when: part(t, 'AT') ? this.day(textOf(t, 'AT')!) : undefined,
       ...(call ? { name: `Call, ${this.day(at)} ${new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`, word: 'Call', when: undefined, body: `${call} ${call === 1 ? 'person' : 'people'}` } : {}),
     };
   }
@@ -1099,10 +1116,14 @@ export class Levels {
     return (known && textOf(known, 'PICTURE')) ?? undefined;
   }
   /** Whose a place is, in a word or two. That one can only read is said only when it is known. */
-  private sayPlace(source: string, t: Tree, members: number): string {
+  private sayPlace(source: string, t: Tree, members: Tree[]): string {
     if (t[0] === 'PERSPECTIVE') return 'Only me';
     if (this.readOnly(`${source}|`)) return 'Read only';
-    return t[0] === 'NEIGHBOURHOOD' ? (members > 1 ? `${members} people` : 'Shared') : '';
+    if (t[0] !== 'NEIGHBOURHOOD') return '';
+    const bots = members.filter((m) => textOf(m, 'BOT_OF')).length;
+    const people = members.length - bots;
+    if (bots) return countWords(people, bots);
+    return people > 1 ? `${people} people` : 'Shared';
   }
   /** Known to offer nothing: neither the place nor a group of it. */
   readOnly(id: string): boolean {
@@ -2100,11 +2121,13 @@ export class Levels {
     const label = this.label(id);
     const entered = t && !this.asleep(split(id).source);
     const members = t?.[3].filter((m) => m[0] === 'MEMBER') ?? [];
-    const name = (m: Tree) => ({ did: String(m[1]), name: textOf(m, 'NAME') ?? '', hue: hueOf(String(m[1])), picture: textOf(m, 'PICTURE'), ...(part(m, 'ONLINE') ? { on: true } : {}) });
+    const source = split(id).source;
+    const name = (m: Tree) => { const ofDid = textOf(m, 'BOT_OF'); return { did: String(m[1]), name: textOf(m, 'NAME') ?? '', hue: hueOf(String(m[1])), picture: textOf(m, 'PICTURE'), ...(part(m, 'ONLINE') ? { on: true } : {}), ...(ofDid ? { ofName: botName(this.ownerName(source, ofDid)) } : {}) }; };
     const call = t && part(t, 'CALL')?.[3].map(name);
+    const bots = members.filter((m) => textOf(m, 'BOT_OF')).length;
     return {
       id, name: label.name, hue: label.hue, side: this.sideOf(id), kind: id === EXAMPLES ? 'examples' : !t ? 'unknown' : t[0] === 'PERSPECTIVE' && !this.isBecoming(id) ? 'private' : entered && this.readOnly(id) ? 'read' : 'shared',
-      whatFor: id === EXAMPLES ? 'Places to look at. Nothing here is real.' : ((t && textOf(t, 'WHAT_FOR')) ?? ''), people: members.length, faces: members.map(name), me: (t && textOf(t, 'ME')) ?? '', over: t ? overIn(t) : undefined, call: call ?? [], picture: t && textOf(t, 'PICTURE'), state: this.stateOf(id),
+      whatFor: id === EXAMPLES ? 'Places to look at. Nothing here is real.' : ((t && textOf(t, 'WHAT_FOR')) ?? ''), people: members.length - bots, bots, faces: members.map(name), me: (t && textOf(t, 'ME')) ?? '', over: t ? overIn(t) : undefined, call: call ?? [], picture: t && textOf(t, 'PICTURE'), state: this.stateOf(id),
       order: Boolean(t && textOf(t, 'SYNC') === 'in-order'), address: t?.[0] === 'NEIGHBOURHOOD' ? (textOf(t, 'ADDRESS') ?? '') : '', note: this.sent.get(`${id}/!share`)?.refused ?? '',
     };
   }

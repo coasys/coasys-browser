@@ -2,6 +2,7 @@
  * Faces on the map, at the thing each person looks at, and back and forward on a phone.
  * Who is where comes from `around:` through the port (`near`): a change moves the faces and does not draw the map again.
  */
+import { botName, botSign, botWords } from './botof';
 import { near, open, textOf } from './engine';
 import { coded, type Levels, split } from './levels';
 import { hueOf } from './names';
@@ -23,7 +24,7 @@ export class MapWho {
   private signs = new Map<string, HTMLElement>();
   private news = (): ReadonlySet<string> => this.world.unreadIn?.(split(this.plane.current).source) ?? new Set();
   private people: Person[] = [];
-  private named = new Map<string, { name: string; picture?: string }>();
+  private named = new Map<string, { name: string; picture?: string; ofName?: string }>();
   private source = '';
   private stop?: () => void;
   private phone = false;
@@ -84,7 +85,12 @@ export class MapWho {
     const known = this.world.known(did);
     const name = known?.name || (t && textOf(t, 'NAME')) || (member && textOf(member, 'NAME')) || this.world.nameFor(`${this.source}|`, did);
     const picture = known?.picture || (t && textOf(t, 'PICTURE')) || (member && textOf(member, 'PICTURE')) || undefined;
-    return { name, picture };
+    const who = open(this.source, AROUND)?.[3].find((w) => w[0] === 'WHO' && String(w[1]) === did);
+    const ofDid = (who && textOf(who, 'BOT_OF')) || (member && textOf(member, 'BOT_OF')) || (t && textOf(t, 'BOT_OF')) || '';
+    const owner = ofDid ? open(this.source, ofDid) : null;
+    const ownerMember = ofDid ? open(this.source, '')?.[3].find((m) => m[0] === 'MEMBER' && String(m[1]) === ofDid) : undefined;
+    const ofName = ofDid ? botName((owner && textOf(owner, 'NAME')) || (ownerMember && textOf(ownerMember, 'NAME')) || '') : '';
+    return { name, picture, ...(ofName ? { ofName } : {}) };
   }
   /** The way from the space to this level, the same one a presence word carries. */
   private here(): string[] {
@@ -185,14 +191,16 @@ export class MapWho {
     }
     const p = this.named.get(did);
     // The picture may come after the name.
-    const say = p && `${p.name}\n${p.picture ?? ''}`;
+    const say = p && `${p.name}\n${p.picture ?? ''}\n${p.ofName ?? ''}`;
     if (p && this.said.get(did) !== say) {
       this.said.set(did, say!);
       e.style.setProperty('--h', String(hueOf(did)));
-      e.title = p.name;
-      e.setAttribute('aria-label', p.name || 'Somebody');
+      const title = p.ofName ? `${p.name || 'Somebody'}, ${botWords(p.ofName)}` : (p.name || 'Somebody');
+      e.title = title;
+      e.setAttribute('aria-label', title);
       e.textContent = p.picture ? '' : ([...p.name][0] ?? '?').toUpperCase();
       e.style.backgroundImage = p.picture ? `url(${JSON.stringify(p.picture)})` : '';
+      if (p.ofName) e.append(botSign(p.ofName));
     }
     return e;
   }

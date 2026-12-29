@@ -57,6 +57,26 @@ test('a record that was there before and was meant comes to the call, and what i
   assert.deepEqual([at.judged, f.at(CALL).items], [[['n', false]], ['old']]);
   f.stop();
 });
+test('news of one call have only that call read again', async () => {
+  const read: string[] = [];
+  const nodeFor = (c: string) => `ad4m://autoprocessor/${watchOf(c)}`;
+  const links: Triple[] = [{ source: 'call:1', predicate: 'we://extracted', target: 'thing' }];
+  let now = 1_000_000;
+  const f = new Found({ me: 'did:a', now: () => now, changed: () => {}, lines: async (c: string) => (read.push(c), [line(`${c}/l`, 'did:a', 'yes')]), form: () => ({}), others: async () => [], titles: async () => new Map(), keysOnly: async () => [], links: async (q: Partial<Triple>) => links.filter((l) => (!q.source || l.source === q.source) && (!q.predicate || l.predicate === q.predicate) && (!q.target || l.target === q.target)), finder: { overlays: async () => [], lacks: async () => '' } } as never);
+  const look = async () => { for (const c of ['call:1', 'call:2', 'call:3']) f.at(c); await settle(); return read.splice(0); };
+  assert.equal((await look()).length, 3);
+  const after = async (...l: Triple[]) => (now += 60_000, f.heard(l), look());
+  assert.deepEqual(await after({ source: 'thing', predicate: 'ad4m://interp/kind', target: 'create' }), ['call:1'], 'a mark at what was found in it');
+  assert.deepEqual(await after({ source: 'run:9', predicate: 'ad4m://interp/processor', target: nodeFor('call:2') }), ['call:2'], 'it is read');
+  assert.deepEqual(await after({ source: 'call:3', predicate: 'ad4m://has_child', target: 'x' }), ['call:3'], 'a line of it');
+  assert.deepEqual(await after({ source: 'other', predicate: 'ad4m://interp/kind', target: 'create' }), [], 'what is in none of them');
+  f.heard([{ source: 'call:3', predicate: 'ad4m://has_child', target: 'y' }]);
+  await look();
+  f.heard([{ source: 'y', predicate: 'we://text_source', target: 'literal:string:spoken' }]);
+  assert.deepEqual(await look(), ['call:3'], 'and that it was spoken, told a moment later');
+  assert.deepEqual(await (async () => (f.heard([], true), look()))(), ['call:1', 'call:2', 'call:3'], 'after a gap all of them');
+  f.stop();
+});
 test('a space with shapes of its own says what a call is and what a line of it, and We’s question stays word for word', () => {
   const T = 'https://coasys.org/sdna/talk#';
   const own = [{ name: 'Gathering', cls: 'h://G', parents: [`${T}CallShape`], abstract: false, properties: [] }, { name: 'Word', cls: 'h://W', parents: [`${T}MessageShape`], abstract: false, properties: [{ path: 'h://type', name: 'type', has_value: 'h://W' }, { path: `${T}Message.text`, name: 'text', datatype: 'x#string' }, { path: 'h://W.on', name: 'on', node_kind: 'IRI', relation_kind: 'hasOne' }] }];

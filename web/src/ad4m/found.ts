@@ -48,6 +48,8 @@ export const HEARD = ['spoken', 'typed', 'corrected'];
 export const SLOW = 3 * 60_000;
 /** After an answer of the model so long nothing comes of it, and it was no good: the node does not say so. */
 export const NO_GOOD = 6000;
+/** So long after a line of a call came the rest of it may still be on its way. */
+const LATELY = 10_000;
 const UNREAD = 'the answer of the language model could not be read';
 const SILENT = 'the language model did not answer';
 
@@ -153,7 +155,7 @@ export interface Air {
   changed(call?: string): void;
   now?(): number;
 }
-interface One { on: boolean; /** The kinds it is read for. */ seeks: string[]; lines: Said[]; behind: number; items: string[]; runs: Map<string, Set<string>>; step?: Step & { at: number }; /** So many times in a row nothing came of a reading, and why. */ bad: number; why: string; /** Another node said so of its own. */ told: boolean; watch?: ReturnType<typeof setTimeout>; /** What each line is called in a run. */ turns: Map<string, string>; /** The sentences nobody wanted. */ no: string[]; /** What is there of the kinds it is read for, suggested or not. */ all: { id: string; title: string; at?: string }[]; /** By thing: when it was last spoken of, after it was there. */ again: Map<string, string>; lacks: string; stale: boolean; busy?: Promise<void>; known: boolean }
+interface One { on: boolean; /** The kinds it is read for. */ seeks: string[]; lines: Said[]; behind: number; items: string[]; runs: Map<string, Set<string>>; step?: Step & { at: number }; /** So many times in a row nothing came of a reading, and why. */ bad: number; why: string; /** Another node said so of its own. */ told: boolean; watch?: ReturnType<typeof setTimeout>; /** What each line is called in a run. */ turns: Map<string, string>; /** The sentences nobody wanted. */ no: string[]; /** What is there of the kinds it is read for, suggested or not. */ all: { id: string; title: string; at?: string }[]; /** By thing: when it was last spoken of, after it was there. */ again: Map<string, string>; lacks: string; /** When something of it came last. */ heard?: number; stale: boolean; busy?: Promise<void>; known: boolean }
 
 export class Found {
   private calls = new Map<string, One>();
@@ -252,12 +254,21 @@ export class Found {
     if (!any) clearInterval(this.timer), (this.timer = undefined);
   };
 
-  /** Something in the space is another now. */
+  /** Something in the space is another now. Only the calls it is about are read again: a place has many, and each is eight questions. */
   heard(links: Triple[], all = false): void {
     const touches = (l: Triple) => l.predicate.startsWith('ad4m://interp');
     if (all || links.some(touches)) this.stale = true;
-    const any = all || links.some((l) => touches(l) || l.predicate === SOURCE);
-    for (const [call, one] of this.calls) if (any || links.some((l) => l.target === call || l.source === call && [CHILD, EXTRACTED, RECOGNISED, SKIPPED, NOTHING].includes(l.predicate))) one.stale = true, this.air.changed(call);
+    // Whether somebody spoke a line can be told after the line itself. Then it is one of a call that goes on.
+    const spoken = links.filter((l) => l.predicate === SOURCE);
+    for (const [call, one] of this.calls) {
+      const node = nodeOf(watchOf(call));
+      const about = (l: Triple): boolean => l.target === call || (l.source === call && [CHILD, EXTRACTED, RECOGNISED, SKIPPED, NOTHING].includes(l.predicate))
+        || (touches(l) && (l.source === node || l.target === node || one.runs.has(l.source) || one.runs.has(l.target) || one.items.includes(l.source)));
+      const last = this.now() - (one.heard ?? -Infinity) < LATELY;
+      const mine = links.some(about);
+      if (mine) one.heard = this.now();
+      if (all || mine || spoken.some((l) => one.on || last || one.lines.some((x) => x.id === l.source))) one.stale = true, this.air.changed(call);
+    }
     if (this.stale) this.air.changed();
   }
   step(s: Step): void {

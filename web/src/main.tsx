@@ -29,6 +29,7 @@ import { Hints, Horizon, Mine, Rail } from './chrome';
 import { Ground } from './ground';
 import { Home } from './home';
 import './home.css';
+import './me/me.css';
 import { Listing, turn } from './listing';
 import { Strip } from './sift';
 import './list.css';
@@ -78,9 +79,15 @@ import { Host } from './machine/host';
 import { Sound } from './machine/sound';
 import { Guide } from './guide';
 import { EXAMPLE, BEGINNINGS } from './scenario';
+import { linkLine } from './linkpick';
+import { lookLine } from './looking';
+import { dressNext } from './ad4m/dress';
+import { known as knownLinks } from './node/links';
 import { bundleDna, type Dna, dnaOf, joined, makeSpace, READY, WE_KEPT } from './ad4m/dna';
 import { ofBundle } from './dna';
 import type { Rpc } from './node/rpc';
+import { readMe } from './node/meRead';
+import { mePage } from './me/page';
 import { file, names } from './trees';
 import { onHostSettings } from './hostOpen';
 import { hostWish } from './node/hostWish';
@@ -1198,6 +1205,17 @@ const begin = (line: Rpc) => BEGINNINGS.map(({ from, label, icon, share, kinds: 
   const make = (name: string, more: Dna[] = []) => makeSpace(line, more.reduce(joined, dna()), name, Boolean(share));
   return { key: from, label, icon, share, hue: Number(part(tree, 'COLOUR')?.[1] ?? 90), name: label, whatFor: `It begins with ${kinds.slice(0, -1).join(', ')} and ${kinds.at(-1)}.`, make, ...(from === 'coasys' ? { open: () => withAffairs(make) } : {}) };
 });
+/** Me, until it hangs in the corner. `?me=page` opens the layer. It asks nothing until a line is handed to it. */
+const meLayer = q.get('me') === 'page' ? mePage() : undefined;
+if (meLayer) document.body.append(meLayer.el);
+let meTicket = 0;
+const hearMe = (line?: Rpc): void => {
+  if (!meLayer) return;
+  const mine = ++meTicket;
+  if (!line) return void meLayer.show({});
+  void readMe(line).then((known) => { if (mine === meTicket) meLayer.show(known); }, () => { if (mine === meTicket) meLayer.show({}); });
+};
+
 /** State of affairs beside what one begins with, with one press. */
 const withAffairs = (make: (name: string, more: Dna[]) => Promise<void>) => {
   const set = sets.find((s) => s.key === 'affairs')!;
@@ -1216,7 +1234,10 @@ if (shown === world)
       // Who logs out is heard and seen no more: the microphone stops at once, and the call is left while there is still a line to say so.
       if (!spaces) await Promise.race([called.leave(), new Promise((ok) => setTimeout(ok, 3000))]).catch((e) => console.warn('leaving the call', e));
       world.beginnings = line ? begin(line) : [];
+      world.linking = line ? () => linkLine(() => knownLinks(line)) : undefined;
+      world.dressing = line ? (name) => { const it = lookLine(name); return { el: it.el, take: () => dressNext(it.change()) }; } : undefined;
       joins = line;
+      hearMe(line);
       // Who logs out leaves no trace of where they were.
       if (!spaces && carrier) forgetWhere(sessionStorage), (before = undefined);
       const before_ = world.links(world.root).length;
@@ -1264,4 +1285,5 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, sets, map, outline, maybes, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, side, tools, panel, since: () => sinceLine, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });
+if (CHECKS) Object.assign(window, { browser: { look, sets, map, outline, maybes, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, side, tools, panel, since: () => sinceLine, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands, me: meLayer } });
+if (meLayer) meLayer.open();

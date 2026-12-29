@@ -76,6 +76,18 @@ space's, then the browser's. A view from a space is never trusted; one that can 
 The page that says what a place is ("DNA" in the bar, "More kinds …" in the tool bar) shows the map of its kinds and, beside it, what is installed by what
 brought it (`dna-map.ts`, `dna-board.tsx`). What comes with WE and the browser is folded away as "Built in" (`builtin.ts`), and a line of text (`we://TextBlock`) is among them.
 
+## How a place looks
+
+A place can have an icon (one of those offered, a letter, or a picture) and something behind its map (one of six calm grounds, a colour, or a picture). It is
+chosen where a new shared place gets its name ("Its look: choose"), and later from the page of the place ("Change how it looks", or a press on its name there
+and on its card at home). Everybody in the place sees it: at home, in the way at the top, in the ring around it and behind its map. Who may not write there is
+not offered to (AD4M has no narrower rule: every member who writes can change it).
+
+It is kept at the record of the place (`we://Space`) as WE keeps it, so WE shows it too: `we://image`, `we://thumbnail` (both files of the node's file
+language) and `we://hue`. WE has no word for an icon, a letter or a ground: `coasys://browser/look_icon` and `look_ground` stand beside them, and an icon or a
+letter is also drawn into `we://image`. Pictures are made small in the page (256 px, 1600 px behind the map). A picture behind a map lies under the theme's
+scrim, so words stay readable. Code: `ad4m/dress.ts`, `looking.ts`.
+
 ## Kinds in a space
 
 ![An empty place asks what one wants to work with](img/empty.jpg)

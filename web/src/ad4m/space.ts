@@ -25,6 +25,7 @@ import { choiceOf } from '../stand';
 import { copies, type Flow, groupOf, insideOf, intoOf, isReference, kindLabel, kindOf, Offers, readInto, type Run, runTree, SELF, type Shape, type Tie, tiedTo, valuesFor } from '../shapes';
 import { fileOf, type Json, MARK, MARK_FIELD, MARK_SHAPE, marksOf, SPOT, SPOT_FIELD, SPOT_SHAPE, spotOps, spotsOf, NOTE, noteOf, noteTarget, shapeJson, TUNED, VIEW, VIEW_FIELD, VIEW_SHAPE, viewsOf } from './kinds';
 import { bundleDna, flowMore, READY, readyDna } from './dna';
+import { type Change as Redress, type Dress, DRESSED, dressOf, recordOf, targets } from './dress';
 import { sameName } from './people';
 import { Around } from './around';
 import { talkAt } from '../talk';
@@ -244,6 +245,15 @@ export class Ad4mSpace implements PageSource {
       this.askLook();
     }
     return this.looks ?? (this.begun || (this.looks === undefined && !name.startsWith(SCHEME)) ? uuid : sharedUrl);
+  }
+  /** Over what it is shared, in words. Empty: the node did not say. */
+  private over?: string;
+  private askOver(): void {
+    this.ask('over', async () => {
+      // A node that may not say it leaves the line out: nothing is asked again.
+      this.over = await this.reader.over!(this.handle.uuid).catch(() => '');
+      if (this.over) this.log.push({ address: '' });
+    });
   }
   /** `null`: its record does not say. */
   private looks?: string | null;
@@ -474,7 +484,8 @@ export class Ad4mSpace implements PageSource {
     if (offer[3][1][1] === 'copy') return refusal('not-supported', 'this is for copying, nothing is sent');
     if (name === BEGIN) return this.beginTalk(as);
     if (offer[3][1][1] === 'rules') return name === 'flow' ? this.flow(treeIn(action, 'FLOW'), as) : name === 'bring' ? this.bring(treeIn(action, 'BUNDLE'), as) : this.kind(shapeIn(action), as);
-    const values = valuesFor(offer, given, name === 'edit');
+    // Of an edit, and of how it looks, what is given empty is taken away.
+    const values = valuesFor(offer, given, name === 'edit' || name === 'look');
     if (typeof values === 'string') return refusal('invalid', values);
     if (address === VIEWS) return this.install(name!, values, as);
     if (address === SPOTS) return this.putSpots(values, as);
@@ -500,7 +511,7 @@ export class Ad4mSpace implements PageSource {
       : does === 'place' ? placeOps(this.canvas!, at!, this.places.get(at!)?.list.find((p) => p.node === node), node, String(this.records.get(node)?.tree?.[3][0][1] ?? ''), Number(values.x), Number(values.y), made) : [];
     if (does === 'place' && !again?.going) this.move(at!, node, Number(values.x), Number(values.y));
     const op =
-      been !== undefined || does === 'judge' || does === 'find' || does === 'step' || does === 'place' || does === 'say' || !address && name === 'edit' ? undefined
+      been !== undefined || does === 'judge' || does === 'find' || does === 'step' || does === 'place' || does === 'say' || does === 'look' || !address && name === 'edit' ? undefined
       : through === name && /\.(put|take)$/.test(name!) && !tie ? { op: 'update', class: of(kind), id: address, [name!.endsWith('put') ? 'add' : 'remove']: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, [v]])) }
       : name === 'delete' ? { op: 'delete', class: of(kind), id }
       : name === 'edit' ? { op: 'update', class: of(kind), id, set: values }
@@ -528,7 +539,7 @@ export class Ad4mSpace implements PageSource {
         if (name === 'delete' || (does === 'judge' && name === 'keep')) await this.remember(address, name === 'keep');
         return await (op || ops.length ? this.writer!.write(uuid, op ? [op] : ops).then((done) => (name === 'edit' ? this.owned(address, Object.keys(values)).then(() => done)
           // The line is saved: that it counts in a thread is We's bookkeeping, and no reason to say it was not.
-          : name === COMMENT && does === 'say' && !list ? this.writer!.state(uuid, [threadOf(address, id)]).then(() => done, () => done) : done)) : does === 'judge' ? (name === 'only' ? this.writer!.note(uuid, address, ONLY, () => 'coasys://yes') : this.judge(address, name === 'keep')) : does === 'find' ? this.find(address.slice(FOUND.length), name!) : does === 'step' ? this.step(address, offer) : this.writer!.rename(uuid, String(values.NAME)));
+          : name === COMMENT && does === 'say' && !list ? this.writer!.state(uuid, [threadOf(address, id)]).then(() => done, () => done) : done)) : does === 'judge' ? (name === 'only' ? this.writer!.note(uuid, address, ONLY, () => 'coasys://yes') : this.judge(address, name === 'keep')) : does === 'find' ? this.find(address.slice(FOUND.length), name!) : does === 'step' ? this.step(address, offer) : does === 'look' ? this.redress(values) : this.writer!.rename(uuid, String(values.NAME)));
       } catch (e) {
         if (!twice || !left || (e as RpcError).code !== 409) throw e;
         await new Promise((r) => setTimeout(r, 40 + Math.random() * 120));
@@ -1062,14 +1073,21 @@ export class Ad4mSpace implements PageSource {
     const { uuid, sharedUrl, state } = this.handle;
     const tree = n(sharedUrl ? 'NEIGHBOURHOOD' : 'PERSPECTIVE', uuid, n('NAME', this.name), n('ADDRESS', this.address), n('LOOK', this.look), n('ME', this.reader.me));
     if (state) tree[3].push(n('STATE', state));
+    if (sharedUrl && this.over) tree[3].push(n('OVER', this.over));
+    else if (sharedUrl && this.over === undefined && this.reader.over) this.askOver();
     // How it stands with the others, in one word for whoever draws it. Nothing when all is well, or not known.
     const how = sharedUrl || state !== 'PRIVATE' ? HOW[state ?? ''] : undefined;
     if (how) tree[3].push(n('SYNC', how));
     const { about, there } = this.face;
     if (about?.whatFor) tree[3].push(n('WHAT_FOR', about.whatFor));
-    if (about?.hue !== undefined) tree[3].push(n('COLOUR', about.hue));
-    if (about?.picture) tree[3].push(n('PICTURE', about.picture));
-    if (about?.cover) tree[3].push(n('COVER', about.cover));
+    // How it looks is read from the statements themselves, also where We's shape is not here: once read, that is what counts.
+    if (!this.dress || this.dress.stale) this.askDress();
+    const look = this.dress ?? { hue: about?.hue, picture: about?.picture, cover: about?.cover };
+    if (look.hue !== undefined) tree[3].push(n('COLOUR', look.hue));
+    if (look.picture) tree[3].push(n('PICTURE', look.picture));
+    if (look.cover) tree[3].push(n('COVER', look.cover));
+    if (this.dress?.icon) tree[3].push(n('SIGN', this.dress.icon));
+    if (this.dress?.ground) tree[3].push(n('GROUND', this.dress.ground));
     // Who says so now, and else what was seen in two looks: older pages do not say it.
     const inCall = [...new Set([...(this.around?.list() ?? []).filter((w) => w.call).map((w) => w.did), ...there])];
     if (inCall.length) tree[3].push(n('CALL', null, ...inCall.map((did) => n('MEMBER', did, ...(this.said(did)?.name ? [n('NAME', this.said(did)!.name!)] : [])))));
@@ -1077,6 +1095,46 @@ export class Ad4mSpace implements PageSource {
     if (this.news) tree[3].push(n('NEWS', null, ...[...this.news].map(([at, { at: when, by }]) => n('PLACE', at, n('AT', when), n('BY', by)))));
     return tree;
   }
+  // ---- how somebody made it look ----
+
+  /** What is read of it: the statements, and the pictures behind their addresses. */
+  private dress?: Dress & { picture?: string; stale?: boolean; said: Dress };
+  private dressAgain?: ReturnType<typeof setTimeout>;
+  private askDress(): void {
+    this.ask('dress', async () => {
+      if (this.dress) this.dress.stale = false;
+      const said = await dressOf((q) => this.reader.links(this.handle.uuid, q), this.handle.sharedUrl);
+      const had = this.dress;
+      const [picture, cover] = await Promise.all([said.image, said.cover].map((at) => (at ? this.reader.picture(at) : undefined)));
+      this.dress = { ...said, picture, cover, said };
+      // A file that is not there yet is looked for again.
+      clearTimeout(this.dressAgain);
+      if ((said.image && !picture) || (said.cover && !cover)) this.dressAgain = setTimeout(() => this.dress && ((this.dress.stale = true), this.log.push({ address: '' }), this.tell()), 30_000);
+      // Nothing said and nothing said before: nobody is told.
+      if (JSON.stringify(had?.said ?? {}) === JSON.stringify(said) && had?.picture === picture && had?.cover === cover) return;
+      this.log.push({ address: '' });
+      this.renamed();
+    });
+  }
+  /** It is made to look another way, for everybody. A place without a record of its own gets one, as We makes it. */
+  private async redress(values: Record<string, unknown>): Promise<unknown> {
+    const { uuid, sharedUrl } = this.handle;
+    const change = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, String(v ?? '')])) as Redress;
+    const wanted = await targets(change, (data) => this.writer!.file(data));
+    let record = await recordOf((q) => this.reader.links(uuid, q), sharedUrl);
+    if (!record) {
+      record = `ad4m://obj/${crypto.randomUUID()}`;
+      const said = (predicate: string, word: string) => ({ source: record!, predicate, target: Literal.from(word).toUrl() });
+      await this.writer!.state(uuid, [{ source: record, predicate: SPACE.type, target: SPACE.is }, said(SPACE.name, this.name), said(SPACE.uuid, uuid), ...(sharedUrl ? [said(SPACE.url, sharedUrl.replace(SCHEME, ''))] : [])]);
+    }
+    // One after the other: each takes away what was there before it.
+    for (const [predicate, target] of wanted) await this.writer!.note(uuid, record, predicate, () => target);
+    this.askDress();
+    return {};
+  }
+  private looking = (): Tree => n('ACTION', null, n('NAME', 'look'), n('KIND', 'look'), n('GUARD', 'rules'), n('LABEL', 'Change how it looks'),
+    n('PARAMS', null, ...['icon', 'ground', 'hue', 'image', 'cover'].map((p) => n('PARAM', null, n('NAME', p), n('TYPE', 'string'), n('LABEL', p)))));
+
   // ---- what it looks like from outside ----
 
   private face: { at: number; busy: boolean; about?: { whatFor?: string; hue?: number; picture?: string; cover?: string }; there: string[]; seen: Glimpse; seenTwice?: boolean } = { at: 0, busy: false, there: [], seen: new Glimpse() };
@@ -1180,6 +1238,8 @@ export class Ad4mSpace implements PageSource {
   /** Of the space: what can be added, when one may write, and the link when it is shared. */
   private canHere(): Tree | undefined {
     const [invite, can] = [this.invite(), this.canWrite ? this.withPlaces(this.renames(this.offers!.space())) : undefined];
+    // Who may write in it may say how it looks; there is no other rule the node checks.
+    if (can) can[3].push(this.looking());
     if (can && this.writer!.shapes(this.handle.uuid)) can[3].push(shapeCan(), flowCan(), bringCan());
     if (can && this.handle.sharedUrl && !this.form?.we && !this.onItsWay && this.writer!.shapes(this.handle.uuid)) can[3].push(beginOf());
     return can ? [can[0], can[1], can[2], [...invite, ...this.weCall(), ...this.weTalk(), ...can[3]]] : invite.length ? ['CAN', '', true, invite] : undefined;
@@ -2225,6 +2285,7 @@ export class Ad4mSpace implements PageSource {
     if (this.lately) this.log.push({ address: SINCE + this.lately.from });
     if (this.quietRead && (all || links.some((l) => l.predicate === QUIET))) void this.readQuiet();
     if (this.groups && (all || links.some((l) => l.predicate === SPACE.type || l.predicate === this.form?.type[0] || this.talkFlags.has(l.predicate)))) this.askNews();
+    if (this.dress && (all || links.some((l) => DRESSED.has(l.predicate) || l.predicate === SPACE.url))) (this.dress.stale = true), this.log.push({ address: '' });
     const { form } = this;
     if (form && (all || links.some((l) => l.predicate === EXTRACTED || l.predicate === ONLY || l.predicate.startsWith('ad4m://interp') || l.predicate === form.type[0] || !form.to.held && l.predicate === form.to.path || this.hung.calls.includes(l.source) || this.hung.kinds.has(l.source)))) this.hung.stale = true, this.guess(links, form), this.log.push({ address: '' });
     for (const l of links) this.proofs.delete(l.source);
@@ -2391,7 +2452,7 @@ const action = (name: string, kind: string, label: string): Tree => n('ACTION', 
 /** The question is for some of a kind, and not for all there is of it. */
 const isPart = (q: Query): boolean => Boolean(q.where && !q.whole || q.list);
 /** What is done to something that is there: its id is not a new one. */
-const OWN = ['edit', 'delete', 'put', 'take', 'step', 'place', 'judge', 'find', 'back'];
+const OWN = ['edit', 'delete', 'put', 'take', 'step', 'place', 'judge', 'find', 'back', 'look'];
 const newId = (): string => `ad4m://obj/${Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => 'abcdefghijklmnopqrstuvwxyz'[b % 26]).join('')}`;
 /** A shape is links too: `sh://` ones, on the shape's own address. */
 const ofShape = ({ predicate: p }: LinkSeen): boolean => p.startsWith('sh://') || p.startsWith('http://www.w3.org/ns/shacl#') || p === NOTE || p === 'ad4m://shape' || p === 'ad4m://has_shape' || FLOWS.includes(p);

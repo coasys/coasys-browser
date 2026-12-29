@@ -89,7 +89,7 @@ export class Drag {
   /** What a press is on, when a hand may take it. */
   private under(e: PointerEvent): string | undefined {
     const { map, plane, world, stage } = this.host;
-    if (!map.on || map.tipped || plane.moving || !(e.target instanceof Element) || e.target.closest('.over, .landed, .map-place, .map-strip, .map-doors, .map-legend, .map-tilt, .call-people, .edit, .maybes')) return undefined;
+    if (!map.on || map.tipped || plane.moving || !(e.target instanceof Element) || e.target.closest('.over, .landed, .map-place, .map-strip, .map-doors, .map-legend, .map-tilt, .call-people, .call-node, .call-pile-list, .edit, .maybes')) return undefined;
     const box = stage.getBoundingClientRect();
     const id = e.target.closest<HTMLElement>('.map-near button')?.dataset.id ?? map.idAt(e.clientX - box.left, e.clientY - box.top);
     // One that nearly fills the window is the ground of what is in it.

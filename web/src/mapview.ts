@@ -211,6 +211,12 @@ export class MapView {
   /** Where a thing of the map stands on the stage now. */
   placeOf(id: string): { x: number; y: number; r: number } | undefined { return this.on ? this.spot(split(id).address) : undefined; }
   /** Where all of the map is drawn now: the middle of each, how big it is, and how much of it is there. */
+  /** Where a point of the map is drawn now, and how many pixels one part of it is. */
+  project(x: number, y: number): { x: number; y: number; k: number } | undefined {
+    if (!this.level) return undefined;
+    const [p, S] = [this.plane.seen(this.level.path), this.plane.span];
+    return { x: p.x + x * S * p.k, y: p.y + y * S * p.k, k: S * p.k };
+  }
   spots(): { m: Drawing; x: Float64Array; y: Float64Array; r: Float64Array; a: Float32Array } | undefined {
     return this.level && { m: this.level.map, x: this.sx, y: this.sy, r: this.sr, a: this.al };
   }
@@ -397,7 +403,7 @@ export class MapView {
         const m = self.level?.map;
         const box = (q: DOMRect, heavy: number): Solid => ({ box: [q.x, q.y, q.right, q.bottom], heavy });
         const host = self.host.getBoundingClientRect();
-        const over = [...self.covers, ...[...document.querySelectorAll('.map-strip, .call[data-size=small], .whohere, .map-steps button, .rim, .horizon b, .hints, .saying, .zoomer, .since, .maybe-ghost, .maybe-card, .maybe-round, .maybe-more:not([hidden]), .map-takes > .taker')].filter((e) => !but || !e.matches(but)).map((e) => e.getBoundingClientRect()).filter((q) => q.width)];
+        const over = [...self.covers, ...[...document.querySelectorAll('.map-strip, .call[data-size=small], .whohere, .map-steps button, .rim, .horizon b, .hints, .saying, .zoomer, .since, .call-node, .maybe-ghost, .maybe-card, .maybe-round, .maybe-more:not([hidden]), .map-takes > .taker')].filter((e) => !but || !e.matches(but)).map((e) => e.getBoundingClientRect()).filter((q) => q.width)];
         return [
           ...over.map((q) => box(q, 8)),
           ...(self.doors.hidden ? [] : self.boxes).map((q) => box(q, 4)),

@@ -1724,16 +1724,22 @@ export class Ad4mSpace implements PageSource {
     if (count !== undefined) tree[3].push(n('COUNT', count));
     // Said of the kind itself, and not of the answer to a question.
     const hangs = g.tied || a && isPart(a.query) ? [] : this.hanging(g);
-    if (hangs.length) tree[3].push(n('HANGS', hangs.length, ...hangs.map((id) => ref('REF', id))), ...(g.shape.cls === this.form?.call ? [n('CALLS', hangs.filter((id) => this.hung.calls.includes(id)).length, ...this.hung.calls.map((id) => ref('REF', id)))] : []));
+    if (hangs.length) tree[3].push(n('HANGS', hangs.length, ...hangs.map((id) => ref('REF', id))), ...(g.shape.cls === this.form?.call ? [n('CALLS', hangs.filter((id) => this.hung.calls.includes(id)).length, ...this.callRefs())] : []));
     // One that is still going on hangs on nothing, and is a call all the same.
-    else if (!g.tied && g.shape.cls === this.form?.call && this.hung.calls.length) tree[3].push(n('CALLS', 0, ...this.hung.calls.map((id) => ref('REF', id))));
+    else if (!g.tied && g.shape.cls === this.form?.call && this.hung.calls.length) tree[3].push(n('CALLS', 0, ...this.callRefs()));
     return tree;
+  }
+  /** The calls there are, each with what was found in it and kept. */
+  private callRefs(): Tree[] {
+    const came = new Map<string, string[]>();
+    for (const [id, call] of this.hung.from) if (this.hung.kept.has(id)) came.set(call, [...(came.get(call) ?? []), id]);
+    return this.hung.calls.map((id): Tree => ['REF', id, true, (came.get(id) ?? []).map((x) => ref('CAME', x))]);
   }
 
   // ---- what hangs on a call: it is in the call, and not one of the things of the place ----
 
   /** By record the kind it is of: the lines that name their call, what a model found and nobody kept, and what was taken back into the call. `kept`: what else was found. And the calls there are. */
-  private hung = { calls: [] as string[], kinds: new Map<string, string>(), kept: new Set<string>(), seen: new Map<string, number>(), stale: true, /** Read once: before that nobody can say how many things the place has. */ known: false };
+  private hung = { calls: [] as string[], kinds: new Map<string, string>(), kept: new Set<string>(), /** By thing: the call it was found in. */ from: new Map<string, string>(), seen: new Map<string, number>(), stale: true, /** Read once: before that nobody can say how many things the place has. */ known: false };
   private hanging(g: Group): string[] {
     const { form, hung } = this;
     if (!form) return [];
@@ -1764,7 +1770,9 @@ export class Ad4mSpace implements PageSource {
     const kinds = new Map<string, string>();
     // Where a call holds its lines, the spoken ones are left out of every answer already (`unheard`).
     if (calls.length && !form.to.held) for (const { id } of (await this.reader.query(uuid, form.line, { where: { [form.to.name]: calls }, limit: WHOLE })).rows) kinds.set(id, form.line);
-    const found = [...new Set((await this.reader.links(uuid, { predicate: EXTRACTED })).map((l) => l.target))];
+    const drawn = await this.reader.links(uuid, { predicate: EXTRACTED });
+    const from = new Map(drawn.map((l) => [l.target, l.source]));
+    const found = [...from.keys()];
     const of = found.length ? await this.reader.classesOf(uuid, found) : {};
     const kept = new Set<string>();
     const [open, only] = found.length ? await Promise.all([this.finds ? this.found!.suggested() : undefined, this.reader.links(uuid, { predicate: ONLY })]) : [];
@@ -1783,7 +1791,7 @@ export class Ad4mSpace implements PageSource {
     const same = JSON.stringify([this.hung.calls, [...this.hung.kinds], [...this.hung.kept]]) === JSON.stringify([calls, [...kinds], [...kept]]);
     // What is another now is told to who shows it.
     for (const id of new Set([...this.hung.kept, ...kept])) if (kept.has(id) !== this.hung.kept.has(id)) this.log.push({ address: id });
-    Object.assign(this.hung, { calls, kinds, kept });
+    Object.assign(this.hung, { calls, kinds, kept, from });
     for (const [id, j] of this.judged) if (j.yes !== undefined && j.yes < turn) this.judged.delete(id);
     if (!same) this.hungNow();
   }

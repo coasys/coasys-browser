@@ -81,7 +81,7 @@ export interface Beginning { key: string; label: string; whatFor: string; hue: n
 /** So many things at once, when nothing is said. */
 export const PAGE = 18;
 /** A thing on the map, by its number: what it is called, of which kind, and where it is in its flow. */
-export interface Spotted { id: string; name: string; /** Its kind, in words. */ kind: string; tint: number; band: number; /** At which of the marks of the map it stands, by what it says itself; -1 for one that is not counted. */ mark: number; /** It is of a kind that makes a tree of itself. */ own?: boolean; /** Who takes it. */ who?: Taker; /** What I did to it is not saved yet, and that takes long. */ waits?: boolean; /** Which of the flows of the map, in which state, and how far that is. */ flow?: number; state?: string; value: number; /** Its flow is on its way: which steps there are, at which it is, and of how many who have to agree how many did. */ run?: { steps: string[]; at: number; agreed: number; needs: number } }
+export interface Spotted { id: string; /** When it was made, and by whom. */ made?: string; maker?: string; name: string; /** Its kind, in words. */ kind: string; tint: number; band: number; /** At which of the marks of the map it stands, by what it says itself; -1 for one that is not counted. */ mark: number; /** It is of a kind that makes a tree of itself. */ own?: boolean; /** Who takes it. */ who?: Taker; /** What I did to it is not saved yet, and that takes long. */ waits?: boolean; /** Which of the flows of the map, in which state, and how far that is. */ flow?: number; state?: string; value: number; /** Its flow is on its way: which steps there are, at which it is, and of how many who have to agree how many did. */ run?: { steps: string[]; at: number; agreed: number; needs: number } }
 /** How a thing stands: at one word, or how many of those below it at each. `say`: the same in words. */
 export interface Standing { worked: boolean; parts: { word: string; css: string; n: number }[]; say: string }
 /** Something one press can say of it. `on`: that is what it says now. */
@@ -877,6 +877,14 @@ export class Levels {
   // ---- the things of a level as rows ----
 
   private lens: Lens = { open: (source, address, ask) => this.port.open(source, address, ask), person: (source, did) => this.person(source, did), idOf: (source, address) => `${source}|${coded(address)}`, hangs: (source, d) => this.hangsOn(source, d), off: (source, address) => this.offPlace(source, address), tied: (source) => this.allOf(source)?.hung, whose: (source, t) => this.whose(source, t) };
+  /** By call, what was found in it and kept: as the place says it. */
+  cameOut(source: string): Map<string, string[]> {
+    const out = new Map<string, string[]>();
+    for (const g of this.port.open(source, '')?.[3] ?? []) for (const c of part(g, 'CALLS')?.[3] ?? []) out.set(String(c[1]), c[3].map((x) => String(x[1])));
+    return out;
+  }
+  /** The calls of a place as rows, where no kind in its list has them. Said by who knows calls. */
+  callRows?: (source: string, listed: string[]) => { rows: () => Tree[]; columns: Column[]; hue: number } | undefined;
   private offPlace(source: string, address: string): Set<string> {
     const g = this.setting.one && !address.includes(':') ? this.port.open(source, address, HEAD) : null;
     const calls = new Set(((g && part(g, 'CALLS')?.[3]) ?? []).map((r) => String(r[1])));
@@ -933,7 +941,9 @@ export class Levels {
     if (t[0] === 'GROUP') return [make(address, t)];
     if (t[0] === 'RECORD') return this.tiedOf(id).map((a) => make(a, this.port.open(source, a, page(0, 1)), `${source}|${coded(a)}`));
     const chat = new Set((this.about(source, address)?.inside ?? []).filter(ofTheChat).map((i) => i.name));
-    return t[3].filter((g) => g[0] === 'GROUP' && !chat.has(textOf(g, 'NAME') ?? '')).map((g) => { const a = textOf(g, 'NAME') ?? ''; return make(a, g, `${source}|${coded(a)}`); });
+    const own = t[3].filter((g) => g[0] === 'GROUP' && !chat.has(textOf(g, 'NAME') ?? '')).map((g) => { const a = textOf(g, 'NAME') ?? ''; return make(a, g, `${source}|${coded(a)}`); });
+    const calls = address ? undefined : this.callRows?.(source, own.map((g) => g.address));
+    return calls ? [...own, new Fixed('calls', 'Calls', calls.hue, calls.columns, calls.rows, 'phone')] : own;
   }
   private homeRows(): Section[] {
     const columns: Column[] = [{ key: 'about', label: 'what it is for', type: 'string' }, { key: 'people', label: 'people', type: 'number' }, { key: 'how', label: 'how it is', type: 'string' }];
@@ -1586,7 +1596,7 @@ export class Levels {
       const on = way && state !== undefined && way.left.get(state) !== undefined && way.steps.length > 1 && (band === WAY || band === YES);
       if (r.t[0] === 'GROUP') return { id: `${source}|${coded(r.kind)}`, name: each(r.kind)?.label ?? words(r.kind), kind: '', tint: k.tint, band: NO_WAY, mark: -1, value: 0 };
       const who = this.taken(source, k.who, r.t, everybody);
-      return { id: `${source}|${coded(String(r.t[1]))}`, name: plainly(titleOf(r.t)), kind: each(r.kind)?.label ?? words(r.kind), tint: k.tint, band, mark, ...(who ? { who } : {}), ...(own[i] ? { own: true } : {}), ...(textOf(r.t, 'SENDING') ? { waits: true } : {}), value: (state !== undefined && way?.value.get(state)) || 0, ...(state !== undefined && way ? { flow: k.flow!, state } : {}), ...(on ? { run: { steps: way.steps, at: Math.max(0, way.steps.length - 1 - way.left.get(state)!), agreed: next ? votes.filter((v) => textOf(v, 'TO') === next.to).length : 0, needs: next?.needs ?? 1 } } : {}) };
+      return { id: `${source}|${coded(String(r.t[1]))}`, made: r.at, maker: textOf(r.t, 'BY') ?? '', name: plainly(titleOf(r.t)), kind: each(r.kind)?.label ?? words(r.kind), tint: k.tint, band, mark, ...(who ? { who } : {}), ...(own[i] ? { own: true } : {}), ...(textOf(r.t, 'SENDING') ? { waits: true } : {}), value: (state !== undefined && way?.value.get(state)) || 0, ...(state !== undefined && way ? { flow: k.flow!, state } : {}), ...(on ? { run: { steps: way.steps, at: Math.max(0, way.steps.length - 1 - way.left.get(state)!), agreed: next ? votes.filter((v) => textOf(v, 'TO') === next.to).length : 0, needs: next?.needs ?? 1 } } : {}) };
     });
     const { sums, worked } = sumUp(things.map((x) => x.mark), by, lay.order, marks.length);
     // What somebody drew between two things is a line, and no thing. The one a thing stands by is that of the tree.

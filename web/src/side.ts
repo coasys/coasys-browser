@@ -28,6 +28,18 @@ interface Said { id: string; text: string; did: string; at: string; re: string; 
 export interface Spoken { live?: Live; held(place: Place | undefined, many: number): Held[]; heldAt(source: string, id: string, places: (Place | undefined)[]): Held | undefined }
 interface Which { source: string; id: string }
 
+/** How long it was, in words. */
+export const longOf = (c: Pick<Held, 'since' | 'until' | 'live'>): string => {
+  const min = Math.max(1, Math.round((Date.parse(c.until) - Date.parse(c.since)) / 60_000));
+  return c.live ? 'now' : Number.isNaN(min) ? '' : min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
+};
+export const peopleIn = (c: Pick<Held, 'who'>, person: (did: string) => string): string => {
+  const all = c.who.map(person).map((name, i) => (i && name === 'You' ? 'you' : name));
+  return all.length > 3 ? `${all.slice(0, 2).join(', ')} and ${all.length - 2} more` : [all.slice(0, -1).join(', '), all.at(-1)].filter(Boolean).join(' and ');
+};
+/** “Call, 28 Dec 21:50, 34 min, Nico and Josh, 212 lines”. */
+export const callLine = (c: Held, person: (did: string) => string): string => [c.title || 'Call', plainly(c.since).replace(',', ''), longOf(c), peopleIn(c, person), c.lines ? `${c.lines.toLocaleString('en-GB')} line${c.lines === 1 ? '' : 's'}` : c.live ? '' : 'nothing written down'].filter(Boolean).join(', ');
+
 export class Side {
   readonly el = document.createElement('div');
   private body = document.createElement('div');
@@ -249,17 +261,18 @@ export class Side {
     return { list: [...out.values()].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)), total: groups.reduce((s, g) => s + Number((g && part(g, 'COUNT')?.[1]) ?? 0), 0), waits: groups.some((g) => g && part(g, 'PENDING')) };
   }
 
-  /** “Call, 28 Dec 21:50, 34 min, Nico and Josh, 212 lines”. */
-  private entry(c: Held, person: (did: string) => string): string {
-    const all = c.who.map(person).map((name, i) => (i && name === 'You' ? 'you' : name));
-    const who = all.length > 3 ? `${all.slice(0, 2).join(', ')} and ${all.length - 2} more` : [all.slice(0, -1).join(', '), all.at(-1)].filter(Boolean).join(' and ');
-    const min = Math.max(1, Math.round((Date.parse(c.until) - Date.parse(c.since)) / 60_000));
-    const long = c.live ? 'now' : Number.isNaN(min) ? '' : min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
-    return [c.title || 'Call', plainly(c.since).replace(',', ''), long, who, c.lines ? `${c.lines.toLocaleString('en-GB')} line${c.lines === 1 ? '' : 's'}` : c.live ? '' : 'nothing written down'].filter(Boolean).join(', ');
-  }
+  private entry = callLine;
   private dress(source: string, me: string | undefined, person: (did: string) => string, l: Said) {
     const who = l.did.startsWith('did:') ? open(source, l.did) : null;
     return { ...l, call: '', by: person(l.did), picture: (who && textOf(who, 'PICTURE')) ?? '', mine: l.did === me, at: plainly(l.at) };
+  }
+  /** The last lines of a call, the first one first: for its own page. */
+  linesOf(source: string, id: string, many: number): { list: { who: string; did: string; at: string; text: string }[]; total: number; waits: boolean } {
+    const place = this.place(`${source}|`);
+    const line = talkAt(open(source, id), engine.fits('chat')).lines[0];
+    if (!line) return { list: [], total: 0, waits: true };
+    const { list, total, waits } = this.said(source, place?.me, line, many);
+    return { list: list.map((l) => ({ who: whoIs(l.did, (d) => open(source, d), place?.me), did: l.did, at: plainly(l.at), text: l.text })).reverse(), total, waits };
   }
   /** All that was said in one call, the newest first. */
   private script({ source, id }: Which): Record<string, unknown> {

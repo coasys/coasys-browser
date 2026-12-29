@@ -6,10 +6,11 @@ Who is there, what they write, and what they say. File names without a folder ar
 
 1. [Chat](#chat)
 2. [Calls](#calls)
-3. [What is said](#what-is-said)
-4. [What is found in it](#what-is-found-in-it)
-5. [Who is where](#who-is-where)
-6. [People](#people)
+3. [Calls on the map](#calls-on-the-map)
+4. [What is said](#what-is-said)
+5. [What is found in it](#what-is-found-in-it)
+6. [Who is where](#who-is-where)
+7. [People](#people)
 
 ![A call with five people on the map](img/call.jpg)
 
@@ -77,6 +78,21 @@ node makes a name for each person. The password goes from the field into the set
 two ends in the page meet over it. One relay is enough when either side has it. It counts when the node starts again.
 
 ![What was said in a call, beside the map](img/talk.jpg)
+
+## Calls on the map
+
+`callnodes.ts`, `callspots.ts`: the calls of a place stand on its map, beside the tree and as no part of it. The tree does not move for them,
+none lies on a thing of it, and no sum and no colour counts them. One that runs has the faces of who is in it, and "Join" for who is not.
+Many must not bury the map: there are those that run, the last two, and up to three older ones that something was kept of; all others are one closed
+pile, "Calls: 14", that opens as a list. On a phone it is the last one and one more. They are read with one question for all of them.
+
+What came of a call stands at its own place on the map and nowhere twice. A dotted line leads there from a call that runs, from one that is
+pointed at, and to a thing that is chosen; the panel of that thing says "From: …" and leads into the call. What was kept of what was said is known by
+AD4M's own link (`we://extracted`). What people made by hand in a call has none: it is taken for made there when who was in the call made it
+while it ran, and that is said as "Made meanwhile". In a space of We a past call is as long as till its last word.
+
+Inside of a call (`callpage.ts`), beside its canvas: when it was, who was there, what was kept and what was made, each with a press to where it
+stands, and what was said. The List has the calls as a part of their own. `scripts/check-callnodes.mjs`.
 
 ## What is said
 

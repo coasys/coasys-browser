@@ -11,6 +11,9 @@ import { disturb, EXAMPLE, HELD, SOURCES, START } from './scenario';
 import { part, textOf, type Tree } from './tree';
 import { file, names } from './trees';
 import { coded, split } from './levels';
+import { relink } from './below';
+import { branch } from './byhand';
+import { SPOTS } from './spots';
 import { type Step, Undo } from './undo';
 import { Views } from './views';
 
@@ -87,6 +90,25 @@ export class Shown extends Levels implements World {
 
   /** What is asked of a place as a part of something bigger: one step for who takes it back. */
   override does = (...a: Parameters<Undo['does']>): Promise<string> => this.undo.does(...a);
+
+  override sending = <T>(title: string, run: () => T): T => this.undo.called(title, run);
+
+  /** Whether a thing can be put below another one: what is sent for it. */
+  goesBelow = (id: string, up: string): boolean => Boolean(relink(this, id, up));
+  /** It hangs on that one from now on, for everybody. Where people had put it, or what hangs on it, says nothing any more: it stands by the new one. */
+  async putBelow(id: string, up: string): Promise<string> {
+    const acts = relink(this, id, up);
+    const { source } = split(id);
+    const all = this.allOf(source);
+    if (!acts || !all) return 'It can not be put below that one.';
+    const name = (x: string): string => clip(this.label(x).name, 40);
+    const own = new Set(branch(all, all.at.get(id)!).map((i) => split(all.things[i]!.id).address));
+    return this.undo.together(`${name(id)} put below ${name(up)}`, source, async () => {
+      for (const a of acts) { const no = await this.undo.does(source, a.address, a.action, a.values); if (no) return no; }
+      for (const s of this.spotsOf(source, own)) { const no = await this.undo.does(source, SPOTS, 'spots', { in: s.how, ...(s.inside ? { inside: s.inside } : {}), node: s.node }); if (no) return no; }
+      return '';
+    });
+  }
 
   theme(id: string): unknown {
     return this.themes.get(id);

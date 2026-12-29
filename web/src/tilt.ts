@@ -424,6 +424,8 @@ export class Tilt {
     this.last = { m, view, field: built.field, angle };
   }
 
+  /** Whether the ground is tipped now. */
+  get tips(): boolean { return this.last !== undefined; }
   /** What the pointer is on: a thing, or else the ground there. Undefined while the ground is flat. */
   grip(x: number, y: number): Grip | undefined {
     if (!this.last) return undefined;

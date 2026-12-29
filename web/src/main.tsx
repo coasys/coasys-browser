@@ -64,6 +64,7 @@ import { EmptyPlace } from './empty';
 import { AgentPanel, NAME, type Spot } from './agent/panel';
 import { Preview } from './preview';
 import { Others } from './around';
+import { askBelow, Drag, pinPart } from './drag';
 import { Fly } from './fly';
 import { gate } from './machine/gate';
 import { Host } from './machine/host';
@@ -434,6 +435,8 @@ const inspector = new Inspector({
   adds: (id, offered) => hang.onePerKind(id, offered),
   field: (id) => tools?.field(id),
   words: (id) => { const d = world.about(split(id).source, hang.kindOf(id) ?? ''); return fieldWords.get((d?.each ?? d)?.cls ?? ''); },
+  up: (id) => { const m = world.map(plane.current); const p = m?.by[m.at.get(id) ?? -1]; return m && p !== undefined && p >= 0 && p !== m.heap ? m.things[p]!.id : undefined; },
+  below: (id) => (ONE ? askBelow(world, id, say) : undefined),
   follows: (id, field) => hang.lists(hang.kindOf(id) ?? '', field),
 });
 const aboutX = el('button', 'x', '×');
@@ -730,6 +733,9 @@ tools = new Tools({
   kinds: moreKinds,
 });
 tools.mount(document.body);
+/** A thing in the hand: it stays where it is let go, or goes below another one. */
+const drag = new Drag({ world, plane, map, hands, stage, say, tell: (id, at) => others?.carries(split(id).address, world.asTree(plane.current) ? 'tree' : 'round', at) });
+drag.mount(document.body);
 world.onDeleted = (_, step) => say(`Deleted “${step.title.replace(/ deleted$/, '')}”.`, { label: 'Undo', run: () => void tools!.back('undo', step) });
 world.wordFor = (source, address, field) => { const d = world.about(source, address); return fieldWords.get(d?.cls ?? '')?.[field]?.toLowerCase(); };
 plane.listeners.moving.add((on) => { if (!on) tools!.look(); });
@@ -765,11 +771,12 @@ maybes = new Maybes({
 map.drawn = () => (maybes!.drawn(), callers!.drawn());
 // Who takes a thing: the faces of the people of the place, beside the chosen one.
 map.strip.add(takesPart((id) => world.takes(id), (refused) => { if (refused) say(refused); map.soon(); }));
+map.strip.add(pinPart(world, plane, say));
 map.skips(callers.has);
 others.skips = callers.has;
 others.looks = () => (split(plane.current).source && map.on ? map.looked() : undefined);
 others.lookAt = (source, address) => { if (!map.on) return; if (address) map.show(`${source}|${coded(address)}`); else void plane.look(undefined); };
-others.moved = () => callers!.look();
+others.moved = () => { callers!.look(); if (map.on) map.theirs(others!.carried(world.asTree(plane.current) ? 'tree' : 'round', (id, x, y) => ({ id, x: x * world.field.w, y: y * world.field.h }))); };
 // SEAM(map-m3): a press on a view at its place is not a press on the map under it.
 plane.drawnAt = (e, near) => { const on = e.target instanceof Element ? e.target.closest<HTMLElement>('.map-near button') : null; if (on) return on.dataset.id; const r = stage.getBoundingClientRect(); return e.target instanceof Element && e.target.closest('.over, .landed, .map-place, .call-people') ? undefined : map.idAt(e.clientX - r.left, e.clientY - r.top, near); };
 world.press = (path) => { plane.chosen = path[path.length - 1]; world.touch(plane.chosen); return maybes!.pressed(plane.chosen) || hands.press(path); };

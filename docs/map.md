@@ -106,7 +106,7 @@ Esc puts these away one after the other, and then leaves the level. What was sai
 
 A page that fills a level, like the list, a view or the page that says what a place is, goes up and down with the wheel, a finger and the keys. The wheel
 never leaves it, also not at its end: out is Esc, back, and the way at the top. On the map the wheel goes nearer and further:
-outwards to all of the place and no further, out of it is Esc, back and the way at the top.
+outwards past all of the place it leads out, one level at a time: from a thing to its place, and from there home. The rest of that turn does nothing.
 
 At home the camera stays. The wheel scrolls the land when not all of it fits, and I and my host go with it. A pinch, minus and plus do nothing there,
 and no turn of the wheel leads into a place: that is a press.

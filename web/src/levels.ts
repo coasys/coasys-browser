@@ -1135,9 +1135,6 @@ export class Levels {
   stays(id: string): boolean {
     return id === this.root && this.modeOf(id) === 'data';
   }
-  apart(id: string): boolean {
-    return id === EXAMPLES || this.isSpace(id);
-  }
   /** A space, whatever is known of it: it has an orb. */
   isSpace(id: string): boolean {
     const { source, address, field, make, word } = split(id);

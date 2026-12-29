@@ -314,6 +314,12 @@ export class Ad4mSpace implements PageSource {
     return [...(this.groups?.values() ?? [])].find((g) => names.includes(g.shape.cls) || names.includes(g.shape.name))?.shape.cls;
   }
 
+  /**
+   * Of which kind a call is, for the name of its room: of the kind calls have here, also while its record can not be read yet. Without that whoever began
+   * one was at times in another room than those who came to it: each on the list of the other, and no line ever tried.
+   */
+  callKind = async (id: string): Promise<string | undefined> => (await this.kindOf(id).catch(() => undefined)) ?? this.form?.call;
+
   // ---- the port ----
 
   open(address: string, ask?: Tree): Tree | null {
@@ -1302,7 +1308,7 @@ export class Ad4mSpace implements PageSource {
     return n('MEMBER', did, ...(said?.name ? [n('NAME', said.name)] : []), ...(said?.picture ? [n('PICTURE', said.picture)] : []), ...(this.face.on?.includes(did) ? [n('ONLINE')] : []));
   }
   /** A shared space with no kinds: why, as far as it is known, and since when. It is looked again by itself. */
-  private bare?: { since: number; why: string; unchecked: number; timer?: ReturnType<typeof setTimeout> };
+  private bare?: { since: number; why: string; unchecked: number; /** Nothing at all has come to who joined it: for a while, and as long as this node has met nobody of it, though somebody made it. */ nothing: boolean; timer?: ReturnType<typeof setTimeout> };
   private async empty(none: boolean): Promise<void> {
     clearTimeout(this.bare?.timer);
     if (!none || !this.handle.sharedUrl) return void (this.bare = undefined);
@@ -1312,7 +1318,7 @@ export class Ad4mSpace implements PageSource {
     const why = had.unchecked ? 'What is in this space has come, but your node can not check yet who wrote it: the service that knows the keys of people does not answer. It tries again by itself, every minute.'
       : !had.all && !long ? 'Waiting for what is in this space. It comes from the others, and that can take a minute.'
       : !had.all ? 'Nothing has come from the others yet. It needs somebody of this space who is online.' : 'What can be made in this space is being read.';
-    this.bare = { since, why, unchecked: had.unchecked, timer: setTimeout(() => { if (Date.now() - this.looked < REST.after) this.shapesNow++, this.loadShapes(); }, 4000) };
+    this.bare = { since, why, unchecked: had.unchecked, nothing: !had.all && this.handle.author !== this.reader.me && (!long || !this.members?.list.some((d) => d !== this.reader.me)), timer: setTimeout(() => { if (Date.now() - this.looked < REST.after) this.shapesNow++, this.loadShapes(); }, 4000) };
     this.log.push({ address: '' });
   }
   private space(): Tree {
@@ -1478,7 +1484,8 @@ export class Ad4mSpace implements PageSource {
   }
   /** What is in it has not all come yet, or can not be checked: a space without kinds may have some, and gets none from here. */
   private get onItsWay(): boolean {
-    return this.handle.state !== 'SYNCED' || Boolean(this.bare?.unchecked);
+    // A node says that a space is in step also when it has met nobody of it yet.
+    return this.handle.state !== 'SYNCED' || Boolean(this.bare && (this.bare.unchecked || (this.bare.nothing && this.name === NAMELESS)));
   }
   /** What a chat is made of comes into the space, for everybody in it. What is there stays as it is. */
   private beginTalk(as?: { ticket?: number }): Tree {
@@ -1703,6 +1710,8 @@ export class Ad4mSpace implements PageSource {
     else if (!this.around) tree[3].push(pending);
     else {
       tree[3].push(this.offersAround());
+      // Asked, and those who are here have not had the time to answer.
+      if (!this.around.knows) tree[3].push(pending);
       for (const s of this.around.list()) {
         tree[3].push(['WHO', s.did, true, [n('DEVICE', s.device), n('PATH', null, ...s.path.map((a) => n('VALUE', a))), ...(s.on ? [n('ON', s.on)] : []), ...(s.back ? [n('BACK', true)] : []), ...(s.hidden ? [n('HIDDEN', true)] : []),
           ...(s.call ? [n('CALL', s.call.id, n('AT', s.call.at), ...(s.call.note ? [n('NOTE', s.call.note)] : []), ...(s.call.how ? [n('HOW', s.call.how)] : []), ...(s.call.turn ? [n('TURN', s.call.turn)] : []))] : []), ...(s.point ? [n('POINT', s.point.on, n('X', s.point.x), n('Y', s.point.y))] : [])]]);

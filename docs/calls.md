@@ -50,6 +50,16 @@ open during a call only.
 
 - **The press:** the window is there at once, under the tool bar. The tool bar stays at the left of the map, also when the side panel is open, and none of the three lies on another. Microphone and camera open, and meanwhile the record is written and the line made ready.
   Nobody is called before the devices are there: the browser may still ask for them, and who goes meanwhile never was in it.
+- **Nobody answers the browser:** after 2.5 seconds the call says that the browser waits for an answer. Into a call that runs one goes
+  without microphone and camera 8 seconds after “Join”; they come in when the browser gives them. A new call waits for them.
+- **Who joins the place meanwhile:** what others say (signals) is faster than what the place holds. So “Join” is there as soon as
+  somebody says that they are in a call here, and a press waits up to 90 seconds till its record has come (“On its way…”). Before a new call is
+  begun, the others have a moment to say that there is one. Nobody who has nothing of the place yet is offered to put kinds into it, also when
+  the node says that it is in step: over Holochain it says so before it has met anybody.
+- **No way in:** at a shared place where a call can not be, the button is pale, and a press says why and what to do: the place has not come
+  yet, the sign-in may only look, or the node has no connection to the others.
+- **What a session needs for a call:** `neighbourhood` READ and UPDATE, `perspective` READ, SUBSCRIBE and UPDATE, `agent` READ, and for the transcript
+  `artificial intelligence` TRANSCRIBE. “Continue with Coasys ID” asks for all of them, “Only look” does not (`ad4m/asks.ts`).
 - **What is sent** (`devices.ts`): "Muted" is said when the call was told to send nothing and has done it. If that is not sure, it says
   so. A camera that is off is let go. The screen takes the place of the camera: a call has one picture of each person.
 - **Who is in it:** where the space carries signals, who is there now (`presence.ts`). Each page writes into the online status of its
@@ -72,7 +82,15 @@ open during a call only.
 - **Servers of one's own** (`ice.ts`): the part "Connection", beside the devices in a call and before it, takes addresses (stun:, turn:, turns:)
   with a name and a password. They are kept on the device only and used beside those of the node, in calls from person to person. A call
   that is going on joins again by itself. Checked over a relay by `scripts/check-ice.mjs`.
-- **Two who press "Call" at once:** whoever is alone in the later call goes over to the other.
+- **Whether a call runs** is said by who is heard in it, and also by its record: one with people on its list, no end, and a sign of life (its
+  start or its last line) of the last 10 minutes, or 2 hours where the record says when a call is over. Signals can be late or not come at all. A
+  press leads into that call and says so; whoever wants another one has “Leave and start a new call” in its menu. Who was heard to leave, or
+  is heard elsewhere in the place, is not counted. It is looked at again after the lobby, for somebody may have begun one meanwhile.
+- **The room** of a call in a space of We is `call:` and the address of its record (`roomOf` in `ad4m/we.ts`), for who begins it too, whose node may
+  not have the record yet. In two rooms two people list each other and no line is ever tried.
+- **Two calls at one place** become one: whoever is alone goes over to the one with two in it, and of two who are alone the one in the call that
+  began later. Both sides read that from the same records, also when they do not hear each other. Checked by `scripts/check-third.mjs`.
+- **Alone, and others are on the list:** after 25 seconds the call says that nothing is heard of them, and what to do.
 
 In a space with the shapes of the Coasys app a call is one of its collections, and it is written as We writes it (`ad4m/we.ts`): the
 same record, the same room, so that both programs should meet in it. That was not tried with We itself.

@@ -86,6 +86,8 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/check-bare.mjs                      # a joined space whose kinds the node holds back
     AD4M_WORLD=… node scripts/check-calls.mjs                     # calls in it, and by the relay
     AD4M_WORLD=… [PART=two|phone|big] node scripts/check-callnodes.mjs   # the calls of a place as nodes beside its tree, their pile, their inside, and in the List
+    AD4M_WORLD=… AD4M_TOOLS=… OVER=links|holochain … AD4M_PORT=… node scripts/third-world.mjs start    # a host with two guests and two nodes more, over the link server or Holochain: see its head
+    AD4M_WORLD=… [WHO=jonas,juri] [WHEN=0,5,60,reload,asks,look] node scripts/check-third.mjs     # a third person joins the place while two are in a call, and goes into it. Its own world
     AD4M_WORLD=… node scripts/check-onmap.mjs                     # the people of a call on the map: two, and five with FIVE=1
     AD4M_WORLD=… node scripts/check-full.mjs                      # their pictures in full screen, and their names at the pointer
     AD4M_WORLD=… node scripts/check-who.mjs                       # who takes a thing: faces on the map, in the tree and the list; after world-who.mjs

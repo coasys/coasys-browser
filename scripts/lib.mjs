@@ -77,9 +77,10 @@ export async function person(context, { url, token, query = '', shots, name = ''
     page, errors, wire,
     writes: () => wire.filter((w) => w.type === 'perspective.mutate').length,
     until: (f, arg, timeout = 6000) => page.waitForFunction(f, arg, { timeout }).then(() => true, () => false),
-    settle: async (ms = 450) => { await page.waitForFunction(() => window.browser?.plane.settled(), null, { timeout: 60000 }); await page.waitForTimeout(ms); },
+    settle: async (ms = 450) => { await page.waitForFunction(() => window.browser?.plane.settled() && !window.browser.flip?.turning, null, { timeout: 60000 }); await page.waitForTimeout(ms); },
     go: async (...ids) => { await page.evaluate((p) => { const { plane, world } = window.browser; return plane.go(p.length ? world.wayTo(...p) : ['home']); }, ids); await self.settle(); },
-    at: () => page.evaluate(() => window.browser.plane.current),
+    /** The level one is at, or on its other side the word of the DNA. */
+    at: () => page.evaluate(() => { const { plane, flip } = window.browser; const a = flip?.at; return a ? `${a.source}|${a.of ? encodeURIComponent(a.of) : ''}/?${a.word}` : plane.current; }),
     tree: (source, address) => page.evaluate(([s, a]) => window.browser.engine.open(s, a) ?? '', [source, address]),
     act: (source, action) => page.evaluate(([s, a]) => window.browser.engine.act(s, a), [source, action]),
     circles: (id) => page.evaluate((i) => window.browser.world.links(i).map((l) => ({ id: l.child, ...window.browser.world.label(l.child) })), id),

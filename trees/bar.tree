@@ -114,11 +114,10 @@ VIEW
         TEST ( EXPR "zoom.dna && !zoom.phone" )
         THEN
           we:button
-            PROP ( NAME variant, EXPR "zoom.phone ? 'ghost' : 'outline'" )
-            PROP ( NAME square, EXPR "zoom.phone" )
-            PROP ( NAME data-dna, VALUE true )
-            PROP ( NAME label, VALUE "DNA" )
-            PROP ( NAME title, VALUE "What can be here, and what it means" )
+            PROP ( NAME variant, EXPR "zoom.behind ? 'solid' : 'outline'" )
+            PROP ( NAME data-dna, EXPR "zoom.behind ? 'up' : 'under'" )
+            PROP ( NAME label, EXPR "zoom.behind ? 'DNA, this side is up: turn back to the map' : 'DNA, the other side: turn it up'" )
+            PROP ( NAME title, EXPR "zoom.behind ? 'Back to the map (Esc)' : 'What can be here, and what it means: the other side of this space'" )
             ON ( EVENT click )
               DO ( CALL ( PROFILE zoom, NAME dna ) )
             we:icon ( PROP ( NAME name, VALUE "dna" ) )
@@ -208,9 +207,9 @@ VIEW
                 AS mode
                 KEY <mode/id>
                 we:button
-                  PROP ( NAME variant, EXPR "mode.id == zoom.mode ? 'soft' : 'outline'" )
+                  PROP ( NAME variant, EXPR "mode.id == zoom.mode && !zoom.behind ? 'soft' : 'outline'" )
                   PROP ( NAME tone, VALUE "neutral" )
-                  PROP ( NAME pressed, EXPR "mode.id == zoom.mode" )
+                  PROP ( NAME pressed, EXPR "mode.id == zoom.mode && !zoom.behind" )
                   PROP ( NAME data-mode, VALUE <mode/id> )
                   ON ( EVENT click )
                     DO ( CALL ( PROFILE zoom, NAME show, ARGS ( ARG <mode/id> ) ) )

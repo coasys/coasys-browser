@@ -19,7 +19,7 @@ const CARRIED = 'carried ';
 /** So many spaces are listened to at once. */
 const SPACES = 40;
 
-interface Who { source: string; did: string; path: string[]; /** The thing they look at. */ on?: string; /** In a call, and where is not said. */ hidden?: boolean; call?: { id: string; at: string[] }; point?: { on: string; x: number; y: number } }
+interface Who { source: string; did: string; path: string[]; /** The thing they look at. */ on?: string; /** They are on the other side of the space, at its DNA. */ back?: boolean; /** In a call, and where is not said. */ hidden?: boolean; call?: { id: string; at: string[] }; point?: { on: string; x: number; y: number } }
 const el = (tag: string, cls = '', text = ''): HTMLElement => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 /** The level somebody is at. The way there may be another one: what a small group holds can stand on the level above it. */
 const end = (path: string[]): string => path.at(-1) ?? '';
@@ -32,10 +32,13 @@ export class Others {
   private shown = new Map<string, HTMLElement>();
   private pointed = 0;
   private pointing = false;
-  private following?: { source: string; did: string; path: string; on?: string; name: string };
+  private following?: { source: string; did: string; path: string; on?: string; back?: boolean; name: string };
   /** What I look at here, when the map is at rest; and to look at something. */
   looks: () => string | undefined = () => undefined;
   lookAt: (source: string, address?: string) => void = () => {};
+  /** Whether I am on the other side myself, or on the way there: then nothing of the map is drawn, and I point at nothing of it. And to turn with somebody. */
+  behind: () => { back: boolean; still: boolean } = () => ({ back: false, still: false });
+  turns: (source: string, back: boolean) => Promise<void> = () => Promise.resolve();
   /** Who is shown another way, and is no face here. */
   skips: (did: string) => boolean = () => false;
   private going = false;
@@ -87,7 +90,7 @@ export class Others {
   private be(): void {
     const here = this.wayOf(this.plane.currentPath);
     const say = new Map<string, Record<string, unknown>>();
-    if (here && this.seen && !this.away) say.set(here.source, { path: here.path, ...(this.looking(here.path) ? { on: this.last!.on } : {}) });
+    if (here && this.seen && !this.away) say.set(here.source, { path: here.path, ...(this.behind().back ? { back: true } : this.looking(here.path) ? { on: this.last!.on } : {}) });
     // Whoever is in a call is known to be there by all who are in it.
     if (this.call) say.set(this.call.source, { ...(say.get(this.call.source) ?? { path: this.call.path, ...(this.seen ? {} : { hidden: true }) }), call: this.call.id, at: JSON.stringify(this.call.path), ...(this.call.note ? { note: this.call.note } : {}), ...(this.call.how ? { how: this.call.how } : {}), ...(this.call.turn ? { turn: this.call.turn } : {}) });
     const now = JSON.stringify([...say]);
@@ -120,13 +123,13 @@ export class Others {
       if (w[0] !== 'WHO' || w[1] === me) continue;
       const [call, point] = [part(w, 'CALL'), part(w, 'POINT')];
       const at = ((): string[] => { try { const v = JSON.parse(call ? (textOf(call, 'AT') ?? '[]') : '[]') as unknown; return Array.isArray(v) ? v.map(String) : []; } catch { return []; } })();
-      const one: Who = { source, did: String(w[1]), path: (part(w, 'PATH')?.[3] ?? []).map((v) => String(v[1])), ...(part(w, 'ON') ? { on: String(part(w, 'ON')![1]) } : {}), ...(part(w, 'HIDDEN') ? { hidden: true } : {}), ...(call ? { call: { id: String(call[1]), at } } : {}), ...(point ? { point: { on: String(point[1]), x: Number(part(point, 'X')?.[1]), y: Number(part(point, 'Y')?.[1]) } } : {}) };
+      const one: Who = { source, did: String(w[1]), path: (part(w, 'PATH')?.[3] ?? []).map((v) => String(v[1])), ...(part(w, 'ON') ? { on: String(part(w, 'ON')![1]) } : {}), ...(part(w, 'BACK') ? { back: true } : {}), ...(part(w, 'HIDDEN') ? { hidden: true } : {}), ...(call ? { call: { id: String(call[1]), at } } : {}), ...(point ? { point: { on: String(point[1]), x: Number(part(point, 'X')?.[1]), y: Number(part(point, 'Y')?.[1]) } } : {}) };
       if (!all.get(one.did)?.call) all.set(one.did, one);
     }
     return { who: [...all.values()].sort((a, b) => (a.did < b.did ? -1 : 1)), missing: (tree && textOf(tree, 'MISSING')) ?? '' };
   }
   /** Where somebody is in a space, as far as it is said. */
-  of = (source: string, did: string): { path: string[]; on?: string; hidden?: boolean } | undefined => this.everybody(source).who.find((w) => w.did === did);
+  of = (source: string, did: string): { path: string[]; on?: string; back?: boolean; hidden?: boolean } | undefined => this.everybody(source).who.find((w) => w.did === did);
   private person(w: { source: string; did: string }): { name: string; picture?: string } {
     const t: Tree | null = open(w.source, w.did);
     return { name: (t && textOf(t, 'NAME')) || plainly(w.did), picture: (t && textOf(t, 'PICTURE')) || undefined };
@@ -150,6 +153,7 @@ export class Others {
     this.drawRow();
   }
   private draw(): void {
+    if (this.behind().still) return;
     const ids = this.plane.currentPath;
     const here = this.wayOf(ids);
     const base = ids.join('/');
@@ -195,7 +199,7 @@ export class Others {
       const cut = key.indexOf('|');
       const box = boxOf(key.slice(0, cut), key.slice(cut + 1));
       if (!box || box.width < 24) continue;
-      list.slice(0, 4).forEach((w, i) => place(`face ${key} ${w.did}`, box.x + 6 + i * 20, box.y + box.height - 12, () => this.face(w), (e) => { const p = this.person(w); if (e.dataset.say !== p.name) this.fillFace(e, w); }));
+      list.slice(0, 4).forEach((w, i) => place(`face ${key} ${w.did}`, box.x + 6 + i * 20, box.y + box.height - 12, () => this.face(w), (e) => { const p = this.person(w); if (e.dataset.say !== p.name || e.hasAttribute('data-back') !== Boolean(w.back)) this.fillFace(e, w); }));
       if (list.length > 4) place(`more ${key}`, box.x + 6 + 80, box.y + box.height - 12, () => el('span', 'who more'), (e) => (e.textContent = `+${list.length - 4}`));
     }
     for (const [key, { box, names }] of calls) {
@@ -214,7 +218,8 @@ export class Others {
     e.style.setProperty('--h', String(hueOf(w.did)));
     e.dataset.say = p.name;
     e.dataset.did = w.did;
-    e.title = `${p.name}\n${w.did}`;
+    e.toggleAttribute('data-back', Boolean(w.back));
+    e.title = `${p.name}${w.back ? ', on the other side: at the DNA' : ''}\n${w.did}`;
     e.textContent = p.picture ? '' : ([...p.name.replace(/^did:key:/, '')][0] ?? '?').toUpperCase();
     e.style.backgroundImage = p.picture ? `url(${JSON.stringify(p.picture)})` : '';
     return e;
@@ -234,13 +239,13 @@ export class Others {
     const here = this.wayOf(this.plane.currentPath);
     const { who, missing } = here ? this.everybody(here.source) : { who: [], missing: '' };
     const shared = Boolean(here && missing !== 'Only you are in this space.');
-    const places = who.map((w) => (w.path.length ? w.path.slice(-2).map((a) => this.nameOf(w.source, a)).join(' › ') : 'the space itself'));
+    const places = who.map((w) => (w.back ? 'its DNA, on the other side' : w.path.length ? w.path.slice(-2).map((a) => this.nameOf(w.source, a)).join(' › ') : 'the space itself'));
     // In a call of this space: how many of those who are in it are here, and who of them is not in the call.
     const call = here && this.call?.source === here.source ? this.call.id : undefined;
     const members = call ? new Set((open(here!.source, '')?.[3] ?? []).filter((m) => m[0] === 'MEMBER').map((m) => String(m[1]))) : undefined;
     const of = members ? Math.max(members.size, who.length + 1) : 0;
     const without = (w: Who): boolean => Boolean(call) && w.call?.id !== call;
-    const now = JSON.stringify([call, of, who.map(without), shared, here?.source, missing, this.seen, this.following?.did, who.map((w, i) => [w.did, this.person(w), places[i], Boolean(w.call), here && end(w.path) === end(here.path)])]);
+    const now = JSON.stringify([call, of, who.map(without), shared, here?.source, missing, this.seen, this.following?.did, who.map((w, i) => [w.did, this.person(w), places[i], Boolean(w.back), Boolean(w.call), here && end(w.path) === end(here.path)])]);
     if (now === this.drawnRow) return;
     this.drawnRow = now;
     this.row.hidden = !shared;
@@ -298,6 +303,7 @@ export class Others {
     if (e.pointerType === 'touch' || performance.now() - this.pointed < POINT) return;
     const here = this.wayOf(this.plane.currentPath);
     if (!here || !this.seen || this.plane.moving) return;
+    if (this.behind().still) return this.unpoint();
     if (!this.everybody(here.source).who.some((w) => end(w.path) === end(here.path))) return;
     this.pointed = performance.now();
     // Over a panel I point at nothing the others see.
@@ -381,8 +387,8 @@ export class Others {
     const w = this.everybody(f.source).who.find((x) => x.did === f.did);
     if (!w) return this.unfollow(`${f.name} is not here any more. You do not follow anybody now.`);
     const path = JSON.stringify(w.path);
-    if (path === f.path && w.on === f.on) return;
-    [f.path, f.on] = [path, w.on];
+    if (path === f.path && w.on === f.on && w.back === f.back) return;
+    [f.path, f.on, f.back] = [path, w.on, w.back];
     this.going = true;
     void this.goes(w).finally(() => (this.going = false));
   }
@@ -392,6 +398,7 @@ export class Others {
     const at = ids.findIndex((id) => split(id).source === w.source && split(id).address === '');
     const to = [...(at < 0 ? this.world.wayTo(`${w.source}|`) : ids.slice(0, at + 1)), ...w.path.map((a) => `${w.source}|${coded(a)}`)];
     if (to.join('/') !== ids.join('/')) await Promise.resolve(this.plane.go(to)).catch(() => {});
-    this.lookAt(w.source, w.on);
+    await this.turns(w.source, Boolean(w.back));
+    if (!w.back) this.lookAt(w.source, w.on);
   }
 }

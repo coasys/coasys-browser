@@ -52,7 +52,8 @@ import { HEAD, part, textOf, type Tree } from './tree';
 import { Unread } from './unread';
 import { SinceLine } from './sinceline';
 import { Plane, type World } from './plane';
-import { coverWindow, lists, MACHINES, sheets } from './mount';
+import { coverWindow, lists, MACHINES, mountDna, sheets } from './mount';
+import { type Aim, asideOf, Flip } from './flip';
 import { AI_BY_CONNECT, NO_AI } from './node/byConnect';
 import { provide } from './renderer';
 import { MachineSource } from './machine';
@@ -248,6 +249,33 @@ const plane: Plane = new Plane(stage, shown, {
   said: (id) => (greets(id) ? GREETING : id === plane?.current ? (sinceLine?.high ?? 0) : 0),
   edges,
 });
+/** What is on the other side of the space one is in: its DNA. Made before all that hears keys, so that on the back none of them is for the map. */
+const flip: Flip = new Flip({
+  front: [ground.el, stage], mount: mountDna,
+  still: (on) => map.still(on),
+  before: () => keepHere(),
+  changed: (stepped) => { if (stepped && !moving) step(); tell(); },
+  // Nothing beside the map is another for it: only what waited meanwhile is drawn, and people stand on the map or in the window of the call.
+  over: () => { catchUp(); callers?.look(); },
+  escape: () => Boolean(calls?.escape()),
+  link: (source, dna) => { const to = carrier?.addressOf(source); return to ? () => copied(linkFor(location.origin + location.pathname, { to, dna })) : undefined; },
+  button: () => document.querySelector<HTMLElement>('.bar [data-dna]'),
+  room: () => ({ left: (!phone() && west(plane.current) && !dropped ? column() : 0) + besideCall(), top: underCall() }),
+});
+document.getElementById('app')!.append(flip.el);
+/** Over the map, or from the thing one is in: the DNA of its space, and what is said there about that thing. */
+const dnaHere = async (word = ''): Promise<void> => { if (plane.moving) await rest(); const { source, address } = split(plane.current); return flip.open(source, { word, ...(address && !word ? { of: address } : {}) }); };
+// Whatever leads somewhere on the map turns it up first. A word of the DNA is no place on it: it is on the back.
+const flies = plane.go.bind(plane);
+plane.go = async (path) => {
+  const aside = asideOf(path);
+  if (aside) {
+    if (aside.path.join('/') !== plane.currentPath.join('/')) await plane.go(aside.path);
+    return flip.open(aside.source, aside.aim);
+  }
+  if (flip.at) await flip.close(path.join('/') !== plane.currentPath.join('/'));
+  return flies(path);
+};
 onHostSettings(() => {
   Sheet.wish = hostWish(split(world.node).source);
   void plane.go([world.root, world.node]);
@@ -322,6 +350,9 @@ document.body.append(called.el);
 new ResizeObserver(() => document.documentElement.style.setProperty('--strip', `${called.el.offsetHeight}px`)).observe(called.el);
 others = new Others(plane, world, () => (carrier && shown === world ? carrier.sources() : []), () => shown === world, (t) => say(t));
 document.body.append(others.el, others.row);
+flip.with(others.el);
+others.behind = () => ({ back: Boolean(flip.at), still: flip.turning || flip.away });
+others.turns = (source, back) => (back ? flip.open(source) : flip.close());
 const ties = new Ties(plane, world.connections, (id) => world.label(id).name, (did) => world.nameFor(plane.current, did), (text) => say(text));
 world.connections.refused = (text) => say(text);
 let linking: Joins | undefined;
@@ -372,6 +403,8 @@ function opening(id: string): HTMLElement | undefined {
 world.onFull = (id, n, room) => say(room ? `No room here to show ${n} more so that one can read them.` : 'Also with room made they can not be read here.',
   // Asked for, the others make way. What somebody placed does not.
   ...(room ? [{ label: 'Make room', run: () => { plane.ease(room); plane.unveil(); } }] : []), { label: 'Go in', run: () => void plane.enter(id) });
+/** From a thing to what its kind is: on the back, at that kind. */
+const toKind = (id: string): (() => void) | undefined => { const kind = split(id).address && world.tree(id)?.[0] === 'RECORD' ? world.kindOf(id) : undefined; return kind ? () => void flip.open(split(id).source, { word: kind }) : undefined; };
 const hands = new Hands(plane, world, (id) => {
   if (shown !== world) return undefined;
   const tie = connecting(id);
@@ -388,10 +421,12 @@ const hands = new Hands(plane, world, (id) => {
   go.dataset.open = 'yes';
   go.onclick = () => void plane.enter(id);
   const both = el('span', 'opens');
-  both.append(go, ...(some ? [some] : []), ...(tie ? [tie] : []));
+  const of = toKind(id);
+  const kind = of && el('button', '', 'Its kind');
+  if (kind) (kind.type = 'button'), (kind.dataset.kindOf = 'yes'), (kind.onclick = of);
+  both.append(go, ...(some ? [some] : []), ...(kind ? [kind] : []), ...(tie ? [tie] : []));
   return both;
 });
-const word = (id?: string) => void (id && plane.go([...plane.currentPath, id]));
 /** A field of a place is written in its row beside the plane. */
 const inRow = (id: string, row: HTMLElement) => {
   const box = el('div', 'edit');
@@ -405,6 +440,7 @@ const standing = (): Map<string, DOMRect> => {
   return new Map(world.links(plane.current).flatMap((l) => { const d = plane.element([...plane.currentPath, l.child])?.querySelector('.disc'); return d ? [[l.child, d.getBoundingClientRect()] as const] : []; }));
 };
 const mode = (m: Mode) => {
+  if (flip.at) return void flip.close().then(() => mode(m));
   const was = world.modeOf(plane.current);
   if (was === m) return;
   keepHere();
@@ -429,11 +465,12 @@ const raw = () => {
   b.onclick = () => mode('raw');
   return world.modes(plane.current).includes('raw') ? [b] : [];
 };
-panel = new Panel(() => (shown === world ? world.panel(plane.current) : undefined), inRow, () => word(world.wordOf(plane.current)), () => (shown === world ? [...arranging(world, plane, () => rail.think()), ...(world.connections.why(plane.current) && world.arrangement(plane.current) ? [el('p', 'for', world.connections.why(plane.current))] : []), ...allowed(trust, world.at(plane.current)?.source, () => panel?.look()), ...raw()] : []));
+panel = new Panel(() => (shown === world ? world.panel(plane.current) : undefined), inRow, () => void dnaHere(), () => (shown === world ? [...arranging(world, plane, () => rail.think()), ...(world.connections.why(plane.current) && world.arrangement(plane.current) ? [el('p', 'for', world.connections.why(plane.current))] : []), ...allowed(trust, world.at(plane.current)?.source, () => panel?.look()), ...raw()] : []));
 /** A thing is shown where it stands: on this level, or on the one of its kind. */
 const showThing = async (id: string): Promise<void> => {
   // One sheet at a time.
   if (phone()) (dropped = false), beside();
+  await flip.close();
   const { source } = split(id);
   if (!plane.where(id) && world.has(id) && plane.current !== world.root) {
     // It may be in something that is closed: then that one is shown, and nothing is opened for it.
@@ -464,6 +501,7 @@ const inspector = new Inspector({
   adds: (id, offered) => hang.onePerKind(id, offered),
   field: (id) => tools?.field(id),
   words: (id) => { const d = world.about(split(id).source, hang.kindOf(id) ?? ''); return fieldWords.get((d?.each ?? d)?.cls ?? ''); },
+  kind: (id) => toKind(id),
   lines: (id) => { const m = world.map(plane.current); const i = m?.at.get(id); return !m || i === undefined ? [] : m.named.filter((n) => n.a === i || n.b === i).map((n) => tieOfMap(m, n)); },
   line: (key) => linking?.show(key),
   up: (id) => { if (namesIts(id)) return undefined; const m = world.map(plane.current); const p = m?.by[m.at.get(id) ?? -1]; return m && p !== undefined && p >= 0 && p !== m.heap ? m.things[p]!.id : undefined; },
@@ -534,7 +572,6 @@ const rail = new Rail(world, plane);
 const horizon = new Horizon(world, plane);
 const hints = new Hints();
 document.body.append(rail.el, rail.line, horizon.el, hints.el);
-world.onWord = word;
 agent.changed = () => pokeAll(split(plane.current).source);
 const dna = new DnaPages(world.brings, (source, did) => world.at(`${source}|`)?.person(did) ?? plainly(did), preview, say);
 world.pages = dna;
@@ -554,22 +591,21 @@ const moreKinds = (): (() => void) | undefined => {
   const at = shown === world && plane.current ? world.at(plane.current) : undefined;
   // Read from the tree that is here already: this is asked with every change of a level, and a place can hold thousands of things.
   return at?.tree && !at.address && offered(at.tree).some((a) => a.name === 'bring') ? () => {
-    const page = world.wordOf(plane.current);
     // Who comes for more gets there, and not to what is here already.
     const show = (left: number): void => {
-      const box = plane.element(plane.currentPath)?.querySelector('.dna');
+      const box = flip.el.querySelector('.dna');
       const more = box && !box.querySelector('.dna-begin') && box.querySelector('.dna-more');
       if (more) more.scrollIntoView({ block: 'start' });
       else if (left && !box?.querySelector('.dna-begin')) setTimeout(show, 100, left - 1);
     };
-    if (page) void plane.go([...plane.currentPath, page]).then(() => show(15));
+    void dnaHere().then(() => show(15));
   } : undefined;
 };
 // The first thing of a place is written in the middle, any other one at the tool bar.
 dna.make = (source, kind) => void plane.go(world.wayTo(`${source}|`)).then(() => (!world.links(plane.current).length && begins.write({ source, level: plane.current }, kind)) || tools?.start(kind));
 world.onDeed = (source, what) => void dna.press(source, what);
 // SEAM(map-m5): the map shows these sentences, and a deed on it is the one this page already runs.
-bindTold((source, word) => { const id = world.wordOf(`${source}|`, word); return id ? world.page(id) : undefined; });
+bindTold((source, word, of = '') => { const id = world.wordOf(`${source}|${coded(of)}`, word); return id ? world.page(id) : undefined; });
 bindDeed((source, what) => world.onDeed?.(source, what));
 /** Why a level is not drawn by the view somebody made for it. */
 const wrong = el('div', 'wrong');
@@ -694,6 +730,7 @@ const beside = (): void => {
   const [about, at] = [docked(id), west(id)];
   const list = shown === world && ['data', 'list'].includes(world.modeOf(id));
   const level = shown === world && world.modeOf(id) === 'data';
+  flip.look();
   inspector.look(list && level ? hands.chosen : undefined);
   const picked = Boolean(inspector.id);
   // The stage gets its new room a moment later: a second press goes in, and must find the thing where it was.
@@ -813,7 +850,8 @@ plane.listeners.moving.add((on) => { if (!on) tools!.look(); });
 // Whose theme is on the window goes by it.
 map.onOpen = () => tell();
 // SEAM(call): with its window away the people of a call stand on the map, at what they look at.
-callers = new MapCall(stage, map.ground(), {
+const mapGround = map.ground();
+callers = new MapCall(stage, Object.create(mapGround, { on: { get: () => mapGround.on && !flip.away } }) as typeof mapGround, {
   of: (did) => { const at = called.where; return at && split(plane.current).source === at.source ? others!.of(at.source, did) : undefined; },
   here: () => wayIn(),
   seen: () => Boolean(others?.seen) && called.where?.source === split(plane.current).source,
@@ -845,9 +883,9 @@ map.strip.add(takesPart((id) => world.takes(id), (refused) => { if (refused) say
 map.strip.add(pinPart(world, plane, say));
 map.skips(callers.has);
 others.skips = callers.has;
-others.looks = () => (split(plane.current).source && map.on ? map.looked() : undefined);
+others.looks = () => (!flip.at && split(plane.current).source && map.on ? map.looked() : undefined);
 others.lookAt = (source, address) => { if (!map.on) return; if (address) map.show(`${source}|${coded(address)}`); else void plane.look(undefined); };
-others.moved = () => { callers!.look(); if (map.on) map.theirs(others!.carried(world.asTree(plane.current) ? 'tree' : 'round', (id, x, y) => ({ id, x: x * world.field.w, y: y * world.field.h }))); };
+others.moved = () => { callers!.look(); for (const s of called.tiles.shown.values()) called.tiles.behind(s.id, Boolean(!s.own && called.where && others!.of(called.where.source, s.did)?.back)); if (map.on) map.theirs(others!.carried(world.asTree(plane.current) ? 'tree' : 'round', (id, x, y) => ({ id, x: x * world.field.w, y: y * world.field.h }))); };
 // SEAM(map-m3): a press on a view at its place is not a press on the map under it.
 plane.drawnAt = (e, near) => { const on = e.target instanceof Element ? e.target.closest<HTMLElement>('.map-near button') : null; if (on) return on.dataset.id; const r = stage.getBoundingClientRect(); return e.target instanceof Element && e.target.closest('.over, .landed, .map-place, .call-people') ? undefined : map.idAt(e.clientX - r.left, e.clientY - r.top, near); };
 world.press = (path) => { plane.chosen = path[path.length - 1]; world.touch(plane.chosen); return maybes!.pressed(plane.chosen) || hands.press(path); };
@@ -907,17 +945,19 @@ function copying(id: string): (() => void) | undefined {
   const to = carrier?.addressOf(source);
   if (!to || !address) return undefined;
   const url = linkFor(location.origin + location.pathname, { to, thing: address });
-  return () => void navigator.clipboard.writeText(url).then(() => say('The link is copied. Whoever has it can join this place.'), () => say(url));
+  return () => copied(url);
 }
-/** Where somebody was: the place, as a map or a list, from where they looked at it, and what was chosen. */
-interface Was { path: string[]; mode: Mode; eye?: { x: number; y: number; k: number }; chosen?: string }
-const now = (): Was => { const had = plane.eye(); const eye = had && had.k >= 0.95 ? had : undefined; return { path: plane.currentPath, mode: world.modeOf(plane.current), ...(eye ? { eye } : {}), ...(hands.chosen ? { chosen: hands.chosen } : {}) }; };
+function copied(url: string): void { void navigator.clipboard.writeText(url).then(() => say('The link is copied. Whoever has it can join this place.'), () => say(url)); }
+/** Where somebody was: the place, as a map or a list, from where they looked at it, and what was chosen; or its other side, at a word. */
+interface Was { path: string[]; back?: Aim; mode: Mode; eye?: { x: number; y: number; k: number }; chosen?: string }
+const now = (): Was => { const had = plane.eye(); const eye = had && had.k >= 0.95 ? had : undefined; return { path: plane.currentPath, mode: world.modeOf(plane.current), ...(eye ? { eye } : {}), ...(hands.chosen ? { chosen: hands.chosen } : {}), ...(flip.at ? { back: { word: flip.at.word, ...(flip.at.of ? { of: flip.at.of } : {}) } } : {}) }; };
+const sideOf = (w: Was): string => (w.back ? `${w.back.word} ${w.back.of ?? ''}` : '');
 /** Every place somebody was, as a browser's back and forward. Out is another thing: that is one level up, wherever one came from. */
 let went: Was[] = [now()];
 let at = 0;
 let moving = false;
 /** What is so where one is now is kept with it, before one leaves. */
-const keepHere = (): void => { if (!moving && went[at].path.join('/') === plane.currentPath.join('/')) went[at] = now(); };
+const keepHere = (): void => { const here = now(); if (!moving && went[at].path.join('/') === here.path.join('/') && sideOf(went[at]) === sideOf(here)) went[at] = here; };
 /** One is somewhere else from here on. */
 const step = (): void => {
   went = [...went.slice(0, at + 1), now()].slice(-200);
@@ -926,8 +966,12 @@ const step = (): void => {
 /** The camera is at rest: what is pressed while it moves waits for that. */
 const rest = async (): Promise<void> => { while (plane.moving) await new Promise((r) => requestAnimationFrame(r)); };
 const visit = async (to: Was, still = () => true): Promise<void> => {
-  if (hands.chosen) hands.choosing();
   await rest();
+  const same = to.path.join('/') === plane.currentPath.join('/');
+  // Only the side is another, or the word on the back: the map is as it was left.
+  if (same && to.back) return flip.open(split(plane.current).source, to.back, true);
+  if (same && flip.at) return flip.close(true);
+  if (hands.chosen) hands.choosing();
   if (to.path.join('/') !== plane.currentPath.join('/')) await plane.go(to.path);
   await rest();
   // What was there may be gone since: then one is where the way there ended.
@@ -936,6 +980,7 @@ const visit = async (to: Was, still = () => true): Promise<void> => {
   if (to.mode !== 'list') await plane.look(to.eye);
   if (to.chosen && plane.where(to.chosen)) hands.choosing(to.chosen);
   await rest();
+  if (to.back) await flip.open(split(plane.current).source, to.back, true);
 };
 /** Where the last press wants to be: pressed three times one goes three steps, and not through each of them. */
 let goal: number | undefined;
@@ -955,14 +1000,15 @@ const walk = async (by: number): Promise<void> => {
   tell();
 };
 const bar = mountView(top, 'bar', 'circle', '', '', {
-  'zoom.go': (i: number) => void plane.go(plane.currentPath.slice(0, i + 1)),
+  // The name of the place one is behind turns it back, and moves nothing on it.
+  'zoom.go': (i: number) => void (flip.at && i === plane.currentPath.length - 1 ? flip.close() : plane.go(plane.currentPath.slice(0, i + 1))),
   'zoom.back': () => void walk(-1),
   'zoom.forward': () => void walk(1),
   'zoom.call': () => void (called.button(callPlace())?.back ? backToCall() : called.press(callPlace(), callPlace()?.address ? wayIn() : [])),
-  'zoom.dna': () => word(world.wordOf(plane.current)),
+  'zoom.dna': () => void (flip.at ? flip.close() : dnaHere()),
   // Pressed while its page is on its way, as after a start of the node, one stays: only a page that is there is left.
   'zoom.node': () => void (plane.current !== world.node ? plane.go([world.root, world.node]) : document.querySelector('.frame.current .sheet') && plane.out()),
-  'zoom.about': () => (docked(plane.current) ? shut('about') : open('about')),
+  'zoom.about': () => (docked(plane.current) && !flip.at ? shut('about') : (void flip.close(), open('about'))),
   'zoom.talk': () => (west(plane.current) === 'talk' ? shut('talk') : open('talk')),
   'zoom.outline': () => drop(west(plane.current) !== 'outline'),
   'zoom.person': (did: string) => void showPerson(did),
@@ -988,7 +1034,8 @@ function tell(): void {
     path: plane.currentPath.map((level, i, all) => ({ key: all.slice(0, i + 1).join('>'), id: level, name: level === world.node && offline() ? 'Settings' : shown.label(level).name.replace(/^\p{Ll}/u, (c) => c.toUpperCase()), orb: shown === world && world.isSpace(level), picture: shown === world ? (world.label(level).picture ?? '') : '', hash: shown.label(level).face ?? level })),
     call: shown === world ? called.button(callPlace()) : null,
     callWhy: called.why,
-    dna: shown === world && id !== world.node && world.wordOf(id) !== undefined && !world.page(id),
+    dna: shown === world && id !== world.node && world.wordOf(id) !== undefined,
+    behind: Boolean(flip.at),
     about: docked(id),
     outline: west(id) === 'outline',
     hasOutline: shown === world && world.modeOf(id) !== 'raw' && outline.here,
@@ -1036,7 +1083,7 @@ const draw = (): void => {
 };
 world.onChange = () => {
   lookForNews();
-  if (plane.moving) late = true;
+  if (plane.moving || flip.turning) late = true;
   else {
     draw();
     hands.look();
@@ -1046,19 +1093,17 @@ world.onChange = () => {
     tell();
   }
 };
-plane.listeners.moving.add((on) => {
-  if (on) return;
-  setTimeout(() => {
-    if (!late || plane.moving) return;
-    late = false;
-    draw();
-    hands.look();
-    side.look(plane.current, chosenThing());
-    beside();
-    canvas();
-    tell();
-  });
-});
+const catchUp = (): void => {
+  if (!late || plane.moving || flip.turning) return;
+  late = false;
+  draw();
+  hands.look();
+  side.look(plane.current, chosenThing());
+  beside();
+  canvas();
+  tell();
+};
+plane.listeners.moving.add((on) => { if (!on) setTimeout(catchUp); });
 plane.listeners.path.add((path) => {
   world.arrived(path);
   listed = undefined;
@@ -1117,10 +1162,11 @@ const follow = async (): Promise<void> => {
     if (!source) return say('The place the link leads to has not arrived yet. Open the link again later.');
     followed(sessionStorage);
     const level = `${source}|`;
-    const id = `${source}|${coded(link.thing)}`;
+    const id = `${source}|${coded(link.thing ?? '')}`;
     if (!(await soon(() => world.has(level), 30_000))) return;
     await plane.go(world.wayTo(level));
     await rest();
+    if (link.dna !== undefined) return void (await flip.open(source, { word: link.dna }));
     if (await choose(id, 30_000, () => plane.current === level)) return;
     // Not everything stands on the map of a place: then one goes to the thing itself.
     if (plane.current !== level) return;
@@ -1220,4 +1266,4 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { look, sets, map, outline, maybes, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, side, tools, panel, since: () => sinceLine, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });
+if (CHECKS) Object.assign(window, { browser: { look, sets, map, outline, maybes, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, flip, side, tools, panel, since: () => sinceLine, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });

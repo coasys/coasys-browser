@@ -216,8 +216,6 @@ export class Levels {
   unread?: (id: string) => boolean;
   /** At which addresses of a source that is. */
   unreadIn?: (source: string) => ReadonlySet<string>;
-  /** Somebody pressed a word of a page: the level that explains it. */
-  onWord?: (id: string) => void;
   /** Something to do, pressed on such a page. */
   onDeed?: (source: string, what: string) => void;
   /** Sources that ask somebody else: nothing is asked of one before somebody is in it. And those somebody has been in. */

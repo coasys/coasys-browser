@@ -17,17 +17,22 @@ import type { Tree } from './tree';
 import type { Views } from './views';
 import { checkText } from './preview';
 
-let told: (source: string, word: string) => Page | undefined = () => undefined;
+let told: (source: string, word: string, of?: string) => Page | undefined = () => undefined;
 let run: (source: string, what: string) => void = () => {};
 /** SEAM(map-m5): the map asks for the sentences this page already makes, and sends a deed the way a word does. */
-export function bindTold(fn: (source: string, word: string) => Page | undefined): void {
+export function bindTold(fn: typeof told): void {
   told = fn;
 }
 export function bindDeed(fn: (source: string, what: string) => void): void {
   run = fn;
 }
-export const toldOf = (source: string, word: string): Page | undefined => told(source, word);
+export const toldOf = (source: string, word: string, of?: string): Page | undefined => told(source, word, of);
 export const deedOf = (source: string, what: string): void => run(source, what);
+
+/** At which word the page is (a kind, a view, or all of it), and the thing one came from. Who turns the page says it (`flip.ts`); a press on it asks there. */
+export const aim: { now: { word: string; of?: string }; heard: Set<() => void>; show(to: { word: string; of?: string }): void; go(word: string, of?: string): void } = {
+  now: { word: '' }, heard: new Set(), show(to) { this.now = to; for (const f of this.heard) f(); }, go: () => {},
+};
 
 /** The sets of kinds that are known: the bundles one can bring in, and what a place can begin with. Set by the page. */
 export const sets: KindSet[] = [];

@@ -5,6 +5,8 @@
 .call-frame, .call [data-frame] { min-width: 0; min-height: 0; }
 .call[data-size='middle'], .call[data-size='large'] { border: 1px solid var(--line); border-radius: var(--call-round); background: var(--we-role-haze, none), var(--we-role-page, var(--surface)); box-shadow: 0 10px 34px rgb(0 0 0 / 0.28); }
 .call[data-size='middle'] { left: calc(var(--west, 0px) + 12px); bottom: 14px; width: 380px; max-width: calc(100vw - 24px); max-height: calc(100vh - var(--bar) - 28px); display: flex; flex-direction: column; }
+/* A tall window stops under the tool bar, which stays at the left of the map. */
+@media (min-width: 700px) { :root:has(.tools) .call[data-size='middle'] { max-height: calc(100vh - var(--bar) - var(--tools-h, 220px) - 70px); } }
 .call[data-size='large'] { z-index: 30; inset: calc(var(--bar) + 12px) calc(var(--east, 0px) + 12px) 14px calc(var(--west, 0px) + 12px); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .call[data-size='large'][data-more] { grid-template-columns: minmax(0, 1fr) 340px; }
 .call[hidden] { display: none; }
@@ -40,8 +42,8 @@
 :is(.call, .call-people) figure[data-screen] video { object-fit: contain; }
 :is(.call, .call-people) figure[data-own]:not([data-screen]) video { transform: scaleX(-1); }
 :is(.call, .call-people) figure[data-seen] .middle { display: none; }
-:is(.call, .call-people) .middle { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
-:is(.call, .call-people) .face { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: 17px; font-weight: 700; color: #fff; background: oklch(0.45 0.12 var(--who, 200)) center / cover; }
+:is(.call, .call-people) .middle { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; pointer-events: none; }
+:is(.call, .call-people) .face { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: 17px; font-weight: 700; color: #fff; background: oklch(0.45 0.12 var(--who, 200)) center / cover; pointer-events: auto; cursor: pointer; }
 :is(.call, .call-people) .wait { font-size: 12px; color: var(--dim); }
 /* Alone, and with no picture: why it is so quiet. */
 .call .tiles:not([data-way='row'])[data-alone] > figure:not([data-seen]) .middle::after { content: 'Only you’re here.'; position: absolute; bottom: 14px; font-size: 12px; color: var(--dim); }
@@ -49,6 +51,7 @@
 :is(.call, .call-people) .front:focus-visible { outline-offset: -4px; }
 :is(.call, .call-people) .chips { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 48px); display: flex; gap: 4px; align-items: center; pointer-events: none; }
 :is(.call, .call-people) figcaption, :is(.call, .call-people) .badges > span { display: flex; align-items: center; gap: 4px; min-width: 0; height: 20px; padding: 0 5px; border-radius: 99px; font-size: 12px; font-weight: 600; line-height: 20px; background: var(--we-role-surface-raised); color: var(--we-role-text); }
+:is(.call, .call-people) figcaption { position: relative; z-index: 2; pointer-events: auto; cursor: pointer; }
 :is(.call, .call-people) figcaption > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
 :is(.call, .call-people) .badges { display: flex; gap: 4px; }
 :is(.call, .call-people) .badges > span { color: var(--dim); }

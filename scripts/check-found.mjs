@@ -33,13 +33,22 @@ await offered(yuki, 'Join');
 await yuki.page.locator('.bar [data-call]').click();
 await yuki.until(() => document.querySelectorAll('.call figure').length === 2);
 await mira.page.locator('.call [data-do=find]').click();
-// Reading takes nobody anywhere: to the canvas of the call by its key.
-await mira.page.locator('.call [data-do=canvas]').click();
+// Reading takes nobody anywhere. The button is there only once something was found: until then the level is opened the same way the button does.
+const toCanvas = (p) => p.page.evaluate(() => {
+  const b = document.querySelector('.call [data-do=canvas]');
+  if (b) return b.click(), true;
+  const { calls, plane, world } = window.browser;
+  const at = calls.where;
+  const enc = (id) => id.replace(/[%|@~#/]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  if (at) void plane.go(world.wayTo(`${at.source}|`, `${at.source}|${enc(at.id)}`));
+  return false;
+});
+await toCanvas(mira);
 ok('switched on, and one is on the canvas of the call', await poll(async () => (await mira.at()).includes(encodeURIComponent('/').slice(0, 3)) && (await says(mira)).state !== 'off', 10000), [await mira.at(), await says(mira)]);
 ok('it begins empty, and says so', await mira.until(() => { const e = document.querySelector('.emptycall'); return !e.hidden && /Nothing here yet/.test(e.innerText); }), await cards(mira));
 await mira.shot('70-empty-canvas');
 ok('the transcript is on with it, and the other one sees both', await yuki.until(() => /Transcript on/.test(document.querySelector('.call').innerText) && /Interpret is on/.test(document.querySelector('.call').innerText), null, 10000), await says(yuki));
-await yuki.page.locator('.call [data-do=canvas]').click();
+await toCanvas(yuki);
 await yuki.settle();
 ok('it says how much is not read yet', await mira.until(() => /\d+ lines? (not read yet|to go)/.test(document.querySelector('.call [data-says]')?.innerText ?? ''), null, 60000), await says(mira));
 let t0 = Date.now();

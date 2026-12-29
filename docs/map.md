@@ -47,7 +47,8 @@ it. What hangs on several stands at the first, and has a line to the others; a c
 beside a thing is a slip at it, and what hangs on nothing waits in a heap at the right edge, so none of them moves anything. A call is no thing here: it stands beside the tree ([calls.md](calls.md#calls-on-the-map)).
 
 How a thing stands is said by its flow, or by a field with a few words (`stand.ts`). A word that names a colour is drawn in it; besides red, yellow
-and green another colour is not counted. What has others below it that say how they stand takes it from them, as a ring, and is asked itself only
+and green another colour is not counted. A field whose words name no colour is not painted red, yellow and green by the order of
+the words: the dot stays neutral, and the word says which. What has others below it that say how they stand takes it from them, as a ring, and is asked itself only
 when all of these agree. One press beside the chosen thing says it (`strip.ts`; another part of the page puts something there with
 `map.strip.add({ key, make })`). As a tree (`treeplace.ts`) each thing is a box with its name in it. `scripts/check-affairs.mjs`, `check-read.mjs`.
 Who takes a thing (`takes.ts`) is a field of its kind that leads to a person, else the one its set names with `WHO`: beside the chosen thing the
@@ -67,7 +68,7 @@ one's own words. Where a space has no kind for that, About says so. `connect.ts`
 A thing that is pulled somewhere stays there, for everybody, with all that hangs on it; nothing else moves, and
 what comes later goes round it (`byhand.ts`). Its spot is a record of a kind of our own, `coasys://browser/Spot`, which comes into a space with
 the first of them: one for each thing and each way the map can stand, as parts of the free window (`spots.ts`). Held over another thing it is
-asked whether it goes below that one (`drag.ts`, `below.ts`). Any thing can go below any other: by a field of their kinds where one says it,
+asked whether it goes below that one (`drag.ts`, `below.ts`). Held over one that cannot take it, it says why at the pointer. Any thing can go below any other: by a field of their kinds where one says it,
 and else by a connection with the words its kind has for that, `CONNECTS ( …, BELOW includes )`. That is how We says it: its canvas read as
 a tree goes from the source of a `Relationship` to the target, and "includes" is the word it gives a model for a part. Its `children` are only
 for collections. So We draws the same tree under "Any connection"; a connection with other words is a line here, and part of the tree there.

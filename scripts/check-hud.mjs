@@ -144,7 +144,8 @@ ok('and all of it can be read', !pale.length, pale.slice(0, 5));
 await page.locator('.call [data-leave]').click();
 await page.locator('.bar [data-person]').nth(1).click();
 await p.settle(800);
-ok('a face in the bar is that person', /Mira|not|known/i.test(`${await p.at()} ${await page.locator('.saying').innerText().catch(() => '')}`), [await p.at(), await page.locator('.saying').innerText().catch(() => '')]);
+const card = await page.locator('.who-card').innerText().catch(() => '');
+ok('a face in the bar is that person', /Mira|not|known/i.test(`${await p.at()} ${await page.locator('.saying').innerText().catch(() => '')} ${card}`), [await p.at(), await page.locator('.saying').innerText().catch(() => ''), card]);
 
 const m = await person(await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), { shots: process.argv[2], name: 'phone-', shut: true });
 await m.go('hall|', 'hall|Task');

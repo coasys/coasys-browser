@@ -73,7 +73,7 @@ of the shapes, fields and flows; it has none for a space itself, and nobody who 
 A space can bring views (`dna.ts`, `views.ts`): records with a key and a version, the text as a file of the node's file language. A change is one
 more version, so an earlier one can be brought back, on the page that says what the place is. Mine come first (kept on this device), then the
 space's, then the browser's. A view from a space is never trusted; one that can not be read or drawn is left out, and the level says why.
-The page that says what a place is shows the map of its kinds and, beside it, what is installed by what brought it (`dna-map.ts`, `dna-board.tsx`). What comes with WE and the browser is folded away as "Built in" (`builtin.ts`).
+The page that says what a place is shows the map of its kinds and, beside it, what is installed by what brought it (`dna-map.ts`, `dna-board.tsx`). What comes with WE and the browser is folded away as "Built in" (`builtin.ts`), and a line of text (`we://TextBlock`) is among them.
 
 ## The other side of a space
 

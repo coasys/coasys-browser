@@ -109,8 +109,14 @@ test('a view draws the kind it is for, and a link to itself still stands', () =>
   assert.equal(describe(opens(new MemorySpace(tree(data('hall')))), 'Task')!.each!.cls, '#Task');
 });
 
+test('Text stands with what is built in', () => {
+  assert.equal(builtIn('we://TextBlock'), true);
+  const facts = { title: '', whatFor: '', guessed: false, views: [], addKind: false, kinds: [{ name: 'Text', label: 'Text', whatFor: '', cls: 'we://TextBlock', icon: '', fields: [], flows: [] }] };
+  assert.deepEqual(groupsOf(facts, []).map((g) => [g.key, g.name]), [['built-in', 'Built in']]);
+});
+
 test('a place where only something was said still has nothing in it', () => {
   const facts = (said: boolean) => ({ title: '', whatFor: '', guessed: false, views: [], addKind: true, kinds: [{ name: 'Text', label: 'Text', whatFor: '', cls: 'we://TextBlock', icon: '', fields: [], flows: [], ...(said ? { said } : {}) }] });
-  assert.deepEqual([bareOf(facts(true)), bareOf(facts(false))], [true, false]);
+  assert.deepEqual([bareOf(facts(true)), bareOf(facts(false))], [true, true]);
   assert.deepEqual(groupsOf(facts(true), []).map((g) => g.key), ['built-in']);
 });

@@ -63,6 +63,8 @@ export const SELF = 'ad4m://self';
 
 const n = (symbol: string, value: Tree[1] = null, ...children: Tree[]): Tree => [symbol, value, false, children];
 export const words = (s: string): string => s.replace(/^.*[/#]/, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
+/** The first letter, as the tool bar writes a kind. */
+export const capital = (s: string): string => s.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
 
 /** What people call a kind: as it says, or else its name without We's word for its own building stones, unless another kind here has just that name. */
 export function labelOf(name: string, shapes: Map<string, Shape>): string {
@@ -70,6 +72,8 @@ export function labelOf(name: string, shapes: Map<string, Shape>): string {
   const short = plain.replace(/ block$/, '');
   return shapes.get(name)?.label ?? ([...shapes.keys()].some((k) => k !== name && words(k) === short) ? plain : short);
 }
+/** The same name, as the tool bar shows it. */
+export const kindLabel = (name: string, shapes: Map<string, Shape>): string => capital(labelOf(name, shapes));
 
 export const isReference = (p: PropertyShape): boolean => !p.datatype && Boolean(p.relation_kind || p.class || p.target_class_name || p.node_kind === 'IRI');
 export const isMany = (p: PropertyShape): boolean => Boolean(p.collection || p.relation_kind === 'hasMany');

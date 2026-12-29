@@ -35,6 +35,7 @@ const PLUMBING = new Set([
   'we://EdgeRoute',
   'we://ModelRun',
   'we://Amendment',
+  'we://TextBlock',
 ]);
 
 export function builtIn(address: string): boolean {

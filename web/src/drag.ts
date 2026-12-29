@@ -15,7 +15,6 @@ import type { Shown } from './world';
 const [SLIP, REST] = [5, 380];
 /** So near to a thing is over it. */
 const OVER = 8;
-
 export interface DragHost {
   world: Shown; plane: Plane; map: MapView; hands: Hands; stage: HTMLElement;
   say(text: string): void;

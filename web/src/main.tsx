@@ -49,6 +49,8 @@ import { CallPage } from './callpage';
 import { Maybes } from './maybes';
 import { Suggest } from './suggest';
 import { allowed, arranging, el, Panel } from './panel';
+import { showCard, whoFrom } from './profile';
+import './profile.css';
 import { tintOf } from './look';
 import { hueOf, plainly, titleOf } from './names';
 import { Inspector } from './inspector';
@@ -192,12 +194,8 @@ let callPage: CallPage | undefined;
 let pageShut = '';
 /** Whether the page of a call stands beside its canvas. */
 const callBeside = (id: string): boolean => shown === world && world.modeOf(id) === 'data' && Boolean(callPage?.is(id)) && (pageShut !== id || asked.has('about'));
-const side = new Side((id) => (shown === world ? world.at(id) : undefined), q.has('why'), (did) => {
-  // A person's page is in the space it is of, wherever one is in it.
-  const [source] = plane.current.split('|');
-  const at = plane.currentPath.findIndex((id) => id === `${source}|`);
-  if (at >= 0) void plane.go([...plane.currentPath.slice(0, at + 1), `${source}|${coded(did)}`]);
-}, () => calls, (source, address, at) => { if (unread.saw(source, address, at)) newsChanged(); }, (source, id) => {
+let showPerson = (_did: string): void => {};
+const side = new Side((id) => (shown === world ? world.at(id) : undefined), q.has('why'), (did) => showPerson(did), () => calls, (source, address, at) => { if (unread.saw(source, address, at)) newsChanged(); }, (source, id) => {
   // On a phone the talk lies over the map: it gives way to what one goes to.
   if (phone()) shut('talk');
   if (world.allOf(source)) return maybes?.begin(source, id);
@@ -320,7 +318,7 @@ const nav = (): number => (phone() ? 52 : innerWidth >= 2000 ? 72 : 60);
 /** What is kept free around the things of a level, the same on every one: so that nothing changes its size on the way. */
 const edges = () => (phone() ? { left: 12, right: 12, top: 46, bottom: 84 } : innerWidth < 1100 ? { left: 96, right: 24, top: 46, bottom: 86 } : { left: 136, right: 136, top: 46, bottom: 86 });
 world.window = () => ({ w: innerWidth, h: innerHeight - nav(), ...edges() });
-/** The window of a call stands at the left, its strip under the bar: the things of a level stand beside it, and not behind. */
+/** The window of a call stands at the left, under the tool bar, and its strip under the bar: the things of a level stand beside it, and not behind. */
 const besideCall = (): number => (!phone() && calls?.where && calls.size === 'middle' ? 392 : 0);
 const STRIP = 72;
 const underCall = (): number => (calls?.where && calls.size === 'small' ? STRIP : 0);
@@ -834,7 +832,12 @@ const canvas = (): void => {
   const found = at?.tree && part(at.tree, 'FOUND');
   empty.hidden = !found || world.links(id).length > 0;
   if (!found) return fly.look('', '', [], () => null, () => undefined);
-  if (!empty.hidden) empty.replaceChildren(el('b', '', 'Nothing here yet'), called.interprets(at!.address) ? 'What is found in what you say comes here, as suggestions to keep or skip.' : 'Switch on “Interpret” in the call: what is found in what you say comes here, as suggestions to keep or skip.');
+  if (!empty.hidden) {
+    const back = el('button', '', 'Back to the place');
+    back.type = 'button';
+    back.onclick = () => void plane.out();
+    empty.replaceChildren(el('b', '', 'Nothing here yet'), called.interprets(at!.address) ? 'What is found in what you say comes here, as suggestions to keep or skip.' : 'Switch on “Interpret” in the call: what is found in what you say comes here, as suggestions to keep or skip.', back);
+  }
   const items = world.links(id).map((l) => split(l.child).address);
   const frame = (a: string) => [...document.querySelectorAll<HTMLElement>('.frame')].find((f) => f.dataset.path === `${plane.currentPath.join('/')}/${at!.source}|${coded(a)}`);
   requestAnimationFrame(() => fly.look(id, called.where?.id === at!.address ? at!.address : '', items, (a) => openAt(at!.source, a), frame));
@@ -988,8 +991,14 @@ const greet = (): void => {
   hello.replaceChildren(el('b', '', world.label(plane.current).name), el('span', 'say', it.text), got);
   hello.hidden = false;
 };
-// A letter alone is no name: a finger has nothing to rest with, so a press says it.
-stage.addEventListener('click', (e) => { const d = e.target instanceof Element && e.target.closest<HTMLElement>('.faces .dot'); if (d && d.title) say(d.title); });
+// A letter alone is no name: a finger has nothing to rest with, so a press says it, and opens the same card as any other face.
+stage.addEventListener('click', (e) => {
+  const d = e.target instanceof Element ? e.target.closest<HTMLElement>('.faces .dot') : null;
+  if (!d?.title || d.classList.contains('more')) return;
+  say(d.title);
+  const id = d.closest<HTMLElement>('.frame')?.dataset.path?.split('/').pop();
+  if (d.dataset.person && id) openWho(id, d.dataset.person);
+});
 const map = new MapView(stage, plane, world, (id) => hands.choosing(id), () => { keepHere(); step(); });
 tools = new Tools({
   world, plane, hands, map, stage, say, nav, phone,
@@ -1071,7 +1080,7 @@ const toCall = (): void => void called.press(world.at(plane.current), []);
 callNodes = new CallNodes({ world, plane, map, calls: called, stage, phone, person: personOf, enter: (id) => void plane.go([...plane.currentPath, id]), join: toCall });
 callPage = new CallPage({
   world, side, person: personOf, held: (id) => { const { source, address } = split(id); return called.heldAt(source, address, [world.at(`${source}|`)]); },
-  toPerson: (source, did) => void plane.go(world.wayTo(`${source}|`, `${source}|${coded(did)}`)),
+  toPerson: (_, did) => void showPerson(did),
   toThing: (id) => void (async () => { const { source } = split(id); await plane.go(world.wayTo(`${source}|`)); if (world.modeOf(plane.current) === 'list') mode('data'); hands.choosing(id); map.show(id); })(),
   round: (source, id) => maybes?.begin(source, id),
   join: (id) => (called.where?.id === split(id).address ? undefined : () => void plane.go(world.wayTo(`${split(id).source}|`)).then(toCall)),
@@ -1267,15 +1276,35 @@ const bar = mountView(top, 'bar', BAR, '', '', {
 bar.session.provide('brand', { mark: `data:image/svg+xml,${encodeURIComponent(mark)}` });
 bar.setLive(true);
 
-/** A person of this space: their page, as far as the space knows one. */
-const showPerson = async (did: string): Promise<void> => {
-  const { source } = split(plane.current);
-  const at = plane.currentPath.indexOf(`${source}|`);
-  if (!did || at < 0 || world.tree(`${source}|${coded(did)}`)?.[0] !== 'RECORD') return say('Nothing more is known about them here.');
-  await plane.go([...plane.currentPath.slice(0, at + 1), `${source}|${coded(did)}`]);
+/** A person of this space: the same card, wherever their face was pressed. */
+let faceOpen = '';
+const openWho = (space: string, did: string): void => {
+  const { source } = split(space);
+  const tree = did && source ? world.tree(`${source}|${coded(did)}`) : null;
+  if (tree?.[0] === 'RECORD') {
+    faceOpen = did;
+    showCard(whoFrom(tree), () => { faceOpen = ''; });
+    return;
+  }
+  // The place already says their name. What the agent language did not write is left out, and a key is never the heading.
+  const known = source ? world.label(`${source}|`).faces?.find((f) => f.did === did) : undefined;
+  if (known?.name || known?.picture) {
+    faceOpen = did;
+    showCard({ name: known.name, picture: known.picture }, () => { faceOpen = ''; });
+    return;
+  }
+  say('Nothing more is known about them here.');
 };
+showPerson = (did: string): void => openWho(plane.current, did);
+called.tiles.who = (did) => showPerson(did);
+map.onPerson = (did) => showPerson(did);
 let lastMotion = '';
 function tell(): void {
+  if (faceOpen) {
+    const { source } = split(plane.current);
+    const tree = source ? world.tree(`${source}|${coded(faceOpen)}`) : null;
+    if (tree?.[0] === 'RECORD') showCard(whoFrom(tree));
+  }
   const id = plane.current;
   if (shown === world) coverWindow(world, (t) => world.theme(t), plane.currentPath, map.opened);
   const c = plane.counts();

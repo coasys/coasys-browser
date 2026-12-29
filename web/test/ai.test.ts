@@ -326,3 +326,22 @@ test('model and server edits restore saved fields, not add defaults or a stored 
     }
   } finally { source?.close(); globalThis.WebSocket = was; }
 });
+
+import { readFileSync, readdirSync } from 'node:fs';
+
+test('a button of the node’s pages that shows only a sign has a name', () => {
+  // Built into a folder two below `web`, run by `units.mjs`.
+  const dir = new URL('../../../trees/node/', import.meta.url);
+  const nameless: string[] = [];
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.tree'))) {
+    const lines = readFileSync(new URL(file, dir), 'utf8').split('\n');
+    lines.forEach((line, at) => {
+      if (line.trim() !== 'we:button') return;
+      const deep = line.search(/\S/);
+      const end = lines.findIndex((l, i) => i > at && l.trim() !== '' && l.search(/\S/) <= deep);
+      const block = lines.slice(at + 1, end < 0 ? undefined : end).join('\n');
+      if (/we:icon/.test(block) && !/\bTEXT\b|NAME (label|text)\b/.test(block)) nameless.push(`${file}:${at + 1}`);
+    });
+  }
+  assert.deepEqual(nameless, []);
+});

@@ -474,6 +474,7 @@ VIEW
                                   NAME go
                                   ARGS ( ARG "AiSetup|refresh" )
                             PROP ( NAME loading, EXPR "'loadLocalAi' in thing.values.settings.pending" )
+                            PROP ( NAME label, VALUE "Check this device again" )
                             we:icon
                               PROP ( NAME name, VALUE "arrows-clockwise" )
                         IF
@@ -790,6 +791,7 @@ VIEW
                                     NAME go
                                     ARGS ( ARG "AiSetup|refresh" )
                               PROP ( NAME loading, EXPR "'loadAiModels' in thing.values.settings.pending" )
+                              PROP ( NAME label, VALUE "Reload model servers" )
                               we:icon
                                 PROP ( NAME name, VALUE "arrows-clockwise" )
                           IF
@@ -848,6 +850,7 @@ VIEW
                                                     PROFILE page
                                                     NAME go
                                                     ARGS ( ARG ( EXPR "`Endpoint/${endpoint.id}|remove`" ) )
+                                              PROP ( NAME label, VALUE "Remove this server" )
                                               we:icon
                                                 PROP ( NAME name, VALUE "trash" )
                                     we:text

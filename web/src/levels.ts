@@ -1553,7 +1553,18 @@ export class Levels {
   private room = (source: string, address: string): number => Math.min(roomOf(this.field), (address && !this.asleep(source) ? this.arrangeOf(source, address).room : undefined) ?? PAGE);
   private grown = (id: string): number => (split(id).from ? 0 : (this.stood.get(id)?.grown ?? 0));
   /** My own: kept on this device, by the address of the space. */
-  private key = (source: string): string => { const t = this.port.open(source, '', HEAD); return `${KEEP}${(t && textOf(t, 'ADDRESS')) ?? source}`; };
+  private key = (source: string): string => {
+    const had = this.keys.get(source);
+    if (had?.version === this.version) return had.key;
+    // Asked once for as long as nothing changed: one step into a thing asks for it dozens of times, and a place of thousands counts them for each answer.
+    const t = this.port.open(source, '', HEAD);
+    const address = t && textOf(t, 'ADDRESS');
+    const key = `${KEEP}${address ?? source}`;
+    // One that is not here yet can come without a word.
+    if (address) this.keys.set(source, { version: this.version, key });
+    return key;
+  };
+  private keys = new Map<string, { version: number; key: string }>();
   private kept = new Map<string, Record<string, Mine>>();
   mine(source: string, address: string): Mine {
     const key = source ? this.key(source) : `${KEEP}home`;

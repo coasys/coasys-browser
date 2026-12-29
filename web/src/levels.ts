@@ -274,6 +274,7 @@ export class Levels {
     this.quiet = new Set(spaces);
     this.beside = beside;
     for (const source of this.entered) if (!this.quiet.has(source)) this.entered.delete(source);
+    for (const [source, end] of this.warming) if (!this.quiet.has(source)) end();
     for (const [source, stop] of this.watched) if (!beside.includes(source) && !this.entered.has(source)) stop(), this.watched.delete(source);
     for (const source of beside) this.follow(source);
     this.changed();
@@ -353,9 +354,37 @@ export class Levels {
   }
   /** Where somebody is on the way to: what it holds is asked for, as if they were there. */
   private ahead?: string;
+  /** Those that are asked before one is there. */
+  private warming = new Map<string, () => void>();
+  /**
+   * One is on the way to a place of a node: what its map needs is asked for already, and nothing is drawn of it. Without this the
+   * questions began when the camera stood still, and what came first was a wait.
+   */
+  warm(source: string): void {
+    if (!this.quiet.has(source) || this.entered.has(source) || this.warming.has(source)) return;
+    const asked = new Set<string>();
+    const ask = (): void => {
+      if (this.entered.has(source)) return end();
+      const t = this.port.open(source, '');
+      // Its kinds are known: how many there are of each comes beside the first of them.
+      if (!t || !part(t, 'SHAPES')) return;
+      this.port.open(source, SPOTS);
+      for (const i of describe((a, ask) => this.port.open(source, a, ask), '')?.inside ?? []) {
+        if (i.name.endsWith(':') || this.spoken(i) === true) continue;
+        const all = Math.min(READ.most, Number(part(this.port.open(source, i.name, HEAD) ?? HEAD, 'COUNT')?.[1] ?? 0));
+        for (let from = 0; from === 0 || from < all; from += READ.page) if (!asked.has(`${i.name} ${from}`)) asked.add(`${i.name} ${from}`), this.port.open(source, i.name, page(from, READ.page));
+      }
+    };
+    const stop = this.port.watch(source, ask);
+    const late = setTimeout(() => end(), 10_000);
+    const end = (): void => { stop(); clearTimeout(late); this.warming.delete(source); };
+    this.warming.set(source, end);
+    ask();
+  }
   heading(id: string | undefined): void {
     if (id && !this.path.includes(id)) this.cache.delete(id);
     this.ahead = id;
+    if (id !== undefined) this.warm(split(id).source);
   }
   /** Somebody is here. A space asks its executor for nothing before that: level 0 may hold a hundred. */
   arrived(path: string[]): void {

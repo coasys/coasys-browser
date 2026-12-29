@@ -1134,6 +1134,8 @@ if (shown === world)
       // A session the door can sign out of: not the node this page carries (the door hides Disconnect there).
       sheets.leave = spaces && !host ? () => document.querySelector<HTMLButtonElement>('.ad4m button[name=leave]')?.click() : undefined;
       world.connect(spaces?.sources(), beside, origin);
+      // The place one was in before the page was loaded comes first, and then who is where in all the others.
+      if (before?.path[1]) world.warm(split(before.path[1]).source);
       others.arrived();
       // The level one is in goes with the space it is of. At the start all circles are to be seen.
       if (!world.has(plane.current)) await plane.go([world.root]);

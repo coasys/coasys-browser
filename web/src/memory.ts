@@ -15,6 +15,7 @@
  */
 import { arranged } from './arrange';
 import { bringCan, bringing, factsIn, flowCan, flowChange, flowing, grown, keptIn, meansOf, nextVersion, NOT_YOURS, notABundle, ofBundle, shapeCan, shapeChange, shapeIn, shutFor, treeIn, type Version, versionTree, VIEWS, viewsCan } from './dna';
+import { inRun, keyOf, ME, standingIn } from './stages';
 import { edited, type Edits, editsIn, type Made, whyNot } from './dna-edit';
 import { Log } from './log';
 import { titleOf, TITLES } from './names';
@@ -81,7 +82,7 @@ export class MemorySpace implements PageSource {
     this.offers = this.offering();
     for (const g of all(tree, 'GROUP')) for (const r of all(g, 'RECORD')) this.records.set(String(r[1]), {
       of: textOf(g, 'OF')!, tree: ['RECORD', r[1], false, [n('OF', textOf(g, 'OF')!), ...r[3].filter((c) => c[0] !== 'RUN')]],
-      runs: all(r, 'RUN').map((x) => ({ flow: textOf(x, 'FLOW')!, state: textOf(x, 'STATE'), votes: all(x, 'VOTE').map((v) => ({ to: textOf(v, 'TO')!, by: textOf(v, 'BY')! })) })),
+      runs: all(r, 'RUN').map((x) => ({ flow: textOf(x, 'FLOW')!, state: textOf(x, 'STATE'), votes: all(x, 'VOTE').map((v) => ({ to: textOf(v, 'TO')!, by: textOf(v, 'BY')! })), ...(textOf(x, 'BY') ? { by: textOf(x, 'BY') } : {}), ...(textOf(x, 'AT') ? { at: textOf(x, 'AT') } : {}), ...(textOf(x, 'SAYS') ? { says: textOf(x, 'SAYS') } : {}) })),
     });
     for (const p of all(tree, 'PLACES')) this.places.set(textOf(p, 'AT') ?? '', { arrange: part(p, 'ARRANGE'), at: new Map(all(p, 'PLACE').map((x) => [textOf(x, 'NODE')!, x[3].filter((c) => c[0] !== 'NODE')])) });
   }
@@ -101,9 +102,10 @@ export class MemorySpace implements PageSource {
     if (group) return this.group(address, group.of, group.ids, ask);
     if (address === '') return this.space();
     const held = this.records.get(address);
-    return held ? this.placed(address, [...this.plain(held)[3], ...held.runs.map(runTree), this.withPlaces(address, this.offers.record(held.of, address, titleOf(held.tree), held.runs, this.me))], 'RECORD') : null;
+    return held ? this.placed(address, [...this.plain(held)[3], ...this.standing(held).map(runTree), this.withPlaces(address, this.offers.record(held.of, address, titleOf(held.tree), this.standing(held), this.me))], 'RECORD') : null;
   }
 
+  private standing = (h: Held): Run[] => standingIn(this.flows, h.of, h.tree, h.runs, false);
   private space(): Tree {
     const about = this.tree[3].filter((c) => !['DNA', 'GROUP', 'PLACES', 'KEPT_BY'].includes(c[0]));
     const counts = [...this.shapes.keys()].filter((name) => !this.shapes.get(name)!.connects).filter((name) => this.count(name) || this.offers.creates(name));
@@ -172,7 +174,7 @@ export class MemorySpace implements PageSource {
     const tied = readInto(address);
     const can = own ? this.offers.group(of) : this.offers.into(this.offers.tie(tied![0])!, tied![1]);
     const kids = [n('NAME', address), n('OF', of), n('LABEL', this.shapes.get(of)!.label ?? of), n('COUNT', ids.length), ...(held('FROM') && !left.length ? [n('FROM', from)] : []), ...(left.length ? [n('LEFT', null, ...left.map((w) => n('VALUE', w)))] : []), this.withPlaces(address, can)];
-    return this.placed(address, [...kids, ...ids.slice(from, from + number('LIMIT', Infinity)).map((id) => { const r = this.records.get(id)!; const t = this.plain(r); return ['RECORD', id, false, [...t[3], ...r.runs.map(runTree), ['CAN', id, true, []] as Tree]] as Tree; })], 'GROUP');
+    return this.placed(address, [...kids, ...ids.slice(from, from + number('LIMIT', Infinity)).map((id) => { const r = this.records.get(id)!; const t = this.plain(r); return ['RECORD', id, false, [...t[3], ...this.standing(r).map(runTree), ['CAN', id, true, []] as Tree]] as Tree; })], 'GROUP');
   }
   private plain = (r: Held): Tree => { const by = this.made.get(String(r.tree[1])); return by ? ['RECORD', r.tree[1], false, [...r.tree[3], n('MADE_WITH', by)]] : r.tree; };
 
@@ -272,8 +274,9 @@ export class MemorySpace implements PageSource {
   private bring(t?: Tree): Tree {
     const no = notABundle(t);
     if (no) return refusal('invalid', no);
-    const it = bringing(t!, { kinds: [...this.shapes.values()], flows: this.flows.map((f) => f.name), means: meansOf(this.offers.space()) });
+    const it = bringing(t!, { kinds: [...this.shapes.values()].map((s) => ({ ...s, choices: (field: string) => s.properties.find((p) => p.name === field)?.in?.map((o) => ({ value: o.value, label: o.label ?? o.value })) })), flows: this.flows.map((f) => f.name), means: meansOf(this.offers.space()) });
     for (const s of it.add) this.shapes.set(textOf(s, 'NAME')!, shapeOf(s));
+    for (const { kind, fields } of it.more) { const name = textOf(kind, 'NAME')!; const s = this.shapes.get(name)!; this.shapes.set(name, { ...s, properties: s.properties.map((p) => { const f = fields.find((x) => x.name === p.name); return f ? { ...p, in: f.words.map((w) => ({ ...p.in?.find((o) => o.value === w.value), ...w })) } : p; }) }); }
     this.flows = [...this.flows, ...it.flows.map(flowOf)];
     return this.remade(String(t![1]), ofBundle(t!, 'SHAPE').map((s) => textOf(s, 'NAME')!));
   }
@@ -304,7 +307,11 @@ export class MemorySpace implements PageSource {
       for (const [k, v] of Object.entries(values)) this.tree = [this.tree[0], this.tree[1], false, [...this.tree[3].filter((c) => c[0] !== k), ...(v === null ? [] : [n(k, v as Tree[1])])]];
       return this.tell('');
     }
-    if (kind === 'edit') return this.set(address, values);
+    if (kind === 'edit') {
+      // Written by hand it is newer than what anybody said of it.
+      held!.runs = held!.runs.filter((r) => { const by = this.flows.find((f) => f.name === r.flow)?.reads?.by; return !by || !(by in values); });
+      return this.set(address, values);
+    }
     if (kind === 'put' || kind === 'take') {
       const [[field, value]] = Object.entries(values);
       const had = this.named(address, field).filter((v) => v !== value);
@@ -316,13 +323,13 @@ export class MemorySpace implements PageSource {
       this.log.push({ address, gone: held!.of });
       return address;
     }
-    if (kind === 'step') return this.step(address, held!, offer);
+    if (kind === 'step') return this.step(address, held!, offer, values);
     // Something new: of a group, or tied to a node.
     const tied = readInto(address) ?? (kind === 'add' ? [name, address || SELF] : undefined);
     const tie = tied && this.offers.tie(tied[0]);
     const of = tie?.of ?? address;
     const id = `${this.tree[1]}-new-${++this.next}`;
-    this.records.set(id, { of, tree: ['RECORD', id, false, [n('OF', of), n('BY', this.me), n('AT', new Date().toISOString())]], runs: this.flows.filter((f) => f.of.includes(of)).map((f) => ({ flow: f.name, state: f.states[0].name })) });
+    this.records.set(id, { of, tree: ['RECORD', id, false, [n('OF', of), n('BY', this.me), n('AT', new Date().toISOString())]], runs: this.flows.filter((f) => f.of.includes(of) && !f.reads).map((f) => ({ flow: f.name, state: f.states[0].name })) });
     this.set(id, { ...values, ...(tie && !tie.held ? { [tie.field.name!]: tied![1] } : {}) });
     if (tie?.held) this.set(tied![1], { [tie.field.name!]: [...this.named(tied![1], tie.field.name!), id] });
     return id;
@@ -344,8 +351,17 @@ export class MemorySpace implements PageSource {
     return this.tell(id);
   }
   /** A step is taken when as many people have said so as it needs. */
-  private step(id: string, held: Held, offer: Tree): string {
+  private step(id: string, held: Held, offer: Tree, values: Record<string, unknown> = {}): string {
     const [name, to] = [textOf(offer, 'FLOW')!, textOf(offer, 'TO')!];
+    const reads = this.flows.find((f) => f.name === name)?.reads;
+    if (reads) {
+      const from = this.standing(held).find((r) => r.flow === name)!.state!;
+      const step = textOf(offer, 'NAME')!.slice(name.length + 1);
+      const sets = to === undefined ? reads.ways.find((w) => w.name === step && w.from === from)?.sets : reads.steps[keyOf(from, step)]?.sets;
+      if (sets) this.set(id, Object.fromEntries(Object.entries(sets).map(([k, v]) => [k, v === ME ? (values[k] ?? this.me) : v || null])));
+      if (to !== undefined && inRun(reads, from, to)) held.runs = [...held.runs.filter((r) => r.flow !== name), { flow: name, state: to, by: this.me, at: new Date().toISOString(), ...(values.says ? { says: String(values.says) } : {}) }];
+      return this.tell(id);
+    }
     let run = held.runs.find((r) => r.flow === name);
     if (!run) held.runs.push((run = { flow: name }));
     const needs = Number(part(part(offer, 'COUNTS') ?? offer, 'NEEDS')?.[1] ?? 1);

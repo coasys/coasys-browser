@@ -105,7 +105,8 @@
 :is(.plane:not(.moving), .plane.staying) > .frame.onland.current > :is(.orb, .under-it), :is(.plane:not(.moving), .plane.staying) > .frame.onland.aside > :where(.disc, .cap, .orb, .under-it, .faces, .kids, .fold, .turn, .tie-dot, .face, .back, .rect, .edit) { opacity: 0.0005; visibility: hidden; }
 .frame.onland > .orb, .frame.onland > .under-it { transition: opacity 0.22s; }
 .moving > .frame.onland.bound > .under-it, .frame.onland.current > .under-it { opacity: 0; }
-.moving > .frame.onland.bound.near > .orb { opacity: 0; transition: opacity 0.4s 0.06s; }
+/* The orb goes by how big it is (`veil` in `plane.ts`). Its ring of people is not there while the wheel turns in the place. */
+.moving > .frame.onland.current > .faces { opacity: 0; }
 .arriving > .frame.onland > .under-it { animation: come 0.3s; }
 
 /* ---- the card of a lit place ---- */

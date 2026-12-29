@@ -1,6 +1,6 @@
 /**
  * At home the camera stays: the wheel, a pinch, minus and plus make nothing smaller or bigger. With more places than fit the wheel
- * scrolls the land, and the line, I and my host go with it as one. Out of a place the wheel goes to the whole of it and no further.
+ * scrolls the land, and the line, I and my host go with it as one. Out of a place the wheel leads home, and there it stops; a page keeps the wheel.
  * Places that are only trees. The page has to be served: `scripts/serve.sh`.
  *
  *   PORT=… node scripts/check-home-wheel.mjs [folder for pictures]
@@ -82,13 +82,18 @@ await Promise.all(Object.entries(SIZES).map(async ([size, viewport]) => {
       const here = await p.at();
       const cam = () => page.evaluate(() => { const { plane } = window.browser; const s = plane.seen(plane.currentPath); return [s.x, s.y, s.k]; });
       const rest = await cam();
-      const whole = async () => { const c = await cam(); return (await p.at()) === here && c.every((v, i) => Math.abs(v - rest[i]) <= (i === 2 ? rest[2] * 0.005 : 1)); };
-      await turn(p, 120, 25);
-      ok(`${of}: in ${here} the wheel outwards stops at the whole of it`, await whole(), [await p.at(), await cam(), rest]);
+      // Nearer and back: one is where one was.
       await turn(p, -60, 4, viewport.width * 0.5, viewport.height * 0.5);
-      await turn(p, 120, 25);
-      ok(`${of}: also after one was nearer`, (await p.at()) === here && (await cam())[2] >= rest[2] * 0.995, [await p.at(), await cam(), rest]);
+      await turn(p, 60, 4, viewport.width * 0.5, viewport.height * 0.5);
+      ok(`${of}: in ${here} nearer and back one stays`, (await p.at()) === here && (await cam())[2] >= rest[2] * 0.9, [await p.at(), await cam(), rest]);
       await p.shot(`whole-${here.replace(/\W/g, '')}`);
+      // One turn leads one level out. A page keeps the wheel for itself.
+      if (!(await page.evaluate(() => window.browser.world.hasContent(window.browser.plane.current)))) {
+        for (let deep = way.length; deep; deep--) await turn(p, 120, 25, viewport.width * 0.5, viewport.height * 0.5);
+        ok(`${of}: the wheel leads out of ${here}, to the home as it was`, (await p.at()) === 'home' && stands(await seen(page)), [await p.at(), await seen(page)]);
+        await page.evaluate((w) => window.browser.plane.go(['home', ...w]), way);
+        await p.settle();
+      }
       await page.keyboard.press('Escape');
       await p.settle(500);
       if (way.length > 1) await page.keyboard.press('Escape'), await p.settle(500);

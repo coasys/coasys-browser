@@ -16,6 +16,7 @@
  * whose record it is, and neither does this.
  */
 import { ordered } from './dna-edit';
+import { keyOf, ME, type Reads } from './stages';
 import type { Tree } from './tree';
 
 /** A field of a shape, as SHACL says it. `interpretation_hint` is the sentence that says what it is for. */
@@ -54,14 +55,14 @@ export interface PropertyShape {
   unit?: string;
 }
 /** `uri` is the shape's own address, `parents` those of the shapes it says it is one of. */
-export interface Shape { /** The names of its properties in the order somebody gave them. */ order?: string[]; name: string; cls: string; uri?: string; hint?: string; label?: string; colour?: number; icon?: string; /** Of what is suggested in a call it is shown before the others: the lowest first. */ first?: number; /** What people read, where the hints are for a model: by field, and for the kind itself under no name. */ say?: Record<string, string>; /** It is for connecting two things: `CONNECTS ( FROM, TO, WORDS )`, by the names of its fields. */ connects?: Tree; /** How they stand on a level, as a tree. */ arrange?: Tree; /** There is one of it, and not a list. */ one?: boolean; section?: string; parents: string[]; /** Those of `parents` it does not say itself: they are said for it. */ assumed?: string[]; abstract: boolean; properties: PropertyShape[] }
+export interface Shape { /** The names of its properties in the order somebody gave them. */ order?: string[]; name: string; cls: string; uri?: string; hint?: string; label?: string; colour?: number; icon?: string; /** Of what is suggested in a call it is shown before the others: the lowest first. */ first?: number; /** What people read, where the hints are for a model: by field, and for the kind itself under no name. */ say?: Record<string, string>; /** It is for connecting two things: `CONNECTS ( FROM, TO, WORDS )`, by the names of its fields. */ connects?: Tree; /** How they stand on a level, as a tree. */ arrange?: Tree; /** There is one of it, and not a list. */ one?: boolean; section?: string; /** When it came into the place. */ since?: string; parents: string[]; /** Those of `parents` it does not say itself: they are said for it. */ assumed?: string[]; abstract: boolean; properties: PropertyShape[] }
 /** How a record of some shapes goes from state to state. `needs`: so many people have to say so. */
 /** `entry`: it begins at a state nobody sees, from which it is put where it stands (a flow We installed). */
 /** `gives`: the kinds that come out, where they are something new. `many`: many become one, one becomes many, or both. `says`: one sentence for people. */
-export interface Flow { name: string; of: string[]; hint?: string; gives?: string[]; many?: 'in' | 'out' | 'both'; says?: string; states: { name: string; hint?: string }[]; steps: Step[]; entry?: boolean }
+export interface Flow { name: string; of: string[]; hint?: string; gives?: string[]; many?: 'in' | 'out' | 'both'; says?: string; states: { name: string; hint?: string }[]; steps: Step[]; entry?: boolean; /** It follows a field (`stages.ts`). */ reads?: Reads; /** It names its kind in a way AD4M does not find (`ad4m/dna.ts`). */ old?: boolean }
 export interface Step { name: string; from: string; to: string; needs: number; hint?: string }
 /** Where a record is in a flow. Without a state it has not begun. `votes` are those for a step that needs more. */
-export interface Run { flow: string; state?: string; votes?: { to: string; by: string }[] }
+export interface Run { flow: string; state?: string; votes?: { to: string; by: string }[]; /** Who said that it is there, when, and with which words. */ by?: string; at?: string; says?: string; /** When the field its flow follows was written last. */ since?: string }
 /** What this person may do with records here, beside what the shapes allow. */
 export interface Rights { create: boolean; edit: boolean; delete: boolean }
 const ALL: Rights = { create: true, edit: true, delete: true };
@@ -183,19 +184,29 @@ export class Offers {
   /** The records tied to one node are a group too: what is new there is tied to that node. */
   into = (tie: Tie, id: string): Tree => this.can(intoOf(tie, id), !this.rights.create ? [] : [this.action('create', 'create', `New ${this.called(tie.of)}`, ...this.undo, n('PARAMS', null, ...this.params(tie.shape, tie.held ? undefined : tie.field)))]);
   creates = (name: string): boolean => this.rights.create && this.shapes.get(name)!.properties.some(isWritable);
+  /** What a step writes about whoever takes it. The page fills it in, and nobody is asked. */
+  private mine(name: string, sets: Record<string, string> = {}): Tree[] {
+    return Object.entries(sets).filter(([, v]) => v === ME).flatMap(([field]) => { const p = this.shapes.get(name)?.properties.find((q) => q.name === field); return p ? [n('PARAM', null, n('NAME', field), n('TYPE', typeOf(p)), n('LABEL', p.label ?? words(field)), n('ME'))] : []; });
+  }
   /** The steps a record can take from where it is, one action each: `<flow>.<step>`. A step that needs more people is a vote. */
   private steps(name: string, runs: Run[], me?: string): Tree[] {
     if (!this.rights.edit) return [];
     return this.flows.filter((f) => f.of.includes(name)).flatMap((f) => {
       const run = runs.find((r) => r.flow === f.name);
-      const at = run?.state ?? f.states[0]?.name;
-      return f.steps.filter((s) => s.from === at || (s.from === '*' && s.to !== at)).map((s) => {
+      // One that follows a field has no step for a thing that takes no part in it.
+      const at = run?.state ?? (f.reads ? undefined : f.states[0]?.name);
+      const ways = (f.reads?.ways ?? []).filter((w) => w.from === at).map((w) => this.action(`${f.name}.${w.name}`, 'step', w.name, n('FLOW', f.name), n('SETS', null, ...Object.entries(w.sets).map(([k, v]) => n(k, v))), n('PARAMS', null, ...this.mine(name, w.sets))));
+      return [...f.steps.filter((s) => s.from === at || (s.from === '*' && s.to !== at)).map((s) => {
         const votes = (run?.votes ?? []).filter((v) => v.to === s.to).map((v) => v.by);
-        const tree = this.action(`${f.name}.${s.name}`, 'step', s.name, n('FLOW', f.name), n('TO', s.to), n('PARAMS'));
+        const tree = this.action(`${f.name}.${s.name}`, 'step', s.name, n('FLOW', f.name), n('TO', s.to));
+        const move = f.reads?.steps[keyOf(s.from, s.name)];
+        if (move?.sets) tree[3].push(n('SETS', null, ...Object.entries(move.sets).map(([k, v]) => n(k, v))));
+        if (move?.other) tree[3].push(n('OTHER', move.other === true ? null : move.other));
+        tree[3].push(n('PARAMS', null, ...this.mine(name, move?.sets), ...(move?.asks ? [n('PARAM', null, n('NAME', SAYS), n('TYPE', 'string'), n('LABEL', move.asks), n('REQUIRED'))] : [])));
         if (s.hint) tree[3].push(n('HINT', s.hint));
         if (s.needs > 1) tree[3].push(n('COUNTS', null, n('HAVE', votes.length), n('NEEDS', s.needs), ...(me && votes.includes(me) ? [n('MINE')] : [])));
         return tree;
-      });
+      }), ...ways];
     });
   }
   record(name: string, id: string, title: string, runs: Run[] = [], me?: string): Tree {
@@ -213,7 +224,7 @@ export class Offers {
 }
 
 /** The state of a record in its flows, as a part of its tree. */
-export const runTree = (r: Run): Tree => n('RUN', null, n('FLOW', r.flow), ...(r.state ? [n('STATE', r.state)] : []), ...(r.votes ?? []).map((v) => n('VOTE', null, n('TO', v.to), n('BY', v.by))));
+export const runTree = (r: Run): Tree => n('RUN', null, n('FLOW', r.flow), ...(r.state ? [n('STATE', r.state)] : []), ...(r.by ? [n('BY', r.by)] : []), ...(r.at ? [n('AT', r.at)] : []), ...(r.says ? [n('SAYS', r.says)] : []), ...(r.votes ?? []).map((v) => n('VOTE', null, n('TO', v.to), n('BY', v.by))));
 
 // ---- the same shapes and flows, as a description: what there can be, and what it means ----
 
@@ -240,7 +251,7 @@ export function kindOf(name: string, shapes: Map<string, Shape>, flows: Flow[]):
     if (p.in?.length) field[3].push(n('ONE_OF', null, ...p.in.map((o) => n('VALUE', o.value, ...(o.label ? [n('LABEL', o.label)] : []), ...(o.hue === undefined ? [] : [n('COLOUR', o.hue)])))));
     return field;
   });
-  const mine = flows.filter((f) => f.of.includes(name)).map((f) => n('FLOW', null, n('NAME', f.name), ...(f.hint ? [n('WHAT_FOR', f.hint)] : []), ...(f.gives ?? []).map((g) => n('GIVES', g)), ...(f.many ? [n('MANY', f.many)] : []), ...(f.says ? [n('SAYS', f.says)] : []),
+  const mine = flows.filter((f) => f.of.includes(name)).map((f) => n('FLOW', null, n('NAME', f.name), ...(f.hint ? [n('WHAT_FOR', f.hint)] : []), ...(f.gives ?? []).map((g) => n('GIVES', g)), ...(f.many ? [n('MANY', f.many)] : []), ...(f.says ? [n('SAYS', f.says)] : []), ...(f.reads ? [n('READS', JSON.stringify(f.reads))] : []), ...(f.old ? [n('OLD')] : []),
     ...f.states.map((s) => n('STATE', null, n('NAME', s.name), ...(s.hint ? [n('WHAT_FOR', s.hint)] : []))),
     ...f.steps.map((s) => n('STEP', null, n('NAME', s.name), n('FROM', s.from), n('TO', s.to), n('NEEDS', s.needs), ...(s.hint ? [n('WHAT_FOR', s.hint)] : [])))));
   return [n('KIND', 'RECORD'), n('NAME', name), ...(shape.order ? [n('ORDERED')] : []), ...(shape.cls ? [n('ADDRESS', shape.cls)] : []), n('LABEL', labelOf(name, shapes)), ...(sayOf(shape) ? [n('WHAT_FOR', sayOf(shape)!)] : []), ...(shape.colour === undefined ? [] : [n('COLOUR', shape.colour)]), ...(shape.first === undefined ? [] : [n('SUGGEST', shape.first)]), ...(shape.icon ? [n('ICON', shape.icon)] : []), ...(shape.arrange ? [shape.arrange] : []), ...fields, ...mine];
@@ -250,13 +261,15 @@ export const groupOf = (address: string, name: string, shapes: Map<string, Shape
   n('DESCRIPTION', address, n('KIND', 'GROUP'), n('NAME', name), ...(shapes.get(name)!.label ? [n('LABEL', shapes.get(name)!.label!)] : []), ...(sayOf(shapes.get(name)!) ? [n('WHAT_FOR', sayOf(shapes.get(name)!)!)] : []), n('EACH', null, ...kindOf(name, shapes, flows)));
 /** What can be inside a space: a group for each of its shapes. Shapes for bookkeeping are left out by `but`. */
 export const insideOf = (shapes: Map<string, Shape>, but: string[] = []): Tree[] =>
-  [...shapes].filter(([name]) => !but.includes(name)).map(([name, s]) => n('INSIDE', null, n('NAME', name), ...(s.cls ? [n('ADDRESS', s.cls)] : []), n('KIND', 'GROUP'), n('LABEL', labelOf(name, shapes)), ...(sayOf(s) ? [n('WHAT_FOR', sayOf(s)!)] : []), ...(s.colour === undefined ? [] : [n('COLOUR', s.colour)]), ...(s.icon ? [n('ICON', s.icon)] : []), ...(s.connects ? [s.connects] : []), ...(s.one ? [n('ONE')] : []), ...(s.section ? [n('SECTION', s.section)] : []), ...s.parents.map((i) => { const f = s.properties.find((p) => p.anchor === `${i.replace(/Shape$/, '')}.source`)?.name; return n('IS', i, ...(f ? [n('FIELD', f)] : [])); })));
+  [...shapes].filter(([name]) => !but.includes(name)).map(([name, s]) => n('INSIDE', null, n('NAME', name), ...(s.cls ? [n('ADDRESS', s.cls)] : []), n('KIND', 'GROUP'), n('LABEL', labelOf(name, shapes)), ...(sayOf(s) ? [n('WHAT_FOR', sayOf(s)!)] : []), ...(s.colour === undefined ? [] : [n('COLOUR', s.colour)]), ...(s.icon ? [n('ICON', s.icon)] : []), ...(s.connects ? [s.connects] : []), ...(s.one ? [n('ONE')] : []), ...(s.since ? [n('SINCE', s.since)] : []), ...(s.section ? [n('SECTION', s.section)] : []), ...s.parents.map((i) => { const f = s.properties.find((p) => p.anchor === `${i.replace(/Shape$/, '')}.source`)?.name; return n('IS', i, ...(f ? [n('FIELD', f)] : [])); })));
 
 /** The address of the records tied to one node: by `<kind>.<field>`. */
 export const tiedTo = (name: string, id: string): string => `${INTO}${name}=${id}`;
 /** What the host only copies, and sends nowhere: a link, a DID. */
 export const copies = (name: string, label: string, what: string, hint: string): Tree => n('ACTION', null, n('NAME', name), n('KIND', 'copy'), n('LABEL', label), n('COPY', what), n('HINT', hint));
 
+/** The words that go with a step. */
+export const SAYS = 'says';
 const INTO = 'in:';
 export const intoOf = (tie: Tie, id: string): string => tiedTo(tie.name, id);
 /** The tie and the node of an `INTO` address. */

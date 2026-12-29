@@ -8,7 +8,7 @@
  */
 import { type Offered, offered, type Param, refusalText, type Went } from './can';
 import { ofTheChat } from './builtin';
-import { type Connects, CORE, describe, type Description, type Inside, type Now, type Page, page as pageOf, putsBelow } from './describe';
+import { type Connects, CORE, describe, type Description, type Flow, type Inside, type Now, type Page, page as pageOf, putsBelow } from './describe';
 import type { Ask, Picks, Rim } from './hands';
 import { ABOUT, clip, hueOf, plainly, shown, TITLES, titleOf, waiting, whoIs, words } from './names';
 import { arrange, type Arrange, type Field, type Item, letDown, MODES, over, type Pin, pinOf, type Placed, readArrange, roomOf, SMALLEST, type Spot, spotOf, stepOf, tidied, WIDE, widthOf } from './arrange';
@@ -22,7 +22,8 @@ import { bandOf, chart, type Chart, NONE as NO_WAY, WAY, type Way, wayOf, YES } 
 import { type Member, type Taker, takerOf, type WhoField, whoField, writtenFor } from './takes';
 import { agreed, choiceOf, cssOf, FLOWS, type Mark, marksOf, ringOf, sumUp } from './stand';
 import { carryPlace, gliding, lineFade, movePlace, placeTree, stepPlace } from './treeplace';
-import { tiedTo } from './shapes';
+import { SAYS, tiedTo } from './shapes';
+import { type Below, byPerson, lacks } from './stages';
 import type { Over } from './how/signs';
 import { boxOf, fit, type Fitted, free as freeSpot, type Side as LandSide, settle, type Shore, shoreOf, sideOf as landSide, type Spot as LandSpot, spotAt, type Stay, step as stepSpot } from './land';
 import type { Back, Label, Link } from './plane';
@@ -82,12 +83,14 @@ export interface Beginning { key: string; label: string; whatFor: string; hue: n
 /** So many things at once, when nothing is said. */
 export const PAGE = 18;
 /** A thing on the map, by its number: what it is called, of which kind, and where it is in its flow. */
-export interface Spotted { id: string; /** When it was made, and by whom. */ made?: string; maker?: string; name: string; /** Its kind, in words. */ kind: string; tint: number; band: number; /** At which of the marks of the map it stands, by what it says itself; -1 for one that is not counted. */ mark: number; /** It is of a kind that makes a tree of itself. */ own?: boolean; /** Who takes it. */ who?: Taker; /** What I did to it is not saved yet, and that takes long. */ waits?: boolean; /** Which of the flows of the map, in which state, and how far that is. */ flow?: number; state?: string; value: number; /** Its flow is on its way: which steps there are, at which it is, and of how many who have to agree how many did. */ run?: { steps: string[]; at: number; agreed: number; needs: number } }
+export interface Spotted { id: string; /** When it was made, and by whom. */ made?: string; maker?: string; name: string; /** Its kind, in words. */ kind: string; tint: number; band: number; /** At which of the marks of the map it stands, by what it says itself; -1 for one that is not counted. */ mark: number; /** It is of a kind that makes a tree of itself. */ own?: boolean; /** Where it is in the flow that follows the field that says how it stands (`stages.ts`). Then its own word counts, also over others. */ stage?: { flow: string; state: string; /** Only a person says so, and it counts only with all that is below. */ person?: boolean }; /** It says something of its parts that is not so any more: why, and what it can be instead. */ off?: { say: string; to: string[] }; /** Who takes it. */ who?: Taker; /** What I did to it is not saved yet, and that takes long. */ waits?: boolean; /** Which of the flows of the map, in which state, and how far that is. */ flow?: number; state?: string; value: number; /** Its flow is on its way: which steps there are, at which it is, and of how many who have to agree how many did. */ run?: { steps: string[]; at: number; agreed: number; needs: number } }
 /** How a thing stands: at one word, or how many of those below it at each. `say`: the same in words. */
 export interface Standing { worked: boolean; parts: { word: string; css: string; n: number }[]; say: string }
 /** Something one press can say of it. `on`: that is what it says now. */
-export interface Saying { key: string; word: string; css: string; on: boolean; /** Sends it. The answer is a refusal that is known at once, or nothing. */ press(): string | undefined }
-export interface Sayings { /** What is said: the name of the field or of the flow. */ of: string; list: Saying[]; /** Each is known by its colour, and needs no words beside it. */ dots: boolean; worked: boolean; note: string }
+export interface Saying { key: string; word: string; css: string; on: boolean; sign?: 'leaf'; /** It leads back, and comes after the others. */ back?: boolean; /** It takes words: what is asked for. */ asks?: string; /** Sends it. The answer is a refusal that is known at once, or nothing. */ press(text?: string): string | undefined }
+/** What stands beside the words: at which step of its flow a thing is, what leads on from there, and what somebody showed. */
+export interface Staged { word: string; css: string; steps: Saying[]; shown?: { by: string; text: string } }
+export interface Sayings { stage?: Staged; /** What is said: the name of the field or of the flow. */ of: string; list: Saying[]; /** Each is known by its colour, and needs no words beside it. */ dots: boolean; worked: boolean; note: string }
 /** One thing names another one, and does not hang on it. */
 export interface Named { a: number; b: number; word: string; /** Somebody drew it. */ drawn?: boolean; /** It hangs on that one too, and stands at another. */ also?: boolean; /** The record it is, and who drew it; or the field that says it, and whether that is a field of `b`. */ record?: string; by?: string; field?: string; back?: boolean }
 /** Names one thing outside of the map one is in: where the line leads, by whom of those in here, and in which direction that is. */
@@ -567,6 +570,13 @@ export class Levels {
     const text = this.about(at.source, at.address)?.whatFor;
     return text ? { key: textOf(at.tree, 'ADDRESS') ?? at.source, text } : undefined;
   }
+  /** Where a thing is in the flow that follows its field. */
+  private stagedAt(id: string): Spotted['stage'] {
+    const { source } = split(id);
+    const m = this.setting.one && !this.asleep(source) ? this.whole(source) : undefined;
+    const i = m?.at.get(id);
+    return i === undefined ? undefined : m!.things[i]!.stage;
+  }
   /** What the panel beside a place shows: its own fields, and who keeps the rules. */
   panel(id: string): About | undefined {
     const at = this.at(id);
@@ -578,7 +588,7 @@ export class Levels {
     const value = (f: { name: string }) => { const t = seen(f); return !t ? '' : t[0] === 'GROUP' ? t[3].filter((r) => r[0] === 'REF').map((r) => this.nameOf(at.source, String(r[1]))).join(', ') : t[2] ? this.nameOf(at.source, String(t[1])) : plainly(shown(t)); };
     // What is worked out from below nobody writes here.
     const choice = d.kind === 'RECORD' ? choiceOf(d) : undefined;
-    const from = choice && ((s) => (s?.worked ? s.say : undefined))(this.standing(id));
+    const from = choice && !d.flows[0]?.reads && ((s) => (s?.worked ? s.say : undefined))(this.standing(id));
     return {
       name: at.name, kind: CORE[d.kind]?.name ?? d.kind, whatFor: this.forPeople(d), missing: d.missing, guessed: d.guessed,
       fields: own.map((f) => { const it = `${id}/.${coded(f.name)}`; return { id: it, name: f.name, type: f.type, section: f.section, label: f.label, value: from && f === choice ? `${from}, by what is below` : f.type === 'boolean' && value(f) ? (value(f) === 'true' ? 'yes' : 'no') : f.type === 'lines' ? ''  : f.type === 'json' ? flat(value(f)) : f.options.find((o) => o.value === value(f))?.label ?? value(f), whatFor: d.cls ? '' : f.whatFor, restart: f.restart, secret: f.secret, write: !(from && f === choice) && Boolean(this.edits(id, f.name)), note: this.noted(it)?.kind ?? '' }; }),
@@ -686,7 +696,39 @@ export class Levels {
     if (this.foreign(source)) return [];
     const t = this.tree(id);
     // An action without a kind is one of the test data: it says nothing of how it is done.
-    return t && (address || t[0] !== 'GROUP') ? offered(t).filter((a) => a.kind) : [];
+    return t && (address || t[0] !== 'GROUP') ? offered(t).filter((a) => a.kind && !(a.kind === 'step' && (a.sets || a.other || a.to) && this.barred(source, t, a) !== undefined)) : [];
+  }
+  /** Why a step in a flow that follows a field is not for who is here, or not yet. Nothing where it can be taken. */
+  private barred(source: string, t: Tree, a: Offered): string | undefined {
+    const d = this.kindAt(source, t);
+    const flow = d?.flows.find((f) => f.reads && a.name.startsWith(`${f.name}.`));
+    if (!d || !flow) return undefined;
+    const reads = flow.reads!;
+    const to = a.to === undefined ? undefined : reads.states[a.to];
+    const field = (name: string): string => this.called(d, name);
+    if (to?.with && !(a.sets && to.with in a.sets) && !refsOf(t, to.with).length && !textOf(t, to.with)) return `To go on, add “${field(to.with)}”`;
+    if (to?.below) { const no = this.partsSay(source, d, flow, t, to.below); if (no) return no; }
+    // What is small enough by itself has nothing below it.
+    const said = a.sets?.[reads.by];
+    if (said && Object.values(reads.states).some((s) => s.below?.alone === said && refsOf(t, s.below.field).length)) return `It has parts below it`;
+    if (!a.other) return undefined;
+    const me = this.me(source);
+    if (!me || this.people(source).every((p) => p.did === me)) return undefined;
+    const by = t[3].filter((r) => r[0] === 'RUN' && textOf(r, 'FLOW') === flow.name).map((r) => textOf(r, 'BY'))[0];
+    const who = typeof a.other === 'string' ? this.taken(source, { name: a.other, label: '', ref: d.fields.find((f) => f.name === a.other)?.type === 'ref' }, t, () => this.people(source))?.did : undefined;
+    return by === me || who === me ? `Somebody else than you says “${a.label}”` : undefined;
+  }
+  /** What speaks against the parts of a thing, one step down: too few, one that is not clear, or one that is not whole itself any more. */
+  private partsSay(source: string, d: Description, flow: Flow, t: Tree, b: Below): string | undefined {
+    const reads = flow.reads!;
+    const at = reads.states && Object.values(reads.states).filter((s) => s.below).flatMap((s) => s.at);
+    const list = [...new Set(refsOf(t, b.field))].filter((id) => id !== String(t[1])).flatMap((id) => { const p = this.port.open(source, id); return p && !part(p, 'PENDING') ? [{ p, value: textOf(p, reads.by) ?? '' }] : []; }).filter(({ value }) => b.is.includes(value) || b.not.includes(value));
+    const bad = list.find(({ value }) => b.not.includes(value));
+    if (bad) return `First: “${clip(plainly(titleOf(bad.p)), 48)}” is not clear yet`;
+    if (list.length < b.least) return `It takes at least ${b.least} parts`;
+    const m = this.setting.one && !this.asleep(source) ? this.whole(source) : undefined;
+    const open = list.find(({ p, value }) => at.includes(value) && m?.things[m.at.get(`${source}|${coded(String(p[1]))}`) ?? -1]?.off);
+    return open && `First: “${clip(plainly(titleOf(open.p)), 48)}” is not broken down to its end`;
   }
   /** The action that writes a field of a node, and what it takes for it. */
   private edits(id: string, field: string): { action: Offered; param: Param } | undefined {
@@ -709,11 +751,18 @@ export class Levels {
     if (!t || part(t, 'PENDING')) return undefined;
     return { list: t[3].filter((r) => r[0] === 'RECORD').map((r) => ({ value: String(r[1]), label: titleOf(r) })), total: Number(part(t, 'COUNT')?.[1] ?? 0) };
   };
-  private asking(id: string, source: string, address: string, action: Offered, params: Param[], now: Record<string, unknown> = {}, done?: (id: string) => void, refused?: (why: string) => void): Ask {
+  /** What is written about whoever does it: nobody is asked for that. */
+  private filling(source: string, action: Offered): Record<string, unknown> {
+    const [me, people] = [this.me(source), this.people(source)];
+    const p = people.find((x) => x.did === me);
+    return Object.fromEntries(action.params.filter((q) => q.me).map((q) => [q.name, p ? writtenFor(p, people, q.type === 'ref') : (me ?? '')]));
+  }
+  private asking(id: string, source: string, address: string, action: Offered, all: Param[], now: Record<string, unknown> = {}, done?: (id: string) => void, refused?: (why: string) => void): Ask {
+    const params = all.filter((p) => !p.me);
     return {
       id, title: action.label, params, now, confirm: action.confirm, secret: params.some((p) => p.secret), picks: this.picks(source), makes: action.kind === 'create', does: !['edit', 'create'].includes(action.kind), go: action.name === 'join' ? 'Join' : undefined, copy: action.copy, hint: action.hint,
       send: (values) => {
-        const answer = this.port.send(source, address, action.name, values);
+        const answer = this.port.send(source, address, action.name, action.params.some((p) => p.me) ? { ...this.filling(source, action), ...values } : values);
         if (answer[0] !== 'RECEIPT') return refusalText(answer);
         const sent: { refused?: string } = {};
         this.sent.set(id, sent);
@@ -1065,8 +1114,9 @@ export class Levels {
     const body = t[3].find((f) => f[0] !== choice?.name && !ABOUT.includes(f[0]) && !['DID', 'kind'].includes(f[0]) && typeof f[1] === 'string' && !f[2] && !isTitle(f) && !/^\d{4}-\d\d-\d\dT|^\w+:/.test(f[1]));
     // Where a field says how it stands: that, or what is below it.
     const stands = choice && (this.standing(id ?? '')?.say ?? textOf(t, choice.name));
+    const staged = choice && about?.flows[0]?.reads && id !== undefined ? this.stagedAt(id)?.state : undefined;
     return {
-      icon, word: about?.label ?? words(of), state: (choice ? stands : part(t, 'RUN') ? textOf(part(t, 'RUN')!, 'STATE') : suggested ? undefined : about?.flows[0]?.states[0]?.name) ?? undefined, body: change ? clip(`Change: ${change}`, 160) : body && clip(plainly(shown(body)), 160),
+      icon, word: about?.label ?? words(of), state: (staged ? (this.standing(id!)?.worked ? `${staged}: ${stands}` : staged) : choice ? stands : part(t, 'RUN') ? textOf(part(t, 'RUN')!, 'STATE') : suggested ? undefined : about?.flows[0]?.states[0]?.name) ?? undefined, body: change ? clip(`Change: ${change}`, 160) : body && clip(plainly(shown(body)), 160),
       ...(suggested ? { suggested: true, ...((g) => (g ? { goes: g } : {}))(id === undefined ? '' : this.goes?.(id) ?? '') } : {}), ...(said ? { talk: `said in ${said} line${said === 1 ? '' : 's'}` } : {}),
       ...(by ? { by: { name: this.person(source, by), hue: hueOf(by), picture: this.picture(source, by) } } : {}), when: part(t, 'AT') ? this.day(textOf(t, 'AT')!) : undefined,
       ...(call ? { name: `Call, ${this.day(at)} ${new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`, word: 'Call', when: undefined, body: `${call} ${call === 1 ? 'person' : 'people'}` } : {}),
@@ -1084,9 +1134,6 @@ export class Levels {
   /** The home as a land does not get nearer or further: it is scrolled where not all of it fits (`home.ts`). */
   stays(id: string): boolean {
     return id === this.root && this.modeOf(id) === 'data';
-  }
-  apart(id: string): boolean {
-    return id === EXAMPLES || this.isSpace(id);
   }
   /** A space, whatever is known of it: it has an orb. */
   isSpace(id: string): boolean {
@@ -1582,19 +1629,20 @@ export class Levels {
     const maybe = this.maybes(source, aside, rows, follow, at, put);
     const flows: Drawing['flows'] = [];
     const marks: Mark[] = [...FLOWS];
-    const kinds = new Map<string, { tint: number; choice?: { field: string; from: number; of: Mark[] }; flow?: number; steps?: { from: string; to: string; needs: number }[]; who?: WhoField; words: Map<string, string> }>();
+    const kinds = new Map<string, { tint: number; choice?: { field: string; from: number; of: Mark[] }; flow?: number; steps?: { from: string; to: string; needs: number }[]; /** Its flows that follow the field above. */ stages?: { flow: Flow; way: Way }[]; who?: WhoField; words: Map<string, string> }>();
     const follows = new Set(rels.map((r) => `${r.kind}.${r.field}`));
     const kindOf = (k: string) => {
       let it = kinds.get(k);
       if (!it) {
         const d = each(k);
-        const flow = d?.flows[0];
+        const flow = d?.flows[0]?.reads ? undefined : d?.flows[0];
+        const stages = (d?.flows ?? []).filter((f) => f.reads).map((f) => ({ flow: f, way: wayOf(f) }));
         // What it is tied to and does not hang on: with the words the kind has for that.
         const words = new Map((d?.fields ?? []).filter((f) => f.type === 'ref' && !follows.has(`${k}.${f.name}`)).map((f) => [f.name, this.called(d, f.name)]));
         const choice = choiceOf(d);
         const of = choice && marksOf(choice);
         const who = this.whoField(d);
-        kinds.set(k, (it = { tint: d?.colour ?? hueOf(k), words, ...(who ? { who } : {}), ...(of ? { choice: { field: choice.name, from: marks.push(...of) - of.length, of } } : {}), ...(flow ? { flow: flows.push({ name: flow.name, way: wayOf(flow) }) - 1, steps: flow.steps } : {}) }));
+        kinds.set(k, (it = { tint: d?.colour ?? hueOf(k), words, ...(stages.length ? { stages } : {}), ...(who ? { who } : {}), ...(of ? { choice: { field: choice.name, from: marks.push(...of) - of.length, of } } : {}), ...(flow ? { flow: flows.push({ name: flow.name, way: wayOf(flow) }) - 1, steps: flow.steps } : {}) }));
       }
       return it;
     };
@@ -1605,7 +1653,9 @@ export class Levels {
       if (r.t[1] === HEAP) return { id: `${source}|${HEAP}`, name: 'Not placed yet', kind: '', tint: 262, band: NO_WAY, mark: -1, value: 0 };
       const k = kindOf(r.kind);
       const way = k.flow === undefined ? undefined : flows[k.flow]!.way;
-      const run = part(r.t, 'RUN');
+      const runs = r.t[3].filter((c) => c[0] === 'RUN');
+      const follow = k.stages?.flatMap((s) => { const state = runs.filter((x) => textOf(x, 'FLOW') === s.flow.name).map((x) => textOf(x, 'STATE'))[0]; return state === undefined ? [] : [{ ...s, state }]; })[0];
+      const run = k.stages ? undefined : runs[0];
       const state = (run && textOf(run, 'STATE')) || undefined;
       const votes = run && state !== undefined ? run[3].filter((v) => v[0] === 'VOTE') : [];
       const next = way && state !== undefined ? k.steps!.find((s) => s.from === state && way.left.get(s.to) === (way.left.get(state) ?? 0) - 1) : undefined;
@@ -1615,11 +1665,14 @@ export class Levels {
       const mark = k.choice ? k.choice.from + (says! < 0 ? k.choice.of.length - 1 : says!) : band;
       for (const [field, word] of k.words) for (const to of refsOf(r.t, field)) { const b = at.get(to); if (b !== undefined && b !== i) named.push({ a: i, b, word, field }); }
       const on = way && state !== undefined && way.left.get(state) !== undefined && way.steps.length > 1 && (band === WAY || band === YES);
+      // One that is on its way: not where it begins, and not at the end.
+      const step = follow ? follow.way.steps.indexOf(follow.state) : -1;
       if (r.t[0] === 'GROUP') return { id: `${source}|${coded(r.kind)}`, name: each(r.kind)?.label ?? words(r.kind), kind: '', tint: k.tint, band: NO_WAY, mark: -1, value: 0 };
       const who = this.taken(source, k.who, r.t, everybody);
-      return { id: `${source}|${coded(String(r.t[1]))}`, made: r.at, maker: textOf(r.t, 'BY') ?? '', name: plainly(titleOf(r.t)), kind: each(r.kind)?.label ?? words(r.kind), tint: k.tint, band, mark, ...(who ? { who } : {}), ...(own[i] ? { own: true } : {}), ...(textOf(r.t, 'SENDING') ? { waits: true } : {}), value: (state !== undefined && way?.value.get(state)) || 0, ...(state !== undefined && way ? { flow: k.flow!, state } : {}), ...(on ? { run: { steps: way.steps, at: Math.max(0, way.steps.length - 1 - way.left.get(state)!), agreed: next ? votes.filter((v) => textOf(v, 'TO') === next.to).length : 0, needs: next?.needs ?? 1 } } : {}) };
+      return { id: `${source}|${coded(String(r.t[1]))}`, made: r.at, maker: textOf(r.t, 'BY') ?? '', name: plainly(titleOf(r.t)), kind: each(r.kind)?.label ?? words(r.kind), tint: k.tint, band, mark, ...(who ? { who } : {}), ...(follow ? { stage: { flow: follow.flow.name, state: follow.state, ...(follow.flow.reads!.states[follow.state]?.person ? { person: true } : {}) }, ...(step > 0 && step < follow.way.steps.length - 1 ? { run: { steps: follow.way.steps, at: step, agreed: 0, needs: 1 } } : {}) } : {}), ...(own[i] ? { own: true } : {}), ...(textOf(r.t, 'SENDING') ? { waits: true } : {}), value: (state !== undefined && way?.value.get(state)) || 0, ...(state !== undefined && way ? { flow: k.flow!, state } : {}), ...(on ? { run: { steps: way.steps, at: Math.max(0, way.steps.length - 1 - way.left.get(state)!), agreed: next ? votes.filter((v) => textOf(v, 'TO') === next.to).length : 0, needs: next?.needs ?? 1 } } : {}) };
     });
     const { sums, worked } = sumUp(things.map((x) => x.mark), by, lay.order, marks.length);
+    this.wholes(here, things, kinds, at);
     // What somebody drew between two things is a line, and no thing. The one a thing stands by is that of the tree.
     const hung: NonNullable<Drawing['hung']> = new Map();
     const drawn = new Map<string, number>();
@@ -1634,6 +1687,24 @@ export class Levels {
     }
     for (const [what, all] of drawn) if (all > READ.page) missing.push(`Only the first ${n(READ.page)} of ${n(all)} lines of “${what}” are here`);
     return { ...lay, things, by, marks, sums, worked, flows, named, maybe, rels: follow, ...(hung.size ? { hung } : {}), at: new Map(things.map((x, i) => [x.id, i])), name: how.name, loose: how.heap ? 0 : rows.length - here.length, missing };
+  }
+  /**
+   * Which of them say something of their parts that is not so (any more), down to the ends. By what a thing itself names as its parts, and not by where it stands
+   * on the map: one that is a part of two is looked at from both. Nothing changes by itself: it is said at the thing, with what it can be instead.
+   */
+  private wholes(here: { t: Tree; kind: string }[], things: Spotted[], kinds: Map<string, { choice?: { field: string; of: Mark[] }; stages?: { flow: Flow }[] }>, at: Map<string, number>): void {
+    for (const [kind, k] of kinds) for (const { flow } of k.stages ?? []) for (const s of Object.values(flow.reads!.states)) {
+      if (!s.below || !k.choice) continue;
+      const b = s.below;
+      const value = (i: number): string => (here[i]!.kind === kind ? textOf(here[i]!.t, flow.reads!.by) ?? '' : '');
+      const parts = (i: number): number[] => (here[i]!.kind === kind ? refsOf(here[i]!.t, b.field).flatMap((id) => at.get(id) ?? []) : []).filter((p) => here[p]!.kind === kind);
+      lacks(here.length, value, parts, b, s.at).forEach((l, i) => {
+        if (!l) return;
+        const says = value(i);
+        const part_ = l.is === 'part' ? `“${clip(things[l.part]!.name, 48)}” ${b.not.includes(value(l.part)) ? `is ${value(l.part) || 'without a word how far it is'}` : 'is not broken down to its end'}` : l.is === 'alone' ? 'nothing is below it' : `only ${l.has} ${l.has === 1 ? 'part is' : 'parts are'} below it`;
+        things[i]!.off = { say: `It says ${says}, but ${part_}`, to: [...(l.is === 'alone' && b.alone ? [b.alone] : []), ...(b.else ? [b.else] : [])] };
+      });
+    }
   }
   /** Those that hang on a call, each with the thing of the map it would hang on. One that hangs on another of these is where that one is. */
   private maybes(source: string, aside: { t: Tree; kind: string }[], rows: { t: Tree; kind: string }[], rels: { kind: string; field: string; down: boolean }[], at: Map<string, number>, put: { record: string; up: string; child: string }[] = []): Maybe[] {
@@ -1758,8 +1829,9 @@ export class Levels {
       const ask = this.asking(`${id}/.${coded(field.name)}`, source, address, { ...edit.action, label: edit.param.label }, [edit.param]);
       const mine = textOf(t!, field.name) ?? '';
       const from = it.mark - Math.max(0, marksOf(field).findIndex((x) => x.value === (m.marks[it.mark]?.value ?? '')));
-      const list = marksOf(field).flatMap((mark, k): Saying[] => (!mark.value || (m.worked[i] && all !== from + k) ? [] : [{ key: mark.value, word: mark.word, css: cssOf(mark, NO_WAY), on: mine === mark.value, press: () => (mine !== mark.value ? ask.send({ [field.name]: mark.value }) : m.worked[i] ? ask.send({ [field.name]: '' }) : undefined) }]));
-      return { of: field.label, list, dots: !m.worked[i], worked: Boolean(m.worked[i]), note: this.noted(ask.id)?.kind ?? '' };
+      const list = marksOf(field).flatMap((mark, k): Saying[] => (!mark.value || (m.worked[i] && (all !== from + k || (kind.flows.length > 0 && !byPerson(kind.flows).includes(mark.value)))) ? [] : [{ key: mark.value, word: mark.word, css: cssOf(mark, NO_WAY), ...(mark.sign ? { sign: mark.sign } : {}), on: mine === mark.value, press: () => (mine !== mark.value ? ask.send({ [field.name]: mark.value }) : m.worked[i] ? ask.send({ [field.name]: '' }) : undefined) }]));
+      const stage = kind.flows[0]?.reads ? this.stageOf(source, address, id, t!, kind, it, (value) => ask.send({ [field.name]: value }), marksOf(field)) : undefined;
+      return { of: field.label, list, dots: !m.worked[i], worked: Boolean(m.worked[i]), note: this.noted(ask.id)?.kind ?? stage?.note ?? '', ...(stage ? { stage } : {}) };
     }
     const flow = kind.flows[0];
     if (!flow || (m.worked[i] && all === undefined)) return undefined;
@@ -1767,6 +1839,38 @@ export class Levels {
     const steps = this.actionsOf(id).filter((a) => flow.steps.some((s) => a.name === `${flow.name}.${s.name}`));
     const list = steps.map((a): Saying => { const to = flow.steps.find((s) => a.name === `${flow.name}.${s.name}`)!.to; const band = way ? bandOf(way, to) : NO_WAY; const ask = this.asking(`${id}/!${a.name}`, source, address, a, a.params); return { key: a.name, word: a.needs > 1 ? `${a.label} · ${a.have} of ${a.needs}` : a.label, css: cssOf(undefined, band), on: false, press: () => ask.send({}) }; });
     return { of: flow.name, list, dots: false, worked: false, note: steps.map((a) => this.noted(`${id}/!${a.name}`)?.kind).find(Boolean) ?? '' };
+  }
+  /** Where it is in its flow, what leads on from there, and why something does not. */
+  private stageOf(source: string, address: string, id: string, t: Tree, kind: Description, it: Spotted, says: (value: string) => string | undefined, marks: Mark[]): Staged & { note?: string } | undefined {
+    const css = cssOf(marks.find((m) => m.value === (textOf(t, kind.flows[0]!.reads!.by) ?? '')), NO_WAY);
+    const mark = (v: string) => marks.find((m) => m.value === v);
+    // What is not so any more comes first, and nothing leads on from there.
+    if (it.off) return { word: it.stage?.state ?? '', css, note: it.off.say, steps: it.off.to.map((v): Saying => ({ key: `to ${v}`, word: `Make it ${mark(v)?.sign ? 'a ' : ''}${v}`, css: cssOf(mark(v), NO_WAY), on: false, press: () => says(v) })) };
+    const { stage } = it;
+    if (!stage) return undefined;
+    const flow = kind.flows.find((f) => f.name === stage.flow)!;
+    const mine = offered(t).filter((a) => a.kind === 'step' && a.name.startsWith(`${flow.name}.`));
+    const order = flow.steps.map((s) => s.name);
+    const next = (a: Offered): number => (a.to === undefined ? 0.5 : flow.states.findIndex((s) => s.name === a.to) > flow.states.findIndex((s) => s.name === stage.state) ? 0 : 1);
+    const steps = mine.filter((a) => this.barred(source, t, a) === undefined).sort((a, b) => next(a) - next(b) || order.indexOf(a.name) - order.indexOf(b.name)).map((a): Saying => {
+      const ask = this.asking(`${id}/!${a.name}`, source, address, a, a.params);
+      const words_ = ask.params.find((p) => p.name === SAYS);
+      return { key: a.name, word: a.label.replace(/^./, (c) => c.toUpperCase()), css: cssOf(mark(a.sets?.[flow.reads!.by] ?? '') ?? mark(textOf(t, flow.reads!.by) ?? ''), NO_WAY), on: false, back: next(a) === 1, ...(words_ ? { asks: words_.label } : {}), press: (text) => ask.send(words_ ? { [SAYS]: text ?? '' } : {}) };
+    });
+    const no = mine.filter((a) => next(a) === 0).map((a) => this.barred(source, t, a)).find((w) => w !== undefined);
+    const run = t[3].find((r) => r[0] === 'RUN' && textOf(r, 'FLOW') === flow.name && textOf(r, 'BY'));
+    return { word: stage.state, css, steps, note: mine.map((a) => this.noted(`${id}/!${a.name}`)?.kind).find(Boolean) ?? no, ...(run ? { shown: { by: this.person(source, textOf(run, 'BY')!), text: textOf(run, 'SAYS') ?? '' } } : {}) };
+  }
+  /** The things of a place that say something of their parts, have none, and could be something else then: to change all of them with one press. */
+  strays(source: string): { /** What they are, and what they can be. */ from: string; to: string; sign: boolean; ids: string[]; send(): void } | undefined {
+    const m = this.setting.one && !this.asleep(source) ? this.whole(source) : undefined;
+    const ids = m?.things.filter((x) => x.off && x.off.to.length > 1).map((x) => x.id) ?? [];
+    const to = m?.things.find((x) => x.id === ids[0])?.off?.to[0];
+    if (!to || !ids.length) return undefined;
+    const list = ids.filter((id) => { const t = this.tree(id); const k = t && this.kindAt(source, t); return k && this.edits(id, k.flows[0]?.reads?.by ?? ''); });
+    const first = this.tree(ids[0]!)!;
+    const by_ = this.kindAt(source, first)?.fields.find((f) => f.name === this.kindAt(source, first)?.flows[0]?.reads?.by);
+    return list.length ? { from: textOf(first, by_?.name ?? '') ?? '', to, sign: Boolean(by_ && marksOf(by_).find((x) => x.value === to)?.sign), ids: list, send: () => { for (const id of list) { const by = this.kindAt(source, this.tree(id)!)!.flows[0]!.reads!.by; const e = this.edits(id, by)!; this.asking(`${id}/.${coded(by)}`, source, split(id).address, { ...e.action, label: e.param.label }, [e.param]).send({ [by]: to }); } } } : undefined;
   }
   /**
    * Where a thing stands on a level that is a map, and how big the level inside it is there. In one with something on it that is a map

@@ -32,7 +32,8 @@ function ofLinks(shapes: Json[], links: Said[]): Dna {
   }));
   return { kinds, flows };
 }
-const ofBundleTree = (b: Tree, more: Tree[] = []): Dna => { const { shapes, links } = bundleDna(ofBundle(b, 'SHAPE'), [...ofBundle(b, 'FLOW'), ...more], () => undefined); return ofLinks(shapes as Json[], links as Said[]); };
+/** `more`: these flows and not its own. */
+const ofBundleTree = (b: Tree, more?: Tree[]): Dna => { const { shapes, links } = bundleDna(ofBundle(b, 'SHAPE'), more ?? ofBundle(b, 'FLOW'), () => undefined); return ofLinks(shapes as Json[], links as Said[]); };
 
 interface We { recordTypes?: { name: string; manifest: { entities: Record<string, { relations?: Record<string, { target?: string; cardinality?: string }> }> } }[]; workflows?: { name: string; entities: string[]; hint?: string; states: { name: string }[]; transitions: { name: string; from: string; to: string }[] }[] }
 /** A bundle of WE has no colours. */

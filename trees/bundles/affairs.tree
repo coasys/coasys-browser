@@ -5,7 +5,7 @@
 BUNDLE affairs
   NAME "State of affairs"
   SAYS "Big wishes become true"
-  WHAT_FOR "The world as we want it, one sentence at a time: true already, or broken down into smaller ones"
+  WHAT_FOR "The world as we want it, one sentence at a time: true already, or broken down until each part is a leaf, about a day of work"
   ICON flag
   COLOUR 140
   ORDER 0.75
@@ -14,15 +14,56 @@ BUNDLE affairs
     NAME StateOfAffair
     ADDRESS "we://bundle/project-management/StateOfAffair"
     LABEL "state of affairs"
-    WHAT_FOR "A present-tense sentence describing the world as the group wants it to be. If it is true it is green; if not, it is broken down into smaller ones. A single task to do is not one"
-    MODEL "Something the group wants to be true, said in this transcript with words like \"should\", \"has to\", \"must\", \"we need\". Write it as one present-tense sentence, as if it were already true, and return after it the existing state it belongs below. Example: \"We need a second window in the kitchen\" gives [{\"class\":\"StateOfAffair\",\"title\":\"The kitchen has a second window\"},{\"class\":\"StateOfAffair\",\"id\":\"P4\",\"title\":\"The kitchen is bright\",\"requires\":[\"new:StateOfAffair:1\"]}]. Never return a state that is not about something said here, and never one with a status. Return [] when nobody said what should be"
+    WHAT_FOR "A present-tense sentence describing the world as the group wants it to be. It is red while it is not clear how to get there, yellow when it is broken down into parts that all end in leaves, a leaf when it is small enough for about a day, and green when it is true. A single task to do is not one"
+    MODEL "Something the group wants to be true, said in this transcript with words like \"should\", \"has to\", \"must\", \"we need\". Write it as one present-tense sentence, as if it were already true, and return after it the existing state it belongs below. Example: \"We need a second window in the kitchen\" gives [{\"class\":\"StateOfAffair\",\"title\":\"The kitchen has a second window\"},{\"class\":\"StateOfAffair\",\"id\":\"P4\",\"title\":\"The kitchen is bright\",\"requires\":[\"new:StateOfAffair:1\"]}]. Never return a state that is not about something said here. When they say of an existing state that it is small enough now, or a day of work, return it with its id and status \"leaf\"; when they say that its parts are complete and agreed, with status \"yellow\"; when they say that it is not clear after all, with status \"red\". When they name a part it needs, return the part and below it the state it belongs to, as in the example. Never return a status for a new state, and never \"green\": only a person says that something is true. Return [] when nobody said what should be"
     ICON flag
     COLOUR 140
     SUGGEST 1
+    # What a set says by now in place of what it said before (`WAS`): in a place that took it earlier the old words are replaced, and no others.
+    WAS "Something the group wants to be true, said in this transcript with words like \"should\", \"has to\", \"must\", \"we need\". Write it as one present-tense sentence, as if it were already true, and return after it the existing state it belongs below. Example: \"We need a second window in the kitchen\" gives [{\"class\":\"StateOfAffair\",\"title\":\"The kitchen has a second window\"},{\"class\":\"StateOfAffair\",\"id\":\"P4\",\"title\":\"The kitchen is bright\",\"requires\":[\"new:StateOfAffair:1\"]}]. Never return a state that is not about something said here, and never one with a status. Return [] when nobody said what should be"
     # Which field says who takes it.
     WHO assignee
     PROPERTY ( NAME title, TYPE string, REQUIRED, ANCHOR "soa://title", WHAT_FOR "one present-tense sentence, written as if already true", ASKS "What should be true?" )
-    PROPERTY ( NAME status, LABEL "How far it is", TYPE string, ANCHOR "soa://status", ONE_OF ( VALUE green ( LABEL "green, it is true" ), VALUE yellow ( LABEL "yellow, about a day of work" ), VALUE red ( LABEL "red, not true yet" ), VALUE purple ( LABEL "purple, it goes on" ) ), WHAT_FOR "how far it is", MODEL "leave this out: only people say how far it is" )
+    PROPERTY ( NAME status, LABEL "How far it is", TYPE string, ANCHOR "soa://status", ONE_OF ( VALUE green ( LABEL "green, it is true" ), VALUE leaf ( LABEL "leaf, about a day of work" ), VALUE yellow ( LABEL "yellow, broken down", WAS "yellow, about a day of work" ), VALUE red ( LABEL "red, not clear yet", WAS "red, not true yet" ), VALUE purple ( LABEL "purple, it goes on" ) ), WHAT_FOR "how far it is: red is not clear yet, yellow is broken down into parts that all end in leaves, leaf is small enough for about a day, green is true", MODEL "leave this out for a new state. For an existing one only when the speakers said it: \"leaf\" when it is small enough, about a day of work for one, \"yellow\" when it is broken down into parts and they agree on these, \"red\" when it is not clear after all. Never \"green\"", WAS "leave this out: only people say how far it is" )
     PROPERTY ( NAME description, LABEL "Why it matters", TYPE string, ANCHOR "soa://description", WHAT_FOR "why it matters, and how we will know it is true", MODEL "leave this out" )
     PROPERTY ( NAME assignee, LABEL "Who carries it", TYPE string, ANCHOR "soa://assignee", WHAT_FOR "who carries it", MODEL "leave this out" )
     RELATION ( NAME requires, LABEL "What has to be true first", SHAPE StateOfAffair, MANY, ANCHOR "soa://rel_requires", WHAT_FOR "what has to be true first", MODEL "only on an existing state: the new one of this answer that belongs below it" )
+  # The two ways through it. The colour is the only answer to whether it is true: where a thing stands in them is read from the colour, from its parts and
+  # from who carries it. Two things no field can say are kept in the run of the flow, as long as the colour fits: that parts are proposed, and that somebody
+  # should look.
+  FLOW
+    NAME BreakDown
+    ADDRESS "coasys://dna/affairs/"
+    FOR StateOfAffair
+    GIVES StateOfAffair
+    MANY out
+    WHAT_FOR "How a big wish becomes parts one can begin with. It starts from a red one, that nobody knows yet how to reach. Somebody writes down what has to be true first, people agree on these parts, and it is done when every branch below ends in leaves: states that are small enough, about a day of work for one. Small enough is a judgement and no rule: a leaf can be said in one sentence, one person or bot can do it, and another can see whether it is true"
+    SAYS "A big wish becomes parts one can begin with"
+    BY status
+    STATE ( NAME unclear, AT red, AT "", WHAT_FOR "red: it is not true, and nobody has said yet what it takes. Propose at least two smaller states that together make it true, or say that it is small enough itself" )
+    STATE ( NAME "parts proposed", AT red, AT "", WITH requires, SAID, WHAT_FOR "red still: there are parts below it, and people have not agreed on them. Somebody else than who proposed them looks whether they are complete and clear" )
+    STATE ( NAME "broken down", AT yellow, BELOW ( FIELD requires, LEAST 2, IS leaf, IS yellow, IS green, NOT red, NOT "", ELSE red, ALONE leaf ), WHAT_FOR "yellow: people agreed on the parts. There are at least two, and none of them is red: each is a leaf, true already, or broken down itself, so that every branch ends in leaves" )
+    TRANSITION ( NAME "propose the parts", FROM unclear, TO "parts proposed" )
+    TRANSITION ( NAME "agree to the parts", FROM "parts proposed", TO "broken down", OTHER, SETS ( FIELD status, VALUE yellow ) )
+    TRANSITION ( NAME "other parts", FROM "parts proposed", TO unclear )
+    TRANSITION ( NAME "not clear any more", FROM "broken down", TO unclear, SETS ( FIELD status, VALUE red ) )
+    WAY ( NAME "it is a leaf", FROM unclear, SETS ( FIELD status, VALUE leaf ) )
+  FLOW
+    NAME Build
+    ADDRESS "coasys://dna/affairs/"
+    FOR StateOfAffair
+    GIVES StateOfAffair
+    MANY in
+    WHAT_FOR "How a leaf becomes true. Somebody takes it, a person or a bot, builds it, and shows it with a link or a line. Then somebody else looks, and only a person says that it is true"
+    SAYS "Leaves become true, one after the other"
+    BY status
+    STATE ( NAME ready, AT leaf, WHAT_FOR "a leaf that nobody carries yet: small enough, about a day of work, and clear enough to begin" )
+    STATE ( NAME "being built", AT leaf, WITH assignee, WHAT_FOR "somebody carries it and is at it" )
+    STATE ( NAME "to check", AT leaf, SAID, WHAT_FOR "who built it says that it is done, and shows it with a link or a line. Somebody else has to look whether the sentence is true" )
+    STATE ( NAME true, AT green, PERSON, WHAT_FOR "green: somebody else than who built it looked, and the sentence is true in the world" )
+    TRANSITION ( NAME "take it", FROM ready, TO "being built", SETS ( FIELD assignee, ME ) )
+    TRANSITION ( NAME "ready to check", FROM "being built", TO "to check", ASKS "Show it: a link or a line" )
+    TRANSITION ( NAME "it is true", FROM "to check", TO true, OTHER assignee, SETS ( FIELD status, VALUE green ) )
+    TRANSITION ( NAME "not yet", FROM "to check", TO "being built" )
+    TRANSITION ( NAME "give it back", FROM "being built", TO ready, SETS ( FIELD assignee, VALUE "" ) )
+    TRANSITION ( NAME "not true any more", FROM true, TO ready, SETS ( FIELD status, VALUE leaf ) )

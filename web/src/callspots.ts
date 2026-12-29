@@ -58,3 +58,17 @@ export function spotsFor(m: Pick<Chart, 'x' | 'y' | 'r' | 'below' | 'middle' | '
   }
   return out;
 }
+
+/** How long the line to a thing that just came out of a running call is seen, in ms. The fade in `callnodes.css` takes as long. */
+export const NEW_FOR = 2000;
+/**
+ * Which lines lead from a call, of what came out of it. All while the call is pointed at, has the keys or is chosen (`on`), running or
+ * not. Else only the one to the thing that is chosen, and those to what has just come out: `since` says when that was.
+ */
+export function linesOf(out: readonly string[], on: boolean, chosen: string | undefined, since: ReadonlyMap<string, number>, now: number, max: number): { x: string; lit: boolean; age?: number }[] {
+  return out.flatMap((x, no): { x: string; lit: boolean; age?: number }[] => {
+    if ((on && no < max) || x === chosen) return [{ x, lit: true }];
+    const at = since.get(x);
+    return at !== undefined && now - at < NEW_FOR && no < max ? [{ x, lit: false, age: now - at }] : [];
+  });
+}

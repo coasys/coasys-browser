@@ -38,6 +38,7 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     node scripts/check-ask-room.mjs                               # the line at the bottom: its three heights, in a call, on a phone, and nothing on anything
     node scripts/check-begin.mjs                                 # signed out: one green way in with the Coasys ID, the same at home and in the examples
     node scripts/check-home-wheel.mjs                             # at home the camera stays: the wheel only scrolls the land, and leads out of no place
+    node scripts/check-way-home.mjs                               # the wheel and a pinch lead from a thing to its place and home, and the picture of the place never flashes
     node scripts/check-wheel.mjs                                  # every page and panel goes with the wheel to its end, and is not left by it
     node scripts/measure.mjs --rounds=2 "--case=5 live=live=5&tick=250"
     node scripts/treecost.mjs
@@ -115,6 +116,7 @@ Separate people, two executors and a link server that carries signals between th
 
     node scripts/check-modules.mjs                                              # the DNA page: modules, rivers, models changed in the row, the diagram; with AD4M_WORLD also a real space
     AD4M_WORLD=… node scripts/check-models.mjs                                  # two people at two nodes change one model; what AD4M does with what is there
+    node scripts/check-stages.mjs                                               # the two flows of “State of affairs”, in the page, dark and light; with AD4M_WORLD (`MCP=1 … people-world.mjs`) two people at two nodes, one who writes only colours, and a bot over MCP; with MODEL_PORT, after world-suggest.mjs, what a call suggests
     node scripts/check-dna.mjs; AD4M_WORLD=… node scripts/check-agent.mjs       # the second with a scripted model (`fake-model.mjs`)
     PORT=… AD4M_TOOLS=… AD4M_LINKS=… LINK_BUNDLE=… AD4M_WORLD=… node scripts/check-rename.mjs       # two people, each on their own host, and a link server, which the check starts: who joined has no field, who made the place renames it, and who joined sees the name
     node scripts/check-flip.mjs                                                 # the space turns over to its DNA and back to the same spot; with AD4M_WORLD also in a call, and a link

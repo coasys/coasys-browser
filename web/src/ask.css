@@ -139,3 +139,9 @@ body.flip-back .askline { --east: 0px; }
   :is([data-over], [data-dock], [data-picked], [data-west], [data-dropped]) :is(.map-tilt, .map-steps.on) { display: none; }
   [data-over]:has(.askline[data-size='large']) :is(.map-legend, .horizon b, .sift, .whohere, .map-place .switch, .map-strip) { visibility: hidden; }
 }
+
+/* While the first view of the DNA page is up the line stands in it, under the name: what was said opens below. */
+[data-ask] .dna-ask .askline.askline { position: relative; z-index: 1; left: auto; bottom: auto; translate: none; width: 100%; box-shadow: none; border: 1px solid var(--line); border-radius: 26px; }
+.dna-ask .ask-sheet { order: 2; border-bottom: 0; border-top: 1px solid var(--line); }
+.dna-ask .ask-row { padding: 7px; }
+:root[data-ask]:has(.dna-ask .askline) { --foot: 0px; }

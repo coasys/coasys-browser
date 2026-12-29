@@ -10,7 +10,7 @@
  *       MAY ( VALUE create, VALUE edit, VALUE delete, VALUE place, VALUE dna )    without one of them it is not offered
  *       CARRIES self                                                   a call goes nowhere but here
  *       SHAPE ( NAME Task, LABEL "tasks", WHAT_FOR "…", PROPERTY ( NAME title, TYPE string, REQUIRED ), RELATION ( NAME who, SHAPE Person, MANY ) )
- *       FLOW ( NAME Delivery, FOR Task, STATE ( NAME open ), TRANSITION ( NAME start, FROM open, TO doing, NEEDS 2 ) )
+ *       FLOW ( NAME Delivery, FOR Task, GIVES Task, MANY out, SAYS "…", STATE ( NAME open ), TRANSITION ( NAME start, FROM open, TO doing, NEEDS 2 ) )
  *     GROUP ( OF Task, RECORD … )
  */
 import { arranged } from './arrange';
@@ -40,6 +40,7 @@ function shapeOf(t: Tree): Shape {
 }
 const flowOf = (t: Tree): Flow => ({
   name: textOf(t, 'NAME')!, of: all(t, 'FOR').map((f) => String(f[1])), hint: textOf(t, 'WHAT_FOR'),
+  ...(part(t, 'GIVES') ? { gives: all(t, 'GIVES').map((g) => String(g[1])) } : {}), ...(/^(in|out|both)$/.test(textOf(t, 'MANY') ?? '') ? { many: textOf(t, 'MANY') as Flow['many'] } : {}), says: textOf(t, 'SAYS'),
   states: all(t, 'STATE').map((s) => ({ name: textOf(s, 'NAME')!, hint: textOf(s, 'WHAT_FOR') })),
   steps: all(t, 'TRANSITION').map((s) => ({ name: textOf(s, 'NAME')!, from: textOf(s, 'FROM')!, to: textOf(s, 'TO')!, needs: Number(part(s, 'NEEDS')?.[1] ?? 1), hint: textOf(s, 'WHAT_FOR') })),
 });

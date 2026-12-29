@@ -34,7 +34,8 @@ export interface Field {
 export interface Connects { from: string; to: string; words: string; fromKind?: string; toKind?: string; key?: string }
 export interface Inside { name: string; label: string; kind: string; whatFor: string; colour?: number; icon?: string; section: string; /** There is one, and not a list. */ one: boolean; connects?: Connects; /** Somebody waits while there is something in it: what to say then. */ urgent?: string; /** It stands with others of this name on a page of their own. */ page?: string; /** Which interfaces it says it is one of. With `field`, only those of them that have a value there are. */ is?: { what: string; field?: string }[]; /** The address of the kind, when the place says one. */ at?: string }
 export interface Deed { name: string; label: string; whatFor: string; confirm: string; held: string }
-export interface Flow { name: string; whatFor: string; states: { name: string; whatFor: string }[]; steps: { name: string; from: string; to: string; needs: number; whatFor: string }[] }
+/** `gives`: the kinds that come out of it, said only where they are something new. `many`: many become one (`in`), one becomes many (`out`), or both. `says`: one sentence for people. */
+export interface Flow { name: string; gives?: string[]; many?: 'in' | 'out' | 'both'; says?: string; whatFor: string; states: { name: string; whatFor: string }[]; steps: { name: string; from: string; to: string; needs: number; whatFor: string }[] }
 export interface Kept { by: string; what: string }
 export interface Description {
   address: string;
@@ -99,6 +100,7 @@ export function readDescription(t: Tree): Description {
     deeds: all(t, 'ACTION').map((a) => ({ name: text(a, 'NAME'), label: textOf(a, 'LABEL') ?? text(a, 'NAME'), whatFor: text(a, 'WHAT_FOR'), confirm: text(a, 'CONFIRM'), held: text(a, 'HELD') })),
     flows: all(t, 'FLOW').map((f) => ({
       name: text(f, 'NAME'), whatFor: text(f, 'WHAT_FOR'),
+      ...(all(f, 'GIVES').length ? { gives: all(f, 'GIVES').map((g) => String(g[1])) } : {}), ...(/^(in|out|both)$/.test(text(f, 'MANY')) ? { many: text(f, 'MANY') as Flow['many'] } : {}), ...(textOf(f, 'SAYS') ? { says: textOf(f, 'SAYS') } : {}),
       states: all(f, 'STATE').map((s) => ({ name: text(s, 'NAME'), whatFor: text(s, 'WHAT_FOR') })),
       steps: all(f, 'STEP').map((s) => ({ name: text(s, 'NAME'), from: text(s, 'FROM'), to: text(s, 'TO'), needs: number(s, 'NEEDS') ?? 1, whatFor: text(s, 'WHAT_FOR') })),
     })),

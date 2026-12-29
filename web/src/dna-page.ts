@@ -8,7 +8,7 @@ import { keptByWe } from './builtin';
 import { draftsIn, keptIn, VIEWS, WE_KEEPS, type Version } from './dna';
 import { type Draft, flowForm, kindForm } from './dna-form';
 import { dressForm } from './dressing';
-import { factsOf, type KindSet, offerOf } from './dna-map';
+import { factsOf, groupsOf, type KindSet, offerOf } from './dna-map';
 import { describe, type Page, type Piece, type Sentence } from './describe';
 import { offered } from './can';
 import { plainly, words } from './names';
@@ -34,6 +34,9 @@ export const deedOf = (source: string, what: string): void => run(source, what);
 export const aim: { now: { word: string; of?: string }; heard: Set<() => void>; show(to: { word: string; of?: string }): void; go(word: string, of?: string): void } = {
   now: { word: '' }, heard: new Set(), show(to) { this.now = to; for (const f of this.heard) f(); }, go: () => {},
 };
+
+/** The one line at the bottom of the window (`ask.ts`). While the first view of the page is up it stands in it, at `seat`. Set by the page. */
+export const line: { sit(seat: HTMLElement | undefined): void } = { sit: () => {} };
 
 /** The sets of kinds that are known: the bundles one can bring in, and what a place can begin with. Set by the page. */
 export const sets: KindSet[] = [];
@@ -82,6 +85,7 @@ export class DnaPages {
   /** Words of a page that are about views: `~<key>` is the page of one. */
   page(source: string, address: string, word: string, was: Page | undefined): Page | undefined {
     if (word.startsWith('~')) return this.one(source, word.slice(1));
+    if (word.startsWith('@')) { const f = word.length > 1 && word !== '@+' ? facts(source) : undefined; return { title: f ? groupsOf(f, sets).find((g) => g.key === word.slice(1))?.name ?? '' : word === '@+' ? 'Add' : 'All together', kind: 'modules', sentences: [] }; }
     if (!was) return was;
     const kind = word.split('>')[0] || address;
     if (word.includes('>') || word.startsWith('=')) return was;

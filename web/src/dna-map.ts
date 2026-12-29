@@ -6,7 +6,7 @@
  */
 import { builtIn, ofTheChat } from './builtin';
 import { offered } from './can';
-import { describe, type Open } from './describe';
+import { describe, type Flow, type Open } from './describe';
 import { bringing, type Bringing, keptIn, meansOf, ofBundle, VIEWS } from './dna';
 import { HEAD, part, textOf, type Tree } from './tree';
 
@@ -17,7 +17,9 @@ export interface DnaKind {
   cls: string;
   icon: string;
   fields: { name: string; of: string }[];
-  flows: { name: string; whatFor: string; /** Its states, in the order they are said. */ states?: string[] }[];
+  flows: { name: string; whatFor: string; /** Its states, in the order they are said. */ states?: string[]; /** All that is said of it. */ whole?: Flow }[];
+  /** Every field that points at something: at a kind, or at anything where it says none. */
+  points?: { name: string; label: string; of: string; many: boolean }[];
   colour?: number;
   /** All that one of them has, in words. */
   has?: string[];
@@ -108,7 +110,8 @@ export function factsOf(open: Open): DnaFacts | undefined {
       cls: each?.cls || had.cls,
       icon: each?.icon || had.icon,
       fields: (each?.fields ?? []).filter((f) => f.of).map((f) => ({ name: f.name, of: f.of })),
-      flows: (each?.flows ?? []).map((f) => ({ name: f.name, whatFor: f.whatFor, states: f.states.map((x) => x.name) })),
+      flows: (each?.flows ?? []).map((f) => ({ name: f.name, whatFor: f.whatFor, states: f.states.map((x) => x.name), whole: f })),
+      points: (each?.fields ?? []).filter((f) => f.type === 'ref' || f.of).map((f) => ({ name: f.name, label: f.label, of: f.of, many: f.many })),
       colour: each?.colour ?? had.colour,
       has: (each?.fields ?? []).map((f) => f.label),
       count: countOf(name),
@@ -162,7 +165,7 @@ export function groupsOf(facts: DnaFacts, sets: KindSet[]): DnaGroup[] {
     for (const k of kinds) left.splice(left.indexOf(k), 1);
     if (kinds.length) out.push({ key: s.key, name: s.name, icon: s.icon, hue: s.hue, kinds });
   }
-  if (left.length) out.push({ key: 'own', name: 'Of this place', icon: 'house-simple', kinds: left });
+  if (left.length) out.push({ key: 'own', name: 'Made here', icon: 'house-simple', kinds: left });
   const rest = facts.kinds.filter(under);
   if (rest.length) out.push({ key: 'built-in', name: 'Built in', icon: 'stack', kinds: rest, builtIn: true });
   return out;

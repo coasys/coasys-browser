@@ -67,7 +67,7 @@ import { provide } from './renderer';
 import { MachineSource } from './machine';
 import { fakeMachine } from './machine/fake';
 import { offered } from './can';
-import { bindDeed, bindTold, change, DnaPages, drafted, helper, install, sets, bringIn } from './dna-page';
+import { bindDeed, bindTold, change, DnaPages, drafted, helper, install, line as askSeat, sets, bringIn } from './dna-page';
 import { draftIn, sketch } from './agent/sketch';
 import { kindShapes } from './agent/use';
 import { treeOf } from './preview';
@@ -243,7 +243,7 @@ const agent = new AgentPanel(agentsOf, world.brings, preview, {
     const all = m ? m.things.map((_, k) => k).filter((k) => k !== m.heap) : [];
     return {
       // On the back one looks at what the place is made of, all of it or one word of it.
-      as: flip.at ? `the DNA of the place (its other side, not the map)${flip.at.word ? `, at the kind ${JSON.stringify(flip.at.word)}` : ''}` : world.modeOf(plane.current) === 'list' ? 'a list' : 'a map',
+      as: flip.at ? `the DNA of the place (its other side, not the map)${flip.at.word ? `, at ${/^@/.test(flip.at.word) ? 'the module' : 'the kind'} ${JSON.stringify(flip.at.word.replace(/^@/, ''))}` : ''}` : world.modeOf(plane.current) === 'list' ? 'a list' : 'a map',
       ...(chosen ? { chosen: { ...chosen, fields } } : {}), ...(m ? { things: all.slice(0, 200).map(known), many: all.length } : {}),
     };
   },
@@ -600,6 +600,7 @@ const over = () => ({ right: phone() ? 0 : wide() });
 const outline = new Outline(world, plane, (id) => void showThing(id), (path) => { dropped = false; void plane.go(path).then(beside); });
 left.append(outline.el);
 document.body.append(ask.el);
+askSeat.sit = (seat) => { const to = seat ?? document.body; if (ask.el.parentElement !== to) to.append(ask.el); };
 side.told = agent.told = () => ask.look();
 side.news = (source) => [...unread.places(source)].filter(Boolean).sort((a, b) => (unread.last(source, a) < unread.last(source, b) ? 1 : -1)).map((address) => ({ address, many: unread.many(source, address) }));
 side.leads = (source, address) => void (async () => {
@@ -712,16 +713,8 @@ hang.coming = { kinds: (source) => atOnce(sets, world.about(source, '')?.inside 
 const moreKinds = (): (() => void) | undefined => {
   const at = shown === world && plane.current ? world.at(plane.current) : undefined;
   // Read from the tree that is here already: this is asked with every change of a level, and a place can hold thousands of things.
-  return at?.tree && !at.address && offered(at.tree).some((a) => a.name === 'bring') ? () => {
-    // Who comes for more gets there, and not to what is here already.
-    const show = (left: number): void => {
-      const box = flip.el.querySelector('.dna');
-      const more = box && !box.querySelector('.dna-begin') && box.querySelector('.dna-more');
-      if (more) more.scrollIntoView({ block: 'start' });
-      else if (left && !box?.querySelector('.dna-begin')) setTimeout(show, 100, left - 1);
-    };
-    void dnaHere().then(() => show(15));
-  } : undefined;
+  // Who comes for more gets there, and not to what is here already.
+  return at?.tree && !at.address && offered(at.tree).some((a) => a.name === 'bring') ? () => void dnaHere('@+') : undefined;
 };
 // The first thing of a place is written in the middle, any other one at the tool bar.
 dna.make = (source, kind) => void plane.go(world.wayTo(`${source}|`)).then(() => (!world.links(plane.current).length && begins.write({ source, level: plane.current }, kind)) || tools?.start(kind));

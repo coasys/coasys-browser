@@ -82,6 +82,8 @@ export class Look {
     wear(root, this.now, this.themes);
     root.dataset.look = this.now;
     root.style.colorScheme = (this.themes(this.now) as Theme).polarity === 'light' ? 'light' : 'dark';
+    // What is drawn with a lightness of its own goes by this (`river.css`).
+    root.dataset.polarity = root.style.colorScheme;
     for (const ref of this.scoped) {
       const el = ref.deref();
       if (el?.isConnected) wear(el, this.now, this.themes);

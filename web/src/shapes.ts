@@ -50,7 +50,8 @@ export interface PropertyShape {
 export interface Shape { name: string; cls: string; uri?: string; hint?: string; label?: string; colour?: number; icon?: string; /** Of what is suggested in a call it is shown before the others: the lowest first. */ first?: number; /** What people read, where the hints are for a model: by field, and for the kind itself under no name. */ say?: Record<string, string>; /** It is for connecting two things: `CONNECTS ( FROM, TO, WORDS )`, by the names of its fields. */ connects?: Tree; /** How they stand on a level, as a tree. */ arrange?: Tree; /** There is one of it, and not a list. */ one?: boolean; section?: string; parents: string[]; /** Those of `parents` it does not say itself: they are said for it. */ assumed?: string[]; abstract: boolean; properties: PropertyShape[] }
 /** How a record of some shapes goes from state to state. `needs`: so many people have to say so. */
 /** `entry`: it begins at a state nobody sees, from which it is put where it stands (a flow We installed). */
-export interface Flow { name: string; of: string[]; hint?: string; states: { name: string; hint?: string }[]; steps: Step[]; entry?: boolean }
+/** `gives`: the kinds that come out, where they are something new. `many`: many become one, one becomes many, or both. `says`: one sentence for people. */
+export interface Flow { name: string; of: string[]; hint?: string; gives?: string[]; many?: 'in' | 'out' | 'both'; says?: string; states: { name: string; hint?: string }[]; steps: Step[]; entry?: boolean }
 export interface Step { name: string; from: string; to: string; needs: number; hint?: string }
 /** Where a record is in a flow. Without a state it has not begun. `votes` are those for a step that needs more. */
 export interface Run { flow: string; state?: string; votes?: { to: string; by: string }[] }
@@ -232,7 +233,7 @@ export function kindOf(name: string, shapes: Map<string, Shape>, flows: Flow[]):
     if (p.in?.length) field[3].push(n('ONE_OF', null, ...p.in.map((o) => n('VALUE', o.value, ...(o.label ? [n('LABEL', o.label)] : [])))));
     return field;
   });
-  const mine = flows.filter((f) => f.of.includes(name)).map((f) => n('FLOW', null, n('NAME', f.name), ...(f.hint ? [n('WHAT_FOR', f.hint)] : []),
+  const mine = flows.filter((f) => f.of.includes(name)).map((f) => n('FLOW', null, n('NAME', f.name), ...(f.hint ? [n('WHAT_FOR', f.hint)] : []), ...(f.gives ?? []).map((g) => n('GIVES', g)), ...(f.many ? [n('MANY', f.many)] : []), ...(f.says ? [n('SAYS', f.says)] : []),
     ...f.states.map((s) => n('STATE', null, n('NAME', s.name), ...(s.hint ? [n('WHAT_FOR', s.hint)] : []))),
     ...f.steps.map((s) => n('STEP', null, n('NAME', s.name), n('FROM', s.from), n('TO', s.to), n('NEEDS', s.needs), ...(s.hint ? [n('WHAT_FOR', s.hint)] : [])))));
   return [n('KIND', 'RECORD'), n('NAME', name), ...(shape.cls ? [n('ADDRESS', shape.cls)] : []), n('LABEL', labelOf(name, shapes)), ...(sayOf(shape) ? [n('WHAT_FOR', sayOf(shape)!)] : []), ...(shape.colour === undefined ? [] : [n('COLOUR', shape.colour)]), ...(shape.first === undefined ? [] : [n('SUGGEST', shape.first)]), ...(shape.icon ? [n('ICON', shape.icon)] : []), ...(shape.arrange ? [shape.arrange] : []), ...fields, ...mine];

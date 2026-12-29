@@ -32,6 +32,12 @@ async function face(rpc: Ask): Promise<Pick<MeKnown, 'name' | 'about' | 'picture
   return { ...(said.name ? { name: said.name } : {}), ...(said.about ? { about: said.about } : {}), ...(picture ? { picture } : {}) };
 }
 
+/** What is written of a name: a last name stays one, where there was one. */
+export const named = (name: string, last: boolean): { name: string; last: string } => {
+  const [first, ...rest] = last ? name.split(' ') : [name];
+  return { name: first, last: rest.join(' ') };
+};
+
 /** Asks the host and returns only what Me may show. One call failing leaves its part unknown. */
 export async function readMe(rpc: Ask): Promise<MeKnown> {
   const [status, session, listed, who] = await Promise.all([

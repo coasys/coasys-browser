@@ -12,6 +12,10 @@ export interface Air {
   tell(links: { source: string; predicate: string; target: string }[]): Promise<unknown>;
   changed(): void;
   now?(): number;
+  /** My profile as it is now, in a few letters: whoever has another one of me reads it again. */
+  face?(): string | undefined;
+  /** Somebody says theirs. */
+  faced?(did: string, face: string): void;
 }
 /** `path`: the addresses from the space inwards. `on`: the thing there they look at. `hidden`: they are in the call, and where they look is not said. `back`: they look at the other side of the space, its DNA. `call`: the one they are in, and where it is. */
 export interface Where { path: string[]; on?: string; back?: boolean; hidden?: boolean; call?: { id: string; at: string; note?: string; /** By which way their sound goes: `relay` of a node, or `mesh`, from person to person. */ how?: string; /** The number of the choice that is about. */ turn?: number }; }
@@ -64,7 +68,12 @@ export class Around {
   private say(ask = false): Promise<unknown> {
     const { mine } = this;
     if (ask) this.asked = true;
-    return this.send(WHERE, mine ? { p: mine.path.slice(0, DEEP), ...(mine.on ? { l: mine.on } : {}), ...(mine.back ? { b: true } : {}), ...(mine.hidden ? { h: true } : {}), ...(mine.call ? { c: [mine.call.id, mine.call.at, mine.call.note ?? '', mine.call.how ?? '', mine.call.turn ?? 0] } : {}), ...(ask ? { ask: true } : {}) } : { bye: true });
+    const face = this.air.face?.();
+    return this.send(WHERE, mine ? { p: mine.path.slice(0, DEEP), ...(face ? { f: face } : {}), ...(mine.on ? { l: mine.on } : {}), ...(mine.back ? { b: true } : {}), ...(mine.hidden ? { h: true } : {}), ...(mine.call ? { c: [mine.call.id, mine.call.at, mine.call.note ?? '', mine.call.how ?? '', mine.call.turn ?? 0] } : {}), ...(ask ? { ask: true } : {}) } : { bye: true });
+  }
+  /** My profile is another: said now, and not only with the next beat. */
+  faceNow(): void {
+    if (this.mine) void this.say();
   }
   /** Who is here is to say so. */
   ask(): Promise<unknown> {
@@ -102,6 +111,7 @@ export class Around {
       }
       if (!Array.isArray(said.p) || !said.p.every(text)) continue;
       if (!had && this.seen.size >= MOST) continue;
+      if (text(said.f) && said.f.length < 40) this.air.faced?.(author, said.f);
       const [id, at, note, how, turn] = Array.isArray(said.c) ? said.c : [];
       const next = { did: author, device: source, path: said.p.slice(0, DEEP) as string[], ...(text(said.l) && said.l ? { on: said.l } : {}), ...(said.b === true ? { back: true } : {}), ...(said.h === true ? { hidden: true } : {}), ...(text(id) && text(at) ? { call: { id, at, ...(text(note) && note ? { note } : {}), ...(how === 'relay' || how === 'mesh' ? { how } : {}), ...(Number.isSafeInteger(turn) && (turn as number) > 0 && (turn as number) < 1e6 ? { turn: turn as number } : {}) } } : {}), at: now, n: said.n, point: had?.point, pointAt: had?.pointAt ?? 0, pointN: had?.pointN ?? 0 };
       const there = had && JSON.stringify([had.path, had.call]) === JSON.stringify([next.path, next.call]);

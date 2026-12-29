@@ -215,7 +215,7 @@
    "make": {
     "create": {
      "method": "perspective.create",
-     "label": "New place, only me",
+     "label": "New private perspective",
      "kind": "create",
      "labels": {
       "name": "Name"
@@ -233,7 +233,7 @@
     },
     "shared": {
      "method": "perspective.create",
-     "label": "New shared place",
+     "label": "New shared perspective",
      "kind": "create",
      "of": "NEIGHBOURHOOD",
      "then": "share",

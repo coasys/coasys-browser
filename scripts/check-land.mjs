@@ -9,7 +9,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { put } from './home-places.mjs';
-import { counter, inCall, launch, person, toMe, toSettings } from './lib.mjs';
+import { counter, inCall, launch, person, toApp, toSettings, WORDS } from './lib.mjs';
 import { measureWay } from './measure-way.mjs';
 import { written } from './written.mjs';
 const { ok, end } = counter();
@@ -167,7 +167,7 @@ parts.panel = async () => {
 const LED = { looks: ['Light', 'Dark', 'As the system'], areas: ['Overview', 'Account', 'Appearance', 'AI & connections', 'Devices', 'Advanced'] };
 const led = async (p, tag) => {
   const { page } = p;
-  await toMe(page);
+  await toApp(page);
   const looks = await page.locator('dialog.mine [data-look]').allInnerTexts();
   const ways = await page.locator('dialog.mine [data-way]').allInnerTexts();
   await page.locator('dialog.mine .shut').click();
@@ -256,7 +256,7 @@ parts.side = async () => {
       await page.locator('button.my-title').click();
       await still(page);
       const f = await state(page);
-      ok(`${tag}: “My private places” goes on, and has all of them`, f.my === 'full' && (await page.locator('.my-place').count()) === mine, [f, mine]);
+      ok(`${tag}: “My private perspectives” goes on, and has all of them`, f.my === 'full' && (await page.locator('.my-place').count()) === mine, [f, mine]);
       const z = await mineClash(page);
       ok(`${tag}: nothing lies on another there`, !z.lies.length, z.lies);
       await p.shot('all');
@@ -401,11 +401,11 @@ parts.shared = async () => {
     ok(`at home, ${size}: my places have their names`, /Notebook/.test(await all()));
     await h.page.evaluate(() => { Object.defineProperty(window.browser.calls, 'shares', { get: () => window.sharing, configurable: true }); window.sharing = true; window.browser.world.onChange(); });
     await h.page.waitForTimeout(400);
-    ok(`sharing at home, ${size}: they have none, and those of the shared ones stay`, !/Notebook|Drafts|Reading list/.test(await all()) && /Private place/.test(await all()), await all());
+    ok(`sharing at home, ${size}: they have none, and those of the shared ones stay`, !/Notebook|Drafts|Reading list/.test(await all()) && (await all()).includes(WORDS.hidden), await all());
     await h.shot('shared-home');
     await h.page.evaluate(() => window.browser.mode('list'));
     await h.page.waitForTimeout(500);
-    ok(`sharing at home, ${size}: nor in the list`, !/Notebook|Drafts|Reading list/.test(await all()) && /Private place/.test(await all()), await all());
+    ok(`sharing at home, ${size}: nor in the list`, !/Notebook|Drafts|Reading list/.test(await all()) && (await all()).includes(WORDS.hidden), await all());
     await h.page.evaluate(() => window.browser.mode('data'));
     await h.page.waitForTimeout(500);
     await h.page.locator('.land-words .veil').click();

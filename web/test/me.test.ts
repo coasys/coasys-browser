@@ -237,13 +237,12 @@ test('the layer opens on its close button, and Escape and the button give the fo
   before.focus();
   assert.equal(page.opened, false);
   page.open();
-  const close = page.el.querySelector('button');
+  const close = page.el.querySelector('.layer-x');
   assert.equal(page.opened, true);
   assert.equal(page.el.getAttribute('open'), '');
   assert.equal(page.el.getAttribute('role'), 'dialog');
   assert.equal(page.el.getAttribute('aria-modal'), 'true');
   assert.equal(page.el.getAttribute('aria-labelledby'), 'me-title');
-  assert.equal(close?.getAttribute('aria-label'), 'Close');
   assert.equal(close?.textContent, 'Close');
   assert.equal(document.activeElement, close);
   page.el.dispatchEvent({ type: 'keydown', key: 'Tab' });

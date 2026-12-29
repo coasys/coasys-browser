@@ -150,7 +150,7 @@ export class Hints {
     localStorage.setItem('hints-used', JSON.stringify([...this.used]));
   }
   look(home: boolean, on: boolean): void {
-    const all: [string, string, string][] = home ? [['in', 'Press', 'light a place, again to open it'], ['move', 'Drag', 'nearer or further']] : [['kids', 'Space', 'beside / inside'], ['turn', 'Y', 'turn'], ['out', 'Esc', 'go out']];
+    const all: [string, string, string][] = home ? [['in', 'Press', 'light a perspective, again to open it'], ['move', 'Drag', 'nearer or further']] : [['kids', 'Space', 'beside / inside'], ['turn', 'Y', 'turn'], ['out', 'Esc', 'go out']];
     const list = on ? all.filter(([k]) => !this.used.has(k)) : [];
     this.el.hidden = !list.length;
     this.el.replaceChildren(...list.map(([, key, what]) => { const s = el('span'); s.append(el('kbd', '', key), ` ${what}`); return s; }));
@@ -194,7 +194,7 @@ export class Mine {
     mine.append(el('h2', '', name), acts);
     const top = el('div', 'who');
     top.append(face, mine);
-    const about = [top, id, el('p', 'for', node ? `Signed in at ${node}` : 'Not connected to a host. Your places are there once you connect.')];
+    const about = [top, id, el('p', 'for', node ? `Signed in at ${node}` : 'Not connected to a host. Your perspectives are there once you connect.')];
     const ways = this.ways.filter((w) => (node && !this.app) || !w.text.startsWith('My ')).map((w) => { const b = press(node || w.text !== 'Connection' ? w.text : 'Connect', () => (this.el.close(), w.run())); b.dataset.way = w.text.toLowerCase(); return b; });
     this.el.replaceChildren(...(this.app ? [el('h2', '', 'This app')] : about), el('h3', '', 'How the browser looks'), seg, ...ways, press('Close', () => this.el.close(), 'shut'));
   }

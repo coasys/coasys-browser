@@ -93,9 +93,10 @@ import { known as knownLinks } from './node/links';
 import { bundleDna, type Dna, dnaOf, joined, makeSpace, READY, WE_KEPT } from './ad4m/dna';
 import { ofBundle } from './dna';
 import type { Rpc } from './node/rpc';
-import { readMe } from './node/meRead';
-import { mePage } from './me/page';
-import { enough, type MeKnown } from './me/words';
+import { named, readMe } from './node/meRead';
+import { layerOpen } from './me/layer';
+import { mePage, type Part, PARTS } from './me/page';
+import type { Change, MeKnown } from './me/words';
 import { file, names } from './trees';
 import { onHostSettings } from './hostOpen';
 import { hostWish } from './node/hostWish';
@@ -164,7 +165,7 @@ const say = (text: string, ...acts: { label: string; run: () => void }[]): void 
 // ---- beside a level: one panel, with Talk, About and Agent ----
 
 /** The connection that is there: what carries the sound and pictures of a call, and the agent. */
-let carrier: Pick<Ad4mSpaces, 'media' | 'sources' | 'hears' | 'transcribe' | 'agents' | 'spaceOf' | 'addressOf' | 'placeAt'> | undefined;
+let carrier: Pick<Ad4mSpaces, 'media' | 'sources' | 'hears' | 'transcribe' | 'agents' | 'spaceOf' | 'addressOf' | 'placeAt' | 'faceNow'> | undefined;
 
 const phone = (): boolean => innerWidth < 700;
 // A link to one thing is taken out of the address bar before anything else reads it, and kept till it was followed.
@@ -671,6 +672,7 @@ const home = new Home(document.getElementById('app')!, stage, plane, world, {
   call: (id) => void plane.enter(id).then(() => called.press(callPlace(), [])),
   say, nav,
   unveil: () => mySide?.unveil(),
+  app: () => opens('app'),
 });
 doorway.heard = () => (home.look(), mySide?.look(), Sheet.lookAll());
 const strip = new Strip(world, plane, mode);
@@ -1062,11 +1064,12 @@ world.onRefused = (id, values, params) => hands.keep(id, values, params);
 addEventListener('pagehide', () => world.close());
 // Back and forward as in any browser. Where somebody writes the keys are for the text.
 addEventListener('keydown', (e) => {
+  if (layerOpen()) { if (e.altKey && e.key === 'ArrowLeft') e.preventDefault(), layerOpen()!.back(); return; }
   if (!e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.composedPath().some((n) => n instanceof HTMLElement && (/^(input|textarea)$/i.test(n.tagName) || n.isContentEditable))) return;
   e.preventDefault();
   void walk(e.key === 'ArrowLeft' ? -1 : 1);
 });
-addEventListener('mouseup', (e) => { if (e.button === 3 || e.button === 4) e.preventDefault(), void walk(e.button === 3 ? -1 : 1); });
+addEventListener('mouseup', (e) => { if (e.button !== 3 && e.button !== 4) return; e.preventDefault(); if (layerOpen()) e.button === 3 && layerOpen()!.back(); else void walk(e.button === 3 ? -1 : 1); });
 
 /** Who I am: as a space that knows me says it, or as the node does. */
 const me = (): { name: string; did: string; hue: number; picture?: string } => {
@@ -1087,6 +1090,28 @@ const canPicture = (): boolean => {
 /** No node is connected, and there is no machine under the page: what stands for a node then is an example. */
 const offline = (): boolean => !host && !(CHECKS && q.has('machine')) && split(world.node).source === EXAMPLE;
 sheets.offline = () => (offline() ? { going: doorway.way.now === 'going' ? doorway.way.host : undefined } : undefined);
+/** Whether this sign-in may write who I am, as the host says. Nothing while that is not known. */
+const mayMe = (): boolean | undefined => {
+  if (offline()) return undefined;
+  const { source } = split(world.node);
+  const one = sheets.open(source, 'Profile')?.[3].find((r) => r[0] === 'RECORD');
+  return one ? canPicture() : undefined;
+};
+/** Changes my name, my picture or the line about me where everybody reads them: why not, or nothing. */
+const saveMe = async (change: Change): Promise<string> => {
+  const { source } = split(world.node);
+  const one = sheets.open(source, 'Profile')?.[3].find((r) => r[0] === 'RECORD');
+  if (!one) return 'Your host does not answer. Nothing was changed.';
+  const { name, ...rest } = change;
+  const no = await world.does(source, String(one[1]), 'edit', { ...rest, ...(name === undefined ? {} : named(name, Boolean(textOf(one, 'last')))) });
+  if (no) return `It was not changed: ${no.replace(/\.$/, '')}.`;
+  await carrier?.faceNow().catch((e) => console.warn('my face', e));
+  hearMe(joins);
+  return '';
+};
+/** A part of me that waits for a sign-in that may change it: one comes back to it, and to the place one was in. */
+const AGAIN = 'me-again';
+const waitsFor = (): Part | undefined => PARTS.find((p) => p === sessionStorage.getItem(AGAIN));
 /** One's own profile: in Settings, under Account. */
 const toProfile = (then?: 'picture'): void => {
   Sheet.seek({ source: split(world.node).source, name: 'account', ...(then ? { then } : {}) });
@@ -1099,23 +1124,33 @@ const mine = new Mine(look, () => { const { name, did, picture } = me(); return 
 document.body.append(mine.el);
 /** Me: my Coasys ID, my devices and my key log. It opens where the host said enough of that, and `mine` where it did not. */
 const meLayer = mePage(() => [
-  { text: 'Your profile', run: () => toProfile() }, ...(canPicture() ? [{ text: 'Change picture', run: () => toProfile('picture') }] : []),
-  { text: 'My host', run: () => opens('device') }, { text: 'Camera and microphone', run: () => settings('advanced') }, { text: 'All settings', run: () => settings() },
-  { text: 'Connection', run: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click() }, { text: 'How this app looks', run: () => opens('app') },
-]);
+  { text: 'Connection', run: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click() }, { text: 'This app', run: () => opens('app') },
+], { save: saveMe, again: (what) => { sessionStorage.setItem(AGAIN, what); meLayer.close(); void doorway.anew().then((yes) => yes || sessionStorage.removeItem(AGAIN)); } });
 document.body.append(meLayer.el);
 let meKnown: MeKnown = {};
 let meTicket = 0;
+/** What is known of me, with whether this sign-in may change it: the host says that a moment later. */
+let mayNow: boolean | undefined;
+const meTold = (): void => { mayNow = mayMe(); meLayer.show({ ...meKnown, ...(mayNow === undefined ? {} : { may: mayNow }) }); };
+/** Here again with a new sign-in: the part one wanted to change is open. */
+const backToMe = async (): Promise<void> => {
+  const what = waitsFor();
+  if (!what || !(await soon(() => mayMe() !== undefined, 20_000))) return;
+  sessionStorage.removeItem(AGAIN);
+  opens('me');
+  meTold();
+  meLayer.edit(what);
+};
 const hearMe = (line?: Rpc): void => {
   const turn = ++meTicket;
-  const tell = (known: MeKnown): void => { if (turn === meTicket) meLayer.show((meKnown = known)); };
+  const tell = (known: MeKnown): void => { if (turn === meTicket) (meKnown = known), meTold(); };
   if (!line) return meLayer.close(), tell({});
   void readMe(line).then(tell, () => {});
 };
 /** Where I, my device and this app are opened. All ways there lead over this, so that they can lead to other pages. */
 const opens = (what: Opens): void => {
   // What was read of me at the sign-in is shown at once, and asked for again.
-  if (what === 'me' && carrier && enough(meKnown)) return meLayer.open(), hearMe(joins);
+  if (what === 'me' && carrier) return meTold(), meLayer.open(), hearMe(joins);
   if (what !== 'device' || !carrier) return mine.open(what === 'app');
   const host = hostWish(split(world.node).source);
   // Not every node has a row for that: then it is among the devices.
@@ -1281,6 +1316,7 @@ function tell(): void {
     modes: shown === world && id !== world.node ? world.modes(id).filter((m) => (m !== 'view' || !world.map(id)) && (m !== 'raw' || world.modeOf(id) === 'raw')).map((m) => ({ id: m, ...MODES[m] })) : [],
   });
   mySide?.look();
+  if (meLayer.opened && mayMe() !== mayNow) meTold();
   if (!meter.hidden) meter.textContent = `${lastMotion} · ${c.live} live, ${c.preview} preview, ${c.label} label · ${(1000 / screenInterval()).toFixed(0)} Hz`;
 }
 plane.listeners.path.add((path) => {
@@ -1350,7 +1386,7 @@ plane.listeners.path.add((path) => {
 /** The node's line, over which a place is joined: there is one where this sign-in may write. */
 let joins: Rpc | undefined;
 /** After a reload, and after nothing else: where one stood when the page was left. */
-let before = performance.getEntriesByType('navigation').some((e) => (e as PerformanceNavigationTiming).type === 'reload') && !wanted(sessionStorage) ? whereWas<Was>(sessionStorage) : undefined;
+let before = (sessionStorage.getItem('me-again') !== null || performance.getEntriesByType('navigation').some((e) => (e as PerformanceNavigationTiming).type === 'reload')) && !wanted(sessionStorage) ? whereWas<Was>(sessionStorage) : undefined;
 /** Whoever does something meanwhile is left where they are. */
 for (const e of ['pointerdown', 'keydown'] as const) addEventListener(e, () => (before = undefined), { capture: true });
 addEventListener('pagehide', () => { if (carrier && shown === world && !before) keepWhere(sessionStorage, now()); });
@@ -1464,7 +1500,8 @@ if (shown === world)
       joins = line;
       hearMe(line);
       // Who logs out leaves no trace of where they were.
-      if (!spaces && carrier) forgetWhere(sessionStorage), (before = undefined);
+      // Who only signs in anew, to change who they are, comes back to it.
+      if (!spaces && carrier) waitsFor() ? (before = now()) : (forgetWhere(sessionStorage), (before = undefined));
       const before_ = world.links(world.root).length;
       carrier = spaces;
       // A session the door can sign out of: not the node this page carries (the door hides Disconnect there).
@@ -1481,6 +1518,7 @@ if (shown === world)
       if (spaces) {
         document.querySelector('.ad4m dialog .waiting')?.remove();
         void (wanted(sessionStorage) ? follow() : restore());
+        void backToMe();
       }
     }, host),
   );

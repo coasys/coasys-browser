@@ -182,3 +182,5 @@
 .land-ask .extras { flex: none; display: flex; flex-direction: column; gap: 8px; }
 .land-card h3 .named, .card h3 .named { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
 .land-card h3 .named:hover, .card h3 .named:hover { text-decoration: underline dotted; }
+/* On a phone the way to this app is its sign alone. */
+.landed .pill[data-my='app']:not(:has(span)), .pill[data-my='app']:empty { padding: 0 10px; }

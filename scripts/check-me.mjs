@@ -45,7 +45,7 @@ try {
       labelled: d?.getAttribute('aria-labelledby') ?? '',
       title: h?.textContent ?? '',
       titleId: h?.id ?? '',
-      focus: active?.getAttribute?.('aria-label') ?? '',
+      focus: active?.textContent ?? '',
       inDialog: Boolean(d && active && d.contains(active)),
       text: d?.textContent ?? '',
       html: d?.innerHTML ?? '',
@@ -61,8 +61,8 @@ try {
   ok('what it was told is there, in the layer only', want.every((line) => shown.text.includes(line)) && shown.title === 'Ada', want.filter((line) => !shown.text.includes(line)));
   ok('a key, a token and the words node and executor are not', !/z6Mk|salt|proof|offer|grant-secret|store\.example|\b(node|executor)\b/i.test(`${shown.text}\n${shown.html}`) && !/\b(abandon|zoo|legal|wine)\b/.test(shown.text), shown.text.slice(0, 400));
   const ways = await page.locator('dialog.me-page [data-way]').allInnerTexts();
-  ok('below are the ways to all the small page led to', ['Your profile', 'My host', 'Camera and microphone', 'All settings', 'Connection', 'How this app looks'].every((w) => ways.includes(w)), ways);
-  await page.locator('dialog.me-page [data-way="how this app looks"]').click();
+  ok('from here one goes to the connection and to this app, and not into the settings', ways.join() === 'Connection,This app', ways);
+  await page.locator('dialog.me-page [data-way="this app"]').click();
   ok('one of them closes it and opens the looks', await page.evaluate(() => !window.browser.me.opened && document.querySelector('dialog.mine').open && Boolean(document.querySelector('dialog.mine [data-look]'))));
   await page.evaluate(() => { document.querySelector('dialog.mine').close(); window.browser.me.open(); });
   const face = await page.evaluate(() => {
@@ -70,7 +70,7 @@ try {
     const ring = document.querySelector('dialog.me-page .me-face')?.getBoundingClientRect();
     const head = document.querySelector('dialog.me-page header')?.getBoundingClientRect();
     const main = document.querySelector('dialog.me-page main')?.getBoundingClientRect();
-    const button = document.querySelector('dialog.me-page .me-x')?.getBoundingClientRect();
+    const button = document.querySelector('dialog.me-page .layer-x')?.getBoundingClientRect();
     return {
       src: img?.getAttribute('src')?.slice(0, 15) ?? '',
       alt: img?.getAttribute('alt') ?? '',
@@ -81,7 +81,7 @@ try {
   });
   ok('the picture is the one it was given, beside the rest, and close is large enough to press', face.src === 'data:image/png;' && face.alt === 'Ada' && face.ring === 224 && face.beside && face.target, face);
 
-  await page.locator('dialog.me-page .me-x').focus();
+  await page.locator('dialog.me-page .layer-x').focus();
   await page.keyboard.press('Tab');
   ok('Tab stays in the layer', await page.evaluate(() => { const d = document.querySelector('dialog.me-page'); return d.contains(document.activeElement); }));
 
@@ -102,7 +102,7 @@ try {
   ok('Escape closes it and the focus leaves it', shut.opened === false && shut.open === false && shut.inside === false, shut);
   await page.evaluate(() => window.browser.me.open());
   ok('it opens again', await page.evaluate(() => window.browser.me.opened && document.querySelector('dialog.me-page').open));
-  await page.locator('dialog.me-page .me-x').click();
+  await page.locator('dialog.me-page .layer-x').click();
   const closed = await page.evaluate(() => {
     const d = document.querySelector('dialog.me-page');
     return { opened: window.browser.me.opened, open: d.open, inside: d.contains(document.activeElement) };

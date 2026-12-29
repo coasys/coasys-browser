@@ -2,9 +2,32 @@
 
 [README](../README.md) · [Node](node.md) · [Checks](checks.md)
 
-Me is the person at this host: the face, the name, the Coasys ID, one line for each device, and the key log in plain words. It is a layer of its own (`web/src/me/page.ts`). It can open and close. It does not know where it hangs. A press on your face opens it, when the host has said a Coasys ID and what belongs to it. Otherwise the small page with the name and the looks opens, as before. `?me=page` opens it at once.
+Me is the person at this host: the face, the name, a line about oneself, the Coasys ID, one line for each device, and the key log in plain words. It is a layer over the page (`web/src/me/layer.ts`, `web/src/me/page.ts`): it slides up, and goes with Esc, with Close, and with Back of the browser or the phone. The camera does not move for it. A press on your face opens it. `?me=page` opens it at once.
 
 What is not known is not shown. A device whose name is not known is "a device". Where the log marked a key as a sign-in, the line says "a sign-in".
+
+## What you change here
+
+The picture, the name and the line about you, each with one press. A picture comes from a file, from the camera, or pasted (`web/src/me/picture.ts`). It is moved and made larger under a round window, cut square and drawn anew, at most 512 points on a side and 150 KB, webp or jpeg. So nothing the photo said beside the picture is kept: no place, no time, no camera.
+
+It is written into your public profile at the host (`agent.updateProfile`). Only the links that change are others after it. All the rest stay, with who signed them and when. Everybody who meets you can read it.
+
+- Here it is seen at once: in Me, on the line of the home, in the corner, on the map, in a call and in the chat.
+- Whoever is in a perspective with you is told that your profile is another, and their page reads it again. At the same host that is a few seconds. **A host keeps the profiles of people at other hosts for five minutes**, and gives the old one till then. No page can ask it for a newer one, so the page asks again every half minute.
+
+### The right to change it
+
+Coasys Connect is asked for `agent` UPDATE, in one sentence: "Change your name and picture". Who signed in before that, or to look only, has not got it. Then Me says so, with a button for a new sign-in that comes back to the same spot.
+
+There is no smaller right: AD4M has one for all of these. Read in `rust-executor/src` of `ad4m` origin/dev 9dbdb2b097, every call that checks it:
+
+| Whose sign-in | What it opens |
+|---|---|
+| Everybody's | `agent.updateProfile` (all of the public profile, and the language for direct messages); `agent.removeApp`, `agent.revokeToken` (ends the access of apps to this agent); `user.revokeAllSessions` (signs a guest out everywhere); `runtime.notifications`, `createNotification`, `updateNotification`, `deleteNotification`; `identity.openOffer`, `identity.inboxPut` (both pass on what the master key signed) |
+| A guest's, for their own agent only | `identity.publish`, `claimOffer`, `recordPut`, `postRequest`, `deleteRequest`; `hosting.setHotWallet` (where a guest is paid); `user.endAllSessions`. `identity.unlinkSelf` only for a login of the guest's own, never for an app |
+| One for the host's own agent | `agent.lock` (needs the passphrase); `runtime.exportData` (writes the host's data into a file on that computer); `agent.addEntanglementProofs`, `deleteEntanglementProofs` |
+
+This page calls the first of them from Me, and the others only where their own setting stands.
 
 ## What it can know
 
@@ -19,8 +42,4 @@ The log the host gives has no dates, so none are shown. A key, a salt, a proof a
 
 Adding a device, removing one, replacing the master key, and using the recovery phrase need the master key. When a Coasys ID is known, each of those is said to be on your phone. The phrase itself is never on this page.
 
-## What this step is not
-
-Choosing light or dark, the camera, the microphone, what the app remembers, and signing out are not on this page itself. Below, buttons lead to each of them: your profile, your host, the camera and microphone, all settings, the connection, and how the app looks. Nothing on this layer is saved.
-
-How it is checked: `scripts/check-me.mjs`, with the page served and no host. [Checks](checks.md#without-a-node).
+How it is checked: `scripts/check-me.mjs`, with the page served and no host, and `scripts/check-self.mjs`, by two people at two hosts and a guest with the right and without. [Checks](checks.md#without-a-node).

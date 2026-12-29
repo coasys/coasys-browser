@@ -1,15 +1,11 @@
 /**
  * Me, as a layer of its own. It can open and close. It does not know where it hangs, and it does not ask
- * anybody: it draws what it was given (`show`), and leaves out whatever was not. `ways` lead on from it, and close it.
+ * anybody: it draws what it was given (`show`), and leaves out whatever was not. What one changes of oneself, the
+ * picture, the name and a line, goes to `does`, which says how that went.
  */
-import { PHONE, type MeKnown } from './words';
-
-const el = (tag: string, cls = '', text = ''): HTMLElement => {
-  const made = document.createElement(tag);
-  if (cls) made.className = cls;
-  if (text) made.textContent = text;
-  return made;
-};
+import { el, layer, press } from './layer';
+import { chooser } from './picture';
+import { type Change, PHONE, type MeKnown } from './words';
 
 export interface MePage {
   readonly el: HTMLDialogElement;
@@ -17,9 +13,20 @@ export interface MePage {
   open(): void;
   close(): void;
   show(known: MeKnown): void;
+  /** One of the three is opened to be changed. */
+  edit(what: Part): void;
+}
+export type Part = 'picture' | 'name' | 'about';
+export const PARTS: readonly Part[] = ['picture', 'name', 'about'];
+export interface MeDoes {
+  /** Written where everybody reads it: why it was not, or nothing. */
+  save(change: Change): Promise<string>;
+  /** This sign-in may not: a new one is asked for that may, and it comes back to that part. */
+  again(what: Part): void;
 }
 
 const PICTURE = /^data:image\//i;
+const LONG = { name: 60, about: 400 };
 
 const section = (title: string, id: string, lead: string): HTMLElement => {
   const box = el('section');
@@ -38,88 +45,130 @@ const line = (name: string, detail?: string): HTMLElement => {
 };
 
 /** The face, the name, the Coasys ID, one line per device, the key log, and what stays on your phone. */
-export function mePage(ways: () => { text: string; run: () => void }[] = () => []): MePage {
-  const root = document.createElement('dialog');
-  root.className = 'me-page';
-  root.setAttribute('role', 'dialog');
-  root.setAttribute('aria-modal', 'true');
-  root.setAttribute('aria-labelledby', 'me-title');
-  root.setAttribute('data-me', 'page');
-  const bar = el('div', 'me-bar');
-  const closeBtn = el('button', 'me-x', 'Close');
-  closeBtn.setAttribute('type', 'button');
-  closeBtn.setAttribute('aria-label', 'Close');
-  bar.append(closeBtn);
+export function mePage(ways: () => { text: string; run: () => void }[] = () => [], does?: MeDoes): MePage {
+  let known: MeKnown = {};
+  let editing: Part | undefined;
+  let stop = (): void => {};
+  const it = layer('me', 'me-title', () => {}, () => over(false));
+  it.el.className = 'layer me-page';
+  it.el.setAttribute('data-me', 'page');
   const cols = el('div', 'me-cols');
-  root.append(bar, cols);
+  it.body.append(cols);
 
-  let opened = false;
-  let back: HTMLElement | undefined;
-
-  const shut = (): void => {
-    if (!opened) return;
-    opened = false;
-    const there = back;
-    back = undefined;
-    const leave = (): void => {
-      const stuck = document.activeElement;
-      if (stuck instanceof HTMLElement && root.contains(stuck)) stuck.blur?.();
+  /** What was being changed is over: it is drawn as it is now, and the keys go back to where they were. */
+  function over(draws = true): void {
+    const was = editing;
+    editing = undefined;
+    stop();
+    stop = () => {};
+    if (!draws) return void (was && draw());
+    draw();
+    if (was) cols.querySelector<HTMLElement>(`[data-change="${was}"]`)?.focus();
+  }
+  const save = async (change: Change): Promise<string> => {
+    const no = (await does!.save(change)) || '';
+    if (no) return no;
+    // Seen at once: what was read of it anew comes after.
+    known = { ...known, ...change, ...(change.picture === '' ? { picture: undefined } : {}) };
+    over();
+    return '';
+  };
+  const writer = (what: 'name' | 'about'): HTMLElement => {
+    const form = el('form', 'me-write');
+    const field = el(what === 'name' ? 'input' : 'textarea', 'me-field') as HTMLInputElement | HTMLTextAreaElement;
+    field.value = known[what] ?? '';
+    field.setAttribute('maxlength', String(LONG[what]));
+    field.setAttribute('name', what);
+    field.setAttribute('autocomplete', what === 'name' ? 'name' : 'off');
+    field.setAttribute('aria-label', what === 'name' ? 'Your name' : 'A line about you');
+    const note = el('p', 'me-note');
+    note.setAttribute('role', 'alert');
+    const go = el('button', 'fill', 'Save');
+    go.setAttribute('type', 'submit');
+    const row = el('div', 'me-row');
+    row.append(go, press('Cancel', () => over(), 'quiet'));
+    form.append(field, note, row);
+    const send = (): void => {
+      const text = field.value.replace(/\s+/g, ' ').trim();
+      if (go.disabled) return;
+      if (text === (known[what] ?? '')) return over();
+      go.disabled = field.disabled = true;
+      go.textContent = 'Saving…';
+      note.textContent = '';
+      void save({ [what]: text }).then((no) => {
+        if (!no) return;
+        go.disabled = field.disabled = false;
+        go.textContent = 'Save';
+        note.textContent = no;
+        field.focus();
+      });
     };
-    leave();
-    if (typeof root.close === 'function') { if (root.open) root.close(); }
-    else root.removeAttribute('open');
-    if (there) there.focus();
-    leave();
+    form.addEventListener('submit', (e) => { e.preventDefault(); send(); });
+    form.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) e.preventDefault(), send();
+      // Only the writing is over, and not the page.
+      if (e.key === 'Escape') e.preventDefault(), e.stopPropagation(), over();
+    });
+    return form;
   };
-  const open = (): void => {
-    if (opened) return;
-    opened = true;
-    const active = document.activeElement;
-    back = active instanceof HTMLElement && !root.contains(active) ? active : undefined;
-    try {
-      if (typeof root.showModal === 'function') root.showModal();
-      else root.setAttribute('open', '');
-    } catch {
-      root.setAttribute('open', '');
-    }
-    closeBtn.focus();
+  const change = (what: Part, text: string, says = text): HTMLElement => {
+    const b = press(text, () => edit(what), 'me-change');
+    b.setAttribute('data-change', what);
+    b.setAttribute('aria-label', says);
+    return b;
   };
-  closeBtn.addEventListener('click', () => shut());
-  root.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation?.();
-      shut();
-      return;
-    }
-    if (e.key !== 'Tab' || !opened) return;
-    const list = [...root.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea')].filter((item) => !item.hasAttribute('disabled'));
-    const first = list[0];
-    const last = list[list.length - 1];
-    if (!first || !last) return;
-    const active = document.activeElement;
-    if (e.shiftKey ? active === first || !root.contains(active) : active === last || !root.contains(active)) {
-      e.preventDefault();
-      (e.shiftKey ? last : first).focus();
-    }
-  });
-  root.addEventListener('cancel', (e) => { e.preventDefault(); shut(); });
 
-  const show = (known: MeKnown): void => {
+  function edit(what: Part): void {
+    if (!does || !known.may) return;
+    stop();
+    stop = () => {};
+    editing = what;
+    draw();
+    cols.querySelector<HTMLElement>(what === 'picture' ? '.me-choose button' : '.me-field')?.focus();
+  }
+
+  function draw(): void {
+    const shown = known.picture && PICTURE.test(known.picture) ? known.picture : undefined;
+    const may = Boolean(does && known.may);
     const head = el('header', 'me-side');
-    if (known.picture && PICTURE.test(known.picture)) {
-      const face = el('div', 'me-face');
-      const img = el('img');
-      const alt = known.name || 'Your picture';
-      img.setAttribute('alt', alt);
-      img.setAttribute('src', known.picture);
-      face.append(img);
-      head.append(face);
+    if (editing === 'picture') {
+      const it = chooser((picture) => save({ picture }), () => over(), Boolean(shown));
+      stop = it.stop;
+      it.el.addEventListener('keydown', (e) => { if (e.key === 'Escape') e.preventDefault(), e.stopPropagation(), over(); });
+      head.append(it.el);
+    } else {
+      if (shown || may) {
+        const face = el('div', 'me-face');
+        if (shown) {
+          const img = el('img');
+          img.setAttribute('alt', known.name || 'Your picture');
+          img.setAttribute('src', shown);
+          face.append(img);
+        } else face.append(el('span', '', [...(known.name ?? '')][0]?.toUpperCase() ?? ''));
+        head.append(face);
+      }
+      if (may) head.append(change('picture', shown ? 'Change picture' : 'Add a picture'));
     }
-    const title = el('h1', '', known.name || 'Me');
+    const title = el('h1', editing === 'name' ? 'unseen' : '', known.name || 'Me');
     title.setAttribute('id', 'me-title');
-    head.append(title);
-    if (known.about) head.append(el('p', 'me-about', known.about));
+    if (editing === 'name') head.append(title, writer('name'));
+    else {
+      const row = el('div', 'me-named');
+      row.append(title);
+      if (may) row.append(change('name', known.name ? 'Change' : 'Add your name', known.name ? 'Change your name' : 'Add your name'));
+      head.append(row);
+    }
+    if (editing === 'about') head.append(writer('about'));
+    else {
+      if (known.about) head.append(el('p', 'me-about', known.about));
+      if (may) head.append(change('about', known.about ? 'Change this line' : 'Add a line about you'));
+    }
+    if (may) head.append(el('p', 'me-public', 'Everybody who meets you can see your picture, your name and this line.'));
+    else if (does && known.may === false) {
+      const no = el('div', 'me-may');
+      no.append(el('p', '', 'This sign-in may not change your picture, your name or the line about you.'), press('Sign in again to change this', () => does.again('name'), 'fill'));
+      head.append(no);
+    }
     if (known.id) {
       const id = el('p', 'me-id');
       id.append(el('span', 'what', 'Coasys ID'), el('span', 'did', known.id));
@@ -127,7 +176,7 @@ export function mePage(ways: () => { text: string; run: () => void }[] = () => [
     } else if (known.noId) head.append(el('p', 'me-none', 'This host has no Coasys ID.'));
 
     const main = el('main');
-    const any = Boolean(known.name || known.about || (known.picture && PICTURE.test(known.picture)) || known.id || known.noId || known.devices || known.log);
+    const any = Boolean(known.name || known.about || shown || known.id || known.noId || known.devices || known.log || may);
     if (!any) {
       const none = el('p', 'me-none', 'Nothing of you is known from this host.');
       none.setAttribute('role', 'status');
@@ -158,27 +207,32 @@ export function mePage(ways: () => { text: string; run: () => void }[] = () => [
       box.append(list);
       main.append(box);
     }
-    const on = known.id ? ways() : [];
+    const on = any ? ways() : [];
     if (on.length) {
-      const box = section('More of you and this app', 'me-more', 'Your profile, your host, and how this app works.');
       const row = el('div', 'me-ways');
       for (const way of on) {
-        const b = el('button', 'me-way', way.text);
-        b.setAttribute('type', 'button');
+        const b = press(way.text, () => { it.close(); way.run(); }, 'me-way');
         b.setAttribute('data-way', way.text.toLowerCase());
-        b.addEventListener('click', () => { shut(); way.run(); });
         row.append(b);
       }
-      box.append(row);
-      main.append(box);
+      main.append(row);
     }
     // What had the focus is made anew.
-    const had = cols.contains(document.activeElement) ? document.activeElement?.getAttribute('data-way') : undefined;
+    const at = document.activeElement;
+    const had = cols.contains(at) ? (['data-way', 'data-change'] as const).map((k) => [k, at?.getAttribute(k)] as const).find(([, v]) => v) : undefined;
     cols.replaceChildren();
     cols.append(head, main);
-    if (had) (cols.querySelector<HTMLElement>(`[data-way="${had}"]`) ?? closeBtn).focus();
-  };
+    if (had) cols.querySelector<HTMLElement>(`[${had[0]}="${had[1]}"]`)?.focus();
+  }
 
-  show({});
-  return { el: root, get opened() { return opened; }, open, close: shut, show };
+  draw();
+  return {
+    el: it.el,
+    get opened() { return it.opened; },
+    open: () => it.open(),
+    close: () => it.close(),
+    // Who is writing something is not interrupted: what came in is drawn when that is over.
+    show(now) { known = now; if (!editing) draw(); },
+    edit,
+  };
 }

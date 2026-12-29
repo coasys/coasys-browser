@@ -14,6 +14,8 @@ export const doorway = {
   heard: () => {},
   /** Inside a press: at the node it is about, without asking which. */
   signIn: () => {},
+  /** Inside a press: the same, to write too, also where one is signed in already. Whether that became another sign-in. */
+  anew: (): Promise<boolean> => Promise.resolve(false),
   /** Asks for a node. */
   other: () => {},
   /** Out, and the node is forgotten. */

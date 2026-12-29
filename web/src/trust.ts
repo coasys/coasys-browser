@@ -133,7 +133,7 @@ export function say(action: Tree, open: Open): Said {
           const about = quoted(textOf(kindTree, 'LABEL') ?? textOf(kindTree, 'FOR') ?? '');
           // Only what is said about the flow: nothing of how a thing moves is another.
           const facts = factsIn(kindTree);
-          if (part(kindTree, 'MEND')) return [`This names the kind of ${quoted(textOf(kindTree, 'NAME') ?? '')} in ${place}${all} the way AD4M looks for it, so that the flow begins by itself where a call brings something new. Nothing that is here changes.`, 'mend a flow'];
+          if (part(kindTree, 'MEND')) return [`This names the kind of ${quoted(textOf(kindTree, 'NAME') ?? '')} in ${place}${all} the way AD4M looks for it, so that other programs and agents are offered this flow for such a thing. Nothing that is here changes.`, 'mend a flow'];
           if (!states.length && !steps.length) return [`This says more about how a ${about} moves in ${place}${all}: ${[facts.says && quoted(facts.says), facts.gives && `what comes out is ${facts.gives.map((g) => quoted(g)).join(', ')}`, facts.many && { in: 'many become one', out: 'one becomes many', both: 'many go in and many come out' }[facts.many]].filter(Boolean).join(', ')}. Nothing moves in another way.`, 'say more about a flow'];
           return [`This changes how a ${about} moves in ${place}${all}: ${[states.length && `it can be ${names(states)}`, steps.length && `there ${steps.length > 1 ? 'are the steps' : 'is the step'} ${names(steps)}`].filter(Boolean).join(', and ')}. States and steps can not be taken away again.`, 'change how things move'];
         }

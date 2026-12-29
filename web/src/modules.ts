@@ -73,7 +73,7 @@ export function modulesOf(facts: DnaFacts, sets: KindSet[]): { modules: Module[]
  * flow that is there, so nothing that is made changes, and what somebody here said themselves stays.
  */
 export function saysMore(m: Module): Tree[] {
-  // A flow that names its kind in the old way is not found by AD4M for a new thing, whoever brought it.
+  // AD4M does not offer a flow that names its kind in the old way for any thing, whoever brought it.
   const old = m.kinds.flatMap((k) => k.flows.filter((f) => f.whole?.old).map((f) => n('FLOW', null, n('NAME', f.name), n('FOR', k.name), n('MEND'))));
   return [...old, ...(m.set?.bundle?.[3] ?? []).filter((c) => c[0] === 'FLOW').flatMap((f) => {
     const [name, of] = [textOf(f, 'NAME')!, textOf(f, 'FOR')!];

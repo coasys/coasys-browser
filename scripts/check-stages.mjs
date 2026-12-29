@@ -5,7 +5,7 @@
  *
  * With MODEL_PORT, after `world-suggest.mjs`, also what a call suggests about a state that is there (`fake-model.mjs`).
  *
- *   PORT=… [AD4M_WORLD=…] [MODEL_PORT=…] [PART=dark|light|old|nodes|talk] node scripts/check-stages.mjs [folder for pictures]
+ *   PORT=… [AD4M_WORLD=…] [MODEL_PORT=…] [PART=dark|light|old|nodes|mend|talk] node scripts/check-stages.mjs [folder for pictures]
  */
 import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
@@ -244,6 +244,35 @@ async function nodes() {
   if (shots) await Promise.all([shot(m, 'nodes-mira'), shot(y, 'nodes-yuki')]);
   ok('nodes: no error on either page', !m.errors.length && !y.errors.length, [m.errors, y.errors]);
 }
+/** Flows written in the old way of this browser name the address of their kind, and AD4M looks for its name: they are read as before, and mended with one press. */
+async function mend() {
+  const { SHACLFlow, SHACLShape, Literal } = createRequire(new URL('../web/package.json', import.meta.url))('@coasys/ad4m');
+  const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
+  const mira = new Ad4mClient(world.mira.url, world.mira.admin);
+  const p = await mira.perspective.add('Old tasks');
+  const TASK = 'coasys://dna/tasks/Task';
+  const type = { path: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', name: 'type', has_value: TASK, min_count: 1, max_count: 1 };
+  const flag = [{ action: 'addLink', source: 'this', predicate: type.path, target: TASK }];
+  await p.registerShapes([SHACLShape.fromJSON({ target_class: TASK, properties: [type, { path: `${TASK}.title`, name: 'title', datatype: 'http://www.w3.org/2001/XMLSchema#string', min_count: 1, max_count: 1, writable: true, setter: [{ action: 'setSingleTarget', source: 'this', predicate: `${TASK}.title`, target: 'value' }] }], constructor_actions: flag, destructor_actions: [{ ...flag[0], action: 'removeLink' }] })]);
+  const flow = new SHACLFlow('Doing', 'coasys://dna/tasks/');
+  flow.inputTypes = [TASK];
+  ['open', 'doing', 'done'].forEach((name, value) => flow.addState({ name, value }));
+  for (const [actionName, fromState, toState] of [['begin', 'open', 'doing'], ['put back', 'doing', 'open'], ['finish', 'doing', 'done'], ['open again', 'done', 'open']]) flow.addTransition({ actionName, fromState, toState, actions: [] });
+  const name = Literal.from('Doing').toUrl();
+  await p.addLinks([...flow.toLinks(), { source: 'ad4m://self', predicate: 'ad4m://has_flow', target: name }, { source: name, predicate: 'ad4m://flow_uri', target: flow.flowUri }]);
+  await p.mutate([{ op: 'create', class: TASK, id: 'soa://t/task', values: { title: 'Sweep the yard' } }], { returns: { kind: 'none' } });
+  const w = await open({ url: world.mira.url, token: world.mira.token ?? world.mira.admin });
+  const at = sourceOf(world.mira, p.uuid);
+  await w.go(`${at}|`);
+  ok('old form: AD4M finds no flow for a task', (await p.availableFlows('soa://t/task')).length === 0);
+  ok('old form: the page reads it all the same', await poll(async () => /NAME Doing.begin/.test(await w.tree(at, 'soa://t/task')), 15_000), await w.tree(at, 'soa://t/task'));
+  await w.go(`${at}|`, `${at}|/?@tasks`);
+  await w.page.locator('.dna-update').click();
+  // First what AD4M looks for, and then what the set says more by now: each is asked.
+  while (await w.page.waitForSelector('dialog.trust', { timeout: 2500 }).then(() => true, () => false)) { await w.page.locator('dialog.trust button[name=do]').click(); await w.page.waitForSelector('dialog.trust', { state: 'detached' }); }
+  ok('old form: mended, AD4M finds it', await poll(async () => (await p.availableFlows('soa://t/task')).join() === 'Doing', 15_000), await p.availableFlows('soa://t/task'));
+  ok('old form: and it is still one flow, with its states', await poll(async () => /NAME Doing.begin/.test(await w.tree(at, 'soa://t/task')), 8000) && (await p.sdnaFlows()).join() === 'Doing' && !w.errors.length, w.errors);
+}
 /** What a call suggests about states that are there: a leaf and a part more are kept by a person; that something is true is not even shown. */
 async function talk() {
   const { ask } = await import('./ask-node.mjs');
@@ -273,11 +302,14 @@ async function talk() {
   await p.until(() => /STATE waiting/.test(window.browser.engine.open(window.browser.calls.where.source, `found:${window.browser.calls.where.id}`)), null, 20000);
   const node = await ask(world.mira);
   await node('perspective.mutate', { uuid: world.count.uuid, ops: [`So ${word} it is.`, 'The sand is small enough now, one of us does it in a day.', 'Then we write it down.'].map((text, i) => ({ op: 'create', class: 'Word', id: `w://${word}-${i}`, values: { text, on: id } })) });
+  const begun = async (about) => (await node('perspective.queryLinks', { uuid: world.count.uuid, predicate: 'ad4m://flow/base', target: about })).length;
   const waits = () => p.page.evaluate(() => { const c = window.browser.calls.where; return window.browser.maybes.waiting(c.source, c.id).map((s) => [s.name, s.change ?? '', s.up?.name ?? '']); });
   const come = await poll(async () => (await waits()).length >= 2, 45_000);
   const list = await waits();
   ok('talk: “this is a leaf” is suggested at the state it is about, and a new part below its state', come && list.some(([n, c]) => n === LEAF && /leaf/.test(c)) && list.some(([n, c, up]) => n === NEW && !c && up === UP), list);
   ok('talk: that something is true no model suggests', !list.some(([n]) => n === DONE), list);
+  const fresh = (await node('perspective.queryLinks', { uuid: world.count.uuid, predicate: 'soa://title' })).find((l) => decodeURIComponent(l.data.target).endsWith(NEW))?.data.source;
+  ok('talk: no run is begun for the new one: AD4M does that only for flows a call was told to look after, and the browser names none', fresh && (await begun(fresh)) === 0, [fresh, fresh && await begun(fresh)]);
   ok('talk: until somebody keeps it the colour is as it was', (await thing(p, at, LEAF)).colour === was);
   await shot(p, 'talk-suggests');
   await p.page.evaluate(async (name) => { const { calls, maybes, world: w } = window.browser; const s = maybes.waiting(calls.where.source, calls.where.id).find((x) => x.name === name); await w.port?.answerTo?.(s.source, window.browser.send(s.source, s.address, 'keep', {})) ?? window.browser.send(s.source, s.address, 'keep', {}); }, LEAF);
@@ -297,6 +329,6 @@ async function mcp({ admin }, port) {
   await call('notifications/initialized', {});
   return async (name, args) => { const text = (await call('tools/call', { name, arguments: args }))?.result?.content?.[0]?.text; let out; try { out = JSON.parse(text); } catch { out = /^Error|^Expression/.test(text ?? 'Error') ? { error: text } : text; } if (out.error) throw new Error(`${name}: ${JSON.stringify(out.error)}`); return out; };
 }
-await Promise.all([...['dark', 'light'].filter(does).map(page), ...(does('old') ? [old()] : []), ...(does('nodes') && process.env.AD4M_WORLD && !process.env.MODEL_PORT ? [nodes()] : []), ...(does('talk') && process.env.AD4M_WORLD && process.env.MODEL_PORT ? [talk()] : [])]).catch((e) => ok(`it went through: ${e.stack?.slice(0, 700)}`, false));
+await Promise.all([...['dark', 'light'].filter(does).map(page), ...(does('old') ? [old()] : []), ...(does('nodes') && process.env.AD4M_WORLD && !process.env.MODEL_PORT ? [nodes()] : []), ...(does('mend') && process.env.AD4M_WORLD && !process.env.MODEL_PORT ? [mend()] : []), ...(does('talk') && process.env.AD4M_WORLD && process.env.MODEL_PORT ? [talk()] : [])]).catch((e) => ok(`it went through: ${e.stack?.slice(0, 700)}`, false));
 await browser.close();
 end();

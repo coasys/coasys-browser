@@ -61,6 +61,10 @@ export interface Writer {
    * and the link language's report. Absent when this caller may not read it.
    */
   status?(uuid: string): Promise<unknown>;
+  /** What its link language wrote, after a line one has. Absent when this caller may not read it. */
+  wrote?(uuid: string, after?: number): Promise<unknown>;
+  /** What Holochain says of its network at this node, or why that is not to be had. */
+  holochain?(): Promise<{ metrics: string; infos: string[] } | { no: string }>;
   /** The DIDs of the others in it, as far as this executor knows them. */
   members(uuid: string): Promise<string[]>;
   /** The online status of its agents, as links. */
@@ -245,6 +249,18 @@ export class NodeSource implements PageSource {
     },
     knows: (uuid) => [PEOPLE.members, PEOPLE.online].every((name) => Boolean(MAP.methods[name]) && may(name, MAP.methods[name], this.caller, uuid).open),
     status: (uuid) => (this.allows('perspective.status', uuid) ? this.rpc.call('perspective.status', { uuid }) : Promise.resolve(undefined)),
+    wrote: (uuid, after) => (this.allows('perspective.languageLog', uuid) ? this.rpc.call('perspective.languageLog', { uuid, minLevel: 'trace', ...(after === undefined ? {} : { after }) }) : Promise.resolve(undefined)),
+    holochain: async () => {
+      const no = 'This sign-in may not read what Holochain says of its network. Whoever runs this host can.';
+      if (!this.allows('runtime.networkMetrics') || !this.allows('runtime.hcAgentInfos')) return { no };
+      try {
+        const [metrics, infos] = await Promise.all([this.rpc.call('runtime.networkMetrics'), this.rpc.call('runtime.hcAgentInfos')]);
+        return { metrics: String(metrics ?? ''), infos: ((infos ?? []) as unknown[]).map(String) };
+      } catch (e) {
+        const { code, message = '' } = e as RpcError;
+        return { no: /disabled/i.test(message) ? 'Holochain is not running at this host.' : [401, 403].includes(code) ? no : 'Holochain at this host did not answer.' };
+      }
+    },
     members: async (uuid) => {
       // Who is online belongs to it too: the list of members holds one agent of each other executor only.
       const [list, online] = await Promise.all([this.rpc.call(PEOPLE.members, { uuid }) as Promise<string[]>, this.records.online(uuid).catch(() => [])]);

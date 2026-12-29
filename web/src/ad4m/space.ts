@@ -242,17 +242,21 @@ export class Ad4mSpace implements PageSource {
     const { uuid, sharedUrl, name } = this.handle;
     if (!sharedUrl) return (this.begun = true), uuid;
     if (!this.unwatchLook) {
-      this.unwatchLook = this.reader.watch(uuid, (l) => { if (!this.looks && (l.predicate === SPACE.uuid || l.predicate === SPACE.url)) this.lookTimer ||= setTimeout(() => ((this.lookTimer = 0), this.askLook()), TOGETHER); });
+      this.unwatchLook = this.reader.watch(uuid, (l) => { if (l.author) this.passed?.(l.author); if (!this.looks && (l.predicate === SPACE.uuid || l.predicate === SPACE.url)) this.lookTimer ||= setTimeout(() => ((this.lookTimer = 0), this.askLook()), TOGETHER); });
       this.askLook();
     }
     return this.looks ?? (this.begun || (this.looks === undefined && !name.startsWith(SCHEME)) ? uuid : sharedUrl);
   }
   /** Over what it is shared, in words. Empty: the node did not say. */
-  private over?: string;
+  private over?: Awaited<ReturnType<NonNullable<Reader['over']>>> | null;
+  /** A statement came or went, and who made it. For who shows that something moves. */
+  passed?: (author: string) => void;
+  /** What the executor said of how it stands (`perspective.status`), when that was asked for here. */
+  stated?: (status: unknown) => void;
   private askOver(): void {
     this.ask('over', async () => {
       // A node that may not say it leaves the line out: nothing is asked again.
-      this.over = await this.reader.over!(this.handle.uuid).catch(() => '');
+      this.over = (await this.reader.over!(this.handle.uuid).catch(() => undefined)) ?? null;
       if (this.over) this.log.push({ address: '' });
     });
   }
@@ -1041,6 +1045,7 @@ export class Ad4mSpace implements PageSource {
     void this.writer!.status!(this.handle.uuid).then((raw) => {
       if (!this.keyHold || gen !== this.keyGen) return;
       this.keyStatus = raw as KeyWaitStatus;
+      if (raw) this.stated?.(raw);
       this.applyKey();
     }, (error: unknown) => { if (this.keyHold && gen === this.keyGen && stopAsking(error)) this.stopKey(); });
   }
@@ -1074,7 +1079,7 @@ export class Ad4mSpace implements PageSource {
     const { uuid, sharedUrl, state } = this.handle;
     const tree = n(sharedUrl ? 'NEIGHBOURHOOD' : 'PERSPECTIVE', uuid, n('NAME', this.name), n('ADDRESS', this.address), n('LOOK', this.look), n('ME', this.reader.me));
     if (state) tree[3].push(n('STATE', state));
-    if (sharedUrl && this.over) tree[3].push(n('OVER', this.over));
+    if (sharedUrl && this.over) tree[3].push(...(this.over.say ? [n('OVER', this.over.say)] : []), n('WAY', this.over.way, n('NAME', this.over.name), n('HOST', this.over.host)));
     else if (sharedUrl && this.over === undefined && this.reader.over) this.askOver();
     // How it stands with the others, in one word for whoever draws it. Nothing when all is well, or not known.
     const how = sharedUrl || state !== 'PRIVATE' ? HOW[state ?? ''] : undefined;
@@ -1138,7 +1143,7 @@ export class Ad4mSpace implements PageSource {
 
   // ---- what it looks like from outside ----
 
-  private face: { at: number; busy: boolean; about?: { whatFor?: string; hue?: number; picture?: string; cover?: string }; there: string[]; seen: Glimpse; seenTwice?: boolean } = { at: 0, busy: false, there: [], seen: new Glimpse() };
+  private face: { at: number; busy: boolean; about?: { whatFor?: string; hue?: number; picture?: string; cover?: string }; there: string[]; /** Who is online there, as far as the language says. */ on?: string[]; seen: Glimpse; seenTwice?: boolean } = { at: 0, busy: false, there: [], seen: new Glimpse() };
   /**
    * Somebody sees it from outside: its own record (`FACE`: a sentence, a colour, a picture), who is in it, and whether some of
    * them are in a call now. Three small questions, again when somebody still looks after a while. None of its content.
@@ -1150,7 +1155,7 @@ export class Ad4mSpace implements PageSource {
     const again = face.at > 0;
     face.busy = true;
     const { uuid, sharedUrl } = this.handle;
-    const before = JSON.stringify([face.about, face.there]);
+    const before = JSON.stringify([face.about, face.there, face.on]);
     const own = async () => {
       // For a kind it does not have a node waits 20 seconds, and with eight such questions on one line it answers nothing else.
       const [row] = (await this.reader.links(uuid, { source: FACE, predicate: 'ad4m://shape' })).length ? (await this.reader.query(uuid, FACE, { limit: 1, order: [['timestamp', 'ASC']] })).rows : [];
@@ -1160,13 +1165,13 @@ export class Ad4mSpace implements PageSource {
       const [picture, cover] = await Promise.all([row.avatar, row.coverImage].map((at) => (text(at) ? this.reader.picture(text(at)!) : undefined)));
       face.about = { whatFor: text(row.description) && clip(text(row.description)!, 300), hue: row.hue === undefined || row.hue === null || row.hue === '' || Number.isNaN(hue) ? undefined : hue, picture, cover };
     };
-    const calls = async () => void (face.there = this.writer!.knows(uuid) ? face.seen.read(await this.writer!.online(uuid)) : []);
+    const calls = async () => { const all = this.writer!.knows(uuid) ? await this.writer!.online(uuid) : []; face.on = all.map((a) => a.did).sort(); face.there = face.seen.read(all); };
     if (this.social) this.askMembers(again);
     if (!this.groups) this.askNews();
     // A space without such a record says no: then it is known by its name alone.
     void Promise.allSettled([own(), ...(sharedUrl && this.writer ? [calls()] : [])]).then(() => {
       Object.assign(face, { at: Date.now(), busy: false, seenTwice: again });
-      if (before === JSON.stringify([face.about, face.there])) return;
+      if (before === JSON.stringify([face.about, face.there, face.on])) return;
       this.log.push({ address: '' });
       this.tell();
     });
@@ -1174,7 +1179,7 @@ export class Ad4mSpace implements PageSource {
   /** Somebody who is in it, with the name and the picture they gave themselves. */
   private member(did: string): Tree {
     const said = this.people.has(did) ? this.said(did) : undefined;
-    return n('MEMBER', did, ...(said?.name ? [n('NAME', said.name)] : []), ...(said?.picture ? [n('PICTURE', said.picture)] : []));
+    return n('MEMBER', did, ...(said?.name ? [n('NAME', said.name)] : []), ...(said?.picture ? [n('PICTURE', said.picture)] : []), ...(this.face.on?.includes(did) ? [n('ONLINE')] : []));
   }
   /** A shared space with no kinds: why, as far as it is known, and since when. It is looked again by itself. */
   private bare?: { since: number; why: string; unchecked: number; timer?: ReturnType<typeof setTimeout> };

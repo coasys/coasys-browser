@@ -42,6 +42,8 @@ export class Ad4mSpaces {
         if (had) had.now(handle);
         else {
           const space = new Ad4mSpace(all.reader, handle, () => pokeAll(sourceOf(url, handle.uuid)), writer, changed);
+          space.passed = (author) => all.passed?.(sourceOf(url, handle.uuid), author);
+          space.stated = (status) => all.stated?.(sourceOf(url, handle.uuid), status);
           all.spaces.set(handle.uuid, space);
           addPort(sourceOf(url, handle.uuid), space);
         }
@@ -49,6 +51,16 @@ export class Ad4mSpaces {
       changed();
     });
     return all;
+  }
+
+  /** Something was written in one of them, or taken away, and by whom. */
+  passed?: (source: string, author: string) => void;
+  /** What the node said of how one of them stands. */
+  stated?: (source: string, status: unknown) => void;
+  /** What the node knows of how one of them is shared (`how/how.ts`). */
+  how(source: string) {
+    const [uuid, w] = [this.spaceOf(source), this.writer];
+    return uuid === undefined || !w ? undefined : { status: () => w.status!(uuid), wrote: (after?: number) => w.wrote!(uuid, after), online: async () => (w.knows(uuid) ? (await w.online(uuid)).map((a) => a.did) : undefined), holochain: () => w.holochain!() };
   }
 
   /** The sound and pictures of a call in one of them. */

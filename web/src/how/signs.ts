@@ -3,7 +3,8 @@
  * in a box of 18, in lines of the text's colour. Holochain's is their mark, a ring with a spray of dots round it, drawn anew and
  * simplified (`docs/how-shared.md` says what is known of its terms).
  */
-import type { Way } from '../node/links';
+/** How a link language carries what is written: through a link server with AD4M's own language; through a server, by one not known here; from host to host over Holochain; or nothing is known. */
+export type Way = 'server' | 'other-server' | 'holochain' | 'unknown';
 
 export interface Over {
   way: Way;

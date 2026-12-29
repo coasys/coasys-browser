@@ -32,6 +32,7 @@ import { Ground } from './ground';
 import { Home } from './home';
 import './home.css';
 import './how/ring.css';
+import './how/how.css';
 import './me/me.css';
 import { Listing, turn } from './listing';
 import { Strip } from './sift';
@@ -96,6 +97,9 @@ import { ofBundle } from './dna';
 import type { Rpc } from './node/rpc';
 import { named, readMe } from './node/meRead';
 import { rings } from './land';
+import { HowShared } from './how/how';
+import type { LogLine } from './how/page';
+import type { Status as HowStatus } from './how/words';
 import { layerOpen } from './me/layer';
 import { mePage, type Part, PARTS } from './me/page';
 import type { Change, MeKnown } from './me/words';
@@ -167,7 +171,7 @@ const say = (text: string, ...acts: { label: string; run: () => void }[]): void 
 // ---- beside a level: one panel, with Talk, About and Agent ----
 
 /** The connection that is there: what carries the sound and pictures of a call, and the agent. */
-let carrier: Pick<Ad4mSpaces, 'media' | 'sources' | 'hears' | 'transcribe' | 'agents' | 'spaceOf' | 'addressOf' | 'placeAt' | 'faceNow'> | undefined;
+let carrier: Pick<Ad4mSpaces, 'media' | 'sources' | 'hears' | 'transcribe' | 'agents' | 'spaceOf' | 'addressOf' | 'placeAt' | 'faceNow' | 'how'> | undefined;
 
 const phone = (): boolean => innerWidth < 700;
 // A link to one thing is taken out of the address bar before anything else reads it, and kept till it was followed.
@@ -1175,6 +1179,20 @@ mySide = new MySide(stage, plane, world, home, { me: () => { if (!device()) retu
 mySide.givesWay(ask.el);
 world.veils = () => Boolean(mySide?.hides);
 
+// ---- how the perspective one is in is shared: the sign in the bar, and the page behind it ----
+const how = new HowShared({
+  now: () => {
+    const { source } = split(plane.current);
+    const p = shown === world && source && world.at(plane.current) ? world.seen(`${source}|`) : undefined;
+    return p && p.address ? { id: source, name: p.name, over: p.over, sync: p.state || (p.order ? 'in-order' : ''), me: p.me, people: p.faces } : undefined;
+  },
+  status: async (id) => (await carrier?.how(id)?.status()) as HowStatus | undefined,
+  online: async (id) => carrier?.how(id)?.online(),
+  log: async (id, after) => (await carrier?.how(id)?.wrote(after)) as { lines: LogLine[]; next: number; dropped: boolean } | undefined,
+  holochain: async (id) => (await carrier?.how(id)?.holochain()) ?? { no: 'Your host does not answer.' },
+  changed: () => tell(),
+});
+
 // ---- the bar: a tree like any other view, with the way through the levels as its host value ----
 
 const MODES: Record<Mode, { label: string; icon: string }> = { view: { label: 'View', icon: 'layout' }, data: { label: ONE ? 'Map' : 'Canvas', icon: ONE ? 'share-network' : 'circles-three' }, list: { label: 'List', icon: 'list-bullets' }, raw: { label: 'As a tree', icon: 'tree-structure' } };
@@ -1258,6 +1276,7 @@ const bar = mountView(top, 'bar', BAR, '', '', {
   'zoom.talk': () => (asked.has('talk') ? shut('talk') : (raise(), phone() || ask.focus())),
   // From the back the name of the place leads to the place.
   'zoom.outline': () => void (flip.at ? flip.close() : drop(west(plane.current) !== 'outline')),
+  'zoom.how': () => how.page.open(),
   'zoom.person': (did: string) => void showPerson(did),
   'zoom.show': mode,
 });
@@ -1310,6 +1329,7 @@ function tell(): void {
     news: shown === world && Boolean(world.at(id)) && !side.shows(talksAt(id)) && unread.is(split(id).source, split(talksAt(id)).address),
     faces: shown === world ? (world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []) : []).slice(0, 4).map((f) => ({ name: plainly(f.name), did: f.did ?? '', initial: f.picture ? '' : ([...f.name][0] ?? '?').toUpperCase(), tint: tintOf(f.hue), picture: f.picture ?? '' })) : [],
     more: Math.max(0, (shown === world && world.at(id) ? (world.label(`${split(id).source}|`).faces ?? []).length : 0) - 4),
+    how: how.bar() ?? null,
     phone: phone(),
     place: shown === world && id !== world.node && Boolean(world.at(id)),
     back: at > 0,
@@ -1507,6 +1527,8 @@ if (shown === world)
       if (!spaces && carrier) waitsFor() ? (before = now()) : (forgetWhere(sessionStorage), (before = undefined));
       const before_ = world.links(world.root).length;
       carrier = spaces;
+      if (spaces) spaces.stated = (source, said) => how.stated(source, said as HowStatus);
+      if (spaces) spaces.passed = (source, author) => how.passed(source, author === world.seen(`${source}|`).me);
       // A session the door can sign out of: not the node this page carries (the door hides Disconnect there).
       sheets.leave = spaces && !host ? () => document.querySelector<HTMLButtonElement>('.ad4m button[name=leave]')?.click() : undefined;
       sheets.change = spaces && !host ? doorway.change : undefined;

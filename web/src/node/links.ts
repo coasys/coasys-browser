@@ -6,15 +6,12 @@
  * language does is said only of those this browser knows; one it never heard of shows what it says of itself, and asks for
  * its parameters under their names.
  */
+import type { Way } from '../how/signs';
 import type { Rpc } from './rpc';
 
 export const LINKS = { templates: 'runtime.linkLanguageTemplates', info: 'runtime.info', apply: 'language.applyTemplate' };
 export interface Template { address: string; name: string; description: string; author: string; params: string[] }
-/**
- * How one carries what is written: through a link server with AD4M's server link language; through a server, by a language
- * not known here; from peer to peer over Holochain; or nothing is known.
- */
-export type Way = 'server' | 'other-server' | 'holochain' | 'unknown';
+export type { Way };
 export interface Known { list: Template[]; /** The link server of this node's universe. */ server: string }
 export interface Choice { template: Template; /** What somebody gives it, by the parameter's name. */ values: Record<string, string>; /** A person picked it, here or on an earlier day. */ own?: boolean }
 
@@ -123,12 +120,20 @@ export async function linkLanguage(rpc: Rpc, name: string): Promise<string> {
 }
 
 interface Meta { name?: string; templateAppliedParams?: string | null; possibleTemplateParams?: string[] | null }
+/** The same in parts, for who draws it (`how/signs.ts`): how it carries what is written, the name of the language, and the server. */
+export function overParts(meta: Meta, from?: Meta): { way: Way; name: string; host: string } {
+  const url = appliedOf(meta)[SERVER];
+  const { name = '', possibleTemplateParams } = from ?? meta;
+  const params = possibleTemplateParams ?? [];
+  return { way: wayOf({ name, params: typeof url === 'string' && url && !params.includes(SERVER) ? [...params, SERVER] : params }), name, host: typeof url === 'string' && url ? hostOf(url) : '' };
+}
+const appliedOf = (meta: Meta): Record<string, unknown> => { try { const x = JSON.parse(meta.templateAppliedParams ?? '') as unknown; return x && typeof x === 'object' ? (x as Record<string, unknown>) : {}; } catch { return {}; } };
 /**
  * What a place that is shared says of its language, in one sentence. `meta`: of the place's own language, which is named
  * after the place. `from`: of the template it was made from, which says what it is.
  */
 export function overOf(meta: Meta, from?: Meta): string {
-  const applied = ((): Record<string, unknown> => { try { const x = JSON.parse(meta.templateAppliedParams ?? '') as unknown; return x && typeof x === 'object' ? (x as Record<string, unknown>) : {}; } catch { return {}; } })();
+  const applied = appliedOf(meta);
   const url = typeof applied[SERVER] === 'string' ? (applied[SERVER] as string) : '';
   if (url) return `Shared over a ${serverName(url) === 'Link server' ? 'link server' : serverName(url)}: ${hostOf(url)}.`;
   const name = String((from ?? meta).name ?? '');

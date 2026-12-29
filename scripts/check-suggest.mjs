@@ -134,6 +134,8 @@ if (does('map')) {
   ok('no card lies on a caller’s picture', !clear.onPics.length, clear.onPics);
   ok('nor on the colours', !clear.onStrip.length, clear.onStrip);
   ok('nor on a name', !clear.onNames.length, clear.onNames);
+  const far = await mira.page.evaluate(() => [...document.querySelectorAll('.maybe-line:not([data-elbow])')].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').map((e) => e.offsetWidth).filter((w) => w > 320));
+  ok('and none stands far from where its thing would go', !far.length, far);
   await mira.shot('2-clear');
   await mira.page.keyboard.press('Escape');
   await mira.settle(600);

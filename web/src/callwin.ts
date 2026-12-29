@@ -114,6 +114,17 @@ export class CallWindow {
     this.tiles.lay(size === 'small' ? 'row' : size === 'large' ? 'fill' : 'flow', Math.max(120, (innerHeight - 60 - 74 - 170) * more));
     this.look();
   }
+  /**
+   * The window stops under the tool bar, however high that is. Its pictures take what is left there beside its name and its row:
+   * else these stand below the screen, and nobody can leave.
+   */
+  private fit(): void {
+    if (this.size !== 'middle' || !this.tiles.el.offsetHeight) return;
+    const stops = parseFloat(getComputedStyle(this.el).maxHeight);
+    const room = stops - (this.frame.offsetHeight - this.tiles.el.offsetHeight) - 2;
+    const more = this.el.hasAttribute('data-more') ? 0.42 : 1;
+    if (room > 0) this.tiles.lay('flow', Math.max(80, Math.min((innerHeight - 60 - 74 - 170) * more, room)));
+  }
   private look(): void {
     const [bar] = this.views;
     if (!bar) return;
@@ -128,5 +139,6 @@ export class CallWindow {
     const show = (what: string, is: unknown) => { const s = this.frame.querySelector<HTMLElement & { checked: boolean }>(`we-switch[data-do=${what}]`); if (s && s.checked !== Boolean(is)) s.checked = Boolean(is); };
     show('via', this.values.via);
     show('seen', this.around.seen());
+    this.fit();
   }
 }

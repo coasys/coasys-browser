@@ -669,7 +669,7 @@ const cameFrom = (id: string): HTMLElement | undefined => {
 /** Whether it stands where it does by what somebody drew. */
 const drawnBelow = (id: string): boolean => Boolean(world.allOf(split(id).source)?.hung?.has(split(id).address));
 const inspector = new Inspector({
-  world, level: () => plane.current, pick: (id) => void showThing(id), enter: (id) => void plane.go([...plane.currentPath, id]), person: (did) => void showPerson(did),
+  world, level: () => plane.current, pick: (id) => void showThing(id), enter: (id) => void plane.go([...plane.currentPath, id]), person: (did) => void showPerson(did), lookers: (id) => map.lookers(id),
   ask: (ask, box, done) => hands.askIn(ask, box, done), shut: () => hands.choosing(), extra: (id) => [opening(id), connecting(id), cameFrom(id)].filter((e) => e !== undefined), link: copying,
   adds: (id, offered) => hang.onePerKind(id, offered),
   field: (id) => tools?.field(id),
@@ -1130,7 +1130,7 @@ world.callRows = (source, listed) => {
 };
 map.drawn = () => (callNodes!.drawn(), maybes!.drawn(), callers!.drawn(), linking!.drawn());
 // Who takes a thing: the faces of the people of the place, beside the chosen one.
-map.strip.add(takesPart((id) => world.takes(id), (refused) => { if (refused) say(refused); map.soon(); }));
+map.strip.add(takesPart((id) => world.takes(id), (refused) => { if (refused) say(refused); map.soon(); }, (did) => showPerson(did)));
 map.strip.add(pinPart(world, plane, say));
 map.skips(callers.has);
 others.skips = callers.has;
@@ -1138,7 +1138,7 @@ others.looks = () => (!flip.at && split(plane.current).source && map.on ? map.lo
 others.lookAt = (source, address) => { if (!map.on) return; if (address) map.show(`${source}|${coded(address)}`); else void plane.look(undefined); };
 others.moved = () => { callers!.look(); for (const s of called.tiles.shown.values()) called.tiles.behind(s.id, Boolean(!s.own && called.where && others!.of(called.where.source, s.did)?.back)); if (map.on) map.theirs(others!.carried(world.asTree(plane.current) ? 'tree' : 'round', (id, x, y) => ({ id, x: x * world.field.w, y: y * world.field.h }))); };
 // SEAM(map-m3): a press on a view at its place is not a press on the map under it.
-plane.drawnAt = (e, near) => { const on = e.target instanceof Element ? e.target.closest<HTMLElement>('.map-near button') : null; if (on) return on.dataset.id; const r = stage.getBoundingClientRect(); return e.target instanceof Element && e.target.closest('.over, .landed, .map-place, .call-people') ? undefined : map.idAt(e.clientX - r.left, e.clientY - r.top, near); };
+plane.drawnAt = (e, near) => { const on = e.target instanceof Element ? e.target.closest<HTMLElement>('.map-near button') : null; if (on) return on.dataset.id; const r = stage.getBoundingClientRect(); return map.faceUnder(e)?.id ?? (e.target instanceof Element && e.target.closest('.over, .landed, .map-place, .call-people') ? undefined : map.idAt(e.clientX - r.left, e.clientY - r.top, near)); };
 world.press = (path) => { plane.chosen = path[path.length - 1]; world.touch(plane.chosen); return maybes!.pressed(plane.chosen) || hands.press(path); };
 // Who made a place for others or joined one stands in it, if nothing else was begun meanwhile.
 world.onCome = (id) => void setTimeout(() => { if (shown === world && (plane.current === world.root || mySide?.lifted) && !document.querySelector('dialog[open], .edit')) void plane.go(world.wayTo(id)); });
@@ -1405,7 +1405,7 @@ const openWho = (space: string, did: string): void => {
 };
 showPerson = (did: string): void => openWho(plane.current, did);
 called.tiles.who = (did) => showPerson(did);
-map.onPerson = (did) => showPerson(did);
+map.onPeople = () => inspector.look(inspector.id);
 let lastMotion = '';
 function tell(): void {
   if (faceOpen) {

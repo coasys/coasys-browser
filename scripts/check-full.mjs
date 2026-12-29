@@ -74,11 +74,25 @@ const full = async (name, did) => {
 const leave = async () => { await page.evaluate(() => document.exitFullscreen()); await page.waitForFunction(() => !document.fullscreenElement); await page.waitForTimeout(400); };
 const named = async (where, did, name) => { const h = await hint(did); ok(`${where}: the pointer on a picture says who it is`, h.includes(name) && !/did:key:\S{30}/.test(h), h); };
 
+/** A picture flies out of the row of the call to its place, through the row: what is asked of it is asked once it rests. */
+const rests = async (did) => {
+  let was = '';
+  for (let i = 0; i < 40; i++) {
+    const now = await figure(did).locator('.pic').evaluate((e) => { const q = e.getBoundingClientRect(); return [q.x, q.y, q.width, q.height].map(Math.round).join(); });
+    if (now === was) return;
+    was = now;
+    await page.waitForTimeout(250);
+  }
+};
+
 /** On the map, near enough to be a window: the others have the key for it there, one's own has none. */
 const onMap = async (kind, screen) => {
   await page.waitForSelector('.call-people figure', { state: 'attached' });
   for (let i = 0; i < 6 && (await figure(dids.yuki).getAttribute('data-near')) !== 'window'; i++) { await page.evaluate(() => window.browser.plane.zoomBy(1.8)); await page.waitForTimeout(900); }
   await sees(mira, dids.yuki, screen);
+  await rests(dids.yuki);
+  const under = await page.evaluate(() => { const row = document.querySelector('.call[data-size=small]').getBoundingClientRect(); return [...document.querySelectorAll('.call-people figure > .pic')].map((e) => e.getBoundingClientRect()).filter((q) => q.width && Math.min(q.right, row.right) - Math.max(q.x, row.x) > 1 && Math.min(q.bottom, row.bottom) - Math.max(q.y, row.y) > 1).map((q) => Math.round(row.bottom - q.y)); });
+  ok(`map, ${kind}: at rest no picture stands under the row of the call`, !under.length, under);
   await named(`map, ${kind}`, dids.yuki, 'Yuki');
   await full(`map, another’s ${kind}`, dids.yuki);
   if (!screen) {

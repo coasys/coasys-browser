@@ -147,7 +147,7 @@ export class MapCall {
         mid = standAt(g.body, seat, size, free);
       } else {
         const edge = edgeAt(free, g.to!, size);
-        const to = freeAt(free, edge, size, [...this.solids.filter((s) => s.heavy >= 6), ...taken].map((s) => s.box));
+        const to = freeAt(free, edge, size, [...this.solids.filter((s) => s.heavy >= 6), ...taken].map((s) => s.box), this.solids.filter((s) => s.heavy >= 3 && s.heavy < 6).map((s) => s.box));
         mid = [to.x, to.y];
         ({ angle } = edge);
       }

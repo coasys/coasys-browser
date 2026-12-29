@@ -236,11 +236,13 @@ export async function connect(url: string, token: string): Promise<Reader> {
     classesOf: (uuid, ids) => ad4m.perspective.subjectClassesOf(uuid, ids),
     async flows(uuid) {
       const p = await proxy(uuid);
-      const flows = await Promise.all((await p.sdnaFlows()).map((name) => p.getFlow(name)));
+      // Two who brought the same flow at the same moment both said so: it is one.
+      const flows = await Promise.all([...new Set(await p.sdnaFlows())].map((name) => p.getFlow(name)));
+      const once = <T>(list: T[], key: (x: T) => string): T[] => [...new Map(list.map((x) => [key(x), x])).values()];
       return flows.filter((f) => f !== null).map((f) => ({
         uri: f.flowUri, name: f.name, of: f.inputTypes, hint: f.interpretationHint,
-        states: f.states.map((s) => ({ name: s.name, hint: s.interpretationHint })),
-        steps: f.transitions.map((t) => ({ name: t.actionName, from: t.fromState, to: t.toState, needs: (f.states.find((s) => s.name === t.toState)?.consensusRule ?? f.consensusRule)?.n ?? 1 })),
+        states: once(f.states, (s) => s.name).map((s) => ({ name: s.name, hint: s.interpretationHint })),
+        steps: once(f.transitions, (t) => JSON.stringify([t.actionName, t.fromState, t.toState])).map((t) => ({ name: t.actionName, from: t.fromState, to: t.toState, needs: (f.states.find((s) => s.name === t.toState)?.consensusRule ?? f.consensusRule)?.n ?? 1 })),
       }));
     },
     async spaceName(uuid, url) {

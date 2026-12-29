@@ -102,14 +102,17 @@ export function edgeAt(free: Box, to: { x: number; y: number } | number, size: S
   const k = Math.min(Math.abs(c) < 1e-6 ? Infinity : hw / Math.abs(c), Math.abs(s) < 1e-6 ? Infinity : hh / Math.abs(s));
   return { x: cx + c * k, y: cy + s * k, angle };
 }
-/** Along the edge until it is free: to one side, then to the other. */
-export function freeAt(free: Box, at: { x: number; y: number }, size: Size, taken: Box[]): { x: number; y: number } {
+/** Along the edge until it is free: to one side, then to the other. `rather`: what nothing should stand on either, when there is room not far from there. */
+export function freeAt(free: Box, at: { x: number; y: number }, size: Size, taken: Box[], rather: Box[] = []): { x: number; y: number } {
+  return (rather.length ? along(free, at, size, [...taken, ...rather], 40) : undefined) ?? along(free, at, size, taken, 60) ?? at;
+}
+function along(free: Box, at: { x: number; y: number }, size: Size, taken: Box[], steps: number): { x: number; y: number } | undefined {
   const [w, h] = size;
   const upright = Math.min(Math.abs(at.x - w / 2 - free[0]), Math.abs(free[2] - at.x - w / 2)) < Math.min(Math.abs(at.y - h / 2 - free[1]), Math.abs(free[3] - at.y - h / 2));
-  for (let k = 0; k < 60; k++) {
+  for (let k = 0; k < steps; k++) {
     const by = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 14;
     const [x, y] = [clamp(at.x + (upright ? 0 : by), free[0] + w / 2, free[2] - w / 2), clamp(at.y + (upright ? by : 0), free[1] + h / 2, free[3] - h / 2)];
     if (!taken.some((t) => over(boxAt(x, y, [w + 8, h + 8]), t) > 0)) return { x, y };
   }
-  return at;
+  return undefined;
 }

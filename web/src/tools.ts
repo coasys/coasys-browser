@@ -122,6 +122,11 @@ export class Tools {
     this.undos = [...this.undos.slice(-49), { id, name }];
     for (const ms of [200, 700, 2000]) setTimeout(() => this.look(), ms);
   }
+  /** Somebody wants to make one of a kind, from elsewhere on the page. */
+  start(kind: string): void {
+    const it = this.host.hang.bar()?.kinds.find((k) => k.key === kind);
+    if (it) this.write(it, this.chosen());
+  }
   /** Where all of it goes on the page. */
   mount(into: HTMLElement): void {
     into.append(this.aim, this.lit, this.writer.line, this.el, this.zoom, this.line, this.more, this.writer.el);
@@ -140,7 +145,8 @@ export class Tools {
     this.zoom.hidden = !map;
     const kinds = bar?.kinds ?? [];
     this.el.hidden = !kinds.length;
-    const said = !bar ? '' : bar.note || (kinds.length ? '' : bar.say);
+    // An empty place that one may fill says so in the middle (`place.ts`), and not here.
+    const said = !bar ? '' : bar.note || (kinds.length || this.host.kinds() ? '' : bar.say);
     this.line.hidden = !said;
     if (said) this.line.dataset.why = bar && !kinds.length ? 'read' : 'note';
     else delete this.line.dataset.why;

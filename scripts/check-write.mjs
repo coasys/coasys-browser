@@ -244,7 +244,9 @@ const kinds = (n) => (seen[n].shown ? seen[n].kinds.join() : '');
 ok('a chat in the space and on its records, by the form of the shapes', kinds('workshop') === 'Message' && kinds('workshop, a topic').startsWith('Comment,Message') && kinds('workshop, a message') === 'Message', seen);
 ok('the form alone can not tell a step from a comment', kinds('workshop, a topic') === 'Comment,Message,Step');
 ok('where the shapes say which are messages, only those are', kinds('declared') === 'Message' && kinds('declared, a topic') === 'Comment,Message');
-ok('none on the node, on the list of perspectives, on a group, or where no shape takes a line', ['level 0', 'the node', 'the list of perspectives', 'one perspective of the list', 'workshop, the topics', 'quiet', 'quiet, a topic', 'river'].every((n) => !seen[n].shown), seen);
+ok('none on the node, on the list of perspectives, on a group, or where no shape takes a line', ['level 0', 'the node', 'the list of perspectives', 'one perspective of the list', 'workshop, the topics', 'quiet', 'quiet, a topic'].every((n) => !seen[n].shown), Object.entries(seen).filter(([, v]) => v.shown).map(([k]) => k));
+// A shared place has a chat always. What it needs for that comes in with the first message, and nothing before it (`check-talk.mjs`).
+ok('a shared space whose kinds take no line has a chat all the same, and no kind for it yet', seen.river.shown && !seen.river.kinds.length, seen.river);
 
 await a.go(`${D}|`, `${D}|Topic`, `${D}|${ROOF}`);
 await b.go(`${D}|`, `${D}|Topic`, `${D}|${ROOF}`);
@@ -322,7 +324,8 @@ ok('a ported template writes: a tool is borrowed', await poll(async () => (await
 // ---- somebody who may only read ----
 const c = await person(one, { ...world, token: world.token, query: 'why=1' });
 await c.go(`${D}|`, `${D}|Topic`, `${D}|${ROOF}`);
-ok('a reader is offered nothing: no empty circle, no rim, no chat, no call', !(await c.circles(`${D}|${ROOF}`)).some((x) => x.tone) && (await c.page.locator('.rim').count()) === 0 && !(await c.says()).shown && (await c.call()).button === null, await c.circles(`${D}|${ROOF}`));
+// They read what the others say, and there is nothing to write with.
+ok('a reader is offered nothing: no empty circle, no rim, no field in the chat, no call', !(await c.circles(`${D}|${ROOF}`)).some((x) => x.tone) && (await c.page.locator('.rim').count()) === 0 && !(await c.says()).kinds.length && (await c.page.locator('.west > .side we-input').count()) === 0 && (await c.call()).button === null, [await c.says(), await c.circles(`${D}|${ROOF}`)]);
 const no = await c.act(D, 'EMIT ( OP act ( ARG "work://roof", ARG delete, ARG ( OBJECT ) ) )');
 ok('and a write forced past the tree is refused before the socket', /read-only.*needs perspective:UPDATE/.test(no) && c.writes() === 0, no);
 

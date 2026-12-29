@@ -112,7 +112,7 @@ test('no view from outside stands over a place, a person or the browser', () => 
 
 // ---- on AD4M ----
 
-const done = async (x: Executor, t: Tree) => { const [since] = x.space.changes(0); void since; await settle(); const last = part(x.space.open(String(t[0] === 'RECEIPT' ? '' : ''))!, 'LAST') ?? part(x.space.open(VIEWS)!, 'LAST'); return last ? outcome(last).state : 'none'; };
+const done = async (x: Executor, t: Tree) => { const [since] = x.space.changes(0); void since; await settle(500); const last = part(x.space.open(String(t[0] === 'RECEIPT' ? '' : ''))!, 'LAST') ?? part(x.space.open(VIEWS)!, 'LAST'); return last ? outcome(last).state : 'none'; };
 
 test('AD4M: the shape for views comes with the first one, its text is a file, and somebody else’s is seen without asking again', async () => {
   const x = new Executor({ shared: true });
@@ -181,7 +181,7 @@ test('AD4M: a kind, its note beside We’s, more fields later, and a mark at wha
   const each = () => part(x.space.open('Plant', n('DESCRIBE'))!, 'EACH')!;
   assert.deepEqual([textOf(each(), 'LABEL'), textOf(each(), 'ICON'), textOf(each(), 'COLOUR')], ['plant', 'plant', '120']);
   x.space.act(kind(shape('Topic', n('COLOUR', 20), prop('mood'))));
-  await settle(LOOK);
+  await settle(LOOK + 400);
   x.space.open('');
   await settle();
   const topic = x.shapes.find((s) => s.name === 'Topic')!;

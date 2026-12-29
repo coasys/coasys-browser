@@ -11,6 +11,8 @@ type Json = null | string | number | boolean | Json[] | { [k: string]: Json };
 type Where = Record<string, unknown>;
 export interface Query {
   where?: Where;
+  /** `where` only leaves out what the kind itself leaves out: the answer is all there is of it. */
+  whole?: boolean;
   order: [string, 'ASC' | 'DESC'][];
   /** Records a list of one node names: which predicate that list is has to be looked up. */
   list?: { id: string; name: string };

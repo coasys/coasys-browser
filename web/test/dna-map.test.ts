@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { builtIn } from '../src/builtin';
 import { describe, type Open } from '../src/describe';
-import { boardOf, factsOf, fitsOf, type DnaFacts } from '../src/dna-map';
+import { bareOf, boardOf, factsOf, fitsOf, groupsOf, type DnaFacts } from '../src/dna-map';
 import { MemorySpace } from '../src/memory';
 import { data, tree } from './text';
 
@@ -107,4 +107,10 @@ test('a view draws the kind it is for, and a link to itself still stands', () =>
   assert.ok(board.joins.some((j) => j.how === 'draws' && j.from === 'view:cards' && j.to === 'kind:Task'));
   assert.ok(board.joins.some((j) => j.how === 'links' && j.from === 'kind:Task' && j.to === 'kind:Task'));
   assert.equal(describe(opens(new MemorySpace(tree(data('hall')))), 'Task')!.each!.cls, '#Task');
+});
+
+test('a place where only something was said still has nothing in it', () => {
+  const facts = (said: boolean) => ({ title: '', whatFor: '', guessed: false, views: [], addKind: true, kinds: [{ name: 'Text', label: 'Text', whatFor: '', cls: 'we://TextBlock', icon: '', fields: [], flows: [], ...(said ? { said } : {}) }] });
+  assert.deepEqual([bareOf(facts(true)), bareOf(facts(false))], [true, false]);
+  assert.deepEqual(groupsOf(facts(true), []).map((g) => g.key), ['built-in']);
 });

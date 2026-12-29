@@ -123,5 +123,32 @@ for (const [width, height] of [[1280, 720], [1440, 900]]) {
   ok(`${name}: when the card is shut the window is there again`, (await size()) === 'middle', await size());
   ok(`${name}: no errors`, !p.errors.length, p.errors);
 }
+// ---- on a phone what is open at the bottom and the call do not lie on one another ----
+{
+  const p = await person(await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['camera', 'microphone'], hasTouch: true, isMobile: true }), { shots: process.argv[2], name: 'phone-', shut: true });
+  const { page } = p;
+  await p.go('hall|', 'hall|Task');
+  await page.locator('.bar [data-call]').click();
+  await p.settle(700);
+  const is = () => page.evaluate(() => { const [c, w] = ['.call', '.west'].map((s) => document.querySelector(s)); const [a, b] = [c.getBoundingClientRect(), w.getBoundingClientRect()]; return { size: c.dataset.size, sheet: !w.hidden, over: !w.hidden && a.bottom > b.top + 1 && a.top < b.bottom - 1 }; });
+  for (const size of ['middle', 'large']) {
+    await page.evaluate((s) => window.browser.calls.grow(s), size);
+    await p.settle(500);
+    await page.locator('.bar [data-talk]').click();
+    await p.settle(700);
+    const open = await is();
+    ok(`phone: with the talk open the call (${size}) is its strip, and lies on nothing`, open.sheet && open.size === 'small' && !open.over, open);
+    await page.locator('.west .x').click();
+    await p.settle(700);
+    ok(`phone: and ${size} again when it is shut`, (await is()).size === size, await is());
+  }
+  await page.locator('.bar [data-talk]').click();
+  await p.settle(700);
+  await page.locator('.call [data-do=smaller]').click();
+  await p.settle(700);
+  const asked = await is();
+  ok('phone: who makes the call big there gets it, and the talk is shut', !asked.sheet && asked.size !== 'small', asked);
+  ok('phone: no errors', !p.errors.length, p.errors);
+}
 await browser.close();
 end();

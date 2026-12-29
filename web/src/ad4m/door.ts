@@ -17,6 +17,8 @@ import { PopupSigner, type SignInRequest } from '@coasys/connect';
 
 import { APP } from '../brand';
 import { addPort, dropPort, pokeAll } from '../engine';
+import { onHostBack } from '../hostOpen';
+import { closeHosting, mountHosting } from '../node/hostSurface';
 import { SPACES } from '../node/description';
 import { UNKNOWN, unknown } from '../node/caller';
 import type { Rpc } from '../node/rpc';
@@ -179,6 +181,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   };
   /** Forgotten here first, whatever the node says. `false`: it did not answer, so it does not know yet. */
   const leave = async (): Promise<boolean> => {
+    closeHosting();
     kept.forget();
     const [old, by] = [spaces, session];
     spaces = session = undefined;
@@ -194,11 +197,17 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
   };
   /** The same node with another key, after it started again: nobody has to leave the level they are in. */
   const again = () => {
+    closeHosting();
     spaces?.close();
     node?.close();
     if (node) dropPort(sourceOf(node.rpc.url, NODE));
     spaces = node = undefined;
   };
+  onHostBack(() => {
+    const live = node;
+    if (!live) return;
+    void mountHosting(document.body, live.rpc, { url: live.rpc.url, carried: Boolean(host), onLeave: () => { void leave(); } });
+  });
   /**
    * `wanted`: somebody can leave while it is on its way. Then what comes is closed, and nothing of the page is touched.
    * `patient`: it is one's own session, so a slow answer is no failure, and half a connection is none.
@@ -248,6 +257,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       if (!back) addPort(itself, node);
       node.onRights = () => (show(), now.rights());
     }
+    if (node) void mountHosting(document.body, node.rpc, { url: node.rpc.url, carried: Boolean(host), onLeave: () => { void leave(); } });
     ready = true;
     spaces = now;
     if (node) node.rpc.asked = (type, params, answer) => { if (type === JOIN || (type === MAKE.space && params.name !== PASSING)) making.asked(type === JOIN ? 'join' : 'make', params, answer); };

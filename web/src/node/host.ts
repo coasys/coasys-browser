@@ -4,13 +4,16 @@
  */
 import type { Own } from './own';
 import type { RpcError } from './rpc';
+import { buildHostPicture } from './hostPicture';
 
 type Row = Record<string, unknown>;
+/** Vite fills `import.meta.env` on the page. A check that loads this file has neither, and still runs. */
+const env = (import.meta as ImportMeta & { env?: { VITE_CONNECT?: string; VITE_PAGE?: string } }).env;
 /** The page where an invitation is opened: the one people sign in on. */
-const DOOR = (import.meta.env.VITE_CONNECT as string | undefined) ?? 'coasys.id';
+const DOOR = env?.VITE_CONNECT ?? 'coasys.id';
 const doorAt = /^https?:/.test(DOOR) ? DOOR : `https://${DOOR}`;
 /** Where this browser runs as a page. The program tells it which node to go to. */
-const PAGE = (import.meta.env.VITE_PAGE as string | undefined) ?? 'http://127.0.0.1:4177';
+const PAGE = env?.VITE_PAGE ?? 'http://127.0.0.1:4177';
 const no = (message: string): RpcError => ({ code: 400, message });
 const quiet = <T>(p: Promise<unknown>, none: T): Promise<T> => p.then((v) => v as T, () => none);
 const LOCAL = /^(localhost|127(\.\d+){3}|\[::1\])$/;
@@ -130,8 +133,8 @@ export function counters(text: string): Record<string, number> {
 }
 export const bytes = (n: number): string => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.max(0, Math.round(n / 1e3))} KB`);
 const many = (n: number, one: string, more = `${one}s`): string => `${n} ${n === 1 ? one : more}`;
-/** As the executor counts it (`presence.rs`): who was seen in the last ten minutes is here. */
-const HERE = 600_000;
+/** As the executor counts it (`presence.rs`): who was seen in the last ten minutes is here. Same window as WE. */
+export const ONLINE_WINDOW_MS = 600_000;
 interface User { did: string; email?: string | null; lastSeen?: string | null; perspectiveCount: number; remainingCredits: string; freeAccess: boolean }
 interface Tenant { tenantId: string; didScid: string; state: string }
 interface Policy { signup: 'anyone' | 'by_invite' | 'no_one'; maxTenants?: number | null; display: { name: string }; choiceNeeded: boolean }
@@ -168,7 +171,7 @@ async function host(o: Own): Promise<Row> {
   const good = last?.address === address ? last?.good : undefined;
   const active = tenants.filter((t) => t.state === 'active');
   const waiting = tenants.filter((t) => t.state === 'pending' || t.state === 'held');
-  const online = users.filter((u) => u.lastSeen && now - Date.parse(u.lastSeen) < HERE);
+  const online = users.filter((u) => u.lastSeen && now - Date.parse(u.lastSeen) < ONLINE_WINDOW_MS);
   const open = invites.filter((i) => !i.revoked && !i.usedBy && i.expiresAt * 1000 > now);
   const tls = config.values.multi_user_config?.tls_config?.enabled === true;
   const day = log.filter((l) => now - Date.parse(l.timestamp) < 86_400_000);
@@ -220,5 +223,10 @@ async function host(o: Own): Promise<Row> {
 }
 const short = (did: string): string => (did.length > 28 ? `${did.slice(0, 18)}…${did.slice(-6)}` : did);
 
-export const HOST_READS = { host, reach };
+/** The host-mode pages, as one row. The trees say the sentences; this is the numbers. */
+function hostScreen(o: Own): Promise<Row> {
+  return buildHostPicture((type, params) => o.rpc.call(type, params ?? {}));
+}
+
+export const HOST_READS = { host, reach, hostScreen };
 export const HOST_DEEDS = { setAddress, checkAddress, invite, fromWeb };

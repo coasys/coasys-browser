@@ -1,0 +1,96 @@
+# Hosted users. Counts and credits only. The word for a space is "space".
+# One card holds the summary, a bordered row per person, and the footnotes.
+VIEW
+  FORMAT 1
+  NAME "Users"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  FOR HostScreen
+  BODY
+    we:Column
+      PROP ( NAME gap, VALUE "500" )
+      PROP ( NAME width, VALUE "100%" )
+      PROP ( NAME maxWidth, VALUE "1120px" )
+      PROP ( NAME minWidth, VALUE "0" )
+      PROP ( NAME mx, VALUE "auto" )
+      PROP ( NAME px, EXPR "thing.fields.narrow == 'true' ? 'item' : 'gutter'" )
+      PROP ( NAME py, EXPR "thing.fields.narrow == 'true' ? 'surface' : '700'" )
+      PROP ( NAME data-host-page, VALUE "users" )
+      we:Row
+        PROP ( NAME gap, VALUE "peers" )
+        PROP ( NAME ay, VALUE "center" )
+        PROP ( NAME width, VALUE "100%" )
+        PROP ( NAME pb, VALUE "400" )
+        PROP ( NAME borderBottom, VALUE "1px solid border" )
+        we:icon ( PROP ( NAME name, VALUE "hard-drives" ), PROP ( NAME size, VALUE "700" ) )
+        we:Column
+          PROP ( NAME gap, VALUE "100" )
+          we:text ( PROP ( NAME variant, VALUE "heading-sm" ), PROP ( NAME tag, VALUE "h1" ), TEXT "Host mode" )
+          we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "This computer hosts other people. Your own spaces come back when you stop hosting." )
+      we:Column
+        PROP ( NAME gap, VALUE "tight" )
+        we:text ( PROP ( NAME variant, VALUE "heading-sm" ), PROP ( NAME tag, VALUE "h2" ), PROP ( NAME fontWeight, VALUE "medium" ), TEXT "Users" )
+        we:text ( PROP ( NAME variant, VALUE "body" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "The people this computer hosts. Their spaces stay theirs: you see counts and credits only." )
+      we:Card
+        PROP ( NAME bg, VALUE "surface" )
+        PROP ( NAME width, VALUE "100%" )
+        PROP ( NAME gap, VALUE "200" )
+        we:text ( PROP ( NAME variant, VALUE "label" ), TEXT "Hosted users" )
+        IF
+          TEST ( EXPR "thing.fields.usersRead == 'ok'" )
+          THEN
+            we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`${thing.fields.userCount} users · ${thing.fields.onlineCount} online · ${thing.fields.meteredCount} metered`" ) )
+        IF
+          TEST ( EXPR "thing.fields.usersRead == 'ok' && count(thing.values.users) == 0" )
+          THEN
+            we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "Nobody has signed up yet." )
+        IF
+          TEST ( EXPR "thing.fields.usersRead != 'ok'" )
+          THEN
+            we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "Reading this host…" )
+        EACH
+          ITEMS <thing/values/users>
+          AS user
+          KEY <user/id>
+          we:Row
+            PROP ( NAME gap, VALUE "peers" )
+            PROP ( NAME ay, VALUE "center" )
+            PROP ( NAME ax, VALUE "between" )
+            PROP ( NAME wrap, VALUE "true" )
+            PROP ( NAME p, VALUE "300" )
+            PROP ( NAME r, VALUE "300" )
+            PROP ( NAME border, VALUE "1px solid border" )
+            we:Column
+              PROP ( NAME gap, VALUE "100" )
+              PROP ( NAME flex, VALUE "1" )
+              PROP ( NAME minWidth, VALUE "160px" )
+              we:text ( PROP ( NAME overflowWrap, VALUE "anywhere" ), TEXT <user/name> )
+              we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`${user.online ? '● Online' : '○ Last seen ' + user.seen} · ${user.metered ? 'Metered · ' + user.credits + ' credits' : 'Free access'}${user.spaces ? ' · ' + plural(user.spaces, '1 space', user.spaces + ' spaces') : ''}${user.paid ? ' · paid ' + user.paid : ''}`" ) )
+            we:Row
+              PROP ( NAME gap, VALUE "related" )
+              PROP ( NAME ay, VALUE "center" )
+              PROP ( NAME wrap, VALUE "true" )
+              PROP ( NAME flexShrink, VALUE "0" )
+              we:switch
+                PROP ( NAME label, VALUE "Free access" )
+                PROP ( NAME checked, EXPR "user.freeAccess == true" )
+                ON ( EVENT change )
+                  DO
+                    SEND
+                      OP act
+                      ARGS ( ARG "HostScreen/-", ARG "freeAccess", ARG ( OBJECT ( ENTRY ( NAME did, VALUE <user/id> ), ENTRY ( NAME enabled, VALUE <event/detail> ) ) ) )
+              we:button
+                PROP ( NAME variant, VALUE "ghost" )
+                PROP ( NAME size, VALUE "sm" )
+                PROP ( NAME class, VALUE "held" )
+                PROP ( NAME data-held, VALUE "credits" )
+                PROP ( NAME aria-disabled, VALUE "true" )
+                TEXT "Set credits"
+        IF
+          TEST ( EXPR "thing.fields.free != 'true' && thing.fields.earnedCount" )
+          THEN
+            we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`Paid to this host on the loaded wallet page: ${thing.fields.earnedTotal} in ${thing.fields.earnedCount == '1' ? '1 payment' : thing.fields.earnedCount + ' payments'}`" ) )
+        IF
+          TEST ( EXPR "thing.fields.free == 'true'" )
+          THEN
+            we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "This host is in free mode: the Free access switch sets each account’s own flag — nobody here is billed either way." )
+        we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "text-muted" ), TEXT "Online means seen in the last 10 minutes. Paid covers the loaded wallet history only." )

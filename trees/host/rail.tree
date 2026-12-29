@@ -1,0 +1,349 @@
+# Host mode's rail. Collapsed it is 72px of icons; open (LOCAL expanded) it is 240px and the names show.
+# A narrow window is a top bar until the menu is opened. Prices and Wallet are paid only.
+# The page name is kept by the glue: a press calls page.go.
+# Width, background, divider and icon size are layout props any tree can set.
+VIEW
+  FORMAT 1
+  NAME "Host rail"
+  USES ( PREFIX we, ADDRESS builtin:we )
+  BODY
+    we:Column
+      LOCAL ( FIELD ( NAME expanded, TYPE boolean, INITIAL ( VALUE false ) ) )
+      PROP ( NAME width, EXPR "thing.fields.narrow == 'true' ? '100%' : (local.expanded ? '240px' : '72px')" )
+      PROP ( NAME height, EXPR "thing.fields.narrow == 'true' && !local.expanded ? '56px' : '100%'" )
+      PROP ( NAME bg, VALUE "chrome" )
+      PROP ( NAME bgImage, VALUE "linear-gradient(to bottom, color-mix(in srgb, white 8%, transparent), transparent 240px)" )
+      PROP ( NAME borderRight, EXPR "thing.fields.narrow == 'true' ? '0' : '1px solid border'" )
+      PROP ( NAME overflow, VALUE "hidden" )
+      PROP ( NAME flexShrink, VALUE "0" )
+      ON ( EVENT mouseenter )
+        DO ( SET_LOCAL ( NAME expanded, EXPR "thing.fields.narrow == 'true' ? local.expanded : true" ) )
+      ON ( EVENT mouseleave )
+        DO ( SET_LOCAL ( NAME expanded, EXPR "thing.fields.narrow == 'true' ? local.expanded : false" ) )
+      we:Row
+        PROP ( NAME ay, VALUE "center" )
+        PROP ( NAME gap, VALUE "200" )
+        PROP ( NAME px, VALUE "200" )
+        PROP ( NAME py, VALUE "200" )
+        PROP ( NAME width, VALUE "100%" )
+        we:image ( PROP ( NAME src, VALUE "/mark.svg" ), PROP ( NAME alt, VALUE "Coasys" ), PROP ( NAME width, VALUE "32px" ), PROP ( NAME height, VALUE "32px" ) )
+        IF
+          TEST ( EXPR "thing.fields.narrow == 'true'" )
+          THEN
+            we:button
+              PROP ( NAME variant, VALUE "bare" )
+              PROP ( NAME aria-label, VALUE "Menu" )
+              PROP ( NAME title, VALUE "Menu" )
+              ON ( EVENT click )
+                DO ( TOGGLE_LOCAL ( NAME expanded ) )
+              we:icon ( PROP ( NAME name, VALUE "list" ), PROP ( NAME size, VALUE "sm" ) )
+        IF
+          TEST ( EXPR "local.expanded || thing.fields.narrow == 'true'" )
+          THEN
+            we:text ( PROP ( NAME variant, VALUE "heading-sm" ), TEXT "Coasys" )
+      IF
+        TEST ( EXPR "thing.fields.error" )
+        THEN
+          we:text ( PROP ( NAME variant, VALUE "footnote" ), PROP ( NAME color, VALUE "danger" ), PROP ( NAME data-host-error, EXPR "thing.fields.error" ), TEXT ( EXPR "thing.fields.error" ) )
+      IF
+        TEST ( EXPR "thing.fields.node && (local.expanded || thing.fields.narrow != 'true')" )
+        THEN
+          we:text ( PROP ( NAME variant, VALUE "caption" ), PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-host-node, EXPR "thing.fields.node" ), TEXT ( EXPR "thing.fields.node" ) )
+      we:button
+        PROP ( NAME variant, VALUE "ghost" )
+        PROP ( NAME size, VALUE "sm" )
+        PROP ( NAME width, VALUE "100%" )
+        PROP ( NAME aria-label, VALUE "Disconnect" )
+        PROP ( NAME title, VALUE "Disconnect" )
+        PROP ( NAME data-go, VALUE "leave" )
+        ON ( EVENT click )
+          DO
+            SET_LOCAL ( NAME expanded, EXPR "thing.fields.narrow == 'true' ? false : local.expanded" )
+            CALL ( PROFILE page, NAME go, ARGS ( ARG "leave" ) )
+        we:icon ( PROP ( NAME name, VALUE "sign-out" ), PROP ( NAME size, VALUE "sm" ) )
+        IF
+          TEST ( EXPR "local.expanded" )
+          THEN
+            we:text ( PROP ( NAME fontSize, VALUE "300" ), TEXT "Disconnect" )
+      IF
+        TEST ( EXPR "local.expanded || thing.fields.narrow != 'true'" )
+        THEN
+          we:Column
+            PROP ( NAME flex, VALUE "1" )
+            PROP ( NAME width, VALUE "100%" )
+            PROP ( NAME minHeight, VALUE "0" )
+            PROP ( NAME px, VALUE "200" )
+            PROP ( NAME py, VALUE "300" )
+            PROP ( NAME overflowY, VALUE "auto" )
+            PROP ( NAME overflowX, VALUE "hidden" )
+            we:Column
+              PROP ( NAME width, VALUE "100%" )
+              PROP ( NAME gap, VALUE "250" )
+              PROP ( NAME mb, VALUE "auto" )
+              PROP ( NAME flexShrink, VALUE "0" )
+              we:tooltip
+                PROP ( NAME content, EXPR "thing.fields.free == 'true' ? 'Free hosting · Free for everyone' : 'Paid hosting · HoloFuel'" )
+                PROP ( NAME placement, VALUE "right" )
+                we:Row
+                  PROP ( NAME width, VALUE "100%" )
+                  PROP ( NAME ax, VALUE "start" )
+                  PROP ( NAME ay, VALUE "center" )
+                  PROP ( NAME gap, VALUE "related" )
+                  PROP ( NAME py, VALUE "bar" )
+                  PROP ( NAME px, EXPR "thing.fields.narrow == 'true' ? '300' : 'calc((72px - 1px - 2rem) / 2 - 0.5rem)'" )
+                  PROP ( NAME minWidth, VALUE "0" )
+                  PROP ( NAME data-host-marker, EXPR "thing.fields.free == 'true' ? 'Free hosting · Free for everyone' : 'Paid hosting · HoloFuel'" )
+                  we:Row
+                    PROP ( NAME width, VALUE "2rem" )
+                    PROP ( NAME height, VALUE "2rem" )
+                    PROP ( NAME r, VALUE "pill" )
+                    PROP ( NAME ax, VALUE "center" )
+                    PROP ( NAME ay, VALUE "center" )
+                    PROP ( NAME flexShrink, VALUE "0" )
+                    PROP ( NAME bg, EXPR "thing.fields.free == 'true' ? 'success-soft' : 'orange-soft'" )
+                    PROP ( NAME color, EXPR "thing.fields.free == 'true' ? 'success-text' : 'orange-text'" )
+                    PROP ( NAME role, VALUE "img" )
+                    PROP ( NAME aria-label, EXPR "thing.fields.free == 'true' ? 'Free hosting · Free for everyone' : 'Paid hosting · HoloFuel'" )
+                    we:icon ( PROP ( NAME name, EXPR "thing.fields.free == 'true' ? 'hand-heart' : 'coins'" ), PROP ( NAME size, VALUE "sm" ) )
+                  IF
+                    TEST <local/expanded>
+                    THEN
+                      we:Column
+                        PROP ( NAME flex, VALUE "1" )
+                        PROP ( NAME minWidth, VALUE "0" )
+                        we:text ( PROP ( NAME color, EXPR "thing.fields.free == 'true' ? 'success-text' : 'orange-text'" ), PROP ( NAME fontSize, VALUE "300" ), PROP ( NAME fontWeight, VALUE "semibold" ), TEXT ( EXPR "thing.fields.free == 'true' ? 'Free hosting' : 'Paid hosting'" ) )
+                        we:text ( PROP ( NAME variant, VALUE "caption" ), PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "thing.fields.free == 'true' ? 'Free for everyone' : 'HoloFuel'" ) )
+              we:button
+                PROP ( NAME variant, VALUE "ghost" )
+                PROP ( NAME size, VALUE "lg" )
+                PROP ( NAME width, VALUE "100%" )
+                PROP ( NAME height, VALUE "auto" )
+                PROP ( NAME r, VALUE "pill" )
+                PROP ( NAME ax, VALUE "start" )
+                PROP ( NAME ay, VALUE "center" )
+                PROP ( NAME gap, VALUE "200" )
+                PROP ( NAME py, VALUE "300" )
+                PROP ( NAME px, EXPR "thing.fields.narrow == 'true' ? '300' : 'calc((72px - 1px - 2rem) / 2 - 0.5rem)'" )
+                PROP ( NAME bg, EXPR "thing.fields.page == 'dashboard' ? 'accent-soft' : 'transparent'" )
+                PROP ( NAME color, EXPR "thing.fields.page == 'dashboard' ? 'accent-text' : 'text-muted'" )
+                PROP ( NAME title, VALUE "Dashboard" )
+                PROP ( NAME aria-label, VALUE "Dashboard" )
+                PROP ( NAME data-go, VALUE "dashboard" )
+                PROP ( NAME aria-current, EXPR "thing.fields.page == 'dashboard' ? 'page' : 'false'" )
+                ON ( EVENT click )
+                  DO
+                    SET_LOCAL ( NAME expanded, EXPR "thing.fields.narrow == 'true' ? false : local.expanded" )
+                    CALL ( PROFILE page, NAME go, ARGS ( ARG "dashboard" ) )
+                we:Row
+                  PROP ( NAME width, VALUE "2rem" )
+                  PROP ( NAME height, VALUE "2rem" )
+                  PROP ( NAME ax, VALUE "center" )
+                  PROP ( NAME ay, VALUE "center" )
+                  PROP ( NAME flexShrink, VALUE "0" )
+                  we:icon ( PROP ( NAME name, VALUE "gauge" ), PROP ( NAME size, VALUE "sm" ) )
+                IF
+                  TEST <local/expanded>
+                  THEN
+                    we:text ( PROP ( NAME fontSize, VALUE "300" ), TEXT "Dashboard" )
+              we:button
+                PROP ( NAME variant, VALUE "ghost" )
+                PROP ( NAME size, VALUE "lg" )
+                PROP ( NAME width, VALUE "100%" )
+                PROP ( NAME height, VALUE "auto" )
+                PROP ( NAME r, VALUE "pill" )
+                PROP ( NAME ax, VALUE "start" )
+                PROP ( NAME ay, VALUE "center" )
+                PROP ( NAME gap, VALUE "200" )
+                PROP ( NAME py, VALUE "300" )
+                PROP ( NAME px, EXPR "thing.fields.narrow == 'true' ? '300' : 'calc((72px - 1px - 2rem) / 2 - 0.5rem)'" )
+                PROP ( NAME bg, EXPR "thing.fields.page == 'users' ? 'accent-soft' : 'transparent'" )
+                PROP ( NAME color, EXPR "thing.fields.page == 'users' ? 'accent-text' : 'text-muted'" )
+                PROP ( NAME title, VALUE "Users" )
+                PROP ( NAME aria-label, VALUE "Users" )
+                PROP ( NAME data-go, VALUE "users" )
+                PROP ( NAME aria-current, EXPR "thing.fields.page == 'users' ? 'page' : 'false'" )
+                ON ( EVENT click )
+                  DO
+                    SET_LOCAL ( NAME expanded, EXPR "thing.fields.narrow == 'true' ? false : local.expanded" )
+                    CALL ( PROFILE page, NAME go, ARGS ( ARG "users" ) )
+                we:Row
+                  PROP ( NAME width, VALUE "2rem" )
+                  PROP ( NAME height, VALUE "2rem" )
+                  PROP ( NAME ax, VALUE "center" )
+                  PROP ( NAME ay, VALUE "center" )
+                  PROP ( NAME flexShrink, VALUE "0" )
+                  we:icon ( PROP ( NAME name, VALUE "users" ), PROP ( NAME size, VALUE "sm" ) )
+                IF
+                  TEST <local/expanded>
+                  THEN
+                    we:text ( PROP ( NAME fontSize, VALUE "300" ), TEXT "Users" )
+              IF
+                TEST ( EXPR "thing.fields.free != 'true'" )
+                THEN
+                  we:button
+                    PROP ( NAME variant, VALUE "ghost" )
+                    PROP ( NAME size, VALUE "lg" )
+                    PROP ( NAME width, VALUE "100%" )
+                    PROP ( NAME height, VALUE "auto" )
+                    PROP ( NAME ax, VALUE "start" )
+                    PROP ( NAME ay, VALUE "center" )
+                    PROP ( NAME gap, VALUE "200" )
+                    PROP ( NAME py, VALUE "300" )
+                    PROP ( NAME px, EXPR "thing.fields.narrow == 'true' ? '300' : 'calc((72px - 1px - 2rem) / 2 - 0.5rem)'" )
+                    PROP ( NAME bg, EXPR "thing.fields.page == 'prices' ? 'accent-soft' : 'transparent'" )
+                    PROP ( NAME color, EXPR "thing.fields.page == 'prices' ? 'accent-text' : 'text-muted'" )
+                    PROP ( NAME title, VALUE "Prices" )
+                    PROP ( NAME aria-label, VALUE "Prices" )
+                    PROP ( NAME data-go, VALUE "prices" )
+                    PROP ( NAME aria-current, EXPR "thing.fields.page == 'prices' ? 'page' : 'false'" )
+                    ON ( EVENT click )
+                      DO
+                        SET_LOCAL ( NAME expanded, EXPR "thing.fields.narrow == 'true' ? false : local.expanded" )
+                        CALL ( PROFILE page, NAME go, ARGS ( ARG "prices" ) )
+                    we:Row
+                      PROP ( NAME width, VALUE "2rem" )
+                      PROP ( NAME height, VALUE "2rem" )
+                      PROP ( NAME ax, VALUE "center" )
+                      PROP ( NAME ay, VALUE "center" )
+                      PROP ( NAME flexShrink, VALUE "0" )
+                      we:icon ( PROP ( NAME name, VALUE "tag" ), PROP ( NAME size, VALUE "sm" ) )
+                    IF
+                      TEST <local/expanded>
+                      THEN
+                        we:text ( PROP ( NAME fontSize, VALUE "300" ), TEXT "Prices" )
+              IF
+                TEST ( EXPR "thing.fields.free != 'true'" )
+                THEN
+                  we:button
+                    PROP ( NAME variant, VALUE "ghost" )
+                    PROP ( NAME size, VALUE "lg" )
+                    PROP ( NAME width, VALUE "100%" )
+                    PROP ( NAME height, VALUE "auto" )
+                    PROP ( NAME ax, VALUE "start" )
+                    PROP ( NAME ay, VALUE "center" )
+                    PROP ( NAME gap, VALUE "200" )
+                    PROP ( NAME py, VALUE "300" )
+                    PROP ( NAME px, EXPR "thing.fields.narrow == 'true' ? '300' : 'calc((72px - 1px - 2rem) / 2 - 0.5rem)'" )
+                    PROP ( NAME bg, EXPR "thing.fields.page == 'wallet' ? 'accent-soft' : 'transparent'" )
+                    PROP ( NAME color, EXPR "thing.fields.page == 'wallet' ? 'accent-text' : 'text-muted'" )
+                    PROP ( NAME title, VALUE "Wallet" )
+                    PROP ( NAME aria-label, VALUE "Wallet" )
+                    PROP ( NAME data-go, VALUE "wallet" )
+                    PROP ( NAME aria-current, EXPR "thing.fields.page == 'wallet' ? 'page' : 'false'" )
+                    ON ( EVENT click )
+                      DO
+                        SET_LOCAL ( NAME expanded, EXPR "thing.fields.narrow == 'true' ? false : local.expanded" )
+                        CALL ( PROFILE page, NAME go, ARGS ( ARG "wallet" ) )
+                    we:Row
+                      PROP ( NAME width, VALUE "2rem" )
+                      PROP ( NAME height, VALUE "2rem" )
+                      PROP ( NAME ax, VALUE "center" )
+                      PROP ( NAME ay, VALUE "center" )
+                      PROP ( NAME flexShrink, VALUE "0" )
+                      we:icon ( PROP ( NAME name, VALUE "wallet" ), PROP ( NAME size, VALUE "sm" ) )
+                    IF
+                      TEST <local/expanded>
+                      THEN
+                        we:text ( PROP ( NAME fontSize, VALUE "300" ), TEXT "Wallet" )
+              we:button
+                PROP ( NAME variant, VALUE "ghost" )
+                PROP ( NAME size, VALUE "lg" )
+                PROP ( NAME width, VALUE "100%" )
+                PROP ( NAME height, VALUE "auto" )
+                PROP ( NAME r, VALUE "pill" )
+                PROP ( NAME ax, VALUE "start" )
+                PROP ( NAME ay, VALUE "center" )
+                PROP ( NAME gap, VALUE "200" )
+                PROP ( NAME py, VALUE "300" )
+                PROP ( NAME px, EXPR "thing.fields.narrow == 'true' ? '300' : 'calc((72px - 1px - 2rem) / 2 - 0.5rem)'" )
+                PROP ( NAME bg, EXPR "thing.fields.page == 'node' ? 'accent-soft' : 'transparent'" )
+                PROP ( NAME color, EXPR "thing.fields.page == 'node' ? 'accent-text' : 'text-muted'" )
+                PROP ( NAME title, VALUE "Node" )
+                PROP ( NAME aria-label, VALUE "Node" )
+                PROP ( NAME data-go, VALUE "node" )
+                PROP ( NAME aria-current, EXPR "thing.fields.page == 'node' ? 'page' : 'false'" )
+                ON ( EVENT click )
+                  DO
+                    SET_LOCAL ( NAME expanded, EXPR "thing.fields.narrow == 'true' ? false : local.expanded" )
+                    CALL ( PROFILE page, NAME go, ARGS ( ARG "node" ) )
+                we:Row
+                  PROP ( NAME width, VALUE "2rem" )
+                  PROP ( NAME height, VALUE "2rem" )
+                  PROP ( NAME ax, VALUE "center" )
+                  PROP ( NAME ay, VALUE "center" )
+                  PROP ( NAME flexShrink, VALUE "0" )
+                  we:icon ( PROP ( NAME name, VALUE "hard-drives" ), PROP ( NAME size, VALUE "sm" ) )
+                IF
+                  TEST <local/expanded>
+                  THEN
+                    we:text ( PROP ( NAME fontSize, VALUE "300" ), TEXT "Node" )
+          we:Column
+            PROP ( NAME width, VALUE "100%" )
+            PROP ( NAME gap, VALUE "250" )
+            PROP ( NAME px, VALUE "200" )
+            PROP ( NAME py, VALUE "300" )
+            PROP ( NAME flexShrink, VALUE "0" )
+            we:button
+              PROP ( NAME variant, VALUE "ghost" )
+              PROP ( NAME size, VALUE "lg" )
+              PROP ( NAME width, VALUE "100%" )
+              PROP ( NAME height, VALUE "auto" )
+              PROP ( NAME r, VALUE "pill" )
+              PROP ( NAME ax, VALUE "start" )
+              PROP ( NAME ay, VALUE "center" )
+              PROP ( NAME gap, VALUE "200" )
+              PROP ( NAME py, VALUE "300" )
+              PROP ( NAME px, EXPR "thing.fields.narrow == 'true' ? '300' : 'calc((72px - 1px - 2rem) / 2 - 0.5rem)'" )
+              PROP ( NAME bg, EXPR "thing.fields.page == 'settings' ? 'accent-soft' : 'transparent'" )
+              PROP ( NAME color, EXPR "thing.fields.page == 'settings' ? 'accent-text' : 'text-muted'" )
+              PROP ( NAME title, VALUE "Settings" )
+              PROP ( NAME aria-label, VALUE "Settings" )
+              PROP ( NAME data-go, VALUE "settings" )
+              PROP ( NAME aria-current, EXPR "thing.fields.page == 'settings' ? 'page' : 'false'" )
+              ON ( EVENT click )
+                DO
+                  SET_LOCAL ( NAME expanded, EXPR "thing.fields.narrow == 'true' ? false : local.expanded" )
+                  CALL ( PROFILE page, NAME go, ARGS ( ARG "settings" ) )
+              we:Row
+                PROP ( NAME width, VALUE "2rem" )
+                PROP ( NAME height, VALUE "2rem" )
+                PROP ( NAME ax, VALUE "center" )
+                PROP ( NAME ay, VALUE "center" )
+                PROP ( NAME flexShrink, VALUE "0" )
+                we:icon ( PROP ( NAME name, VALUE "gear-six" ), PROP ( NAME size, VALUE "sm" ) )
+              IF
+                TEST <local/expanded>
+                THEN
+                  we:text ( PROP ( NAME fontSize, VALUE "300" ), TEXT "Settings" )
+            we:button
+              PROP ( NAME variant, VALUE "ghost" )
+              PROP ( NAME size, VALUE "lg" )
+              PROP ( NAME width, VALUE "100%" )
+              PROP ( NAME height, VALUE "auto" )
+              PROP ( NAME r, VALUE "pill" )
+              PROP ( NAME ax, VALUE "start" )
+              PROP ( NAME ay, VALUE "center" )
+              PROP ( NAME gap, VALUE "200" )
+              PROP ( NAME py, VALUE "300" )
+              PROP ( NAME px, EXPR "thing.fields.narrow == 'true' ? '300' : 'calc((72px - 1px - 2rem) / 2 - 0.5rem)'" )
+              PROP ( NAME bg, EXPR "thing.fields.page == 'stop' ? 'accent-soft' : 'transparent'" )
+              PROP ( NAME color, EXPR "thing.fields.page == 'stop' ? 'accent-text' : 'text-muted'" )
+              PROP ( NAME title, VALUE "Stop hosting" )
+              PROP ( NAME aria-label, VALUE "Stop hosting" )
+              PROP ( NAME data-go, VALUE "stop" )
+              PROP ( NAME aria-current, EXPR "thing.fields.page == 'stop' ? 'page' : 'false'" )
+              ON ( EVENT click )
+                DO
+                  SET_LOCAL ( NAME expanded, EXPR "thing.fields.narrow == 'true' ? false : local.expanded" )
+                  CALL ( PROFILE page, NAME go, ARGS ( ARG "stop" ) )
+              we:Row
+                PROP ( NAME width, VALUE "2rem" )
+                PROP ( NAME height, VALUE "2rem" )
+                PROP ( NAME ax, VALUE "center" )
+                PROP ( NAME ay, VALUE "center" )
+                PROP ( NAME flexShrink, VALUE "0" )
+                we:icon ( PROP ( NAME name, VALUE "power" ), PROP ( NAME size, VALUE "sm" ) )
+              IF
+                TEST <local/expanded>
+                THEN
+                  we:text ( PROP ( NAME fontSize, VALUE "300" ), TEXT "Stop hosting" )

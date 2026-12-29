@@ -2997,6 +2997,93 @@
     }
    },
    "page": "Your host"
+  },
+  "HostScreen": {
+   "label": "Host mode",
+   "viewOnly": true,
+   "one_label": "host",
+   "whatFor": "This computer as a host: the pages the operator sees while hosting is on",
+   "section": "Now",
+   "read": "user.multiUserEnabled",
+   "by": "hostScreen",
+   "one": true,
+   "lazy": true,
+   "fresh": 5000,
+   "live": ["tenant-joined", "tenant-left", "host-policy-changed", "config-changed"],
+   "item": {
+    "stop": {
+     "method": "user.setMultiUserEnabled",
+     "fixed": { "enabled": false },
+     "label": "Stop hosting",
+     "kind": "start",
+     "guard": "rights",
+     "confirm": "Stop hosting on this computer? Hosted people can no longer use it. Their accounts and your wallet stay."
+    },
+    "freeAccess": {
+     "method": "user.freeAccess",
+     "label": "Free access",
+     "kind": "edit",
+     "guard": "rights"
+    },
+    "credits": {
+     "method": "user.credits",
+     "label": "Set credits",
+     "kind": "edit",
+     "guard": "rights",
+     "held": "This browser shows it and does not send it"
+    },
+    "setAddress": {
+     "method": "runtime.setConfig",
+     "by": "setAddress",
+     "label": "Add public address",
+     "kind": "edit",
+     "guard": "rights",
+     "params": [
+      { "name": "address", "type": "string", "label": "Address for others", "optional": true }
+     ]
+    },
+    "checkAddress": {
+     "method": "runtime.config",
+     "by": "checkAddress",
+     "label": "Verify now",
+     "kind": "start",
+     "params": []
+    },
+    "send": {
+     "method": "runtime.unytSendHot",
+     "label": "Send now",
+     "kind": "start",
+     "held": "This browser shows it and does not send it",
+     "guard": "pay"
+    },
+    "prices": {
+     "method": "runtime.setHostRates",
+     "label": "Save rate",
+     "kind": "start",
+     "held": "This browser shows it and does not send it",
+     "guard": "pay"
+    },
+    "freeMode": {
+     "method": "runtime.setFreeHostingEnabled",
+     "label": "Change mode",
+     "kind": "start",
+     "held": "This browser shows it and does not send it",
+     "guard": "pay"
+    }
+   },
+   "fields": {
+    "free": { "type": "string", "label": "free hosting" },
+    "step": { "type": "string", "label": "wizard step" },
+    "balance": { "type": "string", "label": "balance" },
+    "earned": { "type": "string", "label": "earned" },
+    "entries": { "type": "string", "label": "loaded wallet entries" },
+    "address": { "type": "string", "label": "public address" },
+    "users": { "type": "json", "label": "hosted users" },
+    "online": { "type": "json", "label": "online now" },
+    "attention": { "type": "json", "label": "needs attention" },
+    "rates": { "type": "json", "label": "prices" },
+    "recent": { "type": "json", "label": "last payments" }
+   }
   }
  }
 }

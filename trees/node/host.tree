@@ -19,6 +19,16 @@ VIEW
         we:text ( PROP ( NAME color, VALUE "text-muted" ), TEXT ( EXPR "`${thing.fields.who}${thing.fields.pay && thing.fields.state == 'on' ? ` · ${thing.fields.pay}` : ''}${thing.fields.since ? ` · runs since ${thing.fields.since}` : ''}`" ) )
         we:text ( PROP ( NAME color, VALUE "text-muted" ), PROP ( NAME data-address, VALUE true ), TEXT ( EXPR "`For others: ${thing.fields.address} · on this computer: ${thing.fields.here}`" ) )
       IF
+        TEST ( EXPR "thing.fields.state == 'on'" )
+        THEN
+          html:button
+            PROP ( NAME type, VALUE "button" )
+            PROP ( NAME data-host-pages, VALUE "true" )
+            PROP ( NAME style, OBJECT ( ENTRY ( NAME font, VALUE "inherit" ), ENTRY ( NAME alignSelf, VALUE "start" ), ENTRY ( NAME padding, VALUE "8px 14px" ), ENTRY ( NAME border, VALUE "1px solid var(--line)" ), ENTRY ( NAME borderRadius, VALUE "12px" ), ENTRY ( NAME background, VALUE "none" ), ENTRY ( NAME color, VALUE "inherit" ), ENTRY ( NAME cursor, VALUE "pointer" ) ) )
+            ON ( EVENT click )
+              DO ( CALL ( PROFILE page, NAME go, ARGS ( ARG "host-pages" ) ) )
+            TEXT "Host pages"
+      IF
         TEST ( EXPR "count(thing.values.problems) > 0" )
         THEN
           we:Column

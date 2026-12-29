@@ -13,7 +13,9 @@ const out = mkdtempSync(`${web}node_modules/.units-`);
 const input = readdirSync(`${web}test`).filter((f) => f.endsWith('.test.ts')).map((f) => path.join(web, 'test', f));
 let status = 1;
 try {
-  await build({ configFile: false, root: web, resolve: { alias: { '@we-src/vad': path.join(web, '../.we/packages/module-system/transcribe/src/vad.ts'), '@we-src/strip': path.join(web, '../.we/packages/module-system/call/src/strip.ts'), '@we-src/worklet': path.join(web, '../.we/packages/module-system/transcribe/src/workletSource.ts') } }, logLevel: 'warn', build: { ssr: true, outDir: out, target: 'esnext', minify: false, rolldownOptions: { input } } });
+  // The browser mount pulls the engine and We's function catalog. Unit tests paint without it.
+  const external = (id) => id.replaceAll('\\', '/').includes('/node/hostMount');
+  await build({ configFile: false, root: web, resolve: { alias: { '@we-src/vad': path.join(web, '../.we/packages/module-system/transcribe/src/vad.ts'), '@we-src/strip': path.join(web, '../.we/packages/module-system/call/src/strip.ts'), '@we-src/worklet': path.join(web, '../.we/packages/module-system/transcribe/src/workletSource.ts') } }, logLevel: 'warn', build: { ssr: true, outDir: out, target: 'esnext', minify: false, rolldownOptions: { input, external } } });
   const built = readdirSync(out).filter((f) => /\.test\.m?js$/.test(f)).map((f) => path.join(out, f));
   // A file may leave something running. Node's `--test-force-exit` ends it then, and loses results that are still on their way: so
   // each file ends itself, a moment after its last test.

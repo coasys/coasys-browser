@@ -79,6 +79,8 @@ import { BEGINNINGS } from './scenario';
 import { dnaOf, makeSpace, READY } from './ad4m/dna';
 import type { Rpc } from './node/rpc';
 import { file, names } from './trees';
+import { onHostSettings } from './hostOpen';
+import { hostWish } from './node/hostWish';
 import { Sheet } from './sheet';
 import { Side } from './side';
 import { atOnce, Hang } from './hang';
@@ -245,6 +247,10 @@ const plane: Plane = new Plane(stage, shown, {
   top: (id) => (id === world.root ? 0 : underCall()),
   said: (id) => (greets(id) ? GREETING : id === plane?.current ? (sinceLine?.high ?? 0) : 0),
   edges,
+});
+onHostSettings(() => {
+  Sheet.wish = hostWish(split(world.node).source);
+  void plane.go([world.root, world.node]);
 });
 const dock = el('aside', 'dock');
 const left = el('aside', 'west');

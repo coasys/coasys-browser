@@ -104,6 +104,21 @@ if (does('round')) {
   await mira.settle(500);
   await mira.back();
   ok('one step takes all of that back', await poll(async () => moved(before, await mira.spots()).length === 0 && moved(before, await yuki.spots()).length === 0, 8000), [moved(before, await mira.spots()), moved(before, await yuki.spots())]);
+
+  // ---- on the map inside a thing ----
+  await Promise.all([mira, yuki].map((p) => p.clear()));
+  const whole = await mira.spots();
+  const inside = await mira.id(GOAL).then((id) => decodeURIComponent(id.split('|')[1]));
+  await Promise.all([mira, yuki].map(async (p) => { await p.page.evaluate((a) => { const { plane } = window.browser; return plane.go([...plane.currentPath, `${plane.current.split('|')[0]}|${a}`]); }, encodeURIComponent(inside).replace(/%3A/g, ':')); await p.settle(900); }));
+  const first = await mira.spots();
+  await mira.drag(SONGS, [1120, 740]);
+  await mira.settle(800);
+  const there = (await mira.spots())[SONGS];
+  ok('inside a thing it is the same: it stays there, for both', off(there, first[SONGS]) > 0.05 && (await same(yuki, SONGS, there)), [there, first[SONGS], (await yuki.spots())[SONGS]]);
+  await mira.shot('5-inside');
+  await mira.page.keyboard.press('Escape');
+  await mira.settle(1200);
+  ok('and the map around it is as it was', (await mira.page.evaluate(() => window.browser.plane.current)) === mira.level && moved(whole, await mira.spots()).length === 0, moved(whole, await mira.spots()));
 }
 
 if (does('tree')) {
@@ -208,7 +223,7 @@ if (does('connect')) {
   await page.mouse.move(...dot);
   await page.mouse.down();
   await page.mouse.move(...(await mira.at(SONGS)), { steps: 12 });
-  ok('pulled over another one, that lights up', await page.evaluate(() => [...document.querySelectorAll('.below-lit')].some((e) => !e.hidden)));
+  ok('pulled over another one, that lights up', await page.evaluate(() => !document.querySelector('.join-lit').hidden));
   await mira.shot('2-pulled');
   await page.mouse.up();
   const first = await box(mira);

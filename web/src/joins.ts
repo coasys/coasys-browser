@@ -30,7 +30,7 @@ export class Joins {
   readonly dot = el('button', 'map-dot');
   readonly box = el('div', 'line-ask');
   private line = document.createElementNS(NS, 'svg');
-  private lit = el('div', 'below-lit');
+  private lit = el('div', 'join-lit');
   /** The first of two, or that the first is still to be pressed. */
   private from?: { id?: string; onto?: string };
   /** The line that is open. */

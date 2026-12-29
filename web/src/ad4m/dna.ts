@@ -9,6 +9,7 @@ import { Literal, SHACLFlow, SHACLShape } from '@coasys/ad4m';
 
 import { type FlowChange, numbered } from '../dna';
 import { MAKE } from '../node/description';
+import { linkLanguage } from '../node/links';
 import type { Rpc } from '../node/rpc';
 import { part, textOf, type Tree } from '../tree';
 import coasys from './coasys.json';
@@ -163,16 +164,6 @@ export function flowMore(c: FlowChange, cls: string, there?: FlowThere): object[
   return (flow.toLinks() as Said[]).filter((l) => l.source !== flow.flowUri || ['ad4m://hasState', 'ad4m://hasTransition'].includes(l.predicate)).map((l) => (['ad4m://fromState', 'ad4m://toState'].includes(l.predicate) ? { ...l, target: real.get(l.target) ?? l.target } : l));
 }
 
-/**
- * What a way to share is filled with, by the names it declares: one calls its room `UID`, another `uid`. The server of
- * one that has a server is its own default. One that declares nothing gets what such ones always got.
- */
-function fills(name: string, declared?: string[] | null): Record<string, string> {
-  const room = crypto.randomUUID().replaceAll('-', '');
-  const all: Record<string, string> = { uid: room, UID: room, name };
-  return declared?.length ? Object.fromEntries(declared.filter((p) => p in all).map((p) => [p, all[p]])) : { uid: room, name };
-}
-
 /** `share`: others can be invited, so it is published as a neighbourhood. When that fails the space is there and is mine alone. */
 export async function makeSpace(rpc: Rpc, { shapes, links }: Dna, name: string, share: boolean): Promise<void> {
   const { uuid } = (await rpc.call(MAKE.space, { name })) as { uuid: string };
@@ -181,9 +172,7 @@ export async function makeSpace(rpc: Rpc, { shapes, links }: Dna, name: string, 
   if (!share) return;
   let url: string;
   try {
-    const [template] = (await rpc.call(MAKE.templates)) as { address: string; possibleTemplateParams?: string[] | null }[];
-    if (!template) throw new Error('this node knows no way to share a space');
-    const { address } = (await rpc.call(MAKE.language, { sourceLanguageHash: template.address, templateData: JSON.stringify(fills(name, template.possibleTemplateParams)) })) as { address: string };
+    const address = await linkLanguage(rpc, name);
     url = (await rpc.call(MAKE.share, { perspectiveUuid: uuid, linkLanguage: address, meta: { links: [] } })) as string;
   } catch (e) {
     throw new Error(`“${name}” is there, and it is only yours: it could not be shared (${(e as Error).message})`);

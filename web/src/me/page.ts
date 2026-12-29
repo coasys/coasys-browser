@@ -256,7 +256,7 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
       }
       box.append(row);
       const now = doing;
-      if (now?.plan.where === 'computer') box.append(code(now.plan.url), el('p', 'me-lead', KEYS[now.act].sentence), el('p', 'me-lead', 'or in the desktop app'));
+      if (now?.plan.where === 'computer') box.append(el('p', 'me-lead', KEYS[now.act].sentence), el('p', 'me-lead', 'or in the desktop app'), code(now.plan.url));
       else if (now?.plan.where === 'phone' && !now.opened) {
         const a = el('a', 'me-key-link', now.plan.url);
         a.setAttribute('href', now.plan.url);
@@ -294,7 +294,8 @@ export function mePage(ways: () => Way[] = () => [], does?: MeDoes): MePage {
     const had = cols.contains(at) ? (['data-way', 'data-change', 'data-key', 'data-pick'] as const).map((k) => [k, at?.getAttribute(k)] as const).find(([, v]) => v) : undefined;
     cols.replaceChildren();
     cols.append(head, main);
-    if (had) cols.querySelector<HTMLElement>(`[${had[0]}="${had[1]}"]`)?.focus();
+    if (had) cols.querySelector<HTMLElement>(`[${had[0]}="${had[1]}"]`)?.focus({ preventScroll: true });
+    cols.querySelector<HTMLElement>('[data-qr], .me-key-link, [data-pick]')?.scrollIntoView?.({ block: 'nearest' });
   }
 
   draw();

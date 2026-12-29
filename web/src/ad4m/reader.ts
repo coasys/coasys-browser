@@ -6,7 +6,8 @@ import { Ad4mClient, LinkQuery, Literal } from '@coasys/ad4m';
 
 import type { Flow, PropertyShape, Shape } from '../shapes';
 
-import { ENTRY, FLOW_MANY, FLOW_SAYS, saidOf } from './flows';
+import { readsOf } from '../stages';
+import { ENTRY, FLOW_MANY, FLOW_READS, FLOW_SAYS, saidOf } from './flows';
 import { overOf, overParts } from '../node/links';
 import { withBeside } from '../dna-edit';
 import { NOTE, readNote, textOfFile } from './kinds';
@@ -304,16 +305,19 @@ export async function connect(url: string, token: string, patient = false): Prom
       void all.then(tell, (e) => console.warn('perspectives', e));
     },
     async shapes(uuid) {
-      const [shapes, said] = await Promise.all([
+      const [shapes, said, came] = await Promise.all([
         proxy(uuid).then((p) => p.shapes()),
         // What a shape can not say itself We keeps beside it, on the same node. Without that a kind has the neutral icon.
         ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate: NOTE })).then((l) => l as unknown as Said[], () => []),
+        // When each kind came into the place: the bar goes by it.
+        ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate: 'ad4m://shape' })).then((l) => l as unknown as Said[], () => []),
       ]);
+      const since = new Map([...came].sort((x, y) => byTime(y, x)).map((l) => [l.data.source, new Date(l.timestamp).toISOString()]));
       // The latest of several counts.
       const notes = new Map([...said].sort((x, y) => String(x.timestamp ?? '').localeCompare(String(y.timestamp ?? ''))).map(({ data }) => [data.source, readNote(data.target)]));
       return shapes.map(({ name, shape }) => {
         const json = shape.toJSON() as { node_shape_uri?: string; target_class: string; interpretation_hint?: string; parent_shapes?: string[]; abstract?: boolean; properties: PropertyShape[] };
-        return known({ name, cls: json.target_class, uri: json.node_shape_uri, parents: json.parent_shapes ?? [], abstract: Boolean(json.abstract), properties: json.properties.map((p) => withBeside(p, notes.get(`${json.target_class}.${p.name}`)?.beside)), hint: json.interpretation_hint, ...notes.get(json.node_shape_uri ?? '') });
+        return known({ name, cls: json.target_class, uri: json.node_shape_uri, parents: json.parent_shapes ?? [], abstract: Boolean(json.abstract), properties: json.properties.map((p) => withBeside(p, notes.get(`${json.target_class}.${p.name}`)?.beside)), hint: json.interpretation_hint, since: since.get(json.target_class), ...notes.get(json.node_shape_uri ?? '') });
       });
     },
     async query(uuid, cls, query) {
@@ -327,9 +331,10 @@ export async function connect(url: string, token: string, patient = false): Prom
       const flows = await Promise.all([...new Set(await p.sdnaFlows())].map((name) => p.getFlow(name)));
       const once = <T>(list: T[], key: (x: T) => string): T[] => [...new Map(list.map((x) => [key(x), x])).values()];
       // What is said of a flow beside what AD4M has a word for. The latest counts.
-      const beside = Object.fromEntries(await Promise.all([FLOW_MANY, FLOW_SAYS].map(async (predicate) => [predicate, new Map((await ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate })).then((l) => l as unknown as Said[], () => [])).sort((x, y) => String(x.timestamp ?? '').localeCompare(String(y.timestamp ?? ''))).map(({ data }) => [data.source, String(Literal.fromUrl(data.target).get())]))]))) as Record<string, Map<string, string>>;
+      const beside = Object.fromEntries(await Promise.all([FLOW_MANY, FLOW_SAYS, FLOW_READS].map(async (predicate) => [predicate, new Map((await ad4m.perspective.queryLinks(uuid, new LinkQuery({ predicate })).then((l) => l as unknown as Said[], () => [])).sort((x, y) => String(x.timestamp ?? '').localeCompare(String(y.timestamp ?? ''))).map(({ data }) => [data.source, String(Literal.fromUrl(data.target).get())]))]))) as Record<string, Map<string, string>>;
       return flows.filter((f) => f !== null).map((f) => ({
         ...saidOf(f.outputTypes, beside[FLOW_MANY]!.get(f.flowUri), beside[FLOW_SAYS]!.get(f.flowUri)),
+        ...(readsOf(beside[FLOW_READS]!.get(f.flowUri)) ? { reads: readsOf(beside[FLOW_READS]!.get(f.flowUri)) } : {}), ...(f.inputTypes.some((t) => t.includes('://')) ? { old: true } : {}),
         uri: f.flowUri, name: f.name, of: f.inputTypes, hint: f.interpretationHint,
         entry: f.states.some((s) => s.name === ENTRY),
         states: once(f.states, (s) => s.name).filter((s) => s.name !== ENTRY).map((s) => ({ name: s.name, hint: s.interpretationHint })),

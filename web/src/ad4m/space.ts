@@ -12,7 +12,7 @@
  * later: that is a `LAST` at the address, with the `TICKET` of the receipt.
  */
 import { keptByWe } from '../builtin';
-import { bringCan, bringing, flowCan, flowChange, keptIn, meansOf, nextVersion, notABundle, shapeCan, shapeChange, shapeIn, shutFor, treeIn, type Version, versionTree, VIEWS, viewsCan, WE_KEEPS } from '../dna';
+import { bringCan, bringing, type More, flowCan, flowChange, keptIn, meansOf, nextVersion, notABundle, shapeCan, shapeChange, shapeIn, shutFor, treeIn, type Version, versionTree, VIEWS, viewsCan, WE_KEEPS } from '../dna';
 import { Log } from '../log';
 import { type Change, type PageSource, part, textOf, type Tree } from '../tree';
 import { before, both, type Query, queryOf } from './ask';
@@ -25,7 +25,8 @@ import { choiceOf } from '../stand';
 import { aspectsOf, type Beside, besideOf, type Edit, type Edits, editsIn, type Made, ofNote, ofShape as inShape, reshaped, whyNot, type Word } from '../dna-edit';
 import { copies, type Flow, groupOf, insideOf, intoOf, isReference, kindLabel, kindOf, Offers, type PropertyShape, readInto, type Run, runTree, SELF, type Shape, type Tie, tiedTo, valuesFor } from '../shapes';
 import { fileOf, type Json, MARK, MARK_FIELD, MARK_SHAPE, marksOf, SPOT, SPOT_FIELD, SPOT_SHAPE, spotOps, spotsOf, NOTE, noteOf, noteTarget, shapeJson, TUNED, VIEW, VIEW_FIELD, VIEW_SHAPE, viewsOf } from './kinds';
-import { bundleDna, flowMore, READY, readyDna } from './dna';
+import { bundleDna, className, sayOf as sayIn, flowMore, READY, readyDna } from './dna';
+import { byPerson, inRun, keyOf as stepKey, ME, standingIn, wayTo } from '../stages';
 import { type Change as Redress, type Dress, DRESSED, dressOf, recordOf, targets } from './dress';
 import { sameName } from './people';
 import { Around } from './around';
@@ -40,7 +41,7 @@ import { sinceTree } from './since';
 import { SINCE } from '../since';
 import { clip, titleOf } from '../names';
 import { PLACE, placeName } from '../place-name';
-import { BOOKS, connectsOf, FLOW_GIVES, FLOW_MANY, FLOW_SAYS, givesTarget, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
+import { BOOKS, connectsOf, FLOW_GIVES, FLOW_MANY, FLOW_READS, FLOW_SAYS, FLOW_TAKES, givesTarget, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
 import type { RpcError } from '../node/rpc';
 import { authorOf } from '../botof';
 import { type Handle, type LinkSeen, NAMELESS, type Reader, type Row, SCHEME, SPACE } from './reader';
@@ -151,6 +152,8 @@ export class Ad4mSpace implements PageSource {
   /** The records tied to a node, by the address its CAN gives for them. */
   private tied = new Map<string, Group>();
   private flows: (Flow & { uri: string })[] = [];
+  /** The predicates of the fields that flows follow. */
+  private followed = new Set<string>();
   private runs: Runs = { of: new Map() };
   /** Whether a record is signed as it says, for those somebody turned around. */
   private proofs = new Map<string, string>();
@@ -349,7 +352,7 @@ export class Ad4mSpace implements PageSource {
     const of = record?.[3].find((c) => c[0] === 'OF')?.[1];
     if (record && of && ask && part(ask, 'PROOF')) return ['RECORD', address, false, [...record[3], this.proof(address)]];
     if (!record || !of) return record;
-    const runs = this.runs.of.get(address) ?? [];
+    const runs = this.standing(address, String(of), false);
     const about = [...record[3].filter((c) => c[0] !== 'CAN'), ...(this.signals ? [ref('HERE', HERE + address)] : []), ...(this.made.has(address) ? [n('MADE_WITH', this.made.get(address)!)] : []), ...runs.map(runTree), ...this.placed(address), ...this.marked(address, record)];
     if (this.books().includes(String(of))) return ['RECORD', address, false, [...about, ref('CAN', address)]];
     const can = this.withPlaces(this.withTalk(this.withoutSaid(String(of), this.offers!.record(String(of), address, clip(titleOf(record), 80), runs, this.reader.me)), record), address);
@@ -547,7 +550,7 @@ export class Ad4mSpace implements PageSource {
         if (name === 'delete' || (does === 'judge' && name === 'keep')) await this.remember(address, name === 'keep');
         return await (op || ops.length ? this.writer!.write(uuid, op ? [op] : ops).then((done) => (name === 'edit' ? this.owned(address, Object.keys(values)).then(() => done)
           // The line is saved: that it counts in a thread is We's bookkeeping, and no reason to say it was not.
-          : name === COMMENT && does === 'say' && !list ? this.writer!.state(uuid, [threadOf(address, id)]).then(() => done, () => done) : done)) : does === 'judge' ? (name === 'only' ? this.writer!.note(uuid, address, ONLY, () => 'coasys://yes') : this.judge(address, name === 'keep')) : does === 'find' ? this.find(address.slice(FOUND.length), name!) : does === 'step' ? this.step(address, offer) : does === 'rename' ? this.callBy(String(values.NAME ?? '')) : does === 'look' ? this.redress(values) : this.writer!.rename(uuid, String(values.NAME)));
+          : name === COMMENT && does === 'say' && !list ? this.writer!.state(uuid, [threadOf(address, id)]).then(() => done, () => done) : done)) : does === 'judge' ? (name === 'only' ? this.writer!.note(uuid, address, ONLY, () => 'coasys://yes') : this.judge(address, name === 'keep')) : does === 'find' ? this.find(address.slice(FOUND.length), name!) : does === 'step' ? this.step(address, offer, values) : does === 'rename' ? this.callBy(String(values.NAME ?? '')) : does === 'look' ? this.redress(values) : this.writer!.rename(uuid, String(values.NAME)));
       } catch (e) {
         if (!twice || !left || (e as RpcError).code !== 409) throw e;
         await new Promise((r) => setTimeout(r, 40 + Math.random() * 120));
@@ -839,14 +842,39 @@ export class Ad4mSpace implements PageSource {
     return this.steps('', 'Bring in a set of kinds', 'bring', String(t![1]), as, async () => {
       // What is here at this moment, and not what the page read some time ago.
       const [now, flows] = [(await this.writer!.shapesNow(uuid)) as Map<string, Json>, await this.reader.flows(uuid)];
-      const it = bringing(t!, { kinds: [...now.keys()].map((cls) => ({ cls, name: cls.replace(/^.*[/#:]/, '') })), flows: flows.map((f) => f.name), means: meansOf(this.canHere()) });
+      const choices = (cls: string) => (field: string) => (now.get(cls)?.properties as PropertyShape[] | undefined)?.find((p) => p.name === field)?.in?.map((o) => ({ value: o.value, label: o.label ?? o.value }));
+      const it = bringing(t!, { kinds: [...now.keys()].map((cls) => ({ cls, name: className(cls), choices: choices(cls) })), flows: flows.map((f) => f.name), means: meansOf(this.canHere()) });
       const ready = textOf(t!, 'READY');
-      const { shapes, links } = ready && READY[ready] ? readyDna(ready, it.add, it.flows, (cls) => now.has(cls)) : bundleDna(it.add, it.flows, (k) => [...now.keys()].find((cls) => cls.endsWith(`/${k}`)));
+      const { shapes, links } = ready && READY[ready] ? readyDna(ready, it.add, it.flows, (cls) => now.has(cls)) : bundleDna(it.add, it.flows, (k) => [...now.keys()].find((cls) => cls.endsWith(`/${k}`)), it.here);
+      // First what a thing can be, and then the flows that need it.
+      for (const m of it.more) await this.widen(m);
       // What is said about a kind goes first: whoever hears of the kind has its name, its icon and its way at once.
       if (links.length) await this.writer!.state(uuid, links);
       await this.registered(async () => shapes as Json[]);
       this.reshape();
     });
+  }
+  /** A kind that is here gets the values its set has by now, and the words for them. What is said here in other words stays, and no thing changes. */
+  private async widen({ kind, fields }: More): Promise<void> {
+    const { uuid } = this.handle;
+    const cls = textOf(kind, 'ADDRESS')!;
+    const words = (at: Tree) => { const [is, was] = [textOf(at, 'MODEL') ?? textOf(at, 'WHAT_FOR'), at[3].filter((c) => c[0] === 'WAS').map((c) => String(c[1]))]; return (had?: string) => (is && had !== undefined && was.includes(had) ? is : had); };
+    const changed = (json: Json): Json => ({ ...json, ...(json.interpretation_hint === undefined ? {} : { interpretation_hint: words(kind)(json.interpretation_hint as string) }), properties: (json.properties as PropertyShape[]).map((p) => {
+      const [at, to] = [kind[3].find((c) => ['PROPERTY', 'RELATION'].includes(c[0]) && textOf(c, 'NAME') === p.name), fields.find((f) => f.name === p.name)];
+      const hint = at && words(at)(p.interpretation_hint);
+      return { ...p, ...(hint === undefined ? {} : { interpretation_hint: hint }), ...(to ? { in: to.words.map(({ value, label }) => ({ value, ...(label !== value ? { label } : {}) })) } : {}) };
+    }) });
+    for (let left = 4; ; left--) {
+      const had = (await this.writer!.shapesNow(uuid)).get(cls) as Json | undefined;
+      const has = (f: More['fields'][number]) => f.words.every((w) => (had?.properties as PropertyShape[] | undefined)?.find((p) => p.name === f.name)?.in?.some((o) => o.value === w.value));
+      if (!had || fields.every(has)) return;
+      if (!left) throw { code: 409, message: 'Somebody else changes the same model at this moment. Look what is there now, and try once more' } satisfies RpcError;
+      const next = changed(had);
+      await this.writer!.register(uuid, [next]);
+      const [say, at] = [sayIn(kind), had.node_shape_uri as string | undefined];
+      if (say && at && next.interpretation_hint !== had.interpretation_hint) await this.writer!.note(uuid, at, NOTE, (was) => { const all = was ? noteOf(was) : {}; return noteTarget({ ...all, say: { ...(all.say as Record<string, string> | undefined), ...say } }); });
+      await new Promise((r) => setTimeout(r, 250 + Math.random() * 150));
+    }
   }
   /** A new way for things of a kind to move, or more states and steps. */
   private flow(t?: Tree, as?: { ticket?: number }): Tree {
@@ -864,6 +892,8 @@ export class Ad4mSpace implements PageSource {
       // Said anew of a flow that is there: one statement in place of the one before.
       if (uri && facts?.many) await this.writer!.note(uuid, uri, FLOW_MANY, () => Literal.from(facts.many!).toUrl());
       if (uri && facts?.says) await this.writer!.note(uuid, uri, FLOW_SAYS, () => Literal.from(facts.says!).toUrl());
+      if (uri && facts?.reads) await this.writer!.note(uuid, uri, FLOW_READS, () => Literal.from(JSON.stringify(facts.reads!)).toUrl());
+      if (uri && change.mend) await this.writer!.note(uuid, uri, FLOW_TAKES, () => givesTarget(change.had!.of.map((k) => className(cls(k)))));
       if (uri && facts?.gives) await this.writer!.note(uuid, uri, FLOW_GIVES, () => givesTarget(facts.gives!));
       this.reshape();
     });
@@ -994,8 +1024,9 @@ export class Ad4mSpace implements PageSource {
     this.places.set(level, { list: had ? list.map((p) => (p === had ? { ...p, x, y, by: this.reader.me, at: new Date().toISOString() } : p)) : list, stale: false });
   }
   /** A run is begun with its first step. Whether a step is taken or waits for others the executor works out. */
-  private async step(id: string, offer: Tree): Promise<unknown> {
+  private async step(id: string, offer: Tree, values: Record<string, unknown> = {}): Promise<unknown> {
     const flow = this.flows.find((f) => f.name === part(offer, 'FLOW')![1])!;
+    if (flow.reads) return this.follow(id, flow, offer, values);
     const run = this.runs.of.get(id)?.find((r) => r.flow === flow.name);
     const instance = run?.instance ?? await this.writer!.begin(this.handle.uuid, flow.uri, id);
     // Where We installed the flow a thing is first put where it is seen to be, and moved from there.
@@ -1003,6 +1034,37 @@ export class Ad4mSpace implements PageSource {
     const out = await this.writer!.step(this.handle.uuid, instance, String(part(offer, 'TO')![1]));
     this.readRuns();
     return out;
+  }
+  /**
+   * A step in a flow that follows a field: the field first, for that is what everybody goes by, and then the word in the run, where the step is one that
+   * only the run knows. The run may be behind, for nobody has to move it: it is led to where the thing is seen to be before.
+   */
+  private async follow(id: string, flow: Flow & { uri: string }, offer: Tree, values: Record<string, unknown>): Promise<unknown> {
+    const { uuid } = this.handle;
+    const [name, to] = [String(textOf(offer, 'NAME')).slice(flow.name.length + 1), textOf(offer, 'TO')];
+    const now = this.shown(id);
+    const from = this.standing(id, String(now && textOf(now, 'OF'))).find((r) => r.flow === flow.name)?.state;
+    if (!now || from === undefined) throw { code: 409, message: 'It stands somewhere else by now. Look once more' } satisfies RpcError;
+    const sets = to === undefined ? flow.reads!.ways.find((w) => w.name === name && w.from === from)?.sets : flow.reads!.steps[stepKey(from, name)]?.sets;
+    const set = Object.fromEntries(Object.entries(sets ?? {}).map(([k, v]) => [k, v === ME ? (values[k] ?? this.reader.me ?? null) : v || null]));
+    const cls = this.groups!.get(String(textOf(now, 'OF')))!.shape.cls;
+    if (Object.keys(set).length) await this.writer!.write(uuid, [{ op: 'update', class: cls, id, set }]);
+    if (to !== undefined && inRun(flow.reads!, from, to)) {
+      try {
+        const run = (this.runs.of.get(id) ?? []).find((r) => r.flow === flow.name);
+        const instance = run?.instance ?? await this.writer!.begin(uuid, flow.uri, id);
+        const at = run?.state ?? flow.states[0]!.name;
+        for (const s of at === from ? [] : wayTo(flow, at, from) ?? []) await this.writer!.step(uuid, instance, s);
+        await this.writer!.step(uuid, instance, to, String(values.says ?? '') || undefined);
+      } catch (e) {
+        // The field says it already, and has the last word: the run is only behind.
+        if (!Object.keys(set).length) throw e;
+        console.warn('the run of a flow', (e as RpcError).message);
+      }
+    }
+    this.want(id);
+    this.readRuns();
+    return undefined;
   }
   private readMarks(): void {
     this.ask('marks', async () => {
@@ -1051,7 +1113,7 @@ export class Ad4mSpace implements PageSource {
     return this.canOfRecord(address, String(of));
   }
   private canOfRecord(address: string, of: string): Tree | undefined {
-    return of && !this.books().includes(String(of)) ? this.withPlaces(this.withTalk(this.withoutSaid(String(of), this.offers!.record(String(of), address, '', this.runs.of.get(address) ?? [], this.reader.me)), this.shown(address)!), address) : undefined;
+    return of && !this.books().includes(String(of)) ? this.withPlaces(this.withTalk(this.withoutSaid(String(of), this.offers!.record(String(of), address, '', this.standing(address, String(of), false), this.reader.me)), this.shown(address)!), address) : undefined;
   }
   /** What is only talk here is not offered as something to make at a thing: it would stand nowhere. A call and a line take theirs. */
   private withoutSaid = (of: string, can: Tree): Tree => (this.onlySaid(of) ? can : [can[0], can[1], can[2], can[3].filter((a) => !(a[0] === 'ACTION' && textOf(a, 'KIND') === 'add' && this.onlySaid(textOf(a, 'OF') ?? '')))]);
@@ -1766,7 +1828,7 @@ export class Ad4mSpace implements PageSource {
         return rows.filter((r) => !f.source || HEARD.includes(String(r.source))).map((r) => ({ id: r.id, by: String(r.author ?? ''), text: String(r[f.text.name] ?? ''), at: String(r.createdAt ?? '') }));
       },
       tells: (call, bad) => this.writer!.note(uuid, call, NOTHING, () => Literal.from(bad ? 'yes' : 'no').toUrl()),
-      worth: (mark) => { const t = mark.kind === 'update' && this.records.get(mark.base)?.tree; const how = t && this.saysHow(String(part(t, 'OF')?.[1] ?? ''))?.path; return !how || mark.values.some(([path]) => path !== how); },
+      worth: (mark) => { const t = mark.kind === 'update' && this.records.get(mark.base)?.tree; const how = t && this.saysHow(String(part(t, 'OF')?.[1] ?? '')); return !how || mark.values.some(([path, v]) => path !== how.path || how.may(v)); },
       titles: async (ids) => new Map(await Promise.all(ids.map(async (id) => [id, await this.titled(id)] as const))),
       skipped: (call, title) => this.writer!.state(uuid, [{ source: call, predicate: SKIPPED, target: Literal.from(title).toUrl() }]),
       others: async (call) => (await Promise.all(this.sought(call).map((cls) => this.reader.query(uuid, cls, { order: [['timestamp', 'DESC']], limit: 200 }).then(({ rows }) => ({ cls, rows }))))).flatMap(({ cls, rows }) => rows.map((r) => ({ id: r.id, title: titleOf(this.toTree(this.groups!.get(this.nameOf([...this.groups!.values()].find((g) => g.shape.cls === cls)!.shape))!, r)), at: String(r.createdAt ?? '') }))),
@@ -1798,15 +1860,19 @@ export class Ad4mSpace implements PageSource {
     if (mark?.kind === 'create') for (const p of of?.properties ?? []) if (p.name && fields.includes(p.name) && mark.values.some(([path]) => path === p.path)) await this.found!.drop(id, p.path);
   }
   /** The field that says how far a thing of a kind is, where one does. */
-  private saysHow(kind: string): { cls: string; name: string; path: string } | undefined {
+  private saysHow(kind: string): { cls: string; name: string; path: string; /** What a model may say of it all the same, as a change that a person keeps. */ may(value: unknown): boolean } | undefined {
     const shape = this.groups?.get(kind)?.shape;
     const field = shape && choiceOf(readDescription(n('DESCRIPTION', '', ...kindOf(kind, new Map([...this.groups!].map(([name, g]) => [name, g.shape])), this.flows))));
     const path = field && shape!.properties.find((p) => p.name === field.name)?.path;
-    return path ? { cls: shape!.cls, name: field.name, path } : undefined;
+    const mine = this.flows.filter((f) => f.of.includes(kind) && f.reads?.by === field?.name);
+    const [no, all] = [byPerson(mine), field?.options.map((o) => o.value) ?? []];
+    const plain = (v: unknown): string => String((v && typeof v === 'object' && 'data' in v ? (v as { data: unknown }).data : v) ?? '');
+    return path ? { cls: shape!.cls, name: field.name, path, may: (v) => mine.length > 0 && all.includes(plain(v)) && !no.includes(plain(v)) } : undefined;
   }
   /**
    * Somebody keeps a suggestion or does not want it. How far a thing is no model says: what it wrote there is taken out before the thing is
-   * kept, and of a change to a thing that was there only the rest is.
+   * kept, and of a change to a thing that was there only the rest is. Where a flow follows that field a model may suggest a change of it, but never what only
+   * a person says.
    */
   private async judge(id: string, keep: boolean): Promise<void> {
     const mark = this.found!.mark(id);
@@ -1814,7 +1880,7 @@ export class Ad4mSpace implements PageSource {
     const title = record ? titleOf(record) : '';
     const { uuid } = this.handle;
     const says = keep && record ? this.saysHow(String(part(record, 'OF')?.[1] ?? '')) : undefined;
-    if (says && mark?.values.some(([p]) => p === says.path)) {
+    if (says && mark?.values.some(([p, v]) => p === says.path && (mark.kind === 'create' || !says.may(v)))) {
       // To accept it writes what the model said once more: so that goes first.
       await this.found!.drop(id, says.path);
       if (mark.kind === 'create') await this.writer!.write(uuid, [{ op: 'update', class: says.cls, id, set: { [says.name]: '' } }]);
@@ -1844,9 +1910,9 @@ export class Ad4mSpace implements PageSource {
     const mark = this.maybe(id);
     const said = this.found!.said(id, titleOf(record), textOf(record, 'AT'));
     const shape = of;
-    const how = mark?.kind === 'update' && of ? this.saysHow(String(part(record, 'OF')![1]))?.path : undefined;
+    const how = mark?.kind === 'update' && of ? this.saysHow(String(part(record, 'OF')![1])) : undefined;
     const changes = mark?.kind === 'update' ? mark.values.flatMap(([path, value]) => {
-      if (path === how) return [];
+      if (how && path === how.path && !how.may(value)) return [];
       const p = shape?.properties.find((x) => x.path === path);
       const now = p?.name ? part(record, p.name)?.[1] : undefined;
       const text = (v: unknown): string => { const plain = v && typeof v === 'object' && 'data' in v ? (v as { data: unknown }).data : v; return typeof plain === 'object' ? JSON.stringify(plain) : String(plain ?? ''); };
@@ -2076,10 +2142,8 @@ export class Ad4mSpace implements PageSource {
     tree[3].push(runs.length ? ['RECORD', id, false, [...now[3], ...runs.map(runTree)]] : now);
   }
   /** Where a thing is in each of the flows of its kind. One that nobody has moved yet is where the flow begins. */
-  private standing(id: string, kind: string): Run[] {
-    const mine = this.flows.filter((f) => f.of.includes(kind) && f.states.length);
-    const runs = mine.length ? (this.runs.of.get(id) ?? []) : [];
-    return mine.map((f) => runs.find((r) => r.flow === f.name) ?? { flow: f.name, state: f.states[0]!.name });
+  private standing(id: string, kind: string, begins = true): Run[] {
+    return this.flows.length ? standingIn(this.flows, kind, this.shown(id) ?? n('RECORD', id), this.runs.of.get(id) ?? [], begins) : [];
   }
 
   private record(id: string): Tree | null {
@@ -2213,6 +2277,7 @@ export class Ad4mSpace implements PageSource {
       // A flow names the classes it is for; here a kind has its name in this space.
       const kindOfClass = (c: string) => named.find(([, s]) => s.cls === c || s.name === c)?.[0] ?? c;
       this.flows = flows.map((f) => ({ ...f, of: f.of.map(kindOfClass), ...(f.gives ? { gives: f.gives.map(kindOfClass) } : {}) }));
+      this.followed = new Set(this.flows.flatMap((f) => (f.reads ? f.of.flatMap((k) => this.groups!.get(k)?.shape.properties.find((p) => p.name === f.reads!.by)?.path ?? []) : [])));
       this.canvas = placeShape(shapes);
       this.form = talkForm(shapes);
       this.askHome();
@@ -2577,6 +2642,8 @@ export class Ad4mSpace implements PageSource {
       const look = ([wait, ...more]: number[]): void => { this.later = setTimeout(() => { this.readRuns(); if (more.length) look(more); }, wait); };
       look([350, 900, 2300]);
     }
+    // A field that a flow follows was written: it may be newer than what was said in the run.
+    if (this.groups && this.runs.of.size && links.some((l) => this.followed.has(l.predicate))) this.readRuns();
     if (this.canvas) {
       const mine = new Set(this.canvas.shape.properties.map((p) => p.path));
       if (all || links.some((l) => mine.has(l.predicate) && l.predicate.startsWith('we://'))) for (const [level, p] of this.places) (p.stale = true), this.log.push({ address: level === SELF ? '' : level });
@@ -2760,7 +2827,7 @@ const newId = (): string => `ad4m://obj/${Array.from(crypto.getRandomValues(new 
 /** A shape is links too: `sh://` ones, on the shape's own address. */
 const ofShape = ({ predicate: p }: LinkSeen): boolean => p.startsWith('sh://') || p.startsWith('http://www.w3.org/ns/shacl#') || p === NOTE || p === 'ad4m://shape' || p === 'ad4m://has_shape' || FLOWS.includes(p);
 /** What a flow is made of, too. The last links of one that comes are its steps. */
-const FLOWS = ['ad4m://has_flow', 'ad4m://flow_uri', 'ad4m://hasState', 'ad4m://hasTransition', 'ad4m://stateName', 'ad4m://stateValue', 'ad4m://actionName', 'ad4m://fromState', 'ad4m://toState', 'ad4m://consensusRule', FLOW_GIVES, FLOW_MANY, FLOW_SAYS];
+const FLOWS = ['ad4m://has_flow', 'ad4m://flow_uri', 'ad4m://hasState', 'ad4m://hasTransition', 'ad4m://stateName', 'ad4m://stateValue', 'ad4m://actionName', 'ad4m://fromState', 'ad4m://toState', 'ad4m://consensusRule', FLOW_GIVES, FLOW_MANY, FLOW_SAYS, FLOW_READS, FLOW_TAKES];
 
 /** The same tree. */
 function equal(a: Tree | null, b: Tree | null): boolean {

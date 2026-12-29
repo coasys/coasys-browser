@@ -90,8 +90,10 @@ none lies on a thing of it, and no sum and no colour counts them. One that runs 
 Many must not bury the map: there are those that run, the last two, and up to three older ones that something was kept of; all others are one closed
 pile, "Calls: 14", that opens as a list. On a phone it is the last one and one more. They are read with one question for all of them.
 
-What came of a call stands at its own place on the map and nowhere twice. A dotted line leads there from a call that runs, from one that is
-pointed at, and to a thing that is chosen; the panel of that thing says "From: …" and leads into the call. What was kept of what was said is known by
+What came of a call stands at its own place on the map and nowhere twice. Dotted lines lead there from a call only while the pointer, the
+keys or a finger are on it, or it is chosen, also while it runs. A chosen thing has its line back to its call. When a new thing comes out of
+a running call, its line is seen for two seconds and fades; with reduced motion it is not. The panel of a thing says "From: …" and leads into
+the call. What was kept of what was said is known by
 AD4M's own link (`we://extracted`). What people made by hand in a call has none: it is taken for made there when who was in the call made it
 while it ran, and that is said as "Made meanwhile". In a space of We a past call is as long as till its last word.
 

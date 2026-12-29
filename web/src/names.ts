@@ -59,3 +59,5 @@ export function hueOf(s: string): number {
   for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360;
   return h;
 }
+/** The name of a flow, as people read it: a name in AD4M is one word. */
+export const flowWords = (name: string): string => name.replace(/(?<=\p{Ll})\p{Lu}(?=\p{Ll})/gu, (c) => ` ${c.toLowerCase()}`);

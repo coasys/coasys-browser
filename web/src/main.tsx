@@ -841,7 +841,8 @@ const beside = (): void => {
   root.style.setProperty('--beside-call', `${besideCall()}px`);
   // Next to an open sheet there is not always room for what stands in the corners of the map.
   const free = innerWidth - besideCall() - (at && !dropped ? column() : 0) - (about || picked ? wide() : 0);
-  root.toggleAttribute('data-tight', over && free < 1240);
+  if (over && free < 1240) root.dataset.tight = free < 900 ? 'very' : 'some';
+  else delete root.dataset.tight;
   root.toggleAttribute('data-narrow', free < 500);
   root.toggleAttribute('data-over', over);
   root.toggleAttribute('data-dock', about);

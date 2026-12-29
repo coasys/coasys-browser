@@ -73,7 +73,10 @@
   [data-ask] .call[data-size='large'] { bottom: var(--line-room); }
   [data-ask] .emptyplace { max-height: calc(50% - 62px - var(--line-room) - 6px); }
   /* The sheet has the room beside it only in a wide window: in a smaller one what stands in the corners waits till it is shut. */
-  [data-ask][data-tight] :is(.map-legend, .map-tilt, .zoomer, .hints) { visibility: hidden; }
+  [data-ask][data-tight] :is(.map-tilt, .hints) { visibility: hidden; }
+  [data-ask][data-tight='very'] :is(.map-legend, .zoomer) { visibility: hidden; }
+  /* Between the legend and the buttons of the camera, which one still wants while one talks. */
+  [data-ask][data-tight='some'] .askline { width: min(680px, calc(100vw - var(--west, 0px) - var(--beside-call, 0px) - var(--east, 0px) - 428px)); }
   /* Between two panels there is room for one of them. */
   [data-ask][data-narrow] :is(.map-legend, .map-tilt) { visibility: hidden; }
 }

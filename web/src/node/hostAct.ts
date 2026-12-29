@@ -127,7 +127,6 @@ export function openHostPort(call: Call, link: HostLink = {}) {
     },
     listen() {
       link.on?.((type) => { if (LIVE.includes(type)) void refresh(); });
-      void call('events.watch', Object.fromEntries(LIVE.map((name) => [name, null]))).catch(() => undefined);
     },
   };
 }

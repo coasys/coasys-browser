@@ -3,7 +3,7 @@
  * Needs the throwaway world of `scripts/ad4m-world.mjs` (AD4M_WORLD) and the served page. A second
  * client, with the world's own credential, plays the other person.
  */
-import { port } from './lib.mjs';
+import { port, toSettings } from './lib.mjs';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(new URL('../web/package.json', import.meta.url));
@@ -218,7 +218,7 @@ ok('what came while the line was cut is there after it', await until((i) => wind
 await river.mutate([{ op: 'delete', class: 'Observation', id: 'river://observation-gap' }]);
 
 await go();
-await page.locator('.ad4m .open').click();
+await toSettings(page, 'connection');
 await page.getByText('Disconnect', { exact: true }).click();
 ok('disconnecting leaves the test data', await until(() => window.browser.world.links('home').length === 1 && window.browser.plane.current === 'home'));
 

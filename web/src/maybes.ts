@@ -274,7 +274,7 @@ export class Maybes {
         const lies = (on: Box[]): boolean => on.some((q) => meet(boxAt(...standAt(body, p!.seat!, size, free), size), q));
         // Where words are everywhere it lies on some, but on no other card and on nothing the browser has there.
         const firm = [...solids.filter((q) => q.heavy >= 20), ...taken].map((q) => q.box);
-        p.far = lies(words) ? clearAt(free, body, size, [...words, body], FAR) ?? leastAt(free, body, size, [...firm, body], words, FAR) : undefined;
+        p.far = lies(words) ? clearAt(free, body, size, [...words, body], FAR) ?? leastAt(free, body, size, [...firm, body], words, FAR * 1.6) : undefined;
       }
       const [cx, cy] = p.far ?? standAt(body, p.seat, size, free);
       p.card.style.transform = `translate(${Math.round(cx - size[0] / 2)}px, ${Math.round(cy - size[1] / 2)}px)`;

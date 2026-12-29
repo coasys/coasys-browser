@@ -103,7 +103,7 @@ export function leastAt(free: Box, body: Box, size: Size, firm: Box[], words: Bo
     const box = boxAt(x, y, size);
     const d = Math.hypot(x - bx, y - by);
     if (d > most || firm.some((t) => over(box, t) > 0)) continue;
-    const cost = words.reduce((n, t) => n + over(box, t), 0) + d;
+    const cost = words.reduce((n, t) => n + over(box, t), 0) * 4 + d;
     if (cost < least) [found, least] = [[x, y], cost];
   }
   return found;

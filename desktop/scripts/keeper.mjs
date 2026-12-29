@@ -1,6 +1,6 @@
 /**
  * The keeper of the master key (`ad4m-custody`), built from AD4M's source at the commit of `executor.json`
- * (`keeper`, when it is not the one of the node), into
+ * (at `keeper` when that file still names one, as the Mac build does), into
  * `.executor/ad4m-custody`. AD4M publishes no built one. Needs Rust and a local clone (`AD4M_REPO`).
  */
 import { spawnSync } from 'node:child_process';

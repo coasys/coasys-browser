@@ -176,6 +176,8 @@ async function setAiDefault(o: Own, _values: Row, row?: Row): Promise<boolean> {
 function modelInput(values: Row, row?: Row): Row {
   const model = { ...object(values.model) };
   if (typeof model.endpointId === 'string') model.endpointId = model.endpointId.replace(/^Endpoint\//, '');
+  // “–” at a step that may be left is an empty word, and the node takes no word for a yes or no.
+  if (model.nativeTools === '') delete model.nativeTools;
   model.name = String(model.name ?? '').trim() || String(model.remoteModel ?? row?.remoteModel);
   return model;
 }

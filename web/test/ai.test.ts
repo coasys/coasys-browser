@@ -350,3 +350,12 @@ test('the forms of the AI page ask by the words of the page, not by the node’s
   const asked = (meta: (typeof NOUNS)[string]['item'] extends infer I ? NonNullable<I>[string] : never) => meta.params!.map((p) => meta.labels?.[p.name] ?? p.label);
   for (const meta of [NOUNS.Model.make!.add, NOUNS.Model.item!.settingsEdit]) assert.deepEqual(asked(meta), ['Used for', 'Server', 'Model', 'Name', 'Tools as definitions']);
 });
+
+test('a choice left open is not sent to the node as an empty word', async () => {
+  const { own, calls } = fixture();
+  const model = { modelType: 'LLM', endpointId: 'Endpoint/e', remoteModel: 'm1', name: '', nativeTools: '' };
+  await DEEDS.addAiModel(own, { model });
+  await DEEDS.updateAiModel(own, { model }, { id: 'm' });
+  for (const call of calls.filter((c) => c.method === 'ai.addModel' || c.method === 'ai.updateModel'))
+    assert.deepEqual(call.params.model, { modelType: 'LLM', endpointId: 'e', remoteModel: 'm1', name: 'm1' });
+});

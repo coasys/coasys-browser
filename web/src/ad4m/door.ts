@@ -54,7 +54,8 @@ const may = (domain: string, can: string[]) => ({ with: { domain, pointers: ['*'
  */
 const ASK = {
   read: [may('agent', ['READ']), may('expression', ['READ']), may('perspective', ['READ', 'SUBSCRIBE'])],
-  write: [may('agent', ['READ']), may('expression', ['READ', 'CREATE']), may('perspective', ['READ', 'SUBSCRIBE', 'CREATE', 'UPDATE', 'DELETE']), may('neighbourhood', ['READ', 'CREATE', 'UPDATE']),
+  // `agent` UPDATE is the only right by which one's own public profile is written. It opens more than that: docs/me.md has the list.
+  write: [may('agent', ['READ', 'UPDATE']), may('expression', ['READ', 'CREATE']), may('perspective', ['READ', 'SUBSCRIBE', 'CREATE', 'UPDATE', 'DELETE']), may('neighbourhood', ['READ', 'CREATE', 'UPDATE']),
     // To share a space the node makes a link language for it, from a template it knows.
     may('language', ['READ', 'CREATE']), may('runtime.known_link_languages', ['READ']), ...(AI_BY_CONNECT ? [may('artificial intelligence', ['READ', 'CREATE', 'PROMPT', 'TRANSCRIBE'])] : [])],
 };
@@ -100,6 +101,7 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
       <form method="dialog">
         <h2>Your spaces</h2>
         <p>Sign in with Coasys Connect. A window opens where you choose your device and see what this browser asks for.</p>
+        <p class="asks">“Connect” also asks for this: Change your name and picture. Everybody who meets you sees them.</p>
         <p class="asks">${AI_BY_CONNECT ? '“Connect” also asks for the AI and the files of your node: with the AI the agent at the bottom of a place can answer you, and a call can be written down. A file keeps the text of a view you put into a space. The agent itself only gets to read the space you ask it in.' : `“Connect” also asks for the files of your node: one keeps the text of a view you put into a space. ${NO_AI}`}</p>
         <p class="near" hidden>It is about the node on this computer, <b></b>. Choose that address in the window. Your browser may ask if the page may reach programs on this computer: allow it.</p>
         <div class="ways">
@@ -161,7 +163,8 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     if (CHECKS) Object.assign(window, { node, door: session, renewed });
     button('leave').hidden = !(spaces || session) || Boolean(host);
     button('anew').hidden = !(going && slow) || Boolean(signing);
-    $('.ways').hidden = $('.asks').hidden = !out || again;
+    $('.ways').hidden = !out || again;
+    for (const p of box.querySelectorAll<HTMLElement>('.asks')) p.hidden = !out || again;
     $('.last').hidden = !again;
     if (was) {
       $('.last b').textContent = `Sign in at ${nameOf(was.url)}`;
@@ -387,6 +390,14 @@ export function door(use: (spaces?: Ad4mSpaces, beside?: string[], origin?: stri
     const was = last.get();
     open();
     if (session || was) void connect(was?.kind ?? 'write', session?.baseUrl ?? was!.url);
+  };
+  // A sign-in from before this page asked for a right is made anew, at the same host, with all the page asks for now.
+  doorway.anew = async () => {
+    const [was, at] = [session, session?.baseUrl ?? last.get()?.url];
+    open();
+    if (!at) return false;
+    await connect('write', at);
+    return Boolean(session) && session !== was;
   };
   doorway.other = () => ((choosing = true), show(), open());
   doorway.change = () => {

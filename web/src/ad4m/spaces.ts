@@ -72,6 +72,11 @@ export class Ad4mSpaces {
   addressOf = (source: string): string | undefined => { const uuid = this.spaceOf(source); return uuid === undefined ? undefined : this.spaces.get(uuid)?.handle.sharedUrl; };
   /** The source of the shared place with this address, when it is here. */
   placeAt = (address: string): string | undefined => { const uuid = [...this.spaces].find(([, s]) => s.handle.sharedUrl === address)?.[0]; return uuid === undefined ? undefined : sourceOf(this.url, uuid); };
+  /** I have another name or picture: read anew here, and said to who is in a space with me. */
+  faceNow = async (): Promise<void> => {
+    await this.reader.anew(this.reader.me);
+    for (const space of this.spaces.values()) space.faceNow();
+  };
   /** One is missing: the list is read again. */
   again = (): void => this.reader.again();
   /** The names of the sources they are. */

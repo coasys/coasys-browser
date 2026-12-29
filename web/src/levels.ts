@@ -2067,7 +2067,7 @@ export class Levels {
   /** The same as it may be drawn at home now. */
   shownAs(id: string): Seen {
     const p = this.seen(id);
-    return p.kind === 'private' && this.veils() ? { ...p, name: 'Private place', whatFor: '', picture: undefined, hue: 155 } : p;
+    return p.kind === 'private' && this.veils() ? { ...p, name: 'Private perspective', whatFor: '', picture: undefined, hue: 155 } : p;
   }
   /** What the node offers for a place it carries, by the kind of the action: sharing it, or letting it go. */
   carried(id: string, kind: string, done?: () => void): Ask | undefined {

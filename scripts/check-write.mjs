@@ -6,7 +6,7 @@
  *   AD4M_WORLD=… PORT=4179 node scripts/check-write.mjs [folder for pictures]
  */
 import { readFileSync } from 'node:fs';
-import { Ad4mClient, counter, launch, person, poll, sourceOf, uuidOf } from './lib.mjs';
+import { Ad4mClient, counter, launch, person, poll, sourceOf, uuidOf, WORDS } from './lib.mjs';
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
 const shots = process.argv[2];
 const { ok, end } = counter();
@@ -364,7 +364,7 @@ await o.shot('17-setting-refused');
 const held = (await o.circles(S)).map((x) => x.name);
 ok('what a flag of its start holds is not offered', !held.some((n) => /^(Port|App data path|Sfu bind addr)$/i.test(n)), held);
 await o.go();
-ok('at the start the ways to have a place stand on the land', (await o.page.locator('.land-words [data-make]').allInnerTexts()).join() === 'Join with a link,New shared place,New place, only me', await o.page.locator('.land-words [data-make]').allInnerTexts());
+ok('at the start the ways to have a place stand on the land', (await o.page.locator('.land-words [data-make]').allInnerTexts()).join() === [WORDS.join, WORDS.shared, WORDS.own].join(), await o.page.locator('.land-words [data-make]').allInnerTexts());
 await o.page.locator('.land-words [data-make=create]').click();
 await o.page.locator('.land-ask [data-kit=""]').click();
 await o.type('Made at level 0');

@@ -116,8 +116,8 @@ export function fixed(s: Shore): Record<'out' | 'mine' | 'make' | 'join' | 'node
     device: s.phone ? { left: me.x - 92, right: me.x + 92, top: me.y, bottom: me.y + WORDS } : around(device, 64 * s.f, 62 * s.f),
     out: { left: 16, right: 24 + 170 * s.f, top: l - 34, bottom: l - 6 },
     mine: { left: 16, right: 24 + 110 * s.f, top: l + 6, bottom: l + 32 },
-    join: { left: right - (s.phone ? 190 : 340 * s.f), right, top: r - 14 - 38 * s.f, bottom: r - 4 },
-    make: { left: right - (s.phone ? 118 : 200 * s.f), right, top: r + 8, bottom: r + 16 + 38 * s.f },
+    join: { left: right - (s.phone ? 190 : 376 * s.f), right, top: r - 14 - 38 * s.f, bottom: r - 4 },
+    make: { left: right - (s.phone ? 128 : 326 * s.f), right, top: r + 8, bottom: r + 16 + 38 * s.f },
     node: { left: 8, right: s.phone ? 250 : 20 + 330 * s.f, top: s.h - 14 - 34 * s.f, bottom: s.h },
     // The way to connect, at the lower right end. On a phone the node has it.
     door: s.phone ? { left: 0, right: 0, top: 0, bottom: 0 } : { left: s.w - 290, right: s.w, top: s.h - 62, bottom: s.h },

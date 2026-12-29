@@ -343,8 +343,8 @@ export class MySide {
     const focus = this.inside.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.key : undefined;
     const head = el('div', 'my-head');
     const title = all.length > cols || full
-      ? this.button('my-title', 'My private places', full ? 'caret-left' : '', () => { this.lift(full ? 'half' : 'full'); })
-      : el('h2', 'my-title', 'My private places');
+      ? this.button('my-title', 'My private perspectives', full ? 'caret-left' : '', () => { this.lift(full ? 'half' : 'full'); })
+      : el('h2', 'my-title', 'My private perspectives');
     if (title instanceof HTMLButtonElement) {
       if (!full) title.append(icon('caret-right'));
       title.setAttribute('aria-expanded', String(full));
@@ -352,8 +352,8 @@ export class MySide {
     }
     const acts = el('div', 'my-acts');
     for (const m of this.world.makes().filter((x) => x.side === 'mine')) {
-      const add = this.button('pill own', small ? 'New place' : 'New place, only me', 'plus', (by) => this.home.make(m.name, by));
-      add.setAttribute('aria-label', 'New place, only me');
+      const add = this.button('pill own', small ? 'New' : 'New private perspective', 'plus', (by) => this.home.make(m.name, by));
+      add.setAttribute('aria-label', 'New private perspective');
       add.dataset.key = add.dataset.make = m.name;
       acts.append(add);
     }
@@ -364,8 +364,8 @@ export class MySide {
     let what: HTMLElement;
     if (hides && all.length) {
       what = el('div', 'my-hid');
-      what.append(icon('monitor-arrow-up'), el('p', '', `${all.length} place${all.length === 1 ? '' : 's'}. You share your screen, so ${all.length === 1 ? 'its name stays' : 'their names stay'} hidden.`), this.button('pill', 'Show them', '', () => { this.unveil(); this.inside.querySelector<HTMLElement>('.my-place')?.focus({ preventScroll: true }); }));
-    } else if (!all.length) what = el('p', 'my-none', 'You have no private place yet. What you make here nobody else sees.');
+      what.append(icon('monitor-arrow-up'), el('p', '', `${all.length} perspective${all.length === 1 ? '' : 's'}. You share your screen, so ${all.length === 1 ? 'its name stays' : 'their names stay'} hidden.`), this.button('pill', 'Show them', '', () => { this.unveil(); this.inside.querySelector<HTMLElement>('.my-place')?.focus({ preventScroll: true }); }));
+    } else if (!all.length) what = el('p', 'my-none', 'You have no private perspective yet. What you make here nobody else sees.');
     else {
       what = el('div', 'my-places');
       what.style.setProperty('--cols', String(full ? Math.max(small ? 3 : 1, cols - (small ? 1 : 0)) : cols));
@@ -384,7 +384,7 @@ export class MySide {
       }
       if (more) {
         const rest = this.button('my-place my-more', `+${all.length - cols + 1}`, '', () => this.lift('full'));
-        rest.setAttribute('aria-label', `${all.length - cols + 1} more of my private places`);
+        rest.setAttribute('aria-label', `${all.length - cols + 1} more of my private perspectives`);
         rest.dataset.key = 'more';
         what.append(rest);
       }

@@ -6,7 +6,7 @@
  *   AD4M_WORLD=… PORT=… node scripts/check-share.mjs [folder for pictures]
  */
 import { readFileSync } from 'node:fs';
-import { Ad4mClient, counter, launch, person, poll } from './lib.mjs';
+import { Ad4mClient, counter, launch, person, poll, WORDS } from './lib.mjs';
 import { createRequire } from 'node:module';
 const { SHACLShape } = createRequire(new URL('../web/package.json', import.meta.url))('@coasys/ad4m');
 const { ok, end } = counter();
@@ -44,7 +44,7 @@ const river = await seen('River Watch');
 ok('one that says nothing has nothing said of it, and no picture', river.whatFor === '' && !river.picture && river.kind === 'shared', river);
 console.log(`     River Watch: ${JSON.stringify({ people: river.people, state: river.state, order: river.order })}`);
 await p.shot('home');
-ok('the ways to have a place, each on its side', (await page.locator('.land-words [data-make]').allInnerTexts()).join() === 'Join with a link,New shared place,New place, only me', await page.locator('.land-words [data-make]').allInnerTexts());
+ok('the ways to have a place, each on its side', (await page.locator('.land-words [data-make]').allInnerTexts()).join() === [WORDS.join, WORDS.shared, WORDS.own].join(), await page.locator('.land-words [data-make]').allInnerTexts());
 const asked = await page.evaluate(() => window.browser.traffic.sent);
 console.log(`     asked for ${await page.evaluate(() => window.browser.world.land.stays.length - 1)} places: ${Object.entries(asked).map(([k, v]) => `${v} ${k}`).join(', ')}`);
 
@@ -108,7 +108,7 @@ const low = [await kits('create'), await kits('shared')];
 ok('also in a low window all of them are on the screen', low.join() === both.join(), low);
 await page.setViewportSize({ width: 1440, height: 900 });
 await p.settle(400);
-ok('a new place can begin with a kit, each on its side', both.join(' | ') === 'Empty place,Notes,Library | Coasys,Working group,Empty place' && (await page.locator('.land-ask').count()) === 0, both);
+ok('a new place can begin with a kit, each on its side', both.join(' | ') === `${WORDS.empty},Notes,Library | Coasys,Working group,${WORDS.empty}` && (await page.locator('.land-ask').count()) === 0, both);
 await make('create', 'My thoughts', 'notes');
 ok('begun with a kit it stands on my ground', await p.until(() => { const { world } = window.browser; return world.land.stays.map((x) => world.seen(x.id)).some((x) => x.name === 'My thoughts' && x.side === 'mine'); }, null, 15000));
 await page.waitForTimeout(1500);
@@ -144,7 +144,7 @@ await page.context().close();
 const less = await open(await token([]), 'less-');
 await less.until(() => window.browser.world.land?.stays.length > 5, null, 15000);
 await less.settle(700);
-ok('a session without the right to make a language: sharing is not offered', !(await less.page.locator('.land-words [data-make]').allInnerTexts()).includes('New shared place') && (await less.page.evaluate(() => { const { world } = window.browser; return !world.carried(world.land.stays.find((s) => s.side === 'mine').id, 'share'); })));
+ok('a session without the right to make a language: sharing is not offered', !(await less.page.locator('.land-words [data-make]').allInnerTexts()).includes(WORDS.shared) && (await less.page.evaluate(() => { const { world } = window.browser; return !world.carried(world.land.stays.find((s) => s.side === 'mine').id, 'share'); })));
 await browser.close();
 outside.close();
 end();

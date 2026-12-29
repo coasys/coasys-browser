@@ -452,7 +452,7 @@ export class NodeSource implements PageSource {
     const tree = n('NODE', this.rpc.url, n('NAME', NODE.name), n('ADDRESS', this.rpc.url), n('asking', this.caller.role));
     if (this.caller.did) tree[3].push(n('agent', this.caller.did), n('ME', this.caller.did));
     const me = this.nouns.get(SELF)?.rows?.[0];
-    if (me?.name) tree[3].push(n('CALLED', String(me.name)), ...(me.picture ? [n('PICTURE', String(me.picture))] : []));
+    if (me?.name) tree[3].push(n('CALLED', [me.name, me.last].filter(Boolean).join(' ')), ...(me.picture ? [n('PICTURE', String(me.picture))] : []));
     if (unknown(this.caller)) tree[3].push(n('writing', UNKNOWN));
     let pending = false;
     for (const noun of this.nouns.values()) {

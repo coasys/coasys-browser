@@ -221,7 +221,7 @@ export function lookLine(name: () => string): { el: HTMLElement; change(): Promi
   let open = false;
   change.onclick = () => {
     open = !open;
-    fields ??= lookFields({ name: name() || 'A new place' });
+    fields ??= lookFields({ name: name() || 'A new perspective' });
     if (open) root.append(fields.el);
     else fields.el.remove();
     change.textContent = open ? 'close' : 'choose';

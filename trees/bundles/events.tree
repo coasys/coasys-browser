@@ -11,7 +11,7 @@ BUNDLE events
     WHAT_FOR "Something that happens at a time in the future, such as a meeting or a trip"
     ICON calendar-blank
     COLOUR 330
-    PROPERTY ( NAME title, TYPE string, REQUIRED, WHAT_FOR "what happens" )
+    PROPERTY ( NAME title, TYPE string, REQUIRED, WHAT_FOR "what happens", ASKS "What happens?" )
     PROPERTY ( NAME start, TYPE time, WHAT_FOR "when it begins" )
     PROPERTY ( NAME end, TYPE time, WHAT_FOR "when it is over" )
     PROPERTY ( NAME where, TYPE string, WHAT_FOR "the place" )

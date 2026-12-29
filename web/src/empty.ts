@@ -32,6 +32,8 @@ export interface Around {
   /** Open the talk of this place, where there is one. */
   talk(level: string): (() => void) | undefined;
   ask(ask: Ask, box: HTMLElement, over: () => void): void;
+  /** The first thing was made, at this address: one goes on from there. */
+  made(address: string): void;
 }
 
 const upper = (s: string): string => s.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
@@ -66,7 +68,7 @@ export class EmptyPlace {
     this.drawn = '';
     this.el.hidden = false;
     this.el.replaceChildren(box);
-    this.around.ask(firstOf(kind.ask()), box, () => ((this.writing = undefined), this.look()));
+    this.around.ask(firstOf(kind.ask((address) => this.around.made(address))), box, () => ((this.writing = undefined), this.look()));
     return true;
   }
 

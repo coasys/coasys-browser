@@ -79,9 +79,9 @@ export async function person(context, { url, token, query = '', shots, name = ''
     says: () => page.evaluate(() => window.browser.side.says),
     call: () => page.evaluate(() => { const { calls, world, plane } = window.browser; return { button: calls.button(world.at(plane.current)), why: calls.why }; }),
     tap: async (id) => {
-      // Something new comes from the tray, where there is one.
+      // Something new comes from the tools at the left, where there are some.
       const kind = id.match(/\/\+/) && (await page.evaluate((i) => ![...document.querySelectorAll('.frame')].some((e) => e.dataset.path.endsWith(`/${i}`)), id));
-      if (kind) { await page.locator('.tray .kinds button').first().click(); await page.waitForSelector('.tray .edit', { timeout: 4000 }); return self.settle(120); }
+      if (kind) { await page.locator('.tools [data-kind]').first().click(); await page.waitForSelector('.writer', { timeout: 4000 }); return self.settle(120); }
       const [x, y] = await page.evaluate((i) => { const f = [...document.querySelectorAll('.frame')].find((e) => e.dataset.path.endsWith(`/${i}`)); const r = f.querySelector('.disc').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, id);
       await page.mouse.move(x, y, { steps: 4 });
       await page.mouse.click(x, y);
@@ -99,6 +99,6 @@ export async function person(context, { url, token, query = '', shots, name = ''
 }
 /** Cards and circles of the level that lie under something the browser has fixed on the window, at rest. */
 export const covered = (page) => page.evaluate(() => {
-  const over = [...document.querySelectorAll('.rail, .dock, .west, .call, .tray .kinds, .horizon b, .saybar, .sift, .whohere')].filter((e) => { const s = getComputedStyle(e); return !e.hidden && s.display !== 'none' && s.visibility !== 'hidden' && e.getClientRects().length && e.childElementCount; }).map((e) => [e.className, e.getBoundingClientRect()]);
+  const over = [...document.querySelectorAll('.rail, .dock, .west, .call, .tools, .horizon b, .saybar, .sift, .whohere')].filter((e) => { const s = getComputedStyle(e); return !e.hidden && s.display !== 'none' && s.visibility !== 'hidden' && e.getClientRects().length && e.childElementCount; }).map((e) => [e.className, e.getBoundingClientRect()]);
   return [...document.querySelectorAll('.frame.near > .disc')].flatMap((d) => { const r = d.getBoundingClientRect(); return over.filter(([, o]) => r.x < o.right - 2 && r.right > o.x + 2 && r.y < o.bottom - 2 && r.bottom > o.y + 2).map(([c]) => `${d.parentElement.dataset.path.split('/').at(-1)} under ${c}`); });
 });

@@ -90,6 +90,12 @@ export class CallWindow {
     this.el.toggleAttribute('data-more', on);
     this.lay();
   }
+  /** Closes the settings, and says whether they were open. */
+  shut(): boolean {
+    const was = this.sheet;
+    if (was) this.settings(false);
+    return was;
+  }
   /** What is set once: devices, the way of the sound, one's own servers. */
   settings(on: boolean): void {
     this.sheet = on;

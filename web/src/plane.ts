@@ -1788,6 +1788,7 @@ export class Plane {
     e.stopPropagation();
     // On empty ground, or on what is in the middle, one stays. Out is Esc, the wheel and the way at the top.
     if (first.id) void this.enter(first.id);
+    else this.onGround?.(e);
   };
 
   private onPress = (e: MouseEvent): void => {
@@ -1805,6 +1806,8 @@ export class Plane {
     return undefined;
   }
 
+  /** A double press on the ground of a map, where no thing is. */
+  onGround?: (e: MouseEvent) => void;
   private onDouble = (e: MouseEvent): void => {
     if (this.moving || this.inHands(e)) return;
     const map = this.world.extent?.(this.current);

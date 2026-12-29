@@ -60,9 +60,11 @@ await dna(reader, at.mira);
 ok('who may only look sees the page, no button to change it, and why', await poll(async () => /connected to look only/.test(await text(reader, '.dna-shut')), 15000) && !(await reader.page.locator('.dna-yes, .dna [data-word^="!"]').count()) && !/You can begin/.test(await text(reader, '.dna')), await text(reader, '.dna'));
 await reader.shot('1-reader');
 await dna(yuki, at.yuki);
+const sets = (w) => w.page.locator('.dna-offer').evaluateAll((l) => l.map((e) => e.dataset.bundle));
 await mira.page.locator('.emptyplace .more button', { hasText: 'All sets' }).click();
 await mira.settle();
-ok('“All sets” leads to all of them', /What do you want to work with/.test(await text(mira, '.dna-begin')) && (await mira.page.locator('.dna-offer').count()) >= 10, await text(mira, '.dna'));
+ok('“All sets” leads to all of them', /What do you want to work with/.test(await text(mira, '.dna-begin')) && (await sets(mira)).length >= 9, await sets(mira));
+ok('but the one for talking: an empty shared place has a chat and a call without it', !(await sets(mira)).includes('talk'), await sets(mira));
 ok('and shows what is in one before it is taken', /title, notes, who, due/.test(await mira.page.locator(offer('tasks')).evaluate((e) => { e.querySelector('details').open = true; return e.innerText; })));
 
 // ---- one takes a set, the other uses it ----
@@ -78,9 +80,9 @@ ok('and so has who only looks', await installed(reader, 'tasks', 'Task'));
 ok('with its icon, its colour and how it moves', (await yuki.page.locator('[data-kind=Task]').getAttribute('data-tint')) === 'moss' && /open → doing → done/.test(await text(yuki, '[data-kind=Task]')), await text(yuki, '[data-kind=Task]'));
 await Promise.all([mira.shot('2-taken'), yuki.shot('2-taken')]);
 /** The box that asks for a new thing: in the middle of a place that has none, else at the tool bar. */
-const ASKING = '.tray .asking, .emptyplace .asking';
+const ASKING = '.writer:not([hidden]), .emptyplace .asking';
 const make = async (w, title) => {
-  await w.page.locator(ASKING).waitFor({ timeout: 8000 }).catch(async (e) => { console.log('     ', await w.at(), await w.page.evaluate(() => [window.browser.world.links(window.browser.plane.current).map((l) => l.child), document.querySelector('.tray')?.innerText, document.querySelector('.emptyplace')?.outerHTML])); throw e; });
+  await w.page.locator(ASKING).waitFor({ timeout: 8000 }).catch(async (e) => { console.log('     ', await w.at(), await w.page.evaluate(() => [window.browser.world.links(window.browser.plane.current).map((l) => l.child), document.querySelector('.tools')?.innerText, document.querySelector('.emptyplace')?.outerHTML])); throw e; });
   console.log(`     asked ${(await w.page.locator('.emptyplace .asking').count()) ? 'in the middle' : 'at the tool bar'}`);
   await w.page.locator(ASKING).locator('textarea, input').first().fill(title);
   await w.page.locator(ASKING).locator('.go').click();
@@ -172,14 +174,17 @@ if (callable) {
 }
 const inCall = () => Promise.all([mira, yuki].map((w) => w.page.evaluate(() => Boolean(window.browser.calls.where))));
 ok('both are in a call', (await inCall()).every(Boolean), [await inCall(), await mira.call()]);
-await mira.page.locator('.tray .more').click();
+await mira.page.locator('.tools [data-tool=more]').click();
+await mira.page.locator('.kinds-all .further').click();
 await mira.settle();
 ok('“More kinds” leads to the sets, not to what is here already', await poll(() => mira.page.evaluate(() => { const r = document.querySelector('.frame.current .dna-more')?.getBoundingClientRect(); return Boolean(r && r.top >= 0 && r.top < innerHeight / 2); }), 4000));
 await mira.shot('5-in-call');
 await mira.page.locator(`${offer('topics')} .dna-yes`).click();
 await yes(mira);
-ok('a set taken in the call can be used by the other at once', await poll(async () => (await yuki.page.locator('.tray .kinds button[data-kind=Question]').count()) === 1, 20000), await text(yuki, '.tray'));
-await yuki.page.locator('.tray .kinds button[data-kind=Question]').click();
+ok('a set taken in the call can be used by the other at once', await poll(async () => (await yuki.page.locator('.tools [data-kind=Question]').count()) === 1, 20000), await text(yuki, '.tools'));
+// With the mouse a kind is in the hand first; Enter in place of a press on the ground writes it by itself.
+await yuki.page.locator('.tools [data-kind=Question]').click();
+await yuki.page.keyboard.press('Enter');
 await make(yuki, 'Who has the key?');
 ok('and what they make comes to the first', await poll(async () => /Who has the key/.test(await mira.tree(at.mira, 'Question')), 20000));
 await Promise.all([mira.shot('6-in-call-after'), yuki.shot('6-in-call-after')]);
@@ -216,7 +221,7 @@ await both2(phone, '7-cards');
 const press = async (w, key) => { await w.page.locator(`.emptyplace .card[data-bundle=${key}]`).click(); await yes(w); };
 const asked = (w) => w.page.locator('.emptyplace .edit.first');
 await press(mira, 'affairs');
-ok('one press and a yes: the first thing is asked for in the middle, in the sentence of its first field', await poll(async () => /^One present-tense sentence, written as if already true$/.test((await asked(mira).locator('.what').innerText({ timeout: 500 })).trim()), 20000), await text(mira, '.emptyplace'));
+ok('one press and a yes: the first thing is asked for in the middle, in the words for a person', await poll(async () => /^What should be true\?$/.test((await asked(mira).locator('.what').innerText({ timeout: 500 })).trim()), 20000), await text(mira, '.emptyplace'));
 ok('and only that', (await asked(mira).locator('textarea, input').count()) === 1);
 await both2(mira, '8-first');
 await asked(mira).locator('textarea').fill('We know who comes');

@@ -1,6 +1,6 @@
 /**
  * A small window (1280x720) and a usual one (1440x900): suggestions with their buttons in sight, the box that asks what connects two
- * things, words on a short line, the hints beside the tray, and the row of a call with a long transcript.
+ * things, words on a short line, the hints beside the tools, and the row of a call with a long transcript.
  *
  *   PORT=… node scripts/check-small.mjs [folder for pictures]
  */
@@ -62,8 +62,8 @@ for (const [width, height] of [[1280, 720], [1440, 900]]) {
   }
   await p.go('hall|');
   await p.settle(500);
-  const apart = () => page.evaluate(() => { const [h, t] = ['.hints', '.tray .kinds'].map((s) => document.querySelector(s).getBoundingClientRect()); return !h.width || h.right <= t.x || h.bottom <= t.y; });
-  ok(`${name}: the tray does not lie over the hints`, await apart());
+  const apart = () => page.evaluate(() => { const [h, t] = ['.hints', '.tools'].map((s) => document.querySelector(s).getBoundingClientRect()); return !h.width || h.right <= t.x || h.bottom <= t.y || h.y >= t.bottom; });
+  ok(`${name}: the tools do not lie over the hints`, await apart());
   await p.shot('hints');
   await page.locator('.bar [data-call]').click();
   await p.settle(700);

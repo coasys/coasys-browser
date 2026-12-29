@@ -11,7 +11,7 @@ BUNDLE topics
     WHAT_FOR "A subject the group comes back to, with a name of its own"
     ICON tag
     COLOUR 40
-    PROPERTY ( NAME name, TYPE string, REQUIRED, WHAT_FOR "what you call it" )
+    PROPERTY ( NAME name, TYPE string, REQUIRED, WHAT_FOR "what you call it", ASKS "What do you call it?" )
     PROPERTY ( NAME about, TYPE string, WHAT_FOR "what it is about, in a sentence or two" )
     RELATION ( NAME partOf, SHAPE Topic, WHAT_FOR "the wider topic it belongs to" )
   SHAPE
@@ -21,7 +21,7 @@ BUNDLE topics
     WHAT_FOR "Something somebody asks and nobody could answer yet"
     ICON question
     COLOUR 20
-    PROPERTY ( NAME question, TYPE string, REQUIRED, WHAT_FOR "what one wants to know" )
+    PROPERTY ( NAME question, TYPE string, REQUIRED, WHAT_FOR "what one wants to know", ASKS "What do you want to know?" )
     RELATION ( NAME topic, SHAPE Topic, WHAT_FOR "the topic it belongs to" )
   SHAPE
     NAME Answer
@@ -30,5 +30,5 @@ BUNDLE topics
     WHAT_FOR "What somebody says to a question that was asked"
     ICON lightbulb
     COLOUR 90
-    PROPERTY ( NAME text, TYPE string, REQUIRED, WHAT_FOR "the answer" )
+    PROPERTY ( NAME text, TYPE string, REQUIRED, WHAT_FOR "the answer", ASKS "What is the answer?" )
     RELATION ( NAME question, SHAPE Question, WHAT_FOR "the question it answers" )

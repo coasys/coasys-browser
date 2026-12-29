@@ -110,7 +110,7 @@
 .map-tilt [role='radiogroup'] { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow: auto; padding: 8px; border-radius: 16px; border: 1px solid var(--line); background: color-mix(in oklab, var(--surface) 94%, transparent); box-shadow: var(--shadow); }
 .map-tilt [role='radiogroup'] button { box-shadow: none; }
 @media (min-width: 641px) { .map-tilt { left: calc(var(--west, 0px) + 214px); } }
-/* On a phone the tray fills the bottom edge, so the button stands above it. */
+/* On a phone the tools fill the bottom edge, so the button stands above them. */
 @media (max-width: 640px) { .map-tilt { bottom: 76px; } }
 /* Faces at the thing people look at. They move by themselves; the map is not drawn for them. */
 .map-who { position: absolute; inset: 0; z-index: 19; pointer-events: none; }
@@ -119,7 +119,7 @@
 .map-who .news { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 20px; height: 20px; margin: -10px 0 0 -10px; display: grid; place-items: center; border-radius: 50%; color: var(--we-role-ground); background: var(--we-role-place-lilac); box-shadow: 0 0 0 2.5px var(--we-role-ground); }
 .map-who .news .icon { width: 13px; height: 13px; color: inherit; }
 .map-steps { display: none; }
-/* Back and forward, at the lower edge of a phone, just above the tray. */
+/* Back and forward, at the lower edge of a phone, just above the tools. */
 @media (max-width: 699px) {
   .map-steps.on { display: flex; position: fixed; left: 0; right: 0; bottom: 68px; z-index: 32; justify-content: center; gap: 12px; pointer-events: none; }
   .map-steps button { pointer-events: auto; width: 46px; height: 34px; border-radius: 17px; border: 1px solid var(--line); background: color-mix(in oklab, var(--surface) 94%, transparent); box-shadow: var(--shadow); font: 700 22px/1 inherit; color: var(--we-role-text); cursor: pointer; }

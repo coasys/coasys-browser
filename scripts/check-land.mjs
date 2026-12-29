@@ -341,6 +341,37 @@ parts.ways = async () => {
   ok('ways: no errors', !p.errors.length, p.errors);
   await page.context().close();
 };
+/** Over the DNA, the other side of a place: I stand in the corner there too, and my side comes up over it. */
+parts.back = async () => {
+  await Promise.all(['d', 'm'].map(async (size) => {
+    const p = await open(size, 12);
+    const { page } = p;
+    await p.go((await places(page)).out);
+    await page.evaluate(() => { const b = window.browser; return b.flip.open(b.plane.current.split('|')[0]); });
+    await still(page);
+    const up = () => page.evaluate(() => [Boolean(window.browser.flip.at), window.browser.mySide.lifted]);
+    const c = await page.evaluate(() => { const [me, foot] = [document.querySelector('[data-my=me]').getBoundingClientRect(), document.querySelector('.flipside > .page').getBoundingClientRect()]; return { right: innerWidth - me.right, foot: foot.bottom - document.querySelector('.askline').getBoundingClientRect().top }; });
+    ok(`on the back, ${size}: I stand in the corner of the window, and the page ends above the line`, c.right < 60 && c.foot <= 1, c);
+    await p.shot('back');
+    if (size === 'd') await page.keyboard.press('m'); else await page.locator('.my-corner').click();
+    await still(page);
+    ok(`on the back, ${size}: my side comes up over it`, JSON.stringify(await up()) === '[true,true]', await up());
+    await p.shot('back-up');
+    await page.keyboard.press('Escape');
+    await still(page);
+    ok(`on the back, ${size}: Esc lets it sink, and the back stays`, JSON.stringify(await up()) === '[true,false]', await up());
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press('/');
+    await page.waitForTimeout(150);
+    ok(`on the back, ${size}: “/” writes here`, await page.evaluate(() => document.activeElement.matches('.askline textarea')));
+    await page.evaluate(() => document.activeElement.blur());
+    await page.keyboard.press('Escape');
+    await still(page);
+    ok(`on the back, ${size}: then Esc turns to the map`, JSON.stringify(await up()) === '[false,false]', await up());
+    ok(`on the back, ${size}: no errors`, !p.errors.length, p.errors);
+    await page.context().close();
+  }));
+};
 /** While others see my screen. That it is shared is only said here: the call itself is another check. */
 parts.shared = async () => {
   await Promise.all(['d', 'm'].map(async (size) => {

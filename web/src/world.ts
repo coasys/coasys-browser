@@ -20,7 +20,7 @@ import { Views } from './views';
 
 export type { Mode } from './levels';
 
-const VIEWS = ['ported/coasys', 'ported/tool-library', 'ported/field-guide', 'polls', 'habits', 'canvas', 'raw', 'record', 'bar', 'chat', 'call', 'callbar', 'describe'];
+const VIEWS = ['ported/coasys', 'ported/tool-library', 'ported/field-guide', 'polls', 'habits', 'canvas', 'raw', 'record', 'bar', 'chat', 'call', 'callbar'];
 /** Views for one kind of thing, as a card. Which kind and which size stands in each. */
 const FRAGMENTS = names('fragments/');
 /** Views a node could bring for things of its own. */

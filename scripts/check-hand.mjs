@@ -325,7 +325,7 @@ if (does('phone')) {
   await p.shot('3-asks');
   await p.page.locator('.below-ask button', { hasText: 'Put it below' }).tap();
   ok('and one press does it', await poll(async () => (await p.up(LAMP)) === BENCHES, 8000), await p.up(LAMP));
-  await p.page.locator('.tools [data-tool=undo]').tap();
+  await p.page.locator('.askline [data-do=undo]').tap();
   ok('and Undo in the row takes it back', await poll(async () => (await p.up(LAMP)) === LIGHT, 8000), await p.up(LAMP));
 }
 

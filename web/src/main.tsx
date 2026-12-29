@@ -319,7 +319,8 @@ const plane: Plane = new Plane(stage, shown, {
   // What only drops down for a moment takes no room from a view or a list: these would be laid out again for it.
   left: (id) => (id === world.root ? 0 : (!phone() && west(id) && (!dropped || world.modeOf(id) === 'data') ? column() + (dropped ? 12 : 0) : 0) + besideCall()),
   top: (id) => (id === world.root ? 0 : underCall()),
-  foot: (id) => (writesAt(id) ? LINE : 0),
+  // Only a page that fills a level ends above the line. On the others it is the same everywhere: so nothing is measured anew on the way into a place.
+  foot: (id) => (writesAt(id) || !world.hasContent(id) ? LINE : 0),
   said: (id) => (greets(id) ? GREETING : id === plane?.current ? (sinceLine?.high ?? 0) : 0),
   edges,
 });

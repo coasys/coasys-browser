@@ -101,13 +101,13 @@ import { known as knownLinks } from './node/links';
 import { bundleDna, type Dna, dnaOf, joined, makeSpace, READY, WE_KEPT } from './ad4m/dna';
 import { ofBundle } from './dna';
 import type { Rpc } from './node/rpc';
-import { deviceKeyAt, named, readMe } from './node/meRead';
+import { named, readMe } from './node/meRead';
 import { Flows } from './how/flow';
 import { HowShared } from './how/how';
 import type { LogLine } from './how/page';
 import type { Status as HowStatus } from './how/words';
 import { type Layer, layer, layerOpen } from './me/layer';
-import { byHand, desktopStep, identityOrigin, keyUrl, thisHand, whenSeen, type KeyAct } from './me/id';
+import { byHand, canHere, desktopStep, identityPage, keyUrl, thisHand, whenSeen, type Holder, type IdentityPage, type KeyAct } from './me/id';
 import { mePage, type KeyPlan, type Part, PARTS } from './me/page';
 import { askDraft, draftBar } from './me/draft';
 import { hostSaid, SAYS as PUBLIC } from './me/public';
@@ -1248,13 +1248,13 @@ const newHost = (): void => {
   if (!now || !sheet) return;
   if (now === layers.host || now === layers.app) inSheet(now === layers.host ? 'host' : 'app', now.page, now.body);
 };
-/** The same host the sign-in page uses. A universe that names its own identity page wins. */
+/** The same host the sign-in page uses. A universe can name its own identity page: see `identityPage`. */
 const SIGN_IN = (import.meta.env.VITE_CONNECT as string | undefined) ?? 'dev.coasys.id';
 let meKnown: MeKnown = {};
 let meTicket = 0;
 /** Filled in once Me exists. A press never lands before that. */
 let hearMe = (_line?: Rpc): void => {};
-const identityOf = async (): Promise<string | undefined> => {
+const identityOf = async (): Promise<IdentityPage | undefined> => {
   let universe: { identityServices?: string | null } | null | undefined;
   if (joins) {
     try {
@@ -1262,27 +1262,46 @@ const identityOf = async (): Promise<string | undefined> => {
       universe = info?.universe;
     } catch { /* the sign-in host remains */ }
   }
-  return identityOrigin(universe, SIGN_IN);
+  return identityPage(universe, SIGN_IN, import.meta.env.DEV || CHECKS);
+};
+/** The identity page, asked for when Me is read: a press on a phone can not wait for the host. */
+let idAt: IdentityPage | undefined;
+/** The line it was asked over. */
+let idLine: Rpc | undefined;
+/** The devices the program listed for a removal, as the names were shown. */
+let toRemove: NonNullable<Holder['devices']> = [];
+/** The program around this page, when it has an identity window. */
+const keeper = () => {
+  const bridge = (window as { coasysHost?: { step?: (step: object) => Promise<{ no?: string } | void>; person?: () => Promise<unknown>; state?: () => Promise<{ person?: Holder | null }> } }).coasysHost;
+  return bridge?.step ? bridge : undefined;
+};
+/** The web page for an act, for a phone or as a code. A page that is not known says so, and gets no recovery phrase. */
+const toPage = (page: IdentityPage, act: KeyAct): KeyPlan | undefined => {
+  if (!page.known && act === 'phrase') return undefined;
+  return { where: byHand(thisHand()) ? 'phone' : 'computer', url: keyUrl(page.origin, act), ...(page.known ? {} : { unknown: new URL(page.origin).host }) };
+};
+const inProgram = async (bridge: NonNullable<ReturnType<typeof keeper>>, page: IdentityPage, act: KeyAct, index?: number): Promise<KeyPlan | undefined> => {
+  await bridge.person?.();
+  const holder = (await bridge.state?.())?.person;
+  // Where this computer can not do it, the phone can: the same code as on any computer.
+  const phone = (): KeyPlan | undefined => { const plan = toPage(page, act); return plan && { ...plan, where: 'computer', inProgram: true }; };
+  const url = keyUrl(page.origin, act);
+  if (!canHere(act, holder, meKnown.id)) return phone();
+  if (act === 'remove' && index === undefined) {
+    toRemove = holder!.devices ?? [];
+    return { where: 'choose', url, names: toRemove.map((d) => d.name || 'A device') };
+  }
+  const step = desktopStep(act, index === undefined ? undefined : toRemove[index]?.keyId);
+  if (!step) return phone();
+  try { if ((await bridge.step!(step))?.no !== undefined) return phone(); }
+  finally { if (joins) hearMe(joins); }
+  return { where: 'program', url };
 };
 /** A master-key act. In the program it is the identity window. Otherwise the identity page, for a phone or as a code. */
-const onKey = async (act: KeyAct, index?: number): Promise<KeyPlan | undefined> => {
-  const origin = await identityOf();
-  if (!origin) return undefined;
-  const url = keyUrl(origin, act);
-  const bridge = (window as { coasysHost?: { step?: (step: object) => Promise<unknown> } }).coasysHost;
-  if (bridge?.step) {
-    if (act === 'remove' && index === undefined) {
-      const names = (meKnown.devices ?? []).map((d) => d.name);
-      return names.length ? { where: 'choose', url, names } : { where: 'program', url };
-    }
-    const step = desktopStep(act, index === undefined ? undefined : deviceKeyAt(index));
-    if (step) {
-      try { await bridge.step(step); }
-      finally { if (joins) hearMe(joins); }
-    }
-    return { where: 'program', url };
-  }
-  return { where: byHand(thisHand()) ? 'phone' : 'computer', url };
+const onKey = (act: KeyAct, index?: number): KeyPlan | undefined | Promise<KeyPlan | undefined> => {
+  const bridge = keeper();
+  if (!bridge && idAt) return toPage(idAt, act);
+  return identityOf().then((page) => (!page ? undefined : bridge ? inProgram(bridge, page, act, index) : toPage(page, act)));
 };
 /** Me: my picture, my name, my Coasys ID, my devices and my key log. */
 let editTheDraft = (): void => {};
@@ -1290,7 +1309,9 @@ const meLayer = mePage(() => (offline() ? [] : PAGES).filter((p) => p.place === 
 document.body.append(meLayer.el);
 /** What is known of me, with whether this sign-in may change it: the host says that a moment later. */
 let mayNow: boolean | undefined;
-const meTold = (): void => { mayNow = mayMe(); meLayer.show({ ...meKnown, ...(mayNow === undefined ? {} : { may: mayNow }) }); };
+/** The domain of an identity page that is not known. */
+const otherPage = (): string | undefined => (idAt && !idAt.known ? new URL(idAt.origin).host : undefined);
+const meTold = (): void => { mayNow = mayMe(); meLayer.show({ ...meKnown, ...(mayNow === undefined ? {} : { may: mayNow }), ...(otherPage() ? { otherPage: otherPage() } : {}) }); };
 /** Here again with a new sign-in: the part one wanted to change is open. */
 const backToMe = async (): Promise<void> => {
   const what = waitsFor();
@@ -1303,7 +1324,11 @@ const backToMe = async (): Promise<void> => {
 hearMe = (line?: Rpc): void => {
   const turn = ++meTicket;
   const tell = (known: MeKnown): void => { if (turn === meTicket) (meKnown = known), meTold(); };
+  // What one host named says nothing of another.
+  if (line !== idLine) (idLine = line), (idAt = undefined);
   if (!line) return meLayer.close(), tell({});
+  // Drawn anew only where that changes what Me shows: what was read before could stand over a change just made.
+  void identityOf().then((page) => { if (turn !== meTicket) return; const was = otherPage(); idAt = page; if (otherPage() !== was) meTold(); });
   void readMe(line).then(tell, () => {});
 };
 // Coming back from the identity page, or to this one, reads the key log again. A message from that window is not a way in.

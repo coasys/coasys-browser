@@ -40,6 +40,7 @@ import { type Deed, type Hand, LATE, Sent } from './sent';
 import { sinceTree } from './since';
 import { SINCE } from '../since';
 import { clip, titleOf } from '../names';
+import { PLACE, placeName } from '../place-name';
 import { BOOKS, connectsOf, FLOW_GIVES, FLOW_MANY, FLOW_SAYS, givesTarget, type Placed, placeOps, type PlaceShape, placeShape, placesOf, type Runs, runsOf } from './flows';
 import type { RpcError } from '../node/rpc';
 import { type Handle, type LinkSeen, NAMELESS, type Reader, type Row, SCHEME, SPACE } from './reader';
@@ -519,7 +520,7 @@ export class Ad4mSpace implements PageSource {
       : does === 'place' ? placeOps(this.canvas!, at!, this.places.get(at!)?.list.find((p) => p.node === node), node, String(this.records.get(node)?.tree?.[3][0][1] ?? ''), Number(values.x), Number(values.y), made) : [];
     if (does === 'place' && !again?.going) this.move(at!, node, Number(values.x), Number(values.y));
     const op =
-      been !== undefined || does === 'judge' || does === 'find' || does === 'step' || does === 'place' || does === 'say' || does === 'look' || !address && name === 'edit' ? undefined
+      been !== undefined || does === 'judge' || does === 'find' || does === 'step' || does === 'place' || does === 'say' || does === 'look' || does === 'rename' || !address && name === 'edit' ? undefined
       : through === name && /\.(put|take)$/.test(name!) && !tie ? { op: 'update', class: of(kind), id: address, [name!.endsWith('put') ? 'add' : 'remove']: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, [v]])) }
       : name === 'delete' ? { op: 'delete', class: of(kind), id }
       : name === 'edit' ? { op: 'update', class: of(kind), id, set: values }
@@ -547,7 +548,7 @@ export class Ad4mSpace implements PageSource {
         if (name === 'delete' || (does === 'judge' && name === 'keep')) await this.remember(address, name === 'keep');
         return await (op || ops.length ? this.writer!.write(uuid, op ? [op] : ops).then((done) => (name === 'edit' ? this.owned(address, Object.keys(values)).then(() => done)
           // The line is saved: that it counts in a thread is We's bookkeeping, and no reason to say it was not.
-          : name === COMMENT && does === 'say' && !list ? this.writer!.state(uuid, [threadOf(address, id)]).then(() => done, () => done) : done)) : does === 'judge' ? (name === 'only' ? this.writer!.note(uuid, address, ONLY, () => 'coasys://yes') : this.judge(address, name === 'keep')) : does === 'find' ? this.find(address.slice(FOUND.length), name!) : does === 'step' ? this.step(address, offer) : does === 'look' ? this.redress(values) : this.writer!.rename(uuid, String(values.NAME)));
+          : name === COMMENT && does === 'say' && !list ? this.writer!.state(uuid, [threadOf(address, id)]).then(() => done, () => done) : done)) : does === 'judge' ? (name === 'only' ? this.writer!.note(uuid, address, ONLY, () => 'coasys://yes') : this.judge(address, name === 'keep')) : does === 'find' ? this.find(address.slice(FOUND.length), name!) : does === 'step' ? this.step(address, offer) : does === 'rename' ? this.callBy(String(values.NAME ?? '')) : does === 'look' ? this.redress(values) : this.writer!.rename(uuid, String(values.NAME)));
       } catch (e) {
         if (!twice || !left || (e as RpcError).code !== 409) throw e;
         await new Promise((r) => setTimeout(r, 40 + Math.random() * 120));
@@ -1149,6 +1150,7 @@ export class Ad4mSpace implements PageSource {
     const draft = this.handle.name === DRAFT_NAME;
     const tree = n(sharedUrl ? 'NEIGHBOURHOOD' : 'PERSPECTIVE', uuid, n('NAME', draft ? PUBLIC.title : this.name), n('ADDRESS', this.address), n('LOOK', this.look), n('ME', this.reader.me), ...(draft ? [n('DRAFT')] : []));
     if (state) tree[3].push(n('STATE', state));
+    if (!this.madeByMe) tree[3].push(n('THEIRS'));
     if (sharedUrl && this.over) tree[3].push(...(this.over.say ? [n('OVER', this.over.say)] : []), n('WAY', this.over.way, n('NAME', this.over.name), n('HOST', this.over.host)));
     else if (sharedUrl && this.over === undefined && this.reader.over) this.askOver();
     // How it stands with the others, in one word for whoever draws it. Nothing when all is well, or not known.
@@ -1210,6 +1212,58 @@ export class Ad4mSpace implements PageSource {
   }
   private looking = (): Tree => n('ACTION', null, n('NAME', 'look'), n('KIND', 'look'), n('GUARD', 'rules'), n('LABEL', 'Change how it looks'),
     n('PARAMS', null, ...['icon', 'ground', 'hue', 'image', 'cover'].map((p) => n('PARAM', null, n('NAME', p), n('TYPE', 'string'), n('LABEL', p)))));
+  private naming = (): Tree => n('ACTION', null, n('NAME', 'rename'), n('KIND', 'rename'), n('LABEL', PLACE.save),
+    n('PARAMS', null, n('PARAM', null, n('NAME', 'NAME'), n('TYPE', 'string'), n('LABEL', 'name'), n('REQUIRED'))));
+  /**
+   * The name the page shows. Who reads their own name on this host gets `perspective.update`. Who joined still has the
+   * neighbourhood address as that name, and reads `we://name`: renaming them off the address would stop that.
+   */
+  private async callBy(raw: string): Promise<unknown> {
+    const said = placeName(raw);
+    if (!said.ok) throw { code: 0, message: said.why } satisfies RpcError;
+    const { uuid, sharedUrl, name: had } = this.handle;
+    const shown = had.startsWith(SCHEME) ? (this.called ?? NAMELESS) : had;
+    if (said.name === shown) return {};
+    // Also for an action that did not come from the field.
+    if (!this.madeByMe) throw { code: 0, message: PLACE.theirs } satisfies RpcError;
+    // Before anything is written: a record with a new name and the old one here is half a rename.
+    if (!this.mayCall) throw { code: 0, message: PLACE.looker } satisfies RpcError;
+    if (sharedUrl) await this.writeCalled(said.name);
+    if (!had.startsWith(SCHEME)) {
+      await this.writer!.rename(uuid, said.name);
+      this.handle = { ...this.handle, name: said.name };
+    } else this.called = said.name;
+    this.log.push({ address: '' });
+    this.renamed();
+    return {};
+  }
+  /** Made by me: not shared, or shared by me. Where who shared it is not known, it is not taken to be me. */
+  private get madeByMe(): boolean {
+    return !this.handle.sharedUrl || this.handle.author === this.reader.me;
+  }
+  /** Only who made a place renames it, and who reads their own name on this host has to be let change that one. */
+  private get mayCall(): boolean {
+    return this.madeByMe && (this.handle.name.startsWith(SCHEME) || Boolean(this.writer?.renames(this.handle.uuid)));
+  }
+  /** The newest `we://name` on the place's own record. A place without one gets a record, as when it is first shared. */
+  private async writeCalled(name: string): Promise<void> {
+    const { uuid, sharedUrl } = this.handle;
+    const links = (q: { source?: string; predicate?: string; target?: string }) => this.reader.links(uuid, q);
+    let record = await recordOf(links, sharedUrl);
+    const said = (source: string, predicate: string, word: string) => ({ source, predicate, target: Literal.from(word).toUrl() });
+    if (!record) {
+      record = `ad4m://obj/${crypto.randomUUID()}`;
+      await this.writer!.state(uuid, [
+        { source: record, predicate: SPACE.type, target: SPACE.is },
+        said(record, SPACE.name, name),
+        said(record, SPACE.uuid, uuid),
+        ...(sharedUrl ? [said(record, SPACE.url, sharedUrl.replace(SCHEME, ''))] : []),
+      ]);
+      return;
+    }
+    // The one before goes, as with its look: another program may read the first it finds.
+    await this.writer!.note(uuid, record, SPACE.name, () => said(record!, SPACE.name, name).target);
+  }
 
   // ---- what it looks like from outside ----
 
@@ -1315,7 +1369,7 @@ export class Ad4mSpace implements PageSource {
   private canHere(): Tree | undefined {
     const [invite, can] = [this.invite(), this.canWrite ? this.withPlaces(this.renames(this.offers!.space())) : undefined];
     // Who may write in it may say how it looks; there is no other rule the node checks.
-    if (can) can[3].push(this.looking());
+    if (can) can[3].push(this.looking(), ...(this.mayCall ? [this.naming()] : []));
     if (can && this.writer!.shapes(this.handle.uuid)) can[3].push(shapeCan(), flowCan(), bringCan());
     if (can && this.handle.sharedUrl && !this.form?.we && !this.onItsWay && this.writer!.shapes(this.handle.uuid)) can[3].push(beginOf());
     return can ? [can[0], can[1], can[2], [...invite, ...this.weCall(), ...this.weTalk(), ...can[3]]] : invite.length ? ['CAN', '', true, invite] : undefined;
@@ -1588,7 +1642,15 @@ export class Ad4mSpace implements PageSource {
   private lookers = new Set<() => void>();
   /** The node calls it another thing now, or it is shared since a moment: whoever wanted to know who is here is told from then on. */
   now(handle: Handle): void {
+    const { name: had, author } = this.handle;
     this.handle = handle;
+    if (handle.author !== author) this.log.push({ address: '' }), this.tell();
+    // A name one gave it oneself is what the page reads. The list says it changed: the open place is told.
+    if (handle.name !== had && !handle.name.startsWith(SCHEME)) {
+      this.log.push({ address: '' });
+      this.tell();
+      this.renamed();
+    }
     if (this.lookers.size) this.listen();
   }
   near(look: () => void): () => void {

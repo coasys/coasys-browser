@@ -10,17 +10,17 @@ export interface KeySpec {
   path: string;
   label: string;
   sentence: string;
-  /** The desktop program's step. A removal names a key as well, and only then. */
-  step: string;
+  /** The desktop program's step, where it has one. A removal names a key as well, and only then. */
+  step?: string;
 }
 
 export const KEYS: Record<KeyAct, KeySpec> = {
-  'add-device': { path: '/d', label: 'Add a device', sentence: 'Scan this with your phone to add a device.', step: 'add-device' },
+  'add-device': { path: '/d', label: 'Add a device', sentence: 'Scan this with your phone to add a device.', step: 'scan-device' },
   'add-bot': { path: '/me#bot', label: 'Add a bot', sentence: 'Scan this with your phone to add a bot.', step: 'add-bot' },
   // `#remove` takes this id off the phone that opens it. Removing another device is the list.
   remove: { path: '/me', label: 'Remove a device', sentence: 'Scan this with your phone to remove a device.', step: 'unlink' },
   replace: { path: '/restore#change', label: 'Replace the master key', sentence: 'Scan this with your phone to replace the master key.', step: 'rotate-master' },
-  phrase: { path: '/restore#list', label: 'Check the recovery phrase', sentence: 'Scan this with your phone to check the recovery phrase.', step: 'restore' },
+  phrase: { path: '/restore#list', label: 'Check the recovery phrase', sentence: 'Scan this with your phone to check the recovery phrase.' },
 };
 
 export interface HandHints {
@@ -34,12 +34,24 @@ export interface HandHints {
 }
 
 export interface DeskStep { kind: string; keyId?: string }
+/** What the program's key keeper says of this computer, as far as it matters here. */
+export interface Holder { did?: string | null; holdsMaster?: unknown; devices?: { keyId: string; name?: string }[] }
+
+/**
+ * The identity pages there are: the `authDomain` of each build of `identity-services` (`apps/identity-site/config`).
+ * A host says which page it uses, and anybody can run a host. So what a host names is opened at once only when it is
+ * one of these, or the page this browser was built to sign in on. Compared as a whole origin, never as a part of one.
+ */
+export const IDENTITY_PAGES: readonly string[] = ['https://coasys.id', 'https://dev.coasys.id', 'https://staging.coasys.id'];
+
+/** `known`: the acts may open it at once. Otherwise the person reads its domain first, and presses a second time. */
+export interface IdentityPage { origin: string; known: boolean }
 
 const LOOP = new Set(['127.0.0.1', 'localhost']);
 const HAND = /iPhone|iPad|iPod|Android|Windows Phone|Mobile|BlackBerry|Opera Mini/i;
 
-/** An origin we may open: https, or http on this machine only. A path is dropped. Anything else is refused. */
-function asOrigin(raw: string | null | undefined): string | undefined {
+/** An origin we may open: https, or http on this machine in a dev build. A path is dropped. Anything else is refused. */
+function asOrigin(raw: string | null | undefined, dev: boolean): string | undefined {
   const text = raw?.trim();
   if (!text) return undefined;
   let url: URL;
@@ -49,24 +61,42 @@ function asOrigin(raw: string | null | undefined): string | undefined {
     return undefined;
   }
   if (url.username || url.password) return undefined;
-  const loop = url.protocol === 'http:' && LOOP.has(url.hostname);
+  const loop = dev && url.protocol === 'http:' && LOOP.has(url.hostname);
   if (url.protocol !== 'https:' && !loop) return undefined;
   return url.origin;
 }
 
-/** The identity page the universe named, else the sign-in host. Never the address of this page. */
-export function identityOrigin(universe: { identityServices?: string | null } | null | undefined, signIn: string): string | undefined {
-  return asOrigin(universe?.identityServices) ?? asOrigin(signIn);
+/**
+ * The identity page the host named, else the sign-in page. Never the address of this page. `signIn` is set when the
+ * browser is built (`VITE_CONNECT`), so no host chose it.
+ */
+export function identityPage(universe: { identityServices?: string | null } | null | undefined, signIn: string, dev = false): IdentityPage | undefined {
+  const own = asOrigin(signIn, dev);
+  const origin = asOrigin(universe?.identityServices, dev) ?? own;
+  if (!origin) return undefined;
+  return { origin, known: origin === own || IDENTITY_PAGES.includes(origin) || (dev && LOOP.has(new URL(origin).hostname)) };
 }
 
 export function keyUrl(origin: string, act: KeyAct): string {
   return `${origin}${KEYS[act].path}`;
 }
 
+/**
+ * Whether the program's identity window can do this act for the ID that Me shows. It can not when this computer has
+ * another ID or none. Adding and removing take the master key, which may be on the phone; a replacement is signed by
+ * the words, on any device. The program has no step that only checks the words: its `restore` refuses a computer that
+ * has an ID.
+ */
+export function canHere(act: KeyAct, holder: Holder | null | undefined, id?: string): boolean {
+  if (!holder?.did || (id && holder.did !== id) || !KEYS[act].step) return false;
+  return act === 'replace' || Boolean(holder.holdsMaster);
+}
+
 /** The desktop program's step. A removal without a key is not a step: the program would refuse it. */
 export function desktopStep(act: KeyAct, keyId?: string): DeskStep | undefined {
-  if (act === 'remove') return keyId ? { kind: 'unlink', keyId } : undefined;
-  return { kind: KEYS[act].step };
+  const kind = KEYS[act].step;
+  if (!kind || (act === 'remove' && !keyId)) return undefined;
+  return act === 'remove' ? { kind, keyId } : { kind };
 }
 
 /** Whether this looks like a phone in the hand. The width of the window is not part of it. Guidance only. */
@@ -92,24 +122,27 @@ export function thisHand(): HandHints {
   };
 }
 
-type Opener = (url?: string, target?: string, features?: string) => { opener: unknown; close(): void } | null;
+interface Child {
+  opener: unknown;
+  document: { createElement(tag: 'a'): { href: string; rel: string; click(): void }; body: { append(child: never): void } };
+}
+type Opener = (url?: string, target?: string) => Child | null;
 
 /**
- * Opens the address as its own window. `noopener` is asked for, and the opener is cleared when the browser
- * still hands one back. A browser that answers nothing for that feature is asked once more with an empty
- * window: only two empty answers mean the window was blocked.
+ * Opens the address as its own window, and says whether the browser let it. It has to be called in the press itself.
+ * One window is asked for: with `noopener` as a feature the answer is always empty, and a second ask after the first
+ * finds the press used up. So an empty window is opened, loses its opener, and goes on without a referrer.
  */
 export function openTop(url: string, open?: Opener): boolean {
-  const opener = open ?? globalThis.window?.open?.bind(globalThis.window);
-  if (!opener) return false;
-  const child = opener(url, '_blank', 'popup,noopener,noreferrer');
-  if (child) {
-    try { child.opener = null; } catch { /* already sealed */ }
-    return true;
-  }
-  const probe = opener('', '_blank', 'popup');
-  if (!probe) return false;
-  probe.close();
+  const opener = open ?? (globalThis.window?.open?.bind(globalThis.window) as unknown as Opener | undefined);
+  const child = opener?.('', '_blank');
+  if (!child) return false;
+  child.opener = null;
+  const link = child.document.createElement('a');
+  link.href = url;
+  link.rel = 'noreferrer';
+  child.document.body.append(link as never);
+  link.click();
   return true;
 }
 

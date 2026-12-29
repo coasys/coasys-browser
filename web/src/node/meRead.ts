@@ -10,26 +10,6 @@ interface Ask { call(type: string, params?: Record<string, unknown>): Promise<un
 interface Status { did?: string | null }
 interface Session { scid?: string | null; keyId?: string | null }
 
-/** Keys of the devices last listed, in that order. The page is given the place, never the key. */
-let held: string[] = [];
-
-const liveIds = (rows: readonly unknown[]): string[] => {
-  const out: string[] = [];
-  for (const raw of rows) {
-    if (!raw || typeof raw !== 'object') continue;
-    const row = raw as { keyId?: unknown; revokedSeq?: unknown; unlinkedSeq?: unknown };
-    if (typeof row.keyId !== 'string' || !row.keyId) continue;
-    if (row.revokedSeq != null || row.unlinkedSeq != null) continue;
-    out.push(row.keyId);
-  }
-  return out;
-};
-
-/** The key at a listed device's place. It is not one of the words the page is given. */
-export function deviceKeyAt(index: number): string | undefined {
-  return Number.isInteger(index) && index >= 0 ? held[index] : undefined;
-}
-
 const ask = async <T>(rpc: Ask, type: string, params: Record<string, unknown> = {}): Promise<T | undefined> => {
   try {
     return await rpc.call(type, params) as T;
@@ -72,7 +52,6 @@ export async function readMe(rpc: Ask): Promise<MeKnown> {
   const known: MeKnown = { ...who };
   if (id) known.id = id;
   else if (status && typeof status === 'object') known.noId = true;
-  held = Array.isArray(listed) ? liveIds(listed) : [];
   if (Array.isArray(listed)) known.devices = deviceLines(listed, session?.keyId ?? null);
   if (id) {
     const page = await ask<{ events?: unknown }>(rpc, 'identity.log', { did: id });

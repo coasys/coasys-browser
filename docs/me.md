@@ -55,11 +55,13 @@ Behind it are two pages, one deep: signing in and recovery, and the profile fiel
 
 Adding a device, adding a bot, removing a device, replacing the master key, and checking the recovery phrase need the master key. When a Coasys ID is known, each of those is a button under "Keep it safe". The master key stays on the phone. This page does not hold it, and nothing typed on the identity page comes back here.
 
-The address is the identity page of this host's universe, when `runtime.info` names `universe.identityServices`. Otherwise it is the sign-in host (`VITE_CONNECT`, or dev.coasys.id). A path on that address is dropped. It is opened at the top, never in a frame. http is only for this machine.
+The address is the identity page of this host's universe, when `runtime.info` names `universe.identityServices`. Otherwise it is the sign-in page this browser was built with (`VITE_CONNECT`, or dev.coasys.id). A path on that address is dropped. It is opened at the top, never in a frame.
+
+A host's word is not enough, since anybody can run a host. Opened at once are `https://coasys.id`, `https://dev.coasys.id`, `https://staging.coasys.id` (`IDENTITY_PAGES` in `me/id.ts`) and the sign-in page, each as a whole origin. For any other one the panel says that this host names another identity page, shows its domain, warns against typing the 12 words there, and opens it only at a second press. Checking the recovery phrase is not offered then. This machine (`localhost`, `127.0.0.1`) counts in a dev build only.
 
 - On a phone, the page opens, and this one reads the key log again when you come back. A window the browser blocked leaves the address as a link.
 - On a computer, Me shows a code for that page, one sentence, and the words "or in the desktop app". How wide the window is does not decide this. What the browser says about the device does.
-- In the desktop program, the same buttons open its identity window. Removing a device asks which one first: that window needs the key's own id, and the id is not written on this page. With no device listed, no step is sent.
+- In the desktop program, the same buttons open its identity window, where this computer can do the act: it has the ID that Me shows, and for adding or removing also the master key. Otherwise the code for the phone is shown. So it is for checking the recovery phrase: the program has no step for that. Removing a device asks which one first, from the list of the program's key keeper.
 
 Coming back to this page reads the key log again. A message from the other window is not listened to.
 

@@ -38,6 +38,8 @@ export interface MeKnown {
   log?: MeLine[];
   /** What everybody can read, in plain words. Absent when it was not read. An empty list was read and is empty. */
   public?: { title: string; detail?: string }[];
+  /** The domain of an identity page the host names and this browser does not know. */
+  otherPage?: string;
 }
 
 /** What one changes of oneself. Only what is named here is written, and an empty one is taken away. */

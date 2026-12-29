@@ -1,24 +1,55 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import { installDom } from '../../scripts/mini-dom.mjs';
-import { byHand, desktopStep, identityOrigin, KEY_ACTS, KEYS, keyUrl, openTop, whenSeen } from '../src/me/id';
+import { byHand, canHere, desktopStep, IDENTITY_PAGES, identityPage, KEY_ACTS, KEYS, keyUrl, openTop, whenSeen } from '../src/me/id';
 import { mePage } from '../src/me/page';
 import { qrSvg } from '../src/me/qr';
-import { deviceKeyAt, readMe } from '../src/node/meRead';
+import { readMe } from '../src/node/meRead';
 
 const SIGN = 'dev.coasys.id';
 const flush = () => new Promise((done) => setTimeout(done, 0));
 
-test('the identity page is the universe address, else the sign-in host, and only over https or this machine', () => {
-  assert.equal(identityOrigin({ identityServices: 'https://id.example/me/extra' }, SIGN), 'https://id.example');
-  assert.equal(identityOrigin(undefined, SIGN), 'https://dev.coasys.id');
-  assert.equal(identityOrigin(null, 'https://dev.coasys.id'), 'https://dev.coasys.id');
-  assert.equal(identityOrigin({ identityServices: '' }, SIGN), 'https://dev.coasys.id');
-  assert.equal(identityOrigin({ identityServices: 'javascript:alert(1)' }, SIGN), 'https://dev.coasys.id');
-  assert.equal(identityOrigin({ identityServices: 'http://evil.example/me' }, SIGN), 'https://dev.coasys.id');
-  assert.equal(identityOrigin({ identityServices: 'http://127.0.0.1:4545/id' }, SIGN), 'http://127.0.0.1:4545');
-  assert.equal(identityOrigin({ identityServices: 'http://localhost:4545/id' }, SIGN), 'http://localhost:4545');
-  assert.equal(identityOrigin({ identityServices: 'data:text/html,hi' }, 'not a url'), undefined);
+const named = (identityServices: string, dev = false) => identityPage({ identityServices }, SIGN, dev);
+const OWN = { origin: 'https://dev.coasys.id', known: true };
+
+test('the identity pages there are, opened at once; without a name, the sign-in page', () => {
+  assert.deepEqual(IDENTITY_PAGES, ['https://coasys.id', 'https://dev.coasys.id', 'https://staging.coasys.id']);
+  for (const origin of IDENTITY_PAGES) assert.deepEqual(named(`${origin}/me/extra`), { origin, known: true });
+  assert.deepEqual(named('https://coasys.id:443'), { origin: 'https://coasys.id', known: true });
+  assert.deepEqual(named('HTTPS://Coasys.ID'), { origin: 'https://coasys.id', known: true });
+  assert.deepEqual(identityPage(undefined, SIGN), OWN);
+  assert.deepEqual(identityPage({ identityServices: '' }, SIGN), OWN);
+  // The page this browser was built to sign in on is not a host's choice.
+  assert.deepEqual(identityPage({ identityServices: 'https://id.example' }, 'https://id.example'), { origin: 'https://id.example', known: true });
+});
+
+test('a look-alike is never known', () => {
+  for (const [address, origin] of [
+    ['https://coasys.id.evil.com', 'https://coasys.id.evil.com'],
+    ['https://xcoasys.id', 'https://xcoasys.id'],
+    ['https://evil.dev.coasys.id', 'https://evil.dev.coasys.id'],
+    ['https://coasys.id.', 'https://coasys.id.'],
+    ['https://coasys.id:8443', 'https://coasys.id:8443'],
+    // A Cyrillic "о": the address is in its punycode form, and that is what is shown.
+    ['https://c\u043easys.id', 'https://xn--casys-jye.id'],
+    ['https://xn--casys-jye.id', 'https://xn--casys-jye.id'],
+    ['https://evil.com/https://coasys.id', 'https://evil.com'],
+    ['https://evil.com#@coasys.id', 'https://evil.com'],
+  ]) assert.deepEqual(named(address!), { origin, known: false }, address);
+});
+
+test('what is no https address is not opened: the sign-in page stands for it', () => {
+  for (const address of ['http://coasys.id', 'https://user@coasys.id', 'https://coasys.id@evil.com', 'https://coasys.id:pw@evil.com', 'javascript:alert(1)', 'data:text/html,hi', 'http://evil.example/me', 'http://127.0.0.1:4545', 'http://localhost:4545']) {
+    assert.deepEqual(named(address), OWN, address);
+  }
+  assert.equal(identityPage({ identityServices: 'data:text/html,hi' }, 'not a url'), undefined);
+});
+
+test('this machine is known in a dev build only', () => {
+  for (const address of ['http://127.0.0.1:4545/id', 'http://localhost:4545', 'https://localhost']) assert.equal(named(address, true)?.known, true, address);
+  assert.deepEqual(named('https://localhost'), { origin: 'https://localhost', known: false });
+  assert.deepEqual(named('http://127.0.0.1.evil.com', true), OWN);
+  assert.equal(named('https://localhost.evil.com', true)?.known, false);
 });
 
 test('each act has its own address, and adding a bot is /me#bot', () => {
@@ -39,10 +70,12 @@ test('each act has its own address, and adding a bot is /me#bot', () => {
 });
 
 test('the desktop program gets a step, and a removal only with a key', () => {
-  assert.deepEqual(desktopStep('add-device'), { kind: 'add-device' });
+  // The program's `add-device` links a server by an address; `scan-device` is the other device.
+  assert.deepEqual(desktopStep('add-device'), { kind: 'scan-device' });
   assert.deepEqual(desktopStep('add-bot'), { kind: 'add-bot' });
   assert.deepEqual(desktopStep('replace'), { kind: 'rotate-master' });
-  assert.deepEqual(desktopStep('phrase'), { kind: 'restore' });
+  // `restore` refuses a computer that has an ID: there is no step that only checks the words.
+  assert.equal(desktopStep('phrase'), undefined);
   assert.equal(desktopStep('remove'), undefined);
   assert.deepEqual(desktopStep('remove', 'k1'), { kind: 'unlink', keyId: 'k1' });
 });
@@ -57,31 +90,39 @@ test('a phone is what the browser says, not how wide the window is', () => {
   assert.equal(byHand({ coarsePointer: true, noHover: false }), false);
 });
 
-test('a popup is the top window and carries no opener', () => {
-  const child = { opener: { post: true }, close() {} };
-  const seen: unknown[][] = [];
-  const yes = openTop('https://dev.coasys.id/d', (...args) => (seen.push(args), child));
-  assert.equal(yes, true);
-  assert.deepEqual(seen, [['https://dev.coasys.id/d', '_blank', 'popup,noopener,noreferrer']]);
-  assert.equal(child.opener, null);
+test('the program does an act only where this computer can', () => {
+  const id = 'did:scid:coasys:1:abc';
+  const master = { did: id, holdsMaster: { index: 0 } };
+  const linked = { did: id, holdsMaster: null };
+  for (const act of ['add-device', 'add-bot', 'remove'] as const) {
+    assert.equal(canHere(act, master, id), true);
+    assert.equal(canHere(act, linked, id), false);
+  }
+  assert.equal(canHere('replace', linked, id), true);
+  assert.equal(canHere('phrase', master, id), false);
+  assert.equal(canHere('replace', { did: 'did:scid:coasys:1:other', holdsMaster: { index: 0 } }, id), false);
+  assert.equal(canHere('replace', { did: null }, id), false);
+  assert.equal(canHere('replace', null, id), false);
 });
 
-test('a window that answers nothing because it has no opener is still open', () => {
-  const probe = { opener: null, closed: false, close() { this.closed = true; } };
-  let n = 0;
-  const yes = openTop('https://dev.coasys.id/d', () => (n++ === 0 ? null : probe));
-  assert.equal(yes, true);
-  assert.equal(probe.closed, true);
-  assert.equal(n, 2);
+const child = () => {
+  const link = { href: '', rel: '', clicked: 0, click() { this.clicked += 1; } };
+  return { link, win: { opener: { any: true } as unknown, document: { createElement: () => link, body: { append() {} } } } };
+};
+
+test('one window is asked for, it loses its opener, and goes on without a referrer', () => {
+  const seen: unknown[] = [];
+  const { link, win } = child();
+  assert.equal(openTop('https://dev.coasys.id/d', (...args) => (seen.push(args), win)), true);
+  assert.deepEqual(seen, [['', '_blank']]);
+  assert.equal(win.opener, null);
+  assert.deepEqual([link.href, link.rel, link.clicked], ['https://dev.coasys.id/d', 'noreferrer', 1]);
 });
 
-test('two empty answers mean the window was blocked', () => {
-  const seen: unknown[][] = [];
-  const yes = openTop('https://dev.coasys.id/me#bot', (...args) => (seen.push(args), null));
-  assert.equal(yes, false);
-  assert.equal(seen.length, 2);
-  assert.deepEqual(seen[0], ['https://dev.coasys.id/me#bot', '_blank', 'popup,noopener,noreferrer']);
-  assert.equal(String(seen[1][2]).includes('noopener'), false);
+test('an empty answer means the window was blocked, and no second one is tried', () => {
+  let asked = 0;
+  assert.equal(openTop('https://dev.coasys.id/me#bot', () => (asked++, null)), false);
+  assert.equal(asked, 1);
 });
 
 test('coming back to the page looks again, and a message is not a way in', () => {
@@ -152,7 +193,7 @@ const rpc = (answers: Record<string, unknown>) => ({
   },
 });
 
-test('a listed device keeps its key off the page, in the same order as the lines', async () => {
+test('a listed device keeps its key off the page', async () => {
   const secret = 'z6MkDeviceKeyNotForThePage';
   const known = await readMe(rpc({
     'identity.status': { did: 'did:scid:coasys:1:abc' },
@@ -165,10 +206,6 @@ test('a listed device keeps its key off the page, in the same order as the lines
     'identity.log': { events: [] },
     'agent.get': { did: 'did:key:z', perspective: { links: [] } },
   }));
-  assert.equal(deviceKeyAt(0), secret);
-  assert.equal(deviceKeyAt(1), 'live');
-  assert.equal(deviceKeyAt(2), undefined);
-  assert.equal(deviceKeyAt(-1), undefined);
   const blob = JSON.stringify(known);
   assert.equal(blob.includes(secret), false);
   assert.equal(blob.includes('gone'), false);
@@ -231,7 +268,7 @@ test('on a phone the page opens, and a blocked window leaves the address', async
     open: (...args: unknown[]) => {
       seen.push(args);
       if (block) return null;
-      return { opener: { any: true }, close() {} };
+      return child().win;
     },
   };
   const page = paint({
@@ -244,8 +281,7 @@ test('on a phone the page opens, and a blocked window leaves the address', async
   });
   page.el.querySelector<HTMLElement>('[data-key="replace"]')!.click();
   await flush();
-  assert.equal(seen[0]?.[0], 'https://dev.coasys.id/restore#change');
-  assert.equal(String(seen[0]?.[2]).includes('noopener'), true);
+  assert.equal(seen.length, 1);
   assert.equal(page.el.querySelector('a'), null);
   assert.equal(page.el.querySelector('iframe'), null);
   block = true;
@@ -291,4 +327,45 @@ test('in the program the page does not open a window and does not show a code', 
   await flush();
   assert.deepEqual(asked[2], ['remove', 1]);
   assert.equal(opens, 0);
+});
+
+test('a phone opens its window in the press itself where the address is known', () => {
+  const win = child();
+  let opens = 0;
+  (globalThis as { window?: unknown }).window = { open: () => (opens++, win.win) };
+  const page = paint({ save: async () => '', again() {}, key: () => ({ where: 'phone', url: 'https://dev.coasys.id/d' }) });
+  page.el.querySelector<HTMLElement>('[data-key="add-device"]')!.click();
+  assert.equal(opens, 1);
+});
+
+test('a page that is not known is named first, opens at a second press, and gets no recovery phrase', () => {
+  const win = child();
+  let opens = 0;
+  (globalThis as { window?: unknown }).window = { open: () => (opens++, win.win) };
+  const domain = 'coasys.id.evil.com';
+  const page = paint({ save: async () => '', again() {}, key: () => ({ where: 'phone', url: `https://${domain}/d`, unknown: domain }) });
+  page.show({ id: 'did:scid:coasys:1:abc', otherPage: domain });
+  assert.equal(page.el.querySelector('[data-key="phrase"]'), null);
+  assert.equal(page.el.querySelectorAll('[data-key]').length, 4);
+  page.el.querySelector<HTMLElement>('[data-key="add-device"]')!.click();
+  assert.equal(opens, 0);
+  const text = page.el.textContent ?? '';
+  assert.match(text, /This host names another identity page:/);
+  assert.match(text, /coasys\.id\.evil\.com/);
+  assert.match(text, /Never type your 12 words there unless you know this page\./);
+  const open = page.el.querySelector<HTMLElement>('[data-open]')!;
+  assert.equal(open.textContent, `Open ${domain}`);
+  open.click();
+  assert.equal(opens, 1);
+  assert.equal(win.link.href, `https://${domain}/d`);
+});
+
+test('on a computer the code for such a page is there only after the second press', () => {
+  const domain = 'id.example';
+  const page = paint({ save: async () => '', again() {}, key: () => ({ where: 'computer', url: `https://${domain}/d`, unknown: domain }) });
+  page.el.querySelector<HTMLElement>('[data-key="add-device"]')!.click();
+  assert.equal(page.el.querySelector('[data-qr]'), null);
+  page.el.querySelector<HTMLElement>('[data-open]')!.click();
+  assert.equal(page.el.querySelector('[data-qr]')?.getAttribute('data-qr'), `https://${domain}/d`);
+  assert.match(page.el.textContent ?? '', /Never type your 12 words there/);
 });

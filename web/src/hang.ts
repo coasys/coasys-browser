@@ -7,15 +7,35 @@ import { offered, type Offered } from './can';
 import type { Ask } from './hands';
 import { coded, type Kind, type Levels, split } from './levels';
 import { hangsOn } from './things';
-import { part, textOf } from './tree';
+import { part, textOf, type Tree } from './tree';
 
-export type BarKind = Kind;
+/** A kind that is offered before it is here: `comes` brings it in, and answers why not, or nothing. */
+export type BarKind = Kind & { comes?: () => Promise<string>; /** It has a place in the bar, however full that is. */ stays?: boolean };
+/** What stands in a bar with `most` places: the first ones, and after them what has a place of its own. */
+export const shownOf = (kinds: BarKind[], most: number): BarKind[] => [...kinds.slice(0, most), ...kinds.slice(most).filter((k) => k.stays)];
+/** So long a kind that was brought in is waited for. */
+const ARRIVES = 20_000;
+/** What a set that says `AT_ONCE` offers: its first kind. `here`: what the place calls the one of that sort it has already. */
+export interface Coming { set: string; name: string; label: string; whatFor: string; icon: string; hue: number; field: string; asks: string; here?: string }
+export function atOnce(sets: { key: string; bundle?: Tree }[], here: { name: string; at?: string; is?: { what: string }[] }[]): Coming[] {
+  return sets.flatMap(({ key, bundle }) => {
+    const kind = bundle && part(bundle, 'AT_ONCE') ? bundle[3].find((c) => c[0] === 'SHAPE') : undefined;
+    if (!kind) return [];
+    const [name, at] = [textOf(kind, 'NAME') ?? '', textOf(kind, 'ADDRESS') ?? ''];
+    const means = kind[3].filter((c) => c[0] === 'IS').map((c) => String(c[1]));
+    const has = here.find((k) => k.at === at || k.name === name || k.is?.some((i) => means.includes(i.what)));
+    const field = kind[3].find((c) => c[0] === 'PROPERTY' && part(c, 'REQUIRED'));
+    return field ? [{ set: key, name, label: textOf(kind, 'LABEL') ?? name, whatFor: textOf(kind, 'WHAT_FOR') ?? '', icon: textOf(kind, 'ICON') ?? 'stack', hue: Number(part(kind, 'COLOUR')?.[1] ?? 90), field: textOf(field, 'NAME') ?? '', asks: textOf(field, 'ASKS') ?? '', ...(has ? { here: has.name } : {}) }] : [];
+  });
+}
 
 const upper = (s: string): string => s.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
 
 export class Hang {
   /** The order of the kinds of a place, as it was when one came in: keys go by it, and it does not change under the hands. */
   private order = new Map<string, string[]>();
+  /** What a space offers before it is there, and how it is brought in. Said by the page. */
+  coming?: { kinds(source: string): Coming[]; take(source: string, set: string): Promise<string> };
 
   constructor(private world: Levels, private level: () => string, /** The interfaces of what the browser makes itself. */ private made: () => string[], private store: Pick<Storage, 'getItem' | 'setItem'> = localStorage) {}
 
@@ -57,7 +77,37 @@ export class Hang {
       if (whole) (offer = whole), (make = whole.make.filter((k) => this.byHand(k.key)));
     }
     if (!offer) return undefined;
-    return { kinds: this.sorted(make).map((k) => ({ ...k, label: upper(k.label) })), say: make.length ? '' : offer.say || 'Nothing new can be made here', note: here?.note || offer.note };
+    const stays = new Set(this.coming?.kinds(this.source).map((c) => c.here ?? c.name));
+    const kinds: BarKind[] = this.sorted([...make, ...this.ahead().filter((k) => !make.some((m) => m.key === k.key))]);
+    return { kinds: kinds.map((k) => ({ ...k, label: upper(k.label), ...(stays.has(k.key) ? { stays: true } : {}) })), say: kinds.length ? '' : offer.say || 'Nothing new can be made here', note: here?.note || offer.note };
+  }
+  /** The kinds that are offered before they are here, where one may bring kinds in. */
+  private ahead(): BarKind[] {
+    const source = this.source;
+    const space = this.world.tree(`${source}|`);
+    if (!this.coming || !space || !offered(space).some((a) => a.name === 'bring')) return [];
+    return this.coming.kinds(source).filter((c) => !c.here).map((c): BarKind => {
+      const comes = () => this.coming!.take(source, c.set);
+      const param = { name: c.field, label: c.field, type: 'string', required: true, many: false, secret: false, hint: c.asks, of: '', anchor: '', options: [] };
+      const ask: BarKind['ask'] = (done, refused) => ({
+        id: `${source}|`, title: c.label, params: [param], now: {}, picks: () => undefined,
+        send: (values) => void this.arrive(source, c.name, comes).then((real) => {
+          const no = typeof real === 'string' ? real : real.ask(done, refused).send(values);
+          if (no) refused?.(no);
+        }),
+      });
+      return { key: c.name, label: c.label, whatFor: c.whatFor, icon: c.icon, hue: c.hue, ask, comes };
+    });
+  }
+  /** Brings a kind in and waits for it: the kind as the place offers it, or why not. With `on`, until that thing takes it too. */
+  private async arrive(source: string, name: string, comes: () => Promise<string>, on?: string): Promise<BarKind | string> {
+    const no = await comes();
+    if (no) return no;
+    for (const since = Date.now(); Date.now() - since < ARRIVES; await new Promise((r) => setTimeout(r, 150))) {
+      const real = this.world.tray(`${source}|`)?.make.find((k) => k.key === name);
+      if (real && (!on || this.ways(on, name).length)) return real;
+    }
+    return 'It is not ready here yet. Once more in a moment.';
   }
   private sorted(make: Kind[]): Kind[] {
     const space = this.world.tree(`${this.source}|`);
@@ -78,7 +128,7 @@ export class Hang {
     return [...make].sort((a, b) => order!.indexOf(a.key) - order!.indexOf(b.key));
   }
   /** What is followed: by these the map puts one thing below another. */
-  private followed(): Set<string> {
+  followed(): Set<string> {
     const names = this.world.about(this.source, '')?.inside.map((i) => i.name) ?? [];
     return new Set(names.flatMap((n) => { const k = this.kind(n); return k?.arrange.follow?.length ? hangsOn(k, [], () => undefined).map((r) => `${r.kind}.${r.field}`) : []; }));
   }
@@ -102,7 +152,10 @@ export class Hang {
   }
   /** Whether a thing of a kind can hang on this thing. */
   takes(id: string, kind: string): boolean {
-    return this.ways(id, kind).length > 0;
+    if (this.ways(id, kind).length) return true;
+    // One that is not here yet hangs on whatever something can be done with.
+    const t = this.kindOf(id) === undefined ? undefined : this.world.tree(id);
+    return Boolean(t && offered(t).length && this.ahead().some((k) => k.key === kind));
   }
 
   /**
@@ -110,7 +163,8 @@ export class Hang {
    * is the thing, where it is there already: then it says itself what it takes. Of one that is on its way the kinds say it.
    */
   below(up: string, id?: string): BarKind | undefined {
-    const kinds = this.bar()?.kinds ?? [];
+    // What is not here yet does not come by itself below another kind.
+    const kinds = (this.bar()?.kinds ?? []).filter((k) => !k.comes || k.key === up);
     let can = id ? kinds.filter((k) => this.takes(id, k.key)) : [];
     if (!can.length) {
       const parent = this.kind(up);
@@ -138,6 +192,13 @@ export class Hang {
   /** Make one: on a thing, or with no `up` by itself. The answer is a refusal that is known at once. */
   send(up: string, kind: BarKind, values: Record<string, unknown>, made: (address: string) => void, refused: (why: string) => void): string | undefined {
     if (!up) return kind.ask(made, refused).send(values);
+    if (kind.comes) {
+      void this.arrive(split(up).source, kind.key, kind.comes, up).then((real) => {
+        const no = typeof real === 'string' ? real : this.send(up, real, values, made, refused);
+        if (no) refused(no);
+      });
+      return undefined;
+    }
     const way = this.ways(up, kind.key)[0];
     if (!way) {
       // It may not be read yet: that takes a moment. What can not hang there at all stands by itself.

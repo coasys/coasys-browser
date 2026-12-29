@@ -12,7 +12,7 @@ BUNDLE events
     ICON calendar-blank
     COLOUR 330
     PROPERTY ( NAME title, TYPE string, REQUIRED, WHAT_FOR "what happens", ASKS "What happens?" )
-    PROPERTY ( NAME start, TYPE time, WHAT_FOR "when it begins" )
-    PROPERTY ( NAME end, TYPE time, WHAT_FOR "when it is over" )
+    PROPERTY ( NAME start, LABEL "Begins", TYPE time, WHAT_FOR "when it begins" )
+    PROPERTY ( NAME end, LABEL "Ends", TYPE time, WHAT_FOR "when it is over" )
     PROPERTY ( NAME where, TYPE string, WHAT_FOR "the place" )
     PROPERTY ( NAME notes, TYPE string, WHAT_FOR "what one has to know or bring" )

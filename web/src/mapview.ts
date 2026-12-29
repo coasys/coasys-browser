@@ -16,6 +16,7 @@ import type { Ground } from './mapcall';
 import { agreed, cssOf, ringOf, sumUp } from './stand';
 import { lamp } from './lamp';
 import { Strip } from './strip';
+import { faceOf } from './takes';
 import { MapWho, thingId } from './mapwho';
 import type { Solid } from './seats';
 import { offerAt, PlaceViews, type Asks, type Mounted, type Offer } from './mapviews';
@@ -23,7 +24,7 @@ import { el } from './panel';
 import type { Plane } from './plane';
 import { Tilt } from './tilt'; // SEAM(map-m1)
 import { BOX } from './treeplace';
-import { cutLine, roomFor } from './who';
+import { cutWords, roomFor } from './who';
 
 const TAU = Math.PI * 2;
 /** From so many pixels between two of them a point is a card, and an orb of this radius has its words in it. */
@@ -36,6 +37,10 @@ const soft = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** The ring of what hangs below begins with what is done, and goes on with the words of a field, in their order. */
+/** So small may the letters of a name become, so that no word of it is cut. */
+const SMALLEST = 8.5;
+/** In a circle they stay this large, and the name may be this wide. */
+const [SMALL, WIDEST] = [11, 190];
 const ROUND = [DONE, WAY, YES, HELD, NOT, NONE];
 const round = (m: Drawing): number[] => [...ROUND, ...m.marks.keys()].filter((b, k) => k < ROUND.length || b >= ROUND.length);
 /** The bar, and what may lie under it at the upper edge. */
@@ -55,6 +60,11 @@ export class MapView {
   private canvas = document.createElement('canvas');
   private ctx = this.canvas.getContext('2d')!;
   private near = el('div', 'map-near');
+  /** The faces of those who take things, each at its thing. */
+  private faces = el('div', 'map-takes');
+  private taken = new Map<string, HTMLElement>();
+  /** Where the card of a thing was put last, by its number. */
+  private cardAt = new Map<number, [x: number, y: number, w: number, h: number]>();
   private tip = el('div', 'map-tip');
   /** What moves by the keys is said here. */
   private told = el('div', 'map-told');
@@ -101,7 +111,7 @@ export class MapView {
     this.canvas.className = 'map';
     this.canvas.setAttribute('aria-hidden', 'true');
     host.prepend(this.canvas);
-    host.append(this.near, this.doors, this.key_, this.strip.el, this.tip, this.told);
+    host.append(this.near, this.faces, this.doors, this.key_, this.strip.el, this.tip, this.told);
     // SEAM(map-m1): the tilt of the ground, kept while the map is open.
     this.tilt = new Tilt(host, plane, world, () => this.soon());
     plane.tipped = this.tilt;
@@ -259,7 +269,7 @@ export class MapView {
         const m = self.level?.map;
         const box = (q: DOMRect, heavy: number): Solid => ({ box: [q.x, q.y, q.right, q.bottom], heavy });
         const host = self.host.getBoundingClientRect();
-        const over = [...self.covers, ...[...document.querySelectorAll('.call[data-size=small], .whohere, .map-steps button, .rim, .horizon b, .hints, .saying, .zoomer, .maybe-ghost, .maybe-card, .maybe-round, .maybe-more:not([hidden])')].filter((e) => !but || !e.matches(but)).map((e) => e.getBoundingClientRect()).filter((q) => q.width)];
+        const over = [...self.covers, ...[...document.querySelectorAll('.map-strip, .call[data-size=small], .whohere, .map-steps button, .rim, .horizon b, .hints, .saying, .zoomer, .maybe-ghost, .maybe-card, .maybe-round, .maybe-more:not([hidden]), .map-takes > .taker')].filter((e) => !but || !e.matches(but)).map((e) => e.getBoundingClientRect()).filter((q) => q.width)];
         return [
           ...over.map((q) => box(q, 8)),
           ...(self.doors.hidden ? [] : self.boxes).map((q) => box(q, 4)),
@@ -467,6 +477,7 @@ export class MapView {
     this.legend(m, here && !this.plane.moving);
     this.ways(m, title, here && !this.plane.moving && ke === 0, c);
     this.pieces(m, title, rest ? chosen : undefined, rest && whole === 1);
+    this.whoTakes(m, title);
     this.names(m, middle, c, into, ke);
     this.beside_(m, rest && !this.plane.moving && !this.places.whole(this.plane.current) ? chosen : undefined);
     ctx.globalAlpha = 1;
@@ -474,7 +485,7 @@ export class MapView {
     this.edges = undefined;
     this.drawn?.(); // SEAM(call)
     // SEAM(map-m3)
-    this.places.look({ key: m, n, moving: this.plane.moving, held: this.plane.current, frame: { w: this.w, h: this.h, top: this.head }, read: (i, s) => { const t = m.things[i]!; s.id = t.id; s.x = sx[i]!; s.y = sy[i]!; s.r = this.isBox(m, i) ? 0 : sr[i]!; s.cx = ex[i]!; s.cy = ey[i]!; s.reach = er[i]!; s.seen = al[i]!; } });
+    this.places.look({ key: m, n, moving: this.plane.moving, held: this.plane.current, frame: { w: this.w, h: this.h, top: this.head }, read: (i, s) => { const t = m.things[i]!; s.id = t.id; s.x = sx[i]!; s.y = sy[i]!; s.r = this.isBox(m, i) ? 0 : sr[i]!; s.cx = ex[i]!; s.cy = ey[i]!; s.reach = er[i]!; s.seen = al[i]!; }, words: () => this.words_on(m, n) });
     this.heed();
     this.took.push(performance.now() - t0);
     if (this.took.length > 600) this.took.shift();
@@ -805,7 +816,12 @@ export class MapView {
       else out.push(line), (line = word);
     }
     out.push(line);
-    if (out.length > most) (out = out.slice(0, most)), (out[most - 1] = `${out[most - 1]!.replace(/\s*\S{0,3}$/, '')}…`);
+    if (out.length > most) {
+      out = out.slice(0, most);
+      const last = out[most - 1]!;
+      // Said that there is more. Where there is no room for that, the last whole word makes way.
+      out[most - 1] = cutWords(`${last}…`, (z) => this.ctx.measureText(z).width, w) || last;
+    }
     this.wrapped.set(key, out);
     return out;
   }
@@ -826,7 +842,8 @@ export class MapView {
     if (a < 0.02) return;
     const size = clamp(r * 0.2, 11, 20);
     const font = `700 ${size}px ${c.font}`;
-    const lines = this.wrap(text, font, Math.max(74, r * 1.55), 3);
+    // A fourth line where the circle is high enough for it: rather the whole name than three lines of it.
+    const lines = this.wrap(text, font, Math.max(74, r * 1.55), size * 4.8 <= r * 1.6 ? 4 : 3);
     const { ctx } = this;
     ctx.globalAlpha = a;
     ctx.fillStyle = c.text;
@@ -853,6 +870,7 @@ export class MapView {
     this.said.clear();
     // Not under what lies over the canvas, nor under a way out.
     const taken = [...this.covers, ...(this.doors.hidden || this.plane.moving ? [] : this.boxes)].map((q): [number, number, number, number] => [q.x, q.y, q.right, q.bottom]).concat(this.lies);
+    for (let i = 0; i < m.things.length; i++) { const f = this.faceAt(m, i); if (f) taken.push([f[0] - f[2] / 2, f[1] - f[2] / 2, f[0] + f[2] / 2, f[1] + f[2] / 2]); }
     const [size, line] = [12, 14.5];
     const one = m.middle ? -1 : m.tops[0]!;
     const ring = m.middle ? m.tops : m.kids[one]!;
@@ -893,6 +911,13 @@ export class MapView {
       for (let u = cell(b[0]!, across); u <= cell(b[2]!, across); u++) for (let v = cell(b[1]!, down); v <= cell(b[3]!, down); v++) for (let k = this.first_[u * down + v]!; k >= 0; k = this.next_[k]!) if (near(this.of_[k]!, i, b)) return true;
       return false;
     };
+    const off = (b: number[], j: number): number => Math.hypot(Math.max(b[0]! - sx[j]!, 0, sx[j]! - b[2]!), Math.max(b[1]! - sy[j]!, 0, sy[j]! - b[3]!)) - sr[j]!;
+    /** Another point is nearer to it than its own: it would be read as that one's. */
+    const others = (b: number[], i: number): boolean => {
+      const own = off(b, i);
+      for (let u = cell(b[0]! - own, across); u <= cell(b[2]! + own, across); u++) for (let v = cell(b[1]! - own, down); v <= cell(b[3]! + own, down); v++) for (let k = this.first_[u * down + v]!; k >= 0; k = this.next_[k]!) { const j = this.of_[k]!; if (j !== i && off(b, j) < own) return true; }
+      return false;
+    };
     const phone = this.w < 700;
     // What one is in, or what all hangs on, has its name in it: also where it is too small to be a piece of the page.
     if (one >= 0 && !this.isBox(m, one) && !this.cards.has(one) && into !== one && ke < 0.1 && sr[one]! > 14) this.words(m.things[one]!.name, sx[one]!, sy[one]!, sr[one]!, c, al[one]!), this.said.set(m.things[one]!.id, [sx[one]! - 37, sy[one]! - 20, sx[one]! + 37, sy[one]! + 20]);
@@ -916,28 +941,34 @@ export class MapView {
       const each = wides.length * spots.length;
       const had = this.side.get(m.things[i]!.id) ?? -1;
       let put: { box: [number, number, number, number]; x: number; y: number; align: CanvasTextAlign; lines: string[]; no: number } | undefined;
+      // Where another point is nearer than its own it would be read as that one's: taken only when there is no other place.
+      let else_: typeof put;
       // The one it had is tried first, and then all of them in their order.
       for (let t = had >= 0 && had < each * (phone ? 2 : 1) ? -1 : 0; t < each * (phone ? 2 : 1); t++) {
         const no = t < 0 ? had : t;
         const cut = no >= each;
         const most = wides[Math.floor((no % each) / spots.length)]!;
         const [x, y, u, v] = spots[(no % each) % spots.length]!;
-        const align = Math.abs(u) < 0.35 ? 'center' : u > 0 ? 'left' : 'right';
+        const align: CanvasTextAlign = Math.abs(u) < 0.35 ? 'center' : u > 0 ? 'left' : 'right';
         // SEAM(map-m4): on a phone a name stops at the edge.
         let wide = most;
         if (phone) { wide = Math.min(wide, roomFor({ x, align, screen: this.w, y0: y, y1: y, taken: [] })); if (wide < 44) continue; }
         let { lines, w } = this.block(m.things[i]!.name, font, wide, phone ? 5 : 4);
         if (phone && !cut && (w > wide || lines.at(-1)!.endsWith('…'))) continue;
-        if (phone && w > wide) { ctx.font = font; lines = lines.flatMap((l) => { const t = cutLine(l, (z) => ctx.measureText(z).width, wide); return t ? [t] : []; }); if (!lines.length) continue; w = Math.max(...lines.map((l) => ctx.measureText(l).width)); }
+        if (phone && w > wide) { ctx.font = font; lines = lines.flatMap((l) => { const t = cutWords(l, (z) => ctx.measureText(z).width, wide); return t ? [t] : []; }); if (!lines.length) continue; w = Math.max(...lines.map((l) => ctx.measureText(l).width)); }
         const high = lines.length * line;
         const [x0, y0] = [align === 'center' ? x - w / 2 : align === 'left' ? x : x - w, Math.abs(v) < 0.5 ? y - high / 2 : v > 0 ? y : y - high];
         const box: [number, number, number, number] = [x0 - 3, y0 - 2, x0 + w + 3, y0 + high + 2];
         // One that is in the window has its name in there too.
         if (sx[i]! > 0 && sx[i]! < this.w && (box[0] < 2 || box[2] > this.w - 2) || sy[i]! < this.h && box[3] > this.h - 2) continue;
         if (on(box, taken) || hits(box, i)) continue;
-        put = { box, x, y: y0, align, lines, no };
+        const here = { box, x, y: y0, align, lines, no };
+        // On a phone there is no room to choose: a name moved elsewhere takes the only place of another.
+        if (!this.boxed && !phone && others(box, i)) { else_ ??= here; continue; }
+        put = here;
         break;
       }
+      put ??= else_;
       if (!put) { this.side.delete(m.things[i]!.id); continue; }
       this.side.set(m.things[i]!.id, put.no);
       taken.push(put.box);
@@ -1105,7 +1136,7 @@ export class MapView {
   private clear(): void {
     for (const e of this.cards.values()) e.remove();
     this.cards.clear();
-    this.near.hidden = this.tip.hidden = this.key_.hidden = this.doors.hidden = this.strip.el.hidden = true;
+    this.near.hidden = this.tip.hidden = this.key_.hidden = this.doors.hidden = this.strip.el.hidden = this.faces.hidden = true;
     this.tilt.hide(); // SEAM(map-m1)
   }
   /** Where a card can stand so that nothing lies over it: beside what does, when that is near. */
@@ -1132,7 +1163,7 @@ export class MapView {
   }
   private pieces(m: Drawing, title: number, chosen: number | undefined, on: boolean): void {
     this.near.hidden = !on;
-    if (!on) this.lies = [];
+    if (!on) this.lies = [], this.cardAt.clear();
     if (!on) { for (const e of this.cards.values()) e.remove(); return this.cards.clear(); }
     this.near.setAttribute('aria-label', `A map of ${m.things.length} thing${m.things.length === 1 ? '' : 's'}${m.inside ? ` in ${m.name}` : ''}. The arrow keys go from one to the next, Enter goes in, Escape goes out. The outline (O) has all of them as a tree.`);
     const { sx, sy, sr } = this;
@@ -1163,8 +1194,10 @@ export class MapView {
     list.sort((p, q) => p.far - q.far || p.i - q.i);
     const keep = new Set<number>();
     this.lies = [];
+    this.cardAt.clear();
     for (const { i, x, y, w, h } of list.slice(0, this.boxed ? NEAR * 2 : NEAR)) {
       this.lies.push([x - w / 2, y - h / 2, x + w / 2, y + h / 2]);
+      this.cardAt.set(i, [x, y, w, h]);
       keep.add(i);
       if (m.below[i]) this.corners.delete(i);
       else this.corners.set(i, { x: x + w / 2 - 8, y: y - h / 2 + 2 });
@@ -1188,6 +1221,8 @@ export class MapView {
         e.toggleAttribute('data-small', small);
         e.toggleAttribute('data-title', i === title);
         e.toggleAttribute('data-narrow', orb && w < 170);
+        const base = box ? 12 * k : orb && i === title ? 19 : small ? 11.5 : orb ? 14 : 13;
+        this.fit(e, m.things[i]!.name, base, w - (box ? (e.querySelector('.lamp') ? 36 : 17) * k : orb ? 14 : small ? 20 : 25), orb && !box);
       }
       e.style.transform = `translate(${(x - w / 2).toFixed(1)}px, ${(y - h / 2).toFixed(1)}px)`;
       const a = this.al[i]! * (m.below[i] ? 1 : this.cardly(m, i));
@@ -1195,6 +1230,24 @@ export class MapView {
       e.toggleAttribute('data-chosen', i === chosen);
     }
     for (const [i, e] of this.cards) if (!keep.has(i)) e.remove(), this.cards.delete(i);
+  }
+  /**
+   * The name on a card or in a circle: where its longest word is wider than there is room, its letters are smaller. A circle has no
+   * edge that cuts: there the name is wider than the circle before its letters are too small to read.
+   */
+  private fit(e: HTMLElement, name: string, base: number, room: number, orb: boolean): void {
+    const b = e.querySelector('b');
+    if (!b) return;
+    this.ctx.font = `700 ${base}px ${this.colours?.font ?? 'sans-serif'}`;
+    const widest = Math.max(0, ...name.split(/[\s-]+/).map((x) => this.ctx.measureText(x).width)) * 1.04;
+    const size = Math.max(orb ? Math.min(base, SMALL) : SMALLEST, Math.min(base, (base * room) / (widest || 1)));
+    const needs = (widest * size) / base;
+    // What is wider still is no word to read: an address is one, and it is cut.
+    const whole = needs <= (orb ? Math.max(room, WIDEST) : room + 0.5);
+    b.style.fontSize = whole && size < base ? `${size.toFixed(1)}px` : '';
+    b.style.overflowWrap = whole ? 'normal' : '';
+    b.style.minWidth = whole && orb && needs > room ? `${Math.ceil(needs)}px` : '';
+    e.toggleAttribute('data-wide', Boolean(b.style.minWidth));
   }
   /** What a card was made of: with something else in it it is made anew. */
   private saidAt = (m: Drawing, i: number): string => { if (this.told_.map !== m || this.told_.boxed !== this.boxed) this.told_ = { map: m, boxed: this.boxed, of: new Map() }; let it = this.told_.of.get(i); if (it === undefined) this.told_.of.set(i, (it = this.makes(m, i))); return it; };
@@ -1230,6 +1283,70 @@ export class MapView {
     return e;
   }
 
+  /** Where words and cards stand on the picture that was drawn last, for what may lie on none of them. */
+  private words_on(m: Drawing, n: number): [number, number, number, number][] {
+    const host = this.host.getBoundingClientRect();
+    const out = [...this.named];
+    for (const e of this.near.hidden ? [] : this.cards.values()) { const q = e.getBoundingClientRect(); out.push([q.x - host.x, q.y - host.y, q.right - host.x, q.bottom - host.y]); }
+    for (let i = 0; i < n; i++) if (this.isBox(m, i)) { const [w, h] = this.boxOf(m, i); out.push([this.sx[i]! - w / 2, this.sy[i]! - h / 2, this.sx[i]! + w / 2, this.sy[i]! + h / 2]); }
+    return out;
+  }
+
+  /** The other things that are seen on the picture, as far as they are small. */
+  private points(m: Drawing, but: number): [number, number, number, number][] {
+    const out: [number, number, number, number][] = [];
+    for (let i = 0; i < m.things.length && out.length < 300; i++) { const r = this.sr[i]!; if (i !== but && this.al[i]! > 0.3 && r > 3.5 && r < 90 && this.sx[i]! + r > 0 && this.sx[i]! - r < this.w) out.push([this.sx[i]! - r, this.sy[i]! - r, this.sx[i]! + r, this.sy[i]! + r]); }
+    return out;
+  }
+
+  /** Where the face stands of one that somebody takes: at the lower right of its circle or box, and how big. */
+  private faceAt(m: Drawing, i: number): [x: number, y: number, size: number] | undefined {
+    if (!m.things[i]!.who || this.al[i]! < 0.3) return undefined;
+    const [x, y, r] = [this.sx[i]!, this.sy[i]!, this.sr[i]!];
+    if (this.isBox(m, i)) {
+      const [w, h] = this.boxOf(m, i);
+      return w < 24 ? undefined : [x + w / 2 - 3, y + h / 2 - 3, clamp(w * 0.11, 12, 24)];
+    }
+    // Near by it is a card, and no circle: in its corner, where no word stands. A small card keeps them outside of it.
+    const card = m.below[i] ? undefined : this.cardAt.get(i);
+    if (card) {
+      const [cx, cy, w, h] = card;
+      const size = clamp(h * 0.22, 14, 24);
+      return h < 80 ? [cx + w / 2 - 2, cy - h / 2 + 2, size] : [cx + w / 2 - size / 2 - 6, cy - h / 2 + size / 2 + 6, size];
+    }
+    // Far off it is a dot of the person's colour; much nearer than the window it is nowhere.
+    if (r < 3.5 || r > this.h) return undefined;
+    return [x + r * 0.72, y + r * 0.72, clamp(r * 0.9, 9, 24)];
+  }
+  private whoTakes(m: Drawing, title: number): void {
+    const keep = new Set<string>();
+    for (let i = 0; i < m.things.length && keep.size < 300; i++) {
+      const at = i === title ? undefined : this.faceAt(m, i);
+      if (!at) continue;
+      const [x, y, size] = at;
+      if (x < 0 || x > this.w || y < this.head || y > this.h) continue;
+      const { id, who } = m.things[i]!;
+      const now = JSON.stringify(who);
+      let e = this.taken.get(id);
+      if (!e || e.dataset.who !== now) {
+        e?.remove();
+        e = faceOf(who!);
+        e.dataset.of = id;
+        e.dataset.who = now;
+        this.taken.set(id, e);
+        this.faces.append(e);
+      }
+      keep.add(id);
+      e.style.width = e.style.height = `${size.toFixed(1)}px`;
+      // Where a letter would be too small to read there is none: the colour says who.
+      e.style.fontSize = `${Math.max(11.5, size * 0.55).toFixed(1)}px`;
+      e.toggleAttribute('data-dot', size < 17);
+      e.style.transform = `translate(${(x - size / 2).toFixed(1)}px, ${(y - size / 2).toFixed(1)}px)`;
+    }
+    for (const [id, e] of this.taken) if (!keep.has(id)) e.remove(), this.taken.delete(id);
+    this.faces.hidden = false;
+  }
+
   /** The strip of the chosen one, right under it. */
   private beside_(m: Drawing, i: number | undefined): void {
     const it = i === undefined ? undefined : m.things[i]!;
@@ -1238,7 +1355,7 @@ export class MapView {
     const r = Math.max(3, this.sr[i]!) + 5;
     const at = e && (m.below[i] === 0 || this.isBox(m, i)) ? /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(e.style.transform) : undefined;
     const [w, h] = [parseFloat(e?.style.width ?? '0'), parseFloat(e?.style.height ?? '0')];
-    this.strip.put(at ? { x: Number(at[1]) + w / 2, y: Number(at[2]) + h / 2, w, h } : { x: this.sx[i]!, y: this.sy[i]!, w: 2 * r, h: 2 * r }, this.w, this.h, this.head, this.covers);
+    this.strip.put(at ? { x: Number(at[1]) + w / 2, y: Number(at[2]) + h / 2, w, h } : { x: this.sx[i]!, y: this.sy[i]!, w: 2 * r, h: 2 * r }, this.w, this.h, this.head, this.covers, [...this.words_on(m, m.things.length), ...this.points(m, i)]);
   }
 
   // ---- hands ----

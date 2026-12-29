@@ -7,11 +7,13 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { counter, launch, poll } from './lib.mjs';
+import { counter, launch, poll, port } from './lib.mjs';
 const world = JSON.parse(readFileSync(`${process.env.AD4M_WORLD}/world.json`, 'utf8'));
 const web = new URL('../web/', import.meta.url).pathname;
-const env = { ...process.env, PORT: String(Number(process.env.PORT ?? 4177) + 1) };
+const env = { ...process.env, PORT: String(port() + 1) };
 delete env.VITE_CHECKS;
+// What answers there already is not what this check builds, and it would be asked about that.
+if (await fetch(`http://127.0.0.1:${env.PORT}/`).then(() => true, () => false)) throw new Error(`port ${env.PORT} is taken by another server: this check serves its own build on PORT + 1`);
 execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--logLevel', 'error'], { cwd: web, env, stdio: 'inherit' });
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--bypass-lock'], { cwd: web, env, stdio: ['pipe', 'ignore', 'ignore'] });
 const base = `http://127.0.0.1:${env.PORT}`;

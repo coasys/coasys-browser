@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Build the page for the checks, into web/dist-checks, and serve it on 127.0.0.1:4177, or $PORT. That build can be looked into
+# Build the page for the checks, into web/dist-checks, and serve it on 127.0.0.1:$PORT. That build can be looked into
 # from outside and connects to an address in the address bar without a question: it is not for people.
+# There is no port by itself: on any one port somebody else's page may be served. A port that is taken is an error, so
+# that no check runs against another server's page.
 # `serve.sh stop` ends the server this script started, by its pid.
-# A port that already has a page is left alone, and this script stops: a check must not read another server.
 set -e
 cd "$(dirname "$0")/.."
-port=${PORT:-4177}
 stop() { [ -f .server.pid ] && kill "$(cat .server.pid)" 2>/dev/null || true; rm -f .server.pid; }
 if [ "$1" = stop ]; then stop; exit; fi
+[ -n "$PORT" ] || { echo "PORT is not set: name the port to serve on, as in PORT=4200 scripts/serve.sh" >&2; exit 1; }
+port=$PORT
 stop
 # Listening, or anything already answering. A closed port makes curl fail, which is what `if` wants.
 busy() {

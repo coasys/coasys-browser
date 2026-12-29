@@ -7,7 +7,7 @@
 import type { Connections } from './connect';
 import type { Ask } from './hands';
 import { icon } from './icon';
-import { type Levels, split } from './levels';
+import { coded, type Levels, split } from './levels';
 import { tintOf } from './look';
 import { el, rows } from './panel';
 import { offered, type Offered } from './can';
@@ -23,8 +23,14 @@ export interface InspectorHost {
   shut(): void;
   /** What the browser itself can do with it on the canvas: open it there, connect it. */
   extra(id: string): HTMLElement[];
+  /** Copies a link that leads to this thing, where there can be one. */
+  link(id: string): (() => void) | undefined;
   /** What can be put in it, each kind once. */
   adds(id: string, offered: Offered[]): Offered[];
+  /** What a person reads for the fields of this one, where the name of a field is no word for them. */
+  words(id: string): Record<string, string> | undefined;
+  /** Whether the map puts things round one another by this field of it. */
+  follows(id: string, field: string): boolean;
   /** Where one writes at once, on a phone. */
   field(id: string): HTMLElement | undefined;
 }
@@ -57,15 +63,29 @@ export class Inspector {
     const t = world.tree(it)!;
     const ties = world.connections.list(level).filter((c) => c.a === it || c.b === it);
     const up = world.lines(level).filter(([, k]) => k === it).map(([p]) => p);
-    const inside = world.inBranch(level, it);
+    // What hangs on it: as the lines of a level say, and as the map draws it.
+    const drawn = world.map(level);
+    const at = drawn?.at.get(it) ?? -1;
+    const inside = [...new Set([...world.inBranch(level, it), ...(at < 0 ? [] : drawn!.things.filter((_, i) => drawn!.by[i] === at).map((x) => x.id))])];
     const can = offered(t);
     const adds = this.host.adds(it, can.filter((a) => a.kind === 'add'));
     const steps = new Set(can.filter((a) => a.kind === 'step').map((a) => `${it}/!${a.name}`));
     const choices = new Set(can.filter((a) => a.kind === 'edit').flatMap((a) => a.params).filter((p) => p.options.length).map((p) => p.name));
     const rim = world.rim(it);
     const back = world.back(it);
+    // What the map shows already under “Inside” is not listed a second time. What it hangs on stays a field: there it is changed.
+    const { source } = split(it);
+    const there = new Set(inside);
+    const shown = (f: { name: string; type: string }): boolean => {
+      if (f.type !== 'ref') return false;
+      const held = t[3].find((c) => c[0] === f.name);
+      const values = !held ? [] : held[1] === null ? held[3].map((v) => String(v[1])) : [String(held[1])];
+      const filled = can.some((a) => a.kind === 'add' && a.field === f.name) || this.host.follows(it, f.name);
+      return values.length ? values.every((v) => there.has(`${source}|${coded(v)}`)) : filled;
+    };
+    const said_ = this.host.words(it);
     // Who made it and when has a part of its own; an empty field nobody can write says nothing.
-    const fields = (about?.fields ?? []).filter((f) => f.value || f.write);
+    const fields = (about?.fields ?? []).filter((f) => (f.value || f.write) && !shown(f)).map((f) => ({ ...f, label: said_?.[f.name] ?? f.label }));
     const now = JSON.stringify([it, label.name, label.word, label.state, label.icon, fields, ties, up.map((u) => world.label(u).name), inside.map((i) => world.label(i).name), adds.map((a) => a.label), rim?.acts.map((a) => a.title), rim?.note, back, world.kids(level, it), world.branch(level, it)]);
     if (now === this.shown || this.el.querySelector('.edit')) return;
     this.shown = now;
@@ -77,7 +97,7 @@ export class Inspector {
 
     const head = el('div', 'head');
     const k = el('span', 'k');
-    k.append(icon(label.icon), el('em', '', label.word ?? label.kind ?? ''), ...(label.state ? [el('span', 'st', label.state)] : []));
+    k.append(icon(label.icon), el('em', '', label.word ?? label.kind ?? ''), ...(label.state && !label.state.endsWith(' not set') ? [el('span', 'st', label.state)] : []));
     const x = press('×', () => this.host.shut(), 'x');
     x.setAttribute('aria-label', 'Close');
     head.append(k, x);
@@ -90,6 +110,8 @@ export class Inspector {
     const stepping = el('div', 'picks');
     stepping.append(...(rim?.acts ?? []).filter((a) => steps.has(a.id)).map(act(stepping)));
     acts.append(into, ...(rim?.acts ?? []).filter((a) => !steps.has(a.id)).map(act(acts)));
+    const copy = this.host.link(it);
+    if (copy) { const b = press('Copy link', copy); b.dataset.link = 'yes'; into.after(b); }
     const written = (list: typeof fields): HTMLElement[] => (list.length ? [rows(list, (field, box) => { const e = el('div', 'edit'); box.append(e); box.classList.add('writing'); this.host.ask(world.ask([field]), e, () => { e.remove(); box.classList.remove('writing'); this.shown = ''; this.look(this.id); }); })] : []);
     const said = (c: (typeof ties)[number]): HTMLElement => (c.a === it ? link(c.b, c.words || 'connected with') : ((p) => (p.append(` ${c.words || 'is connected with'} this`), p))(link(c.a)));
     const maker = (did: string, who: string, when: string): HTMLElement => {

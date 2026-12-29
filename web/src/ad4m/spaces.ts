@@ -68,6 +68,10 @@ export class Ad4mSpaces {
     for (const space of this.spaces.values()) space.rights();
   }
   has = (uuid: string): boolean => this.spaces.has(uuid);
+  /** The address of the shared place behind a source, by which anybody finds it. Nothing for one that is only mine. */
+  addressOf = (source: string): string | undefined => { const uuid = this.spaceOf(source); return uuid === undefined ? undefined : this.spaces.get(uuid)?.handle.sharedUrl; };
+  /** The source of the shared place with this address, when it is here. */
+  placeAt = (address: string): string | undefined => { const uuid = [...this.spaces].find(([, s]) => s.handle.sharedUrl === address)?.[0]; return uuid === undefined ? undefined : sourceOf(this.url, uuid); };
   /** One is missing: the list is read again. */
   again = (): void => this.reader.again();
   /** The names of the sources they are. */

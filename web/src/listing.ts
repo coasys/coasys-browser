@@ -9,6 +9,7 @@ import type { Ask, Rim } from './hands';
 import { icon } from './icon';
 import { coded, EXAMPLES, type Levels, split } from './levels';
 import { SIGNS, sigil } from './home';
+import { faceOf } from './takes';
 import { lamp } from './lamp';
 import { tintOf } from './look';
 import { titleOf } from './names';
@@ -332,7 +333,7 @@ export class Listing implements Content {
     const words = el('span', 'w');
     const b = el('b', '', name);
     b.title = name;
-    words.append(b, ...(line.kids && !line.open ? [el('small', '', String(line.kids))] : []), ...(below ? [el('small', '', `in ${below}`)] : []), ...(rest ? [el('em', '', rest)] : []));
+    words.append(b, ...(f?.taker ? [faceOf(f.taker)] : []), ...(line.kids && !line.open ? [el('small', '', String(line.kids))] : []), ...(below ? [el('small', '', `in ${below}`)] : []), ...(rest ? [el('em', '', rest)] : []));
     first.append(words);
     first.dataset.col = s.description ? (nameField(s.description) ?? '') : '';
     const list = [first, ...cols.map((c, i) => { const e = tells(c) ? cell('state', lamp(stand!), el('span', 'st', cells[i])) : cell(c.type === 'state' && cells[i] ? 'state' : 'v', ...(c.type === 'state' && cells[i] ? [el('span', 'st', cells[i])] : [cells[i]])); e.title = cells[i]; if (c.field) e.dataset.col = c.key; return e; })];

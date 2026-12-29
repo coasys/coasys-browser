@@ -2,7 +2,7 @@
  * A zoom is smooth when Chrome has little to work out at its start and its end. How many elements it works out anew does not
  * depend on how busy the machine is, so this can be checked: over the server of `serve.sh`, on the level with the largest views.
  *
- *   PORT=4177 node scripts/check-restyle.mjs
+ *   PORT=… node scripts/check-restyle.mjs
  *
  * What makes it all of them: a value handed down that is changed at the root or at the plane; a rule with a star or a
  * :not() alone behind a class that comes and goes with a zoom; an attribute written again as it was. `cost.mjs --long` finds which.

@@ -15,7 +15,7 @@ import { clip } from './names';
 import type { MapView } from './mapview';
 import { el } from './panel';
 import type { Plane } from './plane';
-import { type Box, boxAt, freeAt, type Seat, seatFor, type Solid, standAt } from './seats';
+import { type Box, boxAt, clearAt, freeAt, type Seat, seatFor, type Solid, standAt } from './seats';
 import { asked, MOST, type Suggest, type Suggestion } from './suggest';
 
 export interface Host {
@@ -26,13 +26,18 @@ export interface Host {
   to(source: string): Promise<void>;
   /** The sheet of the talk gives way on a phone. */
   clear(): void;
+  /** The cards on the map stand elsewhere than before: what stands around them may move out of their way. */
+  stood(): void;
 }
 interface Round { source: string; call: string; total: number; kept: number; skipped: number; later: Set<string>; now?: string }
-interface Piece { key: string; ghost: HTMLButtonElement; card: HTMLElement; line: HTMLElement; tie: HTMLElement; seat?: Seat }
+interface Piece { key: string; ghost: HTMLButtonElement; card: HTMLElement; line: HTMLElement; tie: HTMLElement; seat?: Seat; far?: [number, number] }
 /** So long a thing is lit that was spoken of once more, or was kept just now. */
 const LIT = 4500;
 /** So long after the map came to rest a card may look for another spot. */
 const QUIET = 140;
+/** So far from its thing a card stands at most to lie on no words. */
+const FAR = 420;
+const meet = (a: Box, b: Box): boolean => Math.min(a[2], b[2]) > Math.max(a[0], b[0]) && Math.min(a[3], b[3]) > Math.max(a[1], b[1]);
 /** What was decided here is out of sight at once; so long the node may take to say so too. */
 const LATE = 12_000;
 
@@ -143,6 +148,7 @@ export class Maybes {
     clearTimeout(this.rest);
     this.rest = setTimeout(() => this.place(true), QUIET);
   }
+  private stands = '';
   private place(settled: boolean): void {
     this.glow();
     if (!this.pieces.size) return;
@@ -208,8 +214,14 @@ export class Maybes {
       }
       if (p.card.hidden) { show(p.line, false); continue; }
       const body: Box = boxAt(x, y, [w, h]);
-      if (rest || !p.seat) p.seat = seatFor(body, size, [...solids, ...taken], free, p.seat);
-      const [cx, cy] = standAt(body, p.seat, size, free);
+      if (rest || !p.seat) {
+        const all_ = [...solids, ...taken];
+        p.seat = seatFor(body, size, all_, free, p.seat);
+        // Beside it every seat lies on words: a little further off one may be free.
+        const words = all_.filter((q) => q.heavy >= 9).map((q) => q.box);
+        p.far = words.some((q) => meet(boxAt(...standAt(body, p!.seat!, size, free), size), q)) ? clearAt(free, body, size, [...words, body], FAR) : undefined;
+      }
+      const [cx, cy] = p.far ?? standAt(body, p.seat, size, free);
       p.card.style.transform = `translate(${Math.round(cx - size[0] / 2)}px, ${Math.round(cy - size[1] / 2)}px)`;
       taken.push({ box: boxAt(cx, cy, [size[0] + 10, size[1] + 10]), heavy: 9 });
       const [tx, ty] = [Math.max(cx - size[0] / 2, Math.min(cx + size[0] / 2, x)), Math.max(cy - size[1] / 2, Math.min(cy + size[1] / 2, y))];
@@ -220,6 +232,9 @@ export class Maybes {
     }
     show(this.more, true);
     this.more.style.left = `${(free[0] + free[2]) / 2}px`;
+    if (!rest) return;
+    const now = [...this.pieces.values()].map((p) => (p.card.hidden || p.card.style.visibility ? '' : p.card.style.transform)).join();
+    if (now !== this.stands) (this.stands = now), this.host.stood();
   }
   /** A dashed line from one to the other, without what is in them. */
   private stretch(e: HTMLElement, x: number, y: number, tx: number, ty: number, a: number, b: number): void {

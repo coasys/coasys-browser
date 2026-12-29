@@ -131,6 +131,27 @@ const bad = [];
 for (const i of [0, 1, 3, 5, 9, 12, 13]) { await look(mira, 'mira', bed(i)); await mira.page.waitForTimeout(1350); bad.push(...(await covers(mira)).map((c) => [i, ...c])); }
 ok('wherever I look, neither she nor I stand on a card, on words or on the browser', !bad.length, bad);
 await mira.shot('5-flown-there');
+
+// The colours beside a chosen thing stand where the pictures would. The things here go through no flow, so four dots are put there.
+await mira.page.evaluate(() => window.browser.map.strip.add({ key: 'dots', make: () => Object.assign(document.createElement('span'), { style: 'display:block;width:120px;height:30px' }) }));
+const chosen = [];
+for (const i of [3, 8, 13]) {
+  await look(yuki, 'yuki', bed(i));
+  await look(mira, 'mira', bed(i));
+  await mira.page.waitForTimeout(900);
+  await mira.page.evaluate((id) => window.browser.map.choose(id), thing('mira', bed(i)));
+  await mira.page.waitForTimeout(1600);
+  chosen.push(await mira.page.evaluate(() => {
+    const strip = document.querySelector('.map-strip');
+    const s = strip && !strip.hidden ? strip.getBoundingClientRect() : undefined;
+    // And the pictures are told of it: where they stand is not chosen by luck.
+    const told = Boolean(s) && window.browser.map.ground().solids().some((q) => q.heavy >= 6 && Math.abs(q.box[0] - s.x) < 1 && Math.abs(q.box[1] - s.y) < 1);
+    return { strip: Boolean(s), told, under: [...document.querySelectorAll('.call-people figure .pic')].map((e) => e.getBoundingClientRect()).filter((r) => s && Math.min(r.right, s.right) - Math.max(r.x, s.x) > 1 && Math.min(r.bottom, s.bottom) - Math.max(r.y, s.y) > 1).length };
+  }));
+}
+ok('the colours beside a chosen thing lie on nobody’s picture', chosen.every((c) => c.strip && c.told && !c.under) && !(await covers(mira)).length, [chosen, await covers(mira)]);
+await mira.shot('5-chosen');
+await mira.page.keyboard.press('Escape');
 await mira.page.locator(`.call .stand[data-who="${dids.yuki}"]`).click();
 await mira.page.locator('.saying button', { hasText: 'Go along' }).click();
 await look(yuki, 'yuki', bed(5));

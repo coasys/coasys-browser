@@ -110,6 +110,25 @@ if (does('map')) {
   const over = await mira.page.evaluate(() => { const b = [...document.querySelectorAll('.maybes > .maybe-card')].map((e) => e.getBoundingClientRect()); const hit = (a, q) => Math.min(a.right, q.right) - Math.max(a.x, q.x) > 1 && Math.min(a.bottom, q.bottom) - Math.max(a.y, q.y) > 1; return [b.some((a, i) => b.some((q, k) => k < i && hit(a, q))), b.some((a) => [...document.querySelectorAll('.tools, .map-legend, .zoomer, .call, .bar')].some((e) => hit(a, e.getBoundingClientRect())))]; });
   ok('no card lies on another one or on what the browser has there', !over[0] && !over[1], over);
   await Promise.all([mira.shot('2-five'), yuki.shot('2-five')]);
+  // A state is chosen, so the colours stand beside it, and the people of the call stand on the map: the cards keep clear of all of it.
+  await mira.page.mouse.click(...await mira.page.evaluate((n) => { const { world, plane, map } = window.browser; const i = world.map(plane.current).things.findIndex((t) => t.name === n); const s = map.spots(); const r = document.querySelector('.stage').getBoundingClientRect(); return [s.x[i] + r.x, s.y[i] + r.y]; }, 'The hinges are new'));
+  await mira.settle(1500);
+  const lies = () => mira.page.evaluate(() => {
+    const box = (e) => { const q = e.getBoundingClientRect(); return [q.x, q.y, q.right, q.bottom]; };
+    const hit = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 2 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 2;
+    const all = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').map(box);
+    const [cards, pics, strip, names] = [all('.maybes > .maybe-card'), all('.call-people > figure > .pic'), all('.map-strip'), [...window.browser.map.said.values()]];
+    const on = (those) => cards.flatMap((c) => those.filter((q) => hit(c, q)).map((q) => [c.map(Math.round), q.map(Math.round)]));
+    return { cards: cards.length, pics: pics.length, strip: strip.length, names: names.length, onPics: on(pics), onStrip: on(strip), onNames: on(names) };
+  });
+  const clear = await lies();
+  ok('the colours and the people of the call are there to lie on', clear.cards === 3 && clear.pics > 0 && clear.strip === 1, clear);
+  ok('no card lies on a caller’s picture', !clear.onPics.length, clear.onPics);
+  ok('nor on the colours', !clear.onStrip.length, clear.onStrip);
+  ok('nor on a name', !clear.onNames.length, clear.onNames);
+  await mira.shot('2-clear');
+  await mira.page.keyboard.press('Escape');
+  await mira.settle(600);
   const [one, two] = (await cards(mira)).map((x) => x.say);
   // Somebody comes later, and one loads the page again: both see the same.
   const tomas = await enter('tomas', 'map');

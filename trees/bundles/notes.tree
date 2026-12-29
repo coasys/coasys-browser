@@ -5,6 +5,8 @@ BUNDLE notes
   COLOUR 90
   ORDER 2.5
   AT_HAND 3
+  # Its first kind is in the bar of every place before the set is there, and the set comes with the first of them.
+  AT_ONCE 1
   SHAPE
     NAME Note
     ADDRESS "coasys://dna/notes/Note"
@@ -14,5 +16,5 @@ BUNDLE notes
     COLOUR 90
     SUGGEST 0
     IS "coasys://dna/notes/NoteShape"
-    PROPERTY ( NAME text, TYPE string, REQUIRED, WHAT_FOR "what is worth keeping", ASKS "What is worth keeping?" )
-    RELATION ( NAME on, WHAT_FOR "what it is about" )
+    PROPERTY ( NAME text, LABEL "Note", TYPE string, REQUIRED, WHAT_FOR "what is worth keeping", ASKS "What is worth keeping?" )
+    RELATION ( NAME on, LABEL "About", WHAT_FOR "what it is about" )

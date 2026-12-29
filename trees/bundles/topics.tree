@@ -13,7 +13,7 @@ BUNDLE topics
     COLOUR 40
     PROPERTY ( NAME name, TYPE string, REQUIRED, WHAT_FOR "what you call it", ASKS "What do you call it?" )
     PROPERTY ( NAME about, TYPE string, WHAT_FOR "what it is about, in a sentence or two" )
-    RELATION ( NAME partOf, SHAPE Topic, WHAT_FOR "the wider topic it belongs to" )
+    RELATION ( NAME partOf, LABEL "Part of", SHAPE Topic, WHAT_FOR "the wider topic it belongs to" )
   SHAPE
     NAME Question
     ADDRESS "coasys://dna/topics/Question"
@@ -21,8 +21,8 @@ BUNDLE topics
     WHAT_FOR "Something somebody asks and nobody could answer yet"
     ICON question
     COLOUR 20
-    PROPERTY ( NAME question, TYPE string, REQUIRED, WHAT_FOR "what one wants to know", ASKS "What do you want to know?" )
-    RELATION ( NAME topic, SHAPE Topic, WHAT_FOR "the topic it belongs to" )
+    PROPERTY ( NAME question, LABEL "Answers which question", TYPE string, REQUIRED, WHAT_FOR "what one wants to know", ASKS "What do you want to know?" )
+    RELATION ( NAME topic, LABEL "Under which topic", SHAPE Topic, WHAT_FOR "the topic it belongs to" )
   SHAPE
     NAME Answer
     ADDRESS "coasys://dna/topics/Answer"
@@ -31,4 +31,4 @@ BUNDLE topics
     ICON lightbulb
     COLOUR 90
     PROPERTY ( NAME text, TYPE string, REQUIRED, WHAT_FOR "the answer", ASKS "What is the answer?" )
-    RELATION ( NAME question, SHAPE Question, WHAT_FOR "the question it answers" )
+    RELATION ( NAME question, LABEL "Answers which question", SHAPE Question, WHAT_FOR "the question it answers" )

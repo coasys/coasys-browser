@@ -296,7 +296,7 @@ export class Calls {
     this.changed();
   }
 
-  /** In a space with no kinds a call needs them put in first: the action that does it, which only the browser asks for. */
+  /** Where no kind is a call yet its kinds are put in first: the action that does it, which only the browser asks for. */
   private kindsFirst(place: Place | undefined): string | undefined {
     const can = place?.tree && part(place.tree, 'CAN');
     if (!can || offered(place.tree!).some(this.isCall) || !can[3].some((c) => c[0] === 'CARRIES')) return undefined;

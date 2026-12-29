@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type Box, boxAt, edgeAt, freeAt, nearOf, seatFor, type Size, sizeOf, type Solid, standAt, together } from '../src/seats';
+import { type Box, boxAt, edgeAt, freeAt, nearOf, seatFor, type Size, sizeOf, type Solid, standAt, together, clearAt } from '../src/seats';
 
 const FREE: Box = [0, 70, 1440, 820];
 const over = (a: Box, b: Box) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0;
@@ -70,4 +70,24 @@ test('what is not in the window has its people at the edge in its direction, sid
   const card: Box = [up.x - 60, FREE[1], up.x + 60, FREE[1] + 90];
   assert.ok(!over(boxAt(...((p) => [p.x, p.y] as const)(freeAt(FREE, up, s, [], [card])), s), card));
   assert.deepEqual(freeAt(FREE, up, s, [], [FREE]), freeAt(FREE, up, s, []));
+});
+
+test('where they stand they do not stay, when a name has come to lie under them', () => {
+  const body: Box = [600, 400, 700, 480];
+  const was = seatFor(body, W, [], FREE);
+  const stood = boxAt(...standAt(body, was, W, FREE), W);
+  // Only its end: a few hundred of their points.
+  const name: Box = [stood[0] - 70, stood[3] - 12, stood[0] + 14, stood[3] + 3];
+  assert.ok(over(stood, name));
+  const now = stand(body, W, [{ box: name, heavy: 4 }], was);
+  assert.ok(!over(now, name) && !over(now, body), JSON.stringify([now, name]));
+});
+
+test('where nothing beside is free, the nearest spot that lies on nothing, and none that is too far', () => {
+  const body: Box = [380, 280, 420, 320];
+  const words: Box = [200, 120, 600, 480];
+  const at = clearAt(FREE, body, [100, 60], [words], 400)!;
+  const [l, t, r, b] = boxAt(...at, [100, 60]);
+  assert.ok(r <= words[0] || l >= words[2] || b <= words[1] || t >= words[3], `${[l, t, r, b]}`);
+  assert.equal(clearAt(FREE, body, [100, 60], [words], 100), undefined);
 });

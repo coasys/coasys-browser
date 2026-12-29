@@ -87,10 +87,23 @@ export function seatFor(body: Box, size: Size, solids: Solid[], free: Box, was?:
     const far = ring * 0.3 + side * 0.015 - (was?.side === side && was.ring === ring ? 0.2 : 0);
     let on = 0;
     if (!inside) on += (over(box, body) / area) * 6;
-    for (const s of near) on += (over(box, s.box) / area) * s.heavy;
+    // Words are spoilt by any of it lying on them, so a little is much: enough that where they stood does not count.
+    for (const s of near) { const o = over(box, s.box) / area; on += o * s.heavy + (o > 0 && s.heavy >= 3 ? 1 : 0); }
     if (far + on < least) [least, best] = [far + on, { side, ring, on }];
   }
   return best;
+}
+
+/** Where no seat beside a thing is free: the spot nearest to it that lies on none of `taken`, when there is one not farther than `most`. */
+export function clearAt(free: Box, body: Box, size: Size, taken: Box[], most: number): [number, number] | undefined {
+  const [w, h] = size;
+  const [bx, by] = [(body[0] + body[2]) / 2, (body[1] + body[3]) / 2];
+  let [found, least]: [[number, number] | undefined, number] = [undefined, most];
+  for (let y = free[1] + h / 2; y <= free[3] - h / 2; y += 8) for (let x = free[0] + w / 2; x <= free[2] - w / 2; x += 8) {
+    const d = Math.hypot(x - bx, y - by);
+    if (d < least && !taken.some((t) => over(boxAt(x, y, size), t) > 0)) [found, least] = [[x, y], d];
+  }
+  return found;
 }
 
 /** From the middle of the window towards something outside of it, as far as the edge. `to`: a point, or an angle. */

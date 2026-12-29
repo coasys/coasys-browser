@@ -12,7 +12,7 @@ BUNDLE library
     ICON book-open
     COLOUR 245
     PROPERTY ( NAME title, TYPE string, REQUIRED, WHAT_FOR "as it stands on the first page", ASKS "What is it called?" )
-    PROPERTY ( NAME writer, TYPE string, WHAT_FOR "who wrote it" )
+    PROPERTY ( NAME writer, LABEL "Who wrote it", TYPE string, WHAT_FOR "who wrote it" )
     PROPERTY ( NAME year, TYPE number, WHAT_FOR "when it came out" )
     PROPERTY ( NAME summary, TYPE string, WHAT_FOR "what one finds in it" )
     PROPERTY ( NAME link, TYPE string, WHAT_FOR "where to read it" )
@@ -25,4 +25,4 @@ BUNDLE library
     COLOUR 210
     PROPERTY ( NAME text, TYPE string, REQUIRED, WHAT_FOR "the words", ASKS "What does it say, word for word?" )
     PROPERTY ( NAME page, TYPE number, WHAT_FOR "where it stands" )
-    RELATION ( NAME book, SHAPE Book, WHAT_FOR "the book it is from" )
+    RELATION ( NAME book, LABEL "From which book", SHAPE Book, WHAT_FOR "the book it is from" )

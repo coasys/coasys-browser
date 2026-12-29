@@ -12,7 +12,7 @@ BUNDLE lending
     ICON wrench
     COLOUR 25
     PROPERTY ( NAME name, TYPE string, REQUIRED, WHAT_FOR "what it is", ASKS "What is it?" )
-    PROPERTY ( NAME owner, TYPE string, WHAT_FOR "whose it is" )
+    PROPERTY ( NAME owner, LABEL "Whose it is", TYPE string, WHAT_FOR "whose it is" )
     PROPERTY ( NAME description, TYPE string, WHAT_FOR "what one has to know about it" )
   SHAPE
     NAME Loan
@@ -22,9 +22,9 @@ BUNDLE lending
     WHAT_FOR "Who borrowed a thing, and until when"
     ICON hand-arrow-down
     COLOUR 55
-    PROPERTY ( NAME borrower, TYPE string, REQUIRED, WHAT_FOR "who has it", ASKS "Who has it?" )
-    PROPERTY ( NAME until, TYPE time, WHAT_FOR "when it comes back" )
-    RELATION ( NAME item, SHAPE Item, WHAT_FOR "the thing" )
+    PROPERTY ( NAME borrower, LABEL "Who has it", TYPE string, REQUIRED, WHAT_FOR "who has it", ASKS "Who has it?" )
+    PROPERTY ( NAME until, LABEL "Until when", TYPE time, WHAT_FOR "when it comes back" )
+    RELATION ( NAME item, LABEL "What was lent", SHAPE Item, WHAT_FOR "the thing" )
   FLOW
     NAME Lending
     ADDRESS "coasys://dna/lending/"

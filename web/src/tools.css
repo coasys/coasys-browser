@@ -61,11 +61,13 @@
 
 @media (max-width: 699px) {
   .tools, [data-strip] .tools { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: none; flex-direction: row; align-items: center; gap: 8px; overflow-x: auto; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; border-width: 1px 0 0; }
-  .tools button { flex-direction: row; gap: 6px; width: auto; min-height: 44px; padding: 0 16px; border-radius: 22px; border-color: var(--line); background: var(--surface); font-size: 14px; white-space: nowrap; }
+  .tools button { flex-direction: row; gap: 6px; width: auto; min-height: 44px; padding: 0 12px; border-radius: 22px; border-color: var(--line); background: var(--surface); font-size: 14px; white-space: nowrap; }
   .tools button[data-kind] { border-color: color-mix(in oklab, var(--h) 70%, var(--line)); background: color-mix(in oklab, var(--h) 14%, var(--surface)); }
   .tools .w { display: block; font-size: 14px; margin: 0; max-width: 170px; text-overflow: ellipsis; }
   .tools button[data-kind] .icon, .tools hr, .tools kbd { display: none; }
-  .tools button[data-tool='undo'] { margin-left: auto; }
+  /* Undo is its arrow alone: the row holds two kinds by their whole names and More beside it. */
+  .tools button[data-tool='undo'] { margin-left: auto; padding: 0 13px; }
+  .tools button[data-tool='undo'] .w { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   :is([data-dock], [data-west]) .tools { display: none; }
   .zoomer { display: none; }
   .tools-note, .tools-note[data-why='read'] { left: 10px; right: 10px; top: auto; bottom: 76px; max-width: none; }

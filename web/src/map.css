@@ -23,6 +23,8 @@
 .map-card[data-band='5']::before { display: none; }
 /* One of the few words of a field says how it stands: the card has the colour of that, and not of its kind. */
 .map-near > button[data-mark] { --h: var(--mark); }
+/* A circle whose name is wider than it is: nothing cuts it. */
+.map-near > button[data-wide] { overflow: visible; contain: size layout style; }
 .map-card[data-mark]::before { display: block; width: 5px; background: var(--mark); }
 .map-card[data-small] { padding: 5px 9px; justify-content: center; }
 .map-card[data-small] :is(.k, .m) { display: none; }
@@ -137,3 +139,16 @@
 .map-place .live { flex: 1; min-height: 0; overflow: auto; contain: strict; isolation: isolate; container-type: size; pointer-events: auto; border-radius: 16px; color: var(--we-role-text); background: color-mix(in oklab, var(--surface) 96%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .map-place[data-mode='map'] { height: auto; }
 .map-place[data-mode='map'] .live { display: none; }
+/* Who takes a thing (takes.ts): their face at it, on the map, in the list and beside the chosen one. */
+.map-takes { position: absolute; inset: 0; overflow: clip; pointer-events: none; }
+.map-takes[hidden] { display: none; }
+.taker { box-sizing: border-box; display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; font-size: 12px; font-weight: 700; line-height: 1; font-style: normal; color: #fff; background: oklch(0.52 0.13 var(--h, 200)) center / cover no-repeat; }
+.map-takes > .taker { position: absolute; left: 0; top: 0; box-shadow: 0 0 0 2px var(--surface); }
+.map-takes > .taker[data-dot] { font-size: 0 !important; }
+.map-strip .takes { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; max-width: min(300px, 80vw); }
+.map-strip .takes .ask { padding: 0 6px 0 4px; font-size: 13px; font-weight: 650; }
+.map-strip .takes button { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0; border: 2px solid transparent; border-radius: 16px; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.map-strip .takes button[aria-pressed='true'] { border-color: var(--we-role-text); }
+.map-strip .takes button:hover { background: var(--we-role-surface-raised); }
+.map-strip .takes button:focus-visible { outline: 2px solid var(--we-role-focus); }
+.map-strip .takes .taker { width: 24px; height: 24px; }

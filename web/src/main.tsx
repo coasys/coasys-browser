@@ -26,6 +26,7 @@ import { files, Hands } from './hands';
 import { icon } from './icon';
 import { door } from './ad4m/door';
 import { doorway } from './way';
+import { BEGIN } from './brand';
 import type { Ad4mSpaces } from './ad4m/spaces';
 import { traffic, trial } from './ad4m/reader';
 import { calibrate, motions, screenInterval, stats } from './meter';
@@ -298,7 +299,7 @@ const ask: Ask = new Ask({
     const [hint, brief] = ['Ask the agent: what is here, a new kind, a view …', 'Ask the agent'];
     if (agent.offers(spotOf(plane.current))) return { ...agent.state, hint, brief };
     // In a place of the page itself there is nobody who could answer. Where one can talk there, nothing more is said about it.
-    return side.line?.may ? undefined : { ready: false, busy: false, hint, brief, why: 'The agent works in the places of a host, and this one is an example.', way: carrier ? undefined : { text: 'Connect', go: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click() } };
+    return side.line?.may ? undefined : { ready: false, busy: false, hint, brief, why: 'The agent works in the places of a host, and this one is an example.', way: carrier ? undefined : offline() ? { text: BEGIN, go: () => doorway.begin() } : { text: 'Connect', go: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click() } };
   },
   type: (text) => side.type(text),
   send: (to, text) => (to === 'chat' ? (side.turn('chat'), side.send()) : void agent.say(text)),
@@ -724,6 +725,7 @@ const home = new Home(document.getElementById('app')!, stage, plane, world, {
   ask: (ask, box, over) => hands.askIn(ask, box, over),
   door: () => document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(),
   way: doorway,
+  begins: () => offline(),
   call: (id) => void plane.enter(id).then(() => called.press(callPlace(), [])),
   say, nav,
   unveil: () => mySide?.unveil(),
@@ -796,6 +798,7 @@ sheets.themes = {
   chosen: () => look.chosen,
   choose: (id) => look.choose(id),
 };
+sheets.begin = () => { layerOpen()?.close(); doorway.begin(); };
 sheets.door = () => { layerOpen()?.close(); document.querySelector<HTMLButtonElement>('.ad4m > .open')?.click(); };
 // The program around this page runs its host itself. Else a guest has an agent of their own at somebody's host, and all others act for the host's own.
 sheets.whose = () => (offline() || !carrier?.host ? undefined : host || (CHECKS && q.has('machine')) ? 'program' : carrier.host.caller.role === 'tenant' ? 'guest' : 'own');
@@ -1269,7 +1272,7 @@ const device = (): Device | undefined => {
   if (kept) return { name: kept.here ? 'This computer' : kept.host || way.host || 'My host', here: kept.here, state: way.away ? 'away' : 'on' };
   return way.now === 'going' ? { name: way.host ?? 'My host', here: false, state: way.slow ? 'slow' : 'going' } : undefined;
 };
-mySide = new MySide(stage, plane, world, home, { me: () => { if (!device()) return undefined; const { name, hue, picture } = me(); return { name: name === 'Me' ? '' : name, hue, picture }; }, device, open: opens, nav, phone, east: () => (phone() || flip.at ? 0 : parseFloat(document.documentElement.style.getPropertyValue('--east')) || 0), shares: () => called.shares, veiled: () => world.reveil(), enter: (id) => void plane.go(world.wayTo(id)), write: () => ask.focus(), changed: () => beside() });
+mySide = new MySide(stage, plane, world, home, { me: () => { if (!device()) return undefined; const { name, hue, picture } = me(); return { name: name === 'Me' ? '' : name, hue, picture }; }, device, open: opens, begins: offline, begin: () => doorway.begin(), nav, phone, east: () => (phone() || flip.at ? 0 : parseFloat(document.documentElement.style.getPropertyValue('--east')) || 0), shares: () => called.shares, veiled: () => world.reveil(), enter: (id) => void plane.go(world.wayTo(id)), write: () => ask.focus(), changed: () => beside() });
 mySide.givesWay(ask.el);
 world.veils = () => Boolean(mySide?.hides);
 
@@ -1585,7 +1588,7 @@ if (wanted(sessionStorage)) setTimeout(() => {
   const box = document.querySelector('.ad4m');
   // Who is signed in only waits for the node, and is taken there then.
   if (carrier || !box || box.hasAttribute('data-busy') || doorway.way.now === 'going') return;
-  const line = el('p', 'waiting', 'A link to one thing was opened. Connect, and you are taken there.');
+  const line = el('p', 'waiting', 'A link to one thing was opened. Sign in, and you are taken there.');
   box.querySelector('dialog')?.prepend(line);
   box.querySelector<HTMLButtonElement>('.open')?.click();
 }, 3000);

@@ -11,6 +11,13 @@
 /* Before one is signed in: a place that is kept free. */
 .my-me[data-empty] > .my-ring { border-style: dashed; border-color: var(--we-role-border-strong); box-shadow: 0 0 0 6px var(--page); color: var(--dim); }
 .my-me[data-empty] .my-face { background: none; }
+/* The way in: the round has the sign of the Coasys ID, and at home the button hangs on it. */
+.my-me[data-begins] > .my-ring { border: 7px solid var(--mint); color: var(--we-role-accent-text); box-shadow: 0 0 26px 4px color-mix(in oklab, var(--mint) 45%, transparent); }
+.my-me[data-begins] .id-sign { width: 58%; }
+.my-app-sign { position: fixed; right: calc(var(--east, 0px) + 14px); bottom: 24px; width: 40px; height: 40px; z-index: 35; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--dim); display: grid; place-items: center; font-size: 20px; cursor: pointer; visibility: hidden; }
+.my-app-sign we-icon { color: inherit; }
+.my-app-sign:hover { color: var(--we-role-text); background: var(--we-role-surface-sunken); }
+[data-my-begins][data-my='corner'] .my-app-sign { visibility: visible; }
 .my-dev > .my-ring { border-style: dashed; border-width: 4.500px; background: var(--we-role-surface-sunken); box-shadow: 0 0 0 7px var(--page); }
 .my-dev:not([data-state='on']) > .my-ring { border-color: var(--we-role-sun); }
 .my-words { position: absolute; top: calc(var(--d) / 2 + 9px); left: calc(-62px * var(--land)); width: calc(124px * var(--land)); display: grid; justify-items: center; gap: 1px; text-align: center; pointer-events: none; }
@@ -140,6 +147,8 @@ button.my-title { cursor: pointer; }
   [data-my-up] .my-dev { z-index: 38; }
   .my-me .my-words { left: -90px; width: 180px; }
   .my-corner { width: 104px; height: 80px; }
+  .my-app-sign { right: 4px; bottom: 16px; }
+  [data-my-begins] .my-tip { display: none; }
   .my-tip { right: 10px; bottom: 112px; }
   .my-down { right: 31px; width: 42px; height: 42px; }
   .my-inside, [data-my='full'] .my-inside { width: auto; margin: 0; padding: 106px 12px 0; }
@@ -162,4 +171,5 @@ button.my-title { cursor: pointer; }
   [data-my-place][data-why] .ask-row > .ask-why { order: -1; flex: 1 0 calc(100% + 104px); margin: 0 -104px 14px 0; max-height: 40px; }
   [data-my-place][data-why] :is(.tools, .hello, .dock, .west) { bottom: 134px; }
   [data-my-away] :is(.my-me, .my-dev, .my-hill, .my-corner) { visibility: hidden; }
+  [data-my-away][data-my-begins][data-my='corner'] .my-app-sign { visibility: hidden; }
 }

@@ -6,7 +6,7 @@
  * The land lies behind the plane and goes with its camera. On the way into a place it gives way to the ground of that place.
  */
 import { dressForm, mayLook } from './dressing';
-import { APP } from './brand';
+import { APP, BEGIN } from './brand';
 import type { Ask } from './hands';
 import { type Box, boxOf, fixed, held, meOn, type Shore, sizeAt, type Spot, xy } from './land';
 import { icon as icon2 } from './icon';
@@ -79,8 +79,10 @@ export interface HomeHost {
   /** Draws what is asked for into a box. */
   ask(ask: Ask, box: HTMLElement, over: () => void): void;
   door(): void;
+  /** Nobody is signed in, and it is done with the Coasys ID: not so in the program that runs its own host. */
+  begins(): boolean;
   /** How far the way to a node is, and what one can press on it. */
-  way: { way: Way; signIn(): void; other(): void };
+  way: { way: Way; begin(): void; signIn(): void; other(): void };
   call(id: string): void;
   say(text: string): void;
   nav(): number;
@@ -224,8 +226,10 @@ export class Home {
     const { note } = world.making();
     const none = !world.land!.stays.some((p) => p.id !== EXAMPLES);
     const { way } = host.way;
+    const begins = !kept && host.begins();
+    this.words.toggleAttribute('data-begins', begins);
     const veils = world.veils() && world.land!.stays.some((p) => p.side === 'mine');
-    const now = JSON.stringify([s, makes.map((m) => [m.name, m.label, m.side]), kept, note, none, way, veils]);
+    const now = JSON.stringify([s, makes.map((m) => [m.name, m.label, m.side]), kept, note, none, way, veils, begins]);
     if (now === this.said) return;
     this.said = now;
     const at = fixed(s);
@@ -257,12 +261,21 @@ export class Home {
         box.append(el('h2', '', head), el('p', '', text), line);
         kids.push(box);
       };
-      say('out', 'With others', kept ? 'Were you sent a link? Join with it. Or make a perspective and invite people to it.' : 'Perspectives you share or join stand on this side of the line.', row('out'), s.horizon + (s.line - s.horizon) * 0.26);
+      if (!begins) say('out', 'With others', kept ? 'Were you sent a link? Join with it. Or make a perspective and invite people to it.' : 'Perspectives you share or join stand on this side of the line.', row('out'), s.horizon + (s.line - s.horizon) * 0.26);
       const low = s.line + Math.max(s.ground * 0.16, meOn(s).me.d / 2 + 10);
       const anew = press('Sign in anew', () => host.way.signIn(), 'quiet');
       if (!kept && way.now === 'going') say('mine', `Connecting to ${way.host}…`, way.slow ? 'It is slow to answer. You are still signed in, and this page goes on trying.' : 'You are signed in. Your perspectives stand here in a moment.', way.slow ? [anew] : [], low);
       else if (!kept && way.now === 'looking') say('mine', 'One moment…', 'Looking whether you are signed in.', [], low);
-      else if (!kept && way.host) say('mine', 'Begin here.', 'Sign in where you were last, and your perspectives stand here.', [press(`Sign in at ${way.host}`, () => host.way.signIn(), 'fill'), press('Another host', () => host.way.other(), 'quiet')], low);
+      else if (begins) {
+        // One thing with the round I will stand in: it hangs on it, and both do the same (`myside.ts`).
+        const { y, d } = meOn(s).me;
+        const [box, line] = [put(el('div', 'none'), `top:${y + d / 2 - 9}px`), el('div', 'row')];
+        const other = press('Use a certain host', () => host.way.other(), 'quiet');
+        line.append(...(way.host ? [other] : []), press('Look around first', () => void this.plane.go([world.root, EXAMPLES]), 'quiet'));
+        box.append(press(BEGIN, () => host.way.begin(), 'fill begin'), el('p', '', way.host ? `You were at ${way.host} the last time. One press, and your perspectives stand here.` : 'You need a Coasys ID to use this app. Make one or sign in on the next page.'), line);
+        kids.push(box, put(el('div', 'acts'), `right:${right}px;top:${at.make.top}px`));
+        kids.at(-1)!.append(app());
+      }
       else say('mine', 'Begin here.', !kept ? 'Connect your host, and your perspectives stand here.' : `Make a perspective for your notes and tasks. ${kept.here ? 'Nobody else sees it' : `It is not shared with anybody. Your host is kept at ${kept.host}`}. You can share it later.`, kept ? [...row('mine').map((b) => (b.classList.add('fill'), b)), app()] : [press('Connect your host', () => host.door(), 'fill')], low);
     } else {
       const [up, down] = [put(el('div', 'acts'), `right:${right}px;top:${at.join.top}px`), put(el('div', 'acts'), `right:${right}px;top:${at.make.top}px`)];

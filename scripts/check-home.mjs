@@ -64,7 +64,7 @@ await Promise.all(Object.entries(SIZES).flatMap(([size, view]) => ['dark', 'ligh
   const pale = w.filter((t) => !t.off && t.contrast < (t.size >= 24 ? 3 : 4.5));
   ok(`${size}, ${scheme}, ${n} places: each on its side, none over another or over a button, all to be read`, all.length === n + 1 && !hits.length && !wrong.length && !covered.length && !small.length && !pale.length, { hits, wrong, covered, small: small.slice(0, 3), pale: pale.slice(0, 3) });
   await p.shot('0');
-  if (!n) ok(`${size}, ${scheme}: with nothing here it says what each side is for`, /Begin here\./.test(await p.page.locator('.land-words').innerText()) && (await p.page.locator('.land-words .fill').innerText()) === 'Connect your host');
+  if (!n) ok(`${size}, ${scheme}: with nothing here it says how one comes in, once`, /You need a Coasys ID/.test(await p.page.locator('.land-words').innerText()) && (await p.page.locator('.land-words .fill').allInnerTexts()).join() === 'Continue with Coasys ID');
   ok(`${size}, ${scheme}, ${n}: no errors`, !p.errors.length, p.errors);
   await p.page.context().close();
 } })));

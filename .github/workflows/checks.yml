@@ -52,6 +52,9 @@ jobs:
           mkdir -p "$HOME/.cargo/bin"
           install /tmp/wasm-bindgen "$HOME/.cargo/bin/wasm-bindgen"
 
+      - name: Tests
+        run: cargo test -q
+
       # The built tree, at the pin in scripts/setup.sh. The runner's own cache: no secret, and the job stays read-only.
       - name: We, kept
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

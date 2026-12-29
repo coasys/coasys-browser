@@ -56,7 +56,7 @@ keeps the page's own code honest, and binds nobody else.
 
 ## The node, in the settings
 
-The gear opens the page of the node one is connected to, or of an example. It is no circle: it is what carries them. The page
+A press on the device beside me, or "My host" and "All settings" behind my face, opens the page of the node one is connected to, or of an example. It is no circle: it is what carries them. The page
 (`sheet.ts`) is made from the node's description and its `CAN`. It knows the names of some lists, to put them in the order WE's Settings has. All else comes from the description: so a setting that is new there is here, with the
 control for its type. What takes several calls (the profile, the AI on this computer, trying a model, an app that asks) is in `web/src/node/own.ts`, named under `by` in the
 description; for who reads the trees it is like the rest. `scripts/check-sheet.mjs` adds three settings to a description and looks for them.

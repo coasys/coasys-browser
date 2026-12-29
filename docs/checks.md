@@ -82,12 +82,14 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… node scripts/world-coasys.mjs                    # one more space, with the shapes of the Coasys app
     AD4M_WORLD=… node scripts/check-bare.mjs                      # a joined space whose kinds the node holds back
     AD4M_WORLD=… node scripts/check-calls.mjs                     # calls in it, and by the relay
+    AD4M_WORLD=… [PART=two|phone|big] node scripts/check-callnodes.mjs   # the calls of a place as nodes beside its tree, their pile, their inside, and in the List
     AD4M_WORLD=… node scripts/check-onmap.mjs                     # the people of a call on the map: two, and five with FIVE=1
     AD4M_WORLD=… node scripts/check-full.mjs                      # their pictures in full screen, and their names at the pointer
     AD4M_WORLD=… node scripts/check-who.mjs                       # who takes a thing: faces on the map, in the tree and the list; after world-who.mjs
     AD4M_WORLD=… [LONG=1] node scripts/check-self.mjs             # my picture, my name and my line, changed by me: what is written, what stays, who sees it
     AD4M_WORLD=… node scripts/check-undo.mjs                      # what I did last taken back, by two people at two nodes; after world-hand.mjs
     AD4M_WORLD=… [PART=…] node scripts/check-hand.mjs             # moving, putting below, connecting; after world-hand.mjs. Parts at once need a world each
+    AD4M_WORLD=… [CASE=we,bare] node scripts/check-below.mjs      # any thing below any other, with the older kinds of We too; the List and the tree follow
     AD4M_WORLD=… node scripts/check-link.mjs                      # a link to one thing, and where one was after a reload; after world-who.mjs
     node scripts/check-pace.mjs                                   # 60 pictures a second with 650 things and five of them
     AD4M_WORLD=… node scripts/check-ways.mjs                      # through the node, directly, and the switch between
@@ -99,6 +101,7 @@ Separate people, two executors and a link server that carries signals between th
     AD4M_WORLD=… MODEL_PORT=… node scripts/check-keep.mjs         # Keep on a slow node, one that refuses, and one that does not answer; after world-suggest.mjs
     AD4M_WORLD=… LINE_PORT=… node scripts/measure-bridge.mjs --slow          # to work over a line that takes its time (`line.mjs`): open, come back, write; alone
     AD4M_WORLD=… LINE_PORT=… MODEL_PORT=… node scripts/measure-call.mjs --steps  # from the press on Call to the picture, from Keep to the map; `--camera=1200 --write=700` as on a real evening
+    AD4M_WORLD=… MODEL_PORT=… node scripts/check-goes.mjs         # where a suggestion goes, seen and changed before it is kept; after world-suggest.mjs
     AD4M_WORLD=… VOICES=… MODEL_PORT=… node scripts/check-suggest.mjs   # what is said stands dashed on the map; after world-suggest.mjs, anew each time
     AD4M_WORLD=… MODEL_URL=… MODEL=… node scripts/count-suggest.mjs      # the same with a real model on this computer: how much of it is right
     AD4M_WORLD=… VOICES=… node scripts/check-found.mjs            # needs a language model too, and a new world-coasys each time

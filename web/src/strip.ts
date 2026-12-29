@@ -71,7 +71,9 @@ export class Strip {
     const free = (y: number): boolean => open(x, y);
     const ways = [at.y + at.h / 2 + 12, at.y - at.h / 2 - bh - 12, at.y + at.h / 2 - bh - 12];
     // A sheet from below hides the thing itself: then it stands on the edge of that.
-    const sheet = covers.find((q) => q.width > w * 0.9 && q.bottom >= h - 2);
+    // The line at the bottom is under it, so it need not reach the edge of the window itself.
+    let sheet: DOMRect | undefined;
+    for (let edge = h, q: DOMRect | undefined; (q = covers.find((c) => c.width > w * 0.9 && c.bottom >= edge - 2 && c.y < edge - 1)); edge = q.y) sheet = q;
     // Where nothing stands behind it: under, over, at either side, and then farther under and over. With a sheet, above its edge too.
     const sides = [at.x - at.w / 2 - bw - 10, at.x + at.w / 2 + 10];
     const far = [1, 2, 3].flatMap((k) => [at.y + at.h / 2 + 12 + k * (bh + 6), at.y - at.h / 2 - bh - 12 - k * (bh + 6)]);

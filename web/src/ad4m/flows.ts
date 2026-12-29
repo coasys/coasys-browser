@@ -62,9 +62,14 @@ export interface PlaceShape { shape: Shape; node: string; x: string; y: string; 
 
 /** The anchors of We's `Relationship`: a connection somebody drew, in their own words. */
 const RELATES = { FROM: 'we://relationship_source', TO: 'we://relationship_target', WORDS: 'we://title', FROM_KIND: 'we://source_type', TO_KIND: 'we://target_type', KEY: 'we://connection' };
+/**
+ * The words with which one thing is a part of the other in We: the tree of a canvas goes from the source to the target, and this is what
+ * We tells a model to write there ("Includes" rather than "is part of"). Its `children` are only for collections.
+ */
+const PART = 'includes';
 export function connectsOf(shape: Shape): Tree | undefined {
   const at = Object.entries(RELATES).flatMap(([word, path]) => { const p = shape.properties.find((x) => x.path === path)?.name; return p ? [node(word, p)] : []; });
-  return ['FROM', 'TO', 'WORDS'].every((w) => at.some((t) => t[0] === w)) ? node('CONNECTS', null, ...at) : undefined;
+  return ['FROM', 'TO', 'WORDS'].every((w) => at.some((t) => t[0] === w)) ? node('CONNECTS', null, ...at, node('BELOW', PART)) : undefined;
 }
 
 export function placeShape(shapes: Shape[]): PlaceShape | undefined {

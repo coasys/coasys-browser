@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type Box, boxAt, edgeAt, freeAt, nearOf, seatFor, type Size, sizeOf, type Solid, standAt, together, clearAt } from '../src/seats';
+import { type Box, boxAt, edgeAt, freeAt, nearOf, seatFor, type Size, sizeOf, type Solid, standAt, together, clearAt, leastAt } from '../src/seats';
 
 const FREE: Box = [0, 70, 1440, 820];
 const over = (a: Box, b: Box) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0;
@@ -90,4 +90,11 @@ test('where nothing beside is free, the nearest spot that lies on nothing, and n
   const [l, t, r, b] = boxAt(...at, [100, 60]);
   assert.ok(r <= words[0] || l >= words[2] || b <= words[1] || t >= words[3], `${[l, t, r, b]}`);
   assert.equal(clearAt(FREE, body, [100, 60], [words], 100), undefined);
+});
+
+test('where every spot lies on words, the one that hides the least is taken, and never one on what is firm', () => {
+  const words: [number, number, number, number][] = [[0, 0, 100, 200], [100, 0, 200, 40]];
+  const at = leastAt([0, 0, 200, 200], [90, 90, 100, 100], [100, 180], [], words, 500)!;
+  assert.ok(at[0] === 150 || at[0] >= 146);
+  assert.equal(leastAt([0, 0, 200, 200], [90, 90, 100, 100], [100, 180], [[0, 0, 200, 200]], words, 500), undefined);
 });

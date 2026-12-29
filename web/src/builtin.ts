@@ -47,5 +47,7 @@ export function builtIn(address: string): boolean {
  * added to it would be gone. What a bundle of We's or a person there made has a longer address.
  */
 export const keptByWe = (address: string): boolean => /^we:\/\/[^/]+$/.test(address);
+/** What every kind of We's is one of: it says nothing about any of them. */
+const ANY = 'we://WeNodeShape';
 /** Of We's own, and all of it is something said: such a kind came with the chat of a place. It stands in that, and is no thing one makes or looks through. */
-export const ofTheChat = (i: { at?: string; is?: { field?: string }[] }): boolean => Boolean(i.at && keptByWe(i.at) && i.is?.length && i.is.every((x) => !x.field));
+export const ofTheChat = (i: { at?: string; is?: { what?: string; field?: string }[] }): boolean => Boolean(i.at && keptByWe(i.at) && i.is?.length && i.is.every((x) => !x.field) && (builtIn(i.at) || i.is.some((x) => x.what !== ANY)));

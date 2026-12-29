@@ -31,6 +31,7 @@ import { Hints, Horizon, Mine, Rail } from './chrome';
 import { Ground } from './ground';
 import { Home } from './home';
 import './home.css';
+import './me/me.css';
 import { Listing, turn } from './listing';
 import { Strip } from './sift';
 import './list.css';
@@ -82,8 +83,11 @@ import { Host } from './machine/host';
 import { Sound } from './machine/sound';
 import { Guide } from './guide';
 import { EXAMPLE, BEGINNINGS } from './scenario';
-import { dnaOf, makeSpace, READY } from './ad4m/dna';
+import { bundleDna, type Dna, dnaOf, joined, makeSpace, READY, WE_KEPT } from './ad4m/dna';
+import { ofBundle } from './dna';
 import type { Rpc } from './node/rpc';
+import { readMe } from './node/meRead';
+import { mePage } from './me/page';
 import { file, names } from './trees';
 import { onHostSettings } from './hostOpen';
 import { hostWish } from './node/hostWish';
@@ -687,7 +691,7 @@ world.pages = dna;
 sets.push(...names('bundles/').map((f) => JSON.parse(engine.tree(file(f))) as Tree).sort((a, b) => Number(part(a, 'ORDER')?.[1] ?? 99) - Number(part(b, 'ORDER')?.[1] ?? 99)).map(setOf));
 for (const { from, label, icon, kinds } of BEGINNINGS) {
   const t = JSON.parse(engine.tree(file(`data/${from}`))) as Tree;
-  sets.push({ key: `from-${from}`, name: label, icon, hue: Number(part(t, 'COLOUR')?.[1] ?? 90), kinds: kinds ? READY[from].shapes.map((s) => (s as { target_class: string }).target_class) : (part(t, 'DNA')?.[3] ?? []).filter((s) => s[0] === 'SHAPE').map((s) => `${from}://${textOf(s, 'NAME')}`) });
+  sets.push({ key: `from-${from}`, name: label, icon, hue: Number(part(t, 'COLOUR')?.[1] ?? 90), kinds: kinds ? WE_KEPT : (part(t, 'DNA')?.[3] ?? []).filter((s) => s[0] === 'SHAPE').map((s) => `${from}://${textOf(s, 'NAME')}`) });
 }
 world.questions = questionsOf(sets);
 world.takers = { said: new Map([...WE_WHO, ...whoOf(sets)]), person: leadsToPerson };
@@ -1355,8 +1359,33 @@ if (wanted(sessionStorage)) setTimeout(() => {
 const begin = (line: Rpc) => BEGINNINGS.map(({ from, label, icon, share, kinds: known }) => {
   const tree = JSON.parse(engine.tree(file(`data/${from}`))) as Tree;
   const kinds = known ?? (part(tree, 'DNA')?.[3] ?? []).filter((s) => s[0] === 'SHAPE').map((s) => textOf(s, 'LABEL') ?? textOf(s, 'NAME'));
-  return { key: from, label, icon, share, hue: Number(part(tree, 'COLOUR')?.[1] ?? 90), name: label, whatFor: `It begins with ${kinds.slice(0, -1).join(', ')} and ${kinds.at(-1)}.`, make: (name: string) => makeSpace(line, known ? READY[from] : dnaOf(tree), name, Boolean(share)) };
+  const dna = () => (known ? READY[from]! : dnaOf(tree));
+  const make = (name: string, more: Dna[] = []) => makeSpace(line, more.reduce(joined, dna()), name, Boolean(share));
+  return { key: from, label, icon, share, hue: Number(part(tree, 'COLOUR')?.[1] ?? 90), name: label, whatFor: `It begins with ${kinds.slice(0, -1).join(', ')} and ${kinds.at(-1)}.`, make, ...(from === 'coasys' ? { open: () => withAffairs(make) } : {}) };
 });
+/** Me, until it hangs in the corner. `?me=page` opens the layer. It asks nothing until a line is handed to it. */
+const meLayer = q.get('me') === 'page' ? mePage() : undefined;
+if (meLayer) document.body.append(meLayer.el);
+let meTicket = 0;
+const hearMe = (line?: Rpc): void => {
+  if (!meLayer) return;
+  const mine = ++meTicket;
+  if (!line) return void meLayer.show({});
+  void readMe(line).then((known) => { if (mine === meTicket) meLayer.show(known); }, () => { if (mine === meTicket) meLayer.show({}); });
+};
+
+/** State of affairs beside what one begins with, with one press. */
+const withAffairs = (make: (name: string, more: Dna[]) => Promise<void>) => {
+  const set = sets.find((s) => s.key === 'affairs')!;
+  const extra = el('div', 'picks also');
+  const b = el('button', '', `Also ${set.name}`);
+  b.type = 'button';
+  b.setAttribute('aria-pressed', 'false');
+  b.onclick = () => b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+  extra.append(b);
+  const also = () => (b.getAttribute('aria-pressed') === 'true' ? [bundleDna(ofBundle(set.bundle!, 'SHAPE'), ofBundle(set.bundle!, 'FLOW'), () => undefined)] : []);
+  return { extra, make: (name: string) => make(name, also()) };
+};
 if (shown === world)
   document.body.append(
     door(async (spaces, beside, origin, line) => {
@@ -1364,6 +1393,7 @@ if (shown === world)
       if (!spaces) await Promise.race([called.leave(), new Promise((ok) => setTimeout(ok, 3000))]).catch((e) => console.warn('leaving the call', e));
       world.beginnings = line ? begin(line) : [];
       joins = line;
+      hearMe(line);
       // Who logs out leaves no trace of where they were.
       if (!spaces && carrier) forgetWhere(sessionStorage), (before = undefined);
       const before_ = world.links(world.root).length;
@@ -1411,4 +1441,5 @@ if (q.has('at')) {
   motions.length = 0;
 }
 
-if (CHECKS) Object.assign(window, { browser: { ask, look, sets, map, outline, maybes, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, flip, side, tools, panel, since: () => sinceLine, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands } });
+if (CHECKS) Object.assign(window, { browser: { ask, look, sets, map, outline, maybes, inspector, home, strip, mode, open, agent, preview, dna, install, change, send, pokeAll, rail, others, calls: called, callers, flip, side, tools, panel, since: () => sinceLine, traffic, tryWrite: () => trial.write?.(), cutLine: () => trial.cut(), plane, motions, stats, screenInterval, world: shown, engine, engineCosts, treeCost, missingFunctions, hands, me: meLayer } });
+if (meLayer) meLayer.open();

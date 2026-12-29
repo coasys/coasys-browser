@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fieldOf } from '../src/arrange';
-import { bandOf, type Chart, chart, DONE, HELD, NONE, NOT, WAY, wayOf, YES } from '../src/map';
+import { bandOf, type Chart, chart, DONE, flowSaid, HELD, NONE, NOT, WAY, wayOf, YES } from '../src/map';
 
 const f = fieldOf(1168, 700);
 /** Some that begin it, each with so many, and each of these with so many. */
@@ -53,4 +53,16 @@ test('how far along something is, without knowing a word of its flow', () => {
   // Two ends: the nearer one is where it can not go on.
   const slugs = wayOf({ states: ['sown', 'eaten', 'grows', 'ripe'].map((name) => ({ name })), steps: [['sown', 'eaten'], ['sown', 'grows'], ['grows', 'ripe'], ['grows', 'eaten']].map(([from, to]) => ({ from: from!, to: to! })) });
   assert.deepEqual(['sown', 'eaten', 'grows', 'ripe'].map((s) => bandOf(slugs, s)), [NOT, HELD, WAY, DONE]);
+});
+
+test('the flow whose words are said is found again when others come and go, and is none when it is gone', () => {
+  const [work, talk] = [{ name: 'Work' }, { name: 'Talk' }];
+  const said = { name: 'Talk', at: 1 };
+  assert.equal(flowSaid([work, talk], said), 1);
+  assert.equal(flowSaid([talk], said), 0);
+  assert.equal(flowSaid([work], said), undefined);
+  assert.equal(flowSaid([], said), undefined);
+  assert.equal(flowSaid([work, talk], undefined), undefined);
+  // Two kinds with a flow of the same name.
+  assert.equal(flowSaid([talk, talk], said), 1);
 });

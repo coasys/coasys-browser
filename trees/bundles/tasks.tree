@@ -4,7 +4,7 @@ BUNDLE tasks
   ICON check-square
   COLOUR 160
   ORDER 2
-  AT_HAND 2
+  AT_HAND 3
   SHAPE
     NAME Task
     ADDRESS "coasys://dna/tasks/Task"

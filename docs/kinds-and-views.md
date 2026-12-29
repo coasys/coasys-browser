@@ -96,7 +96,14 @@ with a word of the DNA in it (`place|/?Task`) opens the back at that word. "More
 - **A set of kinds** is a tree in `trees/bundles`: kinds and flows that make sense together, each kind with an `ADDRESS`. That is what it is known by, so whoever
   takes the same set, twice or at the same moment as somebody else, gets the same kinds. What is here already stays as it is, also another kind of the same
   name. "State of affairs" has the address of WE's own.
-- **An empty place** asks in its middle what one wants to work with (`empty.ts`): State of affairs, Tasks, Notes, Decisions, then all sets, and "Only talk
+- **The set "Coasys"** is the social DNA of the Coasys app as WE installs it: agenda items, topics, statements, questions and action items (`conv://`,
+  `delivery://`), with the flows ConversationTopic and Delivery, and WE's texts and collections for chat and calls. Its tree (`trees/bundles/coasys.tree`) only
+  says what is in it; what is written is made by WE's own code (`scripts/coasys-shapes.mjs` writes `ad4m/discussion.json`): the classes, each sentence, the
+  field that is the name, the note WE keeps at each kind, and the flows as WE lowers them. WE's flows begin at a state `_entry` that nobody sees; a thing that
+  stands there is shown where its flow begins, and the first step puts it there and moves it on (`ad4m/flows.ts`). A call is read for topics, action items,
+  agenda items and questions; statements only when somebody switches them on. The set of topics has a "Question" of its own, so in a place that has one of the
+  two the other one's question does not come.
+- **An empty place** asks in its middle what one wants to work with (`empty.ts`): Coasys, State of affairs, Tasks, Notes, then all sets, and "Only talk
   for now", which only puts the cards away and opens the talk where there is one. Who takes a set writes the first thing right there. Only who joined and
   has nothing yet is told to wait for the others.
 - **The name of a thing.** Each new kind marks one field as `identity` (`nameField`): AD4M then shows the model of an interpreted call the things that are

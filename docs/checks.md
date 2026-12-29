@@ -1,6 +1,6 @@
 # Run, check, measure
 
-[README](../README.md) · [Bridge](bridge.md) · [Map](map.md) · [Calls](calls.md) · [Kinds and views](kinds-and-views.md) · [Node](node.md) · **Checks**
+[README](../README.md) · [Bridge](bridge.md) · [Map](map.md) · [Calls](calls.md) · [Kinds and views](kinds-and-views.md) · [Node](node.md) · [Me](me.md) · **Checks**
 
 Every script says in its head what it needs. The checks and `scripts/serve.sh` have no port of their own: `PORT` names it, so that no check looks at the page of somebody else.
 
@@ -38,6 +38,7 @@ What CI runs (`.github/workflows/checks.yml`): `cargo test`, the types, `scripts
     node scripts/treecost.mjs
     PORT=4179 node scripts/check-theme.mjs                        # any theme after any other, against a fresh page, and a space as a map
     node scripts/check-names.mjs                                  # no file outside the adapters names a call of the executor
+    node scripts/check-me.mjs                                     # Me over the page, with nothing invented
     node scripts/check-one-watch.mjs                              # one events.watch on a line: only web/src/node/rpc.ts calls it
 
 `check-names.mjs` is not in CI, and four of its eight parts are red (29 Dec 2026): `sheet.ts` names lists of the node and three kinds, `main.tsx` has the word “waiting”,
@@ -67,6 +68,8 @@ Separate people, two executors and a link server that carries signals between th
 
     AD4M_WORLD=… AD4M_TOOLS=… AD4M_LINKS=… LINK_BUNDLE=… node scripts/people-world.mjs start
     AD4M_WORLD=… node scripts/check-people.mjs                    # names, invitations, calls between four people
+    AD4M_WORLD=… node scripts/check-newplace.mjs                  # the set of the Coasys app, read back with We's own code; two people at two nodes
+    AD4M_WORLD=… node scripts/check-stays.mjs                     # what two people made stays on the map of both: after a call, a set, a kind, a flow, a broken line
     AD4M_WORLD=… node scripts/check-plan.mjs                      # an empty place, a set, a goal and what is below it, how it stands, a call: by two people at two nodes
     AD4M_WORLD=… node scripts/check-around.mjs                    # who is where, pointers, follow
     AD4M_WORLD=… node scripts/world-coasys.mjs                    # one more space, with the shapes of the Coasys app
@@ -157,3 +160,4 @@ With `?meter=1` the page shows the frame times of the last zoom at the bottom. O
 `cap=N`, `copies=N`, `tick=ms` (data changes that often), `hold=0` (views change while the camera moves),
 `scene=hand` (frames mounted by hand, without the engine). `?why=1` says why there is a
 chat at a place, or why not. `?closed=1` and `?node=all` are about [the node](node.md#the-node-behind-the-gear).
+`?me=page` opens [Me](me.md) over the page, until it hangs in the corner.

@@ -35,6 +35,7 @@ import './list.css';
 import './map.css';
 import './dna.css';
 import { MapCall } from './mapcall';
+import { MemorySpace } from './memory';
 import { MapView } from './mapview';
 import { askToJoin, followed, forgetWhere, keepWhere, linkFor, takeLink, wanted, whereWas } from './goto';
 import { JOIN } from './node/description';
@@ -1000,7 +1001,10 @@ const walk = async (by: number): Promise<void> => {
   }
   tell();
 };
-const bar = mountView(top, 'bar', 'circle', '', '', {
+// Over a space of its own with nothing in it: a press in the bar is no change of another one, for which its map would be worked out anew.
+const BAR = 'the-bar';
+addPort(BAR, new MemorySpace(['PERSPECTIVE', BAR, false, []], () => {}));
+const bar = mountView(top, 'bar', BAR, '', '', {
   'zoom.go': (i: number) => void plane.go(plane.currentPath.slice(0, i + 1)),
   'zoom.back': () => void walk(-1),
   'zoom.forward': () => void walk(1),

@@ -223,26 +223,26 @@ const parts = {
     const p = await open('time', {}, street('street', 2000));
     await p.settle(1500);
     const all = [];
-    // The first two are not counted: views and letters are loaded with them. They are said all the same.
+    // `before`: the longest from the press till it moves. `worst`: the longest from there till a tenth of a second after it.
     for (let i = 0; i < 10; i++) {
       all.push(await p.page.evaluate(async (q) => {
         const { flip } = window.browser;
         const frames = [];
         let [last, on] = [0, true];
-        const tick = (t) => { if (last) frames.push(t - last); last = t; if (on) requestAnimationFrame(tick); };
+        const tick = (t) => { if (last) frames.push([t, t - last]); last = t; if (on) requestAnimationFrame(tick); };
         requestAnimationFrame(tick);
         await new Promise((r) => requestAnimationFrame(r));
         document.querySelector(q).click();
         while (flip.turning) await new Promise((r) => requestAnimationFrame(r));
         for (let k = 0; k < 6; k++) await new Promise((r) => requestAnimationFrame(r));
         on = false;
-        return { back: Boolean(flip.at), began: Math.round(flip.took.began - flip.took.asked), worst: Math.round(Math.max(...frames)), over: frames.filter((f) => f > 32).length, n: frames.length };
+        return { back: Boolean(flip.at), began: Math.round(flip.took.began - flip.took.asked), before: Math.round(Math.max(...frames.filter(([t]) => t <= flip.took.began).map(([, f]) => f))), worst: Math.round(Math.max(...frames.filter(([t]) => t > flip.took.began).map(([, f]) => f)) * 10) / 10, n: frames.length };
       }, BUTTON));
       await p.page.waitForTimeout(500);
     }
     for (const t of all) console.log(`     ${JSON.stringify(t)}`);
     ok('with 2,000 things a turn begins within 100 ms, also the first', all.every((t) => t.began < 100), all.map((t) => t.began));
-    ok('and no frame of it takes more than 32 ms', all.slice(2).every((t) => t.worst <= 34), all.map((t) => t.worst));
+    ok('and from then to its end no frame takes more than 32 ms', all.every((t) => t.worst <= 32), all.map((t) => t.worst));
   },
 };
 const run = Object.entries(parts).filter(([n]) => (only ? only.includes(n) : n !== 'time' && (n !== 'two' || process.env.AD4M_WORLD)));

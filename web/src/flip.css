@@ -32,3 +32,5 @@ figure[data-back]:is([data-near='dot'], [data-near='face']) > .pic { overflow: v
 figure[data-back]:is([data-near='dot'], [data-near='face']) > .pic::before { left: 50%; right: auto; top: auto; bottom: -8px; translate: -50% 0; }
 /* Filled, a button has no rim. It takes the same room, or the bar would move with the side that is up. */
 .bar :is([data-dna='up'], [data-mode][variant='soft']) { margin: 0 1px; }
+/* What is under the edge of the window is laid out when one comes near it: so the turn begins at once. */
+.flipside .dna-offer { content-visibility: auto; contain-intrinsic-size: auto 240px; }

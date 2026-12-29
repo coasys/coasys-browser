@@ -199,9 +199,11 @@ export class MapView {
   }
   /** The ground turns, or its back is up: what is drawn stays, and nothing is drawn meanwhile. */
   private stands = false;
+  /** Something was to be drawn meanwhile. */
+  private missed = false;
   still(on: boolean): void {
     this.stands = on;
-    if (!on) this.draw();
+    if (!on && this.missed) this.draw();
   }
   /** Something else is chosen, or filtered: once, with the next picture. */
   soon(): void {
@@ -480,6 +482,7 @@ export class MapView {
     return this.summed!.sums;
   }
   private draw(): void {
+    this.missed = this.stands;
     if (this.stands) return;
     const t0 = performance.now();
     const { ctx } = this;

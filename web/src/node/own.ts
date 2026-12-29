@@ -128,6 +128,13 @@ async function aiSetup(o: Own): Promise<Row> {
     Promise.all(Object.keys(aiKinds).map(modelType => read('ai.getDefaultModel', { modelType }))),
   ]);
   const models = rows(models_), endpoints = rows(endpoints_);
+  // The page's actions are on the lists of the node, one thing each. A thing that came or changed elsewhere is in this
+  // snapshot first: its list is read again, or its buttons would find nothing.
+  for (const [noun, list] of [['Model', models], ['Endpoint', endpoints], ['Prompt', rows(tasks_)]] as const) {
+    const now = JSON.stringify(list.map(({ status: _status, health: _health, ...it }) => it));
+    if (o.kept.get(`aiSaw${noun}`) !== now) o.again(noun);
+    o.kept.set(`aiSaw${noun}`, now);
+  }
   const defaults = new Set(defaults_.map(v => object(v).id).filter(Boolean));
   const canConfigureAi = permits('ai.addModel'), canManageAiEndpoints = permits('ai.endpoints');
   const canUseLocalAi = permits('ai.localStatus'), canConfigureLocalAi = permits('ai.localInstall');

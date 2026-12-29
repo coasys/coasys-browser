@@ -368,3 +368,19 @@ test('who may see the models and not change them is told why', async () => {
   assert.match(await why(), /not change them.*who runs this node/);
   assert.match(readFileSync(new URL('../../../trees/node/ai-setup.tree', import.meta.url), 'utf8'), /thing\/values\/settings\/why/);
 });
+
+test('a model, server or prompt that came from elsewhere is read again where its actions are', async () => {
+  const { own, answers, changed } = fixture();
+  await READS.aiSetup(own);
+  changed.length = 0;
+  await READS.aiSetup(own);
+  assert.deepEqual(changed, []);
+  answers['ai.models'] = [...(answers['ai.models'] as object[]), { id: 'n', name: 'Another', modelType: 'LLM', endpointId: 'e', remoteModel: 'x', status: { state: 'ready' } }];
+  answers['ai.tasks'] = [{ taskId: 't', name: 'A prompt' }];
+  await READS.aiSetup(own);
+  assert.deepEqual(changed, ['Model', 'Prompt']);
+  answers['ai.endpoints'] = [{ ...(answers['ai.endpoints'] as object[])[0], health: { state: 'down' } }];
+  changed.length = 0;
+  await READS.aiSetup(own);
+  assert.deepEqual(changed, []);
+});

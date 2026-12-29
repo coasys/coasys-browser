@@ -1070,6 +1070,8 @@ export class Sheet {
     const source = this.sources.find(source => this.host.open(source, 'AiSetup'));
     const settings = source ? { source } : undefined;
     if (settings) {
+      // The prompts are read when somebody looks: here one does, and “remove” is on the one that is read.
+      this.host.open(settings.source, 'Prompt');
       const address = this.records(settings.source, 'AiSetup')[0]?.[1] ?? 'AiSetup/-';
       if (address) this.view = { key: 'ai', el: host, it: this.host.mount('node/ai-setup', settings.source, String(address), host, route => {
         const [address_, action, detectedUrl, detectedKind] = route.split('|');

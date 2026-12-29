@@ -1235,7 +1235,7 @@ export class MapView {
         const n = count((x) => x.mark === b);
         if (n) rows.push(row(b < B0 ? colour(b) : cssOf(m.marks[b], b), b === NONE && field && !some.length ? 'other things' : m.marks[b]!.word, n, (i, d) => own(i, d) && d.things[i]!.mark === b));
       }
-      if (some.length) { const own = el('div', 'own'); own.append(el('span', '', 'In its own words'), ...some.map((k) => press(m.flows[k]!.name, () => { this.words_ = k; }))); rows.push(own); }
+      if (some.length) { const own = el('div', 'own'); own.append(el('span', '', 'In its own words'), ...some.map((k) => press(words(m.flows[k]!.name), () => { this.words_ = k; }))); rows.push(own); }
     } else {
       const { name, way } = m.flows[f]!;
       rows.push(el('h4', '', words(name)));

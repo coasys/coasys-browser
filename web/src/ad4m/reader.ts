@@ -198,7 +198,8 @@ export async function connect(url: string, token: string, patient = false): Prom
   const people = new Map<string, { profile?: Profile | null; tell: Set<(did: string) => void>; at: number }>();
   const pictures = new Map<string, Promise<string | undefined>>();
   /** Only a language the executor has loaded already is asked: a picture installs nothing. */
-  const picture = (at: string) => pictures.get(at) ?? pictures.set(at, ad4m.expression.get(at).then((e) => pictureFrom(e?.data), (e) => (console.warn('a picture', e), undefined))).get(at)!;
+  // One that could not be had is asked for again after a while: its file may only be on its way.
+  const picture = (at: string) => pictures.get(at) ?? pictures.set(at, ad4m.expression.get(at).then((e) => pictureFrom(e?.data), (e) => (console.warn('a picture', e), undefined)).then((found) => (found ?? void setTimeout(() => pictures.delete(at), 20_000), found))).get(at)!;
   return {
     me,
     picture: (at) => (at.startsWith('data:') ? Promise.resolve(at) : picture(at)),
@@ -293,9 +294,9 @@ export async function connect(url: string, token: string, patient = false): Prom
       return !links.length || kinds.has(undefined) || kinds.has('cantCheck') ? 'unknown' : kinds.has('invalid') || kinds.has('flagged') ? 'invalid' : 'valid';
     },
     async links(uuid, q) {
-      const list = (await ad4m.perspective.queryLinks(uuid, new LinkQuery(q))) as unknown as { data: { source: string; predicate?: string | null; target: string } }[];
+      const list = (await ad4m.perspective.queryLinks(uuid, new LinkQuery(q))) as unknown as { data: { source: string; predicate?: string | null; target: string }; timestamp?: string }[];
       const plain = (t: string) => { try { return t.startsWith('literal:') ? String(Literal.fromUrl(t).get()) : t; } catch { return t; } };
-      return list.map(({ data }) => ({ source: data.source, predicate: data.predicate ?? '', target: plain(data.target) }));
+      return list.map(({ data, timestamp }) => ({ source: data.source, predicate: data.predicate ?? '', target: plain(data.target), ...(timestamp ? { at: timestamp } : {}) }));
     },
     async since(uuid, from) {
       const list = (await ad4m.perspective.queryLinks(uuid, new LinkQuery({ fromDate: new Date(from) }))) as unknown as Signed[];

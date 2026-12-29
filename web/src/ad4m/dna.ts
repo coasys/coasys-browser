@@ -8,7 +8,8 @@
 import { Literal, SHACLFlow, SHACLShape } from '@coasys/ad4m';
 
 import { type FlowChange, numbered } from '../dna';
-import { MAKE } from '../node/description';
+import { dressWaiting, recordOf, targets } from './dress';
+import { DNA, MAKE } from '../node/description';
 import { linkLanguage } from '../node/links';
 import type { Rpc } from '../node/rpc';
 import { part, textOf, type Tree } from '../tree';
@@ -178,6 +179,26 @@ export async function makeSpace(rpc: Rpc, { shapes, links }: Dna, name: string, 
     throw new Error(`“${name}” is there, and it is only yours: it could not be shared (${(e as Error).message})`);
   }
   await sayName(rpc, uuid, url, name, true);
+  await dressNew(rpc, uuid, url, name);
+}
+
+/** The look that was chosen where the new place got its name. Its record is there by now. */
+export async function dressNew(rpc: Rpc, uuid: string, url: string, name: string): Promise<void> {
+  const chosen = dressWaiting();
+  if (!chosen) return;
+  try {
+    const file = async (data: object): Promise<string | undefined> => {
+      const files = ((await rpc.call(DNA.languages, {})) as { name: string; address: string }[]).find((l) => /file-?_?stor/i.test(l.name));
+      return files && String(await rpc.call(DNA.file, { content: JSON.stringify(data), languageAddress: files.address }));
+    };
+    const wanted = (await targets(await chosen, file)).filter(([, target]) => target);
+    if (!wanted.length) return;
+    const asked = async (q: { predicate?: string; target?: string }) => ((await rpc.call(MAKE.asked, { uuid, ...q })) as { data: { source: string; predicate: string; target: string } }[]).map(({ data }) => ({ ...data, target: data.predicate === SPACE.url ? String(Literal.fromUrl(data.target).get()) : data.target }));
+    const record = await recordOf(asked, url);
+    if (record) await rpc.call(MAKE.links, { uuid, links: wanted.map(([predicate, target]) => ({ source: record, predicate, target })) });
+  } catch (e) {
+    throw new Error(`“${name}” is shared, and its look could not be kept (${(e as Error).message})`);
+  }
 }
 
 /**

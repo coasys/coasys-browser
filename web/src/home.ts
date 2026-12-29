@@ -5,11 +5,12 @@
  *
  * The land lies behind the plane and goes with its camera. On the way into a place it gives way to the ground of that place.
  */
+import { dressForm, mayLook } from './dressing';
 import { APP } from './brand';
 import type { Ask } from './hands';
 import { type Box, boxOf, fixed, held, type Shore, sizeAt, type Spot, xy } from './land';
 import { icon as icon2 } from './icon';
-import { EXAMPLES, type Levels, type Seen } from './levels';
+import { EXAMPLES, type Levels, type Seen, split } from './levels';
 import { tintOf } from './look';
 import { el } from './panel';
 import type { Plane } from './plane';
@@ -566,11 +567,21 @@ export class Home {
     row2.append(...buttons);
     const name = el('h3', '', p.name);
     name.id = 'land-name';
+    // Who may say how it looks does so by a press on its name: one goes in, and the form stands over it.
+    const source = split(id).source;
+    const looks = p.kind !== 'examples' && mayLook(source);
+    if (looks) {
+      const b = el('button', 'named', p.name);
+      b.type = 'button';
+      b.title = 'Change how it looks';
+      b.onclick = () => (void this.plane.enter(id), dressForm(source, (t) => this.host.say(t)));
+      name.replaceChildren(b);
+    }
     this.card.setAttribute('aria-labelledby', name.id);
     // What was pressed is pressed again: the focus stays on it.
     const had = document.activeElement instanceof HTMLElement && this.card.contains(document.activeElement) ? document.activeElement.textContent : undefined;
     const at = Math.round(this.up);
-    const now = JSON.stringify([p, spot, kept, at, land.shore, buttons.map((b) => [b.textContent, b.disabled])]);
+    const now = JSON.stringify([p, spot, kept, at, land.shore, looks, buttons.map((b) => [b.textContent, b.disabled])]);
     if (this.card.dataset.now !== now) {
       this.card.dataset.now = now;
       this.card.replaceChildren(head, name, ...(p.whatFor ? [el('p', '', p.whatFor)] : []), ...rows, row2);

@@ -20,7 +20,7 @@ import { type ActionMeta, AIR, CALLS, FIND, SPEECH, CARRIES, DNA, type FieldMeta
 import { DEEDS, EVENTS, heard, type Own, READS } from './own';
 import type { Finder, Step } from '../ad4m/found';
 import type { Agents } from '../agent/port';
-import { sayName } from '../ad4m/dna';
+import { sayName, dressNew } from '../ad4m/dna';
 import { type Passing, shut } from './passes';
 import { Rpc, type RpcError } from './rpc';
 import { sessions } from './sessions';
@@ -227,7 +227,8 @@ export class NodeSource implements PageSource {
     note: async (uuid, at, predicate, change) => {
       const had = ((await this.rpc.call(DNA.links, { uuid, source: at, predicate })) as { timestamp?: string; data: Status }[]).sort((a, b) => String(a.timestamp ?? '').localeCompare(String(b.timestamp ?? '')));
       const target = change(had.at(-1)?.data.target);
-      await this.rpc.call(DNA.add, { uuid, links: [{ source: at, predicate, target }] });
+      // An empty one only takes away what was there.
+      if (target) await this.rpc.call(DNA.add, { uuid, links: [{ source: at, predicate, target }] });
       if (had.length && this.allows(DNA.remove, uuid)) await this.rpc.call(DNA.remove, { uuid, links: had });
     },
     around: async (uuid, id) => {
@@ -415,6 +416,7 @@ export class NodeSource implements PageSource {
       throw { ...(e as RpcError), message: `“${of.name}” is made, and it is only yours: it could not be shared. ${(e as RpcError).message}` };
     }
     await sayName(this.rpc, uuid, url, of.name, 'made' in of);
+    if ('made' in of) await dressNew(this.rpc, uuid, url, of.name);
     return url;
   }
 

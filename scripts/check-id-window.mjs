@@ -40,6 +40,7 @@ try {
   const opened = [];
   desk.on('page', (p) => opened.push(p));
   const computer = await person(desk, { query: 'me=page&machine=1', shut: true });
+  const pagesAtRest = opened.length;
   const { page } = computer;
   await show(page);
   await page.locator('dialog.me-page [data-key="add-device"]').click();
@@ -49,7 +50,7 @@ try {
     const img = document.querySelector('dialog.me-page [data-qr]');
     return { url: img?.getAttribute('data-qr') ?? '', alt: img?.getAttribute('alt') ?? '', src: (img?.getAttribute('src') ?? '').slice(0, 24) };
   });
-  ok('on a computer, adding a device is a code and one sentence, and no window', qr.url === 'https://dev.coasys.id/d' && qr.src.startsWith('data:image/svg+xml') && shown.text.includes('Scan this with your phone to add a device.') && shown.text.includes('or in the desktop app') && shown.frames === 0 && opened.length === 0, { qr, frames: shown.frames, opened: opened.length });
+  ok('on a computer, adding a device is a code and one sentence, and no window', qr.url === 'https://dev.coasys.id/d' && qr.src.startsWith('data:image/svg+xml') && shown.text.includes('Scan this with your phone to add a device.') && shown.text.includes('or in the desktop app') && shown.frames === 0 && opened.length === pagesAtRest, { qr, frames: shown.frames, opened: opened.length - pagesAtRest });
   ok('the code says nothing of a key or a phrase', !/z6Mk|abandon|zoo|legal|wine/.test(`${qr.alt}\n${shown.text}`) && !/z6Mk/.test(shown.html), qr.alt);
 
   const decodeQR = (await import(createRequire(new URL('../web/package.json', import.meta.url)).resolve('qr/decode.js'))).default;
@@ -90,7 +91,8 @@ try {
   await phoneSized.page.evaluate(() => window.browser.look.choose('glow-light'));
   if (shots) await phoneSized.page.screenshot({ path: `${shots}/id-computer-light-390.png` });
 
-  const blocked = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
+  const hand = devices['iPhone 13'];
+  const blocked = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark', userAgent: hand.userAgent, isMobile: true, hasTouch: true });
   await answer(blocked);
   await blocked.addInitScript(() => { window.open = () => null; });
   const held = await person(blocked, { query: 'me=page&machine=1', shut: true });
@@ -104,7 +106,6 @@ try {
   ok('a blocked window leaves a plain link, and still no frame', link.href === 'https://dev.coasys.id/me#bot' && link.target === '_blank' && link.rel.includes('noopener') && link.text === link.href && link.frames === 0, link);
   if (shots) await held.page.screenshot({ path: `${shots}/id-blocked-dark-1440.png` });
 
-  const hand = devices['iPhone 13'];
   const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', userAgent: hand.userAgent, isMobile: true, hasTouch: true });
   await answer(mobile);
   const popped = [];

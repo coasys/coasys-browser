@@ -1,7 +1,7 @@
 /**
  * A view at the place of a thing on the map. From far, a small sign that a view exists. Close enough to be inside the
- * thing, a switch at the upper edge: Map, or the view, and where that view comes from. The view itself is mounted when
- * that side is chosen. Mounting it on the way would be the engine's whole view, on a frame the turn still needs.
+ * thing, a button at the upper edge: the view, or back to the map, and where that view comes from. For the place one is in
+ * there is none: that is the switch at the top (`viewswitch.ts`). The view itself is mounted when it is chosen. Mounting it on the way would be the engine's whole view, on a frame the turn still needs.
  * Which things, and at which size, is pure. The page mounts only what is in view and close enough, and only once the
  * camera has stopped, so a wheel through thousands of things does not mount a view on the way.
  * Mounting goes through the same mount the level uses. A view of a space is still asked about (`trust.ts`); nothing here trusts it.
@@ -53,6 +53,8 @@ export interface Asks {
   viewOf(id: string): string | undefined;
   card?(id: string, px: number, entered: boolean): string | undefined;
   brings?: { which(source: string, view: string): Brought | undefined };
+  /** What else shows this thing, beside the one above. */
+  otherViews?(id: string): { view: string; card: boolean }[];
 }
 export interface Mounted { dispose(): void; setLive(on: boolean): void }
 
@@ -66,7 +68,7 @@ export function tidy(view: string): string {
 
 export function offerFor(id: string, view: string | undefined, brought?: Brought, card = false): Offer | undefined {
   if (!view) return undefined;
-  return { id, view, name: brought?.name || tidy(view), source: sourceOf(brought?.from), card };
+  return { id, view, name: brought?.name || (card ? 'Card' : tidy(view)), source: sourceOf(brought?.from), card };
 }
 
 /** The view of a thing: the one the level has, or a fragment of its kind when that is all. */
@@ -77,6 +79,14 @@ export function offerAt(world: Asks, id: string): Offer | undefined {
   if (!which) return undefined;
   const at = id.indexOf('|');
   return offerFor(id, which, world.brings?.which(at < 0 ? id : id.slice(0, at), which), !view);
+}
+
+/** All the views of a thing: the one it has first, and then the others that fit. None that can be chosen under one name twice. */
+export function offersAt(world: Asks, id: string): Offer[] {
+  const first = offerAt(world, id);
+  const source = id.split('|')[0]!;
+  const all = [first, ...(world.otherViews?.(id) ?? []).map(({ view, card }) => offerFor(id, view, world.brings?.which(source, view), card))];
+  return all.filter((o, i): o is Offer => Boolean(o) && all.findIndex((x) => x?.view === o!.view) === i);
 }
 
 export const shortOf = (frame: Frame): number => Math.max(1, Math.min(frame.w, frame.h - frame.top));
@@ -173,12 +183,14 @@ export class PlaceViews {
   private ctx = this.signs.getContext('2d')!;
   private known = new Map<string, Offer | undefined>();
   private boxes = new Map<string, HTMLElement>();
-  private mounted = new Map<string, { offer: Offer; content: Mounted }>();
+  /** `asked`: the view that was chosen. The one that is drawn is another when that one does not work. */
+  private mounted = new Map<string, { offer: Offer; asked: string; content: Mounted }>();
   /** Where each that is open stood last. */
   private stood = new Map<string, Rect>();
   /** The place one is in. */
   private here?: string;
-  private chosen = new Map<string, 'map' | 'view'>();
+  /** The view that is chosen for a thing, by its name. None: the map. */
+  private chosen = new Map<string, string>();
   private was = new Set<string>();
   private pool: Spot[] = [];
   private used = 0;
@@ -191,9 +203,11 @@ export class PlaceViews {
   /** Signs are wiped for a wheel, and drawn again once the camera has been still. */
   private parked = false;
   private since = 0;
+  /** Somebody chose a view, or the map: with the next picture at rest it is there. */
+  private pressed = false;
   private due = 0;
 
-  constructor(host: HTMLElement, private readOffer: (id: string) => Offer | undefined, private mount: (offer: Offer, el: HTMLElement, /** It does not work, and there may be another one. */ broke: () => void) => Mounted, private again: () => void) {
+  constructor(host: HTMLElement, private readOffer: (id: string, /** This one, where it still is there. */ view?: string) => Offer | undefined, private mount: (offer: Offer, el: HTMLElement, /** It does not work, and there may be another one. */ broke: () => void) => Mounted, private again: () => void) {
     this.root.className = 'map-places';
     this.signs.className = 'map-signs';
     this.signs.setAttribute('aria-hidden', 'true');
@@ -219,6 +233,17 @@ export class PlaceViews {
     const it = this.here === undefined ? undefined : this.mounted.get(this.here);
     return it && !it.offer.card ? this.here : undefined;
   }
+  /** The view that is open over the map of the place one is in, or was asked for there. */
+  viewing(place: string): string | undefined {
+    return this.mounted.get(place)?.offer.view ?? this.chosen.get(place);
+  }
+  /** A view is chosen for the place one is in, or its map. It is there at once: nothing is waited for that somebody pressed. */
+  choose(place: string, view?: string): void {
+    if (view === undefined) this.chosen.delete(place);
+    else this.chosen.set(place, view);
+    this.pressed = true;
+    this.again();
+  }
   /** Another theme: the signs are drawn in its colour. */
   recolour(): void {
     this.ink = '';
@@ -243,7 +268,7 @@ export class PlaceViews {
    * One picture. `held` is the place one is in. `read` fills the same spot each time: nothing is kept of it here
    * until the thing is on the screen and large enough to be asked about.
    */
-  look(opt: { key: object; n: number; read: (i: number, into: Spot) => void; frame: Frame; moving: boolean; held?: string; /** What no sign stands on. */ words?: () => [number, number, number, number][] }): void {
+  look(opt: { key: object; n: number; read: (i: number, into: Spot) => void; frame: Frame; moving: boolean; held?: string; /** So much at the left is taken by the tools: the view of the place one is in, which stays, begins beside them. */ aside?: number; /** What no sign stands on. */ words?: () => [number, number, number, number][] }): void {
     if (opt.key !== this.key) { this.known.clear(); this.was.clear(); this.key = opt.key; }
     // One is at another place: what was open is closed at once, as the view of any level one leaves. One that is gone into stays.
     if (opt.held !== this.here) {
@@ -258,6 +283,7 @@ export class PlaceViews {
       if (!this.parked) { this.paint([]); this.parked = true; }
       return;
     }
+    if (this.pressed) this.pressed = false, this.since = -REST;
     if (!this.since) {
       this.since = performance.now();
       this.due ||= window.setTimeout(() => { this.due = 0; this.again(); }, REST);
@@ -292,9 +318,9 @@ export class PlaceViews {
     if (opt.moving) for (const item of of.live) if (!this.mounted.has(item.id)) waiting.push({ id: item.id, x: item.rect.x + 16, y: item.rect.y + 16 });
     this.paint([...clearOf(of.signs, opt.words?.() ?? [], opt.frame.top), ...waiting]);
     this.lay(of.live, opt.moving, opt.held);
-    // Nearer to a thing the switch is that of the thing: both would stand at the same place.
-    const offer = opt.held && (whole || !of.live.length) && (this.knows(opt.held, true) || whole) ? (this.known.get(opt.held) ?? this.mounted.get(opt.held)?.offer) : undefined;
-    if (offer) this.box(offer, placeOf(opt.frame), this.chosen.get(offer.id) ?? 'map', !opt.moving);
+    const offer = opt.held && (this.knows(opt.held, true) || whole) ? (this.known.get(opt.held) ?? this.mounted.get(opt.held)?.offer) : undefined;
+    // For the place one is in there is only a box when its view is open: what is chosen there is said by the switch at the top.
+    if (offer && (whole || this.chosen.has(offer.id))) this.box(offer, placeOf({ ...opt.frame, left: (opt.frame.left ?? 0) + (opt.aside ?? 0) }), this.chosen.has(offer.id) ? 'view' : 'map', !opt.moving, true);
     else if (opt.held) this.drop(opt.held);
     // The next handful waits. Not on the next picture: a chain of pictures was a turn that never got its frames.
     if (this.pending && !opt.moving) this.due ||= window.setTimeout(() => { this.due = 0; this.again(); }, REST);
@@ -324,13 +350,13 @@ export class PlaceViews {
       const offer = this.known.get(item.id) ?? this.mounted.get(item.id)?.offer;
       if (!offer) { this.drop(item.id); continue; }
       // Map until that side of the switch is chosen. Mounting a view is the engine's own work, and it does not ride along on a turn.
-      const mode = this.chosen.get(item.id) ?? 'map';
+      const mode = this.chosen.has(item.id) ? 'view' : 'map';
       if (moving && mode === 'view' && !this.mounted.has(item.id)) continue;
       this.box(offer, item.rect, mode, mode === 'view');
     }
   }
 
-  private box(offer: Offer, rect: Rect, mode: 'map' | 'view', mountNow: boolean): void {
+  private box(offer: Offer, rect: Rect, mode: 'map' | 'view', mountNow: boolean, held = false): void {
     let el = this.boxes.get(offer.id);
     if (!el) {
       el = document.createElement('div');
@@ -356,12 +382,14 @@ export class PlaceViews {
         const b = e.target instanceof Element ? e.target.closest('button') : null;
         if (!b) return;
         e.stopPropagation();
-        this.chosen.set(offer.id, b.dataset.to === 'map' ? 'map' : 'view');
+        if (b.dataset.to === 'map') this.chosen.delete(offer.id);
+        else this.chosen.set(offer.id, offer.view);
         this.again();
       });
       this.root.append(el);
       this.boxes.set(offer.id, el);
     }
+    el.toggleAttribute('data-held', held);
     const shown = mode === 'view' && mountNow ? 'view' : 'map';
     // What else stands at the edge makes room for it.
     if (el.dataset.mode !== shown) this.again();
@@ -394,14 +422,16 @@ export class PlaceViews {
   private fill(was: Offer, el: HTMLElement): Offer {
     const { id } = was;
     const had = this.mounted.get(id);
-    // Another view for it may have come meanwhile. Somebody may be writing in this one: it stays until it is closed.
-    if (had) return had.offer;
+    const asked = this.chosen.get(id) ?? was.view;
+    // Another view for it may have come meanwhile. Somebody may be writing in this one: it stays until it is closed, or another one is chosen.
+    if (had && had.asked === asked) return had.offer;
+    if (had) this.unmount(id);
     // As it is now: the map does not hear of every view that comes.
-    const offer = this.readOffer(id) ?? was;
+    const offer = this.readOffer(id, asked) ?? was;
     this.known.set(id, offer);
     const content = this.mount(offer, el, () => { if (this.mounted.get(id)?.content !== content) return; this.unmount(id); this.known.delete(id); this.again(); });
     content.setLive(true);
-    this.mounted.set(id, { offer, content });
+    this.mounted.set(id, { offer, asked, content });
     return offer;
   }
   private unmount(id: string): void {

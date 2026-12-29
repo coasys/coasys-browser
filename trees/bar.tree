@@ -1,5 +1,6 @@
 # The bar at the top of every place, as Coasys Core has it (coasys/we#880, coasys-core/app.ts): the mark, the way here with the
-# orb of the space, what can be opened of it as outlined pills, and at the right who is here and the panel. What is mine is not in it: I
+# orb of the space, what can be opened of it as outlined pills, and at the right who is here and the panel. How one looks at it
+# stands under it, in the middle (`viewswitch.ts`). What is mine is not in it: I
 # stand in the corner (`myside.ts`). Ours is one crumb for each level. It never changes its places, and no view draws it.
 VIEW
   FORMAT 1
@@ -225,24 +226,3 @@ VIEW
               ON ( EVENT click )
                 DO ( CALL ( PROFILE zoom, NAME about ) )
               we:icon ( PROP ( NAME name, VALUE "sidebar-simple" ) )
-        IF
-          TEST ( EXPR "!zoom.phone && count(zoom.modes) > 1" )
-          THEN
-            we:Row
-              PROP ( NAME data-modes, VALUE true )
-              PROP ( NAME gap, VALUE "50" )
-              PROP ( NAME ay, VALUE "center" )
-              EACH
-                ITEMS <zoom/modes>
-                AS mode
-                KEY <mode/id>
-                we:button
-                  PROP ( NAME variant, EXPR "mode.id == zoom.mode && !zoom.behind ? 'soft' : 'outline'" )
-                  PROP ( NAME tone, VALUE "neutral" )
-                  PROP ( NAME pressed, EXPR "mode.id == zoom.mode && !zoom.behind" )
-                  PROP ( NAME data-mode, VALUE <mode/id> )
-                  PROP ( NAME title, VALUE <mode/label> )
-                  ON ( EVENT click )
-                    DO ( CALL ( PROFILE zoom, NAME show, ARGS ( ARG <mode/id> ) ) )
-                  we:icon ( PROP ( NAME name, VALUE <mode/icon> ) )
-                  we:text ( TEXT <mode/label> )

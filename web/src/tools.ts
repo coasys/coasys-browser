@@ -342,7 +342,7 @@ export class Tools {
     this.writer.el.style.cssText = `left:${Math.max(170, Math.min(innerWidth - 170, screen[0]))}px;top:${Math.max(150, Math.min(innerHeight - 150, screen[1]))}px`;
   }
   private double(e: MouseEvent): void {
-    if (!this.onMap() || this.host.plane.moving || !(e.target instanceof Element) || e.target.closest('button, .edit, .map-legend, .map-tilt, .map-place')) return;
+    if (!this.onMap() || this.host.plane.moving || !(e.target instanceof Element) || e.target.closest('button, .edit, .map-side, .map-place')) return;
     const kind = this.host.hang.bar()?.kinds[0];
     if (!kind) return;
     this.write(kind, this.under(e.clientX, e.clientY, kind), [e.clientX, e.clientY]);

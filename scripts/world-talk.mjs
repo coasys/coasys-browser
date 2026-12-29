@@ -8,6 +8,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { shapes as affairs, SOA } from './affairs.mjs';
 import { Ad4mClient, poll } from './lib.mjs';
 const { SHACLShape, Literal, Perspective } = createRequire(new URL('../web/package.json', import.meta.url))('@coasys/ad4m');
 const file = `${process.env.AD4M_WORLD}/world.json`;
@@ -58,7 +59,15 @@ world.blossom = await share('Blossom street', async (p) => {
 const said = async (n, uuid) => { const p = await (n === 'mira' ? mira : yuki).perspective.byUUID(uuid); return p; };
 await (await said('mira', world.blossom.uuid)).addLinks([{ source: 't://space', predicate: 'we://url', target: Literal.from(world.blossom.url.replace('neighbourhood://', '')).toUrl() }]);
 world.empty = await share('New ground', async () => {});
+// Nothing but State of affairs: no kind of a message, of a call or of We's.
+world.states = await share('Week to come', async (p) => {
+  await p.registerShapes([affairs()[0]]);
+  const state = (id, title, requires) => ({ op: 'create', class: SOA, id: `soa://${id}`, values: { title, ...(requires ? { requires: requires.map((r) => `soa://${r}`) } : {}) } });
+  for (const op of [state('works', 'Payment works'), state('door', 'The door opens'), state('goal', 'The shop is open', ['works', 'door'])]) await p.mutate([op]);
+});
 writeFileSync(file, JSON.stringify(world), { mode: 0o600 });
 const there = await poll(async () => (await yuki.perspective.modelQuery(world.blossom.yuki, TEXT, '{}').then((r) => r.instances.length, () => 0)) >= 7, 60_000);
+const come = await poll(async () => (await yuki.perspective.modelQuery(world.states.yuki, SOA, '{}').then((r) => r.instances.length, () => 0)) === 3, 60_000);
+console.log(`Week to come: ${come}`);
 console.log(`Blossom street and New ground; the second executor has what was said: ${there}`);
-process.exit(there ? 0 : 1);
+process.exit(there && come ? 0 : 1);

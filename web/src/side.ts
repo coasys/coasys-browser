@@ -67,7 +67,7 @@ export class Side {
 
   private talkOf = (p: Place | undefined): Talk => talkAt(p?.tree ?? null, engine.fits('chat'));
   /** A shared space has a chat whatever is in it. A thing has one where something can hang on it. */
-  private has = (p: Place | undefined): boolean => Boolean(p?.tree && (this.talkOf(p).lines.length || (!p.address && part(p.tree, 'SHOWS'))));
+  private has = (p: Place | undefined): boolean => Boolean(p?.tree && (this.talkOf(p).lines.length || beginsAt(p.tree, engine.fits('chat')) || (!p.address && part(p.tree, 'SHOWS'))));
   /** Whether one can talk at a level, before one is there. */
   offers = (id: string): boolean => { const p = this.place(id); return this.has(p) || this.isCall(p) || Boolean(p && this.spoken()?.live); };
   private isCall = (p: Place | undefined): boolean => Boolean(p?.tree && part(p.tree, 'TRANSCRIPT'));
@@ -80,15 +80,20 @@ export class Side {
     this.show();
   }
 
-  /** One is at a level now, or what is known of it changed. */
-  look(id: string): void {
+  /** The thing somebody chose, and whether they asked for the chat of the place instead. */
+  private thing?: string;
+  private whole = false;
+  private get chosenThing(): Place | undefined { const p = this.thing ? this.place(this.thing) : undefined; return p?.tree?.[0] === 'RECORD' && this.has(p) ? p : undefined; }
+  /** One is at a level now, or has chosen a thing there, or what is known of it changed. */
+  look(id: string, chosen?: string): void {
+    if (chosen !== this.thing) (this.thing = chosen), (this.whole = false);
     const here = this.place(id);
     const { live } = this.spoken() ?? {};
     this.atCall = this.isCall(here) ? here : undefined;
     // Who goes to a call wants to know what is said in it.
     if (this.level !== id) (this.level = id), (this.opened = undefined), this.atCall && live && (this.tab = 'transcript');
     // What is typed at the call one is in goes into the chat of its place, and not between the spoken lines.
-    this.at = !this.atCall ? here : live && live.id === here!.address && live.source === here!.source ? this.place(live.place) : undefined;
+    this.at = !this.atCall ? (!this.whole && this.chosenThing) || here : live && live.id === here!.address && live.source === here!.source ? this.place(live.place) : undefined;
     this.talk = this.talkOf(this.at);
     this.show();
   }
@@ -101,7 +106,7 @@ export class Side {
       if (!live && this.tab === 'transcript' && this.last) this.opened = { source: this.last.source, id: this.last.id };
       this.tab = live && this.tab === 'transcript' ? 'transcript' : 'chat';
       this.last = live;
-      if (this.level) return this.look(this.level);
+      if (this.level) return this.look(this.level, this.thing);
     }
     this.last = live;
     this.fill();
@@ -143,6 +148,7 @@ export class Side {
         'chat.person': (did: string) => this.visit(did),
         'chat.type': (text: unknown) => (this.drafts.set(this.key(), String(text ?? '')), this.fill()),
         'chat.send': () => void this.write(),
+        'chat.other': () => ((this.whole = !this.whole), this.look(this.level, this.thing)),
         'chat.earlier': () => this.earlier(),
         'chat.tab': (tab: unknown) => ((this.tab = tab === 'transcript' ? 'transcript' : 'chat'), (this.opened = undefined), this.fill()),
         'chat.read': (id: string) => this.read({ source: this.at!.source, id }),
@@ -201,14 +207,14 @@ export class Side {
     if (begin) {
       const how = await answerTo(source, send(source, '', begin, {}));
       if (how?.state !== 'done') return how?.text ?? 'The connection is gone';
-      line = await this.comes(source);
+      line = await this.comes(source, address);
       if (!line) return 'This place is not ready for messages yet. Send it once more in a moment.';
     }
     const how = await answerTo(source, send(source, address, line!.action.name, { [line!.text.name]: text }));
     return how?.state === 'done' ? undefined : (how?.text ?? 'The connection is gone');
   }
-  private comes = (source: string): Promise<Line | undefined> => new Promise((done) => {
-    const look = () => { const line = talkAt(open(source, ''), engine.fits('chat')).lines.find((l) => l.may); if (line) end(line); };
+  private comes = (source: string, address: string): Promise<Line | undefined> => new Promise((done) => {
+    const look = () => { const line = talkAt(open(source, address), engine.fits('chat')).lines.find((l) => l.may); if (line) end(line); };
     const end = (line?: Line) => (stop(), clearTimeout(late), clearInterval(again), done(line));
     const stop = watch(source, look);
     const again = setInterval(look, 300);
@@ -300,10 +306,10 @@ export class Side {
     const lines = [...list.map((l) => ({ when: l.at, ...this.dress(source, me, person, l) })), ...calls.map((c) => ({ when: c.since, id: c.id, call: c.id, text: this.entry(c, person), live: c.live, waits: c.waits ? `${c.waits} suggestion${c.waits === 1 ? ' waits' : 's wait'}` : '' }))].sort((a, b) => (a.when < b.when ? 1 : a.when > b.when ? -1 : 0));
     const kinds = this.talk.lines.filter((l) => l.may);
     this.view!.session.provide('chat', {
-      action: line?.action.name ?? '', place: name, about: address ? 'Chat about' : 'Chat of this place', lines, draft: this.drafts.get(key) ?? '', may,
+      action: line?.action.name ?? '', place: name, other: this.whole ? `Chat at ${this.chosenThing?.name ?? ''}` : this.chosenThing && this.at!.id !== this.level ? `Chat of ${this.place(this.level)?.name ?? ''}` : '', about: address ? 'Chat about' : 'Chat of this place', lines, draft: this.drafts.get(key) ?? '', may,
       kinds: kinds.length > 1 ? kinds.map((l) => ({ name: l.action.name, label: nameOf(l) })) : [],
       more: total > many ? `Show earlier ones: ${many} of ${total.toLocaleString('en-GB')} are here` : '',
-      hint: kinds.length > 1 ? `Write a ${nameOf(line!).toLowerCase()}` : `Write to ${name}`,
+      hint: kinds.length > 1 ? `Write a ${nameOf(line!).toLowerCase()}` : `Write ${address ? 'at' : 'to'} ${name}`,
       empty: waits ? 'loading' : line || may ? 'Nobody has written here yet.' : 'Nobody has written here yet, and this place has nothing to write with. Who may change what it holds can write the first message.',
       last: this.refused.get(key) ?? '', only: line && !may ? 'You can only read here.' : '',
       // The line itself is there at once. That it is still on its way is said only when that takes long.

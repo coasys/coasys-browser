@@ -14,7 +14,7 @@ test('Connected apps follows live App records without AI permission or private g
   let reads = 0;
   const rpc = {
     call: async (method: string) => method === 'agent.getApps' ? (++reads, grants) : null,
-    on: (listen: typeof event) => { event = listen; }, onBack() {}, close() {},
+    on: (listen: typeof event) => { event = listen; }, onBack() {}, watch() {}, close() {},
   };
   const caller = { role: 'app', local: true, holds: [{ domain: 'agent', pointers: ['*'], can: ['READ', 'UPDATE'] }] };
   // Inject the in-memory line instead of opening a WebSocket.

@@ -60,9 +60,11 @@ await dna(reader, at.mira);
 ok('who may only look sees the page, no button to change it, and why', await poll(async () => /connected to look only/.test(await text(reader, '.dna-shut')), 15000) && !(await reader.page.locator('.dna-yes, .dna [data-word^="!"]').count()) && !/You can begin/.test(await text(reader, '.dna')), await text(reader, '.dna'));
 await reader.shot('1-reader');
 await dna(yuki, at.yuki);
+const sets = (w) => w.page.locator('.dna-offer').evaluateAll((l) => l.map((e) => e.dataset.bundle));
 await mira.page.locator('.emptyplace .more button', { hasText: 'All sets' }).click();
 await mira.settle();
-ok('“All sets” leads to all of them', /What do you want to work with/.test(await text(mira, '.dna-begin')) && (await mira.page.locator('.dna-offer').count()) >= 10, await text(mira, '.dna'));
+ok('“All sets” leads to all of them', /What do you want to work with/.test(await text(mira, '.dna-begin')) && (await sets(mira)).length >= 9, await sets(mira));
+ok('but the one for talking: an empty shared place has a chat and a call without it', !(await sets(mira)).includes('talk'), await sets(mira));
 ok('and shows what is in one before it is taken', /title, notes, who, due/.test(await mira.page.locator(offer('tasks')).evaluate((e) => { e.querySelector('details').open = true; return e.innerText; })));
 
 // ---- one takes a set, the other uses it ----

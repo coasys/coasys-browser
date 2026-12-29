@@ -145,3 +145,10 @@ dialog.kind output { min-height: 1.2em; font-size: 15px; color: var(--we-role-da
 .dna-lead h1 .dna-name { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
 .dna-lead h1 .dna-name:hover { text-decoration: underline dotted; }
 .dna-lead .dna-look { align-self: flex-start; }
+.dna-rename { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; max-width: 720px; margin-top: 8px; }
+.dna-rename label { display: grid; gap: 6px; flex: 1 1 16rem; min-width: 0; font-size: 16px; font-weight: 650; }
+.dna-rename input { box-sizing: border-box; width: 100%; min-height: 34px; font: inherit; font-size: 16px; font-weight: 400; padding: 6px 10px; border-radius: 10px; color: var(--we-role-text); background: var(--we-role-surface, transparent); border: 1px solid var(--we-role-border-strong, var(--line)); }
+.dna-rename output { flex: 1 0 100%; margin: 0; font-size: 15px; color: var(--we-role-danger, var(--we-role-text)); }
+.dna-rename output:empty { display: none; }
+.dna.compact .dna-rename { flex-direction: column; align-items: stretch; }
+.dna.compact .dna-rename .dna-yes { width: 100%; }

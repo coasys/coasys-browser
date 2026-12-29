@@ -8,7 +8,9 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 
 import { aim, bringIn, deedOf, drafted, helper, mayKinds, sets, toldOf } from './dna-page';
-import { mayLook } from './dressing';
+import { offered } from './can';
+import { mayLook, renamePlace } from './dressing';
+import { PLACE, placeName } from './place-name';
 import { bareOf, boardOf, factsOf, groupsOf, type KindSet, offerOf, type DnaCard, type DnaFacts, type DnaGroup, type DnaHow, type DnaKind } from './dna-map';
 import { open, watch } from './engine';
 import { iconName } from './icon';
@@ -139,6 +141,47 @@ function Sentence(p: { source: string }) {
 /** Of which kind a thing is. */
 const kindOf = (source: string, address: string): string => { const t = open(source, address); return (t && textOf(t, 'OF')) ?? ''; };
 
+/** One field. Enter saves, Esc puts the name back. The words are text, never HTML. */
+function Rename(p: { source: string; title: string }) {
+  let input: HTMLInputElement | undefined;
+  const [busy, setBusy] = createSignal(false);
+  const [why, setWhy] = createSignal('');
+  createEffect(() => {
+    const title = p.title;
+    if (input && document.activeElement !== input) input.value = title;
+  });
+  const go = async (e: Event): Promise<void> => {
+    e.preventDefault();
+    if (busy()) return;
+    const said = placeName(input?.value ?? '');
+    if (!said.ok) { setWhy(said.why); return; }
+    if (input) input.value = said.name;
+    if (said.name === p.title) { setWhy(''); return; }
+    setBusy(true);
+    setWhy('');
+    const err = await renamePlace(p.source, said.name);
+    setBusy(false);
+    setWhy(err);
+  };
+  return (
+    <form class="dna-rename" onSubmit={(e) => void go(e)}>
+      <label>
+        {PLACE.label}
+        <input ref={input} name="name" type="text" autocomplete="off" disabled={busy()} onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key !== 'Escape') return;
+          e.preventDefault();
+          if (input) input.value = p.title;
+          setWhy('');
+          input?.blur();
+        }} />
+      </label>
+      <button type="submit" class="dna-yes" disabled={busy()}>{busy() ? PLACE.saving : PLACE.save}</button>
+      <output role="status">{why()}</output>
+    </form>
+  );
+}
+
 /** One column of the map, and the closed pile of kinds that come with the browser. */
 export function DnaMap() {
   const source = useSource();
@@ -191,6 +234,11 @@ export function DnaMap() {
   const [came, setCame] = createSignal<KindSet>();
   const may = () => (tick(), mayKinds(source));
   const looks = () => (tick(), mayLook(source));
+  const place = () => (tick(), open(source, ''));
+  const ready = () => { const t = place(); return Boolean(t && (t[0] === 'PERSPECTIVE' || t[0] === 'NEIGHBOURHOOD') && !part(t, 'PENDING')); };
+  const mayRename = () => ready() && offered(place()!).some((a) => a.name === 'rename');
+  // A looker has nothing to send. A place that can still be written another way is not told it can not be renamed.
+  const looker = () => ready() && !mayRename() && offered(place()!).every((a) => a.kind === 'copy');
   const [writes, setWrites] = createSignal(false);
   // One that was off, or is set up meanwhile, is found while the page stays open. While somebody writes a sentence nothing of it goes away.
   const asks = () => void helper.ready(source).then((on) => (on || !root?.querySelector<HTMLTextAreaElement>('.dna-sentence textarea')?.value) && setWrites(on), () => {});
@@ -220,6 +268,8 @@ export function DnaMap() {
         <Show when={facts()?.whatFor}><p class="dna-purpose">{facts()!.whatFor}</p></Show>
         <Show when={facts()?.over}><p class="dna-quiet dna-over">{facts()!.over}</p></Show>
         <Show when={looks()}><button type="button" class="dna-pill dna-look" onClick={() => deedOf(source, 'look')}>Change how it looks</button></Show>
+        <Show when={mayRename()}><Rename source={source} title={facts()?.title ?? ''} /></Show>
+        <Show when={looker()}><p class="dna-quiet">{PLACE.looker}</p></Show>
         <Show when={facts()?.guessed}><p class="dna-quiet">This place says nothing about itself. What stands here was read from what is in it.</p></Show>
       </header>
       <Show when={facts() && !may() && facts()!.shut}><p class="dna-shut" role="note"><we-icon name="lock-simple" size="xs" /> You can not change what can be here. {facts()!.shut!.replace(/[.]?$/, '.')}</p></Show>

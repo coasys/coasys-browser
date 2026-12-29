@@ -13,7 +13,7 @@ the forms from it. It is a prototype. It runs in a web page, and as a desktop pr
 | ![Five people in a call, on the map](docs/img/call.jpg) | ![What was said, over the line at the bottom](docs/img/talk.jpg) |
 | **A call.** Each person stands at the thing they look at. | **Chat and transcript.** One line at the bottom, to the people or to the agent. What was said comes up over it. |
 | ![An empty place with four sets to begin with](docs/img/empty.jpg) | ![The other side of a place: its DNA](docs/img/dna.jpg) |
-| **An empty place.** It asks what you want to work with. A set brings the kinds for that. | **The other side.** "DNA" turns the place around: there stands what can be in it, and how it moves. |
+| **An empty place.** It asks what you want to work with. A set brings the kinds for that. | **The other side.** "DNA" turns the place around: there stands what can be in it, how it moves, and its name. |
 
 All places and people in the pictures are made up (`scripts/pictures.mjs`).
 

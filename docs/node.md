@@ -56,7 +56,7 @@ keeps the page's own code honest, and binds nobody else.
 
 ## My host, and the other two places
 
-A person reads "host" for a node, and "device" for a computer or a phone. There is no settings page. What the node and the program around this page say of themselves stands in three places, one press each from my side: **Me**, **My host** and **This app**. Each is a layer that slides up over the perspective (`web/src/me/layer.ts`), with a first page and pages one deep. The camera does not move for it.
+A person reads "host" for a node, and "device" for a computer or a phone. There is no settings page. A place is renamed from its own page. What the node and the program around this page say of themselves stands in three places, one press each from my side: **Me**, **My host** and **This app**. Each is a layer that slides up over the perspective (`web/src/me/layer.ts`), with a first page and pages one deep. The camera does not move for it.
 
 `web/src/sheet.ts` draws My host, This app and the pages behind Me from the node's description and its `CAN`. `PAGES` there says what stands where. A kind of thing that no page holds stands under "More", so what is new at a node is here by itself. `asHost` in `web/src/node/description.ts` puts the words of the description into a person's. `scripts/check-sheet.mjs` adds three settings to a description and looks for them, and holds the three places against `scripts/old-settings.json`: all that the one page had, written down the day before it went.
 

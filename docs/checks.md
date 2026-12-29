@@ -109,6 +109,7 @@ Separate people, two executors and a link server that carries signals between th
 ## Kinds, views and the agent
 
     node scripts/check-dna.mjs; AD4M_WORLD=… node scripts/check-agent.mjs       # the second with a scripted model (`fake-model.mjs`)
+    PORT=… node scripts/check-rename.mjs                                        # two people, each on their own host (19010 and 19020, a link server on 19030): who made the place renames it, and who joined sees the name. The check starts those hosts itself.
     node scripts/check-flip.mjs                                                 # the space turns over to its DNA and back to the same spot; with AD4M_WORLD also in a call, and a link
     ONLY=time node scripts/check-flip.mjs                                       # the frames of a turn with 2,000 things: alone, on a quiet machine
     node scripts/check-dna-size.mjs                                             # the page of a place can be read: 15 px, small print 13, in large windows and on a phone

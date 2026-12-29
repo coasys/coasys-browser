@@ -102,6 +102,14 @@ if (does('map')) {
   ok('signed by who kept it', title?.author === world.dids.yuki, title?.author);
   ok('and it is not green, whatever the model said', await poll(async () => /not set/.test((await map(mira))[PLANTS]?.state ?? '')) && (await c.links({ source: kept, predicate: 'soa://status' })).every((l) => !/green/.test(l.data.target)), (await map(mira))[PLANTS]);
 
+  // Taken back by who kept it: a suggestion again, for both, and kept once more.
+  await yuki.page.waitForTimeout(2000);
+  await yuki.page.keyboard.press('Control+z');
+  ok('Ctrl+Z after a keep: it is a suggestion again for both, at the same place', await all(both, (p) => poll(async () => { const it = await has(p, PLANTS); return it?.under === HEDGE && it.ghost && !(await map(p))[PLANTS]; }, 15000)), [await yuki.page.locator('.saying').innerText().catch(() => ''), await cards(mira), (await map(mira))[PLANTS]]);
+  await yuki.shot('1-taken-back');
+  await yuki.page.keyboard.press('Control+Shift+z');
+  ok('and with Shift it is kept again', await all(both, (p) => poll(async () => (await map(p))[PLANTS]?.up === HEDGE && !(await has(p, PLANTS)), 15000)), [(await map(mira))[PLANTS], await cards(mira)]);
+
   // Five at once.
   await c.talk(['yuki', 'I have a quince for the corner.'], ['yuki', 'The shed door locks now, and we need a lamp in there.'], ['mira', 'And bees should find flowers from March on.']);
   ok('of five the three with a place are shown, the same for both', await all(both, (p) => poll(async () => { const l = await cards(p); return l.length === 3 && l.every((x) => x.under && x.ghost); }, COMES)) && (await say(mira)) === (await say(yuki)), [await cards(mira), await cards(yuki)]);

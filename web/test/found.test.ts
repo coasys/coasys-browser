@@ -89,6 +89,15 @@ test('a space with shapes of its own says what a call is and what a line of it, 
   assert.match(q, /\{ <c:\/\/1> <ad4m:\/\/has_child> \?m \. \}\n {2}UNION/);
   assert.match(q, /FILTER\(\?source IN \("spoken", "typed", "corrected"\)\)/);
 });
+test('We’s two kinds that came for what is said at a thing leave a space its own calls; in a space of We they are We’s talk', () => {
+  const T = 'https://coasys.org/sdna/talk#';
+  const own = [{ name: 'Gathering', cls: 'h://G', parents: [`${T}CallShape`], abstract: false, properties: [] }, { name: 'Word', cls: 'h://W', parents: [`${T}MessageShape`], abstract: false, properties: [{ path: 'h://type', name: 'type', has_value: 'h://W' }, { path: `${T}Message.text`, name: 'text', datatype: 'x#string' }, { path: 'h://W.on', name: 'on', node_kind: 'IRI', relation_kind: 'hasOne' }] }];
+  const two = ['we://CollectionBlock', 'we://TextBlock'].map((cls) => ({ name: cls, cls, parents: [], abstract: false, properties: [] }));
+  assert.equal(talkForm([...own, ...two])!.call, 'h://G');
+  const space = { name: 'Space', cls: 'we://Space', parents: [], abstract: false, properties: [] };
+  assert.equal(talkForm([...own, ...two, space])!.we, true);
+  assert.equal(talkForm(two)!.we, true);
+});
 test('a suggestion is of the kind it will be, and not of the kind that says that it is one', () => {
   const [mark, task] = [{ name: 'InterpretationOverlay', cls: 'ad4m://InterpretationOverlay' }, { name: 'TaskBlock', cls: 'we://TaskBlock' }];
   for (const known of [[mark, task], [task, mark]]) assert.equal(ownKind(known, ['TaskBlock', 'InterpretationOverlay']), task);

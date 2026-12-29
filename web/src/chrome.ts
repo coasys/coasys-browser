@@ -158,7 +158,7 @@ export class Hints {
 /** Under the round sign at the right end of the bar: who I am here, and how the browser looks. */
 export class Mine {
   readonly el = el('dialog', 'mine');
-  constructor(private look: Look, private who: () => { name: string; did: string; node: string }, private door: () => void) {
+  constructor(private look: Look, private who: () => { name: string; did: string; node: string; picture?: string; canPicture?: boolean }, private door: () => void, private profile: (then?: 'picture') => void) {
     this.el.setAttribute('aria-label', 'This browser');
     this.el.onclick = (e) => e.target === this.el && this.el.close();
     look.heard.add(() => this.el.open && this.draw());
@@ -168,7 +168,7 @@ export class Mine {
     this.el.showModal();
   }
   private draw(): void {
-    const { name, did, node } = this.who();
+    const { name, did, node, picture, canPicture } = this.who();
     const seg = el('div', 'seg');
     for (const l of LOOKS) {
       const b = press(l.label, () => this.look.choose(l.id));
@@ -177,7 +177,19 @@ export class Mine {
       seg.append(b);
     }
     const id = el('p', 'mono', did || 'Nobody is signed in');
-    this.el.replaceChildren(el('h2', '', name), id, el('p', 'for', node ? `Signed in at ${node}` : 'Not connected to a node. Your places are there once you connect.'), el('h3', '', 'How the browser looks'), seg, press(node ? 'Connection' : 'Connect', () => (this.el.close(), this.door())), press('Close', () => this.el.close(), 'shut'));
+    // Who one is here, with the picture large, and the ways to that.
+    const face = document.createElement('we-avatar');
+    if (picture) face.setAttribute('image', picture);
+    face.setAttribute('initials', name);
+    face.setAttribute('hash', did || 'me');
+    const acts = el('div', 'acts');
+    const to = (label: string, then?: 'picture') => press(label, () => (this.el.close(), this.profile(then)));
+    acts.append(to('Your profile'), ...(canPicture ? [to('Change picture', 'picture')] : []));
+    const mine = el('div');
+    mine.append(el('h2', '', name), acts);
+    const top = el('div', 'who');
+    top.append(face, mine);
+    this.el.replaceChildren(top, id, el('p', 'for', node ? `Signed in at ${node}` : 'Not connected to a node. Your places are there once you connect.'), el('h3', '', 'How the browser looks'), seg, press(node ? 'Connection' : 'Connect', () => (this.el.close(), this.door())), press('Close', () => this.el.close(), 'shut'));
   }
 }
 

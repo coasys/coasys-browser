@@ -163,7 +163,9 @@ export class Transcript {
         const { model } = await this.ears.hears().catch(() => ({ model: undefined }));
         const next = model && (await this.ears.transcribe(model, (t) => run === this.run && this.text(t)).catch(() => undefined));
         if (next && run === this.run) {
+          const had = this.stream;
           this.stream = next;
+          void had?.close();
           return await this.feed(audio, run, false).finally(() => (this.open--, this.changed()));
         }
       }
